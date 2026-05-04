@@ -21,7 +21,9 @@ from backend.schemas.database_cluster import ExternalDatabaseConnectionResponse
 BUILTIN_CATALOG_CONNECTION_ID = 0
 
 
-def build_builtin_catalog_connection_response(settings: Settings) -> ExternalDatabaseConnectionResponse:
+def build_builtin_catalog_connection_response(
+    settings: Settings,
+) -> ExternalDatabaseConnectionResponse:
     """Describe el fichero / URL del catálogo (mismo motor que `get_catalog_db`)."""
     raw = settings.database_url
     u = make_url(raw)

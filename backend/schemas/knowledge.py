@@ -236,9 +236,13 @@ class KnowledgeChatRequest(BaseModel):
 class KnowledgeChatUsage(BaseModel):
     """Uso informado por el proveedor para la llamada chat.completions del turno."""
 
-    prompt_tokens: int = Field(default=0, ge=0, description="Tokens de entrada (prompt al modelo)")
+    prompt_tokens: int = Field(
+        default=0, ge=0, description="Tokens de entrada (prompt al modelo)"
+    )
     completion_tokens: int = Field(default=0, ge=0, description="Tokens de salida")
-    total_tokens: int | None = Field(default=None, ge=0, description="Total si el upstream lo incluye")
+    total_tokens: int | None = Field(
+        default=None, ge=0, description="Total si el upstream lo incluye"
+    )
 
 
 class KnowledgeChatResponse(BaseModel):
@@ -257,7 +261,9 @@ class KnowledgeFeedbackCreate(BaseModel):
     thumbs_up: bool
     note: str | None = Field(None, max_length=4000)
     knowledge_ids: list[int] = Field(default_factory=list, max_length=32)
-    agent_id: int | None = Field(default=None, description="Agente relacionado opcional.")
+    agent_id: int | None = Field(
+        default=None, description="Agente relacionado opcional."
+    )
 
 
 class KnowledgeFeedbackResponse(BaseModel):

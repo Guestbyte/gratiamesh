@@ -59,7 +59,9 @@ def post_source(body: StorageSourceCreate, db: Session = Depends(get_db)):
         row = create_storage_source(db, body)
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=409, detail="Storage source name already exists")
+        raise HTTPException(
+            status_code=409, detail="Storage source name already exists"
+        )
     return _to_source_response(row)
 
 
@@ -75,7 +77,9 @@ def put_source(
         row = update_storage_source(db, source_id, body)
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=409, detail="Storage source name already exists")
+        raise HTTPException(
+            status_code=409, detail="Storage source name already exists"
+        )
     if not row:
         raise HTTPException(status_code=404, detail="Storage source not found")
     return _to_source_response(row)
@@ -119,7 +123,9 @@ def post_test_connection(body: StorageTestConnectionRequest):
     return StorageTestConnectionResponse(ok=ok, message=msg, buckets_sample=sample)
 
 
-@router.post("/sources/{source_id}/test-connection", response_model=StorageTestConnectionResponse)
+@router.post(
+    "/sources/{source_id}/test-connection", response_model=StorageTestConnectionResponse
+)
 def post_test_saved_source(
     source_id: int,
     bucket_name: str | None = None,
@@ -131,7 +137,9 @@ def post_test_saved_source(
     ak = decrypt_secret(row.access_key_encrypted)
     sk = decrypt_secret(row.secret_key_encrypted)
     if not ak or not sk:
-        raise HTTPException(status_code=400, detail="Credentials not set for this source")
+        raise HTTPException(
+            status_code=400, detail="Credentials not set for this source"
+        )
     ok, msg, sample = test_s3_connection(
         endpoint_url=row.endpoint_url,
         access_key=ak,

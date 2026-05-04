@@ -25,7 +25,9 @@ def _normalize_smb_port(config: dict[str, Any]) -> None:
         config["port"] = 445
 
 
-def import_sofia_datasources_export(db: Session, body: dict[str, Any]) -> dict[str, Any]:
+def import_sofia_datasources_export(
+    db: Session, body: dict[str, Any]
+) -> dict[str, Any]:
     rows = body.get("datasources")
     if not isinstance(rows, list):
         raise ValueError(

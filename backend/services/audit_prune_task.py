@@ -38,10 +38,17 @@ def _get_prune_config_from_db() -> tuple[bool, int]:
         return (True, 3600)
 
 
-def get_last_prune_snapshot() -> tuple[datetime | None, int | None, bool | None, str | None]:
+def get_last_prune_snapshot() -> tuple[
+    datetime | None, int | None, bool | None, str | None
+]:
     """Última purga: (at_utc, deleted_count, ok, error_message)."""
     with _lock:
-        return _last_prune_at_utc, _last_prune_deleted, _last_prune_ok, _last_prune_error
+        return (
+            _last_prune_at_utc,
+            _last_prune_deleted,
+            _last_prune_ok,
+            _last_prune_error,
+        )
 
 
 def run_prune_once_silently() -> None:
@@ -50,7 +57,10 @@ def run_prune_once_silently() -> None:
 
     try:
         from backend.core.database import get_session_local
-        from backend.services.audit_service import get_audit_settings, prune_audit_events_by_retention
+        from backend.services.audit_service import (
+            get_audit_settings,
+            prune_audit_events_by_retention,
+        )
 
         SessionLocal = get_session_local()
         db = SessionLocal()

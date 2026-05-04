@@ -117,8 +117,12 @@ class ChromaVectorStore:
                 VectorQueryHit(
                     id=str(_id),
                     score=score,
-                    document=str(docs[i]) if i < len(docs) and docs[i] is not None else None,
-                    metadata=dict(metas[i] or {}) if i < len(metas) and metas[i] is not None else {},
+                    document=str(docs[i])
+                    if i < len(docs) and docs[i] is not None
+                    else None,
+                    metadata=dict(metas[i] or {})
+                    if i < len(metas) and metas[i] is not None
+                    else {},
                 )
             )
         return hits
@@ -172,7 +176,9 @@ class QdrantVectorStore:
         embeddings: list[list[float]] | None = None,
     ) -> None:
         if embeddings is None:
-            raise ValueError("QdrantVectorStore requires embeddings (no server-side embedding).")
+            raise ValueError(
+                "QdrantVectorStore requires embeddings (no server-side embedding)."
+            )
         dim = len(embeddings[0]) if embeddings and embeddings[0] else 0
         if dim <= 0:
             raise ValueError("Invalid embedding dimension.")
@@ -284,6 +290,7 @@ def get_vector_store() -> VectorStore:
         finally:
             db.close()
     except Exception:
-        logfire.warning("vector store backend config unavailable; falling back to chroma")
+        logfire.warning(
+            "vector store backend config unavailable; falling back to chroma"
+        )
         return ChromaVectorStore(persist_dir="./data/chroma")
-

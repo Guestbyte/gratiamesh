@@ -40,7 +40,8 @@ class AppSettingsResponse(BaseModel):
         description="Valores por defecto globales por clave de proveedor (openai, azure, …)",
     )
     langfuse_enabled: bool = Field(
-        default=False, description="Enviar trazas de chat a Langfuse cuando hay credenciales"
+        default=False,
+        description="Enviar trazas de chat a Langfuse cuando hay credenciales",
     )
     langfuse_host: str = Field(
         default="http://localhost:3000",
@@ -120,7 +121,8 @@ class AppSettingsResponse(BaseModel):
 
     # Email delivery (alertas)
     email_provider: str = Field(
-        default="disabled", description="Proveedor de envío: disabled | smtp | sendgrid | resend"
+        default="disabled",
+        description="Proveedor de envío: disabled | smtp | sendgrid | resend",
     )
     email_from_name: str | None = Field(default=None, max_length=128)
     email_from_email: str | None = Field(default=None, max_length=256)

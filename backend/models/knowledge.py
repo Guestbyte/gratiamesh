@@ -7,7 +7,17 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, func
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    LargeBinary,
+    String,
+    Text,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.core.database_bases import Base
@@ -38,8 +48,12 @@ class Knowledge(Base):
     )
     # JSON cifrado (Fernet): persist_path?, host, port, ssl, api_key, dsn, etc. (vacío si vector_endpoint_id).
     vector_connection_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
-    chunk_size: Mapped[int] = mapped_column(Integer, nullable=False, server_default="800")
-    chunk_overlap: Mapped[int] = mapped_column(Integer, nullable=False, server_default="100")
+    chunk_size: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="800"
+    )
+    chunk_overlap: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="100"
+    )
     embedding_dimension: Mapped[int | None] = mapped_column(Integer, nullable=True)
     rerank_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default="0"

@@ -94,7 +94,10 @@ def test_test_langsmith_ok(mock_client_cls: MagicMock, client: TestClient) -> No
     mock_client_cls.return_value = inst
     client.patch(
         "/api/v1/app-settings",
-        json={"langsmith_api_key": "k", "langsmith_api_url": "https://api.smith.langchain.com"},
+        json={
+            "langsmith_api_key": "k",
+            "langsmith_api_url": "https://api.smith.langchain.com",
+        },
     )
     r = client.post(
         "/api/v1/app-settings/test-langsmith",

@@ -5,7 +5,10 @@ from __future__ import annotations
 import logfire
 from sqlalchemy.orm import Session
 
-from backend.schemas.app_settings import LangSmithTestConnectionRequest, LangSmithTestConnectionResponse
+from backend.schemas.app_settings import (
+    LangSmithTestConnectionRequest,
+    LangSmithTestConnectionResponse,
+)
 from backend.services.app_settings_service import get_app_settings
 
 
@@ -14,11 +17,19 @@ def _merge_langsmith_credentials(
     body: LangSmithTestConnectionRequest,
 ) -> tuple[str, str, str | None] | None:
     row = get_app_settings(db)
-    url_src = body.langsmith_api_url if body.langsmith_api_url is not None else row.langsmith_api_url
+    url_src = (
+        body.langsmith_api_url
+        if body.langsmith_api_url is not None
+        else row.langsmith_api_url
+    )
     url = (url_src or "").strip() or "https://api.smith.langchain.com"
     url = url.rstrip("/")
 
-    key_src = body.langsmith_api_key if body.langsmith_api_key is not None else row.langsmith_api_key
+    key_src = (
+        body.langsmith_api_key
+        if body.langsmith_api_key is not None
+        else row.langsmith_api_key
+    )
     key = (key_src or "").strip()
     if not key:
         return None

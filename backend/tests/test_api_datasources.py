@@ -102,7 +102,10 @@ def test_import_sofia_datasources(client: TestClient) -> None:
     assert data["failed"] == []
 
     rows = {x["name"]: x for x in client.get("/api/v1/datasources").json()}
-    assert rows["imported-sqlite"]["sofia_source_id"] == "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+    assert (
+        rows["imported-sqlite"]["sofia_source_id"]
+        == "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+    )
     assert rows["imported-git"]["type"] == "git"
 
     r2 = client.post("/api/v1/datasources/import-sofia", json=SOFIA_DS_EXPORT)

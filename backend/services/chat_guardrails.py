@@ -43,7 +43,9 @@ def upstream_timeout_seconds() -> float:
         return 120.0
 
 
-def clamp_max_output_tokens(*, llm_max_output: int | None, requested: int | None) -> int:
+def clamp_max_output_tokens(
+    *, llm_max_output: int | None, requested: int | None
+) -> int:
     """
     Resuelve tokens de salida con techo global de plataforma y techo opcional por fila LLM.
 

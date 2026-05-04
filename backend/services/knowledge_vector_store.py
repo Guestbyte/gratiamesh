@@ -17,7 +17,12 @@ from sqlalchemy.orm import Session
 from backend.services.app_settings_service import get_app_settings
 from backend.services.knowledge_connection import decrypted_connection
 from backend.services.vector_endpoint_kinds import endpoint_kind_to_vector_backend
-from backend.services.vector_store import ChromaVectorStore, QdrantVectorStore, VectorQueryHit, VectorStore
+from backend.services.vector_store import (
+    ChromaVectorStore,
+    QdrantVectorStore,
+    VectorQueryHit,
+    VectorStore,
+)
 
 
 def knowledge_collection_name(knowledge_id: int) -> str:
@@ -31,7 +36,9 @@ def _sanitize_table_suffix(knowledge_id: int) -> str:
 class ChromaHttpVectorStore:
     """Chroma vía HttpClient (servidor externo)."""
 
-    def __init__(self, *, host: str, port: int, ssl: bool = False, api_key: str | None = None):
+    def __init__(
+        self, *, host: str, port: int, ssl: bool = False, api_key: str | None = None
+    ):
         try:
             import chromadb  # type: ignore
         except Exception as e:
@@ -47,7 +54,9 @@ class ChromaHttpVectorStore:
                     chroma_client_auth_credentials=str(api_key).strip(),
                 )
             except Exception:
-                logfire.warning("Chroma token auth settings failed; trying without auth")
+                logfire.warning(
+                    "Chroma token auth settings failed; trying without auth"
+                )
         self._client = chromadb.HttpClient(**kwargs)
 
     def _col(self, name: str):
@@ -92,8 +101,12 @@ class ChromaHttpVectorStore:
                 VectorQueryHit(
                     id=str(_id),
                     score=score,
-                    document=str(docs[i]) if i < len(docs) and docs[i] is not None else None,
-                    metadata=dict(metas[i] or {}) if i < len(metas) and metas[i] is not None else {},
+                    document=str(docs[i])
+                    if i < len(docs) and docs[i] is not None
+                    else None,
+                    metadata=dict(metas[i] or {})
+                    if i < len(metas) and metas[i] is not None
+                    else {},
                 )
             )
         return hits
@@ -136,9 +149,7 @@ class PgVectorKnowledgeStore:
         dim_s = str(int(dim))
         stmt = self._sql.SQL(
             "CREATE TABLE IF NOT EXISTS {} (chunk_id TEXT PRIMARY KEY, content TEXT, "
-            "metadata JSONB, embedding vector("
-            + dim_s
-            + "))"
+            "metadata JSONB, embedding vector(" + dim_s + "))"
         ).format(tid)
         cur.execute(stmt)
 
@@ -235,12 +246,16 @@ class PgVectorKnowledgeStore:
                 tid = self._table_ident(collection)
                 if ids:
                     cur.execute(
-                        self._sql.SQL("DELETE FROM {} WHERE chunk_id IN %s").format(tid),
+                        self._sql.SQL("DELETE FROM {} WHERE chunk_id IN %s").format(
+                            tid
+                        ),
                         (tuple(str(i) for i in ids),),
                     )
                 elif where and "document_id" in where:
                     cur.execute(
-                        self._sql.SQL("DELETE FROM {} WHERE metadata @> %s").format(tid),
+                        self._sql.SQL("DELETE FROM {} WHERE metadata @> %s").format(
+                            tid
+                        ),
                         (Json({"document_id": int(where["document_id"])}),),
                     )
                 else:
@@ -285,7 +300,11 @@ def wipe_knowledge_index(store: VectorStore, knowledge_id: int) -> None:
 def _build_vector_store_from_params(db: Session, vb: str, conn: dict) -> VectorStore:
     vb = (vb or "chroma_local").strip().lower()
     if vb == "chroma_local":
-        persist = conn.get("persist_path") if isinstance(conn.get("persist_path"), str) else None
+        persist = (
+            conn.get("persist_path")
+            if isinstance(conn.get("persist_path"), str)
+            else None
+        )
         if persist and str(persist).strip():
             path = str(persist).strip()
         else:

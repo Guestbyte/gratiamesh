@@ -21,7 +21,9 @@ def _merge_langfuse_credentials(
     body: LangfuseTestConnectionRequest,
 ) -> tuple[str, str, str] | None:
     row = get_app_settings(db)
-    host_raw = body.langfuse_host if body.langfuse_host is not None else row.langfuse_host
+    host_raw = (
+        body.langfuse_host if body.langfuse_host is not None else row.langfuse_host
+    )
     host = (host_raw or "").strip() or "http://localhost:3000"
     host = host.rstrip("/")
 

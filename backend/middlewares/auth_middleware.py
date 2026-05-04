@@ -82,4 +82,3 @@ class AuthMiddleware(BaseHTTPMiddleware):
                     db_sess.close()
                 except Exception:
                     pass
-

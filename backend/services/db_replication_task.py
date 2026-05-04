@@ -10,7 +10,10 @@ from datetime import datetime, timezone
 
 import logfire
 
-from backend.services.scheduled_task_control import TASK_REPLICATION, is_task_paused_quick
+from backend.services.scheduled_task_control import (
+    TASK_REPLICATION,
+    is_task_paused_quick,
+)
 
 _lock = threading.Lock()
 _last_replication_at_utc: datetime | None = None
@@ -19,7 +22,9 @@ _last_replication_ok: bool | None = None
 _last_replication_error: str | None = None
 
 
-def get_last_replication_snapshot() -> tuple[datetime | None, str | None, bool | None, str | None]:
+def get_last_replication_snapshot() -> tuple[
+    datetime | None, str | None, bool | None, str | None
+]:
     with _lock:
         return (
             _last_replication_at_utc,
@@ -74,7 +79,9 @@ async def run_db_replication_loop() -> None:
         cat = get_catalog_session_local()()
         try:
             topo = get_or_create_topology(cat)
-            interval = max(60, min(topo.replication_interval_seconds or 3600, 7 * 24 * 3600))
+            interval = max(
+                60, min(topo.replication_interval_seconds or 3600, 7 * 24 * 3600)
+            )
             enabled = bool(topo.replication_enabled)
         finally:
             cat.close()

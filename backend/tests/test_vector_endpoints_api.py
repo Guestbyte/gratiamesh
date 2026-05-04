@@ -31,7 +31,9 @@ def test_vector_endpoints_crud(client: TestClient) -> None:
     assert dr.status_code == 204
 
 
-def test_vector_endpoint_delete_blocked_when_used_by_knowledge(client: TestClient) -> None:
+def test_vector_endpoint_delete_blocked_when_used_by_knowledge(
+    client: TestClient,
+) -> None:
     cr = client.post(
         "/api/v1/vector-endpoints",
         json={

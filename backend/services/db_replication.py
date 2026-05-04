@@ -108,7 +108,11 @@ def run_data_replication() -> tuple[bool, str, int]:
     try:
         topo = get_or_create_topology(cat)
         if not topo.external_connection_id or pg_engine is None:
-            return False, "PostgreSQL no configurado o sin motor (asocia una conexión en topología)", 0
+            return (
+                False,
+                "PostgreSQL no configurado o sin motor (asocia una conexión en topología)",
+                0,
+            )
         if not topo.replication_enabled:
             return False, "Replicación desactivada en topología", 0
 

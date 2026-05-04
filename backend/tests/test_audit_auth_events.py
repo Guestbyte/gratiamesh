@@ -2,7 +2,9 @@ from fastapi.testclient import TestClient
 
 
 def _login(client: TestClient, username: str, password: str) -> int:
-    r = client.post("/api/v1/auth/login", json={"username": username, "password": password})
+    r = client.post(
+        "/api/v1/auth/login", json={"username": username, "password": password}
+    )
     return r.status_code
 
 
@@ -37,4 +39,3 @@ def test_audit_records_logout(client: TestClient) -> None:
         assert any(a == "logout" for a in actions)
     finally:
         db.close()
-

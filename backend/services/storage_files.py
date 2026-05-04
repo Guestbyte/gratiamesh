@@ -85,7 +85,9 @@ def put_bytes_for_purpose(
         return True, None
     except Exception as e:
         msg = str(e)
-        logger.error(f"S3 put_object failed for purpose={purpose} bucket={bucket!r} key={key!r}: {e}")
+        logger.error(
+            f"S3 put_object failed for purpose={purpose} bucket={bucket!r} key={key!r}: {e}"
+        )
         return False, msg
 
 

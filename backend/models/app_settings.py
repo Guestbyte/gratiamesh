@@ -77,7 +77,9 @@ class AppSettings(Base):
         server_default=text("'default'"),
         default="default",
     )
-    langsmith_workspace_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    langsmith_workspace_id: Mapped[str | None] = mapped_column(
+        String(128), nullable=True
+    )
     # Llamadas concurrentes máx. a upstream (LLM, httpx); configurable en UI (default 200).
     max_concurrent_upstream: Mapped[int] = mapped_column(
         Integer, nullable=False, server_default=text("200"), default=200
@@ -87,10 +89,18 @@ class AppSettings(Base):
         Integer, nullable=False, server_default=text("80"), default=80
     )
     # Presupuesto tokens/día UTC (ARS test 19). 0 = sin límite en ese ámbito.
-    max_daily_tokens_global: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0", default=0)
-    max_daily_tokens_per_user: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0", default=0)
-    max_daily_tokens_per_agent: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0", default=0)
-    max_daily_tokens_per_llm: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0", default=0)
+    max_daily_tokens_global: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="0", default=0
+    )
+    max_daily_tokens_per_user: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="0", default=0
+    )
+    max_daily_tokens_per_agent: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="0", default=0
+    )
+    max_daily_tokens_per_llm: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="0", default=0
+    )
     # INFO = producción (menos ruido); DEBUG = desarrollo (SQL, más trazas Logfire / stdlib).
     application_log_level: Mapped[str] = mapped_column(
         String(8), nullable=False, server_default=text("'INFO'"), default="INFO"
@@ -100,7 +110,10 @@ class AppSettings(Base):
 
     # Email delivery para alertas (rules engine).
     email_provider: Mapped[str] = mapped_column(
-        String(16), nullable=False, server_default=text("'disabled'"), default="disabled"
+        String(16),
+        nullable=False,
+        server_default=text("'disabled'"),
+        default="disabled",
     )  # disabled | smtp | sendgrid | resend
     email_from_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
     email_from_email: Mapped[str | None] = mapped_column(String(256), nullable=True)
@@ -110,7 +123,9 @@ class AppSettings(Base):
     smtp_port: Mapped[int | None] = mapped_column(Integer, nullable=True)
     smtp_username: Mapped[str | None] = mapped_column(String(255), nullable=True)
     smtp_password_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
-    smtp_use_tls: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="1")
+    smtp_use_tls: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default="1"
+    )
 
     # API providers
     sendgrid_api_key_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)

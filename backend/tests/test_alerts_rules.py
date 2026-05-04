@@ -31,7 +31,9 @@ def test_alerts_crud_roundtrip(client: TestClient) -> None:
     rid = int(r1.json()["id"])
 
     # patch
-    r2 = client.patch(f"/api/v1/alerts/{rid}", json={"name": "DB size test", "enabled": False})
+    r2 = client.patch(
+        f"/api/v1/alerts/{rid}", json={"name": "DB size test", "enabled": False}
+    )
     assert r2.status_code == 200
     assert r2.json()["enabled"] is False
 
@@ -87,4 +89,3 @@ def test_alerts_engine_evaluates_scheduled_task_failures(client: TestClient) -> 
     st = found[0]["state"]
     assert st is not None
     assert st["state"] in {"PENDING", "FIRING", "OK"}
-

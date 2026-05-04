@@ -8,7 +8,11 @@ from sqlalchemy.orm import Session
 from backend.models.knowledge import Knowledge, KnowledgeDocument
 from backend.models.llm import LLM
 from backend.models.vector_endpoint import VectorEndpoint
-from backend.schemas.knowledge import KnowledgeCreate, KnowledgeResponse, KnowledgeUpdate
+from backend.schemas.knowledge import (
+    KnowledgeCreate,
+    KnowledgeResponse,
+    KnowledgeUpdate,
+)
 from backend.services.knowledge_connection import (
     connection_dict_to_encrypted,
     decrypted_connection,
@@ -16,7 +20,10 @@ from backend.services.knowledge_connection import (
     public_connection_view,
 )
 from backend.services.llm_usage import llm_is_embedding_candidate
-from backend.services.knowledge_storage import delete_document_storage, normalize_file_storage_preference
+from backend.services.knowledge_storage import (
+    delete_document_storage,
+    normalize_file_storage_preference,
+)
 from backend.services.vector_endpoint_kinds import (
     endpoint_kind_to_vector_backend,
     validate_inline_connection_for_backend,
@@ -27,12 +34,16 @@ from backend.services.knowledge_vector_store import (
     wipe_knowledge_index,
 )
 
-_VECTOR_BACKENDS = frozenset({"chroma_local", "chroma_remote", "pgvector_external", "qdrant_external"})
+_VECTOR_BACKENDS = frozenset(
+    {"chroma_local", "chroma_remote", "pgvector_external", "qdrant_external"}
+)
 
 
 def count_knowledge_using_embedding_llm(db: Session, llm_id: int) -> int:
     n = db.scalar(
-        select(func.count()).select_from(Knowledge).where(Knowledge.embedding_llm_id == llm_id)
+        select(func.count())
+        .select_from(Knowledge)
+        .where(Knowledge.embedding_llm_id == llm_id)
     )
     return int(n or 0)
 
@@ -54,9 +65,13 @@ def knowledge_to_response(row: Knowledge, db: Session) -> KnowledgeResponse:
             vb_eff = endpoint_kind_to_vector_backend(ep.kind)
             pub = public_connection_view(vb_eff, ep.connection_encrypted)
         else:
-            pub = public_connection_view(row.vector_backend, row.vector_connection_encrypted)
+            pub = public_connection_view(
+                row.vector_backend, row.vector_connection_encrypted
+            )
     else:
-        pub = public_connection_view(row.vector_backend, row.vector_connection_encrypted)
+        pub = public_connection_view(
+            row.vector_backend, row.vector_connection_encrypted
+        )
     return KnowledgeResponse(
         id=row.id,
         name=row.name,
@@ -70,17 +85,25 @@ def knowledge_to_response(row: Knowledge, db: Session) -> KnowledgeResponse:
         chunk_overlap=row.chunk_overlap,
         embedding_dimension=row.embedding_dimension,
         rerank_enabled=bool(row.rerank_enabled),
-        context_validation_enabled=bool(getattr(row, "context_validation_enabled", True)),
+        context_validation_enabled=bool(
+            getattr(row, "context_validation_enabled", True)
+        ),
         context_min_score=getattr(row, "context_min_score", None),
         context_max_chunk_chars=getattr(row, "context_max_chunk_chars", None),
         context_max_age_hours=getattr(row, "context_max_age_hours", None),
-        document_file_storage=normalize_file_storage_preference(getattr(row, "document_file_storage", None)),
+        document_file_storage=normalize_file_storage_preference(
+            getattr(row, "document_file_storage", None)
+        ),
     )
 
 
-def list_knowledge(db: Session, *, skip: int = 0, limit: int = 100) -> list[KnowledgeResponse]:
+def list_knowledge(
+    db: Session, *, skip: int = 0, limit: int = 100
+) -> list[KnowledgeResponse]:
     rows = (
-        db.execute(select(Knowledge).order_by(Knowledge.id).offset(skip).limit(limit)).scalars().all()
+        db.execute(select(Knowledge).order_by(Knowledge.id).offset(skip).limit(limit))
+        .scalars()
+        .all()
     )
     return [knowledge_to_response(r, db) for r in rows]
 
@@ -131,7 +154,9 @@ def create_knowledge(db: Session, body: KnowledgeCreate) -> KnowledgeResponse:
         context_min_score=body.context_min_score,
         context_max_chunk_chars=body.context_max_chunk_chars,
         context_max_age_hours=body.context_max_age_hours,
-        document_file_storage=normalize_file_storage_preference(body.document_file_storage),
+        document_file_storage=normalize_file_storage_preference(
+            body.document_file_storage
+        ),
     )
     db.add(row)
     db.commit()
@@ -139,19 +164,30 @@ def create_knowledge(db: Session, body: KnowledgeCreate) -> KnowledgeResponse:
     return knowledge_to_response(row, db)
 
 
-def update_knowledge(db: Session, knowledge_id: int, body: KnowledgeUpdate) -> KnowledgeResponse | None:
+def update_knowledge(
+    db: Session, knowledge_id: int, body: KnowledgeUpdate
+) -> KnowledgeResponse | None:
     row = db.get(Knowledge, knowledge_id)
     if not row:
         return None
     upd = body.model_dump(exclude_unset=True)
     needs_wipe = False
-    if body.embedding_llm_id is not None and body.embedding_llm_id != row.embedding_llm_id:
+    if (
+        body.embedding_llm_id is not None
+        and body.embedding_llm_id != row.embedding_llm_id
+    ):
         needs_wipe = True
-    if body.vector_backend is not None and _normalize_backend(body.vector_backend) != row.vector_backend:
+    if (
+        body.vector_backend is not None
+        and _normalize_backend(body.vector_backend) != row.vector_backend
+    ):
         needs_wipe = True
     if body.connection is not None:
         needs_wipe = True
-    if "vector_endpoint_id" in upd and upd.get("vector_endpoint_id") != row.vector_endpoint_id:
+    if (
+        "vector_endpoint_id" in upd
+        and upd.get("vector_endpoint_id") != row.vector_endpoint_id
+    ):
         needs_wipe = True
     if needs_wipe:
         try:
@@ -203,7 +239,9 @@ def update_knowledge(db: Session, knowledge_id: int, body: KnowledgeUpdate) -> K
     if body.rerank_enabled is not None:
         row.rerank_enabled = body.rerank_enabled
     if "document_file_storage" in upd and upd["document_file_storage"] is not None:
-        row.document_file_storage = normalize_file_storage_preference(upd["document_file_storage"])
+        row.document_file_storage = normalize_file_storage_preference(
+            upd["document_file_storage"]
+        )
     for fld in (
         "context_validation_enabled",
         "context_min_score",
@@ -256,7 +294,9 @@ def list_documents(db: Session, knowledge_id: int) -> list[KnowledgeDocument]:
     )
 
 
-def get_document(db: Session, knowledge_id: int, document_id: int) -> KnowledgeDocument | None:
+def get_document(
+    db: Session, knowledge_id: int, document_id: int
+) -> KnowledgeDocument | None:
     d = db.get(KnowledgeDocument, document_id)
     if not d or d.knowledge_id != knowledge_id:
         return None

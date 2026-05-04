@@ -10,7 +10,11 @@ from sqlalchemy.orm import Session
 from starlette.requests import Request
 
 from backend.core.database import get_db
-from backend.middlewares.rate_limit import CHAT_SURFACE_RATE_LIMIT, chat_surface_key_api, limiter
+from backend.middlewares.rate_limit import (
+    CHAT_SURFACE_RATE_LIMIT,
+    chat_surface_key_api,
+    limiter,
+)
 from backend.models.knowledge import KnowledgeDocument
 from backend.schemas.knowledge import (
     KnowledgeChatRequest,
@@ -42,7 +46,10 @@ from backend.services.knowledge_crud import (
 )
 from backend.models.knowledge_feedback import KnowledgeChatFeedback
 from backend.services.agents_crud import get_agent
-from backend.services.knowledge_ingest import ingest_knowledge_document, reindex_all_documents
+from backend.services.knowledge_ingest import (
+    ingest_knowledge_document,
+    reindex_all_documents,
+)
 from backend.services.knowledge_drive_sync import sync_knowledge_from_drive_datasource
 from backend.services.knowledge_s3_sync import sync_knowledge_from_s3_datasource
 from backend.services.knowledge_rag import knowledge_chat_completion, search_knowledge
@@ -70,7 +77,9 @@ def knowledge_list_endpoint(
 
 
 @router.post("", response_model=KnowledgeResponse, status_code=201)
-async def knowledge_create_endpoint(body: KnowledgeCreate, db: Session = Depends(get_db)):
+async def knowledge_create_endpoint(
+    body: KnowledgeCreate, db: Session = Depends(get_db)
+):
     try:
         await validate_embedding_llm_for_knowledge(db, body.embedding_llm_id)
     except ValueError as e:
@@ -92,7 +101,9 @@ async def knowledge_chat_endpoint(
     db: Session = Depends(get_db),
 ):
     u = getattr(getattr(request, "state", None), "user", None)
-    budget_uid = int(u.id) if u is not None and getattr(u, "id", None) is not None else None
+    budget_uid = (
+        int(u.id) if u is not None and getattr(u, "id", None) is not None else None
+    )
     try:
         text, hits, rej, usage = await knowledge_chat_completion(
             db,
@@ -108,11 +119,15 @@ async def knowledge_chat_endpoint(
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
     db.commit()
-    return KnowledgeChatResponse(message=text, hits=hits, context_rejections=rej, usage=usage)
+    return KnowledgeChatResponse(
+        message=text, hits=hits, context_rejections=rej, usage=usage
+    )
 
 
 @router.post("/feedback", response_model=KnowledgeFeedbackResponse, status_code=201)
-def knowledge_feedback_endpoint(body: KnowledgeFeedbackCreate, db: Session = Depends(get_db)):
+def knowledge_feedback_endpoint(
+    body: KnowledgeFeedbackCreate, db: Session = Depends(get_db)
+):
     """
     Registra feedback thumbs up/down asociado a bases de conocimiento (outcome ARS test 25).
     """
@@ -123,7 +138,9 @@ def knowledge_feedback_endpoint(body: KnowledgeFeedbackCreate, db: Session = Dep
     if body.knowledge_ids:
         for kid in body.knowledge_ids:
             if not get_knowledge_row(db, kid):
-                raise HTTPException(status_code=422, detail=f"knowledge_id {kid} not found")
+                raise HTTPException(
+                    status_code=422, detail=f"knowledge_id {kid} not found"
+                )
     row = KnowledgeChatFeedback(
         thumbs_up=body.thumbs_up,
         note=(body.note or "").strip() or None,
@@ -159,7 +176,10 @@ async def knowledge_put_endpoint(
     row0 = get_knowledge_row(db, knowledge_id)
     if not row0:
         raise HTTPException(status_code=404, detail="Knowledge not found")
-    if body.embedding_llm_id is not None and body.embedding_llm_id != row0.embedding_llm_id:
+    if (
+        body.embedding_llm_id is not None
+        and body.embedding_llm_id != row0.embedding_llm_id
+    ):
         try:
             await validate_embedding_llm_for_knowledge(db, body.embedding_llm_id)
         except ValueError as e:
@@ -187,7 +207,11 @@ def knowledge_documents_list_endpoint(knowledge_id: int, db: Session = Depends(g
     return list_documents(db, knowledge_id)
 
 
-@router.post("/{knowledge_id}/documents", response_model=KnowledgeDocumentResponse, status_code=201)
+@router.post(
+    "/{knowledge_id}/documents",
+    response_model=KnowledgeDocumentResponse,
+    status_code=201,
+)
 async def knowledge_documents_upload_endpoint(
     knowledge_id: int,
     db: Session = Depends(get_db),
@@ -220,7 +244,9 @@ async def knowledge_documents_upload_endpoint(
         storage_pref = (
             normalize_file_storage_preference(raw_pref)
             if raw_pref
-            else normalize_file_storage_preference(getattr(k, "document_file_storage", None))
+            else normalize_file_storage_preference(
+                getattr(k, "document_file_storage", None)
+            )
         )
         persist_uploaded_bytes(db, doc, body, preference=storage_pref)
         db.commit()
@@ -229,7 +255,9 @@ async def knowledge_documents_upload_endpoint(
         raise HTTPException(status_code=422, detail=str(e)) from e
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=500, detail=f"Could not store document: {e}") from e
+        raise HTTPException(
+            status_code=500, detail=f"Could not store document: {e}"
+        ) from e
     db.refresh(doc)
     await ingest_knowledge_document(db, doc.id)
     db.refresh(doc)
@@ -264,8 +292,10 @@ def knowledge_document_file_endpoint(
         raise HTTPException(status_code=404, detail=str(e)) from e
     media = doc.content_type or "application/octet-stream"
     ascii_name = (doc.filename or "file").encode("ascii", "replace").decode("ascii")
-    disp = f'attachment; filename="{ascii_name}"; filename*=UTF-8\'\'{quote(doc.filename or "file")}'
-    return Response(content=raw, media_type=media, headers={"Content-Disposition": disp})
+    disp = f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(doc.filename or 'file')}"
+    return Response(
+        content=raw, media_type=media, headers={"Content-Disposition": disp}
+    )
 
 
 @router.get(

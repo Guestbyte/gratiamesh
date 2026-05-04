@@ -11,7 +11,9 @@ from pydantic import BaseModel, Field
 class ScheduledTaskResponse(BaseModel):
     """Una tarea periódica gestionada por el servidor (p. ej. bucle asyncio)."""
 
-    id: str = Field(description="Identificador estable (p. ej. audit_log_retention_prune)")
+    id: str = Field(
+        description="Identificador estable (p. ej. audit_log_retention_prune)"
+    )
     name: str
     description: str
     schedule_kind: Literal["interval"] = "interval"

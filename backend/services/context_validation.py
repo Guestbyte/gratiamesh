@@ -15,7 +15,9 @@ import logfire
 
 from backend.models.knowledge import Knowledge, KnowledgeDocument
 from backend.schemas.knowledge import KnowledgeContextRejection, KnowledgeQueryHit
-from backend.services.context_poisoning import chunk_text_matches_prompt_injection_heuristic
+from backend.services.context_poisoning import (
+    chunk_text_matches_prompt_injection_heuristic,
+)
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -105,7 +107,9 @@ def validate_knowledge_retrieval_hits(
         dedup_seen.add(dup_key)
 
         if kid is None or kid not in knowledge_rows:
-            logfire.warning("context_validation: missing knowledge_id on hit", chunk_id=ck)
+            logfire.warning(
+                "context_validation: missing knowledge_id on hit", chunk_id=ck
+            )
             rejections.append(
                 KnowledgeContextRejection(
                     chunk_id=ck,

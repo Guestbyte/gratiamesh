@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 
-def extract_text_from_document(body: bytes, content_type: str | None, filename: str) -> str:
+def extract_text_from_document(
+    body: bytes, content_type: str | None, filename: str
+) -> str:
     ct = (content_type or "").split(";")[0].strip().lower()
     fn = (filename or "").lower()
 
-    if ct in {"text/plain", "text/markdown", "text/x-markdown", "text/csv"} or fn.endswith(
+    if ct in {
+        "text/plain",
+        "text/markdown",
+        "text/x-markdown",
+        "text/csv",
+    } or fn.endswith(
         (".txt", ".md", ".markdown", ".csv"),
     ):
         return body.decode("utf-8", errors="replace")

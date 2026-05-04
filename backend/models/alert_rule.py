@@ -23,7 +23,9 @@ class AlertRule(Base):
     severity: Mapped[str] = mapped_column(
         String(16), nullable=False, server_default="warning"
     )  # info | warning | critical
-    type: Mapped[str] = mapped_column(String(64), nullable=False)  # db_size_gb, readiness_check, ...
+    type: Mapped[str] = mapped_column(
+        String(64), nullable=False
+    )  # db_size_gb, readiness_check, ...
 
     # JSON con parámetros específicos de la regla (evita proliferación de columnas).
     config_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
@@ -33,7 +35,9 @@ class AlertRule(Base):
         Integer, nullable=False, server_default="60"
     )
     # Condición debe mantenerse N segundos antes de disparar (debounce).
-    for_seconds: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    for_seconds: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="0"
+    )
     # Mínimo entre notificaciones mientras siga firing.
     cooldown_seconds: Mapped[int] = mapped_column(
         Integer, nullable=False, server_default="3600"
@@ -48,4 +52,3 @@ class AlertRule(Base):
     updated_at: Mapped[datetime | None] = mapped_column(
         DateTime, server_default=func.now(), onupdate=func.now()
     )
-

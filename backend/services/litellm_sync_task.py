@@ -22,9 +22,16 @@ _last_litellm_ok: bool | None = None
 _last_litellm_error: str | None = None
 
 
-def get_last_litellm_sync_snapshot() -> tuple[datetime | None, str | None, bool | None, str | None]:
+def get_last_litellm_sync_snapshot() -> tuple[
+    datetime | None, str | None, bool | None, str | None
+]:
     with _lock:
-        return _last_litellm_at_utc, _last_litellm_detail, _last_litellm_ok, _last_litellm_error
+        return (
+            _last_litellm_at_utc,
+            _last_litellm_detail,
+            _last_litellm_ok,
+            _last_litellm_error,
+        )
 
 
 async def run_litellm_sync_cycle_once() -> None:

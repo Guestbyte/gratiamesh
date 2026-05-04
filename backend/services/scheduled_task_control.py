@@ -15,9 +15,7 @@ TASK_AUDIT = "audit_log_retention_prune"
 TASK_REPLICATION = "db_sqlite_postgres_replication"
 TASK_LITELLM = "litellm_model_sync"
 
-KNOWN_TASK_IDS: frozenset[str] = frozenset(
-    {TASK_AUDIT, TASK_REPLICATION, TASK_LITELLM}
-)
+KNOWN_TASK_IDS: frozenset[str] = frozenset({TASK_AUDIT, TASK_REPLICATION, TASK_LITELLM})
 
 
 def parse_pause_map(raw: str | None) -> dict[str, bool]:
@@ -47,9 +45,9 @@ def is_task_paused_quick(task_id: str) -> bool:
         db = SessionLocal()
         try:
             row = get_app_settings(db)
-            return parse_pause_map(getattr(row, "scheduled_tasks_pause_json", None)).get(
-                task_id, False
-            )
+            return parse_pause_map(
+                getattr(row, "scheduled_tasks_pause_json", None)
+            ).get(task_id, False)
         finally:
             db.close()
     except Exception:

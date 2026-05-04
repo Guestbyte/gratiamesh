@@ -21,7 +21,9 @@ def probe_qdrant(url: str, api_key: str | None) -> tuple[bool, str]:
         return False, str(e)[:800]
 
 
-def probe_chroma_remote(host: str, port: int, ssl: bool, api_key: str | None) -> tuple[bool, str]:
+def probe_chroma_remote(
+    host: str, port: int, ssl: bool, api_key: str | None
+) -> tuple[bool, str]:
     try:
         import chromadb  # type: ignore
     except Exception as e:

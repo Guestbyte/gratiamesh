@@ -43,7 +43,9 @@ def _replication_interval_and_enabled() -> tuple[int, bool]:
         cat = get_catalog_session_local()()
         try:
             topo = get_or_create_topology(cat)
-            interval = max(60, min(topo.replication_interval_seconds or 3600, 7 * 24 * 3600))
+            interval = max(
+                60, min(topo.replication_interval_seconds or 3600, 7 * 24 * 3600)
+            )
             return interval, bool(topo.replication_enabled)
         finally:
             cat.close()

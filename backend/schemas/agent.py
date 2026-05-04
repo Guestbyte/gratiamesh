@@ -88,7 +88,9 @@ class AgentCreate(AgentBase):
                 raise ValueError("external_agent must not set knowledge_ids")
             ex = self.extra
             if not isinstance(ex, dict) or "api_config" not in ex:
-                raise ValueError("external_agent requires extra.api_config (JSON object)")
+                raise ValueError(
+                    "external_agent requires extra.api_config (JSON object)"
+                )
         return self
 
 

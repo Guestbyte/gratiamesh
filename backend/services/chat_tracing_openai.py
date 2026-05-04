@@ -11,7 +11,10 @@ from backend.services.langfuse_tracing import (
     langfuse_create_extras,
     make_async_openai_client,
 )
-from backend.services.langsmith_tracing import LangSmithChatConfig, make_langsmith_async_openai_client
+from backend.services.langsmith_tracing import (
+    LangSmithChatConfig,
+    make_langsmith_async_openai_client,
+)
 
 
 def build_chat_tracing_openai_client(
@@ -30,13 +33,21 @@ def build_chat_tracing_openai_client(
         raise RuntimeError("Langfuse y LangSmith activos: violación de exclusión mutua")
     if langfuse is not None:
         c = make_async_openai_client(
-            api_key=api_key, base_url=base_url, langfuse=langfuse, timeout=timeout_seconds
+            api_key=api_key,
+            base_url=base_url,
+            langfuse=langfuse,
+            timeout=timeout_seconds,
         )
         return c, langfuse_create_extras(langfuse)
     if langsmith is not None:
         c = make_langsmith_async_openai_client(
-            api_key=api_key, base_url=base_url, config=langsmith, timeout=timeout_seconds
+            api_key=api_key,
+            base_url=base_url,
+            config=langsmith,
+            timeout=timeout_seconds,
         )
         return c, {}
-    c = make_async_openai_client(api_key=api_key, base_url=base_url, langfuse=None, timeout=timeout_seconds)
+    c = make_async_openai_client(
+        api_key=api_key, base_url=base_url, langfuse=None, timeout=timeout_seconds
+    )
     return c, {}

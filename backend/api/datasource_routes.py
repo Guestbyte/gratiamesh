@@ -68,7 +68,9 @@ def probe_datasource_body(
     return DatasourceProbeResponse(ok=ok, message=msg, sample=sample)
 
 
-@router.post("/datasources/{datasource_id}/probe", response_model=DatasourceProbeResponse)
+@router.post(
+    "/datasources/{datasource_id}/probe", response_model=DatasourceProbeResponse
+)
 def probe_datasource_by_id(
     datasource_id: int,
     db: Session = Depends(get_db),

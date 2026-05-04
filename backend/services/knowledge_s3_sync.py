@@ -13,7 +13,10 @@ from backend.models.datasource import Datasource
 from backend.models.knowledge import Knowledge, KnowledgeDocument
 from backend.services.knowledge_crud import delete_document
 from backend.services.knowledge_ingest import ingest_knowledge_document
-from backend.services.knowledge_storage import normalize_file_storage_preference, persist_uploaded_bytes
+from backend.services.knowledge_storage import (
+    normalize_file_storage_preference,
+    persist_uploaded_bytes,
+)
 from backend.services.knowledge_text import extract_text_from_document
 
 logger = logging.getLogger(__name__)
@@ -123,7 +126,9 @@ async def sync_knowledge_from_s3_datasource(
                 uri = source_uri_for_s3_object(datasource_id, key)
                 size = int(obj.get("Size") or 0)
                 if size > max_bytes_per_object:
-                    errors.append(f"{key}: object too large ({size} bytes, max {max_bytes_per_object})")
+                    errors.append(
+                        f"{key}: object too large ({size} bytes, max {max_bytes_per_object})"
+                    )
                     skipped += 1
                     continue
 
@@ -131,7 +136,9 @@ async def sync_knowledge_from_s3_datasource(
                     go = client.get_object(Bucket=bucket, Key=key)
                     raw = go["Body"].read()
                     if len(raw) > max_bytes_per_object:
-                        errors.append(f"{key}: downloaded size exceeds max_bytes_per_object")
+                        errors.append(
+                            f"{key}: downloaded size exceeds max_bytes_per_object"
+                        )
                         skipped += 1
                         continue
                     ct_raw = go.get("ContentType")
@@ -174,7 +181,9 @@ async def sync_knowledge_from_s3_datasource(
                     source_uri=uri,
                 )
                 db.add(doc)
-                storage_pref = normalize_file_storage_preference(getattr(k, "document_file_storage", None))
+                storage_pref = normalize_file_storage_preference(
+                    getattr(k, "document_file_storage", None)
+                )
                 try:
                     db.flush()
                     persist_uploaded_bytes(db, doc, raw, preference=storage_pref)

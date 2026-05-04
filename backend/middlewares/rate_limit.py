@@ -16,20 +16,28 @@ from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 # Límite global por actor (ver _rate_limit_key). Override: SOFIA_APP_APPLICATION_RATE_LIMIT (p. ej. "250/minute").
-_default_app_limit = (os.getenv("SOFIA_APP_APPLICATION_RATE_LIMIT") or "100/minute").strip()
+_default_app_limit = (
+    os.getenv("SOFIA_APP_APPLICATION_RATE_LIMIT") or "100/minute"
+).strip()
 APPLICATION_LIMITS = _default_app_limit or "100/minute"
 
 # Inferencia cara: chat completions (ARS 20-A). Distinto bucket del límite global.
-_default_chat_surface = (os.getenv("SOFIA_APP_CHAT_SURFACE_RATE_LIMIT") or "45/minute").strip()
+_default_chat_surface = (
+    os.getenv("SOFIA_APP_CHAT_SURFACE_RATE_LIMIT") or "45/minute"
+).strip()
 CHAT_SURFACE_RATE_LIMIT = _default_chat_surface or "45/minute"
 
 
 def _rate_limit_enabled() -> bool:
     v = (
-        os.getenv("SOFIA_APP_RATE_LIMIT_ENABLED")
-        or os.getenv("SOFIA_LIGHT_RATE_LIMIT_ENABLED")
-        or "true"
-    ).strip().lower()
+        (
+            os.getenv("SOFIA_APP_RATE_LIMIT_ENABLED")
+            or os.getenv("SOFIA_LIGHT_RATE_LIMIT_ENABLED")
+            or "true"
+        )
+        .strip()
+        .lower()
+    )
     return v not in {"0", "false", "no", "off"}
 
 

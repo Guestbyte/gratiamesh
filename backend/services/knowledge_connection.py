@@ -72,12 +72,16 @@ def public_connection_view(
         )
     if vb == "pgvector_external":
         dsn = d.get("dsn")
-        return KnowledgeConnectionPublic(pgvector_configured=bool(dsn and str(dsn).strip()))
+        return KnowledgeConnectionPublic(
+            pgvector_configured=bool(dsn and str(dsn).strip())
+        )
     if vb == "qdrant_external":
         url = d.get("url")
         ak = d.get("api_key")
         return KnowledgeConnectionPublic(
-            qdrant_url=str(url).strip() if isinstance(url, str) and str(url).strip() else None,
+            qdrant_url=str(url).strip()
+            if isinstance(url, str) and str(url).strip()
+            else None,
             qdrant_has_api_key=bool(ak and str(ak).strip()),
         )
     return KnowledgeConnectionPublic()

@@ -132,7 +132,10 @@ def _ensure_postgres_engine_from_topology() -> None:
     global _postgres_engine
     from backend.core.crypto_secrets import decrypt_secret
     from backend.models.catalog import DatabaseTopology, ExternalDatabaseConnection
-    from backend.services.database_topology import build_postgres_url, get_or_create_topology
+    from backend.services.database_topology import (
+        build_postgres_url,
+        get_or_create_topology,
+    )
 
     if _postgres_engine is not None:
         try:
@@ -369,7 +372,9 @@ def _migrate_knowledge_context_validation(engine) -> None:
     if "context_min_score" not in cols:
         stmts.append("ALTER TABLE knowledges ADD COLUMN context_min_score FLOAT")
     if "context_max_chunk_chars" not in cols:
-        stmts.append("ALTER TABLE knowledges ADD COLUMN context_max_chunk_chars INTEGER")
+        stmts.append(
+            "ALTER TABLE knowledges ADD COLUMN context_max_chunk_chars INTEGER"
+        )
     if "context_max_age_hours" not in cols:
         stmts.append("ALTER TABLE knowledges ADD COLUMN context_max_age_hours FLOAT")
     if not stmts:
@@ -512,9 +517,17 @@ def _migrate_knowledge_documents_source_uri(engine) -> None:
     dialect = engine.dialect.name
     with engine.begin() as conn:
         if dialect == "postgresql":
-            conn.execute(text("ALTER TABLE knowledge_documents ADD COLUMN source_uri VARCHAR(2048)"))
+            conn.execute(
+                text(
+                    "ALTER TABLE knowledge_documents ADD COLUMN source_uri VARCHAR(2048)"
+                )
+            )
         else:
-            conn.execute(text("ALTER TABLE knowledge_documents ADD COLUMN source_uri VARCHAR(2048)"))
+            conn.execute(
+                text(
+                    "ALTER TABLE knowledge_documents ADD COLUMN source_uri VARCHAR(2048)"
+                )
+            )
 
 
 def _migrate_app_settings_metrics_token(engine) -> None:
@@ -528,7 +541,9 @@ def _migrate_app_settings_metrics_token(engine) -> None:
     if "metrics_token" in cols:
         return
     with engine.connect() as conn:
-        conn.execute(text("ALTER TABLE app_settings ADD COLUMN metrics_token VARCHAR(256)"))
+        conn.execute(
+            text("ALTER TABLE app_settings ADD COLUMN metrics_token VARCHAR(256)")
+        )
         conn.commit()
 
 
@@ -547,25 +562,39 @@ def _migrate_app_settings_email_delivery(engine) -> None:
             "ALTER TABLE app_settings ADD COLUMN email_provider VARCHAR(16) NOT NULL DEFAULT 'disabled'"
         )
     if "email_from_name" not in cols:
-        statements.append("ALTER TABLE app_settings ADD COLUMN email_from_name VARCHAR(128)")
+        statements.append(
+            "ALTER TABLE app_settings ADD COLUMN email_from_name VARCHAR(128)"
+        )
     if "email_from_email" not in cols:
-        statements.append("ALTER TABLE app_settings ADD COLUMN email_from_email VARCHAR(256)")
+        statements.append(
+            "ALTER TABLE app_settings ADD COLUMN email_from_email VARCHAR(256)"
+        )
 
     if "smtp_host" not in cols:
         statements.append("ALTER TABLE app_settings ADD COLUMN smtp_host VARCHAR(255)")
     if "smtp_port" not in cols:
         statements.append("ALTER TABLE app_settings ADD COLUMN smtp_port INTEGER")
     if "smtp_username" not in cols:
-        statements.append("ALTER TABLE app_settings ADD COLUMN smtp_username VARCHAR(255)")
+        statements.append(
+            "ALTER TABLE app_settings ADD COLUMN smtp_username VARCHAR(255)"
+        )
     if "smtp_password_encrypted" not in cols:
-        statements.append("ALTER TABLE app_settings ADD COLUMN smtp_password_encrypted TEXT")
+        statements.append(
+            "ALTER TABLE app_settings ADD COLUMN smtp_password_encrypted TEXT"
+        )
     if "smtp_use_tls" not in cols:
-        statements.append("ALTER TABLE app_settings ADD COLUMN smtp_use_tls INTEGER NOT NULL DEFAULT 1")
+        statements.append(
+            "ALTER TABLE app_settings ADD COLUMN smtp_use_tls INTEGER NOT NULL DEFAULT 1"
+        )
 
     if "sendgrid_api_key_encrypted" not in cols:
-        statements.append("ALTER TABLE app_settings ADD COLUMN sendgrid_api_key_encrypted TEXT")
+        statements.append(
+            "ALTER TABLE app_settings ADD COLUMN sendgrid_api_key_encrypted TEXT"
+        )
     if "resend_api_key_encrypted" not in cols:
-        statements.append("ALTER TABLE app_settings ADD COLUMN resend_api_key_encrypted TEXT")
+        statements.append(
+            "ALTER TABLE app_settings ADD COLUMN resend_api_key_encrypted TEXT"
+        )
 
     if not statements:
         return
@@ -599,13 +628,17 @@ def _migrate_app_settings_langsmith(engine) -> None:
             "ALTER TABLE app_settings ADD COLUMN langsmith_api_url VARCHAR(512) NOT NULL DEFAULT 'https://api.smith.langchain.com'"
         )
     if "langsmith_api_key" not in cols:
-        statements.append("ALTER TABLE app_settings ADD COLUMN langsmith_api_key VARCHAR(512)")
+        statements.append(
+            "ALTER TABLE app_settings ADD COLUMN langsmith_api_key VARCHAR(512)"
+        )
     if "langsmith_project" not in cols:
         statements.append(
             "ALTER TABLE app_settings ADD COLUMN langsmith_project VARCHAR(256) NOT NULL DEFAULT 'default'"
         )
     if "langsmith_workspace_id" not in cols:
-        statements.append("ALTER TABLE app_settings ADD COLUMN langsmith_workspace_id VARCHAR(128)")
+        statements.append(
+            "ALTER TABLE app_settings ADD COLUMN langsmith_workspace_id VARCHAR(128)"
+        )
     if not statements:
         return
     with engine.begin() as conn:
@@ -699,7 +732,9 @@ def _migrate_app_settings_llm_provider_defaults(engine) -> None:
     if "llm_provider_defaults_json" in cols:
         return
     with engine.begin() as conn:
-        conn.execute(text("ALTER TABLE app_settings ADD COLUMN llm_provider_defaults_json TEXT"))
+        conn.execute(
+            text("ALTER TABLE app_settings ADD COLUMN llm_provider_defaults_json TEXT")
+        )
 
 
 def _migrate_app_settings_app_display_name(engine) -> None:
@@ -733,11 +768,15 @@ def _migrate_app_settings_system_avatar_storage(engine) -> None:
     with engine.begin() as conn:
         if "system_avatar_backend" not in cols:
             conn.execute(
-                text("ALTER TABLE app_settings ADD COLUMN system_avatar_backend VARCHAR(16)")
+                text(
+                    "ALTER TABLE app_settings ADD COLUMN system_avatar_backend VARCHAR(16)"
+                )
             )
         if "system_avatar_blob" not in cols:
             conn.execute(
-                text(f"ALTER TABLE app_settings ADD COLUMN system_avatar_blob {blob_type}")
+                text(
+                    f"ALTER TABLE app_settings ADD COLUMN system_avatar_blob {blob_type}"
+                )
             )
 
 
@@ -853,9 +892,13 @@ def _sqlite_migrate_audit_settings_prune(engine) -> None:
         col_names = [r[1] for r in rows]
         if "prune_enabled" not in col_names:
             conn.execute(
-                text("ALTER TABLE audit_settings ADD COLUMN prune_enabled INTEGER NOT NULL DEFAULT 1")
+                text(
+                    "ALTER TABLE audit_settings ADD COLUMN prune_enabled INTEGER NOT NULL DEFAULT 1"
+                )
             )
         if "prune_interval_seconds" not in col_names:
             conn.execute(
-                text("ALTER TABLE audit_settings ADD COLUMN prune_interval_seconds INTEGER NOT NULL DEFAULT 3600")
+                text(
+                    "ALTER TABLE audit_settings ADD COLUMN prune_interval_seconds INTEGER NOT NULL DEFAULT 3600"
+                )
             )

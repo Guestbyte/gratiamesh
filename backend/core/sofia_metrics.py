@@ -77,7 +77,21 @@ def _ensure_metrics() -> None:
             "HTTP request duration in seconds",
             ["method", "route"],
             registry=REGISTRY,
-            buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0),
+            buckets=(
+                0.005,
+                0.01,
+                0.025,
+                0.05,
+                0.1,
+                0.25,
+                0.5,
+                1.0,
+                2.5,
+                5.0,
+                10.0,
+                30.0,
+                60.0,
+            ),
         )
         _event_loop_lag_ms = Gauge(
             "gratiamesh_event_loop_lag_ms",
@@ -380,8 +394,8 @@ def get_telemetry_snapshot(
     alert_slow = dur_max >= HTTP_SLOW_WINDOW_MAX_MS
     alert_rate = rl > 0
     alert_raw = rc_u > 0
-    alert_upstream_cap = (
-        slots_lim > 0 and slots_in >= int(slots_lim * UPSTREAM_SATURATION_RATIO)
+    alert_upstream_cap = slots_lim > 0 and slots_in >= int(
+        slots_lim * UPSTREAM_SATURATION_RATIO
     )
 
     return {

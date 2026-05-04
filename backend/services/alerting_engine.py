@@ -22,7 +22,11 @@ from backend.models.alert_rule import AlertRule
 from backend.models.alert_rule_state import AlertRuleState
 from backend.services.alert_rules_service import parse_rule_config, rule_to_emails
 from backend.services.app_settings_service import get_app_settings
-from backend.services.email_delivery import EmailDeliveryError, EmailPayload, email_backend_from_settings
+from backend.services.email_delivery import (
+    EmailDeliveryError,
+    EmailPayload,
+    email_backend_from_settings,
+)
 from backend.services.readiness import run_readiness_checks
 from backend.services.dashboard_stats import _sqlite_database_file_size_bytes
 
@@ -41,7 +45,9 @@ def _should_notify(st: AlertRuleState, *, now: datetime, cooldown_seconds: int) 
     return (now - st.last_notified_at).total_seconds() >= cooldown_seconds
 
 
-def _eval_db_size_gb(db: Session, rule: AlertRule, cfg: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
+def _eval_db_size_gb(
+    db: Session, rule: AlertRule, cfg: dict[str, Any]
+) -> tuple[bool, dict[str, Any]]:
     threshold_gb = float(cfg.get("threshold_gb") or 0)
     # Para sqlite: usamos DATABASE_URL desde config (misma lógica del KPI).
     from backend.core.config import get_settings
@@ -50,17 +56,25 @@ def _eval_db_size_gb(db: Session, rule: AlertRule, cfg: dict[str, Any]) -> tuple
     size_bytes = _sqlite_database_file_size_bytes(database_url)
     size_gb = size_bytes / (1024**3)
     met = threshold_gb > 0 and size_gb >= threshold_gb
-    ctx = {"size_bytes": int(size_bytes), "size_gb": round(size_gb, 3), "threshold_gb": threshold_gb}
+    ctx = {
+        "size_bytes": int(size_bytes),
+        "size_gb": round(size_gb, 3),
+        "threshold_gb": threshold_gb,
+    }
     return met, ctx
 
 
-def _eval_readiness_failed(db: Session, rule: AlertRule, cfg: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
+def _eval_readiness_failed(
+    db: Session, rule: AlertRule, cfg: dict[str, Any]
+) -> tuple[bool, dict[str, Any]]:
     ok, checks, summary = run_readiness_checks()
     met = not ok
     return met, {"checks": checks.model_dump(), "summary": summary}
 
 
-def _eval_scheduled_task_failures(db: Session, rule: AlertRule, cfg: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
+def _eval_scheduled_task_failures(
+    db: Session, rule: AlertRule, cfg: dict[str, Any]
+) -> tuple[bool, dict[str, Any]]:
     # Fuente: audit_events kind=system action startswith "task_failed:"
     from backend.models.audit_event import AuditEvent
     from sqlalchemy import func
@@ -76,7 +90,11 @@ def _eval_scheduled_task_failures(db: Session, rule: AlertRule, cfg: dict[str, A
     )
     n = int(q.scalar() or 0)
     met = n >= threshold
-    return met, {"failures": n, "threshold": threshold, "window_seconds": window_seconds}
+    return met, {
+        "failures": n,
+        "threshold": threshold,
+        "window_seconds": window_seconds,
+    }
 
 
 _EVAL_BY_TYPE: dict[str, Any] = {
@@ -86,7 +104,9 @@ _EVAL_BY_TYPE: dict[str, Any] = {
 }
 
 
-async def _notify_rule(db: Session, rule: AlertRule, st: AlertRuleState, *, met_ctx: dict[str, Any]) -> None:
+async def _notify_rule(
+    db: Session, rule: AlertRule, st: AlertRuleState, *, met_ctx: dict[str, Any]
+) -> None:
     app = get_app_settings(db)
     backend = email_backend_from_settings(app)
     to, cc = rule_to_emails(rule)
@@ -133,7 +153,11 @@ async def evaluate_rules_once() -> None:
         now = _utcnow()
         rules = db.query(AlertRule).filter(AlertRule.enabled.is_(True)).all()
         for rule in rules:
-            st = db.query(AlertRuleState).filter(AlertRuleState.rule_id == rule.id).first()
+            st = (
+                db.query(AlertRuleState)
+                .filter(AlertRuleState.rule_id == rule.id)
+                .first()
+            )
             if not st:
                 st = AlertRuleState(rule_id=rule.id, state="OK")
                 db.add(st)
@@ -157,11 +181,15 @@ async def evaluate_rules_once() -> None:
                 continue
 
             prev = st.state
-            cur = _transition_state(st, now=now, condition_met=bool(met), for_seconds=int(rule.for_seconds))
+            cur = _transition_state(
+                st, now=now, condition_met=bool(met), for_seconds=int(rule.for_seconds)
+            )
             if cur == "FIRING" and prev != "FIRING":
                 st.last_triggered_at = now
 
-            if cur == "FIRING" and _should_notify(st, now=now, cooldown_seconds=int(rule.cooldown_seconds)):
+            if cur == "FIRING" and _should_notify(
+                st, now=now, cooldown_seconds=int(rule.cooldown_seconds)
+            ):
                 try:
                     await _notify_rule(db, rule, st, met_ctx=ctx)
                     st.last_notified_at = now
@@ -196,14 +224,20 @@ async def _tick_scheduled() -> None:
         if not rules:
             return
         for rule in rules:
-            st = db.query(AlertRuleState).filter(AlertRuleState.rule_id == rule.id).first()
+            st = (
+                db.query(AlertRuleState)
+                .filter(AlertRuleState.rule_id == rule.id)
+                .first()
+            )
             if not st:
                 st = AlertRuleState(rule_id=rule.id, state="OK")
                 db.add(st)
                 db.commit()
                 db.refresh(st)
             last = st.last_eval_at
-            due = last is None or (now - last).total_seconds() >= int(rule.schedule_seconds or 60)
+            due = last is None or (now - last).total_seconds() >= int(
+                rule.schedule_seconds or 60
+            )
             if not due:
                 continue
             # Reusar implementación común (eval single rule) con commit/notify.
@@ -212,4 +246,3 @@ async def _tick_scheduled() -> None:
     finally:
         db.close()
     await evaluate_rules_once()
-

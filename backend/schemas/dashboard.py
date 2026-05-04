@@ -16,7 +16,9 @@ from pydantic import BaseModel, Field
 class DashboardStatsResponse(BaseModel):
     """Métricas de resumen; valores 0 cuando no hay filas en BD."""
 
-    version: str = Field(description="Versión del servicio (Settings / VERSION / Docker)")
+    version: str = Field(
+        description="Versión del servicio (Settings / VERSION / Docker)"
+    )
     users_total: int = Field(ge=0)
     users_enabled: int = Field(ge=0)
     admins: int = Field(ge=0)
@@ -43,11 +45,19 @@ class DashboardStatsResponse(BaseModel):
     )
 
     # Presupuesto diario tokens UTC (DailyTokenTotals + límites app_settings — ARS 19).
-    tokens_day_utc_prompt: int = Field(ge=0, description="Suma prompt global del día UTC actual")
-    tokens_day_utc_completion: int = Field(ge=0, description="Suma completion global del día UTC actual")
+    tokens_day_utc_prompt: int = Field(
+        ge=0, description="Suma prompt global del día UTC actual"
+    )
+    tokens_day_utc_completion: int = Field(
+        ge=0, description="Suma completion global del día UTC actual"
+    )
     tokens_day_utc_total: int = Field(ge=0)
-    max_daily_tokens_global: int = Field(ge=0, description="Tope día UTC global; 0 = sin límite")
-    max_daily_tokens_per_user: int = Field(ge=0, description="0 = sin límite por usuario")
+    max_daily_tokens_global: int = Field(
+        ge=0, description="Tope día UTC global; 0 = sin límite"
+    )
+    max_daily_tokens_per_user: int = Field(
+        ge=0, description="0 = sin límite por usuario"
+    )
     max_daily_tokens_per_agent: int = Field(ge=0)
     max_daily_tokens_per_llm: int = Field(ge=0)
 
@@ -62,7 +72,8 @@ class DashboardStatsResponse(BaseModel):
 
     # Telemetría del proceso (HTTP, /raw, rate limit, concurrencia upstream) — desde el arranque.
     telemetry_http_requests_total: int = Field(
-        ge=0, description="Respuestas HTTP contabilizadas (2xx/3xx vs 4xx vs 5xx agregadas)"
+        ge=0,
+        description="Respuestas HTTP contabilizadas (2xx/3xx vs 4xx vs 5xx agregadas)",
     )
     telemetry_http_5xx_total: int = Field(ge=0)
     telemetry_http_5xx_ratio: float = Field(
@@ -95,7 +106,9 @@ class DashboardStatsResponse(BaseModel):
     alert_http_slow_requests: bool = Field(
         description="Al menos una petición reciente superó el umbral de latencia"
     )
-    alert_rate_limit: bool = Field(description="Ha habido al menos un 429 por rate limit global")
+    alert_rate_limit: bool = Field(
+        description="Ha habido al menos un 429 por rate limit global"
+    )
     alert_raw_upstream_errors: bool = Field(
         description="Algún POST /raw/*/chat/completions respondió 5xx (p. ej. upstream)"
     )

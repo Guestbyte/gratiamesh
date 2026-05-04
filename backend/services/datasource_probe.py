@@ -17,7 +17,9 @@ from sqlalchemy.engine import URL
 logger = logging.getLogger(__name__)
 
 
-def _ok(sample: dict[str, Any] | None = None) -> tuple[bool, str | None, dict[str, Any] | None]:
+def _ok(
+    sample: dict[str, Any] | None = None,
+) -> tuple[bool, str | None, dict[str, Any] | None]:
     return True, None, sample or {}
 
 
@@ -116,7 +118,9 @@ def probe_sql(cfg: dict[str, Any]) -> tuple[bool, str | None, dict[str, Any] | N
                         "WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' LIMIT 8"
                     )
                 )
-                sample["objects"] = [{"name": row[0], "type": row[1]} for row in r.fetchall()]
+                sample["objects"] = [
+                    {"name": row[0], "type": row[1]} for row in r.fetchall()
+                ]
         return _ok(sample)
     except Exception as e:
         logger.warning("SQL probe failed: %s", e, exc_info=True)
@@ -177,13 +181,17 @@ def probe_s3(cfg: dict[str, Any]) -> tuple[bool, str | None, dict[str, Any] | No
             kwargs["Prefix"] = prefix
         out = client.list_objects_v2(**kwargs)
         keys = [o["Key"] for o in (out.get("Contents") or [])]
-        return _ok({"bucket": bucket, "object_keys": keys, "truncated": out.get("IsTruncated")})
+        return _ok(
+            {"bucket": bucket, "object_keys": keys, "truncated": out.get("IsTruncated")}
+        )
     except (ClientError, BotoCoreError, Exception) as e:
         logger.warning("S3 probe failed: %s", e, exc_info=True)
         return _fail(str(e))
 
 
-def probe_sharepoint(cfg: dict[str, Any]) -> tuple[bool, str | None, dict[str, Any] | None]:
+def probe_sharepoint(
+    cfg: dict[str, Any],
+) -> tuple[bool, str | None, dict[str, Any] | None]:
     try:
         from office365.runtime.auth.client_credential import ClientCredential
         from office365.sharepoint.client_context import ClientContext
@@ -267,7 +275,9 @@ def probe_smb(cfg: dict[str, Any]) -> tuple[bool, str | None, dict[str, Any] | N
         return _fail(str(e))
 
 
-def probe_sharepoint_graph(cfg: dict[str, Any]) -> tuple[bool, str | None, dict[str, Any] | None]:
+def probe_sharepoint_graph(
+    cfg: dict[str, Any],
+) -> tuple[bool, str | None, dict[str, Any] | None]:
     try:
         import httpx
     except ImportError:
@@ -280,7 +290,9 @@ def probe_sharepoint_graph(cfg: dict[str, Any]) -> tuple[bool, str | None, dict[
     site_path = (cfg.get("site_path") or "").strip().strip("/")
 
     if not all([tenant, client_id, client_secret, hostname]):
-        return _fail("tenant_id, client_id, client_secret and site_hostname are required")
+        return _fail(
+            "tenant_id, client_id, client_secret and site_hostname are required"
+        )
 
     try:
         token_url = f"https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token"
@@ -336,7 +348,9 @@ _PROBERS: dict[str, Any] = {
 }
 
 
-def probe_datasource(dtype: str, cfg: dict[str, Any]) -> tuple[bool, str | None, dict[str, Any] | None]:
+def probe_datasource(
+    dtype: str, cfg: dict[str, Any]
+) -> tuple[bool, str | None, dict[str, Any] | None]:
     fn = _PROBERS.get(dtype)
     if not fn:
         return _fail(f"No probe implemented for type {dtype!r}")

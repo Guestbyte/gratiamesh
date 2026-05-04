@@ -108,7 +108,9 @@ def create_alert_rule(body: AlertRuleCreate, db: Session = Depends(get_db)):
 
 
 @router.patch("/{rule_id}", response_model=AlertRuleResponse)
-def patch_alert_rule(rule_id: int, body: AlertRuleUpdate, db: Session = Depends(get_db)):
+def patch_alert_rule(
+    rule_id: int, body: AlertRuleUpdate, db: Session = Depends(get_db)
+):
     r = get_rule(db, rule_id)
     if not r:
         raise HTTPException(status_code=404, detail="Rule not found")
@@ -177,4 +179,3 @@ async def post_test_email(body: AlertTestEmailRequest, db: Session = Depends(get
         return AlertTestEmailResponse(success=True)
     except EmailDeliveryError as e:
         return AlertTestEmailResponse(success=False, error=str(e))
-

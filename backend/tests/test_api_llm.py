@@ -187,4 +187,3 @@ def test_create_llm_normalizes_litellm_alias(client: TestClient) -> None:
     )
     assert r.status_code == 201
     assert r.json()["provider"] == "litellm_proxy"
-

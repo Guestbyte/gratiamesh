@@ -48,7 +48,9 @@ def create_storage_source(db: Session, data: StorageSourceCreate) -> StorageSour
     return row
 
 
-def update_storage_source(db: Session, source_id: int, data: StorageSourceUpdate) -> StorageSource | None:
+def update_storage_source(
+    db: Session, source_id: int, data: StorageSourceUpdate
+) -> StorageSource | None:
     row = get_storage_source(db, source_id)
     if not row:
         return None
@@ -81,10 +83,16 @@ def delete_storage_source(db: Session, source_id: int) -> bool:
 
 
 def list_bindings(db: Session) -> list[StoragePurposeBinding]:
-    return db.query(StoragePurposeBinding).order_by(StoragePurposeBinding.purpose.asc()).all()
+    return (
+        db.query(StoragePurposeBinding)
+        .order_by(StoragePurposeBinding.purpose.asc())
+        .all()
+    )
 
 
-def replace_bindings(db: Session, body: StorageBindingsUpdate) -> list[StoragePurposeBinding]:
+def replace_bindings(
+    db: Session, body: StorageBindingsUpdate
+) -> list[StoragePurposeBinding]:
     purposes_seen: set[str] = set()
     for b in body.bindings:
         if b.purpose in purposes_seen:
@@ -121,7 +129,11 @@ def resolve_purpose(
     """
     Devuelve (source, access_key, secret_key, bucket, prefix) o None.
     """
-    b = db.query(StoragePurposeBinding).filter(StoragePurposeBinding.purpose == purpose).first()
+    b = (
+        db.query(StoragePurposeBinding)
+        .filter(StoragePurposeBinding.purpose == purpose)
+        .first()
+    )
     if not b:
         return None
     src = get_storage_source(db, b.storage_source_id)

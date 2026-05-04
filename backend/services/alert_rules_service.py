@@ -45,7 +45,9 @@ def get_rule(db: Session, rule_id: int) -> AlertRule | None:
 
 
 def get_rule_state(db: Session, rule_id: int) -> AlertRuleState | None:
-    return db.query(AlertRuleState).filter(AlertRuleState.rule_id == int(rule_id)).first()
+    return (
+        db.query(AlertRuleState).filter(AlertRuleState.rule_id == int(rule_id)).first()
+    )
 
 
 def ensure_state(db: Session, rule_id: int) -> AlertRuleState:
@@ -175,4 +177,3 @@ def parse_state_context(st: AlertRuleState | None) -> dict[str, Any] | None:
         return v if isinstance(v, dict) else None
     except Exception:
         return None
-

@@ -10,12 +10,19 @@ from backend.schemas.database_cluster import (
     ExternalDatabaseConnectionCreate,
     ExternalDatabaseConnectionUpdate,
 )
-from backend.services.database_topology import build_postgres_url, get_or_create_topology
+from backend.services.database_topology import (
+    build_postgres_url,
+    get_or_create_topology,
+)
 from backend.services.db_replication import test_postgres_url
 
 
 def list_connections(db: Session) -> list[ExternalDatabaseConnection]:
-    return db.query(ExternalDatabaseConnection).order_by(ExternalDatabaseConnection.id.asc()).all()
+    return (
+        db.query(ExternalDatabaseConnection)
+        .order_by(ExternalDatabaseConnection.id.asc())
+        .all()
+    )
 
 
 def get_connection(db: Session, cid: int) -> ExternalDatabaseConnection | None:
@@ -99,7 +106,9 @@ def test_saved_connection(db: Session, cid: int) -> tuple[bool, str]:
     return ok, msg
 
 
-def validate_topology_references(db: Session, external_connection_id: int | None) -> bool:
+def validate_topology_references(
+    db: Session, external_connection_id: int | None
+) -> bool:
     if external_connection_id is None:
         return True
     return get_connection(db, external_connection_id) is not None

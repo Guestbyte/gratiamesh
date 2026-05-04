@@ -23,11 +23,15 @@ def langsmith_config_from_app_row(row: AppSettings) -> LangSmithChatConfig | Non
     key = (getattr(row, "langsmith_api_key", None) or "").strip()
     if not key:
         return None
-    url = (getattr(row, "langsmith_api_url", None) or "").strip() or "https://api.smith.langchain.com"
+    url = (
+        getattr(row, "langsmith_api_url", None) or ""
+    ).strip() or "https://api.smith.langchain.com"
     proj = (getattr(row, "langsmith_project", None) or "").strip() or "default"
     ws = getattr(row, "langsmith_workspace_id", None)
     ws = (str(ws).strip() if ws else None) or None
-    return LangSmithChatConfig(api_key=key, api_url=url.rstrip("/"), project=proj, workspace_id=ws)
+    return LangSmithChatConfig(
+        api_key=key, api_url=url.rstrip("/"), project=proj, workspace_id=ws
+    )
 
 
 def make_langsmith_async_openai_client(

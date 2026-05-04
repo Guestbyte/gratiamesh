@@ -41,7 +41,10 @@ from backend.schemas.audit_settings import (
 )
 from backend.schemas.dashboard import DashboardStatsResponse
 from backend.schemas.health import HealthResponse, ReadyResponse, VersionResponse
-from backend.schemas.scheduled_task import ScheduledTaskPauseUpdate, ScheduledTaskResponse
+from backend.schemas.scheduled_task import (
+    ScheduledTaskPauseUpdate,
+    ScheduledTaskResponse,
+)
 from backend.services.app_settings_service import (
     get_app_settings,
     update_app_settings,
@@ -76,7 +79,12 @@ from backend.schemas.subscription import (
     SubscriptionUpdate,
 )
 from backend.schemas.auth import LoginRequest, LogoutResponse, UserMe
-from backend.schemas.user import UserCreate, UserCreateResponse, UserResponse, UserUpdate
+from backend.schemas.user import (
+    UserCreate,
+    UserCreateResponse,
+    UserResponse,
+    UserUpdate,
+)
 from backend.schemas.user_api_key import UserApiKeyRevealed
 from backend.services.agents_crud import count_agents_using_llm, list_agents_for_llm
 from backend.services.knowledge_crud import count_knowledge_using_embedding_llm
@@ -135,7 +143,9 @@ from sqlalchemy.orm import Session
 router = APIRouter()
 
 router.include_router(storage_router, prefix="/storage", tags=["storage"])
-router.include_router(vector_endpoint_router, prefix="/vector-endpoints", tags=["vector-endpoints"])
+router.include_router(
+    vector_endpoint_router, prefix="/vector-endpoints", tags=["vector-endpoints"]
+)
 router.include_router(database_router, prefix="/database", tags=["database"])
 router.include_router(litellm_router, tags=["litellm"])
 router.include_router(branding_router, tags=["branding"])

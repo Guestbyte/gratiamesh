@@ -52,11 +52,7 @@ def create_session_for_user(db: Session, user: User) -> tuple[str, datetime]:
 def get_user_from_session(db: Session, session_id: str) -> User | None:
     if not session_id:
         return None
-    sess = (
-        db.query(SessionModel)
-        .filter(SessionModel.session_id == session_id)
-        .first()
-    )
+    sess = db.query(SessionModel).filter(SessionModel.session_id == session_id).first()
     if not sess:
         return None
     if sess.expires_at and sess.expires_at < utc_now_naive():
@@ -75,4 +71,3 @@ def delete_session(db: Session, session_id: str) -> bool:
     db.delete(sess)
     db.commit()
     return True
-

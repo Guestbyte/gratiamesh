@@ -14,7 +14,9 @@ def get_or_create_secret_key() -> str:
     Prioridad: env SOFIA_APP_SECRET_KEY → tabla system_config (key='secret_key').
     Si no existe, genera una nueva y la persiste.
     """
-    raw = (os.getenv("SOFIA_APP_SECRET_KEY") or os.getenv("SOFIA_LIGHT_SECRET_KEY") or "").strip()
+    raw = (
+        os.getenv("SOFIA_APP_SECRET_KEY") or os.getenv("SOFIA_LIGHT_SECRET_KEY") or ""
+    ).strip()
     if raw:
         return raw
 

@@ -85,4 +85,3 @@ class AlertTestEmailRequest(BaseModel):
 class AlertTestEmailResponse(BaseModel):
     success: bool
     error: str | None = None
-

@@ -40,4 +40,3 @@ def decrypt_secret(token: str) -> str:
         return _fernet().decrypt(token.encode("ascii")).decode("utf-8")
     except InvalidToken:
         return ""
-

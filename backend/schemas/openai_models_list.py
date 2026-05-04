@@ -10,7 +10,10 @@ from pydantic import BaseModel, Field
 class OpenAIModelItem(BaseModel):
     """Un modelo en `data[]` (paridad con proxy SofIA / OpenAI)."""
 
-    id: str = Field(..., description="Identificador lógico: `llms.name` (valor de `model` en chat completions).")
+    id: str = Field(
+        ...,
+        description="Identificador lógico: `llms.name` (valor de `model` en chat completions).",
+    )
     created: int | None = Field(None, description="Siempre null en esta API.")
     object: Literal["model"] = "model"
     owned_by: str = Field(..., description="Producto que expone el modelo.")

@@ -28,7 +28,10 @@ from backend.api.raw_chat import router as raw_router
 from backend.core.cache import close_cache
 from backend.core.config import get_settings
 from backend.core.database import init_db
-from backend.core.logging_config import apply_application_log_level, initial_log_level_from_env
+from backend.core.logging_config import (
+    apply_application_log_level,
+    initial_log_level_from_env,
+)
 from backend.middlewares.prometheus_http_middleware import PrometheusHTTPMiddleware
 from backend.middlewares.rate_limit import limiter
 from backend.middlewares.security_middleware import SecurityHeadersMiddleware
@@ -89,7 +92,9 @@ def _init_database() -> None:
 async def lifespan(app: FastAPI):
     """Startup/shutdown: inicializar y cerrar recursos."""
     logfire.info(f"Starting {get_settings().app_name}")
-    test_mode = (os.getenv("SOFIA_APP_TEST_MODE") or os.getenv("SOFIA_LIGHT_TEST_MODE") or "").lower() in {
+    test_mode = (
+        os.getenv("SOFIA_APP_TEST_MODE") or os.getenv("SOFIA_LIGHT_TEST_MODE") or ""
+    ).lower() in {
         "1",
         "true",
         "yes",
@@ -152,7 +157,7 @@ app = FastAPI(
     description=(
         "Backend API + Frontend SPA (SofIA).\n\n"
         "### Contrato de errores HTTP\n"
-        "- Errores: JSON `{\"detail\": ...}` (string; en **422** `detail` es lista de errores de validación), "
+        '- Errores: JSON `{"detail": ...}` (string; en **422** `detail` es lista de errores de validación), '
         "mismo estilo que FastAPI/OpenAPI en el stack SofIA.\n"
         "- Rutas bajo `/api/v1` usan middleware de auth salvo las explícitamente públicas "
         "(`/health`, `/ready`, `/version`, login, etc.).\n"
@@ -209,7 +214,9 @@ app.include_router(raw_router)
 
 @app.get("/metrics", include_in_schema=False)
 def prometheus_metrics(
-    x_sofia_metrics_token: str | None = Header(default=None, alias="X-Sofia-Metrics-Token"),
+    x_sofia_metrics_token: str | None = Header(
+        default=None, alias="X-Sofia-Metrics-Token"
+    ),
 ):
     """
     Prometheus scrape (text format).

@@ -165,30 +165,44 @@ def enforce_budget_precheck(
         from backend.core.sofia_metrics import observe_token_budget_block
 
         observe_token_budget_block("global")
-        raise HTTPException(status_code=429, detail="Daily token budget exceeded (platform)")
+        raise HTTPException(
+            status_code=429, detail="Daily token budget exceeded (platform)"
+        )
 
     if user_id is not None:
         lu = getattr(settings, "max_daily_tokens_per_user", None)
-        if _limit_enabled(lu) and int(lu or 0) < (totals.get("user", 0) + projected_additional):
+        if _limit_enabled(lu) and int(lu or 0) < (
+            totals.get("user", 0) + projected_additional
+        ):
             from backend.core.sofia_metrics import observe_token_budget_block
 
             observe_token_budget_block("user")
-            raise HTTPException(status_code=429, detail="Daily token budget exceeded (user)")
+            raise HTTPException(
+                status_code=429, detail="Daily token budget exceeded (user)"
+            )
 
     if agent_id is not None:
         la = getattr(settings, "max_daily_tokens_per_agent", None)
-        if _limit_enabled(la) and int(la or 0) < (totals.get("agent", 0) + projected_additional):
+        if _limit_enabled(la) and int(la or 0) < (
+            totals.get("agent", 0) + projected_additional
+        ):
             from backend.core.sofia_metrics import observe_token_budget_block
 
             observe_token_budget_block("agent")
-            raise HTTPException(status_code=429, detail="Daily token budget exceeded (agent)")
+            raise HTTPException(
+                status_code=429, detail="Daily token budget exceeded (agent)"
+            )
 
     ll = getattr(settings, "max_daily_tokens_per_llm", None)
-    if _limit_enabled(ll) and int(ll or 0) < (totals.get("llm", 0) + projected_additional):
+    if _limit_enabled(ll) and int(ll or 0) < (
+        totals.get("llm", 0) + projected_additional
+    ):
         from backend.core.sofia_metrics import observe_token_budget_block
 
         observe_token_budget_block("llm")
-        raise HTTPException(status_code=429, detail="Daily token budget exceeded (model)")
+        raise HTTPException(
+            status_code=429, detail="Daily token budget exceeded (model)"
+        )
 
 
 def record_usage(

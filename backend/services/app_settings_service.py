@@ -5,7 +5,10 @@ from __future__ import annotations
 from typing import Any
 
 from backend.core.concurrency import clamp_upstream_limit, configure_upstream_pools
-from backend.core.logging_config import apply_application_log_level, normalize_application_log_level
+from backend.core.logging_config import (
+    apply_application_log_level,
+    normalize_application_log_level,
+)
 from backend.models.app_settings import AppSettings
 from backend.services.llm_provider_defaults_storage import (
     dump_llm_provider_defaults_json,
@@ -97,7 +100,9 @@ def update_app_settings(
         u = str(qdrant_url).strip() or "http://localhost:6333"
         row.qdrant_url = u[:255]
     if llm_provider_defaults is not None:
-        row.llm_provider_defaults_json = dump_llm_provider_defaults_json(llm_provider_defaults)
+        row.llm_provider_defaults_json = dump_llm_provider_defaults_json(
+            llm_provider_defaults
+        )
     if langfuse_enabled is not None:
         row.langfuse_enabled = bool(langfuse_enabled)
         if row.langfuse_enabled:
@@ -174,7 +179,9 @@ def update_app_settings(
     if max_concurrent_upstream is not None:
         row.max_concurrent_upstream = clamp_upstream_limit(int(max_concurrent_upstream))
     if max_concurrent_upstream_embedding is not None:
-        row.max_concurrent_upstream_embedding = clamp_upstream_limit(int(max_concurrent_upstream_embedding))
+        row.max_concurrent_upstream_embedding = clamp_upstream_limit(
+            int(max_concurrent_upstream_embedding)
+        )
     if max_daily_tokens_global is not None:
         row.max_daily_tokens_global = max(0, int(max_daily_tokens_global))
     if max_daily_tokens_per_user is not None:
@@ -184,7 +191,9 @@ def update_app_settings(
     if max_daily_tokens_per_llm is not None:
         row.max_daily_tokens_per_llm = max(0, int(max_daily_tokens_per_llm))
     if application_log_level is not None:
-        row.application_log_level = normalize_application_log_level(application_log_level)
+        row.application_log_level = normalize_application_log_level(
+            application_log_level
+        )
     db.commit()
     db.refresh(row)
     if (

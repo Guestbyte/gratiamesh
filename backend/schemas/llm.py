@@ -164,7 +164,9 @@ class LLMTestConnectionRequest(BaseModel):
                 raise ValueError("llm_id debe ser positivo")
             return self
         if not self.provider or not (self.model_name or "").strip():
-            raise ValueError("Se requiere llm_id, o bien provider y model_name no vacíos")
+            raise ValueError(
+                "Se requiere llm_id, o bien provider y model_name no vacíos"
+            )
         return self
 
 
@@ -208,4 +210,3 @@ class LLMTopologyResponse(BaseModel):
     llm_id: int
     llm_name: str
     agents: list[LLMTopologyAgentRef] = Field(default_factory=list)
-

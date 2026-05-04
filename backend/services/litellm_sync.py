@@ -63,7 +63,9 @@ async def fetch_litellm_models(instance: LiteLLMInstance) -> list[dict[str, Any]
     limits = upstream_httpx_limits()
     async with acquire_upstream_slot_worker():
         async with httpx.AsyncClient(timeout=20.0, limits=limits) as client:
-            res = await client.get(url, headers=headers, params={"include_metadata": "true"})
+            res = await client.get(
+                url, headers=headers, params={"include_metadata": "true"}
+            )
             res.raise_for_status()
             payload = res.json()
 
@@ -112,9 +114,7 @@ async def sync_litellm_instance(
         if extra.get("litellm_instance_id") == instance.id:
             managed_by_instance.append(llm)
 
-    managed_name_to_llm: dict[str, LLM] = {
-        llm.name: llm for llm in managed_by_instance
-    }
+    managed_name_to_llm: dict[str, LLM] = {llm.name: llm for llm in managed_by_instance}
 
     created = 0
     updated = 0
@@ -192,4 +192,3 @@ async def sync_litellm_instance(
     instance.last_sync_message = f"Synced {len(desired_model_ids)} model(s) from lite"
     db.commit()
     return (created, updated, disabled_missing)
-

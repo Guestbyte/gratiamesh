@@ -15,4 +15,3 @@ def test_auth_login_is_rate_limited() -> None:
         statuses.append(r.status_code)
 
     assert 429 in statuses, f"Expected at least one 429, got {statuses}"
-

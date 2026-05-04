@@ -29,7 +29,11 @@ def normalize_application_log_level(value: str | None) -> LevelName:
 
 
 def initial_log_level_from_env() -> LevelName:
-    raw = (os.getenv("SOFIA_APP_LOG_LEVEL") or os.getenv("SOFIA_LIGHT_LOG_LEVEL") or "").strip().upper()
+    raw = (
+        (os.getenv("SOFIA_APP_LOG_LEVEL") or os.getenv("SOFIA_LIGHT_LOG_LEVEL") or "")
+        .strip()
+        .upper()
+    )
     return normalize_application_log_level(raw)
 
 
@@ -44,9 +48,13 @@ def apply_application_log_level(level: str | None) -> None:
         logging.getLogger(name).setLevel(numeric)
 
     # SQL: en DEBUG se emiten sentencias (nivel INFO en el logger del engine).
-    logging.getLogger("sqlalchemy.engine").setLevel(logging.INFO if is_debug else logging.WARNING)
+    logging.getLogger("sqlalchemy.engine").setLevel(
+        logging.INFO if is_debug else logging.WARNING
+    )
     logging.getLogger("sqlalchemy.pool").setLevel(logging.WARNING)
-    logging.getLogger("sqlalchemy.orm").setLevel(logging.INFO if is_debug else logging.WARNING)
+    logging.getLogger("sqlalchemy.orm").setLevel(
+        logging.INFO if is_debug else logging.WARNING
+    )
 
     for name in ("httpx", "httpcore", "urllib3", "boto3", "botocore", "s3transfer"):
         logging.getLogger(name).setLevel(logging.DEBUG if is_debug else logging.WARNING)
