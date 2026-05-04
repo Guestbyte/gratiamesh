@@ -12,6 +12,7 @@ from sqlalchemy.engine.url import make_url
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session as DBSession
 
+from backend.core.utc_now import utc_now_naive
 from backend.models.agent import Agent
 from backend.models.daily_token_totals import DailyTokenTotals
 from backend.models.datasource import Datasource
@@ -48,7 +49,7 @@ def _sqlite_database_file_size_bytes(database_url: str) -> int:
 @logfire.instrument("get_dashboard_stats")
 def get_dashboard_stats(db: DBSession, *, version: str, database_url: str) -> dict:
     """Devuelve contadores para el panel de inicio."""
-    now = datetime.utcnow()
+    now = utc_now_naive()
 
     users_total = db.query(func.count(User.id)).scalar() or 0
     users_enabled = db.query(func.count(User.id)).filter(User.enabled.is_(True)).scalar() or 0

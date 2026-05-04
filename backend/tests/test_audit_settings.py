@@ -1,9 +1,10 @@
 """Tests de retención y purga de auditoría."""
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from fastapi.testclient import TestClient
 
+from backend.core.utc_now import utc_now_naive
 from backend.models.audit_event import AuditEvent
 
 
@@ -26,7 +27,7 @@ def test_post_purge_removes_stale_event(client: TestClient) -> None:
     SessionLocal = get_session_local()
     db = SessionLocal()
     try:
-        old = datetime.utcnow() - timedelta(days=100)
+        old = utc_now_naive() - timedelta(days=100)
         e = AuditEvent(
             event_kind="http",
             action="POST /x",
