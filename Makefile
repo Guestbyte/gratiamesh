@@ -14,7 +14,8 @@ help:
 	@echo "  make logs-tail    - Últimas 200 líneas (todos los servicios)"
 	@echo "  make logs-errors  - Buscar patrones error/exception en logs recientes"
 	@echo "  make test-backend - Ejecutar tests de backend (pytest)"
-	@echo "  make test-front   - Ejecutar tests de frontend (vitest)"
+	@echo "  make test-front          - Ejecutar tests de frontend (vitest)"
+	@echo "  make test-front-coverage - Tests frontend con informe de cobertura (HTML en frontend/coverage/)"
 	@echo "  make test-e2e            - E2E Playwright completo (stack arriba; recomendado: make dev-e2e)"
 	@echo "  make test-e2e-targeted - E2E solo lo relacionado: E2E_ARGS='e2e/foo.spec.ts' o flags de Playwright"
 	@echo "  make docker-build - Imagen prod: tags $(DOCKER_IMAGE):$(VERSION) y $(DOCKER_IMAGE):latest"
@@ -72,6 +73,10 @@ test-backend:
 .PHONY: test-front
 test-front:
 	cd frontend && npm test
+
+.PHONY: test-front-coverage
+test-front-coverage:
+	cd frontend && npm run test:coverage
 
 .PHONY: test-e2e
 test-e2e:

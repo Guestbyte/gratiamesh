@@ -3,3 +3,7 @@ testpaths = ["backend/tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+# ChromaDB aún accede a `model_fields` en instancia (Pydantic 2.11+); se silencia hasta actualización upstream.
+filterwarnings = [
+    "ignore:Accessing the 'model_fields' attribute on the instance is deprecated:pydantic.warnings.PydanticDeprecatedSince211",
+]
