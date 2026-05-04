@@ -11,16 +11,31 @@ const { title } = Astro.props;
 const currentPath = Astro.url.pathname;
 const currentPanel = Astro.url.searchParams.get("panel");
 
+/** Map legacy ?panel= values to the canonical slug used in the Admin menu */
+const SETTINGS_NAV_ALIASES: Record<string, string[]> = {
+  application: ["application", "branding", "logging", "security", "health-version"],
+  observability: ["observability", "telemetry"],
+};
+
+function normalizeSettingsPanelQuery(raw: string | null): string | null {
+  if (!raw) return null;
+  for (const [canonical, keys] of Object.entries(SETTINGS_NAV_ALIASES)) {
+    if (keys.includes(raw)) return canonical;
+  }
+  return raw;
+}
+
+const normalizedSettingsPanel = normalizeSettingsPanelQuery(currentPanel);
+
 const isSettingsPanelActive = (panel: string | null) => {
   if (currentPath === "/settings" || currentPath === "/settings/") {
     if (panel === null) return !currentPanel;
-    return currentPanel === panel;
+    return normalizedSettingsPanel === panel;
   }
   return false;
 };
 
-const navPlatformActive = currentPath.startsWith("/settings");
-const navUsersRolesActive = isSettingsPanelActive("users");
+const navAdminActive = currentPath.startsWith("/settings");
 ---
 <!DOCTYPE html>
 <html lang="en">
@@ -62,23 +77,36 @@ const navUsersRolesActive = isSettingsPanelActive("users");
           <a href="/datasources" class:list={["app-nav-link", { active: currentPath === "/datasources" || currentPath === "/datasources/" }]}>Datasources</a>
           <a href="/subscriptions" class:list={["app-nav-link", { active: currentPath === "/subscriptions" || currentPath === "/subscriptions/" }]}>Subscriptions</a>
 
-          <details class="nav-dropdown" name="sofia-topnav">
-            <summary class:list={["nav-dropdown-trigger", { active: navPlatformActive }]}>Platform</summary>
-            <div class="nav-dropdown-panel" role="group" aria-label="Platform">
-              <a href="/settings" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive(null) }]}>Settings</a>
-              <a href="/settings?panel=audit-log-retention" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("audit-log-retention") }]}>Audit Log Retention</a>
-              <a href="/settings?panel=branding" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("branding") }]}>Branding</a>
-              <a href="/settings?panel=openapi-explorer" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("openapi-explorer") }]}>API Explorer</a>
-              <a href="/settings?panel=security" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("security") }]}>Security</a>
-              <a href="/settings?panel=logging" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("logging") }]}>Logging</a>
-              <a href="/settings?panel=telemetry" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("telemetry") }]}>Telemetry</a>
-              <a href="/settings?panel=health-version" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("health-version") }]}>Health &amp; Version</a>
-            </div>
-          </details>
-          <details class="nav-dropdown" name="sofia-topnav">
-            <summary class:list={["nav-dropdown-trigger", { active: navUsersRolesActive }]}>Users &amp; Roles</summary>
-            <div class="nav-dropdown-panel" role="group" aria-label="Users and Roles">
+          <details class="nav-dropdown nav-dropdown-admin" name="sofia-topnav">
+            <summary class:list={["nav-dropdown-trigger", { active: navAdminActive }]}>Admin</summary>
+            <div class="nav-dropdown-panel nav-dropdown-panel-admin" role="group" aria-label="Administration and settings">
+              <a href="/settings" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive(null) }]}>All settings</a>
+
+              <span class="nav-dropdown-heading">Identity &amp; access</span>
               <a href="/settings?panel=users" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("users") }]}>Users</a>
+
+              <span class="nav-dropdown-heading">Data plane</span>
+              <a href="/settings?panel=storage" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("storage") }]}>Storage (S3 / MinIO)</a>
+              <a href="/settings?panel=database" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("database") }]}>Database cluster</a>
+              <a href="/settings?panel=vector-stores" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("vector-stores") }]}>Vector stores</a>
+
+              <span class="nav-dropdown-heading">Automation &amp; data movement</span>
+              <a href="/settings?panel=scheduled" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("scheduled") }]}>Scheduled tasks</a>
+              <a href="/settings?panel=import-export" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("import-export") }]}>Import / Export</a>
+
+              <span class="nav-dropdown-heading">API &amp; audit</span>
+              <a href="/settings?panel=openapi-explorer" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("openapi-explorer") }]}>API Explorer</a>
+              <a href="/settings?panel=audit" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("audit") }]}>Audit log</a>
+              <a href="/settings?panel=audit-log-retention" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("audit-log-retention") }]}>Audit log retention</a>
+
+              <span class="nav-dropdown-heading">App &amp; delivery</span>
+              <a href="/settings?panel=application" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("application") }]}>Application</a>
+              <a href="/settings?panel=alerts" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("alerts") }]}>Alerts</a>
+
+              <span class="nav-dropdown-heading">Integrations</span>
+              <a href="/settings?panel=observability" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("observability") }]}>Observability</a>
+              <a href="/settings?panel=llm-provider-defaults" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("llm-provider-defaults") }]}>LLM provider defaults</a>
+              <a href="/settings?panel=litellm" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("litellm") }]}>LiteLLM</a>
             </div>
           </details>
         </div>
@@ -388,6 +416,32 @@ const navUsersRolesActive = isSettingsPanelActive("users");
     box-shadow: var(--nav-panel-shadow);
     display: flex;
     flex-direction: column;
+  }
+
+  .nav-dropdown-panel-admin {
+    min-width: 15rem;
+    max-height: min(70vh, 22rem);
+    overflow-y: auto;
+    padding-top: 0.35rem;
+    padding-bottom: 0.35rem;
+  }
+
+  .nav-dropdown-heading {
+    display: block;
+    padding: 0.45rem 1rem 0.2rem;
+    margin-top: 0.15rem;
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--nav-text-muted);
+    opacity: 0.9;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .nav-dropdown-panel > a:first-of-type + .nav-dropdown-heading {
+    margin-top: 0.1rem;
   }
 
   .nav-dropdown-panel a {
