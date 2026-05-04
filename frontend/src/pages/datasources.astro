@@ -40,7 +40,9 @@ import BaseLayout from "@layouts/BaseLayout.astro";
             <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Name</th>
             <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Type</th>
             <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">SofIA id</th>
-            <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost w-52"></th>
+            <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost min-w-[10rem] whitespace-nowrap">
+              Actions
+            </th>
           </tr>
         </thead>
         <tbody id="ds-tbody" class="divide-y divide-gm-border"></tbody>
@@ -51,9 +53,9 @@ import BaseLayout from "@layouts/BaseLayout.astro";
 
   <dialog
     id="ds-modal"
-    class="datasources-dialog rounded-xl border border-gm-border bg-gm-ghost p-0 shadow-xl backdrop:bg-black/60"
+    class="agents-dialog rounded-xl border border-gm-border bg-gm-ghost p-0 shadow-xl backdrop:bg-black/60"
   >
-    <div class="card-body ds-modal-body">
+    <div class="card-body agents-modal-body">
       <h2 id="ds-modal-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-4">New datasource</h2>
       <form id="ds-form" class="flex flex-col gap-4" novalidate>
         <input type="hidden" id="ds-form-id" />
@@ -211,11 +213,11 @@ import BaseLayout from "@layouts/BaseLayout.astro";
 
   <dialog
     id="ds-row-probe-result-dialog"
-    class="datasources-dialog rounded-xl border border-gm-border bg-gm-ghost p-0 shadow-xl backdrop:bg-black/60"
+    class="agents-dialog rounded-xl border border-gm-border bg-gm-ghost p-0 shadow-xl backdrop:bg-black/60"
     aria-labelledby="ds-row-probe-result-title"
     aria-describedby="ds-row-probe-result-summary"
   >
-    <div class="card-body ds-modal-body max-w-2xl">
+    <div class="card-body agents-modal-body max-w-2xl">
       <h2 id="ds-row-probe-result-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-2">Probe</h2>
       <p id="ds-row-probe-result-summary" class="text-sm m-0 mb-3 whitespace-pre-wrap" role="status"></p>
       <pre
@@ -230,7 +232,7 @@ import BaseLayout from "@layouts/BaseLayout.astro";
 
   <dialog
     id="ds-delete-modal"
-    class="datasources-dialog datasources-dialog--narrow rounded-xl border border-gm-border bg-gm-ghost p-0 shadow-xl backdrop:bg-black/60"
+    class="agents-dialog agents-dialog--narrow rounded-xl border border-gm-border bg-gm-ghost p-0 shadow-xl backdrop:bg-black/60"
   >
     <div class="card-body">
       <h2 class="text-lg font-semibold text-gm-ocean mt-0 mb-2">Delete datasource</h2>
@@ -289,6 +291,12 @@ import BaseLayout from "@layouts/BaseLayout.astro";
           domain: "",
           share_name: "documents",
         },
+      };
+
+      const DS_ICONS = {
+        test: `<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>`,
+        edit: `<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>`,
+        delete: `<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`,
       };
 
       async function handleRes(res) {
@@ -506,17 +514,23 @@ import BaseLayout from "@layouts/BaseLayout.astro";
                 ? '<span class="text-emerald-400 text-xs">On</span>'
                 : '<span class="text-gm-steel text-xs">Off</span>';
               const sid = r.sofia_source_id ? escapeHtml(r.sofia_source_id.slice(0, 8)) + "…" : "—";
-              return `<tr>
+              return `<tr class="hover:bg-gm-teal/10 transition-colors" data-ds-id="${r.id}">
                 <td class="px-4 py-3">${en}</td>
                 <td class="px-4 py-3 text-gm-ocean font-medium">${escapeHtml(r.name)}</td>
                 <td class="px-4 py-3 text-gm-ocean text-sm">${escapeHtml(r.type)}</td>
                 <td class="px-4 py-3 text-gm-steel text-xs font-mono">${sid}</td>
-                <td class="px-4 py-3 text-right space-x-2">
-                  <button type="button" class="btn-secondary btn-sm" data-probe="${
-                    r.id
-                  }" data-ds-name="${escapeAttr(r.name)}">Test</button>
-                  <button type="button" class="btn-secondary btn-sm" data-edit="${r.id}">Edit</button>
-                  <button type="button" class="btn-danger btn-sm" data-delete="${r.id}" data-name="${escapeAttr(r.name)}">Delete</button>
+                <td class="px-4 py-3 text-right align-middle whitespace-nowrap" data-label="Actions">
+                  <div class="llm-row-actions inline-flex items-center justify-end flex-nowrap gap-0.5">
+                    <button type="button" class="llm-row-icon-btn btn-secondary" data-probe="${r.id}" data-ds-name="${escapeAttr(
+                      r.name,
+                    )}" title="Test connection" aria-label="Test connection">${DS_ICONS.test}</button>
+                    <button type="button" class="llm-row-icon-btn btn-secondary" data-edit="${r.id}" title="Edit" aria-label="Edit">${
+                      DS_ICONS.edit
+                    }</button>
+                    <button type="button" class="llm-row-icon-btn btn-danger" data-delete="${r.id}" data-name="${escapeAttr(
+                      r.name,
+                    )}" title="Delete" aria-label="Delete">${DS_ICONS.delete}</button>
+                  </div>
                 </td>
               </tr>`;
             })
@@ -692,7 +706,7 @@ import BaseLayout from "@layouts/BaseLayout.astro";
 
       tbody.addEventListener("click", async (e) => {
         const t = e.target;
-        if (!(t instanceof HTMLElement)) return;
+        if (!(t instanceof Element)) return;
         const edit = t.closest("[data-edit]");
         const del = t.closest("[data-delete]");
         const probe = t.closest("[data-probe]");
@@ -846,33 +860,4 @@ import BaseLayout from "@layouts/BaseLayout.astro";
     document.addEventListener("astro:page-load", initDatasourcesPage);
     initDatasourcesPage();
   </script>
-
-  <style is:global>
-    /*
-      Centrado respecto al viewport (no al flujo del <main>).
-      Igual que agents.astro: sin esto el <dialog> queda desalineado en algunos navegadores.
-    */
-    .datasources-dialog[open] {
-      position: fixed;
-      inset: 0;
-      margin: auto;
-      width: fit-content;
-      max-width: min(94vw, 56rem);
-      height: fit-content;
-      max-height: min(90vh, 100dvh - 2rem);
-      /* Una sola barra de scroll: el <dialog> no debe hacer overflow; scroll solo en .ds-modal-body */
-      overflow: hidden;
-    }
-    .datasources-dialog--narrow[open] {
-      max-width: min(90vw, 28rem);
-    }
-    #ds-modal.datasources-dialog[open] > .ds-modal-body {
-      max-height: min(86vh, calc(100dvh - 3.5rem));
-      overflow-y: auto;
-      overflow-x: hidden;
-    }
-    .datasources-dialog[open]::backdrop {
-      background: rgb(0 0 0 / 0.6);
-    }
-  </style>
 </BaseLayout>

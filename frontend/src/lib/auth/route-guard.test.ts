@@ -14,6 +14,14 @@ describe("shouldProtectPathname", () => {
     expect(shouldProtectPathname("/subscriptions")).toBe(true);
     expect(shouldProtectPathname("/llms")).toBe(true);
     expect(shouldProtectPathname("/agents")).toBe(true);
+    expect(shouldProtectPathname("/chat")).toBe(true);
+    expect(shouldProtectPathname("/knowledge")).toBe(true);
+    expect(shouldProtectPathname("/datasources")).toBe(true);
+  });
+
+  it("normalizes trailing slashes for protection checks", () => {
+    expect(shouldProtectPathname("/agents/")).toBe(true);
+    expect(shouldProtectPathname("/chat/")).toBe(true);
   });
 
   it("does not protect public routes", () => {
