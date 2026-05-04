@@ -1,17 +1,21 @@
 ---
+import PageHeader from "@components/ui/PageHeader.astro";
 import BaseLayout from "@layouts/BaseLayout.astro";
 ---
 <BaseLayout title="Chat">
   <div class="chat-page-outer flex max-w-7xl mx-auto gap-6 min-h-[min(80vh,900px)]">
     <div class="flex-1 flex flex-col gap-3 min-w-0 min-h-0">
-      <header class="shrink-0">
-        <h1 class="text-2xl font-semibold text-gm-ocean tracking-tight m-0">Chat</h1>
-        <p class="text-sm text-gm-steel m-0 mt-1">
-          RAG chat: pick <strong>either</strong> a direct LLM <strong>or</strong> an agent (the agent’s bound LLM is used, plus
-          <code class="text-[11px]">agent_prompt</code>). Select knowledge bases for retrieval, or leave none for no RAG. Retrieved
-          chunks appear in a collapsible block under each reply.
-        </p>
-      </header>
+      <div class="shrink-0">
+        <PageHeader title="Chat">
+          <div slot="description">
+            <p>
+              RAG chat: pick <strong>either</strong> a direct LLM <strong>or</strong> an agent (the agent’s bound LLM is used, plus
+              <code class="gm-code-inline text-[11px]">agent_prompt</code>). Select knowledge bases for retrieval, or leave none for no RAG. Retrieved
+              chunks appear in a collapsible block under each reply.
+            </p>
+          </div>
+        </PageHeader>
+      </div>
 
       <div id="error" class="alert-error shrink-0" role="alert" hidden></div>
 
@@ -24,11 +28,11 @@ import BaseLayout from "@layouts/BaseLayout.astro";
 
       <div
         id="chat-thread"
-        class="flex-1 overflow-y-auto rounded-xl border border-gm-border/80 bg-gm-ghost/40 p-4 space-y-4 min-h-[12rem]"
+        class="gm-thread-well flex-1 overflow-y-auto p-4 space-y-4 min-h-[12rem]"
         aria-live="polite"
         aria-relevant="additions"
       >
-        <p id="thread-empty" class="text-sm text-gm-steel m-0">Type a message below and send to start.</p>
+        <p id="thread-empty" class="text-sm text-app-muted m-0">Type a message below and send to start.</p>
       </div>
 
       <div class="shrink-0 space-y-2">

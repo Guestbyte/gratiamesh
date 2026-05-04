@@ -1,0 +1,25 @@
+---
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Pick<HTMLAttributes<"header">, "class" | "id"> {
+  title: string;
+}
+
+const { title, class: className, id } = Astro.props;
+const hasDescription = Astro.slots.has("description");
+---
+<header class:list={["gm-page-header", className]} data-ui="page-header" id={id}>
+  <div class="gm-page-header__main">
+    <h1 class="gm-page-title">{title}</h1>
+    {
+      hasDescription && (
+        <div class="gm-page-description">
+          <slot name="description" />
+        </div>
+      )
+    }
+  </div>
+  <div class="gm-page-header__actions">
+    <slot name="actions" />
+  </div>
+</header>

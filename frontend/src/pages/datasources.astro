@@ -1,19 +1,21 @@
 ---
+import ModalDialog from "@components/ui/ModalDialog.astro";
+import PageHeader from "@components/ui/PageHeader.astro";
+import PageShell from "@components/ui/PageShell.astro";
 import BaseLayout from "@layouts/BaseLayout.astro";
 ---
 <BaseLayout title="Datasources">
-  <div class="flex flex-col gap-6 max-w-7xl mx-auto">
-    <header class="flex flex-wrap justify-between items-center gap-4">
-      <div>
-        <h1 class="text-2xl font-semibold text-gm-ocean tracking-tight m-0">Datasources</h1>
-        <p class="text-sm text-gm-steel m-0 mt-1 max-w-3xl">
+  <PageShell>
+    <PageHeader title="Datasources">
+      <div slot="description">
+        <p class="max-w-3xl">
           Catálogo unificado (SQL, Git, SharePoint, Google Drive, S3, SMB, SharePoint Graph). La configuración técnica va en JSON por tipo.
-          <span class="block mt-1 text-xs text-gm-steel">
-            <strong class="text-gm-steel">Import from SofIA</strong> acepta el export admin (<code class="text-gm-steel">datasources</code>). <strong>Test connection</strong> no guarda cambios.
-          </span>
+        </p>
+        <p class="text-xs text-app-muted mt-1 max-w-3xl">
+          <strong class="text-app-text">Import from SofIA</strong> acepta el export admin (<code class="gm-code-inline">datasources</code>). <strong>Test connection</strong> no guarda cambios.
         </p>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
+      <div slot="actions" class="flex flex-wrap items-center gap-2">
         <input
           type="file"
           id="ds-import-file"
@@ -24,13 +26,13 @@ import BaseLayout from "@layouts/BaseLayout.astro";
         <button type="button" id="btn-ds-import" class="btn-secondary btn-sm">Import from SofIA</button>
         <button type="button" id="btn-ds-new" class="btn-primary">New datasource</button>
       </div>
-    </header>
+    </PageHeader>
 
-    <p id="ds-import-status" class="text-sm text-gm-steel m-0 max-w-3xl leading-relaxed" hidden role="status"></p>
-    <p id="ds-action-status" class="text-sm m-0 max-w-3xl leading-relaxed" hidden role="status"></p>
+    <p id="ds-import-status" class="gm-status-line max-w-3xl" hidden role="status"></p>
+    <p id="ds-action-status" class="gm-status-line max-w-3xl" hidden role="status"></p>
 
     <div id="ds-error" class="alert-error" role="alert" hidden></div>
-    <div id="ds-loading" class="text-gm-steel text-sm">Loading…</div>
+    <div id="ds-loading" class="text-app-muted text-sm">Loading…</div>
 
     <div class="rounded-xl border border-gm-border gm-surface-panel overflow-hidden" id="ds-table-wrap" hidden>
       <table class="w-full border-collapse">
@@ -48,15 +50,12 @@ import BaseLayout from "@layouts/BaseLayout.astro";
         <tbody id="ds-tbody" class="divide-y divide-gm-border"></tbody>
       </table>
     </div>
-    <p id="ds-empty" class="text-gm-steel text-sm" hidden>No datasources yet.</p>
-  </div>
+    <p id="ds-empty" class="text-app-muted text-sm" hidden>No datasources yet.</p>
+  </PageShell>
 
-  <dialog
-    id="ds-modal"
-    class="agents-dialog rounded-xl border border-gm-border bg-gm-ghost p-0 shadow-xl backdrop:bg-black/60"
-  >
-    <div class="card-body agents-modal-body">
-      <h2 id="ds-modal-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-4">New datasource</h2>
+  <ModalDialog id="ds-modal">
+    <div class="card-body gm-modal-dialog-body">
+      <h2 id="ds-modal-title" class="gm-modal-title">New datasource</h2>
       <form id="ds-form" class="flex flex-col gap-4" novalidate>
         <input type="hidden" id="ds-form-id" />
         <div class="form-field">
@@ -98,8 +97,8 @@ import BaseLayout from "@layouts/BaseLayout.astro";
           </p>
         </div>
 
-        <div id="ds-config-drive-wrap" class="hidden flex flex-col gap-3 rounded-lg border border-gm-border bg-white/40 p-3">
-          <p class="text-xs font-medium text-gm-ocean m-0">
+        <div id="ds-config-drive-wrap" class="gm-modal-section hidden flex flex-col gap-3 p-3">
+          <p class="text-xs font-medium text-app-text m-0">
             Google Drive (cuenta de servicio) · mismos campos que SofIA Admin al editar un datasource Drive
           </p>
           <div class="form-field m-0">
@@ -180,8 +179,8 @@ import BaseLayout from "@layouts/BaseLayout.astro";
               placeholder="googleapis.com"
             />
           </div>
-          <details class="rounded-lg border border-gm-border bg-gm-ghost/80 px-3 py-2">
-            <summary class="cursor-pointer text-sm text-gm-ocean font-medium select-none">
+          <details class="gm-modal-accordion px-3 py-2">
+            <summary class="cursor-pointer text-sm font-medium select-none">
               Paste whole JSON (creación rápida · mismo formato que la clave descargada de Google Cloud)
             </summary>
             <div class="mt-3 flex flex-col gap-2">
@@ -193,14 +192,14 @@ import BaseLayout from "@layouts/BaseLayout.astro";
             </div>
           </details>
         </div>
-        <div class="rounded-lg border border-gm-border bg-gm-ghost p-3">
+        <div class="gm-modal-section p-3">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <span class="text-xs font-medium text-gm-steel">Probe result</span>
+            <span class="text-xs font-medium text-app-muted">Probe result</span>
             <button type="button" id="btn-ds-probe" class="btn-secondary btn-sm">Test connection</button>
           </div>
           <pre
             id="ds-probe-out"
-            class="m-0 text-xs text-gm-ocean font-mono whitespace-pre-wrap break-words max-h-48 overflow-y-auto"
+            class="m-0 text-xs text-app-text font-mono whitespace-pre-wrap break-words max-h-48 overflow-y-auto"
           >—</pre>
         </div>
         <div class="form-actions flex flex-wrap gap-3">
@@ -209,40 +208,36 @@ import BaseLayout from "@layouts/BaseLayout.astro";
         </div>
       </form>
     </div>
-  </dialog>
+  </ModalDialog>
 
-  <dialog
+  <ModalDialog
     id="ds-row-probe-result-dialog"
-    class="agents-dialog rounded-xl border border-gm-border bg-gm-ghost p-0 shadow-xl backdrop:bg-black/60"
     aria-labelledby="ds-row-probe-result-title"
     aria-describedby="ds-row-probe-result-summary"
   >
-    <div class="card-body agents-modal-body max-w-2xl">
-      <h2 id="ds-row-probe-result-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-2">Probe</h2>
-      <p id="ds-row-probe-result-summary" class="text-sm m-0 mb-3 whitespace-pre-wrap" role="status"></p>
+    <div class="card-body gm-modal-dialog-body">
+      <h2 id="ds-row-probe-result-title" class="gm-modal-title mb-2">Probe</h2>
+      <p id="ds-row-probe-result-summary" class="text-sm text-app-text m-0 mb-3 whitespace-pre-wrap" role="status"></p>
       <pre
         id="ds-row-probe-result-json"
-        class="m-0 text-xs font-mono text-gm-ocean whitespace-pre-wrap break-words max-h-64 overflow-y-auto rounded-lg border border-gm-border bg-white p-3 hidden"
+        class="gm-modal-section m-0 text-xs font-mono text-app-text whitespace-pre-wrap break-words max-h-64 overflow-y-auto p-3 hidden"
       ></pre>
       <div class="form-actions mt-4">
         <button type="button" id="ds-row-probe-result-close" class="btn-primary">OK</button>
       </div>
     </div>
-  </dialog>
+  </ModalDialog>
 
-  <dialog
-    id="ds-delete-modal"
-    class="agents-dialog agents-dialog--narrow rounded-xl border border-gm-border bg-gm-ghost p-0 shadow-xl backdrop:bg-black/60"
-  >
-    <div class="card-body">
-      <h2 class="text-lg font-semibold text-gm-ocean mt-0 mb-2">Delete datasource</h2>
-      <p class="text-gm-ocean text-sm mb-4">Delete <strong id="ds-delete-name" class="text-gm-ocean"></strong>?</p>
+  <ModalDialog id="ds-delete-modal">
+    <div class="card-body gm-modal-dialog-body">
+      <h2 class="gm-modal-title mb-2">Delete datasource</h2>
+      <p class="text-app-text text-sm mb-4">Delete <strong id="ds-delete-name" class="text-app-text"></strong>?</p>
       <div class="form-actions">
         <button type="button" id="ds-delete-cancel" class="btn-secondary">Cancel</button>
         <button type="button" id="ds-delete-confirm" class="btn-danger">Delete</button>
       </div>
     </div>
-  </dialog>
+  </ModalDialog>
 
   <script>
     // @ts-nocheck

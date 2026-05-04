@@ -1,24 +1,27 @@
 ---
-import BaseLayout from "@layouts/BaseLayout.astro";
 import AgentLlmTopologyIsland from "@components/topology/AgentLlmTopologyIsland";
+import ModalDialog from "@components/ui/ModalDialog.astro";
+import PageHeader from "@components/ui/PageHeader.astro";
+import PageShell from "@components/ui/PageShell.astro";
+import Panel from "@components/ui/Panel.astro";
+import BaseLayout from "@layouts/BaseLayout.astro";
 ---
 <BaseLayout title="Agents">
-  <div class="flex flex-col gap-6 max-w-7xl mx-auto">
-    <header class="flex flex-wrap justify-between items-center gap-4">
-      <div>
-        <h1 class="text-2xl font-semibold text-gm-ocean tracking-tight m-0">Agents</h1>
-        <p class="text-sm text-gm-steel m-0 mt-1">
-          Paridad con <strong class="text-gm-ocean">Copilots / agents</strong> de SofIA Admin: indicador, tipo, prompt de sistema, LLM vinculado y avatar.
-          En chat raw usa <code class="rounded bg-gm-ghost px-1.5 py-0.5 text-xs">model: &quot;agent:&#123;indicator&#125;&quot;</code> o el campo
-          <code class="text-xs">agent</code> en el JSON.
-          <span class="block mt-1 text-xs text-gm-steel">
-            <strong class="text-gm-steel">Import from SofIA</strong> acepta el JSON de export admin con <code class="text-gm-steel">copilots</code> (y
-            <code class="text-gm-steel">models</code> en el mismo archivo para resolver <code class="text-gm-steel">llm_id</code>). Los LLMs deben existir en
-            Light (mismo export o import previo de modelos). No se sobrescriben indicadores ya existentes.
-          </span>
+  <PageShell>
+    <PageHeader title="Agents">
+      <div slot="description">
+        <p>
+          Paridad con <strong>Copilots / agents</strong> de SofIA Admin: indicador, tipo, prompt de sistema, LLM vinculado y avatar.
+          En chat raw usa <code class="gm-code-inline">model: &quot;agent:&#123;indicator&#125;&quot;</code> o el campo
+          <code class="gm-code-inline">agent</code> en el JSON.
+        </p>
+        <p class="text-xs text-app-muted mt-1">
+          <strong class="text-app-text">Import from SofIA</strong> acepta el JSON de export admin con <code class="gm-code-inline">copilots</code> (y
+          <code class="gm-code-inline">models</code> en el mismo archivo para resolver <code class="gm-code-inline">llm_id</code>). Los LLMs deben existir en
+          Light (mismo export o import previo de modelos). No se sobrescriben indicadores ya existentes.
         </p>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
+      <div slot="actions" class="flex flex-wrap items-center gap-2">
         <button type="button" id="btn-agents-reload" class="btn-secondary btn-sm" title="Reload list" aria-label="Reload list">Reload</button>
         <input
           type="file"
@@ -32,17 +35,18 @@ import AgentLlmTopologyIsland from "@components/topology/AgentLlmTopologyIsland"
         </button>
         <button type="button" id="btn-new-agent" class="btn-primary">New agent</button>
       </div>
-    </header>
+    </PageHeader>
 
-    <p id="agents-import-status" class="text-sm text-gm-steel m-0 max-w-3xl leading-relaxed" hidden role="status"></p>
-    <p id="agents-action-status" class="text-sm text-gm-steel m-0 max-w-3xl leading-relaxed" hidden role="status"></p>
+    <p id="agents-import-status" class="gm-status-line max-w-3xl" hidden role="status"></p>
+    <p id="agents-action-status" class="gm-status-line max-w-3xl" hidden role="status"></p>
 
     <div id="agents-error" class="alert-error" role="alert" hidden></div>
-    <div id="agents-loading" class="text-gm-steel text-sm">Loading…</div>
+    <div id="agents-loading" class="text-app-muted text-sm">Loading…</div>
 
-    <section
+    <Panel
+      padded
       id="agents-filters"
-      class="rounded-xl border border-gm-border bg-gm-ghost px-4 py-4"
+      class="px-4 py-4"
       aria-label="Filter agent list"
       hidden
     >
@@ -89,15 +93,15 @@ import AgentLlmTopologyIsland from "@components/topology/AgentLlmTopologyIsland"
           <button type="button" id="agents-filter-clear" class="btn-secondary btn-sm w-full sm:w-auto">Clear filters</button>
         </div>
       </div>
-    </section>
+    </Panel>
 
     <div
       id="agents-bulk-actions"
-      class="rounded-xl border border-gm-border bg-gm-ghost px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+      class="gm-panel gm-panel--padded px-4 py-3 flex flex-wrap items-center justify-between gap-3"
       aria-live="polite"
       hidden
     >
-      <p id="agents-bulk-count" class="text-sm text-gm-steel m-0">0 selected</p>
+      <p id="agents-bulk-count" class="text-sm text-app-muted m-0">0 selected</p>
       <div class="flex flex-wrap items-center gap-2">
         <button type="button" id="agents-bulk-enable" class="btn-secondary btn-sm" disabled>Enable selected</button>
         <button type="button" id="agents-bulk-disable" class="btn-secondary btn-sm" disabled>Disable selected</button>
@@ -123,19 +127,16 @@ import AgentLlmTopologyIsland from "@components/topology/AgentLlmTopologyIsland"
         <tbody id="agents-tbody" class="divide-y divide-gm-border"></tbody>
       </table>
     </div>
-    <p id="agents-empty" class="text-gm-steel text-sm" hidden>No agents yet.</p>
-  </div>
+    <p id="agents-empty" class="text-app-muted text-sm" hidden>No agents yet.</p>
+  </PageShell>
 
-  <dialog
-    id="agents-modal"
-    class="agents-dialog rounded-xl border border-gm-border bg-gm-ghost p-0 shadow-xl backdrop:bg-black/60"
-  >
-    <div class="card-body agents-modal-body">
-      <h2 id="agents-modal-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-4">New agent</h2>
+  <ModalDialog id="agents-modal">
+    <div class="card-body gm-modal-dialog-body">
+      <h2 id="agents-modal-title" class="gm-modal-title">New agent</h2>
       <form id="agents-form" class="flex flex-col gap-4">
         <input type="hidden" id="agents-form-id" />
-        <div class="rounded-xl border border-gm-border bg-gm-ghost p-2 -mt-1">
-          <p class="text-xs font-medium text-gm-steel m-0 mb-1">Agent and linked LLM</p>
+        <div class="gm-modal-section p-2 -mt-1">
+          <p class="text-xs font-medium text-app-muted m-0 mb-1">Agent and linked LLM</p>
           <AgentLlmTopologyIsland client:load />
         </div>
         <div class="form-field">
@@ -183,13 +184,13 @@ import AgentLlmTopologyIsland from "@components/topology/AgentLlmTopologyIsland"
 
         <details
           id="agents-advanced-accordion"
-          class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden"
+          class="gm-modal-accordion"
         >
           <summary
             class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-gm-teal/10 [&::-webkit-details-marker]:hidden"
           >
             <div class="min-w-0">
-              <span class="font-medium text-gm-ocean">Advanced</span>
+              <span class="font-medium">Advanced</span>
               <span class="block text-xs text-gm-steel mt-0.5">
                 Temperature, tool IDs, knowledge IDs (bases RAG), roles, extra JSON
               </span>
@@ -229,14 +230,14 @@ import AgentLlmTopologyIsland from "@components/topology/AgentLlmTopologyIsland"
 
         <details
           id="agents-chat-accordion"
-          class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden"
+          class="gm-modal-accordion"
           hidden
         >
           <summary
             class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-gm-teal/10 [&::-webkit-details-marker]:hidden"
           >
             <div class="min-w-0">
-              <span class="font-medium text-gm-ocean">Chat with agent</span>
+              <span class="font-medium">Chat with agent</span>
               <span class="block text-xs text-gm-steel mt-0.5">
                 Uses <code class="text-gm-steel">POST /raw/v1/chat/completions</code> with
                 <code class="text-gm-steel">model: &quot;agent:&#123;indicator&#125;&quot;</code> — save the agent first if you
@@ -266,7 +267,7 @@ import AgentLlmTopologyIsland from "@components/topology/AgentLlmTopologyIsland"
               <div class="text-xs font-medium text-gm-steel mb-1">Response</div>
               <pre
                 id="agents-chat-response"
-                class="m-0 p-3 rounded-lg bg-gm-ghost text-sm text-gm-ocean font-mono whitespace-pre-wrap break-words border border-gm-border min-h-[3rem]"
+                class="gm-modal-section m-0 p-3 rounded-lg text-sm text-app-text font-mono whitespace-pre-wrap break-words min-h-[3rem]"
               >—</pre>
             </div>
           </div>
@@ -278,21 +279,18 @@ import AgentLlmTopologyIsland from "@components/topology/AgentLlmTopologyIsland"
         </div>
       </form>
     </div>
-  </dialog>
+  </ModalDialog>
 
-  <dialog
-    id="agents-delete-modal"
-    class="agents-dialog agents-dialog--narrow rounded-xl border border-gm-border bg-gm-ghost p-0 shadow-xl backdrop:bg-black/60"
-  >
-    <div class="card-body">
-      <h2 class="text-lg font-semibold text-gm-ocean mt-0 mb-2">Delete agent</h2>
-      <p class="text-gm-ocean text-sm mb-4">Delete <strong id="agents-delete-name" class="text-gm-ocean"></strong>?</p>
+  <ModalDialog id="agents-delete-modal">
+    <div class="card-body gm-modal-dialog-body">
+      <h2 class="gm-modal-title mb-2">Delete agent</h2>
+      <p class="text-app-text text-sm mb-4">Delete <strong id="agents-delete-name" class="text-app-text"></strong>?</p>
       <div class="form-actions">
         <button type="button" id="agents-delete-cancel" class="btn-secondary">Cancel</button>
         <button type="button" id="agents-delete-confirm" class="btn-danger">Delete</button>
       </div>
     </div>
-  </dialog>
+  </ModalDialog>
 
   <script>
     // @ts-nocheck — mismo estilo que llms.astro (DOM + fetch imperativo)

@@ -1,15 +1,13 @@
 ---
+import LoginIntro from "@components/ui/LoginIntro.astro";
 import LoginLayout from "@layouts/LoginLayout.astro";
 ---
 
 <LoginLayout title="Login">
   <div class="flex flex-col gap-6 max-w-lg mx-auto">
-    <header>
-      <h1 class="text-2xl font-semibold text-white tracking-tight m-0">Login</h1>
-      <p class="text-sm text-gm-steel mt-2">
-        Sign in as admin to access protected pages.
-      </p>
-    </header>
+    <LoginIntro title="Login">
+      <span slot="description">Sign in as admin to access protected pages.</span>
+    </LoginIntro>
 
     <div id="error" class="alert-error" role="alert" hidden></div>
 

@@ -1,11 +1,12 @@
 ---
-import BaseLayout from "../layouts/BaseLayout.astro";
+import ModalDialog from "@components/ui/ModalDialog.astro";
+import PageHeader from "@components/ui/PageHeader.astro";
+import PageShell from "@components/ui/PageShell.astro";
+import BaseLayout from "@layouts/BaseLayout.astro";
 ---
 <BaseLayout title="Settings">
-  <div class="flex flex-col gap-6 max-w-7xl mx-auto">
-    <header class="flex flex-wrap justify-between items-center gap-4">
-      <h1 class="text-2xl font-semibold text-gm-ocean tracking-tight m-0">Settings</h1>
-    </header>
+  <PageShell>
+    <PageHeader title="Settings" />
 
     <!-- User management (was /admin/users) -->
     <details
@@ -983,11 +984,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           </table>
         </div>
 
-        <dialog
-          id="alerts-rule-dialog"
-          class="rounded-xl border border-gm-border bg-gm-ghost p-0 max-w-2xl w-[90vw] shadow-xl backdrop:bg-black/60"
-        >
-          <div class="card-body">
+        <ModalDialog id="alerts-rule-dialog">
+          <div class="card-body gm-modal-dialog-body">
             <div class="flex items-start justify-between gap-4">
               <h2 id="alerts-rule-dialog-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-0">Create rule</h2>
               <button
@@ -1074,7 +1072,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
               </div>
             </div>
           </div>
-        </dialog>
+        </ModalDialog>
       </div>
     </details>
 
@@ -1390,11 +1388,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   </div>
 
   <!-- Users: create/edit modal -->
-  <dialog
-    id="settings-users-modal"
-    class="rounded-xl border border-gm-border bg-gm-ghost p-0 max-w-4xl w-[90vw] shadow-xl backdrop:bg-black/60"
-  >
-    <div class="card-body">
+  <ModalDialog id="settings-users-modal">
+    <div class="card-body gm-modal-dialog-body">
       <h2 id="settings-users-modal-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-4">New user</h2>
       <form id="settings-users-form" class="flex flex-col gap-4">
         <input type="hidden" id="settings-users-form-id" />
@@ -1457,13 +1452,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         </div>
       </form>
     </div>
-  </dialog>
+  </ModalDialog>
 
-    <dialog
-      id="settings-users-delete-modal"
-      class="rounded-xl border border-gm-border bg-gm-ghost p-0 max-w-2xl w-[90vw] shadow-xl backdrop:bg-black/60"
-    >
-      <div class="card-body">
+    <ModalDialog id="settings-users-delete-modal">
+      <div class="card-body gm-modal-dialog-body">
         <h2 class="text-lg font-semibold text-gm-ocean mt-0 mb-2">Delete user</h2>
         <p class="text-gm-ocean text-sm mb-4">
           Delete <strong id="settings-users-delete-name" class="text-gm-ocean font-semibold"></strong>?
@@ -1473,13 +1465,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           <button type="button" id="settings-users-btn-delete-confirm" class="btn-danger">Delete</button>
         </div>
       </div>
-    </dialog>
+    </ModalDialog>
 
-  <dialog
-    id="settings-storage-modal"
-    class="rounded-xl border border-gm-border bg-gm-ghost p-0 max-w-2xl w-[90vw] shadow-xl backdrop:bg-black/60"
-  >
-    <div class="card-body">
+  <ModalDialog id="settings-storage-modal">
+    <div class="card-body gm-modal-dialog-body">
       <h2 id="settings-storage-modal-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-4">New storage source</h2>
       <form id="settings-storage-form" class="flex flex-col gap-4">
         <input type="hidden" id="settings-storage-form-id" />
@@ -1530,13 +1519,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         </div>
       </form>
     </div>
-  </dialog>
+  </ModalDialog>
 
-  <dialog
-    id="settings-ve-modal"
-    class="rounded-xl border border-gm-border bg-gm-ghost p-0 max-w-xl w-[90vw] shadow-xl backdrop:bg-black/60"
-  >
-    <div class="card-body">
+  <ModalDialog id="settings-ve-modal">
+    <div class="card-body gm-modal-dialog-body">
       <h2 id="settings-ve-modal-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-4">Vector endpoint</h2>
       <form id="settings-ve-form" class="flex flex-col gap-3">
         <input type="hidden" id="settings-ve-form-id" />
@@ -1576,13 +1562,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         <p id="settings-ve-test-result" class="text-xs font-mono text-gm-steel m-0 hidden" aria-live="polite"></p>
       </form>
     </div>
-  </dialog>
+  </ModalDialog>
 
-  <dialog
-    id="settings-database-modal"
-    class="rounded-xl border border-gm-border bg-gm-ghost p-0 max-w-xl w-[90vw] shadow-xl backdrop:bg-black/60"
-  >
-    <div class="card-body">
+  <ModalDialog id="settings-database-modal">
+    <div class="card-body gm-modal-dialog-body">
       <h2 id="settings-database-modal-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-4">New PostgreSQL connection</h2>
       <form id="settings-database-form" class="flex flex-col gap-3">
         <input type="hidden" id="settings-db-form-id" />
@@ -1631,76 +1614,22 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         <p id="settings-db-form-test-result" class="text-xs font-mono text-gm-steel m-0 mt-2 hidden" aria-live="polite"></p>
       </form>
     </div>
-  </dialog>
+  </ModalDialog>
 
   <!-- Modal: export/import confirmation -->
-  <dialog
-    id="import-export-modal"
-    class="rounded-xl border border-gm-border bg-gm-ghost p-0 max-w-2xl w-[90vw] shadow-xl backdrop:bg-black/60"
-  >
-    <div class="card-body">
+  <ModalDialog id="import-export-modal">
+    <div class="card-body gm-modal-dialog-body">
       <h2 id="modal-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-2">Confirmation</h2>
       <pre id="modal-body" class="m-0 whitespace-pre-wrap text-sm text-gm-ocean font-mono"></pre>
       <div class="form-actions">
         <button id="modal-close" type="button" class="btn-secondary">Close</button>
       </div>
     </div>
-  </dialog>
+  </ModalDialog>
+
+  </PageShell>
 
   <style is:global>
-    #import-export-modal[open] {
-      position: fixed;
-      inset: 0;
-      margin: auto;
-      width: min(90vw, 40rem);
-      height: fit-content;
-      max-height: calc(100vh - 2rem);
-    }
-
-    #settings-users-modal[open] {
-      position: fixed;
-      inset: 0;
-      margin: auto;
-      width: min(90vw, 64rem);
-      height: fit-content;
-      max-height: calc(100vh - 2rem);
-    }
-    #settings-users-delete-modal[open] {
-      position: fixed;
-      inset: 0;
-      margin: auto;
-      width: min(90vw, 40rem);
-      height: fit-content;
-      max-height: calc(100vh - 2rem);
-    }
-
-    #settings-storage-modal[open] {
-      position: fixed;
-      inset: 0;
-      margin: auto;
-      width: min(90vw, 42rem);
-      height: fit-content;
-      max-height: calc(100vh - 2rem);
-    }
-
-    #settings-database-modal[open] {
-      position: fixed;
-      inset: 0;
-      margin: auto;
-      width: min(90vw, 36rem);
-      height: fit-content;
-      max-height: calc(100vh - 2rem);
-    }
-
-    #alerts-rule-dialog[open] {
-      position: fixed;
-      inset: 0;
-      margin: auto;
-      width: min(90vw, 40rem);
-      height: fit-content;
-      max-height: calc(100vh - 2rem);
-    }
-
     .settings-users-accordion .accordion-chevron {
       display: inline-block;
       transition: transform 0.2s ease;

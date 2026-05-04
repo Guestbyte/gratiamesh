@@ -1,17 +1,19 @@
 ---
+import ModalDialog from "@components/ui/ModalDialog.astro";
+import PageHeader from "@components/ui/PageHeader.astro";
+import PageShell from "@components/ui/PageShell.astro";
 import BaseLayout from "@layouts/BaseLayout.astro";
 ---
 <BaseLayout title="Subscriptions">
-  <div class="flex flex-col gap-6 max-w-7xl mx-auto">
-    <header class="flex flex-wrap justify-between items-center gap-4">
-      <h1 class="text-2xl font-semibold text-gm-ocean tracking-tight m-0">Subscriptions</h1>
-      <button type="button" id="btn-new" class="btn-primary">
+  <PageShell>
+    <PageHeader title="Subscriptions">
+      <button type="button" id="btn-new" class="btn-primary" slot="actions">
         New subscription
       </button>
-    </header>
+    </PageHeader>
 
     <div id="error" class="alert-error" role="alert" hidden></div>
-    <div id="loading" class="text-gm-steel text-sm">Loading...</div>
+    <div id="loading" class="text-app-muted text-sm">Loading...</div>
 
     <div class="rounded-xl border border-gm-border gm-surface-panel overflow-hidden" id="table-wrap" hidden>
       <table class="w-full border-collapse" id="table">
@@ -31,13 +33,13 @@ import BaseLayout from "@layouts/BaseLayout.astro";
       </table>
     </div>
 
-    <p id="empty" class="text-gm-steel text-sm" hidden>No subscriptions yet. Create one to get started.</p>
-  </div>
+    <p id="empty" class="text-app-muted text-sm" hidden>No subscriptions yet. Create one to get started.</p>
+  </PageShell>
 
   <!-- Create/edit modal -->
-  <dialog id="modal" class="rounded-xl border border-gm-border bg-gm-ghost p-0 max-w-4xl w-[90vw] shadow-xl backdrop:bg-black/60">
-    <div class="card-body">
-      <h2 id="modal-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-4">New subscription</h2>
+  <ModalDialog id="modal">
+    <div class="card-body gm-modal-dialog-body">
+      <h2 id="modal-title" class="gm-modal-title">New subscription</h2>
       <form id="form" class="flex flex-col gap-4">
         <input type="hidden" id="form-id" />
         <div class="form-field">
@@ -66,13 +68,13 @@ import BaseLayout from "@layouts/BaseLayout.astro";
         </div>
       </form>
     </div>
-  </dialog>
+  </ModalDialog>
 
   <!-- Delete confirmation modal -->
-  <dialog id="delete-modal" class="rounded-xl border border-gm-border bg-gm-ghost p-0 max-w-2xl w-[90vw] shadow-xl backdrop:bg-black/60">
-    <div class="card-body">
-      <h2 class="text-lg font-semibold text-gm-ocean mt-0 mb-2">Delete subscription</h2>
-      <p class="text-gm-ocean text-sm mb-4">Delete <strong id="delete-name" class="text-gm-ocean font-semibold"></strong>?</p>
+  <ModalDialog id="delete-modal">
+    <div class="card-body gm-modal-dialog-body">
+      <h2 class="gm-modal-title mb-2">Delete subscription</h2>
+      <p class="text-app-text text-sm mb-4">Delete <strong id="delete-name" class="text-app-text font-semibold"></strong>?</p>
       <div class="form-actions">
         <button type="button" id="btn-delete-cancel" class="btn-secondary">Cancel</button>
         <button type="button" id="btn-delete-confirm" class="btn-danger">
@@ -80,7 +82,7 @@ import BaseLayout from "@layouts/BaseLayout.astro";
         </button>
       </div>
     </div>
-  </dialog>
+  </ModalDialog>
 
   <script>
     function initSubscriptionsPage() {

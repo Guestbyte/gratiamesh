@@ -1,31 +1,35 @@
 ---
+import ModalDialog from "@components/ui/ModalDialog.astro";
+import PageHeader from "@components/ui/PageHeader.astro";
+import PageShell from "@components/ui/PageShell.astro";
+import Panel from "@components/ui/Panel.astro";
 import BaseLayout from "@layouts/BaseLayout.astro";
 ---
 <BaseLayout title="Knowledge">
-  <div class="flex flex-col gap-6 max-w-7xl mx-auto">
-    <header class="flex flex-wrap justify-between items-center gap-4">
-      <div>
-        <h1 class="text-2xl font-semibold text-gm-ocean tracking-tight m-0">Knowledge</h1>
-        <p class="text-sm text-gm-steel m-0 mt-1 max-w-3xl">
+  <PageShell>
+    <PageHeader title="Knowledge">
+      <div slot="description">
+        <p class="max-w-3xl">
           Cada base puede usar un motor vectorial distinto: Chroma local, Chroma HTTP remoto, PostgreSQL + pgvector o
-          <strong class="text-gm-ocean">Qdrant</strong> (URL/API key en la misma pantalla). El LLM de
-          <strong class="text-gm-ocean">embeddings</strong> es independiente del almacén. Sube documentos y prueba
+          <strong>Qdrant</strong> (URL/API key en la misma pantalla). El LLM de
+          <strong>embeddings</strong> es independiente del almacén. Sube documentos y prueba
           consultas desde el modal de edición.
         </p>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
+      <div slot="actions" class="flex flex-wrap items-center gap-2">
         <button type="button" id="btn-reload" class="btn-secondary btn-sm" title="Reload list" aria-label="Reload list">Reload</button>
         <button type="button" id="btn-new" class="btn-primary">New knowledge</button>
       </div>
-    </header>
+    </PageHeader>
 
-    <p id="knowledge-action-status" class="text-sm text-gm-steel m-0 max-w-3xl leading-relaxed" hidden role="status"></p>
+    <p id="knowledge-action-status" class="gm-status-line max-w-3xl" hidden role="status"></p>
     <div id="error" class="alert-error" role="alert" hidden></div>
-    <div id="loading" class="text-gm-steel text-sm">Loading…</div>
+    <div id="loading" class="text-app-muted text-sm">Loading…</div>
 
-    <section
+    <Panel
+      padded
       id="knowledge-filters"
-      class="rounded-xl border border-gm-border bg-gm-ghost px-4 py-4"
+      class="px-4 py-4"
       aria-label="Filter knowledge list"
       hidden
     >
@@ -62,15 +66,15 @@ import BaseLayout from "@layouts/BaseLayout.astro";
           <button type="button" id="knowledge-filter-clear" class="btn-secondary btn-sm w-full sm:w-auto">Clear filters</button>
         </div>
       </div>
-    </section>
+    </Panel>
 
     <div
       id="knowledge-bulk-actions"
-      class="rounded-xl border border-gm-border bg-gm-ghost px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+      class="gm-panel gm-panel--padded px-4 py-3 flex flex-wrap items-center justify-between gap-3"
       aria-live="polite"
       hidden
     >
-      <p id="knowledge-bulk-count" class="text-sm text-gm-steel m-0">0 selected</p>
+      <p id="knowledge-bulk-count" class="text-sm text-app-muted m-0">0 selected</p>
       <div class="flex flex-wrap items-center gap-2">
         <button type="button" id="knowledge-bulk-reindex" class="btn-secondary btn-sm" disabled>Reindex selected</button>
         <button type="button" id="knowledge-bulk-delete" class="btn-danger btn-sm" disabled>Delete selected</button>
@@ -98,15 +102,12 @@ import BaseLayout from "@layouts/BaseLayout.astro";
       </table>
     </div>
 
-    <p id="empty" class="text-gm-steel text-sm" hidden>No knowledge bases yet.</p>
-  </div>
+    <p id="empty" class="text-app-muted text-sm" hidden>No knowledge bases yet.</p>
+  </PageShell>
 
-  <dialog
-    id="modal"
-    class="knowledge-dialog rounded-xl border border-gm-border bg-gm-ghost p-0 shadow-xl backdrop:bg-black/60"
-  >
-    <div class="card-body knowledge-modal-body">
-      <h2 id="modal-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-4">New knowledge</h2>
+  <ModalDialog id="modal">
+    <div class="card-body gm-modal-dialog-body">
+      <h2 id="modal-title" class="gm-modal-title">New knowledge</h2>
       <form id="form" class="flex flex-col gap-3">
         <input type="hidden" id="form-id" value="" />
         <div class="form-field m-0">
@@ -120,12 +121,12 @@ import BaseLayout from "@layouts/BaseLayout.astro";
 
         <details
           id="knowledge-context-validation"
-          class="rounded-xl border border-gm-border bg-white overflow-hidden"
+          class="gm-modal-accordion"
         >
           <summary
             class="flex cursor-pointer flex-col gap-1 list-none px-4 py-3 text-left [&::-webkit-details-marker]:hidden"
           >
-            <span class="font-medium text-gm-ocean">Context validation (RAG)</span>
+            <span class="font-medium">Context validation (RAG)</span>
             <span class="text-xs text-gm-steel">
               Min score por chunk, longitud máxima y frescura opcional (<code class="font-mono">indexed_at</code>).</span>
           </summary>
@@ -376,19 +377,19 @@ import BaseLayout from "@layouts/BaseLayout.astro";
             <h3 class="text-sm font-semibold text-gm-ocean mt-0 mb-2">Document preview</h3>
             <pre
               id="doc-preview-body"
-              class="text-xs text-gm-ocean m-0 max-h-64 overflow-auto whitespace-pre-wrap font-mono bg-gm-ghost p-2 rounded border border-gm-border/60"
+              class="gm-modal-section text-xs text-app-text m-0 max-h-64 overflow-auto whitespace-pre-wrap font-mono p-2 rounded"
             ></pre>
           </div>
 
           <details
             id="knowledge-semantic-accordion"
-            class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden"
+            class="gm-modal-accordion"
           >
             <summary
               class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-gm-teal/10 [&::-webkit-details-marker]:hidden"
             >
               <div class="min-w-0">
-                <span class="font-medium text-gm-ocean">Semantic search</span>
+                <span class="font-medium">Semantic search</span>
                 <span class="block text-xs text-gm-steel mt-0.5">Consulta el índice con el LLM de embeddings de esta base</span>
               </div>
               <span class="k-semantic-chevron shrink-0 text-gm-steel select-none" aria-hidden="true">▼</span>
@@ -407,7 +408,7 @@ import BaseLayout from "@layouts/BaseLayout.astro";
               <button type="button" id="btn-ask" class="btn-primary btn-sm">Search</button>
               <pre
                 id="ask-out"
-                class="text-xs text-gm-ocean bg-gm-ghost p-3 rounded-lg overflow-auto max-h-64 whitespace-pre-wrap m-0 border border-gm-border/60"
+                class="gm-modal-section text-xs text-app-text p-3 rounded-lg overflow-auto max-h-64 whitespace-pre-wrap m-0"
                 hidden
               ></pre>
             </div>
@@ -420,21 +421,18 @@ import BaseLayout from "@layouts/BaseLayout.astro";
         </div>
       </form>
     </div>
-  </dialog>
+  </ModalDialog>
 
-  <dialog
-    id="delete-modal"
-    class="knowledge-dialog knowledge-dialog--narrow rounded-xl border border-gm-border bg-gm-ghost p-0 shadow-xl backdrop:bg-black/60"
-  >
-    <div class="card-body">
-      <h2 class="text-lg font-semibold text-gm-ocean mt-0 mb-2">Delete knowledge</h2>
-      <p class="text-gm-ocean text-sm mb-4">Delete <strong id="delete-name" class="text-gm-ocean"></strong>?</p>
+  <ModalDialog id="delete-modal">
+    <div class="card-body gm-modal-dialog-body">
+      <h2 class="gm-modal-title mb-2">Delete knowledge</h2>
+      <p class="text-app-text text-sm mb-4">Delete <strong id="delete-name" class="text-app-text"></strong>?</p>
       <div class="form-actions">
         <button type="button" id="btn-delete-cancel" class="btn-secondary">Cancel</button>
         <button type="button" id="btn-delete-confirm" class="btn-danger">Delete</button>
       </div>
     </div>
-  </dialog>
+  </ModalDialog>
 
   <script>
     // @ts-nocheck — mismo estilo que agents.astro / llms.astro (DOM + fetch imperativo)
@@ -1730,27 +1728,6 @@ import BaseLayout from "@layouts/BaseLayout.astro";
   </script>
 
   <style is:global>
-    .knowledge-dialog[open] {
-      position: fixed;
-      inset: 0;
-      margin: auto;
-      width: fit-content;
-      max-width: min(94vw, 64rem);
-      height: fit-content;
-      max-height: min(88vh, 100dvh - 2rem);
-      overflow: hidden;
-    }
-    .knowledge-dialog--narrow[open] {
-      max-width: min(90vw, 28rem);
-    }
-    #modal.knowledge-dialog[open] > .knowledge-modal-body {
-      max-height: min(84vh, calc(100dvh - 3.5rem));
-      overflow-y: auto;
-      overflow-x: hidden;
-    }
-    .knowledge-dialog[open]::backdrop {
-      background: rgb(0 0 0 / 0.6);
-    }
     .knowledge-row-icon-btn {
       display: inline-flex;
       align-items: center;

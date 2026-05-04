@@ -7,13 +7,13 @@
 
 <dialog
   id="app-confirm-dialog"
-  class="app-confirm-dialog rounded-xl border border-gm-border bg-gm-ghost p-0 max-w-md w-[90vw] shadow-xl backdrop:bg-black/60"
+  class="gm-modal-dialog"
   aria-labelledby="app-confirm-title"
   aria-describedby="app-confirm-message"
 >
-  <div class="card-body">
-    <h2 id="app-confirm-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-2">Confirm</h2>
-    <p id="app-confirm-message" class="text-gm-ocean text-sm m-0 mb-4 whitespace-pre-wrap"></p>
+  <div class="card-body gm-modal-dialog-body">
+    <h2 id="app-confirm-title" class="gm-page-title text-lg m-0 mb-2">Confirm</h2>
+    <p id="app-confirm-message" class="text-app-text text-sm m-0 mb-4 whitespace-pre-wrap"></p>
     <div class="form-actions">
       <button type="button" id="app-confirm-cancel" class="btn-secondary">Cancel</button>
       <button type="button" id="app-confirm-ok" class="btn-primary">Confirm</button>
@@ -103,18 +103,3 @@
     };
   })();
 </script>
-
-<style is:global>
-  .app-confirm-dialog[open] {
-    position: fixed;
-    inset: 0;
-    margin: auto;
-    width: fit-content;
-    max-width: min(90vw, 28rem);
-    height: fit-content;
-    max-height: min(88vh, 100dvh - 2rem);
-  }
-  .app-confirm-dialog[open]::backdrop {
-    background: rgb(0 0 0 / 0.6);
-  }
-</style>
