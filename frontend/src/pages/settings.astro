@@ -10,7 +10,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <!-- User management (was /admin/users) -->
     <details
       id="settings-users-accordion"
-      class="rounded-xl border border-gm-border bg-white overflow-hidden settings-users-accordion"
+      class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden settings-users-accordion"
     >
       <summary
         class="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-gm-teal/10 [&::-webkit-details-marker]:hidden"
@@ -38,7 +38,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         <div id="settings-users-loading" class="text-gm-steel text-sm">Open this section to load users…</div>
 
         <div
-          class="rounded-xl border border-gm-border bg-white overflow-hidden"
+          class="rounded-xl border border-gm-border gm-surface-panel overflow-hidden"
           id="settings-users-table-wrap"
           hidden
         >
@@ -63,7 +63,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <!-- S3 / MinIO storage sources + purpose → bucket mapping -->
     <details
       id="settings-storage-accordion"
-      class="rounded-xl border border-gm-border bg-white overflow-hidden settings-storage-accordion"
+      class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden settings-storage-accordion"
     >
       <summary
         class="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-gm-teal/10 [&::-webkit-details-marker]:hidden"
@@ -98,7 +98,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         <div id="settings-storage-sources-loading" class="text-gm-steel text-sm">Open this section to load storage…</div>
         <div
           id="settings-storage-sources-wrap"
-          class="rounded-xl border border-gm-border bg-white overflow-x-auto hidden"
+          class="rounded-xl border border-gm-border gm-surface-panel overflow-x-auto hidden"
         >
           <table class="w-full border-collapse min-w-[560px]">
             <thead>
@@ -121,7 +121,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           Each purpose can point to a different source and bucket. Leave a row empty (no source) to clear that assignment on save.
         </p>
         <div id="settings-storage-bindings-loading" class="text-gm-steel text-sm hidden">Loading bindings…</div>
-        <div id="settings-storage-bindings-wrap" class="rounded-xl border border-gm-border bg-white overflow-x-auto hidden">
+        <div id="settings-storage-bindings-wrap" class="rounded-xl border border-gm-border gm-surface-panel overflow-x-auto hidden">
           <table class="w-full border-collapse min-w-[720px]">
             <thead>
               <tr class="border-b border-gm-border">
@@ -143,7 +143,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <!-- Vector stores (catálogo: Qdrant / Chroma HTTP / pgvector) -->
     <details
       id="settings-vector-endpoints-accordion"
-      class="rounded-xl border border-gm-border bg-white overflow-hidden settings-vector-endpoints-accordion"
+      class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden settings-vector-endpoints-accordion"
     >
       <summary
         class="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-gm-teal/10 [&::-webkit-details-marker]:hidden"
@@ -167,7 +167,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           <button type="button" id="settings-ve-btn-new" class="btn-primary btn-sm">Nuevo endpoint</button>
         </div>
         <div id="settings-ve-loading" class="text-gm-steel text-sm mt-3">Abre esta sección para cargar…</div>
-        <div id="settings-ve-wrap" class="rounded-xl border border-gm-border bg-white overflow-x-auto mt-3 hidden">
+        <div id="settings-ve-wrap" class="rounded-xl border border-gm-border gm-surface-panel overflow-x-auto mt-3 hidden">
           <table class="w-full border-collapse min-w-[520px]">
             <thead>
               <tr class="border-b border-gm-border">
@@ -189,7 +189,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <!-- SQLite (default) + optional PostgreSQL: topology & replication -->
     <details
       id="settings-database-accordion"
-      class="rounded-xl border border-gm-border bg-white overflow-hidden settings-database-accordion"
+      class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden settings-database-accordion"
     >
       <summary
         class="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-gm-teal/10 [&::-webkit-details-marker]:hidden"
@@ -217,7 +217,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           </div>
         </div>
         <div id="settings-db-conn-loading" class="text-gm-steel text-sm mt-2">Open to load…</div>
-        <div id="settings-db-conn-wrap" class="rounded-xl border border-gm-border bg-white overflow-x-auto mt-2 hidden">
+        <div id="settings-db-conn-wrap" class="rounded-xl border border-gm-border gm-surface-panel overflow-x-auto mt-2 hidden">
           <table class="w-full border-collapse min-w-[640px]">
             <thead>
               <tr class="border-b border-gm-border">
@@ -268,7 +268,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
     <details
       id="settings-import-export-accordion"
-      class="rounded-xl border border-gm-border bg-white overflow-hidden import-export-accordion"
+      class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden import-export-accordion"
     >
       <summary
         class="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-gm-teal/10 [&::-webkit-details-marker]:hidden"
@@ -319,7 +319,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           <div id="import-error" class="alert-error" role="alert" hidden></div>
           <div id="import-summary" class="rounded-xl border border-gm-border bg-gm-ghost p-4 text-xs text-gm-ocean font-mono whitespace-pre-wrap break-words hidden"></div>
 
-          <div class="rounded-xl border border-gm-border bg-white p-4">
+          <div class="rounded-xl border border-gm-border bg-gm-ghost p-4">
             <label class="form-label" for="import-file">JSON file</label>
             <input id="import-file" type="file" accept="application/json" class="form-input" />
             <p class="text-xs text-gm-steel mt-2">
@@ -347,7 +347,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <!-- In-process scheduled tasks (audit retention loop, etc.) — not /subscriptions -->
     <details
       id="settings-scheduled-accordion"
-      class="rounded-xl border border-gm-border bg-white overflow-hidden settings-scheduled-accordion"
+      class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden settings-scheduled-accordion"
     >
       <summary
         class="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-gm-teal/10 [&::-webkit-details-marker]:hidden"
@@ -381,7 +381,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
         <div
           id="settings-scheduled-table-wrap"
-          class="rounded-xl border border-gm-border bg-white overflow-x-auto"
+          class="rounded-xl border border-gm-border gm-surface-panel overflow-x-auto"
           hidden
         >
           <table class="w-full border-collapse min-w-[960px]" id="settings-scheduled-table">
@@ -404,7 +404,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <!-- API Explorer (single entry in UI; /api-explorer redirects here) -->
     <details
       id="settings-api-explorer-accordion"
-      class="rounded-xl border border-gm-border bg-white overflow-hidden settings-api-explorer-accordion"
+      class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden settings-api-explorer-accordion"
     >
       <summary
         class="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-gm-teal/10 [&::-webkit-details-marker]:hidden"
@@ -435,13 +435,13 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
         <div id="settings-explorer-explorer" class="grid grid-cols-1 md:grid-cols-[minmax(0,280px)_1fr] gap-6 min-h-[50vh]" hidden>
           <nav
-            class="rounded-xl border border-gm-border bg-white p-3 overflow-y-auto max-h-[min(70vh,520px)]"
+            class="rounded-xl border border-gm-border bg-gm-ghost p-3 overflow-y-auto max-h-[min(70vh,520px)]"
             aria-label="Endpoints"
           >
             <ul id="settings-explorer-menu-list" class="space-y-0.5 list-none m-0 p-0"></ul>
           </nav>
           <main class="flex flex-col gap-6 min-w-0">
-            <section class="rounded-xl border border-gm-border bg-white p-6">
+            <section class="rounded-xl border border-gm-border bg-gm-ghost p-6">
               <h3 id="settings-explorer-op-title" class="font-mono text-lg font-medium text-gm-ocean break-all m-0"></h3>
               <p id="settings-explorer-op-description" class="mt-1 text-sm text-gm-steel mb-4"></p>
               <form id="settings-explorer-form" class="space-y-5"></form>
@@ -451,7 +451,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
                 </button>
               </div>
             </section>
-            <section id="settings-explorer-response-section" class="rounded-xl border border-gm-border bg-white p-5" hidden>
+            <section id="settings-explorer-response-section" class="rounded-xl border border-gm-border bg-gm-ghost p-5" hidden>
               <h4 class="text-sm font-semibold text-gm-ocean mb-2">Response</h4>
               <div id="settings-explorer-response-status" class="font-mono text-xs text-gm-steel mb-2"></div>
               <pre
@@ -467,7 +467,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <!-- Audit log -->
     <details
       id="settings-audit-accordion"
-      class="rounded-xl border border-gm-border bg-white overflow-hidden settings-audit-accordion"
+      class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden settings-audit-accordion"
     >
       <summary
         class="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-gm-teal/10 [&::-webkit-details-marker]:hidden"
@@ -691,7 +691,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <!-- Application: session TTL, cookie Secure -->
     <details
       id="settings-app-accordion"
-      class="rounded-xl border border-gm-border bg-white overflow-hidden settings-app-accordion"
+      class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden settings-app-accordion"
     >
       <summary
         class="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-gm-teal/10 [&::-webkit-details-marker]:hidden"
@@ -853,7 +853,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <!-- Alerts: email delivery + rules -->
     <details
       id="settings-alerts-accordion"
-      class="rounded-xl border border-gm-border bg-white overflow-hidden mt-4"
+      class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden mt-4"
     >
       <summary
         class="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-gm-teal/10 [&::-webkit-details-marker]:hidden"
@@ -1081,7 +1081,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <!-- Observabilidad: Langfuse (trazas, tokens, coste) -->
     <details
       id="settings-observability-accordion"
-      class="rounded-xl border border-gm-border bg-white overflow-hidden settings-observability-accordion"
+      class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden settings-observability-accordion"
     >
       <summary
         class="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-gm-teal/10 [&::-webkit-details-marker]:hidden"
@@ -1244,7 +1244,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <!-- Defaults globales por proveedor LLM (mismo catálogo que /llm) -->
     <details
       id="settings-llm-provider-defaults-accordion"
-      class="rounded-xl border border-gm-border bg-white overflow-hidden settings-llm-pd-accordion"
+      class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden settings-llm-pd-accordion"
     >
       <summary
         class="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-gm-teal/10 [&::-webkit-details-marker]:hidden"
@@ -1274,7 +1274,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <!-- LiteLLM integration -->
     <details
       id="settings-litellm-accordion"
-      class="rounded-xl border border-gm-border bg-white overflow-hidden settings-litellm-accordion"
+      class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden settings-litellm-accordion"
     >
       <summary
         class="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-gm-teal/10 [&::-webkit-details-marker]:hidden"
@@ -2323,7 +2323,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
         resources.forEach(function (r) {
           const section = document.createElement("div");
-          section.className = "rounded-xl border border-gm-border bg-white p-4";
+          section.className = "rounded-xl border border-gm-border bg-gm-ghost p-4";
           section.dataset.resourceKey = r.resourceKey;
 
           const header = document.createElement("div");
@@ -2421,7 +2421,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         resourceKeys.forEach(function (resourceKey) {
           const values = resourcesObj[resourceKey]?.values || [];
           const section = document.createElement("div");
-          section.className = "rounded-xl border border-gm-border bg-white p-4";
+          section.className = "rounded-xl border border-gm-border bg-gm-ghost p-4";
           section.dataset.resourceKey = resourceKey;
 
           const header = document.createElement("div");

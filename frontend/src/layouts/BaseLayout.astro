@@ -1,6 +1,7 @@
 ---
 import "@/styles/global.css";
 import "@/lib/gratia-theme.css";
+import { getProtectedExactPathnames } from "@/lib/auth/route-guard";
 import { ViewTransitions } from "astro:transitions";
 
 interface Props {
@@ -36,6 +37,9 @@ const isSettingsPanelActive = (panel: string | null) => {
 };
 
 const navAdminActive = currentPath.startsWith("/settings");
+
+/** Serialized for the inline session guard (ViewTransitions + first paint). */
+const sessionGuardExactPaths = getProtectedExactPathnames();
 ---
 <!DOCTYPE html>
 <html lang="en">
@@ -60,6 +64,59 @@ const navAdminActive = currentPath.startsWith("/settings");
     <script define:vars={{ publicApiUrl: typeof import.meta.env.PUBLIC_API_URL !== "undefined" ? import.meta.env.PUBLIC_API_URL : "" }}>
       window.__SOFIA_API_BASE__ = typeof publicApiUrl === "string" ? publicApiUrl : "";
     </script>
+    <script is:inline define:vars={{ protectExactPaths: sessionGuardExactPaths }}>
+      (function () {
+        function normalizePath(pathname) {
+          var p = (pathname || "").replace(/\/+$/, "");
+          return p === "" ? "/" : p;
+        }
+        function isProtectedPath(pathname) {
+          var p = normalizePath(pathname);
+          for (var i = 0; i < protectExactPaths.length; i++) {
+            if (protectExactPaths[i] === p) return true;
+          }
+          return p === "/admin" || p.indexOf("/admin/") === 0;
+        }
+        function authMeUrl() {
+          var base = "";
+          if (typeof window.__SOFIA_API_BASE__ === "string" && window.__SOFIA_API_BASE__) {
+            base = window.__SOFIA_API_BASE__.replace(/\/$/, "");
+          } else if (window.location.port === "8000") {
+            base = window.location.origin;
+          }
+          return base + "/api/v1/auth/me";
+        }
+        function goLogin() {
+          var next = window.location.pathname + window.location.search + window.location.hash;
+          window.location.replace("/login?next=" + encodeURIComponent(next));
+        }
+        function runSessionGuard() {
+          if (!isProtectedPath(window.location.pathname)) return;
+          fetch(authMeUrl(), { credentials: "include", cache: "no-store" })
+            .then(function (r) {
+              if (!r.ok) {
+                goLogin();
+                return null;
+              }
+              return r.json();
+            })
+            .then(function (u) {
+              if (u === null) return;
+              if (!u || typeof u.username !== "string" || u.username === "") {
+                goLogin();
+              }
+            })
+            .catch(function () {
+              goLogin();
+            });
+        }
+        if (!window.__SOFIA_SESSION_GUARD__) {
+          window.__SOFIA_SESSION_GUARD__ = true;
+          document.addEventListener("astro:page-load", runSessionGuard);
+        }
+        runSessionGuard();
+      })();
+    </script>
 
     <nav class="app-nav" aria-label="Main navigation">
       <div class="app-nav-inner">
@@ -69,13 +126,15 @@ const navAdminActive = currentPath.startsWith("/settings");
         </a>
 
         <div class="app-nav-links">
-          <a href="/" class:list={["app-nav-link", { active: currentPath === "/" }]}>Home</a>
-          <a href="/chat" class:list={["app-nav-link", { active: currentPath === "/chat" || currentPath === "/chat/" }]}>Chat</a>
-          <a href="/agents" class:list={["app-nav-link", { active: currentPath === "/agents" || currentPath === "/agents/" }]}>Agents</a>
-          <a href="/llms" class:list={["app-nav-link", { active: currentPath === "/llms" || currentPath === "/llms/" }]}>LLMs</a>
-          <a href="/knowledge" class:list={["app-nav-link", { active: currentPath === "/knowledge" || currentPath === "/knowledge/" }]}>Knowledge</a>
-          <a href="/datasources" class:list={["app-nav-link", { active: currentPath === "/datasources" || currentPath === "/datasources/" }]}>Datasources</a>
-          <a href="/subscriptions" class:list={["app-nav-link", { active: currentPath === "/subscriptions" || currentPath === "/subscriptions/" }]}>Subscriptions</a>
+          <div class="app-nav-links-scroll" aria-label="Primary pages">
+            <a href="/" class:list={["app-nav-link", { active: currentPath === "/" }]}>Home</a>
+            <a href="/chat" class:list={["app-nav-link", { active: currentPath === "/chat" || currentPath === "/chat/" }]}>Chat</a>
+            <a href="/agents" class:list={["app-nav-link", { active: currentPath === "/agents" || currentPath === "/agents/" }]}>Agents</a>
+            <a href="/llms" class:list={["app-nav-link", { active: currentPath === "/llms" || currentPath === "/llms/" }]}>LLMs</a>
+            <a href="/knowledge" class:list={["app-nav-link", { active: currentPath === "/knowledge" || currentPath === "/knowledge/" }]}>Knowledge</a>
+            <a href="/datasources" class:list={["app-nav-link", { active: currentPath === "/datasources" || currentPath === "/datasources/" }]}>Datasources</a>
+            <a href="/subscriptions" class:list={["app-nav-link", { active: currentPath === "/subscriptions" || currentPath === "/subscriptions/" }]}>Subscriptions</a>
+          </div>
 
           <details class="nav-dropdown nav-dropdown-admin" name="sofia-topnav">
             <summary class:list={["nav-dropdown-trigger", { active: navAdminActive }]}>Admin</summary>
@@ -351,7 +410,20 @@ const navAdminActive = currentPath.startsWith("/settings");
     gap: 0.25rem;
     flex: 1;
     min-width: 0;
+    /* overflow must stay visible so Admin dropdown is not clipped (overflow-x:auto on a parent forces overflow-y:auto) */
+  }
+
+  .app-nav-links-scroll {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex: 1;
+    min-width: 0;
     overflow-x: auto;
+  }
+
+  .nav-dropdown-admin {
+    flex-shrink: 0;
   }
 
   .app-nav-link {

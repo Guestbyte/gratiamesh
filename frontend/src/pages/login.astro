@@ -44,8 +44,23 @@ import LoginLayout from "@layouts/LoginLayout.astro";
 
       function showError(msg) {
         if (!errorEl) return;
-        errorEl.textContent = msg;
+        const text = msg == null ? "" : String(msg);
+        if (!text.trim()) {
+          errorEl.textContent = "";
+          errorEl.hidden = true;
+          return;
+        }
+        errorEl.textContent = text;
         errorEl.hidden = false;
+      }
+
+      function safeNextHref() {
+        var params = new URLSearchParams(window.location.search);
+        var next = params.get("next");
+        if (next && next.indexOf("/") === 0 && next.indexOf("//") !== 0) {
+          return next;
+        }
+        return "/";
       }
 
       fetch("/api/v1/auth/me", { credentials: "include" })
@@ -57,7 +72,7 @@ import LoginLayout from "@layouts/LoginLayout.astro";
         })
         .then(function (data) {
           if (data && data.isAdmin === true) {
-            window.location.href = "/";
+            window.location.href = safeNextHref();
           }
         })
         .catch(function () {});
@@ -90,7 +105,7 @@ import LoginLayout from "@layouts/LoginLayout.astro";
             throw new Error(err.detail || ("Error " + res.status));
           }
 
-          window.location.href = "/";
+          window.location.href = safeNextHref();
         } catch (err) {
           showError(err instanceof Error ? err.message : String(err));
           btn.disabled = false;
