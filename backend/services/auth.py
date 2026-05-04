@@ -8,6 +8,8 @@ import os
 from datetime import datetime, timedelta
 from uuid import uuid4
 
+from backend.core.utc_now import utc_now_naive
+
 import logfire
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -39,7 +41,7 @@ def verify_user_password(user: User, password: str) -> bool:
 @logfire.instrument("create_session")
 def create_session_for_user(db: Session, user: User) -> tuple[str, datetime]:
     session_id = uuid4().hex
-    expires_at = datetime.utcnow() + timedelta(hours=get_session_ttl_hours(db))
+    expires_at = utc_now_naive() + timedelta(hours=get_session_ttl_hours(db))
     sess = SessionModel(session_id=session_id, user_id=user.id, expires_at=expires_at)
     db.add(sess)
     db.commit()
@@ -57,7 +59,7 @@ def get_user_from_session(db: Session, session_id: str) -> User | None:
     )
     if not sess:
         return None
-    if sess.expires_at and sess.expires_at < datetime.utcnow():
+    if sess.expires_at and sess.expires_at < utc_now_naive():
         # Expirada: limpiar para no acumular.
         db.delete(sess)
         db.commit()

@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 import logfire
 from sqlalchemy.orm import Session
 
+from backend.core.utc_now import utc_now_naive
 from backend.models.audit_event import AuditEvent
 
 if TYPE_CHECKING:
@@ -222,7 +223,7 @@ def prune_audit_events_by_retention(db: Session, retention_days: int) -> int:
     Elimina eventos con `created_at` anterior a ahora − retention_days (UTC naive).
     Devuelve el número de filas borradas.
     """
-    cutoff = datetime.utcnow() - timedelta(days=retention_days)
+    cutoff = utc_now_naive() - timedelta(days=retention_days)
     deleted = db.query(AuditEvent).filter(AuditEvent.created_at < cutoff).delete()
     db.commit()
     return int(deleted or 0)

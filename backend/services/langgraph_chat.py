@@ -124,7 +124,7 @@ async def run_chat_completion(
     return out
 
 
-@logfire.instrument("langgraph_stream_chat_completion")
+@logfire.instrument("langgraph_stream_chat_completion", allow_generator=True)
 async def stream_chat_completion(
     *,
     messages: list[dict[str, Any]],
