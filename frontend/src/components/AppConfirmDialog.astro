@@ -1,0 +1,120 @@
+---
+/**
+ * Diálogo de confirmación global. API: `window.sofiaConfirm({ message, title?, confirmText?, cancelText?, danger? }) => Promise<boolean>`
+ * No usar `window.confirm` en la app; ver `.cursor/rules/ui-confirm-modals.mdc`.
+ */
+---
+
+<dialog
+  id="app-confirm-dialog"
+  class="app-confirm-dialog rounded-xl border border-gm-border bg-gm-ghost p-0 max-w-md w-[90vw] shadow-xl backdrop:bg-black/60"
+  aria-labelledby="app-confirm-title"
+  aria-describedby="app-confirm-message"
+>
+  <div class="card-body">
+    <h2 id="app-confirm-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-2">Confirm</h2>
+    <p id="app-confirm-message" class="text-gm-ocean text-sm m-0 mb-4 whitespace-pre-wrap"></p>
+    <div class="form-actions">
+      <button type="button" id="app-confirm-cancel" class="btn-secondary">Cancel</button>
+      <button type="button" id="app-confirm-ok" class="btn-primary">Confirm</button>
+    </div>
+  </div>
+</dialog>
+
+<script is:inline>
+  (function () {
+    if (window.__SOFIA_CONFIRM_INIT__) return;
+    window.__SOFIA_CONFIRM_INIT__ = true;
+
+    var pending = null;
+
+    function getEls() {
+      return {
+        dlg: document.getElementById("app-confirm-dialog"),
+        title: document.getElementById("app-confirm-title"),
+        msg: document.getElementById("app-confirm-message"),
+        btnOk: document.getElementById("app-confirm-ok"),
+        btnCancel: document.getElementById("app-confirm-cancel"),
+      };
+    }
+
+    /**
+     * @param {{ message: string, title?: string, confirmText?: string, cancelText?: string, danger?: boolean }} opts
+     * @returns {Promise<boolean>}
+     */
+    window.sofiaConfirm = function (opts) {
+      var o = opts || {};
+      if (pending) return Promise.resolve(false);
+      var els = getEls();
+      if (!els.dlg || !els.title || !els.msg || !els.btnOk || !els.btnCancel) {
+        return Promise.resolve(false);
+      }
+      var message = o.message != null ? String(o.message) : "";
+      var title = o.title != null ? String(o.title) : "Confirm";
+      var confirmText = o.confirmText != null ? String(o.confirmText) : "Confirm";
+      var cancelText = o.cancelText != null ? String(o.cancelText) : "Cancel";
+      var danger = Boolean(o.danger);
+
+      els.title.textContent = title;
+      els.msg.textContent = message;
+      els.btnOk.textContent = confirmText;
+      els.btnCancel.textContent = cancelText;
+      els.btnOk.className = danger ? "btn-danger" : "btn-primary";
+
+      return new Promise(function (resolve) {
+        pending = resolve;
+        var dlg = els.dlg;
+
+        function finish(v) {
+          if (!pending) return;
+          var r = pending;
+          pending = null;
+          try {
+            dlg.removeEventListener("cancel", onDialogCancel);
+          } catch (e) {}
+          els.btnOk.removeEventListener("click", onOk);
+          els.btnCancel.removeEventListener("click", onCancel);
+          try {
+            if (dlg.open) dlg.close();
+          } catch (e) {}
+          r(Boolean(v));
+        }
+
+        function onOk() {
+          finish(true);
+        }
+        function onCancel() {
+          finish(false);
+        }
+        function onDialogCancel() {
+          finish(false);
+        }
+
+        els.btnOk.addEventListener("click", onOk);
+        els.btnCancel.addEventListener("click", onCancel);
+        dlg.addEventListener("cancel", onDialogCancel);
+        try {
+          dlg.showModal();
+        } catch (e) {
+          pending = null;
+          resolve(false);
+        }
+      });
+    };
+  })();
+</script>
+
+<style is:global>
+  .app-confirm-dialog[open] {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: fit-content;
+    max-width: min(90vw, 28rem);
+    height: fit-content;
+    max-height: min(88vh, 100dvh - 2rem);
+  }
+  .app-confirm-dialog[open]::backdrop {
+    background: rgb(0 0 0 / 0.6);
+  }
+</style>

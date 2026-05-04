@@ -1,0 +1,425 @@
+---
+import "@/styles/global.css";
+import "@/lib/gratia-theme.css";
+import { ViewTransitions } from "astro:transitions";
+
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+const currentPath = Astro.url.pathname;
+const currentPanel = Astro.url.searchParams.get("panel");
+
+const isSettingsPanelActive = (panel: string | null) => {
+  if (currentPath === "/settings" || currentPath === "/settings/") {
+    if (panel === null) return !currentPanel;
+    return currentPanel === panel;
+  }
+  return false;
+};
+
+const navPlatformActive = currentPath.startsWith("/settings");
+const navUsersRolesActive = isSettingsPanelActive("users");
+---
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script is:inline>
+      (function () {
+        try {
+          var v = localStorage.getItem("gratia-mesh-theme");
+          document.documentElement.setAttribute("data-theme", v === "light" ? "light" : "dark");
+        } catch (e) {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      })();
+    </script>
+    <title>{title} | GratiaMesh</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <ViewTransitions />
+  </head>
+  <body class="layout-body" data-page-title={title}>
+    <script define:vars={{ publicApiUrl: typeof import.meta.env.PUBLIC_API_URL !== "undefined" ? import.meta.env.PUBLIC_API_URL : "" }}>
+      window.__SOFIA_API_BASE__ = typeof publicApiUrl === "string" ? publicApiUrl : "";
+    </script>
+
+    <nav class="app-nav" aria-label="Main navigation">
+      <div class="app-nav-inner">
+        <a href="/" class="app-nav-brand-link" aria-label="Home">
+          <img id="nav-brand-avatar" class="nav-brand-avatar" alt="" width="28" height="28" hidden />
+          <span class="app-nav-brand" data-sofia-brand-name>GratiaMesh</span>
+        </a>
+
+        <div class="app-nav-links">
+          <a href="/" class:list={["app-nav-link", { active: currentPath === "/" }]}>Home</a>
+          <a href="/chat" class:list={["app-nav-link", { active: currentPath === "/chat" || currentPath === "/chat/" }]}>Chat</a>
+          <a href="/agents" class:list={["app-nav-link", { active: currentPath === "/agents" || currentPath === "/agents/" }]}>Agents</a>
+          <a href="/llms" class:list={["app-nav-link", { active: currentPath === "/llms" || currentPath === "/llms/" }]}>LLMs</a>
+          <a href="/knowledge" class:list={["app-nav-link", { active: currentPath === "/knowledge" || currentPath === "/knowledge/" }]}>Knowledge</a>
+          <a href="/datasources" class:list={["app-nav-link", { active: currentPath === "/datasources" || currentPath === "/datasources/" }]}>Datasources</a>
+          <a href="/subscriptions" class:list={["app-nav-link", { active: currentPath === "/subscriptions" || currentPath === "/subscriptions/" }]}>Subscriptions</a>
+
+          <details class="nav-dropdown" name="sofia-topnav">
+            <summary class:list={["nav-dropdown-trigger", { active: navPlatformActive }]}>Platform</summary>
+            <div class="nav-dropdown-panel" role="group" aria-label="Platform">
+              <a href="/settings" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive(null) }]}>Settings</a>
+              <a href="/settings?panel=audit-log-retention" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("audit-log-retention") }]}>Audit Log Retention</a>
+              <a href="/settings?panel=branding" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("branding") }]}>Branding</a>
+              <a href="/settings?panel=openapi-explorer" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("openapi-explorer") }]}>API Explorer</a>
+              <a href="/settings?panel=security" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("security") }]}>Security</a>
+              <a href="/settings?panel=logging" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("logging") }]}>Logging</a>
+              <a href="/settings?panel=telemetry" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("telemetry") }]}>Telemetry</a>
+              <a href="/settings?panel=health-version" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("health-version") }]}>Health &amp; Version</a>
+            </div>
+          </details>
+          <details class="nav-dropdown" name="sofia-topnav">
+            <summary class:list={["nav-dropdown-trigger", { active: navUsersRolesActive }]}>Users &amp; Roles</summary>
+            <div class="nav-dropdown-panel" role="group" aria-label="Users and Roles">
+              <a href="/settings?panel=users" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("users") }]}>Users</a>
+            </div>
+          </details>
+        </div>
+
+        <div class="app-nav-actions">
+          <button id="nav-theme-btn" class="app-nav-icon-btn" title="Toggle light/dark theme" aria-label="Toggle theme">
+            <svg id="nav-theme-icon-dark" class="nav-theme-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg id="nav-theme-icon-light" class="nav-theme-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+          <span id="nav-username" class="nav-username"></span>
+          <button id="nav-logout-btn" class="app-nav-logout" title="Sign out">Sign out</button>
+        </div>
+      </div>
+    </nav>
+
+    <main class="app-main">
+      <slot />
+    </main>
+
+    <footer class="app-footer">
+      <span data-sofia-brand-name>GratiaMesh</span> &middot; Admin panel
+    </footer>
+
+    <script is:inline>
+      (function () {
+        function brandingApi(path) {
+          var base = "";
+          if (typeof window.__SOFIA_API_BASE__ === "string" && window.__SOFIA_API_BASE__) {
+            base = window.__SOFIA_API_BASE__.replace(/\/$/, "");
+          } else if (window.location.port === "8000") {
+            base = window.location.origin;
+          }
+          return base + path;
+        }
+
+        function showNavBrand() {
+          fetch(brandingApi("/api/v1/branding"), { credentials: "omit", cache: "no-store" })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) {
+              var name = "GratiaMesh";
+              if (d && typeof d.app_display_name === "string" && d.app_display_name.trim() !== "") {
+                name = d.app_display_name.trim().slice(0, 128);
+              }
+              document.querySelectorAll("[data-sofia-brand-name]").forEach(function (el) {
+                el.textContent = name;
+              });
+              var body = document.body;
+              var pt = body && body.getAttribute("data-page-title");
+              if (pt) document.title = pt + " | " + name;
+              var img = document.getElementById("nav-brand-avatar");
+              if (!img) return;
+              if (!d || !d.avatar_url) {
+                img.removeAttribute("src");
+                img.hidden = true;
+                return;
+              }
+              img.src = brandingApi(d.avatar_url) + "?t=" + Date.now();
+              img.hidden = false;
+            })
+            .catch(function () {
+              var body = document.body;
+              var pt = body && body.getAttribute("data-page-title");
+              if (pt) document.title = pt + " | GratiaMesh";
+              var img = document.getElementById("nav-brand-avatar");
+              if (img) { img.removeAttribute("src"); img.hidden = true; }
+            });
+        }
+
+        function showNavUsername() {
+          var el = document.getElementById("nav-username");
+          if (!el) return;
+          fetch(brandingApi("/api/v1/auth/me"), { credentials: "include" })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (u) {
+              if (!u || !u.username) { el.textContent = ""; return; }
+              el.textContent = u.full_name && u.full_name.trim() ? u.full_name.trim() : u.username;
+            })
+            .catch(function () { el.textContent = ""; });
+        }
+
+        function setupLogout() {
+          var btn = document.getElementById("nav-logout-btn");
+          if (!btn) return;
+          btn.addEventListener("click", function () {
+            fetch(brandingApi("/api/v1/auth/logout"), {
+              method: "POST",
+              credentials: "include",
+            })
+              .then(function () { window.location.href = "/login"; })
+              .catch(function () { window.location.href = "/login"; });
+          });
+        }
+
+        function setupThemeToggle() {
+          var btn = document.getElementById("nav-theme-btn");
+          if (!btn) return;
+          btn.addEventListener("click", function () {
+            var current = document.documentElement.getAttribute("data-theme") || "dark";
+            var next = current === "dark" ? "light" : "dark";
+            document.documentElement.setAttribute("data-theme", next);
+            try { localStorage.setItem("gratia-mesh-theme", next); } catch (e) {}
+            updateThemeIcons();
+          });
+          updateThemeIcons();
+        }
+
+        function updateThemeIcons() {
+          var darkIcon = document.getElementById("nav-theme-icon-dark");
+          var lightIcon = document.getElementById("nav-theme-icon-light");
+          var isDark = (document.documentElement.getAttribute("data-theme") || "dark") === "dark";
+          if (darkIcon) darkIcon.style.display = isDark ? "" : "none";
+          if (lightIcon) lightIcon.style.display = isDark ? "none" : "";
+        }
+
+        if (!window.__SOFIA_NAV_BRANDING_BOUND__) {
+          window.__SOFIA_NAV_BRANDING_BOUND__ = true;
+          document.addEventListener("astro:page-load", showNavBrand);
+          document.addEventListener("astro:page-load", showNavUsername);
+          document.addEventListener("astro:page-load", setupLogout);
+          document.addEventListener("astro:page-load", setupThemeToggle);
+        }
+        showNavBrand();
+        showNavUsername();
+        setupLogout();
+        setupThemeToggle();
+      })();
+    </script>
+  </body>
+</html>
+
+<style>
+  .app-nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--nav-bg);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .app-nav-inner {
+    max-width: 80rem;
+    margin: 0 auto;
+    padding: 0 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 3rem;
+    font-size: 0.875rem;
+    color: var(--nav-text);
+  }
+
+  .app-nav-brand-link {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    text-decoration: none;
+    margin-right: 1rem;
+    white-space: nowrap;
+  }
+
+  .nav-brand-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+
+  .app-nav-brand {
+    font-weight: 700;
+    font-size: 1rem;
+    color: #fff;
+  }
+
+  .app-nav-brand-link:hover .app-nav-brand {
+    opacity: 0.9;
+  }
+
+  .app-nav-links {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+  }
+
+  .app-nav-link {
+    color: var(--nav-text-muted);
+    text-decoration: none;
+    padding: 0.35rem 0.65rem;
+    border-radius: var(--radius);
+    white-space: nowrap;
+    transition: background-color 0.15s, color 0.15s;
+  }
+
+  .app-nav-link:hover {
+    background: var(--nav-hover-bg);
+    color: var(--nav-text);
+  }
+
+  .app-nav-link.active {
+    background: var(--nav-hover-bg);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .nav-dropdown {
+    position: relative;
+  }
+
+  .nav-dropdown-trigger {
+    cursor: pointer;
+    list-style: none;
+    color: var(--nav-text-muted);
+    padding: 0.35rem 0.65rem;
+    border-radius: var(--radius);
+    transition: background-color 0.15s, color 0.15s;
+    user-select: none;
+  }
+
+  .nav-dropdown-trigger::-webkit-details-marker {
+    display: none;
+  }
+
+  .nav-dropdown-trigger:hover,
+  .nav-dropdown[open] .nav-dropdown-trigger {
+    background: var(--nav-hover-bg);
+    color: var(--nav-text);
+  }
+
+  .nav-dropdown-trigger.active {
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .nav-dropdown-panel {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    margin-top: 0.35rem;
+    min-width: 12rem;
+    padding: 0.5rem 0;
+    background: var(--nav-panel-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--nav-panel-shadow);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .nav-dropdown-panel a {
+    display: block;
+    padding: 0.45rem 1rem;
+    color: var(--nav-text-muted);
+    text-decoration: none;
+    font-size: 0.8125rem;
+    transition: background-color 0.1s, color 0.1s;
+  }
+
+  .nav-dropdown-panel a:hover {
+    background: var(--nav-hover-bg);
+    color: var(--nav-text);
+  }
+
+  .nav-dropdown-panel a.active {
+    color: #fff;
+    background: color-mix(in srgb, var(--gm-mesh-teal) 25%, transparent);
+    font-weight: 600;
+  }
+
+  .app-nav-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  .app-nav-icon-btn {
+    background: none;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: var(--nav-text-muted);
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--radius);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+  }
+
+  .app-nav-icon-btn:hover {
+    background: var(--nav-hover-bg);
+    color: var(--nav-text);
+    border-color: rgba(255, 255, 255, 0.4);
+  }
+
+  .nav-theme-icon {
+    display: block;
+  }
+
+  .nav-username {
+    font-size: 0.8rem;
+    color: var(--nav-text-muted);
+    max-width: 9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .app-nav-logout {
+    background: none;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: var(--nav-text-muted);
+    font-size: 0.75rem;
+    padding: 0.3rem 0.75rem;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+  }
+
+  .app-nav-logout:hover {
+    background: rgba(239, 68, 68, 0.15);
+    border-color: var(--gm-error);
+    color: #f87171;
+  }
+
+  .app-main {
+    max-width: 80rem;
+    margin: 0 auto;
+    padding: 1.5rem 1.25rem 3rem;
+    min-height: calc(100vh - 3rem - 2.5rem);
+  }
+
+  .app-footer {
+    text-align: center;
+    padding: 1.25rem 1rem;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    border-top: 1px solid var(--border);
+  }
+</style>

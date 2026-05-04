@@ -1,0 +1,451 @@
+---
+import BaseLayout from "@layouts/BaseLayout.astro";
+---
+<BaseLayout title="Chat">
+  <div class="chat-page-outer flex max-w-7xl mx-auto gap-6 min-h-[min(80vh,900px)]">
+    <div class="flex-1 flex flex-col gap-3 min-w-0 min-h-0">
+      <header class="shrink-0">
+        <h1 class="text-2xl font-semibold text-gm-ocean tracking-tight m-0">Chat</h1>
+        <p class="text-sm text-gm-steel m-0 mt-1">
+          RAG chat: pick <strong>either</strong> a direct LLM <strong>or</strong> an agent (the agent’s bound LLM is used, plus
+          <code class="text-[11px]">agent_prompt</code>). Select knowledge bases for retrieval, or leave none for no RAG. Retrieved
+          chunks appear in a collapsible block under each reply.
+        </p>
+      </header>
+
+      <div id="error" class="alert-error shrink-0" role="alert" hidden></div>
+
+      <div class="flex items-center justify-between gap-2 shrink-0">
+        <h2 class="text-xs font-semibold text-gm-steel uppercase tracking-wider m-0">Thread</h2>
+        <button type="button" id="btn-clear" class="btn-secondary btn-sm text-sm py-1 px-2">
+          Clear conversation
+        </button>
+      </div>
+
+      <div
+        id="chat-thread"
+        class="flex-1 overflow-y-auto rounded-xl border border-gm-border/80 bg-gm-ghost/40 p-4 space-y-4 min-h-[12rem]"
+        aria-live="polite"
+        aria-relevant="additions"
+      >
+        <p id="thread-empty" class="text-sm text-gm-steel m-0">Type a message below and send to start.</p>
+      </div>
+
+      <div class="shrink-0 space-y-2">
+        <label for="msg" class="form-label m-0">Message</label>
+        <textarea
+          id="msg"
+          class="form-input font-mono text-sm w-full"
+          rows="3"
+          placeholder="Your question…"
+        ></textarea>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-send" class="btn-primary">Send</button>
+        </div>
+      </div>
+    </div>
+
+    <aside
+      class="w-80 shrink-0 border-l border-gm-border/60 pl-6 flex flex-col gap-4"
+      aria-label="Context: model and knowledge"
+    >
+      <fieldset class="form-field m-0 border-0 p-0 min-w-0">
+        <legend class="form-label m-0 mb-2">Model (choose one)</legend>
+        <p class="text-xs text-gm-steel m-0 mb-2">
+          Use a <strong>direct LLM</strong> or an <strong>agent</strong>, not both. Agents without a bound LLM are disabled in the
+          list.
+        </p>
+        <div class="flex flex-col gap-2">
+          <label class="flex items-start gap-2 cursor-pointer text-sm text-gm-ocean">
+            <input type="radio" name="model-mode" id="model-mode-llm" value="llm" class="mt-0.5" checked />
+            <span>Direct LLM</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer text-sm text-gm-ocean">
+            <input type="radio" name="model-mode" id="model-mode-agent" value="agent" class="mt-0.5" />
+            <span>Agent</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div id="block-llm" class="form-field m-0">
+        <label for="sel-llm" class="form-label">Chat LLM</label>
+        <select id="sel-llm" class="form-input w-full" aria-label="Chat LLM"></select>
+      </div>
+      <div id="block-agent" class="form-field m-0" hidden>
+        <label for="sel-agent" class="form-label">Agent</label>
+        <select id="sel-agent" class="form-input w-full" aria-label="Agent"></select>
+        <p class="text-xs text-gm-steel m-0 mt-1">Uses the agent’s <code class="text-[11px]">llm_id</code> and <code class="text-[11px]">agent_prompt</code>.</p>
+      </div>
+
+      <div class="form-field m-0 flex-1 min-h-0 flex flex-col">
+        <span class="form-label" id="kb-legend">Knowledge bases</span>
+        <p class="text-xs text-gm-steel m-0 mb-1">Check to include, uncheck to remove. None selected = no RAG (same embedding required across selected bases).</p>
+        <div
+          id="kb-list"
+          class="form-input w-full min-h-[10rem] max-h-64 flex-1 overflow-y-auto p-2 space-y-1.5"
+          role="group"
+          aria-labelledby="kb-legend"
+        ></div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    // @ts-nocheck
+    function initChatPage() {
+      if (!window.location.pathname.startsWith("/chat")) return;
+      const API = (window.__SOFIA_API_BASE__ || "") + "/api/v1";
+
+      async function handleRes(res) {
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: res.statusText }));
+          throw new Error(typeof err.detail === "string" ? err.detail : JSON.stringify(err.detail));
+        }
+        return res.json();
+      }
+
+      const fetchOpts = { credentials: "include" };
+
+      const errorEl = document.getElementById("error");
+      function showError(msg) {
+        errorEl.textContent = msg;
+        errorEl.hidden = false;
+      }
+      function clearError() {
+        errorEl.hidden = true;
+        errorEl.textContent = "";
+      }
+
+      const threadEl = document.getElementById("chat-thread");
+      const emptyHint = document.getElementById("thread-empty");
+      /** @type {{ role: string, content: string, hits?: object[], usage?: { prompt_tokens?: number, completion_tokens?: number, total_tokens?: number | null } }[]} */
+      let convo = [];
+      /** @type {Record<number, { id: number, llm_id: number | null, indicator?: string, description?: string, enabled?: boolean, knowledge_ids?: number[] }>} */
+      let agentsById = {};
+      const blockLlm = document.getElementById("block-llm");
+      const blockAgent = document.getElementById("block-agent");
+      const kbListEl = document.getElementById("kb-list");
+
+      function getModelMode() {
+        const r = document.querySelector('input[name="model-mode"]:checked');
+        return r && r.value === "agent" ? "agent" : "llm";
+      }
+
+      function syncModelModeUI() {
+        const mode = getModelMode();
+        const isAgent = mode === "agent";
+        blockLlm.hidden = isAgent;
+        document.getElementById("sel-llm").disabled = isAgent;
+        blockAgent.hidden = !isAgent;
+        document.getElementById("sel-agent").disabled = !isAgent;
+        if (isAgent) applyAgentLinkedKnowledge();
+      }
+
+      /** Marca los checkboxes de knowledge según las bases enlazadas al agente seleccionado. */
+      function applyAgentLinkedKnowledge() {
+        if (getModelMode() !== "agent" || !kbListEl) return;
+        const raw = document.getElementById("sel-agent").value;
+        const agentId = raw === "" ? null : parseInt(raw, 10);
+        const ag =
+          agentId != null && !Number.isNaN(agentId) && agentsById[agentId]
+            ? agentsById[agentId]
+            : null;
+        const ids =
+          ag && Array.isArray(ag.knowledge_ids)
+            ? ag.knowledge_ids.map((x) => parseInt(String(x), 10)).filter((n) => !Number.isNaN(n))
+            : [];
+        kbListEl.querySelectorAll("input[data-kb-id]").forEach((cb) => {
+          const kid = parseInt(cb.getAttribute("data-kb-id") || "0", 10);
+          cb.checked = ids.includes(kid);
+        });
+      }
+
+      for (const el of document.querySelectorAll('input[name="model-mode"]')) {
+        el.addEventListener("change", () => {
+          clearError();
+          syncModelModeUI();
+        });
+      }
+      syncModelModeUI();
+
+      document.getElementById("sel-agent").addEventListener("change", () => {
+        clearError();
+        applyAgentLinkedKnowledge();
+      });
+
+      function hitDocLabel(h) {
+        const m = h.metadata || {};
+        return m.document_id != null ? String(m.document_id) : m.source || "—";
+      }
+
+      function renderChunkCards(hits) {
+        if (!hits || !hits.length) {
+          return '<p class="text-xs text-gm-steel m-0">No chunks (no RAG or no matches).</p>';
+        }
+        return hits
+          .map(
+            (h) => `
+          <div class="rounded-lg border border-gm-border/70 bg-gm-ghost/80 p-2 text-left">
+            <div class="flex justify-between gap-2 text-[10px] text-gm-steel uppercase tracking-wide">
+              <span>doc ${escapeHtml(hitDocLabel(h))}</span>
+              <span class="font-mono">score ${typeof h.score === "number" ? h.score.toFixed(4) : "—"}</span>
+            </div>
+            <p class="text-xs text-gm-ocean m-0 mt-1 whitespace-pre-wrap">${escapeHtml((h.text || "").slice(0, 2000))}</p>
+          </div>`,
+          )
+          .join("");
+      }
+
+      function escapeHtml(s) {
+        return String(s)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      /** @param {Record<string, unknown> | null | undefined} u */
+      function formatAssistantUsageFooter(u) {
+        if (!u || typeof u !== "object") return "";
+        const p = typeof u.prompt_tokens === "number" ? u.prompt_tokens : null;
+        const c = typeof u.completion_tokens === "number" ? u.completion_tokens : null;
+        if (p === null && c === null) return "";
+        const pStr = p != null ? String(p) : "—";
+        const cStr = c != null ? String(c) : "—";
+        let line = `<span aria-label="Token usage">Entrada ${pStr} tok · Salida ${cStr} tok</span>`;
+        const tt = typeof u.total_tokens === "number" ? u.total_tokens : null;
+        if (tt != null && (p !== null || c !== null))
+          line += ` · Total ${tt} tok`;
+        return `<div class="text-[10px] text-gm-steel mt-1 pl-0.5">${line}</div>`;
+      }
+
+      function renderThread() {
+        if (!convo.length) {
+          if (emptyHint) {
+            emptyHint.hidden = false;
+            threadEl.querySelectorAll("[data-turn]").forEach((n) => n.remove());
+            threadEl.querySelectorAll("[data-loading]").forEach((n) => n.remove());
+          }
+          return;
+        }
+        if (emptyHint) emptyHint.hidden = true;
+        threadEl.querySelectorAll("[data-turn]").forEach((n) => n.remove());
+        for (const m of convo) {
+          const wrap = document.createElement("div");
+          wrap.setAttribute("data-turn", m.role);
+          if (m.role === "user") {
+            wrap.className = "flex justify-end";
+            wrap.innerHTML = `<div class="max-w-[85%] rounded-2xl rounded-br-md bg-gm-ocean/15 border border-gm-ocean/30 px-3 py-2 text-sm text-gm-ocean whitespace-pre-wrap">${escapeHtml(
+              m.content,
+            )}</div>`;
+          } else {
+            const hits = m.hits || [];
+            const n = hits.length;
+            const summaryLabel = n === 0 ? "Retrieved chunks (0)" : `Retrieved chunks (${n}) — click to expand`;
+            const chunksHtml = renderChunkCards(hits);
+            const usageFoot = formatAssistantUsageFooter(m.usage);
+            wrap.className = "space-y-2";
+            wrap.innerHTML = `<div class="text-[10px] font-semibold text-gm-steel uppercase tracking-wider m-0">Assistant</div>
+            <div class="rounded-2xl rounded-bl-md border border-gm-border bg-gm-ghost/90 px-3 py-2 text-sm text-gm-ocean whitespace-pre-wrap max-w-[95%] assistant-reply" data-testid="assistant-reply">${escapeHtml(
+              m.content,
+            )}</div>${usageFoot}
+            <details class="mt-1 border-t border-gm-border/50 pt-1">
+              <summary class="cursor-pointer text-[10px] font-semibold text-gm-steel uppercase tracking-wider focus:outline-none focus:ring-1 focus:ring-gm-ocean/40 rounded">
+                ${escapeHtml(summaryLabel)}
+              </summary>
+              <div class="mt-2 space-y-2 max-h-64 overflow-y-auto pr-1" aria-label="Retrieved RAG chunks">${chunksHtml}</div>
+            </details>`;
+          }
+          threadEl.appendChild(wrap);
+        }
+        threadEl.scrollTop = threadEl.scrollHeight;
+      }
+
+      function setLoadingRow(on) {
+        threadEl.querySelectorAll("[data-loading]").forEach((n) => n.remove());
+        if (!on) return;
+        if (emptyHint) emptyHint.hidden = true;
+        const row = document.createElement("div");
+        row.setAttribute("data-loading", "1");
+        row.className = "flex items-center gap-2 rounded-lg border border-gm-border/80 bg-gm-ghost/90 px-3 py-2 text-sm text-gm-steel";
+        row.innerHTML = `<span class="inline-block h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-gm-ocean/30 border-t-gm-ocean" aria-hidden="true"></span><span>Generating…</span>`;
+        threadEl.appendChild(row);
+        threadEl.scrollTop = threadEl.scrollHeight;
+      }
+
+      function getSelectedKnowledgeIds() {
+        return Array.from(kbListEl.querySelectorAll('input[type="checkbox"][data-kb-id]:checked')).map((el) =>
+          parseInt(el.getAttribute("data-kb-id") || "0", 10),
+        );
+      }
+
+      async function loadSelectors() {
+        const [llms, kbs, agents] = await Promise.all([
+          fetch(`${API}/llm?skip=0&limit=200`, fetchOpts).then(handleRes),
+          fetch(`${API}/knowledge?skip=0&limit=100`, fetchOpts).then(handleRes),
+          fetch(`${API}/agents?skip=0&limit=200`, fetchOpts).then(handleRes),
+        ]);
+        const selLlm = document.getElementById("sel-llm");
+        const selAgent = document.getElementById("sel-agent");
+        selLlm.innerHTML = "";
+        kbListEl.innerHTML = "";
+        agentsById = {};
+        selAgent.innerHTML = "";
+        for (const L of llms.filter((x) => x.enabled !== false)) {
+          const o = document.createElement("option");
+          o.value = String(L.id);
+          o.textContent = `${L.name} (${L.model_name})`;
+          selLlm.appendChild(o);
+        }
+        for (const k of kbs) {
+          const id = "kb-cb-" + k.id;
+          const row = document.createElement("label");
+          row.className = "flex items-start gap-2 cursor-pointer text-sm text-gm-ocean leading-snug";
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.id = id;
+          cb.setAttribute("data-kb-id", String(k.id));
+          cb.className = "mt-0.5 shrink-0";
+          const sp = document.createElement("span");
+          sp.textContent = k.name;
+          row.appendChild(cb);
+          row.appendChild(sp);
+          kbListEl.appendChild(row);
+        }
+        const enabledAgents = (Array.isArray(agents) ? agents : []).filter((x) => x.enabled !== false);
+        let agentCount = 0;
+        for (const a of enabledAgents) {
+          agentsById[a.id] = a;
+          const o = document.createElement("option");
+          o.value = String(a.id);
+          const hasLlm = a.llm_id != null;
+          o.textContent = (a.indicator || String(a.id)) + (a.description ? ` — ${a.description}` : "");
+          if (!hasLlm) {
+            o.disabled = true;
+            o.textContent += " (no bound LLM)";
+            o.title = "Bind an LLM to this agent in Agents, or use Direct LLM mode.";
+          }
+          selAgent.appendChild(o);
+          if (hasLlm) agentCount += 1;
+        }
+        if (agentCount === 0) {
+          const o = document.createElement("option");
+          o.value = "";
+          o.textContent = "No agent with a bound LLM";
+          o.disabled = true;
+          selAgent.appendChild(o);
+        } else {
+          const o = document.createElement("option");
+          o.value = "";
+          o.textContent = "— Select an agent —";
+          selAgent.insertBefore(o, selAgent.firstChild);
+        }
+        syncModelModeUI();
+        applyAgentLinkedKnowledge();
+      }
+
+      const btnSend = document.getElementById("btn-send");
+      const msgInput = document.getElementById("msg");
+
+      function setChatLoading(on) {
+        btnSend.disabled = on;
+        btnSend.setAttribute("aria-busy", on ? "true" : "false");
+        setLoadingRow(on);
+      }
+
+      function buildApiMessages() {
+        const out = [];
+        for (const m of convo) {
+          if (m.role === "user" || m.role === "assistant") {
+            out.push({ role: m.role, content: m.content });
+          }
+        }
+        return out;
+      }
+
+      function resolveLlmAndAgentForSend() {
+        const mode = getModelMode();
+        if (mode === "llm") {
+          const llmId = parseInt(document.getElementById("sel-llm").value, 10);
+          if (Number.isNaN(llmId)) {
+            return { error: "Select a chat LLM" };
+          }
+          return { llmId, agentId: null };
+        }
+        const raw = document.getElementById("sel-agent").value;
+        const agentId = raw === "" ? null : parseInt(raw, 10);
+        if (agentId == null || Number.isNaN(agentId)) {
+          return { error: "Select an agent" };
+        }
+        const ag = agentsById[agentId];
+        if (!ag) {
+          return { error: "Invalid agent" };
+        }
+        if (ag.llm_id == null) {
+          return { error: "This agent has no bound LLM. Edit it in Agents or use Direct LLM mode." };
+        }
+        return { llmId: ag.llm_id, agentId };
+      }
+
+      document.getElementById("btn-clear").addEventListener("click", () => {
+        convo = [];
+        renderThread();
+        clearError();
+        msgInput.value = "";
+      });
+
+      document.getElementById("btn-send").addEventListener("click", async () => {
+        clearError();
+        const kids = getSelectedKnowledgeIds();
+        const text = msgInput.value.trim();
+        if (!text) {
+          showError("Enter a message");
+          return;
+        }
+        const resolved = resolveLlmAndAgentForSend();
+        if (resolved.error) {
+          showError(resolved.error);
+          return;
+        }
+        const { llmId, agentId } = resolved;
+
+        convo.push({ role: "user", content: text });
+        msgInput.value = "";
+        renderThread();
+        setChatLoading(true);
+        try {
+          const body = {
+            llm_id: llmId,
+            knowledge_ids: kids,
+            messages: buildApiMessages().map((m) => ({ role: m.role, content: m.content })),
+            top_k: 6,
+          };
+          if (agentId != null) body.agent_id = agentId;
+
+          const res = await fetch(`${API}/knowledge/chat/completions`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify(body),
+          }).then(handleRes);
+          const assistantText = res.message || "";
+          const hits = res.hits || [];
+          const usage = res.usage && typeof res.usage === "object" ? res.usage : undefined;
+          convo.push({ role: "assistant", content: assistantText, hits, usage });
+        } catch (e) {
+          convo.pop();
+          showError(e.message || String(e));
+        } finally {
+          setChatLoading(false);
+        }
+        renderThread();
+      });
+
+      document.addEventListener("astro:page-load", () => {
+        loadSelectors().catch((e) => showError(e.message || String(e)));
+      });
+      loadSelectors().catch((e) => showError(e.message || String(e)));
+    }
+    initChatPage();
+  </script>
+</BaseLayout>
