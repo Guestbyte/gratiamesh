@@ -14,6 +14,8 @@ help:
 	@echo "  make logs-tail    - Últimas 200 líneas (todos los servicios)"
 	@echo "  make logs-errors  - Buscar patrones error/exception en logs recientes"
 	@echo "  make test-backend - Ejecutar tests de backend (pytest)"
+	@echo "  make test-ruff    - Ruff check sobre backend/ (pip install ruff; ver README para format)"
+	@echo "  make test-trivy   - Trivy: escaneo imagen $(DOCKER_IMAGE):latest (requiere make docker-build o imagen local; trivy en PATH o vía Docker)"
 	@echo "  make test-front          - Ejecutar tests de frontend (vitest)"
 	@echo "  make test-front-coverage - Tests frontend con informe de cobertura (HTML en frontend/coverage/)"
 	@echo "  make test-e2e            - E2E Playwright completo (stack arriba; recomendado: make dev-e2e)"
@@ -69,6 +71,19 @@ logs-errors:
 .PHONY: test-backend
 test-backend:
 	cd backend && pytest
+
+.PHONY: test-ruff
+test-ruff:
+	ruff check backend/
+
+# Imagen local $(DOCKER_IMAGE):latest (p. ej. tras make docker-build). Usa trivy si está en PATH; si no, contenedor aquasec/trivy con socket Docker.
+.PHONY: test-trivy
+test-trivy:
+	@if command -v trivy >/dev/null 2>&1; then \
+		trivy image --exit-code 1 --severity HIGH,CRITICAL $(DOCKER_IMAGE):latest; \
+	else \
+		docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --exit-code 1 --severity HIGH,CRITICAL $(DOCKER_IMAGE):latest; \
+	fi
 
 .PHONY: test-front
 test-front:
