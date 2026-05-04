@@ -17,7 +17,11 @@ from backend.services.vector_endpoint_kinds import (
     endpoint_kind_to_vector_backend,
     validate_endpoint_connection_for_kind,
 )
-from backend.services.vector_endpoint_probe import probe_chroma_remote, probe_pgvector, probe_qdrant
+from backend.services.vector_endpoint_probe import (
+    probe_chroma_remote,
+    probe_pgvector,
+    probe_qdrant,
+)
 
 
 def list_vector_endpoints(db: Session) -> list[VectorEndpoint]:
@@ -29,7 +33,11 @@ def get_vector_endpoint(db: Session, endpoint_id: int) -> VectorEndpoint | None:
 
 
 def count_knowledge_using_endpoint(db: Session, endpoint_id: int) -> int:
-    n = db.scalar(select(func.count()).select_from(Knowledge).where(Knowledge.vector_endpoint_id == endpoint_id))
+    n = db.scalar(
+        select(func.count())
+        .select_from(Knowledge)
+        .where(Knowledge.vector_endpoint_id == endpoint_id)
+    )
     return int(n or 0)
 
 
@@ -48,7 +56,9 @@ def create_vector_endpoint(db: Session, body: VectorEndpointCreate) -> VectorEnd
     return row
 
 
-def update_vector_endpoint(db: Session, endpoint_id: int, body: VectorEndpointUpdate) -> VectorEndpoint | None:
+def update_vector_endpoint(
+    db: Session, endpoint_id: int, body: VectorEndpointUpdate
+) -> VectorEndpoint | None:
     from backend.services.knowledge_connection import decrypted_connection
 
     row = db.get(VectorEndpoint, endpoint_id)
@@ -64,7 +74,9 @@ def update_vector_endpoint(db: Session, endpoint_id: int, body: VectorEndpointUp
         assert enc is not None
         row.connection_encrypted = enc
     elif body.kind is not None:
-        validate_endpoint_connection_for_kind(row.kind, decrypted_connection(row.connection_encrypted))
+        validate_endpoint_connection_for_kind(
+            row.kind, decrypted_connection(row.connection_encrypted)
+        )
     db.commit()
     db.refresh(row)
     return row
@@ -75,7 +87,9 @@ def delete_vector_endpoint(db: Session, endpoint_id: int) -> bool:
     if not row:
         return False
     if count_knowledge_using_endpoint(db, endpoint_id) > 0:
-        raise ValueError("Cannot delete vector endpoint still referenced by knowledge bases")
+        raise ValueError(
+            "Cannot delete vector endpoint still referenced by knowledge bases"
+        )
     db.delete(row)
     db.commit()
     return True

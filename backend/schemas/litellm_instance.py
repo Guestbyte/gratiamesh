@@ -37,4 +37,3 @@ class LiteLLMInstanceResponse(LiteLLMInstanceBase):
     created_at: datetime
 
     api_key_masked: str | None = None
-

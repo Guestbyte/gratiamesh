@@ -11,7 +11,12 @@ from backend.services.langsmith_tracing import LangSmithChatConfig
 
 def test_build_rejects_both_configs() -> None:
     lf = LangfuseChatConfig(public_key="p", secret_key="s", host="http://h")
-    ls = LangSmithChatConfig(api_key="k", api_url="https://api.smith.langchain.com", project="d", workspace_id=None)
+    ls = LangSmithChatConfig(
+        api_key="k",
+        api_url="https://api.smith.langchain.com",
+        project="d",
+        workspace_id=None,
+    )
     with pytest.raises(RuntimeError, match="exclusión mutua"):
         build_chat_tracing_openai_client(
             api_key="ak",

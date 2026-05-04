@@ -66,7 +66,9 @@ def create_llm(db: Session, llm_in: LLMCreate) -> LLM:
     return llm
 
 
-def _effective_llm_policy_fields(llm: LLM, incoming: LLMUpdate) -> tuple[str, str | None, str | None, dict | None]:
+def _effective_llm_policy_fields(
+    llm: LLM, incoming: LLMUpdate
+) -> tuple[str, str | None, str | None, dict | None]:
     """Fusiona fila actual + payload parcial para validar reglas por proveedor."""
     prov_raw = incoming.provider if incoming.provider is not None else llm.provider
     try:
@@ -87,7 +89,9 @@ def update_llm(db: Session, llm_id: int, llm_in: LLMUpdate) -> LLM | None:
         return None
     data = llm_in.model_dump(exclude_unset=True)
     try:
-        prov_eff, base_eff, key_eff, extra_eff = _effective_llm_policy_fields(llm, llm_in)
+        prov_eff, base_eff, key_eff, extra_eff = _effective_llm_policy_fields(
+            llm, llm_in
+        )
         validate_llm_provider_configuration(
             provider_canonical=prov_eff,
             base_url=base_eff,
@@ -117,4 +121,3 @@ def delete_llm(db: Session, llm_id: int) -> bool:
     db.delete(llm)
     db.commit()
     return True
-

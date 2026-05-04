@@ -10,7 +10,9 @@ from backend.domain.llm_providers.constants import PROVIDER_AZURE, PROVIDER_GEMI
 
 # Misma política que embeddings y LiteLLM hacia Google: ruta `…/v1beta/openai` (no termina en `/v1`).
 DEFAULT_OPENAI_BASE: Final = "https://api.openai.com/v1"
-DEFAULT_GEMINI_OPENAI_BASE: Final = "https://generativelanguage.googleapis.com/v1beta/openai"
+DEFAULT_GEMINI_OPENAI_BASE: Final = (
+    "https://generativelanguage.googleapis.com/v1beta/openai"
+)
 
 
 def default_openai_compat_base_url_for_provider(*, provider_canonical: str) -> str:

@@ -59,7 +59,9 @@ def create_datasource(db: Session, data: DatasourceCreate) -> Datasource:
 
 
 @logfire.instrument("update_datasource")
-def update_datasource(db: Session, ds_id: int, data: DatasourceUpdate) -> Datasource | None:
+def update_datasource(
+    db: Session, ds_id: int, data: DatasourceUpdate
+) -> Datasource | None:
     row = get_datasource(db, ds_id)
     if not row:
         return None

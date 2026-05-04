@@ -177,7 +177,12 @@ def test_patch_agent_enabled(client: TestClient) -> None:
     llm_id = _create_llm(client)
     cr = client.post(
         "/api/v1/agents",
-        json={"indicator": "tog", "agent_type": "agent", "llm_id": llm_id, "enabled": True},
+        json={
+            "indicator": "tog",
+            "agent_type": "agent",
+            "llm_id": llm_id,
+            "enabled": True,
+        },
     )
     aid = cr.json()["id"]
     r = client.patch(f"/api/v1/agents/{aid}/enabled", json={"enabled": False})
@@ -190,7 +195,9 @@ def test_agent_import_sofia_invalid_body(client: TestClient) -> None:
     assert r.status_code == 400
 
 
-def test_agent_import_sofia_resolves_llm_and_skips_duplicate(client: TestClient) -> None:
+def test_agent_import_sofia_resolves_llm_and_skips_duplicate(
+    client: TestClient,
+) -> None:
     ir = client.post("/api/v1/llm/import-sofia", json=SOFIA_EXPORT)
     assert ir.status_code == 200
     assert ir.json()["created"] == 1

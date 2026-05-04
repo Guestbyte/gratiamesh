@@ -62,7 +62,9 @@ def test_create_connection(client: TestClient) -> None:
     assert r.json()["name"] == "pg-test"
 
 
-def test_create_connection_empty_password_allowed_for_import_snapshot(client: TestClient) -> None:
+def test_create_connection_empty_password_allowed_for_import_snapshot(
+    client: TestClient,
+) -> None:
     r = client.post(
         "/api/v1/database/connections",
         json={

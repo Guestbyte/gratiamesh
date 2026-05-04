@@ -50,7 +50,9 @@ def test_audit_events_subscriptions_post_and_filters(client: TestClient) -> None
     data = r.json()
     assert data["total"] >= 1
     for item in data["items"]:
-        assert item["action"] is None or "subscriptions" in (item["action"] or "").lower()
+        assert (
+            item["action"] is None or "subscriptions" in (item["action"] or "").lower()
+        )
 
 
 def test_audit_events_list_empty(client: TestClient) -> None:

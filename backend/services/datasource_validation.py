@@ -30,7 +30,9 @@ def validate_datasource_config(dtype: str, config: dict[str, Any]) -> None:
     req = required_keys_for_type(dtype)
     missing = [k for k in req if config.get(k) in (None, "")]
     if missing:
-        raise ValueError(f"Missing required config keys for type {dtype!r}: {', '.join(missing)}")
+        raise ValueError(
+            f"Missing required config keys for type {dtype!r}: {', '.join(missing)}"
+        )
 
     if dtype == "drive":
         sa = config.get("service_account_json")

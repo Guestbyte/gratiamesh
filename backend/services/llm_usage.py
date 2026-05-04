@@ -7,7 +7,9 @@ from __future__ import annotations
 from backend.models.llm import LLM
 
 
-def llm_uses_embedding_endpoint_for_test(*, model_name: str, extra: object | None) -> bool:
+def llm_uses_embedding_endpoint_for_test(
+    *, model_name: str, extra: object | None
+) -> bool:
     """
     True si la prueba de conexión (Settings → LLM) debe usar /embeddings, no chat.
 

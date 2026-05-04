@@ -56,7 +56,9 @@ def get_upstream_worker_limit() -> int:
 def _ensure_chat_sem() -> asyncio.Semaphore:
     global _chat_sem
     if _chat_sem is None:
-        configure_upstream_pools(DEFAULT_MAX_CONCURRENT_UPSTREAM, DEFAULT_MAX_CONCURRENT_UPSTREAM_EMBED)
+        configure_upstream_pools(
+            DEFAULT_MAX_CONCURRENT_UPSTREAM, DEFAULT_MAX_CONCURRENT_UPSTREAM_EMBED
+        )
     assert _chat_sem is not None
     return _chat_sem
 
@@ -64,7 +66,9 @@ def _ensure_chat_sem() -> asyncio.Semaphore:
 def _ensure_worker_sem() -> asyncio.Semaphore:
     global _worker_sem
     if _worker_sem is None:
-        configure_upstream_pools(DEFAULT_MAX_CONCURRENT_UPSTREAM, DEFAULT_MAX_CONCURRENT_UPSTREAM_EMBED)
+        configure_upstream_pools(
+            DEFAULT_MAX_CONCURRENT_UPSTREAM, DEFAULT_MAX_CONCURRENT_UPSTREAM_EMBED
+        )
     assert _worker_sem is not None
     return _worker_sem
 
@@ -72,7 +76,10 @@ def _ensure_worker_sem() -> asyncio.Semaphore:
 @asynccontextmanager
 async def acquire_upstream_slot_chat():
     sem = _ensure_chat_sem()
-    from backend.core.sofia_metrics import upstream_slot_enter_chat, upstream_slot_exit_chat
+    from backend.core.sofia_metrics import (
+        upstream_slot_enter_chat,
+        upstream_slot_exit_chat,
+    )
 
     await sem.acquire()
     upstream_slot_enter_chat()
@@ -86,7 +93,10 @@ async def acquire_upstream_slot_chat():
 @asynccontextmanager
 async def acquire_upstream_slot_worker():
     sem = _ensure_worker_sem()
-    from backend.core.sofia_metrics import upstream_slot_enter_worker, upstream_slot_exit_worker
+    from backend.core.sofia_metrics import (
+        upstream_slot_enter_worker,
+        upstream_slot_exit_worker,
+    )
 
     await sem.acquire()
     upstream_slot_enter_worker()

@@ -27,7 +27,10 @@ from backend.services.app_settings_service import get_app_settings
 from backend.services.chat_guardrails import clamp_max_output_tokens
 from backend.services.context_validation import validate_knowledge_retrieval_hits
 from backend.services.knowledge_embeddings import embed_texts_for_llm
-from backend.services.knowledge_vector_store import build_vector_store_for_knowledge, knowledge_collection_name
+from backend.services.knowledge_vector_store import (
+    build_vector_store_for_knowledge,
+    knowledge_collection_name,
+)
 from backend.services.langgraph_chat import run_chat_completion
 from backend.services.llm_crud import get_llm
 from backend.services.token_budget import (
@@ -107,7 +110,12 @@ async def knowledge_chat_completion(
     top_k: int = 5,
     agent_id: int | None = None,
     budget_user_id: int | None = None,
-) -> tuple[str, list[KnowledgeQueryHit], list[KnowledgeContextRejection], KnowledgeChatUsage | None]:
+) -> tuple[
+    str,
+    list[KnowledgeQueryHit],
+    list[KnowledgeContextRejection],
+    KnowledgeChatUsage | None,
+]:
     if not messages:
         raise ValueError("messages required")
     chat_llm = get_llm(db, chat_llm_id)
@@ -133,7 +141,9 @@ async def knowledge_chat_completion(
         provider = normalize_llm_provider(chat_llm.provider or "")
     except UnknownLlmProviderError as e:
         raise ValueError(str(e)) from e
-    b_raw = (chat_llm.base_url or "").strip() or default_openai_compat_base_url_for_provider(
+    b_raw = (
+        chat_llm.base_url or ""
+    ).strip() or default_openai_compat_base_url_for_provider(
         provider_canonical=provider,
     )
     base = normalize_openai_compat_base_url(provider_canonical=provider, base_url=b_raw)
@@ -158,7 +168,9 @@ async def knowledge_chat_completion(
                 "All selected knowledge bases must use the same embedding LLM for this chat."
             )
         for k in krows:
-            hits, rej = await search_knowledge(db, knowledge_id=k.id, question=question, top_k=top_k)
+            hits, rej = await search_knowledge(
+                db, knowledge_id=k.id, question=question, top_k=top_k
+            )
             all_hits.extend(hits)
             context_rejections.extend(rej)
         all_hits.sort(key=lambda z: (-float(z.score or 0.0), str(z.chunk_id)))
@@ -167,9 +179,17 @@ async def knowledge_chat_completion(
 
     if not knowledge_ids:
         # Chat sin RAG: opcionalmente system por defecto; agent_prompt se fusiona con el system.
-        parts: list[dict[str, Any]] = [{"role": m.role, "content": m.content} for m in messages]
+        parts: list[dict[str, Any]] = [
+            {"role": m.role, "content": m.content} for m in messages
+        ]
         if not any(m.role == "system" for m in messages):
-            parts.insert(0, {"role": "system", "content": "You are a helpful assistant. Answer the user directly."})
+            parts.insert(
+                0,
+                {
+                    "role": "system",
+                    "content": "You are a helpful assistant. Answer the user directly.",
+                },
+            )
         if agent and (agent.agent_prompt or "").strip():
             ap = (agent.agent_prompt or "").strip()
             if parts and parts[0]["role"] == "system":
@@ -183,7 +203,9 @@ async def knowledge_chat_completion(
             src = h.metadata.get("document_id", "")
             context_blocks.append(f"[{i + 1}] (doc {src}) {h.text or ''}")
 
-        context_str = "\n\n".join(context_blocks) if context_blocks else "(no context retrieved)"
+        context_str = (
+            "\n\n".join(context_blocks) if context_blocks else "(no context retrieved)"
+        )
 
         system_rag = (
             "You are a helpful assistant. Use ONLY the following context snippets when they are relevant. "
@@ -191,7 +213,9 @@ async def knowledge_chat_completion(
             "Cite snippet numbers like [1] when appropriate.\n\nContext:\n"
             + context_str
         )
-        system_rag = _merge_agent_prompt_with_system(agent=agent, system_text=system_rag)
+        system_rag = _merge_agent_prompt_with_system(
+            agent=agent, system_text=system_rag
+        )
 
         openai_messages = [{"role": "system", "content": system_rag}]
         for m in messages:

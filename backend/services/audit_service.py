@@ -97,8 +97,7 @@ def should_log_http_request(path: str, method: str) -> bool:
     if m in {"POST", "PUT", "PATCH", "DELETE"}:
         return True
     if m == "GET" and (
-        path.startswith("/api/v1/auth/")
-        or path.startswith("/api/v1/dashboard/")
+        path.startswith("/api/v1/auth/") or path.startswith("/api/v1/dashboard/")
     ):
         return True
     return False

@@ -14,7 +14,10 @@ from backend.models.datasource import Datasource
 from backend.models.knowledge import Knowledge, KnowledgeDocument
 from backend.services.knowledge_crud import delete_document
 from backend.services.knowledge_ingest import ingest_knowledge_document
-from backend.services.knowledge_storage import normalize_file_storage_preference, persist_uploaded_bytes
+from backend.services.knowledge_storage import (
+    normalize_file_storage_preference,
+    persist_uploaded_bytes,
+)
 from backend.services.knowledge_text import extract_text_from_document
 
 logger = logging.getLogger(__name__)
@@ -48,7 +51,9 @@ def _drive_service_from_config(cfg: dict[str, Any]) -> Any:
         from google.oauth2.service_account import Credentials
         from googleapiclient.discovery import build
     except ImportError as e:
-        raise ValueError("google-api-python-client / google-auth is not installed") from e
+        raise ValueError(
+            "google-api-python-client / google-auth is not installed"
+        ) from e
 
     info = cfg.get("service_account_json")
     if not isinstance(info, dict):
@@ -101,7 +106,9 @@ def _filename_for_doc(meta: dict[str, Any], export_suffix: str | None) -> str:
     return name if len(name) <= 500 else name[:497] + "…"
 
 
-def _download_file_bytes(service: Any, meta: dict[str, Any], max_bytes: int) -> tuple[bytes, str | None, str]:
+def _download_file_bytes(
+    service: Any, meta: dict[str, Any], max_bytes: int
+) -> tuple[bytes, str | None, str]:
     fid = meta.get("id") or ""
     if not fid:
         raise ValueError("missing file id")
@@ -232,7 +239,9 @@ async def sync_knowledge_from_drive_datasource(
                 fn_preview = meta.get("name") or fid
 
                 try:
-                    raw, ct, fn = _download_file_bytes(service, meta, max_bytes=max_bytes_per_object)
+                    raw, ct, fn = _download_file_bytes(
+                        service, meta, max_bytes=max_bytes_per_object
+                    )
                 except Exception as e:
                     logger.warning("Drive download failed for %s: %s", fid, e)
                     errors.append(f"{fn_preview}: {e}")
@@ -241,7 +250,9 @@ async def sync_knowledge_from_drive_datasource(
 
                 if not ct:
                     ct = (
-                        _content_type_for(meta, mime if mime in _GOOGLE_EXPORT else None)
+                        _content_type_for(
+                            meta, mime if mime in _GOOGLE_EXPORT else None
+                        )
                         or "application/octet-stream"
                     )
 
@@ -270,7 +281,9 @@ async def sync_knowledge_from_drive_datasource(
                     source_uri=uri,
                 )
                 db.add(doc)
-                storage_pref = normalize_file_storage_preference(getattr(k, "document_file_storage", None))
+                storage_pref = normalize_file_storage_preference(
+                    getattr(k, "document_file_storage", None)
+                )
                 try:
                     db.flush()
                     persist_uploaded_bytes(db, doc, raw, preference=storage_pref)
@@ -293,7 +306,9 @@ async def sync_knowledge_from_drive_datasource(
                         errors.append(f"{fn}: ingest incomplete — {errm}")
                         skipped += 1
                 except Exception as e:
-                    logger.warning("ingest failed for drive file %s doc %s: %s", fid, doc.id, e)
+                    logger.warning(
+                        "ingest failed for drive file %s doc %s: %s", fid, doc.id, e
+                    )
                     errors.append(f"{fn}: index error — {e}")
                     skipped += 1
 

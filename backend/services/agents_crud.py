@@ -38,7 +38,9 @@ def agent_to_response(row: Agent, db: Session | None = None) -> dict:
         llm_name = o.name if o else None
     tool_ids = row.tool_ids if isinstance(row.tool_ids, list) else []
     roles = row.roles if isinstance(row.roles, list) else ["admin"]
-    avatar_url = _public_avatar_path(row.id) if (row.avatar_mime and row.avatar_blob) else None
+    avatar_url = (
+        _public_avatar_path(row.id) if (row.avatar_mime and row.avatar_blob) else None
+    )
     ki_raw = getattr(row, "knowledge_ids", None)
     knowledge_ids: list[int] = []
     if isinstance(ki_raw, list):

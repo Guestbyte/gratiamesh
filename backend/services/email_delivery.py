@@ -97,7 +97,9 @@ class SMTPBackend:
         def _send_sync():
             context = ssl.create_default_context()
             if self._use_tls:
-                with smtplib.SMTP_SSL(self._host, self._port, context=context, timeout=20) as s:
+                with smtplib.SMTP_SSL(
+                    self._host, self._port, context=context, timeout=20
+                ) as s:
                     if self._user and self._pw:
                         s.login(self._user, self._pw)
                     s.send_message(msg)
@@ -117,19 +119,26 @@ class SMTPBackend:
         try:
             await asyncio.to_thread(_send_sync)
         except Exception as e:
-            raise EmailDeliveryError(f"SMTP send failed: {type(e).__name__}: {e}") from e
+            raise EmailDeliveryError(
+                f"SMTP send failed: {type(e).__name__}: {e}"
+            ) from e
 
 
 class SendgridBackend:
     def __init__(self, row: AppSettings):
-        self._api_key = decrypt_secret(getattr(row, "sendgrid_api_key_encrypted", None) or "")
+        self._api_key = decrypt_secret(
+            getattr(row, "sendgrid_api_key_encrypted", None) or ""
+        )
         self._from_name, self._from_email = _from_fields(row)
         if not self._api_key:
             raise EmailDeliveryError("Sendgrid API key not configured")
 
     async def send(self, payload: EmailPayload) -> None:
         url = "https://api.sendgrid.com/v3/mail/send"
-        headers = {"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json"}
+        headers = {
+            "Authorization": f"Bearer {self._api_key}",
+            "Content-Type": "application/json",
+        }
         personalizations = [{"to": [{"email": e} for e in payload.to]}]
         if payload.cc:
             personalizations[0]["cc"] = [{"email": e} for e in payload.cc]
@@ -145,19 +154,26 @@ class SendgridBackend:
         async with httpx.AsyncClient(timeout=20.0) as client:
             r = await client.post(url, headers=headers, json=body)
             if r.status_code >= 300:
-                raise EmailDeliveryError(f"Sendgrid HTTP {r.status_code}: {r.text[:500]}")
+                raise EmailDeliveryError(
+                    f"Sendgrid HTTP {r.status_code}: {r.text[:500]}"
+                )
 
 
 class ResendBackend:
     def __init__(self, row: AppSettings):
-        self._api_key = decrypt_secret(getattr(row, "resend_api_key_encrypted", None) or "")
+        self._api_key = decrypt_secret(
+            getattr(row, "resend_api_key_encrypted", None) or ""
+        )
         self._from_name, self._from_email = _from_fields(row)
         if not self._api_key:
             raise EmailDeliveryError("Resend API key not configured")
 
     async def send(self, payload: EmailPayload) -> None:
         url = "https://api.resend.com/emails"
-        headers = {"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json"}
+        headers = {
+            "Authorization": f"Bearer {self._api_key}",
+            "Content-Type": "application/json",
+        }
         body = {
             "from": f"{self._from_name} <{self._from_email}>",
             "to": payload.to,
@@ -196,4 +212,3 @@ async def send_test_email(row: AppSettings, *, to_email: str) -> None:
         html=None,
     )
     await backend.send(payload)
-

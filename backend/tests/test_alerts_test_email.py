@@ -33,8 +33,10 @@ def test_test_email_smtp_uses_backend(client: TestClient) -> None:
             "smtp_use_tls": True,
         },
     )
-    with patch("backend.services.email_delivery.SMTPBackend.send", new=AsyncMock(return_value=None)):
+    with patch(
+        "backend.services.email_delivery.SMTPBackend.send",
+        new=AsyncMock(return_value=None),
+    ):
         r = client.post("/api/v1/alerts/test-email", json={"to_email": "a@example.com"})
         assert r.status_code == 200
         assert r.json()["success"] is True
-

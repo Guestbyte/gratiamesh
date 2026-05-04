@@ -22,7 +22,9 @@ def parse_llm_provider_defaults_json(raw: str | None) -> dict[str, dict[str, Any
     return sanitize_llm_provider_defaults_map(data)
 
 
-def sanitize_llm_provider_defaults_map(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
+def sanitize_llm_provider_defaults_map(
+    data: dict[str, Any],
+) -> dict[str, dict[str, Any]]:
     """Solo claves del catálogo SofIA; recorta strings; extra como dict plano."""
     out: dict[str, dict[str, Any]] = {}
     for key, val in data.items():

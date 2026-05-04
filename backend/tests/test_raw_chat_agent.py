@@ -41,7 +41,10 @@ def _seed_llm_and_agent(client: TestClient) -> None:
 @patch("backend.api.raw_chat.run_chat_completion", new_callable=AsyncMock)
 def test_raw_chat_with_agent_prefix_model(mock_run, client: TestClient) -> None:
     _seed_llm_and_agent(client)
-    mock_run.return_value = {"id": "x", "choices": [{"message": {"role": "assistant", "content": "ok"}}]}
+    mock_run.return_value = {
+        "id": "x",
+        "choices": [{"message": {"role": "assistant", "content": "ok"}}],
+    }
 
     r = client.post(
         "/raw/v1/chat/completions",
@@ -63,7 +66,10 @@ def test_raw_chat_with_agent_prefix_model(mock_run, client: TestClient) -> None:
 @patch("backend.api.raw_chat.run_chat_completion", new_callable=AsyncMock)
 def test_raw_chat_with_agent_field(mock_run, client: TestClient) -> None:
     _seed_llm_and_agent(client)
-    mock_run.return_value = {"id": "y", "choices": [{"message": {"role": "assistant", "content": "ok"}}]}
+    mock_run.return_value = {
+        "id": "y",
+        "choices": [{"message": {"role": "assistant", "content": "ok"}}],
+    }
 
     r = client.post(
         "/raw/v1/chat/completions",

@@ -52,24 +52,37 @@ def get_dashboard_stats(db: DBSession, *, version: str, database_url: str) -> di
     now = utc_now_naive()
 
     users_total = db.query(func.count(User.id)).scalar() or 0
-    users_enabled = db.query(func.count(User.id)).filter(User.enabled.is_(True)).scalar() or 0
+    users_enabled = (
+        db.query(func.count(User.id)).filter(User.enabled.is_(True)).scalar() or 0
+    )
     admins = db.query(func.count(User.id)).filter(User.is_admin.is_(True)).scalar() or 0
 
     llms_total = db.query(func.count(LLM.id)).scalar() or 0
-    llms_enabled = db.query(func.count(LLM.id)).filter(LLM.enabled.is_(True)).scalar() or 0
-    llm_providers_distinct = db.query(func.count(func.distinct(LLM.provider))).scalar() or 0
+    llms_enabled = (
+        db.query(func.count(LLM.id)).filter(LLM.enabled.is_(True)).scalar() or 0
+    )
+    llm_providers_distinct = (
+        db.query(func.count(func.distinct(LLM.provider))).scalar() or 0
+    )
 
     agents_total = db.query(func.count(Agent.id)).scalar() or 0
-    agents_enabled = db.query(func.count(Agent.id)).filter(Agent.enabled.is_(True)).scalar() or 0
+    agents_enabled = (
+        db.query(func.count(Agent.id)).filter(Agent.enabled.is_(True)).scalar() or 0
+    )
 
     datasources_total = db.query(func.count(Datasource.id)).scalar() or 0
     datasources_enabled = (
-        db.query(func.count(Datasource.id)).filter(Datasource.enabled.is_(True)).scalar() or 0
+        db.query(func.count(Datasource.id))
+        .filter(Datasource.enabled.is_(True))
+        .scalar()
+        or 0
     )
 
     subscriptions_total = db.query(func.count(Subscription.id)).scalar() or 0
     subscriptions_executed_at_least_once = (
-        db.query(func.count(Subscription.id)).filter(Subscription.last_execution.isnot(None)).scalar()
+        db.query(func.count(Subscription.id))
+        .filter(Subscription.last_execution.isnot(None))
+        .scalar()
         or 0
     )
 
@@ -114,7 +127,9 @@ def get_dashboard_stats(db: DBSession, *, version: str, database_url: str) -> di
         "datasources_total": int(datasources_total),
         "datasources_enabled": int(datasources_enabled),
         "subscriptions_total": int(subscriptions_total),
-        "subscriptions_executed_at_least_once": int(subscriptions_executed_at_least_once),
+        "subscriptions_executed_at_least_once": int(
+            subscriptions_executed_at_least_once
+        ),
         "active_sessions": int(active_sessions),
         "database_file_bytes": int(database_file_bytes),
         "tokens_day_utc_prompt": p_day,

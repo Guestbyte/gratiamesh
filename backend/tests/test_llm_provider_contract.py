@@ -9,7 +9,10 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from backend.domain.llm_providers import FULL_SOFIA_PROVIDERS_ORDERED, build_llm_provider_catalog
+from backend.domain.llm_providers import (
+    FULL_SOFIA_PROVIDERS_ORDERED,
+    build_llm_provider_catalog,
+)
 from backend.domain.llm_providers.constants import FULL_SOFIA_PROVIDERS
 
 
@@ -24,7 +27,9 @@ def _providers_from_sofia_core_source(py_source: str) -> list[str]:
             if isinstance(item, ast.Assign) and len(item.targets) == 1:
                 t = item.targets[0]
                 if isinstance(t, ast.Name):
-                    if isinstance(item.value, ast.Constant) and isinstance(item.value.value, str):
+                    if isinstance(item.value, ast.Constant) and isinstance(
+                        item.value.value, str
+                    ):
                         const_values[t.id] = item.value.value
                     elif isinstance(item.value, ast.List):
                         if t.id == "PROVIDERS":

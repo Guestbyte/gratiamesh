@@ -109,7 +109,7 @@ def test_raw_chat_stream_supported(client: TestClient) -> None:
     client.post("/api/v1/llm", json=LLM_PAYLOAD)
 
     async def fake_stream():
-        yield b"data: {\"id\":\"x\",\"choices\":[{\"delta\":{\"content\":\"hi\"}}]}\n\n"
+        yield b'data: {"id":"x","choices":[{"delta":{"content":"hi"}}]}\n\n'
         yield b"data: [DONE]\n\n"
 
     with patch("backend.api.raw_chat.stream_chat_completion") as mock_stream:
@@ -122,7 +122,9 @@ def test_raw_chat_stream_supported(client: TestClient) -> None:
     assert "text/event-stream" in r.headers.get("content-type", "")
 
 
-def test_raw_chat_stream_openai_root_base_url_gets_v1_suffix(client: TestClient) -> None:
+def test_raw_chat_stream_openai_root_base_url_gets_v1_suffix(
+    client: TestClient,
+) -> None:
     """Compat: backends OpenAI-like en raíz (p. ej. Chat4All) requieren /v1 (cualquier proveedor)."""
     client.post(
         "/api/v1/llm",

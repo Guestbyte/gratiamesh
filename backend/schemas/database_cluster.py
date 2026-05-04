@@ -62,7 +62,9 @@ class DatabaseTopologyUpdate(BaseModel):
     primary_kind: Literal["sqlite", "postgresql"] | None = None
     external_connection_id: int | None = None
     replication_enabled: bool | None = None
-    replication_interval_seconds: int | None = Field(default=None, ge=60, le=7 * 24 * 3600)
+    replication_interval_seconds: int | None = Field(
+        default=None, ge=60, le=7 * 24 * 3600
+    )
 
 
 class PostgresTestRequest(BaseModel):

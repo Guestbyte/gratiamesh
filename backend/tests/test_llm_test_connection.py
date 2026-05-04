@@ -129,7 +129,9 @@ def test_test_connection_embed_model_uses_embeddings_not_chat(
     new_callable=AsyncMock,
     return_value={"id": "x"},
 )
-def test_test_connection_root_base_url_adds_v1(mock_chat: AsyncMock, client: TestClient) -> None:
+def test_test_connection_root_base_url_adds_v1(
+    mock_chat: AsyncMock, client: TestClient
+) -> None:
     r = client.post(
         "/api/v1/llm/test-connection",
         json={

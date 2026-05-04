@@ -33,7 +33,9 @@ def validate_inline_connection_for_backend(vb: str, connection: dict | None) -> 
         if not url:
             raise ValueError("qdrant_external requires connection.url")
     if vb == "chroma_remote":
-        host = (raw.get("host") or "").strip() if isinstance(raw.get("host"), str) else ""
+        host = (
+            (raw.get("host") or "").strip() if isinstance(raw.get("host"), str) else ""
+        )
         if not host:
             raise ValueError("chroma_remote requires connection.host")
     if vb == "pgvector_external":

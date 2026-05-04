@@ -8,7 +8,10 @@ import asyncio
 
 from fastapi import HTTPException
 
-from backend.services.audit_prune_task import _get_prune_config_from_db, run_prune_once_silently
+from backend.services.audit_prune_task import (
+    _get_prune_config_from_db,
+    run_prune_once_silently,
+)
 from backend.services.db_replication_task import run_replication_once_silently
 from backend.services.litellm_sync_task import run_litellm_sync_cycle_once
 from backend.services.scheduled_task_control import (

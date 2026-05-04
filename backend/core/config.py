@@ -19,7 +19,9 @@ from pathlib import Path
 
 def _default_version_string() -> str:
     """Orden: env SOFIA_APP_VERSION (fallback SOFIA_LIGHT_VERSION) → fichero VERSION → fallback."""
-    env = (os.getenv("SOFIA_APP_VERSION") or os.getenv("SOFIA_LIGHT_VERSION") or "").strip()
+    env = (
+        os.getenv("SOFIA_APP_VERSION") or os.getenv("SOFIA_LIGHT_VERSION") or ""
+    ).strip()
     if env:
         return env
     # backend/core/config.py → raíz del paquete (VERSION)

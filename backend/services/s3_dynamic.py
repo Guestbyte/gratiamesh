@@ -52,7 +52,9 @@ def build_s3_client(
     )
 
 
-def client_from_storage_source(source: StorageSource, access_key: str, secret_key: str) -> Any:
+def client_from_storage_source(
+    source: StorageSource, access_key: str, secret_key: str
+) -> Any:
     return build_s3_client(
         endpoint_url=source.endpoint_url,
         access_key=access_key,
@@ -100,4 +102,3 @@ def test_s3_connection(
     except Exception as e:
         logger.warning(f"S3 test connection failed: {e}")
         return False, str(e), []
-

@@ -36,4 +36,3 @@ class UserResponse(BaseModel):
 
 class UserCreateResponse(UserResponse, UserApiKeyRevealed):
     """Respuesta al crear usuario: incluye api_key (solo se muestra una vez)."""
-

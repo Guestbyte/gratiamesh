@@ -12,7 +12,10 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Mount
 
-from backend.core.sofia_metrics import record_http_request, record_raw_chat_if_applicable
+from backend.core.sofia_metrics import (
+    record_http_request,
+    record_raw_chat_if_applicable,
+)
 
 
 def _route_label(request: Request) -> str:

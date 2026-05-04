@@ -14,7 +14,11 @@ from sqlalchemy.orm import Session
 from backend.core.config import get_settings
 from backend.models.knowledge import KnowledgeDocument
 from backend.services.storage_crud import resolve_purpose
-from backend.services.storage_files import delete_object_for_purpose, get_bytes_for_purpose, put_bytes_for_purpose
+from backend.services.storage_files import (
+    delete_object_for_purpose,
+    get_bytes_for_purpose,
+    put_bytes_for_purpose,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +28,9 @@ STORAGE_PURPOSE = "knowledge"
 FILE_STORAGE_AUTO = "auto"
 FILE_STORAGE_S3 = "s3"
 FILE_STORAGE_LOCAL = "local"
-_VALID_FILE_STORAGE = frozenset({FILE_STORAGE_AUTO, FILE_STORAGE_S3, FILE_STORAGE_LOCAL})
+_VALID_FILE_STORAGE = frozenset(
+    {FILE_STORAGE_AUTO, FILE_STORAGE_S3, FILE_STORAGE_LOCAL}
+)
 
 
 def normalize_file_storage_preference(pref: str | None) -> str:
@@ -55,7 +61,9 @@ def _safe_filename(name: str, max_len: int = 160) -> str:
     return base or "file"
 
 
-def persist_uploaded_bytes(db: Session, doc: KnowledgeDocument, body: bytes, *, preference: str | None = None) -> None:
+def persist_uploaded_bytes(
+    db: Session, doc: KnowledgeDocument, body: bytes, *, preference: str | None = None
+) -> None:
     """
     Tras crear la fila con id, escribe bytes en S3 o en disco según `preference`:
     - auto: intenta S3 si hay binding con purpose knowledge; si falla o no hay binding, disco local.
@@ -78,11 +86,15 @@ def persist_uploaded_bytes(db: Session, doc: KnowledgeDocument, body: bytes, *, 
                     "No hay binding de Storage con propósito «knowledge». Configura una fuente S3 y asígnala en Settings."
                 )
         elif binding:
-            ok, err = put_bytes_for_purpose(db, STORAGE_PURPOSE, s3_rel, body, doc.content_type)
+            ok, err = put_bytes_for_purpose(
+                db, STORAGE_PURPOSE, s3_rel, body, doc.content_type
+            )
             if ok:
                 used_s3 = True
             elif pref == FILE_STORAGE_S3:
-                raise ValueError(f"No se pudo guardar el fichero en S3: {err or 'sin detalle'}")
+                raise ValueError(
+                    f"No se pudo guardar el fichero en S3: {err or 'sin detalle'}"
+                )
             elif err:
                 logger.warning("knowledge S3 upload failed, using local disk: %s", err)
 
@@ -115,7 +127,9 @@ def load_document_bytes(db: Session, doc: KnowledgeDocument) -> bytes:
         ref = (doc.storage_ref or "").strip()
         got = get_bytes_for_purpose(db, STORAGE_PURPOSE, ref)
         if not got:
-            raise ValueError("Knowledge document not found in object storage (missing binding or object)")
+            raise ValueError(
+                "Knowledge document not found in object storage (missing binding or object)"
+            )
         return got[0]
 
     if kind == "local":

@@ -48,7 +48,9 @@ def langfuse_config_from_app_row(row: AppSettings) -> LangfuseChatConfig | None:
         return None
     pk = (getattr(row, "langfuse_public_key", None) or "").strip()
     sk = (getattr(row, "langfuse_secret_key", None) or "").strip()
-    host = (getattr(row, "langfuse_host", None) or "").strip() or "http://localhost:3000"
+    host = (
+        getattr(row, "langfuse_host", None) or ""
+    ).strip() or "http://localhost:3000"
     if not pk or not sk:
         return None
     return LangfuseChatConfig(public_key=pk, secret_key=sk, host=host)

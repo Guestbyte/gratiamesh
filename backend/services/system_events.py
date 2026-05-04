@@ -38,4 +38,3 @@ def emit_task_failed(task_name: str, *, error: str) -> None:
         )
     finally:
         db.close()
-

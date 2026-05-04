@@ -18,7 +18,9 @@ class ReadyChecks(BaseModel):
     """Resultado de cada comprobación de readiness."""
 
     app_database: bool = Field(description="Motor principal de aplicación (SELECT 1)")
-    catalog_database: bool = Field(description="SQLite de catálogo / topología (SELECT 1)")
+    catalog_database: bool = Field(
+        description="SQLite de catálogo / topología (SELECT 1)"
+    )
     postgresql: bool | None = Field(
         default=None,
         description="Si hay motor PostgreSQL configurado: conexión OK; null si no aplica",

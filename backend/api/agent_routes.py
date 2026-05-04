@@ -46,7 +46,9 @@ def _validate_llm_id(db: Session, llm_id: int | None) -> None:
     if llm_id is None:
         return
     if not get_llm(db, llm_id):
-        raise HTTPException(status_code=400, detail="llm_id does not reference an existing LLM")
+        raise HTTPException(
+            status_code=400, detail="llm_id does not reference an existing LLM"
+        )
 
 
 @router.post("/agents/import-sofia", response_model=AgentImportSofiaResponse)
@@ -125,7 +127,9 @@ def create_agent_endpoint(body: AgentCreate, db: Session = Depends(get_db)):
 
 
 @router.put("/agents/{agent_id}", response_model=AgentResponse)
-def update_agent_endpoint(agent_id: int, body: AgentUpdate, db: Session = Depends(get_db)):
+def update_agent_endpoint(
+    agent_id: int, body: AgentUpdate, db: Session = Depends(get_db)
+):
     if body.llm_id is not None:
         _validate_llm_id(db, body.llm_id)
     try:

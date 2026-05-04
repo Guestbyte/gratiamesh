@@ -33,7 +33,10 @@ from backend.services.database_connections_crud import (
     update_connection,
     validate_topology_references,
 )
-from backend.services.database_topology import build_postgres_url, get_or_create_topology
+from backend.services.database_topology import (
+    build_postgres_url,
+    get_or_create_topology,
+)
 from backend.services.db_replication import run_data_replication, test_postgres_url
 
 router = APIRouter()
@@ -58,7 +61,9 @@ def patch_topology(body: DatabaseTopologyUpdate, db: Session = Depends(get_catal
     if "external_connection_id" in patch:
         eid = patch["external_connection_id"]
         if eid is not None and not validate_topology_references(db, eid):
-            raise HTTPException(status_code=400, detail="external_connection_id not found")
+            raise HTTPException(
+                status_code=400, detail="external_connection_id not found"
+            )
         row.external_connection_id = eid
     if "replication_enabled" in patch:
         row.replication_enabled = patch["replication_enabled"]
@@ -81,11 +86,16 @@ def patch_topology(body: DatabaseTopologyUpdate, db: Session = Depends(get_catal
 def get_connections(db: Session = Depends(get_catalog_db)):
     settings = get_settings()
     builtin = build_builtin_catalog_connection_response(settings)
-    rest = [ExternalDatabaseConnectionResponse.model_validate(r) for r in list_connections(db)]
+    rest = [
+        ExternalDatabaseConnectionResponse.model_validate(r)
+        for r in list_connections(db)
+    ]
     return [builtin, *rest]
 
 
-@router.post("/connections", response_model=ExternalDatabaseConnectionResponse, status_code=201)
+@router.post(
+    "/connections", response_model=ExternalDatabaseConnectionResponse, status_code=201
+)
 def post_connection(
     body: ExternalDatabaseConnectionCreate,
     db: Session = Depends(get_catalog_db),
@@ -102,7 +112,9 @@ def post_connection(
         raise HTTPException(status_code=409, detail="Connection name already exists")
 
 
-@router.put("/connections/{connection_id}", response_model=ExternalDatabaseConnectionResponse)
+@router.put(
+    "/connections/{connection_id}", response_model=ExternalDatabaseConnectionResponse
+)
 def put_connection(
     connection_id: int,
     body: ExternalDatabaseConnectionUpdate,
@@ -131,7 +143,10 @@ def put_connection(
 @router.delete("/connections/{connection_id}", status_code=204)
 def del_connection(connection_id: int, db: Session = Depends(get_catalog_db)):
     if connection_id == BUILTIN_CATALOG_CONNECTION_ID:
-        raise HTTPException(status_code=403, detail="Cannot delete the built-in catalog database connection.")
+        raise HTTPException(
+            status_code=403,
+            detail="Cannot delete the built-in catalog database connection.",
+        )
     if not delete_connection(db, connection_id):
         raise HTTPException(status_code=404, detail="Connection not found")
     reinit_app_engines()
@@ -139,7 +154,9 @@ def del_connection(connection_id: int, db: Session = Depends(get_catalog_db)):
 
 
 @router.post("/test-connection", response_model=PostgresTestResponse)
-def post_test_connection(body: PostgresTestRequest, db: Session = Depends(get_catalog_db)):
+def post_test_connection(
+    body: PostgresTestRequest, db: Session = Depends(get_catalog_db)
+):
     if body.connection_id is not None:
         if body.connection_id == BUILTIN_CATALOG_CONNECTION_ID:
             ok, msg = test_catalog_sqlite_engine()

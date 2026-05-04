@@ -17,7 +17,9 @@ class VectorEndpoint(Base):
     __tablename__ = "vector_endpoints"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    name: Mapped[str] = mapped_column(String(128), unique=True, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(
+        String(128), unique=True, nullable=False, index=True
+    )
     # qdrant | chroma_remote | pgvector  → mapea a vector_backend de Knowledge
     kind: Mapped[str] = mapped_column(String(32), nullable=False)
     connection_encrypted: Mapped[str] = mapped_column(Text, nullable=False)

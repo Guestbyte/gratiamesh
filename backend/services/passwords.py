@@ -18,7 +18,9 @@ def _b64decode(raw: str) -> bytes:
     return base64.b64decode(raw.encode("ascii"))
 
 
-def hash_password(password: str, *, salt_b64: str | None = None, iterations: int = 210_000) -> tuple[str, str]:
+def hash_password(
+    password: str, *, salt_b64: str | None = None, iterations: int = 210_000
+) -> tuple[str, str]:
     """
     Devuelve (salt_b64, hash_b64) usando PBKDF2-HMAC-SHA256.
     """
@@ -32,7 +34,9 @@ def hash_password(password: str, *, salt_b64: str | None = None, iterations: int
     return salt_b64, _b64encode(dk)
 
 
-def verify_password(password: str, *, salt_b64: str, expected_hash_b64: str, iterations: int = 210_000) -> bool:
+def verify_password(
+    password: str, *, salt_b64: str, expected_hash_b64: str, iterations: int = 210_000
+) -> bool:
     """
     Verifica password contra (salt, hash). Usa compare_digest para evitar timing leaks.
     """
@@ -40,4 +44,3 @@ def verify_password(password: str, *, salt_b64: str, expected_hash_b64: str, ite
         password, salt_b64=salt_b64, iterations=iterations
     )
     return hmac.compare_digest(expected, expected_hash_b64)
-

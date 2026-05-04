@@ -12,7 +12,10 @@ from backend.services.knowledge_chunking import chunk_text
 from backend.services.knowledge_embeddings import embed_texts_for_llm
 from backend.services.knowledge_storage import load_document_bytes
 from backend.services.knowledge_text import extract_text_from_document
-from backend.services.knowledge_vector_store import build_vector_store_for_knowledge, knowledge_collection_name
+from backend.services.knowledge_vector_store import (
+    build_vector_store_for_knowledge,
+    knowledge_collection_name,
+)
 
 
 async def ingest_knowledge_document(db: Session, document_id: int) -> None:
@@ -70,7 +73,9 @@ async def ingest_knowledge_document(db: Session, document_id: int) -> None:
         doc.error_message = None
         db.commit()
     except Exception as e:
-        logfire.warning("knowledge ingest failed", document_id=document_id, error=str(e))
+        logfire.warning(
+            "knowledge ingest failed", document_id=document_id, error=str(e)
+        )
         doc.status = "error"
         doc.error_message = str(e)[:2000]
         db.commit()
@@ -81,7 +86,10 @@ async def reindex_all_documents(db: Session, knowledge_id: int) -> None:
     k = db.get(Knowledge, knowledge_id)
     if not k:
         return
-    from backend.services.knowledge_vector_store import build_vector_store_for_knowledge, wipe_knowledge_index
+    from backend.services.knowledge_vector_store import (
+        build_vector_store_for_knowledge,
+        wipe_knowledge_index,
+    )
 
     try:
         store = build_vector_store_for_knowledge(db, k)

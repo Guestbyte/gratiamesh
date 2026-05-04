@@ -16,7 +16,9 @@ from backend.domain.llm_providers.openai_compat_base import (
     normalize_openai_compat_base_url,
 )
 from backend.schemas.llm import LLMTestConnectionRequest, LLMTestConnectionResponse
-from backend.services.knowledge_embeddings import test_connection_openai_compat_embeddings
+from backend.services.knowledge_embeddings import (
+    test_connection_openai_compat_embeddings,
+)
 from backend.services.langgraph_chat import run_chat_completion
 from backend.services.llm_crud import get_llm
 from backend.services.llm_usage import llm_uses_embedding_endpoint_for_test

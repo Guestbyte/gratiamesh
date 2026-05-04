@@ -32,7 +32,9 @@ def get_litellm_instance(db: Session, instance_id: int) -> LiteLLMInstance | Non
     return db.query(LiteLLMInstance).filter(LiteLLMInstance.id == instance_id).first()
 
 
-def create_litellm_instance(db: Session, body: LiteLLMInstanceCreate) -> LiteLLMInstance:
+def create_litellm_instance(
+    db: Session, body: LiteLLMInstanceCreate
+) -> LiteLLMInstance:
     row = LiteLLMInstance(
         name=body.name.strip(),
         base_url=body.base_url.strip().rstrip("/"),
@@ -94,4 +96,3 @@ def to_response(row: LiteLLMInstance) -> LiteLLMInstanceResponse:
         last_sync_message=row.last_sync_message,
         created_at=row.created_at,
     )
-

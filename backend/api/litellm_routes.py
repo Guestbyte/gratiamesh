@@ -36,7 +36,9 @@ def get_instances(db: Session = Depends(get_db)):
     return [to_response(r) for r in list_litellm_instances(db)]
 
 
-@router.post("/litellm-instances", response_model=LiteLLMInstanceResponse, status_code=201)
+@router.post(
+    "/litellm-instances", response_model=LiteLLMInstanceResponse, status_code=201
+)
 def post_instance(body: LiteLLMInstanceCreate, db: Session = Depends(get_db)):
     try:
         row = create_litellm_instance(db, body)
@@ -82,4 +84,3 @@ async def sync_one(
         "updated": updated,
         "disabled_missing": disabled_missing,
     }
-

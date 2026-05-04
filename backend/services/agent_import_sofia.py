@@ -165,7 +165,9 @@ def import_sofia_agents_export(db: Session, body: dict[str, Any]) -> dict[str, A
         )
 
     models = body.get("models")
-    id_to_name = _build_sofia_llm_id_to_name(models if isinstance(models, list) else None)
+    id_to_name = _build_sofia_llm_id_to_name(
+        models if isinstance(models, list) else None
+    )
 
     created = 0
     skipped_duplicate_indicators: list[str] = []

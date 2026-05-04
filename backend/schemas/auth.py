@@ -22,4 +22,3 @@ class UserMe(BaseModel):
     full_name: str
     isAdmin: bool
     enabled: bool
-

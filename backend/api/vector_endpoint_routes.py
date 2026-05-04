@@ -52,7 +52,9 @@ def post_endpoint(body: VectorEndpointCreate, db: Session = Depends(get_db)):
         raise HTTPException(status_code=422, detail=str(e)) from e
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=409, detail="Vector endpoint name already exists")
+        raise HTTPException(
+            status_code=409, detail="Vector endpoint name already exists"
+        )
     return _to_response(row)
 
 
@@ -68,7 +70,9 @@ def put_endpoint(
         raise HTTPException(status_code=422, detail=str(e)) from e
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=409, detail="Vector endpoint name already exists")
+        raise HTTPException(
+            status_code=409, detail="Vector endpoint name already exists"
+        )
     if not row:
         raise HTTPException(status_code=404, detail="Vector endpoint not found")
     return _to_response(row)
@@ -91,7 +95,9 @@ def post_test_connection(body: VectorEndpointTestRequest):
     return VectorEndpointTestResponse(ok=ok, message=msg)
 
 
-@router.post("/{endpoint_id}/test-connection", response_model=VectorEndpointTestResponse)
+@router.post(
+    "/{endpoint_id}/test-connection", response_model=VectorEndpointTestResponse
+)
 def post_test_saved(endpoint_id: int, db: Session = Depends(get_db)):
     row = get_vector_endpoint(db, endpoint_id)
     if not row:

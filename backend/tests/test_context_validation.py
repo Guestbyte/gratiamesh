@@ -29,7 +29,11 @@ def test_validate_accepts_ready_document() -> None:
         chunk_id="42_0",
         score=0.5,
         text=" hello world ",
-        metadata={"document_id": 42, "knowledge_id": 1, "indexed_at": "2099-01-01T00:00:00Z"},
+        metadata={
+            "document_id": 42,
+            "knowledge_id": 1,
+            "indexed_at": "2099-01-01T00:00:00Z",
+        },
         knowledge_id=1,
     )
 

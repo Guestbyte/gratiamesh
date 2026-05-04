@@ -16,7 +16,11 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from backend.core.database import get_session_local
-from backend.services.audit_service import append_audit_event, infer_resource_from_path, should_log_http_request
+from backend.services.audit_service import (
+    append_audit_event,
+    infer_resource_from_path,
+    should_log_http_request,
+)
 
 logger = logging.getLogger(__name__)
 

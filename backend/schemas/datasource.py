@@ -30,7 +30,9 @@ class DatasourceBase(BaseModel):
     def validate_type(cls, v: str) -> str:
         t = (v or "").strip()
         if t not in DATASOURCE_TYPE_SET:
-            raise ValueError(f"type must be one of: {', '.join(sorted(DATASOURCE_TYPE_SET))}")
+            raise ValueError(
+                f"type must be one of: {', '.join(sorted(DATASOURCE_TYPE_SET))}"
+            )
         return t
 
 
@@ -52,7 +54,9 @@ class DatasourceUpdate(BaseModel):
             return None
         t = v.strip()
         if t not in DATASOURCE_TYPE_SET:
-            raise ValueError(f"type must be one of: {', '.join(sorted(DATASOURCE_TYPE_SET))}")
+            raise ValueError(
+                f"type must be one of: {', '.join(sorted(DATASOURCE_TYPE_SET))}"
+            )
         return t
 
 
@@ -79,7 +83,9 @@ class DatasourceProbeRequest(BaseModel):
     def validate_type(cls, v: str) -> str:
         t = (v or "").strip()
         if t not in DATASOURCE_TYPE_SET:
-            raise ValueError(f"type must be one of: {', '.join(sorted(DATASOURCE_TYPE_SET))}")
+            raise ValueError(
+                f"type must be one of: {', '.join(sorted(DATASOURCE_TYPE_SET))}"
+            )
         return t
 
 

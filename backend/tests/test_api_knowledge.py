@@ -125,7 +125,9 @@ def test_knowledge_create_qdrant_returns_public_url(client: TestClient):
     assert pub.get("qdrant_url") == "http://localhost:6333"
 
 
-def test_knowledge_upload_and_query_mocked_embeddings(client: TestClient, chroma_tmp: str):
+def test_knowledge_upload_and_query_mocked_embeddings(
+    client: TestClient, chroma_tmp: str
+):
     eid = _make_embed_llm(client)
     r = client.post(
         "/api/v1/knowledge",
@@ -252,7 +254,9 @@ def test_knowledge_sync_from_s3_datasource_mocked(client: TestClient, chroma_tmp
     assert f"s3-datasource:{did}:" in (lj[0].get("source_uri") or "")
 
 
-def test_knowledge_sync_from_s3_datasource_rejects_non_s3(client: TestClient, chroma_tmp: str):
+def test_knowledge_sync_from_s3_datasource_rejects_non_s3(
+    client: TestClient, chroma_tmp: str
+):
     ds = client.post(
         "/api/v1/datasources",
         json={
@@ -297,7 +301,9 @@ def _fake_drive_service_account_json() -> dict:
     }
 
 
-def test_knowledge_sync_from_drive_datasource_mocked(client: TestClient, chroma_tmp: str):
+def test_knowledge_sync_from_drive_datasource_mocked(
+    client: TestClient, chroma_tmp: str
+):
     ds = client.post(
         "/api/v1/datasources",
         json={
@@ -335,10 +341,17 @@ def test_knowledge_sync_from_drive_datasource_mocked(client: TestClient, chroma_
         return [[0.01 * (i + 1) for i in range(8)] for _ in texts]
 
     with (
-        patch("backend.services.knowledge_drive_sync._drive_service_from_config", return_value=mock_svc),
+        patch(
+            "backend.services.knowledge_drive_sync._drive_service_from_config",
+            return_value=mock_svc,
+        ),
         patch(
             "backend.services.knowledge_drive_sync._download_file_bytes",
-            return_value=(b"hello synced from mocked drive world", "text/plain", "note.txt"),
+            return_value=(
+                b"hello synced from mocked drive world",
+                "text/plain",
+                "note.txt",
+            ),
         ),
         patch(
             "backend.services.knowledge_ingest.embed_texts_for_llm",
@@ -363,7 +376,9 @@ def test_knowledge_sync_from_drive_datasource_mocked(client: TestClient, chroma_
     assert f"drive-datasource:{did}:fid-1" in (lj[0].get("source_uri") or "")
 
 
-def test_knowledge_sync_from_drive_datasource_rejects_non_drive(client: TestClient, chroma_tmp: str):
+def test_knowledge_sync_from_drive_datasource_rejects_non_drive(
+    client: TestClient, chroma_tmp: str
+):
     ds = client.post(
         "/api/v1/datasources",
         json={
@@ -398,7 +413,9 @@ def test_knowledge_sync_from_drive_datasource_rejects_non_drive(client: TestClie
     assert "drive" in (sr.json().get("detail") or "").lower()
 
 
-def test_knowledge_upload_forces_local_when_form_requests_local(client: TestClient, chroma_tmp: str):
+def test_knowledge_upload_forces_local_when_form_requests_local(
+    client: TestClient, chroma_tmp: str
+):
     """document_file_storage=local en multipart obliga a disco local aunque exista bucket."""
     eid = _make_embed_llm(client)
     r = client.post(
@@ -435,7 +452,9 @@ def test_knowledge_upload_forces_local_when_form_requests_local(client: TestClie
         assert "knowledge_files" in (doc.get("storage_ref") or "")
 
 
-def test_knowledge_local_storage_download_preview_and_ask(client: TestClient, chroma_tmp: str):
+def test_knowledge_local_storage_download_preview_and_ask(
+    client: TestClient, chroma_tmp: str
+):
     """Ficheros en disco bajo data/knowledge_files; descarga y preview; Ask sigue funcionando."""
     from backend.services.knowledge_storage import _data_root_dir
 
@@ -498,12 +517,20 @@ def test_knowledge_local_storage_download_preview_and_ask(client: TestClient, ch
 
 def _knowledge_one_page_pdf_bytes() -> bytes:
     """Mismo PDF que el E2E del frontend (`frontend/e2e/fixtures/knowledge-one-page.pdf`)."""
-    pdf = Path(__file__).resolve().parents[2] / "frontend" / "e2e" / "fixtures" / "knowledge-one-page.pdf"
+    pdf = (
+        Path(__file__).resolve().parents[2]
+        / "frontend"
+        / "e2e"
+        / "fixtures"
+        / "knowledge-one-page.pdf"
+    )
     assert pdf.is_file(), f"Missing PDF fixture: {pdf}"
     return pdf.read_bytes()
 
 
-def test_knowledge_upload_pdf_and_query_mocked_embeddings(client: TestClient, chroma_tmp: str):
+def test_knowledge_upload_pdf_and_query_mocked_embeddings(
+    client: TestClient, chroma_tmp: str
+):
     eid = _make_embed_llm(client)
     r = client.post(
         "/api/v1/knowledge",
@@ -547,7 +574,9 @@ def test_knowledge_upload_pdf_and_query_mocked_embeddings(client: TestClient, ch
         assert "quasorbit" in blob or "planet" in blob
 
 
-def test_knowledge_create_rejects_non_embedding_llm(client: TestClient, chroma_tmp: str):
+def test_knowledge_create_rejects_non_embedding_llm(
+    client: TestClient, chroma_tmp: str
+):
     """No se puede usar un LLM de chat como embedding_llm_id."""
     cr = client.post(
         "/api/v1/llm",
@@ -623,7 +652,12 @@ def test_knowledge_chat_disabled_agent_403(client: TestClient):
     )
     assert cr.status_code == 201
     aid = cr.json()["id"]
-    assert client.patch(f"/api/v1/agents/{aid}/enabled", json={"enabled": False}).status_code == 200
+    assert (
+        client.patch(
+            f"/api/v1/agents/{aid}/enabled", json={"enabled": False}
+        ).status_code
+        == 200
+    )
 
     chat = client.post(
         "/api/v1/knowledge/chat/completions",

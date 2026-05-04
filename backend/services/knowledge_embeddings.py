@@ -84,7 +84,9 @@ async def test_connection_openai_compat_embeddings(
                     status=401,
                     base_url=base,
                 )
-                raise ValueError(_embedding_auth_hint(api_key=api_key, base_url=base)) from e
+                raise ValueError(
+                    _embedding_auth_hint(api_key=api_key, base_url=base)
+                ) from e
             logfire.warning("embeddings API error (test connection)", error=str(e))
             raise
 
@@ -109,13 +111,17 @@ async def validate_embedding_llm_for_knowledge(db: Session, llm_id: int) -> None
             msg = msg[:480] + "…"
         raise ValueError(f"Embeddings provider error ({code}): {msg}") from e
     if not vecs or len(vecs) != 1:
-        raise ValueError("Embedding provider returned an unexpected response (missing vectors)")
+        raise ValueError(
+            "Embedding provider returned an unexpected response (missing vectors)"
+        )
     row = vecs[0]
     if not row or not isinstance(row[0], (int, float)):
         raise ValueError("Embedding provider returned invalid vector components")
 
 
-async def embed_texts_for_llm(db: Session, llm_id: int, texts: list[str]) -> list[list[float]]:
+async def embed_texts_for_llm(
+    db: Session, llm_id: int, texts: list[str]
+) -> list[list[float]]:
     """
     Llama POST .../embeddings con el modelo configurado en `llms`.
     """
@@ -129,7 +135,9 @@ async def embed_texts_for_llm(db: Session, llm_id: int, texts: list[str]) -> lis
     api_key = (llm.api_key or "").strip()
     if not api_key:
         raise ValueError("Embedding LLM has no API key")
-    base = _resolve_embedding_openai_base_url(provider=llm.provider, base_url=llm.base_url)
+    base = _resolve_embedding_openai_base_url(
+        provider=llm.provider, base_url=llm.base_url
+    )
     model = (llm.model_name or "").strip()
     if not model:
         raise ValueError("Embedding LLM has empty model_name")
@@ -146,7 +154,9 @@ async def embed_texts_for_llm(db: Session, llm_id: int, texts: list[str]) -> lis
                     status=401,
                     base_url=base,
                 )
-                raise ValueError(_embedding_auth_hint(api_key=api_key, base_url=base)) from e
+                raise ValueError(
+                    _embedding_auth_hint(api_key=api_key, base_url=base)
+                ) from e
             logfire.warning("embeddings API error", error=str(e))
             raise
     out: list[list[float]] = []

@@ -37,7 +37,10 @@ class ChatMessage(BaseModel):
     model_config = ConfigDict(extra="allow")
 
     role: str = Field(..., description="system | user | assistant | tool | developer")
-    content: Any | None = Field(default=None, description="Texto, multipart o null (p. ej. assistant solo con tool_calls)")
+    content: Any | None = Field(
+        default=None,
+        description="Texto, multipart o null (p. ej. assistant solo con tool_calls)",
+    )
     name: str | None = None
     tool_calls: list[Any] | None = None
     tool_call_id: str | None = None
@@ -92,7 +95,9 @@ class ChatCompletionRequest(BaseModel):
         default=None,
         description="Si el modelo puede invocar varias tools en paralelo",
     )
-    response_format: Any | None = Field(default=None, description="JSON mode / structured outputs")
+    response_format: Any | None = Field(
+        default=None, description="JSON mode / structured outputs"
+    )
     frequency_penalty: float | None = None
     presence_penalty: float | None = None
     top_p: float | None = None

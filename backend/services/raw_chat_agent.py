@@ -93,7 +93,9 @@ def merge_agent_system_prompt(
     return msgs
 
 
-def effective_temperature(body: ChatCompletionRequest, agent: Agent | None, llm: LLM) -> float:
+def effective_temperature(
+    body: ChatCompletionRequest, agent: Agent | None, llm: LLM
+) -> float:
     t = body.temperature
     if t is None and agent is not None and agent.temperature is not None:
         t = float(agent.temperature)

@@ -4,7 +4,15 @@ from __future__ import annotations
 
 import datetime as dt
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.core.database_bases import Base
@@ -19,11 +27,15 @@ class StorageSource(Base):
     __tablename__ = "storage_sources"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    name: Mapped[str] = mapped_column(String(128), unique=True, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(
+        String(128), unique=True, nullable=False, index=True
+    )
     endpoint_url: Mapped[str] = mapped_column(String(512), nullable=False)
     region: Mapped[str] = mapped_column(String(64), nullable=False, default="us-east-1")
     use_ssl: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    addressing_style: Mapped[str] = mapped_column(String(16), nullable=False, default="path")
+    addressing_style: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="path"
+    )
     access_key_encrypted: Mapped[str] = mapped_column(Text, nullable=False, default="")
     secret_key_encrypted: Mapped[str] = mapped_column(Text, nullable=False, default="")
     created_at: Mapped[dt.datetime] = mapped_column(
@@ -46,7 +58,9 @@ class StoragePurposeBinding(Base):
     """
 
     __tablename__ = "storage_purpose_bindings"
-    __table_args__ = (UniqueConstraint("purpose", name="uq_storage_purpose_bindings_purpose"),)
+    __table_args__ = (
+        UniqueConstraint("purpose", name="uq_storage_purpose_bindings_purpose"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     purpose: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
@@ -59,4 +73,6 @@ class StoragePurposeBinding(Base):
     bucket_name: Mapped[str] = mapped_column(String(256), nullable=False)
     object_prefix: Mapped[str] = mapped_column(String(512), nullable=False, default="")
 
-    source: Mapped[StorageSource] = relationship("StorageSource", back_populates="bindings")
+    source: Mapped[StorageSource] = relationship(
+        "StorageSource", back_populates="bindings"
+    )

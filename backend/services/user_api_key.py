@@ -35,11 +35,7 @@ def get_user_by_api_key(db: Session, api_key: str) -> User | None:
     """Busca usuario por API key (Bearer token para /raw)."""
     if not api_key or not api_key.strip():
         return None
-    return (
-        db.query(User)
-        .filter(User.api_key == api_key.strip())
-        .first()
-    )
+    return db.query(User).filter(User.api_key == api_key.strip()).first()
 
 
 @logfire.instrument("regenerate_user_api_key")

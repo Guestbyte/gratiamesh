@@ -16,7 +16,10 @@ from starlette.responses import StreamingResponse
 from backend.core.database import get_db, get_session_local
 from backend.deps.raw_auth import require_raw_auth
 from backend.services.app_settings_service import get_app_settings
-from backend.services.chat_guardrails import clamp_max_output_tokens, upstream_timeout_seconds
+from backend.services.chat_guardrails import (
+    clamp_max_output_tokens,
+    upstream_timeout_seconds,
+)
 from backend.services.langfuse_tracing import langfuse_config_from_app_row
 from backend.services.langsmith_tracing import langsmith_config_from_app_row
 from backend.schemas.openai_chat import (
@@ -32,7 +35,11 @@ from backend.domain.llm_providers.openai_compat_base import (
     normalize_openai_compat_base_url,
 )
 from backend.services.openai_models_list import build_openai_models_list_response
-from backend.middlewares.rate_limit import CHAT_SURFACE_RATE_LIMIT, chat_surface_key_raw, limiter
+from backend.middlewares.rate_limit import (
+    CHAT_SURFACE_RATE_LIMIT,
+    chat_surface_key_raw,
+    limiter,
+)
 from backend.services.token_budget import (
     approx_prompt_tokens_from_messages,
     bucket_day_utc,
@@ -128,7 +135,9 @@ async def _raw_chat_completions_impl(
             detail="LLM has no api_key configured",
         )
 
-    base_url = (llm.base_url or "").strip() or default_openai_compat_base_url_for_provider(
+    base_url = (
+        llm.base_url or ""
+    ).strip() or default_openai_compat_base_url_for_provider(
         provider_canonical=provider,
     )
     base_url = normalize_openai_compat_base_url(
@@ -141,7 +150,9 @@ async def _raw_chat_completions_impl(
 
     temperature = effective_temperature(body, agent, llm)
 
-    max_tokens = clamp_max_output_tokens(llm_max_output=llm.max_output_tokens, requested=body.max_tokens)
+    max_tokens = clamp_max_output_tokens(
+        llm_max_output=llm.max_output_tokens, requested=body.max_tokens
+    )
 
     settings_row = get_app_settings(db)
     day = bucket_day_utc()
