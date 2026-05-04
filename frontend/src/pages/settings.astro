@@ -1791,6 +1791,66 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
   <script is:inline>
     (function () {
+      /** ?panel= slug → top-level <details id> (see Admin menu in BaseLayout). Legacy slugs open the same accordion as the canonical section. */
+      var PANEL_TO_ACCORDION = {
+        users: "settings-users-accordion",
+        storage: "settings-storage-accordion",
+        database: "settings-database-accordion",
+        "import-export": "settings-import-export-accordion",
+        scheduled: "settings-scheduled-accordion",
+        "openapi-explorer": "settings-api-explorer-accordion",
+        audit: "settings-audit-accordion",
+        "audit-log-retention": "settings-audit-accordion",
+        application: "settings-app-accordion",
+        alerts: "settings-alerts-accordion",
+        observability: "settings-observability-accordion",
+        "llm-provider-defaults": "settings-llm-provider-defaults-accordion",
+        litellm: "settings-litellm-accordion",
+        "vector-stores": "settings-vector-endpoints-accordion",
+      };
+      var LEGACY_PANEL = {
+        branding: "application",
+        logging: "application",
+        security: "application",
+        "health-version": "application",
+        telemetry: "observability",
+      };
+
+      function applySettingsPanelFromQuery() {
+        try {
+          if (!window.location.pathname.startsWith("/settings")) return;
+          var raw = new URLSearchParams(window.location.search).get("panel");
+          if (!raw) return;
+          var canonical = LEGACY_PANEL[raw] != null ? LEGACY_PANEL[raw] : raw;
+          var accId = PANEL_TO_ACCORDION[canonical];
+          if (!accId) return;
+          var det = document.getElementById(accId);
+          if (det && det.tagName === "DETAILS") det.open = true;
+          if (raw === "audit-log-retention" || canonical === "audit-log-retention") {
+            var ret = document.getElementById("settings-audit-retention-accordion");
+            if (ret && ret.tagName === "DETAILS") ret.open = true;
+          }
+          try {
+            if (det) det.scrollIntoView({ block: "nearest", behavior: "smooth" });
+          } catch (_) {}
+          try {
+            history.replaceState(null, "", window.location.pathname);
+          } catch (_) {}
+        } catch (_) {}
+      }
+
+      if (!window.__SOFIA_SETTINGS_PANEL_QUERY_BOUND__) {
+        window.__SOFIA_SETTINGS_PANEL_QUERY_BOUND__ = true;
+        document.addEventListener("astro:page-load", function () {
+          setTimeout(applySettingsPanelFromQuery, 0);
+        });
+      }
+      setTimeout(applySettingsPanelFromQuery, 0);
+    })();
+  </script>
+
+  <script is:inline>
+    (function () {
       const OPENAPI_PATH = "/openapi.json";
       const VERBS = ["get", "post"];
 
@@ -5970,15 +6030,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         if (!acc || acc.dataset.sofiaStorageBound) return;
         acc.dataset.sofiaStorageBound = "1";
 
-        function maybeOpenFromQuery() {
-          try {
-            var p = new URLSearchParams(window.location.search).get("panel");
-            if (p === "storage") {
-              acc.open = true;
-              loadStorage();
-              history.replaceState(null, "", window.location.pathname);
-            }
-          } catch (_) {}
+        function maybeOpenFromHash() {
           if (window.location.hash === "#storage") {
             acc.open = true;
             loadStorage();
@@ -5987,7 +6039,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
             } catch (_) {}
           }
         }
-        maybeOpenFromQuery();
+        maybeOpenFromHash();
 
         acc.addEventListener("toggle", function () {
           if (acc.open) loadStorage();
@@ -6425,23 +6477,15 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         if (!acc || acc.dataset.sofiaDbBound) return;
         acc.dataset.sofiaDbBound = "1";
 
-        function maybeOpen() {
+        function maybeOpenFromHash() {
+          if (window.location.hash !== "#database") return;
+          acc.open = true;
+          loadDatabasePanel();
           try {
-            if (new URLSearchParams(window.location.search).get("panel") === "database") {
-              acc.open = true;
-              loadDatabasePanel();
-              history.replaceState(null, "", window.location.pathname);
-            }
+            history.replaceState(null, "", window.location.pathname);
           } catch (_) {}
-          if (window.location.hash === "#database") {
-            acc.open = true;
-            loadDatabasePanel();
-            try {
-              history.replaceState(null, "", window.location.pathname);
-            } catch (_) {}
-          }
         }
-        maybeOpen();
+        maybeOpenFromHash();
 
         acc.addEventListener("toggle", function () {
           if (acc.open) loadDatabasePanel();
@@ -6937,28 +6981,16 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         if (!acc || acc.dataset.sofiaSettingsUsersBound) return;
         acc.dataset.sofiaSettingsUsersBound = "1";
 
-        function maybeOpenFromQueryOrHash() {
-          var opened = false;
+        function maybeOpenFromHash() {
+          if (window.location.hash !== "#users") return;
+          acc.open = true;
+          loadUsers();
           try {
-            var p = new URLSearchParams(window.location.search).get("panel");
-            if (p === "users") {
-              acc.open = true;
-              opened = true;
-            }
+            history.replaceState(null, "", window.location.pathname);
           } catch (_) {}
-          if (!opened && window.location.hash === "#users") {
-            acc.open = true;
-            opened = true;
-          }
-          if (opened) {
-            loadUsers();
-            try {
-              history.replaceState(null, "", window.location.pathname);
-            } catch (_) {}
-          }
         }
 
-        maybeOpenFromQueryOrHash();
+        maybeOpenFromHash();
 
         acc.addEventListener("toggle", function () {
           if (acc.open) loadUsers();
