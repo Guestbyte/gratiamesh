@@ -1,0 +1,103 @@
+---
+import LoginLayout from "@layouts/LoginLayout.astro";
+---
+
+<LoginLayout title="Login">
+  <div class="flex flex-col gap-6 max-w-lg mx-auto">
+    <header>
+      <h1 class="text-2xl font-semibold text-white tracking-tight m-0">Login</h1>
+      <p class="text-sm text-gm-steel mt-2">
+        Sign in as admin to access protected pages.
+      </p>
+    </header>
+
+    <div id="error" class="alert-error" role="alert" hidden></div>
+
+    <form id="login-form" class="rounded-xl border border-gm-border bg-white p-6 flex flex-col gap-4">
+      <div class="form-field">
+        <label for="username" class="form-label">Username</label>
+        <input id="username" name="username" type="text" class="form-input" autocomplete="username" required />
+      </div>
+
+      <div class="form-field">
+        <label for="password" class="form-label">Password</label>
+        <input id="password" name="password" type="password" class="form-input" autocomplete="current-password" required />
+      </div>
+
+      <div class="form-actions">
+        <button id="btn-login" type="submit" class="btn-primary">Sign in</button>
+      </div>
+    </form>
+
+    <p class="text-xs text-gm-steel">
+      With an empty database, the initial admin is
+      <code class="rounded bg-gm-border/40 px-1.5 py-0.5 text-gm-ocean font-mono">root/root</code>
+      by default.
+    </p>
+  </div>
+
+  <script is:inline>
+    (function () {
+      const form = document.getElementById("login-form");
+      const errorEl = document.getElementById("error");
+      const btn = document.getElementById("btn-login");
+
+      function showError(msg) {
+        if (!errorEl) return;
+        errorEl.textContent = msg;
+        errorEl.hidden = false;
+      }
+
+      fetch("/api/v1/auth/me", { credentials: "include" })
+        .then(function (res) {
+          if (!res.ok) return null;
+          return res.json().catch(function () {
+            return null;
+          });
+        })
+        .then(function (data) {
+          if (data && data.isAdmin === true) {
+            window.location.href = "/";
+          }
+        })
+        .catch(function () {});
+
+      const params = new URLSearchParams(window.location.search);
+      const reason = params.get("reason");
+      if (reason === "not_admin") {
+        showError("Your account does not have admin privileges.");
+      }
+
+      form.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        showError("");
+        const username = (document.getElementById("username")).value.trim();
+        const password = (document.getElementById("password")).value;
+
+        btn.disabled = true;
+        btn.textContent = "Signing in…";
+
+        try {
+          const res = await fetch("/api/v1/auth/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ username, password }),
+          });
+
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || ("Error " + res.status));
+          }
+
+          window.location.href = "/";
+        } catch (err) {
+          showError(err instanceof Error ? err.message : String(err));
+          btn.disabled = false;
+          btn.textContent = "Sign in";
+        }
+      });
+    })();
+  </script>
+</LoginLayout>
+

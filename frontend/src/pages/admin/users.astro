@@ -1,0 +1,13 @@
+---
+/** Legacy URL: user management is under Settings → Users (first accordion). */
+import BaseLayout from "@layouts/BaseLayout.astro";
+---
+<BaseLayout title="Redirecting">
+  <p class="text-gm-steel text-sm m-0">
+    Redirecting to Settings → Users… If nothing happens,
+    <a href="/settings?panel=users" class="text-gm-teal underline">open Settings</a>.
+  </p>
+  <script is:inline>
+    window.location.replace("/settings?panel=users");
+  </script>
+</BaseLayout>

@@ -1,0 +1,106 @@
+PROJECT_NAME := gratiamesh
+DOCKER_IMAGE := gratiamesh
+# Semver en fichero VERSION (raíz gratiamesh); usado en build Docker y etiquetas.
+VERSION := $(shell tr -d '[:space:]' < VERSION 2>/dev/null || echo 0.1.0)
+
+.PHONY: help
+help:
+	@echo "Comandos disponibles:"
+	@echo "  make dev          - Levantar backend y frontend y mostrar logs (docker compose)"
+	@echo "  make dev-langfuse - Como dev + stack Langfuse (perfil compose langfuse)"
+	@echo "  make dev-e2e      - Igual que dev con rate limit desactivado (E2E Playwright sin 429)"
+	@echo "  make dev-down     - Parar servicios de desarrollo"
+	@echo "  make logs         - Ver logs en tiempo real"
+	@echo "  make logs-tail    - Últimas 200 líneas (todos los servicios)"
+	@echo "  make logs-errors  - Buscar patrones error/exception en logs recientes"
+	@echo "  make test-backend - Ejecutar tests de backend (pytest)"
+	@echo "  make test-front   - Ejecutar tests de frontend (vitest)"
+	@echo "  make test-e2e            - E2E Playwright completo (stack arriba; recomendado: make dev-e2e)"
+	@echo "  make test-e2e-targeted - E2E solo lo relacionado: E2E_ARGS='e2e/foo.spec.ts' o flags de Playwright"
+	@echo "  make docker-build - Imagen prod: tags $(DOCKER_IMAGE):$(VERSION) y $(DOCKER_IMAGE):latest"
+	@echo "  make docker-run   - Ejecutar imagen :latest localmente"
+	@echo "  make docker-stop  - Parar y eliminar contenedor de producción"
+
+.PHONY: dev
+dev:
+	docker compose up -d && docker compose logs --follow
+
+.PHONY: dev-langfuse
+dev-langfuse:
+	docker compose --profile langfuse up -d && docker compose --profile langfuse logs --follow
+
+.PHONY: dev-e2e
+dev-e2e:
+	SOFIA_APP_RATE_LIMIT_ENABLED=false SOFIA_KNOWLEDGE_SKIP_EMBEDDING_VALIDATION=true docker compose up -d && docker compose logs --follow
+
+.PHONY: dev-down
+dev-down:
+	docker compose down -v
+
+.PHONY: lint-front
+lint-front:
+	cd frontend && npm audit --audit-level=moderate
+
+.PHONY: lint-backend
+lint-backend:
+	cd backend && safety check -r requirements.txt || true # Install safety: pip install safety
+
+.PHONY: update-front
+update-front:
+	cd frontend && npm update && npm audit fix
+
+.PHONY: update-backend
+update-backend:
+	cd backend && pip install --upgrade -r requirements.txt
+
+.PHONY: logs
+logs:
+	docker compose logs --follow
+
+.PHONY: logs-tail
+logs-tail:
+	docker compose logs --tail 200
+
+.PHONY: logs-errors
+logs-errors:
+	@docker compose logs --tail 400 2>&1 | grep -iE 'error|exception|traceback|failed|fatal|ECONNREFUSED' || echo "(no matches in last 400 lines per service)"
+
+.PHONY: test-backend
+test-backend:
+	cd backend && pytest
+
+.PHONY: test-front
+test-front:
+	cd frontend && npm test
+
+.PHONY: test-e2e
+test-e2e:
+	cd frontend && npm run test:e2e
+
+# Acota el E2E a lo tocado (archivo, carpeta o -g título). Requiere E2E_ARGS.
+# Ejemplos:
+#   make test-e2e-targeted E2E_ARGS="e2e/llms-crud.spec.ts"
+#   make test-e2e-targeted E2E_ARGS="e2e/knowledge.spec.ts e2e/chat.spec.ts"
+#   make test-e2e-targeted E2E_ARGS='-g "LLMs CRUD"'
+.PHONY: test-e2e-targeted
+test-e2e-targeted:
+	@if [ -z "$(strip $(E2E_ARGS))" ]; then \
+		echo "Define E2E_ARGS, p. ej. make test-e2e-targeted E2E_ARGS='e2e/llms-crud.spec.ts'"; exit 1; \
+	fi
+	cd frontend && npx playwright test $(E2E_ARGS)
+
+.PHONY: docker-build
+docker-build:
+	docker build \
+		--build-arg SOFIA_APP_VERSION=$(VERSION) \
+		-t $(DOCKER_IMAGE):$(VERSION) \
+		-t $(DOCKER_IMAGE):latest \
+		.
+
+.PHONY: docker-run
+docker-run:
+	docker run --rm -p 8000:8000 --name $(PROJECT_NAME) $(DOCKER_IMAGE)
+
+.PHONY: docker-stop
+docker-stop:
+	- docker stop $(PROJECT_NAME) || true

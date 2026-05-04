@@ -1,0 +1,1125 @@
+---
+import BaseLayout from "@layouts/BaseLayout.astro";
+import AgentLlmTopologyIsland from "@components/topology/AgentLlmTopologyIsland";
+---
+<BaseLayout title="Agents">
+  <div class="flex flex-col gap-6 max-w-7xl mx-auto">
+    <header class="flex flex-wrap justify-between items-center gap-4">
+      <div>
+        <h1 class="text-2xl font-semibold text-gm-ocean tracking-tight m-0">Agents</h1>
+        <p class="text-sm text-gm-steel m-0 mt-1">
+          Paridad con <strong class="text-gm-ocean">Copilots / agents</strong> de SofIA Admin: indicador, tipo, prompt de sistema, LLM vinculado y avatar.
+          En chat raw usa <code class="rounded bg-gm-ghost px-1.5 py-0.5 text-xs">model: &quot;agent:&#123;indicator&#125;&quot;</code> o el campo
+          <code class="text-xs">agent</code> en el JSON.
+          <span class="block mt-1 text-xs text-gm-steel">
+            <strong class="text-gm-steel">Import from SofIA</strong> acepta el JSON de export admin con <code class="text-gm-steel">copilots</code> (y
+            <code class="text-gm-steel">models</code> en el mismo archivo para resolver <code class="text-gm-steel">llm_id</code>). Los LLMs deben existir en
+            Light (mismo export o import previo de modelos). No se sobrescriben indicadores ya existentes.
+          </span>
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="btn-agents-reload" class="btn-secondary btn-sm" title="Reload list" aria-label="Reload list">Reload</button>
+        <input
+          type="file"
+          id="agents-import-sofia-file"
+          accept="application/json,.json"
+          class="sr-only"
+          aria-hidden="true"
+        />
+        <button type="button" id="btn-agents-import-sofia" class="btn-secondary btn-sm">
+          Import from SofIA
+        </button>
+        <button type="button" id="btn-new-agent" class="btn-primary">New agent</button>
+      </div>
+    </header>
+
+    <p id="agents-import-status" class="text-sm text-gm-steel m-0 max-w-3xl leading-relaxed" hidden role="status"></p>
+    <p id="agents-action-status" class="text-sm text-gm-steel m-0 max-w-3xl leading-relaxed" hidden role="status"></p>
+
+    <div id="agents-error" class="alert-error" role="alert" hidden></div>
+    <div id="agents-loading" class="text-gm-steel text-sm">Loading…</div>
+
+    <section
+      id="agents-filters"
+      class="rounded-xl border border-gm-border bg-gm-ghost px-4 py-4"
+      aria-label="Filter agent list"
+      hidden
+    >
+      <div class="flex flex-wrap items-end gap-3">
+        <div class="form-field m-0 min-w-[12rem] flex-1">
+          <label for="agents-filter-search" class="form-label">Search</label>
+          <input
+            type="search"
+            id="agents-filter-search"
+            class="form-input"
+            placeholder="Filter by indicator or description…"
+            autocomplete="off"
+            aria-label="Search agents"
+          />
+        </div>
+        <div class="form-field m-0 w-full sm:w-44">
+          <label for="agents-filter-type" class="form-label">Type</label>
+          <select id="agents-filter-type" class="form-input" aria-label="Filter by agent type">
+            <option value="">All types</option>
+            <option value="agent">agent</option>
+            <option value="supervisor">supervisor</option>
+            <option value="chain">chain</option>
+            <option value="custom_agent">custom_agent</option>
+            <option value="external_agent">external_agent</option>
+          </select>
+        </div>
+        <div class="form-field m-0 w-full sm:w-48">
+          <label for="agents-filter-llm" class="form-label">Linked LLM</label>
+          <select id="agents-filter-llm" class="form-input" aria-label="Filter by linked LLM">
+            <option value="">All</option>
+            <option value="__none__">No LLM</option>
+          </select>
+        </div>
+        <div class="form-field m-0 w-full sm:w-36">
+          <label for="agents-filter-status" class="form-label">Status</label>
+          <select id="agents-filter-status" class="form-input" aria-label="Filter by status">
+            <option value="">All</option>
+            <option value="enabled">Active</option>
+            <option value="disabled">Inactive</option>
+          </select>
+        </div>
+        <button type="button" id="agents-filter-clear" class="btn-secondary btn-sm mb-0.5 self-end">Clear filters</button>
+      </div>
+    </section>
+
+    <div
+      id="agents-bulk-actions"
+      class="rounded-xl border border-gm-border bg-gm-ghost px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+      aria-live="polite"
+      hidden
+    >
+      <p id="agents-bulk-count" class="text-sm text-gm-steel m-0">0 selected</p>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="agents-bulk-enable" class="btn-secondary btn-sm" disabled>Enable selected</button>
+        <button type="button" id="agents-bulk-disable" class="btn-secondary btn-sm" disabled>Disable selected</button>
+        <button type="button" id="agents-bulk-delete" class="btn-danger btn-sm" disabled>Delete selected</button>
+      </div>
+    </div>
+
+    <div class="rounded-xl border border-gm-border bg-white overflow-hidden" id="agents-table-wrap" hidden>
+      <table class="w-full border-collapse" id="agents-table">
+        <thead>
+          <tr class="border-b border-gm-border">
+            <th class="px-2 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost w-10">
+              <input type="checkbox" id="agents-select-all-visible" aria-label="Select all visible agents" />
+            </th>
+            <th class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost w-12"></th>
+            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Status</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Indicator</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Type</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">LLM</th>
+            <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost min-w-[10rem] whitespace-nowrap">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="agents-tbody" class="divide-y divide-gm-border"></tbody>
+      </table>
+    </div>
+    <p id="agents-empty" class="text-gm-steel text-sm" hidden>No agents yet.</p>
+  </div>
+
+  <dialog
+    id="agents-modal"
+    class="agents-dialog rounded-xl border border-gm-border bg-gm-ghost p-0 shadow-xl backdrop:bg-black/60"
+  >
+    <div class="card-body agents-modal-body">
+      <h2 id="agents-modal-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-4">New agent</h2>
+      <form id="agents-form" class="flex flex-col gap-4">
+        <input type="hidden" id="agents-form-id" />
+        <div class="rounded-xl border border-gm-border bg-gm-ghost p-2 -mt-1">
+          <p class="text-xs font-medium text-gm-steel m-0 mb-1">Agent and linked LLM</p>
+          <AgentLlmTopologyIsland client:load />
+        </div>
+        <div class="form-field">
+          <label for="agents-indicator" class="form-label">Indicator *</label>
+          <input type="text" id="agents-indicator" required class="form-input" placeholder="my-assistant" />
+          <p class="text-xs text-gm-steel m-0 mt-1">Stable id; used as <code class="text-gm-steel">agent:…</code> in raw chat.</p>
+        </div>
+        <div class="form-field">
+          <label for="agents-description" class="form-label">Description</label>
+          <input type="text" id="agents-description" class="form-input" placeholder="Short label" />
+        </div>
+        <div class="form-field">
+          <label for="agents-type" class="form-label">Agent type *</label>
+          <select id="agents-type" required class="form-input">
+            <option value="agent">agent</option>
+            <option value="supervisor">supervisor</option>
+            <option value="chain">chain</option>
+            <option value="custom_agent">custom_agent</option>
+            <option value="external_agent">external_agent</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="agents-llm-id" class="form-label">Linked LLM</label>
+          <select id="agents-llm-id" class="form-input">
+            <option value="">— none (require model in chat request) —</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="agents-prompt" class="form-label">Agent prompt (system)</label>
+          <textarea id="agents-prompt" rows="4" class="form-input" placeholder="You are a helpful assistant…"></textarea>
+        </div>
+        <div class="form-field flex items-center gap-2">
+          <input type="checkbox" id="agents-enabled" class="form-input-checkbox" checked />
+          <label for="agents-enabled" class="form-label m-0 cursor-pointer">Enabled</label>
+        </div>
+        <div class="form-field" id="agents-avatar-field">
+          <span class="form-label">Avatar</span>
+          <div class="flex flex-wrap items-center gap-3 mt-1">
+            <img id="agents-avatar-preview" class="w-12 h-12 rounded-lg object-cover border border-gm-border bg-gm-ghost hidden" alt="" />
+            <input type="file" id="agents-avatar-file" accept="image/png,image/jpeg,image/gif,image/webp" class="text-sm text-gm-ocean" />
+            <button type="button" id="agents-avatar-clear" class="btn-secondary btn-sm" hidden>Remove avatar</button>
+          </div>
+          <p class="text-xs text-gm-steel m-0 mt-2">Served at <code class="text-gm-steel">GET /api/v1/agents/&#123;id&#125;/avatar</code> (public).</p>
+        </div>
+
+        <details
+          id="agents-advanced-accordion"
+          class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden"
+        >
+          <summary
+            class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-gm-teal/10 [&::-webkit-details-marker]:hidden"
+          >
+            <div class="min-w-0">
+              <span class="font-medium text-gm-ocean">Advanced</span>
+              <span class="block text-xs text-gm-steel mt-0.5">
+                Temperature, tool IDs, knowledge IDs (bases RAG), roles, extra JSON
+              </span>
+            </div>
+            <span class="shrink-0 text-gm-steel select-none" aria-hidden="true">▼</span>
+          </summary>
+          <div class="border-t border-gm-border px-4 pb-4 space-y-4">
+            <div class="form-field m-0">
+              <label for="agents-temperature" class="form-label">Temperature (0–1)</label>
+              <input type="number" id="agents-temperature" step="0.01" min="0" max="1" class="form-input" placeholder="optional" />
+              <p class="text-xs text-gm-steel m-0 mt-1">Used for raw chat when the request does not set <code class="text-gm-steel">temperature</code>.</p>
+            </div>
+            <div class="form-field m-0">
+              <label for="agents-tool-ids" class="form-label">Tool IDs (JSON array of strings)</label>
+              <input type="text" id="agents-tool-ids" class="form-input font-mono text-sm" placeholder='["tool_a"] or leave empty' />
+            </div>
+            <div class="form-field m-0">
+              <label for="agents-knowledge-ids" class="form-label">Knowledge base IDs (JSON array of integers)</label>
+              <input
+                type="text"
+                id="agents-knowledge-ids"
+                class="form-input font-mono text-sm"
+                placeholder="[1] or leave empty — used in /chat RAG with this agent"
+              />
+            </div>
+            <div class="form-field m-0">
+              <label for="agents-roles" class="form-label">Roles (JSON array)</label>
+              <input type="text" id="agents-roles" class="form-input font-mono text-sm" placeholder='["admin"]' />
+            </div>
+            <div class="form-field m-0">
+              <label for="agents-extra" class="form-label">Extra (JSON)</label>
+              <textarea id="agents-extra" rows="4" class="form-input font-mono text-xs" placeholder="{}"></textarea>
+              <p class="text-xs text-gm-steel m-0 mt-1"><code class="text-gm-steel">external_agent</code> requires <code class="text-gm-steel">api_config</code> here.</p>
+            </div>
+          </div>
+        </details>
+
+        <details
+          id="agents-chat-accordion"
+          class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden"
+          hidden
+        >
+          <summary
+            class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-gm-teal/10 [&::-webkit-details-marker]:hidden"
+          >
+            <div class="min-w-0">
+              <span class="font-medium text-gm-ocean">Chat with agent</span>
+              <span class="block text-xs text-gm-steel mt-0.5">
+                Uses <code class="text-gm-steel">POST /raw/v1/chat/completions</code> with
+                <code class="text-gm-steel">model: &quot;agent:&#123;indicator&#125;&quot;</code> — save the agent first if you
+                changed the indicator.
+              </span>
+            </div>
+            <span class="shrink-0 text-gm-steel select-none" aria-hidden="true">▼</span>
+          </summary>
+          <div class="border-t border-gm-border px-4 pb-4">
+            <p id="agents-chat-external-note" class="text-xs text-amber-200/90 m-0 mb-3 hidden" role="note">
+              <code class="text-gm-ocean">external_agent</code> is not executed in SofIA Light; chat is disabled.
+            </p>
+            <div class="form-field m-0">
+              <label for="agents-chat-input" class="form-label">Message</label>
+              <textarea
+                id="agents-chat-input"
+                rows="3"
+                class="form-input"
+                placeholder="Type a message…"
+              ></textarea>
+            </div>
+            <div class="mt-2 flex justify-end">
+              <button type="button" id="btn-agents-chat-send" class="btn-secondary btn-sm">Send</button>
+            </div>
+            <p id="agents-chat-error" class="text-sm text-red-600 mt-2 hidden" role="alert"></p>
+            <div class="mt-3">
+              <div class="text-xs font-medium text-gm-steel mb-1">Response</div>
+              <pre
+                id="agents-chat-response"
+                class="m-0 p-3 rounded-lg bg-gm-ghost text-sm text-gm-ocean font-mono whitespace-pre-wrap break-words border border-gm-border min-h-[3rem]"
+              >—</pre>
+            </div>
+          </div>
+        </details>
+
+        <div class="form-actions flex flex-wrap gap-3">
+          <button type="button" id="agents-btn-cancel" class="btn-secondary">Cancel</button>
+          <button type="submit" class="btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog
+    id="agents-delete-modal"
+    class="agents-dialog agents-dialog--narrow rounded-xl border border-gm-border bg-gm-ghost p-0 shadow-xl backdrop:bg-black/60"
+  >
+    <div class="card-body">
+      <h2 class="text-lg font-semibold text-gm-ocean mt-0 mb-2">Delete agent</h2>
+      <p class="text-gm-ocean text-sm mb-4">Delete <strong id="agents-delete-name" class="text-gm-ocean"></strong>?</p>
+      <div class="form-actions">
+        <button type="button" id="agents-delete-cancel" class="btn-secondary">Cancel</button>
+        <button type="button" id="agents-delete-confirm" class="btn-danger">Delete</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    // @ts-nocheck — mismo estilo que llms.astro (DOM + fetch imperativo)
+    function initAgentsPage() {
+      if (!window.location.pathname.startsWith("/agents")) return;
+      const API_ROOT = window.__SOFIA_API_BASE__ || "";
+      const API = API_ROOT + "/api/v1";
+      const RAW_CHAT_URL = API_ROOT + "/raw/v1/chat/completions";
+      const fetchOpts = { credentials: "include" };
+
+      function escapeHtml(s) {
+        const div = document.createElement("div");
+        div.textContent = s == null ? "" : String(s);
+        return div.innerHTML;
+      }
+      function escapeAttr(s) {
+        return String(s).replace(/"/g, "&quot;");
+      }
+
+      async function handleRes(res) {
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: res.statusText }));
+          throw new Error(typeof err.detail === "string" ? err.detail : JSON.stringify(err.detail));
+        }
+        if (res.status === 204) return undefined;
+        return res.json();
+      }
+
+      const listAgents = () => fetch(`${API}/agents?limit=500`, fetchOpts).then(handleRes);
+      const listLlms = () => fetch(`${API}/llm?limit=200`, fetchOpts).then(handleRes);
+      const createAgent = (body) =>
+        fetch(`${API}/agents`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(body),
+        }).then(handleRes);
+      const updateAgent = (id, body) =>
+        fetch(`${API}/agents/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(body),
+        }).then(handleRes);
+      const deleteAgent = (id) =>
+        fetch(`${API}/agents/${id}`, { method: "DELETE", credentials: "include" }).then(handleRes);
+      const patchAgentEnabled = (id, enabled) =>
+        fetch(`${API}/agents/${id}/enabled`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ enabled }),
+        }).then(handleRes);
+
+      const errEl = document.getElementById("agents-error");
+      const loading = document.getElementById("agents-loading");
+      const wrap = document.getElementById("agents-table-wrap");
+      const empty = document.getElementById("agents-empty");
+      const tbody = document.getElementById("agents-tbody");
+      const modal = document.getElementById("agents-modal");
+      const delModal = document.getElementById("agents-delete-modal");
+
+      modal.addEventListener("close", () => {
+        window.dispatchEvent(
+          new CustomEvent("sofia-agent-modal-agent-id", { detail: { agentId: null } }),
+        );
+      });
+
+      function showError(msg) {
+        errEl.textContent = msg;
+        errEl.hidden = false;
+      }
+      function clearError() {
+        errEl.hidden = true;
+        errEl.textContent = "";
+      }
+
+      function parseJsonArrayInput(raw, fallback) {
+        const t = String(raw || "").trim();
+        if (!t) return fallback;
+        const v = JSON.parse(t);
+        if (!Array.isArray(v)) throw new Error("Expected JSON array");
+        return v.map(String);
+      }
+
+      function fillLlmSelect(llms) {
+        const sel = document.getElementById("agents-llm-id");
+        if (!sel) return;
+        const cur = sel.value;
+        sel.innerHTML =
+          '<option value="">— none (require model in chat request) —</option>' +
+          (llms || [])
+            .map(
+              (L) =>
+                `<option value="${escapeAttr(L.id)}">${escapeHtml(L.name)} (${escapeHtml(L.model_name)})</option>`,
+            )
+            .join("");
+        if (cur) sel.value = cur;
+      }
+
+      const agentsFilterEl = document.getElementById("agents-filters");
+      const agentsFilterSearch = document.getElementById("agents-filter-search");
+      const agentsFilterType = document.getElementById("agents-filter-type");
+      const agentsFilterLlm = document.getElementById("agents-filter-llm");
+      const agentsFilterStatus = document.getElementById("agents-filter-status");
+      const agentsFilterClear = document.getElementById("agents-filter-clear");
+      const agentsSelectAllVisible = document.getElementById("agents-select-all-visible");
+      const agentsBulkActions = document.getElementById("agents-bulk-actions");
+      const agentsBulkCount = document.getElementById("agents-bulk-count");
+      const agentsBulkEnable = document.getElementById("agents-bulk-enable");
+      const agentsBulkDisable = document.getElementById("agents-bulk-disable");
+      const agentsBulkDelete = document.getElementById("agents-bulk-delete");
+      const agentsActionStatus = document.getElementById("agents-action-status");
+
+      function setActionStatus(msg, isError) {
+        if (!agentsActionStatus) return;
+        if (!msg) {
+          agentsActionStatus.hidden = true;
+          agentsActionStatus.textContent = "";
+          return;
+        }
+        agentsActionStatus.hidden = false;
+        agentsActionStatus.textContent = msg;
+        agentsActionStatus.className =
+          "text-sm m-0 max-w-3xl leading-relaxed " + (isError ? "text-red-600" : "text-gm-steel");
+      }
+
+      function fillAgentsLlmFilterSelect() {
+        if (!agentsFilterLlm) return;
+        const prev = agentsFilterLlm.value;
+        agentsFilterLlm.innerHTML =
+          '<option value="">All</option><option value="__none__">No LLM</option>' +
+          (llmCache || [])
+            .map(
+              (L) =>
+                `<option value="${escapeAttr(String(L.id))}">${escapeHtml(L.name)} (${escapeHtml(L.model_name)})</option>`,
+            )
+            .join("");
+        if (prev && [...agentsFilterLlm.options].some((o) => o.value === prev)) {
+          agentsFilterLlm.value = prev;
+        }
+      }
+
+      let llmCache = [];
+      let agentsCache = [];
+      let selectedAgentIds = new Set();
+      let pendingDeleteId = null;
+
+      const AGENT_ICONS = {
+        toggle: `<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10"/><path d="M8 12H5a3 3 0 0 0 0 6h3"/><path d="M16 12h3a3 3 0 0 1 0 6h-3"/><circle cx="12" cy="18" r="2"/></svg>`,
+        edit: `<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>`,
+        delete: `<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`,
+      };
+
+      function getFilteredAgents() {
+        const q = (agentsFilterSearch && agentsFilterSearch.value.trim().toLowerCase()) || "";
+        const typ = (agentsFilterType && agentsFilterType.value) || "";
+        const llmF = (agentsFilterLlm && agentsFilterLlm.value) || "";
+        const st = (agentsFilterStatus && agentsFilterStatus.value) || "";
+        return agentsCache.filter((a) => {
+          if (q) {
+            const ind = String(a.indicator || "").toLowerCase();
+            const desc = String(a.description || "").toLowerCase();
+            if (!ind.includes(q) && !desc.includes(q)) return false;
+          }
+          if (typ && String(a.agent_type) !== typ) return false;
+          if (llmF === "__none__") {
+            if (a.llm_id != null) return false;
+          } else if (llmF && String(a.llm_id) !== llmF) return false;
+          if (st === "enabled" && !a.enabled) return false;
+          if (st === "disabled" && a.enabled) return false;
+          return true;
+        });
+      }
+
+      function agentRowHtml(a) {
+        const id = a.id;
+        const av = a.avatar_url ? `${API_ROOT || ""}${a.avatar_url}` : "";
+        const thumb = av
+          ? `<img src="${escapeAttr(av)}" alt="" class="w-10 h-10 rounded-md object-cover border border-gm-border" width="40" height="40" />`
+          : '<span class="text-gm-steel text-xs">—</span>';
+        const st = a.enabled
+          ? '<span class="text-emerald-300/90">Active</span>'
+          : '<span class="text-gm-steel">Inactive</span>';
+        const llmLabel = a.llm_name ? escapeHtml(a.llm_name) : '<span class="text-gm-steel">—</span>';
+        const en = Boolean(a.enabled);
+        const tglTitle = en ? "Disable agent" : "Enable agent";
+        return `<tr class="hover:bg-gm-teal/10 transition-colors" data-agent-id="${id}">
+              <td class="px-2 py-3">
+                <input type="checkbox" class="agents-row-select" data-select-id="${id}" aria-label="Select ${escapeAttr(a.indicator)}" ${
+                  selectedAgentIds.has(id) ? "checked" : ""
+                } />
+              </td>
+              <td class="px-3 py-3">${thumb}</td>
+              <td class="px-4 py-3 text-sm">${st}</td>
+              <td class="px-4 py-3 text-sm text-gm-ocean font-mono">${escapeHtml(a.indicator)}</td>
+              <td class="px-4 py-3 text-sm text-gm-ocean">${escapeHtml(a.agent_type)}</td>
+              <td class="px-4 py-3 text-sm">${llmLabel}</td>
+              <td class="px-4 py-3 text-right align-middle">
+                <div class="inline-flex items-center justify-end flex-nowrap gap-0.5">
+                  <button type="button" class="llm-row-icon-btn btn-secondary" data-toggle="${id}" title="${tglTitle}" aria-label="${tglTitle}">${AGENT_ICONS.toggle}</button>
+                  <button type="button" class="llm-row-icon-btn btn-secondary" data-edit="${id}" title="Edit" aria-label="Edit">${AGENT_ICONS.edit}</button>
+                  <button type="button" class="llm-row-icon-btn btn-danger" data-delete="${id}" data-name="${escapeAttr(a.indicator)}" title="Delete" aria-label="Delete">${AGENT_ICONS.delete}</button>
+                </div>
+              </td>
+            </tr>`;
+      }
+
+      function syncBulkAgentsUi(filtered) {
+        const visibleIds = filtered.map((row) => row.id);
+        const visibleIdSet = new Set(visibleIds);
+        selectedAgentIds = new Set([...selectedAgentIds].filter((id) => visibleIdSet.has(id)));
+        const n = selectedAgentIds.size;
+        if (agentsSelectAllVisible) {
+          agentsSelectAllVisible.checked = visibleIds.length > 0 && n === visibleIds.length;
+          agentsSelectAllVisible.indeterminate = n > 0 && n < visibleIds.length;
+          agentsSelectAllVisible.disabled = visibleIds.length === 0;
+        }
+        if (agentsBulkActions) agentsBulkActions.hidden = n === 0;
+        if (agentsBulkCount) agentsBulkCount.textContent = `${n} selected (visible)`;
+        if (agentsBulkEnable) agentsBulkEnable.disabled = n === 0;
+        if (agentsBulkDisable) agentsBulkDisable.disabled = n === 0;
+        if (agentsBulkDelete) agentsBulkDelete.disabled = n === 0;
+      }
+
+      function renderAgentsTableFromCache() {
+        if (!tbody) return;
+        if (agentsCache.length === 0) {
+          selectedAgentIds = new Set();
+          if (agentsFilterEl) agentsFilterEl.hidden = true;
+          wrap.hidden = true;
+          empty.hidden = false;
+          tbody.innerHTML = "";
+          syncBulkAgentsUi([]);
+          return;
+        }
+        if (agentsFilterEl) agentsFilterEl.hidden = false;
+        fillAgentsLlmFilterSelect();
+        const filtered = getFilteredAgents();
+        wrap.hidden = false;
+        empty.hidden = true;
+        if (filtered.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-sm text-gm-steel">No agents match the current filters.</td></tr>`;
+          syncBulkAgentsUi(filtered);
+          return;
+        }
+        tbody.innerHTML = filtered.map((a) => agentRowHtml(a)).join("");
+        syncBulkAgentsUi(filtered);
+      }
+
+      function clearAgentFilters() {
+        if (agentsFilterSearch) agentsFilterSearch.value = "";
+        if (agentsFilterType) agentsFilterType.value = "";
+        if (agentsFilterLlm) agentsFilterLlm.value = "";
+        if (agentsFilterStatus) agentsFilterStatus.value = "";
+        renderAgentsTableFromCache();
+      }
+
+      async function load() {
+        loading.hidden = false;
+        wrap.hidden = true;
+        empty.hidden = true;
+        clearError();
+        setActionStatus("", false);
+        try {
+          const [agents, llms] = await Promise.all([listAgents(), listLlms()]);
+          llmCache = Array.isArray(llms) ? llms : [];
+          agentsCache = Array.isArray(agents) ? agents : [];
+          fillLlmSelect(llmCache);
+          loading.hidden = true;
+          renderAgentsTableFromCache();
+        } catch (e) {
+          loading.hidden = true;
+          showError("Failed to load: " + (e instanceof Error ? e.message : String(e)));
+        }
+      }
+
+      function openModal(agent) {
+        const advAcc = document.getElementById("agents-advanced-accordion");
+        const chatAcc = document.getElementById("agents-chat-accordion");
+        const chatIn = document.getElementById("agents-chat-input");
+        const chatOut = document.getElementById("agents-chat-response");
+        const chatErr = document.getElementById("agents-chat-error");
+        const chatExtNote = document.getElementById("agents-chat-external-note");
+        const chatBtn = document.getElementById("btn-agents-chat-send");
+
+        document.getElementById("agents-modal-title").textContent = agent ? "Edit agent" : "New agent";
+        document.getElementById("agents-form-id").value = agent ? String(agent.id) : "";
+        document.getElementById("agents-indicator").value = agent ? agent.indicator : "";
+        document.getElementById("agents-indicator").disabled = !!agent;
+        document.getElementById("agents-description").value = agent ? agent.description || "" : "";
+        document.getElementById("agents-type").value = agent ? agent.agent_type : "agent";
+        document.getElementById("agents-llm-id").value = agent && agent.llm_id != null ? String(agent.llm_id) : "";
+        document.getElementById("agents-prompt").value = agent ? agent.agent_prompt || "" : "";
+        document.getElementById("agents-temperature").value =
+          agent && agent.temperature != null ? String(agent.temperature) : "";
+        document.getElementById("agents-enabled").checked = agent ? !!agent.enabled : true;
+        document.getElementById("agents-tool-ids").value = agent && Array.isArray(agent.tool_ids) && agent.tool_ids.length
+          ? JSON.stringify(agent.tool_ids)
+          : "";
+        document.getElementById("agents-knowledge-ids").value =
+          agent && Array.isArray(agent.knowledge_ids) && agent.knowledge_ids.length
+            ? JSON.stringify(agent.knowledge_ids)
+            : "";
+        document.getElementById("agents-roles").value = agent && Array.isArray(agent.roles) && agent.roles.length
+          ? JSON.stringify(agent.roles)
+          : "";
+        document.getElementById("agents-extra").value =
+          agent && agent.extra && typeof agent.extra === "object" ? JSON.stringify(agent.extra, null, 2) : "{}";
+        document.getElementById("agents-avatar-file").value = "";
+        const prev = document.getElementById("agents-avatar-preview");
+        const clr = document.getElementById("agents-avatar-clear");
+        if (agent && agent.avatar_url) {
+          prev.src = `${API_ROOT || ""}${agent.avatar_url}?t=${Date.now()}`;
+          prev.hidden = false;
+          clr.hidden = false;
+        } else {
+          prev.removeAttribute("src");
+          prev.hidden = true;
+          clr.hidden = true;
+        }
+
+        if (advAcc) advAcc.open = false;
+        if (chatAcc) {
+          if (!agent) {
+            chatAcc.hidden = true;
+          } else {
+            chatAcc.hidden = false;
+            if (chatIn) chatIn.value = "";
+            if (chatOut) chatOut.textContent = "—";
+            if (chatErr) {
+              chatErr.hidden = true;
+              chatErr.textContent = "";
+            }
+            const isExternal = agent.agent_type === "external_agent";
+            if (chatExtNote) chatExtNote.hidden = !isExternal;
+            if (chatBtn) chatBtn.disabled = isExternal;
+          }
+        }
+
+        window.dispatchEvent(
+          new CustomEvent("sofia-agent-modal-agent-id", {
+            detail: { agentId: agent ? agent.id : null },
+          }),
+        );
+        modal.showModal();
+      }
+
+      async function sendAgentChat() {
+        const indicator = document.getElementById("agents-indicator").value.trim();
+        const text = document.getElementById("agents-chat-input").value.trim();
+        const btn = document.getElementById("btn-agents-chat-send");
+        const out = document.getElementById("agents-chat-response");
+        const errP = document.getElementById("agents-chat-error");
+        const typeSel = document.getElementById("agents-type");
+
+        if (errP) {
+          errP.hidden = true;
+          errP.textContent = "";
+        }
+        if (!indicator || !text) {
+          if (errP) {
+            errP.hidden = false;
+            errP.textContent = "Indicator and message are required.";
+          }
+          return;
+        }
+        if (typeSel && typeSel.value === "external_agent") {
+          if (errP) {
+            errP.hidden = false;
+            errP.textContent = "external_agent is not executed in SofIA Light.";
+          }
+          return;
+        }
+        const enabled = document.getElementById("agents-enabled").checked;
+        if (!enabled) {
+          if (errP) {
+            errP.hidden = false;
+            errP.textContent = "Enable the agent to get a response.";
+          }
+          return;
+        }
+
+        if (btn) btn.disabled = true;
+        if (out) out.textContent = "…";
+        try {
+          const res = await fetch(RAW_CHAT_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({
+              model: "agent:" + indicator,
+              messages: [{ role: "user", content: text }],
+              stream: false,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const d = data.detail;
+            let msg;
+            if (typeof d === "string") msg = d;
+            else if (Array.isArray(d))
+              msg = d
+                .map(function (x) {
+                  return x.msg || x.message || "";
+                })
+                .filter(Boolean)
+                .join(". ");
+            else msg = JSON.stringify(d != null ? d : res.statusText);
+            if (errP) {
+              errP.hidden = false;
+              errP.textContent = msg;
+            }
+            if (out) out.textContent = "—";
+            return;
+          }
+          const content =
+            data.choices &&
+            data.choices[0] &&
+            data.choices[0].message &&
+            data.choices[0].message.content;
+          if (out) {
+            out.textContent =
+              content != null ? String(content) : JSON.stringify(data, null, 2);
+          }
+        } catch (e) {
+          if (errP) {
+            errP.hidden = false;
+            errP.textContent = e instanceof Error ? e.message : String(e);
+          }
+          if (out) out.textContent = "—";
+        } finally {
+          if (btn) btn.disabled = Boolean(typeSel && typeSel.value === "external_agent");
+        }
+      }
+
+      const agentsTableRoot = document.getElementById("agents-table-wrap");
+      if (agentsTableRoot && !agentsTableRoot.dataset.sofiaAgentsUiBound) {
+        agentsTableRoot.dataset.sofiaAgentsUiBound = "1";
+
+        const btnReload = document.getElementById("btn-agents-reload");
+        if (btnReload) btnReload.addEventListener("click", () => void load());
+
+        document.getElementById("btn-new-agent").addEventListener("click", () => openModal(null));
+
+        if (agentsFilterSearch) agentsFilterSearch.addEventListener("input", () => renderAgentsTableFromCache());
+        if (agentsFilterType) agentsFilterType.addEventListener("change", () => renderAgentsTableFromCache());
+        if (agentsFilterLlm) agentsFilterLlm.addEventListener("change", () => renderAgentsTableFromCache());
+        if (agentsFilterStatus) agentsFilterStatus.addEventListener("change", () => renderAgentsTableFromCache());
+        if (agentsFilterClear) agentsFilterClear.addEventListener("click", () => clearAgentFilters());
+
+        if (agentsSelectAllVisible) {
+          agentsSelectAllVisible.addEventListener("change", () => {
+            const filtered = getFilteredAgents();
+            const checked = Boolean(agentsSelectAllVisible.checked);
+            for (const row of filtered) {
+              if (checked) selectedAgentIds.add(row.id);
+              else selectedAgentIds.delete(row.id);
+            }
+            renderAgentsTableFromCache();
+          });
+        }
+
+        tbody.addEventListener("change", (e) => {
+          const target = e.target;
+          if (!target || !target.classList || !target.classList.contains("agents-row-select")) return;
+          const idRaw = target.getAttribute("data-select-id");
+          const id = idRaw ? parseInt(idRaw, 10) : NaN;
+          if (!Number.isFinite(id)) return;
+          if (target.checked) selectedAgentIds.add(id);
+          else selectedAgentIds.delete(id);
+          syncBulkAgentsUi(getFilteredAgents());
+        });
+
+        tbody.addEventListener("click", async (e) => {
+          const btn = e.target && e.target.closest && e.target.closest("button");
+          if (!btn) return;
+          const editId = btn.getAttribute("data-edit");
+          const deleteId = btn.getAttribute("data-delete");
+          const toggleId = btn.getAttribute("data-toggle");
+          if (toggleId) {
+            const id = parseInt(toggleId, 10);
+            const row = agentsCache.find((r) => r.id === id);
+            if (!row) return;
+            const wantEnabled = !row.enabled;
+            if (row.enabled && !wantEnabled) {
+              const sc = window.sofiaConfirm;
+              if (!sc) return;
+              const ok = await sc({
+                title: "Disable agent",
+                message: `Disable “${row.indicator}”? Inactive agents are not offered in model lists.`,
+                confirmText: "Disable",
+                danger: false,
+              });
+              if (!ok) return;
+            }
+            clearError();
+            try {
+              await patchAgentEnabled(id, wantEnabled);
+              await load();
+            } catch (err) {
+              showError(err instanceof Error ? err.message : String(err));
+            }
+            return;
+          }
+          if (editId) {
+            const id = Number(editId);
+            try {
+              clearError();
+              const row = await fetch(`${API}/agents/${id}`, fetchOpts).then(handleRes);
+              openModal(row);
+            } catch (err) {
+              showError(err instanceof Error ? err.message : String(err));
+            }
+          }
+          if (deleteId) {
+            pendingDeleteId = Number(deleteId);
+            const delModalEl = document.getElementById("agents-delete-modal");
+            if (document.getElementById("agents-delete-name"))
+              document.getElementById("agents-delete-name").textContent = btn.getAttribute("data-name") || "";
+            if (delModalEl) delModalEl.showModal();
+          }
+        });
+
+        if (agentsBulkEnable) {
+          agentsBulkEnable.addEventListener("click", async () => {
+            const ids = [...selectedAgentIds];
+            if (!ids.length) return;
+            const toEnable = ids.filter((i) => {
+              const r = agentsCache.find((a) => a.id === i);
+              return r && !r.enabled;
+            });
+            if (!toEnable.length) return;
+            clearError();
+            for (const id of toEnable) {
+              try {
+                await patchAgentEnabled(id, true);
+              } catch (e) {
+                showError(e instanceof Error ? e.message : String(e));
+                break;
+              }
+            }
+            selectedAgentIds = new Set();
+            await load();
+          });
+        }
+        if (agentsBulkDisable) {
+          agentsBulkDisable.addEventListener("click", async () => {
+            const ids = [...selectedAgentIds];
+            if (!ids.length) return;
+            const sc = window.sofiaConfirm;
+            if (!sc) return;
+            const ok = await sc({
+              title: "Disable agents",
+              message: `Disable ${ids.length} selected agent(s)?`,
+              confirmText: "Disable",
+              danger: false,
+            });
+            if (!ok) return;
+            clearError();
+            for (const id of ids) {
+              const r = agentsCache.find((a) => a.id === id);
+              if (!r || !r.enabled) continue;
+              try {
+                await patchAgentEnabled(id, false);
+              } catch (e) {
+                showError(e instanceof Error ? e.message : String(e));
+                break;
+              }
+            }
+            selectedAgentIds = new Set();
+            await load();
+          });
+        }
+        if (agentsBulkDelete) {
+          agentsBulkDelete.addEventListener("click", async () => {
+            const ids = [...selectedAgentIds];
+            if (!ids.length) return;
+            const sc = window.sofiaConfirm;
+            if (!sc) return;
+            const ok = await sc({
+              title: "Delete agents",
+              message: `Delete ${ids.length} selected agent(s)? This cannot be undone.`,
+              confirmText: "Delete",
+              danger: true,
+            });
+            if (!ok) return;
+            clearError();
+            const failed = [];
+            for (const id of ids) {
+              try {
+                await deleteAgent(id);
+              } catch (e) {
+                failed.push(id);
+              }
+            }
+            selectedAgentIds = new Set();
+            await load();
+            if (failed.length) {
+              setActionStatus(`Some deletes failed (${failed.length}).`, true);
+            }
+          });
+        }
+      }
+
+      const agentsImportFile = document.getElementById("agents-import-sofia-file");
+      const agentsImportBtn = document.getElementById("btn-agents-import-sofia");
+      const agentsImportStatus = document.getElementById("agents-import-status");
+      function setAgentsImportStatus(msg, isError) {
+        if (!agentsImportStatus) return;
+        if (!msg) {
+          agentsImportStatus.hidden = true;
+          agentsImportStatus.textContent = "";
+          return;
+        }
+        agentsImportStatus.textContent = msg;
+        agentsImportStatus.hidden = false;
+        agentsImportStatus.className =
+          "text-sm m-0 max-w-3xl leading-relaxed " + (isError ? "text-red-600" : "text-gm-steel");
+      }
+      if (agentsImportBtn && agentsImportFile) {
+        agentsImportBtn.addEventListener("click", () => agentsImportFile.click());
+        agentsImportFile.addEventListener("change", () => {
+          const f = agentsImportFile.files && agentsImportFile.files[0];
+          agentsImportFile.value = "";
+          if (!f) return;
+          void (async () => {
+            clearError();
+            setAgentsImportStatus("Importing…", false);
+            try {
+              const text = await f.text();
+              const json = JSON.parse(text);
+              const res = await fetch(`${API}/agents/import-sofia`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify(json),
+              });
+              const body = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                const d = body.detail;
+                throw new Error(typeof d === "string" ? d : JSON.stringify(d));
+              }
+              const dup = Array.isArray(body.skipped_duplicate_indicators)
+                ? body.skipped_duplicate_indicators.length
+                : 0;
+              const fail = Array.isArray(body.failed) ? body.failed.length : 0;
+              let msg = `Imported ${body.created ?? 0} agent(s).`;
+              if (dup) msg += ` ${dup} skipped (indicator already exists).`;
+              if (fail) msg += ` ${fail} failed.`;
+              if (fail && Array.isArray(body.failed)) msg += " " + body.failed.slice(0, 5).join("; ");
+              setAgentsImportStatus(msg, false);
+              await load();
+            } catch (err) {
+              const m = err instanceof Error ? err.message : String(err);
+              setAgentsImportStatus(m, true);
+              showError(m);
+            }
+          })();
+        });
+      }
+
+      const btnAgentChat = document.getElementById("btn-agents-chat-send");
+      if (btnAgentChat) btnAgentChat.addEventListener("click", () => void sendAgentChat());
+
+      document.getElementById("agents-type").addEventListener("change", function () {
+        const chatAcc = document.getElementById("agents-chat-accordion");
+        if (!chatAcc || chatAcc.hidden) return;
+        const isExternal = this.value === "external_agent";
+        const note = document.getElementById("agents-chat-external-note");
+        const btn = document.getElementById("btn-agents-chat-send");
+        if (note) note.hidden = !isExternal;
+        if (btn) btn.disabled = isExternal;
+      });
+
+      document.getElementById("agents-btn-cancel").addEventListener("click", () => modal.close());
+
+      document.getElementById("agents-delete-cancel").addEventListener("click", () => delModal.close());
+
+      document.getElementById("agents-delete-confirm").addEventListener("click", async () => {
+        if (pendingDeleteId == null) return;
+        try {
+          await deleteAgent(pendingDeleteId);
+          delModal.close();
+          await load();
+        } catch (e) {
+          showError(e instanceof Error ? e.message : String(e));
+        }
+      });
+
+      document.getElementById("agents-avatar-clear").addEventListener("click", async () => {
+        const id = document.getElementById("agents-form-id").value;
+        if (!id) return;
+        try {
+          await fetch(`${API}/agents/${id}/avatar`, { method: "DELETE", credentials: "include" }).then(handleRes);
+          document.getElementById("agents-avatar-preview").hidden = true;
+          document.getElementById("agents-avatar-clear").hidden = true;
+        } catch (e) {
+          showError(e instanceof Error ? e.message : String(e));
+        }
+      });
+
+      document.getElementById("agents-form").addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        clearError();
+        let tool_ids;
+        let knowledge_ids;
+        let roles;
+        let extra;
+        try {
+          tool_ids = parseJsonArrayInput(document.getElementById("agents-tool-ids").value, []);
+          const kRaw = document.getElementById("agents-knowledge-ids").value.trim();
+          if (kRaw) {
+            const parsed = JSON.parse(kRaw);
+            if (!Array.isArray(parsed)) throw new Error("knowledge_ids must be a JSON array of integers");
+            knowledge_ids = parsed.map((x) => parseInt(String(x), 10)).filter((n) => !Number.isNaN(n));
+          } else {
+            knowledge_ids = [];
+          }
+          roles = parseJsonArrayInput(document.getElementById("agents-roles").value, ["admin"]);
+          const exRaw = document.getElementById("agents-extra").value.trim();
+          extra = exRaw ? JSON.parse(exRaw) : null;
+          if (extra !== null && (typeof extra !== "object" || Array.isArray(extra))) throw new Error("extra must be a JSON object");
+        } catch (e) {
+          showError(e instanceof Error ? e.message : String(e));
+          return;
+        }
+        const llmSel = document.getElementById("agents-llm-id").value.trim();
+        const llm_id = llmSel === "" ? null : Number(llmSel);
+        const tempRaw = document.getElementById("agents-temperature").value.trim();
+        const body = {
+          indicator: document.getElementById("agents-indicator").value.trim(),
+          description: document.getElementById("agents-description").value.trim(),
+          agent_type: document.getElementById("agents-type").value,
+          llm_id: Number.isFinite(llm_id) ? llm_id : null,
+          agent_prompt: document.getElementById("agents-prompt").value.trim() || null,
+          tool_ids,
+          knowledge_ids,
+          roles,
+          temperature: tempRaw === "" ? null : Number(tempRaw),
+          enabled: document.getElementById("agents-enabled").checked,
+          extra,
+        };
+        const id = document.getElementById("agents-form-id").value;
+        try {
+          let saved;
+          if (id) {
+            const { indicator: _i, ...putBody } = body;
+            saved = await updateAgent(Number(id), putBody);
+          } else {
+            saved = await createAgent(body);
+          }
+          const fileInput = document.getElementById("agents-avatar-file");
+          if (fileInput.files && fileInput.files[0]) {
+            const fd = new FormData();
+            fd.append("file", fileInput.files[0]);
+            await fetch(`${API}/agents/${saved.id}/avatar`, { method: "POST", credentials: "include", body: fd }).then(
+              handleRes,
+            );
+          }
+          modal.close();
+          await load();
+        } catch (e) {
+          showError(e instanceof Error ? e.message : String(e));
+        }
+      });
+
+      void (async () => {
+        await load();
+        const editParam = new URLSearchParams(window.location.search).get("edit");
+        if (!editParam) return;
+        const id = parseInt(editParam, 10);
+        if (!Number.isFinite(id)) return;
+        try {
+          clearError();
+          const row = await fetch(`${API}/agents/${id}`, fetchOpts).then(handleRes);
+          openModal(row);
+          history.replaceState(null, "", window.location.pathname);
+        } catch (e) {
+          showError(e instanceof Error ? e.message : String(e));
+        }
+      })();
+    }
+
+    document.addEventListener("astro:page-load", initAgentsPage);
+    initAgentsPage();
+  </script>
+
+  <style is:global>
+    /*
+      Centrado respecto al viewport (no al flujo del <main>).
+      Sin esto, algunos navegadores dejan el <dialog> desplazado respecto al centro de la pantalla.
+    */
+    .agents-dialog[open] {
+      position: fixed;
+      inset: 0;
+      margin: auto;
+      width: fit-content;
+      max-width: min(94vw, 64rem);
+      height: fit-content;
+      max-height: min(88vh, 100dvh - 2rem);
+      overflow: hidden;
+    }
+    .agents-dialog--narrow[open] {
+      max-width: min(90vw, 32rem);
+    }
+    #agents-modal.agents-dialog[open] > .agents-modal-body {
+      max-height: min(84vh, calc(100dvh - 3.5rem));
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+    .agents-dialog[open]::backdrop {
+      background: rgb(0 0 0 / 0.6);
+    }
+    .llm-row-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      min-width: 2.25rem;
+      min-height: 2.25rem;
+      padding: 0.375rem;
+      line-height: 1;
+    }
+    .llm-row-icon-btn svg {
+      display: block;
+    }
+    .llm-row-icon-btn:focus-visible {
+      outline: 2px solid var(--ring, #0ea5e9);
+      outline-offset: 1px;
+    }
+  </style>
+</BaseLayout>

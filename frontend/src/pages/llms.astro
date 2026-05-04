@@ -1,0 +1,1559 @@
+---
+import BaseLayout from "@layouts/BaseLayout.astro";
+import LlmAgentsTopologyIsland from "@components/topology/LlmAgentsTopologyIsland";
+---
+<BaseLayout title="LLMs">
+  <div class="flex flex-col gap-6 max-w-7xl mx-auto">
+    <header class="flex flex-wrap justify-between items-center gap-4">
+      <div>
+        <h1 class="text-2xl font-semibold text-gm-ocean tracking-tight m-0">LLMs</h1>
+        <p class="text-sm text-gm-steel m-0 mt-1">
+          Configure models for <code class="rounded bg-gm-ghost px-1.5 py-0.5 text-xs">/raw/v1/chat/completions</code> — <code class="text-xs">model</code> matches <strong>name</strong>.
+          Providers match the SofIA Admin catalog (OpenAI-compatible endpoint at <code class="text-gm-steel">base_url</code> unless noted in Advanced).
+          <span class="block mt-1 text-xs text-gm-steel">
+            <strong class="text-gm-steel">Import from SofIA</strong> accepts the JSON export from full SofIA Admin (<code class="text-gm-steel">models</code> array). Types <code class="text-gm-steel">llm</code> and <code class="text-gm-steel">embeddings</code> are imported; <code class="text-gm-steel">stt</code> is skipped. Existing names are not overwritten.
+          </span>
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <input
+          type="file"
+          id="llm-import-sofia-file"
+          accept="application/json,.json"
+          class="sr-only"
+          aria-hidden="true"
+        />
+        <button type="button" id="btn-import-sofia" class="btn-secondary btn-sm">
+          Import from SofIA
+        </button>
+        <button type="button" id="btn-new" class="btn-primary">New LLM</button>
+      </div>
+    </header>
+
+    <p id="llm-import-status" class="text-sm text-gm-steel m-0 max-w-3xl leading-relaxed" hidden role="status"></p>
+    <p id="llm-action-status" class="text-sm text-gm-steel m-0 max-w-3xl leading-relaxed" hidden role="status"></p>
+
+    <div id="error" class="alert-error" role="alert" hidden></div>
+    <div id="loading" class="text-gm-steel text-sm">Loading...</div>
+
+    <section
+      id="llm-filters"
+      class="rounded-xl border border-gm-border bg-gm-ghost px-4 py-4"
+      aria-label="Filter LLM list"
+      hidden
+    >
+      <div class="flex flex-wrap items-end gap-3">
+        <div class="form-field m-0 min-w-[12rem] flex-1">
+          <label for="llm-filter-search" class="form-label">Name</label>
+          <input
+            type="search"
+            id="llm-filter-search"
+            class="form-input"
+            placeholder="Filter by name…"
+            autocomplete="off"
+            aria-label="Filter LLMs by name"
+          />
+        </div>
+        <div class="form-field m-0 w-full sm:w-44">
+          <label for="llm-filter-provider" class="form-label">Provider</label>
+          <select id="llm-filter-provider" class="form-input" aria-label="Filter by provider">
+            <option value="">All providers</option>
+          </select>
+        </div>
+        <div class="form-field m-0 w-full sm:w-36">
+          <label for="llm-filter-status" class="form-label">Status</label>
+          <select id="llm-filter-status" class="form-input" aria-label="Filter by status">
+            <option value="">All</option>
+            <option value="enabled">Active</option>
+            <option value="disabled">Inactive</option>
+          </select>
+        </div>
+        <div class="form-field m-0 w-full sm:w-44">
+          <label for="llm-filter-lite" class="form-label">LiteLLM</label>
+          <select id="llm-filter-lite" class="form-input" aria-label="Filter by LiteLLM management">
+            <option value="">All</option>
+            <option value="managed">Managed by Lite</option>
+            <option value="not_managed">Not managed</option>
+          </select>
+        </div>
+        <button type="button" id="llm-filter-clear" class="btn-secondary btn-sm mb-0.5 self-end">Clear filters</button>
+      </div>
+    </section>
+
+    <div
+      id="llm-bulk-actions"
+      class="rounded-xl border border-gm-border bg-gm-ghost px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+      aria-live="polite"
+      hidden
+    >
+      <p id="llm-bulk-count" class="text-sm text-gm-steel m-0">0 selected</p>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          id="llm-bulk-test"
+          class="btn-secondary btn-sm"
+          disabled
+          title="Test connection for selected LLMs"
+        >
+          Test selected
+        </button>
+        <button type="button" id="llm-bulk-disable" class="btn-secondary btn-sm">Disable selected</button>
+        <button type="button" id="llm-bulk-delete" class="btn-danger btn-sm">Delete selected</button>
+      </div>
+    </div>
+
+    <div class="rounded-xl border border-gm-border bg-white overflow-hidden" id="table-wrap" hidden>
+      <table class="w-full border-collapse" id="table">
+        <thead>
+          <tr class="border-b border-gm-border">
+            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost w-12">
+              <input type="checkbox" id="llm-select-all-visible" aria-label="Select all visible LLMs" />
+            </th>
+            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Status</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Name</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Provider</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Model</th>
+            <th
+              class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost whitespace-nowrap min-w-[9rem]"
+            >
+              Last updated
+            </th>
+            <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost min-w-[12rem] whitespace-nowrap">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tbody" class="divide-y divide-gm-border"></tbody>
+      </table>
+    </div>
+
+    <p id="empty" class="text-gm-steel text-sm" hidden>No LLMs yet. Create one to use chat completions.</p>
+  </div>
+
+  <dialog id="modal" class="rounded-xl border border-gm-border bg-gm-ghost p-0 max-w-5xl w-[94vw] shadow-xl backdrop:bg-black/60">
+    <div class="card-body max-h-[85vh] overflow-y-auto">
+      <h2 id="modal-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-4">New LLM</h2>
+      <form id="form" class="flex flex-col gap-4">
+        <input type="hidden" id="form-id" />
+        <div class="rounded-xl border border-gm-border bg-gm-ghost p-2 -mt-1">
+          <p class="text-xs font-medium text-gm-steel m-0 mb-1">Agents using this LLM</p>
+          <LlmAgentsTopologyIsland client:load />
+        </div>
+        <div class="form-field">
+          <label for="name" class="form-label">Name *</label>
+          <input type="text" id="name" required placeholder="my-gpt" class="form-input" />
+          <p class="text-xs text-gm-steel mt-1 m-0">Logical id sent as <code>model</code> in raw chat.</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="form-field m-0">
+            <label for="provider" class="form-label">Provider *</label>
+            <select id="provider" required class="form-input"></select>
+            <p id="provider-hint" class="text-xs text-gm-steel mt-1 m-0 hidden" role="note"></p>
+          </div>
+          <div class="form-field m-0">
+            <label for="model_name" class="form-label">Model (provider id) *</label>
+            <input type="text" id="model_name" required placeholder="gpt-4o-mini" class="form-input" />
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="base_url" class="form-label">Base URL</label>
+          <input type="text" id="base_url" placeholder="https://api.openai.com/v1 (optional)" class="form-input" />
+        </div>
+        <div class="form-field">
+          <label for="api_key" class="form-label">API key</label>
+          <input type="password" id="api_key" autocomplete="off" class="form-input" placeholder="sk-…" />
+          <p id="api-key-hint" class="text-xs text-gm-steel mt-1 m-0 hidden">
+            Leave empty when saving to keep the existing key.
+          </p>
+        </div>
+        <div class="form-field flex items-center gap-2">
+          <input type="checkbox" id="enabled" class="form-input-checkbox" checked />
+          <label for="enabled" class="form-label m-0 cursor-pointer">Enabled</label>
+        </div>
+
+        <details
+          id="llm-advanced-accordion"
+          class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden llm-advanced-accordion"
+        >
+          <summary
+            class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-gm-teal/10 [&::-webkit-details-marker]:hidden"
+          >
+            <div class="min-w-0">
+              <span class="font-medium text-gm-ocean">Advanced settings</span>
+              <span class="block text-xs text-gm-steel mt-0.5">
+                Token limits, sampling temperature, and extra JSON — optional
+              </span>
+            </div>
+            <span class="accordion-chevron shrink-0 text-gm-steel select-none" aria-hidden="true">▼</span>
+          </summary>
+          <div class="border-t border-gm-border px-4 pb-4 space-y-5">
+            <div class="form-field m-0">
+              <label for="max_input_tokens" class="form-label">Max input tokens</label>
+              <input type="number" id="max_input_tokens" min="0" class="form-input" placeholder="optional" />
+              <p class="text-xs text-gm-steel mt-1 m-0">Upper bound for prompt size when the provider supports it.</p>
+            </div>
+            <div class="form-field m-0">
+              <label for="max_output_tokens" class="form-label">Max output tokens</label>
+              <input type="number" id="max_output_tokens" min="0" class="form-input" placeholder="optional" />
+              <p class="text-xs text-gm-steel mt-1 m-0">Cap on completion length.</p>
+            </div>
+            <div class="form-field m-0">
+              <label for="temperature" class="form-label">Temperature</label>
+              <input type="number" id="temperature" step="0.01" min="0" class="form-input" placeholder="optional" />
+              <p class="text-xs text-gm-steel mt-1 m-0">Sampling randomness (provider-specific typical range 0–2).</p>
+            </div>
+            <div class="form-field m-0">
+              <label for="extra" class="form-label">Extra (JSON)</label>
+              <textarea id="extra" rows="5" class="form-input font-mono text-xs" placeholder='{}'></textarea>
+              <p class="text-xs text-gm-steel mt-1 m-0">Additional provider-specific parameters as a JSON object.</p>
+            </div>
+          </div>
+        </details>
+
+        <!-- Edit only: minimal chat via /raw/v1/chat/completions -->
+        <details
+          id="llm-chat-accordion"
+          class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden llm-chat-accordion"
+          hidden
+        >
+          <summary
+            class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-gm-teal/10 [&::-webkit-details-marker]:hidden"
+          >
+            <div class="min-w-0">
+              <span class="font-medium text-gm-ocean">Chat with model</span>
+              <span class="block text-xs text-gm-steel mt-0.5">
+                Uses <code class="text-gm-steel">POST /raw/v1/chat/completions</code> — the <strong>Name</strong> field is the <code class="text-gm-steel">model</code> (it must exist in the DB; save first if you changed the name).
+              </span>
+            </div>
+            <span class="accordion-chevron shrink-0 text-gm-steel select-none" aria-hidden="true">▼</span>
+          </summary>
+          <div class="border-t border-gm-border px-4 pb-4">
+            <p class="text-xs text-gm-steel mb-3 m-0 leading-relaxed">
+              Uses the OpenAI-compatible client; point <code class="text-gm-steel">base_url</code> at your
+              vendor or gateway (Azure, Ollama <code class="text-gm-steel">/v1</code>, etc.).
+            </p>
+            <div class="form-field m-0">
+              <label for="llm-chat-input" class="form-label">Message</label>
+              <textarea
+                id="llm-chat-input"
+                rows="3"
+                class="form-input"
+                placeholder="Type a message for the model…"
+              ></textarea>
+            </div>
+            <div class="mt-2 flex justify-end">
+              <button type="button" id="btn-llm-chat-send" class="btn-secondary btn-sm">Send</button>
+            </div>
+            <p id="llm-chat-error" class="text-sm text-red-600 mt-2 hidden" role="alert"></p>
+            <div class="mt-3">
+              <div class="text-xs font-medium text-gm-steel mb-1">Response</div>
+              <pre
+                id="llm-chat-response"
+                class="m-0 p-3 rounded-lg bg-gm-ghost text-sm text-gm-ocean font-mono whitespace-pre-wrap break-words border border-gm-border min-h-[3rem]"
+              >—</pre>
+            </div>
+          </div>
+        </details>
+
+        <div
+          id="test-connection-result"
+          class="text-sm rounded-lg p-3 hidden border"
+          role="status"
+        ></div>
+        <div class="form-actions flex flex-wrap items-center gap-3">
+          <button type="button" id="btn-cancel" class="btn-secondary">Cancel</button>
+          <button type="button" id="btn-test-connection" class="btn-secondary">Test connection</button>
+          <button type="submit" class="btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog
+    id="llm-list-test-result-dialog"
+    class="rounded-xl border border-gm-border bg-gm-ghost p-0 max-w-2xl w-[90vw] shadow-xl backdrop:bg-black/60"
+    aria-labelledby="llm-list-test-result-title"
+    aria-describedby="llm-list-test-result-message"
+  >
+    <div class="card-body">
+      <h2 id="llm-list-test-result-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-2">
+        Connection test
+      </h2>
+      <p
+        id="llm-list-test-result-message"
+        class="text-sm m-0 mb-4 text-gm-ocean whitespace-pre-wrap"
+        role="status"
+      ></p>
+      <div class="form-actions">
+        <button type="button" id="llm-list-test-result-ok" class="btn-primary">OK</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="delete-modal" class="rounded-xl border border-gm-border bg-gm-ghost p-0 max-w-2xl w-[90vw] shadow-xl backdrop:bg-black/60">
+    <div class="card-body">
+      <h2 class="text-lg font-semibold text-gm-ocean mt-0 mb-2">Delete LLM</h2>
+      <p class="text-gm-ocean text-sm mb-4">Delete <strong id="delete-name" class="text-gm-ocean font-semibold"></strong>?</p>
+      <div class="form-actions">
+        <button type="button" id="btn-delete-cancel" class="btn-secondary">Cancel</button>
+        <button type="button" id="btn-delete-confirm" class="btn-danger">Delete</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    function initLlmsPage() {
+      if (!window.location.pathname.startsWith("/llms")) return;
+      const API_ROOT = window.__SOFIA_API_BASE__ || "";
+      const API = API_ROOT + "/api/v1";
+      /** Raw chat: not under /api/v1 */
+      const RAW_CHAT_URL = API_ROOT + "/raw/v1/chat/completions";
+      const fetchOpts = { credentials: "include" };
+
+      let providerCatalog = [];
+      /** Defaults globales desde Settings → LLM provider defaults (`GET /app-settings`). */
+      let appLlmProviderDefaults = {};
+      /** Lista completa tras último fetch (filtros en cliente). */
+      let llmItemsCache = [];
+      /** Selección activa (siempre acotada a filas visibles). */
+      let selectedLlmIds = new Set();
+
+      function escapeHtml(s) {
+        const div = document.createElement("div");
+        div.textContent = s;
+        return div.innerHTML;
+      }
+      function escapeAttr(s) {
+        return s.replace(/"/g, "&quot;");
+      }
+
+      function canonicalProviderForUi(p) {
+        const s = String(p || "").trim().toLowerCase();
+        if (s === "litellm") return "litellm_proxy";
+        return s;
+      }
+
+      function fillProviderSelect() {
+        const sel = document.getElementById("provider");
+        if (!sel || !providerCatalog.length) return;
+        sel.innerHTML = providerCatalog
+          .map(
+            (e) =>
+              `<option value="${escapeAttr(e.key)}">${escapeHtml(e.name)} (${escapeHtml(e.key)})</option>`
+          )
+          .join("");
+      }
+
+      function setProviderFieldHints() {
+        const sel = document.getElementById("provider");
+        const hint = document.getElementById("provider-hint");
+        if (!sel || !hint) return;
+        const key = sel.value;
+        const entry = providerCatalog.find((e) => e.key === key);
+        const parts = [];
+        if (entry && entry.note) parts.push(entry.note);
+        if (key === "azure") {
+          parts.push("Azure: set extra.api_version in Advanced (e.g. 2024-02-15-preview).");
+        }
+        if (key === "litellm_proxy") {
+          parts.push(
+            "LiteLLM: set base_url to the proxy; for manual rows add extra.real_provider unless synced from an instance."
+          );
+        }
+        if (key === "gemini") {
+          parts.push(
+            "Gemini: Base URL is optional. Knowledge embeddings use the Google OpenAI-compatible endpoint when it is empty."
+          );
+        }
+        if (parts.length) {
+          hint.textContent = parts.join(" ");
+          hint.hidden = false;
+        } else {
+          hint.textContent = "";
+          hint.hidden = true;
+        }
+      }
+
+      function applyGlobalProviderDefaultsToForm() {
+        const idInput = document.getElementById("form-id");
+        if (idInput && idInput.value) return;
+        const provSel = document.getElementById("provider");
+        if (!provSel) return;
+        const key = provSel.value;
+        const d = appLlmProviderDefaults[key];
+        if (!d || typeof d !== "object") return;
+        const bu = document.getElementById("base_url");
+        if (bu) bu.value = d.base_url != null ? String(d.base_url) : "";
+        const ak = document.getElementById("api_key");
+        if (ak) ak.value = d.api_key != null ? String(d.api_key) : "";
+        const ex = document.getElementById("extra");
+        if (ex) {
+          if (d.extra && typeof d.extra === "object" && Object.keys(d.extra).length) {
+            ex.value = JSON.stringify(d.extra, null, 2);
+          } else {
+            ex.value = "{}";
+          }
+        }
+      }
+
+      async function handleRes(res) {
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: res.statusText }));
+          throw new Error(typeof err.detail === "string" ? err.detail : JSON.stringify(err.detail));
+        }
+        if (res.status === 204) return undefined;
+        return res.json();
+      }
+
+      const listLLMs = () => fetch(`${API}/llm?skip=0&limit=100`, fetchOpts).then(handleRes);
+      const listLLMProviders = () =>
+        fetch(`${API}/llm/providers`, fetchOpts).then(handleRes);
+      const fetchAppSettingsForLlmDefaults = () =>
+        fetch(`${API}/app-settings`, fetchOpts).then(handleRes);
+      const getLLM = (id) => fetch(`${API}/llm/${id}`, fetchOpts).then(handleRes);
+      const createLLM = (data) =>
+        fetch(`${API}/llm`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(data),
+        }).then(handleRes);
+      const updateLLM = (id, data) =>
+        fetch(`${API}/llm/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(data),
+        }).then(handleRes);
+      const deleteLLM = (id) =>
+        fetch(`${API}/llm/${id}`, { method: "DELETE", credentials: "include" }).then(handleRes);
+
+      const tbody = document.getElementById("tbody");
+      const tableWrap = document.getElementById("table-wrap");
+      const loading = document.getElementById("loading");
+      const empty = document.getElementById("empty");
+      const llmFiltersEl = document.getElementById("llm-filters");
+      const llmFilterSearch = document.getElementById("llm-filter-search");
+      const llmFilterProvider = document.getElementById("llm-filter-provider");
+      const llmFilterStatus = document.getElementById("llm-filter-status");
+      const llmFilterLite = document.getElementById("llm-filter-lite");
+      const llmFilterClear = document.getElementById("llm-filter-clear");
+      const llmSelectAllVisible = document.getElementById("llm-select-all-visible");
+      const llmBulkActions = document.getElementById("llm-bulk-actions");
+      const llmBulkCount = document.getElementById("llm-bulk-count");
+      const llmBulkTestBtn = document.getElementById("llm-bulk-test");
+      const llmBulkDisableBtn = document.getElementById("llm-bulk-disable");
+      const llmBulkDeleteBtn = document.getElementById("llm-bulk-delete");
+      const llmActionStatus = document.getElementById("llm-action-status");
+      const errorEl = document.getElementById("error");
+      const modal = document.getElementById("modal");
+      const deleteModal = document.getElementById("delete-modal");
+      const form = document.getElementById("form");
+
+      modal.addEventListener("close", () => {
+        window.dispatchEvent(
+          new CustomEvent("sofia-llm-modal-llm-id", { detail: { llmId: null } }),
+        );
+      });
+
+      function showError(msg) {
+        errorEl.textContent = msg;
+        errorEl.hidden = false;
+      }
+      function clearError() {
+        errorEl.hidden = true;
+        errorEl.textContent = "";
+      }
+
+      function setActionStatus(msg, isError) {
+        if (!llmActionStatus) return;
+        if (!msg) {
+          llmActionStatus.hidden = true;
+          llmActionStatus.textContent = "";
+          return;
+        }
+        llmActionStatus.hidden = false;
+        llmActionStatus.textContent = msg;
+        llmActionStatus.className =
+          "text-sm m-0 max-w-3xl leading-relaxed " + (isError ? "text-red-600" : "text-gm-steel");
+      }
+
+      const llmListTestResultDialog = document.getElementById("llm-list-test-result-dialog");
+      const llmListTestResultTitle = document.getElementById("llm-list-test-result-title");
+      const llmListTestResultMessage = document.getElementById("llm-list-test-result-message");
+      const llmListTestResultOk = document.getElementById("llm-list-test-result-ok");
+
+      function showLlmListTestResultModal(opts) {
+        const o = opts || {};
+        if (!llmListTestResultDialog) return;
+        if (llmListTestResultTitle) {
+          llmListTestResultTitle.textContent = o.title != null ? String(o.title) : "Connection test";
+        }
+        if (llmListTestResultMessage) {
+          llmListTestResultMessage.textContent = o.message != null ? String(o.message) : "";
+          const isErr = Boolean(o.isError);
+          llmListTestResultMessage.className =
+            "text-sm m-0 mb-4 whitespace-pre-wrap " + (isErr ? "text-red-600" : "text-gm-ocean");
+        }
+        if (llmListTestResultOk) {
+          llmListTestResultOk.disabled = Boolean(o.okDisabled);
+        }
+        if (!llmListTestResultDialog.open) {
+          try {
+            llmListTestResultDialog.showModal();
+          } catch {
+            /* showModal not available */
+          }
+        }
+      }
+
+      function formatLlmUpdatedAt(iso) {
+        if (iso == null || iso === "") return "—";
+        try {
+          const d = new Date(String(iso));
+          if (Number.isNaN(d.getTime())) return "—";
+          return d.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
+        } catch {
+          return "—";
+        }
+      }
+
+      const LLM_ICONS = {
+        test: `<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>`,
+        edit: `<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>`,
+        duplicate: `<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><rect width="14" height="14" x="2" y="2" rx="2" ry="2"/></svg>`,
+        delete: `<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`,
+      };
+
+      function numOrNull(v) {
+        const t = v.trim();
+        if (t === "") return null;
+        const n = Number(t);
+        return Number.isFinite(n) ? n : null;
+      }
+
+      function uniqueDuplicateLlmName(baseName) {
+        const base = String(baseName || "").trim() || "llm";
+        const existing = new Set(llmItemsCache.map((r) => String(r.name)));
+        let candidate = `${base} (copy)`;
+        let n = 2;
+        while (existing.has(candidate)) {
+          candidate = `${base} (copy ${n})`;
+          n += 1;
+        }
+        return candidate;
+      }
+
+      /** Evita copiar metadatos de fila “gestionada por LiteLLM” a un LLM nuevo independiente. */
+      function extraForDuplicateLlm(ex) {
+        if (!ex || typeof ex !== "object" || Array.isArray(ex)) return ex;
+        const omit = new Set([
+          "litellm_instance_id",
+          "litellm_instance_name",
+          "litellm_owned_by",
+          "litellm_disabled_reason",
+        ]);
+        const out = {};
+        for (const [k, v] of Object.entries(ex)) {
+          if (omit.has(k)) continue;
+          out[k] = v;
+        }
+        return Object.keys(out).length ? out : null;
+      }
+
+      function llmRowHtml(row) {
+        const id = row.id;
+        const name = String(row.name);
+        const enabled = Boolean(row.enabled);
+        const statusCell = enabled
+          ? '<span class="text-emerald-300/90">Active</span>'
+          : '<span class="text-gm-steel">Inactive</span>';
+        const updatedLabel = formatLlmUpdatedAt(row.updated_at);
+        return `
+            <tr class="hover:bg-gm-teal/10 transition-colors" data-llm-id="${id}">
+              <td class="px-4 py-3 text-sm" data-label="">
+                <input
+                  type="checkbox"
+                  class="llm-row-select"
+                  data-select-id="${id}"
+                  aria-label="Select LLM ${escapeAttr(name)}"
+                  ${selectedLlmIds.has(id) ? "checked" : ""}
+                />
+              </td>
+              <td class="px-4 py-3 text-sm" data-label="Status">${statusCell}</td>
+              <td class="px-4 py-3 text-sm text-gm-ocean font-medium" data-label="Name">${escapeHtml(name)}</td>
+              <td class="px-4 py-3 text-sm text-gm-ocean" data-label="Provider">${escapeHtml(String(row.provider))}</td>
+              <td class="px-4 py-3 text-sm" data-label="Model"><code class="rounded bg-gm-ghost px-1.5 py-0.5 text-xs text-gm-ocean">${escapeHtml(String(row.model_name))}</code></td>
+              <td
+                class="px-4 py-3 text-sm text-gm-steel tabular-nums whitespace-nowrap min-w-[9rem]"
+                data-label="Last updated"
+              >
+                ${escapeHtml(updatedLabel)}
+              </td>
+              <td class="px-4 py-3 text-right align-middle whitespace-nowrap" data-label="Actions">
+                <div class="llm-row-actions inline-flex items-center justify-end flex-nowrap gap-0.5">
+                  <button type="button" class="llm-row-icon-btn btn-secondary" data-test="${id}" title="Test connection" aria-label="Test connection">
+                    ${LLM_ICONS.test}
+                  </button>
+                  <button type="button" class="llm-row-icon-btn btn-secondary" data-edit="${id}" title="Edit" aria-label="Edit">
+                    ${LLM_ICONS.edit}
+                  </button>
+                  <button type="button" class="llm-row-icon-btn btn-secondary" data-duplicate="${id}" title="Duplicate" aria-label="Duplicate">
+                    ${LLM_ICONS.duplicate}
+                  </button>
+                  <button type="button" class="llm-row-icon-btn btn-danger" data-delete="${id}" data-name="${escapeAttr(
+            name
+          )}" title="Delete" aria-label="Delete">
+                    ${LLM_ICONS.delete}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+      }
+
+      function fillLlmProviderFilterOptions() {
+        if (!llmFilterProvider) return;
+        const prev = llmFilterProvider.value;
+        const set = new Set();
+        for (const row of llmItemsCache) {
+          const p = row.provider != null ? String(row.provider).trim() : "";
+          if (p) set.add(p);
+        }
+        const sorted = [...set].sort((a, b) => a.localeCompare(b));
+        llmFilterProvider.innerHTML =
+          '<option value="">All providers</option>' +
+          sorted.map((p) => `<option value="${escapeAttr(p)}">${escapeHtml(p)}</option>`).join("");
+        if (prev && [...llmFilterProvider.options].some((o) => o.value === prev)) {
+          llmFilterProvider.value = prev;
+        }
+      }
+
+      function getFilteredLlmItems() {
+        const q = (llmFilterSearch && llmFilterSearch.value.trim().toLowerCase()) || "";
+        const prov = (llmFilterProvider && llmFilterProvider.value) || "";
+        const status = (llmFilterStatus && llmFilterStatus.value) || "";
+        const lite = (llmFilterLite && llmFilterLite.value) || "";
+        return llmItemsCache.filter((row) => {
+          if (q) {
+            const name = String(row.name || "").toLowerCase();
+            if (!name.includes(q)) return false;
+          }
+          if (prov && String(row.provider || "") !== prov) return false;
+          if (status === "enabled" && !row.enabled) return false;
+          if (status === "disabled" && row.enabled) return false;
+          const ex = row.extra && typeof row.extra === "object" ? row.extra : {};
+          const managed = ex.litellm_instance_id != null;
+          if (lite === "managed" && !managed) return false;
+          if (lite === "not_managed" && managed) return false;
+          return true;
+        });
+      }
+
+      function syncBulkActionsUi(filtered) {
+        const visibleIds = filtered.map((row) => row.id);
+        const visibleIdSet = new Set(visibleIds);
+        selectedLlmIds = new Set([...selectedLlmIds].filter((id) => visibleIdSet.has(id)));
+        const selectedVisibleCount = selectedLlmIds.size;
+        if (llmSelectAllVisible) {
+          llmSelectAllVisible.checked = visibleIds.length > 0 && selectedVisibleCount === visibleIds.length;
+          llmSelectAllVisible.indeterminate =
+            selectedVisibleCount > 0 && selectedVisibleCount < visibleIds.length;
+          llmSelectAllVisible.disabled = visibleIds.length === 0;
+        }
+        if (llmBulkActions) llmBulkActions.hidden = selectedVisibleCount === 0;
+        if (llmBulkCount) {
+          llmBulkCount.textContent = `${selectedVisibleCount} selected (visible)`;
+        }
+        if (llmBulkTestBtn) llmBulkTestBtn.disabled = selectedVisibleCount === 0;
+        if (llmBulkDisableBtn) llmBulkDisableBtn.disabled = selectedVisibleCount === 0;
+        if (llmBulkDeleteBtn) llmBulkDeleteBtn.disabled = selectedVisibleCount === 0;
+      }
+
+      /**
+       * @param {number[]} ids
+       */
+      async function runTestConnectionForIds(ids) {
+        if (!ids.length) return;
+        if (llmBulkTestBtn) llmBulkTestBtn.disabled = true;
+        const rowsById = new Map(llmItemsCache.map((row) => [row.id, row]));
+        let ok = 0;
+        /** @type {Array<{ name: string; err: string }>} */
+        const errors = [];
+        try {
+          for (let i = 0; i < ids.length; i += 1) {
+            const id = ids[i];
+            const row = rowsById.get(id);
+            const label = row ? String(row.name) : `#${id}`;
+            setActionStatus(`Testing ${i + 1}/${ids.length} (${label})…`, false);
+            try {
+              const res = await fetch(`${API}/llm/test-connection`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({ llm_id: id }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                const detail = data.detail;
+                throw new Error(
+                  typeof detail === "string" ? detail : JSON.stringify(detail != null ? detail : res.statusText),
+                );
+              }
+              if (data.success) ok += 1;
+              else errors.push({ name: label, err: data.error || "Connection failed" });
+            } catch (e) {
+              const msg = e instanceof Error ? e.message : String(e);
+              errors.push({ name: label, err: msg });
+            }
+          }
+          if (errors.length === 0) {
+            setActionStatus(
+              ok === 1 ? "Connection OK — the model responded." : `All ${ok} connection test(s) succeeded.`,
+              false,
+            );
+          } else {
+            const head = errors
+              .slice(0, 2)
+              .map((e) => `${e.name}: ${e.err}`)
+              .join(" — ");
+            const more = errors.length > 2 ? ` (+${errors.length - 2} more)` : "";
+            setActionStatus(`${ok} ok, ${errors.length} failed. ${head}${more}`, true);
+            showError(`${errors.length} connection test(s) failed.`);
+          }
+        } finally {
+          syncBulkActionsUi(getFilteredLlmItems());
+        }
+      }
+
+      function payloadForDisable(row) {
+        return {
+          name: row.name,
+          provider: row.provider,
+          model_name: row.model_name,
+          base_url: row.base_url ?? null,
+          enabled: false,
+          max_input_tokens: row.max_input_tokens ?? null,
+          max_output_tokens: row.max_output_tokens ?? null,
+          temperature: row.temperature ?? null,
+          extra: row.extra && typeof row.extra === "object" ? row.extra : null,
+        };
+      }
+
+      function renderLlmTableFromCache() {
+        if (!tbody) return;
+        if (llmItemsCache.length === 0) {
+          selectedLlmIds = new Set();
+          if (llmFiltersEl) llmFiltersEl.hidden = true;
+          tableWrap.hidden = true;
+          empty.hidden = false;
+          tbody.innerHTML = "";
+          syncBulkActionsUi([]);
+          return;
+        }
+        if (llmFiltersEl) llmFiltersEl.hidden = false;
+        fillLlmProviderFilterOptions();
+        const filtered = getFilteredLlmItems();
+        tableWrap.hidden = false;
+        empty.hidden = true;
+        if (filtered.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-sm text-gm-steel">No LLMs match the current filters.</td></tr>`;
+          syncBulkActionsUi(filtered);
+          return;
+        }
+        tbody.innerHTML = filtered.map((row) => llmRowHtml(row)).join("");
+        syncBulkActionsUi(filtered);
+      }
+
+      function clearLlmFilters() {
+        if (llmFilterSearch) llmFilterSearch.value = "";
+        if (llmFilterProvider) llmFilterProvider.value = "";
+        if (llmFilterStatus) llmFilterStatus.value = "";
+        if (llmFilterLite) llmFilterLite.value = "";
+        renderLlmTableFromCache();
+      }
+
+      async function load() {
+        loading.hidden = false;
+        tableWrap.hidden = true;
+        empty.hidden = true;
+        clearError();
+        try {
+          const settled = await Promise.allSettled([
+            listLLMs(),
+            listLLMProviders(),
+            fetchAppSettingsForLlmDefaults(),
+          ]);
+          if (settled[0].status !== "fulfilled") {
+            throw settled[0].reason;
+          }
+          const items = settled[0].value;
+          if (settled[1].status === "fulfilled") {
+            const catalog = settled[1].value;
+            providerCatalog = Array.isArray(catalog) ? catalog : [];
+          } else {
+            providerCatalog = [];
+          }
+          if (settled[2].status === "fulfilled") {
+            const cfg = settled[2].value;
+            if (cfg && typeof cfg.llm_provider_defaults === "object" && cfg.llm_provider_defaults) {
+              appLlmProviderDefaults = cfg.llm_provider_defaults;
+            } else {
+              appLlmProviderDefaults = {};
+            }
+          } else {
+            appLlmProviderDefaults = {};
+          }
+          fillProviderSelect();
+          loading.hidden = true;
+          llmItemsCache = Array.isArray(items) ? items : [];
+          renderLlmTableFromCache();
+        } catch (e) {
+          loading.hidden = true;
+          showError("Failed to load: " + (e instanceof Error ? e.message : String(e)));
+        }
+      }
+
+      function openModal(edit, opts) {
+        const duplicate = Boolean(opts && opts.duplicate);
+        const title = document.getElementById("modal-title");
+        const idInput = document.getElementById("form-id");
+        const apiKeyHint = document.getElementById("api-key-hint");
+
+        clearTestResult();
+        const chatAcc = document.getElementById("llm-chat-accordion");
+        const chatIn = document.getElementById("llm-chat-input");
+        const chatOut = document.getElementById("llm-chat-response");
+        const chatErr = document.getElementById("llm-chat-error");
+        if (chatErr) {
+          chatErr.hidden = true;
+          chatErr.textContent = "";
+        }
+        const advAcc = document.getElementById("llm-advanced-accordion");
+
+        if (edit && duplicate) {
+          title.textContent = "Duplicate LLM";
+          idInput.value = "";
+          document.getElementById("name").value = uniqueDuplicateLlmName(edit.name);
+          fillProviderSelect();
+          const provSel = document.getElementById("provider");
+          const wantProv = canonicalProviderForUi(edit.provider);
+          if (provSel && [...provSel.options].some((o) => o.value === wantProv)) {
+            provSel.value = wantProv;
+          } else if (provSel && provSel.options.length) {
+            provSel.selectedIndex = 0;
+          }
+          setProviderFieldHints();
+          document.getElementById("model_name").value = String(edit.model_name);
+          document.getElementById("base_url").value = edit.base_url != null ? String(edit.base_url) : "";
+          document.getElementById("api_key").value =
+            edit.api_key != null && String(edit.api_key).trim() !== "" ? String(edit.api_key) : "";
+          document.getElementById("enabled").checked = Boolean(edit.enabled);
+          document.getElementById("max_input_tokens").value =
+            edit.max_input_tokens != null ? String(edit.max_input_tokens) : "";
+          document.getElementById("max_output_tokens").value =
+            edit.max_output_tokens != null ? String(edit.max_output_tokens) : "";
+          document.getElementById("temperature").value =
+            edit.temperature != null ? String(edit.temperature) : "";
+          const exDup = extraForDuplicateLlm(
+            edit.extra && typeof edit.extra === "object" ? edit.extra : null,
+          );
+          document.getElementById("extra").value =
+            exDup && typeof exDup === "object" ? JSON.stringify(exDup, null, 2) : "{}";
+          apiKeyHint.classList.add("hidden");
+          if (chatAcc) chatAcc.hidden = true;
+          if (chatIn) chatIn.value = "";
+          if (chatOut) chatOut.textContent = "—";
+          if (advAcc) advAcc.open = false;
+        } else if (edit) {
+          title.textContent = "Edit LLM";
+          idInput.value = String(edit.id);
+          document.getElementById("name").value = String(edit.name);
+          fillProviderSelect();
+          const provSel = document.getElementById("provider");
+          const wantProv = canonicalProviderForUi(edit.provider);
+          if (provSel && [...provSel.options].some((o) => o.value === wantProv)) {
+            provSel.value = wantProv;
+          } else if (provSel && provSel.options.length) {
+            provSel.selectedIndex = 0;
+          }
+          setProviderFieldHints();
+          document.getElementById("model_name").value = String(edit.model_name);
+          document.getElementById("base_url").value = edit.base_url != null ? String(edit.base_url) : "";
+          document.getElementById("api_key").value = "";
+          document.getElementById("enabled").checked = Boolean(edit.enabled);
+          document.getElementById("max_input_tokens").value =
+            edit.max_input_tokens != null ? String(edit.max_input_tokens) : "";
+          document.getElementById("max_output_tokens").value =
+            edit.max_output_tokens != null ? String(edit.max_output_tokens) : "";
+          document.getElementById("temperature").value =
+            edit.temperature != null ? String(edit.temperature) : "";
+          const ex = edit.extra;
+          document.getElementById("extra").value =
+            ex && typeof ex === "object" ? JSON.stringify(ex, null, 2) : "";
+          apiKeyHint.classList.remove("hidden");
+          if (chatAcc) chatAcc.hidden = false;
+          if (chatIn) chatIn.value = "";
+          if (chatOut) chatOut.textContent = "—";
+          if (advAcc) advAcc.open = false;
+        } else {
+          title.textContent = "New LLM";
+          idInput.value = "";
+          form.reset();
+          document.getElementById("enabled").checked = true;
+          document.getElementById("extra").value = "{}";
+          apiKeyHint.classList.add("hidden");
+          if (chatAcc) chatAcc.hidden = true;
+          if (advAcc) advAcc.open = false;
+          fillProviderSelect();
+          setProviderFieldHints();
+          applyGlobalProviderDefaultsToForm();
+        }
+        window.dispatchEvent(
+          new CustomEvent("sofia-llm-modal-llm-id", {
+            detail: { llmId: edit && !duplicate ? edit.id : null },
+          }),
+        );
+        modal.showModal();
+      }
+
+      function closeModal() {
+        modal.close();
+      }
+
+      function clearTestResult() {
+        const el = document.getElementById("test-connection-result");
+        if (!el) return;
+        el.hidden = true;
+        el.textContent = "";
+        el.className = "text-sm rounded-lg p-3 hidden border";
+      }
+
+      function setTestResult(ok, msg) {
+        const el = document.getElementById("test-connection-result");
+        if (!el) return;
+        el.hidden = false;
+        el.className =
+          "text-sm rounded-lg p-3 border " +
+          (ok
+            ? "bg-emerald-950/40 border-emerald-700/50 text-emerald-200"
+            : "bg-red-950/30 border-red-600/40 text-red-200");
+        el.textContent = msg;
+      }
+
+      function buildTestPayload() {
+        const provider = document.getElementById("provider").value;
+        const model_name = document.getElementById("model_name").value.trim();
+        const base_url = document.getElementById("base_url").value.trim();
+        const api_key = document.getElementById("api_key").value.trim();
+        const temperature = numOrNull(document.getElementById("temperature").value);
+        const idInput = document.getElementById("form-id");
+        const llmId = idInput.value ? parseInt(idInput.value, 10) : null;
+
+        if (!provider || !model_name) {
+          setTestResult(false, "Provider and model (provider id) are required.");
+          return null;
+        }
+        if (!api_key && !llmId) {
+          setTestResult(
+            false,
+            "Enter an API key, or use Test while editing an existing LLM (uses stored key)."
+          );
+          return null;
+        }
+        const body = { provider, model_name, base_url: base_url || null, temperature };
+        if (api_key) body.api_key = api_key;
+        if (llmId) body.llm_id = llmId;
+        return body;
+      }
+
+      async function runTestConnection() {
+        clearTestResult();
+        const body = buildTestPayload();
+        if (!body) return;
+        const btn = document.getElementById("btn-test-connection");
+        if (!btn) return;
+        btn.disabled = true;
+        const prev = btn.textContent;
+        btn.textContent = "Testing…";
+        try {
+          const res = await fetch(`${API}/llm/test-connection`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify(body),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const detail = data.detail;
+            setTestResult(
+              false,
+              typeof detail === "string"
+                ? detail
+                : JSON.stringify(detail != null ? detail : res.statusText)
+            );
+            return;
+          }
+          if (data.success) {
+            setTestResult(true, "Connection OK — the model responded.");
+          } else {
+            setTestResult(false, data.error || "Connection failed.");
+          }
+        } catch (e) {
+          setTestResult(false, e instanceof Error ? e.message : String(e));
+        } finally {
+          btn.disabled = false;
+          btn.textContent = prev || "Test connection";
+        }
+      }
+
+      function clearLlmChatError() {
+        const el = document.getElementById("llm-chat-error");
+        if (!el) return;
+        el.hidden = true;
+        el.textContent = "";
+      }
+
+      async function sendLlmChat() {
+        clearLlmChatError();
+        const acc = document.getElementById("llm-chat-accordion");
+        if (!acc || acc.hidden) return;
+        const model = document.getElementById("name").value.trim();
+        const text = document.getElementById("llm-chat-input").value.trim();
+        const btn = document.getElementById("btn-llm-chat-send");
+        const out = document.getElementById("llm-chat-response");
+        const errP = document.getElementById("llm-chat-error");
+
+        if (!model || !text) {
+          if (errP) {
+            errP.hidden = false;
+            errP.textContent = "Name and message are required.";
+          }
+          return;
+        }
+        const enabled = document.getElementById("enabled").checked;
+        if (!enabled) {
+          if (errP) {
+            errP.hidden = false;
+            errP.textContent = "This LLM is disabled; enable it to get a response.";
+          }
+          return;
+        }
+
+        if (btn) btn.disabled = true;
+        if (out) out.textContent = "…";
+        try {
+          const res = await fetch(RAW_CHAT_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({
+              model: model,
+              messages: [{ role: "user", content: text }],
+              stream: false,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const d = data.detail;
+            let msg;
+            if (typeof d === "string") msg = d;
+            else if (Array.isArray(d))
+              msg = d
+                .map(function (x) {
+                  return x.msg || x.message || "";
+                })
+                .filter(Boolean)
+                .join(". ");
+            else msg = JSON.stringify(d != null ? d : res.statusText);
+            if (errP) {
+              errP.hidden = false;
+              errP.textContent = msg;
+            }
+            if (out) out.textContent = "—";
+            return;
+          }
+          const content =
+            data.choices &&
+            data.choices[0] &&
+            data.choices[0].message &&
+            data.choices[0].message.content;
+          if (out) {
+            out.textContent =
+              content != null ? String(content) : JSON.stringify(data, null, 2);
+          }
+        } catch (e) {
+          if (errP) {
+            errP.hidden = false;
+            errP.textContent = e instanceof Error ? e.message : String(e);
+          }
+          if (out) out.textContent = "—";
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      }
+
+      function buildPayload(isEdit) {
+        const name = document.getElementById("name").value.trim();
+        const provider = document.getElementById("provider").value;
+        const model_name = document.getElementById("model_name").value.trim();
+        const base_url = document.getElementById("base_url").value.trim();
+        const api_key = document.getElementById("api_key").value.trim();
+        const enabled = document.getElementById("enabled").checked;
+        const max_input_tokens = numOrNull(document.getElementById("max_input_tokens").value);
+        const max_output_tokens = numOrNull(document.getElementById("max_output_tokens").value);
+        const temperature = numOrNull(document.getElementById("temperature").value);
+        const extraRaw = document.getElementById("extra").value.trim();
+        let extra = null;
+        if (extraRaw) {
+          try {
+            const parsed = JSON.parse(extraRaw);
+            if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+              extra = parsed;
+            } else {
+              showError("Extra must be a JSON object.");
+              return null;
+            }
+          } catch {
+            showError("Invalid JSON in Extra.");
+            return null;
+          }
+        }
+
+        const payload = {
+          name,
+          provider,
+          model_name,
+          base_url: base_url || null,
+          enabled,
+          max_input_tokens,
+          max_output_tokens,
+          temperature,
+          extra,
+        };
+        if (!isEdit || api_key) {
+          payload.api_key = api_key || null;
+        }
+        return payload;
+      }
+
+      const tableWrapRoot = document.getElementById("table-wrap");
+      if (tableWrapRoot && !tableWrapRoot.dataset.sofiaLlmsUiBound) {
+        tableWrapRoot.dataset.sofiaLlmsUiBound = "1";
+
+        document.getElementById("btn-new").addEventListener("click", () => openModal(null));
+
+        if (llmFilterSearch) llmFilterSearch.addEventListener("input", () => renderLlmTableFromCache());
+        if (llmFilterProvider) llmFilterProvider.addEventListener("change", () => renderLlmTableFromCache());
+        if (llmFilterStatus) llmFilterStatus.addEventListener("change", () => renderLlmTableFromCache());
+        if (llmFilterLite) llmFilterLite.addEventListener("change", () => renderLlmTableFromCache());
+        if (llmFilterClear) llmFilterClear.addEventListener("click", () => clearLlmFilters());
+        if (llmBulkTestBtn) {
+          llmBulkTestBtn.addEventListener("click", async () => {
+            const ids = [...selectedLlmIds];
+            if (!ids.length) return;
+            const sc = window.sofiaConfirm;
+            if (!sc) return;
+            const ok = await sc({
+              title: "Test connections",
+              message: `Test connection for ${ids.length} selected LLM(s)?`,
+              confirmText: "Test",
+              danger: false,
+            });
+            if (!ok) return;
+            clearError();
+            await runTestConnectionForIds(ids);
+          });
+        }
+        if (llmSelectAllVisible) {
+          llmSelectAllVisible.addEventListener("change", () => {
+            const filtered = getFilteredLlmItems();
+            const checked = Boolean(llmSelectAllVisible.checked);
+            for (const row of filtered) {
+              if (checked) selectedLlmIds.add(row.id);
+              else selectedLlmIds.delete(row.id);
+            }
+            renderLlmTableFromCache();
+          });
+        }
+
+        const importFile = document.getElementById("llm-import-sofia-file");
+        const importBtn = document.getElementById("btn-import-sofia");
+        const importStatus = document.getElementById("llm-import-status");
+        function setImportStatus(msg, isError) {
+          if (!importStatus) return;
+          if (!msg) {
+            importStatus.hidden = true;
+            importStatus.textContent = "";
+            return;
+          }
+          importStatus.textContent = msg;
+          importStatus.hidden = false;
+          importStatus.className =
+            "text-sm m-0 max-w-3xl leading-relaxed " + (isError ? "text-red-600" : "text-gm-steel");
+        }
+        if (importBtn && importFile) {
+          importBtn.addEventListener("click", () => importFile.click());
+          importFile.addEventListener("change", () => {
+            const f = importFile.files && importFile.files[0];
+            importFile.value = "";
+            if (!f) return;
+            void (async () => {
+              clearError();
+              setImportStatus("Importing…", false);
+              try {
+                const text = await f.text();
+                const json = JSON.parse(text);
+                const res = await fetch(`${API}/llm/import-sofia`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  credentials: "include",
+                  body: JSON.stringify(json),
+                });
+                const body = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                  const d = body.detail;
+                  throw new Error(typeof d === "string" ? d : JSON.stringify(d));
+                }
+                const r = body;
+                const dup = Array.isArray(r.skipped_duplicate_names) ? r.skipped_duplicate_names.length : 0;
+                const uns = Array.isArray(r.skipped_unsupported) ? r.skipped_unsupported.length : 0;
+                const fail = Array.isArray(r.failed) ? r.failed.length : 0;
+                let msg = `Imported ${r.created ?? 0} model(s).`;
+                if (dup) msg += ` ${dup} skipped (name already exists).`;
+                if (uns) msg += ` ${uns} skipped (unsupported type, e.g. STT).`;
+                if (fail) msg += ` ${fail} failed — see server logs or API response.`;
+                if (fail && Array.isArray(r.failed)) msg += " " + r.failed.slice(0, 3).join("; ");
+                setImportStatus(msg, false);
+                await load();
+              } catch (err) {
+                const m = err instanceof Error ? err.message : String(err);
+                setImportStatus(m, true);
+                showError(m);
+              }
+            })();
+          });
+        }
+        document.getElementById("btn-cancel").addEventListener("click", closeModal);
+        if (llmListTestResultOk && llmListTestResultDialog) {
+          llmListTestResultOk.addEventListener("click", () => {
+            if (llmListTestResultDialog.open) llmListTestResultDialog.close();
+          });
+        }
+        const btnTest = document.getElementById("btn-test-connection");
+        if (btnTest) btnTest.addEventListener("click", () => void runTestConnection());
+        const btnChat = document.getElementById("btn-llm-chat-send");
+        if (btnChat) btnChat.addEventListener("click", () => void sendLlmChat());
+
+        form.addEventListener("change", function (e) {
+          const t = e.target;
+          if (!t || t.id !== "provider") return;
+          setProviderFieldHints();
+          applyGlobalProviderDefaultsToForm();
+        });
+
+        form.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          clearError();
+          const idInput = document.getElementById("form-id");
+          const id = idInput.value ? parseInt(idInput.value, 10) : null;
+          const payload = buildPayload(Boolean(id));
+          if (!payload) return;
+          try {
+            if (id) {
+              await updateLLM(id, payload);
+            } else {
+              await createLLM(payload);
+            }
+            closeModal();
+            load();
+          } catch (err) {
+            showError(err instanceof Error ? err.message : String(err));
+          }
+        });
+
+        tbody.addEventListener("click", async (e) => {
+          const btn = e.target.closest && e.target.closest("button");
+          if (!btn) return;
+          const editId = btn.dataset.edit;
+          const duplicateId = btn.dataset.duplicate;
+          const deleteId = btn.dataset.delete;
+          const testId = btn.dataset.test;
+          const deleteName = btn.dataset.name;
+          if (testId) {
+            clearError();
+            showLlmListTestResultModal({
+              title: "Connection test",
+              message: "Testing connection…",
+              isError: false,
+              okDisabled: true,
+            });
+            try {
+              const res = await fetch(`${API}/llm/test-connection`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({ llm_id: parseInt(testId, 10) }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                const detail = data.detail;
+                throw new Error(
+                  typeof detail === "string" ? detail : JSON.stringify(detail != null ? detail : res.statusText),
+                );
+              }
+              if (data.success) {
+                showLlmListTestResultModal({
+                  title: "Connection successful",
+                  message: "The model responded as expected.",
+                  isError: false,
+                  okDisabled: false,
+                });
+              } else {
+                showLlmListTestResultModal({
+                  title: "Connection failed",
+                  message: data.error || "The model did not respond successfully.",
+                  isError: true,
+                  okDisabled: false,
+                });
+              }
+            } catch (err) {
+              const msg = err instanceof Error ? err.message : String(err);
+              showLlmListTestResultModal({
+                title: "Connection failed",
+                message: msg,
+                isError: true,
+                okDisabled: false,
+              });
+            }
+          }
+          if (editId) {
+            clearError();
+            try {
+              const row = await getLLM(parseInt(editId, 10));
+              openModal(row);
+            } catch (err) {
+              showError(err instanceof Error ? err.message : String(err));
+            }
+          }
+          if (duplicateId) {
+            clearError();
+            try {
+              const row = await getLLM(parseInt(duplicateId, 10));
+              openModal(row, { duplicate: true });
+            } catch (err) {
+              showError(err instanceof Error ? err.message : String(err));
+            }
+          }
+          if (deleteId) {
+            document.getElementById("delete-name").textContent = deleteName || "this LLM";
+            deleteModal.showModal();
+            deleteModal.dataset.deleteId = deleteId;
+          }
+        });
+
+        tbody.addEventListener("change", (e) => {
+          const target = e.target;
+          if (!target || !target.classList || !target.classList.contains("llm-row-select")) return;
+          const idRaw = target.getAttribute("data-select-id");
+          const id = idRaw ? parseInt(idRaw, 10) : NaN;
+          if (!Number.isFinite(id)) return;
+          if (target.checked) selectedLlmIds.add(id);
+          else selectedLlmIds.delete(id);
+          syncBulkActionsUi(getFilteredLlmItems());
+        });
+
+        if (llmBulkDisableBtn) {
+          llmBulkDisableBtn.addEventListener("click", async () => {
+            const ids = [...selectedLlmIds];
+            if (!ids.length) return;
+            const sc = window.sofiaConfirm;
+            if (!sc) return;
+            const ok = await sc({
+              title: "Disable LLMs",
+              message: `Disable ${ids.length} visible selected LLM(s)?`,
+              confirmText: "Disable",
+              danger: false,
+            });
+            if (!ok) return;
+            clearError();
+            const rowsById = new Map(llmItemsCache.map((row) => [row.id, row]));
+            const outcomes = await Promise.allSettled(
+              ids.map((id) => {
+                const row = rowsById.get(id);
+                if (!row) return Promise.resolve();
+                return updateLLM(id, payloadForDisable(row));
+              }),
+            );
+            const failed = outcomes.filter((o) => o.status === "rejected");
+            selectedLlmIds = new Set();
+            await load();
+            if (failed.length) {
+              showError(`Disabled ${ids.length - failed.length}/${ids.length}. ${failed.length} failed.`);
+            }
+          });
+        }
+
+        if (llmBulkDeleteBtn) {
+          llmBulkDeleteBtn.addEventListener("click", async () => {
+            const ids = [...selectedLlmIds];
+            if (!ids.length) return;
+            const sc = window.sofiaConfirm;
+            if (!sc) return;
+            const ok = await sc({
+              title: "Delete LLMs",
+              message: `Delete ${ids.length} visible selected LLM(s)? This action cannot be undone.`,
+              confirmText: "Delete",
+              danger: true,
+            });
+            if (!ok) return;
+            clearError();
+            const outcomes = await Promise.allSettled(ids.map((id) => deleteLLM(id)));
+            const failed = outcomes.filter((o) => o.status === "rejected");
+            selectedLlmIds = new Set();
+            await load();
+            if (failed.length) {
+              showError(`Deleted ${ids.length - failed.length}/${ids.length}. ${failed.length} failed.`);
+            }
+          });
+        }
+
+        document.getElementById("btn-delete-cancel").addEventListener("click", () => deleteModal.close());
+
+        document.getElementById("btn-delete-confirm").addEventListener("click", async () => {
+          const id = deleteModal.dataset.deleteId;
+          if (!id) return;
+          clearError();
+          try {
+            await deleteLLM(parseInt(id, 10));
+            deleteModal.close();
+            load();
+          } catch (err) {
+            showError(err instanceof Error ? err.message : String(err));
+          }
+        });
+
+        deleteModal.addEventListener("close", () => delete deleteModal.dataset.deleteId);
+      }
+
+      void (async () => {
+        await load();
+        const editParam = new URLSearchParams(window.location.search).get("edit");
+        if (!editParam) return;
+        const id = parseInt(editParam, 10);
+        if (!Number.isFinite(id)) return;
+        try {
+          clearError();
+          const row = await getLLM(id);
+          openModal(row);
+          history.replaceState(null, "", window.location.pathname);
+        } catch (e) {
+          showError(e instanceof Error ? e.message : String(e));
+        }
+      })();
+    }
+
+    if (!window.__SOFIA_LLMS_PAGE_LOAD_BOUND__) {
+      window.__SOFIA_LLMS_PAGE_LOAD_BOUND__ = true;
+      document.addEventListener("astro:page-load", function () {
+        if (window.location.pathname.startsWith("/llms")) initLlmsPage();
+      });
+    }
+    initLlmsPage();
+  </script>
+
+  <style is:global>
+    #modal[open] {
+      position: fixed;
+      inset: 0;
+      margin: auto;
+      width: min(94vw, 64rem);
+      height: fit-content;
+      max-height: calc(100vh - 2rem);
+    }
+    #llm-list-test-result-dialog[open] {
+      position: fixed;
+      inset: 0;
+      margin: auto;
+      width: min(90vw, 32rem);
+      height: fit-content;
+      max-height: calc(100vh - 2rem);
+    }
+    #delete-modal[open] {
+      position: fixed;
+      inset: 0;
+      margin: auto;
+      width: min(90vw, 40rem);
+      height: fit-content;
+      max-height: calc(100vh - 2rem);
+    }
+    .llm-chat-accordion .accordion-chevron {
+      display: inline-block;
+      transition: transform 0.2s ease;
+    }
+    .llm-chat-accordion[open] .accordion-chevron {
+      transform: rotate(180deg);
+    }
+
+    .llm-advanced-accordion .accordion-chevron {
+      display: inline-block;
+      transition: transform 0.2s ease;
+    }
+    .llm-advanced-accordion[open] .accordion-chevron {
+      transform: rotate(180deg);
+    }
+
+    .llm-row-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      min-width: 2.25rem;
+      min-height: 2.25rem;
+      padding: 0.375rem;
+      line-height: 1;
+    }
+    .llm-row-icon-btn svg {
+      display: block;
+    }
+    .llm-row-icon-btn:focus-visible {
+      outline: 2px solid var(--ring, #0ea5e9);
+      outline-offset: 1px;
+    }
+    @media (max-width: 1024px) {
+      #table-wrap table {
+        display: block;
+      }
+      #table-wrap thead {
+        display: none;
+      }
+      #table-wrap tr {
+        display: block;
+        margin-bottom: 1rem;
+        padding: 1rem;
+        border-radius: 0.75rem;
+        border: 1px solid var(--border);
+        background: var(--surface);
+      }
+      #table-wrap td {
+        display: flex;
+        justify-content: space-between;
+        padding: 0.5rem 0;
+        border: none;
+        gap: 0.5rem;
+      }
+      #table-wrap td::before {
+        content: attr(data-label);
+        font-weight: 600;
+        color: var(--text-muted);
+        flex-shrink: 0;
+      }
+      #table-wrap td:last-child {
+        justify-content: flex-end;
+        align-items: center;
+        flex-wrap: nowrap;
+      }
+      #table-wrap td:last-child::before {
+        display: none;
+      }
+    }
+  </style>
+</BaseLayout>

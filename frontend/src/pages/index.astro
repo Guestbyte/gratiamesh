@@ -1,0 +1,634 @@
+---
+import BaseLayout from "@layouts/BaseLayout.astro";
+import AgentStructureTopologyDemo from "@components/topology/AgentStructureTopologyDemo";
+import SofiaLightTopologyDemo from "@components/topology/SofiaLightTopologyDemo";
+---
+<BaseLayout title="Home">
+  <div class="home-dashboard">
+    <header class="home-hero">
+      <h1 data-sofia-brand-name>GratiaMesh</h1>
+      <p class="home-lead">
+        Control panel · Astro frontend and FastAPI backend in a single Docker image
+      </p>
+    </header>
+  </div>
+
+  <div class="home-topology-bleed">
+    <section class="home-topology" aria-labelledby="topology-demo-heading">
+      <div class="home-topology-head">
+        <h2 id="topology-demo-heading" class="home-topology-title">System map</h2>
+        <p class="home-topology-lead">
+          Sample map: core, databases, several chat LLMs, embedding models, vector indexes + backend,
+          tools, datasources, and knowledge entities (demo only). Right-click for menus;
+          <strong class="text-gm-ocean">+</strong> on datasources mocks “add agent”.
+        </p>
+      </div>
+      <SofiaLightTopologyDemo client:visible />
+
+      <div class="home-topology-head home-agent-structure-head">
+        <h2 id="agent-structure-heading" class="home-topology-title">Agent structure</h2>
+        <p class="home-topology-lead">
+          Example wiring for one agent: chat LLM for reasoning, several tools, tools fan into a
+          shared vector index, and the index is defined by an embedding model (demo only).
+        </p>
+      </div>
+      <AgentStructureTopologyDemo client:visible />
+    </section>
+  </div>
+
+  <div class="home-dashboard">
+    <section class="status-bar" aria-label="System status">
+      <div id="status-chips" class="status-chips">
+        <span class="status-chip status-chip--pending">Checking…</span>
+      </div>
+      <div
+        id="ops-signal-chips"
+        class="status-chips ops-signal-chips"
+        aria-label="Operations signals"
+        hidden
+      ></div>
+    </section>
+
+    <section class="kpi-section" aria-labelledby="kpi-heading">
+      <h2 id="kpi-heading" class="kpi-section-title">Indicators</h2>
+      <div id="kpi-grid" class="kpi-grid">
+        <p class="kpi-loading" id="kpi-loading">Loading metrics…</p>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    type DashboardStats = {
+      version: string;
+      users_total: number;
+      users_enabled: number;
+      admins: number;
+      llms_total: number;
+      llms_enabled: number;
+      llm_providers_distinct: number;
+      agents_total: number;
+      agents_enabled: number;
+      datasources_total: number;
+      datasources_enabled: number;
+      subscriptions_total: number;
+      subscriptions_executed_at_least_once: number;
+      active_sessions: number;
+      database_file_bytes: number;
+      tokens_day_utc_prompt: number;
+      tokens_day_utc_completion: number;
+      tokens_day_utc_total: number;
+      max_daily_tokens_global: number;
+      max_daily_tokens_per_user: number;
+      max_daily_tokens_per_agent: number;
+      max_daily_tokens_per_llm: number;
+      event_loop_lag_ms_last: number;
+      event_loop_lag_ms_window_max: number;
+      telemetry_http_requests_total: number;
+      telemetry_http_5xx_total: number;
+      telemetry_http_5xx_ratio: number;
+      telemetry_http_duration_window_max_ms: number;
+      telemetry_raw_chat_success_total: number;
+      telemetry_raw_chat_client_error_total: number;
+      telemetry_raw_chat_upstream_error_total: number;
+      telemetry_rate_limit_exceeded_total: number;
+      telemetry_upstream_slots_in_use: number;
+      telemetry_upstream_slots_limit: number;
+      telemetry_token_budget_blocks_total: number;
+      telemetry_llm_tokens_recorded_process_total: number;
+      alert_event_loop_lag: boolean;
+      alert_http_server_errors: boolean;
+      alert_http_slow_requests: boolean;
+      alert_rate_limit: boolean;
+      alert_raw_upstream_errors: boolean;
+      alert_upstream_near_capacity: boolean;
+      alert_daily_token_budget_tight: boolean;
+    };
+
+    const API_BASE =
+      (typeof window.__SOFIA_API_BASE__ === "string" && window.__SOFIA_API_BASE__) ||
+      (window.location.port === "8000" ? window.location.origin : "");
+
+    const api = (path: string) => (API_BASE ? `${API_BASE}${path}` : path);
+
+    function chip(ok: boolean, label: string) {
+      const span = document.createElement("span");
+      span.className = `status-chip ${ok ? "status-chip--ok" : "status-chip--err"}`;
+      span.textContent = label;
+      return span;
+    }
+
+    function loadStatusChips(stats: DashboardStats | null, healthOk: boolean, readyOk: boolean) {
+      const el = document.getElementById("status-chips");
+      if (!el) return;
+      el.replaceChildren();
+      el.appendChild(chip(healthOk, healthOk ? "API up" : "API unavailable"));
+      el.appendChild(chip(readyOk, readyOk ? "Database ready" : "Database unavailable"));
+      if (stats?.version) {
+        const v = document.createElement("span");
+        v.className = "status-chip status-chip--neutral";
+        v.textContent = `Version ${stats.version}`;
+        el.appendChild(v);
+      }
+    }
+
+    function signalChip(ok: boolean, label: string) {
+      const span = document.createElement("span");
+      span.className = `status-chip ${ok ? "status-chip--ok" : "status-chip--err"}`;
+      span.textContent = label;
+      return span;
+    }
+
+    function loadOpsSignalChips(stats: DashboardStats | null) {
+      const wrap = document.getElementById("ops-signal-chips");
+      if (!wrap) return;
+      if (!stats) {
+        wrap.hidden = true;
+        wrap.replaceChildren();
+        return;
+      }
+      wrap.hidden = false;
+      wrap.replaceChildren();
+      const rows: { ok: boolean; label: string }[] = [
+        { ok: !stats.alert_event_loop_lag, label: "Event loop lag" },
+        { ok: !stats.alert_http_server_errors, label: "HTTP 5xx ratio" },
+        { ok: !stats.alert_http_slow_requests, label: "HTTP latency" },
+        { ok: !stats.alert_rate_limit, label: "Rate limit" },
+        { ok: !stats.alert_raw_upstream_errors, label: "Raw / upstream" },
+        { ok: !stats.alert_upstream_near_capacity, label: "Upstream slots" },
+        { ok: !stats.alert_daily_token_budget_tight, label: "Daily token budget (UTC)" },
+      ];
+      for (const r of rows) {
+        wrap.appendChild(signalChip(r.ok, r.ok ? `${r.label} OK` : `${r.label} check`));
+      }
+    }
+
+    function formatBytes(bytes: number): string {
+      if (!Number.isFinite(bytes) || bytes < 0) return "—";
+      if (bytes === 0) return "0 B";
+      const units = ["B", "KB", "MB", "GB", "TB"];
+      let n = bytes;
+      let u = 0;
+      while (n >= 1024 && u < units.length - 1) {
+        n /= 1024;
+        u++;
+      }
+      const rounded =
+        u === 0
+          ? String(Math.round(n))
+          : n < 10
+            ? n.toFixed(1)
+            : String(Math.round(n));
+      return `${rounded} ${units[u]}`;
+    }
+
+    function hintDailyTokens(s: DashboardStats): string {
+      const p = s.tokens_day_utc_prompt.toLocaleString("en-US");
+      const c = s.tokens_day_utc_completion.toLocaleString("en-US");
+      const cap = s.max_daily_tokens_global;
+      const chunks: string[] = [`${p} prompt · ${c} completion`];
+      if (cap > 0) {
+        const pct = Math.min(100, Math.round((s.tokens_day_utc_total / cap) * 100));
+        chunks.push(`${pct}% of ${cap.toLocaleString("en-US")} global budget (ARS/day)`);
+      } else {
+        chunks.push("No global daily budget (0 = unset in Settings)");
+      }
+      const scope: string[] = [];
+      if (s.max_daily_tokens_per_user > 0)
+        scope.push(`per-user ≤ ${s.max_daily_tokens_per_user.toLocaleString("en-US")}`);
+      if (s.max_daily_tokens_per_agent > 0)
+        scope.push(`per-agent ≤ ${s.max_daily_tokens_per_agent.toLocaleString("en-US")}`);
+      if (s.max_daily_tokens_per_llm > 0)
+        scope.push(`per-LLM ≤ ${s.max_daily_tokens_per_llm.toLocaleString("en-US")}`);
+      if (scope.length) chunks.push(scope.join(" · "));
+      chunks.push(
+        `${s.telemetry_llm_tokens_recorded_process_total.toLocaleString("en-US")} tok recorded · this worker since start`,
+      );
+      return chunks.join(" · ");
+    }
+
+    function kpiCard(opts: {
+      title: string;
+      value: string | number;
+      hint?: string;
+      accent?: "violet" | "emerald" | "amber" | "sky" | "zinc";
+    }) {
+      const article = document.createElement("article");
+      article.className = `kpi-card kpi-card--${opts.accent ?? "violet"}`;
+      article.innerHTML = `
+        <h3 class="kpi-card-title">${opts.title}</h3>
+        <p class="kpi-card-value">${opts.value}</p>
+        ${opts.hint ? `<p class="kpi-card-hint">${opts.hint}</p>` : ""}
+      `;
+      return article;
+    }
+
+    function renderKpis(stats: DashboardStats) {
+      const grid = document.getElementById("kpi-grid");
+      const loading = document.getElementById("kpi-loading");
+      if (loading) loading.remove();
+      if (!grid) return;
+      grid.replaceChildren();
+
+      grid.appendChild(
+        kpiCard({
+          title: "Users",
+          value: stats.users_total,
+          hint: `${stats.users_enabled} enabled · ${stats.admins} admin`,
+          accent: "violet",
+        }),
+      );
+      grid.appendChild(
+        kpiCard({
+          title: "LLM models",
+          value: stats.llms_total,
+          hint: `${stats.llms_enabled} active · ${stats.llm_providers_distinct} provider(s)`,
+          accent: "emerald",
+        }),
+      );
+      grid.appendChild(
+        kpiCard({
+          title: "Agents",
+          value: stats.agents_total,
+          hint: `${stats.agents_enabled} enabled · raw model id agent:{…}`,
+          accent: "sky",
+        }),
+      );
+      grid.appendChild(
+        kpiCard({
+          title: "Datasources",
+          value: stats.datasources_total,
+          hint: `${stats.datasources_enabled} enabled · SQL, Git, S3, …`,
+          accent: "emerald",
+        }),
+      );
+      grid.appendChild(
+        kpiCard({
+          title: "Subscriptions",
+          value: stats.subscriptions_total,
+          hint: `${stats.subscriptions_executed_at_least_once} with at least one run`,
+          accent: "amber",
+        }),
+      );
+      grid.appendChild(
+        kpiCard({
+          title: "Sessions",
+          value: stats.active_sessions,
+          hint: "Non-expired sessions on the server",
+          accent: "sky",
+        }),
+      );
+      grid.appendChild(
+        kpiCard({
+          title: "Daily tokens (UTC)",
+          value: stats.tokens_day_utc_total.toLocaleString("en-US"),
+          hint: hintDailyTokens(stats),
+          accent: stats.alert_daily_token_budget_tight ? "amber" : "emerald",
+        }),
+      );
+      grid.appendChild(
+        kpiCard({
+          title: "Token budget blocks (429)",
+          value: stats.telemetry_token_budget_blocks_total.toLocaleString("en-US"),
+          hint:
+            "ARS daily cap rejections · this process · align with Grafana/Prometheus metric gratiamesh_token_budget_blocks_total",
+          accent:
+            stats.telemetry_token_budget_blocks_total > 0 || stats.alert_daily_token_budget_tight
+              ? "amber"
+              : "zinc",
+        }),
+      );
+      grid.appendChild(
+        kpiCard({
+          title: "Database file",
+          value: formatBytes(stats.database_file_bytes),
+          hint: `${stats.database_file_bytes.toLocaleString("en-US")} bytes · SQLite on disk`,
+          accent: "zinc",
+        }),
+      );
+      grid.appendChild(
+        kpiCard({
+          title: "Event loop lag",
+          value: `${stats.event_loop_lag_ms_last.toFixed(2)} ms`,
+          hint: `Peak ~3s: ${stats.event_loop_lag_ms_window_max.toFixed(2)} ms · asyncio health (this worker)`,
+          accent: "amber",
+        }),
+      );
+
+      grid.appendChild(
+        kpiCard({
+          title: "HTTP (process)",
+          value: stats.telemetry_http_requests_total,
+          hint: `${stats.telemetry_http_5xx_total} server errors · ratio ${(stats.telemetry_http_5xx_ratio * 100).toFixed(2)}% · max recent ${stats.telemetry_http_duration_window_max_ms.toFixed(0)} ms`,
+          accent: stats.alert_http_server_errors || stats.alert_http_slow_requests ? "amber" : "zinc",
+        }),
+      );
+      grid.appendChild(
+        kpiCard({
+          title: "Raw chat completions",
+          value: stats.telemetry_raw_chat_success_total,
+          hint: `${stats.telemetry_raw_chat_client_error_total} client errors · ${stats.telemetry_raw_chat_upstream_error_total} upstream/server`,
+          accent: stats.alert_raw_upstream_errors ? "amber" : "emerald",
+        }),
+      );
+      grid.appendChild(
+        kpiCard({
+          title: "Rate limit (429)",
+          value: stats.telemetry_rate_limit_exceeded_total,
+          hint: "Global SlowAPI hits since process start",
+          accent: stats.alert_rate_limit ? "amber" : "zinc",
+        }),
+      );
+      grid.appendChild(
+        kpiCard({
+          title: "Upstream concurrency",
+          value: `${stats.telemetry_upstream_slots_in_use} / ${stats.telemetry_upstream_slots_limit}`,
+          hint: "LLM / httpx slot usage (this worker)",
+          accent: stats.alert_upstream_near_capacity ? "amber" : "sky",
+        }),
+      );
+    }
+
+    function showKpiError(msg: string) {
+      const grid = document.getElementById("kpi-grid");
+      const loading = document.getElementById("kpi-loading");
+      if (loading) loading.remove();
+      if (!grid) return;
+      grid.innerHTML = `<p class="kpi-error" role="alert">${msg}</p>`;
+    }
+
+    (async () => {
+      let healthOk = false;
+      let readyOk = false;
+      try {
+        const hr = await fetch(api("/api/v1/health"));
+        healthOk = hr.ok;
+      } catch {
+        healthOk = false;
+      }
+
+      try {
+        const rr = await fetch(api("/api/v1/ready"));
+        readyOk = rr.ok;
+      } catch {
+        readyOk = false;
+      }
+
+      let stats: DashboardStats | null = null;
+      try {
+        const sr = await fetch(api("/api/v1/dashboard/stats"), { credentials: "include" });
+        if (sr.status === 401) {
+          throw new Error("Not authenticated");
+        }
+        if (sr.status === 403) {
+          throw new Error("Administrator role required");
+        }
+        if (!sr.ok) {
+          throw new Error("stats HTTP " + sr.status);
+        }
+        stats = (await sr.json()) as DashboardStats;
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        showKpiError(
+          msg.includes("Administrator") || msg.includes("administrador")
+            ? "Indicators are only available to administrators."
+            : msg.includes("Not authenticated") || msg.includes("401") || msg.includes("Sin sesión")
+              ? "Sign in as an administrator to view indicators."
+              : "Could not load metrics: " + msg,
+        );
+      }
+
+      loadStatusChips(stats, healthOk, readyOk);
+      loadOpsSignalChips(stats);
+      if (stats) {
+        renderKpis(stats);
+      }
+    })();
+  </script>
+
+  <style>
+    .home-dashboard {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    .home-hero {
+      margin-bottom: 1.5rem;
+    }
+
+    .home-hero h1 {
+      margin: 0 0 0.5rem;
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .home-lead {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+
+    /**
+     * Full-viewport width: escape .main max-width + .home-dashboard max-width.
+     * 50% = half of the parent content box (inside .main padding).
+     */
+    .home-topology-bleed {
+      width: 100vw;
+      max-width: 100vw;
+      margin-top: 1.5rem;
+      margin-left: calc(50% - 50vw);
+      margin-right: calc(50% - 50vw);
+      box-sizing: border-box;
+    }
+
+    .home-topology {
+      margin-bottom: 2rem;
+    }
+
+    .home-topology-head {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0 1.5rem;
+      box-sizing: border-box;
+    }
+
+    .home-agent-structure-head {
+      margin-top: 2.75rem;
+    }
+
+    .home-topology-title {
+      margin: 0 0 0.5rem;
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .home-topology-lead {
+      margin: 0 0 1rem;
+      max-width: 42rem;
+      font-size: 0.875rem;
+      line-height: 1.55;
+      color: var(--text-muted);
+    }
+
+    .status-bar {
+      margin-bottom: 1.75rem;
+    }
+
+    .ops-signal-chips {
+      margin-top: 0.65rem;
+    }
+
+    .status-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.35rem 0.75rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      letter-spacing: 0.02em;
+    }
+
+    .status-chip--ok {
+      color: #047857;
+      background: color-mix(in srgb, var(--gm-success) 16%, var(--surface));
+      border-color: color-mix(in srgb, var(--gm-success) 42%, var(--border));
+    }
+
+    .status-chip--err {
+      color: #b91c1c;
+      background: color-mix(in srgb, var(--gm-error) 12%, var(--surface));
+      border-color: color-mix(in srgb, var(--gm-error) 38%, var(--border));
+    }
+
+    .status-chip--pending {
+      color: var(--text-muted);
+      background: var(--surface);
+    }
+
+    .status-chip--neutral {
+      color: var(--text-muted);
+      background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+      border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+    }
+
+    .kpi-section-title {
+      margin: 0 0 1rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1rem;
+    }
+
+    @media (min-width: 640px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (min-width: 900px) {
+      .kpi-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .kpi-card {
+      position: relative;
+      padding: 1.1rem 1.15rem;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: linear-gradient(
+        145deg,
+        color-mix(in srgb, var(--surface) 92%, transparent) 0%,
+        color-mix(in srgb, var(--bg) 70%, var(--surface)) 100%
+      );
+      overflow: hidden;
+    }
+
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      border-radius: var(--radius) var(--radius) 0 0;
+      opacity: 0.85;
+    }
+
+    .kpi-card--violet::before {
+      background: linear-gradient(90deg, var(--gm-mesh-teal), var(--gm-deep-ocean));
+    }
+    .kpi-card--emerald::before {
+      background: linear-gradient(90deg, #059669, var(--gm-success));
+    }
+    .kpi-card--amber::before {
+      background: linear-gradient(90deg, #d97706, var(--gm-core-amber));
+    }
+    .kpi-card--sky::before {
+      background: linear-gradient(90deg, #2563eb, var(--gm-process));
+    }
+    .kpi-card--zinc::before {
+      background: linear-gradient(90deg, var(--gm-steel-text), var(--gm-border-gray));
+    }
+
+    .kpi-card-title {
+      margin: 0 0 0.35rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .kpi-card-value {
+      margin: 0;
+      font-size: 1.85rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+      line-height: 1.2;
+    }
+
+    .kpi-card-hint {
+      margin: 0.5rem 0 0;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .kpi-loading {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    .kpi-error {
+      margin: 0;
+      padding: 1rem;
+      font-size: 0.875rem;
+      color: #b91c1c;
+      background: color-mix(in srgb, var(--gm-error) 10%, var(--surface));
+      border: 1px solid color-mix(in srgb, var(--gm-error) 32%, var(--border));
+      border-radius: var(--radius);
+    }
+  </style>
+</BaseLayout>

@@ -1,0 +1,362 @@
+---
+import BaseLayout from "@layouts/BaseLayout.astro";
+---
+<BaseLayout title="Subscriptions">
+  <div class="flex flex-col gap-6 max-w-7xl mx-auto">
+    <header class="flex flex-wrap justify-between items-center gap-4">
+      <h1 class="text-2xl font-semibold text-gm-ocean tracking-tight m-0">Subscriptions</h1>
+      <button type="button" id="btn-new" class="btn-primary">
+        New subscription
+      </button>
+    </header>
+
+    <div id="error" class="alert-error" role="alert" hidden></div>
+    <div id="loading" class="text-gm-steel text-sm">Loading...</div>
+
+    <div class="rounded-xl border border-gm-border bg-white overflow-hidden" id="table-wrap" hidden>
+      <table class="w-full border-collapse" id="table">
+        <thead>
+          <tr class="border-b border-gm-border">
+            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Name</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">URL</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Cron</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Enabled</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Users</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Roles</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Last run</th>
+            <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost w-32"></th>
+          </tr>
+        </thead>
+        <tbody id="tbody" class="divide-y divide-gm-border"></tbody>
+      </table>
+    </div>
+
+    <p id="empty" class="text-gm-steel text-sm" hidden>No subscriptions yet. Create one to get started.</p>
+  </div>
+
+  <!-- Create/edit modal -->
+  <dialog id="modal" class="rounded-xl border border-gm-border bg-gm-ghost p-0 max-w-4xl w-[90vw] shadow-xl backdrop:bg-black/60">
+    <div class="card-body">
+      <h2 id="modal-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-4">New subscription</h2>
+      <form id="form" class="flex flex-col gap-4">
+        <input type="hidden" id="form-id" />
+        <div class="form-field">
+          <label for="name" class="form-label">Name *</label>
+          <input type="text" id="name" required placeholder="sub-hourly" class="form-input" />
+        </div>
+        <div class="form-field">
+          <label for="url" class="form-label">URL *</label>
+          <input type="url" id="url" required placeholder="https://example.com/webhook" class="form-input" />
+        </div>
+        <div class="form-field">
+          <label for="cron" class="form-label">Cron *</label>
+          <input type="text" id="cron" required placeholder="0 * * * * (hourly)" class="form-input" />
+        </div>
+        <div class="form-field">
+          <label for="user_ids" class="form-label">User IDs (comma-separated)</label>
+          <input type="text" id="user_ids" placeholder="user1, user2" class="form-input" />
+        </div>
+        <div class="form-field">
+          <label for="roles" class="form-label">Roles (comma-separated)</label>
+          <input type="text" id="roles" placeholder="admin, reader" class="form-input" />
+        </div>
+        <div class="form-actions">
+          <button type="button" id="btn-cancel" class="btn-secondary">Cancel</button>
+          <button type="submit" class="btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Delete confirmation modal -->
+  <dialog id="delete-modal" class="rounded-xl border border-gm-border bg-gm-ghost p-0 max-w-2xl w-[90vw] shadow-xl backdrop:bg-black/60">
+    <div class="card-body">
+      <h2 class="text-lg font-semibold text-gm-ocean mt-0 mb-2">Delete subscription</h2>
+      <p class="text-gm-ocean text-sm mb-4">Delete <strong id="delete-name" class="text-gm-ocean font-semibold"></strong>?</p>
+      <div class="form-actions">
+        <button type="button" id="btn-delete-cancel" class="btn-secondary">Cancel</button>
+        <button type="button" id="btn-delete-confirm" class="btn-danger">
+          Delete
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    function initSubscriptionsPage() {
+    if (!window.location.pathname.startsWith("/subscriptions")) return;
+    const API = (window.__SOFIA_API_BASE__ || "") + "/api/v1";
+    async function handleRes(res) {
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: res.statusText }));
+        throw new Error(typeof err.detail === "string" ? err.detail : JSON.stringify(err.detail));
+      }
+      if (res.status === 204) return undefined;
+      return res.json();
+    }
+    const listSubscriptions = () => fetch(`${API}/subscriptions?skip=0&limit=100`).then(handleRes);
+    const getSubscription = (id) => fetch(`${API}/subscriptions/${id}`).then(handleRes);
+    const createSubscription = (data) =>
+      fetch(`${API}/subscriptions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }).then(handleRes);
+    const updateSubscription = (id, data) =>
+      fetch(`${API}/subscriptions/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }).then(handleRes);
+    const deleteSubscription = (id) =>
+      fetch(`${API}/subscriptions/delete/${id}`, { method: "DELETE" }).then(handleRes);
+
+    const tbody = document.getElementById("tbody");
+    const table = document.getElementById("table");
+    const tableWrap = document.getElementById("table-wrap");
+    const loading = document.getElementById("loading");
+
+    const empty = document.getElementById("empty");
+    const errorEl = document.getElementById("error");
+    const modal = document.getElementById("modal");
+    const deleteModal = document.getElementById("delete-modal");
+    const form = document.getElementById("form");
+
+    function showError(msg) {
+      errorEl.textContent = msg;
+      errorEl.hidden = false;
+    }
+
+    function clearError() {
+      errorEl.hidden = true;
+      errorEl.textContent = "";
+    }
+
+    function parseList(val) {
+      return val
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+
+    async function load() {
+      loading.hidden = false;
+      if (tableWrap) tableWrap.hidden = true;
+      empty.hidden = true;
+      clearError();
+      try {
+        const items = await listSubscriptions();
+        loading.hidden = true;
+        if (items.length === 0) {
+          empty.hidden = false;
+          if (tableWrap) tableWrap.hidden = true;
+        } else {
+          if (tableWrap) tableWrap.hidden = false;
+          tbody.innerHTML = items
+            .map(
+              (s) => `
+            <tr class="hover:bg-gm-teal/10 transition-colors">
+              <td class="px-4 py-3 text-sm text-gm-ocean" data-label="Name">${escapeHtml(s.name)}</td>
+              <td class="px-4 py-3 text-sm" data-label="URL"><code class="rounded bg-gm-ghost px-1.5 py-0.5 text-xs text-gm-ocean">${escapeHtml(s.url)}</code></td>
+              <td class="px-4 py-3 text-sm" data-label="Cron"><code class="rounded bg-gm-ghost px-1.5 py-0.5 text-xs text-gm-ocean">${escapeHtml(s.cron)}</code></td>
+              <td class="px-4 py-3 text-sm" data-label="Enabled">${s.enabled === false ? '<span class="text-amber-300/90">Paused</span>' : '<span class="text-emerald-300/90">Active</span>'}</td>
+              <td class="px-4 py-3 text-sm text-gm-ocean" data-label="Users">${escapeHtml((s.user_ids || []).join(", ") || "—")}</td>
+              <td class="px-4 py-3 text-sm text-gm-ocean" data-label="Roles">${escapeHtml((s.roles || []).join(", ") || "—")}</td>
+              <td class="px-4 py-3 text-sm text-gm-steel" data-label="Last run">${s.last_execution ? formatDate(s.last_execution) : "—"}</td>
+              <td class="px-4 py-3 text-right" data-label="">
+                <div class="flex justify-end gap-2">
+                  <button type="button" class="btn-secondary btn-sm" data-edit="${s.id}">Edit</button>
+                  <button type="button" class="btn-danger btn-sm" data-delete="${s.id}" data-name="${escapeAttr(s.name)}">Delete</button>
+                </div>
+              </td>
+            </tr>
+          `
+            )
+            .join("");
+        }
+      } catch (e) {
+        loading.hidden = true;
+        showError("Failed to load: " + (e instanceof Error ? e.message : String(e)));
+      }
+    }
+
+    function escapeHtml(s) {
+      const div = document.createElement("div");
+      div.textContent = s;
+      return div.innerHTML;
+    }
+
+    function escapeAttr(s) {
+      return s.replace(/"/g, "&quot;");
+    }
+
+    function formatDate(s) {
+      try {
+        return new Date(s).toLocaleString("en-US");
+      } catch {
+        return s;
+      }
+    }
+
+    function openModal(edit) {
+      const title = document.getElementById("modal-title");
+      const idInput = document.getElementById("form-id");
+      const nameInput = document.getElementById("name");
+      const urlInput = document.getElementById("url");
+      const cronInput = document.getElementById("cron");
+      const userIdsInput = document.getElementById("user_ids");
+      const rolesInput = document.getElementById("roles");
+      const enabledInput = document.getElementById("enabled");
+
+      if (edit) {
+        title.textContent = "Edit subscription";
+        idInput.value = String(edit.id);
+        nameInput.value = edit.name;
+        urlInput.value = edit.url;
+        cronInput.value = edit.cron;
+        userIdsInput.value = Array.isArray(edit.user_ids) ? edit.user_ids.join(", ") : "";
+        rolesInput.value = Array.isArray(edit.roles) ? edit.roles.join(", ") : "";
+        if (enabledInput) enabledInput.checked = edit.enabled !== false;
+      } else {
+        title.textContent = "New subscription";
+        idInput.value = "";
+        form.reset();
+        if (enabledInput) enabledInput.checked = true;
+      }
+      modal.showModal();
+    }
+
+    function closeModal() {
+      modal.close();
+    }
+
+    const tableWrapRoot = document.getElementById("table-wrap");
+    if (tableWrapRoot && !tableWrapRoot.dataset.sofiaSubsUiBound) {
+      tableWrapRoot.dataset.sofiaSubsUiBound = "1";
+
+      document.getElementById("btn-new").addEventListener("click", () => openModal());
+
+      document.getElementById("btn-cancel").addEventListener("click", closeModal);
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        clearError();
+        const idInput = document.getElementById("form-id");
+        const id = idInput.value ? parseInt(idInput.value, 10) : null;
+        const en = document.getElementById("enabled");
+        const data = {
+          name: document.getElementById("name").value.trim(),
+          url: document.getElementById("url").value.trim(),
+          cron: document.getElementById("cron").value.trim(),
+          user_ids: parseList(document.getElementById("user_ids").value),
+          roles: parseList(document.getElementById("roles").value),
+          enabled: en ? Boolean(en.checked) : true,
+        };
+        try {
+          if (id) {
+            await updateSubscription(id, data);
+          } else {
+            await createSubscription(data);
+          }
+          closeModal();
+          load();
+        } catch (e) {
+          showError(e instanceof Error ? e.message : String(e));
+        }
+      });
+
+      tbody.addEventListener("click", async (e) => {
+        const btn = e.target.closest && e.target.closest("button");
+        if (!btn) return;
+        const editId = btn.dataset.edit;
+        const deleteId = btn.dataset.delete;
+        const deleteName = btn.dataset.name;
+        if (editId) {
+          clearError();
+          try {
+            const sub = await getSubscription(parseInt(editId, 10));
+            openModal(sub);
+          } catch (err) {
+            showError(err instanceof Error ? err.message : String(err));
+          }
+        }
+        if (deleteId) {
+          document.getElementById("delete-name").textContent = deleteName || "this subscription";
+          deleteModal.showModal();
+          deleteModal.dataset.deleteId = deleteId;
+        }
+      });
+
+      document.getElementById("btn-delete-cancel").addEventListener("click", () => {
+        deleteModal.close();
+      });
+
+      document.getElementById("btn-delete-confirm").addEventListener("click", async () => {
+        const id = deleteModal.dataset.deleteId;
+        if (!id) return;
+        clearError();
+        try {
+          await deleteSubscription(parseInt(id, 10));
+          deleteModal.close();
+          load();
+        } catch (e) {
+          showError(e instanceof Error ? e.message : String(e));
+        }
+      });
+
+      deleteModal.addEventListener("close", () => delete deleteModal.dataset.deleteId);
+    }
+
+    load();
+    }
+
+    if (!window.__SOFIA_SUBSCRIPTIONS_PAGE_LOAD_BOUND__) {
+      window.__SOFIA_SUBSCRIPTIONS_PAGE_LOAD_BOUND__ = true;
+      document.addEventListener("astro:page-load", function () {
+        if (window.location.pathname.startsWith("/subscriptions")) initSubscriptionsPage();
+      });
+    }
+    initSubscriptionsPage();
+  </script>
+
+  <style is:global>
+    /* Center modals in the viewport */
+    #modal[open] {
+      position: fixed;
+      inset: 0;
+      margin: auto;
+      width: min(90vw, 64rem);
+      height: fit-content;
+      max-height: calc(100vh - 2rem);
+    }
+    #delete-modal[open] {
+      position: fixed;
+      inset: 0;
+      margin: auto;
+      width: min(90vw, 40rem);
+      height: fit-content;
+      max-height: calc(100vh - 2rem);
+    }
+
+    /* Responsive: table as cards on small screens */
+    @media (max-width: 768px) {
+      #table-wrap table { display: block; }
+      #table-wrap thead { display: none; }
+      #table-wrap tr {
+        display: block;
+        margin-bottom: 1rem;
+        padding: 1rem;
+        border-radius: 0.75rem;
+        border: 1px solid var(--border);
+        background: var(--surface);
+      }
+      #table-wrap td {
+        display: flex;
+        justify-content: space-between;
+        padding: 0.5rem 0;
+        border: none;
+        gap: 0.5rem;
+      }
+      #table-wrap td::before {
+        content: attr(data-label);
+        font-weight: 600;
+        color: var(--text-muted);
+        flex-shrink: 0;
+      }
+      #table-wrap td:last-child { justify-content: flex-end; }
+      #table-wrap td:last-child::before { display: none; }
+    }
+  </style>
+</BaseLayout>

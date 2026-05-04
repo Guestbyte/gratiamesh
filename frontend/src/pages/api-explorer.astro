@@ -1,0 +1,38 @@
+---
+/**
+ * Ruta histórica: el API Explorer vive solo en Settings (acordeón).
+ * Misma política que el resto: solo admin; si no, a /login.
+ */
+---
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Redirect | SofIA</title>
+    <link rel="canonical" href="/settings" />
+  </head>
+  <body
+    style="font-family: system-ui, sans-serif; background: #18181b; color: #e4e4e7; padding: 2rem;"
+  >
+    <p>Checking session…</p>
+    <script is:inline>
+      (function () {
+        fetch("/api/v1/auth/me", { credentials: "include" })
+          .then(function (res) {
+            return res.ok ? res.json() : null;
+          })
+          .then(function (u) {
+            if (!u || u.isAdmin !== true) {
+              window.location.replace("/login");
+              return;
+            }
+            window.location.replace("/settings");
+          })
+          .catch(function () {
+            window.location.replace("/login");
+          });
+      })();
+    </script>
+  </body>
+</html>
