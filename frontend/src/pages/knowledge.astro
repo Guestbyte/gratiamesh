@@ -29,7 +29,7 @@ import BaseLayout from "@layouts/BaseLayout.astro";
       aria-label="Filter knowledge list"
       hidden
     >
-      <div class="flex flex-wrap items-end gap-3">
+      <div class="flex flex-wrap items-end gap-x-3 gap-y-3">
         <div class="form-field m-0 min-w-[12rem] flex-1">
           <label for="knowledge-filter-search" class="form-label">Search</label>
           <input
@@ -57,7 +57,10 @@ import BaseLayout from "@layouts/BaseLayout.astro";
             <option value="">All</option>
           </select>
         </div>
-        <button type="button" id="knowledge-filter-clear" class="btn-secondary btn-sm mb-0.5 self-end">Clear filters</button>
+        <div class="form-field m-0 shrink-0 w-full sm:w-auto">
+          <span class="form-label opacity-0 pointer-events-none select-none" aria-hidden="true">&nbsp;</span>
+          <button type="button" id="knowledge-filter-clear" class="btn-secondary btn-sm w-full sm:w-auto">Clear filters</button>
+        </div>
       </div>
     </section>
 
@@ -74,7 +77,7 @@ import BaseLayout from "@layouts/BaseLayout.astro";
       </div>
     </div>
 
-    <div class="rounded-xl border border-gm-border bg-white overflow-hidden" id="table-wrap" hidden>
+    <div class="rounded-xl border border-gm-border gm-surface-panel overflow-hidden" id="table-wrap" hidden>
       <table class="w-full border-collapse text-sm" id="knowledge-table">
         <thead>
           <tr class="border-b border-gm-border">

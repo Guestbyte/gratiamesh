@@ -81,6 +81,11 @@ body.layout-body {
   line-height: 1.5;
 }
 
+/* Table/card shells: use theme surface (avoids Tailwind bg-white order/specificity issues) */
+.gm-surface-panel {
+  background-color: var(--surface);
+}
+
 /* Utilidades Tailwind con colores fijos: mapear al tema oscuro */
 html[data-theme="dark"] .bg-white {
   background-color: var(--surface) !important;
