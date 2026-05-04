@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { createLLM, deleteLLM, listLLMs, setLLMEnabled, updateLLM } from "./llms";
+import {
+  createLLM,
+  deleteLLM,
+  getLLM,
+  listLLMs,
+  setLLMEnabled,
+  updateLLM,
+} from "./llms";
 
 describe("llms API client", () => {
   it("listLLMs calls GET /api/v1/llm with credentials", async () => {
@@ -12,11 +19,43 @@ describe("llms API client", () => {
       })
     );
 
-    await listLLMs();
+    await listLLMs(5, 50);
 
-    expect(fetch).toHaveBeenCalledWith("/api/v1/llm?skip=0&limit=100", {
+    expect(fetch).toHaveBeenCalledWith("/api/v1/llm?skip=5&limit=50", {
       credentials: "include",
     });
+    vi.unstubAllGlobals();
+  });
+
+  it("getLLM calls GET by id with credentials", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ id: 7, name: "m" }),
+      })
+    );
+
+    await getLLM(7);
+
+    expect(fetch).toHaveBeenCalledWith("/api/v1/llm/7", {
+      credentials: "include",
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it("throws with string detail when response is not ok", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 404,
+        json: () => Promise.resolve({ detail: "LLM not found" }),
+      })
+    );
+
+    await expect(getLLM(99)).rejects.toThrow("LLM not found");
     vi.unstubAllGlobals();
   });
 

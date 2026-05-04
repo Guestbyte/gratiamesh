@@ -1,21 +1,24 @@
 ---
-import BaseLayout from "@layouts/BaseLayout.astro";
 import LlmAgentsTopologyIsland from "@components/topology/LlmAgentsTopologyIsland";
+import ModalDialog from "@components/ui/ModalDialog.astro";
+import PageHeader from "@components/ui/PageHeader.astro";
+import PageShell from "@components/ui/PageShell.astro";
+import Panel from "@components/ui/Panel.astro";
+import BaseLayout from "@layouts/BaseLayout.astro";
 ---
 <BaseLayout title="LLMs">
-  <div class="flex flex-col gap-6 max-w-7xl mx-auto">
-    <header class="flex flex-wrap justify-between items-center gap-4">
-      <div>
-        <h1 class="text-2xl font-semibold text-gm-ocean tracking-tight m-0">LLMs</h1>
-        <p class="text-sm text-gm-steel m-0 mt-1">
-          Configure models for <code class="rounded bg-gm-ghost px-1.5 py-0.5 text-xs">/raw/v1/chat/completions</code> — <code class="text-xs">model</code> matches <strong>name</strong>.
-          Providers match the SofIA Admin catalog (OpenAI-compatible endpoint at <code class="text-gm-steel">base_url</code> unless noted in Advanced).
-          <span class="block mt-1 text-xs text-gm-steel">
-            <strong class="text-gm-steel">Import from SofIA</strong> accepts the JSON export from full SofIA Admin (<code class="text-gm-steel">models</code> array). Types <code class="text-gm-steel">llm</code> and <code class="text-gm-steel">embeddings</code> are imported; <code class="text-gm-steel">stt</code> is skipped. Existing names are not overwritten.
-          </span>
+  <PageShell>
+    <PageHeader title="LLMs">
+      <div slot="description">
+        <p>
+          Configure models for <code class="gm-code-inline">/raw/v1/chat/completions</code> — <code class="gm-code-inline">model</code> matches <strong>name</strong>.
+          Providers match the SofIA Admin catalog (OpenAI-compatible endpoint at <code class="gm-code-inline">base_url</code> unless noted in Advanced).
+        </p>
+        <p class="text-xs text-app-muted mt-1">
+          <strong class="text-app-text">Import from SofIA</strong> accepts the JSON export from full SofIA Admin (<code class="gm-code-inline">models</code> array). Types <code class="gm-code-inline">llm</code> and <code class="gm-code-inline">embeddings</code> are imported; <code class="gm-code-inline">stt</code> is skipped. Existing names are not overwritten.
         </p>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
+      <div slot="actions" class="flex flex-wrap items-center gap-2">
         <input
           type="file"
           id="llm-import-sofia-file"
@@ -28,17 +31,18 @@ import LlmAgentsTopologyIsland from "@components/topology/LlmAgentsTopologyIslan
         </button>
         <button type="button" id="btn-new" class="btn-primary">New LLM</button>
       </div>
-    </header>
+    </PageHeader>
 
-    <p id="llm-import-status" class="text-sm text-gm-steel m-0 max-w-3xl leading-relaxed" hidden role="status"></p>
-    <p id="llm-action-status" class="text-sm text-gm-steel m-0 max-w-3xl leading-relaxed" hidden role="status"></p>
+    <p id="llm-import-status" class="gm-status-line max-w-3xl" hidden role="status"></p>
+    <p id="llm-action-status" class="gm-status-line max-w-3xl" hidden role="status"></p>
 
     <div id="error" class="alert-error" role="alert" hidden></div>
-    <div id="loading" class="text-gm-steel text-sm">Loading...</div>
+    <div id="loading" class="text-app-muted text-sm">Loading...</div>
 
-    <section
+    <Panel
+      padded
       id="llm-filters"
-      class="rounded-xl border border-gm-border bg-gm-ghost px-4 py-4"
+      class="px-4 py-4"
       aria-label="Filter LLM list"
       hidden
     >
@@ -81,15 +85,15 @@ import LlmAgentsTopologyIsland from "@components/topology/LlmAgentsTopologyIslan
           <button type="button" id="llm-filter-clear" class="btn-secondary btn-sm w-full sm:w-auto">Clear filters</button>
         </div>
       </div>
-    </section>
+    </Panel>
 
     <div
       id="llm-bulk-actions"
-      class="rounded-xl border border-gm-border bg-gm-ghost px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+      class="gm-panel gm-panel--padded px-4 py-3 flex flex-wrap items-center justify-between gap-3"
       aria-live="polite"
       hidden
     >
-      <p id="llm-bulk-count" class="text-sm text-gm-steel m-0">0 selected</p>
+      <p id="llm-bulk-count" class="text-sm text-app-muted m-0">0 selected</p>
       <div class="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -128,16 +132,16 @@ import LlmAgentsTopologyIsland from "@components/topology/LlmAgentsTopologyIslan
       </table>
     </div>
 
-    <p id="empty" class="text-gm-steel text-sm" hidden>No LLMs yet. Create one to use chat completions.</p>
-  </div>
+    <p id="empty" class="text-app-muted text-sm" hidden>No LLMs yet. Create one to use chat completions.</p>
+  </PageShell>
 
-  <dialog id="modal" class="rounded-xl border border-gm-border bg-gm-ghost p-0 max-w-5xl w-[94vw] shadow-xl backdrop:bg-black/60">
-    <div class="card-body max-h-[85vh] overflow-y-auto">
-      <h2 id="modal-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-4">New LLM</h2>
+  <ModalDialog id="modal">
+    <div class="card-body gm-modal-dialog-body">
+      <h2 id="modal-title" class="gm-modal-title">New LLM</h2>
       <form id="form" class="flex flex-col gap-4">
         <input type="hidden" id="form-id" />
-        <div class="rounded-xl border border-gm-border bg-gm-ghost p-2 -mt-1">
-          <p class="text-xs font-medium text-gm-steel m-0 mb-1">Agents using this LLM</p>
+        <div class="gm-modal-section p-2 -mt-1">
+          <p class="text-xs font-medium text-app-muted m-0 mb-1">Agents using this LLM</p>
           <LlmAgentsTopologyIsland client:load />
         </div>
         <div class="form-field">
@@ -174,13 +178,13 @@ import LlmAgentsTopologyIsland from "@components/topology/LlmAgentsTopologyIslan
 
         <details
           id="llm-advanced-accordion"
-          class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden llm-advanced-accordion"
+          class="gm-modal-accordion llm-advanced-accordion"
         >
           <summary
             class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-gm-teal/10 [&::-webkit-details-marker]:hidden"
           >
             <div class="min-w-0">
-              <span class="font-medium text-gm-ocean">Advanced settings</span>
+              <span class="font-medium">Advanced settings</span>
               <span class="block text-xs text-gm-steel mt-0.5">
                 Token limits, sampling temperature, and extra JSON — optional
               </span>
@@ -214,14 +218,14 @@ import LlmAgentsTopologyIsland from "@components/topology/LlmAgentsTopologyIslan
         <!-- Edit only: minimal chat via /raw/v1/chat/completions -->
         <details
           id="llm-chat-accordion"
-          class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden llm-chat-accordion"
+          class="gm-modal-accordion llm-chat-accordion"
           hidden
         >
           <summary
             class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-gm-teal/10 [&::-webkit-details-marker]:hidden"
           >
             <div class="min-w-0">
-              <span class="font-medium text-gm-ocean">Chat with model</span>
+              <span class="font-medium">Chat with model</span>
               <span class="block text-xs text-gm-steel mt-0.5">
                 Uses <code class="text-gm-steel">POST /raw/v1/chat/completions</code> — the <strong>Name</strong> field is the <code class="text-gm-steel">model</code> (it must exist in the DB; save first if you changed the name).
               </span>
@@ -250,7 +254,7 @@ import LlmAgentsTopologyIsland from "@components/topology/LlmAgentsTopologyIslan
               <div class="text-xs font-medium text-gm-steel mb-1">Response</div>
               <pre
                 id="llm-chat-response"
-                class="m-0 p-3 rounded-lg bg-gm-ghost text-sm text-gm-ocean font-mono whitespace-pre-wrap break-words border border-gm-border min-h-[3rem]"
+                class="gm-modal-section m-0 p-3 rounded-lg text-sm text-app-text font-mono whitespace-pre-wrap break-words min-h-[3rem]"
               >—</pre>
             </div>
           </div>
@@ -268,39 +272,38 @@ import LlmAgentsTopologyIsland from "@components/topology/LlmAgentsTopologyIslan
         </div>
       </form>
     </div>
-  </dialog>
+  </ModalDialog>
 
-  <dialog
+  <ModalDialog
     id="llm-list-test-result-dialog"
-    class="rounded-xl border border-gm-border bg-gm-ghost p-0 max-w-2xl w-[90vw] shadow-xl backdrop:bg-black/60"
     aria-labelledby="llm-list-test-result-title"
     aria-describedby="llm-list-test-result-message"
   >
-    <div class="card-body">
-      <h2 id="llm-list-test-result-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-2">
+    <div class="card-body gm-modal-dialog-body">
+      <h2 id="llm-list-test-result-title" class="gm-modal-title mb-2">
         Connection test
       </h2>
       <p
         id="llm-list-test-result-message"
-        class="text-sm m-0 mb-4 text-gm-ocean whitespace-pre-wrap"
+        class="text-sm m-0 mb-4 text-app-text whitespace-pre-wrap"
         role="status"
       ></p>
       <div class="form-actions">
         <button type="button" id="llm-list-test-result-ok" class="btn-primary">OK</button>
       </div>
     </div>
-  </dialog>
+  </ModalDialog>
 
-  <dialog id="delete-modal" class="rounded-xl border border-gm-border bg-gm-ghost p-0 max-w-2xl w-[90vw] shadow-xl backdrop:bg-black/60">
-    <div class="card-body">
-      <h2 class="text-lg font-semibold text-gm-ocean mt-0 mb-2">Delete LLM</h2>
-      <p class="text-gm-ocean text-sm mb-4">Delete <strong id="delete-name" class="text-gm-ocean font-semibold"></strong>?</p>
+  <ModalDialog id="delete-modal">
+    <div class="card-body gm-modal-dialog-body">
+      <h2 class="gm-modal-title mb-2">Delete LLM</h2>
+      <p class="text-app-text text-sm mb-4">Delete <strong id="delete-name" class="text-app-text font-semibold"></strong>?</p>
       <div class="form-actions">
         <button type="button" id="btn-delete-cancel" class="btn-secondary">Cancel</button>
         <button type="button" id="btn-delete-confirm" class="btn-danger">Delete</button>
       </div>
     </div>
-  </dialog>
+  </ModalDialog>
 
   <script>
     function initLlmsPage() {
@@ -1464,30 +1467,6 @@ import LlmAgentsTopologyIsland from "@components/topology/LlmAgentsTopologyIslan
   </script>
 
   <style is:global>
-    #modal[open] {
-      position: fixed;
-      inset: 0;
-      margin: auto;
-      width: min(94vw, 64rem);
-      height: fit-content;
-      max-height: calc(100vh - 2rem);
-    }
-    #llm-list-test-result-dialog[open] {
-      position: fixed;
-      inset: 0;
-      margin: auto;
-      width: min(90vw, 32rem);
-      height: fit-content;
-      max-height: calc(100vh - 2rem);
-    }
-    #delete-modal[open] {
-      position: fixed;
-      inset: 0;
-      margin: auto;
-      width: min(90vw, 40rem);
-      height: fit-content;
-      max-height: calc(100vh - 2rem);
-    }
     .llm-chat-accordion .accordion-chevron {
       display: inline-block;
       transition: transform 0.2s ease;
