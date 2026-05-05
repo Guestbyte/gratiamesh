@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from backend.core.concurrency import acquire_upstream_slot_worker
 from backend.domain.llm_providers.openai_compat_base import (
-    DEFAULT_GEMINI_OPENAI_BASE,
+    DEFAULT_GEMINI_OPENAI_BASE, # ruff: noqa: F401
     default_openai_compat_base_url_for_provider,
     normalize_openai_compat_base_url,
 )

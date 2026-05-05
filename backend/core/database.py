@@ -131,7 +131,7 @@ def _ensure_postgres_engine_from_topology() -> None:
     """Crea o elimina el motor PostgreSQL según conexión registrada y topología."""
     global _postgres_engine
     from backend.core.crypto_secrets import decrypt_secret
-    from backend.models.catalog import DatabaseTopology, ExternalDatabaseConnection
+    from backend.models.catalog import ExternalDatabaseConnection
     from backend.services.database_topology import (
         build_postgres_url,
         get_or_create_topology,
@@ -798,7 +798,6 @@ def _migrate_app_settings_system_avatar_mime(engine) -> None:
 
 def _sqlite_migrate_users_api_key(engine) -> None:
     """Add users.api_key para usuarios existentes; genera keys si faltan."""
-    from sqlalchemy.orm import Session
 
     from backend.models.user import User
     from backend.services.user_api_key import generate_user_api_key

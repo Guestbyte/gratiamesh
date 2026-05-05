@@ -7,7 +7,6 @@ Agentes (paridad conceptual con CopilotPath / admin copilots en SofIA completo).
 from __future__ import annotations
 
 from datetime import datetime
-from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     JSON,

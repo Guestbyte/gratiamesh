@@ -11,7 +11,6 @@ from uuid import uuid4
 from backend.core.utc_now import utc_now_naive
 
 import logfire
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from backend.models.user import Session as SessionModel, User

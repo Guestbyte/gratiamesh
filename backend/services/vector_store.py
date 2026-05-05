@@ -8,7 +8,7 @@ Optional backend: Qdrant (QDRANT_URL).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Iterable, Protocol
+from typing import Any, Protocol
 
 import logfire
 

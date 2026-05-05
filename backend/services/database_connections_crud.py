@@ -5,7 +5,7 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 
 from backend.core.crypto_secrets import decrypt_secret, encrypt_secret
-from backend.models.catalog import DatabaseTopology, ExternalDatabaseConnection
+from backend.models.catalog import ExternalDatabaseConnection
 from backend.schemas.database_cluster import (
     ExternalDatabaseConnectionCreate,
     ExternalDatabaseConnectionUpdate,
