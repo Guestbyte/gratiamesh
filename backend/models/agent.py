@@ -7,6 +7,7 @@ Agentes (paridad conceptual con CopilotPath / admin copilots en SofIA completo).
 from __future__ import annotations
 
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     JSON,
@@ -23,6 +24,9 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.core.database_bases import Base
+
+if TYPE_CHECKING:
+    from backend.models.llm import LLM
 
 
 class Agent(Base):

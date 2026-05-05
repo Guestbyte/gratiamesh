@@ -2,19 +2,19 @@
 
 from __future__ import annotations
 
-from sqlalchemy.orm import Session
-
 import logging
 
-from backend.core.crypto_secrets import decrypt_secret, encrypt_secret
+from sqlalchemy.orm import Session
 
-logger = logging.getLogger(__name__)
 from backend.models.storage_config import StoragePurposeBinding, StorageSource
 from backend.schemas.storage import (
     StorageBindingsUpdate,
     StorageSourceCreate,
     StorageSourceUpdate,
 )
+from backend.core.crypto_secrets import decrypt_secret, encrypt_secret
+
+logger = logging.getLogger(__name__)
 
 
 def list_storage_sources(db: Session) -> list[StorageSource]:

@@ -7,14 +7,13 @@ from __future__ import annotations
 import logging
 from typing import Optional
 
-from sqlalchemy.orm import Session
-
-logger = logging.getLogger(__name__)
-
 from botocore.exceptions import ClientError
+from sqlalchemy.orm import Session
 
 from backend.services.s3_dynamic import client_from_storage_source
 from backend.services.storage_crud import resolve_purpose
+
+logger = logging.getLogger(__name__)
 
 
 def build_object_key(prefix: str, *parts: str) -> str:

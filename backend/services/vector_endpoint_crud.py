@@ -122,6 +122,6 @@ def probe_saved_endpoint(db: Session, endpoint_id: int) -> tuple[bool, str]:
     from backend.services.knowledge_connection import decrypted_connection
 
     conn = decrypted_connection(row.connection_encrypted)
-    vk = endpoint_kind_to_vector_backend(row.kind)
+    endpoint_kind_to_vector_backend(row.kind)
     req = VectorEndpointTestRequest(kind=row.kind, connection=conn)
     return probe_vector_connection(req)

@@ -10,6 +10,7 @@ import logging
 from datetime import datetime, timezone
 
 from sqlalchemy import MetaData, Table, delete, insert, select, text
+from sqlalchemy.engine import Engine
 
 logger = logging.getLogger(__name__)
 
