@@ -8,7 +8,6 @@ Orden de señales (diseño): HTTP (RED) → event loop lag → /raw chat → rat
 
 from __future__ import annotations
 
-import os
 import threading
 from collections import deque
 

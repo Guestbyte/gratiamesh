@@ -6,7 +6,6 @@ Reutiliza el protocolo VectorStore de `vector_store.py` con `collection` = `sofi
 
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 from typing import Any
@@ -127,7 +126,6 @@ class PgVectorKnowledgeStore:
 
     def __init__(self, dsn: str):
         try:
-            import psycopg2  # type: ignore
             from psycopg2 import sql  # type: ignore
         except Exception as e:
             raise RuntimeError("psycopg2 is not installed") from e

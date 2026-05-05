@@ -22,7 +22,6 @@ from backend.schemas.alerts import (
 from backend.services.alert_rules_service import (
     create_rule,
     delete_rule,
-    ensure_state,
     get_rule,
     list_rules,
     mute_rule,

@@ -4,7 +4,6 @@ Agregaciones ligeras para KPIs del dashboard (una sola ronda de consultas).
 
 from __future__ import annotations
 
-from datetime import datetime
 from pathlib import Path
 
 import logfire

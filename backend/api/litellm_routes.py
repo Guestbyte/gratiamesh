@@ -4,14 +4,12 @@ API: instancias y sincronización de modelos desde LiteLLM.
 
 from __future__ import annotations
 
-import asyncio
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from backend.core.database import get_db
-from backend.models.litellm_instance import LiteLLMInstance
 from backend.schemas.litellm_instance import (
     LiteLLMInstanceCreate,
     LiteLLMInstanceResponse,

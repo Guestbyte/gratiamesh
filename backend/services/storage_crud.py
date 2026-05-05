@@ -12,7 +12,6 @@ logger = logging.getLogger(__name__)
 from backend.models.storage_config import StoragePurposeBinding, StorageSource
 from backend.schemas.storage import (
     StorageBindingsUpdate,
-    StoragePurposeBindingItem,
     StorageSourceCreate,
     StorageSourceUpdate,
 )

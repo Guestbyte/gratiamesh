@@ -5,7 +5,6 @@ CRUD de usuarios + hasheo de password.
 from __future__ import annotations
 
 import logfire
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.models.user import User

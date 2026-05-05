@@ -6,7 +6,6 @@ Usa audit_events para no introducir otra tabla de eventos.
 
 from __future__ import annotations
 
-import json
 from datetime import datetime, timezone
 
 from backend.core.database import get_session_local
