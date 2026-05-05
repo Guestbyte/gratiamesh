@@ -17,7 +17,6 @@ API REST (base /api/v1).
 """
 
 import asyncio
-import os
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
 from starlette.responses import JSONResponse

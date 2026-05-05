@@ -9,8 +9,9 @@ from openai import APIError, AsyncOpenAI
 from sqlalchemy.orm import Session
 
 from backend.core.concurrency import acquire_upstream_slot_worker
+from backend.domain.llm_providers.constants import PROVIDER_GEMINI
 from backend.domain.llm_providers.openai_compat_base import (
-    DEFAULT_GEMINI_OPENAI_BASE, # ruff: noqa: F401
+    DEFAULT_GEMINI_OPENAI_BASE,
     default_openai_compat_base_url_for_provider,
     normalize_openai_compat_base_url,
 )
@@ -26,7 +27,12 @@ def _resolve_embedding_openai_base_url(*, provider: str, base_url: str | None) -
     """
     raw = (base_url or "").strip()
     if not raw:
-        raw = default_openai_compat_base_url_for_provider(provider_canonical=provider)
+        if (provider or "").strip().lower() == PROVIDER_GEMINI:
+            raw = DEFAULT_GEMINI_OPENAI_BASE
+        else:
+            raw = default_openai_compat_base_url_for_provider(
+                provider_canonical=provider
+            )
     return normalize_openai_compat_base_url(provider_canonical=provider, base_url=raw)
 
 
