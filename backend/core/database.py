@@ -282,6 +282,7 @@ def init_db() -> None:
     _migrate_knowledge_chat_feedback_table(_sqlite_engine)
     _migrate_daily_token_totals_and_app_budget(_sqlite_engine)
     _migrate_dataretrievers_table(_sqlite_engine)
+    _migrate_webhooks_table(_sqlite_engine)
 
     _catalog_session_local = sessionmaker(
         autocommit=False, autoflush=False, bind=_sqlite_engine
@@ -311,6 +312,8 @@ def init_db() -> None:
         _migrate_vector_endpoints_catalog(_postgres_engine)
         _migrate_knowledge_chat_feedback_table(_postgres_engine)
         _migrate_daily_token_totals_and_app_budget(_postgres_engine)
+        _migrate_dataretrievers_table(_postgres_engine)
+        _migrate_webhooks_table(_postgres_engine)
     _wire_session_factories()
 
 
@@ -345,6 +348,7 @@ def reinit_app_engines() -> None:
         _migrate_knowledge_chat_feedback_table(_postgres_engine)
         _migrate_daily_token_totals_and_app_budget(_postgres_engine)
         _migrate_dataretrievers_table(_postgres_engine)
+        _migrate_webhooks_table(_postgres_engine)
     _wire_session_factories()
 
 
@@ -985,3 +989,71 @@ def _sqlite_migrate_audit_settings_prune(engine) -> None:
                     "ALTER TABLE audit_settings ADD COLUMN prune_interval_seconds INTEGER NOT NULL DEFAULT 3600"
                 )
             )
+
+
+def _migrate_webhooks_table(engine) -> None:
+    """Create webhooks and webhook_deliveries tables if they don't exist."""
+    from sqlalchemy import inspect, text
+
+    insp = inspect(engine)
+    if not insp.has_table("webhooks"):
+        dialect = engine.dialect.name
+        with engine.begin() as conn:
+            if dialect == "postgresql":
+                conn.execute(text("""
+                    CREATE TABLE webhooks (
+                        id SERIAL PRIMARY KEY,
+                        name VARCHAR(255) NOT NULL UNIQUE,
+                        url TEXT NOT NULL,
+                        event_types TEXT NOT NULL DEFAULT '[]',
+                        enabled BOOLEAN NOT NULL DEFAULT TRUE,
+                        auth_type VARCHAR(16) NOT NULL DEFAULT 'none',
+                        auth_secret_encrypted TEXT NOT NULL DEFAULT '',
+                        custom_headers_json TEXT NOT NULL DEFAULT '{}',
+                        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    )
+                """))
+                conn.execute(text("""
+                    CREATE TABLE webhook_deliveries (
+                        id SERIAL PRIMARY KEY,
+                        webhook_id INTEGER NOT NULL REFERENCES webhooks(id),
+                        event_type VARCHAR(128) NOT NULL,
+                        payload_json TEXT NOT NULL DEFAULT '{}',
+                        status_code INTEGER,
+                        response_body TEXT,
+                        attempted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        retry_count INTEGER NOT NULL DEFAULT 0,
+                        success BOOLEAN NOT NULL DEFAULT FALSE,
+                        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    )
+                """))
+            else:
+                conn.execute(text("""
+                    CREATE TABLE webhooks (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        name VARCHAR(255) NOT NULL UNIQUE,
+                        url TEXT NOT NULL,
+                        event_types TEXT NOT NULL DEFAULT '[]',
+                        enabled INTEGER NOT NULL DEFAULT 1,
+                        auth_type VARCHAR(16) NOT NULL DEFAULT 'none',
+                        auth_secret_encrypted TEXT NOT NULL DEFAULT '',
+                        custom_headers_json TEXT NOT NULL DEFAULT '{}',
+                        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    )
+                """))
+                conn.execute(text("""
+                    CREATE TABLE webhook_deliveries (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        webhook_id INTEGER NOT NULL REFERENCES webhooks(id),
+                        event_type VARCHAR(128) NOT NULL,
+                        payload_json TEXT NOT NULL DEFAULT '{}',
+                        status_code INTEGER,
+                        response_body TEXT,
+                        attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        retry_count INTEGER NOT NULL DEFAULT 0,
+                        success INTEGER NOT NULL DEFAULT 0,
+                        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    )
+                """))

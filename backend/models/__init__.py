@@ -18,6 +18,8 @@ from backend.models.knowledge import Knowledge, KnowledgeDocument
 from backend.models.vector_endpoint import VectorEndpoint
 from backend.models.knowledge_feedback import KnowledgeChatFeedback
 from backend.models.daily_token_totals import DailyTokenTotals
+from backend.models.webhook import Webhook
+from backend.models.webhook_delivery import WebhookDelivery
 
 __all__ = [
     "Agent",
@@ -42,4 +44,6 @@ __all__ = [
     "VectorEndpoint",
     "KnowledgeChatFeedback",
     "DailyTokenTotals",
+    "Webhook",
+    "WebhookDelivery",
 ]
