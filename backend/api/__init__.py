@@ -564,6 +564,9 @@ def patch_app_settings_endpoint(
         smtp_use_tls=body.smtp_use_tls,
         sendgrid_api_key=body.sendgrid_api_key,
         resend_api_key=body.resend_api_key,
+        pg_pool_size=body.pg_pool_size,
+        pg_max_overflow=body.pg_max_overflow,
+        pg_pool_recycle=body.pg_pool_recycle,
     )
     return app_settings_response_from_row(row)
 

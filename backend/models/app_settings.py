@@ -130,6 +130,18 @@ class AppSettings(Base):
     # API providers
     sendgrid_api_key_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
     resend_api_key_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # PostgreSQL pool tuning (aplica cuando primary_kind == postgresql)
+    pg_pool_size: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("20"), default=20
+    )
+    pg_max_overflow: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("30"), default=30
+    )
+    pg_pool_recycle: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("300"), default=300
+    )
+
     updated_at: Mapped[datetime | None] = mapped_column(
         DateTime, server_default=func.now(), onupdate=func.now()
     )

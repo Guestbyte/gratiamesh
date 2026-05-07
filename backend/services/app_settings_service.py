@@ -79,6 +79,9 @@ def update_app_settings(
     smtp_use_tls: bool | None = None,
     sendgrid_api_key: str | None = None,
     resend_api_key: str | None = None,
+    pg_pool_size: int | None = None,
+    pg_max_overflow: int | None = None,
+    pg_pool_recycle: int | None = None,
 ) -> AppSettings:
     row = get_app_settings(db)
     if app_display_name is not None:
@@ -174,6 +177,12 @@ def update_app_settings(
 
         ak = str(resend_api_key).strip()
         row.resend_api_key_encrypted = encrypt_secret(ak) if ak else None
+    if pg_pool_size is not None:
+        row.pg_pool_size = max(1, min(int(pg_pool_size), 500))
+    if pg_max_overflow is not None:
+        row.pg_max_overflow = max(0, min(int(pg_max_overflow), 500))
+    if pg_pool_recycle is not None:
+        row.pg_pool_recycle = max(30, min(int(pg_pool_recycle), 3600))
     if row.langfuse_enabled and row.langsmith_enabled:
         row.langsmith_enabled = False
     if max_concurrent_upstream is not None:

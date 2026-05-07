@@ -35,6 +35,6 @@ def build_postgres_url(
     sslmode: str,
 ) -> str:
     return (
-        f"postgresql+psycopg2://{quote_plus(db_user)}:{quote_plus(password)}"
+        f"postgresql+psycopg://{quote_plus(db_user)}:{quote_plus(password)}"
         f"@{host}:{port}/{quote_plus(database)}?sslmode={quote_plus(sslmode)}"
     )
