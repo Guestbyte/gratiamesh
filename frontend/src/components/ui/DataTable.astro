@@ -34,6 +34,7 @@ const {
   showCheckbox = false,
   checkboxId,
   checkboxLabel = "Select all",
+  density = "default",
   class: className,
   ...rest
 } = Astro.props;
@@ -46,7 +47,7 @@ function alignClass(align?: string) {
 ---
 
 <div
-  class:list={["rounded-xl border border-gm-border gm-surface-panel overflow-hidden", className]}
+  class:list={["rounded-xl border border-gm-border gm-surface-panel overflow-hidden shadow-sm", className]}
   {...rest}
   id={wrapId}
   hidden
@@ -55,14 +56,14 @@ function alignClass(align?: string) {
     <thead>
       <tr class="border-b border-gm-border">
         {showCheckbox && (
-          <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost w-12">
+          <th class="px-3 py-2.5 text-left text-xs font-semibold tracking-wide text-gm-steel bg-gm-ghost/60 w-12">
             <input type="checkbox" id={checkboxId} aria-label={checkboxLabel} />
           </th>
         )}
         {columns.map((col) => (
           <th
             class:list={[
-              "px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost",
+              "px-3 py-2.5 text-xs font-semibold tracking-wide text-gm-steel bg-gm-ghost/60",
               alignClass(col.align),
               col.nowrap && "whitespace-nowrap",
               col.width,
@@ -73,7 +74,7 @@ function alignClass(align?: string) {
         ))}
       </tr>
     </thead>
-    <tbody id={tbodyId} class="divide-y divide-gm-border">
+    <tbody id={tbodyId} class={`divide-y divide-gm-border data-table-body data-table-density-${density}`}>
       <slot name="tbody" />
     </tbody>
   </table>
