@@ -54,6 +54,11 @@ const navSettingsActive = currentPath.startsWith("/settings");
           <a href="/admin/audit" data-astro-prefetch="viewport" class:list={[{ active: currentPath.startsWith("/admin/audit") }]}>Audit log</a>
           <a href="/admin/scheduled" data-astro-prefetch="viewport" class:list={[{ active: currentPath.startsWith("/admin/scheduled") }]}>Scheduled tasks</a>
           <a href="/api-explorer" data-astro-prefetch="viewport" class:list={[{ active: currentPath === "/api-explorer" }]}>API Explorer</a>
+          <a href="/admin/storage" data-astro-prefetch="viewport" class:list={[{ active: currentPath.startsWith("/admin/storage") }]}>Storage</a>
+          <a href="/admin/database" data-astro-prefetch="viewport" class:list={[{ active: currentPath.startsWith("/admin/database") }]}>Database</a>
+          <a href="/admin/snapshots" data-astro-prefetch="viewport" class:list={[{ active: currentPath.startsWith("/admin/snapshots") }]}>Snapshots</a>
+          <a href="/admin/alerts" data-astro-prefetch="viewport" class:list={[{ active: currentPath.startsWith("/admin/alerts") }]}>Alerts</a>
+          <a href="/admin/observability" data-astro-prefetch="viewport" class:list={[{ active: currentPath.startsWith("/admin/observability") }]}>Observability</a>
         </div>
       </details>
 
@@ -61,21 +66,7 @@ const navSettingsActive = currentPath.startsWith("/settings");
         <summary class:list={["nav-dropdown-trigger", { active: navSettingsActive }]}>Settings</summary>
         <div class="nav-dropdown-panel nav-dropdown-panel-settings" role="group" aria-label="Application settings">
           <a href="/settings" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive(null) }]}>All settings</a>
-
-          <span class="nav-dropdown-heading">Data plane</span>
-          <a href="/settings?panel=storage" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("storage") }]}>Storage (S3 / MinIO)</a>
-          <a href="/settings?panel=database" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("database") }]}>Database cluster</a>
-          <a href="/settings?panel=vector-stores" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("vector-stores") }]}>Vector stores</a>
-
-          <span class="nav-dropdown-heading">Automation &amp; data movement</span>
-          <a href="/settings?panel=import-export" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("import-export") }]}>Import / Export</a>
-
-          <span class="nav-dropdown-heading">App &amp; delivery</span>
           <a href="/settings?panel=application" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("application") }]}>Application</a>
-          <a href="/settings?panel=alerts" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("alerts") }]}>Alerts</a>
-
-          <span class="nav-dropdown-heading">Integrations</span>
-          <a href="/settings?panel=observability" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("observability") }]}>Observability</a>
           <a href="/settings?panel=llm-provider-defaults" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("llm-provider-defaults") }]}>LLM provider defaults</a>
           <a href="/settings?panel=litellm" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("litellm") }]}>LiteLLM</a>
         </div>

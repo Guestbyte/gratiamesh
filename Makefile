@@ -16,6 +16,10 @@ help:
 	@echo "  make test-backend - Ejecutar tests de backend (pytest)"
 	@echo "  make test-ruff    - Ruff check sobre backend/ (pip install ruff; ver README para format)"
 	@echo "  make test-trivy   - Trivy: escaneo imagen $(DOCKER_IMAGE):latest (requiere make docker-build o imagen local; trivy en PATH o vía Docker)"
+	@echo "  make test-load           - Test carga: endpoints públicos (Python nativo + httpx)"
+	@echo "  make test-load-auth      - Test carga: endpoints autenticados (Python + httpx)"
+	@echo "  make test-load-duration  - Test carga: modo duración 30s, 100 concurrentes"
+	@echo "  make test-load-history   - Ver tabla comparativa histórica de tests de carga"
 	@echo "  make test-front          - Ejecutar tests de frontend (vitest)"
 	@echo "  make test-front-coverage - Tests frontend con informe de cobertura (HTML en frontend/coverage/)"
 	@echo "  make test-e2e            - E2E Playwright completo (stack arriba; recomendado: make dev-e2e)"
@@ -124,3 +128,44 @@ docker-run:
 .PHONY: docker-stop
 docker-stop:
 	- docker stop $(PROJECT_NAME) || true
+
+# ── Load Testing (test de carga) ──────────────────────────────────────────────
+
+# Ejecuta la imagen de producción con rate limit desactivado para benchmarking limpio.
+.PHONY: docker-run-load
+docker-run-load:
+	docker run -d --rm -p 8000:8000 --name $(PROJECT_NAME)-load \
+		-e SOFIA_APP_RATE_LIMIT_ENABLED=false \
+		$(DOCKER_IMAGE):latest
+	@echo "Imagen de producción arrancada con rate limit OFF en :8000"
+	@echo "Espera ~10s y ejecuta: make test-load o make test-load-auth"
+
+# Endpoints públicos: health, ready, version. Sin auth, sin DB (o SELECT 1).
+.PHONY: test-load
+test-load:
+	@python3 scripts/load_test.py \
+		--url http://localhost:8000 \
+		--endpoints /api/v1/health /api/v1/version /api/v1/ready \
+		--concurrency 50 --requests 5000
+
+# Endpoints autenticados: login previo, sesión compartida.
+# Ideal para medir overhead de AuthMiddleware + DB.
+.PHONY: test-load-auth
+test-load-auth:
+	@python3 scripts/load_test.py \
+		--url http://localhost:8000 --auth \
+		--endpoints /api/v1/auth/me /api/v1/llm/providers /api/v1/agents \
+		--concurrency 50 --requests 5000
+
+# Modo duración: 30 segundos, 100 concurrentes. Útil para comparar iteraciones.
+.PHONY: test-load-duration
+test-load-duration:
+	@python3 scripts/load_test.py \
+		--url http://localhost:8000 \
+		--endpoints /api/v1/health /api/v1/ready \
+		--concurrency 100 --duration 30
+
+# Ver tabla comparativa histórica de todos los runs de carga.
+.PHONY: test-load-history
+test-load-history:
+	@cat test-results/load/README.md 2>/dev/null || echo "Sin historial. Ejecuta make test-load primero."

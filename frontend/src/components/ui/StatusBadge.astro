@@ -1,0 +1,35 @@
+---
+/**
+ * StatusBadge — Gratia UI
+ * Badge de estado semántico para tablas CRUD.
+ * Soporta: active/inactive, success/warning/error/info + custom.
+ */
+interface Props {
+  status: "active" | "inactive" | "success" | "warning" | "error" | "info" | "pending" | string;
+  label?: string;
+  id?: string;
+  class?: string;
+}
+
+const { status, label, id, class: className } = Astro.props;
+
+const config: Record<string, { text: string; classes: string }> = {
+  active:    { text: label || "Active",    classes: "bg-emerald-950/40 border-emerald-700/50 text-emerald-200" },
+  inactive:  { text: label || "Inactive",   classes: "bg-red-950/30 border-red-600/40 text-red-200" },
+  success:   { text: label || "Success",    classes: "bg-emerald-950/40 border-emerald-700/50 text-emerald-200" },
+  warning:   { text: label || "Warning",    classes: "bg-amber-950/30 border-amber-600/40 text-amber-200" },
+  error:     { text: label || "Error",      classes: "bg-red-950/30 border-red-600/40 text-red-200" },
+  info:      { text: label || "Info",       classes: "bg-sky-950/30 border-sky-600/40 text-sky-200" },
+  pending:   { text: label || "Pending",    classes: "bg-slate-700/30 border-slate-500/40 text-slate-300" },
+};
+
+const c = config[status] || { text: label || status, classes: "bg-slate-700/30 border-slate-500/40 text-slate-300" };
+---
+
+<span
+  id={id}
+  class:list={["inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border", c.classes, className]}
+>
+  <span class="w-1.5 h-1.5 rounded-full bg-current opacity-80" aria-hidden="true"></span>
+  {c.text}
+</span>

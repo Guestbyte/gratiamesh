@@ -1,4 +1,8 @@
 ---
+import CrudModal from "@components/ui/CrudModal.astro";
+import DataTable from "@components/ui/DataTable.astro";
+import EmptyState from "@components/ui/EmptyState.astro";
+import LoadingState from "@components/ui/LoadingState.astro";
 import ModalDialog from "@components/ui/ModalDialog.astro";
 import PageHeader from "@components/ui/PageHeader.astro";
 import PageShell from "@components/ui/PageShell.astro";
@@ -102,7 +106,7 @@ import BaseLayout from "@layouts/BaseLayout.astro";
       </table>
     </div>
 
-    <p id="empty" class="text-app-muted text-sm" hidden>No knowledge bases yet.</p>
+    <EmptyState id="empty" message="No knowledge bases yet." actionLabel="New knowledge" actionId="btn-new" hidden />
   </PageShell>
 
   <ModalDialog id="modal">

@@ -1,0 +1,136 @@
+---
+/**
+ * FormField — Gratia UI
+ * Encapsula: label + input/select/textarea/checkbox + hint/error
+ * Reduce duplicacion en formularios CRUD.
+ */
+import type { HTMLAttributes } from "astro/types";
+
+interface Props {
+  id: string;
+  label: string;
+  type?: "text" | "password" | "email" | "number" | "search" | "file" | "checkbox" | "select" | "textarea" | "datetime-local" | "hidden";
+  placeholder?: string;
+  required?: boolean;
+  hint?: string;
+  class?: string;
+  options?: Array<{ value: string; label: string }>;
+  value?: string;
+  checked?: boolean;
+  min?: number | string;
+  max?: number | string;
+  step?: number | string;
+  accept?: string;
+  rows?: number;
+  autocomplete?: string;
+  ariaLabel?: string;
+  readonly?: boolean;
+  disabled?: boolean;
+}
+
+const {
+  id,
+  label,
+  type = "text",
+  placeholder,
+  required,
+  hint,
+  class: className,
+  options = [],
+  value,
+  checked,
+  min,
+  max,
+  step,
+  accept,
+  rows = 5,
+  autocomplete,
+  ariaLabel,
+  readonly,
+  disabled,
+} = Astro.props;
+
+const isCheckbox = type === "checkbox";
+const isSelect = type === "select";
+const isTextarea = type === "textarea";
+const isHidden = type === "hidden";
+
+const inputClasses = [
+  isCheckbox ? "form-input-checkbox" : isTextarea ? "form-input font-mono text-xs" : "form-input",
+  className,
+].filter(Boolean).join(" ");
+---
+
+{!isHidden && (
+  <div class:list={["form-field", { "m-0": isCheckbox }]}>
+    {isCheckbox ? (
+      <label class="flex items-center gap-2 cursor-pointer">
+        <input
+          type="checkbox"
+          id={id}
+          name={id}
+          class={inputClasses}
+          checked={checked}
+          disabled={disabled}
+          aria-label={ariaLabel}
+        />
+        <span class="form-label m-0">{label}{required && <span class="text-red-500 ml-0.5">*</span>}</span>
+      </label>
+    ) : (
+      <>
+        <label for={id} class="form-label">
+          {label}{required && <span class="text-red-500 ml-0.5">*</span>}
+        </label>
+        {isSelect ? (
+          <select
+            id={id}
+            name={id}
+            class={inputClasses}
+            required={required}
+            disabled={disabled}
+            aria-label={ariaLabel}
+          >
+            {options.map((opt) => (
+              <option value={opt.value} selected={value === opt.value}>{opt.label}</option>
+            ))}
+          </select>
+        ) : isTextarea ? (
+          <textarea
+            id={id}
+            name={id}
+            class={inputClasses}
+            rows={rows}
+            placeholder={placeholder}
+            required={required}
+            disabled={disabled}
+            readonly={readonly}
+            aria-label={ariaLabel}
+          >{value}</textarea>
+        ) : (
+          <input
+            type={type}
+            id={id}
+            name={id}
+            class={inputClasses}
+            placeholder={placeholder}
+            required={required}
+            value={value}
+            min={min}
+            max={max}
+            step={step}
+            accept={accept}
+            autocomplete={autocomplete}
+            disabled={disabled}
+            readonly={readonly}
+            aria-label={ariaLabel}
+          />
+        )}
+      </>
+    )}
+    {hint && <p class="text-xs text-gm-steel mt-1 m-0" id={`${id}-hint`}>{hint}</p>}
+  </div>
+)}
+
+{isHidden && (
+  <input type="hidden" id={id} name={id} value={value} />
+)}
