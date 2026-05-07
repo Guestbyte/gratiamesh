@@ -992,10 +992,32 @@ def _sqlite_migrate_audit_settings_prune(engine) -> None:
 
 
 def _migrate_webhooks_table(engine) -> None:
-    """Create webhooks and webhook_deliveries tables if they don't exist."""
+    """Create webhooks and webhook_deliveries tables with correct schema.
+    Handles existing old-schema table by detecting mismatched columns."""
     from sqlalchemy import inspect, text
 
+    import logfire
+
     insp = inspect(engine)
+    if insp.has_table("webhooks"):
+        cols = {c["name"] for c in insp.get_columns("webhooks")}
+        if "name" not in cols:
+            # Old schema detected
+            with engine.begin() as conn:
+                count = conn.execute(text("SELECT COUNT(*) FROM webhooks")).scalar()
+                if count == 0:
+                    logfire.info("Replacing old webhooks table with new schema")
+                    conn.execute(text("DROP TABLE IF EXISTS webhook_deliveries"))
+                    conn.execute(text("DROP TABLE IF EXISTS webhooks"))
+                else:
+                    logfire.warning(
+                        "Existing webhooks table has incompatible schema and data; skipping migration"
+                    )
+                    return
+
+    if insp.has_table("webhooks"):
+        return
+
     if not insp.has_table("webhooks"):
         dialect = engine.dialect.name
         with engine.begin() as conn:
