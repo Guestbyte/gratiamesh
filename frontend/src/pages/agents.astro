@@ -479,7 +479,7 @@ import BaseLayout from "@layouts/BaseLayout.astro";
         const llmLabel = a.llm_name ? escapeHtml(a.llm_name) : '<span class="text-gm-steel">—</span>';
         const en = Boolean(a.enabled);
         const tglTitle = en ? "Disable agent" : "Enable agent";
-        return `<tr class="hover:bg-gm-teal/10 transition-colors" data-agent-id="${id}">
+        return `<tr class="table-row-hover transition-colors" data-agent-id="${id}">
               <td class="px-2 py-3">
                 <input type="checkbox" class="agents-row-select" data-select-id="${id}" aria-label="Select ${escapeAttr(a.indicator)}" ${
                   selectedAgentIds.has(id) ? "checked" : ""

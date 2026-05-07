@@ -800,6 +800,15 @@ html[data-theme="light"] .alert-error {
   padding: 0.5rem 0.75rem;
 }
 
+/* Generic row hover for inline tables in priority pages */
+tr.table-row-hover:hover {
+  background-color: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  transition: background-color var(--duration-fast, 150ms) var(--ease-standard);
+}
+tr.table-row-hover:nth-child(even) {
+  background-color: color-mix(in srgb, var(--surface) 96%, var(--text-muted));
+}
+
 /* === Accordion Corporate Styling === */
 .gm-modal-accordion {
   border: 1px solid var(--border);
