@@ -69,15 +69,18 @@ import BaseLayout from "@layouts/BaseLayout.astro";
               <input id="admin-webhook-url" type="url" class="form-input" placeholder="https://example.com/webhook" />
             </div>
             <div class="form-field md:col-span-2">
-              <label class="form-label" for="webhook-events">Event Types (comma-separated)</label>
-              <input
-                id="admin-webhook-events"
-                type="text"
-                class="form-input"
-                placeholder="message.created, agent.executed, llm.completed"
-              />
+              <label class="form-label" for="webhook-events">Event Types</label>
+              <select id="admin-webhook-events" multiple class="form-input min-h-[120px]">
+                <option value="auth">auth (login, logout)</option>
+                <option value="http">http (API requests)</option>
+                <option value="raw">raw (chat completions)</option>
+                <option value="system">system (scheduled tasks)</option>
+                <option value="data_retriever">data_retriever (data retriever CRUD)</option>
+                <option value="datasource">datasource (datasource CRUD)</option>
+                <option value="*">* (All events)</option>
+              </select>
               <p class="text-xs text-gm-steel m-0 mt-1">
-                Comma-separated list of event types to subscribe to.
+                Hold Ctrl/Cmd to select multiple event types.
               </p>
             </div>
             <div class="form-field">
@@ -229,15 +232,10 @@ import BaseLayout from "@layouts/BaseLayout.astro";
         }
       }
 
-      function parseEventTypes(v) {
-        var s = String(v || "").trim();
-        if (!s) return [];
-        return s
-          .split(",")
-          .map(function (x) {
-            return String(x || "").trim();
-          })
-          .filter(Boolean);
+      function getSelectedEventTypes() {
+        var sel = webhookEl("admin-webhook-events");
+        if (!sel) return [];
+        return Array.from(sel.selectedOptions).map(function (opt) { return opt.value; });
       }
 
       function renderWebhookRows(items) {
@@ -344,8 +342,14 @@ import BaseLayout from "@layouts/BaseLayout.astro";
         if (urlEl) urlEl.value = mode === "edit" ? String(r.url || "") : "";
         var eventsEl = webhookEl("admin-webhook-events");
         if (eventsEl) {
-          eventsEl.value =
-            mode === "edit" && r.event_types ? r.event_types.join(", ") : "";
+          Array.from(eventsEl.options).forEach(function (opt) { opt.selected = false; });
+          if (mode === "edit" && r.event_types && Array.isArray(r.event_types)) {
+            r.event_types.forEach(function (et) {
+              Array.from(eventsEl.options).forEach(function (opt) {
+                if (opt.value === et) opt.selected = true;
+              });
+            });
+          }
         }
         var authTypeEl = webhookEl("admin-webhook-auth-type");
         if (authTypeEl) authTypeEl.value = mode === "edit" ? String(r.auth_type || "none") : "none";
@@ -412,7 +416,7 @@ import BaseLayout from "@layouts/BaseLayout.astro";
         var body = {
           name: name,
           url: url,
-          event_types: parseEventTypes(eventsEl ? eventsEl.value : ""),
+          event_types: getSelectedEventTypes(),
           auth_type: authTypeEl ? String(authTypeEl.value || "none") : "none",
           enabled: !!(enabledEl && enabledEl.checked),
         };
