@@ -1,0 +1,639 @@
+---
+import ModalDialog from "@components/ui/ModalDialog.astro";
+import PageHeader from "@components/ui/PageHeader.astro";
+import PageShell from "@components/ui/PageShell.astro";
+import BaseLayout from "@layouts/BaseLayout.astro";
+---
+
+<BaseLayout title="Webhooks">
+  <PageShell>
+    <PageHeader title="Webhooks">
+      <button type="button" slot="actions" id="admin-webhook-create" class="btn-primary btn-sm">Add webhook</button>
+    </PageHeader>
+
+    <div class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden px-6 pb-6">
+      <p class="text-sm text-gm-steel mt-4 mb-4">
+        Manage <strong class="text-gm-ocean">webhooks</strong> to receive real-time HTTP callbacks when platform events occur.
+        Webhooks can be individually enabled, disabled, and tested.
+      </p>
+
+      <div class="flex flex-wrap items-center gap-3 mb-4">
+        <button type="button" id="admin-webhook-refresh" class="btn-secondary btn-sm">Refresh</button>
+        <p id="admin-webhook-status" class="text-xs m-0 text-gm-steel" role="status" hidden></p>
+      </div>
+
+      <div id="admin-webhook-error" class="alert-error" role="alert" hidden></div>
+      <div id="admin-webhook-loading" class="text-gm-steel text-sm" hidden>Loading…</div>
+      <p id="admin-webhook-empty" class="text-gm-steel text-sm" hidden>
+        No webhooks configured. Click <strong class="text-gm-ocean">Add webhook</strong> to create one.
+      </p>
+
+      <div id="admin-webhook-table-wrap" class="rounded-xl border border-gm-border gm-surface-panel overflow-x-auto" hidden>
+        <table class="w-full border-collapse min-w-[800px]" id="admin-webhook-table">
+          <thead>
+            <tr class="border-b border-gm-border">
+              <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Name</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">URL</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Event Types</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Status</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="admin-webhook-tbody" class="divide-y divide-gm-border"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Create/Edit Modal -->
+    <ModalDialog id="admin-webhook-dialog">
+      <div class="card-body gm-modal-dialog-body">
+        <div class="flex items-start justify-between gap-4">
+          <h2 id="admin-webhook-dialog-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-0">Create webhook</h2>
+          <button
+            type="button"
+            id="admin-webhook-dialog-close"
+            class="btn-secondary btn-sm px-2 py-1 leading-none"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+        <div class="mt-4 space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="form-field md:col-span-2">
+              <label class="form-label" for="webhook-name">Name</label>
+              <input id="admin-webhook-name" type="text" class="form-input" placeholder="My webhook" />
+            </div>
+            <div class="form-field md:col-span-2">
+              <label class="form-label" for="webhook-url">URL</label>
+              <input id="admin-webhook-url" type="url" class="form-input" placeholder="https://example.com/webhook" />
+            </div>
+            <div class="form-field md:col-span-2">
+              <label class="form-label" for="webhook-events">Event Types (comma-separated)</label>
+              <input
+                id="admin-webhook-events"
+                type="text"
+                class="form-input"
+                placeholder="message.created, agent.executed, llm.completed"
+              />
+              <p class="text-xs text-gm-steel m-0 mt-1">
+                Comma-separated list of event types to subscribe to.
+              </p>
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="webhook-auth-type">Authentication</label>
+              <select id="admin-webhook-auth-type" class="form-input">
+                <option value="none">None</option>
+                <option value="bearer">Bearer Token</option>
+                <option value="basic">Basic Auth</option>
+                <option value="custom_headers">Custom Headers</option>
+              </select>
+            </div>
+            <div class="form-field" id="admin-webhook-auth-secret-field">
+              <label class="form-label" for="webhook-auth-secret">Secret / Token</label>
+              <input
+                id="admin-webhook-auth-secret"
+                type="password"
+                class="form-input font-mono"
+                placeholder="Leave blank to keep existing"
+                autocomplete="off"
+              />
+              <p class="text-xs text-gm-steel m-0 mt-1" id="admin-webhook-auth-secret-hint"></p>
+            </div>
+            <div class="form-field md:col-span-2" id="admin-webhook-custom-headers-field" hidden>
+              <label class="form-label" for="webhook-custom-headers">Custom Headers (JSON)</label>
+              <textarea
+                id="admin-webhook-custom-headers"
+                class="form-input font-mono text-xs min-h-[120px]"
+                placeholder='{"X-Custom-Header": "value"}'
+              ></textarea>
+              <p class="text-xs text-gm-steel m-0 mt-1">Enter headers as a JSON object.</p>
+            </div>
+            <div class="form-field md:col-span-2">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" id="admin-webhook-enabled" class="form-input-checkbox" checked />
+                <span class="form-label m-0">Enabled</span>
+              </label>
+            </div>
+          </div>
+          <div class="form-actions flex-wrap">
+            <button type="button" id="admin-webhook-save" class="btn-primary btn-sm">Save webhook</button>
+            <button type="button" id="admin-webhook-cancel" class="btn-secondary btn-sm">Cancel</button>
+            <p id="admin-webhook-save-status" class="text-xs m-0" role="status" hidden></p>
+          </div>
+        </div>
+      </div>
+    </ModalDialog>
+
+    <!-- Test Result Modal -->
+    <ModalDialog id="admin-webhook-test-dialog">
+      <div class="card-body gm-modal-dialog-body">
+        <div class="flex items-start justify-between gap-4">
+          <h2 class="text-lg font-semibold text-gm-ocean mt-0 mb-0">Webhook Test Result</h2>
+          <button
+            type="button"
+            id="admin-webhook-test-dialog-close"
+            class="btn-secondary btn-sm px-2 py-1 leading-none"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+        <div class="mt-4 space-y-3">
+          <div id="admin-webhook-test-result" class="text-sm"></div>
+          <div class="form-actions flex-wrap">
+            <button type="button" id="admin-webhook-test-close" class="btn-secondary btn-sm">Close</button>
+          </div>
+        </div>
+      </div>
+    </ModalDialog>
+  </PageShell>
+
+  <script is:inline>
+    (function () {
+      function webhookApiBase() {
+        return typeof window.__SOFIA_API_BASE__ === "string" && window.__SOFIA_API_BASE__
+          ? window.__SOFIA_API_BASE__
+          : "";
+      }
+
+      function webhookEl(id) {
+        return document.getElementById(id);
+      }
+
+      function escapeHtml(s) {
+        if (s == null) return "";
+        var div = document.createElement("div");
+        div.textContent = String(s);
+        return div.innerHTML;
+      }
+
+      function escapeAttr(s) {
+        return String(s).replace(/"/g, "&quot;");
+      }
+
+      function showWebhookError(msg) {
+        var el = webhookEl("admin-webhook-error");
+        if (!el) return;
+        if (msg) {
+          el.textContent = msg;
+          el.hidden = false;
+        } else {
+          el.textContent = "";
+          el.hidden = true;
+        }
+      }
+
+      function setWebhookStatus(msg, isErr) {
+        var el = webhookEl("admin-webhook-status");
+        if (!el) return;
+        if (!msg) {
+          el.hidden = true;
+          el.textContent = "";
+          el.className = "text-xs m-0 text-gm-steel";
+          return;
+        }
+        el.hidden = false;
+        el.textContent = msg;
+        el.className = "text-xs m-0 " + (isErr ? "text-red-600" : "text-emerald-300");
+      }
+
+      function setWebhookSaveStatus(msg, isErr) {
+        var el = webhookEl("admin-webhook-save-status");
+        if (!el) return;
+        if (!msg) {
+          el.hidden = true;
+          el.textContent = "";
+          el.className = "text-xs m-0";
+          return;
+        }
+        el.hidden = false;
+        el.textContent = msg;
+        el.className = "text-xs m-0 " + (isErr ? "text-red-600" : "text-emerald-300");
+      }
+
+      function getAuthType() {
+        var sel = webhookEl("admin-webhook-auth-type");
+        return sel ? sel.value : "none";
+      }
+
+      function updateAuthFieldsVisibility() {
+        var authType = getAuthType();
+        var secretField = webhookEl("admin-webhook-auth-secret-field");
+        var headersField = webhookEl("admin-webhook-custom-headers-field");
+        if (secretField) {
+          secretField.hidden = authType === "none" || authType === "custom_headers";
+        }
+        if (headersField) {
+          headersField.hidden = authType !== "custom_headers";
+        }
+      }
+
+      function parseEventTypes(v) {
+        var s = String(v || "").trim();
+        if (!s) return [];
+        return s
+          .split(",")
+          .map(function (x) {
+            return String(x || "").trim();
+          })
+          .filter(Boolean);
+      }
+
+      function renderWebhookRows(items) {
+        var tb = webhookEl("admin-webhook-tbody");
+        var wrap = webhookEl("admin-webhook-table-wrap");
+        var empty = webhookEl("admin-webhook-empty");
+        if (!tb || !wrap || !empty) return;
+        tb.innerHTML = "";
+        if (!items || items.length === 0) {
+          empty.hidden = false;
+          wrap.hidden = true;
+          return;
+        }
+        empty.hidden = true;
+        wrap.hidden = false;
+        items.forEach(function (wh) {
+          var tr = document.createElement("tr");
+          tr.className = "hover:bg-gm-teal/10 transition-colors";
+          var enabled = wh.enabled === true;
+          var statusHtml = enabled
+            ? '<span class="badge badge-success">Enabled</span>'
+            : '<span class="badge badge-error">Disabled</span>';
+          var events = (wh.event_types || []).join(", ");
+          var eventTypesHtml = events
+            ? '<span class="text-gm-ocean text-xs">' + escapeHtml(events) + "</span>"
+            : '<span class="text-gm-steel text-xs">—</span>';
+          var urlHtml =
+            '<div class="text-sm text-gm-ocean font-medium truncate max-w-xs">' +
+            escapeHtml(wh.url || "") +
+            "</div>";
+          var whId = String(wh.id || "");
+          var actionCell =
+            '<span class="inline-flex flex-wrap gap-2 items-center">' +
+            '<button type="button" class="btn-secondary btn-xs" data-webhook-action="edit" data-webhook-id="' +
+            escapeAttr(whId) +
+            '">Edit</button> ' +
+            '<button type="button" class="btn-secondary btn-xs" data-webhook-action="test" data-webhook-id="' +
+            escapeAttr(whId) +
+            '">Test</button> ' +
+            '<button type="button" class="btn-danger btn-xs" data-webhook-action="delete" data-webhook-id="' +
+            escapeAttr(whId) +
+            '">Delete</button>' +
+            "</span>";
+          tr.innerHTML =
+            '<td class="px-4 py-3 align-top">' +
+            '<div class="text-sm text-gm-ocean font-medium">' +
+            escapeHtml(wh.name || "") +
+            "</div></td>" +
+            '<td class="px-4 py-3 align-top">' +
+            urlHtml +
+            "</td>" +
+            '<td class="px-4 py-3 align-top">' +
+            eventTypesHtml +
+            "</td>" +
+            '<td class="px-4 py-3 align-top">' +
+            statusHtml +
+            "</td>" +
+            '<td class="px-4 py-3 align-top text-sm whitespace-nowrap">' +
+            actionCell +
+            "</td>";
+          tb.appendChild(tr);
+        });
+      }
+
+      function fetchWebhookList() {
+        showWebhookError("");
+        setWebhookStatus("Loading…", false);
+        var loading = webhookEl("admin-webhook-loading");
+        if (loading) loading.hidden = false;
+        var url = webhookApiBase() + "/api/v1/webhooks";
+        fetch(url, { credentials: "include" })
+          .then(function (r) {
+            if (r.status === 401 || r.status === 403) {
+              window.location.href = "/login";
+              throw new Error("Not authenticated");
+            }
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.json();
+          })
+          .then(function (data) {
+            renderWebhookRows(data || []);
+            setWebhookStatus("Loaded.", false);
+            setTimeout(function () {
+              setWebhookStatus("", false);
+            }, 2500);
+          })
+          .catch(function (e) {
+            setWebhookStatus(e.message || String(e), true);
+          })
+          .finally(function () {
+            if (loading) loading.hidden = true;
+          });
+      }
+
+      function openWebhookDialog(mode, existing) {
+        var dlg = webhookEl("admin-webhook-dialog");
+        if (!dlg || !dlg.showModal) return;
+        var title = webhookEl("admin-webhook-dialog-title");
+        if (title) title.textContent = mode === "edit" ? "Edit webhook" : "Create webhook";
+        var r = existing || {};
+        var nameEl = webhookEl("admin-webhook-name");
+        if (nameEl) nameEl.value = mode === "edit" ? String(r.name || "") : "";
+        var urlEl = webhookEl("admin-webhook-url");
+        if (urlEl) urlEl.value = mode === "edit" ? String(r.url || "") : "";
+        var eventsEl = webhookEl("admin-webhook-events");
+        if (eventsEl) {
+          eventsEl.value =
+            mode === "edit" && r.event_types ? r.event_types.join(", ") : "";
+        }
+        var authTypeEl = webhookEl("admin-webhook-auth-type");
+        if (authTypeEl) authTypeEl.value = mode === "edit" ? String(r.auth_type || "none") : "none";
+        var secretEl = webhookEl("admin-webhook-auth-secret");
+        if (secretEl) secretEl.value = "";
+        var secretHint = webhookEl("admin-webhook-auth-secret-hint");
+        if (secretHint) {
+          secretHint.textContent =
+            mode === "edit" && r.auth_secret_set
+              ? "Secret is set. Leave blank to keep existing."
+              : "Enter secret for selected auth type.";
+        }
+        var headersEl = webhookEl("admin-webhook-custom-headers");
+        if (headersEl) {
+          headersEl.value =
+            mode === "edit" && r.custom_headers
+              ? JSON.stringify(r.custom_headers, null, 2)
+              : "";
+        }
+        var enabledEl = webhookEl("admin-webhook-enabled");
+        if (enabledEl) enabledEl.checked = mode === "edit" ? !!r.enabled : true;
+        dlg.dataset.mode = mode;
+        dlg.dataset.webhookId = mode === "edit" ? String(r.id) : "";
+        updateAuthFieldsVisibility();
+        setWebhookSaveStatus("", false);
+        dlg.showModal();
+      }
+
+      function closeWebhookDialog() {
+        var dlg = webhookEl("admin-webhook-dialog");
+        if (dlg && dlg.close) dlg.close();
+        setWebhookSaveStatus("", false);
+      }
+
+      function saveWebhook() {
+        var dlg = webhookEl("admin-webhook-dialog");
+        var mode = dlg && dlg.dataset ? dlg.dataset.mode : "create";
+        var whId = dlg && dlg.dataset ? String(dlg.dataset.webhookId || "") : "";
+        var nameEl = webhookEl("admin-webhook-name");
+        var urlEl = webhookEl("admin-webhook-url");
+        var eventsEl = webhookEl("admin-webhook-events");
+        var authTypeEl = webhookEl("admin-webhook-auth-type");
+        var secretEl = webhookEl("admin-webhook-auth-secret");
+        var headersEl = webhookEl("admin-webhook-custom-headers");
+        var enabledEl = webhookEl("admin-webhook-enabled");
+
+        var name = nameEl ? String(nameEl.value || "").trim() : "";
+        var url = urlEl ? String(urlEl.value || "").trim() : "";
+        if (!name) {
+          setWebhookSaveStatus("Name is required.", true);
+          return;
+        }
+        if (!url) {
+          setWebhookSaveStatus("URL is required.", true);
+          return;
+        }
+        try {
+          new URL(url);
+        } catch (e) {
+          setWebhookSaveStatus("URL must be a valid URL.", true);
+          return;
+        }
+
+        var body = {
+          name: name,
+          url: url,
+          event_types: parseEventTypes(eventsEl ? eventsEl.value : ""),
+          auth_type: authTypeEl ? String(authTypeEl.value || "none") : "none",
+          enabled: !!(enabledEl && enabledEl.checked),
+        };
+
+        var authType = body.auth_type;
+        if (authType === "bearer" || authType === "basic") {
+          var secretVal = secretEl ? String(secretEl.value || "").trim() : "";
+          if (secretVal) body.auth_secret = secretVal;
+        } else if (authType === "custom_headers") {
+          var headersVal = headersEl ? String(headersEl.value || "").trim() : "";
+          if (headersVal) {
+            try {
+              body.custom_headers = JSON.parse(headersVal);
+            } catch (e) {
+              setWebhookSaveStatus("Custom headers must be valid JSON.", true);
+              return;
+            }
+          }
+        }
+
+        var apiUrl = webhookApiBase() + "/api/v1/webhooks" + (mode === "edit" ? "/" + whId : "");
+        var method = mode === "edit" ? "PUT" : "POST";
+        setWebhookSaveStatus("Saving…", false);
+        fetch(apiUrl, {
+          method: method,
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+          .then(function (r) {
+            if (r.status === 401 || r.status === 403) {
+              window.location.href = "/login";
+              throw new Error("Not authenticated");
+            }
+            if (r.ok) return r.json();
+            return r.json().then(function (j) {
+              throw new Error((j && j.detail) || "HTTP " + r.status);
+            });
+          })
+          .then(function () {
+            setWebhookSaveStatus("Saved.", false);
+            fetchWebhookList();
+            setTimeout(function () {
+              closeWebhookDialog();
+            }, 500);
+          })
+          .catch(function (e) {
+            setWebhookSaveStatus(e.message || String(e), true);
+          });
+      }
+
+      function testWebhook(whId) {
+        showWebhookError("");
+        setWebhookStatus("Sending test webhook…", false);
+        var url = webhookApiBase() + "/api/v1/webhooks/" + encodeURIComponent(whId) + "/test";
+        fetch(url, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+        })
+          .then(function (r) {
+            if (r.status === 401 || r.status === 403) {
+              window.location.href = "/login";
+              throw new Error("Not authenticated");
+            }
+            if (!r.ok) {
+              return r.json().then(function (j) {
+                throw new Error((j && j.detail) || "HTTP " + r.status);
+              });
+            }
+            return r.json();
+          })
+          .then(function (d) {
+            setWebhookStatus("Test webhook sent successfully.", false);
+            showTestResult(d);
+            setTimeout(function () {
+              setWebhookStatus("", false);
+            }, 3000);
+          })
+          .catch(function (e) {
+            setWebhookStatus(e.message || String(e), true);
+          });
+      }
+
+      function showTestResult(result) {
+        var dlg = webhookEl("admin-webhook-test-dialog");
+        var resultDiv = webhookEl("admin-webhook-test-result");
+        if (!dlg || !resultDiv) return;
+        var html = "<p><strong>Status:</strong> " + (result.success ? "Success" : "Failed") + "</p>";
+        if (result.status_code != null) {
+          html += "<p><strong>HTTP Status:</strong> " + escapeHtml(String(result.status_code)) + "</p>";
+        }
+        if (result.response_body != null) {
+          html +=
+            '<p><strong>Response:</strong></p><pre class="gm-code-inline">' +
+            escapeHtml(String(result.response_body).substring(0, 500)) +
+            "</pre>";
+        }
+        if (result.error) {
+          html += '<p><strong>Error:</strong> <span class="text-red-600">' + escapeHtml(String(result.error)) + "</span></p>";
+        }
+        if (result.latency_ms != null) {
+          html += "<p><strong>Latency:</strong> " + escapeHtml(String(result.latency_ms)) + " ms</p>";
+        }
+        resultDiv.innerHTML = html;
+        if (dlg.showModal) dlg.showModal();
+      }
+
+      function closeTestDialog() {
+        var dlg = webhookEl("admin-webhook-test-dialog");
+        if (dlg && dlg.close) dlg.close();
+      }
+
+      function deleteWebhook(whId) {
+        if (!confirm("Are you sure you want to delete this webhook? This action cannot be undone.")) {
+          return;
+        }
+        showWebhookError("");
+        setWebhookStatus("Deleting…", false);
+        var url = webhookApiBase() + "/api/v1/webhooks/" + encodeURIComponent(whId);
+        fetch(url, {
+          method: "DELETE",
+          credentials: "include",
+        })
+          .then(function (r) {
+            if (r.status === 401 || r.status === 403) {
+              window.location.href = "/login";
+              throw new Error("Not authenticated");
+            }
+            if (!r.ok) {
+              return r.json().then(function (j) {
+                throw new Error((j && j.detail) || "HTTP " + r.status);
+              });
+            }
+            return null;
+          })
+          .then(function () {
+            setWebhookStatus("Webhook deleted.", false);
+            fetchWebhookList();
+            setTimeout(function () {
+              setWebhookStatus("", false);
+            }, 3000);
+          })
+          .catch(function (e) {
+            setWebhookStatus(e.message || String(e), true);
+          });
+      }
+
+      function attachAdminWebhooks() {
+        if (window.__SOFIA_ADMIN_WEBHOOKS_INIT__) return;
+        window.__SOFIA_ADMIN_WEBHOOKS_INIT__ = true;
+
+        var refresh = webhookEl("admin-webhook-refresh");
+        if (refresh) {
+          refresh.addEventListener("click", function () {
+            fetchWebhookList();
+          });
+        }
+
+        var create = webhookEl("admin-webhook-create");
+        if (create) {
+          create.addEventListener("click", function () {
+            openWebhookDialog("create", null);
+          });
+        }
+
+        var dlgClose = webhookEl("admin-webhook-dialog-close");
+        if (dlgClose) dlgClose.addEventListener("click", closeWebhookDialog);
+        var dlgCancel = webhookEl("admin-webhook-cancel");
+        if (dlgCancel) dlgCancel.addEventListener("click", closeWebhookDialog);
+        var dlgSave = webhookEl("admin-webhook-save");
+        if (dlgSave) dlgSave.addEventListener("click", saveWebhook);
+
+        var authTypeSel = webhookEl("admin-webhook-auth-type");
+        if (authTypeSel) {
+          authTypeSel.addEventListener("change", updateAuthFieldsVisibility);
+        }
+
+        var testDlgClose = webhookEl("admin-webhook-test-dialog-close");
+        if (testDlgClose) testDlgClose.addEventListener("click", closeTestDialog);
+        var testDlgClose2 = webhookEl("admin-webhook-test-close");
+        if (testDlgClose2) testDlgClose2.addEventListener("click", closeTestDialog);
+
+        var tb = webhookEl("admin-webhook-tbody");
+        if (tb && !tb.dataset.sofiaWebhookTbodyBound) {
+          tb.dataset.sofiaWebhookTbodyBound = "1";
+          tb.addEventListener("click", function (ev) {
+            var btn = ev.target.closest("[data-webhook-action]");
+            if (!btn) return;
+            var action = btn.getAttribute("data-webhook-action");
+            var whId = btn.getAttribute("data-webhook-id");
+            if (!action || !whId) return;
+            if (action === "delete") {
+              deleteWebhook(whId);
+            } else if (action === "test") {
+              testWebhook(whId);
+            } else if (action === "edit") {
+              var url = webhookApiBase() + "/api/v1/webhooks/" + encodeURIComponent(whId);
+              fetch(url, { credentials: "include" })
+                .then(function (r) {
+                  if (r.status === 401 || r.status === 403) {
+                    window.location.href = "/login";
+                    throw new Error("Not authenticated");
+                  }
+                  if (!r.ok) throw new Error("HTTP " + r.status);
+                  return r.json();
+                })
+                .then(function (d) {
+                  openWebhookDialog("edit", d);
+                })
+                .catch(function (e) {
+                  showWebhookError(e.message || String(e));
+                });
+            }
+          });
+        }
+      }
+
+      document.addEventListener("astro:page-load", attachAdminWebhooks);
+      attachAdminWebhooks();
+      fetchWebhookList();
+    })();
+  </script>
+</BaseLayout>
