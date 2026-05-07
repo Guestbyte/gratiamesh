@@ -135,7 +135,7 @@ html[data-theme="light"] {
   --shadow-md: var(--shadow-md);
   --shadow-lg: var(--shadow-lg);
   --shadow-xl: var(--shadow-xl);
-
+}
 body.layout-body {
   margin: 0;
   font-family: var(--font-sans);
