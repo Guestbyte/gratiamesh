@@ -127,6 +127,7 @@ from backend.services.users_crud import (
 )
 from backend.services.openai_models_list import build_openai_models_list_response
 from backend.api.agent_routes import router as agent_router
+from backend.api.data_retriever_routes import router as data_retriever_router
 from backend.api.datasource_routes import router as datasource_router
 from backend.api.branding_routes import router as branding_router
 from backend.api.database_routes import router as database_router
@@ -150,6 +151,7 @@ router.include_router(litellm_router, tags=["litellm"])
 router.include_router(branding_router, tags=["branding"])
 router.include_router(agent_router, tags=["agents"])
 router.include_router(datasource_router, tags=["datasources"])
+router.include_router(data_retriever_router, tags=["data-retrievers"])
 router.include_router(alerts_router, tags=["alerts"])
 router.include_router(knowledge_router, prefix="/knowledge", tags=["knowledge"])
 

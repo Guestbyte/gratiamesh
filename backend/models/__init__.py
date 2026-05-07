@@ -13,6 +13,7 @@ from backend.models.subscription import Subscription
 from backend.models.user import Session, User
 from backend.models.alert_rule import AlertRule
 from backend.models.alert_rule_state import AlertRuleState
+from backend.models.data_retriever import DataRetriever
 from backend.models.knowledge import Knowledge, KnowledgeDocument
 from backend.models.vector_endpoint import VectorEndpoint
 from backend.models.knowledge_feedback import KnowledgeChatFeedback
@@ -20,6 +21,7 @@ from backend.models.daily_token_totals import DailyTokenTotals
 
 __all__ = [
     "Agent",
+    "DataRetriever",
     "Datasource",
     "AppSettings",
     "AuditEvent",

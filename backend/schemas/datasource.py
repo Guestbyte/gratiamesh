@@ -5,9 +5,32 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_serializer, field_validator
 
 from backend.domain.datasource_types import DATASOURCE_TYPE_SET
+
+_SENSITIVE_KEYS: frozenset[str] = frozenset({
+    "password",
+    "user_pat",
+    "client_secret",
+    "aws_secret_access_key",
+    "private_key",
+    "api_key",
+    "smtp_password",
+    "sendgrid_api_key",
+    "resend_api_key",
+})
+
+
+def _mask_sensitive(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {
+            k: "***" if k in _SENSITIVE_KEYS else _mask_sensitive(v)
+            for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [_mask_sensitive(v) for v in value]
+    return value
 
 
 class DatasourceBase(BaseModel):
@@ -72,6 +95,10 @@ class DatasourceResponse(BaseModel):
     note: str | None
     created_at: datetime
     updated_at: datetime
+
+    @field_serializer("config")
+    def mask_config(self, value: dict[str, Any]) -> dict[str, Any]:
+        return _mask_sensitive(value)
 
 
 class DatasourceProbeRequest(BaseModel):
