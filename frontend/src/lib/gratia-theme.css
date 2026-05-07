@@ -916,3 +916,161 @@ html[data-theme="light"] .badge-info {
   background: color-mix(in srgb, var(--gm-process) 10%, var(--gm-white));
   color: #1d4ed8;
 }
+
+html[data-theme="light"] .badge-info {
+  background: color-mix(in srgb, var(--gm-process) 10%, var(--gm-white));
+  color: #1d4ed8;
+}
+
+/* ============================================================= */
+/*  ANT DESIGN / MUI OVERRIDE LAYER                              */
+/*  Replaces rounded/airy/shadowed styles with flat/square/dense  */
+/* ============================================================= */
+
+/* === SQUARE EVERYTHING === */
+.btn-primary,
+.btn-secondary,
+.btn-danger,
+.btn-ghost,
+.btn-sm,
+.btn-xs {
+  border-radius: 2px !important;
+}
+
+.form-input,
+select.form-input,
+textarea.form-input,
+.form-input-checkbox {
+  border-radius: 2px !important;
+}
+
+.gm-panel,
+.gm-thread-well,
+.gm-code-inline,
+.gm-modal-accordion,
+.gm-modal-section,
+.alert-error,
+.form-param-group {
+  border-radius: 2px !important;
+}
+
+dialog.gm-modal-dialog[open] {
+  border-radius: 2px !important;
+}
+
+/* === TABLES: Flat, Dense, Grid-Lined (Ant Design Table Style) === */
+.data-table-body tr:nth-child(even),
+tr.table-row-hover:nth-child(even) {
+  background-color: transparent !important;
+}
+
+.data-table-body tr:hover,
+tr.table-row-hover:hover {
+  background-color: color-mix(in srgb, var(--accent) 10%, var(--surface)) !important;
+}
+
+.data-table-body tr.selected-row {
+  background-color: color-mix(in srgb, var(--accent) 15%, var(--surface)) !important;
+}
+
+.data-table-density-default td {
+  padding: 0.5rem 0.75rem !important;
+}
+
+.data-table-density-compact td {
+  padding: 0.375rem 0.625rem !important;
+}
+
+/* === FORMS: Flat & Dense === */
+.form-input,
+select.form-input,
+textarea.form-input {
+  border-radius: 2px !important;
+  padding: 0.4rem 0.6rem !important;
+}
+
+.form-input:focus,
+select.form-input:focus,
+textarea.form-input:focus {
+  box-shadow: none !important;
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 0px !important;
+}
+
+.form-input:invalid:focus,
+html[data-theme="light"] .form-input:invalid:focus {
+  box-shadow: none !important;
+  outline: 2px solid var(--danger) !important;
+  outline-offset: 0px !important;
+}
+
+.form-label {
+  font-weight: 500;
+}
+
+/* === BUTTONS: Flat, Dense, Square === */
+.btn-primary,
+.btn-secondary,
+.btn-danger,
+.btn-ghost {
+  border-radius: 2px !important;
+  padding: 0.4rem 0.9rem !important;
+}
+
+.btn-sm { padding: 0.3rem 0.6rem !important; border-radius: 2px !important; }
+.btn-xs { padding: 0.2rem 0.4rem !important; border-radius: 2px !important; }
+
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible,
+.btn-danger:focus-visible,
+.btn-ghost:focus-visible {
+  box-shadow: none !important;
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 0 !important;
+}
+
+/* === PANELS: Flat, No Shadow, Dense === */
+.gm-panel {
+  border-radius: 2px !important;
+  box-shadow: none !important;
+}
+
+.gm-panel--padded {
+  padding: 0.75rem !important;
+}
+
+/* === MODALS: Flat, Square, Dense === */
+dialog.gm-modal-dialog[open] {
+  border-radius: 2px !important;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.28) !important;
+}
+
+.gm-modal-section {
+  border-radius: 2px !important;
+}
+
+.gm-modal-accordion {
+  border-radius: 2px !important;
+}
+
+/* === ACCORDIONS: Flat, Square, Left Accent === */
+.gm-modal-accordion[open] {
+  border-left: 3px solid var(--accent) !important;
+}
+
+/* === BADGES: Flat, Square (MUI Chip style) === */
+.badge {
+  border-radius: 2px !important;
+  padding: 0.15rem 0.5rem !important;
+  border-width: 1px;
+}
+
+/* === ALERTS: Flat, Dense === */
+.alert-error {
+  border-radius: 2px !important;
+}
+
+/* === DENSITY HELPERS === */
+.app-main {
+  padding: 1rem 1.25rem 2rem !important;
+}
