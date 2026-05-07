@@ -137,6 +137,26 @@ class AppSettingsResponse(BaseModel):
     sendgrid_api_key_set: bool = Field(default=False)
     resend_api_key_set: bool = Field(default=False)
 
+    # PostgreSQL pool tuning
+    pg_pool_size: int = Field(
+        default=20,
+        ge=1,
+        le=500,
+        description="Pool size del engine PostgreSQL (aplica en create_engine)",
+    )
+    pg_max_overflow: int = Field(
+        default=30,
+        ge=0,
+        le=500,
+        description="Max overflow del pool PostgreSQL",
+    )
+    pg_pool_recycle: int = Field(
+        default=300,
+        ge=30,
+        le=3600,
+        description="Segundos antes de reciclar conexiones del pool PostgreSQL",
+    )
+
     model_config = {"from_attributes": True}
 
 
@@ -215,6 +235,26 @@ class AppSettingsUpdate(BaseModel):
         default=None,
         max_length=512,
         description="Nueva API key Resend; omitir/null para no cambiar; cadena vacía para borrar",
+    )
+
+    # PostgreSQL pool tuning
+    pg_pool_size: int | None = Field(
+        default=None,
+        ge=1,
+        le=500,
+        description="Pool size del engine PostgreSQL",
+    )
+    pg_max_overflow: int | None = Field(
+        default=None,
+        ge=0,
+        le=500,
+        description="Max overflow del pool PostgreSQL",
+    )
+    pg_pool_recycle: int | None = Field(
+        default=None,
+        ge=30,
+        le=3600,
+        description="Segundos antes de reciclar conexiones del pool PostgreSQL",
     )
 
     @model_validator(mode="after")

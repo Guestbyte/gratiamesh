@@ -36,10 +36,10 @@ def build_sqlalchemy_url(cfg: dict[str, Any]) -> URL:
     host = cfg.get("host")
     port = cfg.get("port")
 
-    if dialect in ("postgresql", "postgres", "psycopg2"):
+    if dialect in ("postgresql", "postgres", "psycopg"):
         if None in (host, port, database):
             raise ValueError("PostgreSQL requires host, port, database_path")
-        d = driver or "psycopg2"
+        d = driver or "psycopg"
         return URL.create(
             f"postgresql+{d}",
             username=str(user),
@@ -80,7 +80,7 @@ def probe_sql(cfg: dict[str, Any]) -> tuple[bool, str | None, dict[str, Any] | N
     connect_args: dict[str, Any] = {}
     if dialect in ("mysql", "mariadb"):
         connect_args["connect_timeout"] = 8
-    if dialect in ("postgresql", "postgres", "psycopg2"):
+    if dialect in ("postgresql", "postgres", "psycopg"):
         connect_args["connect_timeout"] = 8
 
     eng = None
@@ -89,7 +89,7 @@ def probe_sql(cfg: dict[str, Any]) -> tuple[bool, str | None, dict[str, Any] | N
         with eng.connect() as conn:
             conn.execute(text("SELECT 1"))
             sample: dict[str, Any] = {"dialect": dialect}
-            if dialect in ("postgresql", "postgres", "psycopg2"):
+            if dialect in ("postgresql", "postgres", "psycopg"):
                 r = conn.execute(
                     text(
                         "SELECT table_schema, table_name FROM information_schema.tables "

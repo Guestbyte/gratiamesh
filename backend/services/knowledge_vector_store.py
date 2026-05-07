@@ -126,15 +126,15 @@ class PgVectorKnowledgeStore:
 
     def __init__(self, dsn: str):
         try:
-            from psycopg2 import sql  # type: ignore
+            from psycopg import sql  # type: ignore[import-untyped]
         except Exception as e:
-            raise RuntimeError("psycopg2 is not installed") from e
+            raise RuntimeError("psycopg is not installed") from e
         self._dsn = dsn
-        self._psycopg2 = __import__("psycopg2")
+        self._psycopg = __import__("psycopg")
         self._sql = sql
 
     def _conn(self):
-        return self._psycopg2.connect(self._dsn)
+        return self._psycopg.connect(self._dsn)
 
     def _table_ident(self, collection: str) -> Any:
         m = re.match(r"^sofia_knowledge_(\d+)$", collection)
@@ -168,7 +168,7 @@ class PgVectorKnowledgeStore:
         dim = len(embeddings[0]) if embeddings else 0
         if dim <= 0:
             raise ValueError("Invalid embedding dimension")
-        from psycopg2.extras import Json  # type: ignore
+        from psycopg.types.json import Jsonb  # type: ignore[import-untyped]
 
         with self._conn() as conn:
             with conn.cursor() as cur:
@@ -185,7 +185,7 @@ class PgVectorKnowledgeStore:
                             "content = EXCLUDED.content, metadata = EXCLUDED.metadata, "
                             "embedding = EXCLUDED.embedding"
                         ).format(tid),
-                        (cid, texts[i], Json(meta or {}), emb_lit),
+                        (cid, texts[i], Jsonb(meta or {}), emb_lit),
                     )
             conn.commit()
 
@@ -237,7 +237,7 @@ class PgVectorKnowledgeStore:
         where: dict[str, Any] | None = None,
         ids: list[str] | None = None,
     ) -> None:
-        from psycopg2.extras import Json  # type: ignore
+        from psycopg.types.json import Jsonb  # type: ignore[import-untyped]
 
         with self._conn() as conn:
             with conn.cursor() as cur:
@@ -254,7 +254,7 @@ class PgVectorKnowledgeStore:
                         self._sql.SQL("DELETE FROM {} WHERE metadata @> %s").format(
                             tid
                         ),
-                        (Json({"document_id": int(where["document_id"])}),),
+                        (Jsonb({"document_id": int(where["document_id"])}),),
                     )
                 else:
                     cur.execute(self._sql.SQL("DELETE FROM {}").format(tid))

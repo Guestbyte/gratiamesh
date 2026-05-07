@@ -49,11 +49,11 @@ def probe_chroma_remote(
 
 def probe_pgvector(dsn: str) -> tuple[bool, str]:
     try:
-        import psycopg2  # type: ignore
+        import psycopg  # type: ignore
     except Exception as e:
-        return False, f"psycopg2 not available: {e}"
+        return False, f"psycopg not available: {e}"
     try:
-        conn = psycopg2.connect(dsn.strip())
+        conn = psycopg.connect(dsn.strip())
         conn.close()
         return True, "OK"
     except Exception as e:

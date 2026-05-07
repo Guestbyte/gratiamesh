@@ -143,6 +143,7 @@ def _ensure_postgres_engine_from_topology() -> None:
     global _postgres_engine
     from backend.core.crypto_secrets import decrypt_secret
     from backend.models.catalog import ExternalDatabaseConnection
+    from backend.services.app_settings_service import get_app_settings
     from backend.services.database_topology import (
         build_postgres_url,
         get_or_create_topology,
@@ -175,7 +176,32 @@ def _ensure_postgres_engine_from_topology() -> None:
             database=row.database,
             sslmode=row.sslmode or "prefer",
         )
-        _postgres_engine = create_engine(url, pool_pre_ping=True, echo=False)
+        # Leer pool tuning desde app_settings (catálogo SQLite)
+        pool_size = 20
+        max_overflow = 30
+        pool_recycle = 300
+        try:
+            settings_row = get_app_settings(cat)
+            pool_size = max(
+                1, min(int(getattr(settings_row, "pg_pool_size", pool_size)), 500)
+            )
+            max_overflow = max(
+                0, min(int(getattr(settings_row, "pg_max_overflow", max_overflow)), 500)
+            )
+            pool_recycle = max(
+                30,
+                min(int(getattr(settings_row, "pg_pool_recycle", pool_recycle)), 3600),
+            )
+        except Exception:
+            pass
+        _postgres_engine = create_engine(
+            url,
+            pool_pre_ping=True,
+            pool_size=pool_size,
+            max_overflow=max_overflow,
+            pool_recycle=pool_recycle,
+            echo=False,
+        )
     finally:
         cat.close()
 
@@ -246,6 +272,7 @@ def init_db() -> None:
     _migrate_app_settings_langsmith(_sqlite_engine)
     _migrate_app_settings_metrics_token(_sqlite_engine)
     _migrate_app_settings_email_delivery(_sqlite_engine)
+    _migrate_app_settings_pg_pool(_sqlite_engine)
     _migrate_knowledge_documents_storage(_sqlite_engine)
     _migrate_agents_knowledge_ids(_sqlite_engine)
     _migrate_knowledge_documents_source_uri(_sqlite_engine)
@@ -275,6 +302,7 @@ def init_db() -> None:
         _migrate_app_settings_langsmith(_postgres_engine)
         _migrate_app_settings_metrics_token(_postgres_engine)
         _migrate_app_settings_email_delivery(_postgres_engine)
+        _migrate_app_settings_pg_pool(_postgres_engine)
         _migrate_knowledge_documents_storage(_postgres_engine)
         _migrate_agents_knowledge_ids(_postgres_engine)
         _migrate_knowledge_documents_source_uri(_postgres_engine)
@@ -307,6 +335,7 @@ def reinit_app_engines() -> None:
         _migrate_app_settings_langsmith(_postgres_engine)
         _migrate_app_settings_metrics_token(_postgres_engine)
         _migrate_app_settings_email_delivery(_postgres_engine)
+        _migrate_app_settings_pg_pool(_postgres_engine)
         _migrate_knowledge_documents_storage(_postgres_engine)
         _migrate_agents_knowledge_ids(_postgres_engine)
         _migrate_knowledge_documents_source_uri(_postgres_engine)
@@ -900,6 +929,34 @@ def _migrate_app_settings_vector_store(engine) -> None:
     if "qdrant_url" not in cols:
         statements.append(
             "ALTER TABLE app_settings ADD COLUMN qdrant_url VARCHAR(255) NOT NULL DEFAULT 'http://localhost:6333'"
+        )
+    if not statements:
+        return
+    with engine.begin() as conn:
+        for s in statements:
+            conn.execute(text(s))
+
+
+def _migrate_app_settings_pg_pool(engine) -> None:
+    """Añade columnas de pool PostgreSQL en app_settings si faltan."""
+    from sqlalchemy import inspect, text
+
+    insp = inspect(engine)
+    if not insp.has_table("app_settings"):
+        return
+    cols = {c["name"] for c in insp.get_columns("app_settings")}
+    statements: list[str] = []
+    if "pg_pool_size" not in cols:
+        statements.append(
+            "ALTER TABLE app_settings ADD COLUMN pg_pool_size INTEGER NOT NULL DEFAULT 20"
+        )
+    if "pg_max_overflow" not in cols:
+        statements.append(
+            "ALTER TABLE app_settings ADD COLUMN pg_max_overflow INTEGER NOT NULL DEFAULT 30"
+        )
+    if "pg_pool_recycle" not in cols:
+        statements.append(
+            "ALTER TABLE app_settings ADD COLUMN pg_pool_recycle INTEGER NOT NULL DEFAULT 300"
         )
     if not statements:
         return
