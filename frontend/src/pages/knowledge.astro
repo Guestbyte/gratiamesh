@@ -349,6 +349,15 @@ import BaseLayout from "@layouts/BaseLayout.astro";
             </div>
             <p id="knowledge-drive-sync-status" class="text-xs text-gm-steel m-0 hidden" role="status" aria-live="polite"></p>
           </div>
+          <div class="rounded-lg border border-gm-border bg-white/60 px-3 py-3 space-y-2">
+            <p class="form-label m-0">Data retrievers</p>
+            <p class="text-xs text-gm-steel m-0 leading-relaxed max-w-xl">
+              Sync automatizado vinculado a este knowledge. Gestionar en
+              <a href="/data-retrievers" class="text-gm-ocean underline font-medium">Data Retrievers</a>.
+            </p>
+            <div id="knowledge-data-retrievers-list" class="space-y-2"></div>
+            <button type="button" id="btn-knowledge-dr-refresh" class="btn-secondary btn-sm">Refresh list</button>
+          </div>
           <div
             id="doc-upload-status"
             class="hidden mt-1 flex items-center gap-2 text-sm text-gm-ocean"
@@ -1100,6 +1109,7 @@ import BaseLayout from "@layouts/BaseLayout.astro";
           await loadKnowledgeStorageBindingState();
           await fillKnowledgeS3DatasourceSelect();
           await fillKnowledgeDriveDatasourceSelect();
+          await loadKnowledgeDataRetrievers(k.id);
           refreshUploadToolbarState();
           modal.showModal();
         } catch (e) {
@@ -1163,6 +1173,63 @@ import BaseLayout from "@layouts/BaseLayout.astro";
           st.textContent = "";
           st.classList.add("hidden");
         }
+      }
+
+      async function loadKnowledgeDataRetrievers(knowledgeId) {
+        const wrap = document.getElementById("knowledge-data-retrievers-list");
+        if (!wrap) return;
+        wrap.innerHTML = '<p class="text-xs text-gm-steel">Loading…</p>';
+        try {
+          const rows = await fetch(`${API}/data-retrievers?knowledge_id=${knowledgeId}&limit=100`, fetchOpts).then(handleRes);
+          renderKnowledgeDataRetrievers(rows);
+        } catch (_) {
+          wrap.innerHTML = '<p class="text-xs text-gm-steel">Could not load data retrievers.</p>';
+        }
+      }
+
+      function renderKnowledgeDataRetrievers(rows) {
+        const wrap = document.getElementById("knowledge-data-retrievers-list");
+        if (!wrap) return;
+        if (!Array.isArray(rows) || rows.length === 0) {
+          wrap.innerHTML = '<p class="text-xs text-gm-steel">No data retrievers linked to this knowledge.</p>';
+          return;
+        }
+        wrap.innerHTML = rows.map((r) => {
+          const status = r.last_sync_status || "—";
+          const last = r.last_execution ? new Date(r.last_execution).toLocaleString() : "never";
+          return `<div class="flex flex-wrap items-center justify-between gap-2 rounded border border-gm-border bg-white/40 px-3 py-2">
+            <div class="min-w-0">
+              <p class="text-sm font-medium text-gm-ocean m-0 truncate">${escapeHtml(r.name)} <span class="text-gm-steel font-normal">(${escapeHtml(r.type)})</span></p>
+              <p class="text-[11px] text-gm-steel m-0">Status: ${escapeHtml(status)} · Last: ${escapeHtml(last)}</p>
+            </div>
+            <button type="button" class="btn-secondary btn-sm" data-knowledge-dr-sync="${r.id}" data-knowledge-dr-name="${escapeAttr(r.name)}">Sync now</button>
+          </div>`;
+        }).join("");
+
+        wrap.querySelectorAll("[data-knowledge-dr-sync]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const drId = btn.getAttribute("data-knowledge-dr-sync");
+            const name = btn.getAttribute("data-knowledge-dr-name") || `#${drId}`;
+            setActionStatus(`Syncing data retriever «${name}»…`, false);
+            try {
+              const res = await fetch(`${API}/data-retrievers/${drId}/sync`, { method: "POST", credentials: "include" }).then(handleRes);
+              setActionStatus(`Sync «${name}»: ${res.documents_created} created, ${res.documents_updated} updated, ${res.documents_failed} failed.`, !res.ok);
+              const kid = formIdInput.value ? parseInt(formIdInput.value, 10) : null;
+              if (kid) await loadKnowledgeDataRetrievers(kid);
+            } catch (err) {
+              setActionStatus(`Sync failed for «${name}».`, true);
+              showError(err instanceof Error ? err.message : String(err));
+            }
+          });
+        });
+      }
+
+      const btnKnowledgeDrRefresh = document.getElementById("btn-knowledge-dr-refresh");
+      if (btnKnowledgeDrRefresh) {
+        btnKnowledgeDrRefresh.addEventListener("click", async () => {
+          const kid = formIdInput.value ? parseInt(formIdInput.value, 10) : null;
+          if (kid) await loadKnowledgeDataRetrievers(kid);
+        });
       }
 
       if (tableWrap && !tableWrap.dataset.sofiaKnowledgeUiBound) {

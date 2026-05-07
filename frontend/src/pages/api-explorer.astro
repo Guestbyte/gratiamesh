@@ -1,38 +1,665 @@
 ---
-/**
- * Ruta histórica: el API Explorer vive solo en Settings (acordeón).
- * Misma política que el resto: solo admin; si no, a /login.
- */
+import BaseLayout from "@layouts/BaseLayout.astro";
+import PageHeader from "@components/ui/PageHeader.astro";
+import PageShell from "@components/ui/PageShell.astro";
 ---
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Redirect | SofIA</title>
-    <link rel="canonical" href="/settings" />
-  </head>
-  <body
-    style="font-family: system-ui, sans-serif; background: #18181b; color: #e4e4e7; padding: 2rem;"
-  >
-    <p>Checking session…</p>
-    <script is:inline>
-      (function () {
-        fetch("/api/v1/auth/me", { credentials: "include" })
-          .then(function (res) {
-            return res.ok ? res.json() : null;
-          })
-          .then(function (u) {
-            if (!u || u.isAdmin !== true) {
-              window.location.replace("/login");
-              return;
+<BaseLayout title="API Explorer">
+  <PageShell>
+    <PageHeader title="API Explorer" />
+    <div class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden px-6 pb-6">
+<div>
+        <p class="text-sm text-gm-steel mt-4 mb-4">
+          Browse endpoints from the backend OpenAPI. Spec:
+          <a
+            id="api-explorer-openapi-json-link"
+            class="text-violet-300 underline underline-offset-2 hover:text-violet-200"
+            href="/openapi.json"
+            target="_blank"
+            rel="noreferrer"
+          >openapi.json</a>
+        </p>
+
+        <div id="api-explorer-error" class="alert-error" role="alert" hidden></div>
+        <div id="api-explorer-loading" class="text-gm-steel text-sm">Loads when opened…</div>
+
+        <div id="api-explorer-explorer" class="grid grid-cols-1 md:grid-cols-[minmax(0,280px)_1fr] gap-6 min-h-[50vh]" hidden>
+          <nav
+            class="rounded-xl border border-gm-border bg-gm-ghost p-3 overflow-y-auto max-h-[min(70vh,520px)]"
+            aria-label="Endpoints"
+          >
+            <ul id="api-explorer-menu-list" class="space-y-0.5 list-none m-0 p-0"></ul>
+          </nav>
+          <main class="flex flex-col gap-6 min-w-0">
+            <section class="rounded-xl border border-gm-border bg-gm-ghost p-6">
+              <h3 id="api-explorer-op-title" class="font-mono text-lg font-medium text-gm-ocean break-all m-0"></h3>
+              <p id="api-explorer-op-description" class="mt-1 text-sm text-gm-steel mb-4"></p>
+              <form id="api-explorer-form" class="space-y-5"></form>
+              <div class="mt-5 flex justify-end">
+                <button type="submit" form="api-explorer-form" id="api-explorer-btn-send" class="btn-primary">
+                  Send
+                </button>
+              </div>
+            </section>
+            <section id="api-explorer-response-section" class="rounded-xl border border-gm-border bg-gm-ghost p-5" hidden>
+              <h4 class="text-sm font-semibold text-gm-ocean mb-2">Response</h4>
+              <div id="api-explorer-response-status" class="font-mono text-xs text-gm-steel mb-2"></div>
+              <pre
+                id="api-explorer-response-body"
+                class="m-0 p-4 rounded-lg bg-gm-ghost text-xs text-gm-ocean overflow-auto max-h-96 whitespace-pre-wrap break-words font-mono border border-gm-border"
+              ></pre>
+            </section>
+          </main>
+        </div>
+      </div>
+    </div>
+  <script is:inline>
+(function () {
+      var PX = "api-explorer-";
+
+      function attachApiExplorer() {
+        if (window.__SOFIA_API_EXPLORER_INIT__) return;
+        window.__SOFIA_API_EXPLORER_INIT__ = true;
+        runEmbeddedExplorer();
+      }
+
+      function runEmbeddedExplorer() {
+      const OPENAPI_PATH = "/openapi.json";
+        var loadEl = document.getElementById("api-explorer-loading");
+        if (loadEl) {
+          loadEl.textContent = "Loading OpenAPI…";
+          loadEl.hidden = false;
+        }
+      const VERBS = ["get", "post", "put", "patch", "delete", "head", "options"];
+      var resolvedApiBase = "";
+
+      function el(id) { return document.getElementById(PX + id); }
+      function showError(msg) {
+        const e = el("error");
+        e.textContent = msg;
+        e.hidden = false;
+      }
+      function clearError() {
+        el("error").hidden = true;
+        el("error").textContent = "";
+      }
+
+      function resolveRef(spec, ref) {
+        if (!ref || !ref.startsWith("#/components/schemas/")) return null;
+        const name = ref.replace("#/components/schemas/", "");
+        return spec.components?.schemas?.[name] || null;
+      }
+
+      function resolveSchema(spec, schema) {
+        if (!schema) return null;
+        var s = schema;
+        while (s && s.$ref) {
+          s = resolveRef(spec, s.$ref);
+        }
+        return s;
+      }
+
+      function getParamSchema(spec, param) {
+        if (!param.schema) return { type: "string" };
+        return resolveSchema(spec, param.schema) || param.schema;
+      }
+
+      function getRequestBodySchema(spec, op) {
+        const content = op?.requestBody?.content?.["application/json"];
+        if (!content?.schema) return null;
+        return resolveSchema(spec, content.schema);
+      }
+
+      function pathParamNames(pathStr) {
+        const names = [];
+        const re = /\{([^}]+)\}/g;
+        var m;
+        while ((m = re.exec(pathStr)) !== null) names.push(m[1]);
+        return names;
+      }
+
+      /** Lista todas las operaciones: { path, method, pathParams, queryParams, bodySchema, summary } */
+      function parseOperations(spec) {
+        const paths = spec.paths || {};
+        const operations = [];
+        for (const path of Object.keys(paths)) {
+          const pathItem = paths[path];
+          for (let i = 0; i < VERBS.length; i++) {
+            const method = VERBS[i];
+            const op = pathItem[method];
+            if (!op) continue;
+            const pathParams = [];
+            const queryParams = [];
+            const params = op.parameters || pathItem.parameters || [];
+            const pathNamesFromPath = pathParamNames(path);
+            for (let j = 0; j < params.length; j++) {
+              const p = params[j];
+              const schema = getParamSchema(spec, p);
+              const paramDef = {
+                name: p.name,
+                required: p.required === true,
+                schema: schema,
+                type: (schema && schema.type) || "string",
+                in: p.in || "query"
+              };
+              if (p.in === "path") pathParams.push(paramDef);
+              else if (p.in === "query") queryParams.push(paramDef);
             }
-            window.location.replace("/settings?panel=openapi-explorer");
+            pathNamesFromPath.forEach(function (name) {
+              if (!pathParams.some(function (p) { return p.name === name; })) {
+                pathParams.push({ name: name, required: true, type: "string", in: "path" });
+              }
+            });
+            const bodySchema = getRequestBodySchema(spec, op);
+            operations.push({
+              path: path,
+              method: method.toUpperCase(),
+              pathParams: pathParams,
+              queryParams: queryParams,
+              bodySchema: bodySchema,
+              summary: op.summary || op.operationId || method + " " + path,
+              description: op.description || ""
+            });
+          }
+        }
+        return operations;
+      }
+
+      function schemaToFields(schema) {
+        if (!schema || !schema.properties) return [];
+        const required = new Set(schema.required || []);
+        return Object.entries(schema.properties).map(function (entry) {
+          const name = entry[0];
+          const meta = entry[1];
+          const type = meta.type || "string";
+          const isArray = type === "array";
+          const itemType = (meta.items && meta.items.type) || "string";
+          return {
+            name: name,
+            type: isArray ? "array" : type,
+            itemType: itemType,
+            required: required.has(name),
+            nullable: meta.nullable === true,
+            format: meta.format
+          };
+        });
+      }
+
+      function renderParamInput(wrap, param, value) {
+        const label = document.createElement("label");
+        label.setAttribute("for", "p-" + param.name);
+        label.className = "form-label";
+        label.textContent = param.name + (param.required ? " *" : "");
+        const input = document.createElement("input");
+        input.id = "p-" + param.name;
+        input.name = param.name;
+        input.dataset.in = param.in;
+        input.className = "form-input";
+        if (param.type === "integer" || param.type === "number") {
+          input.type = "number";
+          if (value != null) input.value = value;
+        } else {
+          input.type = "text";
+          if (value != null) input.value = value;
+        }
+        if (param.required) input.required = true;
+        wrap.appendChild(label);
+        wrap.appendChild(input);
+      }
+
+      function pathIsChatCompletions(p) {
+        return typeof p === "string" && /\/chat\/completions$/.test(p.replace(/\/$/, ""));
+      }
+
+      function shouldUseLlmModelSelect(op, f) {
+        if (!op || !f) return false;
+        var m = (op.method || "").toUpperCase();
+        if (m !== "POST") return false;
+        if (f.name !== "model") return false;
+        if (f.type && f.type !== "string") return false;
+        return pathIsChatCompletions(op.path);
+      }
+
+      /** `messages` must be a JSON array of {role, content}, not comma-separated. */
+      function shouldUseChatMessagesJsonField(op, f) {
+        if (!op || !f) return false;
+        if ((op.method || "").toUpperCase() !== "POST") return false;
+        if (f.name !== "messages") return false;
+        if (f.type && f.type !== "array") return false;
+        return pathIsChatCompletions(op.path);
+      }
+
+      function renderChatMessagesJsonField(wrap, f, value) {
+        const label = document.createElement("label");
+        label.setAttribute("for", "f-" + f.name);
+        label.className = "form-label";
+        label.textContent = f.name + (f.required ? " *" : "");
+        const hint = document.createElement("p");
+        hint.className = "text-xs text-gm-steel m-0 mb-1";
+        hint.textContent =
+          "JSON array of { \"role\", \"content\" } objects (e.g. user / assistant).";
+        const ta = document.createElement("textarea");
+        ta.id = "f-" + f.name;
+        ta.name = f.name;
+        ta.className = "form-input font-mono text-xs";
+        ta.rows = 6;
+        ta.setAttribute("data-json-array", "1");
+        ta.setAttribute("spellcheck", "false");
+        var defaultJson = '[{"role":"user","content":"hello"}]';
+        if (value != null && value[f.name] != null) {
+          try {
+            ta.value = JSON.stringify(value[f.name], null, 2);
+          } catch (_) {
+            ta.value = defaultJson;
+          }
+        } else {
+          ta.value = defaultJson;
+        }
+        const div = document.createElement("div");
+        div.className = "form-field";
+        div.appendChild(label);
+        div.appendChild(hint);
+        div.appendChild(ta);
+        wrap.appendChild(div);
+      }
+
+      /** Body `model` en POST …/chat/completions: select con `model_name` (id en proveedor) por fila. */
+      function renderModelSelectField(wrap, f, value) {
+        const label = document.createElement("label");
+        label.setAttribute("for", "f-" + f.name);
+        label.className = "form-label";
+        label.textContent = f.name + (f.required ? " *" : "");
+        label.title = "Values from llms.model_name (OpenAI model id); the backend also accepts llms.name.";
+        const div = document.createElement("div");
+        div.className = "form-field";
+        div.appendChild(label);
+        const select = document.createElement("select");
+        select.id = "f-" + f.name;
+        select.name = f.name;
+        select.className = "form-input";
+        select.setAttribute("data-llm-model-select", "1");
+        if (f.required) select.required = true;
+        const loadingOpt = document.createElement("option");
+        loadingOpt.value = "";
+        loadingOpt.textContent = "Loading LLMs…";
+        loadingOpt.disabled = true;
+        loadingOpt.selected = true;
+        select.appendChild(loadingOpt);
+        div.appendChild(select);
+        wrap.appendChild(div);
+
+        var base = resolvedApiBase || "";
+        var listUrl = base + "/api/v1/llm?skip=0&limit=200";
+        fetch(listUrl, { credentials: "include" })
+          .then(function (res) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.json();
+          })
+          .then(function (list) {
+            select.innerHTML = "";
+            const ph = document.createElement("option");
+            ph.value = "";
+            ph.textContent = "— Seleccionar modelo (provider) —";
+            select.appendChild(ph);
+            if (Array.isArray(list)) {
+              list.forEach(function (row) {
+                if (!row || row.model_name == null || String(row.model_name).trim() === "") return;
+                const o = document.createElement("option");
+                o.value = String(row.model_name);
+                var labelText = String(row.model_name);
+                if (row.name != null && String(row.name).trim() !== "") {
+                  labelText += " (" + String(row.name) + ")";
+                }
+                if (row.enabled === false) labelText += " — disabled";
+                o.textContent = labelText;
+                select.appendChild(o);
+              });
+            }
+            if (value != null && value[f.name] != null && String(value[f.name]).trim() !== "") {
+              select.value = String(value[f.name]);
+            }
           })
           .catch(function () {
-            window.location.replace("/login");
+            var inp = document.createElement("input");
+            inp.type = "text";
+            inp.id = "f-" + f.name;
+            inp.name = f.name;
+            inp.className = "form-input";
+            inp.placeholder = "model (no se pudieron cargar los LLMs)";
+            if (f.required) inp.required = true;
+            div.replaceChild(inp, select);
+            if (value != null && value[f.name] != null) inp.value = String(value[f.name]);
           });
-      })();
-    </script>
-  </body>
-</html>
+      }
+
+      function renderFormField(wrap, f, value, op) {
+        if (shouldUseLlmModelSelect(op || {}, f)) {
+          renderModelSelectField(wrap, f, value);
+          return;
+        }
+        if (shouldUseChatMessagesJsonField(op || {}, f)) {
+          renderChatMessagesJsonField(wrap, f, value);
+          return;
+        }
+        const label = document.createElement("label");
+        label.setAttribute("for", "f-" + f.name);
+        label.className = "form-label";
+        label.textContent = f.name + (f.required ? " *" : "");
+        const div = document.createElement("div");
+        div.className = "form-field";
+        div.appendChild(label);
+        let input;
+        if (f.type === "array") {
+          input = document.createElement("input");
+          input.type = "text";
+          input.id = "f-" + f.name;
+          input.placeholder = "Separar por comas";
+          input.name = f.name;
+          input.className = "form-input";
+          const v = value != null ? value[f.name] : undefined;
+          input.value = Array.isArray(v) ? v.join(", ") : (v != null ? v : "");
+        } else if (f.type === "integer" || f.type === "number") {
+          input = document.createElement("input");
+          input.type = "number";
+          input.id = "f-" + f.name;
+          input.name = f.name;
+          input.className = "form-input";
+          if (value != null && value[f.name] != null) input.value = value[f.name];
+        } else if (f.type === "boolean") {
+          input = document.createElement("input");
+          input.type = "checkbox";
+          input.id = "f-" + f.name;
+          input.name = f.name;
+          input.className = "form-input-checkbox";
+          input.checked = !!(value != null ? value[f.name] : false);
+        } else {
+          input = document.createElement("input");
+          input.type = (f.format === "uri" ? "url" : "text");
+          input.id = "f-" + f.name;
+          input.name = f.name;
+          input.className = "form-input";
+          if (value != null && value[f.name] != null) input.value = value[f.name];
+        }
+        if (f.required && f.type !== "boolean") input.required = true;
+        div.appendChild(input);
+        wrap.appendChild(div);
+      }
+
+      function renderFormForOp(op) {
+        const form = el("form");
+        form.innerHTML = "";
+        form.dataset.path = op.path;
+        form.dataset.method = op.method;
+
+        ["path", "query"].forEach(function (kind) {
+          const params = kind === "path" ? op.pathParams : op.queryParams;
+          if (params.length === 0) return;
+          const fieldset = document.createElement("fieldset");
+          fieldset.className = "form-param-group";
+          const legend = document.createElement("legend");
+          legend.textContent = kind === "path" ? "Path" : "Query";
+          fieldset.appendChild(legend);
+          params.forEach(function (p) {
+            const wrap = document.createElement("div");
+            wrap.className = "form-field";
+            renderParamInput(wrap, p);
+            fieldset.appendChild(wrap);
+          });
+          form.appendChild(fieldset);
+        });
+
+        if (op.bodySchema) {
+          const fieldset = document.createElement("fieldset");
+          fieldset.className = "form-param-group";
+          const legend = document.createElement("legend");
+          legend.textContent = "Body (JSON)";
+          fieldset.appendChild(legend);
+          const fields = schemaToFields(op.bodySchema);
+          fields.forEach(function (f) {
+            renderFormField(fieldset, f, null, op);
+          });
+          form.appendChild(fieldset);
+        }
+      }
+
+      function getFormPathParams(form) {
+        const obj = {};
+        form.querySelectorAll("input[data-in=path]").forEach(function (input) {
+          obj[input.name] = input.value.trim();
+        });
+        return obj;
+      }
+      function getFormQueryParams(form) {
+        const obj = {};
+        form.querySelectorAll("input[data-in=query]").forEach(function (input) {
+          const v = input.value.trim();
+          if (v !== "") obj[input.name] = v;
+        });
+        return obj;
+      }
+      function getFormBody(form, op) {
+        if (!op.bodySchema) return undefined;
+        const fields = schemaToFields(op.bodySchema);
+        const obj = {};
+        fields.forEach(function (f) {
+          const input = form.querySelector("#f-" + f.name);
+          if (!input) return;
+          if (f.type === "array") {
+            const raw = input.value.trim();
+            if (input.getAttribute("data-json-array") === "1") {
+              try {
+                obj[f.name] = raw ? JSON.parse(raw) : [];
+                if (!Array.isArray(obj[f.name])) {
+                  throw new Error("must be a JSON array");
+                }
+              } catch (e) {
+                throw new Error(
+                  "messages: invalid JSON (" +
+                    (e instanceof Error ? e.message : String(e)) +
+                    "). Ejemplo: [{\"role\":\"user\",\"content\":\"hola\"}]"
+                );
+              }
+            } else {
+              obj[f.name] = raw ? raw.split(",").map(function (s) { return s.trim(); }).filter(Boolean) : [];
+            }
+          } else if (f.type === "boolean") {
+            obj[f.name] = input.checked;
+          } else if (f.type === "integer" || f.type === "number") {
+            const v = input.value;
+            obj[f.name] = v === "" ? null : (f.type === "integer" ? parseInt(v, 10) : parseFloat(v));
+          } else if (input.tagName === "SELECT") {
+            var sv = input.value.trim();
+            obj[f.name] = sv === "" ? null : sv;
+          } else {
+            obj[f.name] = input.value.trim() || null;
+          }
+        });
+        return obj;
+      }
+
+      function buildUrl(path, pathParams) {
+        var url = path;
+        Object.keys(pathParams).forEach(function (name) {
+          url = url.replace("{" + name + "}", encodeURIComponent(pathParams[name]));
+        });
+        return url;
+      }
+
+      function buildQueryString(queryParams) {
+        const parts = [];
+        Object.keys(queryParams).forEach(function (name) {
+          parts.push(encodeURIComponent(name) + "=" + encodeURIComponent(queryParams[name]));
+        });
+        return parts.length ? "?" + parts.join("&") : "";
+      }
+
+      var state = { spec: null, operations: [], currentOp: null };
+
+      function tryFetchOpenAPI(base) {
+        if (typeof window.__SOFIA_fetchOpenAPISpec === "function") {
+          return window.__SOFIA_fetchOpenAPISpec(base);
+        }
+        var url = (base || "") + OPENAPI_PATH;
+        return fetch(url).then(function (res) {
+          return res.text().then(function (text) {
+            if (typeof text !== "string" || text.trim().startsWith("<")) {
+              return Promise.reject(new Error("HTML response at " + url));
+            }
+            try {
+              return JSON.parse(text);
+            } catch (e) {
+              return Promise.reject(e);
+            }
+          });
+        });
+      }
+
+      function loadOpenAPIEmbedded() {
+        const envApiBase =
+          (typeof window.__SOFIA_API_BASE__ === "string" && window.__SOFIA_API_BASE__)
+            ? window.__SOFIA_API_BASE__
+            : "";
+        return tryFetchOpenAPI(envApiBase)
+          .then(function (spec) {
+            resolvedApiBase = envApiBase;
+            return spec;
+          })
+          .catch(function () {
+            return tryFetchOpenAPI("").then(function (spec) {
+              resolvedApiBase = "";
+              return spec;
+            });
+          })
+          .catch(function () {
+            return tryFetchOpenAPI("http://localhost:8000").then(function (spec) {
+              resolvedApiBase = "http://localhost:8000";
+              return spec;
+            });
+          });
+      }
+
+      function fillMenu() {
+        const ul = el("menu-list");
+        ul.innerHTML = "";
+        state.operations.forEach(function (op, index) {
+          const li = document.createElement("li");
+          const a = document.createElement("a");
+          a.href = "#";
+          a.dataset.index = String(index);
+          a.className = "block px-3 py-2 rounded-lg text-sm text-gm-ocean hover:bg-gm-teal/10 transition-colors break-all";
+          a.textContent = op.method + " " + op.path;
+          a.addEventListener("click", function (e) {
+            e.preventDefault();
+            selectOperation(index);
+          });
+          li.appendChild(a);
+          ul.appendChild(li);
+        });
+      }
+
+      function selectOperation(index) {
+        state.currentOp = state.operations[index];
+        el("op-title").textContent = state.currentOp.method + " " + state.currentOp.path;
+        el("op-description").textContent = state.currentOp.description || "";
+        renderFormForOp(state.currentOp);
+        el("response-section").hidden = true;
+        el("menu-list").querySelectorAll("a").forEach(function (a, i) {
+          if (i === index) {
+            a.classList.add("bg-gm-teal", "text-white", "hover:bg-gm-teal-hover");
+            a.classList.remove("text-gm-ocean");
+          } else {
+            a.classList.remove("bg-gm-teal", "text-white", "hover:bg-gm-teal-hover");
+            a.classList.add("text-gm-ocean");
+          }
+        });
+      }
+
+      function submitForm() {
+        const op = state.currentOp;
+        const form = el("form");
+        if (!op) return;
+        const pathParams = getFormPathParams(form);
+        const queryParams = getFormQueryParams(form);
+        var body;
+        try {
+          body = getFormBody(form, op);
+        } catch (e) {
+          showError(e instanceof Error ? e.message : String(e));
+          return;
+        }
+        const url = resolvedApiBase + buildUrl(op.path, pathParams) + buildQueryString(queryParams);
+        const options = { method: op.method, headers: {}, credentials: "include" };
+        if (body !== undefined && (op.method === "POST" || op.method === "PUT" || op.method === "PATCH")) {
+          options.headers["Content-Type"] = "application/json";
+          options.body = JSON.stringify(body);
+        }
+        clearError();
+        el("response-section").hidden = false;
+        el("response-status").textContent = "Sending…";
+        el("response-body").textContent = "";
+
+        fetch(url, options)
+          .then(function (res) {
+            el("response-status").textContent = res.status + " " + res.statusText;
+            return res.text().then(function (text) {
+              try {
+                return { ok: res.ok, json: JSON.parse(text) };
+              } catch (_) {
+                return { ok: res.ok, json: text };
+              }
+            });
+          })
+          .then(function (result) {
+            const bodyEl = el("response-body");
+            bodyEl.textContent = typeof result.json === "object"
+              ? JSON.stringify(result.json, null, 2)
+              : String(result.json);
+            bodyEl.classList.toggle("!bg-red-950/30", !result.ok);
+            bodyEl.classList.toggle("!border-red-500/50", !result.ok);
+            if (!result.ok) showError(result.json?.detail || "Error " + bodyEl.previousSibling?.textContent || "");
+          })
+          .catch(function (e) {
+            el("response-status").textContent = "Error";
+            el("response-body").textContent = e.message;
+            el("response-body").classList.add("!bg-red-950/30", "!border-red-500/50");
+            showError(e.message);
+          });
+      }
+
+      var formEl = el("form");
+      if (formEl && !formEl.dataset.sofiaExplorerBound) {
+        formEl.dataset.sofiaExplorerBound = "1";
+        formEl.addEventListener("submit", function (e) {
+          e.preventDefault();
+          submitForm();
+        });
+      }
+
+      loadOpenAPIEmbedded()
+        .then(function (spec) {
+          state.spec = spec;
+          state.operations = parseOperations(spec);
+          const openapiLink = el("openapi-json-link");
+          if (openapiLink) openapiLink.href = (resolvedApiBase || "") + OPENAPI_PATH;
+          el("loading").hidden = true;
+          el("explorer").hidden = state.operations.length === 0;
+          if (state.operations.length === 0) {
+            showError("No operations found in OpenAPI.");
+            return;
+          }
+          fillMenu();
+          selectOperation(0);
+        })
+        .catch(function (e) {
+          el("loading").hidden = true;
+          showError("Could not load OpenAPI: " + e.message);
+        });
+      }
+
+      document.addEventListener("astro:page-load", attachApiExplorer);
+      attachApiExplorer();
+
+    })();
+
+    </div>
+  </PageShell>
+</BaseLayout>

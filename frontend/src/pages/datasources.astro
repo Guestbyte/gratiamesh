@@ -82,19 +82,64 @@ import BaseLayout from "@layouts/BaseLayout.astro";
           <label for="ds-note" class="form-label">Note</label>
           <input type="text" id="ds-note" class="form-input" placeholder="optional" />
         </div>
-        <div id="ds-config-generic-wrap" class="form-field flex flex-col gap-2">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <label for="ds-config" class="form-label m-0">Config (JSON) *</label>
-            <button type="button" id="btn-ds-template" class="btn-secondary btn-sm">Insert template</button>
+        <div id="ds-config-fields" class="flex flex-col gap-3">
+          <!-- SQL -->
+          <div id="ds-fields-sql" class="flex flex-col gap-3">
+            <div class="form-field"><label class="form-label" for="ds-f-sql-dialect">Database dialect *</label>
+              <select id="ds-f-sql-dialect" class="form-input"><option>sqlite</option><option>postgresql</option><option>mysql</option><option>mssql</option><option>oracle</option></select>
+            </div>
+            <div class="form-field"><label class="form-label" for="ds-f-sql-host">Host</label><input id="ds-f-sql-host" class="form-input" placeholder="localhost" /></div>
+            <div class="form-field"><label class="form-label" for="ds-f-sql-port">Port</label><input type="number" id="ds-f-sql-port" class="form-input" /></div>
+            <div class="form-field"><label class="form-label" for="ds-f-sql-username">Username</label><input id="ds-f-sql-username" class="form-input" /></div>
+            <div class="form-field"><label class="form-label" for="ds-f-sql-password">Password</label><input type="password" id="ds-f-sql-password" class="form-input" /></div>
+            <div class="form-field"><label class="form-label" for="ds-f-sql-database_path">Database path / name *</label><input id="ds-f-sql-database_path" class="form-input" placeholder=":memory: or db_name" /></div>
           </div>
-          <textarea id="ds-config" rows="14" class="form-input font-mono text-xs mt-1"></textarea>
-          <p id="ds-config-generic-hint" class="text-xs text-gm-steel m-0 mt-1">
-            Requeridos por tipo: sql → database_dialect, database_path; git → repo_url, user_name, user_pat; sharepoint → site_url, client_id,
-            client_secret; s3 → aws_* y bucket; smb → server_name, username, password, share_name (port opcional, default 445); sharepoint-graph →
-            tenant_id, client_id, client_secret, site_hostname.
-            <strong class="text-gm-ocean"> drive</strong> usa el formulario siguiente (paridad SofIA Admin · edición); se guarda como
-            <code class="font-mono text-[11px]">service_account_json</code>.
-          </p>
+          <!-- Git -->
+          <div id="ds-fields-git" class="flex flex-col gap-3 hidden">
+            <div class="form-field"><label class="form-label" for="ds-f-git-repo_url">Repo URL *</label><input id="ds-f-git-repo_url" class="form-input" placeholder="gitlab.example.com/group/repo.git" /></div>
+            <div class="form-field"><label class="form-label" for="ds-f-git-user_name">User name *</label><input id="ds-f-git-user_name" class="form-input" placeholder="token_name" /></div>
+            <div class="form-field"><label class="form-label" for="ds-f-git-user_pat">User PAT *</label><input type="password" id="ds-f-git-user_pat" class="form-input" /></div>
+          </div>
+          <!-- S3 -->
+          <div id="ds-fields-s3" class="flex flex-col gap-3 hidden">
+            <div class="form-field"><label class="form-label" for="ds-f-s3-aws_access_key_id">AWS Access Key ID *</label><input id="ds-f-s3-aws_access_key_id" class="form-input" /></div>
+            <div class="form-field"><label class="form-label" for="ds-f-s3-aws_secret_access_key">AWS Secret Access Key *</label><input type="password" id="ds-f-s3-aws_secret_access_key" class="form-input" /></div>
+            <div class="form-field"><label class="form-label" for="ds-f-s3-aws_region">Region *</label><input id="ds-f-s3-aws_region" class="form-input" value="eu-west-1" /></div>
+            <div class="form-field"><label class="form-label" for="ds-f-s3-bucket_name">Bucket *</label><input id="ds-f-s3-bucket_name" class="form-input" /></div>
+            <div class="form-field"><label class="form-label" for="ds-f-s3-endpoint_url">Endpoint URL (optional)</label><input id="ds-f-s3-endpoint_url" class="form-input" placeholder="https://s3.amazonaws.com" /></div>
+            <div class="form-field"><label class="form-label" for="ds-f-s3-path_prefix">Path prefix (optional)</label><input id="ds-f-s3-path_prefix" class="form-input" /></div>
+          </div>
+          <!-- SharePoint -->
+          <div id="ds-fields-sharepoint" class="flex flex-col gap-3 hidden">
+            <div class="form-field"><label class="form-label" for="ds-f-sharepoint-site_url">Site URL *</label><input id="ds-f-sharepoint-site_url" class="form-input" placeholder="https://tenant.sharepoint.com/sites/mysite" /></div>
+            <div class="form-field"><label class="form-label" for="ds-f-sharepoint-client_id">Client ID *</label><input id="ds-f-sharepoint-client_id" class="form-input" /></div>
+            <div class="form-field"><label class="form-label" for="ds-f-sharepoint-client_secret">Client Secret *</label><input type="password" id="ds-f-sharepoint-client_secret" class="form-input" /></div>
+          </div>
+          <!-- SharePoint Graph -->
+          <div id="ds-fields-sharepoint-graph" class="flex flex-col gap-3 hidden">
+            <div class="form-field"><label class="form-label" for="ds-f-sharepoint-graph-tenant_id">Tenant ID *</label><input id="ds-f-sharepoint-graph-tenant_id" class="form-input" /></div>
+            <div class="form-field"><label class="form-label" for="ds-f-sharepoint-graph-client_id">Client ID *</label><input id="ds-f-sharepoint-graph-client_id" class="form-input" /></div>
+            <div class="form-field"><label class="form-label" for="ds-f-sharepoint-graph-client_secret">Client Secret *</label><input type="password" id="ds-f-sharepoint-graph-client_secret" class="form-input" /></div>
+            <div class="form-field"><label class="form-label" for="ds-f-sharepoint-graph-site_hostname">Site Hostname *</label><input id="ds-f-sharepoint-graph-site_hostname" class="form-input" placeholder="tenant.sharepoint.com" /></div>
+            <div class="form-field"><label class="form-label" for="ds-f-sharepoint-graph-site_path">Site Path (optional)</label><input id="ds-f-sharepoint-graph-site_path" class="form-input" placeholder="sites/mysite" /></div>
+          </div>
+          <!-- SMB -->
+          <div id="ds-fields-smb" class="flex flex-col gap-3 hidden">
+            <div class="form-field"><label class="form-label" for="ds-f-smb-server_name">Server name *</label><input id="ds-f-smb-server_name" class="form-input" placeholder="fileserver.local" /></div>
+            <div class="form-field"><label class="form-label" for="ds-f-smb-port">Port</label><input type="number" id="ds-f-smb-port" class="form-input" value="445" /></div>
+            <div class="form-field"><label class="form-label" for="ds-f-smb-username">Username *</label><input id="ds-f-smb-username" class="form-input" /></div>
+            <div class="form-field"><label class="form-label" for="ds-f-smb-password">Password *</label><input type="password" id="ds-f-smb-password" class="form-input" /></div>
+            <div class="form-field"><label class="form-label" for="ds-f-smb-domain">Domain (optional)</label><input id="ds-f-smb-domain" class="form-input" /></div>
+            <div class="form-field"><label class="form-label" for="ds-f-smb-share_name">Share name *</label><input id="ds-f-smb-share_name" class="form-input" placeholder="documents" /></div>
+          </div>
+          <details class="gm-modal-accordion mt-2">
+            <summary class="cursor-pointer text-sm font-medium select-none">Edit raw JSON (advanced)</summary>
+            <div class="mt-2 flex flex-col gap-2">
+              <label for="ds-config" class="form-label text-xs">Config JSON</label>
+              <textarea id="ds-config" rows="6" class="form-input font-mono text-xs"></textarea>
+              <p class="text-xs text-gm-steel m-0">Only used when expanded; otherwise form fields above are submitted.</p>
+            </div>
+          </details>
         </div>
 
         <div id="ds-config-drive-wrap" class="gm-modal-section hidden flex flex-col gap-3 p-3">
@@ -414,16 +459,148 @@ import BaseLayout from "@layouts/BaseLayout.astro";
 
       function updateDatasourceConfigPanels() {
         const t = document.getElementById("ds-type").value;
-        const g = document.getElementById("ds-config-generic-wrap");
         const d = document.getElementById("ds-config-drive-wrap");
-        if (!g || !d) return;
-        if (t === "drive") {
-          g.classList.add("hidden");
-          d.classList.remove("hidden");
-        } else {
-          g.classList.remove("hidden");
-          d.classList.add("hidden");
+        const fieldsWrap = document.getElementById("ds-config-fields");
+        if (d) d.classList.toggle("hidden", t !== "drive");
+        if (fieldsWrap) fieldsWrap.classList.toggle("hidden", t === "drive");
+
+        // Show only the per-type sub-panel
+        for (const el of fieldsWrap.querySelectorAll('[id^="ds-fields-"]')) {
+          el.classList.add("hidden");
         }
+        const target = document.getElementById(`ds-fields-${t}`);
+        if (target) target.classList.remove("hidden");
+      }
+
+      function _fillInput(id, value) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (el.type === "checkbox") {
+          el.checked = !!value;
+        } else if (el.tagName === "SELECT") {
+          el.value = String(value || "");
+        } else {
+          el.value = value != null ? String(value) : "";
+        }
+      }
+
+      function populateFormFieldsFromConfig(type, config) {
+        if (!config || typeof config !== "object") return;
+        if (type === "sql") {
+          _fillInput("ds-f-sql-dialect", config.database_dialect || "sqlite");
+          _fillInput("ds-f-sql-host", config.host);
+          _fillInput("ds-f-sql-port", config.port);
+          _fillInput("ds-f-sql-username", config.username);
+          _fillInput("ds-f-sql-password", config.password);
+          _fillInput("ds-f-sql-database_path", config.database_path);
+        }
+        if (type === "git") {
+          _fillInput("ds-f-git-repo_url", config.repo_url);
+          _fillInput("ds-f-git-user_name", config.user_name);
+          _fillInput("ds-f-git-user_pat", config.user_pat);
+        }
+        if (type === "s3") {
+          _fillInput("ds-f-s3-aws_access_key_id", config.aws_access_key_id);
+          _fillInput("ds-f-s3-aws_secret_access_key", config.aws_secret_access_key);
+          _fillInput("ds-f-s3-aws_region", config.aws_region);
+          _fillInput("ds-f-s3-bucket_name", config.bucket_name);
+          _fillInput("ds-f-s3-endpoint_url", config.endpoint_url);
+          _fillInput("ds-f-s3-path_prefix", config.path_prefix);
+        }
+        if (type === "sharepoint") {
+          _fillInput("ds-f-sharepoint-site_url", config.site_url);
+          _fillInput("ds-f-sharepoint-client_id", config.client_id);
+          _fillInput("ds-f-sharepoint-client_secret", config.client_secret);
+        }
+        if (type === "sharepoint-graph") {
+          _fillInput("ds-f-sharepoint-graph-tenant_id", config.tenant_id);
+          _fillInput("ds-f-sharepoint-graph-client_id", config.client_id);
+          _fillInput("ds-f-sharepoint-graph-client_secret", config.client_secret);
+          _fillInput("ds-f-sharepoint-graph-site_hostname", config.site_hostname);
+          _fillInput("ds-f-sharepoint-graph-site_path", config.site_path);
+        }
+        if (type === "smb") {
+          _fillInput("ds-f-smb-server_name", config.server_name);
+          _fillInput("ds-f-smb-port", config.port);
+          _fillInput("ds-f-smb-username", config.username);
+          _fillInput("ds-f-smb-password", config.password);
+          _fillInput("ds-f-smb-domain", config.domain);
+          _fillInput("ds-f-smb-share_name", config.share_name);
+        }
+      }
+
+      function buildConfigFromFormFields(type) {
+        const config = {};
+        if (type === "sql") {
+          config.database_dialect = String(document.getElementById("ds-f-sql-dialect").value || "").trim() || "sqlite";
+          const host = String(document.getElementById("ds-f-sql-host").value || "").trim();
+          if (host) config.host = host;
+          const port = String(document.getElementById("ds-f-sql-port").value || "").trim();
+          if (port) config.port = Number(port);
+          const username = String(document.getElementById("ds-f-sql-username").value || "").trim();
+          if (username) config.username = username;
+          const password = String(document.getElementById("ds-f-sql-password").value || "").trim();
+          if (password) config.password = password;
+          const dbPath = String(document.getElementById("ds-f-sql-database_path").value || "").trim();
+          config.database_path = dbPath || ":memory:";
+        }
+        if (type === "git") {
+          const repo = String(document.getElementById("ds-f-git-repo_url").value || "").trim();
+          if (repo) config.repo_url = repo;
+          const un = String(document.getElementById("ds-f-git-user_name").value || "").trim();
+          if (un) config.user_name = un;
+          const pat = String(document.getElementById("ds-f-git-user_pat").value || "").trim();
+          if (pat) config.user_pat = pat;
+        }
+        if (type === "s3") {
+          const ak = String(document.getElementById("ds-f-s3-aws_access_key_id").value || "").trim();
+          if (ak) config.aws_access_key_id = ak;
+          const sk = String(document.getElementById("ds-f-s3-aws_secret_access_key").value || "").trim();
+          if (sk) config.aws_secret_access_key = sk;
+          const reg = String(document.getElementById("ds-f-s3-aws_region").value || "").trim();
+          if (reg) config.aws_region = reg;
+          const bn = String(document.getElementById("ds-f-s3-bucket_name").value || "").trim();
+          if (bn) config.bucket_name = bn;
+          const ep = String(document.getElementById("ds-f-s3-endpoint_url").value || "").trim();
+          if (ep) config.endpoint_url = ep;
+          const pp = String(document.getElementById("ds-f-s3-path_prefix").value || "").trim();
+          if (pp) config.path_prefix = pp;
+        }
+        if (type === "sharepoint") {
+          const su = String(document.getElementById("ds-f-sharepoint-site_url").value || "").trim();
+          if (su) config.site_url = su;
+          const cid = String(document.getElementById("ds-f-sharepoint-client_id").value || "").trim();
+          if (cid) config.client_id = cid;
+          const cs = String(document.getElementById("ds-f-sharepoint-client_secret").value || "").trim();
+          if (cs) config.client_secret = cs;
+        }
+        if (type === "sharepoint-graph") {
+          const tid = String(document.getElementById("ds-f-sharepoint-graph-tenant_id").value || "").trim();
+          if (tid) config.tenant_id = tid;
+          const cid = String(document.getElementById("ds-f-sharepoint-graph-client_id").value || "").trim();
+          if (cid) config.client_id = cid;
+          const cs = String(document.getElementById("ds-f-sharepoint-graph-client_secret").value || "").trim();
+          if (cs) config.client_secret = cs;
+          const sh = String(document.getElementById("ds-f-sharepoint-graph-site_hostname").value || "").trim();
+          if (sh) config.site_hostname = sh;
+          const sp = String(document.getElementById("ds-f-sharepoint-graph-site_path").value || "").trim();
+          if (sp) config.site_path = sp;
+        }
+        if (type === "smb") {
+          const sv = String(document.getElementById("ds-f-smb-server_name").value || "").trim();
+          if (sv) config.server_name = sv;
+          const pr = String(document.getElementById("ds-f-smb-port").value || "").trim();
+          config.port = pr ? Number(pr) : 445;
+          const un = String(document.getElementById("ds-f-smb-username").value || "").trim();
+          if (un) config.username = un;
+          const pw = String(document.getElementById("ds-f-smb-password").value || "").trim();
+          if (pw) config.password = pw;
+          const dom = String(document.getElementById("ds-f-smb-domain").value || "").trim();
+          if (dom) config.domain = dom;
+          const sn = String(document.getElementById("ds-f-smb-share_name").value || "").trim();
+          if (sn) config.share_name = sn;
+        }
+        return config;
       }
 
       function wipeDriveServiceAccountInputs() {
@@ -482,11 +659,16 @@ import BaseLayout from "@layouts/BaseLayout.astro";
           if (cli) throw new Error(cli);
           return { service_account_json: sa };
         }
-        try {
-          return JSON.parse(document.getElementById("ds-config").value || "{}");
-        } catch {
-          throw new Error("Config must be valid JSON");
+        // If raw JSON textarea has content, prefer it (advanced mode)
+        const raw = document.getElementById("ds-config").value.trim();
+        if (raw) {
+          try {
+            return JSON.parse(raw);
+          } catch {
+            throw new Error("Config must be valid JSON");
+          }
         }
+        return buildConfigFromFormFields(dtype);
       }
 
       async function load() {
@@ -551,8 +733,9 @@ import BaseLayout from "@layouts/BaseLayout.astro";
         } else {
           document.getElementById("ds-config").value = row
             ? JSON.stringify(row.config || {}, null, 2)
-            : JSON.stringify(CONFIG_TEMPLATES.sql, null, 2);
+            : "";
           wipeDriveServiceAccountInputs();
+          populateFormFieldsFromConfig(row ? row.type : "sql", row ? row.config : null);
         }
         document.getElementById("ds-probe-out").textContent = "—";
         updateDatasourceConfigPanels();
@@ -569,8 +752,8 @@ import BaseLayout from "@layouts/BaseLayout.astro";
             "Template: URLs típicos de Google Cloud + type/universe_domain. Completa correo, claves y project ID.";
           return;
         }
-        const tpl = CONFIG_TEMPLATES[t];
-        if (tpl) document.getElementById("ds-config").value = JSON.stringify(tpl, null, 2);
+        populateFormFieldsFromConfig(t, CONFIG_TEMPLATES[t] || {});
+        document.getElementById("ds-config").value = "";
       });
 
       document.getElementById("ds-type").addEventListener("change", function () {
@@ -581,8 +764,8 @@ import BaseLayout from "@layouts/BaseLayout.astro";
           applyDriveStdDefaultsOnly();
           return;
         }
-        const tpl = CONFIG_TEMPLATES[t];
-        if (tpl) document.getElementById("ds-config").value = JSON.stringify(tpl, null, 2);
+        populateFormFieldsFromConfig(t, CONFIG_TEMPLATES[t] || {});
+        document.getElementById("ds-config").value = "";
       });
 
       async function runProbe(config) {

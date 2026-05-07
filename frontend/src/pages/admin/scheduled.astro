@@ -1,0 +1,325 @@
+---
+import BaseLayout from "@layouts/BaseLayout.astro";
+import PageHeader from "@components/ui/PageHeader.astro";
+import PageShell from "@components/ui/PageShell.astro";
+---
+<BaseLayout title="Scheduled tasks">
+  <PageShell>
+    <PageHeader title="Scheduled tasks" />
+    <div class="rounded-xl border border-gm-border bg-gm-ghost overflow-hidden px-6 pb-6">
+        <p class="text-sm text-gm-steel mt-4 mb-4">
+          Cron-style <strong class="text-gm-ocean">subscriptions</strong> are listed under
+          <a href="/subscriptions" class="text-violet-300 underline underline-offset-2 hover:text-violet-200">Subscriptions</a>.
+          Here you see <strong class="text-gm-ocean">internal</strong> tasks such as the audit log retention purge loop.
+          Configure retention and interval under <strong class="text-gm-ocean">Audit → Log retention</strong>.
+        </p>
+
+        <div class="flex flex-wrap items-center gap-3 mb-4">
+          <button type="button" id="admin-scheduled-refresh" class="btn-secondary btn-sm">Refresh</button>
+        </div>
+
+        <div id="admin-scheduled-error" class="alert-error" role="alert" hidden></div>
+        <div id="admin-scheduled-loading" class="text-gm-steel text-sm" hidden>Loading…</div>
+        <p id="admin-scheduled-empty" class="text-gm-steel text-sm" hidden>
+          No scheduled tasks reported.
+        </p>
+
+        <div
+          id="admin-scheduled-table-wrap"
+          class="rounded-xl border border-gm-border gm-surface-panel overflow-x-auto"
+          hidden
+        >
+          <table class="w-full border-collapse min-w-[960px]" id="admin-scheduled-table">
+            <thead>
+              <tr class="border-b border-gm-border">
+                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Task</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Schedule</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Status</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Actions</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Last run</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Last result</th>
+              </tr>
+            </thead>
+            <tbody id="admin-scheduled-tbody" class="divide-y divide-gm-border"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  <script is:inline>
+    (function () {
+      function scheduledApiBase() {
+        return typeof window.__SOFIA_API_BASE__ === "string" && window.__SOFIA_API_BASE__
+          ? window.__SOFIA_API_BASE__
+          : "";
+      }
+
+      function scheduledEl(id) {
+        return document.getElementById(id);
+      }
+
+      function escapeHtml(s) {
+        if (s == null) return "";
+        var div = document.createElement("div");
+        div.textContent = String(s);
+        return div.innerHTML;
+      }
+
+      function escapeAttr(s) {
+        return String(s).replace(/"/g, "&quot;");
+      }
+
+      function formatWhen(iso) {
+        if (!iso) return "—";
+        try {
+          return new Date(iso).toLocaleString("en-US");
+        } catch (e) {
+          return String(iso);
+        }
+      }
+
+      function showScheduledError(msg) {
+        var el = scheduledEl("admin-scheduled-error");
+        if (!el) return;
+        if (msg) {
+          el.textContent = msg;
+          el.hidden = false;
+        } else {
+          el.textContent = "";
+          el.hidden = true;
+        }
+      }
+
+      function scheduledDetailFromBody(body) {
+        if (body && typeof body.detail === "string") return body.detail;
+        try {
+          return JSON.stringify(body && body.detail != null ? body.detail : body);
+        } catch (e) {
+          return "Request failed";
+        }
+      }
+
+      function postScheduledRun(taskId) {
+        showScheduledError("");
+        var loading = scheduledEl("admin-scheduled-loading");
+        if (loading) loading.hidden = false;
+        var url =
+          scheduledApiBase() +
+          "/api/v1/scheduled-tasks/" +
+          encodeURIComponent(taskId) +
+          "/run";
+        return fetch(url, { method: "POST", credentials: "include" })
+          .then(function (r) {
+            if (r.status === 401) throw new Error("Not authenticated");
+            if (!r.ok) {
+              return r.json().then(function (b) {
+                throw new Error(scheduledDetailFromBody(b));
+              });
+            }
+            return r.json();
+          })
+          .then(function () {
+            fetchScheduledList();
+          })
+          .catch(function (e) {
+            showScheduledError(e.message || String(e));
+          })
+          .finally(function () {
+            if (loading) loading.hidden = true;
+          });
+      }
+
+      function patchScheduledPause(taskId, paused) {
+        showScheduledError("");
+        var loading = scheduledEl("admin-scheduled-loading");
+        if (loading) loading.hidden = false;
+        var url =
+          scheduledApiBase() +
+          "/api/v1/scheduled-tasks/" +
+          encodeURIComponent(taskId);
+        return fetch(url, {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ paused: paused }),
+        })
+          .then(function (r) {
+            if (r.status === 401) throw new Error("Not authenticated");
+            if (!r.ok) {
+              return r.json().then(function (b) {
+                throw new Error(scheduledDetailFromBody(b));
+              });
+            }
+            return r.json();
+          })
+          .then(function () {
+            fetchScheduledList();
+          })
+          .catch(function (e) {
+            showScheduledError(e.message || String(e));
+          })
+          .finally(function () {
+            if (loading) loading.hidden = true;
+          });
+      }
+
+      function renderScheduledRows(items) {
+        var tb = scheduledEl("admin-scheduled-tbody");
+        var wrap = scheduledEl("admin-scheduled-table-wrap");
+        var empty = scheduledEl("admin-scheduled-empty");
+        if (!tb || !wrap || !empty) return;
+        tb.innerHTML = "";
+        if (!items || items.length === 0) {
+          empty.hidden = false;
+          wrap.hidden = true;
+          return;
+        }
+        empty.hidden = true;
+        wrap.hidden = false;
+        items.forEach(function (s) {
+          var tr = document.createElement("tr");
+          tr.className = "hover:bg-gm-teal/10 transition-colors";
+          var en = s.enabled === true;
+          var paused = s.paused === true;
+          var lastOk = s.last_run_ok;
+          var statusHtml;
+          if (paused) {
+            statusHtml = '<span class="text-amber-300/90">Paused</span>';
+          } else if (!en) {
+            statusHtml = '<span class="text-gm-steel">Disabled</span>';
+          } else if (lastOk === false) {
+            statusHtml = '<span class="text-red-600/90">Error (last run)</span>';
+          } else {
+            statusHtml = '<span class="text-emerald-300/90">Active</span>';
+          }
+          var sched =
+            '<span class="text-gm-ocean">' +
+            escapeHtml(s.interval_label || "") +
+            '</span> <span class="text-gm-steel text-xs">(' +
+            String(s.interval_seconds != null ? s.interval_seconds : "—") +
+            " s)</span>";
+          var taskCell =
+            '<div class="text-sm text-gm-ocean font-medium">' +
+            escapeHtml(s.name || "") +
+            '</div><p class="text-xs text-gm-steel m-0 mt-1 max-w-md">' +
+            escapeHtml(s.description || "") +
+            "</p>";
+          var taskId = String(s.id || "");
+          var actionCell;
+          if (!taskId) {
+            actionCell = "—";
+          } else {
+            var pauseResumeBtn;
+            if (paused) {
+              pauseResumeBtn =
+                '<button type="button" class="btn-secondary btn-sm" data-scheduled-task-id="' +
+                escapeAttr(taskId) +
+                '" data-scheduled-paused="false">Resume</button>';
+            } else {
+              pauseResumeBtn =
+                '<button type="button" class="btn-secondary btn-sm" data-scheduled-task-id="' +
+                escapeAttr(taskId) +
+                '" data-scheduled-paused="true">Pause</button>';
+            }
+            var runNowBtn =
+              '<button type="button" class="btn-secondary btn-sm" data-scheduled-run="' +
+              escapeAttr(taskId) +
+              '" title="Run this task once now">Run now</button>';
+            actionCell =
+              '<span class="inline-flex flex-wrap gap-2 items-center">' +
+              pauseResumeBtn +
+              runNowBtn +
+              "</span>";
+          }
+          var lastResult = s.last_error || s.last_run_detail || "—";
+          var resultClass =
+            s.last_error && String(s.last_error).length
+              ? "text-red-600/90"
+              : "text-gm-steel";
+          tr.innerHTML =
+            '<td class="px-4 py-3 align-top">' +
+            taskCell +
+            "</td>" +
+            '<td class="px-4 py-3 align-top text-sm">' +
+            sched +
+            "</td>" +
+            '<td class="px-4 py-3 align-top text-sm">' +
+            statusHtml +
+            "</td>" +
+            '<td class="px-4 py-3 align-top text-sm whitespace-nowrap">' +
+            actionCell +
+            "</td>" +
+            '<td class="px-4 py-3 align-top text-sm text-gm-steel">' +
+            escapeHtml(formatWhen(s.last_run_at)) +
+            "</td>" +
+            '<td class="px-4 py-3 align-top text-sm ' +
+            resultClass +
+            ' max-w-md break-words">' +
+            escapeHtml(lastResult) +
+            "</td>";
+          tb.appendChild(tr);
+        });
+      }
+
+      function fetchScheduledList() {
+        showScheduledError("");
+        var loading = scheduledEl("admin-scheduled-loading");
+        if (loading) loading.hidden = false;
+        var url = scheduledApiBase() + "/api/v1/scheduled-tasks";
+        fetch(url, { credentials: "include" })
+          .then(function (r) {
+            if (r.status === 401) throw new Error("Not authenticated");
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.json();
+          })
+          .then(function (data) {
+            renderScheduledRows(data || []);
+          })
+          .catch(function (e) {
+            showScheduledError(e.message || String(e));
+          })
+          .finally(function () {
+            if (loading) loading.hidden = true;
+          });
+      }
+
+      function attachAdminScheduled() {
+        if (window.__SOFIA_ADMIN_SCHEDULED_INIT__) return;
+        window.__SOFIA_ADMIN_SCHEDULED_INIT__ = true;
+
+        var refresh = scheduledEl("admin-scheduled-refresh");
+        if (refresh) {
+          refresh.addEventListener("click", function () {
+            fetchScheduledList();
+          });
+        }
+
+        var tb = scheduledEl("admin-scheduled-tbody");
+        if (tb && !tb.dataset.sofiaScheduledTbodyBound) {
+          tb.dataset.sofiaScheduledTbodyBound = "1";
+          tb.addEventListener("click", function (ev) {
+            var runEl = ev.target.closest("[data-scheduled-run]");
+            if (runEl) {
+              var rid = runEl.getAttribute("data-scheduled-run");
+              if (rid) postScheduledRun(rid);
+              return;
+            }
+            var btn = ev.target.closest("[data-scheduled-task-id]");
+            if (!btn) return;
+            var taskId = btn.getAttribute("data-scheduled-task-id");
+            var pausedStr = btn.getAttribute("data-scheduled-paused");
+            if (pausedStr === "true") patchScheduledPause(taskId, true);
+            else if (pausedStr === "false") patchScheduledPause(taskId, false);
+          });
+        }
+
+      }
+
+      document.addEventListener("astro:page-load", attachAdminScheduled);
+      attachAdminScheduled();
+      fetchScheduledList();
+    })();
+
+    </div>
+  </PageShell>
+</BaseLayout>
