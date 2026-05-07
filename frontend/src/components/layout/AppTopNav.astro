@@ -25,7 +25,8 @@ const isSettingsPanelActive = (panel: string | null) => {
   return false;
 };
 
-const navAdminActive = currentPath.startsWith("/settings");
+const navSystemActive = currentPath.startsWith("/admin") || currentPath === "/api-explorer";
+const navSettingsActive = currentPath.startsWith("/settings");
 ---
 
 <nav class="app-nav" aria-label="Main navigation" data-ui="top-nav">
@@ -37,22 +38,29 @@ const navAdminActive = currentPath.startsWith("/settings");
 
     <div class="app-nav-links">
       <div class="app-nav-links-scroll" aria-label="Primary pages">
-        <a href="/" class:list={["app-nav-link", { active: currentPath === "/" }]}>Home</a>
         <a href="/chat" class:list={["app-nav-link", { active: currentPath === "/chat" || currentPath === "/chat/" }]}>Chat</a>
         <a href="/agents" class:list={["app-nav-link", { active: currentPath === "/agents" || currentPath === "/agents/" }]}>Agents</a>
         <a href="/llms" class:list={["app-nav-link", { active: currentPath === "/llms" || currentPath === "/llms/" }]}>LLMs</a>
         <a href="/knowledge" class:list={["app-nav-link", { active: currentPath === "/knowledge" || currentPath === "/knowledge/" }]}>Knowledge</a>
         <a href="/datasources" class:list={["app-nav-link", { active: currentPath === "/datasources" || currentPath === "/datasources/" }]}>Datasources</a>
+        <a href="/data-retrievers" class:list={["app-nav-link", { active: currentPath === "/data-retrievers" || currentPath === "/data-retrievers/" }]}>Data Retrievers</a>
         <a href="/subscriptions" class:list={["app-nav-link", { active: currentPath === "/subscriptions" || currentPath === "/subscriptions/" }]}>Subscriptions</a>
+        <a href="/admin/users" class:list={["app-nav-link", { active: currentPath.startsWith("/admin/users") }]}>Users</a>
       </div>
 
-      <details class="nav-dropdown nav-dropdown-admin" name="sofia-topnav">
-        <summary class:list={["nav-dropdown-trigger", { active: navAdminActive }]}>Admin</summary>
-        <div class="nav-dropdown-panel nav-dropdown-panel-admin" role="group" aria-label="Administration and settings">
-          <a href="/settings" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive(null) }]}>All settings</a>
+      <details class="nav-dropdown nav-dropdown-system" name="sofia-topnav">
+        <summary class:list={["nav-dropdown-trigger", { active: navSystemActive }]}>System</summary>
+        <div class="nav-dropdown-panel nav-dropdown-panel-system" role="group" aria-label="System operations">
+          <a href="/admin/audit" data-astro-prefetch="viewport" class:list={[{ active: currentPath.startsWith("/admin/audit") }]}>Audit log</a>
+          <a href="/admin/scheduled" data-astro-prefetch="viewport" class:list={[{ active: currentPath.startsWith("/admin/scheduled") }]}>Scheduled tasks</a>
+          <a href="/api-explorer" data-astro-prefetch="viewport" class:list={[{ active: currentPath === "/api-explorer" }]}>API Explorer</a>
+        </div>
+      </details>
 
-          <span class="nav-dropdown-heading">Identity &amp; access</span>
-          <a href="/settings?panel=users" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("users") }]}>Users</a>
+      <details class="nav-dropdown nav-dropdown-settings" name="sofia-topnav">
+        <summary class:list={["nav-dropdown-trigger", { active: navSettingsActive }]}>Settings</summary>
+        <div class="nav-dropdown-panel nav-dropdown-panel-settings" role="group" aria-label="Application settings">
+          <a href="/settings" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive(null) }]}>All settings</a>
 
           <span class="nav-dropdown-heading">Data plane</span>
           <a href="/settings?panel=storage" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("storage") }]}>Storage (S3 / MinIO)</a>
@@ -60,13 +68,7 @@ const navAdminActive = currentPath.startsWith("/settings");
           <a href="/settings?panel=vector-stores" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("vector-stores") }]}>Vector stores</a>
 
           <span class="nav-dropdown-heading">Automation &amp; data movement</span>
-          <a href="/settings?panel=scheduled" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("scheduled") }]}>Scheduled tasks</a>
           <a href="/settings?panel=import-export" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("import-export") }]}>Import / Export</a>
-
-          <span class="nav-dropdown-heading">API &amp; audit</span>
-          <a href="/settings?panel=openapi-explorer" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("openapi-explorer") }]}>API Explorer</a>
-          <a href="/settings?panel=audit" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("audit") }]}>Audit log</a>
-          <a href="/settings?panel=audit-log-retention" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("audit-log-retention") }]}>Audit log retention</a>
 
           <span class="nav-dropdown-heading">App &amp; delivery</span>
           <a href="/settings?panel=application" data-astro-prefetch="viewport" class:list={[{ active: isSettingsPanelActive("application") }]}>Application</a>
@@ -156,7 +158,8 @@ const navAdminActive = currentPath.startsWith("/settings");
     overflow-x: auto;
   }
 
-  .nav-dropdown-admin {
+  .nav-dropdown-system,
+  .nav-dropdown-settings {
     flex-shrink: 0;
   }
 
@@ -228,7 +231,8 @@ const navAdminActive = currentPath.startsWith("/settings");
     flex-direction: column;
   }
 
-  .nav-dropdown-panel-admin {
+  .nav-dropdown-panel-system,
+  .nav-dropdown-panel-settings {
     min-width: 15rem;
     max-height: min(70vh, 22rem);
     overflow-y: auto;
