@@ -4,6 +4,7 @@ import "@/lib/gratia-theme.css";
 import AppConfirmDialog from "@/components/AppConfirmDialog.astro";
 import AppFooter from "@/components/layout/AppFooter.astro";
 import AppTopNav from "@/components/layout/AppTopNav.astro";
+import ToastNotification from "@/components/ui/ToastNotification.astro";
 import { getProtectedExactPathnames } from "@/lib/auth/route-guard";
 import { ViewTransitions } from "astro:transitions";
 
@@ -102,6 +103,7 @@ const sessionGuardExactPaths = getProtectedExactPathnames();
     <AppFooter />
 
     <AppConfirmDialog />
+    <ToastNotification />
 
     <script is:inline>
       (function () {

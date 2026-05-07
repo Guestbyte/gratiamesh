@@ -1,0 +1,135 @@
+---
+/**
+ * ToastNotification — Gratia UI
+ * Toast stack para notificaciones efímeras.
+ * Se muestra vía window.sofiaToast({ message, type?, duration? }) desde scripts inline.
+ * 
+ * Uso desde cualquier script inline:
+ *   window.sofiaToast && window.sofiaToast({ message: "Saved", type: "success" });
+ * 
+ * Tipos: success | error | warning | info
+ */
+
+const maxToasts = 5;
+const defaultDuration = 4000;
+---
+
+<div
+  id="gratia-toast-container"
+  class:list={[
+    "fixed top-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm pointer-events-none",
+  ]}
+  aria-live="polite"
+  aria-atomic="true"
+>
+</div>
+
+<script is:inline>
+  (function () {
+    var CONTAINER_ID = "gratia-toast-container";
+    var DEFAULT_DURATION = 4000;
+
+    var TYPE_STYLES = {
+      success: "bg-emerald-950/90 border-emerald-700/50 text-emerald-200",
+      error:   "bg-red-950/90 border-red-600/50 text-red-200",
+      warning: "bg-amber-950/90 border-amber-600/50 text-amber-200",
+      info:    "bg-sky-950/90 border-sky-600/50 text-sky-200",
+    };
+
+    var TYPE_ICONS = {
+      success: '✓',
+      error:   '✕',
+      warning: '▲',
+      info:    'ℹ',
+    };
+
+    function ensureContainer() {
+      var c = document.getElementById(CONTAINER_ID);
+      if (c) return c;
+      c = document.createElement("div");
+      c.id = CONTAINER_ID;
+      c.className = "fixed top-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm pointer-events-none";
+      c.setAttribute("aria-live", "polite");
+      c.setAttribute("aria-atomic", "true");
+      document.body.appendChild(c);
+      return c;
+    }
+
+    function createToast(opts) {
+      var message = opts.message || "";
+      var type = opts.type || "info";
+      var duration = opts.duration != null ? Number(opts.duration) : DEFAULT_DURATION;
+      var styles = TYPE_STYLES[type] || TYPE_STYLES.info;
+      var icon = TYPE_ICONS[type] || TYPE_ICONS.info;
+
+      var el = document.createElement("div");
+      el.className = [
+        "pointer-events-auto",
+        "flex items-start gap-3",
+        "px-4 py-3 rounded-lg border",
+        "text-sm shadow-lg",
+        "transform transition-all duration-300",
+        "translate-x-full opacity-0",
+        styles,
+      ].join(" ");
+      el.setAttribute("role", "status");
+
+      var iconSpan = document.createElement("span");
+      iconSpan.className = "text-base leading-none shrink-0 mt-0.5";
+      iconSpan.textContent = icon;
+      iconSpan.setAttribute("aria-hidden", "true");
+
+      var msgSpan = document.createElement("span");
+      msgSpan.className = "flex-1 leading-relaxed";
+      msgSpan.textContent = message;
+
+      var closeBtn = document.createElement("button");
+      closeBtn.className = "text-current opacity-60 hover:opacity-100 ml-1 shrink-0";
+      closeBtn.textContent = "✕";
+      closeBtn.setAttribute("aria-label", "Close notification");
+      closeBtn.onclick = function () { removeToast(el); };
+
+      el.appendChild(iconSpan);
+      el.appendChild(msgSpan);
+      el.appendChild(closeBtn);
+
+      var container = ensureContainer();
+      container.appendChild(el);
+
+      // Limit max toasts
+      while (container.children.length > 5) {
+        var first = container.children[0];
+        if (first) removeToast(first);
+      }
+
+      // Animate in
+      requestAnimationFrame(function () {
+        el.classList.remove("translate-x-full", "opacity-0");
+      });
+
+      // Auto-dismiss
+      var timer = setTimeout(function () { removeToast(el); }, duration);
+
+      // Pause on hover
+      el.addEventListener("mouseenter", function () { clearTimeout(timer); });
+      el.addEventListener("mouseleave", function () {
+        timer = setTimeout(function () { removeToast(el); }, Math.min(duration, 2000));
+      });
+
+      return el;
+    }
+
+    function removeToast(el) {
+      if (!el || !el.parentNode) return;
+      el.classList.add("translate-x-full", "opacity-0");
+      setTimeout(function () {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }, 300);
+    }
+
+    window.sofiaToast = function (opts) {
+      if (!opts || !opts.message) return;
+      createToast(opts);
+    };
+  })();
+</script>

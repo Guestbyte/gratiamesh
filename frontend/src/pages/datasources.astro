@@ -1,4 +1,8 @@
 ---
+import CrudModal from "@components/ui/CrudModal.astro";
+import DataTable from "@components/ui/DataTable.astro";
+import EmptyState from "@components/ui/EmptyState.astro";
+import LoadingState from "@components/ui/LoadingState.astro";
 import ModalDialog from "@components/ui/ModalDialog.astro";
 import PageHeader from "@components/ui/PageHeader.astro";
 import PageShell from "@components/ui/PageShell.astro";
@@ -32,25 +36,20 @@ import BaseLayout from "@layouts/BaseLayout.astro";
     <p id="ds-action-status" class="gm-status-line max-w-3xl" hidden role="status"></p>
 
     <div id="ds-error" class="alert-error" role="alert" hidden></div>
-    <div id="ds-loading" class="text-app-muted text-sm">Loading…</div>
+    <LoadingState id="ds-loading" text="Loading…" />
 
-    <div class="rounded-xl border border-gm-border gm-surface-panel overflow-hidden" id="ds-table-wrap" hidden>
-      <table class="w-full border-collapse">
-        <thead>
-          <tr class="border-b border-gm-border">
-            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Status</th>
-            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Name</th>
-            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">Type</th>
-            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost">SofIA id</th>
-            <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gm-steel bg-gm-ghost min-w-[10rem] whitespace-nowrap">
-              Actions
-            </th>
-          </tr>
-        </thead>
-        <tbody id="ds-tbody" class="divide-y divide-gm-border"></tbody>
-      </table>
-    </div>
-    <p id="ds-empty" class="text-app-muted text-sm" hidden>No datasources yet.</p>
+    <DataTable
+      wrapId="ds-table-wrap"
+      tbodyId="ds-tbody"
+      columns={[
+        { key: "status", label: "Status" },
+        { key: "name", label: "Name" },
+        { key: "type", label: "Type" },
+        { key: "sofia_id", label: "SofIA id" },
+        { key: "actions", label: "Actions", align: "right", nowrap: true, width: "min-w-[10rem]" },
+      ]}
+    />
+    <EmptyState id="ds-empty" message="No datasources yet." actionLabel="New datasource" actionId="btn-ds-new" />
   </PageShell>
 
   <ModalDialog id="ds-modal">
@@ -273,16 +272,16 @@ import BaseLayout from "@layouts/BaseLayout.astro";
     </div>
   </ModalDialog>
 
-  <ModalDialog id="ds-delete-modal">
-    <div class="card-body gm-modal-dialog-body">
-      <h2 class="gm-modal-title mb-2">Delete datasource</h2>
-      <p class="text-app-text text-sm mb-4">Delete <strong id="ds-delete-name" class="text-app-text"></strong>?</p>
-      <div class="form-actions">
-        <button type="button" id="ds-delete-cancel" class="btn-secondary">Cancel</button>
-        <button type="button" id="ds-delete-confirm" class="btn-danger">Delete</button>
-      </div>
-    </div>
-  </ModalDialog>
+  <CrudModal
+    id="ds-delete-modal"
+    title="Delete datasource"
+    mode="delete"
+    cancelId="ds-delete-cancel"
+    deleteId="ds-delete-confirm"
+    messageId="delete-message"
+  >
+    <span slot="delete-message">Delete <strong id="ds-delete-name"></strong>?</span>
+  </CrudModal>
 
   <script>
     // @ts-nocheck

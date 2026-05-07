@@ -1,0 +1,68 @@
+---
+/**
+ * CrudForm — Gratia UI
+ * Wrapper semántico para formularios dentro de modales CRUD.
+ * Encapsula: form + slots para fields, advanced accordion, actions.
+ * Reduce la duplicación de <form class="flex flex-col gap-4"> + <div class="form-actions">
+ */
+interface Props {
+  id: string;
+  hiddenId?: string;           /* campo hidden con el ID del item */
+  hiddenValue?: string;
+  class?: string;
+  actionsClass?: string;
+  showCancel?: boolean;
+  cancelId?: string;
+  cancelLabel?: string;
+  showSave?: boolean;
+  saveLabel?: string;
+  saveId?: string;
+  showTest?: boolean;
+  testId?: string;
+  testLabel?: string;
+  danger?: boolean;
+}
+
+const {
+  id,
+  hiddenId,
+  hiddenValue,
+  class: className,
+  actionsClass,
+  showCancel = true,
+  cancelId,
+  cancelLabel = "Cancel",
+  showSave = true,
+  saveLabel = "Save",
+  saveId,
+  showTest = false,
+  testId,
+  testLabel = "Test",
+  danger = false,
+} = Astro.props;
+---
+
+<form
+  id={id}
+  class:list={["flex flex-col gap-4", className]}
+  novalidate
+>
+  {hiddenId && (
+    <input type="hidden" id={hiddenId} value={hiddenValue || ""} />
+  )}
+
+  <slot name="fields" />
+  <slot />
+
+  <div class:list={["form-actions flex flex-wrap items-center gap-3", actionsClass]}>
+    {showCancel && (
+      <button type="button" id={cancelId} class="btn-secondary">{cancelLabel}</button>
+    )}
+    {showTest && (
+      <button type="button" id={testId} class="btn-secondary">{testLabel}</button>
+    )}
+    {showSave && (
+      <button type="submit" id={saveId} class={danger ? "btn-danger" : "btn-primary"}>{saveLabel}</button>
+    )}
+  </div>
+</form>
