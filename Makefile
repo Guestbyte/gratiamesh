@@ -20,6 +20,8 @@ help:
 	@echo "  make test-load-auth      - Test carga: endpoints autenticados (Python + httpx)"
 	@echo "  make test-load-duration  - Test carga: modo duración 30s, 100 concurrentes"
 	@echo "  make test-load-history   - Ver tabla comparativa histórica de tests de carga"
+	@echo "  make test-load-chat      - Test carga: chat completions (non-stream, mock LLM)"
+	@echo "  make test-load-chat-stream - Test carga: chat completions (streaming, mock LLM)"
 	@echo "  make test-front          - Ejecutar tests de frontend (vitest)"
 	@echo "  make test-front-coverage - Tests frontend con informe de cobertura (HTML en frontend/coverage/)"
 	@echo "  make test-e2e            - E2E Playwright completo (stack arriba; recomendado: make dev-e2e)"
@@ -140,6 +142,16 @@ docker-run-load:
 	@echo "Imagen de producción arrancada con rate limit OFF en :8000"
 	@echo "Espera ~10s y ejecuta: make test-load o make test-load-auth"
 
+# Ejecuta la imagen con mock LLM (sin tokens) para testear chat completions.
+.PHONY: docker-run-chat-load
+docker-run-chat-load:
+	docker run -d --rm -p 8000:8000 --name $(PROJECT_NAME)-chat-load \
+		-e SOFIA_APP_RATE_LIMIT_ENABLED=false \
+		-e SOFIA_LOAD_TEST_MOCK_LLM=1 \
+		$(DOCKER_IMAGE):latest
+	@echo "Imagen arrancada con MOCK LLM + rate limit OFF en :8000"
+	@echo "Espera ~10s y ejecuta: make test-load-chat o make test-load-chat-stream"
+
 # Endpoints públicos: health, ready, version. Sin auth, sin DB (o SELECT 1).
 .PHONY: test-load
 test-load:
@@ -169,3 +181,23 @@ test-load-duration:
 .PHONY: test-load-history
 test-load-history:
 	@cat test-results/load/README.md 2>/dev/null || echo "Sin historial. Ejecuta make test-load primero."
+
+# ── Load Testing: Chat Completions (LangGraph + Mock LLM) ─────────────────────
+
+# Test de carga para chat completions (non-streaming) con mock LLM.
+# Requiere backend con SOFIA_LOAD_TEST_MOCK_LLM=1 (ver make docker-run-chat-load).
+.PHONY: test-load-chat
+test-load-chat:
+	@python3 scripts/load_test_chat.py \
+		--url http://localhost:8000 \
+		--model gpt-4o-mini \
+		--concurrency 5 --requests 30 --timeout 30
+
+# Test de carga para chat completions (streaming) con mock LLM.
+.PHONY: test-load-chat-stream
+test-load-chat-stream:
+	@python3 scripts/load_test_chat.py \
+		--url http://localhost:8000 \
+		--model gpt-4o-mini \
+		--stream \
+		--concurrency 5 --requests 30 --timeout 30

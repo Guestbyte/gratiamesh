@@ -4,6 +4,7 @@ Construcción del AsyncOpenAI para chat /raw: Langfuse XOR LangSmith XOR ninguno
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from backend.services.langfuse_tracing import (
@@ -29,6 +30,10 @@ def build_chat_tracing_openai_client(
     Devuelve (cliente, kwargs extra para ``chat.completions.create``).
     Invariante: como máximo uno de langfuse/langsmith; si ambos vinieran, es error de programación.
     """
+    if os.getenv("SOFIA_LOAD_TEST_MOCK_LLM") == "1":
+        from backend.services.mock_llm_client import MockAsyncOpenAI
+
+        return MockAsyncOpenAI(), {}
     if langfuse is not None and langsmith is not None:
         raise RuntimeError("Langfuse y LangSmith activos: violación de exclusión mutua")
     if langfuse is not None:

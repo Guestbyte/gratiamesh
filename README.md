@@ -176,6 +176,10 @@ cd frontend && npm install && npm run dev
 | `make test-load-auth` | Test de carga: endpoints autenticados (`/auth/me`, `/llm/providers`, `/agents`), login único compartido. |
 | `make test-load-duration` | Test de carga modo duración (30s, 100 concurrentes); útil para comparar iteraciones. |
 | `make test-load-history` | Muestra tabla comparativa de todos los runs de carga. |
+| `make docker-run-load` | Ejecuta imagen `:latest` con rate limit OFF para benchmarking. |
+| `make docker-run-chat-load` | Ejecuta imagen `:latest` con **mock LLM** (no consume tokens) para testear chat. |
+| `make test-load-chat` | Test de carga: chat completions (non-streaming, mock LLM). |
+| `make test-load-chat-stream` | Test de carga: chat completions (streaming, mock LLM). |
 
 **E2E:** `cd frontend && npm run test:e2e:install` la primera vez. Con rate limit encendido y muchas specs, el backend puede responder 429; usa `make dev-e2e` o `.env` con `SOFIA_APP_RATE_LIMIT_ENABLED=false`. En **docker compose** el backend arranca con `SOFIA_APP_APPLICATION_RATE_LIMIT=250/minute` por defecto (más margen que la cuota `100/minute` de la imagen suelta); puedes subirla o poner `SOFIA_APP_RATE_LIMIT_ENABLED=false`.
 
@@ -353,6 +357,23 @@ make test-load-history
   - `load_YYYY-MM-DD_HH-MM-SS.json` — detalle del run.
   - `history.jsonl` — historial acumulado (append).
   - `README.md` — tabla comparativa legible.
+
+#### Chat Completions (LangGraph + Mock LLM)
+
+Para testear `/raw/v1/chat/completions` sin consumir tokens reales:
+
+```bash
+# 1. Arrancar imagen con mock LLM (no consume tokens)
+make docker-run-chat-load
+
+# 2. Esperar ~10s y ejecutar test de carga
+make test-load-chat           # Non-streaming
+make test-load-chat-stream    # Streaming
+```
+
+- **Mock LLM:** activado con `SOFIA_LOAD_TEST_MOCK_LLM=1` en el contenedor.
+- **Auth:** usa `Authorization: Bearer <api_key>` (login + regenerate-api-key automático).
+- **Requiere LLM configurado:** la app necesita al menos un LLM con `api_key` (puede ser cualquier valor; el mock la ignora).
 
 ## Ruff (lint y formateo Python)
 
