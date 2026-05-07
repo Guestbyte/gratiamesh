@@ -1,0 +1,1359 @@
+---
+import ModalDialog from "@components/ui/ModalDialog.astro";
+import PageHeader from "@components/ui/PageHeader.astro";
+import PageShell from "@components/ui/PageShell.astro";
+import BaseLayout from "@layouts/BaseLayout.astro";
+---
+<BaseLayout title="Alerts">
+  <PageShell>
+    <PageHeader title="Alerts" />
+      <div class="border-t border-gm-border px-6 pb-6">
+      <div class="border-t border-gm-border px-6 pb-6">
+        <div id="admin-alerts-error" class="alert-error" role="alert" hidden></div>
+
+        <h3 class="text-sm font-semibold text-gm-ocean m-0 mt-4">Email delivery</h3>
+        <p class="text-xs text-gm-steel m-0 mt-1 max-w-3xl">
+          Configure SMTP or an API provider (Sendgrid/Resend). Secrets are stored encrypted and never shown back.
+        </p>
+        <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl">
+          <div class="form-field">
+            <label class="form-label" for="alerts-email-provider">Provider</label>
+            <select id="admin-alerts-email-provider" class="form-input">
+              <option value="disabled">disabled</option>
+              <option value="smtp">smtp</option>
+              <option value="sendgrid">sendgrid</option>
+              <option value="resend">resend</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="alerts-email-from-email">From email</label>
+            <input id="admin-alerts-email-from-email" type="text" class="form-input" placeholder="alerts@yourdomain.com" />
+          </div>
+          <div class="form-field md:col-span-2">
+            <label class="form-label" for="alerts-email-from-name">From name</label>
+            <input id="admin-alerts-email-from-name" type="text" class="form-input max-w-xl" placeholder="SofIA" />
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="alerts-smtp-host">SMTP host</label>
+            <input id="admin-alerts-smtp-host" type="text" class="form-input" placeholder="smtp.example.com" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="alerts-smtp-port">SMTP port</label>
+            <input id="admin-alerts-smtp-port" type="number" min="1" max="65535" class="form-input" placeholder="465" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="alerts-smtp-user">SMTP user</label>
+            <input id="admin-alerts-smtp-user" type="text" class="form-input" autocomplete="off" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="alerts-smtp-password">SMTP password</label>
+            <input
+              id="admin-alerts-smtp-password"
+              type="password"
+              class="form-input font-mono"
+              placeholder="(leave blank to keep)"
+              autocomplete="off"
+            />
+            <p class="text-xs text-gm-steel m-0 mt-1" id="admin-alerts-smtp-password-hint"></p>
+          </div>
+          <div class="form-field md:col-span-2">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="admin-alerts-smtp-tls" class="form-input-checkbox" />
+              <span class="form-label m-0">Use TLS (SMTP_SSL). If unchecked, tries STARTTLS.</span>
+            </label>
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="alerts-sendgrid-key">Sendgrid API key</label>
+            <input
+              id="admin-alerts-sendgrid-key"
+              type="password"
+              class="form-input font-mono"
+              placeholder="(leave blank to keep)"
+              autocomplete="off"
+            />
+            <p class="text-xs text-gm-steel m-0 mt-1" id="admin-alerts-sendgrid-key-hint"></p>
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="alerts-resend-key">Resend API key</label>
+            <input
+              id="admin-alerts-resend-key"
+              type="password"
+              class="form-input font-mono"
+              placeholder="(leave blank to keep)"
+              autocomplete="off"
+            />
+            <p class="text-xs text-gm-steel m-0 mt-1" id="admin-alerts-resend-key-hint"></p>
+          </div>
+        </div>
+
+        <div class="mt-4 flex flex-wrap items-center gap-3">
+          <input
+            id="admin-alerts-test-to"
+            type="text"
+            class="form-input max-w-sm text-sm"
+            placeholder="test recipient email"
+          />
+          <button type="button" id="admin-alerts-test-email" class="btn-secondary btn-sm">Test email</button>
+          <button type="button" id="admin-alerts-email-save" class="btn-primary btn-sm">Save delivery</button>
+          <p id="admin-alerts-email-status" class="text-xs m-0" role="status" hidden></p>
+        </div>
+
+        <h3 class="text-sm font-semibold text-gm-ocean m-0 mt-8">Alert rules</h3>
+        <p class="text-xs text-gm-steel m-0 mt-1 max-w-3xl">
+          Rules evaluate periodically. When firing they send email (with cooldown and mute support).
+        </p>
+        <div class="mt-4 flex flex-wrap items-center gap-3">
+          <button type="button" id="admin-alerts-rule-create" class="btn-primary btn-sm">Create rule</button>
+          <button type="button" id="admin-alerts-rules-refresh" class="btn-secondary btn-sm">Refresh</button>
+          <p id="admin-alerts-rules-status" class="text-xs m-0 text-gm-steel" role="status" hidden></p>
+        </div>
+        <div class="mt-4 overflow-x-auto">
+          <table class="min-w-full text-sm">
+            <thead>
+              <tr class="text-left text-gm-steel">
+                <th class="py-2 pr-4">Name</th>
+                <th class="py-2 pr-4">Type</th>
+                <th class="py-2 pr-4">Severity</th>
+                <th class="py-2 pr-4">State</th>
+                <th class="py-2 pr-4">Muted</th>
+                <th class="py-2 pr-4">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-alerts-rules-tbody" class="text-gm-ocean"></tbody>
+          </table>
+        </div>
+
+        <ModalDialog id="admin-alerts-rule-dialog">
+          <div class="card-body gm-modal-dialog-body">
+            <div class="flex items-start justify-between gap-4">
+              <h2 id="admin-alerts-rule-dialog-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-0">Create rule</h2>
+              <button
+                type="button"
+                id="admin-alerts-rule-dialog-close"
+                class="btn-secondary btn-sm px-2 py-1 leading-none"
+                aria-label="Close"
+              >
+                ×
+              </button>
+            </div>
+            <div class="mt-4 space-y-4">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="form-field md:col-span-2">
+                  <label class="form-label" for="alerts-rule-name">Name</label>
+                  <input id="admin-alerts-rule-name" type="text" class="form-input" placeholder="DB size > 20GB" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="alerts-rule-type">Type</label>
+                  <select id="admin-alerts-rule-type" class="form-input">
+                    <option value="db_size_gb">db_size_gb</option>
+                    <option value="readiness_failed">readiness_failed</option>
+                    <option value="scheduled_task_failures">scheduled_task_failures</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="alerts-rule-sev">Severity</label>
+                  <select id="admin-alerts-rule-sev" class="form-input">
+                    <option value="info">info</option>
+                    <option value="warning" selected>warning</option>
+                    <option value="critical">critical</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="alerts-rule-schedule">Schedule (s)</label>
+                  <input id="admin-alerts-rule-schedule" type="number" min="10" max="86400" class="form-input" value="60" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="alerts-rule-for">For (s)</label>
+                  <input id="admin-alerts-rule-for" type="number" min="0" max="86400" class="form-input" value="0" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="alerts-rule-cooldown">Cooldown (s)</label>
+                  <input
+                    id="admin-alerts-rule-cooldown"
+                    type="number"
+                    min="0"
+                    max="604800"
+                    class="form-input"
+                    value="3600"
+                  />
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="alerts-rule-to">To emails (comma)</label>
+                  <input id="admin-alerts-rule-to" type="text" class="form-input" placeholder="a@b.com,c@d.com" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="alerts-rule-cc">CC emails (comma)</label>
+                  <input id="admin-alerts-rule-cc" type="text" class="form-input" placeholder="" />
+                </div>
+                <div class="form-field md:col-span-2">
+                  <label class="form-label" for="alerts-rule-config">Config (JSON)</label>
+                  <textarea
+                    id="admin-alerts-rule-config"
+                    class="form-input font-mono text-xs min-h-[120px]"
+                    placeholder="Example: threshold_gb=20"
+                  ></textarea>
+                  <p class="text-xs text-gm-steel m-0 mt-1">
+                    Examples: <code class="text-gm-steel">threshold_gb=20</code>,
+                    <code class="text-gm-steel">window_seconds=3600, threshold=1</code>.
+                  </p>
+                </div>
+                <div class="form-field md:col-span-2">
+                  <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" id="admin-alerts-rule-enabled" class="form-input-checkbox" checked />
+                    <span class="form-label m-0">Enabled</span>
+                  </label>
+                </div>
+              </div>
+              <div class="form-actions flex-wrap">
+                <button type="button" id="admin-alerts-rule-save" class="btn-primary btn-sm">Save rule</button>
+                <button type="button" id="admin-alerts-rule-cancel" class="btn-secondary btn-sm">Cancel</button>
+                <p id="admin-alerts-rule-save-status" class="text-xs m-0" role="status" hidden></p>
+              </div>
+            </div>
+          </div>
+        </ModalDialog>
+      </div>
+      </div>
+  </PageShell>
+
+  <script is:inline>
+    (function () {
+      function alertApiBase() {
+        return typeof window.__SOFIA_API_BASE__ === "string" && window.__SOFIA_API_BASE__
+          ? window.__SOFIA_API_BASE__
+          : "";
+      }
+      function alertEl(id) {
+        return document.getElementById(id);
+      }
+      function fetchAppSettings() {
+        var err = alertEl("settings-app-error");
+        if (err) err.hidden = true;
+        fetch(alertApiBase() + "/api/v1/app-settings", { credentials: "include" })
+          .then(function (r) {
+            if (r.status === 401) throw new Error("Not authenticated");
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.json();
+          })
+          .then(function (d) {
+            var dn = alertEl("app-display-name");
+            if (dn) dn.value = String(d.app_display_name != null ? d.app_display_name : "SofIA");
+            var ttl = alertEl("app-session-ttl");
+            if (ttl) ttl.value = String(d.auth_session_ttl_hours || 24);
+            var secure = alertEl("app-cookie-secure");
+            if (secure) secure.checked = !!d.auth_cookie_secure;
+            var vb = alertEl("app-vector-backend");
+            if (vb) vb.value = String(d.vector_store_backend || "chroma");
+            var cd = alertEl("app-chroma-dir");
+            if (cd) cd.value = String(d.chroma_persist_dir || "./data/chroma");
+            var qu = alertEl("app-qdrant-url");
+            if (qu) qu.value = String(d.qdrant_url || "http://localhost:6333");
+            var mcu = alertEl("app-max-concurrent-upstream");
+            if (mcu) mcu.value = String(d.max_concurrent_upstream != null ? d.max_concurrent_upstream : 200);
+            var logl = alertEl("app-log-level");
+            if (logl) {
+              var lv = String(d.application_log_level || "INFO").toUpperCase();
+              logl.value = lv === "DEBUG" ? "DEBUG" : "INFO";
+            }
+            var prev = alertEl("app-brand-avatar-preview");
+            if (prev) {
+              if (d.avatar_url) {
+                prev.src = alertApiBase() + d.avatar_url + "?t=" + Date.now();
+                prev.hidden = false;
+              } else {
+                prev.removeAttribute("src");
+                prev.hidden = true;
+              }
+            }
+            var oen = alertEl("obs-langfuse-enabled");
+            if (oen) oen.checked = !!d.langfuse_enabled;
+            var oh = alertEl("obs-langfuse-host");
+            if (oh) oh.value = String(d.langfuse_host != null ? d.langfuse_host : "http://localhost:3000");
+            var opk = alertEl("obs-langfuse-public-key");
+            if (opk) opk.value = d.langfuse_public_key != null ? String(d.langfuse_public_key) : "";
+            var osec = alertEl("obs-langfuse-secret");
+            if (osec) osec.value = "";
+            window.__SOFIA_LANGFUSE_SECRET_SET__ = !!d.langfuse_secret_key_set;
+            var ohint = alertEl("obs-langfuse-secret-hint");
+            if (ohint) {
+              ohint.textContent = d.langfuse_secret_key_set
+                ? "Hay una secret guardada. Escribe una nueva para sustituirla, o usa «Borrar secret guardado»."
+                : "Opcional hasta que guardes una secret.";
+            }
+            var lsen = alertEl("obs-langsmith-enabled");
+            if (lsen) lsen.checked = !!d.langsmith_enabled;
+            var lsurl = alertEl("obs-langsmith-api-url");
+            if (lsurl) {
+              lsurl.value = String(
+                d.langsmith_api_url != null ? d.langsmith_api_url : "https://api.smith.langchain.com",
+              );
+            }
+            var lsp = alertEl("obs-langsmith-project");
+            if (lsp) lsp.value = String(d.langsmith_project != null ? d.langsmith_project : "default");
+            var lsw = alertEl("obs-langsmith-workspace");
+            if (lsw) lsw.value = d.langsmith_workspace_id != null ? String(d.langsmith_workspace_id) : "";
+            var lskey = alertEl("obs-langsmith-api-key");
+            if (lskey) lskey.value = "";
+            window.__SOFIA_LANGSMITH_KEY_SET__ = !!d.langsmith_api_key_set;
+            var lsh = alertEl("obs-langsmith-key-hint");
+            if (lsh) {
+              lsh.textContent = d.langsmith_api_key_set
+                ? "Hay una API key guardada. Escribe una nueva para sustituirla o usa «Borrar API key LangSmith»."
+                : "Guarda una API key para activar el envío a LangSmith.";
+            }
+            window.__SOFIA_METRICS_TOKEN_SET__ = !!d.metrics_token_set;
+            var mth = alertEl("obs-metrics-token-hint");
+            if (mth) {
+              mth.textContent = d.metrics_token_set
+                ? "Hay un token guardado. Escribe uno nuevo para sustituirlo o usa «Borrar token metrics»."
+                : "Sin token: /metrics queda público.";
+            }
+            var mt = alertEl("obs-metrics-token");
+            if (mt) mt.value = "";
+          })
+          .catch(function (e) {
+            if (err) {
+              err.textContent = e.message || String(e);
+              err.hidden = false;
+            }
+          });
+      }
+      function setAppSaveStatus(msg, visible) {
+        var st = alertEl("app-settings-save-status");
+        if (!st) return;
+        if (!visible || !msg) {
+          st.hidden = true;
+          st.textContent = "";
+          return;
+        }
+        st.textContent = msg;
+        st.hidden = false;
+      }
+      function saveAppSettings() {
+        var err = alertEl("settings-app-error");
+        var btn = alertEl("app-settings-save");
+        if (err) err.hidden = true;
+        setAppSaveStatus("", false);
+        if (window.__SOFIA_APP_SAVE_STATUS_TIMER__) {
+          clearTimeout(window.__SOFIA_APP_SAVE_STATUS_TIMER__);
+          window.__SOFIA_APP_SAVE_STATUS_TIMER__ = null;
+        }
+        var ttl = alertEl("app-session-ttl");
+        var hours = ttl ? parseInt(ttl.value, 10) : 24;
+        hours = Math.max(1, Math.min(hours || 24, 720));
+        var secure = alertEl("app-cookie-secure");
+        var vb = alertEl("app-vector-backend");
+        var backend = vb ? String(vb.value || "chroma") : "chroma";
+        var cd = alertEl("app-chroma-dir");
+        var chromaDir = cd ? String(cd.value || "./data/chroma") : "./data/chroma";
+        var qu = alertEl("app-qdrant-url");
+        var qdrantUrl = qu ? String(qu.value || "http://localhost:6333") : "http://localhost:6333";
+        var dn = alertEl("app-display-name");
+        var rawName = dn ? String(dn.value || "").trim() : "";
+        var displayName = rawName === "" ? "SofIA" : rawName.slice(0, 128);
+        var mcu = alertEl("app-max-concurrent-upstream");
+        var maxUpstream = mcu ? parseInt(mcu.value, 10) : 200;
+        if (!Number.isFinite(maxUpstream)) maxUpstream = 200;
+        maxUpstream = Math.max(1, Math.min(maxUpstream, 10000));
+        var logSel = alertEl("app-log-level");
+        var logLevel = logSel && String(logSel.value || "INFO").toUpperCase() === "DEBUG" ? "DEBUG" : "INFO";
+        var prevLabel = btn ? btn.textContent : "";
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "Saving…";
+        }
+        fetch(alertApiBase() + "/api/v1/app-settings", {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            app_display_name: displayName,
+            auth_session_ttl_hours: hours,
+            auth_cookie_secure: !!secure?.checked,
+            vector_store_backend: backend,
+            chroma_persist_dir: chromaDir,
+            qdrant_url: qdrantUrl,
+            max_concurrent_upstream: maxUpstream,
+            application_log_level: logLevel,
+          }),
+        })
+          .then(function (r) {
+            if (r.ok) return null;
+            return r
+              .json()
+              .catch(function () {
+                return {};
+              })
+              .then(function (j) {
+                var d = j && j.detail;
+                var msg =
+                  typeof d === "string"
+                    ? d
+                    : Array.isArray(d) && d[0] && d[0].msg
+                      ? d[0].msg
+                      : "HTTP " + r.status;
+                throw new Error(msg);
+              });
+          })
+          .then(function () {
+            setAppSaveStatus("Settings saved.", true);
+            window.__SOFIA_APP_SAVE_STATUS_TIMER__ = setTimeout(function () {
+              setAppSaveStatus("", false);
+              window.__SOFIA_APP_SAVE_STATUS_TIMER__ = null;
+            }, 5000);
+          })
+          .catch(function (e) {
+            if (err) {
+              err.textContent = e.message || String(e);
+              err.hidden = false;
+            }
+          })
+          .finally(function () {
+            if (btn) {
+              btn.disabled = false;
+              btn.textContent = prevLabel || "Save";
+            }
+          });
+      }
+
+      function setAlertsStatus(id, msg, isErr) {
+        var el = alertEl(id);
+        if (!el) return;
+        if (!msg) {
+          el.hidden = true;
+          el.textContent = "";
+          el.className = "text-xs m-0";
+          return;
+        }
+        el.hidden = false;
+        el.textContent = msg;
+        el.className = "text-xs m-0 " + (isErr ? "text-red-600" : "text-emerald-300");
+      }
+
+      function parseCsvEmails(v) {
+        var s = String(v || "").trim();
+        if (!s) return [];
+        return s
+          .split(",")
+          .map(function (x) {
+            return String(x || "").trim();
+          })
+          .filter(Boolean);
+      }
+
+      function loadAlertsSettingsFromAppSettings(d) {
+        var p = alertEl("admin-alerts-email-provider");
+        if (p) p.value = String(d.email_provider || "disabled");
+        var fn = alertEl("admin-alerts-email-from-name");
+        if (fn) fn.value = d.email_from_name != null ? String(d.email_from_name) : "";
+        var fe = alertEl("admin-alerts-email-from-email");
+        if (fe) fe.value = d.email_from_email != null ? String(d.email_from_email) : "";
+        var sh = alertEl("admin-alerts-smtp-host");
+        if (sh) sh.value = d.smtp_host != null ? String(d.smtp_host) : "";
+        var sp = alertEl("admin-alerts-smtp-port");
+        if (sp) sp.value = d.smtp_port != null ? String(d.smtp_port) : "";
+        var su = alertEl("admin-alerts-smtp-user");
+        if (su) su.value = d.smtp_username != null ? String(d.smtp_username) : "";
+        var stls = alertEl("admin-alerts-smtp-tls");
+        if (stls) stls.checked = d.smtp_use_tls !== false;
+        var pw = alertEl("admin-alerts-smtp-password");
+        if (pw) pw.value = "";
+        var pwh = alertEl("admin-alerts-smtp-password-hint");
+        if (pwh) pwh.textContent = d.smtp_password_set ? "Password is set." : "No password stored.";
+        var sg = alertEl("admin-alerts-sendgrid-key");
+        if (sg) sg.value = "";
+        var sgh = alertEl("admin-alerts-sendgrid-key-hint");
+        if (sgh) sgh.textContent = d.sendgrid_api_key_set ? "API key is set." : "No API key stored.";
+        var rs = alertEl("admin-alerts-resend-key");
+        if (rs) rs.value = "";
+        var rsh = alertEl("admin-alerts-resend-key-hint");
+        if (rsh) rsh.textContent = d.resend_api_key_set ? "API key is set." : "No API key stored.";
+      }
+
+      function saveAlertsDelivery() {
+        var err = alertEl("admin-alerts-error");
+        if (err) err.hidden = true;
+        setAlertsStatus("admin-alerts-email-status", "", false);
+        var provider = alertEl("admin-alerts-email-provider");
+        var body = {
+          email_provider: provider ? String(provider.value || "disabled") : "disabled",
+          email_from_name: (function () {
+            var v = alertEl("admin-alerts-email-from-name");
+            var s = v ? String(v.value || "").trim() : "";
+            return s === "" ? null : s.slice(0, 128);
+          })(),
+          email_from_email: (function () {
+            var v = alertEl("admin-alerts-email-from-email");
+            var s = v ? String(v.value || "").trim() : "";
+            return s === "" ? null : s.slice(0, 256);
+          })(),
+          smtp_host: (function () {
+            var v = alertEl("admin-alerts-smtp-host");
+            var s = v ? String(v.value || "").trim() : "";
+            return s === "" ? null : s.slice(0, 255);
+          })(),
+          smtp_port: (function () {
+            var v = alertEl("admin-alerts-smtp-port");
+            var n = v ? parseInt(String(v.value || ""), 10) : NaN;
+            return Number.isFinite(n) ? n : null;
+          })(),
+          smtp_username: (function () {
+            var v = alertEl("admin-alerts-smtp-user");
+            var s = v ? String(v.value || "").trim() : "";
+            return s === "" ? null : s.slice(0, 255);
+          })(),
+          smtp_use_tls: !!(alertEl("admin-alerts-smtp-tls") && alertEl("admin-alerts-smtp-tls").checked),
+        };
+        var pw = alertEl("admin-alerts-smtp-password");
+        if (pw && String(pw.value || "").trim()) body.smtp_password = String(pw.value || "").trim().slice(0, 512);
+        var sg = alertEl("admin-alerts-sendgrid-key");
+        if (sg && String(sg.value || "").trim()) body.sendgrid_api_key = String(sg.value || "").trim().slice(0, 512);
+        var rs = alertEl("admin-alerts-resend-key");
+        if (rs && String(rs.value || "").trim()) body.resend_api_key = String(rs.value || "").trim().slice(0, 512);
+        fetch(alertApiBase() + "/api/v1/app-settings", {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+          .then(function (r) {
+            if (r.ok) return r.json();
+            return r.json().then(function (j) {
+              throw new Error((j && j.detail) || "HTTP " + r.status);
+            });
+          })
+          .then(function (d) {
+            loadAlertsSettingsFromAppSettings(d);
+            setAlertsStatus("admin-alerts-email-status", "Delivery saved.", false);
+            setTimeout(function () {
+              setAlertsStatus("admin-alerts-email-status", "", false);
+            }, 5000);
+          })
+          .catch(function (e) {
+            if (err) {
+              err.textContent = e.message || String(e);
+              err.hidden = false;
+            }
+            setAlertsStatus("admin-alerts-email-status", e.message || String(e), true);
+          });
+      }
+
+      function testAlertsEmail() {
+        var err = alertEl("admin-alerts-error");
+        if (err) err.hidden = true;
+        setAlertsStatus("admin-alerts-email-status", "", false);
+        var toEl = alertEl("admin-alerts-test-to");
+        var to = toEl ? String(toEl.value || "").trim() : "";
+        if (!to) {
+          setAlertsStatus("admin-alerts-email-status", "Enter a test recipient email.", true);
+          return;
+        }
+        fetch(alertApiBase() + "/api/v1/alerts/test-email", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ to_email: to }),
+        })
+          .then(function (r) {
+            return r.json().catch(function () {
+              return {};
+            });
+          })
+          .then(function (d) {
+            if (d && d.success) {
+              setAlertsStatus("admin-alerts-email-status", "Test email sent.", false);
+            } else {
+              setAlertsStatus("admin-alerts-email-status", (d && d.error) || "Failed", true);
+            }
+          })
+          .catch(function (e) {
+            setAlertsStatus("admin-alerts-email-status", e.message || String(e), true);
+          });
+      }
+
+      function renderAlertsRules(items) {
+        var tb = alertEl("admin-alerts-rules-tbody");
+        if (!tb) return;
+        tb.replaceChildren();
+        (items || []).forEach(function (it) {
+          var tr = document.createElement("tr");
+          tr.className = "border-t border-gm-border";
+          var st = it.state;
+          var muted = st && st.mute_until ? "yes" : "no";
+          var state = st ? String(st.state || "") : "—";
+          tr.innerHTML =
+            '<td class="py-2 pr-4">' +
+            String(it.rule.name || "") +
+            "</td>" +
+            '<td class="py-2 pr-4 font-mono text-xs">' +
+            String(it.rule.type || "") +
+            "</td>" +
+            '<td class="py-2 pr-4">' +
+            String(it.rule.severity || "") +
+            "</td>" +
+            '<td class="py-2 pr-4">' +
+            state +
+            (st && st.last_error ? ' <span class="text-red-600">(err)</span>' : "") +
+            "</td>" +
+            '<td class="py-2 pr-4">' +
+            muted +
+            "</td>" +
+            '<td class="py-2 pr-4">' +
+            '<button class="btn-secondary btn-xs" data-action="mute" data-id="' +
+            it.rule.id +
+            '">Mute 1h</button> ' +
+            '<button class="btn-secondary btn-xs" data-action="edit" data-id="' +
+            it.rule.id +
+            '">Edit</button> ' +
+            '<button class="btn-secondary btn-xs" data-action="del" data-id="' +
+            it.rule.id +
+            '">Delete</button>' +
+            "</td>";
+          tb.appendChild(tr);
+        });
+      }
+
+      function refreshAlertsRules() {
+        setAlertsStatus("admin-alerts-rules-status", "Loading…", false);
+        fetch(alertApiBase() + "/api/v1/alerts", { credentials: "include" })
+          .then(function (r) {
+            if (r.ok) return r.json();
+            return r.json().then(function (j) {
+              throw new Error((j && j.detail) || "HTTP " + r.status);
+            });
+          })
+          .then(function (d) {
+            renderAlertsRules(d && d.items ? d.items : []);
+            setAlertsStatus("admin-alerts-rules-status", "Loaded.", false);
+            setTimeout(function () {
+              setAlertsStatus("admin-alerts-rules-status", "", false);
+            }, 2500);
+          })
+          .catch(function (e) {
+            setAlertsStatus("admin-alerts-rules-status", e.message || String(e), true);
+          });
+      }
+
+      function openAlertsRuleDialog(mode, existing) {
+        var dlg = alertEl("admin-alerts-rule-dialog");
+        if (!dlg || !dlg.showModal) return;
+        var title = alertEl("admin-alerts-rule-dialog-title");
+        if (title) title.textContent = mode === "edit" ? "Edit rule" : "Create rule";
+        var r = existing || { rule: { config: {} } };
+        var idEl = alertEl("admin-alerts-rule-name");
+        if (idEl) idEl.value = mode === "edit" ? String(r.rule.name || "") : "";
+        var t = alertEl("admin-alerts-rule-type");
+        if (t) t.value = mode === "edit" ? String(r.rule.type || "db_size_gb") : "db_size_gb";
+        var s = alertEl("admin-alerts-rule-sev");
+        if (s) s.value = mode === "edit" ? String(r.rule.severity || "warning") : "warning";
+        var sch = alertEl("admin-alerts-rule-schedule");
+        if (sch) sch.value = String(mode === "edit" ? r.rule.schedule_seconds || 60 : 60);
+        var fr = alertEl("admin-alerts-rule-for");
+        if (fr) fr.value = String(mode === "edit" ? r.rule.for_seconds || 0 : 0);
+        var cd = alertEl("admin-alerts-rule-cooldown");
+        if (cd) cd.value = String(mode === "edit" ? r.rule.cooldown_seconds || 3600 : 3600);
+        var to = alertEl("admin-alerts-rule-to");
+        if (to) to.value = (mode === "edit" && r.rule.to_emails ? r.rule.to_emails.join(",") : "");
+        var cc = alertEl("admin-alerts-rule-cc");
+        if (cc) cc.value = (mode === "edit" && r.rule.cc_emails ? r.rule.cc_emails.join(",") : "");
+        var cfg = alertEl("admin-alerts-rule-config");
+        if (cfg) cfg.value = JSON.stringify(mode === "edit" ? r.rule.config || {} : {}, null, 2);
+        var en = alertEl("admin-alerts-rule-enabled");
+        if (en) en.checked = mode === "edit" ? !!r.rule.enabled : true;
+        dlg.dataset.mode = mode;
+        dlg.dataset.ruleId = mode === "edit" ? String(r.rule.id) : "";
+        dlg.showModal();
+      }
+
+      function closeAlertsRuleDialog() {
+        var dlg = alertEl("admin-alerts-rule-dialog");
+        if (dlg && dlg.close) dlg.close();
+        setAlertsStatus("admin-alerts-rule-save-status", "", false);
+      }
+
+      function saveAlertsRule() {
+        var dlg = alertEl("admin-alerts-rule-dialog");
+        var mode = dlg && dlg.dataset ? dlg.dataset.mode : "create";
+        var ruleId = dlg && dlg.dataset ? String(dlg.dataset.ruleId || "") : "";
+        var name = alertEl("admin-alerts-rule-name");
+        var type = alertEl("admin-alerts-rule-type");
+        var sev = alertEl("admin-alerts-rule-sev");
+        var sch = alertEl("admin-alerts-rule-schedule");
+        var fr = alertEl("admin-alerts-rule-for");
+        var cd = alertEl("admin-alerts-rule-cooldown");
+        var to = alertEl("admin-alerts-rule-to");
+        var cc = alertEl("admin-alerts-rule-cc");
+        var cfg = alertEl("admin-alerts-rule-config");
+        var en = alertEl("admin-alerts-rule-enabled");
+        var configObj = {};
+        try {
+          configObj = cfg && String(cfg.value || "").trim() ? JSON.parse(String(cfg.value || "")) : {};
+        } catch (e) {
+          setAlertsStatus("admin-alerts-rule-save-status", "Invalid JSON config.", true);
+          return;
+        }
+        var body = {
+          name: name ? String(name.value || "").trim() : "Alert",
+          enabled: !!(en && en.checked),
+          severity: sev ? String(sev.value || "warning") : "warning",
+          type: type ? String(type.value || "db_size_gb") : "db_size_gb",
+          config: configObj,
+          schedule_seconds: sch ? parseInt(String(sch.value || "60"), 10) : 60,
+          for_seconds: fr ? parseInt(String(fr.value || "0"), 10) : 0,
+          cooldown_seconds: cd ? parseInt(String(cd.value || "3600"), 10) : 3600,
+          to_emails: parseCsvEmails(to ? to.value : ""),
+          cc_emails: parseCsvEmails(cc ? cc.value : ""),
+        };
+        var url = alertApiBase() + "/api/v1/alerts" + (mode === "edit" ? "/" + ruleId : "");
+        fetch(url, {
+          method: mode === "edit" ? "PATCH" : "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+          .then(function (r) {
+            if (r.ok) return r.json();
+            return r.json().then(function (j) {
+              throw new Error((j && j.detail) || "HTTP " + r.status);
+            });
+          })
+          .then(function () {
+            setAlertsStatus("admin-alerts-rule-save-status", "Saved.", false);
+            refreshAlertsRules();
+            setTimeout(function () {
+              closeAlertsRuleDialog();
+            }, 500);
+          })
+          .catch(function (e) {
+            setAlertsStatus("admin-alerts-rule-save-status", e.message || String(e), true);
+          });
+      }
+
+      function attachAlertsSettings() {
+        var acc = alertEl("admin-alerts-accordion");
+        if (!acc || acc.dataset.sofiaAlertsBound) return;
+        acc.dataset.sofiaAlertsBound = "1";
+        acc.addEventListener("toggle", function () {
+          if (!acc.open) return;
+          // Load app-settings and rules on open
+          fetch(alertApiBase() + "/api/v1/app-settings", { credentials: "include" })
+            .then(function (r) {
+              if (r.ok) return r.json();
+              throw new Error("HTTP " + r.status);
+            })
+            .then(function (d) {
+              loadAlertsSettingsFromAppSettings(d || {});
+            })
+            .catch(function () {});
+          refreshAlertsRules();
+        });
+
+        var btnSave = alertEl("admin-alerts-email-save");
+        if (btnSave) btnSave.addEventListener("click", saveAlertsDelivery);
+        var btnTest = alertEl("admin-alerts-test-email");
+        if (btnTest) btnTest.addEventListener("click", testAlertsEmail);
+        var btnRef = alertEl("admin-alerts-rules-refresh");
+        if (btnRef) btnRef.addEventListener("click", refreshAlertsRules);
+        var btnCreate = alertEl("admin-alerts-rule-create");
+        if (btnCreate)
+          btnCreate.addEventListener("click", function () {
+            openAlertsRuleDialog("create", null);
+          });
+        var dlgClose = alertEl("admin-alerts-rule-dialog-close");
+        if (dlgClose) dlgClose.addEventListener("click", closeAlertsRuleDialog);
+        var dlgCancel = alertEl("admin-alerts-rule-cancel");
+        if (dlgCancel) dlgCancel.addEventListener("click", closeAlertsRuleDialog);
+        var dlgSave = alertEl("admin-alerts-rule-save");
+        if (dlgSave) dlgSave.addEventListener("click", saveAlertsRule);
+
+        var tb = alertEl("admin-alerts-rules-tbody");
+        if (tb)
+          tb.addEventListener("click", function (ev) {
+            var t = ev && ev.target;
+            if (!t || !t.getAttribute) return;
+            var action = t.getAttribute("data-action");
+            var id = t.getAttribute("data-id");
+            if (!action || !id) return;
+            if (action === "mute") {
+              fetch(alertApiBase() + "/api/v1/alerts/" + id + "/mute", {
+                method: "POST",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ mute_seconds: 3600 }),
+              })
+                .then(function () {
+                  refreshAlertsRules();
+                })
+                .catch(function () {});
+            } else if (action === "del") {
+              fetch(alertApiBase() + "/api/v1/alerts/" + id, {
+                method: "DELETE",
+                credentials: "include",
+              })
+                .then(function () {
+                  refreshAlertsRules();
+                })
+                .catch(function () {});
+            } else if (action === "edit") {
+              fetch(alertApiBase() + "/api/v1/alerts", { credentials: "include" })
+                .then(function (r) {
+                  if (r.ok) return r.json();
+                  throw new Error("HTTP " + r.status);
+                })
+                .then(function (d) {
+                  var items = (d && d.items) || [];
+                  var found = null;
+                  for (var i = 0; i < items.length; i++) {
+                    if (String(items[i].rule.id) === String(id)) {
+                      found = items[i];
+                      break;
+                    }
+                  }
+                  if (found) openAlertsRuleDialog("edit", found);
+                })
+                .catch(function () {});
+            }
+          });
+      }
+      function setBrandAvatarStatus(msg, isError) {
+        var st = alertEl("app-brand-avatar-status");
+        if (!st) return;
+        if (!msg) {
+          st.hidden = true;
+          st.textContent = "";
+          return;
+        }
+        st.textContent = msg;
+        st.hidden = false;
+        st.className =
+          "text-xs m-0 mt-3 max-w-2xl leading-relaxed " +
+          (isError ? "text-red-400" : "text-gm-steel");
+      }
+      function uploadBrandAvatar() {
+        var err = alertEl("settings-app-error");
+        if (err) err.hidden = true;
+        setBrandAvatarStatus("", false);
+        var input = alertEl("app-brand-avatar-file");
+        var file = input && input.files && input.files[0];
+        if (!file) {
+          setBrandAvatarStatus("Choose an image file first.", true);
+          return;
+        }
+        var fd = new FormData();
+        fd.append("file", file);
+        fetch(alertApiBase() + "/api/v1/app-settings/branding/avatar", {
+          method: "POST",
+          credentials: "include",
+          body: fd,
+        })
+          .then(function (r) {
+            if (r.status === 401) throw new Error("Not authenticated");
+            if (r.status === 413) throw new Error("File too large (max 2 MB)");
+            if (!r.ok)
+              return r.json().then(function (j) {
+                throw new Error((j && j.detail) || "HTTP " + r.status);
+              });
+            return r.json();
+          })
+          .then(function (d) {
+            var prev = alertEl("app-brand-avatar-preview");
+            if (prev && d && d.avatar_url) {
+              prev.src = alertApiBase() + d.avatar_url + "?t=" + Date.now();
+              prev.hidden = false;
+            }
+            var persist = "";
+            if (d && d.avatar_storage === "s3") {
+              persist =
+                " Stored in object storage (S3/MinIO, avatars purpose).";
+            } else if (d && d.avatar_storage === "database") {
+              persist =
+                " Stored in the application database (BLOB).";
+            } else if (d && d.avatar_storage === "filesystem") {
+              persist = " Stored on local disk (legacy).";
+            }
+            setBrandAvatarStatus("Avatar updated." + persist, false);
+            if (input) input.value = "";
+          })
+          .catch(function (e) {
+            setBrandAvatarStatus(e.message || String(e), true);
+            if (err) {
+              err.textContent = e.message || String(e);
+              err.hidden = false;
+            }
+          });
+      }
+      function removeBrandAvatar() {
+        var err = alertEl("settings-app-error");
+        if (err) err.hidden = true;
+        setBrandAvatarStatus("", false);
+        fetch(alertApiBase() + "/api/v1/app-settings/branding/avatar", {
+          method: "DELETE",
+          credentials: "include",
+        })
+          .then(function (r) {
+            if (r.status === 401) throw new Error("Not authenticated");
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.json();
+          })
+          .then(function () {
+            var prev = alertEl("app-brand-avatar-preview");
+            if (prev) {
+              prev.removeAttribute("src");
+              prev.hidden = true;
+            }
+            setBrandAvatarStatus("Avatar removed.", false);
+          })
+          .catch(function (e) {
+            setBrandAvatarStatus(e.message || String(e), true);
+            if (err) {
+              err.textContent = e.message || String(e);
+              err.hidden = false;
+            }
+          });
+      }
+      function setObsSaveStatus(msg, visible) {
+        var st = alertEl("obs-langfuse-save-status");
+        if (!st) return;
+        if (!visible || !msg) {
+          st.hidden = true;
+          st.textContent = "";
+          return;
+        }
+        st.textContent = msg;
+        st.hidden = false;
+      }
+      function saveObservabilitySettings() {
+        var err = alertEl("settings-observability-error");
+        var btn = alertEl("obs-langfuse-save");
+        if (err) err.hidden = true;
+        setObsSaveStatus("", false);
+        var prevLabel = btn ? btn.textContent : "";
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "Guardando…";
+        }
+        var hostEl = alertEl("obs-langfuse-host");
+        var hostRaw = hostEl ? String(hostEl.value || "").trim() : "";
+        var displayHost = hostRaw || "http://localhost:3000";
+        var lfOn = !!(alertEl("obs-langfuse-enabled") && alertEl("obs-langfuse-enabled").checked);
+        var lsOn = !!(alertEl("obs-langsmith-enabled") && alertEl("obs-langsmith-enabled").checked);
+        if (lfOn && lsOn) {
+          lsOn = false;
+          var lsCb = alertEl("obs-langsmith-enabled");
+          if (lsCb) lsCb.checked = false;
+        }
+        if (lfOn) lsOn = false;
+        if (lsOn) lfOn = false;
+        var body = {
+          langfuse_enabled: lfOn,
+          langsmith_enabled: lsOn,
+          langfuse_host: displayHost.slice(0, 512),
+          langfuse_public_key: (function () {
+            var v = alertEl("obs-langfuse-public-key");
+            var s = v ? String(v.value || "").trim() : "";
+            return s === "" ? null : s.slice(0, 512);
+          })(),
+        };
+        var lsUrlEl = alertEl("obs-langsmith-api-url");
+        var lsUrlRaw = lsUrlEl ? String(lsUrlEl.value || "").trim() : "";
+        body.langsmith_api_url = (lsUrlRaw || "https://api.smith.langchain.com").slice(0, 512);
+        var lsProjEl = alertEl("obs-langsmith-project");
+        var lsProj = lsProjEl ? String(lsProjEl.value || "").trim() : "";
+        body.langsmith_project = (lsProj || "default").slice(0, 256);
+        var lsWsEl = alertEl("obs-langsmith-workspace");
+        var lsWs = lsWsEl ? String(lsWsEl.value || "").trim() : "";
+        body.langsmith_workspace_id = lsWs === "" ? null : lsWs.slice(0, 128);
+        var secEl = alertEl("obs-langfuse-secret");
+        if (secEl && String(secEl.value || "").trim()) {
+          body.langfuse_secret_key = String(secEl.value || "").trim().slice(0, 512);
+        }
+        var lsKeyEl = alertEl("obs-langsmith-api-key");
+        if (lsKeyEl && String(lsKeyEl.value || "").trim()) {
+          body.langsmith_api_key = String(lsKeyEl.value || "").trim().slice(0, 512);
+        }
+        var mtEl = alertEl("obs-metrics-token");
+        if (mtEl && String(mtEl.value || "").trim()) {
+          body.metrics_token = String(mtEl.value || "").trim().slice(0, 256);
+        }
+        fetch(alertApiBase() + "/api/v1/app-settings", {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+          .then(function (r) {
+            if (r.ok) return r.json();
+            return r
+              .json()
+              .catch(function () {
+                return {};
+              })
+              .then(function (j) {
+                var d = j && j.detail;
+                var msg =
+                  typeof d === "string"
+                    ? d
+                    : Array.isArray(d) && d[0] && d[0].msg
+                      ? d[0].msg
+                      : "HTTP " + r.status;
+                throw new Error(msg);
+              });
+          })
+          .then(function (d) {
+            window.__SOFIA_LANGFUSE_SECRET_SET__ = !!(d && d.langfuse_secret_key_set);
+            var ohint = alertEl("obs-langfuse-secret-hint");
+            if (ohint) {
+              ohint.textContent = d.langfuse_secret_key_set
+                ? "Hay una secret guardada. Escribe una nueva para sustituirla, o usa «Borrar secret guardado»."
+                : "Opcional hasta que guardes una secret.";
+            }
+            var osec = alertEl("obs-langfuse-secret");
+            if (osec) osec.value = "";
+            window.__SOFIA_LANGSMITH_KEY_SET__ = !!(d && d.langsmith_api_key_set);
+            var lsh = alertEl("obs-langsmith-key-hint");
+            if (lsh) {
+              lsh.textContent = d.langsmith_api_key_set
+                ? "Hay una API key guardada. Escribe una nueva para sustituirla o usa «Borrar API key LangSmith»."
+                : "Guarda una API key para activar el envío a LangSmith.";
+            }
+            var lskey = alertEl("obs-langsmith-api-key");
+            if (lskey) lskey.value = "";
+            var lfen = alertEl("obs-langfuse-enabled");
+            if (lfen) lfen.checked = !!d.langfuse_enabled;
+            var lsen = alertEl("obs-langsmith-enabled");
+            if (lsen) lsen.checked = !!d.langsmith_enabled;
+            window.__SOFIA_METRICS_TOKEN_SET__ = !!(d && d.metrics_token_set);
+            var mth = alertEl("obs-metrics-token-hint");
+            if (mth) {
+              mth.textContent = d.metrics_token_set
+                ? "Hay un token guardado. Escribe uno nuevo para sustituirlo o usa «Borrar token metrics»."
+                : "Sin token: /metrics queda público.";
+            }
+            var mt = alertEl("obs-metrics-token");
+            if (mt) mt.value = "";
+            setObsSaveStatus("Observabilidad guardada.", true);
+            setTimeout(function () {
+              setObsSaveStatus("", false);
+            }, 5000);
+          })
+          .catch(function (e) {
+            if (err) {
+              err.textContent = e.message || String(e);
+              err.hidden = false;
+            }
+          })
+          .finally(function () {
+            if (btn) {
+              btn.disabled = false;
+              btn.textContent = prevLabel || "Guardar observabilidad";
+            }
+          });
+      }
+      function setObsTestStatus(msg, isError) {
+        var st = alertEl("obs-langfuse-test-status");
+        if (!st) return;
+        if (!msg) {
+          st.hidden = true;
+          st.textContent = "";
+          st.className = "text-xs m-0";
+          return;
+        }
+        st.textContent = msg;
+        st.hidden = false;
+        st.className = isError
+          ? "text-xs m-0 text-red-400"
+          : "text-xs m-0 text-emerald-400";
+      }
+      function testLangfuseConnection() {
+        var err = alertEl("settings-observability-error");
+        var btn = alertEl("obs-langfuse-test-connection");
+        if (err) err.hidden = true;
+        setObsTestStatus("", false);
+        var prevLabel = btn ? btn.textContent : "";
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "Probando…";
+        }
+        var hostEl = alertEl("obs-langfuse-host");
+        var hostRaw = hostEl ? String(hostEl.value || "").trim() : "";
+        var displayHost = hostRaw || "http://localhost:3000";
+        var body = {
+          langfuse_host: displayHost.slice(0, 512),
+        };
+        var opk = alertEl("obs-langfuse-public-key");
+        var pk = opk ? String(opk.value || "").trim() : "";
+        if (pk) body.langfuse_public_key = pk.slice(0, 512);
+        var secEl = alertEl("obs-langfuse-secret");
+        if (secEl && String(secEl.value || "").trim()) {
+          body.langfuse_secret_key = String(secEl.value || "").trim().slice(0, 512);
+        }
+        fetch(alertApiBase() + "/api/v1/app-settings/test-langfuse", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+          .then(function (r) {
+            return r.json().then(function (j) {
+              if (r.ok) return j;
+              var d = j && j.detail;
+              var msg =
+                typeof d === "string"
+                  ? d
+                  : Array.isArray(d) && d[0] && d[0].msg
+                    ? d[0].msg
+                    : "HTTP " + r.status;
+              throw new Error(msg);
+            });
+          })
+          .then(function (d) {
+            if (d && d.success) {
+              setObsTestStatus("Conexión correcta: Langfuse respondió a la API pública.", false);
+            } else {
+              setObsTestStatus((d && d.error) || "Error desconocido", true);
+            }
+          })
+          .catch(function (e) {
+            setObsTestStatus(e.message || String(e), true);
+          })
+          .finally(function () {
+            if (btn) {
+              btn.disabled = false;
+              btn.textContent = prevLabel || "Probar Langfuse";
+            }
+          });
+      }
+      function setObsSmithTestStatus(msg, isError) {
+        var st = alertEl("obs-langsmith-test-status");
+        if (!st) return;
+        if (!msg) {
+          st.hidden = true;
+          st.textContent = "";
+          st.className = "text-xs m-0";
+          return;
+        }
+        st.textContent = msg;
+        st.hidden = false;
+        st.className = isError
+          ? "text-xs m-0 text-red-400"
+          : "text-xs m-0 text-emerald-400";
+      }
+      function testLangSmithConnection() {
+        var err = alertEl("settings-observability-error");
+        var btn = alertEl("obs-langsmith-test-connection");
+        if (err) err.hidden = true;
+        setObsSmithTestStatus("", false);
+        var prevLabel = btn ? btn.textContent : "";
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "Probando…";
+        }
+        var body = {};
+        var lsUrlEl = alertEl("obs-langsmith-api-url");
+        var u = lsUrlEl ? String(lsUrlEl.value || "").trim() : "";
+        if (u) body.langsmith_api_url = u.slice(0, 512);
+        var lsKeyEl = alertEl("obs-langsmith-api-key");
+        if (lsKeyEl && String(lsKeyEl.value || "").trim()) {
+          body.langsmith_api_key = String(lsKeyEl.value || "").trim().slice(0, 512);
+        }
+        var lsWsEl = alertEl("obs-langsmith-workspace");
+        var w = lsWsEl ? String(lsWsEl.value || "").trim() : "";
+        if (w) body.langsmith_workspace_id = w.slice(0, 128);
+        fetch(alertApiBase() + "/api/v1/app-settings/test-langsmith", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+          .then(function (r) {
+            return r.json().then(function (j) {
+              if (r.ok) return j;
+              var d = j && j.detail;
+              var msg =
+                typeof d === "string"
+                  ? d
+                  : Array.isArray(d) && d[0] && d[0].msg
+                    ? d[0].msg
+                    : "HTTP " + r.status;
+              throw new Error(msg);
+            });
+          })
+          .then(function (d) {
+            if (d && d.success) {
+              setObsSmithTestStatus("Conexión correcta con LangSmith (API key válida).", false);
+            } else {
+              setObsSmithTestStatus((d && d.error) || "Error desconocido", true);
+            }
+          })
+          .catch(function (e) {
+            setObsSmithTestStatus(e.message || String(e), true);
+          })
+          .finally(function () {
+            if (btn) {
+              btn.disabled = false;
+              btn.textContent = prevLabel || "Probar LangSmith";
+            }
+          });
+      }
+      function clearLangsmithKey() {
+        var err = alertEl("settings-observability-error");
+        if (err) err.hidden = true;
+        fetch(alertApiBase() + "/api/v1/app-settings", {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ langsmith_api_key: "" }),
+        })
+          .then(function (r) {
+            if (r.ok) return r.json();
+            return r.json().then(function (j) {
+              throw new Error((j && j.detail) || "HTTP " + r.status);
+            });
+          })
+          .then(function (d) {
+            window.__SOFIA_LANGSMITH_KEY_SET__ = !!(d && d.langsmith_api_key_set);
+            var lsh = alertEl("obs-langsmith-key-hint");
+            if (lsh) lsh.textContent = "Guarda una API key para activar el envío a LangSmith.";
+            var lskey = alertEl("obs-langsmith-api-key");
+            if (lskey) lskey.value = "";
+            setObsSaveStatus("API key LangSmith eliminada.", true);
+            setTimeout(function () {
+              setObsSaveStatus("", false);
+            }, 5000);
+          })
+          .catch(function (e) {
+            if (err) {
+              err.textContent = e.message || String(e);
+              err.hidden = false;
+            }
+          });
+      }
+      function clearObservabilitySecret() {
+        var err = alertEl("settings-observability-error");
+        if (err) err.hidden = true;
+        fetch(alertApiBase() + "/api/v1/app-settings", {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ langfuse_secret_key: "" }),
+        })
+          .then(function (r) {
+            if (r.ok) return r.json();
+            return r.json().then(function (j) {
+              throw new Error((j && j.detail) || "HTTP " + r.status);
+            });
+          })
+          .then(function (d) {
+            window.__SOFIA_LANGFUSE_SECRET_SET__ = !!(d && d.langfuse_secret_key_set);
+            var ohint = alertEl("obs-langfuse-secret-hint");
+            if (ohint) ohint.textContent = "Opcional hasta que guardes una secret.";
+            var osec = alertEl("obs-langfuse-secret");
+            if (osec) osec.value = "";
+            setObsSaveStatus("Secret eliminada.", true);
+            setTimeout(function () {
+              setObsSaveStatus("", false);
+            }, 5000);
+          })
+          .catch(function (e) {
+            if (err) {
+              err.textContent = e.message || String(e);
+              err.hidden = false;
+            }
+          });
+      }
+      function clearMetricsToken() {
+        var err = alertEl("settings-observability-error");
+        if (err) err.hidden = true;
+        fetch(alertApiBase() + "/api/v1/app-settings", {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ metrics_token: "" }),
+        })
+          .then(function (r) {
+            if (r.ok) return r.json();
+            return r.json().then(function (j) {
+              throw new Error((j && j.detail) || "HTTP " + r.status);
+            });
+          })
+          .then(function (d) {
+            window.__SOFIA_METRICS_TOKEN_SET__ = !!(d && d.metrics_token_set);
+            var mth = alertEl("obs-metrics-token-hint");
+            if (mth) mth.textContent = "Sin token: /metrics queda público.";
+            var mt = alertEl("obs-metrics-token");
+            if (mt) mt.value = "";
+            setObsSaveStatus("Token metrics eliminado.", true);
+            setTimeout(function () {
+              setObsSaveStatus("", false);
+            }, 5000);
+          })
+          .catch(function (e) {
+            if (err) {
+              err.textContent = e.message || String(e);
+              err.hidden = false;
+            }
+          });
+      }
+      function attachAppSettings() {
+        var acc = alertEl("settings-app-accordion");
+        if (!acc || acc.dataset.sofiaAppBound) return;
+        acc.dataset.sofiaAppBound = "1";
+        acc.addEventListener("toggle", function () {
+          if (acc.open) fetchAppSettings();
+        });
+        var btn = alertEl("app-settings-save");
+        if (btn) btn.addEventListener("click", saveAppSettings);
+        var up = alertEl("app-brand-avatar-upload");
+        if (up) up.addEventListener("click", uploadBrandAvatar);
+        var rm = alertEl("app-brand-avatar-remove");
+        if (rm) rm.addEventListener("click", removeBrandAvatar);
+      }
+      function bindTracingMutualExclusion() {
+        var lf = alertEl("obs-langfuse-enabled");
+        var ls = alertEl("obs-langsmith-enabled");
+        if (lf && !lf.dataset.sofiaTracingExBound) {
+          lf.dataset.sofiaTracingExBound = "1";
+          lf.addEventListener("change", function () {
+            if (lf.checked && ls) ls.checked = false;
+          });
+        }
+        if (ls && !ls.dataset.sofiaTracingExBound) {
+          ls.dataset.sofiaTracingExBound = "1";
+          ls.addEventListener("change", function () {
+            if (ls.checked && lf) lf.checked = false;
+          });
+        }
+      }
+      function attachObservabilitySettings() {
+        var acc = alertEl("settings-observability-accordion");
+        if (!acc || acc.dataset.sofiaObsBound) return;
+        acc.dataset.sofiaObsBound = "1";
+        acc.addEventListener("toggle", function () {
+          if (acc.open) fetchAppSettings();
+        });
+        bindTracingMutualExclusion();
+        var btn = alertEl("obs-langfuse-save");
+        if (btn) btn.addEventListener("click", saveObservabilitySettings);
+        var tst = alertEl("obs-langfuse-test-connection");
+        if (tst) tst.addEventListener("click", testLangfuseConnection);
+        var tss = alertEl("obs-langsmith-test-connection");
+        if (tss) tss.addEventListener("click", testLangSmithConnection);
+        var clr = alertEl("obs-langfuse-clear-secret");
+        if (clr) clr.addEventListener("click", clearObservabilitySecret);
+        var clsk = alertEl("obs-langsmith-clear-key");
+        if (clsk) clsk.addEventListener("click", clearLangsmithKey);
+        var cmt = alertEl("obs-metrics-clear-token");
+        if (cmt) cmt.addEventListener("click", clearMetricsToken);
+      }
+
+      if (!window.__SOFIA_ALERTS_BOUND__) {
+        window.__SOFIA_ALERTS_BOUND__ = true;
+        document.addEventListener("astro:page-load", attachAlertsSettings);
+      }
+      attachAlertsSettings();
+    })();
+
+  </script>
+</BaseLayout>

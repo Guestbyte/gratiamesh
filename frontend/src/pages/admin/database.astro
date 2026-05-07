@@ -1,0 +1,652 @@
+---
+import ModalDialog from "@components/ui/ModalDialog.astro";
+import PageHeader from "@components/ui/PageHeader.astro";
+import PageShell from "@components/ui/PageShell.astro";
+import BaseLayout from "@layouts/BaseLayout.astro";
+---
+<BaseLayout title="Database">
+  <PageShell>
+    <PageHeader title="Database" />
+      <div class="border-t border-gm-border px-6 pb-6">
+        <p class="text-sm text-gm-steel mt-4 mb-4">
+          Catalog (connections + topology) is always stored in the local SQLite file. Application data lives in the
+          <strong class="text-gm-ocean">primary</strong> engine (SQLite file or PostgreSQL). The other side receives a
+          full table copy when replication runs. See <code class="text-xs text-gm-steel">features/database-sqlite-postgres.md</code> for compatibility notes.
+        </p>
+        <div id="admin-database-error" class="alert-error" role="alert" hidden></div>
+
+        <div class="mt-4 flex flex-wrap justify-between items-center gap-2">
+          <h3 class="text-sm font-semibold text-gm-ocean m-0">Database connections</h3>
+          <div class="flex gap-2">
+            <button type="button" id="admin-database-btn-new" class="btn-primary btn-sm">New connection</button>
+          </div>
+        </div>
+        <div id="admin-database-conn-loading" class="text-gm-steel text-sm mt-2">Open to load…</div>
+        <div id="admin-database-conn-wrap" class="rounded-xl border border-gm-border gm-surface-panel overflow-x-auto mt-2 hidden">
+          <table class="w-full border-collapse min-w-[640px]">
+            <thead>
+              <tr class="border-b border-gm-border">
+                <th class="px-4 py-3 text-left text-xs font-semibold uppercase text-gm-steel bg-gm-ghost">Name</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold uppercase text-gm-steel bg-gm-ghost">Host</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold uppercase text-gm-steel bg-gm-ghost">DB</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold uppercase text-gm-steel bg-gm-ghost">Last test</th>
+                <th class="px-4 py-3 text-right text-xs font-semibold uppercase text-gm-steel bg-gm-ghost whitespace-nowrap min-w-[14rem]"></th>
+              </tr>
+            </thead>
+            <tbody id="admin-database-conn-tbody" class="divide-y divide-gm-border"></tbody>
+          </table>
+        </div>
+
+        <div class="rounded-xl border border-gm-border bg-gm-ghost p-4 space-y-4 mt-6">
+          <h3 class="text-sm font-semibold text-gm-ocean m-0">Topology</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <label class="flex flex-col gap-1">
+              <span class="form-label text-xs">Primary database</span>
+              <select id="admin-database-primary-kind" class="form-input text-sm">
+                <option value="sqlite">SQLite (local file)</option>
+                <option value="postgresql">PostgreSQL (external)</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="form-label text-xs">PostgreSQL connection</span>
+              <select id="admin-database-external-id" class="form-input text-sm">
+                <option value="">— none —</option>
+              </select>
+            </label>
+            <label class="flex flex-row items-center gap-2 mt-2">
+              <input type="checkbox" id="admin-database-replication-enabled" class="form-input-checkbox" />
+              <span class="text-sm text-gm-ocean">Enable scheduled replication</span>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="form-label text-xs">Replication interval (seconds)</span>
+              <input type="number" id="admin-database-replication-interval" min="60" class="form-input text-sm" value="3600" />
+            </label>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="admin-database-save-topology" class="btn-primary btn-sm">Save topology</button>
+            <button type="button" id="admin-database-run-replication" class="btn-secondary btn-sm">Run replication now</button>
+          </div>
+          <p id="admin-database-topology-status" class="text-xs font-mono text-gm-steel m-0" aria-live="polite"></p>
+        </div>
+      </div>
+    </details>
+
+  </PageShell>
+  <ModalDialog id="admin-database-modal">
+    <div class="card-body gm-modal-dialog-body">
+      <h2 id="admin-database-modal-title" class="text-lg font-semibold text-gm-ocean mt-0 mb-4">New PostgreSQL connection</h2>
+      <form id="admin-database-form" class="flex flex-col gap-3">
+        <input type="hidden" id="admin-database-form-id" />
+        <div class="form-field">
+          <label for="admin-database-form-name" class="form-label">Name *</label>
+          <input type="text" id="admin-database-form-name" required class="form-input" />
+        </div>
+        <div class="form-field">
+          <label for="admin-database-form-host" class="form-label">Host *</label>
+          <input type="text" id="admin-database-form-host" required class="form-input" placeholder="postgres" />
+        </div>
+        <div class="flex gap-4">
+          <div class="form-field flex-1">
+            <label for="admin-database-form-port" class="form-label">Port</label>
+            <input type="number" id="admin-database-form-port" class="form-input" value="5432" />
+          </div>
+          <div class="form-field flex-1">
+            <label for="admin-database-form-sslmode" class="form-label">sslmode</label>
+            <select id="admin-database-form-sslmode" class="form-input">
+              <option value="prefer">prefer</option>
+              <option value="disable">disable</option>
+              <option value="require">require</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="admin-database-form-db-user" class="form-label">User *</label>
+          <input type="text" id="admin-database-form-db-user" required class="form-input" />
+        </div>
+        <div class="form-field">
+          <label for="admin-database-form-password" id="admin-database-form-password-label" class="form-label">Password *</label>
+          <input type="password" id="admin-database-form-password" autocomplete="off" class="form-input" />
+          <p id="admin-database-form-password-hint" class="text-xs text-gm-steel m-0 mt-1 hidden" hidden>
+            Leave blank to keep the current password.
+          </p>
+        </div>
+        <div class="form-field">
+          <label for="admin-database-form-database" class="form-label">Database *</label>
+          <input type="text" id="admin-database-form-database" required class="form-input" />
+        </div>
+        <div class="form-actions">
+          <button type="button" id="admin-database-form-cancel" class="btn-secondary">Cancel</button>
+          <button type="button" id="admin-database-form-test" class="btn-secondary">Test</button>
+          <button type="submit" class="btn-primary">Save</button>
+        </div>
+        <p id="admin-database-form-test-result" class="text-xs font-mono text-gm-steel m-0 mt-2 hidden" aria-live="polite"></p>
+      </form>
+    </div>
+  </ModalDialog>
+
+  <script is:inline>
+    (function () {
+      function dbApi(path) {
+        return (typeof window.__SOFIA_API_BASE__ === "string" && window.__SOFIA_API_BASE__
+          ? window.__SOFIA_API_BASE__
+          : "") + path;
+      }
+      function dbEl(id) {
+        return document.getElementById(id);
+      }
+      var _conns = [];
+
+      function showDbErr(msg) {
+        var el = dbEl("admin-database-error");
+        if (!el) return;
+        if (msg) {
+          el.textContent = msg;
+          el.hidden = false;
+        } else {
+          el.textContent = "";
+          el.hidden = true;
+        }
+      }
+      function handleJson(res) {
+        return res.json().then(function (body) {
+          if (!res.ok) {
+            throw new Error(typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail));
+          }
+          return body;
+        });
+      }
+      function escapeHtml(s) {
+        if (s == null) return "";
+        var d = document.createElement("div");
+        d.textContent = String(s);
+        return d.innerHTML;
+      }
+      function escapeAttr(s) {
+        return String(s).replace(/"/g, "&quot;");
+      }
+
+      function fillTopologyForm(t) {
+        var pk = dbEl("admin-database-primary-kind");
+        if (pk) pk.value = t.primary_kind || "sqlite";
+        var re = dbEl("admin-database-replication-enabled");
+        if (re) re.checked = !!t.replication_enabled;
+        var iv = dbEl("admin-database-replication-interval");
+        if (iv) iv.value = String(t.replication_interval_seconds || 3600);
+        var extId = t.external_connection_id;
+        var sel = dbEl("admin-database-external-id");
+        if (sel) {
+          sel.innerHTML =
+            '<option value="">— none —</option>' +
+            _conns
+              .filter(function (c) {
+                if (c.is_builtin) return false;
+                if (c.kind === "sqlite") return false;
+                return true;
+              })
+              .map(function (c) {
+                return (
+                  '<option value="' +
+                  String(c.id) +
+                  '"' +
+                  (extId === c.id ? " selected" : "") +
+                  ">" +
+                  escapeHtml(c.name) +
+                  "</option>"
+                );
+              })
+              .join("");
+        }
+        var st = dbEl("admin-database-topology-status");
+        if (st) {
+          st.textContent =
+            "Last replication: " +
+            (t.last_replication_message || "—") +
+            (t.last_replication_at ? " @ " + String(t.last_replication_at) : "");
+        }
+      }
+
+      var DB_TEST_HINT_BASE =
+        "admin-database-test-hint text-left text-xs font-mono leading-snug max-w-[min(14rem,36vw)] truncate ";
+
+      function setDbConnectionRowHint(connId, text, kind) {
+        var tbody = dbEl("admin-database-conn-tbody");
+        if (!tbody) return;
+        var hint = tbody.querySelector('.admin-database-test-hint[data-conn-id="' + String(connId) + '"]');
+        if (!hint) return;
+        var color =
+          kind === "loading"
+            ? "text-gm-steel"
+            : kind === "ok"
+              ? "text-emerald-400/90"
+              : kind === "warn"
+                ? "text-amber-400/90"
+                : "text-red-400/90";
+        hint.className = DB_TEST_HINT_BASE + color;
+        hint.textContent = text || "";
+        hint.title = text || "";
+      }
+
+      function renderConnTable() {
+        var tbody = dbEl("admin-database-conn-tbody");
+        var wrap = dbEl("admin-database-conn-wrap");
+        if (!tbody || !wrap) return;
+        if (!_conns.length) {
+          tbody.innerHTML =
+            '<tr><td colspan="5" class="px-4 py-3 text-sm text-gm-steel">No connections loaded.</td></tr>';
+          wrap.hidden = false;
+          wrap.classList.remove("hidden");
+          return;
+        }
+        tbody.innerHTML = _conns
+          .map(function (c) {
+            var test = c.last_test_ok === true ? "ok" : c.last_test_ok === false ? "fail" : "—";
+            var built = c.is_builtin === true || c.id === 0;
+            var nameCell =
+              '<td class="px-4 py-3 text-sm text-gm-ocean">' +
+              escapeHtml(c.name) +
+              (built
+                ? ' <span class="text-xs font-normal text-gm-steel">(built-in)</span>'
+                : "") +
+              "</td>";
+            var editBtn = built
+              ? ""
+              : '<button type="button" class="btn-secondary btn-sm admin-database-edit-conn shrink-0" data-id="' +
+                String(c.id) +
+                '">Edit</button>';
+            var delBtn = built
+              ? ""
+              : '<button type="button" class="btn-danger btn-sm admin-database-del-conn shrink-0" data-id="' +
+                String(c.id) +
+                '" data-name="' +
+                escapeAttr(c.name) +
+                '">Delete</button>';
+            return (
+              '<tr class="hover:bg-gm-teal/10' +
+              (built ? " opacity-95" : "") +
+              '"' +
+              (built ? ' data-db-builtin="1"' : "") +
+              ">" +
+              nameCell +
+              '<td class="px-4 py-3 text-sm text-gm-steel font-mono">' +
+              escapeHtml(c.host) +
+              "</td>" +
+              '<td class="px-4 py-3 text-sm text-gm-steel break-all">' +
+              escapeHtml(c.database) +
+              "</td>" +
+              '<td class="px-4 py-3 text-sm text-gm-steel">' +
+              escapeHtml(test) +
+              "</td>" +
+              '<td class="px-4 py-3 text-right">' +
+              '<div class="flex flex-nowrap justify-end items-center gap-2">' +
+              editBtn +
+              '<div class="flex items-center gap-1.5 min-w-0 shrink">' +
+              '<button type="button" class="btn-secondary btn-sm admin-database-test-saved shrink-0" data-id="' +
+              String(c.id) +
+              '">Test</button>' +
+              '<span class="admin-database-test-hint text-left text-xs font-mono leading-snug text-gm-steel max-w-[min(14rem,36vw)] truncate" data-conn-id="' +
+              String(c.id) +
+              '" title=""></span>' +
+              "</div>" +
+              delBtn +
+              "</div></td></tr>"
+            );
+          })
+          .join("");
+        wrap.hidden = false;
+        wrap.classList.remove("hidden");
+      }
+
+      function loadDatabasePanel() {
+        showDbErr("");
+        var loading = dbEl("admin-database-conn-loading");
+        if (loading) {
+          loading.hidden = false;
+          loading.textContent = "Loading…";
+        }
+        fetch(dbApi("/api/v1/database/connections"), { credentials: "include" })
+          .then(function (r) {
+            if (r.status === 401) throw new Error("Not authenticated");
+            return handleJson(r);
+          })
+          .then(function (conns) {
+            _conns = conns || [];
+            return fetch(dbApi("/api/v1/database/topology"), { credentials: "include" }).then(function (r) {
+              if (r.status === 401) throw new Error("Not authenticated");
+              return handleJson(r);
+            });
+          })
+          .then(function (t) {
+            fillTopologyForm(t);
+            renderConnTable();
+            if (loading) loading.hidden = true;
+          })
+          .catch(function (e) {
+            if (loading) loading.hidden = true;
+            showDbErr(e.message || String(e));
+          });
+      }
+
+      function clearDbFormTestResult() {
+        var el = dbEl("admin-database-form-test-result");
+        if (!el) return;
+        el.textContent = "";
+        el.className = "text-xs font-mono text-gm-steel m-0 mt-2 hidden";
+      }
+
+      function setDbFormTestResult(text, kind) {
+        var el = dbEl("admin-database-form-test-result");
+        if (!el) return;
+        var color =
+          kind === "loading"
+            ? "text-gm-steel"
+            : kind === "ok"
+              ? "text-emerald-400/90"
+              : kind === "warn"
+                ? "text-amber-400/90"
+                : "text-red-400/90";
+        el.className = "text-xs font-mono m-0 mt-2 " + color;
+        el.textContent = text || "";
+        el.classList.remove("hidden");
+        el.removeAttribute("hidden");
+      }
+
+      function openDbModal() {
+        var m = dbEl("admin-database-modal");
+        var title = dbEl("admin-database-modal-title");
+        if (title) title.textContent = "New PostgreSQL connection";
+        var ph = dbEl("admin-database-form-password-hint");
+        if (ph) {
+          ph.hidden = true;
+          ph.classList.add("hidden");
+        }
+        var pl = dbEl("admin-database-form-password-label");
+        if (pl) pl.textContent = "Password *";
+        var pw = dbEl("admin-database-form-password");
+        if (pw) pw.removeAttribute("required");
+        dbEl("admin-database-form-id").value = "";
+        dbEl("admin-database-form-name").value = "";
+        dbEl("admin-database-form-host").value = "";
+        dbEl("admin-database-form-port").value = "5432";
+        dbEl("admin-database-form-db-user").value = "";
+        dbEl("admin-database-form-password").value = "";
+        dbEl("admin-database-form-database").value = "";
+        dbEl("admin-database-form-sslmode").value = "prefer";
+        clearDbFormTestResult();
+        if (m) m.showModal();
+      }
+
+      function openDbModalEdit(conn) {
+        if (!conn || conn.is_builtin || conn.id === 0) return;
+        var m = dbEl("admin-database-modal");
+        var title = dbEl("admin-database-modal-title");
+        if (title) title.textContent = "Edit PostgreSQL connection";
+        var ph = dbEl("admin-database-form-password-hint");
+        if (ph) {
+          ph.hidden = false;
+          ph.classList.remove("hidden");
+        }
+        var pl = dbEl("admin-database-form-password-label");
+        if (pl) pl.textContent = "Password";
+        var pw = dbEl("admin-database-form-password");
+        if (pw) pw.removeAttribute("required");
+        dbEl("admin-database-form-id").value = String(conn.id);
+        dbEl("admin-database-form-name").value = conn.name || "";
+        dbEl("admin-database-form-host").value = conn.host || "";
+        dbEl("admin-database-form-port").value = String(conn.port != null ? conn.port : 5432);
+        dbEl("admin-database-form-db-user").value = conn.db_user || "";
+        dbEl("admin-database-form-password").value = "";
+        dbEl("admin-database-form-database").value = conn.database || "";
+        dbEl("admin-database-form-sslmode").value = conn.sslmode || "prefer";
+        clearDbFormTestResult();
+        if (m) m.showModal();
+      }
+      function closeDbModal() {
+        clearDbFormTestResult();
+        var m = dbEl("admin-database-modal");
+        if (m) m.close();
+      }
+
+      function attachDatabaseSettings() {
+        
+        void loadDatabasePanel();
+
+        var btnNew = dbEl("admin-database-btn-new");
+        if (btnNew) btnNew.addEventListener("click", openDbModal);
+
+        var saveTopo = dbEl("admin-database-save-topology");
+        if (saveTopo) {
+          saveTopo.addEventListener("click", function () {
+            showDbErr("");
+            var extSel = dbEl("admin-database-external-id");
+            var extVal = extSel && extSel.value ? parseInt(extSel.value, 10) : null;
+            fetch(dbApi("/api/v1/database/topology"), {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              credentials: "include",
+              body: JSON.stringify({
+                primary_kind: dbEl("admin-database-primary-kind").value,
+                external_connection_id: extVal,
+                replication_enabled: dbEl("admin-database-replication-enabled").checked,
+                replication_interval_seconds: parseInt(dbEl("admin-database-replication-interval").value, 10) || 3600,
+              }),
+            })
+              .then(function (r) {
+                if (r.status === 401) throw new Error("Not authenticated");
+                return handleJson(r);
+              })
+              .then(function () {
+                alert("Topology saved. If you changed primary database, reload may be required.");
+                loadDatabasePanel();
+              })
+              .catch(function (e) {
+                showDbErr(e.message || String(e));
+              });
+          });
+        }
+
+        var runRep = dbEl("admin-database-run-replication");
+        if (runRep) {
+          runRep.addEventListener("click", function () {
+            fetch(dbApi("/api/v1/database/replication/run"), { method: "POST", credentials: "include" })
+              .then(function (r) {
+                return r.json().then(function (body) {
+                  if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail));
+                  return body;
+                });
+              })
+              .then(function (body) {
+                alert((body.ok ? "OK: " : "") + body.message + " (rows: " + body.rows_copied + ")");
+                loadDatabasePanel();
+              })
+              .catch(function (e) {
+                showDbErr(e.message || String(e));
+              });
+          });
+        }
+
+        var tbody = dbEl("admin-database-conn-tbody");
+        if (tbody) {
+          tbody.addEventListener("click", function (ev) {
+            var t = ev.target;
+            if (!t || !t.closest) return;
+            var ed = t.closest(".admin-database-edit-conn");
+            if (ed) {
+              var eid = ed.getAttribute("data-id");
+              var ec = (_conns || []).find(function (x) {
+                return String(x.id) === String(eid);
+              });
+              if (ec) openDbModalEdit(ec);
+              return;
+            }
+            var del = t.closest(".admin-database-del-conn");
+            if (del) {
+              var id = del.getAttribute("data-id");
+              var nm = del.getAttribute("data-name") || "";
+              if (!id) return;
+              void (async function () {
+                var sc = window.sofiaConfirm;
+                if (!sc) return;
+                if (
+                  !(await sc({
+                    title: "Delete connection",
+                    message: "Delete connection " + nm + "?",
+                    confirmText: "Delete",
+                    danger: true,
+                  }))
+                )
+                  return;
+                fetch(dbApi("/api/v1/database/connections/" + id), { method: "DELETE", credentials: "include" })
+                  .then(function (r) {
+                    if (r.status === 204) return loadDatabasePanel();
+                    return handleJson(r);
+                  })
+                  .catch(function (e) {
+                    showDbErr(e.message || String(e));
+                  });
+              })();
+              return;
+            }
+            var tst = t.closest(".admin-database-test-saved");
+            if (tst) {
+              var tid = tst.getAttribute("data-id");
+              showDbErr("");
+              setDbConnectionRowHint(tid, "Testing…", "loading");
+              var btn = tbody.querySelector('.admin-database-test-saved[data-id="' + tid + '"]');
+              if (btn) btn.disabled = true;
+              fetch(dbApi("/api/v1/database/test-connection"), {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({ connection_id: parseInt(tid, 10) }),
+              })
+                .then(function (r) {
+                  return r.json().then(function (body) {
+                    if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Request failed");
+                    return body;
+                  });
+                })
+                .then(function (body) {
+                  setDbConnectionRowHint(tid, (body.ok ? "OK · " : "Fail · ") + body.message, body.ok ? "ok" : "warn");
+                })
+                .catch(function (e) {
+                  setDbConnectionRowHint(tid, e.message || String(e), "error");
+                })
+                .finally(function () {
+                  if (btn) btn.disabled = false;
+                });
+            }
+          });
+        }
+
+        var form = dbEl("admin-database-form");
+        if (form) {
+          form.addEventListener("submit", function (e) {
+            e.preventDefault();
+            showDbErr("");
+            var id = dbEl("admin-database-form-id").value;
+            var pwdVal = dbEl("admin-database-form-password").value;
+            var payload = {
+              name: dbEl("admin-database-form-name").value.trim(),
+              host: dbEl("admin-database-form-host").value.trim(),
+              port: parseInt(dbEl("admin-database-form-port").value, 10) || 5432,
+              db_user: dbEl("admin-database-form-db-user").value.trim(),
+              database: dbEl("admin-database-form-database").value.trim(),
+              sslmode: dbEl("admin-database-form-sslmode").value,
+            };
+            if (!id) {
+              payload.password = pwdVal;
+              fetch(dbApi("/api/v1/database/connections"), {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify(payload),
+              })
+                .then(function (r) {
+                  if (r.status === 401) throw new Error("Not authenticated");
+                  return handleJson(r);
+                })
+                .then(function () {
+                  closeDbModal();
+                  loadDatabasePanel();
+                })
+                .catch(function (err) {
+                  showDbErr(err.message || String(err));
+                });
+            } else {
+              var putBody = {
+                name: payload.name,
+                host: payload.host,
+                port: payload.port,
+                db_user: payload.db_user,
+                database: payload.database,
+                sslmode: payload.sslmode,
+              };
+              if (pwdVal && pwdVal.trim()) putBody.password = pwdVal.trim();
+              fetch(dbApi("/api/v1/database/connections/" + encodeURIComponent(id)), {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify(putBody),
+              })
+                .then(function (r) {
+                  if (r.status === 401) throw new Error("Not authenticated");
+                  return handleJson(r);
+                })
+                .then(function () {
+                  closeDbModal();
+                  loadDatabasePanel();
+                })
+                .catch(function (err) {
+                  showDbErr(err.message || String(err));
+                });
+            }
+          });
+        }
+        var fc = dbEl("admin-database-form-cancel");
+        if (fc) fc.addEventListener("click", closeDbModal);
+        var ft = dbEl("admin-database-form-test");
+        if (ft) {
+          ft.addEventListener("click", function () {
+            showDbErr("");
+            setDbFormTestResult("Testing…", "loading");
+            ft.disabled = true;
+            fetch(dbApi("/api/v1/database/test-connection"), {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              credentials: "include",
+              body: JSON.stringify({
+                host: dbEl("admin-database-form-host").value.trim(),
+                port: parseInt(dbEl("admin-database-form-port").value, 10) || 5432,
+                db_user: dbEl("admin-database-form-db-user").value.trim(),
+                password: dbEl("admin-database-form-password").value,
+                database: dbEl("admin-database-form-database").value.trim(),
+                sslmode: dbEl("admin-database-form-sslmode").value,
+              }),
+            })
+              .then(function (r) {
+                return r.json().then(function (body) {
+                  if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail));
+                  return body;
+                });
+              })
+              .then(function (body) {
+                setDbFormTestResult((body.ok ? "OK · " : "Fail · ") + body.message, body.ok ? "ok" : "warn");
+              })
+              .catch(function (e) {
+                setDbFormTestResult(e.message || String(e), "error");
+              })
+              .finally(function () {
+                ft.disabled = false;
+              });
+          });
+        }
+      }
+
+      if (!window.__SOFIA_ADMIN_DATABASE_BOUND__) {
+        window.__SOFIA_ADMIN_DATABASE_BOUND__ = true;
+        document.addEventListener("astro:page-load", attachDatabaseSettings);
+      }
+      attachDatabaseSettings();
+    })();
+  </script>
+</BaseLayout>

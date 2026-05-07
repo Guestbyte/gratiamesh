@@ -89,7 +89,7 @@ Código: `backend/core/concurrency.py`.
   ```
   Equivale a `docker build --build-arg SOFIA_APP_VERSION=$(cat VERSION | tr -d '[:space:]') -t gratiamesh:<versión> -t gratiamesh:latest .`
 
-  La imagen de producción usa **Python 3.12** sobre **Debian bookworm slim** (no Alpine) para que `pip` pueda instalar wheels con binarios (`chromadb` → `onnxruntime`, `psycopg2-binary`, etc.).
+  La imagen de producción usa **Python 3.12** sobre **Debian bookworm slim** (no Alpine) para que `pip` pueda instalar wheels con binarios (`chromadb` → `onnxruntime`, `psycopg[binary]`, etc.).
 
 **Release:** edita `VERSION`, ejecuta `make docker-build`, publica ambas etiquetas en el registry (`:latest` y `:<VERSION>`).
 
@@ -172,6 +172,10 @@ cd frontend && npm install && npm run dev
 | `make logs-tail` | Últimas ~200 líneas de todos los servicios. |
 | `make logs-errors` | Busca en ~400 líneas patrones tipo `error`, `exception`, `FATAL`, `ECONNREFUSED` (ruido habitual: intentos de conexión a Postgres con usuario incorrecto; frontend puede mostrar `ECONNREFUSED` al arrancar antes de que el backend esté listo). |
 | `make test-e2e` | Suite E2E en `frontend/` (Playwright); requiere frontend en `4321` y API accesible vía proxy. |
+| `make test-load` | Test de carga: endpoints públicos (`/health`, `/version`, `/ready`), sin auth. Requiere stack arriba. |
+| `make test-load-auth` | Test de carga: endpoints autenticados (`/auth/me`, `/llm/providers`, `/agents`), login único compartido. |
+| `make test-load-duration` | Test de carga modo duración (30s, 100 concurrentes); útil para comparar iteraciones. |
+| `make test-load-history` | Muestra tabla comparativa de todos los runs de carga. |
 
 **E2E:** `cd frontend && npm run test:e2e:install` la primera vez. Con rate limit encendido y muchas specs, el backend puede responder 429; usa `make dev-e2e` o `.env` con `SOFIA_APP_RATE_LIMIT_ENABLED=false`. En **docker compose** el backend arranca con `SOFIA_APP_APPLICATION_RATE_LIMIT=250/minute` por defecto (más margen que la cuota `100/minute` de la imagen suelta); puedes subirla o poner `SOFIA_APP_RATE_LIMIT_ENABLED=false`.
 
@@ -325,6 +329,30 @@ cd frontend && npm install && npm run test
 - **Vitest** 3.x para tests unitarios.
 - `src/lib/api.ts` + `api.test.ts`: `fetchHealth` con mocks.
 - **E2E (Playwright):** ver `frontend/docs/TESTING.md` y `make test-e2e`.
+
+### Load Testing (test de carga)
+
+Benchmarks de rendimiento con script Python nativo (`httpx` + `asyncio`):
+
+```bash
+# Endpoints públicos (sin auth): /api/v1/health, /version, /ready
+make test-load
+
+# Endpoints autenticados (login previo, sesión compartida)
+make test-load-auth
+
+# Modo duración: 30 segundos, 100 concurrentes
+make test-load-duration
+
+# Ver tabla comparativa histórica
+make test-load-history
+```
+
+- **Requiere stack arriba:** levantar primero con `make dev` o `make dev-e2e`.
+- **Resultados:** se guardan automáticamente en `test-results/load/`:
+  - `load_YYYY-MM-DD_HH-MM-SS.json` — detalle del run.
+  - `history.jsonl` — historial acumulado (append).
+  - `README.md` — tabla comparativa legible.
 
 ## Ruff (lint y formateo Python)
 

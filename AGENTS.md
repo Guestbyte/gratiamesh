@@ -30,6 +30,11 @@ Always prefer `make` shortcuts; they encode env vars and ordering gotchas.
 - **Lint / security:**
   - `make test-ruff` — `ruff check backend/`.
   - `make test-trivy` — scans `gratiamesh:latest` image for HIGH/CRITICAL.
+- **Load testing:**
+  - `make test-load` — endpoints públicos (`/health`, `/version`, `/ready`), sin auth. Requiere stack arriba.
+  - `make test-load-auth` — endpoints autenticados (`/auth/me`, `/llm/providers`, `/agents`), login único compartido.
+  - `make test-load-duration` — modo duración 30s, 100 concurrentes; útil para comparar iteraciones.
+  - `make test-load-history` — muestra tabla comparativa de todos los runs (`test-results/load/README.md`).
 - **Build production image:** `make docker-build` — tags `gratiamesh:<VERSION>` + `gratiamesh:latest`.
 
 ## 2. Architecture & Entrypoints

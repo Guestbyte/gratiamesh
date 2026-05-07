@@ -1,0 +1,1296 @@
+---
+import ModalDialog from "@components/ui/ModalDialog.astro";
+import PageHeader from "@components/ui/PageHeader.astro";
+import PageShell from "@components/ui/PageShell.astro";
+import BaseLayout from "@layouts/BaseLayout.astro";
+---
+<BaseLayout title="Observability">
+  <PageShell>
+    <PageHeader title="Observability" />
+      <div class="border-t border-gm-border px-6 pb-6">
+        <div id="admin-observability-error" class="alert-error" role="alert" hidden></div>
+        <p class="text-xs text-gm-steel m-0 max-w-3xl leading-relaxed mt-4">
+          Elige <strong class="text-gm-steel">Langfuse</strong> o <strong class="text-gm-steel">LangSmith</strong> (no
+          ambos). Al activar uno, el otro se desactiva al guardar.
+        </p>
+        <h3 class="text-sm font-semibold text-gm-ocean m-0 mt-6">Langfuse</h3>
+        <p class="text-xs text-gm-steel m-0 mt-1 max-w-3xl">
+          Claves públicas y secretas desde la UI de Langfuse. En Docker local:
+          <code class="text-gm-steel">http://langfuse-web:3000</code> (backend) o
+          <code class="text-gm-steel">http://localhost:3000</code> (navegador).
+        </p>
+        <div class="mt-4 space-y-4 max-w-xl">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="admin-observability-langfuse-enabled" class="form-input-checkbox" />
+            <span class="form-label m-0">Enviar eventos a Langfuse</span>
+          </label>
+          <div class="form-field">
+            <label class="form-label" for="obs-langfuse-host">URL base de Langfuse</label>
+            <input
+              id="admin-observability-langfuse-host"
+              type="text"
+              class="form-input text-sm"
+              placeholder="http://localhost:3000"
+              autocomplete="off"
+            />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="obs-langfuse-public-key">Public key</label>
+            <input
+              id="admin-observability-langfuse-public-key"
+              type="text"
+              class="form-input text-sm font-mono"
+              placeholder="pk-lf-…"
+              autocomplete="off"
+            />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="obs-langfuse-secret">Secret key</label>
+            <input
+              id="admin-observability-langfuse-secret"
+              type="password"
+              class="form-input text-sm font-mono"
+              placeholder="(dejar vacío para no cambiar)"
+              autocomplete="off"
+            />
+            <p class="text-xs text-gm-steel m-0 mt-1" id="admin-observability-langfuse-secret-hint"></p>
+          </div>
+        </div>
+        <div class="mt-6 pt-6 border-t border-gm-border">
+          <h3 class="text-sm font-semibold text-gm-ocean m-0">LangSmith</h3>
+          <p class="text-xs text-gm-steel m-0 mt-1 max-w-3xl">
+            API key desde LangSmith; URL por defecto la nube. Self-hosted: suele ser
+            <code class="text-gm-steel">https://&lt;host&gt;/api/v1</code>. Proyecto donde aparecen las trazas.
+          </p>
+          <div class="mt-4 space-y-4 max-w-xl">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="admin-observability-langsmith-enabled" class="form-input-checkbox" />
+              <span class="form-label m-0">Enviar trazas a LangSmith</span>
+            </label>
+            <div class="form-field">
+              <label class="form-label" for="obs-langsmith-api-url">API URL</label>
+              <input
+                id="admin-observability-langsmith-api-url"
+                type="text"
+                class="form-input text-sm font-mono"
+                placeholder="https://api.smith.langchain.com"
+                autocomplete="off"
+              />
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="obs-langsmith-project">Project</label>
+              <input
+                id="admin-observability-langsmith-project"
+                type="text"
+                class="form-input text-sm"
+                placeholder="default"
+                autocomplete="off"
+              />
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="obs-langsmith-workspace">Workspace ID (opcional)</label>
+              <input
+                id="admin-observability-langsmith-workspace"
+                type="text"
+                class="form-input text-sm font-mono"
+                placeholder="multi-workspace API keys"
+                autocomplete="off"
+              />
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="obs-langsmith-api-key">API key</label>
+              <input
+                id="admin-observability-langsmith-api-key"
+                type="password"
+                class="form-input text-sm font-mono"
+                placeholder="(dejar vacío para no cambiar)"
+                autocomplete="off"
+              />
+              <p class="text-xs text-gm-steel m-0 mt-1" id="admin-observability-langsmith-key-hint"></p>
+            </div>
+          </div>
+        </div>
+        <div class="mt-6 pt-6 border-t border-gm-border">
+          <h3 class="text-sm font-semibold text-gm-ocean m-0">Prometheus / metrics</h3>
+          <p class="text-xs text-gm-steel m-0 mt-1 max-w-3xl">
+            El endpoint <code class="text-gm-steel">GET /metrics</code> es público si no guardas token. Si guardas un
+            token, el scrape debe enviar la cabecera <code class="text-gm-steel">X-Sofia-Metrics-Token</code>.
+          </p>
+          <div class="mt-4 space-y-4 max-w-xl">
+            <div class="form-field">
+              <label class="form-label" for="obs-metrics-token">Metrics token</label>
+              <input
+                id="admin-observability-metrics-token"
+                type="password"
+                class="form-input text-sm font-mono"
+                placeholder="(dejar vacío para no cambiar)"
+                autocomplete="off"
+              />
+              <p class="text-xs text-gm-steel m-0 mt-1" id="admin-observability-metrics-token-hint"></p>
+            </div>
+          </div>
+        </div>
+        <div class="mt-4 flex flex-wrap items-center gap-3">
+          <button type="button" id="admin-observability-langfuse-save" class="btn-primary btn-sm">Guardar observabilidad</button>
+          <button type="button" id="admin-observability-langfuse-test-connection" class="btn-secondary btn-sm">
+            Probar Langfuse
+          </button>
+          <button type="button" id="admin-observability-langsmith-test-connection" class="btn-secondary btn-sm">
+            Probar LangSmith
+          </button>
+          <button type="button" id="admin-observability-langfuse-clear-secret" class="btn-secondary btn-sm">
+            Borrar secret Langfuse
+          </button>
+          <button type="button" id="admin-observability-langsmith-clear-key" class="btn-secondary btn-sm">
+            Borrar API key LangSmith
+          </button>
+          <button type="button" id="admin-observability-metrics-clear-token" class="btn-secondary btn-sm">
+            Borrar token metrics
+          </button>
+          <p id="admin-observability-langfuse-save-status" class="text-xs m-0 text-emerald-400" role="status" hidden></p>
+          <p id="admin-observability-langfuse-test-status" class="text-xs m-0" role="status" hidden></p>
+          <p id="admin-observability-langsmith-test-status" class="text-xs m-0" role="status" hidden></p>
+        </div>
+      </div>
+      </div>
+  </PageShell>
+
+  <script is:inline>
+    (function () {
+      function obsApiBase() {
+        return typeof window.__SOFIA_API_BASE__ === "string" && window.__SOFIA_API_BASE__
+          ? window.__SOFIA_API_BASE__
+          : "";
+      }
+      function obsEl(id) {
+        return document.getElementById(id);
+      }
+      function fetchAppSettings() {
+        var err = obsEl("settings-app-error");
+        if (err) err.hidden = true;
+        fetch(obsApiBase() + "/api/v1/app-settings", { credentials: "include" })
+          .then(function (r) {
+            if (r.status === 401) throw new Error("Not authenticated");
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.json();
+          })
+          .then(function (d) {
+            var dn = obsEl("app-display-name");
+            if (dn) dn.value = String(d.app_display_name != null ? d.app_display_name : "SofIA");
+            var ttl = obsEl("app-session-ttl");
+            if (ttl) ttl.value = String(d.auth_session_ttl_hours || 24);
+            var secure = obsEl("app-cookie-secure");
+            if (secure) secure.checked = !!d.auth_cookie_secure;
+            var vb = obsEl("app-vector-backend");
+            if (vb) vb.value = String(d.vector_store_backend || "chroma");
+            var cd = obsEl("app-chroma-dir");
+            if (cd) cd.value = String(d.chroma_persist_dir || "./data/chroma");
+            var qu = obsEl("app-qdrant-url");
+            if (qu) qu.value = String(d.qdrant_url || "http://localhost:6333");
+            var mcu = obsEl("app-max-concurrent-upstream");
+            if (mcu) mcu.value = String(d.max_concurrent_upstream != null ? d.max_concurrent_upstream : 200);
+            var logl = obsEl("app-log-level");
+            if (logl) {
+              var lv = String(d.application_log_level || "INFO").toUpperCase();
+              logl.value = lv === "DEBUG" ? "DEBUG" : "INFO";
+            }
+            var prev = obsEl("app-brand-avatar-preview");
+            if (prev) {
+              if (d.avatar_url) {
+                prev.src = obsApiBase() + d.avatar_url + "?t=" + Date.now();
+                prev.hidden = false;
+              } else {
+                prev.removeAttribute("src");
+                prev.hidden = true;
+              }
+            }
+            var oen = obsEl("admin-observability-langfuse-enabled");
+            if (oen) oen.checked = !!d.langfuse_enabled;
+            var oh = obsEl("admin-observability-langfuse-host");
+            if (oh) oh.value = String(d.langfuse_host != null ? d.langfuse_host : "http://localhost:3000");
+            var opk = obsEl("admin-observability-langfuse-public-key");
+            if (opk) opk.value = d.langfuse_public_key != null ? String(d.langfuse_public_key) : "";
+            var osec = obsEl("admin-observability-langfuse-secret");
+            if (osec) osec.value = "";
+            window.__SOFIA_LANGFUSE_SECRET_SET__ = !!d.langfuse_secret_key_set;
+            var ohint = obsEl("admin-observability-langfuse-secret-hint");
+            if (ohint) {
+              ohint.textContent = d.langfuse_secret_key_set
+                ? "Hay una secret guardada. Escribe una nueva para sustituirla, o usa «Borrar secret guardado»."
+                : "Opcional hasta que guardes una secret.";
+            }
+            var lsen = obsEl("admin-observability-langsmith-enabled");
+            if (lsen) lsen.checked = !!d.langsmith_enabled;
+            var lsurl = obsEl("admin-observability-langsmith-api-url");
+            if (lsurl) {
+              lsurl.value = String(
+                d.langsmith_api_url != null ? d.langsmith_api_url : "https://api.smith.langchain.com",
+              );
+            }
+            var lsp = obsEl("admin-observability-langsmith-project");
+            if (lsp) lsp.value = String(d.langsmith_project != null ? d.langsmith_project : "default");
+            var lsw = obsEl("admin-observability-langsmith-workspace");
+            if (lsw) lsw.value = d.langsmith_workspace_id != null ? String(d.langsmith_workspace_id) : "";
+            var lskey = obsEl("admin-observability-langsmith-api-key");
+            if (lskey) lskey.value = "";
+            window.__SOFIA_LANGSMITH_KEY_SET__ = !!d.langsmith_api_key_set;
+            var lsh = obsEl("admin-observability-langsmith-key-hint");
+            if (lsh) {
+              lsh.textContent = d.langsmith_api_key_set
+                ? "Hay una API key guardada. Escribe una nueva para sustituirla o usa «Borrar API key LangSmith»."
+                : "Guarda una API key para activar el envío a LangSmith.";
+            }
+            window.__SOFIA_METRICS_TOKEN_SET__ = !!d.metrics_token_set;
+            var mth = obsEl("admin-observability-metrics-token-hint");
+            if (mth) {
+              mth.textContent = d.metrics_token_set
+                ? "Hay un token guardado. Escribe uno nuevo para sustituirlo o usa «Borrar token metrics»."
+                : "Sin token: /metrics queda público.";
+            }
+            var mt = obsEl("admin-observability-metrics-token");
+            if (mt) mt.value = "";
+          })
+          .catch(function (e) {
+            if (err) {
+              err.textContent = e.message || String(e);
+              err.hidden = false;
+            }
+          });
+      }
+      function setAppSaveStatus(msg, visible) {
+        var st = obsEl("app-settings-save-status");
+        if (!st) return;
+        if (!visible || !msg) {
+          st.hidden = true;
+          st.textContent = "";
+          return;
+        }
+        st.textContent = msg;
+        st.hidden = false;
+      }
+      function saveAppSettings() {
+        var err = obsEl("settings-app-error");
+        var btn = obsEl("app-settings-save");
+        if (err) err.hidden = true;
+        setAppSaveStatus("", false);
+        if (window.__SOFIA_APP_SAVE_STATUS_TIMER__) {
+          clearTimeout(window.__SOFIA_APP_SAVE_STATUS_TIMER__);
+          window.__SOFIA_APP_SAVE_STATUS_TIMER__ = null;
+        }
+        var ttl = obsEl("app-session-ttl");
+        var hours = ttl ? parseInt(ttl.value, 10) : 24;
+        hours = Math.max(1, Math.min(hours || 24, 720));
+        var secure = obsEl("app-cookie-secure");
+        var vb = obsEl("app-vector-backend");
+        var backend = vb ? String(vb.value || "chroma") : "chroma";
+        var cd = obsEl("app-chroma-dir");
+        var chromaDir = cd ? String(cd.value || "./data/chroma") : "./data/chroma";
+        var qu = obsEl("app-qdrant-url");
+        var qdrantUrl = qu ? String(qu.value || "http://localhost:6333") : "http://localhost:6333";
+        var dn = obsEl("app-display-name");
+        var rawName = dn ? String(dn.value || "").trim() : "";
+        var displayName = rawName === "" ? "SofIA" : rawName.slice(0, 128);
+        var mcu = obsEl("app-max-concurrent-upstream");
+        var maxUpstream = mcu ? parseInt(mcu.value, 10) : 200;
+        if (!Number.isFinite(maxUpstream)) maxUpstream = 200;
+        maxUpstream = Math.max(1, Math.min(maxUpstream, 10000));
+        var logSel = obsEl("app-log-level");
+        var logLevel = logSel && String(logSel.value || "INFO").toUpperCase() === "DEBUG" ? "DEBUG" : "INFO";
+        var prevLabel = btn ? btn.textContent : "";
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "Saving…";
+        }
+        fetch(obsApiBase() + "/api/v1/app-settings", {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            app_display_name: displayName,
+            auth_session_ttl_hours: hours,
+            auth_cookie_secure: !!secure?.checked,
+            vector_store_backend: backend,
+            chroma_persist_dir: chromaDir,
+            qdrant_url: qdrantUrl,
+            max_concurrent_upstream: maxUpstream,
+            application_log_level: logLevel,
+          }),
+        })
+          .then(function (r) {
+            if (r.ok) return null;
+            return r
+              .json()
+              .catch(function () {
+                return {};
+              })
+              .then(function (j) {
+                var d = j && j.detail;
+                var msg =
+                  typeof d === "string"
+                    ? d
+                    : Array.isArray(d) && d[0] && d[0].msg
+                      ? d[0].msg
+                      : "HTTP " + r.status;
+                throw new Error(msg);
+              });
+          })
+          .then(function () {
+            setAppSaveStatus("Settings saved.", true);
+            window.__SOFIA_APP_SAVE_STATUS_TIMER__ = setTimeout(function () {
+              setAppSaveStatus("", false);
+              window.__SOFIA_APP_SAVE_STATUS_TIMER__ = null;
+            }, 5000);
+          })
+          .catch(function (e) {
+            if (err) {
+              err.textContent = e.message || String(e);
+              err.hidden = false;
+            }
+          })
+          .finally(function () {
+            if (btn) {
+              btn.disabled = false;
+              btn.textContent = prevLabel || "Save";
+            }
+          });
+      }
+
+      function setAlertsStatus(id, msg, isErr) {
+        var el = obsEl(id);
+        if (!el) return;
+        if (!msg) {
+          el.hidden = true;
+          el.textContent = "";
+          el.className = "text-xs m-0";
+          return;
+        }
+        el.hidden = false;
+        el.textContent = msg;
+        el.className = "text-xs m-0 " + (isErr ? "text-red-600" : "text-emerald-300");
+      }
+
+      function parseCsvEmails(v) {
+        var s = String(v || "").trim();
+        if (!s) return [];
+        return s
+          .split(",")
+          .map(function (x) {
+            return String(x || "").trim();
+          })
+          .filter(Boolean);
+      }
+
+      function loadAlertsSettingsFromAppSettings(d) {
+        var p = obsEl("alerts-email-provider");
+        if (p) p.value = String(d.email_provider || "disabled");
+        var fn = obsEl("alerts-email-from-name");
+        if (fn) fn.value = d.email_from_name != null ? String(d.email_from_name) : "";
+        var fe = obsEl("alerts-email-from-email");
+        if (fe) fe.value = d.email_from_email != null ? String(d.email_from_email) : "";
+        var sh = obsEl("alerts-smtp-host");
+        if (sh) sh.value = d.smtp_host != null ? String(d.smtp_host) : "";
+        var sp = obsEl("alerts-smtp-port");
+        if (sp) sp.value = d.smtp_port != null ? String(d.smtp_port) : "";
+        var su = obsEl("alerts-smtp-user");
+        if (su) su.value = d.smtp_username != null ? String(d.smtp_username) : "";
+        var stls = obsEl("alerts-smtp-tls");
+        if (stls) stls.checked = d.smtp_use_tls !== false;
+        var pw = obsEl("alerts-smtp-password");
+        if (pw) pw.value = "";
+        var pwh = obsEl("alerts-smtp-password-hint");
+        if (pwh) pwh.textContent = d.smtp_password_set ? "Password is set." : "No password stored.";
+        var sg = obsEl("alerts-sendgrid-key");
+        if (sg) sg.value = "";
+        var sgh = obsEl("alerts-sendgrid-key-hint");
+        if (sgh) sgh.textContent = d.sendgrid_api_key_set ? "API key is set." : "No API key stored.";
+        var rs = obsEl("alerts-resend-key");
+        if (rs) rs.value = "";
+        var rsh = obsEl("alerts-resend-key-hint");
+        if (rsh) rsh.textContent = d.resend_api_key_set ? "API key is set." : "No API key stored.";
+      }
+
+      function saveAlertsDelivery() {
+        var err = obsEl("settings-alerts-error");
+        if (err) err.hidden = true;
+        setAlertsStatus("alerts-email-status", "", false);
+        var provider = obsEl("alerts-email-provider");
+        var body = {
+          email_provider: provider ? String(provider.value || "disabled") : "disabled",
+          email_from_name: (function () {
+            var v = obsEl("alerts-email-from-name");
+            var s = v ? String(v.value || "").trim() : "";
+            return s === "" ? null : s.slice(0, 128);
+          })(),
+          email_from_email: (function () {
+            var v = obsEl("alerts-email-from-email");
+            var s = v ? String(v.value || "").trim() : "";
+            return s === "" ? null : s.slice(0, 256);
+          })(),
+          smtp_host: (function () {
+            var v = obsEl("alerts-smtp-host");
+            var s = v ? String(v.value || "").trim() : "";
+            return s === "" ? null : s.slice(0, 255);
+          })(),
+          smtp_port: (function () {
+            var v = obsEl("alerts-smtp-port");
+            var n = v ? parseInt(String(v.value || ""), 10) : NaN;
+            return Number.isFinite(n) ? n : null;
+          })(),
+          smtp_username: (function () {
+            var v = obsEl("alerts-smtp-user");
+            var s = v ? String(v.value || "").trim() : "";
+            return s === "" ? null : s.slice(0, 255);
+          })(),
+          smtp_use_tls: !!(obsEl("alerts-smtp-tls") && obsEl("alerts-smtp-tls").checked),
+        };
+        var pw = obsEl("alerts-smtp-password");
+        if (pw && String(pw.value || "").trim()) body.smtp_password = String(pw.value || "").trim().slice(0, 512);
+        var sg = obsEl("alerts-sendgrid-key");
+        if (sg && String(sg.value || "").trim()) body.sendgrid_api_key = String(sg.value || "").trim().slice(0, 512);
+        var rs = obsEl("alerts-resend-key");
+        if (rs && String(rs.value || "").trim()) body.resend_api_key = String(rs.value || "").trim().slice(0, 512);
+        fetch(obsApiBase() + "/api/v1/app-settings", {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+          .then(function (r) {
+            if (r.ok) return r.json();
+            return r.json().then(function (j) {
+              throw new Error((j && j.detail) || "HTTP " + r.status);
+            });
+          })
+          .then(function (d) {
+            loadAlertsSettingsFromAppSettings(d);
+            setAlertsStatus("alerts-email-status", "Delivery saved.", false);
+            setTimeout(function () {
+              setAlertsStatus("alerts-email-status", "", false);
+            }, 5000);
+          })
+          .catch(function (e) {
+            if (err) {
+              err.textContent = e.message || String(e);
+              err.hidden = false;
+            }
+            setAlertsStatus("alerts-email-status", e.message || String(e), true);
+          });
+      }
+
+      function testAlertsEmail() {
+        var err = obsEl("settings-alerts-error");
+        if (err) err.hidden = true;
+        setAlertsStatus("alerts-email-status", "", false);
+        var toEl = obsEl("alerts-test-to");
+        var to = toEl ? String(toEl.value || "").trim() : "";
+        if (!to) {
+          setAlertsStatus("alerts-email-status", "Enter a test recipient email.", true);
+          return;
+        }
+        fetch(obsApiBase() + "/api/v1/alerts/test-email", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ to_email: to }),
+        })
+          .then(function (r) {
+            return r.json().catch(function () {
+              return {};
+            });
+          })
+          .then(function (d) {
+            if (d && d.success) {
+              setAlertsStatus("alerts-email-status", "Test email sent.", false);
+            } else {
+              setAlertsStatus("alerts-email-status", (d && d.error) || "Failed", true);
+            }
+          })
+          .catch(function (e) {
+            setAlertsStatus("alerts-email-status", e.message || String(e), true);
+          });
+      }
+
+      function renderAlertsRules(items) {
+        var tb = obsEl("alerts-rules-tbody");
+        if (!tb) return;
+        tb.replaceChildren();
+        (items || []).forEach(function (it) {
+          var tr = document.createElement("tr");
+          tr.className = "border-t border-gm-border";
+          var st = it.state;
+          var muted = st && st.mute_until ? "yes" : "no";
+          var state = st ? String(st.state || "") : "—";
+          tr.innerHTML =
+            '<td class="py-2 pr-4">' +
+            String(it.rule.name || "") +
+            "</td>" +
+            '<td class="py-2 pr-4 font-mono text-xs">' +
+            String(it.rule.type || "") +
+            "</td>" +
+            '<td class="py-2 pr-4">' +
+            String(it.rule.severity || "") +
+            "</td>" +
+            '<td class="py-2 pr-4">' +
+            state +
+            (st && st.last_error ? ' <span class="text-red-600">(err)</span>' : "") +
+            "</td>" +
+            '<td class="py-2 pr-4">' +
+            muted +
+            "</td>" +
+            '<td class="py-2 pr-4">' +
+            '<button class="btn-secondary btn-xs" data-action="mute" data-id="' +
+            it.rule.id +
+            '">Mute 1h</button> ' +
+            '<button class="btn-secondary btn-xs" data-action="edit" data-id="' +
+            it.rule.id +
+            '">Edit</button> ' +
+            '<button class="btn-secondary btn-xs" data-action="del" data-id="' +
+            it.rule.id +
+            '">Delete</button>' +
+            "</td>";
+          tb.appendChild(tr);
+        });
+      }
+
+      function refreshAlertsRules() {
+        setAlertsStatus("alerts-rules-status", "Loading…", false);
+        fetch(obsApiBase() + "/api/v1/alerts", { credentials: "include" })
+          .then(function (r) {
+            if (r.ok) return r.json();
+            return r.json().then(function (j) {
+              throw new Error((j && j.detail) || "HTTP " + r.status);
+            });
+          })
+          .then(function (d) {
+            renderAlertsRules(d && d.items ? d.items : []);
+            setAlertsStatus("alerts-rules-status", "Loaded.", false);
+            setTimeout(function () {
+              setAlertsStatus("alerts-rules-status", "", false);
+            }, 2500);
+          })
+          .catch(function (e) {
+            setAlertsStatus("alerts-rules-status", e.message || String(e), true);
+          });
+      }
+
+      function openAlertsRuleDialog(mode, existing) {
+        var dlg = obsEl("alerts-rule-dialog");
+        if (!dlg || !dlg.showModal) return;
+        var title = obsEl("alerts-rule-dialog-title");
+        if (title) title.textContent = mode === "edit" ? "Edit rule" : "Create rule";
+        var r = existing || { rule: { config: {} } };
+        var idEl = obsEl("alerts-rule-name");
+        if (idEl) idEl.value = mode === "edit" ? String(r.rule.name || "") : "";
+        var t = obsEl("alerts-rule-type");
+        if (t) t.value = mode === "edit" ? String(r.rule.type || "db_size_gb") : "db_size_gb";
+        var s = obsEl("alerts-rule-sev");
+        if (s) s.value = mode === "edit" ? String(r.rule.severity || "warning") : "warning";
+        var sch = obsEl("alerts-rule-schedule");
+        if (sch) sch.value = String(mode === "edit" ? r.rule.schedule_seconds || 60 : 60);
+        var fr = obsEl("alerts-rule-for");
+        if (fr) fr.value = String(mode === "edit" ? r.rule.for_seconds || 0 : 0);
+        var cd = obsEl("alerts-rule-cooldown");
+        if (cd) cd.value = String(mode === "edit" ? r.rule.cooldown_seconds || 3600 : 3600);
+        var to = obsEl("alerts-rule-to");
+        if (to) to.value = (mode === "edit" && r.rule.to_emails ? r.rule.to_emails.join(",") : "");
+        var cc = obsEl("alerts-rule-cc");
+        if (cc) cc.value = (mode === "edit" && r.rule.cc_emails ? r.rule.cc_emails.join(",") : "");
+        var cfg = obsEl("alerts-rule-config");
+        if (cfg) cfg.value = JSON.stringify(mode === "edit" ? r.rule.config || {} : {}, null, 2);
+        var en = obsEl("alerts-rule-enabled");
+        if (en) en.checked = mode === "edit" ? !!r.rule.enabled : true;
+        dlg.dataset.mode = mode;
+        dlg.dataset.ruleId = mode === "edit" ? String(r.rule.id) : "";
+        dlg.showModal();
+      }
+
+      function closeAlertsRuleDialog() {
+        var dlg = obsEl("alerts-rule-dialog");
+        if (dlg && dlg.close) dlg.close();
+        setAlertsStatus("alerts-rule-save-status", "", false);
+      }
+
+      function saveAlertsRule() {
+        var dlg = obsEl("alerts-rule-dialog");
+        var mode = dlg && dlg.dataset ? dlg.dataset.mode : "create";
+        var ruleId = dlg && dlg.dataset ? String(dlg.dataset.ruleId || "") : "";
+        var name = obsEl("alerts-rule-name");
+        var type = obsEl("alerts-rule-type");
+        var sev = obsEl("alerts-rule-sev");
+        var sch = obsEl("alerts-rule-schedule");
+        var fr = obsEl("alerts-rule-for");
+        var cd = obsEl("alerts-rule-cooldown");
+        var to = obsEl("alerts-rule-to");
+        var cc = obsEl("alerts-rule-cc");
+        var cfg = obsEl("alerts-rule-config");
+        var en = obsEl("alerts-rule-enabled");
+        var configObj = {};
+        try {
+          configObj = cfg && String(cfg.value || "").trim() ? JSON.parse(String(cfg.value || "")) : {};
+        } catch (e) {
+          setAlertsStatus("alerts-rule-save-status", "Invalid JSON config.", true);
+          return;
+        }
+        var body = {
+          name: name ? String(name.value || "").trim() : "Alert",
+          enabled: !!(en && en.checked),
+          severity: sev ? String(sev.value || "warning") : "warning",
+          type: type ? String(type.value || "db_size_gb") : "db_size_gb",
+          config: configObj,
+          schedule_seconds: sch ? parseInt(String(sch.value || "60"), 10) : 60,
+          for_seconds: fr ? parseInt(String(fr.value || "0"), 10) : 0,
+          cooldown_seconds: cd ? parseInt(String(cd.value || "3600"), 10) : 3600,
+          to_emails: parseCsvEmails(to ? to.value : ""),
+          cc_emails: parseCsvEmails(cc ? cc.value : ""),
+        };
+        var url = obsApiBase() + "/api/v1/alerts" + (mode === "edit" ? "/" + ruleId : "");
+        fetch(url, {
+          method: mode === "edit" ? "PATCH" : "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+          .then(function (r) {
+            if (r.ok) return r.json();
+            return r.json().then(function (j) {
+              throw new Error((j && j.detail) || "HTTP " + r.status);
+            });
+          })
+          .then(function () {
+            setAlertsStatus("alerts-rule-save-status", "Saved.", false);
+            refreshAlertsRules();
+            setTimeout(function () {
+              closeAlertsRuleDialog();
+            }, 500);
+          })
+          .catch(function (e) {
+            setAlertsStatus("alerts-rule-save-status", e.message || String(e), true);
+          });
+      }
+
+      function attachAlertsSettings() {
+        var acc = obsEl("settings-alerts-accordion");
+        if (!acc || acc.dataset.sofiaAlertsBound) return;
+        acc.dataset.sofiaAlertsBound = "1";
+        acc.addEventListener("toggle", function () {
+          if (!acc.open) return;
+          // Load app-settings and rules on open
+          fetch(obsApiBase() + "/api/v1/app-settings", { credentials: "include" })
+            .then(function (r) {
+              if (r.ok) return r.json();
+              throw new Error("HTTP " + r.status);
+            })
+            .then(function (d) {
+              loadAlertsSettingsFromAppSettings(d || {});
+            })
+            .catch(function () {});
+          refreshAlertsRules();
+        });
+
+        var btnSave = obsEl("alerts-email-save");
+        if (btnSave) btnSave.addEventListener("click", saveAlertsDelivery);
+        var btnTest = obsEl("alerts-test-email");
+        if (btnTest) btnTest.addEventListener("click", testAlertsEmail);
+        var btnRef = obsEl("alerts-rules-refresh");
+        if (btnRef) btnRef.addEventListener("click", refreshAlertsRules);
+        var btnCreate = obsEl("alerts-rule-create");
+        if (btnCreate)
+          btnCreate.addEventListener("click", function () {
+            openAlertsRuleDialog("create", null);
+          });
+        var dlgClose = obsEl("alerts-rule-dialog-close");
+        if (dlgClose) dlgClose.addEventListener("click", closeAlertsRuleDialog);
+        var dlgCancel = obsEl("alerts-rule-cancel");
+        if (dlgCancel) dlgCancel.addEventListener("click", closeAlertsRuleDialog);
+        var dlgSave = obsEl("alerts-rule-save");
+        if (dlgSave) dlgSave.addEventListener("click", saveAlertsRule);
+
+        var tb = obsEl("alerts-rules-tbody");
+        if (tb)
+          tb.addEventListener("click", function (ev) {
+            var t = ev && ev.target;
+            if (!t || !t.getAttribute) return;
+            var action = t.getAttribute("data-action");
+            var id = t.getAttribute("data-id");
+            if (!action || !id) return;
+            if (action === "mute") {
+              fetch(obsApiBase() + "/api/v1/alerts/" + id + "/mute", {
+                method: "POST",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ mute_seconds: 3600 }),
+              })
+                .then(function () {
+                  refreshAlertsRules();
+                })
+                .catch(function () {});
+            } else if (action === "del") {
+              fetch(obsApiBase() + "/api/v1/alerts/" + id, {
+                method: "DELETE",
+                credentials: "include",
+              })
+                .then(function () {
+                  refreshAlertsRules();
+                })
+                .catch(function () {});
+            } else if (action === "edit") {
+              fetch(obsApiBase() + "/api/v1/alerts", { credentials: "include" })
+                .then(function (r) {
+                  if (r.ok) return r.json();
+                  throw new Error("HTTP " + r.status);
+                })
+                .then(function (d) {
+                  var items = (d && d.items) || [];
+                  var found = null;
+                  for (var i = 0; i < items.length; i++) {
+                    if (String(items[i].rule.id) === String(id)) {
+                      found = items[i];
+                      break;
+                    }
+                  }
+                  if (found) openAlertsRuleDialog("edit", found);
+                })
+                .catch(function () {});
+            }
+          });
+      }
+      function setBrandAvatarStatus(msg, isError) {
+        var st = obsEl("app-brand-avatar-status");
+        if (!st) return;
+        if (!msg) {
+          st.hidden = true;
+          st.textContent = "";
+          return;
+        }
+        st.textContent = msg;
+        st.hidden = false;
+        st.className =
+          "text-xs m-0 mt-3 max-w-2xl leading-relaxed " +
+          (isError ? "text-red-400" : "text-gm-steel");
+      }
+      function uploadBrandAvatar() {
+        var err = obsEl("settings-app-error");
+        if (err) err.hidden = true;
+        setBrandAvatarStatus("", false);
+        var input = obsEl("app-brand-avatar-file");
+        var file = input && input.files && input.files[0];
+        if (!file) {
+          setBrandAvatarStatus("Choose an image file first.", true);
+          return;
+        }
+        var fd = new FormData();
+        fd.append("file", file);
+        fetch(obsApiBase() + "/api/v1/app-settings/branding/avatar", {
+          method: "POST",
+          credentials: "include",
+          body: fd,
+        })
+          .then(function (r) {
+            if (r.status === 401) throw new Error("Not authenticated");
+            if (r.status === 413) throw new Error("File too large (max 2 MB)");
+            if (!r.ok)
+              return r.json().then(function (j) {
+                throw new Error((j && j.detail) || "HTTP " + r.status);
+              });
+            return r.json();
+          })
+          .then(function (d) {
+            var prev = obsEl("app-brand-avatar-preview");
+            if (prev && d && d.avatar_url) {
+              prev.src = obsApiBase() + d.avatar_url + "?t=" + Date.now();
+              prev.hidden = false;
+            }
+            var persist = "";
+            if (d && d.avatar_storage === "s3") {
+              persist =
+                " Stored in object storage (S3/MinIO, avatars purpose).";
+            } else if (d && d.avatar_storage === "database") {
+              persist =
+                " Stored in the application database (BLOB).";
+            } else if (d && d.avatar_storage === "filesystem") {
+              persist = " Stored on local disk (legacy).";
+            }
+            setBrandAvatarStatus("Avatar updated." + persist, false);
+            if (input) input.value = "";
+          })
+          .catch(function (e) {
+            setBrandAvatarStatus(e.message || String(e), true);
+            if (err) {
+              err.textContent = e.message || String(e);
+              err.hidden = false;
+            }
+          });
+      }
+      function removeBrandAvatar() {
+        var err = obsEl("settings-app-error");
+        if (err) err.hidden = true;
+        setBrandAvatarStatus("", false);
+        fetch(obsApiBase() + "/api/v1/app-settings/branding/avatar", {
+          method: "DELETE",
+          credentials: "include",
+        })
+          .then(function (r) {
+            if (r.status === 401) throw new Error("Not authenticated");
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.json();
+          })
+          .then(function () {
+            var prev = obsEl("app-brand-avatar-preview");
+            if (prev) {
+              prev.removeAttribute("src");
+              prev.hidden = true;
+            }
+            setBrandAvatarStatus("Avatar removed.", false);
+          })
+          .catch(function (e) {
+            setBrandAvatarStatus(e.message || String(e), true);
+            if (err) {
+              err.textContent = e.message || String(e);
+              err.hidden = false;
+            }
+          });
+      }
+      function setObsSaveStatus(msg, visible) {
+        var st = obsEl("admin-observability-langfuse-save-status");
+        if (!st) return;
+        if (!visible || !msg) {
+          st.hidden = true;
+          st.textContent = "";
+          return;
+        }
+        st.textContent = msg;
+        st.hidden = false;
+      }
+      function saveObservabilitySettings() {
+        var err = obsEl("admin-observability-error");
+        var btn = obsEl("admin-observability-langfuse-save");
+        if (err) err.hidden = true;
+        setObsSaveStatus("", false);
+        var prevLabel = btn ? btn.textContent : "";
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "Guardando…";
+        }
+        var hostEl = obsEl("admin-observability-langfuse-host");
+        var hostRaw = hostEl ? String(hostEl.value || "").trim() : "";
+        var displayHost = hostRaw || "http://localhost:3000";
+        var lfOn = !!(obsEl("admin-observability-langfuse-enabled") && obsEl("admin-observability-langfuse-enabled").checked);
+        var lsOn = !!(obsEl("admin-observability-langsmith-enabled") && obsEl("admin-observability-langsmith-enabled").checked);
+        if (lfOn && lsOn) {
+          lsOn = false;
+          var lsCb = obsEl("admin-observability-langsmith-enabled");
+          if (lsCb) lsCb.checked = false;
+        }
+        if (lfOn) lsOn = false;
+        if (lsOn) lfOn = false;
+        var body = {
+          langfuse_enabled: lfOn,
+          langsmith_enabled: lsOn,
+          langfuse_host: displayHost.slice(0, 512),
+          langfuse_public_key: (function () {
+            var v = obsEl("admin-observability-langfuse-public-key");
+            var s = v ? String(v.value || "").trim() : "";
+            return s === "" ? null : s.slice(0, 512);
+          })(),
+        };
+        var lsUrlEl = obsEl("admin-observability-langsmith-api-url");
+        var lsUrlRaw = lsUrlEl ? String(lsUrlEl.value || "").trim() : "";
+        body.langsmith_api_url = (lsUrlRaw || "https://api.smith.langchain.com").slice(0, 512);
+        var lsProjEl = obsEl("admin-observability-langsmith-project");
+        var lsProj = lsProjEl ? String(lsProjEl.value || "").trim() : "";
+        body.langsmith_project = (lsProj || "default").slice(0, 256);
+        var lsWsEl = obsEl("admin-observability-langsmith-workspace");
+        var lsWs = lsWsEl ? String(lsWsEl.value || "").trim() : "";
+        body.langsmith_workspace_id = lsWs === "" ? null : lsWs.slice(0, 128);
+        var secEl = obsEl("admin-observability-langfuse-secret");
+        if (secEl && String(secEl.value || "").trim()) {
+          body.langfuse_secret_key = String(secEl.value || "").trim().slice(0, 512);
+        }
+        var lsKeyEl = obsEl("admin-observability-langsmith-api-key");
+        if (lsKeyEl && String(lsKeyEl.value || "").trim()) {
+          body.langsmith_api_key = String(lsKeyEl.value || "").trim().slice(0, 512);
+        }
+        var mtEl = obsEl("admin-observability-metrics-token");
+        if (mtEl && String(mtEl.value || "").trim()) {
+          body.metrics_token = String(mtEl.value || "").trim().slice(0, 256);
+        }
+        fetch(obsApiBase() + "/api/v1/app-settings", {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+          .then(function (r) {
+            if (r.ok) return r.json();
+            return r
+              .json()
+              .catch(function () {
+                return {};
+              })
+              .then(function (j) {
+                var d = j && j.detail;
+                var msg =
+                  typeof d === "string"
+                    ? d
+                    : Array.isArray(d) && d[0] && d[0].msg
+                      ? d[0].msg
+                      : "HTTP " + r.status;
+                throw new Error(msg);
+              });
+          })
+          .then(function (d) {
+            window.__SOFIA_LANGFUSE_SECRET_SET__ = !!(d && d.langfuse_secret_key_set);
+            var ohint = obsEl("admin-observability-langfuse-secret-hint");
+            if (ohint) {
+              ohint.textContent = d.langfuse_secret_key_set
+                ? "Hay una secret guardada. Escribe una nueva para sustituirla, o usa «Borrar secret guardado»."
+                : "Opcional hasta que guardes una secret.";
+            }
+            var osec = obsEl("admin-observability-langfuse-secret");
+            if (osec) osec.value = "";
+            window.__SOFIA_LANGSMITH_KEY_SET__ = !!(d && d.langsmith_api_key_set);
+            var lsh = obsEl("admin-observability-langsmith-key-hint");
+            if (lsh) {
+              lsh.textContent = d.langsmith_api_key_set
+                ? "Hay una API key guardada. Escribe una nueva para sustituirla o usa «Borrar API key LangSmith»."
+                : "Guarda una API key para activar el envío a LangSmith.";
+            }
+            var lskey = obsEl("admin-observability-langsmith-api-key");
+            if (lskey) lskey.value = "";
+            var lfen = obsEl("admin-observability-langfuse-enabled");
+            if (lfen) lfen.checked = !!d.langfuse_enabled;
+            var lsen = obsEl("admin-observability-langsmith-enabled");
+            if (lsen) lsen.checked = !!d.langsmith_enabled;
+            window.__SOFIA_METRICS_TOKEN_SET__ = !!(d && d.metrics_token_set);
+            var mth = obsEl("admin-observability-metrics-token-hint");
+            if (mth) {
+              mth.textContent = d.metrics_token_set
+                ? "Hay un token guardado. Escribe uno nuevo para sustituirlo o usa «Borrar token metrics»."
+                : "Sin token: /metrics queda público.";
+            }
+            var mt = obsEl("admin-observability-metrics-token");
+            if (mt) mt.value = "";
+            setObsSaveStatus("Observabilidad guardada.", true);
+            setTimeout(function () {
+              setObsSaveStatus("", false);
+            }, 5000);
+          })
+          .catch(function (e) {
+            if (err) {
+              err.textContent = e.message || String(e);
+              err.hidden = false;
+            }
+          })
+          .finally(function () {
+            if (btn) {
+              btn.disabled = false;
+              btn.textContent = prevLabel || "Guardar observabilidad";
+            }
+          });
+      }
+      function setObsTestStatus(msg, isError) {
+        var st = obsEl("admin-observability-langfuse-test-status");
+        if (!st) return;
+        if (!msg) {
+          st.hidden = true;
+          st.textContent = "";
+          st.className = "text-xs m-0";
+          return;
+        }
+        st.textContent = msg;
+        st.hidden = false;
+        st.className = isError
+          ? "text-xs m-0 text-red-400"
+          : "text-xs m-0 text-emerald-400";
+      }
+      function testLangfuseConnection() {
+        var err = obsEl("admin-observability-error");
+        var btn = obsEl("admin-observability-langfuse-test-connection");
+        if (err) err.hidden = true;
+        setObsTestStatus("", false);
+        var prevLabel = btn ? btn.textContent : "";
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "Probando…";
+        }
+        var hostEl = obsEl("admin-observability-langfuse-host");
+        var hostRaw = hostEl ? String(hostEl.value || "").trim() : "";
+        var displayHost = hostRaw || "http://localhost:3000";
+        var body = {
+          langfuse_host: displayHost.slice(0, 512),
+        };
+        var opk = obsEl("admin-observability-langfuse-public-key");
+        var pk = opk ? String(opk.value || "").trim() : "";
+        if (pk) body.langfuse_public_key = pk.slice(0, 512);
+        var secEl = obsEl("admin-observability-langfuse-secret");
+        if (secEl && String(secEl.value || "").trim()) {
+          body.langfuse_secret_key = String(secEl.value || "").trim().slice(0, 512);
+        }
+        fetch(obsApiBase() + "/api/v1/app-settings/test-langfuse", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+          .then(function (r) {
+            return r.json().then(function (j) {
+              if (r.ok) return j;
+              var d = j && j.detail;
+              var msg =
+                typeof d === "string"
+                  ? d
+                  : Array.isArray(d) && d[0] && d[0].msg
+                    ? d[0].msg
+                    : "HTTP " + r.status;
+              throw new Error(msg);
+            });
+          })
+          .then(function (d) {
+            if (d && d.success) {
+              setObsTestStatus("Conexión correcta: Langfuse respondió a la API pública.", false);
+            } else {
+              setObsTestStatus((d && d.error) || "Error desconocido", true);
+            }
+          })
+          .catch(function (e) {
+            setObsTestStatus(e.message || String(e), true);
+          })
+          .finally(function () {
+            if (btn) {
+              btn.disabled = false;
+              btn.textContent = prevLabel || "Probar Langfuse";
+            }
+          });
+      }
+      function setObsSmithTestStatus(msg, isError) {
+        var st = obsEl("admin-observability-langsmith-test-status");
+        if (!st) return;
+        if (!msg) {
+          st.hidden = true;
+          st.textContent = "";
+          st.className = "text-xs m-0";
+          return;
+        }
+        st.textContent = msg;
+        st.hidden = false;
+        st.className = isError
+          ? "text-xs m-0 text-red-400"
+          : "text-xs m-0 text-emerald-400";
+      }
+      function testLangSmithConnection() {
+        var err = obsEl("admin-observability-error");
+        var btn = obsEl("admin-observability-langsmith-test-connection");
+        if (err) err.hidden = true;
+        setObsSmithTestStatus("", false);
+        var prevLabel = btn ? btn.textContent : "";
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "Probando…";
+        }
+        var body = {};
+        var lsUrlEl = obsEl("admin-observability-langsmith-api-url");
+        var u = lsUrlEl ? String(lsUrlEl.value || "").trim() : "";
+        if (u) body.langsmith_api_url = u.slice(0, 512);
+        var lsKeyEl = obsEl("admin-observability-langsmith-api-key");
+        if (lsKeyEl && String(lsKeyEl.value || "").trim()) {
+          body.langsmith_api_key = String(lsKeyEl.value || "").trim().slice(0, 512);
+        }
+        var lsWsEl = obsEl("admin-observability-langsmith-workspace");
+        var w = lsWsEl ? String(lsWsEl.value || "").trim() : "";
+        if (w) body.langsmith_workspace_id = w.slice(0, 128);
+        fetch(obsApiBase() + "/api/v1/app-settings/test-langsmith", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+          .then(function (r) {
+            return r.json().then(function (j) {
+              if (r.ok) return j;
+              var d = j && j.detail;
+              var msg =
+                typeof d === "string"
+                  ? d
+                  : Array.isArray(d) && d[0] && d[0].msg
+                    ? d[0].msg
+                    : "HTTP " + r.status;
+              throw new Error(msg);
+            });
+          })
+          .then(function (d) {
+            if (d && d.success) {
+              setObsSmithTestStatus("Conexión correcta con LangSmith (API key válida).", false);
+            } else {
+              setObsSmithTestStatus((d && d.error) || "Error desconocido", true);
+            }
+          })
+          .catch(function (e) {
+            setObsSmithTestStatus(e.message || String(e), true);
+          })
+          .finally(function () {
+            if (btn) {
+              btn.disabled = false;
+              btn.textContent = prevLabel || "Probar LangSmith";
+            }
+          });
+      }
+      function clearLangsmithKey() {
+        var err = obsEl("admin-observability-error");
+        if (err) err.hidden = true;
+        fetch(obsApiBase() + "/api/v1/app-settings", {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ langsmith_api_key: "" }),
+        })
+          .then(function (r) {
+            if (r.ok) return r.json();
+            return r.json().then(function (j) {
+              throw new Error((j && j.detail) || "HTTP " + r.status);
+            });
+          })
+          .then(function (d) {
+            window.__SOFIA_LANGSMITH_KEY_SET__ = !!(d && d.langsmith_api_key_set);
+            var lsh = obsEl("admin-observability-langsmith-key-hint");
+            if (lsh) lsh.textContent = "Guarda una API key para activar el envío a LangSmith.";
+            var lskey = obsEl("admin-observability-langsmith-api-key");
+            if (lskey) lskey.value = "";
+            setObsSaveStatus("API key LangSmith eliminada.", true);
+            setTimeout(function () {
+              setObsSaveStatus("", false);
+            }, 5000);
+          })
+          .catch(function (e) {
+            if (err) {
+              err.textContent = e.message || String(e);
+              err.hidden = false;
+            }
+          });
+      }
+      function clearObservabilitySecret() {
+        var err = obsEl("admin-observability-error");
+        if (err) err.hidden = true;
+        fetch(obsApiBase() + "/api/v1/app-settings", {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ langfuse_secret_key: "" }),
+        })
+          .then(function (r) {
+            if (r.ok) return r.json();
+            return r.json().then(function (j) {
+              throw new Error((j && j.detail) || "HTTP " + r.status);
+            });
+          })
+          .then(function (d) {
+            window.__SOFIA_LANGFUSE_SECRET_SET__ = !!(d && d.langfuse_secret_key_set);
+            var ohint = obsEl("admin-observability-langfuse-secret-hint");
+            if (ohint) ohint.textContent = "Opcional hasta que guardes una secret.";
+            var osec = obsEl("admin-observability-langfuse-secret");
+            if (osec) osec.value = "";
+            setObsSaveStatus("Secret eliminada.", true);
+            setTimeout(function () {
+              setObsSaveStatus("", false);
+            }, 5000);
+          })
+          .catch(function (e) {
+            if (err) {
+              err.textContent = e.message || String(e);
+              err.hidden = false;
+            }
+          });
+      }
+      function clearMetricsToken() {
+        var err = obsEl("admin-observability-error");
+        if (err) err.hidden = true;
+        fetch(obsApiBase() + "/api/v1/app-settings", {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ metrics_token: "" }),
+        })
+          .then(function (r) {
+            if (r.ok) return r.json();
+            return r.json().then(function (j) {
+              throw new Error((j && j.detail) || "HTTP " + r.status);
+            });
+          })
+          .then(function (d) {
+            window.__SOFIA_METRICS_TOKEN_SET__ = !!(d && d.metrics_token_set);
+            var mth = obsEl("admin-observability-metrics-token-hint");
+            if (mth) mth.textContent = "Sin token: /metrics queda público.";
+            var mt = obsEl("admin-observability-metrics-token");
+            if (mt) mt.value = "";
+            setObsSaveStatus("Token metrics eliminado.", true);
+            setTimeout(function () {
+              setObsSaveStatus("", false);
+            }, 5000);
+          })
+          .catch(function (e) {
+            if (err) {
+              err.textContent = e.message || String(e);
+              err.hidden = false;
+            }
+          });
+      }
+      function attachAppSettings() {
+        var acc = obsEl("settings-app-accordion");
+        if (!acc || acc.dataset.sofiaAppBound) return;
+        acc.dataset.sofiaAppBound = "1";
+        acc.addEventListener("toggle", function () {
+          if (acc.open) fetchAppSettings();
+        });
+        var btn = obsEl("app-settings-save");
+        if (btn) btn.addEventListener("click", saveAppSettings);
+        var up = obsEl("app-brand-avatar-upload");
+        if (up) up.addEventListener("click", uploadBrandAvatar);
+        var rm = obsEl("app-brand-avatar-remove");
+        if (rm) rm.addEventListener("click", removeBrandAvatar);
+      }
+      function bindTracingMutualExclusion() {
+        var lf = obsEl("admin-observability-langfuse-enabled");
+        var ls = obsEl("admin-observability-langsmith-enabled");
+        if (lf && !lf.dataset.sofiaTracingExBound) {
+          lf.dataset.sofiaTracingExBound = "1";
+          lf.addEventListener("change", function () {
+            if (lf.checked && ls) ls.checked = false;
+          });
+        }
+        if (ls && !ls.dataset.sofiaTracingExBound) {
+          ls.dataset.sofiaTracingExBound = "1";
+          ls.addEventListener("change", function () {
+            if (ls.checked && lf) lf.checked = false;
+          });
+        }
+      }
+      function attachObservabilitySettings() {
+        var acc = obsEl("admin-observability-accordion");
+        if (!acc || acc.dataset.sofiaObsBound) return;
+        acc.dataset.sofiaObsBound = "1";
+        acc.addEventListener("toggle", function () {
+          if (acc.open) fetchAppSettings();
+        });
+        bindTracingMutualExclusion();
+        var btn = obsEl("admin-observability-langfuse-save");
+        if (btn) btn.addEventListener("click", saveObservabilitySettings);
+        var tst = obsEl("admin-observability-langfuse-test-connection");
+        if (tst) tst.addEventListener("click", testLangfuseConnection);
+        var tss = obsEl("admin-observability-langsmith-test-connection");
+        if (tss) tss.addEventListener("click", testLangSmithConnection);
+        var clr = obsEl("admin-observability-langfuse-clear-secret");
+        if (clr) clr.addEventListener("click", clearObservabilitySecret);
+        var clsk = obsEl("admin-observability-langsmith-clear-key");
+        if (clsk) clsk.addEventListener("click", clearLangsmithKey);
+        var cmt = obsEl("admin-observability-metrics-clear-token");
+        if (cmt) cmt.addEventListener("click", clearMetricsToken);
+      }
+
+      if (!window.__SOFIA_OBS_BOUND__) {
+        window.__SOFIA_OBS_BOUND__ = true;
+        document.addEventListener("astro:page-load", attachObservabilitySettings);
+      }
+      attachObservabilitySettings();
+    })();
+
+  </script>
+</BaseLayout>
