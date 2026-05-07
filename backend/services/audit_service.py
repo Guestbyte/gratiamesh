@@ -75,6 +75,35 @@ def append_audit_event(
     )
     db.add(row)
     db.commit()
+    # Emit to webhooks listening for this event type
+    try:
+        from backend.services.webhook_delivery import enqueue_webhook_delivery
+        from backend.services.webhook_crud import list_webhooks
+
+        webhooks = list_webhooks(db)
+        for wh in webhooks:
+            if wh.enabled:
+                event_types = json.loads(wh.event_types) if wh.event_types else []
+                if event_kind in event_types or "*" in event_types:
+                    enqueue_webhook_delivery(
+                        wh.id,
+                        event_kind,
+                        {
+                            "event_type": event_kind,
+                            "action": action,
+                            "actor_user_id": actor_user_id,
+                            "actor_username": actor_username,
+                            "method": method,
+                            "path": path,
+                            "status_code": status_code,
+                            "resource_type": resource_type,
+                            "resource_id": resource_id,
+                            "detail": detail,
+                            "timestamp": utc_now_naive().isoformat(),
+                        }
+                    )
+    except Exception:
+        pass  # Webhook delivery is best-effort
     # No refresh: en algunos entornos SQLite el refresh tras commit falla si la sesión no ve el PK.
     return row
 

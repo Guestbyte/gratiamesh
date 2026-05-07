@@ -135,6 +135,7 @@ from backend.api.storage_routes import router as storage_router
 from backend.api.vector_endpoint_routes import router as vector_endpoint_router
 from backend.api.litellm_routes import router as litellm_router
 from backend.api.alerts_routes import router as alerts_router
+from backend.api.webhook_routes import router as webhook_router
 from backend.api.knowledge_routes import router as knowledge_router
 from backend.middlewares.rate_limit import limiter
 from sqlalchemy.exc import IntegrityError
@@ -153,6 +154,7 @@ router.include_router(agent_router, tags=["agents"])
 router.include_router(datasource_router, tags=["datasources"])
 router.include_router(data_retriever_router, tags=["data-retrievers"])
 router.include_router(alerts_router, tags=["alerts"])
+router.include_router(webhook_router, prefix="/webhooks", tags=["webhooks"])
 router.include_router(knowledge_router, prefix="/knowledge", tags=["knowledge"])
 
 

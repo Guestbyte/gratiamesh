@@ -44,6 +44,7 @@ from backend.services.litellm_sync_task import run_litellm_sync_loop
 from backend.services.data_retriever_task import run_data_retriever_sync_loop
 from backend.services.seed_auth import seed_default_users
 from backend.services.alerting_engine import run_alerting_engine_loop
+from backend.services.webhook_delivery import run_webhook_delivery_loop
 
 from slowapi.middleware import SlowAPIMiddleware
 
@@ -105,6 +106,7 @@ async def lifespan(app: FastAPI):
     litellm_task = None
     alert_task = None
     data_retriever_task = None
+    webhook_task = None
     lag_task = asyncio.create_task(run_event_loop_lag_loop())
     if not test_mode:
         prune_task = asyncio.create_task(run_audit_prune_loop())
@@ -112,6 +114,7 @@ async def lifespan(app: FastAPI):
         litellm_task = asyncio.create_task(run_litellm_sync_loop())
         alert_task = asyncio.create_task(run_alerting_engine_loop())
         data_retriever_task = asyncio.create_task(run_data_retriever_sync_loop())
+        webhook_task = asyncio.create_task(run_webhook_delivery_loop())
     yield
     lag_task.cancel()
     if prune_task is not None:
@@ -124,6 +127,8 @@ async def lifespan(app: FastAPI):
         alert_task.cancel()
     if data_retriever_task is not None:
         data_retriever_task.cancel()
+    if webhook_task is not None:
+        webhook_task.cancel()
     try:
         await lag_task
     except asyncio.CancelledError:
@@ -151,6 +156,11 @@ async def lifespan(app: FastAPI):
     try:
         if data_retriever_task is not None:
             await data_retriever_task
+    except asyncio.CancelledError:
+        pass
+    try:
+        if webhook_task is not None:
+            await webhook_task
     except asyncio.CancelledError:
         pass
     close_cache()
