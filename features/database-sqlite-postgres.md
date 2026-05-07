@@ -50,4 +50,4 @@ Base `/api/v1/database/`: `topology`, `connections`, `test-connection`, `replica
 
 ## Dependencia
 
-- `psycopg2-binary` para el dialecto `postgresql+psycopg2://`.
+- `psycopg[binary]` (psycopg3) para el dialecto `postgresql+psycopg://`.
