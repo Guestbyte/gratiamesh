@@ -780,16 +780,16 @@ html[data-theme="light"] .alert-error {
 
 /* === DataTable Corporate Styling === */
 .data-table-body tr:nth-child(even) {
-  background-color: color-mix(in srgb, var(--surface) 96%, var(--text-muted));
+  background-color: color-mix(in srgb, var(--surface) 92%, var(--text-muted));
 }
 
 .data-table-body tr:hover {
-  background-color: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  background-color: color-mix(in srgb, var(--accent) 20%, var(--surface));
   transition: background-color var(--duration-fast, 150ms) var(--ease-standard);
 }
 
 .data-table-body tr.selected-row {
-  background-color: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  background-color: color-mix(in srgb, var(--accent) 25%, var(--surface));
 }
 
 .data-table-density-default td {
@@ -802,11 +802,11 @@ html[data-theme="light"] .alert-error {
 
 /* Generic row hover for inline tables in priority pages */
 tr.table-row-hover:hover {
-  background-color: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  background-color: color-mix(in srgb, var(--accent) 20%, var(--surface));
   transition: background-color var(--duration-fast, 150ms) var(--ease-standard);
 }
 tr.table-row-hover:nth-child(even) {
-  background-color: color-mix(in srgb, var(--surface) 96%, var(--text-muted));
+  background-color: color-mix(in srgb, var(--surface) 92%, var(--text-muted));
 }
 
 /* === Accordion Corporate Styling === */
@@ -848,11 +848,11 @@ html[data-theme="light"] .gm-modal-accordion {
 }
 
 .gm-modal-accordion > summary:hover {
-  background-color: color-mix(in srgb, var(--accent) 6%, transparent);
+  background-color: color-mix(in srgb, var(--accent) 15%, transparent);
 }
 
 .gm-modal-accordion[open] {
-  border-left: 3px solid var(--accent);
+  border-left: 4px solid var(--accent);
 }
 
 .gm-modal-accordion .accordion-content {
