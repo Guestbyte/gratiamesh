@@ -149,7 +149,7 @@ import BaseLayout from "@layouts/BaseLayout.astro";
           tbody.innerHTML = items
             .map(
               (s) => `
-            <tr class="hover:bg-gm-teal/10 transition-colors">
+            <tr class="table-row-hover transition-colors">
               <td class="px-4 py-3 text-sm text-gm-ocean" data-label="Name">${escapeHtml(s.name)}</td>
               <td class="px-4 py-3 text-sm" data-label="URL"><code class="rounded bg-gm-ghost px-1.5 py-0.5 text-xs text-gm-ocean">${escapeHtml(s.url)}</code></td>
               <td class="px-4 py-3 text-sm" data-label="Cron"><code class="rounded bg-gm-ghost px-1.5 py-0.5 text-xs text-gm-ocean">${escapeHtml(s.cron)}</code></td>

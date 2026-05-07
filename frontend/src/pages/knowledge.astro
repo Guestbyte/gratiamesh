@@ -810,7 +810,7 @@ import BaseLayout from "@layouts/BaseLayout.astro";
 
       function knowledgeRowHtml(k) {
         const id = k.id;
-        return `<tr class="hover:bg-gm-teal/10 transition-colors" data-knowledge-id="${id}">
+        return `<tr class="table-row-hover transition-colors" data-knowledge-id="${id}">
             <td class="px-2 py-3">
               <input type="checkbox" class="knowledge-row-select" data-select-id="${id}" aria-label="Select ${escapeAttr(k.name)}" ${
                 selectedKnowledgeIds.has(id) ? "checked" : ""

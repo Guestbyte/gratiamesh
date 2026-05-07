@@ -690,7 +690,7 @@ import BaseLayout from "@layouts/BaseLayout.astro";
                 ? '<span class="text-emerald-400 text-xs">On</span>'
                 : '<span class="text-gm-steel text-xs">Off</span>';
               const sid = r.sofia_source_id ? escapeHtml(r.sofia_source_id.slice(0, 8)) + "…" : "—";
-              return `<tr class="hover:bg-gm-teal/10 transition-colors" data-ds-id="${r.id}">
+              return `<tr class="table-row-hover transition-colors" data-ds-id="${r.id}">
                 <td class="px-4 py-3">${en}</td>
                 <td class="px-4 py-3 text-gm-ocean font-medium">${escapeHtml(r.name)}</td>
                 <td class="px-4 py-3 text-gm-ocean text-sm">${escapeHtml(r.type)}</td>

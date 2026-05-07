@@ -178,7 +178,7 @@ import PageShell from "@components/ui/PageShell.astro";
         wrap.hidden = false;
         items.forEach(function (s) {
           var tr = document.createElement("tr");
-          tr.className = "hover:bg-gm-teal/10 transition-colors";
+          tr.className = "table-row-hover transition-colors";
           var en = s.enabled === true;
           var paused = s.paused === true;
           var lastOk = s.last_run_ok;
