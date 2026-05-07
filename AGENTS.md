@@ -35,6 +35,9 @@ Always prefer `make` shortcuts; they encode env vars and ordering gotchas.
   - `make test-load-auth` — endpoints autenticados (`/auth/me`, `/llm/providers`, `/agents`), login único compartido.
   - `make test-load-duration` — modo duración 30s, 100 concurrentes; útil para comparar iteraciones.
   - `make test-load-history` — muestra tabla comparativa de todos los runs (`test-results/load/README.md`).
+  - `make docker-run-chat-load` — arranca imagen con **mock LLM** + rate limit OFF para testear chat.
+  - `make test-load-chat` — test carga **chat completions** (non-stream, mock LLM, no consume tokens).
+  - `make test-load-chat-stream` — test carga **chat completions streaming** (mock LLM).
 - **Build production image:** `make docker-build` — tags `gratiamesh:<VERSION>` + `gratiamesh:latest`.
 
 ## 2. Architecture & Entrypoints
