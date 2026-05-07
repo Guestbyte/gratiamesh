@@ -23,6 +23,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from backend.core.database_bases import Base
 
 if TYPE_CHECKING:
+    from backend.models.data_retriever import DataRetriever
     from backend.models.llm import LLM
     from backend.models.vector_endpoint import VectorEndpoint
 
@@ -83,6 +84,9 @@ class Knowledge(Base):
     )
     documents: Mapped[list[KnowledgeDocument]] = relationship(
         "KnowledgeDocument", back_populates="knowledge", cascade="all, delete-orphan"
+    )
+    data_retrievers: Mapped[list["DataRetriever"]] = relationship(
+        "DataRetriever", back_populates="knowledge", cascade="all, delete-orphan"
     )
 
 

@@ -60,6 +60,9 @@ from backend.services.knowledge_storage import (
     persist_uploaded_bytes,
 )
 from backend.services.knowledge_text import extract_text_from_document
+from backend.services.data_retriever_crud import list_data_retrievers
+from backend.services.data_retriever_sync import run_data_retriever_sync
+from backend.schemas.data_retriever import DataRetrieverResponse, DataRetrieverSyncResponse
 
 router = APIRouter()
 
@@ -436,3 +439,55 @@ async def knowledge_query_endpoint(
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
     return KnowledgeQueryResponse(hits=hits, context_rejections=rej)
+
+
+@router.get("/{knowledge_id}/data-retrievers", response_model=list[DataRetrieverResponse])
+def list_knowledge_data_retrievers_endpoint(
+    knowledge_id: int,
+    db: Session = Depends(get_db),
+):
+    """Lista data retrievers asociados a un knowledge base."""
+    if not get_knowledge_row(db, knowledge_id):
+        raise HTTPException(status_code=404, detail="Knowledge not found")
+    rows = list_data_retrievers(db, knowledge_id=knowledge_id)
+    return [DataRetrieverResponse.model_validate(r) for r in rows]
+
+
+@router.post("/{knowledge_id}/sync-data-retrievers", response_model=DataRetrieverSyncResponse)
+async def sync_knowledge_data_retrievers_endpoint(
+    knowledge_id: int,
+    db: Session = Depends(get_db),
+):
+    """Ejecuta sync de TODOS los data retrievers asociados a un knowledge base."""
+    if not get_knowledge_row(db, knowledge_id):
+        raise HTTPException(status_code=404, detail="Knowledge not found")
+    rows = list_data_retrievers(db, knowledge_id=knowledge_id)
+    if not rows:
+        raise HTTPException(status_code=404, detail="No data retrievers found for this knowledge")
+
+    total_created = 0
+    total_updated = 0
+    total_failed = 0
+    messages: list[str] = []
+
+    for retriever in rows:
+        if not retriever.enabled:
+            continue
+        try:
+            result = await run_data_retriever_sync(db, retriever.id, mode="full")
+            total_created += result.documents_created
+            total_updated += result.documents_updated
+            total_failed += result.documents_failed
+            if result.message:
+                messages.append(f"{retriever.name}: {result.message}")
+        except Exception as exc:
+            total_failed += 1
+            messages.append(f"{retriever.name}: {exc}")
+
+    return DataRetrieverSyncResponse(
+        ok=total_failed == 0,
+        documents_created=total_created,
+        documents_updated=total_updated,
+        documents_failed=total_failed,
+        message="; ".join(messages) if messages else None,
+    )

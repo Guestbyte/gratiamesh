@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from backend.models.datasource import Datasource
 from backend.schemas.datasource import DatasourceCreate, DatasourceUpdate
+from backend.services.audit_service import append_audit_event
 from backend.services.datasource_validation import validate_datasource_config
 
 
@@ -55,6 +56,14 @@ def create_datasource(db: Session, data: DatasourceCreate) -> Datasource:
     db.add(row)
     db.commit()
     db.refresh(row)
+    append_audit_event(
+        db,
+        event_kind="datasource",
+        action="create",
+        resource_type="datasource",
+        resource_id=str(row.id),
+        detail={"name": row.name, "type": row.type},
+    )
     return row
 
 
@@ -80,6 +89,14 @@ def update_datasource(
             setattr(row, k, v)
     db.commit()
     db.refresh(row)
+    append_audit_event(
+        db,
+        event_kind="datasource",
+        action="update",
+        resource_type="datasource",
+        resource_id=str(row.id),
+        detail={"name": row.name, "type": row.type},
+    )
     return row
 
 
@@ -88,6 +105,15 @@ def delete_datasource(db: Session, ds_id: int) -> bool:
     row = get_datasource(db, ds_id)
     if not row:
         return False
+    detail = {"name": row.name, "type": row.type}
     db.delete(row)
     db.commit()
+    append_audit_event(
+        db,
+        event_kind="datasource",
+        action="delete",
+        resource_type="datasource",
+        resource_id=str(ds_id),
+        detail=detail,
+    )
     return True

@@ -119,12 +119,23 @@ def _create_sqlite_engine(url: str):
             Path(path).parent.mkdir(parents=True, exist_ok=True)
     poolclass = StaticPool if ":memory:" in url else None
     connect_args = {"check_same_thread": False} if "sqlite" in url else {}
-    return create_engine(
-        url,
-        connect_args=connect_args,
-        poolclass=poolclass,
-        echo=False,
-    )
+
+    # Para SQLite en archivo, aumentar pool para evitar agotamiento en E2E/dev
+    # donde múltiples workers y requests concurrentes saturan el QueuePool default.
+    connect_kwargs = {
+        "url": url,
+        "connect_args": connect_args,
+        "poolclass": poolclass,
+        "echo": False,
+    }
+    if ":memory:" not in url:
+        connect_kwargs.update(
+            pool_size=20,
+            max_overflow=30,
+            pool_pre_ping=True,
+            pool_recycle=300,
+        )
+    return create_engine(**connect_kwargs)
 
 
 def _ensure_postgres_engine_from_topology() -> None:
@@ -243,6 +254,7 @@ def init_db() -> None:
     _migrate_vector_endpoints_catalog(_sqlite_engine)
     _migrate_knowledge_chat_feedback_table(_sqlite_engine)
     _migrate_daily_token_totals_and_app_budget(_sqlite_engine)
+    _migrate_dataretrievers_table(_sqlite_engine)
 
     _catalog_session_local = sessionmaker(
         autocommit=False, autoflush=False, bind=_sqlite_engine
@@ -303,6 +315,7 @@ def reinit_app_engines() -> None:
         _migrate_vector_endpoints_catalog(_postgres_engine)
         _migrate_knowledge_chat_feedback_table(_postgres_engine)
         _migrate_daily_token_totals_and_app_budget(_postgres_engine)
+        _migrate_dataretrievers_table(_postgres_engine)
     _wire_session_factories()
 
 
@@ -340,6 +353,20 @@ def _migrate_daily_token_totals_and_app_budget(engine) -> None:
     with engine.begin() as conn:
         for s in statements:
             conn.execute(text(s))
+
+
+def _migrate_dataretrievers_table(engine) -> None:
+    """Tabla dataretrievers (ARS: paridad SofIA data retrievers)."""
+    from sqlalchemy import inspect
+
+    insp = inspect(engine)
+    if insp.has_table("dataretrievers"):
+        return
+    import backend.models.data_retriever  # noqa: F401
+
+    from backend.models.data_retriever import DataRetriever
+
+    DataRetriever.__table__.create(bind=engine)
 
 
 def _migrate_knowledge_chat_feedback_table(engine) -> None:
