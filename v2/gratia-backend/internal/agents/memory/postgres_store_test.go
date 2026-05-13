@@ -39,6 +39,7 @@ func TestPostgresMessageStore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}
+	t.Cleanup(func() { _ = queries.DeleteUser(ctx, user.ID) })
 
 	llm, err := queries.CreateLLM(ctx, db.CreateLLMParams{
 		Name:    "mem-llm-" + uniqueSuffix,
@@ -49,6 +50,7 @@ func TestPostgresMessageStore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create llm: %v", err)
 	}
+	t.Cleanup(func() { _ = queries.DeleteLLM(ctx, llm.ID) })
 
 	// Create agent
 	agent, err := queries.CreateAgent(ctx, db.CreateAgentParams{
@@ -64,6 +66,7 @@ func TestPostgresMessageStore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create agent: %v", err)
 	}
+	t.Cleanup(func() { _ = queries.DeleteAgent(ctx, agent.ID) })
 
 	// Create session
 	session, err := queries.CreateChatSession(ctx, db.CreateChatSessionParams{
@@ -74,6 +77,7 @@ func TestPostgresMessageStore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
+	t.Cleanup(func() { _ = queries.DeleteChatSession(ctx, session.ID) })
 
 	store := NewPostgresMessageStore(queries)
 
