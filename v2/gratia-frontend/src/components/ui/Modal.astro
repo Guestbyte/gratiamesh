@@ -122,35 +122,33 @@ const maxW = widthMap[size] || widthMap.md;
 </style>
 
 <script is:inline define:vars={{ modalId: id }}>
-  (function() {
+  (function initModal() {
     const dialog = document.getElementById(modalId);
     if (!dialog) return;
     const closeBtn = dialog.querySelector('[data-modal-close]');
     const closeOverlay = dialog.dataset.closeOverlay === 'true';
 
-    function open() {
+    function gmOpen() {
       if (!dialog.open) dialog.showModal();
-      // focus first focusable
       const focusable = dialog.querySelector('input, textarea, select, button:not([data-modal-close]), [href]');
       if (focusable) focusable.focus();
     }
-    function close() { if (dialog.open) dialog.close(); }
+    function gmClose() { if (dialog.open) dialog.close(); }
 
-    if (closeBtn) closeBtn.addEventListener('click', close);
+    if (closeBtn) closeBtn.addEventListener('click', gmClose);
     if (closeOverlay) {
       dialog.addEventListener('click', (e) => {
         const rect = dialog.querySelector('.gm-modal__panel').getBoundingClientRect();
         if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
-          close();
+          gmClose();
         }
       });
     }
     dialog.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      if (e.key === 'Escape') { e.preventDefault(); gmClose(); }
     });
 
-    // expose helpers globally keyed by id
     if (!window.GMModals) window.GMModals = {};
-    window.GMModals[modalId] = { open, close, el: dialog };
+    window.GMModals[modalId] = { open: gmOpen, close: gmClose, el: dialog };
   })();
 </script>

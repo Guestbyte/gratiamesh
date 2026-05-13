@@ -314,135 +314,127 @@ No LLMs configured. Create the first one.
 </div> </div> </div> </div> <div id="panel-providers" style="display:none;"> <div class="flex justify-between items-center mb-4"> <p class="text-sm text-[var(--text-muted)]">Direct management of providers and keys in Bifrost gateway.</p> <button onclick="loadProviders()" class="btn-secondary btn-sm">&#x21BB; Refresh</button> </div> <div class="card mb-4"> <div class="card-body p-0"> <table class="gm-table"> <thead> <tr> <th class="gm-table__th">Provider</th> <th class="gm-table__th">Kind</th> <th class="gm-table__th">Models / Keys</th> <th class="gm-table__th">Status</th> <th class="gm-table__th" style="text-align:right">Actions</th> </tr> </thead> <tbody id="providers-list"></tbody> </table> </div> </div> <div class="flex gap-2"> <button onclick="GMModals['providerModal'].open()" class="btn-primary">+ Provider</button> <button onclick="GMModals['keyModal'].open()" class="btn-secondary">+ Key</button> </div> </div> <div id="panel-playground" style="display:none;"> <div class="grid grid-cols-1 lg:grid-cols-3 gap-4"> <div class="lg:col-span-1 card"> <div class="card-body"> <h3 class="font-semibold mb-3">Configuration</h3> <div class="space-y-3"> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Model</label> <select id="pg-model" class="input-field w-full text-sm"> <option value="">Select a model...</option> </select> </div> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">System Prompt</label> <textarea id="pg-system" rows="3" class="input-field w-full text-sm" placeholder="You are a helpful assistant..."></textarea> </div> <div class="flex gap-2"> <label class="flex items-center gap-2 text-sm cursor-pointer"> <input type="checkbox" id="pg-stream" class="accent-[var(--accent)]"> Streaming
 </label> </div> <button onclick="pgClear()" class="btn-ghost btn-sm w-full">Clear chat</button> </div> </div> </div> <div class="lg:col-span-2 card flex flex-col" style="min-height: 500px;"> <div class="card-body flex flex-col h-full p-0"> <div class="px-4 py-3 border-b border-[var(--border)] font-medium">Chat Playground</div> <div id="pg-messages" class="flex-1 overflow-y-auto px-4 py-3 space-y-3" style="min-height: 300px;"> <div class="text-center text-[var(--text-muted)] py-8 text-sm">Select a model and type your message.</div> </div> <div class="px-4 py-3 border-t border-[var(--border)]"> <div class="flex gap-2"> <textarea id="pg-input" placeholder="Type your message..." rows="1" class="input-field flex-1 resize-none text-sm" style="min-height: 40px; max-height: 120px;"></textarea> <button onclick="pgSend()" class="btn-primary" id="pg-send-btn">&#x27A4;</button> </div> </div> </div> </div> </div> </div> <dialog class="gm-modal" id="llmModal" data-close-overlay="true" style="--gm-modal-maxw:48rem" data-astro-cid-hrybwmjy> <div class="gm-modal__backdrop" data-astro-cid-hrybwmjy></div> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>New LLM</h3> <button type="button" class="gm-modal__close" aria-label="Close" data-modal-close data-astro-cid-hrybwmjy> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-hrybwmjy><line x1="18" y1="6" x2="6" y2="18" data-astro-cid-hrybwmjy></line><line x1="6" y1="6" x2="18" y2="18" data-astro-cid-hrybwmjy></line></svg> </button> </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <form id="llmForm" class="space-y-3"> <input type="hidden" id="llm-id"> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Name *</label> <input type="text" id="llm-name" placeholder="gpt-4o" required class="input-field w-full"> </div> <div class="grid grid-cols-2 gap-3"> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Provider *</label> <select id="llm-provider" class="input-field w-full"> <option value="openai">OpenAI</option> <option value="anthropic">Anthropic</option> <option value="google">Google</option> <option value="azure">Azure</option> <option value="groq">Groq</option> <option value="ollama">Ollama</option> <option value="openrouter">OpenRouter</option> <option value="custom">Custom</option> </select> </div> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Model Name *</label> <input type="text" id="llm-model-name" placeholder="gpt-4o" required class="input-field w-full"> </div> </div> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Base URL (optional)</label> <input type="text" id="llm-base-url" placeholder="https://api.openai.com/v1" class="input-field w-full"> </div> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">API Key (optional)</label> <input type="password" id="llm-api-key" placeholder="sk-..." class="input-field w-full"> </div> <div class="grid grid-cols-3 gap-3"> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Max Input</label> <input type="number" id="llm-max-input" placeholder="128000" class="input-field w-full"> </div> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Max Output</label> <input type="number" id="llm-max-output" placeholder="4096" class="input-field w-full"> </div> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Temperature</label> <input type="number" id="llm-temp" step="0.1" min="0" max="2" placeholder="1.0" class="input-field w-full"> </div> </div> <div class="flex items-center gap-2"> <input type="checkbox" id="llm-enabled" checked class="accent-[var(--accent)]"> <label for="llm-enabled" class="text-sm cursor-pointer">Enabled</label> </div> <div class="flex gap-2 justify-end pt-2"> <button type="button" onclick="GMModals['llmModal'].close()" class="btn-ghost">Cancel</button> <button type="submit" class="btn-primary">Save</button> </div> </form>  </div> </div> </dialog>  <script>(function(){const modalId = "llmModal";
 
-  (function() {
+  (function initModal() {
     const dialog = document.getElementById(modalId);
     if (!dialog) return;
     const closeBtn = dialog.querySelector('[data-modal-close]');
     const closeOverlay = dialog.dataset.closeOverlay === 'true';
 
-    function open() {
+    function gmOpen() {
       if (!dialog.open) dialog.showModal();
-      // focus first focusable
       const focusable = dialog.querySelector('input, textarea, select, button:not([data-modal-close]), [href]');
       if (focusable) focusable.focus();
     }
-    function close() { if (dialog.open) dialog.close(); }
+    function gmClose() { if (dialog.open) dialog.close(); }
 
-    if (closeBtn) closeBtn.addEventListener('click', close);
+    if (closeBtn) closeBtn.addEventListener('click', gmClose);
     if (closeOverlay) {
       dialog.addEventListener('click', (e) => {
         const rect = dialog.querySelector('.gm-modal__panel').getBoundingClientRect();
         if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
-          close();
+          gmClose();
         }
       });
     }
     dialog.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      if (e.key === 'Escape') { e.preventDefault(); gmClose(); }
     });
 
-    // expose helpers globally keyed by id
     if (!window.GMModals) window.GMModals = {};
-    window.GMModals[modalId] = { open, close, el: dialog };
+    window.GMModals[modalId] = { open: gmOpen, close: gmClose, el: dialog };
   })();
 })();</script> <dialog class="gm-modal" id="providerModal" data-close-overlay="true" style="--gm-modal-maxw:36rem" data-astro-cid-hrybwmjy> <div class="gm-modal__backdrop" data-astro-cid-hrybwmjy></div> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>Create Provider in Bifrost</h3> <button type="button" class="gm-modal__close" aria-label="Close" data-modal-close data-astro-cid-hrybwmjy> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-hrybwmjy><line x1="18" y1="6" x2="6" y2="18" data-astro-cid-hrybwmjy></line><line x1="6" y1="6" x2="18" y2="18" data-astro-cid-hrybwmjy></line></svg> </button> </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <form id="providerForm" class="space-y-3"> <input type="text" id="bp-name" placeholder="Provider name" required class="input-field w-full"> <div class="flex gap-2 justify-end"> <button type="button" onclick="GMModals['providerModal'].close()" class="btn-ghost">Cancel</button> <button type="submit" class="btn-primary">Create</button> </div> </form>  </div> </div> </dialog>  <script>(function(){const modalId = "providerModal";
 
-  (function() {
+  (function initModal() {
     const dialog = document.getElementById(modalId);
     if (!dialog) return;
     const closeBtn = dialog.querySelector('[data-modal-close]');
     const closeOverlay = dialog.dataset.closeOverlay === 'true';
 
-    function open() {
+    function gmOpen() {
       if (!dialog.open) dialog.showModal();
-      // focus first focusable
       const focusable = dialog.querySelector('input, textarea, select, button:not([data-modal-close]), [href]');
       if (focusable) focusable.focus();
     }
-    function close() { if (dialog.open) dialog.close(); }
+    function gmClose() { if (dialog.open) dialog.close(); }
 
-    if (closeBtn) closeBtn.addEventListener('click', close);
+    if (closeBtn) closeBtn.addEventListener('click', gmClose);
     if (closeOverlay) {
       dialog.addEventListener('click', (e) => {
         const rect = dialog.querySelector('.gm-modal__panel').getBoundingClientRect();
         if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
-          close();
+          gmClose();
         }
       });
     }
     dialog.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      if (e.key === 'Escape') { e.preventDefault(); gmClose(); }
     });
 
-    // expose helpers globally keyed by id
     if (!window.GMModals) window.GMModals = {};
-    window.GMModals[modalId] = { open, close, el: dialog };
+    window.GMModals[modalId] = { open: gmOpen, close: gmClose, el: dialog };
   })();
 })();</script> <dialog class="gm-modal" id="keyModal" data-close-overlay="true" style="--gm-modal-maxw:48rem" data-astro-cid-hrybwmjy> <div class="gm-modal__backdrop" data-astro-cid-hrybwmjy></div> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>Create Key in Bifrost</h3> <button type="button" class="gm-modal__close" aria-label="Close" data-modal-close data-astro-cid-hrybwmjy> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-hrybwmjy><line x1="18" y1="6" x2="6" y2="18" data-astro-cid-hrybwmjy></line><line x1="6" y1="6" x2="18" y2="18" data-astro-cid-hrybwmjy></line></svg> </button> </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <form id="keyForm" class="space-y-3"> <select id="bk-provider" class="input-field w-full"> <option value="">Select provider...</option> </select> <input type="text" id="bk-key-name" placeholder="Key name" required class="input-field w-full"> <input type="password" id="bk-key-value" placeholder="API Key value" required class="input-field w-full"> <input type="text" id="bk-models" placeholder="Models (comma-separated, or * for all)" value="*" class="input-field w-full"> <div class="flex gap-2 justify-end"> <button type="button" onclick="GMModals['keyModal'].close()" class="btn-ghost">Cancel</button> <button type="submit" class="btn-primary">Create</button> </div> </form>  </div> </div> </dialog>  <script>(function(){const modalId = "keyModal";
 
-  (function() {
+  (function initModal() {
     const dialog = document.getElementById(modalId);
     if (!dialog) return;
     const closeBtn = dialog.querySelector('[data-modal-close]');
     const closeOverlay = dialog.dataset.closeOverlay === 'true';
 
-    function open() {
+    function gmOpen() {
       if (!dialog.open) dialog.showModal();
-      // focus first focusable
       const focusable = dialog.querySelector('input, textarea, select, button:not([data-modal-close]), [href]');
       if (focusable) focusable.focus();
     }
-    function close() { if (dialog.open) dialog.close(); }
+    function gmClose() { if (dialog.open) dialog.close(); }
 
-    if (closeBtn) closeBtn.addEventListener('click', close);
+    if (closeBtn) closeBtn.addEventListener('click', gmClose);
     if (closeOverlay) {
       dialog.addEventListener('click', (e) => {
         const rect = dialog.querySelector('.gm-modal__panel').getBoundingClientRect();
         if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
-          close();
+          gmClose();
         }
       });
     }
     dialog.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      if (e.key === 'Escape') { e.preventDefault(); gmClose(); }
     });
 
-    // expose helpers globally keyed by id
     if (!window.GMModals) window.GMModals = {};
-    window.GMModals[modalId] = { open, close, el: dialog };
+    window.GMModals[modalId] = { open: gmOpen, close: gmClose, el: dialog };
   })();
-})();</script> <dialog class="gm-modal" id="confirmLLMModal" data-close-overlay="false" style="--gm-modal-maxw:28rem" data-astro-cid-hrybwmjy> <div class="gm-modal__backdrop" data-astro-cid-hrybwmjy></div> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>Confirm</h3>  </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <p id="confirmLLMMsg" class="mb-6 text-[var(--text-muted)]"></p> <div class="flex gap-2 justify-end"> <button onclick="closeConfirmLLM()" class="btn-ghost">Cancel</button> <button onclick="doDeleteLLM()" class="btn-danger">Delete</button> </div>  </div> </div> </dialog>  <script>(function(){const modalId = "confirmLLMModal";
+})();</script> <dialog class="gm-modal" id="confirmLLMModal" data-close-overlay="true" style="--gm-modal-maxw:28rem" data-astro-cid-hrybwmjy> <div class="gm-modal__backdrop" data-astro-cid-hrybwmjy></div> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>Confirm</h3> <button type="button" class="gm-modal__close" aria-label="Close" data-modal-close data-astro-cid-hrybwmjy> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-hrybwmjy><line x1="18" y1="6" x2="6" y2="18" data-astro-cid-hrybwmjy></line><line x1="6" y1="6" x2="18" y2="18" data-astro-cid-hrybwmjy></line></svg> </button> </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <p id="confirmLLMMsg" class="mb-6 text-[var(--text-muted)]"></p> <div class="flex gap-2 justify-end"> <button type="button" onclick="closeConfirmLLM()" class="btn-ghost">Cancel</button> <button type="button" onclick="doDeleteLLM()" class="btn-danger">Delete</button> </div>  </div> </div> </dialog>  <script>(function(){const modalId = "confirmLLMModal";
 
-  (function() {
+  (function initModal() {
     const dialog = document.getElementById(modalId);
     if (!dialog) return;
     const closeBtn = dialog.querySelector('[data-modal-close]');
     const closeOverlay = dialog.dataset.closeOverlay === 'true';
 
-    function open() {
+    function gmOpen() {
       if (!dialog.open) dialog.showModal();
-      // focus first focusable
       const focusable = dialog.querySelector('input, textarea, select, button:not([data-modal-close]), [href]');
       if (focusable) focusable.focus();
     }
-    function close() { if (dialog.open) dialog.close(); }
+    function gmClose() { if (dialog.open) dialog.close(); }
 
-    if (closeBtn) closeBtn.addEventListener('click', close);
+    if (closeBtn) closeBtn.addEventListener('click', gmClose);
     if (closeOverlay) {
       dialog.addEventListener('click', (e) => {
         const rect = dialog.querySelector('.gm-modal__panel').getBoundingClientRect();
         if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
-          close();
+          gmClose();
         }
       });
     }
     dialog.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      if (e.key === 'Escape') { e.preventDefault(); gmClose(); }
     });
 
-    // expose helpers globally keyed by id
     if (!window.GMModals) window.GMModals = {};
-    window.GMModals[modalId] = { open, close, el: dialog };
+    window.GMModals[modalId] = { open: gmOpen, close: gmClose, el: dialog };
   })();
 })();</script> <script>
     let currentTab = 'llms';
