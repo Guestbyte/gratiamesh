@@ -106,11 +106,11 @@ export const prerender = true;
     </form>
   </Modal>
 
-  <Modal id="confirmAgentModal" title="Confirm" size="sm" closeOnOverlay={false} showCloseBtn={false}>
+  <Modal id="confirmAgentModal" title="Confirm" size="sm">
     <p id="confirmAgentMsg" class="mb-6 text-[var(--text-muted)]"></p>
     <div class="flex gap-2 justify-end">
-      <button onclick="closeConfirmAgent()" class="btn-ghost">Cancel</button>
-      <button onclick="doDeleteAgent()" class="btn-danger">Delete</button>
+      <button type="button" onclick="closeConfirmAgent()" class="btn-ghost">Cancel</button>
+      <button type="button" onclick="doDeleteAgent()" class="btn-danger">Delete</button>
     </div>
   </Modal>
 

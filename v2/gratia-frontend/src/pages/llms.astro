@@ -195,11 +195,11 @@ export const prerender = true;
     </form>
   </Modal>
 
-  <Modal id="confirmLLMModal" title="Confirm" size="sm" closeOnOverlay={false} showCloseBtn={false}>
+  <Modal id="confirmLLMModal" title="Confirm" size="sm">
     <p id="confirmLLMMsg" class="mb-6 text-[var(--text-muted)]"></p>
     <div class="flex gap-2 justify-end">
-      <button onclick="closeConfirmLLM()" class="btn-ghost">Cancel</button>
-      <button onclick="doDeleteLLM()" class="btn-danger">Delete</button>
+      <button type="button" onclick="closeConfirmLLM()" class="btn-ghost">Cancel</button>
+      <button type="button" onclick="doDeleteLLM()" class="btn-danger">Delete</button>
     </div>
   </Modal>
 

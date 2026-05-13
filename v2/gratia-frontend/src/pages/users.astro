@@ -93,11 +93,11 @@ export const prerender = true;
     </form>
   </Modal>
 
-  <Modal id="confirmUserModal" title="Confirm" size="sm" closeOnOverlay={false} showCloseBtn={false}>
+  <Modal id="confirmUserModal" title="Confirm" size="sm">
     <p id="confirmUserMsg" class="mb-6 text-[var(--text-muted)]"></p>
     <div class="flex gap-2 justify-end">
-      <button onclick="closeConfirmDelete()" class="btn-ghost">Cancel</button>
-      <button onclick="doDeleteUser()" class="btn-danger">Delete</button>
+      <button type="button" onclick="closeConfirmDelete()" class="btn-ghost">Cancel</button>
+      <button type="button" onclick="doDeleteUser()" class="btn-danger">Delete</button>
     </div>
   </Modal>
 

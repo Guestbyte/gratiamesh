@@ -313,104 +313,98 @@
 No agents configured. Create the first one with the "New Agent" button.
 </div> </div> </div> <dialog class="gm-modal" id="createAgentModal" data-close-overlay="true" style="--gm-modal-maxw:48rem" data-astro-cid-hrybwmjy> <div class="gm-modal__backdrop" data-astro-cid-hrybwmjy></div> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>Create Agent</h3> <button type="button" class="gm-modal__close" aria-label="Close" data-modal-close data-astro-cid-hrybwmjy> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-hrybwmjy><line x1="18" y1="6" x2="6" y2="18" data-astro-cid-hrybwmjy></line><line x1="6" y1="6" x2="18" y2="18" data-astro-cid-hrybwmjy></line></svg> </button> </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <form id="createForm" class="space-y-4"> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Identifier</label> <input type="text" id="indicator" placeholder="Unique identifier" required class="input-field w-full"> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Display Name</label> <input type="text" id="name" placeholder="Display name" required class="input-field w-full"> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Type</label> <select id="agent_type" class="input-field w-full"> <option value="simple_chat">Chat</option> <option value="rag">RAG (with knowledge)</option> <option value="external">External (API)</option> </select> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">LLM</label> <select id="llm_id" class="input-field w-full"> <option value="">No LLM assigned</option> </select> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">System Prompt</label> <textarea id="system_prompt" placeholder="System prompt" rows="3" class="input-field w-full"></textarea> </div> <div class="flex gap-2 justify-end pt-2"> <button type="button" onclick="GMModals['createAgentModal'].close()" class="btn-ghost">Cancel</button> <button type="submit" class="btn-primary">Create</button> </div> </form>  </div> </div> </dialog>  <script>(function(){const modalId = "createAgentModal";
 
-  (function() {
+  (function initModal() {
     const dialog = document.getElementById(modalId);
     if (!dialog) return;
     const closeBtn = dialog.querySelector('[data-modal-close]');
     const closeOverlay = dialog.dataset.closeOverlay === 'true';
 
-    function open() {
+    function gmOpen() {
       if (!dialog.open) dialog.showModal();
-      // focus first focusable
       const focusable = dialog.querySelector('input, textarea, select, button:not([data-modal-close]), [href]');
       if (focusable) focusable.focus();
     }
-    function close() { if (dialog.open) dialog.close(); }
+    function gmClose() { if (dialog.open) dialog.close(); }
 
-    if (closeBtn) closeBtn.addEventListener('click', close);
+    if (closeBtn) closeBtn.addEventListener('click', gmClose);
     if (closeOverlay) {
       dialog.addEventListener('click', (e) => {
         const rect = dialog.querySelector('.gm-modal__panel').getBoundingClientRect();
         if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
-          close();
+          gmClose();
         }
       });
     }
     dialog.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      if (e.key === 'Escape') { e.preventDefault(); gmClose(); }
     });
 
-    // expose helpers globally keyed by id
     if (!window.GMModals) window.GMModals = {};
-    window.GMModals[modalId] = { open, close, el: dialog };
+    window.GMModals[modalId] = { open: gmOpen, close: gmClose, el: dialog };
   })();
 })();</script> <dialog class="gm-modal" id="editAgentModal" data-close-overlay="true" style="--gm-modal-maxw:48rem" data-astro-cid-hrybwmjy> <div class="gm-modal__backdrop" data-astro-cid-hrybwmjy></div> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>Edit Agent</h3> <button type="button" class="gm-modal__close" aria-label="Close" data-modal-close data-astro-cid-hrybwmjy> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-hrybwmjy><line x1="18" y1="6" x2="6" y2="18" data-astro-cid-hrybwmjy></line><line x1="6" y1="6" x2="18" y2="18" data-astro-cid-hrybwmjy></line></svg> </button> </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <form id="editForm" class="space-y-4"> <input type="hidden" id="edit_id"> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Display Name</label> <input type="text" id="edit_name" placeholder="Display name" required class="input-field w-full"> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Type</label> <select id="edit_agent_type" class="input-field w-full"> <option value="simple_chat">Chat</option> <option value="rag">RAG (with knowledge)</option> <option value="external">External (API)</option> </select> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">LLM</label> <select id="edit_llm_id" class="input-field w-full"> <option value="">No LLM assigned</option> </select> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">System Prompt</label> <textarea id="edit_system_prompt" placeholder="System prompt" rows="3" class="input-field w-full"></textarea> </div> <label class="flex items-center gap-2 text-sm"> <input type="checkbox" id="edit_enabled">
 Active
 </label> <div class="flex gap-2 justify-end pt-2"> <button type="button" onclick="GMModals['editAgentModal'].close()" class="btn-ghost">Cancel</button> <button type="submit" class="btn-primary">Save</button> </div> </form>  </div> </div> </dialog>  <script>(function(){const modalId = "editAgentModal";
 
-  (function() {
+  (function initModal() {
     const dialog = document.getElementById(modalId);
     if (!dialog) return;
     const closeBtn = dialog.querySelector('[data-modal-close]');
     const closeOverlay = dialog.dataset.closeOverlay === 'true';
 
-    function open() {
+    function gmOpen() {
       if (!dialog.open) dialog.showModal();
-      // focus first focusable
       const focusable = dialog.querySelector('input, textarea, select, button:not([data-modal-close]), [href]');
       if (focusable) focusable.focus();
     }
-    function close() { if (dialog.open) dialog.close(); }
+    function gmClose() { if (dialog.open) dialog.close(); }
 
-    if (closeBtn) closeBtn.addEventListener('click', close);
+    if (closeBtn) closeBtn.addEventListener('click', gmClose);
     if (closeOverlay) {
       dialog.addEventListener('click', (e) => {
         const rect = dialog.querySelector('.gm-modal__panel').getBoundingClientRect();
         if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
-          close();
+          gmClose();
         }
       });
     }
     dialog.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      if (e.key === 'Escape') { e.preventDefault(); gmClose(); }
     });
 
-    // expose helpers globally keyed by id
     if (!window.GMModals) window.GMModals = {};
-    window.GMModals[modalId] = { open, close, el: dialog };
+    window.GMModals[modalId] = { open: gmOpen, close: gmClose, el: dialog };
   })();
-})();</script> <dialog class="gm-modal" id="confirmAgentModal" data-close-overlay="false" style="--gm-modal-maxw:28rem" data-astro-cid-hrybwmjy> <div class="gm-modal__backdrop" data-astro-cid-hrybwmjy></div> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>Confirm</h3>  </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <p id="confirmAgentMsg" class="mb-6 text-[var(--text-muted)]"></p> <div class="flex gap-2 justify-end"> <button onclick="closeConfirmAgent()" class="btn-ghost">Cancel</button> <button onclick="doDeleteAgent()" class="btn-danger">Delete</button> </div>  </div> </div> </dialog>  <script>(function(){const modalId = "confirmAgentModal";
+})();</script> <dialog class="gm-modal" id="confirmAgentModal" data-close-overlay="true" style="--gm-modal-maxw:28rem" data-astro-cid-hrybwmjy> <div class="gm-modal__backdrop" data-astro-cid-hrybwmjy></div> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>Confirm</h3> <button type="button" class="gm-modal__close" aria-label="Close" data-modal-close data-astro-cid-hrybwmjy> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-hrybwmjy><line x1="18" y1="6" x2="6" y2="18" data-astro-cid-hrybwmjy></line><line x1="6" y1="6" x2="18" y2="18" data-astro-cid-hrybwmjy></line></svg> </button> </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <p id="confirmAgentMsg" class="mb-6 text-[var(--text-muted)]"></p> <div class="flex gap-2 justify-end"> <button type="button" onclick="closeConfirmAgent()" class="btn-ghost">Cancel</button> <button type="button" onclick="doDeleteAgent()" class="btn-danger">Delete</button> </div>  </div> </div> </dialog>  <script>(function(){const modalId = "confirmAgentModal";
 
-  (function() {
+  (function initModal() {
     const dialog = document.getElementById(modalId);
     if (!dialog) return;
     const closeBtn = dialog.querySelector('[data-modal-close]');
     const closeOverlay = dialog.dataset.closeOverlay === 'true';
 
-    function open() {
+    function gmOpen() {
       if (!dialog.open) dialog.showModal();
-      // focus first focusable
       const focusable = dialog.querySelector('input, textarea, select, button:not([data-modal-close]), [href]');
       if (focusable) focusable.focus();
     }
-    function close() { if (dialog.open) dialog.close(); }
+    function gmClose() { if (dialog.open) dialog.close(); }
 
-    if (closeBtn) closeBtn.addEventListener('click', close);
+    if (closeBtn) closeBtn.addEventListener('click', gmClose);
     if (closeOverlay) {
       dialog.addEventListener('click', (e) => {
         const rect = dialog.querySelector('.gm-modal__panel').getBoundingClientRect();
         if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
-          close();
+          gmClose();
         }
       });
     }
     dialog.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      if (e.key === 'Escape') { e.preventDefault(); gmClose(); }
     });
 
-    // expose helpers globally keyed by id
     if (!window.GMModals) window.GMModals = {};
-    window.GMModals[modalId] = { open, close, el: dialog };
+    window.GMModals[modalId] = { open: gmOpen, close: gmClose, el: dialog };
   })();
 })();</script> <script>
     let llmsCache = [];
