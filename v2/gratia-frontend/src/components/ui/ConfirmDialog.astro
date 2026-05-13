@@ -1,0 +1,99 @@
+---
+// ConfirmDialog — mounted once in BaseLayout.astro
+// Exposes window.sofiaConfirm({ message, title?, confirmText?, cancelText?, danger? }) -> Promise<boolean>
+---
+
+<dialog id="confirm-dialog" class="gm-modal-dialog" style="width: min(92vw, 28rem);">
+  <div class="p-5">
+    <h3 id="confirm-title" class="gm-modal-title" style="font-size:1rem;">Confirm</h3>
+    <p id="confirm-message" class="text-sm mt-2" style="color:var(--text-muted);"></p>
+    <div class="flex justify-end gap-2 mt-5">
+      <button id="confirm-cancel" class="btn btn-ghost btn-sm">Cancel</button>
+      <button id="confirm-ok" class="btn btn-primary btn-sm">Confirm</button>
+    </div>
+  </div>
+</dialog>
+
+<style is:inline>
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    padding: 0.5rem 1rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--duration-fast);
+    border: 1px solid transparent;
+  }
+  .btn-sm { padding: 0.375rem 0.75rem; font-size: 0.75rem; }
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+  }
+  .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn-danger {
+    background: var(--danger);
+    color: white;
+    border-color: var(--danger);
+  }
+  .btn-danger:hover { background: var(--danger-hover); border-color: var(--danger-hover); }
+  .btn-ghost {
+    background: transparent;
+    color: var(--text-muted);
+    border-color: var(--border);
+  }
+  .btn-ghost:hover {
+    background: var(--nav-hover-bg);
+    color: var(--nav-text);
+    border-color: var(--text-muted);
+  }
+</style>
+
+<script is:inline>
+(function() {
+  const dialog = document.getElementById('confirm-dialog');
+  const titleEl = document.getElementById('confirm-title');
+  const msgEl = document.getElementById('confirm-message');
+  const okBtn = document.getElementById('confirm-ok');
+  const cancelBtn = document.getElementById('confirm-cancel');
+  let resolveFn = null;
+
+  window.sofiaConfirm = function({ message, title = 'Confirm', confirmText = 'Confirm', cancelText = 'Cancel', danger = false }) {
+    return new Promise((resolve) => {
+      resolveFn = resolve;
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      okBtn.textContent = confirmText;
+      cancelBtn.textContent = cancelText;
+      okBtn.className = danger ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
+      dialog.showModal();
+    });
+  };
+
+  okBtn.addEventListener('click', () => {
+    dialog.close();
+    if (resolveFn) { resolveFn(true); resolveFn = null; }
+  });
+
+  cancelBtn.addEventListener('click', () => {
+    dialog.close();
+    if (resolveFn) { resolveFn(false); resolveFn = null; }
+  });
+
+  dialog.addEventListener('close', () => {
+    if (resolveFn) { resolveFn(false); resolveFn = null; }
+  });
+
+  dialog.addEventListener('click', (e) => {
+    const rect = dialog.getBoundingClientRect();
+    if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+      dialog.close();
+      if (resolveFn) { resolveFn(false); resolveFn = null; }
+    }
+  });
+})();
+</script>

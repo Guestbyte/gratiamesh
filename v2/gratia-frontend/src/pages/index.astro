@@ -4,110 +4,210 @@ export const prerender = true;
 ---
 
 <BaseLayout title="Dashboard" activeNav="dashboard">
-  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-    <div class="card">
-      <div class="card-body">
-        <div class="text-sm text-gm-steel">Users</div>
-        <div class="text-2xl font-bold" id="stat-users">-</div>
-      </div>
+  <!-- Quick Actions -->
+  <div class="flex flex-wrap gap-2 mb-6">
+    <a href="/agents" class="btn btn-primary btn-sm">+ New Agent</a>
+    <a href="/knowledge" class="btn btn-ghost btn-sm">📄 Upload Document</a>
+    <a href="/users" class="btn btn-ghost btn-sm">+ New User</a>
+    <button class="btn btn-ghost btn-sm" id="btn-run-replication" onclick="runReplication()">🔄 Run Replication</button>
+  </div>
+
+  <!-- KPI Cards (8 cards, responsive) -->
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8" id="kpi-grid">
+    <a href="/users" class="card kpi-card"><div class="card-body"><div class="text-sm text-gm-steel">Users</div><div class="text-2xl font-bold" id="stat-users">-</div></div></a>
+    <a href="/agents" class="card kpi-card"><div class="card-body"><div class="text-sm text-gm-steel">Agents</div><div class="text-2xl font-bold" id="stat-agents">-</div></div></a>
+    <a href="/llms" class="card kpi-card"><div class="card-body"><div class="text-sm text-gm-steel">LLMs</div><div class="text-2xl font-bold" id="stat-llms">-</div></div></a>
+    <a href="/knowledge" class="card kpi-card"><div class="card-body"><div class="text-sm text-gm-steel">Knowledge</div><div class="text-2xl font-bold" id="stat-knowledge">-</div></div></a>
+    <a href="/datasources" class="card kpi-card"><div class="card-body"><div class="text-sm text-gm-steel">Datasources</div><div class="text-2xl font-bold" id="stat-datasources">-</div></div></a>
+    <a href="/chat" class="card kpi-card"><div class="card-body"><div class="text-sm text-gm-steel">Chat Sessions</div><div class="text-2xl font-bold" id="stat-sessions">-</div></div></a>
+    <div class="card kpi-card kpi-card--static"><div class="card-body"><div class="text-sm text-gm-steel">Messages</div><div class="text-2xl font-bold" id="stat-messages">-</div></div></div>
+    <a href="/admin/dlq" class="card kpi-card"><div class="card-body"><div class="text-sm text-gm-steel">Failed Jobs</div><div class="text-2xl font-bold" id="stat-failed">-</div></div></a>
+  </div>
+
+  <!-- System Health Strip -->
+  <div class="gm-panel gm-panel--padded mb-8">
+    <div class="flex justify-between items-center mb-3">
+      <h3 class="text-lg font-semibold">System Health</h3>
+      <span id="health-badge" class="status-badge status-badge--checking">Checking...</span>
     </div>
-    <div class="card">
-      <div class="card-body">
-        <div class="text-sm text-gm-steel">Agents</div>
-        <div class="text-2xl font-bold" id="stat-agents">-</div>
-      </div>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="health-grid">
+      <div class="health-cell"><div class="health-dot health-dot--checking" id="health-pg"></div><span class="health-label">PostgreSQL</span></div>
+      <div class="health-cell"><div class="health-dot health-dot--checking" id="health-bifrost"></div><span class="health-label">Bifrost</span></div>
+      <div class="health-cell"><div class="health-dot health-dot--checking" id="health-tika"></div><span class="health-label">Tika</span></div>
+      <div class="health-cell"><div class="health-dot health-dot--checking" id="health-app"></div><span class="health-label">App</span></div>
     </div>
-    <div class="card">
-      <div class="card-body">
-        <div class="text-sm text-gm-steel">LLMs</div>
-        <div class="text-2xl font-bold" id="stat-llms">-</div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-body">
-        <div class="text-sm text-gm-steel">Sessions</div>
-        <div class="text-2xl font-bold" id="stat-sessions">-</div>
-      </div>
+    <div class="mt-3 text-xs" style="color:var(--text-muted)" id="health-last-check">Last check: —</div>
+  </div>
+
+  <!-- Recent Activity -->
+  <div class="gm-panel gm-panel--padded">
+    <h3 class="text-lg font-semibold mb-3">Recent Activity</h3>
+    <div class="overflow-x-auto">
+      <table class="data-table w-full">
+        <thead>
+          <tr><th>Timestamp</th><th>Kind</th><th>Action</th><th>Status</th></tr>
+        </thead>
+        <tbody id="activity-table-body">
+          <tr><td colspan="4" class="text-center py-4" style="color:var(--text-muted)">Loading...</td></tr>
+        </tbody>
+      </table>
     </div>
   </div>
 
-  <div class="flex justify-between items-center mb-4">
-    <h3 class="text-lg font-semibold">System Status</h3>
-    <span id="health-status" class="badge badge-info">Checking...</span>
-  </div>
+  <style is:inline>
+    .kpi-card { text-decoration: none; transition: transform .15s, box-shadow .15s; cursor: pointer; }
+    .kpi-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+    .kpi-card--static { cursor: default; }
+    .kpi-card--static:hover { transform: none; box-shadow: none; }
 
-  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-    <div class="card">
-      <div class="card-body text-center">
-        <div class="text-sm text-gm-steel">PostgreSQL</div>
-        <div id="health-pg" class="text-xl">●</div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-body text-center">
-        <div class="text-sm text-gm-steel">Bifrost</div>
-        <div id="health-bifrost" class="text-xl">●</div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-body text-center">
-        <div class="text-sm text-gm-steel">Tika</div>
-        <div id="health-tika" class="text-xl">●</div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-body text-center">
-        <div class="text-sm text-gm-steel">App</div>
-        <div id="health-app" class="text-xl">●</div>
-      </div>
-    </div>
-  </div>
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: .375rem; padding: .5rem 1rem; border-radius: var(--radius-sm); font-size: .8125rem; font-weight: 500; cursor: pointer; transition: all var(--duration-fast); border: 1px solid transparent; text-decoration: none; }
+    .btn-primary { background: var(--accent); color: white; border-color: var(--accent); }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn-ghost { background: transparent; color: var(--text-muted); border-color: var(--border); }
+    .btn-ghost:hover { background: var(--nav-hover-bg); color: var(--nav-text); border-color: var(--text-muted); }
+
+    .health-cell { display: flex; align-items: center; gap: .5rem; padding: .75rem; border-radius: var(--radius-md); background: color-mix(in srgb, var(--bg) 30%, var(--surface)); }
+    .health-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gm-steel-text); transition: background .3s; }
+    .health-dot--ok { background: var(--gm-success); box-shadow: 0 0 6px var(--gm-success); }
+    .health-dot--down { background: var(--gm-error); box-shadow: 0 0 6px var(--gm-error); }
+    .health-dot--checking { background: var(--gm-mesh-teal); animation: pulseDot 1.5s infinite; }
+    @keyframes pulseDot { 0%,100%{opacity:1} 50%{opacity:.35} }
+    .health-label { font-size: .8125rem; color: var(--text-muted); }
+
+    .status-badge { display: inline-flex; align-items: center; gap: .375rem; padding: .25rem .625rem; border-radius: 999px; font-size: .6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+    .status-badge--ok { background: color-mix(in srgb, var(--gm-success) 15%, transparent); color: var(--gm-success); }
+    .status-badge--degraded { background: color-mix(in srgb, var(--gm-core-amber) 15%, transparent); color: var(--gm-core-amber); }
+    .status-badge--down { background: color-mix(in srgb, var(--gm-error) 15%, transparent); color: var(--gm-error); }
+    .status-badge--checking { background: color-mix(in srgb, var(--gm-mesh-teal) 15%, transparent); color: var(--gm-mesh-teal); }
+
+    .data-table { border-collapse: collapse; }
+    .data-table th, .data-table td { padding: .625rem .75rem; text-align: left; font-size: .8125rem; border-bottom: 1px solid var(--border); }
+    .data-table th { color: var(--text-muted); font-weight: 600; text-transform: uppercase; font-size: .6875rem; letter-spacing: .04em; }
+    .data-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+
+    .badge-mini { display: inline-flex; align-items: center; gap: .25rem; padding: .125rem .5rem; border-radius: 999px; font-size: .6875rem; font-weight: 600; }
+    .badge-mini--ready { background: color-mix(in srgb, var(--gm-success) 12%, transparent); color: var(--gm-success); }
+    .badge-mini--error { background: color-mix(in srgb, var(--gm-error) 12%, transparent); color: var(--gm-error); }
+    .badge-mini--pending { background: color-mix(in srgb, var(--gm-core-amber) 12%, transparent); color: var(--gm-core-amber); }
+  </style>
 
   <script is:inline>
+    /* ===== KPIs ===== */
     async function loadStats() {
       try {
         const res = await fetch('/api/v1/dashboard/stats', { credentials: 'include' });
         if (!res.ok) return;
-        const data = await res.json();
-        document.getElementById('stat-users').textContent = data.users || 0;
-        document.getElementById('stat-agents').textContent = data.agents || 0;
-        document.getElementById('stat-llms').textContent = data.llms || 0;
-        document.getElementById('stat-sessions').textContent = data.sessions || 0;
-      } catch (e) {}
+        const d = await res.json();
+        document.getElementById('stat-users').textContent = fmt(d.users);
+        document.getElementById('stat-agents').textContent = fmt(d.agents);
+        document.getElementById('stat-llms').textContent = fmt(d.llms);
+        document.getElementById('stat-knowledge').textContent = fmt(d.knowledge);
+        document.getElementById('stat-datasources').textContent = fmt(d.datasources);
+        document.getElementById('stat-sessions').textContent = fmt(d.sessions);
+        document.getElementById('stat-messages').textContent = fmt(d.messages);
+        document.getElementById('stat-failed').textContent = fmt(d.failed_jobs);
+      } catch (e) { console.error('stats:', e); }
+    }
+    function fmt(n) { return n != null ? n.toLocaleString() : '-'; }
+
+    /* ===== Health ===== */
+    async function checkOne(url, method) {
+      try { const r = await fetch(url, { method: method || 'GET', credentials: 'include' }); return r.ok; }
+      catch (e) { return false; }
     }
 
     async function checkHealth() {
-      try {
-        const [app, pg] = await Promise.all([
-          fetch('/health').catch(() => null),
-          fetch('/api/v1/ready').catch(() => null)
-        ]);
-        const el = document.getElementById('health-status');
-        if (app?.ok && pg?.ok) {
-          el.textContent = 'Healthy';
-          el.className = 'badge badge-success';
-        } else {
-          el.textContent = 'Degraded';
-          el.className = 'badge badge-warning';
-        }
-        setDot('health-app', app?.ok);
-        setDot('health-pg', pg?.ok);
-        setDot('health-bifrost', true);
-        setDot('health-tika', true);
-      } catch (e) {
-        document.getElementById('health-status').textContent = 'Unavailable';
-        document.getElementById('health-status').className = 'badge badge-error';
+      // Individually check each service
+      const pgOk = await checkOne('/api/v1/ready');
+      const appOk = await checkOne('/health');
+      // Bifrost proxy: if LLM providers endpoint works → Bifrost is up
+      const bifrostOk = await checkOne('/api/v1/llm/providers');
+      // Tika: use knowledge list endpoint as proxy (if returns 200, ingestion pipeline works)
+      const tikaOk = await checkOne('/api/v1/knowledge');
+
+      setDot('health-pg', pgOk);
+      setDot('health-bifrost', bifrostOk);
+      setDot('health-tika', tikaOk);
+      setDot('health-app', appOk);
+
+      const allOk = pgOk && appOk && bifrostOk && tikaOk;
+      const badge = document.getElementById('health-badge');
+      if (allOk) {
+        badge.className = 'status-badge status-badge--ok';
+        badge.innerHTML = '<span class="health-dot health-dot--ok" style="display:inline-block;width:6px;height:6px;border-radius:50%"></span> Healthy';
+      } else if (pgOk || appOk) {
+        badge.className = 'status-badge status-badge--degraded';
+        badge.innerHTML = '<span class="health-dot" style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--gm-core-amber)"></span> Degraded';
+      } else {
+        badge.className = 'status-badge status-badge--down';
+        badge.innerHTML = '<span class="health-dot health-dot--down" style="display:inline-block;width:6px;height:6px;border-radius:50%"></span> Down';
       }
+
+      document.getElementById('health-last-check').textContent = 'Last check: ' + new Date().toLocaleTimeString();
     }
 
     function setDot(id, ok) {
       const el = document.getElementById(id);
       if (!el) return;
-      el.style.color = ok ? 'var(--gm-success)' : 'var(--gm-error)';
+      el.classList.remove('health-dot--checking');
+      if (ok) { el.classList.add('health-dot--ok'); el.classList.remove('health-dot--down'); }
+      else { el.classList.add('health-dot--down'); el.classList.remove('health-dot--ok'); }
     }
 
+    /* ===== Recent Activity ===== */
+    async function loadActivity() {
+      const tbody = document.getElementById('activity-table-body');
+      try {
+        const res = await fetch('/api/v1/admin/dlq?limit=10', { credentials: 'include' });
+        if (!res.ok) throw new Error('failed');
+        const data = await res.json();
+        const items = data.items || [];
+        if (!items.length) {
+          tbody.innerHTML = '<tr><td colspan="4" class="text-center py-4" style="color:var(--text-muted)">No recent activity</td></tr>';
+          return;
+        }
+        tbody.innerHTML = items.map(item => {
+          const ts = item.created_at ? new Date(item.created_at).toLocaleString() : '-';
+          const kind = item.job_kind || 'unknown';
+          const action = 'Failed';
+          const statusClass = item.retried_at ? 'badge-mini--ready' : 'badge-mini--error';
+          const statusLabel = item.retried_at ? 'Retried' : 'Failed';
+          return `<tr>
+            <td style="white-space:nowrap">${ts}</td>
+            <td>${esc(kind)}</td>
+            <td>${esc(action)}</td>
+            <td><span class="badge-mini ${statusClass}">${statusLabel}</span></td>
+          </tr>`;
+        }).join('');
+      } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="4" class="text-center py-4" style="color:var(--text-muted)">Unable to load activity</td></tr>';
+      }
+    }
+    function esc(s) { return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\''':'&apos;'}[c])); }
+
+    /* ===== Quick Actions ===== */
+    async function runReplication() {
+      const btn = document.getElementById('btn-run-replication');
+      btn.disabled = true;
+      try {
+        // Try the run replication endpoint; if it 404s, just show toast
+        const res = await fetch('/api/v1/admin/replicate', { method: 'POST', credentials: 'include' });
+        if (res.ok) {
+          if (window.sofiaToast) window.sofiaToast({ message: 'Replication started', type: 'success' });
+        } else {
+          if (window.sofiaToast) window.sofiaToast({ message: 'Replication endpoint not available', type: 'warning' });
+        }
+      } catch (e) {
+        if (window.sofiaToast) window.sofiaToast({ message: 'Replication endpoint not available', type: 'warning' });
+      }
+      btn.disabled = false;
+    }
+
+    /* ===== Init ===== */
     loadStats();
     checkHealth();
+    loadActivity();
+    setInterval(loadStats, 30000);
     setInterval(checkHealth, 10000);
   </script>
 </BaseLayout>

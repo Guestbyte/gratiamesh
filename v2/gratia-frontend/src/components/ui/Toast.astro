@@ -1,0 +1,114 @@
+---
+// Toast container — mounted once in BaseLayout.astro
+// Exposes window.sofiaToast({ message, type?, duration? })
+---
+
+<div id="toast-stack" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full"></div>
+
+<style is:inline>
+  .gm-toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-lg);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    animation: toastIn 0.2s var(--ease-enter);
+    position: relative;
+    overflow: hidden;
+  }
+  .gm-toast--success { border-left: 3px solid var(--gm-success); }
+  .gm-toast--error   { border-left: 3px solid var(--gm-error); }
+  .gm-toast--warning { border-left: 3px solid var(--gm-core-amber); }
+  .gm-toast--info    { border-left: 3px solid var(--gm-mesh-teal); }
+  .gm-toast__progress {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 2px;
+    background: var(--accent);
+    opacity: 0.5;
+    transition: width linear;
+  }
+  .gm-toast__icon {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.875rem;
+  }
+  .gm-toast__close {
+    flex-shrink: 0;
+    margin-left: auto;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1rem;
+    cursor: pointer;
+    padding: 0;
+    line-height: 1;
+    opacity: 0.6;
+    transition: opacity 0.15s;
+  }
+  .gm-toast__close:hover { opacity: 1; }
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateX(1rem); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes toastOut {
+    from { opacity: 1; transform: translateX(0); }
+    to   { opacity: 0; transform: translateX(1rem); }
+  }
+  .gm-toast--out {
+    animation: toastOut 0.2s var(--ease-exit) forwards;
+  }
+</style>
+
+<script is:inline>
+(function() {
+  const stack = document.getElementById('toast-stack');
+  const MAX_TOASTS = 5;
+
+  window.sofiaToast = function({ message, type = 'info', duration = 4000 }) {
+    if (!stack) return;
+    // Remove oldest if max reached
+    while (stack.children.length >= MAX_TOASTS) {
+      stack.removeChild(stack.firstChild);
+    }
+
+    const toast = document.createElement('div');
+    toast.className = 'gm-toast gm-toast--' + type;
+
+    const icons = { success: '✓', error: '✕', warning: '⚠', info: 'ℹ' };
+
+    toast.innerHTML = `
+      <span class="gm-toast__icon">${icons[type] || icons.info}</span>
+      <span style="flex:1;min-width:0;">${message}</span>
+      <button class="gm-toast__close" onclick="this.parentElement.remove()">×</button>
+      <div class="gm-toast__progress" style="width:100%"></div>
+    `;
+
+    stack.appendChild(toast);
+
+    const progress = toast.querySelector('.gm-toast__progress');
+    if (progress && duration > 0) {
+      requestAnimationFrame(() => {
+        progress.style.transition = `width ${duration}ms linear`;
+        progress.style.width = '0%';
+      });
+    }
+
+    setTimeout(() => {
+      toast.classList.add('gm-toast--out');
+      setTimeout(() => toast.remove(), 200);
+    }, duration);
+  };
+})();
+</script>
