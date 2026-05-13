@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import LoadingSpinner from '../components/ui/LoadingSpinner.astro';
 export const prerender = true;
 ---
 
@@ -9,8 +10,8 @@ export const prerender = true;
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
     <div class="card">
       <div class="card-body">
-        <h3 class="font-semibold mb-2">Información del Sistema</h3>
-        <p class="text-sm text-gm-steel">Versión: <span id="version">-</span></p>
+        <h3 class="font-semibold mb-2">System Information</h3>
+        <p class="text-sm text-gm-steel">Version: <span id="version"><LoadingSpinner inline={true} size="sm" /></span></p>
         <p class="text-sm text-gm-steel">API Docs: <a href="/docs" class="text-gm-teal">/docs</a></p>
         <p class="text-sm text-gm-steel">OpenAPI: <a href="/openapi.json" class="text-gm-teal">/openapi.json</a></p>
       </div>
@@ -18,9 +19,9 @@ export const prerender = true;
 
     <div class="card">
       <div class="card-body">
-        <h3 class="font-semibold mb-2">Cuenta</h3>
-        <p class="text-sm text-gm-steel mb-3">Cierra tu sesión actual y vuelve a la pantalla de login.</p>
-        <button onclick="logout()" class="btn-danger">Cerrar sesión</button>
+        <h3 class="font-semibold mb-2">Account</h3>
+        <p class="text-sm text-gm-steel mb-3">Close your current session and return to the login screen.</p>
+        <button onclick="logout()" class="btn-danger">Log out</button>
       </div>
     </div>
   </div>

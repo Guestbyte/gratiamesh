@@ -1,5 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Modal from '../components/ui/Modal.astro';
+import LoadingSpinner from '../components/ui/LoadingSpinner.astro';
 export const prerender = true;
 ---
 
@@ -18,14 +20,17 @@ export const prerender = true;
   <div id="panel-llms">
     <div class="card">
       <div class="card-body p-0">
-        <table class="w-full text-sm">
-          <thead class="border-b border-[var(--border)]">
-            <tr class="text-left text-[var(--text-muted)]">
-              <th class="px-4 py-3 font-medium">Name</th>
-              <th class="px-4 py-3 font-medium">Provider</th>
-              <th class="px-4 py-3 font-medium">Model</th>
-              <th class="px-4 py-3 font-medium">Status</th>
-              <th class="px-4 py-3 font-medium text-right">Actions</th>
+        <div id="llms-loading" class="p-8 text-center">
+          <LoadingSpinner label="Loading LLMs..." />
+        </div>
+        <table class="gm-table" id="llms-table" style="display:none;">
+          <thead>
+            <tr>
+              <th class="gm-table__th">Name</th>
+              <th class="gm-table__th">Provider</th>
+              <th class="gm-table__th">Model</th>
+              <th class="gm-table__th">Status</th>
+              <th class="gm-table__th" style="text-align:right">Actions</th>
             </tr>
           </thead>
           <tbody id="llms-list"></tbody>
@@ -40,18 +45,18 @@ export const prerender = true;
   <div id="panel-providers" style="display:none;">
     <div class="flex justify-between items-center mb-4">
       <p class="text-sm text-[var(--text-muted)]">Direct management of providers and keys in Bifrost gateway.</p>
-      <button onclick="loadProviders()" class="btn-secondary btn-sm">↻ Refresh</button>
+      <button onclick="loadProviders()" class="btn-secondary btn-sm">&#x21BB; Refresh</button>
     </div>
     <div class="card mb-4">
       <div class="card-body p-0">
-        <table class="w-full text-sm">
-          <thead class="border-b border-[var(--border)]">
-            <tr class="text-left text-[var(--text-muted)]">
-              <th class="px-4 py-3 font-medium">Provider</th>
-              <th class="px-4 py-3 font-medium">Kind</th>
-              <th class="px-4 py-3 font-medium">Models</th>
-              <th class="px-4 py-3 font-medium">Status</th>
-              <th class="px-4 py-3 font-medium text-right">Actions</th>
+        <table class="gm-table">
+          <thead>
+            <tr>
+              <th class="gm-table__th">Provider</th>
+              <th class="gm-table__th">Kind</th>
+              <th class="gm-table__th">Models / Keys</th>
+              <th class="gm-table__th">Status</th>
+              <th class="gm-table__th" style="text-align:right">Actions</th>
             </tr>
           </thead>
           <tbody id="providers-list"></tbody>
@@ -59,8 +64,8 @@ export const prerender = true;
       </div>
     </div>
     <div class="flex gap-2">
-      <button onclick="showProviderModal()" class="btn-primary">+ Provider</button>
-      <button onclick="showKeyModal()" class="btn-secondary">+ Key</button>
+      <button onclick="GMModals['providerModal'].open()" class="btn-primary">+ Provider</button>
+      <button onclick="GMModals['keyModal'].open()" class="btn-secondary">+ Key</button>
     </div>
   </div>
 
@@ -98,7 +103,7 @@ export const prerender = true;
           <div class="px-4 py-3 border-t border-[var(--border)]">
             <div class="flex gap-2">
               <textarea id="pg-input" placeholder="Type your message..." rows="1" class="input-field flex-1 resize-none text-sm" style="min-height: 40px; max-height: 120px;"></textarea>
-              <button onclick="pgSend()" class="btn-primary" id="pg-send-btn">➤</button>
+              <button onclick="pgSend()" class="btn-primary" id="pg-send-btn">&#x27A4;</button>
             </div>
           </div>
         </div>
@@ -106,108 +111,102 @@ export const prerender = true;
     </div>
   </div>
 
-  <div id="llmModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:50;align-items:center;justify-content:center;">
-    <div class="card max-w-lg w-full mx-4" style="max-height:90vh;overflow:auto;">
-      <div class="card-body">
-        <h3 class="text-lg font-bold mb-4" id="llm-modal-title">New LLM</h3>
-        <form id="llmForm" class="space-y-3">
-          <input type="hidden" id="llm-id" />
-          <div>
-            <label class="block text-xs text-[var(--text-muted)] mb-1">Name *</label>
-            <input type="text" id="llm-name" placeholder="gpt-4o" required class="input-field w-full" />
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs text-[var(--text-muted)] mb-1">Provider *</label>
-              <select id="llm-provider" class="input-field w-full">
-                <option value="openai">OpenAI</option>
-                <option value="anthropic">Anthropic</option>
-                <option value="google">Google</option>
-                <option value="azure">Azure</option>
-                <option value="groq">Groq</option>
-                <option value="ollama">Ollama</option>
-                <option value="openrouter">OpenRouter</option>
-                <option value="custom">Custom</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs text-[var(--text-muted)] mb-1">Model Name *</label>
-              <input type="text" id="llm-model-name" placeholder="gpt-4o" required class="input-field w-full" />
-            </div>
-          </div>
-          <div>
-            <label class="block text-xs text-[var(--text-muted)] mb-1">Base URL (optional)</label>
-            <input type="text" id="llm-base-url" placeholder="https://api.openai.com/v1" class="input-field w-full" />
-          </div>
-          <div>
-            <label class="block text-xs text-[var(--text-muted)] mb-1">API Key (optional)</label>
-            <input type="password" id="llm-api-key" placeholder="sk-..." class="input-field w-full" />
-          </div>
-          <div class="grid grid-cols-3 gap-3">
-            <div>
-              <label class="block text-xs text-[var(--text-muted)] mb-1">Max Input</label>
-              <input type="number" id="llm-max-input" placeholder="128000" class="input-field w-full" />
-            </div>
-            <div>
-              <label class="block text-xs text-[var(--text-muted)] mb-1">Max Output</label>
-              <input type="number" id="llm-max-output" placeholder="4096" class="input-field w-full" />
-            </div>
-            <div>
-              <label class="block text-xs text-[var(--text-muted)] mb-1">Temperature</label>
-              <input type="number" id="llm-temp" step="0.1" min="0" max="2" placeholder="1.0" class="input-field w-full" />
-            </div>
-          </div>
-          <div class="flex items-center gap-2">
-            <input type="checkbox" id="llm-enabled" checked class="accent-[var(--accent)]" />
-            <label for="llm-enabled" class="text-sm cursor-pointer">Enabled</label>
-          </div>
-          <div class="flex gap-2 justify-end pt-2">
-            <button type="button" onclick="closeLLMModal()" class="btn-ghost">Cancel</button>
-            <button type="submit" class="btn-primary">Save</button>
-          </div>
-        </form>
+  <Modal id="llmModal" title="New LLM" size="lg">
+    <form id="llmForm" class="space-y-3">
+      <input type="hidden" id="llm-id" />
+      <div>
+        <label class="block text-xs text-[var(--text-muted)] mb-1">Name *</label>
+        <input type="text" id="llm-name" placeholder="gpt-4o" required class="input-field w-full" />
       </div>
-    </div>
-  </div>
-
-  <div id="providerModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:50;align-items:center;justify-content:center;">
-    <div class="card max-w-md w-full mx-4">
-      <div class="card-body">
-        <h3 class="text-lg font-bold mb-4">Create Provider in Bifrost</h3>
-        <form id="providerForm" class="space-y-3">
-          <input type="text" id="bp-name" placeholder="Provider name" required class="input-field w-full" />
-          <div class="flex gap-2 justify-end">
-            <button type="button" onclick="document.getElementById('providerModal').style.display='none'" class="btn-ghost">Cancel</button>
-            <button type="submit" class="btn-primary">Create</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <div id="keyModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:50;align-items:center;justify-content:center;">
-    <div class="card max-w-lg w-full mx-4" style="max-height:90vh;overflow:auto;">
-      <div class="card-body">
-        <h3 class="text-lg font-bold mb-4">Create Key in Bifrost</h3>
-        <form id="keyForm" class="space-y-3">
-          <select id="bk-provider" class="input-field w-full">
-            <option value="">Select provider...</option>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs text-[var(--text-muted)] mb-1">Provider *</label>
+          <select id="llm-provider" class="input-field w-full">
+            <option value="openai">OpenAI</option>
+            <option value="anthropic">Anthropic</option>
+            <option value="google">Google</option>
+            <option value="azure">Azure</option>
+            <option value="groq">Groq</option>
+            <option value="ollama">Ollama</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="custom">Custom</option>
           </select>
-          <input type="text" id="bk-key-name" placeholder="Key name" required class="input-field w-full" />
-          <input type="password" id="bk-key-value" placeholder="API Key value" required class="input-field w-full" />
-          <input type="text" id="bk-models" placeholder="Models (comma-separated, or * for all)" value="*" class="input-field w-full" />
-          <div class="flex gap-2 justify-end">
-            <button type="button" onclick="document.getElementById('keyModal').style.display='none'" class="btn-ghost">Cancel</button>
-            <button type="submit" class="btn-primary">Create</button>
-          </div>
-        </form>
+        </div>
+        <div>
+          <label class="block text-xs text-[var(--text-muted)] mb-1">Model Name *</label>
+          <input type="text" id="llm-model-name" placeholder="gpt-4o" required class="input-field w-full" />
+        </div>
       </div>
+      <div>
+        <label class="block text-xs text-[var(--text-muted)] mb-1">Base URL (optional)</label>
+        <input type="text" id="llm-base-url" placeholder="https://api.openai.com/v1" class="input-field w-full" />
+      </div>
+      <div>
+        <label class="block text-xs text-[var(--text-muted)] mb-1">API Key (optional)</label>
+        <input type="password" id="llm-api-key" placeholder="sk-..." class="input-field w-full" />
+      </div>
+      <div class="grid grid-cols-3 gap-3">
+        <div>
+          <label class="block text-xs text-[var(--text-muted)] mb-1">Max Input</label>
+          <input type="number" id="llm-max-input" placeholder="128000" class="input-field w-full" />
+        </div>
+        <div>
+          <label class="block text-xs text-[var(--text-muted)] mb-1">Max Output</label>
+          <input type="number" id="llm-max-output" placeholder="4096" class="input-field w-full" />
+        </div>
+        <div>
+          <label class="block text-xs text-[var(--text-muted)] mb-1">Temperature</label>
+          <input type="number" id="llm-temp" step="0.1" min="0" max="2" placeholder="1.0" class="input-field w-full" />
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <input type="checkbox" id="llm-enabled" checked class="accent-[var(--accent)]" />
+        <label for="llm-enabled" class="text-sm cursor-pointer">Enabled</label>
+      </div>
+      <div class="flex gap-2 justify-end pt-2">
+        <button type="button" onclick="GMModals['llmModal'].close()" class="btn-ghost">Cancel</button>
+        <button type="submit" class="btn-primary">Save</button>
+      </div>
+    </form>
+  </Modal>
+
+  <Modal id="providerModal" title="Create Provider in Bifrost" size="md">
+    <form id="providerForm" class="space-y-3">
+      <input type="text" id="bp-name" placeholder="Provider name" required class="input-field w-full" />
+      <div class="flex gap-2 justify-end">
+        <button type="button" onclick="GMModals['providerModal'].close()" class="btn-ghost">Cancel</button>
+        <button type="submit" class="btn-primary">Create</button>
+      </div>
+    </form>
+  </Modal>
+
+  <Modal id="keyModal" title="Create Key in Bifrost" size="lg">
+    <form id="keyForm" class="space-y-3">
+      <select id="bk-provider" class="input-field w-full">
+        <option value="">Select provider...</option>
+      </select>
+      <input type="text" id="bk-key-name" placeholder="Key name" required class="input-field w-full" />
+      <input type="password" id="bk-key-value" placeholder="API Key value" required class="input-field w-full" />
+      <input type="text" id="bk-models" placeholder="Models (comma-separated, or * for all)" value="*" class="input-field w-full" />
+      <div class="flex gap-2 justify-end">
+        <button type="button" onclick="GMModals['keyModal'].close()" class="btn-ghost">Cancel</button>
+        <button type="submit" class="btn-primary">Create</button>
+      </div>
+    </form>
+  </Modal>
+
+  <Modal id="confirmLLMModal" title="Confirm" size="sm" closeOnOverlay={false} showCloseBtn={false}>
+    <p id="confirmLLMMsg" class="mb-6 text-[var(--text-muted)]"></p>
+    <div class="flex gap-2 justify-end">
+      <button onclick="closeConfirmLLM()" class="btn-ghost">Cancel</button>
+      <button onclick="doDeleteLLM()" class="btn-danger">Delete</button>
     </div>
-  </div>
+  </Modal>
 
   <script is:inline>
     let currentTab = 'llms';
     let editingLLMId = null;
+    let pendingDeleteLLMId = null;
 
     function switchTab(tab) {
       currentTab = tab;
@@ -230,25 +229,28 @@ export const prerender = true;
         const res = await fetch('/api/v1/llm', { credentials: 'include' });
         if (!res.ok) return;
         const items = await res.json();
+        document.getElementById('llms-loading').style.display = 'none';
         const tbody = document.getElementById('llms-list');
         const empty = document.getElementById('llms-empty');
         if (!items || items.length === 0) {
           tbody.innerHTML = '';
           empty.classList.remove('hidden');
+          document.getElementById('llms-table').style.display = 'none';
           return;
         }
         empty.classList.add('hidden');
+        document.getElementById('llms-table').style.display = 'table';
         tbody.innerHTML = items.map(l => `
-          <tr class="border-b border-[var(--border)] hover:bg-[var(--nav-hover-bg)] transition-colors">
-            <td class="px-4 py-3 font-medium">${l.name}</td>
-            <td class="px-4 py-3"><span class="badge badge-info">${l.provider}</span></td>
-            <td class="px-4 py-3 text-xs text-[var(--text-muted)]">${l.model_name}</td>
-            <td class="px-4 py-3">
+          <tr class="gm-table__tr">
+            <td class="gm-table__td font-medium">${l.name}</td>
+            <td class="gm-table__td"><span class="badge badge-info">${l.provider}</span></td>
+            <td class="gm-table__td text-xs text-[var(--text-muted)]">${l.model_name}</td>
+            <td class="gm-table__td">
               <button onclick="toggleLLM('${l.id}', ${!l.enabled})" class="badge ${l.enabled ? 'badge-success' : 'badge-error'}">${l.enabled ? 'Active' : 'Inactive'}</button>
             </td>
-            <td class="px-4 py-3 text-right">
-              <button onclick="editLLM('${l.id}')" class="btn-sm btn-ghost" style="padding:0.25rem 0.5rem;font-size:0.75rem;">\u270E</button>
-              <button onclick="deleteLLM('${l.id}')" class="btn-sm btn-danger ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">\uD83D\uDDD1</button>
+            <td class="gm-table__td" style="text-align:right">
+              <button onclick="editLLM('${l.id}')" class="btn-sm btn-ghost" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x270E;</button>
+              <button onclick="promptDeleteLLM('${l.id}')" class="btn-sm btn-danger ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F5D1;</button>
             </td>
           </tr>
         `).join('');
@@ -257,15 +259,9 @@ export const prerender = true;
 
     function showCreateModal() {
       editingLLMId = null;
-      document.getElementById('llm-modal-title').textContent = 'New LLM';
       document.getElementById('llmForm').reset();
       document.getElementById('llm-id').value = '';
-      document.getElementById('llmModal').style.display = 'flex';
-    }
-
-    function closeLLMModal() {
-      document.getElementById('llmModal').style.display = 'none';
-      editingLLMId = null;
+      GMModals['llmModal'].open();
     }
 
     async function editLLM(id) {
@@ -274,7 +270,6 @@ export const prerender = true;
         if (!res.ok) return;
         const l = await res.json();
         editingLLMId = id;
-        document.getElementById('llm-modal-title').textContent = 'Edit LLM';
         document.getElementById('llm-id').value = id;
         document.getElementById('llm-name').value = l.name;
         document.getElementById('llm-provider').value = l.provider;
@@ -285,12 +280,23 @@ export const prerender = true;
         document.getElementById('llm-max-output').value = l.max_output_tokens?.Int32 || '';
         document.getElementById('llm-temp').value = l.temperature?.Float64 || '';
         document.getElementById('llm-enabled').checked = l.enabled;
-        document.getElementById('llmModal').style.display = 'flex';
+        GMModals['llmModal'].open();
       } catch (e) {}
     }
 
-    async function deleteLLM(id) {
-      if (!confirm('Delete this LLM?')) return;
+    function promptDeleteLLM(id) {
+      pendingDeleteLLMId = id;
+      document.getElementById('confirmLLMMsg').textContent = 'Delete this LLM?';
+      GMModals['confirmLLMModal'].open();
+    }
+    function closeConfirmLLM() {
+      pendingDeleteLLMId = null;
+      GMModals['confirmLLMModal'].close();
+    }
+    async function doDeleteLLM() {
+      const id = pendingDeleteLLMId;
+      closeConfirmLLM();
+      if (!id) return;
       try {
         const res = await fetch('/api/v1/llm/' + id, { method: 'DELETE', credentials: 'include' });
         if (res.ok) loadLLMs();
@@ -333,7 +339,7 @@ export const prerender = true;
           credentials: 'include'
         });
         if (res.ok) {
-          closeLLMModal();
+          GMModals['llmModal'].close();
           loadLLMs();
         }
       } catch (e) {}
@@ -356,25 +362,18 @@ export const prerender = true;
         tbody.innerHTML = providers.map(p => {
           const pk = keys.filter(k => k.provider === (p.provider || p.name));
           return `
-            <tr class="border-b border-[var(--border)] hover:bg-[var(--nav-hover-bg)] transition-colors">
-              <td class="px-4 py-3 font-medium">${p.provider || p.name}</td>
-              <td class="px-4 py-3"><span class="badge badge-info">${p.kind || '-'}</span></td>
-              <td class="px-4 py-3 text-xs text-[var(--text-muted)]">${(p.models || []).length} models \u00B7 ${pk.length} keys</td>
-              <td class="px-4 py-3"><span class="badge ${p.enabled !== false ? 'badge-success' : 'badge-error'}">${p.enabled !== false ? 'Active' : 'Inactive'}</span></td>
-              <td class="px-4 py-3 text-right">
-                <button onclick="deleteProvider('${p.provider || p.name}')" class="btn-sm btn-danger" style="padding:0.25rem 0.5rem;font-size:0.75rem;">\uD83D\uDDD1</button>
+            <tr class="gm-table__tr">
+              <td class="gm-table__td font-medium">${p.provider || p.name}</td>
+              <td class="gm-table__td"><span class="badge badge-info">${p.kind || '-'}</span></td>
+              <td class="gm-table__td text-xs text-[var(--text-muted)]">${(p.models || []).length} models &#x00B7; ${pk.length} keys</td>
+              <td class="gm-table__td"><span class="badge ${p.enabled !== false ? 'badge-success' : 'badge-error'}">${p.enabled !== false ? 'Active' : 'Inactive'}</span></td>
+              <td class="gm-table__td" style="text-align:right">
+                <button onclick="deleteProvider('${p.provider || p.name}')" class="btn-sm btn-danger" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F5D1;</button>
               </td>
             </tr>
           `;
         }).join('');
       } catch (e) {}
-    }
-
-    function showProviderModal() {
-      document.getElementById('providerModal').style.display = 'flex';
-    }
-    function showKeyModal() {
-      document.getElementById('keyModal').style.display = 'flex';
     }
 
     async function deleteProvider(name) {
@@ -396,7 +395,7 @@ export const prerender = true;
           credentials: 'include'
         });
         if (res.ok) {
-          document.getElementById('providerModal').style.display = 'none';
+          GMModals['providerModal'].close();
           document.getElementById('providerForm').reset();
           loadProviders();
         }
@@ -422,7 +421,7 @@ export const prerender = true;
           credentials: 'include'
         });
         if (res.ok) {
-          document.getElementById('keyModal').style.display = 'none';
+          GMModals['keyModal'].close();
           document.getElementById('keyForm').reset();
           loadProviders();
         }
@@ -466,7 +465,7 @@ export const prerender = true;
       messages.push({ role: 'user', content: text });
 
       const loadingId = 'pg-loading-' + Date.now();
-      area.insertAdjacentHTML('beforeend', `<div class="flex justify-start" id="${loadingId}"><div class="px-3 py-2 rounded-lg text-sm bg-[var(--surface)] border border-[var(--border)]"><span class="animate-pulse">\u258C</span> Thinking...</div></div>`);
+      area.insertAdjacentHTML('beforeend', `<div class="flex justify-start" id="${loadingId}"><div class="px-3 py-2 rounded-lg text-sm bg-[var(--surface)] border border-[var(--border)]"><span class="animate-pulse">&#x258C;</span> Thinking...</div></div>`);
       area.scrollTop = area.scrollHeight;
 
       try {
