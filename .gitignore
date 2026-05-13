@@ -31,3 +31,18 @@ venv
 env
 
 backend/=0.3
+
+# ── GratiaMesh v2 ─────────────────────────────────────────────────────────────
+# Node / frontend build artifacts (v2)
+v2/**/node_modules
+v2/gratia-frontend/dist
+v2/gratia-frontend/.astro
+v2/gratia-frontend/playwright-report
+v2/gratia-frontend/test-results
+v2/**/*.log
+
+# Go build artifacts (v2)
+v2/**/tmp
+v2/**/main
+v2/**/gratia
+v2/bin

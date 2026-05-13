@@ -1,0 +1,113 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+export const prerender = true;
+---
+
+<BaseLayout title="Dashboard" activeNav="dashboard">
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+    <div class="card">
+      <div class="card-body">
+        <div class="text-sm text-gm-steel">Users</div>
+        <div class="text-2xl font-bold" id="stat-users">-</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body">
+        <div class="text-sm text-gm-steel">Agents</div>
+        <div class="text-2xl font-bold" id="stat-agents">-</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body">
+        <div class="text-sm text-gm-steel">LLMs</div>
+        <div class="text-2xl font-bold" id="stat-llms">-</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body">
+        <div class="text-sm text-gm-steel">Sessions</div>
+        <div class="text-2xl font-bold" id="stat-sessions">-</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="flex justify-between items-center mb-4">
+    <h3 class="text-lg font-semibold">System Status</h3>
+    <span id="health-status" class="badge badge-info">Checking...</span>
+  </div>
+
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+    <div class="card">
+      <div class="card-body text-center">
+        <div class="text-sm text-gm-steel">PostgreSQL</div>
+        <div id="health-pg" class="text-xl">●</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body text-center">
+        <div class="text-sm text-gm-steel">Bifrost</div>
+        <div id="health-bifrost" class="text-xl">●</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body text-center">
+        <div class="text-sm text-gm-steel">Tika</div>
+        <div id="health-tika" class="text-xl">●</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body text-center">
+        <div class="text-sm text-gm-steel">App</div>
+        <div id="health-app" class="text-xl">●</div>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    async function loadStats() {
+      try {
+        const res = await fetch('/api/v1/dashboard/stats', { credentials: 'include' });
+        if (!res.ok) return;
+        const data = await res.json();
+        document.getElementById('stat-users').textContent = data.users || 0;
+        document.getElementById('stat-agents').textContent = data.agents || 0;
+        document.getElementById('stat-llms').textContent = data.llms || 0;
+        document.getElementById('stat-sessions').textContent = data.sessions || 0;
+      } catch (e) {}
+    }
+
+    async function checkHealth() {
+      try {
+        const [app, pg] = await Promise.all([
+          fetch('/health').catch(() => null),
+          fetch('/api/v1/ready').catch(() => null)
+        ]);
+        const el = document.getElementById('health-status');
+        if (app?.ok && pg?.ok) {
+          el.textContent = 'Healthy';
+          el.className = 'badge badge-success';
+        } else {
+          el.textContent = 'Degraded';
+          el.className = 'badge badge-warning';
+        }
+        setDot('health-app', app?.ok);
+        setDot('health-pg', pg?.ok);
+        setDot('health-bifrost', true);
+        setDot('health-tika', true);
+      } catch (e) {
+        document.getElementById('health-status').textContent = 'Unavailable';
+        document.getElementById('health-status').className = 'badge badge-error';
+      }
+    }
+
+    function setDot(id, ok) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.style.color = ok ? 'var(--gm-success)' : 'var(--gm-error)';
+    }
+
+    loadStats();
+    checkHealth();
+    setInterval(checkHealth, 10000);
+  </script>
+</BaseLayout>

@@ -1,0 +1,60 @@
+---
+export const prerender = true;
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>Login - GratiaMesh</title>
+  <link rel="stylesheet" href="/gratia-theme.css" />
+</head>
+<body class="bg-gm-ocean min-h-screen flex items-center justify-center">
+  <div class="card max-w-md w-full mx-4">
+    <div class="card-body text-center">
+      <h1 class="text-2xl font-bold text-gm-teal mb-2">GratiaMesh</h1>
+      <p class="text-gm-steel mb-6">Sign in to continue</p>
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <input type="text" id="email" placeholder="Email or username" required class="input-field w-full" />
+        </div>
+        <div>
+          <input type="password" id="password" placeholder="Password" required class="input-field w-full" />
+        </div>
+        <button type="submit" class="btn-primary w-full">Sign in</button>
+      </form>
+      <p id="error" class="text-gm-crimson mt-4 hidden"></p>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      const errorEl = document.getElementById('error');
+      
+      try {
+        const res = await fetch('/api/v1/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+          credentials: 'include',
+        });
+        
+        if (res.ok) {
+          window.location.href = '/';
+        } else {
+          const data = await res.json();
+          errorEl.textContent = data.error || 'Invalid credentials';
+          errorEl.classList.remove('hidden');
+        }
+      } catch (err) {
+        errorEl.textContent = 'Connection error';
+        errorEl.classList.remove('hidden');
+      }
+    });
+  </script>
+</body>
+</html>

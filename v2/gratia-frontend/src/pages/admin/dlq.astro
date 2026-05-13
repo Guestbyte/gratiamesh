@@ -1,0 +1,99 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+export const prerender = true;
+---
+
+<BaseLayout title="DLQ" activeNav="dlq">
+  <div class="flex justify-between items-center mb-6">
+    <h2 class="text-2xl font-bold">Dead Letter Queue</h2>
+    <div class="flex gap-2">
+      <select id="kind-filter" class="input-field text-sm" onchange="loadDLQ()">
+        <option value="">All types</option>
+        <option value="IngestKnowledgeJob">Ingest Knowledge</option>
+        <option value="AgentRunJob">Agent Run</option>
+        <option value="ReconcileBifrostJob">Reconcile Bifrost</option>
+      </select>
+      <button onclick="loadDLQ()" class="btn-secondary btn-sm">↻ Refresh</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body p-0">
+      <table class="w-full text-sm">
+        <thead class="border-b border-[var(--border)]">
+          <tr class="text-left text-[var(--text-muted)]">
+            <th class="px-4 py-3 font-medium">Type</th>
+            <th class="px-4 py-3 font-medium">Args</th>
+            <th class="px-4 py-3 font-medium">Attempts</th>
+            <th class="px-4 py-3 font-medium">Error</th>
+            <th class="px-4 py-3 font-medium">Kind</th>
+            <th class="px-4 py-3 font-medium">Created</th>
+            <th class="px-4 py-3 font-medium text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="dlq-list"></tbody>
+      </table>
+      <div id="dlq-empty" class="hidden p-8 text-center text-[var(--text-muted)]">
+        No failed jobs. The queue is clean.
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    async function loadDLQ() {
+      try {
+        const kind = document.getElementById('kind-filter').value;
+        const res = await fetch(`/api/v1/admin/dlq?limit=50${kind ? '&kind=' + kind : ''}`, { credentials: 'include' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const items = data.items || [];
+        const tbody = document.getElementById('dlq-list');
+        const empty = document.getElementById('dlq-empty');
+
+        if (items.length === 0) {
+          tbody.innerHTML = '';
+          empty.classList.remove('hidden');
+          return;
+        }
+        empty.classList.add('hidden');
+
+        tbody.innerHTML = items.map(item => {
+          const errKind = item.error_kind?.String || 'unknown';
+          const isPermanent = errKind.startsWith('permanent');
+          return `
+            <tr class="border-b border-[var(--border)] hover:bg-[var(--nav-hover-bg)] transition-colors">
+              <td class="px-4 py-3 font-medium">${item.job_kind}</td>
+              <td class="px-4 py-3 text-xs text-[var(--text-muted)] font-mono max-w-[200px] truncate">${JSON.stringify(item.job_args).slice(0, 60)}...</td>
+              <td class="px-4 py-3">${item.attempts}</td>
+              <td class="px-4 py-3 text-xs max-w-[200px] truncate" title="${item.last_error}">${item.last_error}</td>
+              <td class="px-4 py-3"><span class="badge ${isPermanent ? 'badge-error' : 'badge-info'}">${errKind}</span></td>
+              <td class="px-4 py-3 text-xs text-[var(--text-muted)]">${new Date(item.created_at).toLocaleString()}</td>
+              <td class="px-4 py-3 text-right">
+                <button onclick="retryJob('${item.id}')" class="btn-primary btn-sm" style="padding:0.25rem 0.5rem;font-size:0.75rem;">↻</button>
+                <button onclick="deleteJob('${item.id}')" class="btn-danger btn-sm ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">🗑</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      } catch (e) {}
+    }
+
+    async function retryJob(id) {
+      if (!confirm('Retry this job?')) return;
+      try {
+        await fetch(`/api/v1/admin/dlq/${id}/retry`, { method: 'POST', credentials: 'include' });
+        loadDLQ();
+      } catch (e) {}
+    }
+
+    async function deleteJob(id) {
+      if (!confirm('Delete this job from the DLQ?')) return;
+      try {
+        await fetch(`/api/v1/admin/dlq/${id}`, { method: 'DELETE', credentials: 'include' });
+        loadDLQ();
+      } catch (e) {}
+    }
+
+    loadDLQ();
+  </script>
+</BaseLayout>

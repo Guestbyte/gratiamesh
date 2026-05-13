@@ -1,203 +1,255 @@
-PROJECT_NAME := gratiamesh
-DOCKER_IMAGE := gratiamesh
-# Semver en fichero VERSION (raíz gratiamesh); usado en build Docker y etiquetas.
-VERSION := $(shell tr -d '[:space:]' < VERSION 2>/dev/null || echo 0.1.0)
+.PHONY: help dev dev-down dev-observability compose-config test test-v test-db test-llmgateway lint build docker-build go-update psql run-binary docs
+.DEFAULT_GOAL := help
 
-.PHONY: help
+# =============================================================================
+# GratiaMesh v2 — Makefile
+# =============================================================================
+# Go monolítico + Bifrost + PostgreSQL 17 + Tika
+# =============================================================================
+
+# Colors for terminal output
+BLUE   := \033[34m
+GREEN  := \033[32m
+YELLOW := \033[33m
+RED    := \033[31m
+CYAN   := \033[36m
+BOLD   := \033[1m
+RESET  := \033[0m
+
+# Go 1.25 binary (auto-downloaded by Go toolchain into module cache)
+GO := /home/fortiz/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.25.10.linux-amd64/bin/go
+
+# =============================================================================
+# HELP
+# =============================================================================
+
+## Show this help message with all available commands
 help:
-	@echo "Comandos disponibles:"
-	@echo "  make dev          - Levantar backend y frontend y mostrar logs (docker compose)"
-	@echo "  make dev-langfuse - Como dev + stack Langfuse (perfil compose langfuse)"
-	@echo "  make dev-e2e      - Igual que dev con rate limit desactivado (E2E Playwright sin 429)"
-	@echo "  make dev-down     - Parar servicios de desarrollo"
-	@echo "  make logs         - Ver logs en tiempo real"
-	@echo "  make logs-tail    - Últimas 200 líneas (todos los servicios)"
-	@echo "  make logs-errors  - Buscar patrones error/exception en logs recientes"
-	@echo "  make test-backend - Ejecutar tests de backend (pytest)"
-	@echo "  make test-ruff    - Ruff check sobre backend/ (pip install ruff; ver README para format)"
-	@echo "  make test-trivy   - Trivy: escaneo imagen $(DOCKER_IMAGE):latest (requiere make docker-build o imagen local; trivy en PATH o vía Docker)"
-	@echo "  make test-load           - Test carga: endpoints públicos (Python nativo + httpx)"
-	@echo "  make test-load-auth      - Test carga: endpoints autenticados (Python + httpx)"
-	@echo "  make test-load-duration  - Test carga: modo duración 30s, 100 concurrentes"
-	@echo "  make test-load-history   - Ver tabla comparativa histórica de tests de carga"
-	@echo "  make test-load-chat      - Test carga: chat completions (non-stream, mock LLM)"
-	@echo "  make test-load-chat-stream - Test carga: chat completions (streaming, mock LLM)"
-	@echo "  make test-front          - Ejecutar tests de frontend (vitest)"
-	@echo "  make test-front-coverage - Tests frontend con informe de cobertura (HTML en frontend/coverage/)"
-	@echo "  make test-e2e            - E2E Playwright completo (stack arriba; recomendado: make dev-e2e)"
-	@echo "  make test-e2e-targeted - E2E solo lo relacionado: E2E_ARGS='e2e/foo.spec.ts' o flags de Playwright"
-	@echo "  make docker-build - Imagen prod: tags $(DOCKER_IMAGE):$(VERSION) y $(DOCKER_IMAGE):latest"
-	@echo "  make docker-run   - Ejecutar imagen :latest localmente"
-	@echo "  make docker-stop  - Parar y eliminar contenedor de producción"
+	@echo ""
+	@echo "$(BOLD)$(CYAN)GratiaMesh v2 — Development Commands$(RESET)"
+	@echo ""
+	@echo "$(BOLD)$(YELLOW)Stack:$(RESET) Go 1.25 + Chi + eino + Bifrost + PostgreSQL 17 + Tika"
+	@echo "$(BOLD)$(YELLOW)Go binary:$(RESET) $(GO)"
+	@echo ""
+	@echo "$(BOLD)$(GREEN)Development:$(RESET)"
+	@echo "  make dev              Start full stack (docker compose up -d --build)"
+	@echo "  make dev-down         Stop all containers"
+	@echo "  make dev-observability Start with Jaeger profiling (T17)"
+	@echo "  make ps               Show running containers"
+	@echo "  make compose-config   Validate docker-compose.yml"
+	@echo ""
+	@echo "$(BOLD)$(GREEN)Testing:$(RESET)"
+	@echo "  make test             Run ALL Go tests (requires PostgreSQL :5432)"
+	@echo "  make test-v           Run ALL tests with verbose output"
+	@echo "  make test-db          Run database tests (internal/db)"
+	@echo "  make test-llmgateway  Run LLM gateway tests (internal/llmgateway)"
+	@echo "  make test-race        Run tests with race detector"
+	@echo ""
+	@echo "$(BOLD)$(GREEN)Database:$(RESET)"
+	@echo "  make psql             Open psql to gratia database"
+	@echo "  make migrate-up       Apply goose migrations"
+	@echo "  make migrate-down     Rollback last goose migration"
+	@echo "  make migrate-status   Check migration status"
+	@echo "  make sqlc-generate    Regenerate sqlc code from queries/"
+	@echo "  make postgres-clean   Wipe PostgreSQL volume (RESETS DATA)"
+	@echo ""
+	@echo "$(BOLD)$(GREEN)Build & Quality:$(RESET)"
+	@echo "  make build            Compile gratia binary -> bin/gratia"
+	@echo "  make docker-build     Build Docker image gratiamesh:latest"
+	@echo "  make lint             Run go vet + staticcheck"
+	@echo "  make vet              Run go vet only"
+	@echo ""
+	@echo "$(BOLD)$(GREEN)Go Toolchain:$(RESET)"
+	@echo "  make go-version      Show Go version"
+	@echo "  make go-update       Install Go 1.25 system-wide (sudo required)"
+	@echo "  make go-mod-tidy     Run go mod tidy"
+	@echo ""
+	@echo "$(BOLD)$(GREEN)One-shot:$(RESET)"
+	@echo "  make run-binary       Build + run binary (no Docker)"
+	@echo "  make docs             Show README with less"
+	@echo ""
+	@echo "$(BOLD)$(YELLOW)Examples:$(RESET)"
+	@echo "  make dev test-v              Start stack and run all tests"
+	@echo "  make build && ./bin/gratia   Build and run binary"
+	@echo "  make test-db test-llmgateway Run specific test suites"
+	@echo ""
 
-.PHONY: dev
+# =============================================================================
+# DEVELOPMENT
+# =============================================================================
+
+## Start full stack: gratiamesh + bifrost + postgresql + tika
 dev:
-	docker compose up -d && docker compose logs --follow
+	@echo "$(CYAN)[dev] Starting GratiaMesh v2 stack...$(RESET)"
+	cd "$(CURDIR)" && docker compose up -d --build
+	@echo "$(GREEN)[dev] Stack running:$(RESET)"
+	@echo "  API     : http://localhost:8080"
+	@echo "  Bifrost : http://localhost:8082"
+	@echo "  Postgres: localhost:5432"
+	@echo "  Tika    : http://localhost:9998"
 
-.PHONY: dev-langfuse
-dev-langfuse:
-	docker compose --profile langfuse up -d && docker compose --profile langfuse logs --follow
-
-.PHONY: dev-e2e
-dev-e2e:
-	SOFIA_APP_RATE_LIMIT_ENABLED=false SOFIA_KNOWLEDGE_SKIP_EMBEDDING_VALIDATION=true docker compose up -d && docker compose logs --follow
-
-.PHONY: dev-down
+## Stop all containers
 dev-down:
-	docker compose down -v
+	@echo "$(CYAN)[dev-down] Stopping stack...$(RESET)"
+	cd "$(CURDIR)" && docker compose down
 
-.PHONY: lint-front
-lint-front:
-	cd frontend && npm audit --audit-level=moderate
+## Start with Jaeger observability profile (T17)
+dev-observability:
+	@echo "$(CYAN)[dev-observability] Starting with Jaeger...$(RESET)"
+	@echo "$(YELLOW)NOTE: Requires OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4317$(RESET)"
+	cd "$(CURDIR)" && docker compose --profile observability up -d --build
+	@echo "$(GREEN)Jaeger UI: http://localhost:16686$(RESET)"
 
-.PHONY: lint-backend
-lint-backend:
-	cd backend && safety check -r requirements.txt || true # Install safety: pip install safety
+## Show running container status
+ps:
+	@docker compose ps
 
-.PHONY: update-front
-update-front:
-	cd frontend && npm update && npm audit fix
+## Validate docker-compose.yml
+compose-config:
+	@echo "$(CYAN)[compose-config] Validating docker-compose.yml...$(RESET)"
+	cd "$(CURDIR)" && docker compose config -q
+	@echo "$(GREEN)[compose-config] Valid OK$(RESET)"
 
-.PHONY: update-backend
-update-backend:
-	cd backend && pip install --upgrade -r requirements.txt
+# =============================================================================
+# TESTING (requires PostgreSQL running on localhost:5432)
+# =============================================================================
 
-.PHONY: logs
-logs:
-	docker compose logs --follow
+## Run ALL Go tests
+test:
+	@echo "$(CYAN)[test] Running all Go tests...$(RESET)"
+	cd gratia-backend && $(GO) test -count=1 ./...
+	@echo "$(GREEN)[test] All tests passed ✓$(RESET)"
 
-.PHONY: logs-tail
-logs-tail:
-	docker compose logs --tail 200
+## Run ALL tests with verbose output
+test-v:
+	@echo "$(CYAN)[test-v] Running all tests (verbose)...$(RESET)"
+	cd gratia-backend && $(GO) test -count=1 -v ./...
 
-.PHONY: logs-errors
-logs-errors:
-	@docker compose logs --tail 400 2>&1 | grep -iE 'error|exception|traceback|failed|fatal|ECONNREFUSED' || echo "(no matches in last 400 lines per service)"
+## Run database tests (internal/db)
+test-db:
+	@echo "$(CYAN)[test-db] Running database tests...$(RESET)"
+	cd gratia-backend && $(GO) test -count=1 -v ./internal/db/...
 
-.PHONY: test-backend
-test-backend:
-	cd backend && pytest
+## Run LLM gateway tests (internal/llmgateway)
+test-llmgateway:
+	@echo "$(CYAN)[test-llmgateway] Running Bifrost gateway tests...$(RESET)"
+	cd gratia-backend && $(GO) test -count=1 -v ./internal/llmgateway/...
 
-.PHONY: test-ruff
-test-ruff:
-	ruff check backend/
+## Run tests with race detector (slower, thorough)
+test-race:
+	@echo "$(CYAN)[test-race] Running tests with race detector...$(RESET)"
+	cd gratia-backend && $(GO) test -race -count=1 ./...
 
-# Imagen local $(DOCKER_IMAGE):latest (p. ej. tras make docker-build). Usa trivy si está en PATH; si no, contenedor aquasec/trivy con socket Docker.
-.PHONY: test-trivy
-test-trivy:
-	@if command -v trivy >/dev/null 2>&1; then \
-		trivy image --exit-code 1 --severity HIGH,CRITICAL $(DOCKER_IMAGE):latest; \
-	else \
-		docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --exit-code 1 --severity HIGH,CRITICAL $(DOCKER_IMAGE):latest; \
-	fi
+# =============================================================================
+# DATABASE
+# =============================================================================
 
-.PHONY: test-front
-test-front:
-	cd frontend && npm test
+## Open psql to gratia database
+psql:
+	@echo "$(CYAN)[psql] Connecting to gratia database...$(RESET)"
+	PGPASSWORD=gratia psql -h localhost -U gratia -d gratia
 
-.PHONY: test-front-coverage
-test-front-coverage:
-	cd frontend && npm run test:coverage
+## Apply goose migrations (T5)
+migrate-up:
+	@echo "$(CYAN)[migrate-up] Applying migrations...$(RESET)"
+	@cd gratia-backend && $(GO) run cmd/migrate/main.go || \
+		( $(GO) get github.com/pressly/goose/v3 && $(GO) run cmd/migrate/main.go )
 
-.PHONY: test-e2e
-test-e2e:
-	cd frontend && npm run test:e2e
+## Rollback last migration
+migrate-down:
+	@echo "$(YELLOW)[migrate-down] Rolling back last migration...$(RESET)"
+	@echo "$(RED)WARNING: This may lose data!$(RESET)"
+	@read -p "Continue? [y/N] " confirm && [ "$$confirm" = "y" ] || exit 1
+	PGPASSWORD=gratia goose -dir gratia-backend/migrations postgres "postgres://gratia:gratia@localhost:5432/gratia?sslmode=disable" down
 
-# Acota el E2E a lo tocado (archivo, carpeta o -g título). Requiere E2E_ARGS.
-# Ejemplos:
-#   make test-e2e-targeted E2E_ARGS="e2e/llms-crud.spec.ts"
-#   make test-e2e-targeted E2E_ARGS="e2e/knowledge.spec.ts e2e/chat.spec.ts"
-#   make test-e2e-targeted E2E_ARGS='-g "LLMs CRUD"'
-.PHONY: test-e2e-targeted
-test-e2e-targeted:
-	@if [ -z "$(strip $(E2E_ARGS))" ]; then \
-		echo "Define E2E_ARGS, p. ej. make test-e2e-targeted E2E_ARGS='e2e/llms-crud.spec.ts'"; exit 1; \
-	fi
-	cd frontend && npx playwright test $(E2E_ARGS)
+## Check migration status
+migrate-status:
+	@echo "$(CYAN)[migrate-status] Checking migrations...$(RESET)"
+	PGPASSWORD=gratia goose -dir gratia-backend/migrations postgres "postgres://gratia:gratia@localhost:5432/gratia?sslmode=disable" status
 
-.PHONY: docker-build
+## Regenerate sqlc code from queries/
+sqlc-generate:
+	@echo "$(CYAN)[sqlc-generate] Regenerating sqlc code...$(RESET)"
+	cd gratia-backend && rm -rf internal/db/*.go && sqlc generate
+	@echo "$(GREEN)[sqlc-generate] Done. Verify internal/db/ is updated.$(RESET)"
+
+## WIPE PostgreSQL data volume (DESTRUCTIVE)
+postgres-clean:
+	@echo "$(RED)[postgres-clean] WARNING: This will DELETE all PostgreSQL data!$(RESET)"
+	@read -p "Type 'yes' to confirm: " confirm && [ "$$confirm" = "yes" ] || exit 1
+	make dev-down
+	docker volume rm v2_gratia_pgdata 2>/dev/null || true
+	@echo "$(GREEN)[postgres-clean] Volume removed. Run 'make dev' to recreate.$(RESET)"
+
+# =============================================================================
+# BUILD & QUALITY
+# =============================================================================
+
+## Compile gratia binary -> bin/gratia
+build:
+	@echo "$(CYAN)[build] Building gratia binary...$(RESET)"
+	@mkdir -p bin
+	cd gratia-backend && $(GO) build -o ../bin/gratia .
+	@echo "$(GREEN)[build] Binary ready: bin/gratia$(RESET)"
+	@ls -lh bin/gratia
+
+## Build Docker image
 docker-build:
-	docker build \
-		--build-arg SOFIA_APP_VERSION=$(VERSION) \
-		-t $(DOCKER_IMAGE):$(VERSION) \
-		-t $(DOCKER_IMAGE):latest \
-		.
+	@echo "$(CYAN)[docker-build] Building Docker image...$(RESET)"
+	cd gratia-backend && docker build -t gratiamesh:latest .
+	@echo "$(GREEN)[docker-build] Image gratiamesh:latest ready$(RESET)"
 
-.PHONY: docker-run
-docker-run:
-	docker run --rm -p 8000:8000 --name $(PROJECT_NAME) $(DOCKER_IMAGE)
+## Run go vet + staticcheck
+lint: vet
+	@echo "$(CYAN)[lint] Running staticcheck...$(RESET)"
+	@which staticcheck > /dev/null 2>&1 \
+		&& (cd gratia-backend && staticcheck ./...) \
+		|| echo "$(YELLOW)[lint] staticcheck not installed. Skip.$(RESET)"
 
-.PHONY: docker-stop
-docker-stop:
-	- docker stop $(PROJECT_NAME) || true
+## Run go vet only
+vet:
+	@echo "$(CYAN)[vet] Running go vet...$(RESET)"
+	cd gratia-backend && $(GO) vet ./...
 
-# ── Load Testing (test de carga) ──────────────────────────────────────────────
+# =============================================================================
+# GO TOOLCHAIN
+# =============================================================================
 
-# Ejecuta la imagen de producción con rate limit desactivado para benchmarking limpio.
-.PHONY: docker-run-load
-docker-run-load:
-	docker run -d --rm -p 8000:8000 --name $(PROJECT_NAME)-load \
-		-e SOFIA_APP_RATE_LIMIT_ENABLED=false \
-		$(DOCKER_IMAGE):latest
-	@echo "Imagen de producción arrancada con rate limit OFF en :8000"
-	@echo "Espera ~10s y ejecuta: make test-load o make test-load-auth"
+## Show current Go version
+go-version:
+	@echo "$(BOLD)Project Go:$(RESET)  $$($(GO) version)"
+	@echo "$(BOLD)System Go:$(RESET) $$(go version 2>/dev/null || echo 'not in PATH')"
 
-# Ejecuta la imagen con mock LLM (sin tokens) para testear chat completions.
-.PHONY: docker-run-chat-load
-docker-run-chat-load:
-	docker run -d --rm -p 8000:8000 --name $(PROJECT_NAME)-chat-load \
-		-e SOFIA_APP_RATE_LIMIT_ENABLED=false \
-		-e SOFIA_LOAD_TEST_MOCK_LLM=1 \
-		$(DOCKER_IMAGE):latest
-	@echo "Imagen arrancada con MOCK LLM + rate limit OFF en :8000"
-	@echo "Espera ~10s y ejecuta: make test-load-chat o make test-load-chat-stream"
+## Install Go 1.25 system-wide (requires sudo once)
+go-update:
+	@echo "$(CYAN)[go-update] Updating Go to 1.25...$(RESET)"
+	@echo "$(YELLOW)Downloading go1.25.10...$(RESET)"
+	@wget -q --show-progress -O /tmp/go1.25.10.tar.gz \
+		https://go.dev/dl/go1.25.10.linux-amd64.tar.gz
+	@echo "$(YELLOW)Installing to /usr/local/go (requires sudo)...$(RESET)"
+	@if [ "$$(id -u)" != "0" ]; then \
+		sudo rm -rf /usr/local/go && \
+		sudo tar -C /usr/local -xzf /tmp/go1.25.10.tar.gz; \
+	else \
+		rm -rf /usr/local/go && \
+		tar -C /usr/local -xzf /tmp/go1.25.10.tar.gz; \
+	fi
+	@echo "$(GREEN)[go-update] Installed: $$(/usr/local/go/bin/go version)$(RESET)"
+	@echo "$(YELLOW)Add to your shell profile: export PATH=/usr/local/go/bin:$$$PATH$(RESET)"
 
-# Endpoints públicos: health, ready, version. Sin auth, sin DB (o SELECT 1).
-.PHONY: test-load
-test-load:
-	@python3 scripts/load_test.py \
-		--url http://localhost:8000 \
-		--endpoints /api/v1/health /api/v1/version /api/v1/ready \
-		--concurrency 50 --requests 5000
+## Run go mod tidy
+go-mod-tidy:
+	cd gratia-backend && $(GO) mod tidy
 
-# Endpoints autenticados: login previo, sesión compartida.
-# Ideal para medir overhead de AuthMiddleware + DB.
-.PHONY: test-load-auth
-test-load-auth:
-	@python3 scripts/load_test.py \
-		--url http://localhost:8000 --auth \
-		--endpoints /api/v1/auth/me /api/v1/llm/providers /api/v1/agents \
-		--concurrency 50 --requests 5000
+# =============================================================================
+# ONE-SHOT
+# =============================================================================
 
-# Modo duración: 30 segundos, 100 concurrentes. Útil para comparar iteraciones.
-.PHONY: test-load-duration
-test-load-duration:
-	@python3 scripts/load_test.py \
-		--url http://localhost:8000 \
-		--endpoints /api/v1/health /api/v1/ready \
-		--concurrency 100 --duration 30
+## Build + run binary directly (no Docker)
+run-binary: build
+	@echo "$(CYAN)[run-binary] Starting bin/gratia...$(RESET)"
+	./bin/gratia
 
-# Ver tabla comparativa histórica de todos los runs de carga.
-.PHONY: test-load-history
-test-load-history:
-	@cat test-results/load/README.md 2>/dev/null || echo "Sin historial. Ejecuta make test-load primero."
-
-# ── Load Testing: Chat Completions (LangGraph + Mock LLM) ─────────────────────
-
-# Test de carga para chat completions (non-streaming) con mock LLM.
-# Requiere backend con SOFIA_LOAD_TEST_MOCK_LLM=1 (ver make docker-run-chat-load).
-.PHONY: test-load-chat
-test-load-chat:
-	@python3 scripts/load_test_chat.py \
-		--url http://localhost:8000 \
-		--model gpt-4o-mini \
-		--concurrency 5 --requests 30 --timeout 30
-
-# Test de carga para chat completions (streaming) con mock LLM.
-.PHONY: test-load-chat-stream
-test-load-chat-stream:
-	@python3 scripts/load_test_chat.py \
-		--url http://localhost:8000 \
-		--model gpt-4o-mini \
-		--stream \
-		--concurrency 5 --requests 30 --timeout 30
+## Show README
+docs:
+	@less README.md

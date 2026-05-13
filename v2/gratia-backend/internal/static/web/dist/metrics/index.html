@@ -1,0 +1,412 @@
+<!DOCTYPE html><html lang="en" data-theme="dark"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Metrics — GratiaMesh</title><link rel="stylesheet" href="/gratia-theme.css"><script>
+    window.__dict = {
+      common: {
+        cancel: 'Cancel', save: 'Save', create: 'Create', delete: 'Delete', edit: 'Edit',
+        confirm: 'Confirm', close: 'Close', search: 'Search...', loading: 'Loading...',
+        error: 'Error', yes: 'Yes', no: 'No', active: 'Active', inactive: 'Inactive',
+        status: 'Status', name: 'Name', type: 'Type', actions: 'Actions', none: 'None',
+        back: 'Back', refresh: 'Refresh', logout: 'Log out', login: 'Log in',
+        welcome: 'Welcome', dashboard: 'Dashboard', chat: 'Chat', agents: 'Agents',
+        knowledge: 'Knowledge', datasources: 'Datasources', llms: 'LLM Providers',
+        users: 'Users', settings: 'Settings', dlq: 'Dead Letter Queue', metrics: 'Metrics',
+        apiDocs: 'API Docs', management: 'Management', configuration: 'Configuration',
+        system: 'System', version: 'Version', health: 'Health', healthy: 'Healthy',
+        degraded: 'Degraded', unavailable: 'Unavailable', checking: 'Checking...',
+        enabled: 'Enabled', disabled: 'Disabled',
+      },
+      login: {
+        title: 'GratiaMesh', subtitle: 'Sign in to continue',
+        emailPlaceholder: 'Email or username', passwordPlaceholder: 'Password',
+        submit: 'Sign in', invalidCredentials: 'Invalid credentials',
+        connectionError: 'Connection error',
+      },
+      agents: {
+        title: 'Agents', newAgent: 'New Agent',
+        noAgents: 'No agents configured. Create the first one with the "New Agent" button.',
+        indicator: 'Indicator', agentType: 'Type', llm: 'LLM',
+        createTitle: 'Create Agent', editTitle: 'Edit Agent',
+        identifierPlaceholder: 'Unique identifier', namePlaceholder: 'Display name',
+        systemPromptPlaceholder: 'System prompt', noLlmAssigned: 'No LLM assigned',
+        chat: 'Chat', rag: 'RAG (with knowledge)', external: 'External (API)',
+        deleteConfirm: 'Delete this agent?', deleteBlocked: 'Cannot delete: agents are using this LLM',
+      },
+      llms: {
+        title: 'Language Models', newLlm: 'New LLM',
+        noLlms: 'No LLMs configured. Create the first one.',
+        provider: 'Provider', model: 'Model',
+        createTitle: 'New LLM', editTitle: 'Edit LLM',
+        namePlaceholder: 'gpt-4o', modelPlaceholder: 'gpt-4o',
+        baseUrlPlaceholder: 'https://api.openai.com/v1', apiKeyPlaceholder: 'sk-...',
+        maxInputPlaceholder: '128000', maxOutputPlaceholder: '4096', tempPlaceholder: '1.0',
+        deleteConfirm: 'Delete this LLM?',
+        tabs: { gratia: 'GratiaMesh LLMs', bifrost: 'Bifrost Providers', playground: 'Playground' },
+      },
+      users: {
+        title: 'Users', newUser: 'New User', noUsers: 'No registered users.',
+        email: 'Email', role: 'Role', userRole: 'User', adminRole: 'Admin',
+        createTitle: 'Create User', editTitle: 'Edit User',
+        namePlaceholder: 'Name', passwordPlaceholder: 'Password',
+        deleteConfirm: 'Delete this user?',
+      },
+      chat: {
+        title: 'Chat', searchSession: 'Search session...',
+        noSessions: 'No sessions. Create a new one.', selectAgent: 'Select an agent',
+        noSessionActive: 'No active session', newSession: 'New Session',
+        selectAgentLabel: 'Select an agent:', typeMessage: 'Type your message...',
+        thinking: 'Thinking...', noResponse: '(no response)',
+        attachKnowledge: 'Attach Knowledge',
+        attachSoon: 'Attach knowledge: select knowledge items (coming soon)',
+      },
+      knowledge: {
+        title: 'Knowledge', uploadDoc: 'Upload Document',
+        searchDocs: 'Search documents...', all: 'All', ready: 'Ready',
+        extracting: 'Extracting', error: 'Error', pending: 'Pending',
+        noDocs: 'No documents. Upload the first one.',
+        uploadTitle: 'Upload Document',
+        dropzoneText: 'Drag files here or click to select',
+        uploading: 'Uploading...', uploadError: 'Upload error',
+        detailTitle: 'Document', extractedText: 'Extracted Text',
+        noText: '(no text extracted)', reindex: 'Reindex',
+        deleteConfirm: 'Delete this document?', reindexConfirm: 'Reindex this document?',
+      },
+      datasources: {
+        title: 'Datasources', newDatasource: 'New Datasource',
+        noDatasources: 'No datasources configured.',
+        createTitle: 'Create Datasource',
+        namePlaceholder: 'Name', hostPlaceholder: 'Host', portPlaceholder: 'Port',
+        databasePlaceholder: 'Database', usernamePlaceholder: 'Username',
+        passwordPlaceholder: 'Password', deleteConfirm: 'Delete this datasource?',
+      },
+      settings: {
+        title: 'Settings', systemInfo: 'System Information',
+        apiDocs: 'API Docs', openapi: 'OpenAPI', account: 'Account',
+        logoutDesc: 'Close your current session and return to the login screen.',
+        logoutBtn: 'Log out',
+      },
+      metrics: {
+        title: 'System Metrics', uptime: 'Uptime', memory: 'Memory',
+        goroutines: 'Goroutines', health: 'Health', status: 'status',
+        seconds: 'seconds', bytesAlloc: 'bytes alloc', active: 'active',
+        prometheus: 'Prometheus /metrics',
+      },
+      dlq: {
+        title: 'Dead Letter Queue', allTypes: 'All types',
+        ingestKnowledge: 'Ingest Knowledge', agentRun: 'Agent Run',
+        reconcileBifrost: 'Reconcile Bifrost', refresh: 'Refresh',
+        noJobs: 'No failed jobs. The queue is clean.',
+        type: 'Type', args: 'Args', attempts: 'Attempts', error: 'Error',
+        kind: 'Kind', created: 'Created',
+        retryConfirm: 'Retry this job?', deleteConfirm: 'Delete this job from the DLQ?',
+      },
+    };
+    window.t = function(key, fallback) {
+      const parts = key.split('.');
+      let val = window.__dict;
+      for (const p of parts) { val = val?.[p]; if (val === undefined) break; }
+      return val !== undefined ? val : (fallback !== undefined ? fallback : key);
+    };
+  </script><style>
+    .gm-app { display: flex; min-height: 100vh; }
+    .gm-sidebar {
+      width: 240px;
+      background: var(--nav-bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      z-index: 40;
+      transition: transform var(--duration-normal) var(--ease-standard);
+    }
+    .gm-sidebar--collapsed { transform: translateX(-100%); }
+    .gm-sidebar__brand {
+      padding: 1.25rem 1rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .gm-sidebar__brand-icon {
+      width: 32px; height: 32px;
+      background: var(--accent);
+      border-radius: var(--radius-sm);
+      display: flex; align-items: center; justify-content: center;
+      color: white; font-weight: 700; font-size: 0.875rem;
+    }
+    .gm-sidebar__brand-text {
+      font-size: 1.125rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -0.02em;
+    }
+    .gm-sidebar__nav {
+      flex: 1;
+      padding: 0.75rem 0.5rem;
+      overflow-y: auto;
+    }
+    .gm-sidebar__section { margin-bottom: 0.5rem; }
+    .gm-sidebar__divider {
+      padding: 0.5rem 1rem 0.25rem;
+      font-size: 0.625rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      opacity: 0.7;
+    }
+    .gm-sidebar__link {
+      display: flex;
+      align-items: center;
+      gap: 0.625rem;
+      padding: 0.5rem 0.75rem;
+      margin: 0 0.25rem;
+      border-radius: var(--radius-sm);
+      color: var(--nav-text-muted);
+      text-decoration: none;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      transition: all var(--duration-fast) var(--ease-standard);
+      cursor: pointer;
+    }
+    .gm-sidebar__link:hover {
+      background: var(--nav-hover-bg);
+      color: var(--nav-text);
+    }
+    .gm-sidebar__link--active {
+      background: var(--accent);
+      color: white !important;
+    }
+    .gm-sidebar__link--active:hover {
+      background: var(--accent-hover);
+    }
+    .gm-sidebar__badge {
+      margin-left: auto;
+      font-size: 0.625rem;
+      padding: 0.125rem 0.375rem;
+      border-radius: var(--radius-xs);
+      background: var(--gm-error);
+      color: white;
+      font-weight: 600;
+    }
+    .gm-sidebar__footer {
+      padding: 0.75rem;
+      border-top: 1px solid var(--border);
+    }
+    .gm-sidebar__logout {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      width: 100%;
+      padding: 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.8125rem;
+      cursor: pointer;
+      transition: all var(--duration-fast);
+    }
+    .gm-sidebar__logout:hover {
+      background: var(--nav-hover-bg);
+      color: var(--nav-text);
+    }
+    .gm-main {
+      flex: 1;
+      margin-left: 240px;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    .gm-header {
+      height: 3rem;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 1.25rem;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .gm-header__left {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .gm-header__menu-btn {
+      display: none;
+      background: none;
+      border: none;
+      color: var(--text);
+      font-size: 1.25rem;
+      cursor: pointer;
+      padding: 0.25rem;
+    }
+    .gm-header__title {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .gm-header__right {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .gm-header__theme-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-muted);
+      padding: 0.375rem 0.5rem;
+      font-size: 0.875rem;
+      cursor: pointer;
+      transition: all var(--duration-fast);
+    }
+    .gm-header__theme-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .gm-header__user {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+    }
+    .gm-header__user-avatar {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      background: var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      color: white; font-size: 0.75rem; font-weight: 600;
+    }
+    .gm-content {
+      flex: 1;
+      padding: 1.5rem 1.25rem 3rem;
+      max-width: 80rem;
+      margin: 0 auto;
+      width: 100%;
+    }
+    .gm-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 35;
+    }
+    .gm-overlay--visible { display: block; }
+    @media (max-width: 768px) {
+      .gm-sidebar { transform: translateX(-100%); }
+      .gm-sidebar--open { transform: translateX(0); }
+      .gm-main { margin-left: 0; }
+      .gm-header__menu-btn { display: block; }
+    }
+  </style></head> <body class="layout-body"> <script>
+      fetch('/api/v1/auth/me', { credentials: 'include' })
+        .then(r => { if (!r.ok) window.location.href = '/login'; })
+        .catch(() => window.location.href = '/login');
+    </script> <div class="gm-app"> <aside class="gm-sidebar" id="sidebar"> <div class="gm-sidebar__brand"> <div class="gm-sidebar__brand-icon">G</div> <span class="gm-sidebar__brand-text">GratiaMesh</span> </div> <nav class="gm-sidebar__nav"> <div class="gm-sidebar__section"> <a href="/" class="gm-sidebar__link"> <span>🏠</span> <span data-i18n="common.dashboard">Dashboard</span> </a> <a href="/chat" class="gm-sidebar__link"> <span>💬</span> <span data-i18n="common.chat">Chat</span> </a> </div> <div class="gm-sidebar__section"> <div class="gm-sidebar__divider" data-i18n="common.management">Management</div> <a href="/agents" class="gm-sidebar__link"> <span>🤖</span> <span data-i18n="common.agents">Agents</span> </a> <a href="/knowledge" class="gm-sidebar__link"> <span>📚</span> <span data-i18n="common.knowledge">Knowledge</span> </a> <a href="/datasources" class="gm-sidebar__link"> <span>🗃️</span> <span data-i18n="common.datasources">Datasources</span> </a> </div> <div class="gm-sidebar__section"> <div class="gm-sidebar__divider" data-i18n="common.configuration">Configuration</div> <a href="/llms" class="gm-sidebar__link"> <span>⚡</span> <span data-i18n="common.llms">LLM Providers</span> </a> <a href="/users" class="gm-sidebar__link"> <span>👥</span> <span data-i18n="common.users">Users</span> </a> <a href="/settings" class="gm-sidebar__link"> <span>🔧</span> <span data-i18n="common.settings">Settings</span> </a> <a href="/admin/dlq" class="gm-sidebar__link" id="nav-dlq"> <span>🛡️</span> <span data-i18n="common.dlq">DLQ</span> <span class="gm-sidebar__badge" id="dlq-badge" style="display:none">0</span> </a> </div> <div class="gm-sidebar__section"> <div class="gm-sidebar__divider" data-i18n="common.system">System</div> <a href="/metrics" class="gm-sidebar__link gm-sidebar__link--active"> <span>📊</span> <span data-i18n="common.metrics">Metrics</span> </a> <a href="/docs" class="gm-sidebar__link"> <span>📖</span> <span data-i18n="common.apiDocs">API Docs</span> </a> </div> </nav> <div class="gm-sidebar__footer"> <button class="gm-sidebar__logout" onclick="logout()"> <span>🚪</span> <span data-i18n="common.logout">Log out</span> </button> </div> </aside> <div class="gm-overlay" id="overlay" onclick="toggleSidebar()"></div> <div class="gm-main"> <header class="gm-header"> <div class="gm-header__left"> <button class="gm-header__menu-btn" onclick="toggleSidebar()" aria-label="Menu">☰</button> <span class="gm-header__title">Metrics</span> </div> <div class="gm-header__right"> <button class="gm-header__theme-btn" onclick="toggleTheme()" id="theme-btn" title="Toggle theme">🌙</button> <div class="gm-header__user"> <div class="gm-header__user-avatar" id="user-avatar">?</div> <span id="user-name">...</span> </div> </div> </header> <main class="gm-content">  <h2 class="text-2xl font-bold mb-6">Métricas del Sistema</h2> <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8"> <div class="card"> <div class="card-body text-center"> <div class="text-sm text-gm-steel">Uptime</div> <div class="text-2xl font-bold" id="metric-uptime">-</div> <div class="text-xs text-[var(--text-muted)]">segundos</div> </div> </div> <div class="card"> <div class="card-body text-center"> <div class="text-sm text-gm-steel">Memoria</div> <div class="text-2xl font-bold" id="metric-memory">-</div> <div class="text-xs text-[var(--text-muted)]">bytes alloc</div> </div> </div> <div class="card"> <div class="card-body text-center"> <div class="text-sm text-gm-steel">Goroutines</div> <div class="text-2xl font-bold" id="metric-goroutines">-</div> <div class="text-xs text-[var(--text-muted)]">activas</div> </div> </div> <div class="card"> <div class="card-body text-center"> <div class="text-sm text-gm-steel">Health</div> <div class="text-2xl font-bold" id="metric-health">●</div> <div class="text-xs text-[var(--text-muted)]">estado</div> </div> </div> </div> <div class="card"> <div class="card-body"> <h3 class="font-semibold mb-2">Prometheus /metrics</h3> <pre id="prometheus-raw" class="text-xs font-mono p-3 bg-[var(--nav-hover-bg)] rounded overflow-x-auto max-h-96 overflow-y-auto"></pre> </div> </div> <script>
+    async function loadMetrics() {
+      try {
+        const res = await fetch('/metrics');
+        if (!res.ok) return;
+        const text = await res.text();
+        document.getElementById('prometheus-raw').textContent = text;
+
+        // Parse key metrics
+        const uptime = text.match(/gratia_uptime_seconds (\d+)/);
+        const memory = text.match(/gratia_memory_alloc_bytes (\d+)/);
+        const goroutines = text.match(/gratia_goroutines (\d+)/);
+
+        if (uptime) {
+          const secs = parseInt(uptime[1]);
+          const hours = Math.floor(secs / 3600);
+          const mins = Math.floor((secs % 3600) / 60);
+          document.getElementById('metric-uptime').textContent = `${hours}h ${mins}m`;
+        }
+        if (memory) {
+          const bytes = parseInt(memory[1]);
+          const mb = (bytes / 1024 / 1024).toFixed(1);
+          document.getElementById('metric-memory').textContent = `${mb} MB`;
+        }
+        if (goroutines) {
+          document.getElementById('metric-goroutines').textContent = goroutines[1];
+        }
+        document.getElementById('metric-health').style.color = 'var(--gm-success)';
+      } catch (e) {
+        document.getElementById('metric-health').style.color = 'var(--gm-error)';
+      }
+    }
+
+    loadMetrics();
+    setInterval(loadMetrics, 10000);
+  </script>  </main> </div> </div> <script>
+    function toggleTheme() {
+      const html = document.documentElement;
+      const current = html.getAttribute('data-theme') || 'dark';
+      const next = current === 'dark' ? 'light' : 'dark';
+      html.setAttribute('data-theme', next);
+      localStorage.setItem('gratia-mesh-theme', next);
+      document.getElementById('theme-btn').textContent = next === 'dark' ? '🌙' : '☀️';
+    }
+    (function() {
+      const saved = localStorage.getItem('gratia-mesh-theme');
+      if (saved) {
+        document.documentElement.setAttribute('data-theme', saved);
+        document.getElementById('theme-btn').textContent = saved === 'dark' ? '🌙' : '☀️';
+      }
+    })();
+
+    function toggleSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const overlay = document.getElementById('overlay');
+      sidebar.classList.toggle('gm-sidebar--open');
+      overlay.classList.toggle('gm-overlay--visible');
+    }
+
+    async function logout() {
+      await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' });
+      window.location.href = '/login';
+    }
+
+    async function loadUser() {
+      try {
+        const res = await fetch('/api/v1/auth/me', { credentials: 'include' });
+        if (res.ok) {
+          const data = await res.json();
+          const name = data.name || data.email || 'User';
+          document.getElementById('user-name').textContent = name;
+          document.getElementById('user-avatar').textContent = name.charAt(0).toUpperCase();
+        }
+      } catch (e) {}
+    }
+    loadUser();
+
+    async function updateDLQBadge() {
+      try {
+        const res = await fetch('/api/v1/admin/dlq?limit=1', { credentials: 'include' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const badge = document.getElementById('dlq-badge');
+        const count = data.total || 0;
+        if (count > 0) {
+          badge.textContent = count > 99 ? '99+' : count;
+          badge.style.display = 'inline';
+        } else {
+          badge.style.display = 'none';
+        }
+      } catch (e) {}
+    }
+    updateDLQBadge();
+    setInterval(updateDLQBadge, 30000);
+
+    (function applyI18n() {
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        const val = window.t(key);
+        if (val !== key) el.textContent = val;
+      });
+    })();
+  </script> </body> </html>

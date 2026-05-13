@@ -1,0 +1,303 @@
+.PHONY: help check-go dev dev-down dev-observability compose-config test test-v test-db test-llmgateway test-race lint build docker-build go-version go-update go-mod-tidy vet migrate-up migrate-down migrate-status sqlc-generate postgres-clean run-binary docs ps trivy-fs trivy-container trivy-security
+.DEFAULT_GOAL := help
+
+# =============================================================================
+# GratiaMesh v2 — Makefile
+# =============================================================================
+# Go monolítico + Bifrost + PostgreSQL 17 + Tika
+# =============================================================================
+
+# Directory where THIS Makefile lives (always correct regardless of CWD)
+ROOT   := $(realpath $(dir $(lastword $(MAKEFILE_LIST))))
+BACK   := $(ROOT)/gratia-backend
+BIN    := $(ROOT)/bin
+
+# Trivy (Aqua Security): vuln/secret/misconfig — runs via Docker (no local install).
+# Override: make trivy-fs TRIVY_IMAGE=aquasec/trivy:0.61.0
+TRIVY_IMAGE ?= aquasec/trivy:latest
+# Comma-separated: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL (empty = all)
+TRIVY_SEVERITY ?=
+
+# Go 1.25 binary — portable: uses whatever 'go' is in PATH by default.
+# Override if you have a toolchain installed elsewhere:
+#   make GO=/custom/path/to/go build
+GO     ?= go
+
+# =============================================================================
+# Go version check (runs on make help / before build)
+# =============================================================================
+
+.PHONY: check-go
+check-go:
+	@GO_VERSION=$$($(GO) version 2>/dev/null || echo "none") ; \
+	if [ "$$GO_VERSION" = "none" ]; then \
+		echo "ERROR: Go not found: $(GO)" ; \
+		echo "  Install Go 1.25+, or override: make GO=/path/to/go <command>" ; \
+		exit 1 ; \
+	fi ; \
+	GO_MINOR=$$(echo "$$GO_VERSION" | sed -E 's/.*go([0-9]+\.[0-9]+).*/\1/') ; \
+	if ! echo "$$GO_MINOR" | grep -Eq '^1\.(2[5-9]|[3-9][0-9])$$'; then \
+		echo "WARNING: Go $$GO_MINOR found. This project requires Go 1.25+" >&2 ; \
+		echo "  Override: make GO=/path/to/go1.25 <command>" ; \
+	fi ; \
+	echo "Go: $$GO_VERSION (from: $(shell which $(GO)))"
+
+# =============================================================================
+# HELP
+# =============================================================================
+
+help: check-go
+	@echo ""
+	@echo "======================================================================="
+	@echo "              GratiaMesh v2 — Development Commands"
+	@echo "======================================================================="
+	@echo ""
+	@echo "Directory : $(ROOT)"
+	@echo "Go binary : $(GO)"
+	@echo ""
+	@echo "Development:"
+	@echo "  make dev               Start full stack via Docker Compose"
+	@echo "  make dev-down          Stop all containers"
+	@echo "  make dev-observability Start with Jaeger (T17)"
+	@echo "  make ps                Show running containers"
+	@echo "  make compose-config    Validate docker-compose.yml"
+	@echo ""
+	@echo "Testing (requires PostgreSQL on localhost:5432):"
+	@echo "  make test              Run ALL Go tests"
+	@echo "  make test-v            Run ALL tests verbose"
+	@echo "  make test-db           Database tests (internal/db)"
+	@echo "  make test-llmgateway   LLM gateway tests (internal/llmgateway)"
+	@echo "  make test-race         Tests with race detector"
+	@echo ""
+	@echo "Database:"
+	@echo "  make psql              Open psql shell"
+	@echo "  make migrate-up        Apply goose migrations"
+	@echo "  make migrate-down      Rollback last migration"
+	@echo "  make migrate-status    Show migration status"
+	@echo "  make sqlc-generate     Regenerate sqlc code"
+	@echo "  make postgres-clean    WIPE PostgreSQL data (DESTRUCTIVE)"
+	@echo ""
+	@echo "Build & Quality:"
+	@echo "  make build             Compile binary -> bin/gratia"
+	@echo "  make docker-build      Build Docker image gratiamesh:latest"
+	@echo "  make lint              go vet + staticcheck"
+	@echo "  make vet               go vet only"
+	@echo ""
+	@echo "Security (Trivy via Docker):"
+	@echo "  make trivy-fs          Scan gratia-backend tree (vuln, secret, misconfig)"
+	@echo "  make trivy-container   Scan image gratiamesh:latest (needs: make docker-build)"
+	@echo "  make trivy-security    Run trivy-fs + trivy-container"
+	@echo "  Optional: TRIVY_SEVERITY=HIGH,CRITICAL  (default: all severities)"
+	@echo ""
+	@echo "Go Toolchain:"
+	@echo "  make go-version        Show Go version"
+	@echo "  make go-update         Install Go 1.25 system-wide (sudo)"
+	@echo "  make go-mod-tidy       Run go mod tidy"
+	@echo ""
+	@echo "One-shot:"
+	@echo "  make run-binary        Build + run binary (no Docker)"
+	@echo "  make docs              Show README"
+	@echo ""
+	@echo "Examples:"
+	@echo "  make dev test-v              # Stack + all tests"
+	@echo "  make build \u0026\u0026 $(BIN)/gratia   # Build and run"
+	@echo "  make test-db test-llmgateway  # Specific suites"
+	@echo ""
+
+# =============================================================================
+# DEVELOPMENT
+# =============================================================================
+
+dev:
+	@echo "[dev] Starting GratiaMesh v2 from $(ROOT)..."
+	docker compose -f $(ROOT)/docker-compose.yml up -d --build
+	@echo "[dev] Stack running:"
+	@echo "  API      : http://localhost:8080"
+	@echo "  Bifrost  : http://localhost:8082"
+	@echo "  Postgres : localhost:5432"
+	@echo "  Tika     : http://localhost:9998"
+
+dev-down:
+	@echo "[dev-down] Stopping stack..."
+	docker compose -f $(ROOT)/docker-compose.yml down
+
+dev-observability:
+	@echo "[dev-observability] Starting with Jaeger..."
+	docker compose -f $(ROOT)/docker-compose.yml --profile observability up -d --build
+	@echo "[dev-observability] Jaeger UI: http://localhost:16686"
+
+ps:
+	@docker compose -f $(ROOT)/docker-compose.yml ps
+
+compose-config:
+	@echo "[compose-config] Validating $(ROOT)/docker-compose.yml..."
+	docker compose -f $(ROOT)/docker-compose.yml config -q
+	@echo "[compose-config] Valid OK"
+
+# =============================================================================
+# TESTING (requires PostgreSQL running on localhost:5432)
+# =============================================================================
+
+test:
+	@echo "[test] Running all Go tests..."
+	cd $(BACK) \u0026\u0026 $(GO) test -count=1 ./...
+	@echo "[test] All tests passed"
+
+test-v:
+	@echo "[test-v] Running all tests verbose..."
+	cd $(BACK) \u0026\u0026 $(GO) test -count=1 -v ./...
+
+test-db:
+	@echo "[test-db] Running database tests..."
+	cd $(BACK) \u0026\u0026 $(GO) test -count=1 -v ./internal/db/...
+
+test-llmgateway:
+	@echo "[test-llmgateway] Running LLM gateway tests..."
+	cd $(BACK) \u0026\u0026 $(GO) test -count=1 -v ./internal/llmgateway/...
+
+test-race:
+	@echo "[test-race] Running tests with race detector..."
+	cd $(BACK) \u0026\u0026 $(GO) test -race -count=1 ./...
+
+# =============================================================================
+# DATABASE
+# =============================================================================
+
+psql:
+	@echo "[psql] Connecting to gratia database..."
+	PGPASSWORD=gratia psql -h localhost -U gratia -d gratia
+
+migrate-up:
+	@echo "[migrate-up] Applying migrations..."
+	@PGPASSWORD=gratia \
+		goose -dir $(BACK)/migrations \
+		postgres "postgres://gratia:gratia@localhost:5432/gratia?sslmode=disable\u0026search_path=gratia" \
+		up
+
+migrate-down:
+	@echo "[migrate-down] WARNING: Rolling back last migration may lose data!"
+	@read -p "Continue? [y/N] " confirm \u0026\u0026 [ "$${confirm}" = "y" ] || exit 1
+	@PGPASSWORD=gratia \
+		goose -dir $(BACK)/migrations \
+		postgres "postgres://gratia:gratia@localhost:5432/gratia?sslmode=disable\u0026search_path=gratia" \
+		down
+
+migrate-status:
+	@echo "[migrate-status] Checking migrations..."
+	@PGPASSWORD=gratia \
+		goose -dir $(BACK)/migrations \
+		postgres "postgres://gratia:gratia@localhost:5432/gratia?sslmode=disable\u0026search_path=gratia" \
+		status
+
+sqlc-generate:
+	@echo "[sqlc-generate] Regenerating sqlc code..."
+	cd $(BACK) \u0026\u0026 rm -rf internal/db/*.go \u0026\u0026 sqlc generate
+	@echo "[sqlc-generate] Done. Verify $(BACK)/internal/db/"
+
+postgres-clean:
+	@echo "[postgres-clean] WARNING: This will DELETE all PostgreSQL data!"
+	@read -p "Type 'yes' to confirm: " confirm \u0026\u0026 [ "$${confirm}" = "yes" ] || exit 1
+	$(MAKE) dev-down
+	docker volume rm v2_gratia_pgdata 2\u003e/dev/null || true
+	@echo "[postgres-clean] Volume removed. Run 'make dev' to recreate."
+
+# =============================================================================
+# BUILD \u0026 QUALITY
+# =============================================================================
+
+build:
+	@echo "[build] Building gratia binary..."
+	@mkdir -p $(BIN)
+	cd $(BACK) \u0026\u0026 $(GO) build -o $(BIN)/gratia .
+	@echo "[build] Binary ready: $(BIN)/gratia"
+	@ls -lh $(BIN)/gratia
+
+docker-build:
+	@echo "[docker-build] Building Docker image..."
+	@echo "  Context : $(BACK)"
+	@echo "  Dockerfile : $(BACK)/Dockerfile"
+	docker build -f $(BACK)/Dockerfile -t gratiamesh:latest $(BACK)
+	@echo "[docker-build] Image gratiamesh:latest ready"
+	@docker images gratiamesh:latest --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
+
+lint: vet
+	@echo "[lint] Running staticcheck..."
+	@which staticcheck \u003e /dev/null 2\u003e\u00261 \
+		\u0026\u0026 (cd $(BACK) \u0026\u0026 staticcheck ./...) \
+		|| echo "[lint] staticcheck not installed. Run: go install honnef.co/go/tools/cmd/staticcheck@latest"
+
+vet:
+	@echo "[vet] Running go vet..."
+	cd $(BACK) \u0026\u0026 $(GO) vet ./...
+
+# =============================================================================
+# SECURITY — Trivy (filesystem + container image)
+# =============================================================================
+
+# Shared docker args: optional severity gate for CI (e.g. TRIVY_SEVERITY=HIGH,CRITICAL)
+TRIVY_SEVERITY_ARG := $(if $(strip $(TRIVY_SEVERITY)),--severity $(TRIVY_SEVERITY),)
+
+trivy-fs:
+	@echo "[trivy-fs] Scanning $(BACK) (Trivy image: $(TRIVY_IMAGE))..."
+	docker pull -q $(TRIVY_IMAGE)
+	docker run --rm \
+		-v $(BACK):/src:ro \
+		-w /src \
+		$(TRIVY_IMAGE) fs $(TRIVY_SEVERITY_ARG) \
+		--scanners vuln,secret,misconfig \
+		--exit-code 0 \
+		.
+	@echo "[trivy-fs] Done."
+
+trivy-container:
+	@echo "[trivy-container] Scanning Docker image gratiamesh:latest (Trivy: $(TRIVY_IMAGE))..."
+	@echo "  Build image first if missing: make docker-build"
+	docker pull -q $(TRIVY_IMAGE)
+	docker run --rm \
+		-v /var/run/docker.sock:/var/run/docker.sock \
+		$(TRIVY_IMAGE) image $(TRIVY_SEVERITY_ARG) \
+		--scanners vuln,secret,misconfig \
+		--exit-code 0 \
+		gratiamesh:latest
+	@echo "[trivy-container] Done."
+
+trivy-security: trivy-fs trivy-container
+	@echo "[trivy-security] Filesystem + container scans finished."
+
+# =============================================================================
+# GO TOOLCHAIN
+# =============================================================================
+
+go-version:
+	@echo "Project Go: $$($(GO) version)"
+	@echo "System Go:  $$(go version 2\u003e/dev/null || echo 'not in PATH')"
+
+go-update:
+	@echo "[go-update] Updating Go to 1.25..."
+	@echo "Downloading go1.25.10..."
+	@wget -q --show-progress -O /tmp/go1.25.10.tar.gz \
+		https://go.dev/dl/go1.25.10.linux-amd64.tar.gz
+	@echo "Installing to /usr/local/go (requires sudo)..."
+	@if [ "$$(id -u)" != "0" ]; then \
+		sudo rm -rf /usr/local/go \u0026\u0026 \
+		sudo tar -C /usr/local -xzf /tmp/go1.25.10.tar.gz; \
+	else \
+		rm -rf /usr/local/go \u0026\u0026 \
+		tar -C /usr/local -xzf /tmp/go1.25.10.tar.gz; \
+	fi
+	@echo "[go-update] Installed: $$(/usr/local/go/bin/go version)"
+	@echo "Add to your shell profile: export PATH=/usr/local/go/bin:$$$$$$PATH"
+
+go-mod-tidy:
+	cd $(BACK) \u0026\u0026 $(GO) mod tidy
+
+# =============================================================================
+# ONE-SHOT
+# =============================================================================
+
+run-binary: build
+	@echo "[run-binary] Starting $(BIN)/gratia..."
+	$(BIN)/gratia
+
+docs:
+	@less $(ROOT)/README.md

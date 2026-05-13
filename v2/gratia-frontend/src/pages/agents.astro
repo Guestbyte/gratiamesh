@@ -1,0 +1,272 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+export const prerender = true;
+---
+
+<BaseLayout title="Agents" activeNav="agents">
+  <div class="flex justify-between items-center mb-6">
+    <h2 class="text-2xl font-bold">Agents</h2>
+    <button onclick="openCreate()" class="btn-primary">New Agent</button>
+  </div>
+
+  <div class="card">
+    <div class="card-body p-0">
+      <table class="w-full text-sm" id="agents-table">
+        <thead class="border-b border-[var(--border)]">
+          <tr class="text-left text-[var(--text-muted)]">
+            <th class="px-4 py-3 font-medium">Indicator</th>
+            <th class="px-4 py-3 font-medium">Name</th>
+            <th class="px-4 py-3 font-medium">Type</th>
+            <th class="px-4 py-3 font-medium">LLM</th>
+            <th class="px-4 py-3 font-medium">Status</th>
+            <th class="px-4 py-3 font-medium text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="agents-list"></tbody>
+      </table>
+      <div id="agents-empty" class="hidden p-8 text-center text-[var(--text-muted)]">
+        No agents configured. Create the first one with the "New Agent" button.
+      </div>
+    </div>
+  </div>
+
+  <div id="createModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:50;align-items:center;justify-content:center;">
+    <div class="card max-w-lg w-full mx-4" style="max-height:90vh;overflow:auto;">
+      <div class="card-body">
+        <h3 class="text-lg font-bold mb-4">Create Agent</h3>
+        <form id="createForm" class="space-y-4">
+          <input type="text" id="indicator" placeholder="Unique identifier" required class="input-field w-full" />
+          <input type="text" id="name" placeholder="Display name" required class="input-field w-full" />
+          <select id="agent_type" class="input-field w-full">
+            <option value="simple_chat">Chat</option>
+            <option value="rag">RAG (with knowledge)</option>
+            <option value="external">External (API)</option>
+          </select>
+          <select id="llm_id" class="input-field w-full">
+            <option value="">No LLM assigned</option>
+          </select>
+          <textarea id="system_prompt" placeholder="System prompt" rows="3" class="input-field w-full"></textarea>
+          <div class="flex gap-2 justify-end">
+            <button type="button" onclick="closeCreate()" class="btn-ghost">Cancel</button>
+            <button type="submit" class="btn-primary">Create</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div id="editModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:50;align-items:center;justify-content:center;">
+    <div class="card max-w-lg w-full mx-4" style="max-height:90vh;overflow:auto;">
+      <div class="card-body">
+        <h3 class="text-lg font-bold mb-4">Edit Agent</h3>
+        <form id="editForm" class="space-y-4">
+          <input type="hidden" id="edit_id" />
+          <input type="text" id="edit_name" placeholder="Display name" required class="input-field w-full" />
+          <select id="edit_agent_type" class="input-field w-full">
+            <option value="simple_chat">Chat</option>
+            <option value="rag">RAG (with knowledge)</option>
+            <option value="external">External (API)</option>
+          </select>
+          <select id="edit_llm_id" class="input-field w-full">
+            <option value="">No LLM assigned</option>
+          </select>
+          <textarea id="edit_system_prompt" placeholder="System prompt" rows="3" class="input-field w-full"></textarea>
+          <label class="flex items-center gap-2 text-sm">
+            <input type="checkbox" id="edit_enabled" />
+            Active
+          </label>
+          <div class="flex gap-2 justify-end">
+            <button type="button" onclick="closeEdit()" class="btn-ghost">Cancel</button>
+            <button type="submit" class="btn-primary">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="confirmDialog" class="card" style="border:none;padding:0;max-width:24rem;width:90%;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:60;">
+    <div class="card-body">
+      <h3 class="text-lg font-bold mb-2">Confirm</h3>
+      <p id="confirmMessage" class="mb-4 text-[var(--text-muted)]"></p>
+      <div class="flex gap-2 justify-end">
+        <button id="confirmCancel" class="btn-ghost">Cancel</button>
+        <button id="confirmOk" class="btn-danger">Delete</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script is:inline>
+    let llmsCache = [];
+    let pendingDeleteId = null;
+
+    async function loadLLMs() {
+      try {
+        const res = await fetch('/api/v1/llm', { credentials: 'include' });
+        if (!res.ok) return;
+        llmsCache = await res.json();
+      } catch (e) { llmsCache = []; }
+    }
+
+    function fillLLMSelect(selId, selectedId) {
+      const sel = document.getElementById(selId);
+      if (!sel) return;
+      sel.innerHTML = '<option value="">No LLM assigned</option>';
+      for (const llm of llmsCache) {
+        const opt = document.createElement('option');
+        opt.value = llm.id;
+        opt.textContent = `${llm.name} (${llm.provider} / ${llm.model_name})`;
+        if (llm.id === selectedId) opt.selected = true;
+        sel.appendChild(opt);
+      }
+    }
+
+    function llmName(id) {
+      const llm = llmsCache.find(l => l.id === id);
+      return llm ? `${llm.name}` : '\u2014';
+    }
+
+    async function loadAgents() {
+      try {
+        const res = await fetch('/api/v1/agents', { credentials: 'include' });
+        if (!res.ok) return;
+        const agents = await res.json();
+        const tbody = document.getElementById('agents-list');
+        const empty = document.getElementById('agents-empty');
+        if (!agents || agents.length === 0) {
+          tbody.innerHTML = '';
+          empty.classList.remove('hidden');
+          return;
+        }
+        empty.classList.add('hidden');
+        tbody.innerHTML = agents.map(a => `
+          <tr class="border-b border-[var(--border)] hover:bg-[var(--nav-hover-bg)] transition-colors">
+            <td class="px-4 py-3 font-mono text-xs text-[var(--text-muted)]">${a.indicator}</td>
+            <td class="px-4 py-3 font-medium">${a.name}</td>
+            <td class="px-4 py-3"><span class="badge badge-info">${a.agentType}</span></td>
+            <td class="px-4 py-3">${a.llmId ? llmName(a.llmId) : '\u2014'}</td>
+            <td class="px-4 py-3">
+              <span class="badge ${a.enabled ? 'badge-success' : 'badge-error'}">${a.enabled ? 'Active' : 'Inactive'}</span>
+            </td>
+            <td class="px-4 py-3 text-right">
+              <a href="/chat?agent=${a.id}" class="btn-sm btn-primary" style="padding:0.25rem 0.5rem;font-size:0.75rem;">\u25B6 Run</a>
+              <button onclick="openEdit('${a.id}')" class="btn-sm btn-ghost ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">\u270E</button>
+              <button onclick="promptDelete('${a.id}')" class="btn-sm btn-danger ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">\uD83D\uDDD1</button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (e) {}
+    }
+
+    function promptDelete(id) {
+      pendingDeleteId = id;
+      document.getElementById('confirmMessage').textContent = 'Delete this agent?';
+      document.getElementById('confirmDialog').showModal();
+    }
+
+    document.getElementById('confirmCancel').addEventListener('click', () => {
+      pendingDeleteId = null;
+      document.getElementById('confirmDialog').close();
+    });
+
+    document.getElementById('confirmOk').addEventListener('click', async () => {
+      const id = pendingDeleteId;
+      pendingDeleteId = null;
+      document.getElementById('confirmDialog').close();
+      if (!id) return;
+      try {
+        const res = await fetch('/api/v1/agents/' + id, { method: 'DELETE', credentials: 'include' });
+        if (res.ok) {
+          loadAgents();
+        } else if (res.status === 409) {
+          alert('Cannot delete: agents are using this LLM');
+        }
+      } catch (e) {}
+    });
+
+    async function openEdit(id) {
+      await loadLLMs();
+      try {
+        const res = await fetch('/api/v1/agents/' + id, { credentials: 'include' });
+        if (!res.ok) return;
+        const a = await res.json();
+        document.getElementById('edit_id').value = a.id;
+        document.getElementById('edit_name').value = a.name;
+        document.getElementById('edit_agent_type').value = a.agentType;
+        fillLLMSelect('edit_llm_id', a.llmId);
+        document.getElementById('edit_system_prompt').value = a.systemPrompt || '';
+        document.getElementById('edit_enabled').checked = a.enabled;
+        document.getElementById('editModal').style.display = 'flex';
+      } catch (e) {}
+    }
+
+    function closeEdit() {
+      document.getElementById('editModal').style.display = 'none';
+    }
+
+    async function openCreate() {
+      await loadLLMs();
+      fillLLMSelect('llm_id', '');
+      document.getElementById('createModal').style.display = 'flex';
+    }
+
+    function closeCreate() {
+      document.getElementById('createModal').style.display = 'none';
+    }
+
+    document.getElementById('createForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = {
+        indicator: document.getElementById('indicator').value,
+        name: document.getElementById('name').value,
+        agent_type: document.getElementById('agent_type').value,
+        llm_id: document.getElementById('llm_id').value,
+        system_prompt: document.getElementById('system_prompt').value,
+        enabled: true,
+        chat_memory_limit: 20,
+      };
+      try {
+        const res = await fetch('/api/v1/agents', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          credentials: 'include',
+        });
+        if (res.ok) {
+          closeCreate();
+          document.getElementById('createForm').reset();
+          loadAgents();
+        }
+      } catch (e) {}
+    });
+
+    document.getElementById('editForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('edit_id').value;
+      const body = {
+        name: document.getElementById('edit_name').value,
+        agent_type: document.getElementById('edit_agent_type').value,
+        llm_id: document.getElementById('edit_llm_id').value,
+        system_prompt: document.getElementById('edit_system_prompt').value,
+        enabled: document.getElementById('edit_enabled').checked,
+        chat_memory_limit: 20,
+      };
+      try {
+        const res = await fetch('/api/v1/agents/' + id, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          credentials: 'include',
+        });
+        if (res.ok) {
+          closeEdit();
+          loadAgents();
+        } else {
+          const err = await res.json().catch(() => ({}));
+          alert('Error saving: ' + (err.error || res.status));
+        }
+      } catch (e) {}
+    });
+
+    loadAgents();
+  </script>
+</BaseLayout>

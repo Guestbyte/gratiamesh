@@ -1,0 +1,38 @@
+import { test, expect } from '@playwright/test';
+
+test.use({ storageState: 'e2e/.auth/user.json' });
+
+test.describe('LLMs CRUD', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/llms');
+  });
+
+  test('loads LLMs page', async ({ page }) => {
+    await expect(page.locator('h2')).toContainText('Language Models');
+    await expect(page.locator('button:has-text("New LLM")')).toBeVisible();
+  });
+
+  test('create and delete LLM', async ({ page }) => {
+    const name = `e2e-llm-${Date.now()}`;
+
+    await page.click('button:has-text("New LLM")');
+    await page.fill('#llm-name', name);
+    await page.selectOption('#llm-provider', 'openai');
+    await page.fill('#llm-model-name', 'gpt-4o-mini');
+    await page.check('#llm-enabled');
+
+    const createPromise = page.waitForResponse(resp => resp.url().includes('/api/v1/llm') && resp.request().method() === 'POST');
+    await page.click('#llmForm button[type="submit"]');
+    const createResp = await createPromise;
+    expect(createResp.ok()).toBeTruthy();
+
+    await expect(page.locator(`text=${name}`)).toBeVisible();
+
+    page.on('dialog', dialog => dialog.accept());
+
+    const row = page.locator('tr', { hasText: name });
+    await row.locator('button:has-text("🗑")').click();
+
+    await expect(page.locator(`text=${name}`)).toBeHidden({ timeout: 15000 });
+  });
+});

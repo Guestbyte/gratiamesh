@@ -1,0 +1,725 @@
+<!DOCTYPE html><html lang="en" data-theme="dark"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>LLMs — GratiaMesh</title><link rel="stylesheet" href="/gratia-theme.css"><script>
+    window.__dict = {
+      common: {
+        cancel: 'Cancel', save: 'Save', create: 'Create', delete: 'Delete', edit: 'Edit',
+        confirm: 'Confirm', close: 'Close', search: 'Search...', loading: 'Loading...',
+        error: 'Error', yes: 'Yes', no: 'No', active: 'Active', inactive: 'Inactive',
+        status: 'Status', name: 'Name', type: 'Type', actions: 'Actions', none: 'None',
+        back: 'Back', refresh: 'Refresh', logout: 'Log out', login: 'Log in',
+        welcome: 'Welcome', dashboard: 'Dashboard', chat: 'Chat', agents: 'Agents',
+        knowledge: 'Knowledge', datasources: 'Datasources', llms: 'LLM Providers',
+        users: 'Users', settings: 'Settings', dlq: 'Dead Letter Queue', metrics: 'Metrics',
+        apiDocs: 'API Docs', management: 'Management', configuration: 'Configuration',
+        system: 'System', version: 'Version', health: 'Health', healthy: 'Healthy',
+        degraded: 'Degraded', unavailable: 'Unavailable', checking: 'Checking...',
+        enabled: 'Enabled', disabled: 'Disabled',
+      },
+      login: {
+        title: 'GratiaMesh', subtitle: 'Sign in to continue',
+        emailPlaceholder: 'Email or username', passwordPlaceholder: 'Password',
+        submit: 'Sign in', invalidCredentials: 'Invalid credentials',
+        connectionError: 'Connection error',
+      },
+      agents: {
+        title: 'Agents', newAgent: 'New Agent',
+        noAgents: 'No agents configured. Create the first one with the "New Agent" button.',
+        indicator: 'Indicator', agentType: 'Type', llm: 'LLM',
+        createTitle: 'Create Agent', editTitle: 'Edit Agent',
+        identifierPlaceholder: 'Unique identifier', namePlaceholder: 'Display name',
+        systemPromptPlaceholder: 'System prompt', noLlmAssigned: 'No LLM assigned',
+        chat: 'Chat', rag: 'RAG (with knowledge)', external: 'External (API)',
+        deleteConfirm: 'Delete this agent?', deleteBlocked: 'Cannot delete: agents are using this LLM',
+      },
+      llms: {
+        title: 'Language Models', newLlm: 'New LLM',
+        noLlms: 'No LLMs configured. Create the first one.',
+        provider: 'Provider', model: 'Model',
+        createTitle: 'New LLM', editTitle: 'Edit LLM',
+        namePlaceholder: 'gpt-4o', modelPlaceholder: 'gpt-4o',
+        baseUrlPlaceholder: 'https://api.openai.com/v1', apiKeyPlaceholder: 'sk-...',
+        maxInputPlaceholder: '128000', maxOutputPlaceholder: '4096', tempPlaceholder: '1.0',
+        deleteConfirm: 'Delete this LLM?',
+        tabs: { gratia: 'GratiaMesh LLMs', bifrost: 'Bifrost Providers', playground: 'Playground' },
+      },
+      users: {
+        title: 'Users', newUser: 'New User', noUsers: 'No registered users.',
+        email: 'Email', role: 'Role', userRole: 'User', adminRole: 'Admin',
+        createTitle: 'Create User', editTitle: 'Edit User',
+        namePlaceholder: 'Name', passwordPlaceholder: 'Password',
+        deleteConfirm: 'Delete this user?',
+      },
+      chat: {
+        title: 'Chat', searchSession: 'Search session...',
+        noSessions: 'No sessions. Create a new one.', selectAgent: 'Select an agent',
+        noSessionActive: 'No active session', newSession: 'New Session',
+        selectAgentLabel: 'Select an agent:', typeMessage: 'Type your message...',
+        thinking: 'Thinking...', noResponse: '(no response)',
+        attachKnowledge: 'Attach Knowledge',
+        attachSoon: 'Attach knowledge: select knowledge items (coming soon)',
+      },
+      knowledge: {
+        title: 'Knowledge', uploadDoc: 'Upload Document',
+        searchDocs: 'Search documents...', all: 'All', ready: 'Ready',
+        extracting: 'Extracting', error: 'Error', pending: 'Pending',
+        noDocs: 'No documents. Upload the first one.',
+        uploadTitle: 'Upload Document',
+        dropzoneText: 'Drag files here or click to select',
+        uploading: 'Uploading...', uploadError: 'Upload error',
+        detailTitle: 'Document', extractedText: 'Extracted Text',
+        noText: '(no text extracted)', reindex: 'Reindex',
+        deleteConfirm: 'Delete this document?', reindexConfirm: 'Reindex this document?',
+      },
+      datasources: {
+        title: 'Datasources', newDatasource: 'New Datasource',
+        noDatasources: 'No datasources configured.',
+        createTitle: 'Create Datasource',
+        namePlaceholder: 'Name', hostPlaceholder: 'Host', portPlaceholder: 'Port',
+        databasePlaceholder: 'Database', usernamePlaceholder: 'Username',
+        passwordPlaceholder: 'Password', deleteConfirm: 'Delete this datasource?',
+      },
+      settings: {
+        title: 'Settings', systemInfo: 'System Information',
+        apiDocs: 'API Docs', openapi: 'OpenAPI', account: 'Account',
+        logoutDesc: 'Close your current session and return to the login screen.',
+        logoutBtn: 'Log out',
+      },
+      metrics: {
+        title: 'System Metrics', uptime: 'Uptime', memory: 'Memory',
+        goroutines: 'Goroutines', health: 'Health', status: 'status',
+        seconds: 'seconds', bytesAlloc: 'bytes alloc', active: 'active',
+        prometheus: 'Prometheus /metrics',
+      },
+      dlq: {
+        title: 'Dead Letter Queue', allTypes: 'All types',
+        ingestKnowledge: 'Ingest Knowledge', agentRun: 'Agent Run',
+        reconcileBifrost: 'Reconcile Bifrost', refresh: 'Refresh',
+        noJobs: 'No failed jobs. The queue is clean.',
+        type: 'Type', args: 'Args', attempts: 'Attempts', error: 'Error',
+        kind: 'Kind', created: 'Created',
+        retryConfirm: 'Retry this job?', deleteConfirm: 'Delete this job from the DLQ?',
+      },
+    };
+    window.t = function(key, fallback) {
+      const parts = key.split('.');
+      let val = window.__dict;
+      for (const p of parts) { val = val?.[p]; if (val === undefined) break; }
+      return val !== undefined ? val : (fallback !== undefined ? fallback : key);
+    };
+  </script><style>
+    .gm-app { display: flex; min-height: 100vh; }
+    .gm-sidebar {
+      width: 240px;
+      background: var(--nav-bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      z-index: 40;
+      transition: transform var(--duration-normal) var(--ease-standard);
+    }
+    .gm-sidebar--collapsed { transform: translateX(-100%); }
+    .gm-sidebar__brand {
+      padding: 1.25rem 1rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .gm-sidebar__brand-icon {
+      width: 32px; height: 32px;
+      background: var(--accent);
+      border-radius: var(--radius-sm);
+      display: flex; align-items: center; justify-content: center;
+      color: white; font-weight: 700; font-size: 0.875rem;
+    }
+    .gm-sidebar__brand-text {
+      font-size: 1.125rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -0.02em;
+    }
+    .gm-sidebar__nav {
+      flex: 1;
+      padding: 0.75rem 0.5rem;
+      overflow-y: auto;
+    }
+    .gm-sidebar__section { margin-bottom: 0.5rem; }
+    .gm-sidebar__divider {
+      padding: 0.5rem 1rem 0.25rem;
+      font-size: 0.625rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      opacity: 0.7;
+    }
+    .gm-sidebar__link {
+      display: flex;
+      align-items: center;
+      gap: 0.625rem;
+      padding: 0.5rem 0.75rem;
+      margin: 0 0.25rem;
+      border-radius: var(--radius-sm);
+      color: var(--nav-text-muted);
+      text-decoration: none;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      transition: all var(--duration-fast) var(--ease-standard);
+      cursor: pointer;
+    }
+    .gm-sidebar__link:hover {
+      background: var(--nav-hover-bg);
+      color: var(--nav-text);
+    }
+    .gm-sidebar__link--active {
+      background: var(--accent);
+      color: white !important;
+    }
+    .gm-sidebar__link--active:hover {
+      background: var(--accent-hover);
+    }
+    .gm-sidebar__badge {
+      margin-left: auto;
+      font-size: 0.625rem;
+      padding: 0.125rem 0.375rem;
+      border-radius: var(--radius-xs);
+      background: var(--gm-error);
+      color: white;
+      font-weight: 600;
+    }
+    .gm-sidebar__footer {
+      padding: 0.75rem;
+      border-top: 1px solid var(--border);
+    }
+    .gm-sidebar__logout {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      width: 100%;
+      padding: 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.8125rem;
+      cursor: pointer;
+      transition: all var(--duration-fast);
+    }
+    .gm-sidebar__logout:hover {
+      background: var(--nav-hover-bg);
+      color: var(--nav-text);
+    }
+    .gm-main {
+      flex: 1;
+      margin-left: 240px;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    .gm-header {
+      height: 3rem;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 1.25rem;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .gm-header__left {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .gm-header__menu-btn {
+      display: none;
+      background: none;
+      border: none;
+      color: var(--text);
+      font-size: 1.25rem;
+      cursor: pointer;
+      padding: 0.25rem;
+    }
+    .gm-header__title {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .gm-header__right {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .gm-header__theme-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-muted);
+      padding: 0.375rem 0.5rem;
+      font-size: 0.875rem;
+      cursor: pointer;
+      transition: all var(--duration-fast);
+    }
+    .gm-header__theme-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .gm-header__user {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+    }
+    .gm-header__user-avatar {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      background: var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      color: white; font-size: 0.75rem; font-weight: 600;
+    }
+    .gm-content {
+      flex: 1;
+      padding: 1.5rem 1.25rem 3rem;
+      max-width: 80rem;
+      margin: 0 auto;
+      width: 100%;
+    }
+    .gm-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 35;
+    }
+    .gm-overlay--visible { display: block; }
+    @media (max-width: 768px) {
+      .gm-sidebar { transform: translateX(-100%); }
+      .gm-sidebar--open { transform: translateX(0); }
+      .gm-main { margin-left: 0; }
+      .gm-header__menu-btn { display: block; }
+    }
+  </style></head> <body class="layout-body"> <script>
+      fetch('/api/v1/auth/me', { credentials: 'include' })
+        .then(r => { if (!r.ok) window.location.href = '/login'; })
+        .catch(() => window.location.href = '/login');
+    </script> <div class="gm-app"> <aside class="gm-sidebar" id="sidebar"> <div class="gm-sidebar__brand"> <div class="gm-sidebar__brand-icon">G</div> <span class="gm-sidebar__brand-text">GratiaMesh</span> </div> <nav class="gm-sidebar__nav"> <div class="gm-sidebar__section"> <a href="/" class="gm-sidebar__link"> <span>🏠</span> <span data-i18n="common.dashboard">Dashboard</span> </a> <a href="/chat" class="gm-sidebar__link"> <span>💬</span> <span data-i18n="common.chat">Chat</span> </a> </div> <div class="gm-sidebar__section"> <div class="gm-sidebar__divider" data-i18n="common.management">Management</div> <a href="/agents" class="gm-sidebar__link"> <span>🤖</span> <span data-i18n="common.agents">Agents</span> </a> <a href="/knowledge" class="gm-sidebar__link"> <span>📚</span> <span data-i18n="common.knowledge">Knowledge</span> </a> <a href="/datasources" class="gm-sidebar__link"> <span>🗃️</span> <span data-i18n="common.datasources">Datasources</span> </a> </div> <div class="gm-sidebar__section"> <div class="gm-sidebar__divider" data-i18n="common.configuration">Configuration</div> <a href="/llms" class="gm-sidebar__link gm-sidebar__link--active"> <span>⚡</span> <span data-i18n="common.llms">LLM Providers</span> </a> <a href="/users" class="gm-sidebar__link"> <span>👥</span> <span data-i18n="common.users">Users</span> </a> <a href="/settings" class="gm-sidebar__link"> <span>🔧</span> <span data-i18n="common.settings">Settings</span> </a> <a href="/admin/dlq" class="gm-sidebar__link" id="nav-dlq"> <span>🛡️</span> <span data-i18n="common.dlq">DLQ</span> <span class="gm-sidebar__badge" id="dlq-badge" style="display:none">0</span> </a> </div> <div class="gm-sidebar__section"> <div class="gm-sidebar__divider" data-i18n="common.system">System</div> <a href="/metrics" class="gm-sidebar__link"> <span>📊</span> <span data-i18n="common.metrics">Metrics</span> </a> <a href="/docs" class="gm-sidebar__link"> <span>📖</span> <span data-i18n="common.apiDocs">API Docs</span> </a> </div> </nav> <div class="gm-sidebar__footer"> <button class="gm-sidebar__logout" onclick="logout()"> <span>🚪</span> <span data-i18n="common.logout">Log out</span> </button> </div> </aside> <div class="gm-overlay" id="overlay" onclick="toggleSidebar()"></div> <div class="gm-main"> <header class="gm-header"> <div class="gm-header__left"> <button class="gm-header__menu-btn" onclick="toggleSidebar()" aria-label="Menu">☰</button> <span class="gm-header__title">LLMs</span> </div> <div class="gm-header__right"> <button class="gm-header__theme-btn" onclick="toggleTheme()" id="theme-btn" title="Toggle theme">🌙</button> <div class="gm-header__user"> <div class="gm-header__user-avatar" id="user-avatar">?</div> <span id="user-name">...</span> </div> </div> </header> <main class="gm-content">  <div class="flex justify-between items-center mb-6"> <h2 class="text-2xl font-bold">Language Models</h2> <button onclick="showCreateModal()" class="btn-primary">Nuevo LLM</button> </div>  <div class="flex gap-1 mb-4 border-b border-[var(--border)]"> <button onclick="switchTab('llms')" id="tab-llms" class="px-4 py-2 text-sm font-medium border-b-2 border-[var(--accent)] text-[var(--accent)]">GratiaMesh LLMs</button> <button onclick="switchTab('providers')" id="tab-providers" class="px-4 py-2 text-sm font-medium border-b-2 border-transparent text-[var(--text-muted)] hover:text-[var(--text)]">Bifrost Providers</button> <button onclick="switchTab('playground')" id="tab-playground" class="px-4 py-2 text-sm font-medium border-b-2 border-transparent text-[var(--text-muted)] hover:text-[var(--text)]">Playground</button> </div>  <div id="panel-llms"> <div class="card"> <div class="card-body p-0"> <table class="w-full text-sm"> <thead class="border-b border-[var(--border)]"> <tr class="text-left text-[var(--text-muted)]"> <th class="px-4 py-3 font-medium">Nombre</th> <th class="px-4 py-3 font-medium">Provider</th> <th class="px-4 py-3 font-medium">Model</th> <th class="px-4 py-3 font-medium">Status</th> <th class="px-4 py-3 font-medium text-right">Acciones</th> </tr> </thead> <tbody id="llms-list"></tbody> </table> <div id="llms-empty" class="hidden p-8 text-center text-[var(--text-muted)]">
+No hay LLMs configurados. Crea el primero.
+</div> </div> </div> </div>  <div id="panel-providers" style="display:none;"> <div class="flex justify-between items-center mb-4"> <p class="text-sm text-[var(--text-muted)]">Gestión directa de providers y keys en Bifrost gateway.</p> <button onclick="loadProviders()" class="btn-secondary btn-sm">↻ Refrescar</button> </div> <div class="card mb-4"> <div class="card-body p-0"> <table class="w-full text-sm"> <thead class="border-b border-[var(--border)]"> <tr class="text-left text-[var(--text-muted)]"> <th class="px-4 py-3 font-medium">Provider</th> <th class="px-4 py-3 font-medium">Kind</th> <th class="px-4 py-3 font-medium">Modelos</th> <th class="px-4 py-3 font-medium">Status</th> <th class="px-4 py-3 font-medium text-right">Acciones</th> </tr> </thead> <tbody id="providers-list"></tbody> </table> </div> </div> <div class="flex gap-2"> <button onclick="showProviderModal()" class="btn-primary">+ Provider</button> <button onclick="showKeyModal()" class="btn-secondary">+ Key</button> </div> </div>  <div id="panel-playground" style="display:none;"> <div class="grid grid-cols-1 lg:grid-cols-3 gap-4"> <div class="lg:col-span-1 card"> <div class="card-body"> <h3 class="font-semibold mb-3">Configuración</h3> <div class="space-y-3"> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Modelo</label> <select id="pg-model" class="input-field w-full text-sm"> <option value="">Selecciona un modelo...</option> </select> </div> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">System Prompt</label> <textarea id="pg-system" rows="3" class="input-field w-full text-sm" placeholder="Eres un asistente útil..."></textarea> </div> <div class="flex gap-2"> <label class="flex items-center gap-2 text-sm cursor-pointer"> <input type="checkbox" id="pg-stream" class="accent-[var(--accent)]"> Streaming
+</label> </div> <button onclick="pgClear()" class="btn-ghost btn-sm w-full">Limpiar chat</button> </div> </div> </div> <div class="lg:col-span-2 card flex flex-col" style="min-height: 500px;"> <div class="card-body flex flex-col h-full p-0"> <div class="px-4 py-3 border-b border-[var(--border)] font-medium">Chat Playground</div> <div id="pg-messages" class="flex-1 overflow-y-auto px-4 py-3 space-y-3" style="min-height: 300px;"> <div class="text-center text-[var(--text-muted)] py-8 text-sm">Selecciona un modelo y escribe tu mensaje.</div> </div> <div class="px-4 py-3 border-t border-[var(--border)]"> <div class="flex gap-2"> <textarea id="pg-input" placeholder="Escribe tu mensaje..." rows="1" class="input-field flex-1 resize-none text-sm" style="min-height: 40px; max-height: 120px;"></textarea> <button onclick="pgSend()" class="btn-primary" id="pg-send-btn">➤</button> </div> </div> </div> </div> </div> </div>  <div id="llmModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:50;align-items:center;justify-content:center;"> <div class="card max-w-lg w-full mx-4" style="max-height:90vh;overflow:auto;"> <div class="card-body"> <h3 class="text-lg font-bold mb-4" id="llm-modal-title">Nuevo LLM</h3> <form id="llmForm" class="space-y-3"> <input type="hidden" id="llm-id"> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Nombre *</label> <input type="text" id="llm-name" placeholder="gpt-4o" required class="input-field w-full"> </div> <div class="grid grid-cols-2 gap-3"> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Provider *</label> <select id="llm-provider" class="input-field w-full"> <option value="openai">OpenAI</option> <option value="anthropic">Anthropic</option> <option value="google">Google</option> <option value="azure">Azure</option> <option value="groq">Groq</option> <option value="ollama">Ollama</option> <option value="openrouter">OpenRouter</option> <option value="custom">Custom</option> </select> </div> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Model Name *</label> <input type="text" id="llm-model-name" placeholder="gpt-4o" required class="input-field w-full"> </div> </div> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Base URL (opcional)</label> <input type="text" id="llm-base-url" placeholder="https://api.openai.com/v1" class="input-field w-full"> </div> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">API Key (opcional)</label> <input type="password" id="llm-api-key" placeholder="sk-..." class="input-field w-full"> </div> <div class="grid grid-cols-3 gap-3"> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Max Input</label> <input type="number" id="llm-max-input" placeholder="128000" class="input-field w-full"> </div> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Max Output</label> <input type="number" id="llm-max-output" placeholder="4096" class="input-field w-full"> </div> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Temperature</label> <input type="number" id="llm-temp" step="0.1" min="0" max="2" placeholder="1.0" class="input-field w-full"> </div> </div> <div class="flex items-center gap-2"> <input type="checkbox" id="llm-enabled" checked class="accent-[var(--accent)]"> <label for="llm-enabled" class="text-sm cursor-pointer">Habilitado</label> </div> <div class="flex gap-2 justify-end pt-2"> <button type="button" onclick="closeLLMModal()" class="btn-ghost">Cancelar</button> <button type="submit" class="btn-primary">Guardar</button> </div> </form> </div> </div> </div>  <div id="providerModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:50;align-items:center;justify-content:center;"> <div class="card max-w-md w-full mx-4"> <div class="card-body"> <h3 class="text-lg font-bold mb-4">Crear Provider en Bifrost</h3> <form id="providerForm" class="space-y-3"> <input type="text" id="bp-name" placeholder="Nombre del provider" required class="input-field w-full"> <div class="flex gap-2 justify-end"> <button type="button" onclick="document.getElementById('providerModal').style.display='none'" class="btn-ghost">Cancelar</button> <button type="submit" class="btn-primary">Crear</button> </div> </form> </div> </div> </div>  <div id="keyModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:50;align-items:center;justify-content:center;"> <div class="card max-w-lg w-full mx-4" style="max-height:90vh;overflow:auto;"> <div class="card-body"> <h3 class="text-lg font-bold mb-4">Crear Key en Bifrost</h3> <form id="keyForm" class="space-y-3"> <select id="bk-provider" class="input-field w-full"> <option value="">Selecciona provider...</option> </select> <input type="text" id="bk-key-name" placeholder="Nombre de la key" required class="input-field w-full"> <input type="password" id="bk-key-value" placeholder="API Key value" required class="input-field w-full"> <input type="text" id="bk-models" placeholder="Modelos (comma-separated, o * para todos)" value="*" class="input-field w-full"> <div class="flex gap-2 justify-end"> <button type="button" onclick="document.getElementById('keyModal').style.display='none'" class="btn-ghost">Cancelar</button> <button type="submit" class="btn-primary">Crear</button> </div> </form> </div> </div> </div> <script>
+    let currentTab = 'llms';
+    let editingLLMId = null;
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('[id^="tab-"]').forEach(el => {
+        el.classList.remove('border-[var(--accent)]', 'text-[var(--accent)]');
+        el.classList.add('border-transparent', 'text-[var(--text-muted)]');
+      });
+      document.getElementById('tab-' + tab).classList.remove('border-transparent', 'text-[var(--text-muted)]');
+      document.getElementById('tab-' + tab).classList.add('border-[var(--accent)]', 'text-[var(--accent)]');
+
+      document.querySelectorAll('[id^="panel-"]').forEach(el => el.style.display = 'none');
+      document.getElementById('panel-' + tab).style.display = 'block';
+
+      if (tab === 'providers') loadProviders();
+      if (tab === 'playground') loadPlaygroundModels();
+    }
+
+    // ─── GratiaMesh LLMs ───
+    async function loadLLMs() {
+      try {
+        const res = await fetch('/api/v1/llm', { credentials: 'include' });
+        if (!res.ok) return;
+        const items = await res.json();
+        const tbody = document.getElementById('llms-list');
+        const empty = document.getElementById('llms-empty');
+        if (!items || items.length === 0) {
+          tbody.innerHTML = '';
+          empty.classList.remove('hidden');
+          return;
+        }
+        empty.classList.add('hidden');
+        tbody.innerHTML = items.map(l => `
+          <tr class="border-b border-[var(--border)] hover:bg-[var(--nav-hover-bg)] transition-colors">
+            <td class="px-4 py-3 font-medium">${l.name}</td>
+            <td class="px-4 py-3"><span class="badge badge-info">${l.provider}</span></td>
+            <td class="px-4 py-3 text-xs text-[var(--text-muted)]">${l.model_name}</td>
+            <td class="px-4 py-3">
+              <button onclick="toggleLLM('${l.id}', ${!l.enabled})" class="badge ${l.enabled ? 'badge-success' : 'badge-error'}">${l.enabled ? 'Activo' : 'Inactivo'}</button>
+            </td>
+            <td class="px-4 py-3 text-right">
+              <button onclick="editLLM('${l.id}')" class="btn-sm btn-ghost" style="padding:0.25rem 0.5rem;font-size:0.75rem;">✎</button>
+              <button onclick="deleteLLM('${l.id}')" class="btn-sm btn-danger ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">🗑</button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (e) {}
+    }
+
+    function showCreateModal() {
+      editingLLMId = null;
+      document.getElementById('llm-modal-title').textContent = 'Nuevo LLM';
+      document.getElementById('llmForm').reset();
+      document.getElementById('llm-id').value = '';
+      document.getElementById('llmModal').style.display = 'flex';
+    }
+
+    function closeLLMModal() {
+      document.getElementById('llmModal').style.display = 'none';
+      editingLLMId = null;
+    }
+
+    async function editLLM(id) {
+      try {
+        const res = await fetch('/api/v1/llm/' + id, { credentials: 'include' });
+        if (!res.ok) return;
+        const l = await res.json();
+        editingLLMId = id;
+        document.getElementById('llm-modal-title').textContent = 'Editar LLM';
+        document.getElementById('llm-id').value = id;
+        document.getElementById('llm-name').value = l.name;
+        document.getElementById('llm-provider').value = l.provider;
+        document.getElementById('llm-model-name').value = l.model_name;
+        document.getElementById('llm-base-url').value = l.base_url?.String || '';
+        document.getElementById('llm-api-key').value = l.api_key?.String || '';
+        document.getElementById('llm-max-input').value = l.max_input_tokens?.Int32 || '';
+        document.getElementById('llm-max-output').value = l.max_output_tokens?.Int32 || '';
+        document.getElementById('llm-temp').value = l.temperature?.Float64 || '';
+        document.getElementById('llm-enabled').checked = l.enabled;
+        document.getElementById('llmModal').style.display = 'flex';
+      } catch (e) {}
+    }
+
+    async function deleteLLM(id) {
+      if (!confirm('¿Eliminar este LLM?')) return;
+      try {
+        const res = await fetch('/api/v1/llm/' + id, { method: 'DELETE', credentials: 'include' });
+        if (res.ok) loadLLMs();
+        else if (res.status === 409) alert('No se puede eliminar: hay agentes usando este LLM');
+      } catch (e) {}
+    }
+
+    async function toggleLLM(id, enabled) {
+      try {
+        await fetch('/api/v1/llm/' + id + '/enabled', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled }),
+          credentials: 'include'
+        });
+        loadLLMs();
+      } catch (e) {}
+    }
+
+    document.getElementById('llmForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = {
+        name: document.getElementById('llm-name').value,
+        provider: document.getElementById('llm-provider').value,
+        model_name: document.getElementById('llm-model-name').value,
+        base_url: document.getElementById('llm-base-url').value,
+        api_key: document.getElementById('llm-api-key').value,
+        enabled: document.getElementById('llm-enabled').checked,
+        max_input_tokens: parseInt(document.getElementById('llm-max-input').value) || 0,
+        max_output_tokens: parseInt(document.getElementById('llm-max-output').value) || 0,
+        temperature: parseFloat(document.getElementById('llm-temp').value) || 0,
+      };
+      const url = editingLLMId ? '/api/v1/llm/' + editingLLMId : '/api/v1/llm';
+      const method = editingLLMId ? 'PUT' : 'POST';
+      try {
+        const res = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          credentials: 'include'
+        });
+        if (res.ok) {
+          closeLLMModal();
+          loadLLMs();
+        }
+      } catch (e) {}
+    });
+
+    // ─── Bifrost Providers ───
+    async function loadProviders() {
+      try {
+        const [pRes, kRes] = await Promise.all([
+          fetch('/v1/providers', { credentials: 'include' }),
+          fetch('/v1/providers/keys', { credentials: 'include' })
+        ]);
+        const providers = pRes.ok ? await pRes.json() : [];
+        const keys = kRes.ok ? await kRes.json() : [];
+
+        // Populate key modal provider selector
+        const sel = document.getElementById('bk-provider');
+        sel.innerHTML = '<option value="">Selecciona provider...</option>' +
+          providers.map(p => `<option value="${p.provider || p.name}">${p.provider || p.name}</option>`).join('');
+
+        const tbody = document.getElementById('providers-list');
+        tbody.innerHTML = providers.map(p => {
+          const pk = keys.filter(k => k.provider === (p.provider || p.name));
+          return `
+            <tr class="border-b border-[var(--border)] hover:bg-[var(--nav-hover-bg)] transition-colors">
+              <td class="px-4 py-3 font-medium">${p.provider || p.name}</td>
+              <td class="px-4 py-3"><span class="badge badge-info">${p.kind || '-'}</span></td>
+              <td class="px-4 py-3 text-xs text-[var(--text-muted)]">${(p.models || []).length} modelos · ${pk.length} keys</td>
+              <td class="px-4 py-3"><span class="badge ${p.enabled !== false ? 'badge-success' : 'badge-error'}">${p.enabled !== false ? 'Activo' : 'Inactivo'}</span></td>
+              <td class="px-4 py-3 text-right">
+                <button onclick="deleteProvider('${p.provider || p.name}')" class="btn-sm btn-danger" style="padding:0.25rem 0.5rem;font-size:0.75rem;">🗑</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      } catch (e) {}
+    }
+
+    function showProviderModal() {
+      document.getElementById('providerModal').style.display = 'flex';
+    }
+    function showKeyModal() {
+      document.getElementById('keyModal').style.display = 'flex';
+    }
+
+    async function deleteProvider(name) {
+      if (!confirm('¿Eliminar provider ' + name + '?')) return;
+      try {
+        await fetch('/v1/providers/' + name, { method: 'DELETE', credentials: 'include' });
+        loadProviders();
+      } catch (e) {}
+    }
+
+    document.getElementById('providerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('bp-name').value;
+      try {
+        const res = await fetch('/v1/providers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provider: name }),
+          credentials: 'include'
+        });
+        if (res.ok) {
+          document.getElementById('providerModal').style.display = 'none';
+          document.getElementById('providerForm').reset();
+          loadProviders();
+        }
+      } catch (e) {}
+    });
+
+    document.getElementById('keyForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const provider = document.getElementById('bk-provider').value;
+      const models = document.getElementById('bk-models').value.split(',').map(s => s.trim());
+      const body = {
+        id: crypto.randomUUID(),
+        name: document.getElementById('bk-key-name').value,
+        value: { value: document.getElementById('bk-key-value').value, env_var: '', from_env: false },
+        models: models,
+        enabled: true
+      };
+      try {
+        const res = await fetch('/v1/providers/' + provider + '/keys', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          credentials: 'include'
+        });
+        if (res.ok) {
+          document.getElementById('keyModal').style.display = 'none';
+          document.getElementById('keyForm').reset();
+          loadProviders();
+        }
+      } catch (e) {}
+    });
+
+    // ─── Playground ───
+    async function loadPlaygroundModels() {
+      try {
+        const res = await fetch('/v1/models', { credentials: 'include' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const models = data.data || [];
+        const sel = document.getElementById('pg-model');
+        sel.innerHTML = '<option value="">Selecciona un modelo...</option>' +
+          models.map(m => `<option value="${m.id}">${m.id}</option>`).join('');
+      } catch (e) {}
+    }
+
+    function pgClear() {
+      document.getElementById('pg-messages').innerHTML = '<div class="text-center text-[var(--text-muted)] py-8 text-sm">Chat limpiado. Selecciona un modelo y escribe tu mensaje.</div>';
+    }
+
+    async function pgSend() {
+      const input = document.getElementById('pg-input');
+      const model = document.getElementById('pg-model').value;
+      const text = input.value.trim();
+      if (!text || !model) return;
+
+      const system = document.getElementById('pg-system').value;
+      const stream = document.getElementById('pg-stream').checked;
+
+      const area = document.getElementById('pg-messages');
+      if (area.querySelector('.text-center')) area.innerHTML = '';
+
+      area.insertAdjacentHTML('beforeend', renderPGMsg('user', text));
+      area.scrollTop = area.scrollHeight;
+      input.value = '';
+
+      const messages = [];
+      if (system) messages.push({ role: 'system', content: system });
+      messages.push({ role: 'user', content: text });
+
+      const loadingId = 'pg-loading-' + Date.now();
+      area.insertAdjacentHTML('beforeend', `<div class="flex justify-start" id="${loadingId}"><div class="px-3 py-2 rounded-lg text-sm bg-[var(--surface)] border border-[var(--border)]"><span class="animate-pulse">▌</span> Pensando...</div></div>`);
+      area.scrollTop = area.scrollHeight;
+
+      try {
+        const res = await fetch('/raw/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model, messages, stream }),
+          credentials: 'include'
+        });
+
+        document.getElementById(loadingId)?.remove();
+
+        if (!res.ok) {
+          area.insertAdjacentHTML('beforeend', renderPGMsg('assistant', 'Error: ' + res.status));
+          area.scrollTop = area.scrollHeight;
+          return;
+        }
+
+        if (stream) {
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = '';
+          let msgDiv = null;
+
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop();
+            for (const line of lines) {
+              if (!line.startsWith('data: ')) continue;
+              const data = line.slice(6);
+              if (data === '[DONE]') continue;
+              try {
+                const chunk = JSON.parse(data);
+                const content = chunk.choices?.[0]?.delta?.content || '';
+                if (!msgDiv) {
+                  area.insertAdjacentHTML('beforeend', `<div class="flex justify-start" id="pg-stream-msg"><div class="px-3 py-2 rounded-lg text-sm bg-[var(--surface)] border border-[var(--border)]" style="white-space:pre-wrap;"></div></div>`);
+                  msgDiv = area.lastElementChild.querySelector('div');
+                }
+                msgDiv.textContent += content;
+                area.scrollTop = area.scrollHeight;
+              } catch (e) {}
+            }
+          }
+        } else {
+          const data = await res.json();
+          const content = data.choices?.[0]?.message?.content || '(sin respuesta)';
+          area.insertAdjacentHTML('beforeend', renderPGMsg('assistant', content));
+          area.scrollTop = area.scrollHeight;
+        }
+      } catch (e) {
+        document.getElementById(loadingId)?.remove();
+        area.insertAdjacentHTML('beforeend', renderPGMsg('assistant', 'Error de conexión'));
+        area.scrollTop = area.scrollHeight;
+      }
+    }
+
+    function renderPGMsg(role, content) {
+      const isUser = role === 'user';
+      return `<div class="flex ${isUser ? 'justify-end' : 'justify-start'}"><div class="max-w-[80%] px-3 py-2 rounded-lg text-sm ${isUser ? 'bg-[var(--accent)] text-white' : 'bg-[var(--surface)] border border-[var(--border)]'}" style="white-space:pre-wrap;">${escapeHtml(content)}</div></div>`;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    document.getElementById('pg-input').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        pgSend();
+      }
+    });
+
+    // Init
+    loadLLMs();
+  </script>  </main> </div> </div> <script>
+    function toggleTheme() {
+      const html = document.documentElement;
+      const current = html.getAttribute('data-theme') || 'dark';
+      const next = current === 'dark' ? 'light' : 'dark';
+      html.setAttribute('data-theme', next);
+      localStorage.setItem('gratia-mesh-theme', next);
+      document.getElementById('theme-btn').textContent = next === 'dark' ? '🌙' : '☀️';
+    }
+    (function() {
+      const saved = localStorage.getItem('gratia-mesh-theme');
+      if (saved) {
+        document.documentElement.setAttribute('data-theme', saved);
+        document.getElementById('theme-btn').textContent = saved === 'dark' ? '🌙' : '☀️';
+      }
+    })();
+
+    function toggleSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const overlay = document.getElementById('overlay');
+      sidebar.classList.toggle('gm-sidebar--open');
+      overlay.classList.toggle('gm-overlay--visible');
+    }
+
+    async function logout() {
+      await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' });
+      window.location.href = '/login';
+    }
+
+    async function loadUser() {
+      try {
+        const res = await fetch('/api/v1/auth/me', { credentials: 'include' });
+        if (res.ok) {
+          const data = await res.json();
+          const name = data.name || data.email || 'User';
+          document.getElementById('user-name').textContent = name;
+          document.getElementById('user-avatar').textContent = name.charAt(0).toUpperCase();
+        }
+      } catch (e) {}
+    }
+    loadUser();
+
+    async function updateDLQBadge() {
+      try {
+        const res = await fetch('/api/v1/admin/dlq?limit=1', { credentials: 'include' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const badge = document.getElementById('dlq-badge');
+        const count = data.total || 0;
+        if (count > 0) {
+          badge.textContent = count > 99 ? '99+' : count;
+          badge.style.display = 'inline';
+        } else {
+          badge.style.display = 'none';
+        }
+      } catch (e) {}
+    }
+    updateDLQBadge();
+    setInterval(updateDLQBadge, 30000);
+
+    (function applyI18n() {
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        const val = window.t(key);
+        if (val !== key) el.textContent = val;
+      });
+    })();
+  </script> </body> </html>

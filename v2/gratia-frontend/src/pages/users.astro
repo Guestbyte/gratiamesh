@@ -1,0 +1,232 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+export const prerender = true;
+---
+
+<BaseLayout title="Users" activeNav="users">
+  <div class="flex justify-between items-center mb-6">
+    <h2 class="text-2xl font-bold">Users</h2>
+    <button onclick="openCreateUser()" class="btn-primary">New User</button>
+  </div>
+
+  <div class="card">
+    <div class="card-body p-0">
+      <table class="w-full text-sm">
+        <thead class="border-b border-[var(--border)]">
+          <tr class="text-left text-[var(--text-muted)]">
+            <th class="px-4 py-3 font-medium">Email</th>
+            <th class="px-4 py-3 font-medium">Nombre</th>
+            <th class="px-4 py-3 font-medium">Rol</th>
+            <th class="px-4 py-3 font-medium">Estado</th>
+            <th class="px-4 py-3 font-medium text-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="users-list"></tbody>
+      </table>
+      <div id="users-empty" class="hidden p-8 text-center text-[var(--text-muted)]">
+        No hay usuarios registrados.
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Modal -->
+  <div id="createModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:50;align-items:center;justify-content:center;">
+    <div class="card max-w-md w-full mx-4">
+      <div class="card-body">
+        <h3 class="text-lg font-bold mb-4">Crear Usuario</h3>
+        <form id="createForm" class="space-y-4">
+          <input type="email" id="email" placeholder="Email" required class="input-field w-full" />
+          <input type="text" id="name" placeholder="Nombre" class="input-field w-full" />
+          <input type="password" id="password" placeholder="Contraseña" required class="input-field w-full" />
+          <div class="flex gap-4 text-sm">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="radio" name="role" value="user" checked class="accent-[var(--accent)]" /> User
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="radio" name="role" value="admin" class="accent-[var(--accent)]" /> Admin
+            </label>
+          </div>
+          <div class="flex gap-2 justify-end">
+            <button type="button" onclick="closeCreateUser()" class="btn-ghost">Cancelar</button>
+            <button type="submit" class="btn-primary">Crear</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Modal -->
+  <div id="editModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:50;align-items:center;justify-content:center;">
+    <div class="card max-w-md w-full mx-4">
+      <div class="card-body">
+        <h3 class="text-lg font-bold mb-4">Editar Usuario</h3>
+        <form id="editForm" class="space-y-4">
+          <input type="hidden" id="edit_id" />
+          <input type="email" id="edit_email" placeholder="Email" disabled class="input-field w-full opacity-50" />
+          <input type="text" id="edit_name" placeholder="Nombre" class="input-field w-full" />
+          <div class="flex gap-4 text-sm">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="radio" name="edit_role" value="user" class="accent-[var(--accent)]" /> User
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="radio" name="edit_role" value="admin" class="accent-[var(--accent)]" /> Admin
+            </label>
+          </div>
+          <label class="flex items-center gap-2 text-sm">
+            <input type="checkbox" id="edit_enabled" />
+            Activo
+          </label>
+          <div class="flex gap-2 justify-end">
+            <button type="button" onclick="closeEditUser()" class="btn-ghost">Cancelar</button>
+            <button type="submit" class="btn-primary">Guardar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Dialog -->
+  <dialog id="confirmDialog" class="card" style="border:none;padding:0;max-width:24rem;width:90%;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:60;">
+    <div class="card-body">
+      <h3 class="text-lg font-bold mb-2">Confirmar</h3>
+      <p id="confirmMessage" class="mb-4 text-[var(--text-muted)]"></p>
+      <div class="flex gap-2 justify-end">
+        <button id="confirmCancel" class="btn-ghost">Cancelar</button>
+        <button id="confirmOk" class="btn-danger">Eliminar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script is:inline>
+    let pendingDeleteId = null;
+
+    async function loadUsers() {
+      try {
+        const res = await fetch('/api/v1/users', { credentials: 'include' });
+        if (!res.ok) return;
+        const users = await res.json();
+        const tbody = document.getElementById('users-list');
+        const empty = document.getElementById('users-empty');
+        if (!users || users.length === 0) {
+          tbody.innerHTML = '';
+          empty.classList.remove('hidden');
+          return;
+        }
+        empty.classList.add('hidden');
+        tbody.innerHTML = users.map(u => `
+          <tr class="border-b border-[var(--border)] hover:bg-[var(--nav-hover-bg)] transition-colors">
+            <td class="px-4 py-3">${u.email}</td>
+            <td class="px-4 py-3">${u.name || '-'}</td>
+            <td class="px-4 py-3"><span class="badge ${u.role === 'admin' ? 'badge-info' : ''}">${u.role}</span></td>
+            <td class="px-4 py-3"><span class="badge ${u.enabled ? 'badge-success' : 'badge-error'}">${u.enabled ? 'Activo' : 'Inactivo'}</span></td>
+            <td class="px-4 py-3 text-right">
+              <button onclick="openEditUser('${u.id}')" class="btn-sm btn-ghost" style="padding:0.25rem 0.5rem;font-size:0.75rem;">\u270E</button>
+              <button onclick="promptDeleteUser('${u.id}')" class="btn-sm btn-danger ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">\uD83D\uDDD1</button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (e) {}
+    }
+
+    function promptDeleteUser(id) {
+      pendingDeleteId = id;
+      document.getElementById('confirmMessage').textContent = '\u00BFEliminar este usuario?';
+      document.getElementById('confirmDialog').showModal();
+    }
+
+    document.getElementById('confirmCancel').addEventListener('click', () => {
+      pendingDeleteId = null;
+      document.getElementById('confirmDialog').close();
+    });
+
+    document.getElementById('confirmOk').addEventListener('click', async () => {
+      const id = pendingDeleteId;
+      pendingDeleteId = null;
+      document.getElementById('confirmDialog').close();
+      if (!id) return;
+      try {
+        await fetch('/api/v1/users/' + id, { method: 'DELETE', credentials: 'include' });
+        loadUsers();
+      } catch (e) {}
+    });
+
+    async function openEditUser(id) {
+      try {
+        const res = await fetch('/api/v1/users/' + id, { credentials: 'include' });
+        if (!res.ok) return;
+        const u = await res.json();
+        document.getElementById('edit_id').value = u.id;
+        document.getElementById('edit_email').value = u.email;
+        document.getElementById('edit_name').value = u.name || '';
+        const roleRadio = document.querySelector(`input[name="edit_role"][value="${u.role}"]`);
+        if (roleRadio) roleRadio.checked = true;
+        document.getElementById('edit_enabled').checked = u.enabled;
+        document.getElementById('editModal').style.display = 'flex';
+      } catch (e) {}
+    }
+
+    function closeEditUser() {
+      document.getElementById('editModal').style.display = 'none';
+    }
+
+    function openCreateUser() {
+      document.getElementById('createModal').style.display = 'flex';
+    }
+
+    function closeCreateUser() {
+      document.getElementById('createModal').style.display = 'none';
+    }
+
+    document.getElementById('createForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = {
+        email: document.getElementById('email').value,
+        name: document.getElementById('name').value,
+        password: document.getElementById('password').value,
+        role: document.querySelector('input[name="role"]:checked').value,
+      };
+      try {
+        const res = await fetch('/api/v1/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          credentials: 'include',
+        });
+        if (res.ok) {
+          closeCreateUser();
+          document.getElementById('createForm').reset();
+          loadUsers();
+        } else {
+          alert('Error: ' + res.status);
+        }
+      } catch (e) {}
+    });
+
+    document.getElementById('editForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('edit_id').value;
+      const body = {
+        name: document.getElementById('edit_name').value,
+        role: document.querySelector('input[name="edit_role"]:checked').value,
+        enabled: document.getElementById('edit_enabled').checked,
+      };
+      try {
+        const res = await fetch('/api/v1/users/' + id, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          credentials: 'include',
+        });
+        if (res.ok) {
+          closeEditUser();
+          loadUsers();
+        } else {
+          const err = await res.json().catch(() => ({}));
+          alert('Error al guardar: ' + (err.error || res.status));
+        }
+      } catch (e) {}
+    });
+
+    loadUsers();
+  </script>
+</BaseLayout>
