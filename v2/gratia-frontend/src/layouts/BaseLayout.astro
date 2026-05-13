@@ -1,4 +1,7 @@
 ---
+import Toast from '../components/ui/Toast.astro';
+import ConfirmDialog from '../components/ui/ConfirmDialog.astro';
+
 export const prerender = true;
 
 interface Props {
@@ -490,5 +493,7 @@ const { title, activeNav = '', requireAuth = true } = Astro.props;
       });
     })();
   </script>
+  <Toast />
+  <ConfirmDialog />
 </body>
 </html>
