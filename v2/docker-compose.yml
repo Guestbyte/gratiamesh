@@ -90,6 +90,28 @@ services:
       tika:
         condition: service_healthy
     command: air
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  gratia-frontend:
+    build:
+      context: ./gratia-frontend
+      dockerfile: Dockerfile.dev
+    ports:
+      - "4321:4321"
+    environment:
+      NODE_ENV: development
+    volumes:
+      - ./gratia-frontend:/app
+      - /app/node_modules
+    depends_on:
+      gratiamesh:
+        condition: service_healthy
+    command: ["npm", "run", "dev", "--", "--host"]
 
 volumes:
   go-mod-cache:
