@@ -218,11 +218,28 @@ func (e *EinoChunkIndexer) Store(ctx context.Context, docs []*schema.Document, o
 - Schema separado (`bifrost.*` vs `gratia.*`) evita colisiones; mismas conexiones, mismo backup.
 - Resuelve el problema del "bootstrap efímero": si Bifrost reinicia mantiene su estado, no hay race condition con el bootstrap script.
 
-**Source of truth**:
-- **gratia.providers**: lo que el usuario gestiona desde la UI (intent declarado)
-- **bifrost.\***: el estado real del gateway
-- **Sync**: `internal/llmgateway/` reconcilia (style controller Kubernetes): al startup y ante cambios en `gratia.providers`, llama API de Bifrost para alinear estado. Idempotente.
-- Si Bifrost se desincroniza por alguna razón, basta reejecutar reconciler. PG es la fuente de la verdad declarativa.
+**Flujo de Sincronización y Fuente de la Verdad**:
+
+La gestión de proveedores LLM sigue un patrón de reconciliación unidireccional, donde GratiaMesh es el "control plane" y Bifrost es el "data plane".
+
+1.  **Fuente de la Verdad (Declarativa) - `gratia.llm_providers`**:
+    - Esta tabla en la base de datos de GratiaMesh contiene el **estado deseado** (el "intent") que el administrador configura desde la UI.
+    - **No contiene API keys**. Define qué modelos de los disponibles en Bifrost se quieren usar, bajo qué alias, y con qué políticas de GratiaMesh (ej: qué agente puede usar qué modelo).
+
+2.  **Fuente de la Verdad (Real) - Estado de Bifrost**:
+    - Bifrost gestiona la configuración real de los proveedores upstream (OpenAI, Anthropic, etc.) y sus API keys. Estas keys se proveen a Bifrost directamente (vía env vars o su UI/API), **nunca a través de GratiaMesh**.
+    - El estado interno de Bifrost (sus rutas, virtual keys, budgets) es la verdad operativa en un momento dado.
+
+3.  **Proceso de Reconciliación (Controller-style)**:
+    - Un worker en Go (`internal/llmgateway/reconciler.go`), ejecutado como un job periódico de River (`ReconcileBifrostJob`, D14), se encarga de la sincronización.
+    - **El flujo es**:
+        a. **Leer el estado deseado**: `SELECT * FROM gratia.llm_providers;`
+        b. **Leer el estado actual**: Llama a las APIs de Bifrost (`GET /api/providers`, `GET /api/routes`, `GET /api/virtual-keys`).
+        c. **Comparar y Actuar (Diffing)**: El reconciliador calcula la diferencia y ejecuta acciones para que el estado de Bifrost refleje el de GratiaMesh:
+            - **Crear**: Si un provider/ruta existe en `gratia` pero no en Bifrost, se llama a `POST /api/routes` en Bifrost.
+            - **Actualizar**: Si una propiedad gestionada por GratiaMesh (ej: el `target` de una ruta virtual) cambia, se llama a `PUT /api/routes/{id}`.
+            - **Eliminar**: Si un provider/ruta se elimina de `gratia`, se llama a `DELETE /api/routes/{id}` en Bifrost.
+    - El proceso es **idempotente**: si se ejecuta múltiples veces sin cambios en `gratia.llm_providers`, no se realizan llamadas a la API de Bifrost. Si Bifrost se reinicia o pierde estado (improbable con PG store), el reconciliador lo restaurará a partir del estado deseado en la siguiente ejecución.
 
 #### D6. Dashboard de gratiamesh propio (NO embed iframe de Bifrost)
 

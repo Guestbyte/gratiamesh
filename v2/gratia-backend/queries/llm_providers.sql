@@ -1,0 +1,28 @@
+-- name: CreateLLMProvider :one
+INSERT INTO gratia.llm_providers (name, kind, config, enabled)
+VALUES ($1, $2, $3, $4)
+RETURNING *;
+
+-- name: GetLLMProviderByID :one
+SELECT * FROM gratia.llm_providers WHERE id = $1;
+
+-- name: GetLLMProviderByName :one
+SELECT * FROM gratia.llm_providers WHERE name = $1;
+
+-- name: ListLLMProviders :many
+SELECT * FROM gratia.llm_providers ORDER BY created_at DESC;
+
+-- name: UpdateLLMProvider :one
+UPDATE gratia.llm_providers
+SET name = $2, kind = $3, config = $4, enabled = $5, updated_at = now()
+WHERE id = $1
+RETURNING *;
+
+-- name: DeleteLLMProvider :exec
+DELETE FROM gratia.llm_providers WHERE id = $1;
+
+-- name: UpdateLLMProviderLastSynced :exec
+UPDATE gratia.llm_providers SET last_synced_at = now() WHERE id = $1;
+
+-- name: CountLLMProviders :one
+SELECT COUNT(*) FROM gratia.llm_providers;

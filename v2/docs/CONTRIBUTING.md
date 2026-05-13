@@ -1,0 +1,321 @@
+# Guía de Contribución
+
+> GratiaMesh v2 — Cómo añadir nuevas funcionalidades
+
+## Filosofía: Monolito Moderno
+
+GratiaMesh v2 sigue el principio del **monolito moderno**: un único binario Go que sirve frontend embebido + API REST. Esto significa:
+
+- **Sin microservicios** para el core
+- **Cero Redis** (cache in-process con ristretto)
+- **Zero WebSocket** (SSE nativo para streaming)
+- **Frontend estático** embebido via `embed.FS`
+
+## Cómo añadir un Endpoint HTTP
+
+### 1. Handler Go
+
+```go
+// internal/handlers/my_feature.go
+package handlers
+
+import (
+    "encoding/json"
+    "net/http"
+    "gratia/internal/db"
+)
+
+type MyFeatureRequest struct {
+    Name string `json:"name"`
+}
+
+// MyFeatureHandler implementa la lógica de negocio.
+func MyFeatureHandler(queries *db.Queries) http.HandlerFunc {
+    return func(w http.ResponseWriter, r *http.Request) {
+        var req MyFeatureRequest
+        if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+            http.Error(w, `{"error":"Invalid request"}`, http.StatusBadRequest)
+            return
+        }
+        
+        // Lógica de negocio aquí
+        // NUNCA importar pgx, repository o db desde internal/agents
+        
+        w.Header().Set("Content-Type", "application/json")
+        _ = json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+    }
+}
+```
+
+### 2. Registrar en Router
+
+```go
+// internal/server/server.go
+s.registerRoute(http.MethodPost, "/api/v1/my-feature", 
+    withAuth(http.HandlerFunc(handlers.MyFeatureHandler(queries))), 
+    &docs.Route{
+        Summary:     "Mi nueva feature",
+        Description: "Descripción breve.",
+        OperationID: "myFeature",
+        Tags:        []string{"Features"},
+        RequestBody: &docs.RequestBody{
+            Description: "Payload",
+            Required:    true,
+            Value:       &handlers.MyFeatureRequest{},
+        },
+        Responses: map[int]docs.Response{
+            http.StatusOK:         {Description: "Éxito", Value: docs.GenericObject()},
+            http.StatusUnauthorized: {Description: "Sin auth", Value: docs.ErrorSchema()},
+        },
+    })
+```
+
+### 3. Tests
+
+```go
+// internal/handlers/my_feature_test.go
+package handlers
+
+import (
+    "testing"
+    "net/http"
+    "net/http/httptest"
+    "strings"
+)
+
+func TestMyFeatureHandler(t *testing.T) {
+    req := httptest.NewRequest(http.MethodPost, "/api/v1/my-feature",
+        strings.NewReader(`{"name":"test"}`))
+    req.Header.Set("Content-Type", "application/json")
+    
+    rr := httptest.NewRecorder()
+    handler := MyFeatureHandler(nil)
+    handler.ServeHTTP(rr, req)
+    
+    if rr.Code != http.StatusOK {
+        t.Errorf("expected 200, got %d", rr.Code)
+    }
+}
+```
+
+### 4. Abrir PR con checklist
+
+- [ ] Código compila (`go build ./...`)
+- [ ] Tests unitarios pasan (`go test ./internal/handlers/...`)
+- [ ] Lint limpio (`go vet`, `staticcheck`, `golangci-lint run`)
+- [ ] Documentación OpenAPI actualizada (se registra automáticamente con `docs.Route`)
+- [ ] Si cambió schema: migración Goose nueva
+- [ ] Si cambió queries: `sqlc generate` ejecutado
+- [ ] Boundary check: `go list -deps ./internal/agents/... | grep -vE 'memory' | grep -E 'pgx|sqlc|internal/db|internal/repository'` → vacío
+
+## Cómo añadir un Worker de River
+
+### 1. Definir el Worker
+
+```go
+// internal/jobs/my_worker.go
+package jobs
+
+import (
+    "context"
+    "fmt"
+    "github.com/riverqueue/river"
+)
+
+type MyWorkerArgs struct {
+    EntityID string `json:"entity_id"`
+}
+
+func (MyWorkerArgs) Kind() string { return "MyJob" }
+
+// MaxAttempts: transitorios=3, permanentes=2
+func (MyWorkerArgs) InsertOpts() river.InsertOpts {
+    return river.InsertOpts{MaxAttempts: 3}
+}
+
+type MyWorker struct {
+    river.WorkerDefaults[MyWorkerArgs]
+    // Inyectar dependencias aquí (NO usar globals)
+}
+
+func (w *MyWorker) Work(ctx context.Context, job *river.Job[MyWorkerArgs]) error {
+    // Clasificar errores:
+    // - Transitorio (timeout, 5xx, connection refused): return error
+    // - Permanente (400 no-rate-limit, formato no soportado): return river.JobCancel(err)
+    
+    if err := doWork(ctx, job.Args.EntityID); err != nil {
+        if isPermanent(err) {
+            return river.JobCancel(err)
+        }
+        return err  // River reintenta
+    }
+    return nil
+}
+```
+
+### 2. Registrar en el River Client
+
+```go
+// internal/jobs/client.go
+workers := river.NewWorkers()
+river.AddWorker(workers, &IngestKnowledgeJob{...})
+river.AddWorker(workers, &MyWorker{...})  // <-- añadir aquí
+```
+
+### 3. Encolar desde un Handler
+
+```go
+_, err := riverClient.Insert(ctx, &jobs.MyWorkerArgs{EntityID: id}, nil)
+```
+
+## Cómo añadir una Página Astro
+
+### 1. Crear archivo `.astro`
+
+```astro
+---
+// src/pages/my-page.astro
+import BaseLayout from '../layouts/BaseLayout.astro';
+export const prerender = true;
+---
+
+<BaseLayout title="My Page" activeNav="my-page">
+  <h2 class="text-2xl font-bold">Mi Página</h2>
+  
+  <div id="content"></div>
+  
+  <script is:inline>
+    async function loadData() {
+      const res = await fetch('/api/v1/my-feature', { credentials: 'include' });
+      if (!res.ok) return;
+      const data = await res.json();
+      document.getElementById('content').textContent = JSON.stringify(data);
+    }
+    loadData();
+  </script>
+</BaseLayout>
+```
+
+### 2. Añadir al sidebar (si aplica)
+
+```astro
+<!-- BaseLayout.astro -->
+<nav class="gm-sidebar">
+  <a href="/" class="gm-sidebar__link">Dashboard</a>
+  <a href="/my-page" class="gm-sidebar__link">Mi Página</a>
+  <!-- ... -->
+</nav>
+```
+
+### 3. Build y verificar
+
+```bash
+cd gratia-frontend
+npm run build
+cd ../gratia-backend
+go build ./...
+# Verificar que web/dist/ contiene my-page/index.html
+```
+
+### 4. Test E2E con Playwright
+
+```typescript
+// e2e/my-page.spec.ts
+import { test, expect } from '@playwright/test';
+
+test.use({ storageState: 'e2e/.auth/user.json' });
+
+test('loads my page', async ({ page }) => {
+  await page.goto('/my-page');
+  await expect(page.locator('h2')).toContainText('Mi Página');
+  await expect(page.locator('#content')).toBeVisible();
+});
+```
+
+## Cómo añadir un Agente Eino
+
+### Regla de Oro
+
+Los grafos en `internal/agents/*` **NO importan** `pgx`, `sqlc`, `internal/db`, `internal/repository`. Usan interfaces canónicas.
+
+### 1. Definir el Grafo
+
+```go
+// internal/agents/my_agent.go
+package agents
+
+import (
+    "context"
+    "gratia/internal/retrieval"
+    "github.com/cloudwego/eino/compose"
+    "github.com/cloudwego/eino/schema"
+)
+
+type MyAgentConfig struct {
+    Retriever retrieval.Retriever  // Interfaz, no implementación concreta
+    Model     model.ChatModel      // Interfaz
+}
+
+func NewMyAgent(cfg MyAgentConfig) (*compose.Graph, error) {
+    // Construir DAG con eino compose
+    // Usar cfg.Retriever y cfg.Model (interfaces)
+}
+```
+
+### 2. Implementar Adapters
+
+```go
+// internal/retrieval/eino_adapter.go
+// ÚNICO lugar que cruza el boundary agentes/persistencia
+```
+
+### 3. Tests con Mocks
+
+```go
+// internal/agents/my_agent_test.go
+// Mockear retriever.Retriever y model.ChatModel
+// NO usar PostgreSQL real en tests de agentes
+```
+
+## Convenciones de Código
+
+### Go
+- Errores: `fmt.Errorf("contexto: %w", err)`
+- `context.Context` siempre como primer parámetro
+- Sin panics fuera de `init()` y boundaries asincrónicos
+- Interfaces en paquetes que las consumen, no en paquetes que las implementan
+
+### SQL
+- CRUD va en `queries/*.sql` (sqlc genera código)
+- **NUNCA** operadores vectoriales (`<=>`, `<->`, `<#>`) en `queries/*.sql`
+- Vectoriales van en `internal/repository/vectorrepo/` con pgx puro
+- Migraciones: `goose`, formato `00001_descripcion.sql`
+
+### Astro
+- Vanilla JS inline con `<script is:inline>`
+- Zero frameworks de cliente (no React, no Vue, no Svelte)
+- `prerender = true` en todas las páginas
+- Componentes UI con clases CSS del tema (`gratia-theme.css`)
+
+## Flujo de Trabajo Recomendado
+
+```
+1. Planificar: ¿Requiere migración? ¿sqlc generate? ¿Cruza boundary?
+2. Implementar backend (handler → tests)
+3. Implementar frontend (página Astro)
+4. Ejecutar tests: go test + Playwright
+5. Verificar boundary: go list -deps
+6. Documentar: actualizar STATUS.md + README.md
+7. Commit: mensaje claro del "por qué", no del "qué"
+```
+
+## Documentación Requerida para Cada Cambio
+
+| Tipo de Cambio | Documento a Actualizar |
+|----------------|----------------------|
+| Nuevo endpoint | `README.md` (tabla de endpoints), OpenAPI auto |
+| Nueva página UI | `UI_PLAN.md` (lista de páginas) |
+| Schema DB | `migrations/NNNNN_*.sql` + `ARCHITECTURE.md` |
+| Worker nuevo | `OPERATIONS.md` (sección DLQ) |
+| Configuración nueva | `DEPLOY.md` (variables de entorno) |
+| Arquitectura nueva | `ARCHITECTURE.md` (decisiones) |

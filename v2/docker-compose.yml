@@ -1,0 +1,96 @@
+services:
+  gratia-db:
+    build:
+      context: ./docker/postgres
+      dockerfile: Dockerfile
+    environment:
+      POSTGRES_DB: gratia
+      POSTGRES_USER: gratia
+      POSTGRES_PASSWORD: gratia
+    ports:
+      - "5432:5432"
+    volumes:
+      - gratia_pgdata:/var/lib/postgresql/data
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=all
+      - -c
+      - maintenance_work_mem=512MB
+      - -c
+      - shared_buffers=256MB
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gratia -d gratia"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  bifrost:
+    # :alpine ya no existe en Docker Hub; pin estable para compose reproducible
+    image: maximhq/bifrost:v1.5.0
+    depends_on:
+      gratia-db:
+        condition: service_healthy
+    ports:
+      - "8082:8080"
+    environment:
+      OPENROUTER_API_KEY: d01541eab5eb14935ca09e61f632d9a58436c14915f08e118cc9e473133c957d
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      BIFROST_ENCRYPTION_KEY: ${BIFROST_ENCRYPTION_KEY:-changeme}
+      BIFROST_DB_PASSWORD: ${BIFROST_DB_PASSWORD:-bifrost_dev_change_me}
+    volumes:
+      - ./bifrost_config.json:/app/data/config.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/v1/models || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 25s
+
+  tika:
+    image: apache/tika:latest-full
+    ports:
+      - "9998:9998"
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xmx512m"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9998/version || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
+    restart: unless-stopped
+
+  gratiamesh:
+    build:
+      context: ./gratia-backend
+      dockerfile: Dockerfile.dev
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      DATABASE_URL: postgres://gratia:gratia@gratia-db:5432/gratia?sslmode=disable&search_path=gratia,public
+      BIFROST_BASE_URL: http://bifrost:8080
+      BIFROST_URL: http://bifrost:8080
+      BIFROST_API_KEY: ${BIFROST_API_KEY:-}
+      TIKA_BASE_URL: http://tika:9998
+      JWT_SECRET: ${JWT_SECRET:-gratia-jwt-secret-change-me-in-production}
+    volumes:
+      - ./gratia-backend:/app
+      - go-mod-cache:/go/pkg/mod
+    depends_on:
+      gratia-db:
+        condition: service_healthy
+      bifrost:
+        condition: service_healthy
+      tika:
+        condition: service_healthy
+    command: air
+
+volumes:
+  go-mod-cache:
+  gratia_pgdata:

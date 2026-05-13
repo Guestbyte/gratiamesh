@@ -1,0 +1,229 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+export const prerender = true;
+---
+
+<BaseLayout title="Knowledge" activeNav="knowledge">
+  <div class="flex justify-between items-center mb-6">
+    <h2 class="text-2xl font-bold">Knowledge</h2>
+    <button onclick="document.getElementById('uploadModal').style.display='block'" class="btn-primary">Upload Document</button>
+  </div>
+
+  <div class="flex gap-3 mb-4">
+    <input type="text" id="knowledge-search" placeholder="Search documents..." class="input-field flex-1 max-w-md text-sm" />
+    <select id="status-filter" class="input-field text-sm" onchange="loadKnowledge()">
+      <option value="">All</option>
+      <option value="ready">Ready</option>
+      <option value="extracting">Extracting</option>
+      <option value="error">Error</option>
+      <option value="pending">Pending</option>
+    </select>
+  </div>
+
+  <div id="knowledge-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+  <div id="knowledge-empty" class="hidden p-8 text-center text-[var(--text-muted)]">
+    No documents. Upload the first one.
+  </div>
+
+  <div id="uploadModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:50;align-items:center;justify-content:center;">
+    <div class="card max-w-lg w-full mx-4">
+      <div class="card-body">
+        <h3 class="text-lg font-bold mb-4">Upload Document</h3>
+        <div id="dropzone" class="border-2 border-dashed border-[var(--border)] rounded-lg p-8 text-center mb-4 hover:border-[var(--accent)] transition-colors cursor-pointer">
+          <div class="text-3xl mb-2">📄</div>
+          <div class="text-sm text-[var(--text-muted)]">Drag files here or click to select</div>
+          <input type="file" id="fileInput" class="hidden" accept=".txt,.pdf,.docx,.doc,.html,.md" />
+        </div>
+        <div id="upload-preview" class="hidden mb-4 p-3 bg-[var(--nav-hover-bg)] rounded text-sm"></div>
+        <div id="upload-progress" class="hidden mb-4">
+          <div class="h-2 bg-[var(--border)] rounded overflow-hidden">
+            <div id="progress-bar" class="h-full bg-[var(--accent)] transition-all" style="width:0%"></div>
+          </div>
+          <div class="text-xs text-[var(--text-muted)] mt-1" id="progress-text">Uploading...</div>
+        </div>
+        <div class="flex gap-2 justify-end">
+          <button type="button" onclick="closeUploadModal()" class="btn-ghost">Cancel</button>
+          <button type="button" onclick="uploadFile()" class="btn-primary" id="upload-btn" disabled>Upload</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="detailModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:50;align-items:center;justify-content:center;">
+    <div class="card max-w-2xl w-full mx-4" style="max-height:85vh;overflow:auto;">
+      <div class="card-body">
+        <div class="flex justify-between items-start mb-4">
+          <h3 class="text-lg font-bold" id="detail-name">Document</h3>
+          <button onclick="closeDetailModal()" class="btn-ghost btn-sm">✕</button>
+        </div>
+        <div class="flex gap-2 mb-4">
+          <span id="detail-status" class="badge badge-info">...</span>
+          <span id="detail-size" class="text-xs text-[var(--text-muted)]">...</span>
+        </div>
+        <div class="mb-4">
+          <div class="text-xs font-medium text-[var(--text-muted)] mb-1">Extracted Text</div>
+          <div id="detail-text" class="text-sm p-3 bg-[var(--nav-hover-bg)] rounded max-h-48 overflow-y-auto font-mono text-xs whitespace-pre-wrap"></div>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="reindexCurrent()" class="btn-secondary btn-sm">Reindex</button>
+          <button onclick="deleteCurrent()" class="btn-danger btn-sm">Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    let currentKnowledgeId = null;
+
+    async function loadKnowledge() {
+      try {
+        const res = await fetch('/api/v1/knowledge', { credentials: 'include' });
+        if (!res.ok) return;
+        const items = await res.json();
+        const filter = document.getElementById('status-filter').value;
+        const search = document.getElementById('knowledge-search').value.toLowerCase();
+
+        const filtered = items.filter(k => {
+          if (filter && k.status !== filter) return false;
+          if (search && !k.name.toLowerCase().includes(search)) return false;
+          return true;
+        });
+
+        const grid = document.getElementById('knowledge-grid');
+        const empty = document.getElementById('knowledge-empty');
+        if (filtered.length === 0) {
+          grid.innerHTML = '';
+          empty.classList.remove('hidden');
+          return;
+        }
+        empty.classList.add('hidden');
+
+        const iconMap = { 'application/pdf': '📄', 'text/plain': '📝', 'text/markdown': '📝', 'text/html': '🌐' };
+        grid.innerHTML = filtered.map(k => {
+          const icon = iconMap[k.content_type?.String] || '📄';
+          const statusClass = k.status === 'ready' ? 'badge-success' : k.status === 'error' ? 'badge-error' : k.status === 'extracting' ? 'badge-info' : 'badge-warning';
+          return `
+            <div class="card cursor-pointer hover:shadow-md transition-all" onclick="openDetail('${k.id}')">
+              <div class="card-body">
+                <div class="flex items-start justify-between mb-2">
+                  <div class="text-2xl">${icon}</div>
+                  <span class="badge ${statusClass}">${k.status}</span>
+                </div>
+                <div class="font-medium text-sm truncate mb-1">${k.name}</div>
+                <div class="text-xs text-[var(--text-muted)]">${k.file_name?.String || ''} · ${formatSize(k.file_size?.Int64)}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (e) {}
+    }
+
+    function formatSize(bytes) {
+      if (!bytes) return '0 B';
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+      return (bytes/(1024*1024)).toFixed(1) + ' MB';
+    }
+
+    async function openDetail(id) {
+      currentKnowledgeId = id;
+      try {
+        const res = await fetch(`/api/v1/knowledge/${id}`, { credentials: 'include' });
+        if (!res.ok) return;
+        const k = await res.json();
+        document.getElementById('detail-name').textContent = k.name;
+        document.getElementById('detail-status').textContent = k.status;
+        document.getElementById('detail-status').className = `badge ${k.status === 'ready' ? 'badge-success' : k.status === 'error' ? 'badge-error' : 'badge-info'}`;
+        document.getElementById('detail-size').textContent = formatSize(k.file_size?.Int64);
+        document.getElementById('detail-text').textContent = k.extracted_text?.String || '(no text extracted)';
+        document.getElementById('detailModal').style.display = 'flex';
+      } catch (e) {}
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detailModal').style.display = 'none';
+      currentKnowledgeId = null;
+    }
+
+    async function reindexCurrent() {
+      if (!currentKnowledgeId || !confirm('Reindex this document?')) return;
+      try {
+        await fetch(`/api/v1/knowledge/${currentKnowledgeId}/reindex`, { method: 'POST', credentials: 'include' });
+        closeDetailModal();
+        loadKnowledge();
+      } catch (e) {}
+    }
+
+    async function deleteCurrent() {
+      if (!currentKnowledgeId || !confirm('Delete this document?')) return;
+      try {
+        await fetch(`/api/v1/knowledge/${currentKnowledgeId}`, { method: 'DELETE', credentials: 'include' });
+        closeDetailModal();
+        loadKnowledge();
+      } catch (e) {}
+    }
+
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('fileInput');
+    let selectedFile = null;
+
+    dropzone.addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('border-[var(--accent)]'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('border-[var(--accent)]'));
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('border-[var(--accent)]');
+      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', (e) => { if (e.target.files.length) handleFile(e.target.files[0]); });
+
+    function handleFile(file) {
+      selectedFile = file;
+      document.getElementById('upload-preview').classList.remove('hidden');
+      document.getElementById('upload-preview').textContent = `${file.name} (${formatSize(file.size)})`;
+      document.getElementById('upload-btn').disabled = false;
+    }
+
+    async function uploadFile() {
+      if (!selectedFile) return;
+      const form = new FormData();
+      form.append('file', selectedFile);
+      form.append('name', selectedFile.name);
+
+      document.getElementById('upload-btn').disabled = true;
+      document.getElementById('upload-progress').classList.remove('hidden');
+      document.getElementById('progress-bar').style.width = '30%';
+
+      try {
+        const res = await fetch('/api/v1/knowledge/upload', {
+          method: 'POST',
+          body: form,
+          credentials: 'include'
+        });
+        document.getElementById('progress-bar').style.width = '100%';
+        if (res.ok) {
+          setTimeout(() => {
+            closeUploadModal();
+            loadKnowledge();
+          }, 500);
+        } else {
+          alert('Upload error: ' + res.status);
+        }
+      } catch (e) {
+        alert('Connection error');
+      }
+    }
+
+    function closeUploadModal() {
+      document.getElementById('uploadModal').style.display = 'none';
+      document.getElementById('upload-progress').classList.add('hidden');
+      document.getElementById('upload-preview').classList.add('hidden');
+      document.getElementById('upload-btn').disabled = true;
+      selectedFile = null;
+      fileInput.value = '';
+    }
+
+    document.getElementById('knowledge-search').addEventListener('input', loadKnowledge);
+    loadKnowledge();
+  </script>
+</BaseLayout>

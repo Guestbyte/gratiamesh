@@ -1,0 +1,38 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+export const prerender = true;
+---
+
+<BaseLayout title="Settings" activeNav="settings">
+  <h2 class="text-2xl font-bold mb-6">Settings</h2>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div class="card">
+      <div class="card-body">
+        <h3 class="font-semibold mb-2">Información del Sistema</h3>
+        <p class="text-sm text-gm-steel">Versión: <span id="version">-</span></p>
+        <p class="text-sm text-gm-steel">API Docs: <a href="/docs" class="text-gm-teal">/docs</a></p>
+        <p class="text-sm text-gm-steel">OpenAPI: <a href="/openapi.json" class="text-gm-teal">/openapi.json</a></p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body">
+        <h3 class="font-semibold mb-2">Cuenta</h3>
+        <p class="text-sm text-gm-steel mb-3">Cierra tu sesión actual y vuelve a la pantalla de login.</p>
+        <button onclick="logout()" class="btn-danger">Cerrar sesión</button>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    async function loadVersion() {
+      try {
+        const res = await fetch('/api/v1/version');
+        const data = await res.json();
+        document.getElementById('version').textContent = data.version;
+      } catch (e) {}
+    }
+    loadVersion();
+  </script>
+</BaseLayout>

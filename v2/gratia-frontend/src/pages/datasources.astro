@@ -1,0 +1,111 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+export const prerender = true;
+---
+
+<BaseLayout title="Datasources" activeNav="datasources">
+  <div class="flex justify-between items-center mb-6">
+    <h2 class="text-2xl font-bold">Datasources</h2>
+    <button onclick="document.getElementById('createModal').style.display='block'" class="btn-primary">New Datasource</button>
+  </div>
+
+  <div class="card">
+    <div class="card-body p-0">
+      <table class="w-full text-sm">
+        <thead class="border-b border-[var(--border)]">
+          <tr class="text-left text-[var(--text-muted)]">
+            <th class="px-4 py-3 font-medium">Name</th>
+            <th class="px-4 py-3 font-medium">Type</th>
+            <th class="px-4 py-3 font-medium">Status</th>
+            <th class="px-4 py-3 font-medium text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="ds-list"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="createModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:50;align-items:center;justify-content:center;">
+    <div class="card max-w-lg w-full mx-4">
+      <div class="card-body">
+        <h3 class="text-lg font-bold mb-4">Create Datasource</h3>
+        <form id="createForm" class="space-y-4">
+          <input type="text" id="name" placeholder="Name" required class="input-field w-full" />
+          <select id="kind" class="input-field w-full">
+            <option value="postgresql">PostgreSQL</option>
+            <option value="mysql">MySQL</option>
+          </select>
+          <input type="text" id="host" placeholder="Host" class="input-field w-full" />
+          <input type="text" id="port" placeholder="Port" class="input-field w-full" />
+          <input type="text" id="database" placeholder="Database" class="input-field w-full" />
+          <input type="text" id="username" placeholder="Username" class="input-field w-full" />
+          <input type="password" id="dbpassword" placeholder="Password" class="input-field w-full" />
+          <div class="flex gap-2 justify-end">
+            <button type="button" onclick="document.getElementById('createModal').style.display='none'" class="btn-ghost">Cancel</button>
+            <button type="submit" class="btn-primary">Create</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    async function loadDatasources() {
+      try {
+        const res = await fetch('/api/v1/datasources', { credentials: 'include' });
+        if (!res.ok) return;
+        const items = await res.json();
+        const tbody = document.getElementById('ds-list');
+        tbody.innerHTML = items.map(d => `
+          <tr class="border-b border-[var(--border)] hover:bg-[var(--nav-hover-bg)] transition-colors">
+            <td class="px-4 py-3 font-medium">${d.name}</td>
+            <td class="px-4 py-3"><span class="badge badge-info">${d.kind}</span></td>
+            <td class="px-4 py-3"><span class="badge badge-success">${d.status || 'ok'}</span></td>
+            <td class="px-4 py-3 text-right">
+              <button onclick="deleteDs('${d.id}')" class="btn-danger btn-sm" style="padding:0.25rem 0.5rem;font-size:0.75rem;">🗑</button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (e) {}
+    }
+
+    async function deleteDs(id) {
+      if (!confirm('Delete this datasource?')) return;
+      try {
+        await fetch('/api/v1/datasources/' + id, { method: 'DELETE', credentials: 'include' });
+        loadDatasources();
+      } catch (e) {}
+    }
+
+    document.getElementById('createForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const config = {
+        host: document.getElementById('host').value,
+        port: document.getElementById('port').value,
+        database: document.getElementById('database').value,
+        username: document.getElementById('username').value,
+        password: document.getElementById('dbpassword').value,
+      };
+      const body = {
+        name: document.getElementById('name').value,
+        kind: document.getElementById('kind').value,
+        config: config,
+      };
+      try {
+        const res = await fetch('/api/v1/datasources', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          credentials: 'include',
+        });
+        if (res.ok) {
+          document.getElementById('createModal').style.display = 'none';
+          document.getElementById('createForm').reset();
+          loadDatasources();
+        }
+      } catch (e) {}
+    });
+
+    loadDatasources();
+  </script>
+</BaseLayout>
