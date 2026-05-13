@@ -7,8 +7,21 @@ export default defineConfig({
   },
   server: {
     port: 4321,
+    host: true,
   },
   vite: {
+    server: {
+      proxy: {
+        '/api': {
+          target: 'http://gratiamesh:8080',
+          changeOrigin: true,
+        },
+        '/health': {
+          target: 'http://gratiamesh:8080',
+          changeOrigin: true,
+        },
+      },
+    },
     build: {
       target: 'es2022',
       minify: 'esbuild',
