@@ -303,15 +303,116 @@
       .gm-main { margin-left: 0; }
       .gm-header__menu-btn { display: block; }
     }
-  </style></head> <body class="layout-body"> <script>
+  </style><style>.gm-modal[data-astro-cid-hrybwmjy]{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:none;background:transparent;overflow:hidden}.gm-modal[data-astro-cid-hrybwmjy]::backdrop{background:transparent}.gm-modal[data-astro-cid-hrybwmjy][open]{display:flex}.gm-modal__backdrop[data-astro-cid-hrybwmjy]{position:absolute;inset:0;background:#0000008c;backdrop-filter:blur(2px);animation:gm-modal-fadein .18s ease}.gm-modal__panel[data-astro-cid-hrybwmjy]{position:relative;z-index:1;width:min(92vw,var(--gm-modal-maxw));max-height:86vh;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);animation:gm-modal-slideup .18s ease}.gm-modal__header[data-astro-cid-hrybwmjy]{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 1.25rem;border-bottom:1px solid var(--border);flex-shrink:0}.gm-modal__title[data-astro-cid-hrybwmjy]{margin:0;font-size:1rem;font-weight:700;color:var(--text);letter-spacing:-.01em}.gm-modal__close[data-astro-cid-hrybwmjy]{display:flex;align-items:center;justify-content:center;width:2rem;height:2rem;padding:0;border:none;border-radius:var(--radius-md);background:transparent;color:var(--text-muted);cursor:pointer;transition:background .15s,color .15s}.gm-modal__close[data-astro-cid-hrybwmjy]:hover{background:var(--bg);color:var(--text)}.gm-modal__body[data-astro-cid-hrybwmjy]{padding:1.25rem;overflow-y:auto;flex:1 1 auto}@keyframes gm-modal-fadein{0%{opacity:0}to{opacity:1}}@keyframes gm-modal-slideup{0%{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+.spinner-wrap[data-astro-cid-gc7qpd7x]{display:flex;align-items:center;justify-content:center;gap:.5rem;color:var(--text-muted)}.spinner-wrap--inline[data-astro-cid-gc7qpd7x]{display:inline-flex;vertical-align:middle}.spinner[data-astro-cid-gc7qpd7x]{display:inline-block;border-style:solid;border-color:color-mix(in srgb,var(--text-muted) 25%,transparent);border-top-color:var(--accent);border-radius:50%;animation:gm-spin .7s linear infinite;flex-shrink:0}.spinner-label[data-astro-cid-gc7qpd7x]{font-size:.8125rem;font-weight:500}@keyframes gm-spin{to{transform:rotate(360deg)}}
+</style></head> <body class="layout-body"> <script>
       fetch('/api/v1/auth/me', { credentials: 'include' })
         .then(r => { if (!r.ok) window.location.href = '/login'; })
         .catch(() => window.location.href = '/login');
-    </script> <div class="gm-app"> <aside class="gm-sidebar" id="sidebar"> <div class="gm-sidebar__brand"> <div class="gm-sidebar__brand-icon">G</div> <span class="gm-sidebar__brand-text">GratiaMesh</span> </div> <nav class="gm-sidebar__nav"> <div class="gm-sidebar__section"> <a href="/" class="gm-sidebar__link"> <span>🏠</span> <span data-i18n="common.dashboard">Dashboard</span> </a> <a href="/chat" class="gm-sidebar__link"> <span>💬</span> <span data-i18n="common.chat">Chat</span> </a> </div> <div class="gm-sidebar__section"> <div class="gm-sidebar__divider" data-i18n="common.management">Management</div> <a href="/agents" class="gm-sidebar__link gm-sidebar__link--active"> <span>🤖</span> <span data-i18n="common.agents">Agents</span> </a> <a href="/knowledge" class="gm-sidebar__link"> <span>📚</span> <span data-i18n="common.knowledge">Knowledge</span> </a> <a href="/datasources" class="gm-sidebar__link"> <span>🗃️</span> <span data-i18n="common.datasources">Datasources</span> </a> </div> <div class="gm-sidebar__section"> <div class="gm-sidebar__divider" data-i18n="common.configuration">Configuration</div> <a href="/llms" class="gm-sidebar__link"> <span>⚡</span> <span data-i18n="common.llms">LLM Providers</span> </a> <a href="/users" class="gm-sidebar__link"> <span>👥</span> <span data-i18n="common.users">Users</span> </a> <a href="/settings" class="gm-sidebar__link"> <span>🔧</span> <span data-i18n="common.settings">Settings</span> </a> <a href="/admin/dlq" class="gm-sidebar__link" id="nav-dlq"> <span>🛡️</span> <span data-i18n="common.dlq">DLQ</span> <span class="gm-sidebar__badge" id="dlq-badge" style="display:none">0</span> </a> </div> <div class="gm-sidebar__section"> <div class="gm-sidebar__divider" data-i18n="common.system">System</div> <a href="/metrics" class="gm-sidebar__link"> <span>📊</span> <span data-i18n="common.metrics">Metrics</span> </a> <a href="/docs" class="gm-sidebar__link"> <span>📖</span> <span data-i18n="common.apiDocs">API Docs</span> </a> </div> </nav> <div class="gm-sidebar__footer"> <button class="gm-sidebar__logout" onclick="logout()"> <span>🚪</span> <span data-i18n="common.logout">Log out</span> </button> </div> </aside> <div class="gm-overlay" id="overlay" onclick="toggleSidebar()"></div> <div class="gm-main"> <header class="gm-header"> <div class="gm-header__left"> <button class="gm-header__menu-btn" onclick="toggleSidebar()" aria-label="Menu">☰</button> <span class="gm-header__title">Agents</span> </div> <div class="gm-header__right"> <button class="gm-header__theme-btn" onclick="toggleTheme()" id="theme-btn" title="Toggle theme">🌙</button> <div class="gm-header__user"> <div class="gm-header__user-avatar" id="user-avatar">?</div> <span id="user-name">...</span> </div> </div> </header> <main class="gm-content">  <div class="flex justify-between items-center mb-6"> <h2 class="text-2xl font-bold">Agents</h2> <button onclick="openCreate()" class="btn-primary">New Agent</button> </div> <div class="card"> <div class="card-body p-0"> <table class="w-full text-sm" id="agents-table"> <thead class="border-b border-[var(--border)]"> <tr class="text-left text-[var(--text-muted)]"> <th class="px-4 py-3 font-medium">Indicator</th> <th class="px-4 py-3 font-medium">Name</th> <th class="px-4 py-3 font-medium">Type</th> <th class="px-4 py-3 font-medium">LLM</th> <th class="px-4 py-3 font-medium">Status</th> <th class="px-4 py-3 font-medium text-right">Actions</th> </tr> </thead> <tbody id="agents-list"></tbody> </table> <div id="agents-empty" class="hidden p-8 text-center text-[var(--text-muted)]">
+    </script> <div class="gm-app"> <aside class="gm-sidebar" id="sidebar"> <div class="gm-sidebar__brand"> <div class="gm-sidebar__brand-icon">G</div> <span class="gm-sidebar__brand-text">GratiaMesh</span> </div> <nav class="gm-sidebar__nav"> <div class="gm-sidebar__section"> <a href="/" class="gm-sidebar__link"> <span>🏠</span> <span data-i18n="common.dashboard">Dashboard</span> </a> <a href="/chat" class="gm-sidebar__link"> <span>💬</span> <span data-i18n="common.chat">Chat</span> </a> </div> <div class="gm-sidebar__section"> <div class="gm-sidebar__divider" data-i18n="common.management">Management</div> <a href="/agents" class="gm-sidebar__link gm-sidebar__link--active"> <span>🤖</span> <span data-i18n="common.agents">Agents</span> </a> <a href="/knowledge" class="gm-sidebar__link"> <span>📚</span> <span data-i18n="common.knowledge">Knowledge</span> </a> <a href="/datasources" class="gm-sidebar__link"> <span>🗃️</span> <span data-i18n="common.datasources">Datasources</span> </a> </div> <div class="gm-sidebar__section"> <div class="gm-sidebar__divider" data-i18n="common.configuration">Configuration</div> <a href="/llms" class="gm-sidebar__link"> <span>⚡</span> <span data-i18n="common.llms">LLM Providers</span> </a> <a href="/users" class="gm-sidebar__link"> <span>👥</span> <span data-i18n="common.users">Users</span> </a> <a href="/settings" class="gm-sidebar__link"> <span>🔧</span> <span data-i18n="common.settings">Settings</span> </a> <a href="/admin/dlq" class="gm-sidebar__link" id="nav-dlq"> <span>🛡️</span> <span data-i18n="common.dlq">DLQ</span> <span class="gm-sidebar__badge" id="dlq-badge" style="display:none">0</span> </a> </div> <div class="gm-sidebar__section"> <div class="gm-sidebar__divider" data-i18n="common.system">System</div> <a href="/metrics" class="gm-sidebar__link"> <span>📊</span> <span data-i18n="common.metrics">Metrics</span> </a> <a href="/docs" class="gm-sidebar__link"> <span>📖</span> <span data-i18n="common.apiDocs">API Docs</span> </a> </div> </nav> <div class="gm-sidebar__footer"> <button class="gm-sidebar__logout" onclick="logout()"> <span>🚪</span> <span data-i18n="common.logout">Log out</span> </button> </div> </aside> <div class="gm-overlay" id="overlay" onclick="toggleSidebar()"></div> <div class="gm-main"> <header class="gm-header"> <div class="gm-header__left"> <button class="gm-header__menu-btn" onclick="toggleSidebar()" aria-label="Menu">☰</button> <span class="gm-header__title">Agents</span> </div> <div class="gm-header__right"> <button class="gm-header__theme-btn" onclick="toggleTheme()" id="theme-btn" title="Toggle theme">🌙</button> <div class="gm-header__user"> <div class="gm-header__user-avatar" id="user-avatar">?</div> <span id="user-name">...</span> </div> </div> </header> <main class="gm-content">  <div class="flex justify-between items-center mb-6"> <h2 class="text-2xl font-bold">Agents</h2> <button onclick="openCreate()" class="btn-primary">New Agent</button> </div> <div class="card"> <div class="card-body p-0"> <div id="agents-loading" class="p-8 text-center"> <span class="spinner-wrap" role="status" aria-live="polite" data-astro-cid-gc7qpd7x> <span class="spinner" style="width:1.5rem;height:1.5rem;border-width:2.5px" aria-hidden="true" data-astro-cid-gc7qpd7x></span> <span class="spinner-label" data-astro-cid-gc7qpd7x>Loading agents...</span> </span>  </div> <table class="gm-table" id="agents-table" style="display:none;"> <thead> <tr> <th class="gm-table__th">Indicator</th> <th class="gm-table__th">Name</th> <th class="gm-table__th">Type</th> <th class="gm-table__th">LLM</th> <th class="gm-table__th">Status</th> <th class="gm-table__th" style="text-align:right">Actions</th> </tr> </thead> <tbody id="agents-list"></tbody> </table> <div id="agents-empty" class="hidden p-8 text-center text-[var(--text-muted)]">
 No agents configured. Create the first one with the "New Agent" button.
-</div> </div> </div> <div id="createModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:50;align-items:center;justify-content:center;"> <div class="card max-w-lg w-full mx-4" style="max-height:90vh;overflow:auto;"> <div class="card-body"> <h3 class="text-lg font-bold mb-4">Create Agent</h3> <form id="createForm" class="space-y-4"> <input type="text" id="indicator" placeholder="Unique identifier" required class="input-field w-full"> <input type="text" id="name" placeholder="Display name" required class="input-field w-full"> <select id="agent_type" class="input-field w-full"> <option value="simple_chat">Chat</option> <option value="rag">RAG (with knowledge)</option> <option value="external">External (API)</option> </select> <select id="llm_id" class="input-field w-full"> <option value="">No LLM assigned</option> </select> <textarea id="system_prompt" placeholder="System prompt" rows="3" class="input-field w-full"></textarea> <div class="flex gap-2 justify-end"> <button type="button" onclick="closeCreate()" class="btn-ghost">Cancel</button> <button type="submit" class="btn-primary">Create</button> </div> </form> </div> </div> </div> <div id="editModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:50;align-items:center;justify-content:center;"> <div class="card max-w-lg w-full mx-4" style="max-height:90vh;overflow:auto;"> <div class="card-body"> <h3 class="text-lg font-bold mb-4">Edit Agent</h3> <form id="editForm" class="space-y-4"> <input type="hidden" id="edit_id"> <input type="text" id="edit_name" placeholder="Display name" required class="input-field w-full"> <select id="edit_agent_type" class="input-field w-full"> <option value="simple_chat">Chat</option> <option value="rag">RAG (with knowledge)</option> <option value="external">External (API)</option> </select> <select id="edit_llm_id" class="input-field w-full"> <option value="">No LLM assigned</option> </select> <textarea id="edit_system_prompt" placeholder="System prompt" rows="3" class="input-field w-full"></textarea> <label class="flex items-center gap-2 text-sm"> <input type="checkbox" id="edit_enabled">
+</div> </div> </div> <dialog class="gm-modal" id="createAgentModal" data-close-overlay="true" style="--gm-modal-maxw:48rem" data-astro-cid-hrybwmjy> <div class="gm-modal__backdrop" data-astro-cid-hrybwmjy></div> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>Create Agent</h3> <button type="button" class="gm-modal__close" aria-label="Close" data-modal-close data-astro-cid-hrybwmjy> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-hrybwmjy><line x1="18" y1="6" x2="6" y2="18" data-astro-cid-hrybwmjy></line><line x1="6" y1="6" x2="18" y2="18" data-astro-cid-hrybwmjy></line></svg> </button> </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <form id="createForm" class="space-y-4"> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Identifier</label> <input type="text" id="indicator" placeholder="Unique identifier" required class="input-field w-full"> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Display Name</label> <input type="text" id="name" placeholder="Display name" required class="input-field w-full"> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Type</label> <select id="agent_type" class="input-field w-full"> <option value="simple_chat">Chat</option> <option value="rag">RAG (with knowledge)</option> <option value="external">External (API)</option> </select> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">LLM</label> <select id="llm_id" class="input-field w-full"> <option value="">No LLM assigned</option> </select> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">System Prompt</label> <textarea id="system_prompt" placeholder="System prompt" rows="3" class="input-field w-full"></textarea> </div> <div class="flex gap-2 justify-end pt-2"> <button type="button" onclick="GMModals['createAgentModal'].close()" class="btn-ghost">Cancel</button> <button type="submit" class="btn-primary">Create</button> </div> </form>  </div> </div> </dialog>  <script>(function(){const modalId = "createAgentModal";
+
+  (function() {
+    const dialog = document.getElementById(modalId);
+    if (!dialog) return;
+    const closeBtn = dialog.querySelector('[data-modal-close]');
+    const closeOverlay = dialog.dataset.closeOverlay === 'true';
+
+    function open() {
+      if (!dialog.open) dialog.showModal();
+      // focus first focusable
+      const focusable = dialog.querySelector('input, textarea, select, button:not([data-modal-close]), [href]');
+      if (focusable) focusable.focus();
+    }
+    function close() { if (dialog.open) dialog.close(); }
+
+    if (closeBtn) closeBtn.addEventListener('click', close);
+    if (closeOverlay) {
+      dialog.addEventListener('click', (e) => {
+        const rect = dialog.querySelector('.gm-modal__panel').getBoundingClientRect();
+        if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+          close();
+        }
+      });
+    }
+    dialog.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+    });
+
+    // expose helpers globally keyed by id
+    if (!window.GMModals) window.GMModals = {};
+    window.GMModals[modalId] = { open, close, el: dialog };
+  })();
+})();</script> <dialog class="gm-modal" id="editAgentModal" data-close-overlay="true" style="--gm-modal-maxw:48rem" data-astro-cid-hrybwmjy> <div class="gm-modal__backdrop" data-astro-cid-hrybwmjy></div> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>Edit Agent</h3> <button type="button" class="gm-modal__close" aria-label="Close" data-modal-close data-astro-cid-hrybwmjy> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-hrybwmjy><line x1="18" y1="6" x2="6" y2="18" data-astro-cid-hrybwmjy></line><line x1="6" y1="6" x2="18" y2="18" data-astro-cid-hrybwmjy></line></svg> </button> </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <form id="editForm" class="space-y-4"> <input type="hidden" id="edit_id"> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Display Name</label> <input type="text" id="edit_name" placeholder="Display name" required class="input-field w-full"> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Type</label> <select id="edit_agent_type" class="input-field w-full"> <option value="simple_chat">Chat</option> <option value="rag">RAG (with knowledge)</option> <option value="external">External (API)</option> </select> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">LLM</label> <select id="edit_llm_id" class="input-field w-full"> <option value="">No LLM assigned</option> </select> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">System Prompt</label> <textarea id="edit_system_prompt" placeholder="System prompt" rows="3" class="input-field w-full"></textarea> </div> <label class="flex items-center gap-2 text-sm"> <input type="checkbox" id="edit_enabled">
 Active
-</label> <div class="flex gap-2 justify-end"> <button type="button" onclick="closeEdit()" class="btn-ghost">Cancel</button> <button type="submit" class="btn-primary">Save</button> </div> </form> </div> </div> </div> <dialog id="confirmDialog" class="card" style="border:none;padding:0;max-width:24rem;width:90%;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:60;"> <div class="card-body"> <h3 class="text-lg font-bold mb-2">Confirm</h3> <p id="confirmMessage" class="mb-4 text-[var(--text-muted)]"></p> <div class="flex gap-2 justify-end"> <button id="confirmCancel" class="btn-ghost">Cancel</button> <button id="confirmOk" class="btn-danger">Delete</button> </div> </div> </dialog> <script>
+</label> <div class="flex gap-2 justify-end pt-2"> <button type="button" onclick="GMModals['editAgentModal'].close()" class="btn-ghost">Cancel</button> <button type="submit" class="btn-primary">Save</button> </div> </form>  </div> </div> </dialog>  <script>(function(){const modalId = "editAgentModal";
+
+  (function() {
+    const dialog = document.getElementById(modalId);
+    if (!dialog) return;
+    const closeBtn = dialog.querySelector('[data-modal-close]');
+    const closeOverlay = dialog.dataset.closeOverlay === 'true';
+
+    function open() {
+      if (!dialog.open) dialog.showModal();
+      // focus first focusable
+      const focusable = dialog.querySelector('input, textarea, select, button:not([data-modal-close]), [href]');
+      if (focusable) focusable.focus();
+    }
+    function close() { if (dialog.open) dialog.close(); }
+
+    if (closeBtn) closeBtn.addEventListener('click', close);
+    if (closeOverlay) {
+      dialog.addEventListener('click', (e) => {
+        const rect = dialog.querySelector('.gm-modal__panel').getBoundingClientRect();
+        if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+          close();
+        }
+      });
+    }
+    dialog.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+    });
+
+    // expose helpers globally keyed by id
+    if (!window.GMModals) window.GMModals = {};
+    window.GMModals[modalId] = { open, close, el: dialog };
+  })();
+})();</script> <dialog class="gm-modal" id="confirmAgentModal" data-close-overlay="false" style="--gm-modal-maxw:28rem" data-astro-cid-hrybwmjy> <div class="gm-modal__backdrop" data-astro-cid-hrybwmjy></div> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>Confirm</h3>  </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <p id="confirmAgentMsg" class="mb-6 text-[var(--text-muted)]"></p> <div class="flex gap-2 justify-end"> <button onclick="closeConfirmAgent()" class="btn-ghost">Cancel</button> <button onclick="doDeleteAgent()" class="btn-danger">Delete</button> </div>  </div> </div> </dialog>  <script>(function(){const modalId = "confirmAgentModal";
+
+  (function() {
+    const dialog = document.getElementById(modalId);
+    if (!dialog) return;
+    const closeBtn = dialog.querySelector('[data-modal-close]');
+    const closeOverlay = dialog.dataset.closeOverlay === 'true';
+
+    function open() {
+      if (!dialog.open) dialog.showModal();
+      // focus first focusable
+      const focusable = dialog.querySelector('input, textarea, select, button:not([data-modal-close]), [href]');
+      if (focusable) focusable.focus();
+    }
+    function close() { if (dialog.open) dialog.close(); }
+
+    if (closeBtn) closeBtn.addEventListener('click', close);
+    if (closeOverlay) {
+      dialog.addEventListener('click', (e) => {
+        const rect = dialog.querySelector('.gm-modal__panel').getBoundingClientRect();
+        if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+          close();
+        }
+      });
+    }
+    dialog.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+    });
+
+    // expose helpers globally keyed by id
+    if (!window.GMModals) window.GMModals = {};
+    window.GMModals[modalId] = { open, close, el: dialog };
+  })();
+})();</script> <script>
     let llmsCache = [];
     let pendingDeleteId = null;
 
@@ -346,27 +447,30 @@ Active
         const res = await fetch('/api/v1/agents', { credentials: 'include' });
         if (!res.ok) return;
         const agents = await res.json();
+        document.getElementById('agents-loading').style.display = 'none';
         const tbody = document.getElementById('agents-list');
         const empty = document.getElementById('agents-empty');
         if (!agents || agents.length === 0) {
           tbody.innerHTML = '';
           empty.classList.remove('hidden');
+          document.getElementById('agents-table').style.display = 'none';
           return;
         }
         empty.classList.add('hidden');
+        document.getElementById('agents-table').style.display = 'table';
         tbody.innerHTML = agents.map(a => `
-          <tr class="border-b border-[var(--border)] hover:bg-[var(--nav-hover-bg)] transition-colors">
-            <td class="px-4 py-3 font-mono text-xs text-[var(--text-muted)]">${a.indicator}</td>
-            <td class="px-4 py-3 font-medium">${a.name}</td>
-            <td class="px-4 py-3"><span class="badge badge-info">${a.agentType}</span></td>
-            <td class="px-4 py-3">${a.llmId ? llmName(a.llmId) : '\u2014'}</td>
-            <td class="px-4 py-3">
+          <tr class="gm-table__tr">
+            <td class="gm-table__td font-mono text-xs text-[var(--text-muted)]">${a.indicator}</td>
+            <td class="gm-table__td font-medium">${a.name}</td>
+            <td class="gm-table__td"><span class="badge badge-info">${a.agentType}</span></td>
+            <td class="gm-table__td">${a.llmId ? llmName(a.llmId) : '\u2014'}</td>
+            <td class="gm-table__td">
               <span class="badge ${a.enabled ? 'badge-success' : 'badge-error'}">${a.enabled ? 'Active' : 'Inactive'}</span>
             </td>
-            <td class="px-4 py-3 text-right">
-              <a href="/chat?agent=${a.id}" class="btn-sm btn-primary" style="padding:0.25rem 0.5rem;font-size:0.75rem;">\u25B6 Run</a>
-              <button onclick="openEdit('${a.id}')" class="btn-sm btn-ghost ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">\u270E</button>
-              <button onclick="promptDelete('${a.id}')" class="btn-sm btn-danger ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">\uD83D\uDDD1</button>
+            <td class="gm-table__td" style="text-align:right">
+              <a href="/chat?agent=${a.id}" class="btn-sm btn-primary" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x25B6; Run</a>
+              <button onclick="openEdit('${a.id}')" class="btn-sm btn-ghost ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x270E;</button>
+              <button onclick="promptDelete('${a.id}')" class="btn-sm btn-danger ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F5D1;</button>
             </td>
           </tr>
         `).join('');
@@ -375,29 +479,23 @@ Active
 
     function promptDelete(id) {
       pendingDeleteId = id;
-      document.getElementById('confirmMessage').textContent = 'Delete this agent?';
-      document.getElementById('confirmDialog').showModal();
+      document.getElementById('confirmAgentMsg').textContent = 'Delete this agent?';
+      GMModals['confirmAgentModal'].open();
     }
-
-    document.getElementById('confirmCancel').addEventListener('click', () => {
+    function closeConfirmAgent() {
       pendingDeleteId = null;
-      document.getElementById('confirmDialog').close();
-    });
-
-    document.getElementById('confirmOk').addEventListener('click', async () => {
+      GMModals['confirmAgentModal'].close();
+    }
+    async function doDeleteAgent() {
       const id = pendingDeleteId;
-      pendingDeleteId = null;
-      document.getElementById('confirmDialog').close();
+      closeConfirmAgent();
       if (!id) return;
       try {
         const res = await fetch('/api/v1/agents/' + id, { method: 'DELETE', credentials: 'include' });
-        if (res.ok) {
-          loadAgents();
-        } else if (res.status === 409) {
-          alert('Cannot delete: agents are using this LLM');
-        }
+        if (res.ok) loadAgents();
+        else if (res.status === 409) alert('Cannot delete: agents are using this LLM');
       } catch (e) {}
-    });
+    }
 
     async function openEdit(id) {
       await loadLLMs();
@@ -411,22 +509,14 @@ Active
         fillLLMSelect('edit_llm_id', a.llmId);
         document.getElementById('edit_system_prompt').value = a.systemPrompt || '';
         document.getElementById('edit_enabled').checked = a.enabled;
-        document.getElementById('editModal').style.display = 'flex';
+        GMModals['editAgentModal'].open();
       } catch (e) {}
-    }
-
-    function closeEdit() {
-      document.getElementById('editModal').style.display = 'none';
     }
 
     async function openCreate() {
       await loadLLMs();
       fillLLMSelect('llm_id', '');
-      document.getElementById('createModal').style.display = 'flex';
-    }
-
-    function closeCreate() {
-      document.getElementById('createModal').style.display = 'none';
+      GMModals['createAgentModal'].open();
     }
 
     document.getElementById('createForm').addEventListener('submit', async (e) => {
@@ -448,7 +538,7 @@ Active
           credentials: 'include',
         });
         if (res.ok) {
-          closeCreate();
+          GMModals['createAgentModal'].close();
           document.getElementById('createForm').reset();
           loadAgents();
         }
@@ -474,7 +564,7 @@ Active
           credentials: 'include',
         });
         if (res.ok) {
-          closeEdit();
+          GMModals['editAgentModal'].close();
           loadAgents();
         } else {
           const err = await res.json().catch(() => ({}));

@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import LoadingSpinner from '../components/ui/LoadingSpinner.astro';
 export const prerender = true;
 ---
 
@@ -43,12 +44,12 @@ export const prerender = true;
   <div class="gm-panel gm-panel--padded">
     <h3 class="text-lg font-semibold mb-3">Recent Activity</h3>
     <div class="overflow-x-auto">
-      <table class="data-table w-full">
+      <table class="gm-table w-full">
         <thead>
-          <tr><th>Timestamp</th><th>Kind</th><th>Action</th><th>Status</th></tr>
+          <tr><th class="gm-table__th">Timestamp</th><th class="gm-table__th">Kind</th><th class="gm-table__th">Action</th><th class="gm-table__th">Status</th></tr>
         </thead>
         <tbody id="activity-table-body">
-          <tr><td colspan="4" class="text-center py-4" style="color:var(--text-muted)">Loading...</td></tr>
+          <tr><td colspan="4" class="gm-table__empty"><LoadingSpinner label="Loading activity..." /></td></tr>
         </tbody>
       </table>
     </div>

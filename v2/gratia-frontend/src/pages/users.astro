@@ -1,101 +1,105 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Modal from '../components/ui/Modal.astro';
+import LoadingSpinner from '../components/ui/LoadingSpinner.astro';
 export const prerender = true;
 ---
 
 <BaseLayout title="Users" activeNav="users">
   <div class="flex justify-between items-center mb-6">
     <h2 class="text-2xl font-bold">Users</h2>
-    <button onclick="openCreateUser()" class="btn-primary">New User</button>
+    <button onclick="GMModals['createUserModal'].open()" class="btn-primary">New User</button>
   </div>
 
   <div class="card">
     <div class="card-body p-0">
-      <table class="w-full text-sm">
-        <thead class="border-b border-[var(--border)]">
-          <tr class="text-left text-[var(--text-muted)]">
-            <th class="px-4 py-3 font-medium">Email</th>
-            <th class="px-4 py-3 font-medium">Nombre</th>
-            <th class="px-4 py-3 font-medium">Rol</th>
-            <th class="px-4 py-3 font-medium">Estado</th>
-            <th class="px-4 py-3 font-medium text-right">Acciones</th>
+      <div id="users-loading" class="p-8 text-center">
+        <LoadingSpinner label="Loading users..." />
+      </div>
+      <table class="gm-table" id="users-table" style="display:none;">
+        <thead>
+          <tr>
+            <th class="gm-table__th">Email</th>
+            <th class="gm-table__th">Name</th>
+            <th class="gm-table__th">Role</th>
+            <th class="gm-table__th">Status</th>
+            <th class="gm-table__th" style="text-align:right">Actions</th>
           </tr>
         </thead>
         <tbody id="users-list"></tbody>
       </table>
       <div id="users-empty" class="hidden p-8 text-center text-[var(--text-muted)]">
-        No hay usuarios registrados.
+        No users registered.
       </div>
     </div>
   </div>
 
-  <!-- Create Modal -->
-  <div id="createModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:50;align-items:center;justify-content:center;">
-    <div class="card max-w-md w-full mx-4">
-      <div class="card-body">
-        <h3 class="text-lg font-bold mb-4">Crear Usuario</h3>
-        <form id="createForm" class="space-y-4">
-          <input type="email" id="email" placeholder="Email" required class="input-field w-full" />
-          <input type="text" id="name" placeholder="Nombre" class="input-field w-full" />
-          <input type="password" id="password" placeholder="Contraseña" required class="input-field w-full" />
-          <div class="flex gap-4 text-sm">
-            <label class="flex items-center gap-2 cursor-pointer">
-              <input type="radio" name="role" value="user" checked class="accent-[var(--accent)]" /> User
-            </label>
-            <label class="flex items-center gap-2 cursor-pointer">
-              <input type="radio" name="role" value="admin" class="accent-[var(--accent)]" /> Admin
-            </label>
-          </div>
-          <div class="flex gap-2 justify-end">
-            <button type="button" onclick="closeCreateUser()" class="btn-ghost">Cancelar</button>
-            <button type="submit" class="btn-primary">Crear</button>
-          </div>
-        </form>
+  <Modal id="createUserModal" title="New User" size="md">
+    <form id="createForm" class="space-y-4">
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Email</label>
+        <input type="email" id="email" placeholder="user@example.com" required class="input-field w-full" />
       </div>
-    </div>
-  </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Name</label>
+        <input type="text" id="name" placeholder="Full name" class="input-field w-full" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Password</label>
+        <input type="password" id="password" placeholder="********" required class="input-field w-full" />
+      </div>
+      <div class="flex gap-4 text-sm">
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="radio" name="role" value="user" checked class="accent-[var(--accent)]" /> User
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="radio" name="role" value="admin" class="accent-[var(--accent)]" /> Admin
+        </label>
+      </div>
+      <div class="flex gap-2 justify-end pt-2">
+        <button type="button" onclick="GMModals['createUserModal'].close()" class="btn-ghost">Cancel</button>
+        <button type="submit" class="btn-primary">Create</button>
+      </div>
+    </form>
+  </Modal>
 
-  <!-- Edit Modal -->
-  <div id="editModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:50;align-items:center;justify-content:center;">
-    <div class="card max-w-md w-full mx-4">
-      <div class="card-body">
-        <h3 class="text-lg font-bold mb-4">Editar Usuario</h3>
-        <form id="editForm" class="space-y-4">
-          <input type="hidden" id="edit_id" />
-          <input type="email" id="edit_email" placeholder="Email" disabled class="input-field w-full opacity-50" />
-          <input type="text" id="edit_name" placeholder="Nombre" class="input-field w-full" />
-          <div class="flex gap-4 text-sm">
-            <label class="flex items-center gap-2 cursor-pointer">
-              <input type="radio" name="edit_role" value="user" class="accent-[var(--accent)]" /> User
-            </label>
-            <label class="flex items-center gap-2 cursor-pointer">
-              <input type="radio" name="edit_role" value="admin" class="accent-[var(--accent)]" /> Admin
-            </label>
-          </div>
-          <label class="flex items-center gap-2 text-sm">
-            <input type="checkbox" id="edit_enabled" />
-            Activo
-          </label>
-          <div class="flex gap-2 justify-end">
-            <button type="button" onclick="closeEditUser()" class="btn-ghost">Cancelar</button>
-            <button type="submit" class="btn-primary">Guardar</button>
-          </div>
-        </form>
+  <Modal id="editUserModal" title="Edit User" size="md">
+    <form id="editForm" class="space-y-4">
+      <input type="hidden" id="edit_id" />
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Email</label>
+        <input type="email" id="edit_email" disabled class="input-field w-full opacity-50" />
       </div>
-    </div>
-  </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Name</label>
+        <input type="text" id="edit_name" placeholder="Full name" class="input-field w-full" />
+      </div>
+      <div class="flex gap-4 text-sm">
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="radio" name="edit_role" value="user" class="accent-[var(--accent)]" /> User
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="radio" name="edit_role" value="admin" class="accent-[var(--accent)]" /> Admin
+        </label>
+      </div>
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" id="edit_enabled" />
+        Active
+      </label>
+      <div class="flex gap-2 justify-end pt-2">
+        <button type="button" onclick="GMModals['editUserModal'].close()" class="btn-ghost">Cancel</button>
+        <button type="submit" class="btn-primary">Save</button>
+      </div>
+    </form>
+  </Modal>
 
-  <!-- Confirm Dialog -->
-  <dialog id="confirmDialog" class="card" style="border:none;padding:0;max-width:24rem;width:90%;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:60;">
-    <div class="card-body">
-      <h3 class="text-lg font-bold mb-2">Confirmar</h3>
-      <p id="confirmMessage" class="mb-4 text-[var(--text-muted)]"></p>
-      <div class="flex gap-2 justify-end">
-        <button id="confirmCancel" class="btn-ghost">Cancelar</button>
-        <button id="confirmOk" class="btn-danger">Eliminar</button>
-      </div>
+  <Modal id="confirmUserModal" title="Confirm" size="sm" closeOnOverlay={false} showCloseBtn={false}>
+    <p id="confirmUserMsg" class="mb-6 text-[var(--text-muted)]"></p>
+    <div class="flex gap-2 justify-end">
+      <button onclick="closeConfirmDelete()" class="btn-ghost">Cancel</button>
+      <button onclick="doDeleteUser()" class="btn-danger">Delete</button>
     </div>
-  </dialog>
+  </Modal>
 
   <script is:inline>
     let pendingDeleteId = null;
@@ -105,23 +109,26 @@ export const prerender = true;
         const res = await fetch('/api/v1/users', { credentials: 'include' });
         if (!res.ok) return;
         const users = await res.json();
+        document.getElementById('users-loading').style.display = 'none';
         const tbody = document.getElementById('users-list');
         const empty = document.getElementById('users-empty');
         if (!users || users.length === 0) {
           tbody.innerHTML = '';
           empty.classList.remove('hidden');
+          document.getElementById('users-table').style.display = 'none';
           return;
         }
         empty.classList.add('hidden');
+        document.getElementById('users-table').style.display = 'table';
         tbody.innerHTML = users.map(u => `
-          <tr class="border-b border-[var(--border)] hover:bg-[var(--nav-hover-bg)] transition-colors">
-            <td class="px-4 py-3">${u.email}</td>
-            <td class="px-4 py-3">${u.name || '-'}</td>
-            <td class="px-4 py-3"><span class="badge ${u.role === 'admin' ? 'badge-info' : ''}">${u.role}</span></td>
-            <td class="px-4 py-3"><span class="badge ${u.enabled ? 'badge-success' : 'badge-error'}">${u.enabled ? 'Activo' : 'Inactivo'}</span></td>
-            <td class="px-4 py-3 text-right">
-              <button onclick="openEditUser('${u.id}')" class="btn-sm btn-ghost" style="padding:0.25rem 0.5rem;font-size:0.75rem;">\u270E</button>
-              <button onclick="promptDeleteUser('${u.id}')" class="btn-sm btn-danger ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">\uD83D\uDDD1</button>
+          <tr class="gm-table__tr">
+            <td class="gm-table__td">${u.email}</td>
+            <td class="gm-table__td">${u.name || '-'}</td>
+            <td class="gm-table__td"><span class="badge ${u.role === 'admin' ? 'badge-info' : ''}">${u.role}</span></td>
+            <td class="gm-table__td"><span class="badge ${u.enabled ? 'badge-success' : 'badge-error'}">${u.enabled ? 'Active' : 'Inactive'}</span></td>
+            <td class="gm-table__td" style="text-align:right">
+              <button onclick="openEditUser('${u.id}')" class="btn-sm btn-ghost" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x270E;</button>
+              <button onclick="promptDeleteUser('${u.id}')" class="btn-sm btn-danger ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F5D1;</button>
             </td>
           </tr>
         `).join('');
@@ -130,25 +137,22 @@ export const prerender = true;
 
     function promptDeleteUser(id) {
       pendingDeleteId = id;
-      document.getElementById('confirmMessage').textContent = '\u00BFEliminar este usuario?';
-      document.getElementById('confirmDialog').showModal();
+      document.getElementById('confirmUserMsg').textContent = 'Delete this user?';
+      GMModals['confirmUserModal'].open();
     }
-
-    document.getElementById('confirmCancel').addEventListener('click', () => {
+    function closeConfirmDelete() {
       pendingDeleteId = null;
-      document.getElementById('confirmDialog').close();
-    });
-
-    document.getElementById('confirmOk').addEventListener('click', async () => {
+      GMModals['confirmUserModal'].close();
+    }
+    async function doDeleteUser() {
       const id = pendingDeleteId;
-      pendingDeleteId = null;
-      document.getElementById('confirmDialog').close();
+      closeConfirmDelete();
       if (!id) return;
       try {
         await fetch('/api/v1/users/' + id, { method: 'DELETE', credentials: 'include' });
         loadUsers();
       } catch (e) {}
-    });
+    }
 
     async function openEditUser(id) {
       try {
@@ -161,20 +165,8 @@ export const prerender = true;
         const roleRadio = document.querySelector(`input[name="edit_role"][value="${u.role}"]`);
         if (roleRadio) roleRadio.checked = true;
         document.getElementById('edit_enabled').checked = u.enabled;
-        document.getElementById('editModal').style.display = 'flex';
+        GMModals['editUserModal'].open();
       } catch (e) {}
-    }
-
-    function closeEditUser() {
-      document.getElementById('editModal').style.display = 'none';
-    }
-
-    function openCreateUser() {
-      document.getElementById('createModal').style.display = 'flex';
-    }
-
-    function closeCreateUser() {
-      document.getElementById('createModal').style.display = 'none';
     }
 
     document.getElementById('createForm').addEventListener('submit', async (e) => {
@@ -193,7 +185,7 @@ export const prerender = true;
           credentials: 'include',
         });
         if (res.ok) {
-          closeCreateUser();
+          GMModals['createUserModal'].close();
           document.getElementById('createForm').reset();
           loadUsers();
         } else {
@@ -218,11 +210,11 @@ export const prerender = true;
           credentials: 'include',
         });
         if (res.ok) {
-          closeEditUser();
+          GMModals['editUserModal'].close();
           loadUsers();
         } else {
           const err = await res.json().catch(() => ({}));
-          alert('Error al guardar: ' + (err.error || res.status));
+          alert('Error saving: ' + (err.error || res.status));
         }
       } catch (e) {}
     });
