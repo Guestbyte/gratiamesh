@@ -49,13 +49,15 @@ func newAgentRouter() *chi.Mux {
 
 func TestCreateAgent(t *testing.T) {
 	initDB(t)
+	queries := db.New(db.Pool)
 
-	llm, err := db.New(db.Pool).CreateLLM(context.Background(), db.CreateLLMParams{
+	llm, err := queries.CreateLLM(context.Background(), db.CreateLLMParams{
 		Name: "create-llm-"+uuid.New().String()[:8], Provider: "openai", ModelName: "gpt-4o", Enabled: true,
 	})
 	if err != nil {
 		t.Fatalf("create llm: %v", err)
 	}
+	t.Cleanup(func() { _ = queries.DeleteLLM(context.Background(), llm.ID) })
 
 	req := CreateAgentRequest{
 		Indicator:       "create-agent-" + uuid.New().String()[:8],
@@ -84,6 +86,7 @@ func TestCreateAgent(t *testing.T) {
 	if agent.Name != "Created Agent" {
 		t.Fatalf("expected 'Created Agent', got %s", agent.Name)
 	}
+	t.Cleanup(func() { _ = queries.DeleteAgent(context.Background(), agent.ID) })
 }
 
 func TestGetAgent(t *testing.T) {
@@ -96,6 +99,7 @@ func TestGetAgent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create llm: %v", err)
 	}
+	t.Cleanup(func() { _ = queries.DeleteLLM(context.Background(), llm.ID) })
 
 	agent, err := queries.CreateAgent(context.Background(), db.CreateAgentParams{
 		Indicator:       "get-agent-" + uuid.New().String()[:8],
@@ -109,6 +113,7 @@ func TestGetAgent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create agent: %v", err)
 	}
+	t.Cleanup(func() { _ = queries.DeleteAgent(context.Background(), agent.ID) })
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/agents/"+agent.ID.String(), nil)
@@ -138,6 +143,7 @@ func TestDeleteAgent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create llm: %v", err)
 	}
+	t.Cleanup(func() { _ = queries.DeleteLLM(context.Background(), llm.ID) })
 
 	agent, err := queries.CreateAgent(context.Background(), db.CreateAgentParams{
 		Indicator:       "del-agent-" + uuid.New().String()[:8],
@@ -177,6 +183,7 @@ func TestUpdateAgent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create llm: %v", err)
 	}
+	t.Cleanup(func() { _ = queries.DeleteLLM(context.Background(), llm.ID) })
 
 	agent, err := queries.CreateAgent(context.Background(), db.CreateAgentParams{
 		Indicator:       "upd-agent-" + uuid.New().String()[:8],
@@ -190,6 +197,7 @@ func TestUpdateAgent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create agent: %v", err)
 	}
+	t.Cleanup(func() { _ = queries.DeleteAgent(context.Background(), agent.ID) })
 
 	upd := UpdateAgentRequest{
 		Name:            "Updated Name",

@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;family=Geist:wght@400;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "surface-container-low": "#0d1c2e",
+                    "inverse-surface": "#d5e3fc",
+                    "surface-container-highest": "#283648",
+                    "surface-container-high": "#1d2b3d",
+                    "on-primary-fixed": "#001e30",
+                    "error": "#ffb4ab",
+                    "outline": "#8c9197",
+                    "on-secondary-container": "#002f37",
+                    "secondary": "#73d4ea",
+                    "tertiary": "#ffb957",
+                    "inverse-on-surface": "#233144",
+                    "surface-variant": "#283648",
+                    "primary-fixed": "#cae6ff",
+                    "on-tertiary-fixed-variant": "#643f00",
+                    "on-tertiary-container": "#ca8400",
+                    "surface-container-lowest": "#010f20",
+                    "secondary-container": "#349db2",
+                    "on-secondary-fixed": "#001f26",
+                    "on-primary-container": "#7796b0",
+                    "surface-tint": "#abcae6",
+                    "error-container": "#93000a",
+                    "tertiary-fixed": "#ffddb5",
+                    "surface": "#051425",
+                    "secondary-fixed-dim": "#73d4ea",
+                    "tertiary-container": "#3f2600",
+                    "primary": "#abcae6",
+                    "tertiary-fixed-dim": "#ffb957",
+                    "surface-bright": "#2c3a4d",
+                    "on-error": "#690005",
+                    "on-tertiary": "#462b00",
+                    "on-primary-fixed-variant": "#2b4a61",
+                    "on-background": "#d5e3fc",
+                    "surface-dim": "#051425",
+                    "on-secondary": "#00363f",
+                    "surface-container": "#122032",
+                    "background": "#051425",
+                    "primary-fixed-dim": "#abcae6",
+                    "on-secondary-fixed-variant": "#004e5b",
+                    "primary-container": "#0a2e44",
+                    "on-error-container": "#ffdad6",
+                    "on-surface-variant": "#c2c7cd",
+                    "inverse-primary": "#43627a",
+                    "on-tertiary-fixed": "#2a1800",
+                    "secondary-fixed": "#a8edff",
+                    "outline-variant": "#42474c",
+                    "on-primary": "#113349",
+                    "on-surface": "#d5e3fc"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.125rem",
+                    "lg": "0.25rem",
+                    "xl": "0.5rem",
+                    "full": "0.75rem"
+            },
+            "spacing": {
+                    "xs": "4px",
+                    "sm": "12px",
+                    "lg": "40px",
+                    "md": "24px",
+                    "margin": "24px",
+                    "gutter": "16px",
+                    "xl": "64px",
+                    "base": "8px"
+            },
+            "fontFamily": {
+                    "display-lg": ["Geist"],
+                    "body-md": ["Geist"],
+                    "label-sm": ["JetBrains Mono"],
+                    "label-md": ["JetBrains Mono"],
+                    "headline-lg": ["Geist"],
+                    "body-lg": ["Geist"],
+                    "headline-lg-mobile": ["Geist"],
+                    "headline-md": ["Geist"]
+            },
+            "fontSize": {
+                    "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                    "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                    "label-sm": ["12px", {"lineHeight": "16px", "fontWeight": "500"}],
+                    "label-md": ["14px", {"lineHeight": "20px", "fontWeight": "500"}],
+                    "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                    "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                    "headline-lg-mobile": ["28px", {"lineHeight": "36px", "fontWeight": "600"}],
+                    "headline-md": ["24px", {"lineHeight": "32px", "fontWeight": "600"}]
+            }
+          },
+        },
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .mesh-glow {
+            box-shadow: 0 0 8px rgba(115, 212, 234, 0.15);
+        }
+        .mesh-glow-active {
+            box-shadow: 0 0 12px rgba(115, 212, 234, 0.4);
+        }
+    </style>
+</head>
+<body class="bg-background text-on-surface font-body-md min-h-screen selection:bg-secondary/30">
+<nav class="fixed top-0 left-0 w-full z-50 flex justify-between items-center px-margin h-16 bg-surface/80 dark:bg-surface/80 backdrop-blur-md border-b border-outline-variant/30 shadow-[0_0_8px_rgba(115,212,234,0.1)]">
+<div class="flex items-center gap-base">
+<span class="material-symbols-outlined text-primary text-headline-md" data-icon="hub">hub</span>
+<span class="font-headline-md text-headline-md font-bold tracking-tight text-primary dark:text-primary">GratiaMesh</span>
+</div>
+<div class="hidden md:flex items-center gap-lg">
+<button class="text-on-surface-variant hover:bg-surface-container-high/50 transition-colors px-sm py-xs rounded">Network</button>
+<button class="text-secondary dark:text-secondary font-bold px-sm py-xs rounded">Agents</button>
+<button class="text-on-surface-variant hover:bg-surface-container-high/50 transition-colors px-sm py-xs rounded">Infrastructure</button>
+</div>
+<div class="flex items-center gap-md">
+<span class="material-symbols-outlined text-on-surface-variant cursor-pointer hover:text-secondary transition-colors" data-icon="notifications">notifications</span>
+<div class="w-8 h-8 rounded-full bg-secondary-container flex items-center justify-center overflow-hidden border border-outline-variant/50">
+<img alt="Admin" class="w-full h-full object-cover" data-alt="A professional 3D avatar of a technical administrator for an AI orchestration platform. The character has a modern, clean look with a slight futuristic tech aesthetic, set against a deep teal background consistent with a dark mode UI. The lighting is soft and professional." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBhl_8r8r1bvgYxnCq6YhKh6MLO-DuxrIC7Yvww1J8wWJ-g903tYMcX7SPzXPn0MNNrpUsBs75h45xL0KYsSuW23gvWmuo7bExSbR3D_KufmqIslvXNs5Wn_OPM49vngHGkjhiCcALvVX6wGTy2Ex5t5o7fJUfl7grKBLOhcHekiEsIbwVVCly9bvyV47rSAyLSRdlvyODB8T_da3OLtpYqgvAlxfvw81IA0OlAOCXx12MxLFyrx83BRw-ymONMfSEia9ZXxIw_yE0O"/>
+</div>
+</div>
+</nav>
+<aside class="fixed left-0 top-0 h-full w-[280px] z-[60] flex flex-col p-sm bg-surface-container-low dark:bg-surface-container-low border-r border-outline-variant/30 shadow-xl hidden md:flex mt-16">
+<div class="p-md flex flex-col gap-xs mb-md">
+<p class="font-headline-md text-headline-md text-primary font-bold">Gratia Admin</p>
+<p class="font-label-md text-label-md font-mono text-on-surface-variant">Enterprise Orchestrator</p>
+<p class="font-label-sm text-label-sm font-mono text-secondary/70">v2.4.0-stable</p>
+</div>
+<nav class="flex flex-col gap-xs">
+<a class="flex items-center gap-md px-md py-sm text-on-surface-variant hover:bg-surface-container-highest transition-colors duration-200 rounded-lg" href="#">
+<span class="material-symbols-outlined" data-icon="grid_view">grid_view</span>
+<span class="font-label-md text-label-md font-mono">Mesh Overview</span>
+</a>
+<a class="flex items-center gap-md px-md py-sm bg-primary-container text-primary font-bold border-l-4 border-secondary rounded-r-lg" href="#">
+<span class="material-symbols-outlined" data-icon="model_training">model_training</span>
+<span class="font-label-md text-label-md font-mono">Model Registry</span>
+</a>
+<a class="flex items-center gap-md px-md py-sm text-on-surface-variant hover:bg-surface-container-highest transition-colors duration-200 rounded-lg" href="#">
+<span class="material-symbols-outlined" data-icon="settings_input_component">settings_input_component</span>
+<span class="font-label-md text-label-md font-mono">Data Pipelines</span>
+</a>
+<a class="flex items-center gap-md px-md py-sm text-on-surface-variant hover:bg-surface-container-highest transition-colors duration-200 rounded-lg" href="#">
+<span class="material-symbols-outlined" data-icon="admin_panel_settings">admin_panel_settings</span>
+<span class="font-label-md text-label-md font-mono">Access Control</span>
+</a>
+<a class="flex items-center gap-md px-md py-sm text-on-surface-variant hover:bg-surface-container-highest transition-colors duration-200 rounded-lg" href="#">
+<span class="material-symbols-outlined" data-icon="history_edu">history_edu</span>
+<span class="font-label-md text-label-md font-mono">System Audit</span>
+</a>
+</nav>
+<div class="mt-auto p-md">
+<div class="bg-surface-container-high rounded-xl p-md border border-outline-variant/20 mesh-glow">
+<p class="text-label-sm font-mono text-on-surface-variant mb-xs">System Load</p>
+<div class="h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-secondary w-2/3 shadow-[0_0_8px_#73d4ea]"></div>
+</div>
+<p class="text-[10px] font-mono text-secondary mt-xs text-right">67.4% CPU</p>
+</div>
+</div>
+</aside>
+<main class="md:ml-[280px] pt-16 pb-24 px-margin min-h-screen">
+<header class="py-lg flex flex-col md:flex-row md:items-end justify-between gap-md">
+<div>
+<h1 class="font-headline-lg text-headline-lg text-on-surface mb-xs">Agent Catalog</h1>
+<p class="text-on-surface-variant max-w-xl">Provision, monitor, and configure autonomous intelligence nodes across the GratiaMesh fabric.</p>
+</div>
+<div class="flex items-center gap-gutter">
+<button class="px-md h-12 rounded-lg border border-secondary text-secondary font-bold hover:bg-secondary/10 transition-all flex items-center gap-xs">
+<span class="material-symbols-outlined text-[20px]" data-icon="settings">settings</span>
+                    Configure
+                </button>
+<button class="px-md h-12 rounded-lg bg-secondary text-on-secondary font-bold hover:mesh-glow-active transition-all flex items-center gap-xs">
+<span class="material-symbols-outlined text-[20px]" data-icon="add">add</span>
+                    Provision New Agent
+                </button>
+</div>
+</header>
+<section class="mb-lg bg-surface-container rounded-xl p-sm border border-outline-variant/20 flex flex-wrap items-center gap-md">
+<div class="flex-1 min-w-[280px] relative">
+<span class="material-symbols-outlined absolute left-md top-1/2 -translate-y-1/2 text-on-surface-variant" data-icon="search">search</span>
+<input class="w-full bg-surface-container-lowest border border-outline-variant/30 rounded-lg pl-12 pr-md py-sm focus:border-secondary focus:ring-1 focus:ring-secondary text-on-surface placeholder:text-on-surface-variant/50" placeholder="Search agents by name, ID, or LLM provider..." type="text"/>
+</div>
+<div class="flex items-center gap-xs">
+<span class="text-label-sm font-mono text-on-surface-variant px-sm">FILTER BY:</span>
+<select class="bg-surface-container-highest border border-outline-variant/30 rounded-lg px-md py-sm text-label-md font-mono focus:border-secondary focus:ring-0">
+<option>All Providers</option>
+<option>OpenAI</option>
+<option>Anthropic</option>
+<option>Google</option>
+<option>Meta</option>
+</select>
+<select class="bg-surface-container-highest border border-outline-variant/30 rounded-lg px-md py-sm text-label-md font-mono focus:border-secondary focus:ring-0">
+<option>Status: All</option>
+<option>Online</option>
+<option>Throttled</option>
+<option>Offline</option>
+</select>
+</div>
+</section>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-gutter">
+<div class="bg-surface-container-high rounded-xl border border-outline-variant/20 p-md flex flex-col gap-md transition-all hover:border-secondary/50 group">
+<div class="flex justify-between items-start">
+<div class="w-14 h-14 rounded-full border-2 border-secondary/20 p-1 group-hover:border-secondary/50 transition-all">
+<img alt="Aura-1" class="w-full h-full rounded-full object-cover bg-surface-container" data-alt="A minimalist, futuristic robot head avatar with glowing teal eyes and clean white plating. The design is sleek and modern, set against a dark architectural background with subtle grid lines, embodying a high-performance AI agent persona." src="https://lh3.googleusercontent.com/aida-public/AB6AXuB7orogW1wYBoKcPhFFj_dcICKf1Uc6xZXfrVAdFoKfHx1k46xkrTzAFIYH963xQRAwrUy1AtI1rCa_UIMtjmvQtKeKWQdMFYxBgxx3t6iBsjhB3vKcM2zYkaBdcVBwBCO67t9WXM3iSqStibJ6BiJ8HAlas2pzbK5U0_R8LUyXUKmjCa0blKIFziM04QWD53HzM0aF3OHlfZrtkiGl9NbPzDMmWkuvLLnM4KD2CK1TkUjZTsCCsNUFfv78VXy0NRAGrrvUDrEqGPxC"/>
+</div>
+<span class="flex items-center gap-1 px-xs py-1 rounded bg-secondary/10 text-secondary text-[10px] font-bold font-mono">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse"></span>
+                        ONLINE
+                    </span>
+</div>
+<div>
+<h3 class="font-headline-md text-headline-md text-on-surface leading-tight">Aura-1 Prime</h3>
+<p class="text-label-sm font-mono text-primary/70">PROV: Anthropic Claude 3</p>
+</div>
+<div class="grid grid-cols-2 gap-sm pt-md border-t border-outline-variant/10">
+<div>
+<p class="text-[10px] text-on-surface-variant font-mono uppercase tracking-wider">Uptime</p>
+<p class="font-label-md font-mono text-on-surface">99.98%</p>
+</div>
+<div>
+<p class="text-[10px] text-on-surface-variant font-mono uppercase tracking-wider">Queries/Hr</p>
+<p class="font-label-md font-mono text-on-surface">1,240</p>
+</div>
+</div>
+</div>
+<div class="bg-surface-container-high rounded-xl border border-outline-variant/20 p-md flex flex-col gap-md transition-all hover:border-secondary/50 group">
+<div class="flex justify-between items-start">
+<div class="w-14 h-14 rounded-full border-2 border-secondary/20 p-1 group-hover:border-secondary/50 transition-all">
+<img alt="Nexus-Alpha" class="w-full h-full rounded-full object-cover bg-surface-container" data-alt="A stylized robotic interface avatar featuring geometric shapes and orange neon accents. The aesthetic is industrial yet high-tech, perfect for a data-processing AI agent, positioned in a high-contrast dark environment with deep blue and black tones." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDOkgNP6lq5pqpfuNtQT7bippM2luPOAtmiPvOV4ZtCnbMC04paETut-n4sUjJbQv_ZZHt20gNbLjKa1nX2GfJmNKim82_3hOvMZmf5YxGdGYLsk1T2zBa-4su4xCAI9TqkpL_Zq5m4qkZbzBJOWnFcvTmlnaSfp28vV1SyTT4OolL47D7-dF4OODPpZgMgVEE8l5Sjt6PckqzEoq6rY6qqZlX2U6SMYBLLH5g-Q6Kp5Bdim8g0F7YuSGjWWc0ryty-YnyXVdxgjJx-"/>
+</div>
+<span class="flex items-center gap-1 px-xs py-1 rounded bg-tertiary/10 text-tertiary text-[10px] font-bold font-mono">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+                        THROTTLED
+                    </span>
+</div>
+<div>
+<h3 class="font-headline-md text-headline-md text-on-surface leading-tight">Nexus-Alpha</h3>
+<p class="text-label-sm font-mono text-primary/70">PROV: OpenAI GPT-4o</p>
+</div>
+<div class="grid grid-cols-2 gap-sm pt-md border-t border-outline-variant/10">
+<div>
+<p class="text-[10px] text-on-surface-variant font-mono uppercase tracking-wider">Uptime</p>
+<p class="font-label-md font-mono text-on-surface">94.20%</p>
+</div>
+<div>
+<p class="text-[10px] text-on-surface-variant font-mono uppercase tracking-wider">Queries/Hr</p>
+<p class="font-label-md font-mono text-on-surface">8,900</p>
+</div>
+</div>
+</div>
+<div class="bg-surface-container-high rounded-xl border border-outline-variant/20 p-md flex flex-col gap-md transition-all hover:border-secondary/50 group">
+<div class="flex justify-between items-start">
+<div class="w-14 h-14 rounded-full border-2 border-secondary/20 p-1 group-hover:border-secondary/50 transition-all">
+<img alt="Vortex-X" class="w-full h-full rounded-full object-cover bg-surface-container" data-alt="A high-tech digital sphere avatar with shimmering cyan patterns and glass-like transparency. The image represents a fluid, versatile AI core, surrounded by dark technological elements and soft glowing particle effects in a futuristic dark mode setting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDLBPnXaP_imvd2mi_QD-meei_Y-h4lvXOKUPGGaMGh18B_4zwUw-HsKJCepPKdCWMUiczw9SDMYISmytpqcJvdepgoI0nUElStr4UunlnY9EMFHdhtw4hyO2dWS0fAn5y1xVv23izLFCClxsD0p8cXo9VdEUbTZbcjJmzDvvsank3M7jE6ANvvbRoH0zWHSzyL_nuU5JXz_qA6gEHXVdhjndU5yYJq_NflMrRT_qb5dwTfHFpcbpT5JPMjcSejWjiYORCG1yZON7ci"/>
+</div>
+<span class="flex items-center gap-1 px-xs py-1 rounded bg-secondary/10 text-secondary text-[10px] font-bold font-mono">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse"></span>
+                        ONLINE
+                    </span>
+</div>
+<div>
+<h3 class="font-headline-md text-headline-md text-on-surface leading-tight">Vortex-X</h3>
+<p class="text-label-sm font-mono text-primary/70">PROV: Meta Llama 3</p>
+</div>
+<div class="grid grid-cols-2 gap-sm pt-md border-t border-outline-variant/10">
+<div>
+<p class="text-[10px] text-on-surface-variant font-mono uppercase tracking-wider">Uptime</p>
+<p class="font-label-md font-mono text-on-surface">100%</p>
+</div>
+<div>
+<p class="text-[10px] text-on-surface-variant font-mono uppercase tracking-wider">Queries/Hr</p>
+<p class="font-label-md font-mono text-on-surface">450</p>
+</div>
+</div>
+</div>
+<div class="bg-surface-container-high rounded-xl border border-outline-variant/20 p-md flex flex-col gap-md transition-all hover:border-secondary/50 group">
+<div class="flex justify-between items-start">
+<div class="w-14 h-14 rounded-full border-2 border-secondary/20 p-1 group-hover:border-secondary/50 transition-all">
+<img alt="Glimmer-7" class="w-full h-full rounded-full object-cover bg-surface-container" data-alt="An elegant AI agent avatar with hexagonal patterns and a deep purple and teal color palette. The visual style is crisp and professional, suggesting advanced analytical capabilities, set within a dark environment with atmospheric depth and subtle light flares." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDiwvNbB-QGEz-njhi7gT-jVwiAyKQ_dA7qdXvsRqtalmcPZuUk9eXxJ6GTrQODinyQkNHhhneZXtj_SF5mEXGnloEeu6KfCm-PRG6rfeVZb3M2I6zO5vfgjoh-9i_POz-_BX2yf-D7qNyRz2DqDtQkQr6vnVrbctAt4bGvK-FdGke1YlgC0KmKupr0o2bhduu7-hmeX5dHWKfXLEB8BnstkiE4yE-PBvRP1wIvzqBxbNqGMqs4DSK_7YUOv2_i8k3HAFxw--7FNg8C"/>
+</div>
+<span class="flex items-center gap-1 px-xs py-1 rounded bg-secondary/10 text-secondary text-[10px] font-bold font-mono">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse"></span>
+                        ONLINE
+                    </span>
+</div>
+<div>
+<h3 class="font-headline-md text-headline-md text-on-surface leading-tight">Glimmer-7</h3>
+<p class="text-label-sm font-mono text-primary/70">PROV: Google Gemini 1.5</p>
+</div>
+<div class="grid grid-cols-2 gap-sm pt-md border-t border-outline-variant/10">
+<div>
+<p class="text-[10px] text-on-surface-variant font-mono uppercase tracking-wider">Uptime</p>
+<p class="font-label-md font-mono text-on-surface">99.12%</p>
+</div>
+<div>
+<p class="text-[10px] text-on-surface-variant font-mono uppercase tracking-wider">Queries/Hr</p>
+<p class="font-label-md font-mono text-on-surface">2,310</p>
+</div>
+</div>
+</div>
+<div class="bg-surface-container-high rounded-xl border border-outline-variant/20 p-md flex flex-col gap-md transition-all hover:border-secondary/50 group">
+<div class="flex justify-between items-start">
+<div class="w-14 h-14 rounded-full border-2 border-secondary/20 p-1 group-hover:border-secondary/50 transition-all">
+<img alt="Sentinel-0" class="w-full h-full rounded-full object-cover bg-surface-container" data-alt="A powerful, heavy-duty robot avatar with reinforced plating and bright blue sensors. The design communicates strength and security, making it ideal for a system audit agent, depicted in a dark, high-performance tech lab setting with focused spotlights." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDb3-sdbIkotgrFGMfJe1wATjQ_a2yk9LXNx9ZehLfhLra8Cfu6ipwdI-tmCGJEiPLHmNDzL_fRRODtza8Hpt6-6b35eXG0qlEtFr6uzsw14uq4Ziys7qaq0E9YP1IautXoriKpEc1bsYN4RloeCmcErVnaKpQGGRykNQ_Rr0UfjNLXI0hS-J_-yvxgaQLaiWfG8-LCchuQvDe9pL1AoBz1Bx3fzNlNhoDWoWn46Xp4JisYYRko60ev-GXrsjqXCf9xZoVFzHh8o4Ez"/>
+</div>
+<span class="flex items-center gap-1 px-xs py-1 rounded bg-error/10 text-error text-[10px] font-bold font-mono">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+                        OFFLINE
+                    </span>
+</div>
+<div>
+<h3 class="font-headline-md text-headline-md text-on-surface leading-tight">Sentinel-0</h3>
+<p class="text-label-sm font-mono text-primary/70">PROV: OpenAI GPT-3.5</p>
+</div>
+<div class="grid grid-cols-2 gap-sm pt-md border-t border-outline-variant/10">
+<div>
+<p class="text-[10px] text-on-surface-variant font-mono uppercase tracking-wider">Uptime</p>
+<p class="font-label-md font-mono text-on-surface">88.50%</p>
+</div>
+<div>
+<p class="text-[10px] text-on-surface-variant font-mono uppercase tracking-wider">Queries/Hr</p>
+<p class="font-label-md font-mono text-on-surface">0</p>
+</div>
+</div>
+</div>
+<div class="bg-surface-container border-2 border-dashed border-outline-variant/30 rounded-xl p-md flex flex-col items-center justify-center gap-sm text-on-surface-variant hover:border-secondary/50 hover:text-secondary transition-all cursor-pointer group">
+<div class="w-12 h-12 rounded-full bg-surface-container-highest flex items-center justify-center group-hover:bg-secondary/10">
+<span class="material-symbols-outlined text-headline-md" data-icon="add_circle">add_circle</span>
+</div>
+<p class="font-bold">Provision New Slot</p>
+</div>
+</div>
+</main>
+<footer class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center h-20 pb-safe px-4 bg-surface-container dark:bg-surface-container border-t border-outline-variant/20 shadow-[0_-4px_12px_rgba(0,0,0,0.4)] md:hidden">
+<div class="flex flex-col items-center justify-center text-on-surface-variant">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span class="font-label-sm text-label-sm tracking-wide">Dashboard</span>
+</div>
+<div class="flex flex-col items-center justify-center text-secondary dark:text-secondary-fixed-dim font-bold scale-95">
+<span class="material-symbols-outlined" data-icon="smart_toy">smart_toy</span>
+<span class="font-label-sm text-label-sm tracking-wide">Agents</span>
+</div>
+<div class="flex flex-col items-center justify-center text-on-surface-variant">
+<span class="material-symbols-outlined" data-icon="database">database</span>
+<span class="font-label-sm text-label-sm tracking-wide">Data</span>
+</div>
+<div class="flex flex-col items-center justify-center text-on-surface-variant">
+<span class="material-symbols-outlined" data-icon="settings_suggest">settings_suggest</span>
+<span class="font-label-sm text-label-sm tracking-wide">System</span>
+</div>
+</footer>
+</body></html>
