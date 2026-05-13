@@ -10,7 +10,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - gratia_pgdata:/var/lib/postgresql/data
+      - ./.docker-volumes/pgdata:/var/lib/postgresql/data
     command:
       - postgres
       - -c
@@ -81,7 +81,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-gratia-jwt-secret-change-me-in-production}
     volumes:
       - ./gratia-backend:/app
-      - go-mod-cache:/go/pkg/mod
+      - ./.docker-volumes/go-mod:/go/pkg/mod
     depends_on:
       gratia-db:
         condition: service_healthy

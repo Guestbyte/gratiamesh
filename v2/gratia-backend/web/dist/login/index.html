@@ -1,1 +1,172 @@
-<!DOCTYPE html><html lang="en" data-theme="dark"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width"><title>Login - GratiaMesh</title><link rel="stylesheet" href="/gratia-theme.css"></head> <body class="bg-gm-ocean min-h-screen flex items-center justify-center"> <div class="card max-w-md w-full mx-4"> <div class="card-body text-center"> <h1 class="text-2xl font-bold text-gm-teal mb-2">GratiaMesh</h1> <p class="text-gm-steel mb-6">Sign in to continue</p> <form id="loginForm" class="space-y-4"> <div> <input type="text" id="email" placeholder="Email or username" required class="input-field w-full"> </div> <div> <input type="password" id="password" placeholder="Password" required class="input-field w-full"> </div> <button type="submit" class="btn-primary w-full">Sign in</button> </form> <p id="error" class="text-gm-crimson mt-4 hidden"></p> </div> </div> <script type="module">document.getElementById("loginForm").addEventListener("submit",async n=>{n.preventDefault();const o=document.getElementById("email").value,r=document.getElementById("password").value,e=document.getElementById("error");try{const t=await fetch("/api/v1/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:o,password:r}),credentials:"include"});if(t.ok)window.location.href="/";else{const a=await t.json();e.textContent=a.error||"Invalid credentials",e.classList.remove("hidden")}}catch{e.textContent="Connection error",e.classList.remove("hidden")}});</script> </body> </html>
+<!DOCTYPE html><html lang="en" data-theme="dark"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Login — GratiaMesh</title><link rel="stylesheet" href="/gratia-theme.css"><style>
+    html, body { height: 100%; }
+    body.login-body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      margin: 1rem;
+      padding: 2.5rem 2rem;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--shadow-lg);
+    }
+    .login-brand {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      margin-bottom: 0.5rem;
+    }
+    .login-brand__icon {
+      width: 40px; height: 40px;
+      background: var(--accent);
+      border-radius: var(--radius-md);
+      display: flex; align-items: center; justify-content: center;
+      color: white; font-weight: 700; font-size: 1.125rem;
+    }
+    .login-brand__text {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -0.02em;
+    }
+    .login-subtitle {
+      text-align: center;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      margin-bottom: 2rem;
+    }
+    .login-field { margin-bottom: 1rem; }
+    .login-field label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 0.375rem;
+    }
+    .login-input {
+      box-sizing: border-box;
+      display: block;
+      width: 100%;
+      margin: 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.6rem 0.85rem;
+      font-size: 0.875rem;
+      line-height: 1.45;
+      font-family: inherit;
+      color: var(--text);
+      background-color: color-mix(in srgb, var(--bg) 40%, var(--surface));
+      caret-color: var(--text);
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+    }
+    .login-input:hover:not(:focus) { border-color: color-mix(in srgb, var(--border) 70%, var(--text-muted)); }
+    .login-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      background-color: color-mix(in srgb, var(--surface) 75%, var(--bg));
+      box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent);
+    }
+    .login-input::placeholder { color: color-mix(in srgb, var(--text-muted) 82%, var(--text)); }
+    .login-btn {
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      width: 100%;
+      padding: 0.625rem 1rem;
+      margin-top: 0.5rem;
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      background: var(--accent);
+      color: white;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+    .login-btn:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .login-btn:active { transform: translateY(1px); }
+    .login-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .login-error {
+      display: none;
+      margin-top: 1rem;
+      padding: 0.625rem 0.875rem;
+      border-radius: var(--radius-md);
+      border: 1px solid color-mix(in srgb, var(--gm-error) 30%, transparent);
+      background: color-mix(in srgb, var(--gm-error) 10%, transparent);
+      color: var(--gm-error);
+      font-size: 0.8125rem;
+      text-align: center;
+    }
+    .login-error--visible { display: block; }
+    .login-footer {
+      text-align: center;
+      margin-top: 1.5rem;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+  </style></head> <body class="login-body"> <div class="login-card"> <div class="login-brand"> <div class="login-brand__icon">G</div> <span class="login-brand__text">GratiaMesh</span> </div> <p class="login-subtitle">Sign in to your account</p> <form id="loginForm"> <div class="login-field"> <label for="email">Email</label> <input type="text" id="email" name="email" placeholder="root" required class="login-input" autocomplete="username"> </div> <div class="login-field"> <label for="password">Password</label> <input type="password" id="password" name="password" placeholder="••••••" required class="login-input" autocomplete="current-password"> </div> <button type="submit" class="login-btn" id="loginBtn">Sign in</button> <div class="login-error" id="error"></div> </form> <div class="login-footer">
+Default: root / root
+</div> </div> <script>
+    (function() {
+      const form = document.getElementById('loginForm');
+      const btn = document.getElementById('loginBtn');
+      const errorEl = document.getElementById('error');
+
+      function showError(msg) {
+        errorEl.textContent = msg;
+        errorEl.classList.add('login-error--visible');
+      }
+      function hideError() {
+        errorEl.classList.remove('login-error--visible');
+      }
+
+      form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        hideError();
+        btn.disabled = true;
+        btn.textContent = 'Signing in...';
+
+        const email = document.getElementById('email').value.trim();
+        const password = document.getElementById('password').value;
+
+        try {
+          const res = await fetch('/api/v1/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password }),
+            credentials: 'include',
+          });
+
+          if (res.ok) {
+            window.location.href = '/';
+            return;
+          }
+
+          let msg = 'Invalid credentials';
+          try { const data = await res.json(); if (data.error) msg = data.error; } catch (_) {}
+          showError(msg);
+        } catch (err) {
+          showError('Connection error. Is the server running?');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Sign in';
+        }
+      });
+    })();
+  </script> </body> </html>
