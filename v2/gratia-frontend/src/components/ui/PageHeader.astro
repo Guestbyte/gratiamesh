@@ -1,0 +1,19 @@
+---
+interface Props {
+  title: string;
+  description?: string;
+  class?: string;
+}
+
+const { title, description, class: className = '' } = Astro.props;
+---
+
+<header class:list={['gm-page-header', className]} data-testid="page-header">
+  <div class="gm-page-header__main">
+    <h1 class="gm-page-title">{title}</h1>
+    {description && <p class="gm-page-description">{description}</p>}
+  </div>
+  <div class="gm-page-header__actions">
+    <slot name="actions" />
+  </div>
+</header>

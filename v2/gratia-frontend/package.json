@@ -6,10 +6,15 @@
     "dev": "astro dev",
     "start": "astro dev",
     "build": "astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "test:e2e": "playwright test",
+    "test:e2e:install": "playwright install chromium",
+    "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
-    "astro": "^5.0.0"
+    "@tailwindcss/vite": "^4.2.1",
+    "astro": "^5.0.0",
+    "tailwindcss": "^4.2.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.60.0"

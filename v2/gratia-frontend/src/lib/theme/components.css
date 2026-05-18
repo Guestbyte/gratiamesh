@@ -1,0 +1,99 @@
+/* === Accordion Corporate Styling === */
+.gm-modal-accordion {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--modal-accordion-bg);
+  overflow: hidden;
+  transition: border-color var(--duration-fast, 150ms) var(--ease-standard);
+}
+
+.gm-modal-accordion > summary {
+  color: var(--text);
+  display: flex;
+  cursor: pointer;
+  list-style: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.875rem 1.25rem;
+  transition: background-color var(--duration-fast, 150ms) var(--ease-standard);
+}
+
+.gm-modal-accordion > summary::-webkit-details-marker {
+  display: none;
+}
+
+.gm-modal-accordion > summary .gm-accordion-chevron {
+  transition: transform var(--duration-slow, 300ms) var(--ease-standard);
+  flex-shrink: 0;
+}
+
+.gm-modal-accordion[open] > summary .gm-accordion-chevron {
+  transform: rotate(180deg);
+}
+
+.gm-modal-accordion > summary:hover {
+  background-color: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.gm-modal-accordion[open] {
+  border-left: 4px solid var(--accent);
+}
+
+.gm-modal-accordion .accordion-content {
+  padding: 0 1.25rem 1rem;
+  border-top: 1px solid var(--border);
+}
+
+/* === Badge System === */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: var(--radius-xs);
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-medium, 500);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.badge-success {
+  background: var(--badge-success-bg);
+  color: var(--badge-success-fg);
+  border: 1px solid color-mix(in srgb, var(--gm-success) 35%, var(--border));
+}
+
+.badge-warning {
+  background: var(--badge-warning-bg);
+  color: var(--badge-warning-fg);
+  border: 1px solid color-mix(in srgb, var(--gm-core-amber) 35%, var(--border));
+}
+
+.badge-error {
+  background: var(--badge-error-bg);
+  color: var(--badge-error-fg);
+  border: 1px solid color-mix(in srgb, var(--gm-error) 35%, var(--border));
+}
+
+.badge-info {
+  background: var(--badge-info-bg);
+  color: var(--badge-info-fg);
+  border: 1px solid color-mix(in srgb, var(--gm-process) 35%, var(--border));
+}
+
+/* Skip link */
+.gm-skip-link {
+  position: absolute;
+  left: -9999px;
+  z-index: 999;
+  padding: 0.5rem 1rem;
+  background: var(--accent);
+  color: white;
+  border-radius: var(--radius-md);
+}
+
+.gm-skip-link:focus {
+  left: 0.5rem;
+  top: 0.5rem;
+}

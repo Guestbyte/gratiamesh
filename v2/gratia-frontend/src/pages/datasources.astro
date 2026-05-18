@@ -1,34 +1,56 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
+import BaseLayout from '@layouts/BaseLayout.astro';
+import PageHeader from '@components/ui/PageHeader.astro';
+import Button from '@components/ui/Button.astro';
+import ListToolbar from '@components/ui/ListToolbar.astro';
 export const prerender = true;
 ---
 
 <BaseLayout title="Datasources" activeNav="datasources">
-  <div class="flex justify-between items-center mb-6">
-    <h2 class="text-2xl font-bold">Datasources</h2>
-    <button onclick="document.getElementById('createModal').style.display='block'" class="btn-primary">New Datasource</button>
-  </div>
+  <PageHeader title="Datasources" description="Connect external data sources for agents.">
+    <Button slot="actions" variant="primary" data-testid="datasources-new" onclick="openOverlayModal('createModal')">
+      New Datasource
+    </Button>
+  </PageHeader>
+
+  <ListToolbar
+    searchId="ds-search"
+    searchPlaceholder="Search by name…"
+    testId="datasources-toolbar"
+    filters={[
+      {
+        id: 'ds-kind',
+        allLabel: 'All types',
+        options: [
+          { value: 'postgresql', label: 'PostgreSQL' },
+          { value: 'mysql', label: 'MySQL' },
+        ],
+      },
+    ]}
+  />
 
   <div class="card">
     <div class="card-body p-0">
-      <table class="w-full text-sm">
-        <thead class="border-b border-[var(--border)]">
-          <tr class="text-left text-[var(--text-muted)]">
-            <th class="px-4 py-3 font-medium">Name</th>
-            <th class="px-4 py-3 font-medium">Type</th>
-            <th class="px-4 py-3 font-medium">Status</th>
-            <th class="px-4 py-3 font-medium text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody id="ds-list"></tbody>
-      </table>
+      <div class="gm-table-wrap">
+        <table class="gm-table">
+          <thead>
+            <tr>
+              <th class="gm-table__th">Name</th>
+              <th class="gm-table__th">Type</th>
+              <th class="gm-table__th">Status</th>
+              <th class="gm-table__th text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="ds-list"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
-  <div id="createModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:50;align-items:center;justify-content:center;">
-    <div class="card max-w-lg w-full mx-4">
+  <div id="createModal" class="gm-overlay-modal" onclick="if (event.target === this) closeOverlayModal('createModal')">
+    <div class="gm-overlay-modal__panel">
       <div class="card-body">
-        <h3 class="text-lg font-bold mb-4">Create Datasource</h3>
+        <h3>Create Datasource</h3>
         <form id="createForm" class="space-y-4">
           <input type="text" id="name" placeholder="Name" required class="input-field w-full" />
           <select id="kind" class="input-field w-full">
@@ -41,7 +63,7 @@ export const prerender = true;
           <input type="text" id="username" placeholder="Username" class="input-field w-full" />
           <input type="password" id="dbpassword" placeholder="Password" class="input-field w-full" />
           <div class="flex gap-2 justify-end">
-            <button type="button" onclick="document.getElementById('createModal').style.display='none'" class="btn-ghost">Cancel</button>
+            <button type="button" onclick="closeOverlayModal('createModal')" class="btn-ghost">Cancel</button>
             <button type="submit" class="btn-primary">Create</button>
           </div>
         </form>
@@ -50,24 +72,45 @@ export const prerender = true;
   </div>
 
   <script is:inline>
-    async function loadDatasources() {
-      try {
-        const res = await fetch('/api/v1/datasources', { credentials: 'include' });
-        if (!res.ok) return;
-        const items = await res.json();
+    let dsCache = [];
+
+    function filterDatasources(list) {
+      const q = GMListFilters.readSearch('ds-search');
+      const kind = GMListFilters.readSelect('ds-kind');
+      return list.filter((d) => {
+        if (kind && d.kind !== kind) return false;
+        return GMListFilters.matchesFields(d, q, ['name', 'kind']);
+      });
+    }
+
+    function renderDatasources(items) {
         const tbody = document.getElementById('ds-list');
         tbody.innerHTML = items.map(d => `
-          <tr class="border-b border-[var(--border)] hover:bg-[var(--nav-hover-bg)] transition-colors">
-            <td class="px-4 py-3 font-medium">${d.name}</td>
-            <td class="px-4 py-3"><span class="badge badge-info">${d.kind}</span></td>
-            <td class="px-4 py-3"><span class="badge badge-success">${d.status || 'ok'}</span></td>
-            <td class="px-4 py-3 text-right">
+          <tr class="gm-table__tr">
+            <td class="gm-table__td font-medium">${d.name}</td>
+            <td class="gm-table__td"><span class="badge badge-info">${d.kind}</span></td>
+            <td class="gm-table__td"><span class="badge badge-success">${d.status || 'ok'}</span></td>
+            <td class="gm-table__td text-right">
               <button onclick="deleteDs('${d.id}')" class="btn-danger btn-sm" style="padding:0.25rem 0.5rem;font-size:0.75rem;">🗑</button>
             </td>
           </tr>
         `).join('');
+    }
+
+    async function loadDatasources() {
+      try {
+        const res = await fetch('/api/v1/datasources', { credentials: 'include' });
+        if (!res.ok) return;
+        dsCache = await res.json();
+        renderDatasources(filterDatasources(dsCache));
       } catch (e) {}
     }
+
+    GMListFilters.wire({
+      searchId: 'ds-search',
+      filterIds: ['ds-kind'],
+      onFilter: () => renderDatasources(filterDatasources(dsCache)),
+    });
 
     async function deleteDs(id) {
       if (!confirm('Delete this datasource?')) return;
@@ -99,7 +142,7 @@ export const prerender = true;
           credentials: 'include',
         });
         if (res.ok) {
-          document.getElementById('createModal').style.display = 'none';
+          closeOverlayModal('createModal');
           document.getElementById('createForm').reset();
           loadDatasources();
         }

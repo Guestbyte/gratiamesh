@@ -2,6 +2,24 @@
 
 > GratiaMesh v2 — Cómo añadir nuevas funcionalidades
 
+## Open Source y licencia
+
+- **GratiaMesh Core** se distribuye bajo [Apache-2.0](../LICENSE).
+- Estrategia **Open Core** (Core vs Enterprise): [OPEN_SOURCE_STRATEGY.md](OPEN_SOURCE_STRATEGY.md).
+- Vulnerabilidades: [SECURITY.md](../SECURITY.md) (no abrir issues públicos para CVEs).
+
+### Developer Certificate of Origin (DCO)
+
+Al contribuir, certificas que tienes derecho a enviar el cambio bajo Apache-2.0. En cada commit incluye un sign-off:
+
+```text
+Signed-off-by: Nombre Apellido <email@ejemplo.com>
+```
+
+Puedes añadirlo con `git commit -s`.
+
+Etiquetas sugeridas en PRs/issues: `core` (OSS) o `enterprise` (licencia comercial).
+
 ## Filosofía: Monolito Moderno
 
 GratiaMesh v2 sigue el principio del **monolito moderno**: un único binario Go que sirve frontend embebido + API REST. Esto significa:
@@ -293,9 +311,11 @@ func NewMyAgent(cfg MyAgentConfig) (*compose.Graph, error) {
 
 ### Astro
 - Vanilla JS inline con `<script is:inline>`
-- Zero frameworks de cliente (no React, no Vue, no Svelte)
+- Sin React en cliente; layout con Astro + **Tailwind CSS v4** (`@tailwindcss/vite`)
 - `prerender = true` en todas las páginas
-- Componentes UI con clases CSS del tema (`gratia-theme.css`)
+- Estilos: `src/styles/global.css` + `src/lib/gratia-theme.css` + `src/lib/gratia-layout.css`
+- Componentes reutilizables en `src/components/ui/` y `src/components/layout/`
+- Confirmaciones: `window.sofiaConfirm()` → `#app-confirm-ok` / `#app-confirm-cancel`
 
 ## Flujo de Trabajo Recomendado
 

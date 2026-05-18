@@ -1,0 +1,47 @@
+---
+export interface FilterOption {
+  value: string;
+  label: string;
+}
+
+export interface FilterDef {
+  id: string;
+  options: FilterOption[];
+  allLabel?: string;
+}
+
+interface Props {
+  searchId: string;
+  searchPlaceholder?: string;
+  filters?: FilterDef[];
+  testId?: string;
+}
+
+const {
+  searchId,
+  searchPlaceholder = 'Search…',
+  filters = [],
+  testId = 'list-toolbar',
+} = Astro.props;
+---
+
+<div class="gm-toolbar-filters" data-testid={testId}>
+  <input
+    type="search"
+    id={searchId}
+    placeholder={searchPlaceholder}
+    class="input-field text-sm"
+    autocomplete="off"
+    aria-label={searchPlaceholder}
+  />
+  {
+    filters.map((f) => (
+      <select id={f.id} class="input-field text-sm" aria-label={f.id}>
+        <option value="">{f.allLabel ?? 'All'}</option>
+        {f.options.map((o) => (
+          <option value={o.value}>{o.label}</option>
+        ))}
+      </select>
+    ))
+  }
+</div>

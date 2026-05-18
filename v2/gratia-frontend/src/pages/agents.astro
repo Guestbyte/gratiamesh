@@ -1,35 +1,65 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
-import Modal from '../components/ui/Modal.astro';
-import LoadingSpinner from '../components/ui/LoadingSpinner.astro';
+import BaseLayout from '@layouts/BaseLayout.astro';
+import Modal from '@components/ui/Modal.astro';
+import LoadingSpinner from '@components/ui/LoadingSpinner.astro';
+import PageHeader from '@components/ui/PageHeader.astro';
+import Button from '@components/ui/Button.astro';
+import ListToolbar from '@components/ui/ListToolbar.astro';
+
 export const prerender = true;
+
+const agentTypeFilters = [
+  { value: 'simple_chat', label: 'Chat' },
+  { value: 'rag', label: 'RAG' },
+  { value: 'external', label: 'External' },
+];
 ---
 
 <BaseLayout title="Agents" activeNav="agents">
-  <div class="flex justify-between items-center mb-6">
-    <h2 class="text-2xl font-bold">Agents</h2>
-    <button onclick="openCreate()" class="btn-primary">New Agent</button>
-  </div>
+  <PageHeader title="Agents" description="Configure AI agents and their LLM bindings.">
+    <Button slot="actions" variant="primary" data-testid="agents-new" onclick="openCreate()">
+      New Agent
+    </Button>
+  </PageHeader>
+
+  <ListToolbar
+    searchId="agents-search"
+    searchPlaceholder="Search name or indicator…"
+    testId="agents-toolbar"
+    filters={[
+      { id: 'agents-type', allLabel: 'All types', options: agentTypeFilters },
+      {
+        id: 'agents-status',
+        allLabel: 'All statuses',
+        options: [
+          { value: 'enabled', label: 'Active' },
+          { value: 'disabled', label: 'Inactive' },
+        ],
+      },
+    ]}
+  />
 
   <div class="card">
     <div class="card-body p-0">
-      <div id="agents-loading" class="p-8 text-center">
+      <div id="agents-loading" class="p-5 text-center">
         <LoadingSpinner label="Loading agents..." />
       </div>
-      <table class="gm-table" id="agents-table" style="display:none;">
-        <thead>
-          <tr>
-            <th class="gm-table__th">Indicator</th>
-            <th class="gm-table__th">Name</th>
-            <th class="gm-table__th">Type</th>
-            <th class="gm-table__th">LLM</th>
-            <th class="gm-table__th">Status</th>
-            <th class="gm-table__th" style="text-align:right">Actions</th>
-          </tr>
-        </thead>
-        <tbody id="agents-list"></tbody>
-      </table>
-      <div id="agents-empty" class="hidden p-8 text-center text-[var(--text-muted)]">
+      <div class="gm-table-wrap">
+        <table class="gm-table" id="agents-table" style="display:none;">
+          <thead>
+            <tr>
+              <th class="gm-table__th">Indicator</th>
+              <th class="gm-table__th">Name</th>
+              <th class="gm-table__th">Type</th>
+              <th class="gm-table__th">LLM</th>
+              <th class="gm-table__th">Status</th>
+              <th class="gm-table__th text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="agents-list"></tbody>
+        </table>
+      </div>
+      <div id="agents-empty" class="hidden p-5 text-center text-[var(--text-muted)]">
         No agents configured. Create the first one with the "New Agent" button.
       </div>
     </div>
@@ -144,11 +174,21 @@ export const prerender = true;
       return llm ? `${llm.name}` : '\u2014';
     }
 
-    async function loadAgents() {
-      try {
-        const res = await fetch('/api/v1/agents', { credentials: 'include' });
-        if (!res.ok) return;
-        const agents = await res.json();
+    let agentsCache = [];
+
+    function filterAgents(list) {
+      const q = GMListFilters.readSearch('agents-search');
+      const type = GMListFilters.readSelect('agents-type');
+      const status = GMListFilters.readSelect('agents-status');
+      return list.filter((a) => {
+        if (type && a.agentType !== type) return false;
+        if (status === 'enabled' && !a.enabled) return false;
+        if (status === 'disabled' && a.enabled) return false;
+        return GMListFilters.matchesFields(a, q, ['name', 'indicator', 'agentType']);
+      });
+    }
+
+    function renderAgents(agents) {
         document.getElementById('agents-loading').style.display = 'none';
         const tbody = document.getElementById('agents-list');
         const empty = document.getElementById('agents-empty');
@@ -169,15 +209,29 @@ export const prerender = true;
             <td class="gm-table__td">
               <span class="badge ${a.enabled ? 'badge-success' : 'badge-error'}">${a.enabled ? 'Active' : 'Inactive'}</span>
             </td>
-            <td class="gm-table__td" style="text-align:right">
+            <td class="gm-table__td text-right">
               <a href="/chat?agent=${a.id}" class="btn-sm btn-primary" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x25B6; Run</a>
               <button onclick="openEdit('${a.id}')" class="btn-sm btn-ghost ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x270E;</button>
               <button onclick="promptDelete('${a.id}')" class="btn-sm btn-danger ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F5D1;</button>
             </td>
           </tr>
         `).join('');
+    }
+
+    async function loadAgents() {
+      try {
+        const res = await fetch('/api/v1/agents', { credentials: 'include' });
+        if (!res.ok) return;
+        agentsCache = await res.json();
+        renderAgents(filterAgents(agentsCache));
       } catch (e) {}
     }
+
+    GMListFilters.wire({
+      searchId: 'agents-search',
+      filterIds: ['agents-type', 'agents-status'],
+      onFilter: () => renderAgents(filterAgents(agentsCache)),
+    });
 
     function promptDelete(id) {
       pendingDeleteId = id;
@@ -223,15 +277,16 @@ export const prerender = true;
 
     document.getElementById('createForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const llmVal = document.getElementById('llm_id').value;
       const body = {
-        indicator: document.getElementById('indicator').value,
-        name: document.getElementById('name').value,
+        indicator: document.getElementById('indicator').value.trim(),
+        name: document.getElementById('name').value.trim(),
         agent_type: document.getElementById('agent_type').value,
-        llm_id: document.getElementById('llm_id').value,
         system_prompt: document.getElementById('system_prompt').value,
         enabled: true,
         chat_memory_limit: 20,
       };
+      if (llmVal) body.llm_id = llmVal;
       try {
         const res = await fetch('/api/v1/agents', {
           method: 'POST',
@@ -243,21 +298,27 @@ export const prerender = true;
           GMModals['createAgentModal'].close();
           document.getElementById('createForm').reset();
           loadAgents();
+        } else {
+          const err = await res.json().catch(() => ({}));
+          alert('Error creating agent: ' + (err.error || res.status));
         }
-      } catch (e) {}
+      } catch (e) {
+        alert('Connection error');
+      }
     });
 
     document.getElementById('editForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const id = document.getElementById('edit_id').value;
+      const editLlm = document.getElementById('edit_llm_id').value;
       const body = {
         name: document.getElementById('edit_name').value,
         agent_type: document.getElementById('edit_agent_type').value,
-        llm_id: document.getElementById('edit_llm_id').value,
         system_prompt: document.getElementById('edit_system_prompt').value,
         enabled: document.getElementById('edit_enabled').checked,
         chat_memory_limit: 20,
       };
+      if (editLlm) body.llm_id = editLlm;
       try {
         const res = await fetch('/api/v1/agents/' + id, {
           method: 'PUT',

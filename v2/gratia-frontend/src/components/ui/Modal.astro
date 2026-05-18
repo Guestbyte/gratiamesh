@@ -18,7 +18,6 @@ const maxW = widthMap[size] || widthMap.md;
 ---
 
 <dialog class="gm-modal" id={id} data-close-overlay={String(closeOnOverlay)} style={`--gm-modal-maxw:${maxW}`}>
-  <div class="gm-modal__backdrop"></div>
   <div class="gm-modal__panel" role="document">
     <div class="gm-modal__header">
       <h3 class="gm-modal__title">{title}</h3>
@@ -39,9 +38,10 @@ const maxW = widthMap[size] || widthMap.md;
     position: fixed;
     inset: 0;
     z-index: 100;
-    display: flex;
+    display: none;
     align-items: center;
     justify-content: center;
+    pointer-events: none;
     width: 100vw;
     height: 100vh;
     max-width: none;
@@ -52,15 +52,18 @@ const maxW = widthMap[size] || widthMap.md;
     background: transparent;
     overflow: hidden;
   }
-  .gm-modal::backdrop { background: transparent; }
-  .gm-modal[open] { display: flex; }
-
-  .gm-modal__backdrop {
-    position: absolute;
-    inset: 0;
-    background: rgba(0,0,0,0.55);
+  .gm-modal::backdrop {
+    background: rgba(0, 0, 0, 0.55);
     backdrop-filter: blur(2px);
     animation: gm-modal-fadein 0.18s ease;
+  }
+  .gm-modal[open] {
+    display: flex;
+    pointer-events: auto;
+  }
+  .gm-modal:not([open]) {
+    display: none !important;
+    pointer-events: none !important;
   }
   .gm-modal__panel {
     position: relative;
@@ -71,9 +74,12 @@ const maxW = widthMap[size] || widthMap.md;
     flex-direction: column;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-lg);
+    border-radius: var(--radius-xl);
+    box-shadow:
+      0 24px 48px rgb(0 0 0 / 0.35),
+      0 0 0 1px color-mix(in srgb, var(--border) 80%, transparent);
     animation: gm-modal-slideup 0.18s ease;
+    overflow: hidden;
   }
   .gm-modal__header {
     display: flex;
@@ -83,13 +89,14 @@ const maxW = widthMap[size] || widthMap.md;
     padding: 1rem 1.25rem;
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
+    background: color-mix(in srgb, var(--bg) 35%, var(--surface));
   }
   .gm-modal__title {
     margin: 0;
-    font-size: 1rem;
+    font-size: 1.0625rem;
     font-weight: 700;
     color: var(--text);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
   }
   .gm-modal__close {
     display: flex;
@@ -138,10 +145,7 @@ const maxW = widthMap[size] || widthMap.md;
     if (closeBtn) closeBtn.addEventListener('click', gmClose);
     if (closeOverlay) {
       dialog.addEventListener('click', (e) => {
-        const rect = dialog.querySelector('.gm-modal__panel').getBoundingClientRect();
-        if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
-          gmClose();
-        }
+        if (e.target === dialog) gmClose();
       });
     }
     dialog.addEventListener('keydown', (e) => {

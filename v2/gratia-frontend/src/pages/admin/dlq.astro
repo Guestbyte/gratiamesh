@@ -1,52 +1,73 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
+import BaseLayout from '@layouts/BaseLayout.astro';
+import PageHeader from '@components/ui/PageHeader.astro';
+import Button from '@components/ui/Button.astro';
+import ListToolbar from '@components/ui/ListToolbar.astro';
 export const prerender = true;
 ---
 
 <BaseLayout title="DLQ" activeNav="dlq">
-  <div class="flex justify-between items-center mb-6">
-    <h2 class="text-2xl font-bold">Dead Letter Queue</h2>
-    <div class="flex gap-2">
-      <select id="kind-filter" class="input-field text-sm" onchange="loadDLQ()">
-        <option value="">All types</option>
-        <option value="IngestKnowledgeJob">Ingest Knowledge</option>
-        <option value="AgentRunJob">Agent Run</option>
-        <option value="ReconcileBifrostJob">Reconcile Bifrost</option>
-      </select>
-      <button onclick="loadDLQ()" class="btn-secondary btn-sm">↻ Refresh</button>
-    </div>
-  </div>
+  <PageHeader title="Dead Letter Queue" description="Failed background jobs awaiting retry or review.">
+    <Button slot="actions" variant="secondary" size="sm" data-testid="dlq-refresh" onclick="loadDLQ()">
+      Refresh
+    </Button>
+  </PageHeader>
+
+  <ListToolbar
+    searchId="dlq-search"
+    searchPlaceholder="Search type or error…"
+    testId="dlq-toolbar"
+    filters={[
+      {
+        id: 'dlq-kind',
+        allLabel: 'All job types',
+        options: [
+          { value: 'IngestKnowledgeJob', label: 'Ingest Knowledge' },
+          { value: 'AgentRunJob', label: 'Agent Run' },
+          { value: 'ReconcileBifrostJob', label: 'Reconcile Bifrost' },
+        ],
+      },
+    ]}
+  />
 
   <div class="card">
     <div class="card-body p-0">
-      <table class="w-full text-sm">
-        <thead class="border-b border-[var(--border)]">
-          <tr class="text-left text-[var(--text-muted)]">
-            <th class="px-4 py-3 font-medium">Type</th>
-            <th class="px-4 py-3 font-medium">Args</th>
-            <th class="px-4 py-3 font-medium">Attempts</th>
-            <th class="px-4 py-3 font-medium">Error</th>
-            <th class="px-4 py-3 font-medium">Kind</th>
-            <th class="px-4 py-3 font-medium">Created</th>
-            <th class="px-4 py-3 font-medium text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody id="dlq-list"></tbody>
-      </table>
-      <div id="dlq-empty" class="hidden p-8 text-center text-[var(--text-muted)]">
+      <div class="gm-table-wrap">
+        <table class="gm-table">
+          <thead>
+            <tr>
+              <th class="gm-table__th">Type</th>
+              <th class="gm-table__th">Args</th>
+              <th class="gm-table__th">Attempts</th>
+              <th class="gm-table__th">Error</th>
+              <th class="gm-table__th">Kind</th>
+              <th class="gm-table__th">Created</th>
+              <th class="gm-table__th text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="dlq-list"></tbody>
+        </table>
+      </div>
+      <div id="dlq-empty" class="hidden p-5 text-center text-[var(--text-muted)]">
         No failed jobs. The queue is clean.
       </div>
     </div>
   </div>
 
   <script is:inline>
-    async function loadDLQ() {
-      try {
-        const kind = document.getElementById('kind-filter').value;
-        const res = await fetch(`/api/v1/admin/dlq?limit=50${kind ? '&kind=' + kind : ''}`, { credentials: 'include' });
-        if (!res.ok) return;
-        const data = await res.json();
-        const items = data.items || [];
+    let dlqCache = [];
+
+    function filterDlq(items) {
+      const q = GMListFilters.readSearch('dlq-search');
+      return items.filter((item) => {
+        const errKind = item.error_kind?.String || 'unknown';
+        const hay = `${item.job_kind} ${item.last_error || ''} ${errKind}`.toLowerCase();
+        if (!q) return true;
+        return hay.includes(q);
+      });
+    }
+
+    function renderDlq(items) {
         const tbody = document.getElementById('dlq-list');
         const empty = document.getElementById('dlq-empty');
 
@@ -61,22 +82,40 @@ export const prerender = true;
           const errKind = item.error_kind?.String || 'unknown';
           const isPermanent = errKind.startsWith('permanent');
           return `
-            <tr class="border-b border-[var(--border)] hover:bg-[var(--nav-hover-bg)] transition-colors">
-              <td class="px-4 py-3 font-medium">${item.job_kind}</td>
-              <td class="px-4 py-3 text-xs text-[var(--text-muted)] font-mono max-w-[200px] truncate">${JSON.stringify(item.job_args).slice(0, 60)}...</td>
-              <td class="px-4 py-3">${item.attempts}</td>
-              <td class="px-4 py-3 text-xs max-w-[200px] truncate" title="${item.last_error}">${item.last_error}</td>
-              <td class="px-4 py-3"><span class="badge ${isPermanent ? 'badge-error' : 'badge-info'}">${errKind}</span></td>
-              <td class="px-4 py-3 text-xs text-[var(--text-muted)]">${new Date(item.created_at).toLocaleString()}</td>
-              <td class="px-4 py-3 text-right">
+            <tr class="gm-table__tr">
+              <td class="gm-table__td font-medium">${item.job_kind}</td>
+              <td class="gm-table__td font-mono max-w-truncate text-xs text-[var(--text-muted)]">${JSON.stringify(item.job_args).slice(0, 60)}...</td>
+              <td class="gm-table__td">${item.attempts}</td>
+              <td class="gm-table__td max-w-truncate text-xs" title="${item.last_error}">${item.last_error}</td>
+              <td class="gm-table__td"><span class="badge ${isPermanent ? 'badge-error' : 'badge-info'}">${errKind}</span></td>
+              <td class="gm-table__td text-xs text-[var(--text-muted)]">${new Date(item.created_at).toLocaleString()}</td>
+              <td class="gm-table__td text-right">
                 <button onclick="retryJob('${item.id}')" class="btn-primary btn-sm" style="padding:0.25rem 0.5rem;font-size:0.75rem;">↻</button>
                 <button onclick="deleteJob('${item.id}')" class="btn-danger btn-sm ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">🗑</button>
               </td>
             </tr>
           `;
         }).join('');
+    }
+
+    async function loadDLQ() {
+      try {
+        const kind = GMListFilters.readSelect('dlq-kind');
+        const res = await fetch(`/api/v1/admin/dlq?limit=50${kind ? '&kind=' + encodeURIComponent(kind) : ''}`, { credentials: 'include' });
+        if (!res.ok) return;
+        const data = await res.json();
+        dlqCache = data.items || [];
+        renderDlq(filterDlq(dlqCache));
       } catch (e) {}
     }
+
+    GMListFilters.wire({
+      searchId: 'dlq-search',
+      filterIds: [],
+      onFilter: () => renderDlq(filterDlq(dlqCache)),
+    });
+    const dlqKindEl = document.getElementById('dlq-kind');
+    if (dlqKindEl) dlqKindEl.addEventListener('change', loadDLQ);
 
     async function retryJob(id) {
       if (!confirm('Retry this job?')) return;

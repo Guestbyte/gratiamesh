@@ -38,6 +38,6 @@ Thumbs.db
 # Playground (not needed in production image)
 web/playground.html
 
-# Keep dist for embed
-!web/dist/
-!web/dist/*
+# Keep dist for go:embed (internal/static/embed.go)
+!internal/static/web/dist/
+!internal/static/web/dist/**

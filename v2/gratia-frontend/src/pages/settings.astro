@@ -1,11 +1,12 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
-import LoadingSpinner from '../components/ui/LoadingSpinner.astro';
+import BaseLayout from '@layouts/BaseLayout.astro';
+import LoadingSpinner from '@components/ui/LoadingSpinner.astro';
+import PageHeader from '@components/ui/PageHeader.astro';
 export const prerender = true;
 ---
 
 <BaseLayout title="Settings" activeNav="settings">
-  <h2 class="text-2xl font-bold mb-6">Settings</h2>
+  <PageHeader title="Settings" description="System information and preferences." />
 
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
     <div class="card">
@@ -20,8 +21,7 @@ export const prerender = true;
     <div class="card">
       <div class="card-body">
         <h3 class="font-semibold mb-2">Account</h3>
-        <p class="text-sm text-gm-steel mb-3">Close your current session and return to the login screen.</p>
-        <button onclick="logout()" class="btn-danger">Log out</button>
+        <p class="text-sm text-gm-steel">Use the profile menu in the header to sign out.</p>
       </div>
     </div>
   </div>

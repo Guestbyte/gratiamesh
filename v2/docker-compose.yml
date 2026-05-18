@@ -105,6 +105,7 @@ services:
       - "4321:4321"
     environment:
       NODE_ENV: development
+      API_PROXY_TARGET: http://gratiamesh:8080
     volumes:
       - ./gratia-frontend:/app
       - /app/node_modules

@@ -1,172 +1,159 @@
-<!DOCTYPE html><html lang="en" data-theme="dark"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Login — GratiaMesh</title><link rel="stylesheet" href="/gratia-theme.css"><style>
-    html, body { height: 100%; }
-    body.login-body {
-      margin: 0;
-      font-family: var(--font-sans);
-      background: var(--bg);
-      color: var(--text);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-      -webkit-font-smoothing: antialiased;
-    }
-    .login-card {
-      width: 100%;
-      max-width: 400px;
-      margin: 1rem;
-      padding: 2.5rem 2rem;
-      border-radius: var(--radius-lg);
-      border: 1px solid var(--border);
-      background: var(--surface);
-      box-shadow: var(--shadow-lg);
-    }
-    .login-brand {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.75rem;
-      margin-bottom: 0.5rem;
-    }
-    .login-brand__icon {
-      width: 40px; height: 40px;
-      background: var(--accent);
-      border-radius: var(--radius-md);
-      display: flex; align-items: center; justify-content: center;
-      color: white; font-weight: 700; font-size: 1.125rem;
-    }
-    .login-brand__text {
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: var(--accent);
-      letter-spacing: -0.02em;
-    }
-    .login-subtitle {
-      text-align: center;
-      font-size: 0.875rem;
-      color: var(--text-muted);
-      margin-bottom: 2rem;
-    }
-    .login-field { margin-bottom: 1rem; }
-    .login-field label {
-      display: block;
-      font-size: 0.75rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--text-muted);
-      margin-bottom: 0.375rem;
-    }
-    .login-input {
-      box-sizing: border-box;
-      display: block;
-      width: 100%;
-      margin: 0;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 0.6rem 0.85rem;
-      font-size: 0.875rem;
-      line-height: 1.45;
-      font-family: inherit;
-      color: var(--text);
-      background-color: color-mix(in srgb, var(--bg) 40%, var(--surface));
-      caret-color: var(--text);
-      transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
-    }
-    .login-input:hover:not(:focus) { border-color: color-mix(in srgb, var(--border) 70%, var(--text-muted)); }
-    .login-input:focus {
-      outline: none;
-      border-color: var(--accent);
-      background-color: color-mix(in srgb, var(--surface) 75%, var(--bg));
-      box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent);
-    }
-    .login-input::placeholder { color: color-mix(in srgb, var(--text-muted) 82%, var(--text)); }
-    .login-btn {
-      box-sizing: border-box;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      width: 100%;
-      padding: 0.625rem 1rem;
-      margin-top: 0.5rem;
-      border: 1px solid var(--accent);
-      border-radius: 10px;
-      background: var(--accent);
-      color: white;
-      font-size: 0.875rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.15s, border-color 0.15s, transform 0.1s;
-    }
-    .login-btn:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
-    .login-btn:active { transform: translateY(1px); }
-    .login-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    .login-error {
-      display: none;
-      margin-top: 1rem;
-      padding: 0.625rem 0.875rem;
-      border-radius: var(--radius-md);
-      border: 1px solid color-mix(in srgb, var(--gm-error) 30%, transparent);
-      background: color-mix(in srgb, var(--gm-error) 10%, transparent);
-      color: var(--gm-error);
-      font-size: 0.8125rem;
-      text-align: center;
-    }
-    .login-error--visible { display: block; }
-    .login-footer {
-      text-align: center;
-      margin-top: 1.5rem;
-      font-size: 0.75rem;
-      color: var(--text-muted);
-    }
-  </style></head> <body class="login-body"> <div class="login-card"> <div class="login-brand"> <div class="login-brand__icon">G</div> <span class="login-brand__text">GratiaMesh</span> </div> <p class="login-subtitle">Sign in to your account</p> <form id="loginForm"> <div class="login-field"> <label for="email">Email</label> <input type="text" id="email" name="email" placeholder="root" required class="login-input" autocomplete="username"> </div> <div class="login-field"> <label for="password">Password</label> <input type="password" id="password" name="password" placeholder="••••••" required class="login-input" autocomplete="current-password"> </div> <button type="submit" class="login-btn" id="loginBtn">Sign in</button> <div class="login-error" id="error"></div> </form> <div class="login-footer">
-Default: root / root
-</div> </div> <script>
-    (function() {
-      const form = document.getElementById('loginForm');
-      const btn = document.getElementById('loginBtn');
-      const errorEl = document.getElementById('error');
-
-      function showError(msg) {
-        errorEl.textContent = msg;
-        errorEl.classList.add('login-error--visible');
-      }
-      function hideError() {
-        errorEl.classList.remove('login-error--visible');
-      }
-
-      form.addEventListener('submit', async function(e) {
-        e.preventDefault();
-        hideError();
-        btn.disabled = true;
-        btn.textContent = 'Signing in...';
-
-        const email = document.getElementById('email').value.trim();
-        const password = document.getElementById('password').value;
-
+<!DOCTYPE html><html lang="en" data-theme="dark"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><script>
+      (function () {
         try {
-          const res = await fetch('/api/v1/auth/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password }),
-            credentials: 'include',
-          });
-
-          if (res.ok) {
-            window.location.href = '/';
-            return;
-          }
-
-          let msg = 'Invalid credentials';
-          try { const data = await res.json(); if (data.error) msg = data.error; } catch (_) {}
-          showError(msg);
-        } catch (err) {
-          showError('Connection error. Is the server running?');
-        } finally {
-          btn.disabled = false;
-          btn.textContent = 'Sign in';
+          var v = localStorage.getItem('gratia-mesh-theme');
+          document.documentElement.setAttribute('data-theme', v === 'light' ? 'light' : 'dark');
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'dark');
         }
-      });
-    })();
-  </script> </body> </html>
+      })();
+    </script><title>Login — GratiaMesh</title><link rel="stylesheet" href="/_astro/login.8BD9ZciX.css"></head> <body class="layout-body min-h-screen flex items-center justify-center bg-background p-4">  <div class="card w-full max-w-md p-8 shadow-lg" data-testid="login-card"> <div class="flex items-center justify-center gap-3 mb-2"> <div class="w-10 h-10 rounded-lg flex items-center justify-center font-bold text-lg text-white" style="background: var(--accent)" aria-hidden="true">
+G
+</div> <span class="text-xl font-bold tracking-tight" style="color: var(--accent)">GratiaMesh</span> </div> <p class="text-center text-sm text-gm-steel mb-6">Sign in to continue</p> <form id="login-form" class="space-y-4"> <div> <label class="form-label block mb-1 text-xs font-semibold uppercase tracking-wide text-gm-steel" for="email">
+Email
+</label> <input type="text" id="email" name="email" class="form-input w-full" placeholder="Email or username" autocomplete="username" required data-testid="login-email"> </div> <div> <label class="form-label block mb-1 text-xs font-semibold uppercase tracking-wide text-gm-steel" for="password">
+Password
+</label> <input type="password" id="password" name="password" class="form-input w-full" placeholder="Password" autocomplete="current-password" required data-testid="login-password"> </div> <p id="login-error" class="text-sm hidden" style="color: var(--danger)" role="alert" data-testid="login-error"></p> <button type="submit" class="btn btn-primary w-full justify-center" data-testid="login-submit">
+Sign in
+</button> </form> </div> <script>window.__dict = {
+  common: {
+    cancel: 'Cancel', save: 'Save', create: 'Create', delete: 'Delete', edit: 'Edit',
+    confirm: 'Confirm', close: 'Close', search: 'Search...', loading: 'Loading...',
+    error: 'Error', yes: 'Yes', no: 'No', active: 'Active', inactive: 'Inactive',
+    status: 'Status', name: 'Name', type: 'Type', actions: 'Actions', none: 'None',
+    back: 'Back', refresh: 'Refresh', logout: 'Log out', login: 'Log in',
+    welcome: 'Welcome', dashboard: 'Dashboard', chat: 'Chat', agents: 'Agents',
+    knowledge: 'Knowledge', datasources: 'Datasources', llms: 'LLM Providers',
+    users: 'Users', settings: 'Settings', dlq: 'Dead Letter Queue', metrics: 'Metrics',
+    apiDocs: 'API Docs', management: 'Management', configuration: 'Configuration',
+    system: 'System', version: 'Version', health: 'Health', healthy: 'Healthy',
+    degraded: 'Degraded', unavailable: 'Unavailable', checking: 'Checking...',
+    enabled: 'Enabled', disabled: 'Disabled',
+  },
+  login: {
+    title: 'GratiaMesh', subtitle: 'Sign in to continue',
+    emailPlaceholder: 'Email or username', passwordPlaceholder: 'Password',
+    submit: 'Sign in', invalidCredentials: 'Invalid credentials',
+    connectionError: 'Connection error',
+  },
+  agents: {
+    title: 'Agents', newAgent: 'New Agent',
+    noAgents: 'No agents configured. Create the first one with the "New Agent" button.',
+    indicator: 'Indicator', agentType: 'Type', llm: 'LLM',
+    createTitle: 'Create Agent', editTitle: 'Edit Agent',
+    identifierPlaceholder: 'Unique identifier', namePlaceholder: 'Display name',
+    systemPromptPlaceholder: 'System prompt', noLlmAssigned: 'No LLM assigned',
+    chat: 'Chat', rag: 'RAG (with knowledge)', external: 'External (API)',
+    deleteConfirm: 'Delete this agent?', deleteBlocked: 'Cannot delete: agents are using this LLM',
+  },
+  llms: {
+    title: 'Language Models', newLlm: 'New LLM',
+    noLlms: 'No LLMs configured. Create the first one.',
+    provider: 'Provider', model: 'Model',
+    createTitle: 'New LLM', editTitle: 'Edit LLM',
+    namePlaceholder: 'gpt-4o', modelPlaceholder: 'gpt-4o',
+    baseUrlPlaceholder: 'https://api.openai.com/v1', apiKeyPlaceholder: 'sk-...',
+    maxInputPlaceholder: '128000', maxOutputPlaceholder: '4096', tempPlaceholder: '1.0',
+    deleteConfirm: 'Delete this LLM?',
+    tabs: { gratia: 'GratiaMesh LLMs', bifrost: 'Bifrost Providers', playground: 'Playground' },
+  },
+  users: {
+    title: 'Users', newUser: 'New User', noUsers: 'No registered users.',
+    email: 'Email', role: 'Role', userRole: 'User', adminRole: 'Admin',
+    createTitle: 'Create User', editTitle: 'Edit User',
+    namePlaceholder: 'Name', passwordPlaceholder: 'Password',
+    deleteConfirm: 'Delete this user?',
+  },
+  chat: {
+    title: 'Chat', searchSession: 'Search session...',
+    noSessions: 'No sessions. Create a new one.', selectAgent: 'Select an agent',
+    noSessionActive: 'No active session', newSession: 'New Session',
+    selectAgentLabel: 'Select an agent:', typeMessage: 'Type your message...',
+    thinking: 'Thinking...', noResponse: '(no response)',
+    attachKnowledge: 'Attach Knowledge',
+    attachSoon: 'Attach knowledge: select knowledge items (coming soon)',
+  },
+  knowledge: {
+    title: 'Knowledge', uploadDoc: 'Upload Document',
+    searchDocs: 'Search documents...', all: 'All', ready: 'Ready',
+    extracting: 'Extracting', error: 'Error', pending: 'Pending',
+    noDocs: 'No documents. Upload the first one.',
+    uploadTitle: 'Upload Document',
+    dropzoneText: 'Drag files here or click to select',
+    uploading: 'Uploading...', uploadError: 'Upload error',
+    detailTitle: 'Document', extractedText: 'Extracted Text',
+    noText: '(no text extracted)', reindex: 'Reindex',
+    deleteConfirm: 'Delete this document?', reindexConfirm: 'Reindex this document?',
+  },
+  datasources: {
+    title: 'Datasources', newDatasource: 'New Datasource',
+    noDatasources: 'No datasources configured.',
+    createTitle: 'Create Datasource',
+    namePlaceholder: 'Name', hostPlaceholder: 'Host', portPlaceholder: 'Port',
+    databasePlaceholder: 'Database', usernamePlaceholder: 'Username',
+    passwordPlaceholder: 'Password', deleteConfirm: 'Delete this datasource?',
+  },
+  settings: {
+    title: 'Settings', systemInfo: 'System Information',
+    apiDocs: 'API Docs', openapi: 'OpenAPI', account: 'Account',
+    logoutDesc: 'Close your current session and return to the login screen.',
+    logoutBtn: 'Log out',
+  },
+  metrics: {
+    title: 'System Metrics', uptime: 'Uptime', memory: 'Memory',
+    goroutines: 'Goroutines', health: 'Health', status: 'status',
+    seconds: 'seconds', bytesAlloc: 'bytes alloc', active: 'active',
+    prometheus: 'Prometheus /metrics',
+  },
+  dlq: {
+    title: 'Dead Letter Queue', allTypes: 'All types',
+    ingestKnowledge: 'Ingest Knowledge', agentRun: 'Agent Run',
+    reconcileBifrost: 'Reconcile Bifrost', refresh: 'Refresh',
+    noJobs: 'No failed jobs. The queue is clean.',
+    type: 'Type', args: 'Args', attempts: 'Attempts', error: 'Error',
+    kind: 'Kind', created: 'Created',
+    retryConfirm: 'Retry this job?', deleteConfirm: 'Delete this job from the DLQ?',
+  },
+};
+window.t = function (key, fallback) {
+  const parts = key.split('.');
+  let val = window.__dict;
+  for (const p of parts) {
+    val = val?.[p];
+    if (val === undefined) break;
+  }
+  return val !== undefined ? val : (fallback !== undefined ? fallback : key);
+};
+</script> <script>
+    document.getElementById('login-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = document.getElementById('login-error');
+      const email = document.getElementById('email')?.value;
+      const password = document.getElementById('password')?.value;
+      if (err) {
+        err.classList.add('hidden');
+        err.textContent = '';
+      }
+      try {
+        const res = await fetch('/api/v1/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ email, password }),
+        });
+        if (res.ok) {
+          window.location.href = '/';
+          return;
+        }
+        if (err) {
+          err.textContent = 'Invalid credentials';
+          err.classList.remove('hidden');
+        }
+      } catch (_e) {
+        if (err) {
+          err.textContent = 'Connection error';
+          err.classList.remove('hidden');
+        }
+      }
+    });
+  </script>  </body></html>
