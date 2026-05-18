@@ -1,3 +1,0 @@
-[submodule "ydb-proto"]
-	path = api
-	url = git@github.com:ydb-platform/ydb-api-protos.git
