@@ -10,6 +10,7 @@ import PageShell from '@components/layout/PageShell.astro';
 import i18nRaw from '@lib/i18n-inline.js?raw';
 import shellRaw from '@lib/shell.js?raw';
 import listFiltersRaw from '@lib/list-filters.js?raw';
+import brandingRaw from '@lib/branding.js?raw';
 
 export const prerender = true;
 
@@ -72,6 +73,7 @@ const { title, activeNav = '', requireAuth = true } = Astro.props;
       </div>
     </div>
 
+    <script is:inline set:html={brandingRaw} />
     <script is:inline set:html={shellRaw} />
     <script is:inline set:html={listFiltersRaw} />
     <Toast />

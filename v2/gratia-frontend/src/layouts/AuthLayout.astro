@@ -1,6 +1,7 @@
 ---
 import '@styles/global.css';
 import '@lib/gratia-theme.css';
+import brandingRaw from '@lib/branding.js?raw';
 
 interface Props {
   title?: string;
@@ -33,6 +34,7 @@ const { title = 'Login' } = Astro.props;
     <title>{title} — GratiaMesh</title>
   </head>
   <body class="layout-body min-h-screen flex items-center justify-center bg-background p-4">
+    <script is:inline set:html={brandingRaw} />
     <slot />
   </body>
 </html>
