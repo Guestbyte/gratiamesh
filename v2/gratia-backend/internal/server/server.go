@@ -545,6 +545,79 @@ func (s *Server) setupRoutes() {
 		},
 	})
 
+	s.registerRoute(http.MethodGet, "/api/v1/branding", http.HandlerFunc(handlers.GetBrandingPublic), &docs.Route{
+		Summary:     "Branding público",
+		Description: "Nombre de aplicación y URL de avatar para login y shell (sin autenticación).",
+		OperationID: "getBrandingPublic",
+		Tags:        []string{"Branding"},
+		Responses: map[int]docs.Response{
+			http.StatusOK: {Description: "Branding", Value: docs.GenericObject()},
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/branding/avatar", http.HandlerFunc(handlers.GetBrandingAvatar), &docs.Route{
+		Summary:     "Avatar de sistema",
+		Description: "Imagen de marca (PNG/JPEG/GIF/WebP) sin autenticación.",
+		OperationID: "getBrandingAvatar",
+		Tags:        []string{"Branding"},
+		Responses: map[int]docs.Response{
+			http.StatusOK:        {Description: "Bytes de imagen"},
+			http.StatusNotFound:  {Description: "Sin avatar", Value: docs.ErrorSchema()},
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/app-settings", withAuth(http.HandlerFunc(handlers.GetAppSettings)), &docs.Route{
+		Summary:     "Configuración de aplicación",
+		Description: "Ajustes globales (solo admin).",
+		OperationID: "getAppSettings",
+		Tags:        []string{"Settings"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Settings", Value: docs.GenericObject()},
+			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusForbidden:    {Description: "Requiere admin", Value: docs.ErrorSchema()},
+		},
+	})
+
+	s.registerRoute(http.MethodPatch, "/api/v1/app-settings", withAuth(http.HandlerFunc(handlers.PatchAppSettings)), &docs.Route{
+		Summary:     "Actualizar configuración",
+		Description: "Parcial: nombre, log level, concurrencia, chunks, rate limit (solo admin).",
+		OperationID: "patchAppSettings",
+		Tags:        []string{"Settings"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Description: "Campos a actualizar", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Settings actualizados", Value: docs.GenericObject()},
+			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusForbidden:    {Description: "Requiere admin", Value: docs.ErrorSchema()},
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/app-settings/branding/avatar", withAuth(http.HandlerFunc(handlers.PostBrandingAvatar)), &docs.Route{
+		Summary:     "Subir avatar de sistema",
+		Description: "PNG/JPEG/GIF/WebP, máx. 2 MB (solo admin).",
+		OperationID: "postBrandingAvatar",
+		Tags:        []string{"Settings"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Settings con avatar", Value: docs.GenericObject()},
+			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusForbidden:    {Description: "Requiere admin", Value: docs.ErrorSchema()},
+		},
+	})
+
+	s.registerRoute(http.MethodDelete, "/api/v1/app-settings/branding/avatar", withAuth(http.HandlerFunc(handlers.DeleteBrandingAvatar)), &docs.Route{
+		Summary:     "Eliminar avatar de sistema",
+		OperationID: "deleteBrandingAvatar",
+		Tags:        []string{"Settings"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Avatar eliminado", Value: docs.GenericObject()},
+			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusForbidden:    {Description: "Requiere admin", Value: docs.ErrorSchema()},
+		},
+	})
+
 	s.registerRoute(http.MethodGet, "/api/v1/ready", http.HandlerFunc(handlers.Ready), &docs.Route{
 		Summary:     "Readiness check",
 		Description: "Indica si el servicio está listo para recibir tráfico.",

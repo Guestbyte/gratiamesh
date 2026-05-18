@@ -76,6 +76,8 @@ type GratiaAppSetting struct {
 	RateLimitPerMinute    int32              `db:"rate_limit_per_minute" json:"rateLimitPerMinute"`
 	BrandingName          pgtype.Text        `db:"branding_name" json:"brandingName"`
 	BrandingLogoUrl       pgtype.Text        `db:"branding_logo_url" json:"brandingLogoUrl"`
+	BrandingAvatarMime    pgtype.Text        `db:"branding_avatar_mime" json:"brandingAvatarMime"`
+	BrandingAvatarData    []byte             `db:"branding_avatar_data" json:"brandingAvatarData"`
 	LlmProviderDefaults   []byte             `db:"llm_provider_defaults" json:"llmProviderDefaults"`
 	UpdatedAt             pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 }

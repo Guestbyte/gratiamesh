@@ -38,8 +38,16 @@ const systemLinks = [
 
 <aside class="gm-sidebar" id="sidebar" data-testid="app-sidebar">
   <div class="gm-sidebar__brand">
-    <div class="gm-sidebar__brand-icon" aria-hidden="true">G</div>
-    <span class="gm-sidebar__brand-text">GratiaMesh</span>
+    <img
+      class="gm-sidebar__brand-icon gm-sidebar__brand-icon--img"
+      data-gm-brand-avatar
+      alt=""
+      width="32"
+      height="32"
+      hidden
+    />
+    <div class="gm-sidebar__brand-icon" data-gm-brand-fallback aria-hidden="true">G</div>
+    <span class="gm-sidebar__brand-text" data-gm-brand-name>GratiaMesh</span>
   </div>
 
   <nav class="gm-sidebar__nav" aria-label="Main">

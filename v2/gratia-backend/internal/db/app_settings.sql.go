@@ -11,8 +11,43 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const clearBrandingAvatar = `-- name: ClearBrandingAvatar :one
+UPDATE gratia.app_settings
+SET branding_avatar_mime = NULL,
+    branding_avatar_data = NULL,
+    branding_logo_url = NULL,
+    updated_at = now()
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at
+`
+
+func (q *Queries) ClearBrandingAvatar(ctx context.Context) (GratiaAppSetting, error) {
+	row := q.db.QueryRow(ctx, clearBrandingAvatar)
+	var i GratiaAppSetting
+	err := row.Scan(
+		&i.ID,
+		&i.CurrentEmbeddingModel,
+		&i.PendingEmbeddingModel,
+		&i.LogLevel,
+		&i.MaxConcurrentUpstream,
+		&i.DefaultChunkSize,
+		&i.DefaultChunkOverlap,
+		&i.HnswM,
+		&i.HnswEfConstruction,
+		&i.HnswEfSearch,
+		&i.RateLimitEnabled,
+		&i.RateLimitPerMinute,
+		&i.BrandingName,
+		&i.BrandingLogoUrl,
+		&i.BrandingAvatarMime,
+		&i.BrandingAvatarData,
+		&i.LlmProviderDefaults,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getAppSettings = `-- name: GetAppSettings :one
-SELECT id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, llm_provider_defaults, updated_at FROM gratia.app_settings LIMIT 1
+SELECT id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at FROM gratia.app_settings LIMIT 1
 `
 
 func (q *Queries) GetAppSettings(ctx context.Context) (GratiaAppSetting, error) {
@@ -33,6 +68,48 @@ func (q *Queries) GetAppSettings(ctx context.Context) (GratiaAppSetting, error) 
 		&i.RateLimitPerMinute,
 		&i.BrandingName,
 		&i.BrandingLogoUrl,
+		&i.BrandingAvatarMime,
+		&i.BrandingAvatarData,
+		&i.LlmProviderDefaults,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const setBrandingAvatar = `-- name: SetBrandingAvatar :one
+UPDATE gratia.app_settings
+SET branding_avatar_mime = $1,
+    branding_avatar_data = $2,
+    branding_logo_url = '/api/v1/branding/avatar',
+    updated_at = now()
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at
+`
+
+type SetBrandingAvatarParams struct {
+	BrandingAvatarMime pgtype.Text `db:"branding_avatar_mime" json:"brandingAvatarMime"`
+	BrandingAvatarData []byte      `db:"branding_avatar_data" json:"brandingAvatarData"`
+}
+
+func (q *Queries) SetBrandingAvatar(ctx context.Context, arg SetBrandingAvatarParams) (GratiaAppSetting, error) {
+	row := q.db.QueryRow(ctx, setBrandingAvatar, arg.BrandingAvatarMime, arg.BrandingAvatarData)
+	var i GratiaAppSetting
+	err := row.Scan(
+		&i.ID,
+		&i.CurrentEmbeddingModel,
+		&i.PendingEmbeddingModel,
+		&i.LogLevel,
+		&i.MaxConcurrentUpstream,
+		&i.DefaultChunkSize,
+		&i.DefaultChunkOverlap,
+		&i.HnswM,
+		&i.HnswEfConstruction,
+		&i.HnswEfSearch,
+		&i.RateLimitEnabled,
+		&i.RateLimitPerMinute,
+		&i.BrandingName,
+		&i.BrandingLogoUrl,
+		&i.BrandingAvatarMime,
+		&i.BrandingAvatarData,
 		&i.LlmProviderDefaults,
 		&i.UpdatedAt,
 	)
@@ -56,7 +133,7 @@ SET current_embedding_model = $1,
     branding_logo_url = $13,
     llm_provider_defaults = $14,
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, llm_provider_defaults, updated_at
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at
 `
 
 type UpdateAppSettingsParams struct {
@@ -109,6 +186,8 @@ func (q *Queries) UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsPa
 		&i.RateLimitPerMinute,
 		&i.BrandingName,
 		&i.BrandingLogoUrl,
+		&i.BrandingAvatarMime,
+		&i.BrandingAvatarData,
 		&i.LlmProviderDefaults,
 		&i.UpdatedAt,
 	)

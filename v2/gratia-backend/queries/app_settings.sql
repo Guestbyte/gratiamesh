@@ -19,3 +19,19 @@ SET current_embedding_model = $1,
     llm_provider_defaults = $14,
     updated_at = now()
 RETURNING *;
+
+-- name: SetBrandingAvatar :one
+UPDATE gratia.app_settings
+SET branding_avatar_mime = $1,
+    branding_avatar_data = $2,
+    branding_logo_url = '/api/v1/branding/avatar',
+    updated_at = now()
+RETURNING *;
+
+-- name: ClearBrandingAvatar :one
+UPDATE gratia.app_settings
+SET branding_avatar_mime = NULL,
+    branding_avatar_data = NULL,
+    branding_logo_url = NULL,
+    updated_at = now()
+RETURNING *;

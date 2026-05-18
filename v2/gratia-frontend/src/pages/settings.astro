@@ -6,34 +6,348 @@ export const prerender = true;
 ---
 
 <BaseLayout title="Settings" activeNav="settings">
-  <PageHeader title="Settings" description="System information and preferences." />
+  <PageHeader title="Settings" description="Application branding and global defaults." />
 
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-    <div class="card">
-      <div class="card-body">
-        <h3 class="font-semibold mb-2">System Information</h3>
-        <p class="text-sm text-gm-steel">Version: <span id="version"><LoadingSpinner inline={true} size="sm" /></span></p>
-        <p class="text-sm text-gm-steel">API Docs: <a href="/docs" class="text-gm-teal">/docs</a></p>
-        <p class="text-sm text-gm-steel">OpenAPI: <a href="/openapi.json" class="text-gm-teal">/openapi.json</a></p>
-      </div>
-    </div>
+  <div id="settings-error" class="hidden mb-4 p-3 rounded-lg text-sm" style="background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger);" role="alert"></div>
 
-    <div class="card">
-      <div class="card-body">
-        <h3 class="font-semibold mb-2">Account</h3>
-        <p class="text-sm text-gm-steel">Use the profile menu in the header to sign out.</p>
+  <div class="space-y-4">
+    <details class="card gm-settings-panel" id="settings-app-panel" open>
+      <summary class="card-body cursor-pointer list-none flex items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+        <div>
+          <h2 class="font-semibold m-0">Application</h2>
+          <p class="text-sm text-[var(--text-muted)] m-0 mt-1">Display name, logo and runtime limits.</p>
+        </div>
+        <span class="text-[var(--text-muted)] text-xs select-none gm-settings-chevron" aria-hidden="true">▼</span>
+      </summary>
+      <div class="card-body border-t border-[var(--border)] pt-4 space-y-6">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-display-name">
+            Application name
+          </label>
+          <input type="text" id="app-display-name" maxlength="128" class="input-field w-full max-w-md" placeholder="GratiaMesh" autocomplete="organization" />
+          <p class="text-xs text-[var(--text-muted)] mt-1 m-0">Shown in the sidebar, login page and browser title.</p>
+        </div>
+
+        <div class="rounded-lg border border-[var(--border)] p-4">
+          <h3 class="text-sm font-semibold m-0">System logo / avatar</h3>
+          <p class="text-xs text-[var(--text-muted)] mt-2 m-0">
+            Shown on the login page and in the sidebar. PNG, JPEG, GIF or WebP, max 2 MB. Stored in the database.
+          </p>
+          <div class="mt-4 flex flex-wrap items-start gap-4">
+            <img
+              id="app-brand-avatar-preview"
+              class="w-20 h-20 rounded-lg object-cover border border-[var(--border)] shrink-0"
+              alt=""
+              width="80"
+              height="80"
+              hidden
+            />
+            <div class="flex flex-col gap-2 min-w-0">
+              <input
+                type="file"
+                id="app-brand-avatar-file"
+                accept="image/png,image/jpeg,image/gif,image/webp"
+                class="text-sm max-w-xs file:mr-2 file:rounded file:border-0 file:bg-[var(--accent)] file:px-2 file:py-1 file:text-xs file:text-white"
+              />
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="app-brand-avatar-upload" class="btn-primary btn-sm">Upload</button>
+                <button type="button" id="app-brand-avatar-remove" class="btn-secondary btn-sm">Remove</button>
+              </div>
+            </div>
+          </div>
+          <p id="app-brand-avatar-status" class="text-xs text-[var(--text-muted)] m-0 mt-3 hidden" aria-live="polite"></p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-log-level">
+              Log level
+            </label>
+            <select id="app-log-level" class="input-field w-full max-w-xs">
+              <option value="INFO">INFO (production)</option>
+              <option value="DEBUG">DEBUG (troubleshooting)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-max-concurrent-upstream">
+              Max concurrent upstream
+            </label>
+            <input type="number" id="app-max-concurrent-upstream" min="1" max="10000" class="input-field w-full max-w-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-chunk-size">
+              Default chunk size
+            </label>
+            <input type="number" id="app-chunk-size" min="64" max="32000" class="input-field w-full max-w-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-chunk-overlap">
+              Default chunk overlap
+            </label>
+            <input type="number" id="app-chunk-overlap" min="0" max="8000" class="input-field w-full max-w-xs" />
+          </div>
+          <div class="flex items-end pb-1">
+            <label class="flex items-center gap-2 cursor-pointer text-sm">
+              <input type="checkbox" id="app-rate-limit-enabled" class="accent-[var(--accent)]" />
+              Rate limit enabled
+            </label>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-rate-limit-per-minute">
+              Rate limit (per minute)
+            </label>
+            <input type="number" id="app-rate-limit-per-minute" min="1" max="100000" class="input-field w-full max-w-xs" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" id="app-settings-save" class="btn-primary btn-sm" data-testid="settings-save">Save</button>
+          <p id="app-settings-save-status" class="text-xs m-0 text-[var(--success)] hidden" role="status"></p>
+        </div>
       </div>
-    </div>
+    </details>
+
+    <details class="card gm-settings-panel">
+      <summary class="card-body cursor-pointer list-none flex items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+        <div>
+          <h2 class="font-semibold m-0">System information</h2>
+          <p class="text-sm text-[var(--text-muted)] m-0 mt-1">Version and API documentation.</p>
+        </div>
+        <span class="text-[var(--text-muted)] text-xs select-none gm-settings-chevron" aria-hidden="true">▼</span>
+      </summary>
+      <div class="card-body border-t border-[var(--border)] pt-4">
+        <p class="text-sm text-[var(--text-muted)] m-0">
+          Version: <span id="version"><LoadingSpinner inline={true} size="sm" /></span>
+        </p>
+        <p class="text-sm text-[var(--text-muted)] mt-2 m-0">
+          API Docs: <a href="/docs" class="text-[var(--accent)] hover:underline">/docs</a>
+        </p>
+        <p class="text-sm text-[var(--text-muted)] mt-1 m-0">
+          OpenAPI: <a href="/openapi.json" class="text-[var(--accent)] hover:underline">/openapi.json</a>
+        </p>
+      </div>
+    </details>
   </div>
 
-  <script is:inline>
-    async function loadVersion() {
-      try {
-        const res = await fetch('/api/v1/version');
-        const data = await res.json();
-        document.getElementById('version').textContent = data.version;
-      } catch (e) {}
+  <style>
+    .gm-settings-panel[open] .gm-settings-chevron {
+      transform: rotate(180deg);
     }
-    loadVersion();
+    .gm-settings-chevron {
+      display: inline-block;
+      transition: transform 0.2s ease;
+    }
+  </style>
+
+  <script is:inline>
+    (function () {
+      function showError(msg) {
+        const el = document.getElementById('settings-error');
+        if (!el) return;
+        if (!msg) {
+          el.hidden = true;
+          el.textContent = '';
+          return;
+        }
+        el.textContent = msg;
+        el.hidden = false;
+      }
+
+      function setAvatarStatus(msg, isError) {
+        const st = document.getElementById('app-brand-avatar-status');
+        if (!st) return;
+        if (!msg) {
+          st.hidden = true;
+          st.textContent = '';
+          return;
+        }
+        st.textContent = msg;
+        st.hidden = false;
+        st.style.color = isError ? 'var(--danger)' : 'var(--text-muted)';
+      }
+
+      function setSaveStatus(msg) {
+        const st = document.getElementById('app-settings-save-status');
+        if (!st) return;
+        if (!msg) {
+          st.hidden = true;
+          st.textContent = '';
+          return;
+        }
+        st.textContent = msg;
+        st.hidden = false;
+      }
+
+      function fillForm(d) {
+        const dn = document.getElementById('app-display-name');
+        if (dn) dn.value = d.app_display_name || 'GratiaMesh';
+        const logl = document.getElementById('app-log-level');
+        if (logl) logl.value = String(d.application_log_level || 'INFO').toUpperCase() === 'DEBUG' ? 'DEBUG' : 'INFO';
+        const mcu = document.getElementById('app-max-concurrent-upstream');
+        if (mcu) mcu.value = String(d.max_concurrent_upstream != null ? d.max_concurrent_upstream : 200);
+        const cs = document.getElementById('app-chunk-size');
+        if (cs) cs.value = String(d.default_chunk_size != null ? d.default_chunk_size : 800);
+        const co = document.getElementById('app-chunk-overlap');
+        if (co) co.value = String(d.default_chunk_overlap != null ? d.default_chunk_overlap : 100);
+        const rle = document.getElementById('app-rate-limit-enabled');
+        if (rle) rle.checked = !!d.rate_limit_enabled;
+        const rlp = document.getElementById('app-rate-limit-per-minute');
+        if (rlp) rlp.value = String(d.rate_limit_per_minute != null ? d.rate_limit_per_minute : 250);
+        const prev = document.getElementById('app-brand-avatar-preview');
+        if (prev) {
+          if (d.avatar_url) {
+            prev.src = d.avatar_url + '?t=' + Date.now();
+            prev.hidden = false;
+          } else {
+            prev.removeAttribute('src');
+            prev.hidden = true;
+          }
+        }
+      }
+
+      async function loadSettings() {
+        showError('');
+        try {
+          const res = await fetch('/api/v1/app-settings', { credentials: 'include' });
+          if (res.status === 403) throw new Error('Admin access required');
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const d = await res.json();
+          fillForm(d);
+        } catch (e) {
+          showError(e.message || String(e));
+        }
+      }
+
+      async function saveSettings() {
+        showError('');
+        setSaveStatus('');
+        const btn = document.getElementById('app-settings-save');
+        const prev = btn ? btn.textContent : '';
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = 'Saving…';
+        }
+        const dn = document.getElementById('app-display-name');
+        const name = dn ? String(dn.value || '').trim() || 'GratiaMesh' : 'GratiaMesh';
+        const logSel = document.getElementById('app-log-level');
+        const logLevel = logSel && logSel.value === 'DEBUG' ? 'DEBUG' : 'INFO';
+        const mcu = document.getElementById('app-max-concurrent-upstream');
+        let maxUpstream = mcu ? parseInt(mcu.value, 10) : 200;
+        if (!Number.isFinite(maxUpstream)) maxUpstream = 200;
+        maxUpstream = Math.max(1, Math.min(maxUpstream, 10000));
+        const cs = document.getElementById('app-chunk-size');
+        let chunkSize = cs ? parseInt(cs.value, 10) : 800;
+        if (!Number.isFinite(chunkSize)) chunkSize = 800;
+        chunkSize = Math.max(64, Math.min(chunkSize, 32000));
+        const co = document.getElementById('app-chunk-overlap');
+        let chunkOverlap = co ? parseInt(co.value, 10) : 100;
+        if (!Number.isFinite(chunkOverlap)) chunkOverlap = 100;
+        chunkOverlap = Math.max(0, Math.min(chunkOverlap, 8000));
+        const rle = document.getElementById('app-rate-limit-enabled');
+        const rlp = document.getElementById('app-rate-limit-per-minute');
+        let ratePerMin = rlp ? parseInt(rlp.value, 10) : 250;
+        if (!Number.isFinite(ratePerMin)) ratePerMin = 250;
+        ratePerMin = Math.max(1, Math.min(ratePerMin, 100000));
+
+        try {
+          const res = await fetch('/api/v1/app-settings', {
+            method: 'PATCH',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              app_display_name: name.slice(0, 128),
+              application_log_level: logLevel,
+              max_concurrent_upstream: maxUpstream,
+              default_chunk_size: chunkSize,
+              default_chunk_overlap: chunkOverlap,
+              rate_limit_enabled: !!rle?.checked,
+              rate_limit_per_minute: ratePerMin,
+            }),
+          });
+          if (!res.ok) {
+            const j = await res.json().catch(() => ({}));
+            throw new Error(j.error || 'HTTP ' + res.status);
+          }
+          const d = await res.json();
+          fillForm(d);
+          if (window.gmApplyBranding) window.gmApplyBranding({ app_display_name: d.app_display_name, avatar_url: d.avatar_url });
+          setSaveStatus('Settings saved.');
+          setTimeout(() => setSaveStatus(''), 4000);
+        } catch (e) {
+          showError(e.message || String(e));
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = prev || 'Save';
+          }
+        }
+      }
+
+      async function uploadAvatar() {
+        showError('');
+        setAvatarStatus('');
+        const input = document.getElementById('app-brand-avatar-file');
+        const file = input && input.files && input.files[0];
+        if (!file) {
+          setAvatarStatus('Choose an image file first.', true);
+          return;
+        }
+        const fd = new FormData();
+        fd.append('file', file);
+        try {
+          const res = await fetch('/api/v1/app-settings/branding/avatar', {
+            method: 'POST',
+            credentials: 'include',
+            body: fd,
+          });
+          if (res.status === 413) throw new Error('File too large (max 2 MB)');
+          if (!res.ok) {
+            const j = await res.json().catch(() => ({}));
+            throw new Error(j.error || 'HTTP ' + res.status);
+          }
+          const d = await res.json();
+          fillForm(d);
+          if (window.gmApplyBranding) window.gmApplyBranding({ app_display_name: d.app_display_name, avatar_url: d.avatar_url });
+          setAvatarStatus('Avatar updated. Stored in database.');
+          if (input) input.value = '';
+        } catch (e) {
+          setAvatarStatus(e.message || String(e), true);
+        }
+      }
+
+      async function removeAvatar() {
+        showError('');
+        setAvatarStatus('');
+        try {
+          const res = await fetch('/api/v1/app-settings/branding/avatar', {
+            method: 'DELETE',
+            credentials: 'include',
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const d = await res.json();
+          fillForm(d);
+          if (window.gmApplyBranding) window.gmApplyBranding({ app_display_name: d.app_display_name, avatar_url: d.avatar_url });
+          setAvatarStatus('Avatar removed.');
+        } catch (e) {
+          setAvatarStatus(e.message || String(e), true);
+        }
+      }
+
+      async function loadVersion() {
+        try {
+          const res = await fetch('/api/v1/version');
+          const data = await res.json();
+          const el = document.getElementById('version');
+          if (el) el.textContent = data.version;
+        } catch (_e) {}
+      }
+
+      document.getElementById('app-settings-save')?.addEventListener('click', saveSettings);
+      document.getElementById('app-brand-avatar-upload')?.addEventListener('click', uploadAvatar);
+      document.getElementById('app-brand-avatar-remove')?.addEventListener('click', removeAvatar);
+
+      loadSettings();
+      loadVersion();
+    })();
   </script>
 </BaseLayout>

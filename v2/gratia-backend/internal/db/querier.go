@@ -11,6 +11,7 @@ import (
 )
 
 type Querier interface {
+	ClearBrandingAvatar(ctx context.Context) (GratiaAppSetting, error)
 	CountAgents(ctx context.Context) (int64, error)
 	CountAgentsByType(ctx context.Context) ([]CountAgentsByTypeRow, error)
 	CountAgentsUsingLLM(ctx context.Context, llmID uuid.NullUUID) (int64, error)
@@ -79,6 +80,7 @@ type Querier interface {
 	ListLLMs(ctx context.Context) ([]GratiaLlm, error)
 	ListUsers(ctx context.Context, arg ListUsersParams) ([]GratiaUser, error)
 	MarkFailedJobRetried(ctx context.Context, arg MarkFailedJobRetriedParams) error
+	SetBrandingAvatar(ctx context.Context, arg SetBrandingAvatarParams) (GratiaAppSetting, error)
 	SetLLMEnabled(ctx context.Context, arg SetLLMEnabledParams) (GratiaLlm, error)
 	UpdateAgent(ctx context.Context, arg UpdateAgentParams) (GratiaAgent, error)
 	UpdateAgentRunStatus(ctx context.Context, arg UpdateAgentRunStatusParams) (GratiaAgentRun, error)

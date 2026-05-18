@@ -56,6 +56,8 @@ CREATE TABLE gratia.app_settings (
     rate_limit_per_minute       INT NOT NULL DEFAULT 250,
     branding_name               TEXT DEFAULT 'GratiaMesh',
     branding_logo_url           TEXT,
+    branding_avatar_mime        TEXT,
+    branding_avatar_data        BYTEA,
     llm_provider_defaults       JSONB NOT NULL DEFAULT '{}',
     updated_at                  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
