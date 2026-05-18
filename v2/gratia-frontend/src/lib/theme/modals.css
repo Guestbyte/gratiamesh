@@ -1,0 +1,200 @@
+/* -------------------------------------------------------------------------- */
+/* Modal shell (componente ModalDialog + AppConfirm + settings `<dialog>`) */
+/* Borde siempre var(--border); sin mezclar con utilidades Tailwind border-*   */
+/* -------------------------------------------------------------------------- */
+
+dialog.gm-modal-dialog {
+  border: none;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+}
+
+dialog.gm-modal-dialog[open] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  width: var(--gm-modal-width);
+  max-width: var(--gm-modal-width);
+  min-width: 0;
+  box-sizing: border-box;
+  height: fit-content;
+  max-height: min(88vh, 100dvh - 2rem);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background-color: var(--surface);
+  color: var(--text);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.28);
+}
+
+html[data-theme="light"] dialog.gm-modal-dialog[open] {
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--gm-deep-ocean) 8%, transparent);
+}
+
+html[data-theme="dark"] dialog.gm-modal-dialog {
+  color-scheme: dark;
+}
+
+html[data-theme="light"] dialog.gm-modal-dialog {
+  color-scheme: light;
+}
+
+dialog.gm-modal-dialog::backdrop {
+  background: rgb(0 0 0 / 0.58);
+}
+
+dialog.gm-modal-dialog > .gm-modal-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: min(84vh, calc(100dvh - 3.5rem));
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.gm-modal-title {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+/* GM Modal (Modal.astro) — form layout inside body */
+.gm-modal__body form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.gm-modal__body form > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.gm-modal__body label,
+.gm-modal__body .form-label {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-muted);
+}
+
+.gm-modal__body .gm-form-actions,
+.gm-modal__body form > .flex.gap-2.justify-end {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  margin-top: 0.25rem;
+  border-top: 1px solid var(--border);
+}
+
+/* Legacy overlay modals (knowledge upload, datasources create) */
+.gm-overlay-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(3px);
+}
+
+.gm-overlay-modal--open {
+  display: flex;
+}
+
+.gm-overlay-modal__panel {
+  width: min(92vw, 32rem);
+  max-height: min(88vh, 100dvh - 2rem);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.22);
+}
+
+.gm-overlay-modal__panel .card-body {
+  padding: var(--ui-card-padding);
+}
+
+.gm-overlay-modal__panel h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+dialog.gm-modal-dialog[open] > div {
+  padding: var(--ui-card-padding);
+}
+
+dialog.gm-modal-dialog[open] .gm-modal-title {
+  margin: 0 0 0.5rem;
+  padding-bottom: 0;
+}
+
+dialog.gm-modal-dialog[open] #app-confirm-message {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+dialog.gm-modal-dialog[open] .gm-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.gm-modal-section {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--modal-section-bg);
+}
+
+/* Utilidades Tailwind con colores fijos: mapear al tema oscuro */
+html[data-theme="dark"] .bg-white {
+  background-color: var(--surface) !important;
+}
+
+html[data-theme="dark"] .bg-gm-ghost {
+  background-color: color-mix(in srgb, var(--surface) 82%, var(--bg)) !important;
+}
+
+html[data-theme="dark"] .bg-gm-ghost\/40 {
+  background-color: color-mix(in srgb, var(--surface) 55%, var(--bg) 45%) !important;
+}
+
+html[data-theme="dark"] .bg-gm-ghost\/95 {
+  background-color: color-mix(in srgb, var(--surface) 90%, var(--bg)) !important;
+}
+
+html[data-theme="dark"] .text-gm-ocean {
+  color: var(--text) !important;
+}
+
+html[data-theme="dark"] .text-gm-steel {
+  color: var(--text-muted) !important;
+}
+
+html[data-theme="dark"] .border-gm-border {
+  border-color: var(--border) !important;
+}
+
+html[data-theme="dark"] .divide-gm-border > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--border) !important;
+}

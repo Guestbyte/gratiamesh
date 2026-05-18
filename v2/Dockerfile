@@ -32,8 +32,8 @@ RUN go mod download
 
 COPY gratia-backend/ ./
 
-# Copy built frontend into web/dist for embed.FS
-COPY --from=frontend-builder /src/frontend/dist/ ./web/dist/
+# Copy built frontend into internal/static/web/dist for go:embed (see internal/static/embed.go)
+COPY --from=frontend-builder /src/frontend/dist/ ./internal/static/web/dist/
 
 RUN CGO_ENABLED=0 GOOS=linux go build \
     -ldflags='-w -s -extldflags "-static"' \

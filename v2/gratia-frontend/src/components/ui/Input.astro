@@ -1,0 +1,38 @@
+---
+interface Props {
+  id?: string;
+  name?: string;
+  type?: string;
+  class?: string;
+  placeholder?: string;
+  required?: boolean;
+  value?: string;
+  label?: string;
+}
+
+const {
+  id,
+  name,
+  type = 'text',
+  class: className = '',
+  placeholder,
+  required = false,
+  value,
+  label,
+} = Astro.props;
+---
+
+{label && (
+  <label class="form-label block mb-1 text-sm font-medium text-foreground" for={id}>
+    {label}
+  </label>
+)}
+<input
+  type={type}
+  id={id}
+  name={name}
+  class:list={['form-input w-full', className]}
+  placeholder={placeholder}
+  required={required}
+  value={value}
+/>

@@ -1,15 +1,19 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
-import Modal from '../components/ui/Modal.astro';
-import LoadingSpinner from '../components/ui/LoadingSpinner.astro';
+import BaseLayout from '@layouts/BaseLayout.astro';
+import Modal from '@components/ui/Modal.astro';
+import LoadingSpinner from '@components/ui/LoadingSpinner.astro';
+import PageHeader from '@components/ui/PageHeader.astro';
+import Button from '@components/ui/Button.astro';
+import ListToolbar from '@components/ui/ListToolbar.astro';
 export const prerender = true;
 ---
 
 <BaseLayout title="LLMs" activeNav="llms">
-  <div class="flex justify-between items-center mb-6">
-    <h2 class="text-2xl font-bold">Language Models</h2>
-    <button onclick="showCreateModal()" class="btn-primary">New LLM</button>
-  </div>
+  <PageHeader title="Language Models" description="LLM providers, Bifrost sync, and playground.">
+    <Button slot="actions" variant="primary" data-testid="llms-new" onclick="showCreateModal()">
+      New LLM
+    </Button>
+  </PageHeader>
 
   <div class="flex gap-1 mb-4 border-b border-[var(--border)]">
     <button onclick="switchTab('llms')" id="tab-llms" class="px-4 py-2 text-sm font-medium border-b-2 border-[var(--accent)] text-[var(--accent)]">GratiaMesh LLMs</button>
@@ -18,24 +22,42 @@ export const prerender = true;
   </div>
 
   <div id="panel-llms">
+    <ListToolbar
+      searchId="llms-search"
+      searchPlaceholder="Search name, provider or model…"
+      testId="llms-toolbar"
+      filters={[
+        { id: 'llms-provider', allLabel: 'All providers', options: [] },
+        {
+          id: 'llms-status',
+          allLabel: 'All statuses',
+          options: [
+            { value: 'enabled', label: 'Active' },
+            { value: 'disabled', label: 'Inactive' },
+          ],
+        },
+      ]}
+    />
     <div class="card">
       <div class="card-body p-0">
-        <div id="llms-loading" class="p-8 text-center">
+        <div id="llms-loading" class="p-5 text-center">
           <LoadingSpinner label="Loading LLMs..." />
         </div>
-        <table class="gm-table" id="llms-table" style="display:none;">
-          <thead>
-            <tr>
-              <th class="gm-table__th">Name</th>
-              <th class="gm-table__th">Provider</th>
-              <th class="gm-table__th">Model</th>
-              <th class="gm-table__th">Status</th>
-              <th class="gm-table__th" style="text-align:right">Actions</th>
-            </tr>
-          </thead>
-          <tbody id="llms-list"></tbody>
-        </table>
-        <div id="llms-empty" class="hidden p-8 text-center text-[var(--text-muted)]">
+        <div class="gm-table-wrap">
+          <table class="gm-table" id="llms-table" style="display:none;">
+            <thead>
+              <tr>
+                <th class="gm-table__th">Name</th>
+                <th class="gm-table__th">Provider</th>
+                <th class="gm-table__th">Model</th>
+                <th class="gm-table__th">Status</th>
+                <th class="gm-table__th text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="llms-list"></tbody>
+          </table>
+        </div>
+        <div id="llms-empty" class="hidden p-5 text-center text-[var(--text-muted)]">
           No LLMs configured. Create the first one.
         </div>
       </div>
@@ -49,18 +71,20 @@ export const prerender = true;
     </div>
     <div class="card mb-4">
       <div class="card-body p-0">
-        <table class="gm-table">
-          <thead>
-            <tr>
-              <th class="gm-table__th">Provider</th>
-              <th class="gm-table__th">Kind</th>
-              <th class="gm-table__th">Models / Keys</th>
-              <th class="gm-table__th">Status</th>
-              <th class="gm-table__th" style="text-align:right">Actions</th>
-            </tr>
-          </thead>
-          <tbody id="providers-list"></tbody>
-        </table>
+        <div class="gm-table-wrap">
+          <table class="gm-table">
+            <thead>
+              <tr>
+                <th class="gm-table__th">Provider</th>
+                <th class="gm-table__th">Kind</th>
+                <th class="gm-table__th">Models / Keys</th>
+                <th class="gm-table__th">Status</th>
+                <th class="gm-table__th text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="providers-list"></tbody>
+          </table>
+        </div>
       </div>
     </div>
     <div class="flex gap-2">
@@ -224,11 +248,32 @@ export const prerender = true;
       if (tab === 'playground') loadPlaygroundModels();
     }
 
-    async function loadLLMs() {
-      try {
-        const res = await fetch('/api/v1/llm', { credentials: 'include' });
-        if (!res.ok) return;
-        const items = await res.json();
+    let llmsCache = [];
+
+    function fillProviderFilter(items) {
+      const sel = document.getElementById('llms-provider');
+      if (!sel) return;
+      const current = sel.value;
+      const providers = [...new Set(items.map((l) => l.provider).filter(Boolean))].sort();
+      sel.innerHTML =
+        '<option value="">All providers</option>' +
+        providers.map((p) => `<option value="${p}">${p}</option>`).join('');
+      if (current && providers.includes(current)) sel.value = current;
+    }
+
+    function filterLLMs(list) {
+      const q = GMListFilters.readSearch('llms-search');
+      const provider = GMListFilters.readSelect('llms-provider');
+      const status = GMListFilters.readSelect('llms-status');
+      return list.filter((l) => {
+        if (provider && l.provider !== provider) return false;
+        if (status === 'enabled' && !l.enabled) return false;
+        if (status === 'disabled' && l.enabled) return false;
+        return GMListFilters.matchesFields(l, q, ['name', 'provider', 'model_name']);
+      });
+    }
+
+    function renderLLMs(items) {
         document.getElementById('llms-loading').style.display = 'none';
         const tbody = document.getElementById('llms-list');
         const empty = document.getElementById('llms-empty');
@@ -248,14 +293,29 @@ export const prerender = true;
             <td class="gm-table__td">
               <button onclick="toggleLLM('${l.id}', ${!l.enabled})" class="badge ${l.enabled ? 'badge-success' : 'badge-error'}">${l.enabled ? 'Active' : 'Inactive'}</button>
             </td>
-            <td class="gm-table__td" style="text-align:right">
+            <td class="gm-table__td text-right">
               <button onclick="editLLM('${l.id}')" class="btn-sm btn-ghost" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x270E;</button>
               <button onclick="promptDeleteLLM('${l.id}')" class="btn-sm btn-danger ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F5D1;</button>
             </td>
           </tr>
         `).join('');
+    }
+
+    async function loadLLMs() {
+      try {
+        const res = await fetch('/api/v1/llm', { credentials: 'include' });
+        if (!res.ok) return;
+        llmsCache = await res.json();
+        fillProviderFilter(llmsCache);
+        renderLLMs(filterLLMs(llmsCache));
       } catch (e) {}
     }
+
+    GMListFilters.wire({
+      searchId: 'llms-search',
+      filterIds: ['llms-provider', 'llms-status'],
+      onFilter: () => renderLLMs(filterLLMs(llmsCache)),
+    });
 
     function showCreateModal() {
       editingLLMId = null;
@@ -367,7 +427,7 @@ export const prerender = true;
               <td class="gm-table__td"><span class="badge badge-info">${p.kind || '-'}</span></td>
               <td class="gm-table__td text-xs text-[var(--text-muted)]">${(p.models || []).length} models &#x00B7; ${pk.length} keys</td>
               <td class="gm-table__td"><span class="badge ${p.enabled !== false ? 'badge-success' : 'badge-error'}">${p.enabled !== false ? 'Active' : 'Inactive'}</span></td>
-              <td class="gm-table__td" style="text-align:right">
+              <td class="gm-table__td text-right">
                 <button onclick="deleteProvider('${p.provider || p.name}')" class="btn-sm btn-danger" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F5D1;</button>
               </td>
             </tr>

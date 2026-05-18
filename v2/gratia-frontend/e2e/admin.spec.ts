@@ -5,7 +5,7 @@ test.use({ storageState: 'e2e/.auth/user.json' });
 test.describe('Admin pages', () => {
   test('DLQ page loads', async ({ page }) => {
     await page.goto('/admin/dlq');
-    await expect(page.locator('h2')).toContainText('Dead Letter Queue');
+    await expect(page.getByTestId('page-header')).toContainText('Dead Letter Queue');
     await expect(page.locator('#dlq-table, table')).toBeVisible();
   });
 

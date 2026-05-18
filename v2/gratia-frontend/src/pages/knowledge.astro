@@ -1,34 +1,45 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
+import BaseLayout from '@layouts/BaseLayout.astro';
+import PageHeader from '@components/ui/PageHeader.astro';
+import Button from '@components/ui/Button.astro';
+import ListToolbar from '@components/ui/ListToolbar.astro';
 export const prerender = true;
 ---
 
 <BaseLayout title="Knowledge" activeNav="knowledge">
-  <div class="flex justify-between items-center mb-6">
-    <h2 class="text-2xl font-bold">Knowledge</h2>
-    <button onclick="document.getElementById('uploadModal').style.display='block'" class="btn-primary">Upload Document</button>
-  </div>
+  <PageHeader title="Knowledge" description="Upload and manage knowledge documents.">
+    <Button slot="actions" variant="primary" data-testid="knowledge-upload" onclick="openOverlayModal('uploadModal')">
+      Upload Document
+    </Button>
+  </PageHeader>
 
-  <div class="flex gap-3 mb-4">
-    <input type="text" id="knowledge-search" placeholder="Search documents..." class="input-field flex-1 max-w-md text-sm" />
-    <select id="status-filter" class="input-field text-sm" onchange="loadKnowledge()">
-      <option value="">All</option>
-      <option value="ready">Ready</option>
-      <option value="extracting">Extracting</option>
-      <option value="error">Error</option>
-      <option value="pending">Pending</option>
-    </select>
-  </div>
+  <ListToolbar
+    searchId="knowledge-search"
+    searchPlaceholder="Search documents…"
+    testId="knowledge-toolbar"
+    filters={[
+      {
+        id: 'knowledge-status',
+        allLabel: 'All statuses',
+        options: [
+          { value: 'ready', label: 'Ready' },
+          { value: 'extracting', label: 'Extracting' },
+          { value: 'error', label: 'Error' },
+          { value: 'pending', label: 'Pending' },
+        ],
+      },
+    ]}
+  />
 
   <div id="knowledge-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
   <div id="knowledge-empty" class="hidden p-8 text-center text-[var(--text-muted)]">
     No documents. Upload the first one.
   </div>
 
-  <div id="uploadModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:50;align-items:center;justify-content:center;">
-    <div class="card max-w-lg w-full mx-4">
+  <div id="uploadModal" class="gm-overlay-modal" onclick="if (event.target === this) closeOverlayModal('uploadModal')">
+    <div class="gm-overlay-modal__panel">
       <div class="card-body">
-        <h3 class="text-lg font-bold mb-4">Upload Document</h3>
+        <h3>Upload Document</h3>
         <div id="dropzone" class="border-2 border-dashed border-[var(--border)] rounded-lg p-8 text-center mb-4 hover:border-[var(--accent)] transition-colors cursor-pointer">
           <div class="text-3xl mb-2">📄</div>
           <div class="text-sm text-[var(--text-muted)]">Drag files here or click to select</div>
@@ -49,8 +60,8 @@ export const prerender = true;
     </div>
   </div>
 
-  <div id="detailModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:50;align-items:center;justify-content:center;">
-    <div class="card max-w-2xl w-full mx-4" style="max-height:85vh;overflow:auto;">
+  <div id="detailModal" class="gm-overlay-modal" onclick="if (event.target === this) closeOverlayModal('detailModal')">
+    <div class="gm-overlay-modal__panel" style="width:min(92vw,42rem);">
       <div class="card-body">
         <div class="flex justify-between items-start mb-4">
           <h3 class="text-lg font-bold" id="detail-name">Document</h3>
@@ -80,13 +91,12 @@ export const prerender = true;
         const res = await fetch('/api/v1/knowledge', { credentials: 'include' });
         if (!res.ok) return;
         const items = await res.json();
-        const filter = document.getElementById('status-filter').value;
-        const search = document.getElementById('knowledge-search').value.toLowerCase();
+        const filter = GMListFilters.readSelect('knowledge-status');
+        const search = GMListFilters.readSearch('knowledge-search');
 
-        const filtered = items.filter(k => {
+        const filtered = items.filter((k) => {
           if (filter && k.status !== filter) return false;
-          if (search && !k.name.toLowerCase().includes(search)) return false;
-          return true;
+          return GMListFilters.matchesFields(k, search, ['name']);
         });
 
         const grid = document.getElementById('knowledge-grid');
@@ -136,12 +146,12 @@ export const prerender = true;
         document.getElementById('detail-status').className = `badge ${k.status === 'ready' ? 'badge-success' : k.status === 'error' ? 'badge-error' : 'badge-info'}`;
         document.getElementById('detail-size').textContent = formatSize(k.file_size?.Int64);
         document.getElementById('detail-text').textContent = k.extracted_text?.String || '(no text extracted)';
-        document.getElementById('detailModal').style.display = 'flex';
+        openOverlayModal('detailModal');
       } catch (e) {}
     }
 
     function closeDetailModal() {
-      document.getElementById('detailModal').style.display = 'none';
+      closeOverlayModal('detailModal');
       currentKnowledgeId = null;
     }
 
@@ -215,7 +225,7 @@ export const prerender = true;
     }
 
     function closeUploadModal() {
-      document.getElementById('uploadModal').style.display = 'none';
+      closeOverlayModal('uploadModal');
       document.getElementById('upload-progress').classList.add('hidden');
       document.getElementById('upload-preview').classList.add('hidden');
       document.getElementById('upload-btn').disabled = true;
@@ -223,7 +233,11 @@ export const prerender = true;
       fileInput.value = '';
     }
 
-    document.getElementById('knowledge-search').addEventListener('input', loadKnowledge);
+    GMListFilters.wire({
+      searchId: 'knowledge-search',
+      filterIds: ['knowledge-status'],
+      onFilter: loadKnowledge,
+    });
     loadKnowledge();
   </script>
 </BaseLayout>

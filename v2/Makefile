@@ -1,4 +1,4 @@
-.PHONY: help check-go dev dev-down dev-observability compose-config test test-v test-db test-llmgateway test-race lint build docker-build go-version go-update go-mod-tidy vet migrate-up migrate-down migrate-status sqlc-generate postgres-clean run-binary docs ps trivy-fs trivy-container trivy-security
+.PHONY: help check-go dev dev-down dev-observability compose-config test test-v test-db test-llmgateway test-race lint build docker-build docker-smoke go-version go-update go-mod-tidy vet migrate-up migrate-down migrate-status sqlc-generate postgres-clean run-binary docs ps trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-all verify-release
 .DEFAULT_GOAL := help
 
 # =============================================================================
@@ -10,7 +10,9 @@
 # Directory where THIS Makefile lives (always correct regardless of CWD)
 ROOT   := $(realpath $(dir $(lastword $(MAKEFILE_LIST))))
 BACK   := $(ROOT)/gratia-backend
+FRONT  := $(ROOT)/gratia-frontend
 BIN    := $(ROOT)/bin
+E2E_ARGS ?=
 
 # Trivy (Aqua Security): vuln/secret/misconfig — runs via Docker (no local install).
 # Override: make trivy-fs TRIVY_IMAGE=aquasec/trivy:0.61.0
@@ -58,6 +60,11 @@ help: check-go
 	@echo "Development:"
 	@echo "  make dev               Start full stack via Docker Compose"
 	@echo "  make dev-down          Stop all containers"
+	@echo "  make frontend-build    Build Astro static site"
+	@echo "  make frontend-embed    Build + sync dist to internal/static/web/dist (go:embed)"
+	@echo "  make test-e2e          Playwright E2E (stack + embed required)"
+	@echo "  make test-all          lint + Go tests + frontend-embed + E2E"
+	@echo "  make verify-release    test-all + build + docker-build + docker-smoke"
 	@echo "  make dev-observability Start with Jaeger (T17)"
 	@echo "  make ps                Show running containers"
 	@echo "  make compose-config    Validate docker-compose.yml"
@@ -111,11 +118,13 @@ help: check-go
 dev:
 	@echo "[dev] Starting GratiaMesh v2 from $(ROOT)..."
 	docker compose -f $(ROOT)/docker-compose.yml up -d --build
+	@$(MAKE) migrate-up-docker
 	@echo "[dev] Stack running:"
-	@echo "  API      : http://localhost:8080"
-	@echo "  Bifrost  : http://localhost:8082"
-	@echo "  Postgres : localhost:5432"
-	@echo "  Tika     : http://localhost:9998"
+	@echo "  API (embed) : http://localhost:8080"
+	@echo "  UI (HMR)    : http://localhost:4321"
+	@echo "  Bifrost     : http://localhost:8082"
+	@echo "  Postgres    : localhost:5432"
+	@echo "  Tika        : http://localhost:9998"
 
 dev-down:
 	@echo "[dev-down] Stopping stack..."
@@ -174,6 +183,12 @@ migrate-up:
 		postgres "postgres://gratia:gratia@localhost:5432/gratia?sslmode=disable\u0026search_path=gratia" \
 		up
 
+migrate-up-docker:
+	@echo "[migrate-up-docker] Ensuring 00002 schema (llms + agents.llm_id)..."
+	@docker compose -f $(ROOT)/docker-compose.yml exec -T gratia-db \
+		psql -U gratia -d gratia -v ON_ERROR_STOP=1 < $(BACK)/scripts/migrate-00002-idempotent.sql
+	@echo "[migrate-up-docker] OK"
+
 migrate-down:
 	@echo "[migrate-down] WARNING: Rolling back last migration may lose data!"
 	@read -p "Continue? [y/N] " confirm \u0026\u0026 [ "$${confirm}" = "y" ] || exit 1
@@ -205,7 +220,41 @@ postgres-clean:
 # BUILD \u0026 QUALITY
 # =============================================================================
 
-build:
+frontend-install:
+	cd $(FRONT) \u0026\u0026 npm install
+
+frontend-build:
+	@echo "[frontend-build] Building Astro..."
+	cd $(FRONT) \u0026\u0026 npm run build
+
+EMBED_DIST := $(BACK)/internal/static/web/dist
+
+frontend-sync:
+	@echo "[frontend-sync] Syncing dist → $(EMBED_DIST)/"
+	@mkdir -p $(EMBED_DIST)
+	rsync -a --delete $(FRONT)/dist/ $(EMBED_DIST)/
+
+frontend-embed: frontend-build frontend-sync
+	@touch $(BACK)/internal/static/embed.go
+	@echo "[frontend-embed] Triggering gratiamesh rebuild (go:embed picks up web/dist)..."
+	@docker compose -f $(ROOT)/docker-compose.yml exec -T gratiamesh touch internal/static/embed.go 2>/dev/null || true
+	@sleep 10
+
+test-e2e: frontend-embed
+	@echo "[test-e2e] Waiting for gratiamesh after embed rebuild..."
+	@sleep 3
+	cd $(FRONT) \u0026\u0026 npx playwright test $(E2E_ARGS)
+
+test-e2e-targeted:
+	$(MAKE) test-e2e E2E_ARGS="$(E2E_ARGS)"
+
+test-all: lint test frontend-embed test-e2e
+	@echo "[test-all] Backend + frontend E2E OK"
+
+verify-release: test-all build docker-build docker-smoke
+	@echo "[verify-release] Release path OK"
+
+build: frontend-embed
 	@echo "[build] Building gratia binary..."
 	@mkdir -p $(BIN)
 	cd $(BACK) \u0026\u0026 $(GO) build -o $(BIN)/gratia .
@@ -213,12 +262,18 @@ build:
 	@ls -lh $(BIN)/gratia
 
 docker-build:
-	@echo "[docker-build] Building Docker image..."
-	@echo "  Context : $(BACK)"
-	@echo "  Dockerfile : $(BACK)/Dockerfile"
-	docker build -f $(BACK)/Dockerfile -t gratiamesh:latest $(BACK)
+	@echo "[docker-build] Building production image (Astro + Go monolith)..."
+	docker build -f $(ROOT)/Dockerfile -t gratiamesh:latest $(ROOT)
 	@echo "[docker-build] Image gratiamesh:latest ready"
 	@docker images gratiamesh:latest --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
+
+docker-smoke:
+	@echo "[docker-smoke] HTTP checks against running stack..."
+	@curl -sf http://localhost:8080/health | grep -q . || (echo "FAIL: /health" \u0026\u0026 exit 1)
+	@curl -sf http://localhost:8080/api/v1/ready | grep -q . || (echo "FAIL: /ready" \u0026\u0026 exit 1)
+	@curl -sfL -o /dev/null -w "%{http_code}" http://localhost:8080/login/ | grep -qE '200|301' || (echo "FAIL: /login" && exit 1)
+	@curl -sf http://localhost:8080/ | grep -q GratiaMesh || (echo "FAIL: / dashboard HTML" \u0026\u0026 exit 1)
+	@echo "[docker-smoke] OK"
 
 lint: vet
 	@echo "[lint] Running staticcheck..."

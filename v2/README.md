@@ -20,6 +20,10 @@ cp .env.example .env
 make dev
 ```
 
+**URLs en desarrollo:**
+- API + UI embebida (producción-like): http://localhost:8080
+- UI con hot reload (Astro): http://localhost:4321
+
 **Servicios** (4 contenedores, 5 con `--profile observability`):
 - **GratiaMesh** (API + UI): http://localhost:8080
 - **Bifrost** (LLM gateway): http://localhost:8082
@@ -48,9 +52,12 @@ curl -X POST http://localhost:8080/api/v1/auth/login \
 
 | Documento | Descripción |
 |-----------|-------------|
+| `docs/OPEN_SOURCE_STRATEGY.md` | Modelo Open Core, matriz Core vs Enterprise, frontera OWL |
+| `LICENSE` | Apache-2.0 (GratiaMesh Core) |
+| `SECURITY.md` | Reporte responsable de vulnerabilidades |
 | `STATUS.md` | Estado actual del POC, features implementadas |
 | `ARCHITECTURE.md` | Decisiones técnicas, estructura, roadmap |
-| `PARITY_REPORT.md` | Comparativa SofIA vs GratiaMesh v2 |
+| `PARITY_REPORT.md` | Comparativa interna de madurez (referencia histórica) |
 | `docs/DEPLOY.md` | Guía de despliegue en producción |
 | `docs/OPERATIONS.md` | Monitoreo, troubleshooting, mantenimiento |
 | `docs/CONTRIBUTING.md` | Cómo añadir endpoints, workers, páginas UI |
@@ -75,8 +82,17 @@ La especificación se genera en tiempo de ejecución a partir del router Chi, si
 | `make test-db` | Tests de database (`internal/db`) |
 | `make test-llmgateway` | Tests de llmgateway (`internal/llmgateway`) |
 | `make lint` | `go vet` + `staticcheck` |
-| `make build` | Compila binario `bin/gratia` |
+| `make build` | Compila binario `bin/gratia` (incluye `frontend-embed`) |
+| `make frontend-embed` | Build Astro + sync a `internal/static/web/dist` + rebuild gratiamesh |
+| `make test-e2e` | Playwright contra :8080 (requiere `make dev` + embed) |
+| `make test-all` | lint + Go tests + E2E |
+| `make verify-release` | test-all + build + docker-build + docker-smoke |
 | `make compose-config` | Valida `docker-compose.yml` |
+
+### Desarrollo UI (Tailwind v4 + Astro)
+
+- **Hot reload**: http://localhost:4321 (`gratia-frontend` en compose; proxy API → gratiamesh)
+- **Embed / E2E**: http://localhost:8080 — tras cambios en `src/`, ejecutar `make frontend-embed` (sincroniza a `gratia-backend/internal/static/web/dist` y dispara rebuild de Air)
 
 ## Tests (estado actual)
 
@@ -137,7 +153,7 @@ gratia-backend/
 ├── migrations/              # Goose migrations (.sql)
 ├── queries/                 # sqlc input (NO operadores vectoriales)
 ├── internal/db/             # GENERADO por sqlc
-├── web/dist/               # Astro build output (embedded)
+├── internal/static/web/dist/  # Astro build output (go:embed)
 ├── sqlc.yaml               # Config sqlc
 ├── go.mod / go.sum         # Dependencias
 └── Makefile                # Comandos make

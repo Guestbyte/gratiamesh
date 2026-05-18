@@ -3,7 +3,7 @@
 > **Versión**: 1.0 (POC v2)
 > **Fecha**: 2026-05-12
 > **Estilo**: Corporate Ant Design (squared, dense, flat) + paleta Deep Mesh & Core Glow
-> **Framework**: Astro 5 static + vanilla JS (sin React, sin dependencias nuevas)
+> **Framework**: Astro 5 static + vanilla JS + Tailwind CSS v4 (sin React en cliente)
 
 ---
 

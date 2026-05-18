@@ -1,0 +1,110 @@
+---
+import Icon from '@components/ui/Icon.astro';
+
+interface Props {
+  activeNav?: string;
+}
+
+const { activeNav = '' } = Astro.props;
+
+const link = (id: string, href: string, icon: string, labelKey: string, label: string) => ({
+  id,
+  href,
+  icon,
+  labelKey,
+  label,
+  active: activeNav === id,
+});
+const mainLinks = [
+  link('dashboard', '/', 'layoutDashboard', 'common.dashboard', 'Dashboard'),
+  link('chat', '/chat', 'messageSquare', 'common.chat', 'Chat'),
+];
+const mgmtLinks = [
+  link('agents', '/agents', 'bot', 'common.agents', 'Agents'),
+  link('knowledge', '/knowledge', 'bookOpen', 'common.knowledge', 'Knowledge'),
+  link('datasources', '/datasources', 'database', 'common.datasources', 'Datasources'),
+];
+const configLinks = [
+  link('llms', '/llms', 'zap', 'common.llms', 'LLM Providers'),
+  link('users', '/users', 'users', 'common.users', 'Users'),
+  link('settings', '/settings', 'settings', 'common.settings', 'Settings'),
+  link('dlq', '/admin/dlq', 'shieldAlert', 'common.dlq', 'DLQ'),
+];
+const systemLinks = [
+  link('metrics', '/metrics', 'barChart', 'common.metrics', 'Metrics'),
+  link('docs', '/docs', 'fileCode', 'common.apiDocs', 'API Docs'),
+];
+---
+
+<aside class="gm-sidebar" id="sidebar" data-testid="app-sidebar">
+  <div class="gm-sidebar__brand">
+    <div class="gm-sidebar__brand-icon" aria-hidden="true">G</div>
+    <span class="gm-sidebar__brand-text">GratiaMesh</span>
+  </div>
+
+  <nav class="gm-sidebar__nav" aria-label="Main">
+    <div class="gm-sidebar__section">
+      {mainLinks.map((item) => (
+        <a
+          href={item.href}
+          class:list={['gm-sidebar__link', { 'gm-sidebar__link--active': item.active }]}
+          aria-current={item.active ? 'page' : undefined}
+          data-testid={`nav-${item.id}`}
+        >
+          <Icon name={item.icon} size={18} />
+          <span data-i18n={item.labelKey}>{item.label}</span>
+        </a>
+      ))}
+    </div>
+
+    <div class="gm-sidebar__section">
+      <div class="gm-sidebar__divider" data-i18n="common.management">Management</div>
+      {mgmtLinks.map((item) => (
+        <a
+          href={item.href}
+          class:list={['gm-sidebar__link', { 'gm-sidebar__link--active': item.active }]}
+          aria-current={item.active ? 'page' : undefined}
+          data-testid={`nav-${item.id}`}
+        >
+          <Icon name={item.icon} size={18} />
+          <span data-i18n={item.labelKey}>{item.label}</span>
+        </a>
+      ))}
+    </div>
+
+    <div class="gm-sidebar__section">
+      <div class="gm-sidebar__divider" data-i18n="common.configuration">Configuration</div>
+      {configLinks.map((item) => (
+        <a
+          href={item.href}
+          class:list={['gm-sidebar__link', { 'gm-sidebar__link--active': item.active }]}
+          aria-current={item.active ? 'page' : undefined}
+          data-testid={`nav-${item.id}`}
+          id={item.id === 'dlq' ? 'nav-dlq' : undefined}
+        >
+          <Icon name={item.icon} size={18} />
+          <span data-i18n={item.labelKey}>{item.label}</span>
+          {item.id === 'dlq' && (
+            <span class="gm-sidebar__badge" id="dlq-badge" style="display:none" data-testid="dlq-badge">0</span>
+          )}
+        </a>
+      ))}
+    </div>
+
+    <div class="gm-sidebar__section">
+      <div class="gm-sidebar__divider" data-i18n="common.system">System</div>
+      {systemLinks.map((item) => (
+        <a
+          href={item.href}
+          class:list={['gm-sidebar__link', { 'gm-sidebar__link--active': item.active }]}
+          aria-current={item.active ? 'page' : undefined}
+          data-testid={`nav-${item.id}`}
+        >
+          <Icon name={item.icon} size={18} />
+          <span data-i18n={item.labelKey}>{item.label}</span>
+        </a>
+      ))}
+    </div>
+  </nav>
+
+</aside>

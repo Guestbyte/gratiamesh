@@ -10,7 +10,7 @@ test.describe('Navigation', () => {
   test('sidebar navigates to all pages', async ({ page }) => {
     const pages = [
       { path: '/agents', title: 'Agents' },
-      { path: '/chat', title: 'Select an agent', selector: '#chat-agent-name' },
+      { path: '/chat', title: 'Chat' },
       { path: '/knowledge', title: 'Knowledge' },
       { path: '/datasources', title: 'Datasources' },
       { path: '/llms', title: 'Language Models' },
@@ -23,7 +23,7 @@ test.describe('Navigation', () => {
     for (const p of pages) {
       await page.click(`nav a[href="${p.path}"]`);
       await expect(page).toHaveURL(new RegExp(`http://localhost:8080${p.path}/?$`));
-      const sel = p.selector || 'h2';
+      const sel = p.selector || '[data-testid="page-header"]';
       await expect(page.locator(sel)).toContainText(p.title);
     }
   });
