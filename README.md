@@ -6,11 +6,20 @@
 
 **Web:** [gratiamesh.com](https://gratiamesh.com)
 
+> **Producto actual (v2):** el desarrollo activo y la estrategia Open Source están en **[`v2/`](v2/)** — monolito **Go** + **Bifrost** + **PostgreSQL** (`cd v2 && make dev`).  
+> El stack **Python** en la raíz (`backend/`, `frontend/`) está **deprecado** — ver [`legacy/README.md`](legacy/README.md).
+
 **Identidad visual:** paleta *Deep Mesh & Core Glow* — ver [`docs/brand-colors-gratia-mesh.md`](docs/brand-colors-gratia-mesh.md).
+
+| Recurso | Enlace |
+|---------|--------|
+| Quickstart v2 | [`v2/README.md`](v2/README.md) |
+| Open Source (Open Core) | [`v2/docs/OPEN_SOURCE_STRATEGY.md`](v2/docs/OPEN_SOURCE_STRATEGY.md) |
+| Licencia Core | [`v2/LICENSE`](v2/LICENSE) (Apache-2.0) |
 
 ---
 
-## Visión y propuesta de valor
+## Visión y propuesta de valor (v2)
 
 GratiaMesh concentra en un runtime coherente lo que en arquitecturas clásicas suele repartirse entre **backend, proxy de inferencia, hooks y paneles de administración**. El objetivo es ofrecer **paridad funcional** con plataformas enterprise de IA: mismos contratos y flujos donde importa al integrador, sin obligar a orquestar media docena de servicios el día uno.
 
