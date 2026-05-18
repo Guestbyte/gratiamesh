@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GratiaMesh v3 Architecture</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'JetBrains Mono', monospace; background: #020617; padding: 2rem; color: white; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .header-row { display: flex; align-items: center; gap: 1rem; margin-bottom: 2rem; }
+    .pulse-dot { width: 12px; height: 12px; background: #22d3ee; border-radius: 50%; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    .diagram-container { background: rgba(15, 23, 42, 0.5); border-radius: 1rem; border: 1px solid #1e293b; padding: 1.5rem; }
+    svg { width: 100%; min-width: 900px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header-row">
+      <div class="pulse-dot"></div>
+      <h1>GratiaMesh v3: Agente Orquestador</h1>
+    </div>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 500">
+        <defs>
+          <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#64748b" /></marker>
+        </defs>
+        <!-- Nodes -->
+        <rect x="50" y="200" width="120" height="60" rx="6" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="110" y="235" fill="white" font-size="12" text-anchor="middle">UI Front</text>
+
+        <rect x="250" y="200" width="150" height="60" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="325" y="235" fill="white" font-size="12" text-anchor="middle">API Gateway</text>
+
+        <rect x="500" y="200" width="150" height="60" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="575" y="235" fill="white" font-size="12" text-anchor="middle">Hermes Engine</text>
+
+        <rect x="750" y="50" width="150" height="60" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="825" y="85" fill="white" font-size="12" text-anchor="middle">MCP Servers</text>
+
+        <rect x="750" y="350" width="150" height="60" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="825" y="385" fill="white" font-size="12" text-anchor="middle">Sandboxes</text>
+
+        <!-- Arrows -->
+        <line x1="170" y1="230" x2="248" y2="230" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <line x1="400" y1="230" x2="498" y2="230" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <line x1="620" y1="200" x2="748" y2="115" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <line x1="620" y1="260" x2="748" y2="350" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>
