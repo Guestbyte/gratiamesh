@@ -53,11 +53,19 @@ func DashboardStats(w http.ResponseWriter, r *http.Request) {
 	if c, err := queries.CountFailedJobs(ctx, ""); err == nil {
 		stats.FailedJobs = c
 	}
-	since24h := timestamptzSince(24 * time.Hour)
-	if c, err := queries.CountUsageLogChatSince(ctx, since24h); err == nil {
+
+	hours := int64(24)
+	if settings, err := queries.GetAppSettings(ctx); err == nil {
+		hours = int64(settings.DashboardStatsHours)
+		if hours < 1 {
+			hours = 24
+		}
+	}
+	since := timestamptzSince(time.Duration(hours) * time.Hour)
+	if c, err := queries.CountUsageLogChatSince(ctx, since); err == nil {
 		stats.ChatRequests24h = c
 	}
-	if t, err := queries.SumUsageTokensChatSince(ctx, since24h); err == nil {
+	if t, err := queries.SumUsageTokensChatSince(ctx, since); err == nil {
 		stats.ChatTokens24h = t
 	}
 

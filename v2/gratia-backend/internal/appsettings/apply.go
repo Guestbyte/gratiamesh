@@ -17,6 +17,7 @@ type Patch struct {
 	DefaultChunkOverlap   *int32  `json:"default_chunk_overlap"`
 	RateLimitEnabled      *bool   `json:"rate_limit_enabled"`
 	RateLimitPerMinute    *int32  `json:"rate_limit_per_minute"`
+	DashboardStatsHours   *int32  `json:"dashboard_stats_hours"`
 }
 
 // Apply merges a Patch onto the current row and returns the sqlc params for
@@ -59,6 +60,11 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		ratePerMin = ClampInt32(*p.RateLimitPerMinute, RatePerMinuteMin, RatePerMinuteMax)
 	}
 
+	dashboardHours := row.DashboardStatsHours
+	if p.DashboardStatsHours != nil {
+		dashboardHours = ClampInt32(*p.DashboardStatsHours, DashboardStatsHoursMin, DashboardStatsHoursMax)
+	}
+
 	return db.UpdateAppSettingsParams{
 		CurrentEmbeddingModel: row.CurrentEmbeddingModel,
 		PendingEmbeddingModel: row.PendingEmbeddingModel,
@@ -74,5 +80,6 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		BrandingName:          brandingName,
 		BrandingLogoURL:       row.BrandingLogoURL,
 		LLMProviderDefaults:   row.LLMProviderDefaults,
+		DashboardStatsHours:   dashboardHours,
 	}
 }

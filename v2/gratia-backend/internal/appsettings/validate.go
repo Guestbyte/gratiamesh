@@ -28,6 +28,9 @@ const (
 
 	RatePerMinuteMin int32 = 1
 	RatePerMinuteMax int32 = 100000
+
+	DashboardStatsHoursMin int32 = 1
+	DashboardStatsHoursMax int32 = 720
 )
 
 // NormalizeAppName trims whitespace, falls back to DefaultAppName when empty

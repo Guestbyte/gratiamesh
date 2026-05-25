@@ -22,6 +22,7 @@ type AppSettingsResponse struct {
 	DefaultChunkOverlap   int32  `json:"default_chunk_overlap"`
 	RateLimitEnabled      bool   `json:"rate_limit_enabled"`
 	RateLimitPerMinute    int32  `json:"rate_limit_per_minute"`
+	DashboardStatsHours   int32  `json:"dashboard_stats_hours"`
 	AvatarURL             string `json:"avatar_url,omitempty"`
 	AvatarStorage         string `json:"avatar_storage,omitempty"`
 }
@@ -39,6 +40,7 @@ func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
 		DefaultChunkOverlap:   row.DefaultChunkOverlap,
 		RateLimitEnabled:      row.RateLimitEnabled,
 		RateLimitPerMinute:    row.RateLimitPerMinute,
+		DashboardStatsHours:   row.DashboardStatsHours,
 	}
 	if hasBrandingAvatar(row) {
 		resp.AvatarURL = publicBrandingAvatarPath

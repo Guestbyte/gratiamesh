@@ -14,7 +14,7 @@ import (
 
 const countUsageLogChatSince = `-- name: CountUsageLogChatSince :one
 SELECT COUNT(*)::bigint FROM gratia.usage_log
-WHERE operation = 'chat' AND source = 'raw' AND created_at >= $1
+WHERE operation = 'chat' AND created_at >= $1
 `
 
 func (q *Queries) CountUsageLogChatSince(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error) {
@@ -218,7 +218,7 @@ func (q *Queries) ListUsageLogByLLM(ctx context.Context, arg ListUsageLogByLLMPa
 
 const sumUsageTokensChatSince = `-- name: SumUsageTokensChatSince :one
 SELECT COALESCE(SUM(tokens_in + tokens_out), 0)::bigint FROM gratia.usage_log
-WHERE operation = 'chat' AND source = 'raw' AND created_at >= $1
+WHERE operation = 'chat' AND created_at >= $1
 `
 
 func (q *Queries) SumUsageTokensChatSince(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error) {
