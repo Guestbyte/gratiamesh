@@ -3,19 +3,15 @@ package handlers
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"net/http"
 
-	"gratia/internal/agents"
+	"gratia/internal/agentrun"
 	"gratia/internal/agents/memory"
 	"gratia/internal/auth"
+	"gratia/internal/chatmedia"
 	"gratia/internal/db"
-	"gratia/internal/embedding"
 	"gratia/internal/httpx"
-	"gratia/internal/llmgateway"
-	"gratia/internal/repository/vectorrepo"
-	"gratia/internal/retrieval"
-	"gratia/internal/tools"
 
 	"github.com/cloudwego/eino/schema"
 	"github.com/go-chi/chi/v5"
@@ -36,9 +32,12 @@ type AgentRunResponse struct {
 	CalledAgent    string            `json:"called_agent,omitempty"`
 }
 
+// RunAgent handles POST /api/v1/agents/{id}/run. It is pure transport:
+// parse the request, prepare the session and user message, then delegate
+// to agentrun.Run. Streaming uses a single SSE frame because the underlying
+// supervisor returns a complete message (not token-by-token).
 func RunAgent(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	agentID, err := uuid.Parse(idStr)
+	agentID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
@@ -58,162 +57,97 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "agent not found")
 		return
 	}
-
 	if !agent.Enabled {
 		httpx.WriteError(w, http.StatusForbidden, "agent disabled")
 		return
 	}
 
-	var sessionID uuid.UUID
-	if req.SessionID != "" {
-		sessionID, err = uuid.Parse(req.SessionID)
-		if err != nil {
-			httpx.WriteError(w, http.StatusBadRequest, "invalid session_id")
-			return
+	sessionID, err := resolveAgentSession(ctx, queries, req.SessionID, agentID)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	store := memory.NewPostgresMessageStore(queries)
+	_ = store.Append(ctx, sessionID, &schema.Message{
+		Role:    schema.User,
+		Content: req.Message,
+	})
+	if ids := chatmedia.ParseAttachmentIDs(req.AttachmentIDs); len(ids) > 0 {
+		if mid := chatmedia.LastMessageIDForSession(ctx, queries, sessionID, "user"); mid != uuid.Nil {
+			chatmedia.LinkAttachmentsToMessage(ctx, queries, sessionID, mid, ids)
 		}
+	}
+
+	result, err := agentrun.Run(ctx, queries, agent, agentrun.Options{
+		SessionID: sessionID,
+		Store:     store,
+	})
+	if err != nil {
+		writeRunnerError(w, err)
+		return
+	}
+
+	if req.Stream && result.ChatModel != nil {
+		writeAgentStream(w, store, sessionID, result)
+		return
+	}
+
+	if result.Message != nil {
+		_ = store.Append(ctx, sessionID, result.Message)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(AgentRunResponse{
+		AgentIndicator: result.AgentIndicator,
+		Response:       result.Message.Content,
+		ToolCalls:      result.ToolCalls,
+		CalledAgent:    result.CalledAgent,
+	})
+}
+
+// resolveAgentSession parses an incoming session_id or mints a new one
+// and creates the chat_sessions row if needed. Decoupled from RunAgent
+// to keep the handler body linear.
+func resolveAgentSession(ctx context.Context, queries *db.Queries, raw string, agentID uuid.UUID) (uuid.UUID, error) {
+	var sessionID uuid.UUID
+	if raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			return uuid.Nil, errInvalidSessionID
+		}
+		sessionID = id
 	} else {
 		sessionID = uuid.New()
 	}
 
-	userIDStr, _ := auth.CurrentUserID(ctx)
-	var userID uuid.UUID
-	if userIDStr != "" {
-		userID, _ = uuid.Parse(userIDStr)
-	}
-
-	_, err = queries.GetChatSessionByID(ctx, sessionID)
-	if err != nil {
+	if _, err := queries.GetChatSessionByID(ctx, sessionID); err != nil {
+		userIDStr, _ := auth.CurrentUserID(ctx)
+		var userID uuid.UUID
+		if userIDStr != "" {
+			userID, _ = uuid.Parse(userIDStr)
+		}
 		_, _ = queries.CreateChatSession(ctx, db.CreateChatSessionParams{
 			UserID:   userID,
 			AgentID:  uuid.NullUUID{UUID: agentID, Valid: true},
 			Metadata: []byte("{}"),
 		})
 	}
-
-	store := memory.NewPostgresMessageStore(queries)
-
-	_ = store.Append(ctx, sessionID, &schema.Message{
-		Role:    schema.User,
-		Content: req.Message,
-	})
-	if ids := parseAttachmentIDs(req.AttachmentIDs); len(ids) > 0 {
-		if mid := lastMessageIDForSession(ctx, queries, sessionID, "user"); mid != uuid.Nil {
-			linkAttachmentsToMessage(ctx, queries, sessionID, mid, ids)
-		}
-	}
-
-	chatModel := agentChatModel(ctx, queries, agent)
-
-	var retriever *retrieval.EinoHybridRetriever
-	if len(agent.KnowledgeIds) > 0 {
-		vecRepo := vectorrepo.NewVectorRepo(db.Pool)
-		spec, specErr := embedding.ResolveForAgentKnowledge(ctx, queries, agent.KnowledgeIds)
-		if specErr != nil {
-			httpx.WriteErrorFromErr(w, http.StatusBadRequest, specErr)
-			return
-		}
-		emb := embedding.NewEmbedderFromGateway(spec.BifrostModel)
-		embeddingModel := spec.StorageKey
-		if emb == nil {
-			httpx.WriteError(w, http.StatusServiceUnavailable, "embedding service unavailable; check Bifrost/LiteLLM for RAG")
-			return
-		}
-		retriever, err = retrieval.NewEinoHybridRetriever(vecRepo, emb, embeddingModel, agent.KnowledgeIds)
-		if err != nil {
-			httpx.WriteInternalError(w, "handlers/agent_run", err)
-			return
-		}
-	}
-
-	toolList := []agents.Tool{}
-	if retriever != nil {
-		toolList = append(toolList, tools.DefaultSearchTool(queries, retriever))
-	}
-
-	subAgents := make(map[string]*agents.SubAgent)
-	agentList, _ := queries.ListAgents(ctx, db.ListAgentsParams{Limit: 100, Offset: 0})
-	for _, otherAgent := range agentList {
-		if otherAgent.ID == agentID || !otherAgent.Enabled {
-			continue
-		}
-		indicator := otherAgent.Indicator
-		oa := otherAgent
-		subAgents[indicator] = &agents.SubAgent{
-			Indicator: indicator,
-			Prompt:    oa.SystemPrompt.String,
-			Run: func(ctx context.Context, msgs []*schema.Message) (*schema.Message, error) {
-				m := agentChatModel(ctx, queries, oa)
-				if m == nil {
-					return &schema.Message{Role: schema.Assistant, Content: fmt.Sprintf("[Sub-agent %s: no llm configured]", indicator)}, nil
-				}
-				resp, err := m.Generate(ctx, msgs)
-				if err != nil {
-					return nil, err
-				}
-				return resp, nil
-			},
-		}
-		toolList = append(toolList, tools.DefaultCallAgentTool(indicator, subAgents[indicator].Run))
-	}
-
-	var modelWithTools *llmgateway.BifrostChatModel
-	if chatModel != nil && len(toolList) > 0 {
-		toolInfos := make([]*schema.ToolInfo, 0, len(toolList))
-		for _, t := range toolList {
-			toolInfos = append(toolInfos, &schema.ToolInfo{
-				Name: t.Name,
-				Desc: t.Description,
-			})
-		}
-		m, err := chatModel.WithTools(toolInfos)
-		if err == nil {
-			modelWithTools = m.(*llmgateway.BifrostChatModel)
-		}
-	}
-	if modelWithTools == nil {
-		modelWithTools = chatModel
-	}
-
-	supervisor := agents.NewSupervisorGraph(agents.SupervisorConfig{
-		AgentID:      agentID,
-		SystemPrompt: agent.SystemPrompt.String,
-		Tools:        toolList,
-		SubAgents:    subAgents,
-		MessageStore: store,
-		Retriever:    retriever,
-		ChatModel:    modelWithTools,
-	})
-
-	if req.Stream && modelWithTools != nil {
-		handleAgentStream(ctx, w, supervisor, sessionID, req.Message, store)
-		return
-	}
-
-	output, err := supervisor.Invoke(ctx, agents.SupervisorInput{
-		SessionID: sessionID,
-		UserQuery: "",
-	})
-	if err != nil {
-		httpx.WriteInternalError(w, "handlers/agent_run", err)
-		return
-	}
-
-	if output.Message != nil {
-		_ = store.Append(ctx, sessionID, output.Message)
-	}
-
-	resp := AgentRunResponse{
-		AgentIndicator: agent.Indicator,
-		Response:       output.Message.Content,
-		ToolCalls:      output.ToolCalls,
-		CalledAgent:    output.CalledAgent,
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(resp)
+	return sessionID, nil
 }
 
-func handleAgentStream(ctx context.Context, w http.ResponseWriter, supervisor *agents.SupervisorGraph, sessionID uuid.UUID, query string, store *memory.PostgresMessageStore) {
+var errInvalidSessionID = errors.New("invalid session_id")
+
+func writeRunnerError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, agentrun.ErrEmbedderUnavailable):
+		httpx.WriteError(w, http.StatusServiceUnavailable, "embedding service unavailable; check Bifrost/LiteLLM for RAG")
+	default:
+		httpx.WriteInternalError(w, "handlers/agent_run", err)
+	}
+}
+
+func writeAgentStream(w http.ResponseWriter, store *memory.PostgresMessageStore, sessionID uuid.UUID, result agentrun.Result) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
@@ -224,19 +158,11 @@ func handleAgentStream(ctx context.Context, w http.ResponseWriter, supervisor *a
 		return
 	}
 
-	output, err := supervisor.Invoke(ctx, agents.SupervisorInput{
-		SessionID: sessionID,
-		UserQuery: "",
-	})
-	if err != nil {
-		_, _ = w.Write([]byte("data: " + err.Error() + "\n\n"))
-		flusher.Flush()
-		return
-	}
-
-	if output.Message != nil {
-		_ = store.Append(ctx, sessionID, output.Message)
-		_, _ = w.Write([]byte("data: " + jsonEscape(output.Message.Content) + "\n\n"))
+	if result.Message != nil {
+		// Use a fresh context: the runner has completed and we don't
+		// want a client disconnect to cancel the trailing DB Append.
+		_ = store.Append(context.Background(), sessionID, result.Message)
+		_, _ = w.Write([]byte("data: " + jsonEscape(result.Message.Content) + "\n\n"))
 		flusher.Flush()
 	}
 
@@ -247,21 +173,4 @@ func handleAgentStream(ctx context.Context, w http.ResponseWriter, supervisor *a
 func jsonEscape(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
-}
-
-func agentChatModel(ctx context.Context, queries *db.Queries, agent db.GratiaAgent) *llmgateway.BifrostChatModel {
-	if !agent.LLMID.Valid {
-		return nil
-	}
-	llm, err := queries.GetLLMByID(ctx, agent.LLMID.UUID)
-	if err != nil || !llm.Enabled {
-		return nil
-	}
-	gateway := llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase())
-	mid := llmgateway.BifrostModelID(llm.Provider, llmgateway.EffectiveModelName(llm.ModelName, llm.Name))
-	if mid == "" {
-		return nil
-	}
-	return llmgateway.NewBifrostChatModel(gateway, mid).
-		WithTemperature(llmgateway.EffectiveTemperature(agent.Temperature, llm.Temperature))
 }

@@ -4,97 +4,16 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"gratia/internal/auth"
+	"gratia/internal/chatmedia"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
-type ListSessionsResponse struct {
-	Sessions []db.GratiaChatSession `json:"sessions"`
-}
-
-func ListChatSessions(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	queries := db.New(db.Pool)
-
-	userIDStr, err := auth.CurrentUserID(ctx)
-	if err != nil {
-		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized")
-		return
-	}
-
-	userID, err := uuid.Parse(userIDStr)
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid user")
-		return
-	}
-
-	sessions, err := queries.ListChatSessions(ctx, db.ListChatSessionsParams{
-		UserID: userID,
-		Limit:  100,
-		Offset: 0,
-	})
-	if err != nil {
-		httpx.WriteInternalError(w, "handlers/chat_extended", err)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(ListSessionsResponse{Sessions: sessions})
-}
-
-func DeleteChatSession(w http.ResponseWriter, r *http.Request) {
-	sessionID, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
-		return
-	}
-
-	ctx := r.Context()
-	queries := db.New(db.Pool)
-
-	if err := queries.DeleteChatSession(ctx, sessionID); err != nil {
-		httpx.WriteInternalError(w, "handlers/chat_extended", err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
-}
-
-type PatchSessionRequest struct {
-	Title string `json:"title"`
-}
-
-func PatchChatSession(w http.ResponseWriter, r *http.Request) {
-	sessionID, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
-		return
-	}
-
-	var req PatchSessionRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
-		return
-	}
-
-	ctx := r.Context()
-	queries := db.New(db.Pool)
-
-	if err := queries.UpdateChatSessionTitle(ctx, db.UpdateChatSessionTitleParams{
-		ID:    sessionID,
-		Title: pgtype.Text{String: req.Title, Valid: req.Title != ""},
-	}); err != nil {
-		httpx.WriteInternalError(w, "handlers/chat_extended", err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
-}
+// Chat message handlers (list + post). Lives separate from chat_sessions.go
+// so the file stays under the LOC cap and each entity owns one file.
 
 type chatMessageView struct {
 	ID          uuid.UUID           `json:"id"`
@@ -110,6 +29,9 @@ type ListMessagesResponse struct {
 	Messages []chatMessageView `json:"messages"`
 }
 
+// ListChatMessages returns the message history for a session. The 1000-row
+// cap matches the SPA's lazy-load window; older messages can be reached
+// with the dedicated cursor endpoint (not implemented here).
 func ListChatMessages(w http.ResponseWriter, r *http.Request) {
 	sessionID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
@@ -126,7 +48,7 @@ func ListChatMessages(w http.ResponseWriter, r *http.Request) {
 		Offset:    0,
 	})
 	if err != nil {
-		httpx.WriteInternalError(w, "handlers/chat_extended", err)
+		httpx.WriteInternalError(w, "handlers/chat_messages", err)
 		return
 	}
 
@@ -138,7 +60,7 @@ func ListChatMessages(w http.ResponseWriter, r *http.Request) {
 			Ord:         m.Ord,
 			Role:        m.Role,
 			Content:     m.Content,
-			Attachments: attachmentSummaryForMessage(ctx, queries, m.ID),
+			Attachments: chatmedia.AttachmentSummaryForMessage(ctx, queries, m.ID),
 		})
 	}
 
@@ -154,6 +76,9 @@ type PostMessageResponse struct {
 	MessageID uuid.UUID `json:"message_id"`
 }
 
+// PostChatMessage appends a "user" message to an existing session without
+// triggering an LLM call. Used by the SPA to persist a draft before the
+// streaming endpoint kicks in.
 func PostChatMessage(w http.ResponseWriter, r *http.Request) {
 	sessionID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
@@ -178,30 +103,18 @@ func PostChatMessage(w http.ResponseWriter, r *http.Request) {
 
 	lastOrd, err := queries.GetLastOrdForSession(ctx, sessionID)
 	if err != nil {
-		httpx.WriteInternalError(w, "handlers/chat_extended", err)
+		httpx.WriteInternalError(w, "handlers/chat_messages", err)
 		return
-	}
-
-	var nextOrd int32
-	switch v := lastOrd.(type) {
-	case int32:
-		nextOrd = v + 1
-	case int64:
-		nextOrd = int32(v) + 1
-	case int:
-		nextOrd = int32(v) + 1
-	default:
-		nextOrd = 1
 	}
 
 	_, err = queries.InsertChatMessage(ctx, db.InsertChatMessageParams{
 		SessionID: sessionID,
-		Ord:       nextOrd,
+		Ord:       ordNext(lastOrd),
 		Role:      "user",
 		Content:   req.Content,
 	})
 	if err != nil {
-		httpx.WriteInternalError(w, "handlers/chat_extended", err)
+		httpx.WriteInternalError(w, "handlers/chat_messages", err)
 		return
 	}
 

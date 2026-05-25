@@ -1,14 +1,13 @@
 package handlers
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
 	"path/filepath"
-	"strings"
 
 	"gratia/internal/auth"
+	"gratia/internal/chatmedia"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
 	"gratia/internal/storage"
@@ -29,6 +28,8 @@ type chatAttachmentResponse struct {
 }
 
 // UploadChatAttachment stores a file in object storage for a chat session.
+// Pure transport: parses multipart, enforces size/session ownership, then
+// delegates the actual persistence to the storage and DB layers.
 func UploadChatAttachment(w http.ResponseWriter, r *http.Request) {
 	if !storage.Default().Enabled() {
 		httpx.WriteError(w, http.StatusServiceUnavailable, "object storage not configured")
@@ -122,11 +123,12 @@ func UploadChatAttachment(w http.ResponseWriter, r *http.Request) {
 		FileName:    row.FileName,
 		ContentType: row.ContentType,
 		FileSize:    row.FileSize,
-		DownloadURL: "/api/v1/chat/attachments/" + row.ID.String(),
+		DownloadURL: chatmedia.DownloadURLPrefix + row.ID.String(),
 	})
 }
 
-// GetChatAttachment streams an attachment from object storage.
+// GetChatAttachment streams an attachment from object storage with an
+// inline Content-Disposition so browsers render images/PDFs in place.
 func GetChatAttachment(w http.ResponseWriter, r *http.Request) {
 	attID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
@@ -157,7 +159,7 @@ func GetChatAttachment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data, ct, err := loadObjectOrDB(ctx, att.StorageKey, "", nil)
+	data, ct, err := chatmedia.LoadObjectOrDB(ctx, att.StorageKey, "", nil)
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -168,78 +170,4 @@ func GetChatAttachment(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", ct)
 	w.Header().Set("Content-Disposition", "inline; filename=\""+filepath.Base(att.FileName)+"\"")
 	_, _ = w.Write(data)
-}
-
-func loadObjectOrDB(ctx context.Context, storageKey string, fallbackMIME string, dbBytes []byte) ([]byte, string, error) {
-	if storageKey != "" && storage.Default().Enabled() {
-		return storage.Default().Get(ctx, storageKey)
-	}
-	if len(dbBytes) > 0 {
-		return dbBytes, fallbackMIME, nil
-	}
-	return nil, "", storage.ErrDisabled
-}
-
-func linkAttachmentsToMessage(ctx context.Context, queries *db.Queries, sessionID, messageID uuid.UUID, attachmentIDs []uuid.UUID) {
-	for _, aid := range attachmentIDs {
-		if _, err := queries.GetChatAttachmentForSession(ctx, db.GetChatAttachmentForSessionParams{
-			ID:        aid,
-			SessionID: sessionID,
-		}); err != nil {
-			continue
-		}
-		_ = queries.LinkChatAttachmentToMessage(ctx, db.LinkChatAttachmentToMessageParams{
-			ID:        aid,
-			MessageID: uuid.NullUUID{UUID: messageID, Valid: true},
-		})
-	}
-}
-
-func attachmentSummaryForMessage(ctx context.Context, queries *db.Queries, messageID uuid.UUID) []map[string]string {
-	rows, err := queries.ListChatAttachmentsByMessage(ctx, uuid.NullUUID{UUID: messageID, Valid: true})
-	if err != nil {
-		return nil
-	}
-	out := make([]map[string]string, 0, len(rows))
-	for _, a := range rows {
-		out = append(out, map[string]string{
-			"id":           a.ID.String(),
-			"file_name":    a.FileName,
-			"content_type": a.ContentType,
-			"download_url": "/api/v1/chat/attachments/" + a.ID.String(),
-		})
-	}
-	return out
-}
-
-func lastMessageIDForSession(ctx context.Context, queries *db.Queries, sessionID uuid.UUID, role string) uuid.UUID {
-	msgs, err := queries.ListChatMessages(ctx, db.ListChatMessagesParams{
-		SessionID: sessionID,
-		Limit:     1000,
-		Offset:    0,
-	})
-	if err != nil {
-		return uuid.Nil
-	}
-	for i := len(msgs) - 1; i >= 0; i-- {
-		if msgs[i].Role == role {
-			return msgs[i].ID
-		}
-	}
-	return uuid.Nil
-}
-
-func parseAttachmentIDs(raw []string) []uuid.UUID {
-	var ids []uuid.UUID
-	for _, s := range raw {
-		s = strings.TrimSpace(s)
-		if s == "" {
-			continue
-		}
-		id, err := uuid.Parse(s)
-		if err == nil {
-			ids = append(ids, id)
-		}
-	}
-	return ids
 }

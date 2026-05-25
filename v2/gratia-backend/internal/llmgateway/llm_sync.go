@@ -10,10 +10,18 @@ import (
 
 	"gratia/internal/db"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+// llm_sync.go owns the gratia.llms ↔ Bifrost reconciliation flow.
+// The supporting key-management helpers live in bifrost_keys.go and
+// the CRUD-trigger wrapper lives in syncer.go.
+
+// providerSpecFromLLM derives the ProviderSpec Bifrost expects on
+// EnsureProvider from a gratia.llms row. Fields:
+//   - base_url       lifted from BaseURL (or the "base_url" key in Extra).
+//   - everything else copied verbatim from Extra, except the internal
+//     "sofia" envelope key which we never forward upstream.
 func providerSpecFromLLM(llm db.GratiaLLM) ProviderSpec {
 	network := map[string]interface{}{}
 	if llm.BaseURL.Valid && strings.TrimSpace(llm.BaseURL.String) != "" {
@@ -23,15 +31,16 @@ func providerSpecFromLLM(llm db.GratiaLLM) ProviderSpec {
 		var extra map[string]interface{}
 		if err := json.Unmarshal(llm.Extra, &extra); err == nil {
 			for k, v := range extra {
-				if k == "base_url" || k == "sofia" {
-					if k == "base_url" {
-						if s, ok := v.(string); ok && s != "" {
-							network["base_url"] = strings.TrimRight(s, "/")
-						}
+				switch k {
+				case "base_url":
+					if s, ok := v.(string); ok && s != "" {
+						network["base_url"] = strings.TrimRight(s, "/")
 					}
-					continue
+				case "sofia":
+					// internal metadata; never forward
+				default:
+					network[k] = v
 				}
-				network[k] = v
 			}
 		}
 	}
@@ -42,66 +51,14 @@ func providerSpecFromLLM(llm db.GratiaLLM) ProviderSpec {
 	return spec
 }
 
-// bifrostKeyName is the globally-unique Bifrost key name (distinct from gratia.llms.name).
-func bifrostKeyName(llm db.GratiaLLM) string {
-	return llm.ID.String()
-}
-
-func (c *BifrostClient) deleteProviderKey(ctx context.Context, provider, keyID string) {
-	resp, err := c.doRequest(ctx, http.MethodDelete, "/api/providers/"+provider+"/keys/"+keyID, nil)
-	if err != nil {
-		return
-	}
-	resp.Body.Close()
-}
-
-// cleanupBifrostKeysBeforeSync removes stale keys (same id or legacy display-name orphans).
-func (c *BifrostClient) cleanupBifrostKeysBeforeSync(ctx context.Context, llm db.GratiaLLM) {
-	keyID := llm.ID.String()
-	displayName := strings.TrimSpace(llm.Name)
-	for _, provider := range BifrostProviderCleanupNames(llm.Provider) {
-		c.deleteProviderKey(ctx, provider, keyID)
-		if displayName != "" && displayName != keyID {
-			c.deleteProviderKeysByDisplayName(ctx, provider, displayName, keyID)
-		}
-	}
-}
-
-func (c *BifrostClient) deleteProviderKeysByDisplayName(ctx context.Context, provider, displayName, keepKeyID string) {
-	resp, err := c.doRequest(ctx, http.MethodGet, "/api/providers/"+provider+"/keys", nil)
-	if err != nil {
-		return
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return
-	}
-	var payload struct {
-		Keys []struct {
-			Name  string `json:"name"`
-			KeyID string `json:"key_id"`
-			ID    string `json:"id"`
-		} `json:"keys"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
-		return
-	}
-	for _, k := range payload.Keys {
-		if k.Name != displayName {
-			continue
-		}
-		id := k.KeyID
-		if id == "" {
-			id = k.ID
-		}
-		if id == "" || id == keepKeyID {
-			continue
-		}
-		c.deleteProviderKey(ctx, provider, id)
-	}
-}
-
-// SyncLLM pushes provider + API key to Bifrost for a gratia.llms row.
+// SyncLLM pushes provider + API key to Bifrost for one gratia.llms row.
+// The flow is:
+//  1. Validate the row has the minimum required fields.
+//  2. EnsureProvider (idempotent).
+//  3. Clean up stale keys (id-collision + display-name orphans).
+//  4. PUT the new key; fall back to POST when Bifrost replies 404 because
+//     PUT-with-create is not supported on older Bifrost versions.
+//  5. Record the sync state row so the admin UI can show /api/bifrost/status.
 func (c *BifrostClient) SyncLLM(ctx context.Context, q *db.Queries, llm db.GratiaLLM) error {
 	provider := BifrostProviderName(llm.Provider)
 	if provider == "" {
@@ -117,18 +74,33 @@ func (c *BifrostClient) SyncLLM(ctx context.Context, q *db.Queries, llm db.Grati
 
 	spec := providerSpecFromLLM(llm)
 	if err := c.EnsureProvider(ctx, spec); err != nil {
-		_ = q.UpdateBifrostSyncState(ctx, db.UpdateBifrostSyncStateParams{
-			EntityType:   "llm",
-			EntityID:     llm.ID,
-			SyncStatus:   "failed",
-			ErrorMessage: pgtype.Text{String: err.Error(), Valid: true},
-		})
+		recordSyncFailure(ctx, q, llm.ID, err)
 		return err
 	}
 
 	c.cleanupBifrostKeysBeforeSync(ctx, llm)
 
-	// Bifrost expects value as {value, env_var, from_env} — not a plain string (see v2/README.md).
+	if err := c.putOrPostKey(ctx, provider, llm, modelName); err != nil {
+		recordSyncFailure(ctx, q, llm.ID, err)
+		return err
+	}
+
+	_, _ = q.CreateBifrostSyncState(ctx, db.CreateBifrostSyncStateParams{
+		EntityType:  "llm",
+		EntityID:    llm.ID,
+		BifrostName: pgtype.Text{String: provider, Valid: true},
+		SyncStatus:  "synced",
+	})
+	return nil
+}
+
+// putOrPostKey writes the provider key. The PUT path is the happy path
+// (we always know the key id); the POST fallback exists for Bifrost
+// versions that 404 on PUT-as-create.
+//
+// Bifrost expects "value" to be {value, env_var, from_env}, not a plain
+// string (see v2/README.md "Bifrost upstream contract").
+func (c *BifrostClient) putOrPostKey(ctx context.Context, provider string, llm db.GratiaLLM, modelName string) error {
 	keyBody, err := json.Marshal(map[string]interface{}{
 		"id":   llm.ID.String(),
 		"name": bifrostKeyName(llm),
@@ -160,26 +132,23 @@ func (c *BifrostClient) SyncLLM(ctx context.Context, q *db.Queries, llm db.Grati
 	}
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
 		body, _ := io.ReadAll(resp.Body)
-		err := fmt.Errorf("sync llm key: status %d: %s", resp.StatusCode, body)
-		_ = q.UpdateBifrostSyncState(ctx, db.UpdateBifrostSyncStateParams{
-			EntityType:   "llm",
-			EntityID:     llm.ID,
-			SyncStatus:   "failed",
-			ErrorMessage: pgtype.Text{String: err.Error(), Valid: true},
-		})
-		return err
+		return fmt.Errorf("sync llm key: status %d: %s", resp.StatusCode, body)
 	}
-
-	_, _ = q.CreateBifrostSyncState(ctx, db.CreateBifrostSyncStateParams{
-		EntityType:  "llm",
-		EntityID:    llm.ID,
-		BifrostName: pgtype.Text{String: provider, Valid: true},
-		SyncStatus:  "synced",
-	})
 	return nil
 }
 
-// SyncAllLLMs reconciles every row in gratia.llms to Bifrost.
+func recordSyncFailure(ctx context.Context, q *db.Queries, id [16]byte, err error) {
+	_ = q.UpdateBifrostSyncState(ctx, db.UpdateBifrostSyncStateParams{
+		EntityType:   "llm",
+		EntityID:     id,
+		SyncStatus:   "failed",
+		ErrorMessage: pgtype.Text{String: err.Error(), Valid: true},
+	})
+}
+
+// SyncAllLLMs reconciles every row in gratia.llms to Bifrost. Stops at
+// the first failure: a partial reconcile is more confusing than a clear
+// "fix this one and retry".
 func (c *BifrostClient) SyncAllLLMs(ctx context.Context, q *db.Queries) error {
 	llms, err := q.ListLLMs(ctx)
 	if err != nil {
@@ -193,48 +162,10 @@ func (c *BifrostClient) SyncAllLLMs(ctx context.Context, q *db.Queries) error {
 	return nil
 }
 
-// DeleteLLMFromBifrost removes the provider key; provider may remain if shared.
+// DeleteLLMFromBifrost removes the LLM's key from every relevant
+// provider alias. The provider itself stays (it may host other LLMs);
+// the cleanup helper handles every known provider name variant.
 func (c *BifrostClient) DeleteLLMFromBifrost(ctx context.Context, llm db.GratiaLLM) error {
 	c.cleanupBifrostKeysBeforeSync(ctx, llm)
 	return nil
-}
-
-// LLMSyncer syncs gratia.llms rows to Bifrost after CRUD.
-type LLMSyncer struct {
-	Client *BifrostClient
-}
-
-func NewLLMSyncer() *LLMSyncer {
-	gw, ok := NewBifrostClient(BifrostHTTPBase()).(*BifrostClient)
-	if !ok {
-		return &LLMSyncer{}
-	}
-	return &LLMSyncer{Client: gw}
-}
-
-func (s *LLMSyncer) Sync(ctx context.Context, q *db.Queries, llm db.GratiaLLM) error {
-	if s.Client == nil {
-		return fmt.Errorf("bifrost client not available")
-	}
-	return s.Client.SyncLLM(ctx, q, llm)
-}
-
-func (s *LLMSyncer) AfterCreate(ctx context.Context, q *db.Queries, llm db.GratiaLLM) error {
-	return s.Sync(ctx, q, llm)
-}
-
-func (s *LLMSyncer) AfterUpdate(ctx context.Context, q *db.Queries, llm db.GratiaLLM) error {
-	return s.Sync(ctx, q, llm)
-}
-
-func (s *LLMSyncer) AfterDelete(ctx context.Context, llm db.GratiaLLM) error {
-	if s.Client == nil {
-		return nil
-	}
-	return s.Client.DeleteLLMFromBifrost(ctx, llm)
-}
-
-// ResolveLLMID returns the LLM row for an agent (prefers llm_id).
-func ResolveLLMID(agent db.GratiaAgent) uuid.NullUUID {
-	return agent.LLMID
 }

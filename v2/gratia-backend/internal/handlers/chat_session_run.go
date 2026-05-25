@@ -92,7 +92,7 @@ func RunChatSession(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusInternalServerError, "failed to save message")
 		return
 	}
-	linkAttachmentsToMessage(ctx, queries, sessionID, userMsg.ID, parseAttachmentIDs(req.AttachmentIDs))
+	chatmedia.LinkAttachmentsToMessage(ctx, queries, sessionID, userMsg.ID, chatmedia.ParseAttachmentIDs(req.AttachmentIDs))
 
 	messages, err := queries.ListChatMessages(ctx, db.ListChatMessagesParams{
 		SessionID: sessionID,
