@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 
+	"gratia/internal/chatmedia"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
 	"gratia/internal/storage"
@@ -59,7 +60,7 @@ func GetBrandingAvatar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mime := row.BrandingAvatarMime.String
-	data, ct, err := loadObjectOrDB(r.Context(), row.BrandingAvatarStorageKey.String, mime, row.BrandingAvatarData)
+	data, ct, err := chatmedia.LoadObjectOrDB(r.Context(), row.BrandingAvatarStorageKey.String, mime, row.BrandingAvatarData)
 	if err != nil {
 		http.NotFound(w, r)
 		return

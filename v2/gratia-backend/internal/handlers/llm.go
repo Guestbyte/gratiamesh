@@ -16,26 +16,9 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// LLMRequest — payload para crear/actualizar LLM
-type LLMRequest struct {
-	Name            string                 `json:"name"`
-	Provider        string                 `json:"provider"`
-	ModelName       string                 `json:"model_name"`
-	Type            string                 `json:"type,omitempty"` // llm | embeddings
-	BaseURL         string                 `json:"base_url,omitempty"`
-	APIKey          string                 `json:"api_key,omitempty"`
-	Enabled         bool                   `json:"enabled"`
-	MaxInputTokens  int32                  `json:"max_input_tokens,omitempty"`
-	MaxOutputTokens int32                  `json:"max_output_tokens,omitempty"`
-	Temperature     float64                `json:"temperature,omitempty"`
-	Extra           map[string]interface{} `json:"extra,omitempty"`
-}
-
-func redactLLMAPIKeys(llms []db.GratiaLLM) {
-	for i := range llms {
-		llms[i].APIKey = pgtype.Text{}
-	}
-}
+// LLM CRUD handlers. Payload conversion lives in llm_params.go; response
+// shaping (redaction, JSON envelope) lives in llm_response.go; the Extra
+// merge logic lives in llm_extra.go. This file is HTTP plumbing only.
 
 func ListLLMs(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -45,26 +28,16 @@ func ListLLMs(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/llm", err)
 		return
 	}
-	typeFilter := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("type")))
-	if typeFilter != "" {
-		filtered := make([]db.GratiaLLM, 0, len(llms))
-		for _, llm := range llms {
-			got := llmTypeFromExtraJSON(llm.Extra)
-			if got == typeFilter {
-				filtered = append(filtered, llm)
-			}
-		}
-		llms = filtered
+	if typeFilter := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("type"))); typeFilter != "" {
+		llms = filterLLMsByType(llms, typeFilter)
 	}
 	redactLLMAPIKeys(llms)
 	writeLLMsJSON(w, llms)
 }
 
 func GetLLM(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := uuid.Parse(idStr)
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+	id, ok := parseLLMID(w, r)
+	if !ok {
 		return
 	}
 	ctx := r.Context()
@@ -87,7 +60,7 @@ func CreateLLM(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "name, provider and model_name are required")
 		return
 	}
-	req.Provider = llmgateway.BifrostProviderName(req.Provider)
+	req.normalizeForCreate()
 	if strings.TrimSpace(req.APIKey) == "" {
 		httpx.WriteError(w, http.StatusBadRequest, "api_key is required (stored in DB and synced to Bifrost)")
 		return
@@ -102,18 +75,7 @@ func CreateLLM(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	llm, err := queries.CreateLLM(ctx, db.CreateLLMParams{
-		Name:            req.Name,
-		Provider:        req.Provider,
-		ModelName:       req.ModelName,
-		BaseURL:         pgtype.Text{String: req.BaseURL, Valid: req.BaseURL != ""},
-		APIKey:          pgtype.Text{String: req.APIKey, Valid: req.APIKey != ""},
-		Enabled:         req.Enabled,
-		MaxInputTokens:  pgtype.Int4{Int32: req.MaxInputTokens, Valid: req.MaxInputTokens > 0},
-		MaxOutputTokens: pgtype.Int4{Int32: req.MaxOutputTokens, Valid: req.MaxOutputTokens > 0},
-		Temperature:     pgtype.Float8{Float64: req.Temperature, Valid: req.Temperature != 0},
-		Extra:           extraJSON,
-	})
+	llm, err := queries.CreateLLM(ctx, buildCreateLLMParams(req, extraJSON))
 	if err != nil {
 		if db.IsUniqueViolation(err) {
 			httpx.WriteError(w, http.StatusConflict, fmt.Sprintf("an LLM named %q already exists; edit the existing row or choose another name", req.Name))
@@ -134,10 +96,8 @@ func CreateLLM(w http.ResponseWriter, r *http.Request) {
 }
 
 func UpdateLLM(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := uuid.Parse(idStr)
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+	id, ok := parseLLMID(w, r)
+	if !ok {
 		return
 	}
 	var req LLMRequest
@@ -154,15 +114,7 @@ func UpdateLLM(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
-	if req.Provider != "" {
-		req.Provider = llmgateway.BifrostProviderName(req.Provider)
-	}
-
-	if strings.TrimSpace(req.APIKey) == "" {
-		if existing.APIKey.Valid && strings.TrimSpace(existing.APIKey.String) != "" {
-			req.APIKey = existing.APIKey.String
-		}
-	}
+	req.normalizeForUpdate(existing)
 
 	extraJSON, err := buildLLMExtraJSON(req, existing.Extra)
 	if err != nil {
@@ -170,19 +122,7 @@ func UpdateLLM(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	llm, err := queries.UpdateLLM(ctx, db.UpdateLLMParams{
-		ID:              id,
-		Name:            req.Name,
-		Provider:        req.Provider,
-		ModelName:       req.ModelName,
-		BaseURL:         pgtype.Text{String: req.BaseURL, Valid: req.BaseURL != ""},
-		APIKey:          pgtype.Text{String: req.APIKey, Valid: strings.TrimSpace(req.APIKey) != ""},
-		Enabled:         req.Enabled,
-		MaxInputTokens:  pgtype.Int4{Int32: req.MaxInputTokens, Valid: req.MaxInputTokens > 0},
-		MaxOutputTokens: pgtype.Int4{Int32: req.MaxOutputTokens, Valid: req.MaxOutputTokens > 0},
-		Temperature:     pgtype.Float8{Float64: req.Temperature, Valid: req.Temperature != 0},
-		Extra:           extraJSON,
-	})
+	llm, err := queries.UpdateLLM(ctx, buildUpdateLLMParams(id, req, extraJSON))
 	if err != nil {
 		if db.IsUniqueViolation(err) {
 			httpx.WriteError(w, http.StatusConflict, fmt.Sprintf("an LLM named %q already exists", req.Name))
@@ -201,16 +141,13 @@ func UpdateLLM(w http.ResponseWriter, r *http.Request) {
 }
 
 func DeleteLLM(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := uuid.Parse(idStr)
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+	id, ok := parseLLMID(w, r)
+	if !ok {
 		return
 	}
 	ctx := r.Context()
 	queries := db.New(db.Pool)
 
-	// Check if any agent uses this LLM
 	count, err := queries.CountAgentsUsingLLM(ctx, uuid.NullUUID{UUID: id, Valid: true})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/llm", err)
@@ -231,10 +168,8 @@ func DeleteLLM(w http.ResponseWriter, r *http.Request) {
 }
 
 func SetLLMEnabled(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := uuid.Parse(idStr)
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+	id, ok := parseLLMID(w, r)
+	if !ok {
 		return
 	}
 	var req struct {
@@ -261,4 +196,36 @@ func SetLLMEnabled(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeLLMJSON(w, http.StatusOK, llm)
+}
+
+// parseLLMID extracts the {id} URL parameter. Local to llm.go to keep
+// the handler bodies free of repetition; the agents handler has its own
+// twin (parseAgentID) so each domain owns its own URL parsing.
+func parseLLMID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+// redactLLMAPIKeys clears the api_key field before list responses. The
+// pgtype.Text zero value renders as JSON null.
+func redactLLMAPIKeys(llms []db.GratiaLLM) {
+	for i := range llms {
+		llms[i].APIKey = pgtype.Text{}
+	}
+}
+
+// filterLLMsByType keeps only the rows whose Extra.sofia.type matches.
+// Extracted to keep ListLLMs body linear.
+func filterLLMsByType(llms []db.GratiaLLM, typeFilter string) []db.GratiaLLM {
+	out := make([]db.GratiaLLM, 0, len(llms))
+	for _, llm := range llms {
+		if llmTypeFromExtraJSON(llm.Extra) == typeFilter {
+			out = append(out, llm)
+		}
+	}
+	return out
 }

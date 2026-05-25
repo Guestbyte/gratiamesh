@@ -1,0 +1,143 @@
+---
+description: Go file size, package boundaries, and decomposition (prevent monoliths)
+globs: v2/gratia-backend/**/*.go
+alwaysApply: false
+---
+
+# Go: estructura de paquetes y tamaño de fichero
+
+Esta regla **previene la reaparición** de ficheros monolíticos como el antiguo `internal/server/server.go` (1368 LOC) o `internal/handlers/app_settings.go` (391 LOC con clamping inline).
+
+Aplica a `v2/gratia-backend/` (excluye generados: `internal/db/*.sql.go`, `models.go`, `querier.go`, `migrations/embed.go`).
+
+## 1. Límites de tamaño por fichero
+
+| Tipo de fichero | Soft cap | Hard cap | Acción al superarlo |
+|---|---:|---:|---|
+| Handlers HTTP (`internal/handlers/*.go`) | **200 LOC** | **300 LOC** | Extraer lógica pura a paquete de dominio. |
+| Routing (`internal/server/routes_*.go`) | **200 LOC** | **300 LOC** | Split por sub-dominio. |
+| Lógica de negocio (`internal/<dominio>/*.go`) | **300 LOC** | **500 LOC** | Split por concepto (cada operación principal en su fichero). |
+| Workers / jobs (`internal/jobs/*.go`) | **150 LOC** | **250 LOC** | **Un worker = un fichero** (`worker_*.go`). |
+| `main.go` / bootstrap (`internal/server/server.go`) | **200 LOC** | **250 LOC** | Solo wiring (`New`, `Run`, middleware, orquestador). |
+
+> **Generados por sqlc** (`*.sql.go`) están **fuera** de estos límites: son código autogenerado.
+
+Si una PR introduce un fichero que cruza el hard cap, **debe** dividirse en la misma PR (o justificarse en la descripción con una razón concreta).
+
+## 2. Una responsabilidad por fichero
+
+### Handlers HTTP
+
+Un handler HTTP **solo** debe hacer:
+
+1. Parsear request (query, body, path params).
+2. Autenticación / autorización.
+3. Delegar a un paquete de dominio.
+4. Serializar respuesta.
+
+**Toda lógica pura** (validación, clamping, normalización, agregación, transformación) vive en un paquete de dominio dedicado.
+
+```go
+// ❌ EVITAR — 115 líneas de clamping inline en el handler
+func PatchAppSettings(w http.ResponseWriter, r *http.Request) {
+    // ... decode ...
+    if patch.AppDisplayName != nil {
+        name := strings.TrimSpace(*patch.AppDisplayName)
+        if name == "" { name = "GratiaMesh" }
+        if len(name) > 128 { name = name[:128] }
+        brandingName = pgtype.Text{String: name, Valid: true}
+    }
+    // ... 6 bloques más como este ...
+}
+
+// ✅ BIEN — handler trivial, lógica pura en internal/appsettings/
+func PatchAppSettings(w http.ResponseWriter, r *http.Request) {
+    queries := db.New(db.Pool)
+    if _, ok := requireAdmin(w, r, queries); !ok { return }
+
+    var patch appsettings.Patch
+    if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
+        httpx.WriteError(w, http.StatusBadRequest, "invalid body")
+        return
+    }
+    row, err := queries.GetAppSettings(r.Context())
+    if err != nil { /* ... */ }
+
+    updated, err := queries.UpdateAppSettings(r.Context(), appsettings.Apply(row, patch))
+    // ... encode ...
+}
+```
+
+### Routing
+
+`server.go` solo orquesta. **Cada dominio (Agents, LLMs, Knowledge, etc.) tiene su `routes_<dominio>.go`** con un único método `(s *Server) register<Dominio>Routes(deps routeDeps)`.
+
+```go
+// ✅ BIEN — server.go solo orquesta (~180 LOC)
+func (s *Server) setupRoutes() {
+    deps := newRouteDeps(queries, tokenSvc)
+    s.registerSystemRoutes()
+    s.registerProviderRoutes(deps)
+    s.registerAuthRoutes(deps)
+    s.registerAgentRoutes(deps)
+    // ... un registrar por dominio ...
+}
+```
+
+Helpers comunes de OpenAPI (`docs.AuthRequired()`, `docs.BifrostBadGateway()`, etc.) van en `internal/docs/responses.go` para evitar duplicar `{Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()}` en cada ruta.
+
+### Workers / jobs
+
+**Un worker = un fichero.** No agrupar varios workers de dominio distinto en `workers.go`.
+
+```
+internal/jobs/
+├── workers.go            # Interface Job, classifyError, ErrPermanent
+├── worker_ingest.go      # IngestKnowledgeWorker
+├── worker_agent_run.go   # AgentRunWorker
+├── worker_reconcile.go   # ReconcileBifrostWorker
+├── worker_reindex.go     # ReindexEmbeddingsWorker
+└── dlq_middleware.go     # DLQMiddleware
+```
+
+## 3. Estructura de paquetes
+
+```
+internal/
+├── handlers/           # SOLO HTTP (parse → delegate → serialize)
+├── server/             # routing + bootstrap (sin lógica de negocio)
+├── docs/               # OpenAPI builder + helpers reutilizables
+├── <dominio>/          # lógica pura del dominio (testeable sin HTTP/DB)
+│   ├── appsettings/    # validación + Apply patch
+│   ├── knowledgesvc/   # ingest + reindex
+│   ├── llmgateway/     # cliente Bifrost
+│   ├── chatmedia/      # attachments
+│   └── ...
+└── db/                 # SOLO sqlc generado + queries (no editar a mano)
+```
+
+**Regla práctica:** si necesitas un test unitario que **no** requiera levantar HTTP, la función pertenece a `internal/<dominio>/`, **no** a `internal/handlers/`.
+
+## 4. Anti-patrones (no hacer)
+
+- ❌ Un único `setupRoutes()` con 100 rutas inline.
+- ❌ Validación / clamping / normalización dentro de un handler HTTP (>20 LOC).
+- ❌ Varios workers conviviendo en un mismo fichero `workers.go`.
+- ❌ Helpers de un dominio definidos en `handlers/<otro_dominio>.go` (mover al paquete del dominio).
+- ❌ Repetir literales OpenAPI: si copias `{Description: "Sesi?n inv?lida", ...}` >3 veces, extrae a `docs.AuthRequired()`.
+
+## 5. Checklist para code review
+
+Antes de aprobar una PR que añade o modifica ficheros Go:
+
+- [ ] Ningún `.go` (no generado) supera el **hard cap** de su categoría.
+- [ ] Handlers HTTP no contienen lógica pura no trivial (clamp, normalize, agregar).
+- [ ] Cada `routes_*.go` tiene un único `register<Dominio>Routes`.
+- [ ] Workers nuevos viven en su propio `worker_<kind>.go`.
+- [ ] Las funciones puras nuevas tienen test unitario sin DB/HTTP.
+
+## 6. Referencias
+
+- `internal/server/routes_*.go` — patrón canónico de split por dominio.
+- `internal/appsettings/` — patrón canónico de extracción de lógica pura.
+- `internal/docs/responses.go` — patrón de helpers OpenAPI reutilizables.
