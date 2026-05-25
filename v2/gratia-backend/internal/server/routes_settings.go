@@ -1,0 +1,67 @@
+package server
+
+import (
+	"net/http"
+
+	"github.com/getkin/kin-openapi/openapi3"
+
+	"gratia/internal/docs"
+	"gratia/internal/handlers"
+)
+
+// registerSettingsRoutes wires the admin-only app-settings endpoints,
+// including branding avatar management. The public /api/v1/branding and
+// /api/v1/branding/avatar live in routes_system.go.
+func (s *Server) registerSettingsRoutes(deps routeDeps) {
+	s.registerRoute(http.MethodGet, "/api/v1/app-settings", deps.withAuth(http.HandlerFunc(handlers.GetAppSettings)), &docs.Route{
+		Summary:     "Configuraci?n de aplicaci?n",
+		Description: "Ajustes globales (solo admin).",
+		OperationID: "getAppSettings",
+		Tags:        []string{"Settings"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Settings", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPatch, "/api/v1/app-settings", deps.withAuth(http.HandlerFunc(handlers.PatchAppSettings)), &docs.Route{
+		Summary:     "Actualizar configuraci?n",
+		Description: "Parcial: nombre, log level, concurrencia, chunks, rate limit (solo admin).",
+		OperationID: "patchAppSettings",
+		Tags:        []string{"Settings"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Description: "Campos a actualizar", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Settings actualizados", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/app-settings/branding/avatar", deps.withAuth(http.HandlerFunc(handlers.PostBrandingAvatar)), &docs.Route{
+		Summary:     "Subir avatar de sistema",
+		Description: "PNG/JPEG/GIF/WebP, m?x. 2 MB (solo admin).",
+		OperationID: "postBrandingAvatar",
+		Tags:        []string{"Settings"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Settings con avatar", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodDelete, "/api/v1/app-settings/branding/avatar", deps.withAuth(http.HandlerFunc(handlers.DeleteBrandingAvatar)), &docs.Route{
+		Summary:     "Eliminar avatar de sistema",
+		OperationID: "deleteBrandingAvatar",
+		Tags:        []string{"Settings"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Avatar eliminado", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+}

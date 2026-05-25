@@ -1,0 +1,60 @@
+package appsettings
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestNormalizeAppName(t *testing.T) {
+	tests := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{"trim and keep", "  Acme  ", "Acme"},
+		{"empty falls back to default", "   ", DefaultAppName},
+		{"truncates to max length", strings.Repeat("a", AppNameMaxLen+10), strings.Repeat("a", AppNameMaxLen)},
+		{"exact max length passes through", strings.Repeat("b", AppNameMaxLen), strings.Repeat("b", AppNameMaxLen)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := NormalizeAppName(tt.in); got != tt.want {
+				t.Fatalf("NormalizeAppName(%q) = %q, want %q", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestNormalizeLogLevel(t *testing.T) {
+	cases := map[string]string{
+		"debug":   "DEBUG",
+		"DEBUG":   "DEBUG",
+		" debug ": "DEBUG",
+		"info":    "INFO",
+		"warn":    "INFO",
+		"":        "INFO",
+		"oops":    "INFO",
+	}
+	for in, want := range cases {
+		if got := NormalizeLogLevel(in); got != want {
+			t.Errorf("NormalizeLogLevel(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestClampInt32(t *testing.T) {
+	tests := []struct {
+		v, min, max, want int32
+	}{
+		{5, 1, 10, 5},
+		{-1, 0, 10, 0},
+		{100, 0, 10, 10},
+		{0, 0, 10, 0},
+		{10, 0, 10, 10},
+	}
+	for _, tt := range tests {
+		if got := ClampInt32(tt.v, tt.min, tt.max); got != tt.want {
+			t.Errorf("ClampInt32(%d, %d, %d) = %d, want %d", tt.v, tt.min, tt.max, got, tt.want)
+		}
+	}
+}
