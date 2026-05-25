@@ -14,9 +14,8 @@ FRONT  := $(ROOT)/gratia-frontend
 BIN    := $(ROOT)/bin
 E2E_ARGS ?=
 
-# bifrost + tika están bajo profile "v2" en docker-compose.yml
 COMPOSE_FILE := $(ROOT)/docker-compose.yml
-COMPOSE      := docker compose -f $(COMPOSE_FILE) --profile v2
+COMPOSE      := docker compose -f $(COMPOSE_FILE)
 
 # Trivy (Aqua Security): vuln/secret/misconfig — runs via Docker (no local install).
 # Override: make trivy-fs TRIVY_IMAGE=aquasec/trivy:0.61.0
@@ -137,7 +136,7 @@ secrets-init:
 	fi
 
 dev: secrets-init
-	@echo "[dev] Starting GratiaMesh v2 from $(ROOT) (profile v2: bifrost + tika)..."
+	@echo "[dev] Starting GratiaMesh v2 from $(ROOT)..."
 	$(COMPOSE) up -d --build
 	@echo "[dev] Waiting for seaweedfs (master + S3)..."
 	@i=0; while [ $$i -lt 40 ]; do \
@@ -181,14 +180,14 @@ dev-down:
 
 dev-observability:
 	@echo "[dev-observability] Starting with Jaeger..."
-	docker compose -f $(COMPOSE_FILE) --profile v2 --profile observability up -d --build
+	docker compose -f $(COMPOSE_FILE) --profile observability up -d --build
 	@echo "[dev-observability] Jaeger UI: http://localhost:16686"
 
 ps:
 	@$(COMPOSE) ps
 
 compose-config:
-	@echo "[compose-config] Validating $(COMPOSE_FILE) (profile v2)..."
+	@echo "[compose-config] Validating $(COMPOSE_FILE)..."
 	$(COMPOSE) config -q
 	@echo "[compose-config] Valid OK"
 
