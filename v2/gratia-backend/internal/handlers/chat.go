@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"gratia/internal/auth"
 	"gratia/internal/db"
+	"gratia/internal/httpx"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -17,42 +19,75 @@ type CreateSessionResponse struct {
 
 type CreateSessionRequest struct {
 	AgentID string `json:"agent_id"`
+	LLMID   string `json:"llm_id"`
 	Title   string `json:"title,omitempty"`
 }
 
 func CreateChatSession(w http.ResponseWriter, r *http.Request) {
 	var req CreateSessionRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `{"error":"invalid body"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 
-	agentID, err := uuid.Parse(req.AgentID)
-	if err != nil {
-		http.Error(w, `{"error":"invalid agent_id"}`, http.StatusBadRequest)
+	hasAgent := req.AgentID != ""
+	hasLLM := req.LLMID != ""
+	if hasAgent == hasLLM {
+		httpx.WriteError(w, http.StatusBadRequest, "provide exactly one of agent_id or llm_id")
 		return
 	}
 
 	ctx := r.Context()
-	
-	var userID uuid.UUID
-	if ctx.Value("user_id") != nil {
-		if uid, ok := ctx.Value("user_id").(uuid.UUID); ok {
-			userID = uid
-		}
-	} else {
-		userID = uuid.MustParse("00000000-0000-0000-0000-000000000000")
+	userIDStr, err := auth.CurrentUserID(ctx)
+	if err != nil {
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	userID, err := uuid.Parse(userIDStr)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid user")
+		return
 	}
 
 	queries := db.New(db.Pool)
+	params := db.CreateChatSessionParams{
+		UserID:   userID,
+		Title:    pgtype.Text{String: req.Title, Valid: req.Title != ""},
+		Metadata: []byte("{}"),
+	}
 
-	session, err := queries.CreateChatSession(ctx, db.CreateChatSessionParams{
-		UserID:  userID,
-		AgentID: agentID,
-		Title:   pgtype.Text{String: req.Title, Valid: req.Title != ""},
-	})
+	if hasAgent {
+		agentID, err := uuid.Parse(req.AgentID)
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid agent_id")
+			return
+		}
+		if _, err := queries.GetAgentByID(ctx, agentID); err != nil {
+			httpx.WriteError(w, http.StatusNotFound, "agent not found")
+			return
+		}
+		params.AgentID = uuid.NullUUID{UUID: agentID, Valid: true}
+	} else {
+		llmID, err := uuid.Parse(req.LLMID)
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid llm_id")
+			return
+		}
+		llm, err := queries.GetLLMByID(ctx, llmID)
+		if err != nil {
+			httpx.WriteError(w, http.StatusNotFound, "llm not found")
+			return
+		}
+		if !llm.Enabled {
+			httpx.WriteError(w, http.StatusBadRequest, "llm disabled")
+			return
+		}
+		params.LLMID = uuid.NullUUID{UUID: llmID, Valid: true}
+	}
+
+	session, err := queries.CreateChatSession(ctx, params)
 	if err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/chat", err)
 		return
 	}
 
@@ -64,7 +99,7 @@ func CreateChatSession(w http.ResponseWriter, r *http.Request) {
 func GetChatSession(w http.ResponseWriter, r *http.Request) {
 	sessionID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 
@@ -73,7 +108,7 @@ func GetChatSession(w http.ResponseWriter, r *http.Request) {
 
 	session, err := queries.GetChatSessionByID(ctx, sessionID)
 	if err != nil {
-		http.Error(w, `{"error":"not found"}`, http.StatusNotFound)
+		httpx.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
 

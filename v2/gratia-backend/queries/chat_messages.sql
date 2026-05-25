@@ -17,3 +17,6 @@ SELECT COALESCE(MAX(ord), 0) FROM gratia.chat_messages WHERE session_id = $1;
 
 -- name: CountChatMessagesBySession :one
 SELECT COUNT(*) FROM gratia.chat_messages WHERE session_id = $1;
+
+-- name: CountChatMessages :one
+SELECT COUNT(*)::bigint FROM gratia.chat_messages;

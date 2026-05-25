@@ -3,7 +3,6 @@ package db
 import (
 	"context"
 	"fmt"
-	"os"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -15,10 +14,7 @@ func Connect() error {
 		return nil
 	}
 
-	url := os.Getenv("DATABASE_URL")
-	if url == "" {
-		url = "postgres://gratia:gratia@localhost:5432/gratia?sslmode=disable&search_path=gratia"
-	}
+	url := DatabaseURL()
 
 	pool, err := pgxpool.New(context.Background(), url)
 	if err != nil {

@@ -9,8 +9,14 @@ SELECT * FROM gratia.llms WHERE id = $1;
 -- name: GetLLMByName :one
 SELECT * FROM gratia.llms WHERE name = $1;
 
+-- name: GetLLMByModelName :one
+SELECT * FROM gratia.llms WHERE model_name = $1 LIMIT 1;
+
 -- name: ListLLMs :many
 SELECT * FROM gratia.llms ORDER BY created_at DESC;
+
+-- name: CountLLMs :one
+SELECT COUNT(*)::bigint FROM gratia.llms;
 
 -- name: UpdateLLM :one
 UPDATE gratia.llms

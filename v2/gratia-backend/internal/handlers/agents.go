@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"gratia/internal/db"
+	"gratia/internal/httpx"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -15,8 +16,10 @@ type CreateAgentRequest struct {
 	Indicator       string   `json:"indicator"`
 	Name            string   `json:"name"`
 	AgentType       string   `json:"agent_type"`
-	LlmID           string   `json:"llm_id,omitempty"`
+	LLMID           string   `json:"llm_id,omitempty"`
+	Description     string   `json:"description,omitempty"`
 	SystemPrompt    string   `json:"system_prompt,omitempty"`
+	Temperature     *float64 `json:"temperature,omitempty"`
 	Enabled         bool     `json:"enabled"`
 	KnowledgeIDs    []string `json:"knowledge_ids,omitempty"`
 	ChatMemoryLimit int32    `json:"chat_memory_limit"`
@@ -25,17 +28,37 @@ type CreateAgentRequest struct {
 type UpdateAgentRequest struct {
 	Name            string   `json:"name"`
 	AgentType       string   `json:"agent_type"`
-	LlmID           string   `json:"llm_id,omitempty"`
+	LLMID           string   `json:"llm_id,omitempty"`
+	Description     string   `json:"description,omitempty"`
 	SystemPrompt    string   `json:"system_prompt,omitempty"`
+	Temperature     *float64 `json:"temperature,omitempty"`
 	Enabled         bool     `json:"enabled"`
 	KnowledgeIDs    []string `json:"knowledge_ids,omitempty"`
 	ChatMemoryLimit int32    `json:"chat_memory_limit"`
 }
 
+func agentDescriptionField(s string) pgtype.Text {
+	return pgtype.Text{String: s, Valid: s != ""}
+}
+
+func agentTemperatureField(t *float64) pgtype.Float8 {
+	if t == nil {
+		return pgtype.Float8{Valid: false}
+	}
+	v := *t
+	if v < 0 {
+		v = 0
+	}
+	if v > 2 {
+		v = 2
+	}
+	return pgtype.Float8{Float64: v, Valid: true}
+}
+
 func CreateAgent(w http.ResponseWriter, r *http.Request) {
 	var req CreateAgentRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `{"error":"invalid body"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 
@@ -43,10 +66,10 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 	queries := db.New(db.Pool)
 
 	var llmID uuid.NullUUID
-	if req.LlmID != "" {
-		id, err := uuid.Parse(req.LlmID)
+	if req.LLMID != "" {
+		id, err := uuid.Parse(req.LLMID)
 		if err != nil {
-			http.Error(w, `{"error":"invalid llm_id"}`, http.StatusBadRequest)
+			httpx.WriteError(w, http.StatusBadRequest, "invalid llm_id")
 			return
 		}
 		llmID = uuid.NullUUID{UUID: id, Valid: true}
@@ -56,7 +79,7 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 	for _, k := range req.KnowledgeIDs {
 		id, err := uuid.Parse(k)
 		if err != nil {
-			http.Error(w, `{"error":"invalid knowledge_id"}`, http.StatusBadRequest)
+			httpx.WriteError(w, http.StatusBadRequest, "invalid knowledge_id")
 			return
 		}
 		knowledgeIDs = append(knowledgeIDs, id)
@@ -66,14 +89,16 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 		Indicator:       req.Indicator,
 		Name:            req.Name,
 		AgentType:       req.AgentType,
-		LlmID:           llmID,
+		LLMID:           llmID,
+		Description:     agentDescriptionField(req.Description),
 		SystemPrompt:    pgtype.Text{String: req.SystemPrompt, Valid: req.SystemPrompt != ""},
+		Temperature:     agentTemperatureField(req.Temperature),
 		Enabled:         req.Enabled,
 		KnowledgeIds:    knowledgeIDs,
 		ChatMemoryLimit: req.ChatMemoryLimit,
 	})
 	if err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/agents", err)
 		return
 	}
 
@@ -86,7 +111,7 @@ func GetAgent(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
-		http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 
@@ -95,7 +120,7 @@ func GetAgent(w http.ResponseWriter, r *http.Request) {
 
 	agent, err := queries.GetAgentByID(ctx, id)
 	if err != nil {
-		http.Error(w, `{"error":"not found"}`, http.StatusNotFound)
+		httpx.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
 
@@ -107,13 +132,13 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
-		http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 
 	var req UpdateAgentRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `{"error":"invalid body"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 
@@ -121,10 +146,10 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 	queries := db.New(db.Pool)
 
 	var llmID uuid.NullUUID
-	if req.LlmID != "" {
-		pid, err := uuid.Parse(req.LlmID)
+	if req.LLMID != "" {
+		pid, err := uuid.Parse(req.LLMID)
 		if err != nil {
-			http.Error(w, `{"error":"invalid llm_id"}`, http.StatusBadRequest)
+			httpx.WriteError(w, http.StatusBadRequest, "invalid llm_id")
 			return
 		}
 		llmID = uuid.NullUUID{UUID: pid, Valid: true}
@@ -134,7 +159,7 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 	for _, k := range req.KnowledgeIDs {
 		kid, err := uuid.Parse(k)
 		if err != nil {
-			http.Error(w, `{"error":"invalid knowledge_id"}`, http.StatusBadRequest)
+			httpx.WriteError(w, http.StatusBadRequest, "invalid knowledge_id")
 			return
 		}
 		knowledgeIDs = append(knowledgeIDs, kid)
@@ -144,14 +169,16 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		ID:              id,
 		Name:            req.Name,
 		AgentType:       req.AgentType,
-		LlmID:           llmID,
+		LLMID:           llmID,
+		Description:     agentDescriptionField(req.Description),
 		SystemPrompt:    pgtype.Text{String: req.SystemPrompt, Valid: req.SystemPrompt != ""},
+		Temperature:     agentTemperatureField(req.Temperature),
 		Enabled:         req.Enabled,
 		KnowledgeIds:    knowledgeIDs,
 		ChatMemoryLimit: req.ChatMemoryLimit,
 	})
 	if err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/agents", err)
 		return
 	}
 
@@ -163,7 +190,7 @@ func DeleteAgent(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
-		http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 
@@ -171,7 +198,7 @@ func DeleteAgent(w http.ResponseWriter, r *http.Request) {
 	queries := db.New(db.Pool)
 
 	if err := queries.DeleteAgent(ctx, id); err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/agents", err)
 		return
 	}
 
@@ -187,7 +214,7 @@ func ListAgents(w http.ResponseWriter, r *http.Request) {
 		Offset: 0,
 	})
 	if err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/agents", err)
 		return
 	}
 

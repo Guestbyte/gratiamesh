@@ -22,15 +22,19 @@ export const prerender = true;
     </Button>
   </div>
 
-  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8" id="kpi-grid" data-testid="kpi-grid">
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4" id="kpi-grid" data-testid="kpi-grid">
     <KpiCard label="Users" valueId="stat-users" href="/users" />
     <KpiCard label="Agents" valueId="stat-agents" href="/agents" />
     <KpiCard label="LLMs" valueId="stat-llms" href="/llms" />
     <KpiCard label="Knowledge" valueId="stat-knowledge" href="/knowledge" />
     <KpiCard label="Datasources" valueId="stat-datasources" href="/datasources" />
     <KpiCard label="Chat Sessions" valueId="stat-sessions" href="/chat" />
-    <KpiCard label="Messages" valueId="stat-messages" static />
+    <KpiCard label="Messages" valueId="stat-messages" href="/chat" />
     <KpiCard label="Failed Jobs" valueId="stat-failed" href="/admin/dlq" />
+  </div>
+  <div class="grid grid-cols-2 md:grid-cols-2 gap-4 mb-8">
+    <KpiCard label="Chat API (24h)" valueId="stat-chat-req" static />
+    <KpiCard label="Tokens chat (24h)" valueId="stat-chat-tokens" static />
   </div>
 
   <div class="card gm-panel gm-panel--padded mb-8">
@@ -38,22 +42,18 @@ export const prerender = true;
       <h3 class="text-lg font-semibold text-foreground">System Health</h3>
       <span id="health-badge" class="status-badge status-badge--checking" data-testid="health-status">Checking...</span>
     </div>
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="health-grid">
-      <div class="health-cell flex items-center gap-2">
-        <div class="health-dot health-dot--checking" id="health-pg"></div>
-        <span class="health-label text-sm">PostgreSQL</span>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3" id="health-grid">
+      <div class="flex items-center justify-between p-3 rounded-lg border border-[var(--border)] bg-[var(--bg)]">
+        <span class="text-sm font-medium">PostgreSQL</span>
+        <span id="health-pg-label" class="text-xs text-[var(--text-muted)]">—</span>
       </div>
-      <div class="health-cell flex items-center gap-2">
-        <div class="health-dot health-dot--checking" id="health-bifrost"></div>
-        <span class="health-label text-sm">Bifrost</span>
+      <div class="flex items-center justify-between p-3 rounded-lg border border-[var(--border)] bg-[var(--bg)]">
+        <span class="text-sm font-medium">Bifrost gateway</span>
+        <span id="health-bifrost-label" class="text-xs text-[var(--text-muted)]">—</span>
       </div>
-      <div class="health-cell flex items-center gap-2">
-        <div class="health-dot health-dot--checking" id="health-tika"></div>
-        <span class="health-label text-sm">Tika</span>
-      </div>
-      <div class="health-cell flex items-center gap-2">
-        <div class="health-dot health-dot--checking" id="health-app"></div>
-        <span class="health-label text-sm">App</span>
+      <div class="flex items-center justify-between p-3 rounded-lg border border-[var(--border)] bg-[var(--bg)]">
+        <span class="text-sm font-medium">Gratia API</span>
+        <span id="health-app-label" class="text-xs text-[var(--text-muted)]">—</span>
       </div>
     </div>
     <p class="mt-3 text-xs text-gm-steel" id="health-last-check">Last check: —</p>
@@ -61,19 +61,22 @@ export const prerender = true;
 
   <div class="card gm-panel gm-panel--padded">
     <h3 class="text-lg font-semibold mb-3 text-foreground">Recent Activity</h3>
+    <p class="text-xs text-[var(--text-muted)] mb-3">External chat completions via <code class="gm-code-inline">/v1/chat/completions</code> (user API keys).</p>
     <div class="gm-table-wrap">
       <table class="gm-table">
         <thead>
           <tr>
             <th class="gm-table__th">Timestamp</th>
-            <th class="gm-table__th">Kind</th>
-            <th class="gm-table__th">Action</th>
+            <th class="gm-table__th">User</th>
+            <th class="gm-table__th">Model</th>
+            <th class="gm-table__th">Tokens</th>
+            <th class="gm-table__th">Latency</th>
             <th class="gm-table__th">Status</th>
           </tr>
         </thead>
         <tbody id="activity-table-body">
           <tr>
-            <td colspan="4" class="gm-table__empty">
+            <td colspan="6" class="gm-table__empty">
               <LoadingSpinner label="Loading activity..." />
             </td>
           </tr>
@@ -84,6 +87,11 @@ export const prerender = true;
 
   <script is:inline>
     document.getElementById('btn-run-replication')?.addEventListener('click', runReplication);
+
+    function fmtNum(n) {
+      if (n == null) return '-';
+      return Number(n).toLocaleString();
+    }
 
     async function loadStats() {
       try {
@@ -102,77 +110,94 @@ export const prerender = true;
         set('stat-sessions', s.sessions);
         set('stat-messages', s.messages);
         set('stat-failed', s.failed_jobs);
+        set('stat-chat-req', fmtNum(s.chat_requests_24h));
+        set('stat-chat-tokens', fmtNum(s.chat_tokens_24h));
       } catch (_e) {
         /* ignore */
       }
     }
 
+    function setHealthLabel(id, comp) {
+      const el = document.getElementById(id);
+      if (!el || !comp) return;
+      const ok = comp.status === 'ok';
+      el.textContent = ok ? 'OK' : (comp.detail || comp.status || 'error');
+      el.className = 'text-xs ' + (ok ? 'text-[var(--gm-success)]' : 'text-[var(--gm-error)]');
+    }
+
     async function checkHealth() {
       const badge = document.getElementById('health-badge');
-      const dots = {
-        pg: document.getElementById('health-pg'),
-        bifrost: document.getElementById('health-bifrost'),
-        tika: document.getElementById('health-tika'),
-        app: document.getElementById('health-app'),
-      };
-      const setDot = (el, ok) => {
-        if (!el) return;
-        el.className = 'health-dot ' + (ok ? 'health-dot--ok' : 'health-dot--error');
-      };
-      let allOk = true;
       try {
-        const [pg, ready, tika] = await Promise.all([
-          fetch('/health').then((r) => r.ok),
-          fetch('/api/v1/ready').then((r) => r.ok),
-          fetch('/metrics')
-            .then(() => true)
-            .catch(() => false),
-        ]);
-        setDot(dots.pg, pg);
-        setDot(dots.app, ready);
-        setDot(dots.bifrost, ready);
-        setDot(dots.tika, tika);
-        allOk = pg && ready;
+        const res = await fetch('/api/v1/dashboard/health', { credentials: 'include' });
+        if (!res.ok) throw new Error('health failed');
+        const data = await res.json();
+        const comps = data.components || {};
+        setHealthLabel('health-pg-label', comps.postgres);
+        setHealthLabel('health-bifrost-label', comps.bifrost);
+        setHealthLabel('health-app-label', comps.app);
+        if (badge) {
+          const ok = data.status === 'ok';
+          badge.textContent = ok ? 'Healthy' : 'Degraded';
+          badge.className = 'status-badge ' + (ok ? 'status-badge--success' : 'status-badge--warning');
+        }
       } catch (_e) {
-        allOk = false;
-      }
-      if (badge) {
-        badge.textContent = allOk ? 'Healthy' : 'Degraded';
-        badge.className =
-          'status-badge ' + (allOk ? 'status-badge--success' : 'status-badge--warning');
+        if (badge) {
+          badge.textContent = 'Unavailable';
+          badge.className = 'status-badge status-badge--error';
+        }
       }
       const lc = document.getElementById('health-last-check');
       if (lc) lc.textContent = 'Last check: ' + new Date().toLocaleTimeString();
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
     }
 
     async function loadActivity() {
       const tbody = document.getElementById('activity-table-body');
       if (!tbody) return;
       try {
-        const res = await fetch('/api/v1/admin/dlq?limit=10', { credentials: 'include' });
+        const res = await fetch('/api/v1/dashboard/activity', { credentials: 'include' });
         if (!res.ok) {
-          tbody.innerHTML = '<tr><td colspan="4" class="gm-table__empty text-gm-steel">No activity</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="6" class="gm-table__empty text-gm-steel">No activity</td></tr>';
           return;
         }
         const data = await res.json();
         const items = data.items || [];
         if (!items.length) {
           tbody.innerHTML =
-            '<tr><td colspan="4" class="gm-table__empty text-gm-steel">No recent activity</td></tr>';
+            '<tr><td colspan="6" class="gm-table__empty text-gm-steel">No chat completions logged yet</td></tr>';
           return;
         }
         tbody.innerHTML = items
-          .map(
-            (j) =>
-              `<tr class="gm-table__tr table-row-hover"><td class="gm-table__td text-xs">${j.created_at || '-'}</td>` +
-              `<td class="gm-table__td">${j.kind || '-'}</td>` +
-              `<td class="gm-table__td">job</td>` +
-              `<td class="gm-table__td"><span class="badge badge-error">failed</span></td></tr>`
-          )
+          .map((j) => {
+            const tin = j.tokens_in ?? j.tokensIn ?? 0;
+            const tout = j.tokens_out ?? j.tokensOut ?? 0;
+            const total = j.tokens_total ?? tin + tout;
+            const tokCell =
+              total > 0
+                ? `<span class="font-medium tabular-nums">${Number(total).toLocaleString()}</span> <span class="text-[var(--text-muted)]">(${tin}+${tout})</span>`
+                : '<span class="text-[var(--text-muted)]">—</span>';
+            const lat = j.latency_ms != null ? j.latency_ms + ' ms' : '—';
+            const badge = j.status === 'ok' ? 'badge-success' : 'badge-error';
+            const ts = j.timestamp ? new Date(j.timestamp).toLocaleString() : '-';
+            return (
+              `<tr class="gm-table__tr"><td class="gm-table__td text-xs whitespace-nowrap">${escapeHtml(ts)}</td>` +
+              `<td class="gm-table__td text-xs">${escapeHtml(j.user || '-')}</td>` +
+              `<td class="gm-table__td text-xs font-mono">${escapeHtml(j.model || '-')}</td>` +
+              `<td class="gm-table__td text-xs tabular-nums">${tokCell}</td>` +
+              `<td class="gm-table__td text-xs">${lat}</td>` +
+              `<td class="gm-table__td"><span class="badge ${badge}">${escapeHtml(j.status)}</span></td></tr>`
+            );
+          })
           .join('');
       } catch (_e) {
         tbody.innerHTML =
-          '<tr><td colspan="4" class="gm-table__empty text-gm-steel">Failed to load</td></tr>';
+          '<tr><td colspan="6" class="gm-table__empty text-gm-steel">Failed to load</td></tr>';
       }
     }
 
@@ -193,7 +218,11 @@ export const prerender = true;
       loadStats();
       checkHealth();
       loadActivity();
-      setInterval(checkHealth, 10000);
+      setInterval(() => {
+        loadStats();
+        checkHealth();
+        loadActivity();
+      }, 15000);
     });
   </script>
 </BaseLayout>

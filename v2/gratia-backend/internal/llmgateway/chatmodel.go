@@ -7,7 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
+	"runtime/debug"
 	"strings"
+
+	"gratia/internal/chatmedia"
 
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
@@ -15,9 +19,11 @@ import (
 
 // BifrostChatModel implements eino's ToolCallingChatModel interface using Bifrost as the backend.
 type BifrostChatModel struct {
-	gateway Gateway
-	modelID string
-	tools   []*schema.ToolInfo
+	gateway     Gateway
+	modelID     string
+	tools       []*schema.ToolInfo
+	temperature float64
+	setTemp     bool
 }
 
 // NewBifrostChatModel creates a chat model backed by Bifrost.
@@ -26,6 +32,17 @@ func NewBifrostChatModel(gateway Gateway, modelID string) *BifrostChatModel {
 		gateway: gateway,
 		modelID: modelID,
 	}
+}
+
+// WithTemperature returns a copy that sends this temperature on each request (overrides gateway defaults).
+func (m *BifrostChatModel) WithTemperature(t float64) *BifrostChatModel {
+	if m == nil {
+		return nil
+	}
+	out := *m
+	out.temperature = t
+	out.setTemp = true
+	return &out
 }
 
 // Generate implements model.BaseChatModel — non-streaming call to Bifrost.
@@ -53,6 +70,11 @@ func (m *BifrostChatModel) Stream(ctx context.Context, input []*schema.Message, 
 	reader, writer := schema.Pipe[*schema.Message](1)
 
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("[BifrostChatModel.Stream] panic recovered: %v\n%s", r, debug.Stack())
+			}
+		}()
 		defer body.Close()
 		defer writer.Close()
 
@@ -105,9 +127,11 @@ func (m *BifrostChatModel) WithTools(tools []*schema.ToolInfo) (model.ToolCallin
 		return m, nil
 	}
 	return &BifrostChatModel{
-		gateway: m.gateway,
-		modelID: m.modelID,
-		tools:   tools,
+		gateway:     m.gateway,
+		modelID:     m.modelID,
+		tools:       tools,
+		temperature: m.temperature,
+		setTemp:     m.setTemp,
 	}, nil
 }
 
@@ -116,7 +140,7 @@ func (m *BifrostChatModel) toChatRequest(input []*schema.Message, stream bool) C
 	for _, msg := range input {
 		messages = append(messages, ChatMessage{
 			Role:    string(msg.Role),
-			Content: msg.Content,
+			Content: einoMessageContent(msg),
 		})
 	}
 
@@ -126,29 +150,46 @@ func (m *BifrostChatModel) toChatRequest(input []*schema.Message, stream bool) C
 		Stream:   stream,
 	}
 
-	if len(m.tools) > 0 {
-		tools := make([]map[string]interface{}, 0, len(m.tools))
-		for _, t := range m.tools {
-			tools = append(tools, map[string]interface{}{
-				"type":     "function",
-				"function": t,
-			})
+	if len(m.tools) > 0 || m.setTemp {
+		cfg := map[string]interface{}{}
+		if len(m.tools) > 0 {
+			tools := make([]map[string]interface{}, 0, len(m.tools))
+			for _, t := range m.tools {
+				tools = append(tools, map[string]interface{}{
+					"type":     "function",
+					"function": t,
+				})
+			}
+			cfg["tools"] = tools
 		}
-		req.Config = map[string]interface{}{
-			"tools": tools,
+		if m.setTemp {
+			cfg["temperature"] = m.temperature
 		}
+		req.Config = cfg
 	}
 
 	return req
+}
+
+func einoMessageContent(msg *schema.Message) interface{} {
+	if msg == nil {
+		return ""
+	}
+	if len(msg.UserInputMultiContent) > 0 {
+		if parts := chatmedia.EinoPartsToOpenAI(msg.UserInputMultiContent); len(parts) > 0 {
+			return parts
+		}
+	}
+	return msg.Content
 }
 
 func parseChatCompletion(r io.Reader) (*schema.Message, error) {
 	var result struct {
 		Choices []struct {
 			Message struct {
-				Role       string            `json:"role"`
-				Content    string            `json:"content"`
-				ToolCalls  []schema.ToolCall `json:"tool_calls"`
+				Role      string            `json:"role"`
+				Content   string            `json:"content"`
+				ToolCalls []schema.ToolCall `json:"tool_calls"`
 			} `json:"message"`
 		} `json:"choices"`
 	}

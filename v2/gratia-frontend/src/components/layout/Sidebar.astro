@@ -23,16 +23,18 @@ const mgmtLinks = [
   link('agents', '/agents', 'bot', 'common.agents', 'Agents'),
   link('knowledge', '/knowledge', 'bookOpen', 'common.knowledge', 'Knowledge'),
   link('datasources', '/datasources', 'database', 'common.datasources', 'Datasources'),
+  link('data-retrievers', '/data-retrievers', 'refreshCw', 'common.dataRetrievers', 'Data Retrievers'),
+  link('tools', '/tools', 'wrench', 'common.tools', 'Tools'),
 ];
 const configLinks = [
   link('llms', '/llms', 'zap', 'common.llms', 'LLM Providers'),
   link('users', '/users', 'users', 'common.users', 'Users'),
-  link('settings', '/settings', 'settings', 'common.settings', 'Settings'),
+  { ...link('settings', '/settings', 'settings', 'common.settings', 'Settings'), newTab: true },
   link('dlq', '/admin/dlq', 'shieldAlert', 'common.dlq', 'DLQ'),
 ];
 const systemLinks = [
-  link('metrics', '/metrics', 'barChart', 'common.metrics', 'Metrics'),
-  link('docs', '/docs', 'fileCode', 'common.apiDocs', 'API Docs'),
+  { ...link('metrics', '/metrics', 'barChart', 'common.metrics', 'Metrics'), newTab: true },
+  { ...link('docs', '/docs/', 'fileCode', 'common.apiDocs', 'API Docs'), newTab: true },
 ];
 ---
 
@@ -89,6 +91,8 @@ const systemLinks = [
           aria-current={item.active ? 'page' : undefined}
           data-testid={`nav-${item.id}`}
           id={item.id === 'dlq' ? 'nav-dlq' : undefined}
+          target={item.newTab ? '_blank' : undefined}
+          rel={item.newTab ? 'noopener noreferrer' : undefined}
         >
           <Icon name={item.icon} size={18} />
           <span data-i18n={item.labelKey}>{item.label}</span>
@@ -107,6 +111,8 @@ const systemLinks = [
           class:list={['gm-sidebar__link', { 'gm-sidebar__link--active': item.active }]}
           aria-current={item.active ? 'page' : undefined}
           data-testid={`nav-${item.id}`}
+          target={item.newTab ? '_blank' : undefined}
+          rel={item.newTab ? 'noopener noreferrer' : undefined}
         >
           <Icon name={item.icon} size={18} />
           <span data-i18n={item.labelKey}>{item.label}</span>

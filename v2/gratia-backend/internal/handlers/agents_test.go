@@ -52,19 +52,22 @@ func TestCreateAgent(t *testing.T) {
 	queries := db.New(db.Pool)
 
 	llm, err := queries.CreateLLM(context.Background(), db.CreateLLMParams{
-		Name: "create-llm-"+uuid.New().String()[:8], Provider: "openai", ModelName: "gpt-4o", Enabled: true,
+		Name: "create-llm-" + uuid.New().String()[:8], Provider: "openai", ModelName: "gpt-4o", Enabled: true,
 	})
 	if err != nil {
 		t.Fatalf("create llm: %v", err)
 	}
 	t.Cleanup(func() { _ = queries.DeleteLLM(context.Background(), llm.ID) })
 
+	temp := 0.3
 	req := CreateAgentRequest{
 		Indicator:       "create-agent-" + uuid.New().String()[:8],
 		Name:            "Created Agent",
 		AgentType:       "simple_chat",
-		LlmID:           llm.ID.String(),
+		LLMID:           llm.ID.String(),
+		Description:     "Test agent for QA",
 		SystemPrompt:    "You help with testing.",
+		Temperature:     &temp,
 		Enabled:         true,
 		ChatMemoryLimit: 20,
 	}
@@ -86,6 +89,12 @@ func TestCreateAgent(t *testing.T) {
 	if agent.Name != "Created Agent" {
 		t.Fatalf("expected 'Created Agent', got %s", agent.Name)
 	}
+	if !agent.Description.Valid || agent.Description.String != "Test agent for QA" {
+		t.Fatalf("expected description, got %+v", agent.Description)
+	}
+	if !agent.Temperature.Valid || agent.Temperature.Float64 != 0.3 {
+		t.Fatalf("expected temperature 0.3, got %+v", agent.Temperature)
+	}
 	t.Cleanup(func() { _ = queries.DeleteAgent(context.Background(), agent.ID) })
 }
 
@@ -94,7 +103,7 @@ func TestGetAgent(t *testing.T) {
 	queries := db.New(db.Pool)
 
 	llm, err := queries.CreateLLM(context.Background(), db.CreateLLMParams{
-		Name: "get-llm-"+uuid.New().String()[:8], Provider: "openai", ModelName: "gpt-4o", Enabled: true,
+		Name: "get-llm-" + uuid.New().String()[:8], Provider: "openai", ModelName: "gpt-4o", Enabled: true,
 	})
 	if err != nil {
 		t.Fatalf("create llm: %v", err)
@@ -105,7 +114,7 @@ func TestGetAgent(t *testing.T) {
 		Indicator:       "get-agent-" + uuid.New().String()[:8],
 		Name:            "Agent to Get",
 		AgentType:       "simple_chat",
-		LlmID:           uuid.NullUUID{UUID: llm.ID, Valid: true},
+		LLMID:           uuid.NullUUID{UUID: llm.ID, Valid: true},
 		SystemPrompt:    pgtype.Text{String: "test", Valid: true},
 		Enabled:         true,
 		ChatMemoryLimit: 5,
@@ -138,7 +147,7 @@ func TestDeleteAgent(t *testing.T) {
 	queries := db.New(db.Pool)
 
 	llm, err := queries.CreateLLM(context.Background(), db.CreateLLMParams{
-		Name: "del-llm-"+uuid.New().String()[:8], Provider: "openai", ModelName: "gpt-4o", Enabled: true,
+		Name: "del-llm-" + uuid.New().String()[:8], Provider: "openai", ModelName: "gpt-4o", Enabled: true,
 	})
 	if err != nil {
 		t.Fatalf("create llm: %v", err)
@@ -149,7 +158,7 @@ func TestDeleteAgent(t *testing.T) {
 		Indicator:       "del-agent-" + uuid.New().String()[:8],
 		Name:            "To Delete",
 		AgentType:       "simple_chat",
-		LlmID:           uuid.NullUUID{UUID: llm.ID, Valid: true},
+		LLMID:           uuid.NullUUID{UUID: llm.ID, Valid: true},
 		SystemPrompt:    pgtype.Text{String: "", Valid: false},
 		Enabled:         true,
 		ChatMemoryLimit: 10,
@@ -178,7 +187,7 @@ func TestUpdateAgent(t *testing.T) {
 	queries := db.New(db.Pool)
 
 	llm, err := queries.CreateLLM(context.Background(), db.CreateLLMParams{
-		Name: "upd-llm-"+uuid.New().String()[:8], Provider: "openai", ModelName: "gpt-4o", Enabled: true,
+		Name: "upd-llm-" + uuid.New().String()[:8], Provider: "openai", ModelName: "gpt-4o", Enabled: true,
 	})
 	if err != nil {
 		t.Fatalf("create llm: %v", err)
@@ -189,7 +198,7 @@ func TestUpdateAgent(t *testing.T) {
 		Indicator:       "upd-agent-" + uuid.New().String()[:8],
 		Name:            "Old Name",
 		AgentType:       "simple_chat",
-		LlmID:           uuid.NullUUID{UUID: llm.ID, Valid: true},
+		LLMID:           uuid.NullUUID{UUID: llm.ID, Valid: true},
 		SystemPrompt:    pgtype.Text{String: "old", Valid: true},
 		Enabled:         true,
 		ChatMemoryLimit: 10,

@@ -17,7 +17,7 @@ SET branding_avatar_mime = NULL,
     branding_avatar_data = NULL,
     branding_logo_url = NULL,
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key
 `
 
 func (q *Queries) ClearBrandingAvatar(ctx context.Context) (GratiaAppSetting, error) {
@@ -37,17 +37,18 @@ func (q *Queries) ClearBrandingAvatar(ctx context.Context) (GratiaAppSetting, er
 		&i.RateLimitEnabled,
 		&i.RateLimitPerMinute,
 		&i.BrandingName,
-		&i.BrandingLogoUrl,
+		&i.BrandingLogoURL,
 		&i.BrandingAvatarMime,
 		&i.BrandingAvatarData,
-		&i.LlmProviderDefaults,
+		&i.LLMProviderDefaults,
 		&i.UpdatedAt,
+		&i.BrandingAvatarStorageKey,
 	)
 	return i, err
 }
 
 const getAppSettings = `-- name: GetAppSettings :one
-SELECT id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at FROM gratia.app_settings LIMIT 1
+SELECT id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key FROM gratia.app_settings LIMIT 1
 `
 
 func (q *Queries) GetAppSettings(ctx context.Context) (GratiaAppSetting, error) {
@@ -67,11 +68,12 @@ func (q *Queries) GetAppSettings(ctx context.Context) (GratiaAppSetting, error) 
 		&i.RateLimitEnabled,
 		&i.RateLimitPerMinute,
 		&i.BrandingName,
-		&i.BrandingLogoUrl,
+		&i.BrandingLogoURL,
 		&i.BrandingAvatarMime,
 		&i.BrandingAvatarData,
-		&i.LlmProviderDefaults,
+		&i.LLMProviderDefaults,
 		&i.UpdatedAt,
+		&i.BrandingAvatarStorageKey,
 	)
 	return i, err
 }
@@ -82,7 +84,7 @@ SET branding_avatar_mime = $1,
     branding_avatar_data = $2,
     branding_logo_url = '/api/v1/branding/avatar',
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key
 `
 
 type SetBrandingAvatarParams struct {
@@ -107,11 +109,12 @@ func (q *Queries) SetBrandingAvatar(ctx context.Context, arg SetBrandingAvatarPa
 		&i.RateLimitEnabled,
 		&i.RateLimitPerMinute,
 		&i.BrandingName,
-		&i.BrandingLogoUrl,
+		&i.BrandingLogoURL,
 		&i.BrandingAvatarMime,
 		&i.BrandingAvatarData,
-		&i.LlmProviderDefaults,
+		&i.LLMProviderDefaults,
 		&i.UpdatedAt,
+		&i.BrandingAvatarStorageKey,
 	)
 	return i, err
 }
@@ -133,7 +136,7 @@ SET current_embedding_model = $1,
     branding_logo_url = $13,
     llm_provider_defaults = $14,
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key
 `
 
 type UpdateAppSettingsParams struct {
@@ -149,8 +152,8 @@ type UpdateAppSettingsParams struct {
 	RateLimitEnabled      bool        `db:"rate_limit_enabled" json:"rateLimitEnabled"`
 	RateLimitPerMinute    int32       `db:"rate_limit_per_minute" json:"rateLimitPerMinute"`
 	BrandingName          pgtype.Text `db:"branding_name" json:"brandingName"`
-	BrandingLogoUrl       pgtype.Text `db:"branding_logo_url" json:"brandingLogoUrl"`
-	LlmProviderDefaults   []byte      `db:"llm_provider_defaults" json:"llmProviderDefaults"`
+	BrandingLogoURL       pgtype.Text `db:"branding_logo_url" json:"brandingLogoUrl"`
+	LLMProviderDefaults   []byte      `db:"llm_provider_defaults" json:"llmProviderDefaults"`
 }
 
 func (q *Queries) UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsParams) (GratiaAppSetting, error) {
@@ -167,8 +170,8 @@ func (q *Queries) UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsPa
 		arg.RateLimitEnabled,
 		arg.RateLimitPerMinute,
 		arg.BrandingName,
-		arg.BrandingLogoUrl,
-		arg.LlmProviderDefaults,
+		arg.BrandingLogoURL,
+		arg.LLMProviderDefaults,
 	)
 	var i GratiaAppSetting
 	err := row.Scan(
@@ -185,11 +188,12 @@ func (q *Queries) UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsPa
 		&i.RateLimitEnabled,
 		&i.RateLimitPerMinute,
 		&i.BrandingName,
-		&i.BrandingLogoUrl,
+		&i.BrandingLogoURL,
 		&i.BrandingAvatarMime,
 		&i.BrandingAvatarData,
-		&i.LlmProviderDefaults,
+		&i.LLMProviderDefaults,
 		&i.UpdatedAt,
+		&i.BrandingAvatarStorageKey,
 	)
 	return i, err
 }

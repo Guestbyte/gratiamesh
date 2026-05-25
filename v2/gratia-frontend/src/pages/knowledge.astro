@@ -7,15 +7,15 @@ export const prerender = true;
 ---
 
 <BaseLayout title="Knowledge" activeNav="knowledge">
-  <PageHeader title="Knowledge" description="Upload and manage knowledge documents.">
-    <Button slot="actions" variant="primary" data-testid="knowledge-upload" onclick="openOverlayModal('uploadModal')">
-      Upload Document
+  <PageHeader title="Knowledge" description="Collections from uploaded files or S3 prefixes, vectorized in PostgreSQL.">
+    <Button slot="actions" variant="primary" data-testid="knowledge-new" onclick="openCreateModal()">
+      New collection
     </Button>
   </PageHeader>
 
   <ListToolbar
     searchId="knowledge-search"
-    searchPlaceholder="Search documents…"
+    searchPlaceholder="Search collections…"
     testId="knowledge-toolbar"
     filters={[
       {
@@ -23,9 +23,17 @@ export const prerender = true;
         allLabel: 'All statuses',
         options: [
           { value: 'ready', label: 'Ready' },
-          { value: 'extracting', label: 'Extracting' },
+          { value: 'extracting', label: 'Processing' },
           { value: 'error', label: 'Error' },
           { value: 'pending', label: 'Pending' },
+        ],
+      },
+      {
+        id: 'knowledge-source',
+        allLabel: 'All sources',
+        options: [
+          { value: 'files', label: 'Files' },
+          { value: 's3', label: 'S3 prefix' },
         ],
       },
     ]}
@@ -33,51 +41,99 @@ export const prerender = true;
 
   <div id="knowledge-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
   <div id="knowledge-empty" class="hidden p-8 text-center text-[var(--text-muted)]">
-    No documents. Upload the first one.
+    No knowledge collections yet.
   </div>
 
-  <div id="uploadModal" class="gm-overlay-modal" onclick="if (event.target === this) closeOverlayModal('uploadModal')">
-    <div class="gm-overlay-modal__panel">
-      <div class="card-body">
-        <h3>Upload Document</h3>
-        <div id="dropzone" class="border-2 border-dashed border-[var(--border)] rounded-lg p-8 text-center mb-4 hover:border-[var(--accent)] transition-colors cursor-pointer">
-          <div class="text-3xl mb-2">📄</div>
-          <div class="text-sm text-[var(--text-muted)]">Drag files here or click to select</div>
-          <input type="file" id="fileInput" class="hidden" accept=".txt,.pdf,.docx,.doc,.html,.md" />
+  <div id="createModal" class="gm-overlay-modal" onclick="if (event.target === this) closeOverlayModal('createModal')">
+    <div class="gm-overlay-modal__panel" style="width:min(92vw,32rem);">
+      <div class="card-body space-y-4">
+        <h3 class="text-lg font-bold">New knowledge collection</h3>
+        <div>
+          <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Name</label>
+          <input id="create-name" class="input-field w-full" required />
         </div>
-        <div id="upload-preview" class="hidden mb-4 p-3 bg-[var(--nav-hover-bg)] rounded text-sm"></div>
-        <div id="upload-progress" class="hidden mb-4">
-          <div class="h-2 bg-[var(--border)] rounded overflow-hidden">
-            <div id="progress-bar" class="h-full bg-[var(--accent)] transition-all" style="width:0%"></div>
+        <div>
+          <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Description</label>
+          <textarea id="create-desc" class="input-field w-full" rows="2"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Source</label>
+          <select id="create-source" class="input-field w-full" onchange="toggleS3Fields()">
+            <option value="files">Upload files (stored in S3)</option>
+            <option value="s3">S3 bucket prefix</option>
+          </select>
+        </div>
+        <div id="create-s3-fields" class="hidden space-y-2">
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">S3 prefix (folder path in bucket)</label>
+            <input id="create-s3-prefix" class="input-field w-full font-mono text-sm" placeholder="e.g. docs/manuals/" />
           </div>
-          <div class="text-xs text-[var(--text-muted)] mt-1" id="progress-text">Uploading...</div>
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Bucket override (optional)</label>
+            <input id="create-s3-bucket" class="input-field w-full font-mono text-sm" placeholder="default from S3_BUCKET" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Embedding model</label>
+          <select id="create-embedding-llm" class="input-field w-full" required>
+            <option value="">Loading embedding models…</option>
+          </select>
+          <p class="text-xs text-[var(--text-muted)] mt-1">Configure an LLM with type <code>embeddings</code> under LLMs first.</p>
         </div>
         <div class="flex gap-2 justify-end">
-          <button type="button" onclick="closeUploadModal()" class="btn-ghost">Cancel</button>
-          <button type="button" onclick="uploadFile()" class="btn-primary" id="upload-btn" disabled>Upload</button>
+          <button type="button" class="btn-ghost" onclick="closeOverlayModal('createModal')">Cancel</button>
+          <button type="button" class="btn-primary" onclick="createCollection()">Create</button>
         </div>
       </div>
     </div>
   </div>
 
   <div id="detailModal" class="gm-overlay-modal" onclick="if (event.target === this) closeOverlayModal('detailModal')">
-    <div class="gm-overlay-modal__panel" style="width:min(92vw,42rem);">
+    <div class="gm-overlay-modal__panel" style="width:min(92vw,52rem);max-height:90vh;overflow:auto;">
       <div class="card-body">
         <div class="flex justify-between items-start mb-4">
-          <h3 class="text-lg font-bold" id="detail-name">Document</h3>
-          <button onclick="closeDetailModal()" class="btn-ghost btn-sm">✕</button>
+          <div>
+            <h3 class="text-lg font-bold" id="detail-name">Collection</h3>
+            <p class="text-xs text-[var(--text-muted)]" id="detail-meta"></p>
+          </div>
+          <button type="button" onclick="closeDetailModal()" class="btn-ghost btn-sm" aria-label="Close">✕</button>
         </div>
-        <div class="flex gap-2 mb-4">
+        <div class="flex flex-wrap gap-2 mb-4">
           <span id="detail-status" class="badge badge-info">...</span>
-          <span id="detail-size" class="text-xs text-[var(--text-muted)]">...</span>
+          <span id="detail-source" class="badge"></span>
+          <span id="detail-doc-count" class="badge text-xs"></span>
         </div>
-        <div class="mb-4">
-          <div class="text-xs font-medium text-[var(--text-muted)] mb-1">Extracted Text</div>
-          <div id="detail-text" class="text-sm p-3 bg-[var(--nav-hover-bg)] rounded max-h-48 overflow-y-auto font-mono text-xs whitespace-pre-wrap"></div>
+        <div id="detail-s3-actions" class="hidden mb-4">
+          <button type="button" class="btn-secondary btn-sm" onclick="syncS3()">Sync from S3</button>
         </div>
-        <div class="flex gap-2">
-          <button onclick="reindexCurrent()" class="btn-secondary btn-sm">Reindex</button>
-          <button onclick="deleteCurrent()" class="btn-danger btn-sm">Delete</button>
+        <div id="detail-upload-zone" class="hidden border border-dashed border-[var(--border)] rounded p-4 mb-4 text-center">
+          <input type="file" id="detail-file" class="hidden" accept=".txt,.pdf,.docx,.doc,.html,.md,.json" />
+          <button type="button" class="btn-secondary btn-sm" onclick="document.getElementById('detail-file').click()">Add file</button>
+        </div>
+        <div class="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-2">Documents</div>
+        <div class="overflow-x-auto border border-[var(--border)] rounded-lg mb-3 max-h-56 overflow-y-auto">
+          <table class="gm-table w-full text-sm">
+            <thead>
+              <tr class="gm-table__tr">
+                <th class="gm-table__th text-left">File</th>
+                <th class="gm-table__th text-left">Size</th>
+                <th class="gm-table__th text-left">Status</th>
+                <th class="gm-table__th text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="detail-docs"></tbody>
+          </table>
+        </div>
+        <div id="doc-preview-wrap" class="hidden mb-4 rounded-lg border border-[var(--border)] bg-[var(--nav-hover-bg)] p-3">
+          <div class="flex justify-between items-center mb-2">
+            <h4 class="text-sm font-semibold m-0">Preview</h4>
+            <button type="button" class="btn-ghost btn-sm" onclick="closeDocPreview()">Close</button>
+          </div>
+          <pre id="doc-preview-body" class="text-xs whitespace-pre-wrap max-h-48 overflow-y-auto m-0 font-mono text-[var(--text-muted)]"></pre>
+        </div>
+        <div class="flex gap-2 flex-wrap">
+          <button type="button" onclick="reindexCurrent()" class="btn-secondary btn-sm">Reindex all</button>
+          <button type="button" onclick="deleteCurrent()" class="btn-danger btn-sm">Delete collection</button>
         </div>
       </div>
     </div>
@@ -85,6 +141,91 @@ export const prerender = true;
 
   <script is:inline>
     let currentKnowledgeId = null;
+    let currentKnowledge = null;
+
+    function pgField(v) {
+      if (v == null) return '';
+      if (typeof v === 'string') return v;
+      if (v.String != null) return v.Valid === false ? '' : String(v.String);
+      return '';
+    }
+
+    function toggleS3Fields() {
+      const st = document.getElementById('create-source').value;
+      document.getElementById('create-s3-fields').classList.toggle('hidden', st !== 's3');
+    }
+
+    async function loadEmbeddingLLMs() {
+      const sel = document.getElementById('create-embedding-llm');
+      if (!sel) return;
+      try {
+        const res = await fetch('/api/v1/llm?type=embeddings', { credentials: 'include' });
+        if (!res.ok) throw new Error('fetch failed');
+        const llms = await res.json();
+        const enabled = (llms || []).filter((l) => l.enabled !== false);
+        if (enabled.length === 0) {
+          sel.innerHTML = '<option value="">No embedding models — add one in LLMs</option>';
+          return;
+        }
+        sel.innerHTML =
+          '<option value="">Select embedding model…</option>' +
+          enabled
+            .map((l) => {
+              const label = `${l.name} (${l.provider}/${l.modelName || l.model_name || 'model'})`;
+              return `<option value="${l.id}">${escapeHtml(label)}</option>`;
+            })
+            .join('');
+      } catch (_e) {
+        sel.innerHTML = '<option value="">Could not load embedding models</option>';
+      }
+    }
+
+    function openCreateModal() {
+      openOverlayModal('createModal');
+      toggleS3Fields();
+      loadEmbeddingLLMs();
+    }
+
+    async function createCollection() {
+      const name = document.getElementById('create-name').value.trim();
+      if (!name) return;
+      const embeddingLlmId = document.getElementById('create-embedding-llm')?.value?.trim();
+      if (!embeddingLlmId) {
+        window.showToast?.('Select an embedding model', 'error');
+        return;
+      }
+      const body = {
+        name,
+        description: document.getElementById('create-desc').value.trim(),
+        source_type: document.getElementById('create-source').value,
+        embedding_llm_id: embeddingLlmId,
+      };
+      if (body.source_type === 's3') {
+        body.s3_prefix = document.getElementById('create-s3-prefix').value.trim();
+        body.s3_bucket = document.getElementById('create-s3-bucket').value.trim();
+        if (!body.s3_prefix) {
+          window.showToast?.('S3 prefix is required', 'error');
+          return;
+        }
+      }
+      const res = await fetch('/api/v1/knowledge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        window.showToast?.(err.error || 'Create failed', 'error');
+        return;
+      }
+      closeOverlayModal('createModal');
+      document.getElementById('create-name').value = '';
+      document.getElementById('create-desc').value = '';
+      await loadKnowledge();
+      const k = await res.json();
+      openDetail(k.id);
+    }
 
     async function loadKnowledge() {
       try {
@@ -92,10 +233,12 @@ export const prerender = true;
         if (!res.ok) return;
         const items = await res.json();
         const filter = GMListFilters.readSelect('knowledge-status');
+        const source = GMListFilters.readSelect('knowledge-source');
         const search = GMListFilters.readSearch('knowledge-search');
 
         const filtered = items.filter((k) => {
           if (filter && k.status !== filter) return false;
+          if (source && (k.sourceType || k.source_type || 'files') !== source) return false;
           return GMListFilters.matchesFields(k, search, ['name']);
         });
 
@@ -108,134 +251,308 @@ export const prerender = true;
         }
         empty.classList.add('hidden');
 
-        const iconMap = { 'application/pdf': '📄', 'text/plain': '📝', 'text/markdown': '📝', 'text/html': '🌐' };
-        grid.innerHTML = filtered.map(k => {
-          const icon = iconMap[k.content_type?.String] || '📄';
-          const statusClass = k.status === 'ready' ? 'badge-success' : k.status === 'error' ? 'badge-error' : k.status === 'extracting' ? 'badge-info' : 'badge-warning';
-          return `
+        grid.innerHTML = filtered
+          .map((k) => {
+            const st = k.sourceType || k.source_type || 'files';
+            const statusClass =
+              k.status === 'ready' ? 'badge-success' : k.status === 'error' ? 'badge-error' : 'badge-info';
+            return `
             <div class="card cursor-pointer hover:shadow-md transition-all" onclick="openDetail('${k.id}')">
               <div class="card-body">
                 <div class="flex items-start justify-between mb-2">
-                  <div class="text-2xl">${icon}</div>
+                  <div class="text-2xl">${st === 's3' ? '🪣' : '📚'}</div>
                   <span class="badge ${statusClass}">${k.status}</span>
                 </div>
-                <div class="font-medium text-sm truncate mb-1">${k.name}</div>
-                <div class="text-xs text-[var(--text-muted)]">${k.file_name?.String || ''} · ${formatSize(k.file_size?.Int64)}</div>
+                <div class="font-medium text-sm truncate mb-1">${escapeHtml(k.name)}</div>
+                <div class="text-xs text-[var(--text-muted)]">${st === 's3' ? 'S3: ' + escapeHtml(pgField(k.s3Prefix || k.s3_prefix) || '—') : 'File uploads'}</div>
               </div>
-            </div>
-          `;
-        }).join('');
-      } catch (e) {}
+            </div>`;
+          })
+          .join('');
+      } catch (_e) {}
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function docFileName(d) {
+      return d.fileName || d.file_name || d.filename || '—';
+    }
+
+    function docFileSize(d) {
+      const n = d.fileSize?.Int64 ?? d.fileSize?.int64 ?? d.file_size ?? d.fileSize;
+      if (n == null || n === '') return '—';
+      const num = Number(n);
+      return Number.isFinite(num) ? formatSize(num) : '—';
     }
 
     function formatSize(bytes) {
-      if (!bytes) return '0 B';
       if (bytes < 1024) return bytes + ' B';
-      if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
-      return (bytes/(1024*1024)).toFixed(1) + ' MB';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    function docStatusBadge(status) {
+      const s = status || 'pending';
+      const cls =
+        s === 'ready' ? 'badge-success' : s === 'error' ? 'badge-error' : 'badge-info';
+      return `<span class="badge ${cls} text-xs">${escapeHtml(s)}</span>`;
+    }
+
+    function closeDocPreview() {
+      document.getElementById('doc-preview-wrap')?.classList.add('hidden');
+      const body = document.getElementById('doc-preview-body');
+      if (body) body.textContent = '';
+    }
+
+    async function loadDocuments(knowledgeId) {
+      const tbody = document.getElementById('detail-docs');
+      if (!tbody || !knowledgeId) return;
+      closeDocPreview();
+      tbody.innerHTML =
+        '<tr><td colspan="4" class="gm-table__empty">Loading documents…</td></tr>';
+      try {
+        const res = await fetch(`/api/v1/knowledge/${knowledgeId}/documents`, {
+          credentials: 'include',
+        });
+        if (!res.ok) throw new Error('fetch failed');
+        const docs = await res.json();
+        const countEl = document.getElementById('detail-doc-count');
+        if (countEl) countEl.textContent = `${docs.length} file${docs.length === 1 ? '' : 's'}`;
+        if (!docs.length) {
+          tbody.innerHTML =
+            '<tr><td colspan="4" class="gm-table__empty">No documents yet</td></tr>';
+          return;
+        }
+        tbody.innerHTML = docs
+          .map((d) => {
+            const id = d.id;
+            const fn = docFileName(d);
+            const fnEnc = encodeURIComponent(fn);
+            return `<tr class="gm-table__tr">
+              <td class="gm-table__td max-w-[14rem] truncate" title="${escapeHtml(fn)}">${escapeHtml(fn)}</td>
+              <td class="gm-table__td whitespace-nowrap text-[var(--text-muted)]">${escapeHtml(docFileSize(d))}</td>
+              <td class="gm-table__td">${docStatusBadge(d.status)}</td>
+              <td class="gm-table__td text-right whitespace-nowrap space-x-1">
+                <button type="button" class="btn-ghost btn-sm doc-preview" data-id="${id}">Preview</button>
+                <button type="button" class="btn-ghost btn-sm doc-download" data-id="${id}" data-fn="${fnEnc}">Download</button>
+                <button type="button" class="btn-danger btn-sm doc-del" data-id="${id}">Remove</button>
+              </td>
+            </tr>`;
+          })
+          .join('');
+        tbody.querySelectorAll('.doc-preview').forEach((btn) => {
+          btn.addEventListener('click', () => previewDocument(knowledgeId, btn.getAttribute('data-id')));
+        });
+        tbody.querySelectorAll('.doc-download').forEach((btn) => {
+          btn.addEventListener('click', () =>
+            downloadDocument(
+              knowledgeId,
+              btn.getAttribute('data-id'),
+              decodeURIComponent(btn.getAttribute('data-fn') || 'download')
+            )
+          );
+        });
+        tbody.querySelectorAll('.doc-del').forEach((btn) => {
+          btn.addEventListener('click', () => deleteDocument(knowledgeId, btn.getAttribute('data-id')));
+        });
+      } catch (_e) {
+        tbody.innerHTML =
+          '<tr><td colspan="4" class="gm-table__empty">Could not load documents</td></tr>';
+      }
+    }
+
+    async function previewDocument(knowledgeId, docId) {
+      if (!knowledgeId || !docId) return;
+      const wrap = document.getElementById('doc-preview-wrap');
+      const body = document.getElementById('doc-preview-body');
+      if (wrap) wrap.classList.remove('hidden');
+      if (body) body.textContent = 'Loading…';
+      try {
+        const res = await fetch(
+          `/api/v1/knowledge/${knowledgeId}/documents/${docId}/preview`,
+          { credentials: 'include' }
+        );
+        const pv = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(pv.error || res.statusText);
+        if (body) {
+          if (pv.note) {
+            body.textContent = pv.note + (pv.truncated ? ' (truncated)' : '');
+          } else {
+            body.textContent = (pv.text || '') + (pv.truncated ? '\n\n… (truncated)' : '');
+          }
+        }
+      } catch (e) {
+        if (body) body.textContent = String(e.message || e);
+      }
+    }
+
+    async function downloadDocument(knowledgeId, docId, filename) {
+      if (!knowledgeId || !docId) return;
+      try {
+        const res = await fetch(`/api/v1/knowledge/${knowledgeId}/documents/${docId}/file`, {
+          credentials: 'include',
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || res.statusText);
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename || 'download';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (e) {
+        window.showToast?.(String(e.message || e), 'error');
+      }
+    }
+
+    async function deleteDocument(knowledgeId, docId) {
+      if (!knowledgeId || !docId) return;
+      const ok = await window.sofiaConfirm?.({
+        title: 'Remove document',
+        message: 'Remove this file from the collection and delete its vectors?',
+        danger: true,
+        confirmText: 'Remove',
+      });
+      if (!ok) return;
+      const res = await fetch(`/api/v1/knowledge/${knowledgeId}/documents/${docId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (res.ok) {
+        window.showToast?.('Document removed', 'success');
+        await loadDocuments(knowledgeId);
+        loadKnowledge();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        window.showToast?.(err.error || 'Delete failed', 'error');
+      }
     }
 
     async function openDetail(id) {
       currentKnowledgeId = id;
-      try {
-        const res = await fetch(`/api/v1/knowledge/${id}`, { credentials: 'include' });
-        if (!res.ok) return;
-        const k = await res.json();
-        document.getElementById('detail-name').textContent = k.name;
-        document.getElementById('detail-status').textContent = k.status;
-        document.getElementById('detail-status').className = `badge ${k.status === 'ready' ? 'badge-success' : k.status === 'error' ? 'badge-error' : 'badge-info'}`;
-        document.getElementById('detail-size').textContent = formatSize(k.file_size?.Int64);
-        document.getElementById('detail-text').textContent = k.extracted_text?.String || '(no text extracted)';
-        openOverlayModal('detailModal');
-      } catch (e) {}
+      const res = await fetch(`/api/v1/knowledge/${id}`, { credentials: 'include' });
+      if (!res.ok) return;
+      const k = await res.json();
+      currentKnowledge = k;
+      const st = k.sourceType || k.source_type || 'files';
+      document.getElementById('detail-name').textContent = k.name;
+      document.getElementById('detail-meta').textContent = pgField(k.description) || '';
+      document.getElementById('detail-status').textContent = k.status;
+      document.getElementById('detail-status').className = `badge ${k.status === 'ready' ? 'badge-success' : k.status === 'error' ? 'badge-error' : 'badge-info'}`;
+      document.getElementById('detail-source').textContent = st === 's3' ? 'S3 prefix' : 'Files';
+      const count = k.documentCount ?? k.document_count ?? (k.documents || []).length;
+      const countEl = document.getElementById('detail-doc-count');
+      if (countEl) countEl.textContent = `${count} file${count === 1 ? '' : 's'}`;
+      document.getElementById('detail-s3-actions').classList.toggle('hidden', st !== 's3');
+      document.getElementById('detail-upload-zone').classList.toggle('hidden', st === 's3');
+      openOverlayModal('detailModal');
+      await loadDocuments(id);
     }
 
     function closeDetailModal() {
+      closeDocPreview();
       closeOverlayModal('detailModal');
       currentKnowledgeId = null;
+      currentKnowledge = null;
     }
 
-    async function reindexCurrent() {
-      if (!currentKnowledgeId || !confirm('Reindex this document?')) return;
-      try {
-        await fetch(`/api/v1/knowledge/${currentKnowledgeId}/reindex`, { method: 'POST', credentials: 'include' });
-        closeDetailModal();
-        loadKnowledge();
-      } catch (e) {}
-    }
-
-    async function deleteCurrent() {
-      if (!currentKnowledgeId || !confirm('Delete this document?')) return;
-      try {
-        await fetch(`/api/v1/knowledge/${currentKnowledgeId}`, { method: 'DELETE', credentials: 'include' });
-        closeDetailModal();
-        loadKnowledge();
-      } catch (e) {}
-    }
-
-    const dropzone = document.getElementById('dropzone');
-    const fileInput = document.getElementById('fileInput');
-    let selectedFile = null;
-
-    dropzone.addEventListener('click', () => fileInput.click());
-    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('border-[var(--accent)]'); });
-    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('border-[var(--accent)]'));
-    dropzone.addEventListener('drop', (e) => {
-      e.preventDefault();
-      dropzone.classList.remove('border-[var(--accent)]');
-      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
-    });
-    fileInput.addEventListener('change', (e) => { if (e.target.files.length) handleFile(e.target.files[0]); });
-
-    function handleFile(file) {
-      selectedFile = file;
-      document.getElementById('upload-preview').classList.remove('hidden');
-      document.getElementById('upload-preview').textContent = `${file.name} (${formatSize(file.size)})`;
-      document.getElementById('upload-btn').disabled = false;
-    }
-
-    async function uploadFile() {
-      if (!selectedFile) return;
-      const form = new FormData();
-      form.append('file', selectedFile);
-      form.append('name', selectedFile.name);
-
-      document.getElementById('upload-btn').disabled = true;
-      document.getElementById('upload-progress').classList.remove('hidden');
-      document.getElementById('progress-bar').style.width = '30%';
-
-      try {
-        const res = await fetch('/api/v1/knowledge/upload', {
-          method: 'POST',
-          body: form,
-          credentials: 'include'
-        });
-        document.getElementById('progress-bar').style.width = '100%';
-        if (res.ok) {
-          setTimeout(() => {
-            closeUploadModal();
-            loadKnowledge();
-          }, 500);
+    document.getElementById('detail-file')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file || !currentKnowledgeId) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/documents/upload`, {
+        method: 'POST',
+        body: fd,
+        credentials: 'include',
+      });
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (data.embedding_warning) {
+          window.showToast?.('Saved (text indexed; embeddings failed — check Bifrost embedding model)', 'warning');
         } else {
-          alert('Upload error: ' + res.status);
+          window.showToast?.('Document ingested', 'success');
         }
-      } catch (e) {
-        alert('Connection error');
+        await loadDocuments(currentKnowledgeId);
+        loadKnowledge();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        const msg = typeof err.error === 'string' ? err.error : err.error || 'Upload failed';
+        window.showToast?.(msg, 'error');
+      }
+      e.target.value = '';
+    });
+
+    async function syncS3() {
+      if (!currentKnowledgeId) return;
+      const ok = await window.sofiaConfirm?.({
+        title: 'Sync S3',
+        message: 'Import objects from the configured prefix and reindex?',
+      });
+      if (!ok) return;
+      const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/sync-s3`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        window.showToast?.(`Imported ${data.imported || 0}, skipped ${data.skipped || 0}`, 'success');
+        await loadDocuments(currentKnowledgeId);
+        loadKnowledge();
+      } else {
+        window.showToast?.(data.error || 'Sync failed', 'error');
       }
     }
 
-    function closeUploadModal() {
-      closeOverlayModal('uploadModal');
-      document.getElementById('upload-progress').classList.add('hidden');
-      document.getElementById('upload-preview').classList.add('hidden');
-      document.getElementById('upload-btn').disabled = true;
-      selectedFile = null;
-      fileInput.value = '';
+    async function reindexCurrent() {
+      if (!currentKnowledgeId) return;
+      const ok = await window.sofiaConfirm?.({ title: 'Reindex', message: 'Rebuild all chunks and embeddings?' });
+      if (!ok) return;
+      try {
+        const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/reindex`, {
+          method: 'POST',
+          credentials: 'include',
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          window.showToast?.(data.error || 'Reindex failed', 'error');
+        } else {
+          window.showToast?.('Reindex completed', 'success');
+        }
+      } catch (_e) {
+        window.showToast?.('Connection error during reindex', 'error');
+      }
+      await openDetail(currentKnowledgeId);
+      loadKnowledge();
+    }
+
+    async function deleteCurrent() {
+      if (!currentKnowledgeId) return;
+      const ok = await window.sofiaConfirm?.({
+        title: 'Delete collection',
+        message: 'Delete this knowledge collection and all vectors?',
+        danger: true,
+        confirmText: 'Delete',
+      });
+      if (!ok) return;
+      await fetch(`/api/v1/knowledge/${currentKnowledgeId}`, { method: 'DELETE', credentials: 'include' });
+      closeDetailModal();
+      loadKnowledge();
     }
 
     GMListFilters.wire({
       searchId: 'knowledge-search',
-      filterIds: ['knowledge-status'],
+      filterIds: ['knowledge-status', 'knowledge-source'],
       onFilter: loadKnowledge,
     });
     loadKnowledge();

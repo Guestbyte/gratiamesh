@@ -1,0 +1,97 @@
+package handlers
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"os"
+	"time"
+
+	"gratia/internal/db"
+)
+
+type footerStatusResponse struct {
+	Version            string                     `json:"version"`
+	AppName            string                     `json:"app_name"`
+	HealthStatus       string                     `json:"health_status"`
+	HealthComponents   map[string]healthComponent `json:"health_components"`
+	ChatRequests5m     int64                      `json:"chat_requests_5m"`
+	ChatTokens5m       int64                      `json:"chat_tokens_5m"`
+	ChatSessionsActive int64                      `json:"chat_sessions_active_5m"`
+	CheckedAt          string                     `json:"checked_at"`
+}
+
+func FooterStatus(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+
+	version := os.Getenv("GRATIA_VERSION")
+	if version == "" {
+		version = os.Getenv("APP_VERSION")
+	}
+	if version == "" {
+		version = "dev"
+	}
+
+	out := footerStatusResponse{
+		Version:          version,
+		AppName:          "GratiaMesh",
+		HealthStatus:     "ok",
+		HealthComponents: collectHealthComponents(ctx),
+		CheckedAt:        time.Now().Format(time.RFC3339),
+	}
+
+	since5m := timestamptzSince(5 * time.Minute)
+	if c, err := queries.CountUsageLogChatSince(ctx, since5m); err == nil {
+		out.ChatRequests5m = c
+	}
+	if t, err := queries.SumUsageTokensChatSince(ctx, since5m); err == nil {
+		out.ChatTokens5m = t
+	}
+	if c, err := queries.CountChatSessionsActiveSince(ctx, since5m); err == nil {
+		out.ChatSessionsActive = c
+	}
+
+	for _, c := range out.HealthComponents {
+		if c.Status != "ok" {
+			out.HealthStatus = "degraded"
+			break
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
+}
+
+func collectHealthComponents(ctx context.Context) map[string]healthComponent {
+	out := map[string]healthComponent{
+		"app":      {Status: "ok"},
+		"postgres": {Status: "unknown"},
+		"bifrost":  {Status: "unknown"},
+	}
+
+	if db.Pool == nil {
+		out["postgres"] = healthComponent{Status: "error", Detail: "not connected"}
+	} else {
+		start := time.Now()
+		if err := db.Pool.Ping(ctx); err != nil {
+			out["postgres"] = healthComponent{Status: "error", Detail: err.Error(), Latency: time.Since(start).Milliseconds()}
+		} else {
+			out["postgres"] = healthComponent{Status: "ok", Latency: time.Since(start).Milliseconds()}
+		}
+	}
+
+	bifrostStart := time.Now()
+	bifrostResp, bifrostErr := bifrostAPI(http.MethodGet, "/v1/models", nil)
+	if bifrostErr != nil {
+		out["bifrost"] = healthComponent{Status: "error", Detail: bifrostErr.Error(), Latency: time.Since(bifrostStart).Milliseconds()}
+	} else {
+		defer bifrostResp.Body.Close()
+		if bifrostResp.StatusCode >= 200 && bifrostResp.StatusCode < 300 {
+			out["bifrost"] = healthComponent{Status: "ok", Latency: time.Since(bifrostStart).Milliseconds()}
+		} else {
+			out["bifrost"] = healthComponent{Status: "error", Detail: bifrostResp.Status, Latency: time.Since(bifrostStart).Milliseconds()}
+		}
+	}
+	return out
+}

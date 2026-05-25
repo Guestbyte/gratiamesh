@@ -34,7 +34,6 @@ export default defineConfig({
         '/api': proxy(apiTarget),
         '/health': proxy(apiTarget),
         '/v1': proxy(apiTarget),
-        '/raw': proxy(apiTarget),
         '/metrics': proxy(apiTarget),
         '/openapi.json': proxy(apiTarget),
         '/docs': proxy(apiTarget),

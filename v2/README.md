@@ -17,6 +17,7 @@ Backend Go monolítico (**Chi + eino + Bifrost + PostgreSQL 17**) que sirve la U
 ```bash
 cd v2
 cp .env.example .env
+make secrets-init   # .secrets/db_password.txt + bifrost_db_password.txt (gitignored)
 make dev
 ```
 
@@ -247,7 +248,7 @@ gratia-backend/
 | DELETE | `/v1/providers/{name}` | Eliminar provider |
 | GET | `/v1/providers/keys` | Todas las keys registradas (mirror de `/api/keys`) |
 | GET/POST/PUT/DELETE | `/v1/providers/{provider}/keys` | CRUD de keys por provider |
-| POST | `/raw/v1/chat/completions` | Proxy OpenAI-compatible (streaming soportado) |
+| POST | `/v1/chat/completions` | Proxy OpenAI-compatible (streaming soportado) |
 | POST | `/v1/chat/completions` | Alias OpenAI-compatible |
 
 > Los providers “base” entregados por Bifrost se gestionan solo vía `GET`/`PUT`; no se pueden recrear con `POST` (Bifrost retorna `409`).
@@ -276,7 +277,7 @@ curl 'http://localhost:8082/api/providers/openrouter/keys' \
   }'
 
 # Chat completions vía proxy GratiaMesh
-curl 'http://localhost:8080/raw/v1/chat/completions' \
+curl 'http://localhost:8080/v1/chat/completions' \
   -H 'Content-Type: application/json' \
   --data-raw '{
     "model":"openrouter/google/gemini-3.1-flash-lite",
@@ -318,7 +319,7 @@ curl 'http://localhost:8080/raw/v1/chat/completions' \
 ### Wave 3: Async + Streaming
 | Tarea | Descripción | Estado |
 |-------|-------------|--------|
-| T14 | SSE streaming `/raw/v1/chat/completions` | ✅ (via Gateway) |
+| T14 | SSE streaming `/v1/chat/completions` | ✅ (via Gateway) |
 | T15 | River workers + DLQ | ⏳ (workers stub; falta River real + DLQ middleware) |
 | T16 | Rate limiting middleware | ✅ |
 | T17 | Observability (OTel + Jaeger) | ⏳ (tracer init; falta Jaeger profile + métricas) |

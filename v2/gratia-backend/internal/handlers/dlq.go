@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"gratia/internal/db"
+	"gratia/internal/httpx"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -39,7 +40,7 @@ func ListDLQ(w http.ResponseWriter, r *http.Request) {
 		Offset:  offset,
 	})
 	if err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/dlq", err)
 		return
 	}
 
@@ -56,7 +57,7 @@ func GetDLQItem(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
-		http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 
@@ -65,7 +66,7 @@ func GetDLQItem(w http.ResponseWriter, r *http.Request) {
 
 	item, err := queries.GetFailedJobByID(ctx, id)
 	if err != nil {
-		http.Error(w, `{"error":"not found"}`, http.StatusNotFound)
+		httpx.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
 
@@ -77,7 +78,7 @@ func RetryDLQItem(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
-		http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 
@@ -86,14 +87,14 @@ func RetryDLQItem(w http.ResponseWriter, r *http.Request) {
 
 	item, err := queries.GetFailedJobByID(ctx, id)
 	if err != nil {
-		http.Error(w, `{"error":"not found"}`, http.StatusNotFound)
+		httpx.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
 
 	if err := queries.MarkFailedJobRetried(ctx, db.MarkFailedJobRetriedParams{
 		ID: id,
 	}); err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/dlq", err)
 		return
 	}
 
@@ -109,7 +110,7 @@ func DeleteDLQItem(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
-		http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 
@@ -117,7 +118,7 @@ func DeleteDLQItem(w http.ResponseWriter, r *http.Request) {
 	queries := db.New(db.Pool)
 
 	if err := queries.DeleteFailedJob(ctx, id); err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/dlq", err)
 		return
 	}
 

@@ -15,6 +15,30 @@ export const prerender = true;
     </Button>
   </PageHeader>
 
+  <ListToolbar
+    searchId="users-search"
+    searchPlaceholder="Search email or name…"
+    testId="users-toolbar"
+    filters={[
+      {
+        id: 'users-role',
+        allLabel: 'All roles',
+        options: [
+          { value: 'admin', label: 'Admin' },
+          { value: 'user', label: 'User' },
+        ],
+      },
+      {
+        id: 'users-status',
+        allLabel: 'All statuses',
+        options: [
+          { value: 'enabled', label: 'Active' },
+          { value: 'disabled', label: 'Inactive' },
+        ],
+      },
+    ]}
+  />
+
   <div class="card">
     <div class="card-body p-0">
       <div id="users-loading" class="p-5 text-center">
@@ -28,6 +52,7 @@ export const prerender = true;
               <th class="gm-table__th">Name</th>
               <th class="gm-table__th">Role</th>
               <th class="gm-table__th">Status</th>
+              <th class="gm-table__th">API Key</th>
               <th class="gm-table__th text-right">Actions</th>
             </tr>
           </thead>
@@ -37,6 +62,7 @@ export const prerender = true;
       <div id="users-empty" class="hidden p-5 text-center text-[var(--text-muted)]">
         No users registered.
       </div>
+      <div id="users-error" class="hidden p-5 text-center text-[var(--gm-error)]"></div>
     </div>
   </div>
 
@@ -99,6 +125,17 @@ export const prerender = true;
     </form>
   </Modal>
 
+  <Modal id="apiKeyModal" title="API Key" size="md">
+    <p class="text-sm text-[var(--text-muted)] mb-3">
+      Copy this key now. It authenticates <code class="text-xs">/v1/chat/completions</code> (Bearer). It will not be shown again.
+    </p>
+    <input type="text" id="created-api-key" readonly class="input-field w-full font-mono text-xs mb-4" />
+    <div class="flex gap-2 justify-end">
+      <button type="button" id="api-key-copy-btn" class="btn-secondary">Copy</button>
+      <button type="button" onclick="GMModals['apiKeyModal'].close()" class="btn-primary">Done</button>
+    </div>
+  </Modal>
+
   <Modal id="confirmUserModal" title="Confirm" size="sm">
     <p id="confirmUserMsg" class="mb-6 text-[var(--text-muted)]"></p>
     <div class="flex gap-2 justify-end">
@@ -124,8 +161,18 @@ export const prerender = true;
       });
     }
 
+    function showUsersLoadError(msg) {
+      document.getElementById('users-loading').style.display = 'none';
+      document.getElementById('users-table').style.display = 'none';
+      document.getElementById('users-empty').classList.add('hidden');
+      const err = document.getElementById('users-error');
+      err.textContent = msg;
+      err.classList.remove('hidden');
+    }
+
     function renderUsers(users) {
         document.getElementById('users-loading').style.display = 'none';
+        document.getElementById('users-error').classList.add('hidden');
         const tbody = document.getElementById('users-list');
         const empty = document.getElementById('users-empty');
         if (!users || users.length === 0) {
@@ -142,9 +189,11 @@ export const prerender = true;
             <td class="gm-table__td">${u.name || '-'}</td>
             <td class="gm-table__td"><span class="badge ${u.role === 'admin' ? 'badge-info' : ''}">${u.role}</span></td>
             <td class="gm-table__td"><span class="badge ${u.enabled ? 'badge-success' : 'badge-error'}">${u.enabled ? 'Active' : 'Inactive'}</span></td>
+            <td class="gm-table__td"><span class="badge ${u.has_api_key ? 'badge-success' : 'badge-error'}">${u.has_api_key ? 'Yes' : 'No'}</span></td>
             <td class="gm-table__td text-right">
-              <button onclick="openEditUser('${u.id}')" class="btn-sm btn-ghost" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x270E;</button>
-              <button onclick="promptDeleteUser('${u.id}')" class="btn-sm btn-danger ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F5D1;</button>
+              <button type="button" onclick="promptRegenerateApiKey('${u.id}')" class="btn-sm btn-ghost" title="Regenerate API key" data-testid="users-regenerate-key" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F511;</button>
+              <button type="button" onclick="openEditUser('${u.id}')" class="btn-sm btn-ghost ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x270E;</button>
+              <button type="button" onclick="promptDeleteUser('${u.id}')" class="btn-sm btn-danger ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F5D1;</button>
             </td>
           </tr>
         `).join('');
@@ -153,16 +202,65 @@ export const prerender = true;
     async function loadUsers() {
       try {
         const res = await fetch('/api/v1/users', { credentials: 'include' });
-        if (!res.ok) return;
+        if (!res.ok) {
+          showUsersLoadError('Could not load users (' + res.status + ').');
+          return;
+        }
         usersCache = await res.json();
         renderUsers(filterUsers(usersCache));
-      } catch (e) {}
+      } catch (e) {
+        showUsersLoadError('Connection error while loading users.');
+      }
     }
 
     GMListFilters.wire({
       searchId: 'users-search',
       filterIds: ['users-role', 'users-status'],
       onFilter: () => renderUsers(filterUsers(usersCache)),
+    });
+
+    function showApiKeyModal(plainKey) {
+      document.getElementById('created-api-key').value = plainKey;
+      GMModals['apiKeyModal'].open();
+    }
+
+    async function promptRegenerateApiKey(id) {
+      const u = usersCache.find((x) => x.id === id);
+      const label = u ? u.email : id;
+      const ok = await window.sofiaConfirm?.({
+        title: 'Regenerate API key',
+        message: 'Regenerate the API key for ' + label + '? The current key will stop working immediately.',
+        confirmText: 'Regenerate',
+        cancelText: 'Cancel',
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        const res = await fetch('/api/v1/users/' + id + '/api-key/regenerate', {
+          method: 'POST',
+          credentials: 'include',
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          alert('Error: ' + (err.error || res.status));
+          return;
+        }
+        const data = await res.json();
+        loadUsers();
+        if (data.api_key) showApiKeyModal(data.api_key);
+      } catch (e) {
+        alert('Connection error');
+      }
+    }
+
+    document.getElementById('api-key-copy-btn')?.addEventListener('click', async () => {
+      const input = document.getElementById('created-api-key');
+      try {
+        await navigator.clipboard.writeText(input.value);
+      } catch (e) {
+        input.select();
+        document.execCommand('copy');
+      }
     });
 
     function promptDeleteUser(id) {
@@ -208,18 +306,21 @@ export const prerender = true;
         role: document.querySelector('input[name="role"]:checked').value,
       };
       try {
-        const res = await fetch('/api/v1/auth/register', {
+        const res = await fetch('/api/v1/users', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
           credentials: 'include',
         });
         if (res.ok) {
+          const data = await res.json();
           GMModals['createUserModal'].close();
           document.getElementById('createForm').reset();
           loadUsers();
+          if (data.api_key) showApiKeyModal(data.api_key);
         } else {
-          alert('Error: ' + res.status);
+          const err = await res.json().catch(() => ({}));
+          alert('Error: ' + (err.error || res.status));
         }
       } catch (e) {}
     });

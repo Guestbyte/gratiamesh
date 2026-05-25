@@ -4,11 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"gratia/internal/agents/memory"
+	"gratia/internal/retrieval"
 
 	"github.com/cloudwego/eino/components/model"
-	"github.com/cloudwego/eino/components/retriever"
 	"github.com/cloudwego/eino/schema"
 	"github.com/google/uuid"
 )
@@ -23,13 +24,13 @@ type Tool struct {
 }
 
 type SupervisorConfig struct {
-	AgentID        uuid.UUID
-	SystemPrompt   string
-	Tools          []Tool
-	SubAgents      map[string]*SubAgent
-	MessageStore   *memory.PostgresMessageStore
-	Retriever      retriever.Retriever
-	ChatModel      model.ToolCallingChatModel
+	AgentID      uuid.UUID
+	SystemPrompt string
+	Tools        []Tool
+	SubAgents    map[string]*SubAgent
+	MessageStore *memory.PostgresMessageStore
+	Retriever    *retrieval.EinoHybridRetriever
+	ChatModel    model.ToolCallingChatModel
 }
 
 type SubAgent struct {
@@ -52,9 +53,9 @@ type SupervisorInput struct {
 }
 
 type SupervisorOutput struct {
-	Message      *schema.Message
-	ToolCalls    []schema.ToolCall
-	CalledAgent  string
+	Message     *schema.Message
+	ToolCalls   []schema.ToolCall
+	CalledAgent string
 }
 
 func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*SupervisorOutput, error) {
@@ -63,10 +64,13 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 		return nil, fmt.Errorf("load memory: %w", err)
 	}
 
-	msgs = append(msgs, &schema.Message{
-		Role:    schema.User,
-		Content: input.UserQuery,
-	})
+	// User turn is persisted by the handler (with optional vision attachments).
+	if strings.TrimSpace(input.UserQuery) != "" {
+		msgs = append(msgs, &schema.Message{
+			Role:    schema.User,
+			Content: input.UserQuery,
+		})
+	}
 
 	if g.config.SystemPrompt != "" {
 		sys := &schema.Message{
@@ -76,8 +80,18 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 		msgs = append([]*schema.Message{sys}, msgs...)
 	}
 
-	if g.config.Retriever != nil {
-		docs, err := g.config.Retriever.Retrieve(ctx, input.UserQuery)
+	retrievalQuery := strings.TrimSpace(input.UserQuery)
+	if retrievalQuery == "" {
+		for i := len(msgs) - 1; i >= 0; i-- {
+			if msgs[i].Role == schema.User && strings.TrimSpace(msgs[i].Content) != "" {
+				retrievalQuery = msgs[i].Content
+				break
+			}
+		}
+	}
+
+	if g.config.Retriever != nil && retrievalQuery != "" {
+		docs, err := g.config.Retriever.Retrieve(ctx, retrievalQuery)
 		if err == nil && len(docs) > 0 {
 			ctxText := "Retrieved context:\n"
 			for _, d := range docs {

@@ -50,7 +50,7 @@ POST /v1/providers
 GET /v1/providers
 
 # Chat completions (via Bifrost)
-POST /raw/v1/chat/completions
+POST /v1/chat/completions
 Authorization: Bearer <token>
 {"model":"openrouter/google/gemini-3-flash-preview","messages":[{"role":"user","content":"Hi"}]}
 ```

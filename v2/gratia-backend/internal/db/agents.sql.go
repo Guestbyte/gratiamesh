@@ -53,19 +53,21 @@ func (q *Queries) CountAgentsByType(ctx context.Context) ([]CountAgentsByTypeRow
 }
 
 const createAgent = `-- name: CreateAgent :one
-INSERT INTO gratia.agents (indicator, name, agent_type, llm_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id
+INSERT INTO gratia.agents (indicator, name, agent_type, llm_id, description, system_prompt, temperature, enabled, avatar_url, knowledge_ids, chat_memory_limit)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key
 `
 
 type CreateAgentParams struct {
 	Indicator       string        `db:"indicator" json:"indicator"`
 	Name            string        `db:"name" json:"name"`
 	AgentType       string        `db:"agent_type" json:"agentType"`
-	LlmID           uuid.NullUUID `db:"llm_id" json:"llmId"`
+	LLMID           uuid.NullUUID `db:"llm_id" json:"llmId"`
+	Description     pgtype.Text   `db:"description" json:"description"`
 	SystemPrompt    pgtype.Text   `db:"system_prompt" json:"systemPrompt"`
+	Temperature     pgtype.Float8 `db:"temperature" json:"temperature"`
 	Enabled         bool          `db:"enabled" json:"enabled"`
-	AvatarUrl       pgtype.Text   `db:"avatar_url" json:"avatarUrl"`
+	AvatarURL       pgtype.Text   `db:"avatar_url" json:"avatarUrl"`
 	KnowledgeIds    []uuid.UUID   `db:"knowledge_ids" json:"knowledgeIds"`
 	ChatMemoryLimit int32         `db:"chat_memory_limit" json:"chatMemoryLimit"`
 }
@@ -75,10 +77,12 @@ func (q *Queries) CreateAgent(ctx context.Context, arg CreateAgentParams) (Grati
 		arg.Indicator,
 		arg.Name,
 		arg.AgentType,
-		arg.LlmID,
+		arg.LLMID,
+		arg.Description,
 		arg.SystemPrompt,
+		arg.Temperature,
 		arg.Enabled,
-		arg.AvatarUrl,
+		arg.AvatarURL,
 		arg.KnowledgeIds,
 		arg.ChatMemoryLimit,
 	)
@@ -88,15 +92,18 @@ func (q *Queries) CreateAgent(ctx context.Context, arg CreateAgentParams) (Grati
 		&i.Indicator,
 		&i.Name,
 		&i.AgentType,
-		&i.LlmProviderID,
+		&i.LLMProviderID,
 		&i.SystemPrompt,
 		&i.Enabled,
-		&i.AvatarUrl,
+		&i.AvatarURL,
 		&i.KnowledgeIds,
 		&i.ChatMemoryLimit,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.LlmID,
+		&i.LLMID,
+		&i.Description,
+		&i.Temperature,
+		&i.AvatarStorageKey,
 	)
 	return i, err
 }
@@ -111,7 +118,7 @@ func (q *Queries) DeleteAgent(ctx context.Context, id uuid.UUID) error {
 }
 
 const getAgentByID = `-- name: GetAgentByID :one
-SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id FROM gratia.agents WHERE id = $1
+SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key FROM gratia.agents WHERE id = $1
 `
 
 func (q *Queries) GetAgentByID(ctx context.Context, id uuid.UUID) (GratiaAgent, error) {
@@ -122,21 +129,24 @@ func (q *Queries) GetAgentByID(ctx context.Context, id uuid.UUID) (GratiaAgent, 
 		&i.Indicator,
 		&i.Name,
 		&i.AgentType,
-		&i.LlmProviderID,
+		&i.LLMProviderID,
 		&i.SystemPrompt,
 		&i.Enabled,
-		&i.AvatarUrl,
+		&i.AvatarURL,
 		&i.KnowledgeIds,
 		&i.ChatMemoryLimit,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.LlmID,
+		&i.LLMID,
+		&i.Description,
+		&i.Temperature,
+		&i.AvatarStorageKey,
 	)
 	return i, err
 }
 
 const getAgentByIndicator = `-- name: GetAgentByIndicator :one
-SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id FROM gratia.agents WHERE indicator = $1
+SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key FROM gratia.agents WHERE indicator = $1
 `
 
 func (q *Queries) GetAgentByIndicator(ctx context.Context, indicator string) (GratiaAgent, error) {
@@ -147,21 +157,24 @@ func (q *Queries) GetAgentByIndicator(ctx context.Context, indicator string) (Gr
 		&i.Indicator,
 		&i.Name,
 		&i.AgentType,
-		&i.LlmProviderID,
+		&i.LLMProviderID,
 		&i.SystemPrompt,
 		&i.Enabled,
-		&i.AvatarUrl,
+		&i.AvatarURL,
 		&i.KnowledgeIds,
 		&i.ChatMemoryLimit,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.LlmID,
+		&i.LLMID,
+		&i.Description,
+		&i.Temperature,
+		&i.AvatarStorageKey,
 	)
 	return i, err
 }
 
 const listAgents = `-- name: ListAgents :many
-SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id FROM gratia.agents ORDER BY created_at DESC LIMIT $1 OFFSET $2
+SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key FROM gratia.agents ORDER BY created_at DESC LIMIT $1 OFFSET $2
 `
 
 type ListAgentsParams struct {
@@ -183,15 +196,18 @@ func (q *Queries) ListAgents(ctx context.Context, arg ListAgentsParams) ([]Grati
 			&i.Indicator,
 			&i.Name,
 			&i.AgentType,
-			&i.LlmProviderID,
+			&i.LLMProviderID,
 			&i.SystemPrompt,
 			&i.Enabled,
-			&i.AvatarUrl,
+			&i.AvatarURL,
 			&i.KnowledgeIds,
 			&i.ChatMemoryLimit,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.LlmID,
+			&i.LLMID,
+			&i.Description,
+			&i.Temperature,
+			&i.AvatarStorageKey,
 		); err != nil {
 			return nil, err
 		}
@@ -205,19 +221,21 @@ func (q *Queries) ListAgents(ctx context.Context, arg ListAgentsParams) ([]Grati
 
 const updateAgent = `-- name: UpdateAgent :one
 UPDATE gratia.agents
-SET name = $2, agent_type = $3, llm_id = $4, system_prompt = $5, enabled = $6, avatar_url = $7, knowledge_ids = $8, chat_memory_limit = $9, updated_at = now()
+SET name = $2, agent_type = $3, llm_id = $4, description = $5, system_prompt = $6, temperature = $7, enabled = $8, avatar_url = $9, knowledge_ids = $10, chat_memory_limit = $11, updated_at = now()
 WHERE id = $1
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key
 `
 
 type UpdateAgentParams struct {
 	ID              uuid.UUID     `db:"id" json:"id"`
 	Name            string        `db:"name" json:"name"`
 	AgentType       string        `db:"agent_type" json:"agentType"`
-	LlmID           uuid.NullUUID `db:"llm_id" json:"llmId"`
+	LLMID           uuid.NullUUID `db:"llm_id" json:"llmId"`
+	Description     pgtype.Text   `db:"description" json:"description"`
 	SystemPrompt    pgtype.Text   `db:"system_prompt" json:"systemPrompt"`
+	Temperature     pgtype.Float8 `db:"temperature" json:"temperature"`
 	Enabled         bool          `db:"enabled" json:"enabled"`
-	AvatarUrl       pgtype.Text   `db:"avatar_url" json:"avatarUrl"`
+	AvatarURL       pgtype.Text   `db:"avatar_url" json:"avatarUrl"`
 	KnowledgeIds    []uuid.UUID   `db:"knowledge_ids" json:"knowledgeIds"`
 	ChatMemoryLimit int32         `db:"chat_memory_limit" json:"chatMemoryLimit"`
 }
@@ -227,10 +245,12 @@ func (q *Queries) UpdateAgent(ctx context.Context, arg UpdateAgentParams) (Grati
 		arg.ID,
 		arg.Name,
 		arg.AgentType,
-		arg.LlmID,
+		arg.LLMID,
+		arg.Description,
 		arg.SystemPrompt,
+		arg.Temperature,
 		arg.Enabled,
-		arg.AvatarUrl,
+		arg.AvatarURL,
 		arg.KnowledgeIds,
 		arg.ChatMemoryLimit,
 	)
@@ -240,15 +260,18 @@ func (q *Queries) UpdateAgent(ctx context.Context, arg UpdateAgentParams) (Grati
 		&i.Indicator,
 		&i.Name,
 		&i.AgentType,
-		&i.LlmProviderID,
+		&i.LLMProviderID,
 		&i.SystemPrompt,
 		&i.Enabled,
-		&i.AvatarUrl,
+		&i.AvatarURL,
 		&i.KnowledgeIds,
 		&i.ChatMemoryLimit,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.LlmID,
+		&i.LLMID,
+		&i.Description,
+		&i.Temperature,
+		&i.AvatarStorageKey,
 	)
 	return i, err
 }

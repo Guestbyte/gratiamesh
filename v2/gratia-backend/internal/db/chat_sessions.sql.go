@@ -12,6 +12,28 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countChatSessions = `-- name: CountChatSessions :one
+SELECT COUNT(*)::bigint FROM gratia.chat_sessions
+`
+
+func (q *Queries) CountChatSessions(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countChatSessions)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countChatSessionsActiveSince = `-- name: CountChatSessionsActiveSince :one
+SELECT COUNT(*)::bigint FROM gratia.chat_sessions WHERE last_active_at >= $1
+`
+
+func (q *Queries) CountChatSessionsActiveSince(ctx context.Context, lastActiveAt pgtype.Timestamptz) (int64, error) {
+	row := q.db.QueryRow(ctx, countChatSessionsActiveSince, lastActiveAt)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countChatSessionsByUser = `-- name: CountChatSessionsByUser :one
 SELECT COUNT(*) FROM gratia.chat_sessions WHERE user_id = $1
 `
@@ -24,19 +46,27 @@ func (q *Queries) CountChatSessionsByUser(ctx context.Context, userID uuid.UUID)
 }
 
 const createChatSession = `-- name: CreateChatSession :one
-INSERT INTO gratia.chat_sessions (user_id, agent_id, title)
-VALUES ($1, $2, $3)
-RETURNING id, user_id, agent_id, title, message_count, metadata, created_at, last_active_at
+INSERT INTO gratia.chat_sessions (user_id, agent_id, llm_id, title, metadata)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING id, user_id, agent_id, title, message_count, metadata, created_at, last_active_at, llm_id
 `
 
 type CreateChatSessionParams struct {
-	UserID  uuid.UUID   `db:"user_id" json:"userId"`
-	AgentID uuid.UUID   `db:"agent_id" json:"agentId"`
-	Title   pgtype.Text `db:"title" json:"title"`
+	UserID   uuid.UUID     `db:"user_id" json:"userId"`
+	AgentID  uuid.NullUUID `db:"agent_id" json:"agentId"`
+	LLMID    uuid.NullUUID `db:"llm_id" json:"llmId"`
+	Title    pgtype.Text   `db:"title" json:"title"`
+	Metadata []byte        `db:"metadata" json:"metadata"`
 }
 
 func (q *Queries) CreateChatSession(ctx context.Context, arg CreateChatSessionParams) (GratiaChatSession, error) {
-	row := q.db.QueryRow(ctx, createChatSession, arg.UserID, arg.AgentID, arg.Title)
+	row := q.db.QueryRow(ctx, createChatSession,
+		arg.UserID,
+		arg.AgentID,
+		arg.LLMID,
+		arg.Title,
+		arg.Metadata,
+	)
 	var i GratiaChatSession
 	err := row.Scan(
 		&i.ID,
@@ -47,6 +77,7 @@ func (q *Queries) CreateChatSession(ctx context.Context, arg CreateChatSessionPa
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.LastActiveAt,
+		&i.LLMID,
 	)
 	return i, err
 }
@@ -61,7 +92,7 @@ func (q *Queries) DeleteChatSession(ctx context.Context, id uuid.UUID) error {
 }
 
 const getChatSessionByID = `-- name: GetChatSessionByID :one
-SELECT id, user_id, agent_id, title, message_count, metadata, created_at, last_active_at FROM gratia.chat_sessions WHERE id = $1
+SELECT id, user_id, agent_id, title, message_count, metadata, created_at, last_active_at, llm_id FROM gratia.chat_sessions WHERE id = $1
 `
 
 func (q *Queries) GetChatSessionByID(ctx context.Context, id uuid.UUID) (GratiaChatSession, error) {
@@ -76,12 +107,13 @@ func (q *Queries) GetChatSessionByID(ctx context.Context, id uuid.UUID) (GratiaC
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.LastActiveAt,
+		&i.LLMID,
 	)
 	return i, err
 }
 
 const listChatSessions = `-- name: ListChatSessions :many
-SELECT id, user_id, agent_id, title, message_count, metadata, created_at, last_active_at FROM gratia.chat_sessions
+SELECT id, user_id, agent_id, title, message_count, metadata, created_at, last_active_at, llm_id FROM gratia.chat_sessions
 WHERE user_id = $1
 ORDER BY last_active_at DESC
 LIMIT $2 OFFSET $3
@@ -111,6 +143,7 @@ func (q *Queries) ListChatSessions(ctx context.Context, arg ListChatSessionsPara
 			&i.Metadata,
 			&i.CreatedAt,
 			&i.LastActiveAt,
+			&i.LLMID,
 		); err != nil {
 			return nil, err
 		}

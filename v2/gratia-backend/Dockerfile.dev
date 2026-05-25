@@ -1,8 +1,11 @@
 FROM golang:1.25-alpine
-RUN go install github.com/air-verse/air@latest
+
+RUN apk add --no-cache git wget \
+    && go install github.com/air-verse/air@v1.65.0
+
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 EXPOSE 8080
-CMD ["air"]
+CMD ["air", "-c", ".air.toml"]

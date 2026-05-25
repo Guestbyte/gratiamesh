@@ -12,6 +12,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countChatMessages = `-- name: CountChatMessages :one
+SELECT COUNT(*)::bigint FROM gratia.chat_messages
+`
+
+func (q *Queries) CountChatMessages(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countChatMessages)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countChatMessagesBySession = `-- name: CountChatMessagesBySession :one
 SELECT COUNT(*) FROM gratia.chat_messages WHERE session_id = $1
 `

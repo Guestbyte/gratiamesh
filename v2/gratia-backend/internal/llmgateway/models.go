@@ -1,6 +1,9 @@
 package llmgateway
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 type Model struct {
 	ID      string `json:"id"`
@@ -9,11 +12,11 @@ type Model struct {
 	OwnedBy string `json:"owned_by"`
 }
 
+// ProviderSpec matches Bifrost POST /api/providers (field "provider", not "name").
 type ProviderSpec struct {
-	Name    string                 `json:"name"`
-	Kind    string                 `json:"kind"`
-	Config  map[string]interface{} `json:"config"`
-	Enabled bool                   `json:"enabled"`
+	Provider                 string                 `json:"provider"`
+	NetworkConfig            map[string]interface{} `json:"network_config,omitempty"`
+	ConcurrencyAndBufferSize map[string]interface{} `json:"concurrency_and_buffer_size,omitempty"`
 }
 
 type ChatRequest struct {
@@ -24,8 +27,8 @@ type ChatRequest struct {
 }
 
 type ChatMessage struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
+	Role    string      `json:"role"`
+	Content interface{} `json:"content"`
 }
 
 type UsageReport struct {
@@ -40,4 +43,57 @@ type ProviderStatus struct {
 	Enabled  bool      `json:"enabled"`
 	Healthy  bool      `json:"healthy"`
 	LastSync time.Time `json:"last_sync"`
+}
+
+// bifrostProviderAliases maps UI/legacy provider ids to Bifrost-native names.
+var bifrostProviderAliases = map[string]string{
+	"google": "gemini",
+}
+
+// BifrostProviderName returns the provider id Bifrost expects (e.g. google → gemini).
+func BifrostProviderName(provider string) string {
+	p := strings.ToLower(strings.TrimSpace(provider))
+	if alias, ok := bifrostProviderAliases[p]; ok {
+		return alias
+	}
+	return p
+}
+
+// BifrostProviderCleanupNames lists provider ids to purge keys from (canonical + legacy aliases).
+func BifrostProviderCleanupNames(provider string) []string {
+	canonical := BifrostProviderName(provider)
+	seen := map[string]struct{}{canonical: {}}
+	out := []string{canonical}
+	for legacy, target := range bifrostProviderAliases {
+		if target == canonical {
+			if _, ok := seen[legacy]; !ok {
+				seen[legacy] = struct{}{}
+				out = append(out, legacy)
+			}
+		}
+	}
+	return out
+}
+
+// BifrostModelID is the model field Bifrost expects: provider/model_name.
+func BifrostModelID(provider, modelName string) string {
+	p := BifrostProviderName(provider)
+	m := strings.TrimSpace(modelName)
+	if p == "" || m == "" {
+		return ""
+	}
+	return p + "/" + m
+}
+
+// EffectiveModelName returns the upstream model id for an LLM row.
+func EffectiveModelName(modelName, displayName string) string {
+	mn := strings.TrimSpace(modelName)
+	if mn != "" && !strings.EqualFold(mn, "undefined") {
+		return mn
+	}
+	name := strings.TrimSpace(displayName)
+	if name != "" && !strings.EqualFold(name, "undefined") {
+		return name
+	}
+	return ""
 }

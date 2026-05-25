@@ -24,7 +24,7 @@ func NewCompressionMiddleware() func(http.Handler) http.Handler {
 }
 
 func skipCompression(path string) bool {
-	if strings.HasPrefix(path, "/raw/v1/chat/completions") {
+	if path == "/v1/chat/completions" {
 		return true
 	}
 	if strings.Contains(path, "/stream") {

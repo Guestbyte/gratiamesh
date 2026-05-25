@@ -48,6 +48,7 @@ export const prerender = true;
             <thead>
               <tr>
                 <th class="gm-table__th">Name</th>
+                <th class="gm-table__th">Type</th>
                 <th class="gm-table__th">Provider</th>
                 <th class="gm-table__th">Model</th>
                 <th class="gm-table__th">Status</th>
@@ -60,6 +61,7 @@ export const prerender = true;
         <div id="llms-empty" class="hidden p-5 text-center text-[var(--text-muted)]">
           No LLMs configured. Create the first one.
         </div>
+        <div id="llms-error" class="hidden p-5 text-center text-[var(--gm-error)]"></div>
       </div>
     </div>
   </div>
@@ -138,9 +140,18 @@ export const prerender = true;
   <Modal id="llmModal" title="New LLM" size="lg">
     <form id="llmForm" class="space-y-3">
       <input type="hidden" id="llm-id" />
-      <div>
-        <label class="block text-xs text-[var(--text-muted)] mb-1">Name *</label>
-        <input type="text" id="llm-name" placeholder="gpt-4o" required class="input-field w-full" />
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs text-[var(--text-muted)] mb-1">Type *</label>
+          <select id="llm-type" class="input-field w-full" required>
+            <option value="llm">LLM (chat)</option>
+            <option value="embeddings">Embedding</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-[var(--text-muted)] mb-1">Name *</label>
+          <input type="text" id="llm-name" placeholder="gpt-4o" required class="input-field w-full" />
+        </div>
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div>
@@ -148,7 +159,7 @@ export const prerender = true;
           <select id="llm-provider" class="input-field w-full">
             <option value="openai">OpenAI</option>
             <option value="anthropic">Anthropic</option>
-            <option value="google">Google</option>
+            <option value="gemini">Google Gemini</option>
             <option value="azure">Azure</option>
             <option value="groq">Groq</option>
             <option value="ollama">Ollama</option>
@@ -166,8 +177,27 @@ export const prerender = true;
         <input type="text" id="llm-base-url" placeholder="https://api.openai.com/v1" class="input-field w-full" />
       </div>
       <div>
-        <label class="block text-xs text-[var(--text-muted)] mb-1">API Key (optional)</label>
-        <input type="password" id="llm-api-key" placeholder="sk-..." class="input-field w-full" />
+        <label class="block text-xs text-[var(--text-muted)] mb-1">API Key <span id="llm-api-key-required">*</span></label>
+        <div class="flex gap-2">
+          <input
+            type="password"
+            id="llm-api-key"
+            placeholder="sk-..."
+            autocomplete="off"
+            class="input-field w-full font-mono text-sm"
+          />
+          <button
+            type="button"
+            id="llm-api-key-toggle"
+            class="btn-secondary btn-sm shrink-0 px-3"
+            title="Show API key"
+            aria-label="Show API key"
+            aria-pressed="false"
+          >&#x1F441;</button>
+        </div>
+        <p id="llm-api-key-hint" class="hidden text-xs text-[var(--text-muted)] mt-1">
+          Leave empty when saving to keep the existing key. Use the eye to reveal the stored key.
+        </p>
       </div>
       <div class="grid grid-cols-3 gap-3">
         <div>
@@ -187,6 +217,45 @@ export const prerender = true;
         <input type="checkbox" id="llm-enabled" checked class="accent-[var(--accent)]" />
         <label for="llm-enabled" class="text-sm cursor-pointer">Enabled</label>
       </div>
+
+      <details id="llm-usage-accordion" class="border border-[var(--border)] rounded-lg hidden">
+        <summary class="px-3 py-2 cursor-pointer text-sm font-medium select-none">
+          Recent API requests (chat completions)
+        </summary>
+        <div class="px-3 pb-3 border-t border-[var(--border)]">
+          <div class="grid grid-cols-3 gap-2 my-3 text-center">
+            <div class="p-2 rounded bg-[var(--bg)] border border-[var(--border)]">
+              <div class="text-xs text-[var(--text-muted)]">Requests</div>
+              <div class="font-semibold" id="llm-usage-req">—</div>
+            </div>
+            <div class="p-2 rounded bg-[var(--bg)] border border-[var(--border)]">
+              <div class="text-xs text-[var(--text-muted)]">Tokens</div>
+              <div class="font-semibold" id="llm-usage-tokens">—</div>
+            </div>
+            <div class="p-2 rounded bg-[var(--bg)] border border-[var(--border)]">
+              <div class="text-xs text-[var(--text-muted)]">Users</div>
+              <div class="font-semibold" id="llm-usage-users">—</div>
+            </div>
+          </div>
+          <div class="gm-table-wrap max-h-48 overflow-y-auto">
+            <table class="gm-table text-xs">
+              <thead>
+                <tr>
+                  <th class="gm-table__th">Time</th>
+                  <th class="gm-table__th">User</th>
+                  <th class="gm-table__th">Tokens</th>
+                  <th class="gm-table__th">Latency</th>
+                  <th class="gm-table__th">Status</th>
+                </tr>
+              </thead>
+              <tbody id="llm-usage-tbody">
+                <tr><td colspan="5" class="gm-table__empty">No requests yet</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+
       <div class="flex gap-2 justify-end pt-2">
         <button type="button" onclick="GMModals['llmModal'].close()" class="btn-ghost">Cancel</button>
         <button type="submit" class="btn-primary">Save</button>
@@ -227,10 +296,155 @@ export const prerender = true;
     </div>
   </Modal>
 
+  <Modal id="testLlmPromptModal" title="LLM created" size="sm">
+    <p id="test-llm-msg" class="mb-6 text-sm text-[var(--text-muted)]"></p>
+    <div class="flex gap-2 justify-end">
+      <button type="button" onclick="GMModals['testLlmPromptModal'].close()" class="btn-ghost">Close</button>
+      <button type="button" id="test-llm-go-playground" data-testid="test-llm-go-playground" onclick="goTestCreatedLlm()" class="btn-primary">Test in Playground</button>
+    </div>
+  </Modal>
+
   <script is:inline>
     let currentTab = 'llms';
     let editingLLMId = null;
     let pendingDeleteLLMId = null;
+    let pendingTestLlm = null;
+    let llmApiKeyPlain = '';
+    let llmApiKeyVisible = false;
+
+    function setLlmModalTitle(title) {
+      const el = document.querySelector('#llmModal .gm-modal__title');
+      if (el) el.textContent = title;
+    }
+
+    function pgText(v) {
+      if (v == null || v === undefined) return '';
+      if (typeof v === 'string') return v;
+      if (typeof v === 'object' && v.String != null) return String(v.String);
+      return '';
+    }
+
+    function parseLlmExtra(l) {
+      const raw = l && (l.extra ?? l.Extra);
+      if (!raw) return {};
+      if (typeof raw === 'object' && !Array.isArray(raw)) return raw;
+      try {
+        if (typeof raw !== 'string') return {};
+        if (raw.startsWith('{') || raw.startsWith('[')) return JSON.parse(raw);
+        // Legacy: Go []byte was base64-encoded in JSON responses.
+        return JSON.parse(atob(raw));
+      } catch (_e) {
+        return {};
+      }
+    }
+
+    function llmType(l) {
+      const ex = parseLlmExtra(l);
+      const t = ex?.sofia?.type;
+      return t === 'embeddings' ? 'embeddings' : 'llm';
+    }
+
+    function llmTypeLabel(t) {
+      return t === 'embeddings' ? 'Embedding' : 'LLM';
+    }
+
+    function maskApiKey(key) {
+      if (!key) return '';
+      if (key.length <= 8) return '••••••••';
+      return key.slice(0, 6) + '•'.repeat(Math.min(12, Math.max(4, key.length - 8))) + key.slice(-2);
+    }
+
+    function resetLlmApiKeyField() {
+      llmApiKeyPlain = '';
+      llmApiKeyVisible = false;
+      const input = document.getElementById('llm-api-key');
+      const toggle = document.getElementById('llm-api-key-toggle');
+      const hint = document.getElementById('llm-api-key-hint');
+      const req = document.getElementById('llm-api-key-required');
+      if (!input) return;
+      input.value = '';
+      input.type = 'password';
+      input.readOnly = false;
+      input.placeholder = 'sk-...';
+      if (toggle) {
+        toggle.setAttribute('aria-pressed', 'false');
+        toggle.title = 'Show API key';
+        toggle.setAttribute('aria-label', 'Show API key');
+      }
+      if (hint) hint.classList.add('hidden');
+      if (req) req.classList.remove('hidden');
+    }
+
+    function applyLlmApiKeyDisplay() {
+      const input = document.getElementById('llm-api-key');
+      if (!input) return;
+      if (llmApiKeyVisible) {
+        input.type = 'text';
+        input.readOnly = false;
+        input.value = llmApiKeyPlain || input.value;
+      } else if (llmApiKeyPlain) {
+        input.type = 'text';
+        input.readOnly = true;
+        input.value = maskApiKey(llmApiKeyPlain);
+      } else {
+        input.type = 'password';
+        input.readOnly = false;
+      }
+    }
+
+    function setLlmApiKeyForEdit(plainKey) {
+      llmApiKeyPlain = plainKey || '';
+      llmApiKeyVisible = false;
+      const input = document.getElementById('llm-api-key');
+      const hint = document.getElementById('llm-api-key-hint');
+      const req = document.getElementById('llm-api-key-required');
+      if (!input) return;
+      input.value = '';
+      input.placeholder = 'Leave empty to keep current key';
+      applyLlmApiKeyDisplay();
+      if (hint) hint.classList.remove('hidden');
+      if (req) req.textContent = '';
+    }
+
+    function toggleLlmApiKeyVisibility() {
+      const input = document.getElementById('llm-api-key');
+      const toggle = document.getElementById('llm-api-key-toggle');
+      if (!input || !toggle) return;
+      if (!llmApiKeyVisible && input.value.trim() && input.value.trim() !== maskApiKey(llmApiKeyPlain)) {
+        llmApiKeyPlain = input.value.trim();
+      }
+      llmApiKeyVisible = !llmApiKeyVisible;
+      applyLlmApiKeyDisplay();
+      toggle.setAttribute('aria-pressed', String(llmApiKeyVisible));
+      toggle.title = llmApiKeyVisible ? 'Hide API key' : 'Show API key';
+      toggle.setAttribute('aria-label', llmApiKeyVisible ? 'Hide API key' : 'Show API key');
+    }
+
+    document.getElementById('llm-api-key-toggle')?.addEventListener('click', toggleLlmApiKeyVisibility);
+    document.getElementById('llm-api-key')?.addEventListener('input', () => {
+      const input = document.getElementById('llm-api-key');
+      if (!input || input.readOnly) return;
+      llmApiKeyPlain = input.value.trim();
+    });
+
+    function llmModelName(l) {
+      const mn = (l && (l.model_name || l.modelName)) || '';
+      if (mn && mn !== 'undefined') return mn;
+      return (l && l.name) || '';
+    }
+
+    /** Chat API `model` field = gratia llms.name (resolved server-side). */
+    function playgroundModelId(l) {
+      if (!l || llmType(l) !== 'llm') return '';
+      return l.name || '';
+    }
+
+    function escapeAttr(text) {
+      return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;');
+    }
 
     function switchTab(tab) {
       currentTab = tab;
@@ -269,12 +483,22 @@ export const prerender = true;
         if (provider && l.provider !== provider) return false;
         if (status === 'enabled' && !l.enabled) return false;
         if (status === 'disabled' && l.enabled) return false;
-        return GMListFilters.matchesFields(l, q, ['name', 'provider', 'model_name']);
+        return GMListFilters.matchesFields(l, q, ['name', 'provider', 'model_name', 'modelName']);
       });
+    }
+
+    function showLLMsLoadError(msg) {
+      document.getElementById('llms-loading').style.display = 'none';
+      document.getElementById('llms-table').style.display = 'none';
+      document.getElementById('llms-empty').classList.add('hidden');
+      const err = document.getElementById('llms-error');
+      err.textContent = msg;
+      err.classList.remove('hidden');
     }
 
     function renderLLMs(items) {
         document.getElementById('llms-loading').style.display = 'none';
+        document.getElementById('llms-error').classList.add('hidden');
         const tbody = document.getElementById('llms-list');
         const empty = document.getElementById('llms-empty');
         if (!items || items.length === 0) {
@@ -285,30 +509,40 @@ export const prerender = true;
         }
         empty.classList.add('hidden');
         document.getElementById('llms-table').style.display = 'table';
-        tbody.innerHTML = items.map(l => `
+        tbody.innerHTML = items.map(l => {
+          const t = llmType(l);
+          return `
           <tr class="gm-table__tr">
             <td class="gm-table__td font-medium">${l.name}</td>
+            <td class="gm-table__td"><span class="badge ${t === 'embeddings' ? 'badge-warning' : 'badge-info'}">${llmTypeLabel(t)}</span></td>
             <td class="gm-table__td"><span class="badge badge-info">${l.provider}</span></td>
-            <td class="gm-table__td text-xs text-[var(--text-muted)]">${l.model_name}</td>
+            <td class="gm-table__td text-xs text-[var(--text-muted)]">${llmModelName(l) || '-'}</td>
             <td class="gm-table__td">
               <button onclick="toggleLLM('${l.id}', ${!l.enabled})" class="badge ${l.enabled ? 'badge-success' : 'badge-error'}">${l.enabled ? 'Active' : 'Inactive'}</button>
             </td>
             <td class="gm-table__td text-right">
-              <button onclick="editLLM('${l.id}')" class="btn-sm btn-ghost" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x270E;</button>
-              <button onclick="promptDeleteLLM('${l.id}')" class="btn-sm btn-danger ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F5D1;</button>
+              <button type="button" onclick="testLLM('${l.id}')" class="btn-sm btn-ghost" title="Test in Playground" data-testid="llm-test" style="padding:0.25rem 0.5rem;font-size:0.75rem;" ${l.enabled && t === 'llm' ? '' : 'disabled'}>&#x25B6;</button>
+              <button type="button" onclick="editLLM('${l.id}')" class="btn-sm btn-ghost ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x270E;</button>
+              <button type="button" onclick="promptDeleteLLM('${l.id}')" class="btn-sm btn-danger ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F5D1;</button>
             </td>
           </tr>
-        `).join('');
+        `;
+        }).join('');
     }
 
     async function loadLLMs() {
       try {
         const res = await fetch('/api/v1/llm', { credentials: 'include' });
-        if (!res.ok) return;
+        if (!res.ok) {
+          showLLMsLoadError('Could not load LLMs (' + res.status + ').');
+          return;
+        }
         llmsCache = await res.json();
         fillProviderFilter(llmsCache);
         renderLLMs(filterLLMs(llmsCache));
-      } catch (e) {}
+      } catch (e) {
+        showLLMsLoadError('Connection error while loading LLMs.');
+      }
     }
 
     GMListFilters.wire({
@@ -321,6 +555,11 @@ export const prerender = true;
       editingLLMId = null;
       document.getElementById('llmForm').reset();
       document.getElementById('llm-id').value = '';
+      document.getElementById('llm-type').value = 'llm';
+      document.getElementById('llm-enabled').checked = true;
+      resetLlmApiKeyField();
+      document.getElementById('llm-usage-accordion')?.classList.add('hidden');
+      setLlmModalTitle('New LLM');
       GMModals['llmModal'].open();
     }
 
@@ -331,17 +570,75 @@ export const prerender = true;
         const l = await res.json();
         editingLLMId = id;
         document.getElementById('llm-id').value = id;
-        document.getElementById('llm-name').value = l.name;
-        document.getElementById('llm-provider').value = l.provider;
-        document.getElementById('llm-model-name').value = l.model_name;
-        document.getElementById('llm-base-url').value = l.base_url?.String || '';
-        document.getElementById('llm-api-key').value = l.api_key?.String || '';
-        document.getElementById('llm-max-input').value = l.max_input_tokens?.Int32 || '';
-        document.getElementById('llm-max-output').value = l.max_output_tokens?.Int32 || '';
-        document.getElementById('llm-temp').value = l.temperature?.Float64 || '';
-        document.getElementById('llm-enabled').checked = l.enabled;
+        document.getElementById('llm-type').value = llmType(l);
+        document.getElementById('llm-name').value = l.name || '';
+        document.getElementById('llm-provider').value = l.provider || '';
+        document.getElementById('llm-model-name').value = llmModelName(l);
+        document.getElementById('llm-base-url').value = pgText(l.baseUrl ?? l.base_url);
+        setLlmApiKeyForEdit(pgText(l.apiKey ?? l.api_key));
+        document.getElementById('llm-max-input').value = l.maxInputTokens?.Int32 ?? l.max_input_tokens?.Int32 ?? '';
+        document.getElementById('llm-max-output').value = l.maxOutputTokens?.Int32 ?? l.max_output_tokens?.Int32 ?? '';
+        document.getElementById('llm-temp').value = l.temperature?.Float64 ?? l.temperature ?? '';
+        document.getElementById('llm-enabled').checked = l.enabled !== false;
+        setLlmModalTitle('Edit LLM');
+        await loadLLMUsage(id);
         GMModals['llmModal'].open();
       } catch (e) {}
+    }
+
+    async function loadLLMUsage(llmId) {
+      const acc = document.getElementById('llm-usage-accordion');
+      const tbody = document.getElementById('llm-usage-tbody');
+      if (!acc || !tbody) return;
+      if (!llmId) {
+        acc.classList.add('hidden');
+        return;
+      }
+      acc.classList.remove('hidden');
+      tbody.innerHTML = '<tr><td colspan="5" class="gm-table__empty">Loading…</td></tr>';
+      try {
+        const res = await fetch('/api/v1/llm/' + llmId + '/usage?limit=30', { credentials: 'include' });
+        if (!res.ok) {
+          tbody.innerHTML = '<tr><td colspan="5" class="gm-table__empty">Could not load usage</td></tr>';
+          return;
+        }
+        const data = await res.json();
+        const st = data.stats || {};
+        document.getElementById('llm-usage-req').textContent = Number(st.total_requests || 0).toLocaleString();
+        const tin = Number(st.tokens_in || 0);
+        const tout = Number(st.tokens_out || 0);
+        const tt = Number(st.tokens_total || tin + tout);
+        document.getElementById('llm-usage-tokens').textContent =
+          tt > 0 ? tt.toLocaleString() + ' (' + tin + '+' + tout + ')' : '0';
+        document.getElementById('llm-usage-users').textContent = Number(st.unique_users || 0).toLocaleString();
+        const rows = data.requests || [];
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="5" class="gm-table__empty">No requests logged for this LLM</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows
+          .map((r) => {
+            const tin = r.tokens_in ?? r.tokensIn ?? 0;
+            const tout = r.tokens_out ?? r.tokensOut ?? 0;
+            const total = r.tokens_total ?? tin + tout;
+            const tokCell =
+              total > 0
+                ? `${Number(total).toLocaleString()} <span class="text-[var(--text-muted)]">(${tin}+${tout})</span>`
+                : '—';
+            const badge = r.status === 'ok' ? 'badge-success' : 'badge-error';
+            const ts = r.timestamp ? new Date(r.timestamp).toLocaleString() : '-';
+            return (
+              `<tr class="gm-table__tr"><td class="gm-table__td whitespace-nowrap">${escapeAttr(ts)}</td>` +
+              `<td class="gm-table__td">${escapeAttr(r.user || '-')}</td>` +
+              `<td class="gm-table__td tabular-nums">${tokCell}</td>` +
+              `<td class="gm-table__td">${r.latency_ms != null ? r.latency_ms + ' ms' : '—'}</td>` +
+              `<td class="gm-table__td"><span class="badge ${badge}">${escapeAttr(r.status)}</span></td></tr>`
+            );
+          })
+          .join('');
+      } catch (_e) {
+        tbody.innerHTML = '<tr><td colspan="5" class="gm-table__empty">Error loading usage</td></tr>';
+      }
     }
 
     function promptDeleteLLM(id) {
@@ -378,17 +675,34 @@ export const prerender = true;
 
     document.getElementById('llmForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const modelName = document.getElementById('llm-model-name').value.trim();
+      if (!modelName) {
+        alert('Model Name is required (provider model id, e.g. gpt-4o-mini).');
+        return;
+      }
+      const apiKeyInput = document.getElementById('llm-api-key').value.trim();
+      let apiKey = '';
+      if (llmApiKeyVisible || !llmApiKeyPlain) {
+        apiKey = apiKeyInput;
+      } else if (apiKeyInput && apiKeyInput !== maskApiKey(llmApiKeyPlain)) {
+        apiKey = apiKeyInput;
+      }
+      if (!editingLLMId && !apiKey) {
+        alert('API Key is required (stored in Gratia DB and synced to Bifrost).');
+        return;
+      }
       const body = {
-        name: document.getElementById('llm-name').value,
+        name: document.getElementById('llm-name').value.trim(),
+        type: document.getElementById('llm-type').value,
         provider: document.getElementById('llm-provider').value,
-        model_name: document.getElementById('llm-model-name').value,
+        model_name: modelName,
         base_url: document.getElementById('llm-base-url').value,
-        api_key: document.getElementById('llm-api-key').value,
         enabled: document.getElementById('llm-enabled').checked,
         max_input_tokens: parseInt(document.getElementById('llm-max-input').value) || 0,
         max_output_tokens: parseInt(document.getElementById('llm-max-output').value) || 0,
         temperature: parseFloat(document.getElementById('llm-temp').value) || 0,
       };
+      if (apiKey) body.api_key = apiKey;
       const url = editingLLMId ? '/api/v1/llm/' + editingLLMId : '/api/v1/llm';
       const method = editingLLMId ? 'PUT' : 'POST';
       try {
@@ -399,11 +713,57 @@ export const prerender = true;
           credentials: 'include'
         });
         if (res.ok) {
+          const saved = await res.json();
+          const wasCreate = !editingLLMId;
           GMModals['llmModal'].close();
-          loadLLMs();
+          await loadLLMs();
+          if (wasCreate && saved.enabled !== false && llmType(saved) === 'llm') {
+            const model = saved.name || saved.id;
+            pendingTestLlm = { model, name: saved.name || '' };
+            document.getElementById('test-llm-msg').textContent =
+              'LLM "' + (saved.name || model) + '" was created. Open the Playground to send a test message with model "' + model + '".';
+            GMModals['testLlmPromptModal'].open();
+          }
+        } else {
+          const err = await res.json().catch(() => ({}));
+          const msg = err.error || res.status;
+          if (res.status === 409) {
+            alert(
+              msg +
+                '\n\nIf you already created this model, use Edit (pencil) on the row in the table instead of creating a new one.'
+            );
+          } else {
+            alert('Error: ' + msg);
+          }
         }
-      } catch (e) {}
+      } catch (e) {
+        alert('Connection error');
+      }
     });
+
+    function goTestCreatedLlm() {
+      GMModals['testLlmPromptModal'].close();
+      if (!pendingTestLlm) return;
+      openPlaygroundForModel(pendingTestLlm.model);
+      pendingTestLlm = null;
+    }
+
+    function testLLM(id) {
+      const l = llmsCache.find((x) => x.id === id);
+      if (!l || !l.enabled) return;
+      openPlaygroundForModel(playgroundModelId(l));
+    }
+
+    function openPlaygroundForModel(modelId) {
+      if (!modelId) {
+        alert('No model name configured for this LLM.');
+        return;
+      }
+      switchTab('playground');
+      loadPlaygroundModels(modelId);
+      pgClear();
+      setTimeout(() => document.getElementById('pg-input')?.focus(), 150);
+    }
 
     async function loadProviders() {
       try {
@@ -488,16 +848,46 @@ export const prerender = true;
       } catch (e) {}
     });
 
-    async function loadPlaygroundModels() {
+    async function loadPlaygroundModels(preselect) {
+      const sel = document.getElementById('pg-model');
+      const seen = new Set();
+      const opts = [];
+
+      for (const l of llmsCache.filter((x) => x.enabled && llmType(x) === 'llm')) {
+        const id = playgroundModelId(l);
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        const providerModel = llmModelName(l);
+        opts.push({ id, label: l.name + ' (' + l.provider + '/' + providerModel + ')' });
+      }
+
       try {
         const res = await fetch('/v1/models', { credentials: 'include' });
-        if (!res.ok) return;
-        const data = await res.json();
-        const models = data.data || [];
-        const sel = document.getElementById('pg-model');
-        sel.innerHTML = '<option value="">Select a model...</option>' +
-          models.map(m => `<option value="${m.id}">${m.id}</option>`).join('');
+        if (res.ok) {
+          const data = await res.json();
+          for (const m of data.data || []) {
+            if (m.id && !seen.has(m.id)) {
+              seen.add(m.id);
+              opts.push({ id: m.id, label: m.id });
+            }
+          }
+        }
       } catch (e) {}
+
+      opts.sort((a, b) => a.label.localeCompare(b.label));
+      sel.innerHTML =
+        '<option value="">Select a model...</option>' +
+        opts.map((o) => `<option value="${escapeAttr(o.id)}">${escapeAttr(o.label)}</option>`).join('');
+      if (preselect) {
+        sel.value = preselect;
+        if (sel.value !== preselect) {
+          const opt = document.createElement('option');
+          opt.value = preselect;
+          opt.textContent = preselect + ' (new)';
+          sel.appendChild(opt);
+          sel.value = preselect;
+        }
+      }
     }
 
     function pgClear() {
@@ -529,7 +919,7 @@ export const prerender = true;
       area.scrollTop = area.scrollHeight;
 
       try {
-        const res = await fetch('/raw/v1/chat/completions', {
+        const res = await fetch('/v1/chat/completions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ model, messages, stream }),
@@ -539,7 +929,13 @@ export const prerender = true;
         document.getElementById(loadingId)?.remove();
 
         if (!res.ok) {
-          area.insertAdjacentHTML('beforeend', renderPGMsg('assistant', 'Error: ' + res.status));
+          let errText = 'Error: ' + res.status;
+          try {
+            const errBody = await res.json();
+            const msg = errBody?.error?.message || errBody?.error;
+            if (typeof msg === 'string') errText = msg;
+          } catch (_e) {}
+          area.insertAdjacentHTML('beforeend', renderPGMsg('assistant', errText));
           area.scrollTop = area.scrollHeight;
           return;
         }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/cloudwego/eino/components/retriever"
 	"github.com/cloudwego/eino/schema"
+	"github.com/google/uuid"
 	"github.com/pgvector/pgvector-go"
 )
 
@@ -17,22 +18,41 @@ type Embedder interface {
 }
 
 type EinoHybridRetriever struct {
-	vectors      *vectorrepo.VectorRepo
-	embedder     Embedder
-	defaultTopK  int
+	vectors        *vectorrepo.VectorRepo
+	embedder       Embedder
+	defaultTopK    int
 	embeddingModel string
+	knowledgeIDs   []uuid.UUID
 }
 
-func NewEinoHybridRetriever(vectors *vectorrepo.VectorRepo, embedder Embedder, embeddingModel string) *EinoHybridRetriever {
+func NewEinoHybridRetriever(vectors *vectorrepo.VectorRepo, embedder Embedder, embeddingModel string, knowledgeIDs []uuid.UUID) (*EinoHybridRetriever, error) {
+	if vectors == nil {
+		return nil, fmt.Errorf("vector repository required")
+	}
+	if embedder == nil {
+		return nil, fmt.Errorf("embedder required")
+	}
+	var filter []uuid.UUID
+	if len(knowledgeIDs) > 0 {
+		filter = knowledgeIDs
+	}
 	return &EinoHybridRetriever{
 		vectors:        vectors,
 		embedder:       embedder,
 		defaultTopK:    10,
 		embeddingModel: embeddingModel,
-	}
+		knowledgeIDs:   filter,
+	}, nil
 }
 
 func (e *EinoHybridRetriever) Retrieve(ctx context.Context, query string, opts ...retriever.Option) ([]*schema.Document, error) {
+	if e == nil {
+		return nil, fmt.Errorf("retriever not configured")
+	}
+	if e.embedder == nil || e.vectors == nil {
+		return nil, fmt.Errorf("retriever not fully configured")
+	}
+
 	options := retriever.GetCommonOptions(&retriever.Options{TopK: &e.defaultTopK}, opts...)
 	topK := e.defaultTopK
 	if options.TopK != nil {
@@ -44,7 +64,12 @@ func (e *EinoHybridRetriever) Retrieve(ctx context.Context, query string, opts .
 		return nil, fmt.Errorf("embed query: %w", err)
 	}
 
-	chunks, err := e.vectors.SearchHybridChunks(ctx, emb, e.embeddingModel, nil, query, topK)
+	var knowledgeFilter []uuid.UUID
+	if len(e.knowledgeIDs) > 0 {
+		knowledgeFilter = e.knowledgeIDs
+	}
+
+	chunks, err := e.vectors.SearchHybridChunks(ctx, emb, e.embeddingModel, knowledgeFilter, query, topK)
 	if err != nil {
 		return nil, fmt.Errorf("search hybrid: %w", err)
 	}

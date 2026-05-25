@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"gratia/internal/chatmedia"
 	"gratia/internal/db"
 
 	"github.com/cloudwego/eino/schema"
@@ -61,10 +62,7 @@ func (s *PostgresMessageStore) GetMessages(ctx context.Context, sessionID uuid.U
 
 	msgs := make([]*schema.Message, 0, len(rows))
 	for _, r := range rows {
-		msgs = append(msgs, &schema.Message{
-			Role:    schema.RoleType(r.Role),
-			Content: r.Content,
-		})
+		msgs = append(msgs, chatmedia.EnrichEinoMessage(ctx, s.queries, r))
 	}
 	return msgs, nil
 }

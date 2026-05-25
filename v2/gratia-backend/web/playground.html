@@ -156,7 +156,7 @@ textarea{min-height:140px;font-family:monospace;line-height:1.4}
 
 <div id="chat-tab" class="hidden">
   <div class="card">
-    <h3>Chat completions (/raw/v1/chat/completions)</h3>
+    <h3>Chat completions (/v1/chat/completions)</h3>
     <div class="form-group">
       <label>Modelo (provider/model)</label>
       <input type="text" id="chat-model" list="chat-model-options" placeholder="openrouter/google/gemini-3-flash-preview">
@@ -524,7 +524,7 @@ async function sendMessage() {
   container.scrollTop = container.scrollHeight;
 
   const history = [...chatHistory, { role: 'user', content: message }];
-  const res = await api('/raw/v1/chat/completions', {
+  const res = await api('/v1/chat/completions', {
     method: 'POST',
     body: JSON.stringify({
       model,

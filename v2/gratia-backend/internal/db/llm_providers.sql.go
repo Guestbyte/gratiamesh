@@ -35,14 +35,14 @@ type CreateLLMProviderParams struct {
 	Enabled bool   `db:"enabled" json:"enabled"`
 }
 
-func (q *Queries) CreateLLMProvider(ctx context.Context, arg CreateLLMProviderParams) (GratiaLlmProvider, error) {
+func (q *Queries) CreateLLMProvider(ctx context.Context, arg CreateLLMProviderParams) (GratiaLLMProvider, error) {
 	row := q.db.QueryRow(ctx, createLLMProvider,
 		arg.Name,
 		arg.Kind,
 		arg.Config,
 		arg.Enabled,
 	)
-	var i GratiaLlmProvider
+	var i GratiaLLMProvider
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
@@ -69,9 +69,9 @@ const getLLMProviderByID = `-- name: GetLLMProviderByID :one
 SELECT id, name, kind, config, enabled, last_synced_at, created_at, updated_at FROM gratia.llm_providers WHERE id = $1
 `
 
-func (q *Queries) GetLLMProviderByID(ctx context.Context, id uuid.UUID) (GratiaLlmProvider, error) {
+func (q *Queries) GetLLMProviderByID(ctx context.Context, id uuid.UUID) (GratiaLLMProvider, error) {
 	row := q.db.QueryRow(ctx, getLLMProviderByID, id)
-	var i GratiaLlmProvider
+	var i GratiaLLMProvider
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
@@ -89,9 +89,9 @@ const getLLMProviderByName = `-- name: GetLLMProviderByName :one
 SELECT id, name, kind, config, enabled, last_synced_at, created_at, updated_at FROM gratia.llm_providers WHERE name = $1
 `
 
-func (q *Queries) GetLLMProviderByName(ctx context.Context, name string) (GratiaLlmProvider, error) {
+func (q *Queries) GetLLMProviderByName(ctx context.Context, name string) (GratiaLLMProvider, error) {
 	row := q.db.QueryRow(ctx, getLLMProviderByName, name)
-	var i GratiaLlmProvider
+	var i GratiaLLMProvider
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
@@ -109,15 +109,15 @@ const listLLMProviders = `-- name: ListLLMProviders :many
 SELECT id, name, kind, config, enabled, last_synced_at, created_at, updated_at FROM gratia.llm_providers ORDER BY created_at DESC
 `
 
-func (q *Queries) ListLLMProviders(ctx context.Context) ([]GratiaLlmProvider, error) {
+func (q *Queries) ListLLMProviders(ctx context.Context) ([]GratiaLLMProvider, error) {
 	rows, err := q.db.Query(ctx, listLLMProviders)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []GratiaLlmProvider{}
+	items := []GratiaLLMProvider{}
 	for rows.Next() {
-		var i GratiaLlmProvider
+		var i GratiaLLMProvider
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
@@ -153,7 +153,7 @@ type UpdateLLMProviderParams struct {
 	Enabled bool      `db:"enabled" json:"enabled"`
 }
 
-func (q *Queries) UpdateLLMProvider(ctx context.Context, arg UpdateLLMProviderParams) (GratiaLlmProvider, error) {
+func (q *Queries) UpdateLLMProvider(ctx context.Context, arg UpdateLLMProviderParams) (GratiaLLMProvider, error) {
 	row := q.db.QueryRow(ctx, updateLLMProvider,
 		arg.ID,
 		arg.Name,
@@ -161,7 +161,7 @@ func (q *Queries) UpdateLLMProvider(ctx context.Context, arg UpdateLLMProviderPa
 		arg.Config,
 		arg.Enabled,
 	)
-	var i GratiaLlmProvider
+	var i GratiaLLMProvider
 	err := row.Scan(
 		&i.ID,
 		&i.Name,

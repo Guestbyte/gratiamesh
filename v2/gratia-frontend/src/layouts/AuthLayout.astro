@@ -33,8 +33,10 @@ const { title = 'Login' } = Astro.props;
     </script>
     <title>{title} — GratiaMesh</title>
   </head>
-  <body class="layout-body min-h-screen flex items-center justify-center bg-background p-4">
+  <body class="layout-body min-h-screen flex flex-col bg-background">
     <script is:inline set:html={brandingRaw} />
-    <slot />
+    <div class="flex-1 flex items-center justify-center p-4">
+      <slot />
+    </div>
   </body>
 </html>

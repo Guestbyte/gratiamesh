@@ -1,0 +1,50 @@
+---
+import BaseLayout from '@layouts/BaseLayout.astro';
+import PageHeader from '@components/ui/PageHeader.astro';
+export const prerender = true;
+---
+
+<BaseLayout title="Tools" activeNav="tools">
+  <PageHeader title="Tools" description="API, SQL, RAG and MCP tools for agents." />
+  <div class="card">
+    <div class="card-body p-0">
+      <div class="gm-table-wrap">
+        <table class="gm-table">
+          <thead>
+            <tr>
+              <th class="gm-table__th">Name</th>
+              <th class="gm-table__th">Type</th>
+              <th class="gm-table__th">Enabled</th>
+              <th class="gm-table__th text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tools-list" data-testid="tools-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    async function loadTools() {
+      const res = await fetch('/api/v1/tools', { credentials: 'include' });
+      if (!res.ok) return;
+      const items = await res.json();
+      document.getElementById('tools-list').innerHTML = items.map((t) => `
+        <tr class="gm-table__tr">
+          <td class="gm-table__td">${t.name}</td>
+          <td class="gm-table__td"><span class="badge badge-info">${t.tool_type}</span></td>
+          <td class="gm-table__td">${t.enabled ? 'yes' : 'no'}</td>
+          <td class="gm-table__td text-right">
+            <button type="button" class="btn-danger btn-sm" onclick="deleteTool('${t.id}')">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+    async function deleteTool(id) {
+      if (!(await window.sofiaConfirm?.({ message: 'Delete tool?', danger: true }))) return;
+      await fetch('/api/v1/tools/' + id, { method: 'DELETE', credentials: 'include' });
+      loadTools();
+    }
+    loadTools();
+  </script>
+</BaseLayout>

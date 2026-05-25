@@ -24,8 +24,10 @@ type mockGateway struct {
 func (m *mockGateway) ListModels(ctx context.Context) ([]llmgateway.Model, error) {
 	return m.models, nil
 }
-func (m *mockGateway) EnsureProvider(ctx context.Context, p llmgateway.ProviderSpec) error { return nil }
-func (m *mockGateway) DeleteProvider(ctx context.Context, name string) error                { return nil }
+func (m *mockGateway) EnsureProvider(ctx context.Context, p llmgateway.ProviderSpec) error {
+	return nil
+}
+func (m *mockGateway) DeleteProvider(ctx context.Context, name string) error { return nil }
 func (m *mockGateway) ChatCompletions(ctx context.Context, req llmgateway.ChatRequest) (io.ReadCloser, error) {
 	return m.chatResp, m.chatErr
 }
@@ -100,6 +102,15 @@ func TestBifrostChatModelWithTools(t *testing.T) {
 	m3, err := m.WithTools(nil)
 	require.NoError(t, err)
 	assert.Equal(t, m, m3)
+}
+
+func TestBifrostChatModelWithTemperature(t *testing.T) {
+	respBody := `{"choices":[{"message":{"role":"assistant","content":"ok"}}]}`
+	gw := &mockGateway{chatResp: io.NopCloser(strings.NewReader(respBody))}
+	m := llmgateway.NewBifrostChatModel(gw, "gpt-4").WithTemperature(0.25)
+	require.NotNil(t, m)
+	_, err := m.Generate(context.Background(), []*schema.Message{{Role: schema.User, Content: "hi"}})
+	require.NoError(t, err)
 }
 
 func TestBifrostChatModelRequestConversion(t *testing.T) {

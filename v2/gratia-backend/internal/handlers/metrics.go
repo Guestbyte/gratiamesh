@@ -25,4 +25,16 @@ func Metrics(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "# HELP gratia_goroutines Number of goroutines\n")
 	fmt.Fprintf(w, "# TYPE gratia_goroutines gauge\n")
 	fmt.Fprintf(w, "gratia_goroutines %d\n", runtime.NumGoroutine())
+
+	fmt.Fprintf(w, "# HELP gratia_heap_inuse_bytes Heap in-use bytes\n")
+	fmt.Fprintf(w, "# TYPE gratia_heap_inuse_bytes gauge\n")
+	fmt.Fprintf(w, "gratia_heap_inuse_bytes %d\n", m.HeapInuse)
+
+	fmt.Fprintf(w, "# HELP gratia_heap_sys_bytes Heap reserved from OS bytes\n")
+	fmt.Fprintf(w, "# TYPE gratia_heap_sys_bytes gauge\n")
+	fmt.Fprintf(w, "gratia_heap_sys_bytes %d\n", m.HeapSys)
+
+	fmt.Fprintf(w, "# HELP gratia_gc_cycles_total Completed GC cycles\n")
+	fmt.Fprintf(w, "# TYPE gratia_gc_cycles_total counter\n")
+	fmt.Fprintf(w, "gratia_gc_cycles_total %d\n", m.NumGC)
 }

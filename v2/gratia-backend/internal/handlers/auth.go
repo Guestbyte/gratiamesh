@@ -7,6 +7,7 @@ import (
 
 	"gratia/internal/auth"
 	"gratia/internal/db"
+	"gratia/internal/httpx"
 
 	"github.com/google/uuid"
 )
@@ -30,19 +31,19 @@ func RegisterHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Hand
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req AuthRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, `{"error":"Invalid request"}`, http.StatusBadRequest)
+			httpx.WriteError(w, http.StatusBadRequest, "Invalid request")
 			return
 		}
 
 		if req.Email == "" || req.Password == "" {
-			http.Error(w, `{"error":"Email and password required"}`, http.StatusBadRequest)
+			httpx.WriteError(w, http.StatusBadRequest, "Email and password required")
 			return
 		}
 
 		// Hash password
 		hash, err := auth.HashPassword(req.Password)
 		if err != nil {
-			http.Error(w, `{"error":"Failed to hash password"}`, http.StatusInternalServerError)
+			httpx.WriteError(w, http.StatusInternalServerError, "Failed to hash password")
 			return
 		}
 
@@ -54,20 +55,23 @@ func RegisterHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Hand
 			Role:         "user",
 		})
 		if err != nil {
-			http.Error(w, `{"error":"User already exists"}`, http.StatusConflict)
+			httpx.WriteError(w, http.StatusConflict, "User already exists")
 			return
 		}
+
+		apiKey, _ := auth.CreateDefaultAPIKeyForUser(r.Context(), queries, user.ID)
+		user.PasswordHash = ""
 
 		// Generar tokens
 		accessToken, err := tokenSvc.GenerateToken(user.ID, user.Email, user.Role, 24*time.Hour)
 		if err != nil {
-			http.Error(w, `{"error":"Failed to generate token"}`, http.StatusInternalServerError)
+			httpx.WriteError(w, http.StatusInternalServerError, "Failed to generate token")
 			return
 		}
 
 		refreshToken, err := tokenSvc.GenerateRefreshToken(user.ID)
 		if err != nil {
-			http.Error(w, `{"error":"Failed to generate refresh token"}`, http.StatusInternalServerError)
+			httpx.WriteError(w, http.StatusInternalServerError, "Failed to generate refresh token")
 			return
 		}
 
@@ -75,11 +79,19 @@ func RegisterHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Hand
 		auth.SetAuthCookie(w, accessToken, 86400) // 24h
 
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(AuthResponse{
+		resp := AuthResponse{
 			User:         user,
 			AccessToken:  accessToken,
 			RefreshToken: refreshToken,
-		})
+		}
+		if apiKey != "" {
+			_ = json.NewEncoder(w).Encode(struct {
+				AuthResponse
+				APIKey string `json:"api_key,omitempty"`
+			}{resp, apiKey})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(resp)
 	}
 }
 
@@ -88,39 +100,39 @@ func LoginHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req AuthRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, `{"error":"Invalid request"}`, http.StatusBadRequest)
+			httpx.WriteError(w, http.StatusBadRequest, "Invalid request")
 			return
 		}
 
 		if req.Email == "" || req.Password == "" {
-			http.Error(w, `{"error":"Email and password required"}`, http.StatusBadRequest)
+			httpx.WriteError(w, http.StatusBadRequest, "Email and password required")
 			return
 		}
 
 		// Buscar usuario por email
 		user, err := queries.GetUserByEmail(r.Context(), req.Email)
 		if err != nil {
-			http.Error(w, `{"error":"Invalid credentials"}`, http.StatusUnauthorized)
+			httpx.WriteError(w, http.StatusUnauthorized, "Invalid credentials")
 			return
 		}
 
 		// Verificar password
 		valid, err := auth.VerifyPassword(req.Password, user.PasswordHash)
 		if err != nil || !valid {
-			http.Error(w, `{"error":"Invalid credentials"}`, http.StatusUnauthorized)
+			httpx.WriteError(w, http.StatusUnauthorized, "Invalid credentials")
 			return
 		}
 
 		// Generar tokens
 		accessToken, err := tokenSvc.GenerateToken(user.ID, user.Email, user.Role, 24*time.Hour)
 		if err != nil {
-			http.Error(w, `{"error":"Failed to generate token"}`, http.StatusInternalServerError)
+			httpx.WriteError(w, http.StatusInternalServerError, "Failed to generate token")
 			return
 		}
 
 		refreshToken, err := tokenSvc.GenerateRefreshToken(user.ID)
 		if err != nil {
-			http.Error(w, `{"error":"Failed to generate refresh token"}`, http.StatusInternalServerError)
+			httpx.WriteError(w, http.StatusInternalServerError, "Failed to generate refresh token")
 			return
 		}
 
@@ -148,19 +160,19 @@ func MeHandler(queries *db.Queries) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		userID, err := auth.CurrentUserID(r.Context())
 		if err != nil {
-			http.Error(w, `{"error":"Unauthorized"}`, http.StatusUnauthorized)
+			httpx.WriteError(w, http.StatusUnauthorized, "Unauthorized")
 			return
 		}
 
 		id, err := uuid.Parse(userID)
 		if err != nil {
-			http.Error(w, `{"error":"Invalid user ID"}`, http.StatusBadRequest)
+			httpx.WriteError(w, http.StatusBadRequest, "Invalid user ID")
 			return
 		}
 
 		user, err := queries.GetUserByID(r.Context(), id)
 		if err != nil {
-			http.Error(w, `{"error":"User not found"}`, http.StatusNotFound)
+			httpx.WriteError(w, http.StatusNotFound, "User not found")
 			return
 		}
 

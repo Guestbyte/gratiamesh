@@ -88,8 +88,8 @@ func TestEnsureProvider(t *testing.T) {
 		if err := json.NewDecoder(r.Body).Decode(&spec); err != nil {
 			t.Fatalf("decode body: %v", err)
 		}
-		if spec.Name != "openai" {
-			t.Fatalf("expected name openai, got %s", spec.Name)
+		if spec.Provider != "openai" {
+			t.Fatalf("expected provider openai, got %s", spec.Provider)
 		}
 		w.WriteHeader(http.StatusCreated)
 	}))
@@ -97,9 +97,7 @@ func TestEnsureProvider(t *testing.T) {
 
 	client := NewBifrostClient(server.URL)
 	err := client.EnsureProvider(context.Background(), ProviderSpec{
-		Name: "openai",
-		Kind: "openai",
-		Config: map[string]interface{}{"api_key": "test"},
+		Provider: "openai",
 	})
 	if err != nil {
 		t.Fatalf("ensure provider: %v", err)

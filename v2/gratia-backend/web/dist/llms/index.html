@@ -522,7 +522,7 @@ No LLMs configured. Create the first one.
       area.scrollTop = area.scrollHeight;
 
       try {
-        const res = await fetch('/raw/v1/chat/completions', {
+        const res = await fetch('/v1/chat/completions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ model, messages, stream }),

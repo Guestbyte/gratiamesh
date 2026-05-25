@@ -5,6 +5,8 @@ import (
 	"net/http"
 
 	"gratia/internal/db"
+	"gratia/internal/httpx"
+	"gratia/internal/storage"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -14,9 +16,9 @@ import (
 type CreateKnowledgeRequest struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
-	ContentType string `json:"content_type,omitempty"`
-	FileName    string `json:"file_name,omitempty"`
-	FileSize    int64  `json:"file_size,omitempty"`
+	SourceType  string `json:"source_type,omitempty"`
+	S3Prefix    string `json:"s3_prefix,omitempty"`
+	S3Bucket    string `json:"s3_bucket,omitempty"`
 }
 
 func ListKnowledge(w http.ResponseWriter, r *http.Request) {
@@ -28,7 +30,7 @@ func ListKnowledge(w http.ResponseWriter, r *http.Request) {
 		Offset: 0,
 	})
 	if err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/knowledge", err)
 		return
 	}
 
@@ -37,64 +39,24 @@ func ListKnowledge(w http.ResponseWriter, r *http.Request) {
 }
 
 func CreateKnowledge(w http.ResponseWriter, r *http.Request) {
-	var req CreateKnowledgeRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `{"error":"invalid body"}`, http.StatusBadRequest)
-		return
-	}
-
-	ctx := r.Context()
-	queries := db.New(db.Pool)
-
-	k, err := queries.CreateKnowledge(ctx, db.CreateKnowledgeParams{
-		Name:        req.Name,
-		Description: pgtype.Text{String: req.Description, Valid: req.Description != ""},
-		ContentType: pgtype.Text{String: req.ContentType, Valid: req.ContentType != ""},
-		FileName:    pgtype.Text{String: req.FileName, Valid: req.FileName != ""},
-		FileSize:    pgtype.Int8{Int64: req.FileSize, Valid: req.FileSize > 0},
-	})
-	if err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	_ = json.NewEncoder(w).Encode(k)
+	CreateKnowledgeCollection(w, r)
 }
 
 func GetKnowledge(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := uuid.Parse(idStr)
-	if err != nil {
-		http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
-		return
-	}
-
-	ctx := r.Context()
-	queries := db.New(db.Pool)
-
-	k, err := queries.GetKnowledgeByID(ctx, id)
-	if err != nil {
-		http.Error(w, `{"error":"not found"}`, http.StatusNotFound)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(k)
+	GetKnowledgeDetail(w, r)
 }
 
 func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
-		http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 
 	var req CreateKnowledgeRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `{"error":"invalid body"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 
@@ -107,7 +69,7 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 		Description: pgtype.Text{String: req.Description, Valid: req.Description != ""},
 	})
 	if err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/knowledge", err)
 		return
 	}
 
@@ -119,17 +81,28 @@ func DeleteKnowledge(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
-		http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 
 	ctx := r.Context()
 	queries := db.New(db.Pool)
 
-	if err := queries.DeleteKnowledge(ctx, id); err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+	storageKey, err := queries.DeleteKnowledge(ctx, id)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/knowledge", err)
 		return
 	}
+	if storageKey.Valid && storageKey.String != "" {
+		_ = storage.Default().Delete(ctx, storageKey.String)
+	}
+	docs, _ := queries.ListKnowledgeDocuments(ctx, id)
+	for _, d := range docs {
+		if d.StorageKey.Valid && d.StorageKey.String != "" {
+			_ = storage.Default().Delete(ctx, d.StorageKey.String)
+		}
+	}
+	_ = storage.DeletePrefix(ctx, storage.Default(), storage.PrefixKnowledge+"/"+id.String())
 
 	w.WriteHeader(http.StatusNoContent)
 }

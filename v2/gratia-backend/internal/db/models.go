@@ -10,20 +10,36 @@ import (
 	"github.com/pgvector/pgvector-go"
 )
 
+type GratiaAPIKey struct {
+	ID         uuid.UUID          `db:"id" json:"id"`
+	UserID     uuid.UUID          `db:"user_id" json:"userId"`
+	KeyHash    string             `db:"key_hash" json:"keyHash"`
+	Name       pgtype.Text        `db:"name" json:"name"`
+	Enabled    bool               `db:"enabled" json:"enabled"`
+	LastUsedAt pgtype.Timestamptz `db:"last_used_at" json:"lastUsedAt"`
+	CreatedAt  pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	ExpiresAt  pgtype.Timestamptz `db:"expires_at" json:"expiresAt"`
+}
+
 type GratiaAgent struct {
 	ID              uuid.UUID          `db:"id" json:"id"`
 	Indicator       string             `db:"indicator" json:"indicator"`
 	Name            string             `db:"name" json:"name"`
 	AgentType       string             `db:"agent_type" json:"agentType"`
-	LlmProviderID   uuid.NullUUID      `db:"llm_provider_id" json:"llmProviderId"`
+	LLMProviderID   uuid.NullUUID      `db:"llm_provider_id" json:"llmProviderId"`
 	SystemPrompt    pgtype.Text        `db:"system_prompt" json:"systemPrompt"`
 	Enabled         bool               `db:"enabled" json:"enabled"`
-	AvatarUrl       pgtype.Text        `db:"avatar_url" json:"avatarUrl"`
+	AvatarURL       pgtype.Text        `db:"avatar_url" json:"avatarUrl"`
 	KnowledgeIds    []uuid.UUID        `db:"knowledge_ids" json:"knowledgeIds"`
 	ChatMemoryLimit int32              `db:"chat_memory_limit" json:"chatMemoryLimit"`
 	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
-	LlmID           uuid.NullUUID      `db:"llm_id" json:"llmId"`
+	LLMID           uuid.NullUUID      `db:"llm_id" json:"llmId"`
+	// Human-readable summary for UI; not sent to the model
+	Description pgtype.Text `db:"description" json:"description"`
+	// Overrides linked LLM temperature when set
+	Temperature      pgtype.Float8 `db:"temperature" json:"temperature"`
+	AvatarStorageKey pgtype.Text   `db:"avatar_storage_key" json:"avatarStorageKey"`
 }
 
 type GratiaAgentRun struct {
@@ -50,36 +66,45 @@ type GratiaAgentRunChunk struct {
 	CreatedAt pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 }
 
-type GratiaApiKey struct {
-	ID         uuid.UUID          `db:"id" json:"id"`
-	UserID     uuid.UUID          `db:"user_id" json:"userId"`
-	KeyHash    string             `db:"key_hash" json:"keyHash"`
-	Name       pgtype.Text        `db:"name" json:"name"`
-	Enabled    bool               `db:"enabled" json:"enabled"`
-	LastUsedAt pgtype.Timestamptz `db:"last_used_at" json:"lastUsedAt"`
-	CreatedAt  pgtype.Timestamptz `db:"created_at" json:"createdAt"`
-	ExpiresAt  pgtype.Timestamptz `db:"expires_at" json:"expiresAt"`
+type GratiaAgentTool struct {
+	AgentID uuid.UUID `db:"agent_id" json:"agentId"`
+	ToolID  uuid.UUID `db:"tool_id" json:"toolId"`
 }
 
 type GratiaAppSetting struct {
-	ID                    uuid.UUID          `db:"id" json:"id"`
-	CurrentEmbeddingModel pgtype.Text        `db:"current_embedding_model" json:"currentEmbeddingModel"`
-	PendingEmbeddingModel pgtype.Text        `db:"pending_embedding_model" json:"pendingEmbeddingModel"`
-	LogLevel              string             `db:"log_level" json:"logLevel"`
-	MaxConcurrentUpstream int32              `db:"max_concurrent_upstream" json:"maxConcurrentUpstream"`
-	DefaultChunkSize      int32              `db:"default_chunk_size" json:"defaultChunkSize"`
-	DefaultChunkOverlap   int32              `db:"default_chunk_overlap" json:"defaultChunkOverlap"`
-	HnswM                 int32              `db:"hnsw_m" json:"hnswM"`
-	HnswEfConstruction    int32              `db:"hnsw_ef_construction" json:"hnswEfConstruction"`
-	HnswEfSearch          int32              `db:"hnsw_ef_search" json:"hnswEfSearch"`
-	RateLimitEnabled      bool               `db:"rate_limit_enabled" json:"rateLimitEnabled"`
-	RateLimitPerMinute    int32              `db:"rate_limit_per_minute" json:"rateLimitPerMinute"`
-	BrandingName          pgtype.Text        `db:"branding_name" json:"brandingName"`
-	BrandingLogoUrl       pgtype.Text        `db:"branding_logo_url" json:"brandingLogoUrl"`
-	BrandingAvatarMime    pgtype.Text        `db:"branding_avatar_mime" json:"brandingAvatarMime"`
-	BrandingAvatarData    []byte             `db:"branding_avatar_data" json:"brandingAvatarData"`
-	LlmProviderDefaults   []byte             `db:"llm_provider_defaults" json:"llmProviderDefaults"`
-	UpdatedAt             pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	ID                       uuid.UUID          `db:"id" json:"id"`
+	CurrentEmbeddingModel    pgtype.Text        `db:"current_embedding_model" json:"currentEmbeddingModel"`
+	PendingEmbeddingModel    pgtype.Text        `db:"pending_embedding_model" json:"pendingEmbeddingModel"`
+	LogLevel                 string             `db:"log_level" json:"logLevel"`
+	MaxConcurrentUpstream    int32              `db:"max_concurrent_upstream" json:"maxConcurrentUpstream"`
+	DefaultChunkSize         int32              `db:"default_chunk_size" json:"defaultChunkSize"`
+	DefaultChunkOverlap      int32              `db:"default_chunk_overlap" json:"defaultChunkOverlap"`
+	HnswM                    int32              `db:"hnsw_m" json:"hnswM"`
+	HnswEfConstruction       int32              `db:"hnsw_ef_construction" json:"hnswEfConstruction"`
+	HnswEfSearch             int32              `db:"hnsw_ef_search" json:"hnswEfSearch"`
+	RateLimitEnabled         bool               `db:"rate_limit_enabled" json:"rateLimitEnabled"`
+	RateLimitPerMinute       int32              `db:"rate_limit_per_minute" json:"rateLimitPerMinute"`
+	BrandingName             pgtype.Text        `db:"branding_name" json:"brandingName"`
+	BrandingLogoURL          pgtype.Text        `db:"branding_logo_url" json:"brandingLogoUrl"`
+	BrandingAvatarMime       pgtype.Text        `db:"branding_avatar_mime" json:"brandingAvatarMime"`
+	BrandingAvatarData       []byte             `db:"branding_avatar_data" json:"brandingAvatarData"`
+	LLMProviderDefaults      []byte             `db:"llm_provider_defaults" json:"llmProviderDefaults"`
+	UpdatedAt                pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	BrandingAvatarStorageKey pgtype.Text        `db:"branding_avatar_storage_key" json:"brandingAvatarStorageKey"`
+}
+
+type GratiaBackgroundJob struct {
+	ID          int64              `db:"id" json:"id"`
+	Kind        string             `db:"kind" json:"kind"`
+	Args        []byte             `db:"args" json:"args"`
+	Status      string             `db:"status" json:"status"`
+	Attempts    int32              `db:"attempts" json:"attempts"`
+	MaxAttempts int32              `db:"max_attempts" json:"maxAttempts"`
+	LastError   pgtype.Text        `db:"last_error" json:"lastError"`
+	ScheduledAt pgtype.Timestamptz `db:"scheduled_at" json:"scheduledAt"`
+	StartedAt   pgtype.Timestamptz `db:"started_at" json:"startedAt"`
+	CompletedAt pgtype.Timestamptz `db:"completed_at" json:"completedAt"`
+	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 }
 
 type GratiaBifrostSyncState struct {
@@ -90,6 +115,18 @@ type GratiaBifrostSyncState struct {
 	LastSyncedAt pgtype.Timestamptz `db:"last_synced_at" json:"lastSyncedAt"`
 	SyncStatus   string             `db:"sync_status" json:"syncStatus"`
 	ErrorMessage pgtype.Text        `db:"error_message" json:"errorMessage"`
+}
+
+type GratiaChatAttachment struct {
+	ID          uuid.UUID          `db:"id" json:"id"`
+	SessionID   uuid.UUID          `db:"session_id" json:"sessionId"`
+	MessageID   uuid.NullUUID      `db:"message_id" json:"messageId"`
+	UserID      uuid.UUID          `db:"user_id" json:"userId"`
+	FileName    string             `db:"file_name" json:"fileName"`
+	ContentType string             `db:"content_type" json:"contentType"`
+	FileSize    int64              `db:"file_size" json:"fileSize"`
+	StorageKey  string             `db:"storage_key" json:"storageKey"`
+	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 }
 
 type GratiaChatMessage struct {
@@ -109,12 +146,13 @@ type GratiaChatMessage struct {
 type GratiaChatSession struct {
 	ID           uuid.UUID          `db:"id" json:"id"`
 	UserID       uuid.UUID          `db:"user_id" json:"userId"`
-	AgentID      uuid.UUID          `db:"agent_id" json:"agentId"`
+	AgentID      uuid.NullUUID      `db:"agent_id" json:"agentId"`
 	Title        pgtype.Text        `db:"title" json:"title"`
 	MessageCount int32              `db:"message_count" json:"messageCount"`
 	Metadata     []byte             `db:"metadata" json:"metadata"`
 	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	LastActiveAt pgtype.Timestamptz `db:"last_active_at" json:"lastActiveAt"`
+	LLMID        uuid.NullUUID      `db:"llm_id" json:"llmId"`
 }
 
 type GratiaChunkEmbedding struct {
@@ -123,6 +161,29 @@ type GratiaChunkEmbedding struct {
 	EmbeddingDim   int32              `db:"embedding_dim" json:"embeddingDim"`
 	Embedding      pgvector.Vector    `db:"embedding" json:"embedding"`
 	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
+type GratiaDataRetriever struct {
+	ID                  uuid.UUID          `db:"id" json:"id"`
+	Name                string             `db:"name" json:"name"`
+	Type                string             `db:"type" json:"type"`
+	DatasourceID        uuid.UUID          `db:"datasource_id" json:"datasourceId"`
+	KnowledgeID         uuid.UUID          `db:"knowledge_id" json:"knowledgeId"`
+	ContentColumns      []byte             `db:"content_columns" json:"contentColumns"`
+	Incremental         bool               `db:"incremental" json:"incremental"`
+	Enabled             bool               `db:"enabled" json:"enabled"`
+	SQLQuery            pgtype.Text        `db:"sql_query" json:"sqlQuery"`
+	IncrementalSQLQuery pgtype.Text        `db:"incremental_sql_query" json:"incrementalSqlQuery"`
+	FolderPath          pgtype.Text        `db:"folder_path" json:"folderPath"`
+	FilePattern         pgtype.Text        `db:"file_pattern" json:"filePattern"`
+	Recursive           bool               `db:"recursive" json:"recursive"`
+	CronExpression      pgtype.Text        `db:"cron_expression" json:"cronExpression"`
+	LastExecution       pgtype.Timestamptz `db:"last_execution" json:"lastExecution"`
+	LastSyncStatus      pgtype.Text        `db:"last_sync_status" json:"lastSyncStatus"`
+	LastErrorMessage    pgtype.Text        `db:"last_error_message" json:"lastErrorMessage"`
+	ErrorCount          int32              `db:"error_count" json:"errorCount"`
+	CreatedAt           pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt           pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 }
 
 type GratiaDatasource struct {
@@ -162,19 +223,24 @@ type GratiaFeedback struct {
 }
 
 type GratiaKnowledge struct {
-	ID            uuid.UUID          `db:"id" json:"id"`
-	Name          string             `db:"name" json:"name"`
-	Description   pgtype.Text        `db:"description" json:"description"`
-	ContentType   pgtype.Text        `db:"content_type" json:"contentType"`
-	FileName      pgtype.Text        `db:"file_name" json:"fileName"`
-	FileSize      pgtype.Int8        `db:"file_size" json:"fileSize"`
-	ExtractedText pgtype.Text        `db:"extracted_text" json:"extractedText"`
-	Status        string             `db:"status" json:"status"`
-	Metadata      []byte             `db:"metadata" json:"metadata"`
-	ErrorCount    int32              `db:"error_count" json:"errorCount"`
-	LastError     pgtype.Text        `db:"last_error" json:"lastError"`
-	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"createdAt"`
-	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	ID             uuid.UUID          `db:"id" json:"id"`
+	Name           string             `db:"name" json:"name"`
+	Description    pgtype.Text        `db:"description" json:"description"`
+	ContentType    pgtype.Text        `db:"content_type" json:"contentType"`
+	FileName       pgtype.Text        `db:"file_name" json:"fileName"`
+	FileSize       pgtype.Int8        `db:"file_size" json:"fileSize"`
+	ExtractedText  pgtype.Text        `db:"extracted_text" json:"extractedText"`
+	Status         string             `db:"status" json:"status"`
+	Metadata       []byte             `db:"metadata" json:"metadata"`
+	ErrorCount     int32              `db:"error_count" json:"errorCount"`
+	LastError      pgtype.Text        `db:"last_error" json:"lastError"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	StorageKey     pgtype.Text        `db:"storage_key" json:"storageKey"`
+	SourceType     string             `db:"source_type" json:"sourceType"`
+	S3Prefix       pgtype.Text        `db:"s3_prefix" json:"s3Prefix"`
+	S3Bucket       pgtype.Text        `db:"s3_bucket" json:"s3Bucket"`
+	EmbeddingLLMID uuid.NullUUID      `db:"embedding_llm_id" json:"embeddingLlmId"`
 }
 
 type GratiaKnowledgeChunk struct {
@@ -186,13 +252,29 @@ type GratiaKnowledgeChunk struct {
 	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 }
 
-type GratiaLlm struct {
+type GratiaKnowledgeDocument struct {
+	ID            uuid.UUID          `db:"id" json:"id"`
+	KnowledgeID   uuid.UUID          `db:"knowledge_id" json:"knowledgeId"`
+	FileName      string             `db:"file_name" json:"fileName"`
+	ContentType   pgtype.Text        `db:"content_type" json:"contentType"`
+	FileSize      pgtype.Int8        `db:"file_size" json:"fileSize"`
+	StorageKey    pgtype.Text        `db:"storage_key" json:"storageKey"`
+	ExtractedText pgtype.Text        `db:"extracted_text" json:"extractedText"`
+	Status        string             `db:"status" json:"status"`
+	SourceURI     pgtype.Text        `db:"source_uri" json:"sourceUri"`
+	ErrorCount    int32              `db:"error_count" json:"errorCount"`
+	LastError     pgtype.Text        `db:"last_error" json:"lastError"`
+	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
+type GratiaLLM struct {
 	ID              uuid.UUID          `db:"id" json:"id"`
 	Name            string             `db:"name" json:"name"`
 	Provider        string             `db:"provider" json:"provider"`
 	ModelName       string             `db:"model_name" json:"modelName"`
-	BaseUrl         pgtype.Text        `db:"base_url" json:"baseUrl"`
-	ApiKey          pgtype.Text        `db:"api_key" json:"apiKey"`
+	BaseURL         pgtype.Text        `db:"base_url" json:"baseUrl"`
+	APIKey          pgtype.Text        `db:"api_key" json:"apiKey"`
 	Enabled         bool               `db:"enabled" json:"enabled"`
 	MaxInputTokens  pgtype.Int4        `db:"max_input_tokens" json:"maxInputTokens"`
 	MaxOutputTokens pgtype.Int4        `db:"max_output_tokens" json:"maxOutputTokens"`
@@ -202,7 +284,7 @@ type GratiaLlm struct {
 	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 }
 
-type GratiaLlmProvider struct {
+type GratiaLLMProvider struct {
 	ID           uuid.UUID          `db:"id" json:"id"`
 	Name         string             `db:"name" json:"name"`
 	Kind         string             `db:"kind" json:"kind"`
@@ -211,6 +293,27 @@ type GratiaLlmProvider struct {
 	LastSyncedAt pgtype.Timestamptz `db:"last_synced_at" json:"lastSyncedAt"`
 	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	UpdatedAt    pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
+type GratiaMCPServer struct {
+	ID        uuid.UUID          `db:"id" json:"id"`
+	Name      string             `db:"name" json:"name"`
+	URL       string             `db:"url" json:"url"`
+	Enabled   bool               `db:"enabled" json:"enabled"`
+	Config    []byte             `db:"config" json:"config"`
+	CreatedAt pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
+type GratiaTool struct {
+	ID          uuid.UUID          `db:"id" json:"id"`
+	Name        string             `db:"name" json:"name"`
+	ToolType    string             `db:"tool_type" json:"toolType"`
+	Description pgtype.Text        `db:"description" json:"description"`
+	Config      []byte             `db:"config" json:"config"`
+	Enabled     bool               `db:"enabled" json:"enabled"`
+	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt   pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 }
 
 type GratiaUsageLog struct {
@@ -225,6 +328,9 @@ type GratiaUsageLog struct {
 	CostEstimate pgtype.Numeric     `db:"cost_estimate" json:"costEstimate"`
 	Metadata     []byte             `db:"metadata" json:"metadata"`
 	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	LLMID        uuid.NullUUID      `db:"llm_id" json:"llmId"`
+	StatusCode   pgtype.Int4        `db:"status_code" json:"statusCode"`
+	Source       string             `db:"source" json:"source"`
 }
 
 type GratiaUser struct {

@@ -3,6 +3,7 @@ package docs
 import (
 	"encoding/json"
 	"errors"
+	"gratia/internal/httpx"
 	"net/http"
 	"strconv"
 	"strings"
@@ -230,7 +231,7 @@ func (b *Builder) JSONHandler() http.HandlerFunc {
 
 		data, err := json.MarshalIndent(b.document, "", "  ")
 		if err != nil {
-			http.Error(w, `{"error":"spec marshal failed"}`, http.StatusInternalServerError)
+			httpx.WriteError(w, http.StatusInternalServerError, "spec marshal failed")
 			return
 		}
 		_, _ = w.Write(data)
