@@ -9,6 +9,8 @@ import (
 
 	"gratia/internal/auth"
 	"gratia/internal/db"
+	"gratia/internal/httpx"
+	"gratia/internal/storage"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -63,12 +65,19 @@ func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
 	}
 	if hasBrandingAvatar(row) {
 		resp.AvatarURL = publicBrandingAvatarPath
-		resp.AvatarStorage = "database"
+		if row.BrandingAvatarStorageKey.Valid && row.BrandingAvatarStorageKey.String != "" {
+			resp.AvatarStorage = "s3"
+		} else {
+			resp.AvatarStorage = "database"
+		}
 	}
 	return resp
 }
 
 func hasBrandingAvatar(row db.GratiaAppSetting) bool {
+	if row.BrandingAvatarStorageKey.Valid && strings.TrimSpace(row.BrandingAvatarStorageKey.String) != "" {
+		return true
+	}
 	if !row.BrandingAvatarMime.Valid || strings.TrimSpace(row.BrandingAvatarMime.String) == "" {
 		return false
 	}
@@ -78,21 +87,21 @@ func hasBrandingAvatar(row db.GratiaAppSetting) bool {
 func requireAdmin(w http.ResponseWriter, r *http.Request, queries *db.Queries) (db.GratiaUser, bool) {
 	userID, err := auth.CurrentUserID(r.Context())
 	if err != nil {
-		http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return db.GratiaUser{}, false
 	}
 	id, err := uuid.Parse(userID)
 	if err != nil {
-		http.Error(w, `{"error":"invalid user"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid user")
 		return db.GratiaUser{}, false
 	}
 	user, err := queries.GetUserByID(r.Context(), id)
 	if err != nil {
-		http.Error(w, `{"error":"user not found"}`, http.StatusUnauthorized)
+		httpx.WriteError(w, http.StatusUnauthorized, "user not found")
 		return db.GratiaUser{}, false
 	}
 	if user.Role != "admin" {
-		http.Error(w, `{"error":"admin required"}`, http.StatusForbidden)
+		httpx.WriteError(w, http.StatusForbidden, "admin required")
 		return db.GratiaUser{}, false
 	}
 	return user, true
@@ -105,7 +114,7 @@ func GetAppSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	row, err := queries.GetAppSettings(r.Context())
 	if err != nil {
-		http.Error(w, `{"error":"settings unavailable"}`, http.StatusInternalServerError)
+		httpx.WriteError(w, http.StatusInternalServerError, "settings unavailable")
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -120,13 +129,13 @@ func PatchAppSettings(w http.ResponseWriter, r *http.Request) {
 
 	var patch appSettingsPatch
 	if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
-		http.Error(w, `{"error":"invalid body"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 
 	row, err := queries.GetAppSettings(r.Context())
 	if err != nil {
-		http.Error(w, `{"error":"settings unavailable"}`, http.StatusInternalServerError)
+		httpx.WriteError(w, http.StatusInternalServerError, "settings unavailable")
 		return
 	}
 
@@ -213,15 +222,15 @@ func PatchAppSettings(w http.ResponseWriter, r *http.Request) {
 		DefaultChunkOverlap:   chunkOverlap,
 		HnswM:                 row.HnswM,
 		HnswEfConstruction:    row.HnswEfConstruction,
-		HnswEfSearch:            row.HnswEfSearch,
-		RateLimitEnabled:        rateEnabled,
-		RateLimitPerMinute:      ratePerMin,
-		BrandingName:            brandingName,
-		BrandingLogoUrl:         row.BrandingLogoUrl,
-		LlmProviderDefaults:     row.LlmProviderDefaults,
+		HnswEfSearch:          row.HnswEfSearch,
+		RateLimitEnabled:      rateEnabled,
+		RateLimitPerMinute:    ratePerMin,
+		BrandingName:          brandingName,
+		BrandingLogoURL:       row.BrandingLogoURL,
+		LLMProviderDefaults:   row.LLMProviderDefaults,
 	})
 	if err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/app_settings", err)
 		return
 	}
 
@@ -233,7 +242,7 @@ func GetBrandingPublic(w http.ResponseWriter, r *http.Request) {
 	queries := db.New(db.Pool)
 	row, err := queries.GetAppSettings(r.Context())
 	if err != nil {
-		http.Error(w, `{"error":"branding unavailable"}`, http.StatusInternalServerError)
+		httpx.WriteError(w, http.StatusInternalServerError, "branding unavailable")
 		return
 	}
 	resp := brandingPublicResponse{AppDisplayName: appSettingsFromRow(row).AppDisplayName}
@@ -252,9 +261,17 @@ func GetBrandingAvatar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mime := row.BrandingAvatarMime.String
+	data, ct, err := loadObjectOrDB(r.Context(), row.BrandingAvatarStorageKey.String, mime, row.BrandingAvatarData)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if ct != "" {
+		mime = ct
+	}
 	w.Header().Set("Content-Type", mime)
 	w.Header().Set("Cache-Control", "public, max-age=3600")
-	_, _ = w.Write(row.BrandingAvatarData)
+	_, _ = w.Write(data)
 }
 
 func PostBrandingAvatar(w http.ResponseWriter, r *http.Request) {
@@ -264,42 +281,60 @@ func PostBrandingAvatar(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := r.ParseMultipartForm(maxBrandingAvatarBytes + 1024); err != nil {
-		http.Error(w, `{"error":"invalid multipart"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid multipart")
 		return
 	}
 	file, _, err := r.FormFile("file")
 	if err != nil {
-		http.Error(w, `{"error":"file required"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "file required")
 		return
 	}
 	defer file.Close()
 
 	raw, err := io.ReadAll(io.LimitReader(file, maxBrandingAvatarBytes+1))
 	if err != nil {
-		http.Error(w, `{"error":"read failed"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "read failed")
 		return
 	}
 	if len(raw) == 0 {
-		http.Error(w, `{"error":"empty file"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "empty file")
 		return
 	}
 	if len(raw) > maxBrandingAvatarBytes {
-		http.Error(w, `{"error":"image too large (max 2 MB)"}`, http.StatusRequestEntityTooLarge)
+		httpx.WriteError(w, http.StatusRequestEntityTooLarge, "image too large (max 2 MB)")
 		return
 	}
 
 	mime, err := detectImageMIME(raw)
 	if err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusBadRequest)
+		httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
 		return
 	}
 
-	row, err := queries.SetBrandingAvatar(r.Context(), db.SetBrandingAvatarParams{
-		BrandingAvatarMime:  pgtype.Text{String: mime, Valid: true},
-		BrandingAvatarData: raw,
-	})
+	ctx := r.Context()
+	var row db.GratiaAppSetting
+	if storage.Default().Enabled() {
+		objectKey := storage.Key(storage.PrefixBranding, "system", "logo"+extForMIME(mime))
+		if err := storage.Default().Put(ctx, objectKey, mime, raw); err != nil {
+			httpx.WriteError(w, http.StatusInternalServerError, "storage upload failed")
+			return
+		}
+		prev, _ := queries.GetAppSettings(ctx)
+		if prev.BrandingAvatarStorageKey.Valid && prev.BrandingAvatarStorageKey.String != "" {
+			_ = storage.Default().Delete(ctx, prev.BrandingAvatarStorageKey.String)
+		}
+		row, err = queries.SetBrandingAvatarObject(ctx, db.SetBrandingAvatarObjectParams{
+			BrandingAvatarMime:       pgtype.Text{String: mime, Valid: true},
+			BrandingAvatarStorageKey: pgtype.Text{String: objectKey, Valid: true},
+		})
+	} else {
+		row, err = queries.SetBrandingAvatar(ctx, db.SetBrandingAvatarParams{
+			BrandingAvatarMime: pgtype.Text{String: mime, Valid: true},
+			BrandingAvatarData: raw,
+		})
+	}
 	if err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/app_settings", err)
 		return
 	}
 
@@ -313,9 +348,14 @@ func DeleteBrandingAvatar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	row, err := queries.ClearBrandingAvatar(r.Context())
+	ctx := r.Context()
+	prev, _ := queries.GetAppSettings(ctx)
+	if prev.BrandingAvatarStorageKey.Valid && prev.BrandingAvatarStorageKey.String != "" {
+		_ = storage.Default().Delete(ctx, prev.BrandingAvatarStorageKey.String)
+	}
+	row, err := queries.ClearBrandingAvatarObject(ctx)
 	if err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/app_settings", err)
 		return
 	}
 

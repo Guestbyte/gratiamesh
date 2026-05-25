@@ -91,7 +91,8 @@ export const prerender = true;
             <td class="gm-table__td"><span class="badge badge-info">${d.kind}</span></td>
             <td class="gm-table__td"><span class="badge badge-success">${d.status || 'ok'}</span></td>
             <td class="gm-table__td text-right">
-              <button onclick="deleteDs('${d.id}')" class="btn-danger btn-sm" style="padding:0.25rem 0.5rem;font-size:0.75rem;">🗑</button>
+              <button type="button" onclick="probeDs('${d.id}')" class="btn-ghost btn-sm" data-testid="ds-probe">Probe</button>
+              <button type="button" onclick="deleteDs('${d.id}')" class="btn-danger btn-sm" style="padding:0.25rem 0.5rem;font-size:0.75rem;">🗑</button>
             </td>
           </tr>
         `).join('');
@@ -112,8 +113,17 @@ export const prerender = true;
       onFilter: () => renderDatasources(filterDatasources(dsCache)),
     });
 
+    async function probeDs(id) {
+      try {
+        const res = await fetch('/api/v1/datasources/' + id + '/probe', { method: 'POST', credentials: 'include' });
+        const data = await res.json();
+        alert(data.ok ? 'Connection OK: ' + (data.message || '') : 'Failed: ' + (data.message || ''));
+        loadDatasources();
+      } catch (e) {}
+    }
+
     async function deleteDs(id) {
-      if (!confirm('Delete this datasource?')) return;
+      if (!(await window.sofiaConfirm?.({ message: 'Delete this datasource?', danger: true }))) return;
       try {
         await fetch('/api/v1/datasources/' + id, { method: 'DELETE', credentials: 'include' });
         loadDatasources();

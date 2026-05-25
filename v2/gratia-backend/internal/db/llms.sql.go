@@ -23,6 +23,17 @@ func (q *Queries) CountAgentsUsingLLM(ctx context.Context, llmID uuid.NullUUID) 
 	return count, err
 }
 
+const countLLMs = `-- name: CountLLMs :one
+SELECT COUNT(*)::bigint FROM gratia.llms
+`
+
+func (q *Queries) CountLLMs(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countLLMs)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createBifrostSyncState = `-- name: CreateBifrostSyncState :one
 INSERT INTO gratia.bifrost_sync_state (entity_type, entity_id, bifrost_name, sync_status, last_synced_at)
 VALUES ($1, $2, $3, $4, now())
@@ -71,8 +82,8 @@ type CreateLLMParams struct {
 	Name            string        `db:"name" json:"name"`
 	Provider        string        `db:"provider" json:"provider"`
 	ModelName       string        `db:"model_name" json:"modelName"`
-	BaseUrl         pgtype.Text   `db:"base_url" json:"baseUrl"`
-	ApiKey          pgtype.Text   `db:"api_key" json:"apiKey"`
+	BaseURL         pgtype.Text   `db:"base_url" json:"baseUrl"`
+	APIKey          pgtype.Text   `db:"api_key" json:"apiKey"`
 	Enabled         bool          `db:"enabled" json:"enabled"`
 	MaxInputTokens  pgtype.Int4   `db:"max_input_tokens" json:"maxInputTokens"`
 	MaxOutputTokens pgtype.Int4   `db:"max_output_tokens" json:"maxOutputTokens"`
@@ -80,27 +91,27 @@ type CreateLLMParams struct {
 	Extra           []byte        `db:"extra" json:"extra"`
 }
 
-func (q *Queries) CreateLLM(ctx context.Context, arg CreateLLMParams) (GratiaLlm, error) {
+func (q *Queries) CreateLLM(ctx context.Context, arg CreateLLMParams) (GratiaLLM, error) {
 	row := q.db.QueryRow(ctx, createLLM,
 		arg.Name,
 		arg.Provider,
 		arg.ModelName,
-		arg.BaseUrl,
-		arg.ApiKey,
+		arg.BaseURL,
+		arg.APIKey,
 		arg.Enabled,
 		arg.MaxInputTokens,
 		arg.MaxOutputTokens,
 		arg.Temperature,
 		arg.Extra,
 	)
-	var i GratiaLlm
+	var i GratiaLLM
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
 		&i.Provider,
 		&i.ModelName,
-		&i.BaseUrl,
-		&i.ApiKey,
+		&i.BaseURL,
+		&i.APIKey,
 		&i.Enabled,
 		&i.MaxInputTokens,
 		&i.MaxOutputTokens,
@@ -149,16 +160,41 @@ const getLLMByID = `-- name: GetLLMByID :one
 SELECT id, name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at FROM gratia.llms WHERE id = $1
 `
 
-func (q *Queries) GetLLMByID(ctx context.Context, id uuid.UUID) (GratiaLlm, error) {
+func (q *Queries) GetLLMByID(ctx context.Context, id uuid.UUID) (GratiaLLM, error) {
 	row := q.db.QueryRow(ctx, getLLMByID, id)
-	var i GratiaLlm
+	var i GratiaLLM
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
 		&i.Provider,
 		&i.ModelName,
-		&i.BaseUrl,
-		&i.ApiKey,
+		&i.BaseURL,
+		&i.APIKey,
+		&i.Enabled,
+		&i.MaxInputTokens,
+		&i.MaxOutputTokens,
+		&i.Temperature,
+		&i.Extra,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getLLMByModelName = `-- name: GetLLMByModelName :one
+SELECT id, name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at FROM gratia.llms WHERE model_name = $1 LIMIT 1
+`
+
+func (q *Queries) GetLLMByModelName(ctx context.Context, modelName string) (GratiaLLM, error) {
+	row := q.db.QueryRow(ctx, getLLMByModelName, modelName)
+	var i GratiaLLM
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Provider,
+		&i.ModelName,
+		&i.BaseURL,
+		&i.APIKey,
 		&i.Enabled,
 		&i.MaxInputTokens,
 		&i.MaxOutputTokens,
@@ -174,16 +210,16 @@ const getLLMByName = `-- name: GetLLMByName :one
 SELECT id, name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at FROM gratia.llms WHERE name = $1
 `
 
-func (q *Queries) GetLLMByName(ctx context.Context, name string) (GratiaLlm, error) {
+func (q *Queries) GetLLMByName(ctx context.Context, name string) (GratiaLLM, error) {
 	row := q.db.QueryRow(ctx, getLLMByName, name)
-	var i GratiaLlm
+	var i GratiaLLM
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
 		&i.Provider,
 		&i.ModelName,
-		&i.BaseUrl,
-		&i.ApiKey,
+		&i.BaseURL,
+		&i.APIKey,
 		&i.Enabled,
 		&i.MaxInputTokens,
 		&i.MaxOutputTokens,
@@ -269,22 +305,22 @@ const listLLMs = `-- name: ListLLMs :many
 SELECT id, name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at FROM gratia.llms ORDER BY created_at DESC
 `
 
-func (q *Queries) ListLLMs(ctx context.Context) ([]GratiaLlm, error) {
+func (q *Queries) ListLLMs(ctx context.Context) ([]GratiaLLM, error) {
 	rows, err := q.db.Query(ctx, listLLMs)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []GratiaLlm{}
+	items := []GratiaLLM{}
 	for rows.Next() {
-		var i GratiaLlm
+		var i GratiaLLM
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
 			&i.Provider,
 			&i.ModelName,
-			&i.BaseUrl,
-			&i.ApiKey,
+			&i.BaseURL,
+			&i.APIKey,
 			&i.Enabled,
 			&i.MaxInputTokens,
 			&i.MaxOutputTokens,
@@ -312,16 +348,16 @@ type SetLLMEnabledParams struct {
 	Enabled bool      `db:"enabled" json:"enabled"`
 }
 
-func (q *Queries) SetLLMEnabled(ctx context.Context, arg SetLLMEnabledParams) (GratiaLlm, error) {
+func (q *Queries) SetLLMEnabled(ctx context.Context, arg SetLLMEnabledParams) (GratiaLLM, error) {
 	row := q.db.QueryRow(ctx, setLLMEnabled, arg.ID, arg.Enabled)
-	var i GratiaLlm
+	var i GratiaLLM
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
 		&i.Provider,
 		&i.ModelName,
-		&i.BaseUrl,
-		&i.ApiKey,
+		&i.BaseURL,
+		&i.APIKey,
 		&i.Enabled,
 		&i.MaxInputTokens,
 		&i.MaxOutputTokens,
@@ -369,8 +405,8 @@ type UpdateLLMParams struct {
 	Name            string        `db:"name" json:"name"`
 	Provider        string        `db:"provider" json:"provider"`
 	ModelName       string        `db:"model_name" json:"modelName"`
-	BaseUrl         pgtype.Text   `db:"base_url" json:"baseUrl"`
-	ApiKey          pgtype.Text   `db:"api_key" json:"apiKey"`
+	BaseURL         pgtype.Text   `db:"base_url" json:"baseUrl"`
+	APIKey          pgtype.Text   `db:"api_key" json:"apiKey"`
 	Enabled         bool          `db:"enabled" json:"enabled"`
 	MaxInputTokens  pgtype.Int4   `db:"max_input_tokens" json:"maxInputTokens"`
 	MaxOutputTokens pgtype.Int4   `db:"max_output_tokens" json:"maxOutputTokens"`
@@ -378,28 +414,28 @@ type UpdateLLMParams struct {
 	Extra           []byte        `db:"extra" json:"extra"`
 }
 
-func (q *Queries) UpdateLLM(ctx context.Context, arg UpdateLLMParams) (GratiaLlm, error) {
+func (q *Queries) UpdateLLM(ctx context.Context, arg UpdateLLMParams) (GratiaLLM, error) {
 	row := q.db.QueryRow(ctx, updateLLM,
 		arg.ID,
 		arg.Name,
 		arg.Provider,
 		arg.ModelName,
-		arg.BaseUrl,
-		arg.ApiKey,
+		arg.BaseURL,
+		arg.APIKey,
 		arg.Enabled,
 		arg.MaxInputTokens,
 		arg.MaxOutputTokens,
 		arg.Temperature,
 		arg.Extra,
 	)
-	var i GratiaLlm
+	var i GratiaLLM
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
 		&i.Provider,
 		&i.ModelName,
-		&i.BaseUrl,
-		&i.ApiKey,
+		&i.BaseURL,
+		&i.APIKey,
 		&i.Enabled,
 		&i.MaxInputTokens,
 		&i.MaxOutputTokens,

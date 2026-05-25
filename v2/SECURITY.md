@@ -27,7 +27,7 @@ We will coordinate disclosure after a fix or mitigation is available.
 - GratiaMesh Go binary and embedded UI (`v2/`)
 - Default Docker Compose deployment (`docker-compose.yml`)
 - Authentication (JWT, cookies, API keys), authorization, and audit paths
-- `/raw` proxy behavior toward Bifrost/upstream LLMs
+- `/v1/chat/completions` proxy behavior toward Bifrost/upstream LLMs
 
 **Out of scope (report to upstream when appropriate)**
 

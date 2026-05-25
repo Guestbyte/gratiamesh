@@ -10,6 +10,8 @@ import (
 	"gratia/internal/agents/memory"
 	"gratia/internal/auth"
 	"gratia/internal/db"
+	"gratia/internal/embedding"
+	"gratia/internal/httpx"
 	"gratia/internal/llmgateway"
 	"gratia/internal/repository/vectorrepo"
 	"gratia/internal/retrieval"
@@ -21,9 +23,10 @@ import (
 )
 
 type AgentRunRequest struct {
-	SessionID string `json:"session_id,omitempty"`
-	Message   string `json:"message"`
-	Stream    bool   `json:"stream,omitempty"`
+	SessionID     string   `json:"session_id,omitempty"`
+	Message       string   `json:"message"`
+	Stream        bool     `json:"stream,omitempty"`
+	AttachmentIDs []string `json:"attachment_ids,omitempty"`
 }
 
 type AgentRunResponse struct {
@@ -37,13 +40,13 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
 	agentID, err := uuid.Parse(idStr)
 	if err != nil {
-		http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 
 	var req AgentRunRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `{"error":"invalid body"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 
@@ -52,12 +55,12 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 
 	agent, err := queries.GetAgentByID(ctx, agentID)
 	if err != nil {
-		http.Error(w, `{"error":"agent not found"}`, http.StatusNotFound)
+		httpx.WriteError(w, http.StatusNotFound, "agent not found")
 		return
 	}
 
 	if !agent.Enabled {
-		http.Error(w, `{"error":"agent disabled"}`, http.StatusForbidden)
+		httpx.WriteError(w, http.StatusForbidden, "agent disabled")
 		return
 	}
 
@@ -65,7 +68,7 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	if req.SessionID != "" {
 		sessionID, err = uuid.Parse(req.SessionID)
 		if err != nil {
-			http.Error(w, `{"error":"invalid session_id"}`, http.StatusBadRequest)
+			httpx.WriteError(w, http.StatusBadRequest, "invalid session_id")
 			return
 		}
 	} else {
@@ -81,8 +84,9 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	_, err = queries.GetChatSessionByID(ctx, sessionID)
 	if err != nil {
 		_, _ = queries.CreateChatSession(ctx, db.CreateChatSessionParams{
-			UserID:  userID,
-			AgentID: agentID,
+			UserID:   userID,
+			AgentID:  uuid.NullUUID{UUID: agentID, Valid: true},
+			Metadata: []byte("{}"),
 		})
 	}
 
@@ -92,26 +96,33 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		Role:    schema.User,
 		Content: req.Message,
 	})
-
-	var chatModel *llmgateway.BifrostChatModel
-	if agent.LlmID.Valid {
-		llm, err := queries.GetLLMByID(ctx, agent.LlmID.UUID)
-		if err == nil && llm.Enabled {
-			gateway := llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase())
-			chatModel = llmgateway.NewBifrostChatModel(gateway, llm.ModelName)
+	if ids := parseAttachmentIDs(req.AttachmentIDs); len(ids) > 0 {
+		if mid := lastMessageIDForSession(ctx, queries, sessionID, "user"); mid != uuid.Nil {
+			linkAttachmentsToMessage(ctx, queries, sessionID, mid, ids)
 		}
 	}
+
+	chatModel := agentChatModel(ctx, queries, agent)
 
 	var retriever *retrieval.EinoHybridRetriever
 	if len(agent.KnowledgeIds) > 0 {
 		vecRepo := vectorrepo.NewVectorRepo(db.Pool)
-		settings, _ := queries.GetAppSettings(ctx)
-		embeddingModel := "openai/text-embedding-3-small/1536"
-		if settings.CurrentEmbeddingModel.Valid && settings.CurrentEmbeddingModel.String != "" {
-			embeddingModel = settings.CurrentEmbeddingModel.String
+		spec, specErr := embedding.ResolveForAgentKnowledge(ctx, queries, agent.KnowledgeIds)
+		if specErr != nil {
+			httpx.WriteErrorFromErr(w, http.StatusBadRequest, specErr)
+			return
 		}
-		retriever = retrieval.NewEinoHybridRetriever(vecRepo, nil, embeddingModel)
-		_ = retriever
+		emb := embedding.NewEmbedderFromGateway(spec.BifrostModel)
+		embeddingModel := spec.StorageKey
+		if emb == nil {
+			httpx.WriteError(w, http.StatusServiceUnavailable, "embedding service unavailable; check Bifrost/LiteLLM for RAG")
+			return
+		}
+		retriever, err = retrieval.NewEinoHybridRetriever(vecRepo, emb, embeddingModel, agent.KnowledgeIds)
+		if err != nil {
+			httpx.WriteInternalError(w, "handlers/agent_run", err)
+			return
+		}
 	}
 
 	toolList := []agents.Tool{}
@@ -126,14 +137,20 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		indicator := otherAgent.Indicator
+		oa := otherAgent
 		subAgents[indicator] = &agents.SubAgent{
 			Indicator: indicator,
-			Prompt:    otherAgent.SystemPrompt.String,
+			Prompt:    oa.SystemPrompt.String,
 			Run: func(ctx context.Context, msgs []*schema.Message) (*schema.Message, error) {
-				return &schema.Message{
-					Role:    schema.Assistant,
-					Content: fmt.Sprintf("[Sub-agent %s response placeholder]", indicator),
-				}, nil
+				m := agentChatModel(ctx, queries, oa)
+				if m == nil {
+					return &schema.Message{Role: schema.Assistant, Content: fmt.Sprintf("[Sub-agent %s: no llm configured]", indicator)}, nil
+				}
+				resp, err := m.Generate(ctx, msgs)
+				if err != nil {
+					return nil, err
+				}
+				return resp, nil
 			},
 		}
 		toolList = append(toolList, tools.DefaultCallAgentTool(indicator, subAgents[indicator].Run))
@@ -174,10 +191,10 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 
 	output, err := supervisor.Invoke(ctx, agents.SupervisorInput{
 		SessionID: sessionID,
-		UserQuery: req.Message,
+		UserQuery: "",
 	})
 	if err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/agent_run", err)
 		return
 	}
 
@@ -203,13 +220,13 @@ func handleAgentStream(ctx context.Context, w http.ResponseWriter, supervisor *a
 	w.WriteHeader(http.StatusOK)
 	flusher, ok := w.(http.Flusher)
 	if !ok {
-		http.Error(w, `{"error":"streaming not supported"}`, http.StatusInternalServerError)
+		httpx.WriteError(w, http.StatusInternalServerError, "streaming not supported")
 		return
 	}
 
 	output, err := supervisor.Invoke(ctx, agents.SupervisorInput{
 		SessionID: sessionID,
-		UserQuery: query,
+		UserQuery: "",
 	})
 	if err != nil {
 		_, _ = w.Write([]byte("data: " + err.Error() + "\n\n"))
@@ -230,4 +247,21 @@ func handleAgentStream(ctx context.Context, w http.ResponseWriter, supervisor *a
 func jsonEscape(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
+}
+
+func agentChatModel(ctx context.Context, queries *db.Queries, agent db.GratiaAgent) *llmgateway.BifrostChatModel {
+	if !agent.LLMID.Valid {
+		return nil
+	}
+	llm, err := queries.GetLLMByID(ctx, agent.LLMID.UUID)
+	if err != nil || !llm.Enabled {
+		return nil
+	}
+	gateway := llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase())
+	mid := llmgateway.BifrostModelID(llm.Provider, llmgateway.EffectiveModelName(llm.ModelName, llm.Name))
+	if mid == "" {
+		return nil
+	}
+	return llmgateway.NewBifrostChatModel(gateway, mid).
+		WithTemperature(llmgateway.EffectiveTemperature(agent.Temperature, llm.Temperature))
 }

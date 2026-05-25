@@ -1,6 +1,6 @@
 -- name: CreateChatSession :one
-INSERT INTO gratia.chat_sessions (user_id, agent_id, title)
-VALUES ($1, $2, $3)
+INSERT INTO gratia.chat_sessions (user_id, agent_id, llm_id, title, metadata)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING *;
 
 -- name: GetChatSessionByID :one
@@ -23,3 +23,9 @@ DELETE FROM gratia.chat_sessions WHERE id = $1;
 
 -- name: CountChatSessionsByUser :one
 SELECT COUNT(*) FROM gratia.chat_sessions WHERE user_id = $1;
+
+-- name: CountChatSessions :one
+SELECT COUNT(*)::bigint FROM gratia.chat_sessions;
+
+-- name: CountChatSessionsActiveSince :one
+SELECT COUNT(*)::bigint FROM gratia.chat_sessions WHERE last_active_at >= $1;

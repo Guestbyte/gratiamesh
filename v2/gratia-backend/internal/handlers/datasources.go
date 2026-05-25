@@ -4,10 +4,13 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"gratia/internal/datasources"
 	"gratia/internal/db"
+	"gratia/internal/httpx"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type CreateDatasourceRequest struct {
@@ -22,7 +25,7 @@ func ListDatasources(w http.ResponseWriter, r *http.Request) {
 
 	datasources, err := queries.ListDatasources(ctx)
 	if err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/datasources", err)
 		return
 	}
 
@@ -33,7 +36,7 @@ func ListDatasources(w http.ResponseWriter, r *http.Request) {
 func CreateDatasource(w http.ResponseWriter, r *http.Request) {
 	var req CreateDatasourceRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `{"error":"invalid body"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 
@@ -47,7 +50,7 @@ func CreateDatasource(w http.ResponseWriter, r *http.Request) {
 		Status: "pending",
 	})
 	if err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/datasources", err)
 		return
 	}
 
@@ -60,7 +63,7 @@ func GetDatasource(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
-		http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 
@@ -69,7 +72,7 @@ func GetDatasource(w http.ResponseWriter, r *http.Request) {
 
 	ds, err := queries.GetDatasourceByID(ctx, id)
 	if err != nil {
-		http.Error(w, `{"error":"not found"}`, http.StatusNotFound)
+		httpx.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
 
@@ -81,13 +84,13 @@ func UpdateDatasource(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
-		http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 
 	var req CreateDatasourceRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `{"error":"invalid body"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 
@@ -101,7 +104,7 @@ func UpdateDatasource(w http.ResponseWriter, r *http.Request) {
 		Config: req.Config,
 	})
 	if err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/datasources", err)
 		return
 	}
 
@@ -113,7 +116,7 @@ func DeleteDatasource(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
-		http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 
@@ -121,9 +124,39 @@ func DeleteDatasource(w http.ResponseWriter, r *http.Request) {
 	queries := db.New(db.Pool)
 
 	if err := queries.DeleteDatasource(ctx, id); err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/datasources", err)
 		return
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func ProbeDatasource(w http.ResponseWriter, r *http.Request) {
+	idStr := chi.URLParam(r, "id")
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	ds, err := queries.GetDatasourceByID(ctx, id)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "not found")
+		return
+	}
+	result := datasources.Probe(ctx, ds.Kind, ds.Config)
+	status := "ok"
+	if !result.OK {
+		status = "error"
+	}
+	msg := pgtype.Text{String: result.Message, Valid: result.Message != ""}
+	if !result.OK {
+		msg = pgtype.Text{String: result.Message, Valid: true}
+	}
+	_ = queries.UpdateDatasourceProbeResult(ctx, db.UpdateDatasourceProbeResultParams{
+		ID: id, Status: status, LastProbeError: msg,
+	})
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(result)
 }

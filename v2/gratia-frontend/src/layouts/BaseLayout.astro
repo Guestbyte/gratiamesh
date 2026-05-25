@@ -7,10 +7,12 @@ import ConfirmDialog from '@components/ui/ConfirmDialog.astro';
 import Sidebar from '@components/layout/Sidebar.astro';
 import AppHeader from '@components/layout/AppHeader.astro';
 import PageShell from '@components/layout/PageShell.astro';
+import AppFooter from '@components/layout/AppFooter.astro';
 import i18nRaw from '@lib/i18n-inline.js?raw';
 import shellRaw from '@lib/shell.js?raw';
 import listFiltersRaw from '@lib/list-filters.js?raw';
 import brandingRaw from '@lib/branding.js?raw';
+import footerRaw from '@lib/footer.js?raw';
 
 export const prerender = true;
 
@@ -18,9 +20,10 @@ interface Props {
   title: string;
   activeNav?: string;
   requireAuth?: boolean;
+  showFooter?: boolean;
 }
 
-const { title, activeNav = '', requireAuth = true } = Astro.props;
+const { title, activeNav = '', requireAuth = true, showFooter = true } = Astro.props;
 ---
 
 <!doctype html>
@@ -46,6 +49,7 @@ const { title, activeNav = '', requireAuth = true } = Astro.props;
     </script>
     <title>{title} — GratiaMesh</title>
     <script is:inline set:html={i18nRaw} />
+    <script is:inline set:html={listFiltersRaw} />
   </head>
   <body class="layout-body">
     <a href="#main-content" class="gm-skip-link">Skip to content</a>
@@ -70,12 +74,13 @@ const { title, activeNav = '', requireAuth = true } = Astro.props;
         <PageShell>
           <slot />
         </PageShell>
+        {showFooter && <AppFooter />}
       </div>
     </div>
 
     <script is:inline set:html={brandingRaw} />
+    {showFooter && <script is:inline set:html={footerRaw} />}
     <script is:inline set:html={shellRaw} />
-    <script is:inline set:html={listFiltersRaw} />
     <Toast />
     <ConfirmDialog />
   </body>

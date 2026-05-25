@@ -6,6 +6,11 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"gratia/internal/db"
+	"gratia/internal/httpx"
+
+	"github.com/google/uuid"
 )
 
 type contextKey string
@@ -18,24 +23,48 @@ const (
 const authCookieName = "gratia_access_token"
 
 // Middleware valida el token JWT (header Bearer o cookie) y agrega el ID de usuario al contexto.
-func (s *TokenService) Middleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		token := extractTokenFromRequest(r)
-		if token == "" {
-			http.Error(w, `{"error":"missing token"}`, http.StatusUnauthorized)
-			return
-		}
+func (s *TokenService) Middleware(queries *db.Queries) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			token := extractTokenFromRequest(r)
+			if token == "" {
+				httpx.WriteError(w, http.StatusUnauthorized, "missing token")
+				return
+			}
 
-		claims, err := s.parseToken(token)
-		if err != nil {
-			http.Error(w, `{"error":"invalid token"}`, http.StatusUnauthorized)
-			return
-		}
+			if strings.HasPrefix(token, UserAPIKeyPrefix) {
+				user, err := UserFromAPIKey(r.Context(), queries, token)
+				if err != nil {
+					httpx.WriteErrorFromErr(w, http.StatusUnauthorized, err)
+					return
+				}
+				ctx := context.WithValue(r.Context(), userIDContextKey, user.ID.String())
+				ctx = context.WithValue(ctx, emailContextKey, user.Email)
+				next.ServeHTTP(w, r.WithContext(ctx))
+				return
+			}
 
-		ctx := context.WithValue(r.Context(), userIDContextKey, claims.Subject)
-		ctx = context.WithValue(ctx, emailContextKey, claims.Email)
-		next.ServeHTTP(w, r.WithContext(ctx))
-	})
+			claims, err := s.parseToken(token)
+			if err != nil {
+				httpx.WriteError(w, http.StatusUnauthorized, "invalid token")
+				return
+			}
+			userID, err := uuid.Parse(claims.Subject)
+			if err != nil {
+				httpx.WriteError(w, http.StatusUnauthorized, "invalid token")
+				return
+			}
+			user, err := queries.GetUserByID(r.Context(), userID)
+			if err != nil || !user.Enabled {
+				httpx.WriteError(w, http.StatusUnauthorized, "user disabled")
+				return
+			}
+
+			ctx := context.WithValue(r.Context(), userIDContextKey, claims.Subject)
+			ctx = context.WithValue(ctx, emailContextKey, claims.Email)
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
 }
 
 // CurrentUserID recupera el identificador del usuario autenticado desde el contexto.
@@ -51,7 +80,7 @@ func CurrentUserID(ctx context.Context) (string, error) {
 	return id, nil
 }
 
-// SetAuthCookie guarda el access token como cookie HttpOnly.
+// SetAuthCookie guarda el access token como cookie HTTPOnly.
 func SetAuthCookie(w http.ResponseWriter, token string, maxAge int) {
 	if token == "" {
 		return

@@ -53,9 +53,9 @@ func (q *Queries) CountKnowledgeByStatus(ctx context.Context) ([]CountKnowledgeB
 }
 
 const createKnowledge = `-- name: CreateKnowledge :one
-INSERT INTO gratia.knowledge (name, description, content_type, file_name, file_size)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at
+INSERT INTO gratia.knowledge (name, description, content_type, file_name, file_size, source_type, s3_prefix, s3_bucket)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id
 `
 
 type CreateKnowledgeParams struct {
@@ -64,6 +64,9 @@ type CreateKnowledgeParams struct {
 	ContentType pgtype.Text `db:"content_type" json:"contentType"`
 	FileName    pgtype.Text `db:"file_name" json:"fileName"`
 	FileSize    pgtype.Int8 `db:"file_size" json:"fileSize"`
+	SourceType  string      `db:"source_type" json:"sourceType"`
+	S3Prefix    pgtype.Text `db:"s3_prefix" json:"s3Prefix"`
+	S3Bucket    pgtype.Text `db:"s3_bucket" json:"s3Bucket"`
 }
 
 func (q *Queries) CreateKnowledge(ctx context.Context, arg CreateKnowledgeParams) (GratiaKnowledge, error) {
@@ -73,6 +76,9 @@ func (q *Queries) CreateKnowledge(ctx context.Context, arg CreateKnowledgeParams
 		arg.ContentType,
 		arg.FileName,
 		arg.FileSize,
+		arg.SourceType,
+		arg.S3Prefix,
+		arg.S3Bucket,
 	)
 	var i GratiaKnowledge
 	err := row.Scan(
@@ -89,21 +95,76 @@ func (q *Queries) CreateKnowledge(ctx context.Context, arg CreateKnowledgeParams
 		&i.LastError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.StorageKey,
+		&i.SourceType,
+		&i.S3Prefix,
+		&i.S3Bucket,
+		&i.EmbeddingLLMID,
 	)
 	return i, err
 }
 
-const deleteKnowledge = `-- name: DeleteKnowledge :exec
-DELETE FROM gratia.knowledge WHERE id = $1
+const createKnowledgeCollection = `-- name: CreateKnowledgeCollection :one
+INSERT INTO gratia.knowledge (name, description, source_type, s3_prefix, s3_bucket, embedding_llm_id, status)
+VALUES ($1, $2, $3, $4, $5, $6, 'pending')
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id
 `
 
-func (q *Queries) DeleteKnowledge(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteKnowledge, id)
-	return err
+type CreateKnowledgeCollectionParams struct {
+	Name           string        `db:"name" json:"name"`
+	Description    pgtype.Text   `db:"description" json:"description"`
+	SourceType     string        `db:"source_type" json:"sourceType"`
+	S3Prefix       pgtype.Text   `db:"s3_prefix" json:"s3Prefix"`
+	S3Bucket       pgtype.Text   `db:"s3_bucket" json:"s3Bucket"`
+	EmbeddingLLMID uuid.NullUUID `db:"embedding_llm_id" json:"embeddingLlmId"`
+}
+
+func (q *Queries) CreateKnowledgeCollection(ctx context.Context, arg CreateKnowledgeCollectionParams) (GratiaKnowledge, error) {
+	row := q.db.QueryRow(ctx, createKnowledgeCollection,
+		arg.Name,
+		arg.Description,
+		arg.SourceType,
+		arg.S3Prefix,
+		arg.S3Bucket,
+		arg.EmbeddingLLMID,
+	)
+	var i GratiaKnowledge
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.ContentType,
+		&i.FileName,
+		&i.FileSize,
+		&i.ExtractedText,
+		&i.Status,
+		&i.Metadata,
+		&i.ErrorCount,
+		&i.LastError,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.StorageKey,
+		&i.SourceType,
+		&i.S3Prefix,
+		&i.S3Bucket,
+		&i.EmbeddingLLMID,
+	)
+	return i, err
+}
+
+const deleteKnowledge = `-- name: DeleteKnowledge :one
+DELETE FROM gratia.knowledge WHERE id = $1 RETURNING storage_key
+`
+
+func (q *Queries) DeleteKnowledge(ctx context.Context, id uuid.UUID) (pgtype.Text, error) {
+	row := q.db.QueryRow(ctx, deleteKnowledge, id)
+	var storage_key pgtype.Text
+	err := row.Scan(&storage_key)
+	return storage_key, err
 }
 
 const getKnowledgeByID = `-- name: GetKnowledgeByID :one
-SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at FROM gratia.knowledge WHERE id = $1
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id FROM gratia.knowledge WHERE id = $1
 `
 
 func (q *Queries) GetKnowledgeByID(ctx context.Context, id uuid.UUID) (GratiaKnowledge, error) {
@@ -123,12 +184,17 @@ func (q *Queries) GetKnowledgeByID(ctx context.Context, id uuid.UUID) (GratiaKno
 		&i.LastError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.StorageKey,
+		&i.SourceType,
+		&i.S3Prefix,
+		&i.S3Bucket,
+		&i.EmbeddingLLMID,
 	)
 	return i, err
 }
 
 const listKnowledge = `-- name: ListKnowledge :many
-SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at FROM gratia.knowledge ORDER BY created_at DESC LIMIT $1 OFFSET $2
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id FROM gratia.knowledge ORDER BY created_at DESC LIMIT $1 OFFSET $2
 `
 
 type ListKnowledgeParams struct {
@@ -159,6 +225,11 @@ func (q *Queries) ListKnowledge(ctx context.Context, arg ListKnowledgeParams) ([
 			&i.LastError,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.StorageKey,
+			&i.SourceType,
+			&i.S3Prefix,
+			&i.S3Bucket,
+			&i.EmbeddingLLMID,
 		); err != nil {
 			return nil, err
 		}
@@ -174,7 +245,7 @@ const updateKnowledge = `-- name: UpdateKnowledge :one
 UPDATE gratia.knowledge
 SET name = $2, description = $3, status = $4, extracted_text = $5, metadata = $6, updated_at = now()
 WHERE id = $1
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id
 `
 
 type UpdateKnowledgeParams struct {
@@ -210,6 +281,60 @@ func (q *Queries) UpdateKnowledge(ctx context.Context, arg UpdateKnowledgeParams
 		&i.LastError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.StorageKey,
+		&i.SourceType,
+		&i.S3Prefix,
+		&i.S3Bucket,
+		&i.EmbeddingLLMID,
+	)
+	return i, err
+}
+
+const updateKnowledgeCollection = `-- name: UpdateKnowledgeCollection :one
+UPDATE gratia.knowledge
+SET name = $2, description = $3, source_type = $4, s3_prefix = $5, s3_bucket = $6, updated_at = now()
+WHERE id = $1
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id
+`
+
+type UpdateKnowledgeCollectionParams struct {
+	ID          uuid.UUID   `db:"id" json:"id"`
+	Name        string      `db:"name" json:"name"`
+	Description pgtype.Text `db:"description" json:"description"`
+	SourceType  string      `db:"source_type" json:"sourceType"`
+	S3Prefix    pgtype.Text `db:"s3_prefix" json:"s3Prefix"`
+	S3Bucket    pgtype.Text `db:"s3_bucket" json:"s3Bucket"`
+}
+
+func (q *Queries) UpdateKnowledgeCollection(ctx context.Context, arg UpdateKnowledgeCollectionParams) (GratiaKnowledge, error) {
+	row := q.db.QueryRow(ctx, updateKnowledgeCollection,
+		arg.ID,
+		arg.Name,
+		arg.Description,
+		arg.SourceType,
+		arg.S3Prefix,
+		arg.S3Bucket,
+	)
+	var i GratiaKnowledge
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.ContentType,
+		&i.FileName,
+		&i.FileSize,
+		&i.ExtractedText,
+		&i.Status,
+		&i.Metadata,
+		&i.ErrorCount,
+		&i.LastError,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.StorageKey,
+		&i.SourceType,
+		&i.S3Prefix,
+		&i.S3Bucket,
+		&i.EmbeddingLLMID,
 	)
 	return i, err
 }

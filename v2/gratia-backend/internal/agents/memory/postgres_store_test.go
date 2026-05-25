@@ -42,10 +42,10 @@ func TestPostgresMessageStore(t *testing.T) {
 	t.Cleanup(func() { _ = queries.DeleteUser(ctx, user.ID) })
 
 	llm, err := queries.CreateLLM(ctx, db.CreateLLMParams{
-		Name:    "mem-llm-" + uniqueSuffix,
-		Provider: "openai",
+		Name:      "mem-llm-" + uniqueSuffix,
+		Provider:  "openai",
 		ModelName: "gpt-4o",
-		Enabled: true,
+		Enabled:   true,
 	})
 	if err != nil {
 		t.Fatalf("create llm: %v", err)
@@ -57,7 +57,7 @@ func TestPostgresMessageStore(t *testing.T) {
 		Indicator:       "mem-agent-" + uniqueSuffix,
 		Name:            "Memory Agent",
 		AgentType:       "simple_chat",
-		LlmID:           uuid.NullUUID{UUID: llm.ID, Valid: true},
+		LLMID:           uuid.NullUUID{UUID: llm.ID, Valid: true},
 		SystemPrompt:    pgtype.Text{String: "You are a test agent.", Valid: true},
 		Enabled:         true,
 		KnowledgeIds:    []uuid.UUID{},
@@ -71,8 +71,9 @@ func TestPostgresMessageStore(t *testing.T) {
 	// Create session
 	session, err := queries.CreateChatSession(ctx, db.CreateChatSessionParams{
 		UserID:   user.ID,
-		AgentID:  agent.ID,
+		AgentID:  uuid.NullUUID{UUID: agent.ID, Valid: true},
 		Title:    pgtype.Text{String: "Test Session", Valid: true},
+		Metadata: []byte("{}"),
 	})
 	if err != nil {
 		t.Fatalf("create session: %v", err)

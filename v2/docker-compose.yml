@@ -1,12 +1,21 @@
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   gratia-db:
     build:
       context: ./docker/postgres
       dockerfile: Dockerfile
+    logging: *default-logging
     environment:
       POSTGRES_DB: gratia
       POSTGRES_USER: gratia
-      POSTGRES_PASSWORD: gratia
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
     ports:
       - "5432:5432"
     volumes:
@@ -28,20 +37,24 @@ services:
       retries: 5
 
   bifrost:
+    profiles:
+      - v2
     # :alpine ya no existe en Docker Hub; pin estable para compose reproducible
     image: maximhq/bifrost:v1.5.0
+    restart: unless-stopped
+    logging: *default-logging
     depends_on:
       gratia-db:
         condition: service_healthy
     ports:
       - "8082:8080"
     environment:
-      OPENROUTER_API_KEY: d01541eab5eb14935ca09e61f632d9a58436c14915f08e118cc9e473133c957d
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       BIFROST_ENCRYPTION_KEY: ${BIFROST_ENCRYPTION_KEY:-changeme}
+      # config.json usa env.BIFROST_DB_PASSWORD (el *_FILE no lo resuelve Bifrost)
       BIFROST_DB_PASSWORD: ${BIFROST_DB_PASSWORD:-bifrost_dev_change_me}
+      BIFROST_DB_PASSWORD_FILE: /run/secrets/bifrost_db_password
+    secrets:
+      - bifrost_db_password
     volumes:
       - ./bifrost_config.json:/app/data/config.json:ro
     healthcheck:
@@ -51,8 +64,44 @@ services:
       retries: 15
       start_period: 25s
 
+  seaweedfs:
+    profiles:
+      - v2
+    image: chrislusf/seaweedfs:3.80
+    logging: *default-logging
+    command:
+      - server
+      - -dir=/data
+      - -ip.bind=0.0.0.0
+      - -filer
+      - -s3
+      - -s3.port=8333
+      - -s3.config=/etc/seaweedfs/s3.json
+    ports:
+      - "8333:8333"
+      - "9333:9333"
+      - "8888:8888"
+    volumes:
+      - ./docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+      - ./.docker-volumes/seaweedfs:/data
+    healthcheck:
+      # Use 127.0.0.1 (not localhost): S3/master may listen only on IPv4 loopback.
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://127.0.0.1:9333/cluster/status | grep -q IsLeader && nc -z 127.0.0.1 8333",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 45s
+    restart: unless-stopped
+
   tika:
+    profiles:
+      - v2
     image: apache/tika:latest-full
+    logging: *default-logging
     ports:
       - "9998:9998"
     environment:
@@ -69,6 +118,7 @@ services:
     build:
       context: ./gratia-backend
       dockerfile: Dockerfile.dev
+    logging: *default-logging
     ports:
       - "8080:8080"
     environment:
@@ -78,6 +128,12 @@ services:
       BIFROST_URL: http://bifrost:8080
       BIFROST_API_KEY: ${BIFROST_API_KEY:-}
       TIKA_BASE_URL: http://tika:9998
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-gratia}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-gratia_dev_secret}
+      S3_BUCKET: ${S3_BUCKET:-gratia}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_FORCE_PATH_STYLE: "true"
       JWT_SECRET: ${JWT_SECRET:-gratia-jwt-secret-change-me-in-production}
     volumes:
       - ./gratia-backend:/app
@@ -87,20 +143,26 @@ services:
         condition: service_healthy
       bifrost:
         condition: service_healthy
+        required: false
       tika:
         condition: service_healthy
-    command: air
+        required: false
+      seaweedfs:
+        condition: service_healthy
+        required: true
+    command: ["air", "-c", ".air.toml"]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health || exit 1"]
       interval: 5s
-      timeout: 3s
-      retries: 10
-      start_period: 10s
+      timeout: 5s
+      retries: 24
+      start_period: 120s
 
   gratia-frontend:
     build:
       context: ./gratia-frontend
       dockerfile: Dockerfile.dev
+    logging: *default-logging
     ports:
       - "4321:4321"
     environment:
@@ -113,6 +175,12 @@ services:
       gratiamesh:
         condition: service_healthy
     command: ["npm", "run", "dev", "--", "--host"]
+
+secrets:
+  db_password:
+    file: .secrets/db_password.txt
+  bifrost_db_password:
+    file: .secrets/bifrost_db_password.txt
 
 volumes:
   go-mod-cache:

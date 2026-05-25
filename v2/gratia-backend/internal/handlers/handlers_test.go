@@ -124,7 +124,7 @@ func TestCompressionMiddlewareSkipSSE(t *testing.T) {
 	compress := gratiamiddleware.NewCompressionMiddleware()
 	handler := compress(inner)
 
-	req := httptest.NewRequest(http.MethodGet, "/raw/v1/chat/completions", nil)
+	req := httptest.NewRequest(http.MethodGet, "/v1/chat/completions", nil)
 	rr := httptest.NewRecorder()
 
 	handler.ServeHTTP(rr, req)
@@ -157,9 +157,7 @@ func TestKnowledgeRequestSerialization(t *testing.T) {
 	req := handlers.CreateKnowledgeRequest{
 		Name:        "Test Doc",
 		Description: "A test document",
-		ContentType: "text/plain",
-		FileName:    "test.txt",
-		FileSize:    1024,
+		SourceType:  "files",
 	}
 	b, err := json.Marshal(req)
 	if err != nil {

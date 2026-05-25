@@ -1,84 +1,446 @@
 ---
 import BaseLayout from '@layouts/BaseLayout.astro';
 import PageHeader from '@components/ui/PageHeader.astro';
+import KpiCard from '@components/ui/KpiCard.astro';
 export const prerender = true;
 ---
 
-<BaseLayout title="Metrics" activeNav="metrics">
-  <PageHeader title="System Metrics" description="Prometheus-style runtime metrics." />
+<BaseLayout title="Metrics" activeNav="metrics" showFooter={false}>
+  <PageHeader
+    title="Metrics"
+    description="Platform health, inventory, chat usage (API + UI), and runtime."
+  />
 
-  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-    <div class="card">
-      <div class="card-body text-center">
-        <div class="text-sm text-gm-steel">Uptime</div>
-        <div class="text-2xl font-bold" id="metric-uptime">-</div>
-        <div class="text-xs text-[var(--text-muted)]">segundos</div>
+  <p class="text-xs text-[var(--text-muted)] mb-6" id="metrics-updated">Loading…</p>
+
+  <h3 class="text-sm font-semibold text-[var(--text-muted)] uppercase tracking-wide mb-3">Chat usage snapshot</h3>
+  <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 mb-8">
+    <KpiCard label="Requests (5m)" valueId="snap-req-5m" static />
+    <KpiCard label="Tokens (5m)" valueId="snap-tok-5m" static />
+    <KpiCard label="Errors (5m)" valueId="snap-err-5m" static />
+    <KpiCard label="Requests (24h)" valueId="snap-req-24h" static />
+    <KpiCard label="Tokens (24h)" valueId="snap-tok-24h" static />
+    <KpiCard label="Users (24h)" valueId="snap-users-24h" static />
+  </div>
+
+  <h3 class="text-sm font-semibold text-[var(--text-muted)] uppercase tracking-wide mb-3">System health</h3>
+  <div class="grid grid-cols-1 md:grid-cols-4 gap-3 mb-8" id="health-grid">
+    <div class="card p-3 flex items-center justify-between gap-2">
+      <span class="text-sm font-medium">Overall</span>
+      <span id="health-overall" class="status-badge status-badge--checking">—</span>
+    </div>
+    <div class="card p-3 flex items-center justify-between gap-2">
+      <span class="text-sm">PostgreSQL</span>
+      <span id="health-pg" class="text-xs">—</span>
+    </div>
+    <div class="card p-3 flex items-center justify-between gap-2">
+      <span class="text-sm">Bifrost</span>
+      <span id="health-bifrost" class="text-xs">—</span>
+    </div>
+    <div class="card p-3 flex items-center justify-between gap-2">
+      <span class="text-sm">Gratia API</span>
+      <span id="health-app" class="text-xs">—</span>
+    </div>
+  </div>
+
+  <h3 class="text-sm font-semibold text-[var(--text-muted)] uppercase tracking-wide mb-3">Platform inventory</h3>
+  <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 mb-4" id="platform-grid">
+    <KpiCard label="Users" valueId="plat-users" href="/users" static />
+    <KpiCard label="API keys" valueId="plat-api-keys" static />
+    <KpiCard label="Agents" valueId="plat-agents" href="/agents" static />
+    <KpiCard label="Agents enabled" valueId="plat-agents-on" static />
+    <KpiCard label="LLMs" valueId="plat-llms" href="/llms" static />
+    <KpiCard label="LLMs enabled" valueId="plat-llms-on" static />
+    <KpiCard label="Knowledge" valueId="plat-knowledge" href="/knowledge" static />
+    <KpiCard label="Datasources" valueId="plat-datasources" href="/datasources" static />
+    <KpiCard label="Data retrievers" valueId="plat-retrievers" href="/data-retrievers" static />
+    <KpiCard label="Tools" valueId="plat-tools" href="/tools" static />
+    <KpiCard label="MCP servers" valueId="plat-mcp" static />
+    <KpiCard label="Chat sessions" valueId="plat-sessions" href="/chat" static />
+    <KpiCard label="Messages" valueId="plat-messages" href="/chat" static />
+  </div>
+  <div class="flex flex-wrap gap-2 mb-4" id="knowledge-status-chips" aria-label="Knowledge by status"></div>
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
+    <KpiCard label="Jobs pending" valueId="plat-jobs-pending" static />
+    <KpiCard label="Jobs running" valueId="plat-jobs-running" static />
+    <KpiCard label="Failed jobs (DLQ)" valueId="plat-failed" href="/admin/dlq" static />
+  </div>
+
+  <h3 class="text-sm font-semibold text-[var(--text-muted)] uppercase tracking-wide mb-3">Chat sessions (UI)</h3>
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
+    <KpiCard label="Total sessions" valueId="sess-total" static />
+    <KpiCard label="Active (5m)" valueId="sess-5m" static />
+    <KpiCard label="Active (24h)" valueId="sess-24h" static />
+    <KpiCard label="Messages stored" valueId="sess-messages" static />
+  </div>
+
+  <div id="chat-blocks"></div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+    <div>
+      <h3 class="text-sm font-semibold text-[var(--text-muted)] uppercase tracking-wide mb-3">Top LLMs (24h)</h3>
+      <div class="card">
+        <div class="gm-table-wrap">
+          <table class="gm-table text-sm">
+            <thead>
+              <tr>
+                <th class="gm-table__th">LLM</th>
+                <th class="gm-table__th">Provider</th>
+                <th class="gm-table__th">Requests</th>
+                <th class="gm-table__th">Tokens</th>
+              </tr>
+            </thead>
+            <tbody id="top-llms-tbody">
+              <tr><td colspan="4" class="gm-table__empty">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
-    <div class="card">
-      <div class="card-body text-center">
-        <div class="text-sm text-gm-steel">Memoria</div>
-        <div class="text-2xl font-bold" id="metric-memory">-</div>
-        <div class="text-xs text-[var(--text-muted)]">bytes alloc</div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-body text-center">
-        <div class="text-sm text-gm-steel">Goroutines</div>
-        <div class="text-2xl font-bold" id="metric-goroutines">-</div>
-        <div class="text-xs text-[var(--text-muted)]">activas</div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-body text-center">
-        <div class="text-sm text-gm-steel">Health</div>
-        <div class="text-2xl font-bold" id="metric-health">●</div>
-        <div class="text-xs text-[var(--text-muted)]">estado</div>
+    <div>
+      <h3 class="text-sm font-semibold text-[var(--text-muted)] uppercase tracking-wide mb-3">Top users (24h)</h3>
+      <div class="card">
+        <div class="gm-table-wrap">
+          <table class="gm-table text-sm">
+            <thead>
+              <tr>
+                <th class="gm-table__th">User</th>
+                <th class="gm-table__th">Email</th>
+                <th class="gm-table__th">Requests</th>
+                <th class="gm-table__th">Tokens</th>
+              </tr>
+            </thead>
+            <tbody id="top-users-tbody">
+              <tr><td colspan="4" class="gm-table__empty">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
 
-  <div class="card">
-    <div class="card-body">
-      <h3 class="font-semibold mb-2">Prometheus /metrics</h3>
-      <pre id="prometheus-raw" class="text-xs font-mono p-3 bg-[var(--nav-hover-bg)] rounded overflow-x-auto max-h-96 overflow-y-auto"></pre>
+  <details class="card mb-4">
+    <summary class="card-body cursor-pointer font-semibold text-sm">Runtime (Prometheus)</summary>
+    <div class="card-body pt-0 border-t border-[var(--border)]">
+      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-4">
+        <div class="text-center p-3 rounded-lg border border-[var(--border)]">
+          <div class="text-xs text-[var(--text-muted)]">Uptime</div>
+          <div class="text-xl font-bold" id="metric-uptime">—</div>
+        </div>
+        <div class="text-center p-3 rounded-lg border border-[var(--border)]">
+          <div class="text-xs text-[var(--text-muted)]">Alloc</div>
+          <div class="text-xl font-bold" id="metric-memory">—</div>
+        </div>
+        <div class="text-center p-3 rounded-lg border border-[var(--border)]">
+          <div class="text-xs text-[var(--text-muted)]">Heap in use</div>
+          <div class="text-xl font-bold" id="metric-heap-inuse">—</div>
+        </div>
+        <div class="text-center p-3 rounded-lg border border-[var(--border)]">
+          <div class="text-xs text-[var(--text-muted)]">Heap sys</div>
+          <div class="text-xl font-bold" id="metric-heap-sys">—</div>
+        </div>
+        <div class="text-center p-3 rounded-lg border border-[var(--border)]">
+          <div class="text-xs text-[var(--text-muted)]">Goroutines</div>
+          <div class="text-xl font-bold" id="metric-goroutines">—</div>
+        </div>
+        <div class="text-center p-3 rounded-lg border border-[var(--border)]">
+          <div class="text-xs text-[var(--text-muted)]">GC cycles</div>
+          <div class="text-xl font-bold" id="metric-gc">—</div>
+        </div>
+      </div>
+      <p class="text-xs text-[var(--text-muted)] mb-3">Scrape: <span id="metric-scrape">—</span></p>
+      <pre id="prometheus-raw" class="text-xs font-mono p-3 bg-[var(--nav-hover-bg)] rounded overflow-x-auto max-h-48 overflow-y-auto"></pre>
     </div>
-  </div>
+  </details>
 
   <script is:inline>
-    async function loadMetrics() {
-      try {
-        const res = await fetch('/metrics');
-        if (!res.ok) return;
-        const text = await res.text();
-        document.getElementById('prometheus-raw').textContent = text;
+    function fmt(n) {
+      if (n == null || Number.isNaN(Number(n))) return '—';
+      return Number(n).toLocaleString();
+    }
+    function pct(n) {
+      return (Number(n || 0) * 100).toFixed(1) + '%';
+    }
+    function ms(n) {
+      if (n == null || n === 0) return '—';
+      return Math.round(Number(n)) + ' ms';
+    }
 
-        // Parse key metrics
-        const uptime = text.match(/gratia_uptime_seconds (\d+)/);
-        const memory = text.match(/gratia_memory_alloc_bytes (\d+)/);
-        const goroutines = text.match(/gratia_goroutines (\d+)/);
+    function set(id, v) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = v ?? '—';
+    }
 
-        if (uptime) {
-          const secs = parseInt(uptime[1]);
-          const hours = Math.floor(secs / 3600);
-          const mins = Math.floor((secs % 3600) / 60);
-          document.getElementById('metric-uptime').textContent = `${hours}h ${mins}m`;
-        }
-        if (memory) {
-          const bytes = parseInt(memory[1]);
-          const mb = (bytes / 1024 / 1024).toFixed(1);
-          document.getElementById('metric-memory').textContent = `${mb} MB`;
-        }
-        if (goroutines) {
-          document.getElementById('metric-goroutines').textContent = goroutines[1];
-        }
-        document.getElementById('metric-health').style.color = 'var(--gm-success)';
-      } catch (e) {
-        document.getElementById('metric-health').style.color = 'var(--gm-error)';
+    function healthBadge(el, ok, detail, latency) {
+      if (!el) return;
+      el.textContent = ok ? 'OK' + (latency != null ? ' · ' + latency + 'ms' : '') : detail || 'Error';
+      el.className = 'text-xs ' + (ok ? 'text-[var(--gm-success)]' : 'text-[var(--gm-error)]');
+    }
+
+    function renderHealth(components, overall) {
+      const badge = document.getElementById('health-overall');
+      if (badge) {
+        const ok = overall === 'ok';
+        badge.textContent = ok ? 'Healthy' : 'Degraded';
+        badge.className = 'status-badge ' + (ok ? 'status-badge--success' : 'status-badge--warning');
+      }
+      const labels = { postgres: 'health-pg', bifrost: 'health-bifrost', app: 'health-app' };
+      for (const [key, id] of Object.entries(labels)) {
+        const c = (components || {})[key];
+        if (!c) continue;
+        healthBadge(document.getElementById(id), c.status === 'ok', c.detail, c.latency_ms);
       }
     }
 
-    loadMetrics();
-    setInterval(loadMetrics, 10000);
+    function renderWindowTable(block) {
+      const w = (name, data) => ({ name, ...(data || {}) });
+      const rows = [
+        w('All time', block.total),
+        w('Last 5 min', block.last_5m),
+        w('Last 24 h', block.last_24h),
+        w('Last 7 d', block.last_7d),
+      ];
+      return (
+        '<div class="card mb-6">' +
+        '<div class="card-body">' +
+        '<h4 class="font-semibold text-sm mb-3">' +
+        escapeHtml(block.label || block.source) +
+        '</h4>' +
+        '<div class="gm-table-wrap overflow-x-auto">' +
+        '<table class="gm-table text-xs">' +
+        '<thead><tr>' +
+        '<th class="gm-table__th">Window</th>' +
+        '<th class="gm-table__th">Requests</th>' +
+        '<th class="gm-table__th">Tokens</th>' +
+        '<th class="gm-table__th">In / Out</th>' +
+        '<th class="gm-table__th">Users</th>' +
+        '<th class="gm-table__th">Avg latency</th>' +
+        '<th class="gm-table__th">Errors</th>' +
+        '<th class="gm-table__th">Error rate</th>' +
+        '</tr></thead><tbody>' +
+        rows
+          .map(
+            (r) =>
+              '<tr class="gm-table__tr">' +
+              '<td class="gm-table__td font-medium">' +
+              escapeHtml(r.name) +
+              '</td>' +
+              '<td class="gm-table__td tabular-nums">' +
+              fmt(r.requests) +
+              '</td>' +
+              '<td class="gm-table__td tabular-nums">' +
+              fmt(r.tokens_total) +
+              '</td>' +
+              '<td class="gm-table__td tabular-nums text-[var(--text-muted)]">' +
+              fmt(r.tokens_in) +
+              ' / ' +
+              fmt(r.tokens_out) +
+              '</td>' +
+              '<td class="gm-table__td tabular-nums">' +
+              fmt(r.unique_users) +
+              '</td>' +
+              '<td class="gm-table__td">' +
+              ms(r.avg_latency_ms) +
+              '</td>' +
+              '<td class="gm-table__td tabular-nums">' +
+              fmt(r.error_count) +
+              '</td>' +
+              '<td class="gm-table__td">' +
+              pct(r.error_rate) +
+              '</td></tr>'
+          )
+          .join('') +
+        '</tbody></table></div></div></div>'
+      );
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function renderKnowledgeStatus(byStatus) {
+      const el = document.getElementById('knowledge-status-chips');
+      if (!el) return;
+      const entries = Object.entries(byStatus || {});
+      if (!entries.length) {
+        el.innerHTML = '';
+        return;
+      }
+      el.innerHTML = entries
+        .map(
+          ([status, count]) =>
+            '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--nav-hover-bg)]">' +
+            '<span class="font-medium capitalize">' +
+            escapeHtml(status) +
+            '</span>' +
+            '<span class="tabular-nums text-[var(--text-muted)]">' +
+            fmt(count) +
+            '</span></span>'
+        )
+        .join('');
+    }
+
+    function renderTopUsers(rows) {
+      const tbody = document.getElementById('top-users-tbody');
+      if (!tbody) return;
+      if (!rows || !rows.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="gm-table__empty">No chat usage in the last 24h</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows
+        .map(
+          (r) =>
+            '<tr class="gm-table__tr">' +
+            '<td class="gm-table__td font-medium">' +
+            escapeHtml(r.user_label || r.user_email) +
+            '</td>' +
+            '<td class="gm-table__td text-[var(--text-muted)]">' +
+            escapeHtml(r.user_email) +
+            '</td>' +
+            '<td class="gm-table__td tabular-nums">' +
+            fmt(r.total_requests) +
+            '</td>' +
+            '<td class="gm-table__td tabular-nums">' +
+            fmt(r.tokens_total) +
+            '</td></tr>'
+        )
+        .join('');
+    }
+
+    function renderTopLLMs(rows) {
+      const tbody = document.getElementById('top-llms-tbody');
+      if (!tbody) return;
+      if (!rows || !rows.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="gm-table__empty">No LLM usage in the last 24h</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows
+        .map(
+          (r) =>
+            '<tr class="gm-table__tr">' +
+            '<td class="gm-table__td font-medium">' +
+            escapeHtml(r.llm_name) +
+            '</td>' +
+            '<td class="gm-table__td">' +
+            escapeHtml(r.provider) +
+            '</td>' +
+            '<td class="gm-table__td tabular-nums">' +
+            fmt(r.total_requests) +
+            '</td>' +
+            '<td class="gm-table__td tabular-nums">' +
+            fmt(r.tokens_total) +
+            '</td></tr>'
+        )
+        .join('');
+    }
+
+    async function loadOverview() {
+      try {
+        const res = await fetch('/api/v1/metrics/overview', { credentials: 'include' });
+        if (!res.ok) return;
+        const d = await res.json();
+
+        if (d.checked_at) {
+          set('metrics-updated', 'Updated ' + new Date(d.checked_at).toLocaleString() + (d.version ? ' · v' + d.version : ''));
+        }
+
+        renderHealth(d.health_components, d.health_status);
+
+        const combined = d.chat_combined || {};
+        const w5 = combined.last_5m || {};
+        const w24 = combined.last_24h || {};
+        set('snap-req-5m', fmt(w5.requests));
+        set('snap-tok-5m', fmt(w5.tokens_total));
+        set('snap-err-5m', fmt(w5.error_count));
+        set('snap-req-24h', fmt(w24.requests));
+        set('snap-tok-24h', fmt(w24.tokens_total));
+        set('snap-users-24h', fmt(w24.unique_users));
+
+        const p = d.platform || {};
+        set('plat-users', fmt(p.users));
+        set('plat-api-keys', fmt(p.api_keys));
+        set('plat-agents', fmt(p.agents));
+        set('plat-agents-on', fmt(p.agents_enabled));
+        set('plat-llms', fmt(p.llms));
+        set('plat-llms-on', fmt(p.llms_enabled));
+        set('plat-knowledge', fmt(p.knowledge));
+        set('plat-datasources', fmt(p.datasources));
+        set('plat-retrievers', fmt(p.data_retrievers));
+        set('plat-tools', fmt(p.tools));
+        set('plat-mcp', fmt(p.mcp_servers));
+        set('plat-sessions', fmt(p.sessions));
+        set('plat-messages', fmt(p.messages));
+        set('plat-jobs-pending', fmt(p.jobs_pending));
+        set('plat-jobs-running', fmt(p.jobs_running));
+        set('plat-failed', fmt(p.failed_jobs));
+        renderKnowledgeStatus(p.knowledge_by_status);
+
+        const s = d.sessions || {};
+        set('sess-total', fmt(s.total));
+        set('sess-5m', fmt(s.active_5m));
+        set('sess-24h', fmt(s.active_24h));
+        set('sess-messages', fmt(s.messages_total));
+
+        const blocks = document.getElementById('chat-blocks');
+        if (blocks) {
+          blocks.innerHTML =
+            renderWindowTable(d.chat_combined || {}) +
+            renderWindowTable(d.chat_external || {}) +
+            renderWindowTable(d.chat_ui || {});
+        }
+
+        renderTopLLMs(d.top_llms_24h);
+        renderTopUsers(d.top_users_24h);
+      } catch (_e) {
+        set('metrics-updated', 'Failed to load metrics');
+      }
+    }
+
+    async function loadPrometheus() {
+      try {
+        const res = await fetch('/metrics');
+        if (!res.ok) {
+          set('metric-scrape', 'Error');
+          return;
+        }
+        const text = await res.text();
+        const pre = document.getElementById('prometheus-raw');
+        if (pre) pre.textContent = text;
+        const uptime = text.match(/gratia_uptime_seconds (\d+)/);
+        const memory = text.match(/gratia_memory_alloc_bytes (\d+)/);
+        const goroutines = text.match(/gratia_goroutines (\d+)/);
+        if (uptime) {
+          const secs = parseInt(uptime[1], 10);
+          set('metric-uptime', Math.floor(secs / 3600) + 'h ' + Math.floor((secs % 3600) / 60) + 'm');
+        }
+        function mbFromMatch(m) {
+          return m ? (parseInt(m[1], 10) / 1024 / 1024).toFixed(1) + ' MB' : null;
+        }
+        const heapInuse = text.match(/gratia_heap_inuse_bytes (\d+)/);
+        const heapSys = text.match(/gratia_heap_sys_bytes (\d+)/);
+        const gc = text.match(/gratia_gc_cycles_total (\d+)/);
+        const memMb = mbFromMatch(memory);
+        if (memMb) set('metric-memory', memMb);
+        const hi = mbFromMatch(heapInuse);
+        if (hi) set('metric-heap-inuse', hi);
+        const hs = mbFromMatch(heapSys);
+        if (hs) set('metric-heap-sys', hs);
+        if (goroutines) set('metric-goroutines', goroutines[1]);
+        if (gc) set('metric-gc', gc[1]);
+        set('metric-scrape', 'OK');
+      } catch (_e) {
+        set('metric-scrape', 'Unavailable');
+      }
+    }
+
+    loadOverview();
+    loadPrometheus();
+    setInterval(() => {
+      loadOverview();
+      loadPrometheus();
+    }, 30000);
   </script>
 </BaseLayout>

@@ -9,8 +9,10 @@ import (
 	"strings"
 
 	"gratia/internal/db"
+	"gratia/internal/embedding"
 	"gratia/internal/extraction"
 	"gratia/internal/llmgateway"
+	"gratia/internal/repository/vectorrepo"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -112,13 +114,24 @@ func (w *IngestKnowledgeWorker) Work(ctx context.Context, job *Job) error {
 		return err
 	}
 
+	spec, specErr := embedding.ResolveForKnowledgeID(ctx, w.Queries, args.KnowledgeID)
+	if specErr == nil {
+		emb := embedding.NewEmbedderFromGateway(spec.BifrostModel)
+		if emb != nil && db.Pool != nil {
+			vec := vectorrepo.NewVectorRepo(db.Pool)
+			if err := embedding.IndexKnowledgeChunks(ctx, w.Queries, vec, emb, args.KnowledgeID, spec.StorageKey); err != nil {
+				log.Printf("[IngestKnowledge] embedding warning: %v", err)
+			}
+		}
+	}
+
 	log.Printf("[IngestKnowledge] completed knowledge_id=%s chunks=%d", args.KnowledgeID, len(chunks))
 	return nil
 }
 
 type AgentRunWorker struct {
-	Queries  *db.Queries
-	Gateway  llmgateway.Gateway
+	Queries *db.Queries
+	Gateway llmgateway.Gateway
 }
 
 func (w *AgentRunWorker) Work(ctx context.Context, job *Job) error {
@@ -154,9 +167,11 @@ func (w *ReconcileBifrostWorker) Work(ctx context.Context, job *Job) error {
 		return nil
 	}
 
-	_, err := client.ReconcileAll(ctx, w.Queries)
-	if err != nil {
-		return fmt.Errorf("reconcile: %w", err)
+	if _, err := client.ReconcileAll(ctx, w.Queries); err != nil {
+		return fmt.Errorf("reconcile providers: %w", err)
+	}
+	if err := client.SyncAllLLMs(ctx, w.Queries); err != nil {
+		return fmt.Errorf("reconcile llms: %w", err)
 	}
 
 	log.Printf("[ReconcileBifrost] completed")
@@ -165,27 +180,52 @@ func (w *ReconcileBifrostWorker) Work(ctx context.Context, job *Job) error {
 
 type ReindexEmbeddingsWorker struct {
 	Queries *db.Queries
+	Gateway llmgateway.Gateway
 }
 
 func (w *ReindexEmbeddingsWorker) Work(ctx context.Context, job *Job) error {
 	var args struct {
-		KnowledgeID    uuid.UUID `json:"knowledge_id,omitempty"`
+		KnowledgeID    uuid.UUID `json:"knowledge_id"`
 		EmbeddingModel string    `json:"embedding_model"`
 	}
 	if err := json.Unmarshal(job.Args, &args); err != nil {
 		return fmt.Errorf("%w: unmarshal args: %w", ErrPermanent, err)
 	}
 
-	log.Printf("[ReindexEmbeddings] model=%s attempt=%d/%d", args.EmbeddingModel, job.Attempts, job.MaxAttempts)
+	spec, err := embedding.ResolveForKnowledgeID(ctx, w.Queries, args.KnowledgeID)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrPermanent, err)
+	}
+	model := spec.StorageKey
+	if args.EmbeddingModel != "" && args.EmbeddingModel != model {
+		log.Printf("[ReindexEmbeddings] job model %q overridden by knowledge spec %q", args.EmbeddingModel, model)
+	}
+	bifrostModel := spec.BifrostModel
+	log.Printf("[ReindexEmbeddings] knowledge=%s model=%s attempt=%d/%d", args.KnowledgeID, model, job.Attempts, job.MaxAttempts)
+
+	if args.KnowledgeID == uuid.Nil {
+		return fmt.Errorf("%w: knowledge_id required", ErrPermanent)
+	}
+	if err := w.Queries.DeleteEmbeddingsByKnowledgeID(ctx, args.KnowledgeID); err != nil {
+		return err
+	}
+	emb := embedding.NewEmbedderFromGateway(bifrostModel)
+	if emb == nil || db.Pool == nil {
+		return fmt.Errorf("embedder not available")
+	}
+	vec := vectorrepo.NewVectorRepo(db.Pool)
+	if err := embedding.IndexKnowledgeChunks(ctx, w.Queries, vec, emb, args.KnowledgeID, model); err != nil {
+		return err
+	}
 	return nil
 }
 
 type Job struct {
-	ID         int64
-	Args       []byte
-	Attempts   int
+	ID          int64
+	Args        []byte
+	Attempts    int
 	MaxAttempts int
-	Kind       string
+	Kind        string
 }
 
 type DLQMiddleware struct {
@@ -202,14 +242,14 @@ func (m *DLQMiddleware) Wrap(worker func(ctx context.Context, job *Job) error) f
 				argsJSON = []byte("{}")
 			}
 
-		_, dbErr := m.Queries.InsertFailedJob(ctx, db.InsertFailedJobParams{
-			JobKind:    job.Kind,
-			JobArgs:    argsJSON,
-			Attempts:   int32(job.Attempts),
-			LastError:  err.Error(),
-			ErrorKind:  pgtype.Text{String: errKind, Valid: errKind != ""},
-			OriginalID: pgtype.Int8{},
-		})
+			_, dbErr := m.Queries.InsertFailedJob(ctx, db.InsertFailedJobParams{
+				JobKind:    job.Kind,
+				JobArgs:    argsJSON,
+				Attempts:   int32(job.Attempts),
+				LastError:  err.Error(),
+				ErrorKind:  pgtype.Text{String: errKind, Valid: errKind != ""},
+				OriginalID: pgtype.Int8{},
+			})
 			if dbErr != nil {
 				log.Printf("[DLQ] failed to record failed job: %v", dbErr)
 			}

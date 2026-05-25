@@ -26,10 +26,10 @@ func BifrostHTTPBase() string {
 }
 
 type BifrostClient struct {
-	baseURL   string
-	http      *http.Client
-	apiKey    string
-	cache     ModelCache
+	baseURL string
+	http    *http.Client
+	apiKey  string
+	cache   ModelCache
 }
 
 func NewBifrostClient(baseURL string) Gateway {
@@ -132,6 +132,13 @@ func (c *BifrostClient) EnsureProvider(ctx context.Context, p ProviderSpec) erro
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusConflict {
+		// Provider already registered in Bifrost — OK for sync.
+		if c.cache != nil {
+			c.cache.Invalidate("models")
+		}
+		return nil
+	}
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
 		body, _ := io.ReadAll(resp.Body)
 		return fmt.Errorf("ensure provider: status %d: %s", resp.StatusCode, body)

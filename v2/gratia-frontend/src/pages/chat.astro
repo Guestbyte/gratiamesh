@@ -5,12 +5,12 @@ export const prerender = true;
 ---
 
 <BaseLayout title="Chat" activeNav="chat">
-  <PageHeader title="Chat" description="Converse with agents using your knowledge base." class="mb-4" />
+  <PageHeader title="Chat" description="Converse with agents or LLMs using your knowledge base." class="mb-4" />
   <div class="flex flex-col lg:flex-row gap-4" style="min-height: calc(100vh - 10rem);" data-testid="chat-layout">
     <aside class="lg:w-72 flex-shrink-0 flex flex-col gap-3">
       <div class="flex items-center gap-2">
         <input type="text" id="session-search" placeholder="Search session..." class="input-field flex-1 text-sm" />
-        <button onclick="showNewSessionModal()" class="btn-primary btn-sm" style="padding:0.375rem 0.75rem;">+</button>
+        <button type="button" onclick="showNewSessionModal()" class="btn-primary btn-sm" style="padding:0.375rem 0.75rem;">+</button>
       </div>
       <div id="session-list" class="flex flex-col gap-1 overflow-y-auto" style="max-height: calc(100vh - 12rem);">
         <div class="text-sm text-[var(--text-muted)] p-4 text-center">Loading sessions...</div>
@@ -19,13 +19,16 @@ export const prerender = true;
 
     <div class="flex-1 flex flex-col card" id="chat-panel">
       <div class="card-body flex flex-col h-full p-0">
-        <div class="px-4 py-3 border-b border-[var(--border)] flex justify-between items-center">
+        <div class="px-4 py-3 border-b border-[var(--border)] flex flex-wrap justify-between items-center gap-2">
           <div>
-            <div class="font-semibold" id="chat-agent-name">Select an agent</div>
+            <div class="font-semibold" id="chat-target-name">Select a session</div>
             <div class="text-xs text-[var(--text-muted)]" id="chat-session-info">No active session</div>
           </div>
-          <div class="flex gap-2">
-            <button onclick="attachKnowledge()" class="btn-ghost btn-sm" style="padding:0.25rem 0.5rem;font-size:0.75rem;" id="attach-btn" disabled>📎 Knowledge</button>
+          <div class="flex items-center gap-2 min-w-[12rem]">
+            <label for="chat-target-select" class="text-xs text-[var(--text-muted)] shrink-0">Target</label>
+            <select id="chat-target-select" class="input-field text-sm flex-1 min-w-0" disabled>
+              <option value="">—</option>
+            </select>
           </div>
         </div>
 
@@ -36,25 +39,31 @@ export const prerender = true;
         </div>
 
         <div class="px-4 py-3 border-t border-[var(--border)]">
-          <div class="flex gap-2">
+          <div id="pending-attachments" class="hidden flex flex-wrap gap-2 mb-2 text-xs"></div>
+          <div class="flex gap-2 items-end">
+            <input type="file" id="chat-file-input" class="hidden" multiple />
+            <button type="button" id="attach-btn" class="btn-ghost btn-sm shrink-0" disabled title="Attach file">📎</button>
             <textarea id="message-input" placeholder="Type your message..." rows="1" class="input-field flex-1 resize-none" style="min-height: 40px; max-height: 120px;" disabled></textarea>
-            <button onclick="sendMessage()" class="btn-primary" id="send-btn" disabled>➤</button>
+            <button type="button" onclick="sendMessage()" class="btn-primary" id="send-btn" disabled>➤</button>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <div id="newSessionModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:50;align-items:center;justify-content:center;">
-    <div class="card max-w-md w-full mx-4">
-      <div class="card-body">
-        <h3 class="text-lg font-bold mb-4">New Session</h3>
-        <div class="space-y-3">
-          <label class="block text-sm text-[var(--text-muted)]">Select an agent:</label>
-          <div id="agent-selector" class="space-y-1 max-h-48 overflow-y-auto"></div>
-          <div class="flex gap-2 justify-end mt-4">
-            <button onclick="closeNewSessionModal()" class="btn-ghost">Cancel</button>
-          </div>
+  <div id="newSessionModal" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/50 p-4">
+    <div class="card max-w-md w-full">
+      <div class="card-body space-y-4">
+        <h3 class="text-lg font-bold">New session</h3>
+        <div>
+          <label for="new-session-target" class="block text-sm text-[var(--text-muted)] mb-1">Agent or LLM</label>
+          <select id="new-session-target" class="input-field w-full">
+            <option value="">Loading…</option>
+          </select>
+        </div>
+        <div class="flex gap-2 justify-end">
+          <button type="button" onclick="closeNewSessionModal()" class="btn-ghost">Cancel</button>
+          <button type="button" onclick="createSessionFromModal()" class="btn-primary" id="new-session-create-btn" disabled>Create</button>
         </div>
       </div>
     </div>
@@ -62,26 +71,125 @@ export const prerender = true;
 
   <script is:inline>
     let currentSessionId = null;
+    let currentMode = null;
     let currentAgentId = null;
+    let currentLlmId = null;
     let agents = [];
+    let llms = [];
+    let sessionsCache = [];
+    let pendingAttachmentIds = [];
 
-    async function loadAgents() {
-      try {
-        const res = await fetch('/api/v1/agents', { credentials: 'include' });
-        if (!res.ok) return;
-        agents = await res.json();
-        renderAgentSelector();
-      } catch (e) {}
+    function pick(obj, snake, camel) {
+      return obj[snake] ?? obj[camel];
     }
 
-    function renderAgentSelector() {
-      const container = document.getElementById('agent-selector');
-      container.innerHTML = agents.filter(a => a.enabled).map(a => `
-        <button onclick="createSession('${a.id}')" class="w-full text-left px-3 py-2 rounded hover:bg-[var(--nav-hover-bg)] transition-colors border border-[var(--border)]">
-          <div class="font-medium">${a.name}</div>
-          <div class="text-xs text-[var(--text-muted)]">${a.indicator} \u00B7 ${a.agentType}</div>
-        </button>
-      `).join('');
+    function agentDescription(a) {
+      const d = pick(a, 'description', 'description');
+      if (d == null) return '';
+      if (typeof d === 'string') return d;
+      if (d.String != null && d.Valid !== false) return String(d.String);
+      return '';
+    }
+
+    function normalizeAgent(a) {
+      return {
+        id: pick(a, 'id', 'id'),
+        name: pick(a, 'name', 'name'),
+        indicator: pick(a, 'indicator', 'indicator'),
+        agentType: pick(a, 'agent_type', 'agentType'),
+        description: agentDescription(a),
+        enabled: a.enabled !== false,
+      };
+    }
+
+    function normalizeLLM(l) {
+      return {
+        id: pick(l, 'id', 'id'),
+        name: pick(l, 'name', 'name'),
+        provider: pick(l, 'provider', 'provider'),
+        enabled: l.enabled !== false,
+      };
+    }
+
+    function normalizeSession(s) {
+      const agentId = pick(s, 'agent_id', 'agentId');
+      const llmId = pick(s, 'llm_id', 'llmId');
+      return {
+        id: pick(s, 'id', 'id'),
+        agentId: agentId && String(agentId) !== '00000000-0000-0000-0000-000000000000' ? String(agentId) : null,
+        llmId: llmId && String(llmId) !== '00000000-0000-0000-0000-000000000000' ? String(llmId) : null,
+        title: pick(s, 'title', 'title') || '',
+        lastActiveAt: pick(s, 'last_active_at', 'lastActiveAt'),
+      };
+    }
+
+    async function loadTargets() {
+      try {
+        const [ar, lr] = await Promise.all([
+          fetch('/api/v1/agents', { credentials: 'include' }),
+          fetch('/api/v1/llm', { credentials: 'include' }),
+        ]);
+        if (ar.ok) {
+          const data = await ar.json();
+          agents = (Array.isArray(data) ? data : data.items || []).map(normalizeAgent).filter((a) => a.enabled);
+        }
+        if (lr.ok) {
+          const data = await lr.json();
+          llms = (Array.isArray(data) ? data : data.llms || []).map(normalizeLLM).filter((l) => l.enabled);
+        }
+        fillTargetSelects();
+      } catch (_e) {}
+    }
+
+    function fillTargetSelects() {
+      const modalSel = document.getElementById('new-session-target');
+      const headerSel = document.getElementById('chat-target-select');
+      const opts = [];
+      if (agents.length) {
+        opts.push('<optgroup label="Agents">');
+        agents.forEach((a) => {
+          const label = `${a.name} (${a.indicator || a.agentType || 'agent'})`;
+          const title = a.description ? `${label} — ${a.description}` : label;
+          opts.push(
+            `<option value="agent:${a.id}" title="${escapeHtml(title)}">${escapeHtml(label)}</option>`
+          );
+        });
+        opts.push('</optgroup>');
+      }
+      if (llms.length) {
+        opts.push('<optgroup label="LLMs">');
+        llms.forEach((l) => {
+          opts.push(`<option value="llm:${l.id}">${escapeHtml(l.name)} (${escapeHtml(l.provider || 'llm')})</option>`);
+        });
+        opts.push('</optgroup>');
+      }
+      const html = opts.length ? opts.join('') : '<option value="">No agents or LLMs available</option>';
+      if (modalSel) {
+        modalSel.innerHTML = html;
+        modalSel.disabled = !opts.length;
+      }
+      if (headerSel) {
+        headerSel.innerHTML = '<option value="">—</option>' + html;
+      }
+      document.getElementById('new-session-create-btn').disabled = !opts.length;
+    }
+
+    function sessionTargetValue(s) {
+      if (s.llmId) return 'llm:' + s.llmId;
+      if (s.agentId) return 'agent:' + s.agentId;
+      return '';
+    }
+
+    function targetLabel(s) {
+      if (s.llmId) {
+        const l = llms.find((x) => x.id === s.llmId);
+        return l ? 'LLM · ' + l.name : 'LLM';
+      }
+      if (s.agentId) {
+        const a = agents.find((x) => x.id === s.agentId);
+        return a ? 'Agent · ' + a.name : 'Agent';
+      }
+      return 'Unknown';
     }
 
     async function loadSessions() {
@@ -89,55 +197,88 @@ export const prerender = true;
         const res = await fetch('/api/v1/chat/sessions', { credentials: 'include' });
         if (!res.ok) return;
         const data = await res.json();
-        const sessions = data.sessions || [];
+        sessionsCache = (data.sessions || []).map(normalizeSession);
+        const q = (document.getElementById('session-search')?.value || '').toLowerCase();
+        const filtered = q
+          ? sessionsCache.filter((s) => (s.title || '').toLowerCase().includes(q) || targetLabel(s).toLowerCase().includes(q))
+          : sessionsCache;
         const container = document.getElementById('session-list');
-        if (sessions.length === 0) {
-          container.innerHTML = '<div class="text-sm text-[var(--text-muted)] p-4 text-center">No sessions. Create a new one.</div>';
+        if (!filtered.length) {
+          container.innerHTML =
+            '<div class="text-sm text-[var(--text-muted)] p-4 text-center">No sessions. Create one with +.</div>';
           return;
         }
-        container.innerHTML = sessions.map(s => `
-          <button onclick="loadSession('${s.id}', '${s.agent_id}')" class="w-full text-left px-3 py-2 rounded hover:bg-[var(--nav-hover-bg)] transition-colors ${s.id === currentSessionId ? 'bg-[var(--accent)] !text-white' : ''}" data-session-id="${s.id}">
-            <div class="font-medium text-sm truncate">${s.title || 'Session ' + s.id.slice(0,8)}</div>
-            <div class="text-xs text-[var(--text-muted)]">${new Date(s.last_active_at).toLocaleDateString()}</div>
-          </button>
-        `).join('');
-      } catch (e) {}
+        container.innerHTML = filtered
+          .map((s) => {
+            const active = s.id === currentSessionId;
+            const label = s.title || targetLabel(s);
+            const date = s.lastActiveAt ? new Date(s.lastActiveAt).toLocaleDateString() : '';
+            return (
+              `<button type="button" onclick="loadSession('${s.id}')" class="w-full text-left px-3 py-2 rounded hover:bg-[var(--nav-hover-bg)] transition-colors ${active ? 'bg-[var(--accent)] !text-white' : ''}" data-session-id="${s.id}">` +
+              `<div class="font-medium text-sm truncate">${escapeHtml(label)}</div>` +
+              `<div class="text-xs ${active ? 'text-white/80' : 'text-[var(--text-muted)]'}">${escapeHtml(date)}</div></button>`
+            );
+          })
+          .join('');
+      } catch (_e) {}
     }
 
-    async function createSession(agentId) {
+    async function createSessionFromModal() {
+      const sel = document.getElementById('new-session-target');
+      const val = sel?.value || '';
+      if (!val.includes(':')) return;
+      const [kind, id] = val.split(':');
+      const body = kind === 'agent' ? { agent_id: id } : { llm_id: id };
       try {
         const res = await fetch('/api/v1/chat/sessions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ agent_id: agentId }),
-          credentials: 'include'
+          body: JSON.stringify(body),
+          credentials: 'include',
         });
-        if (res.ok) {
-          const data = await res.json();
-          closeNewSessionModal();
-          await loadSessions();
-          loadSession(data.session_id, agentId);
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          window.showToast?.(err.error || 'Could not create session', 'error');
+          return;
         }
-      } catch (e) {}
+        const data = await res.json();
+        const sessionId = data.session_id || data.sessionId;
+        closeNewSessionModal();
+        await loadSessions();
+        if (sessionId) loadSession(sessionId);
+      } catch (_e) {
+        window.showToast?.('Connection error', 'error');
+      }
     }
 
-    async function loadSession(sessionId, agentId) {
-      currentSessionId = sessionId;
-      currentAgentId = agentId;
+    async function loadSession(sessionId) {
+      const s = sessionsCache.find((x) => x.id === sessionId);
+      if (!s) return;
 
-      document.querySelectorAll('[data-session-id]').forEach(el => {
+      currentSessionId = sessionId;
+      currentAgentId = s.agentId;
+      currentLlmId = s.llmId;
+      currentMode = s.llmId ? 'llm' : 'agent';
+
+      document.querySelectorAll('[data-session-id]').forEach((el) => {
         el.classList.remove('bg-[var(--accent)]', '!text-white');
       });
       const selected = document.querySelector(`[data-session-id="${sessionId}"]`);
       if (selected) selected.classList.add('bg-[var(--accent)]', '!text-white');
 
-      const agent = agents.find(a => a.id === agentId);
-      document.getElementById('chat-agent-name').textContent = agent ? agent.name : 'Agent';
+      document.getElementById('chat-target-name').textContent = targetLabel(s);
       document.getElementById('chat-session-info').textContent = 'Session ' + sessionId.slice(0, 8);
+
+      const headerSel = document.getElementById('chat-target-select');
+      const tv = sessionTargetValue(s);
+      if (headerSel && tv) {
+        headerSel.disabled = false;
+        headerSel.value = tv;
+      }
 
       document.getElementById('message-input').disabled = false;
       document.getElementById('send-btn').disabled = false;
-      document.getElementById('attach-btn').disabled = false;
+      document.getElementById('attach-btn')?.removeAttribute('disabled');
 
       document.getElementById('chat-placeholder').style.display = 'none';
       const area = document.getElementById('messages-area');
@@ -148,31 +289,92 @@ export const prerender = true;
         if (res.ok) {
           const data = await res.json();
           const messages = data.messages || [];
-          area.innerHTML = messages.map(m => renderMessage(m)).join('');
+          area.innerHTML = messages.length
+            ? messages.map((m) => renderMessage(m)).join('')
+            : '<div class="text-center text-[var(--text-muted)] py-4 text-sm">No messages yet</div>';
           area.scrollTop = area.scrollHeight;
         }
-      } catch (e) {
+      } catch (_e) {
         area.innerHTML = '<div class="text-center text-[var(--text-muted)] py-4 text-sm">Error loading messages</div>';
       }
+    }
+
+    function renderAttachments(attachments) {
+      if (!attachments || !attachments.length) return '';
+      return attachments
+        .map((a) => {
+          const url = escapeHtml(a.download_url || '');
+          const name = escapeHtml(a.file_name || 'file');
+          const ct = (a.content_type || '').toLowerCase();
+          if (ct.startsWith('image/') && url) {
+            return `<img src="${url}" alt="${name}" class="mt-2 max-h-48 rounded border border-[var(--border)]" loading="lazy" />`;
+          }
+          return `<a href="${url}" class="underline block mt-1" target="_blank" rel="noopener">📎 ${name}</a>`;
+        })
+        .join('');
     }
 
     function renderMessage(msg) {
       const isUser = msg.role === 'user';
       const isTool = msg.role === 'tool';
-      return `
-        <div class="flex ${isUser ? 'justify-end' : 'justify-start'}">
-          <div class="max-w-[80%] px-3 py-2 rounded-lg text-sm ${isUser ? 'bg-[var(--accent)] text-white' : isTool ? 'bg-[var(--gm-amber)]/10 border border-[var(--gm-amber)]/30' : 'bg-[var(--surface)] border border-[var(--border)]'}">
-            ${isTool ? '<div class="text-xs text-[var(--gm-amber)] font-medium mb-1">\uD83D\uDD27 Tool</div>' : ''}
-            <div style="white-space: pre-wrap;">${escapeHtml(msg.content)}</div>
-          </div>
-        </div>
-      `;
+      const atts = renderAttachments(msg.attachments);
+      return (
+        `<div class="flex ${isUser ? 'justify-end' : 'justify-start'}">` +
+        `<div class="max-w-[80%] px-3 py-2 rounded-lg text-sm ${isUser ? 'bg-[var(--accent)] text-white' : isTool ? 'bg-[var(--gm-amber)]/10 border border-[var(--gm-amber)]/30' : 'bg-[var(--surface)] border border-[var(--border)]'}">` +
+        (isTool ? '<div class="text-xs text-[var(--gm-amber)] font-medium mb-1">Tool</div>' : '') +
+        `<div style="white-space: pre-wrap;">${escapeHtml(msg.content)}</div>${atts}</div></div>`
+      );
+    }
+
+    function renderPendingAttachments() {
+      const box = document.getElementById('pending-attachments');
+      if (!box) return;
+      if (!pendingAttachmentIds.length) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      box.classList.remove('hidden');
+      box.innerHTML = pendingAttachmentIds
+        .map((id, i) => `<span class="badge px-2 py-1 rounded bg-[var(--surface)] border border-[var(--border)]">#${i + 1} <button type="button" data-rm="${id}" class="ml-1 opacity-70">×</button></span>`)
+        .join('');
+      box.querySelectorAll('button[data-rm]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-rm');
+          pendingAttachmentIds = pendingAttachmentIds.filter((x) => x !== id);
+          renderPendingAttachments();
+        });
+      });
+    }
+
+    async function uploadChatFiles(files) {
+      if (!currentSessionId || !files.length) return;
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append('file', file);
+        const res = await fetch(`/api/v1/chat/sessions/${currentSessionId}/attachments`, {
+          method: 'POST',
+          body: fd,
+          credentials: 'include',
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          window.showToast?.(err.error || 'Upload failed', 'error');
+          continue;
+        }
+        const data = await res.json();
+        if (data.id) pendingAttachmentIds.push(data.id);
+      }
+      renderPendingAttachments();
     }
 
     async function sendMessage() {
       const input = document.getElementById('message-input');
       const text = input.value.trim();
-      if (!text || !currentSessionId) return;
+      if ((!text && !pendingAttachmentIds.length) || !currentSessionId) return;
+      const attachmentIds = pendingAttachmentIds.slice();
+      pendingAttachmentIds = [];
+      renderPendingAttachments();
 
       const area = document.getElementById('messages-area');
       area.insertAdjacentHTML('beforeend', renderMessage({ role: 'user', content: text }));
@@ -180,65 +382,93 @@ export const prerender = true;
       input.value = '';
 
       const loadingId = 'loading-' + Date.now();
-      area.insertAdjacentHTML('beforeend', `
-        <div class="flex justify-start" id="${loadingId}">
-          <div class="px-3 py-2 rounded-lg text-sm bg-[var(--surface)] border border-[var(--border)]">
-            <span class="animate-pulse">\u258C</span> Thinking...
-          </div>
-        </div>
-      `);
+      area.insertAdjacentHTML(
+        'beforeend',
+        `<div class="flex justify-start" id="${loadingId}"><div class="px-3 py-2 rounded-lg text-sm bg-[var(--surface)] border border-[var(--border)]"><span class="animate-pulse">▌</span> Thinking...</div></div>`
+      );
       area.scrollTop = area.scrollHeight;
 
       try {
-        const res = await fetch(`/api/v1/agents/${currentAgentId}/run`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ session_id: currentSessionId, message: text }),
-          credentials: 'include'
-        });
+        let res;
+        if (currentMode === 'llm') {
+          res = await fetch(`/api/v1/chat/sessions/${currentSessionId}/run`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: text, attachment_ids: attachmentIds }),
+            credentials: 'include',
+          });
+        } else if (currentAgentId) {
+          res = await fetch(`/api/v1/agents/${currentAgentId}/run`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ session_id: currentSessionId, message: text, attachment_ids: attachmentIds }),
+            credentials: 'include',
+          });
+        } else {
+          throw new Error('no target');
+        }
 
         document.getElementById(loadingId)?.remove();
 
         if (res.ok) {
           const data = await res.json();
-          area.insertAdjacentHTML('beforeend', renderMessage({ role: 'assistant', content: data.response || '(no response)' }));
-          area.scrollTop = area.scrollHeight;
+          area.insertAdjacentHTML(
+            'beforeend',
+            renderMessage({ role: 'assistant', content: data.response || '(no response)' })
+          );
         } else {
-          area.insertAdjacentHTML('beforeend', renderMessage({ role: 'assistant', content: 'Error: ' + res.status }));
+          const err = await res.json().catch(() => ({}));
+          const msg = err.error?.message || err.error || 'Error ' + res.status;
+          area.insertAdjacentHTML('beforeend', renderMessage({ role: 'assistant', content: String(msg) }));
         }
-      } catch (e) {
+        area.scrollTop = area.scrollHeight;
+        await loadSessions();
+      } catch (_e) {
         document.getElementById(loadingId)?.remove();
         area.insertAdjacentHTML('beforeend', renderMessage({ role: 'assistant', content: 'Connection error' }));
       }
     }
 
     function showNewSessionModal() {
-      document.getElementById('newSessionModal').style.display = 'flex';
+      const m = document.getElementById('newSessionModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
     }
     function closeNewSessionModal() {
-      document.getElementById('newSessionModal').style.display = 'none';
+      const m = document.getElementById('newSessionModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
     }
-    function attachKnowledge() {
-      alert('Attach knowledge: select knowledge items (coming soon)');
-    }
+
     function escapeHtml(text) {
       const div = document.createElement('div');
-      div.textContent = text;
+      div.textContent = text == null ? '' : String(text);
       return div.innerHTML;
     }
 
-    document.getElementById('message-input').addEventListener('input', function() {
+    document.getElementById('attach-btn')?.addEventListener('click', () => {
+      document.getElementById('chat-file-input')?.click();
+    });
+    document.getElementById('chat-file-input')?.addEventListener('change', (e) => {
+      const files = e.target.files;
+      if (files?.length) uploadChatFiles(files);
+      e.target.value = '';
+    });
+
+    document.getElementById('session-search')?.addEventListener('input', loadSessions);
+    document.getElementById('message-input')?.addEventListener('input', function () {
       this.style.height = 'auto';
       this.style.height = Math.min(this.scrollHeight, 120) + 'px';
     });
-    document.getElementById('message-input').addEventListener('keydown', function(e) {
+    document.getElementById('message-input')?.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         sendMessage();
       }
     });
 
-    loadAgents();
-    loadSessions();
+    loadTargets().then(() => {
+      loadSessions();
+    });
   </script>
 </BaseLayout>

@@ -6,6 +6,7 @@ import (
 
 	"gratia/internal/auth"
 	"gratia/internal/db"
+	"gratia/internal/httpx"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -22,13 +23,13 @@ func ListChatSessions(w http.ResponseWriter, r *http.Request) {
 
 	userIDStr, err := auth.CurrentUserID(ctx)
 	if err != nil {
-		http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
 	userID, err := uuid.Parse(userIDStr)
 	if err != nil {
-		http.Error(w, `{"error":"invalid user"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid user")
 		return
 	}
 
@@ -38,7 +39,7 @@ func ListChatSessions(w http.ResponseWriter, r *http.Request) {
 		Offset: 0,
 	})
 	if err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/chat_extended", err)
 		return
 	}
 
@@ -49,7 +50,7 @@ func ListChatSessions(w http.ResponseWriter, r *http.Request) {
 func DeleteChatSession(w http.ResponseWriter, r *http.Request) {
 	sessionID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 
@@ -57,7 +58,7 @@ func DeleteChatSession(w http.ResponseWriter, r *http.Request) {
 	queries := db.New(db.Pool)
 
 	if err := queries.DeleteChatSession(ctx, sessionID); err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/chat_extended", err)
 		return
 	}
 
@@ -71,13 +72,13 @@ type PatchSessionRequest struct {
 func PatchChatSession(w http.ResponseWriter, r *http.Request) {
 	sessionID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 
 	var req PatchSessionRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `{"error":"invalid body"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 
@@ -88,21 +89,31 @@ func PatchChatSession(w http.ResponseWriter, r *http.Request) {
 		ID:    sessionID,
 		Title: pgtype.Text{String: req.Title, Valid: req.Title != ""},
 	}); err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/chat_extended", err)
 		return
 	}
 
 	w.WriteHeader(http.StatusNoContent)
 }
 
+type chatMessageView struct {
+	ID          uuid.UUID           `json:"id"`
+	SessionID   uuid.UUID           `json:"session_id"`
+	Ord         int32               `json:"ord"`
+	Role        string              `json:"role"`
+	Content     string              `json:"content"`
+	Attachments []map[string]string `json:"attachments,omitempty"`
+	CreatedAt   interface{}         `json:"created_at,omitempty"`
+}
+
 type ListMessagesResponse struct {
-	Messages []db.GratiaChatMessage `json:"messages"`
+	Messages []chatMessageView `json:"messages"`
 }
 
 func ListChatMessages(w http.ResponseWriter, r *http.Request) {
 	sessionID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 
@@ -115,12 +126,24 @@ func ListChatMessages(w http.ResponseWriter, r *http.Request) {
 		Offset:    0,
 	})
 	if err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/chat_extended", err)
 		return
 	}
 
+	views := make([]chatMessageView, 0, len(messages))
+	for _, m := range messages {
+		views = append(views, chatMessageView{
+			ID:          m.ID,
+			SessionID:   m.SessionID,
+			Ord:         m.Ord,
+			Role:        m.Role,
+			Content:     m.Content,
+			Attachments: attachmentSummaryForMessage(ctx, queries, m.ID),
+		})
+	}
+
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(ListMessagesResponse{Messages: messages})
+	_ = json.NewEncoder(w).Encode(ListMessagesResponse{Messages: views})
 }
 
 type PostMessageRequest struct {
@@ -134,13 +157,13 @@ type PostMessageResponse struct {
 func PostChatMessage(w http.ResponseWriter, r *http.Request) {
 	sessionID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
 
 	var req PostMessageRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `{"error":"invalid body"}`, http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
 
@@ -149,13 +172,13 @@ func PostChatMessage(w http.ResponseWriter, r *http.Request) {
 
 	session, err := queries.GetChatSessionByID(ctx, sessionID)
 	if err != nil {
-		http.Error(w, `{"error":"session not found"}`, http.StatusNotFound)
+		httpx.WriteError(w, http.StatusNotFound, "session not found")
 		return
 	}
 
 	lastOrd, err := queries.GetLastOrdForSession(ctx, sessionID)
 	if err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/chat_extended", err)
 		return
 	}
 
@@ -178,7 +201,7 @@ func PostChatMessage(w http.ResponseWriter, r *http.Request) {
 		Content:   req.Content,
 	})
 	if err != nil {
-		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
+		httpx.WriteInternalError(w, "handlers/chat_extended", err)
 		return
 	}
 

@@ -65,7 +65,7 @@ GratiaMesh v2 (Go monolítico) replica el **~65% de la superficie funcional core
 | **Agentes supervisores** | ✅ LangGraph multi-agent | ✅ **eino DAG + ReAct** | `internal/agents/simple_chat.go`, `rag.go` |
 | **Tools asociados** | ✅ Python functions | ✅ **eino tool nodes** | Patrón `AddToolNode` en grafos |
 | **Llamada a otros agentes** | ✅ LangGraph `Command` | ✅ **eino branching** | `AddBranch` con condicional |
-| Streaming SSE | ✅ | ✅ | `/raw/v1/chat/completions` proxy + handlers propios |
+| Streaming SSE | ✅ | ✅ | `/v1/chat/completions` proxy + handlers propios |
 | Memoria persistente | ✅ SQLite/Redis | ✅ **Postgres** (`chat_sessions` + `chat_messages`) | Sliding window 20 msgs |
 
 **Paridad: 80%** — El core de agentes (CRUD, orquestación, memoria, streaming) está presente. Los avatares y tools UI son stubs. La orquestación multi-agent con eino es arquitectónicamente equivalente a LangGraph.
@@ -259,7 +259,7 @@ La base del POC es sólida: compila, sirve la UI embebida, autentica usuarios, g
 **Datasources**: `GET/POST /api/v1/datasources`, `GET/PUT/DELETE /api/v1/datasources/{id}`
 **Providers (Bifrost proxy)**: `GET/POST /v1/providers`, `GET/PUT/DELETE /v1/providers/{name}`, `GET/POST /v1/providers/{name}/keys`, etc.
 **Models**: `GET /v1/models`, `GET /v1/models/base`
-**Chat completions**: `POST /raw/v1/chat/completions`, `POST /v1/chat/completions`
+**Chat completions**: `POST /v1/chat/completions`
 **Dashboard**: `GET /api/v1/dashboard/stats`
 **DLQ Admin**: `GET/GET/POST/DELETE /api/v1/admin/dlq`, `/api/v1/admin/dlq/{id}`, `/api/v1/admin/dlq/{id}/retry`
 **Docs**: `GET /openapi.json`, `GET /docs/*`

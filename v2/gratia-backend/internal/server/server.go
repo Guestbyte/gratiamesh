@@ -14,13 +14,18 @@ import (
 	httpSwagger "github.com/swaggo/http-swagger"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
+	"context"
+
 	"gratia/internal/auth"
 	"gratia/internal/db"
 	"gratia/internal/docs"
 	"gratia/internal/handlers"
+	"gratia/internal/jobs"
+	"gratia/internal/llmgateway"
 	gratiamiddleware "gratia/internal/middleware"
 	"gratia/internal/observability"
 	"gratia/internal/static"
+	"gratia/internal/storage"
 )
 
 type Server struct {
@@ -55,7 +60,10 @@ func New() *Server {
 func (s *Server) setupMiddleware() {
 	s.router.Use(middleware.RequestID)
 	s.router.Use(middleware.RealIP)
-	s.router.Use(middleware.Logger)
+
+	// Silenciar logs para health check y status del footer
+	s.router.Use(gratiamiddleware.ConditionalLogger(middleware.Logger, "/health", "/api/v1/footer/status"))
+
 	s.router.Use(middleware.Recoverer)
 
 	s.router.Use(otelhttp.NewMiddleware("gratia-mesh"))
@@ -103,7 +111,7 @@ func (s *Server) setupRoutes() {
 
 	s.registerRoute(http.MethodGet, "/health", http.HandlerFunc(handlers.Health), &docs.Route{
 		Summary:     "Health check",
-		Description: "Devuelve el estado del servicio y la conexión a PostgreSQL.",
+		Description: "Devuelve el estado del servicio y la conexi?n a PostgreSQL.",
 		OperationID: "getHealth",
 		Tags:        []string{"System"},
 		Responses: map[int]docs.Response{
@@ -121,35 +129,10 @@ func (s *Server) setupRoutes() {
 			return
 		}
 		if r.URL.Path == "/health" || r.URL.Path == "/api/" || strings.HasPrefix(r.URL.Path, "/api/") ||
-			r.URL.Path == "/v1/" || strings.HasPrefix(r.URL.Path, "/v1/") ||
-			r.URL.Path == "/raw/" || strings.HasPrefix(r.URL.Path, "/raw/") {
+			r.URL.Path == "/v1/" || strings.HasPrefix(r.URL.Path, "/v1/") {
 			return
 		}
 		fileServer.ServeHTTP(w, r)
-	})
-
-	s.registerRoute(http.MethodPost, "/raw/v1/chat/completions", http.HandlerFunc(handlers.ChatCompletions), &docs.Route{
-		Summary:     "Proxy chat completions (raw)",
-		Description: "Proxy OpenAI-compatible hacia Bifrost con soporte streaming.",
-		OperationID: "proxyRawChatCompletions",
-		Tags:        []string{"Chat"},
-		RequestBody: &docs.RequestBody{Description: "Payload OpenAI chat", Required: true, Value: map[string]interface{}{}},
-		Responses: map[int]docs.Response{
-			http.StatusOK:         {Description: "Respuesta del modelo", Value: docs.GenericObject()},
-			http.StatusBadGateway: {Description: "Error al contactar Bifrost", Value: docs.ErrorSchema()},
-		},
-	})
-
-	s.registerRoute(http.MethodPost, "/v1/chat/completions", http.HandlerFunc(handlers.ChatCompletions), &docs.Route{
-		Summary:     "Proxy chat completions",
-		Description: "Alias OpenAI-compatible que reenvía a Bifrost.",
-		OperationID: "proxyChatCompletions",
-		Tags:        []string{"Chat"},
-		RequestBody: &docs.RequestBody{Description: "Payload OpenAI chat", Required: true, Value: map[string]interface{}{}},
-		Responses: map[int]docs.Response{
-			http.StatusOK:         {Description: "Respuesta del modelo", Value: docs.GenericObject()},
-			http.StatusBadGateway: {Description: "Error al contactar Bifrost", Value: docs.ErrorSchema()},
-		},
 	})
 
 	s.registerRoute(http.MethodGet, "/v1/providers", http.HandlerFunc(handlers.ListProviders), &docs.Route{
@@ -158,7 +141,7 @@ func (s *Server) setupRoutes() {
 		OperationID: "listProviders",
 		Tags:        []string{"Providers"},
 		Responses: map[int]docs.Response{
-			http.StatusOK:         {Description: "Colección de providers", Value: docs.GenericArray()},
+			http.StatusOK:         {Description: "Colecci?n de providers", Value: docs.GenericArray()},
 			http.StatusBadGateway: {Description: "Error al contactar Bifrost", Value: docs.ErrorSchema()},
 		},
 	})
@@ -168,7 +151,7 @@ func (s *Server) setupRoutes() {
 		Description: "Crea un nuevo provider custom en Bifrost.",
 		OperationID: "createProvider",
 		Tags:        []string{"Providers"},
-		RequestBody: &docs.RequestBody{Description: "Configuración completa del provider", Required: true, Value: docs.GenericObject()},
+		RequestBody: &docs.RequestBody{Description: "Configuraci?n completa del provider", Required: true, Value: docs.GenericObject()},
 		Responses: map[int]docs.Response{
 			http.StatusOK:         {Description: "Provider creado", Value: docs.GenericObject()},
 			http.StatusBadGateway: {Description: "Error al contactar Bifrost", Value: docs.ErrorSchema()},
@@ -181,7 +164,7 @@ func (s *Server) setupRoutes() {
 		OperationID: "listAllProviderKeys",
 		Tags:        []string{"Providers"},
 		Responses: map[int]docs.Response{
-			http.StatusOK:         {Description: "Colección de keys", Value: docs.GenericArray()},
+			http.StatusOK:         {Description: "Colecci?n de keys", Value: docs.GenericArray()},
 			http.StatusBadGateway: {Description: "Error al contactar Bifrost", Value: docs.ErrorSchema()},
 		},
 	})
@@ -191,12 +174,12 @@ func (s *Server) setupRoutes() {
 
 	s.registerRoute(http.MethodGet, "/v1/providers/{provider}/keys", http.HandlerFunc(handlers.ListProviderKeys), &docs.Route{
 		Summary:     "Listar keys por provider",
-		Description: "Obtiene las keys asociadas a un provider específico.",
+		Description: "Obtiene las keys asociadas a un provider espec?fico.",
 		OperationID: "listProviderKeys",
 		Tags:        []string{"Providers"},
 		Parameters:  openapi3.Parameters{providerParam},
 		Responses: map[int]docs.Response{
-			http.StatusOK:         {Description: "Colección de keys", Value: docs.GenericArray()},
+			http.StatusOK:         {Description: "Colecci?n de keys", Value: docs.GenericArray()},
 			http.StatusBadGateway: {Description: "Error al contactar Bifrost", Value: docs.ErrorSchema()},
 		},
 	})
@@ -229,7 +212,7 @@ func (s *Server) setupRoutes() {
 
 	s.registerRoute(http.MethodPut, "/v1/providers/{provider}/keys/{key_id}", http.HandlerFunc(handlers.UpdateProviderKey), &docs.Route{
 		Summary:     "Actualizar key",
-		Description: "Reemplaza la configuración de una API key.",
+		Description: "Reemplaza la configuraci?n de una API key.",
 		OperationID: "updateProviderKey",
 		Tags:        []string{"Providers"},
 		Parameters:  openapi3.Parameters{providerParam, keyParam},
@@ -255,7 +238,7 @@ func (s *Server) setupRoutes() {
 	nameParam := docs.PathParam("name", "Nombre del provider")
 	s.registerRoute(http.MethodGet, "/v1/providers/{name}", http.HandlerFunc(handlers.GetProvider), &docs.Route{
 		Summary:     "Obtener provider",
-		Description: "Devuelve la configuración completa de un provider.",
+		Description: "Devuelve la configuraci?n completa de un provider.",
 		OperationID: "getProvider",
 		Tags:        []string{"Providers"},
 		Parameters:  openapi3.Parameters{nameParam},
@@ -280,7 +263,7 @@ func (s *Server) setupRoutes() {
 
 	s.registerRoute(http.MethodPut, "/v1/providers/{name}", http.HandlerFunc(handlers.UpdateProvider), &docs.Route{
 		Summary:     "Actualizar provider",
-		Description: "Reemplaza la configuración de un provider existente.",
+		Description: "Reemplaza la configuraci?n de un provider existente.",
 		OperationID: "updateProvider",
 		Tags:        []string{"Providers"},
 		Parameters:  openapi3.Parameters{nameParam},
@@ -293,7 +276,7 @@ func (s *Server) setupRoutes() {
 
 	s.registerRoute(http.MethodGet, "/v1/models", http.HandlerFunc(handlers.ListModels), &docs.Route{
 		Summary:     "Listar modelos",
-		Description: "Lista de modelos disponibles según Bifrost.",
+		Description: "Lista de modelos disponibles seg?n Bifrost.",
 		OperationID: "listModels",
 		Tags:        []string{"Models"},
 		Responses: map[int]docs.Response{
@@ -304,7 +287,7 @@ func (s *Server) setupRoutes() {
 
 	s.registerRoute(http.MethodGet, "/v1/models/base", http.HandlerFunc(handlers.ListBaseModels), &docs.Route{
 		Summary:     "Listar modelos base",
-		Description: "Modelos base soportados por la instalación de Bifrost.",
+		Description: "Modelos base soportados por la instalaci?n de Bifrost.",
 		OperationID: "listBaseModels",
 		Tags:        []string{"Models"},
 		Responses: map[int]docs.Response{
@@ -316,6 +299,23 @@ func (s *Server) setupRoutes() {
 	tokenSvc := auth.NewTokenService(os.Getenv("JWT_SECRET"))
 	queries := db.New(db.Pool)
 
+	withChatAuth := func(h http.Handler) http.Handler {
+		return auth.ChatAuthMiddleware(queries, tokenSvc)(h)
+	}
+	s.registerRoute(http.MethodPost, "/v1/chat/completions", withChatAuth(http.HandlerFunc(handlers.ChatCompletions)), &docs.Route{
+		Summary:     "Proxy chat completions",
+		Description: "Proxy OpenAI-compatible hacia Bifrost. Requiere Bearer JWT o API key de usuario (sl_*).",
+		OperationID: "proxyChatCompletions",
+		Tags:        []string{"Chat"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Description: "Payload OpenAI chat", Required: true, Value: map[string]interface{}{}},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Respuesta del modelo", Value: docs.GenericObject()},
+			http.StatusUnauthorized: {Description: "Token o API key inv?lidos", Value: docs.ErrorSchema()},
+			http.StatusBadGateway:   {Description: "Error al contactar Bifrost", Value: docs.ErrorSchema()},
+		},
+	})
+
 	s.registerRoute(http.MethodPost, "/api/v1/auth/register", handlers.RegisterHandler(queries, tokenSvc), &docs.Route{
 		Summary:     "Registrar usuario",
 		Description: "Crea un nuevo usuario dentro de GratiaMesh.",
@@ -324,35 +324,35 @@ func (s *Server) setupRoutes() {
 		RequestBody: &docs.RequestBody{Description: "Credenciales y datos opcionales", Required: true, Value: &handlers.AuthRequest{}},
 		Responses: map[int]docs.Response{
 			http.StatusOK:         {Description: "Usuario registrado", Value: &handlers.AuthResponse{}},
-			http.StatusBadRequest: {Description: "Solicitud inválida", Value: docs.ErrorSchema()},
+			http.StatusBadRequest: {Description: "Solicitud inv?lida", Value: docs.ErrorSchema()},
 			http.StatusConflict:   {Description: "Usuario existente", Value: docs.ErrorSchema()},
 		},
 	})
 
 	s.registerRoute(http.MethodPost, "/api/v1/auth/login", handlers.LoginHandler(queries, tokenSvc), &docs.Route{
 		Summary:     "Login",
-		Description: "Autenticación de usuario y emisión de tokens.",
+		Description: "Autenticaci?n de usuario y emisi?n de tokens.",
 		OperationID: "loginUser",
 		Tags:        []string{"Auth"},
 		RequestBody: &docs.RequestBody{Description: "Credenciales de acceso", Required: true, Value: &handlers.AuthRequest{}},
 		Responses: map[int]docs.Response{
-			http.StatusOK:           {Description: "Sesión iniciada", Value: &handlers.AuthResponse{}},
-			http.StatusUnauthorized: {Description: "Credenciales inválidas", Value: docs.ErrorSchema()},
+			http.StatusOK:           {Description: "Sesi?n iniciada", Value: &handlers.AuthResponse{}},
+			http.StatusUnauthorized: {Description: "Credenciales inv?lidas", Value: docs.ErrorSchema()},
 		},
 	})
 
 	s.registerRoute(http.MethodPost, "/api/v1/auth/logout", http.HandlerFunc(handlers.LogoutHandler), &docs.Route{
 		Summary:     "Logout",
-		Description: "Revoca la cookie de autenticación actual.",
+		Description: "Revoca la cookie de autenticaci?n actual.",
 		OperationID: "logoutUser",
 		Tags:        []string{"Auth"},
 		Responses: map[int]docs.Response{
-			http.StatusOK: {Description: "Sesión cerrada", Value: docs.GenericObject()},
+			http.StatusOK: {Description: "Sesi?n cerrada", Value: docs.GenericObject()},
 		},
 	})
 
 	withAuth := func(h http.Handler) http.Handler {
-		return tokenSvc.Middleware(h)
+		return tokenSvc.Middleware(queries)(h)
 	}
 
 	s.registerRoute(http.MethodGet, "/api/v1/auth/me", withAuth(handlers.MeHandler(queries)), &docs.Route{
@@ -363,7 +363,7 @@ func (s *Server) setupRoutes() {
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Datos del usuario", Value: docs.GenericObject()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -376,22 +376,22 @@ func (s *Server) setupRoutes() {
 		Tags:        []string{"Agents"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{
-			http.StatusOK:           {Description: "Colección de agentes", Value: docs.GenericArray()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusOK:           {Description: "Colecci?n de agentes", Value: docs.GenericArray()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
 	s.registerRoute(http.MethodPost, "/api/v1/agents/{id}/run", withAuth(http.HandlerFunc(handlers.RunAgent)), &docs.Route{
 		Summary:     "Ejecutar agente",
-		Description: "Ejecuta un turno del agente con memoria, tools y posible delegación a sub-agentes.",
+		Description: "Ejecuta un turno del agente con memoria, tools y posible delegaci?n a sub-agentes.",
 		OperationID: "runAgent",
 		Tags:        []string{"Agents"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Parameters:  openapi3.Parameters{agentIDParam},
-		RequestBody: &docs.RequestBody{Description: "Mensaje del usuario y sesión", Required: true, Value: docs.GenericObject()},
+		RequestBody: &docs.RequestBody{Description: "Mensaje del usuario y sesi?n", Required: true, Value: docs.GenericObject()},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Respuesta del agente", Value: docs.GenericObject()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -401,17 +401,17 @@ func (s *Server) setupRoutes() {
 		OperationID: "createAgent",
 		Tags:        []string{"Agents"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
-		RequestBody: &docs.RequestBody{Description: "Definición del agente", Required: true, Value: &handlers.CreateAgentRequest{}},
+		RequestBody: &docs.RequestBody{Description: "Definici?n del agente", Required: true, Value: &handlers.CreateAgentRequest{}},
 		Responses: map[int]docs.Response{
 			http.StatusCreated:      {Description: "Agente creado", Value: docs.GenericObject()},
-			http.StatusBadRequest:   {Description: "Solicitud inválida", Value: docs.ErrorSchema()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusBadRequest:   {Description: "Solicitud inv?lida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
 	s.registerRoute(http.MethodGet, "/api/v1/agents/{id}", withAuth(http.HandlerFunc(handlers.GetAgent)), &docs.Route{
 		Summary:     "Obtener agente",
-		Description: "Devuelve el detalle de un agente específico.",
+		Description: "Devuelve el detalle de un agente espec?fico.",
 		OperationID: "getAgent",
 		Tags:        []string{"Agents"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
@@ -419,13 +419,13 @@ func (s *Server) setupRoutes() {
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Detalle del agente", Value: docs.GenericObject()},
 			http.StatusNotFound:     {Description: "Agente inexistente", Value: docs.ErrorSchema()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
 	s.registerRoute(http.MethodPut, "/api/v1/agents/{id}", withAuth(http.HandlerFunc(handlers.UpdateAgent)), &docs.Route{
 		Summary:     "Actualizar agente",
-		Description: "Modifica la configuración de un agente existente.",
+		Description: "Modifica la configuraci?n de un agente existente.",
 		OperationID: "updateAgent",
 		Tags:        []string{"Agents"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
@@ -433,10 +433,14 @@ func (s *Server) setupRoutes() {
 		RequestBody: &docs.RequestBody{Description: "Payload completo del agente", Required: true, Value: &handlers.UpdateAgentRequest{}},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Agente actualizado", Value: docs.GenericObject()},
-			http.StatusBadRequest:   {Description: "Solicitud inválida", Value: docs.ErrorSchema()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusBadRequest:   {Description: "Solicitud inv?lida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/agents/{id}/avatar", http.HandlerFunc(handlers.GetAgentAvatar), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/agents/{id}/avatar", withAuth(http.HandlerFunc(handlers.PostAgentAvatar)), nil)
+	s.registerRoute(http.MethodDelete, "/api/v1/agents/{id}/avatar", withAuth(http.HandlerFunc(handlers.DeleteAgentAvatar)), nil)
 
 	s.registerRoute(http.MethodDelete, "/api/v1/agents/{id}", withAuth(http.HandlerFunc(handlers.DeleteAgent)), &docs.Route{
 		Summary:     "Eliminar agente",
@@ -447,7 +451,7 @@ func (s *Server) setupRoutes() {
 		Parameters:  openapi3.Parameters{agentIDParam},
 		Responses: map[int]docs.Response{
 			http.StatusNoContent:    {Description: "Agente eliminado"},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -459,8 +463,8 @@ func (s *Server) setupRoutes() {
 		Tags:        []string{"LLMs"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{
-			http.StatusOK:           {Description: "Colección de LLMs", Value: docs.GenericArray()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusOK:           {Description: "Colecci?n de LLMs", Value: docs.GenericArray()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -474,9 +478,11 @@ func (s *Server) setupRoutes() {
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Detalle del LLM", Value: docs.GenericObject()},
 			http.StatusNotFound:     {Description: "LLM inexistente", Value: docs.ErrorSchema()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/llm/{id}/usage", withAuth(http.HandlerFunc(handlers.LLMUsage)), nil)
 
 	s.registerRoute(http.MethodPost, "/api/v1/llm", withAuth(http.HandlerFunc(handlers.CreateLLM)), &docs.Route{
 		Summary:     "Crear LLM",
@@ -487,8 +493,8 @@ func (s *Server) setupRoutes() {
 		RequestBody: &docs.RequestBody{Description: "Datos del LLM", Required: true, Value: &handlers.LLMRequest{}},
 		Responses: map[int]docs.Response{
 			http.StatusCreated:      {Description: "LLM creado", Value: docs.GenericObject()},
-			http.StatusBadRequest:   {Description: "Solicitud inválida", Value: docs.ErrorSchema()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusBadRequest:   {Description: "Solicitud inv?lida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -502,8 +508,8 @@ func (s *Server) setupRoutes() {
 		RequestBody: &docs.RequestBody{Description: "Datos a actualizar", Required: true, Value: &handlers.LLMRequest{}},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "LLM actualizado", Value: docs.GenericObject()},
-			http.StatusBadRequest:   {Description: "Solicitud inválida", Value: docs.ErrorSchema()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusBadRequest:   {Description: "Solicitud inv?lida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -517,7 +523,7 @@ func (s *Server) setupRoutes() {
 		Responses: map[int]docs.Response{
 			http.StatusNoContent:    {Description: "LLM eliminado"},
 			http.StatusConflict:     {Description: "En uso por agentes", Value: docs.ErrorSchema()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -531,23 +537,23 @@ func (s *Server) setupRoutes() {
 		RequestBody: &docs.RequestBody{Description: "{enabled: bool}", Required: true, Value: map[string]bool{}},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Estado actualizado", Value: docs.GenericObject()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
 	s.registerRoute(http.MethodGet, "/api/v1/version", http.HandlerFunc(handlers.Version), &docs.Route{
-		Summary:     "Versión del servicio",
-		Description: "Devuelve la versión semántica del componente.",
+		Summary:     "Versi?n del servicio",
+		Description: "Devuelve la versi?n sem?ntica del componente.",
 		OperationID: "getVersion",
 		Tags:        []string{"System"},
 		Responses: map[int]docs.Response{
-			http.StatusOK: {Description: "Versión actual", Value: docs.GenericObject()},
+			http.StatusOK: {Description: "Versi?n actual", Value: docs.GenericObject()},
 		},
 	})
 
 	s.registerRoute(http.MethodGet, "/api/v1/branding", http.HandlerFunc(handlers.GetBrandingPublic), &docs.Route{
-		Summary:     "Branding público",
-		Description: "Nombre de aplicación y URL de avatar para login y shell (sin autenticación).",
+		Summary:     "Branding p?blico",
+		Description: "Nombre de aplicaci?n y URL de avatar para login y shell (sin autenticaci?n).",
 		OperationID: "getBrandingPublic",
 		Tags:        []string{"Branding"},
 		Responses: map[int]docs.Response{
@@ -557,30 +563,30 @@ func (s *Server) setupRoutes() {
 
 	s.registerRoute(http.MethodGet, "/api/v1/branding/avatar", http.HandlerFunc(handlers.GetBrandingAvatar), &docs.Route{
 		Summary:     "Avatar de sistema",
-		Description: "Imagen de marca (PNG/JPEG/GIF/WebP) sin autenticación.",
+		Description: "Imagen de marca (PNG/JPEG/GIF/WebP) sin autenticaci?n.",
 		OperationID: "getBrandingAvatar",
 		Tags:        []string{"Branding"},
 		Responses: map[int]docs.Response{
-			http.StatusOK:        {Description: "Bytes de imagen"},
-			http.StatusNotFound:  {Description: "Sin avatar", Value: docs.ErrorSchema()},
+			http.StatusOK:       {Description: "Bytes de imagen"},
+			http.StatusNotFound: {Description: "Sin avatar", Value: docs.ErrorSchema()},
 		},
 	})
 
 	s.registerRoute(http.MethodGet, "/api/v1/app-settings", withAuth(http.HandlerFunc(handlers.GetAppSettings)), &docs.Route{
-		Summary:     "Configuración de aplicación",
+		Summary:     "Configuraci?n de aplicaci?n",
 		Description: "Ajustes globales (solo admin).",
 		OperationID: "getAppSettings",
 		Tags:        []string{"Settings"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Settings", Value: docs.GenericObject()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 			http.StatusForbidden:    {Description: "Requiere admin", Value: docs.ErrorSchema()},
 		},
 	})
 
 	s.registerRoute(http.MethodPatch, "/api/v1/app-settings", withAuth(http.HandlerFunc(handlers.PatchAppSettings)), &docs.Route{
-		Summary:     "Actualizar configuración",
+		Summary:     "Actualizar configuraci?n",
 		Description: "Parcial: nombre, log level, concurrencia, chunks, rate limit (solo admin).",
 		OperationID: "patchAppSettings",
 		Tags:        []string{"Settings"},
@@ -588,20 +594,20 @@ func (s *Server) setupRoutes() {
 		RequestBody: &docs.RequestBody{Description: "Campos a actualizar", Required: true, Value: docs.GenericObject()},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Settings actualizados", Value: docs.GenericObject()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 			http.StatusForbidden:    {Description: "Requiere admin", Value: docs.ErrorSchema()},
 		},
 	})
 
 	s.registerRoute(http.MethodPost, "/api/v1/app-settings/branding/avatar", withAuth(http.HandlerFunc(handlers.PostBrandingAvatar)), &docs.Route{
 		Summary:     "Subir avatar de sistema",
-		Description: "PNG/JPEG/GIF/WebP, máx. 2 MB (solo admin).",
+		Description: "PNG/JPEG/GIF/WebP, m?x. 2 MB (solo admin).",
 		OperationID: "postBrandingAvatar",
 		Tags:        []string{"Settings"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Settings con avatar", Value: docs.GenericObject()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 			http.StatusForbidden:    {Description: "Requiere admin", Value: docs.ErrorSchema()},
 		},
 	})
@@ -613,35 +619,41 @@ func (s *Server) setupRoutes() {
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Avatar eliminado", Value: docs.GenericObject()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 			http.StatusForbidden:    {Description: "Requiere admin", Value: docs.ErrorSchema()},
 		},
 	})
 
 	s.registerRoute(http.MethodGet, "/api/v1/ready", http.HandlerFunc(handlers.Ready), &docs.Route{
 		Summary:     "Readiness check",
-		Description: "Indica si el servicio está listo para recibir tráfico.",
+		Description: "Indica si el servicio est? listo para recibir tr?fico.",
 		OperationID: "getReady",
 		Tags:        []string{"System"},
 		Responses: map[int]docs.Response{
-			http.StatusOK:                {Description: "Listo", Value: docs.GenericObject()},
+			http.StatusOK:                 {Description: "Listo", Value: docs.GenericObject()},
 			http.StatusServiceUnavailable: {Description: "No listo", Value: docs.ErrorSchema()},
 		},
 	})
 
 	s.registerRoute(http.MethodGet, "/api/v1/dashboard/stats", withAuth(http.HandlerFunc(handlers.DashboardStats)), &docs.Route{
 		Summary:     "KPIs del dashboard",
-		Description: "Estadísticas agregadas de la plataforma.",
+		Description: "Estad?sticas agregadas de la plataforma.",
 		OperationID: "getDashboardStats",
 		Tags:        []string{"Dashboard"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{
-			http.StatusOK:           {Description: "Estadísticas", Value: docs.GenericObject()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusOK:           {Description: "Estad?sticas", Value: docs.GenericObject()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
+	s.registerRoute(http.MethodGet, "/api/v1/dashboard/activity", withAuth(http.HandlerFunc(handlers.DashboardActivity)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/dashboard/health", withAuth(http.HandlerFunc(handlers.DashboardHealth)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/footer/status", withAuth(http.HandlerFunc(handlers.FooterStatus)), nil)
 
-	sessionIDParam := docs.PathParam("id", "Identificador de la sesión")
+	s.registerRoute(http.MethodGet, "/api/v1/metrics/chat", withAuth(http.HandlerFunc(handlers.ChatMetrics)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/metrics/overview", withAuth(http.HandlerFunc(handlers.MetricsOverview)), nil)
+
+	sessionIDParam := docs.PathParam("id", "Identificador de la sesi?n")
 	s.registerRoute(http.MethodGet, "/api/v1/chat/sessions", withAuth(http.HandlerFunc(handlers.ListChatSessions)), &docs.Route{
 		Summary:     "Listar sesiones de chat",
 		Description: "Devuelve las sesiones de chat del usuario autenticado.",
@@ -649,105 +661,120 @@ func (s *Server) setupRoutes() {
 		Tags:        []string{"Chat"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{
-			http.StatusOK:           {Description: "Colección de sesiones", Value: docs.GenericArray()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusOK:           {Description: "Colecci?n de sesiones", Value: docs.GenericArray()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
 	s.registerRoute(http.MethodGet, "/api/v1/chat/sessions/{id}", withAuth(http.HandlerFunc(handlers.GetChatSession)), &docs.Route{
-		Summary:     "Obtener sesión",
-		Description: "Devuelve el detalle de una sesión de chat.",
+		Summary:     "Obtener sesi?n",
+		Description: "Devuelve el detalle de una sesi?n de chat.",
 		OperationID: "getChatSession",
 		Tags:        []string{"Chat"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Parameters:  openapi3.Parameters{sessionIDParam},
 		Responses: map[int]docs.Response{
-			http.StatusOK:           {Description: "Detalle de sesión", Value: docs.GenericObject()},
-			http.StatusNotFound:     {Description: "Sesión inexistente", Value: docs.ErrorSchema()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusOK:           {Description: "Detalle de sesi?n", Value: docs.GenericObject()},
+			http.StatusNotFound:     {Description: "Sesi?n inexistente", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
 	s.registerRoute(http.MethodDelete, "/api/v1/chat/sessions/{id}", withAuth(http.HandlerFunc(handlers.DeleteChatSession)), &docs.Route{
-		Summary:     "Eliminar sesión",
-		Description: "Elimina una sesión de chat y sus mensajes.",
+		Summary:     "Eliminar sesi?n",
+		Description: "Elimina una sesi?n de chat y sus mensajes.",
 		OperationID: "deleteChatSession",
 		Tags:        []string{"Chat"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Parameters:  openapi3.Parameters{sessionIDParam},
 		Responses: map[int]docs.Response{
-			http.StatusNoContent:    {Description: "Sesión eliminada"},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusNoContent:    {Description: "Sesi?n eliminada"},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
 	s.registerRoute(http.MethodPatch, "/api/v1/chat/sessions/{id}", withAuth(http.HandlerFunc(handlers.PatchChatSession)), &docs.Route{
-		Summary:     "Actualizar sesión",
-		Description: "Modifica el título de una sesión de chat.",
+		Summary:     "Actualizar sesi?n",
+		Description: "Modifica el t?tulo de una sesi?n de chat.",
 		OperationID: "patchChatSession",
 		Tags:        []string{"Chat"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Parameters:  openapi3.Parameters{sessionIDParam},
 		Responses: map[int]docs.Response{
-			http.StatusNoContent:    {Description: "Sesión actualizada"},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusNoContent:    {Description: "Sesi?n actualizada"},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
 	s.registerRoute(http.MethodGet, "/api/v1/chat/sessions/{id}/messages", withAuth(http.HandlerFunc(handlers.ListChatMessages)), &docs.Route{
 		Summary:     "Listar mensajes",
-		Description: "Devuelve los mensajes de una sesión de chat.",
+		Description: "Devuelve los mensajes de una sesi?n de chat.",
 		OperationID: "listChatMessages",
 		Tags:        []string{"Chat"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Parameters:  openapi3.Parameters{sessionIDParam},
 		Responses: map[int]docs.Response{
-			http.StatusOK:           {Description: "Colección de mensajes", Value: docs.GenericArray()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusOK:           {Description: "Colecci?n de mensajes", Value: docs.GenericArray()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
+	s.registerRoute(http.MethodPost, "/api/v1/chat/sessions/{id}/attachments", withAuth(http.HandlerFunc(handlers.UploadChatAttachment)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/chat/attachments/{id}", withAuth(http.HandlerFunc(handlers.GetChatAttachment)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/chat/sessions/{id}/run", withAuth(http.HandlerFunc(handlers.RunChatSession)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/chat/sessions/{id}/messages", withAuth(http.HandlerFunc(handlers.PostChatMessage)), &docs.Route{
 		Summary:     "Enviar mensaje",
-		Description: "Añade un mensaje del usuario a la sesión.",
+		Description: "A?ade un mensaje del usuario a la sesi?n.",
 		OperationID: "postChatMessage",
 		Tags:        []string{"Chat"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Parameters:  openapi3.Parameters{sessionIDParam},
 		Responses: map[int]docs.Response{
 			http.StatusCreated:      {Description: "Mensaje creado", Value: docs.GenericObject()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
 	s.registerRoute(http.MethodPost, "/api/v1/chat/sessions", withAuth(http.HandlerFunc(handlers.CreateChatSession)), &docs.Route{
-		Summary:     "Crear sesión de chat",
-		Description: "Inicia una nueva conversación con un agente.",
+		Summary:     "Crear sesi?n de chat",
+		Description: "Inicia una nueva conversaci?n con un agente.",
 		OperationID: "createChatSession",
 		Tags:        []string{"Chat"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
-		RequestBody: &docs.RequestBody{Description: "Agente y título opcional", Required: true, Value: docs.GenericObject()},
+		RequestBody: &docs.RequestBody{Description: "Agente y t?tulo opcional", Required: true, Value: docs.GenericObject()},
 		Responses: map[int]docs.Response{
-			http.StatusCreated:      {Description: "Sesión creada", Value: docs.GenericObject()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusCreated:      {Description: "Sesi?n creada", Value: docs.GenericObject()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
 	s.registerRoute(http.MethodGet, "/api/v1/chat/sessions/{id}", withAuth(http.HandlerFunc(handlers.GetChatSession)), &docs.Route{
-		Summary:     "Obtener sesión",
-		Description: "Devuelve el detalle de una sesión de chat.",
+		Summary:     "Obtener sesi?n",
+		Description: "Devuelve el detalle de una sesi?n de chat.",
 		OperationID: "getChatSession",
 		Tags:        []string{"Chat"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Parameters:  openapi3.Parameters{sessionIDParam},
 		Responses: map[int]docs.Response{
-			http.StatusOK:           {Description: "Detalle de sesión", Value: docs.GenericObject()},
-			http.StatusNotFound:     {Description: "Sesión inexistente", Value: docs.ErrorSchema()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusOK:           {Description: "Detalle de sesi?n", Value: docs.GenericObject()},
+			http.StatusNotFound:     {Description: "Sesi?n inexistente", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
 	userIDParam := docs.PathParam("id", "Identificador del usuario")
+	s.registerRoute(http.MethodPost, "/api/v1/users", withAuth(http.HandlerFunc(handlers.CreateUser)), &docs.Route{
+		Summary:     "Crear usuario",
+		Description: "Crea un usuario y su API key por defecto (solo admin).",
+		OperationID: "createUser",
+		Tags:        []string{"Users"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusCreated:      {Description: "Usuario creado", Value: docs.GenericObject()},
+			http.StatusForbidden:    {Description: "Requiere admin", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
+		},
+	})
 	s.registerRoute(http.MethodGet, "/api/v1/users", withAuth(http.HandlerFunc(handlers.ListUsers)), &docs.Route{
 		Summary:     "Listar usuarios",
 		Description: "Devuelve la lista de usuarios registrados.",
@@ -755,8 +782,24 @@ func (s *Server) setupRoutes() {
 		Tags:        []string{"Users"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{
-			http.StatusOK:           {Description: "Colección de usuarios", Value: docs.GenericArray()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusOK:           {Description: "Colecci?n de usuarios", Value: docs.GenericArray()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
+		},
+	})
+
+	// Ruta espec?fica antes de /users/{id} (chi: rutas m?s largas primero).
+	s.registerRoute(http.MethodPost, "/api/v1/users/{id}/api-key/regenerate", withAuth(http.HandlerFunc(handlers.RegenerateUserAPIKey)), &docs.Route{
+		Summary:     "Regenerar API key de usuario",
+		Description: "Invalida las claves activas del usuario y devuelve una nueva (solo admin, visible una vez).",
+		OperationID: "regenerateUserAPIKey",
+		Tags:        []string{"Users"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{userIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Nueva API key", Value: docs.GenericObject()},
+			http.StatusForbidden:    {Description: "Requiere admin", Value: docs.ErrorSchema()},
+			http.StatusNotFound:     {Description: "Usuario inexistente", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -770,7 +813,7 @@ func (s *Server) setupRoutes() {
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Detalle de usuario", Value: docs.GenericObject()},
 			http.StatusNotFound:     {Description: "Usuario inexistente", Value: docs.ErrorSchema()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -784,8 +827,8 @@ func (s *Server) setupRoutes() {
 		RequestBody: &docs.RequestBody{Description: "Datos a actualizar", Required: true, Value: docs.GenericObject()},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Usuario actualizado", Value: docs.GenericObject()},
-			http.StatusBadRequest:   {Description: "Solicitud inválida", Value: docs.ErrorSchema()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusBadRequest:   {Description: "Solicitud inv?lida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -798,7 +841,7 @@ func (s *Server) setupRoutes() {
 		Parameters:  openapi3.Parameters{userIDParam},
 		Responses: map[int]docs.Response{
 			http.StatusNoContent:    {Description: "Usuario eliminado"},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -811,9 +854,16 @@ func (s *Server) setupRoutes() {
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{
 			http.StatusCreated:      {Description: "Knowledge procesado", Value: docs.GenericObject()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/documents/upload", withAuth(http.HandlerFunc(handlers.UploadKnowledgeDocument)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/documents", withAuth(http.HandlerFunc(handlers.ListKnowledgeDocuments)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/documents/{docId}/file", withAuth(http.HandlerFunc(handlers.DownloadKnowledgeDocument)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/documents/{docId}/preview", withAuth(http.HandlerFunc(handlers.PreviewKnowledgeDocument)), nil)
+	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/{id}/documents/{docId}", withAuth(http.HandlerFunc(handlers.DeleteKnowledgeDocument)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-s3", withAuth(http.HandlerFunc(handlers.SyncKnowledgeS3)), nil)
 
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/reindex", withAuth(http.HandlerFunc(handlers.ReindexKnowledge)), &docs.Route{
 		Summary:     "Reindexar knowledge",
@@ -824,7 +874,20 @@ func (s *Server) setupRoutes() {
 		Parameters:  openapi3.Parameters{knowledgeIDParam},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Reindexado completado", Value: docs.GenericObject()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/search", withAuth(http.HandlerFunc(handlers.SearchKnowledge)), &docs.Route{
+		Summary:     "Buscar en knowledge",
+		Description: "B?squeda h?brida (pgvector + trigram) sobre chunks del knowledge.",
+		OperationID: "searchKnowledge",
+		Tags:        []string{"Knowledge"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{knowledgeIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Resultados", Value: docs.GenericObject()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -835,8 +898,8 @@ func (s *Server) setupRoutes() {
 		Tags:        []string{"Knowledge"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{
-			http.StatusOK:           {Description: "Colección de knowledge", Value: docs.GenericArray()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusOK:           {Description: "Colecci?n de knowledge", Value: docs.GenericArray()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -849,7 +912,7 @@ func (s *Server) setupRoutes() {
 		RequestBody: &docs.RequestBody{Description: "Datos del knowledge", Required: true, Value: docs.GenericObject()},
 		Responses: map[int]docs.Response{
 			http.StatusCreated:      {Description: "Knowledge creado", Value: docs.GenericObject()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -863,7 +926,7 @@ func (s *Server) setupRoutes() {
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Detalle de knowledge", Value: docs.GenericObject()},
 			http.StatusNotFound:     {Description: "Knowledge inexistente", Value: docs.ErrorSchema()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -877,7 +940,7 @@ func (s *Server) setupRoutes() {
 		RequestBody: &docs.RequestBody{Description: "Datos a actualizar", Required: true, Value: docs.GenericObject()},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Knowledge actualizado", Value: docs.GenericObject()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -890,7 +953,7 @@ func (s *Server) setupRoutes() {
 		Parameters:  openapi3.Parameters{knowledgeIDParam},
 		Responses: map[int]docs.Response{
 			http.StatusNoContent:    {Description: "Knowledge eliminado"},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -902,8 +965,8 @@ func (s *Server) setupRoutes() {
 		Tags:        []string{"Datasources"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{
-			http.StatusOK:           {Description: "Colección de datasources", Value: docs.GenericArray()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusOK:           {Description: "Colecci?n de datasources", Value: docs.GenericArray()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -916,7 +979,7 @@ func (s *Server) setupRoutes() {
 		RequestBody: &docs.RequestBody{Description: "Datos del datasource", Required: true, Value: docs.GenericObject()},
 		Responses: map[int]docs.Response{
 			http.StatusCreated:      {Description: "Datasource creado", Value: docs.GenericObject()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -930,7 +993,7 @@ func (s *Server) setupRoutes() {
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Detalle de datasource", Value: docs.GenericObject()},
 			http.StatusNotFound:     {Description: "Datasource inexistente", Value: docs.ErrorSchema()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -944,7 +1007,7 @@ func (s *Server) setupRoutes() {
 		RequestBody: &docs.RequestBody{Description: "Datos a actualizar", Required: true, Value: docs.GenericObject()},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Datasource actualizado", Value: docs.GenericObject()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -957,17 +1020,244 @@ func (s *Server) setupRoutes() {
 		Parameters:  openapi3.Parameters{datasourceIDParam},
 		Responses: map[int]docs.Response{
 			http.StatusNoContent:    {Description: "Datasource eliminado"},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/datasources/{id}/probe", withAuth(http.HandlerFunc(handlers.ProbeDatasource)), &docs.Route{
+		Summary:     "Probar datasource",
+		Description: "Verifica conectividad del datasource.",
+		OperationID: "probeDatasource",
+		Tags:        []string{"Datasources"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{datasourceIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Resultado del probe", Value: docs.GenericObject()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
+		},
+	})
+
+	retrieverIDParam := docs.PathParam("id", "Identificador del data retriever")
+	s.registerRoute(http.MethodGet, "/api/v1/data-retrievers", withAuth(http.HandlerFunc(handlers.ListDataRetrievers)), &docs.Route{
+		Summary:     "Listar data retrievers",
+		Description: "Devuelve la lista de configuraciones de ingesta de datos.",
+		OperationID: "listDataRetrievers",
+		Tags:        []string{"Data Retrievers"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Colecci?n de data retrievers", Value: docs.GenericArray()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
+		},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/data-retrievers", withAuth(http.HandlerFunc(handlers.CreateDataRetriever)), &docs.Route{
+		Summary:     "Crear data retriever",
+		Description: "Crea una nueva configuraci?n de ingesta vinculada a un datasource y knowledge.",
+		OperationID: "createDataRetriever",
+		Tags:        []string{"Data Retrievers"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Description: "Configuraci?n del retriever", Required: true, Value: &handlers.DataRetrieverRequest{}},
+		Responses: map[int]docs.Response{
+			http.StatusCreated:      {Description: "Retriever creado", Value: docs.GenericObject()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/data-retrievers/{id}", withAuth(http.HandlerFunc(handlers.GetDataRetriever)), &docs.Route{
+		Summary:     "Obtener data retriever",
+		Description: "Devuelve el detalle de un data retriever.",
+		OperationID: "getDataRetriever",
+		Tags:        []string{"Data Retrievers"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{retrieverIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Detalle del retriever", Value: docs.GenericObject()},
+			http.StatusNotFound:     {Description: "Retriever inexistente", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
+		},
+	})
+	s.registerRoute(http.MethodPut, "/api/v1/data-retrievers/{id}", withAuth(http.HandlerFunc(handlers.UpdateDataRetriever)), &docs.Route{
+		Summary:     "Actualizar data retriever",
+		Description: "Modifica una configuraci?n de ingesta existente.",
+		OperationID: "updateDataRetriever",
+		Tags:        []string{"Data Retrievers"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{retrieverIDParam},
+		RequestBody: &docs.RequestBody{Description: "Datos a actualizar", Required: true, Value: &handlers.DataRetrieverRequest{}},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Retriever actualizado", Value: docs.GenericObject()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
+		},
+	})
+	s.registerRoute(http.MethodDelete, "/api/v1/data-retrievers/{id}", withAuth(http.HandlerFunc(handlers.DeleteDataRetriever)), &docs.Route{
+		Summary:     "Eliminar data retriever",
+		Description: "Elimina una configuraci?n de ingesta.",
+		OperationID: "deleteDataRetriever",
+		Tags:        []string{"Data Retrievers"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{retrieverIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusNoContent:    {Description: "Retriever eliminado"},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
+		},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/data-retrievers/{id}/sync", withAuth(http.HandlerFunc(handlers.SyncDataRetriever)), &docs.Route{
+		Summary:     "Sincronizar data retriever",
+		Description: "Encola un trabajo de ingesta para el retriever especificado.",
+		OperationID: "syncDataRetriever",
+		Tags:        []string{"Data Retrievers"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{retrieverIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Sincronizaci?n encolada", Value: docs.GenericObject()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
+		},
+	})
+
+	toolIDParam := docs.PathParam("id", "Identificador del tool")
+	s.registerRoute(http.MethodGet, "/api/v1/tools", withAuth(http.HandlerFunc(handlers.ListTools)), &docs.Route{
+		Summary:     "Listar tools",
+		Description: "Devuelve la lista de herramientas disponibles para los agentes.",
+		OperationID: "listTools",
+		Tags:        []string{"Tools"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Colecci?n de tools", Value: docs.GenericArray()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
+		},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/tools", withAuth(http.HandlerFunc(handlers.CreateTool)), &docs.Route{
+		Summary:     "Crear tool",
+		Description: "Registra una nueva herramienta (ej. funci?n, API externa).",
+		OperationID: "createTool",
+		Tags:        []string{"Tools"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Description: "Definici?n de la tool", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusCreated:      {Description: "Tool creada", Value: docs.GenericObject()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/tools/{id}", withAuth(http.HandlerFunc(handlers.GetTool)), &docs.Route{
+		Summary:     "Obtener tool",
+		Description: "Devuelve el detalle de una herramienta.",
+		OperationID: "getTool",
+		Tags:        []string{"Tools"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{toolIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Detalle de la tool", Value: docs.GenericObject()},
+			http.StatusNotFound:     {Description: "Tool inexistente", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
+		},
+	})
+	s.registerRoute(http.MethodPut, "/api/v1/tools/{id}", withAuth(http.HandlerFunc(handlers.UpdateTool)), &docs.Route{
+		Summary:     "Actualizar tool",
+		Description: "Modifica la configuraci?n de una herramienta existente.",
+		OperationID: "updateTool",
+		Tags:        []string{"Tools"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{toolIDParam},
+		RequestBody: &docs.RequestBody{Description: "Datos a actualizar", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Tool actualizada", Value: docs.GenericObject()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
+		},
+	})
+	s.registerRoute(http.MethodDelete, "/api/v1/tools/{id}", withAuth(http.HandlerFunc(handlers.DeleteTool)), &docs.Route{
+		Summary:     "Eliminar tool",
+		Description: "Elimina una herramienta.",
+		OperationID: "deleteTool",
+		Tags:        []string{"Tools"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{toolIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusNoContent:    {Description: "Tool eliminada"},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
+		},
+	})
+	s.registerRoute(http.MethodPut, "/api/v1/agents/{id}/tools", withAuth(http.HandlerFunc(handlers.SetAgentTools)), &docs.Route{
+		Summary:     "Asignar tools a agente",
+		Description: "Establece la lista de herramientas que un agente puede utilizar.",
+		OperationID: "setAgentTools",
+		Tags:        []string{"Agents"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{agentIDParam},
+		RequestBody: &docs.RequestBody{Description: "Lista de IDs de tools", Required: true, Value: docs.GenericArray()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Tools asignadas", Value: docs.GenericObject()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
+		},
+	})
+
+	mcpIDParam := docs.PathParam("id", "Identificador del servidor MCP")
+	s.registerRoute(http.MethodGet, "/api/v1/mcp/servers", withAuth(http.HandlerFunc(handlers.ListMCPServers)), &docs.Route{
+		Summary:     "Listar servidores MCP",
+		Description: "Devuelve la lista de servidores Model Context Protocol configurados.",
+		OperationID: "listMCPServers",
+		Tags:        []string{"MCP"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Colecci?n de servidores MCP", Value: docs.GenericArray()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
+		},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/mcp/servers", withAuth(http.HandlerFunc(handlers.CreateMCPServer)), &docs.Route{
+		Summary:     "Crear servidor MCP",
+		Description: "Registra un nuevo servidor MCP para extender capacidades de los agentes.",
+		OperationID: "createMCPServer",
+		Tags:        []string{"MCP"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Description: "Configuraci?n del servidor MCP", Required: true, Value: &handlers.MCPServerRequest{}},
+		Responses: map[int]docs.Response{
+			http.StatusCreated:      {Description: "Servidor MCP creado", Value: docs.GenericObject()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/mcp/servers/{id}", withAuth(http.HandlerFunc(handlers.GetMCPServer)), &docs.Route{
+		Summary:     "Obtener servidor MCP",
+		Description: "Devuelve el detalle de un servidor MCP.",
+		OperationID: "getMCPServer",
+		Tags:        []string{"MCP"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{mcpIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Detalle del servidor MCP", Value: docs.GenericObject()},
+			http.StatusNotFound:     {Description: "Servidor MCP inexistente", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
+		},
+	})
+	s.registerRoute(http.MethodPut, "/api/v1/mcp/servers/{id}", withAuth(http.HandlerFunc(handlers.UpdateMCPServer)), &docs.Route{
+		Summary:     "Actualizar servidor MCP",
+		Description: "Modifica la configuraci?n de un servidor MCP existente.",
+		OperationID: "updateMCPServer",
+		Tags:        []string{"MCP"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{mcpIDParam},
+		RequestBody: &docs.RequestBody{Description: "Datos a actualizar", Required: true, Value: &handlers.MCPServerRequest{}},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Servidor MCP actualizado", Value: docs.GenericObject()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
+		},
+	})
+	s.registerRoute(http.MethodDelete, "/api/v1/mcp/servers/{id}", withAuth(http.HandlerFunc(handlers.DeleteMCPServer)), &docs.Route{
+		Summary:     "Eliminar servidor MCP",
+		Description: "Elimina un servidor MCP.",
+		OperationID: "deleteMCPServer",
+		Tags:        []string{"MCP"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{mcpIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusNoContent:    {Description: "Servidor MCP eliminado"},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
 	s.registerRoute(http.MethodGet, "/metrics", http.HandlerFunc(handlers.Metrics), &docs.Route{
 		Summary:     "Prometheus metrics",
-		Description: "Métricas básicas del servicio en formato Prometheus.",
+		Description: "M?tricas b?sicas del servicio en formato Prometheus.",
 		OperationID: "getMetrics",
 		Tags:        []string{"System"},
 		Responses: map[int]docs.Response{
-			http.StatusOK: {Description: "Métricas Prometheus", Value: docs.GenericObject()},
+			http.StatusOK: {Description: "M?tricas Prometheus", Value: docs.GenericObject()},
 		},
 	})
 
@@ -979,8 +1269,8 @@ func (s *Server) setupRoutes() {
 		Tags:        []string{"Admin"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{
-			http.StatusOK:           {Description: "Colección de jobs fallidos", Value: docs.GenericObject()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusOK:           {Description: "Colecci?n de jobs fallidos", Value: docs.GenericObject()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -994,7 +1284,7 @@ func (s *Server) setupRoutes() {
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Detalle del job", Value: docs.GenericObject()},
 			http.StatusNotFound:     {Description: "Job no encontrado", Value: docs.ErrorSchema()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -1007,7 +1297,7 @@ func (s *Server) setupRoutes() {
 		Parameters:  openapi3.Parameters{dlqIDParam},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Job marcado para reintento", Value: docs.GenericObject()},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -1020,7 +1310,7 @@ func (s *Server) setupRoutes() {
 		Parameters:  openapi3.Parameters{dlqIDParam},
 		Responses: map[int]docs.Response{
 			http.StatusNoContent:    {Description: "Job eliminado"},
-			http.StatusUnauthorized: {Description: "Sesión inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: {Description: "Sesi?n inv?lida", Value: docs.ErrorSchema()},
 		},
 	})
 }
@@ -1030,6 +1320,43 @@ func (s *Server) Router() *chi.Mux {
 }
 
 func (s *Server) Run() {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	if err := db.WaitForDatabase(ctx); err != nil {
+		cancel()
+		log.Fatalf("database: %v", err)
+	}
+	if err := db.RunMigrations(ctx); err != nil {
+		cancel()
+		log.Fatalf("database migrate: %v", err)
+	}
+	cancel()
+
+	if err := db.Connect(); err != nil {
+		log.Fatalf("database: %v", err)
+	}
+	defer db.Close()
+
+	ctx = context.Background()
+	var storageErr error
+	for attempt := 1; attempt <= 30; attempt++ {
+		storageErr = storage.InitFromEnv(ctx)
+		if storageErr == nil {
+			break
+		}
+		if attempt == 30 {
+			log.Fatalf("object storage: %v", storageErr)
+		}
+		log.Printf("object storage init retry %d/30: %v", attempt, storageErr)
+		time.Sleep(2 * time.Second)
+	}
+	queries := db.New(db.Pool)
+	if err := auth.EnsureAllUsersHaveAPIKeys(ctx, queries); err != nil {
+		log.Printf("api keys backfill: %v", err)
+	}
+	gateway := llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase())
+	_ = jobs.StartRunner(ctx, queries, gateway)
+	jobs.ScheduleReconcileEvery(ctx, queries, 5*time.Minute)
+
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"

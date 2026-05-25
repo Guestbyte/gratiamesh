@@ -1,4 +1,4 @@
-.PHONY: help check-go dev dev-down dev-observability compose-config test test-v test-db test-llmgateway test-race lint build docker-build docker-smoke go-version go-update go-mod-tidy vet migrate-up migrate-down migrate-status sqlc-generate postgres-clean run-binary docs ps trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-all verify-release
+.PHONY: help check-go dev dev-down dev-observability compose-config secrets-init test test-v test-db test-llmgateway test-race lint build docker-build docker-run-prod docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs ps trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-all verify-release
 .DEFAULT_GOAL := help
 
 # =============================================================================
@@ -13,6 +13,10 @@ BACK   := $(ROOT)/gratia-backend
 FRONT  := $(ROOT)/gratia-frontend
 BIN    := $(ROOT)/bin
 E2E_ARGS ?=
+
+# bifrost + tika están bajo profile "v2" en docker-compose.yml
+COMPOSE_FILE := $(ROOT)/docker-compose.yml
+COMPOSE      := docker compose -f $(COMPOSE_FILE) --profile v2
 
 # Trivy (Aqua Security): vuln/secret/misconfig — runs via Docker (no local install).
 # Override: make trivy-fs TRIVY_IMAGE=aquasec/trivy:0.61.0
@@ -58,6 +62,7 @@ help: check-go
 	@echo "Go binary : $(GO)"
 	@echo ""
 	@echo "Development:"
+	@echo "  make secrets-init      Create .secrets/*.txt from examples (required for compose)"
 	@echo "  make dev               Start full stack via Docker Compose"
 	@echo "  make dev-down          Stop all containers"
 	@echo "  make frontend-build    Build Astro static site"
@@ -74,19 +79,20 @@ help: check-go
 	@echo "  make test-v            Run ALL tests verbose"
 	@echo "  make test-db           Database tests (internal/db)"
 	@echo "  make test-llmgateway   LLM gateway tests (internal/llmgateway)"
+	@echo "  make test-storage-int  SeaweedFS S3 integration (requires S3_ENDPOINT)"
 	@echo "  make test-race         Tests with race detector"
 	@echo ""
 	@echo "Database:"
 	@echo "  make psql              Open psql shell"
-	@echo "  make migrate-up        Apply goose migrations"
-	@echo "  make migrate-down      Rollback last migration"
-	@echo "  make migrate-status    Show migration status"
 	@echo "  make sqlc-generate     Regenerate sqlc code"
 	@echo "  make postgres-clean    WIPE PostgreSQL data (DESTRUCTIVE)"
+	@echo "  (migrations run automatically on gratiamesh startup via goose)"
 	@echo ""
 	@echo "Build & Quality:"
 	@echo "  make build             Compile binary -> bin/gratia"
 	@echo "  make docker-build      Build Docker image gratiamesh:latest"
+	@echo "  make docker-run-prod   Run gratiamesh:latest on :8081 (needs stack DB up)"
+	@echo "  make docker-smoke      HTTP smoke checks on :8080 (dev or prod)"
 	@echo "  make lint              go vet + staticcheck"
 	@echo "  make vet               go vet only"
 	@echo ""
@@ -115,32 +121,75 @@ help: check-go
 # DEVELOPMENT
 # =============================================================================
 
-dev:
-	@echo "[dev] Starting GratiaMesh v2 from $(ROOT)..."
-	docker compose -f $(ROOT)/docker-compose.yml up -d --build
-	@$(MAKE) migrate-up-docker
+secrets-init:
+	@mkdir -p $(ROOT)/.secrets
+	@if [ ! -f $(ROOT)/.secrets/db_password.txt ]; then \
+		cp $(ROOT)/.secrets/db_password.txt.example $(ROOT)/.secrets/db_password.txt; \
+		echo "[secrets-init] Created .secrets/db_password.txt"; \
+	else \
+		echo "[secrets-init] .secrets/db_password.txt already exists"; \
+	fi
+	@if [ ! -f $(ROOT)/.secrets/bifrost_db_password.txt ]; then \
+		cp $(ROOT)/.secrets/bifrost_db_password.txt.example $(ROOT)/.secrets/bifrost_db_password.txt; \
+		echo "[secrets-init] Created .secrets/bifrost_db_password.txt"; \
+	else \
+		echo "[secrets-init] .secrets/bifrost_db_password.txt already exists"; \
+	fi
+
+dev: secrets-init
+	@echo "[dev] Starting GratiaMesh v2 from $(ROOT) (profile v2: bifrost + tika)..."
+	$(COMPOSE) up -d --build
+	@echo "[dev] Waiting for seaweedfs (master + S3)..."
+	@i=0; while [ $$i -lt 40 ]; do \
+		wget -qO- http://127.0.0.1:9333/cluster/status 2>/dev/null | grep -q IsLeader && nc -z 127.0.0.1 8333 2>/dev/null && break; \
+		sleep 3; i=$$((i+1)); \
+	done; \
+	if ! wget -qO- http://127.0.0.1:9333/cluster/status 2>/dev/null | grep -q IsLeader; then \
+		echo "[dev] FAIL: seaweedfs not ready (master :9333 / S3 :8333)"; \
+		$(COMPOSE) logs seaweedfs --tail 40; exit 1; \
+	fi
+	@echo "[dev] Waiting for bifrost..."
+	@i=0; while [ $$i -lt 40 ]; do \
+		curl -sf http://localhost:8082/v1/models >/dev/null 2>&1 && break; \
+		sleep 3; i=$$((i+1)); \
+	done; \
+	if ! curl -sf http://localhost:8082/v1/models >/dev/null 2>&1; then \
+		echo "[dev] FAIL: bifrost not healthy on :8082"; \
+		$(COMPOSE) logs bifrost --tail 40; exit 1; \
+	fi
+	@echo "[dev] Waiting for gratiamesh (air first build + migrations)..."
+	@i=0; while [ $$i -lt 60 ]; do \
+		curl -sf http://localhost:8080/health >/dev/null 2>&1 && break; \
+		sleep 3; i=$$((i+1)); \
+	done; \
+	if ! curl -sf http://localhost:8080/health >/dev/null 2>&1; then \
+		echo "[dev] FAIL: gratiamesh not healthy after 180s"; \
+		$(COMPOSE) logs gratiamesh --tail 40; exit 1; \
+	fi
+	@$(COMPOSE) up -d gratia-frontend
 	@echo "[dev] Stack running:"
 	@echo "  API (embed) : http://localhost:8080"
 	@echo "  UI (HMR)    : http://localhost:4321"
 	@echo "  Bifrost     : http://localhost:8082"
 	@echo "  Postgres    : localhost:5432"
 	@echo "  Tika        : http://localhost:9998"
+	@echo "  SeaweedFS   : http://localhost:8333 (S3 API)"
 
 dev-down:
 	@echo "[dev-down] Stopping stack..."
-	docker compose -f $(ROOT)/docker-compose.yml down
+	$(COMPOSE) down
 
 dev-observability:
 	@echo "[dev-observability] Starting with Jaeger..."
-	docker compose -f $(ROOT)/docker-compose.yml --profile observability up -d --build
+	docker compose -f $(COMPOSE_FILE) --profile v2 --profile observability up -d --build
 	@echo "[dev-observability] Jaeger UI: http://localhost:16686"
 
 ps:
-	@docker compose -f $(ROOT)/docker-compose.yml ps
+	@$(COMPOSE) ps
 
 compose-config:
-	@echo "[compose-config] Validating $(ROOT)/docker-compose.yml..."
-	docker compose -f $(ROOT)/docker-compose.yml config -q
+	@echo "[compose-config] Validating $(COMPOSE_FILE) (profile v2)..."
+	$(COMPOSE) config -q
 	@echo "[compose-config] Valid OK"
 
 # =============================================================================
@@ -151,6 +200,10 @@ test:
 	@echo "[test] Running all Go tests..."
 	cd $(BACK) \u0026\u0026 $(GO) test -count=1 ./...
 	@echo "[test] All tests passed"
+
+test-storage-int:
+	@echo "[test-storage-int] SeaweedFS integration (S3_ENDPOINT=http://127.0.0.1:8333)"
+	cd $(BACK) && $(GO) test -tags=integration -count=1 ./internal/storage/... -run TestS3Seaweed
 
 test-v:
 	@echo "[test-v] Running all tests verbose..."
@@ -176,37 +229,9 @@ psql:
 	@echo "[psql] Connecting to gratia database..."
 	PGPASSWORD=gratia psql -h localhost -U gratia -d gratia
 
-migrate-up:
-	@echo "[migrate-up] Applying migrations..."
-	@PGPASSWORD=gratia \
-		goose -dir $(BACK)/migrations \
-		postgres "postgres://gratia:gratia@localhost:5432/gratia?sslmode=disable\u0026search_path=gratia" \
-		up
-
-migrate-up-docker:
-	@echo "[migrate-up-docker] Ensuring 00002 schema (llms + agents.llm_id)..."
-	@docker compose -f $(ROOT)/docker-compose.yml exec -T gratia-db \
-		psql -U gratia -d gratia -v ON_ERROR_STOP=1 < $(BACK)/scripts/migrate-00002-idempotent.sql
-	@echo "[migrate-up-docker] OK"
-
-migrate-down:
-	@echo "[migrate-down] WARNING: Rolling back last migration may lose data!"
-	@read -p "Continue? [y/N] " confirm \u0026\u0026 [ "$${confirm}" = "y" ] || exit 1
-	@PGPASSWORD=gratia \
-		goose -dir $(BACK)/migrations \
-		postgres "postgres://gratia:gratia@localhost:5432/gratia?sslmode=disable\u0026search_path=gratia" \
-		down
-
-migrate-status:
-	@echo "[migrate-status] Checking migrations..."
-	@PGPASSWORD=gratia \
-		goose -dir $(BACK)/migrations \
-		postgres "postgres://gratia:gratia@localhost:5432/gratia?sslmode=disable\u0026search_path=gratia" \
-		status
-
 sqlc-generate:
 	@echo "[sqlc-generate] Regenerating sqlc code..."
-	cd $(BACK) \u0026\u0026 rm -rf internal/db/*.go \u0026\u0026 sqlc generate
+	cd $(BACK) \u0026\u0026 find internal/db -maxdepth 1 -name '*.sql.go' -delete \u0026\u0026 find internal/db -maxdepth 1 -name 'db.go' -delete \u0026\u0026 find internal/db -maxdepth 1 -name 'models.go' -delete \u0026\u0026 find internal/db -maxdepth 1 -name 'querier.go' -delete \u0026\u0026 sqlc generate
 	@echo "[sqlc-generate] Done. Verify $(BACK)/internal/db/"
 
 postgres-clean:
@@ -266,6 +291,33 @@ docker-build:
 	docker build -f $(ROOT)/Dockerfile -t gratiamesh:latest $(ROOT)
 	@echo "[docker-build] Image gratiamesh:latest ready"
 	@docker images gratiamesh:latest --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
+
+# Production image smoke on :8081 (gratia-db must be reachable on compose network).
+DOCKER_PROD_NAME ?= gratiamesh-prod-test
+DOCKER_PROD_PORT ?= 8081
+DOCKER_NETWORK   ?= $(shell docker compose -f $(ROOT)/docker-compose.yml ps -q gratia-db 2>/dev/null | xargs -r docker inspect -f '{{range $$k, $$v := .NetworkSettings.Networks}}{{$$k}}{{end}}' 2>/dev/null | head -1)
+
+docker-run-prod: docker-build
+	@echo "[docker-run-prod] Starting $(DOCKER_PROD_NAME) on port $(DOCKER_PROD_PORT)..."
+	@docker rm -f $(DOCKER_PROD_NAME) 2>/dev/null || true
+	@if [ -z "$(DOCKER_NETWORK)" ]; then \
+		echo "[docker-run-prod] FAIL: start DB first (make dev)"; exit 1; \
+	fi
+	@docker run -d --name $(DOCKER_PROD_NAME) \
+		--network $(DOCKER_NETWORK) \
+		-p $(DOCKER_PROD_PORT):8080 \
+		-e DATABASE_URL="postgres://gratia:gratia@gratia-db:5432/gratia?sslmode=disable&search_path=gratia,public" \
+		-e JWT_SECRET="gratia-jwt-secret-change-me-in-production" \
+		gratiamesh:latest
+	@echo "[docker-run-prod] Waiting for /health on :$(DOCKER_PROD_PORT)..."
+	@timeout 90 sh -c 'until curl -sf http://localhost:$(DOCKER_PROD_PORT)/health >/dev/null 2>&1; do sleep 2; done' \
+		|| (docker logs $(DOCKER_PROD_NAME) --tail 30; docker rm -f $(DOCKER_PROD_NAME); exit 1)
+	@curl -sf http://localhost:$(DOCKER_PROD_PORT)/health
+	@echo ""
+	@echo "[docker-run-prod] OK — http://localhost:$(DOCKER_PROD_PORT)"
+
+docker-run-prod-down:
+	@docker rm -f $(DOCKER_PROD_NAME) 2>/dev/null || true
 
 docker-smoke:
 	@echo "[docker-smoke] HTTP checks against running stack..."
