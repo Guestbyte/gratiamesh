@@ -37,8 +37,6 @@ services:
       retries: 5
 
   bifrost:
-    profiles:
-      - v2
     # :alpine ya no existe en Docker Hub; pin estable para compose reproducible
     image: maximhq/bifrost:v1.5.0
     restart: unless-stopped
@@ -65,8 +63,6 @@ services:
       start_period: 25s
 
   seaweedfs:
-    profiles:
-      - v2
     image: chrislusf/seaweedfs:3.80
     logging: *default-logging
     command:
@@ -98,8 +94,6 @@ services:
     restart: unless-stopped
 
   tika:
-    profiles:
-      - v2
     image: apache/tika:latest-full
     logging: *default-logging
     ports:
