@@ -13,6 +13,27 @@ sql:
         emit_interface: true
         emit_empty_slices: true
         json_tags_case_style: camel
+        # Uppercase these tokens when generating Go identifiers, per Go
+        # style guide. "id" is the sqlc default; we extend with our own
+        # domain initialisms. Affects struct field names AND struct names
+        # (e.g. gratia.mcp_servers → GratiaMCPServer, api_key → APIKey).
+        # JSON tags remain camelCase (apiKey, baseUrl, etc).
+        initialisms:
+          - id
+          - api
+          - url
+          - uri
+          - http
+          - https
+          - json
+          - sql
+          - llm
+          - mcp
+          - jwt
+          - tls
+          - ip
+          - rag
+          - dlq
         overrides:
           - go_type: "github.com/pgvector/pgvector-go.Vector"
             db_type: "pg_catalog.vector"
