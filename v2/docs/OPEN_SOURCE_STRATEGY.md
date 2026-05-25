@@ -23,7 +23,7 @@ Este documento define el modelo **Open Core** para GratiaMesh v2 (Go + Bifrost +
 
 ## 2. Stack y narrativa pública
 
-- **Binario Go** (~25MB): API REST `/api/v1`, inferencia `/raw` (OpenAI-compatible), orquestación **eino**, jobs **River**, UI Astro embebida.
+- **Binario Go** (~25MB): API REST `/api/v1`, inferencia `/v1/chat/completions` (OpenAI-compatible), orquestación **eino**, jobs **River**, UI Astro embebida.
 - **Bifrost OSS:** gateway LLM con PostgreSQL compartido; reconciliación declarativa de providers.
 - **PostgreSQL 17:** datos, pgvector, pg_trgm (RRF), cola River, DLQ.
 - **Apache Tika:** extracción de documentos.
@@ -40,7 +40,7 @@ Las capas describen **capacidades de producto** (paridad mesh enterprise asumida
 | Capa | Capacidades | GratiaMesh Core (OSS) | GratiaMesh Enterprise |
 |------|-------------|----------------------|------------------------|
 | **L1 Plataforma** | Migraciones PG, health, version, OpenAPI, Compose, River, DLQ admin | Binario, `make dev`, métricas Prometheus/OTel opt-in, runbooks en `docs/OPERATIONS.md` | HA activo-activo, DR, backups gestionados, hardening de imágenes, SLA 24×7 |
-| **L2 Inferencia** | Bifrost, `/raw/v1/*`, catálogo LLM, rate limit, reconciliación providers | Completo | `model_access` ABAC avanzado, políticas por región/soberanía de modelo |
+| **L2 Inferencia** | Bifrost, `/v1/chat/completions`, catálogo LLM, rate limit, reconciliación providers | Completo | `model_access` ABAC avanzado, políticas por región/soberanía de modelo |
 | **L3 Datos** | Datasources (SQL, Git, S3, SMB, SharePoint, Drive), probe, import/export catálogo | CRUD + probe + import (community) | Conectores certificados, rotación de secretos, aislamiento por tenant |
 | **L4 Conocimiento** | Knowledge, upload, Tika, pgvector, búsqueda híbrida RRF, reindex, data retrievers | Ingestión, chunking, embeddings, búsqueda, reindex | Data products versionados, clasificación PII, masking declarativo, linaje ENS |
 | **L5 Orquestación** | Agents (eino), chat/sesiones SSE, hooks/cron, routers | CRUD agents, RAG, streaming, hooks River, memoria en PG | Supervisores multi-agent premium, marketplace de agentes curado, políticas por agente |
