@@ -23,12 +23,14 @@ func TestPostgresMessageStore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
-	defer pool.Close()
+	// Register pool close FIRST so it runs LAST (LIFO) — after all delete cleanups
+	// below. Using `defer pool.Close()` here would close the pool before t.Cleanup
+	// callbacks execute, silently breaking row deletion and leaving orphan fixtures.
+	t.Cleanup(func() { pool.Close() })
 
 	ctx := context.Background()
 	queries := db.New(pool)
 
-	// Create test user
 	uniqueSuffix := uuid.New().String()[:8]
 	user, err := queries.CreateUser(ctx, db.CreateUserParams{
 		Email:        "mem-test-" + uniqueSuffix + "@example.com",
@@ -39,7 +41,11 @@ func TestPostgresMessageStore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}
-	t.Cleanup(func() { _ = queries.DeleteUser(ctx, user.ID) })
+	t.Cleanup(func() {
+		if err := queries.DeleteUser(context.Background(), user.ID); err != nil {
+			t.Logf("cleanup DeleteUser(%s): %v", user.ID, err)
+		}
+	})
 
 	llm, err := queries.CreateLLM(ctx, db.CreateLLMParams{
 		Name:      "mem-llm-" + uniqueSuffix,
@@ -50,9 +56,12 @@ func TestPostgresMessageStore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create llm: %v", err)
 	}
-	t.Cleanup(func() { _ = queries.DeleteLLM(ctx, llm.ID) })
+	t.Cleanup(func() {
+		if err := queries.DeleteLLM(context.Background(), llm.ID); err != nil {
+			t.Logf("cleanup DeleteLLM(%s): %v", llm.ID, err)
+		}
+	})
 
-	// Create agent
 	agent, err := queries.CreateAgent(ctx, db.CreateAgentParams{
 		Indicator:       "mem-agent-" + uniqueSuffix,
 		Name:            "Memory Agent",
@@ -66,9 +75,12 @@ func TestPostgresMessageStore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create agent: %v", err)
 	}
-	t.Cleanup(func() { _ = queries.DeleteAgent(ctx, agent.ID) })
+	t.Cleanup(func() {
+		if err := queries.DeleteAgent(context.Background(), agent.ID); err != nil {
+			t.Logf("cleanup DeleteAgent(%s): %v", agent.ID, err)
+		}
+	})
 
-	// Create session
 	session, err := queries.CreateChatSession(ctx, db.CreateChatSessionParams{
 		UserID:   user.ID,
 		AgentID:  uuid.NullUUID{UUID: agent.ID, Valid: true},
@@ -78,7 +90,11 @@ func TestPostgresMessageStore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
-	t.Cleanup(func() { _ = queries.DeleteChatSession(ctx, session.ID) })
+	t.Cleanup(func() {
+		if err := queries.DeleteChatSession(context.Background(), session.ID); err != nil {
+			t.Logf("cleanup DeleteChatSession(%s): %v", session.ID, err)
+		}
+	})
 
 	store := NewPostgresMessageStore(queries)
 

@@ -60,7 +60,28 @@ export const prerender = true;
   </div>
 
   <div class="card gm-panel gm-panel--padded">
-    <h3 class="text-lg font-semibold mb-3 text-foreground">Recent Activity</h3>
+    <div class="flex flex-wrap justify-between items-center gap-3 mb-3">
+      <h3 class="text-lg font-semibold text-foreground m-0">Recent Activity</h3>
+      <div class="flex flex-wrap gap-2">
+        <select id="activity-status" class="input-field text-sm" style="width:auto;min-width:7rem;" aria-label="activity-status">
+          <option value="">All statuses</option>
+          <option value="ok">OK</option>
+          <option value="error">Error</option>
+        </select>
+        <select id="activity-user" class="input-field text-sm" style="width:auto;min-width:7rem;" aria-label="activity-user">
+          <option value="">All users</option>
+        </select>
+        <select id="activity-model" class="input-field text-sm" style="width:auto;min-width:7rem;" aria-label="activity-model">
+          <option value="">All models</option>
+        </select>
+        <select id="activity-limit" class="input-field text-sm" style="width:auto;min-width:7rem;" aria-label="activity-limit">
+          <option value="10" selected>10 rows</option>
+          <option value="20">20 rows</option>
+          <option value="50">50 rows</option>
+          <option value="100">100 rows</option>
+        </select>
+      </div>
+    </div>
     <p class="text-xs text-[var(--text-muted)] mb-3">External chat completions via <code class="gm-code-inline">/v1/chat/completions</code> (user API keys).</p>
     <div class="gm-table-wrap">
       <table class="gm-table">
@@ -157,6 +178,8 @@ export const prerender = true;
         .replace(/>/g, '&gt;');
     }
 
+    let activityCache = [];
+
     async function loadActivity() {
       const tbody = document.getElementById('activity-table-body');
       if (!tbody) return;
@@ -167,39 +190,81 @@ export const prerender = true;
           return;
         }
         const data = await res.json();
-        const items = data.items || [];
-        if (!items.length) {
-          tbody.innerHTML =
-            '<tr><td colspan="6" class="gm-table__empty text-gm-steel">No chat completions logged yet</td></tr>';
-          return;
-        }
-        tbody.innerHTML = items
-          .map((j) => {
-            const tin = j.tokens_in ?? j.tokensIn ?? 0;
-            const tout = j.tokens_out ?? j.tokensOut ?? 0;
-            const total = j.tokens_total ?? tin + tout;
-            const tokCell =
-              total > 0
-                ? `<span class="font-medium tabular-nums">${Number(total).toLocaleString()}</span> <span class="text-[var(--text-muted)]">(${tin}+${tout})</span>`
-                : '<span class="text-[var(--text-muted)]">—</span>';
-            const lat = j.latency_ms != null ? j.latency_ms + ' ms' : '—';
-            const badge = j.status === 'ok' ? 'badge-success' : 'badge-error';
-            const ts = j.timestamp ? new Date(j.timestamp).toLocaleString() : '-';
-            return (
-              `<tr class="gm-table__tr"><td class="gm-table__td text-xs whitespace-nowrap">${escapeHtml(ts)}</td>` +
-              `<td class="gm-table__td text-xs">${escapeHtml(j.user || '-')}</td>` +
-              `<td class="gm-table__td text-xs font-mono">${escapeHtml(j.model || '-')}</td>` +
-              `<td class="gm-table__td text-xs tabular-nums">${tokCell}</td>` +
-              `<td class="gm-table__td text-xs">${lat}</td>` +
-              `<td class="gm-table__td"><span class="badge ${badge}">${escapeHtml(j.status)}</span></td></tr>`
-            );
-          })
-          .join('');
+        activityCache = data.items || [];
+        renderActivity();
       } catch (_e) {
         tbody.innerHTML =
           '<tr><td colspan="6" class="gm-table__empty text-gm-steel">Failed to load</td></tr>';
       }
     }
+
+    function fillActivityFilters() {
+      const users = [...new Set(activityCache.map((j) => j.user).filter(Boolean))].sort();
+      const models = [...new Set(activityCache.map((j) => j.model).filter(Boolean))].sort();
+      const userSel = document.getElementById('activity-user');
+      const modelSel = document.getElementById('activity-model');
+      const curUser = userSel?.value || '';
+      const curModel = modelSel?.value || '';
+      if (userSel) {
+        userSel.innerHTML = '<option value="">All users</option>' +
+          users.map((u) => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('');
+        userSel.value = curUser;
+      }
+      if (modelSel) {
+        modelSel.innerHTML = '<option value="">All models</option>' +
+          models.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+        modelSel.value = curModel;
+      }
+    }
+
+    function renderActivity() {
+      const tbody = document.getElementById('activity-table-body');
+      if (!tbody) return;
+      const status = document.getElementById('activity-status')?.value || '';
+      const user = document.getElementById('activity-user')?.value || '';
+      const model = document.getElementById('activity-model')?.value || '';
+      const limit = parseInt(document.getElementById('activity-limit')?.value || '10', 10);
+
+      let items = activityCache;
+      if (status) items = items.filter((j) => j.status === status);
+      if (user) items = items.filter((j) => j.user === user);
+      if (model) items = items.filter((j) => j.model === model);
+      items = items.slice(0, limit);
+
+      fillActivityFilters();
+
+      if (!items.length) {
+        tbody.innerHTML =
+          '<tr><td colspan="6" class="gm-table__empty text-gm-steel">No activity matches filters</td></tr>';
+        return;
+      }
+      tbody.innerHTML = items
+        .map((j) => {
+          const tin = j.tokens_in ?? j.tokensIn ?? 0;
+          const tout = j.tokens_out ?? j.tokensOut ?? 0;
+          const total = j.tokens_total ?? tin + tout;
+          const tokCell =
+            total > 0
+              ? `<span class="font-medium tabular-nums">${Number(total).toLocaleString()}</span> <span class="text-[var(--text-muted)]">(${tin}+${tout})</span>`
+              : '<span class="text-[var(--text-muted)]">—</span>';
+          const lat = j.latency_ms != null ? j.latency_ms + ' ms' : '—';
+          const badge = j.status === 'ok' ? 'badge-success' : 'badge-error';
+          const ts = j.timestamp ? new Date(j.timestamp).toLocaleString() : '-';
+          return (
+            `<tr class="gm-table__tr"><td class="gm-table__td text-xs whitespace-nowrap">${escapeHtml(ts)}</td>` +
+            `<td class="gm-table__td text-xs">${escapeHtml(j.user || '-')}</td>` +
+            `<td class="gm-table__td text-xs font-mono">${escapeHtml(j.model || '-')}</td>` +
+            `<td class="gm-table__td text-xs tabular-nums">${tokCell}</td>` +
+            `<td class="gm-table__td text-xs">${lat}</td>` +
+            `<td class="gm-table__td"><span class="badge ${badge}">${escapeHtml(j.status)}</span></td></tr>`
+          );
+        })
+        .join('');
+    }
+
+    ['activity-status', 'activity-user', 'activity-model', 'activity-limit'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('change', renderActivity);
+    });
 
     async function runReplication() {
       try {

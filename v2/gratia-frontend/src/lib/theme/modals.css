@@ -70,7 +70,7 @@ dialog.gm-modal-dialog > .gm-modal-dialog-body {
   gap: 0.75rem;
 }
 
-.gm-modal__body form > div {
+.gm-modal__body form > div:not([class*="grid"]):not([class*="flex"]) {
   display: flex;
   flex-direction: column;
   gap: 0.375rem;

@@ -26,6 +26,9 @@ func setupTestPool(t *testing.T) *pgxpool.Pool {
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
+	// Registered first → runs last (LIFO), after any row cleanups so deletes can
+	// still use the pool. Replacing this with `defer` would close the pool before
+	// t.Cleanup callbacks execute and silently leak rows.
 	t.Cleanup(func() { pool.Close() })
 	return pool
 }
@@ -33,6 +36,24 @@ func setupTestPool(t *testing.T) *pgxpool.Pool {
 func initDB(t *testing.T) {
 	pool := setupTestPool(t)
 	db.Pool = pool
+}
+
+func cleanupLLM(t *testing.T, queries *db.Queries, id uuid.UUID) {
+	t.Helper()
+	t.Cleanup(func() {
+		if err := queries.DeleteLLM(context.Background(), id); err != nil {
+			t.Logf("cleanup DeleteLLM(%s): %v", id, err)
+		}
+	})
+}
+
+func cleanupAgent(t *testing.T, queries *db.Queries, id uuid.UUID) {
+	t.Helper()
+	t.Cleanup(func() {
+		if err := queries.DeleteAgent(context.Background(), id); err != nil {
+			t.Logf("cleanup DeleteAgent(%s): %v", id, err)
+		}
+	})
 }
 
 func newAgentRouter() *chi.Mux {
@@ -57,7 +78,7 @@ func TestCreateAgent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create llm: %v", err)
 	}
-	t.Cleanup(func() { _ = queries.DeleteLLM(context.Background(), llm.ID) })
+	cleanupLLM(t, queries, llm.ID)
 
 	temp := 0.3
 	req := CreateAgentRequest{
@@ -95,7 +116,7 @@ func TestCreateAgent(t *testing.T) {
 	if !agent.Temperature.Valid || agent.Temperature.Float64 != 0.3 {
 		t.Fatalf("expected temperature 0.3, got %+v", agent.Temperature)
 	}
-	t.Cleanup(func() { _ = queries.DeleteAgent(context.Background(), agent.ID) })
+	cleanupAgent(t, queries, agent.ID)
 }
 
 func TestGetAgent(t *testing.T) {
@@ -108,7 +129,7 @@ func TestGetAgent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create llm: %v", err)
 	}
-	t.Cleanup(func() { _ = queries.DeleteLLM(context.Background(), llm.ID) })
+	cleanupLLM(t, queries, llm.ID)
 
 	agent, err := queries.CreateAgent(context.Background(), db.CreateAgentParams{
 		Indicator:       "get-agent-" + uuid.New().String()[:8],
@@ -122,7 +143,7 @@ func TestGetAgent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create agent: %v", err)
 	}
-	t.Cleanup(func() { _ = queries.DeleteAgent(context.Background(), agent.ID) })
+	cleanupAgent(t, queries, agent.ID)
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/agents/"+agent.ID.String(), nil)
@@ -152,7 +173,7 @@ func TestDeleteAgent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create llm: %v", err)
 	}
-	t.Cleanup(func() { _ = queries.DeleteLLM(context.Background(), llm.ID) })
+	cleanupLLM(t, queries, llm.ID)
 
 	agent, err := queries.CreateAgent(context.Background(), db.CreateAgentParams{
 		Indicator:       "del-agent-" + uuid.New().String()[:8],
@@ -192,7 +213,7 @@ func TestUpdateAgent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create llm: %v", err)
 	}
-	t.Cleanup(func() { _ = queries.DeleteLLM(context.Background(), llm.ID) })
+	cleanupLLM(t, queries, llm.ID)
 
 	agent, err := queries.CreateAgent(context.Background(), db.CreateAgentParams{
 		Indicator:       "upd-agent-" + uuid.New().String()[:8],
@@ -206,7 +227,7 @@ func TestUpdateAgent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create agent: %v", err)
 	}
-	t.Cleanup(func() { _ = queries.DeleteAgent(context.Background(), agent.ID) })
+	cleanupAgent(t, queries, agent.ID)
 
 	upd := UpdateAgentRequest{
 		Name:            "Updated Name",

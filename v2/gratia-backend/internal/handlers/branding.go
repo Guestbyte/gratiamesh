@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"log"
 	"net/http"
 
 	"gratia/internal/chatmedia"
@@ -24,6 +25,13 @@ const (
 	// "too large" branch is reachable instead of erroring out as malformed.
 	maxBrandingAvatarBytes = 2 * 1024 * 1024
 )
+
+// defaultBrandingAvatar is served by GetBrandingAvatar when no admin-uploaded
+// logo is configured (or when the configured one cannot be resolved). It is a
+// rounded square with the letter "G" using a neutral dark palette that reads
+// on both light and dark UI themes. Kept inline (not //go:embed) because the
+// payload is ~280 B and avoids spawning a separate asset file.
+var defaultBrandingAvatar = []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="GratiaMesh"><rect width="64" height="64" rx="14" ry="14" fill="#1f2937"/><text x="50%" y="52%" text-anchor="middle" dominant-baseline="central" font-family="ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="36" font-weight="700" fill="#ffffff">G</text></svg>`)
 
 type brandingPublicResponse struct {
 	AppDisplayName string `json:"app_display_name"`
@@ -51,26 +59,31 @@ func GetBrandingPublic(w http.ResponseWriter, r *http.Request) {
 // GetBrandingAvatar streams the configured logo. When the avatar lives in S3
 // the bytes are fetched on demand; otherwise the DB-resident copy is served.
 // Cache-Control is short (1h) so admin changes propagate without forcing
-// users to clear their cache.
+// users to clear their cache. When no avatar is configured — or the stored
+// reference cannot be resolved — a small embedded SVG fallback is returned
+// so the endpoint never 404s. The fallback uses a shorter cache window so an
+// admin upload propagates quickly.
 func GetBrandingAvatar(w http.ResponseWriter, r *http.Request) {
 	queries := db.New(db.Pool)
 	row, err := queries.GetAppSettings(r.Context())
-	if err != nil || !hasBrandingAvatar(row) {
-		http.NotFound(w, r)
-		return
+	if err == nil && hasBrandingAvatar(row) {
+		mime := row.BrandingAvatarMime.String
+		data, ct, lerr := chatmedia.LoadObjectOrDB(r.Context(), row.BrandingAvatarStorageKey.String, mime, row.BrandingAvatarData)
+		if lerr == nil {
+			if ct != "" {
+				mime = ct
+			}
+			w.Header().Set("Content-Type", mime)
+			w.Header().Set("Cache-Control", "public, max-age=3600")
+			_, _ = w.Write(data)
+			return
+		}
+		log.Printf("branding avatar: stored reference unreadable, serving fallback: %v", lerr)
 	}
-	mime := row.BrandingAvatarMime.String
-	data, ct, err := chatmedia.LoadObjectOrDB(r.Context(), row.BrandingAvatarStorageKey.String, mime, row.BrandingAvatarData)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	if ct != "" {
-		mime = ct
-	}
-	w.Header().Set("Content-Type", mime)
-	w.Header().Set("Cache-Control", "public, max-age=3600")
-	_, _ = w.Write(data)
+
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	_, _ = w.Write(defaultBrandingAvatar)
 }
 
 // PostBrandingAvatar accepts a PNG/JPEG/GIF/WebP upload and stores it in S3
@@ -117,12 +130,18 @@ func PostBrandingAvatar(w http.ResponseWriter, r *http.Request) {
 	var row db.GratiaAppSetting
 	if storage.Default().Enabled() {
 		objectKey := storage.Key(storage.PrefixBranding, "system", "logo"+extForMIME(mime))
+		// Resolve the previous object key BEFORE writing the new one so a
+		// same-key overwrite (e.g. PNG replacing PNG) never deletes the bytes
+		// we just uploaded. Only delete the previous object when its key
+		// actually differs from the new one (different MIME → different ext).
+		prev, _ := queries.GetAppSettings(ctx)
 		if err := storage.Default().Put(ctx, objectKey, mime, raw); err != nil {
 			httpx.WriteError(w, http.StatusInternalServerError, "storage upload failed")
 			return
 		}
-		prev, _ := queries.GetAppSettings(ctx)
-		if prev.BrandingAvatarStorageKey.Valid && prev.BrandingAvatarStorageKey.String != "" {
+		if prev.BrandingAvatarStorageKey.Valid &&
+			prev.BrandingAvatarStorageKey.String != "" &&
+			prev.BrandingAvatarStorageKey.String != objectKey {
 			_ = storage.Default().Delete(ctx, prev.BrandingAvatarStorageKey.String)
 		}
 		row, err = queries.SetBrandingAvatarObject(ctx, db.SetBrandingAvatarObjectParams{

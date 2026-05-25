@@ -3,12 +3,13 @@ import BaseLayout from '@layouts/BaseLayout.astro';
 import PageHeader from '@components/ui/PageHeader.astro';
 import Button from '@components/ui/Button.astro';
 import ListToolbar from '@components/ui/ListToolbar.astro';
+import Modal from '@components/ui/Modal.astro';
 export const prerender = true;
 ---
 
 <BaseLayout title="Datasources" activeNav="datasources">
   <PageHeader title="Datasources" description="Connect external data sources for agents.">
-    <Button slot="actions" variant="primary" data-testid="datasources-new" onclick="openOverlayModal('createModal')">
+    <Button slot="actions" variant="primary" data-testid="datasources-new" onclick="GMModals['createDsModal'].open()">
       New Datasource
     </Button>
   </PageHeader>
@@ -22,8 +23,17 @@ export const prerender = true;
         id: 'ds-kind',
         allLabel: 'All types',
         options: [
-          { value: 'postgresql', label: 'PostgreSQL' },
+          { value: 'postgres', label: 'PostgreSQL' },
           { value: 'mysql', label: 'MySQL' },
+        ],
+      },
+      {
+        id: 'ds-status',
+        allLabel: 'All statuses',
+        options: [
+          { value: 'unknown', label: 'Unknown' },
+          { value: 'connected', label: 'Connected' },
+          { value: 'error', label: 'Error' },
         ],
       },
     ]}
@@ -47,29 +57,49 @@ export const prerender = true;
     </div>
   </div>
 
-  <div id="createModal" class="gm-overlay-modal" onclick="if (event.target === this) closeOverlayModal('createModal')">
-    <div class="gm-overlay-modal__panel">
-      <div class="card-body">
-        <h3>Create Datasource</h3>
-        <form id="createForm" class="space-y-4">
-          <input type="text" id="name" placeholder="Name" required class="input-field w-full" />
-          <select id="kind" class="input-field w-full">
-            <option value="postgresql">PostgreSQL</option>
-            <option value="mysql">MySQL</option>
-          </select>
-          <input type="text" id="host" placeholder="Host" class="input-field w-full" />
-          <input type="text" id="port" placeholder="Port" class="input-field w-full" />
-          <input type="text" id="database" placeholder="Database" class="input-field w-full" />
-          <input type="text" id="username" placeholder="Username" class="input-field w-full" />
-          <input type="password" id="dbpassword" placeholder="Password" class="input-field w-full" />
-          <div class="flex gap-2 justify-end">
-            <button type="button" onclick="closeOverlayModal('createModal')" class="btn-ghost">Cancel</button>
-            <button type="submit" class="btn-primary">Create</button>
-          </div>
-        </form>
+  <Modal id="createDsModal" title="Create Datasource" size="md">
+    <form id="createForm" class="space-y-4">
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Name</label>
+        <input type="text" id="name" placeholder="Datasource name" required class="input-field w-full" />
       </div>
-    </div>
-  </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Type</label>
+        <select id="kind" class="input-field w-full">
+          <option value="postgres">PostgreSQL</option>
+          <option value="mysql">MySQL</option>
+        </select>
+      </div>
+      <div class="grid grid-cols-3 gap-3">
+        <div class="col-span-2">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Host</label>
+          <input type="text" id="host" placeholder="e.g. localhost" class="input-field w-full" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Port</label>
+          <input type="text" id="port" placeholder="5432" class="input-field w-full" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Database</label>
+        <input type="text" id="database" placeholder="Database name" class="input-field w-full" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Username</label>
+          <input type="text" id="username" placeholder="Username" class="input-field w-full" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Password</label>
+          <input type="password" id="dbpassword" placeholder="Password" class="input-field w-full" />
+        </div>
+      </div>
+      <div class="flex gap-2 justify-end pt-2">
+        <button type="button" onclick="GMModals['createDsModal'].close()" class="btn-ghost">Cancel</button>
+        <button type="submit" class="btn-primary">Create</button>
+      </div>
+    </form>
+  </Modal>
 
   <script is:inline>
     let dsCache = [];
@@ -77,25 +107,29 @@ export const prerender = true;
     function filterDatasources(list) {
       const q = GMListFilters.readSearch('ds-search');
       const kind = GMListFilters.readSelect('ds-kind');
+      const status = GMListFilters.readSelect('ds-status');
       return list.filter((d) => {
         if (kind && d.kind !== kind) return false;
+        if (status && d.status !== status) return false;
         return GMListFilters.matchesFields(d, q, ['name', 'kind']);
       });
     }
 
     function renderDatasources(items) {
         const tbody = document.getElementById('ds-list');
-        tbody.innerHTML = items.map(d => `
+        tbody.innerHTML = items.map(d => {
+          const statusCls = d.status === 'connected' ? 'badge-success' : d.status === 'error' ? 'badge-error' : 'badge-info';
+          return `
           <tr class="gm-table__tr">
             <td class="gm-table__td font-medium">${d.name}</td>
             <td class="gm-table__td"><span class="badge badge-info">${d.kind}</span></td>
-            <td class="gm-table__td"><span class="badge badge-success">${d.status || 'ok'}</span></td>
+            <td class="gm-table__td"><span class="badge ${statusCls}">${d.status || 'unknown'}</span></td>
             <td class="gm-table__td text-right">
               <button type="button" onclick="probeDs('${d.id}')" class="btn-ghost btn-sm" data-testid="ds-probe">Probe</button>
               <button type="button" onclick="deleteDs('${d.id}')" class="btn-danger btn-sm" style="padding:0.25rem 0.5rem;font-size:0.75rem;">🗑</button>
             </td>
-          </tr>
-        `).join('');
+          </tr>`;
+        }).join('');
     }
 
     async function loadDatasources() {
@@ -109,7 +143,7 @@ export const prerender = true;
 
     GMListFilters.wire({
       searchId: 'ds-search',
-      filterIds: ['ds-kind'],
+      filterIds: ['ds-kind', 'ds-status'],
       onFilter: () => renderDatasources(filterDatasources(dsCache)),
     });
 
@@ -152,7 +186,7 @@ export const prerender = true;
           credentials: 'include',
         });
         if (res.ok) {
-          closeOverlayModal('createModal');
+          GMModals['createDsModal'].close();
           document.getElementById('createForm').reset();
           loadDatasources();
         }

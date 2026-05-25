@@ -24,7 +24,7 @@ const agentTypeFilters = [
 
   <ListToolbar
     searchId="agents-search"
-    searchPlaceholder="Search name or indicator…"
+    searchPlaceholder="Search name or type…"
     testId="agents-toolbar"
     filters={[
       { id: 'agents-type', allLabel: 'All types', options: agentTypeFilters },
@@ -37,7 +37,16 @@ const agentTypeFilters = [
         ],
       },
     ]}
-  />
+  >
+    <select id="agents-llm" class="input-field text-sm" aria-label="agents-llm">
+      <option value="">All LLMs</option>
+    </select>
+    <select id="agents-knowledge" class="input-field text-sm" aria-label="agents-knowledge">
+      <option value="">All knowledge</option>
+      <option value="has">Has knowledge</option>
+      <option value="none">No knowledge</option>
+    </select>
+  </ListToolbar>
 
   <div class="card">
     <div class="card-body p-0">
@@ -48,7 +57,6 @@ const agentTypeFilters = [
         <table class="gm-table" id="agents-table" style="display:none;">
           <thead>
             <tr>
-              <th class="gm-table__th">Indicator</th>
               <th class="gm-table__th">Name</th>
               <th class="gm-table__th">Description</th>
               <th class="gm-table__th">Type</th>
@@ -281,11 +289,17 @@ const agentTypeFilters = [
       const q = GMListFilters.readSearch('agents-search');
       const type = GMListFilters.readSelect('agents-type');
       const status = GMListFilters.readSelect('agents-status');
+      const llm = GMListFilters.readSelect('agents-llm');
+      const knowledge = GMListFilters.readSelect('agents-knowledge');
       return list.filter((a) => {
         if (type && a.agentType !== type) return false;
         if (status === 'enabled' && !a.enabled) return false;
         if (status === 'disabled' && a.enabled) return false;
-        return GMListFilters.matchesFields(a, q, ['name', 'indicator', 'agentType', 'descriptionText']);
+        if (llm && a.llmId !== llm) return false;
+        const hasKnowledge = (a.knowledgeIds || a.knowledge_ids || []).length > 0;
+        if (knowledge === 'has' && !hasKnowledge) return false;
+        if (knowledge === 'none' && hasKnowledge) return false;
+        return GMListFilters.matchesFields(a, q, ['name', 'agentType', 'descriptionText']);
       });
     }
 
@@ -303,7 +317,6 @@ const agentTypeFilters = [
         document.getElementById('agents-table').style.display = 'table';
         tbody.innerHTML = agents.map(a => `
           <tr class="gm-table__tr">
-            <td class="gm-table__td font-mono text-xs text-[var(--text-muted)]">${a.indicator}</td>
             <td class="gm-table__td font-medium">${a.name}</td>
             <td class="gm-table__td text-sm text-[var(--text-muted)]" title="${escapeHtml(a.descriptionText || '')}">${escapeHtml(truncate(a.descriptionText, 48))}</td>
             <td class="gm-table__td"><span class="badge badge-info">${a.agentType}</span></td>
@@ -336,7 +349,7 @@ const agentTypeFilters = [
 
     GMListFilters.wire({
       searchId: 'agents-search',
-      filterIds: ['agents-type', 'agents-status'],
+      filterIds: ['agents-type', 'agents-status', 'agents-llm', 'agents-knowledge'],
       onFilter: () => renderAgents(filterAgents(agentsCache)),
     });
 
@@ -459,6 +472,24 @@ const agentTypeFilters = [
       } catch (e) {}
     });
 
-    loadAgents();
+    function fillAgentLLMFilter() {
+      const sel = document.getElementById('agents-llm');
+      if (!sel) return;
+      sel.innerHTML = '<option value="">All LLMs</option>';
+      for (const llm of llmsCache) {
+        const opt = document.createElement('option');
+        opt.value = llm.id;
+        opt.textContent = llm.name;
+        sel.appendChild(opt);
+      }
+    }
+
+    async function initAgents() {
+      await loadLLMs();
+      fillAgentLLMFilter();
+      loadAgents();
+    }
+
+    initAgents();
   </script>
 </BaseLayout>
