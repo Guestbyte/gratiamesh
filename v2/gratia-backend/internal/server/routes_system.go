@@ -1,0 +1,112 @@
+package server
+
+import (
+	"io/fs"
+	"log"
+	"net/http"
+	"strings"
+
+	httpSwagger "github.com/swaggo/http-swagger"
+
+	"gratia/internal/docs"
+	"gratia/internal/handlers"
+	"gratia/internal/static"
+)
+
+// registerSystemRoutes wires the cross-cutting endpoints that do not belong
+// to a domain: OpenAPI doc serving, the embedded SPA, /health, /metrics,
+// /api/v1/version, /api/v1/ready and the public branding endpoints.
+func (s *Server) registerSystemRoutes() {
+	s.registerRoute(http.MethodGet, "/openapi.json", s.docs.JSONHandler(), nil)
+	s.registerRoute(http.MethodGet, "/docs", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/docs/index.html", http.StatusTemporaryRedirect)
+	}), nil)
+	s.registerRoute(http.MethodGet, "/docs/*", httpSwagger.Handler(
+		httpSwagger.URL("/openapi.json"),
+		httpSwagger.DeepLinking(true),
+	), nil)
+
+	type healthResponse struct {
+		Status  string `json:"status"`
+		DB      string `json:"db,omitempty"`
+		DBError string `json:"db_error,omitempty"`
+	}
+
+	s.registerRoute(http.MethodGet, "/health", http.HandlerFunc(handlers.Health), &docs.Route{
+		Summary:     "Health check",
+		Description: "Devuelve el estado del servicio y la conexi?n a PostgreSQL.",
+		OperationID: "getHealth",
+		Tags:        []string{"System"},
+		Responses: map[int]docs.Response{
+			http.StatusOK: {Description: "Estado actual", Value: &healthResponse{}},
+		},
+	})
+
+	staticFS, err := fs.Sub(static.DistFS, "web/dist")
+	if err != nil {
+		log.Printf("embed dist: %v", err)
+	}
+	fileServer := http.FileServer(http.FS(staticFS))
+	s.router.Get("/*", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/openapi.json" || r.URL.Path == "/docs" || strings.HasPrefix(r.URL.Path, "/docs/") {
+			return
+		}
+		if r.URL.Path == "/health" || r.URL.Path == "/api/" || strings.HasPrefix(r.URL.Path, "/api/") ||
+			r.URL.Path == "/v1/" || strings.HasPrefix(r.URL.Path, "/v1/") {
+			return
+		}
+		fileServer.ServeHTTP(w, r)
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/version", http.HandlerFunc(handlers.Version), &docs.Route{
+		Summary:     "Versi?n del servicio",
+		Description: "Devuelve la versi?n sem?ntica del componente.",
+		OperationID: "getVersion",
+		Tags:        []string{"System"},
+		Responses: map[int]docs.Response{
+			http.StatusOK: {Description: "Versi?n actual", Value: docs.GenericObject()},
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/ready", http.HandlerFunc(handlers.Ready), &docs.Route{
+		Summary:     "Readiness check",
+		Description: "Indica si el servicio est? listo para recibir tr?fico.",
+		OperationID: "getReady",
+		Tags:        []string{"System"},
+		Responses: map[int]docs.Response{
+			http.StatusOK:                 {Description: "Listo", Value: docs.GenericObject()},
+			http.StatusServiceUnavailable: {Description: "No listo", Value: docs.ErrorSchema()},
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/metrics", http.HandlerFunc(handlers.Metrics), &docs.Route{
+		Summary:     "Prometheus metrics",
+		Description: "M?tricas b?sicas del servicio en formato Prometheus.",
+		OperationID: "getMetrics",
+		Tags:        []string{"System"},
+		Responses: map[int]docs.Response{
+			http.StatusOK: {Description: "M?tricas Prometheus", Value: docs.GenericObject()},
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/branding", http.HandlerFunc(handlers.GetBrandingPublic), &docs.Route{
+		Summary:     "Branding p?blico",
+		Description: "Nombre de aplicaci?n y URL de avatar para login y shell (sin autenticaci?n).",
+		OperationID: "getBrandingPublic",
+		Tags:        []string{"Branding"},
+		Responses: map[int]docs.Response{
+			http.StatusOK: {Description: "Branding", Value: docs.GenericObject()},
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/branding/avatar", http.HandlerFunc(handlers.GetBrandingAvatar), &docs.Route{
+		Summary:     "Avatar de sistema",
+		Description: "Imagen de marca (PNG/JPEG/GIF/WebP) sin autenticaci?n.",
+		OperationID: "getBrandingAvatar",
+		Tags:        []string{"Branding"},
+		Responses: map[int]docs.Response{
+			http.StatusOK:       {Description: "Bytes de imagen"},
+			http.StatusNotFound: {Description: "Sin avatar", Value: docs.ErrorSchema()},
+		},
+	})
+}

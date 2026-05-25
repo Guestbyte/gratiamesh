@@ -1,0 +1,130 @@
+package server
+
+import (
+	"net/http"
+
+	"github.com/getkin/kin-openapi/openapi3"
+
+	"gratia/internal/docs"
+	"gratia/internal/handlers"
+)
+
+// registerKnowledgeRoutes wires the knowledge CRUD plus the document-level
+// helpers (upload/list/delete/preview/download), the S3 sync trigger and
+// the search/reindex endpoints. Specific sub-routes register before the
+// generic /knowledge/{id} CRUD so chi's longest-pattern-wins semantics
+// keep working as before.
+func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
+	knowledgeIDParam := docs.PathParam("id", "Identificador del knowledge")
+
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/upload", deps.withAuth(http.HandlerFunc(handlers.UploadKnowledge)), &docs.Route{
+		Summary:     "Subir knowledge",
+		Description: "Sube un archivo, extrae texto con Tika, chunking y guarda.",
+		OperationID: "uploadKnowledge",
+		Tags:        []string{"Knowledge"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusCreated:      {Description: "Knowledge procesado", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/documents/upload", deps.withAuth(http.HandlerFunc(handlers.UploadKnowledgeDocument)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/documents", deps.withAuth(http.HandlerFunc(handlers.ListKnowledgeDocuments)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/documents/{docId}/file", deps.withAuth(http.HandlerFunc(handlers.DownloadKnowledgeDocument)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/documents/{docId}/preview", deps.withAuth(http.HandlerFunc(handlers.PreviewKnowledgeDocument)), nil)
+	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/{id}/documents/{docId}", deps.withAuth(http.HandlerFunc(handlers.DeleteKnowledgeDocument)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-s3", deps.withAuth(http.HandlerFunc(handlers.SyncKnowledgeS3)), nil)
+
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/reindex", deps.withAuth(http.HandlerFunc(handlers.ReindexKnowledge)), &docs.Route{
+		Summary:     "Reindexar knowledge",
+		Description: "Elimina chunks existentes y regenera desde extracted_text.",
+		OperationID: "reindexKnowledge",
+		Tags:        []string{"Knowledge"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{knowledgeIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Reindexado completado", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/search", deps.withAuth(http.HandlerFunc(handlers.SearchKnowledge)), &docs.Route{
+		Summary:     "Buscar en knowledge",
+		Description: "B?squeda h?brida (pgvector + trigram) sobre chunks del knowledge.",
+		OperationID: "searchKnowledge",
+		Tags:        []string{"Knowledge"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{knowledgeIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Resultados", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge", deps.withAuth(http.HandlerFunc(handlers.ListKnowledge)), &docs.Route{
+		Summary:     "Listar knowledge",
+		Description: "Devuelve la lista de documentos knowledge.",
+		OperationID: "listKnowledge",
+		Tags:        []string{"Knowledge"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Colecci?n de knowledge", Value: docs.GenericArray()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge", deps.withAuth(http.HandlerFunc(handlers.CreateKnowledge)), &docs.Route{
+		Summary:     "Crear knowledge",
+		Description: "Crea un nuevo documento knowledge.",
+		OperationID: "createKnowledge",
+		Tags:        []string{"Knowledge"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Description: "Datos del knowledge", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusCreated:      {Description: "Knowledge creado", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}", deps.withAuth(http.HandlerFunc(handlers.GetKnowledge)), &docs.Route{
+		Summary:     "Obtener knowledge",
+		Description: "Devuelve el detalle de un knowledge.",
+		OperationID: "getKnowledge",
+		Tags:        []string{"Knowledge"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{knowledgeIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Detalle de knowledge", Value: docs.GenericObject()},
+			http.StatusNotFound:     {Description: "Knowledge inexistente", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPut, "/api/v1/knowledge/{id}", deps.withAuth(http.HandlerFunc(handlers.UpdateKnowledge)), &docs.Route{
+		Summary:     "Actualizar knowledge",
+		Description: "Modifica un knowledge existente.",
+		OperationID: "updateKnowledge",
+		Tags:        []string{"Knowledge"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{knowledgeIDParam},
+		RequestBody: &docs.RequestBody{Description: "Datos a actualizar", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Knowledge actualizado", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/{id}", deps.withAuth(http.HandlerFunc(handlers.DeleteKnowledge)), &docs.Route{
+		Summary:     "Eliminar knowledge",
+		Description: "Elimina un knowledge.",
+		OperationID: "deleteKnowledge",
+		Tags:        []string{"Knowledge"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{knowledgeIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusNoContent:    {Description: "Knowledge eliminado"},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+}

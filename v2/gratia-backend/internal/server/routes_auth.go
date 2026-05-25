@@ -1,0 +1,62 @@
+package server
+
+import (
+	"net/http"
+
+	"github.com/getkin/kin-openapi/openapi3"
+
+	"gratia/internal/docs"
+	"gratia/internal/handlers"
+)
+
+// registerAuthRoutes wires register, login, logout, and the /me endpoint.
+// These are the only endpoints that need the bare queries + tokenSvc handles
+// (the rest go through deps.withAuth).
+func (s *Server) registerAuthRoutes(deps routeDeps) {
+	s.registerRoute(http.MethodPost, "/api/v1/auth/register", handlers.RegisterHandler(deps.queries, deps.tokenSvc), &docs.Route{
+		Summary:     "Registrar usuario",
+		Description: "Crea un nuevo usuario dentro de GratiaMesh.",
+		OperationID: "registerUser",
+		Tags:        []string{"Auth"},
+		RequestBody: &docs.RequestBody{Description: "Credenciales y datos opcionales", Required: true, Value: &handlers.AuthRequest{}},
+		Responses: map[int]docs.Response{
+			http.StatusOK:         {Description: "Usuario registrado", Value: &handlers.AuthResponse{}},
+			http.StatusBadRequest: docs.BadRequest(),
+			http.StatusConflict:   {Description: "Usuario existente", Value: docs.ErrorSchema()},
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/auth/login", handlers.LoginHandler(deps.queries, deps.tokenSvc), &docs.Route{
+		Summary:     "Login",
+		Description: "Autenticaci?n de usuario y emisi?n de tokens.",
+		OperationID: "loginUser",
+		Tags:        []string{"Auth"},
+		RequestBody: &docs.RequestBody{Description: "Credenciales de acceso", Required: true, Value: &handlers.AuthRequest{}},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Sesi?n iniciada", Value: &handlers.AuthResponse{}},
+			http.StatusUnauthorized: {Description: "Credenciales inv?lidas", Value: docs.ErrorSchema()},
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/auth/logout", http.HandlerFunc(handlers.LogoutHandler), &docs.Route{
+		Summary:     "Logout",
+		Description: "Revoca la cookie de autenticaci?n actual.",
+		OperationID: "logoutUser",
+		Tags:        []string{"Auth"},
+		Responses: map[int]docs.Response{
+			http.StatusOK: {Description: "Sesi?n cerrada", Value: docs.GenericObject()},
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/auth/me", deps.withAuth(handlers.MeHandler(deps.queries)), &docs.Route{
+		Summary:     "Usuario autenticado",
+		Description: "Devuelve los datos del usuario autenticado.",
+		OperationID: "getCurrentUser",
+		Tags:        []string{"Auth"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Datos del usuario", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+}

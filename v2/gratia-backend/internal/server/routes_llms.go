@@ -1,0 +1,102 @@
+package server
+
+import (
+	"net/http"
+
+	"github.com/getkin/kin-openapi/openapi3"
+
+	"gratia/internal/docs"
+	"gratia/internal/handlers"
+)
+
+// registerLLMRoutes wires the LLM CRUD + usage + enable toggle endpoints
+// under /api/v1/llm. /usage is intentionally undocumented in OpenAPI to
+// match the previous implementation.
+func (s *Server) registerLLMRoutes(deps routeDeps) {
+	llmIDParam := docs.PathParam("id", "Identificador del LLM")
+
+	s.registerRoute(http.MethodGet, "/api/v1/llm", deps.withAuth(http.HandlerFunc(handlers.ListLLMs)), &docs.Route{
+		Summary:     "Listar LLMs",
+		Description: "Devuelve la lista de modelos de lenguaje configurados.",
+		OperationID: "listLLMs",
+		Tags:        []string{"LLMs"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Colecci?n de LLMs", Value: docs.GenericArray()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/llm/{id}", deps.withAuth(http.HandlerFunc(handlers.GetLLM)), &docs.Route{
+		Summary:     "Obtener LLM",
+		Description: "Devuelve el detalle de un modelo de lenguaje.",
+		OperationID: "getLLM",
+		Tags:        []string{"LLMs"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{llmIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Detalle del LLM", Value: docs.GenericObject()},
+			http.StatusNotFound:     {Description: "LLM inexistente", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/llm/{id}/usage", deps.withAuth(http.HandlerFunc(handlers.LLMUsage)), nil)
+
+	s.registerRoute(http.MethodPost, "/api/v1/llm", deps.withAuth(http.HandlerFunc(handlers.CreateLLM)), &docs.Route{
+		Summary:     "Crear LLM",
+		Description: "Crea un nuevo modelo de lenguaje.",
+		OperationID: "createLLM",
+		Tags:        []string{"LLMs"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Description: "Datos del LLM", Required: true, Value: &handlers.LLMRequest{}},
+		Responses: map[int]docs.Response{
+			http.StatusCreated:      {Description: "LLM creado", Value: docs.GenericObject()},
+			http.StatusBadRequest:   docs.BadRequest(),
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPut, "/api/v1/llm/{id}", deps.withAuth(http.HandlerFunc(handlers.UpdateLLM)), &docs.Route{
+		Summary:     "Actualizar LLM",
+		Description: "Modifica un modelo de lenguaje existente.",
+		OperationID: "updateLLM",
+		Tags:        []string{"LLMs"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{llmIDParam},
+		RequestBody: &docs.RequestBody{Description: "Datos a actualizar", Required: true, Value: &handlers.LLMRequest{}},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "LLM actualizado", Value: docs.GenericObject()},
+			http.StatusBadRequest:   docs.BadRequest(),
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodDelete, "/api/v1/llm/{id}", deps.withAuth(http.HandlerFunc(handlers.DeleteLLM)), &docs.Route{
+		Summary:     "Eliminar LLM",
+		Description: "Elimina un modelo de lenguaje.",
+		OperationID: "deleteLLM",
+		Tags:        []string{"LLMs"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{llmIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusNoContent:    {Description: "LLM eliminado"},
+			http.StatusConflict:     {Description: "En uso por agentes", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPatch, "/api/v1/llm/{id}/enabled", deps.withAuth(http.HandlerFunc(handlers.SetLLMEnabled)), &docs.Route{
+		Summary:     "Activar/desactivar LLM",
+		Description: "Toggle del estado enabled de un LLM.",
+		OperationID: "setLLMEnabled",
+		Tags:        []string{"LLMs"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{llmIDParam},
+		RequestBody: &docs.RequestBody{Description: "{enabled: bool}", Required: true, Value: map[string]bool{}},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Estado actualizado", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+}
