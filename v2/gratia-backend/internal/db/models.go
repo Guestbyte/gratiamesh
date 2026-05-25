@@ -91,6 +91,7 @@ type GratiaAppSetting struct {
 	LLMProviderDefaults      []byte             `db:"llm_provider_defaults" json:"llmProviderDefaults"`
 	UpdatedAt                pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 	BrandingAvatarStorageKey pgtype.Text        `db:"branding_avatar_storage_key" json:"brandingAvatarStorageKey"`
+	DashboardStatsHours      int32              `db:"dashboard_stats_hours" json:"dashboardStatsHours"`
 }
 
 type GratiaBackgroundJob struct {

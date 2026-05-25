@@ -44,11 +44,11 @@ WHERE operation = 'chat' AND source = 'raw';
 
 -- name: CountUsageLogChatSince :one
 SELECT COUNT(*)::bigint FROM gratia.usage_log
-WHERE operation = 'chat' AND source = 'raw' AND created_at >= $1;
+WHERE operation = 'chat' AND created_at >= $1;
 
 -- name: SumUsageTokensChatSince :one
 SELECT COALESCE(SUM(tokens_in + tokens_out), 0)::bigint FROM gratia.usage_log
-WHERE operation = 'chat' AND source = 'raw' AND created_at >= $1;
+WHERE operation = 'chat' AND created_at >= $1;
 
 -- name: UsageStatsChatAllGlobal :one
 SELECT

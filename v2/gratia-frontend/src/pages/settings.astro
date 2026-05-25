@@ -1,6 +1,5 @@
 ---
 import BaseLayout from '@layouts/BaseLayout.astro';
-import LoadingSpinner from '@components/ui/LoadingSpinner.astro';
 import PageHeader from '@components/ui/PageHeader.astro';
 export const prerender = true;
 ---
@@ -98,33 +97,19 @@ export const prerender = true;
             </label>
             <input type="number" id="app-rate-limit-per-minute" min="1" max="100000" class="input-field w-full max-w-xs" />
           </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-dashboard-stats-hours">
+              Dashboard stats window (hours)
+            </label>
+            <input type="number" id="app-dashboard-stats-hours" min="1" max="720" class="input-field w-full max-w-xs" />
+            <p class="text-xs text-[var(--text-muted)] mt-1 m-0">How many hours of chat usage to show in dashboard KPIs.</p>
+          </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
           <button type="button" id="app-settings-save" class="btn-primary btn-sm" data-testid="settings-save">Save</button>
           <p id="app-settings-save-status" class="text-xs m-0 text-[var(--success)] hidden" role="status"></p>
         </div>
-      </div>
-    </details>
-
-    <details class="card gm-settings-panel">
-      <summary class="card-body cursor-pointer list-none flex items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
-        <div>
-          <h2 class="font-semibold m-0">System information</h2>
-          <p class="text-sm text-[var(--text-muted)] m-0 mt-1">Version and API documentation.</p>
-        </div>
-        <span class="text-[var(--text-muted)] text-xs select-none gm-settings-chevron" aria-hidden="true">▼</span>
-      </summary>
-      <div class="card-body border-t border-[var(--border)] pt-4">
-        <p class="text-sm text-[var(--text-muted)] m-0">
-          Version: <span id="version"><LoadingSpinner inline={true} size="sm" /></span>
-        </p>
-        <p class="text-sm text-[var(--text-muted)] mt-2 m-0">
-          API Docs: <a href="/docs" class="text-[var(--accent)] hover:underline">/docs</a>
-        </p>
-        <p class="text-sm text-[var(--text-muted)] mt-1 m-0">
-          OpenAPI: <a href="/openapi.json" class="text-[var(--accent)] hover:underline">/openapi.json</a>
-        </p>
       </div>
     </details>
   </div>
@@ -145,37 +130,39 @@ export const prerender = true;
         const el = document.getElementById('settings-error');
         if (!el) return;
         if (!msg) {
-          el.hidden = true;
+          el.classList.add('hidden');
           el.textContent = '';
           return;
         }
         el.textContent = msg;
-        el.hidden = false;
+        el.classList.remove('hidden');
       }
 
       function setAvatarStatus(msg, isError) {
         const st = document.getElementById('app-brand-avatar-status');
         if (!st) return;
         if (!msg) {
-          st.hidden = true;
+          st.classList.add('hidden');
           st.textContent = '';
           return;
         }
         st.textContent = msg;
-        st.hidden = false;
+        st.classList.remove('hidden');
         st.style.color = isError ? 'var(--danger)' : 'var(--text-muted)';
       }
 
-      function setSaveStatus(msg) {
+      function setSaveStatus(msg, isError) {
         const st = document.getElementById('app-settings-save-status');
         if (!st) return;
         if (!msg) {
-          st.hidden = true;
+          st.classList.add('hidden');
           st.textContent = '';
+          st.style.color = '';
           return;
         }
         st.textContent = msg;
-        st.hidden = false;
+        st.classList.remove('hidden');
+        st.style.color = isError ? 'var(--danger)' : 'var(--success)';
       }
 
       function fillForm(d) {
@@ -193,6 +180,8 @@ export const prerender = true;
         if (rle) rle.checked = !!d.rate_limit_enabled;
         const rlp = document.getElementById('app-rate-limit-per-minute');
         if (rlp) rlp.value = String(d.rate_limit_per_minute != null ? d.rate_limit_per_minute : 250);
+        const dsh = document.getElementById('app-dashboard-stats-hours');
+        if (dsh) dsh.value = String(d.dashboard_stats_hours != null ? d.dashboard_stats_hours : 24);
         const prev = document.getElementById('app-brand-avatar-preview');
         if (prev) {
           if (d.avatar_url) {
@@ -248,6 +237,10 @@ export const prerender = true;
         let ratePerMin = rlp ? parseInt(rlp.value, 10) : 250;
         if (!Number.isFinite(ratePerMin)) ratePerMin = 250;
         ratePerMin = Math.max(1, Math.min(ratePerMin, 100000));
+        const dsh = document.getElementById('app-dashboard-stats-hours');
+        let dashHours = dsh ? parseInt(dsh.value, 10) : 24;
+        if (!Number.isFinite(dashHours)) dashHours = 24;
+        dashHours = Math.max(1, Math.min(dashHours, 720));
 
         try {
           const res = await fetch('/api/v1/app-settings', {
@@ -262,6 +255,7 @@ export const prerender = true;
               default_chunk_overlap: chunkOverlap,
               rate_limit_enabled: !!rle?.checked,
               rate_limit_per_minute: ratePerMin,
+              dashboard_stats_hours: dashHours,
             }),
           });
           if (!res.ok) {
@@ -333,21 +327,11 @@ export const prerender = true;
         }
       }
 
-      async function loadVersion() {
-        try {
-          const res = await fetch('/api/v1/version');
-          const data = await res.json();
-          const el = document.getElementById('version');
-          if (el) el.textContent = data.version;
-        } catch (_e) {}
-      }
-
       document.getElementById('app-settings-save')?.addEventListener('click', saveSettings);
       document.getElementById('app-brand-avatar-upload')?.addEventListener('click', uploadAvatar);
       document.getElementById('app-brand-avatar-remove')?.addEventListener('click', removeAvatar);
 
       loadSettings();
-      loadVersion();
     })();
   </script>
 </BaseLayout>

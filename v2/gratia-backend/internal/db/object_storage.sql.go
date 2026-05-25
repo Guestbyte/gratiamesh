@@ -52,7 +52,7 @@ SET branding_avatar_mime = NULL,
     branding_avatar_storage_key = NULL,
     branding_logo_url = NULL,
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours
 `
 
 func (q *Queries) ClearBrandingAvatarObject(ctx context.Context) (GratiaAppSetting, error) {
@@ -78,6 +78,7 @@ func (q *Queries) ClearBrandingAvatarObject(ctx context.Context) (GratiaAppSetti
 		&i.LLMProviderDefaults,
 		&i.UpdatedAt,
 		&i.BrandingAvatarStorageKey,
+		&i.DashboardStatsHours,
 	)
 	return i, err
 }
@@ -309,7 +310,7 @@ SET branding_avatar_mime = $1,
     branding_avatar_storage_key = $2,
     branding_logo_url = '/api/v1/branding/avatar',
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours
 `
 
 type SetBrandingAvatarObjectParams struct {
@@ -340,6 +341,7 @@ func (q *Queries) SetBrandingAvatarObject(ctx context.Context, arg SetBrandingAv
 		&i.LLMProviderDefaults,
 		&i.UpdatedAt,
 		&i.BrandingAvatarStorageKey,
+		&i.DashboardStatsHours,
 	)
 	return i, err
 }

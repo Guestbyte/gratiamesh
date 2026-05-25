@@ -17,6 +17,7 @@ SET current_embedding_model = $1,
     branding_name = $12,
     branding_logo_url = $13,
     llm_provider_defaults = $14,
+    dashboard_stats_hours = $15,
     updated_at = now()
 RETURNING *;
 
