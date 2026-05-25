@@ -65,8 +65,15 @@ func (s *Server) setupMiddleware() {
 	s.router.Use(middleware.RequestID)
 	s.router.Use(middleware.RealIP)
 
-	// Silenciar logs para health check y status del footer
-	s.router.Use(gratiamiddleware.ConditionalLogger(middleware.Logger, "/health", "/api/v1/footer/status"))
+	// Silenciar logs para health check, status del footer y endpoints de documentación
+	// (/docs y sus assets de Swagger UI, /openapi.json).
+	s.router.Use(gratiamiddleware.ConditionalLogger(
+		middleware.Logger,
+		"/health",
+		"/api/v1/footer/status",
+		"/docs",
+		"/openapi.json",
+	))
 
 	s.router.Use(middleware.Recoverer)
 

@@ -26,12 +26,14 @@ func SilentPaths(paths ...string) func(http.Handler) http.Handler {
 }
 
 // ConditionalLogger wraps a middleware (like middleware.Logger) and only executes it
-// if the request path is NOT in the excluded list.
+// if the request path is NOT in the excluded list. Each entry matches the URL path
+// exactly OR as a parent prefix (i.e. "/docs" silences both "/docs" and "/docs/*"
+// without accidentally matching unrelated paths like "/docsearch").
 func ConditionalLogger(logger func(http.Handler) http.Handler, excludePaths ...string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			for _, path := range excludePaths {
-				if r.URL.Path == path {
+				if r.URL.Path == path || strings.HasPrefix(r.URL.Path, path+"/") {
 					next.ServeHTTP(w, r)
 					return
 				}
