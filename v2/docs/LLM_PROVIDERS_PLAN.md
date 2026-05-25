@@ -145,7 +145,7 @@ Definido en código (no en BD), similar a SofIA v1:
 
 ### Test de Conexión
 
-Usa `/raw/v1/chat/completions` con el modelo especificado. Bifrost resuelve el provider y modelo. Devuelve `{success: true}` o `{success: false, error: "..."}`.
+Usa `/v1/chat/completions` con el modelo especificado. Bifrost resuelve el provider y modelo. Devuelve `{success: true}` o `{success: false, error: "..."}`.
 
 ### Fases de Implementación
 
