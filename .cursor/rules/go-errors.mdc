@@ -1,0 +1,127 @@
+---
+description: Go error handling - custom types, wrapping and panic policy
+globs: **/*.go
+alwaysApply: false
+---
+
+# Go: manejo de errores efectivo
+
+Errores explícitos. Cada llamada que devuelve `error` debe ser comprobada. No silenciar con `_` salvo en tests con motivo claro.
+
+## Errores sentinela con `errors.New`
+
+Define errores reutilizables a nivel de paquete con prefijo `Err`. Permite a los callers comparar con `errors.Is`.
+
+```go
+package user
+
+import "errors"
+
+var (
+    ErrNotFound      = errors.New("user not found")
+    ErrAlreadyExists = errors.New("user already exists")
+)
+```
+
+## Wrap con contexto usando `%w`
+
+Agrega contexto al subir por el stack, preservando la cadena con `%w`. Nunca uses `%s` o `%v` sobre el error si quieres conservar `errors.Is`/`errors.As`.
+
+```go
+// ✅ BIEN
+res, err := repo.Get(ctx, id)
+if err != nil {
+    return nil, fmt.Errorf("get user %s: %w", id, err)
+}
+
+// ❌ EVITAR — pierde la cadena
+return nil, fmt.Errorf("get user %s: %v", id, err)
+```
+
+Comprobación arriba en la pila:
+
+```go
+if errors.Is(err, user.ErrNotFound) {
+    return c.JSON(http.StatusNotFound, ...)
+}
+```
+
+## Tipos de error custom
+
+Cuando necesitas adjuntar datos (código, campo, status HTTP), define un tipo que implemente `error`. Expón un método `Unwrap()` si envuelve otro error.
+
+```go
+type ValidationError struct {
+    Field string
+    Msg   string
+    Err   error
+}
+
+func (e *ValidationError) Error() string {
+    return fmt.Sprintf("validation %s: %s", e.Field, e.Msg)
+}
+
+func (e *ValidationError) Unwrap() error { return e.Err }
+```
+
+Captura con `errors.As`:
+
+```go
+var vErr *ValidationError
+if errors.As(err, &vErr) {
+    // usar vErr.Field, vErr.Msg
+}
+```
+
+## Evita panics fuera de casos excepcionales
+
+`panic` sólo para violaciones de invariantes irrecuperables (config imposible al iniciar, asserts en `init()`). Nunca para flujos de negocio ni para "atajar" un error.
+
+```go
+// ❌ EVITAR
+if err != nil { panic(err) }
+
+// ✅ BIEN
+if err != nil { return fmt.Errorf("loading config: %w", err) }
+```
+
+## Recover en bordes: handlers, jobs, goroutines
+
+Si un panic puede escapar (handler HTTP, worker de background, goroutine lanzada), envuelve con `defer recover()` y conviértelo en `error` + log. Sin esto, un panic en una goroutine **mata todo el proceso**.
+
+```go
+// ✅ BIEN — recover en goroutine
+go func() {
+    defer func() {
+        if r := recover(); r != nil {
+            log.Error("panic en worker", "recover", r, "stack", debug.Stack())
+        }
+    }()
+    runJob(ctx)
+}()
+
+// ✅ BIEN — recover en middleware HTTP
+func RecoverMiddleware(next http.Handler) http.Handler {
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        defer func() {
+            if rec := recover(); rec != nil {
+                log.Error("panic en handler", "recover", rec, "path", r.URL.Path)
+                http.Error(w, "internal error", http.StatusInternalServerError)
+            }
+        }()
+        next.ServeHTTP(w, r)
+    })
+}
+```
+
+Reglas:
+
+- `recover` sólo funciona dentro de un `defer`.
+- Loguea siempre el panic + stack (`runtime/debug.Stack()`).
+- No uses `recover` para control de flujo: sigue siendo una red de seguridad, no un `catch`.
+
+## Reglas adicionales
+
+- No devuelvas `nil, nil` ni `value, nil` cuando el valor no sea utilizable: marca el contrato claramente.
+- Ordena: primero el error, luego el camino feliz (`if err != nil { return }` → return temprano).
+- En handlers HTTP, mapea errores a status codes con `errors.Is`/`errors.As`, no con strings.

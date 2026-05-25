@@ -1,0 +1,82 @@
+---
+description: Go data structures and performance patterns
+globs: **/*.go
+alwaysApply: false
+---
+
+# Go: estructuras de datos y rendimiento
+
+Elegir la estructura correcta es la optimización más barata. Mide antes de microoptimizar (`go test -bench`, `pprof`).
+
+## Slices sobre arrays
+
+Usa slices (`[]T`) por defecto: dinámicos, paso por referencia barato. Reserva arrays (`[N]T`) sólo cuando el tamaño es fijo y conocido en compile-time (claves criptográficas, buffers de tamaño exacto).
+
+Pre-asigna capacidad si conoces (o estimas) el tamaño final para evitar realocaciones:
+
+```go
+// ✅ BIEN — capacidad conocida
+out := make([]User, 0, len(rows))
+for _, r := range rows {
+    out = append(out, toUser(r))
+}
+
+// ❌ EVITAR — crecimiento por realocación
+var out []User
+for _, r := range rows {
+    out = append(out, toUser(r))
+}
+```
+
+## Maps para lookups O(1)
+
+Usa `map[K]V` para búsquedas frecuentes por clave. Pre-dimensiona con `make(map[K]V, n)` si conoces la cardinalidad.
+
+```go
+// ✅ BIEN
+byID := make(map[string]*User, len(users))
+for _, u := range users {
+    byID[u.ID] = u
+}
+```
+
+- No itereses un `map` esperando orden: en Go el orden es aleatorio.
+- Si necesitas orden estable, ordena las claves aparte (`sort.Strings(keys)`).
+
+## Structs con `omitempty` en JSON
+
+Reduce payload omitiendo campos cero. Útil sobre todo en APIs públicas y respuestas de chat/agents donde el frontend ignora nulos.
+
+```go
+type User struct {
+    ID    string `json:"id"`
+    Name  string `json:"name"`
+    Email string `json:"email,omitempty"`
+    Bio   string `json:"bio,omitempty"`
+}
+```
+
+Cuidado: `omitempty` omite el "zero value" del tipo. Para distinguir "ausente" de "string vacío" usa `*string` o `sql.NullString`.
+
+## Otras buenas prácticas
+
+- **`strings.Builder`** para concatenar muchos strings en bucle (evita N realocaciones).
+- **`sync.Pool`** sólo para objetos costosos reutilizables (buffers, structs grandes); no para nada barato.
+- **Pasar por puntero** structs grandes (>~64 bytes) o cuando se mutan; pasar por valor structs pequeños inmutables.
+- **`context.Context` primero** en la firma; nunca lo guardes en un struct.
+- **`io.Reader`/`io.Writer`** en lugar de `[]byte` cuando puedas streamear.
+
+```go
+// ✅ BIEN
+var b strings.Builder
+for _, p := range parts {
+    b.WriteString(p)
+}
+return b.String()
+
+// ❌ EVITAR — O(N²) por realocación
+s := ""
+for _, p := range parts {
+    s += p
+}
+```

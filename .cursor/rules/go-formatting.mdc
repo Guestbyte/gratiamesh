@@ -1,0 +1,70 @@
+---
+description: Go formatting standards (gofmt, line length)
+globs: **/*.go
+alwaysApply: false
+---
+
+# Go: formato del código
+
+## `gofmt` es obligatorio
+
+Todo `.go` debe pasar por `gofmt` antes de commitear. No discutimos indentación, espaciado ni alineación: lo decide la herramienta.
+
+```bash
+# Un fichero
+gofmt -w your_file.go
+
+# Todo el módulo
+gofmt -w v2/gratia-backend/
+
+# Verificar (CI / pre-commit): exit code != 0 si hay diferencias
+gofmt -l v2/gratia-backend/
+```
+
+`goimports` (superset de `gofmt`) también ordena los imports — preferido si está disponible:
+
+```bash
+goimports -w v2/gratia-backend/
+```
+
+Configura tu editor para `format on save`. En CI fallar si `gofmt -l` lista algo.
+
+## Longitud de línea: ≤ 150 caracteres
+
+**IMPORTANTE**: mantén las líneas bajo 150 caracteres. `gofmt` no rompe líneas largas — esa decisión es tuya.
+
+Estrategias para acortar:
+
+- Extraer expresiones a variables locales con nombre descriptivo.
+- Romper firmas largas un parámetro por línea.
+- Romper cadenas de métodos en varias líneas.
+
+```go
+// ❌ EVITAR — línea larga ilegible
+result, err := someService.WithContext(ctx).WithTimeout(30*time.Second).WithRetries(3).Execute(req, opts, callback)
+
+// ✅ BIEN — encadenado partido
+result, err := someService.
+    WithContext(ctx).
+    WithTimeout(30 * time.Second).
+    WithRetries(3).
+    Execute(req, opts, callback)
+
+// ✅ BIEN — firma larga partida
+func ProcessUserRequest(
+    ctx context.Context,
+    user *User,
+    req *Request,
+    opts ...Option,
+) (*Response, error) {
+    // ...
+}
+```
+
+No persigas los 150 a costa de claridad: si partir empeora la lectura, deja la línea larga y comenta el porqué.
+
+## Checklist antes de commit
+
+- [ ] `gofmt -l` no devuelve nada
+- [ ] `go vet ./...` limpio
+- [ ] No hay líneas > 150 caracteres (sin justificación)
