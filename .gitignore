@@ -46,3 +46,5 @@ v2/**/tmp
 v2/**/main
 v2/**/gratia
 v2/bin
+.secrets/*.txt
+.secrets/*.env
