@@ -135,6 +135,7 @@ func (s *Server) Router() *chi.Mux {
 // with a bounded retry loop, backfills API keys, starts the job runner
 // and finally serves traffic on $PORT (default 8080).
 func (s *Server) Run() {
+	startedAt := time.Now()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	if err := db.WaitForDatabase(ctx); err != nil {
 		cancel()
@@ -178,6 +179,6 @@ func (s *Server) Run() {
 	}
 
 	addr := ":" + port
-	log.Printf("GratiaMesh v2 on %s", addr)
+	printStartupBanner(addr, startedAt)
 	log.Fatal(http.ListenAndServe(addr, s.router))
 }
