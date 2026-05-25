@@ -11,6 +11,7 @@ import (
 
 	"gratia/internal/db"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -21,8 +22,20 @@ func setupTestDB(t *testing.T) (*db.Queries, context.Context) {
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
+	// Registered first → runs last (LIFO), after any row-cleanup callbacks below.
 	t.Cleanup(func() { pool.Close() })
 	return db.New(pool), context.Background()
+}
+
+// cleanupProvider registers a t.Cleanup that deletes the given provider, logging
+// (but not failing) on error. Keeps the test DB free of orphan fixtures.
+func cleanupProvider(t *testing.T, q *db.Queries, id uuid.UUID) {
+	t.Helper()
+	t.Cleanup(func() {
+		if err := q.DeleteLLMProvider(context.Background(), id); err != nil {
+			t.Logf("cleanup DeleteLLMProvider(%s): %v", id, err)
+		}
+	})
 }
 
 func TestReconcileAll(t *testing.T) {
@@ -31,7 +44,7 @@ func TestReconcileAll(t *testing.T) {
 	name := fmt.Sprintf("reconcile-test-%d", time.Now().UnixNano())
 	config, _ := json.Marshal(map[string]interface{}{"api_key": "test"})
 
-	_, err := q.CreateLLMProvider(ctx, db.CreateLLMProviderParams{
+	provider, err := q.CreateLLMProvider(ctx, db.CreateLLMProviderParams{
 		Name:    name,
 		Kind:    "openai",
 		Config:  config,
@@ -40,6 +53,7 @@ func TestReconcileAll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create provider: %v", err)
 	}
+	cleanupProvider(t, q, provider.ID)
 
 	callCount := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -86,6 +100,7 @@ func TestReconcileProvider(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create provider: %v", err)
 	}
+	cleanupProvider(t, q, provider.ID)
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/providers" && r.Method == http.MethodPost {
@@ -125,6 +140,7 @@ func TestReconcileAllSetsLastSynced(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create provider: %v", err)
 	}
+	cleanupProvider(t, q, provider.ID)
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/providers" && r.Method == http.MethodPost {

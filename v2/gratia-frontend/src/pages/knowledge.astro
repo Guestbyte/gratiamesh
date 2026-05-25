@@ -37,7 +37,16 @@ export const prerender = true;
         ],
       },
     ]}
-  />
+  >
+    <select id="knowledge-docs" class="input-field text-sm" aria-label="knowledge-docs">
+      <option value="">All docs</option>
+      <option value="has">Has documents</option>
+      <option value="empty">Empty</option>
+    </select>
+    <select id="knowledge-embedding" class="input-field text-sm" aria-label="knowledge-embedding">
+      <option value="">All embedding models</option>
+    </select>
+  </ListToolbar>
 
   <div id="knowledge-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
   <div id="knowledge-empty" class="hidden p-8 text-center text-[var(--text-muted)]">
@@ -235,10 +244,17 @@ export const prerender = true;
         const filter = GMListFilters.readSelect('knowledge-status');
         const source = GMListFilters.readSelect('knowledge-source');
         const search = GMListFilters.readSearch('knowledge-search');
+        const docs = GMListFilters.readSelect('knowledge-docs');
+        const embedding = GMListFilters.readSelect('knowledge-embedding');
 
         const filtered = items.filter((k) => {
           if (filter && k.status !== filter) return false;
           if (source && (k.sourceType || k.source_type || 'files') !== source) return false;
+          const count = k.documentCount ?? k.document_count ?? (k.documents || []).length;
+          if (docs === 'has' && count === 0) return false;
+          if (docs === 'empty' && count > 0) return false;
+          const embId = k.embeddingLlmId || k.embedding_llm_id || '';
+          if (embedding && embId !== embedding) return false;
           return GMListFilters.matchesFields(k, search, ['name']);
         });
 
@@ -550,11 +566,30 @@ export const prerender = true;
       loadKnowledge();
     }
 
+    async function loadEmbeddingFilter() {
+      const sel = document.getElementById('knowledge-embedding');
+      if (!sel) return;
+      try {
+        const res = await fetch('/api/v1/llm?type=embeddings', { credentials: 'include' });
+        const llms = res.ok ? await res.json() : [];
+        const enabled = (llms || []).filter((l) => l.enabled !== false);
+        sel.innerHTML = '<option value="">All embedding models</option>' +
+          enabled.map((l) => `<option value="${l.id}">${escapeHtml(l.name)}</option>`).join('');
+      } catch (_e) {
+        sel.innerHTML = '<option value="">All embedding models</option>';
+      }
+    }
+
+    async function initKnowledge() {
+      await loadEmbeddingFilter();
+      loadKnowledge();
+    }
+
     GMListFilters.wire({
       searchId: 'knowledge-search',
-      filterIds: ['knowledge-status', 'knowledge-source'],
+      filterIds: ['knowledge-status', 'knowledge-source', 'knowledge-docs', 'knowledge-embedding'],
       onFilter: loadKnowledge,
     });
-    loadKnowledge();
+    initKnowledge();
   </script>
 </BaseLayout>

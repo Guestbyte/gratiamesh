@@ -47,7 +47,7 @@ func CreateDatasource(w http.ResponseWriter, r *http.Request) {
 		Name:   req.Name,
 		Kind:   req.Kind,
 		Config: req.Config,
-		Status: "pending",
+		Status: "unknown",
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/datasources", err)
