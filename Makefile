@@ -78,15 +78,15 @@ help:
 # DEVELOPMENT
 # =============================================================================
 
-## Start full stack: gratiamesh + bifrost + postgresql + tika
+## Start core stack: gratiamesh + bifrost + postgresql (Tika is optional via profile v2)
 dev:
-	@echo "$(CYAN)[dev] Starting GratiaMesh v2 stack...$(RESET)"
+	@echo "$(CYAN)[dev] Starting GratiaMesh v2 core stack...$(RESET)"
 	cd "$(CURDIR)" && docker compose up -d --build
 	@echo "$(GREEN)[dev] Stack running:$(RESET)"
 	@echo "  API     : http://localhost:8080"
 	@echo "  Bifrost : http://localhost:8082"
 	@echo "  Postgres: localhost:5432"
-	@echo "  Tika    : http://localhost:9998"
+	@echo "  $(YELLOW)Tika    : (inactive, use --profile v2 to start)$(RESET)"
 
 ## Stop all containers
 dev-down:
