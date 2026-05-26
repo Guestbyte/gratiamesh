@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -67,7 +68,7 @@ func (t *TikaClient) Extract(ctx context.Context, contentType string, body io.Re
 		return "", err
 	}
 	span.SetAttributes(attribute.Int("tika.size_bytes", len(b)))
-	return string(b), nil
+	return strings.ToValidUTF8(string(b), ""), nil
 }
 
 func Chunk(text string, size, overlap int) []string {

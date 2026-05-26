@@ -111,6 +111,7 @@ export const prerender = true;
           <span id="detail-status" class="badge badge-info">...</span>
           <span id="detail-source" class="badge"></span>
           <span id="detail-doc-count" class="badge text-xs"></span>
+          <span id="detail-agent-count" class="badge badge-warning text-xs hidden"></span>
         </div>
         <div id="detail-s3-actions" class="hidden mb-4">
           <button type="button" class="btn-secondary btn-sm" onclick="syncS3()">Sync from S3</button>
@@ -141,8 +142,36 @@ export const prerender = true;
           <pre id="doc-preview-body" class="text-xs whitespace-pre-wrap max-h-48 overflow-y-auto m-0 font-mono text-[var(--text-muted)]"></pre>
         </div>
         <div class="flex gap-2 flex-wrap">
+          <button type="button" onclick="openEditModal()" class="btn-secondary btn-sm" data-testid="knowledge-edit">Edit</button>
           <button type="button" onclick="reindexCurrent()" class="btn-secondary btn-sm">Reindex all</button>
           <button type="button" onclick="deleteCurrent()" class="btn-danger btn-sm">Delete collection</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="editModal" class="gm-overlay-modal" onclick="if (event.target === this) closeOverlayModal('editModal')">
+    <div class="gm-overlay-modal__panel" style="width:min(92vw,32rem);">
+      <div class="card-body space-y-4">
+        <h3 class="text-lg font-bold">Edit knowledge collection</h3>
+        <div>
+          <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Name</label>
+          <input id="edit-name" class="input-field w-full" required />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Description</label>
+          <textarea id="edit-desc" class="input-field w-full" rows="2"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Embedding model</label>
+          <select id="edit-embedding-llm" class="input-field w-full" required>
+            <option value="">Loading embedding models…</option>
+          </select>
+          <p class="text-xs text-[var(--text-muted)] mt-1">Changing the model triggers a full reindex of every chunk.</p>
+        </div>
+        <div class="flex gap-2 justify-end">
+          <button type="button" class="btn-ghost" onclick="closeOverlayModal('editModal')">Cancel</button>
+          <button type="button" id="edit-save-btn" class="btn-primary" onclick="saveEdit()">Save</button>
         </div>
       </div>
     </div>
@@ -200,7 +229,7 @@ export const prerender = true;
       if (!name) return;
       const embeddingLlmId = document.getElementById('create-embedding-llm')?.value?.trim();
       if (!embeddingLlmId) {
-        window.showToast?.('Select an embedding model', 'error');
+        window.sofiaToast?.('Select an embedding model', 'error');
         return;
       }
       const body = {
@@ -213,7 +242,7 @@ export const prerender = true;
         body.s3_prefix = document.getElementById('create-s3-prefix').value.trim();
         body.s3_bucket = document.getElementById('create-s3-bucket').value.trim();
         if (!body.s3_prefix) {
-          window.showToast?.('S3 prefix is required', 'error');
+          window.sofiaToast?.('S3 prefix is required', 'error');
           return;
         }
       }
@@ -225,7 +254,7 @@ export const prerender = true;
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        window.showToast?.(err.error || 'Create failed', 'error');
+        window.sofiaToast?.(err.error || 'Create failed', 'error');
         return;
       }
       closeOverlayModal('createModal');
@@ -281,6 +310,7 @@ export const prerender = true;
                 </div>
                 <div class="font-medium text-sm truncate mb-1">${escapeHtml(k.name)}</div>
                 <div class="text-xs text-[var(--text-muted)]">${st === 's3' ? 'S3: ' + escapeHtml(pgField(k.s3Prefix || k.s3_prefix) || '—') : 'File uploads'}</div>
+                ${(k.agentCount ?? k.agent_count ?? 0) > 0 ? `<div class="text-xs text-[var(--text-muted)] mt-1">${k.agentCount ?? k.agent_count} agent${(k.agentCount ?? k.agent_count) === 1 ? '' : 's'}</div>` : ''}
               </div>
             </div>`;
           })
@@ -427,7 +457,7 @@ export const prerender = true;
         a.remove();
         URL.revokeObjectURL(url);
       } catch (e) {
-        window.showToast?.(String(e.message || e), 'error');
+        window.sofiaToast?.(String(e.message || e), 'error');
       }
     }
 
@@ -445,12 +475,12 @@ export const prerender = true;
         credentials: 'include',
       });
       if (res.ok) {
-        window.showToast?.('Document removed', 'success');
+        window.sofiaToast?.('Document removed', 'success');
         await loadDocuments(knowledgeId);
         loadKnowledge();
       } else {
         const err = await res.json().catch(() => ({}));
-        window.showToast?.(err.error || 'Delete failed', 'error');
+        window.sofiaToast?.(err.error || 'Delete failed', 'error');
       }
     }
 
@@ -469,6 +499,16 @@ export const prerender = true;
       const count = k.documentCount ?? k.document_count ?? (k.documents || []).length;
       const countEl = document.getElementById('detail-doc-count');
       if (countEl) countEl.textContent = `${count} file${count === 1 ? '' : 's'}`;
+      const agentCount = k.agentCount ?? k.agent_count ?? 0;
+      const agentEl = document.getElementById('detail-agent-count');
+      if (agentEl) {
+        if (agentCount > 0) {
+          agentEl.textContent = `${agentCount} agent${agentCount === 1 ? '' : 's'}`;
+          agentEl.classList.remove('hidden');
+        } else {
+          agentEl.classList.add('hidden');
+        }
+      }
       document.getElementById('detail-s3-actions').classList.toggle('hidden', st !== 's3');
       document.getElementById('detail-upload-zone').classList.toggle('hidden', st === 's3');
       openOverlayModal('detailModal');
@@ -495,16 +535,28 @@ export const prerender = true;
       if (res.ok) {
         const data = await res.json().catch(() => ({}));
         if (data.embedding_warning) {
-          window.showToast?.('Saved (text indexed; embeddings failed — check Bifrost embedding model)', 'warning');
+          await window.sofiaConfirm?.({
+            title: 'Embeddings failed',
+            message:
+              data.embedding_warning +
+              ' The file is stored and the text is searchable via trigram fallback, but vector search will not work until the embedding model is fixed.',
+            infoOnly: true,
+            danger: true,
+          });
         } else {
-          window.showToast?.('Document ingested', 'success');
+          window.sofiaToast?.('Document ingested', 'success');
         }
         await loadDocuments(currentKnowledgeId);
         loadKnowledge();
       } else {
         const err = await res.json().catch(() => ({}));
         const msg = typeof err.error === 'string' ? err.error : err.error || 'Upload failed';
-        window.showToast?.(msg, 'error');
+        await window.sofiaConfirm?.({
+          title: 'Upload failed',
+          message: msg,
+          infoOnly: true,
+          danger: true,
+        });
       }
       e.target.value = '';
     });
@@ -522,11 +574,129 @@ export const prerender = true;
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        window.showToast?.(`Imported ${data.imported || 0}, skipped ${data.skipped || 0}`, 'success');
+        window.sofiaToast?.(`Imported ${data.imported || 0}, skipped ${data.skipped || 0}`, 'success');
         await loadDocuments(currentKnowledgeId);
         loadKnowledge();
       } else {
-        window.showToast?.(data.error || 'Sync failed', 'error');
+        await window.sofiaConfirm?.({
+          title: 'Sync failed',
+          message: data.error || 'Sync failed',
+          infoOnly: true,
+          danger: true,
+        });
+      }
+    }
+
+    async function loadEmbeddingLLMsInto(selectId, currentId) {
+      const sel = document.getElementById(selectId);
+      if (!sel) return;
+      try {
+        const res = await fetch('/api/v1/llm?type=embeddings', { credentials: 'include' });
+        if (!res.ok) throw new Error('fetch failed');
+        const llms = await res.json();
+        const enabled = (llms || []).filter((l) => l.enabled !== false);
+        if (enabled.length === 0) {
+          sel.innerHTML = '<option value="">No embedding models — add one in LLMs</option>';
+          return;
+        }
+        const cur = currentId || '';
+        sel.innerHTML =
+          '<option value="">Select embedding model…</option>' +
+          enabled
+            .map((l) => {
+              const label = `${l.name} (${l.provider}/${l.modelName || l.model_name || 'model'})`;
+              const isSelected = l.id === cur ? ' selected' : '';
+              return `<option value="${l.id}"${isSelected}>${escapeHtml(label)}</option>`;
+            })
+            .join('');
+      } catch (_e) {
+        sel.innerHTML = '<option value="">Could not load embedding models</option>';
+      }
+    }
+
+    async function openEditModal() {
+      if (!currentKnowledge) return;
+      const k = currentKnowledge;
+      document.getElementById('edit-name').value = k.name || '';
+      document.getElementById('edit-desc').value = pgField(k.description) || '';
+      const currentLlm = k.embeddingLlmId || k.embedding_llm_id || '';
+      const llmId =
+        currentLlm && typeof currentLlm === 'object'
+          ? currentLlm.Valid === false
+            ? ''
+            : String(currentLlm.UUID || '')
+          : String(currentLlm || '');
+      openOverlayModal('editModal');
+      await loadEmbeddingLLMsInto('edit-embedding-llm', llmId);
+    }
+
+    async function saveEdit() {
+      if (!currentKnowledgeId) return;
+      const name = document.getElementById('edit-name').value.trim();
+      const desc = document.getElementById('edit-desc').value.trim();
+      const embeddingLlmId = document.getElementById('edit-embedding-llm').value.trim();
+      if (!name) {
+        window.sofiaToast?.('Name is required', 'error');
+        return;
+      }
+      if (!embeddingLlmId) {
+        window.sofiaToast?.('Select an embedding model', 'error');
+        return;
+      }
+      const prevLlmRaw = currentKnowledge?.embeddingLlmId || currentKnowledge?.embedding_llm_id || '';
+      const prevLlmId =
+        prevLlmRaw && typeof prevLlmRaw === 'object'
+          ? prevLlmRaw.Valid === false
+            ? ''
+            : String(prevLlmRaw.UUID || '')
+          : String(prevLlmRaw || '');
+      const willReindex = embeddingLlmId !== prevLlmId;
+
+      const btn = document.getElementById('edit-save-btn');
+      const prevText = btn?.textContent;
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = willReindex ? 'Saving & reindexing…' : 'Saving…';
+      }
+
+      try {
+        const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            name,
+            description: desc,
+            embedding_llm_id: embeddingLlmId,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          window.sofiaToast?.(data.error || 'Update failed', 'error');
+          return;
+        }
+        if (data.embedding_warning) {
+          await window.sofiaConfirm?.({
+            title: 'Reindex completed with warnings',
+            message: data.embedding_warning,
+            infoOnly: true,
+            danger: true,
+          });
+        } else if (data.reindexed) {
+          window.sofiaToast?.('Updated and reindexed with the new embedding model', 'success');
+        } else {
+          window.sofiaToast?.('Collection updated', 'success');
+        }
+        closeOverlayModal('editModal');
+        await openDetail(currentKnowledgeId);
+        loadKnowledge();
+      } catch (_e) {
+        window.sofiaToast?.('Network error during save', 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          if (prevText) btn.textContent = prevText;
+        }
       }
     }
 
@@ -541,12 +711,22 @@ export const prerender = true;
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          window.showToast?.(data.error || 'Reindex failed', 'error');
+          await window.sofiaConfirm?.({
+            title: 'Reindex failed',
+            message: data.error || 'Reindex failed',
+            infoOnly: true,
+            danger: true,
+          });
         } else {
-          window.showToast?.('Reindex completed', 'success');
+          window.sofiaToast?.('Reindex completed', 'success');
         }
       } catch (_e) {
-        window.showToast?.('Connection error during reindex', 'error');
+        await window.sofiaConfirm?.({
+          title: 'Reindex failed',
+          message: 'Connection error during reindex',
+          infoOnly: true,
+          danger: true,
+        });
       }
       await openDetail(currentKnowledgeId);
       loadKnowledge();

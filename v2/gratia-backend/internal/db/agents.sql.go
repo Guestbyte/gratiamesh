@@ -23,6 +23,17 @@ func (q *Queries) CountAgents(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countAgentsByKnowledgeID = `-- name: CountAgentsByKnowledgeID :one
+SELECT COUNT(*) FROM gratia.agents WHERE $1 = ANY(knowledge_ids)
+`
+
+func (q *Queries) CountAgentsByKnowledgeID(ctx context.Context, knowledgeIds []uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countAgentsByKnowledgeID, knowledgeIds)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countAgentsByType = `-- name: CountAgentsByType :many
 SELECT agent_type, COUNT(*) FROM gratia.agents GROUP BY agent_type
 `
