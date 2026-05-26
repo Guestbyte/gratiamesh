@@ -27,6 +27,7 @@ type CreateKnowledgeCollectionRequest struct {
 type KnowledgeDetailResponse struct {
 	db.GratiaKnowledge
 	DocumentCount int64                        `json:"document_count"`
+	AgentCount    int64                        `json:"agent_count"`
 	Documents     []db.GratiaKnowledgeDocument `json:"documents,omitempty"`
 }
 
@@ -98,10 +99,18 @@ func GetKnowledgeDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	docs, _ := queries.ListKnowledgeDocuments(ctx, id)
 	count, _ := queries.CountKnowledgeDocuments(ctx, id)
+
+	// Count agents referencing this knowledge via pgx (sqlc passes []uuid.UUID
+	// which pgx may mis-cast to jsonb for ANY($1) when the column is uuid[]).
+	var agentCount int64
+	row := db.Pool.QueryRow(ctx, "SELECT COUNT(*) FROM gratia.agents WHERE $1 = ANY(knowledge_ids)", id)
+	_ = row.Scan(&agentCount)
+
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(KnowledgeDetailResponse{
 		GratiaKnowledge: k,
 		DocumentCount:   count,
+		AgentCount:      agentCount,
 		Documents:       docs,
 	})
 }

@@ -26,3 +26,6 @@ SELECT COUNT(*) FROM gratia.agents;
 
 -- name: CountAgentsByType :many
 SELECT agent_type, COUNT(*) FROM gratia.agents GROUP BY agent_type;
+
+-- name: CountAgentsByKnowledgeID :one
+SELECT COUNT(*) FROM gratia.agents WHERE $1::uuid = ANY(knowledge_ids);

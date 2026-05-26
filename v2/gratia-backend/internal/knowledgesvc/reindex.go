@@ -43,7 +43,7 @@ func ReindexKnowledge(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID)
 		return err
 	}
 	for _, doc := range docs {
-		text := strings.TrimSpace(pgText(doc.ExtractedText))
+		text := strings.ToValidUTF8(strings.TrimSpace(pgText(doc.ExtractedText)), "")
 		if text == "" {
 			continue
 		}
@@ -74,6 +74,7 @@ func appendDocumentChunks(ctx context.Context, q *db.Queries, knowledgeID, docID
 	}
 	startOrd := int32(len(existing))
 	for i, part := range parts {
+		part = strings.ToValidUTF8(part, "")
 		_, err := q.CreateChunk(ctx, db.CreateChunkParams{
 			KnowledgeID: knowledgeID,
 			Ord:         startOrd + int32(i),
