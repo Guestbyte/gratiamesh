@@ -20,7 +20,7 @@
     apiDocs: 'API Docs', management: 'Management', configuration: 'Configuration',
     system: 'System', version: 'Version', health: 'Health', healthy: 'Healthy',
     degraded: 'Degraded', unavailable: 'Unavailable', checking: 'Checking...',
-    enabled: 'Enabled', disabled: 'Disabled',
+    enabled: 'Enabled', disabled: 'Disabled', toggleTheme: 'Toggle theme',
   },
   login: {
     title: 'GratiaMesh', subtitle: 'Sign in to continue',
@@ -116,8 +116,43 @@ window.t = function (key, fallback) {
   }
   return val !== undefined ? val : (fallback !== undefined ? fallback : key);
 };
-</script><link rel="stylesheet" href="/_astro/login.JOepsdhV.css">
-<link rel="stylesheet" href="/_astro/dlq.BFlvFMAL.css"></head> <body class="layout-body"> <a href="#main-content" class="gm-skip-link">Skip to content</a> <script>
+</script><script>/**
+ * Client-side list search/filter helpers for admin tables (inline scripts).
+ */
+window.GMListFilters = {
+  wire({ searchId, filterIds = [], onFilter }) {
+    const run = typeof onFilter === 'function' ? onFilter : () => {};
+    if (searchId) {
+      const search = document.getElementById(searchId);
+      if (search) search.addEventListener('input', run);
+    }
+    filterIds.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('change', run);
+    });
+  },
+
+  readSearch(searchId) {
+    const el = searchId && document.getElementById(searchId);
+    return el && el.value ? el.value.trim().toLowerCase() : '';
+  },
+
+  readSelect(selectId) {
+    const el = selectId && document.getElementById(selectId);
+    return el ? el.value : '';
+  },
+
+  matchesFields(item, query, fields) {
+    if (!query) return true;
+    return fields.some((key) =>
+      String(item[key] ?? '')
+        .toLowerCase()
+        .includes(query)
+    );
+  },
+};
+</script><link rel="stylesheet" href="/_astro/login.Bko9LbLf.css">
+<link rel="stylesheet" href="/_astro/dlq.Cy9aeuNk.css"></head> <body class="layout-body"> <a href="#main-content" class="gm-skip-link">Skip to content</a> <script>
         fetch('/api/v1/auth/me', { credentials: 'include' })
           .then((r) => {
             if (!r.ok) window.location.href = '/login';
@@ -125,25 +160,118 @@ window.t = function (key, fallback) {
           .catch(() => {
             window.location.href = '/login';
           });
-      </script> <div class="gm-app"> <aside class="gm-sidebar" id="sidebar" data-testid="app-sidebar"> <div class="gm-sidebar__brand"> <div class="gm-sidebar__brand-icon" aria-hidden="true">G</div> <span class="gm-sidebar__brand-text">GratiaMesh</span> </div> <nav class="gm-sidebar__nav" aria-label="Main"> <div class="gm-sidebar__section"> <a href="/" class="gm-sidebar__link" data-testid="nav-dashboard"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"></path></svg> <span data-i18n="common.dashboard">Dashboard</span> </a><a href="/chat" class="gm-sidebar__link" data-testid="nav-chat"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg> <span data-i18n="common.chat">Chat</span> </a> </div> <div class="gm-sidebar__section"> <div class="gm-sidebar__divider" data-i18n="common.management">Management</div> <a href="/agents" class="gm-sidebar__link" data-testid="nav-agents"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 8V4H8M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 8h4M8 8H4M9 16v2M15 16v2M8 20h8"></path></svg> <span data-i18n="common.agents">Agents</span> </a><a href="/knowledge" class="gm-sidebar__link gm-sidebar__link--active" aria-current="page" data-testid="nav-knowledge"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg> <span data-i18n="common.knowledge">Knowledge</span> </a><a href="/datasources" class="gm-sidebar__link" data-testid="nav-datasources"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 2v20M4.93 4.93a10 10 0 0 0 0 14.14M19.07 4.93a10 10 0 0 1 0 14.14M2 12h4M18 12h4"></path></svg> <span data-i18n="common.datasources">Datasources</span> </a> </div> <div class="gm-sidebar__section"> <div class="gm-sidebar__divider" data-i18n="common.configuration">Configuration</div> <a href="/llms" class="gm-sidebar__link" data-testid="nav-llms"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg> <span data-i18n="common.llms">LLM Providers</span>  </a><a href="/users" class="gm-sidebar__link" data-testid="nav-users"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg> <span data-i18n="common.users">Users</span>  </a><a href="/settings" class="gm-sidebar__link" data-testid="nav-settings"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg> <span data-i18n="common.settings">Settings</span>  </a><a href="/admin/dlq" class="gm-sidebar__link" data-testid="nav-dlq" id="nav-dlq"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM12 8v4M12 16h.01"></path></svg> <span data-i18n="common.dlq">DLQ</span> <span class="gm-sidebar__badge" id="dlq-badge" style="display:none" data-testid="dlq-badge">0</span> </a> </div> <div class="gm-sidebar__section"> <div class="gm-sidebar__divider" data-i18n="common.system">System</div> <a href="/metrics" class="gm-sidebar__link" data-testid="nav-metrics"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M3 3v18h18M7 16V9M12 16V5M17 16v-3"></path></svg> <span data-i18n="common.metrics">Metrics</span> </a><a href="/docs" class="gm-sidebar__link" data-testid="nav-docs"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M10 13l-2 2 2 2M14 17l2-2-2-2"></path></svg> <span data-i18n="common.apiDocs">API Docs</span> </a> </div> </nav> </aside> <div class="gm-overlay" id="overlay" onclick="toggleSidebar()"></div> <div class="gm-main"> <header class="gm-header"> <div class="flex items-center gap-3"> <button type="button" class="gm-header__menu-btn" onclick="toggleSidebar()" aria-label="Menu" data-testid="mobile-menu-toggle"> <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg> </button> <span class="gm-header__title">Knowledge</span> </div> <div class="flex items-center gap-3"> <button type="button" class="gm-header__theme-btn" onclick="toggleTheme()" id="theme-btn" title="Toggle theme" aria-label="Toggle theme" data-testid="theme-toggle"> <span id="theme-icon-moon"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></span> <span id="theme-icon-sun" style="display:none"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 3v2M12 19v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M3 12h2M19 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"></path></svg></span> </button> <div class="gm-user-menu" id="user-menu"> <button type="button" class="gm-user-menu__trigger" id="user-menu-trigger" aria-expanded="false" aria-haspopup="menu" aria-controls="user-menu-dropdown" data-testid="user-menu-trigger"> <span class="gm-header__user-avatar" id="user-avatar" aria-hidden="true">?</span> <span class="gm-user-menu__name" id="user-name" data-testid="user-name">...</span> <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0 gm-user-menu__chevron" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg> </button> <div id="user-menu-dropdown" class="gm-user-menu__dropdown" role="menu" aria-labelledby="user-menu-trigger" hidden> <div class="gm-user-menu__header"> <span class="gm-header__user-avatar gm-user-menu__header-avatar" id="user-menu-avatar" aria-hidden="true">?</span> <div class="gm-user-menu__meta"> <p class="gm-user-menu__display-name" id="user-menu-name">User</p> <p class="gm-user-menu__email" id="user-menu-email">...</p> </div> </div> <div class="gm-user-menu__divider" role="separator"></div> <a href="/settings" class="gm-user-menu__item" role="menuitem" data-testid="user-menu-settings"> <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg> <span data-i18n="common.settings">Settings</span> </a> <button type="button" class="gm-user-menu__item gm-user-menu__item--danger" role="menuitem" onclick="logout()" data-testid="nav-logout"> <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path></svg> <span data-i18n="common.logout">Log out</span> </button> </div> </div> </div> </header> <main id="main-content" class="gm-content gm-page" tabindex="-1">   <header class="gm-page-header" data-testid="page-header"> <div class="gm-page-header__main"> <h1 class="gm-page-title">Knowledge</h1> <p class="gm-page-description">Upload and manage knowledge documents.</p> </div> <div class="gm-page-header__actions"> <button type="button" class="btn btn-primary" data-testid="knowledge-upload" slot="actions" onclick="openOverlayModal('uploadModal')">
-Upload Document
-</button> </div> </header> <div class="flex gap-3 mb-4"> <input type="text" id="knowledge-search" placeholder="Search documents..." class="input-field flex-1 max-w-md text-sm"> <select id="status-filter" class="input-field text-sm" onchange="loadKnowledge()"> <option value="">All</option> <option value="ready">Ready</option> <option value="extracting">Extracting</option> <option value="error">Error</option> <option value="pending">Pending</option> </select> </div> <div id="knowledge-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div> <div id="knowledge-empty" class="hidden p-8 text-center text-[var(--text-muted)]">
-No documents. Upload the first one.
-</div> <div id="uploadModal" class="gm-overlay-modal" onclick="if (event.target === this) closeOverlayModal('uploadModal')"> <div class="gm-overlay-modal__panel"> <div class="card-body"> <h3>Upload Document</h3> <div id="dropzone" class="border-2 border-dashed border-[var(--border)] rounded-lg p-8 text-center mb-4 hover:border-[var(--accent)] transition-colors cursor-pointer"> <div class="text-3xl mb-2">📄</div> <div class="text-sm text-[var(--text-muted)]">Drag files here or click to select</div> <input type="file" id="fileInput" class="hidden" accept=".txt,.pdf,.docx,.doc,.html,.md"> </div> <div id="upload-preview" class="hidden mb-4 p-3 bg-[var(--nav-hover-bg)] rounded text-sm"></div> <div id="upload-progress" class="hidden mb-4"> <div class="h-2 bg-[var(--border)] rounded overflow-hidden"> <div id="progress-bar" class="h-full bg-[var(--accent)] transition-all" style="width:0%"></div> </div> <div class="text-xs text-[var(--text-muted)] mt-1" id="progress-text">Uploading...</div> </div> <div class="flex gap-2 justify-end"> <button type="button" onclick="closeUploadModal()" class="btn-ghost">Cancel</button> <button type="button" onclick="uploadFile()" class="btn-primary" id="upload-btn" disabled>Upload</button> </div> </div> </div> </div> <div id="detailModal" class="gm-overlay-modal" onclick="if (event.target === this) closeOverlayModal('detailModal')"> <div class="gm-overlay-modal__panel" style="width:min(92vw,42rem);"> <div class="card-body"> <div class="flex justify-between items-start mb-4"> <h3 class="text-lg font-bold" id="detail-name">Document</h3> <button onclick="closeDetailModal()" class="btn-ghost btn-sm">✕</button> </div> <div class="flex gap-2 mb-4"> <span id="detail-status" class="badge badge-info">...</span> <span id="detail-size" class="text-xs text-[var(--text-muted)]">...</span> </div> <div class="mb-4"> <div class="text-xs font-medium text-[var(--text-muted)] mb-1">Extracted Text</div> <div id="detail-text" class="text-sm p-3 bg-[var(--nav-hover-bg)] rounded max-h-48 overflow-y-auto font-mono text-xs whitespace-pre-wrap"></div> </div> <div class="flex gap-2"> <button onclick="reindexCurrent()" class="btn-secondary btn-sm">Reindex</button> <button onclick="deleteCurrent()" class="btn-danger btn-sm">Delete</button> </div> </div> </div> </div> <script>
+      </script> <div class="gm-app"> <aside class="gm-sidebar" id="sidebar" data-testid="app-sidebar"> <div class="gm-sidebar__brand"> <img class="gm-sidebar__brand-icon gm-sidebar__brand-icon--img" data-gm-brand-avatar alt="" width="32" height="32" hidden> <div class="gm-sidebar__brand-icon" data-gm-brand-fallback aria-hidden="true">G</div> <span class="gm-sidebar__brand-text" data-gm-brand-name>GratiaMesh</span> </div> <nav class="gm-sidebar__nav" aria-label="Main"> <div class="gm-sidebar__section"> <a href="/" class="gm-sidebar__link" data-testid="nav-dashboard"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"></path></svg> <span data-i18n="common.dashboard">Dashboard</span> </a><a href="/chat" class="gm-sidebar__link" data-testid="nav-chat"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg> <span data-i18n="common.chat">Chat</span> </a> </div> <details class="gm-sidebar__section gm-sidebar__section--collapsible" data-section="management" open> <summary class="gm-sidebar__section-toggle"> <span class="gm-sidebar__divider" data-i18n="common.management">Management</span> <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0 gm-sidebar__section-chev" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg> </summary> <div class="gm-sidebar__section-body"> <a href="/agents" class="gm-sidebar__link" data-testid="nav-agents"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 8V4H8M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 8h4M8 8H4M9 16v2M15 16v2M8 20h8"></path></svg> <span data-i18n="common.agents">Agents</span> </a><a href="/knowledge" class="gm-sidebar__link gm-sidebar__link--active" aria-current="page" data-testid="nav-knowledge"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg> <span data-i18n="common.knowledge">Knowledge</span> </a><a href="/datasources" class="gm-sidebar__link" data-testid="nav-datasources"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 2v20M4.93 4.93a10 10 0 0 0 0 14.14M19.07 4.93a10 10 0 0 1 0 14.14M2 12h4M18 12h4"></path></svg> <span data-i18n="common.datasources">Datasources</span> </a><a href="/data-retrievers" class="gm-sidebar__link" data-testid="nav-data-retrievers">  <span data-i18n="common.dataRetrievers">Data Retrievers</span> </a><a href="/tools" class="gm-sidebar__link" data-testid="nav-tools">  <span data-i18n="common.tools">Tools</span> </a> </div> </details> <details class="gm-sidebar__section gm-sidebar__section--collapsible" data-section="configuration"> <summary class="gm-sidebar__section-toggle"> <span class="gm-sidebar__divider" data-i18n="common.configuration">Configuration</span> <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0 gm-sidebar__section-chev" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg> </summary> <div class="gm-sidebar__section-body"> <a href="/llms" class="gm-sidebar__link" data-testid="nav-llms"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg> <span data-i18n="common.llms">LLM Providers</span>  </a><a href="/users" class="gm-sidebar__link" data-testid="nav-users"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg> <span data-i18n="common.users">Users</span>  </a><a href="/settings" class="gm-sidebar__link" data-testid="nav-settings" target="_blank" rel="noopener noreferrer"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg> <span data-i18n="common.settings">Settings</span>  </a><a href="/admin/dlq" class="gm-sidebar__link" data-testid="nav-dlq" id="nav-dlq"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM12 8v4M12 16h.01"></path></svg> <span data-i18n="common.dlq">DLQ</span> <span class="gm-sidebar__badge" id="dlq-badge" style="display:none" data-testid="dlq-badge">0</span> </a> </div> </details> <details class="gm-sidebar__section gm-sidebar__section--collapsible" data-section="system"> <summary class="gm-sidebar__section-toggle"> <span class="gm-sidebar__divider" data-i18n="common.system">System</span> <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0 gm-sidebar__section-chev" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg> </summary> <div class="gm-sidebar__section-body"> <a href="/metrics" class="gm-sidebar__link" data-testid="nav-metrics" target="_blank" rel="noopener noreferrer"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M3 3v18h18M7 16V9M12 16V5M17 16v-3"></path></svg> <span data-i18n="common.metrics">Metrics</span> </a><a href="/docs/" class="gm-sidebar__link" data-testid="nav-docs" target="_blank" rel="noopener noreferrer"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M10 13l-2 2 2 2M14 17l2-2-2-2"></path></svg> <span data-i18n="common.apiDocs">API Docs</span> </a> </div> </details> </nav> <div class="gm-sidebar__footer"> <div class="gm-user-menu gm-user-menu--sidebar" id="user-menu"> <button type="button" class="gm-user-menu__trigger" id="user-menu-trigger" aria-expanded="false" aria-haspopup="menu" aria-controls="user-menu-dropdown" data-testid="user-menu-trigger"> <span class="gm-user-menu__avatar" id="user-avatar" aria-hidden="true">?</span> <span class="gm-user-menu__name" id="user-name" data-testid="user-name">...</span> <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0 gm-user-menu__chevron" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg> </button> <div id="user-menu-dropdown" class="gm-user-menu__dropdown" role="menu" aria-labelledby="user-menu-trigger" hidden> <div class="gm-user-menu__header"> <span class="gm-user-menu__avatar gm-user-menu__header-avatar" id="user-menu-avatar" aria-hidden="true">?</span> <div class="gm-user-menu__meta"> <p class="gm-user-menu__display-name" id="user-menu-name">User</p> <p class="gm-user-menu__email" id="user-menu-email">...</p> </div> </div> <div class="gm-user-menu__divider" role="separator"></div> <a href="/settings" class="gm-user-menu__item" role="menuitem" data-testid="user-menu-settings"> <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg> <span data-i18n="common.settings">Settings</span> </a> <button type="button" id="theme-toggle" class="gm-user-menu__item" role="menuitem" onclick="toggleTheme()" data-testid="theme-toggle"> <span id="theme-icon-moon" class="gm-user-menu__item-icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></span> <span id="theme-icon-sun" class="gm-user-menu__item-icon" style="display:none"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 3v2M12 19v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M3 12h2M19 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"></path></svg></span> <span data-i18n="common.toggleTheme">Toggle theme</span> </button> <div class="gm-user-menu__divider" role="separator"></div> <button type="button" class="gm-user-menu__item gm-user-menu__item--danger" role="menuitem" onclick="logout()" data-testid="nav-logout"> <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path></svg> <span data-i18n="common.logout">Log out</span> </button> </div> </div> </div> </aside> <div class="gm-overlay" id="overlay" onclick="toggleSidebar()"></div> <button type="button" class="gm-mobile-menu-btn" onclick="toggleSidebar()" aria-label="Menu" data-testid="mobile-menu-toggle"> <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg> </button> <div class="gm-main"> <main id="main-content" class="gm-content gm-page" tabindex="-1">   <header class="gm-page-header" data-testid="page-header"> <div class="gm-page-header__main"> <h1 class="gm-page-title">Knowledge</h1> <p class="gm-page-description">Collections from uploaded files or S3 prefixes, vectorized in PostgreSQL.</p> </div> <div class="gm-page-header__actions"> <button type="button" class="btn btn-primary" data-testid="knowledge-new" slot="actions" onclick="openCreateModal()">
+New collection
+</button> </div> </header> <div class="gm-toolbar-filters" data-testid="knowledge-toolbar"> <input type="search" id="knowledge-search" placeholder="Search collections…" class="input-field text-sm" autocomplete="off" aria-label="Search collections…"> <select id="knowledge-status" class="input-field text-sm" aria-label="knowledge-status"> <option value="">All statuses</option> <option value="ready">Ready</option><option value="extracting">Processing</option><option value="error">Error</option><option value="pending">Pending</option> </select><select id="knowledge-source" class="input-field text-sm" aria-label="knowledge-source"> <option value="">All sources</option> <option value="files">Files</option><option value="s3">S3 prefix</option> </select>  <select id="knowledge-docs" class="input-field text-sm" aria-label="knowledge-docs"> <option value="">All docs</option> <option value="has">Has documents</option> <option value="empty">Empty</option> </select> <select id="knowledge-embedding" class="input-field text-sm" aria-label="knowledge-embedding"> <option value="">All embedding models</option> </select>  </div> <div id="knowledge-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div> <div id="knowledge-empty" class="hidden p-8 text-center text-[var(--text-muted)]">
+No knowledge collections yet.
+</div> <div id="createModal" class="gm-overlay-modal" onclick="if (event.target === this) closeOverlayModal('createModal')"> <div class="gm-overlay-modal__panel" style="width:min(92vw,32rem);"> <div class="card-body space-y-4"> <h3 class="text-lg font-bold">New knowledge collection</h3> <div> <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Name</label> <input id="create-name" class="input-field w-full" required> </div> <div> <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Description</label> <textarea id="create-desc" class="input-field w-full" rows="2"></textarea> </div> <div> <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Source</label> <select id="create-source" class="input-field w-full" onchange="toggleS3Fields()"> <option value="files">Upload files (stored in S3)</option> <option value="s3">S3 bucket prefix</option> </select> </div> <div id="create-s3-fields" class="hidden space-y-2"> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">S3 prefix (folder path in bucket)</label> <input id="create-s3-prefix" class="input-field w-full font-mono text-sm" placeholder="e.g. docs/manuals/"> </div> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Bucket override (optional)</label> <input id="create-s3-bucket" class="input-field w-full font-mono text-sm" placeholder="default from S3_BUCKET"> </div> </div> <div> <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Embedding model</label> <select id="create-embedding-llm" class="input-field w-full" required> <option value="">Loading embedding models…</option> </select> <p class="text-xs text-[var(--text-muted)] mt-1">Configure an LLM with type <code>embeddings</code> under LLMs first.</p> </div> <div class="flex gap-2 justify-end"> <button type="button" class="btn-ghost" onclick="closeOverlayModal('createModal')">Cancel</button> <button type="button" class="btn-primary" onclick="createCollection()">Create</button> </div> </div> </div> </div> <div id="detailModal" class="gm-overlay-modal" onclick="if (event.target === this) closeOverlayModal('detailModal')"> <div class="gm-overlay-modal__panel" style="width:min(92vw,52rem);max-height:90vh;overflow:auto;"> <div class="card-body"> <div class="flex justify-between items-start mb-4"> <div> <h3 class="text-lg font-bold" id="detail-name">Collection</h3> <p class="text-xs text-[var(--text-muted)]" id="detail-meta"></p> </div> <button type="button" onclick="closeDetailModal()" class="btn-ghost btn-sm" aria-label="Close">✕</button> </div> <div class="flex flex-wrap gap-2 mb-4"> <span id="detail-status" class="badge badge-info">...</span> <span id="detail-source" class="badge"></span> <span id="detail-doc-count" class="badge text-xs"></span> </div> <div id="detail-s3-actions" class="hidden mb-4"> <button type="button" class="btn-secondary btn-sm" onclick="syncS3()">Sync from S3</button> </div> <div id="detail-upload-zone" class="hidden border border-dashed border-[var(--border)] rounded p-4 mb-4 text-center"> <input type="file" id="detail-file" class="hidden" accept=".txt,.pdf,.docx,.doc,.html,.md,.json"> <button type="button" class="btn-secondary btn-sm" onclick="document.getElementById('detail-file').click()">Add file</button> </div> <div class="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-2">Documents</div> <div class="overflow-x-auto border border-[var(--border)] rounded-lg mb-3 max-h-56 overflow-y-auto"> <table class="gm-table w-full text-sm"> <thead> <tr class="gm-table__tr"> <th class="gm-table__th text-left">File</th> <th class="gm-table__th text-left">Size</th> <th class="gm-table__th text-left">Status</th> <th class="gm-table__th text-right">Actions</th> </tr> </thead> <tbody id="detail-docs"></tbody> </table> </div> <div id="doc-preview-wrap" class="hidden mb-4 rounded-lg border border-[var(--border)] bg-[var(--nav-hover-bg)] p-3"> <div class="flex justify-between items-center mb-2"> <h4 class="text-sm font-semibold m-0">Preview</h4> <button type="button" class="btn-ghost btn-sm" onclick="closeDocPreview()">Close</button> </div> <pre id="doc-preview-body" class="text-xs whitespace-pre-wrap max-h-48 overflow-y-auto m-0 font-mono text-[var(--text-muted)]"></pre> </div> <div class="flex gap-2 flex-wrap"> <button type="button" onclick="reindexCurrent()" class="btn-secondary btn-sm">Reindex all</button> <button type="button" onclick="deleteCurrent()" class="btn-danger btn-sm">Delete collection</button> </div> </div> </div> </div> <script>
     let currentKnowledgeId = null;
+    let currentKnowledge = null;
+
+    function pgField(v) {
+      if (v == null) return '';
+      if (typeof v === 'string') return v;
+      if (v.String != null) return v.Valid === false ? '' : String(v.String);
+      return '';
+    }
+
+    function toggleS3Fields() {
+      const st = document.getElementById('create-source').value;
+      document.getElementById('create-s3-fields').classList.toggle('hidden', st !== 's3');
+    }
+
+    async function loadEmbeddingLLMs() {
+      const sel = document.getElementById('create-embedding-llm');
+      if (!sel) return;
+      try {
+        const res = await fetch('/api/v1/llm?type=embeddings', { credentials: 'include' });
+        if (!res.ok) throw new Error('fetch failed');
+        const llms = await res.json();
+        const enabled = (llms || []).filter((l) => l.enabled !== false);
+        if (enabled.length === 0) {
+          sel.innerHTML = '<option value="">No embedding models — add one in LLMs</option>';
+          return;
+        }
+        sel.innerHTML =
+          '<option value="">Select embedding model…</option>' +
+          enabled
+            .map((l) => {
+              const label = `${l.name} (${l.provider}/${l.modelName || l.model_name || 'model'})`;
+              return `<option value="${l.id}">${escapeHtml(label)}</option>`;
+            })
+            .join('');
+      } catch (_e) {
+        sel.innerHTML = '<option value="">Could not load embedding models</option>';
+      }
+    }
+
+    function openCreateModal() {
+      openOverlayModal('createModal');
+      toggleS3Fields();
+      loadEmbeddingLLMs();
+    }
+
+    async function createCollection() {
+      const name = document.getElementById('create-name').value.trim();
+      if (!name) return;
+      const embeddingLlmId = document.getElementById('create-embedding-llm')?.value?.trim();
+      if (!embeddingLlmId) {
+        window.sofiaToast?.('Select an embedding model', 'error');
+        return;
+      }
+      const body = {
+        name,
+        description: document.getElementById('create-desc').value.trim(),
+        source_type: document.getElementById('create-source').value,
+        embedding_llm_id: embeddingLlmId,
+      };
+      if (body.source_type === 's3') {
+        body.s3_prefix = document.getElementById('create-s3-prefix').value.trim();
+        body.s3_bucket = document.getElementById('create-s3-bucket').value.trim();
+        if (!body.s3_prefix) {
+          window.sofiaToast?.('S3 prefix is required', 'error');
+          return;
+        }
+      }
+      const res = await fetch('/api/v1/knowledge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        window.sofiaToast?.(err.error || 'Create failed', 'error');
+        return;
+      }
+      closeOverlayModal('createModal');
+      document.getElementById('create-name').value = '';
+      document.getElementById('create-desc').value = '';
+      await loadKnowledge();
+      const k = await res.json();
+      openDetail(k.id);
+    }
 
     async function loadKnowledge() {
       try {
         const res = await fetch('/api/v1/knowledge', { credentials: 'include' });
         if (!res.ok) return;
         const items = await res.json();
-        const filter = document.getElementById('status-filter').value;
-        const search = document.getElementById('knowledge-search').value.toLowerCase();
+        const filter = GMListFilters.readSelect('knowledge-status');
+        const source = GMListFilters.readSelect('knowledge-source');
+        const search = GMListFilters.readSearch('knowledge-search');
+        const docs = GMListFilters.readSelect('knowledge-docs');
+        const embedding = GMListFilters.readSelect('knowledge-embedding');
 
-        const filtered = items.filter(k => {
+        const filtered = items.filter((k) => {
           if (filter && k.status !== filter) return false;
-          if (search && !k.name.toLowerCase().includes(search)) return false;
-          return true;
+          if (source && (k.sourceType || k.source_type || 'files') !== source) return false;
+          const count = k.documentCount ?? k.document_count ?? (k.documents || []).length;
+          if (docs === 'has' && count === 0) return false;
+          if (docs === 'empty' && count > 0) return false;
+          const embId = k.embeddingLlmId || k.embedding_llm_id || '';
+          if (embedding && embId !== embedding) return false;
+          return GMListFilters.matchesFields(k, search, ['name']);
         });
 
         const grid = document.getElementById('knowledge-grid');
@@ -155,134 +283,489 @@ No documents. Upload the first one.
         }
         empty.classList.add('hidden');
 
-        const iconMap = { 'application/pdf': '📄', 'text/plain': '📝', 'text/markdown': '📝', 'text/html': '🌐' };
-        grid.innerHTML = filtered.map(k => {
-          const icon = iconMap[k.content_type?.String] || '📄';
-          const statusClass = k.status === 'ready' ? 'badge-success' : k.status === 'error' ? 'badge-error' : k.status === 'extracting' ? 'badge-info' : 'badge-warning';
-          return `
+        grid.innerHTML = filtered
+          .map((k) => {
+            const st = k.sourceType || k.source_type || 'files';
+            const statusClass =
+              k.status === 'ready' ? 'badge-success' : k.status === 'error' ? 'badge-error' : 'badge-info';
+            return `
             <div class="card cursor-pointer hover:shadow-md transition-all" onclick="openDetail('${k.id}')">
               <div class="card-body">
                 <div class="flex items-start justify-between mb-2">
-                  <div class="text-2xl">${icon}</div>
+                  <div class="text-2xl">${st === 's3' ? '🪣' : '📚'}</div>
                   <span class="badge ${statusClass}">${k.status}</span>
                 </div>
-                <div class="font-medium text-sm truncate mb-1">${k.name}</div>
-                <div class="text-xs text-[var(--text-muted)]">${k.file_name?.String || ''} · ${formatSize(k.file_size?.Int64)}</div>
+                <div class="font-medium text-sm truncate mb-1">${escapeHtml(k.name)}</div>
+                <div class="text-xs text-[var(--text-muted)]">${st === 's3' ? 'S3: ' + escapeHtml(pgField(k.s3Prefix || k.s3_prefix) || '—') : 'File uploads'}</div>
               </div>
-            </div>
-          `;
-        }).join('');
-      } catch (e) {}
+            </div>`;
+          })
+          .join('');
+      } catch (_e) {}
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function docFileName(d) {
+      return d.fileName || d.file_name || d.filename || '—';
+    }
+
+    function docFileSize(d) {
+      const n = d.fileSize?.Int64 ?? d.fileSize?.int64 ?? d.file_size ?? d.fileSize;
+      if (n == null || n === '') return '—';
+      const num = Number(n);
+      return Number.isFinite(num) ? formatSize(num) : '—';
     }
 
     function formatSize(bytes) {
-      if (!bytes) return '0 B';
       if (bytes < 1024) return bytes + ' B';
-      if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
-      return (bytes/(1024*1024)).toFixed(1) + ' MB';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    function docStatusBadge(status) {
+      const s = status || 'pending';
+      const cls =
+        s === 'ready' ? 'badge-success' : s === 'error' ? 'badge-error' : 'badge-info';
+      return `<span class="badge ${cls} text-xs">${escapeHtml(s)}</span>`;
+    }
+
+    function closeDocPreview() {
+      document.getElementById('doc-preview-wrap')?.classList.add('hidden');
+      const body = document.getElementById('doc-preview-body');
+      if (body) body.textContent = '';
+    }
+
+    async function loadDocuments(knowledgeId) {
+      const tbody = document.getElementById('detail-docs');
+      if (!tbody || !knowledgeId) return;
+      closeDocPreview();
+      tbody.innerHTML =
+        '<tr><td colspan="4" class="gm-table__empty">Loading documents…</td></tr>';
+      try {
+        const res = await fetch(`/api/v1/knowledge/${knowledgeId}/documents`, {
+          credentials: 'include',
+        });
+        if (!res.ok) throw new Error('fetch failed');
+        const docs = await res.json();
+        const countEl = document.getElementById('detail-doc-count');
+        if (countEl) countEl.textContent = `${docs.length} file${docs.length === 1 ? '' : 's'}`;
+        if (!docs.length) {
+          tbody.innerHTML =
+            '<tr><td colspan="4" class="gm-table__empty">No documents yet</td></tr>';
+          return;
+        }
+        tbody.innerHTML = docs
+          .map((d) => {
+            const id = d.id;
+            const fn = docFileName(d);
+            const fnEnc = encodeURIComponent(fn);
+            return `<tr class="gm-table__tr">
+              <td class="gm-table__td max-w-[14rem] truncate" title="${escapeHtml(fn)}">${escapeHtml(fn)}</td>
+              <td class="gm-table__td whitespace-nowrap text-[var(--text-muted)]">${escapeHtml(docFileSize(d))}</td>
+              <td class="gm-table__td">${docStatusBadge(d.status)}</td>
+              <td class="gm-table__td text-right whitespace-nowrap space-x-1">
+                <button type="button" class="btn-ghost btn-sm doc-preview" data-id="${id}">Preview</button>
+                <button type="button" class="btn-ghost btn-sm doc-download" data-id="${id}" data-fn="${fnEnc}">Download</button>
+                <button type="button" class="btn-danger btn-sm doc-del" data-id="${id}">Remove</button>
+              </td>
+            </tr>`;
+          })
+          .join('');
+        tbody.querySelectorAll('.doc-preview').forEach((btn) => {
+          btn.addEventListener('click', () => previewDocument(knowledgeId, btn.getAttribute('data-id')));
+        });
+        tbody.querySelectorAll('.doc-download').forEach((btn) => {
+          btn.addEventListener('click', () =>
+            downloadDocument(
+              knowledgeId,
+              btn.getAttribute('data-id'),
+              decodeURIComponent(btn.getAttribute('data-fn') || 'download')
+            )
+          );
+        });
+        tbody.querySelectorAll('.doc-del').forEach((btn) => {
+          btn.addEventListener('click', () => deleteDocument(knowledgeId, btn.getAttribute('data-id')));
+        });
+      } catch (_e) {
+        tbody.innerHTML =
+          '<tr><td colspan="4" class="gm-table__empty">Could not load documents</td></tr>';
+      }
+    }
+
+    async function previewDocument(knowledgeId, docId) {
+      if (!knowledgeId || !docId) return;
+      const wrap = document.getElementById('doc-preview-wrap');
+      const body = document.getElementById('doc-preview-body');
+      if (wrap) wrap.classList.remove('hidden');
+      if (body) body.textContent = 'Loading…';
+      try {
+        const res = await fetch(
+          `/api/v1/knowledge/${knowledgeId}/documents/${docId}/preview`,
+          { credentials: 'include' }
+        );
+        const pv = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(pv.error || res.statusText);
+        if (body) {
+          if (pv.note) {
+            body.textContent = pv.note + (pv.truncated ? ' (truncated)' : '');
+          } else {
+            body.textContent = (pv.text || '') + (pv.truncated ? '\n\n… (truncated)' : '');
+          }
+        }
+      } catch (e) {
+        if (body) body.textContent = String(e.message || e);
+      }
+    }
+
+    async function downloadDocument(knowledgeId, docId, filename) {
+      if (!knowledgeId || !docId) return;
+      try {
+        const res = await fetch(`/api/v1/knowledge/${knowledgeId}/documents/${docId}/file`, {
+          credentials: 'include',
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || res.statusText);
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename || 'download';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (e) {
+        window.sofiaToast?.(String(e.message || e), 'error');
+      }
+    }
+
+    async function deleteDocument(knowledgeId, docId) {
+      if (!knowledgeId || !docId) return;
+      const ok = await window.sofiaConfirm?.({
+        title: 'Remove document',
+        message: 'Remove this file from the collection and delete its vectors?',
+        danger: true,
+        confirmText: 'Remove',
+      });
+      if (!ok) return;
+      const res = await fetch(`/api/v1/knowledge/${knowledgeId}/documents/${docId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (res.ok) {
+        window.sofiaToast?.('Document removed', 'success');
+        await loadDocuments(knowledgeId);
+        loadKnowledge();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        window.sofiaToast?.(err.error || 'Delete failed', 'error');
+      }
     }
 
     async function openDetail(id) {
       currentKnowledgeId = id;
-      try {
-        const res = await fetch(`/api/v1/knowledge/${id}`, { credentials: 'include' });
-        if (!res.ok) return;
-        const k = await res.json();
-        document.getElementById('detail-name').textContent = k.name;
-        document.getElementById('detail-status').textContent = k.status;
-        document.getElementById('detail-status').className = `badge ${k.status === 'ready' ? 'badge-success' : k.status === 'error' ? 'badge-error' : 'badge-info'}`;
-        document.getElementById('detail-size').textContent = formatSize(k.file_size?.Int64);
-        document.getElementById('detail-text').textContent = k.extracted_text?.String || '(no text extracted)';
-        openOverlayModal('detailModal');
-      } catch (e) {}
+      const res = await fetch(`/api/v1/knowledge/${id}`, { credentials: 'include' });
+      if (!res.ok) return;
+      const k = await res.json();
+      currentKnowledge = k;
+      const st = k.sourceType || k.source_type || 'files';
+      document.getElementById('detail-name').textContent = k.name;
+      document.getElementById('detail-meta').textContent = pgField(k.description) || '';
+      document.getElementById('detail-status').textContent = k.status;
+      document.getElementById('detail-status').className = `badge ${k.status === 'ready' ? 'badge-success' : k.status === 'error' ? 'badge-error' : 'badge-info'}`;
+      document.getElementById('detail-source').textContent = st === 's3' ? 'S3 prefix' : 'Files';
+      const count = k.documentCount ?? k.document_count ?? (k.documents || []).length;
+      const countEl = document.getElementById('detail-doc-count');
+      if (countEl) countEl.textContent = `${count} file${count === 1 ? '' : 's'}`;
+      document.getElementById('detail-s3-actions').classList.toggle('hidden', st !== 's3');
+      document.getElementById('detail-upload-zone').classList.toggle('hidden', st === 's3');
+      openOverlayModal('detailModal');
+      await loadDocuments(id);
     }
 
     function closeDetailModal() {
+      closeDocPreview();
       closeOverlayModal('detailModal');
       currentKnowledgeId = null;
+      currentKnowledge = null;
     }
 
-    async function reindexCurrent() {
-      if (!currentKnowledgeId || !confirm('Reindex this document?')) return;
-      try {
-        await fetch(`/api/v1/knowledge/${currentKnowledgeId}/reindex`, { method: 'POST', credentials: 'include' });
-        closeDetailModal();
-        loadKnowledge();
-      } catch (e) {}
-    }
-
-    async function deleteCurrent() {
-      if (!currentKnowledgeId || !confirm('Delete this document?')) return;
-      try {
-        await fetch(`/api/v1/knowledge/${currentKnowledgeId}`, { method: 'DELETE', credentials: 'include' });
-        closeDetailModal();
-        loadKnowledge();
-      } catch (e) {}
-    }
-
-    const dropzone = document.getElementById('dropzone');
-    const fileInput = document.getElementById('fileInput');
-    let selectedFile = null;
-
-    dropzone.addEventListener('click', () => fileInput.click());
-    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('border-[var(--accent)]'); });
-    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('border-[var(--accent)]'));
-    dropzone.addEventListener('drop', (e) => {
-      e.preventDefault();
-      dropzone.classList.remove('border-[var(--accent)]');
-      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
-    });
-    fileInput.addEventListener('change', (e) => { if (e.target.files.length) handleFile(e.target.files[0]); });
-
-    function handleFile(file) {
-      selectedFile = file;
-      document.getElementById('upload-preview').classList.remove('hidden');
-      document.getElementById('upload-preview').textContent = `${file.name} (${formatSize(file.size)})`;
-      document.getElementById('upload-btn').disabled = false;
-    }
-
-    async function uploadFile() {
-      if (!selectedFile) return;
-      const form = new FormData();
-      form.append('file', selectedFile);
-      form.append('name', selectedFile.name);
-
-      document.getElementById('upload-btn').disabled = true;
-      document.getElementById('upload-progress').classList.remove('hidden');
-      document.getElementById('progress-bar').style.width = '30%';
-
-      try {
-        const res = await fetch('/api/v1/knowledge/upload', {
-          method: 'POST',
-          body: form,
-          credentials: 'include'
-        });
-        document.getElementById('progress-bar').style.width = '100%';
-        if (res.ok) {
-          setTimeout(() => {
-            closeUploadModal();
-            loadKnowledge();
-          }, 500);
+    document.getElementById('detail-file')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file || !currentKnowledgeId) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/documents/upload`, {
+        method: 'POST',
+        body: fd,
+        credentials: 'include',
+      });
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (data.embedding_warning) {
+          await window.sofiaConfirm?.({
+            title: 'Embeddings failed',
+            message:
+              data.embedding_warning +
+              ' The file is stored and the text is searchable via trigram fallback, but vector search will not work until the embedding model is fixed.',
+            infoOnly: true,
+            danger: true,
+          });
         } else {
-          alert('Upload error: ' + res.status);
+          window.sofiaToast?.('Document ingested', 'success');
         }
-      } catch (e) {
-        alert('Connection error');
+        await loadDocuments(currentKnowledgeId);
+        loadKnowledge();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        const msg = typeof err.error === 'string' ? err.error : err.error || 'Upload failed';
+        await window.sofiaConfirm?.({
+          title: 'Upload failed',
+          message: msg,
+          infoOnly: true,
+          danger: true,
+        });
+      }
+      e.target.value = '';
+    });
+
+    async function syncS3() {
+      if (!currentKnowledgeId) return;
+      const ok = await window.sofiaConfirm?.({
+        title: 'Sync S3',
+        message: 'Import objects from the configured prefix and reindex?',
+      });
+      if (!ok) return;
+      const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/sync-s3`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        window.sofiaToast?.(`Imported ${data.imported || 0}, skipped ${data.skipped || 0}`, 'success');
+        await loadDocuments(currentKnowledgeId);
+        loadKnowledge();
+      } else {
+        window.sofiaToast?.(data.error || 'Sync failed', 'error');
       }
     }
 
-    function closeUploadModal() {
-      closeOverlayModal('uploadModal');
-      document.getElementById('upload-progress').classList.add('hidden');
-      document.getElementById('upload-preview').classList.add('hidden');
-      document.getElementById('upload-btn').disabled = true;
-      selectedFile = null;
-      fileInput.value = '';
+    async function reindexCurrent() {
+      if (!currentKnowledgeId) return;
+      const ok = await window.sofiaConfirm?.({ title: 'Reindex', message: 'Rebuild all chunks and embeddings?' });
+      if (!ok) return;
+      try {
+        const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/reindex`, {
+          method: 'POST',
+          credentials: 'include',
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          window.sofiaToast?.(data.error || 'Reindex failed', 'error');
+        } else {
+          window.sofiaToast?.('Reindex completed', 'success');
+        }
+      } catch (_e) {
+        window.sofiaToast?.('Connection error during reindex', 'error');
+      }
+      await openDetail(currentKnowledgeId);
+      loadKnowledge();
     }
 
-    document.getElementById('knowledge-search').addEventListener('input', loadKnowledge);
-    loadKnowledge();
-  </script>   </main> </div> </div> <script>function toggleTheme() {
+    async function deleteCurrent() {
+      if (!currentKnowledgeId) return;
+      const ok = await window.sofiaConfirm?.({
+        title: 'Delete collection',
+        message: 'Delete this knowledge collection and all vectors?',
+        danger: true,
+        confirmText: 'Delete',
+      });
+      if (!ok) return;
+      await fetch(`/api/v1/knowledge/${currentKnowledgeId}`, { method: 'DELETE', credentials: 'include' });
+      closeDetailModal();
+      loadKnowledge();
+    }
+
+    async function loadEmbeddingFilter() {
+      const sel = document.getElementById('knowledge-embedding');
+      if (!sel) return;
+      try {
+        const res = await fetch('/api/v1/llm?type=embeddings', { credentials: 'include' });
+        const llms = res.ok ? await res.json() : [];
+        const enabled = (llms || []).filter((l) => l.enabled !== false);
+        sel.innerHTML = '<option value="">All embedding models</option>' +
+          enabled.map((l) => `<option value="${l.id}">${escapeHtml(l.name)}</option>`).join('');
+      } catch (_e) {
+        sel.innerHTML = '<option value="">All embedding models</option>';
+      }
+    }
+
+    async function initKnowledge() {
+      await loadEmbeddingFilter();
+      loadKnowledge();
+    }
+
+    GMListFilters.wire({
+      searchId: 'knowledge-search',
+      filterIds: ['knowledge-status', 'knowledge-source', 'knowledge-docs', 'knowledge-embedding'],
+      onFilter: loadKnowledge,
+    });
+    initKnowledge();
+  </script>   </main> <footer class="gm-app-footer" id="app-footer" data-testid="app-footer" data-footer-minimal="false"> <div class="gm-app-footer__inner"> <div class="gm-app-footer__brand"> <span class="gm-app-footer__name" data-gm-brand-name>GratiaMesh</span> <span class="gm-app-footer__version" id="footer-version" title="Application version">—</span> </div> <nav class="gm-app-footer__links" aria-label="Footer"> <a href="/" class="gm-app-footer__link">Dashboard</a> <a href="/metrics" class="gm-app-footer__link">Metrics</a> <a href="/chat" class="gm-app-footer__link">Chat</a> <a href="/agents" class="gm-app-footer__link">Agents</a> <a href="/knowledge" class="gm-app-footer__link">Knowledge</a> <a href="/llms" class="gm-app-footer__link">LLMs</a> <a href="/settings" class="gm-app-footer__link">Settings</a> <a href="/docs/" class="gm-app-footer__link" target="_blank" rel="noopener noreferrer">API Docs</a> <a href="/openapi.json" class="gm-app-footer__link" target="_blank" rel="noopener noreferrer">OpenAPI</a> <a href="/admin/dlq" class="gm-app-footer__link">DLQ</a> </nav> <div class="gm-app-footer__status-wrap"> <details class="gm-app-footer__status" id="footer-status-details"> <summary class="gm-app-footer__status-summary" id="footer-status-summary"> <span class="gm-app-footer__status-dot" id="footer-health-dot" data-status="unknown" aria-hidden="true"></span> <span id="footer-status-label">System status</span> </summary> <div class="gm-app-footer__status-panel" id="footer-status-panel" role="region" aria-label="System status details"> <p class="gm-app-footer__status-heading">Health</p> <ul class="gm-app-footer__health-list" id="footer-health-list"> <li class="text-[var(--text-muted)] text-xs">Loading…</li> </ul> <p class="gm-app-footer__status-heading">Last 5 minutes</p> <dl class="gm-app-footer__metrics"> <div> <dt>Chat API requests</dt> <dd id="footer-req-5m">—</dd> </div> <div> <dt>Tokens consumed</dt> <dd id="footer-tokens-5m">—</dd> </div> <div> <dt>Active chat sessions</dt> <dd id="footer-sessions-5m">—</dd> </div> </dl> <p class="gm-app-footer__updated text-xs text-[var(--text-muted)]" id="footer-updated">—</p> </div> </details>  </div> </div> </footer> </div> </div> <script>/** Public branding for login, sidebar and document title (no auth). */
+(function applyGratiaBranding() {
+  function setBrandName(name) {
+    const label = name && String(name).trim() ? String(name).trim() : 'GratiaMesh';
+    document.querySelectorAll('[data-gm-brand-name]').forEach((el) => {
+      el.textContent = label;
+    });
+    const parts = document.title.split(' — ');
+    if (parts.length >= 2) {
+      document.title = parts[0] + ' — ' + label;
+    }
+  }
+
+  function setBrandAvatar(avatarUrl) {
+    const url = avatarUrl ? String(avatarUrl) + '?t=' + Date.now() : '';
+    document.querySelectorAll('[data-gm-brand-avatar]').forEach((img) => {
+      if (url) {
+        img.src = url;
+        img.hidden = false;
+      } else {
+        img.removeAttribute('src');
+        img.hidden = true;
+      }
+    });
+    document.querySelectorAll('[data-gm-brand-fallback]').forEach((el) => {
+      el.hidden = !!url;
+    });
+  }
+
+  window.gmApplyBranding = function gmApplyBranding(data) {
+    if (!data) return;
+    setBrandName(data.app_display_name);
+    setBrandAvatar(data.avatar_url);
+  };
+
+  fetch('/api/v1/branding', { credentials: 'omit', cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => window.gmApplyBranding(d))
+    .catch(() => {});
+})();
+</script> <script>/** Global app footer: version, health, 5m usage metrics. */
+(function initAppFooter() {
+  const root = document.getElementById('app-footer');
+  if (!root) return;
+
+  const minimal = root.getAttribute('data-footer-minimal') === 'true';
+  const versionEl = document.getElementById('footer-version');
+
+  function fmtNum(n) {
+    if (n == null || Number.isNaN(Number(n))) return '—';
+    return Number(n).toLocaleString();
+  }
+
+  function setVersion(v) {
+    if (versionEl && v) versionEl.textContent = 'v' + v;
+  }
+
+  function healthLabel(key) {
+    const labels = { postgres: 'PostgreSQL', bifrost: 'Bifrost gateway', app: 'Gratia API' };
+    return labels[key] || key;
+  }
+
+  function renderHealth(components, overall) {
+    const dot = document.getElementById('footer-health-dot');
+    const label = document.getElementById('footer-status-label');
+    const list = document.getElementById('footer-health-list');
+    if (!dot || !list) return;
+
+    const status = overall === 'ok' ? 'ok' : overall === 'degraded' ? 'warn' : 'error';
+    dot.setAttribute('data-status', status);
+    if (label) {
+      label.textContent = overall === 'ok' ? 'All systems operational' : 'System degraded';
+    }
+
+    const entries = Object.entries(components || {});
+    if (!entries.length) {
+      list.innerHTML = '<li class="text-xs text-[var(--text-muted)]">No data</li>';
+      return;
+    }
+    list.innerHTML = entries
+      .map(([key, comp]) => {
+        const ok = comp.status === 'ok';
+        const detail = comp.detail ? ' — ' + comp.detail : '';
+        const lat = comp.latency_ms != null ? ' (' + comp.latency_ms + ' ms)' : '';
+        return (
+          '<li class="gm-app-footer__health-item">' +
+          '<span class="gm-app-footer__health-dot" data-status="' +
+          (ok ? 'ok' : 'error') +
+          '" aria-hidden="true"></span>' +
+          '<span>' +
+          healthLabel(key) +
+          ': <strong>' +
+          (ok ? 'OK' : 'Error') +
+          '</strong>' +
+          lat +
+          detail +
+          '</span></li>'
+        );
+      })
+      .join('');
+  }
+
+  function renderMetrics(data) {
+    const req = document.getElementById('footer-req-5m');
+    const tok = document.getElementById('footer-tokens-5m');
+    const sess = document.getElementById('footer-sessions-5m');
+    const upd = document.getElementById('footer-updated');
+    if (req) req.textContent = fmtNum(data.chat_requests_5m);
+    if (tok) tok.textContent = fmtNum(data.chat_tokens_5m);
+    if (sess) sess.textContent = fmtNum(data.chat_sessions_active_5m);
+    if (upd && data.checked_at) {
+      upd.textContent = 'Updated ' + new Date(data.checked_at).toLocaleTimeString();
+    }
+  }
+
+  async function loadFullStatus() {
+    try {
+      const res = await fetch('/api/v1/footer/status', { credentials: 'include' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.version) setVersion(data.version);
+      renderHealth(data.health_components, data.health_status);
+      renderMetrics(data);
+    } catch (_e) {
+      const dot = document.getElementById('footer-health-dot');
+      if (dot) dot.setAttribute('data-status', 'error');
+    }
+  }
+
+  async function loadMinimal() {
+    try {
+      const vr = await fetch('/api/v1/version', { credentials: 'omit' });
+      if (vr.ok) {
+        const d = await vr.json();
+        setVersion(d.version);
+      }
+    } catch (_e) {}
+  }
+
+  if (minimal) {
+    loadMinimal();
+  } else {
+    loadFullStatus();
+    setInterval(loadFullStatus, 30000);
+  }
+})();
+</script> <script>function toggleTheme() {
   const html = document.documentElement;
   const current = html.getAttribute('data-theme') || 'dark';
   const next = current === 'dark' ? 'light' : 'dark';
@@ -417,12 +900,64 @@ function applyI18n() {
   });
 }
 
+function initSidebarSections() {
+  const sections = document.querySelectorAll('.gm-sidebar__section--collapsible[data-section]');
+  sections.forEach((el) => {
+    try {
+      localStorage.removeItem(`gratia-mesh-sidebar-${el.dataset.section}`);
+    } catch (_e) {
+      /* ignore */
+    }
+    const key = `gratia-mesh-sidebar-v2-${el.dataset.section}`;
+    const stored = localStorage.getItem(key);
+    if (stored === 'closed') el.removeAttribute('open');
+    else if (stored === 'open') el.setAttribute('open', '');
+    el.addEventListener('toggle', () => {
+      try {
+        localStorage.setItem(key, el.open ? 'open' : 'closed');
+      } catch (_e) {
+        /* ignore */
+      }
+    });
+  });
+}
+
+initSidebarSections();
 initUserMenu();
 loadUser();
 updateDLQBadge();
 setInterval(updateDLQBadge, 30000);
 applyI18n();
-</script> <div id="toast-stack" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full"></div> <style>
+</script> <!--
+  Toast stack lives in a non-modal <dialog> so it can enter the browser
+  top layer via dialog.show(). Without this, any modal <dialog> opened by
+  sofiaConfirm() renders above the toast stack regardless of z-index,
+  because the top layer always wins over the CSS stacking context.
+--><dialog id="toast-stack" class="flex flex-col gap-2 max-w-xs w-full" aria-label="Notifications"></dialog> <style>
+  #toast-stack {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    left: auto;
+    bottom: auto;
+    max-height: none;
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+    pointer-events: none;
+  }
+  #toast-stack[open] {
+    display: flex;
+  }
+  #toast-stack > .gm-toast {
+    pointer-events: auto;
+  }
+  #toast-stack::backdrop {
+    display: none;
+    background: transparent;
+  }
   .gm-toast {
     display: flex;
     align-items: flex-start;
@@ -491,9 +1026,39 @@ applyI18n();
   const stack = document.getElementById('toast-stack');
   const MAX_TOASTS = 5;
 
-  window.sofiaToast = function({ message, type = 'info', duration = 4000 }) {
+  // promoteToTopLayer re-enters the top layer on every toast so the stack
+  // sits above any modal <dialog> that may have been opened after page load.
+  // close() + show() forces a fresh top-layer entry; calling show() on an
+  // already-open dialog is a no-op in the spec.
+  function promoteToTopLayer() {
     if (!stack) return;
-    // Remove oldest if max reached
+    try {
+      if (stack.open) stack.close();
+      stack.show();
+    } catch (_) { /* InvalidStateError if mid-transition; safe to ignore */ }
+  }
+
+  // Block ESC and outside clicks from closing the toast container.
+  if (stack) {
+    stack.addEventListener('cancel', (e) => e.preventDefault());
+    promoteToTopLayer();
+  }
+
+  window.sofiaToast = function(arg, typeArg, durationArg) {
+    let message, type, duration;
+    if (typeof arg === 'string') {
+      message = arg;
+      type = typeArg || 'info';
+      duration = durationArg == null ? 4000 : durationArg;
+    } else if (arg && typeof arg === 'object') {
+      message = arg.message;
+      type = arg.type || 'info';
+      duration = arg.duration == null ? 4000 : arg.duration;
+    } else {
+      return;
+    }
+    if (!stack || !message) return;
+    promoteToTopLayer();
     while (stack.children.length >= MAX_TOASTS) {
       stack.removeChild(stack.firstChild);
     }
@@ -535,13 +1100,17 @@ applyI18n();
   const cancelBtn = document.getElementById('app-confirm-cancel');
   let resolveFn = null;
 
-  window.sofiaConfirm = function({ message, title = 'Confirm', confirmText = 'Confirm', cancelText = 'Cancel', danger = false }) {
+  let dismissResult = false;
+
+  window.sofiaConfirm = function({ message, title = 'Confirm', confirmText = 'Confirm', cancelText = 'Cancel', danger = false, infoOnly = false }) {
     return new Promise((resolve) => {
       resolveFn = resolve;
+      dismissResult = !!infoOnly;
       titleEl.textContent = title;
       msgEl.textContent = message;
-      okBtn.textContent = confirmText;
+      okBtn.textContent = infoOnly ? (confirmText === 'Confirm' ? 'OK' : confirmText) : confirmText;
       cancelBtn.textContent = cancelText;
+      cancelBtn.hidden = !!infoOnly;
       okBtn.className = danger ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
       dialog.showModal();
     });
@@ -558,14 +1127,14 @@ applyI18n();
   });
 
   dialog.addEventListener('close', () => {
-    if (resolveFn) { resolveFn(false); resolveFn = null; }
+    if (resolveFn) { resolveFn(dismissResult); resolveFn = null; }
   });
 
   dialog.addEventListener('click', (e) => {
     const rect = dialog.getBoundingClientRect();
     if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
       dialog.close();
-      if (resolveFn) { resolveFn(false); resolveFn = null; }
+      if (resolveFn) { resolveFn(dismissResult); resolveFn = null; }
     }
   });
 })();

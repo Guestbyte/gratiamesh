@@ -71,6 +71,8 @@ func (e *BifrostEmbedder) EmbedBatch(ctx context.Context, texts []string) ([]pgv
 	if len(texts) == 0 {
 		return nil, nil
 	}
+	// Bifrost requires provider-specific models for routing.
+	// We pass the model as provided by the config.
 	body, err := json.Marshal(map[string]interface{}{
 		"model": e.model,
 		"input": texts,
@@ -96,11 +98,47 @@ func (e *BifrostEmbedder) EmbedBatch(ctx context.Context, texts []string) ([]pgv
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
 		return nil, err
 	}
+	if len(result.Data) < len(texts) {
+		return nil, fmt.Errorf("embedding model %q returned %d embeddings for %d inputs",
+			e.model, len(result.Data), len(texts))
+	}
 	out := make([]pgvector.Vector, len(texts))
 	for _, d := range result.Data {
-		if d.Index >= 0 && d.Index < len(out) {
-			out[d.Index] = pgvector.NewVector(d.Embedding)
+		if d.Index < 0 || d.Index >= len(out) {
+			continue
 		}
+		if dim := len(d.Embedding); dim > pgvectorMaxDim {
+			return nil, fmt.Errorf("embedding model %q returned %d dimensions (pgvector max is %d); pick a smaller embedding model or one that supports Matryoshka truncation",
+				e.model, dim, pgvectorMaxDim)
+		}
+		out[d.Index] = pgvector.NewVector(d.Embedding)
+	}
+	if err := validateEmbeddingBatch(out, e.model); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
+
+// validateEmbeddingBatch rejects zero-length vectors before pgvector upsert.
+func validateEmbeddingBatch(vectors []pgvector.Vector, model string) error {
+	var empty []int
+	for i, v := range vectors {
+		if len(v.Slice()) == 0 {
+			empty = append(empty, i)
+		}
+	}
+	if len(empty) == 0 {
+		return nil
+	}
+	if len(empty) > 8 {
+		return fmt.Errorf("embedding model %q: %d empty vectors (first indices: %v)", model, len(empty), empty[:8])
+	}
+	return fmt.Errorf("embedding model %q: empty vectors at indices %v", model, empty)
+}
+
+// pgvectorMaxDim is the upper bound enforced by the pgvector extension
+// (Postgres errors with SQLSTATE 54000 above this). Validating it at the
+// embedder boundary keeps the failure message close to the root cause
+// (the LLM returned an oversized vector) instead of bubbling up a
+// cryptic SQL error from the upsert.
+const pgvectorMaxDim = 16000

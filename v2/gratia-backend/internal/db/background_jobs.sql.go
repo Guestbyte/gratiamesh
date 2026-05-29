@@ -8,8 +8,24 @@ package db
 import (
 	"context"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const cancelPendingIngestJobsForDocument = `-- name: CancelPendingIngestJobsForDocument :exec
+UPDATE gratia.background_jobs
+SET status = 'failed',
+    last_error = 'cancelled: document removed',
+    completed_at = now()
+WHERE kind = 'IngestKnowledgeDocumentJob'
+  AND status IN ('pending', 'running')
+  AND (args->>'document_id')::uuid = $1::uuid
+`
+
+func (q *Queries) CancelPendingIngestJobsForDocument(ctx context.Context, docID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, cancelPendingIngestJobsForDocument, docID)
+	return err
+}
 
 const claimNextBackgroundJob = `-- name: ClaimNextBackgroundJob :one
 UPDATE gratia.background_jobs
@@ -52,6 +68,78 @@ WHERE id = $1
 func (q *Queries) CompleteBackgroundJob(ctx context.Context, id int64) error {
 	_, err := q.db.Exec(ctx, completeBackgroundJob, id)
 	return err
+}
+
+const countPendingBackgroundJobsByKind = `-- name: CountPendingBackgroundJobsByKind :one
+SELECT COUNT(*)::bigint FROM gratia.background_jobs
+WHERE kind = $1 AND status IN ('pending', 'running')
+`
+
+func (q *Queries) CountPendingBackgroundJobsByKind(ctx context.Context, kind string) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingBackgroundJobsByKind, kind)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countPendingIngestJobsForKnowledge = `-- name: CountPendingIngestJobsForKnowledge :one
+SELECT COUNT(*)::bigint
+FROM gratia.background_jobs j
+INNER JOIN gratia.knowledge_documents d ON d.id = (j.args->>'document_id')::uuid
+WHERE d.knowledge_id = $1
+  AND j.kind = 'IngestKnowledgeDocumentJob'
+  AND j.status IN ('pending', 'running')
+`
+
+func (q *Queries) CountPendingIngestJobsForKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingIngestJobsForKnowledge, knowledgeID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countPendingSyncJobsForKnowledge = `-- name: CountPendingSyncJobsForKnowledge :one
+SELECT COUNT(*)::bigint FROM gratia.background_jobs AS j
+WHERE j.kind IN ('SyncKnowledgeS3Job', 'SyncKnowledgeDriveJob')
+  AND j.status IN ('pending', 'running')
+  AND (j.args->>'knowledge_id')::uuid = $1::uuid
+`
+
+func (q *Queries) CountPendingSyncJobsForKnowledge(ctx context.Context, kid uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingSyncJobsForKnowledge, kid)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countRunningIngestJobsForKnowledge = `-- name: CountRunningIngestJobsForKnowledge :one
+SELECT COUNT(*)::bigint
+FROM gratia.background_jobs j
+INNER JOIN gratia.knowledge_documents d ON d.id = (j.args->>'document_id')::uuid
+WHERE d.knowledge_id = $1
+  AND j.kind = 'IngestKnowledgeDocumentJob'
+  AND j.status = 'running'
+`
+
+func (q *Queries) CountRunningIngestJobsForKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countRunningIngestJobsForKnowledge, knowledgeID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countRunningSyncJobsForKnowledge = `-- name: CountRunningSyncJobsForKnowledge :one
+SELECT COUNT(*)::bigint FROM gratia.background_jobs AS j
+WHERE j.kind IN ('SyncKnowledgeS3Job', 'SyncKnowledgeDriveJob')
+  AND j.status = 'running'
+  AND (j.args->>'knowledge_id')::uuid = $1::uuid
+`
+
+func (q *Queries) CountRunningSyncJobsForKnowledge(ctx context.Context, kid uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countRunningSyncJobsForKnowledge, kid)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const enqueueBackgroundJob = `-- name: EnqueueBackgroundJob :one
@@ -107,4 +195,63 @@ type FailBackgroundJobParams struct {
 func (q *Queries) FailBackgroundJob(ctx context.Context, arg FailBackgroundJobParams) error {
 	_, err := q.db.Exec(ctx, failBackgroundJob, arg.ID, arg.LastError)
 	return err
+}
+
+const listIngestJobStatesForKnowledge = `-- name: ListIngestJobStatesForKnowledge :many
+SELECT (j.args->>'document_id')::uuid AS document_id, j.status
+FROM gratia.background_jobs j
+INNER JOIN gratia.knowledge_documents d ON d.id = (j.args->>'document_id')::uuid
+WHERE d.knowledge_id = $1::uuid
+  AND j.kind = 'IngestKnowledgeDocumentJob'
+  AND j.status IN ('pending', 'running')
+`
+
+type ListIngestJobStatesForKnowledgeRow struct {
+	DocumentID uuid.UUID `db:"document_id" json:"documentId"`
+	Status     string    `db:"status" json:"status"`
+}
+
+func (q *Queries) ListIngestJobStatesForKnowledge(ctx context.Context, knowledgeID uuid.UUID) ([]ListIngestJobStatesForKnowledgeRow, error) {
+	rows, err := q.db.Query(ctx, listIngestJobStatesForKnowledge, knowledgeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListIngestJobStatesForKnowledgeRow{}
+	for rows.Next() {
+		var i ListIngestJobStatesForKnowledgeRow
+		if err := rows.Scan(&i.DocumentID, &i.Status); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reclaimStaleRunningBackgroundJobs = `-- name: ReclaimStaleRunningBackgroundJobs :execrows
+UPDATE gratia.background_jobs
+SET status = CASE
+        WHEN attempts >= max_attempts THEN 'failed'
+        ELSE 'pending'
+    END,
+    last_error = CASE
+        WHEN attempts >= max_attempts THEN COALESCE(last_error, 'stale running job recovered')
+        ELSE 'stale running job requeued'
+    END,
+    completed_at = CASE WHEN attempts >= max_attempts THEN now() ELSE NULL END,
+    started_at = NULL
+WHERE status = 'running'
+  AND started_at IS NOT NULL
+  AND started_at < now() - make_interval(secs => $1::int)
+`
+
+func (q *Queries) ReclaimStaleRunningBackgroundJobs(ctx context.Context, staleSecs int32) (int64, error) {
+	result, err := q.db.Exec(ctx, reclaimStaleRunningBackgroundJobs, staleSecs)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

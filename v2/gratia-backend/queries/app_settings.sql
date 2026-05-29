@@ -18,6 +18,10 @@ SET current_embedding_model = $1,
     branding_logo_url = $13,
     llm_provider_defaults = $14,
     dashboard_stats_hours = $15,
+    knowledge_s3_max_objects = $16,
+    knowledge_s3_max_enqueue = $17,
+    knowledge_s3_enqueue_batch = $18,
+    knowledge_ingest_max_pending = $19,
     updated_at = now()
 RETURNING *;
 

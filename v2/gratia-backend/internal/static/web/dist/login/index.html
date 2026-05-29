@@ -7,15 +7,58 @@
           document.documentElement.setAttribute('data-theme', 'dark');
         }
       })();
-    </script><title>Login — GratiaMesh</title><link rel="stylesheet" href="/_astro/login.JOepsdhV.css"></head> <body class="layout-body min-h-screen flex items-center justify-center bg-background p-4">  <div class="card w-full max-w-md p-8 shadow-lg" data-testid="login-card"> <div class="flex items-center justify-center gap-3 mb-2"> <div class="w-10 h-10 rounded-lg flex items-center justify-center font-bold text-lg text-white" style="background: var(--accent)" aria-hidden="true">
+    </script><title>Login — GratiaMesh</title><link rel="stylesheet" href="/_astro/login.Bko9LbLf.css"></head> <body class="layout-body min-h-screen flex flex-col bg-background"> <script>/** Public branding for login, sidebar and document title (no auth). */
+(function applyGratiaBranding() {
+  function setBrandName(name) {
+    const label = name && String(name).trim() ? String(name).trim() : 'GratiaMesh';
+    document.querySelectorAll('[data-gm-brand-name]').forEach((el) => {
+      el.textContent = label;
+    });
+    const parts = document.title.split(' — ');
+    if (parts.length >= 2) {
+      document.title = parts[0] + ' — ' + label;
+    }
+  }
+
+  function setBrandAvatar(avatarUrl) {
+    const url = avatarUrl ? String(avatarUrl) + '?t=' + Date.now() : '';
+    document.querySelectorAll('[data-gm-brand-avatar]').forEach((img) => {
+      if (url) {
+        img.src = url;
+        img.hidden = false;
+      } else {
+        img.removeAttribute('src');
+        img.hidden = true;
+      }
+    });
+    document.querySelectorAll('[data-gm-brand-fallback]').forEach((el) => {
+      el.hidden = !!url;
+    });
+  }
+
+  window.gmApplyBranding = function gmApplyBranding(data) {
+    if (!data) return;
+    setBrandName(data.app_display_name);
+    setBrandAvatar(data.avatar_url);
+  };
+
+  fetch('/api/v1/branding', { credentials: 'omit', cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => window.gmApplyBranding(d))
+    .catch(() => {});
+})();
+</script> <div class="flex-1 flex items-center justify-center p-4">  <div class="flex flex-col items-center w-full max-w-md"> <div class="card w-full p-8 shadow-lg" data-testid="login-card"> <div class="flex items-center justify-center gap-3 mb-2"> <img class="w-10 h-10 rounded-lg object-cover shrink-0" data-gm-brand-avatar alt="" width="40" height="40" hidden> <div class="w-10 h-10 rounded-lg flex items-center justify-center font-bold text-lg text-white shrink-0" style="background: var(--accent)" data-gm-brand-fallback aria-hidden="true">
 G
-</div> <span class="text-xl font-bold tracking-tight" style="color: var(--accent)">GratiaMesh</span> </div> <p class="text-center text-sm text-gm-steel mb-6">Sign in to continue</p> <form id="login-form" class="space-y-4"> <div> <label class="form-label block mb-1 text-xs font-semibold uppercase tracking-wide text-gm-steel" for="email">
+</div> <span class="text-xl font-bold tracking-tight" style="color: var(--accent)" data-gm-brand-name>GratiaMesh</span> </div> <p class="text-center text-sm text-gm-steel mb-6">Sign in to continue</p> <form id="login-form" class="space-y-4"> <div> <label class="form-label block mb-1 text-xs font-semibold uppercase tracking-wide text-gm-steel" for="email">
 Email
 </label> <input type="text" id="email" name="email" class="form-input w-full" placeholder="Email or username" autocomplete="username" required data-testid="login-email"> </div> <div> <label class="form-label block mb-1 text-xs font-semibold uppercase tracking-wide text-gm-steel" for="password">
 Password
 </label> <input type="password" id="password" name="password" class="form-input w-full" placeholder="Password" autocomplete="current-password" required data-testid="login-password"> </div> <p id="login-error" class="text-sm hidden" style="color: var(--danger)" role="alert" data-testid="login-error"></p> <button type="submit" class="btn btn-primary w-full justify-center" data-testid="login-submit">
 Sign in
-</button> </form> </div> <script>window.__dict = {
+</button> </form> </div> </div> <div class="fixed bottom-4 left-0 right-0 flex justify-center gap-3 text-xs font-medium text-gm-steel" id="system-health"> <span class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface border border-[var(--border)]" id="health-api"> <span class="w-2 h-2 rounded-full bg-gm-steel" id="dot-api"></span> API
+</span> <span class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface border border-[var(--border)]" id="health-db"> <span class="w-2 h-2 rounded-full bg-gm-steel" id="dot-db"></span> DB
+</span> <span class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface border border-[var(--border)]" id="health-bifrost"> <span class="w-2 h-2 rounded-full bg-gm-steel" id="dot-bifrost"></span> LLM Gateway
+</span> </div> <script>window.__dict = {
   common: {
     cancel: 'Cancel', save: 'Save', create: 'Create', delete: 'Delete', edit: 'Edit',
     confirm: 'Confirm', close: 'Close', search: 'Search...', loading: 'Loading...',
@@ -28,7 +71,7 @@ Sign in
     apiDocs: 'API Docs', management: 'Management', configuration: 'Configuration',
     system: 'System', version: 'Version', health: 'Health', healthy: 'Healthy',
     degraded: 'Degraded', unavailable: 'Unavailable', checking: 'Checking...',
-    enabled: 'Enabled', disabled: 'Disabled',
+    enabled: 'Enabled', disabled: 'Disabled', toggleTheme: 'Toggle theme',
   },
   login: {
     title: 'GratiaMesh', subtitle: 'Sign in to continue',
@@ -125,6 +168,40 @@ window.t = function (key, fallback) {
   return val !== undefined ? val : (fallback !== undefined ? fallback : key);
 };
 </script> <script>
+    (function () {
+      const dotClasses = { ok: 'bg-emerald-400', error: 'bg-red-500', unknown: 'bg-gm-steel' };
+      const badgeIds = ['api', 'db', 'bifrost'];
+
+      async function checkHealth() {
+        const allOk = { api: false, db: false, bifrost: false };
+        try {
+          const res = await fetch('/health', { cache: 'no-store' });
+          if (!res.ok) throw new Error('unhealthy');
+          const data = await res.json();
+          allOk.api = true;
+          allOk.db = data.db === 'ok';
+          allOk.bifrost = data.bifrost === 'ok';
+        } catch (_e) {
+          /* all false by default */
+        }
+
+        badgeIds.forEach((id) => {
+          const dot = document.getElementById('dot-' + id);
+          if (!dot) return;
+          const ok = allOk[id];
+          dot.classList.remove(dotClasses.ok, dotClasses.error, dotClasses.unknown);
+          dot.classList.add(ok ? dotClasses.ok : dotClasses.error);
+        });
+
+        const submitBtn = document.querySelector('button[type="submit"]');
+        const isHealthy = Object.values(allOk).every(Boolean);
+        if (submitBtn) submitBtn.disabled = !isHealthy;
+      }
+
+      checkHealth();
+      setInterval(checkHealth, 5000);
+    })();
+
     document.getElementById('login-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const err = document.getElementById('login-error');
@@ -156,4 +233,4 @@ window.t = function (key, fallback) {
         }
       }
     });
-  </script>  </body></html>
+  </script>  </div> </body></html>

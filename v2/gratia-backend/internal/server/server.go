@@ -65,14 +65,17 @@ func (s *Server) setupMiddleware() {
 	s.router.Use(middleware.RequestID)
 	s.router.Use(middleware.RealIP)
 
-	// Silenciar logs para health check, status del footer y endpoints de documentación
-	// (/docs y sus assets de Swagger UI, /openapi.json).
+	// Silenciar logs para health check, status del footer, endpoints de documentación
+	// (/docs y sus assets de Swagger UI, /openapi.json) y polling del dashboard / DLQ
+	// que el frontend consulta cada pocos segundos en bucle.
 	s.router.Use(gratiamiddleware.ConditionalLogger(
 		middleware.Logger,
 		"/health",
 		"/api/v1/footer/status",
 		"/docs",
 		"/openapi.json",
+		"/api/v1/dashboard",
+		"/api/v1/admin/dlq",
 	))
 
 	s.router.Use(middleware.Recoverer)
@@ -179,6 +182,8 @@ func (s *Server) Run() {
 	gateway := llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase())
 	_ = jobs.StartRunner(ctx, queries, gateway)
 	jobs.ScheduleReconcileEvery(ctx, queries, 5*time.Minute)
+	jobs.ScheduleKnowledgeS3SyncEvery(ctx, queries, 60*time.Second)
+	jobs.ScheduleKnowledgeDriveSyncEvery(ctx, queries, 60*time.Second)
 
 	port := os.Getenv("PORT")
 	if port == "" {

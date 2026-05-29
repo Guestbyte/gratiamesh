@@ -35,6 +35,23 @@ func TestBifrostModelID_googleAlias(t *testing.T) {
 	}
 }
 
+func TestBifrostModelID_stripsDuplicateProviderPrefix(t *testing.T) {
+	tests := []struct {
+		provider, model, want string
+	}{
+		{"google", "google/gemini-embedding-2-preview", "gemini/gemini-embedding-2-preview"},
+		{"google", "gemini/gemini-embedding-2-preview", "gemini/gemini-embedding-2-preview"},
+		{"openai", "openai/text-embedding-3-small", "openai/text-embedding-3-small"},
+		{"openai", "custom/foo", "openai/custom/foo"},
+	}
+	for _, tc := range tests {
+		got := BifrostModelID(tc.provider, tc.model)
+		if got != tc.want {
+			t.Fatalf("BifrostModelID(%q, %q) = %q, want %q", tc.provider, tc.model, got, tc.want)
+		}
+	}
+}
+
 func TestProviderSpecFromLLM_skipsSofiaMetadata(t *testing.T) {
 	extra, err := json.Marshal(map[string]interface{}{
 		"sofia": map[string]interface{}{"type": "embeddings"},
@@ -75,6 +92,33 @@ func TestBifrostKeyName_usesLLMID(t *testing.T) {
 	llm := db.GratiaLLM{ID: id, Name: "gemini-embedding-2-preview"}
 	if bifrostKeyName(llm) != id.String() {
 		t.Fatalf("bifrost key name should be LLM id, got %q", bifrostKeyName(llm))
+	}
+}
+
+func TestKeyBelongsToLLM(t *testing.T) {
+	const (
+		llmID       = "8420fe0f-098f-4185-8389-3be4be53c9a7"
+		displayName = "my-embedder"
+	)
+	tests := []struct {
+		name                       string
+		keyID, keyName, llmIDArg   string
+		displayNameArg             string
+		want                       bool
+	}{
+		{"match by id field", llmID, "anything", llmID, displayName, true},
+		{"match by name == id (current convention)", "internal-bifrost-id", llmID, llmID, displayName, true},
+		{"match by name == displayName (legacy)", "internal-bifrost-id", displayName, llmID, displayName, true},
+		{"no match", "internal", "other", llmID, displayName, false},
+		{"empty llmID and displayName never matches", "x", "x", "", "", false},
+		{"empty displayName ignored", "x", "my-embedder", llmID, "", false},
+	}
+	for _, tc := range tests {
+		got := keyBelongsToLLM(tc.keyID, tc.keyName, tc.llmIDArg, tc.displayNameArg)
+		if got != tc.want {
+			t.Errorf("%s: keyBelongsToLLM(%q, %q, %q, %q) = %v, want %v",
+				tc.name, tc.keyID, tc.keyName, tc.llmIDArg, tc.displayNameArg, got, tc.want)
+		}
 	}
 }
 

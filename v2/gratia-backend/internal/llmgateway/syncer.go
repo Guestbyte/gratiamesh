@@ -3,6 +3,7 @@ package llmgateway
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"gratia/internal/db"
 
@@ -44,7 +45,20 @@ func (s *LLMSyncer) AfterCreate(ctx context.Context, q *db.Queries, llm db.Grati
 	return s.Sync(ctx, q, llm)
 }
 
-func (s *LLMSyncer) AfterUpdate(ctx context.Context, q *db.Queries, llm db.GratiaLLM) error {
+// AfterUpdate syncs the row to Bifrost. When previousProvider is non-empty
+// and resolves to a different canonical Bifrost provider than the row's
+// current one, the orphan key under the old provider is removed first.
+// Bifrost's key store treats the key id as globally unique across
+// providers, so leaving the old key alive triggers a 500 collision on
+// the new PUT (see issue: "a record with this id already exists").
+func (s *LLMSyncer) AfterUpdate(ctx context.Context, q *db.Queries, llm db.GratiaLLM, previousProvider string) error {
+	if s.Client != nil && previousProvider != "" {
+		prev := BifrostProviderName(previousProvider)
+		curr := BifrostProviderName(llm.Provider)
+		if prev != "" && prev != curr {
+			s.Client.cleanupOrphanKeyForProvider(ctx, previousProvider, llm.ID.String(), strings.TrimSpace(llm.Name))
+		}
+	}
 	return s.Sync(ctx, q, llm)
 }
 

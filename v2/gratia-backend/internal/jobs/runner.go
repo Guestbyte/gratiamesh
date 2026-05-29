@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"gratia/internal/db"
+	"gratia/internal/knowledgesvc"
 	"gratia/internal/llmgateway"
 
 	"github.com/jackc/pgx/v5"
@@ -33,13 +34,18 @@ func StartRunner(ctx context.Context, queries *db.Queries, gateway llmgateway.Ga
 
 func (r *Runner) loop(ctx context.Context) {
 	ticker := time.NewTicker(2 * time.Second)
+	reconcileTicker := time.NewTicker(1 * time.Minute)
 	defer ticker.Stop()
+	defer reconcileTicker.Stop()
+	knowledgesvc.ReconcileAllStaleIndexes(ctx, r.Queries)
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-r.Stop:
 			return
+		case <-reconcileTicker.C:
+			knowledgesvc.ReconcileAllStaleIndexes(ctx, r.Queries)
 		case <-ticker.C:
 			r.processOne(ctx)
 		}
@@ -69,6 +75,12 @@ func (r *Runner) processOne(ctx context.Context) {
 	switch job.Kind {
 	case KindIngestKnowledge:
 		worker = (&IngestKnowledgeWorker{Queries: r.Queries}).Work
+	case KindIngestKnowledgeDocument:
+		worker = (&IngestKnowledgeDocumentWorker{Queries: r.Queries}).Work
+	case KindSyncKnowledgeS3:
+		worker = (&SyncKnowledgeS3Worker{Queries: r.Queries}).Work
+	case KindSyncKnowledgeDrive:
+		worker = (&SyncKnowledgeDriveWorker{Queries: r.Queries}).Work
 	case KindReconcileBifrost:
 		worker = (&ReconcileBifrostWorker{Queries: r.Queries, Gateway: r.Gateway}).Work
 	case KindReindexEmbeddings:
@@ -94,6 +106,11 @@ func (r *Runner) processOne(ctx context.Context) {
 
 // Enqueue is a helper to insert a background job.
 func Enqueue(ctx context.Context, q *db.Queries, kind string, args interface{}, maxAttempts int32) error {
+	return EnqueueAt(ctx, q, kind, args, maxAttempts, time.Time{})
+}
+
+// EnqueueAt schedules a job at a specific time (zero = now).
+func EnqueueAt(ctx context.Context, q *db.Queries, kind string, args interface{}, maxAttempts int32, at time.Time) error {
 	b, err := json.Marshal(args)
 	if err != nil {
 		return err
@@ -101,11 +118,15 @@ func Enqueue(ctx context.Context, q *db.Queries, kind string, args interface{}, 
 	if maxAttempts <= 0 {
 		maxAttempts = 3
 	}
+	sched := pgtype.Timestamptz{Valid: false}
+	if !at.IsZero() {
+		sched = pgtype.Timestamptz{Time: at.UTC(), Valid: true}
+	}
 	_, err = q.EnqueueBackgroundJob(ctx, db.EnqueueBackgroundJobParams{
 		Kind:        kind,
 		Args:        b,
 		MaxAttempts: maxAttempts,
-		ScheduledAt: pgtype.Timestamptz{Valid: false},
+		ScheduledAt: sched,
 	})
 	return err
 }

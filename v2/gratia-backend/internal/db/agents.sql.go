@@ -24,11 +24,11 @@ func (q *Queries) CountAgents(ctx context.Context) (int64, error) {
 }
 
 const countAgentsByKnowledgeID = `-- name: CountAgentsByKnowledgeID :one
-SELECT COUNT(*) FROM gratia.agents WHERE $1 = ANY(knowledge_ids)
+SELECT COUNT(*) FROM gratia.agents WHERE $1::uuid = ANY(knowledge_ids)
 `
 
-func (q *Queries) CountAgentsByKnowledgeID(ctx context.Context, knowledgeIds []uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, countAgentsByKnowledgeID, knowledgeIds)
+func (q *Queries) CountAgentsByKnowledgeID(ctx context.Context, dollar_1 uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countAgentsByKnowledgeID, dollar_1)
 	var count int64
 	err := row.Scan(&count)
 	return count, err

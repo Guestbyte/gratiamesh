@@ -48,6 +48,12 @@ func printStartupBanner(addr string, startedAt time.Time) {
 	}
 	buildDate := strings.TrimSpace(os.Getenv("BUILD_DATE"))
 
+	env := strings.ToLower(strings.TrimSpace(os.Getenv("GRATIA_ENV")))
+	if env == "" {
+		env = strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV")))
+	}
+	isDev := env == "dev" || env == "development" || version == "dev"
+
 	header := "GratiaMesh v2  ·  " + version
 	meta := make([]string, 0, 2)
 	if commit != "" {
@@ -63,6 +69,9 @@ func printStartupBanner(addr string, startedAt time.Time) {
 	port := strings.TrimPrefix(addr, ":")
 	listen := "http://0.0.0.0:" + port
 	local := "http://localhost:" + port
+	if isDev {
+		local = "http://localhost:4321"
+	}
 
 	elapsed := time.Since(startedAt).Round(10 * time.Millisecond)
 
@@ -75,11 +84,28 @@ func printStartupBanner(addr string, startedAt time.Time) {
 		bannerRow("API docs    →  " + local + "/docs"),
 		bannerRow("Health      →  " + local + "/health"),
 		bannerRow("Version     →  " + local + "/api/v1/version"),
+	}
+
+	if isDev {
+		rows = append(rows,
+			bannerSeparator("├", "─", "┤"),
+			bannerRow("DEV MODE — Quick commands"),
+			bannerRow("  make dev        → restart stack"),
+			bannerRow("  make dev-down   → stop containers"),
+			bannerRow("  make psql       → open PostgreSQL CLI"),
+			bannerRow("  make logs-tail  → tail container logs"),
+			bannerRow("  make test       → run Go tests"),
+			bannerRow("  make build      → build binary"),
+			bannerRow("Login: root / root  ·  Docs: "+local+"/docs"),
+		)
+	}
+
+	rows = append(rows,
 		bannerSeparator("├", "─", "┤"),
 		bannerRow("database: ok   storage: ok   jobs: running"),
 		bannerRow(fmt.Sprintf("ready in %s  ·  press Ctrl+C to stop", elapsed)),
 		bannerSeparator("└", "─", "┘"),
-	}
+	)
 
 	fmt.Fprintln(os.Stdout)
 	for _, r := range rows {

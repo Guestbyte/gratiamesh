@@ -72,26 +72,30 @@ type GratiaAgentTool struct {
 }
 
 type GratiaAppSetting struct {
-	ID                       uuid.UUID          `db:"id" json:"id"`
-	CurrentEmbeddingModel    pgtype.Text        `db:"current_embedding_model" json:"currentEmbeddingModel"`
-	PendingEmbeddingModel    pgtype.Text        `db:"pending_embedding_model" json:"pendingEmbeddingModel"`
-	LogLevel                 string             `db:"log_level" json:"logLevel"`
-	MaxConcurrentUpstream    int32              `db:"max_concurrent_upstream" json:"maxConcurrentUpstream"`
-	DefaultChunkSize         int32              `db:"default_chunk_size" json:"defaultChunkSize"`
-	DefaultChunkOverlap      int32              `db:"default_chunk_overlap" json:"defaultChunkOverlap"`
-	HnswM                    int32              `db:"hnsw_m" json:"hnswM"`
-	HnswEfConstruction       int32              `db:"hnsw_ef_construction" json:"hnswEfConstruction"`
-	HnswEfSearch             int32              `db:"hnsw_ef_search" json:"hnswEfSearch"`
-	RateLimitEnabled         bool               `db:"rate_limit_enabled" json:"rateLimitEnabled"`
-	RateLimitPerMinute       int32              `db:"rate_limit_per_minute" json:"rateLimitPerMinute"`
-	BrandingName             pgtype.Text        `db:"branding_name" json:"brandingName"`
-	BrandingLogoURL          pgtype.Text        `db:"branding_logo_url" json:"brandingLogoUrl"`
-	BrandingAvatarMime       pgtype.Text        `db:"branding_avatar_mime" json:"brandingAvatarMime"`
-	BrandingAvatarData       []byte             `db:"branding_avatar_data" json:"brandingAvatarData"`
-	LLMProviderDefaults      []byte             `db:"llm_provider_defaults" json:"llmProviderDefaults"`
-	UpdatedAt                pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
-	BrandingAvatarStorageKey pgtype.Text        `db:"branding_avatar_storage_key" json:"brandingAvatarStorageKey"`
-	DashboardStatsHours      int32              `db:"dashboard_stats_hours" json:"dashboardStatsHours"`
+	ID                        uuid.UUID          `db:"id" json:"id"`
+	CurrentEmbeddingModel     pgtype.Text        `db:"current_embedding_model" json:"currentEmbeddingModel"`
+	PendingEmbeddingModel     pgtype.Text        `db:"pending_embedding_model" json:"pendingEmbeddingModel"`
+	LogLevel                  string             `db:"log_level" json:"logLevel"`
+	MaxConcurrentUpstream     int32              `db:"max_concurrent_upstream" json:"maxConcurrentUpstream"`
+	DefaultChunkSize          int32              `db:"default_chunk_size" json:"defaultChunkSize"`
+	DefaultChunkOverlap       int32              `db:"default_chunk_overlap" json:"defaultChunkOverlap"`
+	HnswM                     int32              `db:"hnsw_m" json:"hnswM"`
+	HnswEfConstruction        int32              `db:"hnsw_ef_construction" json:"hnswEfConstruction"`
+	HnswEfSearch              int32              `db:"hnsw_ef_search" json:"hnswEfSearch"`
+	RateLimitEnabled          bool               `db:"rate_limit_enabled" json:"rateLimitEnabled"`
+	RateLimitPerMinute        int32              `db:"rate_limit_per_minute" json:"rateLimitPerMinute"`
+	BrandingName              pgtype.Text        `db:"branding_name" json:"brandingName"`
+	BrandingLogoURL           pgtype.Text        `db:"branding_logo_url" json:"brandingLogoUrl"`
+	BrandingAvatarMime        pgtype.Text        `db:"branding_avatar_mime" json:"brandingAvatarMime"`
+	BrandingAvatarData        []byte             `db:"branding_avatar_data" json:"brandingAvatarData"`
+	LLMProviderDefaults       []byte             `db:"llm_provider_defaults" json:"llmProviderDefaults"`
+	UpdatedAt                 pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	BrandingAvatarStorageKey  pgtype.Text        `db:"branding_avatar_storage_key" json:"brandingAvatarStorageKey"`
+	DashboardStatsHours       int32              `db:"dashboard_stats_hours" json:"dashboardStatsHours"`
+	KnowledgeS3MaxObjects     int32              `db:"knowledge_s3_max_objects" json:"knowledgeS3MaxObjects"`
+	KnowledgeS3MaxEnqueue     int32              `db:"knowledge_s3_max_enqueue" json:"knowledgeS3MaxEnqueue"`
+	KnowledgeS3EnqueueBatch   int32              `db:"knowledge_s3_enqueue_batch" json:"knowledgeS3EnqueueBatch"`
+	KnowledgeIngestMaxPending int32              `db:"knowledge_ingest_max_pending" json:"knowledgeIngestMaxPending"`
 }
 
 type GratiaBackgroundJob struct {
@@ -224,24 +228,37 @@ type GratiaFeedback struct {
 }
 
 type GratiaKnowledge struct {
-	ID             uuid.UUID          `db:"id" json:"id"`
-	Name           string             `db:"name" json:"name"`
-	Description    pgtype.Text        `db:"description" json:"description"`
-	ContentType    pgtype.Text        `db:"content_type" json:"contentType"`
-	FileName       pgtype.Text        `db:"file_name" json:"fileName"`
-	FileSize       pgtype.Int8        `db:"file_size" json:"fileSize"`
-	ExtractedText  pgtype.Text        `db:"extracted_text" json:"extractedText"`
-	Status         string             `db:"status" json:"status"`
-	Metadata       []byte             `db:"metadata" json:"metadata"`
-	ErrorCount     int32              `db:"error_count" json:"errorCount"`
-	LastError      pgtype.Text        `db:"last_error" json:"lastError"`
-	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
-	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
-	StorageKey     pgtype.Text        `db:"storage_key" json:"storageKey"`
-	SourceType     string             `db:"source_type" json:"sourceType"`
-	S3Prefix       pgtype.Text        `db:"s3_prefix" json:"s3Prefix"`
-	S3Bucket       pgtype.Text        `db:"s3_bucket" json:"s3Bucket"`
-	EmbeddingLLMID uuid.NullUUID      `db:"embedding_llm_id" json:"embeddingLlmId"`
+	ID                    uuid.UUID          `db:"id" json:"id"`
+	Name                  string             `db:"name" json:"name"`
+	Description           pgtype.Text        `db:"description" json:"description"`
+	ContentType           pgtype.Text        `db:"content_type" json:"contentType"`
+	FileName              pgtype.Text        `db:"file_name" json:"fileName"`
+	FileSize              pgtype.Int8        `db:"file_size" json:"fileSize"`
+	ExtractedText         pgtype.Text        `db:"extracted_text" json:"extractedText"`
+	Status                string             `db:"status" json:"status"`
+	Metadata              []byte             `db:"metadata" json:"metadata"`
+	ErrorCount            int32              `db:"error_count" json:"errorCount"`
+	LastError             pgtype.Text        `db:"last_error" json:"lastError"`
+	CreatedAt             pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt             pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	StorageKey            pgtype.Text        `db:"storage_key" json:"storageKey"`
+	SourceType            string             `db:"source_type" json:"sourceType"`
+	S3Prefix              pgtype.Text        `db:"s3_prefix" json:"s3Prefix"`
+	S3Bucket              pgtype.Text        `db:"s3_bucket" json:"s3Bucket"`
+	EmbeddingLLMID        uuid.NullUUID      `db:"embedding_llm_id" json:"embeddingLlmId"`
+	S3ConnectionMode      pgtype.Text        `db:"s3_connection_mode" json:"s3ConnectionMode"`
+	DatasourceID          uuid.NullUUID      `db:"datasource_id" json:"datasourceId"`
+	S3InlineConfig        []byte             `db:"s3_inline_config" json:"s3InlineConfig"`
+	SyncSchedule          pgtype.Text        `db:"sync_schedule" json:"syncSchedule"`
+	LastSyncedAt          pgtype.Timestamptz `db:"last_synced_at" json:"lastSyncedAt"`
+	NextSyncAt            pgtype.Timestamptz `db:"next_sync_at" json:"nextSyncAt"`
+	IndexStartedAt        pgtype.Timestamptz `db:"index_started_at" json:"indexStartedAt"`
+	IndexLockOwner        pgtype.Text        `db:"index_lock_owner" json:"indexLockOwner"`
+	LastIndexCompletedAt  pgtype.Timestamptz `db:"last_index_completed_at" json:"lastIndexCompletedAt"`
+	LastIndexDurationSecs int32              `db:"last_index_duration_secs" json:"lastIndexDurationSecs"`
+	DriveConnectionMode   pgtype.Text        `db:"drive_connection_mode" json:"driveConnectionMode"`
+	DriveInlineConfig     []byte             `db:"drive_inline_config" json:"driveInlineConfig"`
+	DriveFolderID         pgtype.Text        `db:"drive_folder_id" json:"driveFolderId"`
 }
 
 type GratiaKnowledgeChunk struct {
@@ -267,6 +284,20 @@ type GratiaKnowledgeDocument struct {
 	LastError     pgtype.Text        `db:"last_error" json:"lastError"`
 	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
+type GratiaKnowledgeIndexRun struct {
+	ID           uuid.UUID          `db:"id" json:"id"`
+	KnowledgeID  uuid.UUID          `db:"knowledge_id" json:"knowledgeId"`
+	Trigger      string             `db:"trigger" json:"trigger"`
+	Owner        pgtype.Text        `db:"owner" json:"owner"`
+	Status       string             `db:"status" json:"status"`
+	StartedAt    pgtype.Timestamptz `db:"started_at" json:"startedAt"`
+	FinishedAt   pgtype.Timestamptz `db:"finished_at" json:"finishedAt"`
+	DurationSecs int32              `db:"duration_secs" json:"durationSecs"`
+	ErrorText    pgtype.Text        `db:"error_text" json:"errorText"`
+	Details      []byte             `db:"details" json:"details"`
+	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 }
 
 type GratiaLLM struct {

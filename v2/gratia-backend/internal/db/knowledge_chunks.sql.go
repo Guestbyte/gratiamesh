@@ -41,6 +41,31 @@ func (q *Queries) CountChunksByKnowledge(ctx context.Context) ([]CountChunksByKn
 	return items, nil
 }
 
+const countKnowledgeChunks = `-- name: CountKnowledgeChunks :one
+SELECT COUNT(*)::bigint FROM gratia.knowledge_chunks WHERE knowledge_id = $1
+`
+
+func (q *Queries) CountKnowledgeChunks(ctx context.Context, knowledgeID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countKnowledgeChunks, knowledgeID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countKnowledgeEmbeddings = `-- name: CountKnowledgeEmbeddings :one
+SELECT COUNT(*)::bigint
+FROM gratia.chunk_embeddings ce
+JOIN gratia.knowledge_chunks kc ON kc.id = ce.chunk_id
+WHERE kc.knowledge_id = $1
+`
+
+func (q *Queries) CountKnowledgeEmbeddings(ctx context.Context, knowledgeID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countKnowledgeEmbeddings, knowledgeID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createChunk = `-- name: CreateChunk :one
 INSERT INTO gratia.knowledge_chunks (knowledge_id, ord, content, char_count)
 VALUES ($1, $2, $3, $4)

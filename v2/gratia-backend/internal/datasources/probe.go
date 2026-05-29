@@ -15,13 +15,34 @@ type ProbeResult struct {
 	Message string `json:"message,omitempty"`
 }
 
+// sqlConfig acepta el formato canónico (user/port int) y tolera el alias
+// histórico (username/port como string) que la UI utilizaba antes de la
+// corrección del contrato del POST /datasources.
 type sqlConfig struct {
-	Host     string `json:"host"`
-	Port     int    `json:"port"`
-	Database string `json:"database"`
-	User     string `json:"user"`
-	Password string `json:"password"`
-	SSLMode  string `json:"sslmode"`
+	Host     string      `json:"host"`
+	Port     json.Number `json:"port"`
+	Database string      `json:"database"`
+	User     string      `json:"user"`
+	Username string      `json:"username"`
+	Password string      `json:"password"`
+	SSLMode  string      `json:"sslmode"`
+}
+
+func (c sqlConfig) port() int {
+	if c.Port == "" {
+		return 0
+	}
+	if n, err := c.Port.Int64(); err == nil {
+		return int(n)
+	}
+	return 0
+}
+
+func (c sqlConfig) user() string {
+	if c.User != "" {
+		return c.User
+	}
+	return c.Username
 }
 
 // Probe tests connectivity for supported datasource kinds.
@@ -32,7 +53,9 @@ func Probe(ctx context.Context, kind string, configJSON []byte) ProbeResult {
 	case "mysql":
 		return ProbeResult{OK: false, Message: "mysql probe: add go-sql-driver/mysql to enable"}
 	case "s3", "minio":
-		return ProbeResult{OK: true, Message: "S3 probe: configuration accepted (list skipped in POC)"}
+		return probeS3(configJSON)
+	case "drive":
+		return probeDrive(ctx, configJSON)
 	default:
 		return ProbeResult{OK: false, Message: "unsupported kind for probe: " + kind}
 	}
@@ -43,7 +66,7 @@ func probePostgres(ctx context.Context, configJSON []byte, driver string) ProbeR
 	if err := json.Unmarshal(configJSON, &cfg); err != nil {
 		return ProbeResult{OK: false, Message: "invalid config: " + err.Error()}
 	}
-	port := cfg.Port
+	port := cfg.port()
 	if port == 0 {
 		port = 5432
 	}
@@ -52,7 +75,7 @@ func probePostgres(ctx context.Context, configJSON []byte, driver string) ProbeR
 		ssl = "disable"
 	}
 	dsn := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=%s",
-		cfg.Host, port, cfg.User, cfg.Password, cfg.Database, ssl)
+		cfg.Host, port, cfg.user(), cfg.Password, cfg.Database, ssl)
 	db, err := sql.Open("pgx", dsn)
 	if err != nil {
 		return ProbeResult{OK: false, Message: err.Error()}
