@@ -93,13 +93,56 @@ services:
       start_period: 45s
     restart: unless-stopped
 
+  # External S3 simulator (MinIO) — separate from SeaweedFS platform storage.
+  # Use these credentials in Gratia as "External S3" (datasource or inline).
+  minio:
+    image: minio/minio:latest
+    logging: *default-logging
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    ports:
+      - "${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - ./.docker-volumes/minio:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/minio/health/live || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+  minio-init:
+    image: minio/mc:latest
+    logging: *default-logging
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      MINIO_EXTERNAL_BUCKET: ${MINIO_EXTERNAL_BUCKET:-external-demo}
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - |
+        set -e
+        mc alias set dev http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        mc mb --ignore-existing "dev/$$MINIO_EXTERNAL_BUCKET"
+        printf '%s\n' 'Sample document for Gratia external S3 sync.' | mc pipe "dev/$$MINIO_EXTERNAL_BUCKET/docs/welcome.txt"
+        mc ls -r "dev/$$MINIO_EXTERNAL_BUCKET/"
+    restart: "no"
+
   tika:
     image: apache/tika:latest-full
     logging: *default-logging
     ports:
       - "9998:9998"
     environment:
-      JAVA_TOOL_OPTIONS: "-Xmx512m"
+      JAVA_TOOL_OPTIONS: "-Xmx1536m"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:9998/version || exit 1"]
       interval: 10s
@@ -122,6 +165,7 @@ services:
       BIFROST_URL: http://bifrost:8080
       BIFROST_API_KEY: ${BIFROST_API_KEY:-}
       TIKA_BASE_URL: http://tika:9998
+      TIKA_TIMEOUT_SECONDS: "300"
       S3_ENDPOINT: http://seaweedfs:8333
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:-gratia}
       S3_SECRET_KEY: ${S3_SECRET_KEY:-gratia_dev_secret}

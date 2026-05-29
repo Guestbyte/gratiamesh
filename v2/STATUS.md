@@ -13,6 +13,7 @@
 - **Datasources**: `POST /api/v1/datasources/{id}/probe`
 - **Data retrievers / Tools / MCP**: CRUD REST + UI básica
 - **Pendiente fase 6**: import/export, auditoría, API keys programáticas
+- **Roadmap fuentes knowledge** (SharePoint, Git, SMB, SQL, web, …): [`docs/KNOWLEDGE_SOURCES_PLAN.md`](docs/KNOWLEDGE_SOURCES_PLAN.md)
 
 ## Verificación rápida
 
