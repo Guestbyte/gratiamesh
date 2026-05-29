@@ -43,6 +43,8 @@ Las capas describen **capacidades de producto** (paridad mesh enterprise asumida
 | **L2 Inferencia** | Bifrost, `/v1/chat/completions`, catálogo LLM, rate limit, reconciliación providers | Completo | `model_access` ABAC avanzado, políticas por región/soberanía de modelo |
 | **L3 Datos** | Datasources (SQL, Git, S3, SMB, SharePoint, Drive), probe, import/export catálogo | CRUD + probe + import (community) | Conectores certificados, rotación de secretos, aislamiento por tenant |
 | **L4 Conocimiento** | Knowledge, upload, Tika, pgvector, búsqueda híbrida RRF, reindex, data retrievers | Ingestión, chunking, embeddings, búsqueda, reindex | Data products versionados, clasificación PII, masking declarativo, linaje ENS |
+
+Roadmap detallado de conectores (file-like vs record-like, fases, web crawl): [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md).
 | **L5 Orquestación** | Agents (eino), chat/sesiones SSE, hooks/cron, routers | CRUD agents, RAG, streaming, hooks River, memoria en PG | Supervisores multi-agent premium, marketplace de agentes curado, políticas por agente |
 | **L6 Gobernanza** | Auditoría, RBAC, límites de coste/tokens | Auditoría HTTP/raw, roles user/admin, JWT local, API keys, DLQ | OIDC/SAML (Keycloak), multi-tenant, **motor OWL/SHACL**, informes ENS, auditoría con regla aplicada |
 | **L7 Experiencia** | Admin Astro embebido | UI según [`gratia-frontend/docs/UI_PLAN.md`](../gratia-frontend/docs/UI_PLAN.md), KPIs dashboard | White-label, SSO en UI, dashboards ARS/compliance |
