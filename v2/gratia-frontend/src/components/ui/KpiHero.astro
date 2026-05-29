@@ -1,0 +1,15 @@
+---
+interface Props {
+  label: string;
+  valueId: string;
+  subline?: string;
+}
+
+const { label, valueId, subline } = Astro.props;
+---
+
+<div class="card gm-panel gm-panel--padded kpi-hero" data-testid={valueId}>
+  <div class="kpi-hero__label">{label}</div>
+  <div class="kpi-hero__value tabular-nums" id={valueId}>—</div>
+  {subline && <div class="kpi-hero__subline">{subline}</div>}
+</div>

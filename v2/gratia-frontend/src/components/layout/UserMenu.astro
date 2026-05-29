@@ -2,7 +2,7 @@
 import Icon from '@components/ui/Icon.astro';
 ---
 
-<div class="gm-user-menu" id="user-menu">
+<div class="gm-user-menu gm-user-menu--sidebar" id="user-menu">
   <button
     type="button"
     class="gm-user-menu__trigger"
@@ -12,7 +12,7 @@ import Icon from '@components/ui/Icon.astro';
     aria-controls="user-menu-dropdown"
     data-testid="user-menu-trigger"
   >
-    <span class="gm-header__user-avatar" id="user-avatar" aria-hidden="true">?</span>
+    <span class="gm-user-menu__avatar" id="user-avatar" aria-hidden="true">?</span>
     <span class="gm-user-menu__name" id="user-name" data-testid="user-name">...</span>
     <Icon name="chevronDown" size={14} class="gm-user-menu__chevron" />
   </button>
@@ -25,7 +25,7 @@ import Icon from '@components/ui/Icon.astro';
     hidden
   >
     <div class="gm-user-menu__header">
-      <span class="gm-header__user-avatar gm-user-menu__header-avatar" id="user-menu-avatar" aria-hidden="true">?</span>
+      <span class="gm-user-menu__avatar gm-user-menu__header-avatar" id="user-menu-avatar" aria-hidden="true">?</span>
       <div class="gm-user-menu__meta">
         <p class="gm-user-menu__display-name" id="user-menu-name">User</p>
         <p class="gm-user-menu__email" id="user-menu-email">...</p>
@@ -36,6 +36,19 @@ import Icon from '@components/ui/Icon.astro';
       <Icon name="settings" size={16} />
       <span data-i18n="common.settings">Settings</span>
     </a>
+    <button
+      type="button"
+      id="theme-toggle"
+      class="gm-user-menu__item"
+      role="menuitem"
+      onclick="toggleTheme()"
+      data-testid="theme-toggle"
+    >
+      <span id="theme-icon-moon" class="gm-user-menu__item-icon"><Icon name="moon" size={16} /></span>
+      <span id="theme-icon-sun" class="gm-user-menu__item-icon" style="display:none"><Icon name="sun" size={16} /></span>
+      <span data-i18n="common.toggleTheme">Toggle theme</span>
+    </button>
+    <div class="gm-user-menu__divider" role="separator"></div>
     <button
       type="button"
       class="gm-user-menu__item gm-user-menu__item--danger"

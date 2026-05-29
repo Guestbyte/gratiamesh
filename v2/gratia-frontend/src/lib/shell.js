@@ -133,6 +133,29 @@ function applyI18n() {
   });
 }
 
+function initSidebarSections() {
+  const sections = document.querySelectorAll('.gm-sidebar__section--collapsible[data-section]');
+  sections.forEach((el) => {
+    try {
+      localStorage.removeItem(`gratia-mesh-sidebar-${el.dataset.section}`);
+    } catch (_e) {
+      /* ignore */
+    }
+    const key = `gratia-mesh-sidebar-v2-${el.dataset.section}`;
+    const stored = localStorage.getItem(key);
+    if (stored === 'closed') el.removeAttribute('open');
+    else if (stored === 'open') el.setAttribute('open', '');
+    el.addEventListener('toggle', () => {
+      try {
+        localStorage.setItem(key, el.open ? 'open' : 'closed');
+      } catch (_e) {
+        /* ignore */
+      }
+    });
+  });
+}
+
+initSidebarSections();
 initUserMenu();
 loadUser();
 updateDLQBadge();

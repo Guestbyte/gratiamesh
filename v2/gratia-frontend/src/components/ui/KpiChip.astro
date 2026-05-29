@@ -1,0 +1,14 @@
+---
+interface Props {
+  label: string;
+  valueId: string;
+  href: string;
+}
+
+const { label, valueId, href } = Astro.props;
+---
+
+<a href={href} class="kpi-chip" data-testid={valueId}>
+  <span class="kpi-chip__label">{label}</span>
+  <span class="kpi-chip__value tabular-nums" id={valueId}>—</span>
+</a>

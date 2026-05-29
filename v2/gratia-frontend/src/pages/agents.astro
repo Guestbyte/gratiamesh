@@ -283,6 +283,35 @@ const agentTypeFilters = [
         .replace(/>/g, '&gt;');
     }
 
+    function setCreateAgentModalTitle(title) {
+      const el = document.querySelector('#createAgentModal .gm-modal__title');
+      if (el) el.textContent = title;
+    }
+
+    function uniqueDuplicateAgentIndicator(base) {
+      const raw = String(base || '').trim() || 'agent';
+      const existing = new Set(agentsCache.map((a) => String(a.indicator || '')));
+      let candidate = `${raw}-copy`;
+      let n = 2;
+      while (existing.has(candidate)) {
+        candidate = `${raw}-copy-${n}`;
+        n += 1;
+      }
+      return candidate;
+    }
+
+    function uniqueDuplicateAgentName(base) {
+      const raw = String(base || '').trim() || 'Agent';
+      const existing = new Set(agentsCache.map((a) => String(a.name || '')));
+      let candidate = `${raw} (copy)`;
+      let n = 2;
+      while (existing.has(candidate)) {
+        candidate = `${raw} (copy ${n})`;
+        n += 1;
+      }
+      return candidate;
+    }
+
     let agentsCache = [];
 
     function filterAgents(list) {
@@ -327,8 +356,9 @@ const agentTypeFilters = [
             </td>
             <td class="gm-table__td text-right">
               <a href="/chat?agent=${a.id}" class="btn-sm btn-primary" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x25B6; Run</a>
-              <button onclick="openEdit('${a.id}')" class="btn-sm btn-ghost ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x270E;</button>
-              <button onclick="promptDelete('${a.id}')" class="btn-sm btn-danger ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F5D1;</button>
+              <button type="button" onclick="openEdit('${a.id}')" class="btn-sm btn-ghost ml-1" title="Edit" aria-label="Edit" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x270E;</button>
+              <button type="button" onclick="duplicateAgent('${a.id}')" class="btn-sm btn-ghost ml-1" title="Duplicate" aria-label="Duplicate" data-testid="agents-duplicate" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x29C9;</button>
+              <button type="button" onclick="promptDelete('${a.id}')" class="btn-sm btn-danger ml-1" title="Delete" aria-label="Delete" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F5D1;</button>
             </td>
           </tr>
         `).join('');
@@ -398,9 +428,34 @@ const agentTypeFilters = [
     async function openCreate() {
       await loadLLMs();
       await loadKnowledgeList();
+      document.getElementById('createForm').reset();
+      setCreateAgentModalTitle('Create Agent');
       fillLLMSelect('llm_id', '');
       renderKnowledgeCheckboxes('create-knowledge-ids', []);
       GMModals['createAgentModal'].open();
+    }
+
+    async function duplicateAgent(id) {
+      await loadLLMs();
+      await loadKnowledgeList();
+      try {
+        const res = await fetch('/api/v1/agents/' + id, { credentials: 'include' });
+        if (!res.ok) return;
+        const a = await res.json();
+        document.getElementById('createForm').reset();
+        setCreateAgentModalTitle('Duplicate Agent');
+        document.getElementById('indicator').value = uniqueDuplicateAgentIndicator(a.indicator);
+        document.getElementById('name').value = uniqueDuplicateAgentName(a.name);
+        document.getElementById('agent_type').value = a.agentType || 'simple_chat';
+        fillLLMSelect('llm_id', a.llmId || '');
+        document.getElementById('description').value = agentTextField(a.description);
+        document.getElementById('system_prompt').value = agentTextField(a.systemPrompt);
+        const t = agentTemperatureValue(a.temperature);
+        document.getElementById('temperature').value = t == null ? '' : String(t);
+        const kid = a.knowledgeIds || a.knowledge_ids || [];
+        renderKnowledgeCheckboxes('create-knowledge-ids', kid);
+        GMModals['createAgentModal'].open();
+      } catch (e) {}
     }
 
     document.getElementById('createForm').addEventListener('submit', async (e) => {
@@ -430,6 +485,7 @@ const agentTypeFilters = [
         if (res.ok) {
           GMModals['createAgentModal'].close();
           document.getElementById('createForm').reset();
+          setCreateAgentModalTitle('Create Agent');
           loadAgents();
         } else {
           const err = await res.json().catch(() => ({}));

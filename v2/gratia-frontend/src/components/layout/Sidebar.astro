@@ -1,5 +1,6 @@
 ---
 import Icon from '@components/ui/Icon.astro';
+import UserMenu from '@components/layout/UserMenu.astro';
 
 interface Props {
   activeNav?: string;
@@ -67,58 +68,76 @@ const systemLinks = [
       ))}
     </div>
 
-    <div class="gm-sidebar__section">
-      <div class="gm-sidebar__divider" data-i18n="common.management">Management</div>
-      {mgmtLinks.map((item) => (
-        <a
-          href={item.href}
-          class:list={['gm-sidebar__link', { 'gm-sidebar__link--active': item.active }]}
-          aria-current={item.active ? 'page' : undefined}
-          data-testid={`nav-${item.id}`}
-        >
-          <Icon name={item.icon} size={18} />
-          <span data-i18n={item.labelKey}>{item.label}</span>
-        </a>
-      ))}
-    </div>
+    <details class="gm-sidebar__section gm-sidebar__section--collapsible" data-section="management" open>
+      <summary class="gm-sidebar__section-toggle">
+        <span class="gm-sidebar__divider" data-i18n="common.management">Management</span>
+        <Icon name="chevronDown" size={14} class="gm-sidebar__section-chev" />
+      </summary>
+      <div class="gm-sidebar__section-body">
+        {mgmtLinks.map((item) => (
+          <a
+            href={item.href}
+            class:list={['gm-sidebar__link', { 'gm-sidebar__link--active': item.active }]}
+            aria-current={item.active ? 'page' : undefined}
+            data-testid={`nav-${item.id}`}
+          >
+            <Icon name={item.icon} size={18} />
+            <span data-i18n={item.labelKey}>{item.label}</span>
+          </a>
+        ))}
+      </div>
+    </details>
 
-    <div class="gm-sidebar__section">
-      <div class="gm-sidebar__divider" data-i18n="common.configuration">Configuration</div>
-      {configLinks.map((item) => (
-        <a
-          href={item.href}
-          class:list={['gm-sidebar__link', { 'gm-sidebar__link--active': item.active }]}
-          aria-current={item.active ? 'page' : undefined}
-          data-testid={`nav-${item.id}`}
-          id={item.id === 'dlq' ? 'nav-dlq' : undefined}
-          target={item.newTab ? '_blank' : undefined}
-          rel={item.newTab ? 'noopener noreferrer' : undefined}
-        >
-          <Icon name={item.icon} size={18} />
-          <span data-i18n={item.labelKey}>{item.label}</span>
-          {item.id === 'dlq' && (
-            <span class="gm-sidebar__badge" id="dlq-badge" style="display:none" data-testid="dlq-badge">0</span>
-          )}
-        </a>
-      ))}
-    </div>
+    <details class="gm-sidebar__section gm-sidebar__section--collapsible" data-section="configuration">
+      <summary class="gm-sidebar__section-toggle">
+        <span class="gm-sidebar__divider" data-i18n="common.configuration">Configuration</span>
+        <Icon name="chevronDown" size={14} class="gm-sidebar__section-chev" />
+      </summary>
+      <div class="gm-sidebar__section-body">
+        {configLinks.map((item) => (
+          <a
+            href={item.href}
+            class:list={['gm-sidebar__link', { 'gm-sidebar__link--active': item.active }]}
+            aria-current={item.active ? 'page' : undefined}
+            data-testid={`nav-${item.id}`}
+            id={item.id === 'dlq' ? 'nav-dlq' : undefined}
+            target={item.newTab ? '_blank' : undefined}
+            rel={item.newTab ? 'noopener noreferrer' : undefined}
+          >
+            <Icon name={item.icon} size={18} />
+            <span data-i18n={item.labelKey}>{item.label}</span>
+            {item.id === 'dlq' && (
+              <span class="gm-sidebar__badge" id="dlq-badge" style="display:none" data-testid="dlq-badge">0</span>
+            )}
+          </a>
+        ))}
+      </div>
+    </details>
 
-    <div class="gm-sidebar__section">
-      <div class="gm-sidebar__divider" data-i18n="common.system">System</div>
-      {systemLinks.map((item) => (
-        <a
-          href={item.href}
-          class:list={['gm-sidebar__link', { 'gm-sidebar__link--active': item.active }]}
-          aria-current={item.active ? 'page' : undefined}
-          data-testid={`nav-${item.id}`}
-          target={item.newTab ? '_blank' : undefined}
-          rel={item.newTab ? 'noopener noreferrer' : undefined}
-        >
-          <Icon name={item.icon} size={18} />
-          <span data-i18n={item.labelKey}>{item.label}</span>
-        </a>
-      ))}
-    </div>
+    <details class="gm-sidebar__section gm-sidebar__section--collapsible" data-section="system">
+      <summary class="gm-sidebar__section-toggle">
+        <span class="gm-sidebar__divider" data-i18n="common.system">System</span>
+        <Icon name="chevronDown" size={14} class="gm-sidebar__section-chev" />
+      </summary>
+      <div class="gm-sidebar__section-body">
+        {systemLinks.map((item) => (
+          <a
+            href={item.href}
+            class:list={['gm-sidebar__link', { 'gm-sidebar__link--active': item.active }]}
+            aria-current={item.active ? 'page' : undefined}
+            data-testid={`nav-${item.id}`}
+            target={item.newTab ? '_blank' : undefined}
+            rel={item.newTab ? 'noopener noreferrer' : undefined}
+          >
+            <Icon name={item.icon} size={18} />
+            <span data-i18n={item.labelKey}>{item.label}</span>
+          </a>
+        ))}
+      </div>
+    </details>
   </nav>
 
+  <div class="gm-sidebar__footer">
+    <UserMenu />
+  </div>
 </aside>

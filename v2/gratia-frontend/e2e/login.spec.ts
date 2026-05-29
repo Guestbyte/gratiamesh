@@ -30,6 +30,6 @@ test.describe('Login page', () => {
     await page.getByTestId('login-submit').click();
 
     await page.waitForURL('/');
-    await expect(page.locator('#stat-users')).toBeVisible();
+    await expect(page.locator('#kpi-users')).toBeVisible();
   });
 });

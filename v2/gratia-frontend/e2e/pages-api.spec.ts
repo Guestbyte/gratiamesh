@@ -20,7 +20,7 @@ async function expectPageApiOk(
 test.describe('Page API smoke', () => {
   test('dashboard stats API', async ({ page }) => {
     await expectPageApiOk(page, '/', /\/api\/v1\/dashboard\/stats/);
-    await expect(page.getByTestId('kpi-grid')).toBeVisible();
+    await expect(page.getByTestId('kpi-inventory')).toBeVisible();
   });
 
   test('agents page', async ({ page }) => {

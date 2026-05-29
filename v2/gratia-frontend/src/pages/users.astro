@@ -10,7 +10,7 @@ export const prerender = true;
 
 <BaseLayout title="Users" activeNav="users">
   <PageHeader title="Users" description="Manage user accounts and roles.">
-    <Button slot="actions" variant="primary" data-testid="users-new" onclick="GMModals['createUserModal'].open()">
+    <Button slot="actions" variant="primary" data-testid="users-new" onclick="openCreateUser()">
       New User
     </Button>
   </PageHeader>
@@ -149,6 +149,48 @@ export const prerender = true;
 
     let usersCache = [];
 
+    function setCreateUserModalTitle(title) {
+      const el = document.querySelector('#createUserModal .gm-modal__title');
+      if (el) el.textContent = title;
+    }
+
+    function uniqueDuplicateUserEmail(baseEmail) {
+      const base = String(baseEmail || '').trim().toLowerCase();
+      const existing = new Set(usersCache.map((u) => String(u.email || '').toLowerCase()));
+      const at = base.indexOf('@');
+      if (at < 1) {
+        let candidate = `${base || 'user'} (copy)`;
+        let n = 2;
+        while (existing.has(candidate.toLowerCase())) {
+          candidate = `${base || 'user'} (copy ${n})`;
+          n += 1;
+        }
+        return candidate;
+      }
+      const local = base.slice(0, at);
+      const domain = base.slice(at + 1);
+      let candidate = `${local}+copy@${domain}`;
+      let n = 2;
+      while (existing.has(candidate)) {
+        candidate = `${local}+copy${n}@${domain}`;
+        n += 1;
+      }
+      return candidate;
+    }
+
+    function uniqueDuplicateUserName(baseName) {
+      const base = String(baseName || '').trim();
+      if (!base) return '';
+      const existing = new Set(usersCache.map((u) => String(u.name || '').trim()).filter(Boolean));
+      let candidate = `${base} (copy)`;
+      let n = 2;
+      while (existing.has(candidate)) {
+        candidate = `${base} (copy ${n})`;
+        n += 1;
+      }
+      return candidate;
+    }
+
     function filterUsers(list) {
       const q = GMListFilters.readSearch('users-search');
       const role = GMListFilters.readSelect('users-role');
@@ -192,8 +234,9 @@ export const prerender = true;
             <td class="gm-table__td"><span class="badge ${u.has_api_key ? 'badge-success' : 'badge-error'}">${u.has_api_key ? 'Yes' : 'No'}</span></td>
             <td class="gm-table__td text-right">
               <button type="button" onclick="promptRegenerateApiKey('${u.id}')" class="btn-sm btn-ghost" title="Regenerate API key" data-testid="users-regenerate-key" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F511;</button>
-              <button type="button" onclick="openEditUser('${u.id}')" class="btn-sm btn-ghost ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x270E;</button>
-              <button type="button" onclick="promptDeleteUser('${u.id}')" class="btn-sm btn-danger ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F5D1;</button>
+              <button type="button" onclick="openEditUser('${u.id}')" class="btn-sm btn-ghost ml-1" title="Edit" aria-label="Edit" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x270E;</button>
+              <button type="button" onclick="duplicateUser('${u.id}')" class="btn-sm btn-ghost ml-1" title="Duplicate" aria-label="Duplicate" data-testid="users-duplicate" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x29C9;</button>
+              <button type="button" onclick="promptDeleteUser('${u.id}')" class="btn-sm btn-danger ml-1" title="Delete" aria-label="Delete" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F5D1;</button>
             </td>
           </tr>
         `).join('');
@@ -297,6 +340,28 @@ export const prerender = true;
       } catch (e) {}
     }
 
+    function openCreateUser() {
+      document.getElementById('createForm').reset();
+      setCreateUserModalTitle('New User');
+      GMModals['createUserModal'].open();
+    }
+
+    async function duplicateUser(id) {
+      try {
+        const res = await fetch('/api/v1/users/' + id, { credentials: 'include' });
+        if (!res.ok) return;
+        const u = await res.json();
+        document.getElementById('createForm').reset();
+        setCreateUserModalTitle('Duplicate User');
+        document.getElementById('email').value = uniqueDuplicateUserEmail(u.email);
+        document.getElementById('name').value = uniqueDuplicateUserName(u.name) || u.name || '';
+        const roleRadio = document.querySelector(`input[name="role"][value="${u.role}"]`);
+        if (roleRadio) roleRadio.checked = true;
+        document.getElementById('password').value = '';
+        GMModals['createUserModal'].open();
+      } catch (e) {}
+    }
+
     document.getElementById('createForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const body = {
@@ -316,6 +381,7 @@ export const prerender = true;
           const data = await res.json();
           GMModals['createUserModal'].close();
           document.getElementById('createForm').reset();
+          setCreateUserModalTitle('New User');
           loadUsers();
           if (data.api_key) showApiKeyModal(data.api_key);
         } else {

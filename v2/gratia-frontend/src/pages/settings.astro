@@ -112,6 +112,49 @@ export const prerender = true;
         </div>
       </div>
     </details>
+
+    <details class="card gm-settings-panel" id="settings-s3-panel">
+      <summary class="card-body cursor-pointer list-none flex items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+        <div>
+          <h2 class="font-semibold m-0">Knowledge · S3 sync</h2>
+          <p class="text-sm text-[var(--text-muted)] m-0 mt-1">Global limits for S3 listing, enqueue batching and ingest backlog.</p>
+        </div>
+        <span class="text-[var(--text-muted)] text-xs select-none gm-settings-chevron" aria-hidden="true">▼</span>
+      </summary>
+      <div class="card-body border-t border-[var(--border)] pt-4 space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-knowledge-s3-max-objects">
+              Max objects per sync pass
+            </label>
+            <input type="number" id="app-knowledge-s3-max-objects" min="1" max="1000000" class="input-field w-full max-w-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-knowledge-s3-max-enqueue">
+              Max ingest jobs enqueued per sync
+            </label>
+            <input type="number" id="app-knowledge-s3-max-enqueue" min="1" max="1000000" class="input-field w-full max-w-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-knowledge-s3-enqueue-batch">
+              Enqueue batch size
+            </label>
+            <input type="number" id="app-knowledge-s3-enqueue-batch" min="1" max="10000" class="input-field w-full max-w-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-knowledge-ingest-max-pending">
+              Max pending ingest jobs (global)
+            </label>
+            <input type="number" id="app-knowledge-ingest-max-pending" min="1" max="1000000" class="input-field w-full max-w-xs" />
+          </div>
+        </div>
+        <p class="text-xs text-[var(--text-muted)] m-0">These apply to all S3-backed knowledge collections. Env vars are used when a value is unset in the database.</p>
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" id="app-settings-s3-save" class="btn-primary btn-sm" data-testid="settings-s3-save">Save S3 limits</button>
+          <p id="app-settings-s3-save-status" class="text-xs m-0 text-[var(--success)] hidden" role="status"></p>
+        </div>
+      </div>
+    </details>
   </div>
 
   <style>
@@ -126,6 +169,13 @@ export const prerender = true;
 
   <script is:inline>
     (function () {
+      function readInt(id, fallback, min, max) {
+        const el = document.getElementById(id);
+        let n = el ? parseInt(el.value, 10) : fallback;
+        if (!Number.isFinite(n)) n = fallback;
+        return Math.max(min, Math.min(n, max));
+      }
+
       function showError(msg) {
         const el = document.getElementById('settings-error');
         if (!el) return;
@@ -182,6 +232,14 @@ export const prerender = true;
         if (rlp) rlp.value = String(d.rate_limit_per_minute != null ? d.rate_limit_per_minute : 250);
         const dsh = document.getElementById('app-dashboard-stats-hours');
         if (dsh) dsh.value = String(d.dashboard_stats_hours != null ? d.dashboard_stats_hours : 24);
+        const s3o = document.getElementById('app-knowledge-s3-max-objects');
+        if (s3o) s3o.value = String(d.knowledge_s3_max_objects != null ? d.knowledge_s3_max_objects : 10000);
+        const s3e = document.getElementById('app-knowledge-s3-max-enqueue');
+        if (s3e) s3e.value = String(d.knowledge_s3_max_enqueue != null ? d.knowledge_s3_max_enqueue : 5000);
+        const s3b = document.getElementById('app-knowledge-s3-enqueue-batch');
+        if (s3b) s3b.value = String(d.knowledge_s3_enqueue_batch != null ? d.knowledge_s3_enqueue_batch : 100);
+        const s3p = document.getElementById('app-knowledge-ingest-max-pending');
+        if (s3p) s3p.value = String(d.knowledge_ingest_max_pending != null ? d.knowledge_ingest_max_pending : 2000);
         const prev = document.getElementById('app-brand-avatar-preview');
         if (prev) {
           if (d.avatar_url) {
@@ -256,6 +314,10 @@ export const prerender = true;
               rate_limit_enabled: !!rle?.checked,
               rate_limit_per_minute: ratePerMin,
               dashboard_stats_hours: dashHours,
+              knowledge_s3_max_objects: readInt('app-knowledge-s3-max-objects', 10000, 1, 1000000),
+              knowledge_s3_max_enqueue: readInt('app-knowledge-s3-max-enqueue', 5000, 1, 1000000),
+              knowledge_s3_enqueue_batch: readInt('app-knowledge-s3-enqueue-batch', 100, 1, 10000),
+              knowledge_ingest_max_pending: readInt('app-knowledge-ingest-max-pending', 2000, 1, 1000000),
             }),
           });
           if (!res.ok) {
@@ -327,7 +389,61 @@ export const prerender = true;
         }
       }
 
+      function setS3SaveStatus(msg, isError) {
+        const st = document.getElementById('app-settings-s3-save-status');
+        if (!st) return;
+        if (!msg) {
+          st.classList.add('hidden');
+          st.textContent = '';
+          st.style.color = '';
+          return;
+        }
+        st.textContent = msg;
+        st.classList.remove('hidden');
+        st.style.color = isError ? 'var(--danger)' : 'var(--success)';
+      }
+
+      async function saveS3Settings() {
+        showError('');
+        setS3SaveStatus('');
+        const btn = document.getElementById('app-settings-s3-save');
+        const prev = btn ? btn.textContent : '';
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = 'Saving…';
+        }
+        try {
+          const res = await fetch('/api/v1/app-settings', {
+            method: 'PATCH',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              knowledge_s3_max_objects: readInt('app-knowledge-s3-max-objects', 10000, 1, 1000000),
+              knowledge_s3_max_enqueue: readInt('app-knowledge-s3-max-enqueue', 5000, 1, 1000000),
+              knowledge_s3_enqueue_batch: readInt('app-knowledge-s3-enqueue-batch', 100, 1, 10000),
+              knowledge_ingest_max_pending: readInt('app-knowledge-ingest-max-pending', 2000, 1, 1000000),
+            }),
+          });
+          if (!res.ok) {
+            const j = await res.json().catch(() => ({}));
+            throw new Error(j.error || 'HTTP ' + res.status);
+          }
+          const d = await res.json();
+          fillForm(d);
+          setS3SaveStatus('S3 limits saved.');
+          setTimeout(() => setS3SaveStatus(''), 4000);
+        } catch (e) {
+          showError(e.message || String(e));
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = prev || 'Save S3 limits';
+          }
+        }
+      }
+
       document.getElementById('app-settings-save')?.addEventListener('click', saveSettings);
+      document.getElementById('app-settings-s3-save')?.addEventListener('click', saveS3Settings);
       document.getElementById('app-brand-avatar-upload')?.addEventListener('click', uploadAvatar);
       document.getElementById('app-brand-avatar-remove')?.addEventListener('click', removeAvatar);
 
