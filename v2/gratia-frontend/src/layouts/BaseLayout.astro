@@ -2,10 +2,10 @@
 import '@styles/global.css';
 import '@lib/gratia-theme.css';
 import '@lib/gratia-layout.css';
+import Icon from '@components/ui/Icon.astro';
 import Toast from '@components/ui/Toast.astro';
 import ConfirmDialog from '@components/ui/ConfirmDialog.astro';
 import Sidebar from '@components/layout/Sidebar.astro';
-import AppHeader from '@components/layout/AppHeader.astro';
 import PageShell from '@components/layout/PageShell.astro';
 import AppFooter from '@components/layout/AppFooter.astro';
 import i18nRaw from '@lib/i18n-inline.js?raw';
@@ -69,8 +69,16 @@ const { title, activeNav = '', requireAuth = true, showFooter = true } = Astro.p
     <div class="gm-app">
       <Sidebar activeNav={activeNav} />
       <div class="gm-overlay" id="overlay" onclick="toggleSidebar()"></div>
+      <button
+        type="button"
+        class="gm-mobile-menu-btn"
+        onclick="toggleSidebar()"
+        aria-label="Menu"
+        data-testid="mobile-menu-toggle"
+      >
+        <Icon name="menu" size={20} />
+      </button>
       <div class="gm-main">
-        <AppHeader title={title} />
         <PageShell>
           <slot />
         </PageShell>

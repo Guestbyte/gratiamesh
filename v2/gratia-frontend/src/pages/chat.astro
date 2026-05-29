@@ -238,7 +238,7 @@ export const prerender = true;
         });
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          window.showToast?.(err.error || 'Could not create session', 'error');
+          window.sofiaToast?.(err.error || 'Could not create session', 'error');
           return;
         }
         const data = await res.json();
@@ -247,7 +247,7 @@ export const prerender = true;
         await loadSessions();
         if (sessionId) loadSession(sessionId);
       } catch (_e) {
-        window.showToast?.('Connection error', 'error');
+        window.sofiaToast?.('Connection error', 'error');
       }
     }
 
@@ -359,7 +359,7 @@ export const prerender = true;
         });
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          window.showToast?.(err.error || 'Upload failed', 'error');
+          window.sofiaToast?.(err.error || 'Upload failed', 'error');
           continue;
         }
         const data = await res.json();

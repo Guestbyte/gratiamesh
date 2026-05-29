@@ -22,13 +22,17 @@
   const cancelBtn = document.getElementById('app-confirm-cancel');
   let resolveFn = null;
 
-  window.sofiaConfirm = function({ message, title = 'Confirm', confirmText = 'Confirm', cancelText = 'Cancel', danger = false }) {
+  let dismissResult = false;
+
+  window.sofiaConfirm = function({ message, title = 'Confirm', confirmText = 'Confirm', cancelText = 'Cancel', danger = false, infoOnly = false }) {
     return new Promise((resolve) => {
       resolveFn = resolve;
+      dismissResult = !!infoOnly;
       titleEl.textContent = title;
       msgEl.textContent = message;
-      okBtn.textContent = confirmText;
+      okBtn.textContent = infoOnly ? (confirmText === 'Confirm' ? 'OK' : confirmText) : confirmText;
       cancelBtn.textContent = cancelText;
+      cancelBtn.hidden = !!infoOnly;
       okBtn.className = danger ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
       dialog.showModal();
     });
@@ -45,14 +49,14 @@
   });
 
   dialog.addEventListener('close', () => {
-    if (resolveFn) { resolveFn(false); resolveFn = null; }
+    if (resolveFn) { resolveFn(dismissResult); resolveFn = null; }
   });
 
   dialog.addEventListener('click', (e) => {
     const rect = dialog.getBoundingClientRect();
     if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
       dialog.close();
-      if (resolveFn) { resolveFn(false); resolveFn = null; }
+      if (resolveFn) { resolveFn(dismissResult); resolveFn = null; }
     }
   });
 })();

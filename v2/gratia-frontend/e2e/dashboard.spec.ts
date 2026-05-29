@@ -8,16 +8,12 @@ test.describe('Dashboard', () => {
   });
 
   test('loads KPI cards', async ({ page }) => {
-    await expect(page.locator('#stat-users')).toBeVisible();
-    await expect(page.locator('#stat-agents')).toBeVisible();
-    await expect(page.locator('#stat-llms')).toBeVisible();
-    await expect(page.locator('#stat-sessions')).toBeVisible();
-  });
-
-  test('health status becomes healthy', async ({ page }) => {
-    const healthBadge = page.locator('#health-badge');
-    await expect(healthBadge).toBeVisible();
-    await expect(healthBadge).toHaveText(/Healthy|Degraded/, { timeout: 15000 });
+    await expect(page.locator('#kpi-users')).toBeVisible();
+    await expect(page.locator('#kpi-agents')).toBeVisible();
+    await expect(page.locator('#kpi-llms')).toBeVisible();
+    await expect(page.locator('#kpi-sessions')).toBeVisible();
+    await expect(page.locator('#kpi-chat-requests')).toBeVisible();
+    await expect(page.locator('#kpi-chat-tokens')).toBeVisible();
   });
 
   test('navigation sidebar is present', async ({ page }) => {

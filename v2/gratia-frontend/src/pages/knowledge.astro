@@ -7,7 +7,7 @@ export const prerender = true;
 ---
 
 <BaseLayout title="Knowledge" activeNav="knowledge">
-  <PageHeader title="Knowledge" description="Collections from uploaded files or S3 prefixes, vectorized in PostgreSQL.">
+  <PageHeader title="Knowledge" description="Collections from uploaded files, S3 prefixes, or Google Drive, vectorized in PostgreSQL.">
     <Button slot="actions" variant="primary" data-testid="knowledge-new" onclick="openCreateModal()">
       New collection
     </Button>
@@ -23,7 +23,9 @@ export const prerender = true;
         allLabel: 'All statuses',
         options: [
           { value: 'ready', label: 'Ready' },
-          { value: 'extracting', label: 'Processing' },
+          { value: 'degraded', label: 'Degraded (no embeddings)' },
+          { value: 'scheduled', label: 'Scheduled' },
+          { value: 'processing', label: 'Processing' },
           { value: 'error', label: 'Error' },
           { value: 'pending', label: 'Pending' },
         ],
@@ -34,6 +36,7 @@ export const prerender = true;
         options: [
           { value: 'files', label: 'Files' },
           { value: 's3', label: 'S3 prefix' },
+          { value: 'drive', label: 'Google Drive' },
         ],
       },
     ]}
@@ -54,12 +57,12 @@ export const prerender = true;
   </div>
 
   <div id="createModal" class="gm-overlay-modal" onclick="if (event.target === this) closeOverlayModal('createModal')">
-    <div class="gm-overlay-modal__panel" style="width:min(92vw,32rem);">
+    <div class="gm-overlay-modal__panel" style="width:min(92vw,40rem);">
       <div class="card-body space-y-4">
         <h3 class="text-lg font-bold">New knowledge collection</h3>
         <div>
           <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Name</label>
-          <input id="create-name" class="input-field w-full" required />
+          <input id="create-name" class="input-field w-full" required oninput="updateCreateSubmitState()" />
         </div>
         <div>
           <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Description</label>
@@ -67,31 +70,130 @@ export const prerender = true;
         </div>
         <div>
           <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Source</label>
-          <select id="create-source" class="input-field w-full" onchange="toggleS3Fields()">
-            <option value="files">Upload files (stored in S3)</option>
-            <option value="s3">S3 bucket prefix</option>
+          <select id="create-source" class="input-field w-full" onchange="onCreateSourceChange()">
+            <option value="" disabled selected hidden>— Select source —</option>
+            <option value="files">Upload files</option>
+            <option value="s3">Sync from S3 prefix</option>
+            <option value="drive">Sync from Google Drive</option>
           </select>
         </div>
-        <div id="create-s3-fields" class="hidden space-y-2">
+        <div id="create-format-hint" class="hidden text-xs text-[var(--text-muted)] border border-[var(--border)] rounded-lg p-3 space-y-1">
+          <div class="font-semibold text-[var(--text)]">Supported file types for indexing</div>
+          <p id="create-format-exts" class="font-mono m-0"></p>
+          <p id="create-format-note" class="m-0"></p>
+        </div>
+        <div id="create-s3-fields" class="hidden space-y-3 border border-[var(--border)] rounded-lg p-3">
           <div>
-            <label class="block text-xs text-[var(--text-muted)] mb-1">S3 prefix (folder path in bucket)</label>
-            <input id="create-s3-prefix" class="input-field w-full font-mono text-sm" placeholder="e.g. docs/manuals/" />
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Connection</label>
+            <select id="create-s3-mode" class="input-field w-full" onchange="onS3ModeChange()">
+              <option value="platform">GratiaMesh S3 (platform)</option>
+              <option value="external_inline">External S3 (credentials)</option>
+              <option value="external_datasource">External S3 (saved datasource)</option>
+            </select>
+          </div>
+          <div id="create-s3-platform" class="space-y-2">
+            <div>
+              <label class="block text-xs text-[var(--text-muted)] mb-1">Bucket</label>
+              <input id="create-s3-bucket" class="input-field w-full font-mono text-sm" placeholder="platform default (e.g. gratia)" />
+            </div>
+            <div>
+              <label class="block text-xs text-[var(--text-muted)] mb-1">Prefix (folder path)</label>
+              <input id="create-s3-prefix" class="input-field w-full font-mono text-sm" placeholder="Optional — leave empty to sync whole bucket" oninput="invalidateS3Probe()" />
+            </div>
+          </div>
+          <div id="create-s3-datasource" class="hidden">
+            <label class="block text-xs text-[var(--text-muted)] mb-1">S3 datasource</label>
+            <select id="create-s3-datasource-id" class="input-field w-full" onchange="invalidateS3Probe()"></select>
+            <input id="create-s3-prefix-ds" class="input-field w-full font-mono text-sm mt-2" placeholder="Prefix under bucket (optional — empty = whole bucket)" oninput="invalidateS3Probe()" />
+          </div>
+          <div id="create-s3-inline" class="hidden space-y-2">
+            <input id="create-s3-ak" class="input-field w-full font-mono text-sm" placeholder="Access key ID" oninput="invalidateS3Probe()" />
+            <input id="create-s3-sk" type="password" class="input-field w-full font-mono text-sm" placeholder="Secret access key" oninput="invalidateS3Probe()" />
+            <input id="create-s3-region" class="input-field w-full font-mono text-sm" placeholder="Region (e.g. us-east-1)" value="us-east-1" oninput="invalidateS3Probe()" />
+            <input id="create-s3-endpoint" class="input-field w-full font-mono text-sm" placeholder="Endpoint URL (MinIO: http://host:9000)" oninput="invalidateS3Probe()" />
+            <input id="create-s3-bucket-ext" class="input-field w-full font-mono text-sm" placeholder="Bucket name *" oninput="invalidateS3Probe()" />
+            <input id="create-s3-prefix-ext" class="input-field w-full font-mono text-sm" placeholder="Path prefix (optional — empty = whole bucket)" oninput="invalidateS3Probe()" />
+          </div>
+          <div class="flex gap-2">
+            <button type="button" id="create-s3-probe-btn" class="btn-secondary btn-sm" onclick="probeS3Connection()">Test connection</button>
+            <span id="create-s3-probe-status" class="text-xs text-[var(--text-muted)] self-center"></span>
+          </div>
+          <div id="create-s3-preview" class="hidden text-xs">
+            <div class="font-semibold text-[var(--text-muted)] mb-1">Detected content</div>
+            <ul id="create-s3-preview-keys" class="font-mono list-disc pl-4 m-0 max-h-32 overflow-y-auto"></ul>
+          </div>
+          <div id="create-s3-schedule-wrap">
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Sync schedule</label>
+            <select id="create-s3-schedule" class="input-field w-full">
+              <option value="">Manual only</option>
+              <option value="2m">Every 2 minutes</option>
+              <option value="15m">Every 15 minutes</option>
+              <option value="1h">Every hour</option>
+              <option value="6h">Every 6 hours</option>
+              <option value="24h">Every 24 hours</option>
+            </select>
+          </div>
+        </div>
+        <div id="create-drive-fields" class="hidden space-y-3 border border-[var(--border)] rounded-lg p-3">
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Connection</label>
+            <select id="create-drive-mode" class="input-field w-full" onchange="onDriveModeChange()">
+              <option value="external_inline">External Drive (service account credentials)</option>
+              <option value="external_datasource">External Drive (saved datasource)</option>
+            </select>
+          </div>
+          <div id="create-drive-datasource" class="hidden space-y-2">
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Drive datasource</label>
+            <select id="create-drive-datasource-id" class="input-field w-full" onchange="invalidateDriveProbe()"></select>
+          </div>
+          <div id="create-drive-inline" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+            <p class="text-xs text-[var(--text-muted)] m-0">Google service account JSON fields (same as SofIA Admin Drive datasource).</p>
+            <input data-drive-sa-key="auth_provider_x509_cert_url" class="input-field w-full font-mono text-xs" placeholder="Auth Provider x509 Cert URL *" oninput="invalidateDriveProbe()" />
+            <input data-drive-sa-key="auth_uri" class="input-field w-full font-mono text-xs" placeholder="Auth URI *" oninput="invalidateDriveProbe()" />
+            <input data-drive-sa-key="client_email" type="email" class="input-field w-full text-xs" placeholder="Client Email *" oninput="invalidateDriveProbe()" />
+            <input data-drive-sa-key="client_id" class="input-field w-full font-mono text-xs" placeholder="Client ID *" oninput="invalidateDriveProbe()" />
+            <textarea data-drive-sa-key="client_x509_cert_url" rows="2" class="input-field w-full font-mono text-xs" placeholder="Client x509 Cert URL *" oninput="invalidateDriveProbe()"></textarea>
+            <textarea data-drive-sa-key="private_key" rows="4" class="input-field w-full font-mono text-xs" placeholder="Private Key *" spellcheck="false" oninput="invalidateDriveProbe()"></textarea>
+            <input data-drive-sa-key="private_key_id" class="input-field w-full font-mono text-xs" placeholder="Private Key ID *" oninput="invalidateDriveProbe()" />
+            <input data-drive-sa-key="project_id" class="input-field w-full font-mono text-xs" placeholder="Project ID *" oninput="invalidateDriveProbe()" />
+            <input data-drive-sa-key="token_uri" class="input-field w-full font-mono text-xs" placeholder="Token URI *" oninput="invalidateDriveProbe()" />
+            <input data-drive-sa-key="type" class="input-field w-full font-mono text-xs" placeholder="Type (service_account) *" oninput="invalidateDriveProbe()" />
+            <input data-drive-sa-key="universe_domain" class="input-field w-full font-mono text-xs" placeholder="Universe Domain *" oninput="invalidateDriveProbe()" />
           </div>
           <div>
-            <label class="block text-xs text-[var(--text-muted)] mb-1">Bucket override (optional)</label>
-            <input id="create-s3-bucket" class="input-field w-full font-mono text-sm" placeholder="default from S3_BUCKET" />
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Folder ID (optional)</label>
+            <input id="create-drive-folder" class="input-field w-full font-mono text-sm" placeholder="Leave empty to scan all shared files" oninput="invalidateDriveProbe()" />
+          </div>
+          <div class="flex gap-2">
+            <button type="button" id="create-drive-probe-btn" class="btn-secondary btn-sm" onclick="probeDriveConnection()">Test connection</button>
+            <span id="create-drive-probe-status" class="text-xs text-[var(--text-muted)] self-center"></span>
+          </div>
+          <div id="create-drive-preview" class="hidden text-xs">
+            <div class="font-semibold text-[var(--text-muted)] mb-1">Detected files</div>
+            <ul id="create-drive-preview-names" class="font-mono list-disc pl-4 m-0 max-h-32 overflow-y-auto"></ul>
+          </div>
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Sync schedule</label>
+            <select id="create-drive-schedule" class="input-field w-full">
+              <option value="">Manual only</option>
+              <option value="2m">Every 2 minutes</option>
+              <option value="15m">Every 15 minutes</option>
+              <option value="1h">Every hour</option>
+              <option value="6h">Every 6 hours</option>
+              <option value="24h">Every 24 hours</option>
+            </select>
           </div>
         </div>
         <div>
           <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Embedding model</label>
-          <select id="create-embedding-llm" class="input-field w-full" required>
+          <select id="create-embedding-llm" class="input-field w-full" required onchange="updateCreateSubmitState()">
             <option value="">Loading embedding models…</option>
           </select>
           <p class="text-xs text-[var(--text-muted)] mt-1">Configure an LLM with type <code>embeddings</code> under LLMs first.</p>
         </div>
         <div class="flex gap-2 justify-end">
           <button type="button" class="btn-ghost" onclick="closeOverlayModal('createModal')">Cancel</button>
-          <button type="button" class="btn-primary" onclick="createCollection()">Create</button>
+          <button type="button" id="create-submit-btn" class="btn-primary" onclick="createCollection()" disabled>Create</button>
         </div>
       </div>
     </div>
@@ -113,19 +215,47 @@ export const prerender = true;
           <span id="detail-doc-count" class="badge text-xs"></span>
           <span id="detail-agent-count" class="badge badge-warning text-xs hidden"></span>
         </div>
-        <div id="detail-s3-actions" class="hidden mb-4">
+        <div id="detail-s3-meta" class="hidden text-xs text-[var(--text-muted)] mb-2 space-y-1"></div>
+        <div id="detail-s3-actions" class="hidden mb-4 flex flex-wrap gap-2 items-center">
           <button type="button" class="btn-secondary btn-sm" onclick="syncS3()">Sync from S3</button>
+          <span id="detail-sync-progress" class="text-xs text-[var(--text-muted)]"></span>
+        </div>
+        <div id="detail-drive-meta" class="hidden text-xs text-[var(--text-muted)] mb-2 space-y-1"></div>
+        <div id="detail-drive-actions" class="hidden mb-4 flex flex-wrap gap-2 items-center">
+          <button type="button" class="btn-secondary btn-sm" onclick="syncDrive()">Sync from Drive</button>
+          <span id="detail-drive-sync-progress" class="text-xs text-[var(--text-muted)]"></span>
+        </div>
+        <div id="detail-format-hint" class="hidden text-xs text-[var(--text-muted)] border border-[var(--border)] rounded-lg p-3 mb-4 space-y-1">
+          <div class="font-semibold text-[var(--text)]">Supported file types for indexing</div>
+          <p id="detail-format-exts" class="font-mono m-0"></p>
+          <p id="detail-format-note" class="m-0"></p>
         </div>
         <div id="detail-upload-zone" class="hidden border border-dashed border-[var(--border)] rounded p-4 mb-4 text-center">
           <input type="file" id="detail-file" class="hidden" accept=".txt,.pdf,.docx,.doc,.html,.md,.json" />
           <button type="button" class="btn-secondary btn-sm" onclick="document.getElementById('detail-file').click()">Add file</button>
         </div>
         <div class="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-2">Documents</div>
+        <div class="flex flex-wrap items-center gap-2 mb-2">
+          <input
+            type="search"
+            id="detail-doc-search"
+            class="input-field text-sm flex-1 min-w-[10rem]"
+            placeholder="Search by file name…"
+            autocomplete="off"
+            oninput="onDocSearchInput()"
+          />
+          <span id="detail-doc-range" class="text-xs text-[var(--text-muted)] whitespace-nowrap"></span>
+          <div class="flex gap-1">
+            <button type="button" id="detail-doc-prev" class="btn-ghost btn-sm" onclick="changeDocPage(-1)" disabled>Prev</button>
+            <button type="button" id="detail-doc-next" class="btn-ghost btn-sm" onclick="changeDocPage(1)" disabled>Next</button>
+          </div>
+        </div>
         <div class="overflow-x-auto border border-[var(--border)] rounded-lg mb-3 max-h-56 overflow-y-auto">
           <table class="gm-table w-full text-sm">
             <thead>
               <tr class="gm-table__tr">
                 <th class="gm-table__th text-left">File</th>
+                <th class="gm-table__th text-left">Folder</th>
                 <th class="gm-table__th text-left">Size</th>
                 <th class="gm-table__th text-left">Status</th>
                 <th class="gm-table__th text-right">Actions</th>
@@ -141,6 +271,15 @@ export const prerender = true;
           </div>
           <pre id="doc-preview-body" class="text-xs whitespace-pre-wrap max-h-48 overflow-y-auto m-0 font-mono text-[var(--text-muted)]"></pre>
         </div>
+        <details id="detail-index-runs-panel" class="mb-4 border border-[var(--border)] rounded-lg group">
+          <summary class="cursor-pointer px-3 py-2 text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] select-none list-none flex items-center justify-between gap-2">
+            <span>Index runs <span id="detail-index-runs-count" class="font-normal normal-case text-[var(--text-muted)]"></span></span>
+            <span class="text-[10px] opacity-60 group-open:rotate-180 transition-transform">▼</span>
+          </summary>
+          <div id="detail-index-runs-body" class="px-3 pb-3 border-t border-[var(--border)]">
+            <div class="text-xs text-[var(--text-muted)] py-2">Loading…</div>
+          </div>
+        </details>
         <div class="flex gap-2 flex-wrap">
           <button type="button" onclick="openEditModal()" class="btn-secondary btn-sm" data-testid="knowledge-edit">Edit</button>
           <button type="button" onclick="reindexCurrent()" class="btn-secondary btn-sm">Reindex all</button>
@@ -151,7 +290,7 @@ export const prerender = true;
   </div>
 
   <div id="editModal" class="gm-overlay-modal" onclick="if (event.target === this) closeOverlayModal('editModal')">
-    <div class="gm-overlay-modal__panel" style="width:min(92vw,32rem);">
+    <div class="gm-overlay-modal__panel" style="width:min(92vw,52rem);max-height:90vh;overflow:auto;">
       <div class="card-body space-y-4">
         <h3 class="text-lg font-bold">Edit knowledge collection</h3>
         <div>
@@ -161,6 +300,97 @@ export const prerender = true;
         <div>
           <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Description</label>
           <textarea id="edit-desc" class="input-field w-full" rows="2"></textarea>
+        </div>
+        <div id="edit-s3-fields" class="hidden space-y-3 border border-[var(--border)] rounded-lg p-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">S3 connection</label>
+            <p id="edit-s3-mode-label" class="text-sm m-0 text-[var(--text-muted)]"></p>
+          </div>
+          <div id="edit-s3-platform" class="hidden space-y-2">
+            <div>
+              <label class="block text-xs text-[var(--text-muted)] mb-1">Bucket</label>
+              <input id="edit-s3-bucket" class="input-field w-full font-mono text-sm" placeholder="Platform bucket" />
+            </div>
+            <div>
+              <label class="block text-xs text-[var(--text-muted)] mb-1">Prefix</label>
+              <input id="edit-s3-prefix" class="input-field w-full font-mono text-sm" placeholder="Optional — empty = whole bucket" />
+            </div>
+          </div>
+          <div id="edit-s3-inline" class="hidden space-y-2">
+            <input id="edit-s3-ak" class="input-field w-full font-mono text-sm" placeholder="Access key ID" />
+            <input id="edit-s3-sk" type="password" class="input-field w-full font-mono text-sm" placeholder="Secret access key (leave blank to keep current)" />
+            <input id="edit-s3-region" class="input-field w-full font-mono text-sm" placeholder="Region" />
+            <input id="edit-s3-endpoint" class="input-field w-full font-mono text-sm" placeholder="Endpoint URL" />
+            <input id="edit-s3-bucket-ext" class="input-field w-full font-mono text-sm" placeholder="Bucket name" />
+            <input id="edit-s3-prefix-ext" class="input-field w-full font-mono text-sm" placeholder="Path prefix (optional — empty = whole bucket)" />
+          </div>
+          <div id="edit-s3-datasource" class="hidden space-y-2">
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Datasource</label>
+            <p id="edit-s3-datasource-name" class="text-sm font-mono m-0 text-[var(--text-muted)]"></p>
+            <input id="edit-s3-prefix-ds" class="input-field w-full font-mono text-sm" placeholder="Prefix under bucket (optional)" />
+          </div>
+          <div id="edit-format-hint" class="text-xs text-[var(--text-muted)] border border-[var(--border)] rounded-lg p-3 space-y-1">
+            <div class="font-semibold text-[var(--text)]">Supported file types for indexing</div>
+            <p id="edit-format-exts" class="font-mono m-0"></p>
+            <p id="edit-format-note" class="m-0"></p>
+          </div>
+          <div id="edit-s3-schedule-wrap">
+            <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Sync schedule</label>
+            <select id="edit-s3-schedule" class="input-field w-full">
+              <option value="">Manual only</option>
+              <option value="2m">Every 2 minutes</option>
+              <option value="15m">Every 15 minutes</option>
+              <option value="1h">Every hour</option>
+              <option value="6h">Every 6 hours</option>
+              <option value="24h">Every 24 hours</option>
+            </select>
+            <p id="edit-s3-schedule-hint" class="text-xs text-[var(--text-muted)] mt-1 hidden"></p>
+          </div>
+        </div>
+        <div id="edit-drive-fields" class="hidden space-y-3 border border-[var(--border)] rounded-lg p-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Drive connection</label>
+            <p id="edit-drive-mode-label" class="text-sm m-0 text-[var(--text-muted)]"></p>
+          </div>
+          <div id="edit-drive-datasource" class="hidden space-y-2">
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Datasource</label>
+            <p id="edit-drive-datasource-name" class="text-sm font-mono m-0 text-[var(--text-muted)]"></p>
+          </div>
+          <div id="edit-drive-inline" class="hidden space-y-2 max-h-64 overflow-y-auto pr-1">
+            <p class="text-xs text-[var(--text-muted)] m-0">Service account fields (private key blank = keep current).</p>
+            <input data-edit-drive-sa-key="auth_provider_x509_cert_url" class="input-field w-full font-mono text-xs" placeholder="Auth Provider x509 Cert URL *" />
+            <input data-edit-drive-sa-key="auth_uri" class="input-field w-full font-mono text-xs" placeholder="Auth URI *" />
+            <input data-edit-drive-sa-key="client_email" type="email" class="input-field w-full text-xs" placeholder="Client Email *" />
+            <input data-edit-drive-sa-key="client_id" class="input-field w-full font-mono text-xs" placeholder="Client ID *" />
+            <textarea data-edit-drive-sa-key="client_x509_cert_url" rows="2" class="input-field w-full font-mono text-xs" placeholder="Client x509 Cert URL *"></textarea>
+            <textarea data-edit-drive-sa-key="private_key" rows="4" class="input-field w-full font-mono text-xs" placeholder="Private Key (leave blank to keep current)" spellcheck="false"></textarea>
+            <input data-edit-drive-sa-key="private_key_id" class="input-field w-full font-mono text-xs" placeholder="Private Key ID *" />
+            <input data-edit-drive-sa-key="project_id" class="input-field w-full font-mono text-xs" placeholder="Project ID *" />
+            <input data-edit-drive-sa-key="token_uri" class="input-field w-full font-mono text-xs" placeholder="Token URI *" />
+            <input data-edit-drive-sa-key="type" class="input-field w-full font-mono text-xs" placeholder="Type (service_account) *" />
+            <input data-edit-drive-sa-key="universe_domain" class="input-field w-full font-mono text-xs" placeholder="Universe Domain *" />
+          </div>
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Folder ID (optional)</label>
+            <input id="edit-drive-folder" class="input-field w-full font-mono text-sm" placeholder="Leave empty for all accessible files" />
+          </div>
+          <div id="edit-drive-format-hint" class="text-xs text-[var(--text-muted)] border border-[var(--border)] rounded-lg p-3 space-y-1">
+            <div class="font-semibold text-[var(--text)]">Supported file types for indexing</div>
+            <p id="edit-drive-format-exts" class="font-mono m-0"></p>
+            <p id="edit-drive-format-note" class="m-0"></p>
+          </div>
+          <div id="edit-drive-schedule-wrap">
+            <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Sync schedule</label>
+            <select id="edit-drive-schedule" class="input-field w-full">
+              <option value="">Manual only</option>
+              <option value="2m">Every 2 minutes</option>
+              <option value="15m">Every 15 minutes</option>
+              <option value="1h">Every hour</option>
+              <option value="6h">Every 6 hours</option>
+              <option value="24h">Every 24 hours</option>
+            </select>
+            <p id="edit-drive-schedule-hint" class="text-xs text-[var(--text-muted)] mt-1 hidden"></p>
+          </div>
         </div>
         <div>
           <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Embedding model</label>
@@ -180,6 +410,19 @@ export const prerender = true;
   <script is:inline>
     let currentKnowledgeId = null;
     let currentKnowledge = null;
+    let docPollTimer = null;
+    let lastLoadedDocs = [];
+    const DOC_PAGE_SIZE = 10;
+    let docListPage = 0;
+    let ingestFormats = null;
+
+    const DEFAULT_INGEST_FORMATS = {
+      s3_sync: ['.txt', '.md', '.markdown', '.pdf', '.json', '.html', '.htm', '.docx'],
+      file_upload: ['.txt', '.md', '.markdown', '.pdf', '.docx', '.doc', '.html', '.htm', '.json'],
+      s3_note:
+        'Only objects with these extensions are listed and ingested from S3 prefixes. Other files (e.g. .ipynb, images, archives) are ignored.',
+      files_note: 'Plain text and Markdown are read directly; other types are extracted with Apache Tika.',
+    };
 
     function pgField(v) {
       if (v == null) return '';
@@ -188,9 +431,446 @@ export const prerender = true;
       return '';
     }
 
-    function toggleS3Fields() {
+    function pgTime(v) {
+      if (v == null) return '';
+      if (typeof v === 'string') return new Date(v).toLocaleString();
+      if (v.Time != null) {
+        if (v.Valid === false) return '';
+        return new Date(v.Time).toLocaleString();
+      }
+      return '';
+    }
+
+    function formatSyncSchedule(v) {
+      const labels = {
+        '2m': 'Every 2 minutes',
+        '15m': 'Every 15 minutes',
+        '1h': 'Every hour',
+        '6h': 'Every 6 hours',
+        '24h': 'Every 24 hours',
+      };
+      const s = pgField(v);
+      return labels[s] || s || 'manual';
+    }
+
+    const SYNC_SCHEDULE_PRESETS = [
+      { value: '', label: 'Manual only', secs: 0 },
+      { value: '2m', label: 'Every 2 minutes', secs: 120 },
+      { value: '15m', label: 'Every 15 minutes', secs: 900 },
+      { value: '1h', label: 'Every hour', secs: 3600 },
+      { value: '6h', label: 'Every 6 hours', secs: 21600 },
+      { value: '24h', label: 'Every 24 hours', secs: 86400 },
+    ];
+
+    function formatDurationSecs(secs) {
+      const n = Number(secs) || 0;
+      if (n <= 0) return '';
+      if (n < 60) return `${n}s`;
+      if (n < 3600) {
+        const m = Math.round(n / 60);
+        return `${m} min`;
+      }
+      const h = Math.floor(n / 3600);
+      const m = Math.round((n % 3600) / 60);
+      return m ? `${h}h ${m}m` : `${h}h`;
+    }
+
+    function schedulePresetSecs(v) {
+      const s = pgField(v);
+      const preset = SYNC_SCHEDULE_PRESETS.find((p) => p.value === s);
+      return preset ? preset.secs : 0;
+    }
+
+    function knowledgeIndexStartedMs(k) {
+      if (!k) return 0;
+      const started = k.indexStartedAt ?? k.index_started_at;
+      if (!started) return 0;
+      if (typeof started === 'object' && started.Valid === false) return 0;
+      if (typeof started === 'string') return Date.parse(started) || 0;
+      if (started.Time != null) return Date.parse(started.Time) || 0;
+      return 0;
+    }
+
+    function knowledgeIndexActive(k) {
+      const ms = knowledgeIndexStartedMs(k);
+      if (!ms) return false;
+      return Date.now() - ms < 6 * 3600 * 1000;
+    }
+
+    function applyCreateScheduleMin(lastSecs) {
+      const sel = document.getElementById('create-s3-schedule');
+      if (!sel) return;
+      SYNC_SCHEDULE_PRESETS.forEach((p) => {
+        const opt = sel.querySelector(`option[value="${CSS.escape(p.value)}"]`);
+        if (!opt) return;
+        opt.disabled = p.secs > 0 && lastSecs > 0 && p.secs < lastSecs;
+      });
+    }
+
+    function renderDetailS3Meta(k) {
+      const metaEl = document.getElementById('detail-s3-meta');
+      const progEl = document.getElementById('detail-sync-progress');
+      const syncBtn = document.querySelector('#detail-s3-actions button');
+      if (!metaEl) return;
+      const st = k.sourceType || k.source_type || 'files';
+      if (st !== 's3') {
+        metaEl.classList.add('hidden');
+        metaEl.innerHTML = '';
+        if (progEl) progEl.textContent = '';
+        if (syncBtn) syncBtn.disabled = false;
+        return;
+      }
+      const parts = [];
+      const mode = pgField(k.s3ConnectionMode || k.s3_connection_mode) || 'platform';
+      parts.push('Connection: ' + mode);
+      const prefix = pgField(k.s3Prefix || k.s3_prefix);
+      if (prefix) parts.push('Prefix: ' + prefix);
+      const bucket = pgField(k.s3Bucket || k.s3_bucket);
+      if (bucket) parts.push('Bucket: ' + bucket);
+      const sched = pgField(k.syncSchedule || k.sync_schedule);
+      parts.push('Schedule: ' + formatSyncSchedule(sched));
+      const lastIdxSecs = Number(k.lastIndexDurationSecs ?? k.last_index_duration_secs) || 0;
+      const lastIdxAt = pgTime(k.lastIndexCompletedAt || k.last_index_completed_at);
+      if (lastIdxSecs > 0) {
+        let line = 'Last full index: ' + formatDurationSecs(lastIdxSecs);
+        if (lastIdxAt) line += ' (' + lastIdxAt + ')';
+        parts.push(line);
+      }
+      const schedSecs = schedulePresetSecs(sched);
+      if (schedSecs > 0 && lastIdxSecs > 0 && schedSecs < lastIdxSecs) {
+        parts.push(
+          'Note: schedule is shorter than last index; next sync waits at least ' +
+            formatDurationSecs(lastIdxSecs)
+        );
+      }
+      const last = pgTime(k.lastSyncedAt || k.last_synced_at);
+      if (last) parts.push('Last sync: ' + last);
+      const err = pgField(k.lastError || k.last_error);
+      if (err) parts.push('Last error: ' + err);
+      metaEl.innerHTML = parts.map((p) => '<div>' + escapeHtml(p) + '</div>').join('');
+      metaEl.classList.remove('hidden');
+
+      const indexing = knowledgeIndexActive(k);
+      if (progEl) {
+        if (indexing) {
+          const owner = pgField(k.indexLockOwner || k.index_lock_owner) || 'index';
+          const since = pgTime(k.indexStartedAt || k.index_started_at);
+          progEl.textContent = since
+            ? `Indexing in progress (${owner}, since ${since})…`
+            : 'Indexing in progress…';
+        } else if (!progEl.textContent?.includes('Sync in progress')) {
+          progEl.textContent = '';
+        }
+      }
+      if (syncBtn) syncBtn.disabled = indexing;
+    }
+
+    let s3ProbeOk = false;
+    let s3ProbeFingerprint = '';
+    let driveProbeOk = false;
+    let driveProbeFingerprint = '';
+
+    const DRIVE_SA_KEYS = [
+      'auth_provider_x509_cert_url',
+      'auth_uri',
+      'client_email',
+      'client_id',
+      'client_x509_cert_url',
+      'private_key',
+      'private_key_id',
+      'project_id',
+      'token_uri',
+      'type',
+      'universe_domain',
+    ];
+    const DRIVE_SA_STANDARD_DEFAULTS = {
+      auth_provider_x509_cert_url: 'https://www.googleapis.com/oauth2/v1/certs',
+      auth_uri: 'https://accounts.google.com/o/oauth2/auth',
+      token_uri: 'https://oauth2.googleapis.com/token',
+      type: 'service_account',
+      universe_domain: 'googleapis.com',
+    };
+
+    function updateCreateSubmitState() {
+      const btn = document.getElementById('create-submit-btn');
+      if (!btn) return;
+      const src = document.getElementById('create-source')?.value || '';
+      const name = document.getElementById('create-name')?.value?.trim() || '';
+      const emb = document.getElementById('create-embedding-llm')?.value?.trim() || '';
+      let ok = !!src && !!name && !!emb;
+      if (src === 's3') ok = ok && s3ProbeOk;
+      if (src === 'drive') ok = ok && driveProbeOk;
+      btn.disabled = !ok;
+    }
+
+    function invalidateS3Probe() {
+      s3ProbeOk = false;
+      s3ProbeFingerprint = '';
+      const st = document.getElementById('create-s3-probe-status');
+      if (st) st.textContent = '';
+      document.getElementById('create-s3-preview')?.classList.add('hidden');
+      updateCreateSubmitState();
+    }
+
+    function buildS3ProbePayload() {
+      const mode = document.getElementById('create-s3-mode')?.value || 'platform';
+      const payload = { s3_connection_mode: mode };
+      if (mode === 'platform') {
+        payload.s3_bucket = document.getElementById('create-s3-bucket')?.value?.trim() || '';
+        payload.s3_prefix = document.getElementById('create-s3-prefix')?.value?.trim() || '';
+      } else if (mode === 'external_datasource') {
+        payload.datasource_id = document.getElementById('create-s3-datasource-id')?.value || '';
+        payload.s3_prefix = document.getElementById('create-s3-prefix-ds')?.value?.trim() || '';
+      } else {
+        payload.s3_inline_config = {
+          aws_access_key_id: document.getElementById('create-s3-ak')?.value?.trim() || '',
+          aws_secret_access_key: document.getElementById('create-s3-sk')?.value || '',
+          aws_region: document.getElementById('create-s3-region')?.value?.trim() || 'us-east-1',
+          endpoint_url: document.getElementById('create-s3-endpoint')?.value?.trim() || '',
+          bucket_name: document.getElementById('create-s3-bucket-ext')?.value?.trim() || '',
+          path_prefix: document.getElementById('create-s3-prefix-ext')?.value?.trim() || '',
+        };
+        payload.s3_prefix = payload.s3_inline_config.path_prefix;
+      }
+      return payload;
+    }
+
+    function onCreateSourceChange() {
       const st = document.getElementById('create-source').value;
       document.getElementById('create-s3-fields').classList.toggle('hidden', st !== 's3');
+      document.getElementById('create-drive-fields').classList.toggle('hidden', st !== 'drive');
+      updateCreateFormatHint();
+      invalidateS3Probe();
+      invalidateDriveProbe();
+      if (st === 'drive') applyDriveStdDefaultsOnly();
+      updateCreateSubmitState();
+    }
+
+    function applyDriveStdDefaultsOnly() {
+      for (const [k, v] of Object.entries(DRIVE_SA_STANDARD_DEFAULTS)) {
+        const el = document.querySelector(`[data-drive-sa-key="${k}"]`);
+        if (el && !el.value) el.value = v;
+      }
+    }
+
+    function collectDriveServiceAccount() {
+      const sa = {};
+      for (const k of DRIVE_SA_KEYS) {
+        const el = document.querySelector(`[data-drive-sa-key="${k}"]`);
+        sa[k] = el ? String(el.value || '').trim() : '';
+      }
+      return sa;
+    }
+
+    function onDriveModeChange() {
+      const mode = document.getElementById('create-drive-mode')?.value || 'external_inline';
+      document.getElementById('create-drive-inline')?.classList.toggle('hidden', mode !== 'external_inline');
+      document.getElementById('create-drive-datasource')?.classList.toggle('hidden', mode !== 'external_datasource');
+      invalidateDriveProbe();
+    }
+
+    function invalidateDriveProbe() {
+      driveProbeOk = false;
+      driveProbeFingerprint = '';
+      const st = document.getElementById('create-drive-probe-status');
+      if (st) st.textContent = '';
+      document.getElementById('create-drive-preview')?.classList.add('hidden');
+      updateCreateSubmitState();
+    }
+
+    function buildDriveProbePayload() {
+      const mode = document.getElementById('create-drive-mode')?.value || 'external_inline';
+      const payload = {
+        drive_connection_mode: mode,
+        drive_folder_id: document.getElementById('create-drive-folder')?.value?.trim() || '',
+      };
+      if (mode === 'external_datasource') {
+        payload.datasource_id = document.getElementById('create-drive-datasource-id')?.value || '';
+      } else {
+        payload.drive_inline_config = { service_account_json: collectDriveServiceAccount() };
+      }
+      return payload;
+    }
+
+    async function loadDriveDatasources() {
+      const sel = document.getElementById('create-drive-datasource-id');
+      if (!sel) return;
+      try {
+        const res = await fetch('/api/v1/datasources', { credentials: 'include' });
+        if (!res.ok) return;
+        const rows = await res.json();
+        const drive = (rows || []).filter((d) => d.kind === 'drive');
+        sel.innerHTML =
+          '<option value="">Select datasource…</option>' +
+          drive.map((d) => `<option value="${d.id}">${escapeHtml(d.name)}</option>`).join('');
+      } catch (_e) {}
+    }
+
+    async function probeDriveConnection() {
+      const payload = buildDriveProbePayload();
+      const fp = JSON.stringify(payload);
+      const st = document.getElementById('create-drive-probe-status');
+      if (st) {
+        st.textContent = 'Testing…';
+        st.style.color = 'var(--text-muted)';
+      }
+      try {
+        const res = await fetch('/api/v1/knowledge/drive-probe', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          driveProbeOk = false;
+          if (st) {
+            st.textContent = data.message || 'Connection failed';
+            st.style.color = 'var(--danger)';
+          }
+          updateCreateSubmitState();
+          return;
+        }
+        driveProbeOk = true;
+        driveProbeFingerprint = fp;
+        if (st) {
+          st.textContent = data.message || 'Connected';
+          st.style.color = 'var(--success)';
+        }
+        const prev = document.getElementById('create-drive-preview');
+        const ul = document.getElementById('create-drive-preview-names');
+        if (prev && ul && data.sample) {
+          ul.innerHTML = (data.sample.file_names || [])
+            .map((n) => `<li>${escapeHtml(n)}</li>`)
+            .join('');
+          if (data.sample.truncated) ul.innerHTML += '<li class="text-[var(--text-muted)]">… more files</li>';
+          prev.classList.remove('hidden');
+        }
+      } catch (e) {
+        driveProbeOk = false;
+        if (st) {
+          st.textContent = e.message || 'Probe failed';
+          st.style.color = 'var(--danger)';
+        }
+      }
+      updateCreateSubmitState();
+    }
+
+    function formatExtList(exts) {
+      return (exts || []).map((e) => (e.startsWith('.') ? e : '.' + e)).join(', ');
+    }
+
+    function renderFormatHint(prefix, sourceType) {
+      const formats = ingestFormats || DEFAULT_INGEST_FORMATS;
+      const boxId = prefix === 'edit-drive' ? 'edit-drive-format-hint' : `${prefix}-format-hint`;
+      const extsId = prefix === 'edit-drive' ? 'edit-drive-format-exts' : `${prefix}-format-exts`;
+      const noteId = prefix === 'edit-drive' ? 'edit-drive-format-note' : `${prefix}-format-note`;
+      const box = document.getElementById(boxId);
+      const extsEl = document.getElementById(extsId);
+      const noteEl = document.getElementById(noteId);
+      if (!box || !extsEl || !noteEl) return;
+      const isS3 = sourceType === 's3';
+      const isDrive = sourceType === 'drive';
+      box.classList.remove('hidden');
+      extsEl.textContent = formatExtList(isS3 || isDrive ? formats.s3_sync : formats.file_upload);
+      noteEl.textContent = isS3 ? formats.s3_note || '' : isDrive ? (formats.drive_note || formats.s3_note || '') : formats.files_note || '';
+      if (prefix === 'detail' && !isS3) {
+        const input = document.getElementById('detail-file');
+        if (input) input.accept = (formats.file_upload || []).join(',');
+      }
+    }
+
+    function updateCreateFormatHint() {
+      const st = document.getElementById('create-source')?.value || '';
+      const box = document.getElementById('create-format-hint');
+      if (!st) {
+        box?.classList.add('hidden');
+        return;
+      }
+      renderFormatHint('create', st);
+    }
+
+    async function loadIngestFormats() {
+      try {
+        const res = await fetch('/api/v1/knowledge/ingest-formats', { credentials: 'include' });
+        if (res.ok) ingestFormats = await res.json();
+      } catch (_e) {
+        /* fallback below */
+      }
+      if (!ingestFormats) ingestFormats = DEFAULT_INGEST_FORMATS;
+      updateCreateFormatHint();
+    }
+
+    function onS3ModeChange() {
+      const mode = document.getElementById('create-s3-mode')?.value || 'platform';
+      document.getElementById('create-s3-platform')?.classList.toggle('hidden', mode !== 'platform');
+      document.getElementById('create-s3-inline')?.classList.toggle('hidden', mode !== 'external_inline');
+      document.getElementById('create-s3-datasource')?.classList.toggle('hidden', mode !== 'external_datasource');
+      invalidateS3Probe();
+    }
+
+    async function loadS3Datasources() {
+      const sel = document.getElementById('create-s3-datasource-id');
+      if (!sel) return;
+      try {
+        const res = await fetch('/api/v1/datasources', { credentials: 'include' });
+        if (!res.ok) return;
+        const rows = await res.json();
+        const s3 = (rows || []).filter((d) => d.kind === 's3' || d.kind === 'minio');
+        sel.innerHTML =
+          '<option value="">Select datasource…</option>' +
+          s3.map((d) => `<option value="${d.id}">${escapeHtml(d.name)}</option>`).join('');
+      } catch (_e) {}
+    }
+
+    async function probeS3Connection() {
+      const payload = buildS3ProbePayload();
+      const fp = JSON.stringify(payload);
+      const st = document.getElementById('create-s3-probe-status');
+      if (st) {
+        st.textContent = 'Testing…';
+        st.style.color = 'var(--text-muted)';
+      }
+      try {
+        const res = await fetch('/api/v1/knowledge/s3-probe', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          s3ProbeOk = false;
+          if (st) {
+            st.textContent = data.message || 'Connection failed';
+            st.style.color = 'var(--danger)';
+          }
+          updateCreateSubmitState();
+          return;
+        }
+        s3ProbeOk = true;
+        s3ProbeFingerprint = fp;
+        if (st) {
+          st.textContent = data.message || 'Connected';
+          st.style.color = 'var(--success)';
+        }
+        const prev = document.getElementById('create-s3-preview');
+        const ul = document.getElementById('create-s3-preview-keys');
+        if (prev && ul && data.sample) {
+          ul.innerHTML = (data.sample.object_keys || [])
+            .map((k) => `<li>${escapeHtml(k)}</li>`)
+            .join('');
+          if (data.sample.truncated) ul.innerHTML += '<li class="text-[var(--text-muted)]">… more objects</li>';
+          prev.classList.remove('hidden');
+        }
+      } catch (e) {
+        s3ProbeOk = false;
+        if (st) {
+          st.textContent = e.message || 'Probe failed';
+          st.style.color = 'var(--danger)';
+        }
+      }
+      updateCreateSubmitState();
     }
 
     async function loadEmbeddingLLMs() {
@@ -216,34 +896,82 @@ export const prerender = true;
       } catch (_e) {
         sel.innerHTML = '<option value="">Could not load embedding models</option>';
       }
+      updateCreateSubmitState();
     }
 
     function openCreateModal() {
+      document.getElementById('create-source').value = '';
+      document.getElementById('create-name').value = '';
+      document.getElementById('create-desc').value = '';
+      invalidateS3Probe();
+      invalidateDriveProbe();
       openOverlayModal('createModal');
-      toggleS3Fields();
+      onCreateSourceChange();
+      onS3ModeChange();
+      onDriveModeChange();
       loadEmbeddingLLMs();
+      loadS3Datasources();
+      loadDriveDatasources();
+      updateCreateSubmitState();
     }
 
     async function createCollection() {
       const name = document.getElementById('create-name').value.trim();
       if (!name) return;
+      const sourceType = document.getElementById('create-source').value;
+      if (!sourceType) {
+        window.sofiaToast?.('Select a source', 'error');
+        return;
+      }
       const embeddingLlmId = document.getElementById('create-embedding-llm')?.value?.trim();
       if (!embeddingLlmId) {
         window.sofiaToast?.('Select an embedding model', 'error');
         return;
       }
+      if (sourceType === 's3') {
+        const fp = JSON.stringify(buildS3ProbePayload());
+        if (!s3ProbeOk || fp !== s3ProbeFingerprint) {
+          window.sofiaToast?.('Run Test connection successfully first', 'error');
+          return;
+        }
+      }
+      if (sourceType === 'drive') {
+        const fp = JSON.stringify(buildDriveProbePayload());
+        if (!driveProbeOk || fp !== driveProbeFingerprint) {
+          window.sofiaToast?.('Run Test connection successfully first', 'error');
+          return;
+        }
+      }
       const body = {
         name,
         description: document.getElementById('create-desc').value.trim(),
-        source_type: document.getElementById('create-source').value,
+        source_type: sourceType,
         embedding_llm_id: embeddingLlmId,
       };
       if (body.source_type === 's3') {
-        body.s3_prefix = document.getElementById('create-s3-prefix').value.trim();
-        body.s3_bucket = document.getElementById('create-s3-bucket').value.trim();
-        if (!body.s3_prefix) {
-          window.sofiaToast?.('S3 prefix is required', 'error');
-          return;
+        const probe = buildS3ProbePayload();
+        body.s3_connection_mode = probe.s3_connection_mode;
+        body.sync_schedule = document.getElementById('create-s3-schedule')?.value || '';
+        if (probe.s3_connection_mode === 'platform') {
+          body.s3_prefix = document.getElementById('create-s3-prefix').value.trim();
+          body.s3_bucket = document.getElementById('create-s3-bucket').value.trim();
+        } else if (probe.s3_connection_mode === 'external_datasource') {
+          body.datasource_id = probe.datasource_id;
+          body.s3_prefix = probe.s3_prefix || '';
+        } else {
+          body.s3_inline_config = probe.s3_inline_config;
+          body.s3_prefix = probe.s3_inline_config.path_prefix || '';
+        }
+      }
+      if (body.source_type === 'drive') {
+        const probe = buildDriveProbePayload();
+        body.drive_connection_mode = probe.drive_connection_mode;
+        body.drive_folder_id = probe.drive_folder_id || '';
+        body.sync_schedule = document.getElementById('create-drive-schedule')?.value || '';
+        if (probe.drive_connection_mode === 'external_datasource') {
+          body.datasource_id = probe.datasource_id;
+        } else {
+          body.drive_inline_config = probe.drive_inline_config;
         }
       }
       const res = await fetch('/api/v1/knowledge', {
@@ -257,12 +985,276 @@ export const prerender = true;
         window.sofiaToast?.(err.error || 'Create failed', 'error');
         return;
       }
+      const k = await res.json();
       closeOverlayModal('createModal');
       document.getElementById('create-name').value = '';
       document.getElementById('create-desc').value = '';
       await loadKnowledge();
-      const k = await res.json();
+      if (sourceType === 's3') {
+        window.sofiaToast?.('Collection created — initial S3 sync started in background', 'success');
+      }
+      if (sourceType === 'drive') {
+        window.sofiaToast?.('Collection created — initial Drive sync started in background', 'success');
+      }
       openDetail(k.id);
+    }
+
+    function knowledgeDriveCardLine(k) {
+      const mode = pgField(k.driveConnectionMode ?? k.drive_connection_mode) || 'external_inline';
+      const modeLabel = mode === 'external_datasource' ? 'External (datasource)' : 'External';
+      const folder = pgField(k.driveFolderId ?? k.drive_folder_id);
+      const ds = pgField(k.driveDatasourceName ?? k.drive_datasource_name);
+      const parts = [];
+      if (ds) parts.push(ds);
+      if (folder) parts.push('folder ' + folder);
+      const loc = parts.length ? parts.join(' · ') : 'All accessible files';
+      return `${modeLabel}: ${loc}`;
+    }
+
+    function knowledgeS3CardLine(k) {
+      const bucket = pgField(k.s3DisplayBucket ?? k.s3_display_bucket ?? k.s3Bucket ?? k.s3_bucket);
+      const prefix = pgField(k.s3DisplayPrefix ?? k.s3_display_prefix ?? k.s3Prefix ?? k.s3_prefix);
+      const mode = pgField(k.s3ConnectionMode ?? k.s3_connection_mode) || 'platform';
+      const modeLabel =
+        mode === 'platform' ? 'Platform' : mode === 'external_datasource' ? 'External (datasource)' : 'External';
+      const parts = [];
+      if (bucket) parts.push(bucket);
+      if (prefix) parts.push(prefix + (prefix.endsWith('/') ? '' : '/'));
+      const loc = parts.length ? parts.join(' / ') : '—';
+      return `${modeLabel}: ${loc}`;
+    }
+
+    function formatIndexRunTrigger(t) {
+      const labels = {
+        s3_sync: 'S3 sync',
+        drive_sync: 'Drive sync',
+        manual_sync: 'Manual sync',
+        scheduled_sync: 'Scheduled sync',
+        initial_sync: 'Initial sync',
+        reindex: 'Reindex',
+        ingest: 'Document ingest',
+        retry: 'Retry',
+      };
+      return labels[t] || t || '—';
+    }
+
+    function indexRunStatusBadge(status) {
+      const s = (status || '').toLowerCase();
+      const cls =
+        s === 'completed'
+          ? 'badge-success'
+          : s === 'failed'
+            ? 'badge-error'
+            : s === 'skipped_overlap'
+              ? 'badge-warning'
+              : 'badge-info';
+      const label =
+        s === 'skipped_overlap'
+          ? 'skipped (overlap)'
+          : s === 'running'
+            ? 'running'
+            : s;
+      return `<span class="badge ${cls} text-xs">${escapeHtml(label)}</span>`;
+    }
+
+    function formatIndexRunDetails(run) {
+      const d = run.details && typeof run.details === 'object' ? run.details : {};
+      const parts = [];
+      if (d.phase) parts.push('phase: ' + d.phase);
+      if (d.skipped_overlap || run.status === 'skipped_overlap') {
+        parts.push('Skipped: index already in progress');
+      }
+      if (d.enqueued != null) parts.push(`${d.enqueued} enqueued`);
+      if (d.enqueued_total != null) parts.push(`${d.enqueued_total} total`);
+      if (d.tombstoned != null) parts.push(`${d.tombstoned} removed`);
+      if (d.waiting_for_ingest != null) parts.push(`waiting ${d.waiting_for_ingest} ingest jobs`);
+      if (d.has_more) parts.push('more pages…');
+      if (d.documents_reindexed != null) parts.push(`${d.documents_reindexed} docs`);
+      if (d.chunks_created != null) parts.push(`${d.chunks_created} chunks`);
+      if (d.embedding_error) parts.push('embedding error');
+      if (d.embedding_warning) parts.push('embedding warning');
+      if (d.document_id) parts.push('doc ' + String(d.document_id).slice(0, 8) + '…');
+      if (d.reason) parts.push(String(d.reason));
+      return parts.length ? parts.join(' · ') : '';
+    }
+
+    function indexRunElapsed(run) {
+      const raw = run.startedAt || run.started_at;
+      if (!raw) return '';
+      const ms = typeof raw === 'string' ? Date.parse(raw) : raw.Time ? Date.parse(raw.Time) : 0;
+      if (!ms) return '';
+      const secs = Math.max(0, Math.round((Date.now() - ms) / 1000));
+      return formatDurationSecs(secs);
+    }
+
+    function renderIndexRuns(runs) {
+      const body = document.getElementById('detail-index-runs-body');
+      const countEl = document.getElementById('detail-index-runs-count');
+      if (!body) return;
+      const list = Array.isArray(runs) ? runs : [];
+      if (countEl) countEl.textContent = list.length ? `(${list.length})` : '';
+      if (!list.length) {
+        body.innerHTML = '<div class="text-xs text-[var(--text-muted)] py-2">No index runs recorded yet.</div>';
+        return;
+      }
+      body.innerHTML =
+        '<div class="overflow-x-auto max-h-52 overflow-y-auto mt-2">' +
+        '<table class="gm-table w-full text-xs">' +
+        '<thead><tr class="gm-table__tr">' +
+        '<th class="gm-table__th text-left">Started</th>' +
+        '<th class="gm-table__th text-left">Trigger</th>' +
+        '<th class="gm-table__th text-left">Status</th>' +
+        '<th class="gm-table__th text-left">Duration</th>' +
+        '<th class="gm-table__th text-left">Details</th>' +
+        '</tr></thead><tbody>' +
+        list
+          .map((run) => {
+            const started = pgTime(run.startedAt || run.started_at);
+            const dur = Number(run.durationSecs ?? run.duration_secs) || 0;
+            const isRunning = (run.status || '').toLowerCase() === 'running';
+            const durationCell = isRunning
+              ? escapeHtml(indexRunElapsed(run) + '…')
+              : dur > 0
+                ? escapeHtml(formatDurationSecs(dur))
+                : '—';
+            const err = pgField(run.errorText || run.error_text);
+            const extra = formatIndexRunDetails(run);
+            let detail = extra;
+            if (err && run.status !== 'skipped_overlap') {
+              detail = detail ? detail + ' · ' + err : err;
+            }
+            return `<tr class="gm-table__tr">
+              <td class="gm-table__td whitespace-nowrap">${escapeHtml(started || '—')}</td>
+              <td class="gm-table__td">${escapeHtml(formatIndexRunTrigger(run.trigger))}</td>
+              <td class="gm-table__td">${indexRunStatusBadge(run.status)}</td>
+              <td class="gm-table__td whitespace-nowrap">${durationCell}</td>
+              <td class="gm-table__td max-w-[14rem] whitespace-normal break-words text-[var(--text-muted)]">${escapeHtml(detail || '—')}</td>
+            </tr>`;
+          })
+          .join('') +
+        '</tbody></table></div>';
+    }
+
+    async function loadIndexRuns(knowledgeId, silent) {
+      if (!knowledgeId) return;
+      const body = document.getElementById('detail-index-runs-body');
+      if (!silent && body) {
+        body.innerHTML = '<div class="text-xs text-[var(--text-muted)] py-2">Loading…</div>';
+      }
+      try {
+        const res = await fetch(`/api/v1/knowledge/${knowledgeId}/index-runs?limit=50`, {
+          credentials: 'include',
+        });
+        if (!res.ok) {
+          const msg = res.status === 404 ? 'Index runs API not available.' : `Could not load index runs (${res.status}).`;
+          if (body) body.innerHTML = `<div class="text-xs text-[var(--danger)] py-2">${escapeHtml(msg)}</div>`;
+          return;
+        }
+        const text = (await res.text()).trim();
+        renderIndexRuns(text ? JSON.parse(text) : []);
+      } catch (_e) {
+        if (body) body.innerHTML = '<div class="text-xs text-[var(--danger)] py-2">Could not load index runs.</div>';
+      }
+    }
+
+    function knowledgeStatusLabel(status) {
+      const s = (status || '').toLowerCase();
+      if (s === 'scheduled') return 'scheduled';
+      if (s === 'degraded') return 'degraded';
+      if (s === 'processing' || s === 'embedding' || s === 'extracting' || s === 'chunking') return 'processing';
+      return status || '—';
+    }
+
+    function knowledgeStatusBadgeClass(status) {
+      const s = (status || '').toLowerCase();
+      if (s === 'ready') return 'badge-success';
+      if (s === 'degraded') return 'badge-warning';
+      if (s === 'error') return 'badge-error';
+      if (s === 'scheduled') return 'badge-warning';
+      return 'badge-info';
+    }
+
+    function knowledgeStatusMatchesFilter(status, filter) {
+      if (!filter) return true;
+      const s = (status || '').toLowerCase();
+      if (filter === 'processing' || filter === 'extracting') {
+        return (
+          s === 'processing' ||
+          s === 'extracting' ||
+          s === 'embedding' ||
+          s === 'chunking' ||
+          s === 'pending'
+        );
+      }
+      return s === filter;
+    }
+
+    function updateDetailStatusBadge(k) {
+      const badge = document.getElementById('detail-status');
+      if (!badge || !k) return;
+      const st = k.status || 'pending';
+      badge.textContent = knowledgeStatusLabel(st);
+      badge.className = `badge ${knowledgeStatusBadgeClass(st)}`;
+    }
+
+    function knowledgeDocCount(k) {
+      return Number(k.documentCount ?? k.document_count ?? (k.documents || []).length) || 0;
+    }
+
+    function knowledgeHasErrors(k) {
+      const docErrs = Number(k.documentErrorCount ?? k.document_error_count) || 0;
+      const collErr = pgField(k.lastError || k.last_error);
+      return k.status === 'error' || k.status === 'degraded' || docErrs > 0 || !!collErr;
+    }
+
+    function knowledgeErrorSummary(k) {
+      const docErrs = Number(k.documentErrorCount ?? k.document_error_count) || 0;
+      const collErr = pgField(k.lastError || k.last_error);
+      if (docErrs > 0 && collErr) {
+        return `${docErrs} file error${docErrs === 1 ? '' : 's'} · ${collErr}`;
+      }
+      if (docErrs > 0) {
+        return `${docErrs} file${docErrs === 1 ? '' : 's'} with errors`;
+      }
+      if (collErr) return collErr;
+      if (k.status === 'degraded') {
+        return collErr || 'Embeddings missing — reindex to enable search in chat';
+      }
+      if (k.status === 'error') return 'Collection in error state';
+      return '';
+    }
+
+    function knowledgeCardMeta(k) {
+      const lines = [];
+      const count = knowledgeDocCount(k);
+      lines.push(`<div>${count} file${count === 1 ? '' : 's'}</div>`);
+      const agents = Number(k.agentCount ?? k.agent_count) || 0;
+      lines.push(`<div>${agents} linked agent${agents === 1 ? '' : 's'}</div>`);
+      const st = k.sourceType || k.source_type || 'files';
+      if (st === 's3' || st === 'drive') {
+        const sched = pgField(k.syncSchedule || k.sync_schedule);
+        lines.push(`<div>Schedule: ${escapeHtml(formatSyncSchedule(sched))}</div>`);
+        const lastSync = pgTime(k.lastSyncedAt || k.last_synced_at);
+        if (lastSync) lines.push(`<div>Last sync: ${escapeHtml(lastSync)}</div>`);
+      }
+      const collErr = pgField(k.lastError || k.last_error);
+      const docErrs = Number(k.documentErrorCount ?? k.document_error_count) || 0;
+      if (collErr) {
+        lines.push(
+          `<div class="text-[var(--danger)] font-medium truncate" title="${escapeHtml(collErr)}">Last error: ${escapeHtml(collErr)}</div>`
+        );
+      } else if (docErrs > 0) {
+        lines.push(`<div class="text-[var(--danger)] font-medium">${docErrs} file error${docErrs === 1 ? '' : 's'}</div>`);
+      }
+      const lastIdx = pgTime(k.lastIndexCompletedAt || k.last_index_completed_at);
+      if (lastIdx) {
+        const dur = Number(k.lastIndexDurationSecs ?? k.last_index_duration_secs) || 0;
+        const durTxt = dur > 0 ? ` (${formatDurationSecs(dur)})` : '';
+        lines.push(`<div>Last index: ${escapeHtml(lastIdx)}${escapeHtml(durTxt)}</div>`);
+      } else if (knowledgeIndexActive(k)) {
+        lines.push('<div class="text-[var(--warning,#d97706)]">Indexing in progress…</div>');
+      }
+      return lines.join('');
     }
 
     async function loadKnowledge() {
@@ -277,9 +1269,9 @@ export const prerender = true;
         const embedding = GMListFilters.readSelect('knowledge-embedding');
 
         const filtered = items.filter((k) => {
-          if (filter && k.status !== filter) return false;
+          if (!knowledgeStatusMatchesFilter(k.status, filter)) return false;
           if (source && (k.sourceType || k.source_type || 'files') !== source) return false;
-          const count = k.documentCount ?? k.document_count ?? (k.documents || []).length;
+          const count = knowledgeDocCount(k);
           if (docs === 'has' && count === 0) return false;
           if (docs === 'empty' && count > 0) return false;
           const embId = k.embeddingLlmId || k.embedding_llm_id || '';
@@ -299,18 +1291,18 @@ export const prerender = true;
         grid.innerHTML = filtered
           .map((k) => {
             const st = k.sourceType || k.source_type || 'files';
-            const statusClass =
-              k.status === 'ready' ? 'badge-success' : k.status === 'error' ? 'badge-error' : 'badge-info';
+            const statusClass = knowledgeStatusBadgeClass(k.status);
+            const statusLabel = knowledgeStatusLabel(k.status);
             return `
             <div class="card cursor-pointer hover:shadow-md transition-all" onclick="openDetail('${k.id}')">
               <div class="card-body">
                 <div class="flex items-start justify-between mb-2">
-                  <div class="text-2xl">${st === 's3' ? '🪣' : '📚'}</div>
-                  <span class="badge ${statusClass}">${k.status}</span>
+                  <div class="text-2xl">${st === 's3' ? '🪣' : st === 'drive' ? '📁' : '📚'}</div>
+                  <span class="badge ${statusClass}">${escapeHtml(statusLabel)}</span>
                 </div>
                 <div class="font-medium text-sm truncate mb-1">${escapeHtml(k.name)}</div>
-                <div class="text-xs text-[var(--text-muted)]">${st === 's3' ? 'S3: ' + escapeHtml(pgField(k.s3Prefix || k.s3_prefix) || '—') : 'File uploads'}</div>
-                ${(k.agentCount ?? k.agent_count ?? 0) > 0 ? `<div class="text-xs text-[var(--text-muted)] mt-1">${k.agentCount ?? k.agent_count} agent${(k.agentCount ?? k.agent_count) === 1 ? '' : 's'}</div>` : ''}
+                <div class="text-xs text-[var(--text-muted)] font-mono truncate" title="${escapeHtml(st === 's3' ? knowledgeS3CardLine(k) : st === 'drive' ? knowledgeDriveCardLine(k) : 'File uploads')}">${st === 's3' ? escapeHtml(knowledgeS3CardLine(k)) : st === 'drive' ? escapeHtml(knowledgeDriveCardLine(k)) : 'File uploads'}</div>
+                <div class="text-xs text-[var(--text-muted)] mt-2 space-y-0.5">${knowledgeCardMeta(k)}</div>
               </div>
             </div>`;
           })
@@ -342,11 +1334,127 @@ export const prerender = true;
       return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
     }
 
+    function docFolder(d) {
+      const uri = pgField(d.sourceUri || d.source_uri);
+      if (!uri) return '—';
+      let path = uri;
+      if (path.startsWith('s3:')) path = path.slice(3);
+      const idx = path.lastIndexOf('/');
+      if (idx <= 0) return '/';
+      return path.slice(0, idx + 1);
+    }
+
+    function docLastError(d) {
+      return pgField(d.lastError || d.last_error);
+    }
+
+    function docUpdatedAtMs(d) {
+      const raw = d.updatedAt || d.updated_at;
+      if (!raw) return 0;
+      if (typeof raw === 'string') {
+        const ms = Date.parse(raw);
+        return Number.isFinite(ms) ? ms : 0;
+      }
+      if (raw.Time != null && raw.Valid !== false) {
+        return new Date(raw.Time).getTime();
+      }
+      return 0;
+    }
+
+    function docDisplayStatus(d) {
+      return (d.displayStatus || d.display_status || d.status || 'pending').toLowerCase();
+    }
+
+    function docIsInProgress(d) {
+      const s = docDisplayStatus(d);
+      return (
+        s === 'pending' ||
+        s === 'queued' ||
+        s === 'processing' ||
+        s === 'extracting' ||
+        s === 'embedding' ||
+        s === 'chunking'
+      );
+    }
+
+    function isDocStale(d) {
+      if (!docIsInProgress(d)) return false;
+      const ms = docUpdatedAtMs(d);
+      if (!ms) return false;
+      return Date.now() - ms > 10 * 60 * 1000;
+    }
+
+    function formatStaleHint(d) {
+      const ms = docUpdatedAtMs(d);
+      if (!ms) return 'Taking longer than expected';
+      const mins = Math.max(1, Math.round((Date.now() - ms) / 60000));
+      return `In progress for ${mins} min — try Retry if stuck`;
+    }
+
+    function clearDocPoll() {
+      if (docPollTimer) {
+        clearInterval(docPollTimer);
+        docPollTimer = null;
+      }
+    }
+
+    function scheduleDocPoll(knowledgeId) {
+      clearDocPoll();
+      if (!knowledgeId) return;
+      const shouldPoll = () =>
+        lastLoadedDocs.some(docIsInProgress) || knowledgeIndexActive(currentKnowledge);
+      if (!shouldPoll()) return;
+      docPollTimer = setInterval(async () => {
+        if (currentKnowledgeId !== knowledgeId) return;
+        try {
+          const res = await fetch(`/api/v1/knowledge/${knowledgeId}`, { credentials: 'include' });
+          if (res.ok) {
+            currentKnowledge = await res.json();
+            renderDetailS3Meta(currentKnowledge);
+            updateDetailStatusBadge(currentKnowledge);
+          }
+        } catch (_e) {
+          /* ignore poll errors */
+        }
+        await loadDocuments(knowledgeId, true);
+        if (knowledgeIndexActive(currentKnowledge)) {
+          await loadIndexRuns(knowledgeId, true);
+        }
+        if (!shouldPoll()) clearDocPoll();
+      }, 5000);
+    }
+
+    function docStatusCell(d) {
+      const s = docDisplayStatus(d);
+      const err = docLastError(d);
+      const stale = isDocStale(d);
+      let html = docStatusBadge(s);
+      if (err) {
+        html += `<div class="text-[var(--danger)] text-xs mt-1 max-w-[16rem] whitespace-normal break-words" title="${escapeHtml(err)}">${escapeHtml(err)}</div>`;
+      } else if (stale) {
+        html += `<div class="text-[var(--warning,#d97706)] text-xs mt-1 max-w-[16rem] whitespace-normal">${escapeHtml(formatStaleHint(d))}</div>`;
+      }
+      return html;
+    }
+
+    function docCanRetry(d) {
+      const s = docDisplayStatus(d);
+      return s === 'error' || docIsInProgress(d) || isDocStale(d);
+    }
+
     function docStatusBadge(status) {
-      const s = status || 'pending';
+      const s = (status || 'pending').toLowerCase();
       const cls =
-        s === 'ready' ? 'badge-success' : s === 'error' ? 'badge-error' : 'badge-info';
-      return `<span class="badge ${cls} text-xs">${escapeHtml(s)}</span>`;
+        s === 'ready'
+          ? 'badge-success'
+          : s === 'error'
+            ? 'badge-error'
+            : s === 'queued'
+              ? 'badge-warning'
+              : 'badge-info';
+      const label =
+        s === 'queued' ? 'queued' : s === 'processing' ? 'processing' : s;
+      return `<span class="badge ${cls} text-xs">${escapeHtml(label)}</span>`;
     }
 
     function closeDocPreview() {
@@ -355,60 +1463,170 @@ export const prerender = true;
       if (body) body.textContent = '';
     }
 
-    async function loadDocuments(knowledgeId) {
+    function filterDocsBySearch(docs) {
+      const q = (document.getElementById('detail-doc-search')?.value || '').trim().toLowerCase();
+      if (!q) return docs;
+      return docs.filter((d) => docFileName(d).toLowerCase().includes(q));
+    }
+
+    function onDocSearchInput() {
+      docListPage = 0;
+      renderDocumentsTable(currentKnowledgeId);
+    }
+
+    function changeDocPage(delta) {
+      docListPage = Math.max(0, docListPage + delta);
+      renderDocumentsTable(currentKnowledgeId);
+    }
+
+    function knowledgeIsS3(k) {
+      const st = k?.sourceType || k?.source_type || 'files';
+      return st === 's3';
+    }
+
+    function renderDocRow(knowledgeId, d) {
+      const id = d.id;
+      const fn = docFileName(d);
+      const fnEnc = encodeURIComponent(fn);
+      const folder = docFolder(d);
+      const retryBtn = docCanRetry(d)
+        ? `<button type="button" class="btn-ghost btn-sm doc-retry" data-id="${id}">Retry</button>`
+        : '';
+      const removeBtn = knowledgeIsS3(currentKnowledge)
+        ? ''
+        : `<button type="button" class="btn-danger btn-sm doc-del" data-id="${id}">Remove</button>`;
+      return `<tr class="gm-table__tr">
+        <td class="gm-table__td max-w-[12rem] truncate" title="${escapeHtml(fn)}">${escapeHtml(fn)}</td>
+        <td class="gm-table__td max-w-[10rem] truncate font-mono text-xs text-[var(--text-muted)]" title="${escapeHtml(folder)}">${escapeHtml(folder)}</td>
+        <td class="gm-table__td whitespace-nowrap text-[var(--text-muted)]">${escapeHtml(docFileSize(d))}</td>
+        <td class="gm-table__td align-top">${docStatusCell(d)}</td>
+        <td class="gm-table__td text-right whitespace-nowrap space-x-1">
+          ${retryBtn}
+          <button type="button" class="btn-ghost btn-sm doc-preview" data-id="${id}">Preview</button>
+          <button type="button" class="btn-ghost btn-sm doc-download" data-id="${id}" data-fn="${fnEnc}">Download</button>
+          ${removeBtn}
+        </td>
+      </tr>`;
+    }
+
+    function wireDocumentRowActions(knowledgeId) {
       const tbody = document.getElementById('detail-docs');
       if (!tbody || !knowledgeId) return;
-      closeDocPreview();
-      tbody.innerHTML =
-        '<tr><td colspan="4" class="gm-table__empty">Loading documents…</td></tr>';
+      tbody.querySelectorAll('.doc-retry').forEach((btn) => {
+        btn.addEventListener('click', () => retryDocument(knowledgeId, btn.getAttribute('data-id')));
+      });
+      tbody.querySelectorAll('.doc-preview').forEach((btn) => {
+        btn.addEventListener('click', () => previewDocument(knowledgeId, btn.getAttribute('data-id')));
+      });
+      tbody.querySelectorAll('.doc-download').forEach((btn) => {
+        btn.addEventListener('click', () =>
+          downloadDocument(
+            knowledgeId,
+            btn.getAttribute('data-id'),
+            decodeURIComponent(btn.getAttribute('data-fn') || 'download')
+          )
+        );
+      });
+      tbody.querySelectorAll('.doc-del').forEach((btn) => {
+        btn.addEventListener('click', () => deleteDocument(knowledgeId, btn.getAttribute('data-id')));
+      });
+    }
+
+    function renderDocumentsTable(knowledgeId) {
+      const tbody = document.getElementById('detail-docs');
+      if (!tbody || !knowledgeId) return;
+      const docs = lastLoadedDocs;
+      const countEl = document.getElementById('detail-doc-count');
+      if (countEl) countEl.textContent = `${docs.length} file${docs.length === 1 ? '' : 's'}`;
+      if (!docs.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="gm-table__empty">No documents yet</td></tr>';
+        updateDocPagination(0, 0);
+        if (knowledgeIndexActive(currentKnowledge)) scheduleDocPoll(knowledgeId);
+        else clearDocPoll();
+        return;
+      }
+      const filtered = filterDocsBySearch(docs);
+      const total = filtered.length;
+      const maxPage = Math.max(0, Math.ceil(total / DOC_PAGE_SIZE) - 1);
+      if (docListPage > maxPage) docListPage = maxPage;
+      const start = docListPage * DOC_PAGE_SIZE;
+      const pageDocs = filtered.slice(start, start + DOC_PAGE_SIZE);
+      if (!pageDocs.length) {
+        tbody.innerHTML =
+          '<tr><td colspan="5" class="gm-table__empty">No documents match your search</td></tr>';
+      } else {
+        tbody.innerHTML = pageDocs.map((d) => renderDocRow(knowledgeId, d)).join('');
+        wireDocumentRowActions(knowledgeId);
+      }
+      updateDocPagination(total, start, pageDocs.length);
+      scheduleDocPoll(knowledgeId);
+    }
+
+    function updateDocPagination(total, start, shown) {
+      const rangeEl = document.getElementById('detail-doc-range');
+      const prevBtn = document.getElementById('detail-doc-prev');
+      const nextBtn = document.getElementById('detail-doc-next');
+      if (rangeEl) {
+        if (total === 0) {
+          rangeEl.textContent = '';
+        } else {
+          rangeEl.textContent = `${start + 1}–${start + shown} of ${total}`;
+        }
+      }
+      const maxPage = Math.max(0, Math.ceil(total / DOC_PAGE_SIZE) - 1);
+      if (prevBtn) prevBtn.disabled = docListPage <= 0;
+      if (nextBtn) nextBtn.disabled = docListPage >= maxPage;
+    }
+
+    async function loadDocuments(knowledgeId, silent) {
+      const tbody = document.getElementById('detail-docs');
+      if (!tbody || !knowledgeId) return;
+      if (!silent) closeDocPreview();
+      if (!silent) {
+        tbody.innerHTML =
+          '<tr><td colspan="5" class="gm-table__empty">Loading documents…</td></tr>';
+      }
       try {
         const res = await fetch(`/api/v1/knowledge/${knowledgeId}/documents`, {
           credentials: 'include',
         });
         if (!res.ok) throw new Error('fetch failed');
-        const docs = await res.json();
-        const countEl = document.getElementById('detail-doc-count');
-        if (countEl) countEl.textContent = `${docs.length} file${docs.length === 1 ? '' : 's'}`;
-        if (!docs.length) {
+        lastLoadedDocs = await res.json();
+        renderDocumentsTable(knowledgeId);
+      } catch (_e) {
+        if (!silent) {
           tbody.innerHTML =
-            '<tr><td colspan="4" class="gm-table__empty">No documents yet</td></tr>';
+            '<tr><td colspan="5" class="gm-table__empty">Could not load documents</td></tr>';
+        }
+      }
+    }
+
+    async function retryDocument(knowledgeId, docId) {
+      if (!knowledgeId || !docId) return;
+      const ok = await window.sofiaConfirm?.({
+        title: 'Retry ingest',
+        message: 'Re-queue extraction and indexing for this file?',
+      });
+      if (!ok) return;
+      try {
+        const res = await fetch(`/api/v1/knowledge/${knowledgeId}/documents/${docId}/retry`, {
+          method: 'POST',
+          credentials: 'include',
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const msg =
+            res.status === 409
+              ? data.error || 'Knowledge index already in progress'
+              : data.error || 'Retry failed';
+          window.sofiaToast?.(msg, 'error');
           return;
         }
-        tbody.innerHTML = docs
-          .map((d) => {
-            const id = d.id;
-            const fn = docFileName(d);
-            const fnEnc = encodeURIComponent(fn);
-            return `<tr class="gm-table__tr">
-              <td class="gm-table__td max-w-[14rem] truncate" title="${escapeHtml(fn)}">${escapeHtml(fn)}</td>
-              <td class="gm-table__td whitespace-nowrap text-[var(--text-muted)]">${escapeHtml(docFileSize(d))}</td>
-              <td class="gm-table__td">${docStatusBadge(d.status)}</td>
-              <td class="gm-table__td text-right whitespace-nowrap space-x-1">
-                <button type="button" class="btn-ghost btn-sm doc-preview" data-id="${id}">Preview</button>
-                <button type="button" class="btn-ghost btn-sm doc-download" data-id="${id}" data-fn="${fnEnc}">Download</button>
-                <button type="button" class="btn-danger btn-sm doc-del" data-id="${id}">Remove</button>
-              </td>
-            </tr>`;
-          })
-          .join('');
-        tbody.querySelectorAll('.doc-preview').forEach((btn) => {
-          btn.addEventListener('click', () => previewDocument(knowledgeId, btn.getAttribute('data-id')));
-        });
-        tbody.querySelectorAll('.doc-download').forEach((btn) => {
-          btn.addEventListener('click', () =>
-            downloadDocument(
-              knowledgeId,
-              btn.getAttribute('data-id'),
-              decodeURIComponent(btn.getAttribute('data-fn') || 'download')
-            )
-          );
-        });
-        tbody.querySelectorAll('.doc-del').forEach((btn) => {
-          btn.addEventListener('click', () => deleteDocument(knowledgeId, btn.getAttribute('data-id')));
-        });
-      } catch (_e) {
-        tbody.innerHTML =
-          '<tr><td colspan="4" class="gm-table__empty">Could not load documents</td></tr>';
+        window.sofiaToast?.('Ingest re-queued', 'success');
+        await loadDocuments(knowledgeId);
+        loadKnowledge();
+      } catch (e) {
+        window.sofiaToast?.(e.message || 'Retry failed', 'error');
       }
     }
 
@@ -463,6 +1681,13 @@ export const prerender = true;
 
     async function deleteDocument(knowledgeId, docId) {
       if (!knowledgeId || !docId) return;
+      if (knowledgeIsS3(currentKnowledge)) {
+        window.sofiaToast?.(
+          'S3 collections are managed via bucket sync. Remove files from the bucket and run sync.',
+          'info'
+        );
+        return;
+      }
       const ok = await window.sofiaConfirm?.({
         title: 'Remove document',
         message: 'Remove this file from the collection and delete its vectors?',
@@ -486,6 +1711,9 @@ export const prerender = true;
 
     async function openDetail(id) {
       currentKnowledgeId = id;
+      docListPage = 0;
+      const docSearch = document.getElementById('detail-doc-search');
+      if (docSearch) docSearch.value = '';
       const res = await fetch(`/api/v1/knowledge/${id}`, { credentials: 'include' });
       if (!res.ok) return;
       const k = await res.json();
@@ -493,9 +1721,9 @@ export const prerender = true;
       const st = k.sourceType || k.source_type || 'files';
       document.getElementById('detail-name').textContent = k.name;
       document.getElementById('detail-meta').textContent = pgField(k.description) || '';
-      document.getElementById('detail-status').textContent = k.status;
-      document.getElementById('detail-status').className = `badge ${k.status === 'ready' ? 'badge-success' : k.status === 'error' ? 'badge-error' : 'badge-info'}`;
-      document.getElementById('detail-source').textContent = st === 's3' ? 'S3 prefix' : 'Files';
+      updateDetailStatusBadge(k);
+      document.getElementById('detail-source').textContent =
+        st === 's3' ? 'S3 prefix' : st === 'drive' ? 'Google Drive' : 'Files';
       const count = k.documentCount ?? k.document_count ?? (k.documents || []).length;
       const countEl = document.getElementById('detail-doc-count');
       if (countEl) countEl.textContent = `${count} file${count === 1 ? '' : 's'}`;
@@ -510,12 +1738,18 @@ export const prerender = true;
         }
       }
       document.getElementById('detail-s3-actions').classList.toggle('hidden', st !== 's3');
-      document.getElementById('detail-upload-zone').classList.toggle('hidden', st === 's3');
+      document.getElementById('detail-drive-actions').classList.toggle('hidden', st !== 'drive');
+      document.getElementById('detail-upload-zone').classList.toggle('hidden', st === 's3' || st === 'drive');
+      renderFormatHint('detail', st);
+      renderDetailS3Meta(k);
+      renderDetailDriveMeta(k);
       openOverlayModal('detailModal');
       await loadDocuments(id);
+      await loadIndexRuns(id);
     }
 
     function closeDetailModal() {
+      clearDocPoll();
       closeDocPreview();
       closeOverlayModal('detailModal');
       currentKnowledgeId = null;
@@ -561,6 +1795,82 @@ export const prerender = true;
       e.target.value = '';
     });
 
+    function renderDetailDriveMeta(k) {
+      const metaEl = document.getElementById('detail-drive-meta');
+      const progEl = document.getElementById('detail-drive-sync-progress');
+      const syncBtn = document.querySelector('#detail-drive-actions button');
+      if (!metaEl) return;
+      const st = k.sourceType || k.source_type || 'files';
+      if (st !== 'drive') {
+        metaEl.classList.add('hidden');
+        metaEl.innerHTML = '';
+        if (progEl) progEl.textContent = '';
+        if (syncBtn) syncBtn.disabled = false;
+        return;
+      }
+      const parts = [];
+      const mode = pgField(k.driveConnectionMode || k.drive_connection_mode) || 'external_inline';
+      parts.push('Connection: ' + mode);
+      const folder = pgField(k.driveFolderId || k.drive_folder_id);
+      if (folder) parts.push('Folder ID: ' + folder);
+      const ds = pgField(k.driveDatasourceName || k.drive_datasource_name);
+      if (ds) parts.push('Datasource: ' + ds);
+      const sched = pgField(k.syncSchedule || k.sync_schedule);
+      parts.push('Schedule: ' + formatSyncSchedule(sched));
+      const last = pgTime(k.lastSyncedAt || k.last_synced_at);
+      if (last) parts.push('Last sync: ' + last);
+      const err = pgField(k.lastError || k.last_error);
+      if (err) parts.push('Last error: ' + err);
+      metaEl.innerHTML = parts.map((p) => '<div>' + escapeHtml(p) + '</div>').join('');
+      metaEl.classList.remove('hidden');
+      const indexing = knowledgeIndexActive(k);
+      if (progEl) {
+        if (indexing) {
+          progEl.textContent = 'Indexing in progress…';
+        } else if (!progEl.textContent?.includes('Sync in progress')) {
+          progEl.textContent = '';
+        }
+      }
+      if (syncBtn) syncBtn.disabled = indexing;
+    }
+
+    async function syncDrive() {
+      if (!currentKnowledgeId) return;
+      const ok = await window.sofiaConfirm?.({
+        title: 'Sync Drive',
+        message: 'Import files from Google Drive and reindex?',
+      });
+      if (!ok) return;
+      const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/sync-drive`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        if (data.requeued) {
+          window.sofiaToast?.('Drive sync queued in background', 'success');
+          const prog = document.getElementById('detail-drive-sync-progress');
+          if (prog) prog.textContent = 'Sync in progress…';
+        } else {
+          window.sofiaToast?.(
+            `Imported ${data.imported || 0}, skipped ${data.skipped || 0}, enqueued ${data.enqueued || 0}`,
+            'success'
+          );
+        }
+        await loadDocuments(currentKnowledgeId);
+        loadKnowledge();
+        await openDetail(currentKnowledgeId);
+      } else {
+        const title = res.status === 409 ? 'Index in progress' : 'Sync failed';
+        await window.sofiaConfirm?.({
+          title,
+          message: data.error || 'Sync failed',
+          infoOnly: true,
+          danger: true,
+        });
+      }
+    }
+
     async function syncS3() {
       if (!currentKnowledgeId) return;
       const ok = await window.sofiaConfirm?.({
@@ -574,12 +1884,23 @@ export const prerender = true;
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        window.sofiaToast?.(`Imported ${data.imported || 0}, skipped ${data.skipped || 0}`, 'success');
+        if (data.requeued) {
+          window.sofiaToast?.('S3 sync queued in background', 'success');
+          const prog = document.getElementById('detail-sync-progress');
+          if (prog) prog.textContent = 'Sync in progress…';
+        } else {
+          window.sofiaToast?.(
+            `Imported ${data.imported || 0}, skipped ${data.skipped || 0}, enqueued ${data.enqueued || 0}`,
+            'success'
+          );
+        }
         await loadDocuments(currentKnowledgeId);
         loadKnowledge();
+        await openDetail(currentKnowledgeId);
       } else {
+        const title = res.status === 409 ? 'Index in progress' : 'Sync failed';
         await window.sofiaConfirm?.({
-          title: 'Sync failed',
+          title,
           message: data.error || 'Sync failed',
           infoOnly: true,
           danger: true,
@@ -614,11 +1935,284 @@ export const prerender = true;
       }
     }
 
+    function parseS3InlineConfig(k) {
+      let raw = k?.s3InlineConfig ?? k?.s3_inline_config;
+      if (!raw) return {};
+      if (typeof raw === 'object' && !Array.isArray(raw)) {
+        return {
+          aws_access_key_id: raw.aws_access_key_id ?? raw.awsAccessKeyId ?? '',
+          aws_secret_access_key: raw.aws_secret_access_key ?? raw.awsSecretAccessKey ?? '',
+          aws_region: raw.aws_region ?? raw.awsRegion ?? '',
+          endpoint_url: raw.endpoint_url ?? raw.endpointUrl ?? '',
+          bucket_name: raw.bucket_name ?? raw.bucketName ?? '',
+          path_prefix: raw.path_prefix ?? raw.pathPrefix ?? '',
+        };
+      }
+      if (typeof raw === 'string') {
+        try {
+          return JSON.parse(atob(raw.replace(/\s/g, '')));
+        } catch (_e1) {
+          try {
+            return JSON.parse(raw);
+          } catch (_e2) {
+            return {};
+          }
+        }
+      }
+      return {};
+    }
+
+    function s3ConnectionModeLabel(mode) {
+      switch ((mode || '').toLowerCase()) {
+        case 'platform':
+          return 'GratiaMesh S3 (platform)';
+        case 'external_datasource':
+          return 'External S3 (saved datasource)';
+        case 'external_inline':
+          return 'External S3 (credentials)';
+        default:
+          return mode || '—';
+      }
+    }
+
+    function driveConnectionModeLabel(mode) {
+      switch ((mode || '').toLowerCase()) {
+        case 'external_datasource':
+          return 'External Drive (saved datasource)';
+        case 'external_inline':
+          return 'External Drive (service account credentials)';
+        default:
+          return mode || '—';
+      }
+    }
+
+    function parseDriveInlineConfig(k) {
+      let raw = k?.driveInlineConfig ?? k?.drive_inline_config;
+      if (!raw) return {};
+      let cfg = raw;
+      if (typeof raw === 'string') {
+        try {
+          cfg = JSON.parse(raw);
+        } catch (_e) {
+          return {};
+        }
+      }
+      const sa = cfg.service_account_json ?? cfg.serviceAccountJson ?? {};
+      return typeof sa === 'object' && sa ? sa : {};
+    }
+
+    function fillEditDriveServiceAccount(sa) {
+      for (const k of DRIVE_SA_KEYS) {
+        const el = document.querySelector(`[data-edit-drive-sa-key="${k}"]`);
+        if (el) el.value = sa[k] ? String(sa[k]) : '';
+      }
+    }
+
+    function collectEditDriveServiceAccount() {
+      const sa = {};
+      for (const k of DRIVE_SA_KEYS) {
+        const el = document.querySelector(`[data-edit-drive-sa-key="${k}"]`);
+        sa[k] = el ? String(el.value || '').trim() : '';
+      }
+      return sa;
+    }
+
+    async function resolveDatasourceName(datasourceId) {
+      if (!datasourceId) return '—';
+      const id = typeof datasourceId === 'object' ? datasourceId.UUID || datasourceId.uuid : datasourceId;
+      if (!id) return '—';
+      try {
+        const res = await fetch('/api/v1/datasources', { credentials: 'include' });
+        if (!res.ok) return String(id);
+        const rows = await res.json();
+        const row = (rows || []).find((d) => String(d.id) === String(id));
+        return row ? row.name : String(id);
+      } catch (_e) {
+        return String(id);
+      }
+    }
+
+    function populateEditDriveFields(k) {
+      const st = k.sourceType || k.source_type || 'files';
+      const wrap = document.getElementById('edit-drive-fields');
+      if (wrap) wrap.classList.toggle('hidden', st !== 'drive');
+      if (st !== 'drive') return;
+
+      const mode = pgField(k.driveConnectionMode || k.drive_connection_mode) || 'external_inline';
+      const modeLabel = document.getElementById('edit-drive-mode-label');
+      if (modeLabel) modeLabel.textContent = driveConnectionModeLabel(mode);
+
+      document.getElementById('edit-drive-inline')?.classList.toggle('hidden', mode !== 'external_inline');
+      document.getElementById('edit-drive-datasource')?.classList.toggle('hidden', mode !== 'external_datasource');
+
+      if (mode === 'external_inline') {
+        fillEditDriveServiceAccount(parseDriveInlineConfig(k));
+        const pk = document.querySelector('[data-edit-drive-sa-key="private_key"]');
+        if (pk) pk.value = '';
+      } else if (mode === 'external_datasource') {
+        resolveDatasourceName(k.datasourceId ?? k.datasource_id).then((name) => {
+          const el = document.getElementById('edit-drive-datasource-name');
+          if (el) el.textContent = name;
+        });
+      }
+
+      const folderEl = document.getElementById('edit-drive-folder');
+      if (folderEl) folderEl.value = pgField(k.driveFolderId || k.drive_folder_id) || '';
+
+      const schedSel = document.getElementById('edit-drive-schedule');
+      const curSched = pgField(k.syncSchedule || k.sync_schedule);
+      if (schedSel) schedSel.value = curSched;
+      applyEditDriveScheduleMin(Number(k.lastIndexDurationSecs ?? k.last_index_duration_secs) || 0);
+      renderFormatHint('edit-drive', 'drive');
+    }
+
+    function applyEditDriveScheduleMin(lastSecs) {
+      const sel = document.getElementById('edit-drive-schedule');
+      const hint = document.getElementById('edit-drive-schedule-hint');
+      if (!sel) return;
+      SYNC_SCHEDULE_PRESETS.forEach((p) => {
+        const opt = sel.querySelector(`option[value="${CSS.escape(p.value)}"]`);
+        if (!opt) return;
+        opt.disabled = p.secs > 0 && lastSecs > 0 && p.secs < lastSecs;
+      });
+      if (hint) {
+        if (lastSecs > 0) {
+          hint.textContent =
+            'Minimum schedule based on last full index: ' + formatDurationSecs(lastSecs);
+          hint.classList.remove('hidden');
+        } else {
+          hint.classList.add('hidden');
+          hint.textContent = '';
+        }
+      }
+    }
+
+    function buildEditDrivePayload(mode) {
+      const payload = {
+        drive_folder_id: document.getElementById('edit-drive-folder')?.value?.trim() ?? '',
+        sync_schedule: document.getElementById('edit-drive-schedule')?.value ?? '',
+      };
+      if (mode === 'external_inline') {
+        const sa = collectEditDriveServiceAccount();
+        const hasPatch = DRIVE_SA_KEYS.some((k) => k !== 'private_key' && sa[k]) || sa.private_key;
+        if (hasPatch) {
+          payload.drive_inline_config = { service_account_json: sa };
+        }
+      }
+      return payload;
+    }
+
+    function populateEditS3Fields(k) {
+      const st = k.sourceType || k.source_type || 'files';
+      const wrap = document.getElementById('edit-s3-fields');
+      if (wrap) wrap.classList.toggle('hidden', st !== 's3');
+      if (st !== 's3') return;
+
+      const mode = pgField(k.s3ConnectionMode || k.s3_connection_mode) || 'platform';
+      const modeLabel = document.getElementById('edit-s3-mode-label');
+      if (modeLabel) modeLabel.textContent = s3ConnectionModeLabel(mode);
+
+      document.getElementById('edit-s3-platform')?.classList.toggle('hidden', mode !== 'platform');
+      document.getElementById('edit-s3-inline')?.classList.toggle('hidden', mode !== 'external_inline');
+      document.getElementById('edit-s3-datasource')?.classList.toggle('hidden', mode !== 'external_datasource');
+
+      const cfg = parseS3InlineConfig(k);
+      const prefix =
+        pgField(k.s3Prefix || k.s3_prefix) ||
+        pgField(k.s3DisplayPrefix || k.s3_display_prefix) ||
+        cfg.path_prefix ||
+        '';
+      const bucket =
+        pgField(k.s3Bucket || k.s3_bucket) ||
+        pgField(k.s3DisplayBucket || k.s3_display_bucket) ||
+        cfg.bucket_name ||
+        '';
+
+      if (mode === 'platform') {
+        const bEl = document.getElementById('edit-s3-bucket');
+        const pEl = document.getElementById('edit-s3-prefix');
+        if (bEl) bEl.value = bucket;
+        if (pEl) pEl.value = prefix;
+      } else if (mode === 'external_inline') {
+        const set = (id, val) => {
+          const el = document.getElementById(id);
+          if (el) el.value = val || '';
+        };
+        set('edit-s3-ak', cfg.aws_access_key_id);
+        set('edit-s3-sk', '');
+        set('edit-s3-region', cfg.aws_region || 'us-east-1');
+        set('edit-s3-endpoint', cfg.endpoint_url);
+        set('edit-s3-bucket-ext', cfg.bucket_name || bucket);
+        set('edit-s3-prefix-ext', prefix);
+      } else if (mode === 'external_datasource') {
+        const pEl = document.getElementById('edit-s3-prefix-ds');
+        if (pEl) pEl.value = prefix;
+        const dsRaw = k.datasourceId ?? k.datasource_id;
+        resolveDatasourceName(dsRaw).then((name) => {
+          const el = document.getElementById('edit-s3-datasource-name');
+          if (el) el.textContent = name;
+        });
+      }
+
+      const schedSel = document.getElementById('edit-s3-schedule');
+      const curSched = pgField(k.syncSchedule || k.sync_schedule);
+      if (schedSel) schedSel.value = curSched;
+      applyEditScheduleMin(Number(k.lastIndexDurationSecs ?? k.last_index_duration_secs) || 0);
+      renderFormatHint('edit', 's3');
+    }
+
+    function buildEditS3Payload(mode) {
+      const payload = {};
+      if (mode === 'platform') {
+        payload.s3_bucket = document.getElementById('edit-s3-bucket')?.value?.trim() || '';
+        payload.s3_prefix = document.getElementById('edit-s3-prefix')?.value?.trim() || '';
+      } else if (mode === 'external_inline') {
+        const sk = document.getElementById('edit-s3-sk')?.value || '';
+        const inline = {
+          aws_access_key_id: document.getElementById('edit-s3-ak')?.value?.trim() || '',
+          aws_region: document.getElementById('edit-s3-region')?.value?.trim() || 'us-east-1',
+          endpoint_url: document.getElementById('edit-s3-endpoint')?.value?.trim() || '',
+          bucket_name: document.getElementById('edit-s3-bucket-ext')?.value?.trim() || '',
+          path_prefix: document.getElementById('edit-s3-prefix-ext')?.value?.trim() || '',
+        };
+        if (sk) inline.aws_secret_access_key = sk;
+        payload.s3_inline_config = inline;
+        payload.s3_prefix = inline.path_prefix;
+      } else if (mode === 'external_datasource') {
+        payload.s3_prefix = document.getElementById('edit-s3-prefix-ds')?.value?.trim() || '';
+      }
+      payload.sync_schedule = document.getElementById('edit-s3-schedule')?.value ?? '';
+      return payload;
+    }
+
+    function applyEditScheduleMin(lastSecs) {
+      const sel = document.getElementById('edit-s3-schedule');
+      const hint = document.getElementById('edit-s3-schedule-hint');
+      if (!sel) return;
+      SYNC_SCHEDULE_PRESETS.forEach((p) => {
+        const opt = sel.querySelector(`option[value="${CSS.escape(p.value)}"]`);
+        if (!opt) return;
+        opt.disabled = p.secs > 0 && lastSecs > 0 && p.secs < lastSecs;
+      });
+      if (hint) {
+        if (lastSecs > 0) {
+          hint.textContent =
+            'Minimum schedule based on last full index: ' + formatDurationSecs(lastSecs);
+          hint.classList.remove('hidden');
+        } else {
+          hint.classList.add('hidden');
+          hint.textContent = '';
+        }
+      }
+    }
+
     async function openEditModal() {
       if (!currentKnowledge) return;
       const k = currentKnowledge;
       document.getElementById('edit-name').value = k.name || '';
       document.getElementById('edit-desc').value = pgField(k.description) || '';
+      populateEditS3Fields(k);
+      populateEditDriveFields(k);
       const currentLlm = k.embeddingLlmId || k.embedding_llm_id || '';
       const llmId =
         currentLlm && typeof currentLlm === 'object'
@@ -660,15 +2254,25 @@ export const prerender = true;
       }
 
       try {
+        const payload = {
+          name,
+          description: desc,
+          embedding_llm_id: embeddingLlmId,
+        };
+        const st = currentKnowledge?.sourceType || currentKnowledge?.source_type || 'files';
+        if (st === 's3') {
+          const mode = pgField(currentKnowledge.s3ConnectionMode || currentKnowledge.s3_connection_mode) || 'platform';
+          Object.assign(payload, buildEditS3Payload(mode));
+        }
+        if (st === 'drive') {
+          const mode = pgField(currentKnowledge.driveConnectionMode || currentKnowledge.drive_connection_mode) || 'external_inline';
+          Object.assign(payload, buildEditDrivePayload(mode));
+        }
         const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
-          body: JSON.stringify({
-            name,
-            description: desc,
-            embedding_llm_id: embeddingLlmId,
-          }),
+          body: JSON.stringify(payload),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
@@ -711,14 +2315,24 @@ export const prerender = true;
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
+          const title = res.status === 409 ? 'Index in progress' : 'Reindex failed';
           await window.sofiaConfirm?.({
-            title: 'Reindex failed',
+            title,
             message: data.error || 'Reindex failed',
             infoOnly: true,
             danger: true,
           });
+        } else if (data.embedding_error) {
+          // Partial success: chunks done, embeddings failed
+          window.sofiaToast?.(
+            `Reindex partially completed: ${data.documents_reindexed || 0} docs · ${data.chunks_created || 0} chunks · embedding failed`,
+            'warning',
+          );
         } else {
-          window.sofiaToast?.('Reindex completed', 'success');
+          window.sofiaToast?.(
+            `Reindex completed: ${data.documents_reindexed || 0} documents · ${data.chunks_created || 0} chunks`,
+            'success',
+          );
         }
       } catch (_e) {
         await window.sofiaConfirm?.({
@@ -728,8 +2342,8 @@ export const prerender = true;
           danger: true,
         });
       }
-      await openDetail(currentKnowledgeId);
-      loadKnowledge();
+      closeDetailModal();
+      await loadKnowledge();
     }
 
     async function deleteCurrent() {
@@ -762,6 +2376,7 @@ export const prerender = true;
 
     async function initKnowledge() {
       await loadEmbeddingFilter();
+      await loadIngestFormats();
       loadKnowledge();
     }
 

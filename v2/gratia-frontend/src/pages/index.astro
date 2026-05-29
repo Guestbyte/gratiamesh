@@ -1,62 +1,45 @@
 ---
 import BaseLayout from '@layouts/BaseLayout.astro';
 import LoadingSpinner from '@components/ui/LoadingSpinner.astro';
-import KpiCard from '@components/ui/KpiCard.astro';
-import Button from '@components/ui/Button.astro';
+import KpiHero from '@components/ui/KpiHero.astro';
+import KpiChip from '@components/ui/KpiChip.astro';
 import Icon from '@components/ui/Icon.astro';
 
 export const prerender = true;
 ---
 
 <BaseLayout title="Dashboard" activeNav="dashboard">
-  <div class="flex flex-wrap gap-2 mb-6">
-    <Button href="/agents" variant="primary" size="sm" data-testid="quick-new-agent">
-      <Icon name="plus" size={16} /> New Agent
-    </Button>
-    <Button href="/knowledge" variant="ghost" size="sm">
-      <Icon name="upload" size={16} /> Upload Document
-    </Button>
-    <Button href="/users" variant="ghost" size="sm">New User</Button>
-    <Button variant="ghost" size="sm" id="btn-run-replication" data-testid="run-replication">
-      Run Replication
-    </Button>
+  <a
+    href="/admin/dlq"
+    class="kpi-alert mb-4"
+    data-state="error"
+    data-testid="kpi-failed-jobs-banner"
+    id="kpi-failed-jobs-banner"
+    hidden
+  >
+    <span class="kpi-alert__icon">
+      <Icon name="shieldAlert" size={18} />
+    </span>
+    <div class="kpi-alert__body">
+      <div class="kpi-alert__label">Failed jobs</div>
+      <div class="kpi-alert__sub">Background jobs that ended in error and moved to the dead-letter queue.</div>
+    </div>
+    <div class="kpi-alert__count tabular-nums" id="kpi-failed-jobs">—</div>
+  </a>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3" data-testid="kpi-activity">
+    <KpiHero label="Chat requests · last 24h" valueId="kpi-chat-requests" subline="External /v1/chat/completions calls" />
+    <KpiHero label="Tokens · last 24h" valueId="kpi-chat-tokens" subline="Total tokens in + out" />
   </div>
 
-  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4" id="kpi-grid" data-testid="kpi-grid">
-    <KpiCard label="Users" valueId="stat-users" href="/users" />
-    <KpiCard label="Agents" valueId="stat-agents" href="/agents" />
-    <KpiCard label="LLMs" valueId="stat-llms" href="/llms" />
-    <KpiCard label="Knowledge" valueId="stat-knowledge" href="/knowledge" />
-    <KpiCard label="Datasources" valueId="stat-datasources" href="/datasources" />
-    <KpiCard label="Chat Sessions" valueId="stat-sessions" href="/chat" />
-    <KpiCard label="Messages" valueId="stat-messages" href="/chat" />
-    <KpiCard label="Failed Jobs" valueId="stat-failed" href="/admin/dlq" />
-  </div>
-  <div class="grid grid-cols-2 md:grid-cols-2 gap-4 mb-8">
-    <KpiCard label="Chat API (24h)" valueId="stat-chat-req" static />
-    <KpiCard label="Tokens chat (24h)" valueId="stat-chat-tokens" static />
-  </div>
-
-  <div class="card gm-panel gm-panel--padded mb-8">
-    <div class="flex justify-between items-center mb-3">
-      <h3 class="text-lg font-semibold text-foreground">System Health</h3>
-      <span id="health-badge" class="status-badge status-badge--checking" data-testid="health-status">Checking...</span>
-    </div>
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-3" id="health-grid">
-      <div class="flex items-center justify-between p-3 rounded-lg border border-[var(--border)] bg-[var(--bg)]">
-        <span class="text-sm font-medium">PostgreSQL</span>
-        <span id="health-pg-label" class="text-xs text-[var(--text-muted)]">—</span>
-      </div>
-      <div class="flex items-center justify-between p-3 rounded-lg border border-[var(--border)] bg-[var(--bg)]">
-        <span class="text-sm font-medium">Bifrost gateway</span>
-        <span id="health-bifrost-label" class="text-xs text-[var(--text-muted)]">—</span>
-      </div>
-      <div class="flex items-center justify-between p-3 rounded-lg border border-[var(--border)] bg-[var(--bg)]">
-        <span class="text-sm font-medium">Gratia API</span>
-        <span id="health-app-label" class="text-xs text-[var(--text-muted)]">—</span>
-      </div>
-    </div>
-    <p class="mt-3 text-xs text-gm-steel" id="health-last-check">Last check: —</p>
+  <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-2 mb-4" data-testid="kpi-inventory">
+    <KpiChip label="Users" valueId="kpi-users" href="/users" />
+    <KpiChip label="Agents" valueId="kpi-agents" href="/agents" />
+    <KpiChip label="LLMs" valueId="kpi-llms" href="/llms" />
+    <KpiChip label="Knowledge" valueId="kpi-knowledge" href="/knowledge" />
+    <KpiChip label="Datasources" valueId="kpi-datasources" href="/datasources" />
+    <KpiChip label="Sessions" valueId="kpi-sessions" href="/chat" />
+    <KpiChip label="Messages" valueId="kpi-messages" href="/chat" />
   </div>
 
   <div class="card gm-panel gm-panel--padded">
@@ -107,11 +90,21 @@ export const prerender = true;
   </div>
 
   <script is:inline>
-    document.getElementById('btn-run-replication')?.addEventListener('click', runReplication);
-
     function fmtNum(n) {
       if (n == null) return '-';
       return Number(n).toLocaleString();
+    }
+
+    function setText(id, v) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = v ?? '-';
+    }
+
+    function updateFailedJobsBanner(value) {
+      const banner = document.getElementById('kpi-failed-jobs-banner');
+      if (!banner) return;
+      const n = Number(value || 0);
+      banner.hidden = n <= 0;
     }
 
     async function loadStats() {
@@ -119,56 +112,20 @@ export const prerender = true;
         const res = await fetch('/api/v1/dashboard/stats', { credentials: 'include' });
         if (!res.ok) return;
         const s = await res.json();
-        const set = (id, v) => {
-          const el = document.getElementById(id);
-          if (el) el.textContent = v ?? '-';
-        };
-        set('stat-users', s.users);
-        set('stat-agents', s.agents);
-        set('stat-llms', s.llms);
-        set('stat-knowledge', s.knowledge);
-        set('stat-datasources', s.datasources);
-        set('stat-sessions', s.sessions);
-        set('stat-messages', s.messages);
-        set('stat-failed', s.failed_jobs);
-        set('stat-chat-req', fmtNum(s.chat_requests_24h));
-        set('stat-chat-tokens', fmtNum(s.chat_tokens_24h));
+        setText('kpi-users', fmtNum(s.users));
+        setText('kpi-agents', fmtNum(s.agents));
+        setText('kpi-llms', fmtNum(s.llms));
+        setText('kpi-knowledge', fmtNum(s.knowledge));
+        setText('kpi-datasources', fmtNum(s.datasources));
+        setText('kpi-sessions', fmtNum(s.sessions));
+        setText('kpi-messages', fmtNum(s.messages));
+        setText('kpi-failed-jobs', fmtNum(s.failed_jobs));
+        setText('kpi-chat-requests', fmtNum(s.chat_requests_24h));
+        setText('kpi-chat-tokens', fmtNum(s.chat_tokens_24h));
+        updateFailedJobsBanner(s.failed_jobs);
       } catch (_e) {
         /* ignore */
       }
-    }
-
-    function setHealthLabel(id, comp) {
-      const el = document.getElementById(id);
-      if (!el || !comp) return;
-      const ok = comp.status === 'ok';
-      el.textContent = ok ? 'OK' : (comp.detail || comp.status || 'error');
-      el.className = 'text-xs ' + (ok ? 'text-[var(--gm-success)]' : 'text-[var(--gm-error)]');
-    }
-
-    async function checkHealth() {
-      const badge = document.getElementById('health-badge');
-      try {
-        const res = await fetch('/api/v1/dashboard/health', { credentials: 'include' });
-        if (!res.ok) throw new Error('health failed');
-        const data = await res.json();
-        const comps = data.components || {};
-        setHealthLabel('health-pg-label', comps.postgres);
-        setHealthLabel('health-bifrost-label', comps.bifrost);
-        setHealthLabel('health-app-label', comps.app);
-        if (badge) {
-          const ok = data.status === 'ok';
-          badge.textContent = ok ? 'Healthy' : 'Degraded';
-          badge.className = 'status-badge ' + (ok ? 'status-badge--success' : 'status-badge--warning');
-        }
-      } catch (_e) {
-        if (badge) {
-          badge.textContent = 'Unavailable';
-          badge.className = 'status-badge status-badge--error';
-        }
-      }
-      const lc = document.getElementById('health-last-check');
-      if (lc) lc.textContent = 'Last check: ' + new Date().toLocaleTimeString();
     }
 
     function escapeHtml(s) {
@@ -266,26 +223,11 @@ export const prerender = true;
       document.getElementById(id)?.addEventListener('change', renderActivity);
     });
 
-    async function runReplication() {
-      try {
-        const res = await fetch('/api/v1/admin/replicate', {
-          method: 'POST',
-          credentials: 'include',
-        });
-        if (res.ok) window.showToast?.('Replication started', 'success');
-        else window.showToast?.('Replication failed', 'error');
-      } catch (_e) {
-        window.showToast?.('Replication error', 'error');
-      }
-    }
-
     document.addEventListener('DOMContentLoaded', () => {
       loadStats();
-      checkHealth();
       loadActivity();
       setInterval(() => {
         loadStats();
-        checkHealth();
         loadActivity();
       }, 15000);
     });

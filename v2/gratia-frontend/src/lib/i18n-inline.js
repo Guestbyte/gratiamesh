@@ -11,7 +11,7 @@ window.__dict = {
     apiDocs: 'API Docs', management: 'Management', configuration: 'Configuration',
     system: 'System', version: 'Version', health: 'Health', healthy: 'Healthy',
     degraded: 'Degraded', unavailable: 'Unavailable', checking: 'Checking...',
-    enabled: 'Enabled', disabled: 'Disabled',
+    enabled: 'Enabled', disabled: 'Disabled', toggleTheme: 'Toggle theme',
   },
   login: {
     title: 'GratiaMesh', subtitle: 'Sign in to continue',
@@ -28,6 +28,7 @@ window.__dict = {
     systemPromptPlaceholder: 'System prompt', noLlmAssigned: 'No LLM assigned',
     chat: 'Chat', rag: 'RAG (with knowledge)', external: 'External (API)',
     deleteConfirm: 'Delete this agent?', deleteBlocked: 'Cannot delete: agents are using this LLM',
+    duplicate: 'Duplicate', duplicateTitle: 'Duplicate Agent',
   },
   llms: {
     title: 'Language Models', newLlm: 'New LLM',
@@ -38,6 +39,7 @@ window.__dict = {
     baseUrlPlaceholder: 'https://api.openai.com/v1', apiKeyPlaceholder: 'sk-...',
     maxInputPlaceholder: '128000', maxOutputPlaceholder: '4096', tempPlaceholder: '1.0',
     deleteConfirm: 'Delete this LLM?',
+    duplicate: 'Duplicate', duplicateTitle: 'Duplicate LLM',
     tabs: { gratia: 'GratiaMesh LLMs', bifrost: 'Bifrost Providers', playground: 'Playground' },
   },
   users: {
@@ -46,6 +48,7 @@ window.__dict = {
     createTitle: 'Create User', editTitle: 'Edit User',
     namePlaceholder: 'Name', passwordPlaceholder: 'Password',
     deleteConfirm: 'Delete this user?',
+    duplicate: 'Duplicate', duplicateTitle: 'Duplicate User',
   },
   chat: {
     title: 'Chat', searchSession: 'Search session...',
