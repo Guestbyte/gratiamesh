@@ -45,7 +45,7 @@ v2/
 ├── README · ARCHITECTURE · STATUS · SECURITY · PARITY_REPORT · LICENSE
 ├── Makefile · docker-compose.yml · Dockerfile · .env.example · bifrost_config.json
 ├── .secrets/ · bin/ · docker/        # secretos, binarios, Postgres+SeaweedFS configs
-├── docs/                              # CONTRIBUTING · DEPLOY · OPERATIONS · LLM_PROVIDERS_PLAN · OPEN_SOURCE_STRATEGY
+├── docs/                              # CONTRIBUTING · DEPLOY · OPERATIONS · LLM_PROVIDERS_PLAN · KNOWLEDGE_SOURCES_PLAN · OPEN_SOURCE_STRATEGY
 ├── gratia-backend/                    # módulo Go `gratia` (Go 1.25.7, Air, sqlc, Goose)
 │   ├── main.go · go.mod · sqlc.yaml · .air.toml · Dockerfile{,.dev}
 │   ├── migrations/                    # NNNNN_*.sql Goose (embed.go)
@@ -90,6 +90,7 @@ v2/
 | Operación / DLQ / runbooks | `docs/OPERATIONS.md` |
 | OSS vs Enterprise | `docs/OPEN_SOURCE_STRATEGY.md` |
 | Plan de proveedores LLM | `docs/LLM_PROVIDERS_PLAN.md` |
+| Plan de fuentes knowledge | `docs/KNOWLEDGE_SOURCES_PLAN.md` |
 | Plan de UI | `gratia-frontend/docs/UI_PLAN.md` |
 | Migraciones SQL | `gratia-backend/migrations/*.sql` |
 | Queries sqlc | `gratia-backend/queries/*.sql` |

@@ -172,7 +172,8 @@ dev: secrets-init
 	@echo "  Bifrost     : http://localhost:8082"
 	@echo "  Postgres    : localhost:5432"
 	@echo "  Tika        : http://localhost:9998"
-	@echo "  SeaweedFS   : http://localhost:8333 (S3 API)"
+	@echo "  SeaweedFS   : http://localhost:8333 (S3 API, platform storage)"
+	@echo "  MinIO (ext) : http://localhost:9000 (S3 API) · console http://localhost:9001"
 
 dev-down:
 	@echo "[dev-down] Stopping stack..."
