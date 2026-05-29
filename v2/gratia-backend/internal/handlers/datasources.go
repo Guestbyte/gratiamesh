@@ -146,7 +146,7 @@ func ProbeDatasource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result := datasources.Probe(ctx, ds.Kind, ds.Config)
-	status := "ok"
+	status := "connected"
 	if !result.OK {
 		status = "error"
 	}

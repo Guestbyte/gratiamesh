@@ -37,6 +37,12 @@ SELECT COUNT(*) FROM gratia.agents WHERE llm_id = $1;
 -- name: ListAgentsForLLM :many
 SELECT id, indicator, name, agent_type, enabled FROM gratia.agents WHERE llm_id = $1;
 
+-- name: CountKnowledgeUsingLLM :one
+SELECT COUNT(*) FROM gratia.knowledge WHERE embedding_llm_id = $1;
+
+-- name: ListKnowledgeForLLM :many
+SELECT id, name FROM gratia.knowledge WHERE embedding_llm_id = $1;
+
 -- name: CreateBifrostSyncState :one
 INSERT INTO gratia.bifrost_sync_state (entity_type, entity_id, bifrost_name, sync_status, last_synced_at)
 VALUES ($1, $2, $3, $4, now())

@@ -25,6 +25,9 @@ type llmResponse struct {
 	Extra           json.RawMessage    `json:"extra,omitempty"`
 	CreatedAt       pgtype.Timestamptz `json:"createdAt"`
 	UpdatedAt       pgtype.Timestamptz `json:"updatedAt"`
+	AgentCount      int64              `json:"agent_count,omitempty"`
+	KnowledgeCount  int64              `json:"knowledge_count,omitempty"`
+	CanDelete       bool               `json:"can_delete,omitempty"`
 }
 
 func newLLMResponse(l db.GratiaLLM) llmResponse {
@@ -55,9 +58,20 @@ func writeLLMJSON(w http.ResponseWriter, status int, llm db.GratiaLLM) {
 }
 
 func writeLLMsJSON(w http.ResponseWriter, llms []db.GratiaLLM) {
+	writeLLMsJSONWithRefs(w, llms, nil, nil)
+}
+
+func writeLLMsJSONWithRefs(w http.ResponseWriter, llms []db.GratiaLLM, agentCounts, knowledgeCounts map[uuid.UUID]int64) {
 	out := make([]llmResponse, len(llms))
 	for i, l := range llms {
 		out[i] = newLLMResponse(l)
+		if agentCounts != nil {
+			out[i].AgentCount = agentCounts[l.ID]
+		}
+		if knowledgeCounts != nil {
+			out[i].KnowledgeCount = knowledgeCounts[l.ID]
+		}
+		out[i].CanDelete = out[i].AgentCount == 0 && out[i].KnowledgeCount == 0
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(out)

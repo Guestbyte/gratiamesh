@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"time"
 
 	"gratia/internal/db"
 	"gratia/internal/embedding"
@@ -19,58 +20,110 @@ const (
 	chunkOverlap = 100
 )
 
-// ReindexKnowledge rebuilds every chunk + embedding for a collection.
-// Steps:
-//  1. Wipe existing chunks and embeddings (atomic-ish; chunks first since
-//     embeddings reference them by knowledge_id).
-//  2. Re-chunk each document that already has extracted text.
-//  3. Re-embed the whole collection in one batch.
-//  4. Aggregate per-document status back onto the knowledge row.
-//
-// If embedding fails the chunks are still persisted so trigram search
-// keeps working; the returned error wraps ErrEmbeddingUnavailable so the
-// caller can surface a partial-success response.
-func ReindexKnowledge(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID) error {
+// ReindexResult carries diagnostic counters from a full reindex so the
+// caller (handler / front-end) can surface meaningful feedback even on
+// partial failures.
+type ReindexResult struct {
+	Documents       int    `json:"documents_reindexed"`
+	Chunks          int    `json:"chunks_created"`
+	Status          string `json:"status"`
+	EmbeddingError  string `json:"embedding_error,omitempty"`
+}
+
+// ReindexKnowledge rebuilds chunks and embeddings under an exclusive index lock.
+func ReindexKnowledge(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID) (ReindexResult, error) {
+	ok, err := BeginIndexRun(ctx, q, knowledgeID, IndexOwnerReindex, IndexTriggerReindex)
+	if err != nil {
+		return ReindexResult{}, err
+	}
+	if !ok {
+		RecordIndexRunSkipped(ctx, q, knowledgeID, IndexTriggerReindex, ErrIndexInProgress.Error())
+		return ReindexResult{}, ErrIndexInProgress
+	}
+	start := time.Now()
+	res, reErr := reindexKnowledgeUnlocked(ctx, q, knowledgeID)
+	finish := IndexRunFinish{
+		Status: IndexRunStatusCompleted,
+		Details: map[string]any{
+			"documents_reindexed": res.Documents,
+			"chunks_created":      res.Chunks,
+			"knowledge_status":    res.Status,
+		},
+	}
+	if reErr != nil {
+		finish.Status = IndexRunStatusFailed
+		finish.Error = reErr.Error()
+		if res.EmbeddingError != "" {
+			finish.Details["embedding_error"] = res.EmbeddingError
+		}
+	} else if res.EmbeddingError != "" {
+		finish.Details["embedding_error"] = res.EmbeddingError
+	}
+	_ = EndIndexRun(ctx, q, knowledgeID, IndexOwnerReindex, time.Since(start), finish)
+	if reErr == nil && res.EmbeddingError == "" {
+		_ = q.ClearKnowledgeLastError(ctx, knowledgeID)
+	}
+	return res, reErr
+}
+
+// reindexKnowledgeUnlocked rebuilds every chunk + embedding for a collection.
+func reindexKnowledgeUnlocked(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID) (ReindexResult, error) {
+	var res ReindexResult
+
 	if err := q.DeleteChunksByKnowledgeID(ctx, knowledgeID); err != nil {
-		return err
+		return res, err
 	}
 	if err := q.DeleteEmbeddingsByKnowledgeID(ctx, knowledgeID); err != nil {
-		return err
+		return res, err
 	}
 
 	docs, err := q.ListKnowledgeDocuments(ctx, knowledgeID)
 	if err != nil {
-		return err
+		return res, err
 	}
+
 	for _, doc := range docs {
 		text := strings.ToValidUTF8(strings.TrimSpace(pgText(doc.ExtractedText)), "")
 		if text == "" {
 			continue
 		}
-		if err := appendDocumentChunks(ctx, q, knowledgeID, doc.ID, text); err != nil {
-			return err
+		n, err := appendDocumentChunks(ctx, q, knowledgeID, doc.ID, text)
+		if err != nil {
+			return res, err
 		}
+		res.Chunks += n
+		res.Documents++
 		_ = q.UpdateKnowledgeDocumentStatus(ctx, db.UpdateKnowledgeDocumentStatusParams{ID: doc.ID, Status: "ready"})
 	}
+
 	if err := embedKnowledge(ctx, q, knowledgeID); err != nil {
 		_ = RefreshKnowledgeStatus(ctx, q, knowledgeID)
-		return err
+		if k, e := q.GetKnowledgeByID(ctx, knowledgeID); e == nil {
+			res.Status = k.Status
+		}
+		res.EmbeddingError = err.Error()
+		return res, err
 	}
-	return RefreshKnowledgeStatus(ctx, q, knowledgeID)
+
+	_ = RefreshKnowledgeStatus(ctx, q, knowledgeID)
+	if k, e := q.GetKnowledgeByID(ctx, knowledgeID); e == nil {
+		res.Status = k.Status
+	}
+	return res, nil
 }
 
 // appendDocumentChunks slices a single document's text and appends the
 // chunks at the end of the collection's existing ord range. docID is
 // only used for log correlation; the chunk row itself only references
 // the parent knowledge_id (per schema constraint).
-func appendDocumentChunks(ctx context.Context, q *db.Queries, knowledgeID, docID uuid.UUID, text string) error {
+func appendDocumentChunks(ctx context.Context, q *db.Queries, knowledgeID, docID uuid.UUID, text string) (int, error) {
 	parts := extraction.Chunk(text, chunkSize, chunkOverlap)
 	if len(parts) == 0 {
-		return nil
+		return 0, nil
 	}
 	existing, err := q.ListChunksByKnowledgeID(ctx, knowledgeID)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	startOrd := int32(len(existing))
 	for i, part := range parts {
@@ -82,11 +135,11 @@ func appendDocumentChunks(ctx context.Context, q *db.Queries, knowledgeID, docID
 			CharCount:   int32(len(part)),
 		})
 		if err != nil {
-			return err
+			return 0, err
 		}
 	}
 	_ = docID
-	return nil
+	return len(parts), nil
 }
 
 // embedKnowledge resolves the collection's embedding spec from the

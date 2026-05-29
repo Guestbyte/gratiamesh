@@ -13,16 +13,18 @@ import (
 
 type Querier interface {
 	AddAgentTool(ctx context.Context, arg AddAgentToolParams) error
+	CancelPendingIngestJobsForDocument(ctx context.Context, docID uuid.UUID) error
 	ClaimNextBackgroundJob(ctx context.Context) (GratiaBackgroundJob, error)
 	ClearAgentAvatarStorageKey(ctx context.Context, id uuid.UUID) (GratiaAgent, error)
 	ClearAgentTools(ctx context.Context, agentID uuid.UUID) error
 	ClearBrandingAvatar(ctx context.Context) (GratiaAppSetting, error)
 	ClearBrandingAvatarObject(ctx context.Context) (GratiaAppSetting, error)
+	ClearKnowledgeLastError(ctx context.Context, id uuid.UUID) error
 	CompleteBackgroundJob(ctx context.Context, id int64) error
 	CountAPIKeys(ctx context.Context) (int64, error)
 	CountAPIKeysByUser(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountAgents(ctx context.Context) (int64, error)
-	CountAgentsByKnowledgeID(ctx context.Context, knowledgeIds []uuid.UUID) (int64, error)
+	CountAgentsByKnowledgeID(ctx context.Context, dollar_1 uuid.UUID) (int64, error)
 	CountAgentsByType(ctx context.Context) ([]CountAgentsByTypeRow, error)
 	CountAgentsUsingLLM(ctx context.Context, llmID uuid.NullUUID) (int64, error)
 	CountBackgroundJobsByStatus(ctx context.Context, status string) (int64, error)
@@ -39,12 +41,19 @@ type Querier interface {
 	CountFailedJobs(ctx context.Context, dollar_1 string) (int64, error)
 	CountKnowledge(ctx context.Context) (int64, error)
 	CountKnowledgeByStatus(ctx context.Context) ([]CountKnowledgeByStatusRow, error)
+	CountKnowledgeChunks(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
 	CountKnowledgeDocuments(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
 	CountKnowledgeDocumentsByStatus(ctx context.Context, knowledgeID uuid.UUID) ([]CountKnowledgeDocumentsByStatusRow, error)
+	CountKnowledgeEmbeddings(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
 	CountKnowledgeUsingLLM(ctx context.Context, embeddingLlmID uuid.NullUUID) (int64, error)
 	CountLLMProviders(ctx context.Context) (int64, error)
 	CountLLMs(ctx context.Context) (int64, error)
 	CountMCPServers(ctx context.Context) (int64, error)
+	CountPendingBackgroundJobsByKind(ctx context.Context, kind string) (int64, error)
+	CountPendingIngestJobsForKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
+	CountPendingSyncJobsForKnowledge(ctx context.Context, kid uuid.UUID) (int64, error)
+	CountRunningIngestJobsForKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
+	CountRunningSyncJobsForKnowledge(ctx context.Context, kid uuid.UUID) (int64, error)
 	CountTools(ctx context.Context) (int64, error)
 	CountUsageLogChatSince(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error)
 	CountUsers(ctx context.Context) (int64, error)
@@ -85,6 +94,9 @@ type Querier interface {
 	DisableAPIKeysByUser(ctx context.Context, userID uuid.UUID) error
 	EnqueueBackgroundJob(ctx context.Context, arg EnqueueBackgroundJobParams) (GratiaBackgroundJob, error)
 	FailBackgroundJob(ctx context.Context, arg FailBackgroundJobParams) error
+	FailRunningIndexRunsForKnowledge(ctx context.Context, arg FailRunningIndexRunsForKnowledgeParams) (int64, error)
+	FinishKnowledgeIndexRun(ctx context.Context, arg FinishKnowledgeIndexRunParams) (GratiaKnowledgeIndexRun, error)
+	ForceReleaseKnowledgeIndexLock(ctx context.Context, id uuid.UUID) error
 	GetAPIKeyByHash(ctx context.Context, keyHash string) (GratiaAPIKey, error)
 	GetAgentByID(ctx context.Context, id uuid.UUID) (GratiaAgent, error)
 	GetAgentByIndicator(ctx context.Context, indicator string) (GratiaAgent, error)
@@ -116,6 +128,7 @@ type Querier interface {
 	GetUserByID(ctx context.Context, id uuid.UUID) (GratiaUser, error)
 	InsertChatMessage(ctx context.Context, arg InsertChatMessageParams) (GratiaChatMessage, error)
 	InsertFailedJob(ctx context.Context, arg InsertFailedJobParams) (GratiaFailedJob, error)
+	InsertKnowledgeIndexRun(ctx context.Context, arg InsertKnowledgeIndexRunParams) (GratiaKnowledgeIndexRun, error)
 	InsertUsageLog(ctx context.Context, arg InsertUsageLogParams) (GratiaUsageLog, error)
 	LinkChatAttachmentToMessage(ctx context.Context, arg LinkChatAttachmentToMessageParams) error
 	ListAgents(ctx context.Context, arg ListAgentsParams) ([]GratiaAgent, error)
@@ -131,9 +144,14 @@ type Querier interface {
 	ListDatasources(ctx context.Context) ([]GratiaDatasource, error)
 	ListEnabledDataRetrieversWithCron(ctx context.Context) ([]GratiaDataRetriever, error)
 	ListFailedJobs(ctx context.Context, arg ListFailedJobsParams) ([]GratiaFailedJob, error)
+	ListIngestJobStatesForKnowledge(ctx context.Context, knowledgeID uuid.UUID) ([]ListIngestJobStatesForKnowledgeRow, error)
 	ListKnowledge(ctx context.Context, arg ListKnowledgeParams) ([]GratiaKnowledge, error)
 	ListKnowledgeDocuments(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaKnowledgeDocument, error)
+	ListKnowledgeDocumentsWithSourceURI(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaKnowledgeDocument, error)
+	ListKnowledgeDueForDriveSync(ctx context.Context, limit int32) ([]GratiaKnowledge, error)
+	ListKnowledgeDueForS3Sync(ctx context.Context, limit int32) ([]GratiaKnowledge, error)
 	ListKnowledgeForLLM(ctx context.Context, embeddingLlmID uuid.NullUUID) ([]ListKnowledgeForLLMRow, error)
+	ListKnowledgeIndexRuns(ctx context.Context, arg ListKnowledgeIndexRunsParams) ([]GratiaKnowledgeIndexRun, error)
 	ListLLMProviders(ctx context.Context) ([]GratiaLLMProvider, error)
 	ListLLMs(ctx context.Context) ([]GratiaLLM, error)
 	ListMCPServers(ctx context.Context) ([]GratiaMCPServer, error)
@@ -144,6 +162,9 @@ type Querier interface {
 	ListUsers(ctx context.Context, arg ListUsersParams) ([]GratiaUser, error)
 	ListUsersWithoutAPIKeys(ctx context.Context) ([]GratiaUser, error)
 	MarkFailedJobRetried(ctx context.Context, arg MarkFailedJobRetriedParams) error
+	ReclaimStaleRunningBackgroundJobs(ctx context.Context, staleSecs int32) (int64, error)
+	ReleaseKnowledgeIndexLock(ctx context.Context, arg ReleaseKnowledgeIndexLockParams) error
+	ResetKnowledgeDocumentForIngest(ctx context.Context, arg ResetKnowledgeDocumentForIngestParams) error
 	SetAgentAvatarStorageKey(ctx context.Context, arg SetAgentAvatarStorageKeyParams) (GratiaAgent, error)
 	SetBrandingAvatar(ctx context.Context, arg SetBrandingAvatarParams) (GratiaAppSetting, error)
 	SetBrandingAvatarObject(ctx context.Context, arg SetBrandingAvatarObjectParams) (GratiaAppSetting, error)
@@ -151,6 +172,7 @@ type Querier interface {
 	SumUsageTokensChatSince(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error)
 	TopLLMsByUsageSince(ctx context.Context, arg TopLLMsByUsageSinceParams) ([]TopLLMsByUsageSinceRow, error)
 	TopUsersByUsageSince(ctx context.Context, arg TopUsersByUsageSinceParams) ([]TopUsersByUsageSinceRow, error)
+	TryAcquireKnowledgeIndexLock(ctx context.Context, arg TryAcquireKnowledgeIndexLockParams) (GratiaKnowledge, error)
 	UpdateAgent(ctx context.Context, arg UpdateAgentParams) (GratiaAgent, error)
 	UpdateAgentRunStatus(ctx context.Context, arg UpdateAgentRunStatusParams) (GratiaAgentRun, error)
 	UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsParams) (GratiaAppSetting, error)
@@ -167,8 +189,11 @@ type Querier interface {
 	UpdateKnowledgeDocumentError(ctx context.Context, arg UpdateKnowledgeDocumentErrorParams) error
 	UpdateKnowledgeDocumentStatus(ctx context.Context, arg UpdateKnowledgeDocumentStatusParams) error
 	UpdateKnowledgeError(ctx context.Context, arg UpdateKnowledgeErrorParams) error
+	UpdateKnowledgeIndexRunProgress(ctx context.Context, arg UpdateKnowledgeIndexRunProgressParams) (GratiaKnowledgeIndexRun, error)
 	UpdateKnowledgeStatus(ctx context.Context, arg UpdateKnowledgeStatusParams) error
 	UpdateKnowledgeStorageKey(ctx context.Context, arg UpdateKnowledgeStorageKeyParams) error
+	UpdateKnowledgeSyncSchedule(ctx context.Context, arg UpdateKnowledgeSyncScheduleParams) (GratiaKnowledge, error)
+	UpdateKnowledgeSyncState(ctx context.Context, arg UpdateKnowledgeSyncStateParams) error
 	UpdateLLM(ctx context.Context, arg UpdateLLMParams) (GratiaLLM, error)
 	UpdateLLMProvider(ctx context.Context, arg UpdateLLMProviderParams) (GratiaLLMProvider, error)
 	UpdateLLMProviderLastSynced(ctx context.Context, id uuid.UUID) error

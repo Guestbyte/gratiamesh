@@ -32,7 +32,12 @@ func ListLLMs(w http.ResponseWriter, r *http.Request) {
 		llms = filterLLMsByType(llms, typeFilter)
 	}
 	redactLLMAPIKeys(llms)
-	writeLLMsJSON(w, llms)
+	agentCounts, knowledgeCounts, err := loadLLMReferenceCounts(ctx)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/llm", err)
+		return
+	}
+	writeLLMsJSONWithRefs(w, llms, agentCounts, knowledgeCounts)
 }
 
 func GetLLM(w http.ResponseWriter, r *http.Request) {
@@ -131,9 +136,9 @@ func UpdateLLM(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/llm", err)
 		return
 	}
-	if err := llmgateway.NewLLMSyncer().AfterUpdate(ctx, queries, llm); err != nil {
+	if err := llmgateway.NewLLMSyncer().AfterUpdate(ctx, queries, llm, existing.Provider); err != nil {
 		log.Printf("[handlers/llm] bifrost sync failed: %v", err)
-		httpx.WriteError(w, http.StatusBadGateway, "bifrost sync failed")
+		httpx.WriteError(w, http.StatusBadGateway, "bifrost sync failed: "+err.Error())
 		return
 	}
 
@@ -148,13 +153,20 @@ func DeleteLLM(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	queries := db.New(db.Pool)
 
-	count, err := queries.CountAgentsUsingLLM(ctx, uuid.NullUUID{UUID: id, Valid: true})
+	llmRef := uuid.NullUUID{UUID: id, Valid: true}
+
+	agentCount, err := queries.CountAgentsUsingLLM(ctx, llmRef)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/llm", err)
 		return
 	}
-	if count > 0 {
-		httpx.WriteError(w, http.StatusConflict, fmt.Sprintf("cannot delete: %d agent(s) use this LLM", count))
+	knowledgeCount, err := queries.CountKnowledgeUsingLLM(ctx, llmRef)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/llm", err)
+		return
+	}
+	if msg := llmInUseMessage(agentCount, knowledgeCount); msg != "" {
+		httpx.WriteError(w, http.StatusConflict, msg)
 		return
 	}
 
@@ -165,6 +177,23 @@ func DeleteLLM(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = llmgateway.NewLLMSyncer().AfterDelete(ctx, llmRow)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// llmInUseMessage returns a non-empty conflict message when the LLM is
+// still referenced by agents or knowledge collections. Pure function so
+// the wording is unit-testable without exercising the handler.
+func llmInUseMessage(agentCount, knowledgeCount int64) string {
+	if agentCount == 0 && knowledgeCount == 0 {
+		return ""
+	}
+	parts := make([]string, 0, 2)
+	if agentCount > 0 {
+		parts = append(parts, fmt.Sprintf("%d agent(s)", agentCount))
+	}
+	if knowledgeCount > 0 {
+		parts = append(parts, fmt.Sprintf("%d knowledge collection(s)", knowledgeCount))
+	}
+	return "cannot delete: " + strings.Join(parts, " and ") + " still use this LLM"
 }
 
 func SetLLMEnabled(w http.ResponseWriter, r *http.Request) {
@@ -189,9 +218,9 @@ func SetLLMEnabled(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/llm", err)
 		return
 	}
-	if err := llmgateway.NewLLMSyncer().AfterUpdate(ctx, queries, llm); err != nil {
+	if err := llmgateway.NewLLMSyncer().AfterUpdate(ctx, queries, llm, llm.Provider); err != nil {
 		log.Printf("[handlers/llm] bifrost sync failed: %v", err)
-		httpx.WriteError(w, http.StatusBadGateway, "bifrost sync failed")
+		httpx.WriteError(w, http.StatusBadGateway, "bifrost sync failed: "+err.Error())
 		return
 	}
 

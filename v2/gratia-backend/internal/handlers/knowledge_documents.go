@@ -114,7 +114,7 @@ func UploadKnowledgeDocument(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusCreated)
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{
 				"document":          doc,
-				"embedding_warning": ingestErr.Error(),
+				"embedding_warning": friendlyEmbeddingError(ingestErr),
 			})
 			return
 		}
@@ -125,6 +125,35 @@ func UploadKnowledgeDocument(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	_ = json.NewEncoder(w).Encode(doc)
+}
+
+func RetryKnowledgeDocument(w http.ResponseWriter, r *http.Request) {
+	knowledgeID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid knowledge id")
+		return
+	}
+	docID, err := uuid.Parse(chi.URLParam(r, "docId"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid document id")
+		return
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	if err := knowledgesvc.RetryDocumentIngest(ctx, queries, knowledgeID, docID); err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			http.NotFound(w, r)
+			return
+		}
+		if errors.Is(err, knowledgesvc.ErrIndexInProgress) {
+			httpx.WriteError(w, http.StatusConflict, err.Error())
+			return
+		}
+		httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"requeued": true})
 }
 
 func DeleteKnowledgeDocument(w http.ResponseWriter, r *http.Request) {
@@ -140,6 +169,15 @@ func DeleteKnowledgeDocument(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	queries := db.New(db.Pool)
+	k, err := queries.GetKnowledgeByID(ctx, knowledgeID)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if k.SourceType == "s3" {
+		httpx.WriteError(w, http.StatusBadRequest, "cannot delete documents from s3-backed knowledge; remove files from the bucket and sync")
+		return
+	}
 	doc, err := queries.GetKnowledgeDocumentByID(ctx, docID)
 	if err != nil || doc.KnowledgeID != knowledgeID {
 		http.NotFound(w, r)
@@ -153,7 +191,7 @@ func DeleteKnowledgeDocument(w http.ResponseWriter, r *http.Request) {
 	if storageKey.Valid && storageKey.String != "" {
 		_ = storage.Default().Delete(ctx, storageKey.String)
 	}
-	_ = knowledgesvc.ReindexKnowledge(ctx, queries, knowledgeID)
+	_, _ = knowledgesvc.ReindexKnowledge(ctx, queries, knowledgeID)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -244,7 +282,7 @@ func ListKnowledgeDocuments(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	queries := db.New(db.Pool)
-	docs, err := queries.ListKnowledgeDocuments(ctx, knowledgeID)
+	docs, err := knowledgesvc.EnrichedKnowledgeDocuments(ctx, queries, knowledgeID)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge_documents", err)
 		return

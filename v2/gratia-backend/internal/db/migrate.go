@@ -112,11 +112,30 @@ func RunMigrations(ctx context.Context) error {
 		return fmt.Errorf("goose dialect: %w", err)
 	}
 
+	beforeVer, err := currentGooseVersion(dbConn)
+	if err != nil {
+		return fmt.Errorf("goose version before up: %w", err)
+	}
+
 	if err := goose.UpContext(ctx, dbConn, "."); err != nil {
 		return fmt.Errorf("goose up: %w", err)
 	}
 
-	log.Print("database migrations applied")
+	afterVer, err := currentGooseVersion(dbConn)
+	if err != nil {
+		return fmt.Errorf("goose version after up: %w", err)
+	}
+
+	if afterVer > beforeVer {
+		log.Printf("database migrations applied: %d -> %d", beforeVer, afterVer)
+		if migs, err := goose.CollectMigrations(".", beforeVer, afterVer); err == nil {
+			for _, m := range migs {
+				log.Printf("  + %s (version %d)", m.Source, m.Version)
+			}
+		}
+	} else {
+		log.Printf("database migrations: no pending (version %d)", afterVer)
+	}
 	return nil
 }
 

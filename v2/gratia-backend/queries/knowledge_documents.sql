@@ -46,6 +46,14 @@ UPDATE gratia.knowledge_documents
 SET status = 'error', error_count = error_count + 1, last_error = $2, updated_at = now()
 WHERE id = $1;
 
+-- name: ResetKnowledgeDocumentForIngest :exec
+UPDATE gratia.knowledge_documents
+SET status = 'pending',
+    last_error = NULL,
+    extracted_text = CASE WHEN sqlc.arg('clear_extracted')::boolean THEN NULL ELSE extracted_text END,
+    updated_at = now()
+WHERE id = sqlc.arg('id');
+
 -- name: DeleteKnowledgeDocument :one
 DELETE FROM gratia.knowledge_documents WHERE id = $1 RETURNING storage_key;
 
@@ -57,3 +65,8 @@ SELECT status, COUNT(*)::bigint AS count
 FROM gratia.knowledge_documents
 WHERE knowledge_id = $1
 GROUP BY status;
+
+-- name: ListKnowledgeDocumentsWithSourceURI :many
+SELECT * FROM gratia.knowledge_documents
+WHERE knowledge_id = $1
+  AND source_uri IS NOT NULL AND source_uri <> '';

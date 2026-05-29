@@ -1,6 +1,10 @@
 package llmgateway
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/pgvector/pgvector-go"
+)
 
 func TestNormalizeBifrostEmbeddingModel(t *testing.T) {
 	tests := []struct {
@@ -15,6 +19,24 @@ func TestNormalizeBifrostEmbeddingModel(t *testing.T) {
 		if got := NormalizeBifrostEmbeddingModel(tc.in); got != tc.want {
 			t.Fatalf("NormalizeBifrostEmbeddingModel(%q) = %q, want %q", tc.in, got, tc.want)
 		}
+	}
+}
+
+func TestValidateEmbeddingBatch_rejectsEmptyVectors(t *testing.T) {
+	err := validateEmbeddingBatch([]pgvector.Vector{
+		pgvector.NewVector([]float32{1, 2}),
+		{},
+	}, "openai/text-embedding-3-small")
+	if err == nil {
+		t.Fatal("expected error for empty vector slot")
+	}
+}
+
+func TestValidateEmbeddingBatch_ok(t *testing.T) {
+	if err := validateEmbeddingBatch([]pgvector.Vector{
+		pgvector.NewVector([]float32{1}),
+	}, "m"); err != nil {
+		t.Fatal(err)
 	}
 }
 

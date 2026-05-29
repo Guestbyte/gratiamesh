@@ -23,6 +23,17 @@ func (q *Queries) CountAgentsUsingLLM(ctx context.Context, llmID uuid.NullUUID) 
 	return count, err
 }
 
+const countKnowledgeUsingLLM = `-- name: CountKnowledgeUsingLLM :one
+SELECT COUNT(*) FROM gratia.knowledge WHERE embedding_llm_id = $1
+`
+
+func (q *Queries) CountKnowledgeUsingLLM(ctx context.Context, embeddingLlmID uuid.NullUUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countKnowledgeUsingLLM, embeddingLlmID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countLLMs = `-- name: CountLLMs :one
 SELECT COUNT(*)::bigint FROM gratia.llms
 `
@@ -291,6 +302,35 @@ func (q *Queries) ListBifrostSyncStates(ctx context.Context) ([]GratiaBifrostSyn
 			&i.SyncStatus,
 			&i.ErrorMessage,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listKnowledgeForLLM = `-- name: ListKnowledgeForLLM :many
+SELECT id, name FROM gratia.knowledge WHERE embedding_llm_id = $1
+`
+
+type ListKnowledgeForLLMRow struct {
+	ID   uuid.UUID `db:"id" json:"id"`
+	Name string    `db:"name" json:"name"`
+}
+
+func (q *Queries) ListKnowledgeForLLM(ctx context.Context, embeddingLlmID uuid.NullUUID) ([]ListKnowledgeForLLMRow, error) {
+	rows, err := q.db.Query(ctx, listKnowledgeForLLM, embeddingLlmID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListKnowledgeForLLMRow{}
+	for rows.Next() {
+		var i ListKnowledgeForLLMRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

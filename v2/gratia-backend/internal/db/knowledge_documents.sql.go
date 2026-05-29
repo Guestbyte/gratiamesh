@@ -219,6 +219,65 @@ func (q *Queries) ListKnowledgeDocuments(ctx context.Context, knowledgeID uuid.U
 	return items, nil
 }
 
+const listKnowledgeDocumentsWithSourceURI = `-- name: ListKnowledgeDocumentsWithSourceURI :many
+SELECT id, knowledge_id, file_name, content_type, file_size, storage_key, extracted_text, status, source_uri, error_count, last_error, created_at, updated_at FROM gratia.knowledge_documents
+WHERE knowledge_id = $1
+  AND source_uri IS NOT NULL AND source_uri <> ''
+`
+
+func (q *Queries) ListKnowledgeDocumentsWithSourceURI(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaKnowledgeDocument, error) {
+	rows, err := q.db.Query(ctx, listKnowledgeDocumentsWithSourceURI, knowledgeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaKnowledgeDocument{}
+	for rows.Next() {
+		var i GratiaKnowledgeDocument
+		if err := rows.Scan(
+			&i.ID,
+			&i.KnowledgeID,
+			&i.FileName,
+			&i.ContentType,
+			&i.FileSize,
+			&i.StorageKey,
+			&i.ExtractedText,
+			&i.Status,
+			&i.SourceURI,
+			&i.ErrorCount,
+			&i.LastError,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const resetKnowledgeDocumentForIngest = `-- name: ResetKnowledgeDocumentForIngest :exec
+UPDATE gratia.knowledge_documents
+SET status = 'pending',
+    last_error = NULL,
+    extracted_text = CASE WHEN $1::boolean THEN NULL ELSE extracted_text END,
+    updated_at = now()
+WHERE id = $2
+`
+
+type ResetKnowledgeDocumentForIngestParams struct {
+	ClearExtracted bool      `db:"clear_extracted" json:"clearExtracted"`
+	ID             uuid.UUID `db:"id" json:"id"`
+}
+
+func (q *Queries) ResetKnowledgeDocumentForIngest(ctx context.Context, arg ResetKnowledgeDocumentForIngestParams) error {
+	_, err := q.db.Exec(ctx, resetKnowledgeDocumentForIngest, arg.ClearExtracted, arg.ID)
+	return err
+}
+
 const updateKnowledgeDocument = `-- name: UpdateKnowledgeDocument :one
 UPDATE gratia.knowledge_documents
 SET file_name = $2,

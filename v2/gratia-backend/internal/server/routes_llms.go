@@ -42,6 +42,7 @@ func (s *Server) registerLLMRoutes(deps routeDeps) {
 	})
 
 	s.registerRoute(http.MethodGet, "/api/v1/llm/{id}/usage", deps.withAuth(http.HandlerFunc(handlers.LLMUsage)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/llm/{id}/references", deps.withAuth(http.HandlerFunc(handlers.LLMReferences)), nil)
 
 	s.registerRoute(http.MethodPost, "/api/v1/llm", deps.withAuth(http.HandlerFunc(handlers.CreateLLM)), &docs.Route{
 		Summary:     "Crear LLM",

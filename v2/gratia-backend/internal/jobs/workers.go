@@ -22,10 +22,13 @@ import (
 // Job kinds recognised by the runner. New worker types must add a new
 // constant here AND a case in runner.go's processOne switch.
 const (
-	KindIngestKnowledge   = "IngestKnowledgeJob"
-	KindAgentRun          = "AgentRunJob"
-	KindReconcileBifrost  = "ReconcileBifrostJob"
-	KindReindexEmbeddings = "ReindexEmbeddingsJob"
+	KindIngestKnowledge         = "IngestKnowledgeJob"
+	KindIngestKnowledgeDocument = "IngestKnowledgeDocumentJob"
+	KindSyncKnowledgeS3         = "SyncKnowledgeS3Job"
+	KindSyncKnowledgeDrive      = "SyncKnowledgeDriveJob"
+	KindAgentRun                = "AgentRunJob"
+	KindReconcileBifrost        = "ReconcileBifrostJob"
+	KindReindexEmbeddings       = "ReindexEmbeddingsJob"
 )
 
 // ErrPermanent marks an error as non-retryable. Wrap with %w so callers can

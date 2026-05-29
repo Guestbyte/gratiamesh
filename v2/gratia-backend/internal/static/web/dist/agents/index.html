@@ -20,7 +20,7 @@
     apiDocs: 'API Docs', management: 'Management', configuration: 'Configuration',
     system: 'System', version: 'Version', health: 'Health', healthy: 'Healthy',
     degraded: 'Degraded', unavailable: 'Unavailable', checking: 'Checking...',
-    enabled: 'Enabled', disabled: 'Disabled',
+    enabled: 'Enabled', disabled: 'Disabled', toggleTheme: 'Toggle theme',
   },
   login: {
     title: 'GratiaMesh', subtitle: 'Sign in to continue',
@@ -116,10 +116,45 @@ window.t = function (key, fallback) {
   }
   return val !== undefined ? val : (fallback !== undefined ? fallback : key);
 };
-</script><link rel="stylesheet" href="/_astro/login.JOepsdhV.css">
+</script><script>/**
+ * Client-side list search/filter helpers for admin tables (inline scripts).
+ */
+window.GMListFilters = {
+  wire({ searchId, filterIds = [], onFilter }) {
+    const run = typeof onFilter === 'function' ? onFilter : () => {};
+    if (searchId) {
+      const search = document.getElementById(searchId);
+      if (search) search.addEventListener('input', run);
+    }
+    filterIds.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('change', run);
+    });
+  },
+
+  readSearch(searchId) {
+    const el = searchId && document.getElementById(searchId);
+    return el && el.value ? el.value.trim().toLowerCase() : '';
+  },
+
+  readSelect(selectId) {
+    const el = selectId && document.getElementById(selectId);
+    return el ? el.value : '';
+  },
+
+  matchesFields(item, query, fields) {
+    if (!query) return true;
+    return fields.some((key) =>
+      String(item[key] ?? '')
+        .toLowerCase()
+        .includes(query)
+    );
+  },
+};
+</script><link rel="stylesheet" href="/_astro/login.Bko9LbLf.css">
 <style>.gm-modal[data-astro-cid-hrybwmjy]{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;pointer-events:none;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:none;background:transparent;overflow:hidden}.gm-modal[data-astro-cid-hrybwmjy]::backdrop{background:#0000008c;backdrop-filter:blur(2px);animation:gm-modal-fadein .18s ease}.gm-modal[data-astro-cid-hrybwmjy][open]{display:flex;pointer-events:auto}.gm-modal[data-astro-cid-hrybwmjy]:not([open]){display:none!important;pointer-events:none!important}.gm-modal__panel[data-astro-cid-hrybwmjy]{position:relative;z-index:1;width:min(92vw,var(--gm-modal-maxw));max-height:86vh;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-xl);box-shadow:0 24px 48px #00000059,0 0 0 1px color-mix(in srgb,var(--border) 80%,transparent);animation:gm-modal-slideup .18s ease;overflow:hidden}.gm-modal__header[data-astro-cid-hrybwmjy]{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 1.25rem;border-bottom:1px solid var(--border);flex-shrink:0;background:color-mix(in srgb,var(--bg) 35%,var(--surface))}.gm-modal__title[data-astro-cid-hrybwmjy]{margin:0;font-size:1.0625rem;font-weight:700;color:var(--text);letter-spacing:-.02em}.gm-modal__close[data-astro-cid-hrybwmjy]{display:flex;align-items:center;justify-content:center;width:2rem;height:2rem;padding:0;border:none;border-radius:var(--radius-md);background:transparent;color:var(--text-muted);cursor:pointer;transition:background .15s,color .15s}.gm-modal__close[data-astro-cid-hrybwmjy]:hover{background:var(--bg);color:var(--text)}.gm-modal__body[data-astro-cid-hrybwmjy]{padding:1.25rem;overflow-y:auto;flex:1 1 auto}@keyframes gm-modal-fadein{0%{opacity:0}to{opacity:1}}@keyframes gm-modal-slideup{0%{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 </style>
-<link rel="stylesheet" href="/_astro/dlq.BFlvFMAL.css">
+<link rel="stylesheet" href="/_astro/dlq.Cy9aeuNk.css">
 <style>.spinner-wrap[data-astro-cid-gc7qpd7x]{display:flex;align-items:center;justify-content:center;gap:.5rem;color:var(--text-muted)}.spinner-wrap--inline[data-astro-cid-gc7qpd7x]{display:inline-flex;vertical-align:middle}.spinner[data-astro-cid-gc7qpd7x]{display:inline-block;border-style:solid;border-color:color-mix(in srgb,var(--text-muted) 25%,transparent);border-top-color:var(--accent);border-radius:50%;animation:gm-spin .7s linear infinite;flex-shrink:0}.spinner-label[data-astro-cid-gc7qpd7x]{font-size:.8125rem;font-weight:500}@keyframes gm-spin{to{transform:rotate(360deg)}}
 </style></head> <body class="layout-body"> <a href="#main-content" class="gm-skip-link">Skip to content</a> <script>
         fetch('/api/v1/auth/me', { credentials: 'include' })
@@ -129,11 +164,11 @@ window.t = function (key, fallback) {
           .catch(() => {
             window.location.href = '/login';
           });
-      </script> <div class="gm-app"> <aside class="gm-sidebar" id="sidebar" data-testid="app-sidebar"> <div class="gm-sidebar__brand"> <div class="gm-sidebar__brand-icon" aria-hidden="true">G</div> <span class="gm-sidebar__brand-text">GratiaMesh</span> </div> <nav class="gm-sidebar__nav" aria-label="Main"> <div class="gm-sidebar__section"> <a href="/" class="gm-sidebar__link" data-testid="nav-dashboard"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"></path></svg> <span data-i18n="common.dashboard">Dashboard</span> </a><a href="/chat" class="gm-sidebar__link" data-testid="nav-chat"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg> <span data-i18n="common.chat">Chat</span> </a> </div> <div class="gm-sidebar__section"> <div class="gm-sidebar__divider" data-i18n="common.management">Management</div> <a href="/agents" class="gm-sidebar__link gm-sidebar__link--active" aria-current="page" data-testid="nav-agents"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 8V4H8M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 8h4M8 8H4M9 16v2M15 16v2M8 20h8"></path></svg> <span data-i18n="common.agents">Agents</span> </a><a href="/knowledge" class="gm-sidebar__link" data-testid="nav-knowledge"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg> <span data-i18n="common.knowledge">Knowledge</span> </a><a href="/datasources" class="gm-sidebar__link" data-testid="nav-datasources"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 2v20M4.93 4.93a10 10 0 0 0 0 14.14M19.07 4.93a10 10 0 0 1 0 14.14M2 12h4M18 12h4"></path></svg> <span data-i18n="common.datasources">Datasources</span> </a> </div> <div class="gm-sidebar__section"> <div class="gm-sidebar__divider" data-i18n="common.configuration">Configuration</div> <a href="/llms" class="gm-sidebar__link" data-testid="nav-llms"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg> <span data-i18n="common.llms">LLM Providers</span>  </a><a href="/users" class="gm-sidebar__link" data-testid="nav-users"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg> <span data-i18n="common.users">Users</span>  </a><a href="/settings" class="gm-sidebar__link" data-testid="nav-settings"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg> <span data-i18n="common.settings">Settings</span>  </a><a href="/admin/dlq" class="gm-sidebar__link" data-testid="nav-dlq" id="nav-dlq"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM12 8v4M12 16h.01"></path></svg> <span data-i18n="common.dlq">DLQ</span> <span class="gm-sidebar__badge" id="dlq-badge" style="display:none" data-testid="dlq-badge">0</span> </a> </div> <div class="gm-sidebar__section"> <div class="gm-sidebar__divider" data-i18n="common.system">System</div> <a href="/metrics" class="gm-sidebar__link" data-testid="nav-metrics"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M3 3v18h18M7 16V9M12 16V5M17 16v-3"></path></svg> <span data-i18n="common.metrics">Metrics</span> </a><a href="/docs" class="gm-sidebar__link" data-testid="nav-docs"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M10 13l-2 2 2 2M14 17l2-2-2-2"></path></svg> <span data-i18n="common.apiDocs">API Docs</span> </a> </div> </nav> </aside> <div class="gm-overlay" id="overlay" onclick="toggleSidebar()"></div> <div class="gm-main"> <header class="gm-header"> <div class="flex items-center gap-3"> <button type="button" class="gm-header__menu-btn" onclick="toggleSidebar()" aria-label="Menu" data-testid="mobile-menu-toggle"> <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg> </button> <span class="gm-header__title">Agents</span> </div> <div class="flex items-center gap-3"> <button type="button" class="gm-header__theme-btn" onclick="toggleTheme()" id="theme-btn" title="Toggle theme" aria-label="Toggle theme" data-testid="theme-toggle"> <span id="theme-icon-moon"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></span> <span id="theme-icon-sun" style="display:none"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 3v2M12 19v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M3 12h2M19 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"></path></svg></span> </button> <div class="gm-user-menu" id="user-menu"> <button type="button" class="gm-user-menu__trigger" id="user-menu-trigger" aria-expanded="false" aria-haspopup="menu" aria-controls="user-menu-dropdown" data-testid="user-menu-trigger"> <span class="gm-header__user-avatar" id="user-avatar" aria-hidden="true">?</span> <span class="gm-user-menu__name" id="user-name" data-testid="user-name">...</span> <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0 gm-user-menu__chevron" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg> </button> <div id="user-menu-dropdown" class="gm-user-menu__dropdown" role="menu" aria-labelledby="user-menu-trigger" hidden> <div class="gm-user-menu__header"> <span class="gm-header__user-avatar gm-user-menu__header-avatar" id="user-menu-avatar" aria-hidden="true">?</span> <div class="gm-user-menu__meta"> <p class="gm-user-menu__display-name" id="user-menu-name">User</p> <p class="gm-user-menu__email" id="user-menu-email">...</p> </div> </div> <div class="gm-user-menu__divider" role="separator"></div> <a href="/settings" class="gm-user-menu__item" role="menuitem" data-testid="user-menu-settings"> <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg> <span data-i18n="common.settings">Settings</span> </a> <button type="button" class="gm-user-menu__item gm-user-menu__item--danger" role="menuitem" onclick="logout()" data-testid="nav-logout"> <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path></svg> <span data-i18n="common.logout">Log out</span> </button> </div> </div> </div> </header> <main id="main-content" class="gm-content gm-page" tabindex="-1">   <header class="gm-page-header" data-testid="page-header"> <div class="gm-page-header__main"> <h1 class="gm-page-title">Agents</h1> <p class="gm-page-description">Configure AI agents and their LLM bindings.</p> </div> <div class="gm-page-header__actions"> <button type="button" class="btn btn-primary" data-testid="agents-new" slot="actions" onclick="openCreate()">
+      </script> <div class="gm-app"> <aside class="gm-sidebar" id="sidebar" data-testid="app-sidebar"> <div class="gm-sidebar__brand"> <img class="gm-sidebar__brand-icon gm-sidebar__brand-icon--img" data-gm-brand-avatar alt="" width="32" height="32" hidden> <div class="gm-sidebar__brand-icon" data-gm-brand-fallback aria-hidden="true">G</div> <span class="gm-sidebar__brand-text" data-gm-brand-name>GratiaMesh</span> </div> <nav class="gm-sidebar__nav" aria-label="Main"> <div class="gm-sidebar__section"> <a href="/" class="gm-sidebar__link" data-testid="nav-dashboard"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"></path></svg> <span data-i18n="common.dashboard">Dashboard</span> </a><a href="/chat" class="gm-sidebar__link" data-testid="nav-chat"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg> <span data-i18n="common.chat">Chat</span> </a> </div> <details class="gm-sidebar__section gm-sidebar__section--collapsible" data-section="management" open> <summary class="gm-sidebar__section-toggle"> <span class="gm-sidebar__divider" data-i18n="common.management">Management</span> <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0 gm-sidebar__section-chev" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg> </summary> <div class="gm-sidebar__section-body"> <a href="/agents" class="gm-sidebar__link gm-sidebar__link--active" aria-current="page" data-testid="nav-agents"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 8V4H8M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 8h4M8 8H4M9 16v2M15 16v2M8 20h8"></path></svg> <span data-i18n="common.agents">Agents</span> </a><a href="/knowledge" class="gm-sidebar__link" data-testid="nav-knowledge"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg> <span data-i18n="common.knowledge">Knowledge</span> </a><a href="/datasources" class="gm-sidebar__link" data-testid="nav-datasources"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 2v20M4.93 4.93a10 10 0 0 0 0 14.14M19.07 4.93a10 10 0 0 1 0 14.14M2 12h4M18 12h4"></path></svg> <span data-i18n="common.datasources">Datasources</span> </a><a href="/data-retrievers" class="gm-sidebar__link" data-testid="nav-data-retrievers">  <span data-i18n="common.dataRetrievers">Data Retrievers</span> </a><a href="/tools" class="gm-sidebar__link" data-testid="nav-tools">  <span data-i18n="common.tools">Tools</span> </a> </div> </details> <details class="gm-sidebar__section gm-sidebar__section--collapsible" data-section="configuration"> <summary class="gm-sidebar__section-toggle"> <span class="gm-sidebar__divider" data-i18n="common.configuration">Configuration</span> <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0 gm-sidebar__section-chev" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg> </summary> <div class="gm-sidebar__section-body"> <a href="/llms" class="gm-sidebar__link" data-testid="nav-llms"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg> <span data-i18n="common.llms">LLM Providers</span>  </a><a href="/users" class="gm-sidebar__link" data-testid="nav-users"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg> <span data-i18n="common.users">Users</span>  </a><a href="/settings" class="gm-sidebar__link" data-testid="nav-settings" target="_blank" rel="noopener noreferrer"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg> <span data-i18n="common.settings">Settings</span>  </a><a href="/admin/dlq" class="gm-sidebar__link" data-testid="nav-dlq" id="nav-dlq"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM12 8v4M12 16h.01"></path></svg> <span data-i18n="common.dlq">DLQ</span> <span class="gm-sidebar__badge" id="dlq-badge" style="display:none" data-testid="dlq-badge">0</span> </a> </div> </details> <details class="gm-sidebar__section gm-sidebar__section--collapsible" data-section="system"> <summary class="gm-sidebar__section-toggle"> <span class="gm-sidebar__divider" data-i18n="common.system">System</span> <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0 gm-sidebar__section-chev" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg> </summary> <div class="gm-sidebar__section-body"> <a href="/metrics" class="gm-sidebar__link" data-testid="nav-metrics" target="_blank" rel="noopener noreferrer"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M3 3v18h18M7 16V9M12 16V5M17 16v-3"></path></svg> <span data-i18n="common.metrics">Metrics</span> </a><a href="/docs/" class="gm-sidebar__link" data-testid="nav-docs" target="_blank" rel="noopener noreferrer"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M10 13l-2 2 2 2M14 17l2-2-2-2"></path></svg> <span data-i18n="common.apiDocs">API Docs</span> </a> </div> </details> </nav> <div class="gm-sidebar__footer"> <div class="gm-user-menu gm-user-menu--sidebar" id="user-menu"> <button type="button" class="gm-user-menu__trigger" id="user-menu-trigger" aria-expanded="false" aria-haspopup="menu" aria-controls="user-menu-dropdown" data-testid="user-menu-trigger"> <span class="gm-user-menu__avatar" id="user-avatar" aria-hidden="true">?</span> <span class="gm-user-menu__name" id="user-name" data-testid="user-name">...</span> <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0 gm-user-menu__chevron" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg> </button> <div id="user-menu-dropdown" class="gm-user-menu__dropdown" role="menu" aria-labelledby="user-menu-trigger" hidden> <div class="gm-user-menu__header"> <span class="gm-user-menu__avatar gm-user-menu__header-avatar" id="user-menu-avatar" aria-hidden="true">?</span> <div class="gm-user-menu__meta"> <p class="gm-user-menu__display-name" id="user-menu-name">User</p> <p class="gm-user-menu__email" id="user-menu-email">...</p> </div> </div> <div class="gm-user-menu__divider" role="separator"></div> <a href="/settings" class="gm-user-menu__item" role="menuitem" data-testid="user-menu-settings"> <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg> <span data-i18n="common.settings">Settings</span> </a> <button type="button" id="theme-toggle" class="gm-user-menu__item" role="menuitem" onclick="toggleTheme()" data-testid="theme-toggle"> <span id="theme-icon-moon" class="gm-user-menu__item-icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></span> <span id="theme-icon-sun" class="gm-user-menu__item-icon" style="display:none"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 3v2M12 19v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M3 12h2M19 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"></path></svg></span> <span data-i18n="common.toggleTheme">Toggle theme</span> </button> <div class="gm-user-menu__divider" role="separator"></div> <button type="button" class="gm-user-menu__item gm-user-menu__item--danger" role="menuitem" onclick="logout()" data-testid="nav-logout"> <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path></svg> <span data-i18n="common.logout">Log out</span> </button> </div> </div> </div> </aside> <div class="gm-overlay" id="overlay" onclick="toggleSidebar()"></div> <button type="button" class="gm-mobile-menu-btn" onclick="toggleSidebar()" aria-label="Menu" data-testid="mobile-menu-toggle"> <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg> </button> <div class="gm-main"> <main id="main-content" class="gm-content gm-page" tabindex="-1">   <header class="gm-page-header" data-testid="page-header"> <div class="gm-page-header__main"> <h1 class="gm-page-title">Agents</h1> <p class="gm-page-description">Configure AI agents and their LLM bindings.</p> </div> <div class="gm-page-header__actions"> <button type="button" class="btn btn-primary" data-testid="agents-new" slot="actions" onclick="openCreate()">
 New Agent
-</button> </div> </header> <div class="card"> <div class="card-body p-0"> <div id="agents-loading" class="p-8 text-center"> <span class="spinner-wrap" role="status" aria-live="polite" data-astro-cid-gc7qpd7x> <span class="spinner" style="width:1.5rem;height:1.5rem;border-width:2.5px" aria-hidden="true" data-astro-cid-gc7qpd7x></span> <span class="spinner-label" data-astro-cid-gc7qpd7x>Loading agents...</span> </span>  </div> <table class="gm-table" id="agents-table" style="display:none;"> <thead> <tr> <th class="gm-table__th">Indicator</th> <th class="gm-table__th">Name</th> <th class="gm-table__th">Type</th> <th class="gm-table__th">LLM</th> <th class="gm-table__th">Status</th> <th class="gm-table__th" style="text-align:right">Actions</th> </tr> </thead> <tbody id="agents-list"></tbody> </table> <div id="agents-empty" class="hidden p-8 text-center text-[var(--text-muted)]">
+</button> </div> </header> <div class="gm-toolbar-filters" data-testid="agents-toolbar"> <input type="search" id="agents-search" placeholder="Search name or type…" class="input-field text-sm" autocomplete="off" aria-label="Search name or type…"> <select id="agents-type" class="input-field text-sm" aria-label="agents-type"> <option value="">All types</option> <option value="simple_chat">Chat</option><option value="rag">RAG</option><option value="external">External</option> </select><select id="agents-status" class="input-field text-sm" aria-label="agents-status"> <option value="">All statuses</option> <option value="enabled">Active</option><option value="disabled">Inactive</option> </select>  <select id="agents-llm" class="input-field text-sm" aria-label="agents-llm"> <option value="">All LLMs</option> </select> <select id="agents-knowledge" class="input-field text-sm" aria-label="agents-knowledge"> <option value="">All knowledge</option> <option value="has">Has knowledge</option> <option value="none">No knowledge</option> </select>  </div> <div class="card"> <div class="card-body p-0"> <div id="agents-loading" class="p-5 text-center"> <span class="spinner-wrap" role="status" aria-live="polite" data-astro-cid-gc7qpd7x> <span class="spinner" style="width:1.5rem;height:1.5rem;border-width:2.5px" aria-hidden="true" data-astro-cid-gc7qpd7x></span> <span class="spinner-label" data-astro-cid-gc7qpd7x>Loading agents...</span> </span>  </div> <div class="gm-table-wrap"> <table class="gm-table" id="agents-table" style="display:none;"> <thead> <tr> <th class="gm-table__th">Name</th> <th class="gm-table__th">Description</th> <th class="gm-table__th">Type</th> <th class="gm-table__th">LLM</th> <th class="gm-table__th">Temp.</th> <th class="gm-table__th">Status</th> <th class="gm-table__th text-right">Actions</th> </tr> </thead> <tbody id="agents-list"></tbody> </table> </div> <div id="agents-empty" class="hidden p-5 text-center text-[var(--text-muted)]">
 No agents configured. Create the first one with the "New Agent" button.
-</div> </div> </div> <dialog class="gm-modal" id="createAgentModal" data-close-overlay="true" style="--gm-modal-maxw:48rem" data-astro-cid-hrybwmjy> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>Create Agent</h3> <button type="button" class="gm-modal__close" aria-label="Close" data-modal-close data-astro-cid-hrybwmjy> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-hrybwmjy><line x1="18" y1="6" x2="6" y2="18" data-astro-cid-hrybwmjy></line><line x1="6" y1="6" x2="18" y2="18" data-astro-cid-hrybwmjy></line></svg> </button> </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <form id="createForm" class="space-y-4"> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Identifier</label> <input type="text" id="indicator" placeholder="Unique identifier" required class="input-field w-full"> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Display Name</label> <input type="text" id="name" placeholder="Display name" required class="input-field w-full"> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Type</label> <select id="agent_type" class="input-field w-full"> <option value="simple_chat">Chat</option> <option value="rag">RAG (with knowledge)</option> <option value="external">External (API)</option> </select> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">LLM</label> <select id="llm_id" class="input-field w-full"> <option value="">No LLM assigned</option> </select> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">System Prompt</label> <textarea id="system_prompt" placeholder="System prompt" rows="3" class="input-field w-full"></textarea> </div> <div class="flex gap-2 justify-end pt-2"> <button type="button" onclick="GMModals['createAgentModal'].close()" class="btn-ghost">Cancel</button> <button type="submit" class="btn-primary">Create</button> </div> </form>  </div> </div> </dialog>  <script>(function(){const modalId = "createAgentModal";
+</div> </div> </div> <dialog class="gm-modal" id="createAgentModal" data-close-overlay="true" style="--gm-modal-maxw:48rem" data-astro-cid-hrybwmjy> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>Create Agent</h3> <button type="button" class="gm-modal__close" aria-label="Close" data-modal-close data-astro-cid-hrybwmjy> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-hrybwmjy><line x1="18" y1="6" x2="6" y2="18" data-astro-cid-hrybwmjy></line><line x1="6" y1="6" x2="18" y2="18" data-astro-cid-hrybwmjy></line></svg> </button> </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <form id="createForm" class="space-y-4"> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Identifier</label> <input type="text" id="indicator" placeholder="Unique identifier" required class="input-field w-full"> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Display Name</label> <input type="text" id="name" placeholder="Display name" required class="input-field w-full"> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Type</label> <select id="agent_type" class="input-field w-full"> <option value="simple_chat">Chat</option> <option value="rag">RAG (with knowledge)</option> <option value="external">External (API)</option> </select> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">LLM</label> <select id="llm_id" class="input-field w-full"> <option value="">No LLM assigned</option> </select> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Description</label> <textarea id="description" placeholder="Short summary for the UI (not sent to the model)" rows="2" class="input-field w-full"></textarea> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">System prompt</label> <textarea id="system_prompt" placeholder="Instructions for the model" rows="4" class="input-field w-full"></textarea> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Temperature</label> <input type="number" id="temperature" step="0.05" min="0" max="2" placeholder="Use LLM default" class="input-field w-full"> <p class="text-xs text-[var(--text-muted)] mt-1">Overrides the linked LLM temperature when set (0 = deterministic, 2 = creative).</p> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Knowledge collections</label> <div id="create-knowledge-ids" class="max-h-32 overflow-y-auto border border-[var(--border)] rounded p-2 text-sm space-y-1"></div> <p class="text-xs text-[var(--text-muted)] mt-1">RAG agents search these collections when answering in chat.</p> </div> <div class="flex gap-2 justify-end pt-2"> <button type="button" onclick="GMModals['createAgentModal'].close()" class="btn-ghost">Cancel</button> <button type="submit" class="btn-primary">Create</button> </div> </form>  </div> </div> </dialog>  <script>(function(){const modalId = "createAgentModal";
 
   (function initModal() {
     const dialog = document.getElementById(modalId);
@@ -161,9 +196,9 @@ No agents configured. Create the first one with the "New Agent" button.
     if (!window.GMModals) window.GMModals = {};
     window.GMModals[modalId] = { open: gmOpen, close: gmClose, el: dialog };
   })();
-})();</script> <dialog class="gm-modal" id="editAgentModal" data-close-overlay="true" style="--gm-modal-maxw:48rem" data-astro-cid-hrybwmjy> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>Edit Agent</h3> <button type="button" class="gm-modal__close" aria-label="Close" data-modal-close data-astro-cid-hrybwmjy> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-hrybwmjy><line x1="18" y1="6" x2="6" y2="18" data-astro-cid-hrybwmjy></line><line x1="6" y1="6" x2="18" y2="18" data-astro-cid-hrybwmjy></line></svg> </button> </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <form id="editForm" class="space-y-4"> <input type="hidden" id="edit_id"> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Display Name</label> <input type="text" id="edit_name" placeholder="Display name" required class="input-field w-full"> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Type</label> <select id="edit_agent_type" class="input-field w-full"> <option value="simple_chat">Chat</option> <option value="rag">RAG (with knowledge)</option> <option value="external">External (API)</option> </select> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">LLM</label> <select id="edit_llm_id" class="input-field w-full"> <option value="">No LLM assigned</option> </select> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">System Prompt</label> <textarea id="edit_system_prompt" placeholder="System prompt" rows="3" class="input-field w-full"></textarea> </div> <label class="flex items-center gap-2 text-sm"> <input type="checkbox" id="edit_enabled">
+})();</script> <dialog class="gm-modal" id="editAgentModal" data-close-overlay="true" style="--gm-modal-maxw:48rem" data-astro-cid-hrybwmjy> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>Edit Agent</h3> <button type="button" class="gm-modal__close" aria-label="Close" data-modal-close data-astro-cid-hrybwmjy> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-hrybwmjy><line x1="18" y1="6" x2="6" y2="18" data-astro-cid-hrybwmjy></line><line x1="6" y1="6" x2="18" y2="18" data-astro-cid-hrybwmjy></line></svg> </button> </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <form id="editForm" class="space-y-4"> <input type="hidden" id="edit_id"> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Display Name</label> <input type="text" id="edit_name" placeholder="Display name" required class="input-field w-full"> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Type</label> <select id="edit_agent_type" class="input-field w-full"> <option value="simple_chat">Chat</option> <option value="rag">RAG (with knowledge)</option> <option value="external">External (API)</option> </select> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">LLM</label> <select id="edit_llm_id" class="input-field w-full"> <option value="">No LLM assigned</option> </select> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Description</label> <textarea id="edit_description" placeholder="Short summary for the UI" rows="2" class="input-field w-full"></textarea> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">System prompt</label> <textarea id="edit_system_prompt" placeholder="Instructions for the model" rows="4" class="input-field w-full"></textarea> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Temperature</label> <input type="number" id="edit_temperature" step="0.05" min="0" max="2" placeholder="Use LLM default" class="input-field w-full"> <p class="text-xs text-[var(--text-muted)] mt-1">Leave empty to use the LLM default.</p> </div> <label class="flex items-center gap-2 text-sm"> <input type="checkbox" id="edit_enabled">
 Active
-</label> <div class="flex gap-2 justify-end pt-2"> <button type="button" onclick="GMModals['editAgentModal'].close()" class="btn-ghost">Cancel</button> <button type="submit" class="btn-primary">Save</button> </div> </form>  </div> </div> </dialog>  <script>(function(){const modalId = "editAgentModal";
+</label> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Knowledge collections</label> <div id="edit-knowledge-ids" class="max-h-32 overflow-y-auto border border-[var(--border)] rounded p-2 text-sm space-y-1"></div> </div> <div class="flex gap-2 justify-end pt-2"> <button type="button" onclick="GMModals['editAgentModal'].close()" class="btn-ghost">Cancel</button> <button type="submit" class="btn-primary">Save</button> </div> </form>  </div> </div> </dialog>  <script>(function(){const modalId = "editAgentModal";
 
   (function initModal() {
     const dialog = document.getElementById(modalId);
@@ -221,7 +256,40 @@ Active
   })();
 })();</script> <script>
     let llmsCache = [];
+    let knowledgeCache = [];
     let pendingDeleteId = null;
+
+    async function loadKnowledgeList() {
+      try {
+        const res = await fetch('/api/v1/knowledge', { credentials: 'include' });
+        knowledgeCache = res.ok ? await res.json() : [];
+      } catch (_e) {
+        knowledgeCache = [];
+      }
+    }
+
+    function renderKnowledgeCheckboxes(containerId, selectedIds) {
+      const box = document.getElementById(containerId);
+      if (!box) return;
+      const sel = new Set((selectedIds || []).map(String));
+      if (!knowledgeCache.length) {
+        box.innerHTML = '<p class="text-[var(--text-muted)] text-xs">No knowledge collections. Create one under Knowledge.</p>';
+        return;
+      }
+      box.innerHTML = knowledgeCache
+        .map((k) => {
+          const checked = sel.has(String(k.id)) ? 'checked' : '';
+          const st = k.status === 'ready' ? '' : ' (not ready)';
+          return `<label class="flex items-center gap-2"><input type="checkbox" value="${k.id}" ${checked} /> ${escapeHtml(k.name)}${st}</label>`;
+        })
+        .join('');
+    }
+
+    function readKnowledgeIds(containerId) {
+      const box = document.getElementById(containerId);
+      if (!box) return [];
+      return [...box.querySelectorAll('input[type=checkbox]:checked')].map((el) => el.value);
+    }
 
     async function loadLLMs() {
       try {
@@ -249,11 +317,66 @@ Active
       return llm ? `${llm.name}` : '\u2014';
     }
 
-    async function loadAgents() {
-      try {
-        const res = await fetch('/api/v1/agents', { credentials: 'include' });
-        if (!res.ok) return;
-        const agents = await res.json();
+    function agentTextField(v) {
+      if (v == null) return '';
+      if (typeof v === 'string') return v;
+      if (v.String != null) return v.Valid === false ? '' : String(v.String);
+      return '';
+    }
+
+    function agentTemperatureValue(v) {
+      if (v == null) return null;
+      if (typeof v === 'number') return v;
+      if (v.Valid) return v.Float64;
+      return null;
+    }
+
+    function agentTemperatureLabel(v) {
+      const t = agentTemperatureValue(v);
+      return t == null ? 'LLM' : t.toFixed(2);
+    }
+
+    function parseAgentTemperatureInput(id) {
+      const raw = document.getElementById(id)?.value?.trim();
+      if (!raw) return null;
+      const n = parseFloat(raw);
+      if (Number.isNaN(n)) return null;
+      return Math.min(2, Math.max(0, n));
+    }
+
+    function truncate(s, n) {
+      if (!s) return '\u2014';
+      return s.length > n ? s.slice(0, n) + '\u2026' : s;
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    let agentsCache = [];
+
+    function filterAgents(list) {
+      const q = GMListFilters.readSearch('agents-search');
+      const type = GMListFilters.readSelect('agents-type');
+      const status = GMListFilters.readSelect('agents-status');
+      const llm = GMListFilters.readSelect('agents-llm');
+      const knowledge = GMListFilters.readSelect('agents-knowledge');
+      return list.filter((a) => {
+        if (type && a.agentType !== type) return false;
+        if (status === 'enabled' && !a.enabled) return false;
+        if (status === 'disabled' && a.enabled) return false;
+        if (llm && a.llmId !== llm) return false;
+        const hasKnowledge = (a.knowledgeIds || a.knowledge_ids || []).length > 0;
+        if (knowledge === 'has' && !hasKnowledge) return false;
+        if (knowledge === 'none' && hasKnowledge) return false;
+        return GMListFilters.matchesFields(a, q, ['name', 'agentType', 'descriptionText']);
+      });
+    }
+
+    function renderAgents(agents) {
         document.getElementById('agents-loading').style.display = 'none';
         const tbody = document.getElementById('agents-list');
         const empty = document.getElementById('agents-empty');
@@ -267,22 +390,41 @@ Active
         document.getElementById('agents-table').style.display = 'table';
         tbody.innerHTML = agents.map(a => `
           <tr class="gm-table__tr">
-            <td class="gm-table__td font-mono text-xs text-[var(--text-muted)]">${a.indicator}</td>
             <td class="gm-table__td font-medium">${a.name}</td>
+            <td class="gm-table__td text-sm text-[var(--text-muted)]" title="${escapeHtml(a.descriptionText || '')}">${escapeHtml(truncate(a.descriptionText, 48))}</td>
             <td class="gm-table__td"><span class="badge badge-info">${a.agentType}</span></td>
             <td class="gm-table__td">${a.llmId ? llmName(a.llmId) : '\u2014'}</td>
+            <td class="gm-table__td tabular-nums text-sm">${agentTemperatureLabel(a.temperature)}</td>
             <td class="gm-table__td">
               <span class="badge ${a.enabled ? 'badge-success' : 'badge-error'}">${a.enabled ? 'Active' : 'Inactive'}</span>
             </td>
-            <td class="gm-table__td" style="text-align:right">
+            <td class="gm-table__td text-right">
               <a href="/chat?agent=${a.id}" class="btn-sm btn-primary" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x25B6; Run</a>
               <button onclick="openEdit('${a.id}')" class="btn-sm btn-ghost ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x270E;</button>
               <button onclick="promptDelete('${a.id}')" class="btn-sm btn-danger ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F5D1;</button>
             </td>
           </tr>
         `).join('');
+    }
+
+    async function loadAgents() {
+      try {
+        const res = await fetch('/api/v1/agents', { credentials: 'include' });
+        if (!res.ok) return;
+        const raw = await res.json();
+        agentsCache = (Array.isArray(raw) ? raw : []).map((a) => ({
+          ...a,
+          descriptionText: agentTextField(a.description),
+        }));
+        renderAgents(filterAgents(agentsCache));
       } catch (e) {}
     }
+
+    GMListFilters.wire({
+      searchId: 'agents-search',
+      filterIds: ['agents-type', 'agents-status', 'agents-llm', 'agents-knowledge'],
+      onFilter: () => renderAgents(filterAgents(agentsCache)),
+    });
 
     function promptDelete(id) {
       pendingDeleteId = id;
@@ -306,6 +448,7 @@ Active
 
     async function openEdit(id) {
       await loadLLMs();
+      await loadKnowledgeList();
       try {
         const res = await fetch('/api/v1/agents/' + id, { credentials: 'include' });
         if (!res.ok) return;
@@ -314,15 +457,22 @@ Active
         document.getElementById('edit_name').value = a.name;
         document.getElementById('edit_agent_type').value = a.agentType;
         fillLLMSelect('edit_llm_id', a.llmId);
-        document.getElementById('edit_system_prompt').value = a.systemPrompt || '';
+        document.getElementById('edit_description').value = agentTextField(a.description);
+        document.getElementById('edit_system_prompt').value = agentTextField(a.systemPrompt);
+        const t = agentTemperatureValue(a.temperature);
+        document.getElementById('edit_temperature').value = t == null ? '' : String(t);
         document.getElementById('edit_enabled').checked = a.enabled;
+        const kid = a.knowledgeIds || a.knowledge_ids || [];
+        renderKnowledgeCheckboxes('edit-knowledge-ids', kid);
         GMModals['editAgentModal'].open();
       } catch (e) {}
     }
 
     async function openCreate() {
       await loadLLMs();
+      await loadKnowledgeList();
       fillLLMSelect('llm_id', '');
+      renderKnowledgeCheckboxes('create-knowledge-ids', []);
       GMModals['createAgentModal'].open();
     }
 
@@ -333,11 +483,16 @@ Active
         indicator: document.getElementById('indicator').value.trim(),
         name: document.getElementById('name').value.trim(),
         agent_type: document.getElementById('agent_type').value,
+        description: document.getElementById('description').value.trim(),
         system_prompt: document.getElementById('system_prompt').value,
         enabled: true,
         chat_memory_limit: 20,
       };
+      const temp = parseAgentTemperatureInput('temperature');
+      if (temp !== null) body.temperature = temp;
       if (llmVal) body.llm_id = llmVal;
+      const kids = readKnowledgeIds('create-knowledge-ids');
+      if (kids.length) body.knowledge_ids = kids;
       try {
         const res = await fetch('/api/v1/agents', {
           method: 'POST',
@@ -365,11 +520,14 @@ Active
       const body = {
         name: document.getElementById('edit_name').value,
         agent_type: document.getElementById('edit_agent_type').value,
+        description: document.getElementById('edit_description').value.trim(),
         system_prompt: document.getElementById('edit_system_prompt').value,
         enabled: document.getElementById('edit_enabled').checked,
         chat_memory_limit: 20,
+        temperature: parseAgentTemperatureInput('edit_temperature'),
       };
       if (editLlm) body.llm_id = editLlm;
+      body.knowledge_ids = readKnowledgeIds('edit-knowledge-ids');
       try {
         const res = await fetch('/api/v1/agents/' + id, {
           method: 'PUT',
@@ -387,8 +545,172 @@ Active
       } catch (e) {}
     });
 
-    loadAgents();
-  </script>   </main> </div> </div> <script>function toggleTheme() {
+    function fillAgentLLMFilter() {
+      const sel = document.getElementById('agents-llm');
+      if (!sel) return;
+      sel.innerHTML = '<option value="">All LLMs</option>';
+      for (const llm of llmsCache) {
+        const opt = document.createElement('option');
+        opt.value = llm.id;
+        opt.textContent = llm.name;
+        sel.appendChild(opt);
+      }
+    }
+
+    async function initAgents() {
+      await loadLLMs();
+      fillAgentLLMFilter();
+      loadAgents();
+    }
+
+    initAgents();
+  </script>   </main> <footer class="gm-app-footer" id="app-footer" data-testid="app-footer" data-footer-minimal="false"> <div class="gm-app-footer__inner"> <div class="gm-app-footer__brand"> <span class="gm-app-footer__name" data-gm-brand-name>GratiaMesh</span> <span class="gm-app-footer__version" id="footer-version" title="Application version">—</span> </div> <nav class="gm-app-footer__links" aria-label="Footer"> <a href="/" class="gm-app-footer__link">Dashboard</a> <a href="/metrics" class="gm-app-footer__link">Metrics</a> <a href="/chat" class="gm-app-footer__link">Chat</a> <a href="/agents" class="gm-app-footer__link">Agents</a> <a href="/knowledge" class="gm-app-footer__link">Knowledge</a> <a href="/llms" class="gm-app-footer__link">LLMs</a> <a href="/settings" class="gm-app-footer__link">Settings</a> <a href="/docs/" class="gm-app-footer__link" target="_blank" rel="noopener noreferrer">API Docs</a> <a href="/openapi.json" class="gm-app-footer__link" target="_blank" rel="noopener noreferrer">OpenAPI</a> <a href="/admin/dlq" class="gm-app-footer__link">DLQ</a> </nav> <div class="gm-app-footer__status-wrap"> <details class="gm-app-footer__status" id="footer-status-details"> <summary class="gm-app-footer__status-summary" id="footer-status-summary"> <span class="gm-app-footer__status-dot" id="footer-health-dot" data-status="unknown" aria-hidden="true"></span> <span id="footer-status-label">System status</span> </summary> <div class="gm-app-footer__status-panel" id="footer-status-panel" role="region" aria-label="System status details"> <p class="gm-app-footer__status-heading">Health</p> <ul class="gm-app-footer__health-list" id="footer-health-list"> <li class="text-[var(--text-muted)] text-xs">Loading…</li> </ul> <p class="gm-app-footer__status-heading">Last 5 minutes</p> <dl class="gm-app-footer__metrics"> <div> <dt>Chat API requests</dt> <dd id="footer-req-5m">—</dd> </div> <div> <dt>Tokens consumed</dt> <dd id="footer-tokens-5m">—</dd> </div> <div> <dt>Active chat sessions</dt> <dd id="footer-sessions-5m">—</dd> </div> </dl> <p class="gm-app-footer__updated text-xs text-[var(--text-muted)]" id="footer-updated">—</p> </div> </details>  </div> </div> </footer> </div> </div> <script>/** Public branding for login, sidebar and document title (no auth). */
+(function applyGratiaBranding() {
+  function setBrandName(name) {
+    const label = name && String(name).trim() ? String(name).trim() : 'GratiaMesh';
+    document.querySelectorAll('[data-gm-brand-name]').forEach((el) => {
+      el.textContent = label;
+    });
+    const parts = document.title.split(' — ');
+    if (parts.length >= 2) {
+      document.title = parts[0] + ' — ' + label;
+    }
+  }
+
+  function setBrandAvatar(avatarUrl) {
+    const url = avatarUrl ? String(avatarUrl) + '?t=' + Date.now() : '';
+    document.querySelectorAll('[data-gm-brand-avatar]').forEach((img) => {
+      if (url) {
+        img.src = url;
+        img.hidden = false;
+      } else {
+        img.removeAttribute('src');
+        img.hidden = true;
+      }
+    });
+    document.querySelectorAll('[data-gm-brand-fallback]').forEach((el) => {
+      el.hidden = !!url;
+    });
+  }
+
+  window.gmApplyBranding = function gmApplyBranding(data) {
+    if (!data) return;
+    setBrandName(data.app_display_name);
+    setBrandAvatar(data.avatar_url);
+  };
+
+  fetch('/api/v1/branding', { credentials: 'omit', cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => window.gmApplyBranding(d))
+    .catch(() => {});
+})();
+</script> <script>/** Global app footer: version, health, 5m usage metrics. */
+(function initAppFooter() {
+  const root = document.getElementById('app-footer');
+  if (!root) return;
+
+  const minimal = root.getAttribute('data-footer-minimal') === 'true';
+  const versionEl = document.getElementById('footer-version');
+
+  function fmtNum(n) {
+    if (n == null || Number.isNaN(Number(n))) return '—';
+    return Number(n).toLocaleString();
+  }
+
+  function setVersion(v) {
+    if (versionEl && v) versionEl.textContent = 'v' + v;
+  }
+
+  function healthLabel(key) {
+    const labels = { postgres: 'PostgreSQL', bifrost: 'Bifrost gateway', app: 'Gratia API' };
+    return labels[key] || key;
+  }
+
+  function renderHealth(components, overall) {
+    const dot = document.getElementById('footer-health-dot');
+    const label = document.getElementById('footer-status-label');
+    const list = document.getElementById('footer-health-list');
+    if (!dot || !list) return;
+
+    const status = overall === 'ok' ? 'ok' : overall === 'degraded' ? 'warn' : 'error';
+    dot.setAttribute('data-status', status);
+    if (label) {
+      label.textContent = overall === 'ok' ? 'All systems operational' : 'System degraded';
+    }
+
+    const entries = Object.entries(components || {});
+    if (!entries.length) {
+      list.innerHTML = '<li class="text-xs text-[var(--text-muted)]">No data</li>';
+      return;
+    }
+    list.innerHTML = entries
+      .map(([key, comp]) => {
+        const ok = comp.status === 'ok';
+        const detail = comp.detail ? ' — ' + comp.detail : '';
+        const lat = comp.latency_ms != null ? ' (' + comp.latency_ms + ' ms)' : '';
+        return (
+          '<li class="gm-app-footer__health-item">' +
+          '<span class="gm-app-footer__health-dot" data-status="' +
+          (ok ? 'ok' : 'error') +
+          '" aria-hidden="true"></span>' +
+          '<span>' +
+          healthLabel(key) +
+          ': <strong>' +
+          (ok ? 'OK' : 'Error') +
+          '</strong>' +
+          lat +
+          detail +
+          '</span></li>'
+        );
+      })
+      .join('');
+  }
+
+  function renderMetrics(data) {
+    const req = document.getElementById('footer-req-5m');
+    const tok = document.getElementById('footer-tokens-5m');
+    const sess = document.getElementById('footer-sessions-5m');
+    const upd = document.getElementById('footer-updated');
+    if (req) req.textContent = fmtNum(data.chat_requests_5m);
+    if (tok) tok.textContent = fmtNum(data.chat_tokens_5m);
+    if (sess) sess.textContent = fmtNum(data.chat_sessions_active_5m);
+    if (upd && data.checked_at) {
+      upd.textContent = 'Updated ' + new Date(data.checked_at).toLocaleTimeString();
+    }
+  }
+
+  async function loadFullStatus() {
+    try {
+      const res = await fetch('/api/v1/footer/status', { credentials: 'include' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.version) setVersion(data.version);
+      renderHealth(data.health_components, data.health_status);
+      renderMetrics(data);
+    } catch (_e) {
+      const dot = document.getElementById('footer-health-dot');
+      if (dot) dot.setAttribute('data-status', 'error');
+    }
+  }
+
+  async function loadMinimal() {
+    try {
+      const vr = await fetch('/api/v1/version', { credentials: 'omit' });
+      if (vr.ok) {
+        const d = await vr.json();
+        setVersion(d.version);
+      }
+    } catch (_e) {}
+  }
+
+  if (minimal) {
+    loadMinimal();
+  } else {
+    loadFullStatus();
+    setInterval(loadFullStatus, 30000);
+  }
+})();
+</script> <script>function toggleTheme() {
   const html = document.documentElement;
   const current = html.getAttribute('data-theme') || 'dark';
   const next = current === 'dark' ? 'light' : 'dark';
@@ -523,12 +845,64 @@ function applyI18n() {
   });
 }
 
+function initSidebarSections() {
+  const sections = document.querySelectorAll('.gm-sidebar__section--collapsible[data-section]');
+  sections.forEach((el) => {
+    try {
+      localStorage.removeItem(`gratia-mesh-sidebar-${el.dataset.section}`);
+    } catch (_e) {
+      /* ignore */
+    }
+    const key = `gratia-mesh-sidebar-v2-${el.dataset.section}`;
+    const stored = localStorage.getItem(key);
+    if (stored === 'closed') el.removeAttribute('open');
+    else if (stored === 'open') el.setAttribute('open', '');
+    el.addEventListener('toggle', () => {
+      try {
+        localStorage.setItem(key, el.open ? 'open' : 'closed');
+      } catch (_e) {
+        /* ignore */
+      }
+    });
+  });
+}
+
+initSidebarSections();
 initUserMenu();
 loadUser();
 updateDLQBadge();
 setInterval(updateDLQBadge, 30000);
 applyI18n();
-</script> <div id="toast-stack" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full"></div> <style>
+</script> <!--
+  Toast stack lives in a non-modal <dialog> so it can enter the browser
+  top layer via dialog.show(). Without this, any modal <dialog> opened by
+  sofiaConfirm() renders above the toast stack regardless of z-index,
+  because the top layer always wins over the CSS stacking context.
+--><dialog id="toast-stack" class="flex flex-col gap-2 max-w-xs w-full" aria-label="Notifications"></dialog> <style>
+  #toast-stack {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    left: auto;
+    bottom: auto;
+    max-height: none;
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+    pointer-events: none;
+  }
+  #toast-stack[open] {
+    display: flex;
+  }
+  #toast-stack > .gm-toast {
+    pointer-events: auto;
+  }
+  #toast-stack::backdrop {
+    display: none;
+    background: transparent;
+  }
   .gm-toast {
     display: flex;
     align-items: flex-start;
@@ -597,9 +971,39 @@ applyI18n();
   const stack = document.getElementById('toast-stack');
   const MAX_TOASTS = 5;
 
-  window.sofiaToast = function({ message, type = 'info', duration = 4000 }) {
+  // promoteToTopLayer re-enters the top layer on every toast so the stack
+  // sits above any modal <dialog> that may have been opened after page load.
+  // close() + show() forces a fresh top-layer entry; calling show() on an
+  // already-open dialog is a no-op in the spec.
+  function promoteToTopLayer() {
     if (!stack) return;
-    // Remove oldest if max reached
+    try {
+      if (stack.open) stack.close();
+      stack.show();
+    } catch (_) { /* InvalidStateError if mid-transition; safe to ignore */ }
+  }
+
+  // Block ESC and outside clicks from closing the toast container.
+  if (stack) {
+    stack.addEventListener('cancel', (e) => e.preventDefault());
+    promoteToTopLayer();
+  }
+
+  window.sofiaToast = function(arg, typeArg, durationArg) {
+    let message, type, duration;
+    if (typeof arg === 'string') {
+      message = arg;
+      type = typeArg || 'info';
+      duration = durationArg == null ? 4000 : durationArg;
+    } else if (arg && typeof arg === 'object') {
+      message = arg.message;
+      type = arg.type || 'info';
+      duration = arg.duration == null ? 4000 : arg.duration;
+    } else {
+      return;
+    }
+    if (!stack || !message) return;
+    promoteToTopLayer();
     while (stack.children.length >= MAX_TOASTS) {
       stack.removeChild(stack.firstChild);
     }
@@ -641,13 +1045,17 @@ applyI18n();
   const cancelBtn = document.getElementById('app-confirm-cancel');
   let resolveFn = null;
 
-  window.sofiaConfirm = function({ message, title = 'Confirm', confirmText = 'Confirm', cancelText = 'Cancel', danger = false }) {
+  let dismissResult = false;
+
+  window.sofiaConfirm = function({ message, title = 'Confirm', confirmText = 'Confirm', cancelText = 'Cancel', danger = false, infoOnly = false }) {
     return new Promise((resolve) => {
       resolveFn = resolve;
+      dismissResult = !!infoOnly;
       titleEl.textContent = title;
       msgEl.textContent = message;
-      okBtn.textContent = confirmText;
+      okBtn.textContent = infoOnly ? (confirmText === 'Confirm' ? 'OK' : confirmText) : confirmText;
       cancelBtn.textContent = cancelText;
+      cancelBtn.hidden = !!infoOnly;
       okBtn.className = danger ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
       dialog.showModal();
     });
@@ -664,14 +1072,14 @@ applyI18n();
   });
 
   dialog.addEventListener('close', () => {
-    if (resolveFn) { resolveFn(false); resolveFn = null; }
+    if (resolveFn) { resolveFn(dismissResult); resolveFn = null; }
   });
 
   dialog.addEventListener('click', (e) => {
     const rect = dialog.getBoundingClientRect();
     if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
       dialog.close();
-      if (resolveFn) { resolveFn(false); resolveFn = null; }
+      if (resolveFn) { resolveFn(dismissResult); resolveFn = null; }
     }
   });
 })();

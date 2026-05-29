@@ -76,11 +76,22 @@ func BifrostProviderCleanupNames(provider string) []string {
 }
 
 // BifrostModelID is the model field Bifrost expects: provider/model_name.
+// If modelName already carries a leading provider segment that resolves to
+// the same canonical provider (e.g. "google/gemini-embedding-2-preview" or
+// "gemini/gemini-embedding-2-preview" with provider "google"), the prefix
+// is stripped to avoid emitting "gemini/google/<model>" — which Bifrost
+// forwards literally to the upstream API and produces a 404.
 func BifrostModelID(provider, modelName string) string {
 	p := BifrostProviderName(provider)
 	m := strings.TrimSpace(modelName)
 	if p == "" || m == "" {
 		return ""
+	}
+	if idx := strings.Index(m, "/"); idx > 0 {
+		head := m[:idx]
+		if BifrostProviderName(head) == p {
+			m = m[idx+1:]
+		}
 	}
 	return p + "/" + m
 }

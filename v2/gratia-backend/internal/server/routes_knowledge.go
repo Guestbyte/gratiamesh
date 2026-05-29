@@ -34,7 +34,10 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/documents/{docId}/file", deps.withAuth(http.HandlerFunc(handlers.DownloadKnowledgeDocument)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/documents/{docId}/preview", deps.withAuth(http.HandlerFunc(handlers.PreviewKnowledgeDocument)), nil)
 	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/{id}/documents/{docId}", deps.withAuth(http.HandlerFunc(handlers.DeleteKnowledgeDocument)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/documents/{docId}/retry", deps.withAuth(http.HandlerFunc(handlers.RetryKnowledgeDocument)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/index-runs", deps.withAuth(http.HandlerFunc(handlers.ListKnowledgeIndexRuns)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-s3", deps.withAuth(http.HandlerFunc(handlers.SyncKnowledgeS3)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-drive", deps.withAuth(http.HandlerFunc(handlers.SyncKnowledgeDrive)), nil)
 
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/reindex", deps.withAuth(http.HandlerFunc(handlers.ReindexKnowledge)), &docs.Route{
 		Summary:     "Reindexar knowledge",
@@ -62,6 +65,8 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/ingest-formats", deps.withAuth(http.HandlerFunc(handlers.KnowledgeIngestFormats)), nil)
+
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge", deps.withAuth(http.HandlerFunc(handlers.ListKnowledge)), &docs.Route{
 		Summary:     "Listar knowledge",
 		Description: "Devuelve la lista de documentos knowledge.",
@@ -73,6 +78,9 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/s3-probe", deps.withAuth(http.HandlerFunc(handlers.ProbeKnowledgeS3)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/drive-probe", deps.withAuth(http.HandlerFunc(handlers.ProbeKnowledgeDrive)), nil)
 
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge", deps.withAuth(http.HandlerFunc(handlers.CreateKnowledge)), &docs.Route{
 		Summary:     "Crear knowledge",

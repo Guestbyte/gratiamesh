@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"gratia/internal/db"
 
@@ -37,7 +38,8 @@ var ErrEmbeddingUnavailable = errors.New("embeddings unavailable")
 func IngestDocument(ctx context.Context, q *db.Queries, docID uuid.UUID) error {
 	doc, err := q.GetKnowledgeDocumentByID(ctx, docID)
 	if err != nil {
-		return err
+		// Document was removed (e.g. S3 tombstone) while a job was still queued.
+		return nil
 	}
 	k, err := q.GetKnowledgeByID(ctx, doc.KnowledgeID)
 	if err != nil {
@@ -45,7 +47,10 @@ func IngestDocument(ctx context.Context, q *db.Queries, docID uuid.UUID) error {
 	}
 
 	_ = q.UpdateKnowledgeDocumentStatus(ctx, db.UpdateKnowledgeDocumentStatusParams{ID: docID, Status: "extracting"})
-	_ = q.UpdateKnowledgeStatus(ctx, db.UpdateKnowledgeStatusParams{ID: k.ID, Status: "extracting"})
+	owner := pgText(k.IndexLockOwner)
+	if !(IsKnowledgeIndexActive(k) && (owner == IndexOwnerS3Sync || owner == IndexOwnerDriveSync)) {
+		_ = q.UpdateKnowledgeStatus(ctx, db.UpdateKnowledgeStatusParams{ID: k.ID, Status: "extracting"})
+	}
 
 	text := strings.TrimSpace(pgText(doc.ExtractedText))
 	if text == "" {
@@ -76,13 +81,43 @@ func IngestDocument(ctx context.Context, q *db.Queries, docID uuid.UUID) error {
 		return fmt.Errorf("no text extracted")
 	}
 
-	if err := ReindexKnowledge(ctx, q, k.ID); err != nil {
+	// During S3/Drive batch sync, defer collection reindex until finalize phase.
+	if isS3BatchIngest(ctx, q, k) || isDriveBatchIngest(ctx, q, k) {
+		_ = q.UpdateKnowledgeDocumentStatus(ctx, db.UpdateKnowledgeDocumentStatusParams{ID: docID, Status: "ready"})
+		_ = RefreshKnowledgeStatus(ctx, q, k.ID)
+		return nil
+	}
+
+	ok, err := BeginIndexRun(ctx, q, k.ID, IndexOwnerIngest, IndexTriggerIngest)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		RecordIndexRunSkipped(ctx, q, k.ID, IndexTriggerIngest, ErrIndexInProgress.Error())
+		return ErrIndexInProgress
+	}
+	start := time.Now()
+	if _, err := reindexKnowledgeUnlocked(ctx, q, k.ID); err != nil {
+		finish := IndexRunFinish{Status: IndexRunStatusFailed, Error: err.Error()}
 		if errors.Is(err, ErrEmbeddingUnavailable) {
+			finish.Status = IndexRunStatusCompleted
+			finish.Details = map[string]any{"embedding_warning": err.Error()}
+		}
+		_ = EndIndexRun(ctx, q, k.ID, IndexOwnerIngest, time.Since(start), finish)
+		if errors.Is(err, ErrEmbeddingUnavailable) {
+			_ = q.UpdateKnowledgeDocumentStatus(ctx, db.UpdateKnowledgeDocumentStatusParams{ID: docID, Status: "ready"})
+			_ = RefreshKnowledgeStatus(ctx, q, k.ID)
 			return err
 		}
 		markDocError(ctx, q, docID, k.ID, err.Error())
 		return err
 	}
+	_ = EndIndexRun(ctx, q, k.ID, IndexOwnerIngest, time.Since(start), IndexRunFinish{
+		Status:  IndexRunStatusCompleted,
+		Details: map[string]any{"document_id": docID.String()},
+	})
+	_ = q.UpdateKnowledgeDocumentStatus(ctx, db.UpdateKnowledgeDocumentStatusParams{ID: docID, Status: "ready"})
+	_ = RefreshKnowledgeStatus(ctx, q, k.ID)
 	return nil
 }
 

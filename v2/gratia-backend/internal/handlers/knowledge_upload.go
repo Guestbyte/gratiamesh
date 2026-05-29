@@ -147,7 +147,7 @@ func UploadKnowledge(w http.ResponseWriter, r *http.Request) {
 		"status":       k.Status,
 	}
 	if ingestErr != nil {
-		resp["embedding_warning"] = ingestErr.Error()
+		resp["embedding_warning"] = friendlyEmbeddingError(ingestErr)
 	}
 	_ = json.NewEncoder(w).Encode(resp)
 }
@@ -161,7 +161,12 @@ func ReindexKnowledge(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	queries := db.New(db.Pool)
-	if err := knowledgesvc.ReindexKnowledge(ctx, queries, id); err != nil {
+	res, err := knowledgesvc.ReindexKnowledge(ctx, queries, id)
+	if err != nil {
+		if errors.Is(err, knowledgesvc.ErrIndexInProgress) {
+			httpx.WriteError(w, http.StatusConflict, err.Error())
+			return
+		}
 		if writeKnowledgeEmbeddingError(w, err) {
 			return
 		}
@@ -170,8 +175,10 @@ func ReindexKnowledge(w http.ResponseWriter, r *http.Request) {
 	}
 	k, _ := queries.GetKnowledgeByID(ctx, id)
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(UploadKnowledgeResponse{
-		KnowledgeID: id,
-		Status:      k.Status,
+	_ = json.NewEncoder(w).Encode(knowledgesvc.ReindexResult{
+		Documents:      res.Documents,
+		Chunks:         res.Chunks,
+		Status:         k.Status,
+		EmbeddingError: res.EmbeddingError,
 	})
 }

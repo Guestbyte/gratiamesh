@@ -38,26 +38,42 @@ func (c *BifrostClient) deleteProviderKey(ctx context.Context, provider, keyID s
 	resp.Body.Close()
 }
 
+// cleanupOrphanKeyForProvider purges every key under the given (legacy)
+// provider that belongs to this LLM. Used when an LLM's provider was
+// changed: the previous provider's key would otherwise collide with the
+// new PUT in Bifrost's globally-unique key id store.
+func (c *BifrostClient) cleanupOrphanKeyForProvider(ctx context.Context, provider, llmID, displayName string) {
+	for _, p := range BifrostProviderCleanupNames(provider) {
+		c.deleteProviderKey(ctx, p, llmID)
+		c.purgeProviderKeysForLLM(ctx, p, llmID, displayName)
+	}
+}
+
 // cleanupBifrostKeysBeforeSync removes stale keys for this LLM across
 // every provider alias Bifrost knows about (azure-openai vs openai,
-// for instance). It deletes both:
-//   - keys with the same id (our normal sync target), AND
-//   - keys with the same display name but a different id (legacy orphans).
+// for instance). The direct DELETE by URL is best-effort because some
+// Bifrost versions key on an internal key_id that does not equal our
+// id field; the GET+match+DELETE pass below catches those.
 func (c *BifrostClient) cleanupBifrostKeysBeforeSync(ctx context.Context, llm db.GratiaLLM) {
 	keyID := llm.ID.String()
 	displayName := strings.TrimSpace(llm.Name)
 	for _, provider := range BifrostProviderCleanupNames(llm.Provider) {
 		c.deleteProviderKey(ctx, provider, keyID)
-		if displayName != "" && displayName != keyID {
-			c.deleteProviderKeysByDisplayName(ctx, provider, displayName, keyID)
-		}
+		c.purgeProviderKeysForLLM(ctx, provider, keyID, displayName)
 	}
 }
 
-// deleteProviderKeysByDisplayName scans the provider's key list and
-// deletes every key whose display name matches and whose id is NOT
-// keepKeyID. Used to clean up renames and pre-id-migration entries.
-func (c *BifrostClient) deleteProviderKeysByDisplayName(ctx context.Context, provider, displayName, keepKeyID string) {
+// purgeProviderKeysForLLM lists the provider's keys and deletes every
+// row that belongs to this LLM, matched by:
+//   - id          (the stable LLM UUID we send as the key body's "id")
+//   - name == id  (current convention: bifrostKeyName(llm) returns llm.ID)
+//   - name == displayName (legacy rows from when name held the human label)
+//
+// Deletion uses Bifrost's own key_id (with id as fallback) since on
+// recent Bifrost builds the URL DELETE path keys on key_id, not on the
+// id field we wrote — which is exactly the failure mode that produces
+// "a record with this id already exists" on the next PUT.
+func (c *BifrostClient) purgeProviderKeysForLLM(ctx context.Context, provider, llmID, displayName string) {
 	resp, err := c.doRequest(ctx, http.MethodGet, "/api/providers/"+provider+"/keys", nil)
 	if err != nil {
 		return
@@ -77,16 +93,29 @@ func (c *BifrostClient) deleteProviderKeysByDisplayName(ctx context.Context, pro
 		return
 	}
 	for _, k := range payload.Keys {
-		if k.Name != displayName {
+		if !keyBelongsToLLM(k.ID, k.Name, llmID, displayName) {
 			continue
 		}
-		id := k.KeyID
-		if id == "" {
-			id = k.ID
+		deletable := k.KeyID
+		if deletable == "" {
+			deletable = k.ID
 		}
-		if id == "" || id == keepKeyID {
-			continue
+		if deletable == "" {
+			deletable = llmID
 		}
-		c.deleteProviderKey(ctx, provider, id)
+		c.deleteProviderKey(ctx, provider, deletable)
 	}
+}
+
+// keyBelongsToLLM is the single source of truth for "is this Bifrost key
+// row ours?". Kept separate so the matching rules can be unit-tested
+// without spinning up a fake Bifrost.
+func keyBelongsToLLM(keyID, keyName, llmID, displayName string) bool {
+	if llmID != "" && (keyID == llmID || keyName == llmID) {
+		return true
+	}
+	if displayName != "" && keyName == displayName {
+		return true
+	}
+	return false
 }

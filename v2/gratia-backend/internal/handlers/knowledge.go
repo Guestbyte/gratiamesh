@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -17,6 +18,25 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+// KnowledgeIngestFormatsResponse documents supported ingest extensions per source type.
+type KnowledgeIngestFormatsResponse struct {
+	S3Sync     []string `json:"s3_sync"`
+	FileUpload []string `json:"file_upload"`
+	S3Note     string   `json:"s3_note"`
+	FilesNote  string   `json:"files_note"`
+}
+
+// KnowledgeIngestFormats returns extensions ingested for S3 sync vs file upload.
+func KnowledgeIngestFormats(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(KnowledgeIngestFormatsResponse{
+		S3Sync:     knowledgesvc.SyncableFileSuffixes(),
+		FileUpload: knowledgesvc.UploadFileSuffixes(),
+		S3Note:     "Only objects with these extensions are listed and ingested from S3 prefixes. Other files (e.g. .ipynb, images, archives) are ignored.",
+		FilesNote:  "Plain text and Markdown are read directly; other types are extracted with Apache Tika.",
+	})
+}
+
 type CreateKnowledgeRequest struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
@@ -30,9 +50,15 @@ type CreateKnowledgeRequest struct {
 // dedicated endpoints. embedding_llm_id can be changed and triggers a
 // synchronous full reindex when it differs from the existing value.
 type UpdateKnowledgeRequest struct {
-	Name           string `json:"name"`
-	Description    string `json:"description,omitempty"`
-	EmbeddingLLMID string `json:"embedding_llm_id,omitempty"`
+	Name           string          `json:"name"`
+	Description    string          `json:"description,omitempty"`
+	EmbeddingLLMID string          `json:"embedding_llm_id,omitempty"`
+	SyncSchedule   *string         `json:"sync_schedule,omitempty"`
+	S3Prefix       *string         `json:"s3_prefix,omitempty"`
+	S3Bucket       *string         `json:"s3_bucket,omitempty"`
+	S3InlineConfig    json.RawMessage `json:"s3_inline_config,omitempty"`
+	DriveInlineConfig json.RawMessage `json:"drive_inline_config,omitempty"`
+	DriveFolderID     *string         `json:"drive_folder_id,omitempty"`
 }
 
 // UpdateKnowledgeResponse extends the knowledge row with reindex feedback.
@@ -40,6 +66,7 @@ type UpdateKnowledgeResponse struct {
 	db.GratiaKnowledge
 	Reindexed        bool   `json:"reindexed"`
 	EmbeddingWarning string `json:"embedding_warning,omitempty"`
+	DocumentCount    int64  `json:"document_count,omitempty"`
 }
 
 func ListKnowledge(w http.ResponseWriter, r *http.Request) {
@@ -70,21 +97,47 @@ func ListKnowledge(w http.ResponseWriter, r *http.Request) {
 		rows.Close()
 	}
 
+	dsConfigs := loadDatasourceS3Configs(ctx, queries)
+
 	resp := make([]map[string]interface{}, len(items))
 	for i, k := range items {
 		m := map[string]interface{}{
-			"id":                 k.ID,
-			"name":               k.Name,
-			"description":        k.Description,
-			"source_type":        k.SourceType,
-			"s3_prefix":          k.S3Prefix,
-			"s3_bucket":          k.S3Bucket,
-			"status":             k.Status,
-			"embedding_llm_id":   k.EmbeddingLLMID,
-			"created_at":         k.CreatedAt,
-			"updated_at":         k.UpdatedAt,
-			"document_count":     0,
-			"agent_count":        agentCounts[k.ID],
+			"id":                       k.ID,
+			"name":                     k.Name,
+			"description":              pgJSONText(k.Description),
+			"source_type":              k.SourceType,
+			"s3_prefix":                pgJSONText(k.S3Prefix),
+			"s3_bucket":                pgJSONText(k.S3Bucket),
+			"s3_connection_mode":       pgJSONText(k.S3ConnectionMode),
+			"status":                   k.Status,
+			"embedding_llm_id":         k.EmbeddingLLMID,
+			"created_at":               pgJSONTime(k.CreatedAt),
+			"updated_at":               pgJSONTime(k.UpdatedAt),
+			"error_count":              k.ErrorCount,
+			"last_error":               pgJSONText(k.LastError),
+			"last_index_completed_at":  pgJSONTime(k.LastIndexCompletedAt),
+			"last_index_duration_secs": k.LastIndexDurationSecs,
+			"index_started_at":         pgJSONTime(k.IndexStartedAt),
+			"sync_schedule":            pgJSONText(k.SyncSchedule),
+			"last_synced_at":           pgJSONTime(k.LastSyncedAt),
+			"next_sync_at":             pgJSONTime(k.NextSyncAt),
+			"document_count":           0,
+			"document_error_count":     0,
+			"agent_count":              agentCounts[k.ID],
+		}
+		if k.SourceType == "s3" {
+			loc := knowledgesvc.S3DisplayLocationFor(ctx, queries, k, dsConfigs)
+			m["s3_display_bucket"] = loc.Bucket
+			m["s3_display_prefix"] = loc.Prefix
+			m["s3_connection_mode"] = loc.Mode
+		}
+		if k.SourceType == "drive" {
+			loc := knowledgesvc.DriveDisplayLocationFor(ctx, queries, k)
+			m["drive_connection_mode"] = loc.Mode
+			m["drive_folder_id"] = loc.FolderID
+			if loc.Datasource != "" {
+				m["drive_datasource_name"] = loc.Datasource
+			}
 		}
 		resp[i] = m
 	}
@@ -96,22 +149,73 @@ func ListKnowledge(w http.ResponseWriter, r *http.Request) {
 			ids[i] = k.ID
 		}
 		rows2, err := db.Pool.Query(ctx,
-			"SELECT knowledge_id, COUNT(*) FROM gratia.knowledge_documents WHERE knowledge_id = ANY($1) GROUP BY knowledge_id",
+			`SELECT knowledge_id,
+			        COUNT(*)::bigint AS total,
+			        COUNT(*) FILTER (WHERE status = 'ready')::bigint AS ready_n,
+			        COUNT(*) FILTER (WHERE status = 'error')::bigint AS error_n,
+			        COUNT(*) FILTER (WHERE status = 'pending')::bigint AS pending_n,
+			        COUNT(*) FILTER (WHERE status IN ('extracting','embedding','chunking'))::bigint AS processing_n
+			 FROM gratia.knowledge_documents
+			 WHERE knowledge_id = ANY($1)
+			 GROUP BY knowledge_id`,
 			ids)
+		docStats := make(map[uuid.UUID]struct {
+			total, ready, errN, pending, processing int64
+		})
 		if err == nil {
 			for rows2.Next() {
 				var kid uuid.UUID
-				var c int64
-				if err := rows2.Scan(&kid, &c); err == nil {
-					for i := range resp {
-						if items[i].ID == kid {
-							resp[i]["document_count"] = c
-							break
-						}
-					}
+				var total, readyN, errorN, pendingN, processingN int64
+				if err := rows2.Scan(&kid, &total, &readyN, &errorN, &pendingN, &processingN); err == nil {
+					docStats[kid] = struct {
+						total, ready, errN, pending, processing int64
+					}{total, readyN, errorN, pendingN, processingN}
 				}
 			}
 			rows2.Close()
+		}
+		pendingIngest := make(map[uuid.UUID]int64)
+		rows3, err := db.Pool.Query(ctx,
+			`SELECT d.knowledge_id, COUNT(*)::bigint
+			 FROM gratia.background_jobs j
+			 INNER JOIN gratia.knowledge_documents d ON d.id = (j.args->>'document_id')::uuid
+			 WHERE d.knowledge_id = ANY($1)
+			   AND j.kind = 'IngestKnowledgeDocumentJob'
+			   AND j.status IN ('pending', 'running')
+			 GROUP BY d.knowledge_id`,
+			ids)
+		if err == nil {
+			for rows3.Next() {
+				var kid uuid.UUID
+				var n int64
+				if err := rows3.Scan(&kid, &n); err == nil {
+					pendingIngest[kid] = n
+				}
+			}
+			rows3.Close()
+		}
+		for i := range resp {
+			kid := items[i].ID
+			st := docStats[kid]
+			syncSched := ""
+			if s, ok := pgJSONText(items[i].SyncSchedule).(string); ok {
+				syncSched = s
+			}
+			resp[i]["document_count"] = st.total
+			resp[i]["document_error_count"] = st.errN
+			resp[i]["status"] = knowledgesvc.ComputeKnowledgeDisplayStatus(knowledgesvc.KnowledgeStatusInput{
+				StoredStatus:      items[i].Status,
+				Total:             st.total,
+				Ready:             st.ready,
+				ErrorCount:        st.errN,
+				PendingDocs:       st.pending,
+				ProcessingDocs:    st.processing,
+				IndexActive:       knowledgesvc.IsKnowledgeIndexActive(items[i]),
+				PendingIngestJobs: pendingIngest[kid],
+				SourceType:        items[i].SourceType,
+				SyncSchedule:      syncSched,
+				NextSyncAt:        items[i].NextSyncAt,
+			})
 		}
 	}
 
@@ -176,23 +280,131 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	scheduleChanged := false
+	syncSchedule := current.SyncSchedule
+	if (current.SourceType == "s3" || current.SourceType == "drive") && req.SyncSchedule != nil {
+		trimmed := strings.TrimSpace(*req.SyncSchedule)
+		if err := knowledgesvc.ValidateSyncScheduleAgainstLastIndex(trimmed, current.LastIndexDurationSecs); err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if current.SyncSchedule.String != trimmed || current.SyncSchedule.Valid != (trimmed != "") {
+			scheduleChanged = true
+			syncSchedule = pgtype.Text{String: trimmed, Valid: trimmed != ""}
+		}
+	}
+
+	s3Prefix := current.S3Prefix
+	s3Bucket := current.S3Bucket
+	var inlineConfigUpdate []byte
+	if current.SourceType == "s3" {
+		mode := ""
+		if current.S3ConnectionMode.Valid {
+			mode = strings.TrimSpace(current.S3ConnectionMode.String)
+		}
+		if mode == "" {
+			mode = "platform"
+		}
+		if req.S3Prefix != nil {
+			norm := knowledgesvc.NormalizePrefix(*req.S3Prefix)
+			s3Prefix = pgtype.Text{String: strings.Trim(norm, "/"), Valid: norm != ""}
+		}
+		if req.S3Bucket != nil && mode == "platform" {
+			b := strings.TrimSpace(*req.S3Bucket)
+			s3Bucket = pgtype.Text{String: b, Valid: b != ""}
+		}
+		if mode == "external_inline" && (len(req.S3InlineConfig) > 0 || req.S3Prefix != nil) {
+			patchMap := map[string]any{}
+			if len(req.S3InlineConfig) > 0 {
+				_ = json.Unmarshal(req.S3InlineConfig, &patchMap)
+			}
+			if req.S3Prefix != nil {
+				patchMap["path_prefix"] = strings.TrimSpace(*req.S3Prefix)
+			}
+			patchBytes, _ := json.Marshal(patchMap)
+			merged, err := knowledgesvc.MergeInlineS3Config(current.S3InlineConfig, patchBytes)
+			if err != nil {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid s3_inline_config")
+				return
+			}
+			var cfg storage.InlineS3Config
+			if err := json.Unmarshal(merged, &cfg); err != nil {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid s3_inline_config")
+				return
+			}
+			if err := knowledgesvc.ValidateInlineS3ForProbe(cfg); err != nil {
+				httpx.WriteError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+			inlineConfigUpdate = merged
+		}
+	}
+
+	driveFolder := current.DriveFolderID
+	var driveInlineUpdate []byte
+	if current.SourceType == "drive" {
+		if req.DriveFolderID != nil {
+			fid := strings.TrimSpace(*req.DriveFolderID)
+			driveFolder = pgtype.Text{String: fid, Valid: fid != ""}
+		}
+		mode := ""
+		if current.DriveConnectionMode.Valid {
+			mode = strings.TrimSpace(current.DriveConnectionMode.String)
+		}
+		if mode == "external_inline" && len(req.DriveInlineConfig) > 0 {
+			merged, err := knowledgesvc.MergeDriveInlineConfig(current.DriveInlineConfig, req.DriveInlineConfig)
+			if err != nil {
+				httpx.WriteError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+			if _, err := knowledgesvc.ParseServiceAccountJSON(merged); err != nil {
+				httpx.WriteError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+			driveInlineUpdate = merged
+		}
+	}
+
 	k, err := queries.UpdateKnowledgeCollection(ctx, db.UpdateKnowledgeCollectionParams{
-		ID:             id,
-		Name:           req.Name,
-		Description:    pgtype.Text{String: req.Description, Valid: req.Description != ""},
-		SourceType:     current.SourceType,
-		S3Prefix:       current.S3Prefix,
-		S3Bucket:       current.S3Bucket,
-		EmbeddingLLMID: embeddingLLMID,
+		ID:                id,
+		Name:              req.Name,
+		Description:       pgtype.Text{String: req.Description, Valid: req.Description != ""},
+		SourceType:        current.SourceType,
+		S3Prefix:          s3Prefix,
+		S3Bucket:          s3Bucket,
+		EmbeddingLLMID:    embeddingLLMID,
+		S3InlineConfig:    inlineConfigUpdate,
+		DriveInlineConfig: driveInlineUpdate,
+		DriveFolderID:     driveFolder,
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge", err)
 		return
 	}
 
+	if scheduleChanged {
+		schedStr := ""
+		if syncSchedule.Valid {
+			schedStr = syncSchedule.String
+		}
+		next := knowledgesvc.ComputeNextSyncAtAfterIndex(schedStr, current.LastIndexDurationSecs)
+		if refreshed, err := queries.UpdateKnowledgeSyncSchedule(ctx, db.UpdateKnowledgeSyncScheduleParams{
+			ID:           id,
+			SyncSchedule: syncSchedule,
+			NextSyncAt:   next,
+		}); err == nil {
+			k = refreshed
+		}
+	}
+
 	resp := UpdateKnowledgeResponse{GratiaKnowledge: k}
 	if embeddingChanged {
-		if reErr := knowledgesvc.ReindexKnowledge(ctx, queries, id); reErr != nil {
+		reRes, reErr := knowledgesvc.ReindexKnowledge(ctx, queries, id)
+		if reErr != nil {
+			if errors.Is(reErr, knowledgesvc.ErrIndexInProgress) {
+				httpx.WriteError(w, http.StatusConflict, reErr.Error())
+				return
+			}
 			if errors.Is(reErr, knowledgesvc.ErrEmbeddingUnavailable) {
 				resp.EmbeddingWarning = friendlyEmbeddingError(reErr)
 			} else {
@@ -201,6 +413,7 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		resp.Reindexed = true
+		resp.DocumentCount += int64(reRes.Documents)
 		if refreshed, err := queries.GetKnowledgeByID(ctx, id); err == nil {
 			resp.GratiaKnowledge = refreshed
 		}
@@ -238,4 +451,23 @@ func DeleteKnowledge(w http.ResponseWriter, r *http.Request) {
 	_ = storage.DeletePrefix(ctx, storage.Default(), storage.PrefixKnowledge+"/"+id.String())
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func loadDatasourceS3Configs(ctx context.Context, q *db.Queries) map[uuid.UUID]storage.InlineS3Config {
+	out := make(map[uuid.UUID]storage.InlineS3Config)
+	rows, err := q.ListDatasources(ctx)
+	if err != nil {
+		return out
+	}
+	for _, ds := range rows {
+		kind := strings.ToLower(strings.TrimSpace(ds.Kind))
+		if kind != "s3" && kind != "minio" {
+			continue
+		}
+		var cfg storage.InlineS3Config
+		if json.Unmarshal(ds.Config, &cfg) == nil {
+			out[ds.ID] = cfg
+		}
+	}
+	return out
 }

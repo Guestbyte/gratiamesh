@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"strings"
 
 	"gratia/internal/agents/memory"
@@ -92,7 +93,13 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 
 	if g.config.Retriever != nil && retrievalQuery != "" {
 		docs, err := g.config.Retriever.Retrieve(ctx, retrievalQuery)
-		if err == nil && len(docs) > 0 {
+		switch {
+		case err != nil:
+			log.Printf("[agents/supervisor] retrieval failed agent=%s: %v", g.config.AgentID, err)
+		case len(docs) == 0:
+			log.Printf("[agents/supervisor] retrieval returned 0 chunks agent=%s query_chars=%d",
+				g.config.AgentID, len(retrievalQuery))
+		default:
 			ctxText := "Retrieved context:\n"
 			for _, d := range docs {
 				ctxText += "- " + d.Content + "\n"

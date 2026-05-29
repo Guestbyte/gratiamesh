@@ -1,0 +1,83 @@
+package knowledgesvc
+
+import (
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+func TestComputeKnowledgeDisplayStatus(t *testing.T) {
+	tests := []struct {
+		name string
+		in   KnowledgeStatusInput
+		want string
+	}{
+		{
+			name: "processing index active",
+			in: KnowledgeStatusInput{Total: 3, Ready: 3, IndexActive: true, SourceType: "s3"},
+			want: "processing",
+		},
+		{
+			name: "scheduled s3 idle",
+			in: KnowledgeStatusInput{
+				Total: 2, Ready: 2, SourceType: "s3", SyncSchedule: "2m",
+				NextSyncAt: mustTS("2099-01-01T00:00:00Z"),
+			},
+			want: "scheduled",
+		},
+		{
+			name: "ready manual",
+			in:   KnowledgeStatusInput{Total: 2, Ready: 2, SourceType: "files"},
+			want: "ready",
+		},
+		{
+			name: "degraded stored",
+			in:   KnowledgeStatusInput{StoredStatus: "degraded", Total: 2, Ready: 2, SourceType: "drive"},
+			want: "degraded",
+		},
+		{
+			name: "error all failed",
+			in:   KnowledgeStatusInput{Total: 1, ErrorCount: 1, SourceType: "files"},
+			want: "error",
+		},
+		{
+			name: "processing queued docs",
+			in:   KnowledgeStatusInput{Total: 2, PendingDocs: 1, SourceType: "s3"},
+			want: "processing",
+		},
+	}
+	for _, tc := range tests {
+		got := ComputeKnowledgeDisplayStatus(tc.in)
+		if got != tc.want {
+			t.Errorf("%s: got %q want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestDocumentDisplayStatus(t *testing.T) {
+	tests := []struct {
+		doc, job, want string
+	}{
+		{"ready", "pending", "ready"},
+		{"pending", "pending", "queued"},
+		{"pending", "running", "processing"},
+		{"extracting", "", "processing"},
+		{"pending", "", "pending"},
+		{"error", "running", "error"},
+	}
+	for _, tc := range tests {
+		got := DocumentDisplayStatus(tc.doc, tc.job)
+		if got != tc.want {
+			t.Errorf("DocumentDisplayStatus(%q,%q)=%q want %q", tc.doc, tc.job, got, tc.want)
+		}
+	}
+}
+
+func mustTS(s string) pgtype.Timestamptz {
+	t, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		panic(err)
+	}
+	return pgtype.Timestamptz{Time: t, Valid: true}
+}

@@ -12,6 +12,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const clearKnowledgeLastError = `-- name: ClearKnowledgeLastError :exec
+UPDATE gratia.knowledge
+SET last_error = NULL, updated_at = now()
+WHERE id = $1
+`
+
+func (q *Queries) ClearKnowledgeLastError(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, clearKnowledgeLastError, id)
+	return err
+}
+
 const countKnowledge = `-- name: CountKnowledge :one
 SELECT COUNT(*) FROM gratia.knowledge
 `
@@ -55,7 +66,7 @@ func (q *Queries) CountKnowledgeByStatus(ctx context.Context) ([]CountKnowledgeB
 const createKnowledge = `-- name: CreateKnowledge :one
 INSERT INTO gratia.knowledge (name, description, content_type, file_name, file_size, source_type, s3_prefix, s3_bucket)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id
 `
 
 type CreateKnowledgeParams struct {
@@ -100,23 +111,48 @@ func (q *Queries) CreateKnowledge(ctx context.Context, arg CreateKnowledgeParams
 		&i.S3Prefix,
 		&i.S3Bucket,
 		&i.EmbeddingLLMID,
+		&i.S3ConnectionMode,
+		&i.DatasourceID,
+		&i.S3InlineConfig,
+		&i.SyncSchedule,
+		&i.LastSyncedAt,
+		&i.NextSyncAt,
+		&i.IndexStartedAt,
+		&i.IndexLockOwner,
+		&i.LastIndexCompletedAt,
+		&i.LastIndexDurationSecs,
+		&i.DriveConnectionMode,
+		&i.DriveInlineConfig,
+		&i.DriveFolderID,
 	)
 	return i, err
 }
 
 const createKnowledgeCollection = `-- name: CreateKnowledgeCollection :one
-INSERT INTO gratia.knowledge (name, description, source_type, s3_prefix, s3_bucket, embedding_llm_id, status)
-VALUES ($1, $2, $3, $4, $5, $6, 'pending')
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id
+INSERT INTO gratia.knowledge (
+    name, description, source_type, s3_prefix, s3_bucket, embedding_llm_id, status,
+    s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, next_sync_at,
+    drive_connection_mode, drive_inline_config, drive_folder_id
+)
+VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9, $10, $11, $12, $13, $14)
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id
 `
 
 type CreateKnowledgeCollectionParams struct {
-	Name           string        `db:"name" json:"name"`
-	Description    pgtype.Text   `db:"description" json:"description"`
-	SourceType     string        `db:"source_type" json:"sourceType"`
-	S3Prefix       pgtype.Text   `db:"s3_prefix" json:"s3Prefix"`
-	S3Bucket       pgtype.Text   `db:"s3_bucket" json:"s3Bucket"`
-	EmbeddingLLMID uuid.NullUUID `db:"embedding_llm_id" json:"embeddingLlmId"`
+	Name                string             `db:"name" json:"name"`
+	Description         pgtype.Text        `db:"description" json:"description"`
+	SourceType          string             `db:"source_type" json:"sourceType"`
+	S3Prefix            pgtype.Text        `db:"s3_prefix" json:"s3Prefix"`
+	S3Bucket            pgtype.Text        `db:"s3_bucket" json:"s3Bucket"`
+	EmbeddingLLMID      uuid.NullUUID      `db:"embedding_llm_id" json:"embeddingLlmId"`
+	S3ConnectionMode    pgtype.Text        `db:"s3_connection_mode" json:"s3ConnectionMode"`
+	DatasourceID        uuid.NullUUID      `db:"datasource_id" json:"datasourceId"`
+	S3InlineConfig      []byte             `db:"s3_inline_config" json:"s3InlineConfig"`
+	SyncSchedule        pgtype.Text        `db:"sync_schedule" json:"syncSchedule"`
+	NextSyncAt          pgtype.Timestamptz `db:"next_sync_at" json:"nextSyncAt"`
+	DriveConnectionMode pgtype.Text        `db:"drive_connection_mode" json:"driveConnectionMode"`
+	DriveInlineConfig   []byte             `db:"drive_inline_config" json:"driveInlineConfig"`
+	DriveFolderID       pgtype.Text        `db:"drive_folder_id" json:"driveFolderId"`
 }
 
 func (q *Queries) CreateKnowledgeCollection(ctx context.Context, arg CreateKnowledgeCollectionParams) (GratiaKnowledge, error) {
@@ -127,6 +163,14 @@ func (q *Queries) CreateKnowledgeCollection(ctx context.Context, arg CreateKnowl
 		arg.S3Prefix,
 		arg.S3Bucket,
 		arg.EmbeddingLLMID,
+		arg.S3ConnectionMode,
+		arg.DatasourceID,
+		arg.S3InlineConfig,
+		arg.SyncSchedule,
+		arg.NextSyncAt,
+		arg.DriveConnectionMode,
+		arg.DriveInlineConfig,
+		arg.DriveFolderID,
 	)
 	var i GratiaKnowledge
 	err := row.Scan(
@@ -148,6 +192,19 @@ func (q *Queries) CreateKnowledgeCollection(ctx context.Context, arg CreateKnowl
 		&i.S3Prefix,
 		&i.S3Bucket,
 		&i.EmbeddingLLMID,
+		&i.S3ConnectionMode,
+		&i.DatasourceID,
+		&i.S3InlineConfig,
+		&i.SyncSchedule,
+		&i.LastSyncedAt,
+		&i.NextSyncAt,
+		&i.IndexStartedAt,
+		&i.IndexLockOwner,
+		&i.LastIndexCompletedAt,
+		&i.LastIndexDurationSecs,
+		&i.DriveConnectionMode,
+		&i.DriveInlineConfig,
+		&i.DriveFolderID,
 	)
 	return i, err
 }
@@ -163,8 +220,22 @@ func (q *Queries) DeleteKnowledge(ctx context.Context, id uuid.UUID) (pgtype.Tex
 	return storage_key, err
 }
 
+const forceReleaseKnowledgeIndexLock = `-- name: ForceReleaseKnowledgeIndexLock :exec
+UPDATE gratia.knowledge
+SET index_started_at = NULL,
+    index_lock_owner = NULL,
+    updated_at = now()
+WHERE id = $1
+  AND index_started_at IS NOT NULL
+`
+
+func (q *Queries) ForceReleaseKnowledgeIndexLock(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forceReleaseKnowledgeIndexLock, id)
+	return err
+}
+
 const getKnowledgeByID = `-- name: GetKnowledgeByID :one
-SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id FROM gratia.knowledge WHERE id = $1
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id FROM gratia.knowledge WHERE id = $1
 `
 
 func (q *Queries) GetKnowledgeByID(ctx context.Context, id uuid.UUID) (GratiaKnowledge, error) {
@@ -189,12 +260,25 @@ func (q *Queries) GetKnowledgeByID(ctx context.Context, id uuid.UUID) (GratiaKno
 		&i.S3Prefix,
 		&i.S3Bucket,
 		&i.EmbeddingLLMID,
+		&i.S3ConnectionMode,
+		&i.DatasourceID,
+		&i.S3InlineConfig,
+		&i.SyncSchedule,
+		&i.LastSyncedAt,
+		&i.NextSyncAt,
+		&i.IndexStartedAt,
+		&i.IndexLockOwner,
+		&i.LastIndexCompletedAt,
+		&i.LastIndexDurationSecs,
+		&i.DriveConnectionMode,
+		&i.DriveInlineConfig,
+		&i.DriveFolderID,
 	)
 	return i, err
 }
 
 const listKnowledge = `-- name: ListKnowledge :many
-SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id FROM gratia.knowledge ORDER BY created_at DESC LIMIT $1 OFFSET $2
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id FROM gratia.knowledge ORDER BY created_at DESC LIMIT $1 OFFSET $2
 `
 
 type ListKnowledgeParams struct {
@@ -230,6 +314,19 @@ func (q *Queries) ListKnowledge(ctx context.Context, arg ListKnowledgeParams) ([
 			&i.S3Prefix,
 			&i.S3Bucket,
 			&i.EmbeddingLLMID,
+			&i.S3ConnectionMode,
+			&i.DatasourceID,
+			&i.S3InlineConfig,
+			&i.SyncSchedule,
+			&i.LastSyncedAt,
+			&i.NextSyncAt,
+			&i.IndexStartedAt,
+			&i.IndexLockOwner,
+			&i.LastIndexCompletedAt,
+			&i.LastIndexDurationSecs,
+			&i.DriveConnectionMode,
+			&i.DriveInlineConfig,
+			&i.DriveFolderID,
 		); err != nil {
 			return nil, err
 		}
@@ -241,11 +338,213 @@ func (q *Queries) ListKnowledge(ctx context.Context, arg ListKnowledgeParams) ([
 	return items, nil
 }
 
+const listKnowledgeDueForDriveSync = `-- name: ListKnowledgeDueForDriveSync :many
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id FROM gratia.knowledge
+WHERE source_type = 'drive'
+  AND sync_schedule IS NOT NULL AND sync_schedule <> ''
+  AND (next_sync_at IS NULL OR next_sync_at <= now())
+ORDER BY next_sync_at NULLS FIRST
+LIMIT $1
+`
+
+func (q *Queries) ListKnowledgeDueForDriveSync(ctx context.Context, limit int32) ([]GratiaKnowledge, error) {
+	rows, err := q.db.Query(ctx, listKnowledgeDueForDriveSync, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaKnowledge{}
+	for rows.Next() {
+		var i GratiaKnowledge
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Description,
+			&i.ContentType,
+			&i.FileName,
+			&i.FileSize,
+			&i.ExtractedText,
+			&i.Status,
+			&i.Metadata,
+			&i.ErrorCount,
+			&i.LastError,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.StorageKey,
+			&i.SourceType,
+			&i.S3Prefix,
+			&i.S3Bucket,
+			&i.EmbeddingLLMID,
+			&i.S3ConnectionMode,
+			&i.DatasourceID,
+			&i.S3InlineConfig,
+			&i.SyncSchedule,
+			&i.LastSyncedAt,
+			&i.NextSyncAt,
+			&i.IndexStartedAt,
+			&i.IndexLockOwner,
+			&i.LastIndexCompletedAt,
+			&i.LastIndexDurationSecs,
+			&i.DriveConnectionMode,
+			&i.DriveInlineConfig,
+			&i.DriveFolderID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listKnowledgeDueForS3Sync = `-- name: ListKnowledgeDueForS3Sync :many
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id FROM gratia.knowledge
+WHERE source_type = 's3'
+  AND sync_schedule IS NOT NULL AND sync_schedule <> ''
+  AND (next_sync_at IS NULL OR next_sync_at <= now())
+ORDER BY next_sync_at NULLS FIRST
+LIMIT $1
+`
+
+func (q *Queries) ListKnowledgeDueForS3Sync(ctx context.Context, limit int32) ([]GratiaKnowledge, error) {
+	rows, err := q.db.Query(ctx, listKnowledgeDueForS3Sync, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaKnowledge{}
+	for rows.Next() {
+		var i GratiaKnowledge
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Description,
+			&i.ContentType,
+			&i.FileName,
+			&i.FileSize,
+			&i.ExtractedText,
+			&i.Status,
+			&i.Metadata,
+			&i.ErrorCount,
+			&i.LastError,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.StorageKey,
+			&i.SourceType,
+			&i.S3Prefix,
+			&i.S3Bucket,
+			&i.EmbeddingLLMID,
+			&i.S3ConnectionMode,
+			&i.DatasourceID,
+			&i.S3InlineConfig,
+			&i.SyncSchedule,
+			&i.LastSyncedAt,
+			&i.NextSyncAt,
+			&i.IndexStartedAt,
+			&i.IndexLockOwner,
+			&i.LastIndexCompletedAt,
+			&i.LastIndexDurationSecs,
+			&i.DriveConnectionMode,
+			&i.DriveInlineConfig,
+			&i.DriveFolderID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const releaseKnowledgeIndexLock = `-- name: ReleaseKnowledgeIndexLock :exec
+UPDATE gratia.knowledge
+SET index_started_at = NULL,
+    index_lock_owner = NULL,
+    last_index_completed_at = now(),
+    last_index_duration_secs = GREATEST($1::int, last_index_duration_secs),
+    updated_at = now()
+WHERE id = $2
+  AND index_lock_owner = $3
+`
+
+type ReleaseKnowledgeIndexLockParams struct {
+	DurationSecs int32       `db:"duration_secs" json:"durationSecs"`
+	ID           uuid.UUID   `db:"id" json:"id"`
+	Owner        pgtype.Text `db:"owner" json:"owner"`
+}
+
+func (q *Queries) ReleaseKnowledgeIndexLock(ctx context.Context, arg ReleaseKnowledgeIndexLockParams) error {
+	_, err := q.db.Exec(ctx, releaseKnowledgeIndexLock, arg.DurationSecs, arg.ID, arg.Owner)
+	return err
+}
+
+const tryAcquireKnowledgeIndexLock = `-- name: TryAcquireKnowledgeIndexLock :one
+UPDATE gratia.knowledge
+SET index_started_at = now(),
+    index_lock_owner = $1,
+    updated_at = now()
+WHERE id = $2
+  AND (
+    index_started_at IS NULL
+    OR index_started_at < now() - make_interval(secs => $3::int)
+  )
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id
+`
+
+type TryAcquireKnowledgeIndexLockParams struct {
+	Owner     pgtype.Text `db:"owner" json:"owner"`
+	ID        uuid.UUID   `db:"id" json:"id"`
+	StaleSecs int32       `db:"stale_secs" json:"staleSecs"`
+}
+
+func (q *Queries) TryAcquireKnowledgeIndexLock(ctx context.Context, arg TryAcquireKnowledgeIndexLockParams) (GratiaKnowledge, error) {
+	row := q.db.QueryRow(ctx, tryAcquireKnowledgeIndexLock, arg.Owner, arg.ID, arg.StaleSecs)
+	var i GratiaKnowledge
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.ContentType,
+		&i.FileName,
+		&i.FileSize,
+		&i.ExtractedText,
+		&i.Status,
+		&i.Metadata,
+		&i.ErrorCount,
+		&i.LastError,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.StorageKey,
+		&i.SourceType,
+		&i.S3Prefix,
+		&i.S3Bucket,
+		&i.EmbeddingLLMID,
+		&i.S3ConnectionMode,
+		&i.DatasourceID,
+		&i.S3InlineConfig,
+		&i.SyncSchedule,
+		&i.LastSyncedAt,
+		&i.NextSyncAt,
+		&i.IndexStartedAt,
+		&i.IndexLockOwner,
+		&i.LastIndexCompletedAt,
+		&i.LastIndexDurationSecs,
+		&i.DriveConnectionMode,
+		&i.DriveInlineConfig,
+		&i.DriveFolderID,
+	)
+	return i, err
+}
+
 const updateKnowledge = `-- name: UpdateKnowledge :one
 UPDATE gratia.knowledge
 SET name = $2, description = $3, status = $4, extracted_text = $5, metadata = $6, updated_at = now()
 WHERE id = $1
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id
 `
 
 type UpdateKnowledgeParams struct {
@@ -286,34 +585,64 @@ func (q *Queries) UpdateKnowledge(ctx context.Context, arg UpdateKnowledgeParams
 		&i.S3Prefix,
 		&i.S3Bucket,
 		&i.EmbeddingLLMID,
+		&i.S3ConnectionMode,
+		&i.DatasourceID,
+		&i.S3InlineConfig,
+		&i.SyncSchedule,
+		&i.LastSyncedAt,
+		&i.NextSyncAt,
+		&i.IndexStartedAt,
+		&i.IndexLockOwner,
+		&i.LastIndexCompletedAt,
+		&i.LastIndexDurationSecs,
+		&i.DriveConnectionMode,
+		&i.DriveInlineConfig,
+		&i.DriveFolderID,
 	)
 	return i, err
 }
 
 const updateKnowledgeCollection = `-- name: UpdateKnowledgeCollection :one
 UPDATE gratia.knowledge
-SET name = $2, description = $3, source_type = $4, s3_prefix = $5, s3_bucket = $6, updated_at = now()
-WHERE id = $1
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id
+SET name = $1,
+    description = $2,
+    source_type = $3,
+    s3_prefix = $4,
+    s3_bucket = $5,
+    embedding_llm_id = $6,
+    s3_inline_config = COALESCE($7::jsonb, s3_inline_config),
+    drive_inline_config = COALESCE($8::jsonb, drive_inline_config),
+    drive_folder_id = $9,
+    updated_at = now()
+WHERE id = $10
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id
 `
 
 type UpdateKnowledgeCollectionParams struct {
-	ID          uuid.UUID   `db:"id" json:"id"`
-	Name        string      `db:"name" json:"name"`
-	Description pgtype.Text `db:"description" json:"description"`
-	SourceType  string      `db:"source_type" json:"sourceType"`
-	S3Prefix    pgtype.Text `db:"s3_prefix" json:"s3Prefix"`
-	S3Bucket    pgtype.Text `db:"s3_bucket" json:"s3Bucket"`
+	Name              string        `db:"name" json:"name"`
+	Description       pgtype.Text   `db:"description" json:"description"`
+	SourceType        string        `db:"source_type" json:"sourceType"`
+	S3Prefix          pgtype.Text   `db:"s3_prefix" json:"s3Prefix"`
+	S3Bucket          pgtype.Text   `db:"s3_bucket" json:"s3Bucket"`
+	EmbeddingLLMID    uuid.NullUUID `db:"embedding_llm_id" json:"embeddingLlmId"`
+	S3InlineConfig    []byte        `db:"s3_inline_config" json:"s3InlineConfig"`
+	DriveInlineConfig []byte        `db:"drive_inline_config" json:"driveInlineConfig"`
+	DriveFolderID     pgtype.Text   `db:"drive_folder_id" json:"driveFolderId"`
+	ID                uuid.UUID     `db:"id" json:"id"`
 }
 
 func (q *Queries) UpdateKnowledgeCollection(ctx context.Context, arg UpdateKnowledgeCollectionParams) (GratiaKnowledge, error) {
 	row := q.db.QueryRow(ctx, updateKnowledgeCollection,
-		arg.ID,
 		arg.Name,
 		arg.Description,
 		arg.SourceType,
 		arg.S3Prefix,
 		arg.S3Bucket,
+		arg.EmbeddingLLMID,
+		arg.S3InlineConfig,
+		arg.DriveInlineConfig,
+		arg.DriveFolderID,
+		arg.ID,
 	)
 	var i GratiaKnowledge
 	err := row.Scan(
@@ -335,6 +664,19 @@ func (q *Queries) UpdateKnowledgeCollection(ctx context.Context, arg UpdateKnowl
 		&i.S3Prefix,
 		&i.S3Bucket,
 		&i.EmbeddingLLMID,
+		&i.S3ConnectionMode,
+		&i.DatasourceID,
+		&i.S3InlineConfig,
+		&i.SyncSchedule,
+		&i.LastSyncedAt,
+		&i.NextSyncAt,
+		&i.IndexStartedAt,
+		&i.IndexLockOwner,
+		&i.LastIndexCompletedAt,
+		&i.LastIndexDurationSecs,
+		&i.DriveConnectionMode,
+		&i.DriveInlineConfig,
+		&i.DriveFolderID,
 	)
 	return i, err
 }
@@ -366,5 +708,74 @@ type UpdateKnowledgeStatusParams struct {
 
 func (q *Queries) UpdateKnowledgeStatus(ctx context.Context, arg UpdateKnowledgeStatusParams) error {
 	_, err := q.db.Exec(ctx, updateKnowledgeStatus, arg.ID, arg.Status)
+	return err
+}
+
+const updateKnowledgeSyncSchedule = `-- name: UpdateKnowledgeSyncSchedule :one
+UPDATE gratia.knowledge
+SET sync_schedule = $2, next_sync_at = $3, updated_at = now()
+WHERE id = $1
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id
+`
+
+type UpdateKnowledgeSyncScheduleParams struct {
+	ID           uuid.UUID          `db:"id" json:"id"`
+	SyncSchedule pgtype.Text        `db:"sync_schedule" json:"syncSchedule"`
+	NextSyncAt   pgtype.Timestamptz `db:"next_sync_at" json:"nextSyncAt"`
+}
+
+func (q *Queries) UpdateKnowledgeSyncSchedule(ctx context.Context, arg UpdateKnowledgeSyncScheduleParams) (GratiaKnowledge, error) {
+	row := q.db.QueryRow(ctx, updateKnowledgeSyncSchedule, arg.ID, arg.SyncSchedule, arg.NextSyncAt)
+	var i GratiaKnowledge
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.ContentType,
+		&i.FileName,
+		&i.FileSize,
+		&i.ExtractedText,
+		&i.Status,
+		&i.Metadata,
+		&i.ErrorCount,
+		&i.LastError,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.StorageKey,
+		&i.SourceType,
+		&i.S3Prefix,
+		&i.S3Bucket,
+		&i.EmbeddingLLMID,
+		&i.S3ConnectionMode,
+		&i.DatasourceID,
+		&i.S3InlineConfig,
+		&i.SyncSchedule,
+		&i.LastSyncedAt,
+		&i.NextSyncAt,
+		&i.IndexStartedAt,
+		&i.IndexLockOwner,
+		&i.LastIndexCompletedAt,
+		&i.LastIndexDurationSecs,
+		&i.DriveConnectionMode,
+		&i.DriveInlineConfig,
+		&i.DriveFolderID,
+	)
+	return i, err
+}
+
+const updateKnowledgeSyncState = `-- name: UpdateKnowledgeSyncState :exec
+UPDATE gratia.knowledge
+SET last_synced_at = $2, next_sync_at = $3, updated_at = now()
+WHERE id = $1
+`
+
+type UpdateKnowledgeSyncStateParams struct {
+	ID           uuid.UUID          `db:"id" json:"id"`
+	LastSyncedAt pgtype.Timestamptz `db:"last_synced_at" json:"lastSyncedAt"`
+	NextSyncAt   pgtype.Timestamptz `db:"next_sync_at" json:"nextSyncAt"`
+}
+
+func (q *Queries) UpdateKnowledgeSyncState(ctx context.Context, arg UpdateKnowledgeSyncStateParams) error {
+	_, err := q.db.Exec(ctx, updateKnowledgeSyncState, arg.ID, arg.LastSyncedAt, arg.NextSyncAt)
 	return err
 }

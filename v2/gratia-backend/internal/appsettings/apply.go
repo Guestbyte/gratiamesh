@@ -18,6 +18,10 @@ type Patch struct {
 	RateLimitEnabled      *bool   `json:"rate_limit_enabled"`
 	RateLimitPerMinute    *int32  `json:"rate_limit_per_minute"`
 	DashboardStatsHours   *int32  `json:"dashboard_stats_hours"`
+	KnowledgeS3MaxObjects *int32 `json:"knowledge_s3_max_objects"`
+	KnowledgeS3MaxEnqueue *int32 `json:"knowledge_s3_max_enqueue"`
+	KnowledgeS3EnqueueBatch *int32 `json:"knowledge_s3_enqueue_batch"`
+	KnowledgeIngestMaxPending *int32 `json:"knowledge_ingest_max_pending"`
 }
 
 // Apply merges a Patch onto the current row and returns the sqlc params for
@@ -65,6 +69,14 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		dashboardHours = ClampInt32(*p.DashboardStatsHours, DashboardStatsHoursMin, DashboardStatsHoursMax)
 	}
 
+	s3MaxObj, s3MaxEnq, s3Batch, s3Pending := ClampS3SyncLimitsFields(
+		p.KnowledgeS3MaxObjects,
+		p.KnowledgeS3MaxEnqueue,
+		p.KnowledgeS3EnqueueBatch,
+		p.KnowledgeIngestMaxPending,
+		row,
+	)
+
 	return db.UpdateAppSettingsParams{
 		CurrentEmbeddingModel: row.CurrentEmbeddingModel,
 		PendingEmbeddingModel: row.PendingEmbeddingModel,
@@ -81,5 +93,9 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		BrandingLogoURL:       row.BrandingLogoURL,
 		LLMProviderDefaults:   row.LLMProviderDefaults,
 		DashboardStatsHours:   dashboardHours,
+		KnowledgeS3MaxObjects: s3MaxObj,
+		KnowledgeS3MaxEnqueue: s3MaxEnq,
+		KnowledgeS3EnqueueBatch: s3Batch,
+		KnowledgeIngestMaxPending: s3Pending,
 	}
 }

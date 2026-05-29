@@ -22,8 +22,12 @@ type AppSettingsResponse struct {
 	DefaultChunkOverlap   int32  `json:"default_chunk_overlap"`
 	RateLimitEnabled      bool   `json:"rate_limit_enabled"`
 	RateLimitPerMinute    int32  `json:"rate_limit_per_minute"`
-	DashboardStatsHours   int32  `json:"dashboard_stats_hours"`
-	AvatarURL             string `json:"avatar_url,omitempty"`
+	DashboardStatsHours       int32 `json:"dashboard_stats_hours"`
+	KnowledgeS3MaxObjects     int32 `json:"knowledge_s3_max_objects"`
+	KnowledgeS3MaxEnqueue     int32 `json:"knowledge_s3_max_enqueue"`
+	KnowledgeS3EnqueueBatch   int32 `json:"knowledge_s3_enqueue_batch"`
+	KnowledgeIngestMaxPending int32 `json:"knowledge_ingest_max_pending"`
+	AvatarURL                 string `json:"avatar_url,omitempty"`
 	AvatarStorage         string `json:"avatar_storage,omitempty"`
 }
 
@@ -40,7 +44,11 @@ func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
 		DefaultChunkOverlap:   row.DefaultChunkOverlap,
 		RateLimitEnabled:      row.RateLimitEnabled,
 		RateLimitPerMinute:    row.RateLimitPerMinute,
-		DashboardStatsHours:   row.DashboardStatsHours,
+		DashboardStatsHours:       row.DashboardStatsHours,
+		KnowledgeS3MaxObjects:     row.KnowledgeS3MaxObjects,
+		KnowledgeS3MaxEnqueue:     row.KnowledgeS3MaxEnqueue,
+		KnowledgeS3EnqueueBatch:   row.KnowledgeS3EnqueueBatch,
+		KnowledgeIngestMaxPending: row.KnowledgeIngestMaxPending,
 	}
 	if hasBrandingAvatar(row) {
 		resp.AvatarURL = publicBrandingAvatarPath
