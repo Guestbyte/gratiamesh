@@ -1,41 +1,106 @@
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
-  # PostgreSQL 16 — major con soporte extendido (útil para probar primary/replica en Settings → Database)
-  postgres:
-    image: postgres:16-bookworm
-    restart: unless-stopped
+  gratia-db:
+    build:
+      context: ./docker/postgres
+      dockerfile: Dockerfile
+    logging: *default-logging
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-sofia}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sofia}
-      POSTGRES_DB: ${POSTGRES_DB:-sofia}
+      POSTGRES_DB: gratia
+      POSTGRES_USER: gratia
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - ./.docker-volumes/pgdata:/var/lib/postgresql/data
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=all
+      - -c
+      - maintenance_work_mem=512MB
+      - -c
+      - shared_buffers=256MB
     healthcheck:
-      # $$ → $ en el contenedor (variables definidas en environment arriba)
-      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      test: ["CMD-SHELL", "pg_isready -U gratia -d gratia"]
       interval: 5s
       timeout: 5s
       retries: 5
 
-  redis:
-    image: redis:7-alpine
+  bifrost:
+    # :alpine ya no existe en Docker Hub; pin estable para compose reproducible
+    image: maximhq/bifrost:v1.5.0
     restart: unless-stopped
-    command: redis-server --appendonly yes
+    logging: *default-logging
+    depends_on:
+      gratia-db:
+        condition: service_healthy
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "8082:8080"
+    environment:
+      BIFROST_ENCRYPTION_KEY: ${BIFROST_ENCRYPTION_KEY:-changeme}
+      # config.json usa env.BIFROST_DB_PASSWORD (el *_FILE no lo resuelve Bifrost)
+      BIFROST_DB_PASSWORD: ${BIFROST_DB_PASSWORD:-bifrost_dev_change_me}
+      BIFROST_DB_PASSWORD_FILE: /run/secrets/bifrost_db_password
+    secrets:
+      - bifrost_db_password
     volumes:
-      - redis_data:/data
+      - ./bifrost_config.json:/app/data/config.json:ro
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/v1/models || exit 1"]
       interval: 5s
-      timeout: 3s
-      retries: 5
+      timeout: 5s
+      retries: 15
+      start_period: 25s
 
-  # API S3 :9000 — consola web MinIO :9001
+  seaweedfs:
+    image: chrislusf/seaweedfs:3.80
+    logging: *default-logging
+    command:
+      - server
+      - -dir=/data
+      - -ip.bind=0.0.0.0
+      - -filer
+      - -s3
+      - -s3.port=8333
+      - -s3.config=/etc/seaweedfs/s3.json
+      # Dev: smaller volumes, no 1GiB preallocate per .dat (see SeaweedFS wiki / issue #6465).
+      - -master.volumeSizeLimitMB=128
+      - -master.volumePreallocate=false
+    ports:
+      - "8333:8333"
+      - "9333:9333"
+      - "8888:8888"
+    volumes:
+      - ./docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+      - ./.docker-volumes/seaweedfs:/data
+    healthcheck:
+      # Use 127.0.0.1 (not localhost): S3/master may listen only on IPv4 loopback.
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://127.0.0.1:9333/cluster/status | grep -q IsLeader && nc -z 127.0.0.1 8333",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 45s
+    restart: unless-stopped
+
+  # External S3 simulator (MinIO) — separate from SeaweedFS platform storage.
+  # Use these credentials in Gratia as "External S3" (datasource or inline).
   minio:
     image: minio/minio:latest
-    restart: unless-stopped
+    logging: *default-logging
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
@@ -44,244 +109,125 @@ services:
       - "${MINIO_API_PORT:-9000}:9000"
       - "${MINIO_CONSOLE_PORT:-9001}:9001"
     volumes:
-      - minio_data:/data
-    # La imagen oficial no siempre incluye curl; comprobar estado con docker compose ps / logs
-
-  # Debian slim: chromadb tiene wheels manylinux; en Alpine/musl pip intenta compilar y falla (Rust/libgcc).
-  backend:
-    image: python:3.13-slim-bookworm
-    ports:
-      - "8000:8000"
-    volumes:
-      - ./backend:/app/backend
-      # Persistencia SQLite: ./data/sofia.db (host) <-> /app/data/sofia.db (contenedor)
-      - ./data:/app/data
-      - backend_venv:/venv
-    environment:
-      - PYTHONUNBUFFERED=1
-      # false: desactiva SlowAPI (útil para E2E Playwright sin 429)
-      - SOFIA_APP_RATE_LIMIT_ENABLED=${SOFIA_APP_RATE_LIMIT_ENABLED:-true}
-      # Compose dev: más margen que 100/min (suites E2E + UI con muchas peticiones como admin)
-      - SOFIA_APP_APPLICATION_RATE_LIMIT=${SOFIA_APP_APPLICATION_RATE_LIMIT:-250/minute}
-      # Token opcional: si se configura en Settings, /metrics exige cabecera X-Sofia-Metrics-Token.
-      # E2E / dev sin clave real: make dev-e2e fuerza true para no llamar a OpenAI al crear knowledge
-      - SOFIA_KNOWLEDGE_SKIP_EMBEDDING_VALIDATION=${SOFIA_KNOWLEDGE_SKIP_EMBEDDING_VALIDATION:-}
-    working_dir: /app
-    command: >
-      sh -c "
-        python -m venv /venv &&
-        . /venv/bin/activate &&
-        pip install --upgrade pip &&
-        pip install -r backend/requirements.txt &&
-        uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
-      "
-
-  frontend:
-    image: node:22-alpine
-    ports:
-      - "4321:4321"
-    volumes:
-      - ./frontend:/app/frontend
-      - frontend_node_modules:/app/frontend/node_modules
-      # Pie de página / build: read-root-version usa cwd `../VERSION` → `/app/VERSION`
-      - ./VERSION:/app/VERSION:ro
-    environment:
-      - API_PROXY_TARGET=http://backend:8000
-    working_dir: /app/frontend
-    command: >
-      sh -c "
-        npm install &&
-        npm run dev -- --host 0.0.0.0 --port 4321
-      "
-    depends_on:
-      - backend
-
-  litellm:
-    image: ghcr.io/berriai/litellm:v1.82.3-stable
-    restart: unless-stopped
-    ports:
-      - "${LITELLM_PORT:-4000}:4000"
-    volumes:
-      - ./litellm_config.yaml:/app/config.yaml:ro
-    environment:
-      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
-    command: ["--config", "/app/config.yaml", "--detailed_debug"]
-    depends_on: []
-
-  # --- Langfuse v3 (observabilidad LLM; UI http://localhost:3000) ---
-  # Perfil: `docker compose --profile langfuse up -d` (o `make dev-langfuse`).
-  # Credenciales por defecto solo para desarrollo: cambiar SALT / ENCRYPTION_KEY / claves MinIO y Redis.
-  # En Settings → Observabilidad, URL desde el backend: http://langfuse-web:3000
-  langfuse-clickhouse:
-    profiles:
-      - langfuse
-    image: docker.io/clickhouse/clickhouse-server:latest
-    restart: unless-stopped
-    user: "101:101"
-    environment:
-      CLICKHOUSE_DB: default
-      CLICKHOUSE_USER: ${LANGFUSE_CLICKHOUSE_USER:-clickhouse}
-      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:-clickhouse}
-    volumes:
-      - langfuse_clickhouse_data:/var/lib/clickhouse
-      - langfuse_clickhouse_logs:/var/log/clickhouse-server
-    ports:
-      - "127.0.0.1:8123:8123"
-    expose:
-      - "9000"
+      - ./.docker-volumes/minio:/data
     healthcheck:
-      test: wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/minio/health/live || exit 1"]
       interval: 5s
       timeout: 5s
-      retries: 10
-      start_period: 5s
-
-  langfuse-minio:
-    profiles:
-      - langfuse
-    image: cgr.dev/chainguard/minio:latest
+      retries: 12
+      start_period: 10s
     restart: unless-stopped
-    entrypoint: sh
-    command: -c 'mkdir -p /data/langfuse && minio server --address ":9000" --console-address ":9001" /data'
+
+  minio-init:
+    image: minio/mc:latest
+    logging: *default-logging
+    depends_on:
+      minio:
+        condition: service_healthy
     environment:
-      MINIO_ROOT_USER: ${LANGFUSE_MINIO_ROOT_USER:-minio}
-      MINIO_ROOT_PASSWORD: ${LANGFUSE_MINIO_ROOT_PASSWORD:-miniosecret}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      MINIO_EXTERNAL_BUCKET: ${MINIO_EXTERNAL_BUCKET:-external-demo}
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - |
+        set -e
+        mc alias set dev http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        mc mb --ignore-existing "dev/$$MINIO_EXTERNAL_BUCKET"
+        printf '%s\n' 'Sample document for Gratia external S3 sync.' | mc pipe "dev/$$MINIO_EXTERNAL_BUCKET/docs/welcome.txt"
+        mc ls -r "dev/$$MINIO_EXTERNAL_BUCKET/"
+    restart: "no"
+
+  tika:
+    image: apache/tika:latest-full
+    logging: *default-logging
     ports:
-      - "${LANGFUSE_MINIO_PORT:-9090}:9000"
-      - "127.0.0.1:9091:9001"
-    volumes:
-      - langfuse_minio_data:/data
+      - "9998:9998"
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xmx1536m"
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 2s
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9998/version || exit 1"]
+      interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 5s
-
-  langfuse-redis:
-    profiles:
-      - langfuse
-    image: docker.io/redis:7
+      start_period: 45s
     restart: unless-stopped
-    environment:
-      REDIS_PASSWORD: ${LANGFUSE_REDIS_AUTH:-myredissecret}
-    command: >
-      sh -c "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --maxmemory-policy noeviction"
+
+  gratiamesh:
+    build:
+      context: ./gratia-backend
+      dockerfile: Dockerfile.dev
+    logging: *default-logging
     ports:
-      - "127.0.0.1:6380:6379"
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      DATABASE_URL: postgres://gratia:gratia@gratia-db:5432/gratia?sslmode=disable&search_path=gratia,public
+      BIFROST_BASE_URL: http://bifrost:8080
+      BIFROST_URL: http://bifrost:8080
+      BIFROST_API_KEY: ${BIFROST_API_KEY:-}
+      TIKA_BASE_URL: http://tika:9998
+      TIKA_TIMEOUT_SECONDS: "300"
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-gratia}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-gratia_dev_secret}
+      S3_BUCKET: ${S3_BUCKET:-gratia}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_FORCE_PATH_STYLE: "true"
+      JWT_SECRET: ${JWT_SECRET:-gratia-jwt-secret-change-me-in-production}
+      LANGFUSE_ENABLED: ${LANGFUSE_ENABLED:-true}
+      LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-gratiamesh}
     volumes:
-      - langfuse_redis_data:/data
+      - ./gratia-backend:/app
+      - ./.docker-volumes/go-mod:/go/pkg/mod
+    depends_on:
+      gratia-db:
+        condition: service_healthy
+      bifrost:
+        condition: service_healthy
+        required: false
+      tika:
+        condition: service_healthy
+        required: false
+      seaweedfs:
+        condition: service_healthy
+        required: true
+    command: ["air", "-c", ".air.toml"]
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
-      interval: 3s
-      timeout: 10s
-      retries: 10
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 120s
 
-  langfuse-postgres:
-    profiles:
-      - langfuse
-    image: docker.io/postgres:${LANGFUSE_POSTGRES_VERSION:-17}
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${LANGFUSE_POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${LANGFUSE_POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: ${LANGFUSE_POSTGRES_DB:-postgres}
-      TZ: UTC
-      PGTZ: UTC
+  gratia-frontend:
+    build:
+      context: ./gratia-frontend
+      dockerfile: Dockerfile.dev
+    logging: *default-logging
     ports:
-      - "127.0.0.1:5433:5432"
+      - "4321:4321"
+    environment:
+      NODE_ENV: development
+      API_PROXY_TARGET: http://gratiamesh:8080
     volumes:
-      - langfuse_postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
-      interval: 3s
-      timeout: 3s
-      retries: 10
-
-  langfuse-worker:
-    profiles:
-      - langfuse
-    image: docker.io/langfuse/langfuse-worker:3
-    restart: unless-stopped
+      - ./gratia-frontend:/app
+      - /app/node_modules
     depends_on:
-      langfuse-postgres:
+      gratiamesh:
         condition: service_healthy
-      langfuse-minio:
-        condition: service_healthy
-      langfuse-redis:
-        condition: service_healthy
-      langfuse-clickhouse:
-        condition: service_healthy
-    ports:
-      - "127.0.0.1:3030:3030"
-    environment: &langfuse-app-env
-      NEXTAUTH_URL: ${LANGFUSE_NEXTAUTH_URL:-http://localhost:3000}
-      DATABASE_URL: ${LANGFUSE_DATABASE_URL:-postgresql://postgres:postgres@langfuse-postgres:5432/postgres}
-      SALT: ${LANGFUSE_SALT:-mysalt}
-      ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
-      TELEMETRY_ENABLED: ${LANGFUSE_TELEMETRY_ENABLED:-false}
-      LANGFUSE_ENABLE_EXPERIMENTAL_FEATURES: "false"
-      CLICKHOUSE_MIGRATION_URL: ${LANGFUSE_CLICKHOUSE_MIGRATION_URL:-clickhouse://langfuse-clickhouse:9000}
-      CLICKHOUSE_URL: ${LANGFUSE_CLICKHOUSE_URL:-http://langfuse-clickhouse:8123}
-      CLICKHOUSE_USER: ${LANGFUSE_CLICKHOUSE_USER:-clickhouse}
-      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:-clickhouse}
-      CLICKHOUSE_CLUSTER_ENABLED: "false"
-      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: ${LANGFUSE_S3_EVENT_UPLOAD_BUCKET:-langfuse}
-      LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
-      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: ${LANGFUSE_MINIO_ROOT_USER:-minio}
-      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_MINIO_ROOT_PASSWORD:-miniosecret}
-      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://langfuse-minio:9000
-      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
-      LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
-      LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: ${LANGFUSE_S3_MEDIA_UPLOAD_BUCKET:-langfuse}
-      LANGFUSE_S3_MEDIA_UPLOAD_REGION: auto
-      LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: ${LANGFUSE_MINIO_ROOT_USER:-minio}
-      LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_MINIO_ROOT_PASSWORD:-miniosecret}
-      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://localhost:9090
-      LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
-      LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
-      REDIS_HOST: langfuse-redis
-      REDIS_PORT: "6379"
-      REDIS_AUTH: ${LANGFUSE_REDIS_AUTH:-myredissecret}
-      REDIS_TLS_ENABLED: "false"
+    command: ["npm", "run", "dev", "--", "--host"]
 
-  langfuse-web:
-    profiles:
-      - langfuse
-    image: docker.io/langfuse/langfuse:3
-    restart: unless-stopped
-    depends_on:
-      langfuse-postgres:
-        condition: service_healthy
-      langfuse-minio:
-        condition: service_healthy
-      langfuse-redis:
-        condition: service_healthy
-      langfuse-clickhouse:
-        condition: service_healthy
-    ports:
-      - "${LANGFUSE_WEB_PORT:-3000}:3000"
-    environment:
-      <<: *langfuse-app-env
-      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-mysecret}
-      LANGFUSE_INIT_ORG_ID: ${LANGFUSE_INIT_ORG_ID:-}
-      LANGFUSE_INIT_ORG_NAME: ${LANGFUSE_INIT_ORG_NAME:-}
-      LANGFUSE_INIT_PROJECT_ID: ${LANGFUSE_INIT_PROJECT_ID:-}
-      LANGFUSE_INIT_PROJECT_NAME: ${LANGFUSE_INIT_PROJECT_NAME:-}
-      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_INIT_PROJECT_PUBLIC_KEY:-}
-      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_INIT_PROJECT_SECRET_KEY:-}
-      LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_INIT_USER_EMAIL:-}
-      LANGFUSE_INIT_USER_NAME: ${LANGFUSE_INIT_USER_NAME:-}
-      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_INIT_USER_PASSWORD:-}
+secrets:
+  db_password:
+    file: .secrets/db_password.txt
+  bifrost_db_password:
+    file: .secrets/bifrost_db_password.txt
 
 volumes:
-  frontend_node_modules:
-  backend_venv:
-  postgres_data:
-  redis_data:
-  minio_data:
-  langfuse_postgres_data:
-  langfuse_clickhouse_data:
-  langfuse_clickhouse_logs:
-  langfuse_minio_data:
-  langfuse_redis_data:
+  go-mod-cache:
+  gratia_pgdata:

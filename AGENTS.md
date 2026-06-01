@@ -1,86 +1,319 @@
-# Agent Guidelines for GratiaMesh
+# GratiaMesh — Agent Knowledge Base
 
-Compact reference for OpenCode sessions. When in doubt, trust executable config over this file.
+> Referencia compacta para sesiones de IDE/AI sobre **GratiaMesh** (raíz del repositorio).
+> Cuando dudes, **manda lo ejecutable** (`Makefile`, `docker-compose.yml`, `gratia-backend/go.mod`) sobre este documento.
 
-## 1. Developer Commands (from repo root)
+---
 
-Always prefer `make` shortcuts; they encode env vars and ordering gotchas.
+## 1. Qué es GratiaMesh
 
-- **Dev stack (Docker Compose):**
-  - `make dev` — backend + frontend + Postgres/Redis/MinIO/LiteLLM; rate limit ON.
-  - `make dev-e2e` — same but `SOFIA_APP_RATE_LIMIT_ENABLED=false`; **use this before Playwright** to avoid 429s.
-  - `make dev-langfuse` — adds Langfuse observability stack (`--profile langfuse`).
-  - `make dev-down` — `docker compose down -v`.
-- **Logs:**
-  - `make logs-tail` — last 200 lines.
-  - `make logs-errors` — greps last 400 lines for `error|exception|traceback|failed|fatal|ECONNREFUSED`.
-- **Backend tests:**
-  - `make test-backend` — `cd backend && pytest`.
-  - Run a single test: `cd backend && pytest tests/test_api_subscriptions.py::test_function_name -v`.
-  - **Config:** `pyproject.toml` sets `testpaths = ["backend/tests"]` and `asyncio_mode = "auto"`.
-- **Frontend unit tests:**
-  - `make test-front` — `cd frontend && npm test` (Vitest run).
-  - Single file: `cd frontend && vitest run src/lib/api.test.ts`.
-  - Watch mode: `cd frontend && npm run test:watch`.
-  - Coverage: `make test-front-coverage` (HTML report in `frontend/coverage/`).
-- **Frontend E2E (Playwright):**
-  - First time only: `cd frontend && npm run test:e2e:install`.
-  - `make test-e2e` — full E2E suite; requires stack up (prefer `make dev-e2e`).
-  - Targeted: `make test-e2e-targeted E2E_ARGS='e2e/llms-crud.spec.ts'`.
-- **Lint / security:**
-  - `make test-ruff` — `ruff check backend/`.
-  - `make test-trivy` — scans `gratiamesh:latest` image for HIGH/CRITICAL.
-- **Load testing:**
-  - `make test-load` — endpoints públicos (`/health`, `/version`, `/ready`), sin auth. Requiere stack arriba.
-  - `make test-load-auth` — endpoints autenticados (`/auth/me`, `/llm/providers`, `/agents`), login único compartido.
-  - `make test-load-duration` — modo duración 30s, 100 concurrentes; útil para comparar iteraciones.
-  - `make test-load-history` — muestra tabla comparativa de todos los runs (`test-results/load/README.md`).
-  - `make docker-run-chat-load` — arranca imagen con **mock LLM** + rate limit OFF para testear chat.
-  - `make test-load-chat` — test carga **chat completions** (non-stream, mock LLM, no consume tokens).
-  - `make test-load-chat-stream` — test carga **chat completions streaming** (mock LLM).
-- **Build production image:** `make docker-build` — tags `gratiamesh:<VERSION>` + `gratiamesh:latest`.
+**Monolito Go** (Chi + eino + Bifrost + PostgreSQL 17) que sirve **API REST + UI Astro estática embebida en el mismo binario** (`go:embed`).
+Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apache-2.0 (ver `docs/OPEN_SOURCE_STRATEGY.md`).
 
-## 2. Architecture & Entrypoints
+**Principios:**
+- Un único binario Go (~25 MB target).
+- Sin Redis, sin WebSocket (SSE nativo), sin microservicios para el core.
+- PostgreSQL **único** datastore (datos + vectores + cola River + DLQ + ConfigStore de Bifrost).
+- Frontend Astro estático embebido vía `go:embed` en `internal/static/web/dist`.
 
-- **Monolith Docker image:** FastAPI backend + Astro SPA served from same origin.
-  - Backend entry: `backend/main.py` (FastAPI app).
-  - Frontend entry: `frontend/src/pages/` (Astro file-based routing).
-  - `Dockerfile` is multi-stage: Node build → Python 3.12 slim (Debian bookworm, **not Alpine**; needed for binary wheels like `onnxruntime`).
-- **Same-origin serving:** In production, static files mount at `/*` with SPA fallback to `index.html`; API mounts at `/api/v1/*` and `/raw/*`. In dev, Astro dev server proxies `/api` to `localhost:8000`.
-- **Database:** SQLite default (`data/sofia.db`). Docker Compose also provides **PostgreSQL 16** and Redis for testing primary/replica and caching.
-- **Version source of truth:** root `VERSION` file (semver). Injected into image at build time; exposed via `GET /api/v1/version`.
+---
 
-## 3. Backend (Python)
+## 2. Stack
 
-- **Deps:** `backend/requirements.txt`. Key stack: FastAPI, SQLAlchemy 2, Pydantic, LangGraph, OpenAI SDK, ChromaDB, Qdrant client, diskcache, slowapi, logfire.
-- **Lint / format:** **Ruff** (not Black). Use `ruff check backend/ --fix && ruff format backend/`.
-- **Tests:**
-  - Fixtures live in `backend/conftest.py` (global `client` fixture with SQLite `:memory:`).
-  - Pytest config is in `pyproject.toml`, not `pytest.ini`.
-  - A known upstream warning is filtered: `model_fields` deprecation from ChromaDB under Pydantic 2.11+.
-- **Background loops at startup:** audit prune, DB replication, LiteLLM sync, event-loop lag probe, alerting engine. In tests, `DISABLE_AUDIT_PRUNE_LOOP=1` prevents the prune loop from starting.
-- **Concurrency cap:** Global `asyncio.Semaphore` + `httpx.Limits` capped by `app_settings.max_concurrent_upstream` (default 200). See `backend/core/concurrency.py`.
+| Capa | Tecnología | Notas |
+|------|-----------|-------|
+| HTTP router | `go-chi/chi/v5` | middleware estándar, SSE transparente |
+| Orquestación IA | `cloudwego/eino` | DAG, ReAct, streaming, memoria PG |
+| LLM Gateway | **Bifrost OSS** (`maximhq/bifrost:v1.5.0`) | proxy OpenAI-compatible, multi-provider, PG compartido |
+| DB driver | `pgx/v5` | + `sqlc` para CRUD y `pgx` puro para vectoriales |
+| Vector search | `pgvector` + `pg_trgm` + RRF | fusión en una sola CTE PostgreSQL |
+| Migraciones | `pressly/goose` v3 | embebidas en binario; corren al arrancar |
+| Auth | Argon2id (PHC) + JWT en cookie `SameSite=Strict` | usuario root/root seed en migración 00001 |
+| Queue + cron | `riverqueue/river` | transaccional con DB, DLQ admin |
+| Extracción | Apache Tika (`apache/tika:latest-full`) | REST, OCR incluido |
+| Object storage | SeaweedFS (`chrislusf/seaweedfs:3.80`) | S3-compatible, knowledge + branding + adjuntos |
+| Frontend | Astro 5 + Tailwind v4 | vanilla JS (`<script is:inline>`), sin React en cliente |
+| Observabilidad | OpenTelemetry + Prometheus (`opt-in` con `--profile observability`) | Jaeger UI :16686 |
+| Toolchain Go | **Go 1.25.7+** (requerido por `pgx/v5.9.2`) | binario cacheado en `~/go/pkg/mod/golang.org/toolchain@...` |
 
-## 4. Frontend (Astro + React + Tailwind)
+---
 
-- **Framework:** Astro 5 + React 19 + Tailwind CSS v4 (utility-first; responsive prefixes `md:`, `lg:`).
-- **Tests:**
-  - Vitest 3 with `globals: true` and `environment: "node"`.
-  - **Critical:** `vitest.config.ts` explicitly excludes `**/e2e/**` so Playwright specs are never picked up by Vitest.
-  - E2E specs live in `frontend/e2e/*.spec.ts`; auth setup in `frontend/e2e/auth.setup.ts`.
-- **No ESLint config found** — rely on TypeScript compiler for type safety.
-- **Naming:** Components `PascalCase.astro` / `PascalCase.tsx`; variables/functions `camelCase`; constants `UPPER_SNAKE_CASE`.
+## 3. Estructura
 
-## 5. Testing Gotchas
+```
+./
+├── README · ARCHITECTURE · STATUS · SECURITY · PARITY_REPORT · LICENSE · TODO.md
+├── Makefile · docker-compose.yml · Dockerfile · .env.example · bifrost_config.json
+├── legacy/python-v1/                  # Python/FastAPI archivado (no desarrollar)
+├── .secrets/ · bin/ · docker/         # secretos, binarios, Postgres+SeaweedFS configs
+├── docs/                              # CONTRIBUTING · DEPLOY · OPERATIONS · OPEN_SOURCE_STRATEGY · …
+├── gratia-backend/                    # módulo Go `gratia` (Go 1.25.7, Air, sqlc, Goose)
+│   ├── main.go · go.mod · sqlc.yaml · .air.toml · Dockerfile{,.dev}
+│   ├── migrations/                    # NNNNN_*.sql Goose (embed.go)
+│   ├── queries/                       # *.sql sqlc — sin operadores vectoriales
+│   └── internal/
+│       ├── agents/ (+memory/)         # eino graphs · memory = único cruce a DB
+│       ├── agentrun/ · jobs/          # runtime de agentes · River workers + DLQ
+│       ├── auth/ · middleware/        # Argon2id+JWT · logger, rate limit, compresión
+│       ├── handlers/ · server/        # Chi handlers · router + SPA fallback + banner
+│       ├── db/                        # GENERADO por sqlc — no editar
+│       ├── repository/vectorrepo/     # pgx puro (HNSW, RRF, bulk upsert)
+│       ├── retrieval/ · embedding/    # hybrid RRF retriever · cliente embeddings Bifrost
+│       ├── llmgateway/ · bifrost/ · llmutil/   # Gateway+reconciler · cliente HTTP · helpers
+│       ├── knowledgesvc/ · extraction/ · chatmedia/   # knowledge · Tika+chunker 800/100 · adjuntos
+│       ├── datasources/ · tools/      # SQL probe · MCP + custom tools
+│       ├── appsettings/ · docs/       # config dinámico · OpenAPI runtime + Swagger
+│       ├── observability/ · metrics/  # OTel tracer · contadores Prometheus
+│       ├── httpx/ · storage/          # helpers HTTP · cliente S3 (SeaweedFS)
+│       └── static/                    # embed.go + web/dist/ (Astro build embebida)
+└── gratia-frontend/                   # Astro 5 + Tailwind v4 + Playwright
+    ├── astro.config.mjs · package.json · playwright.config.ts
+    ├── src/pages/                     # 14 páginas (.astro, prerender=true): index, login, chat,
+    │                                  # agents, knowledge, llms, tools, data-retrievers,
+    │                                  # datasources, users, metrics, settings, admin/
+    ├── src/{components,layouts,lib,styles}/   # ui+layout, BaseLayout, theme.css, global.css
+    ├── e2e/                           # Playwright specs (auth.setup.ts → .auth/user.json)
+    └── docs/UI_PLAN.md
+```
 
-- **Rate limit & E2E:** default image quota is ~100/min. Compose dev sets `SOFIA_APP_APPLICATION_RATE_LIMIT=250/minute`, but **E2E can still 429**. Always use `make dev-e2e` (disables rate limit) before running Playwright.
-- **Knowledge E2E without real LLM key:** `.txt` specs accept `ready` or `error`; `.pdf` specs require `pypdf` installed and real ingest.
-- **Playwright artifacts:** `playwright-report/` and `playwright/.auth/` are gitignored. If `test-results/` is owned by root (Docker), fix with `sudo chown -R "$USER" test-results`.
-- **E2E credentials:** default admin is `root` / `root`.
+---
 
-## 6. Operational Notes
+## 4. Dónde mirar (búsqueda rápida)
 
-- **Required env for some flows:** `OPENAI_API_KEY` is referenced by LiteLLM service in compose and by LLM tests.
-- **Langfuse:** only started with `make dev-langfuse` or `--profile langfuse`. UI at `http://localhost:3000`.
-- **Initial admin seed:** If `data/sofia.db` is missing/empty, startup creates one admin `root` / `root` (name `Root`).
-- **Cache:** hybrid `lru_cache` (immutable config) + `diskcache` (TTL data, default dir `/tmp/sofia-app-cache`).
+| Tarea | Dónde |
+|-------|-------|
+| Levantar stack local | `make dev` (ver `Makefile` §DEVELOPMENT) |
+| Quickstart + endpoints | `README.md` |
+| Cómo añadir endpoint/worker/página | `docs/CONTRIBUTING.md` |
+| Decisiones y roadmap | `ARCHITECTURE.md` |
+| Estado actual de features | `STATUS.md` (usage tokens, git, orquestación — ver avance 2026-05-30) |
+| Despliegue producción | `docs/DEPLOY.md` |
+| Operación / DLQ / runbooks | `docs/OPERATIONS.md` |
+| OSS vs Enterprise | `docs/OPEN_SOURCE_STRATEGY.md` |
+| Plan de proveedores LLM | `docs/LLM_PROVIDERS_PLAN.md` |
+| Plan de fuentes knowledge | `docs/KNOWLEDGE_SOURCES_PLAN.md` |
+| Workflows + sandboxes + imágenes Docker | `docs/WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md` |
+| Plan de UI | `gratia-frontend/docs/UI_PLAN.md` |
+| Migraciones SQL | `gratia-backend/migrations/*.sql` |
+| Queries sqlc | `gratia-backend/queries/*.sql` |
+| Modelos sqlc generados | `gratia-backend/internal/db/` (regenerar con `make sqlc-generate`; no editar a mano salvo emergencia) |
+| Usage log / tokens chat | `handlers/usage_log.go`, `llmgateway/usage_parse.go`, `queries/usage_log.sql` |
+| Usage por LLM / usuario | `GET /api/v1/llm/{id}/usage`, `GET /api/v1/users/{id}/usage` |
+| Reglas Go por área | `.cursor/rules/go-*.mdc` (root del repo) |
+| Reglas UI confirmación | `.cursor/rules/ui-confirm-modals.mdc` |
+| OpenAPI runtime | http://localhost:8080/openapi.json |
+| Swagger UI | http://localhost:8080/docs |
+
+---
+
+## 5. Comandos (siempre vía `make`)
+
+> **Regla de usuario:** *siempre considerar el Makefile para ejecutar acciones*. `make help` lista todo desde la raíz.
+
+**Desarrollo:**
+```bash
+cp .env.example .env
+make secrets-init                   # .secrets/{db,bifrost_db}_password.txt
+make dev                            # docker compose
+make dev-down                       # docker compose down
+make ps                             # contenedores corriendo
+```
+
+**Tests:**
+```bash
+make test                           # go test ./... (requiere Postgres :5432)
+make test-v                         # verbose
+make test-db                        # solo internal/db
+make test-llmgateway                # solo llmgateway
+make test-race                      # con detector de carrera
+make test-storage-int               # SeaweedFS integration (S3_ENDPOINT)
+make test-e2e                       # Playwright (auto-embed + espera gratiamesh)
+make test-e2e-targeted E2E_ARGS='e2e/llms.spec.ts'
+make test-all                       # lint + go test + embed + e2e
+```
+
+**Build & calidad:**
+```bash
+make build                          # binario bin/gratia (con frontend-embed previo)
+make docker-build                   # imagen gratiamesh:latest (multi-stage distroless)
+make docker-run-prod                # corre imagen en :8081 (con DB del compose)
+make docker-smoke                   # curls /health /ready /login/ /
+make verify-release                 # test-all + build + docker-build + docker-smoke
+make lint                           # go vet + staticcheck
+make vet                            # solo go vet
+```
+
+**Base de datos:**
+```bash
+make psql                           # PGPASSWORD=gratia psql ... (gratia/gratia@localhost:5432)
+make sqlc-generate                  # regenera internal/db/*
+make postgres-clean                 # DESTRUCTIVO: borra volumen pgdata
+```
+
+**Seguridad (Trivy vía Docker):**
+```bash
+make trivy-fs                       # filesystem gratia-backend/
+make trivy-container                # imagen gratiamesh:latest
+make trivy-security                 # ambos
+# Opcional: TRIVY_SEVERITY=HIGH,CRITICAL
+```
+
+**Go toolchain:**
+```bash
+make go-version                     # versión actual
+make go-update                      # instala Go 1.25 (sudo /usr/local/go)
+make go-mod-tidy                    # go mod tidy
+```
+
+---
+
+## 6. URLs y puertos (compose dev)
+
+| Servicio | URL | Notas |
+|----------|-----|-------|
+| GratiaMesh API + UI embed | http://localhost:8080 | Producción-like |
+| GratiaMesh UI hot reload | http://localhost:4321 | Astro dev server (proxy `/api` → :8080) |
+| Bifrost (LLM gateway) | http://localhost:8082 | `/v1/models`, `/api/providers` |
+| PostgreSQL | localhost:5432 | usuario/pass `gratia` / `gratia`; DB `gratia`; schema `gratia` |
+| Apache Tika | http://localhost:9998 | `/version`, PUT `/tika` para extraer |
+| SeaweedFS (S3) | http://localhost:8333 | API S3 (`gratia` / `gratia_dev_secret`) |
+| SeaweedFS Master | http://localhost:9333 | `/cluster/status` |
+| Swagger UI | http://localhost:8080/docs | |
+
+**Credenciales seed (migración 00001):** `root` / `root` (role `admin`). Cambiar en producción.
+
+---
+
+## 7. Convenciones
+
+### Go
+- Errores: `fmt.Errorf("contexto: %w", err)`, nunca strings sueltos.
+- `context.Context` **siempre** como primer parámetro; propaga por todas las llamadas a LLM/DB/HTTP.
+- Sin panics fuera de `init()` y boundaries asincrónicos controlados.
+- Interfaces **donde se consumen**, no donde se implementan.
+- Toda llamada a LLM/vector usa `context.WithTimeout` (30–60s por defecto).
+- Fan-out paralelo: `errgroup.WithContext`, nunca goroutines fire-and-forget.
+- `make test-race` antes de cualquier merge que toque concurrencia.
+
+### Boundaries (CRÍTICO)
+- **`internal/agents/*` NO puede importar** `pgx`, `sqlc`, `internal/db`, `internal/repository`. Solo `internal/agents/memory` está autorizado a cruzar el boundary (PostgresMessageStore).
+- Verificación obligatoria:
+  ```bash
+  cd gratia-backend
+  go list -deps ./internal/agents/... | grep -vE 'memory' \
+    | grep -E 'pgx|sqlc|internal/db|internal/repository'
+  # → debe devolver VACÍO
+  ```
+- Los agentes reciben **interfaces canónicas** (`retrieval.Retriever`, `model.ChatModel`). Adapters concretos viven en `internal/retrieval` / `internal/llmgateway`.
+
+### SQL
+- CRUD plano → `queries/*.sql` → `sqlc generate` → `internal/db/*` (no editar a mano).
+- Operadores vectoriales (`<=>`, `<->`, `<#>`) **prohibidos en `queries/`**. Van en `internal/repository/vectorrepo/` con `pgx` puro.
+- Migraciones Goose: `migrations/NNNNN_descripcion.sql` (formato up/down), embebidas vía `migrations/embed.go`, corren al arrancar gratiamesh.
+
+### Astro / UI
+- `prerender = true` en todas las páginas.
+- JS vanilla con `<script is:inline>`. **Sin React en cliente.**
+- Tailwind v4 vía `@tailwindcss/vite`. Estilos en `src/styles/global.css` + `src/lib/gratia-theme.css` + `src/lib/gratia-layout.css`.
+- Componentes reutilizables: `src/components/ui/` y `src/components/layout/`.
+- **Confirmaciones modales:** SIEMPRE `window.sofiaConfirm({...})` (montado en `BaseLayout` vía `AppConfirmDialog.astro`). **Prohibido** `window.confirm/alert/prompt` en flujos de app. En E2E asentar con `#app-confirm-ok` / `#app-confirm-cancel`.
+- Tras tocar `src/`: `make frontend-embed` re-sincroniza el `dist` embebido y triggea rebuild de Air en el contenedor.
+
+### Build (release)
+- `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 -trimpath -ldflags="-s -w -X ..."` (versión/commit/fecha inyectados, no env vars).
+- Imagen final: `gcr.io/distroless/static-debian12:nonroot` (~25 MB, uid 65532).
+- Multi-stage estricto: frontend (`node:20-alpine`) → go (`golang:1.25-alpine`) → runtime distroless.
+- Detalle completo en `.cursor/rules/go-build.mdc`.
+
+### Commits
+- **Conventional Commits en inglés**; sin líneas `Co-Authored-By: AI`.
+- DCO obligatorio: `git commit -s` añade `Signed-off-by:`.
+- PR a `develop` (no a `master`).
+- Comunicación (PRs/issues) puede ir en **español**; código, identificadores y mensajes de commit en **inglés**.
+
+---
+
+## 8. Variables de entorno (resumen)
+
+Ver `.env.example` para lista completa. Las críticas:
+
+| Variable | Default dev | Notas |
+|----------|-------------|-------|
+| `DATABASE_URL` | `postgres://gratia:gratia@localhost:5432/gratia?sslmode=disable&search_path=gratia,public` | En compose apunta a `gratia-db:5432` |
+| `BIFROST_BASE_URL` | `http://localhost:8082` (compose: `http://bifrost:8080`) | Endpoint Bifrost |
+| `BIFROST_API_KEY` | vacío | Opcional |
+| `BIFROST_ENCRYPTION_KEY` | `changeme` | **Cambiar en prod** |
+| `BIFROST_DB_PASSWORD` | `bifrost_dev_change_me` | Debe coincidir con `.secrets/bifrost_db_password.txt` |
+| `TIKA_BASE_URL` | `http://localhost:9998` | |
+| `S3_ENDPOINT` | `http://localhost:8333` | SeaweedFS |
+| `S3_ACCESS_KEY` / `S3_SECRET_KEY` | `gratia` / `gratia_dev_secret` | |
+| `S3_BUCKET` | `gratia` | |
+| `JWT_SECRET` | `gratia-jwt-secret-change-me-in-production` | **Cambiar en prod** |
+| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GOOGLE_API_KEY` | — | Consumidas por Bifrost si configuras providers |
+
+`.secrets/db_password.txt` y `.secrets/bifrost_db_password.txt` son **archivos de secreto** (gitignored). Inicializa con `make secrets-init`.
+
+---
+
+## 9. Anti-patrones / gotchas
+
+- ❌ Editar `internal/db/*.go` a mano — son **generados por sqlc**. Cambia `queries/*.sql` y corre `make sqlc-generate`.
+- ❌ Importar `pgx`/`sqlc`/`internal/db`/`internal/repository` desde `internal/agents/*` (excepto `memory/`). Rompe el boundary; el check `go list -deps` falla.
+- ❌ Operadores vectoriales en `queries/*.sql`: sqlc no entiende `<=>`. Van en `vectorrepo`.
+- ❌ `window.confirm/alert/prompt` en UI. Usa `window.sofiaConfirm()`.
+- ❌ React en cliente en páginas Astro. Solo vanilla JS `is:inline`.
+- ❌ Hardcodear versión vía env var. Inyectar con `-ldflags -X` (ver `.cursor/rules/go-build.mdc`).
+- ❌ Build local sin `-trimpath`/`CGO_ENABLED=0`: el binario filtra rutas absolutas y no es portable a distroless.
+- ❌ Olvidar `make frontend-embed` tras cambios en `gratia-frontend/src/`: el binario embebe `dist/` antiguo y los E2E ven HTML viejo.
+- ❌ Cambiar schema sin migración Goose nueva. Cada cambio de DB = `migrations/NNNNN_*.sql` correlativa.
+- ❌ Levantar gratiamesh en host sin PostgreSQL en `:5432` o sin SeaweedFS en `:8333` — los healthchecks fallan en cascada.
+- ⚠️ **Reset DB completo**: `make postgres-clean` borra `.docker-volumes/pgdata` (destructivo, requiere confirmar `yes`).
+- ⚠️ **Bifrost providers “base”**: solo `GET`/`PUT`. `POST` devuelve 409. Solo providers custom se crean con `POST`.
+
+---
+
+## 10. Endpoints principales
+
+Tablas completas en `README.md` §Endpoints. Resumen:
+
+- **Sistema:** `GET /health`, `GET /api/v1/version`, `GET /api/v1/ready`, `GET /metrics`
+- **Auth:** `POST /api/v1/auth/{register,login,logout}`, `GET /api/v1/auth/me`
+- **Users / Agents / Knowledge / Datasources / Chat sessions / Dashboard:** CRUD bajo `/api/v1/...`
+- **Knowledge avanzado:** `POST /api/v1/knowledge/upload`, `POST /api/v1/knowledge/{id}/reindex`, `POST /api/v1/knowledge/{id}/search` (RAG híbrido)
+- **Datasource probe:** `POST /api/v1/datasources/{id}/probe`
+- **Admin DLQ:** `GET/POST/DELETE /api/v1/admin/dlq/...`
+- **Bifrost passthrough:** `GET /v1/models`, `GET /v1/providers`, `POST /v1/chat/completions` (OpenAI-compatible, streaming SSE soportado)
+
+---
+
+## 11. Testing — convenciones rápidas
+
+- **Tests Go:** requieren PostgreSQL en `localhost:5432` (levanta con `make dev` antes). Tests viven junto al código (`*_test.go`). Frame: `stretchr/testify`.
+- **Tests de agentes:** mockean `retrieval.Retriever` y `model.ChatModel`. **No** usan PostgreSQL real.
+- **E2E Playwright:** `gratia-frontend/e2e/*.spec.ts`. Auth via `auth.setup.ts` → `.auth/user.json`. Requiere stack + embed. `make test-e2e` lo automatiza (incluye `frontend-embed` y espera healthcheck).
+- **Datos iniciales en tests E2E:** usuario seed `root`/`root`.
+- **Boundary check** (obligatorio en CI): ver §7.
+
+---
+
+## 12. Roadmap / estado (resumen)
+
+Ver `STATUS.md` y `ARCHITECTURE.md` para el desglose detallado. Implementado a fecha del último update:
+
+| Wave | Tarea | Estado |
+|------|-------|--------|
+| Foundation | Scaffolding, Postgres custom, Bifrost+PG, Auth, DB layer | ✅ |
+| Core | LLM mgmt, Bifrost integration, Agents CRUD, Knowledge (Tika+chunking), Datasources, Dashboard | ✅ |
+| RAG | Embeddings + HNSW + Hybrid retriever RRF | ⏳ parcial |
+| Async/Stream | SSE chat, River workers + DLQ, Rate limit, Compresión, OTel | ✅ excepto OTel completo y River stub |
+| Gobierno (fase 6) | Import/export, auditoría avanzada, API keys programáticas | ❌ pendiente |
+
+---
+
+## 13. Notas finales
+
+- **`Makefile` es la interfaz primaria.** No inventes comandos sueltos; añade un target si falta.
+- **Documentación OpenAPI es dinámica:** se genera en runtime desde el router Chi (`internal/docs`). No hay `swag init` ni archivos estáticos que mantener.
+- **`internal/static/web/dist`** se considera **artefacto de build**, no fuente. La fuente es `gratia-frontend/src/`.
+- **Reglas Cursor (`.cursor/rules/go-*.mdc`)** del repo padre aplican aquí: build, módulos, errors, concurrencia, formato, idiomatic, performance, security, structure.
+- Si vas a tocar varias áreas en paralelo, declara las suposiciones explícitas antes de implementar (ver `general-cursor-rules`: "Think Before Coding" + "Simplicity First" + "Surgical Changes" + "Goal-Driven Execution").

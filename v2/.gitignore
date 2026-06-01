@@ -1,4 +1,0 @@
-.docker-volumes/
-.secrets/*.txt
-!.secrets/*.example
-.env

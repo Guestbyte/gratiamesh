@@ -1,0 +1,88 @@
+package handlers
+
+import (
+	"encoding/json"
+	"net/http"
+
+	"gratia/internal/agents"
+	"gratia/internal/db"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+// agentOrchestrationJSON is the API shape for supervisor/chain topology.
+type agentOrchestrationJSON struct {
+	Children []string `json:"children,omitempty"`
+	Steps    []string `json:"steps,omitempty"`
+}
+
+// agentResponse serializes agents with orchestration_config as JSON object (not base64 []byte).
+type agentResponse struct {
+	ID                  uuid.UUID              `json:"id"`
+	Indicator           string                 `json:"indicator"`
+	Name                string                 `json:"name"`
+	AgentType           string                 `json:"agentType"`
+	LLMProviderID       uuid.NullUUID          `json:"llmProviderId"`
+	SystemPrompt        pgtype.Text            `json:"systemPrompt"`
+	Enabled             bool                   `json:"enabled"`
+	AvatarURL           pgtype.Text            `json:"avatarUrl"`
+	KnowledgeIds        []uuid.UUID            `json:"knowledgeIds"`
+	ChatMemoryLimit     int32                  `json:"chatMemoryLimit"`
+	CreatedAt           pgtype.Timestamptz     `json:"createdAt"`
+	UpdatedAt           pgtype.Timestamptz     `json:"updatedAt"`
+	LLMID               uuid.NullUUID          `json:"llmId"`
+	Description         pgtype.Text            `json:"description"`
+	Temperature         pgtype.Float8          `json:"temperature"`
+	AvatarStorageKey    pgtype.Text            `json:"avatarStorageKey"`
+	OrchestrationConfig agentOrchestrationJSON `json:"orchestrationConfig"`
+}
+
+func orchestrationConfigForAPI(raw []byte) agentOrchestrationJSON {
+	cfg := agents.ParseOrchestrationConfig(raw)
+	out := agentOrchestrationJSON{}
+	for _, id := range cfg.Children {
+		out.Children = append(out.Children, id.String())
+	}
+	for _, id := range cfg.Steps {
+		out.Steps = append(out.Steps, id.String())
+	}
+	return out
+}
+
+func newAgentResponse(a db.GratiaAgent) agentResponse {
+	return agentResponse{
+		ID:                  a.ID,
+		Indicator:           a.Indicator,
+		Name:                a.Name,
+		AgentType:           a.AgentType,
+		LLMProviderID:       a.LLMProviderID,
+		SystemPrompt:        a.SystemPrompt,
+		Enabled:             a.Enabled,
+		AvatarURL:           a.AvatarURL,
+		KnowledgeIds:        a.KnowledgeIds,
+		ChatMemoryLimit:     a.ChatMemoryLimit,
+		CreatedAt:           a.CreatedAt,
+		UpdatedAt:           a.UpdatedAt,
+		LLMID:               a.LLMID,
+		Description:         a.Description,
+		Temperature:         a.Temperature,
+		AvatarStorageKey:    a.AvatarStorageKey,
+		OrchestrationConfig: orchestrationConfigForAPI(a.OrchestrationConfig),
+	}
+}
+
+func writeAgentJSON(w http.ResponseWriter, status int, agent db.GratiaAgent) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(newAgentResponse(agent))
+}
+
+func writeAgentsJSON(w http.ResponseWriter, agents []db.GratiaAgent) {
+	out := make([]agentResponse, 0, len(agents))
+	for _, a := range agents {
+		out = append(out, newAgentResponse(a))
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
+}

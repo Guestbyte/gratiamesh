@@ -1,0 +1,27 @@
+package agentrun
+
+import (
+	"context"
+	"testing"
+
+	"gratia/internal/agents"
+	"gratia/internal/db"
+
+	"github.com/google/uuid"
+)
+
+func TestBuildToolsetLeafHasNoDelegateTools(t *testing.T) {
+	toolList, subAgents := BuildToolset(context.Background(), nil, db.GratiaAgent{
+		ID:        uuid.New(),
+		AgentType: agents.TypeLeaf,
+	}, nil, nil)
+
+	for _, tool := range toolList {
+		if len(tool.Name) > 11 && tool.Name[:11] == "call_agent_" {
+			t.Fatalf("leaf agent should not expose delegate tools, got %q", tool.Name)
+		}
+	}
+	if len(subAgents) != 0 {
+		t.Fatalf("expected no sub-agents for leaf, got %d", len(subAgents))
+	}
+}

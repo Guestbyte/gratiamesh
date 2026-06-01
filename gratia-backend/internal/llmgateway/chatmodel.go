@@ -1,0 +1,82 @@
+package llmgateway
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/cloudwego/eino/components/model"
+	"github.com/cloudwego/eino/schema"
+)
+
+// chatmodel.go owns the eino BifrostChatModel type and the non-streaming
+// Generate path. Streaming lives in chatmodel_stream.go and the
+// request/response codec lives in chatmodel_codec.go.
+
+// BifrostChatModel implements eino's ToolCallingChatModel interface using
+// Bifrost as the backend. The "model id" carries provider + model name in
+// the Bifrost-native format produced by BifrostModelID(provider, name).
+type BifrostChatModel struct {
+	gateway     Gateway
+	modelID     string
+	tools       []*schema.ToolInfo
+	temperature float64
+	setTemp     bool
+}
+
+// NewBifrostChatModel creates a chat model backed by Bifrost. The model
+// id is opaque to this type; whatever BifrostModelID produced must round-
+// trip to the gateway unchanged.
+func NewBifrostChatModel(gateway Gateway, modelID string) *BifrostChatModel {
+	return &BifrostChatModel{
+		gateway: gateway,
+		modelID: modelID,
+	}
+}
+
+// WithTemperature returns a copy that sends this temperature on each
+// request, overriding any default the gateway would inject. Nil-safe so
+// callers can chain it after BuildChatModel without a separate guard.
+func (m *BifrostChatModel) WithTemperature(t float64) *BifrostChatModel {
+	if m == nil {
+		return nil
+	}
+	out := *m
+	out.temperature = t
+	out.setTemp = true
+	return &out
+}
+
+// WithTools implements model.ToolCallingChatModel. Returns a NEW
+// instance (immutable receiver) so multiple supervisors can bind their
+// own tool sets to the same underlying model id without interfering.
+func (m *BifrostChatModel) WithTools(tools []*schema.ToolInfo) (model.ToolCallingChatModel, error) {
+	if len(tools) == 0 {
+		return m, nil
+	}
+	return &BifrostChatModel{
+		gateway:     m.gateway,
+		modelID:     m.modelID,
+		tools:       tools,
+		temperature: m.temperature,
+		setTemp:     m.setTemp,
+	}, nil
+}
+
+// Generate implements model.BaseChatModel — non-streaming call to Bifrost.
+// The body is fully consumed and closed inside parseChatCompletion.
+func (m *BifrostChatModel) Generate(ctx context.Context, input []*schema.Message, opts ...model.Option) (*schema.Message, error) {
+	req := m.toChatRequest(input, false)
+
+	body, err := m.gateway.ChatCompletions(ctx, req)
+	if err != nil {
+		return nil, fmt.Errorf("bifrost generate: %w", err)
+	}
+	defer body.Close()
+
+	msg, prompt, completion, err := parseChatCompletion(body)
+	if err != nil {
+		return nil, err
+	}
+	RecordUsage(ctx, prompt, completion)
+	return msg, nil
+}

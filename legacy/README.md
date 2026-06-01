@@ -1,15 +1,16 @@
-# Línea legacy (deprecada)
+# Líneas legacy (archivadas)
 
-El stack **Python + FastAPI + Astro** en la raíz de este repositorio (`backend/`, `frontend/`, imagen Docker `gratiamesh` basada en uvicorn) está **deprecado**.
+## Python v1 — `python-v1/`
 
-## Producto actual
+Stack **FastAPI + Astro** deprecado (tag git `legacy/python-v1-final`). Código en [`python-v1/`](python-v1/).
 
-Toda la documentación, releases y estrategia Open Source aplican a:
+No hay releases ni roadmap público salvo parches de seguridad acordados.
 
-**[v2/](../v2/)** — GratiaMesh en Go (Chi + eino + Bifrost + PostgreSQL).
+## Producto actual (raíz del repositorio)
 
-- Quickstart: `cd v2 && make dev`
-- Licencia OSS: [v2/LICENSE](../v2/LICENSE) (Apache-2.0)
-- Estrategia: [v2/docs/OPEN_SOURCE_STRATEGY.md](../v2/docs/OPEN_SOURCE_STRATEGY.md)
+**GratiaMesh** — monolito Go (Chi + eino + Bifrost + PostgreSQL 17).
 
-No se publican nuevas versiones Docker ni roadmap público para el árbol Python salvo correcciones críticas de seguridad acordadas con mantenedores.
+- Quickstart: `cp .env.example .env && make secrets-init && make dev`
+- Licencia Core: [`LICENSE`](../LICENSE) (Apache-2.0)
+- Estrategia: [`docs/OPEN_SOURCE_STRATEGY.md`](../docs/OPEN_SOURCE_STRATEGY.md)
+- Estado: [`STATUS.md`](../STATUS.md)

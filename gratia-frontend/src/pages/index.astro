@@ -1,0 +1,244 @@
+---
+import BaseLayout from '@layouts/BaseLayout.astro';
+import LoadingSpinner from '@components/ui/LoadingSpinner.astro';
+import KpiHero from '@components/ui/KpiHero.astro';
+import KpiChip from '@components/ui/KpiChip.astro';
+import Icon from '@components/ui/Icon.astro';
+
+export const prerender = true;
+---
+
+<BaseLayout title="Dashboard" activeNav="dashboard">
+  <a
+    href="/admin/dlq"
+    class="kpi-alert mb-4"
+    data-state="error"
+    data-testid="kpi-failed-jobs-banner"
+    id="kpi-failed-jobs-banner"
+    hidden
+  >
+    <span class="kpi-alert__icon">
+      <Icon name="shieldAlert" size={18} />
+    </span>
+    <div class="kpi-alert__body">
+      <div class="kpi-alert__label">Failed jobs</div>
+      <div class="kpi-alert__sub">Background jobs that ended in error and moved to the dead-letter queue.</div>
+    </div>
+    <div class="kpi-alert__count tabular-nums" id="kpi-failed-jobs">—</div>
+  </a>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3" data-testid="kpi-activity">
+    <KpiHero label="Chat requests · last 24h" valueId="kpi-chat-requests" subline="UI chat, agents and API calls" />
+    <KpiHero label="Tokens · last 24h" valueId="kpi-chat-tokens" subline="Total tokens in + out (when reported)" />
+  </div>
+
+  <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-2 mb-4" data-testid="kpi-inventory">
+    <KpiChip label="Users" valueId="kpi-users" href="/users" />
+    <KpiChip label="Agents" valueId="kpi-agents" href="/agents" />
+    <KpiChip label="LLMs" valueId="kpi-llms" href="/llms" />
+    <KpiChip label="Knowledge" valueId="kpi-knowledge" href="/knowledge" />
+    <KpiChip label="Datasources" valueId="kpi-datasources" href="/datasources" />
+    <KpiChip label="Sessions" valueId="kpi-sessions" href="/chat" />
+    <KpiChip label="Messages" valueId="kpi-messages" href="/chat" />
+  </div>
+
+  <div class="card gm-panel gm-panel--padded">
+    <div class="flex flex-wrap justify-between items-center gap-3 mb-3">
+      <h3 class="text-lg font-semibold text-foreground m-0">Recent Activity</h3>
+      <div class="flex flex-wrap gap-2">
+        <select id="activity-status" class="input-field text-sm" style="width:auto;min-width:7rem;" aria-label="activity-status">
+          <option value="">All statuses</option>
+          <option value="ok">OK</option>
+          <option value="error">Error</option>
+        </select>
+        <select id="activity-user" class="input-field text-sm" style="width:auto;min-width:7rem;" aria-label="activity-user">
+          <option value="">All users</option>
+        </select>
+        <select id="activity-model" class="input-field text-sm" style="width:auto;min-width:7rem;" aria-label="activity-model">
+          <option value="">All models</option>
+        </select>
+        <select id="activity-limit" class="input-field text-sm" style="width:auto;min-width:7rem;" aria-label="activity-limit">
+          <option value="10" selected>10 rows</option>
+          <option value="20">20 rows</option>
+          <option value="50">50 rows</option>
+          <option value="100">100 rows</option>
+        </select>
+      </div>
+    </div>
+    <p class="text-xs text-[var(--text-muted)] mb-3">Recent LLM usage from UI chat, agent runs and external API keys.</p>
+    <div class="gm-table-wrap">
+      <table class="gm-table">
+        <thead>
+          <tr>
+            <th class="gm-table__th">Timestamp</th>
+            <th class="gm-table__th">Type</th>
+            <th class="gm-table__th">User</th>
+            <th class="gm-table__th">Model / Agent</th>
+            <th class="gm-table__th">Tokens</th>
+            <th class="gm-table__th">Latency</th>
+            <th class="gm-table__th">Status</th>
+          </tr>
+        </thead>
+        <tbody id="activity-table-body">
+          <tr>
+            <td colspan="7" class="gm-table__empty">
+              <LoadingSpinner label="Loading activity..." />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script is:inline>
+    function fmtNum(n) {
+      if (n == null) return '-';
+      return Number(n).toLocaleString();
+    }
+
+    function setText(id, v) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = v ?? '-';
+    }
+
+    function updateFailedJobsBanner(value) {
+      const banner = document.getElementById('kpi-failed-jobs-banner');
+      if (!banner) return;
+      const n = Number(value || 0);
+      banner.hidden = n <= 0;
+    }
+
+    async function loadStats() {
+      try {
+        const res = await fetch('/api/v1/dashboard/stats', { credentials: 'include' });
+        if (!res.ok) return;
+        const s = await res.json();
+        setText('kpi-users', fmtNum(s.users));
+        setText('kpi-agents', fmtNum(s.agents));
+        setText('kpi-llms', fmtNum(s.llms));
+        setText('kpi-knowledge', fmtNum(s.knowledge));
+        setText('kpi-datasources', fmtNum(s.datasources));
+        setText('kpi-sessions', fmtNum(s.sessions));
+        setText('kpi-messages', fmtNum(s.messages));
+        setText('kpi-failed-jobs', fmtNum(s.failed_jobs));
+        setText('kpi-chat-requests', fmtNum(s.chat_requests_24h));
+        setText('kpi-chat-tokens', fmtNum(s.chat_tokens_24h));
+        updateFailedJobsBanner(s.failed_jobs);
+      } catch (_e) {
+        /* ignore */
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    let activityCache = [];
+
+    async function loadActivity() {
+      const tbody = document.getElementById('activity-table-body');
+      if (!tbody) return;
+      try {
+        const res = await fetch('/api/v1/dashboard/activity', { credentials: 'include' });
+        if (!res.ok) {
+          tbody.innerHTML = '<tr><td colspan="7" class="gm-table__empty text-gm-steel">No activity</td></tr>';
+          return;
+        }
+        const data = await res.json();
+        activityCache = data.items || [];
+        renderActivity();
+      } catch (_e) {
+        tbody.innerHTML =
+          '<tr><td colspan="7" class="gm-table__empty text-gm-steel">Failed to load</td></tr>';
+      }
+    }
+
+    function fillActivityFilters() {
+      const users = [...new Set(activityCache.map((j) => j.user).filter(Boolean))].sort();
+      const models = [...new Set(activityCache.map((j) => j.model).filter(Boolean))].sort();
+      const userSel = document.getElementById('activity-user');
+      const modelSel = document.getElementById('activity-model');
+      const curUser = userSel?.value || '';
+      const curModel = modelSel?.value || '';
+      if (userSel) {
+        userSel.innerHTML = '<option value="">All users</option>' +
+          users.map((u) => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('');
+        userSel.value = curUser;
+      }
+      if (modelSel) {
+        modelSel.innerHTML = '<option value="">All models</option>' +
+          models.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+        modelSel.value = curModel;
+      }
+    }
+
+    function renderActivity() {
+      const tbody = document.getElementById('activity-table-body');
+      if (!tbody) return;
+      const status = document.getElementById('activity-status')?.value || '';
+      const user = document.getElementById('activity-user')?.value || '';
+      const model = document.getElementById('activity-model')?.value || '';
+      const limit = parseInt(document.getElementById('activity-limit')?.value || '10', 10);
+
+      let items = activityCache;
+      if (status) items = items.filter((j) => j.status === status);
+      if (user) items = items.filter((j) => j.user === user);
+      if (model) items = items.filter((j) => j.model === model);
+      items = items.slice(0, limit);
+
+      fillActivityFilters();
+
+      if (!items.length) {
+        tbody.innerHTML =
+          '<tr><td colspan="7" class="gm-table__empty text-gm-steel">No activity matches filters</td></tr>';
+        return;
+      }
+      tbody.innerHTML = items
+        .map((j) => {
+          const tin = j.tokens_in ?? j.tokensIn ?? 0;
+          const tout = j.tokens_out ?? j.tokensOut ?? 0;
+          const total = j.tokens_total ?? tin + tout;
+          const tokCell =
+            total > 0
+              ? `<span class="font-medium tabular-nums">${Number(total).toLocaleString()}</span> <span class="text-[var(--text-muted)]">(${tin}+${tout})</span>`
+              : '<span class="text-[var(--text-muted)]">—</span>';
+          const lat = j.latency_ms != null ? j.latency_ms + ' ms' : '—';
+          const badge = j.status === 'ok' ? 'badge-success' : 'badge-error';
+          const ts = j.timestamp ? new Date(j.timestamp).toLocaleString() : '-';
+          const action = j.action || j.source || 'chat';
+          return (
+            `<tr class="gm-table__tr"><td class="gm-table__td text-xs whitespace-nowrap">${escapeHtml(ts)}</td>` +
+            `<td class="gm-table__td text-xs">${escapeHtml(action)}</td>` +
+            `<td class="gm-table__td text-xs">${escapeHtml(j.user || '-')}</td>` +
+            `<td class="gm-table__td text-xs font-mono">${escapeHtml(j.model || '-')}</td>` +
+            `<td class="gm-table__td text-xs tabular-nums">${tokCell}</td>` +
+            `<td class="gm-table__td text-xs">${lat}</td>` +
+            `<td class="gm-table__td"><span class="badge ${badge}">${escapeHtml(j.status)}</span></td></tr>`
+          );
+        })
+        .join('');
+    }
+
+    ['activity-status', 'activity-user', 'activity-model', 'activity-limit'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('change', renderActivity);
+    });
+
+    function startDashboardPolling() {
+      loadStats();
+      loadActivity();
+      setInterval(() => {
+        loadStats();
+        loadActivity();
+      }, 15000);
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', startDashboardPolling);
+    } else {
+      startDashboardPolling();
+    }
+  </script>
+</BaseLayout>

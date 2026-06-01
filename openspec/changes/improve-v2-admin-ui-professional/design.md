@@ -1,6 +1,6 @@
 ## Context
 
-GratiaMesh v2 is a Go monolith (Chi + eino + Bifrost + PostgreSQL 17) with an Astro static frontend embedded in the binary via `embed.FS`. The frontend lives in `v2/gratia-frontend/` and builds into `v2/gratia-backend/web/dist/`. Currently v2 has 11 Astro pages, a `BaseLayout.astro` with sidebar, and a comprehensive `UI_PLAN.md` (14 pages + 7 shared components), but the implementation is partial:
+GratiaMesh v2 is a Go monolith (Chi + eino + Bifrost + PostgreSQL 17) with an Astro static frontend embedded in the binary via `embed.FS`. The frontend lives in `gratia-frontend/` and builds into `gratia-backend/web/dist/`. Currently v2 has 11 Astro pages, a `BaseLayout.astro` with sidebar, and a comprehensive `UI_PLAN.md` (14 pages + 7 shared components), but the implementation is partial:
 
 - **Complete**: `/` (dashboard basics), `/agents` (CRUD + modals), `/users` (CRUD), `/llms` (tabs + playground), `/chat` (sessions + messages), `/login`, `/admin/dlq`
 - **Stubs/minimal**: `/settings` (2 cards only), `/knowledge` (not found or minimal), `/datasources` (not found or minimal), `/metrics` (not found or minimal)
@@ -50,7 +50,7 @@ The existing pages use inline `div` modals with `style="display:none"`, inline `
 - **Rationale**: Most v2 tables show <100 items. Client-side sort keeps the component simple and server-agnostic.
 
 ### 6. Theme CSS Extension
-- **Decision**: Extend `v2/gratia-frontend/src/lib/gratia-theme.css` with component-specific utility classes (`.data-table`, `.modal-backdrop`, `.toast-stack`) rather than using Tailwind arbitrary values.
+- **Decision**: Extend `gratia-frontend/src/lib/gratia-theme.css` with component-specific utility classes (`.data-table`, `.modal-backdrop`, `.toast-stack`) rather than using Tailwind arbitrary values.
 - **Rationale**: The existing theme file already defines the full design token system. Adding a few structural classes there keeps styling centralized and theme-aware.
 
 ### 7. Chat SSE: EventSource for Streaming
@@ -72,8 +72,8 @@ The existing pages use inline `div` modals with `style="display:none"`, inline `
 4. Refactor `/users`, `/llms`, `/chat` in parallel.
 5. Build `/knowledge`, `/datasources`, `/settings`, `/metrics` from stubs.
 6. Enhance `/` (dashboard) and `/admin/dlq`.
-7. Run `cd v2/gratia-frontend && npm run build` and verify output in `gratia-backend/web/dist/`.
-8. Run `cd v2 && make build` to verify Go binary compiles with embedded UI.
+7. Run `cd gratia-frontend && npm run build` and verify output in `gratia-backend/web/dist/`.
+8. Run `make build` to verify Go binary compiles with embedded UI.
 9. Rollback: revert commit; no DB or backend changes.
 
 ## Open Questions
