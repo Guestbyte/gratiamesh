@@ -1,13 +1,13 @@
 ## 1. Foundation — Shared UI Components
 
-- [ ] 1.1 Create `v2/gratia-frontend/src/components/ui/Modal.astro` with `<dialog>`, title/body/footer slots, size prop, Escape/overlay close
-- [ ] 1.2 Create `v2/gratia-frontend/src/components/ui/ConfirmDialog.astro`, mount in `BaseLayout.astro`, expose `window.sofiaConfirm`
-- [ ] 1.3 Create `v2/gratia-frontend/src/components/ui/Toast.astro`, mount in `BaseLayout.astro`, expose `window.sofiaToast`
-- [ ] 1.4 Create `v2/gratia-frontend/src/components/ui/StatusBadge.astro` with status prop, pulse prop, theme tokens
-- [ ] 1.5 Create `v2/gratia-frontend/src/components/ui/LoadingSpinner.astro` with inline and overlay modes
-- [ ] 1.6 Create `v2/gratia-frontend/src/components/ui/DataTable.astro` with columns/rows props, hover, stripe, empty state, client-side sort
-- [ ] 1.7 Extend `v2/gratia-frontend/src/lib/gratia-theme.css` with `.data-table`, `.modal-backdrop`, `.toast-stack`, `.slide-in-panel` utilities
-- [ ] 1.8 Verify `npm run build` in `v2/gratia-frontend` produces valid output
+- [ ] 1.1 Create `gratia-frontend/src/components/ui/Modal.astro` with `<dialog>`, title/body/footer slots, size prop, Escape/overlay close
+- [ ] 1.2 Create `gratia-frontend/src/components/ui/ConfirmDialog.astro`, mount in `BaseLayout.astro`, expose `window.sofiaConfirm`
+- [ ] 1.3 Create `gratia-frontend/src/components/ui/Toast.astro`, mount in `BaseLayout.astro`, expose `window.sofiaToast`
+- [ ] 1.4 Create `gratia-frontend/src/components/ui/StatusBadge.astro` with status prop, pulse prop, theme tokens
+- [ ] 1.5 Create `gratia-frontend/src/components/ui/LoadingSpinner.astro` with inline and overlay modes
+- [ ] 1.6 Create `gratia-frontend/src/components/ui/DataTable.astro` with columns/rows props, hover, stripe, empty state, client-side sort
+- [ ] 1.7 Extend `gratia-frontend/src/lib/gratia-theme.css` with `.data-table`, `.modal-backdrop`, `.toast-stack`, `.slide-in-panel` utilities
+- [ ] 1.8 Verify `npm run build` in `gratia-frontend` produces valid output
 
 ## 2. Refactor Existing Pages to Use Shared Components
 
@@ -38,6 +38,6 @@
 - [ ] 5.2 Test mobile responsive: sidebar collapse <768px, tables scroll horizontally, modals go full-screen
 - [ ] 5.3 Add empty states and loading skeletons to all pages (dashboard, knowledge, datasources, settings, metrics)
 - [ ] 5.4 Add keyboard shortcuts: Escape closes modals, Enter submits forms, Ctrl+K focuses global search (if search exists)
-- [ ] 5.5 Run `cd v2/gratia-frontend && npm run build` and confirm no errors; verify `web/dist/` has all pages
-- [ ] 5.6 Run `cd v2 && make build` and confirm Go binary compiles with embedded UI
-- [ ] 5.7 Smoke test: start stack with `cd v2 && make dev`, verify each page loads and basic flows work
+- [ ] 5.5 Run `cd gratia-frontend && npm run build` and confirm no errors; verify `web/dist/` has all pages
+- [ ] 5.6 Run `make build` and confirm Go binary compiles with embedded UI
+- [ ] 5.7 Smoke test: start stack with `make dev`, verify each page loads and basic flows work

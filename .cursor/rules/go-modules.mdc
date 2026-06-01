@@ -6,7 +6,7 @@ alwaysApply: false
 
 # Go Modules: gestión de dependencias
 
-Aplica al backend Go (`v2/gratia-backend/go.mod`).
+Aplica al backend Go (`gratia-backend/go.mod`).
 
 ## `go mod tidy` siempre tras tocar imports
 
@@ -14,7 +14,7 @@ Tras añadir, mover o eliminar un import, ejecutar `go mod tidy` (o `make go-mod
 
 ```bash
 # ✅ BIEN — tras añadir/quitar un import
-cd v2/gratia-backend && go mod tidy
+cd gratia-backend && go mod tidy
 
 # o vía Makefile
 make go-mod-tidy

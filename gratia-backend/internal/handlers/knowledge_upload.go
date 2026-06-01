@@ -1,0 +1,196 @@
+package handlers
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"path/filepath"
+	"strings"
+
+	"gratia/internal/db"
+	"gratia/internal/httpx"
+	"gratia/internal/knowledgesvc"
+	"gratia/internal/storage"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type UploadKnowledgeResponse struct {
+	KnowledgeID uuid.UUID `json:"knowledge_id"`
+	DocumentID  uuid.UUID `json:"document_id"`
+	Status      string    `json:"status"`
+}
+
+// UploadKnowledge creates a files-type collection (or uses knowledge_id) and ingests one document.
+func UploadKnowledge(w http.ResponseWriter, r *http.Request) {
+	if !storage.Default().Enabled() {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "object storage not configured")
+		return
+	}
+	if err := r.ParseMultipartForm(50 << 20); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "failed to parse form")
+		return
+	}
+
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "file required")
+		return
+	}
+	defer file.Close()
+
+	name := r.FormValue("name")
+	if name == "" {
+		name = header.Filename
+	}
+	description := r.FormValue("description")
+	knowledgeIDStr := strings.TrimSpace(r.FormValue("knowledge_id"))
+
+	contentType := header.Header.Get("Content-Type")
+	if contentType == "" {
+		ext := strings.ToLower(filepath.Ext(header.Filename))
+		switch ext {
+		case ".txt":
+			contentType = "text/plain"
+		case ".pdf":
+			contentType = "application/pdf"
+		case ".docx":
+			contentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+		case ".html", ".htm":
+			contentType = "text/html"
+		case ".md":
+			contentType = "text/markdown"
+		default:
+			contentType = "application/octet-stream"
+		}
+	}
+
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+
+	raw, err := io.ReadAll(io.LimitReader(file, 50<<20))
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/knowledge_upload:read", err)
+		return
+	}
+
+	var knowledgeID uuid.UUID
+	if knowledgeIDStr != "" {
+		knowledgeID, err = uuid.Parse(knowledgeIDStr)
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid knowledge_id")
+			return
+		}
+		k, err := queries.GetKnowledgeByID(ctx, knowledgeID)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		if k.SourceType == "s3" {
+			httpx.WriteError(w, http.StatusBadRequest, "cannot upload files to s3-backed knowledge; use sync-s3")
+			return
+		}
+		if k.SourceType == "drive" {
+			httpx.WriteError(w, http.StatusBadRequest, "cannot upload files to drive-backed knowledge; use sync-drive")
+			return
+		}
+		if k.SourceType == "git" {
+			httpx.WriteError(w, http.StatusBadRequest, "cannot upload files to git-backed knowledge; use sync-git")
+			return
+		}
+		if k.SourceType == "web" {
+			httpx.WriteError(w, http.StatusBadRequest, "cannot upload files to web-backed knowledge; use sync-web")
+			return
+		}
+	} else {
+		k, err := queries.CreateKnowledgeCollection(ctx, db.CreateKnowledgeCollectionParams{
+			Name:        name,
+			Description: pgtype.Text{String: description, Valid: description != ""},
+			SourceType:  "files",
+			S3Prefix:    pgtype.Text{},
+			S3Bucket:    pgtype.Text{},
+		})
+		if err != nil {
+			httpx.WriteInternalError(w, "handlers/knowledge_upload", err)
+			return
+		}
+		knowledgeID = k.ID
+	}
+
+	docID := uuid.New()
+	objectKey := storage.Key(storage.PrefixKnowledge, knowledgeID.String()+"/"+docID.String(), header.Filename)
+	if err := storage.Default().Put(ctx, objectKey, contentType, raw); err != nil {
+		httpx.WriteError(w, http.StatusInternalServerError, "storage upload failed")
+		return
+	}
+
+	doc, err := queries.CreateKnowledgeDocument(ctx, db.CreateKnowledgeDocumentParams{
+		KnowledgeID:   knowledgeID,
+		FileName:      header.Filename,
+		ContentType:   pgtype.Text{String: contentType, Valid: true},
+		FileSize:      pgtype.Int8{Int64: int64(len(raw)), Valid: true},
+		StorageKey:    pgtype.Text{String: objectKey, Valid: true},
+		ExtractedText: pgtype.Text{},
+		Status:        "pending",
+		SourceURI:     pgtype.Text{},
+	})
+	if err != nil {
+		_ = storage.Default().Delete(ctx, objectKey)
+		httpx.WriteInternalError(w, "handlers/knowledge_upload", err)
+		return
+	}
+
+	ingestErr := knowledgesvc.IngestDocument(ctx, queries, doc.ID)
+	k, _ := queries.GetKnowledgeByID(ctx, knowledgeID)
+	if ingestErr != nil && !errors.Is(ingestErr, knowledgesvc.ErrEmbeddingUnavailable) {
+		httpx.WriteErrorFromErr(w, http.StatusUnprocessableEntity, fmt.Errorf("ingest: %w", ingestErr))
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	resp := map[string]interface{}{
+		"knowledge_id": knowledgeID,
+		"document_id":  doc.ID,
+		"status":       k.Status,
+	}
+	if ingestErr != nil {
+		resp["embedding_warning"] = friendlyEmbeddingError(ingestErr)
+	}
+	_ = json.NewEncoder(w).Encode(resp)
+}
+
+func ReindexKnowledge(w http.ResponseWriter, r *http.Request) {
+	idStr := chi.URLParam(r, "id")
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	res, err := knowledgesvc.ReindexKnowledge(ctx, queries, id)
+	if err != nil {
+		if errors.Is(err, knowledgesvc.ErrIndexInProgress) {
+			httpx.WriteError(w, http.StatusConflict, err.Error())
+			return
+		}
+		if writeKnowledgeEmbeddingError(w, err) {
+			return
+		}
+		httpx.WriteInternalError(w, "handlers/knowledge_upload", err)
+		return
+	}
+	k, _ := queries.GetKnowledgeByID(ctx, id)
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(knowledgesvc.ReindexResult{
+		Documents:      res.Documents,
+		Chunks:         res.Chunks,
+		Status:         k.Status,
+		EmbeddingError: res.EmbeddingError,
+	})
+}

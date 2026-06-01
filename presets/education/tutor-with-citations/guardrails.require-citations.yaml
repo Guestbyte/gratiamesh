@@ -1,0 +1,11 @@
+id: edu-require-rag-citations
+kind: require_rag_citation
+attach_to: agent
+attach_id: edu-tutor-citations
+enabled: true
+metadata:
+  label: Exigir fuentes en respuestas del tutor
+spec:
+  min_sources: 1
+  on_missing: block
+  message: "No hay fragmentos del material del curso para responder con seguridad."

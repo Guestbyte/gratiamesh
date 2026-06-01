@@ -1,0 +1,157 @@
+package llmgateway
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+
+	"gratia/internal/chatmedia"
+
+	"github.com/cloudwego/eino/schema"
+)
+
+type chatCompletionParse struct {
+	Choices []struct {
+		Message struct {
+			Role      string            `json:"role"`
+			Content   string            `json:"content"`
+			ToolCalls []schema.ToolCall `json:"tool_calls"`
+		} `json:"message"`
+	} `json:"choices"`
+	Usage *struct {
+		PromptTokens     int32 `json:"prompt_tokens"`
+		CompletionTokens int32 `json:"completion_tokens"`
+	} `json:"usage"`
+}
+
+// chatmodel_codec.go holds the wire-format helpers shared by the
+// Generate (chatmodel.go) and Stream (chatmodel_stream.go) entry points:
+//   - request building (eino → OpenAI/Bifrost JSON)
+//   - non-streaming response parsing
+//
+// Anything that touches "what we send/receive on the wire" lives here so
+// a future Bifrost contract bump only edits one file.
+
+// toChatRequest converts the eino message list into the ChatRequest that
+// Bifrost expects. Tools and temperature are top-level OpenAI fields;
+// Bifrost does not honor tools nested under config.
+func (m *BifrostChatModel) toChatRequest(input []*schema.Message, stream bool) ChatRequest {
+	messages := make([]ChatMessage, 0, len(input))
+	for _, msg := range input {
+		messages = append(messages, ChatMessage{
+			Role:    string(msg.Role),
+			Content: einoMessageContent(msg),
+		})
+	}
+
+	req := ChatRequest{
+		Model:    m.modelID,
+		Messages: messages,
+		Stream:   stream,
+	}
+
+	if len(m.tools) > 0 {
+		tools := make([]map[string]interface{}, 0, len(m.tools))
+		for _, t := range m.tools {
+			fn, err := toolInfoToOpenAIFunction(t)
+			if err != nil {
+				continue
+			}
+			tools = append(tools, map[string]interface{}{
+				"type":     "function",
+				"function": fn,
+			})
+		}
+		req.Tools = tools
+		req.ToolChoice = "auto"
+	}
+	if m.setTemp {
+		t := m.temperature
+		req.Temperature = &t
+	}
+
+	return req
+}
+
+// einoMessageContent picks the right OpenAI content shape for a message.
+// Multimodal user inputs (text + images) get the structured-parts form
+// via chatmedia; everything else falls back to the plain string field.
+func einoMessageContent(msg *schema.Message) interface{} {
+	if msg == nil {
+		return ""
+	}
+	if len(msg.UserInputMultiContent) > 0 {
+		if parts := chatmedia.EinoPartsToOpenAI(msg.UserInputMultiContent); len(parts) > 0 {
+			return parts
+		}
+	}
+	return msg.Content
+}
+
+// parseChatCompletion decodes a non-streaming Bifrost response. We take
+// the first choice only; the tool_calls field round-trips verbatim
+// because eino's schema.ToolCall already matches the OpenAI shape.
+func parseChatCompletion(r io.Reader) (*schema.Message, int32, int32, error) {
+	raw, err := io.ReadAll(r)
+	if err != nil {
+		return nil, 0, 0, fmt.Errorf("read completion: %w", err)
+	}
+	return parseChatCompletionBytes(raw)
+}
+
+func parseChatCompletionBytes(raw []byte) (*schema.Message, int32, int32, error) {
+	var result chatCompletionParse
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, 0, 0, fmt.Errorf("decode completion: %w", err)
+	}
+	if len(result.Choices) == 0 {
+		return nil, 0, 0, errors.New("no choices in completion response")
+	}
+
+	msg := &schema.Message{
+		Role:    schema.RoleType(result.Choices[0].Message.Role),
+		Content: result.Choices[0].Message.Content,
+	}
+	if len(result.Choices[0].Message.ToolCalls) > 0 {
+		msg.ToolCalls = result.Choices[0].Message.ToolCalls
+	}
+	var prompt, completion int32
+	if result.Usage != nil {
+		prompt, completion = result.Usage.PromptTokens, result.Usage.CompletionTokens
+	} else {
+		prompt, completion = ParseUsageFromChatBody(raw)
+	}
+	return msg, prompt, completion, nil
+}
+
+func toolInfoToOpenAIFunction(t *schema.ToolInfo) (map[string]interface{}, error) {
+	if t == nil {
+		return nil, errors.New("nil tool info")
+	}
+	fn := map[string]interface{}{
+		"name":        t.Name,
+		"description": t.Desc,
+	}
+	if t.ParamsOneOf != nil {
+		js, err := t.ParamsOneOf.ToJSONSchema()
+		if err != nil {
+			return nil, err
+		}
+		b, err := json.Marshal(js)
+		if err != nil {
+			return nil, err
+		}
+		var params map[string]interface{}
+		if err := json.Unmarshal(b, &params); err != nil {
+			return nil, err
+		}
+		fn["parameters"] = params
+	} else {
+		fn["parameters"] = map[string]interface{}{
+			"type":       "object",
+			"properties": map[string]interface{}{},
+		}
+	}
+	return fn, nil
+}

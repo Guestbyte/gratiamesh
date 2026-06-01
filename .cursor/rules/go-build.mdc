@@ -1,12 +1,12 @@
 ---
 description: Go build phase - compile flags, multi-stage Docker, minimal runtime
-globs: v2/gratia-backend/**,v2/Dockerfile,v2/gratia-backend/Dockerfile,v2/Makefile
+globs: gratia-backend/**,Dockerfile,gratia-backend/Dockerfile,Makefile
 alwaysApply: false
 ---
 
 # Go: fase de build (binarios y Docker)
 
-GratiaMesh v2 es un orquestador de LLMs y agentes RAG: el binario debe ser **estático, portable, reproducible y mínimo en superficie de ataque**. Esta regla aplica al backend Go (`v2/gratia-backend/`), al `Dockerfile` del proyecto (`v2/Dockerfile`) y a los targets de build del Makefile (`v2/Makefile`).
+GratiaMesh v2 es un orquestador de LLMs y agentes RAG: el binario debe ser **estático, portable, reproducible y mínimo en superficie de ataque**. Esta regla aplica al backend Go (`gratia-backend/`), al `Dockerfile` del proyecto y a los targets de build del `Makefile` en la raíz.
 
 Reglas relacionadas: `go-modules.mdc`, `go-security.mdc`, `go-concurrency.mdc`, `go-errors.mdc`.
 
@@ -71,7 +71,7 @@ Variables de entorno **siguen siendo válidas** para overrides de runtime (por e
 
 ## 3. Dockerfile: multi-stage estricto
 
-Estructura obligatoria del `Dockerfile` de producción (`v2/Dockerfile`):
+Estructura obligatoria del `Dockerfile` de producción:
 
 ```dockerfile
 # syntax=docker/dockerfile:1

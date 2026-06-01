@@ -4,7 +4,7 @@ GratiaMesh v2 (Go monolítico + Astro embebido) tiene una base de UI funcional: 
 
 ## What Changes
 
-- **Componentes UI compartidos**: Crear `DataTable.astro`, `Modal.astro`, `ConfirmDialog.astro`, `Toast.astro`, `StatusBadge.astro`, `LoadingSpinner.astro` en `v2/gratia-frontend/src/components/ui/`.
+- **Componentes UI compartidos**: Crear `DataTable.astro`, `Modal.astro`, `ConfirmDialog.astro`, `Toast.astro`, `StatusBadge.astro`, `LoadingSpinner.astro` en `gratia-frontend/src/components/ui/`.
 - **Refactor de páginas existentes**: Reemplazar modales inline (`style="display:none"`) en `/agents`, `/users`, `/llms` por el componente `Modal` reutilizable. Reemplazar `confirm()` nativo por `window.sofiaConfirm`.
 - **Completar páginas stubs**:
   - `/knowledge`: grid de documentos con upload modal, detail modal (tabs: Info, Texto, Chunks), y status badges.
@@ -34,7 +34,7 @@ GratiaMesh v2 (Go monolítico + Astro embebido) tiene una base de UI funcional: 
 
 ## Impact
 
-- **Frontend only**: Archivos en `v2/gratia-frontend/src/components/ui/`, `v2/gratia-frontend/src/pages/`, y posible extensiones a `gratia-theme.css`.
+- **Frontend only**: Archivos en `gratia-frontend/src/components/ui/`, `gratia-frontend/src/pages/`, y posible extensiones a `gratia-theme.css`.
 - **No cambios en Go backend, SQL, migrations, ni API contracts**.
-- **Build**: `cd v2/gratia-frontend && npm run build` debe producir `web/dist/` válido; el binario Go lo embebe automáticamente.
+- **Build**: `cd gratia-frontend && npm run build` debe producir `web/dist/` válido; el binario Go lo embebe automáticamente.
 - **Tests**: No hay tests E2E en v2 aún; se añadirán manualmente.

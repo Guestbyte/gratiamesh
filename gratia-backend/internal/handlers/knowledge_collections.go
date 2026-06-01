@@ -1,0 +1,604 @@
+package handlers
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"gratia/internal/db"
+	"gratia/internal/embedding"
+	"gratia/internal/httpx"
+	"gratia/internal/knowledgesvc"
+	"gratia/internal/storage"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type CreateKnowledgeCollectionRequest struct {
+	Name                string          `json:"name"`
+	Description         string          `json:"description,omitempty"`
+	SourceType          string          `json:"source_type"`
+	S3Prefix            string          `json:"s3_prefix,omitempty"`
+	S3Bucket            string          `json:"s3_bucket,omitempty"`
+	S3ConnectionMode    string          `json:"s3_connection_mode,omitempty"`
+	DatasourceID        string          `json:"datasource_id,omitempty"`
+	S3InlineConfig      json.RawMessage `json:"s3_inline_config,omitempty"`
+	DriveConnectionMode string          `json:"drive_connection_mode,omitempty"`
+	DriveInlineConfig   json.RawMessage `json:"drive_inline_config,omitempty"`
+	DriveFolderID       string          `json:"drive_folder_id,omitempty"`
+	GitConnectionMode   string          `json:"git_connection_mode,omitempty"`
+	GitInlineConfig     json.RawMessage `json:"git_inline_config,omitempty"`
+	GitPathPrefix       string          `json:"git_path_prefix,omitempty"`
+	GitBranch           string          `json:"git_branch,omitempty"`
+	WebInlineConfig     json.RawMessage `json:"web_inline_config,omitempty"`
+	SyncSchedule        string          `json:"sync_schedule,omitempty"`
+	EmbeddingLLMID      string          `json:"embedding_llm_id"`
+}
+
+type KnowledgeDetailResponse struct {
+	db.GratiaKnowledge
+	DocumentCount int64                        `json:"document_count"`
+	AgentCount    int64                        `json:"agent_count"`
+	Documents     []db.GratiaKnowledgeDocument `json:"documents,omitempty"`
+}
+
+func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
+	var req CreateKnowledgeCollectionRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	if req.Name == "" {
+		httpx.WriteError(w, http.StatusBadRequest, "name required")
+		return
+	}
+	sourceType := strings.TrimSpace(req.SourceType)
+	if sourceType == "" {
+		httpx.WriteError(w, http.StatusBadRequest, "source_type required")
+		return
+	}
+	if sourceType != "files" && sourceType != "s3" && sourceType != "drive" && sourceType != "git" && sourceType != "web" {
+		httpx.WriteError(w, http.StatusBadRequest, "source_type must be files, s3, drive, git, or web")
+		return
+	}
+
+	embeddingLLMID, err := uuid.Parse(strings.TrimSpace(req.EmbeddingLLMID))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "embedding_llm_id required (UUID of an embeddings LLM)")
+		return
+	}
+
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	if err := embedding.ValidateEmbeddingLLMID(ctx, queries, embeddingLLMID); err != nil {
+		httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
+		return
+	}
+
+	s3Prefix := knowledgesvc.NormalizePrefix(req.S3Prefix)
+	s3Bucket := pgtype.Text{String: strings.TrimSpace(req.S3Bucket), Valid: req.S3Bucket != ""}
+	connMode := pgtype.Text{}
+	driveConnMode := pgtype.Text{}
+	gitConnMode := pgtype.Text{}
+	var datasourceID uuid.NullUUID
+	var inlineConfig []byte
+	var driveInline []byte
+	var gitInline []byte
+	var webInline []byte
+	driveFolder := pgtype.Text{String: strings.TrimSpace(req.DriveFolderID), Valid: strings.TrimSpace(req.DriveFolderID) != ""}
+	gitPathPrefix := pgtype.Text{String: strings.Trim(knowledgesvc.NormalizePrefix(req.GitPathPrefix), "/"), Valid: strings.TrimSpace(req.GitPathPrefix) != ""}
+	gitBranch := pgtype.Text{String: strings.TrimSpace(req.GitBranch), Valid: strings.TrimSpace(req.GitBranch) != ""}
+
+	if sourceType == "s3" {
+		mode := strings.TrimSpace(req.S3ConnectionMode)
+		if mode == "" {
+			mode = "platform"
+		}
+		if mode == "platform" {
+			var err error
+			s3Prefix, err = knowledgesvc.ResolvePlatformCreatePrefix(s3Prefix, req.S3Bucket, req.Name)
+			if err != nil {
+				httpx.WriteError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+		}
+		var err error
+		connMode, datasourceID, inlineConfig, err = knowledgesvc.ValidateS3CreateInput(
+			req.S3ConnectionMode,
+			s3Prefix,
+			req.DatasourceID,
+			req.S3InlineConfig,
+		)
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if strings.TrimSpace(req.S3ConnectionMode) == "platform" || req.S3ConnectionMode == "" {
+			if !s3Bucket.Valid || s3Bucket.String == "" {
+				s3Bucket = pgtype.Text{String: storage.ConfigFromEnv().Bucket, Valid: true}
+			}
+			if storage.Default().Enabled() {
+				_ = storage.Default().EnsureBucket(ctx)
+				marker := s3Prefix + ".keep"
+				_ = storage.Default().Put(ctx, marker, "text/plain", []byte{})
+			}
+		}
+	}
+
+	if sourceType == "drive" {
+		var err error
+		driveConnMode, datasourceID, driveInline, err = knowledgesvc.ValidateDriveCreateInput(
+			req.DriveConnectionMode,
+			req.DatasourceID,
+			req.DriveInlineConfig,
+		)
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+
+	if sourceType == "git" {
+		var err error
+		gitConnMode, datasourceID, gitInline, err = knowledgesvc.ValidateGitCreateInput(
+			req.GitConnectionMode,
+			req.DatasourceID,
+			req.GitInlineConfig,
+		)
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+
+	if sourceType == "web" {
+		var err error
+		webInline, err = knowledgesvc.ValidateWebCreateInput(req.WebInlineConfig)
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+
+	nextSync := knowledgesvc.ComputeNextSyncAt(strings.TrimSpace(req.SyncSchedule))
+	if sourceType != "s3" && sourceType != "drive" && sourceType != "git" && sourceType != "web" {
+		nextSync = pgtype.Timestamptz{Valid: false}
+	} else if trimmed := strings.TrimSpace(req.SyncSchedule); trimmed != "" {
+		if err := knowledgesvc.ValidateSyncScheduleAgainstLastIndex(trimmed, 0); err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+
+	k, err := queries.CreateKnowledgeCollection(ctx, db.CreateKnowledgeCollectionParams{
+		Name:             req.Name,
+		Description:      pgtype.Text{String: req.Description, Valid: req.Description != ""},
+		SourceType:       sourceType,
+		S3Prefix:         pgtype.Text{String: strings.Trim(s3Prefix, "/"), Valid: s3Prefix != ""},
+		S3Bucket:         s3Bucket,
+		EmbeddingLLMID:   uuid.NullUUID{UUID: embeddingLLMID, Valid: true},
+		S3ConnectionMode:    connMode,
+		DatasourceID:        datasourceID,
+		S3InlineConfig:      inlineConfig,
+		DriveConnectionMode: driveConnMode,
+		DriveInlineConfig:   driveInline,
+		DriveFolderID:       driveFolder,
+		GitConnectionMode:   gitConnMode,
+		GitInlineConfig:     gitInline,
+		GitPathPrefix:       gitPathPrefix,
+		GitBranch:           gitBranch,
+		WebInlineConfig:     webInline,
+		SyncSchedule:        pgtype.Text{String: strings.TrimSpace(req.SyncSchedule), Valid: strings.TrimSpace(req.SyncSchedule) != ""},
+		NextSyncAt:          nextSync,
+	})
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/knowledge_collections", err)
+		return
+	}
+
+	if sourceType == "s3" {
+		_ = knowledgesvc.EnqueueKnowledgeS3Sync(ctx, queries, k.ID, knowledgesvc.IndexTriggerInitialSync)
+	}
+	if sourceType == "drive" {
+		_ = knowledgesvc.EnqueueKnowledgeDriveSync(ctx, queries, k.ID, knowledgesvc.IndexTriggerInitialSync)
+	}
+	if sourceType == "git" {
+		_ = knowledgesvc.EnqueueKnowledgeGitSync(ctx, queries, k.ID, knowledgesvc.IndexTriggerInitialSync)
+	}
+	if sourceType == "web" {
+		_ = knowledgesvc.EnqueueKnowledgeWebSync(ctx, queries, k.ID, knowledgesvc.IndexTriggerInitialSync)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	_ = json.NewEncoder(w).Encode(k)
+}
+
+func GetKnowledgeDetail(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	k, err := queries.GetKnowledgeByID(ctx, id)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	_ = knowledgesvc.RefreshKnowledgeStatus(ctx, queries, id)
+	k, _ = queries.GetKnowledgeByID(ctx, id)
+	enrichedDocs, _ := knowledgesvc.EnrichedKnowledgeDocuments(ctx, queries, id)
+	displayStatus, _ := knowledgesvc.DisplayStatusForKnowledge(ctx, queries, k)
+	count, _ := queries.CountKnowledgeDocuments(ctx, id)
+
+	var agentCount int64
+	row := db.Pool.QueryRow(ctx, "SELECT COUNT(*) FROM gratia.agents WHERE $1 = ANY(knowledge_ids)", id)
+	_ = row.Scan(&agentCount)
+
+	payload := map[string]interface{}{}
+	b, _ := json.Marshal(k)
+	_ = json.Unmarshal(b, &payload)
+	payload["status"] = displayStatus
+	payload["document_count"] = count
+	payload["agent_count"] = agentCount
+	payload["documents"] = enrichedDocs
+	if stats, err := knowledgesvc.StorageStatsForKnowledgeIDs(ctx, queries, []uuid.UUID{id}); err == nil {
+		if s, ok := stats[id]; ok {
+			payload["storage"] = s
+		}
+	}
+	if k.SourceType == "s3" {
+		loc := knowledgesvc.S3DisplayLocationFor(ctx, queries, k, nil)
+		payload["s3_display_bucket"] = loc.Bucket
+		payload["s3_display_prefix"] = loc.Prefix
+		if len(k.S3InlineConfig) > 0 {
+			var cfg map[string]interface{}
+			if json.Unmarshal(k.S3InlineConfig, &cfg) == nil {
+				if _, ok := cfg["aws_secret_access_key"]; ok && cfg["aws_secret_access_key"] != nil && cfg["aws_secret_access_key"] != "" {
+					payload["s3_inline_has_secret"] = true
+				}
+				cfg["aws_secret_access_key"] = ""
+				payload["s3_inline_config"] = cfg
+			}
+		}
+		if k.DatasourceID.Valid {
+			payload["datasource_id"] = k.DatasourceID.UUID
+		}
+	}
+	if k.SourceType == "drive" {
+		loc := knowledgesvc.DriveDisplayLocationFor(ctx, queries, k)
+		payload["drive_connection_mode"] = loc.Mode
+		payload["drive_folder_id"] = loc.FolderID
+		if loc.Datasource != "" {
+			payload["drive_datasource_name"] = loc.Datasource
+		}
+		if len(k.DriveInlineConfig) > 0 {
+			var cfg map[string]interface{}
+			if json.Unmarshal(k.DriveInlineConfig, &cfg) == nil {
+				if sa, ok := cfg["service_account_json"].(map[string]interface{}); ok {
+					if _, has := sa["private_key"]; has {
+						payload["drive_inline_has_secret"] = true
+					}
+					sa["private_key"] = ""
+					cfg["service_account_json"] = sa
+				}
+				payload["drive_inline_config"] = cfg
+			}
+		}
+		if k.DatasourceID.Valid {
+			payload["datasource_id"] = k.DatasourceID.UUID
+		}
+	}
+	if k.SourceType == "git" {
+		loc := knowledgesvc.GitDisplayLocationFor(ctx, queries, k)
+		payload["git_connection_mode"] = loc.Mode
+		payload["git_path_prefix"] = loc.PathPrefix
+		payload["git_branch"] = loc.Branch
+		payload["git_display_repo"] = loc.RepoURL
+		if loc.Datasource != "" {
+			payload["git_datasource_name"] = loc.Datasource
+		}
+		payload["git_last_commit_sha"] = pgJSONText(k.GitLastCommitSha)
+		if len(k.GitInlineConfig) > 0 {
+			var cfg map[string]interface{}
+			if json.Unmarshal(k.GitInlineConfig, &cfg) == nil {
+				if _, ok := cfg["user_pat"]; ok && cfg["user_pat"] != nil && cfg["user_pat"] != "" {
+					payload["git_inline_has_secret"] = true
+				}
+				cfg["user_pat"] = ""
+				payload["git_inline_config"] = cfg
+			}
+		}
+		if k.DatasourceID.Valid {
+			payload["datasource_id"] = k.DatasourceID.UUID
+		}
+	}
+	if k.SourceType == "web" {
+		loc := knowledgesvc.WebDisplayLocationFor(k)
+		payload["web_seed_urls"] = loc.SeedURLs
+		payload["web_sitemap_url"] = loc.SitemapURL
+		payload["web_allowed_domains"] = loc.AllowedDomains
+		payload["web_max_depth"] = loc.MaxDepth
+		payload["web_max_pages"] = loc.MaxPages
+		payload["web_last_crawl_at"] = pgJSONTime(k.WebLastCrawlAt)
+		payload["web_page_count"] = k.WebPageCount
+		if len(k.WebInlineConfig) > 0 {
+			var cfg map[string]interface{}
+			if json.Unmarshal(k.WebInlineConfig, &cfg) == nil {
+				payload["web_inline_config"] = cfg
+			}
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(payload)
+}
+
+func ListKnowledgeIndexRuns(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	limit := int32(50)
+	if v := strings.TrimSpace(r.URL.Query().Get("limit")); v != "" {
+		if n, err := strconv.ParseInt(v, 10, 32); err == nil && n > 0 && n <= 200 {
+			limit = int32(n)
+		}
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	if _, err := queries.GetKnowledgeByID(ctx, id); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	runs, err := queries.ListKnowledgeIndexRuns(ctx, db.ListKnowledgeIndexRunsParams{
+		KnowledgeID: id,
+		Limit:       limit,
+	})
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/knowledge_collections", err)
+		return
+	}
+	out := make([]map[string]interface{}, 0, len(runs))
+	for _, r := range runs {
+		var details any
+		if len(r.Details) > 0 {
+			_ = json.Unmarshal(r.Details, &details)
+		}
+		if details == nil {
+			details = map[string]interface{}{}
+		}
+		out = append(out, map[string]interface{}{
+			"id":            r.ID,
+			"knowledge_id":  r.KnowledgeID,
+			"trigger":       r.Trigger,
+			"owner":         pgJSONText(r.Owner),
+			"status":        r.Status,
+			"started_at":    pgJSONTime(r.StartedAt),
+			"finished_at":   pgJSONTime(r.FinishedAt),
+			"duration_secs": r.DurationSecs,
+			"error_text":    pgJSONText(r.ErrorText),
+			"details":       details,
+			"created_at":    pgJSONTime(r.CreatedAt),
+		})
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
+}
+
+func SyncKnowledgeS3(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	res, err := knowledgesvc.SyncFromS3Prefix(ctx, queries, id, 0, knowledgesvc.IndexTriggerManualSync)
+	if err != nil {
+		if errors.Is(err, knowledgesvc.ErrIndexInProgress) {
+			httpx.WriteError(w, http.StatusConflict, err.Error())
+			return
+		}
+		httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(res)
+}
+
+// ProbeKnowledgeS3 tests S3 connectivity before create.
+func ProbeKnowledgeS3(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		S3ConnectionMode string          `json:"s3_connection_mode"`
+		DatasourceID     string          `json:"datasource_id,omitempty"`
+		S3InlineConfig   json.RawMessage `json:"s3_inline_config,omitempty"`
+		S3Bucket         string          `json:"s3_bucket,omitempty"`
+		S3Prefix         string          `json:"s3_prefix,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	dsID := uuid.Nil
+	if strings.TrimSpace(req.DatasourceID) != "" {
+		var err error
+		dsID, err = uuid.Parse(strings.TrimSpace(req.DatasourceID))
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid datasource_id")
+			return
+		}
+	}
+	mode := strings.TrimSpace(req.S3ConnectionMode)
+	if mode == "" {
+		mode = "platform"
+	}
+	out, err := knowledgesvc.ProbeS3Connection(ctx, queries, mode, dsID, req.S3InlineConfig, req.S3Bucket, req.S3Prefix)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/knowledge_collections", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
+}
+
+func SyncKnowledgeDrive(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	res, err := knowledgesvc.SyncFromDrive(ctx, queries, id, knowledgesvc.IndexTriggerManualSync)
+	if err != nil {
+		if errors.Is(err, knowledgesvc.ErrIndexInProgress) {
+			httpx.WriteError(w, http.StatusConflict, err.Error())
+			return
+		}
+		httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(res)
+}
+
+// ProbeKnowledgeDrive tests Google Drive connectivity before create.
+func ProbeKnowledgeDrive(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		DriveConnectionMode string          `json:"drive_connection_mode"`
+		DatasourceID        string          `json:"datasource_id,omitempty"`
+		DriveInlineConfig   json.RawMessage `json:"drive_inline_config,omitempty"`
+		DriveFolderID       string          `json:"drive_folder_id,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	dsID := uuid.Nil
+	if strings.TrimSpace(req.DatasourceID) != "" {
+		var err error
+		dsID, err = uuid.Parse(strings.TrimSpace(req.DatasourceID))
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid datasource_id")
+			return
+		}
+	}
+	out, err := knowledgesvc.ProbeDriveConnection(
+		ctx, queries, req.DriveConnectionMode, dsID, req.DriveInlineConfig, req.DriveFolderID,
+	)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/knowledge_collections", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
+}
+
+func SyncKnowledgeGit(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	res, err := knowledgesvc.SyncFromGit(ctx, queries, id, knowledgesvc.IndexTriggerManualSync)
+	if err != nil {
+		if errors.Is(err, knowledgesvc.ErrIndexInProgress) {
+			httpx.WriteError(w, http.StatusConflict, err.Error())
+			return
+		}
+		httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(res)
+}
+
+// ProbeKnowledgeGit tests Git connectivity before create.
+func ProbeKnowledgeGit(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		GitConnectionMode string          `json:"git_connection_mode"`
+		DatasourceID      string          `json:"datasource_id,omitempty"`
+		GitInlineConfig   json.RawMessage `json:"git_inline_config,omitempty"`
+		GitPathPrefix     string          `json:"git_path_prefix,omitempty"`
+		GitBranch         string          `json:"git_branch,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	dsID := uuid.Nil
+	if strings.TrimSpace(req.DatasourceID) != "" {
+		var err error
+		dsID, err = uuid.Parse(strings.TrimSpace(req.DatasourceID))
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid datasource_id")
+			return
+		}
+	}
+	out, err := knowledgesvc.ProbeGitConnection(
+		ctx, queries, req.GitConnectionMode, dsID, req.GitInlineConfig, req.GitPathPrefix, req.GitBranch,
+	)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/knowledge_collections", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
+}
+
+func SyncKnowledgeWeb(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	res, err := knowledgesvc.SyncFromWeb(ctx, queries, id, knowledgesvc.IndexTriggerManualSync)
+	if err != nil {
+		if errors.Is(err, knowledgesvc.ErrIndexInProgress) {
+			httpx.WriteError(w, http.StatusConflict, err.Error())
+			return
+		}
+		httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(res)
+}
+
+// ProbeKnowledgeWeb tests web crawl connectivity before create.
+func ProbeKnowledgeWeb(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		WebInlineConfig json.RawMessage `json:"web_inline_config"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	ctx := r.Context()
+	out, err := knowledgesvc.ProbeWebConfig(ctx, req.WebInlineConfig)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/knowledge_collections", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
+}

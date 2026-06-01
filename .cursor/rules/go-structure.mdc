@@ -1,6 +1,6 @@
 ---
 description: Go file size, package boundaries, and decomposition (prevent monoliths)
-globs: v2/gratia-backend/**/*.go
+globs: gratia-backend/**/*.go
 alwaysApply: false
 ---
 
@@ -8,7 +8,7 @@ alwaysApply: false
 
 Esta regla **previene la reaparición** de ficheros monolíticos como el antiguo `internal/server/server.go` (1368 LOC) o `internal/handlers/app_settings.go` (391 LOC con clamping inline).
 
-Aplica a `v2/gratia-backend/` (excluye generados: `internal/db/*.sql.go`, `models.go`, `querier.go`, `migrations/embed.go`).
+Aplica a `gratia-backend/` (excluye generados: `internal/db/*.sql.go`, `models.go`, `querier.go`, `migrations/embed.go`).
 
 ## 1. Límites de tamaño por fichero
 

@@ -130,7 +130,7 @@ El Makefile expone `make trivy-fs` / `make trivy-container` — úsalos antes de
 
 ## Secrets
 
-- Nunca commitees secrets. Usa `.env` (gitignored), Docker secrets (`v2/.secrets/`), o secret manager.
+- Nunca commitees secrets. Usa `.env` (gitignored), Docker secrets (`.secrets/`), o secret manager.
 - Rota tokens y claves periódicamente; tras filtración asume comprometido.
 - Loguea identificadores, NUNCA payloads de auth, headers `Authorization`, ni bodies con passwords.
 

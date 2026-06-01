@@ -1,0 +1,1168 @@
+<!DOCTYPE html><html lang="en" data-theme="dark"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><script>
+      (function () {
+        try {
+          var v = localStorage.getItem('gratia-mesh-theme');
+          document.documentElement.setAttribute('data-theme', v === 'light' ? 'light' : 'dark');
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      })();
+    </script><title>Users — GratiaMesh</title><script>window.__dict = {
+  common: {
+    cancel: 'Cancel', save: 'Save', create: 'Create', delete: 'Delete', edit: 'Edit',
+    confirm: 'Confirm', close: 'Close', search: 'Search...', loading: 'Loading...',
+    error: 'Error', yes: 'Yes', no: 'No', active: 'Active', inactive: 'Inactive',
+    status: 'Status', name: 'Name', type: 'Type', actions: 'Actions', none: 'None',
+    back: 'Back', refresh: 'Refresh', logout: 'Log out', login: 'Log in',
+    welcome: 'Welcome', dashboard: 'Dashboard', chat: 'Chat', agents: 'Agents',
+    knowledge: 'Knowledge', datasources: 'Datasources', llms: 'LLM Providers',
+    users: 'Users', settings: 'Settings', dlq: 'Dead Letter Queue', metrics: 'Metrics',
+    apiDocs: 'API Docs', management: 'Management', configuration: 'Configuration',
+    system: 'System', version: 'Version', health: 'Health', healthy: 'Healthy',
+    degraded: 'Degraded', unavailable: 'Unavailable', checking: 'Checking...',
+    enabled: 'Enabled', disabled: 'Disabled', toggleTheme: 'Toggle theme',
+  },
+  login: {
+    title: 'GratiaMesh', subtitle: 'Sign in to continue',
+    emailPlaceholder: 'Email or username', passwordPlaceholder: 'Password',
+    submit: 'Sign in', invalidCredentials: 'Invalid credentials',
+    connectionError: 'Connection error',
+  },
+  agents: {
+    title: 'Agents', newAgent: 'New Agent',
+    noAgents: 'No agents configured. Create the first one with the "New Agent" button.',
+    indicator: 'Indicator', agentType: 'Type', llm: 'LLM',
+    createTitle: 'Create Agent', editTitle: 'Edit Agent',
+    identifierPlaceholder: 'Unique identifier', namePlaceholder: 'Display name',
+    systemPromptPlaceholder: 'System prompt', noLlmAssigned: 'No LLM assigned',
+    chat: 'Chat', rag: 'RAG (with knowledge)', external: 'External (API)',
+    deleteConfirm: 'Delete this agent?', deleteBlocked: 'Cannot delete: agents are using this LLM',
+    duplicate: 'Duplicate', duplicateTitle: 'Duplicate Agent',
+  },
+  llms: {
+    title: 'Language Models', newLlm: 'New LLM',
+    noLlms: 'No LLMs configured. Create the first one.',
+    provider: 'Provider', model: 'Model',
+    createTitle: 'New LLM', editTitle: 'Edit LLM',
+    namePlaceholder: 'gpt-4o', modelPlaceholder: 'gpt-4o',
+    baseUrlPlaceholder: 'https://api.openai.com/v1', apiKeyPlaceholder: 'sk-...',
+    maxInputPlaceholder: '128000', maxOutputPlaceholder: '4096', tempPlaceholder: '1.0',
+    deleteConfirm: 'Delete this LLM?',
+    duplicate: 'Duplicate', duplicateTitle: 'Duplicate LLM',
+    tabs: { gratia: 'GratiaMesh LLMs', bifrost: 'Bifrost Providers', playground: 'Playground' },
+  },
+  users: {
+    title: 'Users', newUser: 'New User', noUsers: 'No registered users.',
+    email: 'Email', role: 'Role', userRole: 'User', adminRole: 'Admin',
+    createTitle: 'Create User', editTitle: 'Edit User',
+    namePlaceholder: 'Name', passwordPlaceholder: 'Password',
+    deleteConfirm: 'Delete this user?',
+    duplicate: 'Duplicate', duplicateTitle: 'Duplicate User',
+  },
+  chat: {
+    title: 'Chat', searchSession: 'Search session...',
+    noSessions: 'No sessions. Create a new one.', selectAgent: 'Select an agent',
+    noSessionActive: 'No active session', newSession: 'New Session',
+    selectAgentLabel: 'Select an agent:', typeMessage: 'Type your message...',
+    thinking: 'Thinking...', noResponse: '(no response)',
+    attachKnowledge: 'Attach Knowledge',
+    attachSoon: 'Attach knowledge: select knowledge items (coming soon)',
+  },
+  knowledge: {
+    title: 'Knowledge', uploadDoc: 'Upload Document',
+    searchDocs: 'Search documents...', all: 'All', ready: 'Ready',
+    extracting: 'Extracting', error: 'Error', pending: 'Pending',
+    noDocs: 'No documents. Upload the first one.',
+    uploadTitle: 'Upload Document',
+    dropzoneText: 'Drag files here or click to select',
+    uploading: 'Uploading...', uploadError: 'Upload error',
+    detailTitle: 'Document', extractedText: 'Extracted Text',
+    noText: '(no text extracted)', reindex: 'Reindex',
+    deleteConfirm: 'Delete this document?', reindexConfirm: 'Reindex this document?',
+  },
+  datasources: {
+    title: 'Datasources', newDatasource: 'New Datasource',
+    noDatasources: 'No datasources configured.',
+    createTitle: 'Create Datasource',
+    namePlaceholder: 'Name', hostPlaceholder: 'Host', portPlaceholder: 'Port',
+    databasePlaceholder: 'Database', usernamePlaceholder: 'Username',
+    passwordPlaceholder: 'Password', deleteConfirm: 'Delete this datasource?',
+  },
+  settings: {
+    title: 'Settings', systemInfo: 'System Information',
+    apiDocs: 'API Docs', openapi: 'OpenAPI', account: 'Account',
+    logoutDesc: 'Close your current session and return to the login screen.',
+    logoutBtn: 'Log out',
+  },
+  metrics: {
+    title: 'System Metrics', uptime: 'Uptime', memory: 'Memory',
+    goroutines: 'Goroutines', health: 'Health', status: 'status',
+    seconds: 'seconds', bytesAlloc: 'bytes alloc', active: 'active',
+    prometheus: 'Prometheus /metrics',
+  },
+  dlq: {
+    title: 'Dead Letter Queue', allTypes: 'All types',
+    ingestKnowledge: 'Ingest Knowledge', agentRun: 'Agent Run',
+    reconcileBifrost: 'Reconcile Bifrost', refresh: 'Refresh',
+    noJobs: 'No failed jobs. The queue is clean.',
+    type: 'Type', args: 'Args', attempts: 'Attempts', error: 'Error',
+    kind: 'Kind', created: 'Created',
+    retryConfirm: 'Retry this job?', deleteConfirm: 'Delete this job from the DLQ?',
+  },
+};
+window.t = function (key, fallback) {
+  const parts = key.split('.');
+  let val = window.__dict;
+  for (const p of parts) {
+    val = val?.[p];
+    if (val === undefined) break;
+  }
+  return val !== undefined ? val : (fallback !== undefined ? fallback : key);
+};
+</script><script>/**
+ * Client-side list search/filter helpers for admin tables (inline scripts).
+ */
+window.GMListFilters = {
+  wire({ searchId, filterIds = [], onFilter }) {
+    const run = typeof onFilter === 'function' ? onFilter : () => {};
+    if (searchId) {
+      const search = document.getElementById(searchId);
+      if (search) search.addEventListener('input', run);
+    }
+    filterIds.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('change', run);
+    });
+  },
+
+  readSearch(searchId) {
+    const el = searchId && document.getElementById(searchId);
+    return el && el.value ? el.value.trim().toLowerCase() : '';
+  },
+
+  readSelect(selectId) {
+    const el = selectId && document.getElementById(selectId);
+    return el ? el.value : '';
+  },
+
+  matchesFields(item, query, fields) {
+    if (!query) return true;
+    return fields.some((key) =>
+      String(item[key] ?? '')
+        .toLowerCase()
+        .includes(query)
+    );
+  },
+};
+</script><link rel="stylesheet" href="/_astro/login.B6qMttDY.css">
+<style>.gm-modal[data-astro-cid-hrybwmjy]{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;pointer-events:none;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:none;background:transparent;overflow:hidden}.gm-modal[data-astro-cid-hrybwmjy]::backdrop{background:#0000008c;backdrop-filter:blur(2px);animation:gm-modal-fadein .18s ease}.gm-modal[data-astro-cid-hrybwmjy][open]{display:flex;pointer-events:auto}.gm-modal[data-astro-cid-hrybwmjy]:not([open]){display:none!important;pointer-events:none!important}.gm-modal__panel[data-astro-cid-hrybwmjy]{position:relative;z-index:1;width:min(92vw,var(--gm-modal-maxw));max-height:86vh;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-xl);box-shadow:0 24px 48px #00000059,0 0 0 1px color-mix(in srgb,var(--border) 80%,transparent);animation:gm-modal-slideup .18s ease;overflow:hidden}.gm-modal__header[data-astro-cid-hrybwmjy]{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 1.25rem;border-bottom:1px solid var(--border);flex-shrink:0;background:color-mix(in srgb,var(--bg) 35%,var(--surface))}.gm-modal__title[data-astro-cid-hrybwmjy]{margin:0;font-size:1.0625rem;font-weight:700;color:var(--text);letter-spacing:-.02em}.gm-modal__close[data-astro-cid-hrybwmjy]{display:flex;align-items:center;justify-content:center;width:2rem;height:2rem;padding:0;border:none;border-radius:var(--radius-md);background:transparent;color:var(--text-muted);cursor:pointer;transition:background .15s,color .15s}.gm-modal__close[data-astro-cid-hrybwmjy]:hover{background:var(--bg);color:var(--text)}.gm-modal__body[data-astro-cid-hrybwmjy]{padding:1.25rem;overflow-y:auto;flex:1 1 auto}@keyframes gm-modal-fadein{0%{opacity:0}to{opacity:1}}@keyframes gm-modal-slideup{0%{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+</style>
+<link rel="stylesheet" href="/_astro/dlq.Cy9aeuNk.css">
+<style>.spinner-wrap[data-astro-cid-gc7qpd7x]{display:flex;align-items:center;justify-content:center;gap:.5rem;color:var(--text-muted)}.spinner-wrap--inline[data-astro-cid-gc7qpd7x]{display:inline-flex;vertical-align:middle}.spinner[data-astro-cid-gc7qpd7x]{display:inline-block;border-style:solid;border-color:color-mix(in srgb,var(--text-muted) 25%,transparent);border-top-color:var(--accent);border-radius:50%;animation:gm-spin .7s linear infinite;flex-shrink:0}.spinner-label[data-astro-cid-gc7qpd7x]{font-size:.8125rem;font-weight:500}@keyframes gm-spin{to{transform:rotate(360deg)}}
+</style></head> <body class="layout-body"> <a href="#main-content" class="gm-skip-link">Skip to content</a> <script>
+        fetch('/api/v1/auth/me', { credentials: 'include' })
+          .then((r) => {
+            if (!r.ok) window.location.href = '/login';
+          })
+          .catch(() => {
+            window.location.href = '/login';
+          });
+      </script> <div class="gm-app"> <aside class="gm-sidebar" id="sidebar" data-testid="app-sidebar"> <div class="gm-sidebar__brand"> <img class="gm-sidebar__brand-icon gm-sidebar__brand-icon--img" data-gm-brand-avatar alt="" width="32" height="32" hidden> <div class="gm-sidebar__brand-icon" data-gm-brand-fallback aria-hidden="true">G</div> <span class="gm-sidebar__brand-text" data-gm-brand-name>GratiaMesh</span> </div> <nav class="gm-sidebar__nav" aria-label="Main"> <div class="gm-sidebar__section"> <a href="/" class="gm-sidebar__link" data-testid="nav-dashboard"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"></path></svg> <span data-i18n="common.dashboard">Dashboard</span> </a><a href="/chat" class="gm-sidebar__link" data-testid="nav-chat"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg> <span data-i18n="common.chat">Chat</span> </a> </div> <details class="gm-sidebar__section gm-sidebar__section--collapsible" data-section="management" open> <summary class="gm-sidebar__section-toggle"> <span class="gm-sidebar__divider" data-i18n="common.management">Management</span> <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0 gm-sidebar__section-chev" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg> </summary> <div class="gm-sidebar__section-body"> <a href="/agents" class="gm-sidebar__link" data-testid="nav-agents"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 8V4H8M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 8h4M8 8H4M9 16v2M15 16v2M8 20h8"></path></svg> <span data-i18n="common.agents">Agents</span> </a><a href="/knowledge" class="gm-sidebar__link" data-testid="nav-knowledge"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg> <span data-i18n="common.knowledge">Knowledge</span> </a><a href="/datasources" class="gm-sidebar__link" data-testid="nav-datasources"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 2v20M4.93 4.93a10 10 0 0 0 0 14.14M19.07 4.93a10 10 0 0 1 0 14.14M2 12h4M18 12h4"></path></svg> <span data-i18n="common.datasources">Datasources</span> </a><a href="/data-retrievers" class="gm-sidebar__link" data-testid="nav-data-retrievers">  <span data-i18n="common.dataRetrievers">Data Retrievers</span> </a><a href="/tools" class="gm-sidebar__link" data-testid="nav-tools">  <span data-i18n="common.tools">Tools</span> </a> </div> </details> <details class="gm-sidebar__section gm-sidebar__section--collapsible" data-section="configuration"> <summary class="gm-sidebar__section-toggle"> <span class="gm-sidebar__divider" data-i18n="common.configuration">Configuration</span> <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0 gm-sidebar__section-chev" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg> </summary> <div class="gm-sidebar__section-body"> <a href="/llms" class="gm-sidebar__link" data-testid="nav-llms"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg> <span data-i18n="common.llms">LLM Providers</span>  </a><a href="/users" class="gm-sidebar__link gm-sidebar__link--active" aria-current="page" data-testid="nav-users"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg> <span data-i18n="common.users">Users</span>  </a><a href="/settings" class="gm-sidebar__link" data-testid="nav-settings" target="_blank" rel="noopener noreferrer"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg> <span data-i18n="common.settings">Settings</span>  </a><a href="/admin/dlq" class="gm-sidebar__link" data-testid="nav-dlq" id="nav-dlq"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM12 8v4M12 16h.01"></path></svg> <span data-i18n="common.dlq">DLQ</span> <span class="gm-sidebar__badge" id="dlq-badge" style="display:none" data-testid="dlq-badge">0</span> </a> </div> </details> <details class="gm-sidebar__section gm-sidebar__section--collapsible" data-section="system"> <summary class="gm-sidebar__section-toggle"> <span class="gm-sidebar__divider" data-i18n="common.system">System</span> <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0 gm-sidebar__section-chev" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg> </summary> <div class="gm-sidebar__section-body"> <a href="/metrics" class="gm-sidebar__link" data-testid="nav-metrics" target="_blank" rel="noopener noreferrer"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M3 3v18h18M7 16V9M12 16V5M17 16v-3"></path></svg> <span data-i18n="common.metrics">Metrics</span> </a><a href="/docs/" class="gm-sidebar__link" data-testid="nav-docs" target="_blank" rel="noopener noreferrer"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M10 13l-2 2 2 2M14 17l2-2-2-2"></path></svg> <span data-i18n="common.apiDocs">API Docs</span> </a> </div> </details> </nav> <div class="gm-sidebar__footer"> <div class="gm-user-menu gm-user-menu--sidebar" id="user-menu"> <button type="button" class="gm-user-menu__trigger" id="user-menu-trigger" aria-expanded="false" aria-haspopup="menu" aria-controls="user-menu-dropdown" data-testid="user-menu-trigger"> <span class="gm-user-menu__avatar" id="user-avatar" aria-hidden="true">?</span> <span class="gm-user-menu__name" id="user-name" data-testid="user-name">...</span> <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0 gm-user-menu__chevron" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg> </button> <div id="user-menu-dropdown" class="gm-user-menu__dropdown" role="menu" aria-labelledby="user-menu-trigger" hidden> <div class="gm-user-menu__header"> <span class="gm-user-menu__avatar gm-user-menu__header-avatar" id="user-menu-avatar" aria-hidden="true">?</span> <div class="gm-user-menu__meta"> <p class="gm-user-menu__display-name" id="user-menu-name">User</p> <p class="gm-user-menu__email" id="user-menu-email">...</p> </div> </div> <div class="gm-user-menu__divider" role="separator"></div> <a href="/settings" class="gm-user-menu__item" role="menuitem" data-testid="user-menu-settings"> <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg> <span data-i18n="common.settings">Settings</span> </a> <button type="button" id="theme-toggle" class="gm-user-menu__item" role="menuitem" onclick="toggleTheme()" data-testid="theme-toggle"> <span id="theme-icon-moon" class="gm-user-menu__item-icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></span> <span id="theme-icon-sun" class="gm-user-menu__item-icon" style="display:none"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 3v2M12 19v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M3 12h2M19 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"></path></svg></span> <span data-i18n="common.toggleTheme">Toggle theme</span> </button> <div class="gm-user-menu__divider" role="separator"></div> <button type="button" class="gm-user-menu__item gm-user-menu__item--danger" role="menuitem" onclick="logout()" data-testid="nav-logout"> <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path></svg> <span data-i18n="common.logout">Log out</span> </button> </div> </div> </div> </aside> <div class="gm-overlay" id="overlay" onclick="toggleSidebar()"></div> <button type="button" class="gm-mobile-menu-btn" onclick="toggleSidebar()" aria-label="Menu" data-testid="mobile-menu-toggle"> <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg> </button> <div class="gm-main"> <main id="main-content" class="gm-content gm-page" tabindex="-1">   <header class="gm-page-header" data-testid="page-header"> <div class="gm-page-header__main"> <h1 class="gm-page-title">Users</h1> <p class="gm-page-description">Manage user accounts and roles.</p> </div> <div class="gm-page-header__actions"> <button type="button" class="btn btn-primary" data-testid="users-new" slot="actions" onclick="openCreateUser()">
+New User
+</button> </div> </header> <div class="gm-toolbar-filters" data-testid="users-toolbar"> <input type="search" id="users-search" placeholder="Search email or name…" class="input-field text-sm" autocomplete="off" aria-label="Search email or name…"> <select id="users-role" class="input-field text-sm" aria-label="users-role"> <option value="">All roles</option> <option value="admin">Admin</option><option value="user">User</option> </select><select id="users-status" class="input-field text-sm" aria-label="users-status"> <option value="">All statuses</option> <option value="enabled">Active</option><option value="disabled">Inactive</option> </select>  </div> <div class="card"> <div class="card-body p-0"> <div id="users-loading" class="p-5 text-center"> <span class="spinner-wrap" role="status" aria-live="polite" data-astro-cid-gc7qpd7x> <span class="spinner" style="width:1.5rem;height:1.5rem;border-width:2.5px" aria-hidden="true" data-astro-cid-gc7qpd7x></span> <span class="spinner-label" data-astro-cid-gc7qpd7x>Loading users...</span> </span>  </div> <div class="gm-table-wrap"> <table class="gm-table" id="users-table" style="display:none;"> <thead> <tr> <th class="gm-table__th">Email</th> <th class="gm-table__th">Name</th> <th class="gm-table__th">Role</th> <th class="gm-table__th">Status</th> <th class="gm-table__th">API Key</th> <th class="gm-table__th text-right">Actions</th> </tr> </thead> <tbody id="users-list"></tbody> </table> </div> <div id="users-empty" class="hidden p-5 text-center text-[var(--text-muted)]">
+No users registered.
+</div> <div id="users-error" class="hidden p-5 text-center text-[var(--gm-error)]"></div> </div> </div> <dialog class="gm-modal" id="createUserModal" data-close-overlay="true" style="--gm-modal-maxw:36rem" data-astro-cid-hrybwmjy> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>New User</h3> <button type="button" class="gm-modal__close" aria-label="Close" data-modal-close data-astro-cid-hrybwmjy> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-hrybwmjy><line x1="18" y1="6" x2="6" y2="18" data-astro-cid-hrybwmjy></line><line x1="6" y1="6" x2="18" y2="18" data-astro-cid-hrybwmjy></line></svg> </button> </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <form id="createForm" class="space-y-4"> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Email</label> <input type="email" id="email" placeholder="user@example.com" required class="input-field w-full"> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Name</label> <input type="text" id="name" placeholder="Full name" class="input-field w-full"> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Password</label> <input type="password" id="password" placeholder="********" required class="input-field w-full"> </div> <div class="flex gap-4 text-sm"> <label class="flex items-center gap-2 cursor-pointer"> <input type="radio" name="role" value="user" checked class="accent-[var(--accent)]"> User
+</label> <label class="flex items-center gap-2 cursor-pointer"> <input type="radio" name="role" value="admin" class="accent-[var(--accent)]"> Admin
+</label> </div> <div class="flex gap-2 justify-end pt-2"> <button type="button" onclick="GMModals['createUserModal'].close()" class="btn-ghost">Cancel</button> <button type="submit" class="btn-primary">Create</button> </div> </form>  </div> </div> </dialog>  <script>(function(){const modalId = "createUserModal";
+
+  (function initModal() {
+    const dialog = document.getElementById(modalId);
+    if (!dialog) return;
+    const closeBtn = dialog.querySelector('[data-modal-close]');
+    const closeOverlay = dialog.dataset.closeOverlay === 'true';
+
+    function gmOpen() {
+      if (!dialog.open) dialog.showModal();
+      const focusable = dialog.querySelector('input, textarea, select, button:not([data-modal-close]), [href]');
+      if (focusable) focusable.focus();
+    }
+    function gmClose() { if (dialog.open) dialog.close(); }
+
+    if (closeBtn) closeBtn.addEventListener('click', gmClose);
+    if (closeOverlay) {
+      dialog.addEventListener('click', (e) => {
+        if (e.target === dialog) gmClose();
+      });
+    }
+    dialog.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); gmClose(); }
+    });
+
+    if (!window.GMModals) window.GMModals = {};
+    window.GMModals[modalId] = { open: gmOpen, close: gmClose, el: dialog };
+  })();
+})();</script> <dialog class="gm-modal" id="editUserModal" data-close-overlay="true" style="--gm-modal-maxw:48rem" data-astro-cid-hrybwmjy> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>Edit User</h3> <button type="button" class="gm-modal__close" aria-label="Close" data-modal-close data-astro-cid-hrybwmjy> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-hrybwmjy><line x1="18" y1="6" x2="6" y2="18" data-astro-cid-hrybwmjy></line><line x1="6" y1="6" x2="18" y2="18" data-astro-cid-hrybwmjy></line></svg> </button> </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <form id="editForm" class="space-y-4"> <input type="hidden" id="edit_id"> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Email</label> <input type="email" id="edit_email" disabled class="input-field w-full opacity-50"> </div> <div> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Name</label> <input type="text" id="edit_name" placeholder="Full name" class="input-field w-full"> </div> <div class="flex gap-4 text-sm"> <label class="flex items-center gap-2 cursor-pointer"> <input type="radio" name="edit_role" value="user" class="accent-[var(--accent)]"> User
+</label> <label class="flex items-center gap-2 cursor-pointer"> <input type="radio" name="edit_role" value="admin" class="accent-[var(--accent)]"> Admin
+</label> </div> <label class="flex items-center gap-2 text-sm"> <input type="checkbox" id="edit_enabled">
+Active
+</label> <details id="user-usage-accordion" class="border border-[var(--border)] rounded-lg hidden"> <summary class="px-3 py-2 cursor-pointer text-sm font-medium select-none">
+Recent chat activity
+</summary> <div class="px-3 pb-3 border-t border-[var(--border)]"> <div class="grid grid-cols-3 gap-2 my-3 text-center"> <div class="p-2 rounded bg-[var(--bg)] border border-[var(--border)]"> <div class="text-xs text-[var(--text-muted)]">Requests</div> <div class="font-semibold" id="user-usage-req">—</div> </div> <div class="p-2 rounded bg-[var(--bg)] border border-[var(--border)]"> <div class="text-xs text-[var(--text-muted)]">Tokens</div> <div class="font-semibold" id="user-usage-tokens">—</div> </div> <div class="p-2 rounded bg-[var(--bg)] border border-[var(--border)]"> <div class="text-xs text-[var(--text-muted)]">Models</div> <div class="font-semibold" id="user-usage-models">—</div> </div> </div> <div class="gm-table-wrap max-h-48 overflow-y-auto"> <table class="gm-table text-xs"> <thead> <tr> <th class="gm-table__th">Time</th> <th class="gm-table__th">Model</th> <th class="gm-table__th">Source</th> <th class="gm-table__th">Tokens</th> <th class="gm-table__th">Latency</th> <th class="gm-table__th">Status</th> </tr> </thead> <tbody id="user-usage-tbody"> <tr><td colspan="6" class="gm-table__empty">No requests yet</td></tr> </tbody> </table> </div> </div> </details> <div class="flex gap-2 justify-end pt-2"> <button type="button" onclick="GMModals['editUserModal'].close()" class="btn-ghost">Cancel</button> <button type="submit" class="btn-primary">Save</button> </div> </form>  </div> </div> </dialog>  <script>(function(){const modalId = "editUserModal";
+
+  (function initModal() {
+    const dialog = document.getElementById(modalId);
+    if (!dialog) return;
+    const closeBtn = dialog.querySelector('[data-modal-close]');
+    const closeOverlay = dialog.dataset.closeOverlay === 'true';
+
+    function gmOpen() {
+      if (!dialog.open) dialog.showModal();
+      const focusable = dialog.querySelector('input, textarea, select, button:not([data-modal-close]), [href]');
+      if (focusable) focusable.focus();
+    }
+    function gmClose() { if (dialog.open) dialog.close(); }
+
+    if (closeBtn) closeBtn.addEventListener('click', gmClose);
+    if (closeOverlay) {
+      dialog.addEventListener('click', (e) => {
+        if (e.target === dialog) gmClose();
+      });
+    }
+    dialog.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); gmClose(); }
+    });
+
+    if (!window.GMModals) window.GMModals = {};
+    window.GMModals[modalId] = { open: gmOpen, close: gmClose, el: dialog };
+  })();
+})();</script> <dialog class="gm-modal" id="apiKeyModal" data-close-overlay="true" style="--gm-modal-maxw:36rem" data-astro-cid-hrybwmjy> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>API Key</h3> <button type="button" class="gm-modal__close" aria-label="Close" data-modal-close data-astro-cid-hrybwmjy> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-hrybwmjy><line x1="18" y1="6" x2="6" y2="18" data-astro-cid-hrybwmjy></line><line x1="6" y1="6" x2="18" y2="18" data-astro-cid-hrybwmjy></line></svg> </button> </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <p class="text-sm text-[var(--text-muted)] mb-3">
+Copy this key now. It authenticates <code class="text-xs">/v1/chat/completions</code> (Bearer). It will not be shown again.
+</p> <input type="text" id="created-api-key" readonly class="input-field w-full font-mono text-xs mb-4"> <div class="flex gap-2 justify-end"> <button type="button" id="api-key-copy-btn" class="btn-secondary">Copy</button> <button type="button" onclick="GMModals['apiKeyModal'].close()" class="btn-primary">Done</button> </div>  </div> </div> </dialog>  <script>(function(){const modalId = "apiKeyModal";
+
+  (function initModal() {
+    const dialog = document.getElementById(modalId);
+    if (!dialog) return;
+    const closeBtn = dialog.querySelector('[data-modal-close]');
+    const closeOverlay = dialog.dataset.closeOverlay === 'true';
+
+    function gmOpen() {
+      if (!dialog.open) dialog.showModal();
+      const focusable = dialog.querySelector('input, textarea, select, button:not([data-modal-close]), [href]');
+      if (focusable) focusable.focus();
+    }
+    function gmClose() { if (dialog.open) dialog.close(); }
+
+    if (closeBtn) closeBtn.addEventListener('click', gmClose);
+    if (closeOverlay) {
+      dialog.addEventListener('click', (e) => {
+        if (e.target === dialog) gmClose();
+      });
+    }
+    dialog.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); gmClose(); }
+    });
+
+    if (!window.GMModals) window.GMModals = {};
+    window.GMModals[modalId] = { open: gmOpen, close: gmClose, el: dialog };
+  })();
+})();</script> <dialog class="gm-modal" id="confirmUserModal" data-close-overlay="true" style="--gm-modal-maxw:28rem" data-astro-cid-hrybwmjy> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>Confirm</h3> <button type="button" class="gm-modal__close" aria-label="Close" data-modal-close data-astro-cid-hrybwmjy> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-hrybwmjy><line x1="18" y1="6" x2="6" y2="18" data-astro-cid-hrybwmjy></line><line x1="6" y1="6" x2="18" y2="18" data-astro-cid-hrybwmjy></line></svg> </button> </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <p id="confirmUserMsg" class="mb-6 text-[var(--text-muted)]"></p> <div class="flex gap-2 justify-end"> <button type="button" onclick="closeConfirmDelete()" class="btn-ghost">Cancel</button> <button type="button" onclick="doDeleteUser()" class="btn-danger">Delete</button> </div>  </div> </div> </dialog>  <script>(function(){const modalId = "confirmUserModal";
+
+  (function initModal() {
+    const dialog = document.getElementById(modalId);
+    if (!dialog) return;
+    const closeBtn = dialog.querySelector('[data-modal-close]');
+    const closeOverlay = dialog.dataset.closeOverlay === 'true';
+
+    function gmOpen() {
+      if (!dialog.open) dialog.showModal();
+      const focusable = dialog.querySelector('input, textarea, select, button:not([data-modal-close]), [href]');
+      if (focusable) focusable.focus();
+    }
+    function gmClose() { if (dialog.open) dialog.close(); }
+
+    if (closeBtn) closeBtn.addEventListener('click', gmClose);
+    if (closeOverlay) {
+      dialog.addEventListener('click', (e) => {
+        if (e.target === dialog) gmClose();
+      });
+    }
+    dialog.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); gmClose(); }
+    });
+
+    if (!window.GMModals) window.GMModals = {};
+    window.GMModals[modalId] = { open: gmOpen, close: gmClose, el: dialog };
+  })();
+})();</script> <script>
+    let pendingDeleteId = null;
+
+    let usersCache = [];
+
+    function escapeAttr(text) {
+      const d = document.createElement('div');
+      d.textContent = text == null ? '' : String(text);
+      return d.innerHTML;
+    }
+
+    function usageSourceLabel(source) {
+      switch (source) {
+        case 'agent':
+          return 'Agent';
+        case 'session':
+          return 'Chat UI';
+        default:
+          return 'API';
+      }
+    }
+
+    function setCreateUserModalTitle(title) {
+      const el = document.querySelector('#createUserModal .gm-modal__title');
+      if (el) el.textContent = title;
+    }
+
+    function uniqueDuplicateUserEmail(baseEmail) {
+      const base = String(baseEmail || '').trim().toLowerCase();
+      const existing = new Set(usersCache.map((u) => String(u.email || '').toLowerCase()));
+      const at = base.indexOf('@');
+      if (at < 1) {
+        let candidate = `${base || 'user'} (copy)`;
+        let n = 2;
+        while (existing.has(candidate.toLowerCase())) {
+          candidate = `${base || 'user'} (copy ${n})`;
+          n += 1;
+        }
+        return candidate;
+      }
+      const local = base.slice(0, at);
+      const domain = base.slice(at + 1);
+      let candidate = `${local}+copy@${domain}`;
+      let n = 2;
+      while (existing.has(candidate)) {
+        candidate = `${local}+copy${n}@${domain}`;
+        n += 1;
+      }
+      return candidate;
+    }
+
+    function uniqueDuplicateUserName(baseName) {
+      const base = String(baseName || '').trim();
+      if (!base) return '';
+      const existing = new Set(usersCache.map((u) => String(u.name || '').trim()).filter(Boolean));
+      let candidate = `${base} (copy)`;
+      let n = 2;
+      while (existing.has(candidate)) {
+        candidate = `${base} (copy ${n})`;
+        n += 1;
+      }
+      return candidate;
+    }
+
+    function filterUsers(list) {
+      const q = GMListFilters.readSearch('users-search');
+      const role = GMListFilters.readSelect('users-role');
+      const status = GMListFilters.readSelect('users-status');
+      return list.filter((u) => {
+        if (role && u.role !== role) return false;
+        if (status === 'enabled' && !u.enabled) return false;
+        if (status === 'disabled' && u.enabled) return false;
+        return GMListFilters.matchesFields(u, q, ['email', 'name']);
+      });
+    }
+
+    function showUsersLoadError(msg) {
+      document.getElementById('users-loading').style.display = 'none';
+      document.getElementById('users-table').style.display = 'none';
+      document.getElementById('users-empty').classList.add('hidden');
+      const err = document.getElementById('users-error');
+      err.textContent = msg;
+      err.classList.remove('hidden');
+    }
+
+    function renderUsers(users) {
+        document.getElementById('users-loading').style.display = 'none';
+        document.getElementById('users-error').classList.add('hidden');
+        const tbody = document.getElementById('users-list');
+        const empty = document.getElementById('users-empty');
+        if (!users || users.length === 0) {
+          tbody.innerHTML = '';
+          empty.classList.remove('hidden');
+          document.getElementById('users-table').style.display = 'none';
+          return;
+        }
+        empty.classList.add('hidden');
+        document.getElementById('users-table').style.display = 'table';
+        tbody.innerHTML = users.map(u => `
+          <tr class="gm-table__tr">
+            <td class="gm-table__td">${u.email}</td>
+            <td class="gm-table__td">${u.name || '-'}</td>
+            <td class="gm-table__td"><span class="badge ${u.role === 'admin' ? 'badge-info' : ''}">${u.role}</span></td>
+            <td class="gm-table__td"><span class="badge ${u.enabled ? 'badge-success' : 'badge-error'}">${u.enabled ? 'Active' : 'Inactive'}</span></td>
+            <td class="gm-table__td"><span class="badge ${u.has_api_key ? 'badge-success' : 'badge-error'}">${u.has_api_key ? 'Yes' : 'No'}</span></td>
+            <td class="gm-table__td text-right">
+              <button type="button" onclick="promptRegenerateApiKey('${u.id}')" class="btn-sm btn-ghost" title="Regenerate API key" data-testid="users-regenerate-key" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F511;</button>
+              <button type="button" onclick="openEditUser('${u.id}')" class="btn-sm btn-ghost ml-1" title="Edit" aria-label="Edit" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x270E;</button>
+              <button type="button" onclick="duplicateUser('${u.id}')" class="btn-sm btn-ghost ml-1" title="Duplicate" aria-label="Duplicate" data-testid="users-duplicate" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x29C9;</button>
+              <button type="button" onclick="promptDeleteUser('${u.id}')" class="btn-sm btn-danger ml-1" title="Delete" aria-label="Delete" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F5D1;</button>
+            </td>
+          </tr>
+        `).join('');
+    }
+
+    async function loadUsers() {
+      try {
+        const res = await fetch('/api/v1/users', { credentials: 'include' });
+        if (!res.ok) {
+          showUsersLoadError('Could not load users (' + res.status + ').');
+          return;
+        }
+        usersCache = await res.json();
+        renderUsers(filterUsers(usersCache));
+      } catch (e) {
+        showUsersLoadError('Connection error while loading users.');
+      }
+    }
+
+    GMListFilters.wire({
+      searchId: 'users-search',
+      filterIds: ['users-role', 'users-status'],
+      onFilter: () => renderUsers(filterUsers(usersCache)),
+    });
+
+    function showApiKeyModal(plainKey) {
+      document.getElementById('created-api-key').value = plainKey;
+      GMModals['apiKeyModal'].open();
+    }
+
+    async function promptRegenerateApiKey(id) {
+      const u = usersCache.find((x) => x.id === id);
+      const label = u ? u.email : id;
+      const ok = await window.sofiaConfirm?.({
+        title: 'Regenerate API key',
+        message: 'Regenerate the API key for ' + label + '? The current key will stop working immediately.',
+        confirmText: 'Regenerate',
+        cancelText: 'Cancel',
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        const res = await fetch('/api/v1/users/' + id + '/api-key/regenerate', {
+          method: 'POST',
+          credentials: 'include',
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          alert('Error: ' + (err.error || res.status));
+          return;
+        }
+        const data = await res.json();
+        loadUsers();
+        if (data.api_key) showApiKeyModal(data.api_key);
+      } catch (e) {
+        alert('Connection error');
+      }
+    }
+
+    document.getElementById('api-key-copy-btn')?.addEventListener('click', async () => {
+      const input = document.getElementById('created-api-key');
+      try {
+        await navigator.clipboard.writeText(input.value);
+      } catch (e) {
+        input.select();
+        document.execCommand('copy');
+      }
+    });
+
+    function promptDeleteUser(id) {
+      pendingDeleteId = id;
+      document.getElementById('confirmUserMsg').textContent = 'Delete this user?';
+      GMModals['confirmUserModal'].open();
+    }
+    function closeConfirmDelete() {
+      pendingDeleteId = null;
+      GMModals['confirmUserModal'].close();
+    }
+    async function doDeleteUser() {
+      const id = pendingDeleteId;
+      closeConfirmDelete();
+      if (!id) return;
+      try {
+        await fetch('/api/v1/users/' + id, { method: 'DELETE', credentials: 'include' });
+        loadUsers();
+      } catch (e) {}
+    }
+
+    async function loadUserUsage(userId) {
+      const acc = document.getElementById('user-usage-accordion');
+      const tbody = document.getElementById('user-usage-tbody');
+      if (!acc || !tbody) return;
+      if (!userId) {
+        acc.classList.add('hidden');
+        return;
+      }
+      acc.classList.remove('hidden');
+      tbody.innerHTML = '<tr><td colspan="6" class="gm-table__empty">Loading…</td></tr>';
+      try {
+        const res = await fetch('/api/v1/users/' + userId + '/usage?limit=30', { credentials: 'include' });
+        if (!res.ok) {
+          tbody.innerHTML = '<tr><td colspan="6" class="gm-table__empty">Could not load activity</td></tr>';
+          return;
+        }
+        const data = await res.json();
+        const st = data.stats || {};
+        document.getElementById('user-usage-req').textContent = Number(st.total_requests || 0).toLocaleString();
+        const tin = Number(st.tokens_in || 0);
+        const tout = Number(st.tokens_out || 0);
+        const tt = Number(st.tokens_total || tin + tout);
+        document.getElementById('user-usage-tokens').textContent =
+          tt > 0 ? tt.toLocaleString() + ' (' + tin + '+' + tout + ')' : '0';
+        document.getElementById('user-usage-models').textContent = Number(st.unique_models || 0).toLocaleString();
+        const rows = data.requests || [];
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="6" class="gm-table__empty">No chat activity logged for this user</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows
+          .map((r) => {
+            const tin = r.tokens_in ?? r.tokensIn ?? 0;
+            const tout = r.tokens_out ?? r.tokensOut ?? 0;
+            const total = r.tokens_total ?? tin + tout;
+            const tokCell =
+              total > 0
+                ? `${Number(total).toLocaleString()} <span class="text-[var(--text-muted)]">(${tin}+${tout})</span>`
+                : '—';
+            const badge = r.status === 'ok' ? 'badge-success' : 'badge-error';
+            const ts = r.timestamp ? new Date(r.timestamp).toLocaleString() : '-';
+            const src = usageSourceLabel(r.source);
+            return (
+              `<tr class="gm-table__tr"><td class="gm-table__td whitespace-nowrap">${escapeAttr(ts)}</td>` +
+              `<td class="gm-table__td">${escapeAttr(r.model || '-')}</td>` +
+              `<td class="gm-table__td">${escapeAttr(src)}</td>` +
+              `<td class="gm-table__td tabular-nums">${tokCell}</td>` +
+              `<td class="gm-table__td">${r.latency_ms != null ? r.latency_ms + ' ms' : '—'}</td>` +
+              `<td class="gm-table__td"><span class="badge ${badge}">${escapeAttr(r.status)}</span></td></tr>`
+            );
+          })
+          .join('');
+      } catch (_e) {
+        tbody.innerHTML = '<tr><td colspan="6" class="gm-table__empty">Error loading activity</td></tr>';
+      }
+    }
+
+    async function openEditUser(id) {
+      try {
+        const res = await fetch('/api/v1/users/' + id, { credentials: 'include' });
+        if (!res.ok) return;
+        const u = await res.json();
+        document.getElementById('edit_id').value = u.id;
+        document.getElementById('edit_email').value = u.email;
+        document.getElementById('edit_name').value = u.name || '';
+        const roleRadio = document.querySelector(`input[name="edit_role"][value="${u.role}"]`);
+        if (roleRadio) roleRadio.checked = true;
+        document.getElementById('edit_enabled').checked = u.enabled;
+        await loadUserUsage(id);
+        GMModals['editUserModal'].open();
+      } catch (e) {}
+    }
+
+    function openCreateUser() {
+      document.getElementById('createForm').reset();
+      setCreateUserModalTitle('New User');
+      GMModals['createUserModal'].open();
+    }
+
+    async function duplicateUser(id) {
+      try {
+        const res = await fetch('/api/v1/users/' + id, { credentials: 'include' });
+        if (!res.ok) return;
+        const u = await res.json();
+        document.getElementById('createForm').reset();
+        setCreateUserModalTitle('Duplicate User');
+        document.getElementById('email').value = uniqueDuplicateUserEmail(u.email);
+        document.getElementById('name').value = uniqueDuplicateUserName(u.name) || u.name || '';
+        const roleRadio = document.querySelector(`input[name="role"][value="${u.role}"]`);
+        if (roleRadio) roleRadio.checked = true;
+        document.getElementById('password').value = '';
+        GMModals['createUserModal'].open();
+      } catch (e) {}
+    }
+
+    document.getElementById('createForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = {
+        email: document.getElementById('email').value,
+        name: document.getElementById('name').value,
+        password: document.getElementById('password').value,
+        role: document.querySelector('input[name="role"]:checked').value,
+      };
+      try {
+        const res = await fetch('/api/v1/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          credentials: 'include',
+        });
+        if (res.ok) {
+          const data = await res.json();
+          GMModals['createUserModal'].close();
+          document.getElementById('createForm').reset();
+          setCreateUserModalTitle('New User');
+          loadUsers();
+          if (data.api_key) showApiKeyModal(data.api_key);
+        } else {
+          const err = await res.json().catch(() => ({}));
+          alert('Error: ' + (err.error || res.status));
+        }
+      } catch (e) {}
+    });
+
+    document.getElementById('editForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('edit_id').value;
+      const body = {
+        name: document.getElementById('edit_name').value,
+        role: document.querySelector('input[name="edit_role"]:checked').value,
+        enabled: document.getElementById('edit_enabled').checked,
+      };
+      try {
+        const res = await fetch('/api/v1/users/' + id, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          credentials: 'include',
+        });
+        if (res.ok) {
+          GMModals['editUserModal'].close();
+          loadUsers();
+        } else {
+          const err = await res.json().catch(() => ({}));
+          alert('Error saving: ' + (err.error || res.status));
+        }
+      } catch (e) {}
+    });
+
+    loadUsers();
+  </script>   </main> <footer class="gm-app-footer" id="app-footer" data-testid="app-footer" data-footer-minimal="false"> <div class="gm-app-footer__inner"> <div class="gm-app-footer__brand"> <span class="gm-app-footer__name" data-gm-brand-name>GratiaMesh</span> <span class="gm-app-footer__version" id="footer-version" title="Application version">—</span> </div> <nav class="gm-app-footer__links" aria-label="Footer"> <a href="/" class="gm-app-footer__link">Dashboard</a> <a href="/metrics" class="gm-app-footer__link">Metrics</a> <a href="/chat" class="gm-app-footer__link">Chat</a> <a href="/agents" class="gm-app-footer__link">Agents</a> <a href="/knowledge" class="gm-app-footer__link">Knowledge</a> <a href="/llms" class="gm-app-footer__link">LLMs</a> <a href="/settings" class="gm-app-footer__link">Settings</a> <a href="/docs/" class="gm-app-footer__link" target="_blank" rel="noopener noreferrer">API Docs</a> <a href="/openapi.json" class="gm-app-footer__link" target="_blank" rel="noopener noreferrer">OpenAPI</a> <a href="/admin/dlq" class="gm-app-footer__link">DLQ</a> </nav> <div class="gm-app-footer__status-wrap"> <details class="gm-app-footer__status" id="footer-status-details"> <summary class="gm-app-footer__status-summary" id="footer-status-summary"> <span class="gm-app-footer__status-dot" id="footer-health-dot" data-status="unknown" aria-hidden="true"></span> <span id="footer-status-label">System status</span> </summary> <div class="gm-app-footer__status-panel" id="footer-status-panel" role="region" aria-label="System status details"> <p class="gm-app-footer__status-heading">Health</p> <ul class="gm-app-footer__health-list" id="footer-health-list"> <li class="text-[var(--text-muted)] text-xs">Loading…</li> </ul> <p class="gm-app-footer__status-heading">Last 5 minutes</p> <dl class="gm-app-footer__metrics"> <div> <dt>Chat API requests</dt> <dd id="footer-req-5m">—</dd> </div> <div> <dt>Tokens consumed</dt> <dd id="footer-tokens-5m">—</dd> </div> <div> <dt>Active chat sessions</dt> <dd id="footer-sessions-5m">—</dd> </div> </dl> <p class="gm-app-footer__updated text-xs text-[var(--text-muted)]" id="footer-updated">—</p> </div> </details>  </div> </div> </footer> </div> </div> <script>/** Public branding for login, sidebar and document title (no auth). */
+(function applyGratiaBranding() {
+  function setBrandName(name) {
+    const label = name && String(name).trim() ? String(name).trim() : 'GratiaMesh';
+    document.querySelectorAll('[data-gm-brand-name]').forEach((el) => {
+      el.textContent = label;
+    });
+    const parts = document.title.split(' — ');
+    if (parts.length >= 2) {
+      document.title = parts[0] + ' — ' + label;
+    }
+  }
+
+  function setBrandAvatar(avatarUrl) {
+    const url = avatarUrl ? String(avatarUrl) + '?t=' + Date.now() : '';
+    document.querySelectorAll('[data-gm-brand-avatar]').forEach((img) => {
+      if (url) {
+        img.src = url;
+        img.hidden = false;
+      } else {
+        img.removeAttribute('src');
+        img.hidden = true;
+      }
+    });
+    document.querySelectorAll('[data-gm-brand-fallback]').forEach((el) => {
+      el.hidden = !!url;
+    });
+  }
+
+  window.gmApplyBranding = function gmApplyBranding(data) {
+    if (!data) return;
+    setBrandName(data.app_display_name);
+    setBrandAvatar(data.avatar_url);
+  };
+
+  fetch('/api/v1/branding', { credentials: 'omit', cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => window.gmApplyBranding(d))
+    .catch(() => {});
+})();
+</script> <script>/** Global app footer: version, health, 5m usage metrics. */
+(function initAppFooter() {
+  const root = document.getElementById('app-footer');
+  if (!root) return;
+
+  const minimal = root.getAttribute('data-footer-minimal') === 'true';
+  const versionEl = document.getElementById('footer-version');
+
+  function fmtNum(n) {
+    if (n == null || Number.isNaN(Number(n))) return '—';
+    return Number(n).toLocaleString();
+  }
+
+  function setVersion(v) {
+    if (versionEl && v) versionEl.textContent = 'v' + v;
+  }
+
+  function healthLabel(key) {
+    const labels = {
+      postgres: 'PostgreSQL',
+      bifrost: 'Bifrost gateway',
+      app: 'Gratia API',
+      langfuse: 'Langfuse',
+    };
+    return labels[key] || key;
+  }
+
+  function renderHealth(components, overall) {
+    const dot = document.getElementById('footer-health-dot');
+    const label = document.getElementById('footer-status-label');
+    const list = document.getElementById('footer-health-list');
+    if (!dot || !list) return;
+
+    const status = overall === 'ok' ? 'ok' : overall === 'degraded' ? 'warn' : 'error';
+    dot.setAttribute('data-status', status);
+    if (label) {
+      label.textContent = overall === 'ok' ? 'All systems operational' : 'System degraded';
+    }
+
+    const entries = Object.entries(components || {});
+    if (!entries.length) {
+      list.innerHTML = '<li class="text-xs text-[var(--text-muted)]">No data</li>';
+      return;
+    }
+    list.innerHTML = entries
+      .map(([key, comp]) => {
+        const ok = comp.status === 'ok';
+        const detail = comp.detail ? ' — ' + comp.detail : '';
+        const lat = comp.latency_ms != null ? ' (' + comp.latency_ms + ' ms)' : '';
+        return (
+          '<li class="gm-app-footer__health-item">' +
+          '<span class="gm-app-footer__health-dot" data-status="' +
+          (ok ? 'ok' : 'error') +
+          '" aria-hidden="true"></span>' +
+          '<span>' +
+          healthLabel(key) +
+          ': <strong>' +
+          (ok ? 'OK' : 'Error') +
+          '</strong>' +
+          lat +
+          detail +
+          '</span></li>'
+        );
+      })
+      .join('');
+  }
+
+  function renderMetrics(data) {
+    const req = document.getElementById('footer-req-5m');
+    const tok = document.getElementById('footer-tokens-5m');
+    const sess = document.getElementById('footer-sessions-5m');
+    const upd = document.getElementById('footer-updated');
+    if (req) req.textContent = fmtNum(data.chat_requests_5m);
+    if (tok) tok.textContent = fmtNum(data.chat_tokens_5m);
+    if (sess) sess.textContent = fmtNum(data.chat_sessions_active_5m);
+    if (upd && data.checked_at) {
+      upd.textContent = 'Updated ' + new Date(data.checked_at).toLocaleTimeString();
+    }
+  }
+
+  async function loadFullStatus() {
+    try {
+      const res = await fetch('/api/v1/footer/status', { credentials: 'include' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.version) setVersion(data.version);
+      renderHealth(data.health_components, data.health_status);
+      renderMetrics(data);
+    } catch (_e) {
+      const dot = document.getElementById('footer-health-dot');
+      if (dot) dot.setAttribute('data-status', 'error');
+    }
+  }
+
+  async function loadMinimal() {
+    try {
+      const vr = await fetch('/api/v1/version', { credentials: 'omit' });
+      if (vr.ok) {
+        const d = await vr.json();
+        setVersion(d.version);
+      }
+    } catch (_e) {}
+  }
+
+  if (minimal) {
+    loadMinimal();
+  } else {
+    loadFullStatus();
+    setInterval(loadFullStatus, 30000);
+  }
+})();
+</script> <script>function toggleTheme() {
+  const html = document.documentElement;
+  const current = html.getAttribute('data-theme') || 'dark';
+  const next = current === 'dark' ? 'light' : 'dark';
+  html.setAttribute('data-theme', next);
+  localStorage.setItem('gratia-mesh-theme', next);
+  const moon = document.getElementById('theme-icon-moon');
+  const sun = document.getElementById('theme-icon-sun');
+  if (moon && sun) {
+    moon.style.display = next === 'dark' ? '' : 'none';
+    sun.style.display = next === 'light' ? '' : 'none';
+  }
+}
+
+(function initTheme() {
+  const saved = localStorage.getItem('gratia-mesh-theme');
+  if (saved) {
+    document.documentElement.setAttribute('data-theme', saved);
+    const moon = document.getElementById('theme-icon-moon');
+    const sun = document.getElementById('theme-icon-sun');
+    if (moon && sun) {
+      moon.style.display = saved === 'dark' ? '' : 'none';
+      sun.style.display = saved === 'light' ? '' : 'none';
+    }
+  }
+})();
+
+function openOverlayModal(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.add('gm-overlay-modal--open');
+}
+
+function closeOverlayModal(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.remove('gm-overlay-modal--open');
+}
+
+function toggleSidebar() {
+  const sidebar = document.getElementById('sidebar');
+  const overlay = document.getElementById('overlay');
+  sidebar?.classList.toggle('gm-sidebar--open');
+  overlay?.classList.toggle('gm-overlay--visible');
+}
+
+async function logout() {
+  await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' });
+  window.location.href = '/login';
+}
+
+function initUserMenu() {
+  const trigger = document.getElementById('user-menu-trigger');
+  const dropdown = document.getElementById('user-menu-dropdown');
+  if (!trigger || !dropdown) return;
+
+  function closeMenu() {
+    dropdown.classList.remove('gm-user-menu__dropdown--open');
+    dropdown.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+  }
+
+  function openMenu() {
+    dropdown.hidden = false;
+    dropdown.classList.add('gm-user-menu__dropdown--open');
+    trigger.setAttribute('aria-expanded', 'true');
+  }
+
+  trigger.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (dropdown.classList.contains('gm-user-menu__dropdown--open')) {
+      closeMenu();
+    } else {
+      openMenu();
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#user-menu')) closeMenu();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeMenu();
+  });
+}
+
+async function loadUser() {
+  try {
+    const res = await fetch('/api/v1/auth/me', { credentials: 'include' });
+    if (res.ok) {
+      const data = await res.json();
+      const name = data.name || data.email || 'User';
+      const email = data.email || '';
+      const initial = name.charAt(0).toUpperCase();
+      const nameEl = document.getElementById('user-name');
+      const avatarEl = document.getElementById('user-avatar');
+      const menuName = document.getElementById('user-menu-name');
+      const menuEmail = document.getElementById('user-menu-email');
+      const menuAvatar = document.getElementById('user-menu-avatar');
+      if (nameEl) nameEl.textContent = name;
+      if (avatarEl) avatarEl.textContent = initial;
+      if (menuName) menuName.textContent = name;
+      if (menuEmail) menuEmail.textContent = email || name;
+      if (menuAvatar) menuAvatar.textContent = initial;
+    }
+  } catch (_e) {
+    /* ignore */
+  }
+}
+
+async function updateDLQBadge() {
+  try {
+    const res = await fetch('/api/v1/admin/dlq?limit=1', { credentials: 'include' });
+    if (!res.ok) return;
+    const data = await res.json();
+    const badge = document.getElementById('dlq-badge');
+    if (!badge) return;
+    const count = data.total || 0;
+    if (count > 0) {
+      badge.textContent = count > 99 ? '99+' : String(count);
+      badge.style.display = 'inline';
+    } else {
+      badge.style.display = 'none';
+    }
+  } catch (_e) {
+    /* ignore */
+  }
+}
+
+function applyI18n() {
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    const key = el.getAttribute('data-i18n');
+    const val = window.t(key);
+    if (val !== key) el.textContent = val;
+  });
+}
+
+function initSidebarSections() {
+  const sections = document.querySelectorAll('.gm-sidebar__section--collapsible[data-section]');
+  sections.forEach((el) => {
+    try {
+      localStorage.removeItem(`gratia-mesh-sidebar-${el.dataset.section}`);
+    } catch (_e) {
+      /* ignore */
+    }
+    const key = `gratia-mesh-sidebar-v2-${el.dataset.section}`;
+    const stored = localStorage.getItem(key);
+    if (stored === 'closed') el.removeAttribute('open');
+    else if (stored === 'open') el.setAttribute('open', '');
+    el.addEventListener('toggle', () => {
+      try {
+        localStorage.setItem(key, el.open ? 'open' : 'closed');
+      } catch (_e) {
+        /* ignore */
+      }
+    });
+  });
+}
+
+initSidebarSections();
+initUserMenu();
+loadUser();
+updateDLQBadge();
+setInterval(updateDLQBadge, 30000);
+applyI18n();
+</script> <!--
+  Toast stack lives in a non-modal <dialog> so it can enter the browser
+  top layer via dialog.show(). Without this, any modal <dialog> opened by
+  sofiaConfirm() renders above the toast stack regardless of z-index,
+  because the top layer always wins over the CSS stacking context.
+--><dialog id="toast-stack" class="flex flex-col gap-2 max-w-xs w-full" aria-label="Notifications"></dialog> <style>
+  #toast-stack {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    left: auto;
+    bottom: auto;
+    max-height: none;
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+    pointer-events: none;
+  }
+  #toast-stack[open] {
+    display: flex;
+  }
+  #toast-stack > .gm-toast {
+    pointer-events: auto;
+  }
+  #toast-stack::backdrop {
+    display: none;
+    background: transparent;
+  }
+  .gm-toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-lg);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    animation: toastIn 0.2s var(--ease-enter);
+    position: relative;
+    overflow: hidden;
+  }
+  .gm-toast--success { border-left: 3px solid var(--gm-success); }
+  .gm-toast--error   { border-left: 3px solid var(--gm-error); }
+  .gm-toast--warning { border-left: 3px solid var(--gm-core-amber); }
+  .gm-toast--info    { border-left: 3px solid var(--gm-mesh-teal); }
+  .gm-toast__progress {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 2px;
+    background: var(--accent);
+    opacity: 0.5;
+    transition: width linear;
+  }
+  .gm-toast__icon {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.875rem;
+  }
+  .gm-toast__close {
+    flex-shrink: 0;
+    margin-left: auto;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1rem;
+    cursor: pointer;
+    padding: 0;
+    line-height: 1;
+    opacity: 0.6;
+    transition: opacity 0.15s;
+  }
+  .gm-toast__close:hover { opacity: 1; }
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateX(1rem); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes toastOut {
+    from { opacity: 1; transform: translateX(0); }
+    to   { opacity: 0; transform: translateX(1rem); }
+  }
+  .gm-toast--out {
+    animation: toastOut 0.2s var(--ease-exit) forwards;
+  }
+</style> <script>
+(function() {
+  const stack = document.getElementById('toast-stack');
+  const MAX_TOASTS = 5;
+
+  // promoteToTopLayer re-enters the top layer on every toast so the stack
+  // sits above any modal <dialog> that may have been opened after page load.
+  // close() + show() forces a fresh top-layer entry; calling show() on an
+  // already-open dialog is a no-op in the spec.
+  function promoteToTopLayer() {
+    if (!stack) return;
+    try {
+      if (stack.open) stack.close();
+      stack.show();
+    } catch (_) { /* InvalidStateError if mid-transition; safe to ignore */ }
+  }
+
+  // Block ESC and outside clicks from closing the toast container.
+  if (stack) {
+    stack.addEventListener('cancel', (e) => e.preventDefault());
+    promoteToTopLayer();
+  }
+
+  window.sofiaToast = function(arg, typeArg, durationArg) {
+    let message, type, duration;
+    if (typeof arg === 'string') {
+      message = arg;
+      type = typeArg || 'info';
+      duration = durationArg == null ? 4000 : durationArg;
+    } else if (arg && typeof arg === 'object') {
+      message = arg.message;
+      type = arg.type || 'info';
+      duration = arg.duration == null ? 4000 : arg.duration;
+    } else {
+      return;
+    }
+    if (!stack || !message) return;
+    promoteToTopLayer();
+    while (stack.children.length >= MAX_TOASTS) {
+      stack.removeChild(stack.firstChild);
+    }
+
+    const toast = document.createElement('div');
+    toast.className = 'gm-toast gm-toast--' + type;
+
+    const icons = { success: '✓', error: '✕', warning: '⚠', info: 'ℹ' };
+
+    toast.innerHTML = `
+      <span class="gm-toast__icon">${icons[type] || icons.info}</span>
+      <span style="flex:1;min-width:0;">${message}</span>
+      <button class="gm-toast__close" onclick="this.parentElement.remove()">×</button>
+      <div class="gm-toast__progress" style="width:100%"></div>
+    `;
+
+    stack.appendChild(toast);
+
+    const progress = toast.querySelector('.gm-toast__progress');
+    if (progress && duration > 0) {
+      requestAnimationFrame(() => {
+        progress.style.transition = `width ${duration}ms linear`;
+        progress.style.width = '0%';
+      });
+    }
+
+    setTimeout(() => {
+      toast.classList.add('gm-toast--out');
+      setTimeout(() => toast.remove(), 200);
+    }, duration);
+  };
+})();
+</script> <dialog id="app-confirm-dialog" class="gm-modal-dialog" style="width: min(92vw, 28rem);" data-testid="app-confirm-dialog"> <div> <h3 id="app-confirm-title" class="gm-modal-title">Confirm</h3> <p id="app-confirm-message"></p> <div class="gm-confirm-actions"> <button type="button" id="app-confirm-cancel" class="btn btn-ghost btn-sm">Cancel</button> <button type="button" id="app-confirm-ok" class="btn btn-primary btn-sm">Confirm</button> </div> </div> </dialog> <script>
+(function() {
+  const dialog = document.getElementById('app-confirm-dialog');
+  const titleEl = document.getElementById('app-confirm-title');
+  const msgEl = document.getElementById('app-confirm-message');
+  const okBtn = document.getElementById('app-confirm-ok');
+  const cancelBtn = document.getElementById('app-confirm-cancel');
+  let resolveFn = null;
+
+  let dismissResult = false;
+
+  window.sofiaConfirm = function({ message, title = 'Confirm', confirmText = 'Confirm', cancelText = 'Cancel', danger = false, infoOnly = false }) {
+    return new Promise((resolve) => {
+      resolveFn = resolve;
+      dismissResult = !!infoOnly;
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      okBtn.textContent = infoOnly ? (confirmText === 'Confirm' ? 'OK' : confirmText) : confirmText;
+      cancelBtn.textContent = cancelText;
+      cancelBtn.hidden = !!infoOnly;
+      okBtn.className = danger ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
+      dialog.showModal();
+    });
+  };
+
+  okBtn.addEventListener('click', () => {
+    dialog.close();
+    if (resolveFn) { resolveFn(true); resolveFn = null; }
+  });
+
+  cancelBtn.addEventListener('click', () => {
+    dialog.close();
+    if (resolveFn) { resolveFn(false); resolveFn = null; }
+  });
+
+  dialog.addEventListener('close', () => {
+    if (resolveFn) { resolveFn(dismissResult); resolveFn = null; }
+  });
+
+  dialog.addEventListener('click', (e) => {
+    const rect = dialog.getBoundingClientRect();
+    if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+      dialog.close();
+      if (resolveFn) { resolveFn(dismissResult); resolveFn = null; }
+    }
+  });
+})();
+</script> </body></html>

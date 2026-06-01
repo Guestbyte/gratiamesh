@@ -6,7 +6,7 @@ alwaysApply: false
 
 # Idiomatic Go: Naming & Style
 
-Aplicar estas convenciones en todo el código Go (`v2/gratia-backend/`).
+Aplicar estas convenciones en todo el código Go (`gratia-backend/`).
 Reglas relacionadas: `go-formatting.mdc`, `go-errors.mdc`, `go-modules.mdc`, `go-performance.mdc`, `go-concurrency.mdc`.
 
 ## Nombres cortos y descriptivos

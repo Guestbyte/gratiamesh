@@ -1,0 +1,189 @@
+package agentrun
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"gratia/internal/agents"
+	"gratia/internal/agents/memory"
+	"gratia/internal/db"
+	"gratia/internal/observability"
+
+	"github.com/cloudwego/eino/schema"
+	"github.com/google/uuid"
+	"go.opentelemetry.io/otel/attribute"
+)
+
+func buildSupervisorSystemPrompt(base string, toolList []agents.Tool) string {
+	var delegateTools []agents.Tool
+	for _, t := range toolList {
+		if _, ok := agents.SubAgentIndicatorFromToolName(t.Name); ok {
+			delegateTools = append(delegateTools, t)
+		}
+	}
+	if len(delegateTools) == 0 {
+		return base
+	}
+
+	var b strings.Builder
+	if strings.TrimSpace(base) != "" {
+		b.WriteString(strings.TrimSpace(base))
+		b.WriteString("\n\n")
+	}
+	b.WriteString("You are a routing supervisor with no knowledge base of your own.\n")
+	b.WriteString("Read the user question, pick exactly ONE sub-agent whose domain matches, and call its tool.\n")
+	b.WriteString("Do not call a sub-agent for topics outside its domain.\n")
+	b.WriteString("If no sub-agent fits, say you cannot answer instead of guessing.\n")
+	b.WriteString("Available sub-agents:\n")
+	for _, t := range delegateTools {
+		b.WriteString("- ")
+		b.WriteString(t.Name)
+		b.WriteString(": ")
+		b.WriteString(t.Description)
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+// ErrExternalAgent is returned when trying to run an external API agent locally.
+var ErrExternalAgent = fmt.Errorf("external agents are not executed in GratiaMesh yet")
+
+// runChain executes pipeline steps sequentially, passing conversation context forward.
+func runChain(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Options, stepIDs []uuid.UUID) (Result, error) {
+	if len(stepIDs) == 0 {
+		return runLeaf(ctx, queries, agent, opts, nil)
+	}
+
+	msgs, err := opts.Store.GetMessages(ctx, opts.SessionID, agent.ChatMemoryLimit)
+	if err != nil {
+		return Result{}, fmt.Errorf("load memory: %w", err)
+	}
+
+	var last *schema.Message
+	for _, stepID := range stepIDs {
+		if stepID == agent.ID {
+			continue
+		}
+		child, err := queries.GetAgentByID(ctx, stepID)
+		if err != nil || !child.Enabled {
+			continue
+		}
+		stepResult, err := runLeaf(ctx, queries, child, opts, msgs)
+		if err != nil {
+			return stepResult, err
+		}
+		if stepResult.Message == nil {
+			continue
+		}
+		last = stepResult.Message
+		msgs = append(msgs, last)
+	}
+
+	if last == nil {
+		last = &schema.Message{
+			Role:    schema.Assistant,
+			Content: "Chain produced no response (check step agents and LLM configuration).",
+		}
+	}
+
+	return Result{
+		AgentIndicator: agent.Indicator,
+		Message:        last,
+	}, nil
+}
+
+// runLeaf runs a single agent graph without delegating to other agents.
+func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Options, seedMsgs []*schema.Message) (Result, error) {
+	chatModel := BuildChatModel(ctx, queries, agent)
+
+	retriever, err := BuildRetriever(ctx, queries, agent)
+	if err != nil {
+		return Result{}, err
+	}
+
+	toolList, _ := BuildToolset(ctx, queries, agent, retriever, nil)
+	modelWithTools := bindTools(chatModel, toolList)
+
+	store := opts.Store
+	if seedMsgs != nil {
+		store = memory.NewSliceMessageStore(seedMsgs)
+	}
+
+	supervisor := agents.NewSupervisorGraph(agents.SupervisorConfig{
+		AgentID:      agent.ID,
+		AgentName:    agent.Name,
+		SystemPrompt: agent.SystemPrompt.String,
+		Tools:        toolList,
+		SubAgents:    map[string]*agents.SubAgent{},
+		MessageStore: store,
+		Retriever:    retriever,
+		ChatModel:    modelWithTools,
+	})
+
+	output, err := supervisor.Invoke(ctx, agents.SupervisorInput{
+		SessionID: opts.SessionID,
+		UserQuery: "",
+	})
+	if err != nil {
+		return Result{ChatModel: modelWithTools}, err
+	}
+
+	return Result{
+		AgentIndicator:  agent.Indicator,
+		Message:         output.Message,
+		ToolCalls:       output.ToolCalls,
+		CalledAgent:     output.CalledAgent,
+		CalledAgentName: output.CalledAgentName,
+		ChatModel:       modelWithTools,
+	}, nil
+}
+
+// runSupervisor runs a routing agent that may delegate to configured children.
+func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Options, childIDs []uuid.UUID) (Result, error) {
+	ctx, supSpan := observability.StartSpan(ctx, "Supervisor: "+agent.Name,
+		attribute.String("langfuse.trace.name", "Supervisor: "+agent.Name),
+		attribute.String("langfuse.observation.type", "span"),
+		attribute.String("supervisor.name", agent.Name),
+		attribute.String("supervisor.indicator", agent.Indicator),
+	)
+	defer supSpan.End()
+
+	chatModel := BuildChatModel(ctx, queries, agent)
+
+	retriever, err := BuildRetriever(ctx, queries, agent)
+	if err != nil {
+		return Result{}, err
+	}
+
+	toolList, subAgents := BuildToolset(ctx, queries, agent, retriever, childIDs)
+	modelWithTools := bindTools(chatModel, toolList)
+
+	supervisor := agents.NewSupervisorGraph(agents.SupervisorConfig{
+		AgentID:      agent.ID,
+		AgentName:    agent.Name,
+		SystemPrompt: buildSupervisorSystemPrompt(agent.SystemPrompt.String, toolList),
+		Tools:        toolList,
+		SubAgents:    subAgents,
+		MessageStore: opts.Store,
+		Retriever:    retriever,
+		ChatModel:    modelWithTools,
+	})
+
+	output, err := supervisor.Invoke(ctx, agents.SupervisorInput{
+		SessionID: opts.SessionID,
+		UserQuery: "",
+	})
+	if err != nil {
+		return Result{ChatModel: modelWithTools}, err
+	}
+
+	return Result{
+		AgentIndicator:  agent.Indicator,
+		Message:         output.Message,
+		ToolCalls:       output.ToolCalls,
+		CalledAgent:     output.CalledAgent,
+		CalledAgentName: output.CalledAgentName,
+		ChatModel:       modelWithTools,
+	}, nil
+}

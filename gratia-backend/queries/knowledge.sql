@@ -1,0 +1,150 @@
+-- name: CreateKnowledge :one
+INSERT INTO gratia.knowledge (name, description, content_type, file_name, file_size, source_type, s3_prefix, s3_bucket)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING *;
+
+-- name: CreateKnowledgeCollection :one
+INSERT INTO gratia.knowledge (
+    name, description, source_type, s3_prefix, s3_bucket, embedding_llm_id, status,
+    s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, next_sync_at,
+    drive_connection_mode, drive_inline_config, drive_folder_id,
+    git_connection_mode, git_inline_config, git_path_prefix, git_branch,
+    web_inline_config
+)
+VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+RETURNING *;
+
+-- name: GetKnowledgeByID :one
+SELECT * FROM gratia.knowledge WHERE id = $1;
+
+-- name: ListKnowledge :many
+SELECT * FROM gratia.knowledge ORDER BY created_at DESC LIMIT $1 OFFSET $2;
+
+-- name: UpdateKnowledge :one
+UPDATE gratia.knowledge
+SET name = $2, description = $3, status = $4, extracted_text = $5, metadata = $6, updated_at = now()
+WHERE id = $1
+RETURNING *;
+
+-- name: UpdateKnowledgeCollection :one
+UPDATE gratia.knowledge
+SET name = sqlc.arg('name'),
+    description = sqlc.arg('description'),
+    source_type = sqlc.arg('source_type'),
+    s3_prefix = sqlc.arg('s3_prefix'),
+    s3_bucket = sqlc.arg('s3_bucket'),
+    embedding_llm_id = sqlc.arg('embedding_llm_id'),
+    s3_inline_config = COALESCE(sqlc.narg('s3_inline_config')::jsonb, s3_inline_config),
+    drive_inline_config = COALESCE(sqlc.narg('drive_inline_config')::jsonb, drive_inline_config),
+    drive_folder_id = sqlc.arg('drive_folder_id'),
+    git_inline_config = COALESCE(sqlc.narg('git_inline_config')::jsonb, git_inline_config),
+    git_path_prefix = COALESCE(sqlc.narg('git_path_prefix'), git_path_prefix),
+    git_branch = COALESCE(sqlc.narg('git_branch'), git_branch),
+    updated_at = now()
+WHERE id = sqlc.arg('id')
+RETURNING *;
+
+-- name: UpdateKnowledgeStatus :exec
+UPDATE gratia.knowledge SET status = $2, updated_at = now() WHERE id = $1;
+
+-- name: UpdateKnowledgeError :exec
+UPDATE gratia.knowledge
+SET status = 'error', error_count = error_count + 1, last_error = $2, updated_at = now()
+WHERE id = $1;
+
+-- name: ClearKnowledgeLastError :exec
+UPDATE gratia.knowledge
+SET last_error = NULL, updated_at = now()
+WHERE id = $1;
+
+-- name: DeleteKnowledge :one
+DELETE FROM gratia.knowledge WHERE id = $1 RETURNING storage_key;
+
+-- name: CountKnowledge :one
+SELECT COUNT(*) FROM gratia.knowledge;
+
+-- name: CountKnowledgeByStatus :many
+SELECT status, COUNT(*) FROM gratia.knowledge GROUP BY status;
+
+-- name: UpdateKnowledgeSyncState :exec
+UPDATE gratia.knowledge
+SET last_synced_at = $2, next_sync_at = $3, updated_at = now()
+WHERE id = $1;
+
+-- name: UpdateKnowledgeSyncSchedule :one
+UPDATE gratia.knowledge
+SET sync_schedule = $2, next_sync_at = $3, updated_at = now()
+WHERE id = $1
+RETURNING *;
+
+-- name: TryAcquireKnowledgeIndexLock :one
+UPDATE gratia.knowledge
+SET index_started_at = now(),
+    index_lock_owner = sqlc.arg('owner'),
+    updated_at = now()
+WHERE id = sqlc.arg('id')
+  AND (
+    index_started_at IS NULL
+    OR index_started_at < now() - make_interval(secs => sqlc.arg('stale_secs')::int)
+  )
+RETURNING *;
+
+-- name: ReleaseKnowledgeIndexLock :exec
+UPDATE gratia.knowledge
+SET index_started_at = NULL,
+    index_lock_owner = NULL,
+    last_index_completed_at = now(),
+    last_index_duration_secs = GREATEST(sqlc.arg('duration_secs')::int, last_index_duration_secs),
+    updated_at = now()
+WHERE id = sqlc.arg('id')
+  AND index_lock_owner = sqlc.arg('owner');
+
+-- name: ForceReleaseKnowledgeIndexLock :exec
+UPDATE gratia.knowledge
+SET index_started_at = NULL,
+    index_lock_owner = NULL,
+    updated_at = now()
+WHERE id = $1
+  AND index_started_at IS NOT NULL;
+
+-- name: ListKnowledgeDueForS3Sync :many
+SELECT * FROM gratia.knowledge
+WHERE source_type = 's3'
+  AND sync_schedule IS NOT NULL AND sync_schedule <> ''
+  AND (next_sync_at IS NULL OR next_sync_at <= now())
+ORDER BY next_sync_at NULLS FIRST
+LIMIT $1;
+
+-- name: ListKnowledgeDueForDriveSync :many
+SELECT * FROM gratia.knowledge
+WHERE source_type = 'drive'
+  AND sync_schedule IS NOT NULL AND sync_schedule <> ''
+  AND (next_sync_at IS NULL OR next_sync_at <= now())
+ORDER BY next_sync_at NULLS FIRST
+LIMIT $1;
+
+-- name: ListKnowledgeDueForGitSync :many
+SELECT * FROM gratia.knowledge
+WHERE source_type = 'git'
+  AND sync_schedule IS NOT NULL AND sync_schedule <> ''
+  AND (next_sync_at IS NULL OR next_sync_at <= now())
+ORDER BY next_sync_at NULLS FIRST
+LIMIT $1;
+
+-- name: ListKnowledgeDueForWebSync :many
+SELECT * FROM gratia.knowledge
+WHERE source_type = 'web'
+  AND sync_schedule IS NOT NULL AND sync_schedule <> ''
+  AND (next_sync_at IS NULL OR next_sync_at <= now())
+ORDER BY next_sync_at NULLS FIRST
+LIMIT $1;
+
+-- name: UpdateKnowledgeGitLastCommit :exec
+UPDATE gratia.knowledge
+SET git_last_commit_sha = $2, updated_at = now()
+WHERE id = $1;
+
+-- name: UpdateKnowledgeWebCrawlState :exec
+UPDATE gratia.knowledge
+SET web_last_crawl_at = $2, web_page_count = $3, updated_at = now()
+WHERE id = $1;

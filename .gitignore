@@ -1,50 +1,49 @@
+# Python (legacy tree under legacy/python-v1/)
 __pycache__
 *.pyc
 *.pyo
 .pytest_cache
 .coverage
 htmlcov
-
-node_modules
-frontend/dist
-frontend/.astro
-frontend/playwright-report
-frontend/test-results
-frontend/playwright-results
-
-data/
-*.db
-*.sqlite3
-
-cookies.txt
-*.excalidraw
-
-Gemini_Generated_Image_*
-image.png
-gratiamesh-icon*.png
-gratiamesh-logo.png
-
-.DS_Store
-*.log
 .venv
 venv
 env
 
-backend/=0.3
+# Node / Astro
+**/node_modules
+gratia-frontend/dist
+gratia-frontend/.astro
+gratia-frontend/playwright-report
+gratia-frontend/test-results
+gratia-frontend/playwright-results
 
-# ── GratiaMesh v2 ─────────────────────────────────────────────────────────────
-# Node / frontend build artifacts (v2)
-v2/**/node_modules
-v2/gratia-frontend/dist
-v2/gratia-frontend/.astro
-v2/gratia-frontend/playwright-report
-v2/gratia-frontend/test-results
-v2/**/*.log
+# Go build
+bin/
+gratia-backend/tmp/
 
-# Go build artifacts (v2)
-v2/**/tmp
-v2/**/main
-v2/**/gratia
-v2/bin
+# Data & secrets
+data/
+*.db
+*.sqlite3
+.docker-volumes/
 .secrets/*.txt
-.secrets/*.env
+!.secrets/*.example
+.env
+
+# Assets / scratch (not product)
+cookies.txt
+*.excalidraw
+Gemini_Generated_Image_*
+image.png
+gratiamesh-icon*.png
+gratiamesh-logo.png
+stitch_gratiamesh_*
+*.zip
+
+.DS_Store
+*.log
+
+# Leftover v2/ dir (docker volumes owned by root — remove with sudo rm -rf v2)
+v2/
+
+legacy/python-v1/data/

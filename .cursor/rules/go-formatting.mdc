@@ -15,16 +15,16 @@ Todo `.go` debe pasar por `gofmt` antes de commitear. No discutimos indentación
 gofmt -w your_file.go
 
 # Todo el módulo
-gofmt -w v2/gratia-backend/
+gofmt -w gratia-backend/
 
 # Verificar (CI / pre-commit): exit code != 0 si hay diferencias
-gofmt -l v2/gratia-backend/
+gofmt -l gratia-backend/
 ```
 
 `goimports` (superset de `gofmt`) también ordena los imports — preferido si está disponible:
 
 ```bash
-goimports -w v2/gratia-backend/
+goimports -w gratia-backend/
 ```
 
 Configura tu editor para `format on save`. En CI fallar si `gofmt -l` lista algo.

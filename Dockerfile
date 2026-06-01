@@ -1,76 +1,57 @@
+# syntax=docker/dockerfile:1
 # =============================================================================
-# Dockerfile: FastAPI Backend + Astro.js Frontend en una sola imagen
+# GratiaMesh v2 — Dockerfile
 # =============================================================================
-# Multi-stage: Node (Alpine) para el build de Astro; Python en Debian slim para
-# wheels de dependencias con binarios (p. ej. chromadb → onnxruntime).
+# Multi-stage: Node (Astro) → Go builder → distroless runtime
 # =============================================================================
 
 # -----------------------------------------------------------------------------
-# STAGE 1: Build del frontend Astro
+# Stage 1: Build Astro frontend
 # -----------------------------------------------------------------------------
-FROM node:22-alpine AS frontend-builder
+FROM node:20-alpine AS frontend-builder
 
-# Debe coincidir con VERSION en la raíz y con SOFIA_APP_VERSION en la imagen final.
-ARG SOFIA_APP_VERSION=0.1.0
-ENV PUBLIC_SOFIA_APP_VERSION=${SOFIA_APP_VERSION}
+WORKDIR /src/frontend
 
-WORKDIR /app/frontend
+COPY gratia-frontend/package.json ./
+RUN npm install
 
-COPY frontend/package.json ./
-COPY frontend/package-lock.json ./
-RUN npm ci --no-audit --no-fund --omit=dev
-
-COPY frontend/ ./
-# Misma ruta que usa `read-root-version.ts` → `../../../VERSION` desde `src/lib` = `/app/VERSION`
-COPY VERSION /app/VERSION
+COPY gratia-frontend/ ./
 RUN npm run build
 
 # -----------------------------------------------------------------------------
-# STAGE 2: Instalar dependencias Python (builder)
+# Stage 2: Build Go backend
 # -----------------------------------------------------------------------------
-FROM python:3.12-slim-bookworm AS python-builder
+FROM golang:1.25-alpine AS go-builder
 
-WORKDIR /build
+RUN apk add --no-cache ca-certificates tzdata git
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends build-essential libffi-dev \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+WORKDIR /src/gratia-backend
 
-# Actualizar pip (CVE-2026-1703)
-RUN pip install --no-cache-dir --upgrade pip
+COPY gratia-backend/go.mod gratia-backend/go.sum ./
+RUN go mod download
 
-COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY gratia-backend/ ./
+
+# Copy built frontend into internal/static/web/dist for go:embed (see internal/static/embed.go)
+COPY --from=frontend-builder /src/frontend/dist/ ./internal/static/web/dist/
+
+RUN CGO_ENABLED=0 GOOS=linux go build \
+    -ldflags='-w -s -extldflags "-static"' \
+    -trimpath \
+    -o /bin/gratia \
+    .
 
 # -----------------------------------------------------------------------------
-# STAGE 3: Imagen final
+# Stage 3: Distroless runtime
 # -----------------------------------------------------------------------------
-FROM python:3.12-slim-bookworm
+FROM gcr.io/distroless/static-debian12:nonroot
 
-ARG SOFIA_APP_VERSION=0.1.0
-ENV SOFIA_APP_VERSION=${SOFIA_APP_VERSION}
+COPY --from=go-builder /usr/share/zoneinfo /usr/share/zoneinfo
+COPY --from=go-builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=go-builder /bin/gratia /bin/gratia
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+USER nonroot:nonroot
 
-# Reducir tamaño: no generar .pyc en runtime
-ENV PYTHONDONTWRITEBYTECODE=1
+EXPOSE 8080
 
-# Concurrencia: múltiples workers (uvloop y httptools vienen con uvicorn[standard])
-ENV WEB_CONCURRENCY=4
-
-WORKDIR /app
-
-# Solo runtime: copiar site-packages del builder (pip actualizado incluido)
-COPY --from=python-builder /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
-
-COPY VERSION ./VERSION
-COPY backend/ ./backend/
-COPY --from=frontend-builder /app/frontend/dist ./static
-
-EXPOSE 8000
-
-CMD ["python", "-m", "uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
+ENTRYPOINT ["/bin/gratia"]
