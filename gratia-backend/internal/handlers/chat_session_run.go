@@ -11,6 +11,7 @@ import (
 	"gratia/internal/chatmedia"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
+	"gratia/internal/llmgateway"
 	"gratia/internal/observability"
 
 	"github.com/go-chi/chi/v5"
@@ -25,7 +26,8 @@ type ChatSessionRunRequest struct {
 }
 
 type ChatSessionRunResponse struct {
-	Response string `json:"response"`
+	Response    string              `json:"response"`
+	Attachments []map[string]string `json:"attachments,omitempty"`
 }
 
 // RunChatSession handles UI chat for LLM-only sessions (direct Bifrost completion).
@@ -144,12 +146,24 @@ func RunChatSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	parsed := chatmedia.ParseAssistantCompletion(body)
+	if parsed.NeedsDirectUpstreamImages(llm.Provider) {
+		if directBody, directStatus, directErr := llmgateway.DirectChatCompletions(ctx, llm, upstreamBody); directErr == nil && directStatus < 400 {
+			body = directBody
+			statusCode = directStatus
+			parsed = chatmedia.ParseAssistantCompletion(body)
+		}
+	}
+
 	latency := int(time.Since(start).Milliseconds())
 	tokensIn, tokensOut := parseChatUsage(body)
-	assistantText := extractAssistantContent(body)
+	assistantText := parsed.Text
+	if assistantText == "" {
+		assistantText = extractAssistantContent(body)
+	}
 	annotateChatCompletionTrace(span, upstreamBody, body, llmResolved.Name, tokensIn, tokensOut)
 
-	_, _ = queries.InsertChatMessage(ctx, db.InsertChatMessageParams{
+	assistantMsg, err := queries.InsertChatMessage(ctx, db.InsertChatMessageParams{
 		SessionID: sessionID,
 		Ord:       nextOrd + 1,
 		Role:      "assistant",
@@ -157,6 +171,11 @@ func RunChatSession(w http.ResponseWriter, r *http.Request) {
 		TokensIn:  pgtype.Int4{Int32: tokensIn, Valid: tokensIn > 0},
 		TokensOut: pgtype.Int4{Int32: tokensOut, Valid: tokensOut > 0},
 	})
+	if err != nil {
+		httpx.WriteError(w, http.StatusInternalServerError, "failed to save assistant message")
+		return
+	}
+	attachments := chatmedia.SaveGeneratedImages(ctx, queries, sessionID, userID, assistantMsg.ID, parsed.ImageURLs)
 	_ = queries.UpdateChatSessionActivity(ctx, db.UpdateChatSessionActivityParams{
 		ID:           sessionID,
 		MessageCount: session.MessageCount + 2,
@@ -171,7 +190,10 @@ func RunChatSession(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(ChatSessionRunResponse{Response: assistantText})
+	_ = json.NewEncoder(w).Encode(ChatSessionRunResponse{
+		Response:    assistantText,
+		Attachments: attachments,
+	})
 }
 
 func ordNext(lastOrd interface{}) int32 {

@@ -414,7 +414,11 @@ export const prerender = true;
           const data = await res.json();
           area.insertAdjacentHTML(
             'beforeend',
-            renderMessage({ role: 'assistant', content: data.response || '(no response)' })
+            renderMessage({
+              role: 'assistant',
+              content: data.response || '(no response)',
+              attachments: data.attachments,
+            })
           );
         } else {
           const err = await res.json().catch(() => ({}));

@@ -131,3 +131,14 @@ func TestProviderSpecFromLLM_baseURLFromColumn(t *testing.T) {
 		t.Fatalf("base_url = %v", spec.NetworkConfig["base_url"])
 	}
 }
+
+func TestProviderSpecFromLLM_openRouterStripsTrailingV1(t *testing.T) {
+	spec := providerSpecFromLLM(db.GratiaLLM{
+		Provider: "openrouter",
+		BaseURL:  pgtype.Text{String: "https://openrouter.ai/api/v1", Valid: true},
+	})
+	want := "https://openrouter.ai/api"
+	if spec.NetworkConfig["base_url"] != want {
+		t.Fatalf("base_url = %v, want %v", spec.NetworkConfig["base_url"], want)
+	}
+}
