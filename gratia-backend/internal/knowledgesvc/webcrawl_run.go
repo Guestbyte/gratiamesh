@@ -1,7 +1,9 @@
 package knowledgesvc
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"log"
 	"strings"
@@ -211,8 +213,29 @@ func RunKnowledgeWebSync(ctx context.Context, q *db.Queries, args SyncWebJobArgs
 				res.Errors++
 				continue
 			}
-		} else if doc.StorageKey.Valid && doc.StorageKey.String != "" && storage.Default().Enabled() {
-			_ = storage.Default().Put(ctx, doc.StorageKey.String, page.ContentType, page.Body)
+		} else {
+			if webDocumentUnchanged(ctx, doc, page.Body) {
+				res.Skipped++
+				continue
+			}
+			_ = q.CancelPendingIngestJobsForDocument(ctx, doc.ID)
+			persistKey := storeKey
+			if doc.StorageKey.Valid && doc.StorageKey.String != "" {
+				persistKey = doc.StorageKey.String
+			}
+			if storage.Default().Enabled() {
+				_ = storage.Default().Put(ctx, persistKey, page.ContentType, page.Body)
+			}
+			_, _ = q.UpdateKnowledgeDocument(ctx, db.UpdateKnowledgeDocumentParams{
+				ID:            doc.ID,
+				FileName:      fileName,
+				ContentType:   pgtype.Text{String: page.ContentType, Valid: true},
+				FileSize:      pgtype.Int8{Int64: int64(len(page.Body)), Valid: true},
+				StorageKey:    pgtype.Text{String: persistKey, Valid: true},
+				ExtractedText: pgtype.Text{},
+				Status:        "pending",
+				LastError:     pgtype.Text{},
+			})
 		}
 
 		if limits.MaxEnqueue > 0 && args.EnqueuedTotal+enqueued >= limits.MaxEnqueue {
@@ -336,6 +359,24 @@ func EnqueueKnowledgeWebSync(ctx context.Context, q *db.Queries, knowledgeID uui
 		Phase:       "list",
 		Trigger:     trigger,
 	}, 3, time.Time{})
+}
+
+func webDocumentUnchanged(ctx context.Context, doc db.GratiaKnowledgeDocument, body []byte) bool {
+	if doc.Status != "ready" {
+		return false
+	}
+	newHash := sha256.Sum256(body)
+	if storage.Default().Enabled() && doc.StorageKey.Valid && doc.StorageKey.String != "" {
+		stored, _, err := storage.Default().Get(ctx, doc.StorageKey.String)
+		if err == nil && len(stored) > 0 {
+			storedHash := sha256.Sum256(stored)
+			return bytes.Equal(storedHash[:], newHash[:])
+		}
+	}
+	if doc.FileSize.Valid && doc.FileSize.Int64 == int64(len(body)) {
+		return true
+	}
+	return false
 }
 
 func isWebBatchIngest(ctx context.Context, q *db.Queries, k db.GratiaKnowledge) bool {

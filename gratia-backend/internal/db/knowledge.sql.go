@@ -830,8 +830,9 @@ SET name = $1,
     git_inline_config = COALESCE($10::jsonb, git_inline_config),
     git_path_prefix = COALESCE($11, git_path_prefix),
     git_branch = COALESCE($12, git_branch),
+    web_inline_config = COALESCE($13::jsonb, web_inline_config),
     updated_at = now()
-WHERE id = $13
+WHERE id = $14
 RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count
 `
 
@@ -848,6 +849,7 @@ type UpdateKnowledgeCollectionParams struct {
 	GitInlineConfig   []byte        `db:"git_inline_config" json:"gitInlineConfig"`
 	GitPathPrefix     pgtype.Text   `db:"git_path_prefix" json:"gitPathPrefix"`
 	GitBranch         pgtype.Text   `db:"git_branch" json:"gitBranch"`
+	WebInlineConfig   []byte        `db:"web_inline_config" json:"webInlineConfig"`
 	ID                uuid.UUID     `db:"id" json:"id"`
 }
 
@@ -865,6 +867,7 @@ func (q *Queries) UpdateKnowledgeCollection(ctx context.Context, arg UpdateKnowl
 		arg.GitInlineConfig,
 		arg.GitPathPrefix,
 		arg.GitBranch,
+		arg.WebInlineConfig,
 		arg.ID,
 	)
 	var i GratiaKnowledge

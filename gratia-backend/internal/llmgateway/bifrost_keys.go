@@ -51,15 +51,61 @@ func (c *BifrostClient) cleanupOrphanKeyForProvider(ctx context.Context, provide
 
 // cleanupBifrostKeysBeforeSync removes stale keys for this LLM across
 // every provider alias Bifrost knows about (azure-openai vs openai,
-// for instance). The direct DELETE by URL is best-effort because some
-// Bifrost versions key on an internal key_id that does not equal our
-// id field; the GET+match+DELETE pass below catches those.
+// for instance). On the target provider we keep the canonical id-keyed
+// row and only purge legacy display-name keys so the next PUT is an
+// in-place update (deleting the canonical key first forces POST and
+// races when several syncs run together — Bifrost may return 500
+// "Failed to get created provider key: not found").
 func (c *BifrostClient) cleanupBifrostKeysBeforeSync(ctx context.Context, llm db.GratiaLLM) {
 	keyID := llm.ID.String()
 	displayName := strings.TrimSpace(llm.Name)
+	target := BifrostProviderName(llm.Provider)
 	for _, provider := range BifrostProviderCleanupNames(llm.Provider) {
+		if provider == target {
+			c.purgeLegacyProviderKeysForLLM(ctx, provider, keyID, displayName)
+			continue
+		}
 		c.deleteProviderKey(ctx, provider, keyID)
 		c.purgeProviderKeysForLLM(ctx, provider, keyID, displayName)
+	}
+}
+
+// purgeLegacyProviderKeysForLLM deletes only human-label keys (name ==
+// displayName) on the target provider. Canonical rows use name == llmID.
+func (c *BifrostClient) purgeLegacyProviderKeysForLLM(ctx context.Context, provider, llmID, displayName string) {
+	if displayName == "" || displayName == llmID {
+		return
+	}
+	resp, err := c.doRequest(ctx, http.MethodGet, "/api/providers/"+provider+"/keys", nil)
+	if err != nil {
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return
+	}
+	var payload struct {
+		Keys []struct {
+			Name  string `json:"name"`
+			KeyID string `json:"key_id"`
+			ID    string `json:"id"`
+		} `json:"keys"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return
+	}
+	for _, k := range payload.Keys {
+		if k.Name != displayName {
+			continue
+		}
+		deletable := k.KeyID
+		if deletable == "" {
+			deletable = k.ID
+		}
+		if deletable == "" {
+			deletable = llmID
+		}
+		c.deleteProviderKey(ctx, provider, deletable)
 	}
 }
 

@@ -15,6 +15,22 @@ import (
 func (s *Server) registerLLMRoutes(deps routeDeps) {
 	llmIDParam := docs.PathParam("id", "Identificador del LLM")
 
+	// Literal path before /api/v1/llm/{id}: otherwise chi treats "test-connection" as {id}
+	// and POST returns 405 (Allow: GET, PUT, DELETE).
+	s.registerRoute(http.MethodPost, "/api/v1/llm/test-connection", deps.withAuth(http.HandlerFunc(handlers.TestLLMConnection)), &docs.Route{
+		Summary:     "Test LLM connection",
+		Description: "Syncs credentials to Bifrost and runs a minimal chat or embedding request without persisting.",
+		OperationID: "testLLMConnection",
+		Tags:        []string{"LLMs"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Description: "LLM id and/or inline credentials", Required: true, Value: &handlers.LLMTestConnectionRequest{}},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Probe result (success true/false)", Value: &handlers.LLMTestConnectionResponse{}},
+			http.StatusBadRequest:   docs.BadRequest(),
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
 	s.registerRoute(http.MethodGet, "/api/v1/llm", deps.withAuth(http.HandlerFunc(handlers.ListLLMs)), &docs.Route{
 		Summary:     "Listar LLMs",
 		Description: "Devuelve la lista de modelos de lenguaje configurados.",

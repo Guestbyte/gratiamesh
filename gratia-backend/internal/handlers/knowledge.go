@@ -59,6 +59,10 @@ type UpdateKnowledgeRequest struct {
 	S3InlineConfig    json.RawMessage `json:"s3_inline_config,omitempty"`
 	DriveInlineConfig json.RawMessage `json:"drive_inline_config,omitempty"`
 	DriveFolderID     *string         `json:"drive_folder_id,omitempty"`
+	GitInlineConfig   json.RawMessage `json:"git_inline_config,omitempty"`
+	GitPathPrefix     *string         `json:"git_path_prefix,omitempty"`
+	GitBranch         *string         `json:"git_branch,omitempty"`
+	WebInlineConfig   json.RawMessage `json:"web_inline_config,omitempty"`
 }
 
 // UpdateKnowledgeResponse extends the knowledge row with reindex feedback.
@@ -301,7 +305,9 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 
 	scheduleChanged := false
 	syncSchedule := current.SyncSchedule
-	if (current.SourceType == "s3" || current.SourceType == "drive") && req.SyncSchedule != nil {
+	if req.SyncSchedule != nil &&
+		(current.SourceType == "s3" || current.SourceType == "drive" ||
+			current.SourceType == "git" || current.SourceType == "web") {
 		trimmed := strings.TrimSpace(*req.SyncSchedule)
 		if err := knowledgesvc.ValidateSyncScheduleAgainstLastIndex(trimmed, current.LastIndexDurationSecs); err != nil {
 			httpx.WriteError(w, http.StatusBadRequest, err.Error())
@@ -384,6 +390,42 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	gitPathPrefix := current.GitPathPrefix
+	gitBranch := current.GitBranch
+	var gitInlineUpdate []byte
+	if current.SourceType == "git" {
+		if req.GitPathPrefix != nil {
+			p := strings.TrimSpace(*req.GitPathPrefix)
+			gitPathPrefix = pgtype.Text{String: strings.Trim(p, "/"), Valid: p != ""}
+		}
+		if req.GitBranch != nil {
+			b := strings.TrimSpace(*req.GitBranch)
+			gitBranch = pgtype.Text{String: b, Valid: b != ""}
+		}
+		mode := ""
+		if current.GitConnectionMode.Valid {
+			mode = strings.TrimSpace(current.GitConnectionMode.String)
+		}
+		if mode == "external_inline" && len(req.GitInlineConfig) > 0 {
+			merged, err := knowledgesvc.MergeGitInlineConfig(current.GitInlineConfig, req.GitInlineConfig)
+			if err != nil {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid git_inline_config")
+				return
+			}
+			gitInlineUpdate = merged
+		}
+	}
+
+	var webInlineUpdate []byte
+	if current.SourceType == "web" && len(req.WebInlineConfig) > 0 {
+		validated, err := knowledgesvc.ValidateWebCreateInput(req.WebInlineConfig)
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		webInlineUpdate = validated
+	}
+
 	k, err := queries.UpdateKnowledgeCollection(ctx, db.UpdateKnowledgeCollectionParams{
 		ID:                id,
 		Name:              req.Name,
@@ -395,6 +437,10 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 		S3InlineConfig:    inlineConfigUpdate,
 		DriveInlineConfig: driveInlineUpdate,
 		DriveFolderID:     driveFolder,
+		GitInlineConfig:   gitInlineUpdate,
+		GitPathPrefix:     gitPathPrefix,
+		GitBranch:         gitBranch,
+		WebInlineConfig:   webInlineUpdate,
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge", err)
