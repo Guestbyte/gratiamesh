@@ -33,7 +33,12 @@ WHERE kind = $1 AND status IN ('pending', 'running');
 
 -- name: CountPendingSyncJobsForKnowledge :one
 SELECT COUNT(*)::bigint FROM gratia.background_jobs AS j
-WHERE j.kind IN ('SyncKnowledgeS3Job', 'SyncKnowledgeDriveJob')
+WHERE j.kind IN (
+        'SyncKnowledgeS3Job',
+        'SyncKnowledgeDriveJob',
+        'SyncKnowledgeGitJob',
+        'SyncKnowledgeWebJob'
+    )
   AND j.status IN ('pending', 'running')
   AND (j.args->>'knowledge_id')::uuid = @kid::uuid;
 
@@ -55,7 +60,12 @@ WHERE d.knowledge_id = $1
 
 -- name: CountRunningSyncJobsForKnowledge :one
 SELECT COUNT(*)::bigint FROM gratia.background_jobs AS j
-WHERE j.kind IN ('SyncKnowledgeS3Job', 'SyncKnowledgeDriveJob')
+WHERE j.kind IN (
+        'SyncKnowledgeS3Job',
+        'SyncKnowledgeDriveJob',
+        'SyncKnowledgeGitJob',
+        'SyncKnowledgeWebJob'
+    )
   AND j.status = 'running'
   AND (j.args->>'knowledge_id')::uuid = @kid::uuid;
 

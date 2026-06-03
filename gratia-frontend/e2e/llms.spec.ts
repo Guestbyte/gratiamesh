@@ -12,6 +12,12 @@ test.describe('LLMs CRUD', () => {
     await expect(page.getByTestId('llms-new')).toBeVisible();
   });
 
+  test('edit modal shows test connection button', async ({ page }) => {
+    await page.getByTestId('llms-new').click();
+    await expect(page.getByTestId('llm-test-connection-btn')).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+  });
+
   test.skip('create and delete LLM', async ({ page }) => {
     const name = `e2e-llm-${Date.now()}`;
 

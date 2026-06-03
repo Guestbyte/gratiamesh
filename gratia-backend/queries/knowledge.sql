@@ -40,6 +40,7 @@ SET name = sqlc.arg('name'),
     git_inline_config = COALESCE(sqlc.narg('git_inline_config')::jsonb, git_inline_config),
     git_path_prefix = COALESCE(sqlc.narg('git_path_prefix'), git_path_prefix),
     git_branch = COALESCE(sqlc.narg('git_branch'), git_branch),
+    web_inline_config = COALESCE(sqlc.narg('web_inline_config')::jsonb, web_inline_config),
     updated_at = now()
 WHERE id = sqlc.arg('id')
 RETURNING *;

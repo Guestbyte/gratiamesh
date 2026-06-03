@@ -124,20 +124,59 @@ func (c *BifrostClient) putOrPostKey(ctx context.Context, provider string, llm d
 	if err != nil {
 		return fmt.Errorf("sync llm key: %w", err)
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusNotFound {
-		resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+
+	if bifrostKeySyncNeedsCreate(resp.StatusCode, body) {
 		resp, err = c.doRequest(ctx, http.MethodPost, "/api/providers/"+provider+"/keys", keyBody)
 		if err != nil {
 			return fmt.Errorf("sync llm key: %w", err)
 		}
-		defer resp.Body.Close()
+		body, _ = io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
+			if bifrostKeySyncAlreadyExists(body) && c.providerKeyExists(ctx, provider, llm.ID.String()) {
+				return nil
+			}
+			return fmt.Errorf("sync llm key: status %d: %s", resp.StatusCode, body)
+		}
+		return nil
 	}
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
-		body, _ := io.ReadAll(resp.Body)
+		if bifrostKeySyncAlreadyExists(body) && c.providerKeyExists(ctx, provider, llm.ID.String()) {
+			return nil
+		}
 		return fmt.Errorf("sync llm key: status %d: %s", resp.StatusCode, body)
 	}
 	return nil
+}
+
+// bifrostKeySyncNeedsCreate reports whether PUT failed because the key is
+// missing. Bifrost v1.5 sometimes returns 500 with "not found" instead of 404.
+func bifrostKeySyncNeedsCreate(status int, body []byte) bool {
+	if status == http.StatusNotFound {
+		return true
+	}
+	if status != http.StatusInternalServerError {
+		return false
+	}
+	s := strings.ToLower(string(body))
+	return strings.Contains(s, "not found") ||
+		strings.Contains(s, "failed to get created provider key")
+}
+
+func bifrostKeySyncAlreadyExists(body []byte) bool {
+	s := strings.ToLower(string(body))
+	return strings.Contains(s, "already exists")
+}
+
+func (c *BifrostClient) providerKeyExists(ctx context.Context, provider, keyID string) bool {
+	resp, err := c.doRequest(ctx, http.MethodGet, "/api/providers/"+provider+"/keys/"+keyID, nil)
+	if err != nil {
+		return false
+	}
+	resp.Body.Close()
+	return resp.StatusCode == http.StatusOK
 }
 
 func recordSyncFailure(ctx context.Context, q *db.Queries, id [16]byte, err error) {

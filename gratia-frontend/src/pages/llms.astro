@@ -299,9 +299,16 @@ export const prerender = true;
         </div>
       </details>
 
-      <div class="flex gap-2 justify-end pt-2">
-        <button type="button" onclick="GMModals['llmModal'].close()" class="btn-ghost">Cancel</button>
-        <button type="submit" class="btn-primary">Save</button>
+      <div
+        id="llm-test-connection-result"
+        class="text-sm rounded-lg p-3 hidden border"
+        role="status"
+        data-testid="llm-test-connection-result"
+      ></div>
+      <div class="flex flex-wrap gap-2 justify-end pt-2">
+        <button type="button" id="llm-cancel-btn" onclick="GMModals['llmModal'].close()" class="btn-ghost">Cancel</button>
+        <button type="button" id="llm-test-connection-btn" class="btn-secondary" data-testid="llm-test-connection-btn">Test connection</button>
+        <button type="submit" id="llm-save-btn" class="btn-primary" data-testid="llm-save-btn">Save</button>
       </div>
     </form>
   </Modal>
@@ -358,6 +365,128 @@ export const prerender = true;
     function setLlmModalTitle(title) {
       const el = document.querySelector('#llmModal .gm-modal__title');
       if (el) el.textContent = title;
+    }
+
+    function llmSaveDefaultLabel() {
+      return editingLLMId ? 'Save' : 'Create';
+    }
+
+    function llmSaveLoadingLabel() {
+      const isEmbed = document.getElementById('llm-type')?.value === 'embeddings';
+      if (editingLLMId) return isEmbed ? 'Saving embedding…' : 'Saving…';
+      return isEmbed ? 'Creating embedding…' : 'Creating…';
+    }
+
+    function resetLlmSaveButton() {
+      const btn = document.getElementById('llm-save-btn');
+      const cancel = document.getElementById('llm-cancel-btn');
+      const testBtn = document.getElementById('llm-test-connection-btn');
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = llmSaveDefaultLabel();
+        btn.removeAttribute('aria-busy');
+      }
+      if (cancel) cancel.disabled = false;
+      if (testBtn) testBtn.disabled = false;
+    }
+
+    function clearLlmTestResult() {
+      const el = document.getElementById('llm-test-connection-result');
+      if (!el) return;
+      el.hidden = true;
+      el.textContent = '';
+      el.className = 'text-sm rounded-lg p-3 hidden border';
+    }
+
+    function setLlmTestResult(ok, msg) {
+      const el = document.getElementById('llm-test-connection-result');
+      if (!el) return;
+      el.hidden = false;
+      el.className =
+        'text-sm rounded-lg p-3 border ' +
+        (ok
+          ? 'bg-emerald-950/40 border-emerald-700/50 text-emerald-200'
+          : 'bg-red-950/30 border-red-600/40 text-red-200');
+      el.textContent = msg;
+    }
+
+    function buildLlmTestPayload() {
+      const provider = document.getElementById('llm-provider')?.value;
+      const modelName = document.getElementById('llm-model-name')?.value.trim();
+      const baseUrl = document.getElementById('llm-base-url')?.value.trim();
+      const llmTypeVal = document.getElementById('llm-type')?.value;
+      if (!provider || !modelName) {
+        setLlmTestResult(false, 'Provider and model name are required.');
+        return null;
+      }
+      const apiKeyInput = document.getElementById('llm-api-key')?.value.trim() || '';
+      let apiKey = '';
+      if (llmApiKeyVisible || !llmApiKeyPlain) {
+        apiKey = apiKeyInput;
+      } else if (apiKeyInput && apiKeyInput !== maskApiKey(llmApiKeyPlain)) {
+        apiKey = apiKeyInput;
+      }
+      if (!apiKey && !editingLLMId) {
+        setLlmTestResult(
+          false,
+          'Enter an API key, or test while editing an existing LLM (uses the stored key).'
+        );
+        return null;
+      }
+      const body = { provider, model_name: modelName, type: llmTypeVal || 'llm' };
+      if (baseUrl) body.base_url = baseUrl;
+      if (apiKey) body.api_key = apiKey;
+      if (editingLLMId) body.llm_id = editingLLMId;
+      return body;
+    }
+
+    async function runLlmTestConnection() {
+      clearLlmTestResult();
+      const body = buildLlmTestPayload();
+      if (!body) return;
+      const btn = document.getElementById('llm-test-connection-btn');
+      const saveBtn = document.getElementById('llm-save-btn');
+      const cancelBtn = document.getElementById('llm-cancel-btn');
+      const prev = btn?.textContent;
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Testing…';
+      }
+      if (saveBtn) saveBtn.disabled = true;
+      if (cancelBtn) cancelBtn.disabled = true;
+      try {
+        const res = await fetch('/api/v1/llm/test-connection', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setLlmTestResult(false, data.error || res.statusText || 'Request failed');
+          return;
+        }
+        if (data.success) {
+          const isEmbed = body.type === 'embeddings';
+          setLlmTestResult(
+            true,
+            isEmbed
+              ? 'Connection OK — embedding model responded via Bifrost.'
+              : 'Connection OK — model responded via Bifrost.'
+          );
+        } else {
+          setLlmTestResult(false, data.error || 'Connection failed.');
+        }
+      } catch (e) {
+        setLlmTestResult(false, e?.message || String(e));
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = prev || 'Test connection';
+        }
+        if (saveBtn) saveBtn.disabled = false;
+        if (cancelBtn) cancelBtn.disabled = false;
+      }
     }
 
     function pgText(v) {
@@ -636,6 +765,8 @@ export const prerender = true;
       document.getElementById('llm-usage-accordion')?.classList.add('hidden');
       document.getElementById('llm-references-accordion')?.classList.add('hidden');
       setLlmModalTitle('New LLM');
+      clearLlmTestResult();
+      resetLlmSaveButton();
       GMModals['llmModal'].open();
     }
 
@@ -676,8 +807,11 @@ export const prerender = true;
         editingLLMId = id;
         document.getElementById('llm-id').value = id;
         fillLlmFormFromRow(l);
-        setLlmModalTitle('Edit LLM');
-        await Promise.all([loadLLMUsage(id), loadLLMReferences(id, llmType(l))]);
+        const t = llmType(l);
+        setLlmModalTitle(t === 'embeddings' ? 'Edit embedding model' : 'Edit LLM');
+        clearLlmTestResult();
+        resetLlmSaveButton();
+        await Promise.all([loadLLMUsage(id), loadLLMReferences(id, t)]);
         GMModals['llmModal'].open();
       } catch (e) {}
     }
@@ -691,6 +825,8 @@ export const prerender = true;
         document.getElementById('llm-id').value = '';
         fillLlmFormFromRow(l, { duplicate: true });
         setLlmModalTitle('Duplicate LLM');
+        clearLlmTestResult();
+        resetLlmSaveButton();
         document.getElementById('llm-references-accordion')?.classList.add('hidden');
         GMModals['llmModal'].open();
       } catch (e) {}
@@ -889,6 +1025,10 @@ export const prerender = true;
       } catch (e) {}
     }
 
+    document.getElementById('llm-test-connection-btn')?.addEventListener('click', () => {
+      void runLlmTestConnection();
+    });
+
     document.getElementById('llmForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const modelName = document.getElementById('llm-model-name').value.trim();
@@ -931,6 +1071,15 @@ export const prerender = true;
       if (apiKey) body.api_key = apiKey;
       const url = editingLLMId ? '/api/v1/llm/' + editingLLMId : '/api/v1/llm';
       const method = editingLLMId ? 'PUT' : 'POST';
+      const saveBtn = document.getElementById('llm-save-btn');
+      const cancelBtn = document.getElementById('llm-cancel-btn');
+      const prevSaveLabel = saveBtn?.textContent;
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = llmSaveLoadingLabel();
+        saveBtn.setAttribute('aria-busy', 'true');
+      }
+      if (cancelBtn) cancelBtn.disabled = true;
       try {
         const res = await fetch(url, {
           method,
@@ -978,6 +1127,13 @@ export const prerender = true;
           infoOnly: true,
           danger: true,
         });
+      } finally {
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = prevSaveLabel || llmSaveDefaultLabel();
+          saveBtn.removeAttribute('aria-busy');
+        }
+        if (cancelBtn) cancelBtn.disabled = false;
       }
     });
 

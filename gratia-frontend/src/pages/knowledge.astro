@@ -385,7 +385,7 @@ export const prerender = true;
         </details>
         <div class="flex gap-2 flex-wrap">
           <button type="button" onclick="openEditModal()" class="btn-secondary btn-sm" data-testid="knowledge-edit">Edit</button>
-          <button type="button" onclick="reindexCurrent()" class="btn-secondary btn-sm">Reindex all</button>
+          <button type="button" id="detail-reindex-btn" onclick="reindexCurrent()" class="btn-secondary btn-sm" data-testid="knowledge-reindex">Reindex all</button>
           <button type="button" onclick="deleteCurrent()" class="btn-danger btn-sm">Delete collection</button>
         </div>
       </div>
@@ -495,6 +495,93 @@ export const prerender = true;
             <p id="edit-drive-schedule-hint" class="text-xs text-[var(--text-muted)] mt-1 hidden"></p>
           </div>
         </div>
+        <div id="edit-git-fields" class="hidden space-y-3 border border-[var(--border)] rounded-lg p-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Git connection</label>
+            <p id="edit-git-mode-label" class="text-sm m-0 text-[var(--text-muted)]"></p>
+          </div>
+          <div id="edit-git-datasource" class="hidden space-y-2">
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Datasource</label>
+            <p id="edit-git-datasource-name" class="text-sm font-mono m-0 text-[var(--text-muted)]"></p>
+          </div>
+          <div id="edit-git-inline" class="hidden space-y-2">
+            <input id="edit-git-repo-url" class="input-field w-full font-mono text-sm" placeholder="Repository URL" />
+            <input id="edit-git-user-name" class="input-field w-full font-mono text-sm" placeholder="Username" />
+            <input id="edit-git-user-pat" type="password" class="input-field w-full font-mono text-sm" placeholder="User PAT (leave blank to keep current)" />
+          </div>
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Path prefix in repo (optional)</label>
+            <input id="edit-git-path-prefix" class="input-field w-full font-mono text-sm" placeholder="e.g. docs/" />
+          </div>
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Branch (optional)</label>
+            <input id="edit-git-branch" class="input-field w-full font-mono text-sm" placeholder="main" />
+          </div>
+          <div class="flex gap-2">
+            <button type="button" class="btn-secondary btn-sm" onclick="probeEditGitConnection()">Test connection</button>
+            <span id="edit-git-probe-status" class="text-xs text-[var(--text-muted)] self-center"></span>
+          </div>
+          <div id="edit-git-preview" class="hidden text-xs">
+            <div class="font-semibold text-[var(--text-muted)] mb-1">Detected files</div>
+            <ul id="edit-git-preview-names" class="font-mono list-disc pl-4 m-0 max-h-32 overflow-y-auto"></ul>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Sync schedule</label>
+            <select id="edit-git-schedule" class="input-field w-full">
+              <option value="">Manual only</option>
+              <option value="2m">Every 2 minutes</option>
+              <option value="15m">Every 15 minutes</option>
+              <option value="1h">Every hour</option>
+              <option value="6h">Every 6 hours</option>
+              <option value="24h">Every 24 hours</option>
+            </select>
+            <p id="edit-git-schedule-hint" class="text-xs text-[var(--text-muted)] mt-1 hidden"></p>
+          </div>
+        </div>
+        <div id="edit-web-fields" class="hidden space-y-3 border border-[var(--border)] rounded-lg p-3">
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Seed URLs (one per line) *</label>
+            <textarea id="edit-web-seeds" class="input-field w-full font-mono text-sm" rows="3" placeholder="https://docs.example.com/"></textarea>
+          </div>
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Sitemap URL (optional)</label>
+            <input id="edit-web-sitemap" class="input-field w-full font-mono text-sm" placeholder="https://example.com/sitemap.xml" />
+          </div>
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Allowed domains (optional, comma-separated)</label>
+            <input id="edit-web-domains" class="input-field w-full font-mono text-sm" placeholder="example.com, docs.example.com" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs text-[var(--text-muted)] mb-1">Max depth</label>
+              <input id="edit-web-max-depth" type="number" min="1" max="10" class="input-field w-full font-mono text-sm" value="2" />
+            </div>
+            <div>
+              <label class="block text-xs text-[var(--text-muted)] mb-1">Max pages</label>
+              <input id="edit-web-max-pages" type="number" min="1" max="10000" class="input-field w-full font-mono text-sm" value="500" />
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" class="btn-secondary btn-sm" onclick="probeEditWebConnection()">Test connection</button>
+            <span id="edit-web-probe-status" class="text-xs text-[var(--text-muted)] self-center"></span>
+          </div>
+          <div id="edit-web-preview" class="hidden text-xs">
+            <div class="font-semibold text-[var(--text-muted)] mb-1">Sample links</div>
+            <ul id="edit-web-preview-urls" class="font-mono list-disc pl-4 m-0 max-h-32 overflow-y-auto"></ul>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Sync schedule</label>
+            <select id="edit-web-schedule" class="input-field w-full">
+              <option value="">Manual only</option>
+              <option value="2m">Every 2 minutes</option>
+              <option value="15m">Every 15 minutes</option>
+              <option value="1h">Every hour</option>
+              <option value="6h">Every 6 hours</option>
+              <option value="24h">Every 24 hours</option>
+            </select>
+            <p id="edit-web-schedule-hint" class="text-xs text-[var(--text-muted)] mt-1 hidden"></p>
+          </div>
+        </div>
         <div>
           <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Embedding model</label>
           <select id="edit-embedding-llm" class="input-field w-full" required>
@@ -600,6 +687,28 @@ export const prerender = true;
       const ms = knowledgeIndexStartedMs(k);
       if (!ms) return false;
       return Date.now() - ms < 6 * 3600 * 1000;
+    }
+
+    /** Optimistic UI while a sync HTTP reindex runs (server holds index lock). */
+    function markKnowledgeProcessingOptimistic(owner) {
+      if (!currentKnowledge) return;
+      const now = new Date().toISOString();
+      const lockOwner = owner || 'reindex';
+      currentKnowledge = {
+        ...currentKnowledge,
+        status: 'processing',
+        index_started_at: now,
+        indexStartedAt: now,
+        index_lock_owner: lockOwner,
+        indexLockOwner: lockOwner,
+      };
+      updateDetailStatusBadge(currentKnowledge);
+      syncKnowledgeCardFromDetail(currentKnowledge);
+      const st = currentKnowledge.sourceType || currentKnowledge.source_type || 'files';
+      renderDetailS3Meta(currentKnowledge);
+      renderDetailDriveMeta(currentKnowledge);
+      renderDetailGitMeta(currentKnowledge);
+      renderDetailWebMeta(currentKnowledge);
     }
 
     function applyCreateScheduleMin(lastSecs) {
@@ -1949,44 +2058,58 @@ export const prerender = true;
       return lines.join('');
     }
 
-    async function loadKnowledge() {
-      try {
-        const res = await fetch('/api/v1/knowledge', { credentials: 'include' });
-        if (!res.ok) return;
-        const items = await res.json();
-        knowledgeCache = Array.isArray(items) ? items : [];
-        const filter = GMListFilters.readSelect('knowledge-status');
-        const source = GMListFilters.readSelect('knowledge-source');
-        const search = GMListFilters.readSearch('knowledge-search');
-        const docs = GMListFilters.readSelect('knowledge-docs');
-        const embedding = GMListFilters.readSelect('knowledge-embedding');
+    function syncKnowledgeCardFromDetail(k) {
+      if (!k?.id) return;
+      const id = String(k.id);
+      const idx = knowledgeCache.findIndex((row) => String(row.id) === id);
+      const merged = idx >= 0 ? { ...knowledgeCache[idx], ...k, id: k.id } : { ...k, id: k.id };
+      if (idx >= 0) knowledgeCache[idx] = merged;
+      else knowledgeCache.unshift(merged);
+      renderKnowledgeGrid();
+    }
 
-        const filtered = knowledgeCache.filter((k) => {
-          if (!knowledgeStatusMatchesFilter(k.status, filter)) return false;
-          if (source && (k.sourceType || k.source_type || 'files') !== source) return false;
-          const count = knowledgeDocCount(k);
-          if (docs === 'has' && count === 0) return false;
-          if (docs === 'empty' && count > 0) return false;
-          const embId = k.embeddingLlmId || k.embedding_llm_id || '';
-          if (embedding && embId !== embedding) return false;
-          return GMListFilters.matchesFields(k, search, ['name']);
-        });
+    function renderKnowledgeGrid() {
+      const filter = GMListFilters.readSelect('knowledge-status');
+      const source = GMListFilters.readSelect('knowledge-source');
+      const search = GMListFilters.readSearch('knowledge-search');
+      const docs = GMListFilters.readSelect('knowledge-docs');
+      const embedding = GMListFilters.readSelect('knowledge-embedding');
 
-        const grid = document.getElementById('knowledge-grid');
-        const empty = document.getElementById('knowledge-empty');
-        if (filtered.length === 0) {
-          grid.innerHTML = '';
-          empty.classList.remove('hidden');
-          return;
+      const filtered = knowledgeCache.filter((k) => {
+        if (!knowledgeStatusMatchesFilter(k.status, filter)) return false;
+        if (source && (k.sourceType || k.source_type || 'files') !== source) return false;
+        const count = knowledgeDocCount(k);
+        if (docs === 'has' && count === 0) return false;
+        if (docs === 'empty' && count > 0) return false;
+        const embId = k.embeddingLlmId || k.embedding_llm_id || '';
+        if (embedding) {
+          const embStr =
+            embId && typeof embId === 'object'
+              ? embId.Valid === false
+                ? ''
+                : String(embId.UUID || '')
+              : String(embId || '');
+          if (embStr !== embedding) return false;
         }
-        empty.classList.add('hidden');
+        return GMListFilters.matchesFields(k, search, ['name']);
+      });
 
-        grid.innerHTML = filtered
-          .map((k) => {
-            const st = k.sourceType || k.source_type || 'files';
-            const statusClass = knowledgeStatusBadgeClass(k.status);
-            const statusLabel = knowledgeStatusLabel(k.status);
-            return `
+      const grid = document.getElementById('knowledge-grid');
+      const empty = document.getElementById('knowledge-empty');
+      if (!grid || !empty) return;
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      grid.innerHTML = filtered
+        .map((k) => {
+          const st = k.sourceType || k.source_type || 'files';
+          const statusClass = knowledgeStatusBadgeClass(k.status);
+          const statusLabel = knowledgeStatusLabel(k.status);
+          return `
             <div class="card cursor-pointer hover:shadow-md transition-all" onclick="openDetail('${k.id}')">
               <div class="card-body">
                 <div class="flex items-start justify-between mb-2">
@@ -1998,8 +2121,17 @@ export const prerender = true;
                 <div class="text-xs text-[var(--text-muted)] mt-2 space-y-0.5">${knowledgeCardMeta(k)}</div>
               </div>
             </div>`;
-          })
-          .join('');
+        })
+        .join('');
+    }
+
+    async function loadKnowledge() {
+      try {
+        const res = await fetch('/api/v1/knowledge', { credentials: 'include', cache: 'no-store' });
+        if (!res.ok) return;
+        const items = await res.json();
+        knowledgeCache = Array.isArray(items) ? items : [];
+        renderKnowledgeGrid();
       } catch (_e) {}
     }
 
@@ -2105,6 +2237,7 @@ export const prerender = true;
             currentKnowledge = await res.json();
             renderDetailS3Meta(currentKnowledge);
             updateDetailStatusBadge(currentKnowledge);
+            syncKnowledgeCardFromDetail(currentKnowledge);
           }
         } catch (_e) {
           /* ignore poll errors */
@@ -2419,6 +2552,7 @@ export const prerender = true;
       if (!res.ok) return;
       const k = await res.json();
       currentKnowledge = k;
+      syncKnowledgeCardFromDetail(k);
       const st = k.sourceType || k.source_type || 'files';
       document.getElementById('detail-name').textContent = k.name;
       document.getElementById('detail-meta').textContent = pgField(k.description) || '';
@@ -2460,6 +2594,7 @@ export const prerender = true;
       closeOverlayModal('detailModal');
       currentKnowledgeId = null;
       currentKnowledge = null;
+      loadKnowledge();
     }
 
     document.getElementById('detail-file')?.addEventListener('change', async (e) => {
@@ -2877,6 +3012,255 @@ export const prerender = true;
       }
     }
 
+    function gitConnectionModeLabel(mode) {
+      switch ((mode || '').toLowerCase()) {
+        case 'external_datasource':
+          return 'External Git (saved datasource)';
+        case 'external_inline':
+          return 'External Git (credentials)';
+        default:
+          return mode || '—';
+      }
+    }
+
+    function buildWebProbePayloadFromPrefix(prefix) {
+      const seedsRaw = document.getElementById(`${prefix}-web-seeds`)?.value || '';
+      const seed_urls = seedsRaw
+        .split(/\n/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const domainsRaw = document.getElementById(`${prefix}-web-domains`)?.value?.trim() || '';
+      const allowed_domains = domainsRaw
+        ? domainsRaw.split(',').map((s) => s.trim()).filter(Boolean)
+        : [];
+      const maxDepth = parseInt(document.getElementById(`${prefix}-web-max-depth`)?.value || '2', 10);
+      const maxPages = parseInt(document.getElementById(`${prefix}-web-max-pages`)?.value || '500', 10);
+      const cfg = {
+        seed_urls,
+        sitemap_url: document.getElementById(`${prefix}-web-sitemap`)?.value?.trim() || '',
+        max_depth: Number.isFinite(maxDepth) ? maxDepth : 2,
+        max_pages: Number.isFinite(maxPages) ? maxPages : 500,
+      };
+      if (allowed_domains.length) cfg.allowed_domains = allowed_domains;
+      return { web_inline_config: cfg };
+    }
+
+    function applyEditScheduleMinFor(selId, hintId, lastSecs) {
+      const sel = document.getElementById(selId);
+      const hint = document.getElementById(hintId);
+      if (!sel) return;
+      SYNC_SCHEDULE_PRESETS.forEach((p) => {
+        const opt = sel.querySelector(`option[value="${CSS.escape(p.value)}"]`);
+        if (!opt) return;
+        opt.disabled = p.secs > 0 && lastSecs > 0 && p.secs < lastSecs;
+      });
+      if (hint) {
+        if (lastSecs > 0) {
+          hint.textContent =
+            'Minimum schedule based on last full index: ' + formatDurationSecs(lastSecs);
+          hint.classList.remove('hidden');
+        } else {
+          hint.classList.add('hidden');
+          hint.textContent = '';
+        }
+      }
+    }
+
+    function populateEditWebFields(k) {
+      const st = k.sourceType || k.source_type || 'files';
+      const wrap = document.getElementById('edit-web-fields');
+      if (wrap) wrap.classList.toggle('hidden', st !== 'web');
+      if (st !== 'web') return;
+
+      const cfg = parseWebInlineConfig(k);
+      const seeds = cfg.seed_urls ?? cfg.seedUrls ?? [];
+      document.getElementById('edit-web-seeds').value = Array.isArray(seeds) ? seeds.join('\n') : '';
+      document.getElementById('edit-web-sitemap').value = cfg.sitemap_url ?? cfg.sitemapUrl ?? '';
+      const domains = cfg.allowed_domains ?? cfg.allowedDomains ?? [];
+      document.getElementById('edit-web-domains').value = Array.isArray(domains) ? domains.join(', ') : '';
+      document.getElementById('edit-web-max-depth').value = String(cfg.max_depth ?? cfg.maxDepth ?? 2);
+      document.getElementById('edit-web-max-pages').value = String(cfg.max_pages ?? cfg.maxPages ?? 500);
+
+      const schedSel = document.getElementById('edit-web-schedule');
+      if (schedSel) schedSel.value = pgField(k.syncSchedule || k.sync_schedule);
+      applyEditScheduleMinFor(
+        'edit-web-schedule',
+        'edit-web-schedule-hint',
+        Number(k.lastIndexDurationSecs ?? k.last_index_duration_secs) || 0,
+      );
+      const stEl = document.getElementById('edit-web-probe-status');
+      if (stEl) stEl.textContent = '';
+      document.getElementById('edit-web-preview')?.classList.add('hidden');
+    }
+
+    function populateEditGitFields(k) {
+      const st = k.sourceType || k.source_type || 'files';
+      const wrap = document.getElementById('edit-git-fields');
+      if (wrap) wrap.classList.toggle('hidden', st !== 'git');
+      if (st !== 'git') return;
+
+      const mode = pgField(k.gitConnectionMode || k.git_connection_mode) || 'external_inline';
+      const modeLabel = document.getElementById('edit-git-mode-label');
+      if (modeLabel) modeLabel.textContent = gitConnectionModeLabel(mode);
+
+      document.getElementById('edit-git-inline')?.classList.toggle('hidden', mode !== 'external_inline');
+      document.getElementById('edit-git-datasource')?.classList.toggle('hidden', mode !== 'external_datasource');
+
+      if (mode === 'external_inline') {
+        const cfg = parseGitInlineConfig(k);
+        document.getElementById('edit-git-repo-url').value = cfg.repo_url || '';
+        document.getElementById('edit-git-user-name').value = cfg.user_name || '';
+        document.getElementById('edit-git-user-pat').value = '';
+      } else if (mode === 'external_datasource') {
+        resolveDatasourceName(k.datasourceId ?? k.datasource_id).then((name) => {
+          const el = document.getElementById('edit-git-datasource-name');
+          if (el) el.textContent = name;
+        });
+      }
+
+      document.getElementById('edit-git-path-prefix').value =
+        pgField(k.gitPathPrefix || k.git_path_prefix) || '';
+      document.getElementById('edit-git-branch').value = pgField(k.gitBranch || k.git_branch) || '';
+
+      const schedSel = document.getElementById('edit-git-schedule');
+      if (schedSel) schedSel.value = pgField(k.syncSchedule || k.sync_schedule);
+      applyEditScheduleMinFor(
+        'edit-git-schedule',
+        'edit-git-schedule-hint',
+        Number(k.lastIndexDurationSecs ?? k.last_index_duration_secs) || 0,
+      );
+      const stEl = document.getElementById('edit-git-probe-status');
+      if (stEl) stEl.textContent = '';
+      document.getElementById('edit-git-preview')?.classList.add('hidden');
+    }
+
+    function buildEditWebPayload() {
+      const body = buildWebProbePayloadFromPrefix('edit');
+      body.sync_schedule = document.getElementById('edit-web-schedule')?.value ?? '';
+      return body;
+    }
+
+    function buildEditGitPayload(mode) {
+      const payload = {
+        git_path_prefix: document.getElementById('edit-git-path-prefix')?.value?.trim() ?? '',
+        git_branch: document.getElementById('edit-git-branch')?.value?.trim() ?? '',
+        sync_schedule: document.getElementById('edit-git-schedule')?.value ?? '',
+      };
+      if (mode === 'external_inline') {
+        const pat = document.getElementById('edit-git-user-pat')?.value || '';
+        const inline = {
+          repo_url: document.getElementById('edit-git-repo-url')?.value?.trim() || '',
+          user_name: document.getElementById('edit-git-user-name')?.value?.trim() || '',
+        };
+        if (pat) inline.user_pat = pat;
+        const hasPatch =
+          inline.repo_url || inline.user_name || inline.user_pat;
+        if (hasPatch) payload.git_inline_config = inline;
+      }
+      return payload;
+    }
+
+    async function probeEditWebConnection() {
+      const payload = buildWebProbePayloadFromPrefix('edit');
+      const st = document.getElementById('edit-web-probe-status');
+      if (st) {
+        st.textContent = 'Testing…';
+        st.style.color = 'var(--text-muted)';
+      }
+      try {
+        const res = await fetch('/api/v1/knowledge/web-probe', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          if (st) {
+            st.textContent = data.message || 'Connection failed';
+            st.style.color = 'var(--danger)';
+          }
+          return;
+        }
+        if (st) {
+          st.textContent = data.message || 'Connected';
+          st.style.color = 'var(--success)';
+        }
+        const prev = document.getElementById('edit-web-preview');
+        const ul = document.getElementById('edit-web-preview-urls');
+        if (prev && ul && data.sample) {
+          const items = data.sample.sample_urls || [];
+          ul.innerHTML = items.map((u) => `<li>${escapeHtml(u)}</li>`).join('');
+          if (data.sample.title) {
+            ul.innerHTML = `<li class="text-[var(--text)]">${escapeHtml(data.sample.title)}</li>` + ul.innerHTML;
+          }
+          prev.classList.remove('hidden');
+        }
+      } catch (e) {
+        if (st) {
+          st.textContent = e.message || 'Probe failed';
+          st.style.color = 'var(--danger)';
+        }
+      }
+    }
+
+    async function probeEditGitConnection() {
+      const mode = pgField(currentKnowledge?.gitConnectionMode || currentKnowledge?.git_connection_mode) || 'external_inline';
+      const payload = {
+        git_connection_mode: mode,
+        git_path_prefix: document.getElementById('edit-git-path-prefix')?.value?.trim() || '',
+        git_branch: document.getElementById('edit-git-branch')?.value?.trim() || '',
+      };
+      if (mode === 'external_datasource') {
+        payload.datasource_id = datasourceIdFromKnowledge(currentKnowledge);
+      } else {
+        const pat = document.getElementById('edit-git-user-pat')?.value || '';
+        payload.git_inline_config = {
+          repo_url: document.getElementById('edit-git-repo-url')?.value?.trim() || '',
+          user_name: document.getElementById('edit-git-user-name')?.value?.trim() || '',
+          user_pat: pat,
+        };
+      }
+      const st = document.getElementById('edit-git-probe-status');
+      if (st) {
+        st.textContent = 'Testing…';
+        st.style.color = 'var(--text-muted)';
+      }
+      try {
+        const res = await fetch('/api/v1/knowledge/git-probe', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          if (st) {
+            st.textContent = data.message || 'Connection failed';
+            st.style.color = 'var(--danger)';
+          }
+          return;
+        }
+        if (st) {
+          st.textContent = data.message || 'Connected';
+          st.style.color = 'var(--success)';
+        }
+        const prev = document.getElementById('edit-git-preview');
+        const ul = document.getElementById('edit-git-preview-names');
+        if (prev && ul && data.sample) {
+          const items = data.sample.sample_names || data.sample.sampleNames || [];
+          ul.innerHTML = items.map((n) => `<li>${escapeHtml(n)}</li>`).join('');
+          if (data.sample.truncated) ul.innerHTML += '<li class="text-[var(--text-muted)]">… more files</li>';
+          prev.classList.remove('hidden');
+        }
+      } catch (e) {
+        if (st) {
+          st.textContent = e.message || 'Probe failed';
+          st.style.color = 'var(--danger)';
+        }
+      }
+    }
+
     function parseDriveInlineConfig(k) {
       let raw = k?.driveInlineConfig ?? k?.drive_inline_config;
       if (!raw) return {};
@@ -3104,6 +3488,8 @@ export const prerender = true;
       document.getElementById('edit-desc').value = pgField(k.description) || '';
       populateEditS3Fields(k);
       populateEditDriveFields(k);
+      populateEditGitFields(k);
+      populateEditWebFields(k);
       const currentLlm = k.embeddingLlmId || k.embedding_llm_id || '';
       const llmId =
         currentLlm && typeof currentLlm === 'object'
@@ -3143,6 +3529,7 @@ export const prerender = true;
         btn.disabled = true;
         btn.textContent = willReindex ? 'Saving & reindexing…' : 'Saving…';
       }
+      if (willReindex) markKnowledgeProcessingOptimistic('reindex');
 
       try {
         const payload = {
@@ -3158,6 +3545,13 @@ export const prerender = true;
         if (st === 'drive') {
           const mode = pgField(currentKnowledge.driveConnectionMode || currentKnowledge.drive_connection_mode) || 'external_inline';
           Object.assign(payload, buildEditDrivePayload(mode));
+        }
+        if (st === 'git') {
+          const mode = pgField(currentKnowledge.gitConnectionMode || currentKnowledge.git_connection_mode) || 'external_inline';
+          Object.assign(payload, buildEditGitPayload(mode));
+        }
+        if (st === 'web') {
+          Object.assign(payload, buildEditWebPayload());
         }
         const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}`, {
           method: 'PUT',
@@ -3184,7 +3578,7 @@ export const prerender = true;
         }
         closeOverlayModal('editModal');
         await openDetail(currentKnowledgeId);
-        loadKnowledge();
+        await loadKnowledge();
       } catch (_e) {
         window.sofiaToast?.('Network error during save', 'error');
       } finally {
@@ -3199,6 +3593,15 @@ export const prerender = true;
       if (!currentKnowledgeId) return;
       const ok = await window.sofiaConfirm?.({ title: 'Reindex', message: 'Rebuild all chunks and embeddings?' });
       if (!ok) return;
+
+      const btn = document.getElementById('detail-reindex-btn');
+      const prevLabel = btn?.textContent;
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Reindexing…';
+      }
+      markKnowledgeProcessingOptimistic('reindex');
+
       try {
         const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/reindex`, {
           method: 'POST',
@@ -3214,7 +3617,6 @@ export const prerender = true;
             danger: true,
           });
         } else if (data.embedding_error) {
-          // Partial success: chunks done, embeddings failed
           window.sofiaToast?.(
             `Reindex partially completed: ${data.documents_reindexed || 0} docs · ${data.chunks_created || 0} chunks · embedding failed`,
             'warning',
@@ -3225,6 +3627,8 @@ export const prerender = true;
             'success',
           );
         }
+        await openDetail(currentKnowledgeId);
+        await loadKnowledge();
       } catch (_e) {
         await window.sofiaConfirm?.({
           title: 'Reindex failed',
@@ -3232,9 +3636,16 @@ export const prerender = true;
           infoOnly: true,
           danger: true,
         });
+        if (currentKnowledgeId) {
+          await openDetail(currentKnowledgeId);
+          await loadKnowledge();
+        }
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          if (prevLabel) btn.textContent = prevLabel;
+        }
       }
-      closeDetailModal();
-      await loadKnowledge();
     }
 
     async function deleteCurrent() {

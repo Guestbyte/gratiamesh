@@ -27,6 +27,14 @@ func TestComputeKnowledgeDisplayStatus(t *testing.T) {
 			want: "scheduled",
 		},
 		{
+			name: "scheduled web idle",
+			in: KnowledgeStatusInput{
+				Total: 5, Ready: 5, SourceType: "web", SyncSchedule: "1h",
+				NextSyncAt: mustTS("2099-01-01T00:00:00Z"),
+			},
+			want: "scheduled",
+		},
+		{
 			name: "ready manual",
 			in:   KnowledgeStatusInput{Total: 2, Ready: 2, SourceType: "files"},
 			want: "ready",
