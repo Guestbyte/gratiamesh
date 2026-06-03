@@ -1,4 +1,4 @@
-.PHONY: help check-go dev dev-down dev-observability compose-config secrets-init test test-v test-db test-llmgateway test-race lint build docker-build docker-run-prod docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs ps trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-all verify-release
+.PHONY: help check-go dev dev-down dev-observability compose-config secrets-init seed dev-clean dev-reset test test-v test-db test-llmgateway test-race lint build docker-build docker-run-prod docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs ps trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-all verify-release
 .DEFAULT_GOAL := help
 
 # =============================================================================
@@ -14,8 +14,15 @@ FRONT  := $(ROOT)/gratia-frontend
 BIN    := $(ROOT)/bin
 E2E_ARGS ?=
 
+# Demo seed (fixtures/seed/*.json → API import)
+SEED_FILE   ?= $(ROOT)/fixtures/seed/dev-baseline.json
+GRATIA_URL  ?= http://localhost:8080
+
 COMPOSE_FILE := $(ROOT)/docker-compose.yml
 COMPOSE      := docker compose -f $(COMPOSE_FILE)
+
+# Recursive targets: use system make. Cursor/IDE shells may set MAKE to a broken AppImage path.
+MAKE_CMD := $(shell command -v gmake 2>/dev/null || command -v make 2>/dev/null || echo make)
 
 # Trivy (Aqua Security): vuln/secret/misconfig — runs via Docker (no local install).
 # Override: make trivy-fs TRIVY_IMAGE=aquasec/trivy:0.61.0
@@ -70,6 +77,9 @@ help: check-go
 	@echo "  make test-all          lint + Go tests + frontend-embed + E2E"
 	@echo "  make verify-release    test-all + build + docker-build + docker-smoke"
 	@echo "  make dev-observability Start with Jaeger (T17)"
+	@echo "  make seed              Import demo LLMs + knowledge + agents (requires: make dev)"
+	@echo "  make dev-clean         WIPE Postgres + SeaweedFS + MinIO volumes (DESTRUCTIVE)"
+	@echo "  make dev-reset         dev-clean + dev + seed (fresh local install)"
 	@echo "  make ps                Show running containers"
 	@echo "  make compose-config    Validate docker-compose.yml"
 	@echo ""
@@ -179,6 +189,26 @@ dev-down:
 	@echo "[dev-down] Stopping stack..."
 	$(COMPOSE) down
 
+seed:
+	@echo "[seed] Importing $(SEED_FILE) → $(GRATIA_URL)"
+	@bash $(ROOT)/scripts/seed-import.sh "$(SEED_FILE)" "$(GRATIA_URL)"
+
+dev-clean:
+	@echo "[dev-clean] WARNING: Deletes ALL local data (Postgres, SeaweedFS S3, MinIO)."
+	@echo "[dev-clean] LLM keys in DB, knowledge files, agents, users (except migrations on next dev)."
+	@read -p "Type 'yes' to confirm: " confirm && [ "$${confirm}" = "yes" ] || exit 1
+	$(MAKE_CMD) dev-down
+	@echo "[dev-clean] Removing volume data (docker-created files may need root)..."
+	@docker run --rm -v "$(ROOT)/.docker-volumes:/data" alpine \
+		sh -c 'rm -rf /data/pgdata /data/seaweedfs /data/minio' \
+		|| rm -rf "$(ROOT)/.docker-volumes/pgdata" "$(ROOT)/.docker-volumes/seaweedfs" "$(ROOT)/.docker-volumes/minio"
+	@echo "[dev-clean] Volumes removed. Run 'make dev' then 'make seed'."
+
+dev-reset:
+	@$(MAKE_CMD) dev-clean
+	@$(MAKE_CMD) dev
+	@$(MAKE_CMD) seed
+
 dev-observability:
 	@echo "[dev-observability] Starting with Jaeger..."
 	docker compose -f $(COMPOSE_FILE) --profile observability up -d --build
@@ -237,7 +267,7 @@ sqlc-generate:
 postgres-clean:
 	@echo "[postgres-clean] WARNING: This will DELETE all PostgreSQL data!"
 	@read -p "Type 'yes' to confirm: " confirm \u0026\u0026 [ "$${confirm}" = "yes" ] || exit 1
-	$(MAKE) dev-down
+	$(MAKE_CMD) dev-down
 	rm -rf "$(ROOT)/.docker-volumes/pgdata"
 	@echo "[postgres-clean] Data wiped. Run 'make dev' to recreate."
 
@@ -271,7 +301,7 @@ test-e2e: frontend-embed
 	cd $(FRONT) \u0026\u0026 npx playwright test $(E2E_ARGS)
 
 test-e2e-targeted:
-	$(MAKE) test-e2e E2E_ARGS="$(E2E_ARGS)"
+	$(MAKE_CMD) test-e2e E2E_ARGS="$(E2E_ARGS)"
 
 test-all: lint test frontend-embed test-e2e
 	@echo "[test-all] Backend + frontend E2E OK"
