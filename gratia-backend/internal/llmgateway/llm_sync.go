@@ -46,6 +46,9 @@ func providerSpecFromLLM(llm db.GratiaLLM) ProviderSpec {
 	}
 	spec := ProviderSpec{Provider: BifrostProviderName(llm.Provider)}
 	if len(network) > 0 {
+		if u, ok := network["base_url"].(string); ok {
+			network["base_url"] = normalizeBifrostBaseURL(spec.Provider, u)
+		}
 		spec.NetworkConfig = network
 	}
 	return spec

@@ -53,6 +53,16 @@ var bifrostProviderAliases = map[string]string{
 	"google": "gemini",
 }
 
+// normalizeBifrostBaseURL strips a trailing /v1 from OpenRouter URLs. Bifrost appends
+// /v1/... itself; including /v1 in base_url yields /api/v1/v1/models (list_models_failed).
+func normalizeBifrostBaseURL(provider, baseURL string) string {
+	u := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	if BifrostProviderName(provider) == "openrouter" && strings.HasSuffix(u, "/v1") {
+		return strings.TrimSuffix(u, "/v1")
+	}
+	return u
+}
+
 // BifrostProviderName returns the provider id Bifrost expects (e.g. google → gemini).
 func BifrostProviderName(provider string) string {
 	p := strings.ToLower(strings.TrimSpace(provider))
