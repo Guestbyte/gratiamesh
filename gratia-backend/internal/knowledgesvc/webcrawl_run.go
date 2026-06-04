@@ -70,7 +70,7 @@ func RunKnowledgeWebSync(ctx context.Context, q *db.Queries, args SyncWebJobArgs
 	}
 
 	if phase == "finalize" {
-		if _, err := runWebTombstone(ctx, q, k, args.SeenURLs); err != nil {
+		if _, err := runWebTombstone(ctx, q, k, args.SeenURLs, args); err != nil {
 			return nil, false, err
 		}
 		res, more, err := finalizeKnowledgeIndexRun(ctx, q, k, IndexOwnerWebSync)
@@ -112,7 +112,7 @@ func RunKnowledgeWebSync(ctx context.Context, q *db.Queries, args SyncWebJobArgs
 	}
 
 	if phase == "tombstone" {
-		res, err := runWebTombstone(ctx, q, k, args.SeenURLs)
+		res, err := runWebTombstone(ctx, q, k, args.SeenURLs, args)
 		if err != nil {
 			return res, false, err
 		}
@@ -198,6 +198,7 @@ func RunKnowledgeWebSync(ctx context.Context, q *db.Queries, args SyncWebJobArgs
 			KnowledgeID: k.ID,
 			SourceURI:   pgtype.Text{String: sourceURI, Valid: true},
 		})
+		needsIngest := true
 		if findErr != nil {
 			doc, err = q.CreateKnowledgeDocument(ctx, db.CreateKnowledgeDocumentParams{
 				KnowledgeID:   k.ID,
@@ -211,58 +212,50 @@ func RunKnowledgeWebSync(ctx context.Context, q *db.Queries, args SyncWebJobArgs
 			})
 			if err != nil {
 				res.Errors++
+				appendWebFrontierLinks(&args, cfg, item, page, visited)
 				continue
 			}
 		} else {
 			if webDocumentUnchanged(ctx, doc, page.Body) {
 				res.Skipped++
-				continue
+				needsIngest = false
+			} else {
+				_ = q.CancelPendingIngestJobsForDocument(ctx, doc.ID)
+				persistKey := storeKey
+				if doc.StorageKey.Valid && doc.StorageKey.String != "" {
+					persistKey = doc.StorageKey.String
+				}
+				if storage.Default().Enabled() {
+					_ = storage.Default().Put(ctx, persistKey, page.ContentType, page.Body)
+				}
+				_, _ = q.UpdateKnowledgeDocument(ctx, db.UpdateKnowledgeDocumentParams{
+					ID:            doc.ID,
+					FileName:      fileName,
+					ContentType:   pgtype.Text{String: page.ContentType, Valid: true},
+					FileSize:      pgtype.Int8{Int64: int64(len(page.Body)), Valid: true},
+					StorageKey:    pgtype.Text{String: persistKey, Valid: true},
+					ExtractedText: pgtype.Text{},
+					Status:        "pending",
+					LastError:     pgtype.Text{},
+				})
 			}
-			_ = q.CancelPendingIngestJobsForDocument(ctx, doc.ID)
-			persistKey := storeKey
-			if doc.StorageKey.Valid && doc.StorageKey.String != "" {
-				persistKey = doc.StorageKey.String
-			}
-			if storage.Default().Enabled() {
-				_ = storage.Default().Put(ctx, persistKey, page.ContentType, page.Body)
-			}
-			_, _ = q.UpdateKnowledgeDocument(ctx, db.UpdateKnowledgeDocumentParams{
-				ID:            doc.ID,
-				FileName:      fileName,
-				ContentType:   pgtype.Text{String: page.ContentType, Valid: true},
-				FileSize:      pgtype.Int8{Int64: int64(len(page.Body)), Valid: true},
-				StorageKey:    pgtype.Text{String: persistKey, Valid: true},
-				ExtractedText: pgtype.Text{},
-				Status:        "pending",
-				LastError:     pgtype.Text{},
-			})
 		}
 
-		if limits.MaxEnqueue > 0 && args.EnqueuedTotal+enqueued >= limits.MaxEnqueue {
-			res.SkippedOverLimit++
-			continue
-		}
-		if err := enqueueBackgroundJob(ctx, q, jobKindIngestKnowledgeDocument, map[string]uuid.UUID{
-			"document_id": doc.ID,
-		}, ingestJobMaxAttempts, time.Time{}); err != nil {
-			res.Errors++
-			continue
-		}
-		enqueued++
-		res.Enqueued++
-		res.Imported++
-
-		if item.Depth < cfg.MaxDepth {
-			for _, link := range page.Links {
-				if _, ok := visited[link]; ok {
-					continue
-				}
-				if cfg.MaxPages > 0 && args.PagesFetched+len(args.Frontier) >= cfg.MaxPages {
-					break
-				}
-				args.Frontier = append(args.Frontier, webFrontierItem{URL: link, Depth: item.Depth + 1})
+		if needsIngest {
+			if limits.MaxEnqueue > 0 && args.EnqueuedTotal+enqueued >= limits.MaxEnqueue {
+				res.SkippedOverLimit++
+			} else if err := enqueueBackgroundJob(ctx, q, jobKindIngestKnowledgeDocument, map[string]uuid.UUID{
+				"document_id": doc.ID,
+			}, ingestJobMaxAttempts, time.Time{}); err != nil {
+				res.Errors++
+			} else {
+				enqueued++
+				res.Enqueued++
+				res.Imported++
 			}
 		}
+
+		appendWebFrontierLinks(&args, cfg, item, page, visited)
 	}
 
 	args.EnqueuedTotal += enqueued
@@ -295,8 +288,32 @@ func RunKnowledgeWebSync(ctx context.Context, q *db.Queries, args SyncWebJobArgs
 	return res, true, nil
 }
 
-func runWebTombstone(ctx context.Context, q *db.Queries, k db.GratiaKnowledge, seen []string) (*SyncWebResult, error) {
+// appendWebFrontierLinks enqueues same-host links for the next crawl batch.
+// Must run even when ingest is skipped (unchanged page), or resync never expands.
+func appendWebFrontierLinks(args *SyncWebJobArgs, cfg WebCrawlConfig, item webFrontierItem, page *webFetchResult, visited map[string]struct{}) {
+	if item.Depth >= cfg.MaxDepth || page == nil {
+		return
+	}
+	for _, link := range page.Links {
+		if _, ok := visited[link]; ok {
+			continue
+		}
+		if cfg.MaxPages > 0 && args.PagesFetched+len(args.Frontier) >= cfg.MaxPages {
+			break
+		}
+		args.Frontier = append(args.Frontier, webFrontierItem{URL: link, Depth: item.Depth + 1})
+	}
+}
+
+func runWebTombstone(ctx context.Context, q *db.Queries, k db.GratiaKnowledge, seen []string, crawlArgs SyncWebJobArgs) (*SyncWebResult, error) {
 	res := &SyncWebResult{}
+	if skip, err := shouldSkipWebTombstone(ctx, q, k, seen, crawlArgs); err != nil {
+		return res, err
+	} else if skip {
+		log.Printf("[WebTombstone] knowledge=%q id=%s skipped: partial crawl (seen=%d pages_fetched=%d frontier=%d)",
+			k.Name, k.ID, len(seen), crawlArgs.PagesFetched, len(crawlArgs.Frontier))
+		return res, nil
+	}
 	present := make(map[string]struct{}, len(seen))
 	for _, u := range seen {
 		if u != "" {
@@ -330,6 +347,26 @@ func runWebTombstone(ctx context.Context, q *db.Queries, k db.GratiaKnowledge, s
 	}
 	_ = RefreshKnowledgeStatus(ctx, q, k.ID)
 	return res, nil
+}
+
+// shouldSkipWebTombstone avoids deleting documents when a resync only revisited
+// the seed page (unchanged HTML skipped link discovery before the fix, or a
+// stuck crawl) and seen_urls no longer reflects the full site.
+func shouldSkipWebTombstone(ctx context.Context, q *db.Queries, k db.GratiaKnowledge, seen []string, crawlArgs SyncWebJobArgs) (bool, error) {
+	if len(seen) > 1 {
+		return false, nil
+	}
+	if crawlArgs.PagesFetched > 1 {
+		return false, nil
+	}
+	if len(crawlArgs.Frontier) > 0 {
+		return false, nil
+	}
+	n, err := q.CountKnowledgeDocuments(ctx, k.ID)
+	if err != nil {
+		return false, err
+	}
+	return n > 1, nil
 }
 
 func IsFreshWebSyncStart(args SyncWebJobArgs) bool {
