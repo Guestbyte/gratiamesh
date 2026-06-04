@@ -8,7 +8,7 @@ Backend Go monolítico (**Chi + eino + Bifrost + PostgreSQL 17**) que sirve la U
 - **LLM Gateway**: Bifrost OSS con PostgreSQL compartido
 - **DB**: `pgx/v5` + `sqlc` (CRUD) + `pgx` puro (vectoriales)
 - **Vector search**: `pgvector` + `pg_trgm` + RRF
-- **Queue + cron**: `riverqueue/river`
+- **Queue + cron**: PostgreSQL `background_jobs` + `internal/jobs`
 - **Auth**: Argon2id + JWT con cookies `SameSite=Strict`
 - **Observabilidad**: OpenTelemetry + Prometheus (opt-in)
 - **Frontend**: Astro static embebido en binario
@@ -152,7 +152,7 @@ gratia-backend/
 │   ├── extraction/          # Tika client + chunker + eino indexer adapter
 │   ├── handlers/            # Chi handlers (CRUD + proxy)
 │   ├── http/                # Router, middleware, SPA fallback
-│   ├── jobs/                # River workers (ingest, agent runs, reconcile)
+│   ├── jobs/                # Background job workers (ingest, sync, reconcile)
 │   ├── llmgateway/          # Gateway interface + Bifrost impl + reconciler
 │   ├── retrieval/           # Hybrid RRF retriever + eino adapter
 │   ├── repository/
@@ -327,7 +327,7 @@ curl 'http://localhost:8080/v1/chat/completions' \
 | Tarea | Descripción | Estado |
 |-------|-------------|--------|
 | T14 | SSE streaming `/v1/chat/completions` | ✅ (via Gateway) |
-| T15 | River workers + DLQ | ⏳ (workers stub; falta River real + DLQ middleware) |
+| T15 | background_jobs runner + DLQ | ⏳ (workers stub; falta River real + DLQ middleware) |
 | T16 | Rate limiting middleware | ✅ |
 | T17 | Observability (OTel + Jaeger) | ⏳ (tracer init; falta Jaeger profile + métricas) |
 | T18 | Compresión gzip/brotli (sin SSE) | ✅ |
