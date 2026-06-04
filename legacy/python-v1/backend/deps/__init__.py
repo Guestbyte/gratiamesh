@@ -1,1 +1,0 @@
-"""Dependencias FastAPI (auth, etc.)."""

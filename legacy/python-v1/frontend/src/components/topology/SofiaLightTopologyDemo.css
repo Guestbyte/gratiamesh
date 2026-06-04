@@ -1,9 +1,0 @@
-/* React Flow default theme paints a solid pane; keep topology flush with page (--bg). */
-.sofia-topology-canvas.react-flow {
-  background: transparent !important;
-}
-
-.sofia-topology-canvas .react-flow__renderer,
-.sofia-topology-canvas .react-flow__container {
-  background: transparent !important;
-}
