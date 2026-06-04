@@ -12,6 +12,240 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const backgroundJobsCountByKind = `-- name: BackgroundJobsCountByKind :many
+SELECT
+    kind,
+    COUNT(*) FILTER (WHERE status = 'pending')::bigint AS pending,
+    COUNT(*) FILTER (WHERE status = 'running')::bigint AS running,
+    COUNT(*) FILTER (WHERE status = 'failed')::bigint AS failed,
+    COUNT(*) FILTER (WHERE status = 'completed')::bigint AS completed
+FROM gratia.background_jobs
+GROUP BY kind
+ORDER BY kind
+`
+
+type BackgroundJobsCountByKindRow struct {
+	Kind      string `db:"kind" json:"kind"`
+	Pending   int64  `db:"pending" json:"pending"`
+	Running   int64  `db:"running" json:"running"`
+	Failed    int64  `db:"failed" json:"failed"`
+	Completed int64  `db:"completed" json:"completed"`
+}
+
+func (q *Queries) BackgroundJobsCountByKind(ctx context.Context) ([]BackgroundJobsCountByKindRow, error) {
+	rows, err := q.db.Query(ctx, backgroundJobsCountByKind)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BackgroundJobsCountByKindRow{}
+	for rows.Next() {
+		var i BackgroundJobsCountByKindRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.Pending,
+			&i.Running,
+			&i.Failed,
+			&i.Completed,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const backgroundJobsSummary = `-- name: BackgroundJobsSummary :many
+SELECT status, COUNT(*)::bigint AS count
+FROM gratia.background_jobs
+GROUP BY status
+ORDER BY status
+`
+
+type BackgroundJobsSummaryRow struct {
+	Status string `db:"status" json:"status"`
+	Count  int64  `db:"count" json:"count"`
+}
+
+func (q *Queries) BackgroundJobsSummary(ctx context.Context) ([]BackgroundJobsSummaryRow, error) {
+	rows, err := q.db.Query(ctx, backgroundJobsSummary)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BackgroundJobsSummaryRow{}
+	for rows.Next() {
+		var i BackgroundJobsSummaryRow
+		if err := rows.Scan(&i.Status, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const bulkCancelBackgroundJobs = `-- name: BulkCancelBackgroundJobs :execrows
+UPDATE gratia.background_jobs
+SET status = 'failed',
+    last_error = COALESCE(last_error, 'cancelled by admin'),
+    completed_at = now(),
+    started_at = NULL,
+    worker_id = NULL,
+    heartbeat_at = NULL
+WHERE id = ANY($1::bigint[])
+  AND status IN ('pending', 'running')
+`
+
+func (q *Queries) BulkCancelBackgroundJobs(ctx context.Context, ids []int64) (int64, error) {
+	result, err := q.db.Exec(ctx, bulkCancelBackgroundJobs, ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const bulkDeleteBackgroundJobs = `-- name: BulkDeleteBackgroundJobs :execrows
+DELETE FROM gratia.background_jobs
+WHERE id = ANY($1::bigint[])
+  AND status IN ('completed', 'failed')
+`
+
+func (q *Queries) BulkDeleteBackgroundJobs(ctx context.Context, ids []int64) (int64, error) {
+	result, err := q.db.Exec(ctx, bulkDeleteBackgroundJobs, ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const bulkRequeueBackgroundJobs = `-- name: BulkRequeueBackgroundJobs :execrows
+UPDATE gratia.background_jobs
+SET status = 'pending',
+    attempts = 0,
+    last_error = NULL,
+    scheduled_at = now(),
+    started_at = NULL,
+    completed_at = NULL,
+    worker_id = NULL,
+    heartbeat_at = NULL
+WHERE id = ANY($1::bigint[])
+  AND status IN ('failed', 'completed', 'running')
+`
+
+func (q *Queries) BulkRequeueBackgroundJobs(ctx context.Context, ids []int64) (int64, error) {
+	result, err := q.db.Exec(ctx, bulkRequeueBackgroundJobs, ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const cancelBackgroundJob = `-- name: CancelBackgroundJob :execrows
+UPDATE gratia.background_jobs
+SET status = 'failed',
+    last_error = COALESCE(last_error, 'cancelled by admin'),
+    completed_at = now(),
+    started_at = NULL,
+    worker_id = NULL,
+    heartbeat_at = NULL
+WHERE id = $1 AND status IN ('pending', 'running')
+`
+
+func (q *Queries) CancelBackgroundJob(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, cancelBackgroundJob, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const cancelBackgroundJobsAdminByFilter = `-- name: CancelBackgroundJobsAdminByFilter :execrows
+UPDATE gratia.background_jobs
+SET status = 'failed',
+    last_error = COALESCE(last_error, 'cancelled by admin (bulk filter)'),
+    completed_at = now(),
+    started_at = NULL,
+    worker_id = NULL,
+    heartbeat_at = NULL
+WHERE status IN ('pending', 'running')
+  AND (
+    $1::text IS NULL
+    OR $1::text = ''
+    OR status = $1::text
+  )
+  AND (
+    $2::text IS NULL
+    OR $2::text = ''
+    OR kind = $2::text
+  )
+  AND (
+    $3::text IS NULL
+    OR $3::text = ''
+    OR kind ILIKE '%' || $3::text || '%'
+    OR COALESCE(last_error, '') ILIKE '%' || $3::text || '%'
+    OR args::text ILIKE '%' || $3::text || '%'
+  )
+`
+
+type CancelBackgroundJobsAdminByFilterParams struct {
+	Status pgtype.Text `db:"status" json:"status"`
+	Kind   pgtype.Text `db:"kind" json:"kind"`
+	Search pgtype.Text `db:"search" json:"search"`
+}
+
+func (q *Queries) CancelBackgroundJobsAdminByFilter(ctx context.Context, arg CancelBackgroundJobsAdminByFilterParams) (int64, error) {
+	result, err := q.db.Exec(ctx, cancelBackgroundJobsAdminByFilter, arg.Status, arg.Kind, arg.Search)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const cancelExtraPendingSyncJobsForKnowledge = `-- name: CancelExtraPendingSyncJobsForKnowledge :execrows
+WITH keep AS (
+    SELECT j.id
+    FROM gratia.background_jobs AS j
+    WHERE j.kind = $1
+      AND j.status = 'pending'
+      AND (j.args->>'knowledge_id')::uuid = $2::uuid
+      AND COALESCE(NULLIF(trim(j.args->>'phase'), ''), 'list') = COALESCE(NULLIF(trim($3), ''), 'list')
+    ORDER BY j.scheduled_at DESC NULLS LAST, j.id DESC
+    LIMIT 1
+)
+UPDATE gratia.background_jobs AS j
+SET status = 'failed',
+    completed_at = now(),
+    started_at = NULL,
+    worker_id = NULL,
+    heartbeat_at = NULL,
+    last_error = COALESCE(j.last_error, 'superseded duplicate sync job')
+WHERE j.kind = $1
+  AND j.status = 'pending'
+  AND (j.args->>'knowledge_id')::uuid = $2::uuid
+  AND COALESCE(NULLIF(trim(j.args->>'phase'), ''), 'list') = COALESCE(NULLIF(trim($3), ''), 'list')
+  AND j.id NOT IN (SELECT id FROM keep)
+`
+
+type CancelExtraPendingSyncJobsForKnowledgeParams struct {
+	Kind  string    `db:"kind" json:"kind"`
+	Kid   uuid.UUID `db:"kid" json:"kid"`
+	Phase string    `db:"phase" json:"phase"`
+}
+
+func (q *Queries) CancelExtraPendingSyncJobsForKnowledge(ctx context.Context, arg CancelExtraPendingSyncJobsForKnowledgeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, cancelExtraPendingSyncJobsForKnowledge, arg.Kind, arg.Kid, arg.Phase)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const cancelPendingIngestJobsForDocument = `-- name: CancelPendingIngestJobsForDocument :exec
 UPDATE gratia.background_jobs
 SET status = 'failed',
@@ -29,19 +263,41 @@ func (q *Queries) CancelPendingIngestJobsForDocument(ctx context.Context, docID 
 
 const claimNextBackgroundJob = `-- name: ClaimNextBackgroundJob :one
 UPDATE gratia.background_jobs
-SET status = 'running', attempts = attempts + 1, started_at = now()
+SET status = 'running',
+    attempts = attempts + 1,
+    started_at = now(),
+    worker_id = $1::text,
+    heartbeat_at = now(),
+    last_error = NULL
 WHERE id = (
-    SELECT id FROM gratia.background_jobs
-    WHERE status = 'pending' AND scheduled_at <= now()
-    ORDER BY scheduled_at ASC
+    SELECT id FROM gratia.background_jobs AS j
+    WHERE j.status = 'pending'
+      AND j.scheduled_at <= now()
+      AND NOT EXISTS (
+          SELECT 1 FROM gratia.background_job_kind_policy AS p
+          WHERE p.kind = j.kind AND p.paused = true
+      )
+      AND (SELECT COUNT(*)::bigint FROM gratia.background_jobs WHERE status = 'running') < $2::bigint
+    ORDER BY
+        LEAST(
+            10,
+            priority + GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (now() - created_at)) / 900.0))::int
+        ) DESC,
+        scheduled_at ASC,
+        id ASC
     FOR UPDATE SKIP LOCKED
     LIMIT 1
 )
-RETURNING id, kind, args, status, attempts, max_attempts, last_error, scheduled_at, started_at, completed_at, created_at
+RETURNING id, kind, args, status, attempts, max_attempts, last_error, scheduled_at, started_at, completed_at, created_at, priority, worker_id, heartbeat_at
 `
 
-func (q *Queries) ClaimNextBackgroundJob(ctx context.Context) (GratiaBackgroundJob, error) {
-	row := q.db.QueryRow(ctx, claimNextBackgroundJob)
+type ClaimNextBackgroundJobParams struct {
+	WorkerID   string `db:"worker_id" json:"workerId"`
+	MaxRunning int64  `db:"max_running" json:"maxRunning"`
+}
+
+func (q *Queries) ClaimNextBackgroundJob(ctx context.Context, arg ClaimNextBackgroundJobParams) (GratiaBackgroundJob, error) {
+	row := q.db.QueryRow(ctx, claimNextBackgroundJob, arg.WorkerID, arg.MaxRunning)
 	var i GratiaBackgroundJob
 	err := row.Scan(
 		&i.ID,
@@ -55,6 +311,9 @@ func (q *Queries) ClaimNextBackgroundJob(ctx context.Context) (GratiaBackgroundJ
 		&i.StartedAt,
 		&i.CompletedAt,
 		&i.CreatedAt,
+		&i.Priority,
+		&i.WorkerID,
+		&i.HeartbeatAt,
 	)
 	return i, err
 }
@@ -68,6 +327,108 @@ WHERE id = $1
 func (q *Queries) CompleteBackgroundJob(ctx context.Context, id int64) error {
 	_, err := q.db.Exec(ctx, completeBackgroundJob, id)
 	return err
+}
+
+const completeIngestJobsForReadyDocumentsByKnowledge = `-- name: CompleteIngestJobsForReadyDocumentsByKnowledge :execrows
+UPDATE gratia.background_jobs j
+SET status = 'completed',
+    completed_at = now(),
+    worker_id = NULL,
+    heartbeat_at = NULL
+FROM gratia.knowledge_documents d
+WHERE d.id = (j.args->>'document_id')::uuid
+  AND d.knowledge_id = $1
+  AND j.kind = 'IngestKnowledgeDocumentJob'
+  AND j.status IN ('pending', 'running')
+  AND d.status IN ('ready', 'error')
+`
+
+func (q *Queries) CompleteIngestJobsForReadyDocumentsByKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, completeIngestJobsForReadyDocumentsByKnowledge, knowledgeID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const completeIngestJobsForTerminalDocumentIngestJobs = `-- name: CompleteIngestJobsForTerminalDocumentIngestJobs :execrows
+UPDATE gratia.background_jobs j
+SET status = 'completed',
+    completed_at = now(),
+    worker_id = NULL,
+    heartbeat_at = NULL
+FROM gratia.knowledge_documents d
+WHERE d.id = (j.args->>'document_id')::uuid
+  AND j.kind = 'IngestKnowledgeDocumentJob'
+  AND j.status IN ('pending', 'running')
+  AND d.status IN ('ready', 'error')
+`
+
+func (q *Queries) CompleteIngestJobsForTerminalDocumentIngestJobs(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, completeIngestJobsForTerminalDocumentIngestJobs)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const completeRunningBackgroundJob = `-- name: CompleteRunningBackgroundJob :execrows
+UPDATE gratia.background_jobs
+SET status = 'completed',
+    completed_at = now(),
+    worker_id = NULL,
+    heartbeat_at = NULL
+WHERE id = $1
+  AND status = 'running'
+  AND worker_id = $2
+`
+
+type CompleteRunningBackgroundJobParams struct {
+	ID       int64       `db:"id" json:"id"`
+	WorkerID pgtype.Text `db:"worker_id" json:"workerId"`
+}
+
+func (q *Queries) CompleteRunningBackgroundJob(ctx context.Context, arg CompleteRunningBackgroundJobParams) (int64, error) {
+	result, err := q.db.Exec(ctx, completeRunningBackgroundJob, arg.ID, arg.WorkerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const countBackgroundJobsAdmin = `-- name: CountBackgroundJobsAdmin :one
+SELECT COUNT(*)::bigint FROM gratia.background_jobs
+WHERE (
+    $1::text IS NULL
+    OR $1::text = ''
+    OR $1::text = 'all'
+    OR status = $1::text
+)
+AND (
+    $2::text IS NULL
+    OR $2::text = ''
+    OR kind = $2::text
+)
+AND (
+    $3::text IS NULL
+    OR $3::text = ''
+    OR kind ILIKE '%' || $3::text || '%'
+    OR COALESCE(last_error, '') ILIKE '%' || $3::text || '%'
+    OR args::text ILIKE '%' || $3::text || '%'
+)
+`
+
+type CountBackgroundJobsAdminParams struct {
+	Status pgtype.Text `db:"status" json:"status"`
+	Kind   pgtype.Text `db:"kind" json:"kind"`
+	Search pgtype.Text `db:"search" json:"search"`
+}
+
+func (q *Queries) CountBackgroundJobsAdmin(ctx context.Context, arg CountBackgroundJobsAdminParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countBackgroundJobsAdmin, arg.Status, arg.Kind, arg.Search)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const countPendingBackgroundJobsByKind = `-- name: CountPendingBackgroundJobsByKind :one
@@ -88,7 +449,13 @@ FROM gratia.background_jobs j
 INNER JOIN gratia.knowledge_documents d ON d.id = (j.args->>'document_id')::uuid
 WHERE d.knowledge_id = $1
   AND j.kind = 'IngestKnowledgeDocumentJob'
-  AND j.status IN ('pending', 'running')
+  AND (
+    j.status = 'pending'
+    OR (
+      j.status = 'running'
+      AND d.status NOT IN ('ready', 'error')
+    )
+  )
 `
 
 func (q *Queries) CountPendingIngestJobsForKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error) {
@@ -100,13 +467,39 @@ func (q *Queries) CountPendingIngestJobsForKnowledge(ctx context.Context, knowle
 
 const countPendingSyncJobsForKnowledge = `-- name: CountPendingSyncJobsForKnowledge :one
 SELECT COUNT(*)::bigint FROM gratia.background_jobs AS j
-WHERE j.kind IN ('SyncKnowledgeS3Job', 'SyncKnowledgeDriveJob')
+WHERE j.kind IN (
+        'SyncKnowledgeS3Job',
+        'SyncKnowledgeDriveJob',
+        'SyncKnowledgeGitJob',
+        'SyncKnowledgeWebJob'
+    )
   AND j.status IN ('pending', 'running')
   AND (j.args->>'knowledge_id')::uuid = $1::uuid
 `
 
 func (q *Queries) CountPendingSyncJobsForKnowledge(ctx context.Context, kid uuid.UUID) (int64, error) {
 	row := q.db.QueryRow(ctx, countPendingSyncJobsForKnowledge, kid)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countPendingSyncJobsForKnowledgeKindPhase = `-- name: CountPendingSyncJobsForKnowledgeKindPhase :one
+SELECT COUNT(*)::bigint FROM gratia.background_jobs AS j
+WHERE j.kind = $1
+  AND j.status = 'pending'
+  AND (j.args->>'knowledge_id')::uuid = $2::uuid
+  AND COALESCE(NULLIF(trim(j.args->>'phase'), ''), 'list') = COALESCE(NULLIF(trim($3), ''), 'list')
+`
+
+type CountPendingSyncJobsForKnowledgeKindPhaseParams struct {
+	Kind  string    `db:"kind" json:"kind"`
+	Kid   uuid.UUID `db:"kid" json:"kid"`
+	Phase string    `db:"phase" json:"phase"`
+}
+
+func (q *Queries) CountPendingSyncJobsForKnowledgeKindPhase(ctx context.Context, arg CountPendingSyncJobsForKnowledgeKindPhaseParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingSyncJobsForKnowledgeKindPhase, arg.Kind, arg.Kid, arg.Phase)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -119,6 +512,7 @@ INNER JOIN gratia.knowledge_documents d ON d.id = (j.args->>'document_id')::uuid
 WHERE d.knowledge_id = $1
   AND j.kind = 'IngestKnowledgeDocumentJob'
   AND j.status = 'running'
+  AND d.status NOT IN ('ready', 'error')
 `
 
 func (q *Queries) CountRunningIngestJobsForKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error) {
@@ -130,7 +524,12 @@ func (q *Queries) CountRunningIngestJobsForKnowledge(ctx context.Context, knowle
 
 const countRunningSyncJobsForKnowledge = `-- name: CountRunningSyncJobsForKnowledge :one
 SELECT COUNT(*)::bigint FROM gratia.background_jobs AS j
-WHERE j.kind IN ('SyncKnowledgeS3Job', 'SyncKnowledgeDriveJob')
+WHERE j.kind IN (
+        'SyncKnowledgeS3Job',
+        'SyncKnowledgeDriveJob',
+        'SyncKnowledgeGitJob',
+        'SyncKnowledgeWebJob'
+    )
   AND j.status = 'running'
   AND (j.args->>'knowledge_id')::uuid = $1::uuid
 `
@@ -142,10 +541,64 @@ func (q *Queries) CountRunningSyncJobsForKnowledge(ctx context.Context, kid uuid
 	return column_1, err
 }
 
+const deleteBackgroundJobAdmin = `-- name: DeleteBackgroundJobAdmin :execrows
+DELETE FROM gratia.background_jobs WHERE id = $1 AND status IN ('completed', 'failed')
+`
+
+func (q *Queries) DeleteBackgroundJobAdmin(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteBackgroundJobAdmin, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteBackgroundJobsAdminByFilter = `-- name: DeleteBackgroundJobsAdminByFilter :execrows
+DELETE FROM gratia.background_jobs
+WHERE status IN ('completed', 'failed')
+  AND (
+    $1::text IS NULL
+    OR $1::text = ''
+    OR status = $1::text
+  )
+  AND (
+    $2::text IS NULL
+    OR $2::text = ''
+    OR kind = $2::text
+  )
+  AND (
+    $3::text IS NULL
+    OR $3::text = ''
+    OR kind ILIKE '%' || $3::text || '%'
+    OR COALESCE(last_error, '') ILIKE '%' || $3::text || '%'
+    OR args::text ILIKE '%' || $3::text || '%'
+  )
+`
+
+type DeleteBackgroundJobsAdminByFilterParams struct {
+	Status pgtype.Text `db:"status" json:"status"`
+	Kind   pgtype.Text `db:"kind" json:"kind"`
+	Search pgtype.Text `db:"search" json:"search"`
+}
+
+func (q *Queries) DeleteBackgroundJobsAdminByFilter(ctx context.Context, arg DeleteBackgroundJobsAdminByFilterParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteBackgroundJobsAdminByFilter, arg.Status, arg.Kind, arg.Search)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const enqueueBackgroundJob = `-- name: EnqueueBackgroundJob :one
-INSERT INTO gratia.background_jobs (kind, args, max_attempts, scheduled_at)
-VALUES ($1, $2, $3, COALESCE($4::timestamptz, now()))
-RETURNING id, kind, args, status, attempts, max_attempts, last_error, scheduled_at, started_at, completed_at, created_at
+INSERT INTO gratia.background_jobs (kind, args, max_attempts, scheduled_at, priority)
+VALUES (
+    $1,
+    $2,
+    $3,
+    COALESCE($4::timestamptz, now()),
+    COALESCE($5::smallint, 0)
+)
+RETURNING id, kind, args, status, attempts, max_attempts, last_error, scheduled_at, started_at, completed_at, created_at, priority, worker_id, heartbeat_at
 `
 
 type EnqueueBackgroundJobParams struct {
@@ -153,6 +606,7 @@ type EnqueueBackgroundJobParams struct {
 	Args        []byte             `db:"args" json:"args"`
 	MaxAttempts int32              `db:"max_attempts" json:"maxAttempts"`
 	ScheduledAt pgtype.Timestamptz `db:"scheduled_at" json:"scheduledAt"`
+	Priority    pgtype.Int2        `db:"priority" json:"priority"`
 }
 
 func (q *Queries) EnqueueBackgroundJob(ctx context.Context, arg EnqueueBackgroundJobParams) (GratiaBackgroundJob, error) {
@@ -161,6 +615,7 @@ func (q *Queries) EnqueueBackgroundJob(ctx context.Context, arg EnqueueBackgroun
 		arg.Args,
 		arg.MaxAttempts,
 		arg.ScheduledAt,
+		arg.Priority,
 	)
 	var i GratiaBackgroundJob
 	err := row.Scan(
@@ -175,6 +630,9 @@ func (q *Queries) EnqueueBackgroundJob(ctx context.Context, arg EnqueueBackgroun
 		&i.StartedAt,
 		&i.CompletedAt,
 		&i.CreatedAt,
+		&i.Priority,
+		&i.WorkerID,
+		&i.HeartbeatAt,
 	)
 	return i, err
 }
@@ -183,7 +641,10 @@ const failBackgroundJob = `-- name: FailBackgroundJob :exec
 UPDATE gratia.background_jobs
 SET status = CASE WHEN attempts >= max_attempts THEN 'failed' ELSE 'pending' END,
     last_error = $2,
-    scheduled_at = CASE WHEN attempts >= max_attempts THEN scheduled_at ELSE now() + interval '30 seconds' END
+    scheduled_at = CASE WHEN attempts >= max_attempts THEN scheduled_at ELSE now() + interval '30 seconds' END,
+    started_at = NULL,
+    worker_id = NULL,
+    heartbeat_at = NULL
 WHERE id = $1
 `
 
@@ -195,6 +656,164 @@ type FailBackgroundJobParams struct {
 func (q *Queries) FailBackgroundJob(ctx context.Context, arg FailBackgroundJobParams) error {
 	_, err := q.db.Exec(ctx, failBackgroundJob, arg.ID, arg.LastError)
 	return err
+}
+
+const failExtraPendingBackgroundJobsByKind = `-- name: FailExtraPendingBackgroundJobsByKind :execrows
+UPDATE gratia.background_jobs AS j
+SET status = 'failed',
+    completed_at = now(),
+    last_error = COALESCE(j.last_error, 'superseded duplicate background job'),
+    started_at = NULL,
+    worker_id = NULL,
+    heartbeat_at = NULL
+WHERE j.kind = $1
+  AND j.status = 'pending'
+  AND EXISTS (
+      SELECT 1 FROM gratia.background_jobs AS r
+      WHERE r.kind = j.kind AND r.status = 'running'
+  )
+`
+
+func (q *Queries) FailExtraPendingBackgroundJobsByKind(ctx context.Context, kind string) (int64, error) {
+	result, err := q.db.Exec(ctx, failExtraPendingBackgroundJobsByKind, kind)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const failRunningBackgroundJob = `-- name: FailRunningBackgroundJob :execrows
+UPDATE gratia.background_jobs
+SET status = CASE WHEN attempts >= max_attempts THEN 'failed' ELSE 'pending' END,
+    last_error = $1,
+    scheduled_at = CASE WHEN attempts >= max_attempts THEN scheduled_at ELSE now() + interval '30 seconds' END,
+    started_at = NULL,
+    worker_id = NULL,
+    heartbeat_at = NULL,
+    completed_at = CASE WHEN attempts >= max_attempts THEN now() ELSE NULL END
+WHERE id = $2
+  AND status = 'running'
+  AND worker_id = $3
+`
+
+type FailRunningBackgroundJobParams struct {
+	LastError pgtype.Text `db:"last_error" json:"lastError"`
+	ID        int64       `db:"id" json:"id"`
+	WorkerID  pgtype.Text `db:"worker_id" json:"workerId"`
+}
+
+func (q *Queries) FailRunningBackgroundJob(ctx context.Context, arg FailRunningBackgroundJobParams) (int64, error) {
+	result, err := q.db.Exec(ctx, failRunningBackgroundJob, arg.LastError, arg.ID, arg.WorkerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const getBackgroundJobByID = `-- name: GetBackgroundJobByID :one
+SELECT id, kind, args, status, attempts, max_attempts, last_error, scheduled_at, started_at, completed_at, created_at, priority, worker_id, heartbeat_at FROM gratia.background_jobs WHERE id = $1
+`
+
+func (q *Queries) GetBackgroundJobByID(ctx context.Context, id int64) (GratiaBackgroundJob, error) {
+	row := q.db.QueryRow(ctx, getBackgroundJobByID, id)
+	var i GratiaBackgroundJob
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Args,
+		&i.Status,
+		&i.Attempts,
+		&i.MaxAttempts,
+		&i.LastError,
+		&i.ScheduledAt,
+		&i.StartedAt,
+		&i.CompletedAt,
+		&i.CreatedAt,
+		&i.Priority,
+		&i.WorkerID,
+		&i.HeartbeatAt,
+	)
+	return i, err
+}
+
+const listBackgroundJobsAdmin = `-- name: ListBackgroundJobsAdmin :many
+SELECT id, kind, args, status, attempts, max_attempts, last_error, scheduled_at, started_at, completed_at, created_at, priority, worker_id, heartbeat_at FROM gratia.background_jobs
+WHERE (
+    $1::text IS NULL
+    OR $1::text = ''
+    OR $1::text = 'all'
+    OR status = $1::text
+)
+AND (
+    $2::text IS NULL
+    OR $2::text = ''
+    OR kind = $2::text
+)
+AND (
+    $3::text IS NULL
+    OR $3::text = ''
+    OR kind ILIKE '%' || $3::text || '%'
+    OR COALESCE(last_error, '') ILIKE '%' || $3::text || '%'
+    OR args::text ILIKE '%' || $3::text || '%'
+)
+ORDER BY
+    CASE status
+        WHEN 'running' THEN 0
+        WHEN 'pending' THEN 1
+        WHEN 'failed' THEN 2
+        ELSE 3
+    END,
+    created_at DESC
+LIMIT $5 OFFSET $4
+`
+
+type ListBackgroundJobsAdminParams struct {
+	Status pgtype.Text `db:"status" json:"status"`
+	Kind   pgtype.Text `db:"kind" json:"kind"`
+	Search pgtype.Text `db:"search" json:"search"`
+	Offset int32       `db:"offset" json:"offset"`
+	Limit  int32       `db:"limit" json:"limit"`
+}
+
+func (q *Queries) ListBackgroundJobsAdmin(ctx context.Context, arg ListBackgroundJobsAdminParams) ([]GratiaBackgroundJob, error) {
+	rows, err := q.db.Query(ctx, listBackgroundJobsAdmin,
+		arg.Status,
+		arg.Kind,
+		arg.Search,
+		arg.Offset,
+		arg.Limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaBackgroundJob{}
+	for rows.Next() {
+		var i GratiaBackgroundJob
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Args,
+			&i.Status,
+			&i.Attempts,
+			&i.MaxAttempts,
+			&i.LastError,
+			&i.ScheduledAt,
+			&i.StartedAt,
+			&i.CompletedAt,
+			&i.CreatedAt,
+			&i.Priority,
+			&i.WorkerID,
+			&i.HeartbeatAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listIngestJobStatesForKnowledge = `-- name: ListIngestJobStatesForKnowledge :many
@@ -231,6 +850,51 @@ func (q *Queries) ListIngestJobStatesForKnowledge(ctx context.Context, knowledge
 	return items, nil
 }
 
+const purgeOldCompletedBackgroundJobs = `-- name: PurgeOldCompletedBackgroundJobs :execrows
+DELETE FROM gratia.background_jobs
+WHERE status = 'completed'
+  AND completed_at IS NOT NULL
+  AND completed_at < now() - make_interval(days => $1::int)
+`
+
+func (q *Queries) PurgeOldCompletedBackgroundJobs(ctx context.Context, retentionDays int32) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeOldCompletedBackgroundJobs, retentionDays)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const reclaimOrphanedRunningBackgroundJobs = `-- name: ReclaimOrphanedRunningBackgroundJobs :execrows
+UPDATE gratia.background_jobs
+SET status = CASE
+        WHEN attempts >= max_attempts THEN 'failed'
+        ELSE 'pending'
+    END,
+    last_error = CASE
+        WHEN attempts >= max_attempts THEN COALESCE(last_error, 'orphaned running job (no heartbeat)')
+        ELSE 'orphaned running job requeued'
+    END,
+    completed_at = CASE WHEN attempts >= max_attempts THEN now() ELSE NULL END,
+    started_at = NULL,
+    worker_id = NULL,
+    heartbeat_at = NULL
+WHERE status = 'running'
+  AND heartbeat_at IS NOT NULL
+  AND started_at IS NOT NULL
+  AND heartbeat_at = started_at
+  AND started_at < now() - make_interval(secs => $1::int)
+`
+
+// Jobs claimed but never heartbeated again (worker died or claim pile-up).
+func (q *Queries) ReclaimOrphanedRunningBackgroundJobs(ctx context.Context, orphanSecs int32) (int64, error) {
+	result, err := q.db.Exec(ctx, reclaimOrphanedRunningBackgroundJobs, orphanSecs)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const reclaimStaleRunningBackgroundJobs = `-- name: ReclaimStaleRunningBackgroundJobs :execrows
 UPDATE gratia.background_jobs
 SET status = CASE
@@ -242,10 +906,12 @@ SET status = CASE
         ELSE 'stale running job requeued'
     END,
     completed_at = CASE WHEN attempts >= max_attempts THEN now() ELSE NULL END,
-    started_at = NULL
+    started_at = NULL,
+    worker_id = NULL,
+    heartbeat_at = NULL
 WHERE status = 'running'
-  AND started_at IS NOT NULL
-  AND started_at < now() - make_interval(secs => $1::int)
+  AND COALESCE(heartbeat_at, started_at) IS NOT NULL
+  AND COALESCE(heartbeat_at, started_at) < now() - make_interval(secs => $1::int)
 `
 
 func (q *Queries) ReclaimStaleRunningBackgroundJobs(ctx context.Context, staleSecs int32) (int64, error) {
@@ -254,4 +920,69 @@ func (q *Queries) ReclaimStaleRunningBackgroundJobs(ctx context.Context, staleSe
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const reclaimStaleRunningBackgroundJobsByKind = `-- name: ReclaimStaleRunningBackgroundJobsByKind :execrows
+UPDATE gratia.background_jobs
+SET status = CASE
+        WHEN attempts >= max_attempts THEN 'failed'
+        ELSE 'pending'
+    END,
+    last_error = CASE
+        WHEN attempts >= max_attempts THEN COALESCE(last_error, 'stale running job recovered')
+        ELSE 'stale running job requeued'
+    END,
+    completed_at = CASE WHEN attempts >= max_attempts THEN now() ELSE NULL END,
+    started_at = NULL,
+    worker_id = NULL,
+    heartbeat_at = NULL
+WHERE status = 'running'
+  AND kind = $1
+  AND COALESCE(heartbeat_at, started_at) IS NOT NULL
+  AND COALESCE(heartbeat_at, started_at) < now() - make_interval(secs => $2::int)
+`
+
+type ReclaimStaleRunningBackgroundJobsByKindParams struct {
+	Kind      string `db:"kind" json:"kind"`
+	StaleSecs int32  `db:"stale_secs" json:"staleSecs"`
+}
+
+func (q *Queries) ReclaimStaleRunningBackgroundJobsByKind(ctx context.Context, arg ReclaimStaleRunningBackgroundJobsByKindParams) (int64, error) {
+	result, err := q.db.Exec(ctx, reclaimStaleRunningBackgroundJobsByKind, arg.Kind, arg.StaleSecs)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const requeueBackgroundJob = `-- name: RequeueBackgroundJob :execrows
+UPDATE gratia.background_jobs
+SET status = 'pending',
+    attempts = 0,
+    last_error = NULL,
+    scheduled_at = now(),
+    started_at = NULL,
+    completed_at = NULL,
+    worker_id = NULL,
+    heartbeat_at = NULL
+WHERE id = $1 AND status IN ('failed', 'completed', 'running')
+`
+
+func (q *Queries) RequeueBackgroundJob(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, requeueBackgroundJob, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const touchBackgroundJobHeartbeat = `-- name: TouchBackgroundJobHeartbeat :exec
+UPDATE gratia.background_jobs
+SET heartbeat_at = now()
+WHERE id = $1 AND status = 'running'
+`
+
+func (q *Queries) TouchBackgroundJobHeartbeat(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, touchBackgroundJobHeartbeat, id)
+	return err
 }

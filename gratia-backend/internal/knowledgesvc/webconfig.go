@@ -78,11 +78,9 @@ func NormalizeWebCrawlConfig(cfg WebCrawlConfig) (WebCrawlConfig, error) {
 			domains = append(domains, d)
 		}
 	}
-	if len(domains) == 0 {
-		for _, u := range cfg.SeedURLs {
-			if d, err := hostFromURL(u); err == nil && d != "" {
-				domains = append(domains, d)
-			}
+	for _, u := range cfg.SeedURLs {
+		if d, err := hostFromURL(u); err == nil && d != "" {
+			domains = append(domains, d)
 		}
 	}
 	seen := make(map[string]struct{})

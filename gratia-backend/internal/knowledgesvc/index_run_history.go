@@ -82,6 +82,7 @@ func BeginIndexRun(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, ow
 		trigger: trigger,
 		status:  IndexRunStatusRunning,
 	})
+	_ = q.UpdateKnowledgeStatus(ctx, db.UpdateKnowledgeStatusParams{ID: knowledgeID, Status: "embedding"})
 	return true, nil
 }
 

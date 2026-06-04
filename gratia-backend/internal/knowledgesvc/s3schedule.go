@@ -7,6 +7,12 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+// IsManualSyncSchedule is true when no automatic scheduler tick should run
+// (empty schedule = "Manual only" in the UI).
+func IsManualSyncSchedule(schedule string) bool {
+	return strings.TrimSpace(schedule) == ""
+}
+
 // ComputeNextSyncAt returns the next run time for a sync_schedule preset.
 func ComputeNextSyncAt(schedule string) pgtype.Timestamptz {
 	s := strings.TrimSpace(schedule)

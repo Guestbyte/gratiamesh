@@ -9,31 +9,127 @@ import (
 	"gratia/internal/handlers"
 )
 
-// registerAdminRoutes wires the Dead Letter Queue inspection and retry
-// endpoints. These are admin-only and intentionally separate from the
-// rest of /api/v1 so an authorisation policy can be applied at the
-// /api/v1/admin prefix.
+// registerAdminRoutes wires background job queue admin endpoints under /api/v1/admin.
 func (s *Server) registerAdminRoutes(deps routeDeps) {
-	dlqIDParam := docs.PathParam("id", "Identificador del job fallido")
-	s.registerRoute(http.MethodGet, "/api/v1/admin/dlq", deps.withAuth(http.HandlerFunc(handlers.ListDLQ)), &docs.Route{
-		Summary:     "Listar DLQ",
-		Description: "Devuelve los jobs fallidos (Dead Letter Queue).",
-		OperationID: "listDLQ",
+	jobIDParam := docs.PathParam("id", "Identificador numérico del background job")
+
+	s.registerRoute(http.MethodGet, "/api/v1/admin/background-jobs/kinds", deps.withAuth(http.HandlerFunc(handlers.ListBackgroundJobKindsAdmin)), &docs.Route{
+		Summary:     "Políticas por tipo de job",
+		Description: "Lista kinds conocidos con flag paused y conteos en cola.",
+		OperationID: "listBackgroundJobKinds",
 		Tags:        []string{"Admin"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{
-			http.StatusOK:           {Description: "Colecci?n de jobs fallidos", Value: docs.GenericObject()},
+			http.StatusOK:           {Description: "Lista de kinds", Value: docs.GenericObject()},
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/admin/dlq/{id}", deps.withAuth(http.HandlerFunc(handlers.GetDLQItem)), &docs.Route{
-		Summary:     "Obtener job fallido",
-		Description: "Devuelve el detalle de un job en DLQ.",
-		OperationID: "getDLQItem",
+	kindParam := docs.PathParam("kind", "Nombre del job kind (ej. ReconcileBifrostJob)")
+
+	s.registerRoute(http.MethodPatch, "/api/v1/admin/background-jobs/kinds/{kind}", deps.withAuth(http.HandlerFunc(handlers.PatchBackgroundJobKindAdmin)), &docs.Route{
+		Summary:     "Pausar o reanudar un tipo de job",
+		Description: "Cuando paused=true, el runner no reclama jobs de ese kind y los schedulers no encolan nuevos.",
+		OperationID: "patchBackgroundJobKind",
 		Tags:        []string{"Admin"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
-		Parameters:  openapi3.Parameters{dlqIDParam},
+		Parameters:  openapi3.Parameters{kindParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Política actualizada", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/admin/background-jobs/summary", deps.withAuth(http.HandlerFunc(handlers.BackgroundJobsSummary)), &docs.Route{
+		Summary:     "Resumen cola background jobs",
+		Description: "Conteos por estado (pending, running, failed, completed).",
+		OperationID: "backgroundJobsSummary",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Resumen", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/admin/background-jobs", deps.withAuth(http.HandlerFunc(handlers.ListBackgroundJobsAdmin)), &docs.Route{
+		Summary:     "Listar background jobs",
+		Description: "Lista jobs de gratia.background_jobs con filtros status, kind y búsqueda.",
+		OperationID: "listBackgroundJobs",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Colección de jobs", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/retry", deps.withAuth(http.HandlerFunc(handlers.BulkRetryBackgroundJobsAdmin)), &docs.Route{
+		Summary:     "Reencolar background jobs (bulk)",
+		Description: "Resetea a pending los jobs indicados (failed, completed o running).",
+		OperationID: "bulkRetryBackgroundJobs",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Resultado bulk", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/cancel", deps.withAuth(http.HandlerFunc(handlers.BulkCancelBackgroundJobsAdmin)), &docs.Route{
+		Summary:     "Cancelar background jobs (bulk)",
+		Description: "Marca como failed los jobs pending/running indicados.",
+		OperationID: "bulkCancelBackgroundJobs",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Resultado bulk", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/cancel-filter", deps.withAuth(http.HandlerFunc(handlers.CancelBackgroundJobsByFilterAdmin)), &docs.Route{
+		Summary:     "Cancelar jobs por filtro",
+		Description: "Cancela todos los pending/running que coincidan con status, kind y búsqueda (como el listado admin).",
+		OperationID: "cancelBackgroundJobsByFilter",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Número cancelados", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/delete", deps.withAuth(http.HandlerFunc(handlers.BulkDeleteBackgroundJobsAdmin)), &docs.Route{
+		Summary:     "Eliminar background jobs (bulk)",
+		Description: "Borra permanentemente jobs failed o completed indicados por id.",
+		OperationID: "bulkDeleteBackgroundJobs",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Resultado bulk", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/delete-filter", deps.withAuth(http.HandlerFunc(handlers.DeleteBackgroundJobsByFilterAdmin)), &docs.Route{
+		Summary:     "Eliminar jobs por filtro",
+		Description: "Borra todos los failed/completed que coincidan con los filtros del listado.",
+		OperationID: "deleteBackgroundJobsByFilter",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Número eliminados", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/admin/background-jobs/{id}", deps.withAuth(http.HandlerFunc(handlers.GetBackgroundJobAdmin)), &docs.Route{
+		Summary:     "Detalle background job",
+		OperationID: "getBackgroundJob",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{jobIDParam},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Detalle del job", Value: docs.GenericObject()},
 			http.StatusNotFound:     {Description: "Job no encontrado", Value: docs.ErrorSchema()},
@@ -41,26 +137,39 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/admin/dlq/{id}/retry", deps.withAuth(http.HandlerFunc(handlers.RetryDLQItem)), &docs.Route{
-		Summary:     "Reintentar job",
-		Description: "Marca un job fallido para reintento.",
-		OperationID: "retryDLQItem",
+	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/{id}/retry", deps.withAuth(http.HandlerFunc(handlers.RetryBackgroundJobAdmin)), &docs.Route{
+		Summary:     "Reencolar background job",
+		Description: "Resetea el job a pending (failed, completed o running stale).",
+		OperationID: "retryBackgroundJob",
 		Tags:        []string{"Admin"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
-		Parameters:  openapi3.Parameters{dlqIDParam},
+		Parameters:  openapi3.Parameters{jobIDParam},
 		Responses: map[int]docs.Response{
-			http.StatusOK:           {Description: "Job marcado para reintento", Value: docs.GenericObject()},
+			http.StatusOK:           {Description: "Job reencolado", Value: docs.GenericObject()},
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
 
-	s.registerRoute(http.MethodDelete, "/api/v1/admin/dlq/{id}", deps.withAuth(http.HandlerFunc(handlers.DeleteDLQItem)), &docs.Route{
-		Summary:     "Eliminar job fallido",
-		Description: "Elimina un job de la DLQ.",
-		OperationID: "deleteDLQItem",
+	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/{id}/cancel", deps.withAuth(http.HandlerFunc(handlers.CancelBackgroundJobAdmin)), &docs.Route{
+		Summary:     "Cancelar background job",
+		Description: "Marca pending/running como failed.",
+		OperationID: "cancelBackgroundJob",
 		Tags:        []string{"Admin"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
-		Parameters:  openapi3.Parameters{dlqIDParam},
+		Parameters:  openapi3.Parameters{jobIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Job cancelado", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodDelete, "/api/v1/admin/background-jobs/{id}", deps.withAuth(http.HandlerFunc(handlers.DeleteBackgroundJobAdmin)), &docs.Route{
+		Summary:     "Eliminar background job",
+		Description: "Solo completed o failed.",
+		OperationID: "deleteBackgroundJob",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{jobIDParam},
 		Responses: map[int]docs.Response{
 			http.StatusNoContent:    {Description: "Job eliminado"},
 			http.StatusUnauthorized: docs.AuthRequired(),

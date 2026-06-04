@@ -30,3 +30,19 @@ func TestValidateWebCreateInput(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, string(out), "docs.example.com")
 }
+
+func TestNormalizeWebCrawlConfig_UnionsSeedHostsIntoAllowedDomains(t *testing.T) {
+	raw := []byte(`{
+		"seed_urls": [
+			"https://en.wikipedia.org/wiki/2026_FIFA_World_Cup",
+			"https://objetos.estaticos-marca.com/rss/futbol/seleccion.xml"
+		],
+		"allowed_domains": ["en.wikipedia.org"],
+		"max_depth": 2,
+		"max_pages": 50
+	}`)
+	cfg, err := ParseWebCrawlConfig(raw)
+	require.NoError(t, err)
+	require.Contains(t, cfg.AllowedDomains, "en.wikipedia.org")
+	require.Contains(t, cfg.AllowedDomains, "objetos.estaticos-marca.com")
+}

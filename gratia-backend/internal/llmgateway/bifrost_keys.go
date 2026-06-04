@@ -26,6 +26,30 @@ func bifrostKeyName(llm db.GratiaLLM) string {
 	return llm.ID.String()
 }
 
+type providerKeyRow struct {
+	Name  string
+	KeyID string
+	ID    string
+}
+
+func (c *BifrostClient) listProviderKeys(ctx context.Context, provider string) ([]providerKeyRow, error) {
+	resp, err := c.doRequest(ctx, http.MethodGet, "/api/providers/"+provider+"/keys", nil)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, nil
+	}
+	var payload struct {
+		Keys []providerKeyRow `json:"keys"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return nil, err
+	}
+	return payload.Keys, nil
+}
+
 // deleteProviderKey issues a DELETE on /api/providers/{provider}/keys/{keyID}.
 // Best-effort: 404 is fine (already gone), any other failure is logged
 // at the caller level — we don't want a stale-key cleanup to fail the
@@ -57,44 +81,35 @@ func (c *BifrostClient) cleanupOrphanKeyForProvider(ctx context.Context, provide
 // races when several syncs run together — Bifrost may return 500
 // "Failed to get created provider key: not found").
 func (c *BifrostClient) cleanupBifrostKeysBeforeSync(ctx context.Context, llm db.GratiaLLM) {
+	c.cleanupBifrostKeysBeforeSyncCached(ctx, llm, nil)
+}
+
+func (c *BifrostClient) cleanupBifrostKeysBeforeSyncCached(ctx context.Context, llm db.GratiaLLM, keysByProvider map[string][]providerKeyRow) {
 	keyID := llm.ID.String()
 	displayName := strings.TrimSpace(llm.Name)
 	target := BifrostProviderName(llm.Provider)
 	for _, provider := range BifrostProviderCleanupNames(llm.Provider) {
 		if provider == target {
-			c.purgeLegacyProviderKeysForLLM(ctx, provider, keyID, displayName)
+			c.purgeLegacyProviderKeysForLLMCached(ctx, provider, keyID, displayName, keysByProvider)
 			continue
 		}
 		c.deleteProviderKey(ctx, provider, keyID)
-		c.purgeProviderKeysForLLM(ctx, provider, keyID, displayName)
+		c.purgeProviderKeysForLLMCached(ctx, provider, keyID, displayName, keysByProvider)
 	}
 }
 
 // purgeLegacyProviderKeysForLLM deletes only human-label keys (name ==
 // displayName) on the target provider. Canonical rows use name == llmID.
 func (c *BifrostClient) purgeLegacyProviderKeysForLLM(ctx context.Context, provider, llmID, displayName string) {
+	c.purgeLegacyProviderKeysForLLMCached(ctx, provider, llmID, displayName, nil)
+}
+
+func (c *BifrostClient) purgeLegacyProviderKeysForLLMCached(ctx context.Context, provider, llmID, displayName string, keysByProvider map[string][]providerKeyRow) {
 	if displayName == "" || displayName == llmID {
 		return
 	}
-	resp, err := c.doRequest(ctx, http.MethodGet, "/api/providers/"+provider+"/keys", nil)
-	if err != nil {
-		return
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return
-	}
-	var payload struct {
-		Keys []struct {
-			Name  string `json:"name"`
-			KeyID string `json:"key_id"`
-			ID    string `json:"id"`
-		} `json:"keys"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
-		return
-	}
-	for _, k := range payload.Keys {
+	keys := providerKeysFromCache(ctx, c, provider, keysByProvider)
+	for _, k := range keys {
 		if k.Name != displayName {
 			continue
 		}
@@ -120,25 +135,28 @@ func (c *BifrostClient) purgeLegacyProviderKeysForLLM(ctx context.Context, provi
 // id field we wrote — which is exactly the failure mode that produces
 // "a record with this id already exists" on the next PUT.
 func (c *BifrostClient) purgeProviderKeysForLLM(ctx context.Context, provider, llmID, displayName string) {
-	resp, err := c.doRequest(ctx, http.MethodGet, "/api/providers/"+provider+"/keys", nil)
+	c.purgeProviderKeysForLLMCached(ctx, provider, llmID, displayName, nil)
+}
+
+func providerKeysFromCache(ctx context.Context, c *BifrostClient, provider string, keysByProvider map[string][]providerKeyRow) []providerKeyRow {
+	if keysByProvider != nil {
+		if keys, ok := keysByProvider[provider]; ok {
+			return keys
+		}
+	}
+	keys, err := c.listProviderKeys(ctx, provider)
 	if err != nil {
-		return
+		return nil
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return
+	if keysByProvider != nil {
+		keysByProvider[provider] = keys
 	}
-	var payload struct {
-		Keys []struct {
-			Name  string `json:"name"`
-			KeyID string `json:"key_id"`
-			ID    string `json:"id"`
-		} `json:"keys"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
-		return
-	}
-	for _, k := range payload.Keys {
+	return keys
+}
+
+func (c *BifrostClient) purgeProviderKeysForLLMCached(ctx context.Context, provider, llmID, displayName string, keysByProvider map[string][]providerKeyRow) {
+	keys := providerKeysFromCache(ctx, c, provider, keysByProvider)
+	for _, k := range keys {
 		if !keyBelongsToLLM(k.ID, k.Name, llmID, displayName) {
 			continue
 		}

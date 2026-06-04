@@ -53,9 +53,9 @@ test.describe('Page API smoke', () => {
     await expect(page.getByTestId('page-header')).toContainText('Settings');
   });
 
-  test('dlq page', async ({ page }) => {
-    await expectPageApiOk(page, '/admin/dlq', /\/api\/v1\/admin\/dlq/);
-    await expect(page.getByTestId('page-header')).toContainText('Dead Letter Queue');
+  test('jobs page', async ({ page }) => {
+    await expectPageApiOk(page, '/admin/jobs', /\/api\/v1\/admin\/background-jobs/);
+    await expect(page.getByTestId('page-header')).toContainText('Background Jobs');
   });
 
   test('chat page', async ({ page }) => {

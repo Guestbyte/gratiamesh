@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"time"
 
 	"gratia/internal/db"
 	"gratia/internal/knowledgesvc"
@@ -27,9 +28,13 @@ func (w *IngestKnowledgeDocumentWorker) Work(ctx context.Context, job *Job) erro
 	if args.DocumentID == uuid.Nil {
 		return fmt.Errorf("%w: document_id required", ErrPermanent)
 	}
+	start := time.Now()
 	if err := knowledgesvc.IngestDocument(ctx, w.Queries, args.DocumentID); err != nil {
-		log.Printf("[IngestKnowledgeDocument] document_id=%s err=%v", args.DocumentID, err)
+		log.Printf("[IngestKnowledgeDocument] job_id=%d document_id=%s err=%v elapsed=%s",
+			job.ID, args.DocumentID, err, time.Since(start).Round(time.Millisecond))
 		return err
 	}
+	log.Printf("[IngestKnowledgeDocument] job_id=%d document_id=%s ok elapsed=%s",
+		job.ID, args.DocumentID, time.Since(start).Round(time.Millisecond))
 	return nil
 }

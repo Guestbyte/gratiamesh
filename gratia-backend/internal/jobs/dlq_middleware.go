@@ -36,7 +36,7 @@ func (m *DLQMiddleware) Wrap(worker func(ctx context.Context, job *Job) error) f
 				Attempts:   int32(job.Attempts),
 				LastError:  err.Error(),
 				ErrorKind:  pgtype.Text{String: errKind, Valid: errKind != ""},
-				OriginalID: pgtype.Int8{},
+				OriginalID: pgtype.Int8{Int64: job.ID, Valid: true},
 			})
 			if dbErr != nil {
 				log.Printf("[DLQ] failed to record failed job: %v", dbErr)

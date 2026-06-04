@@ -2,12 +2,16 @@ package jobs
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
+	"fmt"
 	"log"
+	"os"
 	"runtime/debug"
+	"sync"
 	"time"
 
 	"gratia/internal/db"
+	"gratia/internal/jobcontrol"
 	"gratia/internal/knowledgesvc"
 	"gratia/internal/llmgateway"
 	"gratia/internal/observability"
@@ -16,32 +20,112 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const (
+	defaultPollInterval      = 500 * time.Millisecond
+	maxPollInterval          = 5 * time.Second
+	defaultMaxConcurrentJobs = 4
+	jobHeartbeatInterval         = 15 * time.Second
+	jobOrphanReclaimSecs         = 120 // running but never heartbeated after claim
+	jobStaleReclaimSecs          = 900 // no heartbeat update (long work or zombie)
+	reconcileBifrostStaleSecs    = 240 // kind-specific: Bifrost bulk sync can run several minutes
+	completedRetentionDays   = 30
+)
+
 // Runner polls gratia.background_jobs and executes workers.
 type Runner struct {
-	Queries *db.Queries
-	Gateway llmgateway.Gateway
-	Stop    chan struct{}
+	Queries  *db.Queries
+	Gateway  llmgateway.Gateway
+	Stop     chan struct{}
+	wakeCh   chan struct{}
+	workerID string
+
+	workerSem chan struct{}
 }
 
 func StartRunner(ctx context.Context, queries *db.Queries, gateway llmgateway.Gateway) *Runner {
-	r := &Runner{
-		Queries: queries,
-		Gateway: gateway,
-		Stop:    make(chan struct{}),
+	host, _ := os.Hostname()
+	if host == "" {
+		host = "gratia"
 	}
+	r := &Runner{
+		Queries:   queries,
+		Gateway:   gateway,
+		Stop:      make(chan struct{}),
+		wakeCh:    make(chan struct{}, 1),
+		workerID:  fmt.Sprintf("%s-%d", host, os.Getpid()),
+		workerSem: make(chan struct{}, defaultMaxConcurrentJobs),
+	}
+	go r.listen(ctx)
 	go r.loop(ctx)
+	_ = observability.RunScheduledTask(ctx, "reconcile_stale_jobs_startup", func(ctx context.Context) error {
+		r.reconcileStaleJobs(ctx)
+		return nil
+	})
 	return r
 }
 
+func (r *Runner) listen(ctx context.Context) {
+	if db.Pool == nil {
+		return
+	}
+	for {
+		if ctx.Err() != nil {
+			return
+		}
+		conn, err := db.Pool.Acquire(ctx)
+		if err != nil {
+			time.Sleep(time.Second)
+			continue
+		}
+		if _, err := conn.Exec(ctx, "LISTEN "+NotifyChannel); err != nil {
+			conn.Release()
+			time.Sleep(time.Second)
+			continue
+		}
+		for {
+			if ctx.Err() != nil {
+				conn.Release()
+				return
+			}
+			n, err := conn.Conn().WaitForNotification(ctx)
+			if err != nil {
+				conn.Release()
+				break
+			}
+			if n != nil {
+				r.signalWake()
+			}
+		}
+	}
+}
+
+func (r *Runner) signalWake() {
+	select {
+	case r.wakeCh <- struct{}{}:
+	default:
+	}
+}
+
 func (r *Runner) loop(ctx context.Context) {
-	ticker := time.NewTicker(2 * time.Second)
 	reconcileTicker := time.NewTicker(1 * time.Minute)
-	defer ticker.Stop()
+	purgeTicker := time.NewTicker(1 * time.Hour)
 	defer reconcileTicker.Stop()
+	defer purgeTicker.Stop()
+
 	_ = observability.RunScheduledTask(ctx, "reconcile_stale_indexes", func(ctx context.Context) error {
 		knowledgesvc.ReconcileAllStaleIndexes(ctx, r.Queries)
 		return nil
 	})
+	_ = observability.RunScheduledTask(ctx, "purge_completed_jobs", func(ctx context.Context) error {
+		_, err := r.Queries.PurgeOldCompletedBackgroundJobs(ctx, completedRetentionDays)
+		return err
+	})
+
+	pollInterval := defaultPollInterval
+	timer := time.NewTimer(pollInterval)
+	defer timer.Stop()
+	emptyPolls := 0
+
 	for {
 		select {
 		case <-ctx.Done():
@@ -49,24 +133,126 @@ func (r *Runner) loop(ctx context.Context) {
 		case <-r.Stop:
 			return
 		case <-reconcileTicker.C:
+			r.reconcileStaleJobs(ctx)
 			_ = observability.RunScheduledTask(ctx, "reconcile_stale_indexes", func(ctx context.Context) error {
 				knowledgesvc.ReconcileAllStaleIndexes(ctx, r.Queries)
 				return nil
 			})
-		case <-ticker.C:
-			r.processOne(ctx)
+		case <-purgeTicker.C:
+			_ = observability.RunScheduledTask(ctx, "purge_completed_jobs", func(ctx context.Context) error {
+				if n, err := r.Queries.PurgeOldCompletedBackgroundJobs(ctx, completedRetentionDays); err == nil && n > 0 {
+					log.Printf("[Jobs] purged %d completed background jobs older than %d days", n, completedRetentionDays)
+				}
+				return nil
+			})
+		case <-r.wakeCh:
+			pollInterval = defaultPollInterval
+			emptyPolls = 0
+			if !timer.Stop() {
+				select {
+				case <-timer.C:
+				default:
+				}
+			}
+			timer.Reset(pollInterval)
+			r.fillDispatch(ctx)
+		case <-timer.C:
+			if r.fillDispatch(ctx) {
+				pollInterval = defaultPollInterval
+				emptyPolls = 0
+			} else {
+				emptyPolls++
+				pollInterval = nextPollInterval(emptyPolls)
+			}
+			timer.Reset(pollInterval)
 		}
 	}
 }
 
-func (r *Runner) processOne(ctx context.Context) {
-	job, err := r.Queries.ClaimNextBackgroundJob(ctx)
-	if err != nil {
-		if err == pgx.ErrNoRows {
-			return
-		}
-		return
+func nextPollInterval(emptyPolls int) time.Duration {
+	switch {
+	case emptyPolls >= 4:
+		return maxPollInterval
+	case emptyPolls >= 2:
+		return 2 * time.Second
+	case emptyPolls >= 1:
+		return time.Second
+	default:
+		return defaultPollInterval
 	}
+}
+
+func (r *Runner) fillDispatch(ctx context.Context) bool {
+	dispatched := false
+	for range defaultMaxConcurrentJobs {
+		if !r.tryDispatch(ctx) {
+			break
+		}
+		dispatched = true
+	}
+	return dispatched
+}
+
+func (r *Runner) reconcileStaleJobs(ctx context.Context) {
+	if n, err := r.Queries.ReclaimStaleRunningBackgroundJobsByKind(ctx, db.ReclaimStaleRunningBackgroundJobsByKindParams{
+		Kind:      KindReconcileBifrost,
+		StaleSecs: int32(reconcileBifrostStaleSecs),
+	}); err == nil && n > 0 {
+		log.Printf("[Jobs] reclaimed %d stale %s jobs", n, KindReconcileBifrost)
+	}
+	if n, err := r.Queries.ReclaimOrphanedRunningBackgroundJobs(ctx, jobOrphanReclaimSecs); err == nil && n > 0 {
+		log.Printf("[Jobs] reclaimed %d orphaned running background jobs (no heartbeat)", n)
+	}
+	if n, err := r.Queries.ReclaimStaleRunningBackgroundJobs(ctx, jobStaleReclaimSecs); err == nil && n > 0 {
+		log.Printf("[Jobs] reclaimed %d stale running background jobs", n)
+	}
+}
+
+func (r *Runner) tryDispatch(ctx context.Context) bool {
+	select {
+	case r.workerSem <- struct{}{}:
+	default:
+		return false
+	}
+
+	job, err := r.Queries.ClaimNextBackgroundJob(ctx, db.ClaimNextBackgroundJobParams{
+		WorkerID:   r.workerID,
+		MaxRunning: int64(defaultMaxConcurrentJobs),
+	})
+	if err != nil {
+		<-r.workerSem
+		if err == pgx.ErrNoRows {
+			return false
+		}
+		return false
+	}
+
+	go r.runJob(ctx, job)
+	return true
+}
+
+func (r *Runner) runJob(parentCtx context.Context, job db.GratiaBackgroundJob) {
+	defer func() { <-r.workerSem }()
+
+	workCtx, cancel := context.WithCancel(parentCtx)
+	defer cancel()
+
+	var hbWG sync.WaitGroup
+	hbWG.Add(1)
+	go func() {
+		defer hbWG.Done()
+		_ = r.Queries.TouchBackgroundJobHeartbeat(workCtx, job.ID)
+		ticker := time.NewTicker(jobHeartbeatInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-workCtx.Done():
+				return
+			case <-ticker.C:
+				_ = r.Queries.TouchBackgroundJobHeartbeat(workCtx, job.ID)
+			}
+		}
+	}()
 
 	j := &Job{
 		ID:          job.ID,
@@ -77,79 +263,84 @@ func (r *Runner) processOne(ctx context.Context) {
 	}
 
 	dlq := &DLQMiddleware{Queries: r.Queries}
-	var worker func(context.Context, *Job) error
-
-	switch job.Kind {
-	case KindIngestKnowledge:
-		worker = (&IngestKnowledgeWorker{Queries: r.Queries}).Work
-	case KindIngestKnowledgeDocument:
-		worker = (&IngestKnowledgeDocumentWorker{Queries: r.Queries}).Work
-	case KindSyncKnowledgeS3:
-		worker = (&SyncKnowledgeS3Worker{Queries: r.Queries}).Work
-	case KindSyncKnowledgeDrive:
-		worker = (&SyncKnowledgeDriveWorker{Queries: r.Queries}).Work
-	case KindSyncKnowledgeGit:
-		worker = (&SyncKnowledgeGitWorker{Queries: r.Queries}).Work
-	case KindSyncKnowledgeWeb:
-		worker = (&SyncKnowledgeWebWorker{Queries: r.Queries}).Work
-	case KindReconcileBifrost:
-		worker = (&ReconcileBifrostWorker{Queries: r.Queries, Gateway: r.Gateway}).Work
-	case KindReindexEmbeddings:
-		worker = (&ReindexEmbeddingsWorker{Queries: r.Queries, Gateway: r.Gateway}).Work
-	default:
-		_ = r.Queries.FailBackgroundJob(ctx, db.FailBackgroundJobParams{
-			ID:        job.ID,
-			LastError: pgtype.Text{String: "unknown job kind: " + job.Kind, Valid: true},
-		})
+	worker := r.workerFor(job.Kind)
+	if worker == nil {
+		cancel()
+		hbWG.Wait()
+		r.finishJob(parentCtx, job.ID, fmt.Errorf("unknown job kind: %s", job.Kind))
 		return
 	}
 
-	err = observability.RunBackgroundJob(ctx, job.Kind, job.ID, func(ctx context.Context) error {
+	workErr := observability.RunBackgroundJob(workCtx, job.Kind, job.ID, func(ctx context.Context) error {
 		return dlq.Wrap(worker)(ctx, j)
 	})
-	if err != nil {
-		_ = r.Queries.FailBackgroundJob(ctx, db.FailBackgroundJobParams{
-			ID:        job.ID,
-			LastError: pgtype.Text{String: err.Error(), Valid: true},
+	cancel()
+	hbWG.Wait()
+	r.finishJob(parentCtx, job.ID, workErr)
+}
+
+func (r *Runner) finishJob(ctx context.Context, jobID int64, workErr error) {
+	lastErr := pgtype.Text{}
+	if workErr != nil {
+		lastErr = pgtype.Text{String: workErr.Error(), Valid: true}
+		rows, err := r.Queries.FailRunningBackgroundJob(ctx, db.FailRunningBackgroundJobParams{
+			ID:        jobID,
+			WorkerID:  pgtype.Text{String: r.workerID, Valid: true},
+			LastError: lastErr,
 		})
+		if err != nil {
+			log.Printf("[Jobs] fail job_id=%d worker=%s: %v", jobID, r.workerID, err)
+			return
+		}
+		if rows == 0 {
+			log.Printf("[Jobs] fail job_id=%d worker=%s: no running row (already reclaimed?)", jobID, r.workerID)
+		}
 		return
 	}
-	_ = r.Queries.CompleteBackgroundJob(ctx, job.ID)
-}
-
-// Enqueue is a helper to insert a background job.
-func Enqueue(ctx context.Context, q *db.Queries, kind string, args interface{}, maxAttempts int32) error {
-	return EnqueueAt(ctx, q, kind, args, maxAttempts, time.Time{})
-}
-
-// EnqueueAt schedules a job at a specific time (zero = now).
-func EnqueueAt(ctx context.Context, q *db.Queries, kind string, args interface{}, maxAttempts int32, at time.Time) error {
-	b, err := json.Marshal(args)
-	if err != nil {
-		return err
-	}
-	if maxAttempts <= 0 {
-		maxAttempts = 3
-	}
-	sched := pgtype.Timestamptz{Valid: false}
-	if !at.IsZero() {
-		sched = pgtype.Timestamptz{Time: at.UTC(), Valid: true}
-	}
-	_, err = q.EnqueueBackgroundJob(ctx, db.EnqueueBackgroundJobParams{
-		Kind:        kind,
-		Args:        b,
-		MaxAttempts: maxAttempts,
-		ScheduledAt: sched,
+	rows, err := r.Queries.CompleteRunningBackgroundJob(ctx, db.CompleteRunningBackgroundJobParams{
+		ID:       jobID,
+		WorkerID: pgtype.Text{String: r.workerID, Valid: true},
 	})
-	return err
+	if err != nil {
+		log.Printf("[Jobs] complete job_id=%d worker=%s: %v", jobID, r.workerID, err)
+		return
+	}
+	if rows == 0 {
+		log.Printf("[Jobs] complete job_id=%d worker=%s: no running row (already reclaimed?)", jobID, r.workerID)
+	}
+}
+
+func (r *Runner) workerFor(kind string) func(context.Context, *Job) error {
+	switch kind {
+	case KindIngestKnowledge:
+		return (&IngestKnowledgeWorker{Queries: r.Queries}).Work
+	case KindIngestKnowledgeDocument:
+		return (&IngestKnowledgeDocumentWorker{Queries: r.Queries}).Work
+	case KindSyncKnowledgeS3:
+		return (&SyncKnowledgeS3Worker{Queries: r.Queries}).Work
+	case KindSyncKnowledgeDrive:
+		return (&SyncKnowledgeDriveWorker{Queries: r.Queries}).Work
+	case KindSyncKnowledgeGit:
+		return (&SyncKnowledgeGitWorker{Queries: r.Queries}).Work
+	case KindSyncKnowledgeWeb:
+		return (&SyncKnowledgeWebWorker{Queries: r.Queries}).Work
+	case KindReconcileBifrost:
+		return (&ReconcileBifrostWorker{Queries: r.Queries, Gateway: r.Gateway}).Work
+	case KindReindexEmbeddings:
+		return (&ReindexEmbeddingsWorker{Queries: r.Queries, Gateway: r.Gateway}).Work
+	case KindAgentRun:
+		return (&AgentRunWorker{Queries: r.Queries, Gateway: r.Gateway}).Work
+	default:
+		return nil
+	}
 }
 
 // ScheduleReconcileEvery starts periodic Bifrost reconcile jobs.
 func ScheduleReconcileEvery(ctx context.Context, q *db.Queries, interval time.Duration) {
 	go func() {
 		defer func() {
-			if r := recover(); r != nil {
-				log.Printf("[ScheduleReconcileEvery] panic recovered: %v\n%s", r, debug.Stack())
+			if rec := recover(); rec != nil {
+				log.Printf("[ScheduleReconcileEvery] panic recovered: %v\n%s", rec, debug.Stack())
 			}
 		}()
 		t := time.NewTicker(interval)
@@ -160,7 +351,18 @@ func ScheduleReconcileEvery(ctx context.Context, q *db.Queries, interval time.Du
 				return
 			case <-t.C:
 				_ = observability.RunScheduledTask(ctx, "reconcile_bifrost", func(ctx context.Context) error {
-					return Enqueue(ctx, q, KindReconcileBifrost, map[string]string{}, 2)
+					if paused, err := jobcontrol.IsKindPaused(ctx, q, KindReconcileBifrost); err != nil {
+						return err
+					} else if paused {
+						return nil
+					}
+					if err := EnqueueReconcileBifrost(ctx, q, 2); err != nil {
+						if errors.Is(err, jobcontrol.ErrKindPaused) {
+							return nil
+						}
+						return err
+					}
+					return nil
 				})
 			}
 		}

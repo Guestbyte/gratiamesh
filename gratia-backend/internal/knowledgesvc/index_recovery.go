@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"gratia/internal/db"
+	"gratia/internal/metrics"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -17,6 +18,17 @@ const (
 	indexRecoveryMinAge = 900 // 15m: force-release index lock with no live work
 )
 
+// ReconcileIngestJobsWithTerminalDocuments completes ingest background jobs
+// left pending/running after the document already reached a terminal state
+// (ready/error). Common when Air reloads mid-job after IngestDocument updated
+// the row but before CompleteBackgroundJob ran.
+func ReconcileIngestJobsWithTerminalDocuments(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID) (int64, error) {
+	if knowledgeID != uuid.Nil {
+		return q.CompleteIngestJobsForReadyDocumentsByKnowledge(ctx, knowledgeID)
+	}
+	return q.CompleteIngestJobsForTerminalDocumentIngestJobs(ctx)
+}
+
 // ReconcileStaleBackgroundJobs requeues or fails jobs stuck in running.
 func ReconcileStaleBackgroundJobs(ctx context.Context, q *db.Queries) (int64, error) {
 	return q.ReclaimStaleRunningBackgroundJobs(ctx, jobStaleSecs)
@@ -24,6 +36,7 @@ func ReconcileStaleBackgroundJobs(ctx context.Context, q *db.Queries) (int64, er
 
 // ReconcileStaleKnowledgeIndex releases index locks with no live pending work.
 func ReconcileStaleKnowledgeIndex(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID) bool {
+	_, _ = ReconcileIngestJobsWithTerminalDocuments(ctx, q, knowledgeID)
 	k, err := q.GetKnowledgeByID(ctx, knowledgeID)
 	if err != nil || !k.IndexStartedAt.Valid {
 		return false
@@ -58,7 +71,11 @@ func ReconcileStaleKnowledgeIndex(ctx context.Context, q *db.Queries, knowledgeI
 // ReconcileAllStaleIndexes runs global stale job + index lock recovery.
 func ReconcileAllStaleIndexes(ctx context.Context, q *db.Queries) {
 	if n, err := ReconcileStaleBackgroundJobs(ctx, q); err == nil && n > 0 {
+		metrics.AddReaperReclaimed(n)
 		log.Printf("[IndexRecovery] reclaimed %d stale running background jobs", n)
+	}
+	if n, err := ReconcileIngestJobsWithTerminalDocuments(ctx, q, uuid.Nil); err == nil && n > 0 {
+		log.Printf("[IndexRecovery] completed %d orphan ingest jobs for terminal documents", n)
 	}
 	rows, err := db.Pool.Query(ctx,
 		`SELECT id FROM gratia.knowledge

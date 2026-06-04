@@ -5,6 +5,9 @@ import (
 	"net/http"
 	"runtime"
 	"time"
+
+	"gratia/internal/db"
+	"gratia/internal/metrics"
 )
 
 var startTime = time.Now()
@@ -37,4 +40,8 @@ func Metrics(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "# HELP gratia_gc_cycles_total Completed GC cycles\n")
 	fmt.Fprintf(w, "# TYPE gratia_gc_cycles_total counter\n")
 	fmt.Fprintf(w, "gratia_gc_cycles_total %d\n", m.NumGC)
+
+	if db.Pool != nil {
+		metrics.WriteBackgroundJobsPrometheus(w, r.Context(), db.New(db.Pool))
+	}
 }

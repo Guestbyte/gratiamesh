@@ -31,7 +31,7 @@ const configLinks = [
   link('llms', '/llms', 'zap', 'common.llms', 'LLM Providers'),
   link('users', '/users', 'users', 'common.users', 'Users'),
   { ...link('settings', '/settings', 'settings', 'common.settings', 'Settings'), newTab: true },
-  link('dlq', '/admin/dlq', 'shieldAlert', 'common.dlq', 'DLQ'),
+  link('jobs', '/admin/jobs', 'listTodo', 'common.jobs', 'Background Jobs'),
 ];
 const systemLinks = [
   { ...link('metrics', '/metrics', 'barChart', 'common.metrics', 'Metrics'), newTab: true },
@@ -100,14 +100,14 @@ const systemLinks = [
             class:list={['gm-sidebar__link', { 'gm-sidebar__link--active': item.active }]}
             aria-current={item.active ? 'page' : undefined}
             data-testid={`nav-${item.id}`}
-            id={item.id === 'dlq' ? 'nav-dlq' : undefined}
+            id={item.id === 'jobs' ? 'nav-jobs' : undefined}
             target={item.newTab ? '_blank' : undefined}
             rel={item.newTab ? 'noopener noreferrer' : undefined}
           >
             <Icon name={item.icon} size={18} />
             <span data-i18n={item.labelKey}>{item.label}</span>
-            {item.id === 'dlq' && (
-              <span class="gm-sidebar__badge" id="dlq-badge" style="display:none" data-testid="dlq-badge">0</span>
+            {item.id === 'jobs' && (
+              <span class="gm-sidebar__badge" id="jobs-badge" style="display:none" data-testid="jobs-badge">0</span>
             )}
           </a>
         ))}

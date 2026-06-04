@@ -22,11 +22,11 @@ type KnowledgeStatusInput struct {
 
 // ComputeKnowledgeDisplayStatus returns ready | degraded | scheduled | processing | error | pending.
 func ComputeKnowledgeDisplayStatus(in KnowledgeStatusInput) string {
-	if strings.EqualFold(strings.TrimSpace(in.StoredStatus), "degraded") {
-		return "degraded"
-	}
 	if in.IndexActive || in.PendingIngestJobs > 0 || in.ProcessingDocs > 0 || in.PendingDocs > 0 {
 		return "processing"
+	}
+	if strings.EqualFold(strings.TrimSpace(in.StoredStatus), "degraded") {
+		return "degraded"
 	}
 	if in.Total > 0 && in.ErrorCount > 0 && in.Ready == 0 {
 		return "error"

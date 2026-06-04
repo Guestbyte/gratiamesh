@@ -8,10 +8,29 @@ import (
 	"go.opentelemetry.io/otel/codes"
 )
 
+// BackgroundJobTraceName returns the Langfuse trace title for a job kind.
+func BackgroundJobTraceName(kind string) string {
+	switch kind {
+	case "ReconcileBifrostJob":
+		return "bifrost.reconcile"
+	case "SyncKnowledgeWebJob":
+		return "knowledge.web_sync"
+	case "SyncKnowledgeS3Job":
+		return "knowledge.s3_sync"
+	case "IngestKnowledgeDocumentJob":
+		return "knowledge.ingest_document"
+	case "AgentRunJob":
+		return "agent.run"
+	default:
+		return "background_job." + kind
+	}
+}
+
 // RunBackgroundJob wraps a dequeued background job worker with a Langfuse span.
 func RunBackgroundJob(ctx context.Context, kind string, jobID int64, fn func(context.Context) error) error {
+	traceName := BackgroundJobTraceName(kind)
 	ctx, span := StartSpan(ctx, "background_job",
-		attribute.String("langfuse.trace.name", "background_job"),
+		attribute.String("langfuse.trace.name", traceName),
 		attribute.String("langfuse.observation.type", "span"),
 		attribute.String("job.kind", kind),
 		attribute.Int64("job.id", jobID),

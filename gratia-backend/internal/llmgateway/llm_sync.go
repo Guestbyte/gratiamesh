@@ -188,21 +188,6 @@ func recordSyncFailure(ctx context.Context, q *db.Queries, id [16]byte, err erro
 	})
 }
 
-// SyncAllLLMs reconciles every row in gratia.llms to Bifrost. Stops at
-// the first failure: a partial reconcile is more confusing than a clear
-// "fix this one and retry".
-func (c *BifrostClient) SyncAllLLMs(ctx context.Context, q *db.Queries) error {
-	llms, err := q.ListLLMs(ctx)
-	if err != nil {
-		return err
-	}
-	for _, llm := range llms {
-		if err := c.SyncLLM(ctx, q, llm); err != nil {
-			return fmt.Errorf("sync llm %s: %w", llm.Name, err)
-		}
-	}
-	return nil
-}
 
 // DeleteLLMFromBifrost removes the LLM's key from every relevant
 // provider alias. The provider itself stays (it may host other LLMs);

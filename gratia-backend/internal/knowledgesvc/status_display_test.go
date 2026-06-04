@@ -40,9 +40,16 @@ func TestComputeKnowledgeDisplayStatus(t *testing.T) {
 			want: "ready",
 		},
 		{
-			name: "degraded stored",
+			name: "degraded stored idle",
 			in:   KnowledgeStatusInput{StoredStatus: "degraded", Total: 2, Ready: 2, SourceType: "drive"},
 			want: "degraded",
+		},
+		{
+			name: "processing over stored degraded during sync",
+			in: KnowledgeStatusInput{
+				StoredStatus: "degraded", Total: 40, Ready: 40, IndexActive: true, SourceType: "web",
+			},
+			want: "processing",
 		},
 		{
 			name: "error all failed",

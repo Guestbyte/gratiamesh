@@ -327,27 +327,28 @@ func LoadDocumentBytesFromDrive(
 }
 
 func enqueueFinalizeSyncJob(ctx context.Context, q *db.Queries, k db.GratiaKnowledge) error {
+	const phase = "finalize"
 	if k.SourceType == "drive" {
-		return enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeDrive, SyncDriveJobArgs{
+		return enqueueBackgroundJobIfNoPendingPhase(ctx, q, jobKindSyncKnowledgeDrive, k.ID, phase, SyncDriveJobArgs{
 			KnowledgeID: k.ID,
-			Phase:       "finalize",
+			Phase:       phase,
 		}, 3, time.Now().Add(30*time.Second))
 	}
 	if k.SourceType == "git" {
-		return enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeGit, SyncGitJobArgs{
+		return enqueueBackgroundJobIfNoPendingPhase(ctx, q, jobKindSyncKnowledgeGit, k.ID, phase, SyncGitJobArgs{
 			KnowledgeID: k.ID,
-			Phase:       "finalize",
+			Phase:       phase,
 		}, 3, time.Now().Add(30*time.Second))
 	}
 	if k.SourceType == "web" {
-		return enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeWeb, SyncWebJobArgs{
+		return enqueueBackgroundJobIfNoPendingPhase(ctx, q, jobKindSyncKnowledgeWeb, k.ID, phase, SyncWebJobArgs{
 			KnowledgeID: k.ID,
-			Phase:       "finalize",
+			Phase:       phase,
 		}, 3, time.Now().Add(30*time.Second))
 	}
-	return enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeS3, SyncS3JobArgs{
+	return enqueueBackgroundJobIfNoPendingPhase(ctx, q, jobKindSyncKnowledgeS3, k.ID, phase, SyncS3JobArgs{
 		KnowledgeID: k.ID,
-		Phase:       "finalize",
+		Phase:       phase,
 	}, 3, time.Now().Add(30*time.Second))
 }
 

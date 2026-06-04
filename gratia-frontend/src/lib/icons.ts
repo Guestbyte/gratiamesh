@@ -36,6 +36,10 @@ export const iconPaths: Record<string, { d: string; fill?: boolean }> = {
     d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM12 8v4M12 16h.01',
     fill: false,
   },
+  listTodo: {
+    d: 'M13 5h8M13 9h5M13 15h8M13 19h5M3 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5zM3 13a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6z',
+    fill: false,
+  },
   barChart: {
     d: 'M3 3v18h18M7 16V9M12 16V5M17 16v-3',
     fill: false,

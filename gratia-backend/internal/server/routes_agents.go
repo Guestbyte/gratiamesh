@@ -29,7 +29,7 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 
 	s.registerRoute(http.MethodPost, "/api/v1/agents/{id}/run", deps.withAuth(http.HandlerFunc(handlers.RunAgent)), &docs.Route{
 		Summary:     "Ejecutar agente",
-		Description: "Ejecuta un turno del agente con memoria, tools y posible delegaci?n a sub-agentes.",
+		Description: "Ejecuta un turno del agente con memoria, tools y posible delegaci?n a sub-agentes. Con async=true devuelve 202 y run_id.",
 		OperationID: "runAgent",
 		Tags:        []string{"Agents"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
@@ -37,6 +37,21 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 		RequestBody: &docs.RequestBody{Description: "Mensaje del usuario y sesi?n", Required: true, Value: docs.GenericObject()},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Respuesta del agente", Value: docs.GenericObject()},
+			http.StatusAccepted:     {Description: "Ejecuci?n async encolada", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/agent-runs/{id}", deps.withAuth(http.HandlerFunc(handlers.GetAgentRun)), &docs.Route{
+		Summary:     "Estado de ejecuci?n async",
+		Description: "Consulta el estado de un agent run encolado (pending/running/completed/failed).",
+		OperationID: "getAgentRun",
+		Tags:        []string{"Agents"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{docs.PathParam("id", "Identificador del agent run")},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Estado del run", Value: docs.GenericObject()},
+			http.StatusNotFound:     {Description: "Run inexistente", Value: docs.ErrorSchema()},
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})

@@ -74,7 +74,7 @@ func (s *Server) setupMiddleware() {
 		"/docs",
 		"/openapi.json",
 		"/api/v1/dashboard",
-		"/api/v1/admin/dlq",
+		"/api/v1/admin/background-jobs",
 	))
 
 	s.router.Use(middleware.Recoverer)

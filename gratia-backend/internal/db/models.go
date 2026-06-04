@@ -111,6 +111,16 @@ type GratiaBackgroundJob struct {
 	StartedAt   pgtype.Timestamptz `db:"started_at" json:"startedAt"`
 	CompletedAt pgtype.Timestamptz `db:"completed_at" json:"completedAt"`
 	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	Priority    int16              `db:"priority" json:"priority"`
+	WorkerID    pgtype.Text        `db:"worker_id" json:"workerId"`
+	HeartbeatAt pgtype.Timestamptz `db:"heartbeat_at" json:"heartbeatAt"`
+}
+
+type GratiaBackgroundJobKindPolicy struct {
+	Kind        string             `db:"kind" json:"kind"`
+	Paused      bool               `db:"paused" json:"paused"`
+	Description string             `db:"description" json:"description"`
+	UpdatedAt   pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 }
 
 type GratiaBifrostSyncState struct {

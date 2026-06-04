@@ -69,6 +69,19 @@ func ReindexKnowledge(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID)
 // reindexKnowledgeUnlocked rebuilds every chunk + embedding for a collection.
 func reindexKnowledgeUnlocked(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID) (ReindexResult, error) {
 	var res ReindexResult
+	err := withKnowledgeReindexLock(ctx, knowledgeID, func() error {
+		var innerErr error
+		res, innerErr = reindexKnowledgeUnlockedLocked(ctx, q, knowledgeID)
+		return innerErr
+	})
+	if err != nil {
+		return res, err
+	}
+	return res, nil
+}
+
+func reindexKnowledgeUnlockedLocked(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID) (ReindexResult, error) {
+	var res ReindexResult
 
 	if err := q.DeleteChunksByKnowledgeID(ctx, knowledgeID); err != nil {
 		return res, err
@@ -82,12 +95,13 @@ func reindexKnowledgeUnlocked(ctx context.Context, q *db.Queries, knowledgeID uu
 		return res, err
 	}
 
+	var nextOrd int32
 	for _, doc := range docs {
 		text := strings.ToValidUTF8(strings.TrimSpace(pgText(doc.ExtractedText)), "")
 		if text == "" {
 			continue
 		}
-		n, err := appendDocumentChunks(ctx, q, knowledgeID, doc.ID, text)
+		n, err := appendDocumentChunksFromOrd(ctx, q, knowledgeID, text, &nextOrd)
 		if err != nil {
 			return res, err
 		}
@@ -112,25 +126,26 @@ func reindexKnowledgeUnlocked(ctx context.Context, q *db.Queries, knowledgeID uu
 	return res, nil
 }
 
-// appendDocumentChunks slices a single document's text and appends the
-// chunks at the end of the collection's existing ord range. docID is
-// only used for log correlation; the chunk row itself only references
-// the parent knowledge_id (per schema constraint).
+// appendDocumentChunks slices text and appends chunks at the end of the collection ord range.
 func appendDocumentChunks(ctx context.Context, q *db.Queries, knowledgeID, docID uuid.UUID, text string) (int, error) {
-	parts := extraction.Chunk(text, chunkSize, chunkOverlap)
-	if len(parts) == 0 {
-		return 0, nil
-	}
 	existing, err := q.ListChunksByKnowledgeID(ctx, knowledgeID)
 	if err != nil {
 		return 0, err
 	}
 	startOrd := int32(len(existing))
+	return appendDocumentChunksFromOrd(ctx, q, knowledgeID, text, &startOrd)
+}
+
+func appendDocumentChunksFromOrd(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, text string, nextOrd *int32) (int, error) {
+	parts := extraction.Chunk(text, chunkSize, chunkOverlap)
+	if len(parts) == 0 {
+		return 0, nil
+	}
 	for i, part := range parts {
 		part = strings.ToValidUTF8(part, "")
 		_, err := q.CreateChunk(ctx, db.CreateChunkParams{
 			KnowledgeID: knowledgeID,
-			Ord:         startOrd + int32(i),
+			Ord:         *nextOrd + int32(i),
 			Content:     part,
 			CharCount:   int32(len(part)),
 		})
@@ -138,8 +153,9 @@ func appendDocumentChunks(ctx context.Context, q *db.Queries, knowledgeID, docID
 			return 0, err
 		}
 	}
-	_ = docID
-	return len(parts), nil
+	n := len(parts)
+	*nextOrd += int32(n)
+	return n, nil
 }
 
 // embedKnowledge resolves the collection's embedding spec from the

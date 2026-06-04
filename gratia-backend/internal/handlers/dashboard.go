@@ -51,7 +51,7 @@ func DashboardStats(w http.ResponseWriter, r *http.Request) {
 	if c, err := queries.CountChatMessages(ctx); err == nil {
 		stats.Messages = c
 	}
-	if c, err := queries.CountFailedJobs(ctx, ""); err == nil {
+	if c, err := queries.CountBackgroundJobsByStatus(ctx, "failed"); err == nil {
 		stats.FailedJobs = c
 	}
 

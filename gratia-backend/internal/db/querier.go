@@ -13,20 +13,32 @@ import (
 
 type Querier interface {
 	AddAgentTool(ctx context.Context, arg AddAgentToolParams) error
+	BackgroundJobsCountByKind(ctx context.Context) ([]BackgroundJobsCountByKindRow, error)
+	BackgroundJobsSummary(ctx context.Context) ([]BackgroundJobsSummaryRow, error)
+	BulkCancelBackgroundJobs(ctx context.Context, ids []int64) (int64, error)
+	BulkDeleteBackgroundJobs(ctx context.Context, ids []int64) (int64, error)
+	BulkRequeueBackgroundJobs(ctx context.Context, ids []int64) (int64, error)
+	CancelBackgroundJob(ctx context.Context, id int64) (int64, error)
+	CancelBackgroundJobsAdminByFilter(ctx context.Context, arg CancelBackgroundJobsAdminByFilterParams) (int64, error)
+	CancelExtraPendingSyncJobsForKnowledge(ctx context.Context, arg CancelExtraPendingSyncJobsForKnowledgeParams) (int64, error)
 	CancelPendingIngestJobsForDocument(ctx context.Context, docID uuid.UUID) error
-	ClaimNextBackgroundJob(ctx context.Context) (GratiaBackgroundJob, error)
+	ClaimNextBackgroundJob(ctx context.Context, arg ClaimNextBackgroundJobParams) (GratiaBackgroundJob, error)
 	ClearAgentAvatarStorageKey(ctx context.Context, id uuid.UUID) (GratiaAgent, error)
 	ClearAgentTools(ctx context.Context, agentID uuid.UUID) error
 	ClearBrandingAvatar(ctx context.Context) (GratiaAppSetting, error)
 	ClearBrandingAvatarObject(ctx context.Context) (GratiaAppSetting, error)
 	ClearKnowledgeLastError(ctx context.Context, id uuid.UUID) error
 	CompleteBackgroundJob(ctx context.Context, id int64) error
+	CompleteIngestJobsForReadyDocumentsByKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
+	CompleteIngestJobsForTerminalDocumentIngestJobs(ctx context.Context) (int64, error)
+	CompleteRunningBackgroundJob(ctx context.Context, arg CompleteRunningBackgroundJobParams) (int64, error)
 	CountAPIKeys(ctx context.Context) (int64, error)
 	CountAPIKeysByUser(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountAgents(ctx context.Context) (int64, error)
 	CountAgentsByKnowledgeID(ctx context.Context, dollar_1 uuid.UUID) (int64, error)
 	CountAgentsByType(ctx context.Context) ([]CountAgentsByTypeRow, error)
 	CountAgentsUsingLLM(ctx context.Context, llmID uuid.NullUUID) (int64, error)
+	CountBackgroundJobsAdmin(ctx context.Context, arg CountBackgroundJobsAdminParams) (int64, error)
 	CountBackgroundJobsByStatus(ctx context.Context, status string) (int64, error)
 	CountChatMessages(ctx context.Context) (int64, error)
 	CountChatMessagesBySession(ctx context.Context, sessionID uuid.UUID) (int64, error)
@@ -52,6 +64,7 @@ type Querier interface {
 	CountPendingBackgroundJobsByKind(ctx context.Context, kind string) (int64, error)
 	CountPendingIngestJobsForKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
 	CountPendingSyncJobsForKnowledge(ctx context.Context, kid uuid.UUID) (int64, error)
+	CountPendingSyncJobsForKnowledgeKindPhase(ctx context.Context, arg CountPendingSyncJobsForKnowledgeKindPhaseParams) (int64, error)
 	CountRunningIngestJobsForKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
 	CountRunningSyncJobsForKnowledge(ctx context.Context, kid uuid.UUID) (int64, error)
 	CountTools(ctx context.Context) (int64, error)
@@ -78,6 +91,8 @@ type Querier interface {
 	CreateUser(ctx context.Context, arg CreateUserParams) (GratiaUser, error)
 	DeleteAgent(ctx context.Context, id uuid.UUID) error
 	DeleteAgentRun(ctx context.Context, id uuid.UUID) error
+	DeleteBackgroundJobAdmin(ctx context.Context, id int64) (int64, error)
+	DeleteBackgroundJobsAdminByFilter(ctx context.Context, arg DeleteBackgroundJobsAdminByFilterParams) (int64, error)
 	DeleteChatSession(ctx context.Context, id uuid.UUID) error
 	DeleteChunksByKnowledgeID(ctx context.Context, knowledgeID uuid.UUID) error
 	DeleteDataRetriever(ctx context.Context, id uuid.UUID) error
@@ -94,6 +109,8 @@ type Querier interface {
 	DisableAPIKeysByUser(ctx context.Context, userID uuid.UUID) error
 	EnqueueBackgroundJob(ctx context.Context, arg EnqueueBackgroundJobParams) (GratiaBackgroundJob, error)
 	FailBackgroundJob(ctx context.Context, arg FailBackgroundJobParams) error
+	FailExtraPendingBackgroundJobsByKind(ctx context.Context, kind string) (int64, error)
+	FailRunningBackgroundJob(ctx context.Context, arg FailRunningBackgroundJobParams) (int64, error)
 	FailRunningIndexRunsForKnowledge(ctx context.Context, arg FailRunningIndexRunsForKnowledgeParams) (int64, error)
 	FinishKnowledgeIndexRun(ctx context.Context, arg FinishKnowledgeIndexRunParams) (GratiaKnowledgeIndexRun, error)
 	ForceReleaseKnowledgeIndexLock(ctx context.Context, id uuid.UUID) error
@@ -102,6 +119,8 @@ type Querier interface {
 	GetAgentByIndicator(ctx context.Context, indicator string) (GratiaAgent, error)
 	GetAgentRunByID(ctx context.Context, id uuid.UUID) (GratiaAgentRun, error)
 	GetAppSettings(ctx context.Context) (GratiaAppSetting, error)
+	GetBackgroundJobByID(ctx context.Context, id int64) (GratiaBackgroundJob, error)
+	GetBackgroundJobKindPolicy(ctx context.Context, kind string) (GratiaBackgroundJobKindPolicy, error)
 	GetBifrostSyncState(ctx context.Context, arg GetBifrostSyncStateParams) (GratiaBifrostSyncState, error)
 	GetChatAttachmentByID(ctx context.Context, id uuid.UUID) (GratiaChatAttachment, error)
 	GetChatAttachmentForSession(ctx context.Context, arg GetChatAttachmentForSessionParams) (GratiaChatAttachment, error)
@@ -130,9 +149,12 @@ type Querier interface {
 	InsertFailedJob(ctx context.Context, arg InsertFailedJobParams) (GratiaFailedJob, error)
 	InsertKnowledgeIndexRun(ctx context.Context, arg InsertKnowledgeIndexRunParams) (GratiaKnowledgeIndexRun, error)
 	InsertUsageLog(ctx context.Context, arg InsertUsageLogParams) (GratiaUsageLog, error)
+	IsBackgroundJobKindPaused(ctx context.Context, kind string) (bool, error)
 	LinkChatAttachmentToMessage(ctx context.Context, arg LinkChatAttachmentToMessageParams) error
 	ListAgents(ctx context.Context, arg ListAgentsParams) ([]GratiaAgent, error)
 	ListAgentsForLLM(ctx context.Context, llmID uuid.NullUUID) ([]ListAgentsForLLMRow, error)
+	ListBackgroundJobKindPolicies(ctx context.Context) ([]GratiaBackgroundJobKindPolicy, error)
+	ListBackgroundJobsAdmin(ctx context.Context, arg ListBackgroundJobsAdminParams) ([]GratiaBackgroundJob, error)
 	ListBifrostSyncStates(ctx context.Context) ([]GratiaBifrostSyncState, error)
 	ListChatAttachmentsByMessage(ctx context.Context, messageID uuid.NullUUID) ([]GratiaChatAttachment, error)
 	ListChatAttachmentsBySession(ctx context.Context, sessionID uuid.UUID) ([]GratiaChatAttachment, error)
@@ -167,9 +189,15 @@ type Querier interface {
 	ListUsageLogByUser(ctx context.Context, arg ListUsageLogByUserParams) ([]ListUsageLogByUserRow, error)
 	ListUsers(ctx context.Context, arg ListUsersParams) ([]GratiaUser, error)
 	ListUsersWithoutAPIKeys(ctx context.Context) ([]GratiaUser, error)
+	MarkAgentRunRunning(ctx context.Context, id uuid.UUID) error
 	MarkFailedJobRetried(ctx context.Context, arg MarkFailedJobRetriedParams) error
+	PurgeOldCompletedBackgroundJobs(ctx context.Context, retentionDays int32) (int64, error)
+	// Jobs claimed but never heartbeated again (worker died or claim pile-up).
+	ReclaimOrphanedRunningBackgroundJobs(ctx context.Context, orphanSecs int32) (int64, error)
 	ReclaimStaleRunningBackgroundJobs(ctx context.Context, staleSecs int32) (int64, error)
+	ReclaimStaleRunningBackgroundJobsByKind(ctx context.Context, arg ReclaimStaleRunningBackgroundJobsByKindParams) (int64, error)
 	ReleaseKnowledgeIndexLock(ctx context.Context, arg ReleaseKnowledgeIndexLockParams) error
+	RequeueBackgroundJob(ctx context.Context, id int64) (int64, error)
 	ResetKnowledgeDocumentForIngest(ctx context.Context, arg ResetKnowledgeDocumentForIngestParams) error
 	SetAgentAvatarStorageKey(ctx context.Context, arg SetAgentAvatarStorageKeyParams) (GratiaAgent, error)
 	SetBrandingAvatar(ctx context.Context, arg SetBrandingAvatarParams) (GratiaAppSetting, error)
@@ -178,6 +206,7 @@ type Querier interface {
 	SumUsageTokensChatSince(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error)
 	TopLLMsByUsageSince(ctx context.Context, arg TopLLMsByUsageSinceParams) ([]TopLLMsByUsageSinceRow, error)
 	TopUsersByUsageSince(ctx context.Context, arg TopUsersByUsageSinceParams) ([]TopUsersByUsageSinceRow, error)
+	TouchBackgroundJobHeartbeat(ctx context.Context, id int64) error
 	TryAcquireKnowledgeIndexLock(ctx context.Context, arg TryAcquireKnowledgeIndexLockParams) (GratiaKnowledge, error)
 	UpdateAgent(ctx context.Context, arg UpdateAgentParams) (GratiaAgent, error)
 	UpdateAgentRunStatus(ctx context.Context, arg UpdateAgentRunStatusParams) (GratiaAgentRun, error)
@@ -209,6 +238,7 @@ type Querier interface {
 	UpdateTool(ctx context.Context, arg UpdateToolParams) (GratiaTool, error)
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (GratiaUser, error)
 	UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error
+	UpsertBackgroundJobKindPolicy(ctx context.Context, arg UpsertBackgroundJobKindPolicyParams) (GratiaBackgroundJobKindPolicy, error)
 	UsageStatsByLLM(ctx context.Context, llmID uuid.NullUUID) (UsageStatsByLLMRow, error)
 	UsageStatsByUser(ctx context.Context, userID uuid.UUID) (UsageStatsByUserRow, error)
 	UsageStatsChatAllGlobal(ctx context.Context) (UsageStatsChatAllGlobalRow, error)
