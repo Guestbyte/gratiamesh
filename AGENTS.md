@@ -13,7 +13,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 **Principios:**
 - Un único binario Go (~25 MB target).
 - Sin Redis, sin WebSocket (SSE nativo), sin microservicios para el core.
-- PostgreSQL **único** datastore (datos + vectores + cola River + DLQ + ConfigStore de Bifrost).
+- PostgreSQL **único** datastore (datos + vectores + cola background_jobs + DLQ + ConfigStore de Bifrost).
 - Frontend Astro estático embebido vía `go:embed` en `internal/static/web/dist`.
 
 ---
@@ -29,7 +29,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Vector search | `pgvector` + `pg_trgm` + RRF | fusión en una sola CTE PostgreSQL |
 | Migraciones | `pressly/goose` v3 | embebidas en binario; corren al arrancar |
 | Auth | Argon2id (PHC) + JWT en cookie `SameSite=Strict` | usuario root/root seed en migración 00001 |
-| Queue + cron | `riverqueue/river` | transaccional con DB, DLQ admin |
+| Queue + cron | PostgreSQL `background_jobs` + `internal/jobs` | SKIP LOCKED, DLQ, reaper |
 | Extracción | Apache Tika (`apache/tika:latest-full`) | REST, OCR incluido |
 | Object storage | SeaweedFS (`chrislusf/seaweedfs:3.80`) | S3-compatible, knowledge + branding + adjuntos |
 | Frontend | Astro 5 + Tailwind v4 | vanilla JS (`<script is:inline>`), sin React en cliente |
@@ -53,7 +53,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 │   ├── queries/                       # *.sql sqlc — sin operadores vectoriales
 │   └── internal/
 │       ├── agents/ (+memory/)         # eino graphs · memory = único cruce a DB
-│       ├── agentrun/ · jobs/          # runtime de agentes · River workers + DLQ
+│       ├── agentrun/ · jobs/          # runtime de agentes · background_jobs runner + DLQ
 │       ├── auth/ · middleware/        # Argon2id+JWT · logger, rate limit, compresión
 │       ├── handlers/ · server/        # Chi handlers · router + SPA fallback + banner
 │       ├── db/                        # GENERADO por sqlc — no editar
@@ -305,7 +305,7 @@ Ver `STATUS.md` y `ARCHITECTURE.md` para el desglose detallado. Implementado a f
 | Foundation | Scaffolding, Postgres custom, Bifrost+PG, Auth, DB layer | ✅ |
 | Core | LLM mgmt, Bifrost integration, Agents CRUD, Knowledge (Tika+chunking), Datasources, Dashboard | ✅ |
 | RAG | Embeddings + HNSW + Hybrid retriever RRF | ⏳ parcial |
-| Async/Stream | SSE chat, River workers + DLQ, Rate limit, Compresión, OTel | ✅ excepto OTel completo y River stub |
+| Async/Stream | SSE chat, background_jobs runner + DLQ, Rate limit, Compresión, OTel | ✅ excepto OTel completo y River stub |
 | Gobierno (fase 6) | Import/export, auditoría avanzada, API keys programáticas | ❌ pendiente |
 
 ---
