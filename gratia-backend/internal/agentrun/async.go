@@ -1,0 +1,181 @@
+package agentrun
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"gratia/internal/agents"
+	"gratia/internal/agents/memory"
+	"gratia/internal/chatmedia"
+	"gratia/internal/db"
+	"gratia/internal/jobqueue"
+	"gratia/internal/llmgateway"
+
+	"github.com/cloudwego/eino/schema"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+const asyncRunMaxAttempts int32 = 3
+
+// AsyncRunInput is persisted on gratia.agent_runs.input.
+type AsyncRunInput struct {
+	SessionID     uuid.UUID `json:"session_id"`
+	Message       string    `json:"message"`
+	AttachmentIDs []string  `json:"attachment_ids,omitempty"`
+}
+
+// AsyncRunOutput is stored on gratia.agent_runs.output when completed.
+type AsyncRunOutput struct {
+	AgentIndicator  string            `json:"agent_indicator"`
+	Response        string            `json:"response"`
+	CalledAgent     string            `json:"called_agent,omitempty"`
+	CalledAgentName string            `json:"called_agent_name,omitempty"`
+	ToolCalls       []schema.ToolCall `json:"tool_calls,omitempty"`
+}
+
+// ScheduleAsyncRun creates a pending agent_runs row and enqueues AgentRunJob.
+func ScheduleAsyncRun(
+	ctx context.Context,
+	q *db.Queries,
+	agentID, userID, sessionID uuid.UUID,
+	message string,
+	attachmentIDs []string,
+) (uuid.UUID, error) {
+	in := AsyncRunInput{
+		SessionID:     sessionID,
+		Message:       message,
+		AttachmentIDs: attachmentIDs,
+	}
+	inJSON, err := json.Marshal(in)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("marshal run input: %w", err)
+	}
+
+	run, err := q.CreateAgentRun(ctx, db.CreateAgentRunParams{
+		AgentID: agentID,
+		UserID:  userID,
+		Status:  "pending",
+		Input:   inJSON,
+	})
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("create agent run: %w", err)
+	}
+
+	if err := jobqueue.EnqueueAtPriority(ctx, q, jobqueue.KindAgentRun, map[string]uuid.UUID{
+		"run_id": run.ID,
+	}, asyncRunMaxAttempts, time.Time{}, 5); err != nil {
+		return uuid.Nil, fmt.Errorf("enqueue agent run job: %w", err)
+	}
+	return run.ID, nil
+}
+
+// ExecuteStoredRun loads a pending/running run and executes the agent graph.
+func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error {
+	run, err := q.GetAgentRunByID(ctx, runID)
+	if err != nil {
+		return fmt.Errorf("get agent run: %w", err)
+	}
+	switch run.Status {
+	case "completed", "failed", "cancelled":
+		return nil
+	case "pending":
+		if err := q.MarkAgentRunRunning(ctx, runID); err != nil {
+			return fmt.Errorf("mark running: %w", err)
+		}
+	case "running":
+		// allow reclaim retry
+	default:
+		return fmt.Errorf("%w: unexpected run status %q", ErrPermanentRun, run.Status)
+	}
+
+	var in AsyncRunInput
+	if err := json.Unmarshal(run.Input, &in); err != nil {
+		return markRunFailed(ctx, q, runID, fmt.Errorf("%w: unmarshal input: %w", ErrPermanentRun, err))
+	}
+
+	agent, err := q.GetAgentByID(ctx, run.AgentID)
+	if err != nil {
+		return fmt.Errorf("get agent: %w", err)
+	}
+	if !agent.Enabled {
+		return markRunFailed(ctx, q, runID, fmt.Errorf("%w: agent disabled", ErrPermanentRun))
+	}
+	if agents.NormalizeAgentType(agent.AgentType) == agents.TypeExternal {
+		return markRunFailed(ctx, q, runID, ErrExternalAgent)
+	}
+
+	store := memory.NewPostgresMessageStore(q)
+	if strings.TrimSpace(in.Message) != "" {
+		_ = store.Append(ctx, in.SessionID, &schema.Message{
+			Role:    schema.User,
+			Content: in.Message,
+		})
+	}
+	if ids := chatmedia.ParseAttachmentIDs(in.AttachmentIDs); len(ids) > 0 {
+		if mid := chatmedia.LastMessageIDForSession(ctx, q, in.SessionID, "user"); mid != uuid.Nil {
+			chatmedia.LinkAttachmentsToMessage(ctx, q, in.SessionID, mid, ids)
+		}
+	}
+
+	ctx, usageAcc := llmgateway.WithUsageAccumulator(ctx)
+	result, err := Run(ctx, q, agent, Options{
+		SessionID: in.SessionID,
+		Store:     store,
+	})
+	if err != nil {
+		if errors.Is(err, ErrExternalAgent) {
+			return markRunFailed(ctx, q, runID, err)
+		}
+		return fmt.Errorf("agent run: %w", err)
+	}
+
+	if result.Message != nil {
+		_ = store.Append(ctx, in.SessionID, result.Message)
+	}
+
+	out := AsyncRunOutput{
+		AgentIndicator:  result.AgentIndicator,
+		CalledAgent:     result.CalledAgent,
+		CalledAgentName: result.CalledAgentName,
+		ToolCalls:       result.ToolCalls,
+	}
+	if result.Message != nil {
+		out.Response = result.Message.Content
+	}
+	outJSON, err := json.Marshal(out)
+	if err != nil {
+		return markRunFailed(ctx, q, runID, fmt.Errorf("%w: marshal output: %w", ErrPermanentRun, err))
+	}
+
+	_, err = q.UpdateAgentRunStatus(ctx, db.UpdateAgentRunStatusParams{
+		ID:          runID,
+		Status:      "completed",
+		Output:      outJSON,
+		TokensIn:    pgtype.Int4{Int32: usageAcc.PromptTokens, Valid: true},
+		TokensOut:   pgtype.Int4{Int32: usageAcc.CompletionTokens, Valid: true},
+		CompletedAt: pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true},
+	})
+	if err != nil {
+		return fmt.Errorf("update run completed: %w", err)
+	}
+	return nil
+}
+
+func markRunFailed(ctx context.Context, q *db.Queries, runID uuid.UUID, err error) error {
+	msg := err.Error()
+	_, _ = q.UpdateAgentRunStatus(ctx, db.UpdateAgentRunStatusParams{
+		ID:          runID,
+		Status:      "failed",
+		Error:       pgtype.Text{String: msg, Valid: true},
+		CompletedAt: pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true},
+	})
+	if errors.Is(err, ErrPermanentRun) || errors.Is(err, ErrExternalAgent) {
+		return fmt.Errorf("%w: %s", ErrPermanentRun, msg)
+	}
+	return err
+}

@@ -45,7 +45,8 @@ func TestWebDocumentUnchanged(t *testing.T) {
 func TestWebDocumentUnchanged_hashCompare(t *testing.T) {
 	body := []byte("content")
 	h := sha256.Sum256(body)
-	if !bytes.Equal(h[:], sha256.Sum256(body)[:]) {
+	h2 := sha256.Sum256(body)
+	if !bytes.Equal(h[:], h2[:]) {
 		t.Fatal("hash sanity")
 	}
 }

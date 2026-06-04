@@ -13,7 +13,7 @@ var traceExcludedExact = []string{
 }
 
 var traceExcludedPrefix = []string{
-	"/api/v1/admin/dlq",
+	"/api/v1/admin/background-jobs",
 	"/api/v1/branding",
 	"/api/v1/llm",
 }

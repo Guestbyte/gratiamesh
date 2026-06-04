@@ -126,65 +126,40 @@ func TestMyFeatureHandler(t *testing.T) {
 - [ ] Si cambió queries: `sqlc generate` ejecutado
 - [ ] Boundary check: `go list -deps ./internal/agents/... | grep -vE 'memory' | grep -E 'pgx|sqlc|internal/db|internal/repository'` → vacío
 
-## Cómo añadir un Worker de River
+## Cómo añadir un background job worker
 
-### 1. Definir el Worker
+La cola operativa es PostgreSQL (`gratia.background_jobs`), no River. Ver [`docs/BACKGROUND_JOBS_QUEUE_PLAN.md`](BACKGROUND_JOBS_QUEUE_PLAN.md).
+
+### 1. Definir el worker
 
 ```go
-// internal/jobs/my_worker.go
+// internal/jobs/worker_my_job.go
 package jobs
 
-import (
-    "context"
-    "fmt"
-    "github.com/riverqueue/river"
-)
+import "context"
 
-type MyWorkerArgs struct {
-    EntityID string `json:"entity_id"`
+type MyJobWorker struct {
+    Queries *db.Queries
 }
 
-func (MyWorkerArgs) Kind() string { return "MyJob" }
-
-// MaxAttempts: transitorios=3, permanentes=2
-func (MyWorkerArgs) InsertOpts() river.InsertOpts {
-    return river.InsertOpts{MaxAttempts: 3}
-}
-
-type MyWorker struct {
-    river.WorkerDefaults[MyWorkerArgs]
-    // Inyectar dependencias aquí (NO usar globals)
-}
-
-func (w *MyWorker) Work(ctx context.Context, job *river.Job[MyWorkerArgs]) error {
-    // Clasificar errores:
-    // - Transitorio (timeout, 5xx, connection refused): return error
-    // - Permanente (400 no-rate-limit, formato no soportado): return river.JobCancel(err)
-    
-    if err := doWork(ctx, job.Args.EntityID); err != nil {
-        if isPermanent(err) {
-            return river.JobCancel(err)
-        }
-        return err  // River reintenta
-    }
+func (w *MyJobWorker) Work(ctx context.Context, job *Job) error {
+    // Errores permanentes: return fmt.Errorf("%w: ...", ErrPermanent, err)
     return nil
 }
 ```
 
-### 2. Registrar en el River Client
+### 2. Registrar el kind y el switch del runner
+
+- Añadir constante en `internal/jobs/workers.go`.
+- Añadir case en `workerFor` en `internal/jobs/runner.go`.
+
+### 3. Encolar
 
 ```go
-// internal/jobs/client.go
-workers := river.NewWorkers()
-river.AddWorker(workers, &IngestKnowledgeJob{...})
-river.AddWorker(workers, &MyWorker{...})  // <-- añadir aquí
+err := jobs.Enqueue(ctx, queries, jobs.KindMyJob, args, maxAttempts)
 ```
 
-### 3. Encolar desde un Handler
-
-```go
-_, err := riverClient.Insert(ctx, &jobs.MyWorkerArgs{EntityID: id}, nil)
-```
+Prioridad por defecto según kind en `internal/jobs/priority.go`.
 
 ## Cómo añadir una Página Astro
 

@@ -95,9 +95,20 @@ func (q *Queries) GetAgentRunByID(ctx context.Context, id uuid.UUID) (GratiaAgen
 	return i, err
 }
 
+const markAgentRunRunning = `-- name: MarkAgentRunRunning :exec
+UPDATE gratia.agent_runs
+SET status = 'running', started_at = COALESCE(started_at, now())
+WHERE id = $1 AND status = 'pending'
+`
+
+func (q *Queries) MarkAgentRunRunning(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, markAgentRunRunning, id)
+	return err
+}
+
 const updateAgentRunStatus = `-- name: UpdateAgentRunStatus :one
 UPDATE gratia.agent_runs
-SET status = $2, output = $3, tokens_in = $4, tokens_out = $5, error = $6, completed_at = $7, updated_at = now()
+SET status = $2, output = $3, tokens_in = $4, tokens_out = $5, error = $6, completed_at = $7
 WHERE id = $1
 RETURNING id, agent_id, user_id, status, input, output, tokens_in, tokens_out, error, started_at, completed_at, created_at
 `

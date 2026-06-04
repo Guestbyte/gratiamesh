@@ -35,6 +35,13 @@ function closeOverlayModal(id) {
   if (el) el.classList.remove('gm-overlay-modal--open');
 }
 
+/** Closes knowledge/create overlay modals so native <dialog> confirms stay visible. */
+function closeAllOverlayModals() {
+  document.querySelectorAll('.gm-overlay-modal--open').forEach((el) => {
+    el.classList.remove('gm-overlay-modal--open');
+  });
+}
+
 function toggleSidebar() {
   const sidebar = document.getElementById('sidebar');
   const overlay = document.getElementById('overlay');
@@ -106,14 +113,14 @@ async function loadUser() {
   }
 }
 
-async function updateDLQBadge() {
+async function updateJobsBadge() {
   try {
-    const res = await fetch('/api/v1/admin/dlq?limit=1', { credentials: 'include' });
+    const res = await fetch('/api/v1/admin/background-jobs/summary', { credentials: 'include' });
     if (!res.ok) return;
     const data = await res.json();
-    const badge = document.getElementById('dlq-badge');
+    const badge = document.getElementById('jobs-badge');
     if (!badge) return;
-    const count = data.total || 0;
+    const count = data.failed || 0;
     if (count > 0) {
       badge.textContent = count > 99 ? '99+' : String(count);
       badge.style.display = 'inline';
@@ -158,6 +165,6 @@ function initSidebarSections() {
 initSidebarSections();
 initUserMenu();
 loadUser();
-updateDLQBadge();
-setInterval(updateDLQBadge, 30000);
+updateJobsBadge();
+setInterval(updateJobsBadge, 30000);
 applyI18n();

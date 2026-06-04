@@ -16,7 +16,7 @@ test.describe('Navigation', () => {
       { path: '/llms', title: 'Language Models' },
       { path: '/users', title: 'Users' },
       { path: '/settings', title: 'Settings' },
-      { path: '/admin/dlq', title: 'Dead Letter Queue' },
+      { path: '/admin/jobs', title: 'Background Jobs' },
       { path: '/metrics', title: 'gratia_uptime_seconds', selector: 'body' },
     ];
 

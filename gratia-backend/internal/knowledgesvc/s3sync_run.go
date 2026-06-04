@@ -2,7 +2,6 @@ package knowledgesvc
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log"
 	"path/filepath"
@@ -11,6 +10,7 @@ import (
 
 	"gratia/internal/appsettings"
 	"gratia/internal/db"
+	"gratia/internal/jobqueue"
 	"gratia/internal/storage"
 
 	"github.com/google/uuid"
@@ -201,24 +201,27 @@ func RunKnowledgeS3Sync(ctx context.Context, q *db.Queries, args SyncS3JobArgs) 
 }
 
 func enqueueBackgroundJob(ctx context.Context, q *db.Queries, kind string, args interface{}, maxAttempts int32, at time.Time) error {
-	b, err := json.Marshal(args)
+	return jobqueue.EnqueueAt(ctx, q, kind, args, maxAttempts, at)
+}
+
+// enqueueBackgroundJobIfNoPendingPhase avoids duplicate delayed sync steps (e.g. many
+// finalize jobs) while the current worker is still marked running.
+func enqueueBackgroundJobIfNoPendingPhase(ctx context.Context, q *db.Queries, kind string, knowledgeID uuid.UUID, phase string, args interface{}, maxAttempts int32, at time.Time) error {
+	if phase == "" {
+		phase = "list"
+	}
+	n, err := q.CountPendingSyncJobsForKnowledgeKindPhase(ctx, db.CountPendingSyncJobsForKnowledgeKindPhaseParams{
+		Kind:  kind,
+		Kid:   knowledgeID,
+		Phase: phase,
+	})
 	if err != nil {
 		return err
 	}
-	if maxAttempts <= 0 {
-		maxAttempts = 3
+	if n > 0 {
+		return nil
 	}
-	sched := pgtype.Timestamptz{Valid: false}
-	if !at.IsZero() {
-		sched = pgtype.Timestamptz{Time: at.UTC(), Valid: true}
-	}
-	_, err = q.EnqueueBackgroundJob(ctx, db.EnqueueBackgroundJobParams{
-		Kind:        kind,
-		Args:        b,
-		MaxAttempts: maxAttempts,
-		ScheduledAt: sched,
-	})
-	return err
+	return enqueueBackgroundJob(ctx, q, kind, args, maxAttempts, at)
 }
 
 func runS3Tombstone(ctx context.Context, q *db.Queries, k db.GratiaKnowledge, limits appsettings.S3SyncLimits) (*SyncS3Result, error) {

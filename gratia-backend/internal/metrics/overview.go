@@ -106,7 +106,7 @@ func loadPlatform(ctx context.Context, q *db.Queries, p *Platform) {
 	if c, err := q.CountChatMessages(ctx); err == nil {
 		p.Messages = c
 	}
-	if c, err := q.CountFailedJobs(ctx, ""); err == nil {
+	if c, err := q.CountBackgroundJobsByStatus(ctx, "failed"); err == nil {
 		p.FailedJobs = c
 	}
 	if c, err := q.CountBackgroundJobsByStatus(ctx, "pending"); err == nil {

@@ -10,7 +10,7 @@ export const prerender = true;
 
 <BaseLayout title="Dashboard" activeNav="dashboard">
   <a
-    href="/admin/dlq"
+    href="/admin/jobs"
     class="kpi-alert mb-4"
     data-state="error"
     data-testid="kpi-failed-jobs-banner"
@@ -22,7 +22,7 @@ export const prerender = true;
     </span>
     <div class="kpi-alert__body">
       <div class="kpi-alert__label">Failed jobs</div>
-      <div class="kpi-alert__sub">Background jobs that ended in error and moved to the dead-letter queue.</div>
+      <div class="kpi-alert__sub">Background jobs in failed or running state that may need attention.</div>
     </div>
     <div class="kpi-alert__count tabular-nums" id="kpi-failed-jobs">—</div>
   </a>

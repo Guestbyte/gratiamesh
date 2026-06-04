@@ -73,6 +73,10 @@ func DisplayStatusInputForKnowledge(ctx context.Context, q *db.Queries, k db.Gra
 		return in, err
 	}
 	in.PendingIngestJobs = pendingJobs
+	syncJobs, err := q.CountPendingSyncJobsForKnowledge(ctx, k.ID)
+	if err == nil && syncJobs > 0 && !in.IndexActive {
+		in.IndexActive = true
+	}
 	return in, nil
 }
 

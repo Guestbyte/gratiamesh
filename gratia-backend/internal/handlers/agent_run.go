@@ -28,7 +28,14 @@ type AgentRunRequest struct {
 	SessionID     string   `json:"session_id,omitempty"`
 	Message       string   `json:"message"`
 	Stream        bool     `json:"stream,omitempty"`
+	Async         bool     `json:"async,omitempty"`
 	AttachmentIDs []string `json:"attachment_ids,omitempty"`
+}
+
+type AgentRunAsyncResponse struct {
+	RunID     string `json:"run_id"`
+	SessionID string `json:"session_id"`
+	Status    string `json:"status"`
 }
 
 type AgentRunResponse struct {
@@ -108,6 +115,36 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	span.SetAttributes(attribute.String("langfuse.session.id", sessionID.String()))
 	if userIDStr, _ := auth.CurrentUserID(ctx); userIDStr != "" {
 		span.SetAttributes(attribute.String("langfuse.user.id", userIDStr))
+	}
+
+	if req.Async {
+		if req.Stream {
+			httpx.WriteError(w, http.StatusBadRequest, "async and stream cannot be used together")
+			return
+		}
+		userIDStr, err := auth.CurrentUserID(ctx)
+		if err != nil {
+			httpx.WriteError(w, http.StatusUnauthorized, "authentication required")
+			return
+		}
+		userID, err := uuid.Parse(userIDStr)
+		if err != nil {
+			httpx.WriteError(w, http.StatusUnauthorized, "invalid user")
+			return
+		}
+		runID, err := agentrun.ScheduleAsyncRun(ctx, queries, agentID, userID, sessionID, req.Message, req.AttachmentIDs)
+		if err != nil {
+			writeRunnerError(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusAccepted)
+		_ = json.NewEncoder(w).Encode(AgentRunAsyncResponse{
+			RunID:     runID.String(),
+			SessionID: sessionID.String(),
+			Status:    "pending",
+		})
+		return
 	}
 
 	store := memory.NewPostgresMessageStore(queries)
@@ -260,4 +297,39 @@ func writeAgentStream(w http.ResponseWriter, store *memory.PostgresMessageStore,
 func jsonEscape(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
+}
+
+// GetAgentRun handles GET /api/v1/agent-runs/{id} for async run status polling.
+func GetAgentRun(w http.ResponseWriter, r *http.Request) {
+	runID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	queries := db.New(db.Pool)
+	run, err := queries.GetAgentRunByID(r.Context(), runID)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "run not found")
+		return
+	}
+	if userIDStr, err := auth.CurrentUserID(r.Context()); err == nil {
+		if uid, parseErr := uuid.Parse(userIDStr); parseErr == nil && uid != run.UserID {
+			httpx.WriteError(w, http.StatusForbidden, "forbidden")
+			return
+		}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"id":           run.ID,
+		"agent_id":     run.AgentID,
+		"status":       run.Status,
+		"input":        json.RawMessage(run.Input),
+		"output":       json.RawMessage(run.Output),
+		"tokens_in":    run.TokensIn,
+		"tokens_out":   run.TokensOut,
+		"error":        run.Error,
+		"started_at":   run.StartedAt,
+		"completed_at": run.CompletedAt,
+		"created_at":   run.CreatedAt,
+	})
 }

@@ -7,7 +7,7 @@ window.__dict = {
     back: 'Back', refresh: 'Refresh', logout: 'Log out', login: 'Log in',
     welcome: 'Welcome', dashboard: 'Dashboard', chat: 'Chat', agents: 'Agents',
     knowledge: 'Knowledge', datasources: 'Datasources', llms: 'LLM Providers',
-    users: 'Users', settings: 'Settings', dlq: 'Dead Letter Queue', metrics: 'Metrics',
+    users: 'Users', settings: 'Settings', jobs: 'Background Jobs', metrics: 'Metrics',
     apiDocs: 'API Docs', management: 'Management', configuration: 'Configuration',
     system: 'System', version: 'Version', health: 'Health', healthy: 'Healthy',
     degraded: 'Degraded', unavailable: 'Unavailable', checking: 'Checking...',
@@ -92,14 +92,14 @@ window.__dict = {
     seconds: 'seconds', bytesAlloc: 'bytes alloc', active: 'active',
     prometheus: 'Prometheus /metrics',
   },
-  dlq: {
-    title: 'Dead Letter Queue', allTypes: 'All types',
-    ingestKnowledge: 'Ingest Knowledge', agentRun: 'Agent Run',
-    reconcileBifrost: 'Reconcile Bifrost', refresh: 'Refresh',
-    noJobs: 'No failed jobs. The queue is clean.',
-    type: 'Type', args: 'Args', attempts: 'Attempts', error: 'Error',
-    kind: 'Kind', created: 'Created',
-    retryConfirm: 'Retry this job?', deleteConfirm: 'Delete this job from the DLQ?',
+  jobs: {
+    title: 'Background Jobs',
+    allStatuses: 'All statuses',
+    allTypes: 'All job types',
+    noJobs: 'No jobs match the current filters.',
+    requeueConfirm: 'Reset this job to pending and run it again?',
+    cancelConfirm: 'Mark this job as failed and stop processing?',
+    deleteConfirm: 'Permanently delete this job record?',
   },
 };
 window.t = function (key, fallback) {

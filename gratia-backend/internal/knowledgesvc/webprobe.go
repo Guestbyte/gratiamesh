@@ -35,7 +35,20 @@ func ProbeWebConfig(ctx context.Context, inlineJSON []byte) (*WebProbeResult, er
 	robots := newRobotsCache()
 	page, err := fetchWebPage(ctx, cfg, seed, robots)
 	if err != nil {
-		return &WebProbeResult{OK: false, Message: err.Error()}, nil
+		links, feedErr := discoverFeedEntryURLs(ctx, &cfg, seed, robots)
+		if feedErr != nil {
+			return &WebProbeResult{OK: false, Message: err.Error()}, nil
+		}
+		sample := &WebProbeSample{SeedURL: seed, Title: "RSS/Atom feed", LinkCount: len(links)}
+		const maxLinks = 8
+		for i, link := range links {
+			if i >= maxLinks {
+				break
+			}
+			sample.SampleURLs = append(sample.SampleURLs, link)
+		}
+		msg := fmt.Sprintf("connected — syndication feed with %d article link(s)", len(links))
+		return &WebProbeResult{OK: true, Message: msg, Sample: sample}, nil
 	}
 	sample := &WebProbeSample{
 		SeedURL:   seed,

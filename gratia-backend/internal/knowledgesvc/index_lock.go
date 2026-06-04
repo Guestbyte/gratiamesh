@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -84,6 +85,7 @@ func KnowledgeIndexRunActive(ctx context.Context, q *db.Queries, knowledgeID uui
 	if syncN > 0 {
 		return true, nil
 	}
+	_, _ = ReconcileIngestJobsWithTerminalDocuments(ctx, q, knowledgeID)
 	ingestN, err := q.CountPendingIngestJobsForKnowledge(ctx, knowledgeID)
 	if err != nil {
 		return false, err
@@ -173,11 +175,15 @@ func indexRunStartedAt(k db.GratiaKnowledge) time.Time {
 
 // finalizeKnowledgeIndexRun waits for pending doc ingests, reindexes once, releases lock.
 func finalizeKnowledgeIndexRun(ctx context.Context, q *db.Queries, k db.GratiaKnowledge, owner string) (*SyncS3Result, bool, error) {
+	if n, err := ReconcileIngestJobsWithTerminalDocuments(ctx, q, k.ID); err == nil && n > 0 {
+		log.Printf("[IndexFinalize] knowledge=%s completed %d orphan ingest jobs before finalize", k.ID, n)
+	}
 	pending, err := q.CountPendingIngestJobsForKnowledge(ctx, k.ID)
 	if err != nil {
 		return nil, false, err
 	}
 	if pending > 0 {
+		log.Printf("[IndexFinalize] knowledge=%s owner=%s waiting for %d ingest jobs", k.ID, owner, pending)
 		UpdateIndexRunProgress(ctx, q, k.ID, map[string]any{
 			"phase":              "finalize",
 			"waiting_for_ingest": pending,
@@ -194,6 +200,10 @@ func finalizeKnowledgeIndexRun(ctx context.Context, q *db.Queries, k db.GratiaKn
 	started := indexRunStartedAt(k)
 	UpdateIndexRunProgress(ctx, q, k.ID, map[string]any{"phase": "reindex"})
 	res, reErr := reindexKnowledgeUnlocked(ctx, q, k.ID)
+	if errors.Is(reErr, ErrIndexInProgress) {
+		_ = enqueueFinalizeSyncJob(ctx, q, k)
+		return &SyncS3Result{Requeued: true}, true, nil
+	}
 	finish := IndexRunFinish{
 		Status: IndexRunStatusCompleted,
 		Details: map[string]any{

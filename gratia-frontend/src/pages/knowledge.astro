@@ -236,7 +236,8 @@ export const prerender = true;
         <div id="create-web-fields" class="hidden space-y-3 border border-[var(--border)] rounded-lg p-3">
           <div>
             <label class="block text-xs text-[var(--text-muted)] mb-1">Seed URLs (one per line) *</label>
-            <textarea id="create-web-seeds" class="input-field w-full font-mono text-sm" rows="3" placeholder="https://docs.example.com/&#10;https://example.com/about" oninput="invalidateWebProbe()"></textarea>
+            <textarea id="create-web-seeds" class="input-field w-full font-mono text-sm" rows="3" placeholder="https://docs.example.com/&#10;https://example.com/rss/news.xml" oninput="invalidateWebProbe()"></textarea>
+            <p class="text-xs text-[var(--text-muted)] m-0 mt-1">HTML pages or RSS/Atom feeds (articles from feeds are crawled; XML is not indexed). <strong>Max pages</strong> is the total cap per crawl, not “one per seed”.</p>
           </div>
           <div>
             <label class="block text-xs text-[var(--text-muted)] mb-1">Sitemap URL (optional)</label>
@@ -541,7 +542,8 @@ export const prerender = true;
         <div id="edit-web-fields" class="hidden space-y-3 border border-[var(--border)] rounded-lg p-3">
           <div>
             <label class="block text-xs text-[var(--text-muted)] mb-1">Seed URLs (one per line) *</label>
-            <textarea id="edit-web-seeds" class="input-field w-full font-mono text-sm" rows="3" placeholder="https://docs.example.com/"></textarea>
+            <textarea id="edit-web-seeds" class="input-field w-full font-mono text-sm" rows="3" placeholder="https://docs.example.com/&#10;https://example.com/rss/news.xml"></textarea>
+            <p class="text-xs text-[var(--text-muted)] m-0 mt-1">HTML pages or RSS/Atom feeds (articles from feeds are crawled; XML is not indexed). <strong>Max pages</strong> is the total cap per crawl, not “one per seed”.</p>
           </div>
           <div>
             <label class="block text-xs text-[var(--text-muted)] mb-1">Sitemap URL (optional)</label>
@@ -589,9 +591,10 @@ export const prerender = true;
           </select>
           <p class="text-xs text-[var(--text-muted)] mt-1">Changing the model triggers a full reindex of every chunk.</p>
         </div>
+        <p id="edit-save-error" class="hidden text-sm text-[var(--danger)] m-0" role="alert"></p>
         <div class="flex gap-2 justify-end flex-wrap">
           <button type="button" class="btn-secondary" onclick="duplicateKnowledgeFromEdit()" data-testid="knowledge-duplicate-edit">Duplicate</button>
-          <button type="button" class="btn-ghost" onclick="closeOverlayModal('editModal')">Cancel</button>
+          <button type="button" class="btn-ghost" onclick="closeEditModal()">Cancel</button>
           <button type="button" id="edit-save-btn" class="btn-primary" onclick="saveEdit()">Save</button>
         </div>
       </div>
@@ -1830,10 +1833,17 @@ export const prerender = true;
       if (d.skipped_overlap || run.status === 'skipped_overlap') {
         parts.push('Skipped: index already in progress');
       }
+      if (d.pages_fetched != null) parts.push(`${d.pages_fetched} pages`);
+      if (d.frontier_size != null) parts.push(`${d.frontier_size} in queue`);
       if (d.enqueued != null) parts.push(`${d.enqueued} enqueued`);
       if (d.enqueued_total != null) parts.push(`${d.enqueued_total} total`);
       if (d.tombstoned != null) parts.push(`${d.tombstoned} removed`);
-      if (d.waiting_for_ingest != null) parts.push(`waiting ${d.waiting_for_ingest} ingest jobs`);
+      if (d.waiting_for_ingest != null) parts.push(`waiting ${d.waiting_for_ingest} ingest`);
+      if (d.reason === 'ingest_queue_full') parts.push('crawl paused (ingest backlog)');
+      if (d.reason === 'index_lock_busy') {
+        parts.push('waiting for index lock' + (d.lock_owner ? ' (' + d.lock_owner + ')' : ''));
+      }
+      if (d.reason === 'resuming_crawl') parts.push('resuming crawl');
       if (d.has_more) parts.push('more pages…');
       if (d.documents_reindexed != null) parts.push(`${d.documents_reindexed} docs`);
       if (d.chunks_created != null) parts.push(`${d.chunks_created} chunks`);
@@ -1853,10 +1863,22 @@ export const prerender = true;
       return formatDurationSecs(secs);
     }
 
+    function updateWebSyncProgressFromRuns(runs) {
+      const progEl = document.getElementById('detail-web-sync-progress');
+      if (!progEl || !currentKnowledge) return;
+      const st = currentKnowledge.sourceType || currentKnowledge.source_type || '';
+      if (st !== 'web') return;
+      const running = (runs || []).find((r) => (r.status || '').toLowerCase() === 'running');
+      if (!running) return;
+      const detail = formatIndexRunDetails(running);
+      progEl.textContent = detail ? detail : 'Crawl in progress…';
+    }
+
     function renderIndexRuns(runs) {
       const body = document.getElementById('detail-index-runs-body');
       const countEl = document.getElementById('detail-index-runs-count');
       if (!body) return;
+      updateWebSyncProgressFromRuns(runs);
       const list = Array.isArray(runs) ? runs : [];
       if (countEl) countEl.textContent = list.length ? `(${list.length})` : '';
       if (!list.length) {
@@ -2836,19 +2858,15 @@ export const prerender = true;
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
+        closeDetailModal();
         if (data.requeued) {
           window.sofiaToast?.('Web crawl queued in background', 'success');
-          const prog = document.getElementById('detail-web-sync-progress');
-          if (prog) prog.textContent = 'Crawl in progress…';
         } else {
           window.sofiaToast?.(
             `Imported ${data.imported || 0}, skipped ${data.skipped || 0}, enqueued ${data.enqueued || 0}`,
             'success'
           );
         }
-        await loadDocuments(currentKnowledgeId);
-        loadKnowledge();
-        await openDetail(currentKnowledgeId);
       } else {
         const title = res.status === 409 ? 'Index in progress' : 'Crawl failed';
         await window.sofiaConfirm?.({
@@ -3481,8 +3499,31 @@ export const prerender = true;
       }
     }
 
+    function clearEditSaveError() {
+      const el = document.getElementById('edit-save-error');
+      if (!el) return;
+      el.textContent = '';
+      el.classList.add('hidden');
+    }
+
+    function showEditSaveError(message) {
+      const el = document.getElementById('edit-save-error');
+      if (el) {
+        el.textContent = message;
+        el.classList.remove('hidden');
+      }
+      window.sofiaToast?.(message, 'error');
+    }
+
+    function closeEditModal() {
+      clearEditSaveError();
+      closeOverlayModal('editModal');
+      if (currentKnowledgeId) openOverlayModal('detailModal');
+    }
+
     async function openEditModal() {
       if (!currentKnowledge) return;
+      clearEditSaveError();
       const k = currentKnowledge;
       document.getElementById('edit-name').value = k.name || '';
       document.getElementById('edit-desc').value = pgField(k.description) || '';
@@ -3497,21 +3538,23 @@ export const prerender = true;
             ? ''
             : String(currentLlm.UUID || '')
           : String(currentLlm || '');
+      closeOverlayModal('detailModal');
       openOverlayModal('editModal');
       await loadEmbeddingLLMsInto('edit-embedding-llm', llmId);
     }
 
     async function saveEdit() {
       if (!currentKnowledgeId) return;
+      clearEditSaveError();
       const name = document.getElementById('edit-name').value.trim();
       const desc = document.getElementById('edit-desc').value.trim();
       const embeddingLlmId = document.getElementById('edit-embedding-llm').value.trim();
       if (!name) {
-        window.sofiaToast?.('Name is required', 'error');
+        showEditSaveError('Name is required');
         return;
       }
       if (!embeddingLlmId) {
-        window.sofiaToast?.('Select an embedding model', 'error');
+        showEditSaveError('Select an embedding model');
         return;
       }
       const prevLlmRaw = currentKnowledge?.embeddingLlmId || currentKnowledge?.embedding_llm_id || '';
@@ -3561,9 +3604,11 @@ export const prerender = true;
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          window.sofiaToast?.(data.error || 'Update failed', 'error');
+          showEditSaveError(data.error || 'Update failed');
           return;
         }
+        closeOverlayModal('editModal');
+        closeDetailModal();
         if (data.embedding_warning) {
           await window.sofiaConfirm?.({
             title: 'Reindex completed with warnings',
@@ -3576,11 +3621,8 @@ export const prerender = true;
         } else {
           window.sofiaToast?.('Collection updated', 'success');
         }
-        closeOverlayModal('editModal');
-        await openDetail(currentKnowledgeId);
-        await loadKnowledge();
       } catch (_e) {
-        window.sofiaToast?.('Network error during save', 'error');
+        showEditSaveError('Network error during save');
       } finally {
         if (btn) {
           btn.disabled = false;

@@ -39,10 +39,54 @@ type SyncWebResult struct {
 	SkippedOverLimit int  `json:"skipped_over_limit"`
 	Tombstoned       int  `json:"tombstoned"`
 	Requeued         bool `json:"requeued,omitempty"`
+	Phase            string `json:"phase,omitempty"`
+	PagesFetched     int    `json:"pages_fetched,omitempty"`
+	FrontierSize     int    `json:"frontier_size,omitempty"`
+	EnqueuedTotal    int    `json:"enqueued_total,omitempty"`
+	PendingIngest    int64  `json:"pending_ingest,omitempty"`
+}
+
+func syncWebResultFromArgs(ctx context.Context, q *db.Queries, args SyncWebJobArgs, res *SyncWebResult) *SyncWebResult {
+	if res == nil {
+		res = &SyncWebResult{}
+	}
+	res.Phase = strings.TrimSpace(args.Phase)
+	if res.Phase == "" {
+		res.Phase = "list"
+	}
+	res.PagesFetched = args.PagesFetched
+	res.FrontierSize = len(args.Frontier)
+	res.EnqueuedTotal = args.EnqueuedTotal
+	if q != nil && args.KnowledgeID != uuid.Nil {
+		if n, err := q.CountPendingIngestJobsForKnowledge(ctx, args.KnowledgeID); err == nil {
+			res.PendingIngest = n
+		}
+	}
+	return res
+}
+
+func logSyncWeb(knowledgeID uuid.UUID, format string, args ...any) {
+	log.Printf("[SyncKnowledgeWeb] knowledge_id=%s "+format, append([]any{knowledgeID}, args...)...)
 }
 
 // RunKnowledgeWebSync executes one slice of web crawl work.
 func RunKnowledgeWebSync(ctx context.Context, q *db.Queries, args SyncWebJobArgs) (*SyncWebResult, bool, error) {
+	batchStart := time.Now()
+	phase := strings.TrimSpace(args.Phase)
+	if phase == "" {
+		phase = "list"
+	}
+	logSyncWeb(args.KnowledgeID, "start phase=%s pages_fetched=%d frontier=%d enqueued_total=%d",
+		phase, args.PagesFetched, len(args.Frontier), args.EnqueuedTotal)
+
+	if n, err := q.CancelExtraPendingSyncJobsForKnowledge(ctx, db.CancelExtraPendingSyncJobsForKnowledgeParams{
+		Kind:  jobKindSyncKnowledgeWeb,
+		Kid:   args.KnowledgeID,
+		Phase: phase,
+	}); err == nil && n > 0 {
+		logSyncWeb(args.KnowledgeID, "cancelled %d duplicate pending sync jobs (phase=%s)", n, phase)
+	}
+
 	ReconcileAllStaleIndexes(ctx, q)
 	ReconcileStaleKnowledgeIndex(ctx, q, args.KnowledgeID)
 	k, err := q.GetKnowledgeByID(ctx, args.KnowledgeID)
@@ -53,6 +97,11 @@ func RunKnowledgeWebSync(ctx context.Context, q *db.Queries, args SyncWebJobArgs
 		return nil, false, fmt.Errorf("knowledge source is not web")
 	}
 
+	if shouldAbortStaleManualWebSync(k, args) {
+		logSyncWeb(args.KnowledgeID, "abort stale job (manual schedule, no active web_sync index)")
+		return syncWebResultFromArgs(ctx, q, args, &SyncWebResult{}), false, nil
+	}
+
 	limits, err := appsettings.ResolveS3SyncLimits(ctx, q)
 	if err != nil {
 		limits = appsettings.S3SyncLimits{MaxEnqueue: 5000, EnqueueBatch: 20, MaxPending: 500}
@@ -60,31 +109,34 @@ func RunKnowledgeWebSync(ctx context.Context, q *db.Queries, args SyncWebJobArgs
 
 	pending, err := q.CountPendingBackgroundJobsByKind(ctx, jobKindIngestKnowledgeDocument)
 	if err == nil && pending >= limits.MaxPending {
-		_ = enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeWeb, args, 3, time.Now().Add(30*time.Second))
-		return &SyncWebResult{Requeued: true}, true, nil
-	}
-
-	phase := strings.TrimSpace(args.Phase)
-	if phase == "" {
-		phase = "list"
+		logSyncWeb(args.KnowledgeID, "backoff: global ingest queue full pending=%d max_pending=%d (retry in 30s)",
+			pending, limits.MaxPending)
+		UpdateIndexRunProgress(ctx, q, args.KnowledgeID, map[string]any{
+			"phase":              phase,
+			"waiting_for_ingest": pending,
+			"reason":             "ingest_queue_full",
+		})
+		_ = enqueueBackgroundJobIfNoPendingPhase(ctx, q, jobKindSyncKnowledgeWeb, args.KnowledgeID, phase, args, 3, time.Now().Add(30*time.Second))
+		return syncWebResultFromArgs(ctx, q, args, &SyncWebResult{Requeued: true}), true, nil
 	}
 
 	if phase == "finalize" {
-		if _, err := runWebTombstone(ctx, q, k, args.SeenURLs, args); err != nil {
-			return nil, false, err
-		}
+		logSyncWeb(args.KnowledgeID, "finalize slice")
 		res, more, err := finalizeKnowledgeIndexRun(ctx, q, k, IndexOwnerWebSync)
 		if err != nil {
 			return nil, false, err
 		}
-		return &SyncWebResult{
+		out := syncWebResultFromArgs(ctx, q, args, &SyncWebResult{
 			Enqueued:   res.Enqueued,
 			Tombstoned: res.Tombstoned,
 			Imported:   res.Imported,
 			Skipped:    res.Skipped,
 			Errors:     res.Errors,
 			Requeued:   res.Requeued,
-		}, more, nil
+		})
+		out.Phase = "finalize"
+		logSyncWeb(args.KnowledgeID, "finalize done requeued=%v elapsed=%s", res.Requeued, time.Since(batchStart).Round(time.Millisecond))
+		return out, more, nil
 	}
 
 	if IsFreshWebSyncStart(args) {
@@ -92,18 +144,36 @@ func RunKnowledgeWebSync(ctx context.Context, q *db.Queries, args SyncWebJobArgs
 		if trigger == "" {
 			trigger = IndexTriggerWebSync
 		}
-		ok, err := BeginIndexRun(ctx, q, k.ID, IndexOwnerWebSync, trigger)
-		if err != nil {
-			return nil, false, err
+		lockOwner := pgText(k.IndexLockOwner)
+		if lockOwner == IndexOwnerWebSync && IsKnowledgeIndexActive(k) {
+			logSyncWeb(args.KnowledgeID, "resume crawl under existing web_sync index lock")
+			UpdateIndexRunProgress(ctx, q, k.ID, map[string]any{
+				"phase":         "list",
+				"reason":        "resuming_crawl",
+				"pages_fetched": args.PagesFetched,
+				"frontier_size": len(args.Frontier),
+			})
+		} else {
+			ok, err := BeginIndexRun(ctx, q, k.ID, IndexOwnerWebSync, trigger)
+			if err != nil {
+				return nil, false, err
+			}
+			if !ok {
+				logSyncWeb(args.KnowledgeID, "index lock busy owner=%q, retry in 60s", lockOwner)
+				UpdateIndexRunProgress(ctx, q, k.ID, map[string]any{
+					"phase":      "list",
+					"reason":     "index_lock_busy",
+					"lock_owner": lockOwner,
+				})
+				_ = enqueueBackgroundJobIfNoPendingPhase(ctx, q, jobKindSyncKnowledgeWeb, k.ID, "list", args, 3, time.Now().Add(60*time.Second))
+				return syncWebResultFromArgs(ctx, q, args, &SyncWebResult{Requeued: true}), true, nil
+			}
+			logSyncWeb(args.KnowledgeID, "index run started trigger=%s", trigger)
+			args.SeenURLs = nil
+			args.Frontier = nil
+			args.PagesFetched = 0
+			args.EnqueuedTotal = 0
 		}
-		if !ok {
-			_ = enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeWeb, args, 3, time.Now().Add(60*time.Second))
-			return &SyncWebResult{Requeued: true}, true, nil
-		}
-		args.SeenURLs = nil
-		args.Frontier = nil
-		args.PagesFetched = 0
-		args.EnqueuedTotal = 0
 	}
 
 	cfg, err := WebConfigFromKnowledge(k.WebInlineConfig)
@@ -112,6 +182,7 @@ func RunKnowledgeWebSync(ctx context.Context, q *db.Queries, args SyncWebJobArgs
 	}
 
 	if phase == "tombstone" {
+		logSyncWeb(args.KnowledgeID, "tombstone slice seen_urls=%d", len(args.SeenURLs))
 		res, err := runWebTombstone(ctx, q, k, args.SeenURLs, args)
 		if err != nil {
 			return res, false, err
@@ -121,20 +192,16 @@ func RunKnowledgeWebSync(ctx context.Context, q *db.Queries, args SyncWebJobArgs
 			"tombstoned": res.Tombstoned,
 		})
 		args.Phase = "finalize"
-		_ = enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeWeb, args, 3, time.Time{})
+		_ = enqueueBackgroundJobIfNoPendingPhase(ctx, q, jobKindSyncKnowledgeWeb, k.ID, "finalize", args, 3, time.Time{})
 		res.Requeued = true
-		return res, true, nil
+		logSyncWeb(args.KnowledgeID, "tombstone done removed=%d → finalize", res.Tombstoned)
+		return syncWebResultFromArgs(ctx, q, args, res), true, nil
 	}
 
 	if limits.MaxEnqueue > 0 && args.EnqueuedTotal >= limits.MaxEnqueue {
 		args.Phase = "tombstone"
-		_ = enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeWeb, args, 3, time.Time{})
+		_ = enqueueBackgroundJobIfNoPendingPhase(ctx, q, jobKindSyncKnowledgeWeb, k.ID, "tombstone", args, 3, time.Time{})
 		return &SyncWebResult{SkippedOverLimit: 1, Requeued: true}, true, nil
-	}
-
-	if len(args.Frontier) == 0 && args.PagesFetched == 0 {
-		sitemapURLs, _ := discoverSitemapURLs(ctx, cfg)
-		args.Frontier = buildInitialFrontier(cfg, sitemapURLs)
 	}
 
 	batch := limits.EnqueueBatch
@@ -143,6 +210,13 @@ func RunKnowledgeWebSync(ctx context.Context, q *db.Queries, args SyncWebJobArgs
 	}
 	if batch > 50 {
 		batch = 50
+	}
+
+	if len(args.Frontier) == 0 && args.PagesFetched == 0 {
+		sitemapURLs, _ := discoverSitemapURLs(ctx, cfg)
+		args.Frontier = expandWebFrontierFeeds(ctx, &cfg, buildInitialFrontier(cfg, sitemapURLs), newRobotsCache())
+		logSyncWeb(args.KnowledgeID, "frontier seeded count=%d max_depth=%d max_pages=%d rate_rps=%.2f batch=%d",
+			len(args.Frontier), cfg.MaxDepth, cfg.MaxPages, cfg.RateLimitRPS, batch)
 	}
 
 	res := &SyncWebResult{}
@@ -181,6 +255,19 @@ func RunKnowledgeWebSync(ctx context.Context, q *db.Queries, args SyncWebJobArgs
 
 		page, err := fetchWebPage(ctx, cfg, item.URL, robots)
 		if err != nil {
+			if feedLinks, feedErr := discoverFeedEntryURLs(ctx, &cfg, item.URL, robots); feedErr == nil {
+				for _, link := range feedLinks {
+					if item.Depth >= cfg.MaxDepth {
+						break
+					}
+					if _, ok := visited[link]; ok {
+						continue
+					}
+					args.Frontier = append(args.Frontier, webFrontierItem{URL: link, Depth: item.Depth + 1})
+				}
+				logSyncWeb(args.KnowledgeID, "expanded feed %s → %d links", item.URL, len(feedLinks))
+				continue
+			}
 			res.Skipped++
 			continue
 		}
@@ -267,25 +354,40 @@ func RunKnowledgeWebSync(ctx context.Context, q *db.Queries, args SyncWebJobArgs
 		WebPageCount:   int32(len(seen)),
 	})
 
-	UpdateIndexRunProgress(ctx, q, k.ID, map[string]any{
+	pendingIngest, _ := q.CountPendingIngestJobsForKnowledge(ctx, k.ID)
+	progress := map[string]any{
 		"phase":          "list",
 		"enqueued":       enqueued,
 		"enqueued_total": args.EnqueuedTotal,
 		"pages_fetched":  args.PagesFetched,
 		"frontier_size":  len(args.Frontier),
-	})
+		"batch_processed": processed,
+		"skipped":        res.Skipped,
+		"errors":         res.Errors,
+	}
+	if pendingIngest > 0 {
+		progress["waiting_for_ingest"] = pendingIngest
+	}
+	UpdateIndexRunProgress(ctx, q, k.ID, progress)
 
 	moreWork := len(args.Frontier) > 0 && (cfg.MaxPages <= 0 || args.PagesFetched < cfg.MaxPages)
 	if moreWork {
-		_ = enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeWeb, args, 3, time.Time{})
+		progress["has_more"] = true
+		logSyncWeb(args.KnowledgeID,
+			"list batch done processed=%d enqueued=%d skipped=%d errors=%d pages_fetched=%d frontier=%d pending_ingest=%d elapsed=%s → requeue list",
+			processed, enqueued, res.Skipped, res.Errors, args.PagesFetched, len(args.Frontier), pendingIngest, time.Since(batchStart).Round(time.Millisecond))
+		_ = enqueueBackgroundJobIfNoPendingPhase(ctx, q, jobKindSyncKnowledgeWeb, k.ID, "list", args, 3, time.Time{})
 		res.Requeued = true
-		return res, true, nil
+		return syncWebResultFromArgs(ctx, q, args, res), true, nil
 	}
 
 	args.Phase = "tombstone"
-	_ = enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeWeb, args, 3, time.Time{})
+	logSyncWeb(args.KnowledgeID,
+		"list crawl complete pages_fetched=%d seen=%d → tombstone",
+		args.PagesFetched, len(seen))
+	_ = enqueueBackgroundJobIfNoPendingPhase(ctx, q, jobKindSyncKnowledgeWeb, k.ID, "tombstone", args, 3, time.Time{})
 	res.Requeued = true
-	return res, true, nil
+	return syncWebResultFromArgs(ctx, q, args, res), true, nil
 }
 
 // appendWebFrontierLinks enqueues same-host links for the next crawl batch.
@@ -369,6 +471,23 @@ func shouldSkipWebTombstone(ctx context.Context, q *db.Queries, k db.GratiaKnowl
 	return n > 1, nil
 }
 
+// shouldAbortStaleManualWebSync drops queued chain steps left after a stop/reset.
+// Manual collections only run while web_sync holds the index lock (active crawl).
+// A fresh list-phase job (user clicked "Crawl website") must not be aborted.
+func shouldAbortStaleManualWebSync(k db.GratiaKnowledge, args SyncWebJobArgs) bool {
+	if !IsManualSyncSchedule(pgText(k.SyncSchedule)) {
+		return false
+	}
+	if IsFreshWebSyncStart(args) {
+		return false
+	}
+	owner := pgText(k.IndexLockOwner)
+	if !IsKnowledgeIndexActive(k) {
+		return true
+	}
+	return owner != IndexOwnerWebSync
+}
+
 func IsFreshWebSyncStart(args SyncWebJobArgs) bool {
 	phase := strings.TrimSpace(args.Phase)
 	if phase == "" {
@@ -391,11 +510,17 @@ func EnqueueKnowledgeWebSync(ctx context.Context, q *db.Queries, knowledgeID uui
 		RecordIndexRunSkipped(ctx, q, knowledgeID, trigger, ErrIndexInProgress.Error())
 		return ErrIndexInProgress
 	}
-	return enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeWeb, SyncWebJobArgs{
+	args := SyncWebJobArgs{
 		KnowledgeID: knowledgeID,
 		Phase:       "list",
 		Trigger:     trigger,
-	}, 3, time.Time{})
+	}
+	_, _ = q.CancelExtraPendingSyncJobsForKnowledge(ctx, db.CancelExtraPendingSyncJobsForKnowledgeParams{
+		Kind:  jobKindSyncKnowledgeWeb,
+		Kid:   knowledgeID,
+		Phase: "list",
+	})
+	return enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeWeb, args, 3, time.Time{})
 }
 
 func webDocumentUnchanged(ctx context.Context, doc db.GratiaKnowledgeDocument, body []byte) bool {
