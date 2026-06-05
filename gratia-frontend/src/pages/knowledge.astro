@@ -37,6 +37,7 @@ export const prerender = true;
           { value: 'files', label: 'Files' },
           { value: 's3', label: 'S3 prefix' },
           { value: 'drive', label: 'Google Drive' },
+          { value: 'microsoft365', label: 'SharePoint / M365' },
           { value: 'git', label: 'Git repository' },
           { value: 'web', label: 'Web crawl' },
           { value: 'rss', label: 'RSS Feed' },
@@ -79,6 +80,7 @@ export const prerender = true;
             <option value="files">Upload files</option>
             <option value="s3">Sync from S3 prefix</option>
             <option value="drive">Sync from Google Drive</option>
+            <option value="microsoft365">SharePoint / Microsoft 365</option>
             <option value="git">Sync from Git repository</option>
             <option value="web">Crawl from website</option>
             <option value="rss">RSS Feed</option>
@@ -183,6 +185,61 @@ export const prerender = true;
           <div>
             <label class="block text-xs text-[var(--text-muted)] mb-1">Sync schedule</label>
             <select id="create-drive-schedule" class="input-field w-full">
+              <option value="">Manual only</option>
+              <option value="2m">Every 2 minutes</option>
+              <option value="15m">Every 15 minutes</option>
+              <option value="1h">Every hour</option>
+              <option value="6h">Every 6 hours</option>
+              <option value="24h">Every 24 hours</option>
+            </select>
+          </div>
+        </div>
+        <div id="create-microsoft365-fields" class="hidden space-y-3 border border-[var(--border)] rounded-lg p-3">
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Connection</label>
+            <select id="create-m365-mode" class="input-field w-full" onchange="onM365ModeChange()">
+              <option value="external_inline">Azure AD credentials (inline)</option>
+              <option value="external_datasource">Saved datasource</option>
+            </select>
+          </div>
+          <div id="create-m365-datasource" class="hidden space-y-2">
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Microsoft 365 datasource</label>
+            <select id="create-m365-datasource-id" class="input-field w-full" onchange="invalidateM365Probe()"></select>
+          </div>
+          <div id="create-m365-inline" class="space-y-2">
+            <input id="create-m365-tenant" class="input-field w-full font-mono text-sm" placeholder="Tenant ID *" oninput="invalidateM365Probe()" />
+            <input id="create-m365-client-id" class="input-field w-full font-mono text-sm" placeholder="Client ID *" oninput="invalidateM365Probe()" />
+            <input id="create-m365-client-secret" type="password" class="input-field w-full font-mono text-sm" placeholder="Client secret *" oninput="invalidateM365Probe()" />
+            <input id="create-m365-site-host" class="input-field w-full font-mono text-sm" placeholder="Site hostname (e.g. empresa.sharepoint.com) *" oninput="invalidateM365Probe()" />
+            <input id="create-m365-site-path" class="input-field w-full font-mono text-sm" placeholder="Site path (e.g. /sites/recursoshumanos)" value="/" oninput="invalidateM365Probe()" />
+          </div>
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Folder path in document library</label>
+            <input id="create-m365-folder" class="input-field w-full font-mono text-sm" placeholder="Leave empty for library root" oninput="invalidateM365Probe()" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs text-[var(--text-muted)] mb-1">File pattern</label>
+              <input id="create-m365-pattern" class="input-field w-full font-mono text-sm" value="*" oninput="invalidateM365Probe()" />
+            </div>
+            <div class="flex items-end pb-1">
+              <label class="inline-flex items-center gap-2 text-sm">
+                <input id="create-m365-recursive" type="checkbox" checked onchange="invalidateM365Probe()" />
+                Include subfolders
+              </label>
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" id="create-m365-probe-btn" class="btn-secondary btn-sm" onclick="probeM365Connection()">Test connection</button>
+            <span id="create-m365-probe-status" class="text-xs text-[var(--text-muted)] self-center"></span>
+          </div>
+          <div id="create-m365-preview" class="hidden text-xs">
+            <div class="font-semibold text-[var(--text-muted)] mb-1">Sample files</div>
+            <ul id="create-m365-preview-names" class="font-mono list-disc pl-4 m-0 max-h-32 overflow-y-auto"></ul>
+          </div>
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Sync schedule</label>
+            <select id="create-m365-schedule" class="input-field w-full">
               <option value="">Manual only</option>
               <option value="2m">Every 2 minutes</option>
               <option value="15m">Every 15 minutes</option>
@@ -362,6 +419,11 @@ export const prerender = true;
         <div id="detail-drive-actions" class="hidden mb-4 flex flex-wrap gap-2 items-center">
           <button type="button" class="btn-secondary btn-sm" onclick="syncDrive()">Sync from Drive</button>
           <span id="detail-drive-sync-progress" class="text-xs text-[var(--text-muted)]"></span>
+        </div>
+        <div id="detail-m365-meta" class="hidden text-xs text-[var(--text-muted)] mb-2 space-y-1"></div>
+        <div id="detail-m365-actions" class="hidden mb-4 flex flex-wrap gap-2 items-center">
+          <button type="button" class="btn-secondary btn-sm" onclick="syncMicrosoft365()">Sync from SharePoint</button>
+          <span id="detail-m365-sync-progress" class="text-xs text-[var(--text-muted)]"></span>
         </div>
         <div id="detail-git-meta" class="hidden text-xs text-[var(--text-muted)] mb-2 space-y-1"></div>
         <div id="detail-git-actions" class="hidden mb-4 flex flex-wrap gap-2 items-center">
@@ -929,6 +991,8 @@ export const prerender = true;
     let s3ProbeOk = false;
     let s3ProbeFingerprint = '';
     let driveProbeOk = false;
+    let m365ProbeOk = false;
+    let m365ProbeFingerprint = '';
     let driveProbeFingerprint = '';
     let gitProbeOk = false;
     let gitProbeFingerprint = '';
@@ -965,6 +1029,7 @@ export const prerender = true;
       let ok = !!src && !!name && (src === 'graph' || !!emb);
       if (src === 's3') ok = ok && s3ProbeOk;
       if (src === 'drive') ok = ok && driveProbeOk;
+      if (src === 'microsoft365') ok = ok && m365ProbeOk;
       if (src === 'git') ok = ok && gitProbeOk;
       if (src === 'web') ok = ok && webProbeOk;
       if (src === 'rss') ok = ok && rssProbeOk;
@@ -1007,6 +1072,7 @@ export const prerender = true;
       const st = document.getElementById('create-source').value;
       document.getElementById('create-s3-fields').classList.toggle('hidden', st !== 's3');
       document.getElementById('create-drive-fields').classList.toggle('hidden', st !== 'drive');
+      document.getElementById('create-microsoft365-fields')?.classList.toggle('hidden', st !== 'microsoft365');
       document.getElementById('create-git-fields').classList.toggle('hidden', st !== 'git');
       document.getElementById('create-web-fields').classList.toggle('hidden', st !== 'web');
       document.getElementById('create-rss-fields').classList.toggle('hidden', st !== 'rss');
@@ -1017,10 +1083,12 @@ export const prerender = true;
       updateCreateFormatHint();
       invalidateS3Probe();
       invalidateDriveProbe();
+      invalidateM365Probe();
       invalidateGitProbe();
       invalidateWebProbe();
       invalidateRSSProbe();
       if (st === 'drive') applyDriveStdDefaultsOnly();
+      if (st === 'microsoft365') loadM365Datasources();
       if (st === 'git') onGitModeChange();
       updateCreateSubmitState();
     }
@@ -1127,6 +1195,108 @@ export const prerender = true;
         }
       } catch (e) {
         driveProbeOk = false;
+        if (st) {
+          st.textContent = e.message || 'Probe failed';
+          st.style.color = 'var(--danger)';
+        }
+      }
+      updateCreateSubmitState();
+    }
+
+    function onM365ModeChange() {
+      const mode = document.getElementById('create-m365-mode')?.value || 'external_inline';
+      document.getElementById('create-m365-inline')?.classList.toggle('hidden', mode !== 'external_inline');
+      document.getElementById('create-m365-datasource')?.classList.toggle('hidden', mode !== 'external_datasource');
+      invalidateM365Probe();
+    }
+
+    function invalidateM365Probe() {
+      m365ProbeOk = false;
+      m365ProbeFingerprint = '';
+      const st = document.getElementById('create-m365-probe-status');
+      if (st) st.textContent = '';
+      document.getElementById('create-m365-preview')?.classList.add('hidden');
+      updateCreateSubmitState();
+    }
+
+    function buildM365ProbePayload() {
+      const mode = document.getElementById('create-m365-mode')?.value || 'external_inline';
+      const payload = {
+        microsoft365_connection_mode: mode,
+        microsoft365_folder_path: document.getElementById('create-m365-folder')?.value?.trim() || '',
+        microsoft365_file_pattern: document.getElementById('create-m365-pattern')?.value?.trim() || '*',
+        microsoft365_recursive: !!document.getElementById('create-m365-recursive')?.checked,
+      };
+      if (mode === 'external_datasource') {
+        payload.datasource_id = document.getElementById('create-m365-datasource-id')?.value || '';
+      } else {
+        payload.microsoft365_inline_config = {
+          tenant_id: document.getElementById('create-m365-tenant')?.value?.trim() || '',
+          client_id: document.getElementById('create-m365-client-id')?.value?.trim() || '',
+          client_secret: document.getElementById('create-m365-client-secret')?.value || '',
+          site_hostname: document.getElementById('create-m365-site-host')?.value?.trim() || '',
+          site_path: document.getElementById('create-m365-site-path')?.value?.trim() || '/',
+        };
+      }
+      return payload;
+    }
+
+    async function loadM365Datasources() {
+      const sel = document.getElementById('create-m365-datasource-id');
+      if (!sel) return;
+      try {
+        const res = await fetch('/api/v1/datasources', { credentials: 'include' });
+        if (!res.ok) return;
+        const rows = await res.json();
+        const items = (rows || []).filter((d) => d.kind === 'microsoft365');
+        sel.innerHTML =
+          '<option value="">Select datasource…</option>' +
+          items.map((d) => `<option value="${d.id}">${escapeHtml(d.name)}</option>`).join('');
+      } catch (_e) {}
+    }
+
+    async function probeM365Connection() {
+      const payload = buildM365ProbePayload();
+      const fp = JSON.stringify(payload);
+      const st = document.getElementById('create-m365-probe-status');
+      if (st) {
+        st.textContent = 'Testing…';
+        st.style.color = 'var(--text-muted)';
+      }
+      try {
+        const res = await fetch('/api/v1/knowledge/microsoft365-probe', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          m365ProbeOk = false;
+          if (st) {
+            st.textContent = data.message || 'Connection failed';
+            st.style.color = 'var(--danger)';
+          }
+          updateCreateSubmitState();
+          return;
+        }
+        m365ProbeOk = true;
+        m365ProbeFingerprint = fp;
+        if (st) {
+          st.textContent = data.message || 'Connected';
+          st.style.color = 'var(--success)';
+        }
+        const prev = document.getElementById('create-m365-preview');
+        const ul = document.getElementById('create-m365-preview-names');
+        if (prev && ul && data.sample) {
+          ul.innerHTML = (data.sample.file_names || [])
+            .map((n) => `<li>${escapeHtml(n)}</li>`)
+            .join('');
+          if (data.sample.truncated) ul.innerHTML += '<li class="text-[var(--text-muted)]">… more files</li>';
+          prev.classList.remove('hidden');
+        }
+      } catch (e) {
+        m365ProbeOk = false;
         if (st) {
           st.textContent = e.message || 'Probe failed';
           st.style.color = 'var(--danger)';
@@ -1934,6 +2104,13 @@ export const prerender = true;
           return;
         }
       }
+      if (sourceType === 'microsoft365') {
+        const fp = JSON.stringify(buildM365ProbePayload());
+        if (!m365ProbeOk || fp !== m365ProbeFingerprint) {
+          window.sofiaToast?.('Run Test connection successfully first', 'error');
+          return;
+        }
+      }
       if (sourceType === 'git') {
         const fp = JSON.stringify(buildGitProbePayload());
         if (!gitProbeOk || fp !== gitProbeFingerprint) {
@@ -1989,6 +2166,19 @@ export const prerender = true;
           body.drive_inline_config = probe.drive_inline_config;
         }
       }
+      if (body.source_type === 'microsoft365') {
+        const probe = buildM365ProbePayload();
+        body.microsoft365_connection_mode = probe.microsoft365_connection_mode;
+        body.microsoft365_folder_path = probe.microsoft365_folder_path || '';
+        body.microsoft365_file_pattern = probe.microsoft365_file_pattern || '*';
+        body.microsoft365_recursive = probe.microsoft365_recursive;
+        body.sync_schedule = document.getElementById('create-m365-schedule')?.value || '';
+        if (probe.microsoft365_connection_mode === 'external_datasource') {
+          body.datasource_id = probe.datasource_id;
+        } else {
+          body.microsoft365_inline_config = probe.microsoft365_inline_config;
+        }
+      }
       if (body.source_type === 'git') {
         const probe = buildGitProbePayload();
         body.git_connection_mode = probe.git_connection_mode;
@@ -2034,6 +2224,9 @@ export const prerender = true;
       }
       if (sourceType === 'drive') {
         window.sofiaToast?.('Collection created — initial Drive sync started in background', 'success');
+      }
+      if (sourceType === 'microsoft365') {
+        window.sofiaToast?.('Collection created — initial SharePoint sync started in background', 'success');
       }
       if (sourceType === 'git') {
         window.sofiaToast?.('Collection created — initial Git sync started in background', 'success');
@@ -3224,7 +3417,7 @@ export const prerender = true;
       document.getElementById('detail-meta').textContent = pgField(k.description) || '';
       updateDetailStatusBadge(k);
       document.getElementById('detail-source').textContent =
-        st === 's3' ? 'S3 prefix' : st === 'drive' ? 'Google Drive' : st === 'git' ? 'Git' : st === 'web' ? 'Web crawl' : st === 'rss' ? 'RSS Feed' : st === 'graph' ? 'Graph memory' : 'Files';
+        st === 's3' ? 'S3 prefix' : st === 'drive' ? 'Google Drive' : st === 'microsoft365' ? 'SharePoint' : st === 'git' ? 'Git' : st === 'web' ? 'Web crawl' : st === 'rss' ? 'RSS Feed' : st === 'graph' ? 'Graph memory' : 'Files';
       const count = k.documentCount ?? k.document_count ?? (k.documents || []).length;
       const countEl = document.getElementById('detail-doc-count');
       if (countEl) {
@@ -3248,15 +3441,17 @@ export const prerender = true;
       }
       document.getElementById('detail-s3-actions').classList.toggle('hidden', st !== 's3');
       document.getElementById('detail-drive-actions').classList.toggle('hidden', st !== 'drive');
+      document.getElementById('detail-m365-actions')?.classList.toggle('hidden', st !== 'microsoft365');
       document.getElementById('detail-git-actions').classList.toggle('hidden', st !== 'git');
       document.getElementById('detail-web-actions').classList.toggle('hidden', st !== 'web');
       document.getElementById('detail-rss-actions').classList.toggle('hidden', st !== 'rss');
       document.getElementById('detail-documents-section')?.classList.toggle('hidden', st === 'graph');
       document.getElementById('detail-reindex-btn')?.classList.toggle('hidden', st === 'graph');
-      document.getElementById('detail-upload-zone').classList.toggle('hidden', st === 's3' || st === 'drive' || st === 'git' || st === 'web' || st === 'rss' || st === 'graph');
+      document.getElementById('detail-upload-zone').classList.toggle('hidden', st === 's3' || st === 'drive' || st === 'git' || st === 'web' || st === 'rss' || st === 'graph' || st === 'microsoft365');
       renderFormatHint('detail', st);
       renderDetailS3Meta(k);
       renderDetailDriveMeta(k);
+      renderDetailM365Meta(k);
       renderDetailGitMeta(k);
       renderDetailWebMeta(k);
       renderDetailRSSMeta(k);
@@ -3485,6 +3680,84 @@ export const prerender = true;
         }
       }
       if (syncBtn) syncBtn.disabled = indexing;
+    }
+
+    function renderDetailM365Meta(k) {
+      const metaEl = document.getElementById('detail-m365-meta');
+      const progEl = document.getElementById('detail-m365-sync-progress');
+      const syncBtn = document.querySelector('#detail-m365-actions button');
+      if (!metaEl) return;
+      const st = k.sourceType || k.source_type || 'files';
+      if (st !== 'microsoft365') {
+        metaEl.classList.add('hidden');
+        metaEl.innerHTML = '';
+        if (progEl) progEl.textContent = '';
+        if (syncBtn) syncBtn.disabled = false;
+        return;
+      }
+      const parts = [];
+      const mode = pgField(k.microsoft365ConnectionMode || k.microsoft365_connection_mode) || 'external_inline';
+      parts.push('Connection: ' + mode);
+      const host = pgField(k.microsoft365SiteHostname || k.microsoft365_site_hostname);
+      if (host) parts.push('Site: ' + host);
+      const sitePath = pgField(k.microsoft365SitePath || k.microsoft365_site_path);
+      if (sitePath) parts.push('Site path: ' + sitePath);
+      const folder = pgField(k.microsoft365FolderPath || k.microsoft365_folder_path);
+      if (folder) parts.push('Folder: ' + folder);
+      const pattern = pgField(k.microsoft365FilePattern || k.microsoft365_file_pattern) || '*';
+      parts.push('Pattern: ' + pattern);
+      const rec = k.microsoft365Recursive ?? k.microsoft365_recursive;
+      parts.push('Recursive: ' + (rec ? 'yes' : 'no'));
+      const ds = pgField(k.microsoft365DatasourceName || k.microsoft365_datasource_name);
+      if (ds) parts.push('Datasource: ' + ds);
+      const sched = pgField(k.syncSchedule || k.sync_schedule);
+      parts.push('Schedule: ' + formatSyncSchedule(sched));
+      const last = pgTime(k.lastSyncedAt || k.last_synced_at);
+      if (last) parts.push('Last sync: ' + last);
+      const err = pgField(k.lastError || k.last_error);
+      if (err) parts.push('Last error: ' + err);
+      metaEl.innerHTML = parts.map((p) => '<div>' + escapeHtml(p) + '</div>').join('');
+      metaEl.classList.remove('hidden');
+      const indexing = knowledgeIndexActive(k);
+      if (progEl) {
+        if (indexing) progEl.textContent = 'Indexing in progress…';
+        else if (!progEl.textContent?.includes('Sync in progress')) progEl.textContent = '';
+      }
+      if (syncBtn) syncBtn.disabled = indexing;
+    }
+
+    async function syncMicrosoft365() {
+      if (!currentKnowledgeId) return;
+      const ok = await window.sofiaConfirm?.({
+        title: 'Sync SharePoint',
+        message: 'Import files from SharePoint and reindex?',
+      });
+      if (!ok) return;
+      const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/sync-microsoft365`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        if (data.requeued) {
+          window.sofiaToast?.('SharePoint sync queued in background', 'success');
+          const prog = document.getElementById('detail-m365-sync-progress');
+          if (prog) prog.textContent = 'Sync in progress…';
+        } else {
+          window.sofiaToast?.('SharePoint sync started', 'success');
+        }
+        await loadDocuments(currentKnowledgeId);
+        loadKnowledge();
+        await openDetail(currentKnowledgeId);
+      } else {
+        const title = res.status === 409 ? 'Index in progress' : 'Sync failed';
+        await window.sofiaConfirm?.({
+          title,
+          message: data.error || 'Sync failed',
+          infoOnly: true,
+          danger: true,
+        });
+      }
     }
 
     async function syncDrive() {

@@ -19,8 +19,9 @@ const (
 	IndexOwnerS3Sync    = "s3_sync"
 	IndexOwnerDriveSync = "drive_sync"
 	IndexOwnerGitSync   = "git_sync"
-	IndexOwnerWebSync   = "web_sync"
-	IndexOwnerReindex   = "reindex"
+	IndexOwnerWebSync          = "web_sync"
+	IndexOwnerMicrosoft365Sync = "microsoft365_sync"
+	IndexOwnerReindex          = "reindex"
 	IndexOwnerIngest    = "ingest"
 
 	indexLockStaleSecs = 6 * 3600

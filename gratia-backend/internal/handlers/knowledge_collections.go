@@ -39,7 +39,12 @@ type CreateKnowledgeCollectionRequest struct {
 	WebInlineConfig     json.RawMessage `json:"web_inline_config,omitempty"`
 	SyncSchedule        string          `json:"sync_schedule,omitempty"`
 	EmbeddingLLMID      string          `json:"embedding_llm_id"`
-	GraphConfig         json.RawMessage `json:"graph_config,omitempty"`
+	GraphConfig                 json.RawMessage `json:"graph_config,omitempty"`
+	Microsoft365ConnectionMode  string          `json:"microsoft365_connection_mode,omitempty"`
+	Microsoft365InlineConfig    json.RawMessage `json:"microsoft365_inline_config,omitempty"`
+	Microsoft365FolderPath      string          `json:"microsoft365_folder_path,omitempty"`
+	Microsoft365FilePattern     string          `json:"microsoft365_file_pattern,omitempty"`
+	Microsoft365Recursive       *bool           `json:"microsoft365_recursive,omitempty"`
 }
 
 type KnowledgeDetailResponse struct {
@@ -65,8 +70,8 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "source_type required")
 		return
 	}
-	if sourceType != "files" && sourceType != "s3" && sourceType != "drive" && sourceType != "git" && sourceType != "web" && sourceType != "rss" && sourceType != "graph" {
-		httpx.WriteError(w, http.StatusBadRequest, "source_type must be files, s3, drive, git, web, rss, or graph")
+	if sourceType != "files" && sourceType != "s3" && sourceType != "drive" && sourceType != "git" && sourceType != "web" && sourceType != "rss" && sourceType != "graph" && sourceType != "microsoft365" {
+		httpx.WriteError(w, http.StatusBadRequest, "source_type must be files, s3, drive, git, web, rss, graph, or microsoft365")
 		return
 	}
 
@@ -122,6 +127,17 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 	var driveInline []byte
 	var gitInline []byte
 	var webInline []byte
+	m365ConnMode := pgtype.Text{}
+	var m365Inline []byte
+	m365Folder := pgtype.Text{String: strings.TrimSpace(req.Microsoft365FolderPath), Valid: strings.TrimSpace(req.Microsoft365FolderPath) != ""}
+	m365Pattern := strings.TrimSpace(req.Microsoft365FilePattern)
+	if m365Pattern == "" {
+		m365Pattern = "*"
+	}
+	m365Recursive := true
+	if req.Microsoft365Recursive != nil {
+		m365Recursive = *req.Microsoft365Recursive
+	}
 	driveFolder := pgtype.Text{String: strings.TrimSpace(req.DriveFolderID), Valid: strings.TrimSpace(req.DriveFolderID) != ""}
 	gitPathPrefix := pgtype.Text{String: strings.Trim(knowledgesvc.NormalizePrefix(req.GitPathPrefix), "/"), Valid: strings.TrimSpace(req.GitPathPrefix) != ""}
 	gitBranch := pgtype.Text{String: strings.TrimSpace(req.GitBranch), Valid: strings.TrimSpace(req.GitBranch) != ""}
@@ -204,8 +220,21 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if sourceType == "microsoft365" {
+		var err error
+		m365ConnMode, datasourceID, m365Inline, err = knowledgesvc.ValidateMicrosoft365CreateInput(
+			req.Microsoft365ConnectionMode,
+			req.DatasourceID,
+			req.Microsoft365InlineConfig,
+		)
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+
 	nextSync := knowledgesvc.ComputeNextSyncAt(strings.TrimSpace(req.SyncSchedule))
-	if sourceType != "s3" && sourceType != "drive" && sourceType != "git" && sourceType != "web" && sourceType != "rss" {
+	if sourceType != "s3" && sourceType != "drive" && sourceType != "git" && sourceType != "web" && sourceType != "rss" && sourceType != "microsoft365" {
 		nextSync = pgtype.Timestamptz{Valid: false}
 	} else if trimmed := strings.TrimSpace(req.SyncSchedule); trimmed != "" {
 		if err := knowledgesvc.ValidateSyncScheduleAgainstLastIndex(trimmed, 0); err != nil {
@@ -231,8 +260,13 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		GitInlineConfig:     gitInline,
 		GitPathPrefix:       gitPathPrefix,
 		GitBranch:           gitBranch,
-		WebInlineConfig:     webInline,
-		SyncSchedule:        pgtype.Text{String: strings.TrimSpace(req.SyncSchedule), Valid: strings.TrimSpace(req.SyncSchedule) != ""},
+		WebInlineConfig:            webInline,
+		Microsoft365ConnectionMode: m365ConnMode,
+		Microsoft365InlineConfig:   m365Inline,
+		Microsoft365FolderPath:     m365Folder,
+		Microsoft365FilePattern:    m365Pattern,
+		Microsoft365Recursive:      m365Recursive,
+		SyncSchedule:               pgtype.Text{String: strings.TrimSpace(req.SyncSchedule), Valid: strings.TrimSpace(req.SyncSchedule) != ""},
 		NextSyncAt:          nextSync,
 	})
 	if err != nil {
@@ -261,6 +295,9 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 			Metadata: meta,
 		})
 		_ = knowledgesvc.EnqueueKnowledgeRSSSync(ctx, queries, k.ID, knowledgesvc.IndexTriggerInitialSync)
+	}
+	if sourceType == "microsoft365" {
+		_ = knowledgesvc.EnqueueKnowledgeMicrosoft365Sync(ctx, queries, k.ID, knowledgesvc.IndexTriggerInitialSync)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -398,6 +435,31 @@ func GetKnowledgeDetail(w http.ResponseWriter, r *http.Request) {
 		payload["edge_count"] = edgeCount
 		payload["graph_write_enabled"] = k.GraphWriteEnabled
 		payload["graph_config"] = json.RawMessage(k.GraphConfig)
+	}
+	if k.SourceType == "microsoft365" {
+		loc := knowledgesvc.Microsoft365DisplayLocationFor(ctx, queries, k)
+		payload["microsoft365_connection_mode"] = loc.Mode
+		payload["microsoft365_folder_path"] = loc.FolderPath
+		payload["microsoft365_file_pattern"] = loc.FilePattern
+		payload["microsoft365_recursive"] = loc.Recursive
+		payload["microsoft365_site_hostname"] = loc.SiteHostname
+		payload["microsoft365_site_path"] = loc.SitePath
+		if loc.Datasource != "" {
+			payload["microsoft365_datasource_name"] = loc.Datasource
+		}
+		if len(k.Microsoft365InlineConfig) > 0 {
+			var cfg map[string]interface{}
+			if json.Unmarshal(k.Microsoft365InlineConfig, &cfg) == nil {
+				if _, ok := cfg["client_secret"]; ok && cfg["client_secret"] != nil && cfg["client_secret"] != "" {
+					payload["microsoft365_inline_has_secret"] = true
+				}
+				cfg["client_secret"] = ""
+				payload["microsoft365_inline_config"] = cfg
+			}
+		}
+		if k.DatasourceID.Valid {
+			payload["datasource_id"] = k.DatasourceID.UUID
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -702,6 +764,68 @@ func ProbeKnowledgeRSS(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	out, err := knowledgesvc.ProbeRSSFeed(ctx, req.FeedURL)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/knowledge_collections", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
+}
+
+func SyncKnowledgeMicrosoft365(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	res, err := knowledgesvc.SyncFromMicrosoft365(ctx, queries, id, knowledgesvc.IndexTriggerManualSync)
+	if err != nil {
+		if errors.Is(err, knowledgesvc.ErrIndexInProgress) {
+			httpx.WriteError(w, http.StatusConflict, err.Error())
+			return
+		}
+		httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(res)
+}
+
+// ProbeKnowledgeMicrosoft365 tests SharePoint Graph connectivity before create.
+func ProbeKnowledgeMicrosoft365(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Microsoft365ConnectionMode string          `json:"microsoft365_connection_mode"`
+		DatasourceID             string          `json:"datasource_id,omitempty"`
+		Microsoft365InlineConfig json.RawMessage `json:"microsoft365_inline_config,omitempty"`
+		Microsoft365FolderPath   string          `json:"microsoft365_folder_path,omitempty"`
+		Microsoft365FilePattern  string          `json:"microsoft365_file_pattern,omitempty"`
+		Microsoft365Recursive    *bool           `json:"microsoft365_recursive,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	dsID := uuid.Nil
+	if strings.TrimSpace(req.DatasourceID) != "" {
+		var err error
+		dsID, err = uuid.Parse(strings.TrimSpace(req.DatasourceID))
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid datasource_id")
+			return
+		}
+	}
+	recursive := true
+	if req.Microsoft365Recursive != nil {
+		recursive = *req.Microsoft365Recursive
+	}
+	out, err := knowledgesvc.ProbeMicrosoft365Connection(
+		ctx, queries, req.Microsoft365ConnectionMode, dsID, req.Microsoft365InlineConfig,
+		req.Microsoft365FolderPath, req.Microsoft365FilePattern, recursive,
+	)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge_collections", err)
 		return

@@ -1,6 +1,6 @@
 # Plan: Fuentes de Knowledge en GratiaMesh v2
 
-> Última actualización: 2026-06-05 (§2.3 graph memory; §3.1 graph ✅)
+> Última actualización: 2026-06-05 (§3.1 microsoft365 SharePoint ✅)
 > Relacionado: [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) (L3 Datos, L4 Conocimiento), [`LLM_PROVIDERS_PLAN.md`](LLM_PROVIDERS_PLAN.md) (patrón de plan por dominio)
 
 Este documento define el **catálogo de fuentes de datos** para ingestión RAG, la **arquitectura de conectores**, el **roadmap por fases** y las **decisiones de producto** acordadas para GratiaMesh v2.
@@ -52,7 +52,7 @@ Listado remoto → comparación etag/mtime/hash → descarga → **Apache Tika**
 | Upload manual | `files` | N/A (evento por upload) |
 | S3 / MinIO / SeaweedFS | `s3` | ListObjects + ETag |
 | Google Drive | `drive` | Drive API + modifiedTime |
-| SharePoint / OneDrive | `microsoft365` (propuesto) | Graph API + delta tokens |
+| SharePoint / OneDrive | `microsoft365` | Graph API + delta tokens (MVP: SharePoint doc libraries ✅) |
 | SMB / CIFS | `smb` | mtime + size |
 | Git | `git` | commit SHA + path filter |
 | Azure Blob / GCS | `s3` (compatible) o alias | ETag |
@@ -105,11 +105,12 @@ Plan detallado: [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md).
 | Web crawl | `web` | ✅ BFS crawl + tombstone (`00019`, `worker_sync_web`) | ✅ probe + sync en `/knowledge` |
 | RSS/Atom | `rss` | ✅ feed fetch + entry ingest (`00022`, `worker_sync_rss`) | ✅ probe + sync en `/knowledge` |
 | **Graph memory** | `graph` | ✅ property graph PG + tools + async mutations (`00023`, `GraphMutationJob`) | ✅ CRUD nodos/aristas en `/knowledge` |
+| **SharePoint (M365)** | `microsoft365` | ✅ Graph sync + probe + schedule (`00024`, `SyncKnowledgeMicrosoft365Job`) | ✅ wizard + sync en `/knowledge` |
 
-Constraint DB actual (`migrations/00023_knowledge_graph.sql`):
+Constraint DB actual (`migrations/00024_knowledge_microsoft365.sql` extiende `00023`):
 
 ```sql
-CHECK (source_type IN ('files', 's3', 'drive', 'git', 'web', 'rss', 'graph'))
+CHECK (source_type IN ('files', 's3', 'drive', 'git', 'web', 'rss', 'graph', 'microsoft365'))
 ```
 
 Campos graph en `gratia.knowledge`: `graph_write_enabled`, `graph_config` (JSONB). Tablas `knowledge_graph_nodes`, `knowledge_graph_edges`, `knowledge_graph_mutations`. Plan detallado: [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md).
@@ -144,7 +145,7 @@ Fuentes validadas como **core del producto**:
 | **Files** | file-like | Core OSS | ✅ hecho |
 | **S3** | file-like | Core OSS | ✅ hecho |
 | **Google Drive** | file-like | Core OSS | ✅ hecho |
-| **SharePoint** | file-like | Core OSS | P0 — fase 2 |
+| **SharePoint** | file-like | Core OSS | ✅ MVP (`microsoft365`, ver [`MICROSOFT365_KNOWLEDGE_IMPLEMENTATION.md`](MICROSOFT365_KNOWLEDGE_IMPLEMENTATION.md)) |
 | **Git** | file-like | Core OSS | ✅ fase 2 (2026-05-30) |
 | **SMB** | file-like | Core OSS | P0 — fase 2 |
 | **SQL** | record-like | Core OSS | P0 — fase 2 (data retriever) |
@@ -485,7 +486,7 @@ Fase 1 — actual ✅
 └── sync schedule (S3, Drive)
 
 Fase 2 — paridad v1 + enterprise docs
-├── SharePoint / M365 (Graph API)
+├── SharePoint / M365 (Graph API) ✅ (00024, probe + sync + UI)
 ├── Git ✅ (00018, sync + probe + UI)
 ├── SMB
 ├── SQL data retriever (worker sync)

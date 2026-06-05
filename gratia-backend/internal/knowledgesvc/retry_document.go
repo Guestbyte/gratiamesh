@@ -17,7 +17,7 @@ func RetryDocumentIngest(ctx context.Context, q *db.Queries, knowledgeID, docID 
 		return err
 	}
 	owner := pgText(k.IndexLockOwner)
-	if IsKnowledgeIndexActive(k) && owner != IndexOwnerS3Sync && owner != IndexOwnerDriveSync && owner != IndexOwnerGitSync && owner != IndexOwnerWebSync {
+	if IsKnowledgeIndexActive(k) && owner != IndexOwnerS3Sync && owner != IndexOwnerDriveSync && owner != IndexOwnerGitSync && owner != IndexOwnerWebSync && owner != IndexOwnerMicrosoft365Sync {
 		RecordIndexRunSkipped(ctx, q, knowledgeID, IndexTriggerRetry, ErrIndexInProgress.Error())
 		return ErrIndexInProgress
 	}

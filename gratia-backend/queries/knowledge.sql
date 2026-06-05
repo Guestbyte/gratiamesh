@@ -9,9 +9,11 @@ INSERT INTO gratia.knowledge (
     s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, next_sync_at,
     drive_connection_mode, drive_inline_config, drive_folder_id,
     git_connection_mode, git_inline_config, git_path_prefix, git_branch,
-    web_inline_config
+    web_inline_config,
+    microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path,
+    microsoft365_file_pattern, microsoft365_recursive
 )
-VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
 RETURNING *;
 
 -- name: GetKnowledgeByID :one
@@ -41,6 +43,10 @@ SET name = sqlc.arg('name'),
     git_path_prefix = COALESCE(sqlc.narg('git_path_prefix'), git_path_prefix),
     git_branch = COALESCE(sqlc.narg('git_branch'), git_branch),
     web_inline_config = COALESCE(sqlc.narg('web_inline_config')::jsonb, web_inline_config),
+    microsoft365_inline_config = COALESCE(sqlc.narg('microsoft365_inline_config')::jsonb, microsoft365_inline_config),
+    microsoft365_folder_path = COALESCE(sqlc.narg('microsoft365_folder_path'), microsoft365_folder_path),
+    microsoft365_file_pattern = COALESCE(sqlc.narg('microsoft365_file_pattern'), microsoft365_file_pattern),
+    microsoft365_recursive = COALESCE(sqlc.narg('microsoft365_recursive'), microsoft365_recursive),
     updated_at = now()
 WHERE id = sqlc.arg('id')
 RETURNING *;
@@ -139,6 +145,21 @@ WHERE source_type = 'web'
   AND (next_sync_at IS NULL OR next_sync_at <= now())
 ORDER BY next_sync_at NULLS FIRST
 LIMIT $1;
+
+-- name: ListKnowledgeDueForMicrosoft365Sync :many
+SELECT * FROM gratia.knowledge
+WHERE source_type = 'microsoft365'
+  AND sync_schedule IS NOT NULL AND sync_schedule <> ''
+  AND (next_sync_at IS NULL OR next_sync_at <= now())
+ORDER BY next_sync_at NULLS FIRST
+LIMIT $1;
+
+-- name: UpdateKnowledgeMicrosoft365SiteDrive :exec
+UPDATE gratia.knowledge
+SET microsoft365_site_id = COALESCE(sqlc.narg('site_id'), microsoft365_site_id),
+    microsoft365_drive_id = COALESCE(sqlc.narg('drive_id'), microsoft365_drive_id),
+    updated_at = now()
+WHERE id = sqlc.arg('id');
 
 -- name: UpdateKnowledgeGitLastCommit :exec
 UPDATE gratia.knowledge

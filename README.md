@@ -233,6 +233,8 @@ gratia-backend/
 | POST | `/api/v1/knowledge/git-probe` | Probe repo Git |
 | POST | `/api/v1/knowledge/web-probe` | Probe seed URL |
 | POST | `/api/v1/knowledge/rss-probe` | Probe RSS feed URL |
+| POST | `/api/v1/knowledge/microsoft365-probe` | Probe SharePoint Graph (pre-create) |
+| POST | `/api/v1/knowledge/{id}/sync-microsoft365` | Sync SharePoint manual |
 | GET/POST | `/api/v1/knowledge/{id}/graph/nodes` | Listar / crear nodos (`source_type=graph`) |
 | GET/PUT/DELETE | `/api/v1/knowledge/{id}/graph/nodes/{node_id}` | CRUD nodo |
 | GET/POST | `/api/v1/knowledge/{id}/graph/edges` | Listar / crear aristas |

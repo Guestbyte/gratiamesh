@@ -185,6 +185,7 @@ func (s *Server) Run() {
 	jobs.ScheduleKnowledgeDriveSyncEvery(ctx, queries, 60*time.Second)
 	jobs.ScheduleKnowledgeGitSyncEvery(ctx, queries, 60*time.Second)
 	jobs.ScheduleKnowledgeWebSyncEvery(ctx, queries, 60*time.Second)
+	jobs.ScheduleKnowledgeMicrosoft365SyncEvery(ctx, queries, 60*time.Second)
 
 	port := os.Getenv("PORT")
 	if port == "" {

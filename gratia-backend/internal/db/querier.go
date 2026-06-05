@@ -189,6 +189,7 @@ type Querier interface {
 	ListKnowledgeDocumentsWithSourceURI(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaKnowledgeDocument, error)
 	ListKnowledgeDueForDriveSync(ctx context.Context, limit int32) ([]GratiaKnowledge, error)
 	ListKnowledgeDueForGitSync(ctx context.Context, limit int32) ([]GratiaKnowledge, error)
+	ListKnowledgeDueForMicrosoft365Sync(ctx context.Context, limit int32) ([]GratiaKnowledge, error)
 	ListKnowledgeDueForS3Sync(ctx context.Context, limit int32) ([]GratiaKnowledge, error)
 	ListKnowledgeDueForWebSync(ctx context.Context, limit int32) ([]GratiaKnowledge, error)
 	ListKnowledgeEmbeddingStorageStats(ctx context.Context, dollar_1 []uuid.UUID) ([]ListKnowledgeEmbeddingStorageStatsRow, error)
@@ -245,6 +246,7 @@ type Querier interface {
 	UpdateKnowledgeError(ctx context.Context, arg UpdateKnowledgeErrorParams) error
 	UpdateKnowledgeGitLastCommit(ctx context.Context, arg UpdateKnowledgeGitLastCommitParams) error
 	UpdateKnowledgeIndexRunProgress(ctx context.Context, arg UpdateKnowledgeIndexRunProgressParams) (GratiaKnowledgeIndexRun, error)
+	UpdateKnowledgeMicrosoft365SiteDrive(ctx context.Context, arg UpdateKnowledgeMicrosoft365SiteDriveParams) error
 	UpdateKnowledgeStatus(ctx context.Context, arg UpdateKnowledgeStatusParams) error
 	UpdateKnowledgeStorageKey(ctx context.Context, arg UpdateKnowledgeStorageKeyParams) error
 	UpdateKnowledgeSyncSchedule(ctx context.Context, arg UpdateKnowledgeSyncScheduleParams) (GratiaKnowledge, error)

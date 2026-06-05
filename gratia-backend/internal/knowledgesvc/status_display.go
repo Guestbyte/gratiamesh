@@ -38,7 +38,7 @@ func ComputeKnowledgeDisplayStatus(in KnowledgeStatusInput) string {
 		return "error"
 	}
 	sched := strings.TrimSpace(in.SyncSchedule)
-	if (in.SourceType == "s3" || in.SourceType == "drive" || in.SourceType == "git" || in.SourceType == "web") &&
+	if (in.SourceType == "s3" || in.SourceType == "drive" || in.SourceType == "git" || in.SourceType == "web" || in.SourceType == "microsoft365") &&
 		sched != "" && in.NextSyncAt.Valid {
 		if time.Now().UTC().Before(in.NextSyncAt.Time) {
 			if in.Total == 0 || in.Ready > 0 || in.Ready+in.ErrorCount >= in.Total {

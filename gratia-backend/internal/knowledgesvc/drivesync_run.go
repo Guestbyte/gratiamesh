@@ -346,6 +346,12 @@ func enqueueFinalizeSyncJob(ctx context.Context, q *db.Queries, k db.GratiaKnowl
 			Phase:       phase,
 		}, 3, time.Now().Add(30*time.Second))
 	}
+	if k.SourceType == "microsoft365" {
+		return enqueueBackgroundJobIfNoPendingPhase(ctx, q, jobKindSyncKnowledgeMicrosoft365, k.ID, phase, SyncMicrosoft365JobArgs{
+			KnowledgeID: k.ID,
+			Phase:       phase,
+		}, 3, time.Now().Add(30*time.Second))
+	}
 	return enqueueBackgroundJobIfNoPendingPhase(ctx, q, jobKindSyncKnowledgeS3, k.ID, phase, SyncS3JobArgs{
 		KnowledgeID: k.ID,
 		Phase:       phase,

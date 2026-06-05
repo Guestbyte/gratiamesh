@@ -48,6 +48,9 @@ func loadDocumentBytes(ctx context.Context, doc db.GratiaKnowledgeDocument) ([]b
 		}
 		return nil, "", fmt.Errorf("web document has no stored content")
 	}
+	if strings.HasPrefix(uri, "microsoft365-datasource:") || strings.HasPrefix(uri, "microsoft365-inline:") {
+		return LoadDocumentBytesFromMicrosoft365(ctx, doc, microsoft365ItemIDFromURI(uri))
+	}
 	if doc.StorageKey.Valid && doc.StorageKey.String != "" && storage.Default().Enabled() {
 		data, ct, err := storage.Default().Get(ctx, doc.StorageKey.String)
 		if err != nil {

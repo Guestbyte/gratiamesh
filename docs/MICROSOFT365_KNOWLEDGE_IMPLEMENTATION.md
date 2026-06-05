@@ -2,7 +2,7 @@
 
 > **Proyecto:** GratiaMesh v2  
 > **Fecha:** 2026-06-05  
-> **Estado:** Planificado (Fase 2 — paridad SofIA)  
+> **Estado:** MVP implementado (2026-06-05) — migración `00024`, sync/probe/UI  
 > **Relacionado:** [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`STATUS.md`](../STATUS.md)
 
 ---
@@ -77,7 +77,7 @@ flowchart LR
 | Git | `git` | `git-probe` | `SyncKnowledgeGitJob` | ticker 60s | pgvector |
 | Web crawl | `web` | `web-probe` | `SyncKnowledgeWebJob` | ticker 60s | pgvector |
 | RSS/Atom | `rss` | `rss-probe` | `SyncKnowledgeRSSJob` | manual (gap schedule) | pgvector |
-| **Microsoft 365** | — | — | — | — | — |
+| **Microsoft 365** | `microsoft365` | ✅ probe + sync | ✅ worker | ✅ ticker 60s | pgvector |
 
 **Patrón de referencia:** `internal/knowledgesvc/drivesync_run.go` — fases `list → tombstone → finalize`, index lock, `source_uri` estable, `IngestKnowledgeDocumentJob` por documento.
 
@@ -1069,6 +1069,310 @@ gratia-backend/
 2. Decidir tipos de columna (`[]byte` consistente vs `JSONB`).
 3. Aplicar ajustes obligatorios 3, 5, 6, 7.
 4. Decidir auth approach (mejora 13).
+
+---
+
+## Consideraciones, recomendaciones y dudas detalladas del agente
+
+> Sección añadida tras revisión completa del codebase y del plan. Contiene observaciones que no son bloqueantes pero pueden evitar retrabajo significativo.
+
+---
+
+### 1. La dualidad `microsoft365` como nombre abarca demasiado
+
+El nombre `microsoft365` como `source_type` es técnicamente correcto (la plataforma subyacente es Graph API de Microsoft 365), pero introduce una ambigüedad de producto que ya se está notando en discrepancias internas del propio plan:
+
+- El MVP habla de **SharePoint document libraries** (`/sites/{site-id}/drive`).
+- La fase 2 habla de **OneDrive** (`/me/drive` o `/users/{id}/drive`).
+-sharepoint y OneDrive personales usan el **mismo endpoint base** (`graph.microsoft.com/v1.0`) pero **diferentes rutas de autorización**.
+
+**El problema real no técnico sino de permisos:** SharePoint document libraries en modo App-only requieren `Sites.Read.All`. OneDrive personal en modo App-only con `Files.Read.All` **no permite leer OneDrive personal de usuarios** a menos que la app tenga consentimiento admin de todo el tenant. Para OneDrive personal realmente funcional se necesita **Delegated auth** (OAuth on-behalf-of o auth code flow), lo cual implica:
+- Un frontend de autorización OAuth2 de Microsoft.
+- Manejo de `refresh_token` por usuario.
+- Una tabla `user_microsoft365_tokens` separada.
+- Probablemente un flujo PKCE.
+
+Esto no es un "+2 días" en la fase 2. Es un **+5-7 días** y un cambio arquitectónico de autenticación.
+
+**Recomendación:** Renombrar el `source_type` a `'sharepoint'` en el MVP. Si en el futuro se añade OneDrive, puede ser un `source_type = 'onedrive'` separado con su propia tabla de tokens. Esto evita que dentro de 6 meses tengamos código con `if source_type == "microsoft365" && config.resource_type == "onedrive"` — un anti-patrón que ya sufren otros productos que intentaron abstraer todo bajo "Microsoft 365".
+
+---
+
+### 2. La estimación de 8-9 días para MVP es optimista
+
+El plan estima "8-9 días persona" para el MVP completo (backend + tests + tests E2E básicos + UI). Tras revisar el patrón Drive (`drivesync_run.go`, `driveclient.go`, `driveprobe.go`), mi evaluación desglosada:
+
+| Tarea | Estimación plan | Mi estimación realista | Diferencia |
+|-------|---------------|----------------------|------------|
+| Migración SQL + sqlc generate | 0.5 días | 0.5 días | Ok |
+| Paquete `microsoft365config` + validación | 1.0 días | 1.5 días | El schema de Graph tiene más variantes que Drive |
+| Paquete `microsoft365client` + auth | 1.0 días | 2.0 días | OAuth client_credentials con token cache no trivial |
+| `sync_run` + `sync_batch` | 1.0 días | 1.5 días | Paginación `@odata.nextLink` es distinta a Drive |
+| `extract.go` + download | 0.5 días | 1.0 días | Office native files requieren lógica de export vía Graph |
+| Worker + schedule + runner | 0.5 días | 1.0 días | + debug de DLQ |
+| Probe connection + probe handler | 1.0 días | 1.0 días | Ok |
+| API handlers + routes | 0.5 días | 1.0 días | Validación de permisos admin |
+| Tests unitarios + integración | 1.0 días | 2.0 días | Necesita mock de Graph API real |
+| Tests E2E + Playwright | 0.5 días | 1.0 días | Requiere tenant de test real |
+| UI wizard + list + table | 1.0 días | 1.5 días | Paridad con Drive requiere más estados |
+| **TOTAL** | **~9 días** | **~13 días** | **+44%** |
+
+**Por qué es más lento que Drive:** El cliente de Google Drive tiene una SDK oficial (`google.golang.org/api/drive/v3`) que maneja paginación, retries y auth automáticamente. Microsoft Graph para Go no tiene SDK de primer nivel comparable; el `msgraph-sdk-go` es pesado, inestable y orientado a CRUD de directory, no a bulk file listing. El equipo probablemente terminará usando `net/http` + JSON manual, lo cual significa paginación, deserialización de `@odata.nextLink`, y manejo de errores Graph a mano.
+
+**Recomendación:** Ajustar la estimación a **12-14 días** en el plan, o definir un MVP reducido (sin probe datasource, sin tests E2E, sin wizard UI completo) que quepa en 9 días.
+
+---
+
+### 3. Dudas sobre la descarga de archivos Office nativos
+
+El plan menciona "binary download" como opción 1 y "export vía Graph" como opción 2. Esto es más complejo de lo que parece:
+
+SharePoint almacena archivos Office de dos formas:
+
+- **File real subido:** `driveItem` con `@microsoft.graph.downloadUrl` disponible. Se descarga el `.docx` o `.xlsx` binario. Esto funciona.
+- **Documento creado en línea:** El archivo existe como `driveItem` pero la descarga directa puede ser un ZIP con estructura OpenXML, no un `.docx` limpio. Graph ofrece `?format=pdf` para exportar a PDF, pero no ofrece `?format=txt` ni `?format=md`.
+
+**Esto significa que Tika recibirá archivos `.docx` o `.xlsx` binarios, no texto plano.** Tika sí puede extraer texto de `.docx`, pero el plan debería explicitar que Tika es el responsable del parseo, no un export de Graph a texto.
+
+**Duda abierta:** ¿Qué pasa con archivos de SharePoint que son **listas** (no document libraries) o **pages**? El plan asume que todo es `driveItem` dentro de un `drive`. SharePoint también tiene `listItems` y `sitePages` que no son `driveItems`. El conector de SofIA (`connector.py`) probablemente maneja esto. Sería útil revisar si el scope real son solo document libraries o también listas.
+
+**Recomendación:** Aclarar en el plan que el MVP solo soporta **document libraries** (archivos subidos), no listas, no site pages, no wikis.
+
+---
+
+### 4. La columna `microsoft365_site_url` es un riesgo de normalización
+
+El plan propone almacenar `site_url TEXT` en la tabla `knowledge`. Esto es consistente con `drive_folder_id` en la tabla Drive, pero introduce un punto débil:
+
+SharePoint URLs son human-friendly pero **no inmutables**. Si un admin renombra el site de "HR" a "Human-Resources", la URL cambia. El Graph API identifica sites por `site-id` (UUID), no por URL. Si se almacena URL como clave de lookup:
+- URL cambia → sync falla → necesita re-configuración manual por admin.
+- URL contiene caracteres especiales → parsing impredecible.
+
+**Recomendación:** Almacenar **tanto** `site_url` (display) como `site_id` (Graph UUID). El `site_id` es inmutable y se usa para todas las llamadas API. El `site_url` es solo para display en UI. El probe debería resolver `site_url` → `site_id` vía Graph `GET /sites?search=...` y almacenar ambos.
+
+Esto añade ~0.3 días al probe pero elimina un class de bugs de soporte.
+
+---
+
+### 5. La falta de `etag`/`last_modified` en `knowledge_documents` es deuda técnica
+
+El plan menciona `dedup eTag` como feature de fase 2. Pero el problema es más profundo: **la tabla `gratia.knowledge_documents` no tiene columna `source_etag` ni `source_modified_at`**.
+
+En `drivesync_run.go`, cada sync re-ingesta **todos** los archivos que pasan el filtro de tamaño. No hay deduplicación por hash ni por timestamp. Esto es cierto para **todas** las fuentes (S3, Drive, Git, Web), no solo M365.
+
+Significado práctico: Un sync de una colección Drive con 500 archivos → 500 jobs de ingest cada vez que corre el ticker, aunque ningún archivo haya cambiado. Con 32 colecciones × 60s intervalo = 960 sync runs/hora potenciales. Si cada uno encola 500 ingests, eso es **480,000 jobs/hora** en el peor caso.
+
+Para Microsoft 365 esto es aún peor porque Graph tiene rate limiting más agresivo que Drive.
+
+**Recomendación:** Considerar añadir `source_etag TEXT` y `source_modified_at TIMESTAMPTZ` a `knowledge_documents` en esta misma migración (o en la 00023 si es compartida). Esto permite dedup en la fase `list`:
+```go
+if existingDoc != nil && existingDoc.SourceEtag == item.ETag {
+    // skip: no changes
+    continue
+}
+```
+
+Esto reduce la carga de jobs en un 90+% para colecciones estables. Implementarlo ahora para M365 y aplicarlo retroactivamente a Drive/Git/Web es un win grande.
+
+---
+
+### 6. El naming de `microsoft365_inline_config` y `drive_inline_config` es un lío de seguridad
+
+A nivel de codebase, tenemos una deuda técnica general: **todos los inline configs contienen secretos en texto plano en PostgreSQL**.
+
+- `s3_inline_config`: `secret_key`
+- `drive_inline_config`: service account JSON completo con `private_key`
+- `git_inline_config`: posiblemente `password` o `token`
+- `web_inline_config`: menos sensible, pero podría tener `authorization`
+- `microsoft365_inline_config`: `client_secret`
+
+El plan propone enmascarar `client_secret` en respuestas GET. Esto está bien, pero no resuelve el problema de **encriptación en reposo**. PostgreSQL no encripta columnas específicas por defecto. Si alguien hace `pg_dump`, obtiene los secrets.
+
+**Recomendación:** Documentar explícitamente en el plan que **la seguridad en reposo depende del cifrado a nivel de volumen/storage de PostgreSQL** (ya debería estar en prod). A largo plazo, considerar encriptar todos los `*_inline_config` con `BIFROST_ENCRYPTION_KEY` igual que hace Bifrost para sus propias credenciales. Esto es un proyecto separado (~3 días) que afecta a todas las fuentes.
+
+---
+
+### 7. Orden de implementación: ¿M365 o Graph Memory primero?
+
+Ambos planes compiten por la migración `00023` (o `00024`). Si el equipo puede priorizar, considerar:
+
+**Microsoft 365 SharePoint:**
+- Impacto: Alto para usuarios enterprise que usan SharePoint.
+- Riesgo: Medio. Depende de infraexterna (tenant M365), rate limits, auth.
+- Tiempo: 12-14 días realistas.
+- Complejidad: Afuera (API externa con docs cambiantes).
+
+**Graph Memory (knowledge graph):**
+- Impacto: Alto para agentes multi-turno con memoria compartida.
+- Riesgo: Bajo. Todo es código interno + PostgreSQL CTEs.
+- Tiempo: 8-10 días (Fase 1 MVP lectura).
+- Complejidad: Adentro (lógica de dominio + CTEs SQL).
+
+**Recomendación:** Si hay que elegir uno para el próximo sprint, **Graph Memory primero**. Es puramente interno, no depende de infraexterna, no tiene rate limits, y el riesgo de "no funciona por culpa de Microsoft" es cero. Luego M365 con la infra Graph Memory ya establecida.
+
+---
+
+### 8. Dudas sobre el campo `file_size_bytes` en Graph
+
+El plan menciona `file_size_bytes` como límite de descarga. Graph API devuelve `size` en bytes para `driveItem`, pero:
+
+- Para archivos nativos de Office Online (creados en la web), el tamaño puede ser `0` hasta que se genere una versión binaria.
+- Para archivos grandes (>60MB en SharePoint Online), Graph puede devolver `size` pero el `@microsoft.graph.downloadUrl` requiere un flujo de descarga chunked (`Range` headers).
+
+El plan no menciona chunked download. Si un usuario sincroniza una biblioteca con videos de 500MB, el worker se quedará esperando un `io.ReadAll` de 500MB en memoria.
+
+**Recomendación:** Añadir un límite de tamaño estricto en la fase `list` (igual que Drive hace `maxFileSizeMB`): si `item.Size > maxFileSize*1024*1024`, loggear `SkippedOverLimit` y no encolar ingest. Esto ya existe en Drive; reutilizar la misma constante. Pero además, considerar usar `io.LimitReader` en el download para evitar OOM si Graph miente sobre el tamaño.
+
+---
+
+### 9. Recomendación: no implementar el datasource probe `kind=microsoft365` en MVP
+
+El plan propone un probe para `kind=microsoft365`. Pero para datasource inline (`external_inline`), el probe de knowledge (`POST /api/v1/knowledge/{id}/microsoft365-probe`) es suficiente y más útil porque:
+- Valida site + drive + folder + permisos de lectura.
+- Devuelve sample de archivos filtrados por `file_pattern`.
+- Chequea que los secrets funcionen.
+
+El probe de datasource (`/api/v1/datasources/{id}/probe`) sin folder_path solo puede checklist:
+- ¿Puedo autenticarme? (POST a token endpoint)
+- ¿Puedo listar sites? (requiere `Sites.Read.All`)
+
+Esto es menos útil para el usuario porque un datasource puede estar "connected" pero no tener acceso al site específico que quiere indexar.
+
+**Recomendación:** Omitir el probe de datasource para M365 en MVP. Implementarlo solo en fase 2 si hay demanda real. Esto ahorra 0.5 días.
+
+---
+
+### 10. Consideración sobre el UI y la experiencia de usuario
+
+El plan menciona "paridad con Drive" para UI. Pero SharePoint tiene conceptos que Drive no tiene:
+
+| Concepto Drive | Concepto SharePoint | Complejidad UI |
+|----------------|---------------------|----------------|
+| `folder_id` | `site` + `drive` + `folder_path` | Alta: 3 niveles de selección |
+| Lista plana de archivos | Document libraries + Lists + Pages | Media: necesita tabs |
+| Descarga directa | Export + versión + checkout | Alta: estados de file |
+
+Un wizard que copie exactamente el de Drive puede ser confuso para el usuario. El usuario de SharePoint espera:
+1. Seleccionar Site (o pegar URL).
+2. Seleccionar Document Library (un site puede tener varias).
+3. Opcionalmente seleccionar subcarpeta dentro de la library.
+4. Configurar si incluye subcarpetas (recursive).
+
+El campo `microsoft365_folder_path` en el modelo sugiere que esto ya se contempla, pero la UI necesitará probablemente 2-3 steps en el wizard en vez de 1 (como Drive que solo pide `folder_id`).
+
+**Recomendación:** En lugar de un wizard idéntico a Drive, diseñar un wizard de **3 steps**:
+1. Credentials (tenant, client_id, client_secret).
+2. Site selection (URL o dropdown de sites accesibles vía probe).
+3. Library + folder configuration.
+
+Esto aumenta la estimación de UI de 1.5 a 2.5 días.
+
+---
+
+### 11. El problema del `source_uri` para Microsoft 365
+
+Todas las fuentes usan un `source_uri` como clave de enrutamiento en `extract.go`:
+- S3: `s3://bucket/prefix/filename`
+- Drive: `drive-datasource:{datasource_id}:{file_id}` o `drive-inline:{knowledge_id}:{file_id}`
+- Git: `git-datasource:{datasource_id}:{commit}:{path}`
+- Web: `web:{url}`
+
+Para M365, el plan debería definir el formato exacto:
+
+**Opción A (file-centric):**
+```
+microsoft365-inline:{knowledge_id}:{drive_id}:{item_id}
+microsoft365-datasource:{datasource_id}:{drive_id}:{item_id}
+```
+
+**Opción B (path-centric):**
+```
+microsoft365-inline:{knowledge_id}:{site_id}:{drive_id}:{folder_path}/{filename}
+```
+
+Opción A es mejor porque `item_id` es inmutable (el file puede renombrarse pero el ID se mantiene). Opción B se rompe si el archivo se mueve.
+
+**Recomendación:** Usar **Opción A** con `driveItem.id` como identificador final. El `source_uri` debe ser:
+```
+microsoft365-inline:{knowledge_id}:{drive_item_id}
+```
+
+No necesita `drive_id` ni `site_id` en el URI porque eso se resuelve desde `knowledge_id` → `knowledge` record → `site_id`/`drive_id`. Esto mantiene los URIs cortos y evita duplicación.
+
+---
+
+### 12. La fase 2 (OneDrive) probablemente nunca debería implementarse en `source_type='microsoft365'`
+
+Ya mencionado brevemente pero merece profundidad. OneDrive personal tiene dos variantes:
+
+**OneDrive for Business (OD4B):**
+- Endpoint: `/users/{user-id}/drive`
+- Permisos: `Files.Read.All` + consentimiento admin
+- Cada usuario tiene un `drive`. Para indexar todo el tenant necesitas iterar `/users` primero.
+- Esto es factible con App-only auth pero requiere iteración sobre usuarios.
+
+**OneDrive Personal (consumer):**
+- Endpoint: `/me/drive` (pero no hay "me" en App-only)
+- Requiere Delegated auth (user interactive).
+- Nada que ver con SharePoint/OD4B.
+
+Si el futuro plan es soportar OD4B, podría ser un flag dentro de `microsoft365` config (`"resource_type": "onedrive_business"`).
+Si el futuro plan es soportar OneDrive Personal, debería ser un `source_type = 'onedrive'` completamente separado.
+
+**Recomendación:** En fase 2, restringir el scope a **OD4B tenant-wide** con App-only. Documentar explícitamente que OneDrive Personal (consumer) está **fuera de scope** y requeriría autenticación delegada con flujo OAuth interactivo.
+
+---
+
+### 13. Dudas sobre `skipped_count` y `failed_count` en el response
+
+El worker de sync retorna `SyncMicrosoft365Result`. El plan menciona `skipped_count` y `failed_count`. Pero:
+
+- ¿Qué cuenta como "skipped"? ¿Archivos que exceden `maxFileSize`? ¿Archivos que no pasan `IsSyncableKey`? ¿Carpetas?
+- ¿Qué cuenta como "failed"? ¿Fallo de descarga? ¿Fallo de encolado de ingest job? ¿Fallo de auth en mitad del sync?
+
+En `drivesync_run.go` no hay tracking de skipped/failed count granular. Se loguea pero no se acumula.
+
+**Recomendación:** Definir semántica exacta en el plan:
+- `skipped_count`: archivos que existen pero no pasan filtros (formato, tamaño).
+- `failed_count`: errores de red/Graph durante listado o descarga.
+- `error_count`: jobs de ingest encolados que luego fallan (esto no se sabe en el momento del sync; es un contador eventual consistente).
+
+Añadir estos campos al struct de resultado para consistencia con futuras métricas.
+
+---
+
+### 14. Consideración sobre tests: necesitamos un tenant de prueba real
+
+Los tests de integración para Microsoft 365 **no se pueden mockear con credenciales reales** de forma fiable. Microsoft Graph tiene comportamientos que cambian:
+- El formato de `@odata.nextLink` varía entre versiones beta y v1.0.
+- El campo `@microsoft.graph.downloadUrl` tiene una expiry (1h típicamente).
+- Los permisos `Sites.Read.All` requieren consentimiento admin en el tenant de test.
+
+**Recomendación:** Para tests E2E y de integración, configurar:
+1. Un **tenant de Azure AD de desarrollo** (gratis hasta 50 usuarios).
+2. Una app registration con secret rotado manualmente (no usable en CI público).
+3. Documentar en `CONTRIBUTING.md` cómo setear `MICROSOFT365_TEST_TENANT`, `MICROSOFT365_TEST_CLIENT_ID`, `MICROSOFT365_TEST_CLIENT_SECRET`.
+4. Marcar los tests como `t.Skip()` si las variables de entorno no están seteadas.
+
+No intentar mockear la API Graph con un servidor HTTP de test; la complejidad de `@odata` y paginación no justifica el esfuerzo comparado con usar un tenant real.
+
+---
+
+### Resumen de recomendaciones con impacto
+
+| # | Recomendación | Impacto | Esfuerzo |
+|---|--------------|---------|----------|
+| 1 | Renombrar `source_type` a `'sharepoint'` | Alto (evita deuda de nomenclatura) | 0.2 días |
+| 2 | Ajustar estimación a 13-14 días | Medio (expectativas realistas) | 0 días (doc) |
+| 3 | Almacenar `site_id` + `site_url` | Medio (robustez) | +0.3 días |
+| 4 | Añadir `source_etag` a `knowledge_documents` | Alto (reduce jobs 90%) | +1 día |
+| 5 | Implementar auth manual (POST token) primero | Medio (menos deps) | -1 día (ahorro) |
+| 6 | Omitir probe de datasource en MVP | Bajo | -0.5 días |
+| 7 | Wizard UI de 3 steps | Medio (UX) | +1 día |
+| 8 | Usar `driveItem.id` en `source_uri` | Medio (evita rotura por rename) | 0 días |
+| 9 | Documentar que OD Personal está fuera de scope | Bajo | 0 días |
+| 10 | Definir semántica de skipped/failed count | Bajo | 0.2 días |
+| 11 | Tenant de test real para integración | Alto (testabilidad) | 0.5 días setup |
 
 ---
 
