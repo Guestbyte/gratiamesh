@@ -1,13 +1,13 @@
 # Estado Actual — GratiaMesh
 
 > Última actualización: **2026-06-05**
-> Migraciones Goose: **00023** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
+> Migraciones Goose: **00024** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
 
 ## TL;DR
 
 - **Stack local:** `make dev` → API `:8080`, UI HMR `:4321`, login `root` / `root`
 - **Monolito Go** con UI Astro embebida (`make frontend-embed` antes de probar `:8080` sin HMR)
-- **Knowledge:** `files`, `s3`, `drive`, **`git`**, **`web`**, **`rss`**, **`graph`** (sync/crawl + probe + UI; graph = memoria relacional sin Tika)
+- **Knowledge:** `files`, `s3`, `drive`, **`git`**, **`web`**, **`rss`**, **`graph`**, **`microsoft365`** (SharePoint Graph; graph = memoria relacional sin Tika)
 - **Agentes:** tipos `leaf` / `chain` / `supervisor` / `external` + `orchestration_config` (migración 00017)
 - **Usage / tokens:** `gratia.usage_log` alimenta dashboard, acordeones LLM/usuario y métricas chat
 - **Observabilidad:** Langfuse OTLP (opt-in) con input/output en trazas chat y agent run
@@ -19,7 +19,8 @@
 
 | Área | Entregado |
 |------|-----------|
-| **Graph memory (MVP)** | Migración 00023, `graphrepo`/`graphsvc`, tools `search_graph_nodes`/`traverse_graph`/`mutate_graph`, worker `GraphMutationJob`, API CRUD nodos/aristas + traverse + retry mutaciones, UI tipo Graph en `/knowledge`, métricas Prometheus, E2E básico |
+| **Microsoft 365 / SharePoint** | Migración 00024, Graph client (app-only), probe + sync worker + schedule, UI wizard en `/knowledge` |
+| **Graph memory (MVP)** | Migración 00023, tools + async mutations, UI Graph |
 | **Fuente RSS** | Migración 00022, probe (`rss-probe`), sync worker (`sync-rss`), handlers, UI selector/campos/sync en `/knowledge` |
 | **Tokens Bifrost → dashboard** | Parseo de `usage` en respuestas JSON y SSE; KPI `chat_tokens_24h` y Recent Activity con datos reales tras chat |
 | **Fuente Git** | Migración 00018, probe, sync worker, handlers, UI en `/datasources` y `/knowledge` |
@@ -76,6 +77,7 @@
 | `web` | ✅ worker | ✅ | ✅ |
 | `rss` | ✅ worker | ✅ | ✅ |
 | `graph` | — (CRUD + async mutations) | traverse probe | ✅ |
+| `microsoft365` | ✅ worker + schedule | ✅ | ✅ |
 
 Pipeline documentos: Tika → chunk 800/100 → embed → pgvector · reindex · index run history · status `degraded`.  
 Pipeline graph: nodos/aristas en PG · tools sync + `GraphMutationJob` · sin Tika ni chunks.
@@ -102,7 +104,7 @@ Fuente de verdad tokens: tabla **`gratia.usage_log`** (`source`: `raw` \| `sessi
 
 ### Pendiente / diferido
 
-- SharePoint / M365, SMB, SQL data retriever sync workers
+- SMB, SQL data retriever sync workers · M365 fase 2 (delta query, datasource probe UI, eTag dedup)
 - Import/export, auditoría ampliada, API keys programáticas (fase gobierno)
 - Bifrost billing UI / agregación desde `/api/usage`
 
@@ -173,6 +175,8 @@ curl -s http://localhost:8080/metrics | grep graph_
 | POST | `/api/v1/knowledge/git-probe` | Probe repo Git |
 | POST | `/api/v1/knowledge/web-probe` | Probe seed URL |
 | POST | `/api/v1/knowledge/rss-probe` | Probe RSS feed URL |
+| POST | `/api/v1/knowledge/microsoft365-probe` | Probe SharePoint Graph |
+| POST | `/api/v1/knowledge/{id}/sync-microsoft365` | Sync SharePoint manual |
 | GET/POST | `/api/v1/knowledge/{id}/graph/nodes` | Listar / crear nodos (graph) |
 | GET/PUT/DELETE | `/api/v1/knowledge/{id}/graph/nodes/{node_id}` | CRUD nodo |
 | GET/POST | `/api/v1/knowledge/{id}/graph/edges` | Listar / crear aristas |
@@ -195,6 +199,7 @@ OpenAPI runtime: http://localhost:8080/openapi.json · Swagger: http://localhost
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Decisiones de arquitectura |
 | [`docs/KNOWLEDGE_SOURCES_PLAN.md`](docs/KNOWLEDGE_SOURCES_PLAN.md) | Roadmap conectores knowledge |
 | [`docs/GRAPH_MEMORY_PLAN.md`](docs/GRAPH_MEMORY_PLAN.md) | Graph memory MVP (PG property graph) |
+| [`docs/MICROSOFT365_KNOWLEDGE_IMPLEMENTATION.md`](docs/MICROSOFT365_KNOWLEDGE_IMPLEMENTATION.md) | SharePoint / M365 sync (Graph API) |
 | [`docs/LLM_PROVIDERS_PLAN.md`](docs/LLM_PROVIDERS_PLAN.md) | Proveedores LLM / Bifrost |
 | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | Runbooks, DLQ, métricas |
 | [`PARITY_REPORT.md`](PARITY_REPORT.md) | Paridad vs SofIA v1 (informe base 2026-05-12) |

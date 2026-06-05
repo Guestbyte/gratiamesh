@@ -23,8 +23,9 @@ const (
 	IndexTriggerS3Sync      = "s3_sync"
 	IndexTriggerDriveSync   = "drive_sync"
 	IndexTriggerGitSync     = "git_sync"
-	IndexTriggerWebSync     = "web_sync"
-	IndexTriggerManualSync  = "manual_sync"
+	IndexTriggerWebSync          = "web_sync"
+	IndexTriggerMicrosoft365Sync = "microsoft365_sync"
+	IndexTriggerManualSync       = "manual_sync"
 	IndexTriggerScheduled   = "scheduled_sync"
 	IndexTriggerInitialSync = "initial_sync"
 	IndexTriggerReindex     = "reindex"
@@ -210,6 +211,8 @@ func indexRunTriggerFromOwner(owner string) string {
 		return IndexTriggerGitSync
 	case IndexOwnerWebSync:
 		return IndexTriggerWebSync
+	case IndexOwnerMicrosoft365Sync:
+		return IndexTriggerMicrosoft365Sync
 	default:
 		return ""
 	}

@@ -48,7 +48,7 @@ func IngestDocument(ctx context.Context, q *db.Queries, docID uuid.UUID) error {
 
 	_ = q.UpdateKnowledgeDocumentStatus(ctx, db.UpdateKnowledgeDocumentStatusParams{ID: docID, Status: "extracting"})
 	owner := pgText(k.IndexLockOwner)
-	if !(IsKnowledgeIndexActive(k) && (owner == IndexOwnerS3Sync || owner == IndexOwnerDriveSync || owner == IndexOwnerGitSync || owner == IndexOwnerWebSync)) {
+	if !(IsKnowledgeIndexActive(k) && (owner == IndexOwnerS3Sync || owner == IndexOwnerDriveSync || owner == IndexOwnerGitSync || owner == IndexOwnerWebSync || owner == IndexOwnerMicrosoft365Sync)) {
 		_ = q.UpdateKnowledgeStatus(ctx, db.UpdateKnowledgeStatusParams{ID: k.ID, Status: "extracting"})
 	}
 
@@ -82,7 +82,7 @@ func IngestDocument(ctx context.Context, q *db.Queries, docID uuid.UUID) error {
 	}
 
 	// During S3/Drive batch sync, defer collection reindex until finalize phase.
-	if isS3BatchIngest(ctx, q, k) || isDriveBatchIngest(ctx, q, k) || isGitBatchIngest(ctx, q, k) || isWebBatchIngest(ctx, q, k) {
+	if isS3BatchIngest(ctx, q, k) || isDriveBatchIngest(ctx, q, k) || isGitBatchIngest(ctx, q, k) || isWebBatchIngest(ctx, q, k) || isMicrosoft365BatchIngest(ctx, q, k) {
 		_ = q.UpdateKnowledgeDocumentStatus(ctx, db.UpdateKnowledgeDocumentStatusParams{ID: docID, Status: "ready"})
 		_ = RefreshKnowledgeStatus(ctx, q, k.ID)
 		return nil
