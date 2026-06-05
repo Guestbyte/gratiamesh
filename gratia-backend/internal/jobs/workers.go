@@ -28,6 +28,7 @@ const (
 	KindSyncKnowledgeDrive      = "SyncKnowledgeDriveJob"
 	KindSyncKnowledgeGit        = "SyncKnowledgeGitJob"
 	KindSyncKnowledgeWeb        = "SyncKnowledgeWebJob"
+	KindSyncKnowledgeRSS        = "SyncKnowledgeRSSJob"
 	KindAgentRun                = "AgentRunJob"
 	KindReconcileBifrost        = "ReconcileBifrostJob"
 	KindReindexEmbeddings       = "ReindexEmbeddingsJob"

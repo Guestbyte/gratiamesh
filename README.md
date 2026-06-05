@@ -113,7 +113,8 @@ La especificación se genera en tiempo de ejecución a partir del router Chi, si
 | `internal/auth` | 3 (hash/verify password, token middleware, current user ID) | ✅ PASS |
 | `internal/agents` | 1 (boundary agents no persistence) | ✅ PASS |
 | `internal/agents/memory` | 1 (postgres message store) | ✅ PASS |
-| `internal/handlers` | 14 (agent CRUD, serialization, health, version, compression, chunking, supervisor, auth, knowledge, dashboard) | ✅ PASS |
+| `internal/handlers` | 16 (agent CRUD, serialization, health, version, compression, chunking, supervisor, auth, knowledge, dashboard, RSS probe/sync) | ✅ PASS |
+| `internal/knowledgesvc` | 10 (RSS parse, probe, metadata, min) | ✅ PASS |
 
 **Comando**: `make test` (ejecuta con Go 1.25 cached, no requiere sudo)
 
@@ -224,6 +225,14 @@ gratia-backend/
 | DELETE | `/api/v1/knowledge/{id}` | Eliminar knowledge |
 | POST | `/api/v1/knowledge/upload` | Subir archivo (Tika + chunking) |
 | POST | `/api/v1/knowledge/{id}/reindex` | Reindexar knowledge |
+| POST | `/api/v1/knowledge/{id}/sync-s3` | Sync S3 |
+| POST | `/api/v1/knowledge/{id}/sync-drive` | Sync Drive |
+| POST | `/api/v1/knowledge/{id}/sync-git` | Sync Git |
+| POST | `/api/v1/knowledge/{id}/sync-web` | Crawl web |
+| POST | `/api/v1/knowledge/{id}/sync-rss` | Sync RSS feed |
+| POST | `/api/v1/knowledge/git-probe` | Probe repo Git |
+| POST | `/api/v1/knowledge/web-probe` | Probe seed URL |
+| POST | `/api/v1/knowledge/rss-probe` | Probe RSS feed URL |
 
 ### Datasources
 | Método | Endpoint | Descripción |

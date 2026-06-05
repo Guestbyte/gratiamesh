@@ -9,6 +9,7 @@ import (
 	"gratia/internal/agents"
 	"gratia/internal/extraction"
 	"gratia/internal/handlers"
+	"gratia/internal/knowledgesvc"
 	gratiamiddleware "gratia/internal/middleware"
 
 	"github.com/google/uuid"
@@ -170,6 +171,51 @@ func TestKnowledgeRequestSerialization(t *testing.T) {
 	}
 	if decoded.Name != "Test Doc" {
 		t.Fatalf("name mismatch")
+	}
+}
+
+func TestKnowledgeCollectionRequestSerialization(t *testing.T) {
+	req := handlers.CreateKnowledgeCollectionRequest{
+		Name:       "RSS Test",
+		SourceType: "rss",
+		FeedURL:    "https://example.com/rss.xml",
+	}
+	b, err := json.Marshal(req)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+
+	var decoded handlers.CreateKnowledgeCollectionRequest
+	if err := json.Unmarshal(b, &decoded); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if decoded.SourceType != "rss" {
+		t.Fatalf("source_type mismatch")
+	}
+	if decoded.FeedURL != "https://example.com/rss.xml" {
+		t.Fatalf("feed_url mismatch")
+	}
+}
+
+func TestRSSProbeResultSerialization(t *testing.T) {
+	res := knowledgesvc.RSSProbeResult{
+		OK:      true,
+		Message: "Feed valid",
+	}
+	b, err := json.Marshal(res)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+
+	var decoded knowledgesvc.RSSProbeResult
+	if err := json.Unmarshal(b, &decoded); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if !decoded.OK {
+		t.Fatalf("expected ok")
+	}
+	if decoded.Message != "Feed valid" {
+		t.Fatalf("message mismatch")
 	}
 }
 

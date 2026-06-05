@@ -1,13 +1,13 @@
 # Estado Actual — GratiaMesh
 
-> Última actualización: **2026-05-30**
-> Migraciones Goose: **00018** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
+> Última actualización: **2026-06-05**
+> Migraciones Goose: **00022** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
 
 ## TL;DR
 
 - **Stack local:** `make dev` → API `:8080`, UI HMR `:4321`, login `root` / `root`
 - **Monolito Go** con UI Astro embebida (`make frontend-embed` antes de probar `:8080` sin HMR)
-- **Knowledge:** `files`, `s3`, `drive`, **`git`**, **`web`** (sync/crawl + probe + UI)
+- **Knowledge:** `files`, `s3`, `drive`, **`git`**, **`web`**, **`rss`** (sync/crawl + probe + UI)
 - **Agentes:** tipos `leaf` / `chain` / `supervisor` / `external` + `orchestration_config` (migración 00017)
 - **Usage / tokens:** `gratia.usage_log` alimenta dashboard, acordeones LLM/usuario y métricas chat
 - **Observabilidad:** Langfuse OTLP (opt-in) con input/output en trazas chat y agent run
@@ -23,6 +23,7 @@
 | **Actividad por usuario** | `GET /api/v1/users/{id}/usage` + acordeón *Recent chat activity* en modal editar usuario (paridad con LLM) |
 | **Actividad por LLM** | `GET /api/v1/llm/{id}/usage` + acordeón en editar LLM (requests, tokens, usuarios, tabla) |
 | **Fuente Git** | Migración 00018, probe, sync worker, handlers, UI en `/datasources` y `/knowledge` |
+| **Fuente RSS** | Migración 00022, probe (`rss-probe`), sync worker (`sync-rss`), handlers, UI selector/campos/sync en `/knowledge` |
 | **Orquestación agentes** | Migración 00017, supervisor/chain/leaf, delegación vía tools, prompts RAG |
 | **Langfuse I/O** | Generaciones con `langfuse.observation.input/output` en chat completions y session run |
 | **Index runs / degraded** | Historial de reindex (00013–00014), estado `degraded` en knowledge (00016) |
@@ -73,6 +74,8 @@
 | `s3` | ✅ schedule | ✅ | ✅ |
 | `drive` | ✅ schedule | ✅ | ✅ |
 | `git` | ✅ worker | ✅ | ✅ |
+| `web` | ✅ worker | ✅ | ✅ |
+| `rss` | ✅ worker | ✅ | ✅ |
 
 Pipeline: Tika → chunk 800/100 → embed → pgvector · reindex · index run history · status `degraded`.
 
@@ -127,6 +130,13 @@ curl -s "http://localhost:8080/api/v1/llm/{llm_id}/usage?limit=10" -b /tmp/gm.tx
 curl -s -X POST "http://localhost:8080/api/v1/knowledge/{id}/search" -b /tmp/gm.txt \
   -H 'Content-Type: application/json' -d '{"query":"test"}'
 
+# RSS probe
+curl -s -X POST http://localhost:8080/api/v1/knowledge/rss-probe -b /tmp/gm.txt \
+  -H 'Content-Type: application/json' -d '{"feed_url":"https://news.ycombinator.com/rss"}'
+
+# RSS sync manual
+curl -s -X POST "http://localhost:8080/api/v1/knowledge/{id}/sync-rss" -b /tmp/gm.txt | jq .
+
 # Git probe (colección git)
 curl -s -X POST http://localhost:8080/api/v1/knowledge/git-probe -b /tmp/gm.txt \
   -H 'Content-Type: application/json' -d '{"repo_url":"...","branch":"main"}'
@@ -148,9 +158,11 @@ curl -s -X POST http://localhost:8080/api/v1/knowledge/git-probe -b /tmp/gm.txt 
 | POST | `/api/v1/knowledge/{id}/sync-s3` | Sync S3 |
 | POST | `/api/v1/knowledge/{id}/sync-drive` | Sync Drive |
 | POST | `/api/v1/knowledge/{id}/sync-git` | Sync Git |
-| POST | `/api/v1/knowledge/git-probe` | Probe repo Git |
 | POST | `/api/v1/knowledge/{id}/sync-web` | Crawl web |
+| POST | `/api/v1/knowledge/{id}/sync-rss` | Sync RSS feed |
+| POST | `/api/v1/knowledge/git-probe` | Probe repo Git |
 | POST | `/api/v1/knowledge/web-probe` | Probe seed URL |
+| POST | `/api/v1/knowledge/rss-probe` | Probe RSS feed URL |
 | POST | `/api/v1/agents/{id}/run` | Ejecución agente (+ usage en log) |
 | POST | `/v1/chat/completions` | OpenAI-compatible (Bearer API key o sesión) |
 

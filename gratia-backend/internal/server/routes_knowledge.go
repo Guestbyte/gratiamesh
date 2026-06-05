@@ -40,6 +40,7 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-drive", deps.withAuth(http.HandlerFunc(handlers.SyncKnowledgeDrive)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-git", deps.withAuth(http.HandlerFunc(handlers.SyncKnowledgeGit)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-web", deps.withAuth(http.HandlerFunc(handlers.SyncKnowledgeWeb)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-rss", deps.withAuth(http.HandlerFunc(handlers.SyncKnowledgeRSS)), nil)
 
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/reindex", deps.withAuth(http.HandlerFunc(handlers.ReindexKnowledge)), &docs.Route{
 		Summary:     "Reindexar knowledge",
@@ -85,6 +86,7 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/drive-probe", deps.withAuth(http.HandlerFunc(handlers.ProbeKnowledgeDrive)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/git-probe", deps.withAuth(http.HandlerFunc(handlers.ProbeKnowledgeGit)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/web-probe", deps.withAuth(http.HandlerFunc(handlers.ProbeKnowledgeWeb)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/rss-probe", deps.withAuth(http.HandlerFunc(handlers.ProbeKnowledgeRSS)), nil)
 
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge", deps.withAuth(http.HandlerFunc(handlers.CreateKnowledge)), &docs.Route{
 		Summary:     "Crear knowledge",
