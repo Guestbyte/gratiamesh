@@ -22,6 +22,12 @@ type KnowledgeStatusInput struct {
 
 // ComputeKnowledgeDisplayStatus returns ready | degraded | scheduled | processing | error | pending.
 func ComputeKnowledgeDisplayStatus(in KnowledgeStatusInput) string {
+	if in.SourceType == "graph" {
+		if strings.EqualFold(strings.TrimSpace(in.StoredStatus), "error") {
+			return "error"
+		}
+		return "ready"
+	}
 	if in.IndexActive || in.PendingIngestJobs > 0 || in.ProcessingDocs > 0 || in.PendingDocs > 0 {
 		return "processing"
 	}

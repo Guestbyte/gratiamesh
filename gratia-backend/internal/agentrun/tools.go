@@ -7,7 +7,9 @@ import (
 	"gratia/internal/agents"
 	"gratia/internal/agents/memory"
 	"gratia/internal/db"
+	"gratia/internal/graphsvc"
 	"gratia/internal/observability"
+	"gratia/internal/repository/graphrepo"
 	"gratia/internal/retrieval"
 	"gratia/internal/tools"
 
@@ -67,18 +69,34 @@ func extractDelegateQuery(msgs []*schema.Message) string {
 //
 //   - retriever may be nil; when present, search_knowledge is added for RAG.
 //   - delegateIDs lists child agents (supervisor only); leaf agents pass nil.
+//   - runID is used for graph mutation idempotency (may be uuid.Nil).
 func BuildToolset(
 	ctx context.Context,
 	queries *db.Queries,
 	primary db.GratiaAgent,
 	retriever *retrieval.EinoHybridRetriever,
 	delegateIDs []uuid.UUID,
+	runID uuid.UUID,
 ) ([]agents.Tool, map[string]*agents.SubAgent) {
 	toolList := []agents.Tool{}
 	subAgents := map[string]*agents.SubAgent{}
 
 	if retriever != nil {
 		toolList = append(toolList, tools.DefaultSearchTool(queries, retriever))
+	}
+
+	_, graphIDs, err := graphsvc.PartitionKnowledgeIDs(ctx, queries, primary.KnowledgeIds)
+	if err == nil && len(graphIDs) > 0 && db.Pool != nil {
+		write := anyGraphWriteEnabled(ctx, queries, graphIDs)
+		repo := graphrepo.New(db.Pool)
+		toolList = append(toolList, tools.GraphTools(tools.GraphToolDeps{
+			Queries:    queries,
+			Repo:       repo,
+			AgentID:    primary.ID,
+			RunID:      runID,
+			GraphIDs:   graphIDs,
+			WriteGraph: write,
+		})...)
 	}
 
 	if len(delegateIDs) == 0 {
@@ -131,4 +149,44 @@ func agentDomainSummary(agent db.GratiaAgent) string {
 		}
 	}
 	return ""
+}
+
+func anyGraphWriteEnabled(ctx context.Context, q *db.Queries, graphIDs []uuid.UUID) bool {
+	for _, id := range graphIDs {
+		k, err := q.GetKnowledgeByID(ctx, id)
+		if err == nil && k.GraphWriteEnabled {
+			return true
+		}
+	}
+	return false
+}
+
+func enrichSystemPromptWithGraph(ctx context.Context, q *db.Queries, base string, agent db.GratiaAgent) string {
+	_, graphIDs, err := graphsvc.PartitionKnowledgeIDs(ctx, q, agent.KnowledgeIds)
+	if err != nil || len(graphIDs) == 0 {
+		return base
+	}
+	var b strings.Builder
+	if strings.TrimSpace(base) != "" {
+		b.WriteString(strings.TrimSpace(base))
+		b.WriteString("\n\n")
+	}
+	b.WriteString("Linked graph memories:\n")
+	for _, id := range graphIDs {
+		k, err := q.GetKnowledgeByID(ctx, id)
+		if err != nil {
+			continue
+		}
+		b.WriteString("- ")
+		b.WriteString(k.Name)
+		cfg := graphsvc.ParseConfig(k.GraphConfig)
+		if cfg.SchemaHint != "" {
+			b.WriteString(" (")
+			b.WriteString(cfg.SchemaHint)
+			b.WriteString(")")
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("Use search_graph_nodes and traverse_graph to query graph memory.")
+	return b.String()
 }

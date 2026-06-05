@@ -9,6 +9,7 @@ import (
 
 	"gratia/internal/db"
 	"gratia/internal/embedding"
+	"gratia/internal/graphsvc"
 	"gratia/internal/httpx"
 	"gratia/internal/knowledgesvc"
 	"gratia/internal/storage"
@@ -38,6 +39,7 @@ type CreateKnowledgeCollectionRequest struct {
 	WebInlineConfig     json.RawMessage `json:"web_inline_config,omitempty"`
 	SyncSchedule        string          `json:"sync_schedule,omitempty"`
 	EmbeddingLLMID      string          `json:"embedding_llm_id"`
+	GraphConfig         json.RawMessage `json:"graph_config,omitempty"`
 }
 
 type KnowledgeDetailResponse struct {
@@ -63,21 +65,50 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "source_type required")
 		return
 	}
-	if sourceType != "files" && sourceType != "s3" && sourceType != "drive" && sourceType != "git" && sourceType != "web" && sourceType != "rss" {
-		httpx.WriteError(w, http.StatusBadRequest, "source_type must be files, s3, drive, git, web, or rss")
-		return
-	}
-
-	embeddingLLMID, err := uuid.Parse(strings.TrimSpace(req.EmbeddingLLMID))
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "embedding_llm_id required (UUID of an embeddings LLM)")
+	if sourceType != "files" && sourceType != "s3" && sourceType != "drive" && sourceType != "git" && sourceType != "web" && sourceType != "rss" && sourceType != "graph" {
+		httpx.WriteError(w, http.StatusBadRequest, "source_type must be files, s3, drive, git, web, rss, or graph")
 		return
 	}
 
 	ctx := r.Context()
 	queries := db.New(db.Pool)
-	if err := embedding.ValidateEmbeddingLLMID(ctx, queries, embeddingLLMID); err != nil {
-		httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
+
+	var embeddingLLMID uuid.UUID
+	if sourceType != "graph" {
+		var err error
+		embeddingLLMID, err = uuid.Parse(strings.TrimSpace(req.EmbeddingLLMID))
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "embedding_llm_id required (UUID of an embeddings LLM)")
+			return
+		}
+		if err := embedding.ValidateEmbeddingLLMID(ctx, queries, embeddingLLMID); err != nil {
+			httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
+			return
+		}
+	}
+
+	if sourceType == "graph" {
+		graphConfig := []byte("{}")
+		if len(req.GraphConfig) > 0 {
+			var probe graphsvc.Config
+			if err := json.Unmarshal(req.GraphConfig, &probe); err != nil {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid graph_config")
+				return
+			}
+			graphConfig = req.GraphConfig
+		}
+		k, err := queries.CreateGraphKnowledgeCollection(ctx, db.CreateGraphKnowledgeCollectionParams{
+			Name:        req.Name,
+			Description: pgtype.Text{String: req.Description, Valid: req.Description != ""},
+			GraphConfig: graphConfig,
+		})
+		if err != nil {
+			httpx.WriteInternalError(w, "handlers/knowledge_collections", err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(k)
 		return
 	}
 
@@ -359,6 +390,14 @@ func GetKnowledgeDetail(w http.ResponseWriter, r *http.Request) {
 		payload["rss_feed_url"] = info.FeedURL
 		payload["rss_last_feed_at"] = info.LastFeedAt
 		payload["rss_entry_count"] = info.EntryCount
+	}
+	if k.SourceType == "graph" {
+		nodeCount, _ := queries.CountGraphNodes(ctx, id)
+		edgeCount, _ := queries.CountGraphEdges(ctx, id)
+		payload["node_count"] = nodeCount
+		payload["edge_count"] = edgeCount
+		payload["graph_write_enabled"] = k.GraphWriteEnabled
+		payload["graph_config"] = json.RawMessage(k.GraphConfig)
 	}
 
 	w.Header().Set("Content-Type", "application/json")

@@ -14,7 +14,7 @@ func TestBuildToolsetLeafHasNoDelegateTools(t *testing.T) {
 	toolList, subAgents := BuildToolset(context.Background(), nil, db.GratiaAgent{
 		ID:        uuid.New(),
 		AgentType: agents.TypeLeaf,
-	}, nil, nil)
+	}, nil, nil, uuid.Nil)
 
 	for _, tool := range toolList {
 		if len(tool.Name) > 11 && tool.Name[:11] == "call_agent_" {

@@ -102,7 +102,7 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 		return Result{}, err
 	}
 
-	toolList, _ := BuildToolset(ctx, queries, agent, retriever, nil)
+	toolList, _ := BuildToolset(ctx, queries, agent, retriever, nil, opts.RunID)
 	modelWithTools := bindTools(chatModel, toolList)
 
 	store := opts.Store
@@ -110,10 +110,12 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 		store = memory.NewSliceMessageStore(seedMsgs)
 	}
 
+	sysPrompt := enrichSystemPromptWithGraph(ctx, queries, agent.SystemPrompt.String, agent)
+
 	supervisor := agents.NewSupervisorGraph(agents.SupervisorConfig{
 		AgentID:      agent.ID,
 		AgentName:    agent.Name,
-		SystemPrompt: agent.SystemPrompt.String,
+		SystemPrompt: sysPrompt,
 		Tools:        toolList,
 		SubAgents:    map[string]*agents.SubAgent{},
 		MessageStore: store,
@@ -156,13 +158,16 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 		return Result{}, err
 	}
 
-	toolList, subAgents := BuildToolset(ctx, queries, agent, retriever, childIDs)
+	toolList, subAgents := BuildToolset(ctx, queries, agent, retriever, childIDs, opts.RunID)
 	modelWithTools := bindTools(chatModel, toolList)
 
 	supervisor := agents.NewSupervisorGraph(agents.SupervisorConfig{
 		AgentID:      agent.ID,
 		AgentName:    agent.Name,
-		SystemPrompt: buildSupervisorSystemPrompt(agent.SystemPrompt.String, toolList),
+		SystemPrompt: buildSupervisorSystemPrompt(
+			enrichSystemPromptWithGraph(ctx, queries, agent.SystemPrompt.String, agent),
+			toolList,
+		),
 		Tools:        toolList,
 		SubAgents:    subAgents,
 		MessageStore: opts.Store,

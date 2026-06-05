@@ -63,6 +63,8 @@ type UpdateKnowledgeRequest struct {
 	GitPathPrefix     *string         `json:"git_path_prefix,omitempty"`
 	GitBranch         *string         `json:"git_branch,omitempty"`
 	WebInlineConfig   json.RawMessage `json:"web_inline_config,omitempty"`
+	GraphWriteEnabled *bool           `json:"graph_write_enabled,omitempty"`
+	GraphConfig       json.RawMessage `json:"graph_config,omitempty"`
 }
 
 // UpdateKnowledgeResponse extends the knowledge row with reindex feedback.
@@ -282,6 +284,34 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 	current, err := queries.GetKnowledgeByID(ctx, id)
 	if err != nil {
 		http.NotFound(w, r)
+		return
+	}
+
+	if current.SourceType == "graph" {
+		writeEnabled := current.GraphWriteEnabled
+		if req.GraphWriteEnabled != nil {
+			writeEnabled = *req.GraphWriteEnabled
+		}
+		graphConfig := current.GraphConfig
+		if len(req.GraphConfig) > 0 {
+			graphConfig = req.GraphConfig
+		}
+		k, err := queries.UpdateGraphKnowledgeSettings(ctx, db.UpdateGraphKnowledgeSettingsParams{
+			ID:                id,
+			Name:              req.Name,
+			Description:       pgtype.Text{String: req.Description, Valid: req.Description != ""},
+			GraphWriteEnabled: writeEnabled,
+			GraphConfig:       graphConfig,
+		})
+		if err != nil {
+			httpx.WriteInternalError(w, "handlers/knowledge", err)
+			return
+		}
+		nodeCount, _ := queries.CountGraphNodes(ctx, id)
+		edgeCount, _ := queries.CountGraphEdges(ctx, id)
+		resp := UpdateKnowledgeResponse{GratiaKnowledge: k, DocumentCount: nodeCount + edgeCount}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(resp)
 		return
 	}
 

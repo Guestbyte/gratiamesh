@@ -125,6 +125,7 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 	ctx, usageAcc := llmgateway.WithUsageAccumulator(ctx)
 	result, err := Run(ctx, q, agent, Options{
 		SessionID: in.SessionID,
+		RunID:     runID,
 		Store:     store,
 	})
 	if err != nil {

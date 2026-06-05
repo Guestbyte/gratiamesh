@@ -6,6 +6,7 @@ import (
 
 	"gratia/internal/db"
 	"gratia/internal/embedding"
+	"gratia/internal/graphsvc"
 	"gratia/internal/repository/vectorrepo"
 	"gratia/internal/retrieval"
 )
@@ -17,11 +18,8 @@ import (
 var ErrEmbedderUnavailable = errors.New("embedding service unavailable")
 
 // BuildRetriever constructs the hybrid vector + lexical retriever used by
-// the default RAG tool. Returns (nil, nil) when the agent has no
-// knowledge attached — that's a normal "this agent doesn't do RAG" case.
-//
-// Any non-nil error is a user-actionable misconfiguration (wrong embedding
-// model id) or a transient gateway failure (Bifrost unreachable).
+// the default RAG tool. Returns (nil, nil) when the agent has no vector
+// knowledge attached — including graph-only agents.
 func BuildRetriever(ctx context.Context, queries *db.Queries, agent db.GratiaAgent) (*retrieval.EinoHybridRetriever, error) {
 	if len(agent.KnowledgeIds) == 0 {
 		return nil, nil
@@ -30,7 +28,15 @@ func BuildRetriever(ctx context.Context, queries *db.Queries, agent db.GratiaAge
 		return nil, errors.New("db pool not initialised")
 	}
 
-	spec, err := embedding.ResolveForAgentKnowledge(ctx, queries, agent.KnowledgeIds)
+	vectorIDs, _, err := graphsvc.PartitionKnowledgeIDs(ctx, queries, agent.KnowledgeIds)
+	if err != nil {
+		return nil, err
+	}
+	if len(vectorIDs) == 0 {
+		return nil, nil
+	}
+
+	spec, err := embedding.ResolveForAgentKnowledge(ctx, queries, vectorIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -40,5 +46,5 @@ func BuildRetriever(ctx context.Context, queries *db.Queries, agent db.GratiaAge
 	}
 
 	vecRepo := vectorrepo.NewVectorRepo(db.Pool)
-	return retrieval.NewEinoHybridRetriever(vecRepo, emb, spec.StorageKey, agent.KnowledgeIds)
+	return retrieval.NewEinoHybridRetriever(vecRepo, emb, spec.StorageKey, vectorIDs)
 }
