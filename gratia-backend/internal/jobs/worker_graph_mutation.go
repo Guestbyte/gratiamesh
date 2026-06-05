@@ -3,12 +3,12 @@ package jobs
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 
 	"gratia/internal/db"
 	"gratia/internal/graphsvc"
+	"gratia/internal/metrics"
 	"gratia/internal/repository/graphrepo"
 
 	"github.com/google/uuid"
@@ -65,6 +65,7 @@ func (w *GraphMutationWorker) Work(ctx context.Context, job *Job) error {
 	applyErr := graphsvc.ApplyMutationBatch(ctx, db.Pool, w.Queries, repo, args.KnowledgeID, k, ops, agentID, runID)
 	if applyErr != nil {
 		_ = graphsvc.FailMutation(ctx, w.Queries, m.ID, applyErr.Error())
+		metrics.AddGraphMutationFailed()
 		if graphsvc.IsPermanent(applyErr) {
 			return fmt.Errorf("%w: %v", ErrPermanent, applyErr)
 		}
@@ -75,6 +76,7 @@ func (w *GraphMutationWorker) Work(ctx context.Context, job *Job) error {
 		return fmt.Errorf("mark mutation applied: %w", err)
 	}
 
+	metrics.AddGraphMutationApplied()
 	log.Printf("[GraphMutation] mutation_id=%s knowledge_id=%s ops=%d", m.ID, args.KnowledgeID, len(ops))
 	return nil
 }

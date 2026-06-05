@@ -92,12 +92,15 @@ Compatibilidad v1 (Python): `_RETRIEVER_DS_COMPAT = {"sql": {"sql"}, "file": {"g
 | Git | `git` | ✅ clone + sync por commit SHA (`00018`, `worker_sync_git`) | ✅ probe + sync en `/knowledge` |
 | Web crawl | `web` | ✅ BFS crawl + tombstone (`00019`, `worker_sync_web`) | ✅ probe + sync en `/knowledge` |
 | RSS/Atom | `rss` | ✅ feed fetch + entry ingest (`00022`, `worker_sync_rss`) | ✅ probe + sync en `/knowledge` |
+| **Graph memory** | `graph` | ✅ property graph PG + tools + async mutations (`00023`, `GraphMutationJob`) | ✅ CRUD nodos/aristas en `/knowledge` |
 
-Constraint DB actual (`migrations/00022_knowledge_rss.sql`):
+Constraint DB actual (`migrations/00023_knowledge_graph.sql`):
 
 ```sql
-CHECK (source_type IN ('files', 's3', 'drive', 'git', 'web', 'rss'))
+CHECK (source_type IN ('files', 's3', 'drive', 'git', 'web', 'rss', 'graph'))
 ```
+
+Campos graph en `gratia.knowledge`: `graph_write_enabled`, `graph_config` (JSONB). Tablas `knowledge_graph_nodes`, `knowledge_graph_edges`, `knowledge_graph_mutations`. Plan detallado: [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md).
 
 Campos Git en `gratia.knowledge`: `git_connection_mode`, `git_inline_config`, `git_path_prefix`, `git_branch`, `git_last_commit_sha`. Datasource `kind=git` con probe en `POST /api/v1/knowledge/git-probe`.
 

@@ -8,13 +8,15 @@ import (
 
 	"gratia/internal/db"
 	"gratia/internal/jobqueue"
-	"gratia/internal/jobs"
 
 	"gratia/internal/repository/graphrepo"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
+
+// KindGraphMutation is the background_jobs kind for graph memory writes.
+const KindGraphMutation = "GraphMutationJob"
 
 // GraphMutationJobArgs is the background_jobs payload.
 type GraphMutationJobArgs struct {
@@ -79,7 +81,7 @@ func EnqueueMutation(
 		AgentID:     agentID,
 		RunID:       runID,
 	})
-	if err := jobqueue.Enqueue(ctx, q, jobs.KindGraphMutation, args, 5); err != nil {
+	if err := jobqueue.Enqueue(ctx, q, KindGraphMutation, args, 5); err != nil {
 		_ = FailMutation(ctx, q, m.ID, err.Error())
 		return db.GratiaKnowledgeGraphMutation{}, fmt.Errorf("enqueue graph mutation: %w", err)
 	}

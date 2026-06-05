@@ -10,14 +10,14 @@
 
 El artículo compara cuatro arquitecturas RAG en un corpus real (~50k documentos) y concluye que **Hybrid RAG + Reranking** es la que mejor sobrevive en producción: buen equilibrio entre precisión, latencia y complejidad operativa. Recomienda **Agentic RAG** solo para el ~30% de consultas complejas y **GraphRAG** para dominios con relaciones estables y preguntas multi-hop.
 
-**GratiaMesh hoy** ya supera el *Naive RAG* del artículo (tiene híbrido vector + léxico + RRF en PostgreSQL), pero **aún no tiene reranker**, el agente RAG es **parcialmente agéntico** (pre-inyección obligatoria + un round de tools), y **GraphRAG está solo planificado** ([`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md)).
+**GratiaMesh hoy** ya supera el *Naive RAG* del artículo (tiene híbrido vector + léxico + RRF en PostgreSQL), pero **aún no tiene reranker**, el agente RAG es **parcialmente agéntico** (pre-inyección obligatoria + un round de tools), y **GraphRAG pragmático está en MVP** (grafo compartido en PostgreSQL, tools sync/async, sin pre-inyección automática — ver [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md)).
 
 | Arquitectura (artículo) | Estado en GratiaMesh | Ajuste recomendado |
 |-------------------------|----------------------|--------------------|
 | Naive RAG | Superado (nunca fue solo vector) | No regresar; usar como baseline de tests |
 | **Hybrid + Rerank** | **Híbrido ✅ / Rerank ❌** | **Prioridad P0** — cerrar el gap del reranker |
 | Agentic RAG | Parcial (~40%) | P1 — retrieval bajo demanda + routing |
-| GraphRAG | Plan only (0% código) | P2 — grafo PG según GRAPH_MEMORY_PLAN |
+| GraphRAG | **MVP implementado** (grafo PG + tools) | P2 — ver [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md) |
 
 **Conclusión para GratiaMesh:** la arquitectura que mejor se acopla al monolito Go + PostgreSQL único es **Hybrid + Rerank como default**, evolucionando hacia **routing agéntico selectivo** y **GraphRAG ligero en Postgres** (no Microsoft GraphRAG completo) donde las métricas lo justifiquen.
 
@@ -480,8 +480,9 @@ flowchart TD
 
 ### P2 — GraphRAG pragmático (ver GRAPH_MEMORY_PLAN)
 
-- [ ] Fases T1–T2 del plan de grafo
-- [ ] Integrar `traverse_graph` en routing agéntico
+- [x] Fases T1–T2 del plan de grafo (MVP: `source_type=graph`, tools, worker async, UI admin)
+- [ ] Integrar `traverse_graph` en routing agéntico selectivo (P1)
+- [x] Métricas en `/metrics`: `graph_mutations_applied_total`, `graph_mutations_failed_total`, `graph_traversal_duration_seconds`
 - [ ] No implementar Microsoft GraphRAG completo salvo requisito explícito
 
 ### P3 — Extensiones bajo demanda

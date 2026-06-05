@@ -5,6 +5,17 @@ import (
 	"testing"
 )
 
+func TestCreateKnowledgeCollectionRequest_graph_json(t *testing.T) {
+	raw := `{"name":"org-chart","source_type":"graph","graph_config":{"schema_hint":"Person reports to Person"}}`
+	var req CreateKnowledgeCollectionRequest
+	if err := json.Unmarshal([]byte(raw), &req); err != nil {
+		t.Fatal(err)
+	}
+	if req.SourceType != "graph" || req.EmbeddingLLMID != "" {
+		t.Fatalf("unexpected decode: %+v", req)
+	}
+}
+
 func TestCreateKnowledgeCollectionRequest_json(t *testing.T) {
 	raw := `{"name":"docs","source_type":"files","embedding_llm_id":"550e8400-e29b-41d4-a716-446655440000"}`
 	var req CreateKnowledgeCollectionRequest
