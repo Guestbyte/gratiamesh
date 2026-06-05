@@ -1,13 +1,13 @@
 # Estado Actual — GratiaMesh
 
 > Última actualización: **2026-06-05**
-> Migraciones Goose: **00022** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
+> Migraciones Goose: **00023** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
 
 ## TL;DR
 
 - **Stack local:** `make dev` → API `:8080`, UI HMR `:4321`, login `root` / `root`
 - **Monolito Go** con UI Astro embebida (`make frontend-embed` antes de probar `:8080` sin HMR)
-- **Knowledge:** `files`, `s3`, `drive`, **`git`**, **`web`**, **`rss`** (sync/crawl + probe + UI)
+- **Knowledge:** `files`, `s3`, `drive`, **`git`**, **`web`**, **`rss`**, **`graph`** (sync/crawl + probe + UI; graph = memoria relacional sin Tika)
 - **Agentes:** tipos `leaf` / `chain` / `supervisor` / `external` + `orchestration_config` (migración 00017)
 - **Usage / tokens:** `gratia.usage_log` alimenta dashboard, acordeones LLM/usuario y métricas chat
 - **Observabilidad:** Langfuse OTLP (opt-in) con input/output en trazas chat y agent run
@@ -15,17 +15,16 @@
 
 ---
 
-## Avance reciente (2026-05-30)
+## Avance reciente (2026-06-05)
 
 | Área | Entregado |
 |------|-----------|
-| **Tokens Bifrost → dashboard** | Parseo de `usage` en respuestas JSON y SSE (`llmgateway/usage_parse.go`); acumulador en agent runs (`usage_ctx.go`); KPI `chat_tokens_24h` y Recent Activity ya leen datos reales tras chat stream/API |
-| **Actividad por usuario** | `GET /api/v1/users/{id}/usage` + acordeón *Recent chat activity* en modal editar usuario (paridad con LLM) |
-| **Actividad por LLM** | `GET /api/v1/llm/{id}/usage` + acordeón en editar LLM (requests, tokens, usuarios, tabla) |
-| **Fuente Git** | Migración 00018, probe, sync worker, handlers, UI en `/datasources` y `/knowledge` |
+| **Graph memory (MVP)** | Migración 00023, `graphrepo`/`graphsvc`, tools `search_graph_nodes`/`traverse_graph`/`mutate_graph`, worker `GraphMutationJob`, API CRUD nodos/aristas + traverse + retry mutaciones, UI tipo Graph en `/knowledge`, métricas Prometheus, E2E básico |
 | **Fuente RSS** | Migración 00022, probe (`rss-probe`), sync worker (`sync-rss`), handlers, UI selector/campos/sync en `/knowledge` |
+| **Tokens Bifrost → dashboard** | Parseo de `usage` en respuestas JSON y SSE; KPI `chat_tokens_24h` y Recent Activity con datos reales tras chat |
+| **Fuente Git** | Migración 00018, probe, sync worker, handlers, UI en `/datasources` y `/knowledge` |
 | **Orquestación agentes** | Migración 00017, supervisor/chain/leaf, delegación vía tools, prompts RAG |
-| **Langfuse I/O** | Generaciones con `langfuse.observation.input/output` en chat completions y session run |
+| **Langfuse I/O** | Generaciones con input/output en chat completions y session run |
 | **Index runs / degraded** | Historial de reindex (00013–00014), estado `degraded` en knowledge (00016) |
 
 ### Operativa dev
@@ -76,8 +75,10 @@
 | `git` | ✅ worker | ✅ | ✅ |
 | `web` | ✅ worker | ✅ | ✅ |
 | `rss` | ✅ worker | ✅ | ✅ |
+| `graph` | — (CRUD + async mutations) | traverse probe | ✅ |
 
-Pipeline: Tika → chunk 800/100 → embed → pgvector · reindex · index run history · status `degraded`.
+Pipeline documentos: Tika → chunk 800/100 → embed → pgvector · reindex · index run history · status `degraded`.  
+Pipeline graph: nodos/aristas en PG · tools sync + `GraphMutationJob` · sin Tika ni chunks.
 
 ### Dashboard y métricas
 
@@ -140,6 +141,15 @@ curl -s -X POST "http://localhost:8080/api/v1/knowledge/{id}/sync-rss" -b /tmp/g
 # Git probe (colección git)
 curl -s -X POST http://localhost:8080/api/v1/knowledge/git-probe -b /tmp/gm.txt \
   -H 'Content-Type: application/json' -d '{"repo_url":"...","branch":"main"}'
+
+# Graph: crear colección (POST /api/v1/knowledge con source_type=graph), luego nodos/aristas
+curl -s -X POST "http://localhost:8080/api/v1/knowledge/{id}/graph/nodes" -b /tmp/gm.txt \
+  -H 'Content-Type: application/json' -d '{"name":"api-gateway","label":"Service"}'
+curl -s -X POST "http://localhost:8080/api/v1/knowledge/{id}/graph/traverse" -b /tmp/gm.txt \
+  -H 'Content-Type: application/json' -d '{"start":"api-gateway","max_depth":3}'
+
+# Métricas graph
+curl -s http://localhost:8080/metrics | grep graph_
 ```
 
 **Tests:** `make test` (Postgres en `:5432`) · E2E: `make dev` + `make frontend-embed` + `make test-e2e`
@@ -163,6 +173,13 @@ curl -s -X POST http://localhost:8080/api/v1/knowledge/git-probe -b /tmp/gm.txt 
 | POST | `/api/v1/knowledge/git-probe` | Probe repo Git |
 | POST | `/api/v1/knowledge/web-probe` | Probe seed URL |
 | POST | `/api/v1/knowledge/rss-probe` | Probe RSS feed URL |
+| GET/POST | `/api/v1/knowledge/{id}/graph/nodes` | Listar / crear nodos (graph) |
+| GET/PUT/DELETE | `/api/v1/knowledge/{id}/graph/nodes/{node_id}` | CRUD nodo |
+| GET/POST | `/api/v1/knowledge/{id}/graph/edges` | Listar / crear aristas |
+| DELETE | `/api/v1/knowledge/{id}/graph/edges/{edge_id}` | Borrar arista |
+| POST | `/api/v1/knowledge/{id}/graph/traverse` | BFS desde nodo (probe/admin) |
+| GET | `/api/v1/knowledge/{id}/graph/mutations` | Historial mutaciones async |
+| POST | `/api/v1/knowledge/{id}/graph/mutations/{mid}/retry` | Reintentar mutación failed |
 | POST | `/api/v1/agents/{id}/run` | Ejecución agente (+ usage en log) |
 | POST | `/v1/chat/completions` | OpenAI-compatible (Bearer API key o sesión) |
 
@@ -177,6 +194,7 @@ OpenAPI runtime: http://localhost:8080/openapi.json · Swagger: http://localhost
 | [`AGENTS.md`](AGENTS.md) | Guía para sesiones AI / convenciones dev |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Decisiones de arquitectura |
 | [`docs/KNOWLEDGE_SOURCES_PLAN.md`](docs/KNOWLEDGE_SOURCES_PLAN.md) | Roadmap conectores knowledge |
+| [`docs/GRAPH_MEMORY_PLAN.md`](docs/GRAPH_MEMORY_PLAN.md) | Graph memory MVP (PG property graph) |
 | [`docs/LLM_PROVIDERS_PLAN.md`](docs/LLM_PROVIDERS_PLAN.md) | Proveedores LLM / Bifrost |
 | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | Runbooks, DLQ, métricas |
 | [`PARITY_REPORT.md`](PARITY_REPORT.md) | Paridad vs SofIA v1 (informe base 2026-05-12) |

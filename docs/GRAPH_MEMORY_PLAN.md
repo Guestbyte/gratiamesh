@@ -1,6 +1,6 @@
 # Plan: Memoria en grafo compartida (GratiaMesh)
 
-> Última actualización: 2026-06-05 (revisión codebase integrada)  
+> Última actualización: 2026-06-05 (Fases 1–3 implementadas; Fase 4 pendiente)  
 > Relacionado: [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md), [`ARCHITECTURE.md`](../ARCHITECTURE.md)
 
 ## Resumen
@@ -10,6 +10,23 @@ Añadir **memoria en grafo compartida** como `source_type='graph'` en el modelo 
 - **Lectura:** síncrona vía tools del agente + CTE recursivas en PostgreSQL 17 (sin Neo4j).
 - **Escritura:** async directa mediante `GraphMutationJob` en la cola `background_jobs` (con auditoría).
 - **Default de consulta:** tools bajo demanda (`search_graph_nodes`, `traverse_graph`); sin pre-inyección automática en MVP.
+
+### Estado de implementación (2026-06-05)
+
+| Fase | Estado | Commits / notas |
+|------|--------|-----------------|
+| **Fase 1** — Lectura (MVP) | ✅ | Migración `00023`, `graphrepo`, `graphsvc`, tools sync, API CRUD, UI wizard |
+| **Fase 2** — Escritura async | ✅ | `mutate_graph`, `GraphMutationJob`, idempotency, UI mutaciones |
+| **Fase 3** — Pulido operativo | ✅ | Retry mutaciones, métricas Prometheus, docs, tests integración + E2E básico |
+| **Fase 4** — Opcional | ⬜ | Embeddings nodos, explorer visual, pre-inyección, import bulk LLM |
+
+**Verificación rápida:** `make dev` → crear colección Graph en `/knowledge` → vincular en agente → tools `search_graph_nodes` / `traverse_graph` / `mutate_graph` (si `graph_write_enabled`). Métricas: `curl localhost:8080/metrics | grep graph_`. Tests: `go test ./internal/graphsvc/... ./internal/repository/graphrepo/...` (Postgres `:5432`).
+
+**Desvíos respecto al borrador del plan:**
+
+- Búsqueda de nodos: `ILIKE` case-insensitive (índice GIN trigram preparado; operador `%` opcional en entornos con `pg_trgm` activo).
+- BFS: detección de ciclos vía array `walk_path` + `max_depth` (sin cláusula `CYCLE` de PG — evita ambigüedad en CTE).
+- Constante job kind: `graphsvc.KindGraphMutation` (evita ciclo de imports `graphsvc ↔ jobs`).
 
 ### Decisiones de diseño finales
 
@@ -30,42 +47,42 @@ Añadir **memoria en grafo compartida** como `source_type='graph'` en el modelo 
 
 ### Fase 1 — Fundamentos (MVP lectura)
 
-- [ ] **T1.1** Migración `00023_knowledge_graph.sql`:
+- [x] **T1.1** Migración `00023_knowledge_graph.sql`:
   - `source_type='graph'` en CHECK
   - Columnas `graph_write_enabled`, `graph_config JSONB` en `gratia.knowledge`
   - Tablas `knowledge_graph_nodes`, `knowledge_graph_edges`, `knowledge_graph_mutations`
   - Índices bidireccionales + GIN en `properties` + `(rel_type, knowledge_id)`
   - `UNIQUE (knowledge_id, name)` en nodos
-- [ ] **T1.2** Paquete `internal/repository/graphrepo/`: BFS, search nodes, apply mutation batch (pgx puro)
-- [ ] **T1.3** Paquete `internal/graphsvc/`: CRUD, validación ops, traverse con timeout, `partition.go`
-- [ ] **T1.4** Particionar `knowledge_ids` en `vectorIDs` vs `graphIDs`; ajustar `BuildRetriever` y `BuildToolset`
-- [ ] **T1.5** Tools sync: `search_graph_nodes`, `traverse_graph`
-- [ ] **T1.6** API: crear colección graph + CRUD admin nodos/aristas + traverse probe
+- [x] **T1.2** Paquete `internal/repository/graphrepo/`: BFS, search nodes, apply mutation batch (pgx puro)
+- [x] **T1.3** Paquete `internal/graphsvc/`: CRUD, validación ops, traverse con timeout, `partition.go`
+- [x] **T1.4** Particionar `knowledge_ids` en `vectorIDs` vs `graphIDs`; ajustar `BuildRetriever` y `BuildToolset`
+- [x] **T1.5** Tools sync: `search_graph_nodes`, `traverse_graph`
+- [x] **T1.6** API: crear colección graph + CRUD admin nodos/aristas + traverse probe
   - `embedding_llm_id` opcional para `graph`
   - Rama `ComputeKnowledgeDisplayStatus` → siempre `ready` para grafos
   - Extender validación `source_type` en handler (incluir `graph`)
-- [ ] **T1.7** Tests Fase 1 (ver § Plan de tests): `graphrepo`, `graphsvc`, handlers, `agentrun` partition
+- [x] **T1.7** Tests Fase 1 (ver § Plan de tests): `graphrepo`, `graphsvc`, handlers, `agentrun` partition
 - [ ] **T1.8** *(deuda paralela, no bloquea MVP)* Refactor `CreateKnowledgeCollection` → `knowledgesvc.ValidateGraphCreateInput` + dispatcher por source_type
 
 ### Fase 2 — Escritura async
 
-- [ ] **T2.1** `GraphMutationJob` + `worker_graph_mutation.go`:
+- [x] **T2.1** `GraphMutationJob` + `worker_graph_mutation.go`:
   - Aplicar batch ops en transacción
   - `ErrPermanent` para ops inválidas (no retry)
   - UPDATE `knowledge_graph_mutations` → `failed` + `error` antes de retornar error al runner
   - Upsert en `add_edge`
-- [ ] **T2.2** Tool async `mutate_graph` con idempotency hash (ver § Contrato de mutaciones)
-- [ ] **T2.3** Seed `GraphMutationJob` en `background_job_kind_policy`
-- [ ] **T2.4** UI: tipo “Graph” en wizard, badge distinto a documentos, toggle write, listado mutaciones
-- [ ] **T2.5** Tests Fase 2: worker mutación, tool `mutate_graph`, idempotency, E2E graph básico
+- [x] **T2.2** Tool async `mutate_graph` con idempotency hash (ver § Contrato de mutaciones)
+- [x] **T2.3** Seed `GraphMutationJob` en `background_job_kind_policy`
+- [x] **T2.4** UI: tipo “Graph” en wizard, badge distinto a documentos, toggle write, listado mutaciones
+- [x] **T2.5** Tests Fase 2: worker mutación, tool `mutate_graph`, idempotency, E2E graph básico
 
 ### Fase 3 — Pulido operativo
 
-- [ ] **T3.1** Admin retry mutaciones failed: `POST /knowledge/{id}/graph/mutations/{mid}/retry`
-- [ ] **T3.2** Métricas Prometheus: `graph_mutations_applied_total`, `graph_mutations_failed_total`, `graph_traversal_duration_seconds`
-- [ ] **T3.3** Actualizar [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md) § graph
-- [ ] **T3.4** Cross-link en [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md) § GraphRAG P2
-- [ ] **T3.5** Tests Fase 3: retry mutación, métricas smoke, E2E write flow completo
+- [x] **T3.1** Admin retry mutaciones failed: `POST /knowledge/{id}/graph/mutations/{mid}/retry`
+- [x] **T3.2** Métricas Prometheus: `graph_mutations_applied_total`, `graph_mutations_failed_total`, `graph_traversal_duration_seconds`
+- [x] **T3.3** Actualizar [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md) § graph
+- [x] **T3.4** Cross-link en [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md) § GraphRAG P2
+- [x] **T3.5** Tests Fase 3: retry mutación, métricas smoke, E2E (`e2e/knowledge-graph.spec.ts` — create + admin node; mutate async E2E opcional)
 
 ### Fase 4 — Opcional (futuro)
 
@@ -552,19 +569,20 @@ gratia-frontend/
 
 ## Checklist de integración (verificado codebase 2026-06-05)
 
-| Sistema | Estado | Acción |
-|---------|--------|--------|
-| Goose migrations 00022 → 00023 | OK | Correlativo |
-| `background_jobs` + `workerFor` switch | OK | Añadir case |
-| `background_job_kind_policy` | OK | Seed GraphMutationJob |
-| DLQ + `ErrPermanent` | OK | Worker UPDATE dominio antes de fail |
-| agent boundary (no pgx en agents/) | OK | tools en `internal/tools/` |
-| sqlc boundary (no CTE en queries/) | OK | graphrepo pgx puro |
-| `agents.knowledge_ids` | OK | Sin migración |
-| `ComputeKnowledgeDisplayStatus` | **Fix T1.6** | Rama `graph` |
-| `CreateKnowledgeCollection` | **Fix T1.6** | graph sin embedding; validar source_type |
-| `ListKnowledge` doc counts | OK | Ignorar docs; añadir node/edge counts |
-| Pre-inyección automática | **No MVP** | T4.4 opt-in |
+| Sistema | Estado | Notas |
+|---------|--------|-------|
+| Goose migrations 00022 → 00023 | ✅ | `00023_knowledge_graph.sql` |
+| `background_jobs` + `workerFor` switch | ✅ | `KindGraphMutation` |
+| `background_job_kind_policy` | ✅ | Seed GraphMutationJob |
+| DLQ + `ErrPermanent` | ✅ | Worker UPDATE dominio antes de fail |
+| agent boundary (no pgx en agents/) | ✅ | tools en `internal/tools/` |
+| sqlc boundary (no CTE en queries/) | ✅ | graphrepo pgx puro |
+| `agents.knowledge_ids` | ✅ | Sin migración |
+| `ComputeKnowledgeDisplayStatus` | ✅ | Rama `graph` → `ready` |
+| `CreateKnowledgeCollection` | ✅ | graph sin embedding obligatorio |
+| `ListKnowledge` counts | ✅ | `node_count` / `edge_count` para graph |
+| Métricas `/metrics` | ✅ | `graph_mutations_*`, `graph_traversal_duration_seconds` |
+| Pre-inyección automática | ⬜ Fase 4 | T4.4 opt-in |
 
 ---
 
@@ -575,7 +593,7 @@ gratia-frontend/
 | `BuildRetriever` falla con solo grafos | `PartitionKnowledgeIDs`; skip retriever |
 | Handler monolítico (~670 LOC) | T1.8 refactor paralelo; tests por source_type |
 | Nombres duplicados en ops LLM | `UNIQUE (knowledge_id, name)` + error claro |
-| Ciclos en traversal | `CYCLE` + `max_depth` + timeout 30s |
+| Ciclos en traversal | `walk_path` + `max_depth` (sin `CYCLE` PG) |
 | Mutación colgada en `pending` | Worker UPDATE `failed` siempre antes de return err |
 | Grafos grandes en tools | Limit default 20 nodos; paginación API |
 | Colisión idempotency | Mismo ops = dedup; aceptable MVP |
