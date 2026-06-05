@@ -53,7 +53,7 @@ func NormalizeWebCrawlConfig(cfg WebCrawlConfig) (WebCrawlConfig, error) {
 		return cfg, fmt.Errorf("at least one seed_url is required")
 	}
 	cfg.SitemapURL = strings.TrimSpace(cfg.SitemapURL)
-	if cfg.MaxDepth <= 0 {
+	if cfg.MaxDepth < 0 {
 		cfg.MaxDepth = defaultWebMaxDepth
 	}
 	if cfg.MaxDepth > 10 {

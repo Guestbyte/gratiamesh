@@ -39,6 +39,7 @@ export const prerender = true;
           { value: 'drive', label: 'Google Drive' },
           { value: 'git', label: 'Git repository' },
           { value: 'web', label: 'Web crawl' },
+          { value: 'rss', label: 'RSS Feed' },
         ],
       },
     ]}
@@ -79,6 +80,7 @@ export const prerender = true;
             <option value="drive">Sync from Google Drive</option>
             <option value="git">Sync from Git repository</option>
             <option value="web">Crawl from website</option>
+            <option value="rss">RSS Feed</option>
           </select>
         </div>
         <div id="create-format-hint" class="hidden text-xs text-[var(--text-muted)] border border-[var(--border)] rounded-lg p-3 space-y-1">
@@ -250,7 +252,7 @@ export const prerender = true;
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-xs text-[var(--text-muted)] mb-1">Max depth</label>
-              <input id="create-web-max-depth" type="number" min="1" max="10" class="input-field w-full font-mono text-sm" value="2" oninput="invalidateWebProbe()" />
+              <input id="create-web-max-depth" type="number" min="0" max="10" class="input-field w-full font-mono text-sm" value="2" oninput="invalidateWebProbe()" />
             </div>
             <div>
               <label class="block text-xs text-[var(--text-muted)] mb-1">Max pages</label>
@@ -268,6 +270,31 @@ export const prerender = true;
           <div>
             <label class="block text-xs text-[var(--text-muted)] mb-1">Sync schedule</label>
             <select id="create-web-schedule" class="input-field w-full">
+              <option value="">Manual only</option>
+              <option value="2m">Every 2 minutes</option>
+              <option value="15m">Every 15 minutes</option>
+              <option value="1h">Every hour</option>
+              <option value="6h">Every 6 hours</option>
+              <option value="24h">Every 24 hours</option>
+            </select>
+          </div>
+        </div>
+        <div id="create-rss-fields" class="hidden space-y-3 border border-[var(--border)] rounded-lg p-3">
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Feed URL *</label>
+            <input id="create-rss-feed-url" class="input-field w-full font-mono text-sm" placeholder="https://example.com/feed.xml" oninput="invalidateRSSProbe()" />
+          </div>
+          <div class="flex gap-2">
+            <button type="button" id="create-rss-probe-btn" class="btn-secondary btn-sm" onclick="probeRSSConnection()">Test feed</button>
+            <span id="create-rss-probe-status" class="text-xs text-[var(--text-muted)] self-center"></span>
+          </div>
+          <div id="create-rss-preview" class="hidden text-xs">
+            <div class="font-semibold text-[var(--text-muted)] mb-1">Recent entries</div>
+            <ul id="create-rss-preview-entries" class="font-mono list-disc pl-4 m-0 max-h-32 overflow-y-auto"></ul>
+          </div>
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Sync schedule</label>
+            <select id="create-rss-schedule" class="input-field w-full">
               <option value="">Manual only</option>
               <option value="2m">Every 2 minutes</option>
               <option value="15m">Every 15 minutes</option>
@@ -329,6 +356,11 @@ export const prerender = true;
           <button type="button" class="btn-secondary btn-sm" onclick="syncWeb()">Crawl website</button>
           <span id="detail-web-sync-progress" class="text-xs text-[var(--text-muted)]"></span>
         </div>
+        <div id="detail-rss-meta" class="hidden text-xs text-[var(--text-muted)] mb-2 space-y-1"></div>
+        <div id="detail-rss-actions" class="hidden mb-4 flex flex-wrap gap-2 items-center">
+          <button type="button" class="btn-secondary btn-sm" onclick="syncRSS()">Sync RSS feed</button>
+          <span id="detail-rss-sync-progress" class="text-xs text-[var(--text-muted)]"></span>
+        </div>
         <div id="detail-format-hint" class="hidden text-xs text-[var(--text-muted)] border border-[var(--border)] rounded-lg p-3 mb-4 space-y-1">
           <div class="font-semibold text-[var(--text)]">Supported file types for indexing</div>
           <p id="detail-format-exts" class="font-mono m-0"></p>
@@ -336,7 +368,14 @@ export const prerender = true;
         </div>
         <div id="detail-upload-zone" class="hidden border border-dashed border-[var(--border)] rounded p-4 mb-4 text-center">
           <input type="file" id="detail-file" class="hidden" accept=".txt,.pdf,.docx,.doc,.html,.md,.json" />
-          <button type="button" class="btn-secondary btn-sm" onclick="document.getElementById('detail-file').click()">Add file</button>
+          <button type="button" id="detail-upload-btn" class="btn-secondary btn-sm" onclick="document.getElementById('detail-file').click()">Add file</button>
+          <div id="detail-upload-spinner" class="hidden flex items-center justify-center gap-2 text-[var(--text-muted)] text-sm mt-2">
+            <svg class="animate-spin h-4 w-4 text-[var(--accent)]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            <span>Uploading…</span>
+          </div>
         </div>
         <div class="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-2">Documents</div>
         <div class="flex flex-wrap items-center gap-2 mb-2">
@@ -556,7 +595,7 @@ export const prerender = true;
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-xs text-[var(--text-muted)] mb-1">Max depth</label>
-              <input id="edit-web-max-depth" type="number" min="1" max="10" class="input-field w-full font-mono text-sm" value="2" />
+              <input id="edit-web-max-depth" type="number" min="0" max="10" class="input-field w-full font-mono text-sm" value="2" />
             </div>
             <div>
               <label class="block text-xs text-[var(--text-muted)] mb-1">Max pages</label>
@@ -823,6 +862,7 @@ export const prerender = true;
       if (src === 'drive') ok = ok && driveProbeOk;
       if (src === 'git') ok = ok && gitProbeOk;
       if (src === 'web') ok = ok && webProbeOk;
+      if (src === 'rss') ok = ok && rssProbeOk;
       btn.disabled = !ok;
     }
 
@@ -864,11 +904,13 @@ export const prerender = true;
       document.getElementById('create-drive-fields').classList.toggle('hidden', st !== 'drive');
       document.getElementById('create-git-fields').classList.toggle('hidden', st !== 'git');
       document.getElementById('create-web-fields').classList.toggle('hidden', st !== 'web');
+      document.getElementById('create-rss-fields').classList.toggle('hidden', st !== 'rss');
       updateCreateFormatHint();
       invalidateS3Probe();
       invalidateDriveProbe();
       invalidateGitProbe();
       invalidateWebProbe();
+      invalidateRSSProbe();
       if (st === 'drive') applyDriveStdDefaultsOnly();
       if (st === 'git') onGitModeChange();
       updateCreateSubmitState();
@@ -1165,6 +1207,138 @@ export const prerender = true;
       updateCreateSubmitState();
     }
 
+    let rssProbeOk = false;
+    let rssProbeFingerprint = '';
+
+    function invalidateRSSProbe() {
+      rssProbeOk = false;
+      rssProbeFingerprint = '';
+      const st = document.getElementById('create-rss-probe-status');
+      if (st) st.textContent = '';
+      document.getElementById('create-rss-preview')?.classList.add('hidden');
+      updateCreateSubmitState();
+    }
+
+    async function probeRSSConnection() {
+      const feedURL = document.getElementById('create-rss-feed-url')?.value?.trim() || '';
+      const fp = feedURL;
+      const st = document.getElementById('create-rss-probe-status');
+      if (st) {
+        st.textContent = 'Testing…';
+        st.style.color = 'var(--text-muted)';
+      }
+      try {
+        const res = await fetch('/api/v1/knowledge/rss-probe', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ feed_url: feedURL }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          rssProbeOk = false;
+          if (st) {
+            st.textContent = data.message || 'Feed failed';
+            st.style.color = 'var(--danger)';
+          }
+          updateCreateSubmitState();
+          return;
+        }
+        rssProbeOk = true;
+        rssProbeFingerprint = fp;
+        if (st) {
+          st.textContent = data.message || 'Feed valid';
+          st.style.color = 'var(--success)';
+        }
+        const prev = document.getElementById('create-rss-preview');
+        const ul = document.getElementById('create-rss-preview-entries');
+        if (prev && ul && data.sample) {
+          const items = data.sample.entries || [];
+          ul.innerHTML = items.map((e) => `<li>${escapeHtml(e.title || e.link || '—')}</li>`).join('');
+          if (data.sample.truncated) ul.innerHTML += '<li class="text-[var(--text-muted)]">… more entries</li>';
+          prev.classList.remove('hidden');
+        }
+      } catch (e) {
+        rssProbeOk = false;
+        if (st) {
+          st.textContent = e.message || 'Probe failed';
+          st.style.color = 'var(--danger)';
+        }
+      }
+      updateCreateSubmitState();
+    }
+
+    async function syncRSS() {
+      if (!currentKnowledgeId) return;
+      const ok = await window.sofiaConfirm?.({
+        title: 'Sync RSS feed',
+        message: 'Fetch new entries from the RSS feed and reindex?',
+      });
+      if (!ok) return;
+      const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/sync-rss`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        if (data.requeued) {
+          window.sofiaToast?.('RSS sync queued in background', 'success');
+          const prog = document.getElementById('detail-rss-sync-progress');
+          if (prog) prog.textContent = 'Sync in progress…';
+        } else {
+          window.sofiaToast?.(
+            `Imported ${data.imported || 0}, skipped ${data.skipped || 0}, enqueued ${data.enqueued || 0}`,
+            'success'
+          );
+        }
+        await loadDocuments(currentKnowledgeId);
+        loadKnowledge();
+        await openDetail(currentKnowledgeId);
+      } else {
+        const title = res.status === 409 ? 'Index in progress' : 'Sync failed';
+        await window.sofiaConfirm?.({
+          title,
+          message: data.error || 'Sync failed',
+          infoOnly: true,
+          danger: true,
+        });
+      }
+    }
+
+    function renderDetailRSSMeta(k) {
+      const metaEl = document.getElementById('detail-rss-meta');
+      const progEl = document.getElementById('detail-rss-sync-progress');
+      const syncBtn = document.querySelector('#detail-rss-actions button');
+      if (!metaEl) return;
+      const st = k.sourceType || k.source_type || 'files';
+      if (st !== 'rss') {
+        metaEl.classList.add('hidden');
+        metaEl.innerHTML = '';
+        if (progEl) progEl.textContent = '';
+        if (syncBtn) syncBtn.disabled = false;
+        return;
+      }
+      const parts = [];
+      const feedURL = k.rssFeedUrl || k.rss_feed_url;
+      if (feedURL) parts.push('Feed: ' + feedURL);
+      const entryCount = k.rssEntryCount ?? k.rss_entry_count;
+      if (entryCount != null) parts.push('Entries indexed: ' + entryCount);
+      const sched = pgField(k.syncSchedule || k.sync_schedule);
+      parts.push('Schedule: ' + formatSyncSchedule(sched));
+      const last = pgTime(k.rssLastFeedAt || k.rss_last_feed_at || k.lastSyncedAt || k.last_synced_at);
+      if (last) parts.push('Last sync: ' + last);
+      const err = pgField(k.lastError || k.last_error);
+      if (err) parts.push('Last error: ' + err);
+      metaEl.innerHTML = parts.map((p) => '<div>' + escapeHtml(p) + '</div>').join('');
+      metaEl.classList.remove('hidden');
+      const indexing = knowledgeIndexActive(k);
+      if (progEl) {
+        if (indexing) progEl.textContent = 'Sync in progress…';
+        else if (!progEl.textContent?.includes('Sync in progress')) progEl.textContent = '';
+      }
+      if (syncBtn) syncBtn.disabled = indexing;
+    }
+
     function formatExtList(exts) {
       return (exts || []).map((e) => (e.startsWith('.') ? e : '.' + e)).join(', ');
     }
@@ -1182,8 +1356,9 @@ export const prerender = true;
       const isDrive = sourceType === 'drive';
       const isGit = sourceType === 'git';
       const isWeb = sourceType === 'web';
+      const isRSS = sourceType === 'rss';
       box.classList.remove('hidden');
-      extsEl.textContent = formatExtList(isS3 || isDrive || isGit || isWeb ? formats.s3_sync : formats.file_upload);
+      extsEl.textContent = formatExtList(isS3 || isDrive || isGit || isWeb || isRSS ? formats.s3_sync : formats.file_upload);
       noteEl.textContent = isS3
         ? formats.s3_note || ''
         : isDrive
@@ -1192,7 +1367,9 @@ export const prerender = true;
             ? formats.s3_note || 'Git sync uses the same file extensions as S3.'
             : isWeb
               ? 'Web crawl stores HTML pages and extracts text via Tika (same pipeline as other sources).'
-              : formats.files_note || '';
+              : isRSS
+                ? 'RSS feed entries are fetched as HTML and extracted via Tika (same pipeline as other sources).'
+                : formats.files_note || '';
       if (prefix === 'detail' && !isS3) {
         const input = document.getElementById('detail-file');
         if (input) input.accept = (formats.file_upload || []).join(',');
@@ -1439,6 +1616,10 @@ export const prerender = true;
       }
       if (st === 'web') {
         await probeWebConnection();
+        return;
+      }
+      if (st === 'rss') {
+        await probeRSSConnection();
       }
     }
 
@@ -1549,6 +1730,13 @@ export const prerender = true;
         if (schedEl) schedEl.value = sched;
       }
 
+      if (st === 'rss') {
+        const feedURL = k.rssFeedUrl ?? k.rss_feed_url ?? '';
+        document.getElementById('create-rss-feed-url').value = feedURL;
+        const schedEl = document.getElementById('create-rss-schedule');
+        if (schedEl) schedEl.value = sched;
+      }
+
       await Promise.all([
         loadEmbeddingLLMsInto('create-embedding-llm', embeddingLlmIdFromKnowledge(k)),
         loadS3Datasources(),
@@ -1587,6 +1775,8 @@ export const prerender = true;
       invalidateS3Probe();
       invalidateDriveProbe();
       invalidateGitProbe();
+      invalidateWebProbe();
+      invalidateRSSProbe();
       openOverlayModal('createModal');
       onCreateSourceChange();
       onS3ModeChange();
@@ -1649,6 +1839,13 @@ export const prerender = true;
           return;
         }
       }
+      if (sourceType === 'rss') {
+        const fp = document.getElementById('create-rss-feed-url')?.value?.trim() || '';
+        if (!rssProbeOk || fp !== rssProbeFingerprint) {
+          window.sofiaToast?.('Run Test feed successfully first', 'error');
+          return;
+        }
+      }
       const body = {
         name,
         description: document.getElementById('create-desc').value.trim(),
@@ -1698,6 +1895,10 @@ export const prerender = true;
         body.web_inline_config = probe.web_inline_config;
         body.sync_schedule = document.getElementById('create-web-schedule')?.value || '';
       }
+      if (body.source_type === 'rss') {
+        body.feed_url = document.getElementById('create-rss-feed-url')?.value?.trim() || '';
+        body.sync_schedule = document.getElementById('create-rss-schedule')?.value || '';
+      }
       const res = await fetch('/api/v1/knowledge', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1725,6 +1926,9 @@ export const prerender = true;
       }
       if (sourceType === 'web') {
         window.sofiaToast?.('Collection created — initial web crawl started in background', 'success');
+      }
+      if (sourceType === 'rss') {
+        window.sofiaToast?.('Collection created — initial RSS sync started in background', 'success');
       }
       openDetail(k.id);
     }
@@ -1767,7 +1971,17 @@ export const prerender = true;
       if (st === 'drive') return knowledgeDriveCardLine(k);
       if (st === 'git') return knowledgeGitCardLine(k);
       if (st === 'web') return knowledgeWebCardLine(k);
+      if (st === 'rss') return knowledgeRSSCardLine(k);
       return 'File uploads';
+    }
+
+    function knowledgeRSSCardLine(k) {
+      const feedURL = k.rssFeedUrl ?? k.rss_feed_url;
+      if (feedURL) {
+        const u = String(feedURL);
+        return u.length > 60 ? u.slice(0, 60) + '…' : u;
+      }
+      return 'RSS feed';
     }
 
     function knowledgeCardSourceIcon(st) {
@@ -1775,6 +1989,7 @@ export const prerender = true;
       if (st === 'drive') return '📁';
       if (st === 'git') return '⎇';
       if (st === 'web') return '🌐';
+      if (st === 'rss') return '📰';
       return '📚';
     }
 
@@ -1797,6 +2012,7 @@ export const prerender = true;
         drive_sync: 'Drive sync',
         git_sync: 'Git sync',
         web_sync: 'Web crawl',
+        rss_sync: 'RSS sync',
         manual_sync: 'Manual sync',
         scheduled_sync: 'Scheduled sync',
         initial_sync: 'Initial sync',
@@ -2054,7 +2270,7 @@ export const prerender = true;
         );
       }
       const st = k.sourceType || k.source_type || 'files';
-      if (st === 's3' || st === 'drive' || st === 'git' || st === 'web') {
+      if (st === 's3' || st === 'drive' || st === 'git' || st === 'web' || st === 'rss') {
         const sched = pgField(k.syncSchedule || k.sync_schedule);
         lines.push(`<div>Schedule: ${escapeHtml(formatSyncSchedule(sched))}</div>`);
         const lastSync = pgTime(k.lastSyncedAt || k.last_synced_at);
@@ -2537,7 +2753,7 @@ export const prerender = true;
         return;
       }
       const st = currentKnowledge?.sourceType || currentKnowledge?.source_type;
-      if (st === 'drive' || st === 'git' || st === 'web') {
+      if (st === 'drive' || st === 'git' || st === 'web' || st === 'rss') {
         window.sofiaToast?.(
           'Remote collections are managed via sync. Remove files from the source and run sync again.',
           'info'
@@ -2580,7 +2796,7 @@ export const prerender = true;
       document.getElementById('detail-meta').textContent = pgField(k.description) || '';
       updateDetailStatusBadge(k);
       document.getElementById('detail-source').textContent =
-        st === 's3' ? 'S3 prefix' : st === 'drive' ? 'Google Drive' : st === 'git' ? 'Git' : st === 'web' ? 'Web crawl' : 'Files';
+        st === 's3' ? 'S3 prefix' : st === 'drive' ? 'Google Drive' : st === 'git' ? 'Git' : st === 'web' ? 'Web crawl' : st === 'rss' ? 'RSS Feed' : 'Files';
       const count = k.documentCount ?? k.document_count ?? (k.documents || []).length;
       const countEl = document.getElementById('detail-doc-count');
       if (countEl) countEl.textContent = `${count} file${count === 1 ? '' : 's'}`;
@@ -2598,12 +2814,14 @@ export const prerender = true;
       document.getElementById('detail-drive-actions').classList.toggle('hidden', st !== 'drive');
       document.getElementById('detail-git-actions').classList.toggle('hidden', st !== 'git');
       document.getElementById('detail-web-actions').classList.toggle('hidden', st !== 'web');
-      document.getElementById('detail-upload-zone').classList.toggle('hidden', st === 's3' || st === 'drive' || st === 'git' || st === 'web');
+      document.getElementById('detail-rss-actions').classList.toggle('hidden', st !== 'rss');
+      document.getElementById('detail-upload-zone').classList.toggle('hidden', st === 's3' || st === 'drive' || st === 'git' || st === 'web' || st === 'rss');
       renderFormatHint('detail', st);
       renderDetailS3Meta(k);
       renderDetailDriveMeta(k);
       renderDetailGitMeta(k);
       renderDetailWebMeta(k);
+      renderDetailRSSMeta(k);
       renderDetailStorageMeta(k);
       openOverlayModal('detailModal');
       await loadDocuments(id);
@@ -2622,38 +2840,56 @@ export const prerender = true;
     document.getElementById('detail-file')?.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       if (!file || !currentKnowledgeId) return;
+
+      const btn = document.getElementById('detail-upload-btn');
+      const spinner = document.getElementById('detail-upload-spinner');
+      if (btn) btn.disabled = true;
+      if (spinner) spinner.classList.remove('hidden');
+
       const fd = new FormData();
       fd.append('file', file);
-      const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/documents/upload`, {
-        method: 'POST',
-        body: fd,
-        credentials: 'include',
-      });
-      if (res.ok) {
-        const data = await res.json().catch(() => ({}));
-        if (data.embedding_warning) {
+      try {
+        const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/documents/upload`, {
+          method: 'POST',
+          body: fd,
+          credentials: 'include',
+        });
+        if (res.ok) {
+          const data = await res.json().catch(() => ({}));
+          if (data.embedding_warning) {
+            await window.sofiaConfirm?.({
+              title: 'Embeddings failed',
+              message:
+                data.embedding_warning +
+                ' The file is stored and the text is searchable via trigram fallback, but vector search will not work until the embedding model is fixed.',
+              infoOnly: true,
+              danger: true,
+            });
+          } else {
+            window.sofiaToast?.('Document ingested', 'success');
+          }
+          await loadDocuments(currentKnowledgeId);
+          loadKnowledge();
+        } else {
+          const err = await res.json().catch(() => ({}));
+          const msg = typeof err.error === 'string' ? err.error : err.error || 'Upload failed';
           await window.sofiaConfirm?.({
-            title: 'Embeddings failed',
-            message:
-              data.embedding_warning +
-              ' The file is stored and the text is searchable via trigram fallback, but vector search will not work until the embedding model is fixed.',
+            title: 'Upload failed',
+            message: msg,
             infoOnly: true,
             danger: true,
           });
-        } else {
-          window.sofiaToast?.('Document ingested', 'success');
         }
-        await loadDocuments(currentKnowledgeId);
-        loadKnowledge();
-      } else {
-        const err = await res.json().catch(() => ({}));
-        const msg = typeof err.error === 'string' ? err.error : err.error || 'Upload failed';
+      } catch (err) {
         await window.sofiaConfirm?.({
           title: 'Upload failed',
-          message: msg,
+          message: err.message || 'Network error',
           infoOnly: true,
           danger: true,
         });
+      } finally {
+        if (btn) btn.disabled = false;
+        if (spinner) spinner.classList.add('hidden');
       }
       e.target.value = '';
     });

@@ -143,15 +143,20 @@ func fetchWebPage(ctx context.Context, cfg WebCrawlConfig, rawURL string, robots
 		return nil, err
 	}
 	ctLower := strings.ToLower(ct)
-	if !strings.Contains(ctLower, "text/html") && !strings.Contains(ctLower, "application/xhtml") {
-		return nil, fmt.Errorf("not HTML content")
+	isHTML := strings.Contains(ctLower, "text/html") || strings.Contains(ctLower, "application/xhtml")
+	isFeed := strings.Contains(ctLower, "rss") || strings.Contains(ctLower, "atom") || strings.Contains(ctLower, "xml")
+	if !isHTML && !isFeed {
+		return nil, fmt.Errorf("not HTML or feed content")
 	}
 
-	title, links := parseHTMLLinks(canonical, body)
+	title, links := "", []string(nil)
+	if isHTML {
+		title, links = parseHTMLLinks(canonical, body)
+	}
 	return &webFetchResult{
 		FinalURL:    canonical,
 		Body:        body,
-		ContentType: "text/html",
+		ContentType: ct,
 		Title:       title,
 		Links:       links,
 		StatusCode:  200,

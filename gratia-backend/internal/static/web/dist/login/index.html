@@ -7,7 +7,7 @@
           document.documentElement.setAttribute('data-theme', 'dark');
         }
       })();
-    </script><title>Login — GratiaMesh</title><link rel="stylesheet" href="/_astro/login.B6qMttDY.css"></head> <body class="layout-body min-h-screen flex flex-col bg-background"> <script>/** Public branding for login, sidebar and document title (no auth). */
+    </script><title>Login — GratiaMesh</title><link rel="stylesheet" href="/_astro/login.DdhZFG2j.css"></head> <body class="layout-body min-h-screen flex flex-col bg-background"> <script>/** Public branding for login, sidebar and document title (no auth). */
 (function applyGratiaBranding() {
   function setBrandName(name) {
     const label = name && String(name).trim() ? String(name).trim() : 'GratiaMesh';
@@ -67,7 +67,7 @@ Sign in
     back: 'Back', refresh: 'Refresh', logout: 'Log out', login: 'Log in',
     welcome: 'Welcome', dashboard: 'Dashboard', chat: 'Chat', agents: 'Agents',
     knowledge: 'Knowledge', datasources: 'Datasources', llms: 'LLM Providers',
-    users: 'Users', settings: 'Settings', dlq: 'Dead Letter Queue', metrics: 'Metrics',
+    users: 'Users', settings: 'Settings', jobs: 'Background Jobs', metrics: 'Metrics',
     apiDocs: 'API Docs', management: 'Management', configuration: 'Configuration',
     system: 'System', version: 'Version', health: 'Health', healthy: 'Healthy',
     degraded: 'Degraded', unavailable: 'Unavailable', checking: 'Checking...',
@@ -130,6 +130,7 @@ Sign in
     detailTitle: 'Document', extractedText: 'Extracted Text',
     noText: '(no text extracted)', reindex: 'Reindex',
     deleteConfirm: 'Delete this document?', reindexConfirm: 'Reindex this document?',
+    duplicate: 'Duplicate', duplicateTitle: 'Duplicate knowledge collection',
   },
   datasources: {
     title: 'Datasources', newDatasource: 'New Datasource',
@@ -151,14 +152,14 @@ Sign in
     seconds: 'seconds', bytesAlloc: 'bytes alloc', active: 'active',
     prometheus: 'Prometheus /metrics',
   },
-  dlq: {
-    title: 'Dead Letter Queue', allTypes: 'All types',
-    ingestKnowledge: 'Ingest Knowledge', agentRun: 'Agent Run',
-    reconcileBifrost: 'Reconcile Bifrost', refresh: 'Refresh',
-    noJobs: 'No failed jobs. The queue is clean.',
-    type: 'Type', args: 'Args', attempts: 'Attempts', error: 'Error',
-    kind: 'Kind', created: 'Created',
-    retryConfirm: 'Retry this job?', deleteConfirm: 'Delete this job from the DLQ?',
+  jobs: {
+    title: 'Background Jobs',
+    allStatuses: 'All statuses',
+    allTypes: 'All job types',
+    noJobs: 'No jobs match the current filters.',
+    requeueConfirm: 'Reset this job to pending and run it again?',
+    cancelConfirm: 'Mark this job as failed and stop processing?',
+    deleteConfirm: 'Permanently delete this job record?',
   },
 };
 window.t = function (key, fallback) {

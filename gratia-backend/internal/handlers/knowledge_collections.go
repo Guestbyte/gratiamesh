@@ -22,6 +22,7 @@ type CreateKnowledgeCollectionRequest struct {
 	Name                string          `json:"name"`
 	Description         string          `json:"description,omitempty"`
 	SourceType          string          `json:"source_type"`
+	FeedURL             string          `json:"feed_url,omitempty"`
 	S3Prefix            string          `json:"s3_prefix,omitempty"`
 	S3Bucket            string          `json:"s3_bucket,omitempty"`
 	S3ConnectionMode    string          `json:"s3_connection_mode,omitempty"`
@@ -62,8 +63,8 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "source_type required")
 		return
 	}
-	if sourceType != "files" && sourceType != "s3" && sourceType != "drive" && sourceType != "git" && sourceType != "web" {
-		httpx.WriteError(w, http.StatusBadRequest, "source_type must be files, s3, drive, git, or web")
+	if sourceType != "files" && sourceType != "s3" && sourceType != "drive" && sourceType != "git" && sourceType != "web" && sourceType != "rss" {
+		httpx.WriteError(w, http.StatusBadRequest, "source_type must be files, s3, drive, git, web, or rss")
 		return
 	}
 
@@ -165,8 +166,15 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if sourceType == "rss" {
+		if err := knowledgesvc.ValidateRSSCreateInput(req.FeedURL); err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+
 	nextSync := knowledgesvc.ComputeNextSyncAt(strings.TrimSpace(req.SyncSchedule))
-	if sourceType != "s3" && sourceType != "drive" && sourceType != "git" && sourceType != "web" {
+	if sourceType != "s3" && sourceType != "drive" && sourceType != "git" && sourceType != "web" && sourceType != "rss" {
 		nextSync = pgtype.Timestamptz{Valid: false}
 	} else if trimmed := strings.TrimSpace(req.SyncSchedule); trimmed != "" {
 		if err := knowledgesvc.ValidateSyncScheduleAgainstLastIndex(trimmed, 0); err != nil {
@@ -212,6 +220,16 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 	}
 	if sourceType == "web" {
 		_ = knowledgesvc.EnqueueKnowledgeWebSync(ctx, queries, k.ID, knowledgesvc.IndexTriggerInitialSync)
+	}
+	if sourceType == "rss" {
+		meta, _ := json.Marshal(map[string]string{"rss_feed_url": strings.TrimSpace(req.FeedURL)})
+		_, _ = queries.UpdateKnowledge(ctx, db.UpdateKnowledgeParams{
+			ID:       k.ID,
+			Name:     k.Name,
+			Status:   k.Status,
+			Metadata: meta,
+		})
+		_ = knowledgesvc.EnqueueKnowledgeRSSSync(ctx, queries, k.ID, knowledgesvc.IndexTriggerInitialSync)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -335,6 +353,12 @@ func GetKnowledgeDetail(w http.ResponseWriter, r *http.Request) {
 				payload["web_inline_config"] = cfg
 			}
 		}
+	}
+	if k.SourceType == "rss" {
+		info := knowledgesvc.RSSDisplayInfoFor(k)
+		payload["rss_feed_url"] = info.FeedURL
+		payload["rss_last_feed_at"] = info.LastFeedAt
+		payload["rss_entry_count"] = info.EntryCount
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -584,6 +608,31 @@ func SyncKnowledgeWeb(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(res)
 }
 
+func SyncKnowledgeRSS(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	res, err := knowledgesvc.SyncFromRSS(ctx, queries, id, knowledgesvc.IndexTriggerManualSync)
+	if err != nil {
+		if errors.Is(err, knowledgesvc.ErrIndexInProgress) {
+			httpx.WriteError(w, http.StatusConflict, err.Error())
+			return
+		}
+		httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"imported": res.EntriesNew,
+		"skipped":  res.EntriesDiscovered - res.EntriesNew,
+		"enqueued": res.EntriesNew,
+	})
+}
+
 // ProbeKnowledgeWeb tests web crawl connectivity before create.
 func ProbeKnowledgeWeb(w http.ResponseWriter, r *http.Request) {
 	var req struct {
@@ -595,6 +644,25 @@ func ProbeKnowledgeWeb(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	out, err := knowledgesvc.ProbeWebConfig(ctx, req.WebInlineConfig)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/knowledge_collections", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
+}
+
+// ProbeKnowledgeRSS tests RSS feed connectivity before create.
+func ProbeKnowledgeRSS(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		FeedURL string `json:"feed_url"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	ctx := r.Context()
+	out, err := knowledgesvc.ProbeRSSFeed(ctx, req.FeedURL)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge_collections", err)
 		return

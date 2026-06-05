@@ -78,6 +78,11 @@ func expandWebFrontierFeeds(ctx context.Context, cfg *WebCrawlConfig, frontier [
 	if len(frontier) == 0 {
 		return frontier
 	}
+	// When max_depth is 0, treat seed URLs as documents to index directly.
+	// Do not expand feeds or follow any links.
+	if cfg.MaxDepth == 0 {
+		return frontier
+	}
 	out := make([]webFrontierItem, 0, len(frontier))
 	for _, item := range frontier {
 		links, err := discoverFeedEntryURLs(ctx, cfg, item.URL, robots)

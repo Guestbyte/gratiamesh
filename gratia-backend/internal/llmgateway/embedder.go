@@ -7,8 +7,10 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/pgvector/pgvector-go"
+	"golang.org/x/sync/errgroup"
 )
 
 // BifrostEmbedder calls OpenAI-compatible /v1/embeddings via Bifrost.
@@ -71,8 +73,59 @@ func (e *BifrostEmbedder) EmbedBatch(ctx context.Context, texts []string) ([]pgv
 	if len(texts) == 0 {
 		return nil, nil
 	}
-	// Bifrost requires provider-specific models for routing.
-	// We pass the model as provided by the config.
+
+	const batchSize = 50
+	if len(texts) <= batchSize {
+		return e.embedBatchSingle(ctx, texts, 0)
+	}
+
+	// Partition into batches and call in parallel.
+	numBatches := (len(texts) + batchSize - 1) / batchSize
+	results := make([][]pgvector.Vector, numBatches)
+	var mu sync.Mutex
+	var firstErr error
+
+	g, ctx := errgroup.WithContext(ctx)
+	for i := 0; i < numBatches; i++ {
+		i := i
+		start := i * batchSize
+		end := start + batchSize
+		if end > len(texts) {
+			end = len(texts)
+		}
+		g.Go(func() error {
+			vecs, err := e.embedBatchSingle(ctx, texts[start:end], start)
+			if err != nil {
+				mu.Lock()
+				if firstErr == nil {
+					firstErr = err
+				}
+				mu.Unlock()
+				return err
+			}
+			mu.Lock()
+			results[i] = vecs
+			mu.Unlock()
+			return nil
+		})
+	}
+
+	if err := g.Wait(); err != nil {
+		return nil, firstErr
+	}
+
+	// Flatten results preserving order.
+	out := make([]pgvector.Vector, 0, len(texts))
+	for i := 0; i < numBatches; i++ {
+		out = append(out, results[i]...)
+	}
+	if err := validateEmbeddingBatch(out, e.model); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (e *BifrostEmbedder) embedBatchSingle(ctx context.Context, texts []string, globalOffset int) ([]pgvector.Vector, error) {
 	body, err := json.Marshal(map[string]interface{}{
 		"model": e.model,
 		"input": texts,
@@ -112,9 +165,6 @@ func (e *BifrostEmbedder) EmbedBatch(ctx context.Context, texts []string) ([]pgv
 				e.model, dim, pgvectorMaxDim)
 		}
 		out[d.Index] = pgvector.NewVector(d.Embedding)
-	}
-	if err := validateEmbeddingBatch(out, e.model); err != nil {
-		return nil, err
 	}
 	return out, nil
 }
