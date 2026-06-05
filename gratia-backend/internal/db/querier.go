@@ -51,6 +51,8 @@ type Querier interface {
 	CountEnabledAgents(ctx context.Context) (int64, error)
 	CountEnabledLLMs(ctx context.Context) (int64, error)
 	CountFailedJobs(ctx context.Context, dollar_1 string) (int64, error)
+	CountGraphEdges(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
+	CountGraphNodes(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
 	CountKnowledge(ctx context.Context) (int64, error)
 	CountKnowledgeByStatus(ctx context.Context) ([]CountKnowledgeByStatusRow, error)
 	CountKnowledgeChunks(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
@@ -81,6 +83,7 @@ type Querier interface {
 	CreateDataRetriever(ctx context.Context, arg CreateDataRetrieverParams) (GratiaDataRetriever, error)
 	CreateDatasource(ctx context.Context, arg CreateDatasourceParams) (GratiaDatasource, error)
 	CreateEmbedding(ctx context.Context, arg CreateEmbeddingParams) (GratiaChunkEmbedding, error)
+	CreateGraphKnowledgeCollection(ctx context.Context, arg CreateGraphKnowledgeCollectionParams) (GratiaKnowledge, error)
 	CreateKnowledge(ctx context.Context, arg CreateKnowledgeParams) (GratiaKnowledge, error)
 	CreateKnowledgeCollection(ctx context.Context, arg CreateKnowledgeCollectionParams) (GratiaKnowledge, error)
 	CreateKnowledgeDocument(ctx context.Context, arg CreateKnowledgeDocumentParams) (GratiaKnowledgeDocument, error)
@@ -99,6 +102,8 @@ type Querier interface {
 	DeleteDatasource(ctx context.Context, id uuid.UUID) error
 	DeleteEmbeddingsByKnowledgeID(ctx context.Context, knowledgeID uuid.UUID) error
 	DeleteFailedJob(ctx context.Context, id uuid.UUID) error
+	DeleteGraphEdge(ctx context.Context, arg DeleteGraphEdgeParams) error
+	DeleteGraphNode(ctx context.Context, arg DeleteGraphNodeParams) error
 	DeleteKnowledge(ctx context.Context, id uuid.UUID) (pgtype.Text, error)
 	DeleteKnowledgeDocument(ctx context.Context, id uuid.UUID) (pgtype.Text, error)
 	DeleteLLM(ctx context.Context, id uuid.UUID) error
@@ -131,6 +136,10 @@ type Querier interface {
 	GetDatasourceByID(ctx context.Context, id uuid.UUID) (GratiaDatasource, error)
 	GetEmbeddingByChunkAndModel(ctx context.Context, arg GetEmbeddingByChunkAndModelParams) (GratiaChunkEmbedding, error)
 	GetFailedJobByID(ctx context.Context, id uuid.UUID) (GratiaFailedJob, error)
+	GetGraphMutationByID(ctx context.Context, arg GetGraphMutationByIDParams) (GratiaKnowledgeGraphMutation, error)
+	GetGraphMutationByIdempotencyKey(ctx context.Context, idempotencyKey string) (GratiaKnowledgeGraphMutation, error)
+	GetGraphNodeByID(ctx context.Context, arg GetGraphNodeByIDParams) (GratiaKnowledgeGraphNode, error)
+	GetGraphNodeByName(ctx context.Context, arg GetGraphNodeByNameParams) (GratiaKnowledgeGraphNode, error)
 	GetKnowledgeByID(ctx context.Context, id uuid.UUID) (GratiaKnowledge, error)
 	GetKnowledgeDocumentByID(ctx context.Context, id uuid.UUID) (GratiaKnowledgeDocument, error)
 	GetKnowledgeDocumentBySourceURI(ctx context.Context, arg GetKnowledgeDocumentBySourceURIParams) (GratiaKnowledgeDocument, error)
@@ -147,6 +156,9 @@ type Querier interface {
 	GetUserByID(ctx context.Context, id uuid.UUID) (GratiaUser, error)
 	InsertChatMessage(ctx context.Context, arg InsertChatMessageParams) (GratiaChatMessage, error)
 	InsertFailedJob(ctx context.Context, arg InsertFailedJobParams) (GratiaFailedJob, error)
+	InsertGraphEdge(ctx context.Context, arg InsertGraphEdgeParams) (GratiaKnowledgeGraphEdge, error)
+	InsertGraphMutation(ctx context.Context, arg InsertGraphMutationParams) (GratiaKnowledgeGraphMutation, error)
+	InsertGraphNode(ctx context.Context, arg InsertGraphNodeParams) (GratiaKnowledgeGraphNode, error)
 	InsertKnowledgeIndexRun(ctx context.Context, arg InsertKnowledgeIndexRunParams) (GratiaKnowledgeIndexRun, error)
 	InsertUsageLog(ctx context.Context, arg InsertUsageLogParams) (GratiaUsageLog, error)
 	IsBackgroundJobKindPaused(ctx context.Context, kind string) (bool, error)
@@ -166,6 +178,9 @@ type Querier interface {
 	ListDatasources(ctx context.Context) ([]GratiaDatasource, error)
 	ListEnabledDataRetrieversWithCron(ctx context.Context) ([]GratiaDataRetriever, error)
 	ListFailedJobs(ctx context.Context, arg ListFailedJobsParams) ([]GratiaFailedJob, error)
+	ListGraphEdges(ctx context.Context, arg ListGraphEdgesParams) ([]GratiaKnowledgeGraphEdge, error)
+	ListGraphMutations(ctx context.Context, arg ListGraphMutationsParams) ([]GratiaKnowledgeGraphMutation, error)
+	ListGraphNodes(ctx context.Context, arg ListGraphNodesParams) ([]GratiaKnowledgeGraphNode, error)
 	ListIngestJobStatesForKnowledge(ctx context.Context, knowledgeID uuid.UUID) ([]ListIngestJobStatesForKnowledgeRow, error)
 	ListKnowledge(ctx context.Context, arg ListKnowledgeParams) ([]GratiaKnowledge, error)
 	ListKnowledgeChunkStorageStats(ctx context.Context, dollar_1 []uuid.UUID) ([]ListKnowledgeChunkStorageStatsRow, error)
@@ -179,6 +194,7 @@ type Querier interface {
 	ListKnowledgeEmbeddingStorageStats(ctx context.Context, dollar_1 []uuid.UUID) ([]ListKnowledgeEmbeddingStorageStatsRow, error)
 	ListKnowledgeForLLM(ctx context.Context, embeddingLlmID uuid.NullUUID) ([]ListKnowledgeForLLMRow, error)
 	ListKnowledgeIndexRuns(ctx context.Context, arg ListKnowledgeIndexRunsParams) ([]GratiaKnowledgeIndexRun, error)
+	ListKnowledgeSourceTypesByIDs(ctx context.Context, ids []uuid.UUID) ([]ListKnowledgeSourceTypesByIDsRow, error)
 	ListLLMProviders(ctx context.Context) ([]GratiaLLMProvider, error)
 	ListLLMs(ctx context.Context) ([]GratiaLLM, error)
 	ListMCPServers(ctx context.Context) ([]GratiaMCPServer, error)
@@ -218,6 +234,9 @@ type Querier interface {
 	UpdateDataRetrieverSyncState(ctx context.Context, arg UpdateDataRetrieverSyncStateParams) error
 	UpdateDatasource(ctx context.Context, arg UpdateDatasourceParams) (GratiaDatasource, error)
 	UpdateDatasourceProbeResult(ctx context.Context, arg UpdateDatasourceProbeResultParams) error
+	UpdateGraphKnowledgeSettings(ctx context.Context, arg UpdateGraphKnowledgeSettingsParams) (GratiaKnowledge, error)
+	UpdateGraphMutationStatus(ctx context.Context, arg UpdateGraphMutationStatusParams) error
+	UpdateGraphNode(ctx context.Context, arg UpdateGraphNodeParams) (GratiaKnowledgeGraphNode, error)
 	UpdateKnowledge(ctx context.Context, arg UpdateKnowledgeParams) (GratiaKnowledge, error)
 	UpdateKnowledgeCollection(ctx context.Context, arg UpdateKnowledgeCollectionParams) (GratiaKnowledge, error)
 	UpdateKnowledgeDocument(ctx context.Context, arg UpdateKnowledgeDocumentParams) (GratiaKnowledgeDocument, error)

@@ -66,7 +66,7 @@ func (q *Queries) CountKnowledgeByStatus(ctx context.Context) ([]CountKnowledgeB
 const createKnowledge = `-- name: CreateKnowledge :one
 INSERT INTO gratia.knowledge (name, description, content_type, file_name, file_size, source_type, s3_prefix, s3_bucket)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config
 `
 
 type CreateKnowledgeParams struct {
@@ -132,6 +132,8 @@ func (q *Queries) CreateKnowledge(ctx context.Context, arg CreateKnowledgeParams
 		&i.WebInlineConfig,
 		&i.WebLastCrawlAt,
 		&i.WebPageCount,
+		&i.GraphWriteEnabled,
+		&i.GraphConfig,
 	)
 	return i, err
 }
@@ -145,7 +147,7 @@ INSERT INTO gratia.knowledge (
     web_inline_config
 )
 VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config
 `
 
 type CreateKnowledgeCollectionParams struct {
@@ -233,6 +235,8 @@ func (q *Queries) CreateKnowledgeCollection(ctx context.Context, arg CreateKnowl
 		&i.WebInlineConfig,
 		&i.WebLastCrawlAt,
 		&i.WebPageCount,
+		&i.GraphWriteEnabled,
+		&i.GraphConfig,
 	)
 	return i, err
 }
@@ -263,7 +267,7 @@ func (q *Queries) ForceReleaseKnowledgeIndexLock(ctx context.Context, id uuid.UU
 }
 
 const getKnowledgeByID = `-- name: GetKnowledgeByID :one
-SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count FROM gratia.knowledge WHERE id = $1
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config FROM gratia.knowledge WHERE id = $1
 `
 
 func (q *Queries) GetKnowledgeByID(ctx context.Context, id uuid.UUID) (GratiaKnowledge, error) {
@@ -309,12 +313,14 @@ func (q *Queries) GetKnowledgeByID(ctx context.Context, id uuid.UUID) (GratiaKno
 		&i.WebInlineConfig,
 		&i.WebLastCrawlAt,
 		&i.WebPageCount,
+		&i.GraphWriteEnabled,
+		&i.GraphConfig,
 	)
 	return i, err
 }
 
 const listKnowledge = `-- name: ListKnowledge :many
-SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count FROM gratia.knowledge ORDER BY created_at DESC LIMIT $1 OFFSET $2
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config FROM gratia.knowledge ORDER BY created_at DESC LIMIT $1 OFFSET $2
 `
 
 type ListKnowledgeParams struct {
@@ -371,6 +377,8 @@ func (q *Queries) ListKnowledge(ctx context.Context, arg ListKnowledgeParams) ([
 			&i.WebInlineConfig,
 			&i.WebLastCrawlAt,
 			&i.WebPageCount,
+			&i.GraphWriteEnabled,
+			&i.GraphConfig,
 		); err != nil {
 			return nil, err
 		}
@@ -383,7 +391,7 @@ func (q *Queries) ListKnowledge(ctx context.Context, arg ListKnowledgeParams) ([
 }
 
 const listKnowledgeDueForDriveSync = `-- name: ListKnowledgeDueForDriveSync :many
-SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count FROM gratia.knowledge
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config FROM gratia.knowledge
 WHERE source_type = 'drive'
   AND sync_schedule IS NOT NULL AND sync_schedule <> ''
   AND (next_sync_at IS NULL OR next_sync_at <= now())
@@ -440,6 +448,8 @@ func (q *Queries) ListKnowledgeDueForDriveSync(ctx context.Context, limit int32)
 			&i.WebInlineConfig,
 			&i.WebLastCrawlAt,
 			&i.WebPageCount,
+			&i.GraphWriteEnabled,
+			&i.GraphConfig,
 		); err != nil {
 			return nil, err
 		}
@@ -452,7 +462,7 @@ func (q *Queries) ListKnowledgeDueForDriveSync(ctx context.Context, limit int32)
 }
 
 const listKnowledgeDueForGitSync = `-- name: ListKnowledgeDueForGitSync :many
-SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count FROM gratia.knowledge
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config FROM gratia.knowledge
 WHERE source_type = 'git'
   AND sync_schedule IS NOT NULL AND sync_schedule <> ''
   AND (next_sync_at IS NULL OR next_sync_at <= now())
@@ -509,6 +519,8 @@ func (q *Queries) ListKnowledgeDueForGitSync(ctx context.Context, limit int32) (
 			&i.WebInlineConfig,
 			&i.WebLastCrawlAt,
 			&i.WebPageCount,
+			&i.GraphWriteEnabled,
+			&i.GraphConfig,
 		); err != nil {
 			return nil, err
 		}
@@ -521,7 +533,7 @@ func (q *Queries) ListKnowledgeDueForGitSync(ctx context.Context, limit int32) (
 }
 
 const listKnowledgeDueForS3Sync = `-- name: ListKnowledgeDueForS3Sync :many
-SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count FROM gratia.knowledge
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config FROM gratia.knowledge
 WHERE source_type = 's3'
   AND sync_schedule IS NOT NULL AND sync_schedule <> ''
   AND (next_sync_at IS NULL OR next_sync_at <= now())
@@ -578,6 +590,8 @@ func (q *Queries) ListKnowledgeDueForS3Sync(ctx context.Context, limit int32) ([
 			&i.WebInlineConfig,
 			&i.WebLastCrawlAt,
 			&i.WebPageCount,
+			&i.GraphWriteEnabled,
+			&i.GraphConfig,
 		); err != nil {
 			return nil, err
 		}
@@ -590,7 +604,7 @@ func (q *Queries) ListKnowledgeDueForS3Sync(ctx context.Context, limit int32) ([
 }
 
 const listKnowledgeDueForWebSync = `-- name: ListKnowledgeDueForWebSync :many
-SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count FROM gratia.knowledge
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config FROM gratia.knowledge
 WHERE source_type = 'web'
   AND sync_schedule IS NOT NULL AND sync_schedule <> ''
   AND (next_sync_at IS NULL OR next_sync_at <= now())
@@ -647,6 +661,8 @@ func (q *Queries) ListKnowledgeDueForWebSync(ctx context.Context, limit int32) (
 			&i.WebInlineConfig,
 			&i.WebLastCrawlAt,
 			&i.WebPageCount,
+			&i.GraphWriteEnabled,
+			&i.GraphConfig,
 		); err != nil {
 			return nil, err
 		}
@@ -690,7 +706,7 @@ WHERE id = $2
     index_started_at IS NULL
     OR index_started_at < now() - make_interval(secs => $3::int)
   )
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config
 `
 
 type TryAcquireKnowledgeIndexLockParams struct {
@@ -742,6 +758,8 @@ func (q *Queries) TryAcquireKnowledgeIndexLock(ctx context.Context, arg TryAcqui
 		&i.WebInlineConfig,
 		&i.WebLastCrawlAt,
 		&i.WebPageCount,
+		&i.GraphWriteEnabled,
+		&i.GraphConfig,
 	)
 	return i, err
 }
@@ -750,7 +768,7 @@ const updateKnowledge = `-- name: UpdateKnowledge :one
 UPDATE gratia.knowledge
 SET name = $2, description = $3, status = $4, extracted_text = $5, metadata = $6, updated_at = now()
 WHERE id = $1
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config
 `
 
 type UpdateKnowledgeParams struct {
@@ -812,6 +830,8 @@ func (q *Queries) UpdateKnowledge(ctx context.Context, arg UpdateKnowledgeParams
 		&i.WebInlineConfig,
 		&i.WebLastCrawlAt,
 		&i.WebPageCount,
+		&i.GraphWriteEnabled,
+		&i.GraphConfig,
 	)
 	return i, err
 }
@@ -833,7 +853,7 @@ SET name = $1,
     web_inline_config = COALESCE($13::jsonb, web_inline_config),
     updated_at = now()
 WHERE id = $14
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config
 `
 
 type UpdateKnowledgeCollectionParams struct {
@@ -911,6 +931,8 @@ func (q *Queries) UpdateKnowledgeCollection(ctx context.Context, arg UpdateKnowl
 		&i.WebInlineConfig,
 		&i.WebLastCrawlAt,
 		&i.WebPageCount,
+		&i.GraphWriteEnabled,
+		&i.GraphConfig,
 	)
 	return i, err
 }
@@ -965,7 +987,7 @@ const updateKnowledgeSyncSchedule = `-- name: UpdateKnowledgeSyncSchedule :one
 UPDATE gratia.knowledge
 SET sync_schedule = $2, next_sync_at = $3, updated_at = now()
 WHERE id = $1
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config
 `
 
 type UpdateKnowledgeSyncScheduleParams struct {
@@ -1017,6 +1039,8 @@ func (q *Queries) UpdateKnowledgeSyncSchedule(ctx context.Context, arg UpdateKno
 		&i.WebInlineConfig,
 		&i.WebLastCrawlAt,
 		&i.WebPageCount,
+		&i.GraphWriteEnabled,
+		&i.GraphConfig,
 	)
 	return i, err
 }

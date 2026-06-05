@@ -40,6 +40,7 @@ export const prerender = true;
           { value: 'git', label: 'Git repository' },
           { value: 'web', label: 'Web crawl' },
           { value: 'rss', label: 'RSS Feed' },
+          { value: 'graph', label: 'Graph memory' },
         ],
       },
     ]}
@@ -81,6 +82,7 @@ export const prerender = true;
             <option value="git">Sync from Git repository</option>
             <option value="web">Crawl from website</option>
             <option value="rss">RSS Feed</option>
+            <option value="graph">Graph memory</option>
           </select>
         </div>
         <div id="create-format-hint" class="hidden text-xs text-[var(--text-muted)] border border-[var(--border)] rounded-lg p-3 space-y-1">
@@ -304,7 +306,22 @@ export const prerender = true;
             </select>
           </div>
         </div>
-        <div>
+        <div id="create-graph-fields" class="hidden space-y-3 border border-[var(--border)] rounded-lg p-3">
+          <p class="text-xs text-[var(--text-muted)] m-0">Shared property graph for agents. No embedding model required.</p>
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Schema hint (optional)</label>
+            <textarea id="create-graph-schema-hint" class="input-field w-full text-sm" rows="2" placeholder="e.g. Person -[works_at]-> Company"></textarea>
+          </div>
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Allowed relationship types (comma-separated, empty = all)</label>
+            <input id="create-graph-rel-types" class="input-field w-full font-mono text-sm" placeholder="works_at, knows, part_of" />
+          </div>
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Max traversal depth</label>
+            <input id="create-graph-max-depth" type="number" min="1" max="20" class="input-field w-full font-mono text-sm" value="5" />
+          </div>
+        </div>
+        <div id="create-embedding-wrap">
           <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Embedding model</label>
           <select id="create-embedding-llm" class="input-field w-full" required onchange="updateCreateSubmitState()">
             <option value="">Loading embedding models…</option>
@@ -361,6 +378,75 @@ export const prerender = true;
           <button type="button" class="btn-secondary btn-sm" onclick="syncRSS()">Sync RSS feed</button>
           <span id="detail-rss-sync-progress" class="text-xs text-[var(--text-muted)]"></span>
         </div>
+        <div id="detail-graph-meta" class="hidden text-xs text-[var(--text-muted)] mb-2 space-y-1"></div>
+        <div id="detail-graph-panel" class="hidden mb-4 space-y-3">
+          <div class="flex flex-wrap gap-2 items-center">
+            <label class="flex items-center gap-2 text-sm">
+              <input type="checkbox" id="detail-graph-write-enabled" onchange="toggleGraphWriteEnabled()" />
+              Allow agent writes
+            </label>
+            <span id="detail-graph-counts" class="text-xs text-[var(--text-muted)]"></span>
+          </div>
+          <div class="flex gap-1 border-b border-[var(--border)]">
+            <button type="button" class="btn-ghost btn-sm graph-tab-btn" data-graph-tab="nodes" onclick="switchGraphTab('nodes')">Nodes</button>
+            <button type="button" class="btn-ghost btn-sm graph-tab-btn" data-graph-tab="edges" onclick="switchGraphTab('edges')">Edges</button>
+            <button type="button" class="btn-ghost btn-sm graph-tab-btn" data-graph-tab="mutations" onclick="switchGraphTab('mutations')">Mutations</button>
+          </div>
+          <div id="detail-graph-nodes" class="graph-tab-panel">
+            <div id="detail-graph-add-node" class="hidden mb-2 p-2 border border-[var(--border)] rounded-lg space-y-2">
+              <div class="flex gap-2">
+                <input id="detail-graph-new-name" class="input-field text-sm flex-1" placeholder="Node name" />
+                <input id="detail-graph-new-label" class="input-field text-sm w-32" placeholder="Label" value="Entity" />
+              </div>
+              <div class="flex gap-2 justify-end">
+                <button type="button" class="btn-ghost btn-sm" onclick="hideGraphAddNodeForm()">Cancel</button>
+                <button type="button" class="btn-primary btn-sm" onclick="submitAddGraphNode()">Create</button>
+              </div>
+            </div>
+            <div class="flex gap-2 mb-2">
+              <input id="detail-graph-node-search" class="input-field text-sm flex-1" placeholder="Search nodes…" onkeydown="if(event.key==='Enter')loadGraphNodes()" />
+              <button type="button" class="btn-secondary btn-sm" onclick="loadGraphNodes()">Search</button>
+              <button type="button" class="btn-primary btn-sm" onclick="showGraphAddNodeForm()">Add node</button>
+            </div>
+            <div class="overflow-x-auto border border-[var(--border)] rounded-lg max-h-48 overflow-y-auto">
+              <table class="gm-table w-full text-sm">
+                <thead><tr class="gm-table__tr"><th class="gm-table__th text-left">Name</th><th class="gm-table__th text-left">Label</th><th class="gm-table__th text-right">Actions</th></tr></thead>
+                <tbody id="detail-graph-nodes-body"></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="detail-graph-edges" class="graph-tab-panel hidden">
+            <div id="detail-graph-add-edge" class="hidden mb-2 p-2 border border-[var(--border)] rounded-lg space-y-2">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input id="detail-graph-edge-rel" class="input-field text-sm" placeholder="rel_type" />
+                <input id="detail-graph-edge-src" class="input-field text-sm font-mono" placeholder="Source node ID" />
+                <input id="detail-graph-edge-tgt" class="input-field text-sm font-mono" placeholder="Target node ID" />
+              </div>
+              <div class="flex gap-2 justify-end">
+                <button type="button" class="btn-ghost btn-sm" onclick="hideGraphAddEdgeForm()">Cancel</button>
+                <button type="button" class="btn-primary btn-sm" onclick="submitAddGraphEdge()">Create</button>
+              </div>
+            </div>
+            <div class="flex justify-end mb-2">
+              <button type="button" class="btn-primary btn-sm" onclick="showGraphAddEdgeForm()">Add edge</button>
+            </div>
+            <div class="overflow-x-auto border border-[var(--border)] rounded-lg max-h-48 overflow-y-auto">
+              <table class="gm-table w-full text-sm">
+                <thead><tr class="gm-table__tr"><th class="gm-table__th text-left">Type</th><th class="gm-table__th text-left">Source</th><th class="gm-table__th text-left">Target</th><th class="gm-table__th text-right">Actions</th></tr></thead>
+                <tbody id="detail-graph-edges-body"></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="detail-graph-mutations" class="graph-tab-panel hidden">
+            <div class="overflow-x-auto border border-[var(--border)] rounded-lg max-h-48 overflow-y-auto">
+              <table class="gm-table w-full text-sm">
+                <thead><tr class="gm-table__tr"><th class="gm-table__th text-left">Status</th><th class="gm-table__th text-left">Created</th><th class="gm-table__th text-right">Actions</th></tr></thead>
+                <tbody id="detail-graph-mutations-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div id="detail-documents-section">
         <div id="detail-format-hint" class="hidden text-xs text-[var(--text-muted)] border border-[var(--border)] rounded-lg p-3 mb-4 space-y-1">
           <div class="font-semibold text-[var(--text)]">Supported file types for indexing</div>
           <p id="detail-format-exts" class="font-mono m-0"></p>
@@ -423,6 +509,7 @@ export const prerender = true;
             <div class="text-xs text-[var(--text-muted)] py-2">Loading…</div>
           </div>
         </details>
+        </div>
         <div class="flex gap-2 flex-wrap">
           <button type="button" onclick="openEditModal()" class="btn-secondary btn-sm" data-testid="knowledge-edit">Edit</button>
           <button type="button" id="detail-reindex-btn" onclick="reindexCurrent()" class="btn-secondary btn-sm" data-testid="knowledge-reindex">Reindex all</button>
@@ -623,7 +710,25 @@ export const prerender = true;
             <p id="edit-web-schedule-hint" class="text-xs text-[var(--text-muted)] mt-1 hidden"></p>
           </div>
         </div>
-        <div>
+        <div id="edit-graph-fields" class="hidden space-y-3 border border-[var(--border)] rounded-lg p-3">
+          <label class="flex items-center gap-2 text-sm">
+            <input type="checkbox" id="edit-graph-write-enabled" />
+            Allow agent writes
+          </label>
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Schema hint</label>
+            <textarea id="edit-graph-schema-hint" class="input-field w-full text-sm" rows="2"></textarea>
+          </div>
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Allowed relationship types (comma-separated)</label>
+            <input id="edit-graph-rel-types" class="input-field w-full font-mono text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Max traversal depth</label>
+            <input id="edit-graph-max-depth" type="number" min="1" max="20" class="input-field w-full font-mono text-sm" value="5" />
+          </div>
+        </div>
+        <div id="edit-embedding-wrap">
           <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1">Embedding model</label>
           <select id="edit-embedding-llm" class="input-field w-full" required>
             <option value="">Loading embedding models…</option>
@@ -857,7 +962,7 @@ export const prerender = true;
       const src = document.getElementById('create-source')?.value || '';
       const name = document.getElementById('create-name')?.value?.trim() || '';
       const emb = document.getElementById('create-embedding-llm')?.value?.trim() || '';
-      let ok = !!src && !!name && !!emb;
+      let ok = !!src && !!name && (src === 'graph' || !!emb);
       if (src === 's3') ok = ok && s3ProbeOk;
       if (src === 'drive') ok = ok && driveProbeOk;
       if (src === 'git') ok = ok && gitProbeOk;
@@ -905,6 +1010,10 @@ export const prerender = true;
       document.getElementById('create-git-fields').classList.toggle('hidden', st !== 'git');
       document.getElementById('create-web-fields').classList.toggle('hidden', st !== 'web');
       document.getElementById('create-rss-fields').classList.toggle('hidden', st !== 'rss');
+      document.getElementById('create-graph-fields')?.classList.toggle('hidden', st !== 'graph');
+      document.getElementById('create-embedding-wrap')?.classList.toggle('hidden', st === 'graph');
+      const embSel = document.getElementById('create-embedding-llm');
+      if (embSel) embSel.required = st !== 'graph';
       updateCreateFormatHint();
       invalidateS3Probe();
       invalidateDriveProbe();
@@ -1807,7 +1916,7 @@ export const prerender = true;
         return;
       }
       const embeddingLlmId = document.getElementById('create-embedding-llm')?.value?.trim();
-      if (!embeddingLlmId) {
+      if (sourceType !== 'graph' && !embeddingLlmId) {
         window.sofiaToast?.('Select an embedding model', 'error');
         return;
       }
@@ -1850,8 +1959,10 @@ export const prerender = true;
         name,
         description: document.getElementById('create-desc').value.trim(),
         source_type: sourceType,
-        embedding_llm_id: embeddingLlmId,
       };
+      if (sourceType !== 'graph') {
+        body.embedding_llm_id = embeddingLlmId;
+      }
       if (body.source_type === 's3') {
         const probe = buildS3ProbePayload();
         body.s3_connection_mode = probe.s3_connection_mode;
@@ -1898,6 +2009,9 @@ export const prerender = true;
       if (body.source_type === 'rss') {
         body.feed_url = document.getElementById('create-rss-feed-url')?.value?.trim() || '';
         body.sync_schedule = document.getElementById('create-rss-schedule')?.value || '';
+      }
+      if (body.source_type === 'graph') {
+        body.graph_config = buildGraphConfigFromForm('create');
       }
       const res = await fetch('/api/v1/knowledge', {
         method: 'POST',
@@ -1972,7 +2086,14 @@ export const prerender = true;
       if (st === 'git') return knowledgeGitCardLine(k);
       if (st === 'web') return knowledgeWebCardLine(k);
       if (st === 'rss') return knowledgeRSSCardLine(k);
+      if (st === 'graph') return knowledgeGraphCardLine(k);
       return 'File uploads';
+    }
+
+    function knowledgeGraphCardLine(k) {
+      const nodes = k.nodeCount ?? k.node_count ?? 0;
+      const edges = k.edgeCount ?? k.edge_count ?? 0;
+      return `Graph · ${nodes} nodes · ${edges} edges`;
     }
 
     function knowledgeRSSCardLine(k) {
@@ -1990,6 +2111,7 @@ export const prerender = true;
       if (st === 'git') return '⎇';
       if (st === 'web') return '🌐';
       if (st === 'rss') return '📰';
+      if (st === 'graph') return '🕸️';
       return '📚';
     }
 
@@ -2781,6 +2903,312 @@ export const prerender = true;
       }
     }
 
+    function parseGraphConfig(k) {
+      const raw = k.graphConfig ?? k.graph_config;
+      if (!raw) return {};
+      if (typeof raw === 'object' && !Array.isArray(raw)) return raw;
+      try {
+        return JSON.parse(raw);
+      } catch (_e) {
+        return {};
+      }
+    }
+
+    function buildGraphConfigFromForm(prefix) {
+      const hint = document.getElementById(`${prefix}-graph-schema-hint`)?.value?.trim() || '';
+      const relRaw = document.getElementById(`${prefix}-graph-rel-types`)?.value?.trim() || '';
+      const depth = Number(document.getElementById(`${prefix}-graph-max-depth`)?.value) || 5;
+      const cfg = { max_traversal_depth: Math.max(1, Math.min(20, depth)) };
+      if (hint) cfg.schema_hint = hint;
+      if (relRaw) {
+        cfg.allowed_rel_types = relRaw.split(',').map((s) => s.trim()).filter(Boolean);
+      }
+      return cfg;
+    }
+
+    function populateGraphForm(prefix, k) {
+      const cfg = parseGraphConfig(k);
+      const hintEl = document.getElementById(`${prefix}-graph-schema-hint`);
+      if (hintEl) hintEl.value = cfg.schema_hint || '';
+      const relEl = document.getElementById(`${prefix}-graph-rel-types`);
+      if (relEl) relEl.value = Array.isArray(cfg.allowed_rel_types) ? cfg.allowed_rel_types.join(', ') : '';
+      const depthEl = document.getElementById(`${prefix}-graph-max-depth`);
+      if (depthEl) depthEl.value = String(cfg.max_traversal_depth ?? 5);
+      const writeEl = document.getElementById(`${prefix}-graph-write-enabled`);
+      if (writeEl) writeEl.checked = !!(k.graphWriteEnabled ?? k.graph_write_enabled);
+    }
+
+    let graphNodeNameById = {};
+
+    function switchGraphTab(tab) {
+      document.querySelectorAll('.graph-tab-panel').forEach((el) => el.classList.add('hidden'));
+      document.getElementById(`detail-graph-${tab}`)?.classList.remove('hidden');
+      document.querySelectorAll('.graph-tab-btn').forEach((btn) => {
+        btn.classList.toggle('font-semibold', btn.dataset.graphTab === tab);
+      });
+      if (tab === 'nodes') loadGraphNodes();
+      if (tab === 'edges') loadGraphEdges();
+      if (tab === 'mutations') loadGraphMutations();
+    }
+
+    function renderDetailGraphMeta(k) {
+      const metaEl = document.getElementById('detail-graph-meta');
+      const panel = document.getElementById('detail-graph-panel');
+      const st = k.sourceType || k.source_type || 'files';
+      if (st !== 'graph') {
+        metaEl?.classList.add('hidden');
+        panel?.classList.add('hidden');
+        return;
+      }
+      const cfg = parseGraphConfig(k);
+      const parts = [];
+      if (cfg.schema_hint) parts.push('Schema: ' + cfg.schema_hint);
+      if (Array.isArray(cfg.allowed_rel_types) && cfg.allowed_rel_types.length) {
+        parts.push('Rel types: ' + cfg.allowed_rel_types.join(', '));
+      }
+      parts.push('Max depth: ' + (cfg.max_traversal_depth ?? 5));
+      if (metaEl) {
+        metaEl.innerHTML = parts.map((p) => '<div>' + escapeHtml(p) + '</div>').join('');
+        metaEl.classList.remove('hidden');
+      }
+      panel?.classList.remove('hidden');
+      const writeEl = document.getElementById('detail-graph-write-enabled');
+      if (writeEl) writeEl.checked = !!(k.graphWriteEnabled ?? k.graph_write_enabled);
+      const nodes = k.nodeCount ?? k.node_count ?? 0;
+      const edges = k.edgeCount ?? k.edge_count ?? 0;
+      const countsEl = document.getElementById('detail-graph-counts');
+      if (countsEl) countsEl.textContent = `${nodes} nodes · ${edges} edges`;
+      switchGraphTab('nodes');
+    }
+
+    async function toggleGraphWriteEnabled() {
+      if (!currentKnowledgeId) return;
+      const enabled = document.getElementById('detail-graph-write-enabled')?.checked ?? false;
+      const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          name: currentKnowledge?.name || '',
+          graph_write_enabled: enabled,
+        }),
+      });
+      if (res.ok) {
+        const k = await res.json();
+        currentKnowledge = { ...currentKnowledge, ...k, graph_write_enabled: enabled, graphWriteEnabled: enabled };
+        window.sofiaToast?.('Graph write setting updated', 'success');
+      } else {
+        window.sofiaToast?.('Failed to update graph settings', 'error');
+      }
+    }
+
+    async function loadGraphNodes() {
+      if (!currentKnowledgeId) return;
+      const q = document.getElementById('detail-graph-node-search')?.value?.trim() || '';
+      const url = q
+        ? `/api/v1/knowledge/${currentKnowledgeId}/graph/nodes?q=${encodeURIComponent(q)}`
+        : `/api/v1/knowledge/${currentKnowledgeId}/graph/nodes`;
+      const res = await fetch(url, { credentials: 'include' });
+      const tbody = document.getElementById('detail-graph-nodes-body');
+      if (!tbody) return;
+      if (!res.ok) {
+        tbody.innerHTML = '<tr><td colspan="3" class="p-2 text-xs text-[var(--text-muted)]">Failed to load nodes</td></tr>';
+        return;
+      }
+      const rows = await res.json();
+      graphNodeNameById = {};
+      (rows || []).forEach((n) => {
+        graphNodeNameById[n.id] = n.name;
+      });
+      if (!rows?.length) {
+        tbody.innerHTML = '<tr><td colspan="3" class="p-2 text-xs text-[var(--text-muted)]">No nodes yet</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows
+        .map(
+          (n) => `<tr class="gm-table__tr">
+            <td class="gm-table__td font-mono text-xs">${escapeHtml(n.name)}</td>
+            <td class="gm-table__td text-xs">${escapeHtml(n.label || '')}</td>
+            <td class="gm-table__td text-right">
+              <button type="button" class="btn-ghost btn-sm text-[var(--danger)]" onclick="deleteGraphNode('${n.id}')">Delete</button>
+            </td>
+          </tr>`
+        )
+        .join('');
+    }
+
+    async function loadGraphEdges() {
+      if (!currentKnowledgeId) return;
+      const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/graph/edges`, { credentials: 'include' });
+      const tbody = document.getElementById('detail-graph-edges-body');
+      if (!tbody) return;
+      if (!res.ok) {
+        tbody.innerHTML = '<tr><td colspan="4" class="p-2 text-xs text-[var(--text-muted)]">Failed to load edges</td></tr>';
+        return;
+      }
+      const rows = await res.json();
+      if (!rows?.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="p-2 text-xs text-[var(--text-muted)]">No edges yet</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows
+        .map((e) => {
+          const src = graphNodeNameById[e.source_node_id || e.sourceNodeId] || (e.source_node_id || e.sourceNodeId || '').slice(0, 8);
+          const tgt = graphNodeNameById[e.target_node_id || e.targetNodeId] || (e.target_node_id || e.targetNodeId || '').slice(0, 8);
+          return `<tr class="gm-table__tr">
+            <td class="gm-table__td font-mono text-xs">${escapeHtml(e.rel_type || e.relType || '')}</td>
+            <td class="gm-table__td text-xs">${escapeHtml(src)}</td>
+            <td class="gm-table__td text-xs">${escapeHtml(tgt)}</td>
+            <td class="gm-table__td text-right">
+              <button type="button" class="btn-ghost btn-sm text-[var(--danger)]" onclick="deleteGraphEdge('${e.id}')">Delete</button>
+            </td>
+          </tr>`;
+        })
+        .join('');
+    }
+
+    async function loadGraphMutations() {
+      if (!currentKnowledgeId) return;
+      const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/graph/mutations`, { credentials: 'include' });
+      const tbody = document.getElementById('detail-graph-mutations-body');
+      if (!tbody) return;
+      if (!res.ok) {
+        tbody.innerHTML = '<tr><td colspan="3" class="p-2 text-xs text-[var(--text-muted)]">Failed to load mutations</td></tr>';
+        return;
+      }
+      const rows = await res.json();
+      if (!rows?.length) {
+        tbody.innerHTML = '<tr><td colspan="3" class="p-2 text-xs text-[var(--text-muted)]">No mutations yet</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows
+        .map((m) => {
+          const created = pgTime(m.createdAt || m.created_at) || '—';
+          const retry =
+            (m.status || '') === 'failed'
+              ? `<button type="button" class="btn-ghost btn-sm" onclick="retryGraphMutation('${m.id}')">Retry</button>`
+              : '';
+          return `<tr class="gm-table__tr">
+            <td class="gm-table__td text-xs">${escapeHtml(m.status || '')}</td>
+            <td class="gm-table__td text-xs">${escapeHtml(created)}</td>
+            <td class="gm-table__td text-right">${retry}</td>
+          </tr>`;
+        })
+        .join('');
+    }
+
+    function showGraphAddNodeForm() {
+      document.getElementById('detail-graph-add-node')?.classList.remove('hidden');
+      document.getElementById('detail-graph-new-name')?.focus();
+    }
+
+    function hideGraphAddNodeForm() {
+      document.getElementById('detail-graph-add-node')?.classList.add('hidden');
+      const nameEl = document.getElementById('detail-graph-new-name');
+      if (nameEl) nameEl.value = '';
+    }
+
+    async function submitAddGraphNode() {
+      const name = document.getElementById('detail-graph-new-name')?.value?.trim();
+      if (!name) {
+        window.sofiaToast?.('Node name required', 'error');
+        return;
+      }
+      const label = document.getElementById('detail-graph-new-label')?.value?.trim() || 'Entity';
+      const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/graph/nodes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ name, label }),
+      });
+      if (res.ok) {
+        hideGraphAddNodeForm();
+        window.sofiaToast?.('Node created', 'success');
+        await loadGraphNodes();
+        loadKnowledge();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        window.sofiaToast?.(err.error || 'Create failed', 'error');
+      }
+    }
+
+    function showGraphAddEdgeForm() {
+      document.getElementById('detail-graph-add-edge')?.classList.remove('hidden');
+      document.getElementById('detail-graph-edge-rel')?.focus();
+    }
+
+    function hideGraphAddEdgeForm() {
+      document.getElementById('detail-graph-add-edge')?.classList.add('hidden');
+      ['detail-graph-edge-rel', 'detail-graph-edge-src', 'detail-graph-edge-tgt'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+    }
+
+    async function submitAddGraphEdge() {
+      const relType = document.getElementById('detail-graph-edge-rel')?.value?.trim();
+      const sourceNodeId = document.getElementById('detail-graph-edge-src')?.value?.trim();
+      const targetNodeId = document.getElementById('detail-graph-edge-tgt')?.value?.trim();
+      if (!relType || !sourceNodeId || !targetNodeId) {
+        window.sofiaToast?.('rel_type, source and target required', 'error');
+        return;
+      }
+      const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/graph/edges`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ rel_type: relType, source_node_id: sourceNodeId, target_node_id: targetNodeId }),
+      });
+      if (res.ok) {
+        hideGraphAddEdgeForm();
+        window.sofiaToast?.('Edge created', 'success');
+        await loadGraphEdges();
+        loadKnowledge();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        window.sofiaToast?.(err.error || 'Create failed', 'error');
+      }
+    }
+
+    async function deleteGraphNode(nodeId) {
+      const ok = await window.sofiaConfirm?.({ message: 'Delete this node and its edges?', danger: true });
+      if (!ok) return;
+      const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/graph/nodes/${nodeId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (res.ok || res.status === 204) {
+        await loadGraphNodes();
+        loadKnowledge();
+      }
+    }
+
+    async function deleteGraphEdge(edgeId) {
+      const ok = await window.sofiaConfirm?.({ message: 'Delete this edge?', danger: true });
+      if (!ok) return;
+      const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/graph/edges/${edgeId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (res.ok || res.status === 204) {
+        await loadGraphEdges();
+        loadKnowledge();
+      }
+    }
+
+    async function retryGraphMutation(mutationId) {
+      const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/graph/mutations/${mutationId}/retry`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (res.ok) {
+        window.sofiaToast?.('Mutation re-queued', 'success');
+        loadGraphMutations();
+      } else {
+        window.sofiaToast?.('Retry failed', 'error');
+      }
+    }
+
     async function openDetail(id) {
       currentKnowledgeId = id;
       docListPage = 0;
@@ -2796,10 +3224,18 @@ export const prerender = true;
       document.getElementById('detail-meta').textContent = pgField(k.description) || '';
       updateDetailStatusBadge(k);
       document.getElementById('detail-source').textContent =
-        st === 's3' ? 'S3 prefix' : st === 'drive' ? 'Google Drive' : st === 'git' ? 'Git' : st === 'web' ? 'Web crawl' : st === 'rss' ? 'RSS Feed' : 'Files';
+        st === 's3' ? 'S3 prefix' : st === 'drive' ? 'Google Drive' : st === 'git' ? 'Git' : st === 'web' ? 'Web crawl' : st === 'rss' ? 'RSS Feed' : st === 'graph' ? 'Graph memory' : 'Files';
       const count = k.documentCount ?? k.document_count ?? (k.documents || []).length;
       const countEl = document.getElementById('detail-doc-count');
-      if (countEl) countEl.textContent = `${count} file${count === 1 ? '' : 's'}`;
+      if (countEl) {
+        if (st === 'graph') {
+          const nodes = k.nodeCount ?? k.node_count ?? 0;
+          const edges = k.edgeCount ?? k.edge_count ?? 0;
+          countEl.textContent = `${nodes} nodes · ${edges} edges`;
+        } else {
+          countEl.textContent = `${count} file${count === 1 ? '' : 's'}`;
+        }
+      }
       const agentCount = k.agentCount ?? k.agent_count ?? 0;
       const agentEl = document.getElementById('detail-agent-count');
       if (agentEl) {
@@ -2815,17 +3251,24 @@ export const prerender = true;
       document.getElementById('detail-git-actions').classList.toggle('hidden', st !== 'git');
       document.getElementById('detail-web-actions').classList.toggle('hidden', st !== 'web');
       document.getElementById('detail-rss-actions').classList.toggle('hidden', st !== 'rss');
-      document.getElementById('detail-upload-zone').classList.toggle('hidden', st === 's3' || st === 'drive' || st === 'git' || st === 'web' || st === 'rss');
+      document.getElementById('detail-documents-section')?.classList.toggle('hidden', st === 'graph');
+      document.getElementById('detail-reindex-btn')?.classList.toggle('hidden', st === 'graph');
+      document.getElementById('detail-upload-zone').classList.toggle('hidden', st === 's3' || st === 'drive' || st === 'git' || st === 'web' || st === 'rss' || st === 'graph');
       renderFormatHint('detail', st);
       renderDetailS3Meta(k);
       renderDetailDriveMeta(k);
       renderDetailGitMeta(k);
       renderDetailWebMeta(k);
       renderDetailRSSMeta(k);
+      renderDetailGraphMeta(k);
       renderDetailStorageMeta(k);
       openOverlayModal('detailModal');
-      await loadDocuments(id);
-      await loadIndexRuns(id);
+      if (st === 'graph') {
+        await loadGraphNodes();
+      } else {
+        await loadDocuments(id);
+        await loadIndexRuns(id);
+      }
     }
 
     function closeDetailModal() {
@@ -3767,6 +4210,12 @@ export const prerender = true;
       populateEditDriveFields(k);
       populateEditGitFields(k);
       populateEditWebFields(k);
+      const st = k.sourceType || k.source_type || 'files';
+      document.getElementById('edit-graph-fields')?.classList.toggle('hidden', st !== 'graph');
+      document.getElementById('edit-embedding-wrap')?.classList.toggle('hidden', st === 'graph');
+      const embSel = document.getElementById('edit-embedding-llm');
+      if (embSel) embSel.required = st !== 'graph';
+      if (st === 'graph') populateGraphForm('edit', k);
       const currentLlm = k.embeddingLlmId || k.embedding_llm_id || '';
       const llmId =
         currentLlm && typeof currentLlm === 'object'
@@ -3776,7 +4225,9 @@ export const prerender = true;
           : String(currentLlm || '');
       closeOverlayModal('detailModal');
       openOverlayModal('editModal');
-      await loadEmbeddingLLMsInto('edit-embedding-llm', llmId);
+      if (st !== 'graph') {
+        await loadEmbeddingLLMsInto('edit-embedding-llm', llmId);
+      }
     }
 
     async function saveEdit() {
@@ -3784,12 +4235,13 @@ export const prerender = true;
       clearEditSaveError();
       const name = document.getElementById('edit-name').value.trim();
       const desc = document.getElementById('edit-desc').value.trim();
-      const embeddingLlmId = document.getElementById('edit-embedding-llm').value.trim();
+      const embeddingLlmId = document.getElementById('edit-embedding-llm')?.value?.trim() || '';
+      const st = currentKnowledge?.sourceType || currentKnowledge?.source_type || 'files';
       if (!name) {
         showEditSaveError('Name is required');
         return;
       }
-      if (!embeddingLlmId) {
+      if (st !== 'graph' && !embeddingLlmId) {
         showEditSaveError('Select an embedding model');
         return;
       }
@@ -3800,7 +4252,7 @@ export const prerender = true;
             ? ''
             : String(prevLlmRaw.UUID || '')
           : String(prevLlmRaw || '');
-      const willReindex = embeddingLlmId !== prevLlmId;
+      const willReindex = st !== 'graph' && embeddingLlmId !== prevLlmId;
 
       const btn = document.getElementById('edit-save-btn');
       const prevText = btn?.textContent;
@@ -3814,10 +4266,16 @@ export const prerender = true;
         const payload = {
           name,
           description: desc,
-          embedding_llm_id: embeddingLlmId,
         };
-        const st = currentKnowledge?.sourceType || currentKnowledge?.source_type || 'files';
-        if (st === 's3') {
+        if (st !== 'graph') {
+          payload.embedding_llm_id = embeddingLlmId;
+        }
+        if (st === 'graph') {
+          payload.graph_write_enabled = document.getElementById('edit-graph-write-enabled')?.checked ?? false;
+          payload.graph_config = buildGraphConfigFromForm('edit');
+        }
+        const stEdit = st;
+        if (stEdit === 's3') {
           const mode = pgField(currentKnowledge.s3ConnectionMode || currentKnowledge.s3_connection_mode) || 'platform';
           Object.assign(payload, buildEditS3Payload(mode));
         }

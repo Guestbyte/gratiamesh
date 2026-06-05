@@ -15,6 +15,7 @@ import (
 // session, persisting the user message, and providing a usable store.
 type Options struct {
 	SessionID uuid.UUID
+	RunID     uuid.UUID
 	Store     memory.Store
 }
 

@@ -278,6 +278,8 @@ type GratiaKnowledge struct {
 	WebInlineConfig       []byte             `db:"web_inline_config" json:"webInlineConfig"`
 	WebLastCrawlAt        pgtype.Timestamptz `db:"web_last_crawl_at" json:"webLastCrawlAt"`
 	WebPageCount          int32              `db:"web_page_count" json:"webPageCount"`
+	GraphWriteEnabled     bool               `db:"graph_write_enabled" json:"graphWriteEnabled"`
+	GraphConfig           []byte             `db:"graph_config" json:"graphConfig"`
 }
 
 type GratiaKnowledgeChunk struct {
@@ -301,6 +303,46 @@ type GratiaKnowledgeDocument struct {
 	SourceURI     pgtype.Text        `db:"source_uri" json:"sourceUri"`
 	ErrorCount    int32              `db:"error_count" json:"errorCount"`
 	LastError     pgtype.Text        `db:"last_error" json:"lastError"`
+	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
+type GratiaKnowledgeGraphEdge struct {
+	ID            uuid.UUID          `db:"id" json:"id"`
+	KnowledgeID   uuid.UUID          `db:"knowledge_id" json:"knowledgeId"`
+	SourceNodeID  uuid.UUID          `db:"source_node_id" json:"sourceNodeId"`
+	TargetNodeID  uuid.UUID          `db:"target_node_id" json:"targetNodeId"`
+	RelType       string             `db:"rel_type" json:"relType"`
+	Properties    []byte             `db:"properties" json:"properties"`
+	Weight        float32            `db:"weight" json:"weight"`
+	SourceAgentID uuid.NullUUID      `db:"source_agent_id" json:"sourceAgentId"`
+	SourceRunID   uuid.NullUUID      `db:"source_run_id" json:"sourceRunId"`
+	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
+type GratiaKnowledgeGraphMutation struct {
+	ID              uuid.UUID          `db:"id" json:"id"`
+	KnowledgeID     uuid.UUID          `db:"knowledge_id" json:"knowledgeId"`
+	AgentID         uuid.NullUUID      `db:"agent_id" json:"agentId"`
+	RunID           uuid.NullUUID      `db:"run_id" json:"runId"`
+	BackgroundJobID uuid.NullUUID      `db:"background_job_id" json:"backgroundJobId"`
+	IdempotencyKey  string             `db:"idempotency_key" json:"idempotencyKey"`
+	Ops             []byte             `db:"ops" json:"ops"`
+	Status          string             `db:"status" json:"status"`
+	Error           pgtype.Text        `db:"error" json:"error"`
+	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	AppliedAt       pgtype.Timestamptz `db:"applied_at" json:"appliedAt"`
+}
+
+type GratiaKnowledgeGraphNode struct {
+	ID            uuid.UUID          `db:"id" json:"id"`
+	KnowledgeID   uuid.UUID          `db:"knowledge_id" json:"knowledgeId"`
+	Label         string             `db:"label" json:"label"`
+	Name          string             `db:"name" json:"name"`
+	Properties    []byte             `db:"properties" json:"properties"`
+	Version       int32              `db:"version" json:"version"`
+	SourceAgentID uuid.NullUUID      `db:"source_agent_id" json:"sourceAgentId"`
+	SourceRunID   uuid.NullUUID      `db:"source_run_id" json:"sourceRunId"`
 	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 }

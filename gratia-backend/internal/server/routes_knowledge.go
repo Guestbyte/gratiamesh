@@ -42,6 +42,17 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-web", deps.withAuth(http.HandlerFunc(handlers.SyncKnowledgeWeb)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-rss", deps.withAuth(http.HandlerFunc(handlers.SyncKnowledgeRSS)), nil)
 
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/graph/nodes", deps.withAuth(http.HandlerFunc(handlers.ListGraphNodes)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/graph/nodes", deps.withAuth(http.HandlerFunc(handlers.CreateGraphNode)), nil)
+	s.registerRoute(http.MethodPut, "/api/v1/knowledge/{id}/graph/nodes/{node_id}", deps.withAuth(http.HandlerFunc(handlers.UpdateGraphNode)), nil)
+	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/{id}/graph/nodes/{node_id}", deps.withAuth(http.HandlerFunc(handlers.DeleteGraphNode)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/graph/edges", deps.withAuth(http.HandlerFunc(handlers.ListGraphEdges)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/graph/edges", deps.withAuth(http.HandlerFunc(handlers.CreateGraphEdge)), nil)
+	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/{id}/graph/edges/{edge_id}", deps.withAuth(http.HandlerFunc(handlers.DeleteGraphEdge)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/graph/traverse", deps.withAuth(http.HandlerFunc(handlers.TraverseGraph)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/graph/mutations", deps.withAuth(http.HandlerFunc(handlers.ListGraphMutations)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/graph/mutations/{mid}/retry", deps.withAuth(http.HandlerFunc(handlers.RetryGraphMutation)), nil)
+
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/reindex", deps.withAuth(http.HandlerFunc(handlers.ReindexKnowledge)), &docs.Route{
 		Summary:     "Reindexar knowledge",
 		Description: "Elimina chunks existentes y regenera desde extracted_text.",
