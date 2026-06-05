@@ -233,6 +233,13 @@ gratia-backend/
 | POST | `/api/v1/knowledge/git-probe` | Probe repo Git |
 | POST | `/api/v1/knowledge/web-probe` | Probe seed URL |
 | POST | `/api/v1/knowledge/rss-probe` | Probe RSS feed URL |
+| GET/POST | `/api/v1/knowledge/{id}/graph/nodes` | Listar / crear nodos (`source_type=graph`) |
+| GET/PUT/DELETE | `/api/v1/knowledge/{id}/graph/nodes/{node_id}` | CRUD nodo |
+| GET/POST | `/api/v1/knowledge/{id}/graph/edges` | Listar / crear aristas |
+| DELETE | `/api/v1/knowledge/{id}/graph/edges/{edge_id}` | Borrar arista |
+| POST | `/api/v1/knowledge/{id}/graph/traverse` | BFS desde nodo |
+| GET | `/api/v1/knowledge/{id}/graph/mutations` | Historial mutaciones async |
+| POST | `/api/v1/knowledge/{id}/graph/mutations/{mid}/retry` | Reintentar mutación failed |
 
 ### Datasources
 | Método | Endpoint | Descripción |

@@ -1,6 +1,6 @@
 # Plan: Fuentes de Knowledge en GratiaMesh v2
 
-> Última actualización: 2026-05-30 (§6 ampliado: diseño web crawl)
+> Última actualización: 2026-06-05 (§2.3 graph memory; §3.1 graph ✅)
 > Relacionado: [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) (L3 Datos, L4 Conocimiento), [`LLM_PROVIDERS_PLAN.md`](LLM_PROVIDERS_PLAN.md) (patrón de plan por dominio)
 
 Este documento define el **catálogo de fuentes de datos** para ingestión RAG, la **arquitectura de conectores**, el **roadmap por fases** y las **decisiones de producto** acordadas para GratiaMesh v2.
@@ -77,6 +77,18 @@ Query o API → filas/páginas → texto (sin Tika salvo HTML embebido) → chun
 **Regla:** SQL **no** es un `source_type` de colección como S3. Usar **data retriever** (`gratia.data_retrievers`, migración 00004).
 
 Compatibilidad v1 (Python): `_RETRIEVER_DS_COMPAT = {"sql": {"sql"}, "file": {"git", "sharepoint", "sharepoint-graph", "drive", "s3", "smb"}}`.
+
+### 2.3 Graph memory (relacional, sin pipeline Tika)
+
+Memoria compartida entre agentes como **property graph en PostgreSQL** (`source_type=graph`). No usa `SyncDocument`, Tika ni chunks: nodos/aristas viven en tablas dedicadas; lectura vía tools del agente (`search_graph_nodes`, `traverse_graph`); escritura async vía `mutate_graph` + `GraphMutationJob`.
+
+| Aspecto | Comportamiento |
+|---------|----------------|
+| Ingest | CRUD admin API + mutaciones async del agente |
+| Embedding | Opcional (Fase 4); MVP sin vectores en nodos |
+| Multi-agente | Misma colección en `agents.knowledge_ids` que documentos |
+
+Plan detallado: [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md).
 
 ---
 
@@ -477,8 +489,8 @@ Fase 2 — paridad v1 + enterprise docs
 ├── Git ✅ (00018, sync + probe + UI)
 ├── SMB
 ├── SQL data retriever (worker sync)
-├── Extender CHECK source_type en migración Goose (git ✅, web ✅, rss ✅)
-└── UI: selector de source_type ampliado en /knowledge (git ✅, web ✅, rss ✅)
+├── Extender CHECK source_type en migración Goose (git ✅, web ✅, rss ✅, graph ✅)
+└── UI: selector de source_type ampliado en /knowledge (git ✅, web ✅, rss ✅, graph ✅)
 
 Fase 3 — ampliar superficie
 ├── Confluence
