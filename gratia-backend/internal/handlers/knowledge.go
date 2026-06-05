@@ -212,6 +212,15 @@ func ListKnowledge(w http.ResponseWriter, r *http.Request) {
 		}
 		for i := range resp {
 			kid := items[i].ID
+			if items[i].SourceType == "graph" {
+				if n, err := queries.CountGraphNodes(ctx, kid); err == nil {
+					resp[i]["node_count"] = n
+				}
+				if e, err := queries.CountGraphEdges(ctx, kid); err == nil {
+					resp[i]["edge_count"] = e
+				}
+				resp[i]["graph_write_enabled"] = items[i].GraphWriteEnabled
+			}
 			st := docStats[kid]
 			syncSched := ""
 			if s, ok := pgJSONText(items[i].SyncSchedule).(string); ok {

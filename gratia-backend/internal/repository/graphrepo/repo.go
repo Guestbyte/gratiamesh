@@ -28,8 +28,8 @@ func (r *Repo) SearchNodes(ctx context.Context, knowledgeIDs []uuid.UUID, query 
 		SELECT id, knowledge_id, label, name, properties, version, created_at, updated_at
 		FROM gratia.knowledge_graph_nodes
 		WHERE knowledge_id = ANY($1)
-		  AND name % $2
-		ORDER BY similarity(name, $2) DESC
+		  AND lower(name) LIKE '%' || lower($2) || '%'
+		ORDER BY name ASC
 		LIMIT $3
 	`, knowledgeIDs, query, limit)
 	if err != nil {
@@ -54,40 +54,38 @@ func (r *Repo) TraverseBFS(
 	if len(relTypes) == 0 {
 		rows, err = r.pool.Query(ctx, `
 			WITH RECURSIVE walk AS (
-				SELECT n.id, n.name, n.label, 0 AS depth, ARRAY[n.id] AS path
+				SELECT n.id, n.name, n.label, 0 AS depth, ARRAY[n.id] AS walk_path
 				FROM gratia.knowledge_graph_nodes n
 				WHERE n.knowledge_id = $1 AND n.id = $2
 			  UNION ALL
-				SELECT n2.id, n2.name, n2.label, w.depth + 1, w.path || n2.id
+				SELECT n2.id, n2.name, n2.label, w.depth + 1, w.walk_path || n2.id
 				FROM walk w
 				JOIN gratia.knowledge_graph_edges e
 				  ON e.source_node_id = w.id AND e.knowledge_id = $1
 				JOIN gratia.knowledge_graph_nodes n2 ON n2.id = e.target_node_id
-				WHERE w.depth < $3 AND NOT n2.id = ANY(w.path)
+				WHERE w.depth < $3 AND NOT n2.id = ANY(w.walk_path)
 			)
-			CYCLE id SET is_cycle USING path
-			SELECT id, name, label, depth FROM walk WHERE NOT is_cycle
-			ORDER BY depth, name
+			SELECT w.id, w.name, w.label, w.depth FROM walk w
+			ORDER BY w.depth, w.name
 		`, knowledgeID, startNodeID, maxDepth)
 	} else {
 		rows, err = r.pool.Query(ctx, `
 			WITH RECURSIVE walk AS (
-				SELECT n.id, n.name, n.label, 0 AS depth, ARRAY[n.id] AS path
+				SELECT n.id, n.name, n.label, 0 AS depth, ARRAY[n.id] AS walk_path
 				FROM gratia.knowledge_graph_nodes n
 				WHERE n.knowledge_id = $1 AND n.id = $2
 			  UNION ALL
-				SELECT n2.id, n2.name, n2.label, w.depth + 1, w.path || n2.id
+				SELECT n2.id, n2.name, n2.label, w.depth + 1, w.walk_path || n2.id
 				FROM walk w
 				JOIN gratia.knowledge_graph_edges e
 				  ON e.source_node_id = w.id AND e.knowledge_id = $1
 				JOIN gratia.knowledge_graph_nodes n2 ON n2.id = e.target_node_id
 				WHERE w.depth < $3
-				  AND NOT n2.id = ANY(w.path)
+				  AND NOT n2.id = ANY(w.walk_path)
 				  AND e.rel_type = ANY($4)
 			)
-			CYCLE id SET is_cycle USING path
-			SELECT id, name, label, depth FROM walk WHERE NOT is_cycle
-			ORDER BY depth, name
+			SELECT w.id, w.name, w.label, w.depth FROM walk w
+			ORDER BY w.depth, w.name
 		`, knowledgeID, startNodeID, maxDepth, relTypes)
 	}
 	if err != nil {

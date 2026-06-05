@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"gratia/internal/agents"
 	"gratia/internal/db"
 	"gratia/internal/graphsvc"
+	"gratia/internal/metrics"
 	"gratia/internal/repository/graphrepo"
 
 	"github.com/google/uuid"
@@ -133,7 +135,9 @@ func traverseGraphTool(deps GraphToolDeps) agents.Tool {
 			if depth <= 0 {
 				depth = cfg.MaxTraversalDepth
 			}
+			start := time.Now()
 			walk, err := deps.Repo.TraverseBFS(ctx, kid, startID, depth, params.RelTypes)
+			metrics.ObserveGraphTraversal(time.Since(start))
 			if err != nil {
 				return "", err
 			}

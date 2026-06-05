@@ -44,4 +44,5 @@ func Metrics(w http.ResponseWriter, r *http.Request) {
 	if db.Pool != nil {
 		metrics.WriteBackgroundJobsPrometheus(w, r.Context(), db.New(db.Pool))
 	}
+	metrics.WriteGraphPrometheus(w)
 }

@@ -7,12 +7,13 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"gratia/internal/db"
 	"gratia/internal/graphsvc"
 	"gratia/internal/httpx"
 	"gratia/internal/jobqueue"
-	"gratia/internal/jobs"
+	"gratia/internal/metrics"
 	"gratia/internal/repository/graphrepo"
 
 	"github.com/go-chi/chi/v5"
@@ -414,7 +415,9 @@ func TraverseGraph(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	repo := graphrepo.New(db.Pool)
+	start := time.Now()
 	walk, err := repo.TraverseBFS(ctx, knowledgeID, startID, depth, req.RelTypes)
+	metrics.ObserveGraphTraversal(time.Since(start))
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge_graph", err)
 		return
@@ -507,7 +510,7 @@ func RetryGraphMutation(w http.ResponseWriter, r *http.Request) {
 		AgentID:     m.AgentID.UUID,
 		RunID:       m.RunID.UUID,
 	})
-	if err := jobqueue.Enqueue(ctx, q, jobs.KindGraphMutation, args, 5); err != nil {
+	if err := jobqueue.Enqueue(ctx, q, graphsvc.KindGraphMutation, args, 5); err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge_graph", err)
 		return
 	}

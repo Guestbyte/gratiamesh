@@ -14,6 +14,16 @@ func TestComputeKnowledgeDisplayStatus(t *testing.T) {
 		want string
 	}{
 		{
+			name: "graph always ready",
+			in:   KnowledgeStatusInput{SourceType: "graph", Total: 0},
+			want: "ready",
+		},
+		{
+			name: "graph error stored",
+			in:   KnowledgeStatusInput{SourceType: "graph", StoredStatus: "error"},
+			want: "error",
+		},
+		{
 			name: "processing index active",
 			in: KnowledgeStatusInput{Total: 3, Ready: 3, IndexActive: true, SourceType: "s3"},
 			want: "processing",
