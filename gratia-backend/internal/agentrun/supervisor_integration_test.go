@@ -30,7 +30,7 @@ func TestSupervisorRunLiveDelegation(t *testing.T) {
 	supervisorID := uuid.MustParse("56f7392d-d895-4ea6-a9ce-c8eff59cdee8")
 	agent, err := queries.GetAgentByID(context.Background(), supervisorID)
 	if err != nil {
-		t.Fatalf("get supervisor: %v", err)
+		t.Skipf("get supervisor: %v (seed data required)", err)
 	}
 
 	sessionID := uuid.New()
@@ -76,7 +76,7 @@ func TestSupervisorRunLiveRoutesSofia(t *testing.T) {
 	supervisorID := uuid.MustParse("56f7392d-d895-4ea6-a9ce-c8eff59cdee8")
 	agent, err := queries.GetAgentByID(context.Background(), supervisorID)
 	if err != nil {
-		t.Fatalf("get supervisor: %v", err)
+		t.Skipf("get supervisor: %v (seed data required)", err)
 	}
 
 	sessionID := uuid.New()
