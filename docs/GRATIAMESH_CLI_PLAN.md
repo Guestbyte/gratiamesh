@@ -80,7 +80,7 @@ flowchart LR
 - JWT: `Authorization: Bearer` ([`internal/auth/middleware.go`](../gratia-backend/internal/auth/middleware.go))
 - API keys `sl_*` en todos los endpoints `withAuth` ([`internal/auth/apikey.go`](../gratia-backend/internal/auth/apikey.go))
 - Login: `access_token` + `refresh_token` ([`internal/handlers/auth.go`](../gratia-backend/internal/handlers/auth.go))
-- OpenAPI incompleto: muchas rutas con `doc: nil` en [`routes_knowledge.go`](../gratia-backend/internal/server/routes_knowledge.go)
+- OpenAPI incompleto: muchas rutas con `doc: nil` en [`routes_knowledge.go`](../gratia-backend/internal/server/routes_knowledge.go), [`routes_dashboard.go`](../gratia-backend/internal/server/routes_dashboard.go), etc.
 
 ---
 
@@ -202,8 +202,8 @@ Permisos `0600` en Unix. Nunca loguear tokens.
 | `gratiamesh auth logout` | Borrar credenciales del perfil |
 | `gratiamesh auth whoami` | `GET /api/v1/auth/me` |
 | `gratiamesh auth status` | URL, método auth, exp JWT |
-| `gratiamesh auth api-key show` | Requiere API nueva (P0) |
-| `gratiamesh auth api-key regenerate` | Self-service (P0) |
+| `gratiamesh auth api-key show` | Requiere API nueva (P0); interim: solo visible en `register` |
+| `gratiamesh auth api-key regenerate` | Self-service (P0); interim admin: `POST /users/{id}/api-key/regenerate` |
 
 ---
 
@@ -283,13 +283,51 @@ Flags: `--collection`, `--name`, `--recursive`, `--wait`.
 --api-key             GRATIAMESH_API_KEY
 --token               GRATIAMESH_TOKEN
 -o, --output          json|yaml|wide|name
--l, --selector        key=value
+-l, --selector        key=value (ver §4.1)
 --timeout             30s (60s upload)
 --insecure            GRATIAMESH_INSECURE
---wait                poll hasta completar
+--wait                poll hasta completar (ver §4.2)
 --yes                 sin confirmación (CI)
 --verbose
 ```
+
+### 4.1 Paginación y `-l` (selector)
+
+Los endpoints **no** comparten un contrato uniforme de paginación. Estrategia MVP:
+
+| Endpoint | Server-side | CLI `-l` |
+|----------|-------------|----------|
+| `GET /api/v1/admin/background-jobs` | `status`, `kind`, `q`, `limit`, `offset` | mapear `-l status=failed` → query `status` |
+| `GET /api/v1/dashboard/activity` | `limit` (si existe) | resto: filtro client-side post-fetch |
+| Listados CRUD (`agents`, `knowledge`, …) | sin cursor uniforme (P2) | filtro client-side; avisar si `--limit` trunca |
+
+Regla: preferir query params nativos cuando existan; nunca simular paginación server-side inventada.
+
+### 4.2 `--wait` (polling MVP)
+
+Sin endpoint de progreso unificado. **Polling** sobre recursos existentes (SSE reservado a chat/agent-run, no a jobs):
+
+| Recurso | Poll | Terminal |
+|---------|------|----------|
+| `background-jobs` | `GET /api/v1/admin/background-jobs/{id}` | `completed`, `failed`, `cancelled` |
+| `index-runs` | `GET /api/v1/knowledge/{id}/index-runs` (último activo) | `completed`, `failed`, `skipped` |
+
+Intervalo default 2s; timeout = flag `--timeout`. Implementar en `client.PollUntil`.
+
+### 4.3 `apply -f` — manifest GratiaMesh v1
+
+**No** compatible con manifiestos Kubernetes. DSL propio, 1:1 con bodies REST:
+
+```json
+{
+  "apiVersion": "gratia/v1",
+  "kind": "Agent",
+  "metadata": { "name": "my-bot" },
+  "spec": { "system_prompt": "...", "llm_id": "..." }
+}
+```
+
+Bundle multi-recurso: JSON array o `---`-separated stream. Fase Sprint 3+ (tras CRUD estable). Validación local antes de POST/PUT.
 
 ### Exit codes
 
@@ -307,14 +345,17 @@ Comando dedicado con **análisis operativo**. Sustituye `cluster-info`.
 
 ### Fuentes API (agregación CLI)
 
-| Probe | Endpoint | Auth |
-|-------|----------|------|
-| Liveness | `GET /health` | no |
-| Readiness | `GET /api/v1/ready` | no |
-| Versión | `GET /api/v1/version` | no |
-| Componentes | `GET /api/v1/dashboard/health` | sí |
-| Plataforma | `GET /api/v1/metrics/overview` | sí |
-| Cola jobs | `GET /api/v1/admin/background-jobs/summary` | sí |
+**MVP:** minimizar round-trips sin perder señales. Usar `GET /api/v1/footer/status` como agregador principal autenticado (version, componentes postgres/bifrost, métricas chat 5m). No sustituye probes públicos ni resumen de jobs.
+
+| Probe | Endpoint | Auth | Notas |
+|-------|----------|------|-------|
+| Liveness | `GET /health` | no | conectividad TCP/HTTP |
+| Readiness | `GET /api/v1/ready` | no | ping PG |
+| Agregado UI | `GET /api/v1/footer/status` | sí | version + componentes + chat 5m (1 request) |
+| Plataforma | `GET /api/v1/metrics/overview` | sí | contadores agents/knowledge/llms |
+| Cola jobs | `GET /api/v1/admin/background-jobs/summary` | sí | pending/running/failed |
+
+`/api/v1/version` público enriquecido (`commit`, `build_date`) es P0 backend; hasta entonces la versión del bloque autenticado sale de `footer/status` (hoy también env-only).
 
 ### Salida
 
@@ -366,7 +407,7 @@ El CLI **no** lee stdout del contenedor (distroless). Logs = **datos vía API**.
 |----------|--------|-----|
 | `activity` (default) | `/api/v1/dashboard/activity` | usage_log reciente |
 | `jobs` | `/api/v1/admin/background-jobs` | tareas async |
-| `failed` | `/api/v1/admin/dlq` (cuando exista) | DLQ |
+| `failed` | `GET /api/v1/admin/background-jobs?status=failed` | jobs fallidos (DLQ HTTP es P1) |
 | `agent-run` | `/api/v1/agent-runs/{id}` | ejecución agente |
 | `chat` | `/api/v1/chat/sessions/{id}/messages` | mensajes sesión |
 
@@ -508,14 +549,27 @@ Restore simétrico en servidor; CLI sube bundle con `POST /admin/restore`.
 
 ## 9. Cambios en la API
 
-### P0 — Imprescindible
+### Estado backend real (2026-06-06)
+
+Verificado contra el repo. **Bloquea CLI auth/health/version** hasta cerrar P0.
+
+| Requisito plan | Estado backend | Impacto CLI / workaround |
+|----------------|----------------|--------------------------|
+| `GET/POST /api/v1/auth/api-key` | **No existe.** Keys en [`auth/apikey.go`](../gratia-backend/internal/auth/apikey.go); solo admin `POST /users/{id}/api-key/regenerate` | `auth api-key show/regenerate` bloqueado. Interim: API key visible solo en `register` response; admin regenera por user id |
+| `POST /api/v1/auth/refresh` | **No existe.** `refresh_token` en login sin handler | MVP: re-login al expirar JWT (~24h). Refresh en P1 |
+| `/api/v1/version` + `commit`/`build_date` | Solo env vars ([`handlers/system.go`](../gratia-backend/internal/handlers/system.go)) | Crear `internal/build` + `-ldflags` ([`go-build.mdc`](../.cursor/rules/go-build.mdc)) |
+| `/api/v1/admin/dlq` | **No expuesto.** Jobs fallidos vía `background-jobs?status=failed` | `logs --type failed` usa jobs admin (ya soporta `status`) |
+| `/api/v1/admin/logs` + SSE | **No existe.** Sin ring buffer slog | `logs --type app --follow` requiere P1 |
+| OpenAPI en knowledge/dashboard | [`routes_knowledge.go`](../gratia-backend/internal/server/routes_knowledge.go) existe; muchas rutas `doc: nil` | Handlers CLI MVP sin codegen; OpenAPI P0 para docs |
+
+### P0 — Imprescindible (Sprint 0 backend, antes del CLI MVP)
 
 | Cambio | Endpoints / archivos |
 |--------|---------------------|
 | Self-service API keys | `GET/POST /api/v1/auth/api-key` |
-| OpenAPI completo | `docs.Route` en routes knowledge/chat/admin |
+| OpenAPI completo | `docs.Route` en routes knowledge/chat/admin/dashboard |
 | Esquema API key OpenAPI | `apiKeyAuth` en `internal/docs/builder.go` |
-| Version enriquecida | `commit`, `build_date` en `/api/v1/version` |
+| Version enriquecida | `internal/build` + `commit`, `build_date` en `/api/v1/version` |
 
 ### P1 — Calidad CLI
 
@@ -523,7 +577,7 @@ Restore simétrico en servidor; CLI sube bundle con `POST /admin/restore`.
 |--------|------|
 | Health probes S3/Tika/DLQ | `health --deep` |
 | Ring buffer logs + SSE | `logs --type app --follow` |
-| Rutas DLQ HTTP | `logs --type failed` ([`OPERATIONS.md`](OPERATIONS.md)) |
+| Rutas DLQ HTTP dedicadas | `logs --type failed` avanzado ([`OPERATIONS.md`](OPERATIONS.md)); MVP usa `background-jobs?status=failed` |
 | Refresh token | `POST /api/v1/auth/refresh` |
 | RBAC consistente | Auditar `GET /users` |
 
@@ -570,7 +624,17 @@ type Resource interface {
 }
 ```
 
-Codegen OpenAPI (`oapi-codegen`) — evaluar tras completar spec.
+### Estrategia de tipos (MVP)
+
+Módulo CLI **separado** — no importar `gratia-backend/internal/*`.
+
+| Enfoque | Cuándo |
+|---------|--------|
+| Structs locales mínimos por recurso (`AgentRow`, `JobRow`) | Sprint 1–3: tablas + campos usados en columnas |
+| `map[string]any` + jsonpath ligero | `api` escape hatch, respuestas heterogéneas |
+| `oapi-codegen` desde OpenAPI completo | Post P0, cuando spec estable |
+
+Tests golden sobre salida tabla; tests JSON con fixtures copiados de respuestas API reales.
 
 ---
 
@@ -616,7 +680,7 @@ gratiamesh get agents
 
 | Hoy | Con CLI |
 |-----|---------|
-| `make seed` | `gratiamesh apply -f fixtures/…` |
+| `make seed` | `gratiamesh apply -f fixtures/…` (Sprint 3+, manifest §4.3) |
 | `curl /health` | `gratiamesh health --ci` |
 | `pg_dump` manual | `gratiamesh backup create` |
 | `make psql` | Sin cambio (acceso DB directo) |
@@ -626,16 +690,29 @@ gratiamesh get agents
 
 ## 13. Roadmap
 
-### Sprint 1 — MVP (2–3 semanas)
+### Sprint 0 — Backend P0 (1 semana, **bloqueante**)
+
+Sin esto el CLI auth/version es inconsistente:
+
+- `internal/build` + `-ldflags` en Makefile/Dockerfile
+- `GET/POST /api/v1/auth/api-key` (self-service)
+- OpenAPI pass: rutas con `doc: nil` en knowledge/dashboard/admin
+- `apiKeyAuth` en OpenAPI builder
+
+### Sprint 1 — CLI MVP (2–3 semanas)
 
 - Scaffold `gratiamesh-cli/`
 - Comandos: `version`, `config`, `auth`, `help`, `health`, `logs`, `api-resources`, `get`, `upload`, `api`
 - Registry: `agents`, `jobs`, `events`
+- `health`: `/health` + `/ready` + `footer/status` + jobs summary + metrics overview
+- `auth`: JWT re-login si expira (refresh token en Sprint 2 backend)
+- Structs locales MVP (§10); `client.PollUntil` para `--wait`
 - `make build-cli`, GoReleaser draft
 
-### Sprint 2 — API hardening (1–2 semanas)
+### Sprint 2 — API P1 + CLI hardening (1–2 semanas)
 
-- API keys self-service, OpenAPI, version enriquecida
+- `POST /api/v1/auth/refresh`
+- Health deep, log buffer, DLQ HTTP dedicado
 
 ### Sprint 3 — Knowledge + tareas (2–3 semanas)
 
@@ -684,11 +761,14 @@ gratiamesh get agents
 
 ## 15. Checklist de implementación
 
-- [ ] Scaffold `gratiamesh-cli/` + Cobra/Viper + client HTTP
+- [ ] **Sprint 0 backend P0:** `internal/build`, auth api-key self-service, OpenAPI, version enriquecida
+- [ ] Scaffold `gratiamesh-cli/` + Cobra/Viper + client HTTP + structs locales MVP
 - [ ] MVP: `version`, `config`, `auth`, `help`, `health`, `logs`, `api-resources`, `get`, `api`
+- [ ] `health` con `footer/status` + probes públicos + jobs summary
+- [ ] `logs --type failed` vía `background-jobs?status=failed`
+- [ ] `client.PollUntil` para `--wait` (jobs, index-runs)
 - [ ] `make build-cli` → `bin/gratiamesh`
 - [ ] GoReleaser + install script
-- [ ] API P0: self-service API keys, OpenAPI, version
 - [ ] Fase 1: `upload`, registry completo, jobs/events/documents
 - [ ] API P1: health deep, log buffer, DLQ HTTP
 - [ ] Fase 2: chat SSE, `watch`, metrics
@@ -699,4 +779,4 @@ gratiamesh get agents
 
 ---
 
-*Documento generado a partir del plan de diseño acordado en sesión IDE (2026-06-05).*
+*Documento generado a partir del plan de diseño acordado en sesión IDE (2026-06-05). Revisión técnica 2026-06-06: gaps backend, reordenación Sprint 0 y decisiones §4.1–4.3 integrados en el cuerpo del plan.*
