@@ -80,7 +80,10 @@ func TestDashboardStatsResponseSerialization(t *testing.T) {
 }
 
 func TestHealthHandler(t *testing.T) {
-	req := httptest.NewRequest(http.MethodGet, "/health", nil)
+	if testing.Short() {
+		t.Skip("requires external services (bifrost, tika)")
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
 	rr := httptest.NewRecorder()
 
 	handlers.Health(rr, req)

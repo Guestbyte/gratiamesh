@@ -26,9 +26,9 @@ func TestParseWebCrawlConfig_RequiresSeed(t *testing.T) {
 }
 
 func TestValidateWebCreateInput(t *testing.T) {
-	out, err := ValidateWebCreateInput([]byte(`{"seed_urls":["https://docs.example.com/"]}`))
+	out, err := ValidateWebCreateInput([]byte(`{"seed_urls":["http://127.0.0.1:8080/docs/"]}`))
 	require.NoError(t, err)
-	require.Contains(t, string(out), "docs.example.com")
+	require.Contains(t, string(out), "127.0.0.1")
 }
 
 func TestNormalizeWebCrawlConfig_UnionsSeedHostsIntoAllowedDomains(t *testing.T) {

@@ -37,7 +37,7 @@ func TestWebDocumentUnchanged(t *testing.T) {
 	if webDocumentUnchanged(ctx, doc, changed) {
 		t.Fatal("expected changed when body differs")
 	}
-	if !webDocumentUnchanged(ctx, db.GratiaKnowledgeDocument{Status: "pending"}, body) {
+	if webDocumentUnchanged(ctx, db.GratiaKnowledgeDocument{Status: "pending"}, body) {
 		t.Fatal("pending docs are never unchanged")
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 
@@ -15,10 +16,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-const testDBURL = "postgres://gratia:gratia@localhost:5432/gratia?sslmode=disable&search_path=gratia"
-
 func setupTestDB(t *testing.T) (*db.Queries, context.Context) {
-	pool, err := pgxpool.New(context.Background(), testDBURL)
+	url := os.Getenv("DATABASE_URL")
+	if url == "" {
+		url = "postgres://gratia:gratia@gratia-db:5432/gratia?sslmode=disable&search_path=gratia"
+	}
+	pool, err := pgxpool.New(context.Background(), url)
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
