@@ -7,7 +7,7 @@
           document.documentElement.setAttribute('data-theme', 'dark');
         }
       })();
-    </script><title>Login — GratiaMesh</title><link rel="stylesheet" href="/_astro/login.DdhZFG2j.css"></head> <body class="layout-body min-h-screen flex flex-col bg-background"> <script>/** Public branding for login, sidebar and document title (no auth). */
+    </script><title>Login — GratiaMesh</title><link rel="stylesheet" href="/_astro/branding.BJ2VDuKG.css"></head> <body class="layout-body min-h-screen flex flex-col bg-background"> <script>/** Public branding for login, sidebar and document title (no auth). */
 (function applyGratiaBranding() {
   function setBrandName(name) {
     const label = name && String(name).trim() ? String(name).trim() : 'GratiaMesh';
@@ -171,70 +171,4 @@ window.t = function (key, fallback) {
   }
   return val !== undefined ? val : (fallback !== undefined ? fallback : key);
 };
-</script> <script>
-    (function () {
-      const dotClasses = { ok: 'bg-emerald-400', error: 'bg-red-500', unknown: 'bg-gm-steel' };
-      const badgeIds = ['api', 'db', 'bifrost'];
-
-      async function checkHealth() {
-        const allOk = { api: false, db: false, bifrost: false };
-        try {
-          const res = await fetch('/health', { cache: 'no-store' });
-          if (!res.ok) throw new Error('unhealthy');
-          const data = await res.json();
-          allOk.api = true;
-          allOk.db = data.db === 'ok';
-          allOk.bifrost = data.bifrost === 'ok';
-        } catch (_e) {
-          /* all false by default */
-        }
-
-        badgeIds.forEach((id) => {
-          const dot = document.getElementById('dot-' + id);
-          if (!dot) return;
-          const ok = allOk[id];
-          dot.classList.remove(dotClasses.ok, dotClasses.error, dotClasses.unknown);
-          dot.classList.add(ok ? dotClasses.ok : dotClasses.error);
-        });
-
-        const submitBtn = document.querySelector('button[type="submit"]');
-        const isHealthy = Object.values(allOk).every(Boolean);
-        if (submitBtn) submitBtn.disabled = !isHealthy;
-      }
-
-      checkHealth();
-      setInterval(checkHealth, 5000);
-    })();
-
-    document.getElementById('login-form')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const err = document.getElementById('login-error');
-      const email = document.getElementById('email')?.value;
-      const password = document.getElementById('password')?.value;
-      if (err) {
-        err.classList.add('hidden');
-        err.textContent = '';
-      }
-      try {
-        const res = await fetch('/api/v1/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ email, password }),
-        });
-        if (res.ok) {
-          window.location.href = '/';
-          return;
-        }
-        if (err) {
-          err.textContent = 'Invalid credentials';
-          err.classList.remove('hidden');
-        }
-      } catch (_e) {
-        if (err) {
-          err.textContent = 'Connection error';
-          err.classList.remove('hidden');
-        }
-      }
-    });
-  </script>  </div> </body></html>
+</script> <script src="/lib/common.js"></script> <script src="/lib/login/page.js"></script>  </div> </body></html>
