@@ -181,7 +181,29 @@ func RunChatSession(w http.ResponseWriter, r *http.Request) {
 		MessageCount: session.MessageCount + 2,
 	})
 
-	logChatCompletionUsage(ctx, userID, llmResolved, llm.Name, statusCode, tokensIn, tokensOut, latency, false, "session")
+	sessionExtra := activityMetadata{
+		UserPromptPreview: req.Message,
+		UserAgent:         r.Header.Get("User-Agent"),
+		ClientIP:          clientIPFromRequest(r),
+		BifrostModel:      llm.Name,
+	}
+	if finish, preview, _, ok := parseOpenAICompletionSummary(body); ok {
+		if finish != "" {
+			sessionExtra.FinishReason = finish
+		}
+		if preview != "" {
+			sessionExtra.ResponsePreview = preview
+		}
+	}
+	if tcs := toolCallRefsFromBody(body); len(tcs) > 0 {
+		sessionExtra.ResponseToolCalls = tcs
+	}
+	if statusCode >= 400 {
+		if detail := summarizeUpstreamError(body); detail != "" {
+			sessionExtra.ErrorMessage = detail
+		}
+	}
+	logChatCompletionUsage(ctx, userID, llmResolved, llm.Name, statusCode, tokensIn, tokensOut, latency, false, "session", sessionExtra)
 
 	if statusCode >= 400 {
 		logChatUpstreamIssue(ctx, parseChatRequestMeta(rawBody), llmResolved, bifrostModelFromBody(upstreamBody), statusCode, latency, body)

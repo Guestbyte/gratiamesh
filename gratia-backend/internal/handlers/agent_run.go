@@ -39,9 +39,9 @@ type AgentRunAsyncResponse struct {
 }
 
 type AgentRunResponse struct {
-	AgentIndicator string            `json:"agent_indicator"`
-	Response       string            `json:"response"`
-	ToolCalls      []schema.ToolCall `json:"tool_calls,omitempty"`
+	AgentIndicator  string            `json:"agent_indicator"`
+	Response        string            `json:"response"`
+	ToolCalls       []schema.ToolCall `json:"tool_calls,omitempty"`
 	CalledAgent     string            `json:"called_agent,omitempty"`
 	CalledAgentName string            `json:"called_agent_name,omitempty"`
 }
@@ -198,7 +198,42 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			statusCode := http.StatusOK
-			logAgentRunUsage(ctx, userID, llmRow, agent, statusCode, int(time.Since(start).Milliseconds()), result.CalledAgent, result.CalledAgentName, usageAcc.PromptTokens, usageAcc.CompletionTokens)
+			var responsePreview string
+			var toolRefs []activityToolRef
+			if result.Message != nil {
+				responsePreview = result.Message.Content
+				for _, tc := range result.Message.ToolCalls {
+					name := strings.TrimSpace(tc.Function.Name)
+					if name == "" {
+						continue
+					}
+					ref := activityToolRef{Name: name}
+					if args := strings.TrimSpace(tc.Function.Arguments); args != "" {
+						ref.Args = truncateForLog(args, 240)
+					}
+					toolRefs = append(toolRefs, ref)
+					if len(toolRefs) >= 8 {
+						break
+					}
+				}
+			}
+			extra := activityMetadata{
+				UserPromptPreview: req.Message,
+				UserAgent:         r.Header.Get("User-Agent"),
+				ClientIP:          clientIPFromRequest(r),
+			}
+			if responsePreview != "" {
+				extra.ResponsePreview = responsePreview
+			}
+			if len(toolRefs) > 0 {
+				extra.ResponseToolCalls = toolRefs
+			}
+			if result.Message != nil && len(result.Message.ToolCalls) > 0 {
+				extra.FinishReason = "tool_calls"
+			} else if responsePreview != "" {
+				extra.FinishReason = "stop"
+			}
+			logAgentRunUsage(ctx, userID, llmRow, agent, statusCode, int(time.Since(start).Milliseconds()), result.CalledAgent, result.CalledAgentName, usageAcc.PromptTokens, usageAcc.CompletionTokens, extra)
 		}
 	}
 
@@ -213,9 +248,9 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(AgentRunResponse{
-		AgentIndicator: result.AgentIndicator,
-		Response:       result.Message.Content,
-		ToolCalls:      result.ToolCalls,
+		AgentIndicator:  result.AgentIndicator,
+		Response:        result.Message.Content,
+		ToolCalls:       result.ToolCalls,
 		CalledAgent:     result.CalledAgent,
 		CalledAgentName: result.CalledAgentName,
 	})

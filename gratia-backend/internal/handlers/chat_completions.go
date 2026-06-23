@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"gratia/internal/auth"
+	"gratia/internal/db"
+	"gratia/internal/llmgateway"
 	"gratia/internal/observability"
 
 	"github.com/google/uuid"
@@ -29,15 +31,85 @@ func ChatCompletions(w http.ResponseWriter, r *http.Request) {
 		observability.ForceFlush(flushCtx)
 	}()
 
+	// Attach a usage accumulator at the request boundary so that downstream
+	// code (agent supervisor, Bifrost chat model) can record token counts
+	// and the handler can read them back when persisting activity to
+	// usage_log. Without this, agent path rows in the dashboard activity
+	// stream come out with tokens_in/tokens_out = 0.
+	ctx, _ = llmgateway.WithUsageAccumulator(ctx)
+
 	meta := chatRequestMeta{}
 
 	rawBody, err := io.ReadAll(r.Body)
 	if err != nil {
+		meta = enrichChatRequestMeta(meta, r.Header.Get("User-Agent"), clientIPFromRequest(r))
+		logChatStart(ctx, meta)
 		logChatFailure(ctx, "read_body", meta, err)
 		writeChatError(w, http.StatusBadRequest, "failed to read body")
 		return
 	}
 	meta = parseChatRequestMeta(rawBody)
+	meta = enrichChatRequestMeta(meta, r.Header.Get("User-Agent"), clientIPFromRequest(r))
+	logChatStart(ctx, meta)
+
+	queries := db.New(db.Pool)
+	target, err := resolveChatTarget(ctx, queries, meta.Model)
+	if err != nil {
+		logChatFailure(ctx, "prepare", meta, err)
+		writeChatError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	if target.kind == chatTargetAgent {
+		resp, statusCode, err := runAgentChatCompletions(ctx, rawBody)
+		if err != nil {
+			if statusCode == 0 {
+				statusCode = http.StatusBadGateway
+			}
+			logChatFailure(ctx, "agent", meta, err)
+			writeChatError(w, statusCode, err.Error())
+			return
+		}
+		agentLatency := int(time.Since(start).Milliseconds())
+		logChatAgentSuccess(ctx, meta, target.agent, agentLatency, resp)
+
+		if userIDStr, authErr := auth.CurrentUserID(ctx); authErr == nil {
+			if userID, parseErr := uuid.Parse(userIDStr); parseErr == nil {
+				var tokensIn, tokensOut int32
+				if acc := llmgateway.UsageAccumulatorFromContext(ctx); acc != nil {
+					tokensIn, tokensOut = acc.PromptTokens, acc.CompletionTokens
+				}
+				finish, preview, _, ok := parseOpenAICompletionSummary(resp)
+				_ = ok
+				extra := activityMetadata{
+					UserPromptPreview: meta.LastUserPreview,
+					UserAgent:         meta.UserAgent,
+					ClientIP:          meta.ClientIP,
+				}
+				if finish != "" {
+					extra.FinishReason = finish
+				}
+				if preview != "" {
+					extra.ResponsePreview = preview
+				}
+				if tcs := toolCallRefsFromBody(resp); len(tcs) > 0 {
+					extra.ResponseToolCalls = tcs
+				}
+				logAgentRunUsage(ctx, userID, nil, target.agent, statusCode, agentLatency, "", "", tokensIn, tokensOut, extra)
+			}
+		}
+
+		if meta.Stream {
+			usage := parseAgentCompletionUsage(resp)
+			if usage == nil {
+				usage = llmgateway.UsageAccumulatorFromContext(ctx)
+			}
+			writeAgentChatStream(w, extractAgentCompletionContent(resp), meta.Model, extractAgentCompletionToolCalls(resp), usage)
+			return
+		}
+		writeAgentChatCompletion(w, resp)
+		return
+	}
 
 	llm, upstreamBody, err := prepareChatBifrost(ctx, rawBody)
 	if err != nil {
@@ -87,11 +159,33 @@ func ChatCompletions(w http.ResponseWriter, r *http.Request) {
 	if statusCode >= 400 {
 		logChatUpstreamIssue(ctx, meta, llm, bifrostModel, statusCode, latency, body)
 	} else {
-		logChatSuccess(ctx, meta, llm, bifrostModel, statusCode, latency, tokensIn, tokensOut)
+		logChatSuccess(ctx, meta, llm, bifrostModel, statusCode, latency, tokensIn, tokensOut, body)
 	}
 
 	if userIDStr, err := auth.CurrentUserID(ctx); err == nil {
 		if userID, parseErr := uuid.Parse(userIDStr); parseErr == nil {
+			finish, preview, _, ok := parseOpenAICompletionSummary(body)
+			_ = ok
+			extra := activityMetadata{
+				UserPromptPreview: meta.LastUserPreview,
+				UserAgent:         meta.UserAgent,
+				ClientIP:          meta.ClientIP,
+				BifrostModel:      bifrostModel,
+			}
+			if statusCode >= 400 {
+				if detail := summarizeUpstreamError(body); detail != "" {
+					extra.ErrorMessage = detail
+				}
+			}
+			if finish != "" {
+				extra.FinishReason = finish
+			}
+			if preview != "" {
+				extra.ResponsePreview = preview
+			}
+			if tcs := toolCallRefsFromBody(body); len(tcs) > 0 {
+				extra.ResponseToolCalls = tcs
+			}
 			logChatCompletionUsage(
 				ctx,
 				userID,
@@ -103,6 +197,7 @@ func ChatCompletions(w http.ResponseWriter, r *http.Request) {
 				latency,
 				meta.Stream,
 				"raw",
+				extra,
 			)
 		}
 	}
