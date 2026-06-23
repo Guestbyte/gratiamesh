@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 
+	"gratia/internal/build"
 	"gratia/internal/db"
 )
 
@@ -14,10 +15,12 @@ func Version(w http.ResponseWriter, r *http.Request) {
 		version = os.Getenv("APP_VERSION")
 	}
 	if version == "" {
-		version = "dev"
+		version = build.Info()["version"]
 	}
+	info := build.Info()
+	info["version"] = version
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]string{"version": version})
+	_ = json.NewEncoder(w).Encode(info)
 }
 
 func Ready(w http.ResponseWriter, r *http.Request) {

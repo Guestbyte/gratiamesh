@@ -9,11 +9,12 @@ import (
 )
 
 type openAIModelItem struct {
-	ID     string `json:"id"`
-	Object string `json:"object"`
+	ID      string `json:"id"`
+	Object  string `json:"object"`
+	OwnedBy string `json:"owned_by,omitempty"`
 }
 
-// ListModels returns enabled GratiaMesh LLMs (id = llm.name) for chat; falls back to Bifrost if none.
+// ListModels returns enabled GratiaMesh LLMs and agents for chat; falls back to Bifrost if none.
 func ListModels(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	queries := db.New(db.Pool)
@@ -28,8 +29,21 @@ func ListModels(w http.ResponseWriter, r *http.Request) {
 		if !l.Enabled {
 			continue
 		}
-		data = append(data, openAIModelItem{ID: l.Name, Object: "model"})
+		data = append(data, openAIModelItem{ID: l.Name, Object: "model", OwnedBy: l.Provider})
 	}
+
+	agents, err := queries.ListAgents(ctx, db.ListAgentsParams{Limit: 1000, Offset: 0})
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/models", err)
+		return
+	}
+	for _, a := range agents {
+		if !a.Enabled {
+			continue
+		}
+		data = append(data, openAIModelItem{ID: AgentModelID(a.Indicator), Object: "model", OwnedBy: "agent"})
+	}
+
 	if len(data) > 0 {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{"data": data})
