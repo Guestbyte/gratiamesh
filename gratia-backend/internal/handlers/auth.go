@@ -155,6 +155,30 @@ func LogoutHandler(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"message": "Logged out"})
 }
 
+// RegenerateMyAPIKeyHandler invalida las claves activas del usuario y crea una nueva por defecto.
+// Devuelve la nueva clave en texto plano (unica vez visible).
+func RegenerateMyAPIKeyHandler(queries *db.Queries) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, err := auth.CurrentUserID(r.Context())
+		if err != nil {
+			httpx.WriteError(w, http.StatusUnauthorized, "Unauthorized")
+			return
+		}
+		id, err := uuid.Parse(userID)
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "Invalid user ID")
+			return
+		}
+		plain, err := auth.RegenerateUserAPIKey(r.Context(), queries, id)
+		if err != nil {
+			httpx.WriteError(w, http.StatusInternalServerError, "Failed to regenerate API key")
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{"api_key": plain})
+	}
+}
+
 // MeHandler devuelve el usuario actual.
 func MeHandler(queries *db.Queries) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
