@@ -162,8 +162,8 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 	modelWithTools := bindTools(chatModel, toolList)
 
 	supervisor := agents.NewSupervisorGraph(agents.SupervisorConfig{
-		AgentID:      agent.ID,
-		AgentName:    agent.Name,
+		AgentID:   agent.ID,
+		AgentName: agent.Name,
 		SystemPrompt: buildSupervisorSystemPrompt(
 			enrichSystemPromptWithGraph(ctx, queries, agent.SystemPrompt.String, agent),
 			toolList,
