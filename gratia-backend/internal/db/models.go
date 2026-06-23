@@ -146,17 +146,24 @@ type GratiaChatAttachment struct {
 }
 
 type GratiaChatMessage struct {
-	ID         uuid.UUID          `db:"id" json:"id"`
-	SessionID  uuid.UUID          `db:"session_id" json:"sessionId"`
-	Ord        int32              `db:"ord" json:"ord"`
-	Role       string             `db:"role" json:"role"`
-	Content    string             `db:"content" json:"content"`
-	ToolCalls  []byte             `db:"tool_calls" json:"toolCalls"`
-	ToolCallID pgtype.Text        `db:"tool_call_id" json:"toolCallId"`
-	TokensIn   pgtype.Int4        `db:"tokens_in" json:"tokensIn"`
-	TokensOut  pgtype.Int4        `db:"tokens_out" json:"tokensOut"`
-	Metadata   []byte             `db:"metadata" json:"metadata"`
-	CreatedAt  pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	ID               uuid.UUID          `db:"id" json:"id"`
+	SessionID        uuid.UUID          `db:"session_id" json:"sessionId"`
+	Ord              int32              `db:"ord" json:"ord"`
+	Role             string             `db:"role" json:"role"`
+	Content          string             `db:"content" json:"content"`
+	ToolCalls        []byte             `db:"tool_calls" json:"toolCalls"`
+	ToolCallID       pgtype.Text        `db:"tool_call_id" json:"toolCallId"`
+	TokensIn         pgtype.Int4        `db:"tokens_in" json:"tokensIn"`
+	TokensOut        pgtype.Int4        `db:"tokens_out" json:"tokensOut"`
+	Metadata         []byte             `db:"metadata" json:"metadata"`
+	CreatedAt        pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	ReasoningContent pgtype.Text        `db:"reasoning_content" json:"reasoningContent"`
+	InputTokens      pgtype.Int4        `db:"input_tokens" json:"inputTokens"`
+	OutputTokens     pgtype.Int4        `db:"output_tokens" json:"outputTokens"`
+	TotalTokens      pgtype.Int4        `db:"total_tokens" json:"totalTokens"`
+	KnowledgeRefs    []byte             `db:"knowledge_refs" json:"knowledgeRefs"`
+	ModelUsed        pgtype.Text        `db:"model_used" json:"modelUsed"`
+	AgentUsed        pgtype.Text        `db:"agent_used" json:"agentUsed"`
 }
 
 type GratiaChatSession struct {

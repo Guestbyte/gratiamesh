@@ -14,6 +14,12 @@ WHERE ul.operation = 'chat'
 ORDER BY ul.created_at DESC
 LIMIT $1;
 
+-- name: GetUsageLogByID :one
+SELECT ul.*, u.email AS user_email, u.name AS user_name
+FROM gratia.usage_log ul
+JOIN gratia.users u ON u.id = ul.user_id
+WHERE ul.id = $1;
+
 -- name: ListUsageLogByLLM :many
 SELECT ul.*, u.email AS user_email, u.name AS user_name
 FROM gratia.usage_log ul
