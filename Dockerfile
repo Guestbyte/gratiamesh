@@ -2,24 +2,15 @@
 # =============================================================================
 # GratiaMesh v2 — Dockerfile
 # =============================================================================
-# Multi-stage: Node (Astro) → Go builder → distroless runtime
+# Multi-stage: Go builder → distroless runtime
 # =============================================================================
+# The Astro frontend is pre-built by `make frontend-embed` and committed at
+# gratia-backend/internal/static/web/dist (see internal/static/embed.go). We
+# intentionally skip the Node build stage here so the image only depends on
+# the Go toolchain and stays reproducible regardless of npm/Node drift.
 
 # -----------------------------------------------------------------------------
-# Stage 1: Build Astro frontend
-# -----------------------------------------------------------------------------
-FROM node:20-alpine AS frontend-builder
-
-WORKDIR /src/frontend
-
-COPY gratia-frontend/package.json ./
-RUN npm install
-
-COPY gratia-frontend/ ./
-RUN npm run build
-
-# -----------------------------------------------------------------------------
-# Stage 2: Build Go backend
+# Stage 1: Build Go backend
 # -----------------------------------------------------------------------------
 FROM golang:1.25-alpine AS go-builder
 
@@ -31,9 +22,6 @@ COPY gratia-backend/go.mod gratia-backend/go.sum ./
 RUN go mod download
 
 COPY gratia-backend/ ./
-
-# Copy built frontend into internal/static/web/dist for go:embed (see internal/static/embed.go)
-COPY --from=frontend-builder /src/frontend/dist/ ./internal/static/web/dist/
 
 RUN CGO_ENABLED=0 GOOS=linux go build \
     -ldflags='-w -s -extldflags "-static"' \
