@@ -86,7 +86,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Quickstart + endpoints | `README.md` |
 | Cómo añadir endpoint/worker/página | `docs/CONTRIBUTING.md` |
 | Decisiones y roadmap | `ARCHITECTURE.md` |
-| Estado actual de features | `STATUS.md` (usage tokens, git, orquestación — ver avance 2026-05-30) |
+| Estado actual de features | `STATUS.md` (multimodal, tool-calling fallback, agent empty-completion, usage en agent path, retriever logs — ver avance 2026-06-23) |
 | Despliegue producción | `docs/DEPLOY.md` |
 | Operación / DLQ / runbooks | `docs/OPERATIONS.md` |
 | OSS vs Enterprise | `docs/OPEN_SOURCE_STRATEGY.md` |
@@ -99,6 +99,8 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Modelos sqlc generados | `gratia-backend/internal/db/` (regenerar con `make sqlc-generate`; no editar a mano salvo emergencia) |
 | Usage log / tokens chat | `handlers/usage_log.go`, `llmgateway/usage_parse.go`, `queries/usage_log.sql` |
 | Usage por LLM / usuario | `GET /api/v1/llm/{id}/usage`, `GET /api/v1/users/{id}/usage` |
+| Chat multimodal/vision | `handlers/chat_agent_proxy.go` (`openAIContentToMultiParts`); `BifrostChatModel` propaga `UserInputMultiContent`; `llmgateway/chatmodel_codec.go:80` |
+| Tool-calling / finish_reason / streaming usage | `handlers/chat_agent_proxy.go` (`extractAgentCompletionToolCalls`, `buildAttemptCompletionToolCall`, `parseAgentCompletionUsage`, `writeAgentChatStream`) |
 | Reglas Go por área | `.cursor/rules/go-*.mdc` (root del repo) |
 | Reglas UI confirmación | `.cursor/rules/ui-confirm-modals.mdc` |
 | OpenAPI runtime | http://localhost:8080/openapi.json |
@@ -163,6 +165,14 @@ make trivy-security                 # ambos
 make go-version                     # versión actual
 make go-update                      # instala Go 1.25 (sudo /usr/local/go)
 make go-mod-tidy                    # go mod tidy
+```
+
+**CLI (gratiamesh-cli):**
+```bash
+make build-cli                      # Compila bin/gratiamesh-cli
+make install-cli                    # Instala en /usr/local/bin/gratiamesh
+make test-cli                       # Tests del CLI
+make clean-cli                      # Limpia binario CLI
 ```
 
 ---
@@ -282,7 +292,7 @@ Tablas completas en `README.md` §Endpoints. Resumen:
 - **Knowledge avanzado:** `POST /api/v1/knowledge/upload`, `POST /api/v1/knowledge/{id}/reindex`, `POST /api/v1/knowledge/{id}/search` (RAG híbrido)
 - **Datasource probe:** `POST /api/v1/datasources/{id}/probe`
 - **Admin DLQ:** `GET/POST/DELETE /api/v1/admin/dlq/...`
-- **Bifrost passthrough:** `GET /v1/models`, `GET /v1/providers`, `POST /v1/chat/completions` (OpenAI-compatible, streaming SSE soportado)
+- **Bifrost passthrough:** `GET /v1/models`, `GET /v1/providers`, `POST /v1/chat/completions` (OpenAI-compatible: multimodal `content` array con `image_url` base64/http/https, tool-calling con `attempt_completion` anti-loop fallback, streaming SSE con chunk final `usage`)
 
 ---
 
@@ -307,6 +317,36 @@ Ver `STATUS.md` y `ARCHITECTURE.md` para el desglose detallado. Implementado a f
 | RAG | Embeddings + HNSW + Hybrid retriever RRF | ⏳ parcial |
 | Async/Stream | SSE chat, background_jobs runner + DLQ, Rate limit, Compresión, OTel | ✅ excepto OTel completo y River stub |
 | Gobierno (fase 6) | Import/export, auditoría avanzada, API keys programáticas | ❌ pendiente |
+
+---
+
+## 12. CLI (gratiamesh-cli)
+
+CLI autónomo escrito en Go (Cobra + Viper) para gestionar GratiaMesh vía API REST. Módulo separado en `gratiamesh-cli/`.
+
+**Instalación:**
+```bash
+make build-cli      # Compila bin/gratiamesh-cli
+make install-cli    # Instala en /usr/local/bin/gratiamesh
+```
+
+**Comandos disponibles:**
+
+| Comando | Descripción |
+|---------|-------------|
+| `gratiamesh auth login --email X --password Y` | Login + guarda token en perfil |
+| `gratiamesh auth whoami` | Usuario actual (GET /api/v1/auth/me) |
+| `gratiamesh auth logout` | Borra credenciales del perfil local |
+| `gratiamesh auth regenerate-api-key` | Genera nueva API key (POST) |
+| `gratiamesh health` | Health + ready + resumen de jobs |
+| `gratiamesh get jobs` | Tabla de background_jobs con filtros |
+| `gratiamesh logs --type jobs` | Alias de get jobs con filtros |
+| `gratiamesh api METHOD PATH -d '{...}'` | Escape hatch raw API |
+| `gratiamesh version` | Versión del servidor |
+
+**Flags globales:** `--server`, `--profile`, `--api-key`, `--insecure`, `--output`
+
+**Perfiles:** Config YAML en `~/.config/gratiamesh/config.yaml` con múltiples perfiles (server, token, api_key).
 
 ---
 
