@@ -77,11 +77,12 @@ export const prerender = true;
             <th class="gm-table__th">Tokens</th>
             <th class="gm-table__th">Latency</th>
             <th class="gm-table__th">Status</th>
+            <th class="gm-table__th" style="width:3.5rem;text-align:right;">Details</th>
           </tr>
         </thead>
         <tbody id="activity-table-body">
           <tr>
-            <td colspan="7" class="gm-table__empty">
+            <td colspan="8" class="gm-table__empty">
               <LoadingSpinner label="Loading activity..." />
             </td>
           </tr>
@@ -90,155 +91,502 @@ export const prerender = true;
     </div>
   </div>
 
-  <script is:inline>
-    function fmtNum(n) {
-      if (n == null) return '-';
-      return Number(n).toLocaleString();
+  <dialog id="activity-detail-modal" class="gm-modal-dialog" data-close-overlay="true" style="--gm-modal-width: min(92vw, 44rem);">
+    <div class="activity-detail-frame">
+      <div class="activity-detail-header">
+        <div class="activity-detail-header-main">
+          <h3 class="activity-detail-title" id="activity-detail-title">Activity detail</h3>
+          <div class="activity-detail-sub" id="activity-detail-sub">Loading…</div>
+        </div>
+        <button type="button" class="activity-detail-close" aria-label="Close" data-modal-close>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="activity-detail-body">
+        <div id="activity-detail-loading" class="text-[var(--text-muted)] text-sm py-8 text-center">
+          Loading…
+        </div>
+
+        <div id="activity-detail-content" hidden>
+          <!-- Compact meta strip: timestamp, duration, tokens, user -->
+          <div class="activity-meta-strip" id="activity-meta-strip"></div>
+
+          <!-- Chat thread: user prompt + assistant response + tool calls -->
+          <div class="activity-thread">
+            <div class="activity-msg activity-msg--user">
+              <div class="activity-msg__avatar" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+              </div>
+              <div class="activity-msg__body">
+                <div class="activity-msg__label">
+                  <span id="activity-msg-user-name">User</span>
+                  <span class="activity-msg__time" id="activity-msg-user-time"></span>
+                </div>
+                <pre id="activity-detail-prompt" class="activity-msg__bubble activity-msg__bubble--user"></pre>
+              </div>
+            </div>
+
+            <div class="activity-msg activity-msg--assistant">
+              <div class="activity-msg__avatar" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"></path><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"></path><path d="M12 8h4"></path><path d="M8 8H4"></path><path d="M9 16v2"></path><path d="M15 16v2"></path><path d="M8 20h8"></path></svg>
+              </div>
+              <div class="activity-msg__body">
+                <div class="activity-msg__label">
+                  <span id="activity-msg-assistant-name">Assistant</span>
+                  <span class="activity-msg__time" id="activity-msg-assistant-time"></span>
+                </div>
+                <pre id="activity-detail-response" class="activity-msg__bubble activity-msg__bubble--assistant"></pre>
+              </div>
+            </div>
+
+            <div id="activity-detail-tools" class="activity-tools" hidden></div>
+          </div>
+
+          <!-- Collapsible details -->
+          <details class="activity-details-accordion" id="activity-details-accordion">
+            <summary class="activity-details-accordion__summary">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+              <span>Technical details</span>
+            </summary>
+            <div class="activity-details-accordion__body">
+              <dl id="activity-detail-meta" class="activity-kv"></dl>
+              <details class="activity-details-accordion__inner">
+                <summary class="activity-details-accordion__summary activity-details-accordion__summary--inner">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+                  <span>Raw metadata JSON</span>
+                </summary>
+                <pre id="activity-detail-raw" class="activity-detail-pre activity-detail-pre--raw"></pre>
+              </details>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <style is:global>
+    .activity-detail-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.75rem;
+      height: 1.75rem;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .activity-detail-btn:hover {
+      background: var(--bg);
+      color: var(--text);
+      border-color: color-mix(in srgb, var(--text-muted) 40%, var(--border));
+    }
+    .activity-detail-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .activity-detail-kv dt {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+    .activity-detail-kv dd {
+      margin: 0;
+      color: var(--text);
+      font-family: var(--font-mono, ui-monospace, monospace);
+      word-break: break-all;
+    }
+    .activity-detail-tool {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 0.5rem 0.75rem;
+      font-size: 0.75rem;
+    }
+    .activity-detail-tool__name {
+      font-weight: 600;
+      color: var(--text);
+      font-family: var(--font-mono, ui-monospace, monospace);
+    }
+    .activity-detail-tool__args {
+      margin-top: 0.25rem;
+      color: var(--text-muted);
+      font-family: var(--font-mono, ui-monospace, monospace);
+      white-space: pre-wrap;
+      word-break: break-word;
     }
 
-    function setText(id, v) {
-      const el = document.getElementById(id);
-      if (el) el.textContent = v ?? '-';
+    /* Modal frame for #activity-detail-modal.
+       Uses .gm-modal-dialog for centering (defined globally in modals.css);
+       these rules style the inner structure only. */
+    .activity-detail-frame {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      box-sizing: border-box;
+    }
+    .activity-detail-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      background: color-mix(in srgb, var(--bg) 35%, var(--surface));
+    }
+    .activity-detail-header-main {
+      display: flex;
+      flex-direction: column;
+      gap: 0.125rem;
+      min-width: 0;
+    }
+    .activity-detail-title {
+      margin: 0;
+      font-size: 0.875rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      line-height: 1.2;
+    }
+    .activity-detail-sub {
+      font-size: 0.6875rem;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+    .activity-detail-close {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.5rem;
+      height: 1.5rem;
+      padding: 0;
+      border: none;
+      border-radius: var(--radius-sm, 0.25rem);
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+      flex-shrink: 0;
+    }
+    .activity-detail-close:hover {
+      background: var(--bg);
+      color: var(--text);
+    }
+    .activity-detail-body {
+      padding: 0.75rem 1rem 1rem;
+      overflow-y: auto;
+      flex: 1 1 auto;
+      min-height: 0;
     }
 
-    function updateFailedJobsBanner(value) {
-      const banner = document.getElementById('kpi-failed-jobs-banner');
-      if (!banner) return;
-      const n = Number(value || 0);
-      banner.hidden = n <= 0;
+    /* Compact meta strip: 4 columns on wide, 2 on narrow */
+    .activity-meta-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+      gap: 0.5rem;
+      padding: 0.5rem 0.625rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      margin-bottom: 0.75rem;
+    }
+    .activity-meta-strip__item {
+      display: flex;
+      flex-direction: column;
+      gap: 0.125rem;
+      min-width: 0;
+    }
+    .activity-meta-strip__label {
+      font-size: 0.625rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      line-height: 1.2;
+    }
+    .activity-meta-strip__value {
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--text);
+      line-height: 1.25;
+      word-break: break-word;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .activity-meta-strip__value--mono {
+      font-family: var(--font-mono, ui-monospace, monospace);
+      font-size: 0.75rem;
+    }
+    .activity-meta-strip__avatar {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.25rem;
+      height: 1.25rem;
+      border-radius: 50%;
+      background: color-mix(in srgb, var(--primary) 15%, transparent);
+      color: var(--primary);
+      font-size: 0.625rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .activity-meta-strip__user {
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      min-width: 0;
+    }
+    .activity-meta-strip__user-name {
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
-    async function loadStats() {
-      try {
-        const res = await fetch('/api/v1/dashboard/stats', { credentials: 'include' });
-        if (!res.ok) return;
-        const s = await res.json();
-        setText('kpi-users', fmtNum(s.users));
-        setText('kpi-agents', fmtNum(s.agents));
-        setText('kpi-llms', fmtNum(s.llms));
-        setText('kpi-knowledge', fmtNum(s.knowledge));
-        setText('kpi-datasources', fmtNum(s.datasources));
-        setText('kpi-sessions', fmtNum(s.sessions));
-        setText('kpi-messages', fmtNum(s.messages));
-        setText('kpi-failed-jobs', fmtNum(s.failed_jobs));
-        setText('kpi-chat-requests', fmtNum(s.chat_requests_24h));
-        setText('kpi-chat-tokens', fmtNum(s.chat_tokens_24h));
-        updateFailedJobsBanner(s.failed_jobs);
-      } catch (_e) {
-        /* ignore */
-      }
+    /* Chat thread */
+    .activity-thread {
+      display: flex;
+      flex-direction: column;
+      gap: 0.625rem;
+      margin-bottom: 0.625rem;
+    }
+    .activity-msg {
+      display: flex;
+      gap: 0.5rem;
+      align-items: flex-start;
+      min-width: 0;
+    }
+    .activity-msg__avatar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.625rem;
+      height: 1.625rem;
+      border-radius: 50%;
+      flex-shrink: 0;
+      margin-top: 0.125rem;
+    }
+    .activity-msg--user .activity-msg__avatar {
+      background: color-mix(in srgb, var(--primary) 18%, transparent);
+      color: var(--primary);
+    }
+    .activity-msg--assistant .activity-msg__avatar {
+      background: color-mix(in srgb, var(--accent, #6366f1) 18%, transparent);
+      color: var(--accent, #6366f1);
+    }
+    .activity-msg__body {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .activity-msg__label {
+      display: flex;
+      align-items: baseline;
+      gap: 0.5rem;
+      margin-bottom: 0.25rem;
+      min-width: 0;
+    }
+    .activity-msg__label > span:first-child {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .activity-msg__time {
+      font-size: 0.6875rem;
+      color: var(--text-muted);
+    }
+    .activity-msg__bubble {
+      margin: 0;
+      padding: 0.5rem 0.75rem;
+      border-radius: var(--radius-md);
+      font-size: 0.8125rem;
+      line-height: 1.45;
+      font-family: inherit;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 14rem;
+      overflow-y: auto;
+    }
+    .activity-msg__bubble--user {
+      background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+      border: 1px solid color-mix(in srgb, var(--primary) 20%, var(--border));
+      color: var(--text);
+    }
+    .activity-msg__bubble--assistant {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .activity-msg__bubble--empty {
+      font-style: italic;
+      color: var(--text-muted);
     }
 
-    function escapeHtml(s) {
-      return String(s)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+    /* Tool calls chips */
+    .activity-tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.375rem;
+      padding-left: 2.125rem;
+    }
+    .activity-tools__label {
+      width: 100%;
+      font-size: 0.6875rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 0.125rem;
+    }
+    .activity-tools__chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.25rem 0.5rem;
+      background: color-mix(in srgb, var(--accent, #6366f1) 10%, var(--surface));
+      border: 1px solid color-mix(in srgb, var(--accent, #6366f1) 25%, var(--border));
+      border-radius: 999px;
+      font-size: 0.6875rem;
+      font-weight: 500;
+      color: var(--text);
+      max-width: 100%;
+    }
+    .activity-tools__chip-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .activity-tools__chip-id {
+      font-family: var(--font-mono, ui-monospace, monospace);
+      font-size: 0.625rem;
+      color: var(--text-muted);
     }
 
-    let activityCache = [];
-
-    async function loadActivity() {
-      const tbody = document.getElementById('activity-table-body');
-      if (!tbody) return;
-      try {
-        const res = await fetch('/api/v1/dashboard/activity', { credentials: 'include' });
-        if (!res.ok) {
-          tbody.innerHTML = '<tr><td colspan="7" class="gm-table__empty text-gm-steel">No activity</td></tr>';
-          return;
-        }
-        const data = await res.json();
-        activityCache = data.items || [];
-        renderActivity();
-      } catch (_e) {
-        tbody.innerHTML =
-          '<tr><td colspan="7" class="gm-table__empty text-gm-steel">Failed to load</td></tr>';
-      }
+    /* Collapsible technical-details accordion */
+    .activity-details-accordion {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg);
+    }
+    .activity-details-accordion > summary {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 0.75rem;
+      cursor: pointer;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text);
+      list-style: none;
+      user-select: none;
+    }
+    .activity-details-accordion > summary::-webkit-details-marker {
+      display: none;
+    }
+    .activity-details-accordion > summary::before {
+      content: '▸';
+      font-size: 0.625rem;
+      color: var(--text-muted);
+      transition: transform 0.15s;
+      display: inline-block;
+    }
+    .activity-details-accordion[open] > summary::before {
+      transform: rotate(90deg);
+    }
+    .activity-details-accordion > summary > svg {
+      color: var(--text-muted);
+    }
+    .activity-details-accordion__body {
+      padding: 0.625rem 0.75rem 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.625rem;
+      border-top: 1px solid var(--border);
+    }
+    .activity-details-accordion__inner {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm, 0.25rem);
+      background: var(--surface);
+    }
+    .activity-details-accordion__inner > summary {
+      padding: 0.375rem 0.625rem;
+      font-size: 0.6875rem;
+      font-weight: 500;
+    }
+    .activity-details-accordion__summary--inner {
+      padding: 0.375rem 0.625rem;
+      font-size: 0.6875rem;
     }
 
-    function fillActivityFilters() {
-      const users = [...new Set(activityCache.map((j) => j.user).filter(Boolean))].sort();
-      const models = [...new Set(activityCache.map((j) => j.model).filter(Boolean))].sort();
-      const userSel = document.getElementById('activity-user');
-      const modelSel = document.getElementById('activity-model');
-      const curUser = userSel?.value || '';
-      const curModel = modelSel?.value || '';
-      if (userSel) {
-        userSel.innerHTML = '<option value="">All users</option>' +
-          users.map((u) => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('');
-        userSel.value = curUser;
-      }
-      if (modelSel) {
-        modelSel.innerHTML = '<option value="">All models</option>' +
-          models.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
-        modelSel.value = curModel;
-      }
+    /* Compact key/value list inside the accordion */
+    .activity-kv {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: 0.25rem 0.75rem;
+      margin: 0;
+      font-size: 0.75rem;
+    }
+    .activity-kv dt {
+      color: var(--text-muted);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .activity-kv dd {
+      margin: 0;
+      color: var(--text);
+      font-family: var(--font-mono, ui-monospace, monospace);
+      word-break: break-word;
+      min-width: 0;
     }
 
-    function renderActivity() {
-      const tbody = document.getElementById('activity-table-body');
-      if (!tbody) return;
-      const status = document.getElementById('activity-status')?.value || '';
-      const user = document.getElementById('activity-user')?.value || '';
-      const model = document.getElementById('activity-model')?.value || '';
-      const limit = parseInt(document.getElementById('activity-limit')?.value || '10', 10);
-
-      let items = activityCache;
-      if (status) items = items.filter((j) => j.status === status);
-      if (user) items = items.filter((j) => j.user === user);
-      if (model) items = items.filter((j) => j.model === model);
-      items = items.slice(0, limit);
-
-      fillActivityFilters();
-
-      if (!items.length) {
-        tbody.innerHTML =
-          '<tr><td colspan="7" class="gm-table__empty text-gm-steel">No activity matches filters</td></tr>';
-        return;
-      }
-      tbody.innerHTML = items
-        .map((j) => {
-          const tin = j.tokens_in ?? j.tokensIn ?? 0;
-          const tout = j.tokens_out ?? j.tokensOut ?? 0;
-          const total = j.tokens_total ?? tin + tout;
-          const tokCell =
-            total > 0
-              ? `<span class="font-medium tabular-nums">${Number(total).toLocaleString()}</span> <span class="text-[var(--text-muted)]">(${tin}+${tout})</span>`
-              : '<span class="text-[var(--text-muted)]">—</span>';
-          const lat = j.latency_ms != null ? j.latency_ms + ' ms' : '—';
-          const badge = j.status === 'ok' ? 'badge-success' : 'badge-error';
-          const ts = j.timestamp ? new Date(j.timestamp).toLocaleString() : '-';
-          const action = j.action || j.source || 'chat';
-          return (
-            `<tr class="gm-table__tr"><td class="gm-table__td text-xs whitespace-nowrap">${escapeHtml(ts)}</td>` +
-            `<td class="gm-table__td text-xs">${escapeHtml(action)}</td>` +
-            `<td class="gm-table__td text-xs">${escapeHtml(j.user || '-')}</td>` +
-            `<td class="gm-table__td text-xs font-mono">${escapeHtml(j.model || '-')}</td>` +
-            `<td class="gm-table__td text-xs tabular-nums">${tokCell}</td>` +
-            `<td class="gm-table__td text-xs">${lat}</td>` +
-            `<td class="gm-table__td"><span class="badge ${badge}">${escapeHtml(j.status)}</span></td></tr>`
-          );
-        })
-        .join('');
+    /* Pre used for raw JSON (collapsed by default via inner <details>) */
+    .activity-detail-pre {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm, 0.25rem);
+      padding: 0.5rem 0.625rem;
+      font-size: 0.6875rem;
+      font-family: var(--font-mono, ui-monospace, monospace);
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 14rem;
+      overflow-y: auto;
+      margin: 0.5rem 0 0;
+      color: var(--text);
+    }
+    .activity-detail-pre--raw {
+      max-height: 16rem;
     }
 
-    ['activity-status', 'activity-user', 'activity-model', 'activity-limit'].forEach((id) => {
-      document.getElementById(id)?.addEventListener('change', renderActivity);
-    });
-
-    function startDashboardPolling() {
-      loadStats();
-      loadActivity();
-      setInterval(() => {
-        loadStats();
-        loadActivity();
-      }, 15000);
+    /* Status badge used in title sub */
+    .activity-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.125rem 0.375rem;
+      font-size: 0.625rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      border-radius: 999px;
     }
-
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', startDashboardPolling);
-    } else {
-      startDashboardPolling();
+    .activity-status-badge--ok {
+      background: color-mix(in srgb, #10b981 18%, transparent);
+      color: #059669;
     }
-  </script>
+    .activity-status-badge--err {
+      background: color-mix(in srgb, #ef4444 18%, transparent);
+      color: #dc2626;
+    }
+  </style>
+
+    <script src="/lib/common.js" is:inline></script>
+<script src="/lib/index/page.js" is:inline></script>
 </BaseLayout>
