@@ -96,6 +96,8 @@ La especificación se genera en tiempo de ejecución a partir del router Chi, si
 | `make test-all` | lint + Go tests + E2E |
 | `make verify-release` | test-all + build + docker-build + docker-smoke |
 | `make compose-config` | Valida `docker-compose.yml` |
+| `make build-cli` | Compila CLI `gratiamesh` |
+| `make install-cli` | Instala CLI en `/usr/local/bin/gratiamesh` |
 
 ### Desarrollo UI (Tailwind v4 + Astro)
 

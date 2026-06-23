@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+
+	"gratia/internal/logging"
 )
 
 const contentTypeJSON = "application/json; charset=utf-8"
@@ -44,7 +46,7 @@ func WriteError(w http.ResponseWriter, status int, msg string) {
 // 500 response to the client. Use this whenever the underlying error should
 // NOT leak (DB errors, file paths, panics caught, etc).
 func WriteInternalError(w http.ResponseWriter, ctx string, err error) {
-	log.Printf("[%s] %v", ctx, err)
+	logging.Errorf("[%s] %v", ctx, err)
 	WriteError(w, http.StatusInternalServerError, "internal error")
 }
 

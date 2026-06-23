@@ -438,3 +438,29 @@ run-binary: build
 
 docs:
 	@less $(ROOT)/README.md
+
+# =============================================================================
+# CLI (gratiamesh-cli)
+# =============================================================================
+
+CLI_DIR := $(ROOT)/gratiamesh-cli
+CLI_BIN := $(BIN)/gratiamesh-cli
+
+build-cli:
+	@echo "[build-cli] Building gratiamesh CLI..."
+	cd $(CLI_DIR) \u0026\u0026 $(GO) build -o $(CLI_BIN) .
+	@echo "[build-cli] CLI ready: $(CLI_BIN)"
+
+install-cli: build-cli
+	@echo "[install-cli] Installing to /usr/local/bin/gratiamesh..."
+	install $(CLI_BIN) /usr/local/bin/gratiamesh
+	@echo "[install-cli] Installed. Run 'gratiamesh --help'"
+
+test-cli:
+	@echo "[test-cli] Running CLI tests..."
+	cd $(CLI_DIR) \u0026\u0026 $(GO) test -count=1 ./...
+	@echo "[test-cli] CLI tests OK"
+
+clean-cli:
+	rm -f $(CLI_BIN)
+	@echo "[clean-cli] CLI binary removed"
