@@ -24,6 +24,56 @@ func (q *Queries) CountUsageLogChatSince(ctx context.Context, createdAt pgtype.T
 	return column_1, err
 }
 
+const getUsageLogByID = `-- name: GetUsageLogByID :one
+SELECT ul.id, ul.user_id, ul.provider_id, ul.model, ul.operation, ul.tokens_in, ul.tokens_out, ul.latency_ms, ul.cost_estimate, ul.metadata, ul.created_at, ul.llm_id, ul.status_code, ul.source, u.email AS user_email, u.name AS user_name
+FROM gratia.usage_log ul
+JOIN gratia.users u ON u.id = ul.user_id
+WHERE ul.id = $1
+`
+
+type GetUsageLogByIDRow struct {
+	ID           uuid.UUID          `db:"id" json:"id"`
+	UserID       uuid.UUID          `db:"user_id" json:"userId"`
+	ProviderID   uuid.NullUUID      `db:"provider_id" json:"providerId"`
+	Model        string             `db:"model" json:"model"`
+	Operation    string             `db:"operation" json:"operation"`
+	TokensIn     int32              `db:"tokens_in" json:"tokensIn"`
+	TokensOut    int32              `db:"tokens_out" json:"tokensOut"`
+	LatencyMs    pgtype.Int4        `db:"latency_ms" json:"latencyMs"`
+	CostEstimate pgtype.Numeric     `db:"cost_estimate" json:"costEstimate"`
+	Metadata     []byte             `db:"metadata" json:"metadata"`
+	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	LLMID        uuid.NullUUID      `db:"llm_id" json:"llmId"`
+	StatusCode   pgtype.Int4        `db:"status_code" json:"statusCode"`
+	Source       string             `db:"source" json:"source"`
+	UserEmail    string             `db:"user_email" json:"userEmail"`
+	UserName     string             `db:"user_name" json:"userName"`
+}
+
+func (q *Queries) GetUsageLogByID(ctx context.Context, id uuid.UUID) (GetUsageLogByIDRow, error) {
+	row := q.db.QueryRow(ctx, getUsageLogByID, id)
+	var i GetUsageLogByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.ProviderID,
+		&i.Model,
+		&i.Operation,
+		&i.TokensIn,
+		&i.TokensOut,
+		&i.LatencyMs,
+		&i.CostEstimate,
+		&i.Metadata,
+		&i.CreatedAt,
+		&i.LLMID,
+		&i.StatusCode,
+		&i.Source,
+		&i.UserEmail,
+		&i.UserName,
+	)
+	return i, err
+}
+
 const insertUsageLog = `-- name: InsertUsageLog :one
 INSERT INTO gratia.usage_log (
     user_id, llm_id, provider_id, model, operation, tokens_in, tokens_out,

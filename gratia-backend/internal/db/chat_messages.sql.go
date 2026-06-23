@@ -34,8 +34,17 @@ func (q *Queries) CountChatMessagesBySession(ctx context.Context, sessionID uuid
 	return count, err
 }
 
+const deleteChatMessagesBySession = `-- name: DeleteChatMessagesBySession :exec
+DELETE FROM gratia.chat_sessions WHERE id = $1
+`
+
+func (q *Queries) DeleteChatMessagesBySession(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteChatMessagesBySession, id)
+	return err
+}
+
 const getChatMessageByID = `-- name: GetChatMessageByID :one
-SELECT id, session_id, ord, role, content, tool_calls, tool_call_id, tokens_in, tokens_out, metadata, created_at FROM gratia.chat_messages WHERE id = $1
+SELECT id, session_id, ord, role, content, tool_calls, tool_call_id, tokens_in, tokens_out, metadata, created_at, reasoning_content, input_tokens, output_tokens, total_tokens, knowledge_refs, model_used, agent_used FROM gratia.chat_messages WHERE id = $1
 `
 
 func (q *Queries) GetChatMessageByID(ctx context.Context, id uuid.UUID) (GratiaChatMessage, error) {
@@ -53,8 +62,67 @@ func (q *Queries) GetChatMessageByID(ctx context.Context, id uuid.UUID) (GratiaC
 		&i.TokensOut,
 		&i.Metadata,
 		&i.CreatedAt,
+		&i.ReasoningContent,
+		&i.InputTokens,
+		&i.OutputTokens,
+		&i.TotalTokens,
+		&i.KnowledgeRefs,
+		&i.ModelUsed,
+		&i.AgentUsed,
 	)
 	return i, err
+}
+
+const getChatMessagesBySession = `-- name: GetChatMessagesBySession :many
+SELECT id, session_id, ord, role, content, tool_calls, tool_call_id, tokens_in, tokens_out, metadata, created_at, reasoning_content, input_tokens, output_tokens, total_tokens, knowledge_refs, model_used, agent_used FROM gratia.chat_messages
+WHERE session_id = $1
+ORDER BY ord ASC
+LIMIT $2 OFFSET $3
+`
+
+type GetChatMessagesBySessionParams struct {
+	SessionID uuid.UUID `db:"session_id" json:"sessionId"`
+	Limit     int32     `db:"limit" json:"limit"`
+	Offset    int32     `db:"offset" json:"offset"`
+}
+
+func (q *Queries) GetChatMessagesBySession(ctx context.Context, arg GetChatMessagesBySessionParams) ([]GratiaChatMessage, error) {
+	rows, err := q.db.Query(ctx, getChatMessagesBySession, arg.SessionID, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaChatMessage{}
+	for rows.Next() {
+		var i GratiaChatMessage
+		if err := rows.Scan(
+			&i.ID,
+			&i.SessionID,
+			&i.Ord,
+			&i.Role,
+			&i.Content,
+			&i.ToolCalls,
+			&i.ToolCallID,
+			&i.TokensIn,
+			&i.TokensOut,
+			&i.Metadata,
+			&i.CreatedAt,
+			&i.ReasoningContent,
+			&i.InputTokens,
+			&i.OutputTokens,
+			&i.TotalTokens,
+			&i.KnowledgeRefs,
+			&i.ModelUsed,
+			&i.AgentUsed,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getLastOrdForSession = `-- name: GetLastOrdForSession :one
@@ -71,7 +139,7 @@ func (q *Queries) GetLastOrdForSession(ctx context.Context, sessionID uuid.UUID)
 const insertChatMessage = `-- name: InsertChatMessage :one
 INSERT INTO gratia.chat_messages (session_id, ord, role, content, tool_calls, tool_call_id, tokens_in, tokens_out)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-RETURNING id, session_id, ord, role, content, tool_calls, tool_call_id, tokens_in, tokens_out, metadata, created_at
+RETURNING id, session_id, ord, role, content, tool_calls, tool_call_id, tokens_in, tokens_out, metadata, created_at, reasoning_content, input_tokens, output_tokens, total_tokens, knowledge_refs, model_used, agent_used
 `
 
 type InsertChatMessageParams struct {
@@ -109,12 +177,86 @@ func (q *Queries) InsertChatMessage(ctx context.Context, arg InsertChatMessagePa
 		&i.TokensOut,
 		&i.Metadata,
 		&i.CreatedAt,
+		&i.ReasoningContent,
+		&i.InputTokens,
+		&i.OutputTokens,
+		&i.TotalTokens,
+		&i.KnowledgeRefs,
+		&i.ModelUsed,
+		&i.AgentUsed,
+	)
+	return i, err
+}
+
+const insertChatMessageWithMetadata = `-- name: InsertChatMessageWithMetadata :one
+INSERT INTO gratia.chat_messages (session_id, ord, role, content, tool_calls, tool_call_id, tokens_in, tokens_out,
+    reasoning_content, input_tokens, output_tokens, total_tokens, knowledge_refs, model_used, agent_used)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+RETURNING id, session_id, ord, role, content, tool_calls, tool_call_id, tokens_in, tokens_out, metadata, created_at, reasoning_content, input_tokens, output_tokens, total_tokens, knowledge_refs, model_used, agent_used
+`
+
+type InsertChatMessageWithMetadataParams struct {
+	SessionID        uuid.UUID   `db:"session_id" json:"sessionId"`
+	Ord              int32       `db:"ord" json:"ord"`
+	Role             string      `db:"role" json:"role"`
+	Content          string      `db:"content" json:"content"`
+	ToolCalls        []byte      `db:"tool_calls" json:"toolCalls"`
+	ToolCallID       pgtype.Text `db:"tool_call_id" json:"toolCallId"`
+	TokensIn         pgtype.Int4 `db:"tokens_in" json:"tokensIn"`
+	TokensOut        pgtype.Int4 `db:"tokens_out" json:"tokensOut"`
+	ReasoningContent pgtype.Text `db:"reasoning_content" json:"reasoningContent"`
+	InputTokens      pgtype.Int4 `db:"input_tokens" json:"inputTokens"`
+	OutputTokens     pgtype.Int4 `db:"output_tokens" json:"outputTokens"`
+	TotalTokens      pgtype.Int4 `db:"total_tokens" json:"totalTokens"`
+	KnowledgeRefs    []byte      `db:"knowledge_refs" json:"knowledgeRefs"`
+	ModelUsed        pgtype.Text `db:"model_used" json:"modelUsed"`
+	AgentUsed        pgtype.Text `db:"agent_used" json:"agentUsed"`
+}
+
+func (q *Queries) InsertChatMessageWithMetadata(ctx context.Context, arg InsertChatMessageWithMetadataParams) (GratiaChatMessage, error) {
+	row := q.db.QueryRow(ctx, insertChatMessageWithMetadata,
+		arg.SessionID,
+		arg.Ord,
+		arg.Role,
+		arg.Content,
+		arg.ToolCalls,
+		arg.ToolCallID,
+		arg.TokensIn,
+		arg.TokensOut,
+		arg.ReasoningContent,
+		arg.InputTokens,
+		arg.OutputTokens,
+		arg.TotalTokens,
+		arg.KnowledgeRefs,
+		arg.ModelUsed,
+		arg.AgentUsed,
+	)
+	var i GratiaChatMessage
+	err := row.Scan(
+		&i.ID,
+		&i.SessionID,
+		&i.Ord,
+		&i.Role,
+		&i.Content,
+		&i.ToolCalls,
+		&i.ToolCallID,
+		&i.TokensIn,
+		&i.TokensOut,
+		&i.Metadata,
+		&i.CreatedAt,
+		&i.ReasoningContent,
+		&i.InputTokens,
+		&i.OutputTokens,
+		&i.TotalTokens,
+		&i.KnowledgeRefs,
+		&i.ModelUsed,
+		&i.AgentUsed,
 	)
 	return i, err
 }
 
 const listChatMessages = `-- name: ListChatMessages :many
-SELECT id, session_id, ord, role, content, tool_calls, tool_call_id, tokens_in, tokens_out, metadata, created_at FROM gratia.chat_messages
+SELECT id, session_id, ord, role, content, tool_calls, tool_call_id, tokens_in, tokens_out, metadata, created_at, reasoning_content, input_tokens, output_tokens, total_tokens, knowledge_refs, model_used, agent_used FROM gratia.chat_messages
 WHERE session_id = $1
 ORDER BY ord ASC
 LIMIT $2 OFFSET $3
@@ -147,6 +289,13 @@ func (q *Queries) ListChatMessages(ctx context.Context, arg ListChatMessagesPara
 			&i.TokensOut,
 			&i.Metadata,
 			&i.CreatedAt,
+			&i.ReasoningContent,
+			&i.InputTokens,
+			&i.OutputTokens,
+			&i.TotalTokens,
+			&i.KnowledgeRefs,
+			&i.ModelUsed,
+			&i.AgentUsed,
 		); err != nil {
 			return nil, err
 		}

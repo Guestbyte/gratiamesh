@@ -96,6 +96,7 @@ type Querier interface {
 	DeleteAgentRun(ctx context.Context, id uuid.UUID) error
 	DeleteBackgroundJobAdmin(ctx context.Context, id int64) (int64, error)
 	DeleteBackgroundJobsAdminByFilter(ctx context.Context, arg DeleteBackgroundJobsAdminByFilterParams) (int64, error)
+	DeleteChatMessagesBySession(ctx context.Context, id uuid.UUID) error
 	DeleteChatSession(ctx context.Context, id uuid.UUID) error
 	DeleteChunksByKnowledgeID(ctx context.Context, knowledgeID uuid.UUID) error
 	DeleteDataRetriever(ctx context.Context, id uuid.UUID) error
@@ -130,6 +131,7 @@ type Querier interface {
 	GetChatAttachmentByID(ctx context.Context, id uuid.UUID) (GratiaChatAttachment, error)
 	GetChatAttachmentForSession(ctx context.Context, arg GetChatAttachmentForSessionParams) (GratiaChatAttachment, error)
 	GetChatMessageByID(ctx context.Context, id uuid.UUID) (GratiaChatMessage, error)
+	GetChatMessagesBySession(ctx context.Context, arg GetChatMessagesBySessionParams) ([]GratiaChatMessage, error)
 	GetChatSessionByID(ctx context.Context, id uuid.UUID) (GratiaChatSession, error)
 	GetChunkByID(ctx context.Context, id uuid.UUID) (GratiaKnowledgeChunk, error)
 	GetDataRetrieverByID(ctx context.Context, id uuid.UUID) (GratiaDataRetriever, error)
@@ -152,9 +154,11 @@ type Querier interface {
 	GetLastOrdForSession(ctx context.Context, sessionID uuid.UUID) (interface{}, error)
 	GetMCPServerByID(ctx context.Context, id uuid.UUID) (GratiaMCPServer, error)
 	GetToolByID(ctx context.Context, id uuid.UUID) (GratiaTool, error)
+	GetUsageLogByID(ctx context.Context, id uuid.UUID) (GetUsageLogByIDRow, error)
 	GetUserByEmail(ctx context.Context, email string) (GratiaUser, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (GratiaUser, error)
 	InsertChatMessage(ctx context.Context, arg InsertChatMessageParams) (GratiaChatMessage, error)
+	InsertChatMessageWithMetadata(ctx context.Context, arg InsertChatMessageWithMetadataParams) (GratiaChatMessage, error)
 	InsertFailedJob(ctx context.Context, arg InsertFailedJobParams) (GratiaFailedJob, error)
 	InsertGraphEdge(ctx context.Context, arg InsertGraphEdgeParams) (GratiaKnowledgeGraphEdge, error)
 	InsertGraphMutation(ctx context.Context, arg InsertGraphMutationParams) (GratiaKnowledgeGraphMutation, error)
