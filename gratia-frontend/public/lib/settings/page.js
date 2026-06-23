@@ -1,0 +1,280 @@
+      function readInt(id, fallback, min, max) {
+        const el = document.getElementById(id);
+        let n = el ? parseInt(el.value, 10) : fallback;
+        if (!Number.isFinite(n)) n = fallback;
+        return Math.max(min, Math.min(n, max));
+      }
+
+      function showError(msg) {
+        const el = document.getElementById('settings-error');
+        if (!el) return;
+        if (!msg) {
+          el.classList.add('hidden');
+          el.textContent = '';
+          return;
+        }
+        el.textContent = msg;
+        el.classList.remove('hidden');
+      }
+
+      function setAvatarStatus(msg, isError) {
+        const st = document.getElementById('app-brand-avatar-status');
+        if (!st) return;
+        if (!msg) {
+          st.classList.add('hidden');
+          st.textContent = '';
+          return;
+        }
+        st.textContent = msg;
+        st.classList.remove('hidden');
+        st.style.color = isError ? 'var(--danger)' : 'var(--text-muted)';
+      }
+
+      function setSaveStatus(msg, isError) {
+        const st = document.getElementById('app-settings-save-status');
+        if (!st) return;
+        if (!msg) {
+          st.classList.add('hidden');
+          st.textContent = '';
+          st.style.color = '';
+          return;
+        }
+        st.textContent = msg;
+        st.classList.remove('hidden');
+        st.style.color = isError ? 'var(--danger)' : 'var(--success)';
+      }
+
+      function fillForm(d) {
+        const dn = document.getElementById('app-display-name');
+        if (dn) dn.value = d.app_display_name || 'GratiaMesh';
+        const logl = document.getElementById('app-log-level');
+        if (logl) logl.value = String(d.application_log_level || 'INFO').toUpperCase() === 'DEBUG' ? 'DEBUG' : 'INFO';
+        const mcu = document.getElementById('app-max-concurrent-upstream');
+        if (mcu) mcu.value = String(d.max_concurrent_upstream != null ? d.max_concurrent_upstream : 200);
+        const cs = document.getElementById('app-chunk-size');
+        if (cs) cs.value = String(d.default_chunk_size != null ? d.default_chunk_size : 800);
+        const co = document.getElementById('app-chunk-overlap');
+        if (co) co.value = String(d.default_chunk_overlap != null ? d.default_chunk_overlap : 100);
+        const rle = document.getElementById('app-rate-limit-enabled');
+        if (rle) rle.checked = !!d.rate_limit_enabled;
+        const rlp = document.getElementById('app-rate-limit-per-minute');
+        if (rlp) rlp.value = String(d.rate_limit_per_minute != null ? d.rate_limit_per_minute : 250);
+        const dsh = document.getElementById('app-dashboard-stats-hours');
+        if (dsh) dsh.value = String(d.dashboard_stats_hours != null ? d.dashboard_stats_hours : 24);
+        const s3o = document.getElementById('app-knowledge-s3-max-objects');
+        if (s3o) s3o.value = String(d.knowledge_s3_max_objects != null ? d.knowledge_s3_max_objects : 10000);
+        const s3e = document.getElementById('app-knowledge-s3-max-enqueue');
+        if (s3e) s3e.value = String(d.knowledge_s3_max_enqueue != null ? d.knowledge_s3_max_enqueue : 5000);
+        const s3b = document.getElementById('app-knowledge-s3-enqueue-batch');
+        if (s3b) s3b.value = String(d.knowledge_s3_enqueue_batch != null ? d.knowledge_s3_enqueue_batch : 100);
+        const s3p = document.getElementById('app-knowledge-ingest-max-pending');
+        if (s3p) s3p.value = String(d.knowledge_ingest_max_pending != null ? d.knowledge_ingest_max_pending : 2000);
+        const prev = document.getElementById('app-brand-avatar-preview');
+        if (prev) {
+          if (d.avatar_url) {
+            prev.src = d.avatar_url + '?t=' + Date.now();
+            prev.hidden = false;
+          } else {
+            prev.removeAttribute('src');
+            prev.hidden = true;
+          }
+        }
+      }
+
+      async function loadSettings() {
+        showError('');
+        try {
+          const res = await fetch('/api/v1/app-settings', { credentials: 'include' });
+          if (res.status === 403) throw new Error('Admin access required');
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const d = await res.json();
+          fillForm(d);
+        } catch (e) {
+          showError(e.message || String(e));
+        }
+      }
+
+      async function saveSettings() {
+        showError('');
+        setSaveStatus('');
+        const btn = document.getElementById('app-settings-save');
+        const prev = btn ? btn.textContent : '';
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = 'Saving…';
+        }
+        const dn = document.getElementById('app-display-name');
+        const name = dn ? String(dn.value || '').trim() || 'GratiaMesh' : 'GratiaMesh';
+        const logSel = document.getElementById('app-log-level');
+        const logLevel = logSel && logSel.value === 'DEBUG' ? 'DEBUG' : 'INFO';
+        const mcu = document.getElementById('app-max-concurrent-upstream');
+        let maxUpstream = mcu ? parseInt(mcu.value, 10) : 200;
+        if (!Number.isFinite(maxUpstream)) maxUpstream = 200;
+        maxUpstream = Math.max(1, Math.min(maxUpstream, 10000));
+        const cs = document.getElementById('app-chunk-size');
+        let chunkSize = cs ? parseInt(cs.value, 10) : 800;
+        if (!Number.isFinite(chunkSize)) chunkSize = 800;
+        chunkSize = Math.max(64, Math.min(chunkSize, 32000));
+        const co = document.getElementById('app-chunk-overlap');
+        let chunkOverlap = co ? parseInt(co.value, 10) : 100;
+        if (!Number.isFinite(chunkOverlap)) chunkOverlap = 100;
+        chunkOverlap = Math.max(0, Math.min(chunkOverlap, 8000));
+        const rle = document.getElementById('app-rate-limit-enabled');
+        const rlp = document.getElementById('app-rate-limit-per-minute');
+        let ratePerMin = rlp ? parseInt(rlp.value, 10) : 250;
+        if (!Number.isFinite(ratePerMin)) ratePerMin = 250;
+        ratePerMin = Math.max(1, Math.min(ratePerMin, 100000));
+        const dsh = document.getElementById('app-dashboard-stats-hours');
+        let dashHours = dsh ? parseInt(dsh.value, 10) : 24;
+        if (!Number.isFinite(dashHours)) dashHours = 24;
+        dashHours = Math.max(1, Math.min(dashHours, 720));
+
+        try {
+          const res = await fetch('/api/v1/app-settings', {
+            method: 'PATCH',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              app_display_name: name.slice(0, 128),
+              application_log_level: logLevel,
+              max_concurrent_upstream: maxUpstream,
+              default_chunk_size: chunkSize,
+              default_chunk_overlap: chunkOverlap,
+              rate_limit_enabled: !!rle?.checked,
+              rate_limit_per_minute: ratePerMin,
+              dashboard_stats_hours: dashHours,
+              knowledge_s3_max_objects: readInt('app-knowledge-s3-max-objects', 10000, 1, 1000000),
+              knowledge_s3_max_enqueue: readInt('app-knowledge-s3-max-enqueue', 5000, 1, 1000000),
+              knowledge_s3_enqueue_batch: readInt('app-knowledge-s3-enqueue-batch', 100, 1, 10000),
+              knowledge_ingest_max_pending: readInt('app-knowledge-ingest-max-pending', 2000, 1, 1000000),
+            }),
+          });
+          if (!res.ok) {
+            const j = await res.json().catch(() => ({}));
+            throw new Error(j.error || 'HTTP ' + res.status);
+          }
+          const d = await res.json();
+          fillForm(d);
+          if (window.gmApplyBranding) window.gmApplyBranding({ app_display_name: d.app_display_name, avatar_url: d.avatar_url });
+          setSaveStatus('Settings saved.');
+          setTimeout(() => setSaveStatus(''), 4000);
+        } catch (e) {
+          showError(e.message || String(e));
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = prev || 'Save';
+          }
+        }
+      }
+
+      async function uploadAvatar() {
+        showError('');
+        setAvatarStatus('');
+        const input = document.getElementById('app-brand-avatar-file');
+        const file = input && input.files && input.files[0];
+        if (!file) {
+          setAvatarStatus('Choose an image file first.', true);
+          return;
+        }
+        const fd = new FormData();
+        fd.append('file', file);
+        try {
+          const res = await fetch('/api/v1/app-settings/branding/avatar', {
+            method: 'POST',
+            credentials: 'include',
+            body: fd,
+          });
+          if (res.status === 413) throw new Error('File too large (max 2 MB)');
+          if (!res.ok) {
+            const j = await res.json().catch(() => ({}));
+            throw new Error(j.error || 'HTTP ' + res.status);
+          }
+          const d = await res.json();
+          fillForm(d);
+          if (window.gmApplyBranding) window.gmApplyBranding({ app_display_name: d.app_display_name, avatar_url: d.avatar_url });
+          setAvatarStatus('Avatar updated. Stored in database.');
+          if (input) input.value = '';
+        } catch (e) {
+          setAvatarStatus(e.message || String(e), true);
+        }
+      }
+
+      async function removeAvatar() {
+        showError('');
+        setAvatarStatus('');
+        try {
+          const res = await fetch('/api/v1/app-settings/branding/avatar', {
+            method: 'DELETE',
+            credentials: 'include',
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const d = await res.json();
+          fillForm(d);
+          if (window.gmApplyBranding) window.gmApplyBranding({ app_display_name: d.app_display_name, avatar_url: d.avatar_url });
+          setAvatarStatus('Avatar removed.');
+        } catch (e) {
+          setAvatarStatus(e.message || String(e), true);
+        }
+      }
+
+      function setS3SaveStatus(msg, isError) {
+        const st = document.getElementById('app-settings-s3-save-status');
+        if (!st) return;
+        if (!msg) {
+          st.classList.add('hidden');
+          st.textContent = '';
+          st.style.color = '';
+          return;
+        }
+        st.textContent = msg;
+        st.classList.remove('hidden');
+        st.style.color = isError ? 'var(--danger)' : 'var(--success)';
+      }
+
+      async function saveS3Settings() {
+        showError('');
+        setS3SaveStatus('');
+        const btn = document.getElementById('app-settings-s3-save');
+        const prev = btn ? btn.textContent : '';
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = 'Saving…';
+        }
+        try {
+          const res = await fetch('/api/v1/app-settings', {
+            method: 'PATCH',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              knowledge_s3_max_objects: readInt('app-knowledge-s3-max-objects', 10000, 1, 1000000),
+              knowledge_s3_max_enqueue: readInt('app-knowledge-s3-max-enqueue', 5000, 1, 1000000),
+              knowledge_s3_enqueue_batch: readInt('app-knowledge-s3-enqueue-batch', 100, 1, 10000),
+              knowledge_ingest_max_pending: readInt('app-knowledge-ingest-max-pending', 2000, 1, 1000000),
+            }),
+          });
+          if (!res.ok) {
+            const j = await res.json().catch(() => ({}));
+            throw new Error(j.error || 'HTTP ' + res.status);
+          }
+          const d = await res.json();
+          fillForm(d);
+          setS3SaveStatus('S3 limits saved.');
+          setTimeout(() => setS3SaveStatus(''), 4000);
+        } catch (e) {
+          showError(e.message || String(e));
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = prev || 'Save S3 limits';
+          }
+        }
+      }
+
+      document.getElementById('app-settings-save')?.addEventListener('click', saveSettings);
+      document.getElementById('app-settings-s3-save')?.addEventListener('click', saveS3Settings);
+      document.getElementById('app-brand-avatar-upload')?.addEventListener('click', uploadAvatar);
+      document.getElementById('app-brand-avatar-remove')?.addEventListener('click', removeAvatar);
+
+      loadSettings();
+    })();
