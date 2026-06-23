@@ -1,7 +1,7 @@
 # Estado Actual — GratiaMesh
 
-> Última actualización: **2026-06-05**
-> Migraciones Goose: **00024** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
+> Última actualización: **2026-06-23**
+> Migraciones Goose: **00027** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
 
 ## TL;DR
 
@@ -9,9 +9,31 @@
 - **Monolito Go** con UI Astro embebida (`make frontend-embed` antes de probar `:8080` sin HMR)
 - **Knowledge:** `files`, `s3`, `drive`, **`git`**, **`web`**, **`rss`**, **`graph`**, **`microsoft365`** (SharePoint Graph; graph = memoria relacional sin Tika)
 - **Agentes:** tipos `leaf` / `chain` / `supervisor` / `external` + `orchestration_config` (migración 00017)
-- **Usage / tokens:** `gratia.usage_log` alimenta dashboard, acordeones LLM/usuario y métricas chat
+- **Chat OpenAI-compatible:** `/v1/chat/completions` con multimodal (texto + `image_url` base64/http/https), tool-calling conforme OpenAI y SSE stream con `usage`
+- **Usage / tokens:** `gratia.usage_log` alimenta dashboard, acordeones LLM/usuario y métricas chat — tokens_in/tokens_out se persisten correctamente en los tres paths (`raw`, `session`, `agent`)
 - **Observabilidad:** Langfuse OTLP (opt-in) con input/output en trazas chat y agent run
 - **Roadmap fuentes:** [`docs/KNOWLEDGE_SOURCES_PLAN.md`](docs/KNOWLEDGE_SOURCES_PLAN.md)
+
+---
+
+## Avance reciente (2026-06-23)
+
+| Área | Entregado |
+|------|-----------|
+| **Chat multimodal (vision)** | `POST /v1/chat/completions` parsea `content` OpenAI-style (array con `text` + `image_url`) y lo propaga al LLM vía `UserInputMultiContent`. Soporta `image_url` con URL http(s) y `data:<mime>;base64,...`. Compatible con Roo Code, Open WebUI, etc. |
+| **Tool-calling fallback (anti-loop)** | Cuando el agente devuelve texto pero el caller declaró tools, el handler inyecta un `attempt_completion` con el texto como `result` y fija `finish_reason=tool_calls` para evitar el loop "did not use a tool" en clientes tipo Roo Code ≥ 3.54. Si no hay tools declaradas, `finish_reason=stop` como antes. |
+| **Agent empty-completion fallback** | Errores upstream del LLM (`no choices in completion response`, 502/504 de Bifrost/OpenRouter) ahora devuelven HTTP 200 con mensaje legible ("Chat Assistant could not answer…") en vez de 502, evitando retry-loop en Roo Code / Continue / aider. Sentinel errors nuevos: `agentrun.ErrEmptyCompletion`, `ErrLLMUpstream`. |
+| **Usage tokens en agent path (dashboard)** | `UsageAccumulator` ahora se ata al ctx del handler principal, no dentro de `runAgentChatCompletions`. Las filas de `usage_log` con `source='agent'` ahora muestran `tokens_in`/`tokens_out` reales en Recent Activity (antes salían siempre 0). |
+| **Chat logging enriquecido** | `logChatStart`, `logChatSuccess`, `logChatFailure`, `logChatAgentSuccess`, `logChatUpstreamIssue` loggean user/model/stream/messages/tools/temperature/max_tokens/user_agent/client_ip/preview del último user msg + finish_reason + tool_calls + response_preview. Actividad del chat ya era ruidosa; ahora es diagnóstica. |
+| **Retriever logging mejorado** | `agents/supervisor` loggea `query_chars`, `docs`, `context_chars` y `knowledge_ids` por retrieval — base para diagnosticar "context too long" en RAG. |
+
+### Migraciones nuevas
+
+| ID | Contenido |
+|----|-----------|
+| **00025** | `chat_messages`: columnas de telemetría (kind, finish_reason, latency_ms, token counts, etc.) |
+| **00026** | Enhanced chat telemetry (metadata + reasoning) |
+| **00027** | `usage_log.source` admite `'agent'` (además de `'raw'` / `'session'`) |
 
 ---
 
@@ -32,7 +54,7 @@
 
 - Tras **nuevas migraciones** o cambios en `queries/*.sql`: `make sqlc-generate` y reinicio de `gratiamesh` (Air no recompila si sqlc queda desincronizado → endpoints nuevos pueden devolver **404**).
 - UI en `:8080`: `make frontend-embed` (o `:4321` con proxy al API).
-- Tokens en filas antiguas pueden seguir en **0** (requests previas al fix SSE); el tráfico nuevo registra counts correctos.
+- Tokens en filas anteriores a 2026-06-23 pueden seguir en **0** (requests previas al fix SSE + fix accumulator); el tráfico nuevo registra counts correctos.
 
 ---
 
@@ -62,9 +84,13 @@
 |---------|--------|
 | Chat sesiones + adjuntos | ✅ |
 | `POST /v1/chat/completions` (OpenAI-compatible) | ✅ |
+| Multimodal `content` array (text + `image_url`) | ✅ base64 + http/https (vision requiere LLM con vision capability) |
+| Tool-calling fallback (`attempt_completion` anti-loop) | ✅ Roo Code ≥ 3.54 / OpenAI tool semantics |
+| Agent empty-completion fallback (HTTP 200, no 502) | ✅ ErrEmptyCompletion / ErrLLMUpstream |
 | Agent run sync + SSE opcional | ✅ |
 | Supervisor / chain / leaf | ✅ |
-| Usage tokens en agent runs | ✅ (acumulado por request) |
+| Usage tokens en agent runs | ✅ (acumulado por request; `usage_log.source='agent'`) |
+| Streaming `usage` chunk en SSE (OpenAI-spec) | ✅ para agent path |
 
 ### Knowledge (RAG)
 
