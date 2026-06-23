@@ -100,11 +100,25 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 		docs, err := g.config.Retriever.Retrieve(ctx, retrievalQuery)
 		switch {
 		case err != nil:
-			log.Printf("[agents/supervisor] retrieval failed agent=%s: %v", g.config.AgentID, err)
+			log.Printf("[agents/supervisor] retrieval failed agent=%s query_chars=%d: %v",
+				g.config.AgentID, len(retrievalQuery), err)
 		case len(docs) == 0:
 			log.Printf("[agents/supervisor] retrieval returned 0 chunks agent=%s query_chars=%d",
 				g.config.AgentID, len(retrievalQuery))
 		default:
+			knowledgeIDs := make(map[string]int, 4)
+			totalChars := 0
+			for _, d := range docs {
+				if d == nil {
+					continue
+				}
+				totalChars += len(d.Content)
+				if id, ok := knowledgeIDFromDocMeta(d); ok {
+					knowledgeIDs[id]++
+				}
+			}
+			log.Printf("[agents/supervisor] retrieval ok agent=%s query_chars=%d docs=%d context_chars=%d knowledge_ids=%v",
+				g.config.AgentID, len(retrievalQuery), len(docs), totalChars, knowledgeIDs)
 			ctxText := "Retrieved context:\n"
 			for _, d := range docs {
 				ctxText += "- " + d.Content + "\n"
@@ -274,4 +288,34 @@ func (g *SupervisorGraph) handleToolCalls(ctx context.Context, resp *schema.Mess
 	}
 
 	return output, nil
+}
+
+// knowledgeIDFromDocMeta extracts the knowledge_id from a retriever document
+// metadata map (set by internal/retrieval/eino_adapter.go). Returns
+// ("", false) when the doc has no metadata or no recognisable id. Used by
+// the retrieval logging block above to report which knowledges contributed
+// chunks to the prompt.
+func knowledgeIDFromDocMeta(d *schema.Document) (string, bool) {
+	if d == nil || d.MetaData == nil {
+		return "", false
+	}
+	v, ok := d.MetaData["knowledge_id"]
+	if !ok {
+		return "", false
+	}
+	switch x := v.(type) {
+	case string:
+		s := strings.TrimSpace(x)
+		if s == "" {
+			return "", false
+		}
+		return s, true
+	case fmt.Stringer:
+		s := strings.TrimSpace(x.String())
+		if s == "" {
+			return "", false
+		}
+		return s, true
+	}
+	return "", false
 }
