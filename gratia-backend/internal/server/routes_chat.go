@@ -71,18 +71,21 @@ func (s *Server) registerChatRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/chat/sessions/{id}/messages", deps.withAuth(http.HandlerFunc(handlers.ListChatMessages)), &docs.Route{
-		Summary:     "Listar mensajes",
-		Description: "Devuelve los mensajes de una sesi?n de chat.",
-		OperationID: "listChatMessages",
+	s.registerRoute(http.MethodGet, "/api/v1/chat/sessions/{id}/messages", deps.withAuth(http.HandlerFunc(handlers.ListChatMessagesEnhanced)), &docs.Route{
+		Summary:     "Listar mensajes (UI)",
+		Description: "Devuelve mensajes enriquecidos con tokens, tools, razonamiento y knowledges.",
+		OperationID: "listChatMessagesEnhanced",
 		Tags:        []string{"Chat"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Parameters:  openapi3.Parameters{sessionIDParam},
 		Responses: map[int]docs.Response{
-			http.StatusOK:           {Description: "Colecci?n de mensajes", Value: docs.GenericArray()},
+			http.StatusOK:           {Description: "Mensajes enriquecidos", Value: docs.GenericObject()},
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
+
+	// Endpoint legacy para backward compatibility
+	s.registerRoute(http.MethodGet, "/api/v1/chat/sessions/{id}/messages/raw", deps.withAuth(http.HandlerFunc(handlers.ListChatMessages)), nil)
 
 	s.registerRoute(http.MethodPost, "/api/v1/chat/sessions/{id}/attachments", deps.withAuth(http.HandlerFunc(handlers.UploadChatAttachment)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/chat/attachments/{id}", deps.withAuth(http.HandlerFunc(handlers.GetChatAttachment)), nil)
