@@ -780,3 +780,43 @@ Sin esto el CLI auth/version es inconsistente:
 ---
 
 *Documento generado a partir del plan de diseño acordado en sesión IDE (2026-06-05). Revisión técnica 2026-06-06: gaps backend, reordenación Sprint 0 y decisiones §4.1–4.3 integrados en el cuerpo del plan.*
+
+---
+
+## 16. Actualización post-implementación (2026-06-07)
+
+### Completado en esta sesión
+
+| Item | Estado | Notas |
+|------|--------|-------|
+| Sprint 0 backend P0 | ✅ | `internal/build` + ldflags, auth api-key self-service (`POST /api/v1/auth/api-key/regenerate`), version enriquecida (`commit`, `build_date`) |
+| Scaffold CLI | ✅ | `gratiamesh-cli/` con Cobra + Viper + client HTTP + output (tablas/colores) |
+| Comandos MVP | ✅ | `auth` (login/whoami/logout/regenerate-api-key), `health`, `get jobs`, `logs --type jobs`, `api METHOD PATH`, `version` |
+| Makefile targets | ✅ | `build-cli`, `install-cli`, `test-cli`, `clean-cli` |
+| Documentación | ✅ | README.md + AGENTS.md |
+
+### Descartado / Diferido
+
+| Item | Decisión | Razón |
+|------|----------|-------|
+| `backup` / `restore` CLI | ❌ Descartado del MVP | Requiere worker backend + API admin + bundle tar.gz. No bloqueante para operación diaria. Re-evaluar si se demanda export/import lógico. |
+| `footer/status` en health | ❌ No existe | Endpoint no implementado. Health usa `/health` + `/ready` + `/admin/background-jobs` |
+| `config` subcommand | ⏳ Diferido | Perfiles funcionan vía flags globales (`--server`, `--profile`). Edición manual de YAML suficiente para MVP. |
+| `upload` knowledge | ⏳ Diferido | Requiere multipart + progreso. Posible vía `gratiamesh api POST /api/v1/knowledge/upload` como workaround. |
+| GoReleaser / Homebrew | ⏳ Diferido | `make build-cli` + `make install-cli` suficiente para desarrollo interno. |
+
+### Aprendizajes técnicos
+
+1. **Escape de strings Go:** Python `write_file` con strings que contienen `&` o `
+` en literales Go introducen `&` y `newline in string`. Solución: escribir archivos Go vía Python `open(..., 'w')` con strings normales (no raw), o usar heredoc bash (`cat > file << 'EOF'`).
+2. **Sprint 0 necesario:** Sin endpoints backend (version enriquecida, api-key self-service), el CLI hubiera quedado incompleto y con funcionalidad degradada.
+3. **Health simplificado:** El plan original asumía `/footer/status` y `/metrics/overview` que no existen. El MVP usa endpoints reales: `/health`, `/ready`, `/api/v1/admin/background-jobs`.
+4. **Boundary auth:** `auth.go` y `health.go` necesitan `newClient()` del `root.go` padre. El patrón `init()` + `AddCommand` funciona correctamente cuando todos los archivos están en el mismo package.
+
+### Próximos pasos recomendados
+
+1. **Test funcional:** `gratiamesh auth login --email root --password root` contra servidor local (:8080)
+2. **Tests unitarios CLI:** Client mock, tabla output, config round-trip
+3. **Documentación `docs/CLI.md`:** Guía de usuario completa con ejemplos
+4. **Sprint 2 backend:** `POST /api/v1/auth/refresh` para re-login automático
+5. **Registry ampliado:** `get agents`, `get llms`, `get knowledge` cuando la API los exponga completamente
