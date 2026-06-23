@@ -25,6 +25,7 @@ func (s *Server) registerDashboardRoutes(deps routeDeps) {
 		},
 	})
 	s.registerRoute(http.MethodGet, "/api/v1/dashboard/activity", deps.withAuth(http.HandlerFunc(handlers.DashboardActivity)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/dashboard/activity/{id}", deps.withAuth(http.HandlerFunc(handlers.DashboardActivityDetail)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/dashboard/health", deps.withAuth(http.HandlerFunc(handlers.DashboardHealth)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/footer/status", deps.withAuth(http.HandlerFunc(handlers.FooterStatus)), nil)
 

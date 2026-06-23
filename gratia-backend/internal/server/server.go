@@ -30,8 +30,9 @@ import (
 // Server bundles the chi router and the OpenAPI builder used to document
 // every registered route.
 type Server struct {
-	router *chi.Mux
-	docs   *docs.Builder
+	router      *chi.Mux
+	docs        *docs.Builder
+	rateLimiter *gratiamiddleware.DynamicRateLimiter
 }
 
 // New constructs a fully-wired Server: middleware, tracing, OpenAPI builder
@@ -52,8 +53,9 @@ func New() *Server {
 	builder.EnableBearerAuth()
 
 	s := &Server{
-		router: chi.NewRouter(),
-		docs:   builder,
+		router:      chi.NewRouter(),
+		docs:        builder,
+		rateLimiter: gratiamiddleware.NewDynamicRateLimiter(context.Background()),
 	}
 	s.setupMiddleware()
 	s.setupRoutes()
@@ -65,8 +67,8 @@ func (s *Server) setupMiddleware() {
 	s.router.Use(middleware.RealIP)
 
 	// Silenciar logs para health check, status del footer, endpoints de documentación
-	// (/docs y sus assets de Swagger UI, /openapi.json) y polling del dashboard / DLQ
-	// que el frontend consulta cada pocos segundos en bucle.
+	// (/docs y sus assets de Swagger UI, /openapi.json) y polling del frontend que
+	// se ejecuta en bucle cada pocos segundos (dashboard, DLQ, sesión y branding).
 	s.router.Use(gratiamiddleware.ConditionalLogger(
 		middleware.Logger,
 		"/health",
@@ -75,13 +77,15 @@ func (s *Server) setupMiddleware() {
 		"/openapi.json",
 		"/api/v1/dashboard",
 		"/api/v1/admin/background-jobs",
+		"/api/v1/auth/me",
+		"/api/v1/branding",
 	))
 
 	s.router.Use(middleware.Recoverer)
 
 	s.router.Use(gratiamiddleware.HTTPTracing)
 
-	rateLimit := gratiamiddleware.NewRateLimiter(250, time.Minute)
+	rateLimit := s.rateLimiter
 	s.router.Use(rateLimit.Middleware)
 
 	compress := gratiamiddleware.NewCompressionMiddleware()
@@ -193,6 +197,12 @@ func (s *Server) Run() {
 	}
 
 	addr := ":" + port
+
+	// Start background config reload for dynamic rate limiter (reads DB every 60s).
+	if s.rateLimiter != nil {
+		s.rateLimiter.StartReload(context.Background(), 60*time.Second)
+	}
+
 	printStartupBanner(addr, startedAt)
 	log.Fatal(http.ListenAndServe(addr, s.router))
 }
