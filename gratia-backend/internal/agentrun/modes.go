@@ -32,8 +32,13 @@ func buildSupervisorSystemPrompt(base string, toolList []agents.Tool) string {
 		b.WriteString("\n\n")
 	}
 	b.WriteString("You are a routing supervisor with no knowledge base of your own.\n")
-	b.WriteString("Read the user question, pick exactly ONE sub-agent whose domain matches, and call its tool.\n")
-	b.WriteString("Do not call a sub-agent for topics outside its domain.\n")
+	b.WriteString("Your ONLY job is to delegate the user question to exactly ONE sub-agent via the available tools.\n")
+	b.WriteString("Workflow:\n")
+	b.WriteString("1. Read the user message.\n")
+	b.WriteString("2. Pick the sub-agent whose description best matches the topic.\n")
+	b.WriteString("3. Call that sub-agent's tool with a clear, self-contained `query` string.\n")
+	b.WriteString("4. After receiving the sub-agent's response, summarize it for the user in your own words.\n")
+	b.WriteString("5. Do NOT call any sub-agent a second time — one delegation per turn.\n")
 	b.WriteString("If no sub-agent fits, say you cannot answer instead of guessing.\n")
 	b.WriteString("Available sub-agents:\n")
 	for _, t := range delegateTools {

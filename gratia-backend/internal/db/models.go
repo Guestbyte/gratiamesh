@@ -41,6 +41,8 @@ type GratiaAgent struct {
 	Temperature         pgtype.Float8 `db:"temperature" json:"temperature"`
 	AvatarStorageKey    pgtype.Text   `db:"avatar_storage_key" json:"avatarStorageKey"`
 	OrchestrationConfig []byte        `db:"orchestration_config" json:"orchestrationConfig"`
+	// RagMode controls retrieval strategy: "always" (default), "tool_only", or "auto".
+	RagMode string `db:"rag_mode" json:"ragMode"`
 }
 
 type GratiaAgentRun struct {
