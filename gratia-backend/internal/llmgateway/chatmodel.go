@@ -21,6 +21,11 @@ type BifrostChatModel struct {
 	tools       []*schema.ToolInfo
 	temperature float64
 	setTemp     bool
+	// toolChoice, when non-empty, overrides the default "auto". The router
+	// ADK sets this to "required" so the supervisor model always
+	// delegates (rather than answering in prose). OpenAI's accepted
+	// values: "auto", "required", "none", or {"type":"function","function":{"name":"..."}}.
+	toolChoice string
 }
 
 // NewBifrostChatModel creates a chat model backed by Bifrost. The model
@@ -59,7 +64,20 @@ func (m *BifrostChatModel) WithTools(tools []*schema.ToolInfo) (model.ToolCallin
 		tools:       tools,
 		temperature: m.temperature,
 		setTemp:     m.setTemp,
+		toolChoice:  m.toolChoice,
 	}, nil
+}
+
+// WithToolChoice returns a copy that overrides the model's tool_choice
+// field. The router ADK uses this with "required" to force delegation.
+// Passing "" clears the override and falls back to the default "auto".
+func (m *BifrostChatModel) WithToolChoice(c string) *BifrostChatModel {
+	if m == nil {
+		return nil
+	}
+	out := *m
+	out.toolChoice = c
+	return &out
 }
 
 // Generate implements model.BaseChatModel — non-streaming call to Bifrost.

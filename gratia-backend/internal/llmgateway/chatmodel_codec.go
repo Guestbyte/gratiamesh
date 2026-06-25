@@ -36,13 +36,24 @@ type chatCompletionParse struct {
 // toChatRequest converts the eino message list into the ChatRequest that
 // Bifrost expects. Tools and temperature are top-level OpenAI fields;
 // Bifrost does not honor tools nested under config.
+//
+// Tool messages require both `tool_call_id` (from the originating
+// assistant tool_call.id) AND `name` (the function name). Without these
+// OpenAI-compatible gateways (and therefore Bifrost) reject the message
+// with 400. Eino populates them on schema.Message when the ADK runner
+// wires a tool response back to the model; we just forward them.
 func (m *BifrostChatModel) toChatRequest(input []*schema.Message, stream bool) ChatRequest {
 	messages := make([]ChatMessage, 0, len(input))
 	for _, msg := range input {
-		messages = append(messages, ChatMessage{
+		cm := ChatMessage{
 			Role:    string(msg.Role),
 			Content: einoMessageContent(msg),
-		})
+		}
+		if msg.Role == schema.Tool {
+			cm.ToolCallID = msg.ToolCallID
+			cm.Name = msg.Name
+		}
+		messages = append(messages, cm)
 	}
 
 	req := ChatRequest{
@@ -64,7 +75,13 @@ func (m *BifrostChatModel) toChatRequest(input []*schema.Message, stream bool) C
 			})
 		}
 		req.Tools = tools
-		req.ToolChoice = "auto"
+		// toolChoice defaults to "auto" but may be overridden per-model
+		// (router ADK uses "required" to force delegation).
+		choice := m.toolChoice
+		if choice == "" {
+			choice = "auto"
+		}
+		req.ToolChoice = choice
 	}
 	if m.setTemp {
 		t := m.temperature

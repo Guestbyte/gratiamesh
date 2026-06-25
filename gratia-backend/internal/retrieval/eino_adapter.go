@@ -17,32 +17,96 @@ type Embedder interface {
 	EmbedBatch(ctx context.Context, texts []string) ([]pgvector.Vector, error)
 }
 
+// EinoHybridRetriever runs a hybrid (vector + trigram) search and (when
+// configured) applies a Reranker over the candidate pool. The retrieval
+// flow is:
+//
+//  1. embed(query)
+//  2. vectorrepo.SearchHybridChunks(ctx, emb, model, knowledgeIDs, query, candidateK)
+//  3. if reranker != nil && candidateK > topK: reranker.Rerank(ctx, q, docs, topK)
+//     on error, fall back to topK by RRF score (degraded mode)
+//  4. return topK docs
+//
+// candidateK defaults to 2× topK (preserves prior pool sizing). When a
+// reranker is configured, callers are expected to set topK to a smaller
+// final value (e.g. 5) and candidateK to the wider pool (e.g. 50) so
+// the reranker has signal to work with.
 type EinoHybridRetriever struct {
 	vectors        *vectorrepo.VectorRepo
 	embedder       Embedder
 	defaultTopK    int
+	candidateK     int
 	embeddingModel string
 	knowledgeIDs   []uuid.UUID
+	reranker       Reranker
+}
+
+type HybridRetrieverOptions struct {
+	Vectors        *vectorrepo.VectorRepo
+	Embedder       Embedder
+	EmbeddingModel string
+	KnowledgeIDs   []uuid.UUID
+	TopK           int
+	// CandidateK is the wider pre-rerank pool. Defaults to 2× TopK when
+	// Reranker is nil and to 5× TopK when Reranker is set, capped at 100.
+	CandidateK int
+	// Reranker, when non-nil, scores candidates and keeps top TopK.
+	Reranker Reranker
+}
+
+func NewEinoHybridRetrieverWithOptions(opts HybridRetrieverOptions) (*EinoHybridRetriever, error) {
+	if opts.Vectors == nil {
+		return nil, fmt.Errorf("vector repository required")
+	}
+	if opts.Embedder == nil {
+		return nil, fmt.Errorf("embedder required")
+	}
+	topK := opts.TopK
+	if topK <= 0 {
+		topK = 10
+	}
+	candidateK := opts.CandidateK
+	if candidateK <= 0 {
+		if opts.Reranker != nil {
+			candidateK = topK * 5
+		} else {
+			candidateK = topK * 2
+		}
+	}
+	if candidateK > 100 {
+		candidateK = 100
+	}
+	if candidateK < topK {
+		candidateK = topK
+	}
+	return &EinoHybridRetriever{
+		vectors:        opts.Vectors,
+		embedder:       opts.Embedder,
+		defaultTopK:    topK,
+		candidateK:     candidateK,
+		embeddingModel: opts.EmbeddingModel,
+		knowledgeIDs:   opts.KnowledgeIDs,
+		reranker:       opts.Reranker,
+	}, nil
 }
 
 func NewEinoHybridRetriever(vectors *vectorrepo.VectorRepo, embedder Embedder, embeddingModel string, knowledgeIDs []uuid.UUID) (*EinoHybridRetriever, error) {
-	if vectors == nil {
-		return nil, fmt.Errorf("vector repository required")
+	return NewEinoHybridRetrieverWithOptions(HybridRetrieverOptions{
+		Vectors:        vectors,
+		Embedder:       embedder,
+		EmbeddingModel: embeddingModel,
+		KnowledgeIDs:   knowledgeIDs,
+		TopK:           10,
+	})
+}
+
+// SetReranker attaches (or detaches) a Reranker post-construction. Useful
+// for wiring it from app_settings at startup.
+func (e *EinoHybridRetriever) SetReranker(r Reranker) {
+	if e == nil {
+		return
 	}
-	if embedder == nil {
-		return nil, fmt.Errorf("embedder required")
-	}
-	var filter []uuid.UUID
-	if len(knowledgeIDs) > 0 {
-		filter = knowledgeIDs
-	}
-	return &EinoHybridRetriever{
-		vectors:        vectors,
-		embedder:       embedder,
-		defaultTopK:    10,
-		embeddingModel: embeddingModel,
-		knowledgeIDs:   filter,
-	}, nil
+	e.reranker = r
 }
 
 func (e *EinoHybridRetriever) Retrieve(ctx context.Context, query string, opts ...retriever.Option) ([]*schema.Document, error) {
@@ -59,6 +123,11 @@ func (e *EinoHybridRetriever) Retrieve(ctx context.Context, query string, opts .
 		topK = *options.TopK
 	}
 
+	candidateK := e.candidateK
+	if topK > candidateK {
+		candidateK = topK
+	}
+
 	emb, err := e.embedder.Embed(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("embed query: %w", err)
@@ -69,7 +138,7 @@ func (e *EinoHybridRetriever) Retrieve(ctx context.Context, query string, opts .
 		knowledgeFilter = e.knowledgeIDs
 	}
 
-	chunks, err := e.vectors.SearchHybridChunks(ctx, emb, e.embeddingModel, knowledgeFilter, query, topK)
+	chunks, err := e.vectors.SearchHybridChunks(ctx, emb, e.embeddingModel, knowledgeFilter, query, candidateK)
 	if err != nil {
 		return nil, fmt.Errorf("search hybrid: %w", err)
 	}
@@ -85,5 +154,22 @@ func (e *EinoHybridRetriever) Retrieve(ctx context.Context, query string, opts .
 			},
 		})
 	}
+
+	if e.reranker != nil && len(docs) > topK {
+		reranked, rErr := e.reranker.Rerank(ctx, query, docs, topK)
+		if rErr != nil {
+			// Degraded mode: fall back to topK by RRF score.
+			SortByScoreDesc(docs)
+			if topK < len(docs) {
+				docs = docs[:topK]
+			}
+		} else {
+			docs = reranked
+		}
+	} else if len(docs) > topK {
+		SortByScoreDesc(docs)
+		docs = docs[:topK]
+	}
+
 	return docs, nil
 }

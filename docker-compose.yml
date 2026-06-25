@@ -181,6 +181,9 @@ services:
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
       OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-gratiamesh}
+      # Eino ADK runtime switch (E3). Default off → legacy SupervisorGraph.
+      # Set to "true" in .env to opt in to the new ChatModelAgent + AgentTool path.
+      AGENT_RUNTIME_ADK: ${AGENT_RUNTIME_ADK:-false}
     volumes:
       - ./gratia-backend:/app
       - ./.docker-volumes/go-mod:/go/pkg/mod

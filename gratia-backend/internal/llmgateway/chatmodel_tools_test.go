@@ -55,3 +55,42 @@ func TestBifrostChatModelToolsUseOpenAIFieldNames(t *testing.T) {
 	require.NotContains(t, body, `"Name"`)
 	require.NotContains(t, body, `"config":{"tools"`)
 }
+
+func TestBifrostChatModelWithToolChoice_Override(t *testing.T) {
+	gw := &captureGateway{}
+	m := llmgateway.NewBifrostChatModel(gw, "gpt-4")
+
+	// empty string keeps the default "auto" applied inside toChatRequest
+	empty := m.WithToolChoice("")
+	require.NotNil(t, empty)
+	require.Equal(t, empty, m)
+
+	// explicit override returns a NEW instance carrying the override
+	required := m.WithToolChoice("required")
+	require.NotNil(t, required)
+	require.NotEqual(t, m, required)
+
+	// nil receiver is safe (callers may chain without guard)
+	var nilM *llmgateway.BifrostChatModel
+	require.Nil(t, nilM.WithToolChoice("required"))
+}
+
+func TestBifrostChatModelToolMessage_PropagatesToolCallIDAndName(t *testing.T) {
+	gw := &captureGateway{}
+	m := llmgateway.NewBifrostChatModel(gw, "gpt-4")
+
+	_, err := m.Generate(context.Background(), []*schema.Message{
+		{Role: schema.User, Content: "ping"},
+		{Role: schema.Assistant, ToolCalls: []schema.ToolCall{
+			{ID: "call_abc", Function: schema.FunctionCall{Name: "do_thing"}},
+		}},
+		{Role: schema.Tool, Content: "tool result", ToolCallID: "call_abc", Name: "do_thing"},
+	})
+	require.NoError(t, err)
+
+	require.Len(t, gw.lastReq.Messages, 3)
+	toolMsg := gw.lastReq.Messages[2]
+	require.Equal(t, "tool", toolMsg.Role)
+	require.Equal(t, "call_abc", toolMsg.ToolCallID, "tool_call_id must be forwarded so upstream can match")
+	require.Equal(t, "do_thing", toolMsg.Name, "name must be forwarded alongside tool_call_id")
+}
