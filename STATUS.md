@@ -1,18 +1,31 @@
 # Estado Actual — GratiaMesh
 
-> Última actualización: **2026-06-23**
-> Migraciones Goose: **00027** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
+> Última actualización: **2026-06-26**
+> Migraciones Goose: **00028** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
+> PRs abiertos: `feat/rag-fase2-adk-streaming` (RAG Fase 2 + ADK streaming + login audit) — pendiente merge a `main`
 
 ## TL;DR
 
 - **Stack local:** `make dev` → API `:8080`, UI HMR `:4321`, login `root` / `root`
 - **Monolito Go** con UI Astro embebida (`make frontend-embed` antes de probar `:8080` sin HMR)
 - **Knowledge:** `files`, `s3`, `drive`, **`git`**, **`web`**, **`rss`**, **`graph`**, **`microsoft365`** (SharePoint Graph; graph = memoria relacional sin Tika)
-- **Agentes:** tipos `leaf` / `chain` / `supervisor` / `external` + `orchestration_config` (migración 00017)
+- **Agentes:** tipos `leaf` / `chain` / `supervisor` / `external` + `orchestration_config` (00017) + `rag_mode` per-agent (00028) + Eino ADK runtime con `ChatModelAgent + AgentTool`
 - **Chat OpenAI-compatible:** `/v1/chat/completions` con multimodal (texto + `image_url` base64/http/https), tool-calling conforme OpenAI y SSE stream con `usage`
 - **Usage / tokens:** `gratia.usage_log` alimenta dashboard, acordeones LLM/usuario y métricas chat — tokens_in/tokens_out se persisten correctamente en los tres paths (`raw`, `session`, `agent`)
-- **Observabilidad:** Langfuse OTLP (opt-in) con input/output en trazas chat y agent run
+- **Observabilidad:** Langfuse OTLP (opt-in) con input/output en trazas chat y agent run · Prometheus `/metrics` con `rag_*` counters (Fase 2 RAG) · login_audit estructurado en cada POST `/api/v1/auth/login`
 - **Roadmap fuentes:** [`docs/KNOWLEDGE_SOURCES_PLAN.md`](docs/KNOWLEDGE_SOURCES_PLAN.md)
+
+---
+
+## Avance reciente (2026-06-26) — PR `feat/rag-fase2-adk-streaming`
+
+| Área | Entregado |
+|------|-----------|
+| **RAG Fase 2 — Cohere reranker stub** | `llmgateway/reranker_cohere.go` con `NewCohereRerankerFromEnv` (no-op cuando falta `COHERE_API_KEY`). Tests cubren no-key fallback, request/response roundtrip con httptest, 401 y empty-docs. Pendiente: wiring en `BuildRetriever` + ampliar pool a `candidateK=50`. |
+| **RAG — métricas Prometheus** | `metrics/rag.go` expone `rag_retrieval_requests_total`, `rag_retrieval_errors_total`, `rag_reranker_requests_total`, `rag_reranker_errors_total`, `rag_reranker_degraded_total`, `rag_retrieval_doc_runs_total`, `rag_retrieved_docs_kept`, `rag_candidate_pool_docs_total` + `rag_avg_kept_per_run`, `rag_avg_pool_per_run`, `rag_avg_pool_to_kept_ratio`. `EinoHybridRetriever.Retrieve` los bump-ea en cada llamada (incl. fallback topK al fallar el reranker). `handlers/metrics.go` añade `WriteRAGPrometheus` al `/metrics`. |
+| **RAG — helpers precision@k** | `retrieval/eval.go`: `PrecisionAtK(docs, expectedIDs, k)`, `ContainsAnyGroundTruth`, `NormalizeGroundTruthTokens(raw)`. Base para evaluation harness; tests dedicados. |
+| **ADK Streaming SSE** | `agentrun.Options.Stream` + `Emit` + `Result.Streamed`. `adk_runner.go` configura `RunnerConfig.EnableStreaming=true` cuando el cliente pide SSE y reenvía cada delta de Assistant al cliente. Router deshabilita streaming por upstream bug en re-assembly de tool_call fragments (entrega single-frame). Leaf streaming funcional. `BifrostChatModel.Stream` propaga `tool_calls` en deltas y `assistant.tool_calls` se inyectan en `ChatRequest` (fix crítico para el router Eino sobre openrouter/m3). |
+| **Login audit estructurado** | `middleware/auth_logger.go` envuelve `POST /api/v1/auth/login` y emite `login_audit outcome=… user_id=… latency_ms=… email=…`. 8 outcomes (`success`, `invalid_body`, `missing_credentials`, `user_not_found`, `hash_error`, `invalid_password`, `db_error`, `token_error`). Redactor anti log-injection: email se emite **al final** y cualquier `=` se sustituye, así un email malicioso no puede inyectar campos extra. Test `TestLoginAuditLogger_LogInjectionAttempt` verifica que un email con `\n` + `outcome=admin` solo produce una línea y un campo `outcome=`. |
 
 ---
 
@@ -51,10 +64,11 @@
 | **Index runs / degraded** | Historial de reindex (00013–00014), estado `degraded` en knowledge (00016) |
 
 ### Operativa dev
-
 - Tras **nuevas migraciones** o cambios en `queries/*.sql`: `make sqlc-generate` y reinicio de `gratiamesh` (Air no recompila si sqlc queda desincronizado → endpoints nuevos pueden devolver **404**).
 - UI en `:8080`: `make frontend-embed` (o `:4321` con proxy al API).
 - Tokens en filas anteriores a 2026-06-23 pueden seguir en **0** (requests previas al fix SSE + fix accumulator); el tráfico nuevo registra counts correctos.
+- **Métricas RAG** (`/metrics`): tras mergear `feat/rag-fase2-adk-streaming` aparecen `rag_retrieval_requests_total`, `rag_reranker_requests_total`, `rag_reranker_degraded_total`, `rag_avg_kept_per_run`, `rag_avg_pool_per_run`, `rag_avg_pool_to_kept_ratio`.
+- **Login audit** (`login_audit` en stdout): cada `POST /api/v1/auth/login` emite una línea con `outcome=` (uno de 8 valores); monitorizar `outcome=invalid_password` y `outcome=user_not_found` para detectar brute force.
 
 ---
 
@@ -68,6 +82,7 @@
 | CRUD usuarios admin | ✅ |
 | API key por usuario + regenerar | ✅ |
 | Actividad chat por usuario (usage_log) | ✅ UI + API |
+| `login_audit` estructurado (PR `feat/rag-fase2-adk-streaming`) | 🟡 middleware listo, pendiente extender a `register`/`logout` |
 
 ### LLM / Bifrost
 
@@ -89,8 +104,11 @@
 | Agent empty-completion fallback (HTTP 200, no 502) | ✅ ErrEmptyCompletion / ErrLLMUpstream |
 | Agent run sync + SSE opcional | ✅ |
 | Supervisor / chain / leaf | ✅ |
+| Eino ADK runtime (`ChatModelAgent + AgentTool`) | ✅ leaf + router; router sobre minimax-m3 |
+| `rag_mode` per-agent (`always` / `tool_only` / `auto`) | ✅ migración 00028 |
 | Usage tokens en agent runs | ✅ (acumulado por request; `usage_log.source='agent'`) |
 | Streaming `usage` chunk en SSE (OpenAI-spec) | ✅ para agent path |
+| Streaming token-by-token Eino ADK | 🟡 leaf OK; router single-frame por bug upstream en tool_call fragment re-assembly (PR `feat/rag-fase2-adk-streaming`) |
 
 ### Knowledge (RAG)
 
@@ -107,6 +125,8 @@
 
 Pipeline documentos: Tika → chunk 800/100 → embed → pgvector · reindex · index run history · status `degraded`.  
 Pipeline graph: nodos/aristas en PG · tools sync + `GraphMutationJob` · sin Tika ni chunks.
+
+Pipeline retrieval: `EinoHybridRetriever` con **búsqueda híbrida (vector + léxica) + fusión RRF** · `rag_mode` por agente (`always` / `tool_only` / `auto`) · reranker Cohere stub (no-op sin `COHERE_API_KEY`) instrumentado con counters Prometheus (`rag_*_total` + `rag_avg_*_per_run`). Helpers `PrecisionAtK` / `ContainsAnyGroundTruth` listos para evaluation harness (PR `feat/rag-fase2-adk-streaming`).
 
 ### Dashboard y métricas
 
