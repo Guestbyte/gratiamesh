@@ -31,7 +31,7 @@ type ChatRequest struct {
 
 type ChatMessage struct {
 	Role    string      `json:"role"`
-	Content interface{} `json:"content"`
+	Content interface{} `json:"content,omitempty"`
 	// ToolCallID is required for messages with role="tool" so the
 	// upstream can match the response to the originating assistant
 	// tool_call.id. Bifrost rejects the request with 400 when missing.
@@ -39,6 +39,11 @@ type ChatMessage struct {
 	// Name is the function name for role="tool" messages; some
 	// providers require it alongside tool_call_id.
 	Name string `json:"name,omitempty"`
+	// ToolCalls is forwarded on role="assistant" messages so the
+	// upstream can correlate the following tool response with the
+	// originating tool_call.id (some models require the assistant
+	// turn to be present alongside the tool message).
+	ToolCalls []map[string]interface{} `json:"tool_calls,omitempty"`
 }
 
 type UsageReport struct {

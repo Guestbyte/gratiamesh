@@ -42,6 +42,10 @@ type chatCompletionParse struct {
 // OpenAI-compatible gateways (and therefore Bifrost) reject the message
 // with 400. Eino populates them on schema.Message when the ADK runner
 // wires a tool response back to the model; we just forward them.
+//
+// Assistant turns that produced tool_calls are also forwarded (with
+// tool_calls and their id/name) so the upstream model can match the
+// tool_call_id on the following tool message.
 func (m *BifrostChatModel) toChatRequest(input []*schema.Message, stream bool) ChatRequest {
 	messages := make([]ChatMessage, 0, len(input))
 	for _, msg := range input {
@@ -49,9 +53,30 @@ func (m *BifrostChatModel) toChatRequest(input []*schema.Message, stream bool) C
 			Role:    string(msg.Role),
 			Content: einoMessageContent(msg),
 		}
-		if msg.Role == schema.Tool {
+		switch msg.Role {
+		case schema.Tool:
 			cm.ToolCallID = msg.ToolCallID
 			cm.Name = msg.Name
+		case schema.Assistant:
+			if len(msg.ToolCalls) > 0 {
+				calls := make([]map[string]interface{}, 0, len(msg.ToolCalls))
+				for _, tc := range msg.ToolCalls {
+					if tc.ID == "" {
+						continue
+					}
+					calls = append(calls, map[string]interface{}{
+						"id":       tc.ID,
+						"type":     "function",
+						"function": map[string]interface{}{
+							"name":      tc.Function.Name,
+							"arguments": tc.Function.Arguments,
+						},
+					})
+				}
+				if len(calls) > 0 {
+					cm.ToolCalls = calls
+				}
+			}
 		}
 		messages = append(messages, cm)
 	}

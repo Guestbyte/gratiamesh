@@ -17,6 +17,10 @@ type Result struct {
 	CalledAgent     string
 	CalledAgentName string
 	ChatModel       *llmgateway.BifrostChatModel
+	// Streamed is true when the runner emitted chunks via Emit during
+	// execution. The SSE handler uses this to avoid duplicating the
+	// final content as a separate frame.
+	Streamed bool
 }
 
 // ErrBuildToolModel is returned when the chat model exists but the
