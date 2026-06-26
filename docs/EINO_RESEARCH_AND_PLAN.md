@@ -1,7 +1,16 @@
 # Investigación y Plan: Eino en GratiaMesh
 
-> **Estado:** Investigación completada (2026-06-22)
-> **Alcance:** Análisis de uso actual de Eino, identificación de oportunidades con Stream, Workflow, Callback, Middleware, Graph Tool, Memory, y EinoExt. Sin implementación — solo planificación.
+> **Estado:** Investigación completada (2026-06-22). **Implementación completada E1–E5 + D (2026-06-25)**.
+> **Alcance:** Análisis de uso actual de Eino, identificación de oportunidades con Stream, Workflow, Callback, Middleware, Graph Tool, Memory, y EinoExt. Implementación progresiva según se valida con smoke tests reales.
+
+## Historial de avance
+
+| Fecha | Hito |
+|-------|------|
+| 2026-06-22 | Investigación completa: análisis de Eino v0.8.13, EinoExt, ADK. Documento de plan escrito. |
+| 2026-06-23 | E1: upgrade `eino v0.9.9`. E2: callbacks.Handler + telemetry de tokens (`llmgateway/eino_callbacks.go`). |
+| 2026-06-24 | E3 decisión: `ChatModelAgent + AgentTool` en lugar de `prebuilt/supervisor` (NOT RECOMMENDED upstream). Implementación inicial ADK spike + leaf + router. |
+| 2026-06-25 | Router ADK end-to-end con `minimax-m3` (debug: BifrostChatModel propagaba tool_call_id+name, assistant.tool_calls, BifrostChatModel.Stream propaga tool_calls deltas). B: Cohere reranker stub. C: métricas RAG + precision@k. D: Streaming SSE (router single-frame; leaf single-frame; Bifrost token-by-token pendiente por upstream bug en tool_call fragment re-assembly). |
 
 ---
 
@@ -356,28 +365,67 @@ callbacks.AppendGlobalHandlers(
 
 ---
 
-## 5. Plan de Acción
+## 5. Plan de Acción (post-implementación)
 
-### Fase 1: Fundamentos (Callbacks + Chain RAG)
-- [ ] Implementar `callbacks.Handler` global para tokens y spans
-- [ ] Migrar `rag.go` a `compose.Chain`
-- [ ] Verificar que telemetría sigue funcionando (tests E2E)
+### Fase E1 — Upgrade Eino a v0.9.9 ✅
+- [x] `go.mod`: `eino v0.8.13` → `eino v0.9.9`
+- [x] `internal/llmgateway/eino_callbacks.go`: registros de callbacks (E2)
+- [x] Smoke: tokens contabilizados via `RecordUsage` + callback handlers
 
-### Fase 2: Orquestación (Graph Supervisor)
-- [ ] Diseñar grafo declarativo del supervisor
-- [ ] Implementar nodos individuales (load memory, retrieve, route, reply, delegate)
-- [ ] Migrar `supervisor.go` a `compose.Graph`
-- [ ] Tests unitarios por nodo + tests de integración del grafo completo
+### Fase E2 — Callbacks.Handler para telemetría ✅
+- [x] `eino_callbacks.go`: `RegisterEinoCallbacks()` con `ChatModel` + `Retriever` handlers
+- [x] `chatModelOnEnd`, `chatModelOnEndStream`, `retrieverOnEnd` extraen `TokenUsage`
+- [x] `eino_callbacks_test.go`: 5 unit tests
+- [x] `server.go`: llamada a `RegisterEinoCallbacks()` en `New()`
 
-### Fase 3: Avanzado (StateHandler + Graph Tool)
-- [ ] Implementar `StatePreHandler` para inyección de prompts
-- [ ] Convertir agentes especializados a `Graph Tool`
-- [ ] Habilitar composición dinámica de equipos de agentes
+### Fase E3 — Leaf + Router ADK ✅
+- [x] **Decisión arquitectónica:** `ChatModelAgent + AgentTool` en lugar de `prebuilt/supervisor` (NOT RECOMMENDED upstream)
+- [x] `adk_leaf.go`: builder `BuildLeafADK` + `LeafConfig`
+- [x] `adk_router.go`: builder `BuildRouterADK` + `RouterConfig`
+- [x] `adk_agent_tool.go`: helper `subAgentAsTool` + `SubAgentToolName`
+- [x] `adk_modes.go`: `runLeafADK`, `runSupervisorADK` con `AGENT_RUNTIME_ADK` flag
+- [x] `adk_architecture_test.go`: guardian test `TestNoPrebuiltSupervisorImport`
+- [x] `runner.go`: dispatch `adkRuntimeEnabled` env var
+- [x] Smoke router end-to-end con `minimax-m3` (deepseek también OK)
+- [x] Bugfixes BifrostChatModel: tool_call_id+name en Tool messages, assistant.tool_calls propagados, BifrostChatModel.Stream propaga tool_calls
 
-### Fase 4: EinoExt Evaluación
-- [ ] Auditar `eino-ext/retriever/pgvector` vs `EinoHybridRetriever`
-- [ ] Evaluar `eino-ext/middleware/ratelimit`
-- [ ] Decidir reemplazos vs mantener custom
+### Fase E4 — ModelRetryConfig ✅
+- [x] `adk_retry.go`: `defaultModelRetry()` con `IsRetryAble(ctx, err)` para 429/5xx/timeout
+- [x] `adk_retry_test.go`: 4 unit tests cubre todos los casos苦笑
+
+### Fase E5 — RAG Middleware ✅
+- [x] `adk_rag.go`: `ragMiddleware` implementa `ChatModelAgentMiddleware` con `BeforeModelRewriteState`
+- [x] `adk_rag_test.go`: 7 unit tests (rag_mode=always/tool_only/auto, queries con/sin pre-inject)
+- [x] `agents/rag_mode.go`: `NormalizeRagMode`, `ShouldPreInjectRAG`, `autoModePrefersPreInject`
+- [x] Migración 00028: `agents.rag_mode` columna + CHECK constraint
+
+### Fase D — Streaming SSE ✅ (parcial)
+- [x] `runner.go`: `Options.Stream` + `Options.Emit` fields
+- [x] `adk_runner.go`: `RunnerConfig.EnableStreaming=true` cuando stream=true
+- [x] `chatmodel_stream.go`: propaga tool_calls en deltas; accumulator index-keyed
+- [x] `agent_run.go` (handler): SSE headers antes de Run, Emit callback, Result.Streamed flag
+- [x] `result.go`: `Result.Streamed bool` para evitar duplicación de frames
+- [x] **Limitación conocida:** Router ADK deshabilita streaming (`runADKAgent(...,false,nil)`) por upstream bug en Eino ADK ToolNode (no re-ensambla tool_call fragments Bifrost/openrouter). Leaf ADK funciona con single-frame SSE. Bifrost token-by-token requiere más trabajo Bifrost-side.
+
+### Fase B — Reranker Cohere ✅ (stub)
+- [x] `llmgateway/reranker_cohere.go`: `CohereReranker` + `NewCohereRerankerFromEnv` + `NewCohereRerankerForTest`
+- [x] `llmgateway/reranker_cohere_test.go`: 5 unit tests (no-key noop, parsing, error, empty)
+- [ ] **Pendiente:** wirear `NewCohereRerankerFromEnv` en `BuildRetriever` (próxima fase)
+
+### Fase C — Métricas RAG + precision@k ✅
+- [x] `metrics/rag.go`: counters `rag_retrieval_requests_total`, `rag_reranker_*`, `rag_avg_*_per_run`
+- [x] `metrics/rag_test.go`: 3 unit tests
+- [x] `retrieval/eval.go`: `PrecisionAtK`, `ContainsAnyGroundTruth`, `NormalizeGroundTruthTokens`
+- [x] `retrieval/eval_test.go`: 6 unit tests
+- [x] `eino_adapter.go`: instrumentación de `Retrieve()` con métricas
+- [x] `handlers/metrics.go`: `WriteRAGPrometheus` en `/metrics`
+- [ ] **Pendiente:** integration con evaluation harness para activar `precision@k` real (requiere dataset curated)
+
+### Fuera de alcance (después de v1.0 OSS)
+- ❌ `compose.Graph` para Supervisor — `SupervisorGraph` legacy sigue activo via `AGENT_RUNTIME_ADK=false`
+- ❌ `compose.Chain` para RAG — RAG vive en `adk_rag.go` middleware (más simple)
+- ❌ `eino-ext/retriever/pgvector` — nuestro `EinoHybridRetriever` ya cubre HNSW+RRF
+- ❌ `eino-ext/middleware/ratelimit` — nuestro `dynamic_ratelimit.go` cubre el caso
 
 ---
 

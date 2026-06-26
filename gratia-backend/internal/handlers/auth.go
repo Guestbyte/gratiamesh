@@ -8,6 +8,7 @@ import (
 	"gratia/internal/auth"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
+	gratiamiddleware "gratia/internal/middleware"
 
 	"github.com/google/uuid"
 )
@@ -98,13 +99,27 @@ func RegisterHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Hand
 // LoginHandler autentica un usuario existente.
 func LoginHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// El middleware LoginAuditLogger inyecta el slot de auditoría en el
+		// contexto. Aquí lo poblamos para que aparezca en el log.
+		audit := gratiamiddleware.LoginAuditFromContext(r.Context())
+		var emailForAudit string
+
 		var req AuthRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			if audit != nil {
+				audit.Email = emailForAudit
+				audit.Outcome = gratiamiddleware.LoginOutcomeInvalidBody
+			}
 			httpx.WriteError(w, http.StatusBadRequest, "Invalid request")
 			return
 		}
+		emailForAudit = req.Email
 
 		if req.Email == "" || req.Password == "" {
+			if audit != nil {
+				audit.Email = emailForAudit
+				audit.Outcome = gratiamiddleware.LoginOutcomeMissingCredentials
+			}
 			httpx.WriteError(w, http.StatusBadRequest, "Email and password required")
 			return
 		}
@@ -112,13 +127,31 @@ func LoginHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 		// Buscar usuario por email
 		user, err := queries.GetUserByEmail(r.Context(), req.Email)
 		if err != nil {
+			if audit != nil {
+				audit.Email = emailForAudit
+				audit.Outcome = gratiamiddleware.LoginOutcomeUserNotFound
+			}
 			httpx.WriteError(w, http.StatusUnauthorized, "Invalid credentials")
 			return
 		}
 
 		// Verificar password
 		valid, err := auth.VerifyPassword(req.Password, user.PasswordHash)
-		if err != nil || !valid {
+		if err != nil {
+			if audit != nil {
+				audit.Email = emailForAudit
+				audit.UserID = user.ID.String()
+				audit.Outcome = gratiamiddleware.LoginOutcomeHashError
+			}
+			httpx.WriteError(w, http.StatusUnauthorized, "Invalid credentials")
+			return
+		}
+		if !valid {
+			if audit != nil {
+				audit.Email = emailForAudit
+				audit.UserID = user.ID.String()
+				audit.Outcome = gratiamiddleware.LoginOutcomeInvalidPassword
+			}
 			httpx.WriteError(w, http.StatusUnauthorized, "Invalid credentials")
 			return
 		}
@@ -126,18 +159,34 @@ func LoginHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 		// Generar tokens
 		accessToken, err := tokenSvc.GenerateToken(user.ID, user.Email, user.Role, 24*time.Hour)
 		if err != nil {
+			if audit != nil {
+				audit.Email = emailForAudit
+				audit.UserID = user.ID.String()
+				audit.Outcome = gratiamiddleware.LoginOutcomeTokenError
+			}
 			httpx.WriteError(w, http.StatusInternalServerError, "Failed to generate token")
 			return
 		}
 
 		refreshToken, err := tokenSvc.GenerateRefreshToken(user.ID)
 		if err != nil {
+			if audit != nil {
+				audit.Email = emailForAudit
+				audit.UserID = user.ID.String()
+				audit.Outcome = gratiamiddleware.LoginOutcomeTokenError
+			}
 			httpx.WriteError(w, http.StatusInternalServerError, "Failed to generate refresh token")
 			return
 		}
 
 		// Set cookie
 		auth.SetAuthCookie(w, accessToken, 86400)
+
+		if audit != nil {
+			audit.Email = emailForAudit
+			audit.UserID = user.ID.String()
+			audit.Outcome = gratiamiddleware.LoginOutcomeSuccess
+		}
 
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(AuthResponse{
