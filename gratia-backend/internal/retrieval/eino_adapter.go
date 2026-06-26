@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"gratia/internal/metrics"
 	"gratia/internal/repository/vectorrepo"
 
 	"github.com/cloudwego/eino/components/retriever"
@@ -117,6 +118,8 @@ func (e *EinoHybridRetriever) Retrieve(ctx context.Context, query string, opts .
 		return nil, fmt.Errorf("retriever not fully configured")
 	}
 
+	metrics.AddRetrievalRequest()
+
 	options := retriever.GetCommonOptions(&retriever.Options{TopK: &e.defaultTopK}, opts...)
 	topK := e.defaultTopK
 	if options.TopK != nil {
@@ -130,6 +133,7 @@ func (e *EinoHybridRetriever) Retrieve(ctx context.Context, query string, opts .
 
 	emb, err := e.embedder.Embed(ctx, query)
 	if err != nil {
+		metrics.AddRetrievalError()
 		return nil, fmt.Errorf("embed query: %w", err)
 	}
 
@@ -140,6 +144,7 @@ func (e *EinoHybridRetriever) Retrieve(ctx context.Context, query string, opts .
 
 	chunks, err := e.vectors.SearchHybridChunks(ctx, emb, e.embeddingModel, knowledgeFilter, query, candidateK)
 	if err != nil {
+		metrics.AddRetrievalError()
 		return nil, fmt.Errorf("search hybrid: %w", err)
 	}
 
@@ -156,8 +161,11 @@ func (e *EinoHybridRetriever) Retrieve(ctx context.Context, query string, opts .
 	}
 
 	if e.reranker != nil && len(docs) > topK {
+		metrics.AddRerankerRequest()
 		reranked, rErr := e.reranker.Rerank(ctx, query, docs, topK)
 		if rErr != nil {
+			metrics.AddRerankerError()
+			metrics.AddRerankerDegraded()
 			// Degraded mode: fall back to topK by RRF score.
 			SortByScoreDesc(docs)
 			if topK < len(docs) {
@@ -171,5 +179,6 @@ func (e *EinoHybridRetriever) Retrieve(ctx context.Context, query string, opts .
 		docs = docs[:topK]
 	}
 
+	metrics.ObserveRetrievalDocs(candidateK, len(docs))
 	return docs, nil
 }
