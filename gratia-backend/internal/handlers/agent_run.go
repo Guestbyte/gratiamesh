@@ -117,6 +117,14 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		span.SetAttributes(attribute.String("langfuse.user.id", userIDStr))
 	}
 
+	// For streaming runs the headers must go out before we call Run(),
+	// otherwise the client (RooCode, browser EventSource, curl) buffers
+	// until the entire response is built. writeAgentStreamHeaders
+	// also flushes a flusher when one is available.
+	if req.Stream {
+		writeAgentStreamHeaders(w)
+	}
+
 	if req.Async {
 		if req.Stream {
 			httpx.WriteError(w, http.StatusBadRequest, "async and stream cannot be used together")
@@ -161,8 +169,17 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	result, err := agentrun.Run(ctx, queries, agent, agentrun.Options{
 		SessionID: sessionID,
 		Store:     store,
+		Stream:    req.Stream,
+		Emit:      streamEmitFunc(w),
 	})
 	if err != nil {
+		if req.Stream && headersWritten(w) {
+			// SSE error: emit a structured event the client can parse,
+			// then close the stream with [DONE].
+			_, _ = w.Write([]byte("event: error\ndata: " + jsonEscape(err.Error()) + "\n\n"))
+			_, _ = w.Write([]byte("data: [DONE]\n\n"))
+			return
+		}
 		writeRunnerError(w, err)
 		return
 	}
@@ -237,8 +254,25 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if req.Stream && result.ChatModel != nil {
-		writeAgentStream(w, store, sessionID, result)
+// Streaming runs: if the runtime produced per-chunk Emit callbacks
+	// (leaf ADK), the body is already written; we just persist the final
+	// message and close. If the runtime was non-streaming (router ADK and
+	// the legacy SupervisorGraph) we emit the final assistant message as a
+	// single SSE frame so the client gets the response.
+	if req.Stream {
+		if result.Message != nil {
+			_ = store.Append(context.Background(), sessionID, result.Message)
+			if !result.Streamed && result.Message.Content != "" {
+				_, _ = w.Write([]byte("data: " + jsonEscape(result.Message.Content) + "\n\n"))
+				if f, ok := w.(http.Flusher); ok {
+					f.Flush()
+				}
+			}
+		}
+		_, _ = w.Write([]byte("data: [DONE]\n\n"))
+		if f, ok := w.(http.Flusher); ok {
+			f.Flush()
+		}
 		return
 	}
 
@@ -254,6 +288,58 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		CalledAgent:     result.CalledAgent,
 		CalledAgentName: result.CalledAgentName,
 	})
+}
+
+// writeAgentStreamHeaders sets the SSE response headers and writes a
+// flusher-compatible header. Safe to call when req.Stream=false: it is
+// a no-op (the headers are only sent when req.Stream=true).
+func writeAgentStreamHeaders(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+	if f, ok := w.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+// headersWritten is a tiny helper used by the streaming path: when
+// SSE headers are out, a subsequent error must not switch to JSON.
+func headersWritten(w http.ResponseWriter) bool {
+	return w.Header().Get("Content-Type") == "text/event-stream"
+}
+
+// streamEmitFunc returns a callback suitable for agentrun.Options.Emit
+// when the client wants SSE. Each assistant delta is forwarded as a
+// `data: {content}` frame, flushed immediately. Returns nil when the
+// request didn't opt into streaming.
+func streamEmitFunc(w http.ResponseWriter) func(*schema.Message) {
+	if w.Header().Get("Content-Type") != "text/event-stream" {
+		return nil
+	}
+	f, _ := w.(http.Flusher)
+	return func(m *schema.Message) {
+		if m == nil {
+			return
+		}
+		// Skip non-Assistant events: tool messages have their own
+		// stream of content but the legacy SSE protocol only renders
+		// Assistant text deltas. Tool calls (tool_calls field) and the
+		// final message are surfaced via ToolCalls/Response on the
+		// final AgentRunResponse (sent by the JSON path) — but in SSE
+		// mode there's no JSON; the [DONE] frame signals end of stream.
+		if m.Role != schema.Assistant {
+			return
+		}
+		if m.Content == "" {
+			return
+		}
+		_, _ = w.Write([]byte("data: " + jsonEscape(m.Content) + "\n\n"))
+		if f != nil {
+			f.Flush()
+		}
+	}
 }
 
 // resolveAgentSession parses an incoming session_id or mints a new one

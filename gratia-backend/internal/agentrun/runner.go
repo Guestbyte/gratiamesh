@@ -9,6 +9,7 @@ import (
 	"gratia/internal/agents/memory"
 	"gratia/internal/db"
 
+	"github.com/cloudwego/eino/schema"
 	"github.com/google/uuid"
 )
 
@@ -19,6 +20,13 @@ type Options struct {
 	SessionID uuid.UUID
 	RunID     uuid.UUID
 	Store     memory.Store
+	// Stream asks the runner to deliver intermediate chunks (assistant
+	// text deltas) when the underlying agent supports streaming
+	// (currently: the Eino ADK runtime). Emit, when non-nil, is called
+	// for every chunk the runner produces. The legacy (non-ADK)
+	// runtime ignores Stream/Emit.
+	Stream bool
+	Emit   func(*schema.Message)
 }
 
 // adkRuntimeEnabled reports whether the ADK-backed agent runner should be
