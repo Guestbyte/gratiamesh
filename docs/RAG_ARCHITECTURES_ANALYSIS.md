@@ -1,6 +1,6 @@
 # Análisis: 4 arquitecturas RAG vs GratiaMesh
 
-> Última actualización: 2026-06-05  
+> Última actualización: 2026-06-25 (Fase 2: reranker stub + métricas + streaming SSE)  
 > Fuente: [I Tested 4 RAG Architectures. One Survived Production.](https://blog.stackademic.com/i-tested-4-rag-architectures-one-survived-production-42e60a000dc4) (Stackademic, May 2026)  
 > Relacionado: [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md), [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`TODO.md`](../TODO.md) § Knowledge RAG
 
@@ -15,11 +15,21 @@ El artículo compara cuatro arquitecturas RAG en un corpus real (~50k documentos
 | Arquitectura (artículo) | Estado en GratiaMesh | Ajuste recomendado |
 |-------------------------|----------------------|--------------------|
 | Naive RAG | Superado (nunca fue solo vector) | No regresar; usar como baseline de tests |
-| **Hybrid + Rerank** | **Híbrido ✅ / Rerank ❌** | **Prioridad P0** — cerrar el gap del reranker |
-| Agentic RAG | Parcial (~40%) | P1 — retrieval bajo demanda + routing |
+| **Hybrid + Rerank** | **Híbrido ✅ / Rerank ✅ stub (Cohere)** | **Fase 2 iniciada**: CohereReranker stub en `llmgateway/reranker_cohere.go`; pendiente wiring en `BuildRetriever` + métricas precision@k reales |
+| Agentic RAG | **Implementado ~80%** (E3 router ADK + E5 rag_mode) | E1–E5 completos (ver `EINO_RESEARCH_AND_PLAN.md`); pendiente: rerank wiring, evaluation harness |
 | GraphRAG | **MVP implementado** (grafo PG + tools) | P2 — ver [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md) |
 
 **Conclusión para GratiaMesh:** la arquitectura que mejor se acopla al monolito Go + PostgreSQL único es **Hybrid + Rerank como default**, evolucionando hacia **routing agéntico selectivo** y **GraphRAG ligero en Postgres** (no Microsoft GraphRAG completo) donde las métricas lo justifiquen.
+
+### Compatibilidad con el substrate Eino (2026-06-25)
+
+La fase 2 del plan Eino (ver [`EINO_RESEARCH_AND_PLAN.md`](EINO_RESEARCH_AND_PLAN.md)) introduce `ChatModelAgent + AgentTool` como nuevo substrate para orquestación multi-agente. Implicaciones para RAG:
+
+- **Pre-inyección migra a `adk.ChatModelAgentMiddleware`** (`adk_rag.go`): el `BeforeModelRewriteState` re-escribe el system prompt con chunks retrieved, igual que `supervisor.go` legacy pero via middleware (más limpio, test-friendly).
+- **`rag_mode` flag** (`agents/rag_mode.go`): por agente, controla si el middleware pre-inyecta (`always`), nunca (`tool_only`), o decide heurísticamente (`auto`).
+- **Métricas RAG Prometheus** (`metrics/rag.go`): `rag_retrieval_requests_total`, `rag_reranker_requests_total`, `rag_avg_kept_per_run`, `rag_avg_pool_per_run`, `rag_avg_pool_to_kept_ratio`. Visibles en `/metrics`.
+- **Feature flag `AGENT_RUNTIME_ADK`** (`agentrun/runner.go`): `false` = legacy SupervisorGraph + pre-inject manual; `true` = Eino ADK + middleware. Default `false` para rollback; opt-in via env var.
+- **Streaming SSE** (`adk_runner.go` + `agent_run.go`): Leaf ADK hace single-frame SSE (Bifrost token-by-token parcial, pendiente upstream bug en tool_call fragment re-assembly). Router ADK deshabilita streaming por la misma razón.
 
 ---
 
@@ -564,8 +574,12 @@ Esta progresión respeta PostgreSQL único, Bifrost como gateway, la cola `backg
 | [`TODO.md`](../TODO.md) L61–72 | Backlog RAG explícito del equipo |
 | [`ARCHITECTURE.md`](../ARCHITECTURE.md) §T11 | Hybrid RRF (doc parcialmente stale) |
 | [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) | L4 Conocimiento, PG único |
+| [`EINO_RESEARCH_AND_PLAN.md`](EINO_RESEARCH_AND_PLAN.md) | Plan Eino + ADK + RAG middleware (E1–E5 + D) |
 | `gratia-backend/internal/repository/vectorrepo/repo.go` | Implementación RRF actual |
-| `gratia-backend/internal/agents/supervisor.go` | Pre-inyección RAG |
+| `gratia-backend/internal/agents/rag_mode.go` | `rag_mode` flag (always/tool_only/auto) |
+| `gratia-backend/internal/agentrun/adk_rag.go` | ADK RAG middleware (substituye pre-inject manual) |
+| `gratia-backend/internal/llmgateway/reranker_cohere.go` | Cohere reranker stub (Fase 2) |
+| `gratia-backend/internal/metrics/rag.go` | Métricas Prometheus RAG (Fase 2) |
 
 ## Referencia externa
 

@@ -7,6 +7,7 @@ import (
 
 	"gratia/internal/docs"
 	"gratia/internal/handlers"
+	gratiamiddleware "gratia/internal/middleware"
 )
 
 // registerAuthRoutes wires register, login, logout, and the /me endpoint.
@@ -26,7 +27,7 @@ func (s *Server) registerAuthRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/auth/login", handlers.LoginHandler(deps.queries, deps.tokenSvc), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/auth/login", gratiamiddleware.LoginAuditLogger(handlers.LoginHandler(deps.queries, deps.tokenSvc)), &docs.Route{
 		Summary:     "Login",
 		Description: "Autenticaci?n de usuario y emisi?n de tokens.",
 		OperationID: "loginUser",
