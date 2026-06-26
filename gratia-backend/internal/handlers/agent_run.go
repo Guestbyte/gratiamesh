@@ -392,29 +392,6 @@ func writeRunnerError(w http.ResponseWriter, err error) {
 	}
 }
 
-func writeAgentStream(w http.ResponseWriter, store *memory.PostgresMessageStore, sessionID uuid.UUID, result agentrun.Result) {
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
-	w.WriteHeader(http.StatusOK)
-	flusher, ok := w.(http.Flusher)
-	if !ok {
-		httpx.WriteError(w, http.StatusInternalServerError, "streaming not supported")
-		return
-	}
-
-	if result.Message != nil {
-		// Use a fresh context: the runner has completed and we don't
-		// want a client disconnect to cancel the trailing DB Append.
-		_ = store.Append(context.Background(), sessionID, result.Message)
-		_, _ = w.Write([]byte("data: " + jsonEscape(result.Message.Content) + "\n\n"))
-		flusher.Flush()
-	}
-
-	_, _ = w.Write([]byte("data: [DONE]\n\n"))
-	flusher.Flush()
-}
-
 func jsonEscape(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
