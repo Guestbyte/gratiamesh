@@ -17,7 +17,7 @@ El artículo compara cuatro arquitecturas RAG en un corpus real (~50k documentos
 | Naive RAG | Superado (nunca fue solo vector) | No regresar; usar como baseline de tests |
 | **Hybrid + Rerank** | **Híbrido ✅ / Rerank ✅ stub (Cohere)** | **Fase 2 iniciada**: CohereReranker stub en `llmgateway/reranker_cohere.go`; pendiente wiring en `BuildRetriever` + métricas precision@k reales |
 | Agentic RAG | **Implementado ~80%** (E3 router ADK + E5 rag_mode) | E1–E5 completos (ver `EINO_RESEARCH_AND_PLAN.md`); pendiente: rerank wiring, evaluation harness |
-| GraphRAG | **MVP implementado** (grafo PG + tools) | P2 — ver [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md) |
+| GraphRAG | **Fase 4 entregada** (extracción LLM + embeddings + búsqueda semántica + RRF + UI Cytoscape) | ✅ Ver [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md) §Fase 4 (T4.1–T4.7) |
 
 **Conclusión para GratiaMesh:** la arquitectura que mejor se acopla al monolito Go + PostgreSQL único es **Hybrid + Rerank como default**, evolucionando hacia **routing agéntico selectivo** y **GraphRAG ligero en Postgres** (no Microsoft GraphRAG completo) donde las métricas lo justifiquen.
 
