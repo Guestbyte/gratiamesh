@@ -1,7 +1,8 @@
 # Estado Actual — GratiaMesh
 
-> Última actualización: **2026-06-26**
-> Migraciones Goose: **00028** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
+> Última actualización: **2026-06-29**
+> Migraciones Goose: **00029** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
+> Rama activa de desarrollo: `feat/graph-fase4-text-extraction` (Fase 4 graph memory, ver `docs/GRAPH_MEMORY_PLAN.md` §Fase 4)
 > PRs abiertos: `feat/rag-fase2-adk-streaming` (RAG Fase 2 + ADK streaming + login audit) — pendiente merge a `main`
 
 ## TL;DR
