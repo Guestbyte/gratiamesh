@@ -2327,6 +2327,204 @@
       if (tab === 'nodes') loadGraphNodes();
       if (tab === 'edges') loadGraphEdges();
       if (tab === 'mutations') loadGraphMutations();
+      if (tab === 'graphview') loadGraphView();
+      if (tab === 'settings') loadExtractionConfig();
+    }
+
+    // ============================================================
+    // Fase 4 (T4.6): Graph view (Cytoscape) + extraction config (settings)
+    // ============================================================
+
+    let graphCyInstance = null;
+
+    async function loadGraphView() {
+      const statsEl = document.getElementById('detail-graph-render-stats');
+      if (statsEl) statsEl.textContent = 'Loading…';
+      try {
+        const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/graph/render?max_nodes=200`, {
+          credentials: 'include',
+        });
+        if (!res.ok) {
+          if (statsEl) statsEl.textContent = `Error ${res.status}`;
+          return;
+        }
+        const data = await res.json();
+        renderCytoscape(data.nodes || [], data.edges || []);
+        if (statsEl) {
+          const trunc = data.truncated ? ' (truncated)' : '';
+          statsEl.textContent = `${data.nodes.length} nodes · ${data.edges.length} edges${trunc}`;
+        }
+      } catch (err) {
+        if (statsEl) statsEl.textContent = 'Network error';
+        console.error('loadGraphView', err);
+      }
+    }
+
+    function refreshGraphView() {
+      loadGraphView();
+    }
+
+    function renderCytoscape(nodes, edges) {
+      const container = document.getElementById('detail-graph-canvas');
+      if (!container || typeof cytoscape === 'undefined') return;
+      if (graphCyInstance) {
+        graphCyInstance.destroy();
+        graphCyInstance = null;
+      }
+      const cyNodes = nodes.map((n) => ({
+        data: { id: n.id, label: n.name, kind: n.label, props: n.properties || {} },
+      }));
+      const cyEdges = edges.map((e) => ({
+        data: { id: e.id, source: e.source, target: e.target, label: e.rel_type },
+      }));
+      graphCyInstance = cytoscape({
+        container,
+        elements: { nodes: cyNodes, edges: cyEdges },
+        layout: { name: 'cose', animate: false, fit: true, padding: 30 },
+        style: [
+          { selector: 'node', style: { 'background-color': '#3b82f6', 'label': 'data(label)', 'color': '#0f172a', 'font-size': 10, 'text-wrap': 'wrap', 'text-max-width': 80 } },
+          { selector: 'node[kind = "Person"]', style: { 'background-color': '#10b981' } },
+          { selector: 'node[kind = "Organization"]', style: { 'background-color': '#f59e0b' } },
+          { selector: 'node[kind = "Location"]', style: { 'background-color': '#ef4444' } },
+          { selector: 'node[kind = "Concept"]', style: { 'background-color': '#8b5cf6' } },
+          { selector: 'edge', style: { 'width': 1.2, 'line-color': '#94a3b8', 'target-arrow-color': '#94a3b8', 'target-arrow-shape': 'triangle', 'curve-style': 'bezier', 'label': 'data(label)', 'font-size': 8, 'color': '#475569' } },
+        ],
+        minZoom: 0.2,
+        maxZoom: 3,
+        wheelSensitivity: 0.2,
+      });
+      graphCyInstance.on('tap', 'node', (evt) => {
+        const n = evt.target.data();
+        alert(`${n.label} (${n.kind})\n\n` + JSON.stringify(n.props || {}, null, 2));
+      });
+    }
+
+    let extractionConfigCache = null;
+
+    async function loadExtractionConfig() {
+      if (!currentKnowledgeId) return;
+      const promptEl = document.getElementById('extraction-prompt');
+      const entityEl = document.getElementById('extraction-entity-types');
+      const relEl = document.getElementById('extraction-rel-types');
+      const embedEl = document.getElementById('extraction-entity-embed');
+      const statusEl = document.getElementById('extraction-save-status');
+      if (statusEl) statusEl.textContent = 'Loading…';
+      try {
+        const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/graph/extraction-config`, {
+          credentials: 'include',
+        });
+        if (!res.ok) {
+          if (statusEl) statusEl.textContent = `Error ${res.status}`;
+          return;
+        }
+        const cfg = await res.json();
+        extractionConfigCache = cfg;
+        if (promptEl) promptEl.value = cfg.prompt_template || '';
+        if (entityEl) entityEl.value = (cfg.allowed_entity_types || []).join(', ');
+        if (relEl) relEl.value = (cfg.allowed_rel_types || []).join(', ');
+        if (embedEl) embedEl.checked = !!cfg.entity_embedding_enabled;
+        if (statusEl) statusEl.textContent = `Loaded (default prompt: ${cfg.default_prompt_length || '?'} chars).`;
+      } catch (err) {
+        if (statusEl) statusEl.textContent = 'Network error';
+        console.error('loadExtractionConfig', err);
+      }
+    }
+
+    async function saveExtractionConfig() {
+      if (!currentKnowledgeId) return;
+      const promptEl = document.getElementById('extraction-prompt');
+      const entityEl = document.getElementById('extraction-entity-types');
+      const relEl = document.getElementById('extraction-rel-types');
+      const embedEl = document.getElementById('extraction-entity-embed');
+      const statusEl = document.getElementById('extraction-save-status');
+      if (statusEl) statusEl.textContent = 'Saving…';
+      const body = {
+        prompt_template: promptEl?.value || '',
+        allowed_entity_types: (entityEl?.value || '').split(',').map((s) => s.trim()).filter(Boolean),
+        allowed_rel_types: (relEl?.value || '').split(',').map((s) => s.trim()).filter(Boolean),
+        entity_embedding_enabled: !!embedEl?.checked,
+      };
+      try {
+        const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/graph/extraction-config`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(body),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          if (statusEl) statusEl.textContent = `Error ${res.status}: ${err.error || ''}`;
+          return;
+        }
+        if (statusEl) statusEl.textContent = 'Saved.';
+      } catch (err) {
+        if (statusEl) statusEl.textContent = 'Network error';
+        console.error('saveExtractionConfig', err);
+      }
+    }
+
+    async function resetExtractionPrompt() {
+      const promptEl = document.getElementById('extraction-prompt');
+      const statusEl = document.getElementById('extraction-prompt-status');
+      if (promptEl) promptEl.value = '';
+      if (statusEl) statusEl.textContent = 'Reset to default. Save to apply.';
+    }
+
+    async function testExtractionPrompt() {
+      const text = window.prompt('Paste a chunk of text to test the extractor on:');
+      if (!text) return;
+      const statusEl = document.getElementById('extraction-prompt-status');
+      if (statusEl) statusEl.textContent = 'Testing…';
+      try {
+        const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/graph/extraction-config/test`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ text }),
+        });
+        if (!res.ok) {
+          if (statusEl) statusEl.textContent = `Error ${res.status}`;
+          return;
+        }
+        const data = await res.json();
+        const preview = data.prompt_preview || '';
+        const truncated = preview.length > 500 ? preview.slice(0, 500) + '…' : preview;
+        if (statusEl) statusEl.textContent = `OK. ${data.warning || ''} Preview: ${truncated}`;
+      } catch (err) {
+        if (statusEl) statusEl.textContent = 'Network error';
+        console.error('testExtractionPrompt', err);
+      }
+    }
+
+    let graphSearchDebounce = null;
+    function onGraphSearchInput() {
+      if (graphSearchDebounce) clearTimeout(graphSearchDebounce);
+      graphSearchDebounce = setTimeout(() => {
+        const q = document.getElementById('detail-graph-search')?.value?.trim() || '';
+        if (!q) {
+          // Empty query: reload full render.
+          loadGraphView();
+          return;
+        }
+        // Highlight matching nodes (lexical only on the client side;
+        // semantic ranking would need a server round-trip; the existing
+        // /render endpoint + search_graph_nodes tool cover that).
+        if (graphCyInstance) {
+          const lc = q.toLowerCase();
+          graphCyInstance.nodes().forEach((n) => {
+            const hit = (n.data('label') || '').toLowerCase().includes(lc)
+              || (n.data('kind') || '').toLowerCase().includes(lc);
+            n.style('background-color', hit ? '#ef4444' : '#3b82f6');
+            n.style('border-width', hit ? 2 : 0);
+            n.style('border-color', '#0f172a');
+          });
+          const statsEl = document.getElementById('detail-graph-render-stats');
+          if (statsEl) {
+            const matches = graphCyInstance.nodes().filter((n) => (n.data('label') || '').toLowerCase().includes(lc));
+            statsEl.textContent = `${matches.length} matches in current view`;
+          }
+        }
+      }, 200);
     }
 
     function renderDetailGraphMeta(k) {
