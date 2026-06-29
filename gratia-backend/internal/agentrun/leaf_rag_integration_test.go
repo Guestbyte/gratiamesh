@@ -38,11 +38,14 @@ func (c *captureChatModel) BindTools(_ []*schema.ToolInfo) error { return nil }
 func TestRunLeafInjectsRetrievedContext(t *testing.T) {
 	url := os.Getenv("DATABASE_URL")
 	if url == "" {
-		url = "postgres://gratia:gratia@gratia-db:5432/gratia?sslmode=disable&search_path=gratia"
+		url = "postgres://gratia:gratia@localhost:5432/gratia?sslmode=disable&search_path=gratia"
 	}
 	pool, err := pgxpool.New(context.Background(), url)
 	if err != nil {
-		t.Fatalf("connect: %v", err)
+		t.Skipf("connect: %v", err)
+	}
+	if err := pool.Ping(context.Background()); err != nil {
+		t.Skipf("ping: %v", err)
 	}
 	defer pool.Close()
 	db.Pool = pool

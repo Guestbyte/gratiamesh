@@ -78,7 +78,7 @@ help: check-go
 	@echo "  make verify-release    test-all + build + docker-build + docker-smoke"
 	@echo "  make dev-observability Start with Jaeger (T17)"
 	@echo "  make seed              Import demo LLMs + knowledge + agents (requires: make dev)"
-	@echo "  make dev-clean         WIPE Postgres + SeaweedFS + MinIO volumes (DESTRUCTIVE)"
+	@echo "  make dev-clean         WIPE Postgres + SeaweedFS volumes (DESTRUCTIVE)"
 	@echo "  make dev-reset         dev-clean + dev + seed (fresh local install)"
 	@echo "  make ps                Show running containers"
 	@echo "  make compose-config    Validate docker-compose.yml"
@@ -183,7 +183,6 @@ dev: secrets-init
 	@echo "  Postgres    : localhost:5432"
 	@echo "  Tika        : http://localhost:9998"
 	@echo "  SeaweedFS   : http://localhost:8333 (S3 API, platform storage)"
-	@echo "  MinIO (ext) : http://localhost:9000 (S3 API) · console http://localhost:9001"
 
 dev-down:
 	@echo "[dev-down] Stopping stack..."
@@ -194,14 +193,14 @@ seed:
 	@bash $(ROOT)/scripts/seed-import.sh "$(SEED_FILE)" "$(GRATIA_URL)"
 
 dev-clean:
-	@echo "[dev-clean] WARNING: Deletes ALL local data (Postgres, SeaweedFS S3, MinIO)."
+	@echo "[dev-clean] WARNING: Deletes ALL local data (Postgres, SeaweedFS S3)."
 	@echo "[dev-clean] LLM keys in DB, knowledge files, agents, users (except migrations on next dev)."
 	@read -p "Type 'yes' to confirm: " confirm && [ "$${confirm}" = "yes" ] || exit 1
 	$(MAKE_CMD) dev-down
 	@echo "[dev-clean] Removing volume data (docker-created files may need root)..."
 	@docker run --rm -v "$(ROOT)/.docker-volumes:/data" alpine \
-		sh -c 'rm -rf /data/pgdata /data/seaweedfs /data/minio' \
-		|| rm -rf "$(ROOT)/.docker-volumes/pgdata" "$(ROOT)/.docker-volumes/seaweedfs" "$(ROOT)/.docker-volumes/minio"
+		sh -c 'rm -rf /data/pgdata /data/seaweedfs' \
+		|| rm -rf "$(ROOT)/.docker-volumes/pgdata" "$(ROOT)/.docker-volumes/seaweedfs"
 	@echo "[dev-clean] Volumes removed. Run 'make dev' then 'make seed'."
 
 dev-reset:

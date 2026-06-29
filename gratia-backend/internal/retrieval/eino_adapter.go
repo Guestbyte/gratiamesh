@@ -110,6 +110,14 @@ func (e *EinoHybridRetriever) SetReranker(r Reranker) {
 	e.reranker = r
 }
 
+// CandidatePoolSize returns the pre-rerank hybrid pool width (topK multiplier).
+func (e *EinoHybridRetriever) CandidatePoolSize() int {
+	if e == nil {
+		return 0
+	}
+	return e.candidateK
+}
+
 func (e *EinoHybridRetriever) Retrieve(ctx context.Context, query string, opts ...retriever.Option) ([]*schema.Document, error) {
 	if e == nil {
 		return nil, fmt.Errorf("retriever not configured")

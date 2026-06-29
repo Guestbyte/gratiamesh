@@ -44,7 +44,7 @@ func GraphTools(deps GraphToolDeps) []agents.Tool {
 func searchGraphNodesTool(deps GraphToolDeps) agents.Tool {
 	return agents.Tool{
 		Name:        "search_graph_nodes",
-		Description: "Search shared graph memory nodes by name (trigram fuzzy match).",
+		Description: "Search shared graph memory nodes by name (trigram) and optional semantic embedding when enabled on the collection.",
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -76,11 +76,19 @@ func searchGraphNodesTool(deps GraphToolDeps) agents.Tool {
 			if err != nil {
 				return "", err
 			}
-			nodes, err := deps.Repo.SearchNodes(ctx, ids, strings.TrimSpace(params.Query), params.Limit)
+			hits, err := HybridSearchGraphNodes(
+				ctx,
+				deps.Queries,
+				deps.Repo,
+				ids,
+				strings.TrimSpace(params.Query),
+				params.Limit,
+				nil,
+			)
 			if err != nil {
 				return "", err
 			}
-			b, _ := json.Marshal(nodes)
+			b, _ := json.Marshal(hits)
 			return string(b), nil
 		},
 	}
