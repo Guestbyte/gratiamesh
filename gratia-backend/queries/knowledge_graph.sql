@@ -102,3 +102,29 @@ SELECT * FROM gratia.knowledge_graph_mutations
 WHERE knowledge_id = $1
 ORDER BY created_at DESC
 LIMIT $2 OFFSET $3;
+
+-- name: UpdateKnowledgeGraphConfig :one
+UPDATE gratia.knowledge
+SET graph_config = sqlc.arg('graph_config'),
+    updated_at = now()
+WHERE id = sqlc.arg('id')
+RETURNING *;
+
+-- name: UpdateKnowledgeEmbeddingLLM :one
+UPDATE gratia.knowledge
+SET embedding_llm_id = sqlc.arg('embedding_llm_id'),
+    updated_at = now()
+WHERE id = sqlc.arg('id')
+RETURNING *;
+
+-- name: ListGraphNodesForRender :many
+SELECT id, knowledge_id, label, name, properties
+FROM gratia.knowledge_graph_nodes
+WHERE knowledge_id = $1
+ORDER BY created_at ASC
+LIMIT $2;
+
+-- name: ListGraphEdgesForRender :many
+SELECT id, knowledge_id, source_node_id, target_node_id, rel_type, properties, weight
+FROM gratia.knowledge_graph_edges
+WHERE knowledge_id = $1;

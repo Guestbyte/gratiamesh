@@ -15,6 +15,7 @@ import (
 	"gratia/internal/jobqueue"
 	"gratia/internal/metrics"
 	"gratia/internal/repository/graphrepo"
+	"gratia/internal/textgraphsvc"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -566,4 +567,302 @@ var errStartNodeRequired = errors.New("start_node_id or start_name required")
 func writeJSON(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+// =============================================================================
+// Fase 4 extraction-config + render endpoints (T4.5)
+//
+// The frontend admin (knowledge.astro → Settings tab) talks to these
+// endpoints to read/write the per-collection extraction configuration
+// (prompt override, allowed types, embeddings toggle) and to render the
+// graph nodes/edges into a Cytoscape-ready payload.
+// =============================================================================
+
+// extractionConfigResponse is the wire shape returned by GET and PUT
+// /api/v1/knowledge/{id}/graph/extraction-config. It is intentionally
+// wider than what the admin needs to expose the tuning knobs the
+// worker reads (extraction_llm_id, allowed_entity_types, etc.).
+type extractionConfigResponse struct {
+	PromptTemplate            string   `json:"prompt_template"`
+	DefaultPrompt            string   `json:"default_prompt"`
+	AllowedEntityTypes       []string `json:"allowed_entity_types"`
+	AllowedRelTypes          []string `json:"allowed_rel_types"`
+	ExtractionLLMID           *uuid.UUID `json:"extraction_llm_id"`
+	ExtractionMaxEntities    int        `json:"extraction_max_entities_per_chunk"`
+	ExtractionMaxRels         int        `json:"extraction_max_relationships_per_chunk"`
+	EntityEmbeddingEnabled   bool       `json:"entity_embedding_enabled"`
+	EntityEmbeddingLLMID     *uuid.UUID `json:"entity_embedding_llm_id"`
+}
+
+// GetExtractionConfig GET /api/v1/knowledge/{id}/graph/extraction-config
+func GetExtractionConfig(w http.ResponseWriter, r *http.Request) {
+	knowledgeID, ok := parseKnowledgeID(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	know, ok := requireGraphKnowledge(ctx, q, knowledgeID)
+	if !ok {
+		httpx.WriteError(w, http.StatusNotFound, "graph knowledge not found")
+		return
+	}
+	if _, ok := requireAdmin(w, r, q); !ok {
+		httpx.WriteError(w, http.StatusForbidden, "admin only")
+		return
+	}
+
+	cfg := graphsvc.ParseConfig(know.GraphConfig)
+	resp := extractionConfigResponse{
+		PromptTemplate:          cfg.PromptTemplate,
+		DefaultPrompt:           textgraphsvc.RenderDefaultPrompt(know.Name, cfg.SchemaHint, cfg.AllowedEntityTypes, cfg.AllowedRelTypes),
+		AllowedEntityTypes:      cfg.AllowedEntityTypes,
+		AllowedRelTypes:         cfg.AllowedRelTypes,
+		ExtractionMaxEntities:   cfg.ExtractionMaxEntities,
+		ExtractionMaxRels:        cfg.ExtractionMaxRels,
+		EntityEmbeddingEnabled:  cfg.EntityEmbeddingEnabled,
+	}
+	if know.EmbeddingLLMID.Valid {
+		id := know.EmbeddingLLMID.UUID
+		resp.EntityEmbeddingLLMID = &id
+	}
+	writeJSON(w, resp)
+}
+
+// PutExtractionConfig PUT /api/v1/knowledge/{id}/graph/extraction-config
+func PutExtractionConfig(w http.ResponseWriter, r *http.Request) {
+	knowledgeID, ok := parseKnowledgeID(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	if _, ok := requireAdmin(w, r, q); !ok {
+		httpx.WriteError(w, http.StatusForbidden, "admin only")
+		return
+	}
+	var body struct {
+		PromptTemplate         *string  `json:"prompt_template"`
+		AllowedEntityTypes     []string `json:"allowed_entity_types"`
+		AllowedRelTypes        []string `json:"allowed_rel_types"`
+		ExtractionLLMID        *uuid.UUID `json:"extraction_llm_id"`
+		ExtractionMaxEntities  *int     `json:"extraction_max_entities_per_chunk"`
+		ExtractionMaxRels       *int     `json:"extraction_max_relationships_per_chunk"`
+		EntityEmbeddingEnabled *bool    `json:"entity_embedding_enabled"`
+		EntityEmbeddingLLMID   *uuid.UUID `json:"entity_embedding_llm_id"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024)).Decode(&body); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	if body.PromptTemplate != nil {
+		if err := textgraphsvc.ValidateUserPrompt(*body.PromptTemplate); err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+
+	know, ok := requireGraphKnowledge(ctx, q, knowledgeID)
+	if !ok {
+		httpx.WriteError(w, http.StatusNotFound, "graph knowledge not found")
+		return
+	}
+
+	// Merge into the existing graph_config JSONB by updating only the
+	// fields we received. We do this in memory and PATCH the column
+	// back rather than REPLACE so we don't lose unrelated keys.
+	cfg := graphsvc.ParseConfig(know.GraphConfig)
+	if body.PromptTemplate != nil {
+		cfg.PromptTemplate = *body.PromptTemplate
+	}
+	if body.AllowedEntityTypes != nil {
+		cfg.AllowedEntityTypes = body.AllowedEntityTypes
+	}
+	if body.AllowedRelTypes != nil {
+		cfg.AllowedRelTypes = body.AllowedRelTypes
+	}
+	if body.ExtractionMaxEntities != nil && *body.ExtractionMaxEntities > 0 {
+		cfg.ExtractionMaxEntities = *body.ExtractionMaxEntities
+	}
+	if body.ExtractionMaxRels != nil && *body.ExtractionMaxRels > 0 {
+		cfg.ExtractionMaxRels = *body.ExtractionMaxRels
+	}
+	if body.EntityEmbeddingEnabled != nil {
+		cfg.EntityEmbeddingEnabled = *body.EntityEmbeddingEnabled
+	}
+	raw, _ := json.Marshal(cfg)
+	if _, err := q.UpdateKnowledgeGraphConfig(ctx, db.UpdateKnowledgeGraphConfigParams{
+		ID:          knowledgeID,
+		GraphConfig: raw,
+	}); err != nil {
+		httpx.WriteError(w, http.StatusInternalServerError, "save failed")
+		return
+	}
+	// Embedding LLM is on the knowledge row, not the JSONB config.
+	if body.EntityEmbeddingLLMID != nil {
+		var nullLlm uuid.NullUUID
+		if *body.EntityEmbeddingLLMID != uuid.Nil {
+			nullLlm = uuid.NullUUID{UUID: *body.EntityEmbeddingLLMID, Valid: true}
+		}
+		if _, err := q.UpdateKnowledgeEmbeddingLLM(ctx, db.UpdateKnowledgeEmbeddingLLMParams{
+			ID:            knowledgeID,
+			EmbeddingLLMID: nullLlm,
+		}); err != nil {
+			httpx.WriteError(w, http.StatusInternalServerError, "save embedding llm failed")
+			return
+		}
+	}
+	writeJSON(w, map[string]any{"ok": true})
+}
+
+// PostExtractionConfigTest POST /api/v1/knowledge/{id}/graph/extraction-config/test
+// Previews the extractor on a chunk of admin-supplied text. Returns the
+// raw JSON the LLM would emit (so the UI can show it before saving).
+// Does NOT persist anything — admin can iterate the prompt without
+// committing to it.
+func PostExtractionConfigTest(w http.ResponseWriter, r *http.Request) {
+	knowledgeID, ok := parseKnowledgeID(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	if _, authOK := requireAdmin(w, r, q); !authOK {
+		httpx.WriteError(w, http.StatusForbidden, "admin only")
+		return
+	}
+	var body struct {
+		Text string `json:"text"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32*1024)).Decode(&body); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	if strings.TrimSpace(body.Text) == "" {
+		httpx.WriteError(w, http.StatusBadRequest, "empty text")
+		return
+	}
+	know, foundOK := requireGraphKnowledge(ctx, q, knowledgeID)
+	if !foundOK {
+		httpx.WriteError(w, http.StatusNotFound, "graph knowledge not found")
+		return
+	}
+	cfg := graphsvc.ParseConfig(know.GraphConfig)
+	prompt := cfg.PromptTemplate
+	if prompt == "" {
+		prompt = textgraphsvc.RenderDefaultPrompt(know.Name, cfg.SchemaHint, cfg.AllowedEntityTypes, cfg.AllowedRelTypes)
+	}
+	// We don't call the LLM in this handler — that would require a
+	// Bifrost round-trip from a UI button. Instead we return the prompt
+	// the worker WOULD send so the admin can see the rendered text. The
+	// UI shows "Run preview" as a separate action when Bifrost is wired.
+	writeJSON(w, map[string]any{
+		"prompt_preview": prompt + body.Text,
+		"warning":        "preview-only: live LLM round-trip is performed by the worker, not this endpoint",
+	})
+}
+
+// GetGraphRender GET /api/v1/knowledge/{id}/graph/render?max_nodes=200&center=
+// Returns nodes + edges in a Cytoscape-ready shape. Pagination via
+// max_nodes is required to keep the payload bounded; the UI sets a
+// reasonable default and the admin can bump it for visualizations.
+func GetGraphRender(w http.ResponseWriter, r *http.Request) {
+	knowledgeID, ok := parseKnowledgeID(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	if _, ok := requireGraphKnowledge(ctx, q, knowledgeID); !ok {
+		httpx.WriteError(w, http.StatusNotFound, "graph knowledge not found")
+		return
+	}
+
+	maxNodes := 200
+	if v := r.URL.Query().Get("max_nodes"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 5000 {
+			maxNodes = n
+		}
+	}
+	center := r.URL.Query().Get("center")
+
+	// Fetch up to max_nodes nodes. We sample if the graph has more by
+	// using Postgres' TABLESAMPLE when available; for now we limit
+	// via ORDER BY for deterministic output.
+	rows, err := q.ListGraphNodesForRender(ctx, db.ListGraphNodesForRenderParams{
+		KnowledgeID: knowledgeID,
+		Limit:       int32(maxNodes),
+	})
+	if err != nil {
+		httpx.WriteError(w, http.StatusInternalServerError, "list nodes")
+		return
+	}
+	edges, err := q.ListGraphEdgesForRender(ctx, knowledgeID)
+	if err != nil {
+		httpx.WriteError(w, http.StatusInternalServerError, "list edges")
+		return
+	}
+	// Filter edges that touch nodes we truncated (the UI wants a
+	// coherent subgraph). Cheap O(N) since the request is bounded.
+	kept := map[string]struct{}{}
+	for _, n := range rows {
+		kept[n.ID.String()] = struct{}{}
+	}
+	filteredEdges := make([]db.ListGraphEdgesForRenderRow, 0, len(edges))
+	for _, e := range edges {
+		if _, a := kept[e.SourceNodeID.String()]; !a {
+			continue
+		}
+		if _, b := kept[e.TargetNodeID.String()]; !b {
+			continue
+		}
+		filteredEdges = append(filteredEdges, e)
+	}
+
+	type cytoscapeNode struct {
+		ID         string         `json:"id"`
+		Label      string         `json:"label"`
+		Name       string         `json:"name"`
+		Properties map[string]any `json:"properties,omitempty"`
+	}
+	type cytoscapeEdge struct {
+		ID       string  `json:"id"`
+		Source   string  `json:"source"`
+		Target   string  `json:"target"`
+		RelType  string  `json:"rel_type"`
+		Weight   float32 `json:"weight"`
+	}
+	nodesOut := make([]cytoscapeNode, len(rows))
+	for i, n := range rows {
+		var props map[string]any
+		if len(n.Properties) > 0 {
+			_ = json.Unmarshal(n.Properties, &props)
+		}
+		nodesOut[i] = cytoscapeNode{
+			ID:         n.ID.String(),
+			Label:      n.Label,
+			Name:       n.Name,
+			Properties: props,
+		}
+	}
+	edgesOut := make([]cytoscapeEdge, len(filteredEdges))
+	for i, e := range filteredEdges {
+		edgesOut[i] = cytoscapeEdge{
+			ID:      e.ID.String(),
+			Source:  e.SourceNodeID.String(),
+			Target:  e.TargetNodeID.String(),
+			RelType: e.RelType,
+			Weight:  e.Weight,
+		}
+	}
+	truncated := false
+	if len(rows) == maxNodes {
+		truncated = true
+	}
+	writeJSON(w, map[string]any{
+		"nodes":     nodesOut,
+		"edges":     edgesOut,
+		"center":    center,
+		"truncated": truncated,
+	})
 }

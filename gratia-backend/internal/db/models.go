@@ -41,8 +41,7 @@ type GratiaAgent struct {
 	Temperature         pgtype.Float8 `db:"temperature" json:"temperature"`
 	AvatarStorageKey    pgtype.Text   `db:"avatar_storage_key" json:"avatarStorageKey"`
 	OrchestrationConfig []byte        `db:"orchestration_config" json:"orchestrationConfig"`
-	// RagMode controls retrieval strategy: "always" (default), "tool_only", or "auto".
-	RagMode string `db:"rag_mode" json:"ragMode"`
+	RagMode             string        `db:"rag_mode" json:"ragMode"`
 }
 
 type GratiaAgentRun struct {
@@ -248,23 +247,24 @@ type GratiaFeedback struct {
 }
 
 type GratiaKnowledge struct {
-	ID                         uuid.UUID          `db:"id" json:"id"`
-	Name                       string             `db:"name" json:"name"`
-	Description                pgtype.Text        `db:"description" json:"description"`
-	ContentType                pgtype.Text        `db:"content_type" json:"contentType"`
-	FileName                   pgtype.Text        `db:"file_name" json:"fileName"`
-	FileSize                   pgtype.Int8        `db:"file_size" json:"fileSize"`
-	ExtractedText              pgtype.Text        `db:"extracted_text" json:"extractedText"`
-	Status                     string             `db:"status" json:"status"`
-	Metadata                   []byte             `db:"metadata" json:"metadata"`
-	ErrorCount                 int32              `db:"error_count" json:"errorCount"`
-	LastError                  pgtype.Text        `db:"last_error" json:"lastError"`
-	CreatedAt                  pgtype.Timestamptz `db:"created_at" json:"createdAt"`
-	UpdatedAt                  pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
-	StorageKey                 pgtype.Text        `db:"storage_key" json:"storageKey"`
-	SourceType                 string             `db:"source_type" json:"sourceType"`
-	S3Prefix                   pgtype.Text        `db:"s3_prefix" json:"s3Prefix"`
-	S3Bucket                   pgtype.Text        `db:"s3_bucket" json:"s3Bucket"`
+	ID            uuid.UUID          `db:"id" json:"id"`
+	Name          string             `db:"name" json:"name"`
+	Description   pgtype.Text        `db:"description" json:"description"`
+	ContentType   pgtype.Text        `db:"content_type" json:"contentType"`
+	FileName      pgtype.Text        `db:"file_name" json:"fileName"`
+	FileSize      pgtype.Int8        `db:"file_size" json:"fileSize"`
+	ExtractedText pgtype.Text        `db:"extracted_text" json:"extractedText"`
+	Status        string             `db:"status" json:"status"`
+	Metadata      []byte             `db:"metadata" json:"metadata"`
+	ErrorCount    int32              `db:"error_count" json:"errorCount"`
+	LastError     pgtype.Text        `db:"last_error" json:"lastError"`
+	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	StorageKey    pgtype.Text        `db:"storage_key" json:"storageKey"`
+	SourceType    string             `db:"source_type" json:"sourceType"`
+	S3Prefix      pgtype.Text        `db:"s3_prefix" json:"s3Prefix"`
+	S3Bucket      pgtype.Text        `db:"s3_bucket" json:"s3Bucket"`
+	// Optional per-collection embedding LLM used by Fase 4 entity embedding. NULL means: use the system default embedding LLM chosen at startup.
 	EmbeddingLLMID             uuid.NullUUID      `db:"embedding_llm_id" json:"embeddingLlmId"`
 	S3ConnectionMode           pgtype.Text        `db:"s3_connection_mode" json:"s3ConnectionMode"`
 	DatasourceID               uuid.NullUUID      `db:"datasource_id" json:"datasourceId"`
@@ -324,6 +324,16 @@ type GratiaKnowledgeDocument struct {
 	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 }
 
+type GratiaKnowledgeGraphChunkLink struct {
+	ID          uuid.UUID          `db:"id" json:"id"`
+	KnowledgeID uuid.UUID          `db:"knowledge_id" json:"knowledgeId"`
+	ChunkID     uuid.UUID          `db:"chunk_id" json:"chunkId"`
+	EntityName  string             `db:"entity_name" json:"entityName"`
+	EntityLabel string             `db:"entity_label" json:"entityLabel"`
+	SourceRunID uuid.NullUUID      `db:"source_run_id" json:"sourceRunId"`
+	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
 type GratiaKnowledgeGraphEdge struct {
 	ID            uuid.UUID          `db:"id" json:"id"`
 	KnowledgeID   uuid.UUID          `db:"knowledge_id" json:"knowledgeId"`
@@ -362,6 +372,15 @@ type GratiaKnowledgeGraphNode struct {
 	SourceRunID   uuid.NullUUID      `db:"source_run_id" json:"sourceRunId"`
 	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
+type GratiaKnowledgeGraphNodeEmbedding struct {
+	KnowledgeID uuid.UUID          `db:"knowledge_id" json:"knowledgeId"`
+	NodeID      uuid.UUID          `db:"node_id" json:"nodeId"`
+	Embedding   []float64          `db:"embedding" json:"embedding"`
+	Model       string             `db:"model" json:"model"`
+	Dim         int32              `db:"dim" json:"dim"`
+	EmbeddedAt  pgtype.Timestamptz `db:"embedded_at" json:"embeddedAt"`
 }
 
 type GratiaKnowledgeIndexRun struct {
