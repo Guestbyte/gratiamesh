@@ -18,7 +18,7 @@ SET avatar_storage_key = NULL,
     avatar_url = NULL,
     updated_at = now()
 WHERE id = $1
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode
 `
 
 func (q *Queries) ClearAgentAvatarStorageKey(ctx context.Context, id uuid.UUID) (GratiaAgent, error) {
@@ -42,6 +42,7 @@ func (q *Queries) ClearAgentAvatarStorageKey(ctx context.Context, id uuid.UUID) 
 		&i.Temperature,
 		&i.AvatarStorageKey,
 		&i.OrchestrationConfig,
+		&i.RagMode,
 	)
 	return i, err
 }
@@ -275,7 +276,7 @@ SET avatar_storage_key = $2,
     avatar_url = $3,
     updated_at = now()
 WHERE id = $1
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode
 `
 
 type SetAgentAvatarStorageKeyParams struct {
@@ -305,6 +306,7 @@ func (q *Queries) SetAgentAvatarStorageKey(ctx context.Context, arg SetAgentAvat
 		&i.Temperature,
 		&i.AvatarStorageKey,
 		&i.OrchestrationConfig,
+		&i.RagMode,
 	)
 	return i, err
 }

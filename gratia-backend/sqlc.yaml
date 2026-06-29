@@ -32,7 +32,6 @@ sql:
           - jwt
           - tls
           - ip
-          - rag
           - dlq
         overrides:
           - go_type: "github.com/pgvector/pgvector-go.Vector"

@@ -183,8 +183,10 @@ type Querier interface {
 	ListEnabledDataRetrieversWithCron(ctx context.Context) ([]GratiaDataRetriever, error)
 	ListFailedJobs(ctx context.Context, arg ListFailedJobsParams) ([]GratiaFailedJob, error)
 	ListGraphEdges(ctx context.Context, arg ListGraphEdgesParams) ([]GratiaKnowledgeGraphEdge, error)
+	ListGraphEdgesForRender(ctx context.Context, knowledgeID uuid.UUID) ([]ListGraphEdgesForRenderRow, error)
 	ListGraphMutations(ctx context.Context, arg ListGraphMutationsParams) ([]GratiaKnowledgeGraphMutation, error)
 	ListGraphNodes(ctx context.Context, arg ListGraphNodesParams) ([]GratiaKnowledgeGraphNode, error)
+	ListGraphNodesForRender(ctx context.Context, arg ListGraphNodesForRenderParams) ([]ListGraphNodesForRenderRow, error)
 	ListIngestJobStatesForKnowledge(ctx context.Context, knowledgeID uuid.UUID) ([]ListIngestJobStatesForKnowledgeRow, error)
 	ListKnowledge(ctx context.Context, arg ListKnowledgeParams) ([]GratiaKnowledge, error)
 	ListKnowledgeChunkStorageStats(ctx context.Context, dollar_1 []uuid.UUID) ([]ListKnowledgeChunkStorageStatsRow, error)
@@ -247,8 +249,10 @@ type Querier interface {
 	UpdateKnowledgeDocument(ctx context.Context, arg UpdateKnowledgeDocumentParams) (GratiaKnowledgeDocument, error)
 	UpdateKnowledgeDocumentError(ctx context.Context, arg UpdateKnowledgeDocumentErrorParams) error
 	UpdateKnowledgeDocumentStatus(ctx context.Context, arg UpdateKnowledgeDocumentStatusParams) error
+	UpdateKnowledgeEmbeddingLLM(ctx context.Context, arg UpdateKnowledgeEmbeddingLLMParams) (GratiaKnowledge, error)
 	UpdateKnowledgeError(ctx context.Context, arg UpdateKnowledgeErrorParams) error
 	UpdateKnowledgeGitLastCommit(ctx context.Context, arg UpdateKnowledgeGitLastCommitParams) error
+	UpdateKnowledgeGraphConfig(ctx context.Context, arg UpdateKnowledgeGraphConfigParams) (GratiaKnowledge, error)
 	UpdateKnowledgeIndexRunProgress(ctx context.Context, arg UpdateKnowledgeIndexRunProgressParams) (GratiaKnowledgeIndexRun, error)
 	UpdateKnowledgeMicrosoft365SiteDrive(ctx context.Context, arg UpdateKnowledgeMicrosoft365SiteDriveParams) error
 	UpdateKnowledgeStatus(ctx context.Context, arg UpdateKnowledgeStatusParams) error

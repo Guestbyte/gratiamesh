@@ -415,6 +415,50 @@ func (q *Queries) ListGraphEdges(ctx context.Context, arg ListGraphEdgesParams) 
 	return items, nil
 }
 
+const listGraphEdgesForRender = `-- name: ListGraphEdgesForRender :many
+SELECT id, knowledge_id, source_node_id, target_node_id, rel_type, properties, weight
+FROM gratia.knowledge_graph_edges
+WHERE knowledge_id = $1
+`
+
+type ListGraphEdgesForRenderRow struct {
+	ID           uuid.UUID `db:"id" json:"id"`
+	KnowledgeID  uuid.UUID `db:"knowledge_id" json:"knowledgeId"`
+	SourceNodeID uuid.UUID `db:"source_node_id" json:"sourceNodeId"`
+	TargetNodeID uuid.UUID `db:"target_node_id" json:"targetNodeId"`
+	RelType      string    `db:"rel_type" json:"relType"`
+	Properties   []byte    `db:"properties" json:"properties"`
+	Weight       float32   `db:"weight" json:"weight"`
+}
+
+func (q *Queries) ListGraphEdgesForRender(ctx context.Context, knowledgeID uuid.UUID) ([]ListGraphEdgesForRenderRow, error) {
+	rows, err := q.db.Query(ctx, listGraphEdgesForRender, knowledgeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListGraphEdgesForRenderRow{}
+	for rows.Next() {
+		var i ListGraphEdgesForRenderRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.KnowledgeID,
+			&i.SourceNodeID,
+			&i.TargetNodeID,
+			&i.RelType,
+			&i.Properties,
+			&i.Weight,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listGraphMutations = `-- name: ListGraphMutations :many
 SELECT id, knowledge_id, agent_id, run_id, background_job_id, idempotency_key, ops, status, error, created_at, applied_at FROM gratia.knowledge_graph_mutations
 WHERE knowledge_id = $1
@@ -493,6 +537,53 @@ func (q *Queries) ListGraphNodes(ctx context.Context, arg ListGraphNodesParams) 
 			&i.SourceRunID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listGraphNodesForRender = `-- name: ListGraphNodesForRender :many
+SELECT id, knowledge_id, label, name, properties
+FROM gratia.knowledge_graph_nodes
+WHERE knowledge_id = $1
+ORDER BY created_at ASC
+LIMIT $2
+`
+
+type ListGraphNodesForRenderParams struct {
+	KnowledgeID uuid.UUID `db:"knowledge_id" json:"knowledgeId"`
+	Limit       int32     `db:"limit" json:"limit"`
+}
+
+type ListGraphNodesForRenderRow struct {
+	ID          uuid.UUID `db:"id" json:"id"`
+	KnowledgeID uuid.UUID `db:"knowledge_id" json:"knowledgeId"`
+	Label       string    `db:"label" json:"label"`
+	Name        string    `db:"name" json:"name"`
+	Properties  []byte    `db:"properties" json:"properties"`
+}
+
+func (q *Queries) ListGraphNodesForRender(ctx context.Context, arg ListGraphNodesForRenderParams) ([]ListGraphNodesForRenderRow, error) {
+	rows, err := q.db.Query(ctx, listGraphNodesForRender, arg.KnowledgeID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListGraphNodesForRenderRow{}
+	for rows.Next() {
+		var i ListGraphNodesForRenderRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.KnowledgeID,
+			&i.Label,
+			&i.Name,
+			&i.Properties,
 		); err != nil {
 			return nil, err
 		}
@@ -682,6 +773,146 @@ func (q *Queries) UpdateGraphNode(ctx context.Context, arg UpdateGraphNodeParams
 		&i.SourceRunID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateKnowledgeEmbeddingLLM = `-- name: UpdateKnowledgeEmbeddingLLM :one
+UPDATE gratia.knowledge
+SET embedding_llm_id = $1,
+    updated_at = now()
+WHERE id = $2
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id
+`
+
+type UpdateKnowledgeEmbeddingLLMParams struct {
+	EmbeddingLLMID uuid.NullUUID `db:"embedding_llm_id" json:"embeddingLlmId"`
+	ID             uuid.UUID     `db:"id" json:"id"`
+}
+
+func (q *Queries) UpdateKnowledgeEmbeddingLLM(ctx context.Context, arg UpdateKnowledgeEmbeddingLLMParams) (GratiaKnowledge, error) {
+	row := q.db.QueryRow(ctx, updateKnowledgeEmbeddingLLM, arg.EmbeddingLLMID, arg.ID)
+	var i GratiaKnowledge
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.ContentType,
+		&i.FileName,
+		&i.FileSize,
+		&i.ExtractedText,
+		&i.Status,
+		&i.Metadata,
+		&i.ErrorCount,
+		&i.LastError,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.StorageKey,
+		&i.SourceType,
+		&i.S3Prefix,
+		&i.S3Bucket,
+		&i.EmbeddingLLMID,
+		&i.S3ConnectionMode,
+		&i.DatasourceID,
+		&i.S3InlineConfig,
+		&i.SyncSchedule,
+		&i.LastSyncedAt,
+		&i.NextSyncAt,
+		&i.IndexStartedAt,
+		&i.IndexLockOwner,
+		&i.LastIndexCompletedAt,
+		&i.LastIndexDurationSecs,
+		&i.DriveConnectionMode,
+		&i.DriveInlineConfig,
+		&i.DriveFolderID,
+		&i.GitConnectionMode,
+		&i.GitInlineConfig,
+		&i.GitPathPrefix,
+		&i.GitBranch,
+		&i.GitLastCommitSha,
+		&i.WebInlineConfig,
+		&i.WebLastCrawlAt,
+		&i.WebPageCount,
+		&i.GraphWriteEnabled,
+		&i.GraphConfig,
+		&i.Microsoft365ConnectionMode,
+		&i.Microsoft365InlineConfig,
+		&i.Microsoft365FolderPath,
+		&i.Microsoft365FilePattern,
+		&i.Microsoft365Recursive,
+		&i.Microsoft365LastDeltaToken,
+		&i.Microsoft365SiteID,
+		&i.Microsoft365DriveID,
+	)
+	return i, err
+}
+
+const updateKnowledgeGraphConfig = `-- name: UpdateKnowledgeGraphConfig :one
+UPDATE gratia.knowledge
+SET graph_config = $1,
+    updated_at = now()
+WHERE id = $2
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id
+`
+
+type UpdateKnowledgeGraphConfigParams struct {
+	GraphConfig []byte    `db:"graph_config" json:"graphConfig"`
+	ID          uuid.UUID `db:"id" json:"id"`
+}
+
+func (q *Queries) UpdateKnowledgeGraphConfig(ctx context.Context, arg UpdateKnowledgeGraphConfigParams) (GratiaKnowledge, error) {
+	row := q.db.QueryRow(ctx, updateKnowledgeGraphConfig, arg.GraphConfig, arg.ID)
+	var i GratiaKnowledge
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.ContentType,
+		&i.FileName,
+		&i.FileSize,
+		&i.ExtractedText,
+		&i.Status,
+		&i.Metadata,
+		&i.ErrorCount,
+		&i.LastError,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.StorageKey,
+		&i.SourceType,
+		&i.S3Prefix,
+		&i.S3Bucket,
+		&i.EmbeddingLLMID,
+		&i.S3ConnectionMode,
+		&i.DatasourceID,
+		&i.S3InlineConfig,
+		&i.SyncSchedule,
+		&i.LastSyncedAt,
+		&i.NextSyncAt,
+		&i.IndexStartedAt,
+		&i.IndexLockOwner,
+		&i.LastIndexCompletedAt,
+		&i.LastIndexDurationSecs,
+		&i.DriveConnectionMode,
+		&i.DriveInlineConfig,
+		&i.DriveFolderID,
+		&i.GitConnectionMode,
+		&i.GitInlineConfig,
+		&i.GitPathPrefix,
+		&i.GitBranch,
+		&i.GitLastCommitSha,
+		&i.WebInlineConfig,
+		&i.WebLastCrawlAt,
+		&i.WebPageCount,
+		&i.GraphWriteEnabled,
+		&i.GraphConfig,
+		&i.Microsoft365ConnectionMode,
+		&i.Microsoft365InlineConfig,
+		&i.Microsoft365FolderPath,
+		&i.Microsoft365FilePattern,
+		&i.Microsoft365Recursive,
+		&i.Microsoft365LastDeltaToken,
+		&i.Microsoft365SiteID,
+		&i.Microsoft365DriveID,
 	)
 	return i, err
 }
