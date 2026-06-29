@@ -3,10 +3,13 @@ package agentrun
 import (
 	"context"
 	"errors"
+	"os"
+	"strings"
 
 	"gratia/internal/db"
 	"gratia/internal/embedding"
 	"gratia/internal/graphsvc"
+	"gratia/internal/llmgateway"
 	"gratia/internal/repository/vectorrepo"
 	"gratia/internal/retrieval"
 )
@@ -46,5 +49,16 @@ func BuildRetriever(ctx context.Context, queries *db.Queries, agent db.GratiaAge
 	}
 
 	vecRepo := vectorrepo.NewVectorRepo(db.Pool)
-	return retrieval.NewEinoHybridRetriever(vecRepo, emb, spec.StorageKey, vectorIDs)
+	opts := retrieval.HybridRetrieverOptions{
+		Vectors:        vecRepo,
+		Embedder:       emb,
+		EmbeddingModel: spec.StorageKey,
+		KnowledgeIDs:   vectorIDs,
+		TopK:           10,
+	}
+	// V1 global rerank: only widen the candidate pool when Cohere is configured.
+	if strings.TrimSpace(os.Getenv("COHERE_API_KEY")) != "" {
+		opts.Reranker = llmgateway.NewCohereRerankerFromEnv()
+	}
+	return retrieval.NewEinoHybridRetrieverWithOptions(opts)
 }

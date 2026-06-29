@@ -11,6 +11,9 @@ import (
 )
 
 func TestBuildRetrieverWithKnowledge(t *testing.T) {
+	if os.Getenv("BIFROST_BASE_URL") == "" {
+		t.Setenv("BIFROST_BASE_URL", "http://localhost:8082")
+	}
 	url := os.Getenv("DATABASE_URL")
 	if url == "" {
 		url = "postgres://gratia:gratia@localhost:5432/gratia?sslmode=disable&search_path=gratia"
@@ -48,6 +51,9 @@ func TestBuildRetrieverWithKnowledge(t *testing.T) {
 
 	docs, err := ret.Retrieve(context.Background(), "file attachment upload")
 	if err != nil {
+		if os.Getenv("CI") == "" {
+			t.Skipf("retrieve needs Bifrost on localhost:8082: %v", err)
+		}
 		t.Fatalf("retrieve: %v", err)
 	}
 	if len(docs) == 0 {
