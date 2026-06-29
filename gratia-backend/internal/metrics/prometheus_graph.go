@@ -10,8 +10,14 @@ import (
 var (
 	graphMutationsAppliedTotal atomic.Uint64
 	graphMutationsFailedTotal  atomic.Uint64
-	graphTraversalCount          atomic.Uint64
-	graphTraversalDurationNs     atomic.Uint64
+	graphTraversalCount         atomic.Uint64
+	graphTraversalDurationNs    atomic.Uint64
+	// Fase 4 extraction counters
+	graphExtractionOk             atomic.Uint64
+	graphExtractionInvalidJSON    atomic.Uint64
+	graphExtractionTransient      atomic.Uint64
+	graphExtractionTokensInTotal atomic.Uint64
+	graphExtractionTokensOutTotal atomic.Uint64
 )
 
 // AddGraphMutationApplied increments applied graph mutation counter.
@@ -22,6 +28,42 @@ func AddGraphMutationApplied() {
 // AddGraphMutationFailed increments failed graph mutation counter.
 func AddGraphMutationFailed() {
 	graphMutationsFailedTotal.Add(1)
+}
+
+// AddGraphExtractionOk bumps the counter for successful entity extraction
+// runs (LLM returned parseable JSON; ops may be empty when the LLM
+// correctly concluded the chunk has no entities).
+func AddGraphExtractionOk() {
+	graphExtractionOk.Add(1)
+}
+
+// AddGraphExtractionInvalidJSON bumps the counter for permanent failures
+// (LLM returned garbage we could not parse). The worker DLQs these.
+func AddGraphExtractionInvalidJSON() {
+	graphExtractionInvalidJSON.Add(1)
+}
+
+// AddGraphExtractionTransient bumps the counter for transient upstream
+// failures (Bifrost 5xx, network reset). The worker retries these
+// with backoff; the counter exists so operators can spot upstream
+// saturation without grepping DLQs.
+func AddGraphExtractionTransient() {
+	graphExtractionTransient.Add(1)
+}
+
+// AddGraphExtractionTokensIn accumulates prompt tokens used by the
+// extractor. Combined with token-out lets ops forecast spend.
+func AddGraphExtractionTokensIn(n int) {
+	if n > 0 {
+		graphExtractionTokensInTotal.Add(uint64(n))
+	}
+}
+
+// AddGraphExtractionTokensOut accumulates completion tokens.
+func AddGraphExtractionTokensOut(n int) {
+	if n > 0 {
+		graphExtractionTokensOutTotal.Add(uint64(n))
+	}
 }
 
 // ObserveGraphTraversal records traversal latency for Prometheus summary fields.
@@ -67,4 +109,16 @@ func WriteGraphPrometheus(w io.Writer) {
 	fmt.Fprintf(w, "# TYPE graph_traversal_duration_seconds summary\n")
 	fmt.Fprintf(w, "graph_traversal_duration_seconds_sum %.6f\n", sumSec)
 	fmt.Fprintf(w, "graph_traversal_duration_seconds_count %d\n", count)
+
+	// Fase 4 extraction counters.
+	fmt.Fprintf(w, "# HELP graph_extraction_jobs_total{outcome=ok|invalid|transient} Entity-extraction runs by outcome\n")
+	fmt.Fprintf(w, "# TYPE graph_extraction_jobs_total counter\n")
+	fmt.Fprintf(w, "graph_extraction_jobs_total{outcome=\"ok\"} %d\n", graphExtractionOk.Load())
+	fmt.Fprintf(w, "graph_extraction_jobs_total{outcome=\"invalid\"} %d\n", graphExtractionInvalidJSON.Load())
+	fmt.Fprintf(w, "graph_extraction_jobs_total{outcome=\"transient\"} %d\n", graphExtractionTransient.Load())
+
+	fmt.Fprintf(w, "# HELP graph_extraction_tokens_total{dir=in|out} Cumulative tokens used by entity extraction\n")
+	fmt.Fprintf(w, "# TYPE graph_extraction_tokens_total counter\n")
+	fmt.Fprintf(w, "graph_extraction_tokens_total{dir=\"in\"} %d\n", graphExtractionTokensInTotal.Load())
+	fmt.Fprintf(w, "graph_extraction_tokens_total{dir=\"out\"} %d\n", graphExtractionTokensOutTotal.Load())
 }

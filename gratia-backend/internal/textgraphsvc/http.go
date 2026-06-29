@@ -30,8 +30,9 @@ type httpLLMClient struct {
 // newHTTPLLMClient builds a client. The baseURL is the OpenAI-compatible
 // root (e.g. "http://bifrost:8080/v1"); we append /chat/completions.
 // apiKey may be empty — the caller (worker constructor) is responsible
-// for refusing to create a client with no key.
-func newHTTPLLMClient(baseURL, apiKey string) *httpLLMClient {
+// for refusing to create a client with no key. Exported as
+// NewHTTPLLMClient so the jobs worker can construct one at startup.
+func NewHTTPLLMClient(baseURL, apiKey string) *httpLLMClient {
 	endpoint := strings.TrimRight(baseURL, "/")
 	if !strings.HasSuffix(endpoint, "/v1") {
 		endpoint += "/v1"
