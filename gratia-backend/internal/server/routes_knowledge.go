@@ -54,6 +54,12 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/graph/mutations", deps.withAuth(http.HandlerFunc(handlers.ListGraphMutations)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/graph/mutations/{mid}/retry", deps.withAuth(http.HandlerFunc(handlers.RetryGraphMutation)), nil)
 
+	// Fase 4 (T4.5): extraction-config + render endpoints.
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/graph/extraction-config", deps.withAuth(http.HandlerFunc(handlers.GetExtractionConfig)), nil)
+	s.registerRoute(http.MethodPut, "/api/v1/knowledge/{id}/graph/extraction-config", deps.withAuth(http.HandlerFunc(handlers.PutExtractionConfig)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/graph/extraction-config/test", deps.withAuth(http.HandlerFunc(handlers.PostExtractionConfigTest)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/graph/render", deps.withAuth(http.HandlerFunc(handlers.GetGraphRender)), nil)
+
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/reindex", deps.withAuth(http.HandlerFunc(handlers.ReindexKnowledge)), &docs.Route{
 		Summary:     "Reindexar knowledge",
 		Description: "Elimina chunks existentes y regenera desde extracted_text.",
