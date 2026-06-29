@@ -591,3 +591,339 @@ Patrón modal: `window.sofiaConfirm` (regla UI del repo).
 - Documentar en [`DEPLOY.md`](DEPLOY.md) y variables `GRATIA_SANDBOX_OPERATOR`, `GRATIA_SANDBOX_MODE=register-only|managed`.
 
 **Anti-patrón explícito:** unificar API + docker.sock en una sola imagen “con shell” para prod — solo perfil documentado `all-in-one` para laboratorio/VPS sin requisitos compliance (fuera del quickstart OSS).
+
+---
+
+## 16. Mecanismo de aislamiento del sandbox (opciones A y B)
+
+> Esta sección decide **cómo se ejecuta el código de usuario no confiable** dentro de la sandbox. Hay dos opciones viables para el stack Go de GratiaMesh; ambas usan Linux primitives, ninguna usa Docker-per-task ni Wasm.
+
+### 16.1 Por qué no Docker-per-task ni WebAssembly
+
+- **Docker-per-task**: 1-2s de overhead por task, riesgo de container escape, requiere Docker daemon (mala superficie en distroless). Dify lo descartó explícitamente (fuente: `dify.ai/blog/difysandbox-goes-open-source-secure-execution-of-code`).
+- **WebAssembly (WASM)**: limitado, no soporta third-party deps fácilmente, ej. `numpy`, `pandas` no caben. Dify también lo descartó.
+- **Kernel extensions (gVisor, Firecracker)**: config compleja, requiere sysadmin, no encaja con "single binary distroless" de GratiaMesh.
+
+### 16.2 Opción A — Seccomp + chroot en proceso Go (recomendada para V1)
+
+**Cómo se implementa en Go puro:**
+
+```go
+// internal/sandbox/exec.go
+import (
+    "syscall"
+    "github.com/seccomp/libseccomp-golang"  // libseccomp-go wrapper
+)
+
+func RunPythonUntrusted(ctx context.Context, code string, stdin io.Reader) (stdout, stderr []byte, err error) {
+    cmd := exec.CommandContext(ctx, "python3", "-c", code)
+    cmd.Stdin = stdin
+    cmd.SysProcAttr = &syscall.SysProcAttr{
+        // chroot-like: Pdeathsig mata el proceso si el padre muere
+        Pdeathsig:  syscall.SIGKILL,
+        // NoNewPrivileges: no permite setuid
+        NoNewPrivileges: true,
+        // Cloneflags: NEWNS (mount namespace propio) + NEWPID (PID namespace)
+        Cloneflags: syscall.CLONE_NEWNS | syscall.CLONE_NEWPID,
+    }
+    cmd.Env = []string{} // sin env vars del parent
+    return cmd.CombinedOutput()
+}
+```
+
+**Librería recomendada**: [`kelseyhightower/seccomp-go`](https://github.com/kelseyhightower/seccomp-go) (Apache-2.0). API para generar perfiles BPF y aplicarlos al proceso:
+
+```go
+// 1. Definir whitelist de syscalls (no blacklist)
+allowed := []string{
+    "read", "write", "open", "close", "fstat", "mmap", "mprotect",
+    "brk", "rt_sigaction", "rt_sigprocmask", "ioctl", "access",
+    "exit_group", "exit", "futex", "set_robust_list", "set_tid_address",
+    "clock_gettime", "getrandom", "arch_prctl",
+}
+filter, _ := seccomp.NewFilter(seccomp.ActAllow)
+for _, sc := range allowed {
+    seccomp.ScmpSyscall(sc) // solo permitidos
+}
+// Aplicar al proceso antes de exec
+seccomp.LoadFilter(filter)
+```
+
+**Por qué es la opción A** (recomendada V1):
+
+| Ventaja | Detalle |
+|---------|---------|
+| **100% Go** | No suma runtimes, encaja con binario static-build |
+| **Compatible con distroless** | No requiere Docker, no requiere qemu, no requiere K8s |
+| **Probada en Dify** (mismo enfoque) | Seccomp + chroot-like + low-perm es exactamente lo que Dify Sandbox usa |
+| **NoNewPrivileges + NEWPID + NEWNS** | Tres flags que combinados dan chroot-like + PID isolation + mount isolation, sin necesidad de ser root en el host (con CAP_SYS_ADMIN o vía user namespace) |
+| **Auditable** | El perfil BPF es texto declarativo; se commitea en el repo, se revisa en PR |
+
+**Limitaciones honestas de la opción A**:
+
+- **No previene OOM**: un user code con `x = [0]*10**9` consume RAM hasta matar el host. Necesitas cgroup externo (systemd-run con MemoryMax) o monitoring + kill.
+- **No previene infinite loop**: necesitas `exec.CommandContext` con `context.WithTimeout` (que ya tienes en `agentrun`).
+- **No previene fork-bomb**: seccomp no lo evita. Se mitiga con PID namespace + cgroup PIDsMax.
+- **No previene cryptomining**: monitoring externo (Prometheus + alerting de CPU).
+- **No aisla la red**: si python hace `requests.get("http://internal-stripe")`, sale. Por eso necesitas Squid (ver §17).
+
+### 16.3 Opción B — gVisor (runsc) en Kubernetes (para V2 enterprise)
+
+**Qué es**: gVisor es una aplicación de Google (Apache-2.0) que intercepta syscalls de la aplicación y los traduce a llamadas al host kernel. Es un "user-space kernel" — la app cree que habla con el kernel, pero habla con gVisor. Reduce enormemente la superficie de ataque.
+
+**Cómo se usa en K8s**:
+
+```yaml
+# sandbox-pod.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: user-code-runner
+spec:
+  runtimeClassName: gvisor  # <- activa runsc
+  containers:
+  - name: runner
+    image: gratiamesh/sandbox-runner:v1
+    resources:
+      limits:
+        memory: "512Mi"
+        cpu: "1"
+```
+
+**Por qué es la opción B** (recomendada V2 enterprise):
+
+| Ventaja | Detalle |
+|---------|---------|
+| **Más seguro que A** | syscalls interceptados, surface de ataque mínima |
+| **Aislamiento de red built-in** | Las políticas de red K8s aplican igual |
+| **Aislamiento de filesystem built-in** | Volume mounts por pod, no se ve nada del host |
+| **Compliance-friendly** | SOC2/ISO27001 auditor lo prefiere (reconocido por auditores) |
+| **Resource limits built-in** | memory/CPU/PIDs por pod, sin código extra |
+
+**Limitaciones**:
+
+- **Requiere K8s** (no funciona en `make dev` con Compose). Es V2 enterprise-only.
+- **Overhead**: ~10-20% latencia en I/O intensive workloads (Python con pandas, etc.).
+- **Más complejo de operar**: gVisor necesita configuración kernel-side, runsc como RuntimeClass, imagen sandbox custom.
+
+### 16.4 Comparativa A vs B
+
+| Criterio | Opción A (seccomp + chroot) | Opción B (gVisor en K8s) |
+|----------|----------------------------|--------------------------|
+| **Esfuerzo V1** | 4-6 semanas | 8-12 semanas (sin K8s) |
+| **Runtime** | Go binary, sin runtime extra | K8s + runsc + RuntimeClass |
+| **Seguridad** | medio-alto (4 capas: seccomp, chroot, NEWPID, NoNewPrivileges) | muy alto (gVisor intercepta syscalls) |
+| **Operación** | simple (perfil BPF en repo) | media (necesita K8s cluster con gVisor) |
+| **Auditoría** | media (no es standard) | alta (gVisor reconocido por auditores SOC2) |
+| **Dev local** | funciona en `make dev` | NO funciona (necesita K8s) |
+| **Coste de operación** | ~0 | suma K8s + runsc overhead |
+| **Compliance ready** | necesita complementarse (Squid, cgroup) | listo out-of-the-box |
+| **Idiomático en Go** | sí | necesita cliente K8s |
+
+### 16.5 Recomendación
+
+**V1 (Q1 2027)**: opción A (seccomp + chroot-like en Go) + Squid proxy (§17). Funciona en `make dev` y producción simple. Encaja con el principio "single binary".
+
+**V2 (Q3 2027)**: opción B (gVisor) como alternativa para deployments enterprise en K8s. Se activa via `GRATIA_SANDBOX_MODE=gvisor` en env. A sigue siendo el default.
+
+**Razón del doble approach**: A es el 80% del valor con 20% del esfuerzo, B es el 20% del valor restante con 80% del esfuerzo (y solo aporta si ya tienes K8s). Mantener ambas opciones es lo correcto: A para dev/prod simple, B para enterprise K8s.
+
+### 16.6 Plan de implementación V1 (4-6 semanas)
+
+| Semana | Tarea |
+|--------|-------|
+| 1 | Añadir `internal/sandbox/exec.go` con `RunPythonUntrusted` + tests con código benigno y malicioso |
+| 1 | Perfil seccomp en `internal/sandbox/profile.go` con whitelist de syscalls (revisar con `strace` qué necesita Python 3.11) |
+| 2 | Worker `internal/jobs/worker_sandbox_run.go` que encola ejecuciones async (usa `background_jobs` ya existente) |
+| 2 | Auditoría: capturar stdout/stderr + exit code + walltime + max RSS → tabla `sandbox_run_log` |
+| 3 | cgroup enforcement: integrar con `systemd-run --scope --property=MemoryMax=512M` (Linux-only) o fallback timeout+kill si no hay systemd |
+| 3 | Timeout enforcement: `context.WithTimeout` con cancelación que mata el proceso |
+| 4 | Endpoint `POST /api/v1/sandbox/run` con auth (admin o user con scope `sandbox:run`) |
+| 4 | Tests E2E: benigno OK, `os.system('rm -rf /')` bloqueado por seccomp, infinite loop matado por timeout, OOM matado por cgroup |
+| 5 | Squid proxy configurado (§17) + tests de outbound bloqueado vs permitido |
+| 5 | UI admin `/admin/sandbox` con log de ejecuciones, métricas, kill switch |
+| 6 | Documentación OPERATIONS.md, SECURITY.md, README |
+
+**Entregable V1**: 1 PR (`feat/sandbox-v1`) con todo lo anterior + tests pasando + docs actualizados.
+
+---
+
+## 17. SSRF Proxy (Squid) — configuración detallada
+
+> Esta sección documenta la **configuración concreta de Squid** que se usaría para filtrar las salidas de red desde el sandbox y desde los tools HTTP de usuario. Reutiliza la imagen OSS `ubuntu/squid` que Dify ya mantiene (Apache-2.0).
+
+### 17.1 Cuándo se usa (matriz de casos de uso)
+
+| Caso de uso en GratiaMesh | ¿Necesita Squid? | Por qué |
+|---------------------------|-------------------|---------|
+| **Sandbox user code** (Python/Go ejecutado) | ✅ **SÍ** | El user code puede hacer `requests.get("http://internal-stripe")`. Riesgo de exfiltración o ataque lateral. |
+| **Knowledge URL fetch** (`source_type=url`) | ✅ **SÍ** | El admin configura una URL válida pero un user puede meter otra vía mutation. Riesgo medio. |
+| **Tool HTTP genérico** (`tool_type=http`) | ✅ **SÍ** | Igual al sandbox: el body del tool puede llevar URLs arbitrarias. |
+| **Bifrost LLM calls** | ❌ NO | Bifrost es tu servicio interno, no user-controlled. Añadir Squid añade 5ms de latencia por nada. |
+| **SeaweedFS S3 calls** | ❌ NO | Endpoint fijo en config (`S3_ENDPOINT`). Sin riesgo. |
+| **Tika extraction** | ❌ NO | Tika recibe paths internos (`http://tika:9998`), no URLs de user. |
+| **Tool MCP server externo** (no interno) | ✅ **SÍ** | Es outbound, debe pasar por el filtro. |
+| **Tool MCP server interno** (en mismo K8s namespace) | ❌ NO | Está en red privada, no alcanza internet. |
+
+**Regla operativa**: Squid se activa **solo cuando el tool/sandbox se ejecuta**, no es un sidecar global. La conexión se establece on-demand, se cierra al terminar.
+
+### 17.2 Configuración Squid (squid.conf)
+
+Esta es la configuración mínima viable, basada en el `ssrf_proxy` de Dify pero adaptada a GratiaMesh:
+
+```squid.conf
+# /etc/squid/squid.conf
+# === Configuración base ===
+http_port 3128
+visible_hostname gratia-squid
+coredump_dir /var/cache/squid
+
+# === ACL: rangos privados y de loopback (denegados por defecto) ===
+acl local_dst dst 127.0.0.0/8
+acl local_dst dst 0.0.0.0/8
+acl local_dst dst 10.0.0.0/8
+acl local_dst dst 172.16.0.0/12
+acl local_dst dst 192.168.0.0/16
+acl linklocal dst 169.254.0.0/16
+acl multicast dst 224.0.0.0/4
+acl ssrf_rfc1918 dst 100.64.0.0/10  # CGNAT
+acl ssrf_metadata dst 169.254.169.254/32  # AWS/GCP metadata
+acl ssrf_metadata dst metadata.google.internal/32
+acl ssrf_metadata dst 169.254.170.2/32  # ECS task metadata
+acl ssrf_metadata dst fd00:ec2::254/128  # AWS IPv6 metadata
+
+# === Whitelist configurable (lo que el admin permite) ===
+acl allowed_sites dstdomain "/etc/squid/allowed_domains.txt"
+acl allowed_sites_regex url_regex -i "^https?://[a-z0-9.-]+\.example\.com/"
+
+# === Reglas de acceso ===
+# 1. Deny metadata services (CRÍTICO)
+http_access deny ssrf_metadata
+
+# 2. Deny rangos privados
+http_access deny local_dst
+http_access deny linklocal
+http_access deny multicast
+http_access deny ssrf_rfc1918
+
+# 3. Allow whitelist explícita
+http_access allow allowed_sites
+http_access allow allowed_sites_regex
+
+# 4. Deny todo lo demás (default deny)
+http_access deny all
+
+# === Logging estructurado (formato que podemos parsear) ===
+logformat gratia_squid %ts.%03tu %6tr %>a %Ss/%03>Hs %<st %rm %ru %rp %shim %<A "%{User-Agent}>h" %mt
+access_log stdio:/var/log/squid/access.log gratia_squid
+cache_log stdio:/var/log/squid/cache.log
+logfile_daemon /usr/lib/squid/logfile-daemon
+pid_filename /var/run/squid.pid
+
+# === Seguridad ===
+forwarded_for transparent  # NO reescribe X-Forwarded-For (lo controlamos en Go)
+via off
+reply_header_access Via deny all
+reply_header_access X-Cache deny all
+reply_header_access X-Cache-Lookup deny all
+```
+
+### 17.3 Whitelist configurable (`/etc/squid/allowed_domains.txt`)
+
+Un fichero de texto plano, una entry por línea. Lo monta el operador via ConfigMap (K8s) o bind mount (Compose):
+
+```
+# Allowed domains for SSRF proxy
+# Format: one domain per line. Comments start with #.
+
+# LLM provider APIs
+api.openai.com
+api.anthropic.com
+generativelanguage.googleapis.com
+
+# Knowledge sources (admin-configured)
+docs.acme-corp.com
+wiki.acme-corp.com
+
+# Knowledge public (Dify-style)
+en.wikipedia.org
+*.wikipedia.org
+```
+
+### 17.4 Integración con Go (cliente Squid)
+
+```go
+// internal/sandbox/squid_client.go
+import (
+    "net/http"
+    "net/url"
+)
+
+func NewSquidAwareClient(squidURL string) *http.Client {
+    proxyURL, _ := url.Parse(squidURL) // http://squid:3128
+    transport := &http.Transport{
+        Proxy: http.ProxyURL(proxyURL),
+        // timeouts cortos para evitar que el sandbox cuelgue
+        ResponseHeaderTimeout: 30 * time.Second,
+        IdleConnTimeout:       10 * time.Second,
+    }
+    return &http.Client{Transport: transport}
+}
+
+// Uso:
+client := sandbox.NewSquidAwareClient("http://squid:3128")
+req, _ := http.NewRequest("GET", "https://api.openai.com/v1/models", nil)
+resp, err := client.Do(req)
+```
+
+### 17.5 Docker Compose (dev)
+
+```yaml
+# docker-compose.yml (añadir)
+services:
+  squid:
+    image: ubuntu/squid:5.5-24.04
+    container_name: gratia-squid
+    restart: unless-stopped
+    ports:
+      - "3128:3128"   # NO expuesto fuera de la red Docker en prod
+    volumes:
+      - ./.docker-volumes/squid/squid.conf:/etc/squid/squid.conf:ro
+      - ./.docker-volumes/squid/allowed_domains.txt:/etc/squid/allowed_domains.txt:ro
+      - ./.docker-volumes/squid/logs:/var/log/squid
+    healthcheck:
+      test: ["CMD", "squid", "-k", "check"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+```
+
+### 17.6 Plan de implementación
+
+| Semana | Tarea |
+|--------|-------|
+| 1 | Crear `docker/squid/squid.conf` + `allowed_domains.txt` (ambos con valores por defecto sensatos) |
+| 1 | Añadir servicio `squid` a `docker-compose.yml` + `make squid-restart` target |
+| 2 | `internal/sandbox/squid_client.go` con timeout + retry logic |
+| 2 | Tests: `requests.get("http://localhost:5432")` bloqueado, `https://api.openai.com` permitido |
+| 2 | Métrica `gratia_squid_blocked_total{reason=...}` en Prometheus |
+| 3 | Auditoría: log cada request con `tool_id`, `user_id`, `sandbox_id`, URL destino (allow/deny) |
+| 3 | UI admin: `/admin/squid` con métricas + log de los últimos bloqueos + allowlist editor |
+
+### 17.7 Riesgos y mitigaciones
+
+| Riesgo | Mitigación |
+|--------|-----------|
+| **Falso positivo**: el sandbox no puede hacer un GET legítimo a `api.openai.com` | Whitelist editable + log permite auditar y ajustar |
+| **Performance**: Squid añade ~5-20ms latencia | Conexión on-demand (no persistente), HTTP/2 keep-alive |
+| **Squid se cae**: tools no pueden hacer outbound | Healthcheck + retry; degraded mode: log error y seguir (no fallar el tool) |
+| **Operador pone whitelist demasiado permisiva** | Documentación + default seguro + audit log de cambios al fichero |
+| **Bypass via DNS rebinding** (user pasa `attacker.com` que resuelve a `127.0.0.1`) | Squid debe resolver el dominio en el momento de la request (no antes) — opción `dns_defendants on` + usar `dns_v4_first on` |
+
+### 17.8 Anti-patrones explícitos
+
+- **NO usar Squid como sidecar global** (afecta a Bifrost, Tika, SeaweedFS sin necesidad). Activar solo on-demand.
+- **NO usar `acl all src all` con `http_access allow all`** (bypass total).
+- **NO deshabilitar el logging** (sin audit, el Squid no sirve para nada).
+- **NO usar la misma imagen `ubuntu/squid` para dev y prod** con la misma config. Dev puede ser permisivo, prod debe ser estricta.
+
