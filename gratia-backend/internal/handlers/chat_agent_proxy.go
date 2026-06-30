@@ -286,9 +286,11 @@ func prepareAgentChatRun(ctx context.Context, rawBody []byte) (db.GratiaAgent, [
 	if err != nil {
 		return db.GratiaAgent{}, nil, nil, "", http.StatusBadRequest, err
 	}
+	messages = sanitizeOpenAIAgentMessages(messages)
 
 	requestTools := parseOpenAITools(rawBody)
 	if len(requestTools) > 0 {
+		messages = compactMessagesForToolDrivenClient(messages)
 		messages = append(messages, schemaUserToolsHint(requestTools))
 	}
 
