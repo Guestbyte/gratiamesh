@@ -241,6 +241,29 @@ func (q *Queries) GetGraphNodeByName(ctx context.Context, arg GetGraphNodeByName
 	return i, err
 }
 
+const insertGraphChunkLink = `-- name: InsertGraphChunkLink :exec
+INSERT INTO gratia.knowledge_graph_chunk_links (knowledge_id, chunk_id, entity_name, entity_label)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (knowledge_id, chunk_id, entity_name, entity_label) DO NOTHING
+`
+
+type InsertGraphChunkLinkParams struct {
+	KnowledgeID uuid.UUID `db:"knowledge_id" json:"knowledgeId"`
+	ChunkID     uuid.UUID `db:"chunk_id" json:"chunkId"`
+	EntityName  string    `db:"entity_name" json:"entityName"`
+	EntityLabel string    `db:"entity_label" json:"entityLabel"`
+}
+
+func (q *Queries) InsertGraphChunkLink(ctx context.Context, arg InsertGraphChunkLinkParams) error {
+	_, err := q.db.Exec(ctx, insertGraphChunkLink,
+		arg.KnowledgeID,
+		arg.ChunkID,
+		arg.EntityName,
+		arg.EntityLabel,
+	)
+	return err
+}
+
 const insertGraphEdge = `-- name: InsertGraphEdge :one
 INSERT INTO gratia.knowledge_graph_edges (
     knowledge_id, source_node_id, target_node_id, rel_type, properties, weight,
@@ -452,6 +475,34 @@ func (q *Queries) ListGraphEdgesForRender(ctx context.Context, knowledgeID uuid.
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listGraphKnowledgeIDsLinkedTo = `-- name: ListGraphKnowledgeIDsLinkedTo :many
+SELECT DISTINCT k.id
+FROM gratia.knowledge k
+INNER JOIN gratia.agents a ON k.id = ANY(a.knowledge_ids)
+WHERE k.source_type = 'graph'
+  AND $1::uuid = ANY(a.knowledge_ids)
+`
+
+func (q *Queries) ListGraphKnowledgeIDsLinkedTo(ctx context.Context, sourceID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listGraphKnowledgeIDsLinkedTo, sourceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

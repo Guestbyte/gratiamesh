@@ -128,3 +128,15 @@ LIMIT $2;
 SELECT id, knowledge_id, source_node_id, target_node_id, rel_type, properties, weight
 FROM gratia.knowledge_graph_edges
 WHERE knowledge_id = $1;
+
+-- name: ListGraphKnowledgeIDsLinkedTo :many
+SELECT DISTINCT k.id
+FROM gratia.knowledge k
+INNER JOIN gratia.agents a ON k.id = ANY(a.knowledge_ids)
+WHERE k.source_type = 'graph'
+  AND sqlc.arg('source_id')::uuid = ANY(a.knowledge_ids);
+
+-- name: InsertGraphChunkLink :exec
+INSERT INTO gratia.knowledge_graph_chunk_links (knowledge_id, chunk_id, entity_name, entity_label)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (knowledge_id, chunk_id, entity_name, entity_label) DO NOTHING;

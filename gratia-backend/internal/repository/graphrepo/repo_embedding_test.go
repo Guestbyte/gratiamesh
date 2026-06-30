@@ -56,6 +56,36 @@ func TestListNodeEmbeddings_filtersByKnowledgeAndModel(t *testing.T) {
 	}
 }
 
+func TestUpsertNodeEmbedding_listRoundTrip(t *testing.T) {
+	pool := testPool(t)
+	q := db.New(pool)
+	repo := New(pool)
+	kid := setupGraphKnowledge(t, q)
+	ctx := context.Background()
+
+	node, err := q.InsertGraphNode(ctx, db.InsertGraphNodeParams{
+		KnowledgeID: kid,
+		Label:       "Person",
+		Name:        "Alice",
+		Properties:  []byte("{}"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const model = "openai/text-embedding-3-small/1536"
+	emb := []float64{0.5, 0.5, 0.0}
+	if err := repo.UpsertNodeEmbedding(ctx, kid, node.ID, emb, model, 3); err != nil {
+		t.Fatalf("UpsertNodeEmbedding: %v", err)
+	}
+	rows, err := repo.ListNodeEmbeddings(ctx, []uuid.UUID{kid}, model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].Name != "Alice" {
+		t.Fatalf("unexpected rows: %+v", rows)
+	}
+}
+
 func TestListNodeEmbeddings_emptyIDs(t *testing.T) {
 	pool := testPool(t)
 	repo := New(pool)

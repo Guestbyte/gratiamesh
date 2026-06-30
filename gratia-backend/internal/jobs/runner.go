@@ -336,6 +336,10 @@ func (r *Runner) workerFor(kind string) func(context.Context, *Job) error {
 		return (&AgentRunWorker{Queries: r.Queries, Gateway: r.Gateway}).Work
 	case KindGraphMutation:
 		return (&GraphMutationWorker{Queries: r.Queries}).Work
+	case KindExtractEntities:
+		return newExtractEntitiesWorker(r.Queries).Work
+	case KindReembedGraphEntities:
+		return (&ReembedGraphEntitiesWorker{Queries: r.Queries}).Work
 	default:
 		return nil
 	}

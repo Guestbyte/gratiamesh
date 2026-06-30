@@ -116,8 +116,11 @@ func reindexKnowledgeUnlockedLocked(ctx context.Context, q *db.Queries, knowledg
 			res.Status = k.Status
 		}
 		res.EmbeddingError = err.Error()
+		enqueueGraphExtractionJobs(ctx, q, knowledgeID)
 		return res, err
 	}
+
+	enqueueGraphExtractionJobs(ctx, q, knowledgeID)
 
 	_ = RefreshKnowledgeStatus(ctx, q, knowledgeID)
 	if k, e := q.GetKnowledgeByID(ctx, knowledgeID); e == nil {

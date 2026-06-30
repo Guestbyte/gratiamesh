@@ -34,9 +34,10 @@ type Config struct {
 // callers can rely on ExtractionMaxEntities being at least 1.
 func ParseConfig(raw []byte) Config {
 	cfg := Config{
-		MaxTraversalDepth:    defaultMaxTraversalDepth,
-		ExtractionMaxEntities: 30,
-		ExtractionMaxRels:     50,
+		MaxTraversalDepth:       defaultMaxTraversalDepth,
+		ExtractionMaxEntities:   30,
+		ExtractionMaxRels:       50,
+		EntityEmbeddingEnabled:  true,
 	}
 	if len(raw) == 0 {
 		return cfg

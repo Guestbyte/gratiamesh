@@ -14,11 +14,11 @@ import (
 	"github.com/google/uuid"
 )
 
-// SyntheticAgentID is the placeholder agent_id we attach to auto-extracted
-// mutations. Using a single deterministic UUID (rather than uuid.Nil)
-// makes it trivial to filter out auto-extractions vs agent-written
-// mutations in queries, logs, and the UI.
-var SyntheticAgentID = uuid.MustParse("00000000-0000-0000-0000-00000000a007")
+// SyntheticAgentID is an alias for graphsvc.SystemExtractionAgentID.
+var SyntheticAgentID = graphsvc.SystemExtractionAgentID
+
+// syntheticExtractionRunID is an alias for graphsvc.SystemExtractionRunID.
+var syntheticExtractionRunID = graphsvc.SystemExtractionRunID
 
 // ExtractionJobInput is the per-chunk input we accumulate into ops and
 // hand to the existing GraphMutationJob worker. The worker does not
@@ -50,9 +50,9 @@ func EnqueueExtraction(ctx context.Context, q *db.Queries, input ExtractionJobIn
 	}
 	runID := input.RunID
 	if runID == uuid.Nil {
-		runID = uuid.MustParse("00000000-0000-0000-0000-00000000r007")
+		runID = syntheticExtractionRunID
 	}
-	return graphsvc.EnqueueMutation(ctx, q, input.KnowledgeID, SyntheticAgentID, runID, input.Ops)
+	return graphsvc.EnqueueAutoMutation(ctx, q, input.KnowledgeID, SyntheticAgentID, runID, input.ChunkID, input.Ops)
 }
 
 // BuildOps converts the LLM extraction result into graph ops. The

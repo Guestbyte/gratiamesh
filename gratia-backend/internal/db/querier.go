@@ -160,6 +160,7 @@ type Querier interface {
 	InsertChatMessage(ctx context.Context, arg InsertChatMessageParams) (GratiaChatMessage, error)
 	InsertChatMessageWithMetadata(ctx context.Context, arg InsertChatMessageWithMetadataParams) (GratiaChatMessage, error)
 	InsertFailedJob(ctx context.Context, arg InsertFailedJobParams) (GratiaFailedJob, error)
+	InsertGraphChunkLink(ctx context.Context, arg InsertGraphChunkLinkParams) error
 	InsertGraphEdge(ctx context.Context, arg InsertGraphEdgeParams) (GratiaKnowledgeGraphEdge, error)
 	InsertGraphMutation(ctx context.Context, arg InsertGraphMutationParams) (GratiaKnowledgeGraphMutation, error)
 	InsertGraphNode(ctx context.Context, arg InsertGraphNodeParams) (GratiaKnowledgeGraphNode, error)
@@ -184,6 +185,7 @@ type Querier interface {
 	ListFailedJobs(ctx context.Context, arg ListFailedJobsParams) ([]GratiaFailedJob, error)
 	ListGraphEdges(ctx context.Context, arg ListGraphEdgesParams) ([]GratiaKnowledgeGraphEdge, error)
 	ListGraphEdgesForRender(ctx context.Context, knowledgeID uuid.UUID) ([]ListGraphEdgesForRenderRow, error)
+	ListGraphKnowledgeIDsLinkedTo(ctx context.Context, sourceID uuid.UUID) ([]uuid.UUID, error)
 	ListGraphMutations(ctx context.Context, arg ListGraphMutationsParams) ([]GratiaKnowledgeGraphMutation, error)
 	ListGraphNodes(ctx context.Context, arg ListGraphNodesParams) ([]GratiaKnowledgeGraphNode, error)
 	ListGraphNodesForRender(ctx context.Context, arg ListGraphNodesForRenderParams) ([]ListGraphNodesForRenderRow, error)

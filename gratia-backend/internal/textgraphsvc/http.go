@@ -32,7 +32,7 @@ type httpLLMClient struct {
 // apiKey may be empty — the caller (worker constructor) is responsible
 // for refusing to create a client with no key. Exported as
 // NewHTTPLLMClient so the jobs worker can construct one at startup.
-func NewHTTPLLMClient(baseURL, apiKey string) *httpLLMClient {
+func NewHTTPLLMClient(baseURL, apiKey string) LLMClient {
 	endpoint := strings.TrimRight(baseURL, "/")
 	if !strings.HasSuffix(endpoint, "/v1") {
 		endpoint += "/v1"
