@@ -121,28 +121,7 @@ func (t *TikaClient) Extract(ctx context.Context, contentType, fileName string, 
 	return strings.ToValidUTF8(string(b), ""), nil
 }
 
+// Chunk splits cleaned text using recursive paragraph/sentence boundaries.
 func Chunk(text string, size, overlap int) []string {
-	if size <= 0 {
-		size = 800
-	}
-	if overlap < 0 {
-		overlap = 100
-	}
-	var chunks []string
-	start := 0
-	for start < len(text) {
-		end := start + size
-		if end > len(text) {
-			end = len(text)
-		}
-		chunks = append(chunks, text[start:end])
-		if end == len(text) {
-			break
-		}
-		start = end - overlap
-		if start < 0 {
-			start = 0
-		}
-	}
-	return chunks
+	return RecursiveChunk(text, size, overlap)
 }
