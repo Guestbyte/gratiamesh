@@ -32,6 +32,8 @@ func (s *Server) registerSystemRoutes() {
 		DBError string `json:"db_error,omitempty"`
 	}
 
+	s.registerRoute(http.MethodGet, "/.well-known/security.txt", http.HandlerFunc(handlers.SecurityTxt), nil)
+
 	s.registerRoute(http.MethodGet, "/health", http.HandlerFunc(handlers.Health), &docs.Route{
 		Summary:     "Health check",
 		Description: "Devuelve el estado del servicio y la conexi?n a PostgreSQL.",
@@ -48,7 +50,8 @@ func (s *Server) registerSystemRoutes() {
 	}
 	fileServer := http.FileServer(http.FS(staticFS))
 	s.router.Get("/*", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/openapi.json" || r.URL.Path == "/docs" || strings.HasPrefix(r.URL.Path, "/docs/") {
+		if r.URL.Path == "/openapi.json" || r.URL.Path == "/docs" || strings.HasPrefix(r.URL.Path, "/docs/") ||
+			r.URL.Path == "/.well-known/security.txt" {
 			return
 		}
 		if r.URL.Path == "/health" || r.URL.Path == "/api/" || strings.HasPrefix(r.URL.Path, "/api/") ||
