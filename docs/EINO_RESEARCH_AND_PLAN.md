@@ -1,6 +1,6 @@
 # Investigación y Plan: Eino en GratiaMesh
 
-> **Estado:** Investigación completada (2026-06-22). **Implementación completada E1–E5 + D (2026-06-25)**.
+> **Estado:** Investigación completada (2026-06-22). **Runtime ADK E3–E5** tras flag `AGENT_RUNTIME_ADK` (default `false`). **Rerank Cohere V1** en `BuildRetriever` (2026-06-29). **Leaf streaming ADK** vía `opts.Emit` (2026-06-29). **Pendiente:** callbacks Eino nativos, upgrade eino, router streaming, dataset curated para harness `precision@k`.
 > **Alcance:** Análisis de uso actual de Eino, identificación de oportunidades con Stream, Workflow, Callback, Middleware, Graph Tool, Memory, y EinoExt. Implementación progresiva según se valida con smoke tests reales.
 
 ## Historial de avance
@@ -8,9 +8,10 @@
 | Fecha | Hito |
 |-------|------|
 | 2026-06-22 | Investigación completa: análisis de Eino v0.8.13, EinoExt, ADK. Documento de plan escrito. |
-| 2026-06-23 | E1: upgrade `eino v0.9.9`. E2: callbacks.Handler + telemetry de tokens (`llmgateway/eino_callbacks.go`). |
-| 2026-06-24 | E3 decisión: `ChatModelAgent + AgentTool` en lugar de `prebuilt/supervisor` (NOT RECOMMENDED upstream). Implementación inicial ADK spike + leaf + router. |
-| 2026-06-25 | Router ADK end-to-end con `minimax-m3` (debug: BifrostChatModel propagaba tool_call_id+name, assistant.tool_calls, BifrostChatModel.Stream propaga tool_calls deltas). B: Cohere reranker stub. C: métricas RAG + precision@k. D: Streaming SSE (router single-frame; leaf single-frame; Bifrost token-by-token pendiente por upstream bug en tool_call fragment re-assembly). |
+| 2026-06-23 | Spike callbacks + upgrade eino v0.9.9 (documentado; **go.mod sigue en v0.8.13** — ADK funciona en 0.8.13). |
+| 2026-06-24 | E3 decisión: `ChatModelAgent + AgentTool` en lugar de `prebuilt/supervisor` (NOT RECOMMENDED upstream). Implementación ADK leaf + router. |
+| 2026-06-25 | Router ADK end-to-end; fixes BifrostChatModel tool_calls/stream. Métricas RAG + `precision@k` helpers. Streaming SSE: handler + leaf ADK (`opts.Emit`); router single-frame. |
+| 2026-06-29 | Reranker Cohere V1 global. `eval_harness.go` (`RunEvalHarness`). Leaf streaming ADK cableado en `adk_runner.go` + `adk_modes.go`. |
 
 ---
 
@@ -367,18 +368,16 @@ callbacks.AppendGlobalHandlers(
 
 ## 5. Plan de Acción (post-implementación)
 
-### Fase E1 — Upgrade Eino a v0.9.9 ✅
-- [x] `go.mod`: `eino v0.8.13` → `eino v0.9.9`
-- [x] `internal/llmgateway/eino_callbacks.go`: registros de callbacks (E2)
-- [x] Smoke: tokens contabilizados via `RecordUsage` + callback handlers
+### Fase E1 — Upgrade Eino a v0.9.9 ⬜ (diferido)
+- [ ] `go.mod`: `eino v0.8.13` → `v0.9.9` (ADK leaf/router operan hoy en **v0.8.13**; upgrade cuando haya changelog/CI verde)
+- [ ] Revalidar `adk_*` tras bump
 
-### Fase E2 — Callbacks.Handler para telemetría ✅
-- [x] `eino_callbacks.go`: `RegisterEinoCallbacks()` con `ChatModel` + `Retriever` handlers
-- [x] `chatModelOnEnd`, `chatModelOnEndStream`, `retrieverOnEnd` extraen `TokenUsage`
-- [x] `eino_callbacks_test.go`: 5 unit tests
-- [x] `server.go`: llamada a `RegisterEinoCallbacks()` en `New()`
+### Fase E2 — Callbacks.Handler para telemetría ⬜
+- [ ] `internal/llmgateway/eino_callbacks.go`: `RegisterEinoCallbacks()` — **no existe en `main`**
+- [ ] Hoy: `RecordUsage` manual en `chatmodel.go` + spans manuales en legacy `supervisor.go`
+- [ ] Beneficio sigue siendo alto (baja complejidad); no bloquea ADK
 
-### Fase E3 — Leaf + Router ADK ✅
+### Fase E3 — Leaf + Router ADK ✅ (flag `AGENT_RUNTIME_ADK=true`)
 - [x] **Decisión arquitectónica:** `ChatModelAgent + AgentTool` en lugar de `prebuilt/supervisor` (NOT RECOMMENDED upstream)
 - [x] `adk_leaf.go`: builder `BuildLeafADK` + `LeafConfig`
 - [x] `adk_router.go`: builder `BuildRouterADK` + `RouterConfig`
@@ -399,27 +398,38 @@ callbacks.AppendGlobalHandlers(
 - [x] `agents/rag_mode.go`: `NormalizeRagMode`, `ShouldPreInjectRAG`, `autoModePrefersPreInject`
 - [x] Migración 00028: `agents.rag_mode` columna + CHECK constraint
 
-### Fase D — Streaming SSE ✅ (parcial)
-- [x] `runner.go`: `Options.Stream` + `Options.Emit` fields
-- [x] `adk_runner.go`: `RunnerConfig.EnableStreaming=true` cuando stream=true
-- [x] `chatmodel_stream.go`: propaga tool_calls en deltas; accumulator index-keyed
-- [x] `agent_run.go` (handler): SSE headers antes de Run, Emit callback, Result.Streamed flag
-- [x] `result.go`: `Result.Streamed bool` para evitar duplicación de frames
-- [x] **Limitación conocida:** Router ADK deshabilita streaming (`runADKAgent(...,false,nil)`) por upstream bug en Eino ADK ToolNode (no re-ensambla tool_call fragments Bifrost/openrouter). Leaf ADK funciona con single-frame SSE. Bifrost token-by-token requiere más trabajo Bifrost-side.
+### Fase D — Streaming SSE 🟡 (leaf ✅ vía `opts.Emit`; router single-frame)
+- [x] `runner.go`: `Options.Stream` + `Options.Emit`
+- [x] `handlers/agent_run.go`: headers SSE + `streamEmitFunc`
+- [x] `adk_runner.go`: reenvía deltas assistant → `opts.Emit` cuando `AGENT_RUNTIME_ADK=true`
+- [x] Router ADK: sin streaming (`Options{}`) por bug upstream tool_call fragments
+- [ ] Bifrost token-by-token nativo en todos los providers
 
-### Fase B — Reranker Cohere ✅ (stub)
-- [x] `llmgateway/reranker_cohere.go`: `CohereReranker` + `NewCohereRerankerFromEnv` + `NewCohereRerankerForTest`
-- [x] `llmgateway/reranker_cohere_test.go`: 5 unit tests (no-key noop, parsing, error, empty)
-- [ ] **Pendiente:** wirear `NewCohereRerankerFromEnv` en `BuildRetriever` (próxima fase)
+### Fase B — Reranker Cohere ✅ (V1 global)
+- [x] `llmgateway/reranker_cohere.go`: `CohereReranker` + `NewCohereRerankerFromEnv`
+- [x] `agentrun/retriever.go`: wire cuando `COHERE_API_KEY` (pool 50 vs 20)
+- [ ] V2 per-knowledge: ver `docs/PLAN_RERANKER_WIRING.md`
 
-### Fase C — Métricas RAG + precision@k ✅
+### Fase C — Métricas RAG + precision@k 🟡
 - [x] `metrics/rag.go`: counters `rag_retrieval_requests_total`, `rag_reranker_*`, `rag_avg_*_per_run`
 - [x] `metrics/rag_test.go`: 3 unit tests
 - [x] `retrieval/eval.go`: `PrecisionAtK`, `ContainsAnyGroundTruth`, `NormalizeGroundTruthTokens`
 - [x] `retrieval/eval_test.go`: 6 unit tests
+- [x] `retrieval/eval_harness.go`: `RunEvalHarness`, `MeetsPrecisionThreshold` + tests
 - [x] `eino_adapter.go`: instrumentación de `Retrieve()` con métricas
 - [x] `handlers/metrics.go`: `WriteRAGPrometheus` en `/metrics`
-- [ ] **Pendiente:** integration con evaluation harness para activar `precision@k` real (requiere dataset curated)
+- [ ] **Pendiente:** dataset curated de producción + umbral CI (helpers listos)
+
+### Pendiente real (snapshot `main` 2026-06-29)
+
+| Ítem | Prioridad | Notas |
+|------|-----------|-------|
+| Streaming ADK router | Media | Leaf ✅; router single-frame hasta fix upstream tool_call fragments |
+| `RegisterEinoCallbacks` | Media | Elimina telemetría manual; no bloquea features |
+| Upgrade `eino` 0.8.13 → 0.9.9+ | Baja | Cuando CI + ADK smoke verdes |
+| Harness `precision@k` dataset | Media | `eval_harness.go` listo; falta golden set + gate CI |
+| `compose.Graph` / `Chain` | Fuera v1 | ADK + RAG middleware cubren el caso |
+| Activar ADK en dev/prod | Ops | `AGENT_RUNTIME_ADK=true` en compose cuando se quiera leaf streaming por defecto |
 
 ### Fuera de alcance (después de v1.0 OSS)
 - ❌ `compose.Graph` para Supervisor — `SupervisorGraph` legacy sigue activo via `AGENT_RUNTIME_ADK=false`
