@@ -69,7 +69,7 @@ func runLeafADK(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, 
 		return Result{ChatModel: boundModel}, fmt.Errorf("leaf ADK: build: %w", err)
 	}
 
-	res, err := runADKAgent(ctx, adkAgent, history)
+	res, err := runADKAgent(ctx, adkAgent, history, opts)
 	if err != nil {
 		log.Printf("[agentrun/adk_leaf] agent=%s err=%v", agent.Name, err)
 		return Result{ChatModel: boundModel}, err
@@ -150,7 +150,8 @@ func runSupervisorADK(ctx context.Context, queries *db.Queries, agent db.GratiaA
 		return Result{ChatModel: boundModel}, fmt.Errorf("router ADK: build: %w", err)
 	}
 
-	res, err := runADKAgent(ctx, router, history)
+	// Router: no streaming until upstream tool_call fragment re-assembly is stable.
+	res, err := runADKAgent(ctx, router, history, Options{})
 	if err != nil {
 		return Result{ChatModel: boundModel}, err
 	}
