@@ -12,6 +12,7 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/graphsvc"
 	"gratia/internal/httpx"
+	"gratia/internal/jobs"
 	"gratia/internal/jobqueue"
 	"gratia/internal/metrics"
 	"gratia/internal/repository/graphrepo"
@@ -700,16 +701,21 @@ func PutExtractionConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	// Embedding LLM is on the knowledge row, not the JSONB config.
 	if body.EntityEmbeddingLLMID != nil {
+		prev := know.EmbeddingLLMID
 		var nullLlm uuid.NullUUID
 		if *body.EntityEmbeddingLLMID != uuid.Nil {
 			nullLlm = uuid.NullUUID{UUID: *body.EntityEmbeddingLLMID, Valid: true}
 		}
 		if _, err := q.UpdateKnowledgeEmbeddingLLM(ctx, db.UpdateKnowledgeEmbeddingLLMParams{
-			ID:            knowledgeID,
+			ID:             knowledgeID,
 			EmbeddingLLMID: nullLlm,
 		}); err != nil {
 			httpx.WriteError(w, http.StatusInternalServerError, "save embedding llm failed")
 			return
+		}
+		changed := prev.Valid != nullLlm.Valid || (prev.Valid && nullLlm.Valid && prev.UUID != nullLlm.UUID)
+		if changed && cfg.EntityEmbeddingEnabled {
+			_ = jobs.EnqueueReembedGraphEntities(ctx, q, knowledgeID)
 		}
 	}
 	writeJSON(w, map[string]any{"ok": true})

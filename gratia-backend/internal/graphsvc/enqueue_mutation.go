@@ -24,6 +24,7 @@ type GraphMutationJobArgs struct {
 	KnowledgeID uuid.UUID `json:"knowledge_id"`
 	AgentID     uuid.UUID `json:"agent_id"`
 	RunID       uuid.UUID `json:"run_id"`
+	ChunkID     uuid.UUID `json:"chunk_id,omitempty"`
 }
 
 // EnqueueMutation persists a pending mutation and enqueues GraphMutationJob.
@@ -34,6 +35,29 @@ func EnqueueMutation(
 	agentID, runID uuid.UUID,
 	ops []graphrepo.GraphOp,
 ) (db.GratiaKnowledgeGraphMutation, error) {
+	return enqueueMutation(ctx, q, knowledgeID, agentID, runID, uuid.Nil, ops, true)
+}
+
+// EnqueueAutoMutation enqueues a system-driven mutation (e.g. text-graph
+// extraction) without requiring graph_write_enabled on the collection.
+func EnqueueAutoMutation(
+	ctx context.Context,
+	q *db.Queries,
+	knowledgeID uuid.UUID,
+	agentID, runID, chunkID uuid.UUID,
+	ops []graphrepo.GraphOp,
+) (db.GratiaKnowledgeGraphMutation, error) {
+	return enqueueMutation(ctx, q, knowledgeID, agentID, runID, chunkID, ops, false)
+}
+
+func enqueueMutation(
+	ctx context.Context,
+	q *db.Queries,
+	knowledgeID uuid.UUID,
+	agentID, runID, chunkID uuid.UUID,
+	ops []graphrepo.GraphOp,
+	requireAgentWrite bool,
+) (db.GratiaKnowledgeGraphMutation, error) {
 	k, err := q.GetKnowledgeByID(ctx, knowledgeID)
 	if err != nil {
 		return db.GratiaKnowledgeGraphMutation{}, fmt.Errorf("get knowledge: %w", err)
@@ -41,7 +65,7 @@ func EnqueueMutation(
 	if k.SourceType != "graph" {
 		return db.GratiaKnowledgeGraphMutation{}, fmt.Errorf("%w: not a graph collection", ErrPermanent)
 	}
-	if !k.GraphWriteEnabled {
+	if requireAgentWrite && !k.GraphWriteEnabled {
 		return db.GratiaKnowledgeGraphMutation{}, fmt.Errorf("%w: graph writes disabled", ErrPermanent)
 	}
 	cfg := ParseConfig(k.GraphConfig)
@@ -63,8 +87,8 @@ func EnqueueMutation(
 
 	m, err := q.InsertGraphMutation(ctx, db.InsertGraphMutationParams{
 		KnowledgeID:    knowledgeID,
-		AgentID:        uuid.NullUUID{UUID: agentID, Valid: agentID != uuid.Nil},
-		RunID:          uuid.NullUUID{UUID: runID, Valid: runID != uuid.Nil},
+		AgentID:        nullableAgentID(agentID),
+		RunID:          nullableRunID(runID),
 		IdempotencyKey: key,
 		Ops:            rawOps,
 	})
@@ -80,6 +104,7 @@ func EnqueueMutation(
 		KnowledgeID: knowledgeID,
 		AgentID:     agentID,
 		RunID:       runID,
+		ChunkID:     chunkID,
 	})
 	if err := jobqueue.Enqueue(ctx, q, KindGraphMutation, args, 5); err != nil {
 		_ = FailMutation(ctx, q, m.ID, err.Error())

@@ -34,6 +34,8 @@ const (
 	KindReconcileBifrost        = "ReconcileBifrostJob"
 	KindReindexEmbeddings       = "ReindexEmbeddingsJob"
 	KindGraphMutation           = "GraphMutationJob"
+	KindExtractEntities         = "ExtractEntitiesJob"
+	KindReembedGraphEntities    = "ReembedGraphEntitiesJob"
 )
 
 // ErrPermanent marks an error as non-retryable. Wrap with %w so callers can

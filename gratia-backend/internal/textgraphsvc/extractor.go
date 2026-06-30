@@ -25,11 +25,14 @@ import (
 	"strings"
 )
 
-// llmClient is the minimal interface the extractor needs from the LLM.
-// Implementations live in http.go (Bifrost) and stub.go (tests).
-type llmClient interface {
+// LLMClient is the minimal interface the extractor needs from the LLM.
+// Implementations: httpLLMClient (Bifrost), test stubs.
+type LLMClient interface {
 	Complete(ctx context.Context, req CompletionRequest) (CompletionResponse, error)
 }
+
+// llmClient is an alias kept for internal extractor docs.
+type llmClient = LLMClient
 
 // CompletionRequest is the prompt payload sent to the LLM. We use
 // "messages"-style chat instead of a single prompt string because that
