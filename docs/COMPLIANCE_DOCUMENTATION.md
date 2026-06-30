@@ -212,13 +212,13 @@ Ejemplos:
 
 ### 8.1 Semana 1-2: Documentos críticos
 
-| Doc | Effort | Por qué crítico |
-|-----|--------|-----------------|
-| `SECURITY.md` (raíz) | 1 semana | Cómo reportar vulnerabilidades; tabla de versiones soportadas |
-| `THREAT_MODEL.md` | 1-2 semanas | STRIDE de los 5-10 assets principales |
-| `CODE_OF_CONDUCT.md` | 1 día | Contributor Covenant, pre-requisito para SaaS governance |
-| `.well-known/security.txt` | 1 día | RFC 9116, escaneado por scanners |
-| `DATA_PROCESSING.md` | 1 semana | GDPR art. 30 |
+| Doc | Effort | Estado (2026-06-29) |
+|-----|--------|---------------------|
+| `SECURITY.md` (raíz) | 1 semana | ✅ publicado |
+| `THREAT_MODEL.md` | 1-2 semanas | ✅ publicado |
+| `CODE_OF_CONDUCT.md` | 1 día | ✅ publicado |
+| `.well-known/security.txt` | 1 día | ✅ `GET /.well-known/security.txt` |
+| `DATA_PROCESSING.md` | 1 semana | ⬜ pendiente |
 
 ### 8.2 Semana 3-4: Política + auditoría
 

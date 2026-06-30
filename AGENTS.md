@@ -28,7 +28,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | DB driver | `pgx/v5` | + `sqlc` para CRUD y `pgx` puro para vectoriales |
 | Vector search | `pgvector` + `pg_trgm` + RRF | fusión en una sola CTE PostgreSQL |
 | Migraciones | `pressly/goose` v3 | embebidas en binario; corren al arrancar |
-| Auth | Argon2id (PHC) + JWT en cookie `SameSite=Strict` | usuario root/root seed en migración 00001 |
+| Auth | Argon2id (PHC) + JWT en cookie `SameSite=Strict` | seed de usuario en migración 00001 (ver `.env.example` `GRATIA_SEED_*`) |
 | Queue + cron | PostgreSQL `background_jobs` + `internal/jobs` | SKIP LOCKED, DLQ, reaper |
 | Extracción | Apache Tika (`apache/tika:latest-full`) | REST, OCR incluido |
 | Object storage | SeaweedFS (`chrislusf/seaweedfs:3.80`) | S3-compatible, knowledge + branding + adjuntos |
@@ -60,7 +60,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 │       ├── repository/vectorrepo/     # pgx puro (HNSW, RRF, bulk upsert)
 │       ├── retrieval/ · embedding/    # hybrid RRF retriever · cliente embeddings Bifrost
 │       ├── llmgateway/ · bifrost/ · llmutil/   # Gateway+reconciler · cliente HTTP · helpers
-│       ├── knowledgesvc/ · extraction/ · chatmedia/   # knowledge · Tika+chunker 800/100 · adjuntos
+│       ├── knowledgesvc/ · extraction/ · chatmedia/   # knowledge · Tika+chunker recursive · adjuntos
 │       ├── datasources/ · tools/      # SQL probe · MCP + custom tools
 │       ├── appsettings/ · docs/       # config dinámico · OpenAPI runtime + Swagger
 │       ├── observability/ · metrics/  # OTel tracer · contadores Prometheus
@@ -177,6 +177,40 @@ make clean-cli                      # Limpia binario CLI
 
 ---
 
+### 5.1 Onboarding 5 min (primer arranque)
+
+Secuencia mínima, en orden, asumiendo Linux + Docker Compose:
+
+```bash
+# 0. Prerrequisito: Go ≥ 1.25.7 (ver .cursor/rules/go-build.mdc). Si dudas:
+make go-version
+
+# 1. Configuración base + secretos (idempotente).
+cp .env.example .env
+make secrets-init                 # genera .secrets/{db,bifrost_db}_password.txt
+
+# 2. Levantar stack (Postgres + SeaweedFS + Bifrost + Tika + gratiamesh).
+make dev                          # docker compose up -d
+
+# 3. Esperar a que los healthchecks pasen (primera vez puede tardar varios intentos de `curl`).
+make ps                           # ver columnas STATUS / HEALTH
+curl -fsS http://localhost:8080/health
+curl -fsS http://localhost:8080/api/v1/ready
+
+# 4. Smoke test de Bifrost (debe responder JSON con modelos).
+curl -fsS http://localhost:8082/v1/models | head
+
+# 5. UI.
+xdg-open http://localhost:8080/login   # root / root (rotar tras primer login)
+```
+
+Si algo falla en el paso 3, **no repitas `make dev` a ciegas**:
+- `make dev-down && make dev` solo si hay drift de compose.
+- Si Postgres no arranca: `make psql` y `make postgres-clean` (DESTRUCTIVO, requiere confirmar `yes`).
+- Si Bifrost no responde: `make logs-bifrost` (o `docker compose logs -f bifrost`).
+
+---
+
 ## 6. URLs y puertos (compose dev)
 
 | Servicio | URL | Notas |
@@ -186,11 +220,11 @@ make clean-cli                      # Limpia binario CLI
 | Bifrost (LLM gateway) | http://localhost:8082 | `/v1/models`, `/api/providers` |
 | PostgreSQL | localhost:5432 | usuario/pass `gratia` / `gratia`; DB `gratia`; schema `gratia` |
 | Apache Tika | http://localhost:9998 | `/version`, PUT `/tika` para extraer |
-| SeaweedFS (S3) | http://localhost:8333 | API S3 (`gratia` / `gratia_dev_secret`) |
+| SeaweedFS (S3) | http://localhost:8333 | API S3 (ver `.secrets/*_access_key.txt` / `*_secret_key.txt`) |
 | SeaweedFS Master | http://localhost:9333 | `/cluster/status` |
 | Swagger UI | http://localhost:8080/docs | |
 
-**Credenciales seed (migración 00001):** `root` / `root` (role `admin`). Cambiar en producción.
+**Credenciales seed (migración 00001):** ver `.env.example` (`GRATIA_SEED_*`). **ROTAR INMEDIATAMENTE en cualquier despliegue no-dev**.
 
 ---
 
@@ -249,16 +283,16 @@ Ver `.env.example` para lista completa. Las críticas:
 
 | Variable | Default dev | Notas |
 |----------|-------------|-------|
-| `DATABASE_URL` | `postgres://gratia:gratia@localhost:5432/gratia?sslmode=disable&search_path=gratia,public` | En compose apunta a `gratia-db:5432` |
-| `BIFROST_BASE_URL` | `http://localhost:8082` (compose: `http://bifrost:8080`) | Endpoint Bifrost |
-| `BIFROST_API_KEY` | vacío | Opcional |
-| `BIFROST_ENCRYPTION_KEY` | `changeme` | **Cambiar en prod** |
-| `BIFROST_DB_PASSWORD` | `bifrost_dev_change_me` | Debe coincidir con `.secrets/bifrost_db_password.txt` |
-| `TIKA_BASE_URL` | `http://localhost:9998` | |
-| `S3_ENDPOINT` | `http://localhost:8333` | SeaweedFS |
-| `S3_ACCESS_KEY` / `S3_SECRET_KEY` | `gratia` / `gratia_dev_secret` | |
-| `S3_BUCKET` | `gratia` | |
-| `JWT_SECRET` | `gratia-jwt-secret-change-me-in-production` | **Cambiar en prod** |
+| `DATABASE_URL` | ver `.env.example` | En compose apunta a `gratia-db:5432` |
+| `BIFROST_BASE_URL` | ver `.env.example` | Endpoint Bifrost |
+| `BIFROST_API_KEY` | (vacío) | Opcional |
+| `BIFROST_ENCRYPTION_KEY` | ver `.env.example` | **ROTAR en prod** |
+| `BIFROST_DB_PASSWORD` | `.secrets/bifrost_db_password.txt` | Generado por `make secrets-init`. No commitear. |
+| `TIKA_BASE_URL` | ver `.env.example` | |
+| `S3_ENDPOINT` | ver `.env.example` | SeaweedFS |
+| `S3_ACCESS_KEY` / `S3_SECRET_KEY` | `.secrets/*.txt` (gitignored) | Generados por `make secrets-init` |
+| `S3_BUCKET` | ver `.env.example` | |
+| `JWT_SECRET` | `.secrets/*.txt` (gitignored) | **ROTAR en prod** |
 | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GOOGLE_API_KEY` | — | Consumidas por Bifrost si configuras providers |
 
 `.secrets/db_password.txt` y `.secrets/bifrost_db_password.txt` son **archivos de secreto** (gitignored). Inicializa con `make secrets-init`.
@@ -320,7 +354,7 @@ Ver `STATUS.md` y `ARCHITECTURE.md` para el desglose detallado. Implementado a f
 
 ---
 
-## 12. CLI (gratiamesh-cli)
+## 13. CLI (gratiamesh-cli)
 
 CLI autónomo escrito en Go (Cobra + Viper) para gestionar GratiaMesh vía API REST. Módulo separado en `gratiamesh-cli/`.
 
@@ -348,9 +382,59 @@ make install-cli    # Instala en /usr/local/bin/gratiamesh
 
 **Perfiles:** Config YAML en `~/.config/gratiamesh/config.yaml` con múltiples perfiles (server, token, api_key).
 
+### 13.1 Cobertura CLI ↔ REST
+
+El CLI expone **atajos específicos** para los flujos más usados y un *escape hatch* genérico (`api`) para todo lo demás. Cobertura actual (verificada contra `internal/server/routes_*.go` y `gratiamesh-cli/internal/cmd/`):
+
+| Comando CLI | Endpoint REST principal | Notas |
+|-------------|------------------------|-------|
+| `gratiamesh health` | `GET /health` + `GET /api/v1/ready` | Ping rápido del servidor. |
+| `gratiamesh version` | `GET /api/v1/version` | Versión/commit/fecha. |
+| `gratiamesh auth login` | `POST /api/v1/auth/login` | Persiste token en perfil YAML. |
+| `gratiamesh auth whoami` | `GET /api/v1/auth/me` | Usuario actual. |
+| `gratiamesh auth logout` | `POST /api/v1/auth/logout` | Borra credenciales locales; no invalida el JWT. |
+| `gratiamesh auth regenerate-api-key` | `POST /api/v1/users/{id}/api-key/regenerate` | Genera nueva API key (`sl_...`). |
+| `gratiamesh get jobs` | `GET /api/v1/admin/background-jobs` | Tabla de `background_jobs` con filtros. |
+| `gratiamesh logs --type jobs` | `GET /api/v1/admin/background-jobs` | Alias de `get jobs`. |
+| `gratiamesh api METHOD PATH -d '{...}'` | cualquiera | Escape hatch raw (sin wrapper). |
+
+**Fuera de cobertura CLI (usar `gratiamesh api`):** CRUD de `/api/v1/agents`, `/api/v1/knowledge`, `/api/v1/llm`, `/api/v1/tools`, `/api/v1/mcp/servers`, `/api/v1/datasources`, `/api/v1/data-retrievers`, `/api/v1/users`, `/api/v1/datasources/{id}/probe`, `/api/v1/knowledge/{id}/search`, `/api/v1/knowledge/{id}/reindex`, `/api/v1/agents/{id}/run`, `GET /api/v1/agent-runs/{id}`, `/v1/chat/completions`, `/v1/models`, `/v1/providers`, `/v1/providers/{provider}/keys/*`.
+
+> **Regla:** si necesitas algo que no es atajo, usa `gratiamesh api`. Si el atajo se vuelve recurrente, promuévelo a subcomando dedicado en `gratiamesh-cli/internal/cmd/`.
+
 ---
 
-## 13. Notas finales
+## 14. Estimación de trabajo (agentes / planes / TODO)
+
+Al priorizar, planificar o recomendar siguiente paso: **no estimar duración** (días, semanas, sprints, trimestres). El tiempo **no es factor** de planificación en este repo.
+
+Usar siempre estas dimensiones:
+
+| Dimensión | Escala | Qué describir |
+|-----------|--------|----------------|
+| **Complejidad** | `S` · `M` · `L` · `XL` | `S` = fix localizado · `M` = módulo acotado · `L` = varias capas (handler+svc+SQL+tests) · `XL` = schema+migración+UI+jobs+integración externa |
+| **Cambio (LOC)** | orden de magnitud | diff neto aproximado: `~50` · `~200` · `~500` · `~1k+`. Indicar si pesa backend, frontend, SQL o docs |
+| **Riesgo** | `bajo` · `medio` · `alto` | regresión en RAG / chat SSE / auth · breaking API · migración destructiva · dependencia upstream (Eino, Bifrost) |
+| **Superficie** | áreas | packages o rutas tocadas (ej. `handlers/`, `migrations/`, `e2e/`) |
+| **Dependencias** | bloqueantes | migración Goose, flag `AGENT_RUNTIME_ADK`, corpus externo, Keycloak, LLM en CI |
+| **Verificación** | cierre | `make test`, spec E2E concreto, probe manual, checklist compliance |
+
+**Formato recomendado (una línea por ítem):**
+
+`Ítem — Complejidad / ~LOC / riesgo / superficie / verificación`
+
+**Ejemplos:**
+
+- `DATA_PROCESSING.md` — `S` / ~150 LOC docs / bajo / raíz `docs/` / revisión legal
+- `Dataset golden precision@k` — `M` / ~200 LOC + YAML / medio / `retrieval/` + CI / `make test` + umbral en harness
+- `RBAC + OIDC Keycloak` — `XL` / ~2–4k LOC / alto / auth+middleware+migración+UI / tests auth + E2E login
+- `Chunking parent-child` — `L` / ~400 LOC / medio / `extraction/` + migración + reindex / tests unit + reindex smoke
+
+**Fuente de verdad del backlog:** [`TODO.md`](TODO.md) + [`STATUS.md`](STATUS.md). Los `docs/PLAN_*.md` pueden conservar esfuerzo histórico en semanas; al actualizarlos, **sustituir por la matriz anterior**, no añadir nuevas estimaciones temporales.
+
+---
+
+## 15. Notas finales
 
 - **`Makefile` es la interfaz primaria.** No inventes comandos sueltos; añade un target si falta.
 - **Documentación OpenAPI es dinámica:** se genera en runtime desde el router Chi (`internal/docs`). No hay `swag init` ni archivos estáticos que mantener.
