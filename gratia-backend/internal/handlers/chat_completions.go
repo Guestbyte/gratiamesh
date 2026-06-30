@@ -3,6 +3,7 @@ package handlers
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"time"
@@ -61,6 +62,35 @@ func ChatCompletions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if target.kind == chatTargetAgent {
+		if meta.Stream {
+			if err := streamAgentChatCompletions(w, ctx, rawBody, meta.Model); err != nil {
+				var streamErr *agentStreamHTTPError
+				if errors.As(err, &streamErr) {
+					logChatFailure(ctx, "agent", meta, streamErr.Err)
+					writeChatError(w, streamErr.Code, streamErr.Err.Error())
+				} else {
+					logChatFailure(ctx, "agent", meta, err)
+					writeChatError(w, http.StatusBadGateway, err.Error())
+				}
+				return
+			}
+			agentLatency := int(time.Since(start).Milliseconds())
+			if userIDStr, authErr := auth.CurrentUserID(ctx); authErr == nil {
+				if userID, parseErr := uuid.Parse(userIDStr); parseErr == nil {
+					var tokensIn, tokensOut int32
+					if acc := llmgateway.UsageAccumulatorFromContext(ctx); acc != nil {
+						tokensIn, tokensOut = acc.PromptTokens, acc.CompletionTokens
+					}
+					logAgentRunUsage(ctx, userID, nil, target.agent, http.StatusOK, agentLatency, "", "", tokensIn, tokensOut, activityMetadata{
+						UserPromptPreview: meta.LastUserPreview,
+						UserAgent:         meta.UserAgent,
+						ClientIP:          meta.ClientIP,
+					})
+				}
+			}
+			return
+		}
+
 		resp, statusCode, err := runAgentChatCompletions(ctx, rawBody)
 		if err != nil {
 			if statusCode == 0 {
@@ -99,14 +129,6 @@ func ChatCompletions(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		if meta.Stream {
-			usage := parseAgentCompletionUsage(resp)
-			if usage == nil {
-				usage = llmgateway.UsageAccumulatorFromContext(ctx)
-			}
-			writeAgentChatStream(w, extractAgentCompletionContent(resp), meta.Model, extractAgentCompletionToolCalls(resp), usage)
-			return
-		}
 		writeAgentChatCompletion(w, resp)
 		return
 	}

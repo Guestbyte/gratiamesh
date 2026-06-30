@@ -210,43 +210,14 @@ func openAIContentToString(raw json.RawMessage) string {
 }
 
 func runAgentChatCompletions(ctx context.Context, rawBody []byte) ([]byte, int, error) {
-	queries := db.New(db.Pool)
-	var payload struct {
-		Model string `json:"model"`
-	}
-	if err := json.Unmarshal(rawBody, &payload); err != nil {
-		return nil, http.StatusBadRequest, fmt.Errorf("invalid JSON body: %w", err)
-	}
-
-	target, err := resolveChatTarget(ctx, queries, payload.Model)
+	agent, messages, requestTools, lastUser, statusCode, err := prepareAgentChatRun(ctx, rawBody)
 	if err != nil {
-		return nil, http.StatusBadRequest, err
-	}
-	if target.kind != chatTargetAgent {
-		return nil, http.StatusBadRequest, errors.New("not an agent target")
+		return nil, statusCode, err
 	}
 
-	messages, _, err := parseOpenAIChatMessages(rawBody)
-	if err != nil {
-		return nil, http.StatusBadRequest, err
-	}
-
-	requestTools := parseOpenAITools(rawBody)
-	if len(requestTools) > 0 {
-		messages = append(messages, schemaUserToolsHint(requestTools))
-	}
-
-	lastUser := extractLastUserText(messages)
-	if len(requestTools) > 0 {
-		messages = messages[:len(messages)-1]
-	}
-
-	// Usage accumulator is attached by the caller (ChatCompletions) so that
-	// downstream code (BifrostChatModel) records tokens into the same
-	// accumulator the handler reads back for usage_log.
 	usageAcc := llmgateway.UsageAccumulatorFromContext(ctx)
 	store := memory.NewSliceMessageStore(messages)
-	result, err := agentrun.Run(ctx, queries, target.agent, agentrun.Options{
+	result, err := agentrun.Run(ctx, db.New(db.Pool), agent, agentrun.Options{
 		SessionID: uuid.New(),
 		Store:     store,
 	})
@@ -254,21 +225,15 @@ func runAgentChatCompletions(ctx context.Context, rawBody []byte) ([]byte, int, 
 		if errors.Is(err, agentrun.ErrExternalAgent) {
 			return nil, http.StatusNotImplemented, err
 		}
-		// Empty / upstream-failed responses from the LLM used to surface as
-		// HTTP 502 to OpenAI-compatible clients, which causes tool-driven
-		// callers (Roo Code, Continue, aider) to retry endlessly. Instead we
-		// return a 200 with a short assistant message explaining what
-		// happened; the caller finishes its turn and shows the user a real
-		// answer instead of a 502 loop.
 		if errors.Is(err, agentrun.ErrEmptyCompletion) || errors.Is(err, agentrun.ErrLLMUpstream) || strings.Contains(err.Error(), "no choices") {
 			log.Printf("[chat] agent_empty_completion req_id=%s agent=%q llm_id=%s err=%q prompt_msgs=%d",
-				chatRequestID(ctx), target.agent.Indicator, target.agent.LLMID.UUID.String(), err.Error(), len(messages))
-			fallbackContent := buildAgentEmptyFallback(target.agent, err)
+				chatRequestID(ctx), agent.Indicator, agent.LLMID.UUID.String(), err.Error(), len(messages))
+			fallbackContent := buildAgentEmptyFallback(agent, err)
 			body, mErr := json.Marshal(map[string]interface{}{
 				"id":      fmt.Sprintf("gen-%d-%s", time.Now().Unix(), uuid.NewString()[:8]),
 				"object":  "chat.completion",
 				"created": time.Now().Unix(),
-				"model":   AgentModelID(target.agent.Indicator),
+				"model":   AgentModelID(agent.Indicator),
 				"choices": []map[string]interface{}{{
 					"index":         0,
 					"finish_reason": "stop",
@@ -293,29 +258,49 @@ func runAgentChatCompletions(ctx context.Context, rawBody []byte) ([]byte, int, 
 		return nil, http.StatusBadGateway, err
 	}
 
-	content := ""
-	if result.Message != nil {
-		content = result.Message.Content
+	body, err := marshalAgentChatCompletion(agent, result, requestTools, lastUser, usageAcc)
+	if err != nil {
+		return nil, http.StatusInternalServerError, err
+	}
+	return body, http.StatusOK, nil
+}
+
+func prepareAgentChatRun(ctx context.Context, rawBody []byte) (db.GratiaAgent, []*schema.Message, []map[string]interface{}, string, int, error) {
+	queries := db.New(db.Pool)
+	var payload struct {
+		Model string `json:"model"`
+	}
+	if err := json.Unmarshal(rawBody, &payload); err != nil {
+		return db.GratiaAgent{}, nil, nil, "", http.StatusBadRequest, fmt.Errorf("invalid JSON body: %w", err)
 	}
 
-	// Completion shape selection for OpenAI-compatible callers (Roo Code,
-	// Continue, aider, etc.). Three rules:
-	//
-	//  1. The agent generated real tool calls → forward them as-is with
-	//     finish_reason=tool_calls. The caller will execute them and re-send.
-	//  2. The agent produced only text AND the caller declared tools → emit
-	//     finish_reason=tool_calls wrapping a synthetic attempt_completion
-	//     call whose `result` argument carries the agent's text. Tool-driven
-	//     callers (e.g. Roo Code >= 3.x) require a tool invocation when the
-	//     request declared tools; emitting finish_reason=stop here triggers
-	//     their "did not use a tool" retry loop. attempt_completion is the
-	//     canonical "I'm done, show this to the user" tool, so wrapping the
-	//     text in it lets the caller finish its turn with the agent's
-	//     response as the user-visible message.
-	//  3. The agent produced nothing AND the caller declared tools → inject
-	//     a fallback tool_call so the caller has *something* to act on
-	//     (the original "Model Response Incomplete" case).
-	//  4. No tools declared by the caller → finish_reason=stop, plain text.
+	target, err := resolveChatTarget(ctx, queries, payload.Model)
+	if err != nil {
+		return db.GratiaAgent{}, nil, nil, "", http.StatusBadRequest, err
+	}
+	if target.kind != chatTargetAgent {
+		return db.GratiaAgent{}, nil, nil, "", http.StatusBadRequest, errors.New("not an agent target")
+	}
+
+	messages, _, err := parseOpenAIChatMessages(rawBody)
+	if err != nil {
+		return db.GratiaAgent{}, nil, nil, "", http.StatusBadRequest, err
+	}
+
+	requestTools := parseOpenAITools(rawBody)
+	if len(requestTools) > 0 {
+		messages = append(messages, schemaUserToolsHint(requestTools))
+	}
+
+	lastUser := extractLastUserText(messages)
+	if len(requestTools) > 0 {
+		messages = messages[:len(messages)-1]
+	}
+
+	return target.agent, messages, requestTools, lastUser, 0, nil
+}
+
+func resolveAgentCompletionToolCalls(content string, result agentrun.Result, requestTools []map[string]interface{}, lastUser string) ([]schema.ToolCall, string) {
 	toolCalls := result.ToolCalls
 	if len(toolCalls) == 0 {
 		toolCalls = extractToolCallsFromMessage(result.Message)
@@ -338,12 +323,22 @@ func runAgentChatCompletions(ctx context.Context, rawBody []byte) ([]byte, int, 
 			finishReason = "tool_calls"
 		}
 	}
+	return toolCalls, finishReason
+}
+
+func marshalAgentChatCompletion(agent db.GratiaAgent, result agentrun.Result, requestTools []map[string]interface{}, lastUser string, usageAcc *llmgateway.UsageAccumulator) ([]byte, error) {
+	content := ""
+	if result.Message != nil {
+		content = result.Message.Content
+	}
+
+	toolCalls, finishReason := resolveAgentCompletionToolCalls(content, result, requestTools, lastUser)
 
 	resp := map[string]interface{}{
 		"id":      fmt.Sprintf("gen-%d-%s", time.Now().Unix(), uuid.NewString()[:8]),
 		"object":  "chat.completion",
 		"created": time.Now().Unix(),
-		"model":   AgentModelID(target.agent.Indicator),
+		"model":   AgentModelID(agent.Indicator),
 		"choices": []map[string]interface{}{{
 			"index":         0,
 			"finish_reason": finishReason,
@@ -363,11 +358,196 @@ func runAgentChatCompletions(ctx context.Context, rawBody []byte) ([]byte, int, 
 	if len(toolCalls) > 0 {
 		resp["choices"].([]map[string]interface{})[0]["message"].(map[string]interface{})["tool_calls"] = toolCalls
 	}
-	body, err := json.Marshal(resp)
+	return json.Marshal(resp)
+}
+
+// streamAgentChatCompletions runs the agent with SSE deltas in OpenAI chunk
+// format (Roo Code, Continue, etc.). Headers are written before the run.
+func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawBody []byte, model string) error {
+	agent, messages, requestTools, lastUser, statusCode, err := prepareAgentChatRun(ctx, rawBody)
 	if err != nil {
-		return nil, http.StatusInternalServerError, err
+		return &agentStreamHTTPError{Code: statusCode, Err: err}
 	}
-	return body, http.StatusOK, nil
+
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+	flusher, _ := w.(http.Flusher)
+	if flusher != nil {
+		flusher.Flush()
+	}
+
+	genID := fmt.Sprintf("gen-%d-%s", time.Now().Unix(), uuid.NewString()[:8])
+	writeOpenAIChatStreamChunk(w, flusher, genID, model, map[string]interface{}{"role": "assistant"}, "")
+
+	usageAcc := llmgateway.UsageAccumulatorFromContext(ctx)
+	store := memory.NewSliceMessageStore(messages)
+	var streamedContent strings.Builder
+	callerDeclaredTools := len(requestTools) > 0
+
+	result, runErr := agentrun.Run(ctx, db.New(db.Pool), agent, agentrun.Options{
+		SessionID: uuid.New(),
+		Store:     store,
+		Stream:    true,
+		Emit: func(m *schema.Message) {
+			if m == nil || m.Content == "" {
+				return
+			}
+			streamedContent.WriteString(m.Content)
+			// Roo Code 3.x treats streamed assistant text as a failed turn when
+			// the request declared tools. Buffer content and emit only
+			// tool_calls at the end (attempt_completion wrapper).
+			if callerDeclaredTools {
+				return
+			}
+			writeOpenAIChatStreamChunk(w, flusher, genID, model, map[string]interface{}{"content": m.Content}, "")
+		},
+	})
+
+	if runErr != nil {
+		if errors.Is(runErr, agentrun.ErrEmptyCompletion) || errors.Is(runErr, agentrun.ErrLLMUpstream) || strings.Contains(runErr.Error(), "no choices") {
+			fallback := buildAgentEmptyFallback(agent, runErr)
+			if callerDeclaredTools {
+				toolCalls := buildAttemptCompletionToolCall(fallback)
+				writeOpenAIStreamToolCalls(w, flusher, genID, model, toolCalls, "tool_calls")
+			} else {
+				writeOpenAIChatStreamChunk(w, flusher, genID, model, map[string]interface{}{"content": fallback}, "stop")
+			}
+			writeAgentChatStreamDone(w, flusher, genID, model, usageAcc)
+			return nil
+		}
+		return runErr
+	}
+
+	content := streamedContent.String()
+	if result.Message != nil && strings.TrimSpace(content) == "" {
+		content = result.Message.Content
+	}
+	if !result.Streamed && strings.TrimSpace(content) != "" && !callerDeclaredTools {
+		for _, piece := range splitStreamReplay(content) {
+			writeOpenAIChatStreamChunk(w, flusher, genID, model, map[string]interface{}{"content": piece}, "")
+		}
+	}
+
+	toolCalls, finishReason := resolveAgentCompletionToolCalls(content, result, requestTools, lastUser)
+	if len(toolCalls) > 0 {
+		writeOpenAIStreamToolCalls(w, flusher, genID, model, toolCalls, finishReason)
+	} else if strings.TrimSpace(content) != "" {
+		writeOpenAIChatStreamChunk(w, flusher, genID, model, map[string]interface{}{"content": content}, finishReason)
+	} else {
+		writeOpenAIChatStreamChunk(w, flusher, genID, model, map[string]interface{}{}, finishReason)
+	}
+	writeAgentChatStreamDone(w, flusher, genID, model, usageAcc)
+	return nil
+}
+
+type agentStreamHTTPError struct {
+	Code int
+	Err  error
+}
+
+func (e *agentStreamHTTPError) Error() string { return e.Err.Error() }
+
+func writeOpenAIChatStreamChunk(w http.ResponseWriter, flusher http.Flusher, id, model string, delta map[string]interface{}, finishReason string) {
+	choice := map[string]interface{}{
+		"index": 0,
+		"delta": delta,
+	}
+	if finishReason != "" {
+		choice["finish_reason"] = finishReason
+	}
+	chunk := map[string]interface{}{
+		"id":      id,
+		"object":  "chat.completion.chunk",
+		"created": time.Now().Unix(),
+		"model":   model,
+		"choices": []map[string]interface{}{choice},
+	}
+	b, _ := json.Marshal(chunk)
+	_, _ = io.WriteString(w, "data: "+string(b)+"\n\n")
+	if flusher != nil {
+		flusher.Flush()
+	}
+}
+
+// writeOpenAIStreamToolCalls emits tool_calls using OpenAI streaming deltas
+// (index + id + name, then arguments, then finish_reason).
+func writeOpenAIStreamToolCalls(w http.ResponseWriter, flusher http.Flusher, id, model string, toolCalls []schema.ToolCall, finishReason string) {
+	for i, tc := range toolCalls {
+		name := strings.TrimSpace(tc.Function.Name)
+		if name == "" {
+			continue
+		}
+		writeOpenAIChatStreamChunk(w, flusher, id, model, map[string]interface{}{
+			"tool_calls": []map[string]interface{}{{
+				"index": i,
+				"id":    tc.ID,
+				"type":  "function",
+				"function": map[string]interface{}{
+					"name":      name,
+					"arguments": "",
+				},
+			}},
+		}, "")
+		args := tc.Function.Arguments
+		if args != "" {
+			writeOpenAIChatStreamChunk(w, flusher, id, model, map[string]interface{}{
+				"tool_calls": []map[string]interface{}{{
+					"index": i,
+					"function": map[string]interface{}{
+						"arguments": args,
+					},
+				}},
+			}, "")
+		}
+	}
+	writeOpenAIChatStreamChunk(w, flusher, id, model, map[string]interface{}{}, finishReason)
+}
+
+func writeAgentChatStreamDone(w http.ResponseWriter, flusher http.Flusher, genID, model string, usage *llmgateway.UsageAccumulator) {
+	if usage != nil && (usage.PromptTokens > 0 || usage.CompletionTokens > 0) {
+		usageChunk := map[string]interface{}{
+			"id":      genID,
+			"object":  "chat.completion.chunk",
+			"created": time.Now().Unix(),
+			"model":   model,
+			"choices": []map[string]interface{}{},
+			"usage": map[string]interface{}{
+				"prompt_tokens":             usage.PromptTokens,
+				"completion_tokens":         usage.CompletionTokens,
+				"total_tokens":              usage.PromptTokens + usage.CompletionTokens,
+				"prompt_tokens_details":     map[string]interface{}{},
+				"completion_tokens_details": map[string]interface{}{},
+			},
+		}
+		ub, _ := json.Marshal(usageChunk)
+		_, _ = io.WriteString(w, "data: "+string(ub)+"\n\n")
+	}
+	_, _ = io.WriteString(w, "data: [DONE]\n\n")
+	if flusher != nil {
+		flusher.Flush()
+	}
+}
+
+func splitStreamReplay(content string) []string {
+	const maxPiece = 32
+	content = strings.TrimSpace(content)
+	if content == "" {
+		return nil
+	}
+	var out []string
+	runes := []rune(content)
+	for i := 0; i < len(runes); {
+		end := i + maxPiece
+		if end > len(runes) {
+			end = len(runes)
+		}
+		out = append(out, string(runes[i:end]))
+		i = end
+	}
+	return out
 }
 
 func extractToolCallsFromMessage(msg *schema.Message) []schema.ToolCall {

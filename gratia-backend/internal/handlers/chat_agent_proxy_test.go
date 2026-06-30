@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"gratia/internal/agentrun"
 	"gratia/internal/db"
 
 	"github.com/cloudwego/eino/schema"
@@ -516,6 +517,30 @@ func TestBuildFallbackToolCall(t *testing.T) {
 			t.Fatalf("id=%q", got[0].ID)
 		}
 	})
+}
+
+func TestResolveAgentCompletionToolCalls_attemptCompletion(t *testing.T) {
+	result := agentrun.Result{
+		Message: &schema.Message{Role: schema.Assistant, Content: "done"},
+	}
+	tools := []map[string]interface{}{
+		{"function": map[string]interface{}{"name": "read_file"}},
+	}
+	tcs, reason := resolveAgentCompletionToolCalls("done", result, tools, "hi")
+	if reason != "tool_calls" || len(tcs) != 1 || tcs[0].Function.Name != "attempt_completion" {
+		t.Fatalf("got reason=%q tcs=%+v", reason, tcs)
+	}
+}
+
+func TestSplitStreamReplay(t *testing.T) {
+	parts := splitStreamReplay("hello world")
+	if len(parts) < 1 {
+		t.Fatal("expected parts")
+	}
+	joined := strings.Join(parts, "")
+	if joined != "hello world" {
+		t.Fatalf("got %q", joined)
+	}
 }
 
 // extractAgentCompletionContent covers the streaming fallback that reads

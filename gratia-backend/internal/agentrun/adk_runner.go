@@ -37,10 +37,17 @@ func runADKAgent(ctx context.Context, agent adk.Agent, initialMessages []*schema
 			return
 		}
 		content = strings.TrimSpace(content)
-		if content == "" || content == lastEmitted {
+		if content == "" {
 			return
 		}
-		opts.Emit(&schema.Message{Role: schema.Assistant, Content: content})
+		delta := content
+		if strings.HasPrefix(content, lastEmitted) {
+			delta = content[len(lastEmitted):]
+		}
+		if delta == "" {
+			return
+		}
+		opts.Emit(&schema.Message{Role: schema.Assistant, Content: delta})
 		lastEmitted = content
 		streamed = true
 	}
