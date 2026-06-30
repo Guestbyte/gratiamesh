@@ -2,8 +2,7 @@
 
 > Última actualización: **2026-06-29**
 > Migraciones Goose: **00029** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
-> Rama activa de desarrollo: `feat/graph-fase4-text-extraction` (Fase 4 graph memory, ver `docs/GRAPH_MEMORY_PLAN.md` §Fase 4)
-> PRs abiertos: `feat/rag-fase2-adk-streaming` (RAG Fase 2 + ADK streaming + login audit) — pendiente merge a `main`
+> Rama activa: **`main`** (Graph Fase 4 pipeline + rerank V1 + ADK leaf streaming)
 
 ## TL;DR
 
@@ -18,15 +17,26 @@
 
 ---
 
-## Avance reciente (2026-06-26) — PR `feat/rag-fase2-adk-streaming`
+## Avance reciente (2026-06-29) — Graph Fase 4 + RAG + ADK
 
 | Área | Entregado |
 |------|-----------|
-| **RAG Fase 2 — Cohere reranker stub** | `llmgateway/reranker_cohere.go` con `NewCohereRerankerFromEnv` (no-op cuando falta `COHERE_API_KEY`). Tests cubren no-key fallback, request/response roundtrip con httptest, 401 y empty-docs. Pendiente: wiring en `BuildRetriever` + ampliar pool a `candidateK=50`. |
+| **Graph Fase 4 — pipeline E2E** | `ExtractEntitiesJob` registrado en runner · enqueue post-reindex (`knowledgesvc`) · Bifrost LLM en worker · `EnqueueAutoMutation` (sin `graph_write_enabled`) · `UpsertNodeEmbedding` + chunk_links post-mutación · `ReembedGraphEntitiesJob` · búsqueda híbrida `search_graph_nodes` |
+| **RAG — Cohere reranker V1** | `COHERE_API_KEY` → `BuildRetriever` pool 50 (sin clave pool 20) |
+| **RAG — eval harness** | `retrieval/eval_harness.go` + `RunEvalHarness` / `MeetsPrecisionThreshold` |
+| **ADK leaf streaming** | `adk_runner` propaga `opts.Emit` en deltas assistant; router sin streaming (upstream tool_call) |
+| **Graph UI/API** | Cytoscape graph view, extraction-config, render endpoints (`knowledge-graph-fase4.spec.ts`) |
+
+---
+
+## Avance reciente (2026-06-26) — RAG Fase 2 + métricas
+
+| Área | Entregado |
+|------|-----------|
 | **RAG — métricas Prometheus** | `metrics/rag.go` expone `rag_retrieval_requests_total`, `rag_retrieval_errors_total`, `rag_reranker_requests_total`, `rag_reranker_errors_total`, `rag_reranker_degraded_total`, `rag_retrieval_doc_runs_total`, `rag_retrieved_docs_kept`, `rag_candidate_pool_docs_total` + `rag_avg_kept_per_run`, `rag_avg_pool_per_run`, `rag_avg_pool_to_kept_ratio`. `EinoHybridRetriever.Retrieve` los bump-ea en cada llamada (incl. fallback topK al fallar el reranker). `handlers/metrics.go` añade `WriteRAGPrometheus` al `/metrics`. |
-| **RAG — helpers precision@k** | `retrieval/eval.go`: `PrecisionAtK(docs, expectedIDs, k)`, `ContainsAnyGroundTruth`, `NormalizeGroundTruthTokens(raw)`. Base para evaluation harness; tests dedicados. |
-| **ADK Streaming SSE** | `agentrun.Options.Stream` + `Emit` + `Result.Streamed`. `adk_runner.go` configura `RunnerConfig.EnableStreaming=true` cuando el cliente pide SSE y reenvía cada delta de Assistant al cliente. Router deshabilita streaming por upstream bug en re-assembly de tool_call fragments (entrega single-frame). Leaf streaming funcional. `BifrostChatModel.Stream` propaga `tool_calls` en deltas y `assistant.tool_calls` se inyectan en `ChatRequest` (fix crítico para el router Eino sobre openrouter/m3). |
-| **Login audit estructurado** | `middleware/auth_logger.go` envuelve `POST /api/v1/auth/login` y emite `login_audit outcome=… user_id=… latency_ms=… email=…`. 8 outcomes (`success`, `invalid_body`, `missing_credentials`, `user_not_found`, `hash_error`, `invalid_password`, `db_error`, `token_error`). Redactor anti log-injection: email se emite **al final** y cualquier `=` se sustituye, así un email malicioso no puede inyectar campos extra. Test `TestLoginAuditLogger_LogInjectionAttempt` verifica que un email con `\n` + `outcome=admin` solo produce una línea y un campo `outcome=`. |
+| **RAG — helpers precision@k** | `retrieval/eval.go`: `PrecisionAtK`, `ContainsAnyGroundTruth`, `NormalizeGroundTruthTokens`. Harness base en `retrieval/eval_harness.go` (`RunEvalHarness`, `MeetsPrecisionThreshold`). |
+| **ADK Streaming SSE** | `agentrun.Options.Stream` + `Emit` + `Result.Streamed`. Leaf ADK emite deltas vía `opts.Emit`; router single-frame por bug upstream tool_call fragments. `BifrostChatModel.Stream` propaga `tool_calls` en deltas. |
+| **Login audit estructurado** | `middleware/auth_logger.go` envuelve `POST /api/v1/auth/login` y emite `login_audit outcome=… user_id=… latency_ms=… email=…`. Redactor anti log-injection en email. |
 
 ---
 

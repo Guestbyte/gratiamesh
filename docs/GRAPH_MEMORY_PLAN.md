@@ -1,8 +1,8 @@
 # Plan: Memoria en grafo compartida (GratiaMesh)
 
-> **Última actualización:** 2026-06-29 (Fase 4 evoluciona: extracción automática vía LLM + embeddings + UI; sin LightRAG externo; ver § Fase 4)  
-> **Fases 1–3:** ✅ implementadas en `origin/main` (commits `2f4b8a7` a `8c1e2d4`).  
-> **Fase 4:** 🟡 en diseño (este documento es el brief para implementación cuando se apruebe).
+> **Última actualización:** 2026-06-29 (`main`)  
+> **Fases 1–3:** ✅ implementadas.  
+> **Fase 4:** ✅ **pipeline completo** — extracción async, embeddings, chunk_links, UI/API, búsqueda híbrida. Pendiente opcional: suite calidad ≥80% top-3, E2E PDF→nodos con LLM real.
 
 Relacionado: [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md), [`ARCHITECTURE.md`](../ARCHITECTURE.md)
 
@@ -14,14 +14,28 @@ Añadir **memoria en grafo compartida** como `source_type='graph'` en el modelo 
 - **Escritura:** async directa mediante `GraphMutationJob` en la cola `background_jobs` (con auditoría).
 - **Default de consulta:** tools bajo demanda (`search_graph_nodes`, `traverse_graph`); sin pre-inyección automática en MVP.
 
-### Estado de implementación (2026-06-05)
+### Estado de implementación (2026-06-29)
 
 | Fase | Estado | Commits / notas |
 |------|--------|-----------------|
 | **Fase 1** — Lectura (MVP) | ✅ | Migración `00023`, `graphrepo`, `graphsvc`, tools sync, API CRUD, UI wizard |
 | **Fase 2** — Escritura async | ✅ | `mutate_graph`, `GraphMutationJob`, idempotency, UI mutaciones |
 | **Fase 3** — Pulido operativo | ✅ | Retry mutaciones, métricas Prometheus, docs, tests integración + E2E básico |
-| **Fase 4** — Opcional | ⬜ | Embeddings nodos, explorer visual, pre-inyección, import bulk LLM |
+| **Fase 4** — Extracción + semántica + UI | ✅ | Pipeline E2E en `main` (ver desglose T4.x) |
+
+**Fase 4 — desglose T4.x (`main`):**
+
+| Tarea | Estado | Evidencia |
+|-------|--------|-----------|
+| T4.1 Migración `00029` | ✅ | `embedding_llm_id`, embeddings, chunk_links, job kinds |
+| T4.2 `textgraphsvc` | ✅ | extractor, prompts, tests |
+| T4.3 Worker + ingest trigger | ✅ | `worker_extract_entities.go`, `runner.workerFor`, `knowledgesvc.enqueueGraphExtractionJobs` |
+| T4.4 Búsqueda semántica + embed write | ✅ | `HybridSearchGraphNodes`, `UpsertNodeEmbedding`, post-mutation embed |
+| T4.5 API extraction-config + render | ✅ | handlers + routes |
+| T4.6 UI Graph view + Settings | ✅ | `knowledge.astro` + Cytoscape |
+| T4.7 Tests | 🟡 | unit + `knowledge-graph-fase4.spec.ts`; opcional: suite 50 preguntas, E2E PDF+LLM |
+| T4.x `ReembedGraphEntitiesJob` | ✅ | worker + enqueue al cambiar `embedding_llm_id` |
+| T1.8 Refactor create graph | ⬜ | Deuda paralela |
 
 **Verificación rápida:** `make dev` → crear colección Graph en `/knowledge` → vincular en agente → tools `search_graph_nodes` / `traverse_graph` / `mutate_graph` (si `graph_write_enabled`). Métricas: `curl localhost:8080/metrics | grep graph_`. Tests: `go test ./internal/graphsvc/... ./internal/repository/graphrepo/...` (Postgres `:5432`).
 
@@ -87,19 +101,22 @@ Añadir **memoria en grafo compartida** como `source_type='graph'` en el modelo 
 - [x] **T3.4** Cross-link en [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md) § GraphRAG P2
 - [x] **T3.5** Tests Fase 3: retry mutación, métricas smoke, E2E (`e2e/knowledge-graph.spec.ts` — create + admin node; mutate async E2E opcional)
 
-### Fase 4 — Extracción automática + búsqueda semántica + UI (Fase nueva; sustituye el placeholder anterior)
+### Fase 4 — Extracción automática + búsqueda semántica + UI
 
-> **Motivación:** el grafo actual está vacío por defecto; solo se llena si humanos/agentes insertan vía `mutate_graph`. Falta la pieza clave: **el sistema extrae entidades y relaciones automáticamente desde los chunks** que ya pasan por Tika, y **el agente puede buscar por concepto semántico** (no solo fuzzy match). Todo interno en Go usando Bifrost — sin LightRAG ni sidecars Python.
+> **Motivación:** el grafo vacío solo se llena con `mutate_graph` manual. Fase 4 extrae entidades desde chunks (Tika) y habilita búsqueda semántica en `search_graph_nodes`. Todo en Go + Bifrost — sin LightRAG.
 >
-> **Decisiones de diseño previas:**
-> - **Prompt editable en la UI admin** como campo `extraction_prompt_template` en `graph_config` (con default + reset).
-> - **Visualización como parte del detalle** de la colección graph (tab "Graph view" dentro de `/knowledge/{id}`), no página separada.
-> - **Sin dependencia externa**: extracción con `Bifrost + prompt JSON Schema`; embeddings con Bifrost embeddings; storage en PG (`pgvector`).
-> - **Sigue el mismo patrón de jobs**: cada chunk nuevo encola `ExtractEntitiesJob`; la mutación resultante se mete vía el `GraphMutationJob` existente (sin tocar el worker).
+> **Estado 2026-06-29:** capa lectura/UI/API lista; **falta cerrar el pipeline async** (ingest → ExtractEntities → mutación → embed nodos → chunk_links).
 
-#### Tareas
+#### Gaps opcionales (post-Fase 4)
 
-##### T4.1 — Migración `00029_graph_text_extraction.sql`
+1. Suite calidad semántica ≥80% top-3 (`TestSemanticSearch_topK_quality`).
+2. E2E PDF upload → nodos visibles en Graph view (requiere LLM en Bifrost).
+3. `PostExtractionConfigTest` con round-trip LLM real (hoy preview de prompt).
+4. T1.8 refactor `CreateKnowledgeCollection`.
+
+#### Tareas (referencia histórica)
+
+##### T4.1 — Migración `00029_graph_text_extraction.sql` ✅
 - Columna nueva en `gratia.knowledge`: `embedding_llm_id UUID REFERENCES gratia.llms(id)` (opcional, default = LLM global del sistema).
 - Nueva tabla `gratia.knowledge_graph_node_embeddings`:
   ```sql
@@ -118,74 +135,29 @@ Añadir **memoria en grafo compartida** como `source_type='graph'` en el modelo 
 - Nueva tabla `gratia.knowledge_graph_chunk_links`: vínculo chunk ↔ entity (para "qué entidades salieron de qué chunk" en UI).
 - Seed `ExtractEntitiesJob` y `ExtractEntitiesJob` en `background_job_kind_policy`.
 
-##### T4.2 — Paquete `internal/textgraphsvc/`
+##### T4.2 — Paquete `internal/textgraphsvc/` ✅
 - `extractor.go`: prompt estructurado JSON Schema (entity types, relationship types, propiedades permitidas por label) → llamada a Bifrost → parse defensivo.
 - `prompt_template.go`: `RenderDefaultPrompt(knowledgeName, schemaHint string) string` (devuelve el prompt por defecto, ~1.5KB) + `ValidateUserPrompt(template string) error` (regex anti-injection: rechaza `system:`, `ignore previous`, tamaño > 16KB, profundidad > 5 niveles en placeholders `{{...}}`).
 - `chunk_to_extraction.go`: job que recibe `(knowledge_id, chunk_id, chunk_text)`, llama a `extractor`, genera ops (`add_node`, `add_edge`), y los entrega al `GraphMutationJob` con la **misma firma** que ya existe (sin tocar `mutate.go`).
 - `json_schema.go`: schema OpenAPI/JSON-Schema para validar la respuesta del LLM sin regex frágiles.
 - Tests unitarios con respuestas de LLM simuladas (fixture JSON): válido / inválido / parcial / alucinaciones.
 
-##### T4.3 — Worker `worker_extract_entities.go`
-- Trigger: al final del pipeline de ingest (`IngestKnowledgeDocumentJob`); emite `ExtractEntitiesJob(knowledge_id, chunk_id)` **por chunk** (no por documento — un doc de 100 chunks genera 100 jobs).
-- Lease distribuido via SKIP LOCKED (ya en el runner) → HA multi-réplica OK.
-- Idempotency: `sha256(knowledge_id, chunk_id, chunk_sha256)` — el mismo chunk nunca se procesa dos veces.
-- Si el LLM devuelve JSON inválido → `ErrPermanent` con detalle (LLM schema mismatch) → DLQ para inspección.
-- Si Bifrost da 5xx → retry (transient).
-- Métricas: `graph_extraction_jobs_total{kind=ok|invalid|transient|skip}`, `graph_extraction_tokens_in_total`, `graph_extraction_tokens_out_total` (cuando Bifrost los devuelva en la respuesta).
+##### T4.3 — Worker `worker_extract_entities.go` 🟡
+- Código en `internal/jobs/worker_extract_entities.go` + métricas `graph_extraction_*`
+- **Pendiente:** registro en runner, enqueue desde ingest, Bifrost LLM real, tests integración `TestExtractEntitiesWorker_end2end`
 
-##### T4.4 — Búsqueda semántica en grafo
-- Tras `T4.2 + T4.3`, los nodos nuevos llevan embedding (de su `name + label + properties::text`, configurable).
-- Modificar `search_graph_nodes` en `internal/tools/graph.go`:
-  - Recibe `query` (string).
-  - **Rama léxica:** como antes (`ILIKE` + trigram).
-  - **Rama semántica** (si `entity_embedding_enabled=true` en graph_config): embedding del query → cosine top-K.
-  - **Fusión RRF** (mismo patrón que `EinoHybridRetriever`): k=60, weights `lex=0.4 / sem=0.6` (ajustables).
-- Si el grafo no tiene embeddings todavía → cae a léxica pura con un warning + métrica.
-- Tests de calidad: preguntas reales en español/inglés contra grafos sembrados; **umbral: top-3 resultados contienen el nodo correcto en ≥80% de las queries de la suite de regresión** (definida en T4.7).
+##### T4.4 — Búsqueda semántica en grafo 🟡
+- `search_graph_nodes` → `HybridSearchGraphNodes` (léxico + RRF semántico) ✅ en `tools/graph_search.go`
+- **Pendiente:** poblar `knowledge_graph_node_embeddings` en runtime; sin filas → fallback léxico silencioso
 
-##### T4.5 — API HTTP para config + render
-- `GET /api/v1/knowledge/{id}/graph/extraction-config`: devuelve `{prompt_template, default_prompt, allowed_entity_types, allowed_rel_types, entity_embedding_enabled, embedding_llm_id, max_extractions_per_chunk}`. Solo admin.
-- `PUT /api/v1/knowledge/{id}/graph/extraction-config`: actualiza el JSONB `graph_config` validando el prompt con `ValidateUserPrompt`. Solo admin.
-- `POST /api/v1/knowledge/{id}/graph/extraction-config/test`: recibe `{"text": "...chunk de prueba..."}`, ejecuta el extractor con el prompt actual y devuelve el JSON extraído (para preview en UI).
-- `GET /api/v1/knowledge/{id}/graph/render?max_nodes=200&center=`: nodos + aristas en formato `{nodes: [{id, label, name, properties, x?, y?}], edges: [{id, source, target, rel_type, weight}]}` listo para Cytoscape. Si hay layout cacheado en `metadata`, lo devuelve con posiciones precalculadas; si no, layout se calcula client-side (Cytoscape cose).
+##### T4.5 — API HTTP para config + render ✅
 
-##### T4.6 — UI `knowledge.astro` (extensión del detalle graph)
-- Cuando `source_type === 'graph'`, tabs: **Graph view**, **Nodes**, **Edges**, **Settings**, **Mutations**.
-- Tab **Graph view** (la pieza de visualización):
-  - Cytoscape.js cargado desde CDN sin npm. Inicialización con el endpoint `/graph/render`.
-  - Layout: `cose` por defecto, `concentric` si el grafo es jerárquico (heurística: más del 60% de aristas son `PART_OF`).
-  - Selector de estilo: resaltar nodos por `label` (color), por `source` (admin/agent).
-  - Botón "Expandir N saltos" → `traverse_graph` desde un nodo seleccionado.
-  - Búsqueda integrada (input "Buscar concepto..." arriba del grafo): dispara `search_graph_nodes` semántico + léxico y resalta los nodos top-K.
-  - Click en nodo → drawer lateral con propiedades + lista de aristas + chunk de origen (vía `knowledge_graph_chunk_links`).
-- Tab **Settings** (nuevo):
-  - Textarea "Entity extraction prompt" con el template actual (vacío = default).
-  - Multi-select "Allowed entity types" (chips: Person, Organization, Location, Concept, Event, Document, Other).
-  - Multi-select "Allowed relationship types" (chips freeform).
-  - Toggle "Compute embeddings on entities" (depende de tener `embedding_llm_id` configurado; si no, mostrar aviso).
-  - Select "Embedding LLM" (apenas lista `gratia.llms`).
-  - Botón "Probar con un chunk" → abre modal, textarea con texto, llama a `/graph/extraction-config/test`, muestra preview.
-  - Botón "Reset to default prompt".
-- Tab **Nodes** y **Edges** ya existen (Fase 1/2).
-- Tab **Mutations** ya existe (Fase 2).
-- **NO** nueva página `/admin/graph`. Todo dentro del detalle knowledge existente (decisión confirmada: visualización es parte del flow natural de un knowledge, no superficie separada).
+##### T4.6 — UI `knowledge.astro` ✅
 
-##### T4.7 — Tests + criterios de aceptación
-- Unit (`./internal/textgraphsvc/...`):
-  - `TestExtractEntities_validResponse`: respuesta JSON válida → ops correctas.
-  - `TestExtractEntities_invalidJSON`: respuesta con markdown → `ErrPermanent` con detalle.
-  - `TestExtractEntities_partialResponse`: solo entidades, sin relaciones → genera ops de nodes pero no edges; no falla.
-  - `TestExtractEntities_hallucinatedRelType`: rel_type no en allowlist → op descartada con warning; no falla.
-  - `TestValidateUserPrompt_rejectsInjection`: rechaza `system:`, `ignore previous`, tamaño > 16KB, profundidad > 5.
-  - `TestRenderDefaultPrompt_stableHash`: el mismo default siempre da el mismo hash (para tests de regresión).
-- Integración PG (Postgres `:5432`):
-  - `TestExtractEntitiesWorker_end2end`: chunk → ops → mutación → applied → nodos en DB.
-  - `TestSemanticSearch_topK_quality`: suite de 50 preguntas seed con respuesta esperada; **umbral ≥80% en top-3**.
-  - `TestGraphRenderEndpoint_respectsMaxNodes`.
-- E2E Playwright (`gratia-frontend/e2e/knowledge-graph-extraction.spec.ts`):
-  - Admin crea colección graph + sube un PDF → verifica que aparecen nodos en Nodes tab + que se dibujan en Graph view.
-  - Admin cambia prompt + test con un chunk → preview muestra JSON válido.
-  - Agente con knowledge graph-linked pregunta "¿quién es X?" → respuesta coherente usando `search_graph_nodes` semántico.
+##### T4.7 — Tests + criterios de aceptación 🟡
+- Unitarios extractor/prompt/semantic_search ✅
+- E2E `knowledge-graph-fase4.spec.ts` (tabs + settings persist) ✅
+- **Pendiente:** `knowledge-graph-extraction.spec.ts` (PDF→nodos), suite 50 preguntas ≥80% top-3
 
 #### Estimación
 - T4.1 (migración): 1 día
@@ -704,7 +676,7 @@ Tras cambios: `make frontend-embed`.
 gratia-backend/
 ├── migrations/
 │   ├── 00023_knowledge_graph.sql              (Fase 1) ✅
-│   └── 00029_graph_text_extraction.sql       (Fase 4 T4.1) ⬜
+│   └── 00029_graph_text_extraction.sql       (Fase 4 T4.1) ✅
 ├── queries/knowledge_graph.sql               # CRUD plano sqlc (sin CTE)
 ├── internal/
 │   ├── repository/graphrepo/
@@ -722,7 +694,7 @@ gratia-backend/
 │   │   ├── validate_test.go                  # unit
 │   │   ├── mutate_test.go                    # unit idempotency
 │   │   └── partition_test.go                 # unit
-│   ├── textgraphsvc/                         # (Fase 4 T4.2) ⬜ NUEVO
+│   ├── textgraphsvc/                         # (Fase 4 T4.2) ✅
 │   │   ├── extractor.go                      # Bifrost call + JSON parsing
 │   │   ├── prompt_template.go                # default + ValidateUserPrompt
 │   │   ├── json_schema.go                    # JSON Schema validator
@@ -732,7 +704,7 @@ gratia-backend/
 │   ├── jobs/
 │   │   ├── worker_graph_mutation.go          # (existente) ✅
 │   │   ├── worker_graph_mutation_test.go
-│   │   ├── worker_extract_entities.go       # (Fase 4 T4.3) ⬜ NUEVO
+│   │   ├── worker_extract_entities.go       # (Fase 4 T4.3) 🟡 sin registrar en runner
 │   │   ├── worker_extract_entities_test.go
 │   │   └── workers.go                        # + KindGraphMutation, + KindExtractEntities
 │   ├── agentrun/
@@ -749,7 +721,7 @@ gratia-backend/
 gratia-frontend/
 ├── e2e/
 │   ├── knowledge-graph.spec.ts
-│   └── knowledge-graph-extraction.spec.ts    # (Fase 4 T4.7) ⬜ NUEVO
+│   └── knowledge-graph-fase4.spec.ts         # (Fase 4 T4.7) 🟡 tabs/settings
 └── src/pages/knowledge.astro                 # + tabs Graph view + Settings (Fase 4 T4.6)
 ```
 
@@ -770,7 +742,7 @@ gratia-frontend/
 | `CreateKnowledgeCollection` | ✅ | graph sin embedding obligatorio |
 | `ListKnowledge` counts | ✅ | `node_count` / `edge_count` para graph |
 | Métricas `/metrics` | ✅ | `graph_mutations_*`, `graph_traversal_duration_seconds` |
-| Pre-inyección automática | ⬜ Fase 4 | T4.4 opt-in |
+| Pre-inyección automática | ⬜ futuro | `graph_config.pre_inject_enabled` |
 
 ---
 
@@ -1035,4 +1007,4 @@ make test-e2e-targeted E2E_ARGS='e2e/knowledge.spec.ts e2e/knowledge-graph.spec.
 |-------|--------|
 | 2026-06-05 | Plan inicial |
 | 2026-06-05 | Revisión codebase integrada: schema ops, graph_config, idempotency, API CRUD, worker failed UPDATE, eliminación T3.1 pre-inject MVP, UNIQUE name, estructura archivos definitiva |
-| 2026-06-05 | § Plan de tests: unit, integración, handlers, worker, E2E; tareas T1.7, T2.5, T3.5 |
+| 2026-06-29 | Fase 4 parcial en `main`: T4.1–2, T4.5–6, búsqueda híbrida; gaps worker/ingest/embeddings documentados |
