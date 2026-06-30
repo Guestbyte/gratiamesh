@@ -12,9 +12,9 @@ import (
 
 // runADKAgent executes a pre-built ADK Agent using adk.NewRunner + Runner.Run,
 // draining the AsyncIterator event stream and returning the final assistant
-// message (with any tool calls) in a Result that mirrors what the legacy
-// SupervisorGraph produced.
-func runADKAgent(ctx context.Context, agent adk.Agent, initialMessages []*schema.Message) (Result, error) {
+// message. When opts.Stream is true and opts.Emit is set, assistant text
+// deltas are forwarded to the client as they arrive (leaf streaming).
+func runADKAgent(ctx context.Context, agent adk.Agent, initialMessages []*schema.Message, opts Options) (Result, error) {
 	if agent == nil {
 		return Result{}, errors.New("agentrun: runADKAgent requires non-nil agent")
 	}
@@ -28,7 +28,22 @@ func runADKAgent(ctx context.Context, agent adk.Agent, initialMessages []*schema
 		calledTool  string
 		finishErr   error
 		lastNonTool *schema.Message
+		streamed    bool
+		lastEmitted string
 	)
+
+	emitDelta := func(content string) {
+		if !opts.Stream || opts.Emit == nil {
+			return
+		}
+		content = strings.TrimSpace(content)
+		if content == "" || content == lastEmitted {
+			return
+		}
+		opts.Emit(&schema.Message{Role: schema.Assistant, Content: content})
+		lastEmitted = content
+		streamed = true
+	}
 
 	for {
 		event, ok := iter.Next()
@@ -62,11 +77,17 @@ func runADKAgent(ctx context.Context, agent adk.Agent, initialMessages []*schema
 		if msg.Role == schema.Assistant && strings.TrimSpace(msg.Content) != "" {
 			finalMsg = msg
 			lastNonTool = msg
+			emitDelta(msg.Content)
 		}
 	}
 
 	if finishErr != nil {
-		return Result{Message: finalMsg, ToolCalls: toolCalls, CalledAgent: calledTool}, finishErr
+		return Result{
+			Message:   finalMsg,
+			ToolCalls: toolCalls,
+			CalledAgent: calledTool,
+			Streamed:  streamed,
+		}, finishErr
 	}
 
 	if finalMsg == nil && len(toolCalls) == 0 {
@@ -76,6 +97,7 @@ func runADKAgent(ctx context.Context, agent adk.Agent, initialMessages []*schema
 	res := Result{
 		Message:   finalMsg,
 		ToolCalls: toolCalls,
+		Streamed:  streamed,
 	}
 	if lastNonTool != nil {
 		res.Message = lastNonTool
