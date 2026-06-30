@@ -214,6 +214,13 @@ func runAgentChatCompletions(ctx context.Context, rawBody []byte) ([]byte, int, 
 	if err != nil {
 		return nil, statusCode, err
 	}
+	if len(requestTools) > 0 && len(messages) == 0 {
+		body, mErr := marshalAgentChatCompletion(agent, agentrun.Result{}, requestTools, lastUser, llmgateway.UsageAccumulatorFromContext(ctx))
+		if mErr != nil {
+			return nil, http.StatusInternalServerError, mErr
+		}
+		return body, http.StatusOK, nil
+	}
 
 	usageAcc := llmgateway.UsageAccumulatorFromContext(ctx)
 	store := memory.NewSliceMessageStore(messages)
@@ -290,7 +297,11 @@ func prepareAgentChatRun(ctx context.Context, rawBody []byte) (db.GratiaAgent, [
 
 	requestTools := parseOpenAITools(rawBody)
 	if len(requestTools) > 0 {
-		messages = compactMessagesForToolDrivenClient(messages)
+		if compact := compactMessagesForToolDrivenClient(messages); len(compact) > 0 {
+			messages = compact
+		} else {
+			messages = nil
+		}
 		messages = append(messages, schemaUserToolsHint(requestTools))
 	}
 
@@ -384,10 +395,20 @@ func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawB
 	genID := fmt.Sprintf("gen-%d-%s", time.Now().Unix(), uuid.NewString()[:8])
 	writeOpenAIChatStreamChunk(w, flusher, genID, model, map[string]interface{}{"role": "assistant"}, "")
 
+	callerDeclaredTools := len(requestTools) > 0
+	if callerDeclaredTools && len(messages) == 0 {
+		toolCalls := buildFallbackToolCall(requestTools, lastUser)
+		if len(toolCalls) == 0 {
+			toolCalls = buildAttemptCompletionToolCall("OK")
+		}
+		writeOpenAIStreamToolCalls(w, flusher, genID, model, toolCalls, "tool_calls")
+		writeAgentChatStreamDone(w, flusher, genID, model, llmgateway.UsageAccumulatorFromContext(ctx))
+		return nil
+	}
+
 	usageAcc := llmgateway.UsageAccumulatorFromContext(ctx)
 	store := memory.NewSliceMessageStore(messages)
 	var streamedContent strings.Builder
-	callerDeclaredTools := len(requestTools) > 0
 
 	result, runErr := agentrun.Run(ctx, db.New(db.Pool), agent, agentrun.Options{
 		SessionID: uuid.New(),
