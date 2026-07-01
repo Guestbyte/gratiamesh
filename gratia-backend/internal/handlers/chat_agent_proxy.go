@@ -348,13 +348,14 @@ func prepareAgentChatRun(ctx context.Context, rawBody []byte) (db.GratiaAgent, [
 		} else {
 			messages = nil
 		}
-		messages = append(messages, schemaUserToolsHint(requestTools))
+		// Prepend so the agent LLM sees which client-side tools RooCode /
+		// ChatBox may execute on its behalf (read_file, list_files, …).
+		if hint := schemaUserToolsHint(requestTools); hint != nil {
+			messages = append([]*schema.Message{hint}, messages...)
+		}
 	}
 
 	lastUser := extractLastUserText(messages)
-	if len(requestTools) > 0 {
-		messages = messages[:len(messages)-1]
-	}
 
 	return target.agent, messages, requestTools, lastUser, 0, nil
 }
@@ -373,19 +374,22 @@ func resolveAgentCompletionToolCalls(content string, result agentrun.Result, req
 	switch {
 	case hasRealToolCalls:
 		finishReason = "tool_calls"
-	case hasTextContent && callerDeclaredTools && requestToolsInclude(requestTools, "attempt_completion"):
-		// Only wrap in attempt_completion if the client actually declared it.
-		// Otherwise (e.g. ChatBoxAI with read_file/search_file_content) the
-		// call is rejected as "unavailable tool" and the client retries with
-		// broken arguments. Fall through to plain text in that case.
-		toolCalls = buildAttemptCompletionToolCall(content)
-		finishReason = "tool_calls"
 	case !hasTextContent && callerDeclaredTools:
+		// Empty completion with declared tools: provide a synthetic fallback
+		// so tool-driven clients (which refuse free text) get something they
+		// can render instead of looping on an empty assistant turn.
 		toolCalls = buildFallbackToolCall(requestTools, lastUser)
 		if len(toolCalls) > 0 {
 			finishReason = "tool_calls"
 		}
 	}
+	// Note: we deliberately do NOT wrap free-text content in a synthetic
+	// `attempt_completion` tool call. Earlier revisions did so when the
+	// caller declared `attempt_completion`, but that path turned benign
+	// assistant prose ("please paste the file contents") into a tool call,
+	// which made the response unreadable in clients like RooCode that
+	// surface the result. The agent emits `attempt_completion` itself when
+	// it intends to; otherwise the text is the answer.
 	return toolCalls, finishReason
 }
 
@@ -464,12 +468,10 @@ func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawB
 	callerDeclaredTools := len(requestTools) > 0
 	if callerDeclaredTools && len(messages) == 0 {
 		toolCalls := buildFallbackToolCall(requestTools, lastUser)
-		// Only wrap as attempt_completion if the caller actually declared that
-		// tool; otherwise the client rejects it as "unavailable tool" and the
-		// next turn degrades into malformed retries.
-		if len(toolCalls) == 0 && requestToolsInclude(requestTools, "attempt_completion") {
-			toolCalls = buildAttemptCompletionToolCall("OK")
-		}
+		// Empty transcript with declared tools: emit a synthetic fallback
+		// tool call so tool-driven clients have something to render. We do
+		// not wrap in attempt_completion here either; the agent emits that
+		// tool itself when it intends to close the turn.
 		if len(toolCalls) > 0 {
 			writeOpenAIStreamToolCalls(w, flusher, genID, model, toolCalls, "tool_calls")
 		} else {
@@ -480,13 +482,11 @@ func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawB
 	}
 
 	usageAcc := llmgateway.UsageAccumulatorFromContext(ctx)
-	// When the client declared tools AND attempt_completion, we will wrap the
-	// final text as a synthetic tool call at the end. In that case, suppress
-	// incremental text deltas during the run (clients like RooCode expect a
-	// single tool_calls frame, not free text). If attempt_completion is NOT
-	// declared (e.g. ChatBoxAI declares read_file / search_file_content only),
-	// emit text deltas normally so the client receives the answer.
-	suppressTextDeltas := callerDeclaredTools && requestToolsInclude(requestTools, "attempt_completion")
+	// Text deltas are always emitted. Earlier revisions suppressed them
+	// when `attempt_completion` was declared, anticipating the final text
+	// would be wrapped in a synthetic tool call. That wrapping was removed
+	// because it made the answer unreadable in clients that surface
+	// `tool_call.result` as the only visible output.
 	store := memory.NewSliceMessageStore(messages)
 	var streamedContent strings.Builder
 
@@ -499,9 +499,6 @@ func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawB
 				return
 			}
 			streamedContent.WriteString(m.Content)
-			if suppressTextDeltas {
-				return
-			}
 			writeOpenAIChatStreamChunk(w, flusher, genID, model, map[string]interface{}{"content": m.Content}, "")
 		},
 	})
@@ -509,12 +506,7 @@ func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawB
 	if runErr != nil {
 		if errors.Is(runErr, agentrun.ErrEmptyCompletion) || errors.Is(runErr, agentrun.ErrLLMUpstream) || strings.Contains(runErr.Error(), "no choices") {
 			fallback := buildAgentEmptyFallback(agent, runErr)
-			if suppressTextDeltas {
-				toolCalls := buildAttemptCompletionToolCall(fallback)
-				writeOpenAIStreamToolCalls(w, flusher, genID, model, toolCalls, "tool_calls")
-			} else {
-				writeOpenAIChatStreamChunk(w, flusher, genID, model, map[string]interface{}{"content": fallback}, "stop")
-			}
+			writeOpenAIChatStreamChunk(w, flusher, genID, model, map[string]interface{}{"content": fallback}, "stop")
 			writeAgentChatStreamDone(w, flusher, genID, model, usageAcc)
 			return nil
 		}
@@ -698,7 +690,10 @@ func buildFallbackToolCall(requestTools []map[string]interface{}, lastUser strin
 	if len(requestTools) == 0 {
 		return nil
 	}
-	t := requestTools[0]
+	t := pickFallbackClientTool(requestTools)
+	if t == nil {
+		return nil
+	}
 	fn, _ := t["function"].(map[string]interface{})
 	if fn == nil {
 		return nil
@@ -708,11 +703,7 @@ func buildFallbackToolCall(requestTools []map[string]interface{}, lastUser strin
 	if name == "" {
 		return nil
 	}
-	args := map[string]interface{}{}
-	q := strings.TrimSpace(lastUser)
-	if q != "" {
-		args["query"] = q
-	}
+	args := buildFallbackToolCallArgs(name, lastUser)
 	argsJSON, err := json.Marshal(args)
 	if err != nil {
 		return nil
@@ -725,6 +716,110 @@ func buildFallbackToolCall(requestTools []map[string]interface{}, lastUser strin
 			Arguments: string(argsJSON),
 		},
 	}}
+}
+
+// clientMetaToolNames are IDE protocol tools, not actionable file/search ops.
+var clientMetaToolNames = map[string]bool{
+	"attempt_completion":    true,
+	"ask_followup_question": true,
+	"switch_mode":           true,
+	"update_todo_list":      true,
+}
+
+func openAIToolFunctionName(t map[string]interface{}) string {
+	fn, _ := t["function"].(map[string]interface{})
+	if fn == nil {
+		return ""
+	}
+	name, _ := fn["name"].(string)
+	return strings.TrimSpace(name)
+}
+
+// pickFallbackClientTool chooses a client-declared tool for empty-completion
+// fallbacks. Skips meta tools (attempt_completion) so RooCode gets read_file
+// instead of a premature "done" when the user asked to read a file.
+func pickFallbackClientTool(requestTools []map[string]interface{}) map[string]interface{} {
+	preferred := []string{"read_file", "search_file_content", "list_files", "search_files"}
+	for _, want := range preferred {
+		for _, t := range requestTools {
+			if openAIToolFunctionName(t) == want {
+				return t
+			}
+		}
+	}
+	for _, t := range requestTools {
+		name := openAIToolFunctionName(t)
+		if name != "" && !clientMetaToolNames[name] {
+			return t
+		}
+	}
+	if len(requestTools) > 0 {
+		return requestTools[0]
+	}
+	return nil
+}
+
+func buildFallbackToolCallArgs(toolName, lastUser string) map[string]interface{} {
+	switch toolName {
+	case "read_file":
+		if path := extractFilePathFromUserText(lastUser); path != "" {
+			return map[string]interface{}{"fileKey": path, "path": path}
+		}
+	case "list_files":
+		return map[string]interface{}{}
+	}
+	q := strings.TrimSpace(lastUser)
+	if q != "" {
+		return map[string]interface{}{"query": q}
+	}
+	return map[string]interface{}{}
+}
+
+// extractFilePathFromUserText heuristically pulls a filename from a natural
+// language ask ("leer el todo.md", "read Makefile", …).
+func extractFilePathFromUserText(text string) string {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return ""
+	}
+	// Quoted paths: "todo.md", 'Makefile'
+	for _, q := range []string{`"`, `'`, "`"} {
+		if i := strings.Index(text, q); i >= 0 {
+			rest := text[i+len(q):]
+			if j := strings.Index(rest, q); j > 0 {
+				candidate := strings.TrimSpace(rest[:j])
+				if looksLikeFilePath(candidate) {
+					return candidate
+				}
+			}
+		}
+	}
+	// Token scan: last path-like token often is the target file.
+	for _, tok := range strings.FieldsFunc(text, func(r rune) bool {
+		return r == ' ' || r == '\t' || r == ',' || r == ';'
+	}) {
+		tok = strings.Trim(tok, `"'`)
+		if looksLikeFilePath(tok) {
+			return tok
+		}
+	}
+	return ""
+}
+
+func looksLikeFilePath(s string) bool {
+	s = strings.TrimSpace(s)
+	if s == "" || strings.Contains(s, " ") {
+		return false
+	}
+	if strings.Contains(s, "/") || strings.Contains(s, ".") {
+		return true
+	}
+	// Common repo filenames without extension.
+	switch strings.ToLower(s) {
+	case "makefile", "dockerfile", "readme", "license":
+		return true
+	}
+	return false
 }
 
 // buildAttemptCompletionToolCall wraps the agent's free-text response in a

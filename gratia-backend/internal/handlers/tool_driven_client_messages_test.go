@@ -218,14 +218,44 @@ func TestTrailingToolLoop(t *testing.T) {
 		if loop == nil {
 			t.Fatalf("expected loop")
 		}
-		if loop.originatingIdx != 0 || loop.toolStart != 2 {
+		// originatingIdx points at the user message; toolStart points at
+		// the first turn of the chain (one past the user).
+		if loop.originatingIdx != 0 || loop.toolStart != 1 {
 			t.Fatalf("got %+v", loop)
 		}
 	})
-	t.Run("returns nil without assistant tool_call", func(t *testing.T) {
+	t.Run("detects chained loops (RooCode list_files -> read_file)", func(t *testing.T) {
+		msgs := []*schema.Message{
+			{Role: schema.User, Content: "resumir el todo.md"},
+			{
+				Role:      schema.Assistant,
+				Content:   "",
+				ToolCalls: []schema.ToolCall{{ID: "1", Function: schema.FunctionCall{Name: "list_files"}}},
+			},
+			{Role: schema.RoleType("tool"), Content: "TODO.md", Name: "list_files", ToolCallID: "1"},
+			{
+				Role:      schema.Assistant,
+				Content:   "",
+				ToolCalls: []schema.ToolCall{{ID: "2", Function: schema.FunctionCall{Name: "read_file"}}},
+			},
+			{Role: schema.RoleType("tool"), Content: "TODO content here", Name: "read_file", ToolCallID: "2"},
+		}
+		loop := trailingToolLoop(msgs)
+		if loop == nil {
+			t.Fatalf("expected loop")
+		}
+		// originatingIdx=0 (user), toolStart=1 (assistant+tool+assistant+tool span).
+		if loop.originatingIdx != 0 || loop.toolStart != 1 {
+			t.Fatalf("got %+v", loop)
+		}
+	})
+	t.Run("detects trailing tool without prior assistant tool_call", func(t *testing.T) {
+		// A trailing tool message whose preceding assistant had no
+		// tool_calls means the loop is malformed: bail out.
 		msgs := []*schema.Message{
 			{Role: schema.User, Content: "q"},
 			{Role: schema.Assistant, Content: "plain text reply"},
+			{Role: schema.RoleType("tool"), Content: "orphan", ToolCallID: "orphan"},
 		}
 		if loop := trailingToolLoop(msgs); loop != nil {
 			t.Fatalf("expected nil, got %+v", loop)
@@ -239,4 +269,52 @@ func TestTrailingToolLoop(t *testing.T) {
 			t.Fatalf("expected nil, got %+v", loop)
 		}
 	})
+}
+
+// TestCompactMessagesForToolDrivenClient_preservesChainedToolLoops reproduces
+// the RooCode transcript from the user's bug report (resumir el todo.md ->
+// list_files -> read_file) and confirms that both tool payloads are attached
+// to the user message.
+func TestCompactMessagesForToolDrivenClient_preservesChainedToolLoops(t *testing.T) {
+	msgs := []*schema.Message{
+		{Role: schema.User, Content: "resumir el todo.md"},
+		{
+			Role:      schema.Assistant,
+			Content:   "",
+			ToolCalls: []schema.ToolCall{{ID: "1", Function: schema.FunctionCall{Name: "list_files"}}},
+		},
+		{
+			Role:       schema.RoleType("tool"),
+			Name:       "list_files",
+			ToolCallID: "1",
+			Content:    ".dockerignore\n.env\nTODO.md",
+		},
+		{
+			Role:      schema.Assistant,
+			Content:   "",
+			ToolCalls: []schema.ToolCall{{ID: "2", Function: schema.FunctionCall{Name: "read_file"}}},
+		},
+		{
+			Role:       schema.RoleType("tool"),
+			Name:       "read_file",
+			ToolCallID: "2",
+			Content:    "## Planes técnicos pendientes\n- SharePoint / Microsoft 365",
+		},
+	}
+	got := compactMessagesForToolDrivenClient(sanitizeOpenAIAgentMessages(msgs))
+	if len(got) != 1 {
+		t.Fatalf("expected 1 message, got %d: %+v", len(got), got)
+	}
+	if !strings.Contains(got[0].Content, "resumir el todo.md") {
+		t.Fatalf("user ask not preserved: %q", got[0].Content)
+	}
+	if !strings.Contains(got[0].Content, "list_files") {
+		t.Fatalf("list_files attachment missing: %q", got[0].Content)
+	}
+	if !strings.Contains(got[0].Content, "read_file") {
+		t.Fatalf("read_file attachment missing: %q", got[0].Content)
+	}
+	if !strings.Contains(got[0].Content, "SharePoint / Microsoft 365") {
+		t.Fatalf("read_file payload not attached: %q", got[0].Content)
+	}
 }

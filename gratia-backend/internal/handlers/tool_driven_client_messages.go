@@ -257,17 +257,23 @@ func compactMessagesForToolDrivenClient(msgs []*schema.Message) []*schema.Messag
 	// Branch 1: the transcript ends with a tool loop
 	//   user → assistant(tool_call) → tool(content)
 	// Keep the originating user message and attach the tool result.
-	if loop := trailingToolLoop(msgs); loop != nil {
+	loop := trailingToolLoop(msgs)
+	if loop != nil {
 		originating := msgs[loop.originatingIdx]
-		text := strings.TrimSpace(originating.Content)
-		if isToolClientRetryScaffold(text) {
-			text = cleanToolClientUserContent(text)
+		if originating == nil || originating.Role != schema.User {
+			// Not a real user-originated loop. Fall through to legacy
+			// path so the rest of the transcript is handled normally.
+		} else {
+			text := strings.TrimSpace(originating.Content)
+			if isToolClientRetryScaffold(text) {
+				text = cleanToolClientUserContent(text)
+			}
+			kept := &schema.Message{Role: schema.User, Content: text}
+			if attached := extractToolResultAttachment(msgs, loop.toolStart, len(msgs)); attached != "" {
+				kept.Content = text + "\n\n" + attached
+			}
+			return []*schema.Message{kept}
 		}
-		kept := &schema.Message{Role: schema.User, Content: text}
-		if attached := extractToolResultAttachment(msgs, loop.toolStart, len(msgs)); attached != "" {
-			kept.Content = text + "\n\n" + attached
-		}
-		return []*schema.Message{kept}
 	}
 
 	// Branch 2 (legacy): the last assistant turn is a real response and the
@@ -303,13 +309,19 @@ func compactMessagesForToolDrivenClient(msgs []*schema.Message) []*schema.Messag
 // an assistant tool_call followed by one or more tool messages with
 // substantive content.
 type toolLoop struct {
-	originatingIdx int // index in msgs of the user message that triggered the loop
-	toolStart      int // index in msgs of the first tool message in the loop
+	originatingIdx int // index in msgs of the user message that triggered the chain
+	toolStart      int // index in msgs of the FIRST tool message in the chain (use with len(msgs) to capture all tool results)
 }
 
 // trailingToolLoop returns the last tool loop in the transcript (if any).
 // A tool loop is a sequence [user, assistant(tool_calls), tool(content)*]
 // where the assistant's tool_calls are echoed by the tool messages.
+//
+// Real RooCode transcripts frequently chain several loops in a row
+// (list_files -> tool result -> read_file -> tool result -> ...). The
+// detector walks back from the trailing tool message, skipping over any
+// number of (assistant(tool_call) -> tool(content))* pairs, until it
+// finds the user message that originated the chain.
 func trailingToolLoop(msgs []*schema.Message) *toolLoop {
 	for i := len(msgs) - 1; i >= 0; i-- {
 		m := msgs[i]
@@ -320,37 +332,38 @@ func trailingToolLoop(msgs []*schema.Message) *toolLoop {
 		if role != "tool" && role != "function" {
 			continue
 		}
-		// Walk back through consecutive tool/function messages, then the
-		// assistant that issued the tool_calls, then the user that
-		// triggered it. Bail out if anything is missing.
-		toolStart := i
-		j := i - 1
-		for j >= 0 && msgs[j] != nil {
-			r := string(msgs[j].Role)
-			if r == "tool" || r == "function" {
-				j--
-				continue
+		// Walk back across consecutive tool/function/assistant(tool_call)
+		// turns. Each step either moves past another tool message or, when
+		// we hit an assistant turn, verifies it carried tool_calls and then
+		// continues to the next loop or stops at the originating user.
+		j := i
+		for j >= 0 {
+			cur := msgs[j]
+			if cur == nil {
+				return nil
 			}
-			break
+			curRole := string(cur.Role)
+			switch curRole {
+			case "tool", "function":
+				j--
+			case string(schema.Assistant):
+				if len(cur.ToolCalls) == 0 {
+					return nil
+				}
+				j--
+			default:
+				// Hit a non-tool, non-assistant role. The previous
+				// position is the originating user (or anything that
+				// isn't part of the loop chain).
+				return &toolLoop{
+					originatingIdx: j,
+					toolStart:      j + 1, // first tool/assistant of the chain
+				}
+			}
 		}
-		assistantIdx := j
-		if assistantIdx < 0 {
-			return nil
-		}
-		if msgs[assistantIdx] == nil || msgs[assistantIdx].Role != schema.Assistant {
-			return nil
-		}
-		if len(msgs[assistantIdx].ToolCalls) == 0 {
-			return nil
-		}
-		userIdx := assistantIdx - 1
-		if userIdx < 0 {
-			return nil
-		}
-		if msgs[userIdx] == nil || msgs[userIdx].Role != schema.User {
-			return nil
-		}
-		return &toolLoop{originatingIdx: userIdx, toolStart: toolStart}
+		// Reached the top of the slice without finding a non-loop role.
+		// Treat position 0 as the originating message.
+		return &toolLoop{originatingIdx: 0, toolStart: 0}
 	}
 	return nil
 }
