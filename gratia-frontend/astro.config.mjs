@@ -30,6 +30,14 @@ export default defineConfig({
     },
     plugins: [tailwindcss()],
     server: {
+      // DEV ONLY: aceptar cross-origin desde clientes externos (p.ej. ChatBoxAI
+      // sirviéndose en otro host). vite aplica CORS solo al dev server, no
+      // afecta a builds de producción. Mantener en true solo en dev.
+      cors: {
+        origin: '*',
+        methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+        credentials: false,
+      },
       proxy: {
         '/api': proxy(apiTarget),
         '/health': proxy(apiTarget),
