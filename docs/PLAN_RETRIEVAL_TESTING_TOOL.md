@@ -1,8 +1,10 @@
 # Plan: Retrieval Testing Tool
 
-> Plan detallado para implementar la UI de testing de retrieval en GratiaMesh, alineado con `DIFY_VS_GRATIAMESH_ANALYSIS.md` §11.5 y `TODO.md` (investigación #5).
+> Plan detallado para implementar la UI de testing de retrieval en GratiaMesh.  
+> **Estrategia:** P1 — bloquea calidad UC-01 ([`PLAN_USE_CASES.md`](PLAN_USE_CASES.md)); alineado con `DIFY_VS_GRATIAMESH_ANALYSIS.md` §11.5.  
+> **Backlog:** [`TODO.md`](../TODO.md) § P1 UC-01
 
-**Estado:** investigación (jun 2026) · **Prioridad:** 🟡 Media · **Esfuerzo:** 1-2 semanas · **Target:** Q4 2026
+**Estado:** investigación (jun 2026) · **Prioridad:** 🟢 P1 (elevada 2026-07) · **Target:** antes de UC-01 fase B
 
 ---
 

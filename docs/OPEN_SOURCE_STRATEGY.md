@@ -4,9 +4,9 @@ Este documento define el modelo **Open Core** para GratiaMesh (Go + Bifrost + Po
 
 **Producto en alcance:** este repositorio (monolito Go en la raíz). La línea Python está **archivada** en [`legacy/python-v1/`](../legacy/python-v1/) y no forma parte de releases OSS públicos.
 
-**North star:** GratiaMesh Core es una plataforma **generosa y auto-hospedable** que democratiza gateway LLM, RAG y agentes (stack puntero sin lock-in de nube propietaria), manteniendo Open Core comercialmente sostenible. **Enterprise** cubre custodia institucional regulada (ENS, SSO, OWL completo, HA).
+**North star:** GratiaMesh Core es una plataforma **generosa y auto-hospedable** de **contexto gobernado** — gateway LLM, RAG trazable, agentes con guardrails y FinOps nativo (stack puntero sin lock-in de nube propietaria), manteniendo Open Core comercialmente sostenible. **Enterprise** cubre custodia institucional regulada (ENS, SSO, OWL completo, HA).
 
-**Premisa de producto:** mesh enterprise en un monolito operable (4 contenedores, `make dev` en minutos). La paridad con otras plataformas multi-servicio es solo **benchmark interno** de madurez.
+**Premisa de producto:** mesh enterprise en un monolito operable (4 contenedores, `make dev` en minutos). **Profundidad en casos de uso** (UC-01 conocimiento interno, UC-02 educación) antes que amplitud de catálogo de tools/agentes. Ver [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md) y [`PLAN_USE_CASES.md`](PLAN_USE_CASES.md). La paridad con otras plataformas multi-servicio es solo **benchmark interno** de madurez.
 
 **Motor fino, presets generosos:** pocos mecanismos en código (guardrails, tools, skills, import/export de políticas); despliegues educativos y ONG usan packs en [`presets/education/`](../presets/education/).
 
@@ -86,8 +86,10 @@ Roadmap detallado de conectores (file-like vs record-like, fases, web crawl): [`
 
 ### Principio de reparto
 
-- **Core generoso (L1–L5):** adopción técnica, piloto en 48h, credibilidad frente a DIY (LiteLLM + scripts sueltos).
+- **Core generoso (L1–L5):** adopción técnica, piloto en 48h, **contexto gobernado** (guardrails, metadatos, ARS básico, citas RAG) — credibilidad frente a DIY (LiteLLM + scripts sueltos).
 - **Enterprise (L6–L7 premium + operación L1):** monetización en sectores regulados y despliegues multi-tenant/HA.
+
+**Priorización producto (2026-07):** P0 guardrails + metadatos → P1 casos de uso UC-01/UC-02 + ARS en producto → P2 OIDC/compliance → amplitud (tools, marketplace) en [`TODO_DEFERRED.md`](TODO_DEFERRED.md).
 
 ---
 
@@ -147,6 +149,8 @@ Basado en [`docs/OWL.md`](../../docs/OWL.md). OWL no sustituye la base de datos 
 
 | Documento | Uso |
 |-----------|-----|
+| [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md) | North star, pilares, ICP |
+| [`PLAN_USE_CASES.md`](PLAN_USE_CASES.md) | UC-01 enterprise, UC-02 educación |
 | [`docs/informe-go-to-market-gratiamesh-paridad-sofia.md`](../../docs/informe-go-to-market-gratiamesh-paridad-sofia.md) | Escenarios A–D, KPIs community |
 | Escenario D | Quickstart v2, Open Core, conversión a piloto enterprise |
 

@@ -8,6 +8,8 @@ Este documento explica **qué es el score**, cómo **puntuamos** cada elemento y
 **Informe de resultado para GratiaMesh:**  
 [`INFORME_AGENT_RELIABILITY_SCORE_GRATIAMESH.md`](./INFORME_AGENT_RELIABILITY_SCORE_GRATIAMESH.md)
 
+**Productización (roadmap):** [`PLAN_ARS_PRODUCT.md`](./PLAN_ARS_PRODUCT.md)
+
 **Historial de totals publicados en el informe (referencia para comparación):**
 
 | Fecha / revisión | Total / 28 | Cambio destacado |

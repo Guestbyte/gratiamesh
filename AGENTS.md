@@ -85,7 +85,8 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Levantar stack local | `make dev` (ver `Makefile` §DEVELOPMENT) |
 | Quickstart + endpoints | `README.md` |
 | Cómo añadir endpoint/worker/página | `docs/CONTRIBUTING.md` |
-| Decisiones y roadmap | `ARCHITECTURE.md` |
+| Decisiones y roadmap | `ARCHITECTURE.md`, `docs/PRODUCT_STRATEGY.md` |
+| Casos de uso y wedge producto | `docs/PLAN_USE_CASES.md` |
 | Estado actual de features | `STATUS.md` (multimodal, tool-calling fallback, agent empty-completion, usage en agent path, retriever logs — ver avance 2026-06-23) |
 | Despliegue producción | `docs/DEPLOY.md` |
 | Operación / DLQ / runbooks | `docs/OPERATIONS.md` |
@@ -430,7 +431,7 @@ Usar siempre estas dimensiones:
 - `RBAC + OIDC Keycloak` — `XL` / ~2–4k LOC / alto / auth+middleware+migración+UI / tests auth + E2E login
 - `Chunking parent-child` — `L` / ~400 LOC / medio / `extraction/` + migración + reindex / tests unit + reindex smoke
 
-**Fuente de verdad del backlog:** [`TODO.md`](TODO.md) + [`STATUS.md`](STATUS.md). Los `docs/PLAN_*.md` pueden conservar esfuerzo histórico en semanas; al actualizarlos, **sustituir por la matriz anterior**, no añadir nuevas estimaciones temporales.
+**Fuente de verdad del backlog:** [`TODO.md`](TODO.md) (P0–P3) + [`docs/TODO_DEFERRED.md`](docs/TODO_DEFERRED.md) + [`STATUS.md`](STATUS.md). Estrategia: [`docs/PRODUCT_STRATEGY.md`](docs/PRODUCT_STRATEGY.md). Los `docs/PLAN_*.md` pueden conservar esfuerzo histórico en semanas; al actualizarlos, **sustituir por la matriz anterior**, no añadir nuevas estimaciones temporales.
 
 ---
 

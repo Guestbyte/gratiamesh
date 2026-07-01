@@ -1,8 +1,8 @@
 # Guardrails Rules — esquema declarativo (GratiaMesh v2)
 
-> Estado: **diseño** (motor en backlog — ver [`TODO.md`](../TODO.md) Segmento G, fases G0–G2).  
+> Estado: **diseño** — implementación P0 en [`PLAN_GUARDRAILS_IMPLEMENTATION.md`](PLAN_GUARDRAILS_IMPLEMENTATION.md); backlog [`TODO.md`](../TODO.md) § P0.  
 > Marco: IA centrada en la persona — IA no neutral, ética participativa (políticas exportables), prudencia en cuotas y adopción.  
-> Estrategia: [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §0 y §8.
+> Estrategia: [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md), [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §0 y §8.
 
 Las **Rules** son políticas evaluadas en runtime **antes o después** de rutas críticas: chat, agent run, tool call, ingest. No sustituyen la responsabilidad humana; la hacen **auditable y configurable** por cada despliegue.
 

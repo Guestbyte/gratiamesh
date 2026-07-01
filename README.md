@@ -54,12 +54,15 @@ curl -X POST http://localhost:8080/api/v1/auth/login \
 
 | Documento | Descripción |
 |-----------|-------------|
+| `docs/PRODUCT_STRATEGY.md` | North star: contexto gobernado, pilares, ICP |
+| `docs/PLAN_USE_CASES.md` | Casos de uso UC-01/02, wedge, KPIs, investigación |
 | `docs/OPEN_SOURCE_STRATEGY.md` | Modelo Open Core, marco ético IA centrada en la persona, matriz Core vs Enterprise |
 | `docs/ETHICAL_USE.md` | Uso responsable de la plataforma (criterios laicos) |
 | `docs/GUARDRAILS_RULES.md` | Esquema de rules (`token_quota`, allowlists, …) |
 | `docs/EDUCATION_QUICKSTART.md` | Quickstart para educación, ONG y PYME |
 | `presets/education/` | Packs precreados (tutor, exam-mode, alfabetización) |
-| `TODO.md` | Backlog maestro + priorización por segmento de cliente |
+| `TODO.md` | Backlog priorizado (P0–P3) + índice de planes |
+| `docs/TODO_DEFERRED.md` | Backlog largo plazo (tools, sandbox, marketplace, …) |
 | `LICENSE` | Apache-2.0 (GratiaMesh Core) |
 | `SECURITY.md` | Reporte responsable de vulnerabilidades |
 | `STATUS.md` | Estado actual del POC, features implementadas |
