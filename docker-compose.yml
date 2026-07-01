@@ -159,6 +159,7 @@ services:
       context: ./gratia-backend
       dockerfile: Dockerfile.dev
     logging: *default-logging
+    restart: unless-stopped
     ports:
       - "8080:8080"
     environment:
@@ -201,7 +202,8 @@ services:
         required: true
     command: ["air", "-c", ".air.toml"]
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health || exit 1"]
+      # /api/v1/ready ejecuta ping a Postgres, Tika, Bifrost y S3 — más estricto que /health.
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/v1/ready || exit 1"]
       interval: 5s
       timeout: 5s
       retries: 24
