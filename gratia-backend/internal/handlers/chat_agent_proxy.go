@@ -96,8 +96,18 @@ func parseOpenAIChatMessages(rawBody []byte) ([]*schema.Message, bool, error) {
 	var req struct {
 		Stream   bool `json:"stream"`
 		Messages []struct {
-			Role    string          `json:"role"`
-			Content json.RawMessage `json:"content"`
+			Role       string          `json:"role"`
+			Content    json.RawMessage `json:"content"`
+			Name       string          `json:"name,omitempty"`
+			ToolCallID string          `json:"tool_call_id,omitempty"`
+			ToolCalls  []struct {
+				ID       string `json:"id"`
+				Type     string `json:"type"`
+				Function struct {
+					Name      string `json:"name"`
+					Arguments string `json:"arguments"`
+				} `json:"function"`
+			} `json:"tool_calls"`
 		} `json:"messages"`
 	}
 	if err := json.Unmarshal(rawBody, &req); err != nil {
@@ -116,6 +126,34 @@ func parseOpenAIChatMessages(rawBody []byte) ([]*schema.Message, bool, error) {
 		}
 		if parts := openAIContentToMultiParts(m.Content); len(parts) > 0 {
 			msg.UserInputMultiContent = parts
+		}
+		// Preserve tool_calls on assistant turns so the agent path can detect
+		// tool loops the client closed locally (RooCode, etc.). Without this,
+		// the assistant role would lose its tool_calls when forwarded to the
+		// LLM via the agent runtime, and a trailing tool result would appear
+		// disconnected from its origin.
+		if len(m.ToolCalls) > 0 {
+			calls := make([]schema.ToolCall, 0, len(m.ToolCalls))
+			for _, tc := range m.ToolCalls {
+				calls = append(calls, schema.ToolCall{
+					ID:   tc.ID,
+					Type: tc.Type,
+					Function: schema.FunctionCall{
+						Name:      tc.Function.Name,
+						Arguments: tc.Function.Arguments,
+					},
+				})
+			}
+			msg.ToolCalls = calls
+		}
+		// Preserve tool_call_id and name on tool/function role messages so
+		// the agent runtime can pair the response with the originating
+		// tool_call.id and Bifrost does not reject the request.
+		if m.ToolCallID != "" {
+			msg.ToolCallID = m.ToolCallID
+		}
+		if m.Name != "" {
+			msg.Name = m.Name
 		}
 		msgs = append(msgs, msg)
 	}

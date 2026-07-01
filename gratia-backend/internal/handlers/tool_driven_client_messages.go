@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/cloudwego/eino/schema"
@@ -147,6 +148,13 @@ func messageText(m *schema.Message) string {
 // turns with a <user_message> block are promoted to user. Empty assistant rows
 // are kept as turn boundaries.
 //
+// Tool-role rows that contain real payload (e.g. file contents a tool-declaring
+// client like RooCode fetched on the user's behalf) are PRESERVED as tool-role
+// messages so the agent can read them. Without this, file attachments that
+// flow through the client's local tool execution would be silently dropped
+// before the agent ever sees them. compactMessagesForToolDrivenClient then
+// re-emits the payload as user-visible context for tool-driven clients.
+//
 // Multimodal content (UserInputMultiContent) is preserved on user/assistant
 // turns so vision-capable agents can still see attached images after the
 // text-only normalization pass.
@@ -161,6 +169,21 @@ func sanitizeOpenAIAgentMessages(msgs []*schema.Message) []*schema.Message {
 		if role == "tool" || role == "function" {
 			text := userIntentFromToolRole(rawText)
 			if text == "" {
+				// Real tool payload (e.g. file contents): preserve as
+				// tool/function role so compactMessagesForToolDrivenClient
+				// can re-emit it as user-visible context.
+				payload := strings.TrimSpace(m.Content)
+				if payload != "" {
+					preserved := &schema.Message{
+						Role:    m.Role,
+						Content: payload,
+						Name:    m.Name,
+					}
+					if m.ToolCallID != "" {
+						preserved.ToolCallID = m.ToolCallID
+					}
+					out = append(out, preserved)
+				}
 				continue
 			}
 			out = append(out, &schema.Message{
@@ -194,6 +217,14 @@ func sanitizeOpenAIAgentMessages(msgs []*schema.Message) []*schema.Message {
 			if len(m.UserInputMultiContent) > 0 {
 				preserved.UserInputMultiContent = m.UserInputMultiContent
 			}
+			// Tool calls the client attributed to this assistant turn
+			// must survive normalization so compactMessagesForToolDrivenClient
+			// can detect the trailing tool loop. Without this, a RooCode
+			// transcript like [user, assistant(tool_call), tool(content)]
+			// would lose the tool_call and the loop would not be detected.
+			if len(m.ToolCalls) > 0 {
+				preserved.ToolCalls = m.ToolCalls
+			}
 			out = append(out, preserved)
 			continue
 		}
@@ -216,7 +247,31 @@ func sanitizeOpenAIAgentMessages(msgs []*schema.Message) []*schema.Message {
 // caller declared tools. The client ships the whole transcript; the agent only
 // needs the latest user ask. Only user messages after the last assistant turn
 // are considered so automatic context pings do not re-run the previous question.
+//
+// When the transcript contains a real tool-loop (assistant tool_call followed
+// by a tool message with substantive content, e.g. RooCode reading a file on
+// the user's behalf), the tool result is attached to the kept user message so
+// the agent still sees the file contents. Without this, file attachments that
+// flow through RooCode's local tool execution would be silently dropped.
 func compactMessagesForToolDrivenClient(msgs []*schema.Message) []*schema.Message {
+	// Branch 1: the transcript ends with a tool loop
+	//   user → assistant(tool_call) → tool(content)
+	// Keep the originating user message and attach the tool result.
+	if loop := trailingToolLoop(msgs); loop != nil {
+		originating := msgs[loop.originatingIdx]
+		text := strings.TrimSpace(originating.Content)
+		if isToolClientRetryScaffold(text) {
+			text = cleanToolClientUserContent(text)
+		}
+		kept := &schema.Message{Role: schema.User, Content: text}
+		if attached := extractToolResultAttachment(msgs, loop.toolStart, len(msgs)); attached != "" {
+			kept.Content = text + "\n\n" + attached
+		}
+		return []*schema.Message{kept}
+	}
+
+	// Branch 2 (legacy): the last assistant turn is a real response and the
+	// client sent a new user turn after it. Keep that new user turn.
 	lastAssistant := -1
 	for i, m := range msgs {
 		if m != nil && m.Role == schema.Assistant {
@@ -242,4 +297,104 @@ func compactMessagesForToolDrivenClient(msgs []*schema.Message) []*schema.Messag
 		return []*schema.Message{{Role: schema.User, Content: text}}
 	}
 	return nil
+}
+
+// toolLoop describes a real tool loop the client closed locally:
+// an assistant tool_call followed by one or more tool messages with
+// substantive content.
+type toolLoop struct {
+	originatingIdx int // index in msgs of the user message that triggered the loop
+	toolStart      int // index in msgs of the first tool message in the loop
+}
+
+// trailingToolLoop returns the last tool loop in the transcript (if any).
+// A tool loop is a sequence [user, assistant(tool_calls), tool(content)*]
+// where the assistant's tool_calls are echoed by the tool messages.
+func trailingToolLoop(msgs []*schema.Message) *toolLoop {
+	for i := len(msgs) - 1; i >= 0; i-- {
+		m := msgs[i]
+		if m == nil {
+			continue
+		}
+		role := string(m.Role)
+		if role != "tool" && role != "function" {
+			continue
+		}
+		// Walk back through consecutive tool/function messages, then the
+		// assistant that issued the tool_calls, then the user that
+		// triggered it. Bail out if anything is missing.
+		toolStart := i
+		j := i - 1
+		for j >= 0 && msgs[j] != nil {
+			r := string(msgs[j].Role)
+			if r == "tool" || r == "function" {
+				j--
+				continue
+			}
+			break
+		}
+		assistantIdx := j
+		if assistantIdx < 0 {
+			return nil
+		}
+		if msgs[assistantIdx] == nil || msgs[assistantIdx].Role != schema.Assistant {
+			return nil
+		}
+		if len(msgs[assistantIdx].ToolCalls) == 0 {
+			return nil
+		}
+		userIdx := assistantIdx - 1
+		if userIdx < 0 {
+			return nil
+		}
+		if msgs[userIdx] == nil || msgs[userIdx].Role != schema.User {
+			return nil
+		}
+		return &toolLoop{originatingIdx: userIdx, toolStart: toolStart}
+	}
+	return nil
+}
+
+// extractToolResultAttachment scans the slice [start, end) for tool messages
+// that carry substantive payload (e.g. file contents a tool-declaring client
+// like RooCode fetched on the user's behalf). When at least one such tool
+// message exists, the function returns a synthesised context block the agent
+// can read directly. Empty / retry-scaffold tool messages are skipped.
+func extractToolResultAttachment(msgs []*schema.Message, start, end int) string {
+	var b strings.Builder
+	for i := start; i < end && i < len(msgs); i++ {
+		m := msgs[i]
+		if m == nil {
+			continue
+		}
+		role := string(m.Role)
+		if role != "tool" && role != "function" {
+			continue
+		}
+		payload := strings.TrimSpace(m.Content)
+		if payload == "" {
+			continue
+		}
+		// Tool results that embed a retry-scaffold <user_message> are
+		// already extracted to the user ask by sanitizeOpenAIAgentMessages;
+		// skip them here to avoid double inclusion.
+		if isToolClientRetryScaffold(payload) {
+			continue
+		}
+		// Skip the JSON blobs the client uses as tool protocol envelopes
+		// (e.g. `{"result": "..."}` for attempt_completion) when they are
+		// the only payload. Such results are not user-readable context.
+		if role == "function" {
+			continue
+		}
+		if b.Len() > 0 {
+			b.WriteString("\n\n---\n\n")
+		}
+		name := strings.TrimSpace(m.Name)
+		if name == "" {
+			name = "tool"
+		}
+		fmt.Fprintf(&b, "Contenido del adjunto (%s, ejecutado por el cliente):\n%s", name, payload)
+	}
+	return strings.TrimSpace(b.String())
 }
