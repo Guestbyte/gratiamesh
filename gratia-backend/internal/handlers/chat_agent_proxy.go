@@ -123,7 +123,7 @@ func parseOpenAIChatMessages(rawBody []byte) ([]*schema.Message, bool, error) {
 }
 
 // openAIContentToMultiParts parses an OpenAI-style content array (the shape
-// used by vision-capable clients such as Roo Code) into eino
+// used by vision-capable OpenAI-compatible clients) into eino
 // MessageInputPart entries so the underlying BifrostChatModel can forward
 // images to the LLM. Returns nil when content is not an array or carries no
 // multimodal parts.
@@ -223,6 +223,14 @@ func runAgentChatCompletions(ctx context.Context, rawBody []byte) ([]byte, int, 
 	}
 
 	usageAcc := llmgateway.UsageAccumulatorFromContext(ctx)
+	// Observability: surface whether multimodal input survived sanitization so
+	// we can verify vision attachments reach the LLM in the agent path.
+	if last := lastUserMessage(messages); last != nil {
+		if n := len(last.UserInputMultiContent); n > 0 {
+			log.Printf("[chat] agent_multimodal req_id=%s agent=%q parts=%d (image_parts=%d)",
+				chatRequestID(ctx), agent.Indicator, n, countImageParts(last.UserInputMultiContent))
+		}
+	}
 	store := memory.NewSliceMessageStore(messages)
 	result, err := agentrun.Run(ctx, db.New(db.Pool), agent, agentrun.Options{
 		SessionID: uuid.New(),
@@ -375,7 +383,7 @@ func marshalAgentChatCompletion(agent db.GratiaAgent, result agentrun.Result, re
 }
 
 // streamAgentChatCompletions runs the agent with SSE deltas in OpenAI chunk
-// format (Roo Code, Continue, etc.). Headers are written before the run.
+// format for tool-declaring OpenAI-compatible clients. Headers are written before the run.
 func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawBody []byte, model string) error {
 	agent, messages, requestTools, lastUser, statusCode, err := prepareAgentChatRun(ctx, rawBody)
 	if err != nil {
@@ -419,7 +427,7 @@ func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawB
 				return
 			}
 			streamedContent.WriteString(m.Content)
-			// Roo Code 3.x treats streamed assistant text as a failed turn when
+			// Tool-declaring clients treat streamed assistant text as a failed turn when
 			// the request declared tools. Buffer content and emit only
 			// tool_calls at the end (attempt_completion wrapper).
 			if callerDeclaredTools {
@@ -448,7 +456,11 @@ func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawB
 	if result.Message != nil && strings.TrimSpace(content) == "" {
 		content = result.Message.Content
 	}
-	if !result.Streamed && strings.TrimSpace(content) != "" && !callerDeclaredTools {
+	// Replay only when nothing was forwarded to the client during the run.
+	// The Emit callback may have pushed deltas already; replaying on top of
+	// that produces duplicated output (e.g. "Hola" emitted twice for a one-word
+	// answer, or dozens of pieces for a longer response via splitStreamReplay).
+	if !result.Streamed && strings.TrimSpace(content) != "" && !callerDeclaredTools && streamedContent.Len() == 0 {
 		for _, piece := range splitStreamReplay(content) {
 			writeOpenAIChatStreamChunk(w, flusher, genID, model, map[string]interface{}{"content": piece}, "")
 		}
@@ -457,10 +469,18 @@ func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawB
 	toolCalls, finishReason := resolveAgentCompletionToolCalls(content, result, requestTools, lastUser)
 	if len(toolCalls) > 0 {
 		writeOpenAIStreamToolCalls(w, flusher, genID, model, toolCalls, finishReason)
-	} else if strings.TrimSpace(content) != "" {
-		writeOpenAIChatStreamChunk(w, flusher, genID, model, map[string]interface{}{"content": content}, finishReason)
 	} else {
-		writeOpenAIChatStreamChunk(w, flusher, genID, model, map[string]interface{}{}, finishReason)
+		// Emit a final chunk carrying finish_reason so the client closes
+		// the stream cleanly. Skip the content payload when the Emit
+		// callback (or the splitStreamReplay fallback above) already
+		// forwarded the text — re-emitting it duplicates the assistant
+		// message on the wire.
+		alreadyStreamed := result.Streamed || streamedContent.Len() > 0
+		if !alreadyStreamed && strings.TrimSpace(content) != "" {
+			writeOpenAIChatStreamChunk(w, flusher, genID, model, map[string]interface{}{"content": content}, finishReason)
+		} else {
+			writeOpenAIChatStreamChunk(w, flusher, genID, model, map[string]interface{}{}, finishReason)
+		}
 	}
 	writeAgentChatStreamDone(w, flusher, genID, model, usageAcc)
 	return nil
@@ -640,7 +660,7 @@ func buildFallbackToolCall(requestTools []map[string]interface{}, lastUser strin
 
 // buildAttemptCompletionToolCall wraps the agent's free-text response in a
 // synthetic attempt_completion function call so tool-driven OpenAI-compatible
-// clients (Roo Code, Continue, aider) treat the agent as having "completed"
+// tool-declaring clients treat the agent as having "completed"
 // the task instead of retrying with "you did not use a tool". The `result`
 // argument carries the assistant text that should be shown to the user.
 //
@@ -687,7 +707,7 @@ func extractAgentCompletionContent(body []byte) string {
 
 // parseAgentCompletionUsage extracts the prompt/completion token totals from
 // the non-stream agent completion body so the SSE path can echo them in a
-// final usage chunk (OpenAI streaming clients like Roo Code rely on that
+// final usage chunk (OpenAI streaming tool clients rely on that
 // chunk to display token counts). Returns nil when no usage is present.
 func parseAgentCompletionUsage(body []byte) *llmgateway.UsageAccumulator {
 	if len(body) == 0 {
@@ -715,7 +735,7 @@ func parseAgentCompletionUsage(body []byte) *llmgateway.UsageAccumulator {
 // returned by runAgentChatCompletions and returns the assistant tool calls
 // emitted under choices[0].message.tool_calls. Used by the streaming path so
 // that the SSE delta carries tool_calls (and finish_reason=tool_calls) when
-// the upstream caller (e.g. Roo Code) declared tools in the request.
+// the upstream caller declared tools in the request.
 func extractAgentCompletionToolCalls(body []byte) []schema.ToolCall {
 	if len(body) == 0 {
 		return nil
@@ -773,7 +793,7 @@ func writeAgentChatStream(w http.ResponseWriter, content, model string, toolCall
 	_, _ = io.WriteString(w, "data: "+string(b)+"\n\n")
 
 	// Emit a final usage-only chunk so OpenAI-compatible streaming clients
-	// (Roo Code, Continue, aider, etc.) display token totals for the
+	// OpenAI-compatible clients display token totals for the
 	// response. The chunk has empty choices and the aggregated prompt/
 	// completion/total counters from the per-request usage accumulator.
 	if usage != nil && (usage.PromptTokens > 0 || usage.CompletionTokens > 0) {
@@ -854,7 +874,7 @@ func schemaUserToolsHint(tools []map[string]interface{}) *schema.Message {
 // buildAgentEmptyFallback produces a short, user-facing assistant message
 // for the rare case where the agent's LLM upstream returns an empty
 // response (no choices, context-length exceeded, content-filter trip, etc.).
-// The caller (Roo Code / Continue / etc.) sees finish_reason=stop and
+// The caller sees finish_reason=stop and
 // finishes its turn instead of looping on a 502.
 func buildAgentEmptyFallback(agent db.GratiaAgent, err error) string {
 	name := strings.TrimSpace(agent.Name)
@@ -879,4 +899,28 @@ func buildAgentEmptyFallback(agent db.GratiaAgent, err error) string {
 		}
 	}
 	return fmt.Sprintf("[%s could not answer] %s. Try a shorter question, fewer attached documents, or a different model.", name, cause)
+}
+
+// lastUserMessage returns the last user-role message in the slice, or nil.
+// Used for observability logs to confirm multimodal attachments survive the
+// sanitize step before reaching the agent runtime.
+func lastUserMessage(msgs []*schema.Message) *schema.Message {
+	for i := len(msgs) - 1; i >= 0; i-- {
+		if msgs[i] != nil && msgs[i].Role == schema.User {
+			return msgs[i]
+		}
+	}
+	return nil
+}
+
+// countImageParts returns how many of the provided input parts are images.
+// Other parts (text, audio, etc.) are counted separately by the caller.
+func countImageParts(parts []schema.MessageInputPart) int {
+	n := 0
+	for _, p := range parts {
+		if p.Type == schema.ChatMessagePartTypeImageURL {
+			n++
+		}
+	}
+	return n
 }
