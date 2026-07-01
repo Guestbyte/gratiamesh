@@ -68,10 +68,11 @@ func (s *Server) setupMiddleware() {
 
 	// Silenciar logs para health check, status del footer, endpoints de documentación
 	// (/docs y sus assets de Swagger UI, /openapi.json) y polling del frontend que
-	// se ejecuta en bucle cada pocos segundos (dashboard, DLQ, sesión y branding).
+	// se ejecuta en bucle cada pocos segundos (ready, dashboard, DLQ, sesión y branding).
 	s.router.Use(gratiamiddleware.ConditionalLogger(
 		middleware.Logger,
 		"/health",
+		"/api/v1/ready",
 		"/api/v1/footer/status",
 		"/docs",
 		"/openapi.json",

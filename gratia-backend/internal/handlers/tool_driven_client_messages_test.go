@@ -6,9 +6,9 @@ import (
 	"github.com/cloudwego/eino/schema"
 )
 
-func TestCleanRooCodeUserContent_extractsTask(t *testing.T) {
+func TestCleanToolClientUserContent_extractsTask(t *testing.T) {
 	in := "[ERROR] You did not use a tool in your previous response! Please retry with a tool use.\n\n# Reminder\n\nTool use is mandatory.\n\ncuentame una historia de 4 paragrafos sobre un perro desarrollador"
-	got := cleanRooCodeUserContent(in)
+	got := cleanToolClientUserContent(in)
 	want := "cuentame una historia de 4 paragrafos sobre un perro desarrollador"
 	if got != want {
 		t.Fatalf("got %q want %q", got, want)
@@ -41,7 +41,7 @@ func TestSanitizeOpenAIAgentMessages_dropsToolRole(t *testing.T) {
 	}
 }
 
-func TestSanitizeOpenAIAgentMessages_promotesRooCodeToolUserMessage(t *testing.T) {
+func TestSanitizeOpenAIAgentMessages_promotesToolRoleUserMessage(t *testing.T) {
 	msgs := []*schema.Message{
 		{Role: schema.User, Content: "<user_message>\ncuentame una historia alternativa de Abore y sus hijos de 2 paragrafos\n</user_message>"},
 		{Role: schema.Assistant, Content: ""},
@@ -64,7 +64,7 @@ func TestSanitizeOpenAIAgentMessages_promotesRooCodeToolUserMessage(t *testing.T
 	}
 }
 
-func TestCompactMessagesForToolDrivenClient_rooThreadFollowUp(t *testing.T) {
+func TestCompactMessagesForToolDrivenClient_toolRoleFollowUp(t *testing.T) {
 	msgs := []*schema.Message{
 		{Role: schema.User, Content: "<user_message>\ncuentame una historia alternativa de Abore y sus hijos de 2 paragrafos\n</user_message>"},
 		{Role: schema.Assistant, Content: ""},
@@ -81,9 +81,9 @@ func TestCompactMessagesForToolDrivenClient_rooThreadFollowUp(t *testing.T) {
 	}
 }
 
-func TestExtractRooCodeUserIntent_userMessageTag(t *testing.T) {
+func TestExtractWrappedUserIntent_userMessageTag(t *testing.T) {
 	in := "<user_message>\ncuentame una historia alternativa de Miuká y su padre de 4 paragrafos\n</user_message>"
-	got := extractRooCodeUserIntent(in)
+	got := extractWrappedUserIntent(in)
 	want := "cuentame una historia alternativa de Miuká y su padre de 4 paragrafos"
 	if got != want {
 		t.Fatalf("got %q want %q", got, want)
