@@ -6,17 +6,22 @@ import (
 	"github.com/cloudwego/eino/schema"
 )
 
-// rooCodeRetryMarkers identify injected retry scaffolding from Roo Code /
-// Continue when the prior turn did not emit tool_calls.
-var rooCodeRetryMarkers = []string{
+// Normalization for OpenAI-compatible callers that declare tools in the request
+// body (coding-agent IDEs, assistants with mandatory tool_use, etc.). Selection
+// is based on len(tools) > 0 in prepareAgentChatRun — not User-Agent or client
+// name. See compactMessagesForToolDrivenClient and sanitizeOpenAIAgentMessages.
+
+// toolClientRetryMarkers identify injected retry scaffolding when the prior
+// turn did not emit tool_calls.
+var toolClientRetryMarkers = []string{
 	"did not use a tool",
 	"Please retry with a tool use",
 	"[ERROR]",
 }
 
-func isRooCodeRetryScaffold(text string) bool {
+func isToolClientRetryScaffold(text string) bool {
 	text = strings.ToLower(text)
-	for _, m := range rooCodeRetryMarkers {
+	for _, m := range toolClientRetryMarkers {
 		if strings.Contains(text, strings.ToLower(m)) {
 			return true
 		}
@@ -24,14 +29,14 @@ func isRooCodeRetryScaffold(text string) bool {
 	return false
 }
 
-// cleanRooCodeUserContent strips Roo Code retry boilerplate and returns the
-// embedded user task when present.
-func cleanRooCodeUserContent(text string) string {
+// cleanToolClientUserContent strips tool-client retry boilerplate and returns
+// the embedded user task when present.
+func cleanToolClientUserContent(text string) string {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return ""
 	}
-	if !isRooCodeRetryScaffold(text) {
+	if !isToolClientRetryScaffold(text) {
 		return text
 	}
 	parts := strings.Split(text, "\n")
@@ -83,10 +88,10 @@ func extractXMLTagContent(text, tag string) string {
 	return strings.TrimSpace(text[start : start+end])
 }
 
-// extractRooCodeUserIntent pulls the real user ask from Roo Code / Continue
-// message envelopes. New threads send <user_message>; follow-up turns often end
-// with a context-only <environment_details> row after the actual ask.
-func extractRooCodeUserIntent(text string) string {
+// extractWrappedUserIntent pulls the real user ask from common IDE envelopes
+// (<user_message>, <user_query>). Follow-up turns often append a context-only
+// <environment_details> block after the actual ask.
+func extractWrappedUserIntent(text string) string {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return ""
@@ -105,9 +110,9 @@ func extractRooCodeUserIntent(text string) string {
 	return text
 }
 
-// rooCodeUserFromToolContent returns a user ask embedded in a Roo Code tool
-// turn. Plain JSON tool results (attempt_completion, etc.) are ignored.
-func rooCodeUserFromToolContent(text string) string {
+// userIntentFromToolRole returns a user ask embedded in a tool-role turn.
+// Plain JSON tool results (attempt_completion, etc.) are ignored.
+func userIntentFromToolRole(text string) string {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return ""
@@ -115,7 +120,7 @@ func rooCodeUserFromToolContent(text string) string {
 	if !strings.Contains(text, "<user_message>") && !strings.Contains(text, "<user_query>") {
 		return ""
 	}
-	return cleanRooCodeUserContent(extractRooCodeUserIntent(text))
+	return cleanToolClientUserContent(extractWrappedUserIntent(text))
 }
 
 func messageText(m *schema.Message) string {
@@ -138,9 +143,13 @@ func messageText(m *schema.Message) string {
 }
 
 // sanitizeOpenAIAgentMessages drops tool-role rows and normalizes user text
-// from OpenAI-compatible clients before agent execution. Roo Code follow-up
-// turns often arrive as role=tool with a <user_message> block; those are
-// promoted to user. Empty assistant rows are kept as turn boundaries.
+// from OpenAI-compatible clients before agent execution. Tool-role follow-up
+// turns with a <user_message> block are promoted to user. Empty assistant rows
+// are kept as turn boundaries.
+//
+// Multimodal content (UserInputMultiContent) is preserved on user/assistant
+// turns so vision-capable agents can still see attached images after the
+// text-only normalization pass.
 func sanitizeOpenAIAgentMessages(msgs []*schema.Message) []*schema.Message {
 	out := make([]*schema.Message, 0, len(msgs))
 	for _, m := range msgs {
@@ -150,7 +159,7 @@ func sanitizeOpenAIAgentMessages(msgs []*schema.Message) []*schema.Message {
 		role := string(m.Role)
 		rawText := messageText(m)
 		if role == "tool" || role == "function" {
-			text := rooCodeUserFromToolContent(rawText)
+			text := userIntentFromToolRole(rawText)
 			if text == "" {
 				continue
 			}
@@ -160,41 +169,53 @@ func sanitizeOpenAIAgentMessages(msgs []*schema.Message) []*schema.Message {
 			})
 			continue
 		}
-		text := extractRooCodeUserIntent(rawText)
+		text := extractWrappedUserIntent(rawText)
 		if m.Role == schema.User {
-			text = cleanRooCodeUserContent(text)
+			text = cleanToolClientUserContent(text)
 			if text == "" {
 				continue
 			}
-			out = append(out, &schema.Message{
+			preserved := &schema.Message{
 				Role:    schema.User,
 				Content: text,
-			})
+			}
+			// Vision attachments from the client must survive normalization.
+			if len(m.UserInputMultiContent) > 0 {
+				preserved.UserInputMultiContent = m.UserInputMultiContent
+			}
+			out = append(out, preserved)
 			continue
 		}
 		if m.Role == schema.Assistant {
-			out = append(out, &schema.Message{
+			preserved := &schema.Message{
 				Role:    schema.Assistant,
 				Content: text,
-			})
+			}
+			if len(m.UserInputMultiContent) > 0 {
+				preserved.UserInputMultiContent = m.UserInputMultiContent
+			}
+			out = append(out, preserved)
 			continue
 		}
 		if text == "" {
 			continue
 		}
-		out = append(out, &schema.Message{
+		preserved := &schema.Message{
 			Role:    m.Role,
 			Content: text,
-		})
+		}
+		if len(m.UserInputMultiContent) > 0 {
+			preserved.UserInputMultiContent = m.UserInputMultiContent
+		}
+		out = append(out, preserved)
 	}
 	return out
 }
 
 // compactMessagesForToolDrivenClient keeps a single clean user turn when the
-// caller declared tools (Roo Code, Continue, aider). The IDE ships the whole
-// coding transcript; the GratiaMesh agent only needs the latest user ask.
-// Only user messages after the last assistant turn are considered so automatic
-// <environment_details> pings do not re-run the previous question.
+// caller declared tools. The client ships the whole transcript; the agent only
+// needs the latest user ask. Only user messages after the last assistant turn
+// are considered so automatic context pings do not re-run the previous question.
 func compactMessagesForToolDrivenClient(msgs []*schema.Message) []*schema.Message {
 	lastAssistant := -1
 	for i, m := range msgs {
@@ -212,8 +233,8 @@ func compactMessagesForToolDrivenClient(msgs []*schema.Message) []*schema.Messag
 			continue
 		}
 		text := raw
-		if isRooCodeRetryScaffold(text) {
-			text = cleanRooCodeUserContent(text)
+		if isToolClientRetryScaffold(text) {
+			text = cleanToolClientUserContent(text)
 			if text == "" {
 				continue
 			}
