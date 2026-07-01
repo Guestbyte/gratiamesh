@@ -519,17 +519,29 @@ func TestBuildFallbackToolCall(t *testing.T) {
 	})
 }
 
-func TestResolveAgentCompletionToolCalls_attemptCompletion(t *testing.T) {
-	result := agentrun.Result{
-		Message: &schema.Message{Role: schema.Assistant, Content: "done"},
-	}
-	tools := []map[string]interface{}{
-		{"function": map[string]interface{}{"name": "read_file"}},
-	}
-	tcs, reason := resolveAgentCompletionToolCalls("done", result, tools, "hi")
-	if reason != "tool_calls" || len(tcs) != 1 || tcs[0].Function.Name != "attempt_completion" {
-		t.Fatalf("got reason=%q tcs=%+v", reason, tcs)
-	}
+// TestResolveAgentCompletionToolCalls_attemptCompletion_OnlyWhenDeclared
+// documents the post-fix semantics: attempt_completion is wrapped only when
+// the caller actually declared it. The previous behaviour wrapped it on any
+// tool-declaring request, which broke ChatBoxAI (which declares read_file
+// and search_file_content but not attempt_completion) and caused the client
+// to reject the call as "unavailable tool".
+func TestResolveAgentCompletionToolCalls_attemptCompletion_OnlyWhenDeclared(t *testing.T) {
+	t.Run("declared -> wrapped", func(t *testing.T) {
+		result := agentrun.Result{Message: &schema.Message{Role: schema.Assistant, Content: "done"}}
+		tools := []map[string]interface{}{{"function": map[string]interface{}{"name": "attempt_completion"}}}
+		tcs, reason := resolveAgentCompletionToolCalls("done", result, tools, "hi")
+		if reason != "tool_calls" || len(tcs) != 1 || tcs[0].Function.Name != "attempt_completion" {
+			t.Fatalf("got reason=%q tcs=%+v", reason, tcs)
+		}
+	})
+	t.Run("not declared -> not wrapped", func(t *testing.T) {
+		result := agentrun.Result{Message: &schema.Message{Role: schema.Assistant, Content: "done"}}
+		tools := []map[string]interface{}{{"function": map[string]interface{}{"name": "read_file"}}}
+		tcs, reason := resolveAgentCompletionToolCalls("done", result, tools, "hi")
+		if reason != "stop" || len(tcs) != 0 {
+			t.Fatalf("expected reason=stop and no tool_calls, got reason=%q tcs=%+v", reason, tcs)
+		}
+	})
 }
 
 func TestSplitStreamReplay(t *testing.T) {
@@ -618,6 +630,87 @@ func TestSchemaUserToolsHint(t *testing.T) {
 			t.Fatalf("missing names in %q", msg.Content)
 		}
 	})
+}
+
+// requestToolsInclude reports whether the caller actually declared a tool
+// with the given function name. resolveAgentCompletionToolCalls uses this to
+// decide whether to wrap the agent's free-text answer in a synthetic
+// attempt_completion call. Wrapping when the client did not declare
+// attempt_completion (e.g. ChatBoxAI with read_file / search_file_content
+// only) causes the client to reject the call as "unavailable tool" and
+// degrade into malformed retries (e.g. read_file {}).
+func TestRequestToolsInclude(t *testing.T) {
+	t.Run("empty list", func(t *testing.T) {
+		if got := requestToolsInclude(nil, "attempt_completion"); got {
+			t.Fatalf("expected false for nil")
+		}
+	})
+	t.Run("name not present", func(t *testing.T) {
+		tools := []map[string]interface{}{
+			{"function": map[string]interface{}{"name": "read_file"}},
+			{"function": map[string]interface{}{"name": "search_file_content"}},
+		}
+		if got := requestToolsInclude(tools, "attempt_completion"); got {
+			t.Fatalf("expected false for ChatBoxAI-like toolset")
+		}
+	})
+	t.Run("name present", func(t *testing.T) {
+		tools := []map[string]interface{}{
+			{"function": map[string]interface{}{"name": "read_file"}},
+			{"function": map[string]interface{}{"name": "attempt_completion"}},
+		}
+		if got := requestToolsInclude(tools, "attempt_completion"); !got {
+			t.Fatalf("expected true for RooCode-like toolset")
+		}
+	})
+	t.Run("malformed entries are skipped", func(t *testing.T) {
+		tools := []map[string]interface{}{
+			{"no_function": "x"},
+			{"function": map[string]interface{}{"name": "read_file"}},
+		}
+		if got := requestToolsInclude(tools, "attempt_completion"); got {
+			t.Fatalf("expected false when function map missing")
+		}
+	})
+}
+
+// resolveAgentCompletionToolCalls must NOT wrap the answer in
+// attempt_completion when the client declared tools but did not declare
+// attempt_completion. This is the ChatBoxAI regression: emitting the
+// synthetic tool call when ChatBoxAI did not declare it caused
+// "Model tried to call unavailable tool 'attempt_completion'".
+func TestResolveAgentCompletionToolCalls_ChatBoxAI(t *testing.T) {
+	result := agentrun.Result{Message: &schema.Message{Content: "hello"}}
+	tools := []map[string]interface{}{
+		{"function": map[string]interface{}{"name": "read_file"}},
+		{"function": map[string]interface{}{"name": "search_file_content"}},
+	}
+	calls, finish := resolveAgentCompletionToolCalls("hello", result, tools, "user prompt")
+	if len(calls) != 0 {
+		t.Fatalf("expected no tool_calls (attempt_completion not declared), got %d", len(calls))
+	}
+	if finish != "stop" {
+		t.Fatalf("expected finish_reason=stop, got %q", finish)
+	}
+}
+
+// When the client DOES declare attempt_completion (RooCode case), the
+// wrapper must still be emitted so the client can render the assistant text.
+func TestResolveAgentCompletionToolCalls_RooCode(t *testing.T) {
+	result := agentrun.Result{Message: &schema.Message{Content: "hello"}}
+	tools := []map[string]interface{}{
+		{"function": map[string]interface{}{"name": "attempt_completion"}},
+	}
+	calls, finish := resolveAgentCompletionToolCalls("hello", result, tools, "user prompt")
+	if len(calls) != 1 {
+		t.Fatalf("expected one wrapped tool_call, got %d", len(calls))
+	}
+	if finish != "tool_calls" {
+		t.Fatalf("expected finish_reason=tool_calls, got %q", finish)
+	}
+	if calls[0].Function.Name != "attempt_completion" {
+		t.Fatalf("expected attempt_completion wrapper, got %q", calls[0].Function.Name)
+	}
 }
 
 // --- helpers below ---

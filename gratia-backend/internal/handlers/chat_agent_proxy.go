@@ -335,7 +335,11 @@ func resolveAgentCompletionToolCalls(content string, result agentrun.Result, req
 	switch {
 	case hasRealToolCalls:
 		finishReason = "tool_calls"
-	case hasTextContent && callerDeclaredTools:
+	case hasTextContent && callerDeclaredTools && requestToolsInclude(requestTools, "attempt_completion"):
+		// Only wrap in attempt_completion if the client actually declared it.
+		// Otherwise (e.g. ChatBoxAI with read_file/search_file_content) the
+		// call is rejected as "unavailable tool" and the client retries with
+		// broken arguments. Fall through to plain text in that case.
 		toolCalls = buildAttemptCompletionToolCall(content)
 		finishReason = "tool_calls"
 	case !hasTextContent && callerDeclaredTools:
@@ -345,6 +349,22 @@ func resolveAgentCompletionToolCalls(content string, result agentrun.Result, req
 		}
 	}
 	return toolCalls, finishReason
+}
+
+// requestToolsInclude reports whether the caller declared a tool with the
+// given function name. Used to decide whether the backend may emit synthetic
+// tool calls the caller is known to accept.
+func requestToolsInclude(requestTools []map[string]interface{}, name string) bool {
+	for _, t := range requestTools {
+		fn, _ := t["function"].(map[string]interface{})
+		if fn == nil {
+			continue
+		}
+		if n, _ := fn["name"].(string); n == name {
+			return true
+		}
+	}
+	return false
 }
 
 func marshalAgentChatCompletion(agent db.GratiaAgent, result agentrun.Result, requestTools []map[string]interface{}, lastUser string, usageAcc *llmgateway.UsageAccumulator) ([]byte, error) {
@@ -406,15 +426,29 @@ func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawB
 	callerDeclaredTools := len(requestTools) > 0
 	if callerDeclaredTools && len(messages) == 0 {
 		toolCalls := buildFallbackToolCall(requestTools, lastUser)
-		if len(toolCalls) == 0 {
+		// Only wrap as attempt_completion if the caller actually declared that
+		// tool; otherwise the client rejects it as "unavailable tool" and the
+		// next turn degrades into malformed retries.
+		if len(toolCalls) == 0 && requestToolsInclude(requestTools, "attempt_completion") {
 			toolCalls = buildAttemptCompletionToolCall("OK")
 		}
-		writeOpenAIStreamToolCalls(w, flusher, genID, model, toolCalls, "tool_calls")
+		if len(toolCalls) > 0 {
+			writeOpenAIStreamToolCalls(w, flusher, genID, model, toolCalls, "tool_calls")
+		} else {
+			writeOpenAIChatStreamChunk(w, flusher, genID, model, map[string]interface{}{}, "stop")
+		}
 		writeAgentChatStreamDone(w, flusher, genID, model, llmgateway.UsageAccumulatorFromContext(ctx))
 		return nil
 	}
 
 	usageAcc := llmgateway.UsageAccumulatorFromContext(ctx)
+	// When the client declared tools AND attempt_completion, we will wrap the
+	// final text as a synthetic tool call at the end. In that case, suppress
+	// incremental text deltas during the run (clients like RooCode expect a
+	// single tool_calls frame, not free text). If attempt_completion is NOT
+	// declared (e.g. ChatBoxAI declares read_file / search_file_content only),
+	// emit text deltas normally so the client receives the answer.
+	suppressTextDeltas := callerDeclaredTools && requestToolsInclude(requestTools, "attempt_completion")
 	store := memory.NewSliceMessageStore(messages)
 	var streamedContent strings.Builder
 
@@ -427,10 +461,7 @@ func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawB
 				return
 			}
 			streamedContent.WriteString(m.Content)
-			// Tool-declaring clients treat streamed assistant text as a failed turn when
-			// the request declared tools. Buffer content and emit only
-			// tool_calls at the end (attempt_completion wrapper).
-			if callerDeclaredTools {
+			if suppressTextDeltas {
 				return
 			}
 			writeOpenAIChatStreamChunk(w, flusher, genID, model, map[string]interface{}{"content": m.Content}, "")
@@ -440,7 +471,7 @@ func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawB
 	if runErr != nil {
 		if errors.Is(runErr, agentrun.ErrEmptyCompletion) || errors.Is(runErr, agentrun.ErrLLMUpstream) || strings.Contains(runErr.Error(), "no choices") {
 			fallback := buildAgentEmptyFallback(agent, runErr)
-			if callerDeclaredTools {
+			if suppressTextDeltas {
 				toolCalls := buildAttemptCompletionToolCall(fallback)
 				writeOpenAIStreamToolCalls(w, flusher, genID, model, toolCalls, "tool_calls")
 			} else {
