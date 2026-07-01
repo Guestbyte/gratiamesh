@@ -95,9 +95,9 @@
       "max_output_tokens": 8192
     },
     {
-      "name": "minimax-m2.7",
+      "name": "minimax-m3",
       "provider": "openrouter",
-      "model_name": "minimax/minimax-m2.7",
+      "model_name": "minimax/minimax-m3",
       "base_url": "https://openrouter.ai/api",
       "type": "llm",
       "api_key": "${OPENROUTER_API_KEY}",
