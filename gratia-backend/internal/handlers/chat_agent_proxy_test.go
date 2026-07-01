@@ -517,24 +517,64 @@ func TestBuildFallbackToolCall(t *testing.T) {
 			t.Fatalf("id=%q", got[0].ID)
 		}
 	})
+	t.Run("prefers read_file over attempt_completion", func(t *testing.T) {
+		tools := []map[string]interface{}{
+			{"function": map[string]interface{}{"name": "attempt_completion"}},
+			{"function": map[string]interface{}{"name": "read_file"}},
+		}
+		got := buildFallbackToolCall(tools, "leer el todo.md y resumir")
+		if len(got) != 1 {
+			t.Fatalf("expected 1, got %d", len(got))
+		}
+		if got[0].Function.Name != "read_file" {
+			t.Fatalf("name=%q want read_file", got[0].Function.Name)
+		}
+		var args map[string]interface{}
+		_ = json.Unmarshal([]byte(got[0].Function.Arguments), &args)
+		if args["fileKey"] != "todo.md" {
+			t.Fatalf("fileKey=%v", args["fileKey"])
+		}
+	})
 }
 
-// TestResolveAgentCompletionToolCalls_attemptCompletion_OnlyWhenDeclared
-// documents the post-fix semantics: attempt_completion is wrapped only when
-// the caller actually declared it. The previous behaviour wrapped it on any
-// tool-declaring request, which broke ChatBoxAI (which declares read_file
-// and search_file_content but not attempt_completion) and caused the client
-// to reject the call as "unavailable tool".
-func TestResolveAgentCompletionToolCalls_attemptCompletion_OnlyWhenDeclared(t *testing.T) {
-	t.Run("declared -> wrapped", func(t *testing.T) {
+func TestExtractFilePathFromUserText(t *testing.T) {
+	cases := []struct {
+		in, want string
+	}{
+		{"leer el todo.md y resumir", "todo.md"},
+		{`read "Makefile" please`, "Makefile"},
+		{"listar comandos del fichero makefile", "makefile"},
+		{"hola mundo", ""},
+	}
+	for _, tc := range cases {
+		if got := extractFilePathFromUserText(tc.in); got != tc.want {
+			t.Fatalf("extractFilePathFromUserText(%q)=%q want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+// TestResolveAgentCompletionToolCalls_noSyntheticAttemptCompletion documents
+// the post-fix semantics: we never wrap free-text agent output in a synthetic
+// `attempt_completion` tool call, regardless of whether the caller declared
+// that tool. The previous behaviour produced a synthetic wrapper for any
+// caller that declared `attempt_completion` (e.g. RooCode) which turned
+// assistant prose like "please paste the file contents" into a tool call,
+// making the response unreadable in clients that surface `tool_call.result`
+// as the only visible output. The agent emits `attempt_completion` itself
+// when it intends to; otherwise the text is the answer.
+func TestResolveAgentCompletionToolCalls_noSyntheticAttemptCompletion(t *testing.T) {
+	t.Run("declared attempt_completion -> text only, no wrapper", func(t *testing.T) {
 		result := agentrun.Result{Message: &schema.Message{Role: schema.Assistant, Content: "done"}}
 		tools := []map[string]interface{}{{"function": map[string]interface{}{"name": "attempt_completion"}}}
 		tcs, reason := resolveAgentCompletionToolCalls("done", result, tools, "hi")
-		if reason != "tool_calls" || len(tcs) != 1 || tcs[0].Function.Name != "attempt_completion" {
-			t.Fatalf("got reason=%q tcs=%+v", reason, tcs)
+		if reason != "stop" {
+			t.Fatalf("expected finish_reason=stop, got %q", reason)
+		}
+		if len(tcs) != 0 {
+			t.Fatalf("expected no synthetic tool_calls, got %+v", tcs)
 		}
 	})
-	t.Run("not declared -> not wrapped", func(t *testing.T) {
+	t.Run("not declared -> text only, no wrapper", func(t *testing.T) {
 		result := agentrun.Result{Message: &schema.Message{Role: schema.Assistant, Content: "done"}}
 		tools := []map[string]interface{}{{"function": map[string]interface{}{"name": "read_file"}}}
 		tcs, reason := resolveAgentCompletionToolCalls("done", result, tools, "hi")
@@ -694,22 +734,22 @@ func TestResolveAgentCompletionToolCalls_ChatBoxAI(t *testing.T) {
 	}
 }
 
-// When the client DOES declare attempt_completion (RooCode case), the
-// wrapper must still be emitted so the client can render the assistant text.
+// When the client declares attempt_completion (RooCode case) but the agent
+// emits plain text, we still pass the text through unmodified. RooCode
+// receives finish_reason=stop and the assistant text, which it surfaces as
+// a normal assistant message. We do NOT wrap the text in a synthetic
+// attempt_completion tool call (see TestResolveAgentCompletionToolCalls_noSyntheticAttemptCompletion).
 func TestResolveAgentCompletionToolCalls_RooCode(t *testing.T) {
 	result := agentrun.Result{Message: &schema.Message{Content: "hello"}}
 	tools := []map[string]interface{}{
 		{"function": map[string]interface{}{"name": "attempt_completion"}},
 	}
 	calls, finish := resolveAgentCompletionToolCalls("hello", result, tools, "user prompt")
-	if len(calls) != 1 {
-		t.Fatalf("expected one wrapped tool_call, got %d", len(calls))
+	if len(calls) != 0 {
+		t.Fatalf("expected no synthetic wrapper, got %d: %+v", len(calls), calls)
 	}
-	if finish != "tool_calls" {
-		t.Fatalf("expected finish_reason=tool_calls, got %q", finish)
-	}
-	if calls[0].Function.Name != "attempt_completion" {
-		t.Fatalf("expected attempt_completion wrapper, got %q", calls[0].Function.Name)
+	if finish != "stop" {
+		t.Fatalf("expected finish_reason=stop, got %q", finish)
 	}
 }
 
