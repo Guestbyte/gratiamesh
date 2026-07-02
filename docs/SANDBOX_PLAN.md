@@ -123,6 +123,10 @@ agents (agent_tools) ───────────────┘
 | Cold start | N/A (replicas fijas) | KEDA scale-to-zero, pre-warm opt-in |
 | Caso de uso típico | PDF transform, ETL workflow, integración legacy | Tools rápidas para LLM, conectores a APIs, calculadoras |
 | Latencia esperada | Tolerable (batch o async) | <100ms p95, **<5s p95 cold start** |
+| **Contrato del pod** | **HTTP+JSON plano** (define `POST /run` con JSON Schema, sin protocolo estándar) | **JSON-RPC MCP estándar** (compatible con ecosistema MCP externo) |
+| **¿Cuándo se justifica MCP?** | **No.** Modo A es interno al monolito, no lo consume ningún cliente externo. HTTP+JSON es más simple y suficiente. | **Sí.** Modo B puede ser consumido por Claude Desktop, Cursor, Roo Code, etc. vía el endpoint `/mcp` del monolito (bonus de §5.3). |
+
+> **Insight (KubeCon 2026-07, Broadcom):** "MCP es JSON bien formateado, no es magia. HTTP+JSON funciona igual. MCP solo aporta valor cuando hay **clientes externos** consumiendo el tool." Decisión: **modo A usa HTTP+JSON (más simple), modo B usa MCP estándar (compatibilidad con ecosistema).**
 
 ---
 
@@ -1041,7 +1045,206 @@ Para modo A con código user-supplied, se recomienda **opción A (seccomp + chro
 
 **V2:** gVisor en K8s (`runtimeClassName: gvisor`). Ofrece syscall interception nativa. Esfuerzo 8-12 semanas. Solo si ya hay cluster K8s.
 
-### 13.4 SSRF Proxy (Squid, del plan antiguo §17)
+### 13.6 Runtime hardening K8s (5 patrones para sandbox pods)
+
+> **Origen (2026-07-02):** KubeCon talk "AI agents + MCP servers on K8s 101" (Broadcom). 5 patrones de defensa en profundidad que DEBEN aplicarse a cada pod de sandbox (modo A) o tool server (modo B).
+
+**Principio:** el agente (o tool server) **NO habla nunca directo con el K8s API**. Siempre va через un tool server que tiene RBAC. La cell architecture del video Red Hat se materializa aquí como 2 pods separados + NetworkPolicy entre ellos.
+
+#### Patrón 1 — NetworkPolicy restrictiva
+
+El sandbox/tool-server SOLO acepta ingress del monolito. Todo lo demás se deniega por defecto.
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sandbox-{id}-ingress-only-from-gratia
+  namespace: sandboxes
+spec:
+  podSelector:
+    matchLabels:
+      sandbox-id: "{sandbox_id}"
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: gratia
+      ports:
+        - port: 8080
+          protocol: TCP
+  egress:
+    # Egress solo a la allowlist del manifest (NetworkPolicy generada por el operator)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: gratia
+      ports:
+        - port: 8080
+          protocol: TCP
+    # DNS interno
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - port: 53
+          protocol: UDP
+```
+
+#### Patrón 2 — RBAC en el tool server, no en el agente
+
+```yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sandbox-{id}-tool-server
+  namespace: sandboxes
+```
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: sandbox-{id}-tool-readonly
+  namespace: sandboxes
+rules:
+  # Read-only por defecto; las acciones de write requieren capability down-scoped
+  - apiGroups: [""]
+    resources: ["configmaps", "pods/log"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale"]
+    verbs: ["update"]   # solo si el tool tiene 'scale' capability
+```
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: sandbox-{id}-tool-binding
+  namespace: sandboxes
+subjects:
+  - kind: ServiceAccount
+    name: sandbox-{id}-tool-server
+    namespace: sandboxes
+roleRef:
+  kind: Role
+  name: sandbox-{id}-tool-readonly
+```
+
+**Defense in depth:** el agent NUNCA tiene ServiceAccount con permisos. Solo el tool server. Si el agent se compromete, no puede tocar K8s directamente.
+
+#### Patrón 3 — gVisor runtime class (V2 enterprise)
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-tool-{id}
+  namespace: sandboxes
+spec:
+  template:
+    spec:
+      runtimeClassName: gvisor   # sandbox kernel-level
+      containers:
+        - name: mcp-runner
+          image: ghcr.io/gratiamesh/mcp-runner-python:1.0.0
+          # ... resto del spec
+```
+
+**V1 (recomendado para OSS/PYME/educación):** seccomp profile + chroot (ver §13.3). No requiere K8s modificado.
+**V2 (enterprise):** gVisor. Esfuerzo 8-12 semanas. Requiere K8s cluster con runsc instalado.
+
+#### Patrón 4 — Pod Security Standards (non-root, read-only FS, drop caps)
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-tool-{id}
+  namespace: sandboxes
+spec:
+  template:
+    spec:
+      securityContext:
+        runAsNonRoot: true           # UID != 0
+        runAsUser: 1000
+        runAsGroup: 3000
+        fsGroup: 2000
+        seccompProfile:
+          type: RuntimeDefault       # o RestrictedProfile si se quiere más estricto
+      containers:
+        - name: mcp-runner
+          image: ghcr.io/gratiamesh/mcp-runner-python:1.0.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true     # inmutable
+            capabilities:
+              drop: ["ALL"]                   # sin capabilities Linux
+            # Si necesita escribir (logs, cache), montar volúmenes emptyDir
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: cache
+              mountPath: /app/.cache
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: cache
+          emptyDir: {}
+```
+
+**Apply al namespace:**
+```bash
+kubectl label namespace sandboxes \
+  pod-security.kubernetes.io/enforce=restricted \
+  pod-security.kubernetes.io/audit=restricted \
+  pod-security.kubernetes.io/warn=restricted
+```
+
+#### Patrón 5 — Agent NO directo a K8s API
+
+**Regla absoluta:** el agent pod **NO tiene** `ServiceAccount` con permisos sobre K8s. Si necesita interactuar con K8s (ej. para diagnóstico), llama a un tool server dedicado que tiene el RBAC del Patrón 2.
+
+```yaml
+# Agent pod: SIN ServiceAccount (o con uno vacío)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-{id}    # NO ServiceAccount
+  namespace: agents
+spec:
+  template:
+    spec:
+      automountServiceAccountToken: false   # crítico
+      containers:
+        - name: agent
+          image: ...
+          # No volume mounts de K8s secrets
+```
+
+**Verificación en el operator:** antes de crear un pod de agent, el operator chequea que `automountServiceAccountToken: false` y que no hay `serviceAccountName` con permisos.
+
+#### Orden de aplicación
+
+| Prioridad | Patrón | Cuándo se implementa |
+|---|---|---|
+| P0 (Fase 1) | #4 Pod Security Standards | Antes de cualquier sandbox en producción |
+| P0 (Fase 1) | #2 RBAC en tool server | Antes de cualquier tool que toque K8s |
+| P1 (Fase 2) | #1 NetworkPolicy | Cuando operator esté en producción |
+| P1 (Fase 2) | #5 Agent NO directo K8s | Ya implícito en arquitectura (operator-managed) |
+| P2 (V2 enterprise) | #3 gVisor | Solo si hay cluster K8s dedicado |
+
+#### Referencias cruzadas
+
+- §13.3 Runtime isolation (modo A) — seccomp/chroot para V1
+- §13.4 SSRF Proxy (Squid) — controla egress a internet
+- §5.5 Capability token — el down-scope del JWT + RBAC K8s = defense in depth
+- §12.4 Perfiles de despliegue (register-only vs operator-k8s)
+
+---
 
 **Matriz de cuándo se usa:**
 
@@ -1057,6 +1260,8 @@ Para modo A con código user-supplied, se recomienda **opción A (seccomp + chro
 | Tool MCP server interno (modo B) | NO | Está en red privada, no alcanza internet |
 
 **Regla operativa:** Squid se activa solo cuando el tool/sandbox se ejecuta, no es un sidecar global.
+
+### 13.4 SSRF Proxy (Squid, del plan antiguo §17)
 
 ---
 
