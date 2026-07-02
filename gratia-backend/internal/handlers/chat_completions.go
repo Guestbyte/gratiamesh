@@ -62,8 +62,82 @@ func ChatCompletions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if target.kind == chatTargetAgent {
+		publicModelID := normalizeChatModelID(meta.Model)
+		if meta.ToolsCount > 0 {
+			if meta.Stream {
+			if err := streamAgentToolsPassthrough(w, ctx, target.agent, rawBody, publicModelID); err != nil {
+				var streamErr *agentStreamHTTPError
+				if errors.As(err, &streamErr) {
+					logChatFailure(ctx, "agent_tools_passthrough", meta, streamErr.Err)
+					writeChatError(w, streamErr.Code, streamErr.Err.Error())
+				} else {
+					logChatFailure(ctx, "agent_tools_passthrough", meta, err)
+					writeChatError(w, http.StatusBadGateway, err.Error())
+				}
+				return
+			}
+			agentLatency := int(time.Since(start).Milliseconds())
+			if userIDStr, authErr := auth.CurrentUserID(ctx); authErr == nil {
+				if userID, parseErr := uuid.Parse(userIDStr); parseErr == nil {
+					// Token accounting on the streaming passthrough path is
+					// not yet available: Bifrost delivers usage in the final
+					// SSE chunk which has already been forwarded to the
+					// client. Persist a 0/0 row and flag the path so the
+					// dashboard can show the value is untracked.
+					extra := activityMetadata{
+						UserPromptPreview: meta.LastUserPreview,
+						UserAgent:         meta.UserAgent,
+						ClientIP:          meta.ClientIP,
+						BifrostModel:      "passthrough",
+					}
+					logAgentRunUsage(ctx, userID, nil, target.agent, http.StatusOK, agentLatency, "", "", 0, 0, extra)
+				}
+			}
+			return
+		}
+
+			resp, statusCode, err := runAgentToolsPassthrough(ctx, target.agent, rawBody, publicModelID)
+			if err != nil {
+				if statusCode == 0 {
+					statusCode = http.StatusBadGateway
+				}
+				logChatFailure(ctx, "agent_tools_passthrough", meta, err)
+				writeChatError(w, statusCode, err.Error())
+				return
+			}
+			agentLatency := int(time.Since(start).Milliseconds())
+			// Passthrough path: resp is the upstream Bifrost body, not the
+			// agent graph result. Skip logChatAgentSuccess (which assumes an
+			// agent run) and use parseOpenAICompletionSummary directly.
+			finish, preview, _, ok := parseOpenAICompletionSummary(resp)
+			_ = ok
+			extra := activityMetadata{
+				UserPromptPreview: meta.LastUserPreview,
+				UserAgent:         meta.UserAgent,
+				ClientIP:          meta.ClientIP,
+			}
+			if finish != "" {
+				extra.FinishReason = finish
+			}
+			if preview != "" {
+				extra.ResponsePreview = preview
+			}
+			if tcs := toolCallRefsFromBody(resp); len(tcs) > 0 {
+				extra.ResponseToolCalls = tcs
+			}
+			tokensIn, tokensOut := parseChatUsage(resp)
+			if userIDStr, authErr := auth.CurrentUserID(ctx); authErr == nil {
+				if userID, parseErr := uuid.Parse(userIDStr); parseErr == nil {
+					logAgentRunUsage(ctx, userID, nil, target.agent, statusCode, agentLatency, "", "", tokensIn, tokensOut, extra)
+				}
+			}
+
+			writeAgentChatCompletion(w, resp)
+			return
+		}
+
 		if meta.Stream {
-			if err := streamAgentChatCompletions(w, ctx, rawBody, meta.Model); err != nil {
+			if err := streamAgentChatCompletions(w, ctx, rawBody, publicModelID); err != nil {
 				var streamErr *agentStreamHTTPError
 				if errors.As(err, &streamErr) {
 					logChatFailure(ctx, "agent", meta, streamErr.Err)

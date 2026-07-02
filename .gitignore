@@ -40,6 +40,12 @@ gratiamesh-logo.png
 stitch_gratiamesh_*
 *.zip
 
+# Roo Code / Roo CLI session artifacts (not product)
+roo_task_*.md
+session-*.md
+chiste.md
+Untitled
+
 .DS_Store
 *.log
 

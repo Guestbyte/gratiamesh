@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -28,6 +29,30 @@ func TestCompactMessagesForToolDrivenClient_skipsRetryBlob(t *testing.T) {
 	}
 	if got[0].Content != "cuentame una historia de 4 paragrafos sobre un perro desarrollador" {
 		t.Fatalf("got %q", got[0].Content)
+	}
+}
+
+func TestTrailingWriteFileLoopCompleted(t *testing.T) {
+	writeArgs, _ := json.Marshal(map[string]string{"path": "chiste.md", "content": "jokes"})
+	msgs := []*schema.Message{
+		{Role: schema.User, Content: "crear chiste.md con 5 chistes"},
+		{Role: schema.Assistant, ToolCalls: []schema.ToolCall{{
+			Function: schema.FunctionCall{Name: "write_to_file", Arguments: string(writeArgs)},
+		}}},
+		{Role: schema.Tool, Content: `{"path":"chiste.md","operation":"created"}`},
+		{Role: schema.User, Content: "<environment_details>visible: chiste.md</environment_details>"},
+	}
+	if !trailingWriteFileLoopCompleted(msgs) {
+		t.Fatal("expected write loop completed")
+	}
+	msgsPending := []*schema.Message{
+		{Role: schema.User, Content: "crear chiste.md"},
+		{Role: schema.Assistant, ToolCalls: []schema.ToolCall{{
+			Function: schema.FunctionCall{Name: "write_to_file", Arguments: string(writeArgs)},
+		}}},
+	}
+	if trailingWriteFileLoopCompleted(msgsPending) {
+		t.Fatal("write not confirmed by client yet")
 	}
 }
 
@@ -316,5 +341,94 @@ func TestCompactMessagesForToolDrivenClient_preservesChainedToolLoops(t *testing
 	}
 	if !strings.Contains(got[0].Content, "SharePoint / Microsoft 365") {
 		t.Fatalf("read_file payload not attached: %q", got[0].Content)
+	}
+}
+
+func TestCompactMessagesForToolDrivenClient_rooRetryScaffoldKeepsOriginalAsk(t *testing.T) {
+	msgs := []*schema.Message{
+		{Role: schema.User, Content: "hola"},
+		{Role: schema.Assistant, Content: "Hola! ¿En qué puedo ayudarte?"},
+		{Role: schema.User, Content: "[ERROR] You did not use a tool in your previous response! Please retry with a tool use.\n\n# Reminder: Tool use is mandatory."},
+	}
+	got := compactMessagesForToolDrivenClient(sanitizeOpenAIAgentMessages(msgs))
+	if len(got) != 1 {
+		t.Fatalf("expected 1 message, got %d: %+v", len(got), got)
+	}
+	if got[0].Content != "hola" {
+		t.Fatalf("got %q want hola", got[0].Content)
+	}
+}
+
+func TestExtractWorkspaceFileList_multimodalUserMessage(t *testing.T) {
+	msgs := []*schema.Message{
+		{
+			Role: schema.User,
+			Content: `[{"type":"text"}]`,
+			UserInputMultiContent: []schema.MessageInputPart{
+				{Type: schema.ChatMessagePartTypeText, Text: "<user_message>\nhola\n</user_message>"},
+				{Type: schema.ChatMessagePartTypeText, Text: "<environment_details>\n# Current Workspace Directory (/tmp) Files\nchiste.md\nTODO.md\n</environment_details>"},
+			},
+		},
+	}
+	files := extractWorkspaceFileList(msgs)
+	if len(files) < 2 {
+		t.Fatalf("expected workspace files, got %v", files)
+	}
+}
+
+func TestMatchWorkspaceFile_caseInsensitive(t *testing.T) {
+	files := []string{"README.md", "TODO.md", "docs/CONTRIBUTING.md"}
+	if got := matchWorkspaceFile("todo.md", files); got != "TODO.md" {
+		t.Fatalf("got %q want TODO.md", got)
+	}
+}
+
+func TestCompactMessagesForToolDrivenClient_newTurnAfterCompletedReadLoop(t *testing.T) {
+	msgs := []*schema.Message{
+		{Role: schema.User, Content: "dame la primera tarea de todo.md"},
+		{
+			Role:      schema.Assistant,
+			Content:   "",
+			ToolCalls: []schema.ToolCall{{ID: "1", Function: schema.FunctionCall{Name: "read_file"}}},
+		},
+		{
+			Role:       schema.RoleType("tool"),
+			Name:       "read_file",
+			ToolCallID: "1",
+			Content:    "# TODO\nMotor guardrails",
+		},
+		{Role: schema.Assistant, Content: "La primera tarea es guardrails"},
+		{Role: schema.User, Content: "crear un fichero chiste.md con 5 chistes aleatorios"},
+	}
+	got := compactMessagesForToolDrivenClient(sanitizeOpenAIAgentMessages(msgs))
+	if len(got) != 1 {
+		t.Fatalf("expected 1, got %d: %+v", len(got), got)
+	}
+	if !strings.Contains(got[0].Content, "chiste.md") {
+		t.Fatalf("expected follow-up ask, got %q", got[0].Content)
+	}
+	if strings.Contains(got[0].Content, "Contenido del adjunto") {
+		t.Fatalf("stale read_file attachment must not be kept: %q", got[0].Content)
+	}
+}
+
+func TestCompactMessagesForToolDrivenClient_followUpFromToolRoleEnvelope(t *testing.T) {
+	msgs := []*schema.Message{
+		{Role: schema.User, Content: "dame la primera tarea de todo.md"},
+		{
+			Role:      schema.Assistant,
+			Content:   "",
+			ToolCalls: []schema.ToolCall{{ID: "1", Function: schema.FunctionCall{Name: "read_file"}}},
+		},
+		{Role: schema.RoleType("tool"), Name: "read_file", ToolCallID: "1", Content: "# TODO"},
+		{Role: schema.Assistant, Content: "guardrails"},
+		{
+			Role:    schema.RoleType("tool"),
+			Content: "<user_message>\ncrear un fichero chiste.md con 5 chistes aleatorios\n</user_message>",
+		},
+	}
+	got := compactMessagesForToolDrivenClient(sanitizeOpenAIAgentMessages(msgs))
+	if len(got) != 1 || !strings.Contains(got[0].Content, "chiste.md") {
+		t.Fatalf("got %+v", got)
 	}
 }
