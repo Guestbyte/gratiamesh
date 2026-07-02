@@ -41,7 +41,7 @@ func ListModels(w http.ResponseWriter, r *http.Request) {
 		if !a.Enabled {
 			continue
 		}
-		data = append(data, openAIModelItem{ID: AgentModelID(a.Indicator), Object: "model", OwnedBy: "agent"})
+		data = append(data, openAIModelItem{ID: publicChatModelID(a.Indicator), Object: "model", OwnedBy: "gratia"})
 	}
 
 	if len(data) > 0 {
