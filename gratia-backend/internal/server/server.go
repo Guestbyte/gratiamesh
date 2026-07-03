@@ -197,7 +197,11 @@ func (s *Server) Run() {
 		log.Printf("api keys backfill: %v", err)
 	}
 	gateway := llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase())
-	_ = jobs.StartRunner(ctx, queries, gateway)
+	if role.IsWorker() {
+		_ = jobs.StartRunner(ctx, queries, gateway)
+	} else {
+		log.Printf("[boot] role=api: background jobs runner disabled (worker pods only)")
+	}
 	jobs.ScheduleReconcileEvery(ctx, queries, 5*time.Minute)
 	jobs.ScheduleKnowledgeS3SyncEvery(ctx, queries, 60*time.Second)
 	jobs.ScheduleKnowledgeDriveSyncEvery(ctx, queries, 60*time.Second)
