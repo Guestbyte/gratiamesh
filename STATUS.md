@@ -1,13 +1,14 @@
 # Estado Actual — GratiaMesh
 
-> Última actualización: **2026-06-29**
+> Última actualización: **2026-07-03**
 > Migraciones Goose: **00029** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
 > Rama activa: **`main`** (Graph Fase 4 pipeline + rerank V1 + ADK leaf streaming)
 
 ## TL;DR
 
-- **Stack local:** `make dev` → API `:8080`, UI HMR `:4321`, login `root` / `root`
-- **Monolito Go** con UI Astro embebida (`make frontend-embed` antes de probar `:8080` sin HMR)
+- **Stack local:** `cd deploy/k3s-dev && make dev` → https://gratiamesh.local, login `root` / `root`
+- **Seed demo:** `make seed` (en `deploy/k3s-dev/`; requiere `OPENROUTER_API_KEY` en `.env`)
+- **Monolito Go** con UI Astro embebida (`make frontend-embed` tras cambios en `gratia-frontend/src/`)
 - **Knowledge:** `files`, `s3`, `drive`, **`git`**, **`web`**, **`rss`**, **`graph`**, **`microsoft365`** (SharePoint Graph; graph = memoria relacional sin Tika)
 - **Agentes:** tipos `leaf` / `chain` / `supervisor` / `external` + `orchestration_config` (00017) + `rag_mode` per-agent (00028) + Eino ADK runtime con `ChatModelAgent + AgentTool`
 - **Chat OpenAI-compatible:** `/v1/chat/completions` con multimodal (texto + `image_url` base64/http/https), tool-calling conforme OpenAI y SSE stream con `usage`
@@ -170,48 +171,48 @@ Fuente de verdad tokens: tabla **`gratia.usage_log`** (`source`: `raw` \| `sessi
 ## Verificación rápida
 
 ```bash
-make dev
+cd deploy/k3s-dev && make dev
 
 # Login
-curl -s -X POST http://localhost:8080/api/v1/auth/login \
+curl -sk -X POST https://gratiamesh.local/api/v1/auth/login \
   -H 'Content-Type: application/json' -d '{"email":"root","password":"root"}' -c /tmp/gm.txt
 
 # Dashboard KPIs + actividad
-curl -s http://localhost:8080/api/v1/dashboard/stats -b /tmp/gm.txt | jq .
-curl -s http://localhost:8080/api/v1/dashboard/activity -b /tmp/gm.txt | jq '.items[:3]'
+curl -sk https://gratiamesh.local/api/v1/dashboard/stats -b /tmp/gm.txt | jq .
+curl -sk https://gratiamesh.local/api/v1/dashboard/activity -b /tmp/gm.txt | jq '.items[:3]'
 
 # Usage por usuario (root id desde /api/v1/users)
-curl -s "http://localhost:8080/api/v1/users/{user_id}/usage?limit=10" -b /tmp/gm.txt | jq .
+curl -sk "https://gratiamesh.local/api/v1/users/{user_id}/usage?limit=10" -b /tmp/gm.txt | jq .
 
 # Usage por LLM
-curl -s "http://localhost:8080/api/v1/llm/{llm_id}/usage?limit=10" -b /tmp/gm.txt | jq .
+curl -sk "https://gratiamesh.local/api/v1/llm/{llm_id}/usage?limit=10" -b /tmp/gm.txt | jq .
 
 # Knowledge search
-curl -s -X POST "http://localhost:8080/api/v1/knowledge/{id}/search" -b /tmp/gm.txt \
+curl -sk -X POST "https://gratiamesh.local/api/v1/knowledge/{id}/search" -b /tmp/gm.txt \
   -H 'Content-Type: application/json' -d '{"query":"test"}'
 
 # RSS probe
-curl -s -X POST http://localhost:8080/api/v1/knowledge/rss-probe -b /tmp/gm.txt \
+curl -sk -X POST https://gratiamesh.local/api/v1/knowledge/rss-probe -b /tmp/gm.txt \
   -H 'Content-Type: application/json' -d '{"feed_url":"https://news.ycombinator.com/rss"}'
 
 # RSS sync manual
-curl -s -X POST "http://localhost:8080/api/v1/knowledge/{id}/sync-rss" -b /tmp/gm.txt | jq .
+curl -sk -X POST "https://gratiamesh.local/api/v1/knowledge/{id}/sync-rss" -b /tmp/gm.txt | jq .
 
 # Git probe (colección git)
-curl -s -X POST http://localhost:8080/api/v1/knowledge/git-probe -b /tmp/gm.txt \
+curl -sk -X POST https://gratiamesh.local/api/v1/knowledge/git-probe -b /tmp/gm.txt \
   -H 'Content-Type: application/json' -d '{"repo_url":"...","branch":"main"}'
 
 # Graph: crear colección (POST /api/v1/knowledge con source_type=graph), luego nodos/aristas
-curl -s -X POST "http://localhost:8080/api/v1/knowledge/{id}/graph/nodes" -b /tmp/gm.txt \
+curl -sk -X POST "https://gratiamesh.local/api/v1/knowledge/{id}/graph/nodes" -b /tmp/gm.txt \
   -H 'Content-Type: application/json' -d '{"name":"api-gateway","label":"Service"}'
-curl -s -X POST "http://localhost:8080/api/v1/knowledge/{id}/graph/traverse" -b /tmp/gm.txt \
+curl -sk -X POST "https://gratiamesh.local/api/v1/knowledge/{id}/graph/traverse" -b /tmp/gm.txt \
   -H 'Content-Type: application/json' -d '{"start":"api-gateway","max_depth":3}'
 
 # Métricas graph
-curl -s http://localhost:8080/metrics | grep graph_
+curl -sk https://gratiamesh.local/metrics | grep graph_
 ```
 
-**Tests:** `make test` (Postgres en `:5432`) · E2E: `make dev` + `make frontend-embed` + `make test-e2e`
+**Tests:** `make port-forward-postgres` (k3s-dev) + `DATABASE_URL` + `make test` · E2E: `make port-forward-api` + `make frontend-embed test-e2e`
 
 ---
 
@@ -244,7 +245,7 @@ curl -s http://localhost:8080/metrics | grep graph_
 | POST | `/api/v1/agents/{id}/run` | Ejecución agente (+ usage en log) |
 | POST | `/v1/chat/completions` | OpenAI-compatible (Bearer API key o sesión) |
 
-OpenAPI runtime: http://localhost:8080/openapi.json · Swagger: http://localhost:8080/docs
+OpenAPI runtime: https://gratiamesh.local/openapi.json · Swagger: https://gratiamesh.local/docs
 
 ---
 

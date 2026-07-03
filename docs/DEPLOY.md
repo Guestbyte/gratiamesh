@@ -2,6 +2,12 @@
 
 > Versión: GratiaMesh v2 POC
 
+## Desarrollo local
+
+Para desarrollo en máquina del desarrollador, usar **k3s-dev** (no docker-compose):
+
+→ [`deploy/k3s-dev/README.md`](../deploy/k3s-dev/README.md)
+
 ## Requisitos Previos
 
 - Docker 24+ con BuildKit habilitado

@@ -20,6 +20,43 @@ Puedes añadirlo con `git commit -s`.
 
 Etiquetas sugeridas en PRs/issues: `core` (OSS) o `enterprise` (licencia comercial).
 
+## Entorno de desarrollo local
+
+El entorno recomendado es **k3s-dev** (`deploy/k3s-dev/`). Sustituye docker-compose.
+
+```bash
+cp .env.example .env
+cd deploy/k3s-dev
+make install                  # k3s (primera vez)
+make mkcert-generate && make hosts-add
+make dev                      # chart + air + bind-mount gratia-backend/
+make seed                     # opcional: LLMs, knowledge, agentes demo
+```
+
+| URL | Uso |
+|-----|-----|
+| https://gratiamesh.local | API + UI |
+| https://gratiamesh.local/v1 | OpenAI-compatible (Bearer `sl_*`) |
+| https://gratiamesh.local/docs | Swagger |
+
+**Hot reload backend:** editar `.go` en `gratia-backend/` — air en el pod recompila (~2–5 s).
+
+**Hot reload UI:** `make frontend-embed` en la raíz (sincroniza Astro → `go:embed` → air rebuild).
+
+**Tests Go desde host:**
+
+```bash
+# Terminal 1
+cd deploy/k3s-dev && make port-forward-postgres
+
+# Terminal 2
+DATABASE_URL='postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode=disable&search_path=gratia,public' make test
+```
+
+**E2E:** `make port-forward-api` (k3s-dev) + `make frontend-embed test-e2e`.
+
+Guía completa: [`deploy/k3s-dev/README.md`](../deploy/k3s-dev/README.md).
+
 ## Filosofía: Monolito Moderno
 
 GratiaMesh v2 sigue el principio del **monolito moderno**: un único binario Go que sirve frontend embebido + API REST. Esto significa:

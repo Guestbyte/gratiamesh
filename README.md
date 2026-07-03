@@ -14,24 +14,28 @@ Backend Go monolítico (**Chi + eino + Bifrost + PostgreSQL 17**) que sirve la U
 - **Frontend**: Astro static embebido en binario
 - **Extracción**: Apache Tika vía REST
 
-## Quick start
+## Quick start (desarrollo local — k3s)
+
+Entorno recomendado: **k3s + Helm** en `deploy/k3s-dev/` (sustituye docker-compose).
 
 ```bash
-cp .env.example .env
-make secrets-init   # .secrets/db_password.txt + bifrost_db_password.txt (gitignored)
-make dev
+cp .env.example .env          # OPENROUTER_API_KEY para make seed (opcional)
+cd deploy/k3s-dev
+make install                  # k3s single-node (primera vez)
+make mkcert-install && make mkcert-generate
+make hosts-add
+make dev                      # golang:1.25-alpine + air + bind-mount
+make seed                     # opcional: LLMs, knowledge y agentes demo
 ```
 
-**URLs en desarrollo:**
-- API + UI embebida (producción-like): http://localhost:8080
-- UI con hot reload (Astro): http://localhost:4321
+**URLs:**
+- API + UI embebida: https://gratiamesh.local
+- OpenAI-compatible: https://gratiamesh.local/v1 (Bearer `sl_*`)
+- Login seed: `root` / `root`
 
-**Servicios** (4 contenedores, 5 con `--profile observability`):
-- **GratiaMesh** (API + UI): http://localhost:8080
-- **Bifrost** (LLM gateway): http://localhost:8082
-- **PostgreSQL**: localhost:5432 (`gratia` / `gratia`)
-- **Tika**: http://localhost:9998
-- **Jaeger** (opt-in): http://localhost:16686
+Guía completa: [`deploy/k3s-dev/README.md`](deploy/k3s-dev/README.md).
+
+> **docker-compose** (`make dev` en la raíz) está **deprecado** y se eliminará del repo.
 
 ## Usuario administrador por defecto
 
@@ -43,7 +47,7 @@ Al arrancar con una base de datos vacía, la migración `00001_init.sql` crea au
 
 Login:
 ```bash
-curl -X POST http://localhost:8080/api/v1/auth/login \
+curl -sk -X POST https://gratiamesh.local/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"root","password":"root"}'
 ```
@@ -69,6 +73,7 @@ curl -X POST http://localhost:8080/api/v1/auth/login \
 | `ARCHITECTURE.md` | Decisiones técnicas, estructura, roadmap |
 | `PARITY_REPORT.md` | Comparativa interna de madurez (referencia histórica) |
 | `docs/DEPLOY.md` | Guía de despliegue en producción |
+| `deploy/k3s-dev/README.md` | Entorno de desarrollo local (k3s + Helm + air) |
 | `docs/OPERATIONS.md` | Monitoreo, troubleshooting, mantenimiento |
 | `docs/CONTRIBUTING.md` | Cómo añadir endpoints, workers, páginas UI |
 | `gratia-frontend/docs/UI_PLAN.md` | Plan de 14 páginas Astro + componentes |
@@ -76,36 +81,46 @@ curl -X POST http://localhost:8080/api/v1/auth/login \
 
 ## Documentación dinámica de la API
 
-- **OpenAPI JSON**: http://localhost:8080/openapi.json
-- **Swagger UI**: http://localhost:8080/docs
+- **OpenAPI JSON**: https://gratiamesh.local/openapi.json
+- **Swagger UI**: https://gratiamesh.local/docs
 
 La especificación se genera en tiempo de ejecución a partir del router Chi, sin pasos manuales de `swag init` ni archivos estáticos.
 
 ## Comandos Make
 
+### Desarrollo local (k3s)
+
+| Comando | Dónde | Descripción |
+|---------|-------|-------------|
+| `make dev` | `deploy/k3s-dev/` | Instala/actualiza chart (air + hot reload) |
+| `make seed` | `deploy/k3s-dev/` | Importa fixture demo (LLMs, knowledge, agentes) |
+| `make logs-api` | `deploy/k3s-dev/` | Logs del pod API |
+| `make port-forward-postgres` | `deploy/k3s-dev/` | Postgres en `localhost:5432` (para `make test`) |
+
+### Raíz del repo
+
 | Comando | Descripción |
 |---------|-------------|
-| `make dev` | Levanta stack completo (`docker compose up -d --build`) |
-| `make dev-down` | Detiene stack |
-| `make dev-observability` | Añade Jaeger al compose |
-| `make test` | Ejecuta todos los tests Go (requiere PostgreSQL en :5432) |
+| `make test` | Tests Go (`DATABASE_URL` + Postgres en `:5432`; ver abajo) |
 | `make test-v` | Tests con verbose (all packages) |
 | `make test-db` | Tests de database (`internal/db`) |
 | `make test-llmgateway` | Tests de llmgateway (`internal/llmgateway`) |
 | `make lint` | `go vet` + `staticcheck` |
 | `make build` | Compila binario `bin/gratia` (incluye `frontend-embed`) |
-| `make frontend-embed` | Build Astro + sync a `internal/static/web/dist` + rebuild gratiamesh |
-| `make test-e2e` | Playwright contra :8080 (requiere `make dev` + embed) |
+| `make frontend-embed` | Build Astro + sync a `internal/static/web/dist` |
+| `make test-e2e` | Playwright (requiere API en `:8080`; ver k3s port-forward) |
 | `make test-all` | lint + Go tests + E2E |
 | `make verify-release` | test-all + build + docker-build + docker-smoke |
-| `make compose-config` | Valida `docker-compose.yml` |
 | `make build-cli` | Compila CLI `gratiamesh` |
 | `make install-cli` | Instala CLI en `/usr/local/bin/gratiamesh` |
 
+> **Legacy:** `make dev` en la raíz sigue levantando docker-compose (deprecado).
+
 ### Desarrollo UI (Tailwind v4 + Astro)
 
-- **Hot reload**: http://localhost:4321 (`gratia-frontend` en compose; proxy API → gratiamesh)
-- **Embed / E2E**: http://localhost:8080 — tras cambios en `src/`, ejecutar `make frontend-embed` (sincroniza a `gratia-backend/internal/static/web/dist` y dispara rebuild de Air)
+- Tras cambios en `gratia-frontend/src/`: `make frontend-embed` (sincroniza `dist/`; el pod API con air recompila el binario).
+- E2E: en otra terminal, `cd deploy/k3s-dev && make port-forward-api` → luego `make test-e2e`.
+- Tests Go con k3s: `make port-forward-postgres` + `DATABASE_URL=postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode=disable&search_path=gratia,public make test`.
 
 ## Tests (estado actual)
 
@@ -307,7 +322,7 @@ curl 'http://localhost:8082/api/providers/openrouter/keys' \
   }'
 
 # Chat completions vía proxy GratiaMesh
-curl 'http://localhost:8080/v1/chat/completions' \
+curl -sk 'https://gratiamesh.local/v1/chat/completions' \
   -H 'Content-Type: application/json' \
   --data-raw '{
     "model":"openrouter/google/gemini-3.1-flash-lite",

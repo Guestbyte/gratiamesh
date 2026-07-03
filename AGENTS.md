@@ -1,7 +1,7 @@
 # GratiaMesh — Agent Knowledge Base
 
 > Referencia compacta para sesiones de IDE/AI sobre **GratiaMesh** (raíz del repositorio).
-> Cuando dudes, **manda lo ejecutable** (`Makefile`, `docker-compose.yml`, `gratia-backend/go.mod`) sobre este documento.
+> Cuando dudes, **manda lo ejecutable** (`deploy/k3s-dev/Makefile`, `Makefile`, `gratia-backend/go.mod`) sobre este documento.
 
 ---
 
@@ -43,8 +43,10 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 ```
 ./
 ├── README · ARCHITECTURE · STATUS · SECURITY · PARITY_REPORT · LICENSE · TODO.md
-├── Makefile · docker-compose.yml · Dockerfile · .env.example · bifrost_config.json
+├── Makefile · Dockerfile · .env.example · bifrost_config.json
+├── deploy/k3s-dev/                    # entorno dev local (k3s + Helm + air)
 ├── legacy/python-v1/                  # Python/FastAPI archivado (no desarrollar)
+├── docker-compose.yml                 # DEPRECADO — se eliminará
 ├── .secrets/ · bin/ · docker/         # secretos, binarios, Postgres+SeaweedFS configs
 ├── docs/                              # CONTRIBUTING · DEPLOY · OPERATIONS · OPEN_SOURCE_STRATEGY · …
 ├── gratia-backend/                    # módulo Go `gratia` (Go 1.25.7, Air, sqlc, Goose)
@@ -82,7 +84,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 
 | Tarea | Dónde |
 |-------|-------|
-| Levantar stack local | `make dev` (ver `Makefile` §DEVELOPMENT) |
+| Levantar stack local | `cd deploy/k3s-dev && make dev` (ver `deploy/k3s-dev/README.md`) |
 | Quickstart + endpoints | `README.md` |
 | Cómo añadir endpoint/worker/página | `docs/CONTRIBUTING.md` |
 | Decisiones y roadmap | `ARCHITECTURE.md`, `docs/PRODUCT_STRATEGY.md` |
@@ -104,8 +106,8 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Tool-calling / finish_reason / streaming usage | `handlers/chat_agent_proxy.go` (`extractAgentCompletionToolCalls`, `buildAttemptCompletionToolCall`, `parseAgentCompletionUsage`, `writeAgentChatStream`) |
 | Reglas Go por área | `.cursor/rules/go-*.mdc` (root del repo) |
 | Reglas UI confirmación | `.cursor/rules/ui-confirm-modals.mdc` |
-| OpenAPI runtime | http://localhost:8080/openapi.json |
-| Swagger UI | http://localhost:8080/docs |
+| OpenAPI runtime | https://gratiamesh.local/openapi.json |
+| Swagger UI | https://gratiamesh.local/docs |
 
 ---
 
@@ -113,13 +115,28 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 
 > **Regla de usuario:** *siempre considerar el Makefile para ejecutar acciones*. `make help` lista todo desde la raíz.
 
-**Desarrollo:**
+**Desarrollo local (k3s-dev):**
 ```bash
 cp .env.example .env
-make secrets-init                   # .secrets/{db,bifrost_db}_password.txt
-make dev                            # docker compose
-make dev-down                       # docker compose down
-make ps                             # contenedores corriendo
+cd deploy/k3s-dev
+make install                        # primera vez: k3s
+make mkcert-generate && make hosts-add
+make dev                            # Helm chart + air hot reload
+make seed                           # opcional: fixture demo
+make logs-api
+```
+
+**Raíz del repo (build, tests, CLI):**
+```bash
+make test                           # go test (Postgres en :5432; ver §5.1)
+make frontend-embed                 # UI → go:embed → air rebuild en pod
+make build                          # binario bin/gratia
+```
+
+**Legacy docker-compose (deprecado):**
+```bash
+make secrets-init && make dev       # docker compose — no usar en nuevos setups
+make dev-down
 ```
 
 **Tests:**
@@ -180,52 +197,65 @@ make clean-cli                      # Limpia binario CLI
 
 ### 5.1 Onboarding 5 min (primer arranque)
 
-Secuencia mínima, en orden, asumiendo Linux + Docker Compose:
+Secuencia mínima con **k3s-dev** (Linux + k3s):
 
 ```bash
 # 0. Prerrequisito: Go ≥ 1.25.7 (ver .cursor/rules/go-build.mdc). Si dudas:
 make go-version
 
-# 1. Configuración base + secretos (idempotente).
+# 1. Configuración base (.env con OPENROUTER_API_KEY si vas a hacer seed).
 cp .env.example .env
-make secrets-init                 # genera .secrets/{db,bifrost_db}_password.txt
 
-# 2. Levantar stack (Postgres + SeaweedFS + Bifrost + Tika + gratiamesh).
-make dev                          # docker compose up -d
+# 2. Cluster + TLS + hosts.
+cd deploy/k3s-dev
+make install                        # k3s (solo primera vez)
+make mkcert-install && make mkcert-generate
+make hosts-add
 
-# 3. Esperar a que los healthchecks pasen (primera vez puede tardar varios intentos de `curl`).
-make ps                           # ver columnas STATUS / HEALTH
-curl -fsS http://localhost:8080/health
-curl -fsS http://localhost:8080/api/v1/ready
+# 3. Desplegar chart (Postgres, Bifrost, SeaweedFS, Tika, API/worker con air).
+make dev
 
-# 4. Smoke test de Bifrost (debe responder JSON con modelos).
-curl -fsS http://localhost:8082/v1/models | head
+# 4. Healthchecks.
+curl -fsSk https://gratiamesh.local/health          # bifrost + db ok
+curl -fsSk https://gratiamesh.local/api/v1/ready
 
-# 5. UI.
-xdg-open http://localhost:8080/login   # root / root (rotar tras primer login)
+# 5. Seed demo (opcional; requiere OPENROUTER_API_KEY en .env).
+make seed
+
+# 6. UI.
+xdg-open https://gratiamesh.local/login   # root / root (rotar tras primer login)
 ```
 
-Si algo falla en el paso 3, **no repitas `make dev` a ciegas**:
-- `make dev-down && make dev` solo si hay drift de compose.
-- Si Postgres no arranca: `make psql` y `make postgres-clean` (DESTRUCTIVO, requiere confirmar `yes`).
-- Si Bifrost no responde: `make logs-bifrost` (o `docker compose logs -f bifrost`).
+Si algo falla en el paso 4:
+- `make logs-api` — primer arranque: air install + `go build` puede tardar ~2 min.
+- Bifrost no verde: `kubectl logs -n gratiamesh -l app.kubernetes.io/component=bifrost`.
+- Reinicio: `make dev` (helm upgrade idempotente).
+
+**Tests Go desde el host** (otra terminal):
+```bash
+cd deploy/k3s-dev && make port-forward-postgres
+DATABASE_URL='postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode=disable&search_path=gratia,public' make test
+```
+
+**E2E Playwright:** `make port-forward-api` (k3s-dev) + `make frontend-embed test-e2e` (raíz).
 
 ---
 
-## 6. URLs y puertos (compose dev)
+## 6. URLs y puertos (k3s-dev)
 
 | Servicio | URL | Notas |
 |----------|-----|-------|
-| GratiaMesh API + UI embed | http://localhost:8080 | Producción-like |
-| GratiaMesh UI hot reload | http://localhost:4321 | Astro dev server (proxy `/api` → :8080) |
-| Bifrost (LLM gateway) | http://localhost:8082 | `/v1/models`, `/api/providers` |
-| PostgreSQL | localhost:5432 | usuario/pass `gratia` / `gratia`; DB `gratia`; schema `gratia` |
-| Apache Tika | http://localhost:9998 | `/version`, PUT `/tika` para extraer |
-| SeaweedFS (S3) | http://localhost:8333 | API S3 (ver `.secrets/*_access_key.txt` / `*_secret_key.txt`) |
-| SeaweedFS Master | http://localhost:9333 | `/cluster/status` |
-| Swagger UI | http://localhost:8080/docs | |
+| GratiaMesh API + UI embed | https://gratiamesh.local | Traefik + mkcert TLS |
+| OpenAI-compatible API | https://gratiamesh.local/v1 | Bearer JWT o `sl_*` API key |
+| Bifrost (interno) | `http://gratiamesh-dev-bifrost:8080` | Solo dentro del cluster |
+| PostgreSQL (interno) | `gratiamesh-dev-postgres:5432` | user/pass `gratiamesh` / `gratiamesh` |
+| Apache Tika (interno) | pod `tika` :9998 | Extracción de documentos |
+| SeaweedFS S3 (interno) | pod `seaweedfs` :8333 | Object storage |
+| Swagger UI | https://gratiamesh.local/docs | |
 
-**Credenciales seed (migración 00001):** ver `.env.example` (`GRATIA_SEED_*`). **ROTAR INMEDIATAMENTE en cualquier despliegue no-dev**.
+**Port-forward (debug desde host):** `deploy/k3s-dev/Makefile` → `port-forward-api`, `port-forward-postgres`.
+
+**Credenciales seed (migración 00001):** usuario `root` / `root`. **ROTAR INMEDIATAMENTE en cualquier despliegue no-dev**.
 
 ---
 
@@ -333,9 +363,9 @@ Tablas completas en `README.md` §Endpoints. Resumen:
 
 ## 11. Testing — convenciones rápidas
 
-- **Tests Go:** requieren PostgreSQL en `localhost:5432` (levanta con `make dev` antes). Tests viven junto al código (`*_test.go`). Frame: `stretchr/testify`.
+- **Tests Go:** requieren PostgreSQL en `localhost:5432` (`make port-forward-postgres` en k3s-dev + `DATABASE_URL` con user `gratiamesh`). Tests viven junto al código (`*_test.go`). Frame: `stretchr/testify`.
 - **Tests de agentes:** mockean `retrieval.Retriever` y `model.ChatModel`. **No** usan PostgreSQL real.
-- **E2E Playwright:** `gratia-frontend/e2e/*.spec.ts`. Auth via `auth.setup.ts` → `.auth/user.json`. Requiere stack + embed. `make test-e2e` lo automatiza (incluye `frontend-embed` y espera healthcheck).
+- **E2E Playwright:** `gratia-frontend/e2e/*.spec.ts`. Requiere API en `:8080` (`make port-forward-api` en k3s-dev) + `make frontend-embed`. `make test-e2e` automatiza embed y espera healthcheck.
 - **Datos iniciales en tests E2E:** usuario seed `root`/`root`.
 - **Boundary check** (obligatorio en CI): ver §7.
 

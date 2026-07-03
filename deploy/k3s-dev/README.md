@@ -1,6 +1,6 @@
 # k3s-dev — Entorno de desarrollo GratiaMesh sobre Kubernetes
 
-> Entorno de desarrollo que reemplaza `docker-compose` por un cluster **k3s** local. Permite trabajar más cerca del deploy de producción (mismas primitivas K8s: Deployments, Services, Ingress, NetworkPolicy) sin la complejidad de un cluster multi-node.
+> Entorno de desarrollo local oficial. Sustituye **docker-compose** (deprecado). Cluster **k3s** single-node con Helm, Traefik ingress y TLS local (`*.gratiamesh.local`).
 
 ## Componentes del cluster (modo dev)
 
@@ -17,8 +17,8 @@
 - **MinIO** (alternativa S3, opcional).
 - **Tika** (extracción de texto de knowledge).
 - **Redis** (opcional, para V2).
-- **gratiamesh-api** (Deployment con `GRATIA_ROLE=api`, distroless).
-- **gratiamesh-worker** (Deployment con `GRATIA_ROLE=worker`, debian-slim).
+- **gratiamesh-api** (Deployment con air + bind-mount de `gratia-backend/`)
+- **gratiamesh-worker** (mismo binario en dev; air + bind-mount)
 - **gratiamesh-lite** (opcional, `GRATIA_ROLE=lite`, todo en uno).
 
 ## Modos de instalación
