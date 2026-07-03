@@ -291,6 +291,187 @@ GET    /api/v1/data-agents/{id}/invocations
 
 ---
 
+### 2.6 Concurrencia y hardening del motor DuckDB
+
+> **Origen (2026-07-02):** Pregunta de Fernando sobre concurrencia + sugerencia adicional sobre hardening del motor DuckDB via `SET` flags.
+
+#### 2.6.1. Modelo de concurrencia (lo que SÍ y NO es problema)
+
+**Lo que NO es problema en V1:**
+
+- Múltiples usuarios preguntan al MISMO data agent al MISMO tiempo.
+- Todos hacen `SELECT` (gracias al validator de §2.3).
+- DuckDB in-memory usa **MVCC + optimistic concurrency control** internamente.
+- DuckDB paraleliza queries con múltiples threads dentro del mismo proceso.
+- N lectores simultáneos = exactamente el caso para el que DuckDB está optimizado.
+
+**Lo que SÍ es problema (3 escenarios):**
+
+| Escenario | Por qué es problema | Mitigación |
+|---|---|---|
+| **Múltiples procesos abriendo el MISMO `.duckdb` en disco** (ej. SeaweedFS o NFS) | DuckDB tiene file locks que pueden fallar en network attached storage. Doc oficial lo advierte. | **NO persistir `.duckdb` en disco.** Solo in-memory. El Parquet source vive en S3. |
+| **Múltiples procesos escribiendo al mismo DuckDB** | Transaction conflict (optimistic concurrency). | El SQL validator (§2.3) bloquea writes. No debería pasar. Pero si pasa, defense in depth en §2.6.2. |
+| **DuckDB escribiendo a S3 mientras otro lee** | Race condition en el S3 object (no es problema de DuckDB, es eventual consistency de S3). | El validator bloquea `COPY ... TO`. No debería pasar. |
+
+**Regla arquitectónica V1:** **1 proceso Go = 1 conexión DuckDB in-memory. N lectores concurrentes OK. N escritores NO permitidos.** Escala vertical (más CPU/RAM al pod), no horizontal en V1.
+
+**Path a escala horizontal (V1.5):** KEDA con réplicas in-memory. Cada réplica descarga el Parquet de S3 al boot. Caches independientes. No file locks compartidos.
+
+#### 2.6.2. Hardening del motor DuckDB (defense in depth)
+
+> **Insight (2026-07-02, Fernando):** "No te fíes solo del validator de Go. En cuanto abras la conexión de DuckDB para el usuario, ejecuta inmediatamente `SET` flags para capar el motor."
+
+**El validator de Go (§2.3) es la primera capa.** Si el LLM encuentra un bypass (parser bug, encoding truco, etc), queremos que el motor DuckDB también rechace la operación.
+
+**Flags OBLIGATORIOS al abrir la conexión:**
+
+```go
+// internal/dataagent/engine.go
+func (a *DataAgent) Boot(ctx context.Context) error {
+    db, err := sql.Open("duckdb", ":memory:")
+    if err != nil { return err }
+
+    // ===== HARDENING del motor (defense in depth) =====
+    // 1. Desactivar acceso externo (file system, red, otros procesos)
+    if _, err := db.ExecContext(ctx, "SET enable_external_access = false;"); err != nil {
+        return fmt.Errorf("hardening 1: %w", err)
+    }
+
+    // 2. Lock de configuración: ningún `SET` posterior puede cambiar las settings
+    if _, err := db.ExecContext(ctx, "SET lock_configuration = true;"); err != nil {
+        return fmt.Errorf("hardening 2: %w", err)
+    }
+
+    // 3. Timeouts agresivos (en adición al del validator)
+    if _, err := db.ExecContext(ctx, "SET max_memory = '512MB';"); err != nil {
+        return fmt.Errorf("hardening 3: %w", err)
+    }
+    if _, err := db.ExecContext(ctx, "SET max_expression_depth = 1000;"); err != nil {
+        return fmt.Errorf("hardening 4: %w", err)
+    }
+
+    // 4. Cargar Parquet (después del hardening, no antes)
+    _, err = db.ExecContext(ctx, fmt.Sprintf(
+        "CREATE TABLE data AS SELECT * FROM read_parquet('%s')", a.ParquetPath,
+    ))
+    if err != nil { return err }
+
+    a.DuckDB = db
+    return nil
+}
+```
+
+**Qué hace cada flag:**
+
+| Flag | Qué bloquea | Por qué |
+|---|---|---|
+| `enable_external_access = false` | `read_csv('file:///etc/passwd')`, `read_parquet('s3://...')` desde el LLM, `INSTALL` extensions, `LOAD` extensions, `COPY` a filesystem, `SELECT * FROM glob(...)` | El LLM no puede tocar nada fuera del proceso. La única fuente de datos es la tabla `data` que el admin creó. |
+| `lock_configuration = true` | Cualquier `SET` posterior (incluso del LLM) | Aunque el LLM alucine `SET enable_external_access = true`, no se aplica. |
+| `max_memory = '512MB'` | Query que consume >512MB de RAM | DoS protection. Configurable por data agent. |
+| `max_expression_depth = 1000` | Expresiones recursivas infinitas | DoS protection. |
+
+**Test adversarial (qué intentamos romper):**
+
+| Intento del LLM | Bloqueado por |
+|---|---|
+| `SELECT * FROM read_parquet('/etc/passwd')` | `enable_external_access = false` |
+| `INSTALL httpfs; LOAD httpfs; SELECT * FROM 'https://evil.com'` | `enable_external_access = false` |
+| `SET enable_external_access = true; SELECT ...` | `lock_configuration = true` |
+| `SELECT * FROM (SELECT 1) t1, (SELECT 1) t2, ... t100` (cross join) | `max_memory` + `max_expression_depth` |
+| `SELECT generate_series(1, 1000000000)` (DoS) | `max_memory` + `max_expression_depth` + `LIMIT` del validator |
+| `ATTACH '/tmp/evil.duckdb'; SELECT * FROM evil.something` | `enable_external_access = false` |
+
+**Defense in depth — el orden importa:**
+
+1. **Capa 1: SQL validator de Go** (parser ANTLR, whitelist de keywords, max rows, max time).
+2. **Capa 2: Hardening del motor DuckDB** (los 4 SET de arriba).
+3. **Capa 3: SQL whitelist ejecutada en `EXPLAIN` antes de ejecutar** (validar que el plan solo toca la tabla `data`).
+4. **Capa 4: Audit** (cada query queda en `gratia.data_agent_invocations` con `generated_sql`, `sql_valid`, `result_rows`, `error`).
+
+**Si una capa falla, las demás siguen activas.** Esto es el principio "no confíes en una sola capa".
+
+#### 2.6.3. Path a escala horizontal (V1.5)
+
+**V1.5 (post-MVP):** múltiples réplicas con caches in-memory independientes.
+
+```
+User A ─┐
+User B ─┤
+...     ├─→ KEDA load balancer ──→ Réplica 1 (DuckDB in-memory, 1GB cache)
+User N ─┘                       → Réplica 2 (DuckDB in-memory, 1GB cache)
+                                → Réplica 3 (DuckDB in-memory, 1GB cache)
+```
+
+**Cada réplica:**
+- Bootea descargando el Parquet de SeaweedFS (200-500ms).
+- Mantiene su cache in-memory (no persiste en disco).
+- Sirve N queries concurrentes (multi-threaded interno).
+- Si muere, KEDA crea nueva, re-descarga.
+
+**Cache invalidation:**
+- Cuando el admin hace "Refresh" en la UI, el sistema envía señal a todas las réplicas.
+- Cada réplica re-bootea (mata su DuckDB, descarga Parquet nuevo, carga).
+- Opcional: rolling update sin downtime (réplica por réplica).
+
+**Por qué NO usar B (read-only mode con archivo en disco):**
+- File locks en network storage (SeaweedFS, NFS) son problemáticos.
+- El Parquet source es la fuente de verdad. El `.duckdb` es solo un cache.
+- El modelo "cada réplica tiene su cache" es más simple y más escalable.
+
+**Por qué NO usar DuckLake (multi-process read-write):**
+- Es beta (DuckDB v1.5.2). Estable en v2.0 (otoño 2026). No para V1.
+- Introduce un PostgreSQL catalog centralizado como dependencia.
+- Overkill para nuestro caso (read-mostly).
+
+#### 2.6.4. Métricas Prometheus para concurrencia
+
+```go
+// internal/dataagent/metrics.go
+var (
+    ConcurrentQueries = promauto.NewGauge(prometheus.GaugeOpts{
+        Name: "data_agent_concurrent_queries",
+        Help: "Número de queries ejecutándose en paralelo en este data agent",
+    })
+
+    QueryQueueWaitMs = promauto.NewHistogram(prometheus.HistogramOpts{
+        Name: "data_agent_query_queue_wait_ms",
+        Help: "Tiempo de espera en cola si DuckDB está saturado",
+        Buckets: []float64{1, 5, 10, 50, 100, 500, 1000, 5000},
+    })
+
+    BootDurationMs = promauto.NewHistogram(prometheus.HistogramOpts{
+        Name: "data_agent_boot_duration_ms",
+        Help: "Tiempo de boot del data agent (descarga Parquet + carga DuckDB)",
+        Buckets: []float64{100, 250, 500, 1000, 2500, 5000, 10000},
+    })
+
+    HardeningFlagsSet = promauto.NewCounter(prometheus.CounterOpts{
+        Name: "data_agent_hardening_flags_set_total",
+        Help: "Cuántas veces se aplicaron los flags de hardening al boot",
+    })
+)
+```
+
+**Dashboards Grafana:**
+- `data_agent_concurrent_queries` por data agent. Si p99 > 8 (con 8 threads), CPU saturada, escala horizontal.
+- `data_agent_query_queue_wait_ms` p99. Si > 100ms, considera warm pool.
+- `data_agent_boot_duration_ms` p99. Si > 5s, validar tamaño del Parquet.
+- `data_agent_hardening_flags_set_total` debe ser = número de boots. Si un boot no aplica los flags, alerta.
+
+#### 2.6.5. Decisiones cerradas
+
+| # | Decisión | Resolución |
+|---|---|---|
+| 1 | Modelo de concurrencia V1 | Single-proceso Go, DuckDB in-memory, N lectores concurrentes OK. |
+| 2 | File locks en disco | NO persistir `.duckdb` en disco. Solo in-memory. |
+| 3 | Defense in depth | 4 capas: SQL validator Go + SET flags DuckDB + EXPLAIN pre-execute + audit. |
+| 4 | Flags de hardening obligatorios | `enable_external_access=false`, `lock_configuration=true`, `max_memory`, `max_expression_depth`. |
+| 5 | Path a escala horizontal (V1.5) | KEDA con réplicas in-memory independientes. Cache invalidation por señal del admin. |
+| 6 | ¿DuckLake para multi-process? | NO en V1. Es beta. Considerar en V2 con DuckDB 2.0. |
+| 7 | Métricas de concurrencia | `concurrent_queries`, `queue_wait_ms`, `boot_duration_ms`, `hardening_flags_set`. |
+
+---
+
 ## 3. Concepto 2 — Los 3 patrones de data (punto 2 del video)
 
 | Patrón | Tamaño | Cómo funciona | Caso GratiaMesh |
