@@ -1,4 +1,4 @@
-.PHONY: help check-go dev dev-down dev-observability compose-config secrets-init seed dev-clean dev-reset test test-v test-db test-llmgateway test-race lint build docker-build docker-run-prod docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs ps trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-all verify-release
+.PHONY: help check-go dev dev-down seed dev-clean dev-reset test test-v test-db test-llmgateway test-race lint build docker-build docker-run-prod docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-all verify-release build-cli install-cli test-cli clean-cli
 .DEFAULT_GOAL := help
 
 # =============================================================================
@@ -17,9 +17,8 @@ E2E_ARGS ?=
 # Demo seed (fixtures/seed/*.json → API import)
 SEED_FILE   ?= $(ROOT)/fixtures/seed/dev-baseline.json
 GRATIA_URL  ?= https://gratiamesh.local
-
-COMPOSE_FILE := $(ROOT)/docker-compose.yml
-COMPOSE      := docker compose -f $(COMPOSE_FILE)
+K3S_DEV     := $(ROOT)/deploy/k3s-dev
+KUBECONFIG  ?= $(HOME)/.kube/config
 
 # Recursive targets: use system make. Cursor/IDE shells may set MAKE to a broken AppImage path.
 MAKE_CMD := $(shell command -v gmake 2>/dev/null || command -v make 2>/dev/null || echo make)
@@ -67,27 +66,19 @@ help: check-go
 	@echo "Directory : $(ROOT)"
 	@echo "Go binary : $(GO)"
 	@echo ""
-	@echo "Development (k3s-dev — recommended):"
-	@echo "  cd deploy/k3s-dev && make dev      k3s + Helm + air hot reload"
-	@echo "  cd deploy/k3s-dev && make seed     demo LLMs + knowledge + agents"
-	@echo "  cd deploy/k3s-dev && make logs-api"
+	@echo "Development (k3s-dev):"
+	@echo "  make dev               Deploy/upgrade k3s chart (air hot reload)"
+	@echo "  make dev-down          Uninstall chart + namespace"
+	@echo "  make seed              Import demo LLMs + knowledge + agents"
+	@echo "  make dev-clean         WIPE k3s PVCs (DESTRUCTIVE)"
+	@echo "  make dev-reset         dev-clean + dev + seed (DESTRUCTIVE)"
+	@echo "  cd deploy/k3s-dev && make help   More k3s targets (logs, port-forward, …)"
 	@echo ""
-	@echo "Development (repo root):"
-	@echo "  make frontend-build    Build Astro static site"
-	@echo "  make frontend-embed    Build + sync dist to internal/static/web/dist (go:embed)"
-	@echo "  make seed              Import fixture (API at GRATIA_URL, default k3s)"
-	@echo "  make test-e2e          Playwright E2E (port-forward-api + embed)"
+	@echo "Frontend & E2E:"
+	@echo "  make frontend-embed    Build Astro + sync to go:embed (+ air rebuild in k3s)"
+	@echo "  make test-e2e          Playwright (k3s port-forward :8080)"
 	@echo "  make test-all          lint + Go tests + frontend-embed + E2E"
 	@echo "  make verify-release    test-all + build + docker-build + docker-smoke"
-	@echo ""
-	@echo "Legacy docker-compose (deprecated):"
-	@echo "  make secrets-init      .secrets for compose only"
-	@echo "  make dev               docker compose up"
-	@echo "  make dev-down          Stop compose stack"
-	@echo "  make dev-observability Jaeger profile (compose)"
-	@echo "  make dev-clean         WIPE compose volumes (DESTRUCTIVE)"
-	@echo "  make ps                Show running containers"
-	@echo "  make compose-config    Validate docker-compose.yml"
 	@echo ""
 	@echo "Testing (PostgreSQL on localhost:5432 — use: cd deploy/k3s-dev && make port-forward-postgres):"
 	@echo "  make test              Run ALL Go tests"
@@ -127,104 +118,33 @@ help: check-go
 	@echo "  make docs              Show README"
 	@echo ""
 	@echo "Examples:"
-	@echo "  cd deploy/k3s-dev && make dev && make seed"
+	@echo "  make dev && make seed"
 	@echo "  make build && $(BIN)/gratia"
 	@echo ""
 
 # =============================================================================
-# DEVELOPMENT
+# DEVELOPMENT (k3s-dev)
 # =============================================================================
 
-secrets-init:
-	@mkdir -p $(ROOT)/.secrets
-	@if [ ! -f $(ROOT)/.secrets/db_password.txt ]; then \
-		cp $(ROOT)/.secrets/db_password.txt.example $(ROOT)/.secrets/db_password.txt; \
-		echo "[secrets-init] Created .secrets/db_password.txt"; \
-	else \
-		echo "[secrets-init] .secrets/db_password.txt already exists"; \
-	fi
-	@if [ ! -f $(ROOT)/.secrets/bifrost_db_password.txt ]; then \
-		cp $(ROOT)/.secrets/bifrost_db_password.txt.example $(ROOT)/.secrets/bifrost_db_password.txt; \
-		echo "[secrets-init] Created .secrets/bifrost_db_password.txt"; \
-	else \
-		echo "[secrets-init] .secrets/bifrost_db_password.txt already exists"; \
-	fi
-
-dev: secrets-init
-	@echo "[dev] Starting GratiaMesh from $(ROOT)..."
-	$(COMPOSE) up -d --build
-	@echo "[dev] Waiting for seaweedfs (master + S3)..."
-	@i=0; while [ $$i -lt 40 ]; do \
-		wget -qO- http://127.0.0.1:9333/cluster/status 2>/dev/null | grep -q IsLeader && nc -z 127.0.0.1 8333 2>/dev/null && break; \
-		sleep 3; i=$$((i+1)); \
-	done; \
-	if ! wget -qO- http://127.0.0.1:9333/cluster/status 2>/dev/null | grep -q IsLeader; then \
-		echo "[dev] FAIL: seaweedfs not ready (master :9333 / S3 :8333)"; \
-		$(COMPOSE) logs seaweedfs --tail 40; exit 1; \
-	fi
-	@echo "[dev] Waiting for bifrost..."
-	@i=0; while [ $$i -lt 40 ]; do \
-		curl -sf http://localhost:8082/v1/models >/dev/null 2>&1 && break; \
-		sleep 3; i=$$((i+1)); \
-	done; \
-	if ! curl -sf http://localhost:8082/v1/models >/dev/null 2>&1; then \
-		echo "[dev] FAIL: bifrost not healthy on :8082"; \
-		$(COMPOSE) logs bifrost --tail 40; exit 1; \
-	fi
-	@echo "[dev] Waiting for gratiamesh (air first build + migrations)..."
-	@i=0; while [ $$i -lt 60 ]; do \
-		curl -sf http://localhost:8080/health >/dev/null 2>&1 && break; \
-		sleep 3; i=$$((i+1)); \
-	done; \
-	if ! curl -sf http://localhost:8080/health >/dev/null 2>&1; then \
-		echo "[dev] FAIL: gratiamesh not healthy after 180s"; \
-		$(COMPOSE) logs gratiamesh --tail 40; exit 1; \
-	fi
-	@$(COMPOSE) up -d gratia-frontend
-	@echo "[dev] Stack running:"
-	@echo "  API (embed) : http://localhost:8080"
-	@echo "  UI (HMR)    : http://localhost:4321"
-	@echo "  Bifrost     : http://localhost:8082"
-	@echo "  Postgres    : localhost:5432"
-	@echo "  Tika        : http://localhost:9998"
-	@echo "  SeaweedFS   : http://localhost:8333 (S3 API, platform storage)"
+dev:
+	$(MAKE_CMD) -C $(K3S_DEV) dev
 
 dev-down:
-	@echo "[dev-down] Stopping stack..."
-	$(COMPOSE) down
+	$(MAKE_CMD) -C $(K3S_DEV) dev-down
 
 seed:
 	@echo "[seed] Importing $(SEED_FILE) → $(GRATIA_URL)"
 	@bash $(ROOT)/scripts/seed-import.sh "$(SEED_FILE)" "$(GRATIA_URL)"
 
 dev-clean:
-	@echo "[dev-clean] WARNING: Deletes ALL local data (Postgres, SeaweedFS S3)."
-	@echo "[dev-clean] LLM keys in DB, knowledge files, agents, users (except migrations on next dev)."
+	@echo "[dev-clean] WARNING: Deletes k3s namespace gratiamesh and PVCs."
 	@read -p "Type 'yes' to confirm: " confirm && [ "$${confirm}" = "yes" ] || exit 1
-	$(MAKE_CMD) dev-down
-	@echo "[dev-clean] Removing volume data (docker-created files may need root)..."
-	@docker run --rm -v "$(ROOT)/.docker-volumes:/data" alpine \
-		sh -c 'rm -rf /data/pgdata /data/seaweedfs' \
-		|| rm -rf "$(ROOT)/.docker-volumes/pgdata" "$(ROOT)/.docker-volumes/seaweedfs"
-	@echo "[dev-clean] Volumes removed. Run 'make dev' then 'make seed'."
+	$(MAKE_CMD) -C $(K3S_DEV) dev-clean
 
 dev-reset:
 	@$(MAKE_CMD) dev-clean
 	@$(MAKE_CMD) dev
 	@$(MAKE_CMD) seed
-
-dev-observability:
-	@echo "[dev-observability] Starting with Jaeger..."
-	docker compose -f $(COMPOSE_FILE) --profile observability up -d --build
-	@echo "[dev-observability] Jaeger UI: http://localhost:16686"
-
-ps:
-	@$(COMPOSE) ps
-
-compose-config:
-	@echo "[compose-config] Validating $(COMPOSE_FILE)..."
-	$(COMPOSE) config -q
-	@echo "[compose-config] Valid OK"
 
 # =============================================================================
 # TESTING (requires PostgreSQL running on localhost:5432)
@@ -260,8 +180,8 @@ test-race:
 # =============================================================================
 
 psql:
-	@echo "[psql] Connecting to gratia database..."
-	PGPASSWORD=gratia psql -h localhost -U gratia -d gratia
+	@echo "[psql] Connecting (requires: cd deploy/k3s-dev && make port-forward-postgres)..."
+	PGPASSWORD=gratiamesh psql -h localhost -U gratiamesh -d gratiamesh
 
 sqlc-generate:
 	@echo "[sqlc-generate] Regenerating sqlc code..."
@@ -269,11 +189,8 @@ sqlc-generate:
 	@echo "[sqlc-generate] Done. Verify $(BACK)/internal/db/"
 
 postgres-clean:
-	@echo "[postgres-clean] WARNING: This will DELETE all PostgreSQL data!"
-	@read -p "Type 'yes' to confirm: " confirm \u0026\u0026 [ "$${confirm}" = "yes" ] || exit 1
-	$(MAKE_CMD) dev-down
-	rm -rf "$(ROOT)/.docker-volumes/pgdata"
-	@echo "[postgres-clean] Data wiped. Run 'make dev' to recreate."
+	@echo "[postgres-clean] Use: make dev-clean (k3s PVC wipe)"
+	@exit 1
 
 # =============================================================================
 # BUILD \u0026 QUALITY
@@ -295,17 +212,15 @@ frontend-sync:
 
 frontend-embed: frontend-build frontend-sync
 	@touch $(BACK)/internal/static/embed.go
-	@echo "[frontend-embed] Triggering gratiamesh rebuild (go:embed picks up web/dist)..."
-	@docker compose -f $(ROOT)/docker-compose.yml exec -T gratiamesh touch internal/static/embed.go 2>/dev/null || true
-	@sleep 10
+	@echo "[frontend-embed] Triggering air rebuild in k3s api pod (if running)..."
+	@KUBECONFIG=$(KUBECONFIG) kubectl exec -n gratiamesh deploy/gratiamesh-dev-api -- touch /app/internal/static/embed.go 2>/dev/null || true
+	@sleep 8
 
-test-e2e: frontend-embed
-	@echo "[test-e2e] Waiting for gratiamesh after embed rebuild..."
-	@sleep 3
-	cd $(FRONT) \u0026\u0026 npx playwright test $(E2E_ARGS)
+test-e2e:
+	$(MAKE_CMD) -C $(K3S_DEV) test-e2e E2E_ARGS="$(E2E_ARGS)"
 
 test-e2e-targeted:
-	$(MAKE_CMD) test-e2e E2E_ARGS="$(E2E_ARGS)"
+	$(MAKE_CMD) -C $(K3S_DEV) test-e2e-targeted E2E_ARGS="$(E2E_ARGS)"
 
 test-all: lint test frontend-embed test-e2e
 	@echo "[test-all] Backend + frontend E2E OK"
@@ -326,21 +241,18 @@ docker-build:
 	@echo "[docker-build] Image gratiamesh:latest ready"
 	@docker images gratiamesh:latest --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
 
-# Production image smoke on :8081 (gratia-db must be reachable on compose network).
+# Production image smoke on :8081 (requires Postgres reachable; use port-forward-postgres).
 DOCKER_PROD_NAME ?= gratiamesh-prod-test
 DOCKER_PROD_PORT ?= 8081
-DOCKER_NETWORK   ?= $(shell docker compose -f $(ROOT)/docker-compose.yml ps -q gratia-db 2>/dev/null | xargs -r docker inspect -f '{{range $$k, $$v := .NetworkSettings.Networks}}{{$$k}}{{end}}' 2>/dev/null | head -1)
+DATABASE_URL_PROD ?= postgres://gratiamesh:gratiamesh@host.docker.internal:5432/gratiamesh?sslmode=disable&search_path=gratia,public
 
 docker-run-prod: docker-build
 	@echo "[docker-run-prod] Starting $(DOCKER_PROD_NAME) on port $(DOCKER_PROD_PORT)..."
 	@docker rm -f $(DOCKER_PROD_NAME) 2>/dev/null || true
-	@if [ -z "$(DOCKER_NETWORK)" ]; then \
-		echo "[docker-run-prod] FAIL: start DB first (make dev)"; exit 1; \
-	fi
 	@docker run -d --name $(DOCKER_PROD_NAME) \
-		--network $(DOCKER_NETWORK) \
+		--add-host=host.docker.internal:host-gateway \
 		-p $(DOCKER_PROD_PORT):8080 \
-		-e DATABASE_URL="postgres://gratia:gratia@gratia-db:5432/gratia?sslmode=disable&search_path=gratia,public" \
+		-e DATABASE_URL="$(DATABASE_URL_PROD)" \
 		-e JWT_SECRET="gratia-jwt-secret-change-me-in-production" \
 		gratiamesh:latest
 	@echo "[docker-run-prod] Waiting for /health on :$(DOCKER_PROD_PORT)..."
@@ -354,11 +266,11 @@ docker-run-prod-down:
 	@docker rm -f $(DOCKER_PROD_NAME) 2>/dev/null || true
 
 docker-smoke:
-	@echo "[docker-smoke] HTTP checks against running stack..."
-	@curl -sf http://localhost:8080/health | grep -q . || (echo "FAIL: /health" \u0026\u0026 exit 1)
-	@curl -sf http://localhost:8080/api/v1/ready | grep -q . || (echo "FAIL: /ready" \u0026\u0026 exit 1)
-	@curl -sfL -o /dev/null -w "%{http_code}" http://localhost:8080/login/ | grep -qE '200|301' || (echo "FAIL: /login" && exit 1)
-	@curl -sf http://localhost:8080/ | grep -q GratiaMesh || (echo "FAIL: / dashboard HTML" \u0026\u0026 exit 1)
+	@echo "[docker-smoke] HTTP checks against $(GRATIA_URL)..."
+	@curl -fsSk "$(GRATIA_URL)/health" | grep -q . || (echo "FAIL: /health" && exit 1)
+	@curl -fsSk "$(GRATIA_URL)/api/v1/ready" | grep -q . || (echo "FAIL: /ready" && exit 1)
+	@curl -fsSkL -o /dev/null -w "%{http_code}" "$(GRATIA_URL)/login/" | grep -qE '200|301' || (echo "FAIL: /login" && exit 1)
+	@curl -fsSk "$(GRATIA_URL)/" | grep -q GratiaMesh || (echo "FAIL: / dashboard HTML" && exit 1)
 	@echo "[docker-smoke] OK"
 
 lint: vet

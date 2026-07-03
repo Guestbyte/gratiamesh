@@ -89,11 +89,15 @@ spec:
             - name: S3_ENDPOINT
               value: "http://{{ include "gratiamesh.fullname" . }}-seaweedfs:{{ .Values.seaweedfs.service.s3Port | default 8333 }}"
             - name: S3_ACCESS_KEY
-              value: "gratiamesh-dev"
+              value: {{ .Values.apiConfig.storage.accessKey | default "gratia" | quote }}
             - name: S3_SECRET_KEY
-              value: "gratiamesh-dev"
+              value: {{ .Values.apiConfig.storage.secretKey | default "gratia_dev_secret" | quote }}
             - name: S3_BUCKET
-              value: "gratiamesh-data"
+              value: {{ .Values.apiConfig.storage.bucket | default "gratia" | quote }}
+            - name: S3_REGION
+              value: {{ .Values.apiConfig.storage.region | default "us-east-1" | quote }}
+            - name: S3_FORCE_PATH_STYLE
+              value: {{ .Values.apiConfig.storage.forcePathStyle | default true | quote }}
             {{- if and .Values.worker.dev .Values.worker.dev.enabled .Values.devRuntime.goModCachePath }}
             - name: GOMODCACHE
               value: /go/pkg/mod

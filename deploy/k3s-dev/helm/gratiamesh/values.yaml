@@ -112,6 +112,17 @@ apiConfig:
   # Health check
   healthzPath: "/health"
 
+  # Object storage (SeaweedFS S3) + Tika — required for knowledge upload/reindex
+  storage:
+    accessKey: "gratia"
+    secretKey: "gratia_dev_secret"
+    bucket: "gratia"
+    region: "us-east-1"
+    forcePathStyle: true
+
+  tika:
+    baseUrl: ""  # default: http://{release}-tika:9998 (set in template)
+
   # gRPC client al worker
   worker:
     address: "gratiamesh-worker:8081"
@@ -216,6 +227,9 @@ seaweedfs:
   service:
     s3Port: 8333
     httpPort: 8333
+  s3:
+    accessKey: "gratia"
+    secretKey: "gratia_dev_secret"
   persistence:
     enabled: true
     size: 20Gi

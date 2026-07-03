@@ -11,7 +11,7 @@ GratiaMesh **vive en la raíz** del repositorio (antes `v2/`).
 | `fixtures/seed/` | Fixture demo (`dev-baseline.json` → `make seed`) |
 | `presets/education/` | Packs precreados |
 | `legacy/python-v1/` | Stack Python/FastAPI archivado (tag `legacy/python-v1-final`) |
-| `docker-compose.yml` | **Deprecado** — sustituido por `deploy/k3s-dev/` |
+| `docker-compose.yml` | Eliminado — dev local vía `deploy/k3s-dev/` |
 | `Makefile` | Build, tests, E2E, frontend-embed |
 
 **Quickstart dev:**

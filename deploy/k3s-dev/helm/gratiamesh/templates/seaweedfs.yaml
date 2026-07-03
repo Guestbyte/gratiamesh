@@ -41,7 +41,11 @@ spec:
       containers:
         - name: seaweedfs
           image: "{{ .Values.seaweedfs.image.repository }}:{{ .Values.seaweedfs.image.tag }}"
-          args: ["server", "-dir=/data", "-s3"]
+          args:
+            - server
+            - -dir=/data
+            - -s3
+            - -s3.config=/etc/seaweedfs/s3.json
           ports:
             - name: s3
               containerPort: {{ .Values.seaweedfs.service.s3Port | default 8333 }}
@@ -50,6 +54,13 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
+            - name: s3-config
+              mountPath: /etc/seaweedfs
+              readOnly: true
+      volumes:
+        - name: s3-config
+          configMap:
+            name: {{ include "gratiamesh.fullname" . }}-seaweedfs-s3
   volumeClaimTemplates:
     - metadata:
         name: data
