@@ -26,8 +26,9 @@
 | Modo | Comando | Imágenes | Volúmenes | RAM por pod | Uso |
 |---|---|---|---|---|---|
 | **dev** | `make dev` | `golang:1.25-alpine` + air | bind-mount del código, hot-reload | 1Gi api + 2Gi worker | Editar código y ver cambios al instante |
-| **prod-api** | `make prod-api` | `gratiamesh:latest` (distroless) | image-only | 256Mi api + 2Gi worker | Probar build de producción |
-| **prod-worker** | `make prod-worker` | `gratiamesh:full` (debian-slim) | image-only | 256Mi api + 2Gi worker | Probar build de producción |
+| **prod** | `make prod` | `gratiamesh:latest` (distroless) | image-only, ns `gratiamesh-prod` | 512Mi api ×2 + 2Gi worker ×2 | Production local paralelo a dev |
+| **prod-api** | `make prod-api` | alias de `make prod` | image-only | 2× api + 2× worker | Idem prod local |
+| **prod-worker** | `make prod-worker` | alias de `make prod` | image-only | 2× api + 2× worker | Idem prod local |
 | **lite** | `make lite` | `gratiamesh:full` (debian-slim) | image-only | 1Gi lite | Probar single-binary con DuckDB |
 
 ## Quick start
@@ -61,6 +62,22 @@ make logs-worker
 # 9. Cuando termines
 make dev-down
 ```
+
+### Production local (paralelo a dev)
+
+Mismo cluster k3s, namespace y release separados (`gratiamesh-prod`). No interfiere con `make dev`.
+
+```bash
+cd deploy/k3s-dev
+make mkcert-generate    # TLS en gratiamesh + gratiamesh-prod
+make hosts-add          # incluye prod.gratiamesh.local
+make prod               # build imagen + helm install (2× api, 2× worker)
+make prod-status
+make prod-down          # desinstalar solo prod
+```
+
+- **API + UI**: `https://prod.gratiamesh.local`
+- **OpenAI-compatible**: `https://prod.gratiamesh.local/v1`
 
 ## Endpoints locales (después de `make dev` + `make mkcert-generate`)
 

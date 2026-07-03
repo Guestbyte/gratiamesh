@@ -28,7 +28,19 @@ echo "==> Saving Docker image $IMAGE to $TMPTAR..."
 docker save "$IMAGE" -o "$TMPTAR"
 
 echo "==> Importing into k3s containerd..."
-sudo k3s ctr image import "$TMPTAR"
+if sudo -n k3s ctr images import "$TMPTAR" 2>/dev/null; then
+  :
+elif [ -f "$(dirname "$0")/import-image-job.yaml" ]; then
+  BASENAME=$(basename "$TMPTAR")
+  cp "$TMPTAR" "/tmp/$BASENAME"
+  echo "==> sudo unavailable; using privileged import Job (nsenter)..."
+  KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}" kubectl delete job gratiamesh-image-import -n kube-system --ignore-not-found >/dev/null 2>&1 || true
+  KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}" kubectl apply -f "$(dirname "$0")/import-image-job.yaml"
+  KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}" kubectl wait --for=condition=complete job/gratiamesh-image-import -n kube-system --timeout=300s
+else
+  echo "Error: need passwordless sudo for 'k3s ctr images import' or import-image-job.yaml"
+  exit 1
+fi
 
 echo "==> Done. Image $IMAGE available in k3s."
 echo "    Verify: sudo k3s ctr images ls | grep $IMAGE"

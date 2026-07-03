@@ -1,7 +1,7 @@
 # ============================================================================
 # values.yaml — Defaults del chart de gratia.
 # ============================================================================
-# Este archivo contiene los defaults. Los modos (dev, prod-api, prod-worker,
+# Este archivo contiene los defaults. Los modos (dev, prod, prod-api, prod-worker,
 # lite) se aplican con -f values-<mode>.yaml en el Makefile.
 
 # ----------------------------------------------------------------------------
@@ -94,12 +94,12 @@ apiConfig:
   # gRPC port del worker (expuesto en el service del worker)
   workerGrpcPort: 8081
 
-  # DATABASE_URL (sustituye ${DB_USER}, ${DB_PASSWORD}, etc. desde secret)
-  databaseUrl: "postgres://gratiamesh:gratiamesh@gratiamesh-postgres:5432/gratiamesh?sslmode=disable"
+  # DATABASE_URL, BIFROST_BASE_URL, GRPC_WORKER_ADDRESS: derivados del release
+  # en templates/api-configmap.yaml (override opcional aquí).
 
-  # Bifrost (LLM gateway)
+  # Bifrost (LLM gateway) — override opcional
   bifrost:
-    baseUrl: "http://gratiamesh-bifrost:8080"
+    baseUrl: ""
 
   # JWT
   jwt:
@@ -123,9 +123,9 @@ apiConfig:
   tika:
     baseUrl: ""  # default: http://{release}-tika:9998 (set in template)
 
-  # gRPC client al worker
+  # gRPC client al worker — override opcional
   worker:
-    address: "gratiamesh-worker:8081"
+    address: ""
     timeoutSeconds: 30
 
 # ----------------------------------------------------------------------------

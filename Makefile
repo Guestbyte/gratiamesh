@@ -73,6 +73,7 @@ help: check-go
 	@echo "  make dev-clean         WIPE k3s PVCs (DESTRUCTIVE)"
 	@echo "  make dev-reset         dev-clean + dev + seed (DESTRUCTIVE)"
 	@echo "  cd deploy/k3s-dev && make help   More k3s targets (logs, port-forward, …)"
+	@echo "  cd deploy/k3s-dev && make prod   Production local (ns gratiamesh-prod, 2× api/worker)"
 	@echo ""
 	@echo "Frontend & E2E:"
 	@echo "  make frontend-embed    Build Astro + sync to go:embed (+ air rebuild in k3s)"

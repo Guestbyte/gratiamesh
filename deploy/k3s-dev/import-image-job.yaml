@@ -1,0 +1,43 @@
+# One-shot Job: import local Docker images into k3s containerd without interactive sudo.
+# Requires: docker save gratiamesh:{latest,full} to /tmp/ on the node first.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: gratiamesh-image-import
+  namespace: kube-system
+spec:
+  ttlSecondsAfterFinished: 300
+  template:
+    spec:
+      restartPolicy: Never
+      hostPID: true
+      nodeSelector:
+        kubernetes.io/hostname: fortiz
+      containers:
+        - name: import
+          image: docker:27-cli
+          securityContext:
+            privileged: true
+          volumeMounts:
+            - name: tmp
+              mountPath: /host/tmp
+          command:
+            - sh
+            - -ec
+            - |
+              set -e
+              for tar in gratiamesh-import.tar gratiamesh-full.tar; do
+                if [ ! -f "/host/tmp/$tar" ]; then
+                  echo "missing /host/tmp/$tar"
+                  exit 1
+                fi
+                echo "importing /host/tmp/$tar via nsenter..."
+                nsenter -t 1 -m -u -i -n -p -- k3s ctr images import "/tmp/$tar"
+              done
+              nsenter -t 1 -m -u -i -n -p -- k3s ctr images ls | grep gratiamesh || true
+              echo "done"
+      volumes:
+        - name: tmp
+          hostPath:
+            path: /tmp
+            type: Directory

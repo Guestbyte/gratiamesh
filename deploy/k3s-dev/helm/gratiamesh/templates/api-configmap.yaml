@@ -13,16 +13,16 @@ data:
   HEALTHZ_PATH: {{ .Values.apiConfig.healthzPath | default "/healthz" | quote }}
 
   # Bifrost (LLM gateway)
-  BIFROST_BASE_URL: {{ .Values.apiConfig.bifrost.baseUrl | quote }}
+  BIFROST_BASE_URL: {{ (.Values.apiConfig.bifrost.baseUrl | default (printf "http://%s-bifrost:%v" (include "gratiamesh.fullname" .) (.Values.bifrost.service.port | default 8080))) | quote }}
 
   # Database
-  DATABASE_URL: {{ .Values.apiConfig.databaseUrl | quote }}
+  DATABASE_URL: {{ (.Values.apiConfig.databaseUrl | default (printf "postgres://%s:%s@%s-postgres:5432/%s?sslmode=disable" (.Values.postgres.auth.username | default "gratiamesh") (.Values.postgres.auth.password | default "gratiamesh") (include "gratiamesh.fullname" .) (.Values.postgres.auth.database | default "gratiamesh"))) | quote }}
 
   # JWT
   JWT_TTL_HOURS: {{ .Values.apiConfig.jwt.ttlHours | default 24 | quote }}
 
   # Worker (gRPC client)
-  GRPC_WORKER_ADDRESS: {{ .Values.apiConfig.worker.address | default "gratiamesh-worker:8081" | quote }}
+  GRPC_WORKER_ADDRESS: {{ (.Values.apiConfig.worker.address | default (printf "%s-worker:%v" (include "gratiamesh.fullname" .) (.Values.workerConfig.grpcPort | default 8081))) | quote }}
   GRPC_WORKER_TIMEOUT_SECONDS: {{ .Values.apiConfig.worker.timeoutSeconds | default 30 | quote }}
   WORKER_GRPC_PORT: {{ .Values.apiConfig.workerGrpcPort | default 8081 | quote }}
 
