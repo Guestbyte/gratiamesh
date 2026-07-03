@@ -43,7 +43,7 @@ spec:
               protocol: TCP
           env:
             - name: GRATIA_ROLE
-              value: {{ .Values.api.role | default "api" | quote }}
+              value: {{ required "values.api.role is required (R13: api|worker)" .Values.api.role | quote }}
             {{- if and .Values.api.dev .Values.api.dev.enabled .Values.devRuntime.goModCachePath }}
             - name: GOMODCACHE
               value: /go/pkg/mod

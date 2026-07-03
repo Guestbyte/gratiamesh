@@ -42,12 +42,12 @@ Tras `make prod`: **https://prod.gratiamesh.local** · login `root` / `root`.
 
 ### Roles de pod (`GRATIA_ROLE`)
 
-El chart Helm ya pasa `GRATIA_ROLE=api` a los pods `api` y `GRATIA_ROLE=worker` a los pods `worker` (ver `deploy/k3s-dev/helm/gratiamesh/templates/`).
+El chart Helm pasa `GRATIA_ROLE=api` a los pods `api` y `GRATIA_ROLE=worker` a los pods `worker` (ver `deploy/k3s-dev/helm/gratiamesh/templates/`). Desde R13, **`GRATIA_ROLE` es obligatorio**: el binario falla con `[boot] FATAL: roles: GRATIA_ROLE is required` si la env no está seteada o tiene un valor distinto a `api|worker`. El chart también rompe en render si `values.api.role` o `values.worker.role` están vacíos.
 
 | `GRATIA_ROLE` | HTTP público | Job runner | Uso |
 |---------------|--------------|------------|-----|
 | `api` | sí | no | API + UI + chat, no compite por jobs |
-| `worker` | no (solo health) | sí | Procesa `background_jobs` y reconciles |
+| `worker` | no (solo gRPC health) | sí | Procesa `background_jobs` y reconciles |
 | `all` (default si vacío) | sí | sí | Monolito (compatibilidad transitoria; warning en log) |
 
 Los **schedules** (Bifrost reconcile, knowledge S3/Drive/Git/Web/M365 sync) corren en todos los pods, pero solo encolan jobs: los ejecuta el worker.
@@ -58,7 +58,7 @@ Valores desconocidos hacen `log.Fatalf` al arrancar.
 
 ## Imágenes Docker
 
-API y worker usan **la misma imagen** (`gratiamesh:latest`). El rol (api/worker) es solo configuración Helm; el binario es idéntico hasta el split `GRATIA_ROLE` (pendiente).
+API y worker usan **la misma imagen** (`gratiamesh:latest`). El rol (api/worker) es solo configuración Helm; el binario es idéntico desde R1. El `GRATIA_ROLE` se pasa por env (no hay build distinto).
 
 | Tag | Contenido | Tamaño (`docker images`) | En cluster |
 |-----|-----------|--------------------------|------------|
