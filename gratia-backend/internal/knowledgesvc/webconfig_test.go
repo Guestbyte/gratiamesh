@@ -26,9 +26,17 @@ func TestParseWebCrawlConfig_RequiresSeed(t *testing.T) {
 }
 
 func TestValidateWebCreateInput(t *testing.T) {
-	out, err := ValidateWebCreateInput([]byte(`{"seed_urls":["http://127.0.0.1:8080/docs/"]}`))
+	// Public host to avoid the SSRF guard (127.0.0.1 is blocked by design).
+	out, err := ValidateWebCreateInput([]byte(`{"seed_urls":["https://example.com/docs/"]}`))
 	require.NoError(t, err)
-	require.Contains(t, string(out), "127.0.0.1")
+	require.Contains(t, string(out), "example.com")
+}
+
+func TestValidateWebCreateInput_RejectsPrivateIP(t *testing.T) {
+	// SSRF guard: 127.0.0.1 must be rejected with the blocked-IP error.
+	_, err := ValidateWebCreateInput([]byte(`{"seed_urls":["http://127.0.0.1:8080/docs/"]}`))
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "blocked IP")
 }
 
 func TestNormalizeWebCrawlConfig_UnionsSeedHostsIntoAllowedDomains(t *testing.T) {
