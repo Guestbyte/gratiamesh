@@ -1304,6 +1304,171 @@ CREATE TABLE gratia.glossary (
 5. User recibe respuesta en milisegundos + puede ver el SQL generado (audit)
 ```
 
+### 4.7. Diagrama de comunicación de un `Ask` (end-to-end)
+
+> **Arquitectura:** 1 monorepo Go, 2 imágenes (api distroless + worker debian-slim con DuckDB), comunicación gRPC streaming sobre HTTP/2, contratos Arrow RecordBatches / NDJSON genéricos. **3 pods distintos** + LLM provider + storage S3-compatible.
+
+```
+                                                              ┌──────────────────────┐
+                                                              │   LLM Provider       │
+                                                              │   (Bifrost)          │
+                                                              │   OpenAI / Anthropic  │
+                                                              │   / Gemini / local   │
+                                                              └──────────┬───────────┘
+                                                                         ▲ ② Generate SQL
+                                                                         │ ⑤ Format response
+                                                                         │ (rows → NL)
+   USER                                                                  │
+    │                                                                    │
+    │ ① POST /api/v1/data-agents/sales_qa/ask                           │
+    │   { "question": "¿cuál fue el mes con más ventas en la región Norte?" } │
+    ▼                                                                    │
+┌─────────────────────────────────────────────────────────────────────────────┐
+│  POD gratiamesh-api (distroless, CGO=0, 256Mi, NO DuckDB)                 │
+│  ╔════════════════════════════════════════════════════════════════════╗     │
+│  ║  HTTP Server (Eino + Bifrost + PG)                                ║     │
+│  ║  ┌────────────────────────────────────────────────────────────┐  ║     │
+│  ║  │  Step 1: Authn + RBAC + rate limit (token JWT)            │  ║     │
+│  ║  │   • Valida user_id, tenant_id                              │  ║     │
+│  ║  │   • Quota: tokens/mes del tenant                          │  ║     │
+│  ║  └────────────────────────────────────────────────────────────┘  ║     │
+│  ║                            │                                       ║     │
+│  ║                            ▼                                       ║     │
+│  ║  ┌────────────────────────────────────────────────────────────┐  ║     │
+│  ║  │  Step 2: Schema cache (LRU)                                │  ║     │
+│  ║  │   • Si cache miss → fetchSchemaFromWorker (gRPC)           │  ║     │
+│  ║  └────────────────────────────────────────────────────────────┘  ║     │
+│  ║                            │                                       ║     │
+│  ║                            ▼                                       ║ ③ gRPC stream
+│  ║  ┌────────────────────────────────────────────────────────────┐  ║  (HTTP/2)
+│  ║  │  Step 3: SQL Validator (whitelist)                        │  ║ ──────────────────┐
+│  ║  │   • DROP, DELETE, UPDATE → 400                              │  ║                   │
+│  ║  │   • LIMIT ≤ 10000, max_time ≤ 5000ms                       │  ║                   │
+│  ║  └────────────────────────────────────────────────────────────┘  ║                   │
+│  ║                            │                                       ║                   │
+│  ╚════════════════════════════════╬════════════════════════════════════╝     │
+└───────────────────────────────────┼─────────────────────────────────────────┘
+                                    │
+                                    │ ④ gRPC streaming
+                                    │  Body: { sql, data_agent_id, user_id }
+                                    │  Stream: Arrow RecordBatches o NDJSON
+                                    │
+                                    ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│  POD gratiamesh-worker (debian-slim, CGO=1, 2Gi, CON DuckDB)              │
+│  ╔════════════════════════════════════════════════════════════════════╗     │
+│  ║  gRPC server (HTTP/2)                                            ║     │
+│  ║  ┌────────────────────────────────────────────────────────────┐  ║     │
+│  ║  │  Step 1: Semaphore (Go channel, buffer=8)                 │  ║     │
+│  ║  │   • Throttle: max 8 queries concurrentes                   │  ║     │
+│  ║  │   • Queries sobrantes esperan en Go (no PG, no Redis)     │  ║     │
+│  ║  └────────────────────────────────────────────────────────────┘  ║     │
+│  ║                            │                                       ║     │
+│  ║                            ▼                                       ║     │
+│  ║  ┌────────────────────────────────────────────────────────────┐  ║     │
+│  ║  │  Step 2: resolveParquet(data_agent_id)                    │  ║     │
+│  ║  │   if size < 1.5GB:                                        │  ║     │
+│  ║  │     LRU cache.get(agent) → return /tmp/data.parquet       │  ║     │
+│  ║  │     LRU miss → download a emptyDir Memory (RAM)            │  ║     │
+│  ║  │   else (>1.5GB):                                          │  ║     │
+│  ║  │     return s3://bucket/path.parquet (HTTP range requests) │  ║     │
+│  ║  └────────────────────────────────────────────────────────────┘  ║     │
+│  ║                            │                                       ║     │
+│  ║                            ▼                                       ║     │
+│  ║  ┌────────────────────────────────────────────────────────────┐  ║     │
+│  ║  │  Step 3: DuckDB (CGO, in-process)                         │  ║     │
+│  ║  │   SET enable_external_access=false                         │  ║     │
+│  ║  │   SET lock_configuration=true                              │  ║     │
+│  ║  │   SET memory_limit=80%pod                                  │  ║     │
+│  ║  │   SET max_expression_depth=1000                            │  ║     │
+│  ║  │   SET threads=K8S_POD_CPU/1000                             │  ║     │
+│  ║  │   SetMaxOpenConns(8) (Go)                                  │  ║     │
+│  ║  │                                                            │  ║     │
+│  ║  │   CREATE VIEW data AS SELECT * FROM read_parquet(...)      │  ║     │
+│  ║  │   <user SQL>                                               │  ║     │
+│  ║  │   → Arrow RecordBatches (o NDJSON)                        │  ║     │
+│  ║  └────────────────────────────────────────────────────────────┘  ║     │
+│  ║                            │                                       ║     │
+│  ║                            ▼                                       ║     │
+│  ║  ┌────────────────────────────────────────────────────────────┐  ║     │
+│  ║  │  Step 4: Stream Arrow/NDJSON al API via gRPC               │  ║     │
+│  ║  │   (la API solo es puente, NO interpreta los datos)        │  ║     │
+│  ║  └────────────────────────────────────────────────────────────┘  ║     │
+│  ║                            │                                       ║     │
+│  ║                            ▼                                       ║     │
+│  ║  ┌────────────────────────────────────────────────────────────┐  ║     │
+│  ║  │  Step 5: Audit en gratia.data_agent_invocations           │  ║     │
+│  ║  │   { user_id, data_agent_id, sql, duration_ms,              │  ║     │
+│  ║  │     row_count, cold_start, error }                        │  ║     │
+│  ║  └────────────────────────────────────────────────────────────┘  ║     │
+│  ║                                                                    ║     │
+│  ╚════════════════════════════════════════════════════════════════════╝     │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                    │
+                                    │ ⑥ Response stream
+                                    │  { rows: [...], duration_ms, row_count }
+                                    │
+                                    ▼
+   (back in POD api, step 4-5)
+   ┌────────────────────────────────────────────────────────────┐
+   │  Bifrost format (Bifrost)                                   │
+   │   LLM recibe rows + question → respuesta en lenguaje natural│
+   └────────────────────────────────────────────────────────────┘
+                                    │
+                                    ▼
+                              ┌────────────┐
+                              │   USER     │
+                              │            │
+                              │ ⑦ Response │
+                              │ "El mes   │
+                              │  con más  │
+                              │  ventas   │
+                              │  en la    │
+                              │  región   │
+                              │  Norte    │
+                              │  fue      │
+                              │  enero    │
+                              │  2026     │
+                              │  con     │
+                              │  $15,000" │
+                              └────────────┘
+```
+
+### Leyenda del diagrama
+
+| # | Paso | Quién hace qué | Latencia |
+|---|---|---|---|
+| ① | User → API | POST `/api/v1/data-agents/X/ask` con la pregunta. | <10ms (red) |
+| ② | API → LLM | Bifrost genera SQL basado en el schema del data agent. | 500-2000ms (LLM) |
+| ③ | API → Worker | gRPC streaming con `{sql, data_agent_id, user_id}`. | 1-5ms (red interna) |
+| ④ | Worker → Worker | Semaphore → resolveParquet → DuckDB → Arrow/NDJSON. | 5-200ms (DuckDB) |
+| ⑤ | API → LLM | Bifrost recibe rows + question → respuesta NL. | 500-2000ms (LLM) |
+| ⑥ | Worker → API | Stream gRPC con Arrow/NDJSON + row_count + duration. | 1-5ms (red interna) |
+| ⑦ | API → User | HTTP response con la respuesta NL. | <10ms (red) |
+| (audit) | Worker → PG | `data_agent_invocations` row con métricas. | 1-10ms (PG) |
+
+**Total: ~2-4s** (vs ~3-6s con RAG tradicional + multiple retrievals). El LLM domina la latencia. La gRPC es despreciable.
+
+### Componentes externos (no en el diagrama, pero críticos)
+
+- **PostgreSQL** (gratia.tenants, gratia.users, gratia.data_agents, gratia.data_agent_invocations): el API lee metadata y RBAC; el worker escribe audit.
+- **SeaweedFS** (S3-compatible): almacena los Parquets de los data products. El worker los lee con HTTP Range Requests.
+- **LLM Provider** (Bifrost-mediated): OpenAI, Anthropic, Gemini, local. El API es el único que habla con el LLM; el worker es agnóstico al provider.
+- **Cache distribuido** (futuro V2): el schema cache del API es local-in-memory. En V2 puede ser Redis para compartir entre pods.
+
+### Diferencias con un sistema monolítico in-process
+
+| | Monolito in-process (rechazado) | API + Worker separados (adoptado) |
+|---|---|---|
+| Distroless preservado en el API | ❌ roto (DuckDB CGO requiere libstdc++) | ✅ preservado |
+| CGO=0 preservado en el API | ❌ roto | ✅ preservado |
+| Latencia data agent | 0ms (in-process) | +1-5ms (gRPC interna) |
+| Aislamiento de fallos | crash de DuckDB mata el API | crash de DuckDB solo mata el worker |
+| Cold start API | +200-500ms (inicializa DuckDB) | 0ms (no carga DuckDB) |
+| Update de DuckDB | rebuild monolito | rebuild solo worker |
+| Memoria del pod API | +50-100MB (DuckDB embebido) | 256MB (sin DuckDB) |
+| AISLAMIENTO DE FALLOS | ❌ | ✅ **punto crítico del rediseño** |
+
 ---
 
 ## 5. Decisiones arquitectónicas (resumen)
