@@ -73,6 +73,14 @@ worker:
   resources:
     requests: { cpu: 500m, memory: 512Mi }
     limits:   { cpu: 2, memory: 2Gi }
+  autoscaling:
+    enabled: false  # K2: KEDA ScaledObject para worker
+    minReplicas: 1
+    maxReplicas: 5
+    pollingInterval: 15
+    cooldownPeriod: 60
+    targetQueryValue: "2"  # jobs pendientes por worker replica
+    query: "SELECT COUNT(*) FROM gratia.background_jobs WHERE status IN ('pending', 'queued', 'running')"
 
 # ----------------------------------------------------------------------------
 # Lite mode (single-binary con DuckDB)
