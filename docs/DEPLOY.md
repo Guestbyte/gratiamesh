@@ -171,9 +171,11 @@ kubectl exec -n gratiamesh-prod gratiamesh-prod-seaweedfs-0 -- du -sh /data
 
 ### Escalado
 
-1. Horizontal: `api.replicas` / `worker.replicas` en `values-prod.yaml` (HPA/KEDA pendiente).
-2. Vertical: subir `limits` de worker/bifrost antes de indexación masiva.
-3. Prod real: Postgres y S3 externos.
+1. **Horizontal estático**: `api.replicas` / `worker.replicas` en `values-prod.yaml`.
+2. **HPA CPU (api, K1)**: `api.autoscaling.enabled: true` activa un `HorizontalPodAutoscaler` con target CPU configurable (`targetCPUUtilizationPercentage`, por defecto 70%). Verificado en dev: 1 → 3 réplicas tras generar carga sintética con `dd if=/dev/urandom` dentro del pod. k3s trae `metrics-server` por defecto; no requiere instalación extra.
+3. **KEDA (worker, K2)**: pendiente; trigger por profundidad de la cola `background_jobs`.
+4. **Vertical**: subir `limits` de worker/bifrost antes de indexación masiva.
+5. **Prod real**: Postgres y S3 externos.
 
 ---
 
