@@ -1,0 +1,77 @@
+{{- if .Values.bifrost.enabled }}
+{{- $bifrostDbPassword := .Values.bifrost.dbPassword | default .Values.postgres.auth.password | default "gratiamesh" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-bifrost
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: bifrost
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: {{ .Values.bifrost.service.port | default 8080 }}
+      targetPort: http
+  selector:
+    app.kubernetes.io/name: {{ include "gratiamesh.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: bifrost
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-bifrost
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: bifrost
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "gratiamesh.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: bifrost
+  template:
+    metadata:
+      labels:
+        {{- include "gratiamesh.labels" . | nindent 8 }}
+        app.kubernetes.io/component: bifrost
+    spec:
+      containers:
+        - name: bifrost
+          image: "{{ .Values.bifrost.image.repository }}:{{ .Values.bifrost.image.tag }}"
+          ports:
+            - name: http
+              containerPort: {{ .Values.bifrost.service.port | default 8080 }}
+          env:
+            - name: BIFROST_ENCRYPTION_KEY
+              value: {{ .Values.bifrost.encryptionKey | default "changeme" | quote }}
+            - name: BIFROST_DB_PASSWORD
+              value: {{ $bifrostDbPassword | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.config.logLevel | default "info" | quote }}
+          volumeMounts:
+            - name: bifrost-config
+              mountPath: /app/data/config.json
+              subPath: config.json
+              readOnly: true
+          livenessProbe:
+            httpGet:
+              path: /v1/models
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /v1/models
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.bifrost.resources | nindent 12 }}
+      volumes:
+        - name: bifrost-config
+          configMap:
+            name: {{ include "gratiamesh.fullname" . }}-bifrost-config
+{{- end }}

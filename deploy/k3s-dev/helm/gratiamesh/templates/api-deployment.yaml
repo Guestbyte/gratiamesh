@@ -1,0 +1,114 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-api
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  {{- if not .Values.api.enabled }}
+  replicas: 0
+  {{- else }}
+  replicas: {{ .Values.api.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "gratiamesh.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: api
+  template:
+    metadata:
+      labels:
+        {{- include "gratiamesh.labels" . | nindent 8 }}
+        app.kubernetes.io/component: api
+    spec:
+      serviceAccountName: {{ include "gratiamesh.fullname" . }}-api
+      containers:
+        - name: api
+          {{- if and .Values.api.dev .Values.api.dev.enabled }}
+          # Modo dev: golang:1.25-alpine + air + bind-mount (sin imagen custom ni import a k3s).
+          image: {{ include "gratiamesh.devGolangImage" . | quote }}
+          imagePullPolicy: {{ .Values.devRuntime.imagePullPolicy | default "IfNotPresent" }}
+          workingDir: /app
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              {{- include "gratiamesh.devAirStartupScript" . | nindent 14 }}
+          {{- else }}
+          image: "{{ .Values.api.image.repository }}:{{ .Values.api.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.apiConfig.httpPort | default 8080 }}
+              protocol: TCP
+          env:
+            - name: GRATIA_ROLE
+              value: {{ .Values.api.role | default "api" | quote }}
+            - name: GRACIA_ROLE
+              value: {{ .Values.api.role | default "api" | quote }}
+            - name: ROLE
+              value: {{ .Values.api.role | default "api" | quote }}
+            {{- if and .Values.api.dev .Values.api.dev.enabled .Values.devRuntime.goModCachePath }}
+            - name: GOMODCACHE
+              value: /go/pkg/mod
+            - name: GOCACHE
+              value: /root/.cache/go-build
+            - name: GOFLAGS
+              value: "-mod=mod"
+            {{- end }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "gratiamesh.fullname" . }}-api-config
+            - secretRef:
+                name: {{ include "gratiamesh.fullname" . }}-api-secret
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+          {{- if and .Values.api.dev .Values.api.dev.enabled }}
+          volumeMounts:
+            - name: source-code
+              mountPath: /app
+            {{- if .Values.devRuntime.goModCachePath }}
+            - name: go-mod-cache
+              mountPath: /go/pkg/mod
+            {{- end }}
+            {{- if .Values.devRuntime.goBuildCachePath }}
+            - name: go-build-cache
+              mountPath: /root/.cache/go-build
+            {{- end }}
+          {{- end }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.apiConfig.healthzPath | default "/healthz" }}
+              port: {{ .Values.apiConfig.httpPort | default 8080 }}
+            initialDelaySeconds: {{ if and .Values.api.dev .Values.api.dev.enabled }}45{{ else }}5{{ end }}
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: {{ if and .Values.api.dev .Values.api.dev.enabled }}12{{ else }}3{{ end }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.apiConfig.healthzPath | default "/healthz" }}
+              port: {{ .Values.apiConfig.httpPort | default 8080 }}
+            initialDelaySeconds: {{ if and .Values.api.dev .Values.api.dev.enabled }}120{{ else }}30{{ end }}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+      {{- if and .Values.api.dev .Values.api.dev.enabled }}
+      volumes:
+        - name: source-code
+          hostPath:
+            path: {{ .Values.api.dev.sourcePath | default .Values.devRuntime.sourcePath | quote }}
+            type: Directory
+        {{- if .Values.devRuntime.goModCachePath }}
+        - name: go-mod-cache
+          hostPath:
+            path: {{ .Values.devRuntime.goModCachePath | quote }}
+            type: DirectoryOrCreate
+        {{- end }}
+        {{- if .Values.devRuntime.goBuildCachePath }}
+        - name: go-build-cache
+          hostPath:
+            path: {{ .Values.devRuntime.goBuildCachePath | quote }}
+            type: DirectoryOrCreate
+        {{- end }}
+      {{- end }}
+  {{- end }}

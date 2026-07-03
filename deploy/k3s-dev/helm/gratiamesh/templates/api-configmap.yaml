@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-api-config
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+data:
+  # Application
+  APP_ENV: {{ .Values.config.appEnv | default "production" | quote }}
+  LOG_LEVEL: {{ .Values.apiConfig.logLevel | default "info" | quote }}
+  HTTP_PORT: {{ .Values.apiConfig.httpPort | default 8080 | quote }}
+  HEALTHZ_PATH: {{ .Values.apiConfig.healthzPath | default "/healthz" | quote }}
+
+  # Bifrost (LLM gateway)
+  BIFROST_BASE_URL: {{ .Values.apiConfig.bifrost.baseUrl | quote }}
+
+  # Database
+  DATABASE_URL: {{ .Values.apiConfig.databaseUrl | quote }}
+
+  # JWT
+  JWT_TTL_HOURS: {{ .Values.apiConfig.jwt.ttlHours | default 24 | quote }}
+
+  # Worker (gRPC client)
+  GRPC_WORKER_ADDRESS: {{ .Values.apiConfig.worker.address | default "gratiamesh-worker:8081" | quote }}
+  GRPC_WORKER_TIMEOUT_SECONDS: {{ .Values.apiConfig.worker.timeoutSeconds | default 30 | quote }}
+  WORKER_GRPC_PORT: {{ .Values.apiConfig.workerGrpcPort | default 8081 | quote }}

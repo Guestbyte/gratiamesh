@@ -1,0 +1,171 @@
+# k3s-dev — Entorno de desarrollo GratiaMesh sobre Kubernetes
+
+> Entorno de desarrollo que reemplaza `docker-compose` por un cluster **k3s** local. Permite trabajar más cerca del deploy de producción (mismas primitivas K8s: Deployments, Services, Ingress, NetworkPolicy) sin la complejidad de un cluster multi-node.
+
+## Componentes del cluster (modo dev)
+
+- **k3s** single-node (usa containerd embebido).
+- **Helm** para instalar/upgrade del chart de gratia.
+- **MetalLB** deshabilitado por defecto (k3s single-node no necesita LoadBalancer).
+- **Traefik** (ingress controller por defecto de k3s) para acceso HTTP a `api`.
+
+## Componentes instalados por el chart
+
+- **PostgreSQL** (con pgvector para embeddings).
+- **Bifrost** (LLM gateway, si `bifrost.enabled=true`).
+- **SeaweedFS** (S3-compatible para Parquets).
+- **MinIO** (alternativa S3, opcional).
+- **Tika** (extracción de texto de knowledge).
+- **Redis** (opcional, para V2).
+- **gratiamesh-api** (Deployment con `GRATIA_ROLE=api`, distroless).
+- **gratiamesh-worker** (Deployment con `GRATIA_ROLE=worker`, debian-slim).
+- **gratiamesh-lite** (opcional, `GRATIA_ROLE=lite`, todo en uno).
+
+## Modos de instalación
+
+| Modo | Comando | Imágenes | Volúmenes | RAM por pod | Uso |
+|---|---|---|---|---|---|
+| **dev** | `make dev` | `golang:1.25-alpine` + air | bind-mount del código, hot-reload | 1Gi api + 2Gi worker | Editar código y ver cambios al instante |
+| **prod-api** | `make prod-api` | `gratiamesh:latest` (distroless) | image-only | 256Mi api + 2Gi worker | Probar build de producción |
+| **prod-worker** | `make prod-worker` | `gratiamesh:full` (debian-slim) | image-only | 256Mi api + 2Gi worker | Probar build de producción |
+| **lite** | `make lite` | `gratiamesh:full` (debian-slim) | image-only | 1Gi lite | Probar single-binary con DuckDB |
+
+## Quick start
+
+```bash
+# 1. Instalar k3s (single-node, sin LoadBalancer)
+cd deploy/k3s-dev
+make install
+
+# 2. Instalar mkcert (cert autofirmado para *.gratiamesh.local)
+make mkcert-install
+
+# 3. Añadir entradas a /etc/hosts
+make hosts-add
+
+# 4. Generar cert + crear Secret en k3s
+make mkcert-generate
+
+# 5. Instalar chart de gratia en modo dev (con air + hot-reload)
+make dev
+
+# 6. (Opcional) Seed demo: LLMs, knowledge y agentes
+make seed
+
+# 7. Ver logs del api
+make logs-api
+
+# 8. Ver logs del worker
+make logs-worker
+
+# 9. Cuando termines
+make dev-down
+```
+
+## Endpoints locales (después de `make dev` + `make mkcert-generate`)
+
+- **API + UI (HTTPS)**: `https://gratiamesh.local`
+- **OpenAI-compatible API**: `https://gratiamesh.local/v1` (Bearer `sl_*` API key)
+- **Login seed**: `root` / `root`
+
+Servicios internos al cluster (acceso vía `kubectl port-forward` si hace falta): PostgreSQL, SeaweedFS S3, Bifrost, Tika.
+
+## TLS (HTTPS local)
+
+El entorno dev usa **mkcert** para generar un cert autofirmado válido en `*.gratiamesh.local`. Sigue el mismo patrón que `Projects/SofIA/sofia` (SofIA Helm chart).
+
+**Workflow:**
+
+```bash
+# 1. Instalar mkcert (descarga binario a /usr/local/bin)
+make mkcert-install
+
+# 2. Generar cert autofirmado para gratiamesh.local, *.gratiamesh.local, localhost, 127.0.0.1
+#    Output: ~/certs/gratiamesh.pem + gratiamesh-key.pem
+make mkcert-generate
+
+# 3. Verificar /etc/hosts (debe tener 127.0.0.1 gratiamesh.local, etc.)
+make check-hosts
+
+# 4. Cuando instales el chart (make dev), Traefik usará el Secret gratiamesh-local-tls
+make dev
+```
+
+**El Secret `gratiamesh-local-tls` se crea en el namespace `gratiamesh`.** El Ingress del chart (`values-dev.yaml`) lo referencia automáticamente. **No necesitas hacer nada más.**
+
+**Si Traefik se queja de cert mismatch:** ejecuta `make mkcert-generate` de nuevo (sobrescribe el Secret).
+
+**Limpiar:** `make tls-clean` (borra el Secret de K8s, los archivos en `~/certs/` se conservan).
+- 20GB disco (k3s imágenes + bases de datos).
+
+## Estructura
+
+```
+deploy/k3s-dev/
+├── README.md                # este archivo
+├── Makefile                 # comandos dev/prod/lite
+├── install.sh               # instala k3s + configura kubectl
+├── uninstall.sh             # destruye el cluster
+├── k3s-config.yaml          # config de k3s (traefik, sin servicelb)
+└── helm/
+    └── gratiamesh/
+        ├── Chart.yaml
+        ├── values.yaml              # defaults
+        ├── values-dev.yaml          # modo dev (golang + air + bind mounts)
+        ├── values-prod-api.yaml     # API production-like
+        ├── values-prod-worker.yaml  # Worker production-like
+        ├── values-lite.yaml         # Single-binary con DuckDB
+        └── templates/
+            ├── _helpers.tpl
+            ├── api-deployment.yaml
+            ├── worker-deployment.yaml
+            ├── lite-deployment.yaml
+            ├── api-service.yaml
+            ├── worker-service.yaml
+            ├── api-ingress.yaml
+            ├── api-serviceaccount.yaml
+            ├── api-configmap.yaml
+            ├── api-secret.yaml
+            ├── bifrost-configmap.yaml
+            ├── bifrost.yaml
+            ├── postgres.yaml
+            ├── seaweedfs.yaml
+            ├── minio.yaml
+            ├── tika.yaml
+            └── redis.yaml
+```
+
+`make dev` inyecta rutas de bind-mount vía `--set` (repo `gratia-backend/`, cache Go del host). No hay paths de máquina en git.
+
+## Diferencias con `docker-compose`
+
+| Aspecto | docker-compose | k3s-dev |
+|---|---|---|
+| Runtime | Docker Compose | k3s (k8s) |
+| Prod-like | No (overlays, network names) | Sí (mismas primitivas K8s) |
+| Network policy | No | Sí (NetworkPolicy K8s) |
+| Resource limits | Opcionales | Estricto (CPU/memoria) |
+| HPA | No | Sí (con metrics-server) |
+| Ingress | Traefik container | Traefik ingress controller |
+| Rollout | recreate | rolling update |
+| Health checks | Opcionales | readiness + liveness probes |
+| Live reload | docker volumes | k8s volumes + air (Go) o vite watch (UI) |
+| HTTPS/TLS | Manual | cert-manager (opcional) |
+| Multi-cluster | No | Sí (puedes añadir más nodos a k3s) |
+
+## Troubleshooting
+
+- **`make install` falla con "k3s already running"**: ejecuta `make uninstall` primero.
+- **`make dev` falla con "namespace not found"**: ejecuta `make install` primero.
+- **No puedo hacer `kubectl`**: necesitas `export KUBECONFIG=~/.kube/config` o usar `k3s kubectl` directamente.
+- **El hot-reload de air no detecta cambios**: verifica el bind-mount (`kubectl exec` en el pod api, `ls /app`). `make dev` monta `$(REPO_ROOT)/gratia-backend`.
+- **El pod api se queda en `CrashLoopBackOff`**: probablemente las migraciones no se han ejecutado. `make logs-api` para ver el error.
+- **`make dev-down` deja dangling volumes**: ejecuta `make dev-clean` para limpiar volúmenes huérfanos.
+- **k3s consume demasiada RAM**: puedes desactivar servicios opcionales (bifrost, minio, tika) en `values-dev.yaml`.
+
+## Próximos pasos
+
+- Añadir `cert-manager` para TLS en dev (opcional).
+- Añadir `prometheus + grafana` para métricas (opcional).
+- Añadir `k6` o `locust` para load testing.
+- Migrar de `make dev` a `tilt` o `skaffold` (live reload más rico).
