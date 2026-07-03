@@ -57,6 +57,11 @@ api:
   resources:
     requests: { cpu: 100m, memory: 128Mi }
     limits:   { cpu: 500m, memory: 256Mi }
+  autoscaling:
+    enabled: false  # K1: HPA CPU para api
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
 
 worker:
   role: worker
