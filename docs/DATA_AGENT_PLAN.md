@@ -111,19 +111,40 @@ type DataAgent struct {
 }
 
 func (a *DataAgent) Boot(ctx context.Context) error {
-    // 1. Crear DuckDB in-memory
-    db, err := sql.Open("duckdb", ":memory:")
+    // 1. Descargar Parquet a un path local (emptyDir montado en /tmp del pod)
+    //    Esto evita el round-trip a S3 en cada query y permite que DuckDB
+    //    procese los datos a velocidad de vértigo desde archivo local.
+    if err := a.downloadToLocal(ctx); err != nil {
+        return err
+    }
+
+    // 2. Abrir DuckDB apuntando a un archivo WAL local (no :memory:).
+    //    Ventaja: si el proceso muere a mitad de un query, el WAL se
+    //    recupera. Con :memory: perderíamos el estado completo.
+    db, err := sql.Open("duckdb", "/tmp/data-agent.duckdb")
     if err != nil { return err }
-    
-    // 2. Cargar Parquet como tabla
-    _, err = db.ExecContext(ctx, fmt.Sprintf(
-        "CREATE TABLE data AS SELECT * FROM read_parquet('%s')", a.ParquetPath,
-    ))
+
+    // 3. Crear VIEW (no TABLE) sobre el Parquet local.
+    //    Ventaja: DuckDB no duplica los datos en RAM. Lee del archivo
+    //    y solo cachea en memoria lo que necesita (índices, agregaciones).
+    //    Antes con CREATE TABLE AS SELECT * FROM read_parquet(...) duplicábamos
+    //    el consumo: Parquet comprimido en /tmp + tabla descomprimida en RAM.
+    _, err = db.ExecContext(ctx,
+        fmt.Sprintf("CREATE VIEW data AS SELECT * FROM read_parquet('/tmp/data.parquet')"))
     if err != nil { return err }
-    
-    // 3. Extraer schema (LLM o heurística)
+
+    // 4. Extraer schema (LLM o heurística)
     a.Schema = a.ExtractSchema(ctx, db)
     a.DuckDB = db
+    return nil
+}
+
+func (a *DataAgent) downloadToLocal(ctx context.Context) error {
+    // Descargar Parquet de SeaweedFS/S3 al emptyDir /tmp del pod.
+    // El emptyDir vive en la RAM del nodo (medium: Memory), lo que hace
+    // que el acceso sea aún más rápido que disco.
+    // Implementación: GET al endpoint SeaweedFS, write a /tmp/data.parquet.
+    // ... (código específico de SeaweedFS client)
     return nil
 }
 
@@ -328,7 +349,11 @@ GET    /api/v1/data-agents/{id}/invocations
 ```go
 // internal/dataagent/engine.go
 func (a *DataAgent) Boot(ctx context.Context) error {
-    db, err := sql.Open("duckdb", ":memory:")
+    // 1. Descargar Parquet a /tmp/data.parquet (emptyDir montado en RAM).
+    if err := a.downloadToLocal(ctx); err != nil { return err }
+
+    // 2. Abrir DuckDB apuntando a archivo WAL local (no :memory:).
+    db, err := sql.Open("duckdb", "/tmp/data-agent.duckdb")
     if err != nil { return err }
 
     // ===== HARDENING del motor (defense in depth) =====
@@ -343,17 +368,30 @@ func (a *DataAgent) Boot(ctx context.Context) error {
     }
 
     // 3. Timeouts agresivos (en adición al del validator)
-    if _, err := db.ExecContext(ctx, "SET max_memory = '512MB';"); err != nil {
-        return fmt.Errorf("hardening 3: %w", err)
+    //
+    // 3a. memory_limit al 80% del límite del Pod de K8s.
+    //     Si el pod tiene 1Gi limit, DuckDB usará 800Mi como techo.
+    //     El 20% restante queda para Go runtime + metrics + OS del container.
+    //     Cálculo: K8s_POD_MEMORY_LIMIT_BYTES * 0.8 / (1024^2) = MB.
+    memoryLimitMB := calculateDuckDBMemoryLimit()
+    if _, err := db.ExecContext(ctx, fmt.Sprintf("SET memory_limit = '%dMB';", memoryLimitMB)); err != nil {
+        return fmt.Errorf("hardening 3a: %w", err)
     }
+    // 3b. Connection pool cap en Go: las queries sobrantes hacen cola en Go
+    //     en lugar de reventar el motor abriendo threads infinitos.
+    db.SetMaxOpenConns(8)         // máximo 8 conexiones simultáneas por proceso Go
+    db.SetMaxIdleConns(4)         // pool de idle para queries rápidas
+    db.SetConnMaxLifetime(time.Hour) // reciclar conexiones cada 1h (memory leak protection)
+    db.SetConnMaxIdleTime(10 * time.Minute)
     if _, err := db.ExecContext(ctx, "SET max_expression_depth = 1000;"); err != nil {
         return fmt.Errorf("hardening 4: %w", err)
     }
 
-    // 4. Cargar Parquet (después del hardening, no antes)
-    _, err = db.ExecContext(ctx, fmt.Sprintf(
-        "CREATE TABLE data AS SELECT * FROM read_parquet('%s')", a.ParquetPath,
-    ))
+    // 4. Crear VIEW (no TABLE) sobre el Parquet local.
+    //    Ventaja: DuckDB no duplica los datos en RAM. Lee del archivo
+    //    y solo cachea en memoria lo que necesita.
+    _, err = db.ExecContext(ctx,
+        fmt.Sprintf("CREATE VIEW data AS SELECT * FROM read_parquet('/tmp/data.parquet')"))
     if err != nil { return err }
 
     a.DuckDB = db
@@ -367,7 +405,8 @@ func (a *DataAgent) Boot(ctx context.Context) error {
 |---|---|---|
 | `enable_external_access = false` | `read_csv('file:///etc/passwd')`, `read_parquet('s3://...')` desde el LLM, `INSTALL` extensions, `LOAD` extensions, `COPY` a filesystem, `SELECT * FROM glob(...)` | El LLM no puede tocar nada fuera del proceso. La única fuente de datos es la tabla `data` que el admin creó. |
 | `lock_configuration = true` | Cualquier `SET` posterior (incluso del LLM) | Aunque el LLM alucine `SET enable_external_access = true`, no se aplica. |
-| `max_memory = '512MB'` | Query que consume >512MB de RAM | DoS protection. Configurable por data agent. |
+| `memory_limit = '80% del pod'` | Query que consume más de lo asignado al motor | DoS protection. Calculado al boot desde `K8S_POD_MEMORY_LIMIT_BYTES * 0.8`. Configurable por data agent. |
+| `SetMaxOpenConns(8)` en Go | N conexiones DuckDB simultáneas (cada goroutine abre 1) | Connection pool cap. Queries sobrantes hacen **cola en Go** (no en DuckDB). Default 8 = 1 conexión por core en pods típicos. Configurable. |
 | `max_expression_depth = 1000` | Expresiones recursivas infinitas | DoS protection. |
 
 **Test adversarial (qué intentamos romper):**
@@ -462,13 +501,246 @@ var (
 
 | # | Decisión | Resolución |
 |---|---|---|
-| 1 | Modelo de concurrencia V1 | Single-proceso Go, DuckDB in-memory, N lectores concurrentes OK. |
-| 2 | File locks en disco | NO persistir `.duckdb` en disco. Solo in-memory. |
+| 1 | Modelo de concurrencia V1 | Single-proceso Go, DuckDB **file-backed en emptyDir Memory** (no `:memory:`), N lectores concurrentes OK. |
+| 2 | Persistencia de DuckDB en disco | NO persistir en disco del nodo. Solo en `emptyDir` montado en `/tmp` (medium: Memory, vive en RAM del nodo). Sin file locks cross-node. |
 | 3 | Defense in depth | 4 capas: SQL validator Go + SET flags DuckDB + EXPLAIN pre-execute + audit. |
-| 4 | Flags de hardening obligatorios | `enable_external_access=false`, `lock_configuration=true`, `max_memory`, `max_expression_depth`. |
-| 5 | Path a escala horizontal (V1.5) | KEDA con réplicas in-memory independientes. Cache invalidation por señal del admin. |
-| 6 | ¿DuckLake para multi-process? | NO en V1. Es beta. Considerar en V2 con DuckDB 2.0. |
-| 7 | Métricas de concurrencia | `concurrent_queries`, `queue_wait_ms`, `boot_duration_ms`, `hardening_flags_set`. |
+| 4 | Flags de hardening obligatorios | `enable_external_access=false`, `lock_configuration=true`, `memory_limit=80% pod`, `max_expression_depth=1000`. |
+| 5 | Connection pool cap | `SetMaxOpenConns(8)` en Go. Queries sobrantes hacen cola en Go, no revientan el motor. |
+| 6 | Path a escala horizontal (V1.5) | KEDA con réplicas in-memory independientes. Cache invalidation por señal del admin. |
+| 7 | ¿DuckLake para multi-process? | NO en V1. Es beta. Considerar en V2 con DuckDB 2.0. |
+| 8 | Métricas de concurrencia | `concurrent_queries`, `queue_wait_ms`, `boot_duration_ms`, `hardening_flags_set`, `pool_wait_ms`. |
+| 9 | Readiness probe K8s | Endpoint `/healthz` que devuelve 200 SOLO si `DataAgent.status == 'running'`. K8s no enruta tráfico hasta que el data agent esté completamente booteado. |
+| 10 | Modelo de almacenamiento | Parquet source en S3 → emptyDir Memory (descargado al boot) → DuckDB con VIEW (no TABLE) sobre el Parquet local. |
+
+---
+
+#### 2.6.6. Readiness probe con `/healthz` (K8s traffic gate)
+
+> **Insight (2026-07-02, Fernando):** "Implementa un readinessProbe en Kubernetes apuntando a un endpoint de Go (ej: /healthz). Este endpoint solo debe responder 200 OK cuando DataAgent.status == 'running'."
+
+**Por qué:** K8s no debería enrutar tráfico al pod hasta que el data agent esté **completamente booteado** (Parquet descargado, DuckDB inicializado, schema extraído, todos los flags de hardening aplicados). Si una request llega al pod mientras el boot está a mitad, falla con "tabla no existe" o "DuckDB no listo".
+
+**Endpoint:**
+
+```go
+// internal/dataagent/health.go
+package dataagent
+
+import (
+    "net/http"
+    "sync/atomic"
+)
+
+// HealthState es el estado de readiness, actualizado atómicamente por el Boot
+type HealthState struct {
+    ready atomic.Bool
+}
+
+func (h *HealthState) MarkReady()    { h.ready.Store(true) }
+func (h *HealthState) MarkNotReady()  { h.ready.Store(false) }
+func (h *HealthState) IsReady() bool  { return h.ready.Load() }
+
+// Handler: solo devuelve 200 si status == 'running' (no 'booting', 'failed', etc).
+func (a *DataAgent) HealthzHandler(w http.ResponseWriter, r *http.Request) {
+    if a.Status != "running" || !a.HealthState.IsReady() {
+        w.WriteHeader(http.StatusServiceUnavailable)
+        w.Write([]byte(`{"status":"not_ready","current_state":"` + a.Status + `"}`))
+        return
+    }
+    w.WriteHeader(http.StatusOK)
+    w.Write([]byte(`{"status":"ready","data_agent_id":"` + a.ID + `"}`))
+}
+```
+
+**Integración con el Boot:**
+
+```go
+// En Boot(), al FINAL, después de aplicar todos los flags y crear la VIEW:
+a.Status = "running"
+a.HealthState.MarkReady()  // ahora el endpoint /healthz devuelve 200
+
+// En caso de error en cualquier paso:
+a.Status = "failed"
+a.LastError = err.Error()
+a.HealthState.MarkNotReady()  // /healthz devuelve 503
+```
+
+**Manifiesto K8s con readinessProbe:**
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-tool-{sandbox_id}
+spec:
+  template:
+    spec:
+      containers:
+        - name: data-agent
+          image: ghcr.io/gratiamesh/mcp-runner-python:1.0.0
+          # ... resto del spec
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 1    # el boot tarda 200-500ms, esperamos
+            periodSeconds: 2          # check cada 2s
+            timeoutSeconds: 1          # timeout corto
+            failureThreshold: 3       # 3 fallos = not ready
+            successThreshold: 1
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 30   # 30s después del boot inicial
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3       # 3 fallos = reiniciar pod
+```
+
+**Estados y comportamiento:**
+
+| Estado | `/healthz` | K8s routea tráfico? | Acción |
+|---|---|---|---|
+| `booting` | 503 | NO | K8s espera. El endpoint se actualiza cuando boot termina. |
+| `running` | 200 | SÍ | Tráfico normal. |
+| `failed` (boot error) | 503 | NO | K8s eventualmente reinicia el pod (liveness probe). |
+| `running` → crash | 503 transitorio | NO (brevemente) | K8s marca como not ready, deja de rutear. |
+| `stopping` (admin /stop) | 503 | NO | K8s drain antes de kill. |
+| `archived` | 503 | NO | No se enrutaba de todas formas. |
+
+**Diferencia entre readiness y liveness:**
+
+- **readiness**: "¿estoy listo para recibir tráfico?" — el endpoint debe ser **barato** y **frecuente** (cada 2s). Solo checkea el estado.
+- **liveness**: "¿estoy vivo o me reinicio?" — el endpoint puede ser más caro, menos frecuente. Si falla, K8s mata el pod.
+
+**Por qué NO usar el mismo endpoint para ambos:**
+- readiness debe actualizarse al instante cuando el boot termina.
+- liveness debe fallar si el pod está colgado (deadlock en Go, OOM del motor, etc).
+
+**Alternativa más simple (un solo endpoint):** usar `/healthz` para ambos con `failureThreshold: 3` para liveness. Si el endpoint no responde 3 veces, K8s reinicia. Más simple pero menos flexible. V1 puede usar esta versión; V1.5 separar.
+
+#### 2.6.7. Cálculo del memory_limit y emptyDir Memory
+
+**Problema:** si el pod tiene `resources.limits.memory: 1Gi`, queremos que DuckDB use como mucho 800Mi. ¿Cómo se calcula?
+
+**Implementación del helper `calculateDuckDBMemoryLimit`:**
+
+```go
+// internal/dataagent/memory.go
+package dataagent
+
+import (
+    "os"
+    "strconv"
+)
+
+// calculateDuckDBMemoryLimit devuelve el memory_limit para DuckDB como el
+// 80% del límite de memoria del pod de K8s.
+//
+// Fuentes (en orden de prioridad):
+// 1. Variable de entorno K8S_POD_MEMORY_LIMIT_BYTES (inyectada por Downward API)
+// 2. Variable de entorno K8S_CONTAINER_MEMORY_LIMIT_BYTES (específica del container)
+// 3. Lectura de /sys/fs/cgroup/memory.max (cgroup v2)
+// 4. Lectura de /sys/fs/cgroup/memory/memory.limit_in_bytes (cgroup v1, legacy)
+// 5. Default conservador: 512MB (para dev local sin K8s)
+func calculateDuckDBMemoryLimit() int {
+    const defaultMB = 512
+    const podLimitRatio = 0.8
+
+    // Fuentes 1 y 2: env vars
+    for _, env := range []string{"K8S_POD_MEMORY_LIMIT_BYTES", "K8S_CONTAINER_MEMORY_LIMIT_BYTES"} {
+        if v := os.Getenv(env); v != "" {
+            if bytes, err := strconv.ParseInt(v, 10, 64); err == nil && bytes > 0 {
+                return int(float64(bytes) * podLimitRatio / (1024 * 1024))
+            }
+        }
+    }
+
+    // Fuentes 3 y 4: cgroup
+    for _, path := range []string{
+        "/sys/fs/cgroup/memory.max",                  // cgroup v2
+        "/sys/fs/cgroup/memory/memory.limit_in_bytes", // cgroup v1
+    } {
+        if data, err := os.ReadFile(path); err == nil {
+            s := strings.TrimSpace(string(data))
+            if s == "max" {
+                continue  // sin límite
+            }
+            if bytes, err := strconv.ParseInt(s, 10, 64); err == nil && bytes > 0 {
+                return int(float64(bytes) * podLimitRatio / (1024 * 1024))
+            }
+        }
+    }
+
+    return defaultMB
+}
+```
+
+**Manifiesto K8s con Downward API para inyectar el límite:**
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-tool-{sandbox_id}
+spec:
+  template:
+    spec:
+      containers:
+        - name: data-agent
+          env:
+            - name: K8S_POD_MEMORY_LIMIT_BYTES
+              valueFrom:
+                resourceFieldRef:
+                  resource: limits.memory
+                  divisor: "1"
+          # ... resto
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "1Gi"   # ← DuckDB usará 800Mi como techo
+              cpu: "1000m"
+          volumeMounts:
+            - name: tmp-data
+              mountPath: /tmp
+      volumes:
+        - name: tmp-data
+          emptyDir:
+            medium: Memory    # ← vive en RAM del nodo, NO en disco
+            sizeLimit: "512Mi" # ← techo para el Parquet descargado
+```
+
+**¿Por qué `emptyDir: medium: Memory`?**
+
+- `emptyDir` por defecto vive en disco del nodo (`/var/lib/kubelet/pods/...`).
+- Con `medium: Memory`, vive en `tmpfs` (RAM del nodo).
+- Acceso ~10-100x más rápido que disco.
+- `sizeLimit` previene que un Parquet gigante haga OOM al nodo.
+
+**Trade-off:**
+
+| Opción | Velocidad | Memory | Disco | Caso |
+|---|---|---|---|---|
+| `emptyDir` (default, disco) | Moderada | Bajo | Alto | Datasets grandes, no críticos en latencia |
+| `emptyDir: Memory` | Muy alta | Alto (RAM nodo) | Cero | Datasets pequeños-medianos, latencia crítica |
+| Sin `emptyDir`, descargar a `/tmp` del container | Alta (si container tiene tmpfs) | Limitado por container | Bajo | Dev local, no K8s |
+
+**Recomendación V1:** `emptyDir: medium: Memory` con `sizeLimit` para que un Parquet >512Mi no rompa el nodo.
+
+**Métrica adicional Prometheus:**
+
+```go
+QueryPoolWaitMs = promauto.NewHistogram(prometheus.HistogramOpts{
+    Name: "data_agent_pool_wait_ms",
+    Help: "Tiempo de espera en el connection pool de Go (queries esperando SetMaxOpenConns)",
+    Buckets: []float64{1, 5, 10, 50, 100, 500, 1000, 5000},
+})
+```
+
+Si p99 > 100ms, considerar subir `SetMaxOpenConns` (más concurrencia) o subir la CPU del pod.
 
 ---
 
