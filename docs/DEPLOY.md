@@ -173,9 +173,30 @@ kubectl exec -n gratiamesh-prod gratiamesh-prod-seaweedfs-0 -- du -sh /data
 
 1. **Horizontal estático**: `api.replicas` / `worker.replicas` en `values-prod.yaml`.
 2. **HPA CPU (api, K1)**: `api.autoscaling.enabled: true` activa un `HorizontalPodAutoscaler` con target CPU configurable (`targetCPUUtilizationPercentage`, por defecto 70%). Verificado en dev: 1 → 3 réplicas tras generar carga sintética con `dd if=/dev/urandom` dentro del pod. k3s trae `metrics-server` por defecto; no requiere instalación extra.
-3. **KEDA (worker, K2)**: pendiente; trigger por profundidad de la cola `background_jobs`.
+3. **KEDA (worker, K2)**: `worker.autoscaling.enabled: true` activa un `ScaledObject` (KEDA) que escala los workers en función de la profundidad de la cola `background_jobs`. Trigger: `SELECT COUNT(*) FROM gratia.background_jobs WHERE status IN ('pending','queued','running')` con `targetQueryValue: 2` (jobs por worker). **Requiere KEDA instalado** (ver `Instalación de KEDA` más abajo); sin KEDA el ScaledObject queda en `no matches for kind` y los workers no escalan, pero el chart sigue funcionando con `replicas` estáticos.
 4. **Vertical**: subir `limits` de worker/bifrost antes de indexación masiva.
 5. **Prod real**: Postgres y S3 externos.
+
+#### Instalación de KEDA (para K2)
+
+```bash
+helm repo add kedacore https://kedacore.github.io/charts
+helm repo update
+helm install keda kedacore/keda --namespace keda --create-namespace
+# Verifica: kubectl get crd | grep keda
+```
+
+Una vez KEDA está instalado, activa el escalado de workers con:
+
+```bash
+helm upgrade gratiamesh-prod deploy/k3s-dev/helm/gratiamesh \
+  --namespace gratiamesh-prod \
+  -f deploy/k3s-dev/helm/gratiamesh/values.yaml \
+  -f deploy/k3s-dev/helm/gratiamesh/values-prod.yaml \
+  --set worker.autoscaling.enabled=true
+```
+
+El `TriggerAuthentication` se monta con la `DB_PASSWORD` que ya existe en el Secret `<release>-api-secret` (misma fuente que el worker). No hace falta crear credenciales nuevas.
 
 ---
 
