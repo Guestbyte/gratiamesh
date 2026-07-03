@@ -190,7 +190,7 @@ build: ## Build imagen production (Astro embed + distroless) e import tag full
 	docker tag gratiamesh:latest gratiamesh:full
 
 .PHONY: prod
-prod: build ## Instalar production local (ns gratiamesh-prod, 2x api + 2x worker)
+prod: build ## Instalar production local (ns gratiamesh-prod, 2× api + 2× worker, recursos mínimos)
 	@echo "==> Installing chart in PROD mode (ns $(PROD_NAMESPACE), release $(PROD_RELEASE))..."
 	@./import-image.sh gratiamesh:latest
 	@./import-image.sh gratiamesh:full
