@@ -129,8 +129,9 @@ networkPolicy:
 
 workerConfig:
   logLevel: info
-  # Monolith image: HTTP /health on 8080 (same binary as API; gRPC worker split pending).
-  grpcPort: 8080
+  # Worker pod serves gRPC on this port (R5+). Probes target the same port.
+  # API still uses HTTP_PORT (8080); they no longer collide.
+  grpcPort: 8081
   healthzPath: "/health"
   duckdb:
     memoryLimitPercent: 70

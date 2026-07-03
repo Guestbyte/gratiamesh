@@ -44,10 +44,6 @@ spec:
           env:
             - name: GRATIA_ROLE
               value: {{ .Values.api.role | default "api" | quote }}
-            - name: GRACIA_ROLE
-              value: {{ .Values.api.role | default "api" | quote }}
-            - name: ROLE
-              value: {{ .Values.api.role | default "api" | quote }}
             {{- if and .Values.api.dev .Values.api.dev.enabled .Values.devRuntime.goModCachePath }}
             - name: GOMODCACHE
               value: /go/pkg/mod
