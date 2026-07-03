@@ -1,204 +1,221 @@
-# Guía de Despliegue en Producción
+# Guía de Despliegue
 
-> Versión: GratiaMesh v2 POC
+> Despliegue local oficial: **k3s + Helm** (`deploy/k3s-dev/`). No usar docker-compose (retirado).
 
-## Desarrollo local
-
-Para desarrollo en máquina del desarrollador, usar **k3s-dev** (no docker-compose):
-
-→ [`deploy/k3s-dev/README.md`](../deploy/k3s-dev/README.md)
-
-## Requisitos Previos
-
-- Docker 24+ con BuildKit habilitado
-- PostgreSQL 17 con extensiones: `pgvector`, `pg_trgm`, `pgcrypto`
-- 1 vCPU, 512MB RAM mínimo (1GB recomendado)
-- Puerto 8080 disponible
-
-## Primer Despliegue
-
-### 1. Base de Datos
+## Quick start (automático)
 
 ```bash
-# Crear base de datos PostgreSQL
-psql -U postgres -c "CREATE DATABASE gratia;"
-psql -U postgres -d gratia -c "CREATE EXTENSION IF NOT EXISTS pgcrypto;"
-psql -U postgres -d gratia -c "CREATE EXTENSION IF NOT EXISTS pg_trgm;"
-psql -U postgres -d gratia -c "CREATE EXTENSION IF NOT EXISTS vector;"
-
-# Crear schema gratia
-psql -U postgres -d gratia -c "CREATE SCHEMA IF NOT EXISTS gratia;"
-
-# Ejecutar migraciones Goose
-go run github.com/pressly/goose/v3/cmd/goose@v3.24.0 \
-  -dir migrations \
-  postgres "postgres://user:pass@host:5432/gratia?sslmode=require" \
-  up
+cd deploy/k3s-dev
+make install          # k3s (solo la primera vez)
+make mkcert-install   # TLS local (solo la primera vez)
+make hosts-add
+make mkcert-generate
+make dev              # desarrollo (air + hot-reload)
+# o
+make prod             # prod local (distroless, 2× api + 2× worker)
 ```
 
-### 2. Configuración de Variables de Entorno
+Detalle de comandos y modos: [`deploy/k3s-dev/README.md`](../deploy/k3s-dev/README.md).
 
-```bash
-# Obligatorias
-DATABASE_URL=postgres://gratia:password@localhost:5432/gratia?sslmode=require&search_path=gratia,public
-BIFROST_BASE_URL=http://localhost:8082
-TIKA_BASE_URL=http://localhost:9998
-JWT_SECRET=cambiar-por-secret-seguro-minimo-32-caracteres
+### Qué hace el chart sin pasos manuales
 
-# Opcionales
-PORT=8080
-GRATIA_VERSION=2.0.0
-OTEL_EXPORTER_OTLP_ENDPOINT=  # vacío = sin OTel
-```
+Al arrancar los pods de GratiaMesh (`make dev` / `make prod`), el binario:
 
-> **Nota sobre DATABASE_URL**: Incluir siempre `search_path=gratia,public` para que las tablas se creen en el schema correcto.
+- Espera PostgreSQL y aplica **migraciones Goose** embebidas.
+- Crea extensiones (`pgvector`, `pg_trgm`, `pgcrypto`) y schema `gratia` vía migraciones.
+- Inserta usuario seed **`root` / `root`** (migración `00001`) — rotar en cualquier entorno no-dev.
+- Conecta a Bifrost, SeaweedFS y Tika desplegados por el mismo chart.
 
-### 3. Construir y Ejecutar Imagen Docker
+**No hace falta** crear la BD a mano, ejecutar `goose up` ni `docker run` del monolito si usas k3s-dev.
 
-Desde la raíz del repositorio:
+### Pasos manuales (solo estos)
 
-```bash
-make docker-build    # → gratiamesh:latest (distroless, ~25–40 MB)
-```
+| Paso | Cuándo | Comando / acción |
+|------|--------|------------------|
+| `/etc/hosts` + TLS local | Primera vez en la máquina | `make hosts-add` · `make mkcert-generate` |
+| Rotar secretos | Antes de exponer fuera de localhost | Editar `values-prod.yaml` (`jwt.secret`, `bifrost.encryptionKey`, S3 keys) |
+| Seed demo (LLMs, knowledge, agentes) | Opcional | `make seed` o `make seed GRATIA_URL=https://prod.gratiamesh.local` |
+| Proveedores LLM | Para chat real | Configurar API keys en Bifrost (`https://bifrost*.gratiamesh.local`) |
+| Prod en internet | TLS público + secretos fuertes | Reverse proxy (Nginx/Traefik) + Postgres/S3 gestionados (ver abajo) |
 
-Equivalente manual:
-
-```bash
-docker build -f Dockerfile -t gratiamesh:latest .
-```
-
-```bash
-# Run con variables de entorno
-docker run -d \
-  --name gratiamesh \
-  -p 8080:8080 \
-  -e DATABASE_URL="postgres://..." \
-  -e BIFROST_BASE_URL="http://..." \
-  -e TIKA_BASE_URL="http://..." \
-  -e JWT_SECRET="secret-seguro-32-chars" \
-  gratiamesh:latest
-```
-
-#### Variantes de imagen (workflows / sandboxes — planificado)
-
-| Tag | Uso | Estado |
-|-----|-----|--------|
-| `gratiamesh:latest` | API + UI embebida; **sin shell** (distroless) | ✅ actual |
-| `gratiamesh:operator` | Deploy automático de sandboxes (docker/k8s); **no** sustituye la API en prod | ⬜ Fase 3 — ver [`WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md`](WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md) §15 |
-
-**Reglas:** no montar `docker.sock` en el contenedor que sirve `/api/v1/*`. Sandboxes custom corren en **pods/servicios aparte**; Gratia hace proxy invoke. Fase 1 OSS: modo **register-only** (URL interna registrada a mano).
-
-### 4. Primer Login
-
-Al arrancar con BD vacía, el sistema crea automáticamente:
-
-- **Email**: `root`
-- **Password**: `root`
-- **Role**: `admin`
-
-Accede a `http://localhost:8080/login` e inicia sesión. **Cambia la contraseña inmediatamente** tras el primer acceso.
+Tras `make prod`: **https://prod.gratiamesh.local** · login `root` / `root`.
 
 ---
 
-## Configuración de Bifrost
+## Imágenes Docker
 
-GratiaMesh requiere Bifrost OSS como gateway LLM. Bifrost usa el mismo PostgreSQL.
+API y worker usan **la misma imagen** (`gratiamesh:latest`). El rol (api/worker) es solo configuración Helm; el binario es idéntico hasta el split `GRATIA_ROLE` (pendiente).
 
-```bash
-# Desplegar Bifrost
-export BIFROST_ENCRYPTION_KEY="cambiar-por-llave-32-chars"
-export BIFROST_DB_PASSWORD="password-bifrost"
+| Tag | Contenido | Tamaño (`docker images`) | En cluster |
+|-----|-----------|--------------------------|------------|
+| `gratiamesh:latest` | Binario distroless + UI Astro embebida | **~62 MB** | api + worker (`make prod`) |
+| `gratiamesh:full` | Mismo binario, base con shell (lite/DuckDB) | **~62 MB** | `make lite` |
+| `golang:1.25-alpine` | Toolchain + air en dev (código bind-mount) | **~300 MB** | api + worker (`make dev`) |
 
-docker run -d \
-  --name bifrost \
-  -p 8082:8080 \
-  -e BIFROST_DB_PASSWORD \
-  -e BIFROST_ENCRYPTION_KEY \
-  maximhq/bifrost:v1.5.0
-```
+El binario Go suelto (`make build` → `bin/gratia`) ronda **~16 MB**. En dev no se empaqueta en imagen custom: se compila dentro del pod.
 
-> Bifrost debe estar accesible desde GratiaMesh vía `BIFROST_BASE_URL`.
+Build prod: `make docker-build` desde la raíz del repo.
+
+| Tag planificado | Uso | Estado |
+|-----------------|-----|--------|
+| `gratiamesh:operator` | Deploy de sandboxes (no sustituye la API) | ⬜ — [`WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md`](WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md) |
 
 ---
 
-## SSL/TLS (Producción)
+## Consumo del cluster (k3s, dev local)
 
-El binario de GratiaMesh escucha HTTP puro. En producción, usar un reverse proxy:
+Medición con `make dev` (`values-dev.yaml`), namespace `gratiamesh`, pods estables con air (sin compilación activa), **2026-07-03**.
 
-### Con Nginx
+### CPU y memoria (pods)
+
+| Pod | Réplicas | Request (c/u) | Límite (c/u) | Uso idle típico |
+|-----|----------|---------------|--------------|-----------------|
+| gratiamesh-api (air) | 1 | 100m / 256Mi | 1 CPU / 1Gi | ~15m · ~83Mi |
+| gratiamesh-worker (air) | 1 | 500m / 512Mi | 2 CPU / 2Gi | ~21m · ~162Mi |
+| postgres | 1 | 100m / 256Mi | 500m / 1Gi | ~1m · ~155Mi |
+| bifrost | 1 | 100m / 128Mi | 500m / 512Mi | ~100m · ~133Mi |
+| seaweedfs | 1 | 100m / 128Mi | 500m / 512Mi | ~2m · ~137Mi |
+| tika (`latest-full`) | 1 | 100m / 256Mi | 500m / 1Gi | ~3m · ~165Mi |
+
+**Suma requests (scheduling):** ~1 vCPU · ~1.5 Gi RAM  
+**Suma límites:** ~5 vCPU · ~6 Gi RAM  
+**Uso real idle en pods:** ~0.8–1 Gi RAM (api+worker más livianos que prod distroless en RAM por el runtime Go en proceso, pero worker air usa más que `gratiamesh:latest` idle)
+
+**Picos esperados (no idle):**
+
+| Actividad | Componente | Efecto |
+|-----------|------------|--------|
+| Primer arranque pod api/worker | air + `go install` | CPU alto, egress a `proxy.golang.org` |
+| Guardar `.go` (hot-reload) | api/worker | CPU ~1–2 cores durante `go build` (límite 1/2 CPU) |
+| Indexación knowledge / embeddings | worker + bifrost | RAM worker hasta 2Gi; Bifrost CPU |
+| Chat / LLM | bifrost | CPU 200–400m sostenido |
+
+```bash
+kubectl top pods -n gratiamesh
+kubectl get deploy,sts -n gratiamesh \
+  -o custom-columns='NAME:.metadata.name,REPLICAS:.spec.replicas,CPU_REQ:.spec.template.spec.containers[0].resources.requests.cpu,MEM_REQ:.spec.template.spec.containers[0].resources.requests.memory'
+```
+
+### Almacenamiento
+
+| Recurso | Tamaño típico | Notas |
+|---------|---------------|-------|
+| PVC PostgreSQL | 5 Gi provisionados | ~50–200 Mi vacío; ~200 Mi tras seed |
+| PVC SeaweedFS | 20 Gi provisionados | ~10–50 Mi vacío; **varios Gi** tras `make seed` (knowledge) |
+| Imágenes k3s (containerd) | ~2–3 Gi | `golang:1.25-alpine`, `pgvector`, Bifrost, SeaweedFS, Tika |
+| Bind-mount `~/go/pkg/mod` | 2–7 Gi en host | Compartido api/worker; crece con dependencias |
+| Bind-mount `~/.cache/go-build` | 0.5–1 Gi en host | Cache compilación Go |
+| Fuente `gratia-backend/` | ~200 Mi | Repo en host |
+
+```bash
+kubectl get pvc -n gratiamesh
+kubectl exec -n gratiamesh gratiamesh-dev-postgres-0 -- du -sh /var/lib/postgresql/data
+kubectl exec -n gratiamesh gratiamesh-dev-seaweedfs-0 -- du -sh /data
+du -sh ~/go/pkg/mod ~/.cache/go-build
+```
+
+**Disco nodo recomendado (solo dev):** ≥**25 Gi** libres (PVC 25 Gi + imágenes + caches host + margen anti-eviction).
+
+**Dev + prod en el mismo k3s:** sumar ~15 Gi PVC prod + ~1.2 Gi requests RAM prod + imagen `gratiamesh:latest` (~62 MB). RAM cómoda: **8 Gi** en el nodo.
+
+---
+
+## Consumo del cluster (k3s, prod local)
+
+Medición con `make prod` (`values-prod.yaml`: 2× api, 2× worker), namespace `gratiamesh-prod`, idle sin carga activa.
+
+### CPU y memoria (pods)
+
+| Pod | Réplicas | Request (c/u) | Límite (c/u) | Uso idle típico |
+|-----|----------|---------------|--------------|-----------------|
+| gratiamesh-api | 2 | 50m / 128Mi | 500m / 384Mi | ~2m CPU · ~17Mi RAM |
+| gratiamesh-worker | 2 | 50m / 128Mi | 500m / 384Mi | ~2m CPU · ~17Mi RAM |
+| postgres | 1 | 100m / 256Mi | 500m / 768Mi | ~4m CPU · ~150Mi RAM |
+| bifrost | 1 | 50m / 128Mi | 500m / 512Mi | picos CPU · ~160Mi RAM |
+| seaweedfs | 1 | 50m / 64Mi | 300m / 384Mi | ~3m CPU · ~30Mi RAM |
+| tika (`latest-full`) | 1 | 50m / 256Mi | 500m / 768Mi | ~4m CPU · ~136Mi RAM |
+
+**Suma requests:** ~450m CPU · ~1.2 Gi RAM  
+**Suma límites:** ~3.5 vCPU · ~3.2 Gi RAM  
+**Imágenes en containerd:** ~2–4 Gi (Gratia ~62 MB ×1 en disco compartido + Postgres, Bifrost, SeaweedFS, Tika).
+
+```bash
+kubectl top pods -n gratiamesh-prod
+kubectl get pvc -n gratiamesh-prod
+kubectl exec -n gratiamesh-prod gratiamesh-prod-postgres-0 -- du -sh /var/lib/postgresql/data
+kubectl exec -n gratiamesh-prod gratiamesh-prod-seaweedfs-0 -- du -sh /data
+```
+
+### Almacenamiento (PVC)
+
+| Volumen | PVC (greenfield) | Vacío | Tras `make seed` |
+|---------|------------------|-------|------------------|
+| PostgreSQL | 5 Gi | ~50–150 Mi | crece con embeddings |
+| SeaweedFS | 10 Gi | ~10–50 Mi | crece con uploads (demo: varios Gi) |
+
+**Disco nodo recomendado:** ≥20 Gi libres (PVC + imágenes + margen). Los PVC **no se reducen** in-place; `make prod-clean` + reinstalar para cambiar tamaño.
+
+### Escalado
+
+1. Horizontal: `api.replicas` / `worker.replicas` en `values-prod.yaml` (HPA/KEDA pendiente).
+2. Vertical: subir `limits` de worker/bifrost antes de indexación masiva.
+3. Prod real: Postgres y S3 externos.
+
+---
+
+## Despliegue fuera de k3s-dev (manual)
+
+Solo si **no** usas el chart Helm (VM, Docker suelto, K8s propio):
+
+1. PostgreSQL 17+ con `pgvector`, `pg_trgm`, `pgcrypto` y schema `gratia`.
+2. Bifrost OSS (`maximhq/bifrost:v1.5.0`) accesible vía `BIFROST_BASE_URL`.
+3. Imagen `gratiamesh:latest` con variables mínimas:
+
+```bash
+DATABASE_URL=postgres://user:pass@host:5432/gratia?sslmode=require&search_path=gratia,public
+BIFROST_BASE_URL=http://bifrost:8080
+TIKA_BASE_URL=http://tika:9998
+JWT_SECRET=<mínimo 32 caracteres>
+S3_ENDPOINT=...
+```
+
+Las migraciones corren **al arrancar el binario** (no hace falta `goose` CLI). Ver `.env.example` para el listado completo.
+
+---
+
+## SSL/TLS (producción en internet)
+
+GratiaMesh escucha HTTP en el pod. Terminar TLS en el ingress o reverse proxy. Para SSE (chat), desactivar buffering y alargar timeouts:
 
 ```nginx
-server {
-    listen 443 ssl http2;
-    server_name gratiamesh.ejemplo.com;
-
-    ssl_certificate /etc/letsencrypt/live/gratiamesh.ejemplo.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/gratiamesh.ejemplo.com/privkey.pem;
-
-    location / {
-        proxy_pass http://localhost:8080;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        
-        # Importante para SSE streaming
-        proxy_buffering off;
-        proxy_cache off;
-        proxy_read_timeout 300s;
-    }
-}
-```
-
-### Con Traefik (Docker Compose)
-
-```yaml
-services:
-  gratiamesh:
-    image: gratia:v2.0.0
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.gratia.rule=Host(`gratiamesh.ejemplo.com`)"
-      - "traefik.http.routers.gratia.tls.certresolver=letsencrypt"
-    networks:
-      - web
+proxy_buffering off;
+proxy_cache off;
+proxy_read_timeout 300s;
 ```
 
 ---
 
-## Backup de Base de Datos
+## Backup PostgreSQL
 
 ```bash
-# Backup diario
 pg_dump -h localhost -U gratia -d gratia \
   --schema=gratia \
   --exclude-table='gratia.agent_run_chunks' \
   --exclude-table='gratia.chat_messages' \
   | gzip > gratia-backup-$(date +%Y%m%d).sql.gz
-
-# Restore
-zcat gratia-backup-20260115.sql.gz | psql -h localhost -U gratia -d gratia
 ```
 
 ---
 
-## Alta Disponibilidad (Opcional)
+## Troubleshooting
 
-Para escalar horizontalmente:
+| Síntoma | Causa probable | Solución |
+|---------|----------------|----------|
+| Pod `CrashLoopBackOff` tras upgrade | Límite memoria bajo (Bifrost/Tika) | Subir `limits` en values |
+| `db_error: connection refused` | Postgres no listo | `kubectl get pods -n gratiamesh` o `gratiamesh-prod` |
+| Knowledge upload 503/500 | NetworkPolicy o ConfigMap desactualizado | `helm upgrade` + restart api |
+| Login `root`/`root` falla | BD no migrada o hash corrupto | Logs del pod api; `make prod-clean` si drift |
+| Bifrost connection refused | Bifrost crash/OOM | `kubectl logs -n gratiamesh-prod -l component=bifrost` |
+| PVC no encoge tras bajar `persistence.size` | Limitación StatefulSet | `make prod-clean` y reinstalar |
 
-1. **PostgreSQL primario/replica** con replicación streaming
-2. **Múltiples instancias de GratiaMesh** detrás de un load balancer
-3. **River workers** en modo `riverschema.Configure` para distribución de jobs
-4. **Prometheus scraping** de cada instancia para métricas agregadas
-
----
-
-## Troubleshooting Despliegue
-
-| Síntoma | Causa Probable | Solución |
-|---------|---------------|----------|
-| `db_error: connection refused` | PG no accesible o credenciales mal | Verificar `DATABASE_URL`, puerto 5432 abierto |
-| `404 page not found` para rutas Astro | `embed.FS` sin `all:` prefix | Confirmar `//go:embed all:web/dist` |
-| Login falla con `root`/`root` | Hash placeholder en migración | Aplicar migración con hash real (ver `00001_init.sql`) |
-| Bifrost devuelve 502 | Bifrost no iniciado o `BIFROST_BASE_URL` mal | Verificar `docker ps`, URL correcta |
-| Métricas Prometheus vacías | Sin inicialización | Primera visita a `/metrics` puede estar vacía hasta que pase 1 segundo |
+Más operación: [`OPERATIONS.md`](OPERATIONS.md).

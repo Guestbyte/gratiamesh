@@ -25,8 +25,8 @@
 
 | Modo | Comando | Imágenes | Volúmenes | RAM por pod | Uso |
 |---|---|---|---|---|---|
-| **dev** | `make dev` | `golang:1.25-alpine` + air | bind-mount del código, hot-reload | 1Gi api + 2Gi worker | Editar código y ver cambios al instante |
-| **prod** | `make prod` | `gratiamesh:latest` (distroless) | image-only, ns `gratiamesh-prod` | 512Mi api ×2 + 2Gi worker ×2 | Production local paralelo a dev |
+| **dev** | `make dev` | `golang:1.25-alpine` + air | bind-mount del código, hot-reload | ~1 vCPU req · ~1.5 Gi req | Editar código y ver cambios al instante |
+| **prod** | `make prod` | `gratiamesh:latest` (distroless) | image-only, ns `gratiamesh-prod` | 2× api + 2× worker (~128Mi req c/u) | Prod local mínimo con HA (2 réplicas) |
 | **prod-api** | `make prod-api` | alias de `make prod` | image-only | 2× api + 2× worker | Idem prod local |
 | **prod-worker** | `make prod-worker` | alias de `make prod` | image-only | 2× api + 2× worker | Idem prod local |
 | **lite** | `make lite` | `gratiamesh:full` (debian-slim) | image-only | 1Gi lite | Probar single-binary con DuckDB |
@@ -71,13 +71,46 @@ Mismo cluster k3s, namespace y release separados (`gratiamesh-prod`). No interfi
 cd deploy/k3s-dev
 make mkcert-generate    # TLS en gratiamesh + gratiamesh-prod
 make hosts-add          # incluye prod.gratiamesh.local
-make prod               # build imagen + helm install (2× api, 2× worker)
+make prod               # build imagen + helm install (2× api, 2× worker, recursos mínimos)
 make prod-status
 make prod-down          # desinstalar solo prod
 ```
 
 - **API + UI**: `https://prod.gratiamesh.local`
 - **OpenAI-compatible**: `https://prod.gratiamesh.local/v1`
+
+Consumo del cluster: [`docs/DEPLOY.md`](../../docs/DEPLOY.md) (secciones **dev** y **prod**).
+
+### Dimensionamiento dev (`values-dev.yaml`)
+
+Namespace `gratiamesh` · 1× api + 1× worker · imagen `golang:1.25-alpine` + air (bind-mount del código).
+
+| Pod | Request | Límite | Uso idle típico |
+|-----|---------|--------|-----------------|
+| api (air) | 100m / 256Mi | 1 CPU / 1Gi | ~15m · ~83Mi |
+| worker (air) | 500m / 512Mi | 2 CPU / 2Gi | ~21m · ~162Mi |
+| postgres | 100m / 256Mi | 500m / 1Gi | ~1m · ~155Mi |
+| bifrost | 100m / 128Mi | 500m / 512Mi | ~100m · ~133Mi |
+| seaweedfs | 100m / 128Mi | 500m / 512Mi | ~2m · ~137Mi |
+| tika | 100m / 256Mi | 500m / 1Gi | ~3m · ~165Mi |
+
+**Suma requests:** ~1 vCPU · ~1.5 Gi RAM · **Uso real idle:** ~0.8–1 Gi en pods  
+**Nodo recomendado (solo dev):** 2 vCPU · **6 Gi RAM** · ≥25 Gi disco  
+**Disco extra en el host (bind-mounts):** `~/go/pkg/mod` (~2–7 Gi) + `~/.cache/go-build` (~0.5–1 Gi) + fuente `gratia-backend/` (~200 Mi)
+
+Si **dev + prod** corren en el mismo k3s, sumar ambos perfiles (~1.5 + ~1.2 Gi requests ≈ **2.7 Gi** scheduling + overhead k3s).
+
+### Dimensionamiento prod (`values-prod.yaml`)
+
+Un solo perfil prod: **requests bajos + 2 réplicas** api/worker para probar balanceo sin sobre-dimensionar.
+
+| Capa | Mecanismo | Notas |
+|------|-----------|-------|
+| HTTP (UI, REST, `/v1`) | Ingress → Service `api` → round-robin | Escalar con `api.replicas` |
+| Jobs (`background_jobs`) | `SKIP LOCKED` en cada pod | Escalar con `worker.replicas`; pendiente split `GRATIA_ROLE` |
+| Postgres / Bifrost / Tika / SeaweedFS | 1 réplica cada uno | Vertical o servicios gestionados en prod real |
+
+**Nodo mínimo recomendado:** 2 vCPU · 4 Gi RAM · ≥20 Gi disco libre (ver DEPLOY.md para desglose PVC + imágenes).
 
 ## Endpoints locales (después de `make dev` + `make mkcert-generate`)
 
@@ -122,7 +155,6 @@ make dev
 **Si Traefik se queja de cert mismatch:** ejecuta `make mkcert-generate` de nuevo (sobrescribe el Secret).
 
 **Limpiar:** `make tls-clean` (borra el Secret de K8s, los archivos en `~/certs/` se conservan).
-- 20GB disco (k3s imágenes + bases de datos).
 
 ## Estructura
 
