@@ -161,6 +161,9 @@ func (s *Server) Run() {
 	if err != nil {
 		log.Fatalf("roles: %v", err)
 	}
+	if role == roles.RoleAll {
+		log.Printf("[boot] WARNING: GRATIA_ROLE=all (monolith). Set GRATIA_ROLE=api on api pods and GRATIA_ROLE=worker on worker pods. The all role will be removed in a future release.")
+	}
 	log.Printf("[boot] role=%s http=%t jobs=%t", role, role.IsAPI(), role.IsWorker())
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
