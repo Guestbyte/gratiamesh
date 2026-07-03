@@ -177,7 +177,28 @@ kubectl exec -n gratiamesh-prod gratiamesh-prod-seaweedfs-0 -- du -sh /data
 4. **Vertical**: subir `limits` de worker/bifrost antes de indexación masiva.
 5. **Prod real**: Postgres y S3 externos.
 
-#### Instalación de KEDA (para K2)
+#### Perfil HA (K3)
+
+`values-prod-ha.yaml` hereda de `values-prod.yaml` y activa **HPA + KEDA + PodDisruptionBudget** para api y worker. Úsalo cuando ya validaste el baseline mínimo y necesitas escalar bajo carga real o garantizar disponibilidad durante `kubectl drain`/`node upgrade`.
+
+```bash
+helm upgrade --install gratiamesh-prod deploy/k3s-dev/helm/gratiamesh \
+  --namespace gratiamesh-prod --create-namespace \
+  -f deploy/k3s-dev/helm/gratiamesh/values.yaml \
+  -f deploy/k3s-dev/helm/gratiamesh/values-prod.yaml \
+  -f deploy/k3s-dev/helm/gratiamesh/values-prod-ha.yaml
+```
+
+Recursos que añade el perfil HA (verificado con `helm template`):
+
+| Recurso | api | worker |
+|---------|-----|--------|
+| HorizontalPodAutoscaler | min 2, max 6, CPU 70% | — |
+| ScaledObject (KEDA) | — | min 1, max 4, cola > 2 jobs/replica |
+| TriggerAuthentication | — | reusa `<release>-api-secret` |
+| PodDisruptionBudget | minAvailable: 1 | minAvailable: 1 |
+
+#### Instalación de KEDA (para K2 y K3)
 
 ```bash
 helm repo add kedacore https://kedacore.github.io/charts
