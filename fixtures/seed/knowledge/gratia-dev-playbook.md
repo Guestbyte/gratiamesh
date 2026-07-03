@@ -21,8 +21,8 @@
 
 ## Tests
 
-- Go: `make test` (requiere Postgres en :5432)
-- E2E: `make test-e2e`
+- Go: `make test` con Postgres en `:5432` (`make port-forward-postgres` en k3s-dev)
+- E2E: `make port-forward-api` + `make test-e2e`
 
 ## Convención de agentes en chat
 

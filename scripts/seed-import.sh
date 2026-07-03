@@ -5,7 +5,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SEED_FILE="${1:-$ROOT/fixtures/seed/dev-baseline.json}"
-GRATIA_URL="${2:-http://localhost:8080}"
+GRATIA_URL="${2:-https://gratiamesh.local}"
 SEED_USER="${SEED_USER:-root}"
 SEED_PASSWORD="${SEED_PASSWORD:-root}"
 
@@ -53,7 +53,7 @@ if [[ "$schema_version" != "1" ]]; then
 fi
 
 if ! curl -sf "${GRATIA_URL%/}/health" >/dev/null; then
-  die "GratiaMesh not reachable at $GRATIA_URL (run: make dev)"
+  die "GratiaMesh not reachable at $GRATIA_URL (run: cd deploy/k3s-dev && make dev)"
 fi
 
 COOKIE_JAR="$(mktemp)"

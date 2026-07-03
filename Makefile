@@ -16,7 +16,7 @@ E2E_ARGS ?=
 
 # Demo seed (fixtures/seed/*.json → API import)
 SEED_FILE   ?= $(ROOT)/fixtures/seed/dev-baseline.json
-GRATIA_URL  ?= http://localhost:8080
+GRATIA_URL  ?= https://gratiamesh.local
 
 COMPOSE_FILE := $(ROOT)/docker-compose.yml
 COMPOSE      := docker compose -f $(COMPOSE_FILE)
@@ -67,23 +67,29 @@ help: check-go
 	@echo "Directory : $(ROOT)"
 	@echo "Go binary : $(GO)"
 	@echo ""
-	@echo "Development:"
-	@echo "  make secrets-init      Create .secrets/*.txt from examples (required for compose)"
-	@echo "  make dev               Start full stack via Docker Compose"
-	@echo "  make dev-down          Stop all containers"
+	@echo "Development (k3s-dev — recommended):"
+	@echo "  cd deploy/k3s-dev && make dev      k3s + Helm + air hot reload"
+	@echo "  cd deploy/k3s-dev && make seed     demo LLMs + knowledge + agents"
+	@echo "  cd deploy/k3s-dev && make logs-api"
+	@echo ""
+	@echo "Development (repo root):"
 	@echo "  make frontend-build    Build Astro static site"
 	@echo "  make frontend-embed    Build + sync dist to internal/static/web/dist (go:embed)"
-	@echo "  make test-e2e          Playwright E2E (stack + embed required)"
+	@echo "  make seed              Import fixture (API at GRATIA_URL, default k3s)"
+	@echo "  make test-e2e          Playwright E2E (port-forward-api + embed)"
 	@echo "  make test-all          lint + Go tests + frontend-embed + E2E"
 	@echo "  make verify-release    test-all + build + docker-build + docker-smoke"
-	@echo "  make dev-observability Start with Jaeger (T17)"
-	@echo "  make seed              Import demo LLMs + knowledge + agents (requires: make dev)"
-	@echo "  make dev-clean         WIPE Postgres + SeaweedFS volumes (DESTRUCTIVE)"
-	@echo "  make dev-reset         dev-clean + dev + seed (fresh local install)"
+	@echo ""
+	@echo "Legacy docker-compose (deprecated):"
+	@echo "  make secrets-init      .secrets for compose only"
+	@echo "  make dev               docker compose up"
+	@echo "  make dev-down          Stop compose stack"
+	@echo "  make dev-observability Jaeger profile (compose)"
+	@echo "  make dev-clean         WIPE compose volumes (DESTRUCTIVE)"
 	@echo "  make ps                Show running containers"
 	@echo "  make compose-config    Validate docker-compose.yml"
 	@echo ""
-	@echo "Testing (requires PostgreSQL on localhost:5432):"
+	@echo "Testing (PostgreSQL on localhost:5432 — use: cd deploy/k3s-dev && make port-forward-postgres):"
 	@echo "  make test              Run ALL Go tests"
 	@echo "  make test-v            Run ALL tests verbose"
 	@echo "  make test-db           Database tests (internal/db)"
@@ -121,9 +127,8 @@ help: check-go
 	@echo "  make docs              Show README"
 	@echo ""
 	@echo "Examples:"
-	@echo "  make dev test-v              # Stack + all tests"
-	@echo "  make build \u0026\u0026 $(BIN)/gratia   # Build and run"
-	@echo "  make test-db test-llmgateway  # Specific suites"
+	@echo "  cd deploy/k3s-dev && make dev && make seed"
+	@echo "  make build && $(BIN)/gratia"
 	@echo ""
 
 # =============================================================================
