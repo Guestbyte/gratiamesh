@@ -22,6 +22,7 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/docs"
 	"gratia/internal/jobs"
+	"gratia/internal/jobs/grpcserver"
 	"gratia/internal/llmgateway"
 	gratiamiddleware "gratia/internal/middleware"
 	"gratia/internal/observability"
@@ -225,10 +226,22 @@ func (s *Server) Run() {
 	}
 
 	if !role.IsAPI() {
-		// Worker pod: skip the public HTTP listener. Bootstrap is complete;
-		// jobs and schedules are running. Block forever so the pod stays up
-		// until SIGTERM.
-		log.Printf("[boot] role=worker: HTTP listener disabled; jobs runner active")
+		// Worker pod: skip the public HTTP listener and serve the gRPC
+		// health + job-router service on GRPC_PORT (default 8081). The
+		// gRPC port is what Kubernetes probes (and the api pod, post R6)
+		// dial into; until the job-router RPC lands, only the standard
+		// health check is available.
+		grpcAddr := ":" + os.Getenv("GRPC_PORT")
+		if grpcAddr == ":" {
+			grpcAddr = ":8081"
+		}
+		grpcSrv := grpcserver.New(grpcAddr, nil)
+		go func() {
+			if err := grpcSrv.Serve(); err != nil {
+				log.Printf("grpcserver: %v", err)
+			}
+		}()
+		log.Printf("[boot] role=worker: HTTP listener disabled; gRPC server on %s, jobs runner active", grpcSrv.Addr())
 		printStartupBanner("disabled", startedAt)
 		select {}
 	}
