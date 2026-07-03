@@ -40,80 +40,255 @@
 
 ## 2. Concepto 1 — Self-contained data agent (punto 1 del video)
 
-### 2.1. El agente (V1)
+### 2.1. El agente (V1) — Monorepo con 2 imágenes y 2 roles
 
-**Componentes mínimos:**
+> **Arquitectura consolidada (2026-07-02, Fernando):** 1 monorepo Go, 2 imágenes independientes vía build tags, 2 roles (`api` y `worker`), comunicación gRPC streaming, contratos Arrow/NDJSON.
+
+**El data agent NO es un proceso físico dedicado.** Es una fila en `gratia.data_agents` + un Parquet en SeaweedFS. Los pods `gratiamesh-worker` son un **pool de cómputo stateless y genérico** que ejecuta cualquier data agent bajo demanda. Esto se alinea con `DEPLOY.md` §12.6 (variantes de imagen) y `SANDBOX_PLAN.md` §12.5 (operator).
+
+**Las 2 imágenes del monorepo:**
+
+| Imagen | Build tag | CGO | Base | Rol | Responsabilidad |
+|---|---|---|---|---|---|
+| `gratiamesh-api:[VERSION]` | `-tags api` | 0 | `gcr.io/distroless/static-debian12:nonroot` | `api` | HTTP server, UI, Eino, Bifrost, PG, validación de tokens. **NO carga DuckDB.** |
+| `gratiamesh-worker:[VERSION]` | `-tags worker` | 1 | `debian:bookworm-slim` | `worker` | DuckDB in-process, pipeline medallion, sirve gRPC interno. **NO expone HTTP público.** |
+
+**El flag `GRATIA_ROLE=api|worker|lite` controla el comportamiento del binario.** Mismo binario, 3 modos de despliegue.
+
+**Diagrama de flujo de un `Ask`:**
+
+```
+User → gratiamesh-api (distroless, 256Mi, NO DuckDB)
+        │  1. Authn + RBAC + rate limit
+        │  2. LLM (Bifrost) genera SQL basado en schema
+        │  3. POST grpc://gratiamesh-worker:8081/internal/duckdb-query
+        │     Body: { sql: "SELECT ...", data_agent_id, user_id }
+        │     Stream: Arrow RecordBatches (o NDJSON si dataset es chico)
+        │     Response: { rows: [...], duration_ms, row_count }
+        │  4. LLM (Bifrost) formatea respuesta en lenguaje natural
+        ▼
+      User recibe respuesta
+```
+
+**Componentes del API (rol `api`):**
 
 ```go
-// internal/dataagent/agent.go
-package dataagent
+// internal/cmd/api.go
+// +build api
 
-type DataAgent struct {
-    ID          string
-    Name        string
-    Indicator   string  // unique
-    LLM         *BifrostClient  // for SQL generation
-    DuckDB      *sql.DB         // in-memory, per-agent
-    ParquetPath string          // dataset to load on boot
-    Schema      string          // SQL schema (auto-extracted from Parquet)
-    CreatedAt   time.Time
+package main
+
+type DataAgentAPI struct {
+    Bifrost       *llmgateway.BifrostClient
+    WorkerClient   *workergrpc.Client
+    SchemaCache    *schemacache.LRU  // cachea el schema por data_agent_id
+    Validator      *sqlvalidator.Validator  // primera capa de defensa
+    Healthz        *atomic.Bool
 }
 
-func (a *DataAgent) Boot(ctx context.Context) error {
-    // 1. Descargar Parquet a un path local (emptyDir montado en /tmp del pod)
-    //    Esto evita el round-trip a S3 en cada query y permite que DuckDB
-    //    procese los datos a velocidad de vértigo desde archivo local.
-    if err := a.downloadToLocal(ctx); err != nil {
-        return err
+func (api *DataAgentAPI) Ask(ctx context.Context, agentID, userID, question string) (string, error) {
+    // 1. Schema cache (LRU, evita pedir el schema al worker cada vez)
+    schema, _ := api.SchemaCache.Get(agentID)
+    if schema == nil {
+        schema = api.fetchSchemaFromWorker(ctx, agentID)
+        api.SchemaCache.Set(agentID, schema)
     }
 
-    // 2. Abrir DuckDB apuntando a un archivo WAL local (no :memory:).
-    //    Ventaja: si el proceso muere a mitad de un query, el WAL se
-    //    recupera. Con :memory: perderíamos el estado completo.
-    db, err := sql.Open("duckdb", "/tmp/data-agent.duckdb")
+    // 2. LLM genera SQL
+    sql := api.Bifrost.GenerateSQL(ctx, question, schema)
+
+    // 3. Validar SQL (defense in depth, antes de enviar al worker)
+    if err := api.Validator.Check(sql); err != nil {
+        return "", err
+    }
+
+    // 4. Ejecutar en el worker via gRPC
+    rows, err := api.WorkerClient.Query(ctx, &worker.QueryRequest{
+        Sql:         sql,
+        DataAgentId: agentID,
+        UserId:      userID,
+    })
+    if err != nil { return "", err }
+
+    // 5. LLM formatea respuesta
+    return api.Bifrost.NaturalLanguage(ctx, question, rows), nil
+}
+```
+
+**Componentes del Worker (rol `worker`):**
+
+```go
+// internal/cmd/worker.go
+// +build worker
+
+package main
+
+type WorkerServer struct {
+    DuckDB          *sql.DB           // CGO, in-process
+    SchemaCache     *schemacache.LRU
+    LocalCache      *lru.LRU         // Parquet files en emptyDir Memory, LRU eviction
+    Semaphore       chan struct{}    // throttle N queries concurrentes
+    Healthz         *atomic.Bool
+}
+
+func (w *WorkerServer) Boot(ctx context.Context) error {
+    // 1. Crear DuckDB file-backed en emptyDir Memory
+    db, err := sql.Open("duckdb", "/tmp/worker.duckdb")
     if err != nil { return err }
 
-    // 3. Crear VIEW (no TABLE) sobre el Parquet local.
-    //    Ventaja: DuckDB no duplica los datos en RAM. Lee del archivo
-    //    y solo cachea en memoria lo que necesita (índices, agregaciones).
-    //    Antes con CREATE TABLE AS SELECT * FROM read_parquet(...) duplicábamos
-    //    el consumo: Parquet comprimido en /tmp + tabla descomprimida en RAM.
-    _, err = db.ExecContext(ctx,
-        fmt.Sprintf("CREATE VIEW data AS SELECT * FROM read_parquet('/tmp/data.parquet')"))
-    if err != nil { return err }
+    // 2. Aplicar los 5 flags de hardening (ver §2.6)
+    if err := w.applyHardening(ctx, db); err != nil { return err }
 
-    // 4. Extraer schema (LLM o heurística)
-    a.Schema = a.ExtractSchema(ctx, db)
-    a.DuckDB = db
+    // 3. SetMaxOpenConns(8) en Go (queries sobrantes hacen cola)
+    db.SetMaxOpenConns(8)
+    db.SetMaxIdleConns(4)
+    db.SetConnMaxLifetime(time.Hour)
+
+    // 4. memory_limit = 80% del pod (Downward API)
+    // 5. threads = K8S_POD_CPU_LIMIT_MILLICORES / 1000
+
+    w.DuckDB = db
+    w.LocalCache = lru.NewLRU(2*GB, lru.EvictionLRU)  // LRU con techo de memoria
+    w.Semaphore = make(chan struct{}, 8)  // max 8 queries concurrentes
+    w.Healthz.Store(true)
     return nil
 }
 
-func (a *DataAgent) downloadToLocal(ctx context.Context) error {
-    // Descargar Parquet de SeaweedFS/S3 al emptyDir /tmp del pod.
-    // El emptyDir vive en la RAM del nodo (medium: Memory), lo que hace
-    // que el acceso sea aún más rápido que disco.
-    // Implementación: GET al endpoint SeaweedFS, write a /tmp/data.parquet.
-    // ... (código específico de SeaweedFS client)
-    return nil
+func (w *WorkerServer) Query(ctx context.Context, req *worker.QueryRequest) (*worker.QueryResponse, error) {
+    // 1. Throttle via semáforo (Go channels, no PG)
+    select {
+    case w.Semaphore <- struct{}{}:
+        defer func() { <-w.Semaphore }()
+    case <-ctx.Done():
+        return nil, ctx.Err()
+    }
+
+    // 2. Resolver el Parquet: local cache o HTTP Range Request
+    localPath, err := w.resolveParquet(ctx, req.DataAgentId)
+    if err != nil { return nil, err }
+
+    // 3. Ejecutar query en DuckDB
+    // 4. Devolver rows como stream Arrow RecordBatches o NDJSON
+    //    (la API solo actúa como puente, NO interpreta los datos)
+    return w.executeAndStream(ctx, localPath, req.Sql)
 }
 
-func (a *DataAgent) Answer(ctx context.Context, question string) (string, error) {
-    // 1. LLM genera SQL basado en schema + question
-    sql := a.LLM.GenerateSQL(ctx, question, a.Schema)
-    // 2. Validar SQL (whitelist de operaciones: solo SELECT, no DROP/DELETE)
-    if err := validateSQL(sql); err != nil { return "", err }
-    // 3. Ejecutar en DuckDB local
-    rows, _ := a.DuckDB.QueryContext(ctx, sql)
-    // 4. LLM formatea respuesta en lenguaje natural
-    return a.LLM.NaturalLanguage(ctx, question, rows), nil
+func (w *WorkerServer) resolveParquet(ctx context.Context, agentID string) (string, error) {
+    // LRU: si el Parquet está en emptyDir Memory, devolver path local
+    if path, ok := w.LocalCache.Get(agentID); ok {
+        return path, nil
+    }
+
+    // Tamaño del Parquet
+    size, err := w.ParquetSize(ctx, agentID)
+
+    // Estrategia por tamaño:
+    if size < LRU_THRESHOLD {  // 1.5 GB
+        // Descargar a emptyDir Memory
+        path := w.downloadToEmptyDir(ctx, agentID)
+        w.LocalCache.Set(agentID, path)  // LRU eviction automático
+        return path, nil
+    } else {
+        // Demasiado grande para memoria. NO descargar. DuckDB hace
+        // HTTP Range Requests directo a SeaweedFS (S3-compat).
+        // Solo lee los row groups necesarios, no el Parquet entero.
+        return w.ParquetURL(ctx, agentID)  // "s3://..." en vez de "/tmp/..."
+    }
+}
+```
+
+**gRPC contract (genérico, no atado al schema):**
+
+```protobuf
+// proto/worker.proto
+syntax = "proto3";
+package gratia.worker.v1;
+
+service Worker {
+    // Ejecuta query, devuelve stream de Arrow RecordBatches.
+    rpc Query(QueryRequest) returns (stream QueryResponse) {}
+
+    // Health check (usado por readinessProbe).
+    rpc Healthz(Empty) returns (HealthResponse) {}
+}
+
+message QueryRequest {
+    string sql = 1;
+    string data_agent_id = 2;
+    string user_id = 3;
+    // El worker NO recibe schema (ya está en el agente).
+    // El worker NO recibe el Parquet (lo resuelve solo).
+}
+
+message QueryResponse {
+    // Arrow RecordBatch serializado (formato Arrow IPC).
+    // O NDJSON comprimido si Arrow es overkill.
+    bytes data = 1;
+    string format = 2;  // "arrow" | "ndjson"
+    int32 row_count = 3;
+    int32 duration_ms = 4;
+    Schema schema = 5;  // opcional, para que la API sepa qué columnas hay
+}
+
+message Schema {
+    repeated Column columns = 1;
+    message Column {
+        string name = 1;
+        string type = 2;  // "INTEGER", "VARCHAR", etc
+    }
+}
+```
+
+**Por qué gRPC streaming + Arrow:**
+- **gRPC sobre HTTP/2 multiplexado**: múltiples queries en paralelo sobre la misma conexión.
+- **Arrow RecordBatches**: formato columnar, cero-copy, eficiente para transferir a LLM.
+- **Schema genérico en el contrato**: la API no necesita conocer las columnas, el worker las incluye en cada `QueryResponse` por si la API las cachea.
+- **NDJSON como fallback**: si el dataset es chico, NDJSON es más simple (sin overhead de Arrow).
+
+**Manejo de Parquets grandes (>1.5 GB):**
+
+```go
+// Estrategia: HTTP Range Requests directo a SeaweedFS
+// Parquet tiene estructura columnar con footer + row groups.
+// DuckDB puede leer solo los row groups necesarios con un HTTP range request
+// por cada uno. NO descarga el Parquet entero.
+
+func (w *WorkerServer) executeOnRemoteParquet(ctx context.Context, parquetURL, sql string) (*QueryResponse, error) {
+    // DuckDB soporta HTTP range reads nativamente:
+    // SELECT * FROM read_parquet('s3://bucket/path.parquet')
+    // (configurando httpfs extension si no lo está)
+    rows, err := w.DuckDB.QueryContext(ctx, fmt.Sprintf(
+        "CREATE VIEW temp_data AS SELECT * FROM read_parquet('%s')",
+        parquetURL,
+    ))
+    if err != nil { return nil, err }
+    // Ahora ejecuta la query sobre la VIEW remota
+    // ... el resto igual que con Parquet local
 }
 ```
 
 **Latencia esperada:**
-- Boot: ~200-500ms (cargar Parquet de 100MB).
-- Query: ~5-20ms (DuckDB in-memory, sin network).
-- LLM (SQL generation + natural language): ~1-3s.
-- **Total: ~1-3s** (vs ~3-6s con RAG tradicional + multiple retrievals).
+- API procesa (Bifrost SQL gen): ~1-2s
+- gRPC API → worker: ~1-5ms (HTTP/2 multiplexado en red interna)
+- Worker DuckDB query: ~5-50ms (small) o ~50-200ms (large con range requests)
+- gRPC worker → API: ~1-5ms
+- API Bifrost format: ~1-2s
+- **Total: ~2-4s** (vs ~1-3s con DuckDB in-process, +1s por la comunicación gRPC)
+
+**El +1s es aceptable** porque el LLM domina la latencia total. La gRPC es despreciable comparada con el LLM.
+
+**Las 5 flags de hardening del motor** (de §2.6) **se aplican al worker, no al API.** El API no tiene DuckDB.
+
+**El SQL validator de §2.3 se aplica en el API antes de enviar la query al worker.** El worker NO valida (es trusted; el API ya validó). **Defense in depth en 3 capas:** API validator + gRPC transport + worker hardening.
+
+**Motivación del rediseño (vs DuckDB in-process en monolito):**
+- ✅ **distroless preservado en el API** (la imagen que sirve a usuarios sigue siendo minimal).
+- ✅ **CGO=0 preservado en el API**.
+- ✅ **Aislamiento de fallos**: si DuckDB segfault, muere el worker, el API sigue sirviendo.
+- ✅ **Cold start del API**: 0ms (no carga DuckDB).
+- ✅ **Update de DuckDB**: rebuild solo `gratiamesh:worker`, el API no se toca.
+- ✅ **Resource isolation**: API 256Mi, worker 2Gi (con RAM para Parquets).
+- ✅ **Lite (opt-in)**: `GRATIA_ROLE=lite` = API + worker en un solo pod con imagen `gratiamesh:full` (debian-slim + DuckDB). Para edge/educación.
 
 ### 2.2. Storage del Parquet
 
@@ -757,21 +932,21 @@ Si p99 > 100ms, considerar subir `SetMaxOpenConns` (más concurrencia) o subir l
 
 ### 3.1. Fetch on boot (default V1)
 
-**Implementación:** el `DataAgent` tiene un `Boot()` que carga el Parquet de SeaweedFS al inicio. Si el container muere y se recrea (scale-to-zero), el nuevo hace fetch again.
+**Implementación:** el worker (rol `worker`) tiene un `Boot()` que carga el Parquet de SeaweedFS al inicio en su emptyDir Memory. Si el pod muere y se recrea (scale-to-zero KEDA), el nuevo hace fetch again.
 
 **Pro:** simple, sin state externo.
-**Contra:** si el Parquet es >500MB, el boot tarda. **Para >500MB → sidecar.**
+**Contra:** si el Parquet es >1.5GB, el boot tarda Y consume mucha RAM. **Para >1.5GB → patrón 3.4 (HTTP Range Requests).**
 
-**Caso real para GratiaMesh:** UC-04 text-to-SQL. Un agente tiene un Parquet con la metadata de las tablas de un cliente (10K tablas, ~200MB). Al boot, el agente carga el Parquet. El LLM puede hacer queries sobre el schema ("dame las tablas que tengan 'customer' en el nombre"). Sin network hop durante el query.
+**Caso real para GratiaMesh:** UC-04 text-to-SQL. Un agente tiene un Parquet con la metadata de las tablas de un cliente (10K tablas, ~200MB). Al boot, el worker carga el Parquet en emptyDir Memory. La API hace query via gRPC. Sin network hop entre el worker y el Parquet local.
 
 ### 3.2. Sidecar volume (V1.5, con SANDBOX)
 
-**Implementación:** modo A image-based del SANDBOX_PLAN. El data agent es una imagen Docker con:
-- El binario Go de GratiaMesh.
+**Implementación:** modo A image-based del SANDBOX_PLAN. El worker tiene:
+- El binario Go (con build tag `worker`, CGO=1).
 - Un volume mount con el dataset (Parquet, CSV, etc).
 - DuckDB carga del volume al boot (network = 0).
 
-**Pro:** instant boot, datasets grandes OK.
+**Pro:** instant boot, datasets grandes OK, no consume emptyDir Memory.
 **Contra:** requiere K8s (SANDBOX_PLAN). No funciona en single-binary.
 
 ### 3.3. Sharded fleet (V3, multi-tenant)
@@ -790,6 +965,47 @@ Master agent recibe query, identifica el shard relevante, delega al worker, comb
 **Caso:** un cliente con 50M rows que no caben en 1 DuckDB (memoria del pod). Sharded fleet escala horizontal.
 
 **Esfuerzo:** 3-4 sprints. **P3, no antes.**
+
+### 3.4. HTTP Range Requests para Parquets grandes (>1.5 GB)
+
+**Implementación:** el worker **NO descarga el Parquet**. En su lugar, DuckDB ejecuta queries que leen directo de la URL S3 con HTTP Range Requests, leyendo solo los row groups necesarios.
+
+```go
+// El worker recibe una query, la ejecuta sobre el Parquet remoto:
+db.ExecContext(ctx, fmt.Sprintf(
+    "CREATE VIEW data AS SELECT * FROM read_parquet('%s')", parquetURL,
+))
+// DuckDB internamente hace HTTP GET con Range: bytes=X-Y por cada row group
+// que necesita. NO descarga el Parquet entero.
+rows, _ := db.QueryContext(ctx, userSQL)
+```
+
+**Requisitos:** `httpfs` extension habilitada en DuckDB (viene por default).
+
+**Cuándo aplica:** cuando el LRU cache rechaza un Parquet por tamaño (>1.5GB configurado). En vez de descargar, devuelve la URL S3 y DuckDB hace streaming de los row groups.
+
+**Pro:**
+- Sin boot time (no descarga).
+- Sin consumo de RAM del pod (los row groups se cachean solo si el worker decide).
+- Funciona con datasets arbitrariamente grandes (TB).
+- Compatible con cualquier S3-compat (SeaweedFS, MinIO, AWS S3).
+
+**Contra:**
+- Latencia por query: cada row group requiere un HTTP round-trip (~10-50ms cada uno, 10-50ms por row group en LAN).
+- DuckDB hace cache LRU de los row groups, pero no es persistente.
+- Para queries que tocan muchos row groups, el tiempo total puede ser >500ms.
+
+**Estrategia de selección en el worker:**
+
+| Tamaño del Parquet | Patrón | Razón |
+|---|---|---|
+| < 50 MB | 3.1 Fetch on boot | Sin latencia de red por query. |
+| 50 MB - 1.5 GB | 3.1 Fetch on boot (LRU cache) | Mejor balance memoria/latencia. |
+| > 1.5 GB | 3.4 HTTP Range Requests | No se puede descargar entero. |
+
+**Criterio de éxito:** un Parquet de 10GB se queryable en el worker sin OOM. Latencia p95 de queries < 2s para queries que tocan < 5 row groups.
+
+**Esfuerzo:** 0 LOC extra. `httpfs` ya está en DuckDB-go (`marcboeker/go-duckdb`). Solo cambiar la resolución del path en `resolveParquet()`.
 
 ---
 
@@ -1094,18 +1310,23 @@ CREATE TABLE gratia.glossary (
 
 | # | Decisión | Resolución |
 |---|---|---|
-| 1 | Engine del data agent | DuckDB in-process (file-backed en emptyDir Memory). CHDB backup. |
+| 1 | Engine del data agent | DuckDB in-process en el **worker** (no en el API). CHDB backup. |
 | 2 | Source del data agent | Data product (recomendado), knowledge directo, Parquet custom, o SQL query. |
-| 3 | Validación de SQL | Whitelist (parser ANTLR) + LIMIT + max query time. Bloquea DROP/DELETE/etc. |
+| 3 | Validación de SQL | Whitelist (parser ANTLR) en el **API** antes de enviar al worker. Defense in depth. |
 | 4 | Capa semántica | Medallion Bronze→Silver→Gold. Entities + relations + data products + glossary + PII registry. |
 | 5 | NER default | GLiNER (zero-shot, configurable, sin coste). LLM-as-ner opt-in. |
-| 6 | Cold start del data agent | Fetch on boot default. Sidecar para >500MB. Sharded V3. |
+| 6 | Cold start del data agent | Fetch on boot default. HTTP Range Requests para >1.5 GB. Sharded V3. |
 | 7 | PII handling | 4 modos: allow/mask/redact/block. Auto-detect con regex + LLM. |
 | 8 | Glosario | Per-tenant estricto (security B2B). Admin edita y aprueba. |
 | 9 | Data products versionados | Sí, semver. Permite evolución sin romper data agents viejos. |
 | 10 | Linaje | Tabla `gratia.data_lineage` con formato OpenLineage. Visualización en V2. |
-| 11 | Concurrencia | 1 proceso Go = 1 conexión DuckDB in-memory. N lectores concurrentes OK. V1.5 KEDA con réplicas in-memory independientes. |
-| 12 | Storage del Parquet | emptyDir Memory (`medium: Memory, sizeLimit`). DuckDB con VIEW (no TABLE). |
+| 11 | Concurrencia | Worker: `SetMaxOpenConns(8)` + Go channel semaphore. N lectores concurrentes OK. KEDA para escala. |
+| 12 | Storage del Parquet | emptyDir Memory (`medium: Memory, sizeLimit`). DuckDB con VIEW (no TABLE). LRU eviction. |
+| 13 | **Monorepo, 2 imágenes, 2 roles** | 1 monorepo Go, build tags `api` y `worker`. `gratiamesh-api` (distroless, CGO=0) y `gratiamesh-worker` (debian-slim, CGO=1). Mismo binario. |
+| 14 | **Comunicación API ↔ worker** | gRPC streaming sobre HTTP/2 multiplexado. Contrato genérico: el worker devuelve Arrow RecordBatches o NDJSON, no columnas tipadas. |
+| 15 | **Manejo de Parquets grandes** | >1.5 GB: HTTP Range Requests directo a S3 (DuckDB `httpfs`). No se descarga. Lee row groups por demanda. |
+| 16 | **Throttle de queries en worker** | Go channels (`chan struct{}` con buffer = 8). No PG, no Redis. In-process. Cero latencia. |
+| 17 | **LRU cache del Parquet** | emptyDir Memory con techo. Si llega un Parquet >techo, se evicta el menos usado recientemente. Background goroutine. |
 
 **Decisiones detalladas:** §2.6.5 (concurrencia y hardening, 11 decisiones operacionales) y §9 (6 decisiones cerradas para OpenSpec, refresh/glosario/lineage/GLiNER/PII/SQL).
 
