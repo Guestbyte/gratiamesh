@@ -1,0 +1,42 @@
+{{- if .Values.bifrost.enabled }}
+{{- $pgUser := .Values.postgres.auth.username | default "gratiamesh" }}
+{{- $pgDb := .Values.postgres.auth.database | default "gratiamesh" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-bifrost-config
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: bifrost
+data:
+  config.json: |
+    {
+      "$schema": "https://www.getbifrost.ai/schema",
+      "encryption_key": "env.BIFROST_ENCRYPTION_KEY",
+      "providers": {},
+      "config_store": {
+        "enabled": true,
+        "type": "postgres",
+        "config": {
+          "host": {{ printf "%s-postgres" (include "gratiamesh.fullname" .) | quote }},
+          "port": "5432",
+          "user": {{ $pgUser | quote }},
+          "password": "env.BIFROST_DB_PASSWORD",
+          "db_name": {{ $pgDb | quote }},
+          "ssl_mode": "disable",
+          "max_idle_conns": 5,
+          "max_open_conns": 20
+        }
+      },
+      "logs_store": {
+        "enabled": true,
+        "type": "sqlite",
+        "config": {
+          "path": "/tmp/bifrost-logs.db"
+        }
+      },
+      "client": {
+        "enable_logging": true
+      }
+    }
+{{- end }}

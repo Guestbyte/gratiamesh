@@ -1,0 +1,51 @@
+# ============================================================================
+# values-prod-api.yaml — Production: api distroless, worker debian-slim.
+# ============================================================================
+
+deploymentMode: "all"
+
+api:
+  enabled: true
+  replicas: 2
+  image:
+    repository: gratiamesh
+    tag: latest  # distroless
+  dev:
+    enabled: false
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits:   { cpu: 500m, memory: 256Mi }
+
+worker:
+  enabled: true
+  replicas: 1
+  image:
+    repository: gratiamesh
+    tag: full  # debian-slim con DuckDB
+  dev:
+    enabled: false
+  resources:
+    requests: { cpu: 500m, memory: 512Mi }
+    limits:   { cpu: 2, memory: 2Gi }
+
+apiConfig:
+  logLevel: "info"
+  jwt:
+    secret: ""  # viene de un Secret externo (Vault, Sealed Secrets, etc.)
+    ttlHours: 24
+
+ingress:
+  enabled: true
+  className: traefik
+  hosts:
+    - host: gratiamesh.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: gratiamesh-tls
+      hosts:
+        - gratiamesh.example.com
+
+networkPolicy:
+  enabled: true

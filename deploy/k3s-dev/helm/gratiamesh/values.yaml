@@ -1,0 +1,302 @@
+# ============================================================================
+# values.yaml — Defaults del chart de gratia.
+# ============================================================================
+# Este archivo contiene los defaults. Los modos (dev, prod-api, prod-worker,
+# lite) se aplican con -f values-<mode>.yaml en el Makefile.
+
+# ----------------------------------------------------------------------------
+# Configuración global
+# ----------------------------------------------------------------------------
+
+nameOverride: ""
+fullnameOverride: ""
+
+# ----------------------------------------------------------------------------
+# Modo de despliegue
+# ----------------------------------------------------------------------------
+# Opciones:
+#   - "all"        → api + worker (producción normal, default)
+#   - "api"        → solo api (worker existe pero no se despliega)
+#   - "worker"     → solo worker (api existe pero no se despliega)
+#   - "lite"       → single pod con todo (lite mode, sin DuckDB en api)
+# Modo dev usa "all" + bind mounts.
+# ----------------------------------------------------------------------------
+
+deploymentMode: "all"
+
+# ----------------------------------------------------------------------------
+# Imágenes
+# ----------------------------------------------------------------------------
+
+image:
+  # Imagen base (production). En dev se sobrescribe con values-dev.yaml.
+  repository: gratiamesh
+  tag: latest
+  pullPolicy: IfNotPresent  # pull de registry si no está local. Cero import manual.
+
+# Imagen dev (legacy; modo dev usa devRuntime.golangImage en values-dev.yaml).
+devImage:
+  repository: gratiamesh-dev
+  tag: dev
+  pullPolicy: IfNotPresent
+
+# ----------------------------------------------------------------------------
+# Modo de cada pod (api/worker/lite)
+# ----------------------------------------------------------------------------
+
+# Valores: "api", "worker", "lite"
+# En modo "all" se despliegan 2 deployments (api + worker).
+# En modo "lite" se despliega 1 deployment con ambos roles.
+api:
+  role: api
+  enabled: true
+  replicas: 2
+  image:
+    repository: gratiamesh
+    tag: latest
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits:   { cpu: 500m, memory: 256Mi }
+
+worker:
+  role: worker
+  enabled: true
+  replicas: 1
+  image:
+    repository: gratiamesh
+    tag: full   # tag del worker (debian-slim con DuckDB)
+  resources:
+    requests: { cpu: 500m, memory: 512Mi }
+    limits:   { cpu: 2, memory: 2Gi }
+
+# ----------------------------------------------------------------------------
+# Lite mode (single-binary con DuckDB)
+# ----------------------------------------------------------------------------
+
+lite:
+  enabled: false  # true solo si deploymentMode: "lite"
+  replicas: 1
+  image:
+    repository: gratiamesh
+    tag: full   # imagen con DuckDB
+  resources:
+    requests: { cpu: 500m, memory: 512Mi }
+    limits:   { cpu: 2, memory: 2Gi }
+
+# ----------------------------------------------------------------------------
+# Configuración del api
+# ----------------------------------------------------------------------------
+
+apiConfig:
+  # Puerto HTTP del api
+  httpPort: 8080
+
+  # gRPC port del worker (expuesto en el service del worker)
+  workerGrpcPort: 8081
+
+  # DATABASE_URL (sustituye ${DB_USER}, ${DB_PASSWORD}, etc. desde secret)
+  databaseUrl: "postgres://gratiamesh:gratiamesh@gratiamesh-postgres:5432/gratiamesh?sslmode=disable"
+
+  # Bifrost (LLM gateway)
+  bifrost:
+    baseUrl: "http://gratiamesh-bifrost:8080"
+
+  # JWT
+  jwt:
+    secret: "dev-secret-change-in-prod"
+    ttlHours: 24
+
+  # Logging
+  logLevel: "info"
+
+  # Health check
+  healthzPath: "/health"
+
+  # gRPC client al worker
+  worker:
+    address: "gratiamesh-worker:8081"
+    timeoutSeconds: 30
+
+# ----------------------------------------------------------------------------
+# Configuración del worker
+# ----------------------------------------------------------------------------
+
+workerConfig:
+  # gRPC port (interno, no se expone al exterior)
+  grpcPort: 8081
+
+  # Resource limits para DuckDB
+  duckdb:
+    # Porcentaje del pod memory que DuckDB puede usar
+    memoryLimitPercent: 80
+    # Threads = K8S_POD_CPU_LIMIT_MILLICORES / 1000
+    # Detectado via Downward API automáticamente
+    defaultThreads: 2
+    # LRU cache size (bytes) en emptyDir Memory
+    lruCacheBytes: "2Gi"
+    # Threshold para HTTP Range Requests (bytes)
+    rangeRequestThresholdBytes: "1.5Gi"
+    # Path del emptyDir Memory
+    dataPath: "/tmp/data-agent"
+
+  # Health check
+  healthzPath: "/health"
+
+  # Logging
+  logLevel: "info"
+
+  # SetMaxOpenConns (connection pool cap en Go)
+  maxOpenConns: 8
+  maxIdleConns: 4
+  connMaxLifetimeSeconds: 3600
+  connMaxIdleSeconds: 600
+
+  # Hardening flags del motor (defense in depth)
+  hardening:
+    enableExternalAccess: false
+    lockConfiguration: true
+    maxExpressionDepth: 1000
+
+# ----------------------------------------------------------------------------
+# Configuración común
+# ----------------------------------------------------------------------------
+
+config:
+  logLevel: "info"
+  appEnv: "production"
+
+# ----------------------------------------------------------------------------
+# Postgres (subchart o incluido aquí para dev)
+# ----------------------------------------------------------------------------
+
+postgres:
+  enabled: true
+  image:
+    repository: pgvector/pgvector
+    tag: "pg16"
+  auth:
+    username: gratiamesh
+    password: gratiamesh
+    database: gratiamesh
+  persistence:
+    enabled: true
+    size: 5Gi
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits:   { cpu: 500m, memory: 1Gi }
+
+# ----------------------------------------------------------------------------
+# Bifrost (LLM gateway)
+# ----------------------------------------------------------------------------
+
+bifrost:
+  enabled: true
+  image:
+    repository: maximhq/bifrost
+    tag: "v1.5.0"
+  service:
+    port: 8080
+  # Alineado con bifrost_config.json + docker-compose (sin providers por env).
+  encryptionKey: "changeme"
+  # Password del usuario Postgres para config_store (por defecto = postgres.auth.password).
+  dbPassword: ""
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits:   { cpu: 500m, memory: 512Mi }
+
+# ----------------------------------------------------------------------------
+# SeaweedFS (S3-compatible)
+# ----------------------------------------------------------------------------
+
+seaweedfs:
+  enabled: true
+  image:
+    repository: chrislusf/seaweedfs
+    tag: "3.80"
+  service:
+    s3Port: 8333
+    httpPort: 8333
+  persistence:
+    enabled: true
+    size: 20Gi
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits:   { cpu: 500m, memory: 512Mi }
+
+# ----------------------------------------------------------------------------
+# MinIO (alternativa S3, opcional)
+# ----------------------------------------------------------------------------
+
+minio:
+  enabled: false
+  image:
+    repository: minio/minio
+    tag: latest
+  auth:
+    rootUser: minioadmin
+    rootPassword: minioadmin
+  service:
+    apiPort: 9000
+    consolePort: 9001
+  persistence:
+    enabled: true
+    size: 20Gi
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits:   { cpu: 500m, memory: 512Mi }
+
+# ----------------------------------------------------------------------------
+# Tika (text extraction)
+# ----------------------------------------------------------------------------
+
+tika:
+  enabled: true
+  image:
+    repository: apache/tika
+    tag: latest-full
+  service:
+    port: 9998
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits:   { cpu: 500m, memory: 1Gi }
+
+# ----------------------------------------------------------------------------
+# Redis (opcional, para V2)
+# ----------------------------------------------------------------------------
+
+redis:
+  enabled: false
+  image:
+    repository: redis
+    tag: "7-alpine"
+  service:
+    port: 6379
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits:   { cpu: 200m, memory: 256Mi }
+
+# ----------------------------------------------------------------------------
+# Ingress
+# ----------------------------------------------------------------------------
+
+ingress:
+  enabled: true
+  className: traefik
+  annotations: {}
+  hosts:
+    - host: gratiamesh.localhost
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []  # sin TLS en dev
+
+# ----------------------------------------------------------------------------
+# Network Policies (k3s-dev, dev/prod-api/prod-worker pueden variarlas)
+# ----------------------------------------------------------------------------
+
+networkPolicy:
+  enabled: true
+  # API solo acepta ingress de Traefik (Ingress controller).
+  # API solo puede hablar con postgres, bifrost, worker.
+  # Worker solo acepta ingress de la API.
+  # Worker puede hablar con postgres, seaweedfs, minio.

@@ -1,0 +1,269 @@
+# k3s-dev/Makefile
+# ============================================================================
+# Comandos para gestionar el entorno de desarrollo k3s + helm chart de gratia.
+# ============================================================================
+
+# Variables
+K3S_CONFIG      := ~/.kube/config
+KUBECONFIG_ENV  := KUBECONFIG=$(K3S_CONFIG)
+HELM_CHART      := ./helm/gratiamesh
+RELEASE_NAME    := gratiamesh-dev
+NAMESPACE       := gratiamesh
+REPO_ROOT       := $(abspath $(CURDIR)/../..)
+BACKEND_SRC     := $(REPO_ROOT)/gratia-backend
+GOMOD_CACHE     ?= $(HOME)/go/pkg/mod
+GO_BUILD_CACHE  ?= $(HOME)/.cache/go-build
+GRATIA_URL      ?= https://gratiamesh.local
+
+# Bind-mount paths for dev mode (computed from repo root, not committed).
+HELM_DEV_SETS   := \
+	--set devRuntime.sourcePath=$(BACKEND_SRC) \
+	--set devRuntime.goModCachePath=$(GOMOD_CACHE) \
+	--set devRuntime.goBuildCachePath=$(GO_BUILD_CACHE)
+
+# ============================================================================
+# Setup
+# ============================================================================
+
+.PHONY: help
+help: ## Mostrar esta ayuda
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-25s\033[0m %s\n", $$1, $$2}'
+
+.PHONY: install
+install: ## Instalar k3s single-node + configurar kubectl
+	@./install.sh
+
+.PHONY: uninstall
+uninstall: ## Destruir el cluster k3s (¡DESTRUCTIVO!)
+	@./uninstall.sh
+
+# ============================================================================
+# TLS con mkcert (cert autofirmado para *.gratiamesh.local)
+# ============================================================================
+
+.PHONY: mkcert-install
+mkcert-install: ## Instalar mkcert (cert local autofirmado)
+	@if command -v mkcert > /dev/null 2>&1; then \
+		echo "mkcert ya está instalado."; \
+		mkcert -version; \
+	else \
+		echo "Instalando mkcert..."; \
+		if [ -f /etc/debian_version ]; then \
+			sudo apt-get update -qq; \
+			sudo apt-get install -y libnss3-tools wget; \
+		fi; \
+		wget -q https://github.com/FiloSottile/mkcert/releases/download/v1.4.4/mkcert-v1.4.4-linux-amd64 -O /tmp/mkcert; \
+		chmod +x /tmp/mkcert; \
+		sudo mv /tmp/mkcert /usr/local/bin/mkcert; \
+		echo "mkcert instalado."; \
+	fi
+
+.PHONY: mkcert-generate
+mkcert-generate: ## Generar cert autofirmado para *.gratiamesh.local y crear Secret
+	@if ! command -v mkcert > /dev/null 2>&1; then \
+		echo "Error: mkcert no está instalado. Ejecuta: make mkcert-install"; \
+		exit 1; \
+	fi
+	@if ! command -v kubectl > /dev/null 2>&1 && ! command -v k3s > /dev/null 2>&1; then \
+		echo "Error: kubectl/k3s no encontrado. Ejecuta: make install"; \
+		exit 1; \
+	fi
+	@echo "Generando cert para *.gratiamesh.local..."
+	@CERTS_DIR=$$HOME/certs; \
+	mkdir -p $$CERTS_DIR; \
+	cd $$CERTS_DIR && \
+		mkcert -cert-file gratiamesh.pem -key-file gratiamesh-key.pem \
+			"gratiamesh.local" \
+			"*.gratiamesh.local" \
+			"localhost" \
+			"127.0.0.1" 2>&1 | tail -5
+	@echo "Creando Secret gratiamesh-local-tls en namespace $(NAMESPACE)..."
+	@KUBECTL_CMD=$$(command -v k3s-kubectl 2>/dev/null || command -v kubectl); \
+	if [ -z "$$KUBECTL_CMD" ]; then \
+		echo "Error: no se encontró kubectl"; \
+		exit 1; \
+	fi; \
+	KUBECONFIG=$(K3S_CONFIG) $$KUBECTL_CMD create namespace $(NAMESPACE) 2>/dev/null || true; \
+	KUBECONFIG=$(K3S_CONFIG) $$KUBECTL_CMD -n $(NAMESPACE) create secret tls gratiamesh-local-tls \
+		--cert=$$HOME/certs/gratiamesh.pem \
+		--key=$$HOME/certs/gratiamesh-key.pem \
+		--dry-run=client -o yaml | KUBECONFIG=$(K3S_CONFIG) $$KUBECTL_CMD apply -f -
+	@echo "✓ Cert y Secret listos."
+
+.PHONY: hosts-add
+hosts-add: ## Añadir entradas a /etc/hosts para *.gratiamesh.local
+	@echo "Añadiendo entradas a /etc/hosts..."
+	@HOSTS="gratiamesh.local api.gratiamesh.local backend.gratiamesh.local worker.gratiamesh.local postgres.gratiamesh.local bifrost.gratiamesh.local seaweedfs.gratiamesh.local tika.gratiamesh.local minio.gratiamesh.local minio-console.gratiamesh.local"; \
+	for H in $$HOSTS; do \
+		if ! grep -qE "(^|[[:space:]])$$H($$|[[:space:]])" /etc/hosts 2>/dev/null; then \
+			sudo sh -c "echo '127.0.0.1 $$H' >> /etc/hosts"; \
+			echo "  + Añadido: $$H"; \
+		else \
+			echo "  ✓ Ya existe: $$H"; \
+		fi; \
+	done
+	@echo "✓ /etc/hosts actualizado."
+
+.PHONY: check-hosts
+check-hosts: ## Verificar que /etc/hosts tiene las entradas necesarias
+	@HOSTS="gratiamesh.local api.gratiamesh.local backend.gratiamesh.local worker.gratiamesh.local postgres.gratiamesh.local bifrost.gratiamesh.local seaweedfs.gratiamesh.local tika.gratiamesh.local minio.gratiamesh.local minio-console.gratiamesh.local"; \
+	MISSING=0; \
+	for H in $$HOSTS; do \
+		if grep -qE "(^|[[:space:]])$$H($$|[[:space:]])" /etc/hosts 2>/dev/null; then \
+			echo "  ✓ $$H"; \
+		else \
+			echo "  ✗ FALTA: $$H"; \
+			MISSING=$$((MISSING+1)); \
+		fi; \
+	done; \
+	if [ $$MISSING -gt 0 ]; then \
+		echo ""; \
+		echo "Ejecuta: make hosts-add"; \
+		exit 1; \
+	fi
+	@echo "✓ Todos los hosts configurados."
+
+.PHONY: tls-clean
+tls-clean: ## Eliminar el Secret de TLS (los archivos en ~/certs/ se conservan)
+	@KUBECTL_CMD=$$(command -v k3s-kubectl 2>/dev/null || command -v kubectl); \
+	KUBECONFIG=$(K3S_CONFIG) $$KUBECTL_CMD delete secret gratiamesh-local-tls -n $(NAMESPACE) 2>/dev/null || echo "El secret no existe."
+	@echo "Los archivos de cert en ~/certs/ se conservan."
+	@echo "Para eliminarlos: rm -f ~/certs/gratiamesh.pem ~/certs/gratiamesh-key.pem"
+
+# ============================================================================
+# Modo DEV (air + bind mounts + hot reload)
+# ============================================================================
+
+.PHONY: dev
+dev: ## Instalar chart en modo dev (golang:1.25-alpine + air + bind-mount)
+	@echo "==> Installing chart in dev mode (golang + air, bind-mount: $(BACKEND_SRC))..."
+	$(KUBECONFIG_ENV) helm upgrade --install $(RELEASE_NAME) $(HELM_CHART) \
+		--namespace $(NAMESPACE) --create-namespace \
+		-f $(HELM_CHART)/values.yaml \
+		-f $(HELM_CHART)/values-dev.yaml \
+		$(HELM_DEV_SETS)
+	@echo "==> Waiting for pods to be ready (first boot: air install + go build may take ~2 min)..."
+	$(KUBECONFIG_ENV) kubectl wait --for=condition=ready pod \
+		-l app.kubernetes.io/component=api \
+		-n $(NAMESPACE) --timeout=600s || true
+	@echo ""
+	@echo "==> DONE. Cluster upgraded."
+	@echo "API:     https://gratiamesh.local"
+	@echo "Logs:    make logs-api"
+	@echo "Kubectl: export KUBECONFIG=$(K3S_CONFIG)"
+
+.PHONY: seed
+seed: ## Import demo LLMs + knowledge + agents (OPENROUTER_API_KEY in repo .env)
+	@bash $(REPO_ROOT)/scripts/seed-import.sh \
+		$(REPO_ROOT)/fixtures/seed/dev-baseline.json \
+		$(GRATIA_URL)
+
+.PHONY: dev-down
+dev-down: ## Desinstalar chart (sin destruir k3s)
+	$(KUBECONFIG_ENV) helm uninstall $(RELEASE_NAME) --namespace $(NAMESPACE) || true
+	$(KUBECONFIG_ENV) kubectl delete namespace $(NAMESPACE) --ignore-not-found
+
+.PHONY: dev-clean
+dev-clean: dev-down ## Limpiar volumes huérfanos
+	$(KUBECONFIG_ENV) kubectl get pv -o json | \
+		jq -r '.items[] | select(.spec.claimRef.namespace=="$(NAMESPACE)") | .metadata.name' | \
+		xargs -I {} $(KUBECONFIG_ENV) kubectl delete pv {} 2>/dev/null || true
+	docker volume prune -f
+
+# ============================================================================
+# Modo PROD-LIKE (imágenes built, sin bind mounts)
+# ============================================================================
+
+.PHONY: build
+build: ## Build de las imágenes production (api distroless + worker debian-slim)
+	docker build -f gratia-backend/Dockerfile --target api -t gratiamesh:latest .
+	docker build -f gratia-backend/Dockerfile --target worker -t gratiamesh:full .
+
+.PHONY: prod-api
+prod-api: build ## Instalar chart con imágenes production (api distroless, worker debian-slim)
+	@./import-image.sh gratiamesh:latest
+	@./import-image.sh gratiamesh:full
+	$(KUBECONFIG_ENV) helm upgrade --install $(RELEASE_NAME) $(HELM_CHART) \
+		--namespace $(NAMESPACE) --create-namespace \
+		-f $(HELM_CHART)/values.yaml \
+		-f $(HELM_CHART)/values-prod-api.yaml
+
+.PHONY: prod-worker
+prod-worker: build ## Igual que prod-api pero con foco en el worker
+	$(KUBECONFIG_ENV) helm upgrade --install $(RELEASE_NAME) $(HELM_CHART) \
+		--namespace $(NAMESPACE) --create-namespace \
+		-f $(HELM_CHART)/values.yaml \
+		-f $(HELM_CHART)/values-prod-worker.yaml
+
+.PHONY: lite
+lite: build ## Instalar chart en modo lite (single-binary con DuckDB)
+	@./import-image.sh gratiamesh:full
+	$(KUBECONFIG_ENV) helm upgrade --install $(RELEASE_NAME) $(HELM_CHART) \
+		--namespace $(NAMESPACE) --create-namespace \
+		-f $(HELM_CHART)/values.yaml \
+		-f $(HELM_CHART)/values-lite.yaml
+
+# ============================================================================
+# Operaciones del cluster
+# ============================================================================
+
+.PHONY: status
+status: ## Estado del cluster y pods
+	$(KUBECONFIG_ENV) kubectl get nodes
+	$(KUBECONFIG_ENV) kubectl get pods -n $(NAMESPACE)
+
+.PHONY: logs-api
+logs-api: ## Logs del api (follow)
+	$(KUBECONFIG_ENV) kubectl logs -n $(NAMESPACE) -l app.kubernetes.io/component=api -f
+
+.PHONY: logs-worker
+logs-worker: ## Logs del worker (follow)
+	$(KUBECONFIG_ENV) kubectl logs -n $(NAMESPACE) -l app.kubernetes.io/component=worker -f
+
+.PHONY: exec-api
+exec-api: ## Shell en el pod del api
+	$(KUBECONFIG_ENV) kubectl exec -n $(NAMESPACE) -it deploy/$(RELEASE_NAME)-api -- /bin/sh
+
+.PHONY: exec-worker
+exec-worker: ## Shell en el pod del worker
+	$(KUBECONFIG_ENV) kubectl exec -n $(NAMESPACE) -it deploy/$(RELEASE_NAME)-worker -- /bin/sh
+
+.PHONY: port-forward-api
+port-forward-api: ## Port-forward del api a localhost:8080
+	$(KUBECONFIG_ENV) kubectl port-forward -n $(NAMESPACE) svc/$(RELEASE_NAME)-api 8080:8080
+
+.PHONY: port-forward-postgres
+port-forward-postgres: ## Port-forward de postgres a localhost:5432
+	$(KUBECONFIG_ENV) kubectl port-forward -n $(NAMESPACE) svc/$(RELEASE_NAME)-postgres 5432:5432
+
+.PHONY: restart-api
+restart-api: ## Reiniciar el deployment del api
+	$(KUBECONFIG_ENV) kubectl rollout restart deploy/$(RELEASE_NAME)-api -n $(NAMESPACE)
+	$(KUBECONFIG_ENV) kubectl rollout status deploy/$(RELEASE_NAME)-api -n $(NAMESPACE)
+
+.PHONY: restart-worker
+restart-worker: ## Reiniciar el deployment del worker
+	$(KUBECONFIG_ENV) kubectl rollout restart deploy/$(RELEASE_NAME)-worker -n $(NAMESPACE)
+	$(KUBECONFIG_ENV) kubectl rollout status deploy/$(RELEASE_NAME)-worker -n $(NAMESPACE)
+
+# ============================================================================
+# Helm operations
+# ============================================================================
+
+.PHONY: helm-lint
+helm-lint: ## Validar el chart con helm lint
+	helm lint $(HELM_CHART) -f $(HELM_CHART)/values.yaml -f $(HELM_CHART)/values-dev.yaml $(HELM_DEV_SETS)
+
+.PHONY: helm-template
+helm-template: ## Renderizar el chart (debug)
+	helm template $(RELEASE_NAME) $(HELM_CHART) -n $(NAMESPACE) \
+		-f $(HELM_CHART)/values-dev.yaml $(HELM_DEV_SETS) | less
+
+.PHONY: helm-diff
+helm-diff: ## Diff entre chart deployed y local (requiere helm-diff plugin)
+	helm diff upgrade $(RELEASE_NAME) $(HELM_CHART) -n $(NAMESPACE) \
+		-f $(HELM_CHART)/values-dev.yaml || true
+
+.PHONY: helm-history
+helm-history: ## Historial de releases
+	$(KUBECONFIG_ENV) helm history $(RELEASE_NAME) -n $(NAMESPACE)

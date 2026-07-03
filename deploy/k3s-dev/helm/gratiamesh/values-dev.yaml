@@ -1,0 +1,135 @@
+# ============================================================================
+# values-dev.yaml — Modo dev con air + bind mounts + hot reload + TLS.
+# ============================================================================
+# Override de values.yaml. Se aplica con `helm upgrade --install -f values.yaml -f values-dev.yaml`.
+
+deploymentMode: "all"
+
+# ----------------------------------------------------------------------------
+# Runtime dev compartido (golang:1.25-alpine + air, sin imagen custom)
+# ----------------------------------------------------------------------------
+
+devRuntime:
+  golangImage: golang:1.25-alpine
+  airVersion: v1.65.0
+  imagePullPolicy: IfNotPresent
+  # sourcePath, goModCachePath, goBuildCachePath: set by `make dev` via --set
+  # (repo-relative bind-mounts; no machine-specific paths in git).
+
+# ----------------------------------------------------------------------------
+# API y worker en modo dev (bind-mount + air)
+# ----------------------------------------------------------------------------
+
+api:
+  enabled: true
+  replicas: 1
+  dev:
+    enabled: true
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits:   { cpu: 1, memory: 1Gi }
+
+worker:
+  enabled: true
+  replicas: 1
+  dev:
+    enabled: true
+  resources:
+    requests: { cpu: 500m, memory: 512Mi }
+    limits:   { cpu: 2, memory: 2Gi }
+
+# ----------------------------------------------------------------------------
+# Ingress con TLS (cert autofirmado via mkcert)
+# ----------------------------------------------------------------------------
+
+ingress:
+  enabled: true
+  className: traefik
+  # Nombre del service que recibe las requests HTTP.
+  # Por defecto es "api". El worker tiene su propio Service gRPC
+  # (interno, no público).
+  service: api
+  # Todos los subdominios *.gratiamesh.local apuntan al API.
+  # El nginx ingress controller de Traefik routea por host.
+  hosts:
+    - host: gratiamesh.local
+      paths:
+        - path: /
+          pathType: Prefix
+    - host: api.gratiamesh.local
+      paths:
+        - path: /
+          pathType: Prefix
+    - host: backend.gratiamesh.local
+      paths:
+        - path: /
+          pathType: Prefix
+    - host: worker.gratiamesh.local
+      paths:
+        - path: /
+          pathType: Prefix
+    - host: postgres.gratiamesh.local
+      paths:
+        - path: /
+          pathType: Prefix
+    - host: bifrost.gratiamesh.local
+      paths:
+        - path: /
+          pathType: Prefix
+    - host: seaweedfs.gratiamesh.local
+      paths:
+        - path: /
+          pathType: Prefix
+    - host: tika.gratiamesh.local
+      paths:
+        - path: /
+          pathType: Prefix
+    - host: minio.gratiamesh.local
+      paths:
+        - path: /
+          pathType: Prefix
+    - host: minio-console.gratiamesh.local
+      paths:
+        - path: /
+          pathType: Prefix
+  # TLS con cert autofirmado generado por mkcert.
+  # Ejecuta `make mkcert-generate` antes de instalar el chart.
+  tls:
+    - hosts:
+        - gratiamesh.local
+        - "*.gratiamesh.local"
+      secretName: gratiamesh-local-tls
+
+# ----------------------------------------------------------------------------
+# Secrets en dev (no usar en producción)
+# ----------------------------------------------------------------------------
+
+apiConfig:
+  jwt:
+    secret: "dev-only-not-secure-change-in-prod"
+    ttlHours: 168
+  logLevel: "debug"
+  databaseUrl: "postgres://gratiamesh:gratiamesh@gratiamesh-dev-postgres:5432/gratiamesh?sslmode=disable"
+  bifrost:
+    baseUrl: "http://gratiamesh-dev-bifrost:8080"
+
+bifrost:
+  encryptionKey: "changeme"
+  # Usuario gratiamesh en Postgres (mismo que postgres.auth); schema bifrost vía init SQL.
+  dbPassword: "gratiamesh"
+
+workerConfig:
+  logLevel: "debug"
+  # Monolito dev: mismo binario que api, HTTP en 8080 (no gRPC 8081 aún).
+  grpcPort: 8080
+  healthzPath: "/health"
+  duckdb:
+    memoryLimitPercent: 70
+    defaultThreads: 2
+    lruCacheBytes: "1Gi"
+    rangeRequestThresholdBytes: "1Gi"
+
+# Sin NetworkPolicy en dev: el api necesita egress a proxy.golang.org para
+# `go install air` en el primer arranque del pod.
+networkPolicy:
+  enabled: false

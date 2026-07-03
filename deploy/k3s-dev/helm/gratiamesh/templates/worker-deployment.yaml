@@ -1,0 +1,166 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-worker
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  {{- if not .Values.worker.enabled }}
+  replicas: 0
+  {{- else }}
+  replicas: {{ .Values.worker.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "gratiamesh.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: worker
+  template:
+    metadata:
+      labels:
+        {{- include "gratiamesh.labels" . | nindent 8 }}
+        app.kubernetes.io/component: worker
+    spec:
+      containers:
+        - name: worker
+          {{- if and .Values.worker.dev .Values.worker.dev.enabled }}
+          image: {{ include "gratiamesh.devGolangImage" . | quote }}
+          imagePullPolicy: {{ .Values.devRuntime.imagePullPolicy | default "IfNotPresent" }}
+          workingDir: /app
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              {{- include "gratiamesh.devAirStartupScript" . | nindent 14 }}
+          {{- else }}
+          image: "{{ .Values.worker.image.repository }}:{{ .Values.worker.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- end }}
+          ports:
+            - name: grpc
+              containerPort: {{ .Values.workerConfig.grpcPort | default 8081 }}
+              protocol: TCP
+          env:
+            - name: GRATIA_ROLE
+              value: {{ .Values.worker.role | default "worker" | quote }}
+            - name: GRACIA_ROLE
+              value: {{ .Values.worker.role | default "worker" | quote }}
+            - name: GRPC_PORT
+              value: {{ .Values.workerConfig.grpcPort | default 8081 | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.workerConfig.logLevel | default "info" | quote }}
+            - name: HEALTHZ_PATH
+              value: {{ .Values.workerConfig.healthzPath | default "/healthz" | quote }}
+            - name: ROLE
+              value: {{ .Values.worker.role | default "worker" | quote }}
+            - name: DUCKDB_MEMORY_LIMIT_PERCENT
+              value: {{ .Values.workerConfig.duckdb.memoryLimitPercent | default 80 | quote }}
+            - name: DUCKDB_DEFAULT_THREADS
+              value: {{ .Values.workerConfig.duckdb.defaultThreads | default 2 | quote }}
+            - name: DUCKDB_LRU_CACHE_BYTES
+              value: {{ .Values.workerConfig.duckdb.lruCacheBytes | default "2Gi" | quote }}
+            - name: DUCKDB_RANGE_REQUEST_THRESHOLD_BYTES
+              value: {{ .Values.workerConfig.duckdb.rangeRequestThresholdBytes | default "1.5Gi" | quote }}
+            - name: DUCKDB_DATA_PATH
+              value: {{ .Values.workerConfig.duckdb.dataPath | default "/tmp/data-agent" | quote }}
+            - name: DUCKDB_ENABLE_EXTERNAL_ACCESS
+              value: {{ .Values.workerConfig.hardening.enableExternalAccess | default false | quote }}
+            - name: DUCKDB_LOCK_CONFIGURATION
+              value: {{ .Values.workerConfig.hardening.lockConfiguration | default true | quote }}
+            - name: DUCKDB_MAX_EXPRESSION_DEPTH
+              value: {{ .Values.workerConfig.hardening.maxExpressionDepth | default 1000 | quote }}
+            - name: GO_MAX_OPEN_CONNS
+              value: {{ .Values.workerConfig.maxOpenConns | default 8 | quote }}
+            - name: GO_MAX_IDLE_CONNS
+              value: {{ .Values.workerConfig.maxIdleConns | default 4 | quote }}
+            - name: GO_CONN_MAX_LIFETIME_SECONDS
+              value: {{ .Values.workerConfig.connMaxLifetimeSeconds | default 3600 | quote }}
+            - name: GO_CONN_MAX_IDLE_SECONDS
+              value: {{ .Values.workerConfig.connMaxIdleSeconds | default 600 | quote }}
+            - name: K8S_POD_MEMORY_LIMIT_BYTES
+              valueFrom:
+                resourceFieldRef:
+                  resource: limits.memory
+                  divisor: "1"
+            - name: K8S_POD_CPU_LIMIT_MILLICORES
+              valueFrom:
+                resourceFieldRef:
+                  resource: limits.cpu
+                  divisor: "1"
+            - name: S3_ENDPOINT
+              value: "http://{{ include "gratiamesh.fullname" . }}-seaweedfs:{{ .Values.seaweedfs.service.s3Port | default 8333 }}"
+            - name: S3_ACCESS_KEY
+              value: "gratiamesh-dev"
+            - name: S3_SECRET_KEY
+              value: "gratiamesh-dev"
+            - name: S3_BUCKET
+              value: "gratiamesh-data"
+            {{- if and .Values.worker.dev .Values.worker.dev.enabled .Values.devRuntime.goModCachePath }}
+            - name: GOMODCACHE
+              value: /go/pkg/mod
+            - name: GOCACHE
+              value: /root/.cache/go-build
+            - name: GOFLAGS
+              value: "-mod=mod"
+            {{- end }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "gratiamesh.fullname" . }}-api-config
+            - secretRef:
+                name: {{ include "gratiamesh.fullname" . }}-api-secret
+          resources:
+            {{- toYaml .Values.worker.resources | nindent 12 }}
+          volumeMounts:
+            - name: data-cache
+              mountPath: {{ .Values.workerConfig.duckdb.dataPath | default "/tmp/data-agent" }}
+            {{- if and .Values.worker.dev .Values.worker.dev.enabled }}
+            - name: source-code
+              mountPath: /app
+            {{- if .Values.devRuntime.goModCachePath }}
+            - name: go-mod-cache
+              mountPath: /go/pkg/mod
+            {{- end }}
+            {{- if .Values.devRuntime.goBuildCachePath }}
+            - name: go-build-cache
+              mountPath: /root/.cache/go-build
+            {{- end }}
+            {{- end }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.workerConfig.healthzPath | default "/healthz" }}
+              port: {{ .Values.workerConfig.grpcPort | default 8081 }}
+            initialDelaySeconds: {{ if and .Values.worker.dev .Values.worker.dev.enabled }}45{{ else }}5{{ end }}
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: {{ if and .Values.worker.dev .Values.worker.dev.enabled }}12{{ else }}3{{ end }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.workerConfig.healthzPath | default "/healthz" }}
+              port: {{ .Values.workerConfig.grpcPort | default 8081 }}
+            initialDelaySeconds: {{ if and .Values.worker.dev .Values.worker.dev.enabled }}120{{ else }}30{{ end }}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+      volumes:
+        - name: data-cache
+          emptyDir:
+            medium: Memory
+            sizeLimit: {{ .Values.workerConfig.duckdb.lruCacheBytes | default "2Gi" }}
+        {{- if and .Values.worker.dev .Values.worker.dev.enabled }}
+        - name: source-code
+          hostPath:
+            path: {{ .Values.worker.dev.sourcePath | default .Values.devRuntime.sourcePath | quote }}
+            type: Directory
+        {{- if .Values.devRuntime.goModCachePath }}
+        - name: go-mod-cache
+          hostPath:
+            path: {{ .Values.devRuntime.goModCachePath | quote }}
+            type: DirectoryOrCreate
+        {{- end }}
+        {{- if .Values.devRuntime.goBuildCachePath }}
+        - name: go-build-cache
+          hostPath:
+            path: {{ .Values.devRuntime.goBuildCachePath | quote }}
+            type: DirectoryOrCreate
+        {{- end }}
+        {{- end }}
+  {{- end }}
