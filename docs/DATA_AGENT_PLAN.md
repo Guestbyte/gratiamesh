@@ -387,6 +387,16 @@ func (a *DataAgent) Boot(ctx context.Context) error {
         return fmt.Errorf("hardening 4: %w", err)
     }
 
+    // 4. Threads = nº de CPUs reales del pod (no del nodo).
+    //    Por defecto DuckDB intenta usar todos los cores del node,
+    //    causando context-switching brutal si el pod tiene 1 CPU limit
+    //    pero el nodo tiene 32 cores. Detectamos el límite real del pod
+    //    y lo aplicamos. Si no se puede detectar, default conservador = 2.
+    threadCount := calculateDuckDBThreads()
+    if _, err := db.ExecContext(ctx, fmt.Sprintf("SET threads = %d;", threadCount)); err != nil {
+        return fmt.Errorf("hardening 5: %w", err)
+    }
+
     // 4. Crear VIEW (no TABLE) sobre el Parquet local.
     //    Ventaja: DuckDB no duplica los datos en RAM. Lee del archivo
     //    y solo cachea en memoria lo que necesita.
@@ -408,6 +418,7 @@ func (a *DataAgent) Boot(ctx context.Context) error {
 | `memory_limit = '80% del pod'` | Query que consume más de lo asignado al motor | DoS protection. Calculado al boot desde `K8S_POD_MEMORY_LIMIT_BYTES * 0.8`. Configurable por data agent. |
 | `SetMaxOpenConns(8)` en Go | N conexiones DuckDB simultáneas (cada goroutine abre 1) | Connection pool cap. Queries sobrantes hacen **cola en Go** (no en DuckDB). Default 8 = 1 conexión por core en pods típicos. Configurable. |
 | `max_expression_depth = 1000` | Expresiones recursivas infinitas | DoS protection. |
+| `threads = N (del pod, no del nodo)` | Default DuckDB usa todos los cores del nodo físico → context-switching brutal si el pod tiene limit `1 CPU` y el nodo tiene 32 cores | Alinea paralelismo del motor con el límite de CPU del pod. Detectado via env vars (Downward API) o cgroup. Default conservador 2. Configurable. |
 
 **Test adversarial (qué intentamos romper):**
 
@@ -511,6 +522,7 @@ var (
 | 8 | Métricas de concurrencia | `concurrent_queries`, `queue_wait_ms`, `boot_duration_ms`, `hardening_flags_set`, `pool_wait_ms`. |
 | 9 | Readiness probe K8s | Endpoint `/healthz` que devuelve 200 SOLO si `DataAgent.status == 'running'`. K8s no enruta tráfico hasta que el data agent esté completamente booteado. |
 | 10 | Modelo de almacenamiento | Parquet source en S3 → emptyDir Memory (descargado al boot) → DuckDB con VIEW (no TABLE) sobre el Parquet local. |
+| 11 | Alineación threads vs cores | `SET threads = N` calculado al boot desde `K8S_POD_CPU_LIMIT_MILLICORES`. Default 2 si no se detecta. Evita que DuckDB use 32 cores cuando el pod solo tiene 1. |
 
 ---
 
@@ -675,6 +687,53 @@ func calculateDuckDBMemoryLimit() int {
 
     return defaultMB
 }
+
+// calculateDuckDBThreads devuelve el número de threads que DuckDB debe usar,
+// alineado con el límite de CPU del pod (no del nodo físico).
+//
+// Por qué importa: por defecto DuckDB intenta usar todos los cores del
+// nodo. Si el pod tiene `resources.limits.cpu: 1` pero el nodo tiene 32
+// cores, DuckDB levanta 32 threads → context switching brutal → rendimiento
+// destruido. Queremos que use SOLO los cores que el pod tiene asignados.
+//
+// Fuentes (en orden de prioridad):
+// 1. Variable de entorno K8S_POD_CPU_LIMIT_MILLICORES (inyectada por Downward API)
+// 2. Variable de entorno K8S_CONTAINER_CPU_LIMIT_MILLICORES (específica)
+// 3. GOMAXPROCS (Go runtime ya detecta correctamente en cgroup-aware runtimes)
+// 4. runtime.NumCPU() (último fallback, devuelve cores del nodo — puede ser excesivo)
+// 5. Default conservador: 2
+//
+// Conversión: 1000 millicores = 1 CPU = 1 thread.
+func calculateDuckDBThreads() int {
+    const defaultThreads = 2
+
+    // Fuentes 1 y 2: env vars en millicores
+    for _, env := range []string{"K8S_POD_CPU_LIMIT_MILLICORES", "K8S_CONTAINER_CPU_LIMIT_MILLICORES"} {
+        if v := os.Getenv(env); v != "" {
+            if millicores, err := strconv.ParseFloat(v, 64); err == nil && millicores > 0 {
+                // 1000 millicores = 1 thread. Mínimo 1.
+                threads := int(millicores / 1000)
+                if threads < 1 {
+                    threads = 1
+                }
+                return threads
+            }
+        }
+    }
+
+    // Fuente 3: GOMAXPROCS (Go ya detecta el límite del cgroup en runtime modernos)
+    if gomaxprocs := runtime.GOMAXPROCS(0); gomaxprocs > 0 {
+        return gomaxprocs
+    }
+
+    // Fuente 4: runtime.NumCPU() — fallback que puede ser excesivo en K8s
+    // sin Downward API configurada
+    if n := runtime.NumCPU(); n > 0 {
+        return n
+    }
+
+    return defaultThreads
+}
 ```
 
 **Manifiesto K8s con Downward API para inyectar el límite:**
@@ -695,6 +754,12 @@ spec:
                 resourceFieldRef:
                   resource: limits.memory
                   divisor: "1"
+            # CPU en millicores (1000 = 1 CPU = 1 thread para DuckDB).
+            - name: K8S_POD_CPU_LIMIT_MILLICORES
+              valueFrom:
+                resourceFieldRef:
+                  resource: limits.cpu
+                  divisor: "1"
           # ... resto
           resources:
             requests:
@@ -702,7 +767,7 @@ spec:
               cpu: "250m"
             limits:
               memory: "1Gi"   # ← DuckDB usará 800Mi como techo
-              cpu: "1000m"
+              cpu: "1000m"    # ← DuckDB usará 1 thread (1000 millicores / 1000)
           volumeMounts:
             - name: tmp-data
               mountPath: /tmp
