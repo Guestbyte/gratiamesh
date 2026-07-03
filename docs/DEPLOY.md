@@ -40,6 +40,20 @@ Al arrancar los pods de GratiaMesh (`make dev` / `make prod`), el binario:
 
 Tras `make prod`: **https://prod.gratiamesh.local** · login `root` / `root`.
 
+### Roles de pod (`GRATIA_ROLE`)
+
+El chart Helm ya pasa `GRATIA_ROLE=api` a los pods `api` y `GRATIA_ROLE=worker` a los pods `worker` (ver `deploy/k3s-dev/helm/gratiamesh/templates/`).
+
+| `GRATIA_ROLE` | HTTP público | Job runner | Uso |
+|---------------|--------------|------------|-----|
+| `api` | sí | no | API + UI + chat, no compite por jobs |
+| `worker` | no (solo health) | sí | Procesa `background_jobs` y reconciles |
+| `all` (default si vacío) | sí | sí | Monolito (compatibilidad transitoria; warning en log) |
+
+Los **schedules** (Bifrost reconcile, knowledge S3/Drive/Git/Web/M365 sync) corren en todos los pods, pero solo encolan jobs: los ejecuta el worker.
+
+Valores desconocidos hacen `log.Fatalf` al arrancar.
+
 ---
 
 ## Imágenes Docker
