@@ -1310,14 +1310,94 @@ CREATE TABLE gratia.glossary (
 
 ---
 
-## 9. Decisiones pendientes para OpenSpec
+## 9. Decisiones cerradas para OpenSpec
 
-1. **¿GLiNER como default o LLM-as-ner?** GLiNER es más barato pero menos preciso. LLM es al revés. Configurable por knowledge?
-2. **¿PII detection con LLM (coste) o solo regex (recall bajo)?** V1: regex. V2: añadir LLM opt-in.
-3. **¿Data product con SQL query editable o read-only?** Editable (admin puede tunear), pero con guardrails.
-4. **¿Auto-refresh de data products? V1 manual, V2 cron.**
-5. **¿Glosario compartido entre tenants o per-tenant?** Per-tenant. Marketplace de glosarios en V3.
-6. **¿Lineage graph visualizable en UI?** V2 (P2, no P1). Tabla ya existe, visualización es esfuerzo separado.
+> **Origen (2026-07-02):** Decisiones tomadas en este hilo con justificación detallada de Fernando. Antes eran "pendientes"; ahora son **cerradas** con criterios claros.
+
+### 9.1. ¿Auto-refresh de data products?
+
+**Decisión:** V1 = manual o basado en eventos (webhooks). V2 = cron.
+
+**Por qué:** El Cron tradicional es peligroso en Big Data porque refresca datos incluso si el origen no ha cambiado, gastando cómputo. En V1, exponer un endpoint/webhook (`POST /api/v1/data-products/{id}/refresh`) para que el orquestador que actualiza el S3 (Airflow, Mage, GitHub Actions, dbt, Dagster, etc) notifique al sistema que hay un nuevo Parquet disponible.
+
+**Flujo V1:**
+
+```
+Data orchestrator (Airflow, dbt, etc.)  →  actualiza Parquet en S3
+                                            ↓
+                                         POST /api/v1/data-products/{id}/refresh
+                                            ↓
+                                         Operator dispara FederationPullJob
+                                         en TODAS las réplicas del data agent
+                                         bound a ese data product.
+```
+
+**Beneficios:**
+- **Solo se refresca cuando hay datos nuevos.** Cero cómputo wasted.
+- **Compatible con cualquier orchestrator** (Airflow, Mage, Dagster, dbt cloud, GitHub Actions, scripts bash).
+- **Idempotente**: si el webhook se dispara 2 veces, no hay problema (la versión del Parquet es la misma).
+
+**V2 (cuando se necesite):**
+- Cron-style en background (siguiendo el patrón `gratia.background_jobs`).
+- Solo si el admin reporta "no quiero depender del orchestrator externo".
+- Default: OFF. El admin opta-in.
+
+### 9.2. ¿Glosario compartido entre tenants o per-tenant?
+
+**Decisión:** Estrictamente per-tenant.
+
+**Por qué:** La filtración de metadatos es un riesgo de seguridad crítico en arquitecturas B2B. El glosario de una empresa de salud contiene terminología confidencial (nombres de procedimientos, sistemas internos, jerga clínica) que otra empresa no debe ver. Compartir glosarios destruye tu frontera de multi-tenancy.
+
+**Implementación:**
+- La tabla `gratia.glossary` ya tiene `tenant_id` como parte de la UNIQUE constraint (definida en §4.2.3 del plan).
+- Row-level security (RLS) en PG: `USING (tenant_id = current_setting('app.tenant_id')::uuid)`. O WHERE explícito en cada query (más simple, menos performante).
+- **NO se permite** `SELECT * FROM gratia.glossary` sin `WHERE tenant_id = ?`.
+
+**Excepción (Glosario Base de Sistema):**
+- Se puede ofrecer un "Glosario Base de Sistema" con estándares de la industria (ISO 27001, ENS, RGPD terms, etc).
+- Cada tenant **hereda una copia aislada** al crear su tenant. NO se comparte en vivo, se copia al provisioning.
+- El admin del tenant puede editar/eliminar los términos heredados sin afectar a otros tenants.
+
+**V3 (futuro, no antes):**
+- Marketplace de glosarios: un tenant puede publicar un glosario (anonimizado) que otros pueden importar. Con approval flow. Multi-tenancy estricto se mantiene.
+
+### 9.3. ¿Lineage graph visualizable en UI?
+
+**Decisión:** V2 (P2). En V1 solo persiste el JSON del linaje.
+
+**Por qué:** Construir interfaces de grafos interactivas consume muchísimo tiempo de frontend (D3.js, vis.js, react-flow, etc). En V1, asegurarse de que el motor registre el linaje en formato **OpenLineage (JSON)** en la base de datos. Con que el dato esté guardado y disponible en la API, se puede posponer la visualización estética para V2 sin acumular deuda técnica en el backend.
+
+**V1: persistencia (lo que sí se hace):**
+- Tabla `gratia.data_lineage` con `data_product_id`, `source_type`, `source_id`, `transform`, `created_at` (definida en §4.2.3).
+- Cada vez que un data product se refresca, se registra una nueva fila de linaje.
+- Endpoint `GET /api/v1/data-products/{id}/lineage` devuelve el JSON completo (compatible con OpenLineage spec).
+
+**V2: visualización (lo que se pospone):**
+- Endpoint `GET /api/v1/data-products/{id}/lineage/graph` devuelve nodos y edges para grafo (D3.js / vis.js).
+- UI: componente `<LineageGraph>` que renderiza el DAG con colores por source_type.
+- Interacción: click en nodo → detalle del recurso.
+
+**Por qué OpenLineage spec:**
+- Estándar open-source de la Linux Foundation.
+- Compatible con Marquez, DataHub, OpenMetadata.
+- Si el cliente ya usa una herramienta de governance, el JSON de GratiaMesh es importable.
+
+**Criterio de éxito V1:**
+- ✅ El linaje está guardado en `gratia.data_lineage` con formato OpenLineage.
+- ✅ El endpoint `GET /api/v1/data-products/{id}/lineage` devuelve el JSON completo.
+- ❌ NO hay UI de grafo (es V2).
+
+### 9.4. (mantenido) ¿GLiNER default o LLM-as-ner?
+
+**Decisión:** GLiNER como default. LLM-as-ner opt-in por knowledge.
+
+### 9.5. (mantenido) ¿PII detection con LLM o solo regex?
+
+**Decisión:** V1: regex + heurísticas. V2: añadir LLM opt-in por data product.
+
+### 9.6. (mantenido) ¿Data product con SQL query editable?
+
+**Decisión:** Editable con guardrails (admin puede tunear, pero con validación de solo-lectura).
 
 ---
 
