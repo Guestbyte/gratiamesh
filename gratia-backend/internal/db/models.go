@@ -187,6 +187,46 @@ type GratiaChunkEmbedding struct {
 	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 }
 
+type GratiaDataAgent struct {
+	ID                 uuid.UUID          `db:"id" json:"id"`
+	Name               string             `db:"name" json:"name"`
+	Indicator          string             `db:"indicator" json:"indicator"`
+	Description        pgtype.Text        `db:"description" json:"description"`
+	SourceType         string             `db:"source_type" json:"sourceType"`
+	SourceConfig       []byte             `db:"source_config" json:"sourceConfig"`
+	LLMID              uuid.UUID          `db:"llm_id" json:"llmId"`
+	SQLValidatorConfig []byte             `db:"sql_validator_config" json:"sqlValidatorConfig"`
+	Status             string             `db:"status" json:"status"`
+	LastError          pgtype.Text        `db:"last_error" json:"lastError"`
+	Enabled            bool               `db:"enabled" json:"enabled"`
+	CreatedBy          uuid.NullUUID      `db:"created_by" json:"createdBy"`
+	CreatedAt          pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt          pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
+type GratiaDataAgentInvocation struct {
+	ID            uuid.UUID          `db:"id" json:"id"`
+	DataAgentID   uuid.UUID          `db:"data_agent_id" json:"dataAgentId"`
+	UserID        uuid.NullUUID      `db:"user_id" json:"userId"`
+	Question      string             `db:"question" json:"question"`
+	GeneratedSQL  pgtype.Text        `db:"generated_sql" json:"generatedSql"`
+	SQLValid      bool               `db:"sql_valid" json:"sqlValid"`
+	SQLError      pgtype.Text        `db:"sql_error" json:"sqlError"`
+	ResultRows    pgtype.Int4        `db:"result_rows" json:"resultRows"`
+	ResultColumns []string           `db:"result_columns" json:"resultColumns"`
+	DurationMs    int32              `db:"duration_ms" json:"durationMs"`
+	Error         pgtype.Text        `db:"error" json:"error"`
+	StartedAt     pgtype.Timestamptz `db:"started_at" json:"startedAt"`
+	FinishedAt    pgtype.Timestamptz `db:"finished_at" json:"finishedAt"`
+}
+
+type GratiaDataAgentSchema struct {
+	DataAgentID uuid.UUID          `db:"data_agent_id" json:"dataAgentId"`
+	SchemaJSON  []byte             `db:"schema_json" json:"schemaJson"`
+	RowCount    pgtype.Int8        `db:"row_count" json:"rowCount"`
+	DetectedAt  pgtype.Timestamptz `db:"detected_at" json:"detectedAt"`
+}
+
 type GratiaDataRetriever struct {
 	ID                  uuid.UUID          `db:"id" json:"id"`
 	Name                string             `db:"name" json:"name"`
