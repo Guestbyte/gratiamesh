@@ -28,9 +28,7 @@ spec:
               containerPort: {{ .Values.apiConfig.httpPort | default 8080 }}
           env:
             - name: GRATIA_ROLE
-              value: "lite"
-            - name: GRACIA_ROLE
-              value: "lite"
+              value: "api"
           envFrom:
             - configMapRef:
                 name: {{ include "gratiamesh.fullname" . }}-api-config

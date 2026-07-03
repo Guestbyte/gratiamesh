@@ -1,6 +1,7 @@
 package roles
 
 import (
+	"errors"
 	"testing"
 )
 
@@ -8,32 +9,37 @@ func TestParse(t *testing.T) {
 	cases := []struct {
 		in   string
 		want Role
-		err  bool
+		err  error
 	}{
-		{"", RoleAll, false},
-		{"api", RoleAPI, false},
-		{"worker", RoleWorker, false},
-		{"all", RoleAll, false},
-		{"API", RoleAPI, false},
-		{"Worker", RoleWorker, false},
-		{"  api  ", RoleAPI, false},
-		{"lite", "", true},
-		{"unknown", "", true},
+		{"", "", ErrEmpty},
+		{"api", RoleAPI, nil},
+		{"worker", RoleWorker, nil},
+		{"all", "", nil}, // explicit error, see errUnknown case below
+		{"API", RoleAPI, nil},
+		{"Worker", RoleWorker, nil},
+		{"  api  ", RoleAPI, nil},
+		{"lite", "", nil}, // explicit error, see errUnknown case below
+		{"unknown", "", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.in, func(t *testing.T) {
 			got, err := Parse(tc.in)
-			if tc.err {
-				if err == nil {
-					t.Fatalf("expected error for %q, got %q", tc.in, got)
+			switch {
+			case tc.err != nil:
+				if !errors.Is(err, tc.err) {
+					t.Fatalf("Parse(%q) error = %v, want %v", tc.in, err, tc.err)
 				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("unexpected error for %q: %v", tc.in, err)
-			}
-			if got != tc.want {
-				t.Fatalf("Parse(%q) = %q, want %q", tc.in, got, tc.want)
+			case tc.in == "all" || tc.in == "lite" || tc.in == "unknown":
+				if err == nil {
+					t.Fatalf("Parse(%q) expected error, got %q", tc.in, got)
+				}
+			default:
+				if err != nil {
+					t.Fatalf("unexpected error for %q: %v", tc.in, err)
+				}
+				if got != tc.want {
+					t.Fatalf("Parse(%q) = %q, want %q", tc.in, got, tc.want)
+				}
 			}
 		})
 	}
@@ -41,13 +47,12 @@ func TestParse(t *testing.T) {
 
 func TestRoleGetters(t *testing.T) {
 	cases := []struct {
-		r        Role
-		api      bool
-		worker   bool
+		r      Role
+		api    bool
+		worker bool
 	}{
 		{RoleAPI, true, false},
 		{RoleWorker, false, true},
-		{RoleAll, true, true},
 	}
 	for _, tc := range cases {
 		t.Run(string(tc.r), func(t *testing.T) {
@@ -61,58 +66,32 @@ func TestRoleGetters(t *testing.T) {
 	}
 }
 
-func TestMustParsePanicsOnUnknown(t *testing.T) {
-	defer func() {
-		if r := recover(); r == nil {
-			t.Fatalf("MustParse should panic on unknown role")
-		}
-	}()
-	_ = MustParse("nope")
+func TestFromEnvRejectsEmptyAndUnknown(t *testing.T) {
+	t.Setenv("GRATIA_ROLE", "")
+	if _, err := FromEnv(); !errors.Is(err, ErrEmpty) {
+		t.Fatalf("FromEnv with empty env: want ErrEmpty, got %v", err)
+	}
+
+	t.Setenv("GRATIA_ROLE", "sidecar")
+	if _, err := FromEnv(); err == nil {
+		t.Fatalf("FromEnv with unknown role: want error, got nil")
+	}
 }
 
-func TestFromEnvPrecedence(t *testing.T) {
-	t.Setenv("GRATIA_ROLE", "api")
+func TestFromEnvIgnoresLegacyEnv(t *testing.T) {
+	t.Setenv("GRATIA_ROLE", "")
 	t.Setenv("GRACIA_ROLE", "worker")
-	t.Setenv("ROLE", "all")
+	t.Setenv("ROLE", "api")
+	if _, err := FromEnv(); !errors.Is(err, ErrEmpty) {
+		t.Fatalf("FromEnv should ignore GRACIA_ROLE/ROLE fallback (R13), got err=%v", err)
+	}
+
+	t.Setenv("GRATIA_ROLE", "api")
 	got, err := FromEnv()
 	if err != nil {
 		t.Fatalf("FromEnv: %v", err)
 	}
 	if got != RoleAPI {
-		t.Fatalf("GRATIA_ROLE should win, got %q", got)
-	}
-
-	t.Setenv("GRATIA_ROLE", "")
-	got, _ = FromEnv()
-	if got != RoleWorker {
-		t.Fatalf("GRACIA_ROLE should win when GRATIA_ROLE empty, got %q", got)
-	}
-
-	t.Setenv("GRACIA_ROLE", "")
-	got, _ = FromEnv()
-	if got != RoleAll {
-		t.Fatalf("ROLE should win when GRATIA_ROLE and GRACIA_ROLE empty, got %q", got)
-	}
-}
-
-func TestFromEnvEmptyDefaultsToAll(t *testing.T) {
-	t.Setenv("GRATIA_ROLE", "")
-	t.Setenv("GRACIA_ROLE", "")
-	t.Setenv("ROLE", "")
-	got, err := FromEnv()
-	if err != nil {
-		t.Fatalf("FromEnv: %v", err)
-	}
-	if got != RoleAll {
-		t.Fatalf("empty env should default to RoleAll, got %q", got)
-	}
-}
-
-func TestFromEnvRejectsUnknown(t *testing.T) {
-	t.Setenv("GRATIA_ROLE", "sidecar")
-	t.Setenv("GRACIA_ROLE", "")
-	t.Setenv("ROLE", "")
-	if _, err := FromEnv(); err == nil {
-		t.Fatalf("expected error for unknown role")
+		t.Fatalf("FromEnv = %q, want api", got)
 	}
 }

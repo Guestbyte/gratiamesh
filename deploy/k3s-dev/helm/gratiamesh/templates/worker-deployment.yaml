@@ -41,7 +41,7 @@ spec:
               protocol: TCP
           env:
             - name: GRATIA_ROLE
-              value: {{ .Values.worker.role | default "worker" | quote }}
+              value: {{ required "values.worker.role is required (R13: api|worker)" .Values.worker.role | quote }}
             - name: GRPC_PORT
               value: {{ .Values.workerConfig.grpcPort | default 8081 | quote }}
             - name: LOG_LEVEL
