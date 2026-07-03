@@ -8,6 +8,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
@@ -24,6 +25,7 @@ import (
 	"gratia/internal/llmgateway"
 	gratiamiddleware "gratia/internal/middleware"
 	"gratia/internal/observability"
+	"gratia/internal/roles"
 	"gratia/internal/storage"
 )
 
@@ -148,8 +150,19 @@ func (s *Server) Router() *chi.Mux {
 // readiness wait, applies pending migrations, initialises object storage
 // with a bounded retry loop, backfills API keys, starts the job runner
 // and finally serves traffic on $PORT (default 8080).
+//
+// When GRATIA_ROLE=worker the public HTTP listener is skipped (only the
+// worker's gRPC/heartbeat endpoint remains, served by the gRPC server
+// scheduled for R5). Jobs and the LLM gateway still come up.
 func (s *Server) Run() {
 	startedAt := time.Now()
+
+	role, err := roles.FromEnv()
+	if err != nil {
+		log.Fatalf("roles: %v", err)
+	}
+	log.Printf("[boot] role=%s http=%t jobs=%t", role, role.IsAPI(), role.IsWorker())
+
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	if err := db.WaitForDatabase(ctx); err != nil {
 		cancel()
@@ -204,6 +217,17 @@ func (s *Server) Run() {
 		s.rateLimiter.StartReload(context.Background(), 60*time.Second)
 	}
 
+	if !role.IsAPI() {
+		// Worker pod: skip the public HTTP listener. Bootstrap is complete;
+		// jobs and schedules are running. Block forever so the pod stays up
+		// until SIGTERM.
+		log.Printf("[boot] role=worker: HTTP listener disabled; jobs runner active")
+		printStartupBanner("disabled", startedAt)
+		select {}
+	}
+
 	printStartupBanner(addr, startedAt)
-	log.Fatal(http.ListenAndServe(addr, s.router))
+	if err := http.ListenAndServe(addr, s.router); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Fatalf("http listen: %v", err)
+	}
 }
