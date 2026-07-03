@@ -46,6 +46,8 @@ type Querier interface {
 	CountChatSessionsActiveSince(ctx context.Context, lastActiveAt pgtype.Timestamptz) (int64, error)
 	CountChatSessionsByUser(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountChunksByKnowledge(ctx context.Context) ([]CountChunksByKnowledgeRow, error)
+	CountDataAgentInvocations(ctx context.Context, dataAgentID uuid.UUID) (int64, error)
+	CountDataAgents(ctx context.Context) (int64, error)
 	CountDataRetrievers(ctx context.Context) (int64, error)
 	CountDatasources(ctx context.Context) (int64, error)
 	CountEnabledAgents(ctx context.Context) (int64, error)
@@ -80,6 +82,8 @@ type Querier interface {
 	CreateChatAttachment(ctx context.Context, arg CreateChatAttachmentParams) (GratiaChatAttachment, error)
 	CreateChatSession(ctx context.Context, arg CreateChatSessionParams) (GratiaChatSession, error)
 	CreateChunk(ctx context.Context, arg CreateChunkParams) (GratiaKnowledgeChunk, error)
+	CreateDataAgent(ctx context.Context, arg CreateDataAgentParams) (GratiaDataAgent, error)
+	CreateDataAgentInvocation(ctx context.Context, arg CreateDataAgentInvocationParams) (GratiaDataAgentInvocation, error)
 	CreateDataRetriever(ctx context.Context, arg CreateDataRetrieverParams) (GratiaDataRetriever, error)
 	CreateDatasource(ctx context.Context, arg CreateDatasourceParams) (GratiaDatasource, error)
 	CreateEmbedding(ctx context.Context, arg CreateEmbeddingParams) (GratiaChunkEmbedding, error)
@@ -99,6 +103,7 @@ type Querier interface {
 	DeleteChatMessagesBySession(ctx context.Context, id uuid.UUID) error
 	DeleteChatSession(ctx context.Context, id uuid.UUID) error
 	DeleteChunksByKnowledgeID(ctx context.Context, knowledgeID uuid.UUID) error
+	DeleteDataAgent(ctx context.Context, id uuid.UUID) error
 	DeleteDataRetriever(ctx context.Context, id uuid.UUID) error
 	DeleteDatasource(ctx context.Context, id uuid.UUID) error
 	DeleteEmbeddingsByKnowledgeID(ctx context.Context, knowledgeID uuid.UUID) error
@@ -134,6 +139,9 @@ type Querier interface {
 	GetChatMessagesBySession(ctx context.Context, arg GetChatMessagesBySessionParams) ([]GratiaChatMessage, error)
 	GetChatSessionByID(ctx context.Context, id uuid.UUID) (GratiaChatSession, error)
 	GetChunkByID(ctx context.Context, id uuid.UUID) (GratiaKnowledgeChunk, error)
+	GetDataAgentByID(ctx context.Context, id uuid.UUID) (GratiaDataAgent, error)
+	GetDataAgentByIndicator(ctx context.Context, indicator string) (GratiaDataAgent, error)
+	GetDataAgentSchema(ctx context.Context, dataAgentID uuid.UUID) (GratiaDataAgentSchema, error)
 	GetDataRetrieverByID(ctx context.Context, id uuid.UUID) (GratiaDataRetriever, error)
 	GetDatasourceByID(ctx context.Context, id uuid.UUID) (GratiaDatasource, error)
 	GetEmbeddingByChunkAndModel(ctx context.Context, arg GetEmbeddingByChunkAndModelParams) (GratiaChunkEmbedding, error)
@@ -178,9 +186,12 @@ type Querier interface {
 	ListChatMessages(ctx context.Context, arg ListChatMessagesParams) ([]GratiaChatMessage, error)
 	ListChatSessions(ctx context.Context, arg ListChatSessionsParams) ([]GratiaChatSession, error)
 	ListChunksByKnowledgeID(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaKnowledgeChunk, error)
+	ListDataAgentInvocations(ctx context.Context, arg ListDataAgentInvocationsParams) ([]GratiaDataAgentInvocation, error)
+	ListDataAgents(ctx context.Context, arg ListDataAgentsParams) ([]GratiaDataAgent, error)
 	ListDataRetrievers(ctx context.Context) ([]GratiaDataRetriever, error)
 	ListDataRetrieversByKnowledgeID(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaDataRetriever, error)
 	ListDatasources(ctx context.Context) ([]GratiaDatasource, error)
+	ListEnabledDataAgents(ctx context.Context) ([]GratiaDataAgent, error)
 	ListEnabledDataRetrieversWithCron(ctx context.Context) ([]GratiaDataRetriever, error)
 	ListFailedJobs(ctx context.Context, arg ListFailedJobsParams) ([]GratiaFailedJob, error)
 	ListGraphEdges(ctx context.Context, arg ListGraphEdgesParams) ([]GratiaKnowledgeGraphEdge, error)
@@ -239,6 +250,8 @@ type Querier interface {
 	UpdateBifrostSyncState(ctx context.Context, arg UpdateBifrostSyncStateParams) error
 	UpdateChatSessionActivity(ctx context.Context, arg UpdateChatSessionActivityParams) error
 	UpdateChatSessionTitle(ctx context.Context, arg UpdateChatSessionTitleParams) error
+	UpdateDataAgent(ctx context.Context, arg UpdateDataAgentParams) (GratiaDataAgent, error)
+	UpdateDataAgentStatus(ctx context.Context, arg UpdateDataAgentStatusParams) (GratiaDataAgent, error)
 	UpdateDataRetriever(ctx context.Context, arg UpdateDataRetrieverParams) (GratiaDataRetriever, error)
 	UpdateDataRetrieverSyncState(ctx context.Context, arg UpdateDataRetrieverSyncStateParams) error
 	UpdateDatasource(ctx context.Context, arg UpdateDatasourceParams) (GratiaDatasource, error)
@@ -270,6 +283,7 @@ type Querier interface {
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (GratiaUser, error)
 	UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error
 	UpsertBackgroundJobKindPolicy(ctx context.Context, arg UpsertBackgroundJobKindPolicyParams) (GratiaBackgroundJobKindPolicy, error)
+	UpsertDataAgentSchema(ctx context.Context, arg UpsertDataAgentSchemaParams) (GratiaDataAgentSchema, error)
 	UsageStatsByLLM(ctx context.Context, llmID uuid.NullUUID) (UsageStatsByLLMRow, error)
 	UsageStatsByUser(ctx context.Context, userID uuid.UUID) (UsageStatsByUserRow, error)
 	UsageStatsChatAllGlobal(ctx context.Context) (UsageStatsChatAllGlobalRow, error)
