@@ -34,58 +34,7 @@
 | **V2 — Capa semántica + medallion** | Bronze→Silver→Gold pipeline, glosario automático, data products versionados, PII tagging | ~10-50ms query, ~minutos index | 4-6 sprints |
 | **V3 — Multi-data-agent + sharded fleet** | Master agent que distribuye queries a N data agents (cada uno con su shard) | ~10-50ms + routing | 3-4 sprints |
 
----
-
-## 1. Por qué self-contained data agent
-
-### 1.1. El problema
-
-Un agente que hace RAG tradicional hoy:
-
-```
-User → agente → monolito → PG (knowledge_chunks + embeddings) → top-5 chunks → LLM
-```
-
-Esto tiene 3 problemas:
-
-1. **Round trip a PG en cada retrieval** — ~50-200ms por retrieval. En un agentic loop multi-step (5-10 iteraciones), se acumulan 250ms-2s solo de PG.
-2. **Solo retorna texto, no datos** — RAG devuelve chunks de texto. El agente no puede hacer "suma estos valores" o "agrupa por categoría" sin que el LLM se lo invente.
-3. **No hay razonamiento sobre los datos** — el LLM solo resume lo que el chunk dice. No puede decir "esta columna tiene N outliers" o "el 80% se concentra en X categoría".
-
-### 1.2. Lo que el video aporta
-
-Un data agent con DuckDB local:
-
-```
-User → agente → DuckDB (in-memory) → resultados SQL → LLM → respuesta
-```
-
-**Beneficio:** latencia milisegundos (sin network hop a PG), razonamiento verdadero sobre datos (SQL aggregations), cero ambigüedad (la respuesta es un valor exacto, no una paráfrasis del LLM).
-
-### 1.3. Lo que NO es self-contained
-
-Importante distinguir (del QCon talk):
-
-| Tipo | Qué es | Estado | Caso |
-|---|---|---|---|
-| **Stateless** | El user provee el context cada vez. | Agente clásico | Simple queries |
-| **Stateful** | Mantiene state across sessions (caches, memoria). | Agent multi-turn | Conversaciones largas |
-| **Self-contained** | **DB + engine DENTRO del agente.** | **Este plan** | Dashboards dinámicos, real-time analytics |
-| **Hybrid** | Self-contained + algo de state externo. | Variante | El más común en producción |
-
-Self-contained **no es** lo mismo que stateful. Self-contained es "el agente tiene la DB local" (sin estado persistente). Stateful es "mantiene memoria entre sesiones".
-
-### 1.4. Por qué DuckDB (no CHDB, no PG, no ClickHouse)
-
-| Opción | Pros | Contras | Veredicto |
-|---|---|---|---|
-| **DuckDB in-process** | In-process, embedido, ~50MB, SQL completo, Parquet nativo, perfecto para OLAP local | No escala a >100GB | ✅ **Default para V1** |
-| **CHDB (ClickHouse embedido)** | Columnar, rápido para analytics pesados | Menos maduro que DuckDB, memoria mayor | Backup para casos columnar |
-| **ClickHouse externo** | Escala a TB | Latencia de network hop (mata el agente) | ❌ Contradice el principio |
-| **PG externo** | Ya existe | Mismo problema de network hop + no es OLAP | ❌ Contradice el principio |
-| **Polars/Rust in-process** | Muy rápido | Menos SQL-like, ecosistema Python | Considerar V3 si hay presión de performance |
-
-**Decisión cerrada:** DuckDB. Ya tienes `DUCKDB_OPPORTUNITIES.md` que cubre la base. Este plan es la extensión.
+**Stack tecnológico:** DuckDB in-process (no PG/ClickHouse externo) por el principio "sin network hop". CHDB backup para casos columnar. SQL validator con whitelist + 5 flags de hardening del motor + readiness probe K8s. Self-contained ≠ stateful (data agent sin estado persistente entre sesiones).
 
 ---
 
@@ -409,32 +358,21 @@ func (a *DataAgent) Boot(ctx context.Context) error {
 }
 ```
 
-**Qué hace cada flag:**
+**6 flags / settings que se aplican al boot** (todos en el código de ejemplo arriba):
 
-| Flag | Qué bloquea | Por qué |
-|---|---|---|
-| `enable_external_access = false` | `read_csv('file:///etc/passwd')`, `read_parquet('s3://...')` desde el LLM, `INSTALL` extensions, `LOAD` extensions, `COPY` a filesystem, `SELECT * FROM glob(...)` | El LLM no puede tocar nada fuera del proceso. La única fuente de datos es la tabla `data` que el admin creó. |
-| `lock_configuration = true` | Cualquier `SET` posterior (incluso del LLM) | Aunque el LLM alucine `SET enable_external_access = true`, no se aplica. |
-| `memory_limit = '80% del pod'` | Query que consume más de lo asignado al motor | DoS protection. Calculado al boot desde `K8S_POD_MEMORY_LIMIT_BYTES * 0.8`. Configurable por data agent. |
-| `SetMaxOpenConns(8)` en Go | N conexiones DuckDB simultáneas (cada goroutine abre 1) | Connection pool cap. Queries sobrantes hacen **cola en Go** (no en DuckDB). Default 8 = 1 conexión por core en pods típicos. Configurable. |
-| `max_expression_depth = 1000` | Expresiones recursivas infinitas | DoS protection. |
-| `threads = N (del pod, no del nodo)` | Default DuckDB usa todos los cores del nodo físico → context-switching brutal si el pod tiene limit `1 CPU` y el nodo tiene 32 cores | Alinea paralelismo del motor con el límite de CPU del pod. Detectado via env vars (Downward API) o cgroup. Default conservador 2. Configurable. |
+1. `enable_external_access = false` — bloquea filesystem, red, INSTALL/LOAD extensions, COPY, ATTACH.
+2. `lock_configuration = true` — ningún SET posterior cambia las settings.
+3. `memory_limit = '80% del pod'` — calculado desde `K8S_POD_MEMORY_LIMIT_BYTES * 0.8` (helper con 5 fuentes de fallback).
+4. `SetMaxOpenConns(8)` en Go — queries sobrantes hacen cola en Go, no revientan el motor.
+5. `max_expression_depth = 1000` — DoS protection (recursión infinita).
+6. `threads = N (del pod)` — alineado con `K8S_POD_CPU_LIMIT_MILLICORES` (default 2, configurable). Sin esto, DuckDB usa todos los cores del nodo.
 
-**Test adversarial (qué intentamos romper):**
+**Test adversarial (compactado):** `read_parquet('/etc/passwd')` → bloqueado por #1. `INSTALL httpfs` → bloqueado por #1. `SET enable_external_access=true` → bloqueado por #2. Cross join gigante / `generate_series(1,1e9)` → bloqueados por #3+#5. `ATTACH '/tmp/evil.duckdb'` → bloqueado por #1.
 
-| Intento del LLM | Bloqueado por |
-|---|---|
-| `SELECT * FROM read_parquet('/etc/passwd')` | `enable_external_access = false` |
-| `INSTALL httpfs; LOAD httpfs; SELECT * FROM 'https://evil.com'` | `enable_external_access = false` |
-| `SET enable_external_access = true; SELECT ...` | `lock_configuration = true` |
-| `SELECT * FROM (SELECT 1) t1, (SELECT 1) t2, ... t100` (cross join) | `max_memory` + `max_expression_depth` |
-| `SELECT generate_series(1, 1000000000)` (DoS) | `max_memory` + `max_expression_depth` + `LIMIT` del validator |
-| `ATTACH '/tmp/evil.duckdb'; SELECT * FROM evil.something` | `enable_external_access = false` |
-
-**Defense in depth — el orden importa:**
+**Defense in depth — 4 capas (el orden importa):**
 
 1. **Capa 1: SQL validator de Go** (parser ANTLR, whitelist de keywords, max rows, max time).
-2. **Capa 2: Hardening del motor DuckDB** (los 4 SET de arriba).
+2. **Capa 2: Hardening del motor DuckDB** (los 6 flags de arriba).
 3. **Capa 3: SQL whitelist ejecutada en `EXPLAIN` antes de ejecutar** (validar que el plan solo toca la tabla `data`).
 4. **Capa 4: Audit** (cada query queda en `gratia.data_agent_invocations` con `generated_sql`, `sql_valid`, `result_rows`, `error`).
 
@@ -1087,44 +1025,30 @@ CREATE TABLE gratia.glossary (
 | `PiiScanJob` | Al crear data_product | Regex + LLM detecta PII en columnas |
 | `DataProductRefreshJob` | Periódico (configurable) | Re-ejecuta el source del data product si es dinámico |
 
-### 4.4. UI del admin — crear un data product
+### 4.4. UI del admin — campos de formularios
 
-```
-┌──────────────────────────────────────────────────────────────┐
-│ Data Products > Nuevo                                        │
-│                                                                │
-│ Nombre: [ventas_mensuales          ]                         │
-│ Display: [Ventas Mensuales           ]                        │
-│ Descripción: [Consolidado de ventas por mes y categoría   ]  │
-│                                                                │
-│ Source:                                                       │
-│   ( ) Parquet path  [____________________]                    │
-│   ( ) SQL query    [____________________]                     │
-│   ( ) Entity query [____________________]                     │
-│   ( ) From entities (auto-build)  [auto-detect ▼]            │
-│                                                                │
-│ PII handling: ( ) allow  ( ) mask  ( ) redact  ( ) block     │
-│ Auto-detect PII: [✓]                                         │
-│                                                                │
-│ Glossary:                                                     │
-│   [+] Add term                                                │
-│   - "monto": Importe total en euros, sin IVA                  │
-│              Synonyms: [importe, total, valor]                │
-│              [✓] Auto-approved                              │
-│                                                                │
-│ Preview (read-only):                                         │
-│   ┌─────────────┬──────┬────────┐                           │
-│   │ mes         │ monto│ region │                           │
-│   ├─────────────┼──────┼────────┤                           │
-│   │ 2026-01     │ 12000│ Norte  │                           │
-│   │ 2026-02     │ 15000│ Sur    │                           │
-│   │ ...         │ ...  │ ...    │                           │
-│   └─────────────┴──────┴────────┘                           │
-│   Row count: 24     Sample detected entities: [mes, monto]   │
-│                                                                │
-│ [Cancel]                          [Save as draft] [Publish]  │
-└──────────────────────────────────────────────────────────────┘
-```
+**Form de crear un data product** (`/admin/data-products/new`):
+
+| Sección | Campos |
+|---|---|
+| **Identidad** | `name` (slug), `display_name`, `description` |
+| **Source** (radio) | Parquet path / SQL query / Entity query / From entities (auto-build) |
+| **PII handling** | `allow` / `mask` / `redact` / `block` + checkbox "auto-detect PII" |
+| **Glossary** (repeater) | term + definition + synonyms + checkbox "auto-approved" |
+| **Preview** (read-only) | Top-N rows del dataset + row count + entities detectadas |
+| **Acciones** | Save as draft / Publish |
+
+**Form de crear un data agent** (`/admin/data-agents/new`):
+
+| Sección | Campos |
+|---|---|
+| **Identidad** | `indicator` (slug), `name`, `description` |
+| **Source** (radio) | Data product / Knowledge / Custom Parquet / SQL query |
+| **LLM** | dropdown `gratia.llms` (Bifrost-managed) |
+| **Boot strategy** | fetch on boot / sidecar / sharded |
+| **SQL Validator** | `max_rows` (default 10000), `max_time_ms` (default 5000), `allowed_functions` (multiselect) |
+| **Warm pool** | enabled + size (default 1) |
+| **Acciones** | Test (boot + pregunta de prueba antes de publicar) / Save / Publish |
 
 **3 formas de crear un data product:**
 
@@ -1132,37 +1056,7 @@ CREATE TABLE gratia.glossary (
 2. **Auto-build from entities**: el admin selecciona entidades detectadas, el sistema genera un data product que las une.
 3. **LLM-assisted**: el admin da una descripción ("quiero ventas mensuales por categoría"), el LLM sugiere schema, source, glossary. El admin revisa y aprueba.
 
-### 4.5. UI del admin — crear un data agent
-
-```
-┌──────────────────────────────────────────────────────────────┐
-│ Data Agents > Nuevo                                          │
-│                                                                │
-│ Indicator: [sales_qa_assistant]                              │
-│ Name: [Sales QA Assistant]                                    │
-│ Description: [Responde preguntas sobre ventas]                │
-│                                                                │
-│ Source:                                                       │
-│   ( ) Data product   [ventas_mensuales ▼]                    │
-│   ( ) Knowledge      [____________________]                   │
-│   ( ) Custom Parquet [____________________]                   │
-│   ( ) SQL query      [____________________]                   │
-│                                                                │
-│ LLM:           [openai-gpt4-corporate ▼]                     │
-│ Boot strategy: ( ) fetch on boot  ( ) sidecar ( ) sharded    │
-│                                                                │
-│ SQL Validator:                                                 │
-│   Max rows: [10000]                                           │
-│   Max time (ms): [5000]                                       │
-│   Allowed functions: [SELECT, AGGREGATES, JOINS ▼]            │
-│                                                                │
-│ Warm pool: [✓ enabled]  Size: [1]                           │
-│                                                                │
-│ [Cancel]                          [Test]  [Save]  [Publish]  │
-└──────────────────────────────────────────────────────────────┘
-```
-
-**Botón "Test"**: el admin puede hacer una pregunta de prueba. El sistema bootea el data agent, ejecuta la pregunta, muestra el SQL generado y el resultado. Antes de publicar.
+**Botón "Test" en data agent**: el admin puede hacer una pregunta de prueba. El sistema bootea el data agent, ejecuta la pregunta, muestra el SQL generado y el resultado. Antes de publicar.
 
 ### 4.6. Flujo end-to-end
 
@@ -1196,37 +1090,24 @@ CREATE TABLE gratia.glossary (
 
 ---
 
-## 5. Decisiones cerradas
-
-### 5.1. Decisiones arquitectónicas
+## 5. Decisiones arquitectónicas (resumen)
 
 | # | Decisión | Resolución |
 |---|---|---|
-| 1 | **Engine del data agent** | DuckDB in-process. CHDB como backup. |
-| 2 | **Source del data agent** | Data product (recomendado) o knowledge directo o Parquet custom. |
-| 3 | **Validación de SQL** | Whitelist + LIMIT + max query time. Bloquea DROP/DELETE/etc. |
-| 4 | **Capa semántica** | Medallion Bronze→Silver→Gold. Entities + relations + data products + glossary + PII registry. |
-| 5 | **NER default** | GLiNER (zero-shot, configurable, sin coste). LLM-as-ner opt-in. |
-| 6 | **Cold start del data agent** | Fetch on boot default. Sidecar para >500MB. Sharded V3. |
-| 7 | **PII handling** | 4 modos: allow/mask/redact/block. Auto-detect con regex + LLM. |
-| 8 | **Glosario** | El admin edita y aprueba. Es la fuente de verdad semántica. |
-| 9 | **Data products versionados** | Sí, semver. Permite evolución sin romper data agents viejos. |
-| 10 | **Linaje** | Tabla `gratia.data_lineage` para ENS compliance. |
+| 1 | Engine del data agent | DuckDB in-process (file-backed en emptyDir Memory). CHDB backup. |
+| 2 | Source del data agent | Data product (recomendado), knowledge directo, Parquet custom, o SQL query. |
+| 3 | Validación de SQL | Whitelist (parser ANTLR) + LIMIT + max query time. Bloquea DROP/DELETE/etc. |
+| 4 | Capa semántica | Medallion Bronze→Silver→Gold. Entities + relations + data products + glossary + PII registry. |
+| 5 | NER default | GLiNER (zero-shot, configurable, sin coste). LLM-as-ner opt-in. |
+| 6 | Cold start del data agent | Fetch on boot default. Sidecar para >500MB. Sharded V3. |
+| 7 | PII handling | 4 modos: allow/mask/redact/block. Auto-detect con regex + LLM. |
+| 8 | Glosario | Per-tenant estricto (security B2B). Admin edita y aprueba. |
+| 9 | Data products versionados | Sí, semver. Permite evolución sin romper data agents viejos. |
+| 10 | Linaje | Tabla `gratia.data_lineage` con formato OpenLineage. Visualización en V2. |
+| 11 | Concurrencia | 1 proceso Go = 1 conexión DuckDB in-memory. N lectores concurrentes OK. V1.5 KEDA con réplicas in-memory independientes. |
+| 12 | Storage del Parquet | emptyDir Memory (`medium: Memory, sizeLimit`). DuckDB con VIEW (no TABLE). |
 
-### 5.2. Decisiones de planes anteriores referenciadas
-
-- `DUCKDB_OPPORTUNITIES.md` §X — DuckDB como OLAP. Este plan es DuckDB como **data agent engine**.
-- `OPEN_SOURCE_STRATEGY.md` §3 L4 — "Data products versionados, clasificación PII, masking declarativo, linaje ENS". Este plan es el detalle.
-- `PRODUCT_STRATEGY.md` §2 — "P0 metadatos, citas, chunking". Este plan es la capa semántica sobre eso.
-- `SANDBOX_PLAN.md` — Data agent usa modo A image-based (DuckDB en sidecar).
-
-### 5.3. Decisiones del usuario (Fernando, 2026-07-02)
-
-- **Capa semántica sobre knowledges, no separada.** Los data products derivan de knowledges existentes, no de silos paralelos.
-- **Capa medallion (Bronze→Silver→Gold).** Reutiliza la metáfora de medallion architecture de data engineering.
-- **Glosario técnico + entidades + PII tagging.** Es el "compilador" del dato: parsing + análisis léxico + sintáctico + tipos.
-- **Gestión del admin en UI.** No es automático; el admin edita, aprueba, gestiona.
-- **Prioridad ALTA** (a confirmar con detonante).
+**Decisiones detalladas:** §2.6.5 (concurrencia y hardening, 11 decisiones operacionales) y §9 (6 decisiones cerradas para OpenSpec, refresh/glosario/lineage/GLiNER/PII/SQL).
 
 ---
 
@@ -1242,56 +1123,16 @@ CREATE TABLE gratia.glossary (
 
 ---
 
-## 7. Plan de implementación (orden recomendado)
+## 7. Plan de implementación
 
-### 7.1. FASE 0 — Concepto 1 (V1 data agent simple, sin capa semántica)
+| Fase | Alcance | Effort | Criterio de éxito |
+|---|---|---|---|
+| **FASE 0** — V1 data agent simple | Migration 00039 (`data_agents`, `data_agent_schemas`, `data_agent_invocations`) + `internal/dataagent/` (Boot, Answer, SQL validator) + 5 flags hardening (incl. `enable_external_access`, `lock_configuration`, `memory_limit=80% pod`, `max_expression_depth`, `threads=N`) + emptyDir Memory con VIEW + readiness probe `/healthz` + `SetMaxOpenConns(8)` + endpoints CRUD/ask + UI admin con Test button. | ~1700 LOC backend + 500 UI, 2-3 sprints | Admin crea data agent desde Parquet, user pregunta en lenguaje natural, recibe respuesta con SQL + datos en <2s. |
+| **FASE 1** — Silver layer (entities + relations) | Migration 00040 (`entities`, `entity_relations`) + `internal/semantics/ner.go` con GLiNER + `DetectEntitiesJob` (background al reindexar knowledge) + UI `/admin/semantics/{entities,relations}`. | ~1200 LOC backend + 400 UI, 2 sprints | Al reindexar un knowledge, el sistema detecta entidades y relaciones, las muestra en UI, el admin puede editar/aprobar. |
+| **FASE 2** — Gold layer (data products + glossary + PII) | Migration 00041 (`data_products`, `data_lineage`, `pii_registry`, `glossary`) + `internal/dataproducts/service.go` + UI `/admin/data-products` con 3 modos de creación (manual, auto-build from entities, LLM-assisted) + PII scanner regex+LLM + glossary UI + data agent binding a data product + webhook refresh (`POST /api/v1/data-products/{id}/refresh`). | ~2300 LOC backend + 800 UI, 3-4 sprints | Admin crea data product desde entidades detectadas, define glossary y PII handling, lo publica. Data agent se bind al data product. |
+| **FASE 3** — Sharded fleet (P3, futuro) | Master agent con router + sharding por hash/partition + combinar resultados cross-shard + UI configurar shards. | ~1000 LOC + 200 UI, 3-4 sprints | Un solo data agent lógico con N workers, cada uno con su shard. |
 
-- [ ] Migration 00039 (`gratia.data_agents`, `gratia.data_agent_schemas`, `gratia.data_agent_invocations`).
-- [ ] `internal/dataagent/agent.go` con Boot + Answer.
-- [ ] `internal/dataagent/sql_validator.go` con whitelist.
-- [ ] Endpoints CRUD + boot + ask.
-- [ ] UI básica: `/admin/data-agents` con form + test button.
-- [ ] UI user: `/data-agents/{indicator}/ask` con chat simple.
-- [ ] Tests E2E: 5 preguntas tipo sobre un Parquet de ejemplo.
-
-**Criterio de éxito:** admin crea un data agent desde un Parquet, user pregunta en lenguaje natural, recibe respuesta con SQL + datos en <2s. **Effort: 2-3 sprints. ~1200 LOC backend + 500 LOC UI.**
-
-### 7.2. FASE 1 — Concepto 2 (Silver layer: entities + relations)
-
-- [ ] Migration 00040 (`gratia.entities`, `gratia.entity_relations`).
-- [ ] `internal/semantics/ner.go` con GLiNER como default.
-- [ ] Job `DetectEntitiesJob` (background) que corre al reindexar un knowledge.
-- [ ] UI: `/admin/semantics/entities` para ver/editar entidades detectadas.
-- [ ] UI: `/admin/semantics/relations` para ver/editar relaciones.
-
-**Criterio de éxito:** al reindexar un knowledge, el sistema detecta entidades y relaciones, las muestra en UI, el admin puede editar/aprobar. **Effort: 2 sprints. ~800 LOC backend + 400 LOC UI.**
-
-### 7.3. FASE 2 — Concepto 3 (Gold layer: data products + glossary + PII)
-
-- [ ] Migration 00041 (`gratia.data_products`, `gratia.data_lineage`, `gratia.pii_registry`, `gratia.glossary`).
-- [ ] `internal/dataproducts/service.go` con CRUD.
-- [ ] UI: `/admin/data-products` con form de creación (manual + auto-build from entities + LLM-assisted).
-- [ ] PII detection: regex + LLM (en background).
-- [ ] Glossary UI: editar/aprobar términos.
-- [ ] Data agent binding: en `/admin/data-agents`, el source ahora puede ser "Data product".
-
-**Criterio de éxito:** admin crea un data product desde entidades detectadas, define glossary y PII handling, lo publica. Data agent se bind al data product. **Effort: 3-4 sprints. ~1500 LOC backend + 800 LOC UI.**
-
-### 7.4. FASE 3 — Multi-data-agent, sharded fleet (P3)
-
-- [ ] Master agent con router.
-- [ ] Sharding por hash o por partition key.
-- [ ] Combinar resultados cross-shard.
-- [ ] UI: configurar shards.
-
-**Criterio de éxito:** un solo data agent lógico con N workers, cada uno con su shard. **Effort: 3-4 sprints. ~1000 LOC backend + 200 LOC UI.**
-
-### 7.5. Resumen de effort total V1+V2
-
-- **Fase 0** (data agent simple): 2-3 sprints
-- **Fase 1** (Silver): 2 sprints
-- **Fase 2** (Gold): 3-4 sprints
-- **Total V1+V2**: **7-9 sprints (~3-5 meses)**.
+**Total V1+V2: ~5200 LOC, 7-9 sprints (~3-5 meses).** FASE 3 condicional.
 
 ---
 
@@ -1403,19 +1244,7 @@ Data orchestrator (Airflow, dbt, etc.)  →  actualiza Parquet en S3
 
 ## 10. Referencias
 
-- **QCon India talk** (Palo Alto Networks, principal engineer, "Building self-service platform for stateful data agents") — self-contained data agent con DuckDB/CHDB.
-- `DUCKDB_OPPORTUNITIES.md` — DuckDB como OLAP.
-- `OPEN_SOURCE_STRATEGY.md` §3 L4 — "Data products versionados, PII, masking, linaje ENS".
-- `PRODUCT_STRATEGY.md` §2 — "P0 metadatos, citas, chunking".
-- `SANDBOX_PLAN.md` — Data agent puede usar modo A image-based.
-- `PLAN_AGENTIC_RAG.md` — RAG multi-step (el data agent es un caso específico de RAG donde el retrieve es SQL).
-- `RAG_ARCHITECTURES_ANALYSIS.md` — análisis de arquitecturas RAG.
-- `MICROSOFT365_KNOWLEDGE_IMPLEMENTATION.md` — ejemplo de fuente externa con metadata.
-- `OWL.md` — motor de reglas (potencialmente útil para validar PII handling).
-- `GRAPH_MEMORY_PLAN.md` — graph-based retrieval (alternativa a SQL retrieval).
+`DUCKDB_OPPORTUNITIES.md` (DuckDB como OLAP) · `OPEN_SOURCE_STRATEGY.md §3 L4` (data products, PII, linaje ENS) · `PRODUCT_STRATEGY.md §2` (P0 metadatos) · `SANDBOX_PLAN.md` (modo A image-based) · `PLAN_AGENTIC_RAG.md` (RAG multi-step) · `RAG_ARCHITECTURES_ANALYSIS.md` · `MICROSOFT365_KNOWLEDGE_IMPLEMENTATION.md` · `OWL.md` (motor de reglas) · `GRAPH_MEMORY_PLAN.md` (graph retrieval) · QCon India talk (Palo Alto Networks, "self-service platform for stateful data agents").
 
 ---
 
-## 11. Veredicto (1 línea)
-
-**El data agent con DuckDB (V1) + capa semántica medallion (V2) son un avance natural del proyecto: convierte knowledges pasivos (texto + embeddings) en artefactos activos (data products queryables) con linaje y PII governance. Total V1+V2: 7-9 sprints. Detonante: cliente con datos estructurados (UC-04 text-to-SQL) que necesita razonar sobre los datos con un LLM.**
