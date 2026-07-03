@@ -90,9 +90,7 @@ apiConfig:
     secret: "dev-only-not-secure-change-in-prod"
     ttlHours: 168
   logLevel: "debug"
-  databaseUrl: "postgres://gratiamesh:gratiamesh@gratiamesh-dev-postgres:5432/gratiamesh?sslmode=disable"
-  bifrost:
-    baseUrl: "http://gratiamesh-dev-bifrost:8080"
+  # databaseUrl / bifrost.baseUrl: derivados del release en api-configmap template
 
 bifrost:
   encryptionKey: "changeme"

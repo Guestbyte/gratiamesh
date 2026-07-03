@@ -1,0 +1,121 @@
+# ============================================================================
+# values-prod.yaml — Production local (k3s), paralelo a values-dev.yaml.
+# ============================================================================
+# Namespace: gratiamesh-prod · Release: gratiamesh-prod
+# Instalar: cd deploy/k3s-dev && make prod
+# URL:      https://prod.gratiamesh.local
+
+deploymentMode: "all"
+
+config:
+  appEnv: production
+
+# ----------------------------------------------------------------------------
+# API + worker (imágenes built, sin bind-mount; 2 réplicas cada uno)
+# ----------------------------------------------------------------------------
+
+api:
+  enabled: true
+  replicas: 2
+  image:
+    repository: gratiamesh
+    tag: latest
+  dev:
+    enabled: false
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits:   { cpu: 1, memory: 512Mi }
+
+worker:
+  enabled: true
+  replicas: 2
+  image:
+    repository: gratiamesh
+    tag: latest
+  dev:
+    enabled: false
+  resources:
+    requests: { cpu: 500m, memory: 512Mi }
+    limits:   { cpu: 2, memory: 2Gi }
+
+# ----------------------------------------------------------------------------
+# Ingress (TLS mkcert *.gratiamesh.local — ver make mkcert-generate)
+# ----------------------------------------------------------------------------
+
+ingress:
+  enabled: true
+  className: traefik
+  hosts:
+    - host: prod.gratiamesh.local
+      service: api
+      port: 8080
+      paths:
+        - path: /
+          pathType: Prefix
+    - host: bifrost-prod.gratiamesh.local
+      service: bifrost
+      port: 8080
+      paths:
+        - path: /
+          pathType: Prefix
+    - host: seaweedfs-prod.gratiamesh.local
+      service: seaweedfs
+      port: 8333
+      paths:
+        - path: /
+          pathType: Prefix
+    - host: tika-prod.gratiamesh.local
+      service: tika
+      port: 9998
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - hosts:
+        - prod.gratiamesh.local
+        - "*.gratiamesh.local"
+      secretName: gratiamesh-local-tls
+
+# ----------------------------------------------------------------------------
+# Secrets / config (rotar antes de un despliegue real)
+# ----------------------------------------------------------------------------
+
+apiConfig:
+  logLevel: info
+  jwt:
+    secret: "prod-local-change-me-before-real-deploy"
+    ttlHours: 24
+  storage:
+    accessKey: gratia
+    secretKey: gratia_prod_secret
+    bucket: gratia
+
+bifrost:
+  encryptionKey: "changeme-prod-local"
+  dbPassword: "gratiamesh"
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits:   { cpu: 1, memory: 1Gi }
+
+seaweedfs:
+  s3:
+    accessKey: gratia
+    secretKey: gratia_prod_secret
+
+postgres:
+  persistence:
+    size: 10Gi
+
+networkPolicy:
+  enabled: true
+
+workerConfig:
+  logLevel: info
+  # Monolith image: HTTP /health on 8080 (same binary as API; gRPC worker split pending).
+  grpcPort: 8080
+  healthzPath: "/health"
+  duckdb:
+    memoryLimitPercent: 80
+    defaultThreads: 2
+    lruCacheBytes: "2Gi"
+    rangeRequestThresholdBytes: "1.5Gi"

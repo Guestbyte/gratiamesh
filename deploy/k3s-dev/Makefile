@@ -3,7 +3,7 @@
 # Comandos para gestionar el entorno de desarrollo k3s + helm chart de gratia.
 # ============================================================================
 
-# Variables
+# Variables — dev (default targets)
 K3S_CONFIG      := ~/.kube/config
 KUBECONFIG_ENV  := KUBECONFIG=$(K3S_CONFIG)
 HELM_CHART      := ./helm/gratiamesh
@@ -14,6 +14,11 @@ BACKEND_SRC     := $(REPO_ROOT)/gratia-backend
 GOMOD_CACHE     ?= $(HOME)/go/pkg/mod
 GO_BUILD_CACHE  ?= $(HOME)/.cache/go-build
 GRATIA_URL      ?= https://gratiamesh.local
+
+# Variables — prod local (paralelo a dev)
+PROD_RELEASE    := gratiamesh-prod
+PROD_NAMESPACE  := gratiamesh-prod
+GRATIA_PROD_URL ?= https://prod.gratiamesh.local
 # Cursor/IDE shells may set MAKE to a broken AppImage path.
 MAKE_CMD        := $(shell command -v gmake 2>/dev/null || command -v make 2>/dev/null || echo make)
 
@@ -79,23 +84,25 @@ mkcert-generate: ## Generar cert autofirmado para *.gratiamesh.local y crear Sec
 			"*.gratiamesh.local" \
 			"localhost" \
 			"127.0.0.1" 2>&1 | tail -5
-	@echo "Creando Secret gratiamesh-local-tls en namespace $(NAMESPACE)..."
+	@echo "Creando Secret gratiamesh-local-tls en namespaces $(NAMESPACE) y $(PROD_NAMESPACE)..."
 	@KUBECTL_CMD=$$(command -v k3s-kubectl 2>/dev/null || command -v kubectl); \
 	if [ -z "$$KUBECTL_CMD" ]; then \
 		echo "Error: no se encontró kubectl"; \
 		exit 1; \
 	fi; \
-	KUBECONFIG=$(K3S_CONFIG) $$KUBECTL_CMD create namespace $(NAMESPACE) 2>/dev/null || true; \
-	KUBECONFIG=$(K3S_CONFIG) $$KUBECTL_CMD -n $(NAMESPACE) create secret tls gratiamesh-local-tls \
-		--cert=$$HOME/certs/gratiamesh.pem \
-		--key=$$HOME/certs/gratiamesh-key.pem \
-		--dry-run=client -o yaml | KUBECONFIG=$(K3S_CONFIG) $$KUBECTL_CMD apply -f -
+	for NS in $(NAMESPACE) $(PROD_NAMESPACE); do \
+		KUBECONFIG=$(K3S_CONFIG) $$KUBECTL_CMD create namespace $$NS 2>/dev/null || true; \
+		KUBECONFIG=$(K3S_CONFIG) $$KUBECTL_CMD -n $$NS create secret tls gratiamesh-local-tls \
+			--cert=$$HOME/certs/gratiamesh.pem \
+			--key=$$HOME/certs/gratiamesh-key.pem \
+			--dry-run=client -o yaml | KUBECONFIG=$(K3S_CONFIG) $$KUBECTL_CMD apply -f -; \
+	done
 	@echo "✓ Cert y Secret listos."
 
 .PHONY: hosts-add
 hosts-add: ## Añadir entradas a /etc/hosts para *.gratiamesh.local
 	@echo "Añadiendo entradas a /etc/hosts..."
-	@HOSTS="gratiamesh.local bifrost.gratiamesh.local seaweedfs.gratiamesh.local tika.gratiamesh.local"; \
+	@HOSTS="gratiamesh.local bifrost.gratiamesh.local seaweedfs.gratiamesh.local tika.gratiamesh.local prod.gratiamesh.local bifrost-prod.gratiamesh.local seaweedfs-prod.gratiamesh.local tika-prod.gratiamesh.local"; \
 	for H in $$HOSTS; do \
 		if ! grep -qE "(^|[[:space:]])$$H($$|[[:space:]])" /etc/hosts 2>/dev/null; then \
 			sudo sh -c "echo '127.0.0.1 $$H' >> /etc/hosts"; \
@@ -108,7 +115,7 @@ hosts-add: ## Añadir entradas a /etc/hosts para *.gratiamesh.local
 
 .PHONY: check-hosts
 check-hosts: ## Verificar que /etc/hosts tiene las entradas necesarias
-	@HOSTS="gratiamesh.local bifrost.gratiamesh.local seaweedfs.gratiamesh.local tika.gratiamesh.local"; \
+	@HOSTS="gratiamesh.local bifrost.gratiamesh.local seaweedfs.gratiamesh.local tika.gratiamesh.local prod.gratiamesh.local bifrost-prod.gratiamesh.local seaweedfs-prod.gratiamesh.local tika-prod.gratiamesh.local"; \
 	MISSING=0; \
 	for H in $$HOSTS; do \
 		if grep -qE "(^|[[:space:]])$$H($$|[[:space:]])" /etc/hosts 2>/dev/null; then \
@@ -177,25 +184,62 @@ dev-clean: dev-down ## Limpiar volumes huérfanos
 # ============================================================================
 
 .PHONY: build
-build: ## Build de las imágenes production (api distroless + worker debian-slim)
-	docker build -f gratia-backend/Dockerfile --target api -t gratiamesh:latest .
-	docker build -f gratia-backend/Dockerfile --target worker -t gratiamesh:full .
+build: ## Build imagen production (Astro embed + distroless) e import tag full
+	@$(MAKE_CMD) -C $(REPO_ROOT) frontend-embed
+	docker build -f $(REPO_ROOT)/Dockerfile -t gratiamesh:latest $(REPO_ROOT)
+	docker tag gratiamesh:latest gratiamesh:full
 
-.PHONY: prod-api
-prod-api: build ## Instalar chart con imágenes production (api distroless, worker debian-slim)
+.PHONY: prod
+prod: build ## Instalar production local (ns gratiamesh-prod, 2x api + 2x worker)
+	@echo "==> Installing chart in PROD mode (ns $(PROD_NAMESPACE), release $(PROD_RELEASE))..."
 	@./import-image.sh gratiamesh:latest
 	@./import-image.sh gratiamesh:full
-	$(KUBECONFIG_ENV) helm upgrade --install $(RELEASE_NAME) $(HELM_CHART) \
-		--namespace $(NAMESPACE) --create-namespace \
+	$(KUBECONFIG_ENV) helm upgrade --install $(PROD_RELEASE) $(HELM_CHART) \
+		--namespace $(PROD_NAMESPACE) --create-namespace \
 		-f $(HELM_CHART)/values.yaml \
-		-f $(HELM_CHART)/values-prod-api.yaml
+		-f $(HELM_CHART)/values-prod.yaml
+	@echo "==> Waiting for API pods..."
+	$(KUBECONFIG_ENV) kubectl wait --for=condition=ready pod \
+		-l app.kubernetes.io/component=api,app.kubernetes.io/instance=$(PROD_RELEASE) \
+		-n $(PROD_NAMESPACE) --timeout=600s || true
+	@echo ""
+	@echo "==> DONE. Production release ready."
+	@echo "API:     $(GRATIA_PROD_URL)"
+	@echo "Logs:    make prod-logs-api"
+	@echo "Down:    make prod-down"
+
+.PHONY: prod-down
+prod-down: ## Desinstalar release production (sin tocar dev)
+	$(KUBECONFIG_ENV) helm uninstall $(PROD_RELEASE) --namespace $(PROD_NAMESPACE) || true
+	$(KUBECONFIG_ENV) kubectl delete namespace $(PROD_NAMESPACE) --ignore-not-found
+
+.PHONY: prod-clean
+prod-clean: prod-down ## Borrar PVCs huérfanos del namespace prod
+	$(KUBECONFIG_ENV) kubectl get pv -o json | \
+		jq -r '.items[] | select(.spec.claimRef.namespace=="$(PROD_NAMESPACE)") | .metadata.name' | \
+		xargs -I {} $(KUBECONFIG_ENV) kubectl delete pv {} 2>/dev/null || true
+
+.PHONY: prod-status
+prod-status: ## Estado pods production
+	$(KUBECONFIG_ENV) kubectl get pods -n $(PROD_NAMESPACE) -o wide
+
+.PHONY: prod-logs-api
+prod-logs-api: ## Logs API production (follow)
+	$(KUBECONFIG_ENV) kubectl logs -n $(PROD_NAMESPACE) -l app.kubernetes.io/component=api,app.kubernetes.io/instance=$(PROD_RELEASE) -f
+
+.PHONY: prod-logs-worker
+prod-logs-worker: ## Logs worker production (follow)
+	$(KUBECONFIG_ENV) kubectl logs -n $(PROD_NAMESPACE) -l app.kubernetes.io/component=worker,app.kubernetes.io/instance=$(PROD_RELEASE) -f
+
+.PHONY: prod-port-forward-api
+prod-port-forward-api: ## Port-forward API prod → localhost:8081
+	$(KUBECONFIG_ENV) kubectl port-forward -n $(PROD_NAMESPACE) svc/$(PROD_RELEASE)-api 8081:8080
+
+.PHONY: prod-api
+prod-api: prod ## Alias: install production local
 
 .PHONY: prod-worker
-prod-worker: build ## Igual que prod-api pero con foco en el worker
-	$(KUBECONFIG_ENV) helm upgrade --install $(RELEASE_NAME) $(HELM_CHART) \
-		--namespace $(NAMESPACE) --create-namespace \
-		-f $(HELM_CHART)/values.yaml \
-		-f $(HELM_CHART)/values-prod-worker.yaml
+prod-worker: prod ## Alias (api+worker en un release; usar prod)
 
 .PHONY: lite
 lite: build ## Instalar chart en modo lite (single-binary con DuckDB)
@@ -276,6 +320,10 @@ test-e2e-targeted: ## Playwright subset (E2E_ARGS='e2e/login.spec.ts')
 # ============================================================================
 # Helm operations
 # ============================================================================
+
+.PHONY: helm-lint-prod
+helm-lint-prod: ## Validar chart con values-prod.yaml
+	helm lint $(HELM_CHART) -f $(HELM_CHART)/values.yaml -f $(HELM_CHART)/values-prod.yaml
 
 .PHONY: helm-lint
 helm-lint: ## Validar el chart con helm lint
