@@ -68,7 +68,16 @@ make dev-down
 - **OpenAI-compatible API**: `https://gratiamesh.local/v1` (Bearer `sl_*` API key)
 - **Login seed**: `root` / `root`
 
-Servicios internos al cluster (acceso vía `kubectl port-forward` si hace falta): PostgreSQL, SeaweedFS S3, Bifrost, Tika.
+Servicios internos al cluster (acceso vía `kubectl port-forward` si hace falta): PostgreSQL, worker gRPC.
+
+Hosts opcionales en Ingress (debug HTTP, tras `make hosts-add`):
+
+| Host | Servicio |
+|------|----------|
+| `https://gratiamesh.local` | API + UI |
+| `https://bifrost.gratiamesh.local` | Bifrost LLM gateway |
+| `https://seaweedfs.gratiamesh.local` | SeaweedFS S3 API |
+| `https://tika.gratiamesh.local` | Apache Tika |
 
 ## TLS (HTTPS local)
 

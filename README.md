@@ -16,7 +16,7 @@ Backend Go monolítico (**Chi + eino + Bifrost + PostgreSQL 17**) que sirve la U
 
 ## Quick start (desarrollo local — k3s)
 
-Entorno recomendado: **k3s + Helm** en `deploy/k3s-dev/` (sustituye docker-compose).
+Entorno local: **k3s + Helm** en `deploy/k3s-dev/`.
 
 ```bash
 cp .env.example .env          # OPENROUTER_API_KEY para make seed (opcional)
@@ -34,8 +34,6 @@ make seed                     # opcional: LLMs, knowledge y agentes demo
 - Login seed: `root` / `root`
 
 Guía completa: [`deploy/k3s-dev/README.md`](deploy/k3s-dev/README.md).
-
-> **docker-compose** (`make dev` en la raíz) está **deprecado** y se eliminará del repo.
 
 ## Usuario administrador por defecto
 
@@ -108,14 +106,11 @@ La especificación se genera en tiempo de ejecución a partir del router Chi, si
 | `make lint` | `go vet` + `staticcheck` |
 | `make build` | Compila binario `bin/gratia` (incluye `frontend-embed`) |
 | `make frontend-embed` | Build Astro + sync a `internal/static/web/dist` |
-| `make test-e2e` | Playwright (requiere API en `:8080`; ver k3s port-forward) |
+| `make test-e2e` | Playwright (`make test-e2e` delega a k3s port-forward) |
 | `make test-all` | lint + Go tests + E2E |
 | `make verify-release` | test-all + build + docker-build + docker-smoke |
 | `make build-cli` | Compila CLI `gratiamesh` |
 | `make install-cli` | Instala CLI en `/usr/local/bin/gratiamesh` |
-
-> **Legacy:** `make dev` en la raíz sigue levantando docker-compose (deprecado).
-
 ### Desarrollo UI (Tailwind v4 + Astro)
 
 - Tras cambios en `gratia-frontend/src/`: `make frontend-embed` (sincroniza `dist/`; el pod API con air recompila el binario).

@@ -15,6 +15,8 @@ spec:
   {{- end }}
   rules:
     {{- range .Values.ingress.hosts }}
+    {{- $svc := .service | default $.Values.ingress.service | default "api" }}
+    {{- $port := .port | default $.Values.apiConfig.httpPort | default 8080 }}
     - host: {{ .host | quote }}
       http:
         paths:
@@ -23,9 +25,9 @@ spec:
             pathType: {{ .pathType | default "Prefix" }}
             backend:
               service:
-                name: {{ include "gratiamesh.fullname" $ }}-{{ $.Values.ingress.service | default "api" }}
+                name: {{ include "gratiamesh.fullname" $ }}-{{ $svc }}
                 port:
-                  number: {{ $.Values.apiConfig.httpPort | default 8080 }}
+                  number: {{ $port }}
           {{- end }}
     {{- end }}
 {{- end }}

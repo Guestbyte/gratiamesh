@@ -45,50 +45,31 @@ worker:
 ingress:
   enabled: true
   className: traefik
-  # Nombre del service que recibe las requests HTTP.
-  # Por defecto es "api". El worker tiene su propio Service gRPC
-  # (interno, no público).
-  service: api
-  # Todos los subdominios *.gratiamesh.local apuntan al API.
-  # El nginx ingress controller de Traefik routea por host.
+  # Cada host declara service (suffix del Service K8s) y port.
+  # API + UI: gratiamesh.local. Resto: debug HTTP de dependencias.
+  # Postgres/worker/minio: solo cluster-internal o port-forward.
   hosts:
     - host: gratiamesh.local
-      paths:
-        - path: /
-          pathType: Prefix
-    - host: api.gratiamesh.local
-      paths:
-        - path: /
-          pathType: Prefix
-    - host: backend.gratiamesh.local
-      paths:
-        - path: /
-          pathType: Prefix
-    - host: worker.gratiamesh.local
-      paths:
-        - path: /
-          pathType: Prefix
-    - host: postgres.gratiamesh.local
+      service: api
+      port: 8080
       paths:
         - path: /
           pathType: Prefix
     - host: bifrost.gratiamesh.local
+      service: bifrost
+      port: 8080
       paths:
         - path: /
           pathType: Prefix
     - host: seaweedfs.gratiamesh.local
+      service: seaweedfs
+      port: 8333
       paths:
         - path: /
           pathType: Prefix
     - host: tika.gratiamesh.local
-      paths:
-        - path: /
-          pathType: Prefix
-    - host: minio.gratiamesh.local
-      paths:
-        - path: /
-          pathType: Prefix
-    - host: minio-console.gratiamesh.local
+      service: tika
+      port: 9998
       paths:
         - path: /
           pathType: Prefix

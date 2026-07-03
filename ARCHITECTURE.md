@@ -131,8 +131,7 @@ Authorization: Bearer <token>
 
 ```bash
 # Development
-make dev              # Docker compose up
-make dev-down         # Docker compose down
+`make dev` en la raíz delega a `deploy/k3s-dev` (k3s + Helm + air).
 make test             # go test ./...
 make build            # go build
 

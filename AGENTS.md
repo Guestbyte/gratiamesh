@@ -43,10 +43,9 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 ```
 ./
 ├── README · ARCHITECTURE · STATUS · SECURITY · PARITY_REPORT · LICENSE · TODO.md
-├── Makefile · Dockerfile · .env.example · bifrost_config.json
+├── Makefile · Dockerfile · .env.example
 ├── deploy/k3s-dev/                    # entorno dev local (k3s + Helm + air)
 ├── legacy/python-v1/                  # Python/FastAPI archivado (no desarrollar)
-├── docker-compose.yml                 # DEPRECADO — se eliminará
 ├── .secrets/ · bin/ · docker/         # secretos, binarios, Postgres+SeaweedFS configs
 ├── docs/                              # CONTRIBUTING · DEPLOY · OPERATIONS · OPEN_SOURCE_STRATEGY · …
 ├── gratia-backend/                    # módulo Go `gratia` (Go 1.25.7, Air, sqlc, Goose)
@@ -128,19 +127,6 @@ make logs-api
 
 **Raíz del repo (build, tests, CLI):**
 ```bash
-make test                           # go test (Postgres en :5432; ver §5.1)
-make frontend-embed                 # UI → go:embed → air rebuild en pod
-make build                          # binario bin/gratia
-```
-
-**Legacy docker-compose (deprecado):**
-```bash
-make secrets-init && make dev       # docker compose — no usar en nuevos setups
-make dev-down
-```
-
-**Tests:**
-```bash
 make test                           # go test ./... (requiere Postgres :5432)
 make test-v                         # verbose
 make test-db                        # solo internal/db
@@ -156,8 +142,8 @@ make test-all                       # lint + go test + embed + e2e
 ```bash
 make build                          # binario bin/gratia (con frontend-embed previo)
 make docker-build                   # imagen gratiamesh:latest (multi-stage distroless)
-make docker-run-prod                # corre imagen en :8081 (con DB del compose)
-make docker-smoke                   # curls /health /ready /login/ /
+make docker-run-prod                # imagen en :8081 (DB vía port-forward-postgres)
+make docker-smoke                   # curls https://gratiamesh.local
 make verify-release                 # test-all + build + docker-build + docker-smoke
 make lint                           # go vet + staticcheck
 make vet                            # solo go vet
@@ -165,9 +151,9 @@ make vet                            # solo go vet
 
 **Base de datos:**
 ```bash
-make psql                           # PGPASSWORD=gratia psql ... (gratia/gratia@localhost:5432)
+make psql                           # gratiamesh@localhost:5432 (port-forward-postgres)
 make sqlc-generate                  # regenera internal/db/*
-make postgres-clean                 # DESTRUCTIVO: borra volumen pgdata
+make postgres-clean                 # → make dev-clean (k3s PVCs)
 ```
 
 **Seguridad (Trivy vía Docker):**

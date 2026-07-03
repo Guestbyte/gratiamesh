@@ -25,7 +25,7 @@ We will coordinate disclosure after a fix or mitigation is available.
 **In scope**
 
 - GratiaMesh Go binary and embedded UI (repository root)
-- Default Docker Compose deployment (`docker-compose.yml`)
+- Default deployment: **k3s-dev** Helm chart (`deploy/k3s-dev/`)
 - Authentication (JWT, cookies, API keys), authorization, and audit paths
 - `/v1/chat/completions` proxy behavior toward Bifrost/upstream LLMs
 

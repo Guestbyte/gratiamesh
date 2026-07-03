@@ -14,6 +14,8 @@ BACKEND_SRC     := $(REPO_ROOT)/gratia-backend
 GOMOD_CACHE     ?= $(HOME)/go/pkg/mod
 GO_BUILD_CACHE  ?= $(HOME)/.cache/go-build
 GRATIA_URL      ?= https://gratiamesh.local
+# Cursor/IDE shells may set MAKE to a broken AppImage path.
+MAKE_CMD        := $(shell command -v gmake 2>/dev/null || command -v make 2>/dev/null || echo make)
 
 # Bind-mount paths for dev mode (computed from repo root, not committed).
 HELM_DEV_SETS   := \
@@ -93,7 +95,7 @@ mkcert-generate: ## Generar cert autofirmado para *.gratiamesh.local y crear Sec
 .PHONY: hosts-add
 hosts-add: ## Añadir entradas a /etc/hosts para *.gratiamesh.local
 	@echo "Añadiendo entradas a /etc/hosts..."
-	@HOSTS="gratiamesh.local api.gratiamesh.local backend.gratiamesh.local worker.gratiamesh.local postgres.gratiamesh.local bifrost.gratiamesh.local seaweedfs.gratiamesh.local tika.gratiamesh.local minio.gratiamesh.local minio-console.gratiamesh.local"; \
+	@HOSTS="gratiamesh.local bifrost.gratiamesh.local seaweedfs.gratiamesh.local tika.gratiamesh.local"; \
 	for H in $$HOSTS; do \
 		if ! grep -qE "(^|[[:space:]])$$H($$|[[:space:]])" /etc/hosts 2>/dev/null; then \
 			sudo sh -c "echo '127.0.0.1 $$H' >> /etc/hosts"; \
@@ -106,7 +108,7 @@ hosts-add: ## Añadir entradas a /etc/hosts para *.gratiamesh.local
 
 .PHONY: check-hosts
 check-hosts: ## Verificar que /etc/hosts tiene las entradas necesarias
-	@HOSTS="gratiamesh.local api.gratiamesh.local backend.gratiamesh.local worker.gratiamesh.local postgres.gratiamesh.local bifrost.gratiamesh.local seaweedfs.gratiamesh.local tika.gratiamesh.local minio.gratiamesh.local minio-console.gratiamesh.local"; \
+	@HOSTS="gratiamesh.local bifrost.gratiamesh.local seaweedfs.gratiamesh.local tika.gratiamesh.local"; \
 	MISSING=0; \
 	for H in $$HOSTS; do \
 		if grep -qE "(^|[[:space:]])$$H($$|[[:space:]])" /etc/hosts 2>/dev/null; then \
@@ -245,6 +247,31 @@ restart-api: ## Reiniciar el deployment del api
 restart-worker: ## Reiniciar el deployment del worker
 	$(KUBECONFIG_ENV) kubectl rollout restart deploy/$(RELEASE_NAME)-worker -n $(NAMESPACE)
 	$(KUBECONFIG_ENV) kubectl rollout status deploy/$(RELEASE_NAME)-worker -n $(NAMESPACE)
+
+# ============================================================================
+# E2E (Playwright via port-forward)
+# ============================================================================
+
+E2E_ARGS ?=
+
+.PHONY: test-e2e
+test-e2e: ## Playwright E2E (port-forward API :8080 + embed)
+	@$(MAKE_CMD) -C $(REPO_ROOT) frontend-embed
+	@echo "==> Playwright E2E (port-forward $(RELEASE_NAME)-api → localhost:8080)..."
+	@set -e; \
+	$(KUBECONFIG_ENV) kubectl port-forward -n $(NAMESPACE) svc/$(RELEASE_NAME)-api 8080:8080 & \
+	PF_PID=$$!; \
+	trap 'kill $$PF_PID 2>/dev/null || true' EXIT INT TERM; \
+	for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do \
+		curl -sf http://localhost:8080/health >/dev/null 2>&1 && break; \
+		sleep 2; \
+	done; \
+	curl -sf http://localhost:8080/health >/dev/null || (echo "API not ready on :8080"; exit 1); \
+	cd $(REPO_ROOT)/gratia-frontend && PLAYWRIGHT_BASE_URL=http://localhost:8080 npx playwright test $(E2E_ARGS)
+
+.PHONY: test-e2e-targeted
+test-e2e-targeted: ## Playwright subset (E2E_ARGS='e2e/login.spec.ts')
+	@$(MAKE_CMD) test-e2e E2E_ARGS="$(E2E_ARGS)"
 
 # ============================================================================
 # Helm operations

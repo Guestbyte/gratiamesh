@@ -25,3 +25,15 @@ data:
   GRPC_WORKER_ADDRESS: {{ .Values.apiConfig.worker.address | default "gratiamesh-worker:8081" | quote }}
   GRPC_WORKER_TIMEOUT_SECONDS: {{ .Values.apiConfig.worker.timeoutSeconds | default 30 | quote }}
   WORKER_GRPC_PORT: {{ .Values.apiConfig.workerGrpcPort | default 8081 | quote }}
+
+  {{- if .Values.seaweedfs.enabled }}
+  S3_ENDPOINT: {{ printf "http://%s-seaweedfs:%v" (include "gratiamesh.fullname" .) (.Values.seaweedfs.service.s3Port | default 8333) | quote }}
+  S3_BUCKET: {{ .Values.apiConfig.storage.bucket | default "gratia" | quote }}
+  S3_REGION: {{ .Values.apiConfig.storage.region | default "us-east-1" | quote }}
+  S3_FORCE_PATH_STYLE: {{ .Values.apiConfig.storage.forcePathStyle | default true | quote }}
+  {{- end }}
+
+  {{- if .Values.tika.enabled }}
+  TIKA_BASE_URL: {{ .Values.apiConfig.tika.baseUrl | default (printf "http://%s-tika:%v" (include "gratiamesh.fullname" .) (.Values.tika.service.port | default 9998)) | quote }}
+  TIKA_TIMEOUT_SECONDS: "300"
+  {{- end }}
