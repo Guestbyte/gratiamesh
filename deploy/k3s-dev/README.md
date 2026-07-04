@@ -26,10 +26,19 @@
 | Modo | Comando | Imágenes | Volúmenes | RAM por pod | Uso |
 |---|---|---|---|---|---|
 | **dev** | `make dev` | `golang:1.25-alpine` + air | bind-mount del código, hot-reload | ~1 vCPU req · ~1.5 Gi req | Editar código y ver cambios al instante |
-| **prod** | `make prod` | `gratiamesh:latest` (distroless) | image-only, ns `gratiamesh-prod` | 2× api + 2× worker (~128Mi req c/u) | Prod local mínimo con HA (2 réplicas) |
+| **dev + air (live-reload)** | `make dev-air` | `gratiamesh-dev:dev` (Dockerfile.dev) | bind-mount del código | igual que dev | Live-reload con air (requiere `sudo ./import-image.sh gratiamesh-dev:dev`) |
+| **prod** | `make prod` | `gratiamesh-api:[VERSION]` (distroless) + `gratiamesh-worker:[VERSION]` (debian-slim) | image-only, ns `gratiamesh-prod` | 2× api + 2× worker (~128Mi req c/u) | Prod local mínimo con HA (2 réplicas) |
 | **prod-api** | `make prod-api` | alias de `make prod` | image-only | 2× api + 2× worker | Idem prod local |
 | **prod-worker** | `make prod-worker` | alias de `make prod` | image-only | 2× api + 2× worker | Idem prod local |
-| **lite** | `make lite` | `gratiamesh:full` (debian-slim) | image-only | 1Gi lite | Probar single-binary con DuckDB |
+| **lite** | `make lite` | `gratiamesh-worker:[VERSION]` (debian-slim, single-binary) | image-only | 1Gi lite | Probar single-binary con DuckDB |
+
+**Nomenclatura de imágenes (ver `docs/DATA_AGENT_PLAN.md` §2.1 y `docs/DEPLOY.md` §3):**
+
+| Imagen | Build tag | CGO | Base | Rol |
+|--------|-----------|-----|------|-----|
+| `gratiamesh-api:[VERSION]` | `-tags api` | 0 | `gcr.io/distroless/static-debian12:nonroot` | API (HTTP) |
+| `gratiamesh-worker:[VERSION]` | `-tags worker` | 1 | `debian:bookworm-slim` | Worker (DuckDB) |
+| `gratiamesh-dev:dev` | — | — | `golang:1.25-alpine` + air | Dev con live-reload (opcional) |
 
 ## Quick start
 

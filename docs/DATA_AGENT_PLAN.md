@@ -286,9 +286,9 @@ func (w *WorkerServer) executeOnRemoteParquet(ctx context.Context, parquetURL, s
 - ✅ **CGO=0 preservado en el API**.
 - ✅ **Aislamiento de fallos**: si DuckDB segfault, muere el worker, el API sigue sirviendo.
 - ✅ **Cold start del API**: 0ms (no carga DuckDB).
-- ✅ **Update de DuckDB**: rebuild solo `gratiamesh:worker`, el API no se toca.
+- ✅ **Update de DuckDB**: rebuild solo `gratiamesh-worker`, el API no se toca.
 - ✅ **Resource isolation**: API 256Mi, worker 2Gi (con RAM para Parquets).
-- ✅ **Lite (opt-in)**: `GRATIA_ROLE=lite` = API + worker en un solo pod con imagen `gratiamesh:full` (debian-slim + DuckDB). Para edge/educación.
+- ✅ **Lite (opt-in)**: `GRATIA_ROLE=lite` = API + worker en un solo pod con imagen `gratiamesh-worker:[VERSION]` (debian-slim + DuckDB). Para edge/educación.
 
 ### 2.2. Storage del Parquet
 

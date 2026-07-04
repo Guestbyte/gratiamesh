@@ -25,19 +25,31 @@ fullnameOverride: ""
 deploymentMode: "all"
 
 # ----------------------------------------------------------------------------
-# Imágenes
+# Imágenes (ver DATA_AGENT_PLAN.md §2.1 y §2.7)
 # ----------------------------------------------------------------------------
+# Convención de nomenclatura (monorepo, 1 binario, 2 imágenes por build tag):
+#
+#   gratiamesh-api:[VERSION]      → distroless, CGO=0, sin DuckDB. El binario
+#                                   se compila con `-tags api`. Sirve HTTP
+#                                   en :8080, valida tokens, habla con Bifrost
+#                                   y PG. NO carga DuckDB.
+#
+#   gratiamesh-worker:[VERSION]   → debian-slim, CGO=1, CON DuckDB. El binario
+#                                   se compila con `-tags worker`. Sirve gRPC
+#                                   en :8081, ejecuta queries de DuckDB sobre
+#                                   SeaweedFS / HTTP Range Requests.
+#
+#   gratiamesh-dev:[TAG]          → golang:1.25-alpine + air (live reload).
+#                                   Solo se usa en dev con bind-mount del código
+#                                   del host. Se importa a k3s manualmente
+#                                   con `sudo ./import-image.sh gratiamesh-dev:dev`.
+#
+# VERSION sigue semver (e.g. 0.1.0). El chart no impone la versión; el CI
+# la sustituye en el momento del build.
 
 image:
-  # Imagen base (production). En dev se sobrescribe con values-dev.yaml.
-  repository: gratiamesh
-  tag: latest
-  pullPolicy: IfNotPresent  # pull de registry si no está local. Cero import manual.
-
-# Imagen dev (legacy; modo dev usa devRuntime.golangImage en values-dev.yaml).
-devImage:
-  repository: gratiamesh-dev
-  tag: dev
+  # Default image settings. En values-prod-api / values-lite / values-dev
+  # se sobrescriben según el modo.
   pullPolicy: IfNotPresent
 
 # ----------------------------------------------------------------------------
@@ -52,7 +64,7 @@ api:
   enabled: true
   replicas: 2
   image:
-    repository: gratiamesh
+    repository: gratiamesh-api
     tag: latest
   resources:
     requests: { cpu: 100m, memory: 128Mi }
@@ -62,14 +74,17 @@ api:
     minReplicas: 2
     maxReplicas: 10
     targetCPUUtilizationPercentage: 70
+  podDisruptionBudget:
+    enabled: false
+    minAvailable: 1
 
 worker:
   role: worker
   enabled: true
   replicas: 1
   image:
-    repository: gratiamesh
-    tag: full   # tag del worker (debian-slim con DuckDB)
+    repository: gratiamesh-worker
+    tag: latest
   resources:
     requests: { cpu: 500m, memory: 512Mi }
     limits:   { cpu: 2, memory: 2Gi }
@@ -81,6 +96,9 @@ worker:
     cooldownPeriod: 60
     targetQueryValue: "2"  # jobs pendientes por worker replica
     query: "SELECT COUNT(*) FROM gratia.background_jobs WHERE status IN ('pending', 'queued', 'running')"
+  podDisruptionBudget:
+    enabled: false
+    minAvailable: 1
 
 # ----------------------------------------------------------------------------
 # Lite mode (single-binary con DuckDB)
@@ -90,8 +108,9 @@ lite:
   enabled: false  # true solo si deploymentMode: "lite"
   replicas: 1
   image:
-    repository: gratiamesh
-    tag: full   # imagen con DuckDB
+    # Lite usa la imagen del worker (que tiene DuckDB embebido).
+    repository: gratiamesh-worker
+    tag: latest
   resources:
     requests: { cpu: 500m, memory: 512Mi }
     limits:   { cpu: 2, memory: 2Gi }

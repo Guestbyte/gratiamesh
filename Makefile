@@ -236,11 +236,22 @@ build: frontend-embed
 	@echo "[build] Binary ready: $(BIN)/gratia"
 	@ls -lh $(BIN)/gratia
 
-docker-build:
-	@echo "[docker-build] Building production image (Astro + Go monolith)..."
-	docker build -f $(ROOT)/Dockerfile -t gratiamesh:latest $(ROOT)
-	@echo "[docker-build] Image gratiamesh:latest ready"
-	@docker images gratiamesh:latest --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
+# Convenciones de imágenes (ver DATA_AGENT_PLAN.md §2.1 y DEPLOY.md §Imágenes):
+#   gratiamesh-api:latest     — distroless, CGO=0, sin DuckDB
+#   gratiamesh-worker:latest  — debian-slim, CGO=1, con DuckDB
+IMAGE_TAG ?= latest
+
+docker-build: docker-build-api docker-build-worker ## Build ambas imágenes (api + worker)
+
+docker-build-api: ## Build gratiamesh-api:[IMAGE_TAG] (distroless, CGO=0)
+	@echo "[docker-build-api] Building gratiamesh-api:$(IMAGE_TAG)..."
+	docker build -f $(ROOT)/Dockerfile -t gratiamesh-api:$(IMAGE_TAG) --build-arg ROLE=api $(ROOT)
+	@docker images gratiamesh-api:$(IMAGE_TAG) --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
+
+docker-build-worker: ## Build gratiamesh-worker:[IMAGE_TAG] (debian-slim, CGO=1, DuckDB)
+	@echo "[docker-build-worker] Building gratiamesh-worker:$(IMAGE_TAG)..."
+	docker build -f $(ROOT)/Dockerfile -t gratiamesh-worker:$(IMAGE_TAG) --build-arg ROLE=worker $(ROOT)
+	@docker images gratiamesh-worker:$(IMAGE_TAG) --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
 
 # Production image smoke on :8081 (requires Postgres reachable; use port-forward-postgres).
 DOCKER_PROD_NAME ?= gratiamesh-prod-test

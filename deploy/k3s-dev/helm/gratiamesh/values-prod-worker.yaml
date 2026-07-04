@@ -8,7 +8,8 @@ api:
   enabled: true
   replicas: 2
   image:
-    repository: gratiamesh
+    # gratiamesh-api:[VERSION] = distroless, CGO=0, sin DuckDB
+    repository: gratiamesh-api
     tag: latest
   dev:
     enabled: false
@@ -17,8 +18,9 @@ worker:
   enabled: true
   replicas: 2  # +1 que prod-api para escalado horizontal
   image:
-    repository: gratiamesh
-    tag: full
+    # gratiamesh-worker:[VERSION] = debian-slim, CGO=1, con DuckDB
+    repository: gratiamesh-worker
+    tag: latest
   dev:
     enabled: false
   # KEDA para auto-scaling (opcional, requiere metrics-server)

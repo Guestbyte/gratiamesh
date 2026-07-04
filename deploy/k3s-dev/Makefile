@@ -182,18 +182,20 @@ dev-clean: dev-down ## Limpiar volumes huérfanos
 # ============================================================================
 # Modo PROD-LIKE (imágenes built, sin bind mounts)
 # ============================================================================
-
 .PHONY: build
-build: ## Build imagen production (Astro embed + distroless) e import tag full
+build: ## Build imágenes de production (gratiamesh-api + gratiamesh-worker) e import
 	@$(MAKE_CMD) -C $(REPO_ROOT) frontend-embed
-	docker build -f $(REPO_ROOT)/Dockerfile -t gratiamesh:latest $(REPO_ROOT)
-	docker tag gratiamesh:latest gratiamesh:full
+
+	# Build api (distroless, CGO=0)
+	docker build -f $(REPO_ROOT)/Dockerfile -t gratiamesh-api:latest --build-arg ROLE=api $(REPO_ROOT)
+	# Build worker (debian-slim, CGO=1, con DuckDB)
+	docker build -f $(REPO_ROOT)/Dockerfile -t gratiamesh-worker:latest --build-arg ROLE=worker $(REPO_ROOT)
 
 .PHONY: prod
 prod: build ## Instalar production local (ns gratiamesh-prod, 2× api + 2× worker, recursos mínimos)
 	@echo "==> Installing chart in PROD mode (ns $(PROD_NAMESPACE), release $(PROD_RELEASE))..."
-	@./import-image.sh gratiamesh:latest
-	@./import-image.sh gratiamesh:full
+	@./import-image.sh gratiamesh-api:latest
+	@./import-image.sh gratiamesh-worker:latest
 	$(KUBECONFIG_ENV) helm upgrade --install $(PROD_RELEASE) $(HELM_CHART) \
 		--namespace $(PROD_NAMESPACE) --create-namespace \
 		-f $(HELM_CHART)/values.yaml \
@@ -243,7 +245,7 @@ prod-worker: prod ## Alias (api+worker en un release; usar prod)
 
 .PHONY: lite
 lite: build ## Instalar chart en modo lite (single-binary con DuckDB)
-	@./import-image.sh gratiamesh:full
+	@./import-image.sh gratiamesh-worker:latest  # lite usa la imagen del worker
 	$(KUBECONFIG_ENV) helm upgrade --install $(RELEASE_NAME) $(HELM_CHART) \
 		--namespace $(NAMESPACE) --create-namespace \
 		-f $(HELM_CHART)/values.yaml \
