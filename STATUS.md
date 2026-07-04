@@ -94,7 +94,7 @@
 | CRUD usuarios admin | ✅ |
 | API key por usuario + regenerar | ✅ |
 | Actividad chat por usuario (usage_log) | ✅ UI + API |
-| `login_audit` estructurado (PR `feat/rag-fase2-adk-streaming`) | 🟡 middleware listo, pendiente extender a `register`/`logout` |
+| `login_audit` estructurado (PR `feat/rag-fase2-adk-streaming`) | ✅ login + register + logout (7 outcomes cada uno, 2026-07-04) |
 
 ### LLM / Bifrost
 

@@ -30,13 +30,27 @@ type AuthResponse struct {
 // RegisterHandler crea un nuevo usuario.
 func RegisterHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// El middleware RegisterAuditLogger inyecta el slot de auditoría en el
+		// contexto. Aquí lo poblamos para que aparezca en el log.
+		audit := gratiamiddleware.LoginAuditFromContext(r.Context())
+		var emailForAudit string
+
 		var req AuthRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			if audit != nil {
+				audit.Email = emailForAudit
+				audit.Outcome = gratiamiddleware.RegisterOutcomeInvalidBody
+			}
 			httpx.WriteError(w, http.StatusBadRequest, "Invalid request")
 			return
 		}
+		emailForAudit = req.Email
 
 		if req.Email == "" || req.Password == "" {
+			if audit != nil {
+				audit.Email = emailForAudit
+				audit.Outcome = gratiamiddleware.RegisterOutcomeMissingFields
+			}
 			httpx.WriteError(w, http.StatusBadRequest, "Email and password required")
 			return
 		}
@@ -44,6 +58,10 @@ func RegisterHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Hand
 		// Hash password
 		hash, err := auth.HashPassword(req.Password)
 		if err != nil {
+			if audit != nil {
+				audit.Email = emailForAudit
+				audit.Outcome = gratiamiddleware.RegisterOutcomeHashError
+			}
 			httpx.WriteError(w, http.StatusInternalServerError, "Failed to hash password")
 			return
 		}
@@ -56,6 +74,13 @@ func RegisterHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Hand
 			Role:         "user",
 		})
 		if err != nil {
+			// Mantener el comportamiento previo: cualquier fallo de CreateUser
+			// (email duplicado u otro error) devuelve 409 + outcome=duplicate_email.
+			// Refinar a 23505 vs 500 queda fuera del scope de este cambio.
+			if audit != nil {
+				audit.Email = emailForAudit
+				audit.Outcome = gratiamiddleware.RegisterOutcomeDuplicateEmail
+			}
 			httpx.WriteError(w, http.StatusConflict, "User already exists")
 			return
 		}
@@ -66,18 +91,34 @@ func RegisterHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Hand
 		// Generar tokens
 		accessToken, err := tokenSvc.GenerateToken(user.ID, user.Email, user.Role, 24*time.Hour)
 		if err != nil {
+			if audit != nil {
+				audit.Email = emailForAudit
+				audit.UserID = user.ID.String()
+				audit.Outcome = gratiamiddleware.RegisterOutcomeTokenError
+			}
 			httpx.WriteError(w, http.StatusInternalServerError, "Failed to generate token")
 			return
 		}
 
 		refreshToken, err := tokenSvc.GenerateRefreshToken(user.ID)
 		if err != nil {
+			if audit != nil {
+				audit.Email = emailForAudit
+				audit.UserID = user.ID.String()
+				audit.Outcome = gratiamiddleware.RegisterOutcomeTokenError
+			}
 			httpx.WriteError(w, http.StatusInternalServerError, "Failed to generate refresh token")
 			return
 		}
 
 		// Set cookie
 		auth.SetAuthCookie(w, accessToken, 86400) // 24h
+
+		if audit != nil {
+			audit.Email = emailForAudit
+			audit.UserID = user.ID.String()
+			audit.Outcome = gratiamiddleware.RegisterOutcomeSuccess
+		}
 
 		w.Header().Set("Content-Type", "application/json")
 		resp := AuthResponse{
@@ -199,6 +240,18 @@ func LoginHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 
 // LogoutHandler limpia la cookie de auth.
 func LogoutHandler(w http.ResponseWriter, r *http.Request) {
+	audit := gratiamiddleware.LoginAuditFromContext(r.Context())
+	if audit != nil {
+		// Si hay user autenticado, registramos su id. Si no, dejamos
+		// el slot vacío y el middleware usará el outcome por defecto
+		// (LogoutOutcomeUnauthenticated).
+		if uid, err := auth.CurrentUserID(r.Context()); err == nil {
+			audit.UserID = uid
+			audit.Outcome = gratiamiddleware.LogoutOutcomeSuccess
+		} else {
+			audit.Outcome = gratiamiddleware.LogoutOutcomeUnauthenticated
+		}
+	}
 	auth.ClearAuthCookie(w)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]string{"message": "Logged out"})

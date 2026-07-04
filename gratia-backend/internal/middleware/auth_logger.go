@@ -21,16 +21,46 @@ const (
 	LoginOutcomeTokenError         = "token_error"
 )
 
-type loginAuditCtxKey struct{}
+// Register outcome values emitted by RegisterAuditLogger.
+const (
+	RegisterOutcomeSuccess        = "success"
+	RegisterOutcomeInvalidBody    = "invalid_body"
+	RegisterOutcomeMissingFields  = "missing_fields"
+	RegisterOutcomeHashError      = "hash_error"
+	RegisterOutcomeDuplicateEmail = "duplicate_email"
+	RegisterOutcomeTokenError     = "token_error"
+	RegisterOutcomeInternalError  = "internal_error"
+)
 
-// LoginAudit is the per-request audit record populated by the login handler
-// and read by LoginAuditLogger once the response is written.
+// Logout outcome values emitted by LogoutAuditLogger.
+const (
+	LogoutOutcomeSuccess         = "success"
+	LogoutOutcomeUnauthenticated = "unauthenticated"
+)
+
+// AuditAction identifies which auth endpoint produced a record. The log
+// prefix is derived from this so the same plumbing handles login, register
+// and logout without duplicating the redaction + emission code.
+type AuditAction string
+
+const (
+	ActionLogin    AuditAction = "login_audit"
+	ActionRegister AuditAction = "register_audit"
+	ActionLogout   AuditAction = "logout_audit"
+)
+
+// LoginAudit is the per-request audit record populated by the login/register
+// handler and read by the wrapping middleware once the response is written.
+// For logout the UserID and Outcome are set inside the middleware itself
+// (the handler has nothing meaningful to record beyond clearing the cookie).
 type LoginAudit struct {
 	Email    string
 	UserID   string
 	Outcome  string
 	LoggedAt time.Time
 }
+
+type loginAuditCtxKey struct{}
 
 // LoginAuditFromContext returns the audit record previously attached to ctx,
 // or nil if none was set.
@@ -39,17 +69,18 @@ func LoginAuditFromContext(ctx context.Context) *LoginAudit {
 	return v
 }
 
-// LoginAuditLogger wraps a login handler so the handler can deposit an
-// outcome (success, invalid_credentials, db_error, …) on the context and the
-// middleware emits a structured `login_audit=…` line once the response is
-// flushed. The canonical chi access-log line is still produced by the
+// auditLogger is the shared implementation. The handler under it may deposit
+// an outcome (success, invalid_credentials, …) on the context, and the
+// middleware emits a structured `<action> outcome=…` line once the response
+// is flushed. The canonical chi access-log line is still produced by the
 // globally-applied middleware.Logger.
 //
 // Example output:
 //
 //	"POST .../auth/login HTTP/1.1" from 172.17.0.1:50492 - 200 488B in 166ms
 //	login_audit outcome=success status=200 user_id=… email=user@example.com latency_ms=166
-func LoginAuditLogger(next http.Handler) http.Handler {
+func auditLogger(action AuditAction, next http.Handler) http.Handler {
+	prefix := string(action)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		audit := &LoginAudit{LoggedAt: time.Now()}
 		ctx := context.WithValue(r.Context(), loginAuditCtxKey{}, audit)
@@ -70,13 +101,36 @@ func LoginAuditLogger(next http.Handler) http.Handler {
 		// cannot be mistaken by a downstream logfmt-style parser for the
 		// start of a new field.
 		log.Printf(
-			"login_audit outcome=%s user_id=%s latency_ms=%d email=%s",
+			"%s outcome=%s user_id=%s latency_ms=%d email=%s",
+			prefix,
 			audit.Outcome,
 			userID,
 			latencyMs,
 			email,
 		)
 	})
+}
+
+// LoginAuditLogger wraps a login handler so the handler can deposit an
+// outcome on the context and the middleware emits a structured
+// `login_audit=…` line once the response is flushed.
+func LoginAuditLogger(next http.Handler) http.Handler {
+	return auditLogger(ActionLogin, next)
+}
+
+// RegisterAuditLogger wraps a register handler. Same contract as
+// LoginAuditLogger: the handler populates the audit slot on the context
+// (best-effort) and the middleware emits a `register_audit=…` line.
+func RegisterAuditLogger(next http.Handler) http.Handler {
+	return auditLogger(ActionRegister, next)
+}
+
+// LogoutAuditLogger wraps a logout handler. The handler is expected to
+// resolve the current user from the context (if any) and deposit the user
+// id on the audit slot. The middleware emits `logout_audit=…`; outcome
+// defaults to LogoutOutcomeSuccess when the handler clears the cookie.
+func LogoutAuditLogger(next http.Handler) http.Handler {
+	return auditLogger(ActionLogout, next)
 }
 
 // redactEmail clamps the email to 64 chars, strips control characters and
