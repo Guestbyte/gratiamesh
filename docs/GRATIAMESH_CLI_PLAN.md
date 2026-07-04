@@ -93,7 +93,7 @@ flowchart LR
 | **Binario CLI** | `gratiamesh` |
 | **Carpeta fuente** | `gratiamesh-cli/` |
 | **Build local** | `bin/gratiamesh` (`make build-cli`) |
-| **Servidor API** | `bin/gratia` / imagen `gratiamesh:latest` (sin cambio en fase CLI) |
+| **Servidor API** | `bin/gratia` / imagen `gratiamesh-api:[VERSION]` (sin cambio en fase CLI) |
 
 Nunca publicar: `gratia`, `gratia-cli`, `gratiamesh-cli` como ejecutables.
 

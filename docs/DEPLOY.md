@@ -58,20 +58,78 @@ Valores desconocidos hacen `log.Fatalf` al arrancar.
 
 ## Imágenes Docker
 
-API y worker usan **la misma imagen** (`gratiamesh:latest`). El rol (api/worker) es solo configuración Helm; el binario es idéntico desde R1. El `GRATIA_ROLE` se pasa por env (no hay build distinto).
+**Convención de nomenclatura (ver `DATA_AGENT_PLAN.md` §2.1 y §2.7):**
 
-| Tag | Contenido | Tamaño (`docker images`) | En cluster |
-|-----|-----------|--------------------------|------------|
-| `gratiamesh:latest` | Binario distroless + UI Astro embebida | **~62 MB** | api + worker (`make prod`) |
-| `gratiamesh:full` | Mismo binario, base con shell (lite/DuckDB) | **~62 MB** | `make lite` |
-| `golang:1.25-alpine` | Toolchain + air en dev (código bind-mount) | **~300 MB** | api + worker (`make dev`) |
+El monorepo compila el mismo binario con dos **build tags** distintos. Cada build tag produce una imagen Docker diferente. **El rol (api/worker) se selecciona en build time**, no en runtime.
 
-El binario Go suelto (`make build` → `bin/gratia`) ronda **~16 MB**. En dev no se empaqueta en imagen custom: se compila dentro del pod.
+| Imagen | Build tag | CGO | Base | Contenido |
+|--------|-----------|-----|------|-----------|
+| `gratiamesh-api:[VERSION]` | `-tags api` | 0 | `gcr.io/distroless/static-debian12:nonroot` | Binario + UI Astro embebida. **NO carga DuckDB.** Sirve HTTP en `:8080`. |
+| `gratiamesh-worker:[VERSION]` | `-tags worker` | 1 | `debian:bookworm-slim` | Binario con DuckDB embebido. Sirve gRPC en `:8081`. Ejecuta queries analíticas. |
 
-Build prod: `make docker-build` desde la raíz del repo.
+**Modos de deployment** (definidos por los values del chart `deploy/k3s-dev/helm/gratiamesh/`):
 
-| Tag planificado | Uso | Estado |
-|-----------------|-----|--------|
+| Modo | Chart values | Imágenes usadas | Descripción |
+|------|--------------|-----------------|-------------|
+| `prod` (default) | `values.yaml + values-prod-api.yaml` | `gratiamesh-api:[VERSION]` + `gratiamesh-worker:[VERSION]` | 2 deployments separados, alto rendimiento, distroless en el api. |
+| `lite` | `values.yaml + values-lite.yaml` | `gratiamesh-worker:[VERSION]` (single-binary) | 1 deployment con todo, CGO=1 (libstdc++), DuckDB embebido. Edge/educación/dev. |
+| `dev` | `values.yaml + values-dev.yaml` | `golang:1.25-alpine` (runtime) + bind-mount del código | Sin imagen custom. Compila en el pod. Sin live-reload (vía `go run`/`go build` cacheado en `/tmp`). |
+| `dev + air` (live-reload) | `values.yaml + values-dev.yaml` + `gratiamesh-dev:dev` | `gratiamesh-dev:dev` (Dockerfile.dev) + bind-mount del código | Imagen local con air pre-instalado. Requiere `sudo ./import-image.sh gratiamesh-dev:dev`. |
+
+**Tamaños típicos** (medidos con `make docker-build` en k3s-dev, 2026-07-04):
+
+| Imagen | Tamaño medido | Notas |
+|--------|---------------|-------|
+| `gratiamesh-api:[VERSION]` | **63 MB** | `gcr.io/distroless/static-debian12:nonroot` + UI Astro embebida. CGO=0, `-tags api`. Build con `golang:1.25-alpine`. |
+| `gratiamesh-worker:[VERSION]` | **146 MB** | `debian:bookworm-slim` + libstdc++6. CGO=1, `-tags worker`. Build con `golang:1.25-bookworm` (glibc) para coherencia con el runtime. ~80 MB extra vienen del base image, no del binario. |
+| `gratiamesh-dev:dev` | **~300 MB** | `golang:1.25-alpine` + air + binario cacheado. |
+
+El binario Go suelto (`make build` → `bin/gratia`) ronda **~16 MB** (CGO=0). En dev no se empaqueta en imagen custom: se compila dentro del pod (o desde el `Dockerfile.dev`).
+
+**Build de producción** (desde la raíz del repo, con el `Dockerfile` raíz o `gratia-backend/Dockerfile` — son equivalentes):
+
+```bash
+# Build api (distroless, CGO=0)
+docker build -t gratiamesh-api:0.1.0 -f Dockerfile \
+    --build-arg ROLE=api .
+
+# Build worker (debian-slim, CGO=1, DuckDB)
+docker build -t gratiamesh-worker:0.1.0 -f Dockerfile \
+    --build-arg ROLE=worker .
+```
+
+O con el `Makefile` raíz (atajos):
+
+```bash
+make docker-build        # ambas imágenes
+make docker-build-api    # solo gratiamesh-api
+make docker-build-worker # solo gratiamesh-worker
+```
+
+**El `Makefile` de k3s-dev lo automatiza** (ver `deploy/k3s-dev/Makefile`):
+
+```bash
+cd deploy/k3s-dev
+make build   # = make docker-build + frontend-embed + import-image
+make prod    # = build + helm upgrade con gratiamesh-api + gratiamesh-worker
+```
+
+**Build dev** (con air + bind-mount, opcional):
+
+```bash
+docker build \
+    --build-context backend=./gratia-backend \
+    -f deploy/k3s-dev/helm/gratiamesh/Dockerfile.dev \
+    -t gratiamesh-dev:dev \
+    deploy/k3s-dev/helm/gratiamesh
+
+sudo ./deploy/k3s-dev/import-image.sh gratiamesh-dev:dev
+```
+
+**Tags planificados** (no built aún):
+
+| Imagen | Uso | Estado |
+|--------|-----|--------|
 | `gratiamesh:operator` | Deploy de sandboxes (no sustituye la API) | ⬜ — [`WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md`](WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md) |
 
 ---
@@ -93,7 +151,7 @@ Medición con `make dev` (`values-dev.yaml`), namespace `gratiamesh`, pods estab
 
 **Suma requests (scheduling):** ~1 vCPU · ~1.5 Gi RAM  
 **Suma límites:** ~5 vCPU · ~6 Gi RAM  
-**Uso real idle en pods:** ~0.8–1 Gi RAM (api+worker más livianos que prod distroless en RAM por el runtime Go en proceso, pero worker air usa más que `gratiamesh:latest` idle)
+**Uso real idle en pods:** ~0.8–1 Gi RAM (api+worker más livianos que prod distroless en RAM por el runtime Go en proceso, pero worker air usa más que `gratiamesh-api:[VERSION]` idle)
 
 **Picos esperados (no idle):**
 
@@ -130,7 +188,7 @@ du -sh ~/go/pkg/mod ~/.cache/go-build
 
 **Disco nodo recomendado (solo dev):** ≥**25 Gi** libres (PVC 25 Gi + imágenes + caches host + margen anti-eviction).
 
-**Dev + prod en el mismo k3s:** sumar ~15 Gi PVC prod + ~1.2 Gi requests RAM prod + imagen `gratiamesh:latest` (~62 MB). RAM cómoda: **8 Gi** en el nodo.
+**Dev + prod en el mismo k3s:** sumar ~15 Gi PVC prod + ~1.2 Gi requests RAM prod + imagen `gratiamesh-api:[VERSION]` (~62 MB). RAM cómoda: **8 Gi** en el nodo.
 
 ---
 
@@ -227,7 +285,7 @@ Solo si **no** usas el chart Helm (VM, Docker suelto, K8s propio):
 
 1. PostgreSQL 17+ con `pgvector`, `pg_trgm`, `pgcrypto` y schema `gratia`.
 2. Bifrost OSS (`maximhq/bifrost:v1.5.0`) accesible vía `BIFROST_BASE_URL`.
-3. Imagen `gratiamesh:latest` con variables mínimas:
+3. Imagen `gratiamesh-api:[VERSION]` con variables mínimas:
 
 ```bash
 DATABASE_URL=postgres://user:pass@host:5432/gratia?sslmode=require&search_path=gratia,public

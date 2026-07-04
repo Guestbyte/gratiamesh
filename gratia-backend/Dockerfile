@@ -1,25 +1,25 @@
 # syntax=docker/dockerfile:1
 # =============================================================================
-# GratiaMesh v2 — Dockerfile
+# GratiaMesh v2 — Dockerfile (multi-rol)
 # =============================================================================
-# Multi-stage: Go 1.25 builder → distroless runtime
+# Mismo contenido que ./Dockerfile raíz. Se conserva esta copia para
+# compatibilidad con flujos que apuntan a `gratia-backend/Dockerfile`.
+# Genera dos imágenes distintas según --build-arg ROLE:
+#
+#   docker build -t gratiamesh-api:latest    --build-arg ROLE=api    gratia-backend/
+#   docker build -t gratiamesh-worker:latest --build-arg ROLE=worker gratia-backend/
 # =============================================================================
 
-FROM alpine:3.19 AS builder
+ARG ROLE=api
 
-RUN apk add --no-cache ca-certificates tzdata wget tar
+# -----------------------------------------------------------------------------
+# Stage 1a: Go builder (api, CGO=0) — alpine, distroless-friendly
+# -----------------------------------------------------------------------------
+FROM golang:1.25-alpine AS go-builder-api
 
-# Download and install Go 1.25.10 (same as development toolchain)
-RUN wget -q -O /tmp/go1.25.10.tar.gz \
-    https://go.dev/dl/go1.25.10.linux-amd64.tar.gz && \
-    tar -C /usr/local -xzf /tmp/go1.25.10.tar.gz && \
-    rm /tmp/go1.25.10.tar.gz
+ARG ROLE=api
 
-ENV PATH=/usr/local/go/bin:$PATH
-ENV GOTOOLCHAIN=local
-
-# Verify Go version
-RUN go version
+RUN apk add --no-cache ca-certificates tzdata git
 
 WORKDIR /src/gratia-backend
 
@@ -29,19 +29,77 @@ RUN go mod download
 COPY . ./
 
 RUN CGO_ENABLED=0 GOOS=linux go build \
+    -tags api \
     -ldflags='-w -s -extldflags "-static"' \
     -trimpath \
     -o /bin/gratia \
     .
 
-FROM gcr.io/distroless/static-debian12:nonroot
+# -----------------------------------------------------------------------------
+# Stage 1b: Go builder (worker, CGO=1) — debian-slim, glibc-consistent
+# -----------------------------------------------------------------------------
+FROM golang:1.25-bookworm AS go-builder-worker
 
-COPY --from=builder /usr/share/zoneinfo /usr/share/zoneinfo
-COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
-COPY --from=builder /bin/gratia /bin/gratia
+ARG ROLE=worker
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        ca-certificates git gcc libc6-dev && \
+    rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src/gratia-backend
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . ./
+
+RUN CGO_ENABLED=1 GOOS=linux go build \
+    -tags worker \
+    -ldflags='-w -s -extldflags "-static"' \
+    -trimpath \
+    -o /bin/gratia \
+    .
+
+# -----------------------------------------------------------------------------
+# Stage 2a: runtime api (distroless)
+# -----------------------------------------------------------------------------
+FROM gcr.io/distroless/static-debian12:nonroot AS runtime-api
+
+COPY --from=go-builder-api /usr/share/zoneinfo /usr/share/zoneinfo
+COPY --from=go-builder-api /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=go-builder-api /bin/gratia /bin/gratia
 
 USER nonroot:nonroot
 
 EXPOSE 8080
 
 ENTRYPOINT ["/bin/gratia"]
+
+# -----------------------------------------------------------------------------
+# Stage 2b: runtime worker (debian-slim + libstdc++ para DuckDB CGO)
+# -----------------------------------------------------------------------------
+FROM debian:bookworm-slim AS runtime-worker
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        ca-certificates tzdata libstdc++6 && \
+    rm -rf /var/lib/apt/lists/*
+
+RUN groupadd -g 65532 gratia && \
+    useradd  -u 65532 -g gratia -d /nonexistent -s /usr/sbin/nologin gratia
+
+COPY --from=go-builder-worker /usr/share/zoneinfo /usr/share/zoneinfo
+COPY --from=go-builder-worker /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=go-builder-worker /bin/gratia /usr/bin/gratia
+
+USER 65532:65532
+
+EXPOSE 8081
+
+ENTRYPOINT ["/usr/bin/gratia"]
+
+# -----------------------------------------------------------------------------
+# Stage final: elige runtime según ROLE
+# -----------------------------------------------------------------------------
+FROM runtime-${ROLE} AS final

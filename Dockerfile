@@ -1,18 +1,35 @@
 # syntax=docker/dockerfile:1
 # =============================================================================
-# GratiaMesh v2 — Dockerfile
+# GratiaMesh v2 — Dockerfile (multi-rol)
 # =============================================================================
-# Multi-stage: Go builder → distroless runtime
+# Genera dos imágenes distintas según --build-arg ROLE:
+#
+#   docker build -t gratiamesh-api:latest    --build-arg ROLE=api    .
+#   docker build -t gratiamesh-worker:latest --build-arg ROLE=worker .
+#
+# Convenciones (ver DATA_AGENT_PLAN.md §2.1, §2.7 y DEPLOY.md §Imágenes):
+#
+#   ROLE=api    → CGO=0, distroless static. Sirve HTTP :8080, valida tokens,
+#                 habla con Bifrost y PG. NO carga DuckDB. ~62 MB.
+#
+#   ROLE=worker → CGO=1, debian:bookworm-slim con libstdc++. Sirve gRPC :8081,
+#                 ejecuta queries de DuckDB sobre SeaweedFS / HTTP Range
+#                 Requests. ~150-180 MB (DuckDB CGO + libstdc++).
+#
+# Multi-stage: Go 1.25 builder → runtime ajustado al rol.
 # =============================================================================
-# The Astro frontend is pre-built by `make frontend-embed` and committed at
-# gratia-backend/internal/static/web/dist (see internal/static/embed.go). We
-# intentionally skip the Node build stage here so the image only depends on
-# the Go toolchain and stays reproducible regardless of npm/Node drift.
 
 # -----------------------------------------------------------------------------
-# Stage 1: Build Go backend
+# Build arg: rol (api | worker). Default api para no romper flujos legacy.
 # -----------------------------------------------------------------------------
-FROM golang:1.25-alpine AS go-builder
+ARG ROLE=api
+
+# -----------------------------------------------------------------------------
+# Stage 1a: Go builder (api, CGO=0) — alpine, distroless-friendly
+# -----------------------------------------------------------------------------
+FROM golang:1.25-alpine AS go-builder-api
+
+ARG ROLE=api
 
 RUN apk add --no-cache ca-certificates tzdata git
 
@@ -24,22 +41,78 @@ RUN go mod download
 COPY gratia-backend/ ./
 
 RUN CGO_ENABLED=0 GOOS=linux go build \
+    -tags api \
     -ldflags='-w -s -extldflags "-static"' \
     -trimpath \
     -o /bin/gratia \
     .
 
 # -----------------------------------------------------------------------------
-# Stage 3: Distroless runtime
+# Stage 1b: Go builder (worker, CGO=1) — debian-slim, glibc-consistent
 # -----------------------------------------------------------------------------
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM golang:1.25-bookworm AS go-builder-worker
 
-COPY --from=go-builder /usr/share/zoneinfo /usr/share/zoneinfo
-COPY --from=go-builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
-COPY --from=go-builder /bin/gratia /bin/gratia
+ARG ROLE=worker
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        ca-certificates git gcc libc6-dev && \
+    rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src/gratia-backend
+
+COPY gratia-backend/go.mod gratia-backend/go.sum ./
+RUN go mod download
+
+COPY gratia-backend/ ./
+
+RUN CGO_ENABLED=1 GOOS=linux go build \
+    -tags worker \
+    -ldflags='-w -s -extldflags "-static"' \
+    -trimpath \
+    -o /bin/gratia \
+    .
+
+# -----------------------------------------------------------------------------
+# Stage 2a: runtime api (distroless, minimal)
+# -----------------------------------------------------------------------------
+FROM gcr.io/distroless/static-debian12:nonroot AS runtime-api
+
+COPY --from=go-builder-api /usr/share/zoneinfo /usr/share/zoneinfo
+COPY --from=go-builder-api /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=go-builder-api /bin/gratia /bin/gratia
 
 USER nonroot:nonroot
 
 EXPOSE 8080
 
 ENTRYPOINT ["/bin/gratia"]
+
+# -----------------------------------------------------------------------------
+# Stage 2b: runtime worker (debian-slim, libstdc++ para DuckDB CGO)
+# -----------------------------------------------------------------------------
+FROM debian:bookworm-slim AS runtime-worker
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        ca-certificates tzdata libstdc++6 && \
+    rm -rf /var/lib/apt/lists/*
+
+# Usuario no-root compatible con distroless (uid 65532).
+RUN groupadd -g 65532 gratia && \
+    useradd  -u 65532 -g gratia -d /nonexistent -s /usr/sbin/nologin gratia
+
+COPY --from=go-builder-worker /usr/share/zoneinfo /usr/share/zoneinfo
+COPY --from=go-builder-worker /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=go-builder-worker /bin/gratia /usr/bin/gratia
+
+USER 65532:65532
+
+EXPOSE 8081
+
+ENTRYPOINT ["/usr/bin/gratia"]
+
+# -----------------------------------------------------------------------------
+# Stage final: elige runtime según ROLE
+# -----------------------------------------------------------------------------
+FROM runtime-${ROLE} AS final

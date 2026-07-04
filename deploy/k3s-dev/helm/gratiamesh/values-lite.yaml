@@ -2,7 +2,7 @@
 # values-lite.yaml — Modo Lite: un solo pod con todo (api + worker + DuckDB).
 # ============================================================================
 # Para edge/educación/dev. Cero overhead operacional, todo en un binario.
-# La imagen DEBE ser gratiamesh:full (con DuckDB).
+# La imagen DEBE ser gratiamesh-worker (con DuckDB).
 
 deploymentMode: "lite"
 
@@ -10,8 +10,8 @@ lite:
   enabled: true
   replicas: 1
   image:
-    repository: gratiamesh
-    tag: full  # con DuckDB embebido
+    repository: gratiamesh-worker
+    tag: latest  # con DuckDB embebido
   dev:
     enabled: false
   resources:

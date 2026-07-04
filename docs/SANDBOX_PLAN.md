@@ -57,7 +57,7 @@
 1. **El pod implementa siempre JSON-RPC MCP** (no `POST /run` propio). El monolito habla MCP contra el pod y expone `/api/v1/tools/{id}/invoke` (REST) al agente. **Traducción MCP↔interno en el monolito.**
 2. **`tool_type='mcp'` unificado** con `mcp_source: 'admin_script' | 'external_server'`. El primero es este plan; el segundo es un plan futuro.
 3. **Toda comunicación pasa por el monolito** (dogma §6 del plan antiguo, preservado). El agente NUNCA habla directo con el pod.
-4. **`gratiamesh:latest` sigue distroless.** El deploy de pods lo hace el operator (`gratiamesh:operator` o servicio compose). Sin docker.sock en API.
+4. **`gratiamesh-api:[VERSION]` (api distroless, CGO=0) sigue siendo la imagen default en prod.** El deploy de pods lo hace el operator (`gratiamesh:operator` o servicio compose). Sin docker.sock en API.
 5. **SDK unificado `gratia-sdk` (parte del core, OSS)** con capabilities de knowledge/storage/llm/http/mcp.
 
 ---
@@ -68,7 +68,7 @@
 2. Toda comunicación de datos, consumo, seguridad y auditoría pasa por **endpoints de Gratia**; la sandbox solo recibe configuración vía **ENV** (y cuerpo de invoke proxied).
 3. Ofrecer **workflows lineales** deterministas (sin LLM por defecto) que encadenan tools, sandboxes y opcionalmente agentes.
 4. Unificar el **plano de control** en el monolito Go; el despliegue de contenedores es un módulo opcional (operator), no un segundo producto obligatorio.
-5. Imagen API de producción: **`gratiamesh:latest` distroless** (sin shell). Deploy automático de sandboxes: tag opcional **`gratiamesh:operator`** o servicio Compose `gratia-operator`.
+5. Imagen API de producción: **`gratiamesh-api:[VERSION]` distroless** (sin shell). Deploy automático de sandboxes: tag opcional **`gratiamesh:operator`** o servicio Compose `gratia-operator`.
 6. **Builder UI para modo B:** admin escribe scripts en Python/Node/Go con SDK MCP-compatible, valida, testea, publica. El operator arranca el pod, el agente invoca via monolito.
 7. **GratiaMesh como wrapper MCP** (per Fernando, 2026-07-02): cualquier cliente MCP externo (Claude Desktop, Cursor, Roo Code) puede hablar contra el monolito vía endpoint MCP-compat.
 
@@ -1006,11 +1006,12 @@ Hoy el runtime de producción es `gcr.io/distroless/static-debian12:nonroot` (~2
 
 | Tag / variante | Base | Uso |
 |----------------|------|-----|
-| `gratiamesh:latest` (default) | distroless nonroot | API en prod, educación, PYME |
+| `gratiamesh-api:[VERSION]` (default) | distroless nonroot | API en prod, educación, PYME |
+| `gratiamesh-worker:[VERSION]` | debian-slim + libstdc++ | Worker con DuckDB (data agent) |
 | `gratiamesh:operator` (opcional) | `debian:bookworm-slim` o `alpine` + nonroot | Solo nodos/Deployments con `GRATIA_SANDBOX_OPERATOR=docker\|k8s` |
 | Compose dev | `gratia-backend/Dockerfile.dev` (ya Alpine) | Desarrollo local |
 
-**No reemplazar** distroless por defecto en `gratiamesh:latest`. Si se quiere deploy integrado sin segundo servicio: build `gratiamesh:operator` con el mismo binario y flags distintos.
+**No reemplazar** distroless por defecto en `gratiamesh-api:[VERSION]`. Si se quiere deploy integrado sin segundo servicio: build `gratiamesh:operator` con el mismo binario y flags distintos.
 
 ### 12.6 Conclusión para el plan
 
@@ -1297,7 +1298,7 @@ spec:
 - ❌ **DAG visual en v1.** Workflows lineales JSON, no editor visual de DAG.
 - ❌ **Ejecutar código del admin dentro del contenedor API** (distroless o con shell). Es inaceptable.
 - ❌ **Montar `/var/run/docker.sock`** en el pod/contenedor que sirve `/api/v1/*`.
-- ❌ **Sustituir `gratiamesh:latest` distroless** por una imagen con shell como default de prod.
+- ❌ **Sustituir `gratiamesh-api:[VERSION]` distroless** por una imagen con shell como default de prod.
 - ❌ **Exponer puerto de sandbox a Internet.** Solo red interna.
 - ❌ **Marketplace de tools del admin.** D2 (Fernando): marketplace es futuro.
 - ❌ **Auto-publicación de tools entre tenants.** Cada tenant tiene los suyos.
