@@ -14,7 +14,7 @@ import (
 // These are the only endpoints that need the bare queries + tokenSvc handles
 // (the rest go through deps.withAuth).
 func (s *Server) registerAuthRoutes(deps routeDeps) {
-	s.registerRoute(http.MethodPost, "/api/v1/auth/register", handlers.RegisterHandler(deps.queries, deps.tokenSvc), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/auth/register", gratiamiddleware.RegisterAuditLogger(handlers.RegisterHandler(deps.queries, deps.tokenSvc)), &docs.Route{
 		Summary:     "Registrar usuario",
 		Description: "Crea un nuevo usuario dentro de GratiaMesh.",
 		OperationID: "registerUser",
@@ -39,7 +39,7 @@ func (s *Server) registerAuthRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/auth/logout", http.HandlerFunc(handlers.LogoutHandler), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/auth/logout", gratiamiddleware.LogoutAuditLogger(http.HandlerFunc(handlers.LogoutHandler)), &docs.Route{
 		Summary:     "Logout",
 		Description: "Revoca la cookie de autenticaci?n actual.",
 		OperationID: "logoutUser",

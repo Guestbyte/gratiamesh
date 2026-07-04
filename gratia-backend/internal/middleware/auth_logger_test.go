@@ -134,3 +134,171 @@ func TestLoginAuditLogger_LogInjectionAttempt(t *testing.T) {
 		t.Errorf("attacker-injected user_id leaked as a field: %q", line)
 	}
 }
+
+func TestRegisterAuditLogger_EmitsLine(t *testing.T) {
+	var buf bytes.Buffer
+	prev := log.Writer()
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(prev) })
+
+	handler := RegisterAuditLogger(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		audit := LoginAuditFromContext(r.Context())
+		if audit == nil {
+			t.Fatalf("audit slot not present in context")
+		}
+		audit.Email = "newuser@example.com"
+		audit.UserID = "user-456"
+		audit.Outcome = RegisterOutcomeSuccess
+		w.WriteHeader(http.StatusOK)
+		_, _ = io.WriteString(w, "ok")
+	}))
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/register", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+
+	line := buf.String()
+	for _, want := range []string{
+		"register_audit",
+		"outcome=success",
+		"user_id=user-456",
+		"email=newuser@example.com",
+		"latency_ms=",
+	} {
+		if !strings.Contains(line, want) {
+			t.Errorf("log line missing %q: %s", want, line)
+		}
+	}
+}
+
+func TestRegisterAuditLogger_DefaultOutcomeWhenHandlerDoesNothing(t *testing.T) {
+	var buf bytes.Buffer
+	prev := log.Writer()
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(prev) })
+
+	handler := RegisterAuditLogger(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/register", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	line := buf.String()
+	if !strings.Contains(line, "register_audit") {
+		t.Errorf("expected register_audit prefix in line: %s", line)
+	}
+	if !strings.Contains(line, "outcome="+LoginOutcomeInvalidBody) {
+		t.Errorf("expected default outcome %q in line: %s", LoginOutcomeInvalidBody, line)
+	}
+	if !strings.Contains(line, "email=-") {
+		t.Errorf("expected empty email placeholder in line: %s", line)
+	}
+}
+
+func TestLogoutAuditLogger_EmitsLineWithUserID(t *testing.T) {
+	var buf bytes.Buffer
+	prev := log.Writer()
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(prev) })
+
+	handler := LogoutAuditLogger(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		audit := LoginAuditFromContext(r.Context())
+		if audit == nil {
+			t.Fatalf("audit slot not present in context")
+		}
+		audit.UserID = "user-789"
+		audit.Outcome = LogoutOutcomeSuccess
+		w.WriteHeader(http.StatusOK)
+		_, _ = io.WriteString(w, "ok")
+	}))
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+
+	line := buf.String()
+	for _, want := range []string{
+		"logout_audit",
+		"outcome=success",
+		"user_id=user-789",
+	} {
+		if !strings.Contains(line, want) {
+			t.Errorf("log line missing %q: %s", want, line)
+		}
+	}
+}
+
+func TestLogoutAuditLogger_DefaultOutcomeWhenHandlerDoesNothing(t *testing.T) {
+	var buf bytes.Buffer
+	prev := log.Writer()
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(prev) })
+
+	// El handler no toca el slot → outcome por defecto queda en
+	// LoginOutcomeInvalidBody (defensa de profundidad); el prefijo
+	// sigue siendo logout_audit.
+	handler := LogoutAuditLogger(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	line := buf.String()
+	if !strings.Contains(line, "logout_audit") {
+		t.Errorf("expected logout_audit prefix in line: %s", line)
+	}
+	if !strings.Contains(line, "outcome="+LoginOutcomeInvalidBody) {
+		t.Errorf("expected default outcome %q in line: %s", LoginOutcomeInvalidBody, line)
+	}
+}
+
+func TestAuditLogger_PrefixPerAction(t *testing.T) {
+	// Garantiza que el helper auditLogger dirige cada acción a su prefijo
+	// correcto y que no hay cross-contamination entre login/register/logout.
+	cases := []struct {
+		name   string
+		action AuditAction
+		prefix string
+	}{
+		{"login", ActionLogin, "login_audit"},
+		{"register", ActionRegister, "register_audit"},
+		{"logout", ActionLogout, "logout_audit"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			prev := log.Writer()
+			log.SetOutput(&buf)
+			t.Cleanup(func() { log.SetOutput(prev) })
+
+			handler := auditLogger(tc.action, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				audit := LoginAuditFromContext(r.Context())
+				audit.Outcome = "noop"
+				w.WriteHeader(http.StatusOK)
+			}))
+
+			req := httptest.NewRequest(http.MethodPost, "/", nil)
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+
+			line := buf.String()
+			// log.Printf antepone fecha+hora; verificamos que el prefijo
+			// distintivo de cada acción está presente en la línea.
+			if !strings.Contains(line, tc.prefix+" ") {
+				t.Errorf("expected line to contain %q, got: %q", tc.prefix, line)
+			}
+		})
+	}
+}
