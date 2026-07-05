@@ -132,7 +132,7 @@ func ensureLimit(sql string, max int) string {
 	if n > max {
 		n = max
 	}
-	return strings.TrimSpace(sql[:idx]) + fmt.Sprintf("LIMIT %d", n) + rest[end:]
+	return strings.TrimSpace(sql[:idx]) + fmt.Sprintf(" LIMIT %d", n) + rest[end:]
 }
 
 func maxAtLeast(n int) int {
