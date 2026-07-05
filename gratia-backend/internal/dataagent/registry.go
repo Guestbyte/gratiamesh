@@ -44,18 +44,14 @@ type Registry struct {
 }
 
 // NewRegistry returns a fresh registry. Use SetBackendOf to override
-// the backend factory (handy in tests).
+// the backend factory (handy in tests). The default factory delegates
+// to backendFor, which honours GRATIA_DATA_AGENT_BACKEND and the
+// source_type column to pick memory vs duckdb.
 func NewRegistry(q Loader) *Registry {
 	r := &Registry{
-		agents:  make(map[uuid.UUID]*Agent),
-		queries: q,
-		backendOf: func(a db.GratiaDataAgent) (Backend, error) {
-			// V1: all data agents use the in-memory backend. The real
-			// DuckDB backend will be selected when source_type=parquet
-			// and a worker-only build tag is enabled.
-			_ = a
-			return NewMemoryBackend(), nil
-		},
+		agents:    make(map[uuid.UUID]*Agent),
+		queries:   q,
+		backendOf: backendFor,
 	}
 	return r
 }
