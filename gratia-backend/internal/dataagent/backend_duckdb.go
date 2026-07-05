@@ -34,15 +34,25 @@ type DuckDBBackend struct {
 // returned error is the same one Boot() will surface, so a misconfigured
 // source fails the data agent boot and the loader marks it failed.
 func newDuckDBBackend(row db.GratiaDataAgent) (Backend, error) {
-	// Honour the env override for "always in-memory" even when DuckDB
-	// is available: useful in CI / tests.
+	// Resolve the DuckDB file path. The DUCKDB_DATA_PATH env var is
+	// the one the Helm chart exports (it points at an emptyDir mount
+	// shared with the pod). GRATIA_DUCKDB_PATH is the developer
+	// override for the exact file path; if both are empty, fall back
+	// to ":memory:".
+	dataRoot := os.Getenv("DUCKDB_DATA_PATH")
 	dbPath := os.Getenv("GRATIA_DUCKDB_PATH")
 	if dbPath == "" {
-		dbPath = ":memory:"
+		if dataRoot == "" {
+			dbPath = ":memory:"
+		} else {
+			if err := os.MkdirAll(dataRoot, 0o755); err != nil {
+				return nil, fmt.Errorf("duckdb: ensure data path %s: %w", dataRoot, err)
+			}
+			dbPath = filepath.Join(dataRoot, "agent-"+row.ID.String()+".duckdb")
+		}
 	}
 	dsn := dbPath
-	if dbPath != ":memory:" {
-		// Touch the directory so a non-existent parent fails fast.
+	if dbPath != ":memory:" && !strings.HasPrefix(dbPath, "file:") {
 		if err := os.MkdirAll(filepath.Dir(dbPath), 0o755); err != nil {
 			return nil, fmt.Errorf("duckdb: mkdir: %w", err)
 		}
@@ -144,12 +154,26 @@ func (b *DuckDBBackend) materialise(row db.GratiaDataAgent) error {
 		if delim == "" {
 			delim = ","
 		}
-		_, err := b.conn.Exec(fmt.Sprintf(
+		stmt := fmt.Sprintf(
 			"CREATE OR REPLACE TABLE data AS SELECT * FROM read_csv(%s, delim=%s, header=true)",
 			quoteString(cfg.Path),
 			quoteString(delim),
-		))
-		return err
+		)
+		_, err := b.conn.Exec(stmt)
+		if err != nil {
+			return err
+		}
+		// Verify the table has rows: if read_csv silently returned 0
+		// rows (path mismatch, permissions), the agent would still
+		// "boot" but every Answer would return [].
+		var n int64
+		if err := b.conn.QueryRow("SELECT COUNT(*) FROM data").Scan(&n); err != nil {
+			return fmt.Errorf("duckdb: verify materialise: %w", err)
+		}
+		if n == 0 {
+			return fmt.Errorf("duckdb: source materialised to 0 rows (path=%s)", cfg.Path)
+		}
+		return nil
 	case "knowledge":
 		// V1 stub: create an empty table so the agent is "ready" and
 		// the rest of the wiring (loader, schema persistence, REST)
@@ -197,17 +221,20 @@ func (b *DuckDBBackend) Query(ctx context.Context, q string) (Rows, error) {
 }
 
 type duckDBRows struct {
-	rows *sql.Rows
-	cols []string
-	// cur is the most recent row materialised by Scan, kept so that
-	// callers may call Scan() multiple times after a Next() (we follow
-	// database/sql semantics).
-	cur map[string]any
+	rows    *sql.Rows
+	cols    []string
+	cur     map[string]any
+	scanErr error
 }
 
 func (r *duckDBRows) Columns() []string { return r.cols }
-func (r *duckDBRows) Err() error        { return r.rows.Err() }
-func (r *duckDBRows) Close() error      { return r.rows.Close() }
+func (r *duckDBRows) Err() error {
+	if r.scanErr != nil {
+		return r.scanErr
+	}
+	return r.rows.Err()
+}
+func (r *duckDBRows) Close() error { return r.rows.Close() }
 
 func (r *duckDBRows) Next() bool {
 	if !r.rows.Next() {
@@ -227,6 +254,7 @@ func (r *duckDBRows) Next() bool {
 		// We can't return the error from Next; the caller must check
 		// Err() after the loop. The row is dropped.
 		r.cur = nil
+		r.scanErr = err
 		return false
 	}
 	row := make(map[string]any, len(r.cols))
