@@ -12,8 +12,8 @@ Las **Rules** son políticas evaluadas en runtime **antes o después** de rutas 
 
 1. **Exportables:** JSON/YAML versionado en repo o importado por API (futuro Import/Export).
 2. **Precedencia:** la regla más restrictiva aplicable gana (ver §3).
-3. **Separación:** `rate_limit_per_minute` (anti-abuso HTTP) ≠ `token_quota` (presupuesto pedagógico/económico).
-4. **No es un Tool:** la cuota no se “invoca”; se **aplica** en middleware.
+3. **Separación:** `rate_limit_per_minute` (anti-abuso HTTP) ≠ `token_quota` (presupuesto de periodo) ≠ `spend_cap` / `max_retries` (techo **por run** / bucle, responsabilidad tipo ADP).
+4. **No es un Tool:** la cuota no se “invoca”; se **aplica** en middleware / agent runtime.
 
 ---
 
@@ -36,7 +36,7 @@ Almacenamiento previsto: tabla `gratia.guardrail_rules` (JSONB `spec`) o fichero
 
 ---
 
-## 3. Resolución de límites (`token_quota`)
+## 3. Resolución de límites (`token_quota`, `spend_cap`, `max_retries`)
 
 Orden de evaluación (más específico primero; dentro de cada nivel, el **menor** límite efectivo):
 
@@ -45,15 +45,19 @@ Orden de evaluación (más específico primero; dentro de cada nivel, el **menor
 | 1 | Usuario | `users.daily_token_limit` (G0) o rule `attach_to: user` |
 | 2 | Grupo / aula | `groups.daily_token_limit` (G2) |
 | 3 | Rol | rule `attach_to: role`, ej. `student` |
-| 4 | Agente | `agents.max_tokens_per_run` (tope por ejecución, no diario) |
+| 4 | Agente | rule `spend_cap` / `max_retries` (`attach_to: agent`) o defaults de agent config |
 | 5 | Global | `app_settings` default o rule `attach_to: global` |
 | — | Sin valor | Sin límite de tokens (solo rate limit HTTP) |
 
-**Ventana temporal:** `period: day | week | month` + `window_timezone` (IANA, ej. `Europe/Madrid`).
+**Ventana temporal (`token_quota`):** `period: day | week | month` + `window_timezone` (IANA, ej. `Europe/Madrid`).
 
-**Consumo medido:** suma `tokens_in + tokens_out` en `gratia.usage_log` para `user_id`, filtrando `sources` configurados (`session`, `agent`, `raw`).
+**Techo por run (`spend_cap` / `max_retries`):** no usan periodo calendario; se resetean al iniciar cada `agent run` (o sesión de completions atada a un run id). Complementan la cuota diaria: un usuario puede tener presupuesto de día y aun así un agente no puede quemarlo en un solo bucle.
 
-**Acción al superar:** `on_exceed: block | warn` — `block` → HTTP 403 + cuerpo JSON; `warn` → header `X-Gratia-Token-Quota: exceeded` + log (sin bloquear).
+**Consumo medido (`token_quota`):** suma `tokens_in + tokens_out` en `gratia.usage_log` para `user_id`, filtrando `sources` configurados (`session`, `agent`, `raw`).
+
+**Consumo medido (`spend_cap`):** suma de tokens del run en curso (accumulator en `agentrun` / chat agent path).
+
+**Acción al superar:** `on_exceed: block | warn` — `block` → HTTP 403 (pre-check) o fin de run forzado con mensaje auditable (in-run); `warn` → header/log sin cortar.
 
 ---
 
@@ -62,9 +66,11 @@ Orden de evaluación (más específico primero; dentro de cada nivel, el **menor
 | `kind` | Propósito | Fase | Spec principal |
 |--------|-----------|------|----------------|
 | `token_quota` | Límite tokens por periodo | G0 user field → G1 motor | `limit_tokens`, `period`, `on_exceed`, `sources` |
-| `tool_allowlist` | Solo tools permitidos | G1 | `allowed_tools: []` |
-| `tool_denylist` | Prohibir tools (email, computer use…) | G1 | `denied_tools: []` |
-| `require_rag_citation` | Respuesta exige chunks citados | G1 | `min_sources: 1`, `knowledge_ids` opcional |
+| `spend_cap` | Techo tokens (opc. coste) **por run** | G1.6 | `max_tokens_per_run`, `max_estimated_usd` opcional, `on_exceed` |
+| `max_retries` | Tope de bucles LLM/tool en un run | G1.6 | `max_llm_calls`, `max_tool_rounds`, `on_exceed` |
+| `tool_allowlist` | Solo tools permitidos | G1 / G3 | `allowed_tools: []` |
+| `tool_denylist` | Prohibir tools (email, computer use…) | G1 / G3 | `denied_tools: []` |
+| `require_rag_citation` | Respuesta exige chunks citados | G1 / G2 | `min_sources: 1`, `knowledge_ids` opcional |
 | `content_blocklist` | Bloqueo categorías en salida/entrada | G2 | `patterns`, `categories` |
 | `session_max_duration` | Tiempo máximo sesión (menores) | G2 | `max_minutes` |
 | `pii_masking` | Enmascarar antes de LLM | Enterprise+ | ver OWL |
@@ -87,18 +93,43 @@ spec:
 
 Ver [`presets/education/tutor-with-citations/guardrails.student-15k-day.yaml`](../presets/education/tutor-with-citations/guardrails.student-15k-day.yaml).
 
+### Ejemplo: `spend_cap` + `max_retries` (agente enterprise)
+
+```yaml
+id: ent-internal-help-run-budget
+kind: spend_cap
+attach_to: agent
+attach_id: internal-help   # indicator o UUID
+spec:
+  max_tokens_per_run: 50000
+  on_exceed: block
+  message: "Este agente alcanzó el techo de tokens del run. Reformula la pregunta o contacta con plataforma."
+---
+id: ent-internal-help-max-retries
+kind: max_retries
+attach_to: agent
+attach_id: internal-help
+spec:
+  max_llm_calls: 12
+  max_tool_rounds: 8
+  on_exceed: block
+  message: "El agente agotó el número máximo de pasos. Revisa tools/logs o reduce la complejidad de la tarea."
+```
+
+Origen de producto: responsabilidad ADP (Capa 3) — evitar bucles caros; ver [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md) §3.3 y [`PLAN_GUARDRAILS_IMPLEMENTATION.md`](PLAN_GUARDRAILS_IMPLEMENTATION.md) G1.6.
+
 ---
 
 ## 5. Puntos de enforcement (nativo)
 
 | Ruta | Pre-check |
 |------|-----------|
-| `POST /api/v1/chat/sessions/{id}/messages` | `token_quota`, `tool_*`, sesión |
-| `POST /api/v1/agents/{id}/run` | idem + `agents.enabled` |
-| `POST /v1/chat/completions` | idem (API key → user) |
+| `POST /api/v1/chat/sessions/{id}/messages` | `token_quota`, `spend_cap`/`max_retries` si hay agent, `tool_*`, sesión |
+| `POST /api/v1/agents/{id}/run` | idem + contadores in-run (`llm_calls`, `tool_rounds`, tokens) |
+| `POST /v1/chat/completions` | idem (API key → user; agent model → attach agent rules) |
 | Post-respuesta | `require_rag_citation` (si no hay metadata de chunks → 422 o re-prompt) |
 
-Métrica sugerida: `gratiamesh_guardrail_blocks_total{kind,attach_to}`.
+Métrica sugerida: `gratiamesh_guardrail_blocks_total{kind,attach_to}` (`kind` incluye `spend_cap`, `max_retries`).
 
 ---
 
@@ -107,7 +138,7 @@ Métrica sugerida: `gratiamesh_guardrail_blocks_total{kind,attach_to}`.
 | Fase | Entregable |
 |------|------------|
 | **G0** | Columna `users.daily_token_limit`; middleware suma `usage_log`; 403 |
-| **G1** | Paquete `internal/guardrails/`; kinds `token_quota`, `tool_allowlist`, `require_rag_citation`; roles `teacher`/`student` |
+| **G1** | Paquete `internal/guardrails/`; kinds `token_quota`, `spend_cap`, `max_retries`, `tool_allowlist`, `require_rag_citation`; roles `teacher`/`student` |
 | **G2** | Tabla `groups`; import manifest presets; UI cuota en modal usuario |
 | **G2+** | Tool `export_session_sources`; Skills loader |
 

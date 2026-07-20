@@ -15,6 +15,8 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 - Sin Redis, sin WebSocket (SSE nativo), sin microservicios para el core.
 - PostgreSQL **único** datastore (datos + vectores + cola background_jobs + DLQ + ConfigStore de Bifrost).
 - Frontend Astro estático embebido vía `go:embed` en `internal/static/web/dist`.
+- Producto = **plataforma de contexto gobernado** (madurez L1→L2); **no** ADP/IDP de SDLC — ver `docs/PRODUCT_STRATEGY.md` §3.1–3.3.
+- Licencia = **Open Max + Servicios** (Apache-2.0; sin feature-gates) — ver `docs/OPEN_SOURCE_STRATEGY.md`.
 
 ---
 
@@ -91,7 +93,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Estado actual de features | `STATUS.md` (multimodal, tool-calling fallback, agent empty-completion, usage en agent path, retriever logs — ver avance 2026-06-23) |
 | Despliegue producción | `docs/DEPLOY.md` |
 | Operación / DLQ / runbooks | `docs/OPERATIONS.md` |
-| OSS vs Enterprise | `docs/OPEN_SOURCE_STRATEGY.md` |
+| OSS vs servicios | `docs/OPEN_SOURCE_STRATEGY.md` |
 | Plan de proveedores LLM | `docs/LLM_PROVIDERS_PLAN.md` |
 | Plan de fuentes knowledge | `docs/KNOWLEDGE_SOURCES_PLAN.md` |
 | Workflows + sandboxes + imágenes Docker | `docs/WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md` |

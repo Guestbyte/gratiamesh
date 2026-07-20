@@ -25,8 +25,20 @@ Sin enforcement, los mitos del artículo (coste descontrolado, respuestas sin co
 | G1.3 | Consumo desde `usage_log` (ventana día, timezone) | sqlc + guardrails |
 | G1.4 | HTTP 403 + JSON al superar; header `warn` opcional | handlers chat, agent proxy |
 | G1.5 | UI admin: editar límite por usuario | `gratia-frontend` users |
+| G1.6 | **`spend_cap` + `max_retries` por agente** (techo por run / bucle) | `internal/guardrails/`, agentrun, presets |
 
-**Verificación:** test integración usuario con límite 1000 tokens → bloqueo en request 2.
+**G1.6 — responsabilidad tipo ADP (Capa 3):** la cuota diaria (`token_quota`) evita quiebra de periodo; el **spend cap por run** y **max retries** evitan bucles caros en una sola invocación (análogo al “max retries” del validate-change en ADP). Ver [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md) §3.3.
+
+| Campo / rule | Qué corta | Ejemplo |
+|--------------|-----------|---------|
+| `spend_cap` | Tokens (y opcional coste estimado) **por agent run / sesión de run** | agente `internal-help`: 50k tokens/run → stop + audit |
+| `max_retries` | Nº máximo de llamadas LLM o rondas tool en un run | `max_llm_calls: 12`, `max_tool_rounds: 8` → finish forzado |
+
+**Orden de evaluación con G1.1–G1.4:** primero `token_quota` (periodo); si pasa, aplicar `spend_cap`/`max_retries` durante el run. Ambos pueden `block`.
+
+**Verificación G1.6:** agent run con `max_llm_calls: 2` + mock ChatModel que siempre pide tool → 3ª llamada no sale; métrica `gratiamesh_guardrail_blocks_total{kind="max_retries"}`; usage del run ≤ `spend_cap`.
+
+**Verificación Fase 1 (G1.1–G1.5):** test integración usuario con límite 1000 tokens → bloqueo en request 2.
 
 ### Fase 2 — Calidad de contexto (P0)
 
@@ -66,7 +78,7 @@ Chi middleware / handler hook
   → guardrails.Evaluator(ctx, subject, route)
        → load rules: DB (gratia.guardrail_rules) + presets YAML
        → resolve precedence (user > group > role > agent > global)
-       → kinds: token_quota | require_rag_citation | tool_allowlist | ...
+       → kinds: token_quota | spend_cap | max_retries | require_rag_citation | tool_allowlist | ...
   → allow | block | warn
   → audit log (rule_id, outcome)
 ```
@@ -90,7 +102,9 @@ Bloqueante para: UC-01 fase A, UC-02 G1, ARS tests 19–21 (ya parciales).
 
 - Motor OWL/SHACL completo (Enterprise).
 - UI visual rule builder (YAML + API basta).
-- Más de 4 kinds hasta tener UC-01 en piloto.
+- Más de ~6 kinds hasta tener UC-01 en piloto (`token_quota`, `spend_cap`, `max_retries`, `require_rag_citation`, `tool_allowlist` + uno más solo si el UC lo exige).
+- Spend cap en USD real-time multi-provider (V1 = tokens; pricing table = P2 FinOps).
+- Max-retries a nivel cliente IDE (Roo/Cursor); solo cortamos el **run server-side** en GratiaMesh.
 
 ---
 

@@ -1,20 +1,20 @@
 # Estrategia Open Source — GratiaMesh
 
-Este documento define el modelo **Open Core** para GratiaMesh (Go + Bifrost + PostgreSQL), la repartición **Core (OSS)** vs **Enterprise**, y la frontera de gobierno semántico (OWL). Es la referencia para GTM, licencias y contribuciones.
+Este documento define el modelo comercial y de licencia de GratiaMesh (Go + Bifrost + PostgreSQL): **producto lo más abierto posible** + **ingresos por servicios** (instalación, implementación, soporte, operación). Es la referencia para GTM, licencias y contribuciones.
 
-**Producto en alcance:** este repositorio (monolito Go en la raíz). La línea Python está **archivada** en [`legacy/python-v1/`](../legacy/python-v1/) y no forma parte de releases OSS públicos.
+**Producto en alcance:** este repositorio (monolito Go en la raíz). La línea Python está **archivada** en [`legacy/python-v1/`](../legacy/python-v1/) y no forma parte de releases públicos.
 
-**North star:** GratiaMesh Core es una plataforma **generosa y auto-hospedable** de **contexto gobernado** — gateway LLM, RAG trazable, agentes con guardrails y FinOps nativo (stack puntero sin lock-in de nube propietaria), manteniendo Open Core comercialmente sostenible. **Enterprise** cubre custodia institucional regulada (ENS, SSO, OWL completo, HA).
+**North star de licencia (2026-07-20):** no *capamos* funcionalidades en el binario para monetizar. Quien clona el repo puede construir y operar el mismo software. Cobramos por **hacer que funcione en su organización** (consultoría, instalación, hardening, IdP/ENS, casos de uso) y, si aplica, por **soporte SLA** o **hosted gestionado**.
 
-**Premisa de producto:** mesh enterprise en un monolito operable (4 contenedores, `make dev` en minutos). **Profundidad en casos de uso** (UC-01 conocimiento interno, UC-02 educación) antes que amplitud de catálogo de tools/agentes. Ver [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md) y [`PLAN_USE_CASES.md`](PLAN_USE_CASES.md). La paridad con otras plataformas multi-servicio es solo **benchmark interno** de madurez.
+**North star de producto:** plataforma **generosa y auto-hospedable** de **contexto gobernado** — gateway LLM, RAG trazable, agentes con guardrails y FinOps nativo. Madurez prometida: **L1 → L2** — ver [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md) §3.1. Complementario a IDP/ADP (§3.2–3.3).
 
-**Motor fino, presets generosos:** pocos mecanismos en código (guardrails, tools, skills, import/export de políticas); despliegues educativos y ONG usan packs en [`presets/education/`](../presets/education/).
+**Motor fino, presets generosos:** pocos mecanismos en código; packs en [`presets/education/`](../presets/education/) y enterprise.
 
 ---
 
 ## 0. Marco ético-operativo — IA centrada en la persona
 
-Principios de **IA responsable** que ordenan roadmap, GTM y segmentación (ver [`TODO.md`](../TODO.md)). Marco **laico y operativo**, alineado con buenas prácticas habituales (dignidad humana, transparencia, soberanía de datos, no concentración del poder). Detalle de uso: [`ETHICAL_USE.md`](ETHICAL_USE.md).
+Principios de **IA responsable** que ordenan roadmap, GTM y segmentación (ver [`TODO.md`](../TODO.md)). Marco **laico y operativo**. Detalle: [`ETHICAL_USE.md`](ETHICAL_USE.md).
 
 | Principio | Implicación en GratiaMesh |
 |-----------|---------------------------|
@@ -23,103 +23,123 @@ Principios de **IA responsable** que ordenan roadmap, GTM y segmentación (ver [
 | IA ≠ juicio humano | HITL, límites del LLM documentados; sin decisiones críticas opacas |
 | IA no neutral | Guardrails configurables por institución ([`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md)) |
 | Ética participativa | Políticas exportables; gobernanza comunitaria OSS (DCO, issues) |
-| Anti-lock-in y usos responsables | Sin dependencia de un solo vendor; sin usos bélicos/autónomos letales en el producto |
+| Anti-lock-in y usos responsables | Sin dependencia de un solo vendor; sin usos bélicos/autónomos letales |
 | Custodia de la persona | Segmento prioritario: educación, ONG, PYME ([`EDUCATION_QUICKSTART.md`](EDUCATION_QUICKSTART.md)) |
 
 **Pregunta filtro:** *¿Este entregable hace el despliegue más humano, más participativo y menos dependiente de un monopolio?*
 
+**Pregunta filtro de licencia:** *¿Estamos cobrando por valor humano (instalación, diseño, responsabilidad) o por *esconder* código que el cliente ya necesita?*
+
 ---
 
-## 1. Modelo comercial: Open Core (recomendado)
+## 1. Modelo comercial: Open Max + Servicios (recomendado)
 
-| Edición | Licencia | Audiencia |
-|---------|----------|-----------|
-| **GratiaMesh Core** | Apache-2.0 (código en la raíz del repo) | Equipos de plataforma, integradores, comunidad |
-| **GratiaMesh Enterprise** | Licencia comercial + soporte | Producción regulada, multi-tenant, ENS, SSO federado, HA |
+| Capa | Qué es | Licencia / contrato | Precio |
+|------|--------|---------------------|--------|
+| **Software (producto)** | Monolito + UI + migraciones + presets + docs de producto | **Apache-2.0** | **€0** |
+| **Comunidad** | Issues, PRs, CI público, runbooks base | Apache-2.0 / comunidad | **€0** |
+| **Servicios profesionales** | Instalación, hardening, IdP, UC-01/02, ARS workshop, migración datos | SOW / proyecto | **Pago** |
+| **Soporte** | SLA L2/L3, ventanas de respuesta, escalado a mantenedores | Contrato anual | **Pago** |
+| **Managed (opcional)** | Hosting operado, backups, upgrades, observabilidad | Suscripción | **Pago** |
+| **Marca** | Nombre **GratiaMesh**; “deployment certificado” | Trademark | Uso restringido (forks sin marca oficial) |
 
-**Ingresos previstos:** licencia Enterprise, soporte L2/L3, servicios profesionales (IdP, ENS), despliegue gestionado opcional.
+### 1.1 Principio: no feature-gate
 
-**Alternativa no recomendada:** OSS completo de todo el árbol v2 — reduce el upsell en sectores regulados (CISO/GRC pagan por evidencia y responsabilidad, no solo por compilar código).
+| Hacer | No hacer |
+|-------|----------|
+| Publicar en Apache-2.0 lo que el repo implemente (incluido SSO, multi-tenant, motor OWL/SHACL cuando exista) | Build tag `enterprise` que quite features del binario público |
+| Monetizar **tiempo experto**, riesgo operativo y **evidencia** (talleres ENS, informes firmados) | Vender “la misma feature” detrás de licencia comercial |
+| Ofrecer packs de servicio por público (educación, regulado, integrador) | Capar cuotas, RAG o agentes en OSS “para que compren Enterprise” |
+| Hosted como *conveniencia* (mismo software) | Forzar SaaS para features básicas |
 
-### 1.1 Segmento prioritario OSS: educación, ONG y PYME
+**Legacy (superseded 2026-07-20):** el modelo *Open Core clásico* (Core OSS L1–L5 + **licencia Enterprise** que reservaba SSO/OWL/HA/multi-tenant) queda **descartado como estrategia de producto**. La matriz antigua “Core vs Enterprise *edition*” se reinterpreta como **software abierto vs oferta de servicios** (§3).
 
-**Primer público del Core generoso:** centros formativos, ONG y PYME que necesitan IA útil **sin entregar datos ni discernimiento a un hiperescalador**.
+### 1.2 Por qué sigue siendo sostenible
 
-| Necesidad | Core (OSS) | Enterprise |
-|-----------|------------|------------|
-| Despliegue soberano en 48h | `make dev`, presets `presets/education/` | + SSO, ENS, HA |
-| Aula con citas y cuotas | Guardrails + `usage_log` (roadmap G0–G2 en TODO) | Auditoría con regla aplicada |
-| Alfabetización IA | Skills + docs | Informes compliance |
+En sectores regulados (CISO/GRC) no pagan por *compilar código*: pagan por **alguien responsable** de instalación, IdP, evidencias ENS, ARS pre-go-live y soporte cuando falla a las 3am. El OSS máximo **aumenta** confianza y embudo; el margen está en el proyecto y el SLA, no en un candado de features.
 
-Enterprise = custodia institucional cuando CISO/ENS lo exija; no es prerequisito para el primer taller con RAG.
+**Riesgo aceptado:** un integrador puede desplegar solo. Mitigación: marca, certificación partner, calidad de docs, velocidad de soporte, y profundidad en UC (presets + playbooks de servicio).
+
+### 1.3 Segmento prioritario OSS: educación, ONG y PYME
+
+| Necesidad | Abierto / gratis | Pagado (opcional) |
+|-----------|------------------|-------------------|
+| Despliegue soberano | `make dev`, Compose/k3s-dev, presets educación | Taller instalación in-situ / hardening |
+| Aula con citas y cuotas | Guardrails + `usage_log` (roadmap G0–G2) | Diseño pedagógico + formación docentes |
+| Alfabetización IA | Skills + docs + ETHICAL_USE | Curso empaquetado impartido |
+| ENS / campus SSO | Código OIDC/RBAC cuando esté en repo | Integración Keycloak + informe compliance |
 
 ---
 
 ## 2. Stack y narrativa pública
 
-- **Binario Go** (~25MB): API REST `/api/v1`, inferencia `/v1/chat/completions` (OpenAI-compatible), orquestación **eino**, jobs **River**, UI Astro embebida.
-- **Bifrost OSS:** gateway LLM con PostgreSQL compartido; reconciliación declarativa de providers.
-- **PostgreSQL 17:** datos, pgvector, pg_trgm (RRF), cola River, DLQ.
+- **Binario Go** (~25MB): API REST `/api/v1`, inferencia `/v1/chat/completions` (OpenAI-compatible), orquestación **eino**, jobs background, UI Astro embebida.
+- **Bifrost OSS:** gateway LLM con PostgreSQL compartido.
+- **PostgreSQL 17:** datos, pgvector, pg_trgm (RRF), cola, DLQ.
 - **Apache Tika:** extracción de documentos.
-- **Despliegue:** 4 contenedores (`gratia`, `bifrost`, `postgres`, `tika`) — ver [`docker-compose.yml`](../docker-compose.yml).
+- **Despliegue:** 4 contenedores típicos (`gratia`, `bifrost`, `postgres`, `tika`).
 
-Quickstart: `cp .env.example .env && make secrets-init && make dev` → http://localhost:8080 y http://localhost:8080/docs (OpenAPI).
+Quickstart: ver `README.md` / `deploy/k3s-dev` → `make dev`.
 
 ---
 
-## 3. Capas L1–L7: matriz Core vs Enterprise
+## 3. Capas L1–L7: qué es gratis/abierto vs qué se cobra
 
-Las capas describen **capacidades de producto** (paridad mesh enterprise asumida). La columna Core indica qué se publica bajo Apache-2.0; Enterprise, qué requiere contrato.
+Las capas describen **capacidades de producto**. Columna **Software** = disponible en el repo (Apache-2.0) cuando esté implementado. Columna **Servicio asociado** = lo que suele facturarse sin cerrar el código.
 
-| Capa | Capacidades | Principio ético | GratiaMesh Core (OSS) | GratiaMesh Enterprise |
-|------|-------------|-----------------|----------------------|------------------------|
-| **L1 Plataforma** | Migraciones PG, health, version, OpenAPI, Compose, River, DLQ admin | Subsidiariedad, eficiencia | Binario, `make dev`, métricas Prometheus/OTel opt-in, runbooks en `docs/OPERATIONS.md` | HA activo-activo, DR, backups gestionados, hardening de imágenes, SLA 24×7 |
-| **L2 Inferencia** | Bifrost, `/v1/chat/completions`, catálogo LLM, rate limit, reconciliación providers | Anti-monopolio | Completo | `model_access` ABAC avanzado, políticas por región/soberanía de modelo |
-| **L3 Datos** | Datasources (SQL, Git, S3, SMB, SharePoint, Drive), probe, import/export catálogo | Bien común de datos | CRUD + probe + import (community) | Conectores certificados, rotación de secretos, aislamiento por tenant |
-| **L4 Conocimiento** | Knowledge, upload, Tika, pgvector, búsqueda híbrida RRF, reindex, data retrievers | Verdad y trazabilidad | Ingestión, chunking, embeddings, búsqueda, reindex | Data products versionados, clasificación PII, masking declarativo, linaje ENS |
+| Capa | Capacidades | Software (Apache-2.0) | Servicio asociado (pago) |
+|------|-------------|----------------------|---------------------------|
+| **L1 Plataforma** | Migraciones, health, OpenAPI, jobs, DLQ, métricas | Binario, Compose/k3s, runbooks `OPERATIONS.md` | Install prod, HA/DR design, backups gestionados, hardening imágenes, on-call |
+| **L2 Inferencia** | Bifrost, `/v1`, catálogo LLM, rate limit, providers | Completo en Core | Diseño de routing/failover, FinOps workshop, keys/vault |
+| **L3 Datos** | Datasources, probe, catálogo | CRUD + probe + conectores del repo | Conectores a medida, rotación secretos, aislamiento org |
+| **L4 Conocimiento** | Knowledge, Tika, hybrid RAG, reindex | Ingestión, chunking, embeddings, búsqueda | Corpus golden, chunking tuning, clasificación PII operativa |
+| **L5 Orquestación** | Agents, chat SSE, hooks, supervisor/chain | CRUD agents, RAG modes, streaming, memoria PG | Diseño UC-01/02, prompts, evaluación ARS asistida |
+| **L6 Gobernanza** | Auditoría, RBAC/OIDC, cuotas, guardrails, OWL | **Todo el código en repo** (OIDC, multi-tenant, OWL/SHACL cuando existan) | Integración IdP, políticas institucionales, **informe ENS**, auditoría acompañada |
+| **L7 Experiencia** | Admin UI Astro | UI completa del repo, presets, dashboard | White-label/branding bajo contrato, formación admin, SSO UX |
 
-Roadmap detallado de conectores (file-like vs record-like, fases, web crawl): [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md).
+### 3.1 Matriz por público
 
-| **L5 Orquestación** | Agents (eino), chat/sesiones SSE, hooks/cron, routers | Prudencia | CRUD agents, RAG, streaming, hooks River, memoria en PG | Supervisores multi-agent premium, marketplace de agentes curado, políticas por agente |
-| **L6 Gobernanza** | Auditoría, RBAC, límites de coste/tokens | Responsabilidad y accountability | Auditoría HTTP/raw, roles user/admin, JWT local, API keys, DLQ, guardrails declarativos | OIDC/SAML (Keycloak), multi-tenant, **motor OWL/SHACL**, informes ENS, auditoría con regla aplicada |
-| **L7 Experiencia** | Admin Astro embebido | Custodia de la persona | UI según [`gratia-frontend/docs/UI_PLAN.md`](../gratia-frontend/docs/UI_PLAN.md), KPIs dashboard, presets educación | White-label, SSO en UI, dashboards ARS/compliance |
+| Público | Usa gratis / abierto | Suele contratar |
+|---------|----------------------|-----------------|
+| **Comunidad / hobby** | Clone, `make dev`, presets, issues | — |
+| **Educación / ONG / PYME** | Mismo software + EDUCATION_QUICKSTART | Taller 1–2 días, cuotas pedagógicas, formación |
+| **Platform IA (empresa)** | Piloto self-host UC-01 | Implementación UC, IdP, FinOps G1.6, ARS go-live |
+| **CISO / GRC** | Código + docs compliance base | Evidencias ENS, pen-test acompañado, runbooks firmados |
+| **Integrador / partner** | Mismo binario para reventa de *servicio* | Certificación partner, deal registration, soporte backline |
+| **Cliente managed** | — (consume SaaS/ops) | Suscripción hosting + SLA |
 
-### Principio de reparto
+### 3.2 Priorización producto (independiente de licencia)
 
-- **Core generoso (L1–L5):** adopción técnica, piloto en 48h, **contexto gobernado** (guardrails, metadatos, ARS básico, citas RAG) — credibilidad frente a DIY (LiteLLM + scripts sueltos).
-- **Enterprise (L6–L7 premium + operación L1):** monetización en sectores regulados y despliegues multi-tenant/HA.
-
-**Priorización producto (2026-07):** P0 guardrails + metadatos → P1 casos de uso UC-01/UC-02 + ARS en producto → P2 OIDC/compliance → amplitud (tools, marketplace) en [`TODO_DEFERRED.md`](TODO_DEFERRED.md).
+P0 guardrails + metadatos → P1 UC-01/UC-02 + ARS → P2 OIDC/compliance **en el mismo árbol OSS** → amplitud en [`TODO_DEFERRED.md`](TODO_DEFERRED.md).
 
 ---
 
 ## 4. Frontera OWL y gobierno semántico
 
-Basado en [`docs/OWL.md`](../../docs/OWL.md). OWL no sustituye la base de datos ni el LLM; es **capa de significado y reglas** encima del mesh.
+Basado en [`OWL.md`](OWL.md). OWL no sustituye la DB ni el LLM; es capa de significado y reglas.
 
-### 4.1 GratiaMesh Core (OSS)
-
-| Entregable | Descripción |
-|------------|-------------|
-| Ontología `gm:` publicada | Clases y relaciones documentadas (`LLM`, `Agent`, `Knowledge`, `Datasource`, `DataProduct`, `Policy`, …) en repo o sitio docs |
-| Metadatos en API | Campos en knowledge/datasource: `containsPII`, `SecurityLevel`, `DataClassification`, retención, owner |
-| Regla mínima de referencia | Ejemplo ejecutable: si `containsPII`, exigir masking antes de exponer a agente/LLM (implementación en Core como validación simple, no motor completo) |
-| Auditoría base | Eventos de acceso/denegación sin motivo semántico detallado |
-
-### 4.2 GratiaMesh Enterprise
+### 4.1 En el software (OSS)
 
 | Entregable | Descripción |
 |------------|-------------|
-| Motor SHACL/SWRL (o equivalente) | Validación y reglas operativas en rutas críticas (knowledge, agent, tool, publicación data product) |
-| Auditoría enriquecida | Campo “regla/política aplicada” en cada `AuditEvent` |
-| Data products gobernados | CRUD, versionado, publicación desde knowledge, herencia de políticas |
-| Informes ENS | Evidencias exportables para auditoría (clasificación, acceso, retención) |
-| Soberanía y regiones | Bloqueo o redirección por combinación agente + LLM + clasificación |
+| Ontología `gm:` publicada | Clases/relaciones documentadas en repo |
+| Metadatos en API | `containsPII`, clasificación, owner, retención |
+| Reglas ejecutables | Validación simple → motor SHACL/SWRL **cuando se implemente, en Apache-2.0** |
+| Auditoría | Eventos de acceso/denegación; enriquecer con “regla aplicada” en el mismo producto |
 
-### 4.3 Implementación prevista en v2 (Go)
+### 4.2 En la oferta de servicios (pago)
 
-- Paquete `internal/ontology` (o `internal/governance`): carga de ontología, validación pre-handler en Chi.
-- Core: tipos + validación mínima; Enterprise: build tag `//go:build enterprise` o módulo opcional — un solo repo, sin duplicar mantenimiento.
+| Entregable | Descripción |
+|------------|-------------|
+| Taller + informe ENS | Evidencias exportables firmadas por el proveedor de servicio |
+| Diseño de políticas institucionales | Traducir reglamento interno → rules YAML / ontología |
+| Soberanía operativa | Diseño regiones/modelos + runbooks; el código de enforcement sigue en OSS |
+| Data products gobernados (proyecto) | Modelado, publicación, herencia de políticas *como trabajo de implementación* |
+
+### 4.3 Implementación en código
+
+- Paquete previsto `internal/ontology` / governance en el monolito público.
+- **No** usar `//go:build enterprise` para ocultar features. Si hace falta build opcional, que sea *modular* (menos deps), no *comercial*.
 
 ---
 
@@ -128,37 +148,38 @@ Basado en [`docs/OWL.md`](../../docs/OWL.md). OWL no sustituye la base de datos 
 | Componente | Licencia típica | Rol |
 |------------|-----------------|-----|
 | Bifrost | OSS (ver upstream) | Gateway LLM |
-| eino, Chi, River, pgx | Permisivas | Runtime mesh |
-| Apache Tika | Apache-2.0 | Extracción documentos |
+| eino, Chi, pgx | Permisivas | Runtime |
+| Apache Tika | Apache-2.0 | Extracción |
 
-**Marca:** el nombre **GratiaMesh** es marca del proyecto; forks deben distinguirse según [`SECURITY.md`](../SECURITY.md) y política de trademark (no usar “GratiaMesh Enterprise” para builds no oficiales).
+**Marca:** **GratiaMesh** es marca del proyecto; forks deben distinguirse ([`SECURITY.md`](../SECURITY.md)). No presentar un fork como “GratiaMesh certificado” sin acuerdo.
 
-**Mantenimiento:** issues y CVEs del **monolito GratiaMesh** en este repositorio; bugs de Bifrost pueden escalarse a upstream cuando corresponda.
+**Mantenimiento:** issues/CVEs del monolito en este repo; Bifrost según upstream.
 
 ---
 
 ## 6. Contribuciones y gobernanza del repo
 
 - Licencia: [`LICENSE`](../LICENSE) (Apache-2.0).
-- Contribuir: [`docs/CONTRIBUTING.md`](CONTRIBUTING.md) + DCO (sign-off en commits: `Signed-off-by:`).
+- Contribuir: [`CONTRIBUTING.md`](CONTRIBUTING.md) + DCO (`Signed-off-by:`).
 - Seguridad: [`SECURITY.md`](../SECURITY.md).
 
 ---
 
-## 7. Enlaces GTM y comparativa DIY
+## 7. Enlaces GTM
 
 | Documento | Uso |
 |-----------|-----|
-| [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md) | North star, pilares, ICP |
-| [`PLAN_USE_CASES.md`](PLAN_USE_CASES.md) | UC-01 enterprise, UC-02 educación |
-| [`docs/informe-go-to-market-gratiamesh-paridad-sofia.md`](../../docs/informe-go-to-market-gratiamesh-paridad-sofia.md) | Escenarios A–D, KPIs community |
-| Escenario D | Quickstart v2, Open Core, conversión a piloto enterprise |
+| [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md) | North star, madurez L1–L2, ICP |
+| [`PLAN_USE_CASES.md`](PLAN_USE_CASES.md) | UC-01 / UC-02 |
+| [`informe-go-to-market-gratiamesh-paridad-sofia.md`](informe-go-to-market-gratiamesh-paridad-sofia.md) | Escenarios comerciales |
 
-| | Core | Enterprise | DIY multi-servicio |
-|--|------|------------|-------------------|
-| Contenedores típicos | 4 | + operación gestionada | 6–10+ |
-| Time-to-piloto | Días | Días + compliance | Meses |
-| Gobierno ENS/OWL | Metadatos + regla demo | Completo | A medida |
+| | Software OSS | Con servicios | DIY multi-servicio |
+|--|--------------|---------------|-------------------|
+| Contenedores típicos | 4 | 4 + ops | 6–10+ |
+| Time-to-piloto | Días (self) | Días + acompañamiento | Meses |
+| Gobierno ENS | Código + docs | + informe y responsabilidad | A medida |
+
+**Mensaje comercial:** *“Todo el producto es abierto. Pagáis por instalarlo bien, gobernarlo y mantenerlo — no por desbloquear botones.”*
 
 ---
 
@@ -166,14 +187,12 @@ Basado en [`docs/OWL.md`](../../docs/OWL.md). OWL no sustituye la base de datos 
 
 | Entregable | Descripción |
 |------------|-------------|
-| [`ETHICAL_USE.md`](ETHICAL_USE.md) | Uso responsable (laico): humano responsable, prohibiciones, transparencia |
-| [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) | Esquema de rules (`token_quota`, `tool_allowlist`, …) y precedencia user/role/group |
-| [`EDUCATION_QUICKSTART.md`](EDUCATION_QUICKSTART.md) | Despliegue para centros educativos y ONG |
-| [`presets/education/`](../presets/education/) | Packs precreados (agente tutor, alfabetización, exam-mode) |
-| [ARS](../../docs/AGENT_RELIABILITY_SCORE_METODOLOGIA_GRATIAMESH.md) | Metodología de confiabilidad antes de producción |
-| Telemetría | Opt-in; sin exfiltración obligatoria de datos de despliegue |
-
-Políticas de guardrail deben ser **exportables/importables** (JSON/YAML) para que la ética no la imponga solo el vendor (gobernanza participativa).
+| [`ETHICAL_USE.md`](ETHICAL_USE.md) | Uso responsable |
+| [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) | Rules exportables |
+| [`EDUCATION_QUICKSTART.md`](EDUCATION_QUICKSTART.md) | Centros educativos / ONG |
+| [`presets/education/`](../presets/education/) | Packs tutor / alfabetización |
+| [ARS](AGENT_RELIABILITY_SCORE_METODOLOGIA_GRATIAMESH.md) | Confiabilidad pre-producción |
+| Telemetría | Opt-in; sin exfiltración obligatoria |
 
 ---
 
@@ -182,5 +201,22 @@ Políticas de guardrail deben ser **exportables/importables** (JSON/YAML) para q
 1. [x] `LICENSE` + `SECURITY.md` en la raíz
 2. [x] README raíz = producto Go; Python en `legacy/python-v1/`
 3. [ ] CI público: `make test`, `make lint`, imagen Docker
-4. [ ] Etiquetas en backlog: `core` / `enterprise`
-5. [ ] Primera release semver desde `VERSION` con notas Core vs Enterprise
+4. [ ] Backlog: etiquetas `software` / `services` (sustituye `core` / `enterprise` *edition*)
+5. [ ] Release semver: notas de **producto** + catálogo de **packs de servicio** (no “edition Enterprise”)
+6. [x] Estrategia Open Max + Servicios documentada (esta revisión)
+
+---
+
+## 10. Catálogo orientativo de packs de servicio
+
+> No son SKUs de licencia de software. Son ejemplos de SOW para venta consultiva.
+
+| Pack | Público | Incluye (ejemplos) |
+|------|---------|-------------------|
+| **Install & Harden** | PYME / educación | Prod Compose/k8s, TLS, secrets, backup smoke |
+| **UC-01 Internal Help** | Platform IA | Knowledge pack, agente, citas, FinOps G1, ARS checklist |
+| **UC-02 Tutor** | Educación / ONG | Presets, cuotas, formación docentes |
+| **IdP & Access** | Empresa | OIDC/Keycloak, roles, API keys governance |
+| **ENS / Compliance** | Regulado | Mapeo controles, evidencias, informe |
+| **Support L2/L3** | Prod | SLA, canal, escalado |
+| **Managed GratiaMesh** | Sin ops propias | Hosting + upgrades + observabilidad |
