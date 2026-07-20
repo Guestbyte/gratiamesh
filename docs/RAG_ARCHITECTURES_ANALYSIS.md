@@ -570,6 +570,7 @@ Esta progresión respeta PostgreSQL único, Bifrost como gateway, la cola `backg
 | Documento | Relevancia |
 |-----------|------------|
 | [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md) | GraphRAG en PG, tools, cola async |
+| [`MARKDOWN_MEMORY_EVALUATION.md`](MARKDOWN_MEMORY_EVALUATION.md) | Memoria agente vía Markdown/links (sin RAG): No-Go como sustituto; spike opcional sobre graph |
 | [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md) | Fuentes, ingest, sync |
 | [`TODO.md`](../TODO.md) L61–72 | Backlog RAG explícito del equipo |
 | [`ARCHITECTURE.md`](../ARCHITECTURE.md) §T11 | Hybrid RRF (doc parcialmente stale) |

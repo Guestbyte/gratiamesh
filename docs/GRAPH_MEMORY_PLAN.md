@@ -4,7 +4,7 @@
 > **Fases 1–3:** ✅ implementadas.  
 > **Fase 4:** ✅ **pipeline completo** — extracción async, embeddings, chunk_links, UI/API, búsqueda híbrida. Pendiente opcional: suite calidad ≥80% top-3, E2E PDF→nodos con LLM real.
 
-Relacionado: [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md), [`ARCHITECTURE.md`](../ARCHITECTURE.md)
+Relacionado: [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md), [`MARKDOWN_MEMORY_EVALUATION.md`](MARKDOWN_MEMORY_EVALUATION.md) (wiki Markdown sin RAG — extensión opcional “topic pages”), [`ARCHITECTURE.md`](../ARCHITECTURE.md)
 
 ## Resumen
 

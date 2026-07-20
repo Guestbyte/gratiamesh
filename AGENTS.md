@@ -94,8 +94,10 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Despliegue producción | `docs/DEPLOY.md` |
 | Operación / DLQ / runbooks | `docs/OPERATIONS.md` |
 | OSS vs servicios | `docs/OPEN_SOURCE_STRATEGY.md` |
+| Lenguaje del core (Go; Rust out of scope) | `docs/RUST_EVALUATION.md` |
 | Plan de proveedores LLM | `docs/LLM_PROVIDERS_PLAN.md` |
 | Plan de fuentes knowledge | `docs/KNOWLEDGE_SOURCES_PLAN.md` |
+| Memoria / colección Wiki (eval) | `docs/MARKDOWN_MEMORY_EVALUATION.md` |
 | Workflows + sandboxes + imágenes Docker | `docs/WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md` |
 | Plan de UI | `gratia-frontend/docs/UI_PLAN.md` |
 | Migraciones SQL | `gratia-backend/migrations/*.sql` |

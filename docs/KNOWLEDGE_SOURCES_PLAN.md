@@ -1,6 +1,6 @@
 # Plan: Fuentes de Knowledge en GratiaMesh v2
 
-> Última actualización: 2026-06-05 (§3.1 microsoft365 SharePoint ✅)
+> Última actualización: 2026-07-20 (§2.4 markdown memory eval; §3.1 microsoft365 SharePoint ✅)
 > Relacionado: [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) (L3 Datos, L4 Conocimiento), [`LLM_PROVIDERS_PLAN.md`](LLM_PROVIDERS_PLAN.md) (patrón de plan por dominio)
 
 Este documento define el **catálogo de fuentes de datos** para ingestión RAG, la **arquitectura de conectores**, el **roadmap por fases** y las **decisiones de producto** acordadas para GratiaMesh v2.
@@ -89,6 +89,13 @@ Memoria compartida entre agentes como **property graph en PostgreSQL** (`source_
 | Multi-agente | Misma colección en `agents.knowledge_ids` que documentos |
 
 Plan detallado: [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md).
+
+### 2.4 Knowledge tipo Wiki (`source_type=wiki`)
+
+Colección **Wiki**: job LLM (**M2**) compila fuentes → `index.md` + `topics/*.md` en SeaweedFS. Agente **read-only**. Sin graph.
+
+- Acordado 2026-07-20: nombre **Wiki** · M2 · RO · KPIs + browser RO · prompt compile + Tika · [`MARKDOWN_MEMORY_EVALUATION.md`](MARKDOWN_MEMORY_EVALUATION.md) §1.2–1.5.
+- Estado: **no implementado**; listo para plan cuando se priorice.
 
 ---
 
