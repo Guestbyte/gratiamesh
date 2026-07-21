@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"gratia/internal/db"
+	"gratia/internal/ssrf"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -30,7 +31,7 @@ func ValidateRSSCreateInput(feedURL string) error {
 	if !strings.HasPrefix(u, "http://") && !strings.HasPrefix(u, "https://") {
 		return fmt.Errorf("feed_url must be an HTTP(S) URL")
 	}
-	return nil
+	return ssrf.AssertSafeHTTPURL(u)
 }
 
 // RSSSyncResult is the outcome of syncing a single RSS feed.
@@ -108,6 +109,10 @@ func rssFeedURLFromMetadata(md json.RawMessage) string {
 func syncRSSFeedImpl(ctx context.Context, queries *db.Queries, k db.GratiaKnowledge, feedURL string) (*RSSSyncResult, error) {
 	res := &RSSSyncResult{}
 
+	if err := ssrf.AssertSafeHTTPURL(feedURL); err != nil {
+		return nil, fmt.Errorf("unsafe feed_url: %w", err)
+	}
+
 	// Fetch feed via HTTP.
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, feedURL, nil)
 	if err != nil {
@@ -115,7 +120,7 @@ func syncRSSFeedImpl(ctx context.Context, queries *db.Queries, k db.GratiaKnowle
 	}
 	req.Header.Set("User-Agent", defaultRSSUserAgent)
 	req.Header.Set("Accept", "application/rss+xml,application/atom+xml,text/xml,*/*")
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := ssrf.SafeHTTPClient(30 * time.Second)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("fetch feed: %w", err)
@@ -370,6 +375,9 @@ func ProbeRSSFeed(ctx context.Context, feedURL string) (*RSSProbeResult, error) 
 	if !strings.HasPrefix(u, "http://") && !strings.HasPrefix(u, "https://") {
 		return &RSSProbeResult{OK: false, Message: "feed_url must be an HTTP(S) URL"}, nil
 	}
+	if err := ssrf.AssertSafeHTTPURL(u); err != nil {
+		return &RSSProbeResult{OK: false, Message: err.Error()}, nil
+	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
@@ -377,7 +385,7 @@ func ProbeRSSFeed(ctx context.Context, feedURL string) (*RSSProbeResult, error) 
 	}
 	req.Header.Set("User-Agent", defaultRSSUserAgent)
 	req.Header.Set("Accept", "application/rss+xml,application/atom+xml,text/xml,*/*")
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := ssrf.SafeHTTPClient(30 * time.Second)
 	resp, err := client.Do(req)
 	if err != nil {
 		return &RSSProbeResult{OK: false, Message: err.Error()}, nil

@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"gratia/internal/ssrf"
 )
 
 type gitConfig struct {
@@ -30,7 +32,10 @@ func probeGit(configJSON []byte) ProbeResult {
 	if !strings.HasSuffix(strings.ToLower(httpURL), ".git") {
 		httpURL += ".git"
 	}
-	client := &http.Client{Timeout: 20 * time.Second}
+	if err := ssrf.AssertSafeHTTPURL(httpURL); err != nil {
+		return ProbeResult{OK: false, Message: "unsafe repo_url: " + err.Error()}
+	}
+	client := ssrf.SafeHTTPClient(20 * time.Second)
 	req, err := http.NewRequest(http.MethodGet, httpURL, nil)
 	if err != nil {
 		return ProbeResult{OK: false, Message: err.Error()}

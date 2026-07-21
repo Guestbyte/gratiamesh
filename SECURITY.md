@@ -43,7 +43,9 @@ GratiaMesh is treated as a **single-tenant** control plane: one deployment, shar
 
 **Catalog mutations (H5):** creating/updating/deleting agents, knowledge, LLMs, tools, MCP servers, datasources, retrievers, data-agents, and app settings requires **admin**. `POST /api/v1/auth/register` is admin-only (no public self-signup; no extra env flag). Authenticated non-admins may still chat, run agents, and read catalogs.
 
-**Still operator-critical / deferred:** rotate seed `root`/`root` (H4, deferred); Helm secret hygiene and no public Bifrost/S3/Tika Ingress (H7, deferred); treat user-supplied fetch URLs as SSRF risk until H6 is closed.
+**SSRF (H6):** user-influenced outbound fetches go through `internal/ssrf` (block private/loopback/link-local/CGNAT/metadata; HTTP client pins resolved IPs and re-checks redirects). Applies to webcrawl, RSS, Git, custom S3 endpoints, Postgres probe hosts, and generated-image URLs.
+
+**Still deferred:** rotate seed `root`/`root` (H4); Helm secret hygiene and no public Bifrost/S3/Tika Ingress (H7).
 
 ## Secure deployment reminders
 
