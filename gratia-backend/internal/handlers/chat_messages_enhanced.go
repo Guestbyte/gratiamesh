@@ -135,10 +135,8 @@ func ListChatMessagesEnhanced(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	queries := db.New(db.Pool)
-
-	session, err := queries.GetChatSessionByID(ctx, sessionID)
-	if err != nil {
-		httpx.WriteError(w, http.StatusNotFound, "session not found")
+	session, ok := requireSessionOwner(w, r, queries, sessionID)
+	if !ok {
 		return
 	}
 

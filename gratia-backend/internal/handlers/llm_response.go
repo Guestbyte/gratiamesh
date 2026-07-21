@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"gratia/internal/db"
 
@@ -18,6 +19,7 @@ type llmResponse struct {
 	ModelName       string             `json:"modelName"`
 	BaseURL         pgtype.Text        `json:"baseURL"`
 	APIKey          pgtype.Text        `json:"apiKey"`
+	HasAPIKey       bool               `json:"has_api_key"`
 	Enabled         bool               `json:"enabled"`
 	MaxInputTokens  pgtype.Int4        `json:"maxInputTokens"`
 	MaxOutputTokens pgtype.Int4        `json:"maxOutputTokens"`
@@ -30,6 +32,10 @@ type llmResponse struct {
 	CanDelete       bool               `json:"can_delete,omitempty"`
 }
 
+func llmHasStoredAPIKey(l db.GratiaLLM) bool {
+	return l.APIKey.Valid && strings.TrimSpace(l.APIKey.String) != ""
+}
+
 func newLLMResponse(l db.GratiaLLM) llmResponse {
 	r := llmResponse{
 		ID:              l.ID,
@@ -37,7 +43,7 @@ func newLLMResponse(l db.GratiaLLM) llmResponse {
 		Provider:        l.Provider,
 		ModelName:       l.ModelName,
 		BaseURL:         l.BaseURL,
-		APIKey:          l.APIKey,
+		HasAPIKey:       llmHasStoredAPIKey(l),
 		Enabled:         l.Enabled,
 		MaxInputTokens:  l.MaxInputTokens,
 		MaxOutputTokens: l.MaxOutputTokens,

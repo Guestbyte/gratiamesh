@@ -109,6 +109,10 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 
 	sessionID, err := resolveAgentSession(ctx, queries, req.SessionID, agentID)
 	if err != nil {
+		if errors.Is(err, errSessionForbidden) {
+			httpx.WriteError(w, http.StatusForbidden, "forbidden")
+			return
+		}
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -355,7 +359,7 @@ func resolveAgentSession(ctx context.Context, queries *db.Queries, raw string, a
 		sessionID = uuid.New()
 	}
 
-	if _, err := queries.GetChatSessionByID(ctx, sessionID); err != nil {
+	if sess, err := queries.GetChatSessionByID(ctx, sessionID); err != nil {
 		userIDStr, _ := auth.CurrentUserID(ctx)
 		var userID uuid.UUID
 		if userIDStr != "" {
@@ -373,11 +377,24 @@ func resolveAgentSession(ctx context.Context, queries *db.Queries, raw string, a
 		if raw == "" {
 			sessionID = sess.ID
 		}
+	} else {
+		userIDStr, err := auth.CurrentUserID(ctx)
+		if err != nil {
+			return uuid.Nil, errSessionForbidden
+		}
+		userID, err := uuid.Parse(userIDStr)
+		if err != nil {
+			return uuid.Nil, errInvalidSessionID
+		}
+		if sess.UserID != userID {
+			return uuid.Nil, errSessionForbidden
+		}
 	}
 	return sessionID, nil
 }
 
 var errInvalidSessionID = errors.New("invalid session_id")
+var errSessionForbidden = errors.New("session forbidden")
 
 func writeRunnerError(w http.ResponseWriter, err error) {
 	switch {

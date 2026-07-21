@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"gratia/internal/auth"
 	"gratia/internal/chatmedia"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
@@ -62,27 +61,12 @@ func RunChatSession(w http.ResponseWriter, r *http.Request) {
 		observability.ForceFlush(flushCtx)
 	}()
 
-	userIDStr, err := auth.CurrentUserID(ctx)
-	if err != nil {
-		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized")
-		return
-	}
-	userID, err := uuid.Parse(userIDStr)
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid user")
-		return
-	}
-
 	queries := db.New(db.Pool)
-	session, err := queries.GetChatSessionByID(ctx, sessionID)
-	if err != nil {
-		httpx.WriteError(w, http.StatusNotFound, "session not found")
+	session, ok := requireSessionOwner(w, r, queries, sessionID)
+	if !ok {
 		return
 	}
-	if session.UserID != userID {
-		httpx.WriteError(w, http.StatusForbidden, "forbidden")
-		return
-	}
+	userID := session.UserID
 	if !session.LLMID.Valid {
 		httpx.WriteError(w, http.StatusBadRequest, "session is not an LLM chat; use agent run")
 		return

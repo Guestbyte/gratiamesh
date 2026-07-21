@@ -63,6 +63,9 @@ func DeleteChatSession(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	queries := db.New(db.Pool)
+	if _, ok := requireSessionOwner(w, r, queries, sessionID); !ok {
+		return
+	}
 
 	if err := queries.DeleteChatSession(ctx, sessionID); err != nil {
 		httpx.WriteInternalError(w, "handlers/chat_sessions", err)
@@ -94,6 +97,9 @@ func PatchChatSession(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	queries := db.New(db.Pool)
+	if _, ok := requireSessionOwner(w, r, queries, sessionID); !ok {
+		return
+	}
 
 	if err := queries.UpdateChatSessionTitle(ctx, db.UpdateChatSessionTitleParams{
 		ID:    sessionID,
