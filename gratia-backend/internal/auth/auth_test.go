@@ -34,7 +34,10 @@ func TestHashAndVerifyPassword(t *testing.T) {
 }
 
 func TestTokenMiddleware(t *testing.T) {
-	svc := NewTokenService("test-secret")
+	svc, err := NewTokenService("0123456789abcdef0123456789abcdef")
+	if err != nil {
+		t.Fatalf("new token service: %v", err)
+	}
 	access, err := svc.GenerateToken(uuid.New(), "user@example.com", "user", time.Hour)
 	if err != nil {
 		t.Fatalf("generate token: %v", err)
@@ -67,5 +70,37 @@ func TestTokenMiddleware(t *testing.T) {
 func TestCurrentUserIDMissing(t *testing.T) {
 	if _, err := CurrentUserID(context.Background()); err == nil {
 		t.Fatal("expected error when context has no user id")
+	}
+}
+
+func TestNewTokenServiceRejectsWeakSecrets(t *testing.T) {
+	tests := []string{
+		"",
+		"short-secret",
+		"gratia-dev-secret",
+	}
+	for _, secret := range tests {
+		if _, err := NewTokenService(secret); err == nil {
+			t.Fatalf("expected secret %q to be rejected", secret)
+		}
+	}
+}
+
+func TestGenerateTokenHonorsTTL(t *testing.T) {
+	svc, err := NewTokenService("0123456789abcdef0123456789abcdef")
+	if err != nil {
+		t.Fatalf("new token service: %v", err)
+	}
+	token, err := svc.GenerateToken(uuid.New(), "user@example.com", "user", 15*time.Minute)
+	if err != nil {
+		t.Fatalf("generate token: %v", err)
+	}
+	claims, err := svc.parseToken(token)
+	if err != nil {
+		t.Fatalf("parse token: %v", err)
+	}
+	got := claims.ExpiresAt.Time.Sub(claims.IssuedAt.Time)
+	if got < 14*time.Minute || got > 16*time.Minute {
+		t.Fatalf("expected ttl around 15m, got %v", got)
 	}
 }

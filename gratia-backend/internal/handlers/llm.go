@@ -52,6 +52,7 @@ func GetLLM(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
+	llm.APIKey = pgtype.Text{}
 	writeLLMJSON(w, http.StatusOK, llm)
 }
 
