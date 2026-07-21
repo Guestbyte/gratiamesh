@@ -5,6 +5,8 @@ import (
 	"net"
 	"net/url"
 	"strings"
+
+	"gratia/internal/ssrf"
 )
 
 func CanonicalWebURL(raw string) (string, error) {
@@ -78,49 +80,9 @@ func domainMatches(host, allowed string, followSubdomains bool) bool {
 	return false
 }
 
-// assertSafeFetchTarget blocks SSRF to private/link-local/metadata addresses.
+// assertSafeFetchTarget delegates to the shared SSRF policy.
 func assertSafeFetchTarget(raw string) error {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return err
-	}
-	if u.Scheme != "http" && u.Scheme != "https" {
-		return fmt.Errorf("unsupported scheme %q", u.Scheme)
-	}
-	host := u.Hostname()
-	if host == "" {
-		return fmt.Errorf("missing host")
-	}
-	lower := strings.ToLower(host)
-	if lower == "localhost" || strings.HasSuffix(lower, ".localhost") || lower == "0.0.0.0" {
-		return fmt.Errorf("blocked host %q", host)
-	}
-	ips, err := net.LookupIP(host)
-	if err != nil {
-		return fmt.Errorf("DNS lookup failed: %w", err)
-	}
-	for _, ip := range ips {
-		if isBlockedIP(ip) {
-			return fmt.Errorf("blocked IP %s for host %q", ip.String(), host)
-		}
-	}
-	return nil
-}
-
-func isBlockedIP(ip net.IP) bool {
-	if ip == nil {
-		return true
-	}
-	if ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsPrivate() {
-		return true
-	}
-	if ip4 := ip.To4(); ip4 != nil {
-		// AWS/GCP metadata
-		if ip4[0] == 169 && ip4[1] == 254 {
-			return true
-		}
-	}
-	return false
+	return ssrf.AssertSafeHTTPURL(raw)
 }
 
 func SourceURIForWeb(canonicalURL string) string {

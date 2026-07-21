@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"gratia/internal/db"
+	"gratia/internal/ssrf"
 	"gratia/internal/storage"
 
 	"github.com/google/uuid"
@@ -96,13 +97,16 @@ func loadImageBytes(ctx context.Context, rawURL string) ([]byte, string, string,
 	if err != nil || u.Scheme != "http" && u.Scheme != "https" {
 		return nil, "", "", fmt.Errorf("unsupported image url")
 	}
+	if err := ssrf.AssertSafeHTTPURL(rawURL); err != nil {
+		return nil, "", "", err
+	}
 	ctx, cancel := context.WithTimeout(ctx, generatedImageFetchTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, "", "", err
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := ssrf.SafeHTTPClient(generatedImageFetchTimeout).Do(req)
 	if err != nil {
 		return nil, "", "", err
 	}

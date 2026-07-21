@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 
+	"gratia/internal/ssrf"
+
 	"github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/plumbing"
 	githttp "github.com/go-git/go-git/v5/plumbing/transport/http"
@@ -23,6 +25,10 @@ type GitFileEntry struct {
 
 // CloneGitRepo shallow-clones the repo into destDir and returns HEAD commit SHA.
 func CloneGitRepo(ctx context.Context, cfg GitRepoConfig, branch, destDir string) (string, error) {
+	cloneURL := cfg.HTTPSCloneURL()
+	if err := ssrf.AssertSafeHTTPURL(cloneURL); err != nil {
+		return "", fmt.Errorf("unsafe repo_url: %w", err)
+	}
 	if err := os.RemoveAll(destDir); err != nil {
 		return "", err
 	}
@@ -34,7 +40,7 @@ func CloneGitRepo(ctx context.Context, cfg GitRepoConfig, branch, destDir string
 		Password: cfg.UserPAT,
 	}
 	opts := &git.CloneOptions{
-		URL:           cfg.HTTPSCloneURL(),
+		URL:           cloneURL,
 		Auth:          auth,
 		Depth:         1,
 		SingleBranch:  true,

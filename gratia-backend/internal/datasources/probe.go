@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"time"
 
+	"gratia/internal/ssrf"
+
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
@@ -71,6 +73,9 @@ func probePostgres(ctx context.Context, configJSON []byte, driver string) ProbeR
 	port := cfg.port()
 	if port == 0 {
 		port = 5432
+	}
+	if err := ssrf.AssertSafeHost(cfg.Host); err != nil {
+		return ProbeResult{OK: false, Message: "unsafe host: " + err.Error()}
 	}
 	ssl := cfg.SSLMode
 	if ssl == "" {

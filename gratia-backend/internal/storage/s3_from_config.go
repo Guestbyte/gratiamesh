@@ -2,7 +2,10 @@ package storage
 
 import (
 	"context"
+	"fmt"
 	"strings"
+
+	"gratia/internal/ssrf"
 
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
@@ -32,6 +35,9 @@ func StoreFromInlineConfig(cfg InlineS3Config) (Store, error) {
 	}
 	endpoint := strings.TrimRight(strings.TrimSpace(cfg.EndpointURL), "/")
 	if endpoint != "" {
+		if err := ssrf.AssertSafeHTTPURL(endpoint); err != nil {
+			return nil, fmt.Errorf("unsafe endpoint_url: %w", err)
+		}
 		return NewS3Store(Config{
 			Enabled:        true,
 			Endpoint:       endpoint,

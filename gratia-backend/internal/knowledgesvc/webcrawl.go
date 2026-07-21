@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	"gratia/internal/ssrf"
+
 	"github.com/PuerkitoBio/goquery"
 	"github.com/temoto/robotstxt"
 )
@@ -88,18 +90,7 @@ func fetchRaw(ctx context.Context, cfg WebCrawlConfig, rawURL string) ([]byte, s
 	}
 	req.Header.Set("User-Agent", cfg.UserAgent)
 	req.Header.Set("Accept", "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.8")
-	client := &http.Client{
-		Timeout: 30 * time.Second,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= 5 {
-				return fmt.Errorf("too many redirects")
-			}
-			if err := assertSafeFetchTarget(req.URL.String()); err != nil {
-				return err
-			}
-			return nil
-		},
-	}
+	client := ssrf.SafeHTTPClient(30 * time.Second)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, "", err
