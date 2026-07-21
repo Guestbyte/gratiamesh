@@ -10,20 +10,22 @@ import (
 	gratiamiddleware "gratia/internal/middleware"
 )
 
-// registerAuthRoutes wires register, login, logout, and the /me endpoint.
-// These are the only endpoints that need the bare queries + tokenSvc handles
-// (the rest go through deps.withAuth).
+// registerAuthRoutes wires register (admin-only), login, logout, and /me.
+// Login/logout are public. Register requires an authenticated admin (no open self-signup).
 func (s *Server) registerAuthRoutes(deps routeDeps) {
-	s.registerRoute(http.MethodPost, "/api/v1/auth/register", gratiamiddleware.RegisterAuditLogger(handlers.RegisterHandler(deps.queries, deps.tokenSvc)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/auth/register", deps.withAdmin(gratiamiddleware.RegisterAuditLogger(handlers.RegisterHandler(deps.queries, deps.tokenSvc))), &docs.Route{
 		Summary:     "Registrar usuario",
-		Description: "Crea un nuevo usuario dentro de GratiaMesh.",
+		Description: "Crea un usuario (solo admin autenticado; no hay self-signup público).",
 		OperationID: "registerUser",
 		Tags:        []string{"Auth"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		RequestBody: &docs.RequestBody{Description: "Credenciales y datos opcionales", Required: true, Value: &handlers.AuthRequest{}},
 		Responses: map[int]docs.Response{
-			http.StatusOK:         {Description: "Usuario registrado", Value: &handlers.AuthResponse{}},
-			http.StatusBadRequest: docs.BadRequest(),
-			http.StatusConflict:   {Description: "Usuario existente", Value: docs.ErrorSchema()},
+			http.StatusOK:           {Description: "Usuario registrado", Value: &handlers.AuthResponse{}},
+			http.StatusBadRequest:   docs.BadRequest(),
+			http.StatusConflict:     {Description: "Usuario existente", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
 		},
 	})
 

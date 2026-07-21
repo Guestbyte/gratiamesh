@@ -56,7 +56,7 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/agents", deps.withAuth(http.HandlerFunc(handlers.CreateAgent)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/agents", deps.withAdmin(http.HandlerFunc(handlers.CreateAgent)), &docs.Route{
 		Summary:     "Crear agente",
 		Description: "Crea un nuevo agente conversacional.",
 		OperationID: "createAgent",
@@ -84,7 +84,7 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPut, "/api/v1/agents/{id}", deps.withAuth(http.HandlerFunc(handlers.UpdateAgent)), &docs.Route{
+	s.registerRoute(http.MethodPut, "/api/v1/agents/{id}", deps.withAdmin(http.HandlerFunc(handlers.UpdateAgent)), &docs.Route{
 		Summary:     "Actualizar agente",
 		Description: "Modifica la configuraci?n de un agente existente.",
 		OperationID: "updateAgent",
@@ -100,10 +100,10 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 	})
 
 	s.registerRoute(http.MethodGet, "/api/v1/agents/{id}/avatar", http.HandlerFunc(handlers.GetAgentAvatar), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/agents/{id}/avatar", deps.withAuth(http.HandlerFunc(handlers.PostAgentAvatar)), nil)
-	s.registerRoute(http.MethodDelete, "/api/v1/agents/{id}/avatar", deps.withAuth(http.HandlerFunc(handlers.DeleteAgentAvatar)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/agents/{id}/avatar", deps.withAdmin(http.HandlerFunc(handlers.PostAgentAvatar)), nil)
+	s.registerRoute(http.MethodDelete, "/api/v1/agents/{id}/avatar", deps.withAdmin(http.HandlerFunc(handlers.DeleteAgentAvatar)), nil)
 
-	s.registerRoute(http.MethodDelete, "/api/v1/agents/{id}", deps.withAuth(http.HandlerFunc(handlers.DeleteAgent)), &docs.Route{
+	s.registerRoute(http.MethodDelete, "/api/v1/agents/{id}", deps.withAdmin(http.HandlerFunc(handlers.DeleteAgent)), &docs.Route{
 		Summary:     "Eliminar agente",
 		Description: "Elimina un agente.",
 		OperationID: "deleteAgent",
@@ -116,7 +116,7 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPut, "/api/v1/agents/{id}/tools", deps.withAuth(http.HandlerFunc(handlers.SetAgentTools)), &docs.Route{
+	s.registerRoute(http.MethodPut, "/api/v1/agents/{id}/tools", deps.withAdmin(http.HandlerFunc(handlers.SetAgentTools)), &docs.Route{
 		Summary:     "Asignar tools a agente",
 		Description: "Establece la lista de herramientas que un agente puede utilizar.",
 		OperationID: "setAgentTools",

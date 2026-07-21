@@ -37,7 +37,7 @@ func (s *Server) registerDataAgentRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/data-agents", deps.withAuth(http.HandlerFunc(handlers.CreateDataAgent)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/data-agents", deps.withAdmin(http.HandlerFunc(handlers.CreateDataAgent)), &docs.Route{
 		Summary:     "Crear data agent",
 		Description: "Crea un nuevo data agent. El indicator se deriva del name si se omite.",
 		OperationID: "createDataAgent",
@@ -65,7 +65,7 @@ func (s *Server) registerDataAgentRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPut, "/api/v1/data-agents/{id}", deps.withAuth(http.HandlerFunc(handlers.UpdateDataAgent)), &docs.Route{
+	s.registerRoute(http.MethodPut, "/api/v1/data-agents/{id}", deps.withAdmin(http.HandlerFunc(handlers.UpdateDataAgent)), &docs.Route{
 		Summary:     "Actualizar data agent",
 		Description: "Modifica un data agent existente.",
 		OperationID: "updateDataAgent",
@@ -80,7 +80,7 @@ func (s *Server) registerDataAgentRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodDelete, "/api/v1/data-agents/{id}", deps.withAuth(http.HandlerFunc(handlers.DeleteDataAgent)), &docs.Route{
+	s.registerRoute(http.MethodDelete, "/api/v1/data-agents/{id}", deps.withAdmin(http.HandlerFunc(handlers.DeleteDataAgent)), &docs.Route{
 		Summary:     "Eliminar data agent",
 		Description: "Elimina un data agent y todas sus invocaciones.",
 		OperationID: "deleteDataAgent",

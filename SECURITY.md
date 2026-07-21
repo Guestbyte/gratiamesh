@@ -41,7 +41,9 @@ GratiaMesh is treated as a **single-tenant** control plane: one deployment, shar
 
 **Hardened (2026-07-21):** Bifrost provider/key routes and user CRUD are admin-only; chat sessions are owner-scoped; LLM API keys are redacted (`has_api_key` only); weak/empty `JWT_SECRET` refuses boot; access JWT TTL is 15 minutes; rate limit no longer bypasses on invalid Bearer.
 
-**Still operator-critical:** rotate seed `root`/`root` (H4), disable open registration in prod (H5), do not publish Bifrost/S3/Tika/Postgres, and treat user-supplied fetch URLs as SSRF risk until H6 is closed.
+**Catalog mutations (H5):** creating/updating/deleting agents, knowledge, LLMs, tools, MCP servers, datasources, retrievers, data-agents, and app settings requires **admin**. `POST /api/v1/auth/register` is admin-only (no public self-signup; no extra env flag). Authenticated non-admins may still chat, run agents, and read catalogs.
+
+**Still operator-critical / deferred:** rotate seed `root`/`root` (H4, deferred); Helm secret hygiene and no public Bifrost/S3/Tika Ingress (H7, deferred); treat user-supplied fetch URLs as SSRF risk until H6 is closed.
 
 ## Secure deployment reminders
 

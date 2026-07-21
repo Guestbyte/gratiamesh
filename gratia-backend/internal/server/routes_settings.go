@@ -13,7 +13,7 @@ import (
 // including branding avatar management. The public /api/v1/branding and
 // /api/v1/branding/avatar live in routes_system.go.
 func (s *Server) registerSettingsRoutes(deps routeDeps) {
-	s.registerRoute(http.MethodGet, "/api/v1/app-settings", deps.withAuth(http.HandlerFunc(handlers.GetAppSettings)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/app-settings", deps.withAdmin(http.HandlerFunc(handlers.GetAppSettings)), &docs.Route{
 		Summary:     "Configuraci?n de aplicaci?n",
 		Description: "Ajustes globales (solo admin).",
 		OperationID: "getAppSettings",
@@ -26,7 +26,7 @@ func (s *Server) registerSettingsRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPatch, "/api/v1/app-settings", deps.withAuth(http.HandlerFunc(handlers.PatchAppSettings)), &docs.Route{
+	s.registerRoute(http.MethodPatch, "/api/v1/app-settings", deps.withAdmin(http.HandlerFunc(handlers.PatchAppSettings)), &docs.Route{
 		Summary:     "Actualizar configuraci?n",
 		Description: "Parcial: nombre, log level, concurrencia, chunks, rate limit (solo admin).",
 		OperationID: "patchAppSettings",
@@ -40,7 +40,7 @@ func (s *Server) registerSettingsRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/app-settings/branding/avatar", deps.withAuth(http.HandlerFunc(handlers.PostBrandingAvatar)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/app-settings/branding/avatar", deps.withAdmin(http.HandlerFunc(handlers.PostBrandingAvatar)), &docs.Route{
 		Summary:     "Subir avatar de sistema",
 		Description: "PNG/JPEG/GIF/WebP, m?x. 2 MB (solo admin).",
 		OperationID: "postBrandingAvatar",
@@ -53,7 +53,7 @@ func (s *Server) registerSettingsRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodDelete, "/api/v1/app-settings/branding/avatar", deps.withAuth(http.HandlerFunc(handlers.DeleteBrandingAvatar)), &docs.Route{
+	s.registerRoute(http.MethodDelete, "/api/v1/app-settings/branding/avatar", deps.withAdmin(http.HandlerFunc(handlers.DeleteBrandingAvatar)), &docs.Route{
 		Summary:     "Eliminar avatar de sistema",
 		OperationID: "deleteBrandingAvatar",
 		Tags:        []string{"Settings"},
