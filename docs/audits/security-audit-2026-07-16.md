@@ -16,27 +16,47 @@
 
 GratiaMesh tiene **controles sólidos en capas concretas** (Argon2id, JWT HS256 pinneado, cookies HttpOnly+SameSite=Strict, API keys `sl_*` hasheadas, sqlc parametrizado, SSRF en webcrawl, binario distroless nonroot). En cambio, la **autorización es inconsistente**: varias rutas sensibles quedan solo con “cualquier usuario autenticado” o **sin auth**, y hay un camino de escalada a admin trivial.
 
-**Veredicto:** no apto para exposición multi-usuario en Internet sin remediación P0/P1. Como consola single-tenant en red privada con admin único y secretos rotados, el riesgo baja, pero varios hallazgos P0 siguen siendo explotables sin login.
+**Veredicto (2026-07-16):** no apto para exposición multi-usuario en Internet sin remediación P0/P1. Como consola single-tenant en red privada con admin único y secretos rotados, el riesgo baja, pero varios hallazgos P0 siguen siendo explotables sin login.
 
-| Severidad | Cantidad |
-|-----------|----------|
-| Critical | 4 |
-| High | 9 |
-| Medium | 12 |
-| Low / Info | 8 |
+**Actualización remediación (2026-07-21):** cerrados **C1–C4**, **H1–H3**, **M1** y TTL corto JWT (**M3 parcial**). Pendientes relevantes: **H4–H9**, resto de M*. Detalle en §Remediación.
+
+| Severidad | Cantidad (audit) | Cerrados (2026-07-21) |
+|-----------|------------------|------------------------|
+| Critical | 4 | 4 (C1–C4) |
+| High | 9 | 3 (H1–H3) |
+| Medium | 12 | 1 + parcial (M1; M3 TTL) |
+| Low / Info | 8 | — |
+
+---
+
+## Remediación (progreso)
+
+| Ref | Estado | Notas / commits |
+|-----|--------|-----------------|
+| C1 | ✅ | `/v1/providers*`, `/v1/models*` → `withAdmin` (`57049a49`) |
+| C2 | ✅ | List/Get/Update/Delete users + usage → `requireAdmin` (`57049a49`) |
+| C3 | ✅ | Login strip `passwordHash` (`57049a49`) |
+| C4 | ✅ | `NewTokenService` fail-closed (secret vacío / `gratia-dev-secret` / shorter than 32 chars); boot fatal (`57049a49`). Placeholders Helm → H7 |
+| H1 | ✅ | `requireSessionOwner` en chat session/messages/attachments/run + agent session (`788f875c`) |
+| H2 | ✅ | `/api/v1/admin/background-jobs*` → `withAdmin` (`788f875c`) |
+| H3 | ✅ | `llmResponse` nunca expone `apiKey`; campo `has_api_key` (`788f875c`) |
+| H4–H9 | ⬜ | Pendientes (seed root, register, SSRF, Helm, metrics, cookie Secure) |
+| M1 | ✅ | Rate limit valida JWT/API key; sin bypass por Bearer inválido (`57049a49`) |
+| M3 | 🟨 | Access token TTL = 15m; aún sin refresh real ni denylist `jti` en logout |
+
+Backlog operativo: [`TODO.md`](../../TODO.md) §P0 Seguridad.
 
 ---
 
 ## Cadena de ataque destacada (P0)
 
 ```text
-# Sin autenticación
-GET/POST/PUT/DELETE /v1/providers/.../keys  →  robo/gestión de API keys Bifrost
+# HISTÓRICO (cerrado 2026-07-21): sin autenticación en /v1/providers* → C1
+# HISTÓRICO (cerrado): PUT /api/v1/users/{id} role=admin → C2
 
-# Con registro abierto
-POST /api/v1/auth/register
-PUT  /api/v1/users/{id}  {"role":"admin","enabled":true,"name":"..."}
-→ requireAdmin + CRUD global de agentes/knowledge/LLMs/admin jobs
+# AÚN RELEVANTE con registro abierto (H5) + seed débil (H4):
+POST /api/v1/auth/register          → cuenta en sistema single-tenant
+# + abuso de URLs usuario (H6 SSRF) / defaults Helm (H7)
 ```
 
 ---
