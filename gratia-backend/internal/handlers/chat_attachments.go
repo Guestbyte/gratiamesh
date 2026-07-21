@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"path/filepath"
 
-	"gratia/internal/auth"
 	"gratia/internal/chatmedia"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
@@ -40,16 +39,6 @@ func UploadChatAttachment(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid session id")
 		return
 	}
-	userID, err := auth.CurrentUserID(r.Context())
-	if err != nil {
-		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized")
-		return
-	}
-	uid, err := uuid.Parse(userID)
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid user")
-		return
-	}
 
 	if err := r.ParseMultipartForm(maxChatAttachmentBytes + 1024); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid multipart")
@@ -78,13 +67,8 @@ func UploadChatAttachment(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	queries := db.New(db.Pool)
-	session, err := queries.GetChatSessionByID(ctx, sessionID)
-	if err != nil {
-		httpx.WriteError(w, http.StatusNotFound, "session not found")
-		return
-	}
-	if session.UserID != uid {
-		httpx.WriteError(w, http.StatusForbidden, "forbidden")
+	session, ok := requireSessionOwner(w, r, queries, sessionID)
+	if !ok {
 		return
 	}
 
@@ -103,7 +87,7 @@ func UploadChatAttachment(w http.ResponseWriter, r *http.Request) {
 	row, err := queries.CreateChatAttachment(ctx, db.CreateChatAttachmentParams{
 		ID:          attID,
 		SessionID:   sessionID,
-		UserID:      uid,
+		UserID:      session.UserID,
 		FileName:    header.Filename,
 		ContentType: contentType,
 		FileSize:    int64(len(raw)),
@@ -135,16 +119,6 @@ func GetChatAttachment(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
-	userID, err := auth.CurrentUserID(r.Context())
-	if err != nil {
-		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized")
-		return
-	}
-	uid, err := uuid.Parse(userID)
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid user")
-		return
-	}
 
 	ctx := r.Context()
 	queries := db.New(db.Pool)
@@ -153,9 +127,7 @@ func GetChatAttachment(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	session, err := queries.GetChatSessionByID(ctx, att.SessionID)
-	if err != nil || session.UserID != uid {
-		httpx.WriteError(w, http.StatusForbidden, "forbidden")
+	if _, ok := requireSessionOwner(w, r, queries, att.SessionID); !ok {
 		return
 	}
 

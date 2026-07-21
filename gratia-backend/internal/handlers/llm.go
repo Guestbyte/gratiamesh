@@ -13,7 +13,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // LLM CRUD handlers. Payload conversion lives in llm_params.go; response
@@ -31,7 +30,6 @@ func ListLLMs(w http.ResponseWriter, r *http.Request) {
 	if typeFilter := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("type"))); typeFilter != "" {
 		llms = filterLLMsByType(llms, typeFilter)
 	}
-	redactLLMAPIKeys(llms)
 	agentCounts, knowledgeCounts, err := loadLLMReferenceCounts(ctx)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/llm", err)
@@ -52,7 +50,6 @@ func GetLLM(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
-	llm.APIKey = pgtype.Text{}
 	writeLLMJSON(w, http.StatusOK, llm)
 }
 
@@ -238,14 +235,6 @@ func parseLLMID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 		return uuid.Nil, false
 	}
 	return id, true
-}
-
-// redactLLMAPIKeys clears the api_key field before list responses. The
-// pgtype.Text zero value renders as JSON null.
-func redactLLMAPIKeys(llms []db.GratiaLLM) {
-	for i := range llms {
-		llms[i].APIKey = pgtype.Text{}
-	}
 }
 
 // filterLLMsByType keeps only the rows whose Extra.sofia.type matches.

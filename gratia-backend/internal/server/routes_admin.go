@@ -13,7 +13,7 @@ import (
 func (s *Server) registerAdminRoutes(deps routeDeps) {
 	jobIDParam := docs.PathParam("id", "Identificador numérico del background job")
 
-	s.registerRoute(http.MethodGet, "/api/v1/admin/background-jobs/kinds", deps.withAuth(http.HandlerFunc(handlers.ListBackgroundJobKindsAdmin)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/admin/background-jobs/kinds", deps.withAdmin(http.HandlerFunc(handlers.ListBackgroundJobKindsAdmin)), &docs.Route{
 		Summary:     "Políticas por tipo de job",
 		Description: "Lista kinds conocidos con flag paused y conteos en cola.",
 		OperationID: "listBackgroundJobKinds",
@@ -27,7 +27,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 
 	kindParam := docs.PathParam("kind", "Nombre del job kind (ej. ReconcileBifrostJob)")
 
-	s.registerRoute(http.MethodPatch, "/api/v1/admin/background-jobs/kinds/{kind}", deps.withAuth(http.HandlerFunc(handlers.PatchBackgroundJobKindAdmin)), &docs.Route{
+	s.registerRoute(http.MethodPatch, "/api/v1/admin/background-jobs/kinds/{kind}", deps.withAdmin(http.HandlerFunc(handlers.PatchBackgroundJobKindAdmin)), &docs.Route{
 		Summary:     "Pausar o reanudar un tipo de job",
 		Description: "Cuando paused=true, el runner no reclama jobs de ese kind y los schedulers no encolan nuevos.",
 		OperationID: "patchBackgroundJobKind",
@@ -40,7 +40,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/admin/background-jobs/summary", deps.withAuth(http.HandlerFunc(handlers.BackgroundJobsSummary)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/admin/background-jobs/summary", deps.withAdmin(http.HandlerFunc(handlers.BackgroundJobsSummary)), &docs.Route{
 		Summary:     "Resumen cola background jobs",
 		Description: "Conteos por estado (pending, running, failed, completed).",
 		OperationID: "backgroundJobsSummary",
@@ -52,7 +52,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/admin/background-jobs", deps.withAuth(http.HandlerFunc(handlers.ListBackgroundJobsAdmin)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/admin/background-jobs", deps.withAdmin(http.HandlerFunc(handlers.ListBackgroundJobsAdmin)), &docs.Route{
 		Summary:     "Listar background jobs",
 		Description: "Lista jobs de gratia.background_jobs con filtros status, kind y búsqueda.",
 		OperationID: "listBackgroundJobs",
@@ -64,7 +64,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/retry", deps.withAuth(http.HandlerFunc(handlers.BulkRetryBackgroundJobsAdmin)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/retry", deps.withAdmin(http.HandlerFunc(handlers.BulkRetryBackgroundJobsAdmin)), &docs.Route{
 		Summary:     "Reencolar background jobs (bulk)",
 		Description: "Resetea a pending los jobs indicados (failed, completed o running).",
 		OperationID: "bulkRetryBackgroundJobs",
@@ -76,7 +76,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/cancel", deps.withAuth(http.HandlerFunc(handlers.BulkCancelBackgroundJobsAdmin)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/cancel", deps.withAdmin(http.HandlerFunc(handlers.BulkCancelBackgroundJobsAdmin)), &docs.Route{
 		Summary:     "Cancelar background jobs (bulk)",
 		Description: "Marca como failed los jobs pending/running indicados.",
 		OperationID: "bulkCancelBackgroundJobs",
@@ -88,7 +88,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/cancel-filter", deps.withAuth(http.HandlerFunc(handlers.CancelBackgroundJobsByFilterAdmin)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/cancel-filter", deps.withAdmin(http.HandlerFunc(handlers.CancelBackgroundJobsByFilterAdmin)), &docs.Route{
 		Summary:     "Cancelar jobs por filtro",
 		Description: "Cancela todos los pending/running que coincidan con status, kind y búsqueda (como el listado admin).",
 		OperationID: "cancelBackgroundJobsByFilter",
@@ -100,7 +100,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/delete", deps.withAuth(http.HandlerFunc(handlers.BulkDeleteBackgroundJobsAdmin)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/delete", deps.withAdmin(http.HandlerFunc(handlers.BulkDeleteBackgroundJobsAdmin)), &docs.Route{
 		Summary:     "Eliminar background jobs (bulk)",
 		Description: "Borra permanentemente jobs failed o completed indicados por id.",
 		OperationID: "bulkDeleteBackgroundJobs",
@@ -112,7 +112,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/delete-filter", deps.withAuth(http.HandlerFunc(handlers.DeleteBackgroundJobsByFilterAdmin)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/delete-filter", deps.withAdmin(http.HandlerFunc(handlers.DeleteBackgroundJobsByFilterAdmin)), &docs.Route{
 		Summary:     "Eliminar jobs por filtro",
 		Description: "Borra todos los failed/completed que coincidan con los filtros del listado.",
 		OperationID: "deleteBackgroundJobsByFilter",
@@ -124,7 +124,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/admin/background-jobs/{id}", deps.withAuth(http.HandlerFunc(handlers.GetBackgroundJobAdmin)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/admin/background-jobs/{id}", deps.withAdmin(http.HandlerFunc(handlers.GetBackgroundJobAdmin)), &docs.Route{
 		Summary:     "Detalle background job",
 		OperationID: "getBackgroundJob",
 		Tags:        []string{"Admin"},
@@ -137,7 +137,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/{id}/retry", deps.withAuth(http.HandlerFunc(handlers.RetryBackgroundJobAdmin)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/{id}/retry", deps.withAdmin(http.HandlerFunc(handlers.RetryBackgroundJobAdmin)), &docs.Route{
 		Summary:     "Reencolar background job",
 		Description: "Resetea el job a pending (failed, completed o running stale).",
 		OperationID: "retryBackgroundJob",
@@ -150,7 +150,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/{id}/cancel", deps.withAuth(http.HandlerFunc(handlers.CancelBackgroundJobAdmin)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/{id}/cancel", deps.withAdmin(http.HandlerFunc(handlers.CancelBackgroundJobAdmin)), &docs.Route{
 		Summary:     "Cancelar background job",
 		Description: "Marca pending/running como failed.",
 		OperationID: "cancelBackgroundJob",
@@ -163,7 +163,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodDelete, "/api/v1/admin/background-jobs/{id}", deps.withAuth(http.HandlerFunc(handlers.DeleteBackgroundJobAdmin)), &docs.Route{
+	s.registerRoute(http.MethodDelete, "/api/v1/admin/background-jobs/{id}", deps.withAdmin(http.HandlerFunc(handlers.DeleteBackgroundJobAdmin)), &docs.Route{
 		Summary:     "Eliminar background job",
 		Description: "Solo completed o failed.",
 		OperationID: "deleteBackgroundJob",

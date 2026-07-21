@@ -418,6 +418,7 @@
       document.getElementById('llm-temp').value = l.temperature?.Float64 ?? l.temperature ?? '';
       document.getElementById('llm-enabled').checked = l.enabled !== false;
       const plainKey = pgText(l.apiKey ?? l.api_key);
+      const hasStoredKey = l.has_api_key === true || Boolean(plainKey);
       if (duplicate) {
         resetLlmApiKeyField();
         llmApiKeyPlain = plainKey;
@@ -432,6 +433,10 @@
         document.getElementById('llm-references-accordion')?.classList.add('hidden');
       } else {
         setLlmApiKeyForEdit(plainKey);
+        if (!plainKey && hasStoredKey) {
+          const input = document.getElementById('llm-api-key');
+          if (input) input.placeholder = 'Key configured — leave empty to keep';
+        }
       }
     }
 
