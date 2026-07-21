@@ -27,9 +27,9 @@ func NormalizeRagMode(raw string) string {
 	}
 }
 
-// ShouldPreInjectRAG decides whether the ADK RAG middleware should run
-// before the first model call. tool_only never pre-injects; auto falls
-// back to true on ambiguous queries.
+// ShouldPreInjectRAG decides whether SupervisorGraph should pre-inject
+// retrieved context before the first model call. tool_only never
+// pre-injects; auto falls back to true on ambiguous queries.
 func ShouldPreInjectRAG(mode, query string) bool {
 	switch NormalizeRagMode(mode) {
 	case RagModeToolOnly:

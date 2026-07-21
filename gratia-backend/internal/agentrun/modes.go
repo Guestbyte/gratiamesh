@@ -126,6 +126,8 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 		MessageStore: store,
 		Retriever:    retriever,
 		ChatModel:    modelWithTools,
+		RagMode:      agent.RagMode,
+		MaxToolIters: 10,
 	})
 
 	output, err := supervisor.Invoke(ctx, agents.SupervisorInput{
@@ -178,6 +180,8 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 		MessageStore: opts.Store,
 		Retriever:    retriever,
 		ChatModel:    modelWithTools,
+		RagMode:      agent.RagMode,
+		MaxToolIters: 10,
 	})
 
 	output, err := supervisor.Invoke(ctx, agents.SupervisorInput{
