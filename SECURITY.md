@@ -35,12 +35,22 @@ We will coordinate disclosure after a fix or mitigation is available.
 - Deployments that expose admin interfaces or PostgreSQL to the public internet without hardening
 - The deprecated Python v1 tree at the repository root
 
+## Threat model (current product posture)
+
+GratiaMesh is treated as a **single-tenant** control plane: one deployment, shared agents/knowledge/LLMs, admin-operated. Multi-user Internet exposure requires finishing the P0 security backlog in [TODO.md](TODO.md) (see audit [docs/audits/security-audit-2026-07-16.md](docs/audits/security-audit-2026-07-16.md)).
+
+**Hardened (2026-07-21):** Bifrost provider/key routes and user CRUD are admin-only; chat sessions are owner-scoped; LLM API keys are redacted (`has_api_key` only); weak/empty `JWT_SECRET` refuses boot; access JWT TTL is 15 minutes; rate limit no longer bypasses on invalid Bearer.
+
+**Still operator-critical:** rotate seed `root`/`root` (H4), disable open registration in prod (H5), do not publish Bifrost/S3/Tika/Postgres, and treat user-supplied fetch URLs as SSRF risk until H6 is closed.
+
 ## Secure deployment reminders
 
-- Change the default `root` / `root` admin immediately after first boot.
-- Do not expose port `5432` or Bifrost admin ports publicly in production.
-- Use TLS termination in front of GratiaMesh; set strong `JWT_SECRET` and database passwords in `.env`.
-- Review [docs/DEPLOY.md](docs/DEPLOY.md) and [docs/OPERATIONS.md](docs/OPERATIONS.md).
+- Change the default `root` / `root` admin immediately after first boot (or regenerate seed before first login).
+- Set `JWT_SECRET` to ≥32 random bytes. The API **will not start** with an empty, short, or known-dev secret.
+- Do not expose port `5432`, Bifrost admin, SeaweedFS, Tika, or `/metrics` publicly.
+- Prefer TLS end-to-end; keep cookies behind HTTPS (`Secure` cookie hardening is still tracked as H9).
+- Disable or gate `POST /api/v1/auth/register` before multi-user exposure (H5).
+- Review [docs/DEPLOY.md](docs/DEPLOY.md), [docs/OPERATIONS.md](docs/OPERATIONS.md), and the audit remediation table.
 
 ## Trademarks
 
