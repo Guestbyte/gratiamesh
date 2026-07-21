@@ -12,7 +12,7 @@ import (
 // registerProviderRoutes wires the Bifrost provider/model passthrough and the
 // chat-completions proxy. These predate the /api/v1 prefix and live under /v1.
 func (s *Server) registerProviderRoutes(deps routeDeps) {
-	s.registerRoute(http.MethodGet, "/v1/providers", http.HandlerFunc(handlers.ListProviders), &docs.Route{
+	s.registerRoute(http.MethodGet, "/v1/providers", deps.withAdmin(http.HandlerFunc(handlers.ListProviders)), &docs.Route{
 		Summary:     "Listado de providers",
 		Description: "Recupera los providers registrados en Bifrost.",
 		OperationID: "listProviders",
@@ -23,7 +23,7 @@ func (s *Server) registerProviderRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/v1/providers", http.HandlerFunc(handlers.CreateProvider), &docs.Route{
+	s.registerRoute(http.MethodPost, "/v1/providers", deps.withAdmin(http.HandlerFunc(handlers.CreateProvider)), &docs.Route{
 		Summary:     "Crear provider",
 		Description: "Crea un nuevo provider custom en Bifrost.",
 		OperationID: "createProvider",
@@ -35,7 +35,7 @@ func (s *Server) registerProviderRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/v1/providers/keys", http.HandlerFunc(handlers.ListAllProviderKeys), &docs.Route{
+	s.registerRoute(http.MethodGet, "/v1/providers/keys", deps.withAdmin(http.HandlerFunc(handlers.ListAllProviderKeys)), &docs.Route{
 		Summary:     "Listar keys de providers",
 		Description: "Devuelve todas las API keys registradas en Bifrost.",
 		OperationID: "listAllProviderKeys",
@@ -49,7 +49,7 @@ func (s *Server) registerProviderRoutes(deps routeDeps) {
 	providerParam := docs.PathParam("provider", "Identificador del provider")
 	keyParam := docs.PathParam("key_id", "Identificador de la API key")
 
-	s.registerRoute(http.MethodGet, "/v1/providers/{provider}/keys", http.HandlerFunc(handlers.ListProviderKeys), &docs.Route{
+	s.registerRoute(http.MethodGet, "/v1/providers/{provider}/keys", deps.withAdmin(http.HandlerFunc(handlers.ListProviderKeys)), &docs.Route{
 		Summary:     "Listar keys por provider",
 		Description: "Obtiene las keys asociadas a un provider espec?fico.",
 		OperationID: "listProviderKeys",
@@ -61,7 +61,7 @@ func (s *Server) registerProviderRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/v1/providers/{provider}/keys", http.HandlerFunc(handlers.CreateProviderKey), &docs.Route{
+	s.registerRoute(http.MethodPost, "/v1/providers/{provider}/keys", deps.withAdmin(http.HandlerFunc(handlers.CreateProviderKey)), &docs.Route{
 		Summary:     "Crear key",
 		Description: "Registra una nueva API key en Bifrost.",
 		OperationID: "createProviderKey",
@@ -74,7 +74,7 @@ func (s *Server) registerProviderRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/v1/providers/{provider}/keys/{key_id}", http.HandlerFunc(handlers.GetProviderKey), &docs.Route{
+	s.registerRoute(http.MethodGet, "/v1/providers/{provider}/keys/{key_id}", deps.withAdmin(http.HandlerFunc(handlers.GetProviderKey)), &docs.Route{
 		Summary:     "Obtener key",
 		Description: "Devuelve el detalle de una API key.",
 		OperationID: "getProviderKey",
@@ -87,7 +87,7 @@ func (s *Server) registerProviderRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPut, "/v1/providers/{provider}/keys/{key_id}", http.HandlerFunc(handlers.UpdateProviderKey), &docs.Route{
+	s.registerRoute(http.MethodPut, "/v1/providers/{provider}/keys/{key_id}", deps.withAdmin(http.HandlerFunc(handlers.UpdateProviderKey)), &docs.Route{
 		Summary:     "Actualizar key",
 		Description: "Reemplaza la configuraci?n de una API key.",
 		OperationID: "updateProviderKey",
@@ -100,7 +100,7 @@ func (s *Server) registerProviderRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodDelete, "/v1/providers/{provider}/keys/{key_id}", http.HandlerFunc(handlers.DeleteProviderKey), &docs.Route{
+	s.registerRoute(http.MethodDelete, "/v1/providers/{provider}/keys/{key_id}", deps.withAdmin(http.HandlerFunc(handlers.DeleteProviderKey)), &docs.Route{
 		Summary:     "Eliminar key",
 		Description: "Elimina una API key de Bifrost.",
 		OperationID: "deleteProviderKey",
@@ -113,7 +113,7 @@ func (s *Server) registerProviderRoutes(deps routeDeps) {
 	})
 
 	nameParam := docs.PathParam("name", "Nombre del provider")
-	s.registerRoute(http.MethodGet, "/v1/providers/{name}", http.HandlerFunc(handlers.GetProvider), &docs.Route{
+	s.registerRoute(http.MethodGet, "/v1/providers/{name}", deps.withAdmin(http.HandlerFunc(handlers.GetProvider)), &docs.Route{
 		Summary:     "Obtener provider",
 		Description: "Devuelve la configuraci?n completa de un provider.",
 		OperationID: "getProvider",
@@ -126,7 +126,7 @@ func (s *Server) registerProviderRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodDelete, "/v1/providers/{name}", http.HandlerFunc(handlers.DeleteProvider), &docs.Route{
+	s.registerRoute(http.MethodDelete, "/v1/providers/{name}", deps.withAdmin(http.HandlerFunc(handlers.DeleteProvider)), &docs.Route{
 		Summary:     "Eliminar provider",
 		Description: "Borra un provider registrado en Bifrost.",
 		OperationID: "deleteProvider",
@@ -138,7 +138,7 @@ func (s *Server) registerProviderRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPut, "/v1/providers/{name}", http.HandlerFunc(handlers.UpdateProvider), &docs.Route{
+	s.registerRoute(http.MethodPut, "/v1/providers/{name}", deps.withAdmin(http.HandlerFunc(handlers.UpdateProvider)), &docs.Route{
 		Summary:     "Actualizar provider",
 		Description: "Reemplaza la configuraci?n de un provider existente.",
 		OperationID: "updateProvider",
@@ -151,7 +151,7 @@ func (s *Server) registerProviderRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/v1/models", http.HandlerFunc(handlers.ListModels), &docs.Route{
+	s.registerRoute(http.MethodGet, "/v1/models", deps.withAdmin(http.HandlerFunc(handlers.ListModels)), &docs.Route{
 		Summary:     "Listar modelos",
 		Description: "Lista de modelos disponibles seg?n Bifrost.",
 		OperationID: "listModels",
@@ -162,7 +162,7 @@ func (s *Server) registerProviderRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/v1/models/base", http.HandlerFunc(handlers.ListBaseModels), &docs.Route{
+	s.registerRoute(http.MethodGet, "/v1/models/base", deps.withAdmin(http.HandlerFunc(handlers.ListBaseModels)), &docs.Route{
 		Summary:     "Listar modelos base",
 		Description: "Modelos base soportados por la instalaci?n de Bifrost.",
 		OperationID: "listBaseModels",

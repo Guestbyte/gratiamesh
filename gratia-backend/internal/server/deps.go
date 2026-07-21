@@ -15,6 +15,7 @@ type routeDeps struct {
 	queries      *db.Queries
 	tokenSvc     *auth.TokenService
 	withAuth     func(http.Handler) http.Handler
+	withAdmin    func(http.Handler) http.Handler
 	withChatAuth func(http.Handler) http.Handler
 }
 
@@ -27,6 +28,9 @@ func newRouteDeps(queries *db.Queries, tokenSvc *auth.TokenService) routeDeps {
 		tokenSvc: tokenSvc,
 		withAuth: func(h http.Handler) http.Handler {
 			return tokenSvc.Middleware(queries)(h)
+		},
+		withAdmin: func(h http.Handler) http.Handler {
+			return auth.AdminMiddleware(queries, tokenSvc)(h)
 		},
 		withChatAuth: func(h http.Handler) http.Handler {
 			return auth.ChatAuthMiddleware(queries, tokenSvc)(h)

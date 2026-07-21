@@ -122,7 +122,10 @@ func (s *Server) setupRoutes() {
 		log.Printf("Postgres connect: %v", err)
 	}
 
-	tokenSvc := auth.NewTokenService(os.Getenv("JWT_SECRET"))
+	tokenSvc, err := auth.NewTokenService(os.Getenv("JWT_SECRET"))
+	if err != nil {
+		log.Fatalf("auth token service: %v", err)
+	}
 	queries := db.New(db.Pool)
 	deps := newRouteDeps(queries, tokenSvc)
 

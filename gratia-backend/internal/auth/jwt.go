@@ -2,13 +2,18 @@ package auth
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 )
 
-const defaultJWTSecret = "gratia-dev-secret"
+const (
+	MinJWTSecretLength = 32
+	devJWTSecret       = "gratia-dev-secret"
+)
 
 // TokenService encapsula la generación y validación de tokens JWT.
 type TokenService struct {
@@ -22,12 +27,20 @@ type Claims struct {
 	jwt.RegisteredClaims
 }
 
-// NewTokenService construye un TokenService asegurando que exista un secreto.
-func NewTokenService(secret string) *TokenService {
-	if secret == "" {
-		secret = defaultJWTSecret
+// NewTokenService construye un TokenService solo cuando existe un secreto
+// suficientemente fuerte. Fail-closed: sin fallback de desarrollo.
+func NewTokenService(secret string) (*TokenService, error) {
+	secret = strings.TrimSpace(secret)
+	switch {
+	case secret == "":
+		return nil, errors.New("JWT_SECRET is required")
+	case secret == devJWTSecret:
+		return nil, errors.New("JWT_SECRET must not use the known development default")
+	case len(secret) < MinJWTSecretLength:
+		return nil, fmt.Errorf("JWT_SECRET must be at least %d characters", MinJWTSecretLength)
+	default:
+		return &TokenService{secret: []byte(secret)}, nil
 	}
-	return &TokenService{secret: []byte(secret)}
 }
 
 // GenerateToken crea un JWT de acceso para el usuario indicado.

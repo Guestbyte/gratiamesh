@@ -3,10 +3,12 @@ package middleware
 import (
 	"context"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
 
+	"gratia/internal/auth"
 	"gratia/internal/db"
 )
 
@@ -27,7 +29,7 @@ type dynamicRateConfig struct {
 
 // DynamicRateLimiter reads gratia.app_settings and reloads the underlying
 // token-bucket limiter whenever the DB config changes.
-// It skips rate-limiting for health/docs paths and authenticated requests.
+// It skips rate-limiting for health/docs paths and valid authenticated requests.
 type DynamicRateLimiter struct {
 	inner    *RateLimiter
 	cfg      dynamicRateConfig
@@ -101,8 +103,8 @@ func (d *DynamicRateLimiter) Middleware(next http.Handler) http.Handler {
 			}
 		}
 
-		// 2. Bypass authenticated requests (they have identity-based quotas).
-		if authTokenPresent(r) {
+		// 2. Bypass only valid authenticated requests.
+		if validAuthTokenPresent(r) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -159,15 +161,30 @@ func (d *DynamicRateLimiter) LastLoad() time.Time {
 	return d.lastLoad
 }
 
-func authTokenPresent(r *http.Request) bool {
-	h := r.Header.Get("Authorization")
-	if strings.HasPrefix(h, "Bearer ") {
-		return true
+func validAuthTokenPresent(r *http.Request) bool {
+	if db.Pool == nil {
+		return false
 	}
-	for _, c := range r.Cookies() {
-		if c.Name == "gratia_session" && c.Value != "" {
-			return true
-		}
+	token := extractBearerOrCookie(r)
+	if token == "" {
+		return false
 	}
-	return false
+	tokenSvc, err := auth.NewTokenService(os.Getenv("JWT_SECRET"))
+	if err != nil {
+		return false
+	}
+	queries := db.New(db.Pool)
+	_, err = auth.ResolveBearer(r.Context(), queries, tokenSvc, token)
+	return err == nil
+}
+
+func extractBearerOrCookie(r *http.Request) string {
+	h := strings.TrimSpace(r.Header.Get("Authorization"))
+	if strings.HasPrefix(strings.ToLower(h), "bearer ") {
+		return strings.TrimSpace(h[7:])
+	}
+	if c, err := r.Cookie("gratia_access_token"); err == nil {
+		return strings.TrimSpace(c.Value)
+	}
+	return ""
 }

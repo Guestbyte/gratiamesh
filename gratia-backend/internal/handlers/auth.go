@@ -27,6 +27,8 @@ type AuthResponse struct {
 	RefreshToken string        `json:"refresh_token,omitempty"`
 }
 
+const accessTokenTTL = 15 * time.Minute
+
 // RegisterHandler crea un nuevo usuario.
 func RegisterHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -89,7 +91,7 @@ func RegisterHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Hand
 		user.PasswordHash = ""
 
 		// Generar tokens
-		accessToken, err := tokenSvc.GenerateToken(user.ID, user.Email, user.Role, 24*time.Hour)
+		accessToken, err := tokenSvc.GenerateToken(user.ID, user.Email, user.Role, accessTokenTTL)
 		if err != nil {
 			if audit != nil {
 				audit.Email = emailForAudit
@@ -112,7 +114,7 @@ func RegisterHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Hand
 		}
 
 		// Set cookie
-		auth.SetAuthCookie(w, accessToken, 86400) // 24h
+		auth.SetAuthCookie(w, accessToken, int(accessTokenTTL/time.Second))
 
 		if audit != nil {
 			audit.Email = emailForAudit
@@ -196,9 +198,10 @@ func LoginHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 			httpx.WriteError(w, http.StatusUnauthorized, "Invalid credentials")
 			return
 		}
+		user.PasswordHash = ""
 
 		// Generar tokens
-		accessToken, err := tokenSvc.GenerateToken(user.ID, user.Email, user.Role, 24*time.Hour)
+		accessToken, err := tokenSvc.GenerateToken(user.ID, user.Email, user.Role, accessTokenTTL)
 		if err != nil {
 			if audit != nil {
 				audit.Email = emailForAudit
@@ -221,7 +224,7 @@ func LoginHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 		}
 
 		// Set cookie
-		auth.SetAuthCookie(w, accessToken, 86400)
+		auth.SetAuthCookie(w, accessToken, int(accessTokenTTL/time.Second))
 
 		if audit != nil {
 			audit.Email = emailForAudit

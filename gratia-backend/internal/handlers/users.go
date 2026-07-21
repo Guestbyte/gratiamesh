@@ -20,6 +20,9 @@ type userListItem struct {
 func ListUsers(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	queries := db.New(db.Pool)
+	if _, ok := requireAdmin(w, r, queries); !ok {
+		return
+	}
 
 	users, err := queries.ListUsers(ctx, db.ListUsersParams{
 		Limit:  100,
@@ -118,6 +121,9 @@ func GetUser(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	queries := db.New(db.Pool)
+	if _, ok := requireAdmin(w, r, queries); !ok {
+		return
+	}
 
 	user, err := queries.GetUserByID(ctx, id)
 	if err != nil {
@@ -150,6 +156,9 @@ func UpdateUser(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	queries := db.New(db.Pool)
+	if _, ok := requireAdmin(w, r, queries); !ok {
+		return
+	}
 
 	user, err := queries.UpdateUser(ctx, db.UpdateUserParams{
 		ID:      id,
@@ -207,6 +216,9 @@ func DeleteUser(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	queries := db.New(db.Pool)
+	if _, ok := requireAdmin(w, r, queries); !ok {
+		return
+	}
 
 	if err := queries.DeleteUser(ctx, id); err != nil {
 		httpx.WriteInternalError(w, "handlers/users", err)

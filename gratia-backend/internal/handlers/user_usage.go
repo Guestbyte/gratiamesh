@@ -51,6 +51,9 @@ func UserUsage(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	queries := db.New(db.Pool)
+	if _, ok := requireAdmin(w, r, queries); !ok {
+		return
+	}
 
 	if _, err := queries.GetUserByID(ctx, id); err != nil {
 		httpx.WriteError(w, http.StatusNotFound, "not found")
