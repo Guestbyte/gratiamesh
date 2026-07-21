@@ -35,6 +35,10 @@ type SupervisorConfig struct {
 	MessageStore memory.Store
 	Retriever    *retrieval.EinoHybridRetriever
 	ChatModel    model.ToolCallingChatModel
+	// RagMode controls pre-inject retrieval (always / tool_only / auto).
+	RagMode string
+	// MaxToolIters caps ReAct-style tool rounds on leaf agents (default 10).
+	MaxToolIters int
 }
 
 type SubAgent struct {
@@ -96,7 +100,7 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 		}
 	}
 
-	if g.config.Retriever != nil && retrievalQuery != "" {
+	if g.config.Retriever != nil && retrievalQuery != "" && ShouldPreInjectRAG(g.config.RagMode, retrievalQuery) {
 		docs, err := g.config.Retriever.Retrieve(ctx, retrievalQuery)
 		switch {
 		case err != nil:
@@ -134,11 +138,7 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 		if len(g.config.SubAgents) > 0 {
 			return g.invokeWithRouting(ctx, msgs, retrievalQuery)
 		}
-		resp, err := g.config.ChatModel.Generate(ctx, msgs)
-		if err != nil {
-			return nil, fmt.Errorf("model generate: %w", err)
-		}
-		return &SupervisorOutput{Message: resp}, nil
+		return g.invokeLeaf(ctx, msgs)
 	}
 
 	return &SupervisorOutput{
@@ -205,7 +205,23 @@ func subAgentSummary(subAgents map[string]*SubAgent) string {
 	return strings.Join(parts, "; ")
 }
 
-func (g *SupervisorGraph) handleToolCalls(ctx context.Context, resp *schema.Message, history []*schema.Message) (*SupervisorOutput, error) {
+func (g *SupervisorGraph) invokeLeaf(ctx context.Context, msgs []*schema.Message) (*SupervisorOutput, error) {
+	resp, err := g.config.ChatModel.Generate(ctx, msgs)
+	if err != nil {
+		return nil, fmt.Errorf("model generate: %w", err)
+	}
+	if len(resp.ToolCalls) == 0 {
+		return &SupervisorOutput{Message: resp}, nil
+	}
+	out, err := g.handleToolCalls(ctx, resp, msgs)
+	if err != nil {
+		return nil, err
+	}
+	out.ToolCalls = nil
+	return out, nil
+}
+
+func (g *SupervisorGraph) handleToolCalls(ctx context.Context, resp *schema.Message, baseHistory []*schema.Message) (*SupervisorOutput, error) {
 	if len(resp.ToolCalls) == 0 {
 		return &SupervisorOutput{Message: resp}, nil
 	}
@@ -214,6 +230,8 @@ func (g *SupervisorGraph) handleToolCalls(ctx context.Context, resp *schema.Mess
 		Message:   resp,
 		ToolCalls: resp.ToolCalls,
 	}
+	history := append(append([]*schema.Message(nil), baseHistory...), resp)
+	toolExecuted := false
 
 	for _, tc := range resp.ToolCalls {
 		toolName := tc.Function.Name
@@ -264,27 +282,31 @@ func (g *SupervisorGraph) handleToolCalls(ctx context.Context, resp *schema.Mess
 		}
 
 		for _, t := range g.config.Tools {
-			if t.Name == toolName {
-				result, err := t.Run(ctx, json.RawMessage(args))
-				if err != nil {
-					return nil, fmt.Errorf("tool %s: %w", toolName, err)
-				}
-				history = append(history, &schema.Message{
-					Role:       schema.Tool,
-					Content:    result,
-					ToolCallID: tc.ID,
-				})
-				break
+			if t.Name != toolName {
+				continue
 			}
+			result, err := t.Run(ctx, json.RawMessage(args))
+			if err != nil {
+				return nil, fmt.Errorf("tool %s: %w", toolName, err)
+			}
+			history = append(history, &schema.Message{
+				Role:       schema.Tool,
+				Content:    result,
+				ToolCallID: tc.ID,
+				Name:       toolName,
+			})
+			toolExecuted = true
+			break
 		}
 	}
 
-	if g.config.ChatModel != nil && len(history) > 0 {
+	if g.config.ChatModel != nil && toolExecuted {
 		final, err := g.config.ChatModel.Generate(ctx, history)
 		if err != nil {
 			return nil, fmt.Errorf("model after tools: %w", err)
 		}
 		output.Message = final
+		output.ToolCalls = nil
 	}
 
 	return output, nil

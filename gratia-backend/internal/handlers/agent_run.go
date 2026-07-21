@@ -254,11 +254,9 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-// Streaming runs: if the runtime produced per-chunk Emit callbacks
-	// (leaf ADK), the body is already written; we just persist the final
-	// message and close. If the runtime was non-streaming (router ADK and
-	// the legacy SupervisorGraph) we emit the final assistant message as a
-	// single SSE frame so the client gets the response.
+// Streaming runs: if the runtime already emitted chunks via Emit, we
+	// persist the final message and close. Otherwise we emit the final
+	// assistant message as a single SSE frame so the client gets the response.
 	if req.Stream {
 		if result.Message != nil {
 			_ = store.Append(context.Background(), sessionID, result.Message)
