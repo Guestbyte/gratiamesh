@@ -17,7 +17,7 @@ func (s *Server) registerLLMRoutes(deps routeDeps) {
 
 	// Literal path before /api/v1/llm/{id}: otherwise chi treats "test-connection" as {id}
 	// and POST returns 405 (Allow: GET, PUT, DELETE).
-	s.registerRoute(http.MethodPost, "/api/v1/llm/test-connection", deps.withAuth(http.HandlerFunc(handlers.TestLLMConnection)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/llm/test-connection", deps.withAdmin(http.HandlerFunc(handlers.TestLLMConnection)), &docs.Route{
 		Summary:     "Test LLM connection",
 		Description: "Syncs credentials to Bifrost and runs a minimal chat or embedding request without persisting.",
 		OperationID: "testLLMConnection",
@@ -60,7 +60,7 @@ func (s *Server) registerLLMRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodGet, "/api/v1/llm/{id}/usage", deps.withAuth(http.HandlerFunc(handlers.LLMUsage)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/llm/{id}/references", deps.withAuth(http.HandlerFunc(handlers.LLMReferences)), nil)
 
-	s.registerRoute(http.MethodPost, "/api/v1/llm", deps.withAuth(http.HandlerFunc(handlers.CreateLLM)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/llm", deps.withAdmin(http.HandlerFunc(handlers.CreateLLM)), &docs.Route{
 		Summary:     "Crear LLM",
 		Description: "Crea un nuevo modelo de lenguaje.",
 		OperationID: "createLLM",
@@ -74,7 +74,7 @@ func (s *Server) registerLLMRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPut, "/api/v1/llm/{id}", deps.withAuth(http.HandlerFunc(handlers.UpdateLLM)), &docs.Route{
+	s.registerRoute(http.MethodPut, "/api/v1/llm/{id}", deps.withAdmin(http.HandlerFunc(handlers.UpdateLLM)), &docs.Route{
 		Summary:     "Actualizar LLM",
 		Description: "Modifica un modelo de lenguaje existente.",
 		OperationID: "updateLLM",
@@ -89,7 +89,7 @@ func (s *Server) registerLLMRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodDelete, "/api/v1/llm/{id}", deps.withAuth(http.HandlerFunc(handlers.DeleteLLM)), &docs.Route{
+	s.registerRoute(http.MethodDelete, "/api/v1/llm/{id}", deps.withAdmin(http.HandlerFunc(handlers.DeleteLLM)), &docs.Route{
 		Summary:     "Eliminar LLM",
 		Description: "Elimina un modelo de lenguaje.",
 		OperationID: "deleteLLM",
@@ -103,7 +103,7 @@ func (s *Server) registerLLMRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPatch, "/api/v1/llm/{id}/enabled", deps.withAuth(http.HandlerFunc(handlers.SetLLMEnabled)), &docs.Route{
+	s.registerRoute(http.MethodPatch, "/api/v1/llm/{id}/enabled", deps.withAdmin(http.HandlerFunc(handlers.SetLLMEnabled)), &docs.Route{
 		Summary:     "Activar/desactivar LLM",
 		Description: "Toggle del estado enabled de un LLM.",
 		OperationID: "setLLMEnabled",

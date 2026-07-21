@@ -40,7 +40,11 @@ GratiaMesh tiene **controles sólidos en capas concretas** (Argon2id, JWT HS256 
 | H1 | ✅ | `requireSessionOwner` en chat session/messages/attachments/run + agent session (`788f875c`) |
 | H2 | ✅ | `/api/v1/admin/background-jobs*` → `withAdmin` (`788f875c`) |
 | H3 | ✅ | `llmResponse` nunca expone `apiKey`; campo `has_api_key` (`788f875c`) |
-| H4–H9 | ⬜ | Pendientes (seed root, register, SSRF, Helm, metrics, cookie Secure) |
+| H4 | 📋 diferido | Menor; rotar `root`/`root` en ops. Ver `TODO_DEFERRED` §6 |
+| H5 | ✅ | Mutaciones de catálogo + `POST /auth/register` → admin; lecturas/chat/run con auth. Sin env nueva |
+| H6 | ⬜ | Pendiente unificar SSRF |
+| H7 | 📋 diferido | Helm secrets / Ingress. Ver `TODO_DEFERRED` §6 |
+| H8–H9 | ⬜ | Pendientes (metrics, cookie Secure) |
 | M1 | ✅ | Rate limit valida JWT/API key; sin bypass por Bearer inválido (`57049a49`) |
 | M3 | 🟨 | Access token TTL = 15m; aún sin refresh real ni denylist `jti` en logout |
 

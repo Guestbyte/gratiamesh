@@ -25,7 +25,7 @@ func (s *Server) registerToolRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodPost, "/api/v1/tools", deps.withAuth(http.HandlerFunc(handlers.CreateTool)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/tools", deps.withAdmin(http.HandlerFunc(handlers.CreateTool)), &docs.Route{
 		Summary:     "Crear tool",
 		Description: "Registra una nueva herramienta (ej. funci?n, API externa).",
 		OperationID: "createTool",
@@ -50,7 +50,7 @@ func (s *Server) registerToolRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodPut, "/api/v1/tools/{id}", deps.withAuth(http.HandlerFunc(handlers.UpdateTool)), &docs.Route{
+	s.registerRoute(http.MethodPut, "/api/v1/tools/{id}", deps.withAdmin(http.HandlerFunc(handlers.UpdateTool)), &docs.Route{
 		Summary:     "Actualizar tool",
 		Description: "Modifica la configuraci?n de una herramienta existente.",
 		OperationID: "updateTool",
@@ -63,7 +63,7 @@ func (s *Server) registerToolRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodDelete, "/api/v1/tools/{id}", deps.withAuth(http.HandlerFunc(handlers.DeleteTool)), &docs.Route{
+	s.registerRoute(http.MethodDelete, "/api/v1/tools/{id}", deps.withAdmin(http.HandlerFunc(handlers.DeleteTool)), &docs.Route{
 		Summary:     "Eliminar tool",
 		Description: "Elimina una herramienta.",
 		OperationID: "deleteTool",
@@ -88,7 +88,7 @@ func (s *Server) registerToolRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodPost, "/api/v1/mcp/servers", deps.withAuth(http.HandlerFunc(handlers.CreateMCPServer)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/mcp/servers", deps.withAdmin(http.HandlerFunc(handlers.CreateMCPServer)), &docs.Route{
 		Summary:     "Crear servidor MCP",
 		Description: "Registra un nuevo servidor MCP para extender capacidades de los agentes.",
 		OperationID: "createMCPServer",
@@ -113,7 +113,7 @@ func (s *Server) registerToolRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodPut, "/api/v1/mcp/servers/{id}", deps.withAuth(http.HandlerFunc(handlers.UpdateMCPServer)), &docs.Route{
+	s.registerRoute(http.MethodPut, "/api/v1/mcp/servers/{id}", deps.withAdmin(http.HandlerFunc(handlers.UpdateMCPServer)), &docs.Route{
 		Summary:     "Actualizar servidor MCP",
 		Description: "Modifica la configuraci?n de un servidor MCP existente.",
 		OperationID: "updateMCPServer",
@@ -126,7 +126,7 @@ func (s *Server) registerToolRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodDelete, "/api/v1/mcp/servers/{id}", deps.withAuth(http.HandlerFunc(handlers.DeleteMCPServer)), &docs.Route{
+	s.registerRoute(http.MethodDelete, "/api/v1/mcp/servers/{id}", deps.withAdmin(http.HandlerFunc(handlers.DeleteMCPServer)), &docs.Route{
 		Summary:     "Eliminar servidor MCP",
 		Description: "Elimina un servidor MCP.",
 		OperationID: "deleteMCPServer",
