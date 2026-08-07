@@ -121,6 +121,10 @@ Un solo perfil prod: **requests bajos + 2 réplicas** api/worker para probar bal
 
 **Nodo mínimo recomendado:** 2 vCPU · 4 Gi RAM · ≥20 Gi disco libre (ver DEPLOY.md para desglose PVC + imágenes).
 
+**SeaweedFS (dev):** PVC `5Gi`, `-volumeSizeLimitMB=512` (ficheros `*.dat` más pequeños). Un PVC Bound **no** se reduce in-place: `make recover-disk` o `make dev-clean && make dev`.
+
+**DiskPressure / pods Evicted:** el soft eviction por defecto de kubelet (`nodefs <15%`) dispara el taint con poco espacio en `/`. Ajusta umbrales y recrea SeaweedFS con `make recover-disk` (pide sudo).
+
 ## Endpoints locales (después de `make dev` + `make mkcert-generate`)
 
 - **API + UI (HTTPS)**: `https://gratiamesh.local`
