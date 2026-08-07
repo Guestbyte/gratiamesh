@@ -23,9 +23,10 @@
           dot.classList.add(ok ? dotClasses.ok : dotClasses.error);
         });
 
+        // Login only needs API + DB. Bifrost/LLM gateway may be down without
+        // blocking auth (chat/LLM features degrade later).
         const submitBtn = document.querySelector('button[type="submit"]');
-        const isHealthy = Object.values(allOk).every(Boolean);
-        if (submitBtn) submitBtn.disabled = !isHealthy;
+        if (submitBtn) submitBtn.disabled = !(allOk.api && allOk.db);
       }
 
       checkHealth();
