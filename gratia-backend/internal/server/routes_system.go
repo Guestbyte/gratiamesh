@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/getkin/kin-openapi/openapi3"
 	httpSwagger "github.com/swaggo/http-swagger"
 
 	"gratia/internal/docs"
@@ -16,7 +17,7 @@ import (
 // registerSystemRoutes wires the cross-cutting endpoints that do not belong
 // to a domain: OpenAPI doc serving, the embedded SPA, /health, /metrics,
 // /api/v1/version, /api/v1/ready and the public branding endpoints.
-func (s *Server) registerSystemRoutes() {
+func (s *Server) registerSystemRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodGet, "/openapi.json", s.docs.JSONHandler(), nil)
 	s.registerRoute(http.MethodGet, "/docs", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/docs/index.html", http.StatusTemporaryRedirect)
@@ -27,9 +28,8 @@ func (s *Server) registerSystemRoutes() {
 	), nil)
 
 	type healthResponse struct {
-		Status  string `json:"status"`
-		DB      string `json:"db,omitempty"`
-		DBError string `json:"db_error,omitempty"`
+		Status string `json:"status"`
+		DB     string `json:"db,omitempty"`
 	}
 
 	s.registerRoute(http.MethodGet, "/.well-known/security.txt", http.HandlerFunc(handlers.SecurityTxt), nil)
@@ -64,7 +64,7 @@ func (s *Server) registerSystemRoutes() {
 			r.URL.Path == "/.well-known/security.txt" {
 			return
 		}
-		if r.URL.Path == "/health" || r.URL.Path == "/livez" || r.URL.Path == "/api/" || strings.HasPrefix(r.URL.Path, "/api/") ||
+		if r.URL.Path == "/health" || r.URL.Path == "/livez" || r.URL.Path == "/metrics" || r.URL.Path == "/api/" || strings.HasPrefix(r.URL.Path, "/api/") ||
 			r.URL.Path == "/v1/" || strings.HasPrefix(r.URL.Path, "/v1/") {
 			http.NotFound(w, r)
 			return
@@ -93,13 +93,16 @@ func (s *Server) registerSystemRoutes() {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/metrics", http.HandlerFunc(handlers.Metrics), &docs.Route{
+	s.registerRoute(http.MethodGet, "/metrics", deps.withAdmin(http.HandlerFunc(handlers.Metrics)), &docs.Route{
 		Summary:     "Prometheus metrics",
-		Description: "M?tricas b?sicas del servicio en formato Prometheus.",
+		Description: "Métricas del servicio en formato Prometheus (requiere admin).",
 		OperationID: "getMetrics",
 		Tags:        []string{"System"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{
-			http.StatusOK: {Description: "M?tricas Prometheus", Value: docs.GenericObject()},
+			http.StatusOK:           {Description: "Métricas Prometheus", Value: docs.GenericObject()},
+			http.StatusUnauthorized: {Description: "No autenticado", Value: docs.ErrorSchema()},
+			http.StatusForbidden:    {Description: "No admin", Value: docs.ErrorSchema()},
 		},
 	})
 

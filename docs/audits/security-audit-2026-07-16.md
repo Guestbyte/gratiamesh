@@ -44,7 +44,7 @@ GratiaMesh tiene **controles sólidos en capas concretas** (Argon2id, JWT HS256 
 | H5 | ✅ | Mutaciones de catálogo + `POST /auth/register` → admin; lecturas/chat/run con auth. Sin env nueva |
 | H6 | ✅ | `internal/ssrf`: AssertSafeHTTPURL/Host + SafeHTTPClient (CGNAT + dial pin); cableado RSS/Git/S3/PG/images/webcrawl |
 | H7 | 📋 diferido | Helm secrets / Ingress. Ver `TODO_DEFERRED` §6 |
-| H8–H9 | ⬜ | Pendientes (metrics, cookie Secure) |
+| H8–H9 | ✅ | Metrics admin-gated; health/ready without raw errors; Secure cookie + no token in browser JSON by default |
 | M1 | ✅ | Rate limit valida JWT/API key; sin bypass por Bearer inválido (`57049a49`) |
 | M3 | 🟨 | Access token TTL = 15m; aún sin refresh real ni denylist `jti` en logout |
 

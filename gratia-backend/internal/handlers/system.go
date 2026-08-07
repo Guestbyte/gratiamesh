@@ -28,6 +28,7 @@ func Ready(w http.ResponseWriter, r *http.Request) {
 	if db.Pool == nil {
 		out["status"] = "not_ready"
 		out["reason"] = "database_not_connected"
+		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusServiceUnavailable)
 		_ = json.NewEncoder(w).Encode(out)
 		return
@@ -35,7 +36,7 @@ func Ready(w http.ResponseWriter, r *http.Request) {
 	if err := db.Pool.Ping(r.Context()); err != nil {
 		out["status"] = "not_ready"
 		out["reason"] = "database_unavailable"
-		out["error"] = err.Error()
+		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusServiceUnavailable)
 		_ = json.NewEncoder(w).Encode(out)
 		return
