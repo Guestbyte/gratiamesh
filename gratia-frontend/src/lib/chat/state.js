@@ -196,7 +196,7 @@ const ChatState = {
     // Cargar lista de sesiones
     async loadSessions() {
         try {
-            const res = await fetch(`${this.apiBase}/chat/sessions`, { 
+            const res = await fetch(`${this.apiBase}/playground/sessions`, { 
                 credentials: 'include' 
             });
             
@@ -229,7 +229,7 @@ const ChatState = {
         
         try {
             const res = await fetch(
-                `${this.apiBase}/chat/sessions/${sessionId}/messages`,
+                `${this.apiBase}/playground/sessions/${sessionId}/messages`,
                 { credentials: 'include' }
             );
             
@@ -260,7 +260,7 @@ const ChatState = {
             : { llm_id: targetId };
         
         try {
-            const res = await fetch(`${this.apiBase}/chat/sessions`, {
+            const res = await fetch(`${this.apiBase}/playground/sessions`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(body),
@@ -298,7 +298,7 @@ const ChatState = {
         
         try {
             const res = await fetch(
-                `${this.apiBase}/chat/sessions/${sessionId}`,
+                `${this.apiBase}/playground/sessions/${sessionId}`,
                 { method: 'DELETE', credentials: 'include' }
             );
             
@@ -360,7 +360,7 @@ const ChatState = {
             const isAgent = this.currentTarget?.type === 'agent';
             const url = isAgent
                 ? `${this.apiBase}/agents/${this.currentTarget.id}/run`
-                : `${this.apiBase}/chat/sessions/${this.sessionId}/run`;
+                : `${this.apiBase}/playground/sessions/${this.sessionId}/run`;
             
             const body = isAgent
                 ? { session_id: this.sessionId, message: text, attachment_ids: attachmentIds }
@@ -439,7 +439,7 @@ const ChatState = {
                 formData.append('file', file);
                 
                 const res = await fetch(
-                    `${this.apiBase}/chat/sessions/${this.sessionId}/attachments`,
+                    `${this.apiBase}/playground/sessions/${this.sessionId}/attachments`,
                     { method: 'POST', body: formData, credentials: 'include' }
                 );
                 
@@ -645,7 +645,7 @@ Total: ${msg.tokens.total?.toLocaleString() || 0} tokens">
             if (isImage) {
                 return `
                     <div class="attachment image">
-                        <img src="${att.url || `/api/v1/chat/attachments/${att.id}`}" 
+                        <img src="${att.url || `/api/v1/playground/attachments/${att.id}`}" 
                              alt="${this.escapeHtml(att.fileName || 'Imagen')}"
                              loading="lazy"
                              onclick="ChatState.showImagePreview('${att.url}')">
@@ -655,7 +655,7 @@ Total: ${msg.tokens.total?.toLocaleString() || 0} tokens">
             
             return `
                 <div class="attachment document">
-                    <a href="${att.url || `/api/v1/chat/attachments/${att.id}`}" 
+                    <a href="${att.url || `/api/v1/playground/attachments/${att.id}`}" 
                        target="_blank"
                        class="attachment-link"
                        onclick="event.preventDefault(); ChatState.showDocPreview('${att.id}', '${this.escapeHtml(att.fileName)}')">
@@ -855,7 +855,7 @@ Total: ${msg.tokens.total?.toLocaleString() || 0} tokens">
     // Modal de previsualización de documentos
     async showDocPreview(attachmentId, fileName) {
         try {
-            const res = await fetch(`${this.apiBase}/chat/attachments/${attachmentId}`, {
+            const res = await fetch(`${this.apiBase}/playground/attachments/${attachmentId}`, {
                 credentials: 'include'
             });
             

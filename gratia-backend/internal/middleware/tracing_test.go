@@ -22,9 +22,9 @@ func TestShouldTraceHTTPRequest(t *testing.T) {
 		{"/api/v1/agents/abc/run", true},
 		{"/api/v1/admin/background-jobs", false},
 		{"/api/v1/admin/background-jobs/123/retry", false},
-		{"/api/v1/chat/sessions", false},
-		{"/api/v1/chat/sessions/abc/messages", false},
-		{"/api/v1/chat/sessions/abc/run", true},
+		{"/api/v1/playground/sessions", false},
+		{"/api/v1/playground/sessions/abc/messages", false},
+		{"/api/v1/playground/sessions/abc/run", true},
 		{"/v1/chat/completions", false},
 		{"/api/v1/knowledge", true},
 	}

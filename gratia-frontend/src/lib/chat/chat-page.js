@@ -65,13 +65,13 @@
   // API calls
   const api = {
     async fetchSessions() {
-      const res = await fetch('/api/v1/chat/sessions', { credentials: 'include' });
+      const res = await fetch('/api/v1/playground/sessions', { credentials: 'include' });
       if (!res.ok) throw new Error('Failed to load sessions');
       return await res.json();
     },
 
     async fetchSessionMessages(sessionId) {
-      const res = await fetch(`/api/v1/chat/sessions/${sessionId}/messages`, { 
+      const res = await fetch(`/api/v1/playground/sessions/${sessionId}/messages`, { 
         credentials: 'include' 
       });
       if (!res.ok) throw new Error('Failed to load messages');
@@ -80,7 +80,7 @@
 
     async createSession(type, id) {
       const body = type === 'agent' ? { agent_id: id } : { llm_id: id };
-      const res = await fetch('/api/v1/chat/sessions', {
+      const res = await fetch('/api/v1/playground/sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -91,7 +91,7 @@
     },
 
     async deleteSession(sessionId) {
-      const res = await fetch(`/api/v1/chat/sessions/${sessionId}`, {
+      const res = await fetch(`/api/v1/playground/sessions/${sessionId}`, {
         method: 'DELETE',
         credentials: 'include'
       });
@@ -114,14 +114,16 @@
       const res = await fetch('/api/v1/agents', { credentials: 'include' });
       if (!res.ok) throw new Error('Failed to load agents');
       const data = await res.json();
-      return (data.items || []).filter(a => a.enabled !== false);
+      const list = Array.isArray(data) ? data : (data.items || []);
+      return list.filter(a => a.enabled !== false);
     },
 
     async loadLLMs() {
-      const res = await fetch('/api/v1/llm', { credentials: 'include' });
+      const res = await fetch('/api/v1/llm?type=llm', { credentials: 'include' });
       if (!res.ok) throw new Error('Failed to load LLMs');
       const data = await res.json();
-      return (data.llms || []).filter(l => l.enabled !== false);
+      const list = Array.isArray(data) ? data : (data.llms || []);
+      return list.filter(l => l.enabled !== false);
     }
   };
 

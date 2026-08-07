@@ -58,24 +58,23 @@ test.describe('Page API smoke', () => {
     await expect(page.getByTestId('page-header')).toContainText('Background Jobs');
   });
 
-  test('chat page', async ({ page }) => {
+  test('playground page', async ({ page }) => {
     const agentsRes = page.waitForResponse(
       (r) => /\/api\/v1\/agents(?!\/)/.test(r.url()) && r.request().method() === 'GET',
       { timeout: 20000 },
     );
     const sessionsRes = page.waitForResponse(
-      (r) => r.url().includes('/api/v1/chat/sessions') && r.request().method() === 'GET',
+      (r) => r.url().includes('/api/v1/playground/sessions') && r.request().method() === 'GET',
       { timeout: 20000 },
     );
-    await page.goto('/chat');
+    await page.goto('/playground');
     expect((await agentsRes).status()).toBeLessThan(500);
     expect((await agentsRes).ok()).toBeTruthy();
     expect((await sessionsRes).status()).toBeLessThan(500);
     expect((await sessionsRes).ok()).toBeTruthy();
-    await expect(page.getByTestId('page-header')).toContainText('Chat');
+    await expect(page.getByTestId('page-header')).toContainText('PlayGround');
   });
 });
-
 test('POST /api/v1/agents does not return 500 for valid body', async ({ request }) => {
   const res = await request.post('/api/v1/agents', {
     data: {

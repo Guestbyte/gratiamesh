@@ -5,7 +5,7 @@ window.__dict = {
     error: 'Error', yes: 'Yes', no: 'No', active: 'Active', inactive: 'Inactive',
     status: 'Status', name: 'Name', type: 'Type', actions: 'Actions', none: 'None',
     back: 'Back', refresh: 'Refresh', logout: 'Log out', login: 'Log in',
-    welcome: 'Welcome', dashboard: 'Dashboard', chat: 'Chat', agents: 'Agents',
+    welcome: 'Welcome', dashboard: 'Dashboard', chat: 'PlayGround', agents: 'Agents',
     knowledge: 'Knowledge', datasources: 'Datasources', llms: 'LLM Providers',
     users: 'Users', settings: 'Settings', jobs: 'Background Jobs', metrics: 'Metrics',
     apiDocs: 'API Docs', management: 'Management', configuration: 'Configuration',
@@ -51,7 +51,7 @@ window.__dict = {
     duplicate: 'Duplicate', duplicateTitle: 'Duplicate User',
   },
   chat: {
-    title: 'Chat', searchSession: 'Search session...',
+    title: 'PlayGround', searchSession: 'Search session...',
     noSessions: 'No sessions. Create a new one.', selectAgent: 'Select an agent',
     noSessionActive: 'No active session', newSession: 'New Session',
     selectAgentLabel: 'Select an agent:', typeMessage: 'Type your message...',

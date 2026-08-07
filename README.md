@@ -222,13 +222,13 @@ gratia-backend/
 ### Chat / Sessions
 | Método | Endpoint | Descripción |
 |--------|----------|-------------|
-| GET | `/api/v1/chat/sessions` | Listar sesiones del usuario |
-| POST | `/api/v1/chat/sessions` | Crear sesión |
-| GET | `/api/v1/chat/sessions/{id}` | Obtener sesión |
-| PATCH | `/api/v1/chat/sessions/{id}` | Renombrar sesión |
-| DELETE | `/api/v1/chat/sessions/{id}` | Eliminar sesión |
-| GET | `/api/v1/chat/sessions/{id}/messages` | Listar mensajes |
-| POST | `/api/v1/chat/sessions/{id}/messages` | Enviar mensaje |
+| GET | `/api/v1/playground/sessions` | List user PlayGround sessions |
+| POST | `/api/v1/playground/sessions` | Create session |
+| GET | `/api/v1/playground/sessions/{id}` | Get session |
+| PATCH | `/api/v1/playground/sessions/{id}` | Rename session |
+| DELETE | `/api/v1/playground/sessions/{id}` | Delete session |
+| GET | `/api/v1/playground/sessions/{id}/messages` | List messages |
+| POST | `/api/v1/playground/sessions/{id}/messages` | Post message |
 
 ### Knowledge
 | Método | Endpoint | Descripción |

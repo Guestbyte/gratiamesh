@@ -13,7 +13,7 @@ import (
 // DownloadURLPrefix is the public path the SPA uses to fetch an uploaded
 // attachment. Centralised here so a future move to /v2/files/ touches one
 // line instead of every handler that builds the URL.
-const DownloadURLPrefix = "/api/v1/chat/attachments/"
+const DownloadURLPrefix = "/api/v1/playground/attachments/"
 
 // LoadObjectOrDB returns the bytes for an asset stored either in S3-style
 // object storage or, when storage is disabled, inlined in a database row.
