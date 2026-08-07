@@ -75,6 +75,7 @@ func (s *Server) setupMiddleware() {
 	s.router.Use(gratiamiddleware.ConditionalLogger(
 		middleware.Logger,
 		"/health",
+		"/livez",
 		"/api/v1/ready",
 		"/api/v1/footer/status",
 		"/docs",
@@ -88,6 +89,7 @@ func (s *Server) setupMiddleware() {
 	s.router.Use(middleware.Recoverer)
 
 	s.router.Use(gratiamiddleware.HTTPTracing)
+	s.router.Use(gratiamiddleware.RequireDatabase)
 
 	rateLimit := s.rateLimiter
 	s.router.Use(rateLimit.Middleware)
@@ -119,14 +121,15 @@ func (s *Server) registerRoute(method, path string, handler http.Handler, doc *d
 // /providers/{name}).
 func (s *Server) setupRoutes() {
 	if err := db.Connect(); err != nil {
-		log.Printf("Postgres connect: %v", err)
+		log.Printf("Postgres connect: %v (API continues; will reconnect)", err)
 	}
 
 	tokenSvc, err := auth.NewTokenService(os.Getenv("JWT_SECRET"))
 	if err != nil {
 		log.Fatalf("auth token service: %v", err)
 	}
-	queries := db.New(db.Pool)
+	// PoolHandle tracks the live pool so late Connect() / bootstrap works.
+	queries := db.New(db.PoolHandle())
 	deps := newRouteDeps(queries, tokenSvc)
 
 	s.registerSystemRoutes()
@@ -151,14 +154,10 @@ func (s *Server) Router() *chi.Mux {
 	return s.router
 }
 
-// Run blocks the goroutine until the HTTP server exits. It runs the DB
-// readiness wait, applies pending migrations, initialises object storage
-// with a bounded retry loop, backfills API keys, starts the job runner
-// and finally serves traffic on $PORT (default 8080).
-//
-// When GRATIA_ROLE=worker the public HTTP listener is skipped (only the
-// worker's gRPC/heartbeat endpoint remains, served by the gRPC server
-// scheduled for R5). Jobs and the LLM gateway still come up.
+// Run opens HTTP (api) or gRPC (worker) immediately. Postgres and object
+// storage are best-effort at boot and reconnect in the background; only
+// process config (GRATIA_ROLE, JWT_SECRET) is fatal. Handlers return 503
+// while dependencies are down; /livez stays healthy for Kubernetes liveness.
 func (s *Server) Run() {
 	startedAt := time.Now()
 
@@ -168,70 +167,26 @@ func (s *Server) Run() {
 	}
 	log.Printf("[boot] role=%s http=%t jobs=%t", role, role.IsAPI(), role.IsWorker())
 
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	if err := db.WaitForDatabase(ctx); err != nil {
-		cancel()
-		log.Fatalf("database: %v", err)
-	}
-	if err := db.RunMigrations(ctx); err != nil {
-		cancel()
-		log.Fatalf("database migrate: %v", err)
-	}
-	cancel()
-
-	if err := db.Connect(); err != nil {
-		log.Fatalf("database: %v", err)
-	}
+	ctx := context.Background()
 	defer db.Close()
 
-	ctx = context.Background()
-	var storageErr error
-	for attempt := 1; attempt <= 30; attempt++ {
-		storageErr = storage.InitFromEnv(ctx)
-		if storageErr == nil {
-			break
-		}
-		if attempt == 30 {
-			log.Fatalf("object storage: %v", storageErr)
-		}
-		log.Printf("object storage init retry %d/30: %v", attempt, storageErr)
-		time.Sleep(2 * time.Second)
-	}
-	queries := db.New(db.Pool)
-	if err := auth.EnsureAllUsersHaveAPIKeys(ctx, queries); err != nil {
-		log.Printf("api keys backfill: %v", err)
-	}
-	gateway := llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase())
-	if role.IsWorker() {
-		_ = jobs.StartRunner(ctx, queries, gateway)
-	} else {
-		log.Printf("[boot] role=api: background jobs runner disabled (worker pods only)")
-	}
-	jobs.ScheduleReconcileEvery(ctx, queries, 5*time.Minute)
-	jobs.ScheduleKnowledgeS3SyncEvery(ctx, queries, 60*time.Second)
-	jobs.ScheduleKnowledgeDriveSyncEvery(ctx, queries, 60*time.Second)
-	jobs.ScheduleKnowledgeGitSyncEvery(ctx, queries, 60*time.Second)
-	jobs.ScheduleKnowledgeWebSyncEvery(ctx, queries, 60*time.Second)
-	jobs.ScheduleKnowledgeMicrosoft365SyncEvery(ctx, queries, 60*time.Second)
+	// Never block the listener on external deps: recover in background.
+	storage.StartReconnectLoop(ctx, 15*time.Second)
+	db.StartBootstrapLoop(ctx, func() {
+		s.startJobsAndSchedulers(ctx, role)
+	})
 
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
 	}
-
 	addr := ":" + port
 
-	// Start background config reload for dynamic rate limiter (reads DB every 60s).
 	if s.rateLimiter != nil {
-		s.rateLimiter.StartReload(context.Background(), 60*time.Second)
+		s.rateLimiter.StartReload(ctx, 60*time.Second)
 	}
 
 	if !role.IsAPI() {
-		// Worker pod: skip the public HTTP listener and serve the gRPC
-		// health + job-router service on GRPC_PORT (default 8081). The
-		// gRPC port is what Kubernetes probes (and the api pod, post R6)
-		// dial into; until the job-router RPC lands, only the standard
-		// health check is available.
 		grpcAddr := ":" + os.Getenv("GRPC_PORT")
 		if grpcAddr == ":" {
 			grpcAddr = ":8081"
@@ -242,7 +197,7 @@ func (s *Server) Run() {
 				log.Printf("grpcserver: %v", err)
 			}
 		}()
-		log.Printf("[boot] role=worker: HTTP listener disabled; gRPC server on %s, jobs runner active", grpcSrv.Addr())
+		log.Printf("[boot] role=worker: HTTP listener disabled; gRPC server on %s", grpcSrv.Addr())
 		printStartupBanner("disabled", startedAt)
 		select {}
 	}
@@ -251,4 +206,24 @@ func (s *Server) Run() {
 	if err := http.ListenAndServe(addr, s.router); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatalf("http listen: %v", err)
 	}
+}
+
+func (s *Server) startJobsAndSchedulers(ctx context.Context, role roles.Role) {
+	queries := db.New(db.PoolHandle())
+	if err := auth.EnsureAllUsersHaveAPIKeys(ctx, queries); err != nil {
+		log.Printf("api keys backfill: %v", err)
+	}
+	gateway := llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase())
+	if role.IsWorker() {
+		_ = jobs.StartRunner(ctx, queries, gateway)
+		log.Printf("[boot] role=worker: background jobs runner started")
+	} else {
+		log.Printf("[boot] role=api: background jobs runner disabled (worker pods only)")
+	}
+	jobs.ScheduleReconcileEvery(ctx, queries, 5*time.Minute)
+	jobs.ScheduleKnowledgeS3SyncEvery(ctx, queries, 60*time.Second)
+	jobs.ScheduleKnowledgeDriveSyncEvery(ctx, queries, 60*time.Second)
+	jobs.ScheduleKnowledgeGitSyncEvery(ctx, queries, 60*time.Second)
+	jobs.ScheduleKnowledgeWebSyncEvery(ctx, queries, 60*time.Second)
+	jobs.ScheduleKnowledgeMicrosoft365SyncEvery(ctx, queries, 60*time.Second)
 }

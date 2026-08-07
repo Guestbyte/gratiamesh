@@ -74,17 +74,17 @@ spec:
           {{- end }}
           readinessProbe:
             httpGet:
-              path: {{ .Values.apiConfig.healthzPath | default "/healthz" }}
+              path: /livez
               port: {{ .Values.apiConfig.httpPort | default 8080 }}
-            initialDelaySeconds: {{ if and .Values.api.dev .Values.api.dev.enabled }}45{{ else }}5{{ end }}
+            initialDelaySeconds: {{ if and .Values.api.dev .Values.api.dev.enabled }}15{{ else }}5{{ end }}
             periodSeconds: 5
-            timeoutSeconds: 5
+            timeoutSeconds: 3
             failureThreshold: {{ if and .Values.api.dev .Values.api.dev.enabled }}12{{ else }}3{{ end }}
           livenessProbe:
             httpGet:
-              path: {{ .Values.apiConfig.healthzPath | default "/healthz" }}
+              path: /livez
               port: {{ .Values.apiConfig.httpPort | default 8080 }}
-            initialDelaySeconds: {{ if and .Values.api.dev .Values.api.dev.enabled }}120{{ else }}30{{ end }}
+            initialDelaySeconds: {{ if and .Values.api.dev .Values.api.dev.enabled }}30{{ else }}15{{ end }}
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 6

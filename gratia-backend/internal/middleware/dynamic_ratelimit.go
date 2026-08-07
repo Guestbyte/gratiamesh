@@ -15,6 +15,7 @@ import (
 // bypassPaths are never rate-limited (health, docs, static assets).
 var bypassPaths = []string{
 	"/health",
+	"/livez",
 	"/ready",
 	"/docs",
 	"/openapi.json",
