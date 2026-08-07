@@ -47,6 +47,7 @@ SET name = sqlc.arg('name'),
     microsoft365_folder_path = COALESCE(sqlc.narg('microsoft365_folder_path'), microsoft365_folder_path),
     microsoft365_file_pattern = COALESCE(sqlc.narg('microsoft365_file_pattern'), microsoft365_file_pattern),
     microsoft365_recursive = COALESCE(sqlc.narg('microsoft365_recursive'), microsoft365_recursive),
+    extraction_mode = COALESCE(sqlc.narg('extraction_mode'), extraction_mode),
     updated_at = now()
 WHERE id = sqlc.arg('id')
 RETURNING *;

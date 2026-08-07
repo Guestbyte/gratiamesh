@@ -105,6 +105,16 @@ type GratiaAppSetting struct {
 	DefaultAgentTokenQuota    []byte             `db:"default_agent_token_quota" json:"defaultAgentTokenQuota"`
 	DefaultLLMTokenQuota      []byte             `db:"default_llm_token_quota" json:"defaultLlmTokenQuota"`
 	TokenQuotaTimezone        string             `db:"token_quota_timezone" json:"tokenQuotaTimezone"`
+	// Global default extraction backend. tika = Apache Tika sidecar (default). internal = in-process Go stack (Fase 2+).
+	ExtractionMode string `db:"extraction_mode" json:"extractionMode"`
+	// Reserved for Fase 3 — toggles Bifrost multimodal OCR for scanned PDFs. Currently a no-op flag.
+	ExtractionOcrEnabled bool `db:"extraction_ocr_enabled" json:"extractionOcrEnabled"`
+	// Reserved for Fase 3 — vision LLM used to describe images extracted from documents.
+	ExtractionOcrLLMID uuid.NullUUID `db:"extraction_ocr_llm_id" json:"extractionOcrLlmId"`
+	// Reserved for Fase 3 — JSONB knobs (prompt, timeout, max_images, concurrency).
+	ExtractionOcrConfig []byte `db:"extraction_ocr_config" json:"extractionOcrConfig"`
+	// Hard ceiling applied by handlers.UploadKnowledge via http.MaxBytesReader and by extractText before parsers.
+	ExtractionMaxBytes int64 `db:"extraction_max_bytes" json:"extractionMaxBytes"`
 }
 
 type GratiaBackgroundJob struct {
@@ -344,6 +354,8 @@ type GratiaKnowledge struct {
 	Microsoft365LastDeltaToken pgtype.Text        `db:"microsoft365_last_delta_token" json:"microsoft365LastDeltaToken"`
 	Microsoft365SiteID         pgtype.Text        `db:"microsoft365_site_id" json:"microsoft365SiteId"`
 	Microsoft365DriveID        pgtype.Text        `db:"microsoft365_drive_id" json:"microsoft365DriveId"`
+	// inherit = app_settings.extraction_mode; tika|internal = override. Applies to all documents in this knowledge.
+	ExtractionMode string `db:"extraction_mode" json:"extractionMode"`
 }
 
 type GratiaKnowledgeChunk struct {

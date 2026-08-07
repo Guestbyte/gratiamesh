@@ -8,6 +8,7 @@ package db
 import (
 	"context"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -17,7 +18,7 @@ SET branding_avatar_mime = NULL,
     branding_avatar_data = NULL,
     branding_logo_url = NULL,
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes
 `
 
 func (q *Queries) ClearBrandingAvatar(ctx context.Context) (GratiaAppSetting, error) {
@@ -52,12 +53,17 @@ func (q *Queries) ClearBrandingAvatar(ctx context.Context) (GratiaAppSetting, er
 		&i.DefaultAgentTokenQuota,
 		&i.DefaultLLMTokenQuota,
 		&i.TokenQuotaTimezone,
+		&i.ExtractionMode,
+		&i.ExtractionOcrEnabled,
+		&i.ExtractionOcrLLMID,
+		&i.ExtractionOcrConfig,
+		&i.ExtractionMaxBytes,
 	)
 	return i, err
 }
 
 const getAppSettings = `-- name: GetAppSettings :one
-SELECT id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone FROM gratia.app_settings LIMIT 1
+SELECT id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes FROM gratia.app_settings LIMIT 1
 `
 
 func (q *Queries) GetAppSettings(ctx context.Context) (GratiaAppSetting, error) {
@@ -92,6 +98,11 @@ func (q *Queries) GetAppSettings(ctx context.Context) (GratiaAppSetting, error) 
 		&i.DefaultAgentTokenQuota,
 		&i.DefaultLLMTokenQuota,
 		&i.TokenQuotaTimezone,
+		&i.ExtractionMode,
+		&i.ExtractionOcrEnabled,
+		&i.ExtractionOcrLLMID,
+		&i.ExtractionOcrConfig,
+		&i.ExtractionMaxBytes,
 	)
 	return i, err
 }
@@ -102,7 +113,7 @@ SET branding_avatar_mime = $1,
     branding_avatar_data = $2,
     branding_logo_url = '/api/v1/branding/avatar',
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes
 `
 
 type SetBrandingAvatarParams struct {
@@ -142,6 +153,11 @@ func (q *Queries) SetBrandingAvatar(ctx context.Context, arg SetBrandingAvatarPa
 		&i.DefaultAgentTokenQuota,
 		&i.DefaultLLMTokenQuota,
 		&i.TokenQuotaTimezone,
+		&i.ExtractionMode,
+		&i.ExtractionOcrEnabled,
+		&i.ExtractionOcrLLMID,
+		&i.ExtractionOcrConfig,
+		&i.ExtractionMaxBytes,
 	)
 	return i, err
 }
@@ -171,34 +187,44 @@ SET current_embedding_model = $1,
     default_agent_token_quota = $21,
     default_llm_token_quota = $22,
     token_quota_timezone = $23,
+    extraction_mode = $24,
+    extraction_ocr_enabled = $25,
+    extraction_ocr_llm_id = $26,
+    extraction_ocr_config = $27,
+    extraction_max_bytes = $28,
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes
 `
 
 type UpdateAppSettingsParams struct {
-	CurrentEmbeddingModel     pgtype.Text `db:"current_embedding_model" json:"currentEmbeddingModel"`
-	PendingEmbeddingModel     pgtype.Text `db:"pending_embedding_model" json:"pendingEmbeddingModel"`
-	LogLevel                  string      `db:"log_level" json:"logLevel"`
-	MaxConcurrentUpstream     int32       `db:"max_concurrent_upstream" json:"maxConcurrentUpstream"`
-	DefaultChunkSize          int32       `db:"default_chunk_size" json:"defaultChunkSize"`
-	DefaultChunkOverlap       int32       `db:"default_chunk_overlap" json:"defaultChunkOverlap"`
-	HnswM                     int32       `db:"hnsw_m" json:"hnswM"`
-	HnswEfConstruction        int32       `db:"hnsw_ef_construction" json:"hnswEfConstruction"`
-	HnswEfSearch              int32       `db:"hnsw_ef_search" json:"hnswEfSearch"`
-	RateLimitEnabled          bool        `db:"rate_limit_enabled" json:"rateLimitEnabled"`
-	RateLimitPerMinute        int32       `db:"rate_limit_per_minute" json:"rateLimitPerMinute"`
-	BrandingName              pgtype.Text `db:"branding_name" json:"brandingName"`
-	BrandingLogoURL           pgtype.Text `db:"branding_logo_url" json:"brandingLogoUrl"`
-	LLMProviderDefaults       []byte      `db:"llm_provider_defaults" json:"llmProviderDefaults"`
-	DashboardStatsHours       int32       `db:"dashboard_stats_hours" json:"dashboardStatsHours"`
-	KnowledgeS3MaxObjects     int32       `db:"knowledge_s3_max_objects" json:"knowledgeS3MaxObjects"`
-	KnowledgeS3MaxEnqueue     int32       `db:"knowledge_s3_max_enqueue" json:"knowledgeS3MaxEnqueue"`
-	KnowledgeS3EnqueueBatch   int32       `db:"knowledge_s3_enqueue_batch" json:"knowledgeS3EnqueueBatch"`
-	KnowledgeIngestMaxPending int32       `db:"knowledge_ingest_max_pending" json:"knowledgeIngestMaxPending"`
-	DefaultUserTokenQuota     []byte      `db:"default_user_token_quota" json:"defaultUserTokenQuota"`
-	DefaultAgentTokenQuota    []byte      `db:"default_agent_token_quota" json:"defaultAgentTokenQuota"`
-	DefaultLLMTokenQuota      []byte      `db:"default_llm_token_quota" json:"defaultLlmTokenQuota"`
-	TokenQuotaTimezone        string      `db:"token_quota_timezone" json:"tokenQuotaTimezone"`
+	CurrentEmbeddingModel     pgtype.Text   `db:"current_embedding_model" json:"currentEmbeddingModel"`
+	PendingEmbeddingModel     pgtype.Text   `db:"pending_embedding_model" json:"pendingEmbeddingModel"`
+	LogLevel                  string        `db:"log_level" json:"logLevel"`
+	MaxConcurrentUpstream     int32         `db:"max_concurrent_upstream" json:"maxConcurrentUpstream"`
+	DefaultChunkSize          int32         `db:"default_chunk_size" json:"defaultChunkSize"`
+	DefaultChunkOverlap       int32         `db:"default_chunk_overlap" json:"defaultChunkOverlap"`
+	HnswM                     int32         `db:"hnsw_m" json:"hnswM"`
+	HnswEfConstruction        int32         `db:"hnsw_ef_construction" json:"hnswEfConstruction"`
+	HnswEfSearch              int32         `db:"hnsw_ef_search" json:"hnswEfSearch"`
+	RateLimitEnabled          bool          `db:"rate_limit_enabled" json:"rateLimitEnabled"`
+	RateLimitPerMinute        int32         `db:"rate_limit_per_minute" json:"rateLimitPerMinute"`
+	BrandingName              pgtype.Text   `db:"branding_name" json:"brandingName"`
+	BrandingLogoURL           pgtype.Text   `db:"branding_logo_url" json:"brandingLogoUrl"`
+	LLMProviderDefaults       []byte        `db:"llm_provider_defaults" json:"llmProviderDefaults"`
+	DashboardStatsHours       int32         `db:"dashboard_stats_hours" json:"dashboardStatsHours"`
+	KnowledgeS3MaxObjects     int32         `db:"knowledge_s3_max_objects" json:"knowledgeS3MaxObjects"`
+	KnowledgeS3MaxEnqueue     int32         `db:"knowledge_s3_max_enqueue" json:"knowledgeS3MaxEnqueue"`
+	KnowledgeS3EnqueueBatch   int32         `db:"knowledge_s3_enqueue_batch" json:"knowledgeS3EnqueueBatch"`
+	KnowledgeIngestMaxPending int32         `db:"knowledge_ingest_max_pending" json:"knowledgeIngestMaxPending"`
+	DefaultUserTokenQuota     []byte        `db:"default_user_token_quota" json:"defaultUserTokenQuota"`
+	DefaultAgentTokenQuota    []byte        `db:"default_agent_token_quota" json:"defaultAgentTokenQuota"`
+	DefaultLLMTokenQuota      []byte        `db:"default_llm_token_quota" json:"defaultLlmTokenQuota"`
+	TokenQuotaTimezone        string        `db:"token_quota_timezone" json:"tokenQuotaTimezone"`
+	ExtractionMode            string        `db:"extraction_mode" json:"extractionMode"`
+	ExtractionOcrEnabled      bool          `db:"extraction_ocr_enabled" json:"extractionOcrEnabled"`
+	ExtractionOcrLLMID        uuid.NullUUID `db:"extraction_ocr_llm_id" json:"extractionOcrLlmId"`
+	ExtractionOcrConfig       []byte        `db:"extraction_ocr_config" json:"extractionOcrConfig"`
+	ExtractionMaxBytes        int64         `db:"extraction_max_bytes" json:"extractionMaxBytes"`
 }
 
 func (q *Queries) UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsParams) (GratiaAppSetting, error) {
@@ -226,6 +252,11 @@ func (q *Queries) UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsPa
 		arg.DefaultAgentTokenQuota,
 		arg.DefaultLLMTokenQuota,
 		arg.TokenQuotaTimezone,
+		arg.ExtractionMode,
+		arg.ExtractionOcrEnabled,
+		arg.ExtractionOcrLLMID,
+		arg.ExtractionOcrConfig,
+		arg.ExtractionMaxBytes,
 	)
 	var i GratiaAppSetting
 	err := row.Scan(
@@ -257,6 +288,11 @@ func (q *Queries) UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsPa
 		&i.DefaultAgentTokenQuota,
 		&i.DefaultLLMTokenQuota,
 		&i.TokenQuotaTimezone,
+		&i.ExtractionMode,
+		&i.ExtractionOcrEnabled,
+		&i.ExtractionOcrLLMID,
+		&i.ExtractionOcrConfig,
+		&i.ExtractionMaxBytes,
 	)
 	return i, err
 }
