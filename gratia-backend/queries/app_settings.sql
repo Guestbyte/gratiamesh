@@ -26,6 +26,11 @@ SET current_embedding_model = $1,
     default_agent_token_quota = $21,
     default_llm_token_quota = $22,
     token_quota_timezone = $23,
+    extraction_mode = $24,
+    extraction_ocr_enabled = $25,
+    extraction_ocr_llm_id = $26,
+    extraction_ocr_config = $27,
+    extraction_max_bytes = $28,
     updated_at = now()
 RETURNING *;
 
