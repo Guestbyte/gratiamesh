@@ -17,7 +17,7 @@ SET branding_avatar_mime = NULL,
     branding_avatar_data = NULL,
     branding_logo_url = NULL,
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone
 `
 
 func (q *Queries) ClearBrandingAvatar(ctx context.Context) (GratiaAppSetting, error) {
@@ -48,12 +48,16 @@ func (q *Queries) ClearBrandingAvatar(ctx context.Context) (GratiaAppSetting, er
 		&i.KnowledgeS3MaxEnqueue,
 		&i.KnowledgeS3EnqueueBatch,
 		&i.KnowledgeIngestMaxPending,
+		&i.DefaultUserTokenQuota,
+		&i.DefaultAgentTokenQuota,
+		&i.DefaultLLMTokenQuota,
+		&i.TokenQuotaTimezone,
 	)
 	return i, err
 }
 
 const getAppSettings = `-- name: GetAppSettings :one
-SELECT id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending FROM gratia.app_settings LIMIT 1
+SELECT id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone FROM gratia.app_settings LIMIT 1
 `
 
 func (q *Queries) GetAppSettings(ctx context.Context) (GratiaAppSetting, error) {
@@ -84,6 +88,10 @@ func (q *Queries) GetAppSettings(ctx context.Context) (GratiaAppSetting, error) 
 		&i.KnowledgeS3MaxEnqueue,
 		&i.KnowledgeS3EnqueueBatch,
 		&i.KnowledgeIngestMaxPending,
+		&i.DefaultUserTokenQuota,
+		&i.DefaultAgentTokenQuota,
+		&i.DefaultLLMTokenQuota,
+		&i.TokenQuotaTimezone,
 	)
 	return i, err
 }
@@ -94,7 +102,7 @@ SET branding_avatar_mime = $1,
     branding_avatar_data = $2,
     branding_logo_url = '/api/v1/branding/avatar',
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone
 `
 
 type SetBrandingAvatarParams struct {
@@ -130,6 +138,10 @@ func (q *Queries) SetBrandingAvatar(ctx context.Context, arg SetBrandingAvatarPa
 		&i.KnowledgeS3MaxEnqueue,
 		&i.KnowledgeS3EnqueueBatch,
 		&i.KnowledgeIngestMaxPending,
+		&i.DefaultUserTokenQuota,
+		&i.DefaultAgentTokenQuota,
+		&i.DefaultLLMTokenQuota,
+		&i.TokenQuotaTimezone,
 	)
 	return i, err
 }
@@ -155,8 +167,12 @@ SET current_embedding_model = $1,
     knowledge_s3_max_enqueue = $17,
     knowledge_s3_enqueue_batch = $18,
     knowledge_ingest_max_pending = $19,
+    default_user_token_quota = $20,
+    default_agent_token_quota = $21,
+    default_llm_token_quota = $22,
+    token_quota_timezone = $23,
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone
 `
 
 type UpdateAppSettingsParams struct {
@@ -179,6 +195,10 @@ type UpdateAppSettingsParams struct {
 	KnowledgeS3MaxEnqueue     int32       `db:"knowledge_s3_max_enqueue" json:"knowledgeS3MaxEnqueue"`
 	KnowledgeS3EnqueueBatch   int32       `db:"knowledge_s3_enqueue_batch" json:"knowledgeS3EnqueueBatch"`
 	KnowledgeIngestMaxPending int32       `db:"knowledge_ingest_max_pending" json:"knowledgeIngestMaxPending"`
+	DefaultUserTokenQuota     []byte      `db:"default_user_token_quota" json:"defaultUserTokenQuota"`
+	DefaultAgentTokenQuota    []byte      `db:"default_agent_token_quota" json:"defaultAgentTokenQuota"`
+	DefaultLLMTokenQuota      []byte      `db:"default_llm_token_quota" json:"defaultLlmTokenQuota"`
+	TokenQuotaTimezone        string      `db:"token_quota_timezone" json:"tokenQuotaTimezone"`
 }
 
 func (q *Queries) UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsParams) (GratiaAppSetting, error) {
@@ -202,6 +222,10 @@ func (q *Queries) UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsPa
 		arg.KnowledgeS3MaxEnqueue,
 		arg.KnowledgeS3EnqueueBatch,
 		arg.KnowledgeIngestMaxPending,
+		arg.DefaultUserTokenQuota,
+		arg.DefaultAgentTokenQuota,
+		arg.DefaultLLMTokenQuota,
+		arg.TokenQuotaTimezone,
 	)
 	var i GratiaAppSetting
 	err := row.Scan(
@@ -229,6 +253,10 @@ func (q *Queries) UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsPa
 		&i.KnowledgeS3MaxEnqueue,
 		&i.KnowledgeS3EnqueueBatch,
 		&i.KnowledgeIngestMaxPending,
+		&i.DefaultUserTokenQuota,
+		&i.DefaultAgentTokenQuota,
+		&i.DefaultLLMTokenQuota,
+		&i.TokenQuotaTimezone,
 	)
 	return i, err
 }

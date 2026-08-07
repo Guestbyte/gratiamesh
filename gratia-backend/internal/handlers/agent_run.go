@@ -14,6 +14,7 @@ import (
 	"gratia/internal/auth"
 	"gratia/internal/chatmedia"
 	"gratia/internal/db"
+	"gratia/internal/guardrails"
 	"gratia/internal/httpx"
 	"gratia/internal/llmgateway"
 	"gratia/internal/observability"
@@ -105,6 +106,19 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	if agents.NormalizeAgentType(agent.AgentType) == agents.TypeExternal {
 		httpx.WriteError(w, http.StatusNotImplemented, "external agents are not executed in GratiaMesh yet")
 		return
+	}
+
+	userIDStr, _ := auth.CurrentUserID(ctx)
+	userID, _ := uuid.Parse(userIDStr)
+	if userID != uuid.Nil {
+		subjects := guardrails.Subjects{
+			UserID:  userID,
+			AgentID: uuid.NullUUID{UUID: agent.ID, Valid: true},
+			LLMID:   agent.LLMID,
+		}
+		if !enforceTokenQuotas(w, ctx, queries, subjects) {
+			return
+		}
 	}
 
 	sessionID, err := resolveAgentSession(ctx, queries, req.SessionID, agentID)

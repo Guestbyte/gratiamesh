@@ -42,6 +42,7 @@ type GratiaAgent struct {
 	AvatarStorageKey    pgtype.Text   `db:"avatar_storage_key" json:"avatarStorageKey"`
 	OrchestrationConfig []byte        `db:"orchestration_config" json:"orchestrationConfig"`
 	RagMode             string        `db:"rag_mode" json:"ragMode"`
+	TokenQuota          []byte        `db:"token_quota" json:"tokenQuota"`
 }
 
 type GratiaAgentRun struct {
@@ -98,6 +99,10 @@ type GratiaAppSetting struct {
 	KnowledgeS3MaxEnqueue     int32              `db:"knowledge_s3_max_enqueue" json:"knowledgeS3MaxEnqueue"`
 	KnowledgeS3EnqueueBatch   int32              `db:"knowledge_s3_enqueue_batch" json:"knowledgeS3EnqueueBatch"`
 	KnowledgeIngestMaxPending int32              `db:"knowledge_ingest_max_pending" json:"knowledgeIngestMaxPending"`
+	DefaultUserTokenQuota     []byte             `db:"default_user_token_quota" json:"defaultUserTokenQuota"`
+	DefaultAgentTokenQuota    []byte             `db:"default_agent_token_quota" json:"defaultAgentTokenQuota"`
+	DefaultLLMTokenQuota      []byte             `db:"default_llm_token_quota" json:"defaultLlmTokenQuota"`
+	TokenQuotaTimezone        string             `db:"token_quota_timezone" json:"tokenQuotaTimezone"`
 }
 
 type GratiaBackgroundJob struct {
@@ -451,6 +456,7 @@ type GratiaLLM struct {
 	Extra           []byte             `db:"extra" json:"extra"`
 	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	TokenQuota      []byte             `db:"token_quota" json:"tokenQuota"`
 }
 
 type GratiaLLMProvider struct {
@@ -500,6 +506,7 @@ type GratiaUsageLog struct {
 	LLMID        uuid.NullUUID      `db:"llm_id" json:"llmId"`
 	StatusCode   pgtype.Int4        `db:"status_code" json:"statusCode"`
 	Source       string             `db:"source" json:"source"`
+	AgentID      uuid.NullUUID      `db:"agent_id" json:"agentId"`
 }
 
 type GratiaUser struct {
@@ -511,4 +518,5 @@ type GratiaUser struct {
 	Enabled      bool               `db:"enabled" json:"enabled"`
 	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	UpdatedAt    pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	TokenQuota   []byte             `db:"token_quota" json:"tokenQuota"`
 }

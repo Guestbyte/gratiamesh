@@ -310,6 +310,15 @@
         const orch = parseOrchestrationConfig(a.orchestrationConfig || a.orchestration_config);
         renderOrchestrationAgents('edit-orchestration-agents', orchestrationSelectedIds(orch, mode), a.id);
         syncOrchestrationPanels('edit');
+        const mount = document.getElementById('edit-agent-token-quota-mount');
+        if (mount && window.GMTokenQuota && !mount.dataset.mounted) {
+          mount.innerHTML = GMTokenQuota.fieldsetHTML('edit-agent-tq', 'Token quota', true);
+          mount.dataset.mounted = '1';
+          GMTokenQuota.bind('edit-agent-tq');
+        }
+        if (window.GMTokenQuota) {
+          GMTokenQuota.fill('edit-agent-tq', a.tokenQuota || a.token_quota || null);
+        }
         GMModals['editAgentModal'].open();
       } catch (e) {}
     }
@@ -323,6 +332,15 @@
       renderKnowledgeCheckboxes('create-knowledge-ids', []);
       renderOrchestrationAgents('create-orchestration-agents', [], null);
       syncOrchestrationPanels('create');
+      const mount = document.getElementById('create-agent-token-quota-mount');
+      if (mount && window.GMTokenQuota && !mount.dataset.mounted) {
+        mount.innerHTML = GMTokenQuota.fieldsetHTML('create-agent-tq', 'Token quota', true);
+        mount.dataset.mounted = '1';
+        GMTokenQuota.bind('create-agent-tq');
+      }
+      if (window.GMTokenQuota) {
+        GMTokenQuota.fill('create-agent-tq', null);
+      }
       GMModals['createAgentModal'].open();
     }
 
@@ -371,6 +389,7 @@
       if (llmVal) body.llm_id = llmVal;
       const kids = readKnowledgeIds('create-knowledge-ids');
       if (kids.length) body.knowledge_ids = kids;
+      if (window.GMTokenQuota) body.token_quota = GMTokenQuota.read('create-agent-tq');
       try {
         const res = await fetch('/api/v1/agents', {
           method: 'POST',
@@ -411,6 +430,7 @@
         : { children: [], steps: [] };
       if (editLlm) body.llm_id = editLlm;
       body.knowledge_ids = readKnowledgeIds('edit-knowledge-ids');
+      if (window.GMTokenQuota) body.token_quota = GMTokenQuota.read('edit-agent-tq');
       try {
         const res = await fetch('/api/v1/agents/' + id, {
           method: 'PUT',

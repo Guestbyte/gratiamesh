@@ -18,13 +18,16 @@ Sin enforcement, los mitos del artículo (coste descontrolado, respuestas sin co
 
 ### Fase 1 — FinOps básico (P0)
 
+> **Implementación UI-first (periodos + user/agent/llm):** [`PLAN_FINOPS_TOKEN_QUOTAS.md`](PLAN_FINOPS_TOKEN_QUOTAS.md).  
+> V1 no usa YAML como path de config; presets YAML quedan como seed/docs.
+
 | Ítem | Descripción | Superficie |
 |------|-------------|------------|
-| G1.1 | `users.daily_token_limit` columna + migración | `migrations/`, `queries/users.sql` |
-| G1.2 | Evaluador `token_quota` pre-chat/agent | `internal/guardrails/` |
-| G1.3 | Consumo desde `usage_log` (ventana día, timezone) | sqlc + guardrails |
-| G1.4 | HTTP 403 + JSON al superar; header `warn` opcional | handlers chat, agent proxy |
-| G1.5 | UI admin: editar límite por usuario | `gratia-frontend` users |
+| G1.1 | `token_quota` JSONB en users/agents/llms + defaults en `app_settings` | `migrations/`, queries |
+| G1.2 | Evaluador `token_quota` pre-chat/agent (AND de subjects) | `internal/guardrails/` |
+| G1.3 | Consumo desde `usage_log` (calendario o rolling; `agent_id` columna) | sqlc + guardrails |
+| G1.4 | HTTP 403 + JSON al superar | handlers chat, agent, completions |
+| G1.5 | UI admin: Settings defaults + Users/Agents/LLMs | `gratia-frontend` |
 | G1.6 | **`spend_cap` + `max_retries` por agente** (techo por run / bucle) | `internal/guardrails/`, agentrun, presets |
 
 **G1.6 — responsabilidad tipo ADP (Capa 3):** la cuota diaria (`token_quota`) evita quiebra de periodo; el **spend cap por run** y **max retries** evitan bucles caros en una sola invocación (análogo al “max retries” del validate-change en ADP). Ver [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md) §3.3.

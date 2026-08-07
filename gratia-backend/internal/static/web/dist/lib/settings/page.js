@@ -79,6 +79,85 @@
             prev.hidden = true;
           }
         }
+        const tz = document.getElementById('app-token-quota-tz');
+        if (tz) tz.value = d.token_quota_timezone || 'UTC';
+        if (window.GMTokenQuota) {
+          const defTz = d.token_quota_timezone || 'UTC';
+          // Settings defaults: no "inherit" — unlimited or custom.
+          GMTokenQuota.fill('tq-user', d.default_user_token_quota, { defaultTz: defTz, forceMode: d.default_user_token_quota == null ? 'unlimited' : undefined });
+          if (d.default_user_token_quota == null) {
+            const m = document.getElementById('tq-user-mode');
+            if (m) m.value = 'unlimited';
+            GMTokenQuota.sync('tq-user');
+          }
+          GMTokenQuota.fill('tq-agent', d.default_agent_token_quota, { defaultTz: defTz });
+          if (d.default_agent_token_quota == null) {
+            const m = document.getElementById('tq-agent-mode');
+            if (m) m.value = 'unlimited';
+            GMTokenQuota.sync('tq-agent');
+          }
+          GMTokenQuota.fill('tq-llm', d.default_llm_token_quota, { defaultTz: defTz });
+          if (d.default_llm_token_quota == null) {
+            const m = document.getElementById('tq-llm-mode');
+            if (m) m.value = 'unlimited';
+            GMTokenQuota.sync('tq-llm');
+          }
+        }
+      }
+
+      function mountFinopsQuotas() {
+        if (!window.GMTokenQuota) return;
+        const mounts = [
+          ['settings-quota-user', 'tq-user', 'Default · Users'],
+          ['settings-quota-agent', 'tq-agent', 'Default · Agents'],
+          ['settings-quota-llm', 'tq-llm', 'Default · LLMs'],
+        ];
+        mounts.forEach(([id, prefix, title]) => {
+          const el = document.getElementById(id);
+          if (!el || el.dataset.mounted) return;
+          el.innerHTML = GMTokenQuota.fieldsetHTML(prefix, title, false);
+          el.dataset.mounted = '1';
+          GMTokenQuota.bind(prefix);
+        });
+      }
+
+      async function saveFinops() {
+        showError('');
+        const st = document.getElementById('app-settings-finops-save-status');
+        if (st) {
+          st.classList.add('hidden');
+          st.textContent = '';
+        }
+        const tzEl = document.getElementById('app-token-quota-tz');
+        const tz = (tzEl && tzEl.value.trim()) || 'UTC';
+        const body = {
+          token_quota_timezone: tz,
+          default_user_token_quota: GMTokenQuota.read('tq-user'),
+          default_agent_token_quota: GMTokenQuota.read('tq-agent'),
+          default_llm_token_quota: GMTokenQuota.read('tq-llm'),
+        };
+        // Unlimited → {limit_tokens:0}; inherit not used on settings (read returns null for inherit — map to null clear)
+        try {
+          const res = await fetch('/api/v1/app-settings', {
+            method: 'PATCH',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          if (!res.ok) {
+            const j = await res.json().catch(() => ({}));
+            throw new Error(j.error || 'HTTP ' + res.status);
+          }
+          const d = await res.json();
+          fillForm(d);
+          if (st) {
+            st.textContent = 'FinOps saved.';
+            st.classList.remove('hidden');
+            setTimeout(() => st.classList.add('hidden'), 4000);
+          }
+        } catch (e) {
+          showError(e.message || String(e));
+        }
       }
 
       async function loadSettings() {
@@ -273,8 +352,10 @@
 
       document.getElementById('app-settings-save')?.addEventListener('click', saveSettings);
       document.getElementById('app-settings-s3-save')?.addEventListener('click', saveS3Settings);
+      document.getElementById('app-settings-finops-save')?.addEventListener('click', saveFinops);
       document.getElementById('app-brand-avatar-upload')?.addEventListener('click', uploadAvatar);
       document.getElementById('app-brand-avatar-remove')?.addEventListener('click', removeAvatar);
 
+      mountFinopsQuotas();
       loadSettings();
     })();

@@ -64,9 +64,9 @@ func (q *Queries) CountAgentsByType(ctx context.Context) ([]CountAgentsByTypeRow
 }
 
 const createAgent = `-- name: CreateAgent :one
-INSERT INTO gratia.agents (indicator, name, agent_type, llm_id, description, system_prompt, temperature, enabled, avatar_url, knowledge_ids, chat_memory_limit, orchestration_config)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE($12::jsonb, '{}'::jsonb))
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode
+INSERT INTO gratia.agents (indicator, name, agent_type, llm_id, description, system_prompt, temperature, enabled, avatar_url, knowledge_ids, chat_memory_limit, orchestration_config, token_quota)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE($12::jsonb, '{}'::jsonb), $13)
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota
 `
 
 type CreateAgentParams struct {
@@ -82,6 +82,7 @@ type CreateAgentParams struct {
 	KnowledgeIds        []uuid.UUID   `db:"knowledge_ids" json:"knowledgeIds"`
 	ChatMemoryLimit     int32         `db:"chat_memory_limit" json:"chatMemoryLimit"`
 	OrchestrationConfig []byte        `db:"orchestration_config" json:"orchestrationConfig"`
+	TokenQuota          []byte        `db:"token_quota" json:"tokenQuota"`
 }
 
 func (q *Queries) CreateAgent(ctx context.Context, arg CreateAgentParams) (GratiaAgent, error) {
@@ -98,6 +99,7 @@ func (q *Queries) CreateAgent(ctx context.Context, arg CreateAgentParams) (Grati
 		arg.KnowledgeIds,
 		arg.ChatMemoryLimit,
 		arg.OrchestrationConfig,
+		arg.TokenQuota,
 	)
 	var i GratiaAgent
 	err := row.Scan(
@@ -119,6 +121,7 @@ func (q *Queries) CreateAgent(ctx context.Context, arg CreateAgentParams) (Grati
 		&i.AvatarStorageKey,
 		&i.OrchestrationConfig,
 		&i.RagMode,
+		&i.TokenQuota,
 	)
 	return i, err
 }
@@ -133,7 +136,7 @@ func (q *Queries) DeleteAgent(ctx context.Context, id uuid.UUID) error {
 }
 
 const getAgentByID = `-- name: GetAgentByID :one
-SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode FROM gratia.agents WHERE id = $1
+SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota FROM gratia.agents WHERE id = $1
 `
 
 func (q *Queries) GetAgentByID(ctx context.Context, id uuid.UUID) (GratiaAgent, error) {
@@ -158,12 +161,13 @@ func (q *Queries) GetAgentByID(ctx context.Context, id uuid.UUID) (GratiaAgent, 
 		&i.AvatarStorageKey,
 		&i.OrchestrationConfig,
 		&i.RagMode,
+		&i.TokenQuota,
 	)
 	return i, err
 }
 
 const getAgentByIndicator = `-- name: GetAgentByIndicator :one
-SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode FROM gratia.agents WHERE indicator = $1
+SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota FROM gratia.agents WHERE indicator = $1
 `
 
 func (q *Queries) GetAgentByIndicator(ctx context.Context, indicator string) (GratiaAgent, error) {
@@ -188,12 +192,13 @@ func (q *Queries) GetAgentByIndicator(ctx context.Context, indicator string) (Gr
 		&i.AvatarStorageKey,
 		&i.OrchestrationConfig,
 		&i.RagMode,
+		&i.TokenQuota,
 	)
 	return i, err
 }
 
 const listAgents = `-- name: ListAgents :many
-SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode FROM gratia.agents ORDER BY created_at DESC LIMIT $1 OFFSET $2
+SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota FROM gratia.agents ORDER BY created_at DESC LIMIT $1 OFFSET $2
 `
 
 type ListAgentsParams struct {
@@ -229,6 +234,7 @@ func (q *Queries) ListAgents(ctx context.Context, arg ListAgentsParams) ([]Grati
 			&i.AvatarStorageKey,
 			&i.OrchestrationConfig,
 			&i.RagMode,
+			&i.TokenQuota,
 		); err != nil {
 			return nil, err
 		}
@@ -242,9 +248,9 @@ func (q *Queries) ListAgents(ctx context.Context, arg ListAgentsParams) ([]Grati
 
 const updateAgent = `-- name: UpdateAgent :one
 UPDATE gratia.agents
-SET name = $2, agent_type = $3, llm_id = $4, description = $5, system_prompt = $6, temperature = $7, enabled = $8, avatar_url = $9, knowledge_ids = $10, chat_memory_limit = $11, orchestration_config = COALESCE($12::jsonb, orchestration_config), updated_at = now()
+SET name = $2, agent_type = $3, llm_id = $4, description = $5, system_prompt = $6, temperature = $7, enabled = $8, avatar_url = $9, knowledge_ids = $10, chat_memory_limit = $11, orchestration_config = COALESCE($12::jsonb, orchestration_config), token_quota = $13, updated_at = now()
 WHERE id = $1
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota
 `
 
 type UpdateAgentParams struct {
@@ -260,6 +266,7 @@ type UpdateAgentParams struct {
 	KnowledgeIds        []uuid.UUID   `db:"knowledge_ids" json:"knowledgeIds"`
 	ChatMemoryLimit     int32         `db:"chat_memory_limit" json:"chatMemoryLimit"`
 	OrchestrationConfig []byte        `db:"orchestration_config" json:"orchestrationConfig"`
+	TokenQuota          []byte        `db:"token_quota" json:"tokenQuota"`
 }
 
 func (q *Queries) UpdateAgent(ctx context.Context, arg UpdateAgentParams) (GratiaAgent, error) {
@@ -276,6 +283,7 @@ func (q *Queries) UpdateAgent(ctx context.Context, arg UpdateAgentParams) (Grati
 		arg.KnowledgeIds,
 		arg.ChatMemoryLimit,
 		arg.OrchestrationConfig,
+		arg.TokenQuota,
 	)
 	var i GratiaAgent
 	err := row.Scan(
@@ -297,6 +305,7 @@ func (q *Queries) UpdateAgent(ctx context.Context, arg UpdateAgentParams) (Grati
 		&i.AvatarStorageKey,
 		&i.OrchestrationConfig,
 		&i.RagMode,
+		&i.TokenQuota,
 	)
 	return i, err
 }

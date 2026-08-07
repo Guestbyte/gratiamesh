@@ -83,7 +83,7 @@ func (q *Queries) GetAPIKeyByHash(ctx context.Context, keyHash string) (GratiaAP
 }
 
 const listUsersWithoutAPIKeys = `-- name: ListUsersWithoutAPIKeys :many
-SELECT u.id, u.email, u.name, u.password_hash, u.role, u.enabled, u.created_at, u.updated_at
+SELECT u.id, u.email, u.name, u.password_hash, u.role, u.enabled, u.created_at, u.updated_at, u.token_quota
 FROM gratia.users u
 WHERE NOT EXISTS (
     SELECT 1 FROM gratia.api_keys k WHERE k.user_id = u.id
@@ -109,6 +109,7 @@ func (q *Queries) ListUsersWithoutAPIKeys(ctx context.Context) ([]GratiaUser, er
 			&i.Enabled,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.TokenQuota,
 		); err != nil {
 			return nil, err
 		}

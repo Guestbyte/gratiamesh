@@ -1,6 +1,6 @@
 -- name: CreateLLM :one
-INSERT INTO gratia.llms (name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+INSERT INTO gratia.llms (name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, token_quota)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, sqlc.narg('token_quota'))
 RETURNING *;
 
 -- name: GetLLMByID :one
@@ -21,7 +21,8 @@ SELECT COUNT(*)::bigint FROM gratia.llms;
 -- name: UpdateLLM :one
 UPDATE gratia.llms
 SET name = $2, provider = $3, model_name = $4, base_url = $5, api_key = $6, enabled = $7,
-    max_input_tokens = $8, max_output_tokens = $9, temperature = $10, extra = $11, updated_at = now()
+    max_input_tokens = $8, max_output_tokens = $9, temperature = $10, extra = $11,
+    token_quota = sqlc.narg('token_quota'), updated_at = now()
 WHERE id = $1
 RETURNING *;
 

@@ -27,6 +27,7 @@ type llmResponse struct {
 	Extra           json.RawMessage    `json:"extra,omitempty"`
 	CreatedAt       pgtype.Timestamptz `json:"createdAt"`
 	UpdatedAt       pgtype.Timestamptz `json:"updatedAt"`
+	TokenQuota      any                `json:"tokenQuota,omitempty"`
 	AgentCount      int64              `json:"agent_count,omitempty"`
 	KnowledgeCount  int64              `json:"knowledge_count,omitempty"`
 	CanDelete       bool               `json:"can_delete,omitempty"`
@@ -50,6 +51,7 @@ func newLLMResponse(l db.GratiaLLM) llmResponse {
 		Temperature:     l.Temperature,
 		CreatedAt:       l.CreatedAt,
 		UpdatedAt:       l.UpdatedAt,
+		TokenQuota:      tokenQuotaAPI(l.TokenQuota),
 	}
 	if len(l.Extra) > 0 {
 		r.Extra = json.RawMessage(l.Extra)

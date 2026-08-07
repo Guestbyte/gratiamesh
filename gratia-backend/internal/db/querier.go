@@ -240,6 +240,9 @@ type Querier interface {
 	SetBrandingAvatarObject(ctx context.Context, arg SetBrandingAvatarObjectParams) (GratiaAppSetting, error)
 	SetLLMEnabled(ctx context.Context, arg SetLLMEnabledParams) (GratiaLLM, error)
 	SumUsageTokensChatSince(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error)
+	SumUsageTokensForAgentSince(ctx context.Context, arg SumUsageTokensForAgentSinceParams) (int64, error)
+	SumUsageTokensForLLMSince(ctx context.Context, arg SumUsageTokensForLLMSinceParams) (int64, error)
+	SumUsageTokensForUserSince(ctx context.Context, arg SumUsageTokensForUserSinceParams) (int64, error)
 	TopLLMsByUsageSince(ctx context.Context, arg TopLLMsByUsageSinceParams) ([]TopLLMsByUsageSinceRow, error)
 	TopUsersByUsageSince(ctx context.Context, arg TopUsersByUsageSinceParams) ([]TopUsersByUsageSinceRow, error)
 	TouchBackgroundJobHeartbeat(ctx context.Context, id int64) error

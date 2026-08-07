@@ -10,6 +10,7 @@ import (
 
 	"gratia/internal/auth"
 	"gratia/internal/db"
+	"gratia/internal/guardrails"
 	"gratia/internal/llmgateway"
 	"gratia/internal/observability"
 
@@ -59,6 +60,28 @@ func ChatCompletions(w http.ResponseWriter, r *http.Request) {
 		logChatFailure(ctx, "prepare", meta, err)
 		writeChatError(w, http.StatusBadRequest, err.Error())
 		return
+	}
+
+	if userIDStr, authErr := auth.CurrentUserID(ctx); authErr == nil {
+		if userID, parseErr := uuid.Parse(userIDStr); parseErr == nil {
+			subjects := guardrails.Subjects{UserID: userID}
+			if target.kind == chatTargetAgent {
+				subjects.AgentID = uuid.NullUUID{UUID: target.agent.ID, Valid: true}
+				subjects.LLMID = target.agent.LLMID
+			} else if target.kind == chatTargetLLM {
+				subjects.LLMID = uuid.NullUUID{UUID: target.llm.ID, Valid: true}
+			}
+			d, qerr := guardrails.EvaluateTokenQuotas(ctx, queries, subjects, time.Now().UTC())
+			if qerr != nil {
+				logChatFailure(ctx, "token_quota", meta, qerr)
+				writeChatError(w, http.StatusInternalServerError, "token quota check failed")
+				return
+			}
+			if !d.Allow {
+				writeTokenQuotaExceeded(w, d)
+				return
+			}
+		}
 	}
 
 	if target.kind == chatTargetAgent {

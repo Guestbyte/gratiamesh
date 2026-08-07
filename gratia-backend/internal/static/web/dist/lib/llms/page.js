@@ -403,6 +403,13 @@
       setLlmModalTitle('New LLM');
       clearLlmTestResult();
       resetLlmSaveButton();
+      const mount = document.getElementById('llm-token-quota-mount');
+      if (mount && window.GMTokenQuota && !mount.dataset.mounted) {
+        mount.innerHTML = GMTokenQuota.fieldsetHTML('llm-tq', 'Token quota', true);
+        mount.dataset.mounted = '1';
+        GMTokenQuota.bind('llm-tq');
+      }
+      if (window.GMTokenQuota) GMTokenQuota.fill('llm-tq', null);
       GMModals['llmModal'].open();
     }
 
@@ -417,6 +424,15 @@
       document.getElementById('llm-max-output').value = l.maxOutputTokens?.Int32 ?? l.max_output_tokens?.Int32 ?? '';
       document.getElementById('llm-temp').value = l.temperature?.Float64 ?? l.temperature ?? '';
       document.getElementById('llm-enabled').checked = l.enabled !== false;
+      const mount = document.getElementById('llm-token-quota-mount');
+      if (mount && window.GMTokenQuota && !mount.dataset.mounted) {
+        mount.innerHTML = GMTokenQuota.fieldsetHTML('llm-tq', 'Token quota', true);
+        mount.dataset.mounted = '1';
+        GMTokenQuota.bind('llm-tq');
+      }
+      if (window.GMTokenQuota) {
+        GMTokenQuota.fill('llm-tq', duplicate ? null : (l.tokenQuota || l.token_quota || null));
+      }
       const plainKey = pgText(l.apiKey ?? l.api_key);
       const hasStoredKey = l.has_api_key === true || Boolean(plainKey);
       if (duplicate) {
@@ -709,6 +725,7 @@
         max_output_tokens: parseInt(document.getElementById('llm-max-output').value) || 0,
         temperature: parseFloat(document.getElementById('llm-temp').value) || 0,
       };
+      if (window.GMTokenQuota) body.token_quota = GMTokenQuota.read('llm-tq');
       if (apiKey) body.api_key = apiKey;
       const url = editingLLMId ? '/api/v1/llm/' + editingLLMId : '/api/v1/llm';
       const method = editingLLMId ? 'PUT' : 'POST';

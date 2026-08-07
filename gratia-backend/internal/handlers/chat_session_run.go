@@ -9,6 +9,7 @@ import (
 
 	"gratia/internal/chatmedia"
 	"gratia/internal/db"
+	"gratia/internal/guardrails"
 	"gratia/internal/httpx"
 	"gratia/internal/llmgateway"
 	"gratia/internal/observability"
@@ -75,6 +76,12 @@ func RunChatSession(w http.ResponseWriter, r *http.Request) {
 	llm, err := queries.GetLLMByID(ctx, session.LLMID.UUID)
 	if err != nil || !llm.Enabled {
 		httpx.WriteError(w, http.StatusBadRequest, "llm not available")
+		return
+	}
+	if !enforceTokenQuotas(w, ctx, queries, guardrails.Subjects{
+		UserID: userID,
+		LLMID:  uuid.NullUUID{UUID: llm.ID, Valid: true},
+	}) {
 		return
 	}
 

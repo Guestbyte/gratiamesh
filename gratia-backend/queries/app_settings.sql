@@ -22,6 +22,10 @@ SET current_embedding_model = $1,
     knowledge_s3_max_enqueue = $17,
     knowledge_s3_enqueue_batch = $18,
     knowledge_ingest_max_pending = $19,
+    default_user_token_quota = $20,
+    default_agent_token_quota = $21,
+    default_llm_token_quota = $22,
+    token_quota_timezone = $23,
     updated_at = now()
 RETURNING *;
 

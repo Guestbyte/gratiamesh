@@ -27,6 +27,10 @@ type AppSettingsResponse struct {
 	KnowledgeS3MaxEnqueue     int32 `json:"knowledge_s3_max_enqueue"`
 	KnowledgeS3EnqueueBatch   int32 `json:"knowledge_s3_enqueue_batch"`
 	KnowledgeIngestMaxPending int32 `json:"knowledge_ingest_max_pending"`
+	DefaultUserTokenQuota     any    `json:"default_user_token_quota,omitempty"`
+	DefaultAgentTokenQuota    any    `json:"default_agent_token_quota,omitempty"`
+	DefaultLLMTokenQuota      any    `json:"default_llm_token_quota,omitempty"`
+	TokenQuotaTimezone        string `json:"token_quota_timezone"`
 	AvatarURL                 string `json:"avatar_url,omitempty"`
 	AvatarStorage         string `json:"avatar_storage,omitempty"`
 }
@@ -49,6 +53,13 @@ func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
 		KnowledgeS3MaxEnqueue:     row.KnowledgeS3MaxEnqueue,
 		KnowledgeS3EnqueueBatch:   row.KnowledgeS3EnqueueBatch,
 		KnowledgeIngestMaxPending: row.KnowledgeIngestMaxPending,
+		DefaultUserTokenQuota:     tokenQuotaAPI(row.DefaultUserTokenQuota),
+		DefaultAgentTokenQuota:    tokenQuotaAPI(row.DefaultAgentTokenQuota),
+		DefaultLLMTokenQuota:      tokenQuotaAPI(row.DefaultLLMTokenQuota),
+		TokenQuotaTimezone:        row.TokenQuotaTimezone,
+	}
+	if resp.TokenQuotaTimezone == "" {
+		resp.TokenQuotaTimezone = "UTC"
 	}
 	if hasBrandingAvatar(row) {
 		resp.AvatarURL = publicBrandingAvatarPath
@@ -131,6 +142,29 @@ func PatchAppSettings(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		httpx.WriteError(w, http.StatusInternalServerError, "settings unavailable")
 		return
+	}
+
+	tz := row.TokenQuotaTimezone
+	if patch.TokenQuotaTimezone != nil {
+		tz = appsettings.NormalizeTimezone(*patch.TokenQuotaTimezone)
+	}
+	if patch.DefaultUserTokenQuota != nil {
+		if _, err := appsettings.EncodeDefaultQuota(*patch.DefaultUserTokenQuota, tz); err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+	if patch.DefaultAgentTokenQuota != nil {
+		if _, err := appsettings.EncodeDefaultQuota(*patch.DefaultAgentTokenQuota, tz); err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+	if patch.DefaultLLMTokenQuota != nil {
+		if _, err := appsettings.EncodeDefaultQuota(*patch.DefaultLLMTokenQuota, tz); err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 	}
 
 	updated, err := queries.UpdateAppSettings(r.Context(), appsettings.Apply(row, patch))
