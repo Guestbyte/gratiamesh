@@ -1,0 +1,40 @@
+# Enterprise internal-help — per-run FinOps (G1.6) + citation (G2).
+# Wire via agent API fields run_budget / require_rag_citation (UI on Agents).
+# YAML here is documentation / seed reference (not a runtime loader in V1).
+
+id: ent-internal-help-run-budget
+kind: spend_cap
+attach_to: agent
+attach_id: internal-help
+enabled: true
+metadata:
+  label: Techo de tokens por run (internal-help)
+spec:
+  max_tokens_per_run: 50000
+  on_exceed: block
+  message: "Este agente alcanzó el techo de tokens del run. Reformula la pregunta o contacta con plataforma."
+---
+id: ent-internal-help-max-retries
+kind: max_retries
+attach_to: agent
+attach_id: internal-help
+enabled: true
+metadata:
+  label: Máximo de pasos LLM/tool por run
+spec:
+  max_llm_calls: 12
+  max_tool_rounds: 8
+  on_exceed: block
+  message: "El agente agotó el número máximo de pasos. Revisa tools/logs o reduce la complejidad de la tarea."
+---
+id: ent-internal-help-require-citations
+kind: require_rag_citation
+attach_to: agent
+attach_id: internal-help
+enabled: true
+metadata:
+  label: Exigir fuentes RAG
+spec:
+  min_sources: 1
+  on_missing: block
+  message: "No hay fragmentos recuperados del knowledge interno para responder con seguridad."

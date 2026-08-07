@@ -21,38 +21,36 @@ Sin enforcement, los mitos del artículo (coste descontrolado, respuestas sin co
 > **Implementación UI-first (periodos + user/agent/llm):** [`PLAN_FINOPS_TOKEN_QUOTAS.md`](PLAN_FINOPS_TOKEN_QUOTAS.md).  
 > V1 no usa YAML como path de config; presets YAML quedan como seed/docs.
 
-| Ítem | Descripción | Superficie |
-|------|-------------|------------|
-| G1.1 | `token_quota` JSONB en users/agents/llms + defaults en `app_settings` | `migrations/`, queries |
-| G1.2 | Evaluador `token_quota` pre-chat/agent (AND de subjects) | `internal/guardrails/` |
-| G1.3 | Consumo desde `usage_log` (calendario o rolling; `agent_id` columna) | sqlc + guardrails |
-| G1.4 | HTTP 403 + JSON al superar | handlers chat, agent, completions |
-| G1.5 | UI admin: Settings defaults + Users/Agents/LLMs | `gratia-frontend` |
-| G1.6 | **`spend_cap` + `max_retries` por agente** (techo por run / bucle) | `internal/guardrails/`, agentrun, presets |
+| Ítem | Descripción | Estado |
+|------|-------------|--------|
+| G1.1 | `token_quota` JSONB en users/agents/llms + defaults en `app_settings` | ✅ |
+| G1.2 | Evaluador `token_quota` pre-chat/agent (AND de subjects; `used + estimated_input`) | ✅ |
+| G1.3 | Consumo desde `usage_log` (calendario o rolling; `agent_id` columna) | ✅ |
+| G1.4 | HTTP 403 + JSON al superar | ✅ |
+| G1.5 | UI admin: Settings defaults + Users/Agents/LLMs | ✅ |
+| G1.6 | **`spend_cap` + `max_retries` por agente** (techo por run / bucle) | ✅ `agents.run_budget` + ReAct loop |
 
 **G1.6 — responsabilidad tipo ADP (Capa 3):** la cuota diaria (`token_quota`) evita quiebra de periodo; el **spend cap por run** y **max retries** evitan bucles caros en una sola invocación (análogo al “max retries” del validate-change en ADP). Ver [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md) §3.3.
 
-| Campo / rule | Qué corta | Ejemplo |
-|--------------|-----------|---------|
-| `spend_cap` | Tokens (y opcional coste estimado) **por agent run / sesión de run** | agente `internal-help`: 50k tokens/run → stop + audit |
-| `max_retries` | Nº máximo de llamadas LLM o rondas tool en un run | `max_llm_calls: 12`, `max_tool_rounds: 8` → finish forzado |
+| Campo / rule | Qué corta | Ejemplo | Estado |
+|--------------|-----------|---------|--------|
+| `spend_cap` | Tokens **por agent run** | `max_tokens_per_run: 50000` → stop + audit | ✅ |
+| `max_retries` | Llamadas LLM / rondas tool | `max_llm_calls: 12`, `max_tool_rounds: 8` | ✅ |
 
 **Orden de evaluación con G1.1–G1.4:** primero `token_quota` (periodo); si pasa, aplicar `spend_cap`/`max_retries` durante el run. Ambos pueden `block`.
 
-**Verificación G1.6:** agent run con `max_llm_calls: 2` + mock ChatModel que siempre pide tool → 3ª llamada no sale; métrica `gratiamesh_guardrail_blocks_total{kind="max_retries"}`; usage del run ≤ `spend_cap`.
+**Verificación G1.6:** `TestSupervisorLeafMaxLLMCallsStops` (`max_llm_calls: 2`); `TestSupervisorLeafSpendCapStops`; métricas `kind=spend_cap|max_retries`.
 
-**Verificación Fase 1 (G1.1–G1.5):** test integración usuario con límite 1000 tokens → bloqueo en request 2.
+**Verificación Fase 1 (G1.1–G1.5):** tests `internal/guardrails` + smoke UI Settings/Users/Agents/LLMs.
 
 ### Fase 2 — Calidad de contexto (P0)
 
-| Ítem | Descripción | Superficie |
-|------|-------------|------------|
-| G2.1 | Rule `require_rag_citation` post-respuesta | `internal/guardrails/` |
-| G2.2 | Detección cita en metadata SSE / message | handlers chat, agent |
-| G2.3 | Bloqueo o reemplazo "No puedo responder sin fuente verificable" | agent path |
-| G2.4 | Preset `guardrails.require-citations.yaml` wired | `presets/education/`, `presets/enterprise/` |
-
-**Verificación:** agente sin chunks recuperados → no inventa; con chunks → cita presente.
+| Ítem | Descripción | Estado |
+|------|-------------|--------|
+| G2.1 | Rule `require_rag_citation` post-respuesta | ✅ `internal/guardrails/` + supervisor |
+| G2.2 | Detección vía `KnowledgeHits` del run | ✅ `agents.RunTrace` |
+| G2.3 | Reemplazo mensaje "sin fuente verificable" | ✅ agent path |
+| G2.4 | Preset `guardrails.require-citations.yaml` + enterprise run-budget | ✅ (doc/seed; UI-first config) |
 
 ### Fase 3 — Tool governance (P1)
 
@@ -87,7 +85,7 @@ Chi middleware / handler hook
 ```
 
 **Paquete:** `gratia-backend/internal/guardrails/`  
-**Migración:** `gratia.guardrail_rules`, opcional `gratia.groups` (G2 educación).
+**V1 storage:** columnas en entidades (`token_quota`, `agents.run_budget`, `agents.require_rag_citation`) + Settings defaults. Tabla `gratia.guardrail_rules` / groups = follow-up (YAML loader).
 
 ---
 

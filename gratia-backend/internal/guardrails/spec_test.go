@@ -1,9 +1,27 @@
 package guardrails
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
+
+func TestWindowStartHour(t *testing.T) {
+	spec := &Spec{LimitTokens: 100, Period: PeriodHour, Timezone: "Europe/Madrid"}
+	now := time.Date(2026, 8, 7, 15, 45, 0, 0, time.UTC)
+	start, reset, err := WindowStart(spec, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loc, _ := time.LoadLocation("Europe/Madrid")
+	localStart := start.In(loc)
+	if localStart.Minute() != 0 || localStart.Second() != 0 {
+		t.Fatalf("start=%v want top of hour Madrid", localStart)
+	}
+	if reset == nil || !reset.Equal(start.Add(time.Hour)) {
+		t.Fatalf("reset=%v want start+1h", reset)
+	}
+}
 
 func TestWindowStartDay(t *testing.T) {
 	spec := &Spec{LimitTokens: 100, Period: PeriodDay, Timezone: "Europe/Madrid"}
@@ -57,15 +75,45 @@ func TestResolveEffectiveInheritAndUnlimited(t *testing.T) {
 func TestCheckBlock(t *testing.T) {
 	spec := &Spec{LimitTokens: 100, Period: PeriodDay, Timezone: "UTC"}
 	now := time.Date(2026, 8, 7, 12, 0, 0, 0, time.UTC)
-	d, err := Check(SubjectUser, spec, 100, now)
+	d, err := Check(SubjectUser, spec, 100, 0, now)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if d.Allow || d.Subject != SubjectUser {
 		t.Fatalf("want block: %+v", d)
 	}
-	d, err = Check(SubjectUser, spec, 99, now)
+	d, err = Check(SubjectUser, spec, 99, 0, now)
 	if err != nil || !d.Allow {
 		t.Fatalf("want allow: %+v err=%v", d, err)
 	}
+}
+
+func TestCheckReservedInputBlocks(t *testing.T) {
+	spec := &Spec{LimitTokens: 100, Period: PeriodDay, Timezone: "UTC"}
+	now := time.Date(2026, 8, 7, 12, 0, 0, 0, time.UTC)
+	// used 90 + reserved 15 => 105 >= 100 → block before LLM
+	d, err := Check(SubjectAgent, spec, 90, 15, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Allow || d.Reserved != 15 || d.Used != 90 {
+		t.Fatalf("want reserved block: %+v", d)
+	}
+	if !containsAll(d.Message, "90", "15", "estimated input") {
+		t.Fatalf("message should mention used+reserved: %q", d.Message)
+	}
+	// used 90 + reserved 9 => 99 < 100 → allow (output may still overshoot)
+	d, err = Check(SubjectAgent, spec, 90, 9, now)
+	if err != nil || !d.Allow {
+		t.Fatalf("want allow with headroom: %+v err=%v", d, err)
+	}
+}
+
+func containsAll(s string, parts ...string) bool {
+	for _, p := range parts {
+		if !strings.Contains(s, p) {
+			return false
+		}
+	}
+	return true
 }

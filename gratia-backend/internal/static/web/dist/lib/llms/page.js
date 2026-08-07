@@ -410,6 +410,8 @@
         GMTokenQuota.bind('llm-tq');
       }
       if (window.GMTokenQuota) GMTokenQuota.fill('llm-tq', null);
+      const st = document.getElementById('llm-tq-status');
+      if (st) st.innerHTML = '';
       GMModals['llmModal'].open();
     }
 
@@ -432,6 +434,12 @@
       }
       if (window.GMTokenQuota) {
         GMTokenQuota.fill('llm-tq', duplicate ? null : (l.tokenQuota || l.token_quota || null));
+        if (!duplicate && l.id) {
+          GMTokenQuota.mountStatus('llm-tq-status', { llm_id: l.id, only: 'llm' });
+        } else {
+          const st = document.getElementById('llm-tq-status');
+          if (st) st.innerHTML = '';
+        }
       }
       const plainKey = pgText(l.apiKey ?? l.api_key);
       const hasStoredKey = l.has_api_key === true || Boolean(plainKey);

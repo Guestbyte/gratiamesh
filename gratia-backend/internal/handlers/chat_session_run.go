@@ -81,7 +81,7 @@ func RunChatSession(w http.ResponseWriter, r *http.Request) {
 	if !enforceTokenQuotas(w, ctx, queries, guardrails.Subjects{
 		UserID: userID,
 		LLMID:  uuid.NullUUID{UUID: llm.ID, Valid: true},
-	}) {
+	}, guardrails.EstimateInputTokens(req.Message)) {
 		return
 	}
 

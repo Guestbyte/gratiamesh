@@ -23,12 +23,14 @@ func TryBootstrap(ctx context.Context) error {
 	return nil
 }
 
-// StartBootstrapLoop retries TryBootstrap until the database is usable, then
-// invokes onReady once. Subsequent disconnects are left to pgxpool; this loop
-// only drives first-time readiness so HTTP/gRPC can start without Postgres.
+// StartBootstrapLoop applies migrations and opens the pool, then invokes
+// onReady once. setupRoutes may Connect() early for best-effort readiness;
+// this loop still runs migrations even when the pool is already up (otherwise
+// schema drifts and queries fail as "user not found" / missing columns).
 func StartBootstrapLoop(ctx context.Context, onReady func()) {
 	var once sync.Once
 	go func() {
+		bootstrapped := false
 		for {
 			select {
 			case <-ctx.Done():
@@ -36,12 +38,30 @@ func StartBootstrapLoop(ctx context.Context, onReady func()) {
 			default:
 			}
 
-			if Available(ctx) {
+			if !bootstrapped {
+				waitCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+				err := TryBootstrap(waitCtx)
+				cancel()
+				if err != nil {
+					log.Printf("[boot] database not ready: %v", err)
+					select {
+					case <-ctx.Done():
+						return
+					case <-time.After(3 * time.Second):
+					}
+					continue
+				}
+				bootstrapped = true
+				log.Printf("[boot] database ready")
 				once.Do(func() {
 					if onReady != nil {
 						onReady()
 					}
 				})
+				continue
+			}
+
+			if Available(ctx) {
 				select {
 				case <-ctx.Done():
 					return
@@ -51,10 +71,13 @@ func StartBootstrapLoop(ctx context.Context, onReady func()) {
 			}
 
 			waitCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-			err := TryBootstrap(waitCtx)
+			err := WaitForDatabase(waitCtx)
+			if err == nil {
+				err = Connect()
+			}
 			cancel()
 			if err != nil {
-				log.Printf("[boot] database not ready: %v", err)
+				log.Printf("[boot] database reconnect: %v", err)
 				select {
 				case <-ctx.Done():
 					return
@@ -62,12 +85,7 @@ func StartBootstrapLoop(ctx context.Context, onReady func()) {
 				}
 				continue
 			}
-			log.Printf("[boot] database ready")
-			once.Do(func() {
-				if onReady != nil {
-					onReady()
-				}
-			})
+			log.Printf("[boot] database reconnected")
 		}
 	}()
 }

@@ -37,6 +37,8 @@ type agentResponse struct {
 	AvatarStorageKey    pgtype.Text            `json:"avatarStorageKey"`
 	OrchestrationConfig agentOrchestrationJSON `json:"orchestrationConfig"`
 	TokenQuota          any                    `json:"tokenQuota,omitempty"`
+	RunBudget           any                    `json:"runBudget,omitempty"`
+	RequireRAGCitation  bool                   `json:"requireRagCitation"`
 }
 
 func orchestrationConfigForAPI(raw []byte) agentOrchestrationJSON {
@@ -71,6 +73,8 @@ func newAgentResponse(a db.GratiaAgent) agentResponse {
 		AvatarStorageKey:    a.AvatarStorageKey,
 		OrchestrationConfig: orchestrationConfigForAPI(a.OrchestrationConfig),
 		TokenQuota:          tokenQuotaAPI(a.TokenQuota),
+		RunBudget:           tokenQuotaAPI(a.RunBudget),
+		RequireRAGCitation:  a.RequireRagCitation,
 	}
 }
 

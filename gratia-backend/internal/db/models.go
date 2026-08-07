@@ -43,6 +43,8 @@ type GratiaAgent struct {
 	OrchestrationConfig []byte        `db:"orchestration_config" json:"orchestrationConfig"`
 	RagMode             string        `db:"rag_mode" json:"ragMode"`
 	TokenQuota          []byte        `db:"token_quota" json:"tokenQuota"`
+	RunBudget           []byte        `db:"run_budget" json:"runBudget"`
+	RequireRagCitation  bool          `db:"require_rag_citation" json:"requireRagCitation"`
 }
 
 type GratiaAgentRun struct {

@@ -35,6 +35,8 @@ type CreateAgentRequest struct {
 	ChatMemoryLimit      int32                       `json:"chat_memory_limit"`
 	OrchestrationConfig  *OrchestrationConfigRequest `json:"orchestration_config,omitempty"`
 	TokenQuota           OptionalQuota               `json:"token_quota"`
+	RunBudget            OptionalRunBudget           `json:"run_budget"`
+	RequireRAGCitation   OptionalBool                `json:"require_rag_citation"`
 }
 
 // UpdateAgentRequest is the JSON body for PATCH /api/v1/agents/{id}.
@@ -52,6 +54,8 @@ type UpdateAgentRequest struct {
 	ChatMemoryLimit     int32                       `json:"chat_memory_limit"`
 	OrchestrationConfig *OrchestrationConfigRequest `json:"orchestration_config,omitempty"`
 	TokenQuota          OptionalQuota               `json:"token_quota"`
+	RunBudget           OptionalRunBudget           `json:"run_budget"`
+	RequireRAGCitation  OptionalBool                `json:"require_rag_citation"`
 }
 
 // ErrInvalidLLMID and ErrInvalidKnowledgeID are returned by the
@@ -167,6 +171,17 @@ func buildCreateAgentParams(indicator string, req CreateAgentRequest) (db.Create
 			return db.CreateAgentParams{}, err
 		}
 	}
+	var rb []byte
+	if req.RunBudget.Set {
+		rb, err = encodeRunBudgetForStore(req.RunBudget.Raw)
+		if err != nil {
+			return db.CreateAgentParams{}, err
+		}
+	}
+	cite := false
+	if req.RequireRAGCitation.Set {
+		cite = req.RequireRAGCitation.Value
+	}
 	return db.CreateAgentParams{
 		Indicator:           indicator,
 		Name:                name,
@@ -180,13 +195,15 @@ func buildCreateAgentParams(indicator string, req CreateAgentRequest) (db.Create
 		ChatMemoryLimit:     limit,
 		OrchestrationConfig: orchJSON,
 		TokenQuota:          tq,
+		RunBudget:           rb,
+		RequireRagCitation:  cite,
 	}, nil
 }
 
 // buildUpdateAgentParams converts a validated UpdateAgentRequest into
 // the sqlc params shape. id is parsed by the caller from the URL.
-// existingQuota is used when token_quota is omitted from the body.
-func buildUpdateAgentParams(id uuid.UUID, req UpdateAgentRequest, existingQuota []byte) (db.UpdateAgentParams, error) {
+// existingQuota / existingBudget / existingCite are used when fields are omitted.
+func buildUpdateAgentParams(id uuid.UUID, req UpdateAgentRequest, existingQuota, existingBudget []byte, existingCite bool) (db.UpdateAgentParams, error) {
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
 		return db.UpdateAgentParams{}, ErrInvalidAgentName
@@ -221,6 +238,17 @@ func buildUpdateAgentParams(id uuid.UUID, req UpdateAgentRequest, existingQuota 
 			return db.UpdateAgentParams{}, err
 		}
 	}
+	rb := existingBudget
+	if req.RunBudget.Set {
+		rb, err = encodeRunBudgetForStore(req.RunBudget.Raw)
+		if err != nil {
+			return db.UpdateAgentParams{}, err
+		}
+	}
+	cite := pgtype.Bool{Bool: existingCite, Valid: true}
+	if req.RequireRAGCitation.Set {
+		cite = pgtype.Bool{Bool: req.RequireRAGCitation.Value, Valid: true}
+	}
 	return db.UpdateAgentParams{
 		ID:                  id,
 		Name:                name,
@@ -234,5 +262,7 @@ func buildUpdateAgentParams(id uuid.UUID, req UpdateAgentRequest, existingQuota 
 		ChatMemoryLimit:     limit,
 		OrchestrationConfig: orchJSON,
 		TokenQuota:          tq,
+		RunBudget:           rb,
+		RequireRagCitation:  cite,
 	}, nil
 }
