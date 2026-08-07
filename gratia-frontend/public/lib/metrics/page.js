@@ -27,7 +27,7 @@
         badge.textContent = ok ? 'Healthy' : 'Degraded';
         badge.className = 'status-badge ' + (ok ? 'status-badge--success' : 'status-badge--warning');
       }
-      const labels = { postgres: 'health-pg', bifrost: 'health-bifrost', app: 'health-app' };
+      const labels = { postgres: 'health-pg', bifrost: 'health-bifrost', app: 'health-app', seaweedfs: 'health-seaweedfs', worker: 'health-worker' };
       for (const [key, id] of Object.entries(labels)) {
         const c = (components || {})[key];
         if (!c) continue;

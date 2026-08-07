@@ -19,6 +19,9 @@
     const labels = {
       postgres: 'PostgreSQL',
       bifrost: 'Bifrost gateway',
+      seaweedfs: 'SeaweedFS (S3)',
+      storage: 'SeaweedFS (S3)',
+      worker: 'Worker',
       app: 'Gratia API',
       langfuse: 'Langfuse',
     };

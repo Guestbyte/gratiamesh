@@ -24,7 +24,7 @@ export const prerender = true;
   </div>
 
   <h3 class="text-sm font-semibold text-[var(--text-muted)] uppercase tracking-wide mb-3">System health</h3>
-  <div class="grid grid-cols-1 md:grid-cols-4 gap-3 mb-8" id="health-grid">
+  <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-8" id="health-grid">
     <div class="card p-3 flex items-center justify-between gap-2">
       <span class="text-sm font-medium">Overall</span>
       <span id="health-overall" class="status-badge status-badge--checking">—</span>
@@ -36,6 +36,14 @@ export const prerender = true;
     <div class="card p-3 flex items-center justify-between gap-2">
       <span class="text-sm">Bifrost</span>
       <span id="health-bifrost" class="text-xs">—</span>
+    </div>
+    <div class="card p-3 flex items-center justify-between gap-2">
+      <span class="text-sm">SeaweedFS</span>
+      <span id="health-seaweedfs" class="text-xs">—</span>
+    </div>
+    <div class="card p-3 flex items-center justify-between gap-2">
+      <span class="text-sm">Worker</span>
+      <span id="health-worker" class="text-xs">—</span>
     </div>
     <div class="card p-3 flex items-center justify-between gap-2">
       <span class="text-sm">Gratia API</span>

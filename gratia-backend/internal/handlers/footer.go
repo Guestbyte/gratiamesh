@@ -5,10 +5,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"gratia/internal/db"
+	"gratia/internal/jobs/grpcserver"
 	"gratia/internal/observability"
+	"gratia/internal/storage"
 )
 
 type footerStatusResponse struct {
@@ -24,7 +27,7 @@ type footerStatusResponse struct {
 
 func FooterStatus(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	queries := db.New(db.Pool)
+	queries := db.New(db.PoolHandle())
 
 	version := os.Getenv("GRATIA_VERSION")
 	if version == "" {
@@ -74,9 +77,11 @@ func FooterStatus(w http.ResponseWriter, r *http.Request) {
 
 func collectHealthComponents(ctx context.Context) map[string]healthComponent {
 	out := map[string]healthComponent{
-		"app":      {Status: "ok"},
-		"postgres": {Status: "unknown"},
-		"bifrost":  {Status: "unknown"},
+		"app":       {Status: "ok"},
+		"postgres":  {Status: "unknown"},
+		"bifrost":   {Status: "unknown"},
+		"seaweedfs": {Status: "unknown"},
+		"worker":    {Status: "unknown"},
 	}
 
 	if db.Pool == nil {
@@ -89,6 +94,23 @@ func collectHealthComponents(ctx context.Context) map[string]healthComponent {
 			out["postgres"] = healthComponent{Status: "ok", Latency: time.Since(start).Milliseconds()}
 		}
 	}
+
+	probeCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	st, detail, lat := storage.Probe(probeCtx)
+	cancel()
+	switch st {
+	case "ok":
+		out["seaweedfs"] = healthComponent{Status: "ok", Latency: lat}
+	case "disabled":
+		out["seaweedfs"] = healthComponent{Status: "ok", Detail: "disabled"}
+	default:
+		if detail == "" {
+			detail = "unavailable"
+		}
+		out["seaweedfs"] = healthComponent{Status: "error", Detail: detail, Latency: lat}
+	}
+
+	out["worker"] = probeWorker(ctx)
 
 	bifrostStart := time.Now()
 	bifrostResp, bifrostErr := bifrostAPI(http.MethodGet, "/v1/models", nil)
@@ -103,4 +125,23 @@ func collectHealthComponents(ctx context.Context) map[string]healthComponent {
 		}
 	}
 	return out
+}
+
+func probeWorker(ctx context.Context) healthComponent {
+	addr := strings.TrimSpace(os.Getenv("GRPC_WORKER_ADDRESS"))
+	if addr == "" {
+		return healthComponent{Status: "ok", Detail: "not configured"}
+	}
+	pingCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	start := time.Now()
+	client, err := grpcserver.Dial(addr)
+	if err != nil {
+		return healthComponent{Status: "error", Detail: err.Error(), Latency: time.Since(start).Milliseconds()}
+	}
+	defer client.Close()
+	if err := client.Ping(pingCtx); err != nil {
+		return healthComponent{Status: "error", Detail: err.Error(), Latency: time.Since(start).Milliseconds()}
+	}
+	return healthComponent{Status: "ok", Latency: time.Since(start).Milliseconds()}
 }
