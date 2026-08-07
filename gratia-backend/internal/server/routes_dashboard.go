@@ -31,4 +31,15 @@ func (s *Server) registerDashboardRoutes(deps routeDeps) {
 
 	s.registerRoute(http.MethodGet, "/api/v1/metrics/chat", deps.withAuth(http.HandlerFunc(handlers.ChatMetrics)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/metrics/overview", deps.withAuth(http.HandlerFunc(handlers.MetricsOverview)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/token-quotas/status", deps.withAuth(http.HandlerFunc(handlers.GetTokenQuotaStatus)), &docs.Route{
+		Summary:     "Estado de cuotas de tokens",
+		Description: "Porcentaje de consumo del periodo actual para user/agent/llm.",
+		OperationID: "getTokenQuotaStatus",
+		Tags:        []string{"FinOps"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "statuses", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
 }

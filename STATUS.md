@@ -1,20 +1,40 @@
 # Estado Actual — GratiaMesh
 
-> Última actualización: **2026-07-03**
-> Migraciones Goose: **00029** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
-> Rama activa: **`main`** (Graph Fase 4 pipeline + rerank V1 + ADK leaf streaming)
+> Última actualización: **2026-08-08**
+> Migraciones Goose: **00032** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
+> Rama activa: **`main`**
 
 ## TL;DR
 
 - **Stack local:** `cd deploy/k3s-dev && make dev` → https://gratiamesh.local, login `root` / `root`
 - **Seed demo:** `make seed` (en `deploy/k3s-dev/`; requiere `OPENROUTER_API_KEY` en `.env`)
 - **Monolito Go** con UI Astro embebida (`make frontend-embed` tras cambios en `gratia-frontend/src/`)
-- **Knowledge:** `files`, `s3`, `drive`, **`git`**, **`web`**, **`rss`**, **`graph`**, **`microsoft365`** (SharePoint Graph; graph = memoria relacional sin Tika)
-- **Agentes:** tipos `leaf` / `chain` / `supervisor` / `external` + `orchestration_config` (00017) + `rag_mode` per-agent (00028) + Eino ADK runtime con `ChatModelAgent + AgentTool`
-- **Chat OpenAI-compatible:** `/v1/chat/completions` con multimodal (texto + `image_url` base64/http/https), tool-calling conforme OpenAI y SSE stream con `usage`
-- **Usage / tokens:** `gratia.usage_log` alimenta dashboard, acordeones LLM/usuario y métricas chat — tokens_in/tokens_out se persisten correctamente en los tres paths (`raw`, `session`, `agent`)
-- **Observabilidad:** Langfuse OTLP (opt-in) con input/output en trazas chat y agent run · Prometheus `/metrics` con `rag_*` counters (Fase 2 RAG) · login_audit estructurado en cada POST `/api/v1/auth/login`
+- **FinOps / guardrails:** `token_quota` (periodo, user∧agent∧llm) + `agents.run_budget` (spend_cap / max_retries por run) + `require_rag_citation`
+- **Seguridad:** H8 (`/metrics` admin) + H9 (cookie Secure; `access_token` opt-in) cerrados
+- **Knowledge:** `files`, `s3`, `drive`, **`git`**, **`web`**, **`rss`**, **`graph`**, **`microsoft365`**
+- **Agentes:** tipos `leaf` / `chain` / `supervisor` / `external` + `orchestration_config` + `rag_mode` + Eino ADK
+- **Observabilidad:** Langfuse OTLP (opt-in) · Prometheus `/metrics` con `rag_*` + `gratiamesh_guardrail_blocks_total`
 - **Roadmap fuentes:** [`docs/KNOWLEDGE_SOURCES_PLAN.md`](docs/KNOWLEDGE_SOURCES_PLAN.md)
+
+---
+
+## Avance reciente (2026-08-08) — G1.6 + citation
+
+| Área | Entregado |
+|------|-----------|
+| **G1.6 run budget** | Migración 00032: `agents.run_budget` JSONB (`max_tokens_per_run`, `max_llm_calls`, `max_tool_rounds`). ReAct leaf loop en `SupervisorGraph` con stop auditable + métricas `spend_cap` / `max_retries`. |
+| **require_rag_citation** | Columna `agents.require_rag_citation`; post-respuesta reescribe a mensaje seguro si `KnowledgeHits` vacío. |
+| **UI Agents** | Campos run budget + checkbox citation en create/edit. |
+| **Presets** | `presets/enterprise/guardrails.run-budget.yaml` (doc/seed). |
+| **Tests** | `internal/guardrails` + `TestSupervisorLeafMaxLLMCallsStops` / SpendCap / Citation. |
+
+## Avance reciente (2026-08-07) — FinOps token quotas + H8/H9
+
+| Área | Entregado |
+|------|-----------|
+| **token_quota** | Migración 00031; Settings defaults + Users/Agents/LLMs; 403 `token_quota_exceeded`; `usage_log.agent_id`. Pre-check `used + estimated_input` (`ceil(runes/4)`). |
+| **H8** | `/metrics` admin-only; health/ready sin errores internos crudos. |
+| **H9** | Cookie `Secure` detrás de TLS; `access_token` en JSON solo con header/query opt-in. |
 
 ---
 

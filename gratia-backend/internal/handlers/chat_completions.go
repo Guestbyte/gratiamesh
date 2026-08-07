@@ -71,7 +71,7 @@ func ChatCompletions(w http.ResponseWriter, r *http.Request) {
 			} else if target.kind == chatTargetLLM {
 				subjects.LLMID = uuid.NullUUID{UUID: target.llm.ID, Valid: true}
 			}
-			d, qerr := guardrails.EvaluateTokenQuotas(ctx, queries, subjects, time.Now().UTC())
+			d, qerr := guardrails.EvaluateTokenQuotas(ctx, queries, subjects, time.Now().UTC(), guardrails.EstimateInputTokens(string(rawBody)))
 			if qerr != nil {
 				logChatFailure(ctx, "token_quota", meta, qerr)
 				writeChatError(w, http.StatusInternalServerError, "token quota check failed")

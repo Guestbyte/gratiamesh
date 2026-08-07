@@ -116,7 +116,7 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 			AgentID: uuid.NullUUID{UUID: agent.ID, Valid: true},
 			LLMID:   agent.LLMID,
 		}
-		if !enforceTokenQuotas(w, ctx, queries, subjects) {
+		if !enforceTokenQuotas(w, ctx, queries, subjects, guardrails.EstimateInputTokens(req.Message)) {
 			return
 		}
 	}

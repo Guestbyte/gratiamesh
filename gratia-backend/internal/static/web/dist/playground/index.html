@@ -155,7 +155,7 @@ window.GMListFilters = {
     );
   },
 };
-</script><link rel="stylesheet" href="/_astro/branding.B4VxP5XN.css">
+</script><link rel="stylesheet" href="/_astro/branding.D6pNQdeD.css">
 <link rel="stylesheet" href="/_astro/BaseLayout.Cy9aeuNk.css">
 <style>.spinner-wrap[data-astro-cid-gc7qpd7x]{display:flex;align-items:center;justify-content:center;gap:.5rem;color:var(--text-muted)}.spinner-wrap--inline[data-astro-cid-gc7qpd7x]{display:inline-flex;vertical-align:middle}.spinner[data-astro-cid-gc7qpd7x]{display:inline-block;border-style:solid;border-color:color-mix(in srgb,var(--text-muted) 25%,transparent);border-top-color:var(--accent);border-radius:50%;animation:gm-spin .7s linear infinite;flex-shrink:0}.spinner-label[data-astro-cid-gc7qpd7x]{font-size:.8125rem;font-weight:500}@keyframes gm-spin{to{transform:rotate(360deg)}}
 .gm-modal[data-astro-cid-hrybwmjy]{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;pointer-events:none;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:none;background:transparent;overflow:hidden}.gm-modal[data-astro-cid-hrybwmjy]::backdrop{background:#0000008c;backdrop-filter:blur(2px);animation:gm-modal-fadein .18s ease}.gm-modal[data-astro-cid-hrybwmjy][open]{display:flex;pointer-events:auto}.gm-modal[data-astro-cid-hrybwmjy]:not([open]){display:none!important;pointer-events:none!important}.gm-modal__panel[data-astro-cid-hrybwmjy]{position:relative;z-index:1;width:min(92vw,var(--gm-modal-maxw));max-height:86vh;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-xl);box-shadow:0 24px 48px #00000059,0 0 0 1px color-mix(in srgb,var(--border) 80%,transparent);animation:gm-modal-slideup .18s ease;overflow:hidden}.gm-modal__header[data-astro-cid-hrybwmjy]{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 1.25rem;border-bottom:1px solid var(--border);flex-shrink:0;background:color-mix(in srgb,var(--bg) 35%,var(--surface))}.gm-modal__title[data-astro-cid-hrybwmjy]{margin:0;font-size:1.0625rem;font-weight:700;color:var(--text);letter-spacing:-.02em}.gm-modal__close[data-astro-cid-hrybwmjy]{display:flex;align-items:center;justify-content:center;width:2rem;height:2rem;padding:0;border:none;border-radius:var(--radius-md);background:transparent;color:var(--text-muted);cursor:pointer;transition:background .15s,color .15s}.gm-modal__close[data-astro-cid-hrybwmjy]:hover{background:var(--bg);color:var(--text)}.gm-modal__body[data-astro-cid-hrybwmjy]{padding:1.25rem;overflow-y:auto;flex:1 1 auto}@keyframes gm-modal-fadein{0%{opacity:0}to{opacity:1}}@keyframes gm-modal-slideup{0%{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
@@ -174,7 +174,7 @@ Start
 </button> </div> </div> </div>  <div class="grid grid-cols-1 lg:grid-cols-12 gap-4"> <!-- Sidebar: Sessions --> <div class="lg:col-span-3"> <div class="card"> <!-- Header --> <div class="p-3 border-b border-[var(--border)] flex items-center justify-between"> <h3 class="text-sm font-semibold">Conversations</h3> <button type="button" class="btn btn-ghost btn-sm" id="new-session-btn" title="New conversation"> <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"> <path d="M12 5v14M5 12h14"></path> </svg> </button> </div> <!-- Search --> <div class="p-2 border-b border-[var(--border)]"> <input type="text" id="session-search" placeholder="Filter..." class="input-field text-sm w-full"> </div> <!-- Session list --> <div class="card-body p-0"> <div id="sessions-loading" class="p-5 text-center"> <span class="spinner-wrap" role="status" aria-live="polite" data-astro-cid-gc7qpd7x> <span class="spinner" style="width:1.5rem;height:1.5rem;border-width:2.5px" aria-hidden="true" data-astro-cid-gc7qpd7x></span> <span class="spinner-label" data-astro-cid-gc7qpd7x>Loading sessions...</span> </span> </div> <div id="sessions-list" class="hidden"></div> <div id="sessions-empty" class="hidden p-5 text-center text-[var(--text-muted)] text-sm">
 No conversations.
 <br>Use the selector above to start.
-</div> </div> </div> </div> <!-- Main Chat --> <div class="lg:col-span-9"> <div class="card flex flex-col" style="min-height: 500px;"> <!-- Thread header --> <div class="p-3 border-b border-[var(--border)] flex items-center justify-between"> <div id="thread-title"> <div class="font-medium text-sm">Select a conversation</div> <div class="text-xs text-[var(--text-muted)]">Choose from the sidebar or start new</div> </div> <div id="thread-actions" class="hidden flex items-center gap-2"> <button type="button" class="btn btn-ghost btn-sm hidden" id="edit-target-btn" title="Edit agent or LLM"> <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"> <path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"></path> </svg> </button> <button type="button" class="btn btn-ghost btn-sm" id="delete-btn" title="Delete conversation"> <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-red-500"> <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2M10 11v6M14 11v6"></path> </svg> </button> </div> </div> <!-- Messages area --> <div id="messages-area" class="card-body flex-1 overflow-y-auto p-4 min-h-[350px]"> <div class="flex flex-col items-center justify-center h-full text-[var(--text-muted)]"> <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" class="mb-3 opacity-40"> <path d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 0 1-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path> </svg> <p class="text-sm">Select a conversation to start</p> </div> </div> <!-- Message input --> <div class="border-t border-[var(--border)] p-3"> <div id="pending-attachments" class="hidden flex flex-wrap gap-2 mb-2"></div> <form id="message-form" class="flex items-end gap-2"> <input type="file" id="file-input" class="hidden" multiple accept="image/png,image/jpeg,image/jpg,image/webp,image/gif"> <button type="button" class="btn btn-ghost btn-sm pb-1" disabled id="attach-btn" title="Attach image"> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"> <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path> </svg> </button> <textarea id="message-input" placeholder="Type your message..." class="input-field text-sm flex-1 resize-none" style="min-height: 40px; max-height: 120px;" rows="1" disabled></textarea> <button type="submit" class="btn btn-primary btn-sm pb-1" disabled id="send-btn"> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"> <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"></path> </svg> </button> </form> </div> </div> </div> </div>  <style>
+</div> </div> </div> </div> <!-- Main Chat --> <div class="lg:col-span-9"> <div class="card flex flex-col" style="min-height: 500px;"> <!-- Thread header --> <div class="p-3 border-b border-[var(--border)] flex items-center justify-between"> <div id="thread-title"> <div class="font-medium text-sm">Select a conversation</div> <div class="text-xs text-[var(--text-muted)]">Choose from the sidebar or start new</div> </div> <div id="thread-actions" class="hidden flex items-center gap-2"> <button type="button" class="btn btn-ghost btn-sm hidden" id="edit-target-btn" title="Edit agent or LLM"> <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"> <path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"></path> </svg> </button> <button type="button" class="btn btn-ghost btn-sm" id="delete-btn" title="Delete conversation"> <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-red-500"> <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2M10 11v6M14 11v6"></path> </svg> </button> </div> </div> <!-- Messages area --> <div id="messages-area" class="card-body flex-1 overflow-y-auto p-4 min-h-[350px]"> <div class="flex flex-col items-center justify-center h-full text-[var(--text-muted)]"> <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" class="mb-3 opacity-40"> <path d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 0 1-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path> </svg> <p class="text-sm">Select a conversation to start</p> </div> </div> <!-- Message input --> <div class="border-t border-[var(--border)] p-3"> <div id="composer-alert" class="hidden mb-2 rounded-md border border-[var(--danger,#ef4444)]/40 bg-[var(--danger,#ef4444)]/10 px-3 py-2 text-sm text-[var(--danger,#b91c1c)]" role="alert"></div> <div id="pending-attachments" class="hidden flex flex-wrap gap-2 mb-2"></div> <form id="message-form" class="flex items-end gap-2"> <input type="file" id="file-input" class="hidden" multiple accept="image/png,image/jpeg,image/jpg,image/webp,image/gif"> <button type="button" class="btn btn-ghost btn-sm pb-1" disabled id="attach-btn" title="Attach image"> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"> <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path> </svg> </button> <textarea id="message-input" placeholder="Type your message..." class="input-field text-sm flex-1 resize-none" style="min-height: 40px; max-height: 120px;" rows="1" disabled></textarea> <button type="submit" class="btn btn-primary btn-sm pb-1" disabled id="send-btn"> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"> <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"></path> </svg> </button> </form> </div> </div> </div> </div>  <style>
     /* ===== Target Dropdown ===== */
     .target-option {
       width: 100%;
@@ -334,6 +334,28 @@ No conversations.
       background: var(--accent);
       color: white;
     }
+    .message__meta-item--warn {
+      color: #b45309;
+      border-color: #f59e0b55;
+    }
+    .message__meta-item--danger {
+      color: var(--danger, #b91c1c);
+      border-color: color-mix(in srgb, var(--danger, #ef4444) 40%, transparent);
+    }
+    .message--pending .message__bubble {
+      opacity: 0.85;
+      font-style: italic;
+    }
+    .typing-dots span {
+      animation: pg-blink 1.2s infinite both;
+      opacity: 0.35;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes pg-blink {
+      0%, 80%, 100% { opacity: 0.25; }
+      40% { opacity: 1; }
+    }
     .message-detail {
       margin-top: 0.5rem;
       padding: 0.75rem;
@@ -408,6 +430,8 @@ No conversations.
         sessionTarget: null,
         pendingAttachments: [],
         messages: [],
+        quotaStatuses: [],
+        sending: false,
       };
 
       // ========== DOM Cache ==========
@@ -430,6 +454,7 @@ No conversations.
         DOM.attachBtn       = document.getElementById('attach-btn');
         DOM.fileInput       = document.getElementById('file-input');
         DOM.pendingAtts     = document.getElementById('pending-attachments');
+        DOM.composerAlert   = document.getElementById('composer-alert');
         DOM.threadTitle     = document.getElementById('thread-title');
         DOM.threadActions   = document.getElementById('thread-actions');
         DOM.editTargetBtn   = document.getElementById('edit-target-btn');
@@ -437,6 +462,17 @@ No conversations.
       }
 
       // ========== API ==========
+      class ApiError extends Error {
+        constructor(status, body, rawText) {
+          const msg = (body && (body.message || body.error)) || rawText || ('HTTP ' + status);
+          super(msg);
+          this.name = 'ApiError';
+          this.status = status;
+          this.body = body || null;
+          this.rawText = rawText || '';
+        }
+      }
+
       async function api(method, path, body) {
         const opts = {
           method,
@@ -448,8 +484,63 @@ No conversations.
           opts.headers['Content-Type'] = 'application/json';
         }
         const res = await fetch(path, opts);
-        if (!res.ok) throw new Error(await res.text());
-        return res.status === 204 ? null : await res.json();
+        const text = await res.text();
+        let json = null;
+        if (text) {
+          try { json = JSON.parse(text); } catch (_e) { /* non-JSON */ }
+        }
+        if (!res.ok) {
+          throw new ApiError(res.status, json, text);
+        }
+        if (res.status === 204) return null;
+        return json;
+      }
+
+      function clearComposerAlert() {
+        if (!DOM.composerAlert) return;
+        DOM.composerAlert.classList.add('hidden');
+        DOM.composerAlert.textContent = '';
+      }
+
+      function showComposerAlert(html) {
+        if (!DOM.composerAlert) return;
+        DOM.composerAlert.innerHTML = html;
+        DOM.composerAlert.classList.remove('hidden');
+      }
+
+      function formatQuotaExceeded(body) {
+        const subject = body?.subject || 'quota';
+        const used = body?.used;
+        const limit = body?.limit;
+        const period = body?.period || '';
+        const resets = body?.resets_at || body?.resetsAt;
+        const subjectLabel = subject === 'agent' ? 'este agente'
+          : subject === 'llm' ? 'este modelo'
+          : subject === 'user' ? 'tu usuario'
+          : subject;
+        let msg = body?.message || `Cuota de tokens superada para ${subjectLabel}.`;
+        const bits = [];
+        if (used != null && limit != null) bits.push(`${Number(used).toLocaleString()} / ${Number(limit).toLocaleString()} tokens`);
+        if (period) bits.push(`periodo: ${period}`);
+        if (resets) {
+          try {
+            bits.push('resetea ' + new Date(resets).toLocaleString());
+          } catch (_e) {
+            bits.push('resetea ' + resets);
+          }
+        }
+        const detail = bits.length ? `<div class="mt-1 text-xs opacity-90">${escapeHtml(bits.join(' · '))}</div>` : '';
+        return `<strong>Cuota de tokens agotada</strong> (${escapeHtml(subjectLabel)}). ${escapeHtml(msg)}${detail}`;
+      }
+
+      function formatSendError(err) {
+        if (err instanceof ApiError && err.body && err.body.error === 'token_quota_exceeded') {
+          return formatQuotaExceeded(err.body);
+        }
+        if (err instanceof ApiError && err.body && err.body.message) {
+          return escapeHtml(err.body.message);
+        }
+        return escapeHtml(err?.message || 'No se pudo enviar el mensaje.');
       }
 
       // ========== Helpers ==========
@@ -482,6 +573,72 @@ No conversations.
         if (n < 1000) return `${Math.round(n)} ms`;
         const s = n / 1000;
         return s < 10 ? `${s.toFixed(1)} s` : `${Math.round(s)} s`;
+      }
+      function formatTokenCount(n) {
+        const v = Number(n) || 0;
+        if (v >= 10000) return `${Math.round(v / 1000)}k`;
+        if (v >= 1000) return `${(v / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+        return String(v);
+      }
+      function formatTokenPair(tokIn, tokOut) {
+        const a = Number(tokIn) || 0;
+        const b = Number(tokOut) || 0;
+        if (!a && !b) return '';
+        if (a && b) return `${formatTokenCount(a)} in · ${formatTokenCount(b)} out`;
+        if (a) return `${formatTokenCount(a)} in`;
+        return `${formatTokenCount(b)} out`;
+      }
+      function sessionTargetLabel(s) {
+        if (!s) return '';
+        const name = s.target_name || s.targetName || '';
+        if (s.agentId || s.agent_id) return name ? `Agent · ${name}` : 'Agent';
+        if (s.llmId || s.llm_id) return name ? `LLM · ${name}` : 'LLM';
+        return name || '';
+      }
+      function sumSessionTokens(messages) {
+        let tin = 0, tout = 0;
+        for (const m of messages || []) {
+          tin += Number(m.tokens?.input ?? m.input_tokens ?? 0) || 0;
+          tout += Number(m.tokens?.output ?? m.output_tokens ?? 0) || 0;
+        }
+        return { tin, tout };
+      }
+      function quotaBadgesHTML() {
+        const list = state.quotaStatuses || [];
+        if (!list.length) return '';
+        return list.map(st => {
+          const label = window.GMTokenQuota
+            ? GMTokenQuota.formatStatusLabel(st)
+            : ((st.subject || '') + ' ' + (st.percent != null ? st.percent + '%' : ''));
+          const cls = st.exceeded || Number(st.percent) >= 90
+            ? 'message__meta-item message__meta-item--danger'
+            : Number(st.percent) >= 70
+              ? 'message__meta-item message__meta-item--warn'
+              : 'message__meta-item';
+          const title = `${Number(st.used||0).toLocaleString()} / ${Number(st.limit||0).toLocaleString()} · ${st.period || ''}`;
+          return `<span class="${cls}" title="${escapeHtml(title)}">${escapeHtml(label)}</span>`;
+        }).join('');
+      }
+      async function refreshQuotaStatus(session) {
+        const s = session || state.sessions.find(x => x.id === state.sessionId);
+        if (!window.GMTokenQuota || !window.GMTokenQuota.fetchStatus) {
+          state.quotaStatuses = [];
+          return;
+        }
+        const params = {};
+        const agentId = s?.agentId || s?.agent_id;
+        let llmId = s?.llmId || s?.llm_id;
+        if (agentId && !llmId) {
+          const agent = state.agents.find(a => String(a.id) === String(agentId));
+          llmId = agent?.llmId || agent?.llm_id || null;
+        }
+        if (agentId) params.agent_id = agentId;
+        if (llmId) params.llm_id = llmId;
+        try {
+          state.quotaStatuses = await GMTokenQuota.fetchStatus(params);
+        } catch (_e) {
+          state.quotaStatuses = [];
+        }
       }
       function debounce(fn, ms) {
         let t;
@@ -564,6 +721,8 @@ No conversations.
           const icon   = (s.agentId || s.agent_id) ? '🤖' : '🧠';
           const title  = escapeHtml(s.title || s.target_name || 'Untitled');
           const when   = timeAgo(s.lastActiveAt || s.last_active_at || s.createdAt || s.created_at);
+          const target = escapeHtml(sessionTargetLabel(s));
+          const metaBits = [when, target].filter(Boolean);
 
           return (
             `<div class="session-item ${active ? 'active' : ''}" data-sid="${s.id}">
@@ -571,7 +730,7 @@ No conversations.
                 <div class="session-item__icon">${icon}</div>
                 <div class="flex-1 min-w-0">
                   <div class="font-medium text-sm truncate">${title}</div>
-                  <div class="session-item__meta">${when}</div>
+                  <div class="session-item__meta truncate">${metaBits.join(' · ')}</div>
                 </div>
                 <button type="button"
                         class="session-item__delete gm-btn gm-btn--ghost"
@@ -603,8 +762,25 @@ No conversations.
       }
 
       // ========== Render Messages ==========
+      function pendingReplyHTML() {
+        const icon = state.sessionTarget?.type === 'agent' ? '🤖' : '🧠';
+        return (
+          `<div class="message message--pending" aria-live="polite" aria-busy="true">
+            <div class="message__row">
+              <div class="message__avatar">${icon}</div>
+              <div class="message__content">
+                <div class="message__header">Assistant · respondiendo…</div>
+                <div class="message__bubble assistant">
+                  <span class="typing-dots"><span>·</span><span>·</span><span>·</span></span>
+                  Esperando respuesta
+                </div>
+              </div>
+            </div>
+          </div>`
+        );
+      }
       function renderMessages() {
-        if (!state.messages.length) {
+        if (!state.messages.length && !state.sending) {
           DOM.messagesArea.innerHTML = `
             <div class="empty-state">
               <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" class="mb-3 opacity-40"
@@ -616,27 +792,43 @@ No conversations.
           return;
         }
 
+        const qBadges = quotaBadgesHTML();
         DOM.messagesArea.innerHTML = state.messages.map(m => {
           const isUser = m.role === 'user';
           const srcType = m.source?.type || (m.agent_id || m.agentId ? 'agent' : 'llm');
           const icon   = isUser ? '👤' : (srcType === 'agent' ? '🤖' : '🧠');
           const name   = isUser ? 'You' : (m.source?.name || m.source_name || 'Assistant');
           const when   = timeAgo(m.createdAt || m.created_at);
+          const exact  = m.exactTime || m.exact_time || '';
           const reasoning = m.reasoningContent || m.reasoning_content || '';
           const knowledges = m.knowledges || [];
           const subagents = m.subagents || [];
+          const tools = m.tools || [];
           const tokIn = m.tokens?.input ?? m.input_tokens ?? 0;
           const tokOut = m.tokens?.output ?? m.output_tokens ?? 0;
           const latencyMs = m.latency_ms ?? m.latencyMs ?? 0;
           const mid = m.id || ('tmp-' + Math.random().toString(36).slice(2));
+          const attsList = m.attachments || [];
 
           // Metadata badges
           const badges = [];
-          if (tokIn || tokOut) {
-            badges.push(`<span class="message__meta-item">${(tokIn || 0) + (tokOut || 0)} tokens</span>`);
+          const tokLabel = formatTokenPair(tokIn, tokOut);
+          if (tokLabel) {
+            badges.push(`<span class="message__meta-item" title="${Number(tokIn)||0} prompt · ${Number(tokOut)||0} completion">${tokLabel}</span>`);
           }
+          if (qBadges) badges.push(qBadges);
           if (latencyMs > 0) {
-            badges.push(`<span class="message__meta-item">${formatLatency(latencyMs)}</span>`);
+            badges.push(`<span class="message__meta-item" title="Latency">${formatLatency(latencyMs)}</span>`);
+          }
+          if (!isUser && srcType) {
+            const kind = srcType === 'agent' ? 'agent' : 'llm';
+            badges.push(`<span class="message__meta-item" title="Target type">${kind}</span>`);
+          }
+          if (attsList.length) {
+            badges.push(`<span class="message__meta-item">${attsList.length} adjunto${attsList.length === 1 ? '' : 's'}</span>`);
+          }
+          if (tools.length) {
+            badges.push(`<span class="message__meta-item toggle" data-panel="detail-tools-${mid}">🔧 Tools (${tools.length})</span>`);
           }
           if (reasoning) {
             badges.push(`<span class="message__meta-item toggle" data-panel="detail-think-${mid}">🧠 Pensamiento</span>`);
@@ -648,11 +840,21 @@ No conversations.
             badges.push(`<span class="message__meta-item toggle" data-panel="detail-sub-${mid}">🤖 Subagentes (${subagents.length})</span>`);
           }
 
-          const atts = renderMessageAttachments(m.attachments || []);
+          const atts = renderMessageAttachments(attsList);
           const thinkPanel = reasoning ? `
             <div id="detail-think-${mid}" class="message-detail hidden">
               <div class="message-detail__title">Pensamiento</div>
               <pre class="whitespace-pre-wrap font-mono">${escapeHtml(reasoning)}</pre>
+            </div>` : '';
+          const toolsPanel = tools.length ? `
+            <div id="detail-tools-${mid}" class="message-detail hidden">
+              <div class="message-detail__title">Tools invocados</div>
+              <ul>${tools.map(t => {
+                const label = escapeHtml(t.name || t.id || 'tool');
+                const args = t.arguments || t.args || '';
+                const preview = args ? ` <span class="opacity-60">${escapeHtml(String(args).slice(0, 120))}</span>` : '';
+                return `<li><code>${label}</code>${preview}</li>`;
+              }).join('')}</ul>
             </div>` : '';
           const knowPanel = knowledges.length ? `
             <div id="detail-know-${mid}" class="message-detail hidden">
@@ -681,21 +883,23 @@ No conversations.
               }).join('')}</ul>
             </div>` : '';
 
+          const headerTitle = exact ? `${escapeHtml(name)} · <span title="${escapeHtml(exact)}">${when}</span>` : `${escapeHtml(name)} · ${when}`;
+
           return (
             `<div class="message">
               <div class="message__row ${isUser ? 'user' : ''}">
                 <div class="message__avatar">${icon}</div>
                 <div class="message__content">
-                  <div class="message__header">${escapeHtml(name)} · ${when}</div>
+                  <div class="message__header">${headerTitle}</div>
                   ${m.content ? `<div class="message__bubble ${isUser ? 'user' : 'assistant'}">${escapeHtml(m.content)}</div>` : ''}
                   ${atts}
                   ${badges.length ? `<div class="message__meta">${badges.join('')}</div>` : ''}
-                  ${thinkPanel}${knowPanel}${subPanel}
+                  ${thinkPanel}${toolsPanel}${knowPanel}${subPanel}
                 </div>
               </div>
             </div>`
           );
-        }).join('');
+        }).join('') + (state.sending ? pendingReplyHTML() : '');
 
         DOM.messagesArea.scrollTop = DOM.messagesArea.scrollHeight;
 
@@ -814,7 +1018,6 @@ No conversations.
           state.messages = [];
           console.error('[playground] load messages:', e);
         }
-        renderMessages();
 
         // UI state
         DOM.messageInput.disabled = false;
@@ -828,6 +1031,8 @@ No conversations.
         state.sessionTarget = agentId
           ? { type: 'agent', id: agentId }
           : (llmId ? { type: 'llm', id: llmId } : null);
+        await refreshQuotaStatus(s);
+        renderMessages();
 
         if (DOM.editTargetBtn) {
           if (state.sessionTarget) {
@@ -840,7 +1045,15 @@ No conversations.
 
         DOM.threadTitle.innerHTML = `
           <div class="font-medium text-sm">${escapeHtml(s?.title || s?.target_name || 'Conversation')}</div>
-          <div class="text-xs text-[var(--text-muted)]">${state.messages.length} messages</div>`;
+          <div class="text-xs text-[var(--text-muted)]">${(() => {
+            const bits = [`${state.messages.length} messages`];
+            const target = sessionTargetLabel(s);
+            if (target) bits.push(target);
+            const { tin, tout } = sumSessionTokens(state.messages);
+            const tok = formatTokenPair(tin, tout);
+            if (tok) bits.push(tok);
+            return bits.join(' · ');
+          })()}</div>`;
       }
 
       async function delSession(id) {
@@ -996,9 +1209,13 @@ No conversations.
         e.preventDefault();
         const text = DOM.messageInput.value.trim();
         const attIds = state.pendingAttachments.map(a => a.id).filter(Boolean);
-        if ((!text && !attIds.length) || !state.sessionId) return;
+        if ((!text && !attIds.length) || !state.sessionId || state.sending) return;
 
+        clearComposerAlert();
+        state.sending = true;
         DOM.sendBtn.disabled = true;
+        DOM.messageInput.disabled = true;
+        DOM.attachBtn.disabled = true;
         const orig = text;
         const pendingSnap = [...state.pendingAttachments];
         DOM.messageInput.value = '';
@@ -1037,7 +1254,7 @@ No conversations.
           // Reload persisted transcript (user + assistant)
           const data = await api('GET', `/api/v1/playground/sessions/${state.sessionId}/messages`);
           state.messages = data.messages || [];
-          renderMessages();
+          await refreshQuotaStatus(session);
           pendingSnap.forEach(a => { if (a.preview) URL.revokeObjectURL(a.preview); });
 
           const s = await api('GET', '/api/v1/playground/sessions').catch(() => ({ sessions: [] }));
@@ -1047,12 +1264,16 @@ No conversations.
           console.error('[playground] send:', err);
           // Rollback optimistic user bubble; restore input + pending
           state.messages = state.messages.filter(m => !(m.role === 'user' && m.content === orig && !m.id));
-          renderMessages();
           DOM.messageInput.value = orig;
           state.pendingAttachments = pendingSnap;
           renderPendingAttachments();
+          showComposerAlert(formatSendError(err));
         } finally {
+          state.sending = false;
           DOM.sendBtn.disabled = false;
+          DOM.messageInput.disabled = false;
+          DOM.attachBtn.disabled = false;
+          renderMessages();
         }
       }
 
@@ -1085,6 +1306,7 @@ No conversations.
 
         // Message form
         DOM.messageForm?.addEventListener('submit', sendMessage);
+        DOM.messageInput?.addEventListener('input', () => clearComposerAlert());
 
         // Auto-resize textarea
         DOM.messageInput?.addEventListener('input', function () {
@@ -1201,7 +1423,7 @@ Leave empty when saving to keep the existing key.
     if (!window.GMModals) window.GMModals = {};
     window.GMModals[modalId] = { open: gmOpen, close: gmClose, el: dialog };
   })();
-})();</script> <script src="/lib/playground/edit-target.js"></script>   </main> <footer class="gm-app-footer" id="app-footer" data-testid="app-footer" data-footer-minimal="false"> <div class="gm-app-footer__inner"> <div class="gm-app-footer__brand"> <span class="gm-app-footer__name" data-gm-brand-name>GratiaMesh</span> <span class="gm-app-footer__version" id="footer-version" title="Application version">—</span> </div> <nav class="gm-app-footer__links" aria-label="Footer"> <a href="/" class="gm-app-footer__link">Dashboard</a> <a href="/metrics" class="gm-app-footer__link">Metrics</a> <a href="/playground" class="gm-app-footer__link">PlayGround</a> <a href="/agents" class="gm-app-footer__link">Agents</a> <a href="/knowledge" class="gm-app-footer__link">Knowledge</a> <a href="/llms" class="gm-app-footer__link">LLMs</a> <a href="/settings" class="gm-app-footer__link">Settings</a> <a href="/docs/" class="gm-app-footer__link" target="_blank" rel="noopener noreferrer">API Docs</a> <a href="/openapi.json" class="gm-app-footer__link" target="_blank" rel="noopener noreferrer">OpenAPI</a> <a href="/admin/jobs" class="gm-app-footer__link">Jobs</a> </nav> <div class="gm-app-footer__status-wrap"> <details class="gm-app-footer__status" id="footer-status-details"> <summary class="gm-app-footer__status-summary" id="footer-status-summary"> <span class="gm-app-footer__status-dot" id="footer-health-dot" data-status="unknown" aria-hidden="true"></span> <span id="footer-status-label">System status</span> </summary> <div class="gm-app-footer__status-panel" id="footer-status-panel" role="region" aria-label="System status details"> <p class="gm-app-footer__status-heading">Health</p> <ul class="gm-app-footer__health-list" id="footer-health-list"> <li class="text-[var(--text-muted)] text-xs">Loading…</li> </ul> <p class="gm-app-footer__status-heading">Last 5 minutes</p> <dl class="gm-app-footer__metrics"> <div> <dt>Chat API requests</dt> <dd id="footer-req-5m">—</dd> </div> <div> <dt>Tokens consumed</dt> <dd id="footer-tokens-5m">—</dd> </div> <div> <dt>Active chat sessions</dt> <dd id="footer-sessions-5m">—</dd> </div> </dl> <p class="gm-app-footer__updated text-xs text-[var(--text-muted)]" id="footer-updated">—</p> </div> </details>  </div> </div> </footer> </div> </div> <script>/** Public branding for login, sidebar and document title (no auth). */
+})();</script> <script src="/lib/token-quota.js"></script> <script src="/lib/playground/edit-target.js"></script>   </main> <footer class="gm-app-footer" id="app-footer" data-testid="app-footer" data-footer-minimal="false"> <div class="gm-app-footer__inner"> <div class="gm-app-footer__brand"> <span class="gm-app-footer__name" data-gm-brand-name>GratiaMesh</span> <span class="gm-app-footer__version" id="footer-version" title="Application version">—</span> </div> <nav class="gm-app-footer__links" aria-label="Footer"> <a href="/" class="gm-app-footer__link">Dashboard</a> <a href="/metrics" class="gm-app-footer__link">Metrics</a> <a href="/playground" class="gm-app-footer__link">PlayGround</a> <a href="/agents" class="gm-app-footer__link">Agents</a> <a href="/knowledge" class="gm-app-footer__link">Knowledge</a> <a href="/llms" class="gm-app-footer__link">LLMs</a> <a href="/settings" class="gm-app-footer__link">Settings</a> <a href="/docs/" class="gm-app-footer__link" target="_blank" rel="noopener noreferrer">API Docs</a> <a href="/openapi.json" class="gm-app-footer__link" target="_blank" rel="noopener noreferrer">OpenAPI</a> <a href="/admin/jobs" class="gm-app-footer__link">Jobs</a> </nav> <div class="gm-app-footer__status-wrap"> <details class="gm-app-footer__status" id="footer-status-details"> <summary class="gm-app-footer__status-summary" id="footer-status-summary"> <span class="gm-app-footer__status-dot" id="footer-health-dot" data-status="unknown" aria-hidden="true"></span> <span id="footer-status-label">System status</span> </summary> <div class="gm-app-footer__status-panel" id="footer-status-panel" role="region" aria-label="System status details"> <p class="gm-app-footer__status-heading">Health</p> <ul class="gm-app-footer__health-list" id="footer-health-list"> <li class="text-[var(--text-muted)] text-xs">Loading…</li> </ul> <p class="gm-app-footer__status-heading">Last 5 minutes</p> <dl class="gm-app-footer__metrics"> <div> <dt>Chat API requests</dt> <dd id="footer-req-5m">—</dd> </div> <div> <dt>Tokens consumed</dt> <dd id="footer-tokens-5m">—</dd> </div> <div> <dt>Active chat sessions</dt> <dd id="footer-sessions-5m">—</dd> </div> </dl> <p class="gm-app-footer__updated text-xs text-[var(--text-muted)]" id="footer-updated">—</p> </div> </details>  </div> </div> </footer> </div> </div> <script>/** Public branding for login, sidebar and document title (no auth). */
 (function applyGratiaBranding() {
   function setBrandName(name) {
     const label = name && String(name).trim() ? String(name).trim() : 'GratiaMesh';

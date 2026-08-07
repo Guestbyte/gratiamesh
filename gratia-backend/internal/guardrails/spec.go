@@ -10,6 +10,7 @@ import (
 
 // Period kinds for token quotas.
 const (
+	PeriodHour        = "hour"
 	PeriodDay         = "day"
 	PeriodWeek        = "week"
 	PeriodMonth       = "month"
@@ -38,6 +39,7 @@ type Decision struct {
 	Subject  string
 	Message  string
 	Used     int64
+	Reserved int64 // estimated input tokens reserved for this request (pre-check)
 	Limit    int64
 	Period   string
 	ResetsAt *time.Time
@@ -71,7 +73,7 @@ func NormalizeSpec(s *Spec, defaultTZ string) (*Spec, error) {
 		period = PeriodDay
 	}
 	switch period {
-	case PeriodDay, PeriodWeek, PeriodMonth:
+	case PeriodHour, PeriodDay, PeriodWeek, PeriodMonth:
 		tz := strings.TrimSpace(s.Timezone)
 		if tz == "" {
 			tz = defaultTZ
@@ -142,7 +144,7 @@ func WindowStart(spec *Spec, now time.Time) (time.Time, *time.Time, error) {
 		}
 		start := now.Add(-time.Duration(days) * 24 * time.Hour)
 		return start, nil, nil
-	case PeriodDay, PeriodWeek, PeriodMonth:
+	case PeriodHour, PeriodDay, PeriodWeek, PeriodMonth:
 		tz := spec.Timezone
 		if tz == "" {
 			tz = "UTC"
@@ -154,6 +156,8 @@ func WindowStart(spec *Spec, now time.Time) (time.Time, *time.Time, error) {
 		local := now.In(loc)
 		var startLocal time.Time
 		switch spec.Period {
+		case PeriodHour:
+			startLocal = time.Date(local.Year(), local.Month(), local.Day(), local.Hour(), 0, 0, 0, loc)
 		case PeriodDay:
 			startLocal = time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc)
 		case PeriodWeek:
@@ -169,6 +173,8 @@ func WindowStart(spec *Spec, now time.Time) (time.Time, *time.Time, error) {
 		}
 		var reset time.Time
 		switch spec.Period {
+		case PeriodHour:
+			reset = startLocal.Add(time.Hour)
 		case PeriodDay:
 			reset = startLocal.AddDate(0, 0, 1)
 		case PeriodWeek:
@@ -182,17 +188,31 @@ func WindowStart(spec *Spec, now time.Time) (time.Time, *time.Time, error) {
 	}
 }
 
-// Check compares used tokens against the effective limit.
-func Check(subject string, spec *Spec, used int64, now time.Time) (Decision, error) {
+// Check compares used+reserved tokens against the effective limit.
+// reserved is a pre-call estimate of this request's input tokens (0 = none).
+// Output tokens are not estimated; a single call can still overshoot after allow.
+func Check(subject string, spec *Spec, used, reserved int64, now time.Time) (Decision, error) {
 	if spec == nil || spec.LimitTokens <= 0 {
 		return Decision{Allow: true}, nil
+	}
+	if reserved < 0 {
+		reserved = 0
 	}
 	_, resetsAt, err := WindowStart(spec, now)
 	if err != nil {
 		return Decision{}, err
 	}
-	if used >= spec.LimitTokens {
-		msg := fmt.Sprintf("Token quota exceeded for %s (%d / %d, period=%s).", subject, used, spec.LimitTokens, spec.Period)
+	projected := used + reserved
+	if projected >= spec.LimitTokens {
+		var msg string
+		if reserved > 0 {
+			msg = fmt.Sprintf(
+				"Token quota exceeded for %s (%d used + %d estimated input / %d, period=%s).",
+				subject, used, reserved, spec.LimitTokens, spec.Period,
+			)
+		} else {
+			msg = fmt.Sprintf("Token quota exceeded for %s (%d / %d, period=%s).", subject, used, spec.LimitTokens, spec.Period)
+		}
 		if resetsAt != nil {
 			msg = fmt.Sprintf("%s Resets at %s.", msg, resetsAt.Format(time.RFC3339))
 		}
@@ -201,6 +221,7 @@ func Check(subject string, spec *Spec, used int64, now time.Time) (Decision, err
 			Subject:  subject,
 			Message:  msg,
 			Used:     used,
+			Reserved: reserved,
 			Limit:    spec.LimitTokens,
 			Period:   spec.Period,
 			ResetsAt: resetsAt,
@@ -210,6 +231,7 @@ func Check(subject string, spec *Spec, used int64, now time.Time) (Decision, err
 		Allow:    true,
 		Subject:  subject,
 		Used:     used,
+		Reserved: reserved,
 		Limit:    spec.LimitTokens,
 		Period:   spec.Period,
 		ResetsAt: resetsAt,

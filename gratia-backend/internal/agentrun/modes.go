@@ -8,6 +8,7 @@ import (
 	"gratia/internal/agents"
 	"gratia/internal/agents/memory"
 	"gratia/internal/db"
+	"gratia/internal/guardrails"
 	"gratia/internal/observability"
 
 	"github.com/cloudwego/eino/schema"
@@ -119,17 +120,20 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 
 	sysPrompt := enrichSystemPromptWithGraph(ctx, queries, agent.SystemPrompt.String, agent)
 
+	budget, _ := guardrails.ParseRunBudget(agent.RunBudget)
 	supervisor := agents.NewSupervisorGraph(agents.SupervisorConfig{
-		AgentID:      agent.ID,
-		AgentName:    agent.Name,
-		SystemPrompt: sysPrompt,
-		Tools:        toolList,
-		SubAgents:    map[string]*agents.SubAgent{},
-		MessageStore: store,
-		Retriever:    retriever,
-		ChatModel:    modelWithTools,
-		RagMode:      agent.RagMode,
-		MaxToolIters: 10,
+		AgentID:            agent.ID,
+		AgentName:          agent.Name,
+		SystemPrompt:       sysPrompt,
+		Tools:              toolList,
+		SubAgents:          map[string]*agents.SubAgent{},
+		MessageStore:       store,
+		Retriever:          retriever,
+		ChatModel:          modelWithTools,
+		RagMode:            agent.RagMode,
+		MaxToolIters:       guardrails.EffectiveMaxToolRounds(budget),
+		RunBudget:          budget,
+		RequireRAGCitation: agent.RequireRagCitation,
 	})
 
 	output, err := supervisor.Invoke(ctx, agents.SupervisorInput{
@@ -148,6 +152,7 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 		CalledAgentName: output.CalledAgentName,
 		KnowledgeIDs:    output.KnowledgeIDs,
 		KnowledgeHits:   output.KnowledgeHits,
+		GuardrailKind:   output.GuardrailKind,
 		ChatModel:       modelWithTools,
 	}, nil
 }
@@ -172,6 +177,7 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 	toolList, subAgents := BuildToolset(ctx, queries, agent, retriever, childIDs, opts.RunID)
 	modelWithTools := bindTools(chatModel, toolList)
 
+	budget, _ := guardrails.ParseRunBudget(agent.RunBudget)
 	supervisor := agents.NewSupervisorGraph(agents.SupervisorConfig{
 		AgentID:   agent.ID,
 		AgentName: agent.Name,
@@ -179,13 +185,15 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 			enrichSystemPromptWithGraph(ctx, queries, agent.SystemPrompt.String, agent),
 			toolList,
 		),
-		Tools:        toolList,
-		SubAgents:    subAgents,
-		MessageStore: opts.Store,
-		Retriever:    retriever,
-		ChatModel:    modelWithTools,
-		RagMode:      agent.RagMode,
-		MaxToolIters: 10,
+		Tools:              toolList,
+		SubAgents:          subAgents,
+		MessageStore:       opts.Store,
+		Retriever:          retriever,
+		ChatModel:          modelWithTools,
+		RagMode:            agent.RagMode,
+		MaxToolIters:       guardrails.EffectiveMaxToolRounds(budget),
+		RunBudget:          budget,
+		RequireRAGCitation: agent.RequireRagCitation,
 	})
 
 	output, err := supervisor.Invoke(ctx, agents.SupervisorInput{
@@ -204,6 +212,7 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 		CalledAgentName: output.CalledAgentName,
 		KnowledgeIDs:    output.KnowledgeIDs,
 		KnowledgeHits:   output.KnowledgeHits,
+		GuardrailKind:   output.GuardrailKind,
 		ChatModel:       modelWithTools,
 	}, nil
 }

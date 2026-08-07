@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"gratia/internal/agents/memory"
+	"gratia/internal/guardrails"
+	"gratia/internal/llmgateway"
 	"gratia/internal/observability"
 	"gratia/internal/retrieval"
 
@@ -38,7 +40,12 @@ type SupervisorConfig struct {
 	// RagMode controls pre-inject retrieval (always / tool_only / auto).
 	RagMode string
 	// MaxToolIters caps ReAct-style tool rounds on leaf agents (default 10).
+	// Prefer RunBudget.MaxToolRounds when set; this field is a legacy override.
 	MaxToolIters int
+	// RunBudget enforces G1.6 spend_cap / max_retries during the run (nil = defaults only).
+	RunBudget *guardrails.RunBudget
+	// RequireRAGCitation forces a refusal when KnowledgeHits are empty after the run.
+	RequireRAGCitation bool
 }
 
 type SubAgent struct {
@@ -68,6 +75,9 @@ type SupervisorOutput struct {
 	CalledAgentName string
 	KnowledgeIDs    []string
 	KnowledgeHits   []KnowledgeHit
+	// GuardrailKind is set when the run was stopped or rewritten by a guardrail
+	// (spend_cap, max_retries, require_rag_citation).
+	GuardrailKind string
 }
 
 func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*SupervisorOutput, error) {
@@ -167,8 +177,85 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 			out.KnowledgeIDs = ids
 			out.KnowledgeHits = hits
 		}
+		applyRequireRAGCitation(out, g.config.RequireRAGCitation)
 	}
 	return out, nil
+}
+
+func applyRequireRAGCitation(out *SupervisorOutput, require bool) {
+	if out == nil || !require {
+		return
+	}
+	d := guardrails.CheckRequireRAGCitation(guardrails.CitationCheckInput{
+		Require:    true,
+		HitCount:   len(out.KnowledgeHits),
+		MinSources: 1,
+	})
+	if d.Allow {
+		return
+	}
+	guardrails.IncKindBlock(guardrails.KindRequireRAGCitation)
+	out.GuardrailKind = guardrails.KindRequireRAGCitation
+	out.ToolCalls = nil
+	out.Message = &schema.Message{
+		Role:    schema.Assistant,
+		Content: guardrails.CitationRefusalMessage(d.Message),
+	}
+}
+
+func (g *SupervisorGraph) effectiveRunBudget() *guardrails.RunBudget {
+	b := g.config.RunBudget
+	if b == nil && g.config.MaxToolIters > 0 {
+		// Legacy MaxToolIters-only configs: treat as explicit tool-round cap.
+		return &guardrails.RunBudget{MaxToolRounds: g.config.MaxToolIters, ToolRoundsSet: true}
+	}
+	if b != nil && !b.ToolRoundsSet && g.config.MaxToolIters > 0 {
+		cp := *b
+		cp.MaxToolRounds = g.config.MaxToolIters
+		cp.ToolRoundsSet = true
+		return &cp
+	}
+	return b
+}
+
+func usedTokensFromCtx(ctx context.Context) int64 {
+	acc := llmgateway.UsageAccumulatorFromContext(ctx)
+	if acc == nil {
+		return 0
+	}
+	return int64(acc.PromptTokens) + int64(acc.CompletionTokens)
+}
+
+func guardrailStopOutput(kind string, d guardrails.Decision) *SupervisorOutput {
+	guardrails.IncKindBlock(kind)
+	msg := guardrails.FormatRunStopMessage(kind, d)
+	return &SupervisorOutput{
+		Message: &schema.Message{
+			Role:    schema.Assistant,
+			Content: msg,
+		},
+		GuardrailKind: kind,
+	}
+}
+
+// generateChecked runs one ChatModel.Generate after max_llm_calls / spend_cap checks.
+// llmCalls is the number of Generate calls already completed before this one.
+func (g *SupervisorGraph) generateChecked(ctx context.Context, msgs []*schema.Message, budget *guardrails.RunBudget, llmCalls int) (*schema.Message, *SupervisorOutput, error) {
+	if d := guardrails.CheckMaxLLMCalls(budget, llmCalls); !d.Allow {
+		return nil, guardrailStopOutput(guardrails.KindMaxRetries, d), nil
+	}
+	if d := guardrails.CheckSpendCap(budget, usedTokensFromCtx(ctx)); !d.Allow {
+		return nil, guardrailStopOutput(guardrails.KindSpendCap, d), nil
+	}
+	resp, err := g.config.ChatModel.Generate(ctx, msgs)
+	if err != nil {
+		return nil, nil, fmt.Errorf("model generate: %w", err)
+	}
+	if d := guardrails.CheckSpendCap(budget, usedTokensFromCtx(ctx)); !d.Allow {
+		// Cap crossed by this call: keep a forced message (do not continue tool loop).
+		return nil, guardrailStopOutput(guardrails.KindSpendCap, d), nil
+	}
+	return resp, nil, nil
 }
 
 func (g *SupervisorGraph) invokeWithRouting(ctx context.Context, msgs []*schema.Message, userQuery string) (*SupervisorOutput, error) {
@@ -189,10 +276,15 @@ func (g *SupervisorGraph) invokeWithRouting(ctx context.Context, msgs []*schema.
 		observability.AnnotateObservationIO(routeSpan, userQuery, "")
 	}
 
-	resp, err := g.config.ChatModel.Generate(routeCtx, msgs)
+	budget := g.effectiveRunBudget()
+	resp, stop, err := g.generateChecked(routeCtx, msgs, budget, 0)
 	if err != nil {
 		routeSpan.RecordError(err)
-		return nil, fmt.Errorf("model generate: %w", err)
+		return nil, err
+	}
+	if stop != nil {
+		routeSpan.SetAttributes(attribute.String("supervisor.decision", "guardrail_stop"))
+		return stop, nil
 	}
 
 	if len(resp.ToolCalls) > 0 {
@@ -202,7 +294,7 @@ func (g *SupervisorGraph) invokeWithRouting(ctx context.Context, msgs []*schema.
 			attribute.String("supervisor.selected_tool", tc.Function.Name),
 		)
 		observability.AnnotateObservationIO(routeSpan, userQuery, tc.Function.Arguments)
-		return g.handleToolCalls(routeCtx, resp, msgs)
+		return g.handleToolCalls(routeCtx, resp, msgs, budget, 1, 0)
 	}
 
 	routeSpan.SetAttributes(attribute.String("supervisor.decision", "direct_reply"))
@@ -228,26 +320,54 @@ func subAgentSummary(subAgents map[string]*SubAgent) string {
 }
 
 func (g *SupervisorGraph) invokeLeaf(ctx context.Context, msgs []*schema.Message) (*SupervisorOutput, error) {
-	resp, err := g.config.ChatModel.Generate(ctx, msgs)
-	if err != nil {
-		return nil, fmt.Errorf("model generate: %w", err)
+	budget := g.effectiveRunBudget()
+	history := append([]*schema.Message(nil), msgs...)
+	llmCalls := 0
+	toolRounds := 0
+
+	for {
+		resp, stop, err := g.generateChecked(ctx, history, budget, llmCalls)
+		if err != nil {
+			return nil, err
+		}
+		if stop != nil {
+			return stop, nil
+		}
+		llmCalls++
+
+		if len(resp.ToolCalls) == 0 {
+			return &SupervisorOutput{Message: resp}, nil
+		}
+
+		if d := guardrails.CheckMaxToolRounds(budget, toolRounds); !d.Allow {
+			return guardrailStopOutput(guardrails.KindMaxRetries, d), nil
+		}
+
+		out, newHistory, err := g.executeToolRound(ctx, resp, history)
+		if err != nil {
+			return nil, err
+		}
+		toolRounds++
+		if out.CalledAgent != "" {
+			out.ToolCalls = nil
+			return out.SupervisorOutput, nil
+		}
+		if !out.toolExecuted {
+			// Model asked for unknown tools — surface the assistant message.
+			out.ToolCalls = nil
+			return out.SupervisorOutput, nil
+		}
+		history = newHistory
+		// Loop: next Generate consumes tool results (counts toward max_llm_calls).
 	}
-	if len(resp.ToolCalls) == 0 {
-		return &SupervisorOutput{Message: resp}, nil
-	}
-	out, err := g.handleToolCalls(ctx, resp, msgs)
-	if err != nil {
-		return nil, err
-	}
-	out.ToolCalls = nil
-	return out, nil
 }
 
-func (g *SupervisorGraph) handleToolCalls(ctx context.Context, resp *schema.Message, baseHistory []*schema.Message) (*SupervisorOutput, error) {
-	if len(resp.ToolCalls) == 0 {
-		return &SupervisorOutput{Message: resp}, nil
-	}
+type toolRoundResult struct {
+	*SupervisorOutput
+	toolExecuted bool
+}
 
+func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Message, baseHistory []*schema.Message) (*toolRoundResult, []*schema.Message, error) {
 	output := &SupervisorOutput{
 		Message:   resp,
 		ToolCalls: resp.ToolCalls,
@@ -293,14 +413,14 @@ func (g *SupervisorGraph) handleToolCalls(ctx context.Context, resp *schema.Mess
 			if err != nil {
 				span.RecordError(err)
 				span.End()
-				return nil, fmt.Errorf("sub-agent %s (%s): %w", displayName, toolName, err)
+				return nil, nil, fmt.Errorf("sub-agent %s (%s): %w", displayName, toolName, err)
 			}
 			if subResp != nil && strings.TrimSpace(subResp.Content) != "" {
 				observability.AnnotateObservationIO(span, query, subResp.Content)
 			}
 			span.End()
 			output.Message = subResp
-			return output, nil
+			return &toolRoundResult{SupervisorOutput: output, toolExecuted: true}, history, nil
 		}
 
 		for _, t := range g.config.Tools {
@@ -309,7 +429,7 @@ func (g *SupervisorGraph) handleToolCalls(ctx context.Context, resp *schema.Mess
 			}
 			result, err := t.Run(ctx, json.RawMessage(args))
 			if err != nil {
-				return nil, fmt.Errorf("tool %s: %w", toolName, err)
+				return nil, nil, fmt.Errorf("tool %s: %w", toolName, err)
 			}
 			history = append(history, &schema.Message{
 				Role:       schema.Tool,
@@ -322,16 +442,38 @@ func (g *SupervisorGraph) handleToolCalls(ctx context.Context, resp *schema.Mess
 		}
 	}
 
-	if g.config.ChatModel != nil && toolExecuted {
-		final, err := g.config.ChatModel.Generate(ctx, history)
-		if err != nil {
-			return nil, fmt.Errorf("model after tools: %w", err)
-		}
-		output.Message = final
-		output.ToolCalls = nil
-	}
+	return &toolRoundResult{SupervisorOutput: output, toolExecuted: toolExecuted}, history, nil
+}
 
-	return output, nil
+// handleToolCalls executes one tool batch and, when local tools ran, one follow-up
+// Generate (supervisor routing path). Leaf ReAct uses executeToolRound + invokeLeaf loop.
+func (g *SupervisorGraph) handleToolCalls(ctx context.Context, resp *schema.Message, baseHistory []*schema.Message, budget *guardrails.RunBudget, llmCalls, toolRounds int) (*SupervisorOutput, error) {
+	if len(resp.ToolCalls) == 0 {
+		return &SupervisorOutput{Message: resp}, nil
+	}
+	if d := guardrails.CheckMaxToolRounds(budget, toolRounds); !d.Allow {
+		return guardrailStopOutput(guardrails.KindMaxRetries, d), nil
+	}
+	round, history, err := g.executeToolRound(ctx, resp, baseHistory)
+	if err != nil {
+		return nil, err
+	}
+	if round.CalledAgent != "" || !round.toolExecuted {
+		return round.SupervisorOutput, nil
+	}
+	if g.config.ChatModel == nil {
+		return round.SupervisorOutput, nil
+	}
+	final, stop, err := g.generateChecked(ctx, history, budget, llmCalls)
+	if err != nil {
+		return nil, fmt.Errorf("model after tools: %w", err)
+	}
+	if stop != nil {
+		return stop, nil
+	}
+	round.Message = final
+	round.ToolCalls = nil
+	return round.SupervisorOutput, nil
 }
 
 // knowledgeIDFromDocMeta extracts the knowledge_id from a retriever document

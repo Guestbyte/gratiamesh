@@ -36,10 +36,17 @@ var blocksBySubject = struct {
 	agent atomic.Uint64
 	llm   atomic.Uint64
 }{}
+var blocksByKind = struct {
+	tokenQuota atomic.Uint64
+	spendCap   atomic.Uint64
+	maxRetries atomic.Uint64
+	citation   atomic.Uint64
+}{}
 
-// IncBlock increments Prometheus-facing counters.
+// IncBlock increments Prometheus-facing counters for token_quota subjects.
 func IncBlock(subject string) {
 	blocksTotal.Add(1)
+	blocksByKind.tokenQuota.Add(1)
 	switch subject {
 	case SubjectUser:
 		blocksBySubject.user.Add(1)
@@ -50,13 +57,34 @@ func IncBlock(subject string) {
 	}
 }
 
-// BlockCounts returns counters for /metrics.
+// IncKindBlock increments counters for non-quota guardrail kinds (spend_cap, max_retries, citation).
+func IncKindBlock(kind string) {
+	blocksTotal.Add(1)
+	switch kind {
+	case KindSpendCap:
+		blocksByKind.spendCap.Add(1)
+	case KindMaxRetries:
+		blocksByKind.maxRetries.Add(1)
+	case KindRequireRAGCitation:
+		blocksByKind.citation.Add(1)
+	case KindTokenQuota:
+		blocksByKind.tokenQuota.Add(1)
+	}
+}
+
+// BlockCounts returns token_quota subject counters for /metrics.
 func BlockCounts() (total, user, agent, llm uint64) {
 	return blocksTotal.Load(), blocksBySubject.user.Load(), blocksBySubject.agent.Load(), blocksBySubject.llm.Load()
 }
 
+// KindBlockCounts returns per-kind block counters.
+func KindBlockCounts() (tokenQuota, spendCap, maxRetries, citation uint64) {
+	return blocksByKind.tokenQuota.Load(), blocksByKind.spendCap.Load(), blocksByKind.maxRetries.Load(), blocksByKind.citation.Load()
+}
+
 // EvaluateTokenQuotas checks user, then agent, then llm (AND). First block wins.
-func EvaluateTokenQuotas(ctx context.Context, q UsageQuerier, subjects Subjects, now time.Time) (Decision, error) {
+// reserved is an estimated input-token count for the pending request (see EstimateInputTokens).
+func EvaluateTokenQuotas(ctx context.Context, q UsageQuerier, subjects Subjects, now time.Time, reserved int64) (Decision, error) {
 	if q == nil {
 		return Decision{Allow: true}, nil
 	}
@@ -71,7 +99,7 @@ func EvaluateTokenQuotas(ctx context.Context, q UsageQuerier, subjects Subjects,
 		if err != nil {
 			return Decision{}, fmt.Errorf("user: %w", err)
 		}
-		d, err := checkSubject(ctx, q, SubjectUser, user.TokenQuota, settings.DefaultUserTokenQuota, fallbackTZ, now, func(since time.Time) (int64, error) {
+		d, err := checkSubject(ctx, q, SubjectUser, user.TokenQuota, settings.DefaultUserTokenQuota, fallbackTZ, now, reserved, func(since time.Time) (int64, error) {
 			return q.SumUsageTokensForUserSince(ctx, db.SumUsageTokensForUserSinceParams{
 				UserID:    subjects.UserID,
 				CreatedAt: pgtype.Timestamptz{Time: since, Valid: true},
@@ -91,7 +119,7 @@ func EvaluateTokenQuotas(ctx context.Context, q UsageQuerier, subjects Subjects,
 		if err != nil {
 			return Decision{}, fmt.Errorf("agent: %w", err)
 		}
-		d, err := checkSubject(ctx, q, SubjectAgent, agent.TokenQuota, settings.DefaultAgentTokenQuota, fallbackTZ, now, func(since time.Time) (int64, error) {
+		d, err := checkSubject(ctx, q, SubjectAgent, agent.TokenQuota, settings.DefaultAgentTokenQuota, fallbackTZ, now, reserved, func(since time.Time) (int64, error) {
 			return q.SumUsageTokensForAgentSince(ctx, db.SumUsageTokensForAgentSinceParams{
 				AgentID:   uuid.NullUUID{UUID: subjects.AgentID.UUID, Valid: true},
 				CreatedAt: pgtype.Timestamptz{Time: since, Valid: true},
@@ -111,7 +139,7 @@ func EvaluateTokenQuotas(ctx context.Context, q UsageQuerier, subjects Subjects,
 		if err != nil {
 			return Decision{}, fmt.Errorf("llm: %w", err)
 		}
-		d, err := checkSubject(ctx, q, SubjectLLM, llm.TokenQuota, settings.DefaultLLMTokenQuota, fallbackTZ, now, func(since time.Time) (int64, error) {
+		d, err := checkSubject(ctx, q, SubjectLLM, llm.TokenQuota, settings.DefaultLLMTokenQuota, fallbackTZ, now, reserved, func(since time.Time) (int64, error) {
 			return q.SumUsageTokensForLLMSince(ctx, db.SumUsageTokensForLLMSinceParams{
 				LLMID:     uuid.NullUUID{UUID: subjects.LLMID.UUID, Valid: true},
 				CreatedAt: pgtype.Timestamptz{Time: since, Valid: true},
@@ -136,6 +164,7 @@ func checkSubject(
 	entityRaw, defaultRaw []byte,
 	fallbackTZ string,
 	now time.Time,
+	reserved int64,
 	sumFn func(since time.Time) (int64, error),
 ) (Decision, error) {
 	spec, err := ResolveEffective(entityRaw, defaultRaw, fallbackTZ)
@@ -153,7 +182,7 @@ func checkSubject(
 	if err != nil {
 		return Decision{}, fmt.Errorf("sum usage %s: %w", subject, err)
 	}
-	return Check(subject, spec, used, now)
+	return Check(subject, spec, used, reserved, now)
 }
 
 func stringsOr(v, fallback string) string {

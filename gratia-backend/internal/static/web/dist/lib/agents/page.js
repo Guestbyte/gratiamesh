@@ -33,6 +33,33 @@
       return [...box.querySelectorAll('input[type=checkbox]:checked')].map((el) => el.value);
     }
 
+    function fillRunBudgetFields(prefix, budget) {
+      const b = budget || {};
+      const tok = document.getElementById(prefix + '_max_tokens_per_run');
+      const llm = document.getElementById(prefix + '_max_llm_calls');
+      const tools = document.getElementById(prefix + '_max_tool_rounds');
+      if (tok) tok.value = b.max_tokens_per_run || b.maxTokensPerRun || '';
+      if (llm) llm.value = b.max_llm_calls || b.maxLlmCalls || '';
+      if (tools) {
+        const v = b.max_tool_rounds ?? b.maxToolRounds;
+        tools.value = v == null || v === '' ? '' : String(v);
+      }
+    }
+
+    function readRunBudgetFields(prefix) {
+      const tok = parseInt(document.getElementById(prefix + '_max_tokens_per_run')?.value || '', 10);
+      const llm = parseInt(document.getElementById(prefix + '_max_llm_calls')?.value || '', 10);
+      const toolsRaw = document.getElementById(prefix + '_max_tool_rounds')?.value;
+      const out = {};
+      if (Number.isFinite(tok) && tok > 0) out.max_tokens_per_run = tok;
+      if (Number.isFinite(llm) && llm > 0) out.max_llm_calls = llm;
+      if (toolsRaw !== undefined && toolsRaw !== null && String(toolsRaw).trim() !== '') {
+        const tools = parseInt(toolsRaw, 10);
+        if (Number.isFinite(tools) && tools >= 0) out.max_tool_rounds = tools;
+      }
+      return Object.keys(out).length ? out : null;
+    }
+
     async function loadLLMs() {
       try {
         const res = await fetch('/api/v1/llm', { credentials: 'include' });
@@ -318,7 +345,10 @@
         }
         if (window.GMTokenQuota) {
           GMTokenQuota.fill('edit-agent-tq', a.tokenQuota || a.token_quota || null);
+          GMTokenQuota.mountStatus('edit-agent-tq-status', { agent_id: a.id, only: 'agent' });
         }
+        fillRunBudgetFields('edit', a.runBudget || a.run_budget || null);
+        document.getElementById('edit_require_rag_citation').checked = !!(a.requireRagCitation || a.require_rag_citation);
         GMModals['editAgentModal'].open();
       } catch (e) {}
     }
@@ -341,6 +371,8 @@
       if (window.GMTokenQuota) {
         GMTokenQuota.fill('create-agent-tq', null);
       }
+      fillRunBudgetFields('create', null);
+      document.getElementById('create_require_rag_citation').checked = false;
       GMModals['createAgentModal'].open();
     }
 
@@ -390,6 +422,8 @@
       const kids = readKnowledgeIds('create-knowledge-ids');
       if (kids.length) body.knowledge_ids = kids;
       if (window.GMTokenQuota) body.token_quota = GMTokenQuota.read('create-agent-tq');
+      body.run_budget = readRunBudgetFields('create');
+      body.require_rag_citation = document.getElementById('create_require_rag_citation').checked;
       try {
         const res = await fetch('/api/v1/agents', {
           method: 'POST',
@@ -431,6 +465,8 @@
       if (editLlm) body.llm_id = editLlm;
       body.knowledge_ids = readKnowledgeIds('edit-knowledge-ids');
       if (window.GMTokenQuota) body.token_quota = GMTokenQuota.read('edit-agent-tq');
+      body.run_budget = readRunBudgetFields('edit');
+      body.require_rag_citation = document.getElementById('edit_require_rag_citation').checked;
       try {
         const res = await fetch('/api/v1/agents/' + id, {
           method: 'PUT',

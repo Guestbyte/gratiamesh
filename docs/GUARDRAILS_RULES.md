@@ -49,7 +49,7 @@ Orden de evaluación (más específico primero; dentro de cada nivel, el **menor
 | 5 | Global | `app_settings` default o rule `attach_to: global` |
 | — | Sin valor | Sin límite de tokens (solo rate limit HTTP) |
 
-**Ventana temporal (`token_quota`):** `period: day | week | month` + `window_timezone` (IANA, ej. `Europe/Madrid`).
+**Ventana temporal (`token_quota`):** `period: hour | day | week | month` + `window_timezone` (IANA, ej. `Europe/Madrid`).
 
 **Techo por run (`spend_cap` / `max_retries`):** no usan periodo calendario; se resetean al iniciar cada `agent run` (o sesión de completions atada a un run id). Complementan la cuota diaria: un usuario puede tener presupuesto de día y aun así un agente no puede quemarlo en un solo bucle.
 
@@ -124,9 +124,9 @@ Origen de producto: responsabilidad ADP (Capa 3) — evitar bucles caros; ver [`
 
 | Ruta | Pre-check |
 |------|-----------|
-| `POST /api/v1/chat/sessions/{id}/messages` | `token_quota`, `spend_cap`/`max_retries` si hay agent, `tool_*`, sesión |
+| `POST /api/v1/playground/sessions/{id}/run` | `token_quota` con `used + EstimateInputTokens(message)` |
 | `POST /api/v1/agents/{id}/run` | idem + contadores in-run (`llm_calls`, `tool_rounds`, tokens) |
-| `POST /v1/chat/completions` | idem (API key → user; agent model → attach agent rules) |
+| `POST /v1/chat/completions` | idem (`EstimateInputTokens(body)`); API key → user; agent model → agent+llm |
 | Post-respuesta | `require_rag_citation` (si no hay metadata de chunks → 422 o re-prompt) |
 
 Métrica sugerida: `gratiamesh_guardrail_blocks_total{kind,attach_to}` (`kind` incluye `spend_cap`, `max_retries`).
@@ -135,12 +135,12 @@ Métrica sugerida: `gratiamesh_guardrail_blocks_total{kind,attach_to}` (`kind` i
 
 ## 6. Roadmap de implementación
 
-| Fase | Entregable |
-|------|------------|
-| **G0** | Columna `users.daily_token_limit`; middleware suma `usage_log`; 403 |
-| **G1** | Paquete `internal/guardrails/`; kinds `token_quota`, `spend_cap`, `max_retries`, `tool_allowlist`, `require_rag_citation`; roles `teacher`/`student` |
-| **G2** | Tabla `groups`; import manifest presets; UI cuota en modal usuario |
-| **G2+** | Tool `export_session_sources`; Skills loader |
+| Fase | Entregable | Estado |
+|------|------------|--------|
+| **G0** | Columna legacy `users.daily_token_limit` (sustituida por `token_quota` JSONB) | supersedido por G1 |
+| **G1** | Paquete `internal/guardrails/`; `token_quota` UI-first; `spend_cap`/`max_retries` en `agents.run_budget` | ✅ |
+| **G2** | `require_rag_citation` post-respuesta + presets doc | ✅ (mínimo); groups/import pack ⬜ |
+| **G2+** | Tool `export_session_sources`; Skills loader | ⬜ |
 
 ---
 

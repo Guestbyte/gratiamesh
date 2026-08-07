@@ -270,6 +270,7 @@
         }
         if (window.GMTokenQuota) {
           GMTokenQuota.fill('user-tq', u.tokenQuota || u.token_quota || null);
+          GMTokenQuota.mountStatus('user-tq-status', { user_id: id, only: 'user' });
         }
         await loadUserUsage(id);
         GMModals['editUserModal'].open();

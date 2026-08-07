@@ -1,6 +1,6 @@
 # Plan — FinOps token quotas (UI-first)
 
-> **Estado:** implementación V1 (A0–A3)  
+> **Estado:** implementación V1 (A0–A3) **✅** · G1.6 / citation = Slice B ✅ (ver `PLAN_GUARDRAILS_IMPLEMENTATION.md`)  
 > **Backlog:** [`TODO.md`](../TODO.md) § P0 Contexto gobernado  
 > **Esquema rules (referencia, no path de config V1):** [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md)  
 > **Motor genérico:** [`PLAN_GUARDRAILS_IMPLEMENTATION.md`](PLAN_GUARDRAILS_IMPLEMENTATION.md)
@@ -17,7 +17,7 @@ Cuotas de tokens **enforceadas** por sujeto, configurables solo desde **admin UI
 
 | Periodo UI | Semántica | Cuándo usarlo |
 |------------|-----------|----------------|
-| **Día / semana / mes** | Ventana **calendario** en timezone IANA (default Settings) | Cuotas institucionales (educación, “resetea a medianoche”) |
+| **Día / semana / mes / hora** | Ventana **calendario** en timezone IANA (default Settings) | Cuotas institucionales; `hour` para techos cortos en agentes/modelos |
 | **Cada N días** | Ventana **rodante** (`now - N×24h`) | Presupuestos continuos; evita cliff a medianoche y dumping al final del periodo |
 
 **Por qué rodante para “cada N días”:** es el patrón habitual en cloud billing / spend caps (más difícil de jugar el borde del calendario). Periodos fijos de N días desde el alta del usuario se dejan fuera de V1.
@@ -26,7 +26,8 @@ Cuotas de tokens **enforceadas** por sujeto, configurables solo desde **admin UI
 
 - Evaluar **todas** las cuotas aplicables (user ∧ agent ∧ llm); la primera que falle bloquea con `subject` explícito.
 - `NULL` en entidad = **heredar** default de Settings; `limit_tokens: 0` = **sin límite** (override explícito).
-- Pre-check antes de llamar al LLM (ligero overshoot posible con requests paralelos — aceptable V1).
+- Pre-check antes de llamar al LLM: bloquea si `used + estimated_input >= limit`, donde `estimated_input = ceil(runes/4)` del mensaje (playground/agent) o del body (`/v1/chat/completions`).
+- **Overshoot residual:** la estimación no incluye tokens de **salida** ni contexto inyectado mid-run (RAG/tools); requests en paralelo pueden acumular. Aceptable V1; techos por run → `agents.run_budget` (G1.6).
 - Mensaje 403 auditable + métrica `gratiamesh_guardrail_blocks_total{kind="token_quota",subject=…}`.
 
 ---
@@ -63,7 +64,9 @@ Spec JSONB:
 }
 ```
 
-`period`: `day` | `week` | `month` | `rolling_days` (`period_days` 1–366).
+`period`: `hour` | `day` | `week` | `month` | `rolling_days` (`period_days` 1–366).
+
+`hour` = ventana calendario de la hora actual en timezone IANA (resetea al empezar la siguiente hora).
 
 ---
 
@@ -82,22 +85,25 @@ Respuesta bloqueo: HTTP **403**
   "error": "token_quota_exceeded",
   "subject": "user",
   "message": "...",
-  "used": 15020,
+  "used": 14900,
+  "estimated_input": 200,
   "limit": 15000,
   "period": "day",
   "resets_at": "2026-08-08T00:00:00+02:00"
 }
 ```
 
+`estimated_input` solo aparece cuando el pre-check reservó tokens de entrada (`EstimateInputTokens`).
+
 ---
 
-## 6. Fuera de V1
+## 6. Fuera de V1 (period quotas)
 
 - Rule builder / YAML enforced / cuotas por rol o grupo  
 - Pricing USD multi-provider  
-- Soft-warn 80% / reserve tokens  
-- `spend_cap` / `max_retries` por run (G1.6 — Slice B)  
-- H8/H9 seguridad residual (en paralelo ops)
+- Soft-warn 80% / estimación de salida (`max_output`) / historial completo de sesión en el reserve  
+
+**Ya entregado en Slice B (no es “fuera”):** `spend_cap` / `max_retries` (`agents.run_budget`, G1.6) y `require_rag_citation`. H8/H9 seguridad cerrados. Reserve de **input** (heurística `runes/4`) está en el pre-check V1.
 
 ---
 
@@ -107,11 +113,12 @@ Respuesta bloqueo: HTTP **403**
 
 | Test | Criterio |
 |------|----------|
-| `WindowStart` day/week/month | Inicio correcto en timezone |
+| `WindowStart` day/week/month/hour | Inicio correcto en timezone |
 | `WindowStart` rolling_days | `now - N*24h` |
 | `Resolve` inherit / unlimited / custom | Precedencia NULL → default; 0 → no limit |
-| `Evaluate` block cuando used ≥ limit | Decision.Block + subject |
-| `Evaluate` allow cuando under | Allow |
+| `Check` block cuando used ≥ limit | Decision block + subject |
+| `Check` block cuando used + reserved ≥ limit | Message con estimated input; `Reserved` en Decision |
+| `EstimateInputTokens` | `ceil(runes/4)`; vacío → 0 |
 | `ParseSpec` inválido | Error o treat as unlimited según contrato |
 
 ### 7.2 Manuales (k3s-dev)

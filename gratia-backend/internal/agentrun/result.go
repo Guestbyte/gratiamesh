@@ -19,6 +19,7 @@ type Result struct {
 	CalledAgentName string
 	KnowledgeIDs    []string
 	KnowledgeHits   []agents.KnowledgeHit
+	GuardrailKind   string
 	ChatModel       *llmgateway.BifrostChatModel
 	// Streamed is true when the runner emitted chunks via Emit during
 	// execution. The SSE handler uses this to avoid duplicating the
