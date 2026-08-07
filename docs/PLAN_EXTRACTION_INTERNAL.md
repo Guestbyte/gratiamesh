@@ -1,13 +1,13 @@
 # PLAN_EXTRACTION_INTERNAL.md — Evolutivo: stack interna de extracción de documentos
 
-> **Estado:** Plan revisado (crítica 2026-08-08 + decisiones de stakeholders). **No hay código todavía.**
+> **Estado:** Plan revisado + **liberado para coding Fase 1** (2026-08-08). Decisiones §0.1 cerradas.
 > **Naturaleza:** proyecto **evolutivo / refactor** del flujo de extracción — se implementa **fase a fase**, no un spike de un PR.
-> **Fecha:** 2026-08-07 · revisión 2026-08-08.
+> **Fecha:** 2026-08-07 · revisión 2026-08-08 (pre-coding).
 >
 > **Triggers:**
 > 1. Investigación PAYG (Tika vs Textract / Document AI) → SofIA ya validó MarkItDown + pymupdf4llm + OCR vía LLM multimodal propio.
 > 2. Petición: sustituir Tika **opcionalmente** por stack Go interna, **configurable por UI**, override por knowledge, default global.
-> 3. Revisión crítica: licencia OSS limpia, defaults Tika-first, seguridad parsers, re-extract, métricas.
+> 3. Revisión crítica + re-análisis pre-impl: licencia OSS, defaults Tika-first, sin bridge, sqlc/MaxBytesReader documentados.
 
 ---
 
@@ -51,10 +51,22 @@ El admin prueba la stack interna **por knowledge** (`extraction_mode=internal`) 
 | 4.2 | Hook | Refactor de `knowledgesvc/extract.go` + ampliar `GET /api/v1/knowledge/ingest-formats`. |
 | 4.3 | RAM | Límite antes de cargar `[]byte`; spool/temp; techo configurable. |
 | 4.4 | Concurrencia PDF | Un documento → acceso serial al parser; OCR HTTP puede paralelizar **buffers** ya extraídos. |
-| 4.5 | Modo `internal` en UI | **Mantener** visible desde Fase 1 (no ocultarlo). En Fase 1–2 temprana puede delegar a Tika o devolver error claro por MIME no soportado. |
+| 4.5 | Modo `internal` en UI | **Mantener** visible desde Fase 1. MIME no soportado → **error claro** (nunca fallback silencioso a Tika). |
 | 5.2 | Mixto | Un knowledge = un mode. Todos los docs del knowledge usan ese mode. |
 | 5.3–5.5 | Helm off / métricas / golden | Fase 4 solo con métricas verdes; Prometheus; corpus golden. |
 | 5.6 | Scope | Proyecto evolutivo fase a fase, no spike único. |
+
+### 0.1 Decisiones pre-coding (re-análisis 2026-08-08)
+
+| # | Tema | Preferencia (cerrada) |
+|---|---|---|
+| A | Bridge `internal`→Tika | **No.** Sin `EXTRACTION_INTERNAL_BRIDGE`. Mode `internal` + MIME sin parser → error explícito hasta Fase 2/3. |
+| B | Cache `app_settings` | **No en Fase 1.** `ResolveMode` hace `GetAppSettings` + knowledge por ingest (mismo patrón que el resto). Cache TTL = backlog opcional si métricas lo piden. |
+| C | `goldmark` | **No añadir.** `.md`/`.txt` siguen el short-circuit actual (`string(raw)`). |
+| D | OCR en migraciones Fase 1 | **Sí schema ya** (`extraction_ocr_*` en `00033`). UI Settings muestra OCR; enable solo si `ocr_ready` (LLM vision). Pipeline OCR real = Fase 3. |
+| E | Update knowledge mode | Query dedicada `UpdateKnowledgeExtractionMode` (no ampliar la firma de `UpdateKnowledge` de 6 cols). |
+| F | MaxBytesReader | Fase 1: `UploadKnowledge` usa `http.MaxBytesReader` con `extraction_max_bytes`. |
+| G | STATUS / TODO | Enlace al plan en el **PR de Fase 1** (índice TODO + línea STATUS). No mezclar con WIP guardrails/run-budget del working tree. |
 
 ---
 
@@ -464,13 +476,14 @@ Spans OTel: `extraction.extract` (attrs: mode, extractor, content_type), `extrac
 1. Migraciones `00033_extraction_app_settings.sql` + `00034_extraction_knowledge.sql` (settings default `tika`, knowledge default `inherit`) + OCR columns/JSONB + `extraction_max_bytes`.  
 2. `make sqlc-generate`. Regenerar `UpdateAppSettings` con las columnas nuevas (ver nota sqlc §4.1).  
 3. `Extractor` + `Registry` + `TikaExtractor`.  
-4. Para mode `internal` en Fase 1: registrar solo los short-circuits texto **o** devolver error “internal parsers not yet enabled for this type” (admin prueba el cableado). Alternativa aceptable: temporary bridge que loguee `mode=internal requested; using tika bridge` **solo si** feature flag `EXTRACTION_INTERNAL_BRIDGE=1` — por defecto **off** para no mentir. **Preferido:** error claro por MIME no soportado en internal hasta Fase 2.  
+4. Mode `internal` en Fase 1: short-circuit texto (`.txt`/`.md` y CT texto) OK; resto → error claro `unsupported content type for mode internal` (sin bridge a Tika).  
 5. `ResolveMode` + `EnsureModeAvailable` + capabilities endpoint.  
-6. Refactor `extractText` + `IngestDocument`.  
-7. UI Settings + Knowledge override + re-extract endpoint/dialog.  
-8. Métricas base + tests registry/mode.
+6. Refactor `extractText` + `IngestDocument` (pasar `q` + `knowledgeID`).  
+7. UI Settings + Knowledge override + re-extract endpoint/dialog (`sofiaConfirm`).  
+8. `UploadKnowledge`: `http.MaxBytesReader` alineado con `extraction_max_bytes`.  
+9. Métricas base + tests registry/mode/ResolveMode.
 
-**Salida:** admin pone un knowledge en `internal`, sube `.txt`/`.md` OK; sube PDF → error esperado o (si bridge) documentado. Global sigue `tika`.
+**Salida:** admin pone un knowledge en `internal`, sube `.txt`/`.md` OK; sube PDF → error esperado (no Tika). Global sigue `tika`.
 
 ### Fase 2 — Parsers Office + estructurados
 
@@ -508,12 +521,14 @@ Documentar en `DEPLOY.md` cómo `tika.enabled=false` en clusters que solo usan `
 - ❌ Default global `internal` antes de parsers PDF+Office verdes.  
 - ❌ Default Helm `tika.enabled=false` prematuro.  
 - ❌ Fallback silencioso `internal` → Tika (rompe pruebas por knowledge).  
+- ❌ Feature flag / bridge `EXTRACTION_INTERNAL_BRIDGE` (prohibido; ver §0.1 A).  
 - ❌ Cambiar mode sin ofrecer re-extract.  
 - ❌ OCR con LLM no-vision.  
 - ❌ Abortar ingest si falla una imagen OCR.  
 - ❌ Cargar ficheros sin techo de bytes.  
 - ❌ Paralelizar parseo PDF sobre el mismo document handle.  
 - ❌ Meter extraction_mode en Helm values (duplica fuente de verdad).  
+- ❌ Cache prematura de `app_settings` en Fase 1 (ver §0.1 B).  
 - ❌ `window.confirm` — usar `sofiaConfirm`.
 
 ---
@@ -529,11 +544,26 @@ Documentar en `DEPLOY.md` cómo `tika.enabled=false` en clusters que solo usan `
 
 ## 16. Go / No-Go
 
-**GO** bajo estas condiciones:
+**Estado:** **LIBERADO para coding — solo Fase 1** (2026-08-08).
+
+Condiciones cumplidas:
 
 1. Defaults **Tika-first** (Helm + Settings).  
 2. Prueba de `internal` **por knowledge**.  
-3. PDF solo **pdfcpu** (u otra dep Apache-2.0/MIT/BSD sin compra).  
-4. Implementación **fase a fase** con re-extract, capabilities, límites de seguridad y métricas.
+3. PDF solo **pdfcpu** (Fase 3; licencia OSS).  
+4. Decisiones §0 + §0.1 cerradas (sin bridge, sin cache, sin goldmark, MaxBytesReader, query dedicada mode).  
+5. Migraciones numeradas (`00033` / `00034`); riesgo sqlc `UpdateAppSettings` documentado.
 
-**Próximo paso:** PR Fase 1 (migraciones + registry + extract.go + UI + capabilities + re-extract), sin parsers Office/PDF todavía.
+**Fuera de Fase 1 (no empezar aún):** parsers Office/PDF, OCR Bifrost real, `tika.enabled=false` en Helm default, cache app_settings.
+
+**Checklist arranque Fase 1:**
+
+- [ ] Migraciones `00033` + `00034` + `make sqlc-generate` (ampliar `UpdateAppSettings` + `UpdateKnowledgeExtractionMode`)
+- [ ] `Extractor` / `Registry` / `TikaExtractor` + short-circuit texto en `internal`
+- [ ] `ResolveMode` / `EnsureModeAvailable` / capabilities
+- [ ] Refactor `extractText` + `IngestDocument` + MaxBytesReader upload
+- [ ] Settings UI + Knowledge override + re-extract + `sofiaConfirm`
+- [ ] Tests unitarios mode/registry; smoke PATCH settings
+- [ ] En PR: enlace en `TODO.md` índice + nota breve en `STATUS.md`
+
+**Próximo paso:** implementar Fase 1 en rama feature (PR a `develop` / `main` según flujo del repo), sin parsers Office/PDF.
