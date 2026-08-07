@@ -1,9 +1,14 @@
 package appsettings
 
 import (
+	"encoding/json"
+	"strings"
+	"time"
+
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"gratia/internal/db"
+	"gratia/internal/guardrails"
 )
 
 // Patch carries the fields a user can change via PATCH /api/v1/app-settings.
@@ -22,6 +27,10 @@ type Patch struct {
 	KnowledgeS3MaxEnqueue *int32 `json:"knowledge_s3_max_enqueue"`
 	KnowledgeS3EnqueueBatch *int32 `json:"knowledge_s3_enqueue_batch"`
 	KnowledgeIngestMaxPending *int32 `json:"knowledge_ingest_max_pending"`
+	DefaultUserTokenQuota  *json.RawMessage `json:"default_user_token_quota"`
+	DefaultAgentTokenQuota *json.RawMessage `json:"default_agent_token_quota"`
+	DefaultLLMTokenQuota   *json.RawMessage `json:"default_llm_token_quota"`
+	TokenQuotaTimezone     *string          `json:"token_quota_timezone"`
 }
 
 // Apply merges a Patch onto the current row and returns the sqlc params for
@@ -77,6 +86,37 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		row,
 	)
 
+	userQuota := row.DefaultUserTokenQuota
+	agentQuota := row.DefaultAgentTokenQuota
+	llmQuota := row.DefaultLLMTokenQuota
+	tz := row.TokenQuotaTimezone
+	if tz == "" {
+		tz = "UTC"
+	}
+	if p.TokenQuotaTimezone != nil {
+		tz = NormalizeTimezone(*p.TokenQuotaTimezone)
+	}
+	var err error
+	if p.DefaultUserTokenQuota != nil {
+		userQuota, err = encodeQuota(*p.DefaultUserTokenQuota, tz)
+		if err != nil {
+			// Apply is pure; invalid quotas are rejected in the handler before Apply.
+			userQuota = row.DefaultUserTokenQuota
+		}
+	}
+	if p.DefaultAgentTokenQuota != nil {
+		agentQuota, err = encodeQuota(*p.DefaultAgentTokenQuota, tz)
+		if err != nil {
+			agentQuota = row.DefaultAgentTokenQuota
+		}
+	}
+	if p.DefaultLLMTokenQuota != nil {
+		llmQuota, err = encodeQuota(*p.DefaultLLMTokenQuota, tz)
+		if err != nil {
+			llmQuota = row.DefaultLLMTokenQuota
+		}
+	}
+
 	return db.UpdateAppSettingsParams{
 		CurrentEmbeddingModel: row.CurrentEmbeddingModel,
 		PendingEmbeddingModel: row.PendingEmbeddingModel,
@@ -97,5 +137,41 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		KnowledgeS3MaxEnqueue: s3MaxEnq,
 		KnowledgeS3EnqueueBatch: s3Batch,
 		KnowledgeIngestMaxPending: s3Pending,
+		DefaultUserTokenQuota:  userQuota,
+		DefaultAgentTokenQuota: agentQuota,
+		DefaultLLMTokenQuota:   llmQuota,
+		TokenQuotaTimezone:     tz,
 	}
+}
+
+func encodeQuota(raw json.RawMessage, defaultTZ string) ([]byte, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil, nil
+	}
+	spec, err := guardrails.ParseSpec(raw)
+	if err != nil {
+		return nil, err
+	}
+	norm, err := guardrails.NormalizeSpec(spec, defaultTZ)
+	if err != nil {
+		return nil, err
+	}
+	return guardrails.SpecToJSON(norm)
+}
+
+// NormalizeTimezone returns a valid IANA zone or UTC.
+func NormalizeTimezone(tz string) string {
+	tz = strings.TrimSpace(tz)
+	if tz == "" {
+		return "UTC"
+	}
+	if _, err := time.LoadLocation(tz); err != nil {
+		return "UTC"
+	}
+	return tz
+}
+
+// EncodeDefaultQuota validates a settings default quota payload.
+func EncodeDefaultQuota(raw json.RawMessage, defaultTZ string) ([]byte, error) {
+	return encodeQuota(raw, defaultTZ)
 }

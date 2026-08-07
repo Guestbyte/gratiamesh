@@ -262,6 +262,15 @@
         const roleRadio = document.querySelector(`input[name="edit_role"][value="${u.role}"]`);
         if (roleRadio) roleRadio.checked = true;
         document.getElementById('edit_enabled').checked = u.enabled;
+        const mount = document.getElementById('user-token-quota-mount');
+        if (mount && window.GMTokenQuota && !mount.dataset.mounted) {
+          mount.innerHTML = GMTokenQuota.fieldsetHTML('user-tq', 'Token quota', true);
+          mount.dataset.mounted = '1';
+          GMTokenQuota.bind('user-tq');
+        }
+        if (window.GMTokenQuota) {
+          GMTokenQuota.fill('user-tq', u.tokenQuota || u.token_quota || null);
+        }
         await loadUserUsage(id);
         GMModals['editUserModal'].open();
       } catch (e) {}
@@ -325,6 +334,7 @@
         name: document.getElementById('edit_name').value,
         role: document.querySelector('input[name="edit_role"]:checked').value,
         enabled: document.getElementById('edit_enabled').checked,
+        token_quota: window.GMTokenQuota ? GMTokenQuota.read('user-tq') : null,
       };
       try {
         const res = await fetch('/api/v1/users/' + id, {

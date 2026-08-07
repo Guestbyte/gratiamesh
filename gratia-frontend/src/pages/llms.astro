@@ -218,6 +218,8 @@ export const prerender = true;
         <label for="llm-enabled" class="text-sm cursor-pointer">Enabled</label>
       </div>
 
+      <div id="llm-token-quota-mount"></div>
+
       <details id="llm-references-accordion" class="border border-[var(--border)] rounded-lg hidden">
         <summary class="px-3 py-2 cursor-pointer text-sm font-medium select-none">
           Linked entities <span id="llm-references-count" class="text-[var(--text-muted)] font-normal"></span>
@@ -356,5 +358,6 @@ export const prerender = true;
 
 
     <script src="/lib/common.js" is:inline></script>
+<script src="/lib/token-quota.js" is:inline></script>
 <script src="/lib/llms/page.js" is:inline></script>
 </BaseLayout>

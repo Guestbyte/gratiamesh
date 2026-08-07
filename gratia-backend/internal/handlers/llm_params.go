@@ -26,6 +26,7 @@ type LLMRequest struct {
 	MaxOutputTokens int32                  `json:"max_output_tokens,omitempty"`
 	Temperature     float64                `json:"temperature,omitempty"`
 	Extra           map[string]interface{} `json:"extra,omitempty"`
+	TokenQuota      OptionalQuota          `json:"token_quota"`
 }
 
 // normalizeForCreate trims and normalises the request fields before
@@ -54,7 +55,15 @@ func (r *LLMRequest) normalizeForUpdate(existing db.GratiaLLM) {
 // buildCreateLLMParams returns the sqlc params for a new row. extraJSON
 // is built by the caller because it depends on the existing Extra blob
 // only on Update.
-func buildCreateLLMParams(req LLMRequest, extraJSON []byte) db.CreateLLMParams {
+func buildCreateLLMParams(req LLMRequest, extraJSON []byte) (db.CreateLLMParams, error) {
+	var tq []byte
+	var err error
+	if req.TokenQuota.Set {
+		tq, err = encodeTokenQuotaForStore(req.TokenQuota.Raw, "UTC")
+		if err != nil {
+			return db.CreateLLMParams{}, err
+		}
+	}
 	return db.CreateLLMParams{
 		Name:            req.Name,
 		Provider:        req.Provider,
@@ -66,13 +75,22 @@ func buildCreateLLMParams(req LLMRequest, extraJSON []byte) db.CreateLLMParams {
 		MaxOutputTokens: pgtype.Int4{Int32: req.MaxOutputTokens, Valid: req.MaxOutputTokens > 0},
 		Temperature:     pgtype.Float8{Float64: req.Temperature, Valid: req.Temperature != 0},
 		Extra:           extraJSON,
-	}
+		TokenQuota:      tq,
+	}, nil
 }
 
 // buildUpdateLLMParams mirrors buildCreateLLMParams but adds the row id.
 // API key validity is decided by Valid: TrimSpace != "" so an explicit
 // whitespace-only key clears the secret.
-func buildUpdateLLMParams(id [16]byte, req LLMRequest, extraJSON []byte) db.UpdateLLMParams {
+func buildUpdateLLMParams(id [16]byte, req LLMRequest, extraJSON, existingQuota []byte) (db.UpdateLLMParams, error) {
+	tq := existingQuota
+	if req.TokenQuota.Set {
+		var err error
+		tq, err = encodeTokenQuotaForStore(req.TokenQuota.Raw, "UTC")
+		if err != nil {
+			return db.UpdateLLMParams{}, err
+		}
+	}
 	return db.UpdateLLMParams{
 		ID:              id,
 		Name:            req.Name,
@@ -85,5 +103,6 @@ func buildUpdateLLMParams(id [16]byte, req LLMRequest, extraJSON []byte) db.Upda
 		MaxOutputTokens: pgtype.Int4{Int32: req.MaxOutputTokens, Valid: req.MaxOutputTokens > 0},
 		Temperature:     pgtype.Float8{Float64: req.Temperature, Valid: req.Temperature != 0},
 		Extra:           extraJSON,
-	}
+		TokenQuota:      tq,
+	}, nil
 }

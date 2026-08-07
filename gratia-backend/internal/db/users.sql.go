@@ -54,7 +54,7 @@ func (q *Queries) CountUsersByRole(ctx context.Context) ([]CountUsersByRoleRow, 
 const createUser = `-- name: CreateUser :one
 INSERT INTO gratia.users (email, name, password_hash, role)
 VALUES ($1, $2, $3, $4)
-RETURNING id, email, name, password_hash, role, enabled, created_at, updated_at
+RETURNING id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota
 `
 
 type CreateUserParams struct {
@@ -81,6 +81,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (GratiaU
 		&i.Enabled,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TokenQuota,
 	)
 	return i, err
 }
@@ -95,7 +96,7 @@ func (q *Queries) DeleteUser(ctx context.Context, id uuid.UUID) error {
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, name, password_hash, role, enabled, created_at, updated_at FROM gratia.users WHERE email = $1
+SELECT id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota FROM gratia.users WHERE email = $1
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GratiaUser, error) {
@@ -110,12 +111,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GratiaUser,
 		&i.Enabled,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TokenQuota,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, name, password_hash, role, enabled, created_at, updated_at FROM gratia.users WHERE id = $1
+SELECT id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota FROM gratia.users WHERE id = $1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GratiaUser, error) {
@@ -130,12 +132,13 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GratiaUser, er
 		&i.Enabled,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TokenQuota,
 	)
 	return i, err
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, email, name, password_hash, role, enabled, created_at, updated_at FROM gratia.users ORDER BY created_at DESC LIMIT $1 OFFSET $2
+SELECT id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota FROM gratia.users ORDER BY created_at DESC LIMIT $1 OFFSET $2
 `
 
 type ListUsersParams struct {
@@ -161,6 +164,7 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]GratiaU
 			&i.Enabled,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.TokenQuota,
 		); err != nil {
 			return nil, err
 		}
@@ -174,16 +178,17 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]GratiaU
 
 const updateUser = `-- name: UpdateUser :one
 UPDATE gratia.users
-SET name = $2, role = $3, enabled = $4, updated_at = now()
+SET name = $2, role = $3, enabled = $4, token_quota = $5, updated_at = now()
 WHERE id = $1
-RETURNING id, email, name, password_hash, role, enabled, created_at, updated_at
+RETURNING id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota
 `
 
 type UpdateUserParams struct {
-	ID      uuid.UUID `db:"id" json:"id"`
-	Name    string    `db:"name" json:"name"`
-	Role    string    `db:"role" json:"role"`
-	Enabled bool      `db:"enabled" json:"enabled"`
+	ID         uuid.UUID `db:"id" json:"id"`
+	Name       string    `db:"name" json:"name"`
+	Role       string    `db:"role" json:"role"`
+	Enabled    bool      `db:"enabled" json:"enabled"`
+	TokenQuota []byte    `db:"token_quota" json:"tokenQuota"`
 }
 
 func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (GratiaUser, error) {
@@ -192,6 +197,7 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (GratiaU
 		arg.Name,
 		arg.Role,
 		arg.Enabled,
+		arg.TokenQuota,
 	)
 	var i GratiaUser
 	err := row.Scan(
@@ -203,6 +209,7 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (GratiaU
 		&i.Enabled,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TokenQuota,
 	)
 	return i, err
 }

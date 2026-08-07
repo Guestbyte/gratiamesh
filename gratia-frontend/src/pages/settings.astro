@@ -113,6 +113,30 @@ export const prerender = true;
       </div>
     </details>
 
+    <details class="card gm-settings-panel" id="settings-finops-panel" open>
+      <summary class="card-body cursor-pointer list-none flex items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+        <div>
+          <h2 class="font-semibold m-0">FinOps · Token quotas</h2>
+          <p class="text-sm text-[var(--text-muted)] m-0 mt-1">Global defaults for users, agents and LLMs. Entities can override in their edit forms.</p>
+        </div>
+        <span class="text-[var(--text-muted)] text-xs select-none gm-settings-chevron" aria-hidden="true">▼</span>
+      </summary>
+      <div class="card-body border-t border-[var(--border)] pt-4 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-token-quota-tz">Default timezone</label>
+          <input type="text" id="app-token-quota-tz" class="input-field w-full max-w-xs" placeholder="Europe/Madrid" />
+          <p class="text-xs text-[var(--text-muted)] mt-1 m-0">Used for calendar day/week/month windows.</p>
+        </div>
+        <div id="settings-quota-user"></div>
+        <div id="settings-quota-agent"></div>
+        <div id="settings-quota-llm"></div>
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" id="app-settings-finops-save" class="btn-primary btn-sm">Save FinOps</button>
+          <p id="app-settings-finops-save-status" class="text-xs m-0 text-[var(--success)] hidden" role="status"></p>
+        </div>
+      </div>
+    </details>
+
     <details class="card gm-settings-panel" id="settings-s3-panel">
       <summary class="card-body cursor-pointer list-none flex items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
         <div>
@@ -168,5 +192,6 @@ export const prerender = true;
   </style>
 
   <script src="/lib/common.js" is:inline></script>
+  <script src="/lib/token-quota.js" is:inline></script>
   <script src="/lib/settings/page.js" is:inline></script>
 </BaseLayout>

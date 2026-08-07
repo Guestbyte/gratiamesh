@@ -75,14 +75,20 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	params, err := buildUpdateAgentParams(id, req)
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+
+	existing, err := queries.GetAgentByID(ctx, id)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "not found")
+		return
+	}
+
+	params, err := buildUpdateAgentParams(id, req, existing.TokenQuota)
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-
-	ctx := r.Context()
-	queries := db.New(db.Pool)
 
 	agent, err := queries.UpdateAgent(ctx, params)
 	if err != nil {

@@ -1,9 +1,9 @@
 -- name: InsertUsageLog :one
 INSERT INTO gratia.usage_log (
     user_id, llm_id, provider_id, model, operation, tokens_in, tokens_out,
-    latency_ms, metadata, status_code, source
+    latency_ms, metadata, status_code, source, agent_id
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 RETURNING *;
 
 -- name: ListRecentUsageLog :many
@@ -73,6 +73,18 @@ WHERE operation = 'chat' AND created_at >= $1;
 -- name: SumUsageTokensChatSince :one
 SELECT COALESCE(SUM(tokens_in + tokens_out), 0)::bigint FROM gratia.usage_log
 WHERE operation = 'chat' AND created_at >= $1;
+
+-- name: SumUsageTokensForUserSince :one
+SELECT COALESCE(SUM(tokens_in + tokens_out), 0)::bigint FROM gratia.usage_log
+WHERE user_id = $1 AND operation = 'chat' AND created_at >= $2;
+
+-- name: SumUsageTokensForLLMSince :one
+SELECT COALESCE(SUM(tokens_in + tokens_out), 0)::bigint FROM gratia.usage_log
+WHERE llm_id = $1 AND operation = 'chat' AND created_at >= $2;
+
+-- name: SumUsageTokensForAgentSince :one
+SELECT COALESCE(SUM(tokens_in + tokens_out), 0)::bigint FROM gratia.usage_log
+WHERE agent_id = $1 AND operation = 'chat' AND created_at >= $2;
 
 -- name: UsageStatsChatAllGlobal :one
 SELECT

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"gratia/internal/db"
+	"gratia/internal/guardrails"
 	"gratia/internal/metrics"
 )
 
@@ -47,4 +48,14 @@ func Metrics(w http.ResponseWriter, r *http.Request) {
 	}
 	metrics.WriteGraphPrometheus(w)
 	metrics.WriteRAGPrometheus(w)
+
+	total, user, agent, llm := guardrails.BlockCounts()
+	fmt.Fprintf(w, "# HELP gratiamesh_guardrail_blocks_total Token quota blocks by subject\n")
+	fmt.Fprintf(w, "# TYPE gratiamesh_guardrail_blocks_total counter\n")
+	fmt.Fprintf(w, "gratiamesh_guardrail_blocks_total{kind=\"token_quota\",subject=\"user\"} %d\n", user)
+	fmt.Fprintf(w, "gratiamesh_guardrail_blocks_total{kind=\"token_quota\",subject=\"agent\"} %d\n", agent)
+	fmt.Fprintf(w, "gratiamesh_guardrail_blocks_total{kind=\"token_quota\",subject=\"llm\"} %d\n", llm)
+	fmt.Fprintf(w, "# HELP gratiamesh_guardrail_blocks_sum Total guardrail blocks\n")
+	fmt.Fprintf(w, "# TYPE gratiamesh_guardrail_blocks_sum counter\n")
+	fmt.Fprintf(w, "gratiamesh_guardrail_blocks_sum %d\n", total)
 }

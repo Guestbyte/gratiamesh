@@ -36,6 +36,7 @@ type agentResponse struct {
 	Temperature         pgtype.Float8          `json:"temperature"`
 	AvatarStorageKey    pgtype.Text            `json:"avatarStorageKey"`
 	OrchestrationConfig agentOrchestrationJSON `json:"orchestrationConfig"`
+	TokenQuota          any                    `json:"tokenQuota,omitempty"`
 }
 
 func orchestrationConfigForAPI(raw []byte) agentOrchestrationJSON {
@@ -69,6 +70,7 @@ func newAgentResponse(a db.GratiaAgent) agentResponse {
 		Temperature:         a.Temperature,
 		AvatarStorageKey:    a.AvatarStorageKey,
 		OrchestrationConfig: orchestrationConfigForAPI(a.OrchestrationConfig),
+		TokenQuota:          tokenQuotaAPI(a.TokenQuota),
 	}
 }
 

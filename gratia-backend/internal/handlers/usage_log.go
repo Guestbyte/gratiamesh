@@ -158,10 +158,14 @@ func logAgentRunUsage(ctx context.Context, userID uuid.UUID, llm *db.GratiaLLM, 
 		model = llm.Name
 		llmID = uuid.NullUUID{UUID: llm.ID, Valid: true}
 	}
-	insertUsageLog(ctx, userID, llmID, model, "chat", tokensIn, tokensOut, latencyMs, statusCode, "agent", meta)
+	insertUsageLogWithAgent(ctx, userID, llmID, uuid.NullUUID{UUID: agent.ID, Valid: true}, model, "chat", tokensIn, tokensOut, latencyMs, statusCode, "agent", meta)
 }
 
 func insertUsageLog(ctx context.Context, userID uuid.UUID, llmID uuid.NullUUID, model, operation string, tokensIn, tokensOut int32, latencyMs, statusCode int, source string, meta []byte) {
+	insertUsageLogWithAgent(ctx, userID, llmID, uuid.NullUUID{}, model, operation, tokensIn, tokensOut, latencyMs, statusCode, source, meta)
+}
+
+func insertUsageLogWithAgent(ctx context.Context, userID uuid.UUID, llmID, agentID uuid.NullUUID, model, operation string, tokensIn, tokensOut int32, latencyMs, statusCode int, source string, meta []byte) {
 	q := db.New(db.Pool)
 	_, _ = q.InsertUsageLog(ctx, db.InsertUsageLogParams{
 		UserID:     userID,
@@ -175,6 +179,7 @@ func insertUsageLog(ctx context.Context, userID uuid.UUID, llmID uuid.NullUUID, 
 		Metadata:   meta,
 		StatusCode: pgtype.Int4{Int32: int32(statusCode), Valid: statusCode > 0},
 		Source:     source,
+		AgentID:    agentID,
 	})
 }
 

@@ -14,7 +14,7 @@ SELECT * FROM gratia.users ORDER BY created_at DESC LIMIT $1 OFFSET $2;
 
 -- name: UpdateUser :one
 UPDATE gratia.users
-SET name = $2, role = $3, enabled = $4, updated_at = now()
+SET name = $2, role = $3, enabled = $4, token_quota = $5, updated_at = now()
 WHERE id = $1
 RETURNING *;
 

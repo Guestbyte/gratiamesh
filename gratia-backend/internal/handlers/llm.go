@@ -78,7 +78,13 @@ func CreateLLM(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	llm, err := queries.CreateLLM(ctx, buildCreateLLMParams(req, extraJSON))
+	params, err := buildCreateLLMParams(req, extraJSON)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	llm, err := queries.CreateLLM(ctx, params)
 	if err != nil {
 		if db.IsUniqueViolation(err) {
 			httpx.WriteError(w, http.StatusConflict, fmt.Sprintf("an LLM named %q already exists; edit the existing row or choose another name", req.Name))
@@ -125,7 +131,13 @@ func UpdateLLM(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	llm, err := queries.UpdateLLM(ctx, buildUpdateLLMParams(id, req, extraJSON))
+	params, err := buildUpdateLLMParams(id, req, extraJSON, existing.TokenQuota)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	llm, err := queries.UpdateLLM(ctx, params)
 	if err != nil {
 		if db.IsUniqueViolation(err) {
 			httpx.WriteError(w, http.StatusConflict, fmt.Sprintf("an LLM named %q already exists", req.Name))

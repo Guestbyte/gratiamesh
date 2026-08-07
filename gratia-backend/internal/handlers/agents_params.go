@@ -34,6 +34,7 @@ type CreateAgentRequest struct {
 	KnowledgeIDs         []string                    `json:"knowledge_ids,omitempty"`
 	ChatMemoryLimit      int32                       `json:"chat_memory_limit"`
 	OrchestrationConfig  *OrchestrationConfigRequest `json:"orchestration_config,omitempty"`
+	TokenQuota           OptionalQuota               `json:"token_quota"`
 }
 
 // UpdateAgentRequest is the JSON body for PATCH /api/v1/agents/{id}.
@@ -50,6 +51,7 @@ type UpdateAgentRequest struct {
 	KnowledgeIDs        []string                    `json:"knowledge_ids,omitempty"`
 	ChatMemoryLimit     int32                       `json:"chat_memory_limit"`
 	OrchestrationConfig *OrchestrationConfigRequest `json:"orchestration_config,omitempty"`
+	TokenQuota          OptionalQuota               `json:"token_quota"`
 }
 
 // ErrInvalidLLMID and ErrInvalidKnowledgeID are returned by the
@@ -158,6 +160,13 @@ func buildCreateAgentParams(indicator string, req CreateAgentRequest) (db.Create
 	if limit <= 0 {
 		limit = 20
 	}
+	var tq []byte
+	if req.TokenQuota.Set {
+		tq, err = encodeTokenQuotaForStore(req.TokenQuota.Raw, "UTC")
+		if err != nil {
+			return db.CreateAgentParams{}, err
+		}
+	}
 	return db.CreateAgentParams{
 		Indicator:           indicator,
 		Name:                name,
@@ -170,12 +179,14 @@ func buildCreateAgentParams(indicator string, req CreateAgentRequest) (db.Create
 		KnowledgeIds:        knowledgeIDs,
 		ChatMemoryLimit:     limit,
 		OrchestrationConfig: orchJSON,
+		TokenQuota:          tq,
 	}, nil
 }
 
 // buildUpdateAgentParams converts a validated UpdateAgentRequest into
 // the sqlc params shape. id is parsed by the caller from the URL.
-func buildUpdateAgentParams(id uuid.UUID, req UpdateAgentRequest) (db.UpdateAgentParams, error) {
+// existingQuota is used when token_quota is omitted from the body.
+func buildUpdateAgentParams(id uuid.UUID, req UpdateAgentRequest, existingQuota []byte) (db.UpdateAgentParams, error) {
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
 		return db.UpdateAgentParams{}, ErrInvalidAgentName
@@ -203,6 +214,13 @@ func buildUpdateAgentParams(id uuid.UUID, req UpdateAgentRequest) (db.UpdateAgen
 	if limit <= 0 {
 		limit = 20
 	}
+	tq := existingQuota
+	if req.TokenQuota.Set {
+		tq, err = encodeTokenQuotaForStore(req.TokenQuota.Raw, "UTC")
+		if err != nil {
+			return db.UpdateAgentParams{}, err
+		}
+	}
 	return db.UpdateAgentParams{
 		ID:                  id,
 		Name:                name,
@@ -215,5 +233,6 @@ func buildUpdateAgentParams(id uuid.UUID, req UpdateAgentRequest) (db.UpdateAgen
 		KnowledgeIds:        knowledgeIDs,
 		ChatMemoryLimit:     limit,
 		OrchestrationConfig: orchJSON,
+		TokenQuota:          tq,
 	}, nil
 }
