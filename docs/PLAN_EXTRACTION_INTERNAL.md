@@ -152,8 +152,11 @@ type ExtractOptions struct {
 }
 
 type OCRConfig struct {
+    // BifrostBaseURL se mantiene en la struct por simetría (futuro per-tenant),
+    // pero en Fase 3 se ignora: la URL viene del wiring global (`BIFROST_BASE_URL`)
+    // para no romper el principio "un único gateway LLM".
     BifrostBaseURL string
-    Model          string // nombre Bifrost del LLM vision elegido
+    Model          string // nombre Bifrost del LLM vision elegido (cacheado en appsettings)
     LLMID          uuid.UUID
     Prompt         string
     TimeoutSeconds int
@@ -269,7 +272,7 @@ internal/knowledgesvc/
 ### 4.1 Migración `app_settings`
 
 ```sql
--- migrations/00NNN_extraction_settings.sql
+-- migrations/00033_extraction_app_settings.sql
 ALTER TABLE gratia.app_settings
   ADD COLUMN IF NOT EXISTS extraction_mode TEXT NOT NULL DEFAULT 'tika'
     CHECK (extraction_mode IN ('tika', 'internal')),
@@ -285,16 +288,25 @@ COMMENT ON COLUMN gratia.app_settings.extraction_ocr_config IS
 
 Defaults en código si JSON vacío: prompt SofIA-like, timeout 60, max_images 16, concurrency 4.
 
+> **Nota sqlc:** `UpdateAppSettings` (en `queries/app_settings.sql`) lista hoy 23 columnas explícitas en el `SET ... = $N` y `RETURNING *`. Cualquier migración que añada columna a `app_settings` rompe esa firma: **se debe regenerar `UpdateAppSettings` con las nuevas columnas** en el mismo PR para que sqlc compense. Hacerlo como dos commits separados es una forma rápida de build roto.
+>
+> **Mismo PR implica:** (a) `appsettings.Patch` + `appsettings.Apply` actualizados con los 5 campos nuevos (`ExtractionMode`, `ExtractionOCREnabled`, `ExtractionOCRLLMID`, `ExtractionOCRConfig`, `ExtractionMaxBytes`), (b) handler `internal/handlers/app_settings.go` propagando el patch, (c) `appsettings/validate.go` añadiendo límites (`ExtractionMaxBytesMin/Max`, `OcrMaxImagesMin/Max`, etc.).
+
 ### 4.2 Migración `knowledge`
 
 ```sql
+-- migrations/00034_extraction_knowledge.sql
 ALTER TABLE gratia.knowledge
   ADD COLUMN IF NOT EXISTS extraction_mode TEXT NOT NULL DEFAULT 'inherit'
     CHECK (extraction_mode IN ('inherit', 'tika', 'internal'));
 
 COMMENT ON COLUMN gratia.knowledge.extraction_mode IS
   'inherit = app_settings.extraction_mode; tika|internal = override. Applies to all documents in this knowledge.';
+
+> **Orden de despliegue:** Goose aplica `00033` y `00034` automáticamente al arranque del binario antes de que `UpdateAppSettings`/PATCH de knowledge se invocan. No requiere paso manual. Aun así: en clusters con downtime programado, abrir ventana de 5s por si la migración tarda (no hay `ALTER TABLE` pesado).
 ```
+
+> **Query de update recomendada:** `UpdateKnowledge` en `queries/knowledge.sql` lista 6 columnas explícitas y se usa desde muchos handlers. Para no romperlos todos en el mismo PR, añadir una query dedicada `UpdateKnowledgeExtractionMode :exec` (`UPDATE gratia.knowledge SET extraction_mode = $2 WHERE id = $1`) y exponerla en el handler PATCH de knowledge. Regenerar `UpdateKnowledge` no es bloqueante (sqlc recompila), pero evita modificar firmas en N sitios.
 
 ### 4.3 Settings UI
 
@@ -336,7 +348,7 @@ Health Tika: `GET {TIKA_BASE_URL}/tika` o `/version` con timeout corto (2s), cac
 
 | Amenaza | Control |
 |---|---|
-| Fichero enorme / OOM | `extraction_max_bytes` en settings; reject en upload sync y en `extractText` antes de parsers |
+| Fichero enorme / OOM | `extraction_max_bytes` en settings; reject en upload sync **y** en `extractText` antes de parsers. **Hoy `handlers.UploadKnowledge` no aplica `http.MaxBytesReader`** — Fase 1 lo añade, alineado con `extraction_max_bytes`. |
 | Zip bomb (DOCX/PPTX/XLSX) | `security_zip.go`: max entries, max uncompressed, max ratio |
 | XXE | `xml.Decoder` sin entidades externas; no expandir DTD |
 | PDF object bomb | `pdfcpu` con límites de páginas/objetos; timeout wall-clock por doc (default 5m, alineado Tika) |
@@ -449,8 +461,8 @@ Spans OTel: `extraction.extract` (attrs: mode, extractor, content_type), `extrac
 
 **Objetivo:** mode resolution + UI + registry con `TikaExtractor`; mode `internal` visible; call site `extract.go`.
 
-1. Migraciones `extraction_mode` (settings default `tika`, knowledge default `inherit`) + OCR columns/JSONB + `extraction_max_bytes`.  
-2. `make sqlc-generate`.  
+1. Migraciones `00033_extraction_app_settings.sql` + `00034_extraction_knowledge.sql` (settings default `tika`, knowledge default `inherit`) + OCR columns/JSONB + `extraction_max_bytes`.  
+2. `make sqlc-generate`. Regenerar `UpdateAppSettings` con las columnas nuevas (ver nota sqlc §4.1).  
 3. `Extractor` + `Registry` + `TikaExtractor`.  
 4. Para mode `internal` en Fase 1: registrar solo los short-circuits texto **o** devolver error “internal parsers not yet enabled for this type” (admin prueba el cableado). Alternativa aceptable: temporary bridge que loguee `mode=internal requested; using tika bridge` **solo si** feature flag `EXTRACTION_INTERNAL_BRIDGE=1` — por defecto **off** para no mentir. **Preferido:** error claro por MIME no soportado en internal hasta Fase 2.  
 5. `ResolveMode` + `EnsureModeAvailable` + capabilities endpoint.  
@@ -482,7 +494,7 @@ Documentar en `DEPLOY.md` cómo `tika.enabled=false` en clusters que solo usan `
 
 | Fase | Complejidad | ~LOC | Riesgo | Superficie | Verificación |
 |---|---|---|---|---|---|
-| 1 Infra+UI | `M` | ~500 Go + SQL + ~250 FE | bajo–medio | extraction, knowledgesvc/extract, appsettings, handlers, settings/knowledge UI | `make test`, E2E override, capabilities |
+| 1 Infra+UI | `M` | ~700 Go + SQL + ~250 FE | bajo–medio | extraction, knowledgesvc/extract, appsettings (+Patch/Apply/Validate), handlers (app_settings PATCH + knowledge PATCH + nuevo capabilities + re-extract + UploadKnowledge MaxBytesReader), settings/knowledge UI, migración 00033 + 00034 + nueva query `UpdateKnowledgeExtractionMode` | `make test`, E2E override, capabilities, smoke PATCH settings con columnas nuevas |
 | 2 Office/struct | `L` | ~700 Go + tests | medio | docx/pptx/xlsx/csv…, security_zip | golden + E2E |
 | 3 PDF+OCR | `L` | ~500 Go | medio | pdf_cpu, ocr_*, usage_log | PDF fixtures + OCR mock |
 | 4 Ops docs | `S` | ~80 docs/YAML | bajo | DEPLOY.md, values notes | checklist métricas |
