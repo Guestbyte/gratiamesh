@@ -264,6 +264,7 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	if req.Stream {
 		if result.Message != nil {
 			_ = store.Append(context.Background(), sessionID, result.Message)
+			persistAgentAssistantTelemetry(context.Background(), queries, sessionID, usageAcc, start, result)
 			if !result.Streamed && result.Message.Content != "" {
 				_, _ = w.Write([]byte("data: " + jsonEscape(result.Message.Content) + "\n\n"))
 				if f, ok := w.(http.Flusher); ok {
@@ -280,6 +281,7 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 
 	if result.Message != nil {
 		_ = store.Append(ctx, sessionID, result.Message)
+		persistAgentAssistantTelemetry(ctx, queries, sessionID, usageAcc, start, result)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -290,6 +292,46 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		CalledAgent:     result.CalledAgent,
 		CalledAgentName: result.CalledAgentName,
 	})
+}
+
+func persistAgentAssistantTelemetry(ctx context.Context, queries *db.Queries, sessionID uuid.UUID, usageAcc *llmgateway.UsageAccumulator, start time.Time, result agentrun.Result) {
+	var tokensIn, tokensOut int32
+	if usageAcc != nil {
+		tokensIn = usageAcc.PromptTokens
+		tokensOut = usageAcc.CompletionTokens
+	}
+	knowledges := chatmedia.ResolveKnowledgeHits(ctx, queries, knowledgeHitsForPersist(result))
+	if len(knowledges) == 0 && len(result.KnowledgeIDs) > 0 {
+		knowledges = chatmedia.ResolveKnowledgeRefs(ctx, queries, result.KnowledgeIDs)
+	}
+	var subagents []map[string]string
+	if result.CalledAgent != "" || result.CalledAgentName != "" {
+		name := result.CalledAgentName
+		if name == "" {
+			name = result.CalledAgent
+		}
+		subagents = []map[string]string{{
+			"id":   result.CalledAgent,
+			"name": name,
+		}}
+	}
+	chatmedia.SetLastAssistantTelemetry(ctx, queries, sessionID, tokensIn, tokensOut, int32(time.Since(start).Milliseconds()), knowledges, subagents)
+}
+
+func knowledgeHitsForPersist(result agentrun.Result) []chatmedia.KnowledgeHitInput {
+	if len(result.KnowledgeHits) == 0 {
+		return nil
+	}
+	out := make([]chatmedia.KnowledgeHitInput, len(result.KnowledgeHits))
+	for i, h := range result.KnowledgeHits {
+		out[i] = chatmedia.KnowledgeHitInput{
+			ID:        h.ID,
+			Chunks:    h.Chunks,
+			BestScore: h.BestScore,
+			Via:       h.Via,
+		}
+	}
+	return out
 }
 
 // writeAgentStreamHeaders sets the SSE response headers and writes a

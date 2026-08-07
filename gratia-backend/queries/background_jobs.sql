@@ -302,14 +302,7 @@ AND (
     OR COALESCE(last_error, '') ILIKE '%' || sqlc.narg('search')::text || '%'
     OR args::text ILIKE '%' || sqlc.narg('search')::text || '%'
 )
-ORDER BY
-    CASE status
-        WHEN 'running' THEN 0
-        WHEN 'pending' THEN 1
-        WHEN 'failed' THEN 2
-        ELSE 3
-    END,
-    created_at DESC
+ORDER BY created_at DESC, id DESC
 LIMIT sqlc.arg('limit') OFFSET sqlc.arg('offset');
 
 -- name: CountBackgroundJobsAdmin :one

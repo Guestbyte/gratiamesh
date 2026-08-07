@@ -756,14 +756,7 @@ AND (
     OR COALESCE(last_error, '') ILIKE '%' || $3::text || '%'
     OR args::text ILIKE '%' || $3::text || '%'
 )
-ORDER BY
-    CASE status
-        WHEN 'running' THEN 0
-        WHEN 'pending' THEN 1
-        WHEN 'failed' THEN 2
-        ELSE 3
-    END,
-    created_at DESC
+ORDER BY created_at DESC, id DESC
 LIMIT $5 OFFSET $4
 `
 

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"gratia/internal/chatmedia"
@@ -29,12 +30,20 @@ type ToolCallInfo struct {
 }
 
 type KnowledgeRef struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID        string  `json:"id"`
+	Name      string  `json:"name"`
+	Chunks    int     `json:"chunks,omitempty"`
+	BestScore float64 `json:"best_score,omitempty"`
+	Via       string  `json:"via,omitempty"`
 }
 
 type MessageSource struct {
 	Type string `json:"type"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+type SubagentRef struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 }
@@ -49,8 +58,10 @@ type EnhancedMessage struct {
 	ExactTime        string              `json:"exactTime"`
 	CreatedAt        time.Time           `json:"createdAt"`
 	Tokens           *TokenInfo          `json:"tokens,omitempty"`
+	LatencyMs        int32               `json:"latency_ms,omitempty"`
 	Tools            []ToolCallInfo      `json:"tools,omitempty"`
 	Knowledges       []KnowledgeRef      `json:"knowledges,omitempty"`
+	Subagents        []SubagentRef       `json:"subagents,omitempty"`
 	ReasoningContent string              `json:"reasoningContent,omitempty"`
 	Source           *MessageSource      `json:"source,omitempty"`
 	Attachments      []map[string]string `json:"attachments,omitempty"`
@@ -89,7 +100,7 @@ func formatHumanTime(now time.Time, t time.Time) string {
 	}
 }
 
-func parseMetadataExtra(metadata []byte) (reasoning string, knowledges []KnowledgeRef, modelUsed, agentUsed string) {
+func parseMetadataExtra(metadata []byte) (reasoning string, knowledges []KnowledgeRef, subagents []SubagentRef, modelUsed, agentUsed string, latencyMs int32) {
 	if len(metadata) == 0 {
 		return
 	}
@@ -106,6 +117,20 @@ func parseMetadataExtra(metadata []byte) (reasoning string, knowledges []Knowled
 	if a, ok := meta["agent_used"].(string); ok {
 		agentUsed = a
 	}
+	switch v := meta["latency_ms"].(type) {
+	case float64:
+		latencyMs = int32(v)
+	case int:
+		latencyMs = int32(v)
+	case int32:
+		latencyMs = v
+	case int64:
+		latencyMs = int32(v)
+	case json.Number:
+		if n, err := v.Int64(); err == nil {
+			latencyMs = int32(n)
+		}
+	}
 	if k, ok := meta["knowledges"].([]interface{}); ok {
 		for _, item := range k {
 			if km, ok := item.(map[string]interface{}); ok {
@@ -116,8 +141,43 @@ func parseMetadataExtra(metadata []byte) (reasoning string, knowledges []Knowled
 				if name, ok := km["name"].(string); ok {
 					ref.Name = name
 				}
-				if ref.ID != "" {
+				if via, ok := km["via"].(string); ok {
+					ref.Via = via
+				}
+				switch v := km["chunks"].(type) {
+				case string:
+					if n, err := strconv.Atoi(v); err == nil {
+						ref.Chunks = n
+					}
+				case float64:
+					ref.Chunks = int(v)
+				}
+				switch v := km["best_score"].(type) {
+				case string:
+					if f, err := strconv.ParseFloat(v, 64); err == nil {
+						ref.BestScore = f
+					}
+				case float64:
+					ref.BestScore = v
+				}
+				if ref.ID != "" || ref.Name != "" {
 					knowledges = append(knowledges, ref)
+				}
+			}
+		}
+	}
+	if s, ok := meta["subagents"].([]interface{}); ok {
+		for _, item := range s {
+			if sm, ok := item.(map[string]interface{}); ok {
+				ref := SubagentRef{}
+				if id, ok := sm["id"].(string); ok {
+					ref.ID = id
+				}
+				if name, ok := sm["name"].(string); ok {
+					ref.Name = name
+				}
+				if ref.ID != "" || ref.Name != "" {
+					subagents = append(subagents, ref)
 				}
 			}
 		}
@@ -190,9 +250,13 @@ func ListChatMessagesEnhanced(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		reasoning, knowledges, modelUsed, agentUsed := parseMetadataExtra(m.Metadata)
+		reasoning, knowledges, subagents, modelUsed, agentUsed, latencyMs := parseMetadataExtra(m.Metadata)
 		msg.ReasoningContent = reasoning
 		msg.Knowledges = knowledges
+		msg.Subagents = subagents
+		if latencyMs > 0 {
+			msg.LatencyMs = latencyMs
+		}
 
 		if m.Role == "assistant" {
 			if modelUsed != "" {

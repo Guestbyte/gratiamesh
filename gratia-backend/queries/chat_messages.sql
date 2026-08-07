@@ -3,6 +3,16 @@ INSERT INTO gratia.chat_messages (session_id, ord, role, content, tool_calls, to
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 RETURNING *;
 
+-- name: UpdateChatMessageTelemetry :exec
+UPDATE gratia.chat_messages
+SET tokens_in = sqlc.narg('tokens_in'),
+    tokens_out = sqlc.narg('tokens_out'),
+    input_tokens = sqlc.narg('tokens_in'),
+    output_tokens = sqlc.narg('tokens_out'),
+    total_tokens = COALESCE(sqlc.narg('tokens_in'), 0) + COALESCE(sqlc.narg('tokens_out'), 0),
+    metadata = COALESCE(metadata, '{}'::jsonb) || sqlc.arg('metadata')::jsonb
+WHERE id = sqlc.arg('id');
+
 -- name: InsertChatMessageWithMetadata :one
 INSERT INTO gratia.chat_messages (session_id, ord, role, content, tool_calls, tool_call_id, tokens_in, tokens_out,
     reasoning_content, input_tokens, output_tokens, total_tokens, knowledge_refs, model_used, agent_used)

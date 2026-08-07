@@ -248,6 +248,7 @@ type Querier interface {
 	UpdateAgentRunStatus(ctx context.Context, arg UpdateAgentRunStatusParams) (GratiaAgentRun, error)
 	UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsParams) (GratiaAppSetting, error)
 	UpdateBifrostSyncState(ctx context.Context, arg UpdateBifrostSyncStateParams) error
+	UpdateChatMessageTelemetry(ctx context.Context, arg UpdateChatMessageTelemetryParams) error
 	UpdateChatSessionActivity(ctx context.Context, arg UpdateChatSessionActivityParams) error
 	UpdateChatSessionTitle(ctx context.Context, arg UpdateChatSessionTitleParams) error
 	UpdateDataAgent(ctx context.Context, arg UpdateDataAgentParams) (GratiaDataAgent, error)

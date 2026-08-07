@@ -1,4 +1,5 @@
     const BULK_IDS_CHUNK = 200;
+    const JOBS_PAGE_SIZE = 25;
     let jobsCache = [];
     let jobsTotal = 0;
     let jobsOffset = 0;
@@ -408,7 +409,10 @@
     async function loadJobs() {
       try {
         const res = await fetch(`/api/v1/admin/background-jobs?${buildQuery()}`, { credentials: 'include' });
-        if (!res.ok) return;
+        if (!res.ok) {
+          console.error('[admin-jobs] list failed', res.status);
+          return;
+        }
         const data = await res.json();
         jobsCache = data.items || [];
         jobsTotal = data.total || 0;
@@ -421,7 +425,9 @@
           const fresh = jobsCache.find((j) => j.id === selectedJob.id);
           if (fresh) openJobDetail(fresh.id, fresh);
         }
-      } catch (_e) {}
+      } catch (e) {
+        console.error('[admin-jobs] loadJobs', e);
+      }
     }
 
     function setStatusFilter(status) {
@@ -676,3 +682,25 @@
     loadJobs();
     jobsRefreshTimer = setInterval(loadJobs, 15000);
     window.addEventListener('beforeunload', () => clearInterval(jobsRefreshTimer));
+
+    // Expose handlers used by inline onclick attributes in jobs.astro.
+    Object.assign(window, {
+      loadJobs,
+      loadJobKinds,
+      setStatusFilter,
+      changeJobsPage,
+      clearJobSelection,
+      toggleJobSelection,
+      toggleSelectAllJobs,
+      bulkRequeueJobs,
+      bulkCancelJobs,
+      bulkDeleteJobs,
+      bulkCancelFiltered,
+      bulkDeleteFiltered,
+      openJobDetail,
+      closeJobDetail,
+      setKindPaused,
+      retryJob,
+      cancelJob,
+      deleteJob,
+    });
