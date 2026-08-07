@@ -153,7 +153,7 @@ dev-reset:
 
 test:
 	@echo "[test] Running all Go tests..."
-	cd $(BACK) \u0026\u0026 $(GO) test -count=1 ./...
+	cd $(BACK) && $(GO) test -count=1 ./...
 	@echo "[test] All tests passed"
 
 test-storage-int:
@@ -162,19 +162,19 @@ test-storage-int:
 
 test-v:
 	@echo "[test-v] Running all tests verbose..."
-	cd $(BACK) \u0026\u0026 $(GO) test -count=1 -v ./...
+	cd $(BACK) && $(GO) test -count=1 -v ./...
 
 test-db:
 	@echo "[test-db] Running database tests..."
-	cd $(BACK) \u0026\u0026 $(GO) test -count=1 -v ./internal/db/...
+	cd $(BACK) && $(GO) test -count=1 -v ./internal/db/...
 
 test-llmgateway:
 	@echo "[test-llmgateway] Running LLM gateway tests..."
-	cd $(BACK) \u0026\u0026 $(GO) test -count=1 -v ./internal/llmgateway/...
+	cd $(BACK) && $(GO) test -count=1 -v ./internal/llmgateway/...
 
 test-race:
 	@echo "[test-race] Running tests with race detector..."
-	cd $(BACK) \u0026\u0026 $(GO) test -race -count=1 ./...
+	cd $(BACK) && $(GO) test -race -count=1 ./...
 
 # =============================================================================
 # DATABASE
@@ -186,7 +186,7 @@ psql:
 
 sqlc-generate:
 	@echo "[sqlc-generate] Regenerating sqlc code..."
-	cd $(BACK) \u0026\u0026 find internal/db -maxdepth 1 -name '*.sql.go' -delete \u0026\u0026 find internal/db -maxdepth 1 -name 'db.go' -delete \u0026\u0026 find internal/db -maxdepth 1 -name 'models.go' -delete \u0026\u0026 find internal/db -maxdepth 1 -name 'querier.go' -delete \u0026\u0026 sqlc generate
+	cd $(BACK) && find internal/db -maxdepth 1 -name '*.sql.go' -delete && find internal/db -maxdepth 1 -name 'db.go' -delete && find internal/db -maxdepth 1 -name 'models.go' -delete && find internal/db -maxdepth 1 -name 'querier.go' -delete && sqlc generate
 	@echo "[sqlc-generate] Done. Verify $(BACK)/internal/db/"
 
 postgres-clean:
@@ -198,11 +198,11 @@ postgres-clean:
 # =============================================================================
 
 frontend-install:
-	cd $(FRONT) \u0026\u0026 npm install
+	cd $(FRONT) && npm install
 
 frontend-build:
 	@echo "[frontend-build] Building Astro..."
-	cd $(FRONT) \u0026\u0026 npm run build
+	cd $(FRONT) && npm run build
 
 EMBED_DIST := $(BACK)/internal/static/web/dist
 
@@ -232,7 +232,7 @@ verify-release: test-all build docker-build docker-smoke
 build: frontend-embed
 	@echo "[build] Building gratia binary..."
 	@mkdir -p $(BIN)
-	cd $(BACK) \u0026\u0026 $(GO) build -o $(BIN)/gratia .
+	cd $(BACK) && $(GO) build -o $(BIN)/gratia .
 	@echo "[build] Binary ready: $(BIN)/gratia"
 	@ls -lh $(BIN)/gratia
 
@@ -288,12 +288,12 @@ docker-smoke:
 lint: vet
 	@echo "[lint] Running staticcheck..."
 	@which staticcheck \u003e /dev/null 2\u003e\u00261 \
-		\u0026\u0026 (cd $(BACK) \u0026\u0026 staticcheck ./...) \
+		&& (cd $(BACK) && staticcheck ./...) \
 		|| echo "[lint] staticcheck not installed. Run: go install honnef.co/go/tools/cmd/staticcheck@latest"
 
 vet:
 	@echo "[vet] Running go vet..."
-	cd $(BACK) \u0026\u0026 $(GO) vet ./...
+	cd $(BACK) && $(GO) vet ./...
 
 # =============================================================================
 # SECURITY — Trivy (filesystem + container image)
@@ -344,17 +344,17 @@ go-update:
 		https://go.dev/dl/go1.25.10.linux-amd64.tar.gz
 	@echo "Installing to /usr/local/go (requires sudo)..."
 	@if [ "$$(id -u)" != "0" ]; then \
-		sudo rm -rf /usr/local/go \u0026\u0026 \
+		sudo rm -rf /usr/local/go && \
 		sudo tar -C /usr/local -xzf /tmp/go1.25.10.tar.gz; \
 	else \
-		rm -rf /usr/local/go \u0026\u0026 \
+		rm -rf /usr/local/go && \
 		tar -C /usr/local -xzf /tmp/go1.25.10.tar.gz; \
 	fi
 	@echo "[go-update] Installed: $$(/usr/local/go/bin/go version)"
 	@echo "Add to your shell profile: export PATH=/usr/local/go/bin:$$$$$$PATH"
 
 go-mod-tidy:
-	cd $(BACK) \u0026\u0026 $(GO) mod tidy
+	cd $(BACK) && $(GO) mod tidy
 
 # =============================================================================
 # ONE-SHOT
@@ -376,7 +376,7 @@ CLI_BIN := $(BIN)/gratiamesh-cli
 
 build-cli:
 	@echo "[build-cli] Building gratiamesh CLI..."
-	cd $(CLI_DIR) \u0026\u0026 $(GO) build -o $(CLI_BIN) .
+	cd $(CLI_DIR) && $(GO) build -o $(CLI_BIN) .
 	@echo "[build-cli] CLI ready: $(CLI_BIN)"
 
 install-cli: build-cli
@@ -386,7 +386,7 @@ install-cli: build-cli
 
 test-cli:
 	@echo "[test-cli] Running CLI tests..."
-	cd $(CLI_DIR) \u0026\u0026 $(GO) test -count=1 ./...
+	cd $(CLI_DIR) && $(GO) test -count=1 ./...
 	@echo "[test-cli] CLI tests OK"
 
 clean-cli:
