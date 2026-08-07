@@ -59,7 +59,7 @@ func IngestDocument(ctx context.Context, q *db.Queries, docID uuid.UUID) error {
 			markDocError(ctx, q, docID, k.ID, "load file: "+err.Error())
 			return err
 		}
-		text, err = extractText(ctx, contentType, doc.FileName, raw)
+		text, err = extractText(ctx, q, doc.KnowledgeID, contentType, doc.FileName, raw)
 		if err != nil {
 			markDocError(ctx, q, docID, k.ID, "extraction: "+err.Error())
 			return err

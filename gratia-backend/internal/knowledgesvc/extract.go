@@ -10,6 +10,8 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/extraction"
 	"gratia/internal/storage"
+
+	"github.com/google/uuid"
 )
 
 // loadDocumentBytes pulls the original raw bytes for a document from
@@ -89,21 +91,61 @@ func loadDocumentBytesFromS3Source(ctx context.Context, doc db.GratiaKnowledgeDo
 	return data, ct, nil
 }
 
-// extractText turns raw document bytes into plaintext. Plain-text and
-// markdown short-circuit to a string cast; everything else is shipped
-// through the Tika extractor.
-func extractText(ctx context.Context, contentType, fileName string, raw []byte) (string, error) {
+// extractText turns raw document bytes into plaintext. The active backend
+// is selected by ResolveMode(q, knowledgeID); short-circuits (text/*,
+// JSON, etc.) run without consulting Tika even in tika mode. The registry
+// is fetched from DefaultRegistry(); callers may override by passing nil
+// and using extractTextWithRegistry for tests.
+func extractText(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, contentType, fileName string, raw []byte) (string, error) {
 	if len(raw) == 0 {
 		return "", fmt.Errorf("empty file")
 	}
+	mode, err := ResolveMode(ctx, q, knowledgeID)
+	if err != nil {
+		return "", fmt.Errorf("resolve extraction mode: %w", err)
+	}
+	if err := EnsureModeAvailable(ctx, mode); err != nil {
+		return "", err
+	}
+	settings, err := q.GetAppSettings(ctx)
+	if err != nil {
+		return "", fmt.Errorf("get settings for max_bytes: %w", err)
+	}
+	maxBytes := extraction.ResolveMaxBytes(settings)
+	if int64(len(raw)) > maxBytes {
+		return "", fmt.Errorf("file exceeds extraction max bytes (%d)", maxBytes)
+	}
 	ct := resolveContentType(contentType, fileName, raw)
-	if ct == "text/plain" || ct == "text/markdown" ||
-		strings.HasSuffix(strings.ToLower(fileName), ".txt") ||
-		strings.HasSuffix(strings.ToLower(fileName), ".md") {
+	if isPlainTextLike(ct, fileName) {
 		return string(raw), nil
 	}
-	tika := extraction.NewTikaClient()
-	return tika.Extract(ctx, ct, fileName, bytes.NewReader(raw))
+	registry := DefaultRegistry()
+	ex, ok := registry.ForContentType(ct, mode)
+	if !ok {
+		return "", fmt.Errorf("unsupported content type %q for mode %s", ct, mode)
+	}
+	res, err := ex.Extract(ctx, bytes.NewReader(raw), extraction.ExtractOptions{
+		FileName: fileName,
+		MaxBytes: maxBytes,
+	})
+	if err != nil {
+		return "", err
+	}
+	return res.Text, nil
+}
+
+// isPlainTextLike returns true for content types / extensions that bypass
+// any extractor. Both modes share this gate.
+func isPlainTextLike(ct, fileName string) bool {
+	lcExt := strings.ToLower(filepath.Ext(fileName))
+	if strings.HasPrefix(strings.ToLower(ct), "text/") {
+		return true
+	}
+	switch lcExt {
+	case ".txt", ".md", ".markdown", ".csv", ".json", ".ndjson", ".yaml", ".yml", ".xml":
+		return true
+	}
+	return false
 }
 
 // resolveContentType prefers magic-byte sniffing over unreliable S3 metadata.
