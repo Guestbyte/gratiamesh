@@ -30,7 +30,8 @@ func PreviewDocument(ctx context.Context, doc db.GratiaKnowledgeDocument) (text,
 	if ct == "" {
 		ct = pgText(doc.ContentType)
 	}
-	out, err := extractText(ctx, ct, doc.FileName, raw)
+	q := db.New(db.Pool)
+	out, err := extractText(ctx, q, doc.KnowledgeID, ct, doc.FileName, raw)
 	if err != nil {
 		return "", err.Error(), false, nil
 	}
