@@ -28,6 +28,7 @@ type Options struct {
 // Run executes one synchronous agent invocation based on orchestration mode
 // via SupervisorGraph (leaf, supervisor, chain).
 func Run(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Options) (Result, error) {
+	ctx, _ = agents.WithRunTrace(ctx)
 	mode := agents.NormalizeAgentType(agent.AgentType)
 	cfg := agents.ParseOrchestrationConfig(agent.OrchestrationConfig)
 

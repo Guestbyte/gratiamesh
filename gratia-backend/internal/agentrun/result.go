@@ -3,6 +3,7 @@ package agentrun
 import (
 	"errors"
 
+	"gratia/internal/agents"
 	"gratia/internal/llmgateway"
 
 	"github.com/cloudwego/eino/schema"
@@ -16,6 +17,8 @@ type Result struct {
 	ToolCalls       []schema.ToolCall
 	CalledAgent     string
 	CalledAgentName string
+	KnowledgeIDs    []string
+	KnowledgeHits   []agents.KnowledgeHit
 	ChatModel       *llmgateway.BifrostChatModel
 	// Streamed is true when the runner emitted chunks via Emit during
 	// execution. The SSE handler uses this to avoid duplicating the

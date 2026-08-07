@@ -164,6 +164,7 @@ func (e *EinoHybridRetriever) Retrieve(ctx context.Context, query string, opts .
 			MetaData: map[string]any{
 				"knowledge_id": c.KnowledgeID.String(),
 				"score":        c.Score,
+				"vector_score": c.VectorScore,
 			},
 		})
 	}

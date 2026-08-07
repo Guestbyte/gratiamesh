@@ -135,8 +135,15 @@ export const prerender = true;
 
         <!-- Message input -->
         <div class="border-t border-[var(--border)] p-3">
+          <div id="pending-attachments" class="hidden flex flex-wrap gap-2 mb-2"></div>
           <form id="message-form" class="flex items-end gap-2">
-            <input type="file" id="file-input" class="hidden" multiple />
+            <input
+              type="file"
+              id="file-input"
+              class="hidden"
+              multiple
+              accept="image/png,image/jpeg,image/jpg,image/webp,image/gif"
+            />
 
             <Button
               type="button"
@@ -144,7 +151,7 @@ export const prerender = true;
               variant="ghost"
               size="sm"
               disabled
-              title="Attach file"
+              title="Attach image"
               class="pb-1"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -334,22 +341,74 @@ export const prerender = true;
       background: var(--surface-2);
       color: var(--text-muted);
     }
-    .message__meta-item.reasoning {
+    .message__meta-item.reasoning,
+    .message__meta-item.toggle {
       cursor: pointer;
     }
-    .message__meta-item.reasoning:hover {
+    .message__meta-item.reasoning:hover,
+    .message__meta-item.toggle:hover {
       background: var(--accent);
       color: white;
     }
+    .message-detail {
+      margin-top: 0.5rem;
+      padding: 0.75rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 0.75rem;
+    }
+    .message-detail__title {
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+    }
+    .message-detail ul {
+      margin: 0;
+      padding-left: 1.1rem;
+    }
+    .message-detail li { margin: 0.15rem 0; }
 
-    /* ===== Empty State ===== */
-    .empty-state {
-      display: flex;
-      flex-direction: column;
+    /* ===== Pending attachments / message images ===== */
+    #pending-attachments:not(.hidden) { display: flex; }
+    .pending-att {
+      display: inline-flex;
       align-items: center;
-      justify-content: center;
-      height: 100%;
+      gap: 0.35rem;
+      padding: 0.25rem 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      font-size: 0.75rem;
+      max-width: 12rem;
+    }
+    .pending-att img {
+      width: 1.75rem;
+      height: 1.75rem;
+      object-fit: cover;
+      border-radius: 0.25rem;
+    }
+    .pending-att button {
+      border: none;
+      background: transparent;
+      cursor: pointer;
       color: var(--text-muted);
+      font-size: 1rem;
+      line-height: 1;
+      padding: 0 0.15rem;
+    }
+    .pending-att button:hover { color: var(--danger, #ef4444); }
+    .message-atts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+    }
+    .message-atts img {
+      max-width: min(280px, 100%);
+      max-height: 220px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      cursor: pointer;
     }
   </style>
 
@@ -367,6 +426,7 @@ export const prerender = true;
         llms: [],
         selectedTarget: null,
         sessionTarget: null,
+        pendingAttachments: [],
         messages: [],
       };
 
@@ -389,6 +449,7 @@ export const prerender = true;
         DOM.sendBtn         = document.getElementById('send-btn');
         DOM.attachBtn       = document.getElementById('attach-btn');
         DOM.fileInput       = document.getElementById('file-input');
+        DOM.pendingAtts     = document.getElementById('pending-attachments');
         DOM.threadTitle     = document.getElementById('thread-title');
         DOM.threadActions   = document.getElementById('thread-actions');
         DOM.editTargetBtn   = document.getElementById('edit-target-btn');
@@ -435,6 +496,12 @@ export const prerender = true;
         if (diff < 36e5) return Math.floor(diff / 6e4) + 'm ago';
         if (diff < 864e5) return Math.floor(diff / 36e5) + 'h ago';
         return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      }
+      function formatLatency(ms) {
+        const n = Number(ms) || 0;
+        if (n < 1000) return `${Math.round(n)} ms`;
+        const s = n / 1000;
+        return s < 10 ? `${s.toFixed(1)} s` : `${Math.round(s)} s`;
       }
       function debounce(fn, ms) {
         let t;
@@ -576,17 +643,63 @@ export const prerender = true;
           const name   = isUser ? 'You' : (m.source?.name || m.source_name || 'Assistant');
           const when   = timeAgo(m.createdAt || m.created_at);
           const reasoning = m.reasoningContent || m.reasoning_content || '';
+          const knowledges = m.knowledges || [];
+          const subagents = m.subagents || [];
           const tokIn = m.tokens?.input ?? m.input_tokens ?? 0;
           const tokOut = m.tokens?.output ?? m.output_tokens ?? 0;
+          const latencyMs = m.latency_ms ?? m.latencyMs ?? 0;
+          const mid = m.id || ('tmp-' + Math.random().toString(36).slice(2));
 
           // Metadata badges
           const badges = [];
           if (tokIn || tokOut) {
             badges.push(`<span class="message__meta-item">${(tokIn || 0) + (tokOut || 0)} tokens</span>`);
           }
-          if (reasoning) {
-            badges.push(`<span class="message__meta-item reasoning" data-rid="${m.id}">🧠 Reasoning</span>`);
+          if (latencyMs > 0) {
+            badges.push(`<span class="message__meta-item">${formatLatency(latencyMs)}</span>`);
           }
+          if (reasoning) {
+            badges.push(`<span class="message__meta-item toggle" data-panel="detail-think-${mid}">🧠 Pensamiento</span>`);
+          }
+          if (knowledges.length) {
+            badges.push(`<span class="message__meta-item toggle" data-panel="detail-know-${mid}">📚 Conocimientos (${knowledges.length})</span>`);
+          }
+          if (subagents.length) {
+            badges.push(`<span class="message__meta-item toggle" data-panel="detail-sub-${mid}">🤖 Subagentes (${subagents.length})</span>`);
+          }
+
+          const atts = renderMessageAttachments(m.attachments || []);
+          const thinkPanel = reasoning ? `
+            <div id="detail-think-${mid}" class="message-detail hidden">
+              <div class="message-detail__title">Pensamiento</div>
+              <pre class="whitespace-pre-wrap font-mono">${escapeHtml(reasoning)}</pre>
+            </div>` : '';
+          const knowPanel = knowledges.length ? `
+            <div id="detail-know-${mid}" class="message-detail hidden">
+              <div class="message-detail__title">Conocimientos usados como base</div>
+              <ul>${knowledges.map(k => {
+                const label = escapeHtml(k.name || k.id || 'knowledge');
+                const href = k.id ? `/knowledge/?id=${encodeURIComponent(k.id)}` : '';
+                const via = k.via === 'tool' ? 'consulta del agente' : (k.via === 'preinject' ? 'RAG automático' : '');
+                const metaBits = [];
+                if (k.chunks) metaBits.push(`${k.chunks} chunk${Number(k.chunks) === 1 ? '' : 's'}`);
+                if (k.best_score || k.bestScore) metaBits.push(`sim ${Number(k.best_score || k.bestScore).toFixed(2)}`);
+                if (via) metaBits.push(via);
+                const meta = metaBits.length ? ` <span class="opacity-60">· ${escapeHtml(metaBits.join(' · '))}</span>` : '';
+                return href
+                  ? `<li><a class="underline" href="${href}">${label}</a>${meta}</li>`
+                  : `<li>${label}${meta}</li>`;
+              }).join('')}</ul>
+            </div>` : '';
+          const subPanel = subagents.length ? `
+            <div id="detail-sub-${mid}" class="message-detail hidden">
+              <div class="message-detail__title">Subagentes usados</div>
+              <ul>${subagents.map(s => {
+                const label = escapeHtml(s.name || s.id || 'subagent');
+                const tool = s.id && s.id !== s.name ? ` <span class="opacity-60">(${escapeHtml(s.id)})</span>` : '';
+                return `<li>${label}${tool}</li>`;
+              }).join('')}</ul>
+            </div>` : '';
 
           return (
             `<div class="message">
@@ -594,14 +707,10 @@ export const prerender = true;
                 <div class="message__avatar">${icon}</div>
                 <div class="message__content">
                   <div class="message__header">${escapeHtml(name)} · ${when}</div>
-                  <div class="message__bubble ${isUser ? 'user' : 'assistant'}">${escapeHtml(m.content)}</div>
+                  ${m.content ? `<div class="message__bubble ${isUser ? 'user' : 'assistant'}">${escapeHtml(m.content)}</div>` : ''}
+                  ${atts}
                   ${badges.length ? `<div class="message__meta">${badges.join('')}</div>` : ''}
-                  ${reasoning ? `<div id="reasoning-${m.id}" class="hidden">
-                    <div class="mt-2 p-3 bg-[var(--surface-2)] border border-[var(--border)] rounded text-xs">
-                      <div class="font-medium mb-1">Reasoning</div>
-                      <pre class="whitespace-pre-wrap font-mono">${escapeHtml(reasoning)}</pre>
-                    </div>
-                  </div>` : ''}
+                  ${thinkPanel}${knowPanel}${subPanel}
                 </div>
               </div>
             </div>`
@@ -610,11 +719,10 @@ export const prerender = true;
 
         DOM.messagesArea.scrollTop = DOM.messagesArea.scrollHeight;
 
-        // Reasoning toggle
-        DOM.messagesArea.querySelectorAll('[data-rid]').forEach(el => {
+        DOM.messagesArea.querySelectorAll('.message__meta-item.toggle').forEach(el => {
           el.addEventListener('click', () => {
-            const rid = document.getElementById('reasoning-' + el.dataset.rid);
-            if (rid) rid.classList.toggle('hidden');
+            const panel = document.getElementById(el.dataset.panel);
+            if (panel) panel.classList.toggle('hidden');
           });
         });
       }
@@ -789,6 +897,9 @@ export const prerender = true;
             DOM.threadActions.classList.add('hidden');
             DOM.editTargetBtn?.classList.add('hidden');
             state.sessionTarget = null;
+            state.pendingAttachments.forEach(a => { if (a.preview) URL.revokeObjectURL(a.preview); });
+            state.pendingAttachments = [];
+            renderPendingAttachments();
             DOM.messageInput.disabled = true;
             DOM.sendBtn.disabled       = true;
             DOM.attachBtn.disabled     = true;
@@ -803,54 +914,163 @@ export const prerender = true;
         }
       }
 
+      // ========== Attachments ==========
+      function attachmentURL(att) {
+        return att.download_url || att.url || (att.id ? `/api/v1/playground/attachments/${att.id}` : '');
+      }
+
+      function isImageAtt(att) {
+        const ct = (att.content_type || att.contentType || att.type || '').toLowerCase();
+        if (ct.startsWith('image/')) return true;
+        const name = (att.file_name || att.fileName || att.name || '').toLowerCase();
+        return /\.(png|jpe?g|gif|webp)$/.test(name);
+      }
+
+      function renderMessageAttachments(atts) {
+        if (!atts || !atts.length) return '';
+        const imgs = atts.map(att => {
+          const url = attachmentURL(att);
+          if (!url) return '';
+          const name = escapeHtml(att.file_name || att.fileName || att.name || 'file');
+          if (isImageAtt(att)) {
+            return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener"><img src="${escapeHtml(url)}" alt="${name}" loading="lazy" /></a>`;
+          }
+          return `<a class="text-xs underline" href="${escapeHtml(url)}" target="_blank" rel="noopener">${name}</a>`;
+        }).filter(Boolean).join('');
+        return imgs ? `<div class="message-atts">${imgs}</div>` : '';
+      }
+
+      function renderPendingAttachments() {
+        if (!DOM.pendingAtts) return;
+        if (!state.pendingAttachments.length) {
+          DOM.pendingAtts.classList.add('hidden');
+          DOM.pendingAtts.innerHTML = '';
+          return;
+        }
+        DOM.pendingAtts.classList.remove('hidden');
+        DOM.pendingAtts.innerHTML = state.pendingAttachments.map((att, i) => {
+          const thumb = att.preview
+            ? `<img src="${escapeHtml(att.preview)}" alt="" />`
+            : '📎';
+          return `<span class="pending-att" data-idx="${i}">
+            ${thumb}
+            <span class="truncate">${escapeHtml(att.name)}</span>
+            <button type="button" data-rm="${i}" title="Remove">&times;</button>
+          </span>`;
+        }).join('');
+        DOM.pendingAtts.querySelectorAll('[data-rm]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const i = Number(btn.dataset.rm);
+            const gone = state.pendingAttachments.splice(i, 1)[0];
+            if (gone?.preview) URL.revokeObjectURL(gone.preview);
+            renderPendingAttachments();
+          });
+        });
+      }
+
+      async function uploadFiles(fileList) {
+        if (!state.sessionId) return;
+        const files = [...fileList];
+        for (const file of files) {
+          if (!file.type.startsWith('image/')) {
+            alert('Only images are supported (PNG, JPEG, WebP, GIF).');
+            continue;
+          }
+          if (file.size > 25 * 1024 * 1024) {
+            alert(`File too large: ${file.name} (max 25 MB)`);
+            continue;
+          }
+          const fd = new FormData();
+          fd.append('file', file);
+          try {
+            const res = await fetch(`/api/v1/playground/sessions/${state.sessionId}/attachments`, {
+              method: 'POST',
+              body: fd,
+              credentials: 'include',
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err.error || res.statusText || 'upload failed');
+            }
+            const data = await res.json();
+            state.pendingAttachments.push({
+              id: data.id,
+              name: data.file_name || file.name,
+              type: data.content_type || file.type,
+              preview: URL.createObjectURL(file),
+              download_url: data.download_url,
+            });
+            renderPendingAttachments();
+          } catch (err) {
+            console.error('[playground] upload:', err);
+            alert(`Failed to upload ${file.name}: ${err.message || err}`);
+          }
+        }
+        if (DOM.fileInput) DOM.fileInput.value = '';
+      }
+
       // ========== Send Message ==========
-      // UI chat uses session run / agent run — NOT OpenAI /v1/chat/completions
+      // UI uses session run / agent run — NOT OpenAI /v1/chat/completions
       // (that path is the external proxy and is not mounted under /api/v1).
       async function sendMessage(e) {
         e.preventDefault();
         const text = DOM.messageInput.value.trim();
-        if (!text || !state.sessionId) return;
+        const attIds = state.pendingAttachments.map(a => a.id).filter(Boolean);
+        if ((!text && !attIds.length) || !state.sessionId) return;
 
         DOM.sendBtn.disabled = true;
         const orig = text;
+        const pendingSnap = [...state.pendingAttachments];
         DOM.messageInput.value = '';
         DOM.messageInput.style.height = 'auto';
+        state.pendingAttachments = [];
+        renderPendingAttachments();
 
         // Optimistic
         state.messages.push({
-          role: 'user', content: orig, createdAt: new Date().toISOString()
+          role: 'user',
+          content: orig,
+          createdAt: new Date().toISOString(),
+          attachments: pendingSnap.map(a => ({
+            id: a.id,
+            file_name: a.name,
+            content_type: a.type,
+            download_url: a.download_url || a.preview,
+          })),
         });
         renderMessages();
 
         try {
           const session = state.sessions.find(x => x.id === state.sessionId);
           const agentId = session?.agentId || session?.agent_id || null;
+          const body = { message: orig || ' ', attachment_ids: attIds };
 
           if (agentId) {
             await api('POST', `/api/v1/agents/${agentId}/run`, {
               session_id: state.sessionId,
-              message: orig,
+              ...body,
             });
           } else {
-            await api('POST', `/api/v1/playground/sessions/${state.sessionId}/run`, {
-              message: orig,
-            });
+            await api('POST', `/api/v1/playground/sessions/${state.sessionId}/run`, body);
           }
 
           // Reload persisted transcript (user + assistant)
           const data = await api('GET', `/api/v1/playground/sessions/${state.sessionId}/messages`);
           state.messages = data.messages || [];
           renderMessages();
+          pendingSnap.forEach(a => { if (a.preview) URL.revokeObjectURL(a.preview); });
 
           const s = await api('GET', '/api/v1/playground/sessions').catch(() => ({ sessions: [] }));
           state.sessions = s.sessions || [];
           renderSessions();
         } catch (err) {
           console.error('[playground] send:', err);
-          // Rollback optimistic user bubble; keep input text
+          // Rollback optimistic user bubble; restore input + pending
           state.messages = state.messages.filter(m => !(m.role === 'user' && m.content === orig && !m.id));
           renderMessages();
           DOM.messageInput.value = orig;
+          state.pendingAttachments = pendingSnap;
+          renderPendingAttachments();
         } finally {
           DOM.sendBtn.disabled = false;
         }
@@ -892,8 +1112,11 @@ export const prerender = true;
           this.style.height = Math.min(this.scrollHeight, 120) + 'px';
         });
 
-        // Attach
+        // Attach images
         DOM.attachBtn?.addEventListener('click', () => DOM.fileInput?.click());
+        DOM.fileInput?.addEventListener('change', () => {
+          if (DOM.fileInput.files?.length) uploadFiles(DOM.fileInput.files);
+        });
 
         // Delete
         DOM.deleteBtn?.addEventListener('click', () => delSession(state.sessionId));

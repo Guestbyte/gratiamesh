@@ -110,6 +110,7 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 	}
 
 	store := memory.NewPostgresMessageStore(q)
+	started := time.Now()
 	if strings.TrimSpace(in.Message) != "" {
 		_ = store.Append(ctx, in.SessionID, &schema.Message{
 			Role:    schema.User,
@@ -137,6 +138,19 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 
 	if result.Message != nil {
 		_ = store.Append(ctx, in.SessionID, result.Message)
+		knowledges := chatmedia.ResolveKnowledgeHits(ctx, q, knowledgeHitsInput(result.KnowledgeHits))
+		if len(knowledges) == 0 && len(result.KnowledgeIDs) > 0 {
+			knowledges = chatmedia.ResolveKnowledgeRefs(ctx, q, result.KnowledgeIDs)
+		}
+		var subagents []map[string]string
+		if result.CalledAgent != "" || result.CalledAgentName != "" {
+			name := result.CalledAgentName
+			if name == "" {
+				name = result.CalledAgent
+			}
+			subagents = []map[string]string{{"id": result.CalledAgent, "name": name}}
+		}
+		chatmedia.SetLastAssistantTelemetry(ctx, q, in.SessionID, usageAcc.PromptTokens, usageAcc.CompletionTokens, int32(time.Since(started).Milliseconds()), knowledges, subagents)
 	}
 
 	out := AsyncRunOutput{
@@ -165,6 +179,22 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 		return fmt.Errorf("update run completed: %w", err)
 	}
 	return nil
+}
+
+func knowledgeHitsInput(hits []agents.KnowledgeHit) []chatmedia.KnowledgeHitInput {
+	if len(hits) == 0 {
+		return nil
+	}
+	out := make([]chatmedia.KnowledgeHitInput, len(hits))
+	for i, h := range hits {
+		out[i] = chatmedia.KnowledgeHitInput{
+			ID:        h.ID,
+			Chunks:    h.Chunks,
+			BestScore: h.BestScore,
+			Via:       h.Via,
+		}
+	}
+	return out
 }
 
 func markRunFailed(ctx context.Context, q *db.Queries, runID uuid.UUID, err error) error {

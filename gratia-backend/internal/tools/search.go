@@ -37,6 +37,7 @@ func DefaultSearchTool(queries *db.Queries, vectors *retrieval.EinoHybridRetriev
 			if err != nil {
 				return "", err
 			}
+			agents.RecordKnowledgeDocs(ctx, docs, agents.KnowledgeViaTool, agents.MinVectorScoreTool)
 			result, _ := json.Marshal(docs)
 			return string(result), nil
 		},

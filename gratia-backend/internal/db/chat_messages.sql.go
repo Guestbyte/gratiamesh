@@ -306,3 +306,31 @@ func (q *Queries) ListChatMessages(ctx context.Context, arg ListChatMessagesPara
 	}
 	return items, nil
 }
+
+const updateChatMessageTelemetry = `-- name: UpdateChatMessageTelemetry :exec
+UPDATE gratia.chat_messages
+SET tokens_in = $1,
+    tokens_out = $2,
+    input_tokens = $1,
+    output_tokens = $2,
+    total_tokens = COALESCE($1, 0) + COALESCE($2, 0),
+    metadata = COALESCE(metadata, '{}'::jsonb) || $3::jsonb
+WHERE id = $4
+`
+
+type UpdateChatMessageTelemetryParams struct {
+	TokensIn  pgtype.Int4 `db:"tokens_in" json:"tokensIn"`
+	TokensOut pgtype.Int4 `db:"tokens_out" json:"tokensOut"`
+	Metadata  []byte      `db:"metadata" json:"metadata"`
+	ID        uuid.UUID   `db:"id" json:"id"`
+}
+
+func (q *Queries) UpdateChatMessageTelemetry(ctx context.Context, arg UpdateChatMessageTelemetryParams) error {
+	_, err := q.db.Exec(ctx, updateChatMessageTelemetry,
+		arg.TokensIn,
+		arg.TokensOut,
+		arg.Metadata,
+		arg.ID,
+	)
+	return err
+}

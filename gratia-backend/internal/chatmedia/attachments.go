@@ -2,12 +2,15 @@ package chatmedia
 
 import (
 	"context"
+	"encoding/json"
+	"strconv"
 	"strings"
 
 	"gratia/internal/db"
 	"gratia/internal/storage"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // DownloadURLPrefix is the public path the SPA uses to fetch an uploaded
@@ -93,6 +96,91 @@ func LastMessageIDForSession(ctx context.Context, queries *db.Queries, sessionID
 		}
 	}
 	return uuid.Nil
+}
+
+// SetLastAssistantTelemetry writes usage, latency and optional run details
+// (knowledges / subagents) onto the most recent assistant message.
+func SetLastAssistantTelemetry(ctx context.Context, queries *db.Queries, sessionID uuid.UUID, tokensIn, tokensOut, latencyMs int32, knowledges []map[string]string, subagents []map[string]string) {
+	if tokensIn <= 0 && tokensOut <= 0 && latencyMs <= 0 && len(knowledges) == 0 && len(subagents) == 0 {
+		return
+	}
+	mid := LastMessageIDForSession(ctx, queries, sessionID, "assistant")
+	if mid == uuid.Nil {
+		return
+	}
+	meta := map[string]interface{}{}
+	if latencyMs > 0 {
+		meta["latency_ms"] = latencyMs
+	}
+	if len(knowledges) > 0 {
+		meta["knowledges"] = knowledges
+	}
+	if len(subagents) > 0 {
+		meta["subagents"] = subagents
+	}
+	raw, err := json.Marshal(meta)
+	if err != nil || string(raw) == "{}" {
+		raw = []byte(`{}`)
+	}
+	_ = queries.UpdateChatMessageTelemetry(ctx, db.UpdateChatMessageTelemetryParams{
+		ID:        mid,
+		TokensIn:  pgtype.Int4{Int32: tokensIn, Valid: tokensIn > 0},
+		TokensOut: pgtype.Int4{Int32: tokensOut, Valid: tokensOut > 0},
+		Metadata:  raw,
+	})
+}
+
+// KnowledgeHitInput is a retrieval attribution record used when persisting
+// assistant message metadata (kept free of agents imports to avoid cycles).
+type KnowledgeHitInput struct {
+	ID        string
+	Chunks    int
+	BestScore float64
+	Via       string
+}
+
+// ResolveKnowledgeHits turns attributed retrieval hits into metadata maps
+// with id, name, chunks, best_score and via (tool|preinject).
+func ResolveKnowledgeHits(ctx context.Context, queries *db.Queries, hits []KnowledgeHitInput) []map[string]string {
+	if len(hits) == 0 {
+		return nil
+	}
+	out := make([]map[string]string, 0, len(hits))
+	for _, h := range hits {
+		raw := strings.TrimSpace(h.ID)
+		if raw == "" {
+			continue
+		}
+		name := raw
+		id, err := uuid.Parse(raw)
+		if err == nil {
+			if k, err := queries.GetKnowledgeByID(ctx, id); err == nil {
+				name = k.Name
+				raw = k.ID.String()
+			}
+		}
+		via := h.Via
+		if via == "" {
+			via = "preinject"
+		}
+		out = append(out, map[string]string{
+			"id":         raw,
+			"name":       name,
+			"chunks":     strconv.Itoa(h.Chunks),
+			"best_score": strconv.FormatFloat(h.BestScore, 'f', 3, 64),
+			"via":        via,
+		})
+	}
+	return out
+}
+
+// ResolveKnowledgeRefs turns knowledge UUIDs into {id,name} maps for message metadata.
+func ResolveKnowledgeRefs(ctx context.Context, queries *db.Queries, ids []string) []map[string]string {
+	hits := make([]KnowledgeHitInput, 0, len(ids))
+	for _, id := range ids {
+		hits = append(hits, KnowledgeHitInput{ID: id})
+	}
+	return ResolveKnowledgeHits(ctx, queries, hits)
 }
 
 // ParseAttachmentIDs converts the raw query-string / body values supplied

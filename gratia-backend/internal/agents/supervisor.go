@@ -66,6 +66,8 @@ type SupervisorOutput struct {
 	ToolCalls       []schema.ToolCall
 	CalledAgent     string
 	CalledAgentName string
+	KnowledgeIDs    []string
+	KnowledgeHits   []KnowledgeHit
 }
 
 func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*SupervisorOutput, error) {
@@ -121,8 +123,11 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 					knowledgeIDs[id]++
 				}
 			}
-			log.Printf("[agents/supervisor] retrieval ok agent=%s query_chars=%d docs=%d context_chars=%d knowledge_ids=%v",
-				g.config.AgentID, len(retrievalQuery), len(docs), totalChars, knowledgeIDs)
+			// Attribute only collections with strong semantic signal — not every
+			// weak RRF/trigram hit across all linked knowledges.
+			RecordKnowledgeDocs(ctx, docs, KnowledgeViaPreinject, MinVectorScorePreinject)
+			log.Printf("[agents/supervisor] retrieval ok agent=%s query_chars=%d docs=%d context_chars=%d knowledge_ids=%v attributed=%v",
+				g.config.AgentID, len(retrievalQuery), len(docs), totalChars, knowledgeIDs, RunTraceFromContext(ctx).KnowledgeIDsCopy())
 			ctxText := "Retrieved context:\n"
 			for _, d := range docs {
 				ctxText += "- " + d.Content + "\n"
@@ -134,19 +139,36 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 		}
 	}
 
+	var out *SupervisorOutput
+	var invokeErr error
 	if g.config.ChatModel != nil {
 		if len(g.config.SubAgents) > 0 {
-			return g.invokeWithRouting(ctx, msgs, retrievalQuery)
+			out, invokeErr = g.invokeWithRouting(ctx, msgs, retrievalQuery)
+		} else {
+			out, invokeErr = g.invokeLeaf(ctx, msgs)
 		}
-		return g.invokeLeaf(ctx, msgs)
+	} else {
+		out = &SupervisorOutput{
+			Message: &schema.Message{
+				Role:    schema.Assistant,
+				Content: "No LLM configured for this agent.",
+			},
+		}
 	}
-
-	return &SupervisorOutput{
-		Message: &schema.Message{
-			Role:    schema.Assistant,
-			Content: "No LLM configured for this agent.",
-		},
-	}, nil
+	if invokeErr != nil {
+		return nil, invokeErr
+	}
+	if out != nil {
+		if hits := RunTraceFromContext(ctx).KnowledgeHitsCopy(); len(hits) > 0 {
+			ids := make([]string, len(hits))
+			for i, h := range hits {
+				ids[i] = h.ID
+			}
+			out.KnowledgeIDs = ids
+			out.KnowledgeHits = hits
+		}
+	}
+	return out, nil
 }
 
 func (g *SupervisorGraph) invokeWithRouting(ctx context.Context, msgs []*schema.Message, userQuery string) (*SupervisorOutput, error) {
