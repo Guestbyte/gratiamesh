@@ -19,9 +19,9 @@ var traceExcludedPrefix = []string{
 	"/api/v1/llm",
 }
 
-// Prefixes skipped except paths ending in /run (agent or chat execution).
+// Prefixes skipped except paths ending in /run (agent or playground execution).
 var traceExcludedPrefixExceptRun = []string{
-	"/api/v1/chat/sessions",
+	"/api/v1/playground/sessions",
 	"/api/v1/agents",
 }
 

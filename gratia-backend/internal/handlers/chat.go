@@ -62,11 +62,15 @@ func CreateChatSession(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusBadRequest, "invalid agent_id")
 			return
 		}
-		if _, err := queries.GetAgentByID(ctx, agentID); err != nil {
+		agent, err := queries.GetAgentByID(ctx, agentID)
+		if err != nil {
 			httpx.WriteError(w, http.StatusNotFound, "agent not found")
 			return
 		}
 		params.AgentID = uuid.NullUUID{UUID: agentID, Valid: true}
+		if req.Title == "" {
+			params.Title = pgtype.Text{String: agent.Name, Valid: true}
+		}
 	} else {
 		llmID, err := uuid.Parse(req.LLMID)
 		if err != nil {
@@ -83,6 +87,9 @@ func CreateChatSession(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		params.LLMID = uuid.NullUUID{UUID: llmID, Valid: true}
+		if req.Title == "" {
+			params.Title = pgtype.Text{String: llm.Name, Valid: true}
+		}
 	}
 
 	session, err := queries.CreateChatSession(ctx, params)

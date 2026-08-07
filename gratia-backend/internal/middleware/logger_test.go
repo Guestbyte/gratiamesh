@@ -48,7 +48,7 @@ func TestConditionalLogger_SilencesExcludedPaths(t *testing.T) {
 		},
 		{
 			name:   "path not in list is logged",
-			path:   "/api/v1/chat",
+			path:   "/api/v1/playground",
 			excl:   []string{"/health", "/api/v1/ready"},
 			expect: 1,
 		},

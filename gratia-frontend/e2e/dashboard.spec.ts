@@ -20,6 +20,6 @@ test.describe('Dashboard', () => {
     await expect(page.locator('nav')).toBeVisible();
     await expect(page.locator('nav a[href="/"]')).toContainText('Dashboard');
     await expect(page.locator('nav a[href="/agents"]')).toBeVisible();
-    await expect(page.locator('nav a[href="/chat"]')).toBeVisible();
+    await expect(page.locator('nav a[href="/playground"]')).toBeVisible();
   });
 });

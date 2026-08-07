@@ -10,7 +10,7 @@ test.describe('Navigation', () => {
   test('sidebar navigates to all pages', async ({ page }) => {
     const pages = [
       { path: '/agents', title: 'Agents' },
-      { path: '/chat', title: 'Chat' },
+      { path: '/playground', title: 'PlayGround' },
       { path: '/knowledge', title: 'Knowledge' },
       { path: '/datasources', title: 'Datasources' },
       { path: '/llms', title: 'Language Models' },

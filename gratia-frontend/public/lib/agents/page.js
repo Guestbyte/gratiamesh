@@ -240,7 +240,7 @@
               <span class="badge ${a.enabled ? 'badge-success' : 'badge-error'}">${a.enabled ? 'Active' : 'Inactive'}</span>
             </td>
             <td class="gm-table__td text-right">
-              <a href="/chat?agent=${a.id}" class="btn-sm btn-primary" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x25B6; Run</a>
+              <a href="/playground/?agent=${encodeURIComponent(a.id)}" class="btn-sm btn-primary" style="padding:0.25rem 0.5rem;font-size:0.75rem;" title="Open in PlayGround">PlayGround</a>
               <button type="button" onclick="openEdit('${a.id}')" class="btn-sm btn-ghost ml-1" title="Edit" aria-label="Edit" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x270E;</button>
               <button type="button" onclick="duplicateAgent('${a.id}')" class="btn-sm btn-ghost ml-1" title="Duplicate" aria-label="Duplicate" data-testid="agents-duplicate" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x29C9;</button>
               <button type="button" onclick="promptDelete('${a.id}')" class="btn-sm btn-danger ml-1" title="Delete" aria-label="Delete" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F5D1;</button>

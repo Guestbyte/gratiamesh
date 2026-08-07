@@ -139,7 +139,7 @@ func (s *Server) setupRoutes() {
 	s.registerLLMRoutes(deps)
 	s.registerSettingsRoutes(deps)
 	s.registerDashboardRoutes(deps)
-	s.registerChatRoutes(deps)
+	s.registerPlaygroundRoutes(deps)
 	s.registerUserRoutes(deps)
 	s.registerKnowledgeRoutes(deps)
 	s.registerDatasourceRoutes(deps)
