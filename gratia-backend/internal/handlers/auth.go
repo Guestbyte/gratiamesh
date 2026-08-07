@@ -21,13 +21,34 @@ type AuthRequest struct {
 }
 
 // AuthResponse representa la respuesta de auth.
+// Access/refresh tokens are omitted by default (cookie-only browser login; H9).
+// Clients that need a Bearer JWT (CLI) must send X-Gratia-Token-In-Body: 1
+// or ?include_token=1.
 type AuthResponse struct {
 	User         db.GratiaUser `json:"user"`
-	AccessToken  string        `json:"access_token"`
+	AccessToken  string        `json:"access_token,omitempty"`
 	RefreshToken string        `json:"refresh_token,omitempty"`
 }
 
 const accessTokenTTL = 15 * time.Minute
+
+const tokenInBodyHeader = "X-Gratia-Token-In-Body"
+
+func wantTokenInBody(r *http.Request) bool {
+	if r.Header.Get(tokenInBodyHeader) == "1" {
+		return true
+	}
+	return r.URL.Query().Get("include_token") == "1"
+}
+
+func buildAuthResponse(r *http.Request, user db.GratiaUser, accessToken, refreshToken string) AuthResponse {
+	resp := AuthResponse{User: user}
+	if wantTokenInBody(r) {
+		resp.AccessToken = accessToken
+		resp.RefreshToken = refreshToken
+	}
+	return resp
+}
 
 // RegisterHandler crea un nuevo usuario.
 func RegisterHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.HandlerFunc {
@@ -114,7 +135,7 @@ func RegisterHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Hand
 		}
 
 		// Set cookie
-		auth.SetAuthCookie(w, accessToken, int(accessTokenTTL/time.Second))
+		auth.SetAuthCookie(w, r, accessToken, int(accessTokenTTL/time.Second))
 
 		if audit != nil {
 			audit.Email = emailForAudit
@@ -123,11 +144,7 @@ func RegisterHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Hand
 		}
 
 		w.Header().Set("Content-Type", "application/json")
-		resp := AuthResponse{
-			User:         user,
-			AccessToken:  accessToken,
-			RefreshToken: refreshToken,
-		}
+		resp := buildAuthResponse(r, user, accessToken, refreshToken)
 		if apiKey != "" {
 			_ = json.NewEncoder(w).Encode(struct {
 				AuthResponse
@@ -224,7 +241,7 @@ func LoginHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 		}
 
 		// Set cookie
-		auth.SetAuthCookie(w, accessToken, int(accessTokenTTL/time.Second))
+		auth.SetAuthCookie(w, r, accessToken, int(accessTokenTTL/time.Second))
 
 		if audit != nil {
 			audit.Email = emailForAudit
@@ -233,11 +250,7 @@ func LoginHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 		}
 
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(AuthResponse{
-			User:         user,
-			AccessToken:  accessToken,
-			RefreshToken: refreshToken,
-		})
+		_ = json.NewEncoder(w).Encode(buildAuthResponse(r, user, accessToken, refreshToken))
 	}
 }
 
@@ -255,7 +268,7 @@ func LogoutHandler(w http.ResponseWriter, r *http.Request) {
 			audit.Outcome = gratiamiddleware.LogoutOutcomeUnauthenticated
 		}
 	}
-	auth.ClearAuthCookie(w)
+	auth.ClearAuthCookie(w, r)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]string{"message": "Logged out"})
 }

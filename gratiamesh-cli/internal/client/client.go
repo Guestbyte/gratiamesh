@@ -109,8 +109,28 @@ func (c *Client) PollUntil(ctx context.Context, path string, interval time.Durat
 // Login exchanges email/password for a token.
 func (c *Client) Login(ctx context.Context, email, password string) (string, error) {
 	payload := map[string]string{"email": email, "password": password}
+	b, err := json.Marshal(payload)
+	if err != nil {
+		return "", err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+"/api/v1/auth/login", bytes.NewReader(b))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	// H9: tokens are cookie-only by default; CLI opts into JSON body.
+	req.Header.Set("X-Gratia-Token-In-Body", "1")
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		body, _ := io.ReadAll(resp.Body)
+		return "", fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
 	var out map[string]any
-	if err := c.JSON(ctx, "POST", "/api/v1/auth/login", payload, &out); err != nil {
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return "", err
 	}
 	tok, _ := out["access_token"].(string)

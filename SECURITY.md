@@ -52,7 +52,8 @@ GratiaMesh is treated as a **single-tenant** control plane: one deployment, shar
 - Change the default `root` / `root` admin immediately after first boot (or regenerate seed before first login).
 - Set `JWT_SECRET` to ≥32 random bytes. The API **will not start** with an empty, short, or known-dev secret.
 - Do not expose port `5432`, Bifrost admin, SeaweedFS, Tika, or `/metrics` publicly.
-- Prefer TLS end-to-end; keep cookies behind HTTPS (`Secure` cookie hardening is still tracked as H9).
+- Prefer TLS end-to-end; cookies use `Secure` when TLS or `X-Forwarded-Proto=https` (override with `GRATIA_COOKIE_SECURE`). Login/register omit `access_token` in JSON unless `X-Gratia-Token-In-Body: 1` (CLI).
+- `GET /metrics` requires admin auth.
 - Disable or gate `POST /api/v1/auth/register` before multi-user exposure (H5).
 - Review [docs/DEPLOY.md](docs/DEPLOY.md), [docs/OPERATIONS.md](docs/OPERATIONS.md), and the audit remediation table.
 

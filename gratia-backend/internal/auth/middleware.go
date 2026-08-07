@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -81,7 +82,9 @@ func CurrentUserID(ctx context.Context) (string, error) {
 }
 
 // SetAuthCookie guarda el access token como cookie HTTPOnly.
-func SetAuthCookie(w http.ResponseWriter, token string, maxAge int) {
+// Secure defaults to true behind TLS / X-Forwarded-Proto=https; override with
+// GRATIA_COOKIE_SECURE=true|false.
+func SetAuthCookie(w http.ResponseWriter, r *http.Request, token string, maxAge int) {
 	if token == "" {
 		return
 	}
@@ -90,7 +93,7 @@ func SetAuthCookie(w http.ResponseWriter, token string, maxAge int) {
 		Value:    token,
 		HttpOnly: true,
 		SameSite: http.SameSiteStrictMode,
-		Secure:   false,
+		Secure:   CookieSecure(r),
 		Path:     "/",
 		MaxAge:   maxAge,
 		Expires:  time.Now().Add(time.Duration(maxAge) * time.Second),
@@ -98,7 +101,7 @@ func SetAuthCookie(w http.ResponseWriter, token string, maxAge int) {
 }
 
 // ClearAuthCookie invalida la cookie de autenticación.
-func ClearAuthCookie(w http.ResponseWriter) {
+func ClearAuthCookie(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     authCookieName,
 		Value:    "",
@@ -106,9 +109,23 @@ func ClearAuthCookie(w http.ResponseWriter) {
 		Expires:  time.Unix(0, 0),
 		HttpOnly: true,
 		SameSite: http.SameSiteStrictMode,
-		Secure:   false,
+		Secure:   CookieSecure(r),
 		Path:     "/",
 	})
+}
+
+// CookieSecure reports whether Set-Cookie should include the Secure flag.
+func CookieSecure(r *http.Request) bool {
+	if v := strings.TrimSpace(os.Getenv("GRATIA_COOKIE_SECURE")); v != "" {
+		return v == "1" || strings.EqualFold(v, "true") || strings.EqualFold(v, "yes")
+	}
+	if r == nil {
+		return true
+	}
+	if r.TLS != nil {
+		return true
+	}
+	return strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
 }
 
 func extractTokenFromRequest(r *http.Request) string {

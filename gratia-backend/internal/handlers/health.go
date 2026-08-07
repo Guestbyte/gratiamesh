@@ -19,13 +19,12 @@ func Health(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	out := map[string]interface{}{"status": "ok"}
 
-	// Database
+	// Database — status labels only (no raw error strings; H8).
 	if db.Pool == nil {
 		out["db"] = "not_connected"
 		out["status"] = "degraded"
 	} else if err := db.Pool.Ping(ctx); err != nil {
 		out["db"] = "unavailable"
-		out["db_error"] = err.Error()
 		out["status"] = "degraded"
 	} else {
 		out["db"] = "ok"
@@ -36,7 +35,8 @@ func Health(w http.ResponseWriter, r *http.Request) {
 	st, detail, lat := storage.Probe(probeCtx)
 	cancel()
 	out["storage"] = st
-	if detail != "" {
+	if st == "ok" && detail != "" {
+		// Endpoint/bucket label is useful for ops; omit error payloads.
 		out["storage_detail"] = detail
 	}
 	if lat > 0 {
@@ -51,7 +51,6 @@ func Health(w http.ResponseWriter, r *http.Request) {
 	bifrostResp, bifrostErr := bifrostAPI(http.MethodGet, "/v1/models", nil)
 	if bifrostErr != nil {
 		out["bifrost"] = "error"
-		out["bifrost_error"] = bifrostErr.Error()
 		out["status"] = "degraded"
 	} else {
 		bifrostResp.Body.Close()
@@ -60,7 +59,6 @@ func Health(w http.ResponseWriter, r *http.Request) {
 			out["bifrost_latency_ms"] = time.Since(bifrostStart).Milliseconds()
 		} else {
 			out["bifrost"] = "error"
-			out["bifrost_error"] = bifrostResp.Status
 			out["status"] = "degraded"
 		}
 	}

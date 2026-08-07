@@ -132,7 +132,7 @@ func (s *Server) setupRoutes() {
 	queries := db.New(db.PoolHandle())
 	deps := newRouteDeps(queries, tokenSvc)
 
-	s.registerSystemRoutes()
+	s.registerSystemRoutes(deps)
 	s.registerProviderRoutes(deps)
 	s.registerAuthRoutes(deps)
 	s.registerAgentRoutes(deps)
