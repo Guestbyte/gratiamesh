@@ -34,9 +34,19 @@ func (s *Server) registerSystemRoutes() {
 
 	s.registerRoute(http.MethodGet, "/.well-known/security.txt", http.HandlerFunc(handlers.SecurityTxt), nil)
 
+	s.registerRoute(http.MethodGet, "/livez", http.HandlerFunc(handlers.Livez), &docs.Route{
+		Summary:     "Liveness check",
+		Description: "Process is alive (no dependency checks). Used by Kubernetes liveness probes.",
+		OperationID: "getLivez",
+		Tags:        []string{"System"},
+		Responses: map[int]docs.Response{
+			http.StatusOK: {Description: "Alive", Value: docs.GenericObject()},
+		},
+	})
+
 	s.registerRoute(http.MethodGet, "/health", http.HandlerFunc(handlers.Health), &docs.Route{
 		Summary:     "Health check",
-		Description: "Devuelve el estado del servicio y la conexi?n a PostgreSQL.",
+		Description: "Devuelve el estado del servicio y dependencias (PostgreSQL, storage, Bifrost).",
 		OperationID: "getHealth",
 		Tags:        []string{"System"},
 		Responses: map[int]docs.Response{
@@ -54,7 +64,7 @@ func (s *Server) registerSystemRoutes() {
 			r.URL.Path == "/.well-known/security.txt" {
 			return
 		}
-		if r.URL.Path == "/health" || r.URL.Path == "/api/" || strings.HasPrefix(r.URL.Path, "/api/") ||
+		if r.URL.Path == "/health" || r.URL.Path == "/livez" || r.URL.Path == "/api/" || strings.HasPrefix(r.URL.Path, "/api/") ||
 			r.URL.Path == "/v1/" || strings.HasPrefix(r.URL.Path, "/v1/") {
 			http.NotFound(w, r)
 			return

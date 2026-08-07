@@ -53,6 +53,12 @@ func (s *s3Store) EnsureBucket(ctx context.Context) error {
 	return err
 }
 
+// Ping checks that the configured bucket is reachable (HeadBucket only).
+func (s *s3Store) Ping(ctx context.Context) error {
+	_, err := s.client.HeadBucket(ctx, &s3.HeadBucketInput{Bucket: aws.String(s.cfg.Bucket)})
+	return err
+}
+
 func (s *s3Store) Put(ctx context.Context, objectKey, contentType string, body []byte) error {
 	objectKey = strings.TrimPrefix(objectKey, "/")
 	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{

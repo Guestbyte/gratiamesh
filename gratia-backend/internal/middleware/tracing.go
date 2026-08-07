@@ -7,6 +7,7 @@ import (
 
 var traceExcludedExact = []string{
 	"/health",
+	"/livez",
 	"/api/v1/footer/status",
 	"/api/v1/auth/me",
 	"/v1/chat/completions",

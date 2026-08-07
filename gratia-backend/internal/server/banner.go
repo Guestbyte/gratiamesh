@@ -1,11 +1,15 @@
 package server
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"gratia/internal/db"
+	"gratia/internal/storage"
 )
 
 // bannerContentWidth is the visible width (in runes) of each row between the
@@ -75,6 +79,11 @@ func printStartupBanner(addr string, startedAt time.Time) {
 
 	elapsed := time.Since(startedAt).Round(10 * time.Millisecond)
 
+	pingCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	dbOK := db.Available(pingCtx)
+	cancel()
+	storageOK := storage.Status() == "ok" || storage.Status() == "disabled"
+
 	rows := []string{
 		bannerSeparator("┌", "─", "┐"),
 		bannerRow(header),
@@ -102,7 +111,8 @@ func printStartupBanner(addr string, startedAt time.Time) {
 
 	rows = append(rows,
 		bannerSeparator("├", "─", "┤"),
-		bannerRow("database: ok   storage: ok   jobs: running"),
+		bannerRow(fmt.Sprintf("database: %s   storage: %s   jobs: deferred",
+			bannerDepStatus(dbOK), bannerDepStatus(storageOK))),
 		bannerRow(fmt.Sprintf("ready in %s  ·  press Ctrl+C to stop", elapsed)),
 		bannerSeparator("└", "─", "┘"),
 	)
@@ -112,4 +122,11 @@ func printStartupBanner(addr string, startedAt time.Time) {
 		fmt.Fprintln(os.Stdout, r)
 	}
 	fmt.Fprintln(os.Stdout)
+}
+
+func bannerDepStatus(ok bool) string {
+	if ok {
+		return "ok"
+	}
+	return "degraded"
 }
