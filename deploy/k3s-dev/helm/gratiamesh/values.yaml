@@ -262,9 +262,12 @@ seaweedfs:
   s3:
     accessKey: "gratia"
     secretKey: "gratia_dev_secret"
+  # Cap each volume .dat file (default upstream is huge). Dev-friendly.
+  volumeSizeLimitMB: 512
   persistence:
     enabled: true
-    size: 20Gi
+    # Greenfield only — Bound PVCs cannot shrink in-place; recreate with make dev-clean.
+    size: 5Gi
   resources:
     requests: { cpu: 100m, memory: 128Mi }
     limits:   { cpu: 500m, memory: 512Mi }

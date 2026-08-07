@@ -143,6 +143,10 @@ tls-clean: ## Eliminar el Secret de TLS (los archivos en ~/certs/ se conservan)
 # Modo DEV (air + bind mounts + hot reload)
 # ============================================================================
 
+.PHONY: recover-disk
+recover-disk: ## Liberar DiskPressure + recrear PVC SeaweedFS (5Gi, volumeSizeLimitMB=512)
+	@bash $(CURDIR)/recover-local-disk.sh
+
 .PHONY: dev
 dev: ## Instalar chart en modo dev (golang:1.25-alpine + air + bind-mount)
 	@echo "==> Installing chart in dev mode (golang + air, bind-mount: $(BACKEND_SRC))..."

@@ -116,9 +116,10 @@ seaweedfs:
   s3:
     accessKey: gratia
     secretKey: gratia_prod_secret
+  volumeSizeLimitMB: 512
   persistence:
-    # Greenfield: 10Gi. Clusters ya desplegados: no se puede reducir el PVC in-place.
-    size: 20Gi
+    # Greenfield: 5Gi. Clusters ya desplegados: no se puede reducir el PVC in-place.
+    size: 5Gi
   resources:
     requests: { cpu: 50m, memory: 64Mi }
     limits:   { cpu: 300m, memory: 384Mi }
