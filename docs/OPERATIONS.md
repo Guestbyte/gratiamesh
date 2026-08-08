@@ -341,6 +341,30 @@ curl -s "http://localhost:8080/api/v1/llm/{llm_id}/usage?limit=20" -b /tmp/gm.tx
 
 Fuentes en `usage_log.source`: `raw` (API/playground), `session` (chat UI), `agent` (agent run).
 
+### AI-Lite / no-LLM shortcut
+
+> Contexto (2026-08): el coste de inferencia **no escala linealmente** con la complejidad superficial del task (cf. análisis *From Tokenmaxxing to Token Rationing*, [TODO.md](../TODO.md)). Por defecto, **no enviar al LLM upstream** lo que tenga ruta determinista.
+
+**Patrones a enrutar a script/parser antes que al LLM:**
+
+| Task | Ruta AI-Lite | Por qué |
+|------|--------------|---------|
+| PDF → PPT / extract estructura visual | LibreOffice / `pdfcpu` / Tika | cientos de miles de tokens si se pide al LLM reconstruir layout |
+| Conversión de formato (markdown, html, json, csv) | `pandoc`, scripts Go | deterministic regex/parser |
+| OCR tabular / facturas | Tesseract o visión dedicada; **no** visión LLM salvo necesidad de razonamiento | Tesseract ≥95% en tablas estructuradas, $0 en tokens |
+| Resumen ejecutivo de un único doc ≤ 4k palabras | script extractivo + heurística | sin razonamiento complejo, sin modelo |
+| Normalización de campos (fechas, importes, NIFs) | regex + validador | deterministic |
+| "Buscar la sección X" en docs del propio repo | `rg` / grep | RAG clásico es overkill |
+| Clasificación 1-N cerrada | clasificador ligero (logística/SVM) o LLM tiny | LLM frontier para {spam/no-spam} es gasto inútil |
+
+**Cómo aplicarlo en GratiaMesh:**
+
+- Roadmap #1 (Tools): añadir `tool_type=no_op` o **routing policy** en `BuildToolset` para que, antes de elegir un LLM upstream, evalúe si hay un tool determinista (extractor/parser) que cubra el mismo intent.
+- `OPERATIONS.md` § 1.1 / LangSmith ya tiene visibilidad de bifrost spans; añadir, cuando se implemente, span `tool.noop` para auditoría de coste evitado.
+- `app_settings.cost_alerts_enabled` (placeholder para #14 Prom/Grafana) → activar alertas por *anomalía de consumo* (consumo real vs baseline del task; e.g. PDF→PPT > 5× baseline → aviso).
+
+**Anti-patrón:** ofrecer "PDF → PPT" como caso de uso estrella. Es justo el ejemplo que Accenture cita como *token black hole* sin razonamiento real.
+
 ## 9. Comandos de Emergencia
 
 ```bash

@@ -8,6 +8,8 @@ Este documento define el modelo comercial y de licencia de GratiaMesh (Go + Bifr
 
 **North star de producto:** plataforma **generosa y auto-hospedable** de **contexto gobernado** — gateway LLM, RAG trazable, agentes con guardrails y FinOps nativo. Madurez prometida: **L1 → L2** — ver [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md) §3.1. Complementario a IDP/ADP (§3.2–3.3).
 
+**Token rationing, not tokenmaxxing:** sin planes “tokens ilimitados”. Cuotas enforced, atribución por agente/sesión, kill-switch, AI-Lite layer (format conversion / OCR tabular / formateo → script/parser, no LLM upstream). KPI = ROI por agente.
+
 **Motor fino, presets generosos:** pocos mecanismos en código; packs en [`presets/education/`](../presets/education/) y enterprise.
 
 ---
@@ -90,9 +92,9 @@ Las capas describen **capacidades de producto**. Columna **Software** = disponib
 | Capa | Capacidades | Software (Apache-2.0) | Servicio asociado (pago) |
 |------|-------------|----------------------|---------------------------|
 | **L1 Plataforma** | Migraciones, health, OpenAPI, jobs, DLQ, métricas | Binario, Compose/k3s, runbooks `OPERATIONS.md` | Install prod, HA/DR design, backups gestionados, hardening imágenes, on-call |
-| **L2 Inferencia** | Bifrost, `/v1`, catálogo LLM, rate limit, providers | Completo en Core | Diseño de routing/failover, FinOps workshop, keys/vault |
+| **L2 Inferencia** | Bifrost, `/v1`, catálogo LLM, rate limit, providers | Completo en Core | Diseño de routing/failover, FinOps workshop, keys/vault, **AI-Lite / no-LLM shortcut** (routing policy en `BuildToolset`) |
 | **L3 Datos** | Datasources, probe, catálogo | CRUD + probe + conectores del repo | Conectores a medida, rotación secretos, aislamiento org |
-| **L4 Conocimiento** | Knowledge, Tika, hybrid RAG, reindex | Ingestión, chunking, embeddings, búsqueda | Corpus golden, chunking tuning, clasificación PII operativa |
+| **L4 Conocimiento** | Knowledge, Tika, hybrid RAG, reindex | Ingestión, chunking, embeddings, búsqueda | Corpus golden, chunking tuning, clasificación PII operativa, **cost attribution por knowledge/equipo** |
 | **L5 Orquestación** | Agents, chat SSE, hooks, supervisor/chain | CRUD agents, RAG modes, streaming, memoria PG | Diseño UC-01/02, prompts, evaluación ARS asistida |
 | **L6 Gobernanza** | Auditoría, RBAC/OIDC, cuotas, guardrails, OWL | **Todo el código en repo** (OIDC, multi-tenant, OWL/SHACL cuando existan) | Integración IdP, políticas institucionales, **informe ENS**, auditoría acompañada |
 | **L7 Experiencia** | Admin UI Astro | UI completa del repo, presets, dashboard | White-label/branding bajo contrato, formación admin, SSO UX |

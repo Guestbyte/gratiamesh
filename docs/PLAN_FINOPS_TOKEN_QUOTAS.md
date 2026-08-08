@@ -25,10 +25,11 @@ Cuotas de tokens **enforceadas** por sujeto, configurables solo desde **admin UI
 **Otras prácticas aplicadas:**
 
 - Evaluar **todas** las cuotas aplicables (user ∧ agent ∧ llm); la primera que falle bloquea con `subject` explícito.
-- `NULL` en entidad = **heredar** default de Settings; `limit_tokens: 0` = **sin límite** (override explícito).
+- `NULL` en entidad = **heredar** default de Settings; `limit_tokens: 0` = **sin límite** (override explícito, sólo admin). **No existen planes "tokens ilimitados" como propuesta comercial**; cualquier override de 0 queda auditado (quién/cuándo/por qué) y se muestra en el dashboard FinOps.
 - Pre-check antes de llamar al LLM: bloquea si `used + estimated_input >= limit`, donde `estimated_input = ceil(runes/4)` del mensaje (playground/agent) o del body (`/v1/chat/completions`).
 - **Overshoot residual:** la estimación no incluye tokens de **salida** ni contexto inyectado mid-run (RAG/tools); requests en paralelo pueden acumular. Aceptable V1; techos por run → `agents.run_budget` (G1.6).
 - Mensaje 403 auditable + métrica `gratiamesh_guardrail_blocks_total{kind="token_quota",subject=…}`.
+- **AI-Lite routing (V2):** si el task es conversión de formato, OCR tabular o formateo predecible → enrutar a scripts/parsers (Tika, pdfcpu, etc.) **antes** de gastar tokens en el LLM upstream. Detalle → [`OPERATIONS.md`](../OPERATIONS.md) § *AI-Lite / no-LLM shortcut*. Conecta con [`TODO.md`](../TODO.md) § Investigación *From Tokenmaxxing to Token Rationing*.
 
 ---
 
