@@ -1,8 +1,8 @@
 # Estado Actual — GratiaMesh
 
 > Última actualización: **2026-08-08**
-> Migraciones Goose: **00032** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
-> Rama activa: **`main`**
+> Migraciones Goose: **00034** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
+> Rama activa: **`feature/extraction-fase1`** (Fase 1 extracción interna, PR pendiente)
 
 ## TL;DR
 
@@ -10,6 +10,7 @@
 - **Seed demo:** `make seed` (en `deploy/k3s-dev/`; requiere `OPENROUTER_API_KEY` en `.env`)
 - **Monolito Go** con UI Astro embebida (`make frontend-embed` tras cambios en `gratia-frontend/src/`)
 - **FinOps / guardrails:** `token_quota` (periodo, user∧agent∧llm) + `agents.run_budget` (spend_cap / max_retries por run) + `require_rag_citation`
+- **Extracción Fase 1:** toggle global `app_settings.extraction_mode` (tika | internal) + override per-knowledge (`knowledge.extraction_mode`, inherit|tika|internal) + endpoint admin `GET /api/v1/app-settings/extraction-capabilities` + `POST /api/v1/knowledge/{id}/re-extract` + `http.MaxBytesReader` alineado con `extraction_max_bytes` (1–500 MiB, default 50 MiB). OCR reservado (Fase 3) — UI muestra campos read-only. Plan: [`docs/PLAN_EXTRACTION_INTERNAL.md`](docs/PLAN_EXTRACTION_INTERNAL.md)
 - **Seguridad:** H8 (`/metrics` admin) + H9 (cookie Secure; `access_token` opt-in) cerrados
 - **Knowledge:** `files`, `s3`, `drive`, **`git`**, **`web`**, **`rss`**, **`graph`**, **`microsoft365`**
 - **Agentes:** tipos `leaf` / `chain` / `supervisor` / `external` + `orchestration_config` + `rag_mode` + Eino ADK
