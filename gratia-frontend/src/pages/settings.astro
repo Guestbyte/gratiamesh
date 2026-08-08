@@ -179,6 +179,74 @@ export const prerender = true;
         </div>
       </div>
     </details>
+
+    <details class="card gm-settings-panel" id="settings-extraction-panel">
+      <summary class="card-body cursor-pointer list-none flex items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+        <div>
+          <h2 class="font-semibold m-0">Knowledge · Extraction</h2>
+          <p class="text-sm text-[var(--text-muted)] m-0 mt-1">Default backend that turns uploaded files into text. Per-knowledge overrides live in each collection's edit form.</p>
+        </div>
+        <span class="text-[var(--text-muted)] text-xs select-none gm-settings-chevron" aria-hidden="true">▼</span>
+      </summary>
+      <div class="card-body border-t border-[var(--border)] pt-4 space-y-4">
+        <div id="settings-extraction-tika-warn" class="hidden p-3 rounded-lg text-sm" style="background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger);" role="alert">
+          Tika sidecar is not reachable. New uploads in mode <code>tika</code> will fail until the sidecar is back up. Switch the mode or restart the Tika pod.
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">
+              Default mode
+            </label>
+            <div class="flex items-center gap-4">
+              <label class="flex items-center gap-2 text-sm cursor-pointer">
+                <input type="radio" name="app-extraction-mode" value="tika" class="accent-[var(--accent)]" />
+                Apache Tika (sidecar)
+              </label>
+              <label class="flex items-center gap-2 text-sm cursor-pointer">
+                <input type="radio" name="app-extraction-mode" value="internal" class="accent-[var(--accent)]" />
+                Internal stack (Fase 2+)
+              </label>
+            </div>
+            <p class="text-xs text-[var(--text-muted)] mt-1 m-0">Fase 1 wires the toggle and the per-knowledge override; the internal stack itself ships in Fase 2/3.</p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-extraction-max-bytes">
+              Max upload size (bytes)
+            </label>
+            <input type="number" id="app-extraction-max-bytes" min="1048576" max="524288000" step="1048576" class="input-field w-full max-w-xs" />
+            <p class="text-xs text-[var(--text-muted)] mt-1 m-0">Hard ceiling enforced by http.MaxBytesReader. Default 50 MiB (1–500 MiB).</p>
+          </div>
+        </div>
+
+        <fieldset class="border border-dashed border-[var(--border)] rounded-lg p-4 space-y-3">
+          <legend class="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] px-2">OCR (Fase 3, reserved)</legend>
+          <label class="flex items-center gap-2 text-sm cursor-pointer">
+            <input type="checkbox" id="app-extraction-ocr-enabled" class="accent-[var(--accent)]" />
+            Enable OCR via Bifrost multimodal
+          </label>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-extraction-ocr-llm">
+              Vision LLM (uuid)
+            </label>
+            <input type="text" id="app-extraction-ocr-llm" class="input-field w-full max-w-md font-mono text-xs" placeholder="(OCR LLM selection available in Fase 3)" disabled />
+            <p class="text-xs text-[var(--text-muted)] mt-1 m-0">Reserved column for Fase 3. The UI is read-only until the vision-capable LLM picker ships.</p>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-extraction-ocr-config">
+              OCR config (JSON)
+            </label>
+            <textarea id="app-extraction-ocr-config" class="input-field w-full max-w-2xl font-mono text-xs" rows="4" placeholder='{"prompt":"...", "timeout_seconds": 30, "max_images": 8}'>{}</textarea>
+          </div>
+        </fieldset>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" id="app-settings-extraction-save" class="btn-primary btn-sm">Save extraction</button>
+          <p id="app-settings-extraction-save-status" class="text-xs m-0 text-[var(--success)] hidden" role="status"></p>
+        </div>
+      </div>
+    </details>
   </div>
 
   <style>

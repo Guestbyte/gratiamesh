@@ -3872,6 +3872,12 @@
       const embSel = document.getElementById('edit-embedding-llm');
       if (embSel) embSel.required = st !== 'graph';
       if (st === 'graph') populateGraphForm('edit', k);
+      // extraction_mode (Fase 1): default to 'inherit' if the row predates the column.
+      const extractionModeSel = document.getElementById('edit-extraction-mode');
+      if (extractionModeSel) {
+        const current = k.extractionMode || k.extraction_mode || 'inherit';
+        extractionModeSel.value = current;
+      }
       const currentLlm = k.embeddingLlmId || k.embedding_llm_id || '';
       const llmId =
         currentLlm && typeof currentLlm === 'object'
@@ -3926,6 +3932,16 @@
         if (st !== 'graph') {
           payload.embedding_llm_id = embeddingLlmId;
         }
+        // extraction_mode override (Fase 1). Only send when it actually
+        // changes — omitting it keeps the row untouched on the server.
+        const extractionSel = document.getElementById('edit-extraction-mode');
+        if (extractionSel) {
+          const prevMode = (currentKnowledge?.extractionMode || currentKnowledge?.extraction_mode || 'inherit');
+          const newMode = extractionSel.value || 'inherit';
+          if (newMode !== prevMode) {
+            payload.extraction_mode = newMode;
+          }
+        }
         if (st === 'graph') {
           payload.graph_write_enabled = document.getElementById('edit-graph-write-enabled')?.checked ?? false;
           payload.graph_config = buildGraphConfigFromForm('edit');
@@ -3968,6 +3984,37 @@
           });
         } else if (data.reindexed) {
           window.sofiaToast?.('Updated and reindexed with the new embedding model', 'success');
+        } else if (data.reextract_required) {
+          // Fase 1: extraction_mode changed to tika|internal. Ask the
+          // admin whether existing documents should be re-queued.
+          const ok = await window.sofiaConfirm?.({
+            title: 'Re-extract existing documents?',
+            message:
+              'Extraction mode changed. Existing documents still hold text extracted by the previous backend. Re-queue them now? (background jobs)',
+            confirmText: 'Re-extract',
+            cancelText: 'Later',
+            danger: false,
+          });
+          if (ok) {
+            try {
+              const r = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/re-extract`, {
+                method: 'POST',
+                credentials: 'include',
+              });
+              if (r.ok) {
+                const j = await r.json().catch(() => ({}));
+                const n = Number(j.documents_enqueued || 0);
+                window.sofiaToast?.(
+                  n > 0 ? `Re-extraction enqueued for ${n} document(s).` : 'No documents to re-extract.',
+                  n > 0 ? 'success' : 'info'
+                );
+              } else {
+                window.sofiaToast?.('Re-extract request failed', 'error');
+              }
+            } catch (_) {
+              window.sofiaToast?.('Re-extract request failed', 'error');
+            }
+          }
         } else {
           window.sofiaToast?.('Collection updated', 'success');
         }

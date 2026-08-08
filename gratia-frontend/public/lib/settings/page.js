@@ -103,6 +103,28 @@
             GMTokenQuota.sync('tq-llm');
           }
         }
+
+        // Extraction (Fase 1). The form radio + max-bytes + OCR checkbox
+        // are filled from the row returned by /app-settings; capabilities
+        // (Tika reachability) is fetched separately and updates the banner.
+        const mode = (d.extraction_mode || 'tika').toLowerCase();
+        document.querySelectorAll('input[name="app-extraction-mode"]').forEach((r) => {
+          r.checked = (r.value || '').toLowerCase() === mode;
+        });
+        const mb = document.getElementById('app-extraction-max-bytes');
+        if (mb) mb.value = String(d.extraction_max_bytes != null ? d.extraction_max_bytes : 52428800);
+        const ocr = document.getElementById('app-extraction-ocr-enabled');
+        if (ocr) ocr.checked = !!d.extraction_ocr_enabled;
+        const ocrLlm = document.getElementById('app-extraction-ocr-llm');
+        if (ocrLlm) ocrLlm.value = d.extraction_ocr_llm_id || '';
+        const ocrCfg = document.getElementById('app-extraction-ocr-config');
+        if (ocrCfg) {
+          try {
+            ocrCfg.value = JSON.stringify(d.extraction_ocr_config || {}, null, 2);
+          } catch (_) {
+            ocrCfg.value = '{}';
+          }
+        }
       }
 
       function mountFinopsQuotas() {
@@ -297,6 +319,98 @@
         }
       }
 
+      function setExtractionSaveStatus(msg, isError) {
+        const st = document.getElementById('app-settings-extraction-save-status');
+        if (!st) return;
+        if (!msg) {
+          st.classList.add('hidden');
+          st.textContent = '';
+          st.style.color = '';
+          return;
+        }
+        st.textContent = msg;
+        st.classList.remove('hidden');
+        st.style.color = isError ? 'var(--danger)' : 'var(--success)';
+      }
+
+      async function loadExtractionCapabilities() {
+        const banner = document.getElementById('settings-extraction-tika-warn');
+        if (!banner) return;
+        try {
+          const res = await fetch('/api/v1/app-settings/extraction-capabilities', { credentials: 'include' });
+          if (!res.ok) return;
+          const d = await res.json();
+          const modeRadio = document.querySelector('input[name="app-extraction-mode"]:checked');
+          const activeMode = modeRadio ? modeRadio.value : (d.global_mode || 'tika');
+          banner.classList.toggle('hidden', !(!d.tika_reachable && activeMode === 'tika'));
+        } catch (_) {
+          // Capabilities are advisory; never block settings save.
+        }
+      }
+
+      async function saveExtractionSettings() {
+        showError('');
+        setExtractionSaveStatus('');
+        const btn = document.getElementById('app-settings-extraction-save');
+        const prev = btn ? btn.textContent : '';
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = 'Saving…';
+        }
+        const modeEl = document.querySelector('input[name="app-extraction-mode"]:checked');
+        const mode = modeEl ? modeEl.value : 'tika';
+        const mbEl = document.getElementById('app-extraction-max-bytes');
+        let maxBytes = mbEl ? parseInt(mbEl.value, 10) : 52428800;
+        if (!Number.isFinite(maxBytes)) maxBytes = 52428800;
+        maxBytes = Math.max(1048576, Math.min(maxBytes, 524288000));
+        const ocrEnabled = document.getElementById('app-extraction-ocr-enabled')?.checked === true;
+        const ocrCfgEl = document.getElementById('app-extraction-ocr-config');
+        let ocrCfg = {};
+        if (ocrCfgEl) {
+          const raw = (ocrCfgEl.value || '').trim() || '{}';
+          try {
+            ocrCfg = JSON.parse(raw);
+          } catch (_) {
+            setExtractionSaveStatus('OCR config must be valid JSON.', true);
+            if (btn) {
+              btn.disabled = false;
+              btn.textContent = prev || 'Save extraction';
+            }
+            return;
+          }
+        }
+        const body = {
+          extraction_mode: mode,
+          extraction_max_bytes: maxBytes,
+          extraction_ocr_enabled: ocrEnabled,
+          extraction_ocr_config: ocrCfg,
+        };
+        try {
+          const res = await fetch('/api/v1/app-settings', {
+            method: 'PATCH',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          if (!res.ok) {
+            const j = await res.json().catch(() => ({}));
+            throw new Error(j.error || 'HTTP ' + res.status);
+          }
+          const d = await res.json();
+          fillForm(d);
+          loadExtractionCapabilities();
+          setExtractionSaveStatus('Extraction saved.');
+          setTimeout(() => setExtractionSaveStatus(''), 4000);
+        } catch (e) {
+          showError(e.message || String(e));
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = prev || 'Save extraction';
+          }
+        }
+      }
+
       function setS3SaveStatus(msg, isError) {
         const st = document.getElementById('app-settings-s3-save-status');
         if (!st) return;
@@ -352,10 +466,14 @@
 
       document.getElementById('app-settings-save')?.addEventListener('click', saveSettings);
       document.getElementById('app-settings-s3-save')?.addEventListener('click', saveS3Settings);
+      document.getElementById('app-settings-extraction-save')?.addEventListener('click', saveExtractionSettings);
       document.getElementById('app-settings-finops-save')?.addEventListener('click', saveFinops);
       document.getElementById('app-brand-avatar-upload')?.addEventListener('click', uploadAvatar);
       document.getElementById('app-brand-avatar-remove')?.addEventListener('click', removeAvatar);
+      document.querySelectorAll('input[name="app-extraction-mode"]').forEach((r) => {
+        r.addEventListener('change', loadExtractionCapabilities);
+      });
 
       mountFinopsQuotas();
-      loadSettings();
+      loadSettings().then(loadExtractionCapabilities);
     })();
