@@ -125,6 +125,8 @@ seaweedfs:
     limits:   { cpu: 300m, memory: 384Mi }
 
 tika:
+  # Leave enabled:true unless you completed the internal-extraction checklist
+  # in docs/DEPLOY.md ("Tika opcional"). Do not flip the chart default to false.
   resources:
     requests: { cpu: 50m, memory: 256Mi }
     limits:   { cpu: 500m, memory: 768Mi }

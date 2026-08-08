@@ -295,7 +295,16 @@ minio:
     limits:   { cpu: 500m, memory: 512Mi }
 
 # ----------------------------------------------------------------------------
-# Tika (text extraction)
+# Tika (text extraction sidecar)
+#
+# DEFAULT ON. Keep enabled until Settings → Extraction uses mode "internal"
+# for all collections that matter and ingest success looks healthy
+# (see docs/DEPLOY.md § "Tika opcional" and docs/OPERATIONS.md).
+#
+# To run internal-only (saves ~500m–1Gi RAM):
+#   helm upgrade ... --set tika.enabled=false
+# Then set app_settings.extraction_mode=internal (and per-knowledge overrides)
+# BEFORE disabling the sidecar, or uploads with mode=tika will fail.
 # ----------------------------------------------------------------------------
 
 tika:

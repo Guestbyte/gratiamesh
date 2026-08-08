@@ -232,7 +232,7 @@ deploy/k3s-dev/
 - **El hot-reload de air no detecta cambios**: verifica el bind-mount (`kubectl exec` en el pod api, `ls /app`). `make dev` monta `$(REPO_ROOT)/gratia-backend`.
 - **El pod api se queda en `CrashLoopBackOff`**: probablemente las migraciones no se han ejecutado. `make logs-api` para ver el error.
 - **`make dev-down` deja dangling volumes**: ejecuta `make dev-clean` para limpiar volúmenes huérfanos.
-- **k3s consume demasiada RAM**: puedes desactivar servicios opcionales (bifrost, minio, tika) en `values-dev.yaml`.
+- **k3s consume demasiada RAM**: puedes desactivar servicios opcionales (bifrost, minio, tika) en `values-dev.yaml`. Para Tika en prod/demo internal-only, ver checklist en `docs/DEPLOY.md` (§ Tika opcional) — primero `extraction_mode=internal`, luego `--set tika.enabled=false`.
 
 ## Próximos pasos
 

@@ -36,6 +36,8 @@ curl http://localhost:8080/api/v1/version
 | `gratia_tika_extraction_duration` | histogram | Duración de extracción Tika |
 | `gratia_tika_extraction_errors_total` | counter | Errores de extracción Tika |
 
+> Extracción **internal** (pdfcpu / Office / vision OCR): hoy se observa vía logs del worker (`[IngestKnowledgeDocument]`, `[extraction/ocr]`, `[IndexRun]`) y estado de documentos/jobs. Contadores Prometheus `gratia_extraction_*` están en el plan ([`PLAN_EXTRACTION_INTERNAL.md`](PLAN_EXTRACTION_INTERNAL.md) §10) como backlog de observabilidad.
+
 ### Alertas Recomendadas (Prometheus Rules)
 
 ```yaml
@@ -150,10 +152,29 @@ curl -X POST "http://localhost:8080/api/v1/knowledge/$ID/reindex" \
 ### Tika no responde
 
 ```bash
-# Verificar Tika
-curl http://localhost:9998/version
-# Si falla: docker logs v2-tika-1
+# k3s-dev
+kubectl get pods -n gratiamesh -l app.kubernetes.io/component=tika
+kubectl logs -n gratiamesh -l app.kubernetes.io/component=tika --tail=80
+# Probe HTTP (port-forward si hace falta)
+kubectl -n gratiamesh port-forward svc/gratiamesh-dev-tika 9998:9998
+curl -fsS http://127.0.0.1:9998/version
 ```
+
+Si el chart tiene `tika.enabled=false`, el pod no existe: es **esperado**. Entonces Settings debe usar mode `internal` (ver runbook siguiente).
+
+### Extracción: checklist “Tika opcional” / internal-only
+
+Antes de `helm … --set tika.enabled=false` (detalle en [`DEPLOY.md`](DEPLOY.md) § Tika opcional):
+
+1. **Capabilities (admin):**  
+   `GET /api/v1/app-settings/extraction-capabilities` → anotar `global_mode`, `ocr_ready`, `internal_content_types`.
+2. **Default DB:** `app_settings.extraction_mode = 'internal'` (Settings UI → Save extraction).
+3. **Overrides:** ningún knowledge crítico en `extraction_mode='tika'` (o aceptar que fallarán tras apagar sidecar).
+4. **Smoke ingest (worker):** subir PDF digital + DOCX + (opcional) PNG con OCR; jobs `IngestKnowledgeDocumentJob` → `completed`; docs `ready`.
+5. **DLQ / errores:** sin errores recientes `tika unavailable` / `TIKA_BASE_URL unset` en `background_jobs` / DLQ.
+6. **Agente:** pregunta RAG que use el corpus; badge 📚 si aplica (score vectorial).
+
+Revertir: `--set tika.enabled=true` + esperar `/version` OK.
 
 ## 6. Mantenimiento
 
