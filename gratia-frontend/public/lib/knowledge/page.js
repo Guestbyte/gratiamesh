@@ -752,6 +752,7 @@
       if (res.ok) {
         if (data.requeued) {
           window.sofiaToast?.('RSS sync queued in background', 'success');
+          markKnowledgeProcessingOptimistic('sync');
           const prog = document.getElementById('detail-rss-sync-progress');
           if (prog) prog.textContent = 'Sync in progress…';
         } else {
@@ -2291,7 +2292,13 @@
         credentials: 'include',
       });
       if (res.ok) {
-        window.sofiaToast?.('Document removed', 'success');
+        const data = await res.json().catch(() => ({}));
+        if (data.reindex_queued) {
+          window.sofiaToast?.('Document removed — reindex queued', 'success');
+          markKnowledgeProcessingOptimistic('reindex');
+        } else {
+          window.sofiaToast?.('Document removed', 'success');
+        }
         await loadDocuments(knowledgeId);
         loadKnowledge();
       } else {

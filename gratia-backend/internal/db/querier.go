@@ -210,6 +210,7 @@ type Querier interface {
 	ListKnowledgeDueForDriveSync(ctx context.Context, limit int32) ([]GratiaKnowledge, error)
 	ListKnowledgeDueForGitSync(ctx context.Context, limit int32) ([]GratiaKnowledge, error)
 	ListKnowledgeDueForMicrosoft365Sync(ctx context.Context, limit int32) ([]GratiaKnowledge, error)
+	ListKnowledgeDueForRSSSync(ctx context.Context, limit int32) ([]GratiaKnowledge, error)
 	ListKnowledgeDueForS3Sync(ctx context.Context, limit int32) ([]GratiaKnowledge, error)
 	ListKnowledgeDueForWebSync(ctx context.Context, limit int32) ([]GratiaKnowledge, error)
 	ListKnowledgeEmbeddingStorageStats(ctx context.Context, dollar_1 []uuid.UUID) ([]ListKnowledgeEmbeddingStorageStatsRow, error)

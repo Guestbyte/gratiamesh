@@ -89,6 +89,14 @@ func SyncFromRSS(ctx context.Context, queries *db.Queries, knowledgeID uuid.UUID
 	})
 	_ = queries.ClearKnowledgeLastError(ctx, knowledgeID)
 
+	now := pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true}
+	next := ComputeNextSyncAtAfterIndex(pgText(k.SyncSchedule), k.LastIndexDurationSecs)
+	_ = queries.UpdateKnowledgeSyncState(ctx, db.UpdateKnowledgeSyncStateParams{
+		ID:           knowledgeID,
+		LastSyncedAt: now,
+		NextSyncAt:   next,
+	})
+
 	return res, nil
 }
 

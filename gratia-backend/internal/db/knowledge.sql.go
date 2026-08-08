@@ -691,6 +691,87 @@ func (q *Queries) ListKnowledgeDueForMicrosoft365Sync(ctx context.Context, limit
 	return items, nil
 }
 
+const listKnowledgeDueForRSSSync = `-- name: ListKnowledgeDueForRSSSync :many
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode FROM gratia.knowledge
+WHERE source_type = 'rss'
+  AND sync_schedule IS NOT NULL AND sync_schedule <> ''
+  AND (next_sync_at IS NULL OR next_sync_at <= now())
+ORDER BY next_sync_at NULLS FIRST
+LIMIT $1
+`
+
+func (q *Queries) ListKnowledgeDueForRSSSync(ctx context.Context, limit int32) ([]GratiaKnowledge, error) {
+	rows, err := q.db.Query(ctx, listKnowledgeDueForRSSSync, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaKnowledge{}
+	for rows.Next() {
+		var i GratiaKnowledge
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Description,
+			&i.ContentType,
+			&i.FileName,
+			&i.FileSize,
+			&i.ExtractedText,
+			&i.Status,
+			&i.Metadata,
+			&i.ErrorCount,
+			&i.LastError,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.StorageKey,
+			&i.SourceType,
+			&i.S3Prefix,
+			&i.S3Bucket,
+			&i.EmbeddingLLMID,
+			&i.S3ConnectionMode,
+			&i.DatasourceID,
+			&i.S3InlineConfig,
+			&i.SyncSchedule,
+			&i.LastSyncedAt,
+			&i.NextSyncAt,
+			&i.IndexStartedAt,
+			&i.IndexLockOwner,
+			&i.LastIndexCompletedAt,
+			&i.LastIndexDurationSecs,
+			&i.DriveConnectionMode,
+			&i.DriveInlineConfig,
+			&i.DriveFolderID,
+			&i.GitConnectionMode,
+			&i.GitInlineConfig,
+			&i.GitPathPrefix,
+			&i.GitBranch,
+			&i.GitLastCommitSha,
+			&i.WebInlineConfig,
+			&i.WebLastCrawlAt,
+			&i.WebPageCount,
+			&i.GraphWriteEnabled,
+			&i.GraphConfig,
+			&i.Microsoft365ConnectionMode,
+			&i.Microsoft365InlineConfig,
+			&i.Microsoft365FolderPath,
+			&i.Microsoft365FilePattern,
+			&i.Microsoft365Recursive,
+			&i.Microsoft365LastDeltaToken,
+			&i.Microsoft365SiteID,
+			&i.Microsoft365DriveID,
+			&i.ExtractionMode,
+			&i.ExtractionOcrMode,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listKnowledgeDueForS3Sync = `-- name: ListKnowledgeDueForS3Sync :many
 SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode FROM gratia.knowledge
 WHERE source_type = 's3'

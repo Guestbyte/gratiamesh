@@ -11,7 +11,7 @@
 - **Monolito Go** con UI Astro embebida (`make frontend-embed` tras cambios en `gratia-frontend/src/`)
 - **FinOps / guardrails:** `token_quota` (periodo, user∧agent∧llm) + `agents.run_budget` (spend_cap / max_retries por run) + `require_rag_citation`
 - **Extracción interna (Fase 1–5c + Fase 4 ops):** toggle global `app_settings.extraction_mode` (tika | internal) + override per-knowledge + re-extract + MaxBytesReader. Mode `internal` extrae texto, DOCX/PPTX/XLSX, PDF digital (`pdfcpu`), y **imágenes** (png/jpeg/webp/gif → Markdown vía Bifrost vision cuando OCR está on). OCR también sobre imágenes embebidas en PDF. **Cost caps OCR:** `max_images_per_sync` / `max_images_per_day` / `skip_globs` + override `knowledge.extraction_ocr_mode` + métrica `gratia_extraction_ocr_images_total`. Upload ingest async en worker. **Tika opcional:** documentado en `DEPLOY.md` / `OPERATIONS.md` (`helm --set tika.enabled=false`); default Helm sigue `true`. Plan: [`docs/PLAN_EXTRACTION_INTERNAL.md`](docs/PLAN_EXTRACTION_INTERNAL.md)
-- **Knowledge ingest:** upload y **Reindex all** encolan jobs en el worker (`IngestKnowledgeDocumentJob` / `ReindexKnowledgeJob`). Sync S3/SharePoint/Drive/Git igual. Extracción/OCR/chunk/embed **no** corren en el request path del API (salvo caminos legacy puntuales).
+- **Knowledge ingest:** upload, **Reindex all**, **delete document** (reindex) y sync S3/SharePoint/Drive/Git/Web/**RSS** encolan jobs en el worker. Extracción/OCR/chunk/embed **no** corren en el request path del API. Schedule RSS alineado con el resto de fuentes (tick 60s).
 - **PDF escaneado (internal):** con OCR on y poco texto digital, páginas → PNG vía `pdftoppm` (poppler) → Bifrost vision. Worker image incluye `poppler-utils`.
 - **Seguridad:** H8 (`/metrics` admin) + H9 (cookie Secure; `access_token` opt-in) cerrados
 - **Knowledge:** `files`, `s3`, `drive`, **`git`**, **`web`**, **`rss`**, **`graph`**, **`microsoft365`**
@@ -91,7 +91,7 @@
 |------|-----------|
 | **Microsoft 365 / SharePoint** | Migración 00024, Graph client (app-only), probe + sync worker + schedule, UI wizard en `/knowledge` |
 | **Graph memory (MVP)** | Migración 00023, tools + async mutations, UI Graph |
-| **Fuente RSS** | Migración 00022, probe (`rss-probe`), sync worker (`sync-rss`), handlers, UI selector/campos/sync en `/knowledge` |
+| **Fuente RSS** | Migración 00022 + 00036 (schedule idx), probe, sync worker + schedule 60s, sync manual 202 |
 | **Tokens Bifrost → dashboard** | Parseo de `usage` en respuestas JSON y SSE; KPI `chat_tokens_24h` y Recent Activity con datos reales tras chat |
 | **Fuente Git** | Migración 00018, probe, sync worker, handlers, UI en `/datasources` y `/knowledge` |
 | **Orquestación agentes** | Migración 00017, supervisor/chain/leaf, delegación vía tools, prompts RAG |
@@ -154,7 +154,7 @@
 | `drive` | ✅ schedule | ✅ | ✅ |
 | `git` | ✅ worker | ✅ | ✅ |
 | `web` | ✅ worker | ✅ | ✅ |
-| `rss` | ✅ worker | ✅ | ✅ |
+| `rss` | ✅ worker + schedule | ✅ | ✅ |
 | `graph` | — (CRUD + async mutations) | traverse probe | ✅ |
 | `microsoft365` | ✅ worker + schedule | ✅ | ✅ |
 
@@ -252,7 +252,8 @@ curl -sk https://gratiamesh.local/metrics | grep graph_
 | POST | `/api/v1/knowledge/{id}/sync-drive` | Sync Drive |
 | POST | `/api/v1/knowledge/{id}/sync-git` | Sync Git |
 | POST | `/api/v1/knowledge/{id}/sync-web` | Crawl web |
-| POST | `/api/v1/knowledge/{id}/sync-rss` | Sync RSS feed |
+| POST | `/api/v1/knowledge/{id}/sync-rss` | Sync RSS feed (202, worker) |
+| DELETE | `/api/v1/knowledge/{id}/documents/{docId}` | Borrar documento + encolar reindex (202) |
 | POST | `/api/v1/knowledge/git-probe` | Probe repo Git |
 | POST | `/api/v1/knowledge/web-probe` | Probe seed URL |
 | POST | `/api/v1/knowledge/rss-probe` | Probe RSS feed URL |
