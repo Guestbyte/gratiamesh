@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"gratia/internal/db"
+	"gratia/internal/extraction"
 	"gratia/internal/httpx"
 	"gratia/internal/knowledgesvc"
 	"gratia/internal/storage"
@@ -31,7 +32,22 @@ func UploadKnowledge(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusServiceUnavailable, "object storage not configured")
 		return
 	}
-	if err := r.ParseMultipartForm(50 << 20); err != nil {
+
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+
+	// Resolve the configured ceiling before parsing so MaxBytesReader
+	// enforces it at the HTTP layer (cheaper than reading 500 MiB and
+	// rejecting after the fact).
+	settings, err := queries.GetAppSettings(ctx)
+	if err != nil {
+		httpx.WriteError(w, http.StatusInternalServerError, "settings unavailable")
+		return
+	}
+	maxBytes := extraction.ResolveMaxBytes(settings)
+	// Pad by 1 KiB so multipart overhead and headers don't trip the cap.
+	r.Body = http.MaxBytesReader(w, r.Body, maxBytes+1024)
+	if err := r.ParseMultipartForm(maxBytes + 1024); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "failed to parse form")
 		return
 	}
@@ -69,12 +85,13 @@ func UploadKnowledge(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	ctx := r.Context()
-	queries := db.New(db.Pool)
-
-	raw, err := io.ReadAll(io.LimitReader(file, 50<<20))
+	raw, err := io.ReadAll(io.LimitReader(file, maxBytes+1))
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge_upload:read", err)
+		return
+	}
+	if int64(len(raw)) > maxBytes {
+		httpx.WriteError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("file exceeds %d bytes", maxBytes))
 		return
 	}
 
