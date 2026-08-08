@@ -205,10 +205,15 @@ export const prerender = true;
               </label>
               <label class="flex items-center gap-2 text-sm cursor-pointer">
                 <input type="radio" name="app-extraction-mode" value="internal" class="accent-[var(--accent)]" />
-                Internal stack (Fase 2+)
+                Internal stack (Fase 1: text only)
               </label>
             </div>
-            <p class="text-xs text-[var(--text-muted)] mt-1 m-0">Fase 1 wires the toggle and the per-knowledge override; the internal stack itself ships in Fase 2/3.</p>
+            <p class="text-xs text-[var(--text-muted)] mt-1 m-0">Fase 1: internal accepts text-like files only. PDF/Office/images arrive in Fase 2/3.</p>
+            <div id="settings-extraction-internal-hint" class="hidden mt-2 p-3 rounded-lg text-sm space-y-1" style="background: color-mix(in srgb, var(--gm-core-amber) 14%, transparent); color: var(--badge-warning-fg);" role="status">
+              <div class="font-semibold">Internal default — supported formats (Fase 1)</div>
+              <p class="m-0 font-mono text-xs">.txt · .md · .markdown · .html · .htm · .csv · .xml · .json · .ndjson · .yaml · .yml</p>
+              <p class="m-0 text-xs">Collections that inherit this default will reject PDF/Office/images until Fase 2. Prefer Tika as global default unless you only ingest text.</p>
+            </div>
           </div>
 
           <div>

@@ -86,6 +86,27 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 		return nil, fmt.Errorf("load memory: %w", err)
 	}
 
+	// Observability: playground agent path enriches attachments via
+	// chatmedia.EnrichEinoMessage; if images never reach UserInputMultiContent
+	// the model often replies "I cannot see the image".
+	for i := len(msgs) - 1; i >= 0; i-- {
+		m := msgs[i]
+		if m == nil || m.Role != schema.User {
+			continue
+		}
+		if n := len(m.UserInputMultiContent); n > 0 {
+			images := 0
+			for _, p := range m.UserInputMultiContent {
+				if p.Type == schema.ChatMessagePartTypeImageURL && p.Image != nil {
+					images++
+				}
+			}
+			log.Printf("[agents/supervisor] multimodal agent=%s user_parts=%d image_parts=%d",
+				g.config.AgentID, n, images)
+		}
+		break
+	}
+
 	// User turn is persisted by the handler (with optional vision attachments).
 	if strings.TrimSpace(input.UserQuery) != "" {
 		msgs = append(msgs, &schema.Message{

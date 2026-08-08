@@ -11,9 +11,13 @@ INSERT INTO gratia.knowledge (
     git_connection_mode, git_inline_config, git_path_prefix, git_branch,
     web_inline_config,
     microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path,
-    microsoft365_file_pattern, microsoft365_recursive
+    microsoft365_file_pattern, microsoft365_recursive,
+    extraction_mode
 )
-VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
+VALUES (
+    $1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24,
+    COALESCE(NULLIF(sqlc.arg('extraction_mode')::text, ''), 'inherit')
+)
 RETURNING *;
 
 -- name: GetKnowledgeByID :one

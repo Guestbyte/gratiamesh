@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"log"
 	"strings"
 
 	"gratia/internal/db"
@@ -52,7 +53,13 @@ func EnrichEinoMessage(ctx context.Context, lister AttachmentLister, msg db.Grat
 		return out
 	}
 	parts, err := buildEinoParts(ctx, lister, msg.ID, msg.Content)
-	if err != nil || len(parts) == 0 {
+	if err != nil {
+		// Silent drop would make vision-capable models claim they "cannot see"
+		// the image while the UI still shows the attachment thumbnail.
+		log.Printf("[chatmedia] enrich vision failed message_id=%s: %v", msg.ID, err)
+		return out
+	}
+	if len(parts) == 0 {
 		return out
 	}
 	out.UserInputMultiContent = parts
@@ -135,18 +142,13 @@ func buildEinoParts(ctx context.Context, lister AttachmentLister, messageID uuid
 
 	for _, att := range atts {
 		if IsImageContentType(att.ContentType) {
-			dataURL, err := attachmentDataURL(ctx, att)
+			img, err := attachmentInputImage(ctx, att)
 			if err != nil {
 				return nil, fmt.Errorf("attachment %s: %w", att.FileName, err)
 			}
-			url := dataURL
 			parts = append(parts, schema.MessageInputPart{
-				Type: schema.ChatMessagePartTypeImageURL,
-				Image: &schema.MessageInputImage{
-					MessagePartCommon: schema.MessagePartCommon{
-						URL: &url,
-					},
-				},
+				Type:  schema.ChatMessagePartTypeImageURL,
+				Image: img,
 			})
 			continue
 		}
@@ -164,15 +166,26 @@ func buildEinoParts(ctx context.Context, lister AttachmentLister, messageID uuid
 }
 
 func attachmentDataURL(ctx context.Context, att db.GratiaChatAttachment) (string, error) {
-	if att.StorageKey == "" || !storage.Default().Enabled() {
-		return "", fmt.Errorf("object storage unavailable")
-	}
-	data, ct, err := storage.Default().Get(ctx, att.StorageKey)
+	img, err := attachmentInputImage(ctx, att)
 	if err != nil {
 		return "", err
 	}
+	return imagePartURL(img), nil
+}
+
+// attachmentInputImage loads attachment bytes and builds an eino image part.
+// Prefer Base64Data+MIMEType over a data: URL in the URL field (eino schema
+// guidance); Bifrost/OpenRouter vision is more reliable that way.
+func attachmentInputImage(ctx context.Context, att db.GratiaChatAttachment) (*schema.MessageInputImage, error) {
+	if att.StorageKey == "" || !storage.Default().Enabled() {
+		return nil, fmt.Errorf("object storage unavailable")
+	}
+	data, ct, err := storage.Default().Get(ctx, att.StorageKey)
+	if err != nil {
+		return nil, err
+	}
 	if len(data) > MaxInlineImageBytes {
-		return "", fmt.Errorf("image too large for vision (max %d bytes)", MaxInlineImageBytes)
+		return nil, fmt.Errorf("image too large for vision (max %d bytes)", MaxInlineImageBytes)
 	}
 	if ct == "" {
 		ct = att.ContentType
@@ -181,5 +194,10 @@ func attachmentDataURL(ctx context.Context, att db.GratiaChatAttachment) (string
 		ct = "application/octet-stream"
 	}
 	encoded := base64.StdEncoding.EncodeToString(data)
-	return "data:" + ct + ";base64," + encoded, nil
+	return &schema.MessageInputImage{
+		MessagePartCommon: schema.MessagePartCommon{
+			Base64Data: &encoded,
+			MIMEType:   ct,
+		},
+	}, nil
 }

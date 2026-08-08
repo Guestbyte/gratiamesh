@@ -385,6 +385,22 @@ export const prerender = true;
           </select>
           <p class="text-xs text-[var(--text-muted)] mt-1">Configure an LLM with type <code>embeddings</code> under LLMs first.</p>
         </div>
+        <div id="create-extraction-wrap">
+          <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1" for="create-extraction-mode">Extraction mode</label>
+          <select id="create-extraction-mode" class="input-field w-full" onchange="updateExtractionModeHint('create')">
+            <option value="inherit" selected>Inherit from global settings</option>
+            <option value="tika">Apache Tika (sidecar)</option>
+            <option value="internal">Internal stack (Fase 1: text only)</option>
+          </select>
+          <p class="text-xs text-[var(--text-muted)] mt-1">
+            Inherit uses Settings → Knowledge · Extraction. Changing mode later can require re-extract.
+          </p>
+          <div id="create-extraction-internal-hint" class="hidden mt-2 p-3 rounded-lg text-sm space-y-1" style="background: color-mix(in srgb, var(--gm-core-amber) 14%, transparent); color: var(--badge-warning-fg);" role="status">
+            <div class="font-semibold">Internal stack (Fase 1) — supported formats only</div>
+            <p class="m-0 font-mono text-xs">.txt · .md · .markdown · .html · .htm · .csv · .xml · .json · .ndjson · .yaml · .yml</p>
+            <p class="m-0 text-xs">PDF, Office (DOCX/PPTX/XLSX), images and other binaries are <strong>not</strong> supported yet — upload will fail. Use Tika (or Inherit → Tika) for those.</p>
+          </div>
+        </div>
         <div class="flex gap-2 justify-end">
           <button type="button" class="btn-ghost" onclick="closeOverlayModal('createModal')">Cancel</button>
           <button type="button" id="create-submit-btn" class="btn-primary" onclick="createCollection()" disabled>Create</button>
@@ -844,14 +860,19 @@ export const prerender = true;
         </div>
         <div id="edit-extraction-wrap">
           <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1" for="edit-extraction-mode">Extraction mode</label>
-          <select id="edit-extraction-mode" class="input-field w-full">
+          <select id="edit-extraction-mode" class="input-field w-full" onchange="updateExtractionModeHint('edit')">
             <option value="inherit">Inherit from global settings</option>
             <option value="tika">Apache Tika (sidecar)</option>
-            <option value="internal">Internal stack (Fase 2+)</option>
+            <option value="internal">Internal stack (Fase 1: text only)</option>
           </select>
           <p class="text-xs text-[var(--text-muted)] mt-1">
             Inherit uses the global default. Changing the mode does not re-extract existing documents until you confirm in the dialog.
           </p>
+          <div id="edit-extraction-internal-hint" class="hidden mt-2 p-3 rounded-lg text-sm space-y-1" style="background: color-mix(in srgb, var(--gm-core-amber) 14%, transparent); color: var(--badge-warning-fg);" role="status">
+            <div class="font-semibold">Internal stack (Fase 1) — supported formats only</div>
+            <p class="m-0 font-mono text-xs">.txt · .md · .markdown · .html · .htm · .csv · .xml · .json · .ndjson · .yaml · .yml</p>
+            <p class="m-0 text-xs">PDF, Office (DOCX/PPTX/XLSX), images and other binaries are <strong>not</strong> supported yet — re-extract/upload will fail for those. Use Tika for binary documents.</p>
+          </div>
         </div>
         <p id="edit-save-error" class="hidden text-sm text-[var(--danger)] m-0" role="alert"></p>
         <div class="flex gap-2 justify-end flex-wrap">
