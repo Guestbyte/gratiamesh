@@ -1,6 +1,6 @@
 # PLAN_EXTRACTION_INTERNAL.md — Evolutivo: stack interna de extracción de documentos
 
-> **Estado:** Plan revisado + **Fase 1–5b + Fase 4 (ops) implementadas** (2026-08-08). **Pendiente:** Fase 5c (cost caps OCR) + métricas Prometheus `gratia_extraction_*`.
+> **Estado:** Plan revisado + **Fase 1–5c + Fase 4 (ops) implementadas** (2026-08-08). Pendiente: rasterizar PDF escaneado / retrieval multimodal (fuera de plan).
 > **Naturaleza:** proyecto **evolutivo / refactor** del flujo de extracción — se implementa **fase a fase**, no un spike de un PR.
 > **Fecha:** 2026-08-07 · revisión 2026-08-08 · Fase 4 ops 2026-08-08.
 >
@@ -545,9 +545,12 @@ imagen (png/jpeg/webp/gif)
 
 Upload HTTP (`UploadKnowledge` / `UploadKnowledgeDocument`) **solo** persiste objeto + fila `pending` y encola `IngestKnowledgeDocumentJob`. Extracción/OCR/`IndexRun` viven en el **worker** (mismo camino que sync S3/SharePoint). API responde `202` + `{queued:true}`. Logs de ejecución: pod worker (`[IngestKnowledgeDocument] START/END`).
 
-#### Fase 5c — Coste (diferido)
+#### Fase 5c — Coste (**hecho** 2026-08-08)
 
-Topes por sync / override OCR por knowledge / filtros de path / métricas `gratia_extraction_ocr_images_total`. No bloquea 5a/5b.
+- `extraction_ocr_config`: `max_images_per_sync` (default 50), `max_images_per_day` (default 500, per-process UTC), `skip_globs`.
+- Per-knowledge `extraction_ocr_mode`: `inherit|on|off` (migración 00035).
+- Sync S3/Drive/Git/M365: contador `ocr_images_enqueued` + `skip_ocr` en `IngestKnowledgeDocumentJob`.
+- Métrica Prometheus `gratia_extraction_ocr_images_total{status=ok|error|skipped}`.
 
 **Fuera de Fase 5:** rasterizar páginas PDF escaneadas; ACL SharePoint por imagen; retrieval multimodal (query con imagen).
 

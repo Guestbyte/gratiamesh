@@ -20,9 +20,7 @@ type IngestKnowledgeDocumentWorker struct {
 }
 
 func (w *IngestKnowledgeDocumentWorker) Work(ctx context.Context, job *Job) error {
-	var args struct {
-		DocumentID uuid.UUID `json:"document_id"`
-	}
+	var args knowledgesvc.IngestDocumentJobArgs
 	if err := json.Unmarshal(job.Args, &args); err != nil {
 		return fmt.Errorf("%w: unmarshal args: %w", ErrPermanent, err)
 	}
@@ -30,9 +28,11 @@ func (w *IngestKnowledgeDocumentWorker) Work(ctx context.Context, job *Job) erro
 		return fmt.Errorf("%w: document_id required", ErrPermanent)
 	}
 	start := time.Now()
-	log.Printf("[IngestKnowledgeDocument] START job_id=%d document_id=%s attempt=%d/%d",
-		job.ID, args.DocumentID, job.Attempts, job.MaxAttempts)
-	if err := knowledgesvc.IngestDocument(ctx, w.Queries, args.DocumentID); err != nil {
+	log.Printf("[IngestKnowledgeDocument] START job_id=%d document_id=%s skip_ocr=%v attempt=%d/%d",
+		job.ID, args.DocumentID, args.SkipOCR, job.Attempts, job.MaxAttempts)
+	if err := knowledgesvc.IngestDocumentWithOpts(ctx, w.Queries, args.DocumentID, knowledgesvc.IngestOptions{
+		SkipOCR: args.SkipOCR,
+	}); err != nil {
 		log.Printf("[IngestKnowledgeDocument] END job_id=%d document_id=%s err=%v elapsed=%s",
 			job.ID, args.DocumentID, err, time.Since(start).Round(time.Millisecond))
 		return err

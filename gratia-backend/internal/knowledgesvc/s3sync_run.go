@@ -10,6 +10,7 @@ import (
 
 	"gratia/internal/appsettings"
 	"gratia/internal/db"
+	"gratia/internal/extraction"
 	"gratia/internal/jobqueue"
 	"gratia/internal/storage"
 
@@ -27,6 +28,7 @@ type SyncS3JobArgs struct {
 	KnowledgeID       uuid.UUID `json:"knowledge_id"`
 	ContinuationToken string    `json:"continuation_token,omitempty"`
 	EnqueuedTotal     int       `json:"enqueued_total"`
+	OCRImagesEnqueued int       `json:"ocr_images_enqueued,omitempty"`
 	Phase             string    `json:"phase,omitempty"` // list | tombstone | finalize
 	Trigger           string    `json:"trigger,omitempty"`
 }
@@ -132,6 +134,8 @@ func RunKnowledgeS3Sync(ctx context.Context, q *db.Queries, args SyncS3JobArgs) 
 
 	res := &SyncS3Result{}
 	enqueued := 0
+	ocrCfg := loadOCRConfigForSync(ctx, q)
+	ocrCounter := &extraction.SyncOCRCounter{Enqueued: args.OCRImagesEnqueued}
 
 	for _, obj := range objs {
 		if limits.MaxEnqueue > 0 && args.EnqueuedTotal+enqueued >= limits.MaxEnqueue {
@@ -167,9 +171,11 @@ func RunKnowledgeS3Sync(ctx context.Context, q *db.Queries, args SyncS3JobArgs) 
 			}
 		}
 
-		if err := enqueueBackgroundJob(ctx, q, jobKindIngestKnowledgeDocument, map[string]uuid.UUID{
-			"document_id": doc.ID,
-		}, ingestJobMaxAttempts, time.Time{}); err != nil {
+		skipOCR := decideSyncSkipOCR(fileName, ocrCounter, ocrCfg)
+		if err := EnqueueDocumentIngestOpts(ctx, q, IngestDocumentJobArgs{
+			DocumentID: doc.ID,
+			SkipOCR:    skipOCR,
+		}); err != nil {
 			res.Errors++
 			continue
 		}
@@ -179,12 +185,14 @@ func RunKnowledgeS3Sync(ctx context.Context, q *db.Queries, args SyncS3JobArgs) 
 	}
 
 	args.EnqueuedTotal += enqueued
+	args.OCRImagesEnqueued = ocrCounter.Enqueued
 	args.ContinuationToken = nextToken
 	UpdateIndexRunProgress(ctx, q, k.ID, map[string]any{
-		"phase":          "list",
-		"enqueued":       enqueued,
-		"enqueued_total": args.EnqueuedTotal,
-		"has_more":       nextToken != "",
+		"phase":               "list",
+		"enqueued":            enqueued,
+		"enqueued_total":      args.EnqueuedTotal,
+		"ocr_images_enqueued": args.OCRImagesEnqueued,
+		"has_more":            nextToken != "",
 	})
 
 	if nextToken != "" {

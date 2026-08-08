@@ -9,6 +9,7 @@ import (
 
 	"gratia/internal/appsettings"
 	"gratia/internal/db"
+	"gratia/internal/extraction"
 	"gratia/internal/storage"
 
 	"github.com/google/uuid"
@@ -22,6 +23,7 @@ type SyncDriveJobArgs struct {
 	KnowledgeID       uuid.UUID `json:"knowledge_id"`
 	PageToken         string    `json:"page_token,omitempty"`
 	EnqueuedTotal     int       `json:"enqueued_total"`
+	OCRImagesEnqueued int       `json:"ocr_images_enqueued,omitempty"`
 	Phase             string    `json:"phase,omitempty"`
 	Trigger           string    `json:"trigger,omitempty"`
 	SeenFileIDs       []string  `json:"seen_file_ids,omitempty"`
@@ -146,6 +148,8 @@ func RunKnowledgeDriveSync(ctx context.Context, q *db.Queries, args SyncDriveJob
 	res := &SyncDriveResult{}
 	enqueued := 0
 	seen := append([]string(nil), args.SeenFileIDs...)
+	ocrCfg := loadOCRConfigForSync(ctx, q)
+	ocrCounter := &extraction.SyncOCRCounter{Enqueued: args.OCRImagesEnqueued}
 
 	for _, meta := range page.Files {
 		if limits.MaxEnqueue > 0 && args.EnqueuedTotal+enqueued >= limits.MaxEnqueue {
@@ -182,9 +186,11 @@ func RunKnowledgeDriveSync(ctx context.Context, q *db.Queries, args SyncDriveJob
 			}
 		}
 
-		if err := enqueueBackgroundJob(ctx, q, jobKindIngestKnowledgeDocument, map[string]uuid.UUID{
-			"document_id": doc.ID,
-		}, ingestJobMaxAttempts, time.Time{}); err != nil {
+		skipOCR := decideSyncSkipOCR(fileName, ocrCounter, ocrCfg)
+		if err := EnqueueDocumentIngestOpts(ctx, q, IngestDocumentJobArgs{
+			DocumentID: doc.ID,
+			SkipOCR:    skipOCR,
+		}); err != nil {
 			res.Errors++
 			continue
 		}
@@ -194,13 +200,15 @@ func RunKnowledgeDriveSync(ctx context.Context, q *db.Queries, args SyncDriveJob
 	}
 
 	args.EnqueuedTotal += enqueued
+	args.OCRImagesEnqueued = ocrCounter.Enqueued
 	args.PageToken = page.NextPageToken
 	args.SeenFileIDs = seen
 	UpdateIndexRunProgress(ctx, q, k.ID, map[string]any{
-		"phase":          "list",
-		"enqueued":       enqueued,
-		"enqueued_total": args.EnqueuedTotal,
-		"has_more":       page.NextPageToken != "",
+		"phase":               "list",
+		"enqueued":            enqueued,
+		"enqueued_total":      args.EnqueuedTotal,
+		"ocr_images_enqueued": args.OCRImagesEnqueued,
+		"has_more":            page.NextPageToken != "",
 	})
 
 	if page.NextPageToken != "" {

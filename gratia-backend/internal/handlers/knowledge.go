@@ -69,6 +69,7 @@ type UpdateKnowledgeRequest struct {
 	GraphWriteEnabled *bool           `json:"graph_write_enabled,omitempty"`
 	GraphConfig       json.RawMessage `json:"graph_config,omitempty"`
 	ExtractionMode    *string         `json:"extraction_mode,omitempty"`
+	ExtractionOCRMode *string         `json:"extraction_ocr_mode,omitempty"`
 }
 
 // UpdateKnowledgeResponse extends the knowledge row with reindex feedback.
@@ -366,6 +367,21 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	extractionOCRModeArg := pgtype.Text{Valid: false}
+	if req.ExtractionOCRMode != nil {
+		trimmed := strings.TrimSpace(*req.ExtractionOCRMode)
+		switch trimmed {
+		case "inherit", "on", "off":
+			if trimmed != current.ExtractionOcrMode {
+				extractionOCRModeArg = pgtype.Text{String: trimmed, Valid: true}
+				reextractRequired = true
+			}
+		default:
+			httpx.WriteError(w, http.StatusBadRequest, "extraction_ocr_mode must be one of inherit|on|off")
+			return
+		}
+	}
+
 	scheduleChanged := false
 	syncSchedule := current.SyncSchedule
 	if req.SyncSchedule != nil &&
@@ -505,6 +521,7 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 		GitBranch:         gitBranch,
 		WebInlineConfig:   webInlineUpdate,
 		ExtractionMode:    extractionModeArg,
+		ExtractionOcrMode: extractionOCRModeArg,
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge", err)

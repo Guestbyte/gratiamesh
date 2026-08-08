@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"gratia/internal/llmgateway"
+	"gratia/internal/metrics"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
@@ -55,18 +56,28 @@ func DefaultOCRConfig(cfg OCRConfig) OCRConfig {
 	if cfg.Concurrency > 8 {
 		cfg.Concurrency = 8
 	}
+	// Negative → defaults. Explicit 0 remains unlimited for day/sync.
+	if cfg.MaxImagesPerSync < 0 {
+		cfg.MaxImagesPerSync = defaultOCRMaxImagesPerSync
+	}
+	if cfg.MaxImagesPerDay < 0 {
+		cfg.MaxImagesPerDay = defaultOCRMaxImagesPerDay
+	}
 	return cfg
 }
 
 // ParseOCRConfigJSON decodes app_settings.extraction_ocr_config.
 func ParseOCRConfigJSON(raw []byte) OCRConfig {
 	var cfg struct {
-		Prompt         string `json:"prompt"`
-		PromptImage    string `json:"prompt_image"`
-		TimeoutSeconds int    `json:"timeout_seconds"`
-		MaxImages      int    `json:"max_images"`
-		MaxImagesAlt   int    `json:"max_images_per_doc"`
-		Concurrency    int    `json:"concurrency"`
+		Prompt           string   `json:"prompt"`
+		PromptImage      string   `json:"prompt_image"`
+		TimeoutSeconds   int      `json:"timeout_seconds"`
+		MaxImages        int      `json:"max_images"`
+		MaxImagesAlt     int      `json:"max_images_per_doc"`
+		Concurrency      int      `json:"concurrency"`
+		MaxImagesPerSync *int     `json:"max_images_per_sync"`
+		MaxImagesPerDay  *int     `json:"max_images_per_day"`
+		SkipGlobs        []string `json:"skip_globs"`
 	}
 	_ = json.Unmarshal(raw, &cfg)
 	out := OCRConfig{
@@ -75,9 +86,21 @@ func ParseOCRConfigJSON(raw []byte) OCRConfig {
 		TimeoutSeconds: cfg.TimeoutSeconds,
 		MaxImages:      cfg.MaxImages,
 		Concurrency:    cfg.Concurrency,
+		SkipGlobs:      append([]string(nil), cfg.SkipGlobs...),
 	}
 	if out.MaxImages <= 0 && cfg.MaxImagesAlt > 0 {
 		out.MaxImages = cfg.MaxImagesAlt
+	}
+	// Distinguish missing vs explicit 0: missing → defaults via negative sentinel.
+	if cfg.MaxImagesPerSync == nil {
+		out.MaxImagesPerSync = -1
+	} else {
+		out.MaxImagesPerSync = *cfg.MaxImagesPerSync
+	}
+	if cfg.MaxImagesPerDay == nil {
+		out.MaxImagesPerDay = -1
+	} else {
+		out.MaxImagesPerDay = *cfg.MaxImagesPerDay
 	}
 	return DefaultOCRConfig(out)
 }
@@ -111,13 +134,19 @@ func describePDFImages(ctx context.Context, pdf []byte, cfg OCRConfig) (string, 
 		g.Go(func() error {
 			callCtx, cancel := context.WithTimeout(gctx, time.Duration(cfg.TimeoutSeconds)*time.Second)
 			defer cancel()
-			text, err := describeImageBifrost(callCtx, gw, cfg, img)
 			r := result{idx: i}
-			if err != nil {
-				r.warn = fmt.Sprintf("ocr page %d (%s): %v", img.Page, img.Name, err)
+			if !TryConsumeOCRDayBudget(1, cfg.MaxImagesPerDay) {
+				r.warn = fmt.Sprintf("ocr page %d (%s): skipped (%s)", img.Page, img.Name, OCRSkipDayBudget)
+				metrics.AddOCRImage("skipped")
 				log.Printf("[extraction/ocr] %s", r.warn)
 			} else {
-				r.text = text
+				text, err := describeImageBifrost(callCtx, gw, cfg, img)
+				if err != nil {
+					r.warn = fmt.Sprintf("ocr page %d (%s): %v", img.Page, img.Name, err)
+					log.Printf("[extraction/ocr] %s", r.warn)
+				} else {
+					r.text = text
+				}
 			}
 			mu.Lock()
 			results[i] = r
@@ -217,11 +246,13 @@ func describeImageBifrost(ctx context.Context, gw llmgateway.Gateway, cfg OCRCon
 	}
 	body, err := gw.ChatCompletions(ctx, req)
 	if err != nil {
+		metrics.AddOCRImage("error")
 		return "", err
 	}
 	defer body.Close()
 	raw, err := io.ReadAll(io.LimitReader(body, 4<<20))
 	if err != nil {
+		metrics.AddOCRImage("error")
 		return "", err
 	}
 	text, promptTok, completionTok := parseChatCompletionText(raw)
@@ -231,8 +262,10 @@ func describeImageBifrost(ctx context.Context, gw llmgateway.Gateway, cfg OCRCon
 	_ = promptTok
 	_ = completionTok
 	if strings.TrimSpace(text) == "" {
+		metrics.AddOCRImage("error")
 		return "", fmt.Errorf("empty OCR completion")
 	}
+	metrics.AddOCRImage("ok")
 	return text, nil
 }
 

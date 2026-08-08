@@ -44,6 +44,10 @@ type OCRConfig struct {
 	TimeoutSeconds int
 	MaxImages      int
 	Concurrency    int
+	// Fase 5c cost caps (0 = unlimited for day/sync).
+	MaxImagesPerSync int
+	MaxImagesPerDay  int
+	SkipGlobs        []string
 }
 
 // ExtractionResult is the outcome of a single extract call. Warnings are

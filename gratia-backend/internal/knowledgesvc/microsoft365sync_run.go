@@ -9,6 +9,7 @@ import (
 
 	"gratia/internal/appsettings"
 	"gratia/internal/db"
+	"gratia/internal/extraction"
 	"gratia/internal/storage"
 
 	"github.com/google/uuid"
@@ -19,16 +20,17 @@ const jobKindSyncKnowledgeMicrosoft365 = "SyncKnowledgeMicrosoft365Job"
 
 // SyncMicrosoft365JobArgs is stored on background_jobs for SharePoint sync.
 type SyncMicrosoft365JobArgs struct {
-	KnowledgeID   uuid.UUID `json:"knowledge_id"`
-	Phase         string    `json:"phase,omitempty"`
-	NextLink      string    `json:"next_link,omitempty"`
-	FolderQueue   []string  `json:"folder_queue,omitempty"`
-	CurrentFolder string    `json:"current_folder,omitempty"`
-	SiteID        string    `json:"site_id,omitempty"`
-	DriveID       string    `json:"drive_id,omitempty"`
-	EnqueuedTotal int       `json:"enqueued_total"`
-	Trigger       string    `json:"trigger,omitempty"`
-	SeenItemIDs   []string  `json:"seen_item_ids,omitempty"`
+	KnowledgeID       uuid.UUID `json:"knowledge_id"`
+	Phase             string    `json:"phase,omitempty"`
+	NextLink          string    `json:"next_link,omitempty"`
+	FolderQueue       []string  `json:"folder_queue,omitempty"`
+	CurrentFolder     string    `json:"current_folder,omitempty"`
+	SiteID            string    `json:"site_id,omitempty"`
+	DriveID           string    `json:"drive_id,omitempty"`
+	EnqueuedTotal     int       `json:"enqueued_total"`
+	OCRImagesEnqueued int       `json:"ocr_images_enqueued,omitempty"`
+	Trigger           string    `json:"trigger,omitempty"`
+	SeenItemIDs       []string  `json:"seen_item_ids,omitempty"`
 }
 
 // SyncMicrosoft365Result summarizes a sync run.
@@ -204,6 +206,8 @@ func RunKnowledgeMicrosoft365Sync(ctx context.Context, q *db.Queries, args SyncM
 	res := &SyncMicrosoft365Result{}
 	enqueued := 0
 	seen := append([]string(nil), args.SeenItemIDs...)
+	ocrCfg := loadOCRConfigForSync(ctx, q)
+	ocrCounter := &extraction.SyncOCRCounter{Enqueued: args.OCRImagesEnqueued}
 
 	for _, meta := range page.Items {
 		if meta.IsFolder {
@@ -250,9 +254,11 @@ func RunKnowledgeMicrosoft365Sync(ctx context.Context, q *db.Queries, args SyncM
 			}
 		}
 
-		if err := enqueueBackgroundJob(ctx, q, jobKindIngestKnowledgeDocument, map[string]uuid.UUID{
-			"document_id": doc.ID,
-		}, ingestJobMaxAttempts, time.Time{}); err != nil {
+		skipOCR := decideSyncSkipOCR(meta.Name, ocrCounter, ocrCfg)
+		if err := EnqueueDocumentIngestOpts(ctx, q, IngestDocumentJobArgs{
+			DocumentID: doc.ID,
+			SkipOCR:    skipOCR,
+		}); err != nil {
 			res.Errors++
 			continue
 		}
@@ -262,16 +268,18 @@ func RunKnowledgeMicrosoft365Sync(ctx context.Context, q *db.Queries, args SyncM
 	}
 
 	args.EnqueuedTotal += enqueued
+	args.OCRImagesEnqueued = ocrCounter.Enqueued
 	args.SeenItemIDs = seen
 	args.FolderQueue = queue
 	args.CurrentFolder = currentFolder
 	args.NextLink = page.NextLink
 
 	UpdateIndexRunProgress(ctx, q, k.ID, map[string]any{
-		"phase":          "list",
-		"enqueued":       enqueued,
-		"enqueued_total": args.EnqueuedTotal,
-		"has_more":       page.NextLink != "" || len(queue) > 0,
+		"phase":               "list",
+		"enqueued":            enqueued,
+		"enqueued_total":      args.EnqueuedTotal,
+		"ocr_images_enqueued": args.OCRImagesEnqueued,
+		"has_more":            page.NextLink != "" || len(queue) > 0,
 	})
 
 	if page.NextLink != "" {

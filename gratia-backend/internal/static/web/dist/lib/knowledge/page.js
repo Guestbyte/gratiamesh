@@ -1107,6 +1107,10 @@
         createExtraction.value = k.extractionMode || k.extraction_mode || 'inherit';
         updateExtractionModeHint('create');
       }
+      const createOCR = document.getElementById('create-extraction-ocr-mode');
+      if (createOCR) {
+        createOCR.value = k.extractionOcrMode || k.extraction_ocr_mode || 'inherit';
+      }
 
       invalidateS3Probe();
       invalidateDriveProbe();
@@ -1340,6 +1344,10 @@
       const extractionMode = document.getElementById('create-extraction-mode')?.value || 'inherit';
       if (extractionMode) {
         body.extraction_mode = extractionMode;
+      }
+      const extractionOCRMode = document.getElementById('create-extraction-ocr-mode')?.value || 'inherit';
+      if (extractionOCRMode) {
+        body.extraction_ocr_mode = extractionOCRMode;
       }
       if (body.source_type === 's3') {
         const probe = buildS3ProbePayload();
@@ -3892,6 +3900,10 @@
         extractionModeSel.value = current;
         updateExtractionModeHint('edit');
       }
+      const extractionOCRSel = document.getElementById('edit-extraction-ocr-mode');
+      if (extractionOCRSel) {
+        extractionOCRSel.value = k.extractionOcrMode || k.extraction_ocr_mode || 'inherit';
+      }
       const currentLlm = k.embeddingLlmId || k.embedding_llm_id || '';
       const llmId =
         currentLlm && typeof currentLlm === 'object'
@@ -3954,6 +3966,14 @@
           const newMode = extractionSel.value || 'inherit';
           if (newMode !== prevMode) {
             payload.extraction_mode = newMode;
+          }
+        }
+        const extractionOCRSel = document.getElementById('edit-extraction-ocr-mode');
+        if (extractionOCRSel) {
+          const prevOCR = (currentKnowledge?.extractionOcrMode || currentKnowledge?.extraction_ocr_mode || 'inherit');
+          const newOCR = extractionOCRSel.value || 'inherit';
+          if (newOCR !== prevOCR) {
+            payload.extraction_ocr_mode = newOCR;
           }
         }
         if (st === 'graph') {

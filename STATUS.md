@@ -2,7 +2,7 @@
 
 > Última actualización: **2026-08-08**
 > Migraciones Goose: **00034** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
-> Rama activa: **`feature/extraction-fase2-3`** (Office/PDF/OCR + imagen suelta Fase 5a/5b)
+> Rama activa: **`feature/extraction-fase2-3`** (Office/PDF/OCR + imagen + cost caps Fase 5c)
 
 ## TL;DR
 
@@ -10,7 +10,7 @@
 - **Seed demo:** `make seed` (en `deploy/k3s-dev/`; requiere `OPENROUTER_API_KEY` en `.env`)
 - **Monolito Go** con UI Astro embebida (`make frontend-embed` tras cambios en `gratia-frontend/src/`)
 - **FinOps / guardrails:** `token_quota` (periodo, user∧agent∧llm) + `agents.run_budget` (spend_cap / max_retries por run) + `require_rag_citation`
-- **Extracción interna (Fase 1–5b + Fase 4 ops):** toggle global `app_settings.extraction_mode` (tika | internal) + override per-knowledge + re-extract + MaxBytesReader. Mode `internal` extrae texto, DOCX/PPTX/XLSX, PDF digital (`pdfcpu`), y **imágenes** (png/jpeg/webp/gif → Markdown vía Bifrost vision cuando OCR está on). OCR también sobre imágenes embebidas en PDF. Upload ingest async en worker. **Tika opcional:** documentado en `DEPLOY.md` / `OPERATIONS.md` (`helm --set tika.enabled=false`); default Helm sigue `true`. Plan: [`docs/PLAN_EXTRACTION_INTERNAL.md`](docs/PLAN_EXTRACTION_INTERNAL.md)
+- **Extracción interna (Fase 1–5c + Fase 4 ops):** toggle global `app_settings.extraction_mode` (tika | internal) + override per-knowledge + re-extract + MaxBytesReader. Mode `internal` extrae texto, DOCX/PPTX/XLSX, PDF digital (`pdfcpu`), y **imágenes** (png/jpeg/webp/gif → Markdown vía Bifrost vision cuando OCR está on). OCR también sobre imágenes embebidas en PDF. **Cost caps OCR:** `max_images_per_sync` / `max_images_per_day` / `skip_globs` + override `knowledge.extraction_ocr_mode` + métrica `gratia_extraction_ocr_images_total`. Upload ingest async en worker. **Tika opcional:** documentado en `DEPLOY.md` / `OPERATIONS.md` (`helm --set tika.enabled=false`); default Helm sigue `true`. Plan: [`docs/PLAN_EXTRACTION_INTERNAL.md`](docs/PLAN_EXTRACTION_INTERNAL.md)
 - **Knowledge ingest:** upload de ficheros encola `IngestKnowledgeDocumentJob` (worker); sync S3/SharePoint/Drive/Git ya usaban la misma cola. Extracción/OCR/chunk/embed **no** corren en el request path del API.
 - **Seguridad:** H8 (`/metrics` admin) + H9 (cookie Secure; `access_token` opt-in) cerrados
 - **Knowledge:** `files`, `s3`, `drive`, **`git`**, **`web`**, **`rss`**, **`graph`**, **`microsoft365`**

@@ -48,6 +48,7 @@ func Metrics(w http.ResponseWriter, r *http.Request) {
 	}
 	metrics.WriteGraphPrometheus(w)
 	metrics.WriteRAGPrometheus(w)
+	metrics.WriteExtractionPrometheus(w)
 
 	total, user, agent, llm := guardrails.BlockCounts()
 	tq, spend, retries, cite := guardrails.KindBlockCounts()

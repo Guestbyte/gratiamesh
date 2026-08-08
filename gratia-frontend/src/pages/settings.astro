@@ -245,7 +245,10 @@ export const prerender = true;
             <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-extraction-ocr-config">
               OCR config (JSON)
             </label>
-            <textarea id="app-extraction-ocr-config" class="input-field w-full max-w-2xl font-mono text-xs" rows="4" placeholder='{"prompt":"...","prompt_image":"...","timeout_seconds":60,"max_images":16,"concurrency":4}'>{}</textarea>
+            <textarea id="app-extraction-ocr-config" class="input-field w-full max-w-2xl font-mono text-xs" rows="5" placeholder='{"prompt":"...","prompt_image":"...","timeout_seconds":60,"max_images":16,"concurrency":4,"max_images_per_sync":50,"max_images_per_day":500,"skip_globs":["**/screenshots/**","*.gif"]}'>{}</textarea>
+            <p class="text-xs text-[var(--text-muted)] mt-1 m-0">
+              Cost caps: <code>max_images_per_sync</code>, <code>max_images_per_day</code>, <code>skip_globs</code>. Metric: <code>gratia_extraction_ocr_images_total</code>.
+            </p>
           </div>
         </fieldset>
 
