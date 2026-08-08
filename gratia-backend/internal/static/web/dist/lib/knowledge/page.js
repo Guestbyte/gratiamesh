@@ -1102,6 +1102,11 @@
         : k.name || '';
       document.getElementById('create-desc').value = pgField(k.description) || '';
       document.getElementById('create-source').value = st;
+      const createExtraction = document.getElementById('create-extraction-mode');
+      if (createExtraction) {
+        createExtraction.value = k.extractionMode || k.extraction_mode || 'inherit';
+        updateExtractionModeHint('create');
+      }
 
       invalidateS3Probe();
       invalidateDriveProbe();
@@ -1241,6 +1246,8 @@
       document.getElementById('create-source').value = '';
       document.getElementById('create-name').value = '';
       document.getElementById('create-desc').value = '';
+      const createExtraction = document.getElementById('create-extraction-mode');
+      if (createExtraction) createExtraction.value = 'inherit';
       invalidateS3Probe();
       invalidateDriveProbe();
       invalidateGitProbe();
@@ -1329,6 +1336,10 @@
       };
       if (sourceType !== 'graph') {
         body.embedding_llm_id = embeddingLlmId;
+      }
+      const extractionMode = document.getElementById('create-extraction-mode')?.value || 'inherit';
+      if (extractionMode) {
+        body.extraction_mode = extractionMode;
       }
       if (body.source_type === 's3') {
         const probe = buildS3ProbePayload();
@@ -3877,6 +3888,7 @@
       if (extractionModeSel) {
         const current = k.extractionMode || k.extraction_mode || 'inherit';
         extractionModeSel.value = current;
+        updateExtractionModeHint('edit');
       }
       const currentLlm = k.embeddingLlmId || k.embedding_llm_id || '';
       const llmId =
@@ -3973,6 +3985,9 @@
           showEditSaveError(data.error || 'Update failed');
           return;
         }
+        // closeDetailModal() nulls currentKnowledgeId — capture before closing
+        // so the optional re-extract POST still has a valid UUID.
+        const knowledgeIdAfterSave = currentKnowledgeId;
         closeOverlayModal('editModal');
         closeDetailModal();
         if (data.embedding_warning) {
@@ -3995,9 +4010,9 @@
             cancelText: 'Later',
             danger: false,
           });
-          if (ok) {
+          if (ok && knowledgeIdAfterSave) {
             try {
-              const r = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/re-extract`, {
+              const r = await fetch(`/api/v1/knowledge/${knowledgeIdAfterSave}/re-extract`, {
                 method: 'POST',
                 credentials: 'include',
               });
@@ -4118,8 +4133,21 @@
     async function initKnowledge() {
       await loadEmbeddingFilter();
       await loadIngestFormats();
+      document.getElementById('create-extraction-mode')?.addEventListener('change', () => updateExtractionModeHint('create'));
+      document.getElementById('edit-extraction-mode')?.addEventListener('change', () => updateExtractionModeHint('edit'));
+      updateExtractionModeHint('create');
+      updateExtractionModeHint('edit');
       loadKnowledge();
     }
+
+    /** Show amber banner when extraction mode is internal (Fase 1 text-only). */
+    function updateExtractionModeHint(prefix) {
+      const sel = document.getElementById(prefix + '-extraction-mode');
+      const hint = document.getElementById(prefix + '-extraction-internal-hint');
+      if (!sel || !hint) return;
+      hint.classList.toggle('hidden', (sel.value || '') !== 'internal');
+    }
+    window.updateExtractionModeHint = updateExtractionModeHint;
 
     GMListFilters.wire({
       searchId: 'knowledge-search',

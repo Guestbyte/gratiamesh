@@ -155,9 +155,13 @@ INSERT INTO gratia.knowledge (
     git_connection_mode, git_inline_config, git_path_prefix, git_branch,
     web_inline_config,
     microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path,
-    microsoft365_file_pattern, microsoft365_recursive
+    microsoft365_file_pattern, microsoft365_recursive,
+    extraction_mode
 )
-VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
+VALUES (
+    $1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24,
+    COALESCE(NULLIF($25::text, ''), 'inherit')
+)
 RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode
 `
 
@@ -186,6 +190,7 @@ type CreateKnowledgeCollectionParams struct {
 	Microsoft365FolderPath     pgtype.Text        `db:"microsoft365_folder_path" json:"microsoft365FolderPath"`
 	Microsoft365FilePattern    string             `db:"microsoft365_file_pattern" json:"microsoft365FilePattern"`
 	Microsoft365Recursive      bool               `db:"microsoft365_recursive" json:"microsoft365Recursive"`
+	ExtractionMode             string             `db:"extraction_mode" json:"extractionMode"`
 }
 
 func (q *Queries) CreateKnowledgeCollection(ctx context.Context, arg CreateKnowledgeCollectionParams) (GratiaKnowledge, error) {
@@ -214,6 +219,7 @@ func (q *Queries) CreateKnowledgeCollection(ctx context.Context, arg CreateKnowl
 		arg.Microsoft365FolderPath,
 		arg.Microsoft365FilePattern,
 		arg.Microsoft365Recursive,
+		arg.ExtractionMode,
 	)
 	var i GratiaKnowledge
 	err := row.Scan(

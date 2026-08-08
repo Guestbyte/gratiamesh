@@ -44,6 +44,7 @@ type CreateKnowledgeCollectionRequest struct {
 	Microsoft365FolderPath      string          `json:"microsoft365_folder_path,omitempty"`
 	Microsoft365FilePattern     string          `json:"microsoft365_file_pattern,omitempty"`
 	Microsoft365Recursive       *bool           `json:"microsoft365_recursive,omitempty"`
+	ExtractionMode              string          `json:"extraction_mode,omitempty"`
 }
 
 type KnowledgeDetailResponse struct {
@@ -242,6 +243,17 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	extractionMode := strings.TrimSpace(req.ExtractionMode)
+	switch extractionMode {
+	case "", "inherit", "tika", "internal":
+		if extractionMode == "" {
+			extractionMode = "inherit"
+		}
+	default:
+		httpx.WriteError(w, http.StatusBadRequest, "extraction_mode must be one of inherit|tika|internal")
+		return
+	}
+
 	k, err := queries.CreateKnowledgeCollection(ctx, db.CreateKnowledgeCollectionParams{
 		Name:             req.Name,
 		Description:      pgtype.Text{String: req.Description, Valid: req.Description != ""},
@@ -267,6 +279,7 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		Microsoft365Recursive:      m365Recursive,
 		SyncSchedule:               pgtype.Text{String: strings.TrimSpace(req.SyncSchedule), Valid: strings.TrimSpace(req.SyncSchedule) != ""},
 		NextSyncAt:          nextSync,
+		ExtractionMode:      extractionMode,
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge_collections", err)

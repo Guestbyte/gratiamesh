@@ -111,6 +111,7 @@
         document.querySelectorAll('input[name="app-extraction-mode"]').forEach((r) => {
           r.checked = (r.value || '').toLowerCase() === mode;
         });
+        updateSettingsInternalHint(mode);
         const mb = document.getElementById('app-extraction-max-bytes');
         if (mb) mb.value = String(d.extraction_max_bytes != null ? d.extraction_max_bytes : 52428800);
         const ocr = document.getElementById('app-extraction-ocr-enabled');
@@ -343,9 +344,16 @@
           const modeRadio = document.querySelector('input[name="app-extraction-mode"]:checked');
           const activeMode = modeRadio ? modeRadio.value : (d.global_mode || 'tika');
           banner.classList.toggle('hidden', !(!d.tika_reachable && activeMode === 'tika'));
+          updateSettingsInternalHint(activeMode);
         } catch (_) {
           // Capabilities are advisory; never block settings save.
         }
+      }
+
+      function updateSettingsInternalHint(mode) {
+        const hint = document.getElementById('settings-extraction-internal-hint');
+        if (!hint) return;
+        hint.classList.toggle('hidden', (mode || '') !== 'internal');
       }
 
       async function saveExtractionSettings() {
@@ -471,7 +479,10 @@
       document.getElementById('app-brand-avatar-upload')?.addEventListener('click', uploadAvatar);
       document.getElementById('app-brand-avatar-remove')?.addEventListener('click', removeAvatar);
       document.querySelectorAll('input[name="app-extraction-mode"]').forEach((r) => {
-        r.addEventListener('change', loadExtractionCapabilities);
+        r.addEventListener('change', () => {
+          updateSettingsInternalHint(r.value);
+          loadExtractionCapabilities();
+        });
       });
 
       mountFinopsQuotas();
