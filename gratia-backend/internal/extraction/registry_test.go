@@ -24,6 +24,9 @@ func TestNewDefaultRegistry_RoutesByMode(t *testing.T) {
 	if e, ok := reg.ForContentType("application/pdf", ModeInternal); !ok || e.Name() != "pdfcpu" {
 		t.Fatalf("internal mode application/pdf should hit pdfcpu: ok=%v name=%v", ok, nameOrEmpty(e))
 	}
+	if e, ok := reg.ForContentType("image/png", ModeInternal); !ok || e.Name() != "image-vision" {
+		t.Fatalf("internal mode image/png should hit image-vision: ok=%v name=%v", ok, nameOrEmpty(e))
+	}
 	if e, ok := reg.ForContentType("application/vnd.openxmlformats-officedocument.wordprocessingml.document", ModeInternal); !ok || e.Name() != "docx" {
 		t.Fatalf("internal mode docx should resolve: ok=%v name=%v", ok, nameOrEmpty(e))
 	}

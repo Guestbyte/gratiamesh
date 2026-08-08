@@ -114,25 +114,18 @@ func UploadKnowledgeDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ingestErr := knowledgesvc.IngestDocument(ctx, queries, doc.ID)
-	doc, _ = queries.GetKnowledgeDocumentByID(ctx, doc.ID)
-	if ingestErr != nil {
-		if errors.Is(ingestErr, knowledgesvc.ErrEmbeddingUnavailable) {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusCreated)
-			_ = json.NewEncoder(w).Encode(map[string]interface{}{
-				"document":          doc,
-				"embedding_warning": friendlyEmbeddingError(ingestErr),
-			})
-			return
-		}
-		httpx.WriteErrorFromErr(w, http.StatusUnprocessableEntity, fmt.Errorf("ingest: %w", ingestErr))
+	if err := knowledgesvc.EnqueueDocumentIngest(ctx, queries, doc.ID); err != nil {
+		httpx.WriteInternalError(w, "handlers/knowledge_documents", fmt.Errorf("enqueue ingest: %w", err))
 		return
 	}
 
+	doc, _ = queries.GetKnowledgeDocumentByID(ctx, doc.ID)
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	_ = json.NewEncoder(w).Encode(doc)
+	w.WriteHeader(http.StatusAccepted)
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"document": doc,
+		"queued":   true,
+	})
 }
 
 func RetryKnowledgeDocument(w http.ResponseWriter, r *http.Request) {

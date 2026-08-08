@@ -10,9 +10,11 @@ func TestIsSyncableKey(t *testing.T) {
 		{"docs/guide.pdf", true},
 		{"readme.md", true},
 		{"data/archive.zip", false},
-		{"image.png", false},
+		{"image.png", true},
+		{"photos/scan.JPEG", true},
 		{"notes.TXT", true},
 		{"notebook.ipynb", false},
+		{"data/archive.zip", false},
 	}
 	for _, tc := range tests {
 		if got := isSyncableKey(tc.key); got != tc.want {
@@ -27,5 +29,11 @@ func TestGuessContentType(t *testing.T) {
 	}
 	if guessContentType("x.md") != "text/markdown" {
 		t.Fatal("md")
+	}
+	if guessContentType("x.png") != "image/png" {
+		t.Fatal("png")
+	}
+	if guessContentType("x.webp") != "image/webp" {
+		t.Fatal("webp")
 	}
 }

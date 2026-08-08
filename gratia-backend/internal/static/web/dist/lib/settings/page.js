@@ -1,3 +1,4 @@
+(function () {
       function readInt(id, fallback, min, max) {
         const el = document.getElementById(id);
         let n = el ? parseInt(el.value, 10) : fallback;
@@ -345,19 +346,31 @@
 
       async function loadExtractionCapabilities() {
         const banner = document.getElementById('settings-extraction-tika-warn');
-        if (!banner) return;
+        const readyEl = document.getElementById('app-extraction-ocr-ready');
         try {
           const res = await fetch('/api/v1/app-settings/extraction-capabilities', { credentials: 'include' });
-          if (!res.ok) return;
+          if (!res.ok) {
+            if (readyEl) {
+              readyEl.textContent = res.status === 403
+                ? 'Admin access required to list vision LLMs.'
+                : 'Could not load vision LLMs (HTTP ' + res.status + ').';
+              readyEl.style.color = 'var(--danger)';
+            }
+            return;
+          }
           const d = await res.json();
           const modeRadio = document.querySelector('input[name="app-extraction-mode"]:checked');
           const activeMode = modeRadio ? modeRadio.value : (d.global_mode || 'tika');
-          banner.classList.toggle('hidden', !(!d.tika_reachable && activeMode === 'tika'));
+          if (banner) {
+            banner.classList.toggle('hidden', !(!d.tika_reachable && activeMode === 'tika'));
+          }
           updateSettingsInternalHint(activeMode);
           fillVisionLLMSelect(d.vision_llms || [], d.ocr_llm_id || '');
-          const readyEl = document.getElementById('app-extraction-ocr-ready');
           if (readyEl) {
-            if (d.ocr_enabled && d.ocr_ready) {
+            if (!(d.vision_llms || []).length) {
+              readyEl.textContent = 'No vision-capable LLMs matched the filter — check LLMs page (enabled models).';
+              readyEl.style.color = 'var(--badge-warning-fg)';
+            } else if (d.ocr_enabled && d.ocr_ready) {
               readyEl.textContent = 'OCR ready (vision LLM configured).';
               readyEl.style.color = 'var(--success)';
             } else if (d.ocr_enabled) {
@@ -369,7 +382,10 @@
             }
           }
         } catch (_) {
-          // Capabilities are advisory; never block settings save.
+          if (readyEl) {
+            readyEl.textContent = 'Could not load vision LLMs.';
+            readyEl.style.color = 'var(--danger)';
+          }
         }
       }
 

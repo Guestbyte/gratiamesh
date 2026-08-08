@@ -172,6 +172,18 @@ func resolveContentType(declared, fileName string, raw []byte) string {
 	if len(raw) >= 4 && bytes.HasPrefix(raw, []byte("%PDF")) {
 		return "application/pdf"
 	}
+	if len(raw) >= 8 && bytes.Equal(raw[:8], []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}) {
+		return "image/png"
+	}
+	if len(raw) >= 3 && raw[0] == 0xFF && raw[1] == 0xD8 && raw[2] == 0xFF {
+		return "image/jpeg"
+	}
+	if len(raw) >= 6 && (bytes.HasPrefix(raw, []byte("GIF87a")) || bytes.HasPrefix(raw, []byte("GIF89a"))) {
+		return "image/gif"
+	}
+	if len(raw) >= 12 && bytes.HasPrefix(raw, []byte("RIFF")) && bytes.Equal(raw[8:12], []byte("WEBP")) {
+		return "image/webp"
+	}
 	if len(raw) >= 4 && raw[0] == 0x50 && raw[1] == 0x4B && raw[2] == 0x03 && raw[3] == 0x04 {
 		switch strings.ToLower(filepath.Ext(fileName)) {
 		case ".docx":
@@ -218,6 +230,14 @@ func guessContentType(fileName string) string {
 		return "application/yaml"
 	case ".xml":
 		return "text/xml"
+	case ".png":
+		return "image/png"
+	case ".jpg", ".jpeg":
+		return "image/jpeg"
+	case ".webp":
+		return "image/webp"
+	case ".gif":
+		return "image/gif"
 	default:
 		return "application/octet-stream"
 	}

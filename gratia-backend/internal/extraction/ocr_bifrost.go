@@ -40,6 +40,9 @@ func DefaultOCRConfig(cfg OCRConfig) OCRConfig {
 	if strings.TrimSpace(cfg.Prompt) == "" {
 		cfg.Prompt = defaultOCRPrompt
 	}
+	if strings.TrimSpace(cfg.PromptImage) == "" {
+		cfg.PromptImage = defaultOCRPromptImage
+	}
 	if cfg.TimeoutSeconds <= 0 {
 		cfg.TimeoutSeconds = defaultOCRTimeout
 	}
@@ -59,6 +62,7 @@ func DefaultOCRConfig(cfg OCRConfig) OCRConfig {
 func ParseOCRConfigJSON(raw []byte) OCRConfig {
 	var cfg struct {
 		Prompt         string `json:"prompt"`
+		PromptImage    string `json:"prompt_image"`
 		TimeoutSeconds int    `json:"timeout_seconds"`
 		MaxImages      int    `json:"max_images"`
 		MaxImagesAlt   int    `json:"max_images_per_doc"`
@@ -67,6 +71,7 @@ func ParseOCRConfigJSON(raw []byte) OCRConfig {
 	_ = json.Unmarshal(raw, &cfg)
 	out := OCRConfig{
 		Prompt:         cfg.Prompt,
+		PromptImage:    cfg.PromptImage,
 		TimeoutSeconds: cfg.TimeoutSeconds,
 		MaxImages:      cfg.MaxImages,
 		Concurrency:    cfg.Concurrency,

@@ -39,7 +39,8 @@ type OCRConfig struct {
 	BifrostBaseURL string
 	Model          string
 	LLMID          uuid.UUID
-	Prompt         string
+	Prompt         string // PDF embedded-image prompt (and legacy fallback)
+	PromptImage    string // standalone image prompt (Fase 5b)
 	TimeoutSeconds int
 	MaxImages      int
 	Concurrency    int

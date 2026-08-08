@@ -56,7 +56,9 @@ func RetryDocumentIngest(ctx context.Context, q *db.Queries, knowledgeID, docID 
 
 const ingestJobMaxAttempts int32 = 5
 
-// EnqueueDocumentIngest schedules Tika extraction + reindex for one document.
+// EnqueueDocumentIngest schedules extraction + reindex for one document on the
+// background worker (IngestKnowledgeDocumentJob). Callers that accept uploads
+// MUST use this instead of IngestDocument so the API stays non-blocking.
 func EnqueueDocumentIngest(ctx context.Context, q *db.Queries, docID uuid.UUID) error {
 	return enqueueBackgroundJob(ctx, q, jobKindIngestKnowledgeDocument, map[string]uuid.UUID{
 		"document_id": docID,

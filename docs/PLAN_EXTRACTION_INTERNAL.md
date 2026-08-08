@@ -1,8 +1,8 @@
 # PLAN_EXTRACTION_INTERNAL.md — Evolutivo: stack interna de extracción de documentos
 
-> **Estado:** Plan revisado + **Fase 1–3 implementadas** (2026-08-08). Fase 4 (ops Tika opcional) pendiente.
+> **Estado:** Plan revisado + **Fase 1–3 + 5a/5b implementadas** (2026-08-08). Ingest de upload también async en worker. **Pendiente:** Fase 4 (ops Tika opcional), Fase 5c (cost caps OCR).
 > **Naturaleza:** proyecto **evolutivo / refactor** del flujo de extracción — se implementa **fase a fase**, no un spike de un PR.
-> **Fecha:** 2026-08-07 · revisión 2026-08-08 (pre-coding).
+> **Fecha:** 2026-08-07 · revisión 2026-08-08 · Fase 5 plan/impl 2026-08-08.
 >
 > **Triggers:**
 > 1. Investigación PAYG (Tika vs Textract / Document AI) → SofIA ya validó MarkItDown + pymupdf4llm + OCR vía LLM multimodal propio.
@@ -18,7 +18,7 @@ Introducir una interfaz `Extractor` en `internal/extraction/` con **dos modos se
 | Modo | Formatos | Runtime | Cuándo |
 |---|---|---|---|
 | **`tika`** (HTTP Apache Tika) | >1.000 formatos + OCR Tesseract | Pod sidecar | **Default global y Helm.** Producción estable hoy. |
-| **`internal`** (stack Go in-process) | MarkItDown-like: PDF (`pdfcpu`), Office, texto, MD, CSV/JSON/YAML, EPUB básico + OCR vía Bifrost | Worker Go | Override por knowledge (pruebas) y, más adelante, default global cuando madure. |
+| **`internal`** (stack Go in-process) | MarkItDown-like: PDF (`pdfcpu`), Office, texto, MD, CSV/JSON/YAML, **imágenes** (png/jpeg/webp/gif vía Bifrost vision) + OCR embebido en PDF | Worker Go | Override por knowledge (pruebas) y, más adelante, default global cuando madure. |
 
 **Defaults acordados:**
 
@@ -32,7 +32,7 @@ El admin prueba la stack interna **por knowledge** (`extraction_mode=internal`) 
 
 **PDF:** solo librerías **Apache-2.0 / MIT / BSD** — **sin MuPDF/go-fitz (AGPL)**, sin compras de licencia comercial. Default: [`pdfcpu`](https://github.com/pdfcpu/pdfcpu) (pure Go).
 
-**OCR:** Bifrost + LLM multimodal elegido por el admin (solo modelos con visión). Tokens en `usage_log` + topes.
+**OCR:** Bifrost + LLM multimodal elegido por el admin (solo modelos con visión). Aplica a (1) imágenes embebidas en PDF y (2) **ficheros imagen sueltos** (upload + sync S3/SharePoint/Drive/Git). Tokens en `usage_log` + topes.
 
 **Call site real:** `knowledgesvc/extract.go` → `extractText` (hoy `NewTikaClient()`).
 
@@ -501,6 +501,52 @@ DOCX, PPTX, XLSX, CSV, JSON, YAML (+ charset text). Límites zip/XML. Ampliar `i
 
 Documentar en `DEPLOY.md` cómo `tika.enabled=false` en clusters que solo usan `internal`. **No** cambiar default Helm a `false` hasta tasa de éxito extract internal ≥ umbral acordado (métricas). Checklist de métricas + runbook.
 
+### Fase 5 — Imagen suelta → texto indexable (visión Bifrost)
+
+**Problema:** una `.png`/`.jpg` en knowledge `files` o sync SharePoint/`s3`/`drive`/`git` no entra al pipeline (suffix filter) y no hay extractor `image/*` en mode `internal`. El agente no puede recuperar el contenido visual vía RAG.
+
+**Principio:** una sola vía para todas las fuentes file-like — la imagen se convierte en **Markdown sintético** (OCR + objetos + descripción) con el mismo LLM vision de Settings · OCR; luego chunk → embed. No multimodal en query time.
+
+```
+imagen (png/jpeg/webp/gif)
+  → ImageExtractor (mode internal; requiere extraction_ocr_*)
+  → Bifrost vision
+  → Markdown <!-- content_kind: image_desc --> → chunk prefer-whole → embed
+```
+
+| Opción descartada | Motivo |
+|---|---|
+| Solo Tesseract/Tika | OCR sí; sin objetos/descripción útiles para búsqueda semántica |
+| Vision solo en chat | No indexa; no hay recall RAG |
+| Embedding multimodal nativo | Fuera de alcance; no sustituye texto buscable hoy |
+
+#### Fase 5a — MVP (**hecho** 2026-08-08)
+
+1. `ImageExtractor` para `image/png|jpeg|webp|gif` (+ sniff magic + extensiones).  
+2. Reutilizar `describeImageBifrost`; gate `OCREnabled` + model configurado (si no → error claro). Soft-fail de LLM → warnings, no tumbar sync batch.  
+3. Ampliar `uploadFileSuffixes` + `syncableFileSuffixes` (SharePoint/S3/Drive/Git heredan `isSyncableKey`).  
+4. UI hints + `accept` upload + notes `ingest-formats`.  
+5. Techo bytes por imagen (`maxOCRImageBytes`); `max_images=1` implícito en doc imagen.
+
+**Salida:** subir/sincronizar `foto.png` en knowledge `internal` con OCR on → texto buscable.
+
+#### Fase 5b — Calidad RAG (**hecho** 2026-08-08)
+
+1. Prompt imagen estructurado (`prompt_image` en `extraction_ocr_config`; default con secciones Visible text / Objects / Description).  
+2. Cabecera Markdown: `content_kind: image_desc`, filename, `source_mime`.  
+3. Wrapper `<!-- IMAGE_DESC -->…<!-- END -->` (contenido no confiable).  
+4. Chunking **prefer-whole**: si el doc lleva `content_kind: image_desc` y cabe en ~3× `chunk_size`, un solo chunk (no partir la descripción).
+
+#### Ingest path — upload async en worker (**hecho** 2026-08-08)
+
+Upload HTTP (`UploadKnowledge` / `UploadKnowledgeDocument`) **solo** persiste objeto + fila `pending` y encola `IngestKnowledgeDocumentJob`. Extracción/OCR/`IndexRun` viven en el **worker** (mismo camino que sync S3/SharePoint). API responde `202` + `{queued:true}`. Logs de ejecución: pod worker (`[IngestKnowledgeDocument] START/END`).
+
+#### Fase 5c — Coste (diferido)
+
+Topes por sync / override OCR por knowledge / filtros de path / métricas `gratia_extraction_ocr_images_total`. No bloquea 5a/5b.
+
+**Fuera de Fase 5:** rasterizar páginas PDF escaneadas; ACL SharePoint por imagen; retrieval multimodal (query con imagen).
+
 ---
 
 ## 13. Estimación (AGENTS.md §14)
@@ -511,7 +557,10 @@ Documentar en `DEPLOY.md` cómo `tika.enabled=false` en clusters que solo usan `
 | 2 Office/struct | `L` | ~700 Go + tests | medio | docx/pptx/xlsx/csv…, security_zip | golden + E2E |
 | 3 PDF+OCR | `L` | ~500 Go | medio | pdf_cpu, ocr_*, usage_log | PDF fixtures + OCR mock |
 | 4 Ops docs | `S` | ~80 docs/YAML | bajo | DEPLOY.md, values notes | checklist métricas |
-| **Total** | — | **~2 k LOC** | medio | — | fase a fase |
+| 5a Image MVP | `M` | ~250–400 Go + FE hints | medio (tokens) | image.go, formats, registry, UI | PNG fixture + syncable key + mock OCR |
+| 5b RAG quality | `S–M` | ~100–200 Go | bajo | prompt_image, Chunk prefer-whole | unit chunk + format markdown |
+| 5c Cost caps | `M` | ~200 | medio | settings/sync | métricas + tope sync |
+| **Total** | — | **~2.5–3 k LOC** | medio | — | fase a fase |
 
 ---
 
@@ -525,6 +574,8 @@ Documentar en `DEPLOY.md` cómo `tika.enabled=false` en clusters que solo usan `
 - ❌ Cambiar mode sin ofrecer re-extract.  
 - ❌ OCR con LLM no-vision.  
 - ❌ Abortar ingest si falla una imagen OCR.  
+- ❌ Indexar imagen suelta sin OCR vision (mode `internal` exige `extraction_ocr_*`).  
+- ❌ Partir agresivamente descripciones de imagen en muchos chunks cortos.  
 - ❌ Cargar ficheros sin techo de bytes.  
 - ❌ Paralelizar parseo PDF sobre el mismo document handle.  
 - ❌ Meter extraction_mode en Helm values (duplica fuente de verdad).  

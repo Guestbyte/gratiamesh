@@ -32,8 +32,8 @@ func KnowledgeIngestFormats(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(KnowledgeIngestFormatsResponse{
 		S3Sync:     knowledgesvc.SyncableFileSuffixes(),
 		FileUpload: knowledgesvc.UploadFileSuffixes(),
-		S3Note:     "Only objects with these extensions are listed and ingested from S3 prefixes. Other files (e.g. .ipynb, images, archives) are ignored.",
-		FilesNote:  "Plain text and Markdown are read directly; other types are extracted with Apache Tika.",
+		S3Note:     "Only objects with these extensions are listed and ingested from S3/SharePoint/Drive/Git sync. Archives and notebooks are ignored. Images require mode internal + OCR vision.",
+		FilesNote:  "Plain text and Markdown are read directly. Office/PDF use the collection extraction mode. Images (png/jpeg/webp/gif) need mode internal with OCR enabled.",
 	})
 }
 

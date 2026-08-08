@@ -8,8 +8,8 @@
     let ingestFormats = null;
 
     const DEFAULT_INGEST_FORMATS = {
-      s3_sync: ['.txt', '.md', '.markdown', '.pdf', '.json', '.html', '.htm', '.docx'],
-      file_upload: ['.txt', '.md', '.markdown', '.pdf', '.docx', '.doc', '.html', '.htm', '.json'],
+      s3_sync: ['.txt', '.md', '.markdown', '.pdf', '.json', '.html', '.htm', '.docx', '.pptx', '.xlsx', '.png', '.jpg', '.jpeg', '.webp', '.gif'],
+      file_upload: ['.txt', '.md', '.markdown', '.pdf', '.docx', '.doc', '.pptx', '.xlsx', '.html', '.htm', '.json', '.png', '.jpg', '.jpeg', '.webp', '.gif'],
       s3_note:
         'Only objects with these extensions are listed and ingested from S3 prefixes. Other files (e.g. .ipynb, images, archives) are ignored.',
       files_note: 'Plain text and Markdown are read directly; other types are extracted with Apache Tika.',
@@ -2897,6 +2897,8 @@
               infoOnly: true,
               danger: true,
             });
+          } else if (data.queued) {
+            window.sofiaToast?.('Document queued for ingest', 'success');
           } else {
             window.sofiaToast?.('Document ingested', 'success');
           }
