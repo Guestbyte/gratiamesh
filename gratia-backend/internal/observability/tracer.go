@@ -160,5 +160,12 @@ func Tracer() trace.Tracer {
 }
 
 func StartSpan(ctx context.Context, name string, attrs ...attribute.KeyValue) (context.Context, trace.Span) {
-	return Tracer().Start(ctx, name, trace.WithAttributes(attrs...))
+	merged := attrsFromContext(ctx)
+	if len(attrs) > 0 {
+		merged = append(merged, attrs...)
+	}
+	if len(merged) == 0 {
+		return Tracer().Start(ctx, name)
+	}
+	return Tracer().Start(ctx, name, trace.WithAttributes(merged...))
 }

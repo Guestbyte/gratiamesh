@@ -103,6 +103,17 @@ func runChain(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, op
 
 // runLeaf runs a single agent graph without delegating to other agents.
 func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Options, seedMsgs []*schema.Message) (Result, error) {
+	ctx, span := observability.StartSpan(ctx, "Agent: "+agent.Name,
+		attribute.String("langfuse.trace.name", "Agent: "+agent.Name),
+		attribute.String("langsmith.trace.name", "Agent: "+agent.Name),
+		attribute.String("langfuse.observation.type", "span"),
+		attribute.String("langsmith.span.kind", "chain"),
+		attribute.String("agent.id", agent.ID.String()),
+		attribute.String("agent.indicator", agent.Indicator),
+		attribute.String("agent.type", agent.AgentType),
+	)
+	defer span.End()
+
 	chatModel := BuildChatModel(ctx, queries, agent)
 
 	retriever, err := BuildRetriever(ctx, queries, agent)
@@ -161,7 +172,9 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Options, childIDs []uuid.UUID) (Result, error) {
 	ctx, supSpan := observability.StartSpan(ctx, "Supervisor: "+agent.Name,
 		attribute.String("langfuse.trace.name", "Supervisor: "+agent.Name),
+		attribute.String("langsmith.trace.name", "Supervisor: "+agent.Name),
 		attribute.String("langfuse.observation.type", "span"),
+		attribute.String("langsmith.span.kind", "chain"),
 		attribute.String("supervisor.name", agent.Name),
 		attribute.String("supervisor.indicator", agent.Indicator),
 	)

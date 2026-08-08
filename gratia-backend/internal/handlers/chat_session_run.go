@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"gratia/internal/auth"
 	"gratia/internal/chatmedia"
 	"gratia/internal/db"
 	"gratia/internal/guardrails"
@@ -49,9 +50,18 @@ func RunChatSession(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
+	userIDStr, _ := auth.CurrentUserID(ctx)
+	ctx = observability.BindConversation(ctx, observability.Conversation{
+		ThreadID:  sessionID.String(),
+		SessionID: sessionID.String(),
+		UserID:    userIDStr,
+	})
+
 	ctx, span := observability.StartSpan(ctx, "chat.session.run",
 		attribute.String("langfuse.trace.name", "chat.session.run"),
+		attribute.String("langsmith.trace.name", "chat.session.run"),
 		attribute.String("langfuse.observation.type", "generation"),
+		attribute.String("langsmith.span.kind", "llm"),
 		attribute.String("gen_ai.system", "bifrost"),
 		attribute.String("session.id", sessionID.String()),
 	)
@@ -78,6 +88,11 @@ func RunChatSession(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "llm not available")
 		return
 	}
+	ctx = observability.BindResource(ctx, observability.Resource{
+		Kind: "llm",
+		ID:   llm.ID.String(),
+		Name: llm.Name,
+	})
 	if !enforceTokenQuotas(w, ctx, queries, guardrails.Subjects{
 		UserID: userID,
 		LLMID:  uuid.NullUUID{UUID: llm.ID, Valid: true},

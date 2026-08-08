@@ -21,9 +21,27 @@ import (
 func ChatCompletions(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	ctx := r.Context()
+
+	rawBody, err := io.ReadAll(r.Body)
+	if err != nil {
+		meta := enrichChatRequestMeta(chatRequestMeta{}, r.Header.Get("User-Agent"), clientIPFromRequest(r))
+		logChatStart(ctx, meta)
+		logChatFailure(ctx, "read_body", meta, err)
+		writeChatError(w, http.StatusBadRequest, "failed to read body")
+		return
+	}
+
+	conv := observability.ConversationFromRequest(r, rawBody)
+	if userIDStr, authErr := auth.CurrentUserID(ctx); authErr == nil && conv.UserID == "" {
+		conv.UserID = userIDStr
+	}
+	ctx = observability.BindConversation(ctx, conv)
+
 	ctx, span := observability.StartSpan(ctx, "chat.completions",
 		attribute.String("langfuse.trace.name", "chat.completions"),
+		attribute.String("langsmith.trace.name", "chat.completions"),
 		attribute.String("langfuse.observation.type", "generation"),
+		attribute.String("langsmith.span.kind", "llm"),
 		attribute.String("gen_ai.system", "bifrost"),
 	)
 	defer span.End()
@@ -40,17 +58,7 @@ func ChatCompletions(w http.ResponseWriter, r *http.Request) {
 	// stream come out with tokens_in/tokens_out = 0.
 	ctx, _ = llmgateway.WithUsageAccumulator(ctx)
 
-	meta := chatRequestMeta{}
-
-	rawBody, err := io.ReadAll(r.Body)
-	if err != nil {
-		meta = enrichChatRequestMeta(meta, r.Header.Get("User-Agent"), clientIPFromRequest(r))
-		logChatStart(ctx, meta)
-		logChatFailure(ctx, "read_body", meta, err)
-		writeChatError(w, http.StatusBadRequest, "failed to read body")
-		return
-	}
-	meta = parseChatRequestMeta(rawBody)
+	meta := parseChatRequestMeta(rawBody)
 	meta = enrichChatRequestMeta(meta, r.Header.Get("User-Agent"), clientIPFromRequest(r))
 	logChatStart(ctx, meta)
 
@@ -60,6 +68,19 @@ func ChatCompletions(w http.ResponseWriter, r *http.Request) {
 		logChatFailure(ctx, "prepare", meta, err)
 		writeChatError(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	if target.kind == chatTargetAgent {
+		ctx = observability.BindResource(ctx, observability.Resource{
+			Kind: "agent",
+			ID:   target.agent.ID.String(),
+			Name: target.agent.Name,
+		})
+	} else if target.kind == chatTargetLLM {
+		ctx = observability.BindResource(ctx, observability.Resource{
+			Kind: "llm",
+			ID:   target.llm.ID.String(),
+			Name: target.llm.Name,
+		})
 	}
 
 	if userIDStr, authErr := auth.CurrentUserID(ctx); authErr == nil {
