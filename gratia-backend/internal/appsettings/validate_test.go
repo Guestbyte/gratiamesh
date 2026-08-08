@@ -58,3 +58,37 @@ func TestClampInt32(t *testing.T) {
 		}
 	}
 }
+
+func TestClampInt64(t *testing.T) {
+	tests := []struct {
+		v, min, max, want int64
+	}{
+		{5, 1, 10, 5},
+		{-1, 0, 10, 0},
+		{100, 0, 10, 10},
+		{0, 0, 10, 0},
+		{10, 0, 10, 10},
+	}
+	for _, tt := range tests {
+		if got := ClampInt64(tt.v, tt.min, tt.max); got != tt.want {
+			t.Errorf("ClampInt64(%d, %d, %d) = %d, want %d", tt.v, tt.min, tt.max, got, tt.want)
+		}
+	}
+}
+
+func TestNormalizeExtractionMode(t *testing.T) {
+	cases := map[string]string{
+		"tika":     "tika",
+		"Tika":     "tika",
+		" tika ":   "tika",
+		"internal": "internal",
+		"Internal": "internal",
+		"":         "tika",
+		"unknown":  "tika",
+	}
+	for in, want := range cases {
+		if got := NormalizeExtractionMode(in); got != want {
+			t.Errorf("NormalizeExtractionMode(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

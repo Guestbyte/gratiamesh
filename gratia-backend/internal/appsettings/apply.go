@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"gratia/internal/db"
@@ -31,6 +32,12 @@ type Patch struct {
 	DefaultAgentTokenQuota *json.RawMessage `json:"default_agent_token_quota"`
 	DefaultLLMTokenQuota   *json.RawMessage `json:"default_llm_token_quota"`
 	TokenQuotaTimezone     *string          `json:"token_quota_timezone"`
+	// Extraction (Fase 1 of PLAN_EXTRACTION_INTERNAL.md).
+	ExtractionMode       *string          `json:"extraction_mode"`
+	ExtractionOCREnabled *bool            `json:"extraction_ocr_enabled"`
+	ExtractionOCRLLMID   *json.RawMessage `json:"extraction_ocr_llm_id"`
+	ExtractionOCRConfig  *json.RawMessage `json:"extraction_ocr_config"`
+	ExtractionMaxBytes   *int64           `json:"extraction_max_bytes"`
 }
 
 // Apply merges a Patch onto the current row and returns the sqlc params for
@@ -117,6 +124,27 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		}
 	}
 
+	extractionMode := row.ExtractionMode
+	if p.ExtractionMode != nil {
+		extractionMode = NormalizeExtractionMode(*p.ExtractionMode)
+	}
+	extractionOCREnabled := row.ExtractionOcrEnabled
+	if p.ExtractionOCREnabled != nil {
+		extractionOCREnabled = *p.ExtractionOCREnabled
+	}
+	extractionOCRLLM := row.ExtractionOcrLLMID
+	if p.ExtractionOCRLLMID != nil {
+		extractionOCRLLM = parseNullableUUID(*p.ExtractionOCRLLMID)
+	}
+	extractionOCRConfig := row.ExtractionOcrConfig
+	if p.ExtractionOCRConfig != nil {
+		extractionOCRConfig = normalizeJSONB(*p.ExtractionOCRConfig)
+	}
+	extractionMaxBytes := row.ExtractionMaxBytes
+	if p.ExtractionMaxBytes != nil {
+		extractionMaxBytes = ClampInt64(*p.ExtractionMaxBytes, ExtractionMaxBytesMin, ExtractionMaxBytesMax)
+	}
+
 	return db.UpdateAppSettingsParams{
 		CurrentEmbeddingModel: row.CurrentEmbeddingModel,
 		PendingEmbeddingModel: row.PendingEmbeddingModel,
@@ -141,6 +169,11 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		DefaultAgentTokenQuota: agentQuota,
 		DefaultLLMTokenQuota:   llmQuota,
 		TokenQuotaTimezone:     tz,
+		ExtractionMode:         extractionMode,
+		ExtractionOcrEnabled:   extractionOCREnabled,
+		ExtractionOcrLLMID:     extractionOCRLLM,
+		ExtractionOcrConfig:    extractionOCRConfig,
+		ExtractionMaxBytes:     extractionMaxBytes,
 	}
 }
 
@@ -174,4 +207,30 @@ func NormalizeTimezone(tz string) string {
 // EncodeDefaultQuota validates a settings default quota payload.
 func EncodeDefaultQuota(raw json.RawMessage, defaultTZ string) ([]byte, error) {
 	return encodeQuota(raw, defaultTZ)
+}
+
+// parseNullableUUID accepts either a JSON string with a UUID, the literal
+// null (clears the LLM), or empty. Invalid UUIDs return an invalid
+// NullUUID so callers see the bad value and reject it upstream. The
+// handler is expected to validate before calling Apply.
+func parseNullableUUID(raw json.RawMessage) uuid.NullUUID {
+	s := strings.TrimSpace(string(raw))
+	if s == "" || s == "null" {
+		return uuid.NullUUID{}
+	}
+	if u, err := uuid.Parse(strings.Trim(s, `"`)); err == nil {
+		return uuid.NullUUID{UUID: u, Valid: true}
+	}
+	return uuid.NullUUID{}
+}
+
+// normalizeJSONB returns the JSONB payload unchanged when non-empty, or
+// "{}" when the caller explicitly sent an empty object. nil maps to NULL
+// so the column can be cleared.
+func normalizeJSONB(raw json.RawMessage) []byte {
+	s := strings.TrimSpace(string(raw))
+	if s == "" || s == "null" {
+		return nil
+	}
+	return []byte(s)
 }

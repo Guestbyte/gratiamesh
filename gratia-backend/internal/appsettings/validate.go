@@ -31,6 +31,11 @@ const (
 
 	DashboardStatsHoursMin int32 = 1
 	DashboardStatsHoursMax int32 = 720
+
+	// Extraction bounds mirror internal/extraction/limits.go. Kept here so
+	// appsettings is the single source of truth for the admin UI.
+	ExtractionMaxBytesMin int64 = 1 << 20  // 1 MiB
+	ExtractionMaxBytesMax int64 = 500 << 20 // 500 MiB
 )
 
 // NormalizeAppName trims whitespace, falls back to DefaultAppName when empty
@@ -66,4 +71,29 @@ func ClampInt32(v, min, max int32) int32 {
 		return max
 	}
 	return v
+}
+
+// ClampInt64 returns v constrained to [min, max].
+func ClampInt64(v, min, max int64) int64 {
+	if v < min {
+		return min
+	}
+	if v > max {
+		return max
+	}
+	return v
+}
+
+// NormalizeExtractionMode accepts "tika" or "internal". Anything else
+// (including empty) coerces to "tika" to keep the API permissive and
+// avoid 4xx noise on stale clients.
+func NormalizeExtractionMode(mode string) string {
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case "internal":
+		return "internal"
+	case "tika":
+		return "tika"
+	default:
+		return "tika"
+	}
 }
