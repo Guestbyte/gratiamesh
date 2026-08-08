@@ -68,6 +68,7 @@ func New() *Server {
 func (s *Server) setupMiddleware() {
 	s.router.Use(middleware.RequestID)
 	s.router.Use(middleware.RealIP)
+	s.router.Use(gratiamiddleware.SecurityHeaders)
 
 	// Silenciar logs para health check, status del footer, endpoints de documentación
 	// (/docs y sus assets de Swagger UI, /openapi.json) y polling del frontend que
