@@ -1,8 +1,8 @@
 # PLAN_EXTRACTION_INTERNAL.md — Evolutivo: stack interna de extracción de documentos
 
-> **Estado:** Plan revisado + **Fase 1–3 + 5a/5b implementadas** (2026-08-08). Ingest de upload también async en worker. **Pendiente:** Fase 4 (ops Tika opcional), Fase 5c (cost caps OCR).
+> **Estado:** Plan revisado + **Fase 1–5b + Fase 4 (ops) implementadas** (2026-08-08). **Pendiente:** Fase 5c (cost caps OCR) + métricas Prometheus `gratia_extraction_*`.
 > **Naturaleza:** proyecto **evolutivo / refactor** del flujo de extracción — se implementa **fase a fase**, no un spike de un PR.
-> **Fecha:** 2026-08-07 · revisión 2026-08-08 · Fase 5 plan/impl 2026-08-08.
+> **Fecha:** 2026-08-07 · revisión 2026-08-08 · Fase 4 ops 2026-08-08.
 >
 > **Triggers:**
 > 1. Investigación PAYG (Tika vs Textract / Document AI) → SofIA ya validó MarkItDown + pymupdf4llm + OCR vía LLM multimodal propio.
@@ -419,7 +419,7 @@ tika:
 ```
 
 - **No** meter `extraction_mode` en Helm (vive en DB).  
-- Fase 4 (opcional, late): permitir documentar `tika.enabled=false` en demos “internal-only” **después** de métricas verdes — **no** cambiar el default del chart a false en el mismo PR que introduce parsers.  
+- Fase 4 (**docs**): `tika.enabled=false` documentado para demos/prod internal-only; **default del chart permanece `true`**.  
 - Dockerfile worker: **sin** `libmupdf`. Solo deps actuales (DuckDB CGO).
 
 ---
@@ -497,9 +497,13 @@ DOCX, PPTX, XLSX, CSV, JSON, YAML (+ charset text). Límites zip/XML. Ampliar `i
 
 **Salida:** PDF digital en `internal`; OCR best-effort; escaneados difíciles → recomendar mode `tika` en ese knowledge.
 
-### Fase 4 — Operación “Tika opcional”
+### Fase 4 — Operación “Tika opcional” (**hecho** 2026-08-08)
 
-Documentar en `DEPLOY.md` cómo `tika.enabled=false` en clusters que solo usan `internal`. **No** cambiar default Helm a `false` hasta tasa de éxito extract internal ≥ umbral acordado (métricas). Checklist de métricas + runbook.
+Documentado en [`DEPLOY.md`](DEPLOY.md) (§ Tika opcional) + runbook/checklist en [`OPERATIONS.md`](OPERATIONS.md). Comentarios en Helm `values.yaml` / `values-prod.yaml`. **`tika.enabled` sigue `true` por defecto** — no se cambia el default del chart.
+
+Checklist operativo: capabilities + `extraction_mode=internal` + smoke ingest worker + sin errores `TIKA_BASE_URL unset` / tika unavailable. `EnsureModeAvailable(tika)` falla claro si `TIKA_BASE_URL` está vacío (sidecar off).
+
+**Salida:** operador puede `helm … --set tika.enabled=false` en clusters internal-only sin adivinar el orden de pasos.
 
 ### Fase 5 — Imagen suelta → texto indexable (visión Bifrost)
 

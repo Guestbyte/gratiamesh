@@ -451,6 +451,58 @@ postgres:
 
 ---
 
+## Tika opcional (extracción `internal`)
+
+> Plan: [`PLAN_EXTRACTION_INTERNAL.md`](PLAN_EXTRACTION_INTERNAL.md) **Fase 4**. El chart sigue con **`tika.enabled=true` por defecto**. No cambies el default del chart hasta que el checklist de abajo esté verde en tu entorno.
+
+La stack Go in-process (`app_settings.extraction_mode=internal`) cubre texto, Office (DOCX/PPTX/XLSX), PDF digital (`pdfcpu`), e imágenes vía OCR Bifrost. Tika sigue siendo el escape hatch para formatos legacy y PDFs escaneados “duros”.
+
+### Cuándo puedes apagar el sidecar
+
+| Condición | Criterio práctico |
+|-----------|-------------------|
+| Default de producto | Settings → Extraction → mode **`internal`** (global) y colecciones críticas sin override `tika` |
+| Formatos | No dependes de `.doc` legacy, EPUB exótico, ni PDFs solo-raster sin imágenes embebidas extraíbles |
+| OCR | Si indexas imágenes/PDF con figuras: OCR on + vision LLM; timeouts Bifrost aceptables |
+| Ingest | Jobs `IngestKnowledgeDocumentJob` completan; docs no se quedan en `error` por `tika unavailable` |
+| Capacidades | `GET /api/v1/app-settings/extraction-capabilities` → `tika_reachable` puede ser `false` **solo** si nadie usa mode `tika` |
+
+### Cómo deshabilitar (Helm)
+
+```bash
+# 1) Primero en UI/DB: extraction_mode=internal (global) y overrides por knowledge.
+# 2) Luego quita el sidecar (libera ~500m–1Gi RAM):
+cd deploy/k3s-dev
+helm upgrade --install gratiamesh-dev ./helm/gratiamesh \
+  -n gratiamesh -f ./helm/gratiamesh/values.yaml \
+  --set tika.enabled=false
+# (ajusta release/values a tu entorno: values-prod.yaml, etc.)
+```
+
+Efectos del chart:
+
+- No se despliega `templates/tika.yaml`.
+- `TIKA_BASE_URL` **no** se inyecta en el ConfigMap de API/worker.
+- NetworkPolicy deja de abrir el puerto Tika.
+
+Si algún knowledge (o el default) sigue en mode `tika`, el ingest falla con `extraction mode unavailable: TIKA_BASE_URL unset…` (o probe fallido). No hay fallback silencioso a `internal`.
+
+### Rollback
+
+```bash
+helm upgrade ... --set tika.enabled=true
+# Esperar ready del pod tika, luego:
+curl -fsS "$TIKA_BASE_URL/version"
+```
+
+Settings UI muestra aviso si mode=`tika` y `tika_reachable=false`.
+
+### Ahorro esperado
+
+Ver tabla “Sizing delta” más abajo (quitar Tika ≈ **−500 m CPU / −768 Mi RAM** de limits típicos). En nodos pequeños (VPS 4 Gi) suele ser la palanca más barata **antes** de externalizar SeaweedFS.
+
+---
+
 ## Reemplazos PAYG para Tika y SeaweedFS (backlog)
 
 > **Estado:** investigación previa. **No implementado** en el chart actual. Las cifras siguientes sirven para decidir si promover algún candidato a backlog de producto y cuánto costaría en cada entorno cloud.
@@ -583,7 +635,7 @@ Solo si **no** usas el chart Helm (VM, Docker suelto, K8s propio):
 ```bash
 DATABASE_URL=postgres://user:pass@host:5432/gratia?sslmode=require&search_path=gratia,public
 BIFROST_BASE_URL=http://bifrost:8080
-TIKA_BASE_URL=http://tika:9998
+TIKA_BASE_URL=http://tika:9998   # omitir si tika.enabled=false y extraction_mode=internal
 JWT_SECRET=<mínimo 32 caracteres>
 S3_ENDPOINT=...
 ```

@@ -83,7 +83,9 @@ func ensureTikaReachable(ctx context.Context) error {
 	}
 	base := strings.TrimSpace(os.Getenv("TIKA_BASE_URL"))
 	if base == "" {
-		base = "http://localhost:9998"
+		tikaProbeCache = false
+		tikaProbeAt = time.Now()
+		return fmt.Errorf("%w: TIKA_BASE_URL unset (tika sidecar disabled or not configured)", ErrModeUnavailable)
 	}
 	if _, err := url.Parse(base); err != nil {
 		return fmt.Errorf("%w: invalid TIKA_BASE_URL", ErrModeUnavailable)
