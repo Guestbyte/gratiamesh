@@ -28,10 +28,18 @@ func ComputeKnowledgeDisplayStatus(in KnowledgeStatusInput) string {
 		}
 		return "ready"
 	}
-	if in.IndexActive || in.PendingIngestJobs > 0 || in.ProcessingDocs > 0 || in.PendingDocs > 0 {
+	stored := strings.ToLower(strings.TrimSpace(in.StoredStatus))
+	busyDocs := in.PendingIngestJobs > 0 || in.ProcessingDocs > 0 || in.PendingDocs > 0
+	if in.IndexActive || busyDocs {
+		// Stuck index lock after a soft embedding failure leaves StoredStatus=degraded
+		// with IndexActive still true; prefer degraded so the UI is not stuck on
+		// "processing" while last_error already explains the embedding gap.
+		if stored == "degraded" && !busyDocs {
+			return "degraded"
+		}
 		return "processing"
 	}
-	if strings.EqualFold(strings.TrimSpace(in.StoredStatus), "degraded") {
+	if stored == "degraded" {
 		return "degraded"
 	}
 	if in.Total > 0 && in.ErrorCount > 0 && in.Ready == 0 {

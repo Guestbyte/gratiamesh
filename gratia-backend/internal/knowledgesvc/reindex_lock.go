@@ -29,7 +29,9 @@ func withKnowledgeReindexLock(ctx context.Context, knowledgeID uuid.UUID, fn fun
 		return ErrIndexInProgress
 	}
 	defer func() {
-		_, _ = db.Pool.Exec(ctx, `SELECT pg_advisory_unlock($1)`, key)
+		// Unlock must not depend on a cancelled request context.
+		unlockCtx := context.WithoutCancel(ctx)
+		_, _ = db.Pool.Exec(unlockCtx, `SELECT pg_advisory_unlock($1)`, key)
 	}()
 	return fn()
 }
