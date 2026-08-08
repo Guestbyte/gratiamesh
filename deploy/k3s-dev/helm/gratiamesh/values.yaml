@@ -160,6 +160,13 @@ apiConfig:
     address: ""
     timeoutSeconds: 30
 
+  # LangSmith OTLP traces (opt-in). API key goes to Secret; never commit real keys.
+  langsmith:
+    tracing: false
+    endpoint: "https://api.smith.langchain.com"
+    project: ""
+    apiKey: ""
+
 # ----------------------------------------------------------------------------
 # Configuración del worker
 # ----------------------------------------------------------------------------

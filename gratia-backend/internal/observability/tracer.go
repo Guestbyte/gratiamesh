@@ -23,6 +23,16 @@ var (
 )
 
 func InitTracer(serviceName string) func() {
+	// Prefer LangSmith when LANGSMITH_TRACING + API key are set (platform UI vars).
+	if cfg := langsmithOTLPConfigFromEnv(); cfg != nil {
+		if err := initOTLPTracer(serviceName, cfg.TracesURL, cfg.Headers); err != nil {
+			log.Printf("[observability] LangSmith OTLP init failed: %v", err)
+		} else {
+			log.Printf("[observability] LangSmith OTLP enabled url=%s project=%s", cfg.TracesURL, langsmithProjectFromEnv())
+			return shutdownTracer
+		}
+	}
+
 	if cfg := langfuseOTLPConfigFromEnv(); cfg != nil {
 		if err := initOTLPTracer(serviceName, cfg.TracesURL, cfg.Headers); err != nil {
 			log.Printf("[observability] Langfuse OTLP init failed: %v", err)
