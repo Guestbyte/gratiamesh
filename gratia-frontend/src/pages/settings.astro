@@ -211,8 +211,8 @@ export const prerender = true;
             <p class="text-xs text-[var(--text-muted)] mt-1 m-0">Internal covers text, DOCX/PPTX/XLSX and digital PDF (pdfcpu). Tika remains available for legacy/scanned docs.</p>
             <div id="settings-extraction-internal-hint" class="hidden mt-2 p-3 rounded-lg text-sm space-y-1" style="background: color-mix(in srgb, var(--gm-core-amber) 14%, transparent); color: var(--badge-warning-fg);" role="status">
               <div class="font-semibold">Internal default — formats</div>
-              <p class="m-0 font-mono text-xs">.txt · .md · .html · .csv · .xml · .json · .yaml · .docx · .pptx · .xlsx · .pdf</p>
-              <p class="m-0 text-xs">Collections that inherit this default use the in-process stack. Keep Tika as global default until you are ready.</p>
+              <p class="m-0 font-mono text-xs">.txt · .md · .html · .csv · .xml · .json · .yaml · .docx · .pptx · .xlsx · .pdf · .png · .jpg · .webp · .gif</p>
+              <p class="m-0 text-xs">Images need OCR (vision LLM) enabled below. Collections that inherit this default use the in-process stack.</p>
             </div>
           </div>
 
@@ -231,7 +231,7 @@ export const prerender = true;
             <input type="checkbox" id="app-extraction-ocr-enabled" class="accent-[var(--accent)]" />
             Enable OCR via Bifrost multimodal
           </label>
-          <p class="text-xs text-[var(--text-muted)] m-0">Best-effort on images embedded in PDFs (pdfcpu). Scanned page rasterization is not supported — use Tika for those.</p>
+          <p class="text-xs text-[var(--text-muted)] m-0">Describes standalone images (png/jpeg/webp/gif) and images embedded in PDFs. Scanned PDF pages without embedded rasters still need Tika.</p>
           <div>
             <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-extraction-ocr-llm">
               Vision LLM
@@ -245,7 +245,7 @@ export const prerender = true;
             <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-extraction-ocr-config">
               OCR config (JSON)
             </label>
-            <textarea id="app-extraction-ocr-config" class="input-field w-full max-w-2xl font-mono text-xs" rows="4" placeholder='{"prompt":"...", "timeout_seconds": 60, "max_images": 16, "concurrency": 4}'>{}</textarea>
+            <textarea id="app-extraction-ocr-config" class="input-field w-full max-w-2xl font-mono text-xs" rows="4" placeholder='{"prompt":"...","prompt_image":"...","timeout_seconds":60,"max_images":16,"concurrency":4}'>{}</textarea>
           </div>
         </fieldset>
 

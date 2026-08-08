@@ -161,24 +161,25 @@ func UploadKnowledge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ingestErr := knowledgesvc.IngestDocument(ctx, queries, doc.ID)
-	k, _ := queries.GetKnowledgeByID(ctx, knowledgeID)
-	if ingestErr != nil && !errors.Is(ingestErr, knowledgesvc.ErrEmbeddingUnavailable) {
-		httpx.WriteErrorFromErr(w, http.StatusUnprocessableEntity, fmt.Errorf("ingest: %w", ingestErr))
+	if err := knowledgesvc.EnqueueDocumentIngest(ctx, queries, doc.ID); err != nil {
+		httpx.WriteInternalError(w, "handlers/knowledge_upload", fmt.Errorf("enqueue ingest: %w", err))
 		return
 	}
 
+	k, _ := queries.GetKnowledgeByID(ctx, knowledgeID)
+	status := "pending"
+	if k.ID != uuid.Nil && k.Status != "" {
+		status = k.Status
+	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	resp := map[string]interface{}{
+	w.WriteHeader(http.StatusAccepted)
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"knowledge_id": knowledgeID,
 		"document_id":  doc.ID,
-		"status":       k.Status,
-	}
-	if ingestErr != nil {
-		resp["embedding_warning"] = friendlyEmbeddingError(ingestErr)
-	}
-	_ = json.NewEncoder(w).Encode(resp)
+		"status":       status,
+		"document_status": "pending",
+		"queued":       true,
+	})
 }
 
 func ReindexKnowledge(w http.ResponseWriter, r *http.Request) {

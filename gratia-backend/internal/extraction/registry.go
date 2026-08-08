@@ -57,6 +57,7 @@ func NewDefaultRegistry(tika *TikaClient) Registry {
 	r.register(ModeInternal, []string{mimePPTX}, NewPPTXExtractor())
 	r.register(ModeInternal, []string{mimeXLSX}, NewXLSXExtractor())
 	r.register(ModeInternal, []string{mimePDF}, NewPDFCPUExtractor())
+	r.register(ModeInternal, ImageContentTypes, NewImageExtractor())
 
 	r.modeOrder = []Mode{ModeTika, ModeInternal}
 	return r

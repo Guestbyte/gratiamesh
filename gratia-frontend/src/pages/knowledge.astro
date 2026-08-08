@@ -397,8 +397,8 @@ export const prerender = true;
           </p>
           <div id="create-extraction-internal-hint" class="hidden mt-2 p-3 rounded-lg text-sm space-y-1" style="background: color-mix(in srgb, var(--gm-core-amber) 14%, transparent); color: var(--badge-warning-fg);" role="status">
             <div class="font-semibold">Internal stack — supported formats</div>
-            <p class="m-0 font-mono text-xs">.txt · .md · .html · .csv · .xml · .json · .yaml · .docx · .pptx · .xlsx · .pdf</p>
-            <p class="m-0 text-xs">Legacy <code>.doc</code> and scanned PDFs without embedded images: prefer Tika. OCR for embedded PDF images is configured in Settings.</p>
+            <p class="m-0 font-mono text-xs">.txt · .md · .html · .csv · .xml · .json · .yaml · .docx · .pptx · .xlsx · .pdf · .png · .jpg · .webp · .gif</p>
+            <p class="m-0 text-xs">Images need OCR (vision LLM) in Settings. Legacy <code>.doc</code> and scanned PDFs without embedded images: prefer Tika.</p>
           </div>
         </div>
         <div class="flex gap-2 justify-end">
@@ -576,7 +576,7 @@ export const prerender = true;
           <p id="detail-format-note" class="m-0"></p>
         </div>
         <div id="detail-upload-zone" class="hidden border border-dashed border-[var(--border)] rounded p-4 mb-4 text-center">
-          <input type="file" id="detail-file" class="hidden" accept=".txt,.pdf,.docx,.doc,.html,.md,.json" />
+          <input type="file" id="detail-file" class="hidden" accept=".txt,.pdf,.docx,.doc,.html,.md,.json,.pptx,.xlsx,.png,.jpg,.jpeg,.webp,.gif" />
           <button type="button" id="detail-upload-btn" class="btn-secondary btn-sm" onclick="document.getElementById('detail-file').click()">Add file</button>
           <div id="detail-upload-spinner" class="hidden flex items-center justify-center gap-2 text-[var(--text-muted)] text-sm mt-2">
             <svg class="animate-spin h-4 w-4 text-[var(--accent)]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -870,8 +870,8 @@ export const prerender = true;
           </p>
           <div id="edit-extraction-internal-hint" class="hidden mt-2 p-3 rounded-lg text-sm space-y-1" style="background: color-mix(in srgb, var(--gm-core-amber) 14%, transparent); color: var(--badge-warning-fg);" role="status">
             <div class="font-semibold">Internal stack — supported formats</div>
-            <p class="m-0 font-mono text-xs">.txt · .md · .html · .csv · .xml · .json · .yaml · .docx · .pptx · .xlsx · .pdf</p>
-            <p class="m-0 text-xs">Legacy <code>.doc</code> and hard scanned PDFs: prefer Tika. OCR for embedded images is global (Settings).</p>
+            <p class="m-0 font-mono text-xs">.txt · .md · .html · .csv · .xml · .json · .yaml · .docx · .pptx · .xlsx · .pdf · .png · .jpg · .webp · .gif</p>
+            <p class="m-0 text-xs">Images need OCR (vision LLM) in Settings. Legacy <code>.doc</code> and hard scanned PDFs: prefer Tika.</p>
           </div>
         </div>
         <p id="edit-save-error" class="hidden text-sm text-[var(--danger)] m-0" role="alert"></p>

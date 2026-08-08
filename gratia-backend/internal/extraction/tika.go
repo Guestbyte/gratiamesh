@@ -122,6 +122,31 @@ func (t *TikaClient) Extract(ctx context.Context, contentType, fileName string, 
 }
 
 // Chunk splits cleaned text using recursive paragraph/sentence boundaries.
+// Standalone image descriptions (Fase 5b) prefer a single whole chunk when
+// they fit within ~3× chunkSize so RAG keeps OCR + objects + description together.
 func Chunk(text string, size, overlap int) []string {
+	if PreferWholeImageDesc(text, size) {
+		cleaned := CleanText(text)
+		if cleaned == "" {
+			return nil
+		}
+		return []string{cleaned}
+	}
 	return RecursiveChunk(text, size, overlap)
+}
+
+// PreferWholeImageDesc reports whether text is an image_desc document that
+// should stay as one chunk for retrieval quality.
+func PreferWholeImageDesc(text string, chunkSize int) bool {
+	if !strings.Contains(text, ContentKindImageDesc) {
+		return false
+	}
+	if chunkSize <= 0 {
+		chunkSize = 800
+	}
+	max := chunkSize * 3
+	if max < 2400 {
+		max = 2400
+	}
+	return len(CleanText(text)) <= max
 }
