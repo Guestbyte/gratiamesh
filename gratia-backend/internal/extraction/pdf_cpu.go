@@ -73,9 +73,13 @@ func extractPDF(ctx context.Context, raw []byte, opts ExtractOptions) (string, [
 	conf.ValidationMode = model.ValidationRelaxed
 
 	var pages []string
+	pageCount := 0
 	err := api.ExtractContent(bytes.NewReader(raw), nil, func(rd io.Reader, pageNr int) error {
 		if err := ctx.Err(); err != nil {
 			return err
+		}
+		if pageNr > pageCount {
+			pageCount = pageNr
 		}
 		b, err := io.ReadAll(io.LimitReader(rd, MaxZipSingleEntry))
 		if err != nil {
@@ -107,10 +111,35 @@ func extractPDF(ctx context.Context, raw []byte, opts ExtractOptions) (string, [
 			}
 			text += ocrText
 		}
+
+		// Scanned PDFs: rasterize pages with poppler and run vision OCR.
+		if PDFNeedsPageRasterOCR(text, pageCount) {
+			cfg := DefaultOCRConfig(opts.OCRConfig)
+			maxPages := cfg.MaxImages
+			if maxPages <= 0 {
+				maxPages = defaultPDFRasterMaxPages
+			}
+			rasterImgs, rastErr := RasterizePDFPages(ctx, raw, maxPages, defaultPDFRasterDPI)
+			if rastErr != nil {
+				warnings = append(warnings, fmt.Sprintf("pdf page raster OCR skipped: %v", rastErr))
+			} else {
+				pageOCR, pageWarn, pageErr := describeRasterPDFPages(ctx, cfg, rasterImgs)
+				warnings = append(warnings, pageWarn...)
+				if pageErr != nil {
+					warnings = append(warnings, fmt.Sprintf("pdf page raster OCR: %v", pageErr))
+				}
+				if strings.TrimSpace(pageOCR) != "" {
+					if text != "" {
+						text += "\n\n"
+					}
+					text += pageOCR
+				}
+			}
+		}
 	}
 
 	if text == "" {
-		warnings = append(warnings, "pdfcpu extracted no text (scanned PDF? enable OCR or use mode tika)")
+		warnings = append(warnings, "pdfcpu extracted no text (scanned PDF? enable OCR + poppler-utils, or use mode tika)")
 	}
 	return text, warnings, nil
 }

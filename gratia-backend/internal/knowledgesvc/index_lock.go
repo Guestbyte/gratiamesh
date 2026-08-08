@@ -86,6 +86,13 @@ func KnowledgeIndexRunActive(ctx context.Context, q *db.Queries, knowledgeID uui
 	if syncN > 0 {
 		return true, nil
 	}
+	reindexN, err := q.CountPendingReindexJobsForKnowledge(ctx, knowledgeID)
+	if err != nil {
+		return false, err
+	}
+	if reindexN > 0 {
+		return true, nil
+	}
 	_, _ = ReconcileIngestJobsWithTerminalDocuments(ctx, q, knowledgeID)
 	ingestN, err := q.CountPendingIngestJobsForKnowledge(ctx, knowledgeID)
 	if err != nil {

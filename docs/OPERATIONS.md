@@ -36,7 +36,9 @@ curl http://localhost:8080/api/v1/version
 | `gratia_tika_extraction_duration` | histogram | Duración de extracción Tika |
 | `gratia_tika_extraction_errors_total` | counter | Errores de extracción Tika |
 
-> Extracción **internal** (pdfcpu / Office / vision OCR): hoy se observa vía logs del worker (`[IngestKnowledgeDocument]`, `[extraction/ocr]`, `[IndexRun]`) y estado de documentos/jobs. Contadores Prometheus `gratia_extraction_*` están en el plan ([`PLAN_EXTRACTION_INTERNAL.md`](PLAN_EXTRACTION_INTERNAL.md) §10) como backlog de observabilidad.
+> Extracción **internal** (pdfcpu / Office / vision OCR): logs del worker (`[IngestKnowledgeDocument]`, `[extraction/ocr]`, `[ReindexKnowledge]`, `[IndexRun]`). Contadores Prometheus `gratia_extraction_ocr_images_total{status=ok|error|skipped}`.
+>
+> **PDF escaneado (internal):** si el texto digital es escaso y OCR está on, el worker rasteriza páginas con **poppler `pdftoppm`** (paquete `poppler-utils` en imagen worker). Sin binario → warning y se recomienda Tika. No usa MuPDF/go-fitz.
 
 ### Alertas Recomendadas (Prometheus Rules)
 

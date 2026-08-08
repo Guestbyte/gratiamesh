@@ -4019,6 +4019,8 @@
             infoOnly: true,
             danger: true,
           });
+        } else if (data.reindex_queued) {
+          window.sofiaToast?.('Updated — reindex queued on the worker', 'success');
         } else if (data.reindexed) {
           window.sofiaToast?.('Updated and reindexed with the new embedding model', 'success');
         } else if (data.reextract_required) {
@@ -4092,6 +4094,8 @@
             infoOnly: true,
             danger: true,
           });
+        } else if (data.queued || res.status === 202) {
+          window.sofiaToast?.('Reindex queued — running on the worker', 'success');
         } else if (data.embedding_error) {
           await window.sofiaConfirm?.({
             title: 'Reindex completed with embedding warning',

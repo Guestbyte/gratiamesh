@@ -465,6 +465,20 @@ func (q *Queries) CountPendingIngestJobsForKnowledge(ctx context.Context, knowle
 	return column_1, err
 }
 
+const countPendingReindexJobsForKnowledge = `-- name: CountPendingReindexJobsForKnowledge :one
+SELECT COUNT(*)::bigint FROM gratia.background_jobs AS j
+WHERE j.kind = 'ReindexKnowledgeJob'
+  AND j.status IN ('pending', 'running')
+  AND (j.args->>'knowledge_id')::uuid = $1::uuid
+`
+
+func (q *Queries) CountPendingReindexJobsForKnowledge(ctx context.Context, kid uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingReindexJobsForKnowledge, kid)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countPendingSyncJobsForKnowledge = `-- name: CountPendingSyncJobsForKnowledge :one
 SELECT COUNT(*)::bigint FROM gratia.background_jobs AS j
 WHERE j.kind IN (

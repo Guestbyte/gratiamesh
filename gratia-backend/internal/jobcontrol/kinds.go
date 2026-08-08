@@ -17,4 +17,5 @@ var KnownKinds = []KindMeta{
 	{Kind: "AgentRunJob", Description: "Async agent graph execution"},
 	{Kind: "ReconcileBifrostJob", Description: "Mirror LLM providers and API keys into Bifrost gateway"},
 	{Kind: "ReindexEmbeddingsJob", Description: "Rebuild chunk embeddings for a collection"},
+	{Kind: "ReindexKnowledgeJob", Description: "Rebuild chunks and embeddings for a collection"},
 }

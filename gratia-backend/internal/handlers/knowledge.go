@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 
@@ -76,10 +75,11 @@ type UpdateKnowledgeRequest struct {
 // UpdateKnowledgeResponse extends the knowledge row with reindex feedback.
 type UpdateKnowledgeResponse struct {
 	db.GratiaKnowledge
-	Reindexed        bool   `json:"reindexed"`
-	EmbeddingWarning string `json:"embedding_warning,omitempty"`
-	DocumentCount    int64  `json:"document_count,omitempty"`
-	ReextractRequired bool  `json:"reextract_required,omitempty"`
+	Reindexed         bool   `json:"reindexed"`
+	ReindexQueued     bool   `json:"reindex_queued,omitempty"`
+	EmbeddingWarning  string `json:"embedding_warning,omitempty"`
+	DocumentCount     int64  `json:"document_count,omitempty"`
+	ReextractRequired bool   `json:"reextract_required,omitempty"`
 }
 
 func ListKnowledge(w http.ResponseWriter, r *http.Request) {
@@ -199,13 +199,22 @@ func ListKnowledge(w http.ResponseWriter, r *http.Request) {
 		}
 		pendingIngest := make(map[uuid.UUID]int64)
 		rows3, err := db.Pool.Query(ctx,
-			`SELECT d.knowledge_id, COUNT(*)::bigint
-			 FROM gratia.background_jobs j
-			 INNER JOIN gratia.knowledge_documents d ON d.id = (j.args->>'document_id')::uuid
-			 WHERE d.knowledge_id = ANY($1)
-			   AND j.kind = 'IngestKnowledgeDocumentJob'
-			   AND j.status IN ('pending', 'running')
-			 GROUP BY d.knowledge_id`,
+			`SELECT kid, SUM(n)::bigint FROM (
+			   SELECT d.knowledge_id AS kid, COUNT(*)::bigint AS n
+			   FROM gratia.background_jobs j
+			   INNER JOIN gratia.knowledge_documents d ON d.id = (j.args->>'document_id')::uuid
+			   WHERE d.knowledge_id = ANY($1)
+			     AND j.kind = 'IngestKnowledgeDocumentJob'
+			     AND j.status IN ('pending', 'running')
+			   GROUP BY d.knowledge_id
+			   UNION ALL
+			   SELECT (j.args->>'knowledge_id')::uuid AS kid, COUNT(*)::bigint AS n
+			   FROM gratia.background_jobs j
+			   WHERE (j.args->>'knowledge_id')::uuid = ANY($1)
+			     AND j.kind = 'ReindexKnowledgeJob'
+			     AND j.status IN ('pending', 'running')
+			   GROUP BY 1
+			 ) t GROUP BY kid`,
 			ids)
 		if err == nil {
 			for rows3.Next() {
@@ -546,20 +555,15 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 
 	resp := UpdateKnowledgeResponse{GratiaKnowledge: k, ReextractRequired: reextractRequired}
 	if embeddingChanged {
-		reRes, reErr := knowledgesvc.ReindexKnowledge(ctx, queries, id)
-		if reErr != nil {
-			if errors.Is(reErr, knowledgesvc.ErrIndexInProgress) {
-				httpx.WriteError(w, http.StatusConflict, reErr.Error())
+		if err := knowledgesvc.EnqueueKnowledgeReindex(ctx, queries, id, "embedding_change"); err != nil {
+			if errors.Is(err, knowledgesvc.ErrIndexInProgress) {
+				httpx.WriteError(w, http.StatusConflict, err.Error())
 				return
 			}
-			httpx.WriteErrorFromErr(w, http.StatusUnprocessableEntity, reErr)
+			httpx.WriteErrorFromErr(w, http.StatusUnprocessableEntity, err)
 			return
 		}
-		if reRes.EmbeddingError != "" {
-			resp.EmbeddingWarning = friendlyEmbeddingError(fmt.Errorf("%w: %s", knowledgesvc.ErrEmbeddingUnavailable, reRes.EmbeddingError))
-		}
-		resp.Reindexed = true
-		resp.DocumentCount += int64(reRes.Documents)
+		resp.ReindexQueued = true
 		if refreshed, err := queries.GetKnowledgeByID(ctx, id); err == nil {
 			resp.GratiaKnowledge = refreshed
 		}
