@@ -35,7 +35,18 @@ var ErrEmbeddingUnavailable = errors.New("embeddings unavailable")
 // only the new doc) keeps chunk ordinals consistent on retries — the
 // chunks table has a UNIQUE (knowledge_id, ord) constraint that would
 // otherwise blow up on duplicate ords.
+
+// IngestOptions controls optional ingest behavior for a single document job.
+type IngestOptions struct {
+	SkipOCR bool
+}
+
 func IngestDocument(ctx context.Context, q *db.Queries, docID uuid.UUID) error {
+	return IngestDocumentWithOpts(ctx, q, docID, IngestOptions{})
+}
+
+// IngestDocumentWithOpts is IngestDocument with job-level OCR skip (sync budgets).
+func IngestDocumentWithOpts(ctx context.Context, q *db.Queries, docID uuid.UUID, opts IngestOptions) error {
 	doc, err := q.GetKnowledgeDocumentByID(ctx, docID)
 	if err != nil {
 		// Document was removed (e.g. S3 tombstone) while a job was still queued.
@@ -59,7 +70,7 @@ func IngestDocument(ctx context.Context, q *db.Queries, docID uuid.UUID) error {
 			markDocError(ctx, q, docID, k.ID, "load file: "+err.Error())
 			return err
 		}
-		text, err = extractText(ctx, q, doc.KnowledgeID, contentType, doc.FileName, raw)
+		text, err = extractText(ctx, q, doc.KnowledgeID, contentType, doc.FileName, pgText(doc.SourceURI), raw, opts.SkipOCR)
 		if err != nil {
 			markDocError(ctx, q, docID, k.ID, "extraction: "+err.Error())
 			return err

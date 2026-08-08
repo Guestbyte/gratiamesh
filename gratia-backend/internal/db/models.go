@@ -356,6 +356,8 @@ type GratiaKnowledge struct {
 	Microsoft365DriveID        pgtype.Text        `db:"microsoft365_drive_id" json:"microsoft365DriveId"`
 	// inherit = app_settings.extraction_mode; tika|internal = override. Applies to all documents in this knowledge.
 	ExtractionMode string `db:"extraction_mode" json:"extractionMode"`
+	// inherit = app_settings.extraction_ocr_enabled; on|off = force OCR for this collection (mode internal only).
+	ExtractionOcrMode string `db:"extraction_ocr_mode" json:"extractionOcrMode"`
 }
 
 type GratiaKnowledgeChunk struct {

@@ -10,6 +10,7 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/extraction"
 	"gratia/internal/llmgateway"
+	"gratia/internal/metrics"
 	"gratia/internal/storage"
 
 	"github.com/google/uuid"
@@ -97,7 +98,8 @@ func loadDocumentBytesFromS3Source(ctx context.Context, doc db.GratiaKnowledgeDo
 // JSON, etc.) run without consulting Tika even in tika mode. The registry
 // is fetched from DefaultRegistry(); callers may override by passing nil
 // and using extractTextWithRegistry for tests.
-func extractText(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, contentType, fileName string, raw []byte) (string, error) {
+// jobSkipOCR comes from IngestKnowledgeDocumentJob when sync OCR budget is hit.
+func extractText(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, contentType, fileName, sourceURI string, raw []byte, jobSkipOCR bool) (string, error) {
 	if len(raw) == 0 {
 		return "", fmt.Errorf("empty file")
 	}
@@ -130,20 +132,36 @@ func extractText(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, cont
 		MaxBytes: maxBytes,
 	}
 	if mode == extraction.ModeInternal {
-		opts.OCREnabled = settings.ExtractionOcrEnabled
-		if opts.OCREnabled {
-			ocrCfg := extraction.ParseOCRConfigJSON(settings.ExtractionOcrConfig)
-			if settings.ExtractionOcrLLMID.Valid {
-				ocrCfg.LLMID = settings.ExtractionOcrLLMID.UUID
-				if llm, llmErr := q.GetLLMByID(ctx, settings.ExtractionOcrLLMID.UUID); llmErr == nil && llm.Enabled {
-					modelName := llmgateway.EffectiveModelName(llm.ModelName, llm.Name)
-					ocrCfg.Model = llmgateway.BifrostModelID(llm.Provider, modelName)
-				}
+		k, kerr := q.GetKnowledgeByID(ctx, knowledgeID)
+		if kerr != nil {
+			return "", fmt.Errorf("get knowledge for OCR: %w", kerr)
+		}
+		ocrCfg := extraction.ParseOCRConfigJSON(settings.ExtractionOcrConfig)
+		if settings.ExtractionOcrLLMID.Valid {
+			ocrCfg.LLMID = settings.ExtractionOcrLLMID.UUID
+			if llm, llmErr := q.GetLLMByID(ctx, settings.ExtractionOcrLLMID.UUID); llmErr == nil && llm.Enabled {
+				modelName := llmgateway.EffectiveModelName(llm.ModelName, llm.Name)
+				ocrCfg.Model = llmgateway.BifrostModelID(llm.Provider, modelName)
 			}
-			opts.OCRConfig = ocrCfg
-			if strings.TrimSpace(opts.OCRConfig.Model) == "" {
+		}
+		enabled, reason := ResolveOCREnabled(k, settings.ExtractionOcrEnabled, ocrCfg, fileName, sourceURI, jobSkipOCR)
+		opts.OCREnabled = enabled
+		opts.OCRConfig = ocrCfg
+		if opts.OCREnabled && strings.TrimSpace(opts.OCRConfig.Model) == "" {
+			opts.OCREnabled = false
+			reason = extraction.OCRSkipDisabled
+		}
+		// Day budget for standalone images (PDF embedded images check per call).
+		if opts.OCREnabled && extraction.LooksLikeImageFile(fileName) {
+			if !extraction.TryConsumeOCRDayBudget(1, ocrCfg.MaxImagesPerDay) {
 				opts.OCREnabled = false
+				reason = extraction.OCRSkipDayBudget
 			}
+		}
+		if !opts.OCREnabled && isImageContentType(ct, fileName) {
+			metrics.AddOCRImage("skipped")
+			body := fmt.Sprintf("### Visible text (OCR)\n(none)\n\n### Description\nOCR skipped (%s).", reason)
+			return extraction.FormatImageKnowledgeMarkdown(fileName, ct, body), nil
 		}
 	}
 	res, err := ex.Extract(ctx, bytes.NewReader(raw), opts)
@@ -151,6 +169,19 @@ func extractText(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, cont
 		return "", err
 	}
 	return res.Text, nil
+}
+
+func isImageContentType(ct, fileName string) bool {
+	lc := strings.ToLower(strings.TrimSpace(ct))
+	switch {
+	case strings.HasPrefix(lc, "image/png"),
+		strings.HasPrefix(lc, "image/jpeg"),
+		strings.HasPrefix(lc, "image/jpg"),
+		strings.HasPrefix(lc, "image/webp"),
+		strings.HasPrefix(lc, "image/gif"):
+		return true
+	}
+	return extraction.LooksLikeImageFile(fileName)
 }
 
 // isPlainTextLike returns true for content types / extensions that bypass

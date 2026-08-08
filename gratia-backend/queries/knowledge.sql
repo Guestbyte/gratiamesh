@@ -52,6 +52,7 @@ SET name = sqlc.arg('name'),
     microsoft365_file_pattern = COALESCE(sqlc.narg('microsoft365_file_pattern'), microsoft365_file_pattern),
     microsoft365_recursive = COALESCE(sqlc.narg('microsoft365_recursive'), microsoft365_recursive),
     extraction_mode = COALESCE(sqlc.narg('extraction_mode'), extraction_mode),
+    extraction_ocr_mode = COALESCE(sqlc.narg('extraction_ocr_mode'), extraction_ocr_mode),
     updated_at = now()
 WHERE id = sqlc.arg('id')
 RETURNING *;
@@ -175,3 +176,10 @@ WHERE id = $1;
 UPDATE gratia.knowledge
 SET web_last_crawl_at = $2, web_page_count = $3, updated_at = now()
 WHERE id = $1;
+
+-- name: UpdateKnowledgeExtractionOCRMode :one
+UPDATE gratia.knowledge
+SET extraction_ocr_mode = $2, updated_at = now()
+WHERE id = $1
+RETURNING *;
+

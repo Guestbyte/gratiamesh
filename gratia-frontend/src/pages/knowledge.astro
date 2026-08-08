@@ -400,6 +400,12 @@ export const prerender = true;
             <p class="m-0 font-mono text-xs">.txt · .md · .html · .csv · .xml · .json · .yaml · .docx · .pptx · .xlsx · .pdf · .png · .jpg · .webp · .gif</p>
             <p class="m-0 text-xs">Images need OCR (vision LLM) in Settings. Legacy <code>.doc</code> and scanned PDFs without embedded images: prefer Tika.</p>
           </div>
+          <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1 mt-3" for="create-extraction-ocr-mode">OCR override</label>
+          <select id="create-extraction-ocr-mode" class="input-field w-full">
+            <option value="inherit" selected>Inherit global OCR setting</option>
+            <option value="on">Force OCR on (vision LLM)</option>
+            <option value="off">Force OCR off</option>
+          </select>
         </div>
         <div class="flex gap-2 justify-end">
           <button type="button" class="btn-ghost" onclick="closeOverlayModal('createModal')">Cancel</button>
@@ -873,6 +879,15 @@ export const prerender = true;
             <p class="m-0 font-mono text-xs">.txt · .md · .html · .csv · .xml · .json · .yaml · .docx · .pptx · .xlsx · .pdf · .png · .jpg · .webp · .gif</p>
             <p class="m-0 text-xs">Images need OCR (vision LLM) in Settings. Legacy <code>.doc</code> and hard scanned PDFs: prefer Tika.</p>
           </div>
+          <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1 mt-3" for="edit-extraction-ocr-mode">OCR override</label>
+          <select id="edit-extraction-ocr-mode" class="input-field w-full">
+            <option value="inherit">Inherit global OCR setting</option>
+            <option value="on">Force OCR on (vision LLM)</option>
+            <option value="off">Force OCR off</option>
+          </select>
+          <p class="text-xs text-[var(--text-muted)] mt-1">
+            Caps and skip_globs still come from Settings → OCR config JSON.
+          </p>
         </div>
         <p id="edit-save-error" class="hidden text-sm text-[var(--danger)] m-0" role="alert"></p>
         <div class="flex gap-2 justify-end flex-wrap">

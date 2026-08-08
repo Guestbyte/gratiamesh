@@ -270,6 +270,7 @@ type Querier interface {
 	UpdateKnowledgeDocumentStatus(ctx context.Context, arg UpdateKnowledgeDocumentStatusParams) error
 	UpdateKnowledgeEmbeddingLLM(ctx context.Context, arg UpdateKnowledgeEmbeddingLLMParams) (GratiaKnowledge, error)
 	UpdateKnowledgeError(ctx context.Context, arg UpdateKnowledgeErrorParams) error
+	UpdateKnowledgeExtractionOCRMode(ctx context.Context, arg UpdateKnowledgeExtractionOCRModeParams) (GratiaKnowledge, error)
 	UpdateKnowledgeGitLastCommit(ctx context.Context, arg UpdateKnowledgeGitLastCommitParams) error
 	UpdateKnowledgeGraphConfig(ctx context.Context, arg UpdateKnowledgeGraphConfigParams) (GratiaKnowledge, error)
 	UpdateKnowledgeIndexRunProgress(ctx context.Context, arg UpdateKnowledgeIndexRunProgressParams) (GratiaKnowledgeIndexRun, error)

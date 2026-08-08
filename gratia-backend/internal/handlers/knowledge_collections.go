@@ -45,6 +45,7 @@ type CreateKnowledgeCollectionRequest struct {
 	Microsoft365FilePattern     string          `json:"microsoft365_file_pattern,omitempty"`
 	Microsoft365Recursive       *bool           `json:"microsoft365_recursive,omitempty"`
 	ExtractionMode              string          `json:"extraction_mode,omitempty"`
+	ExtractionOCRMode           string          `json:"extraction_ocr_mode,omitempty"`
 }
 
 type KnowledgeDetailResponse struct {
@@ -254,6 +255,17 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	extractionOCRMode := strings.TrimSpace(req.ExtractionOCRMode)
+	switch extractionOCRMode {
+	case "", "inherit", "on", "off":
+		if extractionOCRMode == "" {
+			extractionOCRMode = "inherit"
+		}
+	default:
+		httpx.WriteError(w, http.StatusBadRequest, "extraction_ocr_mode must be one of inherit|on|off")
+		return
+	}
+
 	k, err := queries.CreateKnowledgeCollection(ctx, db.CreateKnowledgeCollectionParams{
 		Name:             req.Name,
 		Description:      pgtype.Text{String: req.Description, Valid: req.Description != ""},
@@ -284,6 +296,14 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge_collections", err)
 		return
+	}
+	if extractionOCRMode != "inherit" {
+		if updated, uerr := queries.UpdateKnowledgeExtractionOCRMode(ctx, db.UpdateKnowledgeExtractionOCRModeParams{
+			ID:                k.ID,
+			ExtractionOcrMode: extractionOCRMode,
+		}); uerr == nil {
+			k = updated
+		}
 	}
 
 	if sourceType == "s3" {

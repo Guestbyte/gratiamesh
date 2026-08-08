@@ -11,6 +11,7 @@ import (
 
 	"gratia/internal/appsettings"
 	"gratia/internal/db"
+	"gratia/internal/extraction"
 	"gratia/internal/storage"
 
 	"github.com/google/uuid"
@@ -21,14 +22,15 @@ const jobKindSyncKnowledgeGit = "SyncKnowledgeGitJob"
 
 // SyncGitJobArgs is stored on background_jobs for sync_knowledge_git.
 type SyncGitJobArgs struct {
-	KnowledgeID   uuid.UUID `json:"knowledge_id"`
-	FileOffset    int       `json:"file_offset,omitempty"`
-	EnqueuedTotal int       `json:"enqueued_total"`
-	Phase         string    `json:"phase,omitempty"`
-	Trigger       string    `json:"trigger,omitempty"`
-	SeenPaths     []string  `json:"seen_paths,omitempty"`
-	CloneDir      string    `json:"clone_dir,omitempty"`
-	CommitSHA     string    `json:"commit_sha,omitempty"`
+	KnowledgeID       uuid.UUID `json:"knowledge_id"`
+	FileOffset        int       `json:"file_offset,omitempty"`
+	EnqueuedTotal     int       `json:"enqueued_total"`
+	OCRImagesEnqueued int       `json:"ocr_images_enqueued,omitempty"`
+	Phase             string    `json:"phase,omitempty"`
+	Trigger           string    `json:"trigger,omitempty"`
+	SeenPaths         []string  `json:"seen_paths,omitempty"`
+	CloneDir          string    `json:"clone_dir,omitempty"`
+	CommitSHA         string    `json:"commit_sha,omitempty"`
 }
 
 // SyncGitResult summarizes a sync run (API + job).
@@ -178,6 +180,8 @@ func RunKnowledgeGitSync(ctx context.Context, q *db.Queries, args SyncGitJobArgs
 	res := &SyncGitResult{}
 	enqueued := 0
 	seen := append([]string(nil), args.SeenPaths...)
+	ocrCfg := loadOCRConfigForSync(ctx, q)
+	ocrCounter := &extraction.SyncOCRCounter{Enqueued: args.OCRImagesEnqueued}
 
 	for _, ent := range files[args.FileOffset:end] {
 		if limits.MaxEnqueue > 0 && args.EnqueuedTotal+enqueued >= limits.MaxEnqueue {
@@ -220,9 +224,11 @@ func RunKnowledgeGitSync(ctx context.Context, q *db.Queries, args SyncGitJobArgs
 			}
 		}
 
-		if err := enqueueBackgroundJob(ctx, q, jobKindIngestKnowledgeDocument, map[string]uuid.UUID{
-			"document_id": doc.ID,
-		}, ingestJobMaxAttempts, time.Time{}); err != nil {
+		skipOCR := decideSyncSkipOCR(fileName, ocrCounter, ocrCfg)
+		if err := EnqueueDocumentIngestOpts(ctx, q, IngestDocumentJobArgs{
+			DocumentID: doc.ID,
+			SkipOCR:    skipOCR,
+		}); err != nil {
 			res.Errors++
 			continue
 		}
@@ -232,15 +238,17 @@ func RunKnowledgeGitSync(ctx context.Context, q *db.Queries, args SyncGitJobArgs
 	}
 
 	args.EnqueuedTotal += enqueued
+	args.OCRImagesEnqueued = ocrCounter.Enqueued
 	args.FileOffset = end
 	args.SeenPaths = seen
 	UpdateIndexRunProgress(ctx, q, k.ID, map[string]any{
-		"phase":          "list",
-		"enqueued":       enqueued,
-		"enqueued_total": args.EnqueuedTotal,
-		"file_offset":    args.FileOffset,
-		"total_files":    len(files),
-		"commit_sha":     args.CommitSHA,
+		"phase":               "list",
+		"enqueued":            enqueued,
+		"enqueued_total":      args.EnqueuedTotal,
+		"ocr_images_enqueued": args.OCRImagesEnqueued,
+		"file_offset":         args.FileOffset,
+		"total_files":         len(files),
+		"commit_sha":          args.CommitSHA,
 	})
 
 	if args.FileOffset < len(files) {
