@@ -33,6 +33,7 @@ const (
 	KindAgentRun                = "AgentRunJob"
 	KindReconcileBifrost        = "ReconcileBifrostJob"
 	KindReindexEmbeddings       = "ReindexEmbeddingsJob"
+	KindReindexKnowledge        = "ReindexKnowledgeJob"
 	KindGraphMutation           = "GraphMutationJob"
 	KindExtractEntities         = "ExtractEntitiesJob"
 	KindReembedGraphEntities    = "ReembedGraphEntitiesJob"

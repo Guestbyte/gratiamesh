@@ -83,7 +83,7 @@ FROM debian:bookworm-slim AS runtime-worker
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-        ca-certificates tzdata libstdc++6 && \
+        ca-certificates tzdata libstdc++6 poppler-utils && \
     rm -rf /var/lib/apt/lists/*
 
 RUN groupadd -g 65532 gratia && \

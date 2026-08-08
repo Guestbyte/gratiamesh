@@ -67,6 +67,7 @@ type Querier interface {
 	CountMCPServers(ctx context.Context) (int64, error)
 	CountPendingBackgroundJobsByKind(ctx context.Context, kind string) (int64, error)
 	CountPendingIngestJobsForKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
+	CountPendingReindexJobsForKnowledge(ctx context.Context, kid uuid.UUID) (int64, error)
 	CountPendingSyncJobsForKnowledge(ctx context.Context, kid uuid.UUID) (int64, error)
 	CountPendingSyncJobsForKnowledgeKindPhase(ctx context.Context, arg CountPendingSyncJobsForKnowledgeKindPhaseParams) (int64, error)
 	CountRunningIngestJobsForKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error)

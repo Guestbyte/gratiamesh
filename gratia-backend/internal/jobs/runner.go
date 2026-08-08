@@ -332,6 +332,8 @@ func (r *Runner) workerFor(kind string) func(context.Context, *Job) error {
 		return (&ReconcileBifrostWorker{Queries: r.Queries, Gateway: r.Gateway}).Work
 	case KindReindexEmbeddings:
 		return (&ReindexEmbeddingsWorker{Queries: r.Queries, Gateway: r.Gateway}).Work
+	case KindReindexKnowledge:
+		return (&ReindexKnowledgeWorker{Queries: r.Queries}).Work
 	case KindAgentRun:
 		return (&AgentRunWorker{Queries: r.Queries, Gateway: r.Gateway}).Work
 	case KindGraphMutation:

@@ -62,13 +62,14 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/reindex", deps.withAdmin(http.HandlerFunc(handlers.ReindexKnowledge)), &docs.Route{
 		Summary:     "Reindexar knowledge",
-		Description: "Elimina chunks existentes y regenera desde extracted_text.",
+		Description: "Encola ReindexKnowledgeJob en el worker (chunks + embeddings). Responde 202.",
 		OperationID: "reindexKnowledge",
 		Tags:        []string{"Knowledge"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Parameters:  openapi3.Parameters{knowledgeIDParam},
 		Responses: map[int]docs.Response{
-			http.StatusOK:           {Description: "Reindexado completado", Value: docs.GenericObject()},
+			http.StatusAccepted:     {Description: "Reindex encolado", Value: docs.GenericObject()},
+			http.StatusConflict:     {Description: "Index ya en curso", Value: docs.GenericObject()},
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})

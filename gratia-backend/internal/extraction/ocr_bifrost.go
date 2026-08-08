@@ -171,6 +171,68 @@ func describePDFImages(ctx context.Context, pdf []byte, cfg OCRConfig) (string, 
 	return strings.TrimSpace(out.String()), warnings, nil
 }
 
+// describeRasterPDFPages runs Bifrost vision on full-page raster images (scanned PDFs).
+func describeRasterPDFPages(ctx context.Context, cfg OCRConfig, images []ImageBuffer) (string, []string, error) {
+	cfg = DefaultOCRConfig(cfg)
+	if strings.TrimSpace(cfg.Model) == "" {
+		return "", []string{"ocr skipped: no vision model configured"}, nil
+	}
+	if len(images) == 0 {
+		return "", nil, nil
+	}
+	gw := llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase())
+	type result struct {
+		idx  int
+		text string
+		warn string
+	}
+	results := make([]result, len(images))
+	var mu sync.Mutex
+	g, gctx := errgroup.WithContext(ctx)
+	g.SetLimit(cfg.Concurrency)
+
+	for i, img := range images {
+		i, img := i, img
+		g.Go(func() error {
+			callCtx, cancel := context.WithTimeout(gctx, time.Duration(cfg.TimeoutSeconds)*time.Second)
+			defer cancel()
+			r := result{idx: i}
+			if !TryConsumeOCRDayBudget(1, cfg.MaxImagesPerDay) {
+				r.warn = fmt.Sprintf("ocr page %d (%s): skipped (%s)", img.Page, img.Name, OCRSkipDayBudget)
+				metrics.AddOCRImage("skipped")
+				log.Printf("[extraction/ocr] %s", r.warn)
+			} else {
+				text, err := describeImageBifrost(callCtx, gw, cfg, img)
+				if err != nil {
+					r.warn = fmt.Sprintf("ocr page %d (%s): %v", img.Page, img.Name, err)
+					log.Printf("[extraction/ocr] %s", r.warn)
+				} else {
+					r.text = text
+				}
+			}
+			mu.Lock()
+			results[i] = r
+			mu.Unlock()
+			return nil
+		})
+	}
+	_ = g.Wait()
+
+	var out strings.Builder
+	var warnings []string
+	for _, r := range results {
+		if r.warn != "" {
+			warnings = append(warnings, r.warn)
+		}
+		if strings.TrimSpace(r.text) == "" {
+			continue
+		}
+		page := images[r.idx].Page
+		fmt.Fprintf(&out, "<!-- IMAGE_DESC_PAGE_%d -->\n%s\n<!-- END -->\n\n", page, strings.TrimSpace(r.text))
+	}
+	return strings.TrimSpace(out.String()), warnings, nil
+}
+
 func extractPDFImages(ctx context.Context, pdf []byte, maxImages int) ([]ImageBuffer, error) {
 	conf := model.NewDefaultConfiguration()
 	conf.ValidationMode = model.ValidationRelaxed

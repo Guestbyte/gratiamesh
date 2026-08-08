@@ -19,6 +19,8 @@ func BackgroundJobTraceName(kind string) string {
 		return "knowledge.s3_sync"
 	case "IngestKnowledgeDocumentJob":
 		return "knowledge.ingest_document"
+	case "ReindexKnowledgeJob":
+		return "knowledge.reindex"
 	case "AgentRunJob":
 		return "agent.run"
 	default:

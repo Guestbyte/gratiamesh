@@ -1,8 +1,8 @@
 # PLAN_EXTRACTION_INTERNAL.md — Evolutivo: stack interna de extracción de documentos
 
-> **Estado:** Plan revisado + **Fase 1–5c + Fase 4 (ops) implementadas** (2026-08-08). Pendiente: rasterizar PDF escaneado / retrieval multimodal (fuera de plan).
+> **Estado:** Plan revisado + **Fase 1–5c + Fase 4 (ops) + reindex async + PDF escaneado (pdftoppm)** implementadas (2026-08-08). Pendiente fuera de plan: retrieval multimodal (query con imagen).
 > **Naturaleza:** proyecto **evolutivo / refactor** del flujo de extracción — se implementa **fase a fase**, no un spike de un PR.
-> **Fecha:** 2026-08-07 · revisión 2026-08-08 · Fase 4 ops 2026-08-08.
+> **Fecha:** 2026-08-07 · revisión 2026-08-08 · Fase 4 ops 2026-08-08 · reindex/raster 2026-08-08.
 >
 > **Triggers:**
 > 1. Investigación PAYG (Tika vs Textract / Document AI) → SofIA ya validó MarkItDown + pymupdf4llm + OCR vía LLM multimodal propio.
@@ -552,7 +552,10 @@ Upload HTTP (`UploadKnowledge` / `UploadKnowledgeDocument`) **solo** persiste ob
 - Sync S3/Drive/Git/M365: contador `ocr_images_enqueued` + `skip_ocr` en `IngestKnowledgeDocumentJob`.
 - Métrica Prometheus `gratia_extraction_ocr_images_total{status=ok|error|skipped}`.
 
-**Fuera de Fase 5:** rasterizar páginas PDF escaneadas; ACL SharePoint por imagen; retrieval multimodal (query con imagen).
+**Fuera de Fase 5 (parcialmente cubierto después):**
+- ✅ Rasterizar páginas PDF escaneadas vía **poppler `pdftoppm`** (soft si falta el binario; imagen worker incluye `poppler-utils`).
+- ✅ Reindex all async (`ReindexKnowledgeJob` en worker).
+- ❌ ACL SharePoint por imagen; retrieval multimodal (query con imagen).
 
 ---
 
