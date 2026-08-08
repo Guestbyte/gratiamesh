@@ -18,7 +18,7 @@ const (
 // ReindexKnowledgeJobArgs is stored on ReindexKnowledgeJob.
 type ReindexKnowledgeJobArgs struct {
 	KnowledgeID uuid.UUID `json:"knowledge_id"`
-	Trigger     string    `json:"trigger,omitempty"` // manual | embedding_change
+	Trigger     string    `json:"trigger,omitempty"` // manual | embedding_change | document_delete
 }
 
 // EnqueueKnowledgeReindex schedules a full chunk+embedding rebuild on the worker.

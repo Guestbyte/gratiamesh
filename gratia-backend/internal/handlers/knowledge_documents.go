@@ -192,8 +192,24 @@ func DeleteKnowledgeDocument(w http.ResponseWriter, r *http.Request) {
 	if storageKey.Valid && storageKey.String != "" {
 		_ = storage.Default().Delete(ctx, storageKey.String)
 	}
-	_, _ = knowledgesvc.ReindexKnowledge(ctx, queries, knowledgeID)
-	w.WriteHeader(http.StatusNoContent)
+	// Rebuild chunks/embeddings on the worker (same path as "Reindex all").
+	// Document row is already gone; ignore ErrIndexInProgress (another job holds the lock).
+	reindexQueued := true
+	if err := knowledgesvc.EnqueueKnowledgeReindex(ctx, queries, knowledgeID, "document_delete"); err != nil {
+		if !errors.Is(err, knowledgesvc.ErrIndexInProgress) {
+			httpx.WriteInternalError(w, "handlers/knowledge_documents", err)
+			return
+		}
+		reindexQueued = false
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusAccepted)
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"deleted":         true,
+		"knowledge_id":    knowledgeID,
+		"reindex_queued":  reindexQueued,
+		"job_kind":        "ReindexKnowledgeJob",
+	})
 }
 
 func DownloadKnowledgeDocument(w http.ResponseWriter, r *http.Request) {

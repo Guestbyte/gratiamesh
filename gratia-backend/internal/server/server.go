@@ -227,4 +227,5 @@ func (s *Server) startJobsAndSchedulers(ctx context.Context, role roles.Role) {
 	jobs.ScheduleKnowledgeGitSyncEvery(ctx, queries, 60*time.Second)
 	jobs.ScheduleKnowledgeWebSyncEvery(ctx, queries, 60*time.Second)
 	jobs.ScheduleKnowledgeMicrosoft365SyncEvery(ctx, queries, 60*time.Second)
+	jobs.ScheduleKnowledgeRSSSyncEvery(ctx, queries, 60*time.Second)
 }

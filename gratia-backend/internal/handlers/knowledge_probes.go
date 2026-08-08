@@ -212,8 +212,7 @@ func SyncKnowledgeRSS(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	queries := db.New(db.Pool)
-	res, err := knowledgesvc.SyncFromRSS(ctx, queries, id, knowledgesvc.IndexTriggerManualSync)
-	if err != nil {
+	if err := knowledgesvc.EnqueueKnowledgeRSSSync(ctx, queries, id, knowledgesvc.IndexTriggerManualSync); err != nil {
 		if errors.Is(err, knowledgesvc.ErrIndexInProgress) {
 			httpx.WriteError(w, http.StatusConflict, err.Error())
 			return
@@ -222,10 +221,11 @@ func SyncKnowledgeRSS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusAccepted)
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
-		"imported": res.EntriesNew,
-		"skipped":  res.EntriesDiscovered - res.EntriesNew,
-		"enqueued": res.EntriesNew,
+		"requeued":     true,
+		"knowledge_id": id,
+		"job_kind":     "SyncKnowledgeRSSJob",
 	})
 }
 

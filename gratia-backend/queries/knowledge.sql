@@ -160,6 +160,14 @@ WHERE source_type = 'microsoft365'
 ORDER BY next_sync_at NULLS FIRST
 LIMIT $1;
 
+-- name: ListKnowledgeDueForRSSSync :many
+SELECT * FROM gratia.knowledge
+WHERE source_type = 'rss'
+  AND sync_schedule IS NOT NULL AND sync_schedule <> ''
+  AND (next_sync_at IS NULL OR next_sync_at <= now())
+ORDER BY next_sync_at NULLS FIRST
+LIMIT $1;
+
 -- name: UpdateKnowledgeMicrosoft365SiteDrive :exec
 UPDATE gratia.knowledge
 SET microsoft365_site_id = COALESCE(sqlc.narg('site_id'), microsoft365_site_id),

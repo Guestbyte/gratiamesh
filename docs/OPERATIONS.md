@@ -147,9 +147,22 @@ curl http://localhost:8080/api/v1/knowledge/$ID \
 ### Reindexar un Knowledge
 
 ```bash
+# Encola ReindexKnowledgeJob (202 Accepted); no bloquea el API
 curl -X POST "http://localhost:8080/api/v1/knowledge/$ID/reindex" \
   -H "Authorization: Bearer $JWT"
 ```
+
+Borrar un documento (`DELETE …/documents/{docId}`) también encola ese reindex en el worker.
+
+### Sync RSS
+
+```bash
+# Encola SyncKnowledgeRSSJob (202); el worker hace fetch + ingest
+curl -X POST "http://localhost:8080/api/v1/knowledge/$ID/sync-rss" \
+  -H "Authorization: Bearer $JWT"
+```
+
+Colecciones RSS con `sync_schedule` distinto de vacío entran en el tick de schedule (60s), igual que S3/Drive/Git/Web/M365.
 
 ### Tika no responde
 

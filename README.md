@@ -239,12 +239,12 @@ gratia-backend/
 | PUT | `/api/v1/knowledge/{id}` | Actualizar knowledge |
 | DELETE | `/api/v1/knowledge/{id}` | Eliminar knowledge |
 | POST | `/api/v1/knowledge/upload` | Subir archivo (Tika + chunking) |
-| POST | `/api/v1/knowledge/{id}/reindex` | Reindexar knowledge |
+| POST | `/api/v1/knowledge/{id}/reindex` | Reindexar knowledge (202, worker) |
 | POST | `/api/v1/knowledge/{id}/sync-s3` | Sync S3 |
 | POST | `/api/v1/knowledge/{id}/sync-drive` | Sync Drive |
 | POST | `/api/v1/knowledge/{id}/sync-git` | Sync Git |
 | POST | `/api/v1/knowledge/{id}/sync-web` | Crawl web |
-| POST | `/api/v1/knowledge/{id}/sync-rss` | Sync RSS feed |
+| POST | `/api/v1/knowledge/{id}/sync-rss` | Sync RSS feed (202, worker) |
 | POST | `/api/v1/knowledge/git-probe` | Probe repo Git |
 | POST | `/api/v1/knowledge/web-probe` | Probe seed URL |
 | POST | `/api/v1/knowledge/rss-probe` | Probe RSS feed URL |
