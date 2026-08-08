@@ -55,9 +55,16 @@ func TestComputeKnowledgeDisplayStatus(t *testing.T) {
 			want: "degraded",
 		},
 		{
-			name: "processing over stored degraded during sync",
+			name: "degraded wins over stuck index lock",
 			in: KnowledgeStatusInput{
 				StoredStatus: "degraded", Total: 40, Ready: 40, IndexActive: true, SourceType: "web",
+			},
+			want: "degraded",
+		},
+		{
+			name: "processing when degraded but docs still pending",
+			in: KnowledgeStatusInput{
+				StoredStatus: "degraded", Total: 40, Ready: 30, PendingDocs: 10, IndexActive: true, SourceType: "web",
 			},
 			want: "processing",
 		},

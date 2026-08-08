@@ -89,6 +89,9 @@ func BeginIndexRun(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, ow
 
 // EndIndexRun completes the active run row and releases the lock.
 func EndIndexRun(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, owner string, duration time.Duration, finish IndexRunFinish) error {
+	// Detach from request cancel so a timed-out HTTP client cannot leave the
+	// collection permanently locked (UI "processing").
+	ctx = context.WithoutCancel(ctx)
 	secs := int32(duration.Seconds())
 	if secs < 1 {
 		secs = 1
@@ -121,7 +124,12 @@ func EndIndexRun(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, owne
 		error:    finish.Error,
 		details:  finish.Details,
 	})
-	return ReleaseKnowledgeIndexLock(ctx, q, knowledgeID, owner, duration)
+	if err := ReleaseKnowledgeIndexLock(ctx, q, knowledgeID, owner, duration); err != nil {
+		log.Printf("[IndexRun] release lock failed knowledge=%s owner=%s: %v — force releasing", knowledgeID, owner, err)
+		_ = q.ForceReleaseKnowledgeIndexLock(ctx, knowledgeID)
+		return err
+	}
+	return nil
 }
 
 type indexRunLogFields struct {

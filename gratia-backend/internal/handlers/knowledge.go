@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -551,12 +552,11 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 				httpx.WriteError(w, http.StatusConflict, reErr.Error())
 				return
 			}
-			if errors.Is(reErr, knowledgesvc.ErrEmbeddingUnavailable) {
-				resp.EmbeddingWarning = friendlyEmbeddingError(reErr)
-			} else {
-				httpx.WriteErrorFromErr(w, http.StatusUnprocessableEntity, reErr)
-				return
-			}
+			httpx.WriteErrorFromErr(w, http.StatusUnprocessableEntity, reErr)
+			return
+		}
+		if reRes.EmbeddingError != "" {
+			resp.EmbeddingWarning = friendlyEmbeddingError(fmt.Errorf("%w: %s", knowledgesvc.ErrEmbeddingUnavailable, reRes.EmbeddingError))
 		}
 		resp.Reindexed = true
 		resp.DocumentCount += int64(reRes.Documents)

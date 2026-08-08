@@ -4093,10 +4093,14 @@
             danger: true,
           });
         } else if (data.embedding_error) {
-          window.sofiaToast?.(
-            `Reindex partially completed: ${data.documents_reindexed || 0} docs · ${data.chunks_created || 0} chunks · embedding failed`,
-            'warning',
-          );
+          await window.sofiaConfirm?.({
+            title: 'Reindex completed with embedding warning',
+            message:
+              (typeof data.embedding_error === 'string' ? data.embedding_error : 'Embeddings failed') +
+              ' Chunks are stored (trigram search works). Fix the embedding LLM and run Reindex all again for vector search.',
+            infoOnly: true,
+            danger: true,
+          });
         } else {
           window.sofiaToast?.(
             `Reindex completed: ${data.documents_reindexed || 0} documents · ${data.chunks_created || 0} chunks`,

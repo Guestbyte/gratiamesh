@@ -197,18 +197,19 @@ func ReindexKnowledge(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusConflict, err.Error())
 			return
 		}
-		if writeKnowledgeEmbeddingError(w, err) {
-			return
-		}
 		httpx.WriteInternalError(w, "handlers/knowledge_upload", err)
 		return
 	}
 	k, _ := queries.GetKnowledgeByID(ctx, id)
+	embErr := res.EmbeddingError
+	if embErr != "" {
+		embErr = friendlyEmbeddingError(fmt.Errorf("%w: %s", knowledgesvc.ErrEmbeddingUnavailable, embErr))
+	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(knowledgesvc.ReindexResult{
 		Documents:      res.Documents,
 		Chunks:         res.Chunks,
 		Status:         k.Status,
-		EmbeddingError: res.EmbeddingError,
+		EmbeddingError: embErr,
 	})
 }

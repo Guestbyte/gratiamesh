@@ -16,6 +16,8 @@ import (
 const (
 	jobStaleSecs        = 600 // 10m: reclaim zombie background jobs
 	indexRecoveryMinAge = 900 // 15m: force-release index lock with no live work
+	// Sync HTTP reindex should finish in seconds; orphan locks after Air/timeout are recovered faster.
+	reindexLockRecoveryMinAge = 120 // 2m
 )
 
 // ReconcileIngestJobsWithTerminalDocuments completes ingest background jobs
@@ -41,7 +43,11 @@ func ReconcileStaleKnowledgeIndex(ctx context.Context, q *db.Queries, knowledgeI
 	if err != nil || !k.IndexStartedAt.Valid {
 		return false
 	}
-	if time.Since(k.IndexStartedAt.Time) < indexRecoveryMinAge*time.Second {
+	minAge := time.Duration(indexRecoveryMinAge) * time.Second
+	if pgText(k.IndexLockOwner) == IndexOwnerReindex {
+		minAge = time.Duration(reindexLockRecoveryMinAge) * time.Second
+	}
+	if time.Since(k.IndexStartedAt.Time) < minAge {
 		return false
 	}
 	// Pending jobs may be waiting on a stale lock; only running jobs mean live work.
@@ -62,6 +68,7 @@ func ReconcileStaleKnowledgeIndex(ctx context.Context, q *db.Queries, knowledgeI
 		ErrorText:   pgtype.Text{String: "stale index run recovered (no active jobs)", Valid: true},
 	})
 	_ = q.ForceReleaseKnowledgeIndexLock(ctx, knowledgeID)
+	_ = RefreshKnowledgeStatus(ctx, q, knowledgeID)
 	if n > 0 || owner != "" {
 		log.Printf("[IndexRecovery] released stale lock knowledge=%s owner=%s failed_runs=%d", knowledgeID, owner, n)
 	}

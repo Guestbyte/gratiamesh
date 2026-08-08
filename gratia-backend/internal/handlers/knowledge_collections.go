@@ -345,6 +345,8 @@ func GetKnowledgeDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	queries := db.New(db.Pool)
+	// Unstick sync "Reindex all" locks left behind by cancelled HTTP requests / Air reloads.
+	_ = knowledgesvc.ReconcileStaleKnowledgeIndex(ctx, queries, id)
 	k, err := queries.GetKnowledgeByID(ctx, id)
 	if err != nil {
 		http.NotFound(w, r)

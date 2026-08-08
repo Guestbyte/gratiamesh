@@ -2,6 +2,7 @@ package knowledgesvc
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -24,13 +25,16 @@ const (
 // caller (handler / front-end) can surface meaningful feedback even on
 // partial failures.
 type ReindexResult struct {
-	Documents       int    `json:"documents_reindexed"`
-	Chunks          int    `json:"chunks_created"`
-	Status          string `json:"status"`
-	EmbeddingError  string `json:"embedding_error,omitempty"`
+	Documents      int    `json:"documents_reindexed"`
+	Chunks         int    `json:"chunks_created"`
+	Status         string `json:"status"`
+	EmbeddingError string `json:"embedding_error,omitempty"`
 }
 
 // ReindexKnowledge rebuilds chunks and embeddings under an exclusive index lock.
+// Embedding failures are soft: chunks remain searchable (trigram); the collection
+// becomes "degraded" and EmbeddingError is set, but the index lock is always
+// released so the UI does not stay stuck on "processing".
 func ReindexKnowledge(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID) (ReindexResult, error) {
 	ok, err := BeginIndexRun(ctx, q, knowledgeID, IndexOwnerReindex, IndexTriggerReindex)
 	if err != nil {
@@ -51,17 +55,34 @@ func ReindexKnowledge(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID)
 		},
 	}
 	if reErr != nil {
-		finish.Status = IndexRunStatusFailed
-		finish.Error = reErr.Error()
-		if res.EmbeddingError != "" {
+		if errors.Is(reErr, ErrEmbeddingUnavailable) {
+			if res.EmbeddingError == "" {
+				res.EmbeddingError = reErr.Error()
+			}
 			finish.Details["embedding_error"] = res.EmbeddingError
+			// Soft-fail like sync finalize / ingest: keep completed run, unlock.
+			reErr = nil
+		} else {
+			finish.Status = IndexRunStatusFailed
+			finish.Error = reErr.Error()
+			if res.EmbeddingError != "" {
+				finish.Details["embedding_error"] = res.EmbeddingError
+			}
 		}
 	} else if res.EmbeddingError != "" {
 		finish.Details["embedding_error"] = res.EmbeddingError
 	}
-	_ = EndIndexRun(ctx, q, knowledgeID, IndexOwnerReindex, time.Since(start), finish)
+
+	// Always release the lock even if the HTTP request context was cancelled
+	// (timeout / client abort); otherwise the UI stays on "processing".
+	endCtx := context.WithoutCancel(ctx)
+	_ = EndIndexRun(endCtx, q, knowledgeID, IndexOwnerReindex, time.Since(start), finish)
+	_ = RefreshKnowledgeStatus(endCtx, q, knowledgeID)
+	if k, e := q.GetKnowledgeByID(endCtx, knowledgeID); e == nil {
+		res.Status = k.Status
+	}
 	if reErr == nil && res.EmbeddingError == "" {
-		_ = q.ClearKnowledgeLastError(ctx, knowledgeID)
+		_ = q.ClearKnowledgeLastError(endCtx, knowledgeID)
 	}
 	return res, reErr
 }
