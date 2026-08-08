@@ -16,6 +16,7 @@ const (
 	LoginOutcomeMissingCredentials = "missing_credentials"
 	LoginOutcomeUserNotFound       = "user_not_found"
 	LoginOutcomeInvalidPassword    = "invalid_password"
+	LoginOutcomeUserDisabled       = "user_disabled"
 	LoginOutcomeHashError          = "hash_error"
 	LoginOutcomeDBError            = "db_error"
 	LoginOutcomeTokenError         = "token_error"

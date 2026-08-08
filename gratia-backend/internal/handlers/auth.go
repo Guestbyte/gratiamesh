@@ -215,6 +215,17 @@ func LoginHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 			httpx.WriteError(w, http.StatusUnauthorized, "Invalid credentials")
 			return
 		}
+		// M2: disabled accounts must not receive a JWT (middleware already
+		// rejects them on subsequent requests; login must match).
+		if !user.Enabled {
+			if audit != nil {
+				audit.Email = emailForAudit
+				audit.UserID = user.ID.String()
+				audit.Outcome = gratiamiddleware.LoginOutcomeUserDisabled
+			}
+			httpx.WriteError(w, http.StatusUnauthorized, "Invalid credentials")
+			return
+		}
 		user.PasswordHash = ""
 
 		// Generar tokens

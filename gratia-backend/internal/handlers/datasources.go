@@ -23,14 +23,13 @@ func ListDatasources(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	queries := db.New(db.Pool)
 
-	datasources, err := queries.ListDatasources(ctx)
+	rows, err := queries.ListDatasources(ctx)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/datasources", err)
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(datasources)
+	writeDatasourcesJSON(w, rows)
 }
 
 func CreateDatasource(w http.ResponseWriter, r *http.Request) {
@@ -54,9 +53,7 @@ func CreateDatasource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	_ = json.NewEncoder(w).Encode(ds)
+	writeDatasourceJSON(w, http.StatusCreated, ds)
 }
 
 func GetDatasource(w http.ResponseWriter, r *http.Request) {
@@ -76,8 +73,7 @@ func GetDatasource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(ds)
+	writeDatasourceJSON(w, http.StatusOK, ds)
 }
 
 func UpdateDatasource(w http.ResponseWriter, r *http.Request) {
@@ -97,19 +93,36 @@ func UpdateDatasource(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	queries := db.New(db.Pool)
 
+	existing, err := queries.GetDatasourceByID(ctx, id)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "not found")
+		return
+	}
+
+	merged, err := datasources.MergeSecrets(req.Config, existing.Config)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid config")
+		return
+	}
+
+	kind := req.Kind
+	if kind == "" {
+		kind = existing.Kind
+	}
+
 	ds, err := queries.UpdateDatasource(ctx, db.UpdateDatasourceParams{
 		ID:     id,
 		Name:   req.Name,
-		Kind:   req.Kind,
-		Config: req.Config,
+		Kind:   kind,
+		Config: merged,
+		Status: existing.Status,
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/datasources", err)
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(ds)
+	writeDatasourceJSON(w, http.StatusOK, ds)
 }
 
 func DeleteDatasource(w http.ResponseWriter, r *http.Request) {
