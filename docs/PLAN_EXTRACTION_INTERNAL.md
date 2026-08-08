@@ -1,6 +1,6 @@
 # PLAN_EXTRACTION_INTERNAL.md — Evolutivo: stack interna de extracción de documentos
 
-> **Estado:** Plan revisado + **liberado para coding Fase 1** (2026-08-08). Decisiones §0.1 cerradas.
+> **Estado:** Plan revisado + **Fase 1–3 implementadas** (2026-08-08). Fase 4 (ops Tika opcional) pendiente.
 > **Naturaleza:** proyecto **evolutivo / refactor** del flujo de extracción — se implementa **fase a fase**, no un spike de un PR.
 > **Fecha:** 2026-08-07 · revisión 2026-08-08 (pre-coding).
 >

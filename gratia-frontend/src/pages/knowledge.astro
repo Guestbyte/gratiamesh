@@ -390,15 +390,15 @@ export const prerender = true;
           <select id="create-extraction-mode" class="input-field w-full" onchange="updateExtractionModeHint('create')">
             <option value="inherit" selected>Inherit from global settings</option>
             <option value="tika">Apache Tika (sidecar)</option>
-            <option value="internal">Internal stack (Fase 1: text only)</option>
+            <option value="internal">Internal stack (Office + PDF)</option>
           </select>
           <p class="text-xs text-[var(--text-muted)] mt-1">
             Inherit uses Settings → Knowledge · Extraction. Changing mode later can require re-extract.
           </p>
           <div id="create-extraction-internal-hint" class="hidden mt-2 p-3 rounded-lg text-sm space-y-1" style="background: color-mix(in srgb, var(--gm-core-amber) 14%, transparent); color: var(--badge-warning-fg);" role="status">
-            <div class="font-semibold">Internal stack (Fase 1) — supported formats only</div>
-            <p class="m-0 font-mono text-xs">.txt · .md · .markdown · .html · .htm · .csv · .xml · .json · .ndjson · .yaml · .yml</p>
-            <p class="m-0 text-xs">PDF, Office (DOCX/PPTX/XLSX), images and other binaries are <strong>not</strong> supported yet — upload will fail. Use Tika (or Inherit → Tika) for those.</p>
+            <div class="font-semibold">Internal stack — supported formats</div>
+            <p class="m-0 font-mono text-xs">.txt · .md · .html · .csv · .xml · .json · .yaml · .docx · .pptx · .xlsx · .pdf</p>
+            <p class="m-0 text-xs">Legacy <code>.doc</code> and scanned PDFs without embedded images: prefer Tika. OCR for embedded PDF images is configured in Settings.</p>
           </div>
         </div>
         <div class="flex gap-2 justify-end">
@@ -863,15 +863,15 @@ export const prerender = true;
           <select id="edit-extraction-mode" class="input-field w-full" onchange="updateExtractionModeHint('edit')">
             <option value="inherit">Inherit from global settings</option>
             <option value="tika">Apache Tika (sidecar)</option>
-            <option value="internal">Internal stack (Fase 1: text only)</option>
+            <option value="internal">Internal stack (Office + PDF)</option>
           </select>
           <p class="text-xs text-[var(--text-muted)] mt-1">
             Inherit uses the global default. Changing the mode does not re-extract existing documents until you confirm in the dialog.
           </p>
           <div id="edit-extraction-internal-hint" class="hidden mt-2 p-3 rounded-lg text-sm space-y-1" style="background: color-mix(in srgb, var(--gm-core-amber) 14%, transparent); color: var(--badge-warning-fg);" role="status">
-            <div class="font-semibold">Internal stack (Fase 1) — supported formats only</div>
-            <p class="m-0 font-mono text-xs">.txt · .md · .markdown · .html · .htm · .csv · .xml · .json · .ndjson · .yaml · .yml</p>
-            <p class="m-0 text-xs">PDF, Office (DOCX/PPTX/XLSX), images and other binaries are <strong>not</strong> supported yet — re-extract/upload will fail for those. Use Tika for binary documents.</p>
+            <div class="font-semibold">Internal stack — supported formats</div>
+            <p class="m-0 font-mono text-xs">.txt · .md · .html · .csv · .xml · .json · .yaml · .docx · .pptx · .xlsx · .pdf</p>
+            <p class="m-0 text-xs">Legacy <code>.doc</code> and hard scanned PDFs: prefer Tika. OCR for embedded images is global (Settings).</p>
           </div>
         </div>
         <p id="edit-save-error" class="hidden text-sm text-[var(--danger)] m-0" role="alert"></p>

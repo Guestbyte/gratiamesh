@@ -205,14 +205,14 @@ export const prerender = true;
               </label>
               <label class="flex items-center gap-2 text-sm cursor-pointer">
                 <input type="radio" name="app-extraction-mode" value="internal" class="accent-[var(--accent)]" />
-                Internal stack (Fase 1: text only)
+                Internal stack (Office + PDF)
               </label>
             </div>
-            <p class="text-xs text-[var(--text-muted)] mt-1 m-0">Fase 1: internal accepts text-like files only. PDF/Office/images arrive in Fase 2/3.</p>
+            <p class="text-xs text-[var(--text-muted)] mt-1 m-0">Internal covers text, DOCX/PPTX/XLSX and digital PDF (pdfcpu). Tika remains available for legacy/scanned docs.</p>
             <div id="settings-extraction-internal-hint" class="hidden mt-2 p-3 rounded-lg text-sm space-y-1" style="background: color-mix(in srgb, var(--gm-core-amber) 14%, transparent); color: var(--badge-warning-fg);" role="status">
-              <div class="font-semibold">Internal default — supported formats (Fase 1)</div>
-              <p class="m-0 font-mono text-xs">.txt · .md · .markdown · .html · .htm · .csv · .xml · .json · .ndjson · .yaml · .yml</p>
-              <p class="m-0 text-xs">Collections that inherit this default will reject PDF/Office/images until Fase 2. Prefer Tika as global default unless you only ingest text.</p>
+              <div class="font-semibold">Internal default — formats</div>
+              <p class="m-0 font-mono text-xs">.txt · .md · .html · .csv · .xml · .json · .yaml · .docx · .pptx · .xlsx · .pdf</p>
+              <p class="m-0 text-xs">Collections that inherit this default use the in-process stack. Keep Tika as global default until you are ready.</p>
             </div>
           </div>
 
@@ -226,23 +226,26 @@ export const prerender = true;
         </div>
 
         <fieldset class="border border-dashed border-[var(--border)] rounded-lg p-4 space-y-3">
-          <legend class="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] px-2">OCR (Fase 3, reserved)</legend>
+          <legend class="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] px-2">OCR (embedded PDF images)</legend>
           <label class="flex items-center gap-2 text-sm cursor-pointer">
             <input type="checkbox" id="app-extraction-ocr-enabled" class="accent-[var(--accent)]" />
             Enable OCR via Bifrost multimodal
           </label>
+          <p class="text-xs text-[var(--text-muted)] m-0">Best-effort on images embedded in PDFs (pdfcpu). Scanned page rasterization is not supported — use Tika for those.</p>
           <div>
             <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-extraction-ocr-llm">
-              Vision LLM (uuid)
+              Vision LLM
             </label>
-            <input type="text" id="app-extraction-ocr-llm" class="input-field w-full max-w-md font-mono text-xs" placeholder="(OCR LLM selection available in Fase 3)" disabled />
-            <p class="text-xs text-[var(--text-muted)] mt-1 m-0">Reserved column for Fase 3. The UI is read-only until the vision-capable LLM picker ships.</p>
+            <select id="app-extraction-ocr-llm" class="input-field w-full max-w-md text-sm">
+              <option value="">— Select vision-capable LLM —</option>
+            </select>
+            <p id="app-extraction-ocr-ready" class="text-xs text-[var(--text-muted)] mt-1 m-0"></p>
           </div>
           <div>
             <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-extraction-ocr-config">
               OCR config (JSON)
             </label>
-            <textarea id="app-extraction-ocr-config" class="input-field w-full max-w-2xl font-mono text-xs" rows="4" placeholder='{"prompt":"...", "timeout_seconds": 30, "max_images": 8}'>{}</textarea>
+            <textarea id="app-extraction-ocr-config" class="input-field w-full max-w-2xl font-mono text-xs" rows="4" placeholder='{"prompt":"...", "timeout_seconds": 60, "max_images": 16, "concurrency": 4}'>{}</textarea>
           </div>
         </fieldset>
 

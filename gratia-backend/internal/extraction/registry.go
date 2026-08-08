@@ -37,9 +37,11 @@ type memoryRegistry struct {
 	modeOrder []Mode
 }
 
-// NewDefaultRegistry wires the Fase 1 extractors: TikaExtractor for the
-// tika mode (catch-all for non-text MIME) and a text short-circuit for the
-// internal mode.
+// NewDefaultRegistry wires extractors for both modes.
+//
+//   - ModeTika: text short-circuit + TikaExtractor catch-all.
+//   - ModeInternal: text short-circuit + Office/PDF in-process parsers
+//     (no catch-all — unsupported MIME stays an explicit error).
 func NewDefaultRegistry(tika *TikaClient) Registry {
 	r := &memoryRegistry{
 		byMode:   map[Mode]map[string]Extractor{},
@@ -51,9 +53,11 @@ func NewDefaultRegistry(tika *TikaClient) Registry {
 
 	internalShort := &TextExtractor{name: "internal-text"}
 	r.register(ModeInternal, TextShortCircuitContentTypes, internalShort)
-	// No catch-all for ModeInternal in Fase 1 — unsupported MIME returns
-	// an explicit error to the admin (no silent Tika fallback; see
-	// PLAN_EXTRACTION_INTERNAL.md §0.1 A).
+	r.register(ModeInternal, []string{mimeDOCX}, NewDOCXExtractor())
+	r.register(ModeInternal, []string{mimePPTX}, NewPPTXExtractor())
+	r.register(ModeInternal, []string{mimeXLSX}, NewXLSXExtractor())
+	r.register(ModeInternal, []string{mimePDF}, NewPDFCPUExtractor())
+
 	r.modeOrder = []Mode{ModeTika, ModeInternal}
 	return r
 }
