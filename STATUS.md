@@ -2,7 +2,7 @@
 
 > Última actualización: **2026-08-08**
 > Migraciones Goose: **00034** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
-> Rama activa: **`feature/extraction-fase1`** (Fase 1 extracción interna, PR pendiente)
+> Rama activa: **`feature/extraction-fase2-3`** (parsers Office/PDF + OCR Bifrost)
 
 ## TL;DR
 
@@ -10,7 +10,7 @@
 - **Seed demo:** `make seed` (en `deploy/k3s-dev/`; requiere `OPENROUTER_API_KEY` en `.env`)
 - **Monolito Go** con UI Astro embebida (`make frontend-embed` tras cambios en `gratia-frontend/src/`)
 - **FinOps / guardrails:** `token_quota` (periodo, user∧agent∧llm) + `agents.run_budget` (spend_cap / max_retries por run) + `require_rag_citation`
-- **Extracción Fase 1:** toggle global `app_settings.extraction_mode` (tika | internal) + override per-knowledge (`knowledge.extraction_mode`, inherit|tika|internal) + endpoint admin `GET /api/v1/app-settings/extraction-capabilities` + `POST /api/v1/knowledge/{id}/re-extract` + `http.MaxBytesReader` alineado con `extraction_max_bytes` (1–500 MiB, default 50 MiB). OCR reservado (Fase 3) — UI muestra campos read-only. Plan: [`docs/PLAN_EXTRACTION_INTERNAL.md`](docs/PLAN_EXTRACTION_INTERNAL.md)
+- **Extracción interna (Fase 1–3):** toggle global `app_settings.extraction_mode` (tika | internal) + override per-knowledge + re-extract + MaxBytesReader. Mode `internal` extrae texto, DOCX/PPTX/XLSX (excelize + OOXML) y PDF digital (`pdfcpu` content streams); OCR opcional vía Bifrost sobre imágenes embebidas en PDF (`extraction_ocr_*`). Capabilities: `ocr_ready` + lista heurística de vision LLMs. Escaneados sin imágenes embebidas → seguir con Tika. Plan: [`docs/PLAN_EXTRACTION_INTERNAL.md`](docs/PLAN_EXTRACTION_INTERNAL.md)
 - **Seguridad:** H8 (`/metrics` admin) + H9 (cookie Secure; `access_token` opt-in) cerrados
 - **Knowledge:** `files`, `s3`, `drive`, **`git`**, **`web`**, **`rss`**, **`graph`**, **`microsoft365`**
 - **Agentes:** tipos `leaf` / `chain` / `supervisor` / `external` + `orchestration_config` + `rag_mode` + Eino ADK

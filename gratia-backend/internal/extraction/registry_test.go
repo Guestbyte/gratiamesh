@@ -21,8 +21,14 @@ func TestNewDefaultRegistry_RoutesByMode(t *testing.T) {
 	if e, ok := reg.ForContentType("application/json", ModeInternal); !ok || e.Name() != "internal-text" {
 		t.Fatalf("internal mode application/json should hit short-circuit: ok=%v name=%v", ok, nameOrEmpty(e))
 	}
-	if _, ok := reg.ForContentType("application/pdf", ModeInternal); ok {
-		t.Fatalf("internal mode application/pdf must NOT resolve in Fase 1 (no silent bridge to Tika)")
+	if e, ok := reg.ForContentType("application/pdf", ModeInternal); !ok || e.Name() != "pdfcpu" {
+		t.Fatalf("internal mode application/pdf should hit pdfcpu: ok=%v name=%v", ok, nameOrEmpty(e))
+	}
+	if e, ok := reg.ForContentType("application/vnd.openxmlformats-officedocument.wordprocessingml.document", ModeInternal); !ok || e.Name() != "docx" {
+		t.Fatalf("internal mode docx should resolve: ok=%v name=%v", ok, nameOrEmpty(e))
+	}
+	if _, ok := reg.ForContentType("application/msword", ModeInternal); ok {
+		t.Fatalf("legacy .doc must NOT resolve on internal (no silent bridge)")
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 
 	"gratia/internal/db"
 	"gratia/internal/extraction"
+	"gratia/internal/llmgateway"
 	"gratia/internal/storage"
 
 	"github.com/google/uuid"
@@ -124,10 +125,28 @@ func extractText(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, cont
 	if !ok {
 		return "", fmt.Errorf("unsupported content type %q for mode %s", ct, mode)
 	}
-	res, err := ex.Extract(ctx, bytes.NewReader(raw), extraction.ExtractOptions{
+	opts := extraction.ExtractOptions{
 		FileName: fileName,
 		MaxBytes: maxBytes,
-	})
+	}
+	if mode == extraction.ModeInternal {
+		opts.OCREnabled = settings.ExtractionOcrEnabled
+		if opts.OCREnabled {
+			ocrCfg := extraction.ParseOCRConfigJSON(settings.ExtractionOcrConfig)
+			if settings.ExtractionOcrLLMID.Valid {
+				ocrCfg.LLMID = settings.ExtractionOcrLLMID.UUID
+				if llm, llmErr := q.GetLLMByID(ctx, settings.ExtractionOcrLLMID.UUID); llmErr == nil && llm.Enabled {
+					modelName := llmgateway.EffectiveModelName(llm.ModelName, llm.Name)
+					ocrCfg.Model = llmgateway.BifrostModelID(llm.Provider, modelName)
+				}
+			}
+			opts.OCRConfig = ocrCfg
+			if strings.TrimSpace(opts.OCRConfig.Model) == "" {
+				opts.OCREnabled = false
+			}
+		}
+	}
+	res, err := ex.Extract(ctx, bytes.NewReader(raw), opts)
 	if err != nil {
 		return "", err
 	}
@@ -183,10 +202,22 @@ func guessContentType(fileName string) string {
 		return "application/pdf"
 	case ".docx":
 		return "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+	case ".pptx":
+		return "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+	case ".xlsx":
+		return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 	case ".html", ".htm":
 		return "text/html"
-	case ".md":
+	case ".md", ".markdown":
 		return "text/markdown"
+	case ".json":
+		return "application/json"
+	case ".csv":
+		return "text/csv"
+	case ".yaml", ".yml":
+		return "application/yaml"
+	case ".xml":
+		return "text/xml"
 	default:
 		return "application/octet-stream"
 	}

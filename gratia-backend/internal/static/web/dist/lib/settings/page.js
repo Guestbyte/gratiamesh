@@ -117,7 +117,16 @@
         const ocr = document.getElementById('app-extraction-ocr-enabled');
         if (ocr) ocr.checked = !!d.extraction_ocr_enabled;
         const ocrLlm = document.getElementById('app-extraction-ocr-llm');
-        if (ocrLlm) ocrLlm.value = d.extraction_ocr_llm_id || '';
+        if (ocrLlm) {
+          const want = d.extraction_ocr_llm_id || '';
+          if (want && ![...ocrLlm.options].some((o) => o.value === want)) {
+            const opt = document.createElement('option');
+            opt.value = want;
+            opt.textContent = want + ' (saved)';
+            ocrLlm.appendChild(opt);
+          }
+          ocrLlm.value = want;
+        }
         const ocrCfg = document.getElementById('app-extraction-ocr-config');
         if (ocrCfg) {
           try {
@@ -345,8 +354,44 @@
           const activeMode = modeRadio ? modeRadio.value : (d.global_mode || 'tika');
           banner.classList.toggle('hidden', !(!d.tika_reachable && activeMode === 'tika'));
           updateSettingsInternalHint(activeMode);
+          fillVisionLLMSelect(d.vision_llms || [], d.ocr_llm_id || '');
+          const readyEl = document.getElementById('app-extraction-ocr-ready');
+          if (readyEl) {
+            if (d.ocr_enabled && d.ocr_ready) {
+              readyEl.textContent = 'OCR ready (vision LLM configured).';
+              readyEl.style.color = 'var(--success)';
+            } else if (d.ocr_enabled) {
+              readyEl.textContent = 'OCR enabled but no vision LLM selected — enable will no-op until you pick one.';
+              readyEl.style.color = 'var(--badge-warning-fg)';
+            } else {
+              readyEl.textContent = 'OCR disabled.';
+              readyEl.style.color = '';
+            }
+          }
         } catch (_) {
           // Capabilities are advisory; never block settings save.
+        }
+      }
+
+      function fillVisionLLMSelect(list, selectedId) {
+        const sel = document.getElementById('app-extraction-ocr-llm');
+        if (!sel) return;
+        const prev = selectedId || sel.value || '';
+        sel.innerHTML = '<option value="">— Select vision-capable LLM —</option>';
+        (list || []).forEach((llm) => {
+          const opt = document.createElement('option');
+          opt.value = llm.id;
+          opt.textContent = (llm.name || llm.id) + (llm.model ? ' · ' + llm.model : '');
+          sel.appendChild(opt);
+        });
+        if (prev) {
+          if (![...sel.options].some((o) => o.value === prev)) {
+            const opt = document.createElement('option');
+            opt.value = prev;
+            opt.textContent = prev + ' (saved)';
+            sel.appendChild(opt);
+          }
+          sel.value = prev;
         }
       }
 
@@ -372,6 +417,7 @@
         if (!Number.isFinite(maxBytes)) maxBytes = 52428800;
         maxBytes = Math.max(1048576, Math.min(maxBytes, 524288000));
         const ocrEnabled = document.getElementById('app-extraction-ocr-enabled')?.checked === true;
+        const ocrLlmId = document.getElementById('app-extraction-ocr-llm')?.value || '';
         const ocrCfgEl = document.getElementById('app-extraction-ocr-config');
         let ocrCfg = {};
         if (ocrCfgEl) {
@@ -387,11 +433,20 @@
             return;
           }
         }
+        if (ocrEnabled && !ocrLlmId) {
+          setExtractionSaveStatus('Select a vision LLM before enabling OCR.', true);
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = prev || 'Save extraction';
+          }
+          return;
+        }
         const body = {
           extraction_mode: mode,
           extraction_max_bytes: maxBytes,
           extraction_ocr_enabled: ocrEnabled,
           extraction_ocr_config: ocrCfg,
+          extraction_ocr_llm_id: ocrLlmId || null,
         };
         try {
           const res = await fetch('/api/v1/app-settings', {
