@@ -55,6 +55,7 @@ func (c *BifrostClient) doRequest(ctx context.Context, method, path string, body
 	ctx, span := observability.StartSpan(ctx, "bifrost.request",
 		attribute.String("bifrost.method", method),
 		attribute.String("bifrost.path", path),
+		attribute.String("langsmith.span.kind", "llm"),
 	)
 	defer span.End()
 
@@ -175,6 +176,7 @@ func (c *BifrostClient) ChatCompletions(ctx context.Context, req ChatRequest) (i
 		attribute.String("bifrost.path", "/v1/chat/completions"),
 		attribute.String("gen_ai.request.model", req.Model),
 		attribute.String("gen_ai.system", "bifrost"),
+		attribute.String("langsmith.span.kind", "llm"),
 		attribute.Bool("bifrost.stream", req.Stream),
 	)
 	defer span.End()

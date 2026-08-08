@@ -54,20 +54,54 @@ func AnnotateGeneration(span trace.Span, model, promptJSON, completionJSON strin
 			attribute.String("langfuse.observation.output", completionJSON),
 		)
 	}
+	attrs = append(attrs, attribute.String("langsmith.span.kind", "llm"))
 	if promptTokens > 0 {
-		attrs = append(attrs, attribute.Int("gen_ai.usage.input_tokens", promptTokens))
+		attrs = append(attrs,
+			attribute.Int("gen_ai.usage.input_tokens", promptTokens),
+			attribute.Int("gen_ai.usage.prompt_tokens", promptTokens),
+		)
 	}
 	if completionTokens > 0 {
-		attrs = append(attrs, attribute.Int("gen_ai.usage.output_tokens", completionTokens))
+		attrs = append(attrs,
+			attribute.Int("gen_ai.usage.output_tokens", completionTokens),
+			attribute.Int("gen_ai.usage.completion_tokens", completionTokens),
+		)
 	}
 	if promptTokens > 0 || completionTokens > 0 {
+		total := promptTokens + completionTokens
+		attrs = append(attrs, attribute.Int("gen_ai.usage.total_tokens", total))
 		usage, _ := json.Marshal(map[string]int{
 			"input":  promptTokens,
 			"output": completionTokens,
-			"total":  promptTokens + completionTokens,
+			"total":  total,
 		})
 		attrs = append(attrs, attribute.String("langfuse.observation.usage_details", string(usage)))
 	}
+	span.SetAttributes(attrs...)
+}
+
+// AnnotateSpanUsage attaches aggregate token counts (e.g. agent.run root).
+func AnnotateSpanUsage(span trace.Span, promptTokens, completionTokens int) {
+	if span == nil || !span.IsRecording() {
+		return
+	}
+	if promptTokens <= 0 && completionTokens <= 0 {
+		return
+	}
+	attrs := make([]attribute.KeyValue, 0, 5)
+	if promptTokens > 0 {
+		attrs = append(attrs,
+			attribute.Int("gen_ai.usage.input_tokens", promptTokens),
+			attribute.Int("gen_ai.usage.prompt_tokens", promptTokens),
+		)
+	}
+	if completionTokens > 0 {
+		attrs = append(attrs,
+			attribute.Int("gen_ai.usage.output_tokens", completionTokens),
+			attribute.Int("gen_ai.usage.completion_tokens", completionTokens),
+		)
+	}
+	attrs = append(attrs, attribute.Int("gen_ai.usage.total_tokens", promptTokens+completionTokens))
 	span.SetAttributes(attrs...)
 }
 

@@ -45,6 +45,55 @@ helm upgrade --install gratiamesh-dev ./helm/gratiamesh -n gratiamesh -f ./helm/
 
 Confirm boot log: `LangSmith OTLP enabled url=… project=…`. Footer `/api/v1/footer/status` shows `health_components.langsmith` when configured. Generate a chat/agent run and check the project in smith.langchain.com.
 
+### Threads (multi-turn grouping)
+
+GratiaMesh sets LangSmith metadata `thread_id` and `session_id` on spans (including children) so the UI **Threads** view groups turns. Mapping:
+
+| Surface | `thread_id` / `session_id` |
+|---------|----------------------------|
+| Playground / agent `/run` | Chat session UUID |
+| `POST /v1/chat/completions` (external) | See client headers/body below |
+| Knowledge / datasources / tools / … | HTTP span + `langsmith.metadata.{kind}_id` from the URL |
+
+**External chat clients** — any of:
+
+```http
+X-Thread-Id: <stable-id>
+X-Session-Id: <stable-id>
+X-LangSmith-Thread-Id: <stable-id>
+X-Chat-Id: <stable-id>
+X-User-Id: <optional-user>
+```
+
+Or in the JSON body (OpenAI-compatible extras):
+
+```json
+{ "model": "…", "messages": […], "session_id": "…", "thread_id": "…", "user": "…" }
+```
+
+Headers win over body. If only `user` is set, it is also used as the sticky thread key (useful for simple SDKs).
+
+Example:
+
+```bash
+curl -sk https://gratiamesh.local/v1/chat/completions \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "X-Session-Id: demo-thread-1" \
+  -d '{"model":"your-llm","messages":[{"role":"user","content":"hola"}]}'
+```
+
+After two turns with the same `X-Session-Id`, LangSmith should show one Thread with both runs.
+
+**Do not** set `langsmith.trace.session_id` to a chat UUID — that field is LangSmith’s tracer-session id; a wrong value yields OTLP `404 tracer session not found` and drops the batch.
+
+Noise controls:
+
+- Scheduled ticks (`scheduled_task.*`) are **not** exported unless `GRATIA_TRACE_SCHEDULED_TASKS=true`.
+- HTTP middleware skips **GET**/HEAD/OPTIONS (UI polling). Agent/playground `/run` and `/v1/chat/completions` own their root spans.
+
+Agent traces nest: `agent.run` → `Agent:`/`Supervisor:` → `retriever.hybrid` / `tool.*` / `Delegate →` → `bifrost.request` (LLM + token usage).
+
 ## 2. Métricas Prometheus
 
 ### Endpoints Disponibles

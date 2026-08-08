@@ -65,8 +65,6 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	ctx, usageAcc := llmgateway.WithUsageAccumulator(ctx)
-	start := time.Now()
 	queries := db.New(db.Pool)
 
 	agent, err := queries.GetAgentByID(ctx, agentID)
@@ -75,6 +73,30 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	userIDStr, _ := auth.CurrentUserID(ctx)
+	userID, _ := uuid.Parse(userIDStr)
+
+	sessionID, err := resolveAgentSession(ctx, queries, req.SessionID, agentID)
+	if err != nil {
+		if errors.Is(err, errSessionForbidden) {
+			httpx.WriteError(w, http.StatusForbidden, "forbidden")
+			return
+		}
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	ctx = observability.BindConversation(ctx, observability.Conversation{
+		ThreadID:  sessionID.String(),
+		SessionID: sessionID.String(),
+		UserID:    userIDStr,
+	})
+	ctx = observability.WithResource(ctx, observability.Resource{
+		Kind: "agent",
+		ID:   agentID.String(),
+		Name: agent.Name,
+	})
+
 	traceName := "agent.run"
 	if agents.NormalizeAgentType(agent.AgentType) == agents.TypeSupervisor {
 		traceName = "Supervisor chat: " + agent.Name
@@ -82,7 +104,9 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 
 	ctx, span := observability.StartSpan(ctx, "agent.run",
 		attribute.String("langfuse.trace.name", traceName),
+		attribute.String("langsmith.trace.name", traceName),
 		attribute.String("langfuse.observation.type", "span"),
+		attribute.String("langsmith.span.kind", "chain"),
 		attribute.String("agent.id", agentID.String()),
 		attribute.String("agent.indicator", agent.Indicator),
 		attribute.String("agent.type", agent.AgentType),
@@ -94,6 +118,9 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		defer cancel()
 		observability.ForceFlush(flushCtx)
 	}()
+
+	ctx, usageAcc := llmgateway.WithUsageAccumulator(ctx)
+	start := time.Now()
 
 	if strings.TrimSpace(req.Message) != "" {
 		observability.AnnotateObservationIO(span, req.Message, "")
@@ -108,8 +135,6 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userIDStr, _ := auth.CurrentUserID(ctx)
-	userID, _ := uuid.Parse(userIDStr)
 	if userID != uuid.Nil {
 		subjects := guardrails.Subjects{
 			UserID:  userID,
@@ -119,20 +144,6 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		if !enforceTokenQuotas(w, ctx, queries, subjects, guardrails.EstimateInputTokens(req.Message)) {
 			return
 		}
-	}
-
-	sessionID, err := resolveAgentSession(ctx, queries, req.SessionID, agentID)
-	if err != nil {
-		if errors.Is(err, errSessionForbidden) {
-			httpx.WriteError(w, http.StatusForbidden, "forbidden")
-			return
-		}
-		httpx.WriteError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	span.SetAttributes(attribute.String("langfuse.session.id", sessionID.String()))
-	if userIDStr, _ := auth.CurrentUserID(ctx); userIDStr != "" {
-		span.SetAttributes(attribute.String("langfuse.user.id", userIDStr))
 	}
 
 	// For streaming runs the headers must go out before we call Run(),
@@ -148,13 +159,11 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusBadRequest, "async and stream cannot be used together")
 			return
 		}
-		userIDStr, err := auth.CurrentUserID(ctx)
-		if err != nil {
+		if userIDStr == "" {
 			httpx.WriteError(w, http.StatusUnauthorized, "authentication required")
 			return
 		}
-		userID, err := uuid.Parse(userIDStr)
-		if err != nil {
+		if userID == uuid.Nil {
 			httpx.WriteError(w, http.StatusUnauthorized, "invalid user")
 			return
 		}
@@ -222,6 +231,9 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	}
 	if result.Message != nil && strings.TrimSpace(result.Message.Content) != "" {
 		observability.AnnotateObservationIO(span, req.Message, result.Message.Content)
+	}
+	if usageAcc != nil {
+		observability.AnnotateSpanUsage(span, int(usageAcc.PromptTokens), int(usageAcc.CompletionTokens))
 	}
 
 	if userIDStr, err := auth.CurrentUserID(ctx); err == nil {

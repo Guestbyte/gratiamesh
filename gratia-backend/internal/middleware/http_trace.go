@@ -21,16 +21,19 @@ func (r *statusRecorder) WriteHeader(code int) {
 // HTTPTracing creates OTEL spans with the gratiamesh tracer scope (not otelhttp).
 func HTTPTracing(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := observability.ApplyHTTPTraceContext(r.Context(), r)
+
 		if !ShouldTraceHTTPRequest(r) {
-			next.ServeHTTP(w, r)
+			next.ServeHTTP(w, r.WithContext(ctx))
 			return
 		}
 
 		spanName := r.Method + " " + r.URL.Path
-		ctx, span := observability.StartSpan(r.Context(), spanName,
+		ctx, span := observability.StartSpan(ctx, spanName,
 			attribute.String("http.method", r.Method),
 			attribute.String("http.route", r.URL.Path),
 			attribute.String("langfuse.observation.type", "span"),
+			attribute.String("langsmith.span.kind", "chain"),
 		)
 		defer span.End()
 

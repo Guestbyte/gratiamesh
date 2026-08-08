@@ -134,12 +134,22 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 	}
 
 	if g.config.Retriever != nil && retrievalQuery != "" && ShouldPreInjectRAG(g.config.RagMode, retrievalQuery) {
-		docs, err := g.config.Retriever.Retrieve(ctx, retrievalQuery)
+		retrieveCtx, retrieveSpan := observability.StartSpan(ctx, "retriever.hybrid",
+			attribute.String("langfuse.trace.name", "retriever.hybrid"),
+			attribute.String("langsmith.trace.name", "retriever.hybrid"),
+			attribute.String("langfuse.observation.type", "span"),
+			attribute.String("langsmith.span.kind", "retriever"),
+			attribute.String("agent.id", g.config.AgentID.String()),
+			attribute.Int("retriever.query_chars", len(retrievalQuery)),
+		)
+		docs, err := g.config.Retriever.Retrieve(retrieveCtx, retrievalQuery)
 		switch {
 		case err != nil:
+			retrieveSpan.RecordError(err)
 			log.Printf("[agents/supervisor] retrieval failed agent=%s query_chars=%d: %v",
 				g.config.AgentID, len(retrievalQuery), err)
 		case len(docs) == 0:
+			retrieveSpan.SetAttributes(attribute.Int("retriever.docs", 0))
 			log.Printf("[agents/supervisor] retrieval returned 0 chunks agent=%s query_chars=%d",
 				g.config.AgentID, len(retrievalQuery))
 		default:
@@ -154,6 +164,11 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 					knowledgeIDs[id]++
 				}
 			}
+			retrieveSpan.SetAttributes(
+				attribute.Int("retriever.docs", len(docs)),
+				attribute.Int("retriever.context_chars", totalChars),
+			)
+			observability.AnnotateObservationIO(retrieveSpan, retrievalQuery, fmt.Sprintf("docs=%d knowledge_ids=%v", len(docs), knowledgeIDs))
 			// Attribute only collections with strong semantic signal — not every
 			// weak RRF/trigram hit across all linked knowledges.
 			RecordKnowledgeDocs(ctx, docs, KnowledgeViaPreinject, MinVectorScorePreinject)
@@ -168,6 +183,7 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 				Content: ctxText,
 			})
 		}
+		retrieveSpan.End()
 	}
 
 	var out *SupervisorOutput
@@ -287,7 +303,9 @@ func (g *SupervisorGraph) invokeWithRouting(ctx context.Context, msgs []*schema.
 
 	routeCtx, routeSpan := observability.StartSpan(ctx, "Supervisor: routing decision",
 		attribute.String("langfuse.trace.name", "Supervisor: "+supervisorName),
+		attribute.String("langsmith.trace.name", "Supervisor: routing decision"),
 		attribute.String("langfuse.observation.type", "span"),
+		attribute.String("langsmith.span.kind", "chain"),
 		attribute.String("supervisor.name", supervisorName),
 		attribute.String("supervisor.available_subagents", subAgentSummary(g.config.SubAgents)),
 	)
@@ -409,7 +427,9 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 			spanName := "Delegate → " + displayName
 			delegateCtx, span := observability.StartSpan(ctx, spanName,
 				attribute.String("langfuse.trace.name", spanName),
+				attribute.String("langsmith.trace.name", spanName),
 				attribute.String("langfuse.observation.type", "span"),
+				attribute.String("langsmith.span.kind", "chain"),
 				attribute.String("subagent.tool", toolName),
 				attribute.String("subagent.name", displayName),
 				attribute.String("subagent.indicator", sub.Indicator),
@@ -448,10 +468,22 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 			if t.Name != toolName {
 				continue
 			}
-			result, err := t.Run(ctx, json.RawMessage(args))
+			toolCtx, toolSpan := observability.StartSpan(ctx, "tool."+toolName,
+				attribute.String("langfuse.trace.name", "tool."+toolName),
+				attribute.String("langsmith.trace.name", "tool."+toolName),
+				attribute.String("langfuse.observation.type", "tool"),
+				attribute.String("langsmith.span.kind", "tool"),
+				attribute.String("gen_ai.tool.name", toolName),
+			)
+			observability.AnnotateObservationIO(toolSpan, args, "")
+			result, err := t.Run(toolCtx, json.RawMessage(args))
 			if err != nil {
+				toolSpan.RecordError(err)
+				toolSpan.End()
 				return nil, nil, fmt.Errorf("tool %s: %w", toolName, err)
 			}
+			observability.AnnotateObservationIO(toolSpan, args, result)
+			toolSpan.End()
 			history = append(history, &schema.Message{
 				Role:       schema.Tool,
 				Content:    result,

@@ -2,6 +2,8 @@ package observability
 
 import (
 	"context"
+	"os"
+	"strings"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -33,7 +35,9 @@ func RunBackgroundJob(ctx context.Context, kind string, jobID int64, fn func(con
 	traceName := BackgroundJobTraceName(kind)
 	ctx, span := StartSpan(ctx, "background_job",
 		attribute.String("langfuse.trace.name", traceName),
+		attribute.String("langsmith.trace.name", traceName),
 		attribute.String("langfuse.observation.type", "span"),
+		attribute.String("langsmith.span.kind", "chain"),
 		attribute.String("job.kind", kind),
 		attribute.Int64("job.id", jobID),
 	)
@@ -48,11 +52,18 @@ func RunBackgroundJob(ctx context.Context, kind string, jobID int64, fn func(con
 	return err
 }
 
-// RunScheduledTask wraps a periodic scheduler tick with a Langfuse span.
+// RunScheduledTask runs a periodic tick. Spans are opt-in via
+// GRATIA_TRACE_SCHEDULED_TASKS=true — otherwise LangSmith fills with noise
+// and drowns agent/LLM traces.
 func RunScheduledTask(ctx context.Context, name string, fn func(context.Context) error) error {
+	if !traceScheduledTasksEnabled() {
+		return fn(ctx)
+	}
 	ctx, span := StartSpan(ctx, "scheduled_task."+name,
 		attribute.String("langfuse.trace.name", "scheduled_task"),
+		attribute.String("langsmith.trace.name", "scheduled_task."+name),
 		attribute.String("langfuse.observation.type", "span"),
+		attribute.String("langsmith.span.kind", "chain"),
 		attribute.String("scheduled_task.name", name),
 	)
 	defer span.End()
@@ -64,6 +75,11 @@ func RunScheduledTask(ctx context.Context, name string, fn func(context.Context)
 		span.SetStatus(codes.Error, err.Error())
 	}
 	return err
+}
+
+func traceScheduledTasksEnabled() bool {
+	v := strings.TrimSpace(strings.ToLower(os.Getenv("GRATIA_TRACE_SCHEDULED_TASKS")))
+	return v == "1" || v == "true" || v == "yes" || v == "on"
 }
 
 func flushAfterJob() {
