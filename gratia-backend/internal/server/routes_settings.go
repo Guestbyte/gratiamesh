@@ -64,4 +64,18 @@ func (s *Server) registerSettingsRoutes(deps routeDeps) {
 			http.StatusForbidden:    docs.AdminRequired(),
 		},
 	})
+
+	// Fase 1 (extraction): advertise per-mode capabilities + Tika reachability.
+	s.registerRoute(http.MethodGet, "/api/v1/app-settings/extraction-capabilities", deps.withAdmin(http.HandlerFunc(handlers.GetExtractionCapabilities)), &docs.Route{
+		Summary:     "Capacidades de extracción",
+		Description: "Modo global, max_bytes, alcanzabilidad de Tika y tipos MIME soportados por modo.",
+		OperationID: "getExtractionCapabilities",
+		Tags:        []string{"Settings"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Capacidades de extracción", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
 }

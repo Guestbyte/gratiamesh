@@ -8,6 +8,7 @@ import (
 	"gratia/internal/appsettings"
 	"gratia/internal/auth"
 	"gratia/internal/db"
+	"gratia/internal/extraction"
 	"gratia/internal/httpx"
 
 	"github.com/google/uuid"
@@ -33,6 +34,12 @@ type AppSettingsResponse struct {
 	TokenQuotaTimezone        string `json:"token_quota_timezone"`
 	AvatarURL                 string `json:"avatar_url,omitempty"`
 	AvatarStorage         string `json:"avatar_storage,omitempty"`
+	// Extraction (Fase 1 of PLAN_EXTRACTION_INTERNAL.md).
+	ExtractionMode       string          `json:"extraction_mode"`
+	ExtractionOCREnabled bool            `json:"extraction_ocr_enabled"`
+	ExtractionOCRLLMID   string          `json:"extraction_ocr_llm_id,omitempty"`
+	ExtractionOCRConfig  json.RawMessage `json:"extraction_ocr_config"`
+	ExtractionMaxBytes   int64           `json:"extraction_max_bytes"`
 }
 
 func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
@@ -57,6 +64,13 @@ func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
 		DefaultAgentTokenQuota:    tokenQuotaAPI(row.DefaultAgentTokenQuota),
 		DefaultLLMTokenQuota:      tokenQuotaAPI(row.DefaultLLMTokenQuota),
 		TokenQuotaTimezone:        row.TokenQuotaTimezone,
+		ExtractionMode:            appsettings.NormalizeExtractionMode(row.ExtractionMode),
+		ExtractionOCREnabled:      row.ExtractionOcrEnabled,
+		ExtractionOCRConfig:       emptyJSONB(row.ExtractionOcrConfig),
+		ExtractionMaxBytes:        extraction.ResolveMaxBytes(row),
+	}
+	if row.ExtractionOcrLLMID.Valid {
+		resp.ExtractionOCRLLMID = row.ExtractionOcrLLMID.UUID.String()
 	}
 	if resp.TokenQuotaTimezone == "" {
 		resp.TokenQuotaTimezone = "UTC"
@@ -70,6 +84,16 @@ func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
 		}
 	}
 	return resp
+}
+
+// emptyJSONB returns the row payload as RawMessage, defaulting to "{}"
+// so the UI always sees a valid JSON object (Postgres stores "{}" by
+// default per migration 00033).
+func emptyJSONB(raw []byte) json.RawMessage {
+	if len(raw) == 0 {
+		return json.RawMessage("{}")
+	}
+	return json.RawMessage(raw)
 }
 
 // hasBrandingAvatar reports whether the row carries a usable avatar — either

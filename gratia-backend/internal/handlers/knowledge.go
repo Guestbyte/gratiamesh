@@ -49,6 +49,9 @@ type CreateKnowledgeRequest struct {
 // Only metadata fields are mutable here; documents/source are managed via
 // dedicated endpoints. embedding_llm_id can be changed and triggers a
 // synchronous full reindex when it differs from the existing value.
+// ExtractionMode is a pointer so the absence of the field is a no-op; a
+// change to a non-inherit value is surfaced via ReextractRequired so the
+// UI can prompt the user to enqueue a re-extraction.
 type UpdateKnowledgeRequest struct {
 	Name           string          `json:"name"`
 	Description    string          `json:"description,omitempty"`
@@ -65,6 +68,7 @@ type UpdateKnowledgeRequest struct {
 	WebInlineConfig   json.RawMessage `json:"web_inline_config,omitempty"`
 	GraphWriteEnabled *bool           `json:"graph_write_enabled,omitempty"`
 	GraphConfig       json.RawMessage `json:"graph_config,omitempty"`
+	ExtractionMode    *string         `json:"extraction_mode,omitempty"`
 }
 
 // UpdateKnowledgeResponse extends the knowledge row with reindex feedback.
@@ -73,6 +77,7 @@ type UpdateKnowledgeResponse struct {
 	Reindexed        bool   `json:"reindexed"`
 	EmbeddingWarning string `json:"embedding_warning,omitempty"`
 	DocumentCount    int64  `json:"document_count,omitempty"`
+	ReextractRequired bool  `json:"reextract_required,omitempty"`
 }
 
 func ListKnowledge(w http.ResponseWriter, r *http.Request) {
@@ -342,6 +347,25 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// extraction_mode override (Fase 1). nil → leave the row alone; string
+	// value → set; we surface ReextractRequired so the UI can prompt for
+	// a background re-extraction of existing documents.
+	extractionModeArg := pgtype.Text{Valid: false} // narg pattern: invalid = keep current row
+	reextractRequired := false
+	if req.ExtractionMode != nil {
+		trimmed := strings.TrimSpace(*req.ExtractionMode)
+		switch trimmed {
+		case "inherit", "tika", "internal":
+			if trimmed != current.ExtractionMode {
+				extractionModeArg = pgtype.Text{String: trimmed, Valid: true}
+				reextractRequired = trimmed != "inherit"
+			}
+		default:
+			httpx.WriteError(w, http.StatusBadRequest, "extraction_mode must be one of inherit|tika|internal")
+			return
+		}
+	}
+
 	scheduleChanged := false
 	syncSchedule := current.SyncSchedule
 	if req.SyncSchedule != nil &&
@@ -480,6 +504,7 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 		GitPathPrefix:     gitPathPrefix,
 		GitBranch:         gitBranch,
 		WebInlineConfig:   webInlineUpdate,
+		ExtractionMode:    extractionModeArg,
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge", err)
@@ -501,7 +526,7 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	resp := UpdateKnowledgeResponse{GratiaKnowledge: k}
+	resp := UpdateKnowledgeResponse{GratiaKnowledge: k, ReextractRequired: reextractRequired}
 	if embeddingChanged {
 		reRes, reErr := knowledgesvc.ReindexKnowledge(ctx, queries, id)
 		if reErr != nil {

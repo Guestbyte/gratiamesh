@@ -73,6 +73,23 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 		},
 	})
 
+	// Fase 1 (extraction): re-queue ingestion for every document in the
+	// collection. Called after an admin toggles extraction_mode on the
+	// knowledge so existing docs are re-processed by the new backend.
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/re-extract", deps.withAdmin(http.HandlerFunc(handlers.ReextractKnowledgeHandler)), &docs.Route{
+		Summary:     "Re-extraer documentos",
+		Description: "Re-encola la extracción para todos los documentos del knowledge (background_jobs).",
+		OperationID: "reextractKnowledge",
+		Tags:        []string{"Knowledge"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{knowledgeIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusAccepted:      {Description: "Jobs encolados", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/search", deps.withAuth(http.HandlerFunc(handlers.SearchKnowledge)), &docs.Route{
 		Summary:     "Buscar en knowledge",
 		Description: "B?squeda h?brida (pgvector + trigram) sobre chunks del knowledge.",
