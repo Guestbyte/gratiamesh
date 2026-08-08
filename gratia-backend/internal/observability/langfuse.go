@@ -6,12 +6,7 @@ import (
 	"strings"
 )
 
-type langfuseOTLPConfig struct {
-	TracesURL string
-	Headers   map[string]string
-}
-
-func langfuseOTLPConfigFromEnv() *langfuseOTLPConfig {
+func langfuseOTLPConfigFromEnv() *otlpExporterConfig {
 	if strings.EqualFold(os.Getenv("LANGFUSE_ENABLED"), "false") {
 		return nil
 	}
@@ -22,7 +17,8 @@ func langfuseOTLPConfigFromEnv() *langfuseOTLPConfig {
 		return nil
 	}
 	auth := base64.StdEncoding.EncodeToString([]byte(publicKey + ":" + secretKey))
-	return &langfuseOTLPConfig{
+	return &otlpExporterConfig{
+		Backend:   "langfuse",
 		TracesURL: baseURL + "/api/public/otel/v1/traces",
 		Headers: map[string]string{
 			"Authorization":                "Basic " + auth,

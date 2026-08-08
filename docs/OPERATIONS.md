@@ -18,6 +18,33 @@ curl http://localhost:8080/api/v1/version
 # → {"version":"2.0.0"}
 ```
 
+## 1.1 LangSmith tracing (opt-in)
+
+Vars from the LangSmith UI map 1:1:
+
+```bash
+LANGSMITH_TRACING=true
+LANGSMITH_ENDPOINT=https://api.smith.langchain.com
+LANGSMITH_API_KEY=lsv2_pt_…
+LANGSMITH_PROJECT=pr-your-project
+```
+
+GratiaMesh exports OTLP to `{LANGSMITH_ENDPOINT}/otel/v1/traces`. When LangSmith is enabled it takes priority over Langfuse. Put the API key only in `.env` (gitignored) or Helm `apiConfig.langsmith.apiKey` / Secret — never commit it.
+
+k3s-dev (Helm):
+
+```bash
+# From repo root, with key in the environment (not in git):
+cd deploy/k3s-dev
+helm upgrade --install gratiamesh-dev ./helm/gratiamesh -n gratiamesh -f ./helm/gratiamesh/values-dev.yaml \
+  --set apiConfig.langsmith.tracing=true \
+  --set apiConfig.langsmith.endpoint=https://api.smith.langchain.com \
+  --set apiConfig.langsmith.project=pr-your-project \
+  --set apiConfig.langsmith.apiKey="$LANGSMITH_API_KEY"
+```
+
+Confirm boot log: `LangSmith OTLP enabled url=… project=…`. Footer `/api/v1/footer/status` shows `health_components.langsmith` when configured. Generate a chat/agent run and check the project in smith.langchain.com.
+
 ## 2. Métricas Prometheus
 
 ### Endpoints Disponibles

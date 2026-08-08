@@ -70,6 +70,13 @@ func FooterStatus(w http.ResponseWriter, r *http.Request) {
 		}
 		out.HealthComponents["langfuse"] = healthComponent{Status: "ok", Detail: detail}
 	}
+	if ls := observability.CheckLangSmith(); ls != nil && ls.Connected {
+		detail := "connected"
+		if ls.Project != "" {
+			detail = ls.Project
+		}
+		out.HealthComponents["langsmith"] = healthComponent{Status: "ok", Detail: detail}
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(out)

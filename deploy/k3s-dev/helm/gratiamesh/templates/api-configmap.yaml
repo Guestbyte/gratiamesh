@@ -37,3 +37,13 @@ data:
   TIKA_BASE_URL: {{ .Values.apiConfig.tika.baseUrl | default (printf "http://%s-tika:%v" (include "gratiamesh.fullname" .) (.Values.tika.service.port | default 9998)) | quote }}
   TIKA_TIMEOUT_SECONDS: "300"
   {{- end }}
+
+  {{- with .Values.apiConfig.langsmith }}
+  {{- if .tracing }}
+  LANGSMITH_TRACING: "true"
+  LANGSMITH_ENDPOINT: {{ .endpoint | default "https://api.smith.langchain.com" | quote }}
+  {{- if .project }}
+  LANGSMITH_PROJECT: {{ .project | quote }}
+  {{- end }}
+  {{- end }}
+  {{- end }}
