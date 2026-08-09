@@ -512,6 +512,26 @@ Secrets del manifest (`secret://...`) se resuelven en el **controller al deploy*
 
 El endpoint `/mcp` es el bonus: el monolito expone JSON-RPC MCP estándar para clientes externos. **GratiaMesh como MCP server.**
 
+### 5.3.1 Gobernanza MCP enterprise (modelo a implementar · 2026-08)
+
+> Origen: Vertesia / *Past the Pilot* Ep.7 — “MCP: The USB-C Moment for Enterprise AI Agents”. Alinea roadmap **#1–#3** + guardrails G3 + #4 resource groups.
+
+MCP da “manos” al LLM; **sin admin gate es Wild West** (pegar API key → 100 tools). Capas obligatorias en GratiaMesh:
+
+| Capa | Qué | Estado / plan |
+|------|-----|----------------|
+| **0. USB-C** | Conectar MCP servers externos + pods MCP; monolito como cliente y (inbound) `/mcp` server | 🟡 CRUD `mcp_servers` · dial/filter incompleto · `SANDBOX` §5 |
+| **1. Admin gate** | Admin elige **qué tools del catálogo MCP existen** para la org (p.ej. GitHub 91 → allow 57 **read-only**). Tool denegada **no aparece** en el world del agente (no solo “please don’t”) | ⬜ `allowed_tools` / denylist por `mcp_server_id`; UI admin; enforce en sync + `BuildToolset` |
+| **1b. Scope por grupo** | Jira→eng, HubSpot→sales vía resource groups (#4) | ⬜ prereq #4 |
+| **2. Progressive disclosure** | No cargar 400–600 tools: core pequeño + **descubrir** skills/tools bajo demanda (ToolRAG #1 / “skills” handbook) | 🔬 NN 14; evita context bloat + colisiones `get_user` Jira vs Salesforce |
+| **3. OAuth-as-user** | Agente actúa **como el usuario** (OAuth delegation), no service account global; permisos ⊆ user ∩ admin allowlist | ⬜ no implementado; distinto de JWT cookie actual |
+| **4. Bidirectional** | Inbound: Cursor/Claude → `/mcp` Gratia; Outbound: agent → vendor MCP | 🟡 inbound planeado §5.3; outbound = #2 |
+| **5. Browser use** | Last resort sin API/MCP | ❌ diferido / anti-patrón hasta ARS alto (`TODO_DEFERRED`) |
+
+**Orden de build sugerido:** admin gate (1) → ToolRAG/progressive (2) → OAuth-as-user (3) con IdP (#4/#5 RBAC) → browser last.
+
+**Anti-patrón:** MCP consumer “paste URL + key” sin allowlist por tool = no enterprise.
+
 ### 5.4 MCP-wrapped proxy (la pieza que traduce)
 
 `internal/tools/exec/mcp.go` (~500 LOC). Implementa la interfaz `ToolExecutor` y traduce REST↔JSON-RPC MCP.
