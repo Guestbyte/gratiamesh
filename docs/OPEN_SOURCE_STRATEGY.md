@@ -217,6 +217,7 @@ Basado en [`OWL.md`](OWL.md). OWL no sustituye la DB ni el LLM; es capa de signi
 |------|---------|-------------------|
 | **Install & Harden** | PYME / educación | Prod Compose/k8s, TLS, secrets, backup smoke |
 | **UC-01 Internal Help** | Platform IA | Knowledge pack, agente, citas, FinOps G1, ARS checklist |
+| **Contract / Policy Assistant** | Legal / GRC / Platform IA | SOW sobre UC-01: intake docs → RAG con citas → checklist de compliance configurable + chat; **no** CLM enterprise completo (versioning comercial, BI vs SLA) |
 | **UC-02 Tutor** | Educación / ONG | Presets, cuotas, formación docentes |
 | **IdP & Access** | Empresa | OIDC/Keycloak, roles, API keys governance |
 | **ENS / Compliance** | Regulado | Mapeo controles, evidencias, informe |
