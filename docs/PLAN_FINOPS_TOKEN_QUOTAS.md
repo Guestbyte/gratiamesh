@@ -102,9 +102,20 @@ Respuesta bloqueo: HTTP **403**
 
 - Rule builder / YAML enforced / cuotas por rol o grupo  
 - Pricing USD multi-provider  
-- Soft-warn 80% / estimación de salida (`max_output`) / historial completo de sesión en el reserve  
+- Estimación de salida (`max_output`) / historial completo de sesión en el reserve  
 
 **Ya entregado en Slice B (no es “fuera”):** `spend_cap` / `max_retries` (`agents.run_budget`, G1.6) y `require_rag_citation`. H8/H9 seguridad cerrados. Reserve de **input** (heurística `runes/4`) está en el pre-check V1.
+
+### 6.1 G1.6+ — Soft-warn / pause-for-approval (P1 FinOps)
+
+Hoy `spend_cap` **hard-kills** el run. Patrón enterprise (Harness Worker Agents, 2026-06): al acercarse al presupuesto, **pausar y pedir aprobación** antes de seguir gastando.
+
+| | |
+|---|---|
+| **Comportamiento** | Umbral configurable (default 80% del `spend_cap` o de la cuota de periodo); run → `awaiting_approval`; owner/admin confirma o aborta |
+| **Por qué** | Token rationing accionable: el humano valida el riesgo de coste (HITL L2), no solo un 403 a posteriori |
+| **Deps** | Canal de notificación (#14 alertas / Slack diferido); UI run detail; estado de job/run |
+| **Refs** | NN 06 · [`PRODUCT_STRATEGY`](PRODUCT_STRATEGY.md) §3.3 gobierno de coste |
 
 ---
 

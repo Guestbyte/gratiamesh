@@ -8,7 +8,9 @@ Este documento define el modelo comercial y de licencia de GratiaMesh (Go + Bifr
 
 **North star de producto:** plataforma **generosa y auto-hospedable** de **contexto gobernado** — gateway LLM, RAG trazable, agentes con guardrails y FinOps nativo. Madurez prometida: **L1 → L2** — ver [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md) §3.1. Complementario a IDP/ADP (§3.2–3.3).
 
-**Token rationing, not tokenmaxxing:** sin planes “tokens ilimitados”. Cuotas enforced, atribución por agente/sesión, kill-switch, AI-Lite layer (format conversion / OCR tabular / formateo → script/parser, no LLM upstream). KPI = ROI por agente.
+**Token rationing, not tokenmaxxing:** sin planes “tokens ilimitados”. Cuotas enforced, atribución por agente/sesión, kill-switch, camino a pause-for-approval (HITL al umbral), AI-Lite layer (format conversion / OCR tabular / formateo → script/parser, no LLM upstream). KPI = ROI por agente.
+
+**The harness is the hard work:** el agente (prompt/Markdown) es commodity; el valor OSS+servicios es sandbox, policy, audit y FinOps en producción — complementario a IDP/ADP de delivery (Harness/GitHub/GitLab), no sustituto.
 
 **Motor fino, presets generosos:** pocos mecanismos en código; packs en [`presets/education/`](../presets/education/) y enterprise.
 
