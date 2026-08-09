@@ -1,0 +1,116 @@
+# GratiaMesh — Completado (archivo)
+
+> Ítems **cerrados** sacados del backlog activo.  
+> **Activo:** [`TODO.md`](../TODO.md) · **Diferido:** [`TODO_DEFERRED.md`](TODO_DEFERRED.md) · **Estado runtime:** [`STATUS.md`](../STATUS.md)
+
+**Regla:** al cerrar un bloque en `TODO.md`, mover aquí un resumen (tabla + commit si hay). No duplicar planes largos — enlazar al plan.
+
+---
+
+## Seguridad (audit 2026-07-16)
+
+*Informe:* [`audits/security-audit-2026-07-16.md`](audits/security-audit-2026-07-16.md)
+
+### Critical + High
+
+| Ítem | Ref | Commit / nota |
+|------|-----|---------------|
+| Auth + `requireAdmin` en `/v1/providers*` | C1 | `57049a49` |
+| Admin-only users; no aceptar `role` de no-admin | C2 | `57049a49` |
+| Strip `passwordHash` en login | C3 | `57049a49` |
+| Fail-closed `JWT_SECRET` vacío/débil | C4 | `57049a49` (Helm placeholders → H7 diferido) |
+| `requireSessionOwner` chat | H1 | `788f875c` |
+| Admin en `/api/v1/admin/background-jobs*` | H2 | `788f875c` |
+| Redactar `apiKey` en `GetLLM` | H3 | `788f875c` |
+| Mutaciones catálogo solo admin; register sin self-signup | H5 | ✅ |
+| SSRF unificado (`internal/ssrf`) | H6 | ✅ (+ M8 webcrawl) |
+| Gate `/metrics`; health/ready limpio | H8 | ✅ |
+| Cookie `Secure`; no `access_token` JSON browser por defecto | H9 | ✅ |
+
+### Medium (cerrados)
+
+| Ítem | Ref | Nota |
+|------|-----|------|
+| Rate limit login/register + cookie | M1 | `57049a49` |
+| Login rechaza `enabled=false` | M2 | ✅ |
+| Security headers (CSP, XFO, HSTS, nosniff) | M5 | ✅ |
+| Redactar passwords datasources | M6 | ✅ |
+
+H4 (seed `root`/`root`) y H7 (Helm secrets/Ingress) → [`TODO_DEFERRED.md`](TODO_DEFERRED.md) §6.
+
+---
+
+## Contexto gobernado / FinOps / Guardrails
+
+| Ítem | Plan | Nota |
+|------|------|------|
+| Motor `token_quota` (user ∧ agent ∧ llm, periodos) | FINOPS + GUARDRAILS G1 | ✅ |
+| UI Settings + overrides Users/Agents/LLMs | FINOPS §3 | ✅ |
+| `spend_cap` + `max_retries` por run (`agents.run_budget`) | GUARDRAILS G1.6 | ✅ migración **00032** |
+| `require_rag_citation` post-respuesta | GUARDRAILS G2 | ✅ + preset education |
+| `rate_limit_per_minute` HTTP | middleware | ✅ |
+
+Detalle G1.6: contadores in-run en `SupervisorGraph`, métrica `gratiamesh_guardrail_blocks_total`, preset `presets/enterprise/guardrails.run-budget.yaml`, UI Agents. Tests: `TestSupervisorLeafMaxLLMCallsStops`, `TestSupervisorLeafSpendCapStops`, `TestRequireRAGCitationWithoutHits`.
+
+---
+
+## Extracción interna / knowledge async
+
+| Ítem | Plan | Nota |
+|------|------|------|
+| Fase 1 toggle + per-knowledge + re-extract | PLAN_EXTRACTION_INTERNAL §1 | ✅ |
+| Fase 2 Office parsers | §2 | ✅ |
+| Fase 3 PDF pdfcpu + OCR Bifrost | §3 | ✅ |
+| Fase 4 ops Tika opcional | §4 | ✅ |
+| Fase 5a/5b imagen + RAG md + upload async | §5 | ✅ |
+| Fase 5c OCR cost caps | §5c | ✅ |
+| Reindex all async + PDF escaneado `pdftoppm` | follow-up | ✅ |
+| Delete doc → enqueue `ReindexKnowledgeJob` | worker offload | ✅ `e5abbea0` |
+| Sync RSS manual + schedule | worker offload | ✅ `e5abbea0` + mig 00036 |
+
+---
+
+## Observabilidad LangSmith / OTEL
+
+| Ítem | Nota |
+|------|------|
+| Export OTLP vía `LANGSMITH_*` | ✅ `09ae8011` |
+| Threads: `langsmith.metadata.thread_id` / `session_id` (no `trace.session_id`) | ✅ `29de9fae` |
+| Spans agente: retriever / tool / delegate / bifrost + usage tokens | ✅ `29de9fae` |
+| Mute `scheduled_task` (opt-in `GRATIA_TRACE_SCHEDULED_TASKS`) + skip HTTP GET | ✅ `29de9fae` |
+| Headers/body thread en `/v1/chat/completions` + resource metadata path | ✅ |
+
+Docs: [`OPERATIONS.md`](OPERATIONS.md) §1.1.
+
+---
+
+## Plataforma api/worker / Helm
+
+| Bloque | Estado |
+|--------|--------|
+| Split `GRATIA_ROLE` R1–R13 (api sin jobs / worker sin HTTP; gRPC health; NetworkPolicy; smoke kill) | ✅ (R12.1 tests `integration` y R12b smoke prod → activos/diferidos según [`TODO.md`](../TODO.md)) |
+| KEDA/HPA K1–K3 (opt-in values) | ✅ |
+| Dockerfile multi-rol api/worker W1–W8 (build + Helm render + tamaños) | ✅ |
+| C2 / C2.b worker sin UI embebida | ⛔ descartado (Δ ~1 MB; no vale la pena) |
+| C6.a/b pgxpool env + métricas Prometheus | ✅ |
+| C10.a DuckDB real (`duckdb` build tag) | ✅ |
+| Auth audit register/logout | ✅ |
+| Logging Sentry (`SENTRY_DSN`) | ✅ 2026-07-04 |
+| UC-02 G0 1ª clase RAG citado | ✅ |
+| Datasources GIT probe (TEST) | ✅ |
+
+Pendientes de cierre parcial (W9/W10 import k3s, C10.b E2E DuckDB, R12.1) → backlog activo o diferido, no aquí.
+
+---
+
+## Tool-declaring clients (RooCode) — código
+
+Fixes A/B/C + system prompt `code-assistant` (2026-07-02): fill empty `attempt_completion` args, compaction vacía, `ensureAgentCompletionTool`. **Verificación prod / streaming path** sigue en [`TODO.md`](../TODO.md) P1.
+
+---
+
+## Historial de archivo
+
+| Fecha | Qué se archivó |
+|-------|----------------|
+| 2026-08-08 | Primera extracción desde `TODO.md`: seguridad cerrada, G1/G1.6, extraction, LangSmith Threads, api/worker R*/K*/W1–8, FinOps UI |
