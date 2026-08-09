@@ -92,7 +92,7 @@ flowchart TD
 | Top-K retrieval | 10 | `retrieval/eino_adapter.go` |
 | Pool candidatos RRF | 2× top-K por rama | `vectorrepo/repo.go` |
 | RRF constant k | 60 | SQL embebido |
-| Lexical | pg_trgm (`%`, `similarity`) | No BM25 |
+| Lexical | pg_trgm (`%`, `similarity`) | No BM25; **próximo:** + `tsvector`/`ts_rank_cd` 3ª rama — [`PLAN_TSVECTOR_RRF.md`](PLAN_TSVECTOR_RRF.md) |
 | Reranker | **No existe** | — |
 | HNSW index | Settings en `app_settings`, **sin índice creado** | — |
 | Pre-inyección RAG | **Siempre** si hay `knowledge_ids` | `agents/supervisor.go` |
@@ -497,10 +497,11 @@ flowchart TD
 
 ### P3 — Extensiones bajo demanda
 
-- [ ] BM25 / tsvector en CTE RRF
+- [x] / 🟡 **tsvector 3ª rama RRF** — plan listo, **próxima tarea ejecutable:** [`PLAN_TSVECTOR_RRF.md`](PLAN_TSVECTOR_RRF.md) (antes de roadmap #1)
 - [ ] HNSW index real + tuning
 - [ ] Text-to-SQL vía `datasources` (TODO L70)
 - [ ] Vectorless RAG para PDFs largos (TODO L62)
+- [ ] Chunk metadata + filtro exacto (ola posterior a tsvector; ver análisis 2026-08)
 
 ---
 
