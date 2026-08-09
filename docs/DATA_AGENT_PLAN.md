@@ -1230,6 +1230,13 @@ CREATE TABLE gratia.glossary (
         │ DataAgent binds to data_product
         ▼
    DataAgent operational (queries via DuckDB)
+
+   # Ruta paralela (2026-08-09): datasource SQL → DP
+   datasource (PostgreSQL externo)
+        │
+        │ SchemaExtractJob  [sesión: readonly + autocommit + statement_timeout=120s]
+        ▼
+   schema snapshot → data_product_candidate → L2 certify → Gold
 ```
 
 **Jobs en background (siguiendo el patrón `gratia.background_jobs` del proyecto):**
@@ -1240,6 +1247,26 @@ CREATE TABLE gratia.glossary (
 | `RefreshGlossaryJob` | Periódico (semanal) | LLM sugiere términos nuevos basándose en queries del user |
 | `PiiScanJob` | Al crear data_product | Regex + LLM detecta PII en columnas |
 | `DataProductRefreshJob` | Periódico (configurable) | Re-ejecuta el source del data product si es dinámico |
+| `SchemaExtractJob` (2026-08-09) | Tras probe OK / on-demand admin | Extrae catálogo semántico del datasource PG con sesión endurecida (§4.3.1); propone DP candidates |
+
+#### 4.3.1 Hardening de sesión PostgreSQL (probe + extract → DP)
+
+> **Origen (2026-08-09):** SchemaScribe / "AI Agents Can't Read Your Database". El discovery de DP desde un datasource **nunca** debe escribir ni dejar transacciones abiertas en la DB del cliente.
+
+Cuando `source_type` implica lectura de un **datasource PostgreSQL** externo (`sql_query` sobre datasource, o futuro `datasource_schema`), **tanto** `POST /datasources/{id}/probe` **como** `SchemaExtractJob` / `extract-schema` deben aplicar:
+
+| Garantía | Equivalente SchemaScribe | Cómo en pgx / DSN | Por qué |
+|----------|--------------------------|-------------------|---------|
+| `readonly=True` | read-only session | `SET default_transaction_read_only = on` o `options=-c default_transaction_read_only=on` | Discovery de DP no muta datos del cliente |
+| `autocommit=True` | no long txn | Queries sueltas; no `Begin` de larga duración | Evita bloquear vacuum en réplicas |
+| `statement_timeout=120s` | statement timeout | `SET statement_timeout = '120s'` o `-c statement_timeout=120s` | Capar metadata/catalog queries |
+
+**Requisitos de implementación:**
+
+- Helper compartido en `internal/datasources/` (p.ej. `OpenPostgresReadOnly(ctx, config)`) usado por probe **y** extract — no duplicar DSN a mano.
+- Tests: intento de `INSERT`/`UPDATE` en sesión de extract debe fallar; query que exceda 120s se cancela.
+- Credenciales recomendadas en docs: rol solo-lectura en el lado cliente (defense in depth además del `default_transaction_read_only`).
+- Tracked en P0 Seguridad ([`TODO.md`](../TODO.md)) y investigación NN 23 ([`TODO_INVESTIGATIONS/23_schemascribe-datasource-grounding.md`](TODO_INVESTIGATIONS/23_schemascribe-datasource-grounding.md)).
 
 ### 4.4. UI del admin — campos de formularios
 
