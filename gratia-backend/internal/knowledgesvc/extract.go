@@ -168,6 +168,10 @@ func extractText(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, cont
 	if err != nil {
 		return "", err
 	}
+	text := strings.TrimSpace(res.Text)
+	if text == "" && len(res.Warnings) > 0 {
+		return "", fmt.Errorf("no text extracted (%s)", strings.Join(res.Warnings, "; "))
+	}
 	return res.Text, nil
 }
 

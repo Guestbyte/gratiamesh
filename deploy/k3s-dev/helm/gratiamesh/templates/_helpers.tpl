@@ -65,7 +65,8 @@ Uses gratia-backend/.air.toml from the bind-mounted source tree (poll=true).
 
 {{- define "gratiamesh.devAirStartupScript" -}}
 set -e
-apk add --no-cache git wget 2>/dev/null || true
+# poppler-utils: pdftotext (CID/ToUnicode PDF extract) + pdftoppm (scanned OCR raster)
+apk add --no-cache git wget poppler-utils 2>/dev/null || true
 export PATH="${PATH}:/go/bin"
 if ! command -v air >/dev/null 2>&1; then
   echo "Installing air {{ .Values.devRuntime.airVersion | default "v1.65.0" }}..."

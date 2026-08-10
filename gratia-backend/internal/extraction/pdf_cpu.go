@@ -99,6 +99,18 @@ func extractPDF(ctx context.Context, raw []byte, opts ExtractOptions) (string, [
 	text := strings.TrimSpace(strings.Join(pages, "\n\n"))
 	var warnings []string
 
+	// pdfcpu ExtractContent yields raw operators; scrapePDFContentStream only
+	// recovers simple Latin Tj strings. Chrome/Skia and many office PDFs use
+	// CID TrueType Identity-H — scrape returns empty while pdftotext (poppler)
+	// resolves ToUnicode. Prefer poppler whenever scrape is sparse.
+	if PDFNeedsPageRasterOCR(text, pageCount) {
+		if popplerText, popErr := extractPDFTextViaPdftotext(ctx, raw); popErr != nil {
+			warnings = append(warnings, fmt.Sprintf("pdftotext fallback skipped: %v", popErr))
+		} else if strings.TrimSpace(popplerText) != "" {
+			text = strings.TrimSpace(popplerText)
+		}
+	}
+
 	if opts.OCREnabled {
 		ocrText, ocrWarn, ocrErr := describePDFImages(ctx, raw, opts.OCRConfig)
 		warnings = append(warnings, ocrWarn...)
@@ -139,7 +151,7 @@ func extractPDF(ctx context.Context, raw []byte, opts ExtractOptions) (string, [
 	}
 
 	if text == "" {
-		warnings = append(warnings, "pdfcpu extracted no text (scanned PDF? enable OCR + poppler-utils, or use mode tika)")
+		warnings = append(warnings, "no digital text extracted (CID/scanned PDF? install poppler-utils, enable OCR, or use mode tika)")
 	}
 	return text, warnings, nil
 }
