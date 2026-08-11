@@ -1,0 +1,158 @@
+package knowledgesvc
+
+import (
+	"context"
+	"os"
+	"testing"
+
+	"gratia/internal/db"
+	"gratia/internal/storage"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+func tombstoneTestPool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	url := os.Getenv("DATABASE_URL")
+	if url == "" {
+		url = "postgres://gratia:gratia@localhost:5432/gratia?sslmode=disable&search_path=gratia"
+	}
+	pool, err := pgxpool.New(context.Background(), url)
+	if err != nil {
+		t.Skipf("postgres unavailable: %v", err)
+	}
+	if err := pool.Ping(context.Background()); err != nil {
+		pool.Close()
+		t.Skipf("postgres ping failed: %v", err)
+	}
+	t.Cleanup(func() { pool.Close() })
+	return pool
+}
+
+func insertFilesKnowledge(t *testing.T, pool *pgxpool.Pool, sourceType string) (uuid.UUID, db.GratiaKnowledge) {
+	t.Helper()
+	ctx := context.Background()
+	var kid uuid.UUID
+	err := pool.QueryRow(ctx, `
+INSERT INTO gratia.knowledge (name, source_type, status)
+VALUES ($1, $2, 'ready')
+RETURNING id`, "tombstone-"+uuid.New().String()[:8], sourceType).Scan(&kid)
+	if err != nil {
+		t.Fatalf("insert knowledge: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(ctx, `DELETE FROM gratia.knowledge WHERE id = $1`, kid)
+	})
+	k, err := db.New(pool).GetKnowledgeByID(ctx, kid)
+	if err != nil {
+		t.Fatalf("get knowledge: %v", err)
+	}
+	return kid, k
+}
+
+func insertDocWithURI(t *testing.T, q *db.Queries, kid uuid.UUID, name, uri string) uuid.UUID {
+	t.Helper()
+	doc, err := q.CreateKnowledgeDocument(context.Background(), db.CreateKnowledgeDocumentParams{
+		KnowledgeID:   kid,
+		FileName:      name,
+		ContentType:   pgtype.Text{String: "text/plain", Valid: true},
+		FileSize:      pgtype.Int8{Int64: 1, Valid: true},
+		StorageKey:    pgtype.Text{},
+		ExtractedText: pgtype.Text{},
+		Status:        "ready",
+		SourceURI:     pgtype.Text{String: uri, Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("create doc %s: %v", name, err)
+	}
+	return doc.ID
+}
+
+func TestRunGitTombstone_removesMissingPaths(t *testing.T) {
+	prev := storage.Default()
+	storage.SetDefault(storage.NewMapStore())
+	t.Cleanup(func() { storage.SetDefault(prev) })
+
+	pool := tombstoneTestPool(t)
+	q := db.New(pool)
+	kid, k := insertFilesKnowledge(t, pool, "git")
+	scope := uuid.New().String()
+	keepURI := "git-inline:" + scope + ":docs/keep.md"
+	dropURI := "git-inline:" + scope + ":docs/drop.md"
+	keepID := insertDocWithURI(t, q, kid, "keep.md", keepURI)
+	dropID := insertDocWithURI(t, q, kid, "drop.md", dropURI)
+
+	res, err := runGitTombstone(context.Background(), q, k, []string{"docs/keep.md"})
+	if err != nil {
+		t.Fatalf("tombstone: %v", err)
+	}
+	if res.Tombstoned != 1 {
+		t.Fatalf("tombstoned=%d want 1", res.Tombstoned)
+	}
+	if _, err := q.GetKnowledgeDocumentByID(context.Background(), keepID); err != nil {
+		t.Fatalf("keep doc should remain: %v", err)
+	}
+	if _, err := q.GetKnowledgeDocumentByID(context.Background(), dropID); err == nil {
+		t.Fatal("drop doc should be deleted")
+	}
+}
+
+func TestRunWebTombstone_removesMissingURLs(t *testing.T) {
+	prev := storage.Default()
+	storage.SetDefault(storage.NewMapStore())
+	t.Cleanup(func() { storage.SetDefault(prev) })
+
+	pool := tombstoneTestPool(t)
+	q := db.New(pool)
+	kid, k := insertFilesKnowledge(t, pool, "web")
+	keepURL := "https://example.com/a"
+	dropURL := "https://example.com/b"
+	keepID := insertDocWithURI(t, q, kid, "a.html", SourceURIForWeb(keepURL))
+	dropID := insertDocWithURI(t, q, kid, "b.html", SourceURIForWeb(dropURL))
+
+	res, err := runWebTombstone(context.Background(), q, k, []string{keepURL}, SyncWebJobArgs{
+		PagesFetched: 2,
+	})
+	if err != nil {
+		t.Fatalf("tombstone: %v", err)
+	}
+	if res.Tombstoned != 1 {
+		t.Fatalf("tombstoned=%d want 1", res.Tombstoned)
+	}
+	if _, err := q.GetKnowledgeDocumentByID(context.Background(), keepID); err != nil {
+		t.Fatalf("keep doc should remain: %v", err)
+	}
+	if _, err := q.GetKnowledgeDocumentByID(context.Background(), dropID); err == nil {
+		t.Fatal("drop doc should be deleted")
+	}
+}
+
+func TestShouldSkipWebTombstone_partialCrawl(t *testing.T) {
+	pool := tombstoneTestPool(t)
+	q := db.New(pool)
+	kid, k := insertFilesKnowledge(t, pool, "web")
+	_ = insertDocWithURI(t, q, kid, "a.html", SourceURIForWeb("https://example.com/a"))
+	_ = insertDocWithURI(t, q, kid, "b.html", SourceURIForWeb("https://example.com/b"))
+
+	skip, err := shouldSkipWebTombstone(context.Background(), q, k, []string{"https://example.com/a"}, SyncWebJobArgs{
+		PagesFetched: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !skip {
+		t.Fatal("expected skip on partial crawl with >1 docs")
+	}
+
+	skip, err = shouldSkipWebTombstone(context.Background(), q, k, []string{
+		"https://example.com/a", "https://example.com/b",
+	}, SyncWebJobArgs{PagesFetched: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if skip {
+		t.Fatal("should not skip when seen has multiple URLs")
+	}
+}
