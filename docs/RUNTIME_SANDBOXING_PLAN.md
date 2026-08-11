@@ -25,6 +25,8 @@
 
 **Decisión cerrada:** gVisor es V2 (no se investiga más, se implementa cuando llegue detonante). Kata y Firecracker son **P3 / futuro**, documentados pero sin implementación. Seccomp+chroot es V1, ya en `SANDBOX_PLAN.md` §13.3.
 
+**Sandboxing alone is not enough (2026-08-11):** este plan cubre **isolation** (kernel). No cubre **densidad** de flotas (eso es KEDA/`SANDBOX_PLAN` §6 o, en el ecosistema CNCF, agent-substrate — **diferido**, NN 04). Tampoco sustituye **gobierno** (cuotas, MCP allowlist, audit): sin eso, gVisor solo no hace el harness “suficiente”. Scorecard → [`TODO_INVESTIGATIONS/04_kagent-dapr-kelos.md`](TODO_INVESTIGATIONS/04_kagent-dapr-kelos.md).
+
 ---
 
 ## 1. Contexto y motivación
@@ -404,6 +406,8 @@ Si el admin declara `kata` pero el cluster no lo tiene instalado, el deploy fall
 | 4 | ¿Kata o gVisor para enterprise? | gVisor por default. Kata opt-in por tenant. |
 | 5 | ¿Benchmarks antes de implementar? | Sí. FASE 0. Si overhead p95 >30%, no activar por defecto. |
 | 6 | ¿Multi-tenant con Kata/Firecracker? | P3 futuro. No implementar hasta SaaS real. |
+| 7 | ¿Adoptar agent-substrate para density? | **No en core.** Densidad local = `SANDBOX_PLAN` §6 (KEDA/pre-warm). Substrate/kagent = perfil opt-in solo con detonante (NN 04 scorecard 2026-08-11). |
+| 8 | ¿Sandbox sin FinOps/MCP gate es “done”? | **No.** Isolation es capa de runtime; gobierno es prerrequisito de producto (`PRODUCT_STRATEGY`). |
 
 ### 9.2. Decisiones de planes anteriores (referenciadas)
 
@@ -425,6 +429,8 @@ Si el admin declara `kata` pero el cluster no lo tiene instalado, el deploy fall
 - `SANDBOX_PLAN.md` §13.3 (Runtime isolation V1)
 - `SANDBOX_PLAN.md` §13.6 Patrón 3 (gVisor YAML)
 - `TODO.md` "Sandbox runtime para agentes (gVisor, Kata, Firecracker)"
+- `TODO_INVESTIGATIONS/04_kagent-dapr-kelos.md` — scorecard isolation vs density vs kagent/substrate
+- `TODO_INVESTIGATIONS/18_sandbox-runtime-agents.md`
 - `OPEN_SOURCE_STRATEGY.md` §3 capa L6 (Gobernanza)
 - `COMPLIANCE_DOCUMENTATION.md` (cuando exista — compliance per layer)
 - KubeCon 2026-07 video Broadcom (Rajesh Kakodkar, "AI agents + MCP servers on K8s 101")

@@ -66,6 +66,15 @@ func TestHardening_NewFromEnv(t *testing.T) {
 	}
 }
 
+func TestHardening_NewFromEnvCoresLegacy(t *testing.T) {
+	// Legacy Helm divisor "1" injected whole cores into a MILLICORES-named env.
+	t.Setenv("K8S_POD_CPU_LIMIT_MILLICORES", "2")
+	h := NewHardening()
+	if h.Threads != 2 {
+		t.Fatalf("Threads: got %d want 2 (legacy cores)", h.Threads)
+	}
+}
+
 func TestHardening_NewFromEnvRoundsUp(t *testing.T) {
 	t.Setenv("K8S_POD_CPU_LIMIT_MILLICORES", "500") // 0.5 core -> 1
 	h := NewHardening()

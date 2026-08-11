@@ -69,11 +69,25 @@ func (p *PDFCPUExtractor) Extract(ctx context.Context, r io.Reader, opts Extract
 }
 
 func extractPDF(ctx context.Context, raw []byte, opts ExtractOptions) (string, []string, error) {
+	var warnings []string
+	pageCount := 0
+
+	// Prefer poppler first: correct ToUnicode for Chrome/Skia Type3 + CID fonts,
+	// and avoids a full pdfcpu content scrape on large exam dumps (100s of pages).
+	if popplerText, popErr := extractPDFTextViaPdftotext(ctx, raw); popErr != nil {
+		warnings = append(warnings, fmt.Sprintf("pdftotext unavailable: %v", popErr))
+	} else if t := strings.TrimSpace(popplerText); t != "" {
+		text := t
+		if opts.OCREnabled {
+			text, warnings = appendPDFOCR(ctx, raw, text, pageCount, opts, warnings)
+		}
+		return text, warnings, nil
+	}
+
 	conf := model.NewDefaultConfiguration()
 	conf.ValidationMode = model.ValidationRelaxed
 
 	var pages []string
-	pageCount := 0
 	err := api.ExtractContent(bytes.NewReader(raw), nil, func(rd io.Reader, pageNr int) error {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -93,67 +107,63 @@ func extractPDF(ctx context.Context, raw []byte, opts ExtractOptions) (string, [
 		return nil
 	}, conf)
 	if err != nil {
-		return "", nil, fmt.Errorf("pdfcpu extract content: %w", err)
+		return "", warnings, fmt.Errorf("pdfcpu extract content: %w", err)
 	}
 
 	text := strings.TrimSpace(strings.Join(pages, "\n\n"))
-	var warnings []string
-
-	// pdfcpu ExtractContent yields raw operators; scrapePDFContentStream only
-	// recovers simple Latin Tj strings. Chrome/Skia and many office PDFs use
-	// CID TrueType Identity-H — scrape returns empty while pdftotext (poppler)
-	// resolves ToUnicode. Prefer poppler whenever scrape is sparse.
-	if PDFNeedsPageRasterOCR(text, pageCount) {
-		if popplerText, popErr := extractPDFTextViaPdftotext(ctx, raw); popErr != nil {
-			warnings = append(warnings, fmt.Sprintf("pdftotext fallback skipped: %v", popErr))
-		} else if strings.TrimSpace(popplerText) != "" {
-			text = strings.TrimSpace(popplerText)
-		}
+	if PDFTextLooksGarbled(text) {
+		warnings = append(warnings, "discarded garbled pdfcpu scrape")
+		text = ""
 	}
 
 	if opts.OCREnabled {
-		ocrText, ocrWarn, ocrErr := describePDFImages(ctx, raw, opts.OCRConfig)
-		warnings = append(warnings, ocrWarn...)
-		if ocrErr != nil {
-			warnings = append(warnings, fmt.Sprintf("ocr: %v", ocrErr))
-		}
-		if strings.TrimSpace(ocrText) != "" {
-			if text != "" {
-				text += "\n\n"
-			}
-			text += ocrText
-		}
-
-		// Scanned PDFs: rasterize pages with poppler and run vision OCR.
-		if PDFNeedsPageRasterOCR(text, pageCount) {
-			cfg := DefaultOCRConfig(opts.OCRConfig)
-			maxPages := cfg.MaxImages
-			if maxPages <= 0 {
-				maxPages = defaultPDFRasterMaxPages
-			}
-			rasterImgs, rastErr := RasterizePDFPages(ctx, raw, maxPages, defaultPDFRasterDPI)
-			if rastErr != nil {
-				warnings = append(warnings, fmt.Sprintf("pdf page raster OCR skipped: %v", rastErr))
-			} else {
-				pageOCR, pageWarn, pageErr := describeRasterPDFPages(ctx, cfg, rasterImgs)
-				warnings = append(warnings, pageWarn...)
-				if pageErr != nil {
-					warnings = append(warnings, fmt.Sprintf("pdf page raster OCR: %v", pageErr))
-				}
-				if strings.TrimSpace(pageOCR) != "" {
-					if text != "" {
-						text += "\n\n"
-					}
-					text += pageOCR
-				}
-			}
-		}
+		text, warnings = appendPDFOCR(ctx, raw, text, pageCount, opts, warnings)
 	}
 
 	if text == "" {
 		warnings = append(warnings, "no digital text extracted (CID/scanned PDF? install poppler-utils, enable OCR, or use mode tika)")
 	}
 	return text, warnings, nil
+}
+
+func appendPDFOCR(ctx context.Context, raw []byte, text string, pageCount int, opts ExtractOptions, warnings []string) (string, []string) {
+	ocrText, ocrWarn, ocrErr := describePDFImages(ctx, raw, opts.OCRConfig)
+	warnings = append(warnings, ocrWarn...)
+	if ocrErr != nil {
+		warnings = append(warnings, fmt.Sprintf("ocr: %v", ocrErr))
+	}
+	if strings.TrimSpace(ocrText) != "" {
+		if text != "" {
+			text += "\n\n"
+		}
+		text += ocrText
+	}
+
+	// Scanned PDFs: rasterize pages with poppler and run vision OCR.
+	if PDFNeedsPageRasterOCR(text, pageCount) {
+		cfg := DefaultOCRConfig(opts.OCRConfig)
+		maxPages := cfg.MaxImages
+		if maxPages <= 0 {
+			maxPages = defaultPDFRasterMaxPages
+		}
+		rasterImgs, rastErr := RasterizePDFPages(ctx, raw, maxPages, defaultPDFRasterDPI)
+		if rastErr != nil {
+			warnings = append(warnings, fmt.Sprintf("pdf page raster OCR skipped: %v", rastErr))
+		} else {
+			pageOCR, pageWarn, pageErr := describeRasterPDFPages(ctx, cfg, rasterImgs)
+			warnings = append(warnings, pageWarn...)
+			if pageErr != nil {
+				warnings = append(warnings, fmt.Sprintf("pdf page raster OCR: %v", pageErr))
+			}
+			if strings.TrimSpace(pageOCR) != "" {
+				if text != "" {
+					text += "\n\n"
+				}
+				text += pageOCR
+			}
+		}
+	}
+	return text, warnings
 }
 
 var (
@@ -275,4 +285,38 @@ func isMostlyPrintable(s string) bool {
 		}
 	}
 	return total > 0 && float64(printable)/float64(total) >= 0.8
+}
+
+// PDFTextLooksGarbled detects pdfcpu scrape artifacts from CID/Type3 fonts:
+// many single-character tokens ("T O P I C") that are not real words.
+func PDFTextLooksGarbled(s string) bool {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return false
+	}
+	// Strip our "## Page N" markers before scoring.
+	lines := strings.Split(s, "\n")
+	var b strings.Builder
+	for _, line := range lines {
+		if strings.HasPrefix(strings.TrimSpace(line), "## Page ") {
+			continue
+		}
+		b.WriteString(line)
+		b.WriteByte(' ')
+	}
+	body := strings.TrimSpace(b.String())
+	if body == "" {
+		return false
+	}
+	tokens := strings.Fields(body)
+	if len(tokens) < 20 {
+		return false
+	}
+	single := 0
+	for _, tok := range tokens {
+		if utf8.RuneCountInString(tok) == 1 {
+			single++
+		}
+	}
+	return float64(single)/float64(len(tokens)) >= 0.45
 }

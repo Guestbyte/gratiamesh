@@ -179,7 +179,7 @@ workerConfig:
   duckdb:
     # Porcentaje del pod memory que DuckDB puede usar
     memoryLimitPercent: 80
-    # Threads = K8S_POD_CPU_LIMIT_MILLICORES / 1000
+    # Threads = K8S_POD_CPU_LIMIT_MILLICORES / 1000 (Downward API divisor must be 1m)
     # Detectado via Downward API automáticamente
     defaultThreads: 2
     # LRU cache size (bytes) en emptyDir Memory

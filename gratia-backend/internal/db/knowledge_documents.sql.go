@@ -12,6 +12,22 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const clearKnowledgeDocumentLastError = `-- name: ClearKnowledgeDocumentLastError :exec
+UPDATE gratia.knowledge_documents
+SET status = $2, last_error = NULL, updated_at = now()
+WHERE id = $1
+`
+
+type ClearKnowledgeDocumentLastErrorParams struct {
+	ID     uuid.UUID `db:"id" json:"id"`
+	Status string    `db:"status" json:"status"`
+}
+
+func (q *Queries) ClearKnowledgeDocumentLastError(ctx context.Context, arg ClearKnowledgeDocumentLastErrorParams) error {
+	_, err := q.db.Exec(ctx, clearKnowledgeDocumentLastError, arg.ID, arg.Status)
+	return err
+}
+
 const countKnowledgeDocuments = `-- name: CountKnowledgeDocuments :one
 SELECT COUNT(*)::bigint FROM gratia.knowledge_documents WHERE knowledge_id = $1
 `

@@ -3,6 +3,8 @@
 > **Estado:** Diseño acordado. Unifica `WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md` (929 líneas, 2026-06-01) + `SANDBOX_MCP_BUILDER_PLAN.md` (831 líneas, 2026-07-02). El primero se renombra a `docs/_archive/WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md` (histórico); el segundo se elimina (contenido absorbido aquí).
 >
 > **TL;DR:** una sola `Tool` con dos modos de ejecución. Modo A = "image-based" (sandbox clásica, caso workflow/batch). Modo B = "script-based" (admin builder UI, MCP-wrapped, caso LLM interactivo). El pod implementa **siempre JSON-RPC MCP** como contrato estándar. El monolito proxy-translate, mantiene auditoría, RBAC, cuotas.
+>
+> **Sandboxing alone is not enough (2026-08-11):** aislamiento (seccomp/gVisor) es necesario pero no suficiente. En GratiaMesh “suficiente” = isolation **+** FinOps/policy/audit/MCP gate; en runtime K8s, isolation **+** densidad (no 1 pod idle por cada tool). Density CNCF (`agent-substrate`) queda **fuera del core** — ver scorecard en [`TODO_INVESTIGATIONS/04_kagent-dapr-kelos.md`](TODO_INVESTIGATIONS/04_kagent-dapr-kelos.md). Defaults de densidad: §6.
 
 ---
 
@@ -596,6 +598,20 @@ func (e *MCPExecutor) Execute(ctx context.Context, tool *Tool, input json.RawMes
 
 **Solo aplica a modo B (script-based).** Modo A mantiene replicas fijas.
 
+### 6.0 Principio de densidad (2026-08-11)
+
+Tesis de mercado (*Why sandboxing your agent is not enough*, CNCF/Solo.io): agentes/tools idle no deben equivaler a pods always-on. En GM:
+
+| Modo | Capacidad | Default |
+|------|-----------|---------|
+| **A** image-based | Long-running / batch | Réplicas fijas (justificado por el UC) |
+| **B** script-MCP | Invocación bajo demanda | **Capacidad compartida** vía KEDA; preferir scale-to-zero o `min=1` pre-warm **por familia de runner**, no un Deployment always-on por cada tool de bajo uso |
+| Pre-warm pool (§6.4) | Latencia vs RAM | **Opt-in** — análogo ligero a “worker pool”; no default |
+
+**Anti-patrón:** N tools admin → N Deployments idle 24/7. Preferir plantillas (`sandbox`/`tool`) + pool de runners (eco ActorTemplate + WorkerPool sin adoptar agent-substrate).
+
+**Fuera de alcance de este plan:** control plane `agent-substrate` / kagent actors — scorecard NN 04 (**diferir** hasta detonante flota).
+
 ### 6.1 KEDA en producción
 
 ```yaml
@@ -606,7 +622,7 @@ metadata:
 spec:
   scaleTargetRef:
     name: mcp-tool-{id}
-  minReplicaCount: 1     # default 1 (no scale-to-zero) por D5
+  minReplicaCount: 1     # default 1 (no scale-to-zero) por D5; tools de bajo uso → opt-in 0 (§6.0)
   maxReplicaCount: 3
   triggers:
     - type: prometheus
@@ -617,7 +633,7 @@ spec:
         query: sum(rate(mcp_tool_invoke_total{sandbox_id="..."}[1m]))
 ```
 
-**Decisión por defecto: `minReplicaCount: 1`** (mantiene 1 pod siempre encendido). Scale-to-zero opt-in para tools de bajo uso.
+**Decisión por defecto: `minReplicaCount: 1`** (mantiene 1 pod siempre encendido) para tools con tráfico regular. **Scale-to-zero (`min=0`) opt-in** para tools de bajo uso — alinear con §6.0 (densidad). Si el operador despliega muchas tools script, evaluar **runner pool compartido** (una imagen base, script inyectado) antes de N scalers independientes.
 
 ### 6.2 Knative en enterprise
 

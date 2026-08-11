@@ -81,7 +81,7 @@ spec:
               valueFrom:
                 resourceFieldRef:
                   resource: limits.cpu
-                  divisor: "1"
+                  divisor: 1m
             - name: S3_ENDPOINT
               value: "http://{{ include "gratiamesh.fullname" . }}-seaweedfs:{{ .Values.seaweedfs.service.s3Port | default 8333 }}"
             - name: S3_ACCESS_KEY

@@ -8,8 +8,10 @@ import (
 	"os"
 	"runtime/debug"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"gratia/internal/appsettings"
 	"gratia/internal/db"
 	"gratia/internal/jobcontrol"
 	"gratia/internal/knowledgesvc"
@@ -21,14 +23,14 @@ import (
 )
 
 const (
-	defaultPollInterval      = 500 * time.Millisecond
-	maxPollInterval          = 5 * time.Second
-	defaultMaxConcurrentJobs = 4
+	defaultPollInterval          = 500 * time.Millisecond
+	maxPollInterval              = 5 * time.Second
+	defaultMaxConcurrentJobs     = int(appsettings.MaxConcurrentJobsDefault)
 	jobHeartbeatInterval         = 15 * time.Second
 	jobOrphanReclaimSecs         = 120 // running but never heartbeated after claim
 	jobStaleReclaimSecs          = 900 // no heartbeat update (long work or zombie)
 	reconcileBifrostStaleSecs    = 240 // kind-specific: Bifrost bulk sync can run several minutes
-	completedRetentionDays   = 30
+	completedRetentionDays       = 30
 )
 
 // Runner polls gratia.background_jobs and executes workers.
@@ -39,7 +41,9 @@ type Runner struct {
 	wakeCh   chan struct{}
 	workerID string
 
-	workerSem chan struct{}
+	// running tracks in-flight jobs on this process. Cap comes from
+	// app_settings.max_concurrent_jobs (live-read; no restart required).
+	running atomic.Int32
 }
 
 func StartRunner(ctx context.Context, queries *db.Queries, gateway llmgateway.Gateway) *Runner {
@@ -48,12 +52,11 @@ func StartRunner(ctx context.Context, queries *db.Queries, gateway llmgateway.Ga
 		host = "gratia"
 	}
 	r := &Runner{
-		Queries:   queries,
-		Gateway:   gateway,
-		Stop:      make(chan struct{}),
-		wakeCh:    make(chan struct{}, 1),
-		workerID:  fmt.Sprintf("%s-%d", host, os.Getpid()),
-		workerSem: make(chan struct{}, defaultMaxConcurrentJobs),
+		Queries:  queries,
+		Gateway:  gateway,
+		Stop:     make(chan struct{}),
+		wakeCh:   make(chan struct{}, 1),
+		workerID: fmt.Sprintf("%s-%d", host, os.Getpid()),
 	}
 	go r.listen(ctx)
 	go r.loop(ctx)
@@ -182,10 +185,26 @@ func nextPollInterval(emptyPolls int) time.Duration {
 	}
 }
 
+func (r *Runner) maxConcurrentJobs(ctx context.Context) int {
+	row, err := r.Queries.GetAppSettings(ctx)
+	if err != nil {
+		return defaultMaxConcurrentJobs
+	}
+	n := int(row.MaxConcurrentJobs)
+	if n < int(appsettings.MaxConcurrentJobsMin) {
+		return defaultMaxConcurrentJobs
+	}
+	if n > int(appsettings.MaxConcurrentJobsMax) {
+		return int(appsettings.MaxConcurrentJobsMax)
+	}
+	return n
+}
+
 func (r *Runner) fillDispatch(ctx context.Context) bool {
+	max := r.maxConcurrentJobs(ctx)
 	dispatched := false
-	for range defaultMaxConcurrentJobs {
-		if !r.tryDispatch(ctx) {
+	for range max {
+		if !r.tryDispatch(ctx, max) {
 			break
 		}
 		dispatched = true
@@ -208,19 +227,23 @@ func (r *Runner) reconcileStaleJobs(ctx context.Context) {
 	}
 }
 
-func (r *Runner) tryDispatch(ctx context.Context) bool {
-	select {
-	case r.workerSem <- struct{}{}:
-	default:
-		return false
+func (r *Runner) tryDispatch(ctx context.Context, max int) bool {
+	for {
+		cur := r.running.Load()
+		if int(cur) >= max {
+			return false
+		}
+		if r.running.CompareAndSwap(cur, cur+1) {
+			break
+		}
 	}
 
 	job, err := r.Queries.ClaimNextBackgroundJob(ctx, db.ClaimNextBackgroundJobParams{
 		WorkerID:   r.workerID,
-		MaxRunning: int64(defaultMaxConcurrentJobs),
+		MaxRunning: int64(max),
 	})
 	if err != nil {
-		<-r.workerSem
+		r.running.Add(-1)
 		if err == pgx.ErrNoRows {
 			return false
 		}
@@ -232,7 +255,7 @@ func (r *Runner) tryDispatch(ctx context.Context) bool {
 }
 
 func (r *Runner) runJob(parentCtx context.Context, job db.GratiaBackgroundJob) {
-	defer func() { <-r.workerSem }()
+	defer r.running.Add(-1)
 
 	workCtx, cancel := context.WithCancel(parentCtx)
 	defer cancel()

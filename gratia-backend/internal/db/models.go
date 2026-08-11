@@ -115,6 +115,8 @@ type GratiaAppSetting struct {
 	ExtractionOcrConfig []byte `db:"extraction_ocr_config" json:"extractionOcrConfig"`
 	// Hard ceiling applied by handlers.UploadKnowledge via http.MaxBytesReader and by extractText before parsers.
 	ExtractionMaxBytes int64 `db:"extraction_max_bytes" json:"extractionMaxBytes"`
+	// Max parallel background_jobs per worker pod. Runner reads this live; change applies without restart.
+	MaxConcurrentJobs int32 `db:"max_concurrent_jobs" json:"maxConcurrentJobs"`
 }
 
 type GratiaBackgroundJob struct {

@@ -19,7 +19,7 @@
 ## Estado actual (post-implementación)
 
 - **Claim:** `UPDATE … FOR UPDATE SKIP LOCKED LIMIT 1` con `ORDER BY` prioridad + aging + FIFO.
-- **Runner:** 1 dispatcher + pool **4 workers** (`defaultMaxConcurrentJobs`); poll **500ms** con backoff idle hasta **5s**; LISTEN/NOTIFY en canal `gratia_background_jobs`.
+- **Runner:** 1 dispatcher + pool sized by `app_settings.max_concurrent_jobs` (default **4**, live-read; no restart); poll **500ms** con backoff idle hasta **5s**; LISTEN/NOTIFY en canal `gratia_background_jobs`. Cap is **per worker pod** (claim counts `running` for this `worker_id`).
 - **Prioridad:** columna `priority`; aging +1 cada 15 min (cap 10) en SQL del claim; defaults por `kind` en [`internal/jobqueue/priority.go`](../gratia-backend/internal/jobqueue/priority.go).
 - **Reaper:** `ReclaimStaleRunningBackgroundJobs` cada 1 min por `COALESCE(heartbeat_at, started_at)` stale **600s**.
 - **Heartbeat:** `worker_id` + `heartbeat_at` en claim; touch cada **30s** durante ejecución.

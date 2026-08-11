@@ -20,6 +20,11 @@ const (
 	MaxConcurrentUpstreamMin int32 = 1
 	MaxConcurrentUpstreamMax int32 = 10000
 
+	// MaxConcurrentJobs is per worker pod (background_jobs runner).
+	MaxConcurrentJobsMin int32 = 1
+	MaxConcurrentJobsMax int32 = 64
+	MaxConcurrentJobsDefault int32 = 4
+
 	ChunkSizeMin int32 = 64
 	ChunkSizeMax int32 = 32000
 

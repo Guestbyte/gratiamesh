@@ -2,6 +2,7 @@ package vectorrepo
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -80,15 +81,26 @@ func (r *VectorRepo) BulkUpsertEmbeddings(ctx context.Context, chunkIDs []uuid.U
 	if len(chunkIDs) == 0 {
 		return nil
 	}
-	copyCount, err := r.pool.CopyFrom(ctx, pgx.Identifier{"gratia", "chunk_embeddings"},
-		[]string{"chunk_id", "embedding_model", "embedding_dim", "embedding"},
-		pgx.CopyFromSlice(len(chunkIDs), func(i int) ([]interface{}, error) {
-			return []interface{}{chunkIDs[i], embeddingModel, len(embeddings[i].Slice()), embeddings[i]}, nil
-		}),
-	)
-	if err != nil {
-		return err
+	if len(chunkIDs) != len(embeddings) {
+		return fmt.Errorf("bulk upsert: %d chunk ids vs %d embeddings", len(chunkIDs), len(embeddings))
 	}
-	_ = copyCount
+	batch := &pgx.Batch{}
+	const q = `
+		INSERT INTO gratia.chunk_embeddings (chunk_id, embedding_model, embedding_dim, embedding)
+		VALUES ($1, $2, $3, $4)
+		ON CONFLICT (chunk_id, embedding_model) DO UPDATE SET
+			embedding_dim = EXCLUDED.embedding_dim,
+			embedding = EXCLUDED.embedding,
+			created_at = now()`
+	for i := range chunkIDs {
+		batch.Queue(q, chunkIDs[i], embeddingModel, len(embeddings[i].Slice()), embeddings[i])
+	}
+	br := r.pool.SendBatch(ctx, batch)
+	defer br.Close()
+	for range chunkIDs {
+		if _, err := br.Exec(); err != nil {
+			return err
+		}
+	}
 	return nil
 }

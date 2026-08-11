@@ -25,7 +25,8 @@ WHERE id = (
           SELECT 1 FROM gratia.background_job_kind_policy AS p
           WHERE p.kind = j.kind AND p.paused = true
       )
-      AND (SELECT COUNT(*)::bigint FROM gratia.background_jobs WHERE status = 'running') < @max_running::bigint
+      AND (SELECT COUNT(*)::bigint FROM gratia.background_jobs
+           WHERE status = 'running' AND worker_id = @worker_id::text) < @max_running::bigint
     ORDER BY
         LEAST(
             10,

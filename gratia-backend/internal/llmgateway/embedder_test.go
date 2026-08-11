@@ -1,10 +1,24 @@
 package llmgateway
 
 import (
+	"errors"
+	"io"
 	"testing"
 
 	"github.com/pgvector/pgvector-go"
 )
+
+func TestIsTransientEmbedError(t *testing.T) {
+	if !isTransientEmbedError(io.ErrUnexpectedEOF) {
+		t.Fatal("unexpected EOF should be transient")
+	}
+	if !isTransientEmbedError(errors.New("embeddings: status 503: unavailable")) {
+		t.Fatal("503 should be transient")
+	}
+	if isTransientEmbedError(errors.New("embeddings: status 400: bad request")) {
+		t.Fatal("400 should not be transient")
+	}
+}
 
 func TestNormalizeBifrostEmbeddingModel(t *testing.T) {
 	tests := []struct {

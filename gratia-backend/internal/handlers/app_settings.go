@@ -19,6 +19,7 @@ type AppSettingsResponse struct {
 	AppDisplayName        string `json:"app_display_name"`
 	ApplicationLogLevel   string `json:"application_log_level"`
 	MaxConcurrentUpstream int32  `json:"max_concurrent_upstream"`
+	MaxConcurrentJobs     int32  `json:"max_concurrent_jobs"`
 	DefaultChunkSize      int32  `json:"default_chunk_size"`
 	DefaultChunkOverlap   int32  `json:"default_chunk_overlap"`
 	RateLimitEnabled      bool   `json:"rate_limit_enabled"`
@@ -51,7 +52,13 @@ func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
 		AppDisplayName:        name,
 		ApplicationLogLevel:   row.LogLevel,
 		MaxConcurrentUpstream: row.MaxConcurrentUpstream,
-		DefaultChunkSize:      row.DefaultChunkSize,
+		MaxConcurrentJobs: func() int32 {
+			if row.MaxConcurrentJobs > 0 {
+				return row.MaxConcurrentJobs
+			}
+			return appsettings.MaxConcurrentJobsDefault
+		}(),
+		DefaultChunkSize: row.DefaultChunkSize,
 		DefaultChunkOverlap:   row.DefaultChunkOverlap,
 		RateLimitEnabled:      row.RateLimitEnabled,
 		RateLimitPerMinute:    row.RateLimitPerMinute,
