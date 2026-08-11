@@ -105,7 +105,7 @@ func IngestDocumentWithOpts(ctx context.Context, q *db.Queries, docID uuid.UUID,
 	}
 	if !ok {
 		RecordIndexRunSkipped(ctx, q, k.ID, IndexTriggerIngest, ErrIndexInProgress.Error())
-		return ErrIndexInProgress
+		return finishIngestDeferredReindex(ctx, q, docID, k.ID)
 	}
 	start := time.Now()
 	if _, err := reindexKnowledgeUnlocked(ctx, q, k.ID); err != nil {
@@ -113,6 +113,14 @@ func IngestDocumentWithOpts(ctx context.Context, q *db.Queries, docID uuid.UUID,
 		if errors.Is(err, ErrEmbeddingUnavailable) {
 			finish.Status = IndexRunStatusCompleted
 			finish.Details = map[string]any{"embedding_warning": err.Error()}
+		}
+		if errors.Is(err, ErrIndexInProgress) {
+			// Row lock held but advisory reindex lock busy (another worker / stale
+			// session lock). Release row lock, keep extracted text, defer reindex.
+			finish.Status = IndexRunStatusSkippedOverlap
+			finish.Error = ErrIndexInProgress.Error()
+			_ = EndIndexRun(ctx, q, k.ID, IndexOwnerIngest, time.Since(start), finish)
+			return finishIngestDeferredReindex(ctx, q, docID, k.ID)
 		}
 		_ = EndIndexRun(ctx, q, k.ID, IndexOwnerIngest, time.Since(start), finish)
 		if errors.Is(err, ErrEmbeddingUnavailable) {
@@ -129,6 +137,21 @@ func IngestDocumentWithOpts(ctx context.Context, q *db.Queries, docID uuid.UUID,
 	})
 	_ = q.UpdateKnowledgeDocumentStatus(ctx, db.UpdateKnowledgeDocumentStatusParams{ID: docID, Status: "ready"})
 	_ = RefreshKnowledgeStatus(ctx, q, k.ID)
+	return nil
+}
+
+// finishIngestDeferredReindex marks the document ready after a successful
+// extract when collection reindex could not run now (overlap). Schedules a
+// follow-up ReindexKnowledgeJob instead of failing the document.
+func finishIngestDeferredReindex(ctx context.Context, q *db.Queries, docID, knowledgeID uuid.UUID) error {
+	_ = q.ClearKnowledgeDocumentLastError(ctx, db.ClearKnowledgeDocumentLastErrorParams{
+		ID:     docID,
+		Status: "ready",
+	})
+	if err := EnsureKnowledgeReindexQueued(ctx, q, knowledgeID, "ingest_deferred"); err != nil {
+		return fmt.Errorf("defer reindex after overlap: %w", err)
+	}
+	_ = RefreshKnowledgeStatus(ctx, q, knowledgeID)
 	return nil
 }
 

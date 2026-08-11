@@ -49,3 +49,26 @@ func EnqueueKnowledgeReindex(ctx context.Context, q *db.Queries, knowledgeID uui
 		Trigger:     trigger,
 	}, reindexJobMaxAttempts, time.Time{})
 }
+
+// EnsureKnowledgeReindexQueued enqueues a reindex if none is already pending.
+// Unlike EnqueueKnowledgeReindex it does not refuse when the collection index
+// lock is held — used after ingest extracted text but lost the reindex race.
+func EnsureKnowledgeReindexQueued(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, trigger string) error {
+	if knowledgeID == uuid.Nil {
+		return fmt.Errorf("knowledge_id required")
+	}
+	pending, err := q.CountPendingReindexJobsForKnowledge(ctx, knowledgeID)
+	if err != nil {
+		return err
+	}
+	if pending > 0 {
+		return nil
+	}
+	if trigger == "" {
+		trigger = "manual"
+	}
+	return enqueueBackgroundJob(ctx, q, jobKindReindexKnowledge, ReindexKnowledgeJobArgs{
+		KnowledgeID: knowledgeID,
+		Trigger:     trigger,
+	}, reindexJobMaxAttempts, time.Time{})
+}

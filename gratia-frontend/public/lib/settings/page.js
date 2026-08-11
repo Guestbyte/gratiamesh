@@ -52,6 +52,8 @@
         if (logl) logl.value = String(d.application_log_level || 'INFO').toUpperCase() === 'DEBUG' ? 'DEBUG' : 'INFO';
         const mcu = document.getElementById('app-max-concurrent-upstream');
         if (mcu) mcu.value = String(d.max_concurrent_upstream != null ? d.max_concurrent_upstream : 200);
+        const mcj = document.getElementById('app-max-concurrent-jobs');
+        if (mcj) mcj.value = String(d.max_concurrent_jobs != null ? d.max_concurrent_jobs : 4);
         const cs = document.getElementById('app-chunk-size');
         if (cs) cs.value = String(d.default_chunk_size != null ? d.default_chunk_size : 800);
         const co = document.getElementById('app-chunk-overlap');
@@ -250,6 +252,7 @@
               app_display_name: name.slice(0, 128),
               application_log_level: logLevel,
               max_concurrent_upstream: maxUpstream,
+              max_concurrent_jobs: readInt('app-max-concurrent-jobs', 4, 1, 64),
               default_chunk_size: chunkSize,
               default_chunk_overlap: chunkOverlap,
               rate_limit_enabled: !!rle?.checked,

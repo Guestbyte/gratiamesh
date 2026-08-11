@@ -27,6 +27,7 @@ type Querier interface {
 	ClearAgentTools(ctx context.Context, agentID uuid.UUID) error
 	ClearBrandingAvatar(ctx context.Context) (GratiaAppSetting, error)
 	ClearBrandingAvatarObject(ctx context.Context) (GratiaAppSetting, error)
+	ClearKnowledgeDocumentLastError(ctx context.Context, arg ClearKnowledgeDocumentLastErrorParams) error
 	ClearKnowledgeLastError(ctx context.Context, id uuid.UUID) error
 	CompleteBackgroundJob(ctx context.Context, id int64) error
 	CompleteIngestJobsForReadyDocumentsByKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error)

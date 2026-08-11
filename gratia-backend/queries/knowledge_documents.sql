@@ -41,6 +41,11 @@ RETURNING *;
 -- name: UpdateKnowledgeDocumentStatus :exec
 UPDATE gratia.knowledge_documents SET status = $2, updated_at = now() WHERE id = $1;
 
+-- name: ClearKnowledgeDocumentLastError :exec
+UPDATE gratia.knowledge_documents
+SET status = $2, last_error = NULL, updated_at = now()
+WHERE id = $1;
+
 -- name: UpdateKnowledgeDocumentError :exec
 UPDATE gratia.knowledge_documents
 SET status = 'error', error_count = error_count + 1, last_error = $2, updated_at = now()

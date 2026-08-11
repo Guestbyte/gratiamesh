@@ -69,22 +69,23 @@ func (c *BifrostClient) doRequest(ctx context.Context, method, path string, body
 }
 
 func (c *BifrostClient) executeHTTP(ctx context.Context, method, path string, body []byte) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, bytes.NewReader(body))
-	if err != nil {
-		return nil, fmt.Errorf("create request: %w", err)
-	}
-	if c.apiKey != "" {
-		req.Header.Set("Authorization", "Bearer "+c.apiKey)
-	}
-	if len(body) > 0 {
-		req.Header.Set("Content-Type", "application/json")
-	}
-
 	op := func() (*http.Response, error) {
+		// Rebuild the request each attempt: http.Request body is single-use.
+		req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, bytes.NewReader(body))
+		if err != nil {
+			return nil, fmt.Errorf("create request: %w", err)
+		}
+		if c.apiKey != "" {
+			req.Header.Set("Authorization", "Bearer "+c.apiKey)
+		}
+		if len(body) > 0 {
+			req.Header.Set("Content-Type", "application/json")
+		}
 		return c.http.Do(req)
 	}
 
-	resp, err := backoff.RetryNotifyWithData(op, backoff.NewExponentialBackOff(backoff.WithMaxElapsedTime(30*time.Second)), func(err error, d time.Duration) {})
+	bo := backoff.NewExponentialBackOff(backoff.WithMaxElapsedTime(90 * time.Second))
+	resp, err := backoff.RetryNotifyWithData(op, bo, func(err error, d time.Duration) {})
 	if err != nil {
 		return nil, fmt.Errorf("bifrost request failed: %w", err)
 	}

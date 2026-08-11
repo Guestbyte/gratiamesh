@@ -174,7 +174,9 @@ Shown on the login page and in the sidebar. PNG, JPEG, GIF or WebP, max 2 MB. St
 Log level
 </label> <select id="app-log-level" class="input-field w-full max-w-xs" data-astro-cid-swhfej32> <option value="INFO" data-astro-cid-swhfej32>INFO (production)</option> <option value="DEBUG" data-astro-cid-swhfej32>DEBUG (troubleshooting)</option> </select> </div> <div data-astro-cid-swhfej32> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-max-concurrent-upstream" data-astro-cid-swhfej32>
 Max concurrent upstream
-</label> <input type="number" id="app-max-concurrent-upstream" min="1" max="10000" class="input-field w-full max-w-xs" data-astro-cid-swhfej32> </div> <div data-astro-cid-swhfej32> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-chunk-size" data-astro-cid-swhfej32>
+</label> <input type="number" id="app-max-concurrent-upstream" min="1" max="10000" class="input-field w-full max-w-xs" data-astro-cid-swhfej32> </div> <div data-astro-cid-swhfej32> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-max-concurrent-jobs" data-astro-cid-swhfej32>
+Max concurrent jobs (per worker)
+</label> <input type="number" id="app-max-concurrent-jobs" min="1" max="64" class="input-field w-full max-w-xs" data-astro-cid-swhfej32> <p class="text-xs text-[var(--text-muted)] mt-1 m-0" data-astro-cid-swhfej32>Applies live — no pod restart. Cluster total ≈ value × worker replicas.</p> </div> <div data-astro-cid-swhfej32> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-chunk-size" data-astro-cid-swhfej32>
 Default chunk size
 </label> <input type="number" id="app-chunk-size" min="64" max="32000" class="input-field w-full max-w-xs" data-astro-cid-swhfej32> </div> <div data-astro-cid-swhfej32> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-chunk-overlap" data-astro-cid-swhfej32>
 Default chunk overlap

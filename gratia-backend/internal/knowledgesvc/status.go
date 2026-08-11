@@ -72,7 +72,7 @@ func EffectiveKnowledgeStatus(total, ready, errCount int64) string {
 }
 
 // ApplyEmbeddingCoverageStatus downgrades "ready" to "degraded" when chunks
-// exist but no rows were written to chunk_embeddings.
+// exist but embedding coverage is incomplete (embCount < chunkCount).
 func ApplyEmbeddingCoverageStatus(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, status string) (string, bool) {
 	if status != "ready" {
 		return status, false
@@ -82,7 +82,7 @@ func ApplyEmbeddingCoverageStatus(ctx context.Context, q *db.Queries, knowledgeI
 		return status, false
 	}
 	embCount, err := q.CountKnowledgeEmbeddings(ctx, knowledgeID)
-	if err != nil || embCount > 0 {
+	if err != nil || embCount >= chunkCount {
 		return status, false
 	}
 	return "degraded", true

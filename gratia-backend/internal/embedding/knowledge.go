@@ -12,6 +12,8 @@ import (
 )
 
 // IndexKnowledgeChunks embeds all chunks for a knowledge base and stores vectors.
+// Embeddings are upserted per Bifrost batch so a mid-run failure still leaves
+// partial coverage (status stays degraded until embCount >= chunkCount).
 func IndexKnowledgeChunks(ctx context.Context, q *db.Queries, vec *vectorrepo.VectorRepo, embedder *llmgateway.BifrostEmbedder, knowledgeID uuid.UUID, embeddingModel string) error {
 	if embedder == nil {
 		return fmt.Errorf("embedder not configured")
@@ -24,19 +26,25 @@ func IndexKnowledgeChunks(ctx context.Context, q *db.Queries, vec *vectorrepo.Ve
 		return nil
 	}
 
-	texts := make([]string, len(chunks))
-	ids := make([]uuid.UUID, len(chunks))
-	for i, c := range chunks {
-		texts[i] = c.Content
-		ids[i] = c.ID
-	}
-
-	vectors, err := embedder.EmbedBatch(ctx, texts)
-	if err != nil {
-		return fmt.Errorf("embed batch: %w", err)
-	}
-	if err := vec.BulkUpsertEmbeddings(ctx, ids, embeddingModel, vectors); err != nil {
-		return fmt.Errorf("upsert embeddings: %w", err)
+	batchSize := llmgateway.EmbedBatchSize
+	for start := 0; start < len(chunks); start += batchSize {
+		end := start + batchSize
+		if end > len(chunks) {
+			end = len(chunks)
+		}
+		texts := make([]string, end-start)
+		ids := make([]uuid.UUID, end-start)
+		for i, c := range chunks[start:end] {
+			texts[i] = c.Content
+			ids[i] = c.ID
+		}
+		vectors, err := embedder.EmbedBatch(ctx, texts)
+		if err != nil {
+			return fmt.Errorf("embed batch: %w", err)
+		}
+		if err := vec.BulkUpsertEmbeddings(ctx, ids, embeddingModel, vectors); err != nil {
+			return fmt.Errorf("upsert embeddings: %w", err)
+		}
 	}
 	return nil
 }

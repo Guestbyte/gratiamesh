@@ -106,7 +106,13 @@ func calculateThreads() int {
 		"K8S_CONTAINER_CPU_LIMIT_MILLICORES",
 	} {
 		if v, ok := readInt64Env(key); ok && v > 0 {
-			n := int(v / 1000)
+			// Accept both millicores (preferred: Downward API divisor 1m)
+			// and whole cores (legacy divisor "1" misconfiguration).
+			milli := v
+			if v < 100 {
+				milli = v * 1000
+			}
+			n := int(milli / 1000)
 			if n < 1 {
 				n = 1
 			}

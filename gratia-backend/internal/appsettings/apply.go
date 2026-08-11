@@ -19,6 +19,7 @@ type Patch struct {
 	AppDisplayName        *string `json:"app_display_name"`
 	ApplicationLogLevel   *string `json:"application_log_level"`
 	MaxConcurrentUpstream *int32  `json:"max_concurrent_upstream"`
+	MaxConcurrentJobs     *int32  `json:"max_concurrent_jobs"`
 	DefaultChunkSize      *int32  `json:"default_chunk_size"`
 	DefaultChunkOverlap   *int32  `json:"default_chunk_overlap"`
 	RateLimitEnabled      *bool   `json:"rate_limit_enabled"`
@@ -58,6 +59,14 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 	maxUpstream := row.MaxConcurrentUpstream
 	if p.MaxConcurrentUpstream != nil {
 		maxUpstream = ClampInt32(*p.MaxConcurrentUpstream, MaxConcurrentUpstreamMin, MaxConcurrentUpstreamMax)
+	}
+
+	maxJobs := row.MaxConcurrentJobs
+	if maxJobs <= 0 {
+		maxJobs = MaxConcurrentJobsDefault
+	}
+	if p.MaxConcurrentJobs != nil {
+		maxJobs = ClampInt32(*p.MaxConcurrentJobs, MaxConcurrentJobsMin, MaxConcurrentJobsMax)
 	}
 
 	chunkSize := row.DefaultChunkSize
@@ -150,6 +159,7 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		PendingEmbeddingModel: row.PendingEmbeddingModel,
 		LogLevel:              logLevel,
 		MaxConcurrentUpstream: maxUpstream,
+		MaxConcurrentJobs:     maxJobs,
 		DefaultChunkSize:      chunkSize,
 		DefaultChunkOverlap:   chunkOverlap,
 		HnswM:                 row.HnswM,
