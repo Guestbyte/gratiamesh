@@ -33,7 +33,7 @@ func ProbeWebConfig(ctx context.Context, inlineJSON []byte) (*WebProbeResult, er
 	}
 	seed := cfg.SeedURLs[0]
 	robots := newRobotsCache()
-	page, err := fetchWebPage(ctx, cfg, seed, robots)
+	page, err := fetchWebPageFn(ctx, cfg, seed, robots)
 	if err != nil {
 		links, feedErr := discoverFeedEntryURLs(ctx, &cfg, seed, robots)
 		if feedErr != nil {

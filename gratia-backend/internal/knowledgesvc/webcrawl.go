@@ -154,6 +154,9 @@ func fetchWebPage(ctx context.Context, cfg WebCrawlConfig, rawURL string, robots
 	}, nil
 }
 
+// fetchWebPageFn is overridden in tests to bypass SSRF-blocked httptest.
+var fetchWebPageFn = fetchWebPage
+
 func parseHTMLLinks(baseURL string, body []byte) (title string, links []string) {
 	doc, err := goquery.NewDocumentFromReader(strings.NewReader(string(body)))
 	if err != nil {
