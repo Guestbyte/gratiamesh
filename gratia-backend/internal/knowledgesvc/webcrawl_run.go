@@ -32,13 +32,13 @@ type SyncWebJobArgs struct {
 
 // SyncWebResult summarizes a web crawl run (API + job).
 type SyncWebResult struct {
-	Imported         int  `json:"imported"`
-	Skipped          int  `json:"skipped"`
-	Errors           int  `json:"errors"`
-	Enqueued         int  `json:"enqueued"`
-	SkippedOverLimit int  `json:"skipped_over_limit"`
-	Tombstoned       int  `json:"tombstoned"`
-	Requeued         bool `json:"requeued,omitempty"`
+	Imported         int    `json:"imported"`
+	Skipped          int    `json:"skipped"`
+	Errors           int    `json:"errors"`
+	Enqueued         int    `json:"enqueued"`
+	SkippedOverLimit int    `json:"skipped_over_limit"`
+	Tombstoned       int    `json:"tombstoned"`
+	Requeued         bool   `json:"requeued,omitempty"`
 	Phase            string `json:"phase,omitempty"`
 	PagesFetched     int    `json:"pages_fetched,omitempty"`
 	FrontierSize     int    `json:"frontier_size,omitempty"`
@@ -253,7 +253,7 @@ func RunKnowledgeWebSync(ctx context.Context, q *db.Queries, args SyncWebJobArgs
 			}
 		}
 
-		page, err := fetchWebPage(ctx, cfg, item.URL, robots)
+		page, err := fetchWebPageFn(ctx, cfg, item.URL, robots)
 		if err != nil {
 			if feedLinks, feedErr := discoverFeedEntryURLs(ctx, &cfg, item.URL, robots); feedErr == nil {
 				for _, link := range feedLinks {
@@ -356,14 +356,14 @@ func RunKnowledgeWebSync(ctx context.Context, q *db.Queries, args SyncWebJobArgs
 
 	pendingIngest, _ := q.CountPendingIngestJobsForKnowledge(ctx, k.ID)
 	progress := map[string]any{
-		"phase":          "list",
-		"enqueued":       enqueued,
-		"enqueued_total": args.EnqueuedTotal,
-		"pages_fetched":  args.PagesFetched,
-		"frontier_size":  len(args.Frontier),
+		"phase":           "list",
+		"enqueued":        enqueued,
+		"enqueued_total":  args.EnqueuedTotal,
+		"pages_fetched":   args.PagesFetched,
+		"frontier_size":   len(args.Frontier),
 		"batch_processed": processed,
-		"skipped":        res.Skipped,
-		"errors":         res.Errors,
+		"skipped":         res.Skipped,
+		"errors":          res.Errors,
 	}
 	if pendingIngest > 0 {
 		progress["waiting_for_ingest"] = pendingIngest
