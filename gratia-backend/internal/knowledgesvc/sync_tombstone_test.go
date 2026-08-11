@@ -156,3 +156,103 @@ func TestShouldSkipWebTombstone_partialCrawl(t *testing.T) {
 		t.Fatal("should not skip when seen has multiple URLs")
 	}
 }
+
+func testDriveServiceAccount() map[string]string {
+	return map[string]string{
+		"auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+		"auth_uri":                    "https://accounts.google.com/o/oauth2/auth",
+		"client_email":                "svc@proj.iam.gserviceaccount.com",
+		"client_id":                   "123",
+		"client_x509_cert_url":        "https://www.googleapis.com/robot/v1/metadata/x509/svc",
+		"private_key":                 "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n",
+		"private_key_id":              "keyid",
+		"project_id":                  "proj",
+		"token_uri":                   "https://oauth2.googleapis.com/token",
+		"type":                        "service_account",
+		"universe_domain":             "googleapis.com",
+	}
+}
+
+func insertDriveKnowledge(t *testing.T, pool *pgxpool.Pool) (uuid.UUID, db.GratiaKnowledge) {
+	t.Helper()
+	ctx := context.Background()
+	raw, err := MarshalDriveInlineConfig(testDriveServiceAccount())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kid uuid.UUID
+	err = pool.QueryRow(ctx, `
+INSERT INTO gratia.knowledge (
+  name, source_type, status, drive_connection_mode, drive_inline_config, drive_folder_id
+) VALUES ($1, 'drive', 'ready', 'external_inline', $2::jsonb, 'root')
+RETURNING id`, "tombstone-drive-"+uuid.New().String()[:8], raw).Scan(&kid)
+	if err != nil {
+		t.Fatalf("insert drive knowledge: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(ctx, `DELETE FROM gratia.knowledge WHERE id = $1`, kid)
+	})
+	k, err := db.New(pool).GetKnowledgeByID(ctx, kid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return kid, k
+}
+
+func TestRunDriveTombstone_removesMissingFileIDs(t *testing.T) {
+	prev := storage.Default()
+	storage.SetDefault(storage.NewMapStore())
+	t.Cleanup(func() { storage.SetDefault(prev) })
+
+	pool := tombstoneTestPool(t)
+	q := db.New(pool)
+	kid, k := insertDriveKnowledge(t, pool)
+	conn := &DriveConnection{InlineScopeID: kid}
+	keepURI := SourceURIForDriveFile(conn, "file-keep")
+	dropURI := SourceURIForDriveFile(conn, "file-drop")
+	keepID := insertDocWithURI(t, q, kid, "keep.txt", keepURI)
+	dropID := insertDocWithURI(t, q, kid, "drop.txt", dropURI)
+
+	res, err := runDriveTombstone(context.Background(), q, k, []string{"file-keep"})
+	if err != nil {
+		t.Fatalf("tombstone: %v", err)
+	}
+	if res.Tombstoned != 1 {
+		t.Fatalf("tombstoned=%d want 1", res.Tombstoned)
+	}
+	if _, err := q.GetKnowledgeDocumentByID(context.Background(), keepID); err != nil {
+		t.Fatalf("keep doc should remain: %v", err)
+	}
+	if _, err := q.GetKnowledgeDocumentByID(context.Background(), dropID); err == nil {
+		t.Fatal("drop doc should be deleted")
+	}
+}
+
+func TestRunMicrosoft365Tombstone_removesMissingItemIDs(t *testing.T) {
+	prev := storage.Default()
+	storage.SetDefault(storage.NewMapStore())
+	t.Cleanup(func() { storage.SetDefault(prev) })
+
+	pool := tombstoneTestPool(t)
+	q := db.New(pool)
+	kid, k := insertFilesKnowledge(t, pool, "microsoft365")
+	conn := &Microsoft365Connection{InlineScopeID: kid}
+	keepURI := SourceURIForMicrosoft365File(conn, "item-keep")
+	dropURI := SourceURIForMicrosoft365File(conn, "item-drop")
+	keepID := insertDocWithURI(t, q, kid, "keep.docx", keepURI)
+	dropID := insertDocWithURI(t, q, kid, "drop.docx", dropURI)
+
+	res, err := runMicrosoft365Tombstone(context.Background(), q, k, []string{"item-keep"})
+	if err != nil {
+		t.Fatalf("tombstone: %v", err)
+	}
+	if res.Tombstoned != 1 {
+		t.Fatalf("tombstoned=%d want 1", res.Tombstoned)
+	}
+	if _, err := q.GetKnowledgeDocumentByID(context.Background(), keepID); err != nil {
+		t.Fatalf("keep doc should remain: %v", err)
+	}
+	if _, err := q.GetKnowledgeDocumentByID(context.Background(), dropID); err == nil {
+		t.Fatal("drop doc should be deleted")
+	}
+}
