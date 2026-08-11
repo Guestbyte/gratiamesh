@@ -77,7 +77,7 @@ func (c *robotsCache) allowed(ctx context.Context, cfg WebCrawlConfig, pageURL s
 	if path == "" {
 		path = "/"
 	}
-	return data.TestAgent(cfg.UserAgent, path), nil
+	return data.TestAgent(path, cfg.UserAgent), nil
 }
 
 func fetchRaw(ctx context.Context, cfg WebCrawlConfig, rawURL string) ([]byte, string, error) {
