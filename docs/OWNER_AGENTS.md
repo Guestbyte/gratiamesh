@@ -2,6 +2,8 @@
 
 Plantilla prevista para cumplimiento del **ARS test 28** (preparación organizacional). Complétela con personas reales del entorno donde se opere GratiaMesh.
 
+**Modelo de producto (identidad):** el Sponsor accountable vive en BD (`agents.sponsor_id`), no solo en esta tabla. Ver [`PLAN_AGENT_IDENTITY.md`](PLAN_AGENT_IDENTITY.md). Esta página sigue siendo el runbook de escalación / on-call; rellenarla desde los sponsors reales.
+
 ## Por agente o flujo automatizado
 
 | Identificador / nombre UI | Área propietaria | Contacto escalation | Responsable técnico (on-call primera línea) | Runbook / enlace |

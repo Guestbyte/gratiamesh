@@ -78,6 +78,7 @@ Spec JSONB:
 | `POST .../playground/sessions/{id}/run` | user + llm |
 | `POST .../agents/{id}/run` | user + agent + llm (si linked) |
 | `POST /v1/chat/completions` | user + (agent\|llm) según target |
+| `POST /v1/responses` | user + (agent\|llm) según target (paridad chat; ver [`PLAN_RESPONSES_API.md`](PLAN_RESPONSES_API.md) §4.5) |
 
 Respuesta bloqueo: HTTP **403**
 
@@ -142,6 +143,7 @@ Hoy `spend_cap` **hard-kills** el run. Patrón enterprise (Harness Worker Agents
 5. **Agents:** límite bajo + run playground → `subject=agent`; verificar `usage_log.agent_id` relleno.  
 6. Periodo **rolling_days=1** con límite bajo → bloquea tras uso reciente.  
 7. Confirmar rate limit HTTP en Settings sigue independiente.
+8. **`POST /v1/responses`** (LLM y agente W2+): mismos 403/`subject` que chat; usage `source=responses` / `responses_agent` cuenta en el mismo pool (`operation=chat`).
 
 ### 7.3 Regresión
 
