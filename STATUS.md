@@ -125,6 +125,7 @@
 |---------|--------|
 | CRUD LLM + sync Bifrost | ✅ |
 | Playground `/llms` (stream/non-stream via Responses API) | ✅ |
+| Playground `/playground` sesiones (API interna) | ✅ sin cambio |
 | Usage por LLM | ✅ API + acordeón UI |
 | Embeddings vía Bifrost | ✅ |
 

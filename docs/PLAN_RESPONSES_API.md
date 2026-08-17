@@ -1,6 +1,6 @@
 # Plan de implementación — OpenAI Responses API (nativo)
 
-> **Estado:** **implementado W1–W4 (ago 2026)** · Playground LLM usa `/v1/responses`; prueba manual [`PLAYGROUND_RESPONSES_MANUAL_TEST.md`](PLAYGROUND_RESPONSES_MANUAL_TEST.md)  
+> **Estado:** **implementado W1–W4 (ago 2026)** · tab Playground `/llms` → `/v1/responses`; `/playground` sesiones = API interna · embed: `make frontend-embed` (Node ≥ 22.12)  
 > **North star:** Responses como API agentic **primaria** (modelo Azure Foundry Agents v2), no solo passthrough LLM  
 > **Dependencia:** Bifrost OSS ≥ v1.3.0 · Eino runtime interno (sin cambio de boundary)  
 > **Referencias:** [Foundry runtime components](https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/runtime-components) · SofIA `proxy/src/endpoints/responses.py` (solo LLM; GM va más lejos)  
@@ -506,22 +506,23 @@ Validaciones:
 
 ### 7.4 Relación con playground
 
-| | Playground hoy | Responses W3 |
-|---|----------------|--------------|
+| | Playground sesiones (`/playground`) | LLM tab (`/llms`) + Responses W3 |
+|---|-----------------------------------|----------------------------------|
 | Storage | `chat_sessions` + messages | `conversations` + items |
-| UI | `/playground/sessions` | W4 migra o bridge |
-| Bridge W3.5 | Header `X-Gratia-Conversation-Id` ↔ session UUID | Opcional |
+| UI | `/playground/sessions` (interno) | `/llms` tab → `POST /v1/responses` ✅ |
+| Bridge W3.5 | Header `X-Gratia-Conversation-Id` ↔ session UUID | Opcional (futuro) |
 
 ---
 
-## 8. W4 — Producto y deprecación suave (R8)
+## 8. W4 — Producto y deprecación suave (R8) ✅
 
-| Ítem | Complejidad | ~LOC |
-|------|-------------|------|
-| Playground: cliente Responses SDK en JS | `M` | ~200 frontend |
-| Settings: TTL conversations | `S` | ~50 |
-| README/AGENTS/STATUS/OpenAPI: Responses **recommended** | `S` | docs |
-| Dashboard métricas `/v1/responses` | `S` | ~80 |
+| Ítem | Estado |
+|------|--------|
+| Tab Playground `/llms` → `POST /v1/responses` | ✅ `public/lib/llms/page.js` + embed dist |
+| README/AGENTS/STATUS/OpenAPI: Responses **recommended** | ✅ |
+| E2E `e2e/responses.spec.ts` | ✅ |
+| Settings: TTL conversations | ⬜ futuro |
+| Dashboard métricas bloque dedicado Responses | 🟡 usage `source=responses*` en metrics existente |
 
 Chat completions: **mantener** indefinidamente para Roo Code, Open WebUI, SofIA-parity clients.
 
@@ -668,8 +669,9 @@ Usar junto con §12 (smoke curl) y §15 (tests automatizados).
 
 ### W4 — Producto
 
-- [ ] Dashboard/metrics muestran tráfico Responses.
-- [ ] Playground (si migrado) + chat legacy E2E verdes.
+- [x] Tab `/llms` Playground llama `POST /v1/responses` (embed dist sincronizado).
+- [x] `e2e/responses.spec.ts` + regresión chat legacy documentada.
+- [x] Metrics incluye sources `responses` / `responses_agent` vía usage_log existente.
 
 ---
 
@@ -927,12 +929,12 @@ Requisitos: `make seed` con agente demo + LLM mock/OpenRouter en dev.
 
 | Test | Tipo | Qué valida |
 |------|------|------------|
-| `e2e/responses-playground.spec.ts` | UI | playground usa Responses (si migrado) |
-| `e2e/chat.spec.ts` | regresión | chat completions sigue OK |
+| `e2e/responses.spec.ts` | API | auth 401/400, conversations, modelo desconocido |
+| `e2e/chat.spec.ts` | regresión | PlayGround sesiones `/playground` OK |
 | OpenAPI snapshot | manual/CI | rutas `/v1/responses` documentadas |
 | Dashboard metrics | integration | bloque `/v1/responses` en overview |
 
-**Gate W4:** E2E playground + regresión chat; docs OpenAPI en `/docs`.
+**Gate W4:** E2E responses + manual tab `/llms` Playground; docs OpenAPI en `/docs`.
 
 ---
 

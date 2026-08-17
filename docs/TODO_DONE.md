@@ -116,15 +116,17 @@ Fixes A/B/C + system prompt `code-assistant` (2026-07-02): fill empty `attempt_c
 | `POST/GET/DELETE /v1/responses` | LLM passthrough Bifrost + agentes nativos Eino |
 | `POST/GET/DELETE /v1/conversations` | Historial server-side + `previous_response_id` |
 | FinOps `token_quota` | Mismo pool que chat completions |
-| Playground `/llms` tab | Migrado a `POST /v1/responses` |
+| Playground `/llms` tab | Migrado a `POST /v1/responses` (embed dist) |
 | Tests | `make test-responses` · `e2e/responses.spec.ts` |
 
+Commits: `168bb85a` (W1–W4 backend+frontend fuente) · `7f52c438` (embed dist playground)
+
 Plan: [`PLAN_RESPONSES_API.md`](PLAN_RESPONSES_API.md) · manual: [`PLAYGROUND_RESPONSES_MANUAL_TEST.md`](PLAYGROUND_RESPONSES_MANUAL_TEST.md)
+
+> Tras cambios en `gratia-frontend/src/` o `public/lib/`: `make frontend-embed` (**Node ≥ 22.12**).
 
 ---
 
 ## Historial de archivo
 
-| Fecha | Qué se archivó |
-|-------|----------------|
-| 2026-08-08 | Primera extracción desde `TODO.md`: seguridad cerrada, G1/G1.6, extraction, LangSmith Threads, api/worker R*/K*/W1–8, FinOps UI |
+| **2026-08-18** | Responses API W1–W4 archivado en `TODO_DONE` |

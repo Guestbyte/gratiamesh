@@ -41,7 +41,7 @@ make seed                     # opcional: LLMs, knowledge, agentes demo
 
 **Hot reload backend:** editar `.go` en `gratia-backend/` — air en el pod recompila (~2–5 s).
 
-**Hot reload UI:** `make frontend-embed` en la raíz (sincroniza Astro → `go:embed` → air rebuild).
+**Hot reload UI:** `make frontend-embed` en la raíz (sincroniza Astro → `go:embed` → air rebuild). Requiere **Node ≥ 22.12**.
 
 **Tests Go desde host:**
 

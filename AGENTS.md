@@ -282,7 +282,7 @@ DATABASE_URL='postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode
 - Tailwind v4 vía `@tailwindcss/vite`. Estilos en `src/styles/global.css` + `src/lib/gratia-theme.css` + `src/lib/gratia-layout.css`.
 - Componentes reutilizables: `src/components/ui/` y `src/components/layout/`.
 - **Confirmaciones modales:** SIEMPRE `window.sofiaConfirm({...})` (montado en `BaseLayout` vía `AppConfirmDialog.astro`). **Prohibido** `window.confirm/alert/prompt` en flujos de app. En E2E asentar con `#app-confirm-ok` / `#app-confirm-cancel`.
-- Tras tocar `src/`: `make frontend-embed` re-sincroniza el `dist` embebido y triggea rebuild de Air en el contenedor.
+- Tras tocar `gratia-frontend/src/` o `public/lib/`: `make frontend-embed` re-sincroniza el `dist` embebido y triggea rebuild de Air en el contenedor (**Node ≥ 22.12**).
 
 ### Build (release)
 - `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 -trimpath -ldflags="-s -w -X ..."` (versión/commit/fecha inyectados, no env vars).
@@ -329,7 +329,7 @@ Ver `.env.example` para lista completa. Las críticas:
 - ❌ React en cliente en páginas Astro. Solo vanilla JS `is:inline`.
 - ❌ Hardcodear versión vía env var. Inyectar con `-ldflags -X` (ver `.cursor/rules/go-build.mdc`).
 - ❌ Build local sin `-trimpath`/`CGO_ENABLED=0`: el binario filtra rutas absolutas y no es portable a distroless.
-- ❌ Olvidar `make frontend-embed` tras cambios en `gratia-frontend/src/`: el binario embebe `dist/` antiguo y los E2E ven HTML viejo.
+- ❌ Olvidar `make frontend-embed` tras cambios en `gratia-frontend/src/` o `public/lib/`: el binario embebe `dist/` antiguo (p. ej. playground LLM sigue en `/v1/chat/completions`).
 - ❌ Cambiar schema sin migración Goose nueva. Cada cambio de DB = `migrations/NNNNN_*.sql` correlativa.
 - ❌ Levantar gratiamesh en host sin PostgreSQL en `:5432` o sin SeaweedFS en `:8333` — los healthchecks fallan en cascada.
 - ⚠️ **Reset DB completo**: `make postgres-clean` borra `.docker-volumes/pgdata` (destructivo, requiere confirmar `yes`).

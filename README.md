@@ -105,7 +105,7 @@ La especificación se genera en tiempo de ejecución a partir del router Chi, si
 | `make test-llmgateway` | Tests de llmgateway (`internal/llmgateway`) |
 | `make lint` | `go vet` + `staticcheck` |
 | `make build` | Compila binario `bin/gratia` (incluye `frontend-embed`) |
-| `make frontend-embed` | Build Astro + sync a `internal/static/web/dist` |
+| `make frontend-embed` | Build Astro + sync a `internal/static/web/dist` (**Node ≥ 22.12**) |
 | `make test-e2e` | Playwright (`make test-e2e` delega a k3s port-forward) |
 | `make test-all` | lint + Go tests + E2E |
 | `make verify-release` | test-all + build + docker-build + docker-smoke |
@@ -113,7 +113,7 @@ La especificación se genera en tiempo de ejecución a partir del router Chi, si
 | `make install-cli` | Instala CLI en `/usr/local/bin/gratiamesh` |
 ### Desarrollo UI (Tailwind v4 + Astro)
 
-- Tras cambios en `gratia-frontend/src/`: `make frontend-embed` (sincroniza `dist/`; el pod API con air recompila el binario).
+- Tras cambios en `gratia-frontend/src/` o `public/lib/`: `make frontend-embed` (sincroniza `dist/`; el pod API con air recompila el binario). Requiere **Node ≥ 22.12** (Astro 5).
 - E2E: en otra terminal, `cd deploy/k3s-dev && make port-forward-api` → luego `make test-e2e`.
 - Tests Go con k3s: `make port-forward-postgres` + `DATABASE_URL=postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode=disable&search_path=gratia,public make test`.
 
