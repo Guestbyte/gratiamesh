@@ -105,6 +105,7 @@ type Querier interface {
 	DeleteChatMessagesBySession(ctx context.Context, id uuid.UUID) error
 	DeleteChatSession(ctx context.Context, id uuid.UUID) error
 	DeleteChunksByKnowledgeID(ctx context.Context, knowledgeID uuid.UUID) error
+	DeleteConversationByPublicIDForUser(ctx context.Context, arg DeleteConversationByPublicIDForUserParams) error
 	DeleteDataAgent(ctx context.Context, id uuid.UUID) error
 	DeleteDataRetriever(ctx context.Context, id uuid.UUID) error
 	DeleteDatasource(ctx context.Context, id uuid.UUID) error
@@ -117,6 +118,7 @@ type Querier interface {
 	DeleteLLM(ctx context.Context, id uuid.UUID) error
 	DeleteLLMProvider(ctx context.Context, id uuid.UUID) error
 	DeleteMCPServer(ctx context.Context, id uuid.UUID) error
+	DeleteResponseRecordByPublicIDForUser(ctx context.Context, arg DeleteResponseRecordByPublicIDForUserParams) error
 	DeleteTool(ctx context.Context, id uuid.UUID) error
 	DeleteUser(ctx context.Context, id uuid.UUID) error
 	DisableAPIKeysByUser(ctx context.Context, userID uuid.UUID) error
@@ -141,6 +143,7 @@ type Querier interface {
 	GetChatMessagesBySession(ctx context.Context, arg GetChatMessagesBySessionParams) ([]GratiaChatMessage, error)
 	GetChatSessionByID(ctx context.Context, id uuid.UUID) (GratiaChatSession, error)
 	GetChunkByID(ctx context.Context, id uuid.UUID) (GratiaKnowledgeChunk, error)
+	GetConversationByPublicIDForUser(ctx context.Context, arg GetConversationByPublicIDForUserParams) (GratiaConversation, error)
 	GetDataAgentByID(ctx context.Context, id uuid.UUID) (GratiaDataAgent, error)
 	GetDataAgentByIndicator(ctx context.Context, indicator string) (GratiaDataAgent, error)
 	GetDataAgentSchema(ctx context.Context, dataAgentID uuid.UUID) (GratiaDataAgentSchema, error)
@@ -162,19 +165,25 @@ type Querier interface {
 	GetLLMProviderByID(ctx context.Context, id uuid.UUID) (GratiaLLMProvider, error)
 	GetLLMProviderByName(ctx context.Context, name string) (GratiaLLMProvider, error)
 	GetLastOrdForSession(ctx context.Context, sessionID uuid.UUID) (interface{}, error)
+	GetLatestResponseRecordByPublicIDForUser(ctx context.Context, arg GetLatestResponseRecordByPublicIDForUserParams) (GratiaResponseRecord, error)
 	GetMCPServerByID(ctx context.Context, id uuid.UUID) (GratiaMCPServer, error)
+	GetResponseRecordByPublicID(ctx context.Context, publicID string) (GratiaResponseRecord, error)
+	GetResponseRecordByPublicIDForUser(ctx context.Context, arg GetResponseRecordByPublicIDForUserParams) (GratiaResponseRecord, error)
 	GetToolByID(ctx context.Context, id uuid.UUID) (GratiaTool, error)
 	GetUsageLogByID(ctx context.Context, id uuid.UUID) (GetUsageLogByIDRow, error)
 	GetUserByEmail(ctx context.Context, email string) (GratiaUser, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (GratiaUser, error)
 	InsertChatMessage(ctx context.Context, arg InsertChatMessageParams) (GratiaChatMessage, error)
 	InsertChatMessageWithMetadata(ctx context.Context, arg InsertChatMessageWithMetadataParams) (GratiaChatMessage, error)
+	InsertConversation(ctx context.Context, arg InsertConversationParams) (GratiaConversation, error)
+	InsertConversationItem(ctx context.Context, arg InsertConversationItemParams) (GratiaConversationItem, error)
 	InsertFailedJob(ctx context.Context, arg InsertFailedJobParams) (GratiaFailedJob, error)
 	InsertGraphChunkLink(ctx context.Context, arg InsertGraphChunkLinkParams) error
 	InsertGraphEdge(ctx context.Context, arg InsertGraphEdgeParams) (GratiaKnowledgeGraphEdge, error)
 	InsertGraphMutation(ctx context.Context, arg InsertGraphMutationParams) (GratiaKnowledgeGraphMutation, error)
 	InsertGraphNode(ctx context.Context, arg InsertGraphNodeParams) (GratiaKnowledgeGraphNode, error)
 	InsertKnowledgeIndexRun(ctx context.Context, arg InsertKnowledgeIndexRunParams) (GratiaKnowledgeIndexRun, error)
+	InsertResponseRecord(ctx context.Context, arg InsertResponseRecordParams) (GratiaResponseRecord, error)
 	InsertUsageLog(ctx context.Context, arg InsertUsageLogParams) (GratiaUsageLog, error)
 	IsBackgroundJobKindPaused(ctx context.Context, kind string) (bool, error)
 	LinkChatAttachmentToMessage(ctx context.Context, arg LinkChatAttachmentToMessageParams) error
@@ -188,6 +197,7 @@ type Querier interface {
 	ListChatMessages(ctx context.Context, arg ListChatMessagesParams) ([]GratiaChatMessage, error)
 	ListChatSessions(ctx context.Context, arg ListChatSessionsParams) ([]GratiaChatSession, error)
 	ListChunksByKnowledgeID(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaKnowledgeChunk, error)
+	ListConversationItems(ctx context.Context, conversationID uuid.UUID) ([]GratiaConversationItem, error)
 	ListDataAgentInvocations(ctx context.Context, arg ListDataAgentInvocationsParams) ([]GratiaDataAgentInvocation, error)
 	ListDataAgents(ctx context.Context, arg ListDataAgentsParams) ([]GratiaDataAgent, error)
 	ListDataRetrievers(ctx context.Context) ([]GratiaDataRetriever, error)
@@ -230,6 +240,7 @@ type Querier interface {
 	ListUsersWithoutAPIKeys(ctx context.Context) ([]GratiaUser, error)
 	MarkAgentRunRunning(ctx context.Context, id uuid.UUID) error
 	MarkFailedJobRetried(ctx context.Context, arg MarkFailedJobRetriedParams) error
+	NextConversationItemSeq(ctx context.Context, conversationID uuid.UUID) (int32, error)
 	PurgeOldCompletedBackgroundJobs(ctx context.Context, retentionDays int32) (int64, error)
 	// Jobs claimed but never heartbeated again (worker died or claim pile-up).
 	ReclaimOrphanedRunningBackgroundJobs(ctx context.Context, orphanSecs int32) (int64, error)
@@ -249,6 +260,7 @@ type Querier interface {
 	TopLLMsByUsageSince(ctx context.Context, arg TopLLMsByUsageSinceParams) ([]TopLLMsByUsageSinceRow, error)
 	TopUsersByUsageSince(ctx context.Context, arg TopUsersByUsageSinceParams) ([]TopUsersByUsageSinceRow, error)
 	TouchBackgroundJobHeartbeat(ctx context.Context, id int64) error
+	TouchConversationUpdatedAt(ctx context.Context, id uuid.UUID) error
 	TryAcquireKnowledgeIndexLock(ctx context.Context, arg TryAcquireKnowledgeIndexLockParams) (GratiaKnowledge, error)
 	UpdateAgent(ctx context.Context, arg UpdateAgentParams) (GratiaAgent, error)
 	UpdateAgentRunStatus(ctx context.Context, arg UpdateAgentRunStatusParams) (GratiaAgentRun, error)

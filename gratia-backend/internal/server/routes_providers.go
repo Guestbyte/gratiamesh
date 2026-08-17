@@ -186,4 +186,74 @@ func (s *Server) registerProviderRoutes(deps routeDeps) {
 			http.StatusBadGateway:   docs.BifrostBadGateway(),
 		},
 	})
+
+	s.registerRoute(http.MethodPost, "/v1/responses", deps.withChatAuth(http.HandlerFunc(handlers.CreateResponse)), &docs.Route{
+		Summary:     "Create response (OpenAI Responses API)",
+		Description: "LLM passthrough via Bifrost or native agent execution. Bearer JWT or sl_* API key.",
+		OperationID: "createResponse",
+		Tags:        []string{"Responses"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Description: "OpenAI Responses create payload", Required: true, Value: map[string]interface{}{}},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Completed response", Value: docs.GenericObject()},
+			http.StatusUnauthorized: {Description: "Unauthorized", Value: docs.ErrorSchema()},
+			http.StatusForbidden:    {Description: "Token quota exceeded", Value: docs.ErrorSchema()},
+			http.StatusBadGateway:   docs.BifrostBadGateway(),
+		},
+	})
+
+	respIDParam := docs.PathParam("id", "Response id")
+	s.registerRoute(http.MethodGet, "/v1/responses/{id}", deps.withChatAuth(http.HandlerFunc(handlers.GetResponse)), &docs.Route{
+		Summary:     "Get response",
+		OperationID: "getResponse",
+		Tags:        []string{"Responses"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{respIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:        {Description: "Response object", Value: docs.GenericObject()},
+			http.StatusNotFound:  {Description: "Not found", Value: docs.ErrorSchema()},
+			http.StatusBadGateway: docs.BifrostBadGateway(),
+		},
+	})
+	s.registerRoute(http.MethodDelete, "/v1/responses/{id}", deps.withChatAuth(http.HandlerFunc(handlers.DeleteResponse)), &docs.Route{
+		Summary:     "Delete response",
+		OperationID: "deleteResponse",
+		Tags:        []string{"Responses"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{respIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK: {Description: "Deleted", Value: docs.GenericObject()},
+		},
+	})
+
+	convIDParam := docs.PathParam("id", "Conversation id")
+	s.registerRoute(http.MethodPost, "/v1/conversations", deps.withChatAuth(http.HandlerFunc(handlers.CreateConversation)), &docs.Route{
+		Summary:     "Create conversation",
+		OperationID: "createConversation",
+		Tags:        []string{"Responses"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK: {Description: "Conversation", Value: docs.GenericObject()},
+		},
+	})
+	s.registerRoute(http.MethodGet, "/v1/conversations/{id}", deps.withChatAuth(http.HandlerFunc(handlers.GetConversation)), &docs.Route{
+		Summary:     "Get conversation",
+		OperationID: "getConversation",
+		Tags:        []string{"Responses"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{convIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK: {Description: "Conversation", Value: docs.GenericObject()},
+		},
+	})
+	s.registerRoute(http.MethodDelete, "/v1/conversations/{id}", deps.withChatAuth(http.HandlerFunc(handlers.DeleteConversation)), &docs.Route{
+		Summary:     "Delete conversation",
+		OperationID: "deleteConversation",
+		Tags:        []string{"Responses"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{convIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK: {Description: "Deleted", Value: docs.GenericObject()},
+		},
+	})
 }

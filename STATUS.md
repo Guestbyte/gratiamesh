@@ -124,7 +124,7 @@
 | Feature | Estado |
 |---------|--------|
 | CRUD LLM + sync Bifrost | ✅ |
-| Playground `/llms` (stream/non-stream) | ✅ |
+| Playground `/llms` (stream/non-stream via Responses API) | ✅ |
 | Usage por LLM | ✅ API + acordeón UI |
 | Embeddings vía Bifrost | ✅ |
 
@@ -133,7 +133,8 @@
 | Feature | Estado |
 |---------|--------|
 | Chat sesiones + adjuntos | ✅ |
-| `POST /v1/chat/completions` (OpenAI-compatible) | ✅ |
+| `POST /v1/responses` (OpenAI Responses — **recommended**) | ✅ LLM passthrough + native agents + conversations |
+| `POST /v1/chat/completions` (OpenAI-compatible legacy) | ✅ |
 | Multimodal `content` array (text + `image_url`) | ✅ base64 + http/https (vision requiere LLM con vision capability) |
 | Tool-calling fallback (`attempt_completion` anti-loop) | ✅ Roo Code ≥ 3.54 / OpenAI tool semantics |
 | Agent empty-completion fallback (HTTP 200, no 502) | ✅ ErrEmptyCompletion / ErrLLMUpstream |
@@ -268,7 +269,9 @@ curl -sk https://gratiamesh.local/metrics | grep graph_
 | GET | `/api/v1/knowledge/{id}/graph/mutations` | Historial mutaciones async |
 | POST | `/api/v1/knowledge/{id}/graph/mutations/{mid}/retry` | Reintentar mutación failed |
 | POST | `/api/v1/agents/{id}/run` | Ejecución agente (+ usage en log) |
-| POST | `/v1/chat/completions` | OpenAI-compatible (Bearer API key o sesión) |
+| POST | `/v1/responses` | OpenAI Responses API — recommended (LLM + native agents) |
+| POST/GET/DELETE | `/v1/conversations` | Conversation state for Responses |
+| POST | `/v1/chat/completions` | OpenAI-compatible legacy (Bearer API key o sesión) |
 
 OpenAPI runtime: https://gratiamesh.local/openapi.json · Swagger: https://gratiamesh.local/docs
 

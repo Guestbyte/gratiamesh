@@ -961,13 +961,33 @@
       document.getElementById('pg-messages').innerHTML = '<div class="text-center text-[var(--text-muted)] py-8 text-sm">Chat cleared. Select a model and type your message.</div>';
     }
 
+    function pgExtractOutputText(output) {
+      let text = '';
+      for (const item of output || []) {
+        if (item.type !== 'message') continue;
+        for (const c of item.content || []) {
+          if (c.type === 'output_text' && c.text) text += c.text;
+        }
+      }
+      return text;
+    }
+
+    function pgExtractResponsesStreamDelta(evt) {
+      if (!evt || typeof evt !== 'object') return '';
+      if (evt.type === 'response.output_text.delta' && evt.delta) return evt.delta;
+      if (evt.type === 'response.completed' && evt.response) {
+        return pgExtractOutputText(evt.response.output);
+      }
+      return '';
+    }
+
     async function pgSend() {
       const input = document.getElementById('pg-input');
       const model = document.getElementById('pg-model').value;
       const text = input.value.trim();
       if (!text || !model) return;
 
-      const system = document.getElementById('pg-system').value;
+      const system = document.getElementById('pg-system').value.trim();
       const stream = document.getElementById('pg-stream').checked;
 
       const area = document.getElementById('pg-messages');
@@ -977,19 +997,18 @@
       area.scrollTop = area.scrollHeight;
       input.value = '';
 
-      const messages = [];
-      if (system) messages.push({ role: 'system', content: system });
-      messages.push({ role: 'user', content: text });
+      const payload = { model, input: text, stream };
+      if (system) payload.instructions = system;
 
       const loadingId = 'pg-loading-' + Date.now();
       area.insertAdjacentHTML('beforeend', `<div class="flex justify-start" id="${loadingId}"><div class="px-3 py-2 rounded-lg text-sm bg-[var(--surface)] border border-[var(--border)]"><span class="animate-pulse">&#x258C;</span> Thinking...</div></div>`);
       area.scrollTop = area.scrollHeight;
 
       try {
-        const res = await fetch('/v1/chat/completions', {
+        const res = await fetch('/v1/responses', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model, messages, stream }),
+          body: JSON.stringify(payload),
           credentials: 'include'
         });
 
@@ -1012,6 +1031,7 @@
           const decoder = new TextDecoder();
           let buffer = '';
           let msgDiv = null;
+          let streamText = '';
 
           while (true) {
             const { done, value } = await reader.read();
@@ -1025,19 +1045,30 @@
               if (data === '[DONE]') continue;
               try {
                 const chunk = JSON.parse(data);
-                const content = chunk.choices?.[0]?.delta?.content || '';
+                const piece = pgExtractResponsesStreamDelta(chunk);
+                if (!piece) continue;
                 if (!msgDiv) {
                   area.insertAdjacentHTML('beforeend', `<div class="flex justify-start" id="pg-stream-msg"><div class="px-3 py-2 rounded-lg text-sm bg-[var(--surface)] border border-[var(--border)]" style="white-space:pre-wrap;"></div></div>`);
                   msgDiv = area.lastElementChild.querySelector('div');
                 }
-                msgDiv.textContent += content;
+                if (chunk.type === 'response.completed') {
+                  streamText = piece;
+                  msgDiv.textContent = streamText;
+                } else {
+                  streamText += piece;
+                  msgDiv.textContent = streamText;
+                }
                 area.scrollTop = area.scrollHeight;
               } catch (e) {}
             }
           }
+          if (!msgDiv) {
+            area.insertAdjacentHTML('beforeend', renderPGMsg('assistant', '(no response)'));
+            area.scrollTop = area.scrollHeight;
+          }
         } else {
           const data = await res.json();
-          const content = data.choices?.[0]?.message?.content || '(no response)';
+          const content = pgExtractOutputText(data.output) || '(no response)';
           area.insertAdjacentHTML('beforeend', renderPGMsg('assistant', content));
           area.scrollTop = area.scrollHeight;
         }

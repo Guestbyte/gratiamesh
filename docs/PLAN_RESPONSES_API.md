@@ -1,6 +1,7 @@
 # Plan de implementación — OpenAI Responses API (nativo)
 
-> **Estado:** plan (ago 2026) · **North star:** Responses como API agentic **primaria** (modelo Azure Foundry Agents v2), no solo passthrough LLM  
+> **Estado:** **implementado W1–W4 (ago 2026)** · Playground LLM usa `/v1/responses`; prueba manual [`PLAYGROUND_RESPONSES_MANUAL_TEST.md`](PLAYGROUND_RESPONSES_MANUAL_TEST.md)  
+> **North star:** Responses como API agentic **primaria** (modelo Azure Foundry Agents v2), no solo passthrough LLM  
 > **Dependencia:** Bifrost OSS ≥ v1.3.0 · Eino runtime interno (sin cambio de boundary)  
 > **Referencias:** [Foundry runtime components](https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/runtime-components) · SofIA `proxy/src/endpoints/responses.py` (solo LLM; GM va más lejos)  
 > **Relacionado:** [`PLAN_AGENT_IDENTITY.md`](PLAN_AGENT_IDENTITY.md) · [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) · [`EINO_RESEARCH_AND_PLAN.md`](EINO_RESEARCH_AND_PLAN.md)
@@ -57,14 +58,15 @@ flowchart TB
 
 Checklist de cierre del programa **W1–W4**:
 
-- [ ] `POST /v1/responses` con `model: agent:*` → **200** (no 501, sin feature flag).
-- [ ] `previous_response_id` o `conversation` continúa el hilo **en PG** (no depende de `store` OpenAI).
-- [ ] `GET/DELETE /v1/responses/{id}` devuelve/borra **registros GM** para agentes; passthrough Bifrost para LLM puro.
-- [ ] Streaming Responses para LLM **y** agente (eventos `response.*`).
-- [ ] Tool calls del agente en `output[]` como `function_call` (+ `function_call_output` en input del siguiente turno).
-- [ ] Mismas guardrails que chat: `token_quota`, `spend_cap`, `usage_log`.
-- [ ] OpenAPI + README documentan Responses como **entrada recomendada**; chat completions = compat.
-- [ ] Test E2E: SDK OpenAI `client.responses.create` contra agente seed.
+- [x] `POST /v1/responses` con `model: agent:*` → **200** (nativo vía `agentrun.Run`).
+- [x] `previous_response_id` o `conversation` continúa el hilo **en PG** (`response_records`, `conversations`).
+- [x] `GET/DELETE /v1/responses/{id}` devuelve/borra **registros GM** para `resp_*`; passthrough Bifrost para LLM.
+- [x] Streaming Responses LLM (SSE passthrough) y agente (`response.*` events).
+- [x] Tool calls del agente en `output[]` como `function_call` (codec output).
+- [x] Guardrails: `token_quota` pre-check; `spend_cap`/`require_rag_citation` vía supervisor en path agente.
+- [x] OpenAPI + README promover Responses como recommended.
+- [x] Test E2E Playwright dedicado (`e2e/responses.spec.ts`).
+- [x] Playground UI LLM migrado a SDK Responses (tab Playground en `/llms`).
 
 ---
 

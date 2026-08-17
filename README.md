@@ -30,7 +30,7 @@ make seed                     # opcional: LLMs, knowledge y agentes demo
 
 **URLs:**
 - API + UI embebida: https://gratiamesh.local
-- OpenAI-compatible: https://gratiamesh.local/v1 (Bearer `sl_*`)
+- OpenAI-compatible: https://gratiamesh.local/v1 (Bearer `sl_*`) — **recommended:** `POST /v1/responses`; legacy: `POST /v1/chat/completions`
 - Login seed: `root` / `root`
 
 Guía completa: [`deploy/k3s-dev/README.md`](deploy/k3s-dev/README.md).
@@ -288,8 +288,10 @@ gratia-backend/
 | DELETE | `/v1/providers/{name}` | Eliminar provider |
 | GET | `/v1/providers/keys` | Todas las keys registradas (mirror de `/api/keys`) |
 | GET/POST/PUT/DELETE | `/v1/providers/{provider}/keys` | CRUD de keys por provider |
-| POST | `/v1/chat/completions` | Proxy OpenAI-compatible (streaming soportado) |
-| POST | `/v1/chat/completions` | Alias OpenAI-compatible |
+| POST | `/v1/responses` | **OpenAI Responses API** (recommended — LLM passthrough + native agents) |
+| GET/DELETE | `/v1/responses/{id}` | Lifecycle (GM store for `resp_*`; Bifrost passthrough for LLM) |
+| POST/GET/DELETE | `/v1/conversations` | Server-side conversation state for Responses |
+| POST | `/v1/chat/completions` | OpenAI-compatible legacy (streaming soportado) |
 
 > Los providers “base” entregados por Bifrost se gestionan solo vía `GET`/`PUT`; no se pueden recrear con `POST` (Bifrost retorna `409`).
 
@@ -316,7 +318,17 @@ curl 'http://localhost:8082/api/providers/openrouter/keys' \
     "enabled":true
   }'
 
-# Chat completions vía proxy GratiaMesh
+# Responses API (recommended)
+curl -sk 'https://gratiamesh.local/v1/responses' \
+  -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer sl_YOUR_API_KEY' \
+  --data-raw '{
+    "model":"your-llm-indicator",
+    "input":"dime un chiste corto",
+    "stream":false
+  }'
+
+# Chat completions (legacy compat)
 curl -sk 'https://gratiamesh.local/v1/chat/completions' \
   -H 'Content-Type: application/json' \
   --data-raw '{
