@@ -206,6 +206,25 @@ type GratiaChunkEmbedding struct {
 	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 }
 
+type GratiaConversation struct {
+	ID        uuid.UUID          `db:"id" json:"id"`
+	PublicID  string             `db:"public_id" json:"publicId"`
+	UserID    uuid.UUID          `db:"user_id" json:"userId"`
+	AgentID   uuid.NullUUID      `db:"agent_id" json:"agentId"`
+	Metadata  []byte             `db:"metadata" json:"metadata"`
+	CreatedAt pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
+type GratiaConversationItem struct {
+	ID             uuid.UUID          `db:"id" json:"id"`
+	ConversationID uuid.UUID          `db:"conversation_id" json:"conversationId"`
+	ItemJSON       []byte             `db:"item_json" json:"itemJson"`
+	ResponseID     uuid.NullUUID      `db:"response_id" json:"responseId"`
+	Seq            int32              `db:"seq" json:"seq"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
 type GratiaDataAgent struct {
 	ID                 uuid.UUID          `db:"id" json:"id"`
 	Name               string             `db:"name" json:"name"`
@@ -496,6 +515,23 @@ type GratiaMCPServer struct {
 	Config    []byte             `db:"config" json:"config"`
 	CreatedAt pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	UpdatedAt pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
+type GratiaResponseRecord struct {
+	ID             uuid.UUID          `db:"id" json:"id"`
+	PublicID       string             `db:"public_id" json:"publicId"`
+	UserID         uuid.UUID          `db:"user_id" json:"userId"`
+	AgentID        uuid.NullUUID      `db:"agent_id" json:"agentId"`
+	LLMID          uuid.NullUUID      `db:"llm_id" json:"llmId"`
+	ConversationID uuid.NullUUID      `db:"conversation_id" json:"conversationId"`
+	ModelPublic    string             `db:"model_public" json:"modelPublic"`
+	Status         string             `db:"status" json:"status"`
+	InputJSON      []byte             `db:"input_json" json:"inputJson"`
+	OutputJSON     []byte             `db:"output_json" json:"outputJson"`
+	UsageJSON      []byte             `db:"usage_json" json:"usageJson"`
+	MessagesAfter  []byte             `db:"messages_after" json:"messagesAfter"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	ExpiresAt      pgtype.Timestamptz `db:"expires_at" json:"expiresAt"`
 }
 
 type GratiaTool struct {

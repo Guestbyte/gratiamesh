@@ -347,7 +347,7 @@ Tablas completas en `README.md` §Endpoints. Resumen:
 - **Knowledge avanzado:** `POST /api/v1/knowledge/upload`, `POST /api/v1/knowledge/{id}/reindex`, `POST /api/v1/knowledge/{id}/search` (RAG híbrido)
 - **Datasource probe:** `POST /api/v1/datasources/{id}/probe`
 - **Admin DLQ:** `GET/POST/DELETE /api/v1/admin/dlq/...`
-- **Bifrost passthrough:** `GET /v1/models`, `GET /v1/providers`, `POST /v1/chat/completions` (OpenAI-compatible: multimodal `content` array con `image_url` base64/http/https, tool-calling con `attempt_completion` anti-loop fallback, streaming SSE con chunk final `usage`)
+- **Bifrost passthrough:** `GET /v1/models`, `GET /v1/providers`, **`POST /v1/responses`** (recommended: LLM + native agents, conversations, FinOps quotas), `POST /v1/chat/completions` (legacy OpenAI-compatible: multimodal `content` array con `image_url` base64/http/https, tool-calling con `attempt_completion` anti-loop fallback, streaming SSE con chunk final `usage`)
 
 ---
 
@@ -419,7 +419,7 @@ El CLI expone **atajos específicos** para los flujos más usados y un *escape h
 | `gratiamesh logs --type jobs` | `GET /api/v1/admin/background-jobs` | Alias de `get jobs`. |
 | `gratiamesh api METHOD PATH -d '{...}'` | cualquiera | Escape hatch raw (sin wrapper). |
 
-**Fuera de cobertura CLI (usar `gratiamesh api`):** CRUD de `/api/v1/agents`, `/api/v1/knowledge`, `/api/v1/llm`, `/api/v1/tools`, `/api/v1/mcp/servers`, `/api/v1/datasources`, `/api/v1/data-retrievers`, `/api/v1/users`, `/api/v1/datasources/{id}/probe`, `/api/v1/knowledge/{id}/search`, `/api/v1/knowledge/{id}/reindex`, `/api/v1/agents/{id}/run`, `GET /api/v1/agent-runs/{id}`, `/v1/chat/completions`, `/v1/models`, `/v1/providers`, `/v1/providers/{provider}/keys/*`.
+**Fuera de cobertura CLI (usar `gratiamesh api`):** CRUD de `/api/v1/agents`, `/api/v1/knowledge`, `/api/v1/llm`, `/api/v1/tools`, `/api/v1/mcp/servers`, `/api/v1/datasources`, `/api/v1/data-retrievers`, `/api/v1/users`, `/api/v1/datasources/{id}/probe`, `/api/v1/knowledge/{id}/search`, `/api/v1/knowledge/{id}/reindex`, `/api/v1/agents/{id}/run`, `GET /api/v1/agent-runs/{id}`, `/v1/responses`, `/v1/conversations`, `/v1/chat/completions`, `/v1/models`, `/v1/providers`, `/v1/providers/{provider}/keys/*`.
 
 > **Regla:** si necesitas algo que no es atajo, usa `gratiamesh api`. Si el atajo se vuelve recurrente, promuévelo a subcomando dedicado en `gratiamesh-cli/internal/cmd/`.
 

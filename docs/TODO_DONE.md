@@ -109,6 +109,20 @@ Fixes A/B/C + system prompt `code-assistant` (2026-07-02): fill empty `attempt_c
 
 ---
 
+## OpenAI Responses API nativa (W1–W4)
+
+| Ítem | Nota |
+|------|------|
+| `POST/GET/DELETE /v1/responses` | LLM passthrough Bifrost + agentes nativos Eino |
+| `POST/GET/DELETE /v1/conversations` | Historial server-side + `previous_response_id` |
+| FinOps `token_quota` | Mismo pool que chat completions |
+| Playground `/llms` tab | Migrado a `POST /v1/responses` |
+| Tests | `make test-responses` · `e2e/responses.spec.ts` |
+
+Plan: [`PLAN_RESPONSES_API.md`](PLAN_RESPONSES_API.md) · manual: [`PLAYGROUND_RESPONSES_MANUAL_TEST.md`](PLAYGROUND_RESPONSES_MANUAL_TEST.md)
+
+---
+
 ## Historial de archivo
 
 | Fecha | Qué se archivó |

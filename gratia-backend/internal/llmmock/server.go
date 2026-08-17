@@ -66,11 +66,21 @@ type Server struct {
 
 // RecordedRequest captures the high-level fields tests usually assert on.
 type RecordedRequest struct {
+	API         string      `json:"api,omitempty"`
 	Model       string      `json:"model"`
 	UserMessage string      `json:"user_message,omitempty"`
+	Input       string      `json:"input,omitempty"`
 	Stream      bool        `json:"stream"`
 	At          time.Time   `json:"at"`
-	Raw         ChatRequest `json:"raw"`
+	Raw         ChatRequest `json:"raw,omitempty"`
+	ResponsesRaw ResponsesRequest `json:"responses_raw,omitempty"`
+}
+
+// ResponsesRequest mirrors POST /v1/responses fields used in tests.
+type ResponsesRequest struct {
+	Model  string          `json:"model"`
+	Input  json.RawMessage `json:"input"`
+	Stream bool            `json:"stream"`
 }
 
 // ChatRequest mirrors the fields we read in the handler. It is a local
@@ -110,6 +120,8 @@ func NewServer(opts ...Option) *Server {
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/chat/completions", s.handleChat)
+	mux.HandleFunc("/v1/responses", s.handleResponses)
+	mux.HandleFunc("/v1/responses/", s.handleResponsesLifecycle)
 	mux.HandleFunc("/v1/models", s.handleModels)
 	mux.HandleFunc("/api/usage", s.handleUsage)
 	mux.HandleFunc("/api/providers", s.handleProviders)
@@ -289,6 +301,133 @@ func (s *Server) handleProviders(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (s *Server) handleResponses(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	body, _ := io.ReadAll(r.Body)
+	var req ResponsesRequest
+	_ = json.Unmarshal(body, &req)
+	inputText := responsesInputString(req.Input)
+	rec := RecordedRequest{
+		API:    "responses",
+		Model:  req.Model,
+		Input:  inputText,
+		Stream: req.Stream,
+		At:     time.Now(),
+		ResponsesRaw: req,
+	}
+	s.mu.Lock()
+	s.requests = append(s.requests, rec)
+	s.mu.Unlock()
+	s.usage.Add(1)
+
+	content := s.nextResponsesContent(req, inputText)
+	respID := fmt.Sprintf("resp_mock_%d", s.usage.Load())
+
+	if req.Stream {
+		s.streamResponses(w, req.Model, respID, content, inputText)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"id":     respID,
+		"object": "response",
+		"status": "completed",
+		"model":  req.Model,
+		"output": []map[string]any{{
+			"type": "message", "role": "assistant",
+			"content": []map[string]any{{"type": "output_text", "text": content}},
+		}},
+		"usage": map[string]any{
+			"input_tokens":  len(inputText) / 4,
+			"output_tokens": len(content) / 4,
+			"total_tokens":  len(inputText)/4 + len(content)/4,
+		},
+	})
+}
+
+func (s *Server) handleResponsesLifecycle(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimPrefix(r.URL.Path, "/v1/responses/")
+	id = strings.TrimSuffix(id, "/")
+	if id == "" {
+		http.NotFound(w, r)
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"id": id, "object": "response", "status": "completed", "output": []any{},
+		})
+	case http.MethodDelete:
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": id, "deleted": true})
+	default:
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	}
+}
+
+func (s *Server) nextResponsesContent(req ResponsesRequest, inputText string) string {
+	if s.fixed != "" {
+		return s.fixed
+	}
+	if s.scripted != nil {
+		return s.scripted.Next()
+	}
+	if inputText != "" {
+		return inputText
+	}
+	return "mock response"
+}
+
+func responsesInputString(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	if raw[0] == '"' {
+		var s string
+		_ = json.Unmarshal(raw, &s)
+		return s
+	}
+	return string(raw)
+}
+
+func (s *Server) streamResponses(w http.ResponseWriter, model, respID, content, inputText string) {
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	flusher, _ := w.(http.Flusher)
+	created := map[string]any{
+		"type": "response.created",
+		"response": map[string]any{"id": respID, "object": "response", "status": "in_progress", "model": model},
+	}
+	b, _ := json.Marshal(created)
+	_, _ = w.Write([]byte("event: response.created\ndata: " + string(b) + "\n\n"))
+	if flusher != nil {
+		flusher.Flush()
+	}
+	completed := map[string]any{
+		"type": "response.completed",
+		"response": map[string]any{
+			"id": respID, "object": "response", "status": "completed", "model": model,
+			"output": []map[string]any{{
+				"type": "message", "role": "assistant",
+				"content": []map[string]any{{"type": "output_text", "text": content}},
+			}},
+			"usage": map[string]any{
+				"input_tokens": len(inputText) / 4, "output_tokens": len(content) / 4,
+				"total_tokens": len(inputText)/4 + len(content)/4,
+			},
+		},
+	}
+	b, _ = json.Marshal(completed)
+	_, _ = w.Write([]byte("event: response.completed\ndata: " + string(b) + "\n\n"))
+	if flusher != nil {
+		flusher.Flush()
+	}
+}
+
 // MainServer is a helper for the dev "BIFROST_BASE_URL=http://localhost:N"
 // mode. It returns a Server bound to the given listen address, blocking
 // until the caller closes it. Used by cmd/llmmock.
@@ -297,6 +436,8 @@ func MainServer(listen string) (*Server, error) {
 	s.Close()
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/chat/completions", s.handleChat)
+	mux.HandleFunc("/v1/responses", s.handleResponses)
+	mux.HandleFunc("/v1/responses/", s.handleResponsesLifecycle)
 	mux.HandleFunc("/v1/models", s.handleModels)
 	mux.HandleFunc("/api/usage", s.handleUsage)
 	mux.HandleFunc("/api/providers", s.handleProviders)

@@ -122,7 +122,10 @@ export const prerender = true;
       </div>
       <div class="lg:col-span-2 card flex flex-col" style="min-height: 500px;">
         <div class="card-body flex flex-col h-full p-0">
-          <div class="px-4 py-3 border-b border-[var(--border)] font-medium">Chat Playground</div>
+          <div class="px-4 py-3 border-b border-[var(--border)] font-medium flex items-center justify-between gap-2">
+            <span>Chat Playground</span>
+            <span class="text-xs font-normal text-[var(--text-muted)]">via <code class="text-xs">POST /v1/responses</code></span>
+          </div>
           <div id="pg-messages" class="flex-1 overflow-y-auto px-4 py-3 space-y-3" style="min-height: 300px;">
             <div class="text-center text-[var(--text-muted)] py-8 text-sm">Select a model and type your message.</div>
           </div>
