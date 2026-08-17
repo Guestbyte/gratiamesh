@@ -127,6 +127,7 @@ Origen de producto: responsabilidad ADP (Capa 3) — evitar bucles caros; ver [`
 | `POST /api/v1/playground/sessions/{id}/run` | `token_quota` con `used + EstimateInputTokens(message)` |
 | `POST /api/v1/agents/{id}/run` | idem + contadores in-run (`llm_calls`, `tool_rounds`, tokens) |
 | `POST /v1/chat/completions` | idem (`EstimateInputTokens(body)`); API key → user; agent model → agent+llm |
+| `POST /v1/responses` | idem (`EstimateResponsesInputTokens(body)`); mismos subjects; ver [`PLAN_RESPONSES_API.md`](PLAN_RESPONSES_API.md) §4.5 |
 | Post-respuesta | `require_rag_citation` (si no hay metadata de chunks → 422 o re-prompt) |
 
 Métrica sugerida: `gratiamesh_guardrail_blocks_total{kind,attach_to}` (`kind` incluye `spend_cap`, `max_retries`).

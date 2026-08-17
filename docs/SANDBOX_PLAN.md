@@ -526,11 +526,13 @@ MCP da “manos” al LLM; **sin admin gate es Wild West** (pegar API key → 10
 | **1. Admin gate** | Admin elige **qué tools del catálogo MCP existen** para la org (p.ej. GitHub 91 → allow 57 **read-only**). Tool denegada **no aparece** en el world del agente (no solo “please don’t”) | ⬜ `allowed_tools` / denylist por `mcp_server_id`; UI admin; enforce en sync + `BuildToolset` |
 | **1b. Scope por grupo** | Jira→eng, HubSpot→sales vía resource groups (#4) | ⬜ prereq #4 |
 | **2. Progressive disclosure** | No cargar 400–600 tools: core pequeño + **descubrir** skills/tools bajo demanda (ToolRAG #1 / “skills” handbook) | 🔬 NN 14; evita context bloat + colisiones `get_user` Jira vs Salesforce |
-| **3. OAuth-as-user** | Agente actúa **como el usuario** (OAuth delegation), no service account global; permisos ⊆ user ∩ admin allowlist | ⬜ no implementado; distinto de JWT cookie actual |
+| **3. OAuth-as-user** | Agente actúa **como el usuario** (OAuth delegation), no service account global; permisos ⊆ user ∩ admin allowlist | ⬜ no implementado; distinto de JWT cookie actual · detalle Obot + RFC 8693 → [`TODO_INVESTIGATIONS/24_obot-mcp-k8s-idp-oauth.md`](TODO_INVESTIGATIONS/24_obot-mcp-k8s-idp-oauth.md) §8 |
 | **4. Bidirectional** | Inbound: Cursor/Claude → `/mcp` Gratia; Outbound: agent → vendor MCP | 🟡 inbound planeado §5.3; outbound = #2 |
 | **5. Browser use** | Last resort sin API/MCP | ❌ diferido / anti-patrón hasta ARS alto (`TODO_DEFERRED`) |
 
-**Orden de build sugerido:** admin gate (1) → ToolRAG/progressive (2) → OAuth-as-user (3) con IdP (#4/#5 RBAC) → browser last.
+**SDK canónico:** [`modelcontextprotocol/go-sdk`](https://github.com/modelcontextprotocol/go-sdk) v1.7+ (`mcp`, `auth`, `extauth.EnterpriseHandler`). Plan de adopción por fases → NN 24 §5. Hosting K8s (namespace MCP, PSA, NetworkPolicy, shim) → NN 24 §6.
+
+**Orden de build sugerido:** admin gate (1) → go-sdk dial + `/mcp` → ToolRAG/progressive (2) → OIDC (#5) → OAuth-as-user static per-user luego RFC 8693 shim (3) → browser last.
 
 **Anti-patrón:** MCP consumer “paste URL + key” sin allowlist por tool = no enterprise.
 

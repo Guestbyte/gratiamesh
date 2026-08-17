@@ -1,8 +1,12 @@
 # Plan: RBAC local + Integración con Keycloak (OIDC)
 
 > Plan detallado para implementar RBAC granular in-house y/o integración con Keycloak/Auth0/Okta via OIDC, alineado con `DIFY_VS_GRATIAMESH_ANALYSIS.md` §11.7 y `TODO.md` (investigación #5).
+>
+> **Referencia Obot (2026-08):** checklist de Auth Providers, dual-app (OIDC + M2M/groups), email-domain allowlist, bootstrap token y linking `(issuer, sub)` — [`TODO_INVESTIGATIONS/24_obot-mcp-k8s-idp-oauth.md`](TODO_INVESTIGATIONS/24_obot-mcp-k8s-idp-oauth.md) §7. OAuth-as-user / RFC 8693 hacia MCP vendors → misma NN §8 (post-IdP).
+>
+> **Identidad de agente (NHI, ago 2026):** el agente **no** es un rol humano de esta tabla. Es un principal `kind=agent` con Sponsor accountable, grants NHI (subset de este catálogo) y credenciales `ga_*`. Ver [`PLAN_AGENT_IDENTITY.md`](PLAN_AGENT_IDENTITY.md) · NN 25. El catálogo §2.2 debe marcar cada permission `assignable_to=user|agent|both` cuando se implemente.
 
-**Estado:** investigación (jun 2026) · **Prioridad:** 🟢 Alta · **Esfuerzo:** 5-7 semanas (Opción C combinada) · **Target:** Q4 2026
+**Estado:** investigación (jun 2026; enriquecido ago 2026) · **Prioridad:** 🟢 Alta · **Esfuerzo:** 5-7 semanas (Opción C combinada) · **Target:** Q4 2026
 
 ---
 
