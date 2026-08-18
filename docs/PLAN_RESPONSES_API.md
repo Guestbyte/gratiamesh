@@ -979,15 +979,7 @@ Tests que validan §4.5 y matriz §4.6 (U15, U1–U2):
 
 **Manual k3s-dev (paridad [`PLAN_FINOPS_TOKEN_QUOTAS.md`](PLAN_FINOPS_TOKEN_QUOTAS.md) §7.2):** pasos 3–5 repetidos con `/v1/responses` además de playground/chat.
 
-### 15.10 Makefile targets propuestos (opcional)
-
-```makefile
-test-responses:
-	cd gratia-backend && go test -count=1 ./internal/responses/... ./internal/handlers/... -run 'Response|Responses'
-
-test-responses-integration:
-	DATABASE_URL='$(DATABASE_URL)' cd gratia-backend && go test -count=1 -tags=integration ./internal/handlers/... -run Responses
-```
+**Ejecución:** los tests Responses corren con el resto vía `make test` (unit sin PG; integration con `DATABASE_URL` + port-forward Postgres).
 
 ---
 
