@@ -117,7 +117,7 @@ Fixes A/B/C + system prompt `code-assistant` (2026-07-02): fill empty `attempt_c
 | `POST/GET/DELETE /v1/conversations` | Historial server-side + `previous_response_id` |
 | FinOps `token_quota` | Mismo pool que chat completions |
 | Playground `/llms` tab | Migrado a `POST /v1/responses` (embed dist) |
-| Tests | `make test-responses` · `e2e/responses.spec.ts` |
+| Tests | `make test` (handlers + `internal/responses`) · `e2e/responses*.spec.ts` |
 
 Commits: `168bb85a` (W1–W4 backend+frontend fuente) · `7f52c438` (embed dist playground)
 

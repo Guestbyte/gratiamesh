@@ -2,6 +2,7 @@ package responses
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -99,7 +100,10 @@ func ForwardBifrostResponsesStream(w http.ResponseWriter, upstream io.Reader) (t
 			flusher.Flush()
 		}
 	}
-	return tokensIn, tokensOut, scanner.Err()
+	if err := scanner.Err(); err != nil && !errors.Is(err, io.EOF) {
+		return tokensIn, tokensOut, err
+	}
+	return tokensIn, tokensOut, nil
 }
 
 type sseScanner struct {

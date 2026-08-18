@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"testing"
+	"time"
 
 	"gratia/internal/db"
 
@@ -18,13 +19,20 @@ import (
 )
 
 func setupTestPool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
 	url := os.Getenv("DATABASE_URL")
 	if url == "" {
-		url = "postgres://gratia:gratia@localhost:5432/gratia?sslmode=disable\u0026search_path=gratia"
+		url = "postgres://gratia:gratia@localhost:5432/gratia?sslmode=disable&search_path=gratia,public"
 	}
-	pool, err := pgxpool.New(context.Background(), url)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	pool, err := pgxpool.New(ctx, url)
 	if err != nil {
-		t.Fatalf("connect: %v", err)
+		t.Skipf("postgres unavailable: %v", err)
+	}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		t.Skipf("postgres unavailable: %v", err)
 	}
 	// Registered first → runs last (LIFO), after any row cleanups so deletes can
 	// still use the pool. Replacing this with `defer` would close the pool before

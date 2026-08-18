@@ -172,10 +172,6 @@ test-llmgateway:
 	@echo "[test-llmgateway] Running LLM gateway tests..."
 	cd $(BACK) && $(GO) test -count=1 -v ./internal/llmgateway/...
 
-test-responses:
-	@echo "[test-responses] Running Responses API unit tests..."
-	cd $(BACK) && $(GO) test -count=1 ./internal/responses/... && $(GO) test -count=1 ./internal/handlers/ -run 'TestCreateResponse|TestParseResponses'
-
 test-race:
 	@echo "[test-race] Running tests with race detector..."
 	cd $(BACK) && $(GO) test -race -count=1 ./...
