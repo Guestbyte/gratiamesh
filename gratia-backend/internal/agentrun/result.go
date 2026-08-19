@@ -19,6 +19,7 @@ type Result struct {
 	CalledAgentName string
 	KnowledgeIDs    []string
 	KnowledgeHits   []agents.KnowledgeHit
+	ToolExecutions  []agents.ToolExecutionHit
 	GuardrailKind   string
 	ChatModel       *llmgateway.BifrostChatModel
 	// Streamed is true when the runner emitted chunks via Emit during

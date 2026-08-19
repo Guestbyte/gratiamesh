@@ -98,6 +98,7 @@ func runChain(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, op
 		Message:        last,
 		KnowledgeIDs:   agents.RunTraceFromContext(ctx).KnowledgeIDsCopy(),
 		KnowledgeHits:  agents.RunTraceFromContext(ctx).KnowledgeHitsCopy(),
+		ToolExecutions: agents.RunTraceFromContext(ctx).ToolExecutionsCopy(),
 	}, nil
 }
 
@@ -163,6 +164,7 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 		CalledAgentName: output.CalledAgentName,
 		KnowledgeIDs:    output.KnowledgeIDs,
 		KnowledgeHits:   output.KnowledgeHits,
+		ToolExecutions:  agents.RunTraceFromContext(ctx).ToolExecutionsCopy(),
 		GuardrailKind:   output.GuardrailKind,
 		ChatModel:       modelWithTools,
 	}, nil
@@ -225,6 +227,7 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 		CalledAgentName: output.CalledAgentName,
 		KnowledgeIDs:    output.KnowledgeIDs,
 		KnowledgeHits:   output.KnowledgeHits,
+		ToolExecutions:  agents.RunTraceFromContext(ctx).ToolExecutionsCopy(),
 		GuardrailKind:   output.GuardrailKind,
 		ChatModel:       modelWithTools,
 	}, nil

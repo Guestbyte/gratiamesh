@@ -114,6 +114,21 @@ type SetAgentToolsRequest struct {
 	ToolIDs []uuid.UUID `json:"tool_ids"`
 }
 
+func GetAgentTools(w http.ResponseWriter, r *http.Request) {
+	agentID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid agent id")
+		return
+	}
+	tools, err := db.New(db.Pool).ListToolsForAgent(r.Context(), agentID)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/tools", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(tools)
+}
+
 func SetAgentTools(w http.ResponseWriter, r *http.Request) {
 	agentID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {

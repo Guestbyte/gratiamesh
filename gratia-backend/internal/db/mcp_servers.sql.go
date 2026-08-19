@@ -72,6 +72,25 @@ func (q *Queries) GetMCPServerByID(ctx context.Context, id uuid.UUID) (GratiaMCP
 	return i, err
 }
 
+const getMCPServerByName = `-- name: GetMCPServerByName :one
+SELECT id, name, url, enabled, config, created_at, updated_at FROM gratia.mcp_servers WHERE name = $1
+`
+
+func (q *Queries) GetMCPServerByName(ctx context.Context, name string) (GratiaMCPServer, error) {
+	row := q.db.QueryRow(ctx, getMCPServerByName, name)
+	var i GratiaMCPServer
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.URL,
+		&i.Enabled,
+		&i.Config,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const listMCPServers = `-- name: ListMCPServers :many
 SELECT id, name, url, enabled, config, created_at, updated_at FROM gratia.mcp_servers ORDER BY name
 `

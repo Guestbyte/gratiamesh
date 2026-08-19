@@ -6,6 +6,9 @@ RETURNING *;
 -- name: GetMCPServerByID :one
 SELECT * FROM gratia.mcp_servers WHERE id = $1;
 
+-- name: GetMCPServerByName :one
+SELECT * FROM gratia.mcp_servers WHERE name = $1;
+
 -- name: ListMCPServers :many
 SELECT * FROM gratia.mcp_servers ORDER BY name;
 

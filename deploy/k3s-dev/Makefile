@@ -165,6 +165,33 @@ dev: ## Instalar chart en modo dev (golang:1.25-alpine + air + bind-mount)
 	@echo "Logs:    make logs-api"
 	@echo "Kubectl: export KUBECONFIG=$(K3S_CONFIG)"
 
+.PHONY: mcp-poc-deploy
+mcp-poc-deploy: ## Deploy MCP PoC runner from seed fixture
+	@echo "==> Creating ConfigMap gratiamesh-mcp-poc from seed + runner..."
+	@$(KUBECONFIG_ENV) kubectl create configmap gratiamesh-mcp-poc \
+		-n $(NAMESPACE) \
+		--from-file=main.py=$(REPO_ROOT)/sandbox/mcp-runner-py/main.py \
+		--from-file=seed.json=$(REPO_ROOT)/fixtures/seed/dev-baseline.json \
+		--dry-run=client -o yaml | $(KUBECONFIG_ENV) kubectl apply -f -
+	@echo "==> Applying MCP PoC deployment/service..."
+	@$(KUBECONFIG_ENV) kubectl apply -f $(CURDIR)/mcp-poc.yaml
+	@echo "==> Rolling MCP PoC pod to pick up ConfigMap changes..."
+	@$(KUBECONFIG_ENV) kubectl rollout restart deployment/gratiamesh-mcp-poc -n $(NAMESPACE)
+	@echo "==> Waiting for MCP PoC pod..."
+	@$(KUBECONFIG_ENV) kubectl wait --for=condition=ready pod \
+		-l app.kubernetes.io/component=mcp-poc \
+		-n $(NAMESPACE) --timeout=180s
+	@echo "==> MCP PoC ready at http://gratiamesh-mcp-poc.$(NAMESPACE).svc.cluster.local:8080/mcp"
+
+.PHONY: mcp-poc-delete
+mcp-poc-delete: ## Remove MCP PoC runner resources
+	@$(KUBECONFIG_ENV) kubectl delete -f $(CURDIR)/mcp-poc.yaml --ignore-not-found
+	@$(KUBECONFIG_ENV) kubectl delete configmap gratiamesh-mcp-poc -n $(NAMESPACE) --ignore-not-found
+
+.PHONY: mcp-poc-logs
+mcp-poc-logs: ## Follow MCP PoC runner logs
+	$(KUBECONFIG_ENV) kubectl logs -n $(NAMESPACE) -l app.kubernetes.io/component=mcp-poc -f
+
 .PHONY: seed
 seed: ## Import demo LLMs + knowledge + agents (OPENROUTER_API_KEY in repo .env)
 	@bash $(REPO_ROOT)/scripts/seed-import.sh \

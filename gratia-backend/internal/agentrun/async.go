@@ -150,7 +150,7 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 			}
 			subagents = []map[string]string{{"id": result.CalledAgent, "name": name}}
 		}
-		chatmedia.SetLastAssistantTelemetry(ctx, q, in.SessionID, usageAcc.PromptTokens, usageAcc.CompletionTokens, int32(time.Since(started).Milliseconds()), knowledges, subagents)
+		chatmedia.SetLastAssistantTelemetry(ctx, q, in.SessionID, usageAcc.PromptTokens, usageAcc.CompletionTokens, int32(time.Since(started).Milliseconds()), knowledges, subagents, toolExecutionsInput(result.ToolExecutions))
 	}
 
 	out := AsyncRunOutput{
@@ -195,6 +195,25 @@ func knowledgeHitsInput(hits []agents.KnowledgeHit) []chatmedia.KnowledgeHitInpu
 		}
 	}
 	return out
+}
+
+func toolExecutionsInput(hits []agents.ToolExecutionHit) []map[string]string {
+	if len(hits) == 0 {
+		return nil
+	}
+	inputs := make([]chatmedia.ToolExecutionInput, len(hits))
+	for i, h := range hits {
+		inputs[i] = chatmedia.ToolExecutionInput{
+			Name:       h.Name,
+			Args:       h.Args,
+			Result:     h.Result,
+			Backend:    h.Backend,
+			ToolType:   h.ToolType,
+			MCPServer:  h.MCPServer,
+			MCPCommand: h.MCPCommand,
+		}
+	}
+	return chatmedia.ResolveToolExecutions(inputs)
 }
 
 func markRunFailed(ctx context.Context, q *db.Queries, runID uuid.UUID, err error) error {

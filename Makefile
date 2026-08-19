@@ -1,4 +1,4 @@
-.PHONY: help check-go dev dev-down seed dev-clean dev-reset test test-v test-db test-llmgateway test-race lint build docker-build docker-run-prod docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-all verify-release build-cli install-cli test-cli clean-cli
+.PHONY: help check-go dev dev-down seed dev-clean dev-reset mcp-poc-deploy mcp-poc-delete mcp-poc-logs test test-v test-db test-llmgateway test-race lint build docker-build docker-run-prod docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-all verify-release build-cli install-cli test-cli clean-cli
 .DEFAULT_GOAL := help
 
 # =============================================================================
@@ -70,6 +70,9 @@ help: check-go
 	@echo "  make dev               Deploy/upgrade k3s chart (air hot reload)"
 	@echo "  make dev-down          Uninstall chart + namespace"
 	@echo "  make seed              Import demo LLMs + knowledge + agents"
+	@echo "  make mcp-poc-deploy    Deploy Phase -1 MCP Python runner"
+	@echo "  make mcp-poc-logs      Follow MCP PoC logs"
+	@echo "  make mcp-poc-delete    Remove MCP PoC runner"
 	@echo "  make dev-clean         WIPE k3s PVCs (DESTRUCTIVE)"
 	@echo "  make dev-reset         dev-clean + dev + seed (DESTRUCTIVE)"
 	@echo "  cd deploy/k3s-dev && make help   More k3s targets (logs, port-forward, …)"
@@ -136,6 +139,15 @@ dev-down:
 seed:
 	@echo "[seed] Importing $(SEED_FILE) → $(GRATIA_URL)"
 	@bash $(ROOT)/scripts/seed-import.sh "$(SEED_FILE)" "$(GRATIA_URL)"
+
+mcp-poc-deploy:
+	$(MAKE_CMD) -C $(K3S_DEV) mcp-poc-deploy
+
+mcp-poc-delete:
+	$(MAKE_CMD) -C $(K3S_DEV) mcp-poc-delete
+
+mcp-poc-logs:
+	$(MAKE_CMD) -C $(K3S_DEV) mcp-poc-logs
 
 dev-clean:
 	@echo "[dev-clean] WARNING: Deletes k3s namespace gratiamesh and PVCs."
