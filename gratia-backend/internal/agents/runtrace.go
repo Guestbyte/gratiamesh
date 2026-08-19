@@ -31,12 +31,45 @@ type KnowledgeHit struct {
 	Via       string
 }
 
+// ToolExecutionHit records one tool invocation during an agent run.
+type ToolExecutionHit struct {
+	Name       string `json:"name"`
+	Args       string `json:"args,omitempty"`
+	Result     string `json:"result,omitempty"`
+	Backend    string `json:"backend,omitempty"`
+	ToolType   string `json:"tool_type,omitempty"`
+	MCPServer  string `json:"mcp_server,omitempty"`
+	MCPCommand string `json:"mcp_command,omitempty"`
+}
+
+type toolExecMetaKey struct{}
+
+// ToolExecMeta carries optional backend details for a tool round (set by adapters).
+type ToolExecMeta struct {
+	Backend    string
+	ToolType   string
+	MCPServer  string
+	MCPCommand string
+}
+
+// WithToolExecMeta attaches backend metadata read when recording tool execution.
+func WithToolExecMeta(ctx context.Context, meta ToolExecMeta) context.Context {
+	return context.WithValue(ctx, toolExecMetaKey{}, meta)
+}
+
+// ToolExecMetaFromContext returns adapter metadata for the current tool call.
+func ToolExecMetaFromContext(ctx context.Context) (ToolExecMeta, bool) {
+	meta, ok := ctx.Value(toolExecMetaKey{}).(ToolExecMeta)
+	return meta, ok
+}
+
 // RunTrace accumulates knowledge collections that meaningfully contributed
 // chunks during one agent invocation (pre-inject RAG and/or search_knowledge).
 type RunTrace struct {
-	mu   sync.Mutex
-	hits map[string]*KnowledgeHit
-	order []string
+	mu            sync.Mutex
+	hits          map[string]*KnowledgeHit
+	order         []string
+	toolExecutions []ToolExecutionHit
 }
 
 // WithRunTrace attaches a fresh accumulator to ctx.
@@ -116,6 +149,46 @@ func (t *RunTrace) KnowledgeIDsCopy() []string {
 	for i, h := range hits {
 		out[i] = h.ID
 	}
+	return out
+}
+
+// RecordToolExecution stores one executed tool for playground telemetry.
+func RecordToolExecution(ctx context.Context, hit ToolExecutionHit) {
+	t := RunTraceFromContext(ctx)
+	if t == nil {
+		return
+	}
+	if meta, ok := ToolExecMetaFromContext(ctx); ok {
+		if hit.Backend == "" {
+			hit.Backend = meta.Backend
+		}
+		if hit.ToolType == "" {
+			hit.ToolType = meta.ToolType
+		}
+		if hit.MCPServer == "" {
+			hit.MCPServer = meta.MCPServer
+		}
+		if hit.MCPCommand == "" {
+			hit.MCPCommand = meta.MCPCommand
+		}
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.toolExecutions = append(t.toolExecutions, hit)
+}
+
+// ToolExecutionsCopy returns tool invocations recorded during the run.
+func (t *RunTrace) ToolExecutionsCopy() []ToolExecutionHit {
+	if t == nil {
+		return nil
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if len(t.toolExecutions) == 0 {
+		return nil
+	}
+	out := make([]ToolExecutionHit, len(t.toolExecutions))
+	copy(out, t.toolExecutions)
 	return out
 }
 

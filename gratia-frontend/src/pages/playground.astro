@@ -872,9 +872,17 @@ export const prerender = true;
               <div class="message-detail__title">Tools invocados</div>
               <ul>${tools.map(t => {
                 const label = escapeHtml(t.name || t.id || 'tool');
-                const args = t.arguments || t.args || '';
+                const argsRaw = t.arguments || t.args || '';
+                const args = typeof argsRaw === 'string' ? argsRaw : JSON.stringify(argsRaw);
                 const preview = args ? ` <span class="opacity-60">${escapeHtml(String(args).slice(0, 120))}</span>` : '';
-                return `<li><code>${label}</code>${preview}</li>`;
+                const metaBits = [];
+                if (t.backend === 'mcp' || t.tool_type === 'mcp') metaBits.push('MCP');
+                if (t.mcp_server) metaBits.push(`server: ${t.mcp_server}`);
+                if (t.mcp_command && t.mcp_command !== t.name) metaBits.push(`cmd: ${t.mcp_command}`);
+                const result = t.result ? String(t.result).slice(0, 160) : '';
+                const meta = metaBits.length ? ` <span class="opacity-60">· ${escapeHtml(metaBits.join(' · '))}</span>` : '';
+                const resultLine = result ? `<div class="opacity-70 text-xs mt-0.5">→ ${escapeHtml(result)}</div>` : '';
+                return `<li><code>${label}</code>${preview}${meta}${resultLine}</li>`;
               }).join('')}</ul>
             </div>` : '';
           const knowPanel = knowledges.length ? `
@@ -1433,6 +1441,11 @@ export const prerender = true;
       <div>
         <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Knowledge collections</label>
         <div id="edit-knowledge-ids" class="max-h-32 overflow-y-auto border border-[var(--border)] rounded p-2 text-sm space-y-1"></div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Tools</label>
+        <div id="edit-tool-ids" class="max-h-32 overflow-y-auto border border-[var(--border)] rounded p-2 text-sm space-y-1"></div>
+        <p class="text-xs text-[var(--text-muted)] mt-1">MCP and custom tools linked to this agent.</p>
       </div>
       <div class="flex gap-2 justify-end pt-2">
         <button type="button" onclick="GMModals['editAgentModal'].close()" class="btn-ghost">Cancel</button>

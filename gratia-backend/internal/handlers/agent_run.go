@@ -341,7 +341,26 @@ func persistAgentAssistantTelemetry(ctx context.Context, queries *db.Queries, se
 			"name": name,
 		}}
 	}
-	chatmedia.SetLastAssistantTelemetry(ctx, queries, sessionID, tokensIn, tokensOut, int32(time.Since(start).Milliseconds()), knowledges, subagents)
+	chatmedia.SetLastAssistantTelemetry(ctx, queries, sessionID, tokensIn, tokensOut, int32(time.Since(start).Milliseconds()), knowledges, subagents, toolExecutionsForPersist(result))
+}
+
+func toolExecutionsForPersist(result agentrun.Result) []map[string]string {
+	if len(result.ToolExecutions) == 0 {
+		return nil
+	}
+	inputs := make([]chatmedia.ToolExecutionInput, len(result.ToolExecutions))
+	for i, h := range result.ToolExecutions {
+		inputs[i] = chatmedia.ToolExecutionInput{
+			Name:       h.Name,
+			Args:       h.Args,
+			Result:     h.Result,
+			Backend:    h.Backend,
+			ToolType:   h.ToolType,
+			MCPServer:  h.MCPServer,
+			MCPCommand: h.MCPCommand,
+		}
+	}
+	return chatmedia.ResolveToolExecutions(inputs)
 }
 
 func knowledgeHitsForPersist(result agentrun.Result) []chatmedia.KnowledgeHitInput {

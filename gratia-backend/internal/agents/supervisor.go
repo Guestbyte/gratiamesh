@@ -482,6 +482,11 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 				toolSpan.End()
 				return nil, nil, fmt.Errorf("tool %s: %w", toolName, err)
 			}
+			RecordToolExecution(toolCtx, ToolExecutionHit{
+				Name:   toolName,
+				Args:   args,
+				Result: truncateForTelemetry(result, 500),
+			})
 			observability.AnnotateObservationIO(toolSpan, args, result)
 			toolSpan.End()
 			history = append(history, &schema.Message{
@@ -534,6 +539,14 @@ func (g *SupervisorGraph) handleToolCalls(ctx context.Context, resp *schema.Mess
 // ("", false) when the doc has no metadata or no recognisable id. Used by
 // the retrieval logging block above to report which knowledges contributed
 // chunks to the prompt.
+func truncateForTelemetry(s string, max int) string {
+	s = strings.TrimSpace(s)
+	if max <= 0 || len(s) <= max {
+		return s
+	}
+	return s[:max] + "…"
+}
+
 func knowledgeIDFromDocMeta(d *schema.Document) (string, bool) {
 	if d == nil || d.MetaData == nil {
 		return "", false

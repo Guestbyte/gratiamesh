@@ -99,6 +99,20 @@ func BuildToolset(
 		})...)
 	}
 
+	assignedTools, err := queries.ListToolsForAgent(ctx, primary.ID)
+	if err == nil {
+		for _, row := range assignedTools {
+			if row.ToolType != "mcp" {
+				continue
+			}
+			tool, err := tools.MCPTool(ctx, queries, row)
+			if err != nil {
+				continue
+			}
+			toolList = append(toolList, tool)
+		}
+	}
+
 	if len(delegateIDs) == 0 {
 		return toolList, subAgents
 	}

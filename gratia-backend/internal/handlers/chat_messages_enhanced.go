@@ -24,9 +24,13 @@ type TokenInfo struct {
 }
 
 type ToolCallInfo struct {
-	Name   string          `json:"name"`
-	Args   json.RawMessage `json:"args,omitempty"`
-	Result string          `json:"result,omitempty"`
+	Name       string `json:"name"`
+	Args       string `json:"args,omitempty"`
+	Result     string `json:"result,omitempty"`
+	Backend    string `json:"backend,omitempty"`
+	ToolType   string `json:"tool_type,omitempty"`
+	MCPServer  string `json:"mcp_server,omitempty"`
+	MCPCommand string `json:"mcp_command,omitempty"`
 }
 
 type KnowledgeRef struct {
@@ -100,7 +104,7 @@ func formatHumanTime(now time.Time, t time.Time) string {
 	}
 }
 
-func parseMetadataExtra(metadata []byte) (reasoning string, knowledges []KnowledgeRef, subagents []SubagentRef, modelUsed, agentUsed string, latencyMs int32) {
+func parseMetadataExtra(metadata []byte) (reasoning string, knowledges []KnowledgeRef, subagents []SubagentRef, tools []ToolCallInfo, modelUsed, agentUsed string, latencyMs int32) {
 	if len(metadata) == 0 {
 		return
 	}
@@ -182,7 +186,72 @@ func parseMetadataExtra(metadata []byte) (reasoning string, knowledges []Knowled
 			}
 		}
 	}
+	if te, ok := meta["tools_executed"].([]interface{}); ok {
+		for _, item := range te {
+			if tm, ok := item.(map[string]interface{}); ok {
+				ref := ToolCallInfo{}
+				if name, ok := tm["name"].(string); ok {
+					ref.Name = name
+				}
+				if args, ok := tm["args"].(string); ok && args != "" {
+					ref.Args = args
+				}
+				if result, ok := tm["result"].(string); ok {
+					ref.Result = result
+				}
+				if backend, ok := tm["backend"].(string); ok {
+					ref.Backend = backend
+				}
+				if toolType, ok := tm["tool_type"].(string); ok {
+					ref.ToolType = toolType
+				}
+				if mcpServer, ok := tm["mcp_server"].(string); ok {
+					ref.MCPServer = mcpServer
+				}
+				if mcpCommand, ok := tm["mcp_command"].(string); ok {
+					ref.MCPCommand = mcpCommand
+				}
+				if ref.Name != "" {
+					tools = append(tools, ref)
+				}
+			}
+		}
+	}
 	return
+}
+
+func parseLegacyToolCalls(raw []byte) []ToolCallInfo {
+	if len(raw) == 0 {
+		return nil
+	}
+	var items []map[string]interface{}
+	if err := json.Unmarshal(raw, &items); err != nil {
+		return nil
+	}
+	out := make([]ToolCallInfo, 0, len(items))
+	for _, item := range items {
+		ref := ToolCallInfo{}
+		if name, ok := item["name"].(string); ok {
+			ref.Name = name
+		}
+		if args, ok := item["args"]; ok && args != nil {
+			switch v := args.(type) {
+			case string:
+				ref.Args = v
+			default:
+				if b, err := json.Marshal(v); err == nil {
+					ref.Args = string(b)
+				}
+			}
+		}
+		if result, ok := item["result"].(string); ok {
+			ref.Result = result
+		}
+		if ref.Name != "" {
+			out = append(out, ref)
+		}
+	}
+	return out
 }
 
 // ListChatMessagesEnhanced devuelve mensajes con metadata enriquecida
@@ -250,10 +319,13 @@ func ListChatMessagesEnhanced(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		reasoning, knowledges, subagents, modelUsed, agentUsed, latencyMs := parseMetadataExtra(m.Metadata)
+		reasoning, knowledges, subagents, toolsExecuted, modelUsed, agentUsed, latencyMs := parseMetadataExtra(m.Metadata)
 		msg.ReasoningContent = reasoning
 		msg.Knowledges = knowledges
 		msg.Subagents = subagents
+		if len(toolsExecuted) > 0 {
+			msg.Tools = toolsExecuted
+		}
 		if latencyMs > 0 {
 			msg.LatencyMs = latencyMs
 		}
@@ -270,10 +342,8 @@ func ListChatMessagesEnhanced(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		if len(m.ToolCalls) > 0 {
-			var tools []ToolCallInfo
-			json.Unmarshal(m.ToolCalls, &tools)
-			msg.Tools = tools
+		if len(msg.Tools) == 0 && len(m.ToolCalls) > 0 {
+			msg.Tools = parseLegacyToolCalls(m.ToolCalls)
 		}
 
 		response.Messages = append(response.Messages, msg)

@@ -99,9 +99,9 @@ func LastMessageIDForSession(ctx context.Context, queries *db.Queries, sessionID
 }
 
 // SetLastAssistantTelemetry writes usage, latency and optional run details
-// (knowledges / subagents) onto the most recent assistant message.
-func SetLastAssistantTelemetry(ctx context.Context, queries *db.Queries, sessionID uuid.UUID, tokensIn, tokensOut, latencyMs int32, knowledges []map[string]string, subagents []map[string]string) {
-	if tokensIn <= 0 && tokensOut <= 0 && latencyMs <= 0 && len(knowledges) == 0 && len(subagents) == 0 {
+// (knowledges / subagents / tools) onto the most recent assistant message.
+func SetLastAssistantTelemetry(ctx context.Context, queries *db.Queries, sessionID uuid.UUID, tokensIn, tokensOut, latencyMs int32, knowledges []map[string]string, subagents []map[string]string, tools []map[string]string) {
+	if tokensIn <= 0 && tokensOut <= 0 && latencyMs <= 0 && len(knowledges) == 0 && len(subagents) == 0 && len(tools) == 0 {
 		return
 	}
 	mid := LastMessageIDForSession(ctx, queries, sessionID, "assistant")
@@ -117,6 +117,9 @@ func SetLastAssistantTelemetry(ctx context.Context, queries *db.Queries, session
 	}
 	if len(subagents) > 0 {
 		meta["subagents"] = subagents
+	}
+	if len(tools) > 0 {
+		meta["tools_executed"] = tools
 	}
 	raw, err := json.Marshal(meta)
 	if err != nil || string(raw) == "{}" {
@@ -181,6 +184,52 @@ func ResolveKnowledgeRefs(ctx context.Context, queries *db.Queries, ids []string
 		hits = append(hits, KnowledgeHitInput{ID: id})
 	}
 	return ResolveKnowledgeHits(ctx, queries, hits)
+}
+
+// ToolExecutionInput is one executed tool for assistant message metadata.
+type ToolExecutionInput struct {
+	Name       string
+	Args       string
+	Result     string
+	Backend    string
+	ToolType   string
+	MCPServer  string
+	MCPCommand string
+}
+
+// ResolveToolExecutions turns run-time tool hits into metadata maps.
+func ResolveToolExecutions(hits []ToolExecutionInput) []map[string]string {
+	if len(hits) == 0 {
+		return nil
+	}
+	out := make([]map[string]string, 0, len(hits))
+	for _, h := range hits {
+		name := strings.TrimSpace(h.Name)
+		if name == "" {
+			continue
+		}
+		m := map[string]string{"name": name}
+		if v := strings.TrimSpace(h.Args); v != "" {
+			m["args"] = v
+		}
+		if v := strings.TrimSpace(h.Result); v != "" {
+			m["result"] = v
+		}
+		if v := strings.TrimSpace(h.Backend); v != "" {
+			m["backend"] = v
+		}
+		if v := strings.TrimSpace(h.ToolType); v != "" {
+			m["tool_type"] = v
+		}
+		if v := strings.TrimSpace(h.MCPServer); v != "" {
+			m["mcp_server"] = v
+		}
+		if v := strings.TrimSpace(h.MCPCommand); v != "" {
+			m["mcp_command"] = v
+		}
+		out = append(out, m)
+	}
+	return out
 }
 
 // ParseAttachmentIDs converts the raw query-string / body values supplied

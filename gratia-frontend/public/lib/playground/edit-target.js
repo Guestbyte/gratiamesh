@@ -8,6 +8,7 @@
   let llmsCache = [];
   let agentsCache = [];
   let knowledgeCache = [];
+  let toolsCache = [];
   let editingLLMId = null;
 
   function escapeHtml(s) {
@@ -136,6 +137,61 @@
     }
   }
 
+  async function loadToolsList() {
+    try {
+      const res = await fetch('/api/v1/tools', { credentials: 'include' });
+      toolsCache = res.ok ? await res.json() : [];
+      if (!Array.isArray(toolsCache)) toolsCache = [];
+    } catch (_e) {
+      toolsCache = [];
+    }
+  }
+
+  function renderToolCheckboxes(containerId, selectedIds) {
+    const box = document.getElementById(containerId);
+    if (!box) return;
+    const sel = new Set((selectedIds || []).map(String));
+    if (!toolsCache.length) {
+      box.innerHTML =
+        '<p class="text-[var(--text-muted)] text-xs">No tools registered. Create one under Tools.</p>';
+      return;
+    }
+    box.innerHTML = toolsCache
+      .map((t) => {
+        const checked = sel.has(String(t.id)) ? 'checked' : '';
+        const kind = t.toolType || t.tool_type || 'custom';
+        const disabled = t.enabled === false ? ' disabled' : '';
+        return `<label class="flex items-center gap-2"><input type="checkbox" value="${t.id}" ${checked}${disabled} /> ${escapeHtml(t.name)} <span class="text-[var(--text-muted)] text-xs">(${escapeHtml(kind)})</span></label>`;
+      })
+      .join('');
+  }
+
+  function readToolIds(containerId) {
+    const box = document.getElementById(containerId);
+    if (!box) return [];
+    return [...box.querySelectorAll('input[type=checkbox]:checked')].map((el) => el.value);
+  }
+
+  async function loadAgentToolIds(agentId) {
+    try {
+      const res = await fetch('/api/v1/agents/' + agentId + '/tools', { credentials: 'include' });
+      if (!res.ok) return [];
+      const tools = await res.json();
+      return Array.isArray(tools) ? tools.map((t) => t.id) : [];
+    } catch (_e) {
+      return [];
+    }
+  }
+
+  async function saveAgentTools(agentId, toolIds) {
+    await fetch('/api/v1/agents/' + agentId + '/tools', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tool_ids: toolIds || [] }),
+      credentials: 'include',
+    });
+  }
+
   function fillLLMSelect(selId, selectedId) {
     const sel = document.getElementById(selId);
     if (!sel) return;
@@ -211,7 +267,7 @@
 
   window.openPlaygroundAgentEdit = async function openPlaygroundAgentEdit(id) {
     if (!id || !window.GMModals?.editAgentModal) return;
-    await Promise.all([loadLLMs(), loadKnowledgeList(), loadAgents()]);
+    await Promise.all([loadLLMs(), loadKnowledgeList(), loadToolsList(), loadAgents()]);
     try {
       const res = await fetch('/api/v1/agents/' + id, { credentials: 'include' });
       if (!res.ok) return;
@@ -227,6 +283,8 @@
       document.getElementById('edit_temperature').value = t == null ? '' : String(t);
       document.getElementById('edit_enabled').checked = a.enabled;
       renderKnowledgeCheckboxes('edit-knowledge-ids', a.knowledgeIds || a.knowledge_ids || []);
+      const toolIds = await loadAgentToolIds(a.id);
+      renderToolCheckboxes('edit-tool-ids', toolIds);
       const orch = parseOrchestrationConfig(a.orchestrationConfig || a.orchestration_config);
       renderOrchestrationAgents('edit-orchestration-agents', orchestrationSelectedIds(orch, mode), a.id);
       syncOrchestrationPanels('edit');
@@ -278,6 +336,7 @@
           credentials: 'include',
         });
         if (res.ok) {
+          await saveAgentTools(id, readToolIds('edit-tool-ids'));
           GMModals.editAgentModal.close();
           window.dispatchEvent(new CustomEvent('playground:target-edited', { detail: { type: 'agent', id } }));
         } else {

@@ -116,6 +116,19 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodGet, "/api/v1/agents/{id}/tools", deps.withAdmin(http.HandlerFunc(handlers.GetAgentTools)), &docs.Route{
+		Summary:     "Listar tools de agente",
+		Description: "Devuelve las herramientas asignadas a un agente.",
+		OperationID: "getAgentTools",
+		Tags:        []string{"Agents"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{agentIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Tools del agente", Value: docs.GenericArray()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
 	s.registerRoute(http.MethodPut, "/api/v1/agents/{id}/tools", deps.withAdmin(http.HandlerFunc(handlers.SetAgentTools)), &docs.Route{
 		Summary:     "Asignar tools a agente",
 		Description: "Establece la lista de herramientas que un agente puede utilizar.",

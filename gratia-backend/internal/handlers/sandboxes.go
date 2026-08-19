@@ -1,0 +1,381 @@
+package handlers
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"os"
+	"strings"
+
+	"gratia/internal/db"
+	"gratia/internal/httpx"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type SandboxRequest struct {
+	Name              string          `json:"name"`
+	RuntimeLanguage   string          `json:"runtime_language"`
+	Status            string          `json:"status"`
+	MCPServerID       *uuid.UUID      `json:"mcp_server_id,omitempty"`
+	InternalBaseURL   string          `json:"internal_base_url,omitempty"`
+	Config            json.RawMessage `json:"config,omitempty"`
+}
+
+type SandboxCommandRequest struct {
+	Name           string          `json:"name"`
+	Description    string          `json:"description,omitempty"`
+	InputSchema    json.RawMessage `json:"input_schema,omitempty"`
+	OutputSchema   json.RawMessage `json:"output_schema,omitempty"`
+	SourceCode     string          `json:"source_code"`
+	SourceLanguage string          `json:"source_language,omitempty"`
+	Enabled        bool            `json:"enabled"`
+}
+
+type sandboxCommandSnapshot struct {
+	Name         string          `json:"name"`
+	Description  string          `json:"description,omitempty"`
+	InputSchema  json.RawMessage `json:"input_schema"`
+	SourceCode   string          `json:"source_code"`
+}
+
+type sandboxPublishedSnapshot struct {
+	Name            string                   `json:"name"`
+	RuntimeLanguage string                   `json:"runtime_language"`
+	Commands        []sandboxCommandSnapshot `json:"commands"`
+}
+
+func MCPInternalKeyMiddleware(next http.Handler) http.Handler {
+	expected := strings.TrimSpace(os.Getenv("GRATIA_MCP_PUBLISH_KEY"))
+	if expected == "" {
+		expected = "dev-mcp-key"
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Gratia-MCP-Key") != expected {
+			httpx.WriteError(w, http.StatusUnauthorized, "invalid mcp key")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func ListSandboxes(w http.ResponseWriter, r *http.Request) {
+	items, err := db.New(db.Pool).ListSandboxes(r.Context())
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/sandboxes", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(items)
+}
+
+func CreateSandbox(w http.ResponseWriter, r *http.Request) {
+	var req SandboxRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Name) == "" {
+		httpx.WriteError(w, http.StatusBadRequest, "name required")
+		return
+	}
+	runtime := strings.TrimSpace(req.RuntimeLanguage)
+	if runtime == "" {
+		runtime = "python"
+	}
+	status := strings.TrimSpace(req.Status)
+	if status == "" {
+		status = "draft"
+	}
+	cfg := req.Config
+	if len(cfg) == 0 {
+		cfg = []byte("{}")
+	}
+	var mcpID uuid.NullUUID
+	if req.MCPServerID != nil && *req.MCPServerID != uuid.Nil {
+		mcpID = uuid.NullUUID{UUID: *req.MCPServerID, Valid: true}
+	}
+	item, err := db.New(db.Pool).CreateSandbox(r.Context(), db.CreateSandboxParams{
+		Name:            strings.TrimSpace(req.Name),
+		RuntimeLanguage: runtime,
+		Status:          status,
+		MCPServerID:     mcpID,
+		InternalBaseURL: pgtype.Text{String: strings.TrimSpace(req.InternalBaseURL), Valid: strings.TrimSpace(req.InternalBaseURL) != ""},
+		Config:          cfg,
+	})
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/sandboxes", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	_ = json.NewEncoder(w).Encode(item)
+}
+
+func GetSandbox(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	item, err := db.New(db.Pool).GetSandboxByID(r.Context(), id)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "not found")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(item)
+}
+
+func UpdateSandbox(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	var req SandboxRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	cfg := req.Config
+	if len(cfg) == 0 {
+		cfg = []byte("{}")
+	}
+	runtime := strings.TrimSpace(req.RuntimeLanguage)
+	if runtime == "" {
+		runtime = "python"
+	}
+	status := strings.TrimSpace(req.Status)
+	if status == "" {
+		status = "draft"
+	}
+	var mcpID uuid.NullUUID
+	if req.MCPServerID != nil && *req.MCPServerID != uuid.Nil {
+		mcpID = uuid.NullUUID{UUID: *req.MCPServerID, Valid: true}
+	}
+	item, err := db.New(db.Pool).UpdateSandbox(r.Context(), db.UpdateSandboxParams{
+		ID:              id,
+		Name:            strings.TrimSpace(req.Name),
+		RuntimeLanguage: runtime,
+		Status:          status,
+		MCPServerID:     mcpID,
+		InternalBaseURL: pgtype.Text{String: strings.TrimSpace(req.InternalBaseURL), Valid: strings.TrimSpace(req.InternalBaseURL) != ""},
+		Config:          cfg,
+	})
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/sandboxes", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(item)
+}
+
+func DeleteSandbox(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	if err := db.New(db.Pool).DeleteSandbox(r.Context(), id); err != nil {
+		httpx.WriteInternalError(w, "handlers/sandboxes", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func ListSandboxCommands(w http.ResponseWriter, r *http.Request) {
+	sandboxID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid sandbox id")
+		return
+	}
+	items, err := db.New(db.Pool).ListSandboxCommands(r.Context(), sandboxID)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/sandboxes", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(items)
+}
+
+func CreateSandboxCommand(w http.ResponseWriter, r *http.Request) {
+	sandboxID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid sandbox id")
+		return
+	}
+	var req SandboxCommandRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Name) == "" {
+		httpx.WriteError(w, http.StatusBadRequest, "name required")
+		return
+	}
+	inputSchema := req.InputSchema
+	if len(inputSchema) == 0 {
+		inputSchema = []byte(`{"type":"object"}`)
+	}
+	lang := strings.TrimSpace(req.SourceLanguage)
+	if lang == "" {
+		lang = "python"
+	}
+	item, err := db.New(db.Pool).CreateSandboxCommand(r.Context(), db.CreateSandboxCommandParams{
+		SandboxID:      sandboxID,
+		Name:           strings.TrimSpace(req.Name),
+		Description:    pgtype.Text{String: strings.TrimSpace(req.Description), Valid: strings.TrimSpace(req.Description) != ""},
+		InputSchema:    inputSchema,
+		OutputSchema:   req.OutputSchema,
+		SourceCode:     req.SourceCode,
+		SourceLanguage: lang,
+		Version:        1,
+		Enabled:        req.Enabled,
+	})
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/sandboxes", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	_ = json.NewEncoder(w).Encode(item)
+}
+
+func UpdateSandboxCommand(w http.ResponseWriter, r *http.Request) {
+	cmdID, err := uuid.Parse(chi.URLParam(r, "commandId"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid command id")
+		return
+	}
+	var req SandboxCommandRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	inputSchema := req.InputSchema
+	if len(inputSchema) == 0 {
+		inputSchema = []byte(`{"type":"object"}`)
+	}
+	lang := strings.TrimSpace(req.SourceLanguage)
+	if lang == "" {
+		lang = "python"
+	}
+	item, err := db.New(db.Pool).UpdateSandboxCommand(r.Context(), db.UpdateSandboxCommandParams{
+		ID:             cmdID,
+		Name:           strings.TrimSpace(req.Name),
+		Description:    pgtype.Text{String: strings.TrimSpace(req.Description), Valid: strings.TrimSpace(req.Description) != ""},
+		InputSchema:    inputSchema,
+		OutputSchema:   req.OutputSchema,
+		SourceCode:     req.SourceCode,
+		SourceLanguage: lang,
+		Enabled:        req.Enabled,
+	})
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/sandboxes", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(item)
+}
+
+func DeleteSandboxCommand(w http.ResponseWriter, r *http.Request) {
+	cmdID, err := uuid.Parse(chi.URLParam(r, "commandId"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid command id")
+		return
+	}
+	if err := db.New(db.Pool).DeleteSandboxCommand(r.Context(), cmdID); err != nil {
+		httpx.WriteInternalError(w, "handlers/sandboxes", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func PublishSandbox(w http.ResponseWriter, r *http.Request) {
+	sandboxID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid sandbox id")
+		return
+	}
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	sandbox, err := q.GetSandboxByID(ctx, sandboxID)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "sandbox not found")
+		return
+	}
+	snapshot, err := buildSandboxSnapshot(ctx, q, sandbox)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/sandboxes", err)
+		return
+	}
+	raw, err := json.Marshal(snapshot)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/sandboxes", err)
+		return
+	}
+	updated, err := q.PublishSandbox(ctx, db.PublishSandboxParams{
+		ID:                sandboxID,
+		PublishedSnapshot: raw,
+	})
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/sandboxes", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"sandbox":  updated,
+		"snapshot": snapshot,
+	})
+}
+
+func GetPublishedSandboxByName(w http.ResponseWriter, r *http.Request) {
+	name := strings.TrimSpace(chi.URLParam(r, "name"))
+	if name == "" {
+		httpx.WriteError(w, http.StatusBadRequest, "name required")
+		return
+	}
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	sandbox, err := q.GetSandboxByName(ctx, name)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "sandbox not found")
+		return
+	}
+	if len(sandbox.PublishedSnapshot) > 0 {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(sandbox.PublishedSnapshot)
+		return
+	}
+	snapshot, err := buildSandboxSnapshot(ctx, q, sandbox)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/sandboxes", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(snapshot)
+}
+
+func buildSandboxSnapshot(ctx context.Context, q *db.Queries, sandbox db.GratiaSandbox) (sandboxPublishedSnapshot, error) {
+	commands, err := q.ListEnabledSandboxCommands(ctx, sandbox.ID)
+	if err != nil {
+		return sandboxPublishedSnapshot{}, err
+	}
+	out := sandboxPublishedSnapshot{
+		Name:            sandbox.Name,
+		RuntimeLanguage: sandbox.RuntimeLanguage,
+		Commands:        make([]sandboxCommandSnapshot, 0, len(commands)),
+	}
+	for _, cmd := range commands {
+		desc := ""
+		if cmd.Description.Valid {
+			desc = cmd.Description.String
+		}
+		schema := cmd.InputSchema
+		if len(schema) == 0 {
+			schema = []byte(`{"type":"object"}`)
+		}
+		out.Commands = append(out.Commands, sandboxCommandSnapshot{
+			Name:        cmd.Name,
+			Description: desc,
+			InputSchema: schema,
+			SourceCode:  cmd.SourceCode,
+		})
+	}
+	return out, nil
+}

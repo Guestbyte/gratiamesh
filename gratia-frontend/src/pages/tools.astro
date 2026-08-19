@@ -1,50 +1,149 @@
 ---
 import BaseLayout from '@layouts/BaseLayout.astro';
 import PageHeader from '@components/ui/PageHeader.astro';
+import Button from '@components/ui/Button.astro';
+import Modal from '@components/ui/Modal.astro';
 export const prerender = true;
 ---
 
 <BaseLayout title="Tools" activeNav="tools">
-  <PageHeader title="Tools" description="API, SQL, RAG and MCP tools for agents." />
-  <div class="card">
-    <div class="card-body p-0">
-      <div class="gm-table-wrap">
-        <table class="gm-table">
-          <thead>
-            <tr>
-              <th class="gm-table__th">Name</th>
-              <th class="gm-table__th">Type</th>
-              <th class="gm-table__th">Enabled</th>
-              <th class="gm-table__th text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody id="tools-list" data-testid="tools-table-body"></tbody>
-        </table>
+  <PageHeader title="Tools" description="Logical tools for agents and MCP sandbox commands (Python execute).">
+    <Button slot="actions" variant="primary" id="tool-new-btn" data-testid="tools-new">
+      New Tool
+    </Button>
+  </PageHeader>
+
+  <div class="flex gap-2 mb-4">
+    <button type="button" class="btn-primary btn-sm" data-tools-tab-btn="tools">Tools</button>
+    <button type="button" class="btn-ghost btn-sm" data-tools-tab-btn="sandboxes">Sandboxes &amp; code</button>
+  </div>
+
+  <div data-tools-tab="tools">
+    <div class="card">
+      <div class="card-body p-0">
+        <div class="gm-table-wrap">
+          <table class="gm-table">
+            <thead>
+              <tr>
+                <th class="gm-table__th">Name</th>
+                <th class="gm-table__th">Type</th>
+                <th class="gm-table__th">Enabled</th>
+                <th class="gm-table__th text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tools-list" data-testid="tools-table-body"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
 
-  <script is:inline>
-    async function loadTools() {
-      const res = await fetch('/api/v1/tools', { credentials: 'include' });
-      if (!res.ok) return;
-      const items = await res.json();
-      document.getElementById('tools-list').innerHTML = items.map((t) => `
-        <tr class="gm-table__tr">
-          <td class="gm-table__td">${t.name}</td>
-          <td class="gm-table__td"><span class="badge badge-info">${t.tool_type}</span></td>
-          <td class="gm-table__td">${t.enabled ? 'yes' : 'no'}</td>
-          <td class="gm-table__td text-right">
-            <button type="button" class="btn-danger btn-sm" onclick="deleteTool('${t.id}')">Delete</button>
-          </td>
-        </tr>
-      `).join('');
-    }
-    async function deleteTool(id) {
-      if (!(await window.sofiaConfirm?.({ message: 'Delete tool?', danger: true }))) return;
-      await fetch('/api/v1/tools/' + id, { method: 'DELETE', credentials: 'include' });
-      loadTools();
-    }
-    loadTools();
-  </script>
+  <div data-tools-tab="sandboxes" class="hidden">
+    <p class="text-sm text-[var(--text-muted)] mb-3">
+      Edit Python <code>execute(input)</code> for each command, then <strong>Publish</strong> so the MCP pod reloads from the API (~30s).
+    </p>
+    <div class="card">
+      <div class="card-body p-0">
+        <div class="gm-table-wrap">
+          <table class="gm-table">
+            <thead>
+              <tr>
+                <th class="gm-table__th">Sandbox / command</th>
+                <th class="gm-table__th">Runtime</th>
+                <th class="gm-table__th">Status</th>
+                <th class="gm-table__th text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="sandboxes-list"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <Modal id="toolModal" title="Tool" size="lg">
+    <form id="toolForm" class="space-y-4">
+      <div id="toolModalTitle" class="hidden">Tool</div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Name</label>
+        <input type="text" id="tool_name" required class="input-field w-full" placeholder="add" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Type</label>
+        <select id="tool_type" class="input-field w-full">
+          <option value="mcp">MCP</option>
+          <option value="api">API</option>
+          <option value="sql">SQL</option>
+          <option value="rag">RAG</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Description</label>
+        <textarea id="tool_description" rows="2" class="input-field w-full" placeholder="For the LLM tool picker"></textarea>
+      </div>
+      <div id="tool-mcp-fields" class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">MCP server</label>
+            <select id="tool_mcp_server" class="input-field w-full"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">MCP command</label>
+            <select id="tool_mcp_command" class="input-field w-full"></select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-[var(--text-muted)] mb-1">Input schema (JSON)</label>
+          <textarea id="tool_input_schema" rows="6" class="input-field w-full font-mono text-xs" spellcheck="false"></textarea>
+        </div>
+        <button type="button" id="tool_edit_code_btn" class="btn-ghost btn-sm">Edit command source code…</button>
+      </div>
+      <div id="tool-config-fields" class="hidden">
+        <label class="block text-xs text-[var(--text-muted)] mb-1">Config (JSON)</label>
+        <textarea id="tool_config_json" rows="8" class="input-field w-full font-mono text-xs" spellcheck="false">{}</textarea>
+      </div>
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" id="tool_enabled" checked />
+        Enabled
+      </label>
+      <div class="flex gap-2 justify-end pt-2">
+        <button type="button" onclick="GMModals['toolModal'].close()" class="btn-ghost">Cancel</button>
+        <button type="submit" class="btn-primary">Save</button>
+      </div>
+    </form>
+  </Modal>
+
+  <Modal id="commandModal" title="Command" size="lg">
+    <form id="commandForm" class="space-y-4">
+      <div id="commandModalTitle" class="hidden">Command</div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Command name</label>
+        <input type="text" id="cmd_name" required class="input-field w-full" placeholder="add" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Description</label>
+        <textarea id="cmd_description" rows="2" class="input-field w-full"></textarea>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Input schema (JSON)</label>
+        <textarea id="cmd_input_schema" rows="6" class="input-field w-full font-mono text-xs" spellcheck="false"></textarea>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Source code (Python)</label>
+        <p class="text-xs text-[var(--text-muted)] mb-1">Must define <code>execute(input: dict) -&gt; dict</code></p>
+        <textarea id="cmd_source_code" rows="14" class="input-field w-full font-mono text-sm" spellcheck="false"></textarea>
+      </div>
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" id="cmd_enabled" checked />
+        Enabled
+      </label>
+      <div class="flex gap-2 justify-end pt-2">
+        <button type="button" onclick="GMModals['commandModal'].close()" class="btn-ghost">Cancel</button>
+        <button type="submit" class="btn-primary">Save</button>
+      </div>
+    </form>
+  </Modal>
+
+  <script src="/lib/common.js" is:inline></script>
+  <script src="/lib/tools/page.js" is:inline></script>
 </BaseLayout>

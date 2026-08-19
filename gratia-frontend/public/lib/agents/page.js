@@ -1,5 +1,60 @@
     let knowledgeCache = [];
+    let toolsCache = [];
     let pendingDeleteId = null;
+
+    async function loadToolsList() {
+      try {
+        const res = await fetch('/api/v1/tools', { credentials: 'include' });
+        toolsCache = res.ok ? await res.json() : [];
+        if (!Array.isArray(toolsCache)) toolsCache = [];
+      } catch (_e) {
+        toolsCache = [];
+      }
+    }
+
+    function renderToolCheckboxes(containerId, selectedIds) {
+      const box = document.getElementById(containerId);
+      if (!box) return;
+      const sel = new Set((selectedIds || []).map(String));
+      if (!toolsCache.length) {
+        box.innerHTML = '<p class="text-[var(--text-muted)] text-xs">No tools registered. Create one under Tools.</p>';
+        return;
+      }
+      box.innerHTML = toolsCache
+        .map((t) => {
+          const checked = sel.has(String(t.id)) ? 'checked' : '';
+          const kind = t.toolType || t.tool_type || 'custom';
+          const disabled = t.enabled === false ? ' disabled' : '';
+          return `<label class="flex items-center gap-2"><input type="checkbox" value="${t.id}" ${checked}${disabled} /> ${escapeHtml(t.name)} <span class="text-[var(--text-muted)] text-xs">(${escapeHtml(kind)})</span></label>`;
+        })
+        .join('');
+    }
+
+    function readToolIds(containerId) {
+      const box = document.getElementById(containerId);
+      if (!box) return [];
+      return [...box.querySelectorAll('input[type=checkbox]:checked')].map((el) => el.value);
+    }
+
+    async function loadAgentToolIds(agentId) {
+      try {
+        const res = await fetch('/api/v1/agents/' + agentId + '/tools', { credentials: 'include' });
+        if (!res.ok) return [];
+        const tools = await res.json();
+        return Array.isArray(tools) ? tools.map((t) => t.id) : [];
+      } catch (_e) {
+        return [];
+      }
+    }
+
+    async function saveAgentTools(agentId, toolIds) {
+      await fetch('/api/v1/agents/' + agentId + '/tools', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tool_ids: toolIds || [] }),
+        credentials: 'include',
+      });
+    }
 
     async function loadKnowledgeList() {
       try {
@@ -318,6 +373,7 @@
     async function openEdit(id) {
       await loadLLMs();
       await loadKnowledgeList();
+      await loadToolsList();
       try {
         const res = await fetch('/api/v1/agents/' + id, { credentials: 'include' });
         if (!res.ok) return;
@@ -334,6 +390,8 @@
         document.getElementById('edit_enabled').checked = a.enabled;
         const kid = a.knowledgeIds || a.knowledge_ids || [];
         renderKnowledgeCheckboxes('edit-knowledge-ids', kid);
+        const toolIds = await loadAgentToolIds(a.id);
+        renderToolCheckboxes('edit-tool-ids', toolIds);
         const orch = parseOrchestrationConfig(a.orchestrationConfig || a.orchestration_config);
         renderOrchestrationAgents('edit-orchestration-agents', orchestrationSelectedIds(orch, mode), a.id);
         syncOrchestrationPanels('edit');
@@ -356,10 +414,12 @@
     async function openCreate() {
       await loadLLMs();
       await loadKnowledgeList();
+      await loadToolsList();
       document.getElementById('createForm').reset();
       setCreateAgentModalTitle('Create Agent');
       fillLLMSelect('llm_id', '');
       renderKnowledgeCheckboxes('create-knowledge-ids', []);
+      renderToolCheckboxes('create-tool-ids', []);
       renderOrchestrationAgents('create-orchestration-agents', [], null);
       syncOrchestrationPanels('create');
       const mount = document.getElementById('create-agent-token-quota-mount');
@@ -379,6 +439,7 @@
     async function duplicateAgent(id) {
       await loadLLMs();
       await loadKnowledgeList();
+      await loadToolsList();
       try {
         const res = await fetch('/api/v1/agents/' + id, { credentials: 'include' });
         if (!res.ok) return;
@@ -394,6 +455,8 @@
         document.getElementById('temperature').value = t == null ? '' : String(t);
         const kid = a.knowledgeIds || a.knowledge_ids || [];
         renderKnowledgeCheckboxes('create-knowledge-ids', kid);
+        const toolIds = await loadAgentToolIds(a.id);
+        renderToolCheckboxes('create-tool-ids', toolIds);
         const mode = normalizeAgentType(a.agentType);
         const orch = parseOrchestrationConfig(a.orchestrationConfig || a.orchestration_config);
         renderOrchestrationAgents('create-orchestration-agents', orchestrationSelectedIds(orch, mode), null);
@@ -432,6 +495,10 @@
           credentials: 'include',
         });
         if (res.ok) {
+          const created = await res.json().catch(() => ({}));
+          if (created.id) {
+            await saveAgentTools(created.id, readToolIds('create-tool-ids'));
+          }
           GMModals['createAgentModal'].close();
           document.getElementById('createForm').reset();
           setCreateAgentModalTitle('Create Agent');
@@ -475,6 +542,7 @@
           credentials: 'include',
         });
         if (res.ok) {
+          await saveAgentTools(id, readToolIds('edit-tool-ids'));
           GMModals['editAgentModal'].close();
           loadAgents();
         } else {

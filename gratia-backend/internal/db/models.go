@@ -534,6 +534,35 @@ type GratiaResponseRecord struct {
 	ExpiresAt      pgtype.Timestamptz `db:"expires_at" json:"expiresAt"`
 }
 
+type GratiaSandbox struct {
+	ID                uuid.UUID          `db:"id" json:"id"`
+	Name              string             `db:"name" json:"name"`
+	RuntimeLanguage   string             `db:"runtime_language" json:"runtimeLanguage"`
+	Status            string             `db:"status" json:"status"`
+	MCPServerID       uuid.NullUUID      `db:"mcp_server_id" json:"mcpServerId"`
+	InternalBaseURL   pgtype.Text        `db:"internal_base_url" json:"internalBaseUrl"`
+	Config            []byte             `db:"config" json:"config"`
+	PublishedSnapshot []byte             `db:"published_snapshot" json:"publishedSnapshot"`
+	PublishedAt       pgtype.Timestamptz `db:"published_at" json:"publishedAt"`
+	CreatedAt         pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt         pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
+type GratiaSandboxCommand struct {
+	ID             uuid.UUID          `db:"id" json:"id"`
+	SandboxID      uuid.UUID          `db:"sandbox_id" json:"sandboxId"`
+	Name           string             `db:"name" json:"name"`
+	Description    pgtype.Text        `db:"description" json:"description"`
+	InputSchema    []byte             `db:"input_schema" json:"inputSchema"`
+	OutputSchema   []byte             `db:"output_schema" json:"outputSchema"`
+	SourceCode     string             `db:"source_code" json:"sourceCode"`
+	SourceLanguage string             `db:"source_language" json:"sourceLanguage"`
+	Version        int32              `db:"version" json:"version"`
+	Enabled        bool               `db:"enabled" json:"enabled"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
 type GratiaTool struct {
 	ID          uuid.UUID          `db:"id" json:"id"`
 	Name        string             `db:"name" json:"name"`
