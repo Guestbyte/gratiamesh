@@ -1,8 +1,8 @@
 # Plan de implementación — Guardrails (motor P0)
 
 > **Esquema declarativo:** [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md)  
-> **Estrategia:** [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md) — pilar P0 Contexto gobernado  
-> **Backlog:** [`TODO.md`](../TODO.md) § P0
+> **Estrategia:** PRODUCT_STRATEGY.md (privado) — pilar P0 Contexto gobernado  
+> **Backlog:** [`TODO.md`](../PUBLIC_ROADMAP.md) § P0
 
 ---
 
@@ -30,7 +30,7 @@ Sin enforcement, los mitos del artículo (coste descontrolado, respuestas sin co
 | G1.5 | UI admin: Settings defaults + Users/Agents/LLMs | ✅ |
 | G1.6 | **`spend_cap` + `max_retries` por agente** (techo por run / bucle) | ✅ `agents.run_budget` + ReAct loop |
 
-**G1.6 — responsabilidad tipo ADP (Capa 3):** la cuota diaria (`token_quota`) evita quiebra de periodo; el **spend cap por run** y **max retries** evitan bucles caros en una sola invocación (análogo al “max retries” del validate-change en ADP). Ver [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md) §3.3.
+**G1.6 — responsabilidad tipo ADP (Capa 3):** la cuota diaria (`token_quota`) evita quiebra de periodo; el **spend cap por run** y **max retries** evitan bucles caros en una sola invocación (análogo al “max retries” del validate-change en ADP). Ver PRODUCT_STRATEGY.md (privado) §3.3.
 
 | Campo / rule | Qué corta | Ejemplo | Estado |
 |--------------|-----------|---------|--------|
@@ -112,5 +112,5 @@ Bloqueante para: UC-01 fase A, UC-02 G1, ARS tests 19–21 (ya parciales).
 ## 6. Referencias
 
 - [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) — kinds y precedencia
-- [`PLAN_USE_CASES.md`](PLAN_USE_CASES.md) — UC-01/02 dependencias
+- PLAN_USE_CASES.md (privado) — UC-01/02 dependencias
 - [`INFORME_AGENT_RELIABILITY_SCORE_GRATIAMESH.md`](INFORME_AGENT_RELIABILITY_SCORE_GRATIAMESH.md) — tests 19–21

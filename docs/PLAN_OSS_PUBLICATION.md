@@ -87,6 +87,7 @@ Publicar el repo para **uso público** con preparación mínima, manteniendo la 
 8. `git rm --cached` de los 30 archivos (se quedan en disco, se mueven a `docs/private/`).
 9. Crear **roadmap público resumido** (`PUBLIC_ROADMAP.md`): roadmap #1–#14 sin fechas ni pricing.
 10. Ajustar referencias en docs públicos:
+    - **Hallazgo de ejecución (2026-08-20):** el plan inicial asumía 4 docs, pero **16 docs públicos** tenían **24 enlaces Markdown rotos** a privados (mayoría a `TODO.md` → ahora `PUBLIC_ROADMAP.md`). Las demás menciones son texto plano sin link (no rompen nada). Se corrigieron mecánicamente con rutas relativas y 3 corrupciones de sed reparadas a mano.
     - `README.md` (líneas 59–67): quitar/reemplazar links a docs privados.
     - `AGENTS.md` (líneas 18, 91–92, 454): apuntar a `docs/private/…` (AGENTS.md es para agentes locales — el folder privado existe en disco).
     - `presets/enterprise/README.md` (línea 3): quitar link a PLAN_USE_CASES.
@@ -150,5 +151,5 @@ Publicar el repo para **uso público** con preparación mínima, manteniendo la 
 ## 8. Referencias
 
 - [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §9.1 — decisión separación público/privado
-- [`PLAN_USE_CASES.md`](PLAN_USE_CASES.md) §5 — UC-07 (caso Demo)
+- `PLAN_USE_CASES.md` §5 — UC-07 (caso Demo, en `docs/private/`, privado)
 - [README.md](../README.md), [AGENTS.md](../AGENTS.md) — docs públicos con referencias a ajustar

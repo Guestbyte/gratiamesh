@@ -4,7 +4,7 @@
 > **Decisión:** 2026-08-10 — quick win lexical sin salir de PostgreSQL.  
 > **No es:** BM25 Lucene/ParadeDB, metadata filters, Qdrant, reranker wiring (otros planes).
 
-**Refs:** [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md) § Hybrid Opción B · [`TODO.md`](../TODO.md) · código actual `internal/repository/vectorrepo/repo.go` `SearchHybridChunks`.
+**Refs:** [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md) § Hybrid Opción B · [`TODO.md`](../PUBLIC_ROADMAP.md) · código actual `internal/repository/vectorrepo/repo.go` `SearchHybridChunks`.
 
 ---
 

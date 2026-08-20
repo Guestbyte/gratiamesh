@@ -83,7 +83,7 @@ flowchart LR
 | Ecosistema vector nativo (Qdrant, LanceDB) | Baja | GratiaMesh apuesta a **pgvector in-PG**; ver [`PLAN_VECTOR_STORE_PROVIDERS.md`](PLAN_VECTOR_STORE_PROVIDERS.md) |
 | “Cool factor” OSS | Baja–media | Puede atraer un nicho; fragmenta stack y curva de contribución |
 
-**Lo que Rust no arregla:** latencia de chat, calidad RAG, coste de tokens, madurez de Bifrost, ni el roadmap de gobierno (RBAC / OIDC / OWL). Esas son las palancas de producto en [`TODO.md`](../TODO.md) y [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md).
+**Lo que Rust no arregla:** latencia de chat, calidad RAG, coste de tokens, madurez de Bifrost, ni el roadmap de gobierno (RBAC / OIDC / OWL). Esas son las palancas de producto en [`TODO.md`](../PUBLIC_ROADMAP.md) y `PRODUCT_STRATEGY.md` (privado).
 
 ---
 
@@ -186,7 +186,7 @@ Sin esos criterios, issues/PRs de “port to Rust” del core se consideran **fu
 ## 8. Recomendaciones accionables
 
 1. **Lenguaje del core OSS = Go.** No abrir trabajo de rewrite sin caso de negocio medido (este documento es la referencia).
-2. **Invertir en producto, no en lenguaje.** P0 de [`TODO.md`](../TODO.md) rinden más que cualquier ganancia teórica de Rust.
+2. **Invertir en producto, no en lenguaje.** P0 de [`TODO.md`](../PUBLIC_ROADMAP.md) rinden más que cualquier ganancia teórica de Rust.
 3. **Medir lo que importa:** latencia p95 chat (LLM + RAG), precision@k, coste de tokens, tamaño de imagen `api` — no microbenchmarks de frameworks HTTP.
 4. **Si se propone un crate Rust:** aplicar la checklist de §7 antes de diseñar FFI.
 
@@ -199,7 +199,7 @@ Sin esos criterios, issues/PRs de “port to Rust” del core se consideran **fu
 | [`AGENTS.md`](../AGENTS.md) | Stack, convenciones, matriz de estimación |
 | [`STATUS.md`](../STATUS.md) | Estado de features (chat, RAG, ADK, graph) |
 | [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) | Open Core sobre binario Go |
-| [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md) | Priorización de producto |
+| PRODUCT_STRATEGY.md (privado) | Priorización de producto |
 | [`gratia-backend/go.mod`](../gratia-backend/go.mod) | Dependencias (Eino, pgx, Chi, …) |
 | [`.cursor/rules/go-build.mdc`](../.cursor/rules/go-build.mdc) | Binario estático, distroless, flags de release |
 | [`PLAN_VECTOR_STORE_PROVIDERS.md`](PLAN_VECTOR_STORE_PROVIDERS.md) | Menciones a stores Rust (Qdrant/LanceDB) como proveedores externos, no como rewrite del monolito |

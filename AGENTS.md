@@ -15,7 +15,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 - Sin Redis, sin WebSocket (SSE nativo), sin microservicios para el core.
 - PostgreSQL **único** datastore (datos + vectores + cola background_jobs + DLQ + ConfigStore de Bifrost).
 - Frontend Astro estático embebido vía `go:embed` en `internal/static/web/dist`.
-- Producto = **plataforma de contexto gobernado** (madurez L1→L2); **no** ADP/IDP de SDLC — ver `docs/PRODUCT_STRATEGY.md` §3.1–3.3.
+- Producto = **plataforma de contexto gobernado** (madurez L1→L2); **no** ADP/IDP de SDLC — ver `docs/private/docs/PRODUCT_STRATEGY.md` §3.1–3.3 (privado).
 - Licencia = **Open Max + Servicios** (Apache-2.0; sin feature-gates) — ver `docs/OPEN_SOURCE_STRATEGY.md`.
 
 ---
@@ -44,7 +44,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 
 ```
 ./
-├── README · ARCHITECTURE · STATUS · SECURITY · PARITY_REPORT · LICENSE · TODO.md
+├── README · ARCHITECTURE · STATUS · SECURITY · PARITY_REPORT · LICENSE · PUBLIC_ROADMAP.md
 ├── Makefile · Dockerfile · .env.example
 ├── deploy/k3s-dev/                    # entorno dev local (k3s + Helm + air)
 ├── legacy/python-v1/                  # Python/FastAPI archivado (no desarrollar)
@@ -88,8 +88,8 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Levantar stack local | `cd deploy/k3s-dev && make dev` (ver `deploy/k3s-dev/README.md`) |
 | Quickstart + endpoints | `README.md` |
 | Cómo añadir endpoint/worker/página | `docs/CONTRIBUTING.md` |
-| Decisiones y roadmap | `ARCHITECTURE.md`, `docs/PRODUCT_STRATEGY.md` |
-| Casos de uso y wedge producto | `docs/PLAN_USE_CASES.md` |
+| Decisiones y roadmap | `ARCHITECTURE.md`, `PUBLIC_ROADMAP.md`, `docs/private/docs/PRODUCT_STRATEGY.md` (privado) |
+| Casos de uso y wedge producto | `docs/private/docs/PLAN_USE_CASES.md` (privado) |
 | Estado actual de features | `STATUS.md` (multimodal, tool-calling fallback, agent empty-completion, usage en agent path, retriever logs — ver avance 2026-06-23) |
 | Despliegue producción | `docs/DEPLOY.md` |
 | Operación / DLQ / runbooks | `docs/OPERATIONS.md` |
@@ -451,7 +451,7 @@ Usar siempre estas dimensiones:
 - `RBAC + OIDC Keycloak` — `XL` / ~2–4k LOC / alto / auth+middleware+migración+UI / tests auth + E2E login
 - `Chunking parent-child` — `L` / ~400 LOC / medio / `extraction/` + migración + reindex / tests unit + reindex smoke
 
-**Fuente de verdad del backlog:** [`TODO.md`](TODO.md) (roadmap #1–#14 + investigaciones) + [`docs/TODO_DONE.md`](docs/TODO_DONE.md) + [`docs/TODO_DEFERRED.md`](docs/TODO_DEFERRED.md) + [`STATUS.md`](STATUS.md). Estrategia: [`docs/PRODUCT_STRATEGY.md`](docs/PRODUCT_STRATEGY.md). Los `docs/PLAN_*.md` pueden conservar esfuerzo histórico en semanas; al actualizarlos, **sustituir por la matriz anterior**, no añadir nuevas estimaciones temporales.
+**Fuente de verdad del backlog:** `docs/private/TODO.md` (privado) (roadmap #1–#14 + investigaciones, privado) + [`docs/TODO_DONE.md`](docs/TODO_DONE.md) + `docs/private/docs/TODO_DEFERRED.md` (privado) + [`STATUS.md`](STATUS.md). Estrategia: `docs/private/docs/PRODUCT_STRATEGY.md` (privado). Los `docs/PLAN_*.md` pueden conservar esfuerzo histórico en semanas; al actualizarlos, **sustituir por la matriz anterior**, no añadir nuevas estimaciones temporales.
 
 ---
 

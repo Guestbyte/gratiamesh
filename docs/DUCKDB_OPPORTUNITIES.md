@@ -3,7 +3,7 @@
 > **Estado:** análisis (sin plan de acción)
 > **Fecha:** 2026-06-29
 > **Audiencia:** decisiones de arquitectura OSS / agente IA
-> **Relacionado:** [`ARCHITECTURE.md`](../ARCHITECTURE.md) §1 (principios), [`AGENTS.md`](../AGENTS.md) §1–§7, [`docs/RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md) §RAG Estructurado, [`docs/KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`docs/EINO_RESEARCH_AND_PLAN.md`](EINO_RESEARCH_AND_PLAN.md) §E5, [`TODO.md`](../TODO.md).
+> **Relacionado:** [`ARCHITECTURE.md`](../ARCHITECTURE.md) §1 (principios), [`AGENTS.md`](../AGENTS.md) §1–§7, [`docs/RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md) §RAG Estructurado, [`docs/KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`docs/EINO_RESEARCH_AND_PLAN.md`](EINO_RESEARCH_AND_PLAN.md) §E5, [`TODO.md`](../PUBLIC_ROADMAP.md).
 
 ---
 

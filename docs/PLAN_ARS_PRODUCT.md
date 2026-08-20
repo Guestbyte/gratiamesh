@@ -2,7 +2,7 @@
 
 > **Metodología:** [`AGENT_RELIABILITY_SCORE_METODOLOGIA_GRATIAMESH.md`](AGENT_RELIABILITY_SCORE_METODOLOGIA_GRATIAMESH.md)  
 > **Informe baseline:** [`INFORME_AGENT_RELIABILITY_SCORE_GRATIAMESH.md`](INFORME_AGENT_RELIABILITY_SCORE_GRATIAMESH.md) (16/28 última reeval)  
-> **Estrategia:** [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md) — pilar P1 Madurez operativa
+> **Estrategia:** PRODUCT_STRATEGY.md (privado) — pilar P1 Madurez operativa
 
 ---
 

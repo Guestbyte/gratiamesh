@@ -37,7 +37,7 @@ We will coordinate disclosure after a fix or mitigation is available.
 
 ## Threat model (current product posture)
 
-GratiaMesh is treated as a **single-tenant** control plane: one deployment, shared agents/knowledge/LLMs, admin-operated. Multi-user Internet exposure requires finishing the P0 security backlog in [TODO.md](TODO.md) (see audit [docs/audits/security-audit-2026-07-16.md](docs/audits/security-audit-2026-07-16.md)).
+GratiaMesh is treated as a **single-tenant** control plane: one deployment, shared agents/knowledge/LLMs, admin-operated. Multi-user Internet exposure requires finishing the P0 security backlog in TODO.md (privado) (see audit [docs/audits/security-audit-2026-07-16.md](docs/audits/security-audit-2026-07-16.md)).
 
 **Hardened (2026-07-21):** Bifrost provider/key routes and user CRUD are admin-only; chat sessions are owner-scoped; LLM API keys are redacted (`has_api_key` only); weak/empty `JWT_SECRET` refuses boot; access JWT TTL is 15 minutes; rate limit no longer bypasses on invalid Bearer.
 

@@ -343,7 +343,7 @@ Fuentes en `usage_log.source`: `raw` (API/playground), `session` (chat UI), `age
 
 ### AI-Lite / no-LLM shortcut
 
-> Contexto (2026-08): el coste de inferencia **no escala linealmente** con la complejidad superficial del task (cf. análisis *From Tokenmaxxing to Token Rationing*, [TODO.md](../TODO.md)). Por defecto, **no enviar al LLM upstream** lo que tenga ruta determinista.
+> Contexto (2026-08): el coste de inferencia **no escala linealmente** con la complejidad superficial del task (cf. análisis *From Tokenmaxxing to Token Rationing*, [TODO.md](../PUBLIC_ROADMAP.md)). Por defecto, **no enviar al LLM upstream** lo que tenga ruta determinista.
 
 **Patrones a enrutar a script/parser antes que al LLM:**
 

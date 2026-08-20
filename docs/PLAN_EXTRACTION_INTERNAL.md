@@ -598,7 +598,7 @@ Upload HTTP (`UploadKnowledge` / `UploadKnowledgeDocument`) **solo** persiste ob
 
 - [`docs/DEPLOY.md`](DEPLOY.md) — sizing; Tika sigue en baseline hasta Fase 4 ops.  
 - [`docs/OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) — Apache-2.0; license gate.  
-- [`docs/PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md) — conocimiento L4.  
+- `docs/PRODUCT_STRATEGY.md` (privado) — conocimiento L4.  
 - SofIA `parser.py` / `ocr_processor.py` — referencia de comportamiento, no código compartido.
 
 ---

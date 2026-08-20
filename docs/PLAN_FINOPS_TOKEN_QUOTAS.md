@@ -1,7 +1,7 @@
 # Plan — FinOps token quotas (UI-first)
 
 > **Estado:** implementación V1 (A0–A3) **✅** · G1.6 / citation = Slice B ✅ (ver `PLAN_GUARDRAILS_IMPLEMENTATION.md`)  
-> **Backlog:** [`TODO.md`](../TODO.md) § P0 Contexto gobernado  
+> **Backlog:** [`TODO.md`](../PUBLIC_ROADMAP.md) § P0 Contexto gobernado  
 > **Esquema rules (referencia, no path de config V1):** [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md)  
 > **Motor genérico:** [`PLAN_GUARDRAILS_IMPLEMENTATION.md`](PLAN_GUARDRAILS_IMPLEMENTATION.md)
 
@@ -29,7 +29,7 @@ Cuotas de tokens **enforceadas** por sujeto, configurables solo desde **admin UI
 - Pre-check antes de llamar al LLM: bloquea si `used + estimated_input >= limit`, donde `estimated_input = ceil(runes/4)` del mensaje (playground/agent) o del body (`/v1/chat/completions`).
 - **Overshoot residual:** la estimación no incluye tokens de **salida** ni contexto inyectado mid-run (RAG/tools); requests en paralelo pueden acumular. Aceptable V1; techos por run → `agents.run_budget` (G1.6).
 - Mensaje 403 auditable + métrica `gratiamesh_guardrail_blocks_total{kind="token_quota",subject=…}`.
-- **AI-Lite routing (V2):** si el task es conversión de formato, OCR tabular o formateo predecible → enrutar a scripts/parsers (Tika, pdfcpu, etc.) **antes** de gastar tokens en el LLM upstream. Detalle → [`OPERATIONS.md`](../OPERATIONS.md) § *AI-Lite / no-LLM shortcut*. Conecta con [`TODO.md`](../TODO.md) § Investigación *From Tokenmaxxing to Token Rationing*.
+- **AI-Lite routing (V2):** si el task es conversión de formato, OCR tabular o formateo predecible → enrutar a scripts/parsers (Tika, pdfcpu, etc.) **antes** de gastar tokens en el LLM upstream. Detalle → [`OPERATIONS.md`](../OPERATIONS.md) § *AI-Lite / no-LLM shortcut*. Conecta con [`TODO.md`](../PUBLIC_ROADMAP.md) § Investigación *From Tokenmaxxing to Token Rationing*.
 
 ---
 
@@ -116,7 +116,7 @@ Hoy `spend_cap` **hard-kills** el run. Patrón enterprise (Harness Worker Agents
 | **Comportamiento** | Umbral configurable (default 80% del `spend_cap` o de la cuota de periodo); run → `awaiting_approval`; owner/admin confirma o aborta |
 | **Por qué** | Token rationing accionable: el humano valida el riesgo de coste (HITL L2), no solo un 403 a posteriori |
 | **Deps** | Canal de notificación (#14 alertas / Slack diferido); UI run detail; estado de job/run |
-| **Refs** | NN 06 · [`PRODUCT_STRATEGY`](PRODUCT_STRATEGY.md) §3.3 gobierno de coste |
+| **Refs** | NN 06 · `PRODUCT_STRATEGY.md` §3.3 (privado) gobierno de coste |
 
 ---
 

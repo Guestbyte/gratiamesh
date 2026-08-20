@@ -2,7 +2,7 @@
 
 > Última actualización: 2026-06-25 (Fase 2: reranker stub + métricas + streaming SSE)  
 > Fuente: [I Tested 4 RAG Architectures. One Survived Production.](https://blog.stackademic.com/i-tested-4-rag-architectures-one-survived-production-42e60a000dc4) (Stackademic, May 2026)  
-> Relacionado: [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md), [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`TODO.md`](../TODO.md) § Knowledge RAG
+> Relacionado: [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md), [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`TODO.md`](../PUBLIC_ROADMAP.md) § Knowledge RAG
 
 ---
 
@@ -170,7 +170,7 @@ Es la arquitectura que **sobrevivió en producción** del artículo: −60% resp
 | Rerank | Cross-encoder | ❌ | **Gap principal** |
 | Candidatos → final | 20 → 5 | 20 → 10 (2×10) | Ampliar pool pre-rerank |
 
-[`TODO.md`](../TODO.md) L65–68 describe explícitamente el objetivo: *"RAG Híbrido + Reranking"* con ColBERT/cross-encoder como estándar de oro.
+[`TODO.md`](../PUBLIC_ROADMAP.md) L65–68 describe explícitamente el objetivo: *"RAG Híbrido + Reranking"* con ColBERT/cross-encoder como estándar de oro.
 
 ### Cómo implementarlo en Go (propuesta)
 
@@ -380,7 +380,7 @@ Mejor en preguntas relacionales y multi-hop global; peor en lookups simples; **i
 - Tools: `search_graph_nodes`, `traverse_graph`, `mutate_graph` (async)
 - Escritura compartida multi-agente vía cola `GraphMutationJob`
 
-[`TODO.md`](../TODO.md) L63 menciona Neo4j/FalkorDB; el plan acordado **rechaza** segundo datastore por alineación con "PostgreSQL único".
+[`TODO.md`](../PUBLIC_ROADMAP.md) L63 menciona Neo4j/FalkorDB; el plan acordado **rechaza** segundo datastore por alineación con "PostgreSQL único".
 
 ### Diferencia: Microsoft GraphRAG vs plan GratiaMesh
 
@@ -444,7 +444,7 @@ Integración con routing agéntico (TODO L72):
 
 ## Recomendación de roadmap para GratiaMesh
 
-Alineada con el artículo, [`TODO.md`](../TODO.md) y [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md):
+Alineada con el artículo, [`TODO.md`](../PUBLIC_ROADMAP.md) y [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md):
 
 ```mermaid
 flowchart TD
@@ -573,7 +573,7 @@ Esta progresión respeta PostgreSQL único, Bifrost como gateway, la cola `backg
 | [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md) | GraphRAG en PG, tools, cola async |
 | [`MARKDOWN_MEMORY_EVALUATION.md`](MARKDOWN_MEMORY_EVALUATION.md) | Memoria agente vía Markdown/links (sin RAG): No-Go como sustituto; spike opcional sobre graph |
 | [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md) | Fuentes, ingest, sync |
-| [`TODO.md`](../TODO.md) L61–72 | Backlog RAG explícito del equipo |
+| [`TODO.md`](../PUBLIC_ROADMAP.md) L61–72 | Backlog RAG explícito del equipo |
 | [`ARCHITECTURE.md`](../ARCHITECTURE.md) §T11 | Hybrid RRF (doc parcialmente stale) |
 | [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) | L4 Conocimiento, PG único |
 | [`EINO_RESEARCH_AND_PLAN.md`](EINO_RESEARCH_AND_PLAN.md) | Plan Eino + ADK + RAG middleware (E1–E5 + D) |

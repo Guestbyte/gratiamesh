@@ -1,7 +1,7 @@
 # Plan de implementación: Workflows lineales + Sandboxes (custom tools)
 
 **Estado:** diseño acordado (2026-06-01, revisión imágenes Docker)  
-**Relacionado:** [`TODO.md`](../TODO.md) (L6–7, L18, L33–37), [`STATUS.md`](../STATUS.md), [`DEPLOY.md`](DEPLOY.md), [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md)
+**Relacionado:** [`TODO.md`](../../PUBLIC_ROADMAP.md) (L6–7, L18, L33–37), [`STATUS.md`](../STATUS.md), [`DEPLOY.md`](DEPLOY.md), [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md)
 
 Este documento fija decisiones de arquitectura acordadas en la iteración del plan. Es la **fuente de verdad** para implementación futura.
 

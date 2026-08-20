@@ -5,8 +5,8 @@
 > El agente es un ciudadano de primera clase: identidad propia, permisos propios, trazas propias. Un humano **Sponsor** es accountable. El agente **no** hereda el IAM del sponsor.
 >
 > **Capa (Three Laws):** Ley / Autoridad — no negociable en create/run.
-> **Investigación:** [`TODO_INVESTIGATIONS/25_agent-identity-sponsor.md`](TODO_INVESTIGATIONS/25_agent-identity-sponsor.md)
-> **Estado:** plan funcional (ago 2026) · **Prioridad:** prereq blando de #4 PAR y #5 RBAC · **Complejidad:** `L`–`XL` / ~1k+ LOC / riesgo alto / `auth`+`agents`+audit+UI
+> **Investigación:** `TODO_INVESTIGATIONS/25_agent-identity-sponsor.md` (privado)
+> **Estado:** plan funcional (ago 2026) · **Prioridad:** roadmap **#3** (A+B) y **#6** (C) · **Complejidad:** `L`–`XL` / ~1k+ LOC / riesgo alto / `auth`+`agents`+audit+UI
 
 ---
 
@@ -537,7 +537,7 @@ Hasta que PAR L1 exista, `knowledge.read` **restringe `knowledge_ids`** del agen
 
 **V1 de producto = A+B+C+D.** E y F no bloquean el relato CISO.
 
-Orden respecto al roadmap: **A puede intercalarse** (no espera Tools). C **antes** de PAR L1. B **antes** de inbound MCP autónomo (#2). OAuth-as-user (NN 24) **después** de C.
+Orden respecto al roadmap (`TODO.md` recorte 2026-08-18): **A+B = #3** (A puede intercalarse; no espera Tools). **C = #6** (antes de PAR L1). B **antes** de inbound MCP autónomo (#4). OAuth-as-user (NN 24) **después** de C.
 
 ---
 
@@ -576,12 +576,12 @@ Usar el fixture §1 (`luis`, `ana`, `marta`, `legal-bot`, `contratos`, `faq-publ
 
 | Doc | Relación |
 |-----|----------|
-| [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md) §3.3 | Esta es la “NHI ligera” |
+| PRODUCT_STRATEGY.md §3.3 (privado) | Esta es la “NHI ligera” |
 | [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) | Roles humanos; catálogo compartido; NHI usa subset |
-| [`TODO_INVESTIGATIONS/01_resource-groups-azure.md`](TODO_INVESTIGATIONS/01_resource-groups-azure.md) | PAR consume `Principal` |
-| [`TODO_INVESTIGATIONS/24_obot-mcp-k8s-idp-oauth.md`](TODO_INVESTIGATIONS/24_obot-mcp-k8s-idp-oauth.md) | Modo OBO / RFC 8693 |
-| [`TODO_INVESTIGATIONS/09_…c5-agent-contract.md`](TODO_INVESTIGATIONS/09_agentic-capability-stack-c5-agent-contract.md) | SoW encima de grants |
-| [`TODO_INVESTIGATIONS/10_…c7-provenance.md`](TODO_INVESTIGATIONS/10_agentic-capability-stack-c7-provenance.md) | `wasAssociatedWith` = actor; accountable = sponsor |
+| `TODO_INVESTIGATIONS/01_resource-groups-azure.md` (privado) | PAR consume `Principal` |
+| `TODO_INVESTIGATIONS/24_obot-mcp-k8s-idp-oauth.md` (privado) | Modo OBO / RFC 8693 |
+| `TODO_INVESTIGATIONS/09_…c5-agent-contract.md` (privado) | SoW encima de grants |
+| `TODO_INVESTIGATIONS/10_…c7-provenance.md` (privado) | `wasAssociatedWith` = actor; accountable = sponsor |
 | [`OWNER_AGENTS.md`](OWNER_AGENTS.md) | Runbook; se alimenta de `sponsor_id` |
 | [`PLAN_FINOPS_TOKEN_QUOTAS.md`](PLAN_FINOPS_TOKEN_QUOTAS.md) | Cuota por agente ya existe; sujeto IAM ≠ sujeto FinOps (mismo `agents.id`) |
 | [`PLAN_AGENT_VERSIONING.md`](PLAN_AGENT_VERSIONING.md) | Versiona config; el principal (id de legal-bot) es estable |

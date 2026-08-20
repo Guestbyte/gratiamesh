@@ -100,7 +100,7 @@ Con backoff adaptativo, carga idle cae hacia ~0,2 QPS promedio.
 ### Cierre ✅
 
 - [x] `make test` (Go).
-- [x] [TODO.md](../TODO.md) ítem cola marcado done.
+- [x] [TODO.md](../PUBLIC_ROADMAP.md) ítem cola marcado done.
 - [x] Verificaciones § Verificaciones (V2–V4 automatizadas en tests; V1/V5 manuales opcionales).
 - [ ] `make lint` — falla por error de shell preexistente en Makefile (`staticcheck` target); `go vet` OK.
 

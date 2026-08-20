@@ -53,3 +53,6 @@ Untitled
 v2/
 
 legacy/python-v1/data/
+
+# Private strategy/client docs (not published)
+docs/private/

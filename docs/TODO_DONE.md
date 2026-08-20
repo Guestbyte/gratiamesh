@@ -1,7 +1,7 @@
 # GratiaMesh — Completado (archivo)
 
 > Ítems **cerrados** sacados del backlog activo.  
-> **Activo:** [`TODO.md`](../TODO.md) · **Diferido:** [`TODO_DEFERRED.md`](TODO_DEFERRED.md) · **Estado runtime:** [`STATUS.md`](../STATUS.md)
+> **Activo:** [`TODO.md`](../PUBLIC_ROADMAP.md) · **Diferido:** `TODO_DEFERRED.md` (privado) · **Estado runtime:** [`STATUS.md`](../STATUS.md)
 
 **Regla:** al cerrar un bloque en `TODO.md`, mover aquí un resumen (tabla + commit si hay). No duplicar planes largos — enlazar al plan.
 
@@ -36,7 +36,7 @@
 | Security headers (CSP, XFO, HSTS, nosniff) | M5 | ✅ |
 | Redactar passwords datasources | M6 | ✅ |
 
-H4 (seed `root`/`root`) y H7 (Helm secrets/Ingress) → [`TODO_DEFERRED.md`](TODO_DEFERRED.md) §6.
+H4 (seed `root`/`root`) y H7 (Helm secrets/Ingress) → TODO_DEFERRED.md (privado) §6.
 
 ---
 
@@ -88,7 +88,7 @@ Docs: [`OPERATIONS.md`](OPERATIONS.md) §1.1.
 
 | Bloque | Estado |
 |--------|--------|
-| Split `GRATIA_ROLE` R1–R13 (api sin jobs / worker sin HTTP; gRPC health; NetworkPolicy; smoke kill) | ✅ (R12.1 tests `integration` y R12b smoke prod → activos/diferidos según [`TODO.md`](../TODO.md)) |
+| Split `GRATIA_ROLE` R1–R13 (api sin jobs / worker sin HTTP; gRPC health; NetworkPolicy; smoke kill) | ✅ (R12.1 tests `integration` y R12b smoke prod → activos/diferidos según [`TODO.md`](../PUBLIC_ROADMAP.md)) |
 | KEDA/HPA K1–K3 (opt-in values) | ✅ |
 | Dockerfile multi-rol api/worker W1–W8 (build + Helm render + tamaños) | ✅ |
 | C2 / C2.b worker sin UI embebida | ⛔ descartado (Δ ~1 MB; no vale la pena) |
@@ -105,7 +105,7 @@ Pendientes de cierre parcial (W9/W10 import k3s, C10.b E2E DuckDB, R12.1) → ba
 
 ## Tool-declaring clients (RooCode) — código
 
-Fixes A/B/C + system prompt `code-assistant` (2026-07-02): fill empty `attempt_completion` args, compaction vacía, `ensureAgentCompletionTool`. **Verificación prod / streaming path** sigue en [`TODO.md`](../TODO.md) P1.
+Fixes A/B/C + system prompt `code-assistant` (2026-07-02): fill empty `attempt_completion` args, compaction vacía, `ensureAgentCompletionTool`. **Verificación prod / streaming path** sigue en [`TODO.md`](../PUBLIC_ROADMAP.md) P1.
 
 ---
 

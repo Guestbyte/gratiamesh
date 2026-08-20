@@ -4,7 +4,7 @@
 >
 > **TL;DR:** una sola `Tool` con dos modos de ejecución. Modo A = "image-based" (sandbox clásica, caso workflow/batch). Modo B = "script-based" (admin builder UI, MCP-wrapped, caso LLM interactivo). El pod implementa **siempre JSON-RPC MCP** como contrato estándar. El monolito proxy-translate, mantiene auditoría, RBAC, cuotas.
 >
-> **Sandboxing alone is not enough (2026-08-11):** aislamiento (seccomp/gVisor) es necesario pero no suficiente. En GratiaMesh “suficiente” = isolation **+** FinOps/policy/audit/MCP gate; en runtime K8s, isolation **+** densidad (no 1 pod idle por cada tool). Density CNCF (`agent-substrate`) queda **fuera del core** — ver scorecard en [`TODO_INVESTIGATIONS/04_kagent-dapr-kelos.md`](TODO_INVESTIGATIONS/04_kagent-dapr-kelos.md). Defaults de densidad: §6.
+> **Sandboxing alone is not enough (2026-08-11):** aislamiento (seccomp/gVisor) es necesario pero no suficiente. En GratiaMesh “suficiente” = isolation **+** FinOps/policy/audit/MCP gate; en runtime K8s, isolation **+** densidad (no 1 pod idle por cada tool). Density CNCF (`agent-substrate`) queda **fuera del core** — ver scorecard en `TODO_INVESTIGATIONS/04_kagent-dapr-kelos.md` (privado). Defaults de densidad: §6.
 
 ---
 
@@ -526,7 +526,7 @@ MCP da “manos” al LLM; **sin admin gate es Wild West** (pegar API key → 10
 | **1. Admin gate** | Admin elige **qué tools del catálogo MCP existen** para la org (p.ej. GitHub 91 → allow 57 **read-only**). Tool denegada **no aparece** en el world del agente (no solo “please don’t”) | ⬜ `allowed_tools` / denylist por `mcp_server_id`; UI admin; enforce en sync + `BuildToolset` |
 | **1b. Scope por grupo** | Jira→eng, HubSpot→sales vía resource groups (#4) | ⬜ prereq #4 |
 | **2. Progressive disclosure** | No cargar 400–600 tools: core pequeño + **descubrir** skills/tools bajo demanda (ToolRAG #1 / “skills” handbook) | 🔬 NN 14; evita context bloat + colisiones `get_user` Jira vs Salesforce |
-| **3. OAuth-as-user** | Agente actúa **como el usuario** (OAuth delegation), no service account global; permisos ⊆ user ∩ admin allowlist | ⬜ no implementado; distinto de JWT cookie actual · detalle Obot + RFC 8693 → [`TODO_INVESTIGATIONS/24_obot-mcp-k8s-idp-oauth.md`](TODO_INVESTIGATIONS/24_obot-mcp-k8s-idp-oauth.md) §8 |
+| **3. OAuth-as-user** | Agente actúa **como el usuario** (OAuth delegation), no service account global; permisos ⊆ user ∩ admin allowlist | ⬜ no implementado; distinto de JWT cookie actual · detalle Obot + RFC 8693 → `TODO_INVESTIGATIONS/24_obot-mcp-k8s-idp-oauth.md` (privado) §8 |
 | **4. Bidirectional** | Inbound: Cursor/Claude → `/mcp` Gratia; Outbound: agent → vendor MCP | 🟡 inbound planeado §5.3; outbound = #2 |
 | **5. Browser use** | Last resort sin API/MCP | ❌ diferido / anti-patrón hasta ARS alto (`TODO_DEFERRED`) |
 
