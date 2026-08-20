@@ -1,43 +1,43 @@
 # GratiaMesh
 
-> Stack Python (FastAPI) archivado en [`legacy/python-v1/`](legacy/python-v1/). Tag: `legacy/python-v1-final`.
+> Python (FastAPI) stack archived in [`legacy/python-v1/`](legacy/python-v1/). Tag: `legacy/python-v1-final`.
 
-Backend Go monolítico (**Chi + eino + Bifrost + PostgreSQL 17**) que sirve la UI Astro embebida. Stack completo:
-- **HTTP router**: `go-chi/chi/v5` con middleware estándar
-- **Orquestación IA**: `cloudwego/eino` (agentes, RAG, memoria)
-- **LLM Gateway**: Bifrost OSS con PostgreSQL compartido
-- **DB**: `pgx/v5` + `sqlc` (CRUD) + `pgx` puro (vectoriales)
+Monolithic Go backend (**Chi + eino + Bifrost + PostgreSQL 17**) serving the embedded Astro UI. Full stack:
+- **HTTP router**: `go-chi/chi/v5` with standard middleware
+- **AI orchestration**: `cloudwego/eino` (agents, RAG, memory)
+- **LLM Gateway**: Bifrost OSS with shared PostgreSQL
+- **DB**: `pgx/v5` + `sqlc` (CRUD) + pure `pgx` (vector)
 - **Vector search**: `pgvector` + `pg_trgm` + RRF
 - **Queue + cron**: PostgreSQL `background_jobs` + `internal/jobs`
-- **Auth**: Argon2id + JWT con cookies `SameSite=Strict`
-- **Observabilidad**: OpenTelemetry + Prometheus (opt-in)
-- **Frontend**: Astro static embebido en binario
-- **Extracción**: Apache Tika vía REST
+- **Auth**: Argon2id + JWT with `SameSite=Strict` cookies
+- **Observability**: OpenTelemetry + Prometheus (opt-in)
+- **Frontend**: Astro static embedded in binary
+- **Extraction**: Apache Tika via REST
 
-## Quick start (desarrollo local — k3s)
+## Quick start (local development — k3s)
 
-Entorno local: **k3s + Helm** en `deploy/k3s-dev/`.
+Local environment: **k3s + Helm** in `deploy/k3s-dev/`.
 
 ```bash
-cp .env.example .env          # OPENROUTER_API_KEY para make seed (opcional)
+cp .env.example .env          # OPENROUTER_API_KEY for make seed (optional)
 cd deploy/k3s-dev
-make install                  # k3s single-node (primera vez)
+make install                  # k3s single-node (first time)
 make mkcert-install && make mkcert-generate
 make hosts-add
 make dev                      # golang:1.25-alpine + air + bind-mount
-make seed                     # opcional: LLMs, knowledge y agentes demo
+make seed                     # optional: LLMs, knowledge and demo agents
 ```
 
 **URLs:**
-- API + UI embebida: https://gratiamesh.local
+- API + embedded UI: https://gratiamesh.local
 - OpenAI-compatible: https://gratiamesh.local/v1 (Bearer `sl_*`) — **recommended:** `POST /v1/responses`; legacy: `POST /v1/chat/completions`
-- Login seed: `root` / `root`
+- Seed login: `root` / `root`
 
-Guía completa: [`deploy/k3s-dev/README.md`](deploy/k3s-dev/README.md).
+Full guide: [`deploy/k3s-dev/README.md`](deploy/k3s-dev/README.md).
 
-## Usuario administrador por defecto
+## Default administrator user
 
-Al arrancar con una base de datos vacía, la migración `00001_init.sql` crea automáticamente un usuario administrador:
+When starting with an empty database, migration `00001_init.sql` automatically creates an administrator user:
 
 - **Email**: `root`
 - **Password**: `root`
@@ -50,75 +50,75 @@ curl -sk -X POST https://gratiamesh.local/api/v1/auth/login \
   -d '{"email":"root","password":"root"}'
 ```
 
-> **Nota de seguridad**: En producción, cambiar inmediatamente la contraseña del usuario `root` o eliminarlo tras crear un nuevo admin.
+> **Security note**: In production, change the `root` password immediately or remove the user after creating a new admin.
 
-## Documentación
+## Documentation
 
-| Documento | Descripción |
-|-----------|-------------|
-| `docs/OPEN_SOURCE_STRATEGY.md` | Modelo Open Core, marco ético IA centrada en la persona, matriz Core vs Enterprise |
-| `docs/ETHICAL_USE.md` | Uso responsable de la plataforma (criterios laicos) |
-| `docs/GUARDRAILS_RULES.md` | Esquema de rules (`token_quota`, allowlists, …) |
-| `docs/EDUCATION_QUICKSTART.md` | Quickstart para educación, ONG y PYME |
-| `presets/education/` | Packs precreados (tutor, exam-mode, alfabetización) |
-| `PUBLIC_ROADMAP.md` | Roadmap público resumido |
+| Document | Description |
+|----------|-------------|
+| `docs/OPEN_SOURCE_STRATEGY.md` | Open Core model, person-centered AI ethics framework, Core vs Enterprise matrix |
+| `docs/ETHICAL_USE.md` | Responsible platform use (secular criteria) |
+| `docs/GUARDRAILS_RULES.md` | Rules schema (`token_quota`, allowlists, …) |
+| `docs/EDUCATION_QUICKSTART.md` | Quickstart for education, NGOs and SMEs |
+| `presets/education/` | Pre-built packs (tutor, exam-mode, literacy) |
+| `PUBLIC_ROADMAP.md` | Summarized public roadmap |
 | `LICENSE` | Apache-2.0 (GratiaMesh Core) |
-| `SECURITY.md` | Reporte responsable de vulnerabilidades |
-| `STATUS.md` | Estado actual del POC, features implementadas |
-| `ARCHITECTURE.md` | Decisiones técnicas, estructura, roadmap |
-| `PARITY_REPORT.md` | Comparativa interna de madurez (referencia histórica) |
-| `docs/DEPLOY.md` | Guía de despliegue en producción |
-| `deploy/k3s-dev/README.md` | Entorno de desarrollo local (k3s + Helm + air) |
-| `docs/OPERATIONS.md` | Monitoreo, troubleshooting, mantenimiento |
-| `docs/CONTRIBUTING.md` | Cómo añadir endpoints, workers, páginas UI |
-| `gratia-frontend/docs/UI_PLAN.md` | Plan de 14 páginas Astro + componentes |
-| `docs/REPOSITORY_LAYOUT.md` | Estructura del repo tras promover v2 a raíz |
+| `SECURITY.md` | Responsible vulnerability reporting |
+| `STATUS.md` | Current POC state, implemented features |
+| `ARCHITECTURE.md` | Technical decisions, structure, roadmap |
+| `PARITY_REPORT.md` | Internal maturity comparison (historical reference) |
+| `docs/DEPLOY.md` | Production deployment guide |
+| `deploy/k3s-dev/README.md` | Local development environment (k3s + Helm + air) |
+| `docs/OPERATIONS.md` | Monitoring, troubleshooting, maintenance |
+| `docs/CONTRIBUTING.md` | How to add endpoints, workers, UI pages |
+| `gratia-frontend/docs/UI_PLAN.md` | 14-page Astro plan + components |
+| `docs/REPOSITORY_LAYOUT.md` | Repo structure after promoting v2 to root |
 
-## Documentación dinámica de la API
+## Dynamic API documentation
 
 - **OpenAPI JSON**: https://gratiamesh.local/openapi.json
 - **Swagger UI**: https://gratiamesh.local/docs
 
-La especificación se genera en tiempo de ejecución a partir del router Chi, sin pasos manuales de `swag init` ni archivos estáticos.
+The spec is generated at runtime from the Chi router, with no manual `swag init` steps or static files.
 
-## Comandos Make
+## Make commands
 
-### Desarrollo local (k3s)
+### Local development (k3s)
 
-| Comando | Dónde | Descripción |
+| Command | Where | Description |
 |---------|-------|-------------|
-| `make dev` | `deploy/k3s-dev/` | Instala/actualiza chart (air + hot reload) |
-| `make seed` | `deploy/k3s-dev/` | Importa fixture demo (LLMs, knowledge, agentes) |
-| `make logs-api` | `deploy/k3s-dev/` | Logs del pod API |
-| `make port-forward-postgres` | `deploy/k3s-dev/` | Postgres en `localhost:5432` (para `make test`) |
+| `make dev` | `deploy/k3s-dev/` | Install/upgrade chart (air + hot reload) |
+| `make seed` | `deploy/k3s-dev/` | Import demo fixtures (LLMs, knowledge, agents) |
+| `make logs-api` | `deploy/k3s-dev/` | API pod logs |
+| `make port-forward-postgres` | `deploy/k3s-dev/` | Postgres on `localhost:5432` (for `make test`) |
 
-### Raíz del repo
+### Repo root
 
-| Comando | Descripción |
+| Command | Description |
 |---------|-------------|
-| `make test` | Tests Go (`DATABASE_URL` + Postgres en `:5432`; ver abajo) |
-| `make test-v` | Tests con verbose (all packages) |
-| `make test-db` | Tests de database (`internal/db`) |
-| `make test-llmgateway` | Tests de llmgateway (`internal/llmgateway`) |
+| `make test` | Go tests (`DATABASE_URL` + Postgres on `:5432`; see below) |
+| `make test-v` | Verbose tests (all packages) |
+| `make test-db` | Database tests (`internal/db`) |
+| `make test-llmgateway` | llmgateway tests (`internal/llmgateway`) |
 | `make lint` | `go vet` + `staticcheck` |
-| `make build` | Compila binario `bin/gratia` (incluye `frontend-embed`) |
-| `make frontend-embed` | Build Astro + sync a `internal/static/web/dist` (**Node ≥ 22.12**) |
-| `make test-e2e` | Playwright (`make test-e2e` delega a k3s port-forward) |
+| `make build` | Compile `bin/gratia` binary (includes `frontend-embed`) |
+| `make frontend-embed` | Build Astro + sync to `internal/static/web/dist` (**Node ≥ 22.12**) |
+| `make test-e2e` | Playwright (`make test-e2e` delegates to k3s port-forward) |
 | `make test-all` | lint + Go tests + E2E |
 | `make verify-release` | test-all + build + docker-build + docker-smoke |
-| `make build-cli` | Compila CLI `gratiamesh` |
-| `make install-cli` | Instala CLI en `/usr/local/bin/gratiamesh` |
-### Desarrollo UI (Tailwind v4 + Astro)
+| `make build-cli` | Compile `gratiamesh` CLI |
+| `make install-cli` | Install CLI to `/usr/local/bin/gratiamesh` |
+### UI development (Tailwind v4 + Astro)
 
-- Tras cambios en `gratia-frontend/src/` o `public/lib/`: `make frontend-embed` (sincroniza `dist/`; el pod API con air recompila el binario). Requiere **Node ≥ 22.12** (Astro 5).
-- E2E: en otra terminal, `cd deploy/k3s-dev && make port-forward-api` → luego `make test-e2e`.
-- Tests Go con k3s: `make port-forward-postgres` + `DATABASE_URL=postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode=disable&search_path=gratia,public make test`.
+- After changes to `gratia-frontend/src/` or `public/lib/`: `make frontend-embed` (syncs `dist/`; the API pod with air recompiles the binary). Requires **Node ≥ 22.12** (Astro 5).
+- E2E: in another terminal, `cd deploy/k3s-dev && make port-forward-api` → then `make test-e2e`.
+- Go tests with k3s: `make port-forward-postgres` + `DATABASE_URL=postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode=disable&search_path=gratia,public make test`.
 
-## Tests (estado actual)
+## Tests (current state)
 
-> **Requisito**: Go 1.25+ (ver `make go-update` para actualizar del sistema)
+> **Requirement**: Go 1.25+ (see `make go-update` to update the system version)
 
-| Paquete | Tests | Estado |
+| Package | Tests | Status |
 |---------|-------|--------|
 | `internal/db` | 4 (connect, user CRUD, app settings, agent CRUD) | ✅ PASS |
 | `internal/llmgateway` | 9 (list models, cache, ensure provider, chat, usage, retry, reconcile all, reconcile single, last synced) | ✅ PASS |
@@ -128,40 +128,40 @@ La especificación se genera en tiempo de ejecución a partir del router Chi, si
 | `internal/handlers` | 16 (agent CRUD, serialization, health, version, compression, chunking, supervisor, auth, knowledge, dashboard, RSS probe/sync) | ✅ PASS |
 | `internal/knowledgesvc` | 10 (RSS parse, probe, metadata, min) | ✅ PASS |
 
-**Comando**: `make test` (ejecuta con Go 1.25 cached, no requiere sudo)
+**Command**: `make test` (runs with cached Go 1.25, no sudo required)
 
 ## Go toolchain
 
-El proyecto usa Go 1.25 (requerido por `pgx/v5.9.2`). Ya está descargado y cacheado en el módulo Go:
+The project uses Go 1.25 (required by `pgx/v5.9.2`). It is already downloaded and cached in the Go module:
 
 ```
 /home/fortiz/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.25.10.linux-amd64/bin/go
 ```
 
-El **Makefile** usa automáticamente este binario (`make test`, `make build`, etc.). **No necesitas instalar nada**.
+The **Makefile** automatically uses this binary (`make test`, `make build`, etc.). **You do not need to install anything**.
 
-Para **actualizar Go del sistema** permanentemente:
+To **permanently update the system Go**:
 ```bash
-make go-update   # requiere sudo para escribir /usr/local/go
+make go-update   # requires sudo to write /usr/local/go
 ```
 
-Para verificar versión:
+To verify version:
 ```bash
 make test
-# o directo:
+# or directly:
 /home/fortiz/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.25.10.linux-amd64/bin/go version
 ```
 
-## Estructura
+## Structure
 
 ```
 gratia-backend/
 ├── cmd/gratia/main.go       # Entrypoint
 ├── internal/
-│   ├── agents/              # Grafos eino
+│   ├── agents/              # eino graphs
 │   ├── auth/                # Argon2id + JWT
-│   ├── chat/               # Sesiones, memoria, SSE
-│   ├── db/                  # GENERADO por sqlc (models, querier, CRUD)
+│   ├── chat/               # Sessions, memory, SSE
+│   ├── db/                  # GENERATED by sqlc (models, querier, CRUD)
 │   ├── extraction/          # Tika client + chunker + eino indexer adapter
 │   ├── handlers/            # Chi handlers (CRUD + proxy)
 │   ├── http/                # Router, middleware, SPA fallback
@@ -169,55 +169,55 @@ gratia-backend/
 │   ├── llmgateway/          # Gateway interface + Bifrost impl + reconciler
 │   ├── retrieval/           # Hybrid RRF retriever + eino adapter
 │   ├── repository/
-│   │   └── vectorrepo/      # pgx puro (search, bulk upsert)
+│   │   └── vectorrepo/      # pure pgx (search, bulk upsert)
 │   └── observability/       # OTel + Prometheus
 ├── migrations/              # Goose migrations (.sql)
-├── queries/                 # sqlc input (NO operadores vectoriales)
-├── internal/db/             # GENERADO por sqlc
+├── queries/                 # sqlc input (NO vector operators)
+├── internal/db/             # GENERATED by sqlc
 ├── internal/static/web/dist/  # Astro build output (go:embed)
-├── sqlc.yaml               # Config sqlc
-├── go.mod / go.sum         # Dependencias
-└── Makefile                # Comandos make
+├── sqlc.yaml               # sqlc config
+├── go.mod / go.sum         # Dependencies
+└── Makefile                # Make commands
 ```
 
-## Endpoints (completados)
+## Endpoints (completed)
 
 ### Health / System
-| Método | Endpoint | Descripción |
+| Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/health` | Estado + ping a PostgreSQL + extensiones |
-| GET | `/api/v1/version` | Versión semántica del servicio |
+| GET | `/health` | Status + PostgreSQL ping + extensions |
+| GET | `/api/v1/version` | Service semantic version |
 | GET | `/api/v1/ready` | Readiness check |
-| GET | `/metrics` | Métricas Prometheus |
+| GET | `/metrics` | Prometheus metrics |
 
 ### Auth
-| Método | Endpoint | Descripción |
+| Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/v1/auth/register` | Registrar usuario |
-| POST | `/api/v1/auth/login` | Login (cookie JWT) |
-| POST | `/api/v1/auth/logout` | Logout (borra cookie) |
-| GET | `/api/v1/auth/me` | Usuario autenticado |
+| POST | `/api/v1/auth/register` | Register user |
+| POST | `/api/v1/auth/login` | Login (JWT cookie) |
+| POST | `/api/v1/auth/logout` | Logout (clears cookie) |
+| GET | `/api/v1/auth/me` | Authenticated user |
 
 ### Users
-| Método | Endpoint | Descripción |
+| Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/v1/users` | Listar usuarios |
-| GET | `/api/v1/users/{id}` | Obtener usuario |
-| PUT | `/api/v1/users/{id}` | Actualizar usuario |
-| DELETE | `/api/v1/users/{id}` | Eliminar usuario |
+| GET | `/api/v1/users` | List users |
+| GET | `/api/v1/users/{id}` | Get user |
+| PUT | `/api/v1/users/{id}` | Update user |
+| DELETE | `/api/v1/users/{id}` | Delete user |
 
 ### Agents
-| Método | Endpoint | Descripción |
+| Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/v1/agents` | Listar agentes |
-| POST | `/api/v1/agents` | Crear agente |
-| GET | `/api/v1/agents/{id}` | Detalle de agente |
-| PUT | `/api/v1/agents/{id}` | Actualizar agente |
-| DELETE | `/api/v1/agents/{id}` | Eliminar agente |
-| POST | `/api/v1/agents/{id}/run` | Ejecutar agente |
+| GET | `/api/v1/agents` | List agents |
+| POST | `/api/v1/agents` | Create agent |
+| GET | `/api/v1/agents/{id}` | Agent detail |
+| PUT | `/api/v1/agents/{id}` | Update agent |
+| DELETE | `/api/v1/agents/{id}` | Delete agent |
+| POST | `/api/v1/agents/{id}/run` | Run agent |
 
 ### Chat / Sessions
-| Método | Endpoint | Descripción |
+| Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/v1/playground/sessions` | List user PlayGround sessions |
 | POST | `/api/v1/playground/sessions` | Create session |
@@ -228,81 +228,81 @@ gratia-backend/
 | POST | `/api/v1/playground/sessions/{id}/messages` | Post message |
 
 ### Knowledge
-| Método | Endpoint | Descripción |
+| Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/v1/knowledge` | Listar knowledge |
-| POST | `/api/v1/knowledge` | Crear knowledge |
-| GET | `/api/v1/knowledge/{id}` | Obtener knowledge |
-| PUT | `/api/v1/knowledge/{id}` | Actualizar knowledge |
-| DELETE | `/api/v1/knowledge/{id}` | Eliminar knowledge |
-| POST | `/api/v1/knowledge/upload` | Subir archivo (Tika + chunking) |
-| POST | `/api/v1/knowledge/{id}/reindex` | Reindexar knowledge (202, worker) |
+| GET | `/api/v1/knowledge` | List knowledge |
+| POST | `/api/v1/knowledge` | Create knowledge |
+| GET | `/api/v1/knowledge/{id}` | Get knowledge |
+| PUT | `/api/v1/knowledge/{id}` | Update knowledge |
+| DELETE | `/api/v1/knowledge/{id}` | Delete knowledge |
+| POST | `/api/v1/knowledge/upload` | Upload file (Tika + chunking) |
+| POST | `/api/v1/knowledge/{id}/reindex` | Reindex knowledge (202, worker) |
 | POST | `/api/v1/knowledge/{id}/sync-s3` | Sync S3 |
 | POST | `/api/v1/knowledge/{id}/sync-drive` | Sync Drive |
 | POST | `/api/v1/knowledge/{id}/sync-git` | Sync Git |
 | POST | `/api/v1/knowledge/{id}/sync-web` | Crawl web |
 | POST | `/api/v1/knowledge/{id}/sync-rss` | Sync RSS feed (202, worker) |
-| POST | `/api/v1/knowledge/git-probe` | Probe repo Git |
+| POST | `/api/v1/knowledge/git-probe` | Probe Git repo |
 | POST | `/api/v1/knowledge/web-probe` | Probe seed URL |
 | POST | `/api/v1/knowledge/rss-probe` | Probe RSS feed URL |
 | POST | `/api/v1/knowledge/microsoft365-probe` | Probe SharePoint Graph (pre-create) |
-| POST | `/api/v1/knowledge/{id}/sync-microsoft365` | Sync SharePoint manual |
-| GET/POST | `/api/v1/knowledge/{id}/graph/nodes` | Listar / crear nodos (`source_type=graph`) |
-| GET/PUT/DELETE | `/api/v1/knowledge/{id}/graph/nodes/{node_id}` | CRUD nodo |
-| GET/POST | `/api/v1/knowledge/{id}/graph/edges` | Listar / crear aristas |
-| DELETE | `/api/v1/knowledge/{id}/graph/edges/{edge_id}` | Borrar arista |
-| POST | `/api/v1/knowledge/{id}/graph/traverse` | BFS desde nodo |
-| GET | `/api/v1/knowledge/{id}/graph/mutations` | Historial mutaciones async |
-| POST | `/api/v1/knowledge/{id}/graph/mutations/{mid}/retry` | Reintentar mutación failed |
+| POST | `/api/v1/knowledge/{id}/sync-microsoft365` | Manual SharePoint sync |
+| GET/POST | `/api/v1/knowledge/{id}/graph/nodes` | List / create nodes (`source_type=graph`) |
+| GET/PUT/DELETE | `/api/v1/knowledge/{id}/graph/nodes/{node_id}` | Node CRUD |
+| GET/POST | `/api/v1/knowledge/{id}/graph/edges` | List / create edges |
+| DELETE | `/api/v1/knowledge/{id}/graph/edges/{edge_id}` | Delete edge |
+| POST | `/api/v1/knowledge/{id}/graph/traverse` | BFS from node |
+| GET | `/api/v1/knowledge/{id}/graph/mutations` | Async mutation history |
+| POST | `/api/v1/knowledge/{id}/graph/mutations/{mid}/retry` | Retry failed mutation |
 
 ### Datasources
-| Método | Endpoint | Descripción |
+| Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/v1/datasources` | Listar datasources |
-| POST | `/api/v1/datasources` | Crear datasource |
-| GET | `/api/v1/datasources/{id}` | Obtener datasource |
-| PUT | `/api/v1/datasources/{id}` | Actualizar datasource |
-| DELETE | `/api/v1/datasources/{id}` | Eliminar datasource |
+| GET | `/api/v1/datasources` | List datasources |
+| POST | `/api/v1/datasources` | Create datasource |
+| GET | `/api/v1/datasources/{id}` | Get datasource |
+| PUT | `/api/v1/datasources/{id}` | Update datasource |
+| DELETE | `/api/v1/datasources/{id}` | Delete datasource |
 
 ### Dashboard / Admin
-| Método | Endpoint | Descripción |
+| Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/v1/dashboard/stats` | KPIs agregados |
-| GET | `/api/v1/admin/dlq` | Listar DLQ |
-| GET | `/api/v1/admin/dlq/{id}` | Detalle job fallido |
-| POST | `/api/v1/admin/dlq/{id}/retry` | Reintentar job |
-| DELETE | `/api/v1/admin/dlq/{id}` | Eliminar job fallido |
+| GET | `/api/v1/dashboard/stats` | Aggregated KPIs |
+| GET | `/api/v1/admin/dlq` | List DLQ |
+| GET | `/api/v1/admin/dlq/{id}` | Failed job detail |
+| POST | `/api/v1/admin/dlq/{id}/retry` | Retry job |
+| DELETE | `/api/v1/admin/dlq/{id}` | Delete failed job |
 
-### Integración Bifrost (providers, keys y chat)
-| Método | Endpoint | Descripción |
+### Bifrost integration (providers, keys and chat)
+| Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/v1/models` | Modelos disponibles desde Bifrost |
-| GET | `/v1/models/base` | Catálogo de modelos base (no editables) |
-| GET | `/v1/providers` | Providers configurados en el config store |
-| GET | `/v1/providers/{name}` | Configuración completa de un provider |
-| POST | `/v1/providers` | Alta de provider **custom** en Bifrost |
-| PUT | `/v1/providers/{name}` | Actualiza provider (debe enviarse payload completo) |
-| DELETE | `/v1/providers/{name}` | Eliminar provider |
-| GET | `/v1/providers/keys` | Todas las keys registradas (mirror de `/api/keys`) |
-| GET/POST/PUT/DELETE | `/v1/providers/{provider}/keys` | CRUD de keys por provider |
+| GET | `/v1/models` | Available models from Bifrost |
+| GET | `/v1/models/base` | Base model catalog (not editable) |
+| GET | `/v1/providers` | Providers configured in the config store |
+| GET | `/v1/providers/{name}` | Full provider configuration |
+| POST | `/v1/providers` | Register **custom** provider in Bifrost |
+| PUT | `/v1/providers/{name}` | Update provider (full payload required) |
+| DELETE | `/v1/providers/{name}` | Delete provider |
+| GET | `/v1/providers/keys` | All registered keys (mirror of `/api/keys`) |
+| GET/POST/PUT/DELETE | `/v1/providers/{provider}/keys` | Per-provider key CRUD |
 | POST | `/v1/responses` | **OpenAI Responses API** (recommended — LLM passthrough + native agents) |
 | GET/DELETE | `/v1/responses/{id}` | Lifecycle (GM store for `resp_*`; Bifrost passthrough for LLM) |
 | POST/GET/DELETE | `/v1/conversations` | Server-side conversation state for Responses |
-| POST | `/v1/chat/completions` | OpenAI-compatible legacy (streaming soportado) |
+| POST | `/v1/chat/completions` | OpenAI-compatible legacy (streaming supported) |
 
-> Los providers “base” entregados por Bifrost se gestionan solo vía `GET`/`PUT`; no se pueden recrear con `POST` (Bifrost retorna `409`).
+> Base providers shipped by Bifrost can only be managed via `GET`/`PUT`; they cannot be recreated with `POST` (Bifrost returns `409`).
 
-> Providers soportados por defecto: `openai`, `azure`, `anthropic`, `bedrock`, `cohere`, `vertex`, `vllm`, `mistral`, `ollama`, `groq`, `sgl`, `parasail`, `perplexity`, `replicate`, `cerebras`, `gemini`, `openrouter`, `elevenlabs`, `huggingface`, `nebius`, `xai`, `runway`, `fireworks`.
+> Default supported providers: `openai`, `azure`, `anthropic`, `bedrock`, `cohere`, `vertex`, `vllm`, `mistral`, `ollama`, `groq`, `sgl`, `parasail`, `perplexity`, `replicate`, `cerebras`, `gemini`, `openrouter`, `elevenlabs`, `huggingface`, `nebius`, `xai`, `runway`, `fireworks`.
 
-#### cURL de referencia
+#### Reference cURL
 
 ```bash
-# Alta de provider custom (ej. openrouter)
+# Register custom provider (e.g. openrouter)
 curl 'http://localhost:8082/api/providers' \
   -H 'Content-Type: application/json' \
   --data-raw '{"provider":"openrouter"}'
 
-# Crear key para un provider
+# Create key for a provider
 curl 'http://localhost:8082/api/providers/openrouter/keys' \
   -H 'Content-Type: application/json' \
   --data-raw '{
@@ -321,7 +321,7 @@ curl -sk 'https://gratiamesh.local/v1/responses' \
   -H 'Authorization: Bearer sl_YOUR_API_KEY' \
   --data-raw '{
     "model":"your-llm-indicator",
-    "input":"dime un chiste corto",
+    "input":"tell me a short joke",
     "stream":false
   }'
 
@@ -335,73 +335,73 @@ curl -sk 'https://gratiamesh.local/v1/chat/completions' \
       {"role":"system","content":"You are interacting through GratiaMesh ↔ Bifrost test harness."},
       {"role":"user","content":"openrouter/google/gemini-3.1-flash-lite"},
       {"role":"assistant","content":"Acknowledged."},
-      {"role":"user","content":"dime un chiste"}
+      {"role":"user","content":"tell me a joke"}
     ]
   }'
 ```
 
-## Tareas completadas
+## Completed tasks
 
 ### Wave 1: Foundation
-| Tarea | Descripción | Estado |
-|-------|-------------|--------|
+| Task | Description | Status |
+|------|-------------|--------|
 | T1 | Go scaffolding + Chi + config | ✅ |
-| T1.5 | Astro embebido (embed.FS) | ✅ |
-| T2 | PostgreSQL custom (pgvector, pg_trgm, pgcrypto) | ✅ |
+| T1.5 | Astro embedded (embed.FS) | ✅ |
+| T2 | Custom PostgreSQL (pgvector, pg_trgm, pgcrypto) | ✅ |
 | T3 | Bifrost + PG ConfigStore | ✅ |
 | T4 | Auth Argon2id + JWT | ✅ |
 | T5 | Database layer (sqlc + pgx + goose + pgvector) | ✅ |
 | T0.5 | Stub API layer | ✅ |
 
 ### Wave 2: Core
-| Tarea | Descripción | Estado |
-|-------|-------------|--------|
+| Task | Description | Status |
+|------|-------------|--------|
 | T6 | LLM management | ✅ |
 | T7 | Bifrost integration (Gateway + Reconciler) | ✅ |
-| T8 | Agents CRUD + eino graph | ⏳ (CRUD completo; grafos eino stubs) |
+| T8 | Agents CRUD + eino graph | ⏳ (CRUD complete; eino graph stubs) |
 | T9 | Knowledge: Tika + chunking | ✅ |
-| T10 | Knowledge: embeddings + HNSW | ⏳ (tablas listas; falta integración Bifrost embeddings) |
+| T10 | Knowledge: embeddings + HNSW | ⏳ (tables ready; missing Bifrost embeddings integration) |
 | T11 | Knowledge: hybrid retriever (RRF) | ⏳ (vectorrepo stub) |
 | T12 | Datasources: SQL probe | ✅ |
-| T13 | Dashboard gratiamesh | ✅ |
+| T13 | GratiaMesh dashboard | ✅ |
 
 ### Wave 3: Async + Streaming
-| Tarea | Descripción | Estado |
-|-------|-------------|--------|
+| Task | Description | Status |
+|------|-------------|--------|
 | T14 | SSE streaming `/v1/chat/completions` | ✅ (via Gateway) |
-| T15 | background_jobs runner + DLQ | ⏳ (workers stub; falta River real + DLQ middleware) |
+| T15 | background_jobs runner + DLQ | ⏳ (workers stub; missing real River + DLQ middleware) |
 | T16 | Rate limiting middleware | ✅ |
-| T17 | Observability (OTel + Jaeger) | ⏳ (tracer init; falta Jaeger profile + métricas) |
-| T18 | Compresión gzip/brotli (sin SSE) | ✅ |
+| T17 | Observability (OTel + Jaeger) | ⏳ (tracer init; missing Jaeger profile + metrics) |
+| T18 | gzip/brotli compression (no SSE) | ✅ |
 
-## Variables de entorno
+## Environment variables
 
-Ver `.env.example`. Destacados:
+See `.env.example`. Highlights:
 
-- `DATABASE_URL` — PostgreSQL con schema gratia (default: `postgres://gratia:gratia@localhost:5432/gratia?sslmode=disable&search_path=gratia`)
-- `BIFROST_BASE_URL` — base HTTP hacia Bifrost (compose: `http://bifrost:8080`)
-- `BIFROST_API_KEY` — API key para comunicación Bifrost (opcional)
-- `BIFROST_DB_PASSWORD` — contraseña rol bifrost (Docker init scripts)
+- `DATABASE_URL` — PostgreSQL with gratia schema (default: `postgres://gratia:gratia@localhost:5432/gratia?sslmode=disable&search_path=gratia`)
+- `BIFROST_BASE_URL` — base HTTP to Bifrost (compose: `http://bifrost:8080`)
+- `BIFROST_API_KEY` — API key for Bifrost communication (optional)
+- `BIFROST_DB_PASSWORD` — bifrost role password (Docker init scripts)
 - `TIKA_BASE_URL` — Apache Tika (`http://tika:9998`)
 
-## Postgres limpio
+## Clean Postgres
 
-Si cambias scripts de init o schema:
+If you change init scripts or schema:
 ```bash
 make dev-down
 docker volume rm v2_gratia_pgdata 2>/dev/null || true
 make dev
 ```
 
-## Decisiones de arquitectura (ADRs)
+## Architecture decisions (ADRs)
 
-| ID | Decisión | Documento |
+| ID | Decision | Document |
 |----|----------|-----------|
-| D1 | Astro embebido en Go binary (no servicio paralelo) | Plan del agente |
-| D2 | `eino` vs `langchaingo` | Plan del agente |
-| D3 | Chi vs Echo/Gin/Fiber | Plan del agente |
-| D4 | PostgreSQL único + extensiones mínimas | Plan del agente |
-| D5 | Bifrost OSS en PG compartida | Plan del agente |
-| D12 | sqlc 90% + pgx 10% (vectorial) | Plan del agente |
+| D1 | Astro embedded in Go binary (no parallel service) | Agent plan |
+| D2 | `eino` vs `langchaingo` | Agent plan |
+| D3 | Chi vs Echo/Gin/Fiber | Agent plan |
+| D4 | Single PostgreSQL + minimal extensions | Agent plan |
+| D5 | Bifrost OSS on shared PG | Agent plan |
+| D12 | sqlc 90% + pgx 10% (vector) | Agent plan |
 
-Referencia completa: `.sisyphus/plans/gratia-v2-go-bifrost-poc-mejorado.md`
+Full reference: `.sisyphus/plans/gratia-v2-go-bifrost-poc-mejorado.md`
