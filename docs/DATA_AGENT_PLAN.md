@@ -4,12 +4,14 @@
 > **Triggers (origen):**
 > 1. QCon India talk "Building self-service platform for stateful data agents" (Palo Alto Networks) — self-contained data agents con DuckDB/CHDB.
 > 2. Petición de Fernando (2026-07-02) — capa semántica sobre knowledges con glosario técnico, entidades, data products versionados, capa medallion.
+> 3. Kanerika *Data Ontology for AI Agents* (2026-08-18) — Gold como catálogo de objetos de dominio (`kind` + owner + grain); tool de glosario. Canonical: [`OWL.md`](OWL.md) §10.
 >
 > **Relación con otros planes:**
 > - `DUCKDB_OPPORTUNITIES.md` — ya documenta DuckDB como OLAP. Este plan es la V2 (data agent engine).
 > - `OPEN_SOURCE_STRATEGY.md` §3 L4 (Conocimiento) — menciona "Data products versionados" como Enterprise. Este plan es el detalle.
 > - `PRODUCT_STRATEGY.md` §2 — "P0 metadatos, citas, chunking" ya en P0. Este plan añade la capa semántica.
 > - `SANDBOX_PLAN.md` — el data agent usa el modo A image-based (DuckDB como sidecar) o modo B script-based (DuckDB como SDK).
+> - `OWL.md` §10 — ontología de plataforma vs dominio; gramática Gold; no runtime SPARQL.
 
 ---
 
@@ -22,7 +24,7 @@
 3. **Una capa semántica** (medallion) que enriquece el dataset con:
    - **Bronze**: dataset crudo (Parquet, CSVs, etc).
    - **Silver**: dataset limpio + entidades detectadas + relaciones.
-   - **Gold**: data products versionados, con glosario, con PII tagging.
+   - **Gold**: data products versionados con `kind` ∈ {entity, event, metric, relationship, rule}, owner de negocio, glosario consultable (`lookup_definition`), PII tagging. Lo que no encaja en los cinco tipos no entra.
 
 **El admin gestiona los data products en una UI dedicada. Los usuarios invocan el data agent con preguntas en lenguaje natural. La latencia es ~miliseconds (no segundos como en RAG tradicional).**
 
@@ -1021,11 +1023,12 @@ La capa semántica añade:
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│ GOLD LAYER  (data products versionados)                    │
-│  - data_product_001: "Ventas mensuales consolidadas"       │
-│  - data_product_002: "Inventario por categoría"            │
-│  - data_product_003: "Tickets PII" (mascarado)              │
-│  - Cada uno con: schema, glosario, linaje, PII tags        │
+│ GOLD LAYER  (data products versionados + catálogo de dominio) │
+│  - kind=metric: "Ventas mensuales consolidadas" (formula+grain) │
+│  - kind=entity: "Cliente canónico" (identidad estable)     │
+│  - kind=rule:   "Definición de churn" (owner + versión)    │
+│  - Cada uno con: schema, glosario, owner, linaje, PII tags │
+│  - Lo que no encaja en entity|event|metric|rel|rule no entra │
 ├─────────────────────────────────────────────────────────────┤
 │ SILVER LAYER  (entities + relations)                        │
 │  - Entidades detectadas: cliente, producto, fecha, ...     │
@@ -1131,12 +1134,24 @@ func DetectEntities(ctx context.Context, knowledgeID uuid.UUID) error {
 CREATE TABLE gratia.data_products (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id       UUID NOT NULL REFERENCES gratia.tenants(id) ON DELETE CASCADE,
-    name            TEXT NOT NULL,           -- "ventas_mensuales"
+    name            TEXT NOT NULL,           -- slug; prefijo documentado: entity_|evt_|metric_|rel_|rules_
     display_name    TEXT NOT NULL,           -- "Ventas Mensuales"
     description     TEXT,
     version         TEXT NOT NULL DEFAULT '1.0.0',  -- semver
+    -- L2 (NN 21): suggested → in_review → production / deprecated.
+    -- `published` se trata como alias de `production` (compat. esquema 2026-07).
     status          TEXT NOT NULL DEFAULT 'draft'
-        CHECK (status IN ('draft', 'published', 'deprecated', 'archived')),
+        CHECK (status IN ('draft', 'suggested', 'in_review', 'production', 'published', 'deprecated', 'archived')),
+    -- Gramática Gold (OWL.md §10.2). Lo que no encaja no entra en Gold.
+    kind            TEXT NOT NULL DEFAULT 'entity'
+        CHECK (kind IN ('entity', 'event', 'metric', 'relationship', 'rule')),
+    owner_function  TEXT,                    -- función de negocio accountable ("Finance"), no solo created_by
+    owner_user_id   UUID REFERENCES gratia.users(id),
+    -- Métricas: formula + grain sagrado + anchors (entidades/eventos de los que parte).
+    -- Eventos: occurred_at/recorded_at viven en source_config; corrección = fila nueva.
+    formula         TEXT,                    -- required si kind=metric para certificar
+    grain           TEXT,                    -- required si kind=metric: "una fila por pedido|día|cliente"
+    anchors         JSONB NOT NULL DEFAULT '[]',  -- [{"kind":"entity","name":"customer"}, ...]
     
     -- Definición del data product
     source_type     TEXT NOT NULL CHECK (source_type IN (
@@ -1169,6 +1184,7 @@ CREATE TABLE gratia.data_products (
     UNIQUE (tenant_id, name, version)
 );
 CREATE INDEX ON gratia.data_products (tenant_id, status);
+CREATE INDEX ON gratia.data_products (tenant_id, kind);
 
 -- Tabla de linaje (para ENS compliance)
 CREATE TABLE gratia.data_lineage (
@@ -1205,14 +1221,33 @@ CREATE TABLE gratia.glossary (
     synonyms        TEXT[] NOT NULL DEFAULT '{}',
     context         TEXT,                 -- ejemplo de uso
     data_product_id UUID REFERENCES gratia.data_products(id) ON DELETE SET NULL,
+    owner_function  TEXT,                 -- misma regla: una definición, un owner
+    status          TEXT NOT NULL DEFAULT 'draft'
+        CHECK (status IN ('draft', 'in_review', 'production', 'deprecated')),
     approved_by     UUID REFERENCES gratia.users(id),
     approved_at     TIMESTAMPTZ,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (tenant_id, term)
+    UNIQUE (tenant_id, term)              -- una definición canónica por término y tenant
 );
 ```
 
-**El admin edita y aprueba el glosario. Es la fuente de verdad semántica del tenant.**
+**El admin edita y aprueba el glosario. Es la fuente de verdad semántica del tenant.** `UNIQUE (tenant_id, term)` es el enforcement de “una definición, un owner”: dos equipos no pueden publicar *revenue* en paralelo; el conflicto se resuelve en UI/servicios, no con dos filas.
+
+**Companion opcional (no bloquea Gold):** `gratia.data_product_reconciliations` (pass/fail vs fuente de verdad externa, historial queryable). Convierte `certified` en propiedad del dato. Complejidad `M` / ~150 LOC; detonante: cliente pide cuadrar métrica certificada contra dashboard X.
+
+#### 4.2.4. Gramática Gold — cinco tipos (2026-08-18)
+
+> Canonical: [`OWL.md`](OWL.md) §10. Origen: Kanerika *Data Ontology for AI Agents*. Distingue semantic layer (cálculo) vs ontología (concepto + relaciones + reglas).
+
+| `kind` | Obligatorio para `production` | No hacer |
+|--------|-------------------------------|----------|
+| `entity` | `canonical` vía Silver / `name` estable; synonyms | Tratar NER crudo como identidad canónica (hace falta ER, grafo Fase 5) |
+| `event` | `occurred_at` + `recorded_at` en `source_config`; inmutable | Modelar eventos en UC-01/FAQ “porque el patrón existe” |
+| `metric` | `formula`, `grain`, `anchors` no vacío, `owner_function` | Certificar una métrica flotante (sin ancla) o mezclar grains |
+| `relationship` | dos extremos tipados (`entity`/`event`) | Dejar la relación solo como FK en Parquet invisible al agente |
+| `rule` | predicado o texto versionado + owner | Enterrar churn/fraude en un job o en el system prompt |
+
+Un objeto que no encaja en los cinco **no se inserta** en `data_products`. El knowledge (bronze) sigue existiendo sin esa restricción.
 
 ### 4.3. Pipeline medallion
 
@@ -1266,7 +1301,7 @@ Cuando `source_type` implica lectura de un **datasource PostgreSQL** externo (`s
 - Helper compartido en `internal/datasources/` (p.ej. `OpenPostgresReadOnly(ctx, config)`) usado por probe **y** extract — no duplicar DSN a mano.
 - Tests: intento de `INSERT`/`UPDATE` en sesión de extract debe fallar; query que exceda 120s se cancela.
 - Credenciales recomendadas en docs: rol solo-lectura en el lado cliente (defense in depth además del `default_transaction_read_only`).
-- Tracked en P0 Seguridad ([`TODO.md`](../TODO.md)) y investigación NN 23 ([`TODO_INVESTIGATIONS/23_schemascribe-datasource-grounding.md`](TODO_INVESTIGATIONS/23_schemascribe-datasource-grounding.md)).
+- Tracked en P0 Seguridad ([`TODO.md`](../PUBLIC_ROADMAP.md)) y investigación NN 23 (`docs/private/docs/TODO_INVESTIGATIONS/23_schemascribe-datasource-grounding.md`, privado).
 
 ### 4.4. UI del admin — campos de formularios
 
@@ -1274,19 +1309,22 @@ Cuando `source_type` implica lectura de un **datasource PostgreSQL** externo (`s
 
 | Sección | Campos |
 |---|---|
-| **Identidad** | `name` (slug), `display_name`, `description` |
+| **Identidad** | `name` (slug), `display_name`, `description`, **`kind`** (entity/event/metric/relationship/rule) |
+| **Gobierno** | `owner_function` (obligatorio para certificar), `owner_user_id` |
+| **Métrica** (si `kind=metric`) | `formula`, `grain` (“una fila por…”), `anchors` |
+| **Evento** (si `kind=event`) | `occurred_at` / `recorded_at` en `source_config`; corrección = nuevo evento |
 | **Source** (radio) | Parquet path / SQL query / Entity query / From entities (auto-build) |
 | **PII handling** | `allow` / `mask` / `redact` / `block` + checkbox "auto-detect PII" |
-| **Glossary** (repeater) | term + definition + synonyms + checkbox "auto-approved" |
+| **Glossary** (repeater) | term + definition + synonyms + owner; rechazo si el término ya existe en el tenant |
 | **Preview** (read-only) | Top-N rows del dataset + row count + entities detectadas |
-| **Acciones** | Save as draft / Publish |
+| **Acciones** | Save as draft / Submit review / Certify (`production`) |
 
 **Form de crear un data agent** (`/admin/data-agents/new`):
 
 | Sección | Campos |
 |---|---|
 | **Identidad** | `indicator` (slug), `name`, `description` |
-| **Source** (radio) | Data product / Knowledge / Custom Parquet / SQL query |
+| **Source** (radio) | **Data product `production`** (default Gold) / Knowledge (solo si Gold no está activo) / Custom Parquet / SQL query |
 | **LLM** | dropdown `gratia.llms` (Bifrost-managed) |
 | **Boot strategy** | fetch on boot / sidecar / sharded |
 | **SQL Validator** | `max_rows` (default 10000), `max_time_ms` (default 5000), `allowed_functions` (multiselect) |
@@ -1295,11 +1333,28 @@ Cuando `source_type` implica lectura de un **datasource PostgreSQL** externo (`s
 
 **3 formas de crear un data product:**
 
-1. **Manual**: el admin define name, source, glossary, PII handling.
-2. **Auto-build from entities**: el admin selecciona entidades detectadas, el sistema genera un data product que las une.
-3. **LLM-assisted**: el admin da una descripción ("quiero ventas mensuales por categoría"), el LLM sugiere schema, source, glossary. El admin revisa y aprueba.
+1. **Manual**: el admin define `kind`, name, source, owner, glossary, PII handling (y formula/grain si métrica).
+2. **Auto-build from entities**: el admin selecciona entidades detectadas; el sistema genera un DP `kind=entity` o `relationship` que las une.
+3. **LLM-assisted**: el admin da una descripción ("quiero ventas mensuales por categoría"), el LLM sugiere `kind`, schema, source, glossary. El admin revisa y aprueba. El LLM **no** certifica.
 
 **Botón "Test" en data agent**: el admin puede hacer una pregunta de prueba. El sistema bootea el data agent, ejecuta la pregunta, muestra el SQL generado y el resultado. Antes de publicar.
+
+### 4.5. Tool de glosario — `lookup_definition` (2026-08-18)
+
+> Enforcement mínimo de “meaning is data”. Sin SHACL. Detalle: [`OWL.md`](OWL.md) §10.4.
+
+El data agent (y cualquier agente bound a DPs) **no afirma un término de negocio** sin consultar el catálogo:
+
+| Tool | Input | Comportamiento |
+|------|-------|----------------|
+| `lookup_definition` | `term` | Devuelve fila `glossary` + DP `production` (definición, owner, synonyms, formula si métrica). Si no hay fila `production`: `{found:false}` — el agente **declara el hueco**, no elige el primer chunk. |
+| `list_certified_objects` | `kind?`, `domain_path?` | Lista DPs `production` introspectables (NLQ, UI, otros agentes). |
+
+**Reglas:**
+
+- Binding: `agent.data_product_ids` (solo `production`). `knowledge_ids` crudos no son el bind cuando Gold está activo (NN 21).
+- El system prompt **no** duplica definiciones; apunta al tool. Si la definición cambia, cambia la fila, no el prompt.
+- Complejidad: `S`–`M` / ~120 LOC tools + tests / medio (el agente podría saltarse el tool) / `internal/tools` + agentrun allowlist / tests: término ausente → no afirma; término `deprecated` → no afirma.
 
 ### 4.6. Flujo end-to-end
 
@@ -1505,7 +1560,7 @@ Cuando `source_type` implica lectura de un **datasource PostgreSQL** externo (`s
 | 1 | Engine del data agent | DuckDB in-process en el **worker** (no en el API). CHDB backup. |
 | 2 | Source del data agent | Data product (recomendado), knowledge directo, Parquet custom, o SQL query. |
 | 3 | Validación de SQL | Whitelist (parser ANTLR) en el **API** antes de enviar al worker. Defense in depth. |
-| 4 | Capa semántica | Medallion Bronze→Silver→Gold. Entities + relations + data products + glossary + PII registry. |
+| 4 | Capa semántica | Medallion Bronze→Silver→Gold. Gold = catálogo `kind` ∈ {entity, event, metric, relationship, rule} + owner + glossary queryable (`lookup_definition`). PII registry. |
 | 5 | NER default | GLiNER (zero-shot, configurable, sin coste). LLM-as-ner opt-in. |
 | 6 | Cold start del data agent | Fetch on boot default. HTTP Range Requests para >1.5 GB. Sharded V3. |
 | 7 | PII handling | 4 modos: allow/mask/redact/block. Auto-detect con regex + LLM. |
@@ -1543,7 +1598,7 @@ Cuando `source_type` implica lectura de un **datasource PostgreSQL** externo (`s
 | **FASE 0** — V1 data agent simple | Migration 00039 (`data_agents`, `data_agent_schemas`, `data_agent_invocations`) + `internal/dataagent/` (Boot, Answer, SQL validator) + 5 flags hardening (incl. `enable_external_access`, `lock_configuration`, `memory_limit=80% pod`, `max_expression_depth`, `threads=N`) + emptyDir Memory con VIEW + readiness probe `/healthz` + `SetMaxOpenConns(8)` + endpoints CRUD/ask + UI admin con Test button. | ~1700 LOC backend + 500 UI, 2-3 sprints | Admin crea data agent desde Parquet, user pregunta en lenguaje natural, recibe respuesta con SQL + datos en <2s. |
 | **FASE 0.8 (2026-07-05)** — DuckDB backend real | `internal/dataagent/backend_duckdb.go` (//go:build duckdb) + `backend_duckdb_nop.go` (stub para API) + `backend_factory.go` (dispatcher) + 4 tests + build tag `duckdb` para el binario worker. **Cierra el gap F0** que usaba MemoryBackend como placeholder. | ~340 LOC backend + 4 tests | Worker binario compila con `CGO=1 -tags duckdb`, hace `SELECT COUNT(*) FROM data` real contra un CSV, devuelve `int64(3)`. API binario (sin tag) sigue usando MemoryBackend. |
 | **FASE 1** — Silver layer (entities + relations) | Migration 00040 (`entities`, `entity_relations`) + `internal/semantics/ner.go` con GLiNER + `DetectEntitiesJob` (background al reindexar knowledge) + UI `/admin/semantics/{entities,relations}`. | ~1200 LOC backend + 400 UI, 2 sprints | Al reindexar un knowledge, el sistema detecta entidades y relaciones, las muestra en UI, el admin puede editar/aprobar. |
-| **FASE 2** — Gold layer (data products + glossary + PII) | Migration 00041 (`data_products`, `data_lineage`, `pii_registry`, `glossary`) + `internal/dataproducts/service.go` + UI `/admin/data-products` con 3 modos de creación (manual, auto-build from entities, LLM-assisted) + PII scanner regex+LLM + glossary UI + data agent binding a data product + webhook refresh (`POST /api/v1/data-products/{id}/refresh`). | ~2300 LOC backend + 800 UI, 3-4 sprints | Admin crea data product desde entidades detectadas, define glossary y PII handling, lo publica. Data agent se bind al data product. |
+| **FASE 2** — Gold layer (data products + glossary + PII) | Migration 00041 (`data_products` con `kind`/`owner`/`formula`/`grain`/`anchors`, `data_lineage`, `pii_registry`, `glossary`) + `internal/dataproducts/service.go` + UI `/admin/data-products` (3 modos) + PII scanner + glossary UI + tools `lookup_definition` / `list_certified_objects` + binding `data_product_ids` + refresh. Certificar métrica exige formula+grain+anchors+owner. | `L` / ~2500 backend + ~950 UI / medio / dataproducts+tools | Admin certifica un DP; data agent bound a `production`; pregunta por un término sin glosario → el agente declara el hueco (no afirma). |
 | **FASE 3** — Sharded fleet (P3, futuro) | Master agent con router + sharding por hash/partition + combinar resultados cross-shard + UI configurar shards. | ~1000 LOC + 200 UI, 3-4 sprints | Un solo data agent lógico con N workers, cada uno con su shard. |
 
 **Total V1+V2: ~5200 LOC, 7-9 sprints (~3-5 meses).** FASE 3 condicional.
@@ -1654,11 +1709,17 @@ Data orchestrator (Airflow, dbt, etc.)  →  actualiza Parquet en S3
 
 **Decisión:** Editable con guardrails (admin puede tunear, pero con validación de solo-lectura).
 
+### 9.7. ¿Ontología OWL runtime vs catálogo Gold? (2026-08-18)
+
+**Decisión:** catálogo Gold con `kind` + owner + tool de glosario. **No** runtime OWL/SPARQL. Ontología de plataforma (`gm:`) sigue en [`OWL.md`](OWL.md); ontología de dominio del cliente = filas `data_products`/`glossary`. Eventos bi-temporales = opt-in (`kind=event`), no default. Reconciliación vs dashboard externo = companion opcional, no bloquea FASE 2.
+
+**Por qué:** un agente amplifica la primera definición que encuentra. El contrato mínimo es “no afirmar sin fila `production`”. Un triple store rompe PostgreSQL único (C4 opción D).
+
 ---
 
 ## 10. Referencias
 
-`DUCKDB_OPPORTUNITIES.md` (DuckDB como OLAP) · `OPEN_SOURCE_STRATEGY.md §3 L4` (data products, PII, linaje ENS) · `PRODUCT_STRATEGY.md §2` (P0 metadatos) · `SANDBOX_PLAN.md` (modo A image-based) · `PLAN_AGENTIC_RAG.md` (RAG multi-step) · `RAG_ARCHITECTURES_ANALYSIS.md` · `MICROSOFT365_KNOWLEDGE_IMPLEMENTATION.md` · `OWL.md` (motor de reglas) · `GRAPH_MEMORY_PLAN.md` (graph retrieval) · QCon India talk (Palo Alto Networks, "self-service platform for stateful data agents").
+`DUCKDB_OPPORTUNITIES.md` (DuckDB como OLAP) · `OPEN_SOURCE_STRATEGY.md §3 L4` (data products, PII, linaje ENS) · `PRODUCT_STRATEGY.md §2` (P0 metadatos) · `SANDBOX_PLAN.md` (modo A image-based) · `PLAN_AGENTIC_RAG.md` (RAG multi-step) · `RAG_ARCHITECTURES_ANALYSIS.md` · `MICROSOFT365_KNOWLEDGE_IMPLEMENTATION.md` · `OWL.md` §10 (plataforma vs dominio; gramática Gold) · NN 21 (medallion) · `GRAPH_MEMORY_PLAN.md` (graph retrieval; ER Fase 5 = identidad de `entity`) · QCon India talk (Palo Alto Networks) · Kanerika *Data Ontology for AI Agents* (2026-08-06; absorbido 2026-08-18).
 
 ---
 

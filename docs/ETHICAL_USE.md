@@ -94,4 +94,4 @@ Reporta usos indebidos del **software** vía [`SECURITY.md`](../SECURITY.md). Re
 | [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) | Esquema técnico de rules |
 | [`EDUCATION_QUICKSTART.md`](EDUCATION_QUICKSTART.md) | Despliegue en centros educativos |
 | [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) | Core vs Enterprise, marco ético §0 |
-| [`TODO.md`](../TODO.md) | Backlog priorizado por segmento |
+| [`TODO.md`](../PUBLIC_ROADMAP.md) | Backlog priorizado por segmento |

@@ -5,7 +5,7 @@
 > **Fase 4:** ✅ **pipeline completo** — extracción async, embeddings, chunk_links, UI/API, búsqueda híbrida. Pendiente opcional: suite calidad ≥80% top-3, E2E PDF→nodos con LLM real.  
 > **Fase 5:** ⬜ **calidad + coste** — entity resolution, provenance, extracción two-tier (AI-Lite), precision-first; GNN distillation solo como investigación con detonante de escala.
 
-Relacionado: [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md), [`MARKDOWN_MEMORY_EVALUATION.md`](MARKDOWN_MEMORY_EVALUATION.md) (wiki Markdown sin RAG — extensión opcional “topic pages”), [`ARCHITECTURE.md`](../ARCHITECTURE.md), investigación C4/C4b [`TODO_INVESTIGATIONS/08_…`](TODO_INVESTIGATIONS/08_agentic-capability-stack-c4-rdf-bridge.md), AI-Lite en [`OPERATIONS.md`](OPERATIONS.md) §AI-Lite.
+Relacionado: [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md), [`MARKDOWN_MEMORY_EVALUATION.md`](MARKDOWN_MEMORY_EVALUATION.md) (wiki Markdown sin RAG — extensión opcional “topic pages”), [`ARCHITECTURE.md`](../ARCHITECTURE.md), investigación C4/C4b/C4c `TODO_INVESTIGATIONS/08_…` (privado), ontología de dominio en Gold [`OWL.md`](OWL.md) §10 (el grafo extrae; el DP certifica), AI-Lite en [`OPERATIONS.md`](OPERATIONS.md) §AI-Lite.
 
 ## Resumen
 
@@ -228,7 +228,7 @@ T5.1 ER/aliases → T5.2 provenance+confidence → T5.5 eval → T5.3 two-tier �
 ### Referencias
 
 - Rakesh Sheshadri — *Knowledge Distillation for Knowledge Graphs* (2026-07).
-- C4 / C4b RDF vs LPG — [`TODO_INVESTIGATIONS/08_…`](TODO_INVESTIGATIONS/08_agentic-capability-stack-c4-rdf-bridge.md).
+- C4 / C4b RDF vs LPG — `TODO_INVESTIGATIONS/08_…` (privado).
 - Token rationing / AI-Lite — `PRODUCT_STRATEGY.md` §7, `OPERATIONS.md` §AI-Lite.
 - Silent hallucination / grounding — ingest: LLM propone, contrato determinista escribe.
 

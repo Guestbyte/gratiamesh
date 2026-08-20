@@ -180,7 +180,7 @@ En `TODO.md` ya aparece la idea de extraer data products desde knowledges, gesti
 - Politicas heredables: un `DataProduct` puede heredar y extender reglas del `Knowledge` origen.
 - Publicacion controlada: un `DataProduct` puede exponerse como `Knowledge` consumible por herramientas/agentes.
 
-En resumen: OWL aporta el "contrato semantico" que convierte data products en objetos operables y auditables dentro de la malla.
+En resumen: OWL de **plataforma** aporta el contrato de gobierno; Gold aporta las **definiciones de dominio** como objetos operables. Juntos convierten data products en algo auditable dentro de la malla. Canonical de la distinción: §10.
 
 ---
 
@@ -188,9 +188,10 @@ En resumen: OWL aporta el "contrato semantico" que convierte data products en ob
 
 ### Fase 1 - Fundacional (rapida)
 
-- Crear namespace `gm:` y ontologia base con clases/relaciones de esta propuesta.
-- Persistir metadatos minimos en SQLite (sin romper APIs actuales).
+- Crear namespace `gm:` y ontologia **de plataforma** con clases/relaciones de esta propuesta (no el modelo de negocio del cliente).
+- Persistir metadatos minimos en PostgreSQL (APIs actuales). SQLite no es el datastore.
 - Añadir campos de clasificacion y nivel de seguridad en `knowledge/datasource/data product`.
+- En Gold (`data_products`): `kind ∈ {entity, event, metric, relationship, rule}` + owner de negocio — ver §10.
 
 ### Fase 2 - Gobierno operativo
 
@@ -217,7 +218,96 @@ En resumen: OWL aporta el "contrato semantico" que convierte data products en ob
 1. Incorporar `DataProduct` como modelo/endpoint en paralelo a `Knowledge`.
 2. Extender `Knowledge` y `Datasource` con clasificacion (`PII`, `sensibilidad`, `retencion`, `owner`).
 3. Implementar regla minima obligatoria: si hay `PII`, aplicar masking antes de exponer a LLM/Agent.
-4. Enlazar `Agent -> Knowledge/DataProduct` con validacion previa de politica.
+4. Enlazar `Agent -> DataProduct` (`production`) con validacion previa de politica; el knowledge crudo no es el bind del agente (NN 21).
 5. Registrar en auditoria la razon de autorizacion o bloqueo.
+6. Tool `lookup_definition(term)` contra el glosario certificado — si no hay fila `production`, el agente no inventa la definicion (§10.4).
 
-Con estas cinco piezas, GratiaMesh obtiene una base semantica util de corto plazo y prepara una evolucion robusta hacia AI governance enterprise.
+Con estas piezas, GratiaMesh obtiene una base semantica util de corto plazo y prepara gobierno enterprise sin montar un triple store.
+
+---
+
+## 10) Ontologia de plataforma vs ontologia de dominio (2026-08-18)
+
+> **Origen:** Kanerika, *[Data Ontology for AI Agents: A Business Guide](https://medium.com/@kanerika/data-ontology-for-ai-agents-a-business-guide-14b4a71f5752)* (2026-08-06). Absorcion en planes: [`DATA_AGENT_PLAN.md`](DATA_AGENT_PLAN.md) §4.2.4 · NN 21 · C4b.
+>
+> **Filtro:** no se copia el stack Purview/Fabric/Databricks ni metricas de su agente “Karl”. Se absorbe la gramatica de objetos, los principios y el criterio de producto.
+
+Hasta esta fecha, `OWL.md` modelaba **la plataforma** (`gm:Agent`, `gm:Knowledge`, `gm:Policy`). El articulo describe **la ontologia de negocio del cliente** (que es un *customer*, como se calcula *revenue*, que regla define *churn*). Son dos capas. Mezclarlas produce o un runtime OWL prematuro, o un grafo de extraccion que se vende como “definicion canonica”.
+
+| Capa | Que define | Donde vive en GM | Estado |
+|------|------------|------------------|--------|
+| **Plataforma** (`gm:`) | Que es un Agent, Knowledge, DataProduct, Policy, clasificacion PII | Este documento + APIs + (futuro) `internal/ontology` | Diseno; sin runtime OWL/SPARQL |
+| **Dominio del cliente** | Que es *customer* / *revenue* / *churn* en *su* negocio | Gold: `data_products` + `glossary` con `kind` (§10.2) | Diseno NN 21 / #9; no implementar hasta detonante |
+| **Grafo operativo (LPG)** | Entidades extraidas de chunks, traversal para RAG | `graph_nodes` / `graph_edges` (Fases 1–4) | Implementado. **No** es diccionario canonico (gap C4) |
+
+**Criterio de producto (pregunta que un piloto debe poder responder):**
+
+> Si un agente responde manana sobre *churn* / *revenue* / *cliente activo*, **de que definicion tira?**
+
+Hoy: del chunk que mejor rankee. Correcto: de un Data Product `production` con owner, formula (si es metrica) y fila de glosario consultable. Un humano duda si el numero huele mal; el agente no — por eso la definicion tiene que ser **dato**, no codigo embebido en un prompt o un dashboard.
+
+### 10.1 Semantic layer vs ontologia (vocabulario)
+
+Kanerika distingue:
+
+- **Semantic layer:** como se *calcula* una metrica (`net_revenue = sales − returns − discounts`). Equivale a `data_products.semantics` / `formula` + grain.
+- **Ontologia:** que *es* el concepto, como se relaciona, que reglas aplican. Equivale a `kind` + relaciones Silver/grafo + `rules` versionadas + `gm:Policy`.
+
+En GM “capa semantica” (NN 21) cubria ambas. A partir de aqui:
+
+- NN 21 / Gold = **catalogo de objetos de dominio** (ontologia ligera + formulas).
+- `OWL.md` plataforma = **contrato de gobierno** (PII, roles, linaje, ENS).
+- Un metric layer solo (dbt/LookML) no basta para agentes: acierta el numero si ya saben interpretar la pregunta; no les dice por que se movio ni con que entidad conecta.
+
+GM **no** es el lakehouse del cliente. Es el sitio donde el agente **no puede** responder un termino de negocio sin un objeto certificado.
+
+### 10.2 Gramatica de cinco tipos (Gold)
+
+Todo objeto en el golden layer declara `kind`. Lo que no encaje **no entra** en Gold (evita que Gold se pudra en otro warehouse de metadata).
+
+| `kind` | Representa | Ejemplo de dominio | En GM |
+|--------|------------|--------------------|--------|
+| `entity` | Cosa que existe; **una identidad estable** | customer, product, supplier | Silver `entities.canonical_name` → DP Gold; Fase 5 ER del grafo es el prerrequisito |
+| `event` | Algo que ocurrio; **inmutable**, dos timestamps (ocurrio / se registro) | order_placed, shipment_dispatched | Opt-in. Correccion = evento nuevo, no UPDATE. No modelar “porque el patron existe” — solo UC que lo necesite (fulfillment, obligaciones) |
+| `metric` | Propiedad medida con formula y **grain sagrado** | net_revenue, on-time delivery | `formula` + `grain` (“una fila por…”) + `anchors` (entidades/eventos de los que parte). Mezclar grains en un join es error de diseno |
+| `relationship` | Arista tipada de primer nivel | order → customer | `entity_relations` / `graph_edges`. Un FK invisible al agente no cuenta |
+| `rule` | Politica de negocio versionada, owned, ejecutable | definicion de churn, umbral fraude | Fila en Gold + (futuro) predicado; no logica enterrada en un pipeline. Plataforma: `gm:Policy` / guardrails YAML |
+
+Prefijos de catalogo (documentacion / `name` slug, no tablas separadas): `entity_*`, `evt_*`, `metric_*`, `rel_*`, `rules_*`.
+
+### 10.3 Principios absorbidos (operativos)
+
+1. **Meaning is data, not code.** Definicion que solo vive en prompt, LookML o script no es consultable ni auditable. Vive en `glossary` + `data_products`.
+2. **Una identidad estable.** Alias/natural keys al lado del canonical key; no reemplazarlo. Puente: Fase 5 entity resolution + `entities.synonyms`.
+3. **Grain declarado.** Metricas sin grain no se certifican.
+4. **Metricas ancladas.** Sin `anchors` → no `production`.
+5. **Relaciones first-class.** El agente recorre `rel_*` / grafo, no adivina joins.
+6. **Rules are data.** Churn/fraude = fila versionada con owner, no un `if` en un job.
+7. **Una definicion, un owner.** `UNIQUE (tenant_id, term)` en glosario ya lo fuerza. El owner es una **funcion de negocio** (Finance, Sales), no “IT” ni `created_by` solo. Acuerdo Sales vs Finance = **servicio** ([`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §4.2), no feature-gate.
+8. **Catalogo introspectable.** Governance tool, NLQ y agente consultan el mismo catalogo (`draft` / `in_review` / `production` / `deprecated`). `certified` es **propiedad** (fila en `data_product_certifications` + historial de reconciliacion), no un claim en un slide.
+9. **Clasificacion hereda por objeto.** PII/restricted en la entidad se propaga a metricas y agentes downstream (PAR / PII tags del DP).
+10. **Estrecho y usado > amplio y abandonado.** No modelar el dominio entero del cliente en el OSS. GM aporta el contrato; el cliente (o el SOW) llena las diez definiciones que de verdad opera.
+
+### 10.4 Tool de glosario (enforcement minimo)
+
+Sin motor SHACL. El primer corte de “ontologia para agentes”:
+
+- Tool `lookup_definition(term)` / `list_certified_objects(kind?, domain?)` contra `glossary` + DPs `production`.
+- Si no hay fila certificada: el agente **declara el hueco** (no elige el primer chunk).
+- Retrieval del agente acotado a DPs `production` (`agent.data_product_ids`), no a `knowledge_ids` crudos.
+- Opcional posterior: `data_product_reconciliations` (pass/fail vs fuente de verdad externa) — convierte “certified” en dato queryable. Complejidad `M`; detonante: el cliente pide cuadrar metrica vs dashboard X.
+
+Esto es tambien token rationing: no re-derivar semantica en cada query.
+
+### 10.5 Que no se absorbe
+
+- Runtime RDF/SPARQL/OWL (opcion D C4: rompe PostgreSQL unico). Default C4b: **A — LPG + IRIs `gm:` opcionales**.
+- Ontologia de dominio generica (`Customer`, `Order`) dentro del binario OSS.
+- Confundir GraphRAG / extraccion de triples con definicion canonica con owner.
+- Medallion bronze/silver/gold como lakehouse interno de GM: bronze = knowledge actual; silver/gold = metadatos sobre ese knowledge, no un segundo datastore.
+
+### 10.6 Complejidad del absorbido (cuando #9 se active)
+
+`Gramatica `kind` + owner + grain/formula/anchors + tool lookup` — `M` / ~250 LOC backend + ~150 UI / medio (regresion bind agente) / `dataproducts` + `glossary` + tools / tests: termino sin fila `production` → no se afirma; metrica sin grain → no certifica.
+
+El trabajo grande sigue siendo el workflow L2 de certificacion ya disenado (NN 21). La gramatica evita que Gold sea un JSON libre.

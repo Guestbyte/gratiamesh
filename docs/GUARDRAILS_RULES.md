@@ -1,8 +1,8 @@
 # Guardrails Rules — esquema declarativo (GratiaMesh v2)
 
-> Estado: **diseño** — implementación P0 en [`PLAN_GUARDRAILS_IMPLEMENTATION.md`](PLAN_GUARDRAILS_IMPLEMENTATION.md); backlog [`TODO.md`](../TODO.md) § P0.  
+> Estado: **diseño** — implementación P0 en [`PLAN_GUARDRAILS_IMPLEMENTATION.md`](PLAN_GUARDRAILS_IMPLEMENTATION.md); backlog [`TODO.md`](../PUBLIC_ROADMAP.md) § P0.  
 > Marco: IA centrada en la persona — IA no neutral, ética participativa (políticas exportables), prudencia en cuotas y adopción.  
-> Estrategia: [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md), [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §0 y §8.
+> Estrategia: [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §0 y §8; detalle de producto en `docs/private/` (privado).
 
 Las **Rules** son políticas evaluadas en runtime **antes o después** de rutas críticas: chat, agent run, tool call, ingest. No sustituyen la responsabilidad humana; la hacen **auditable y configurable** por cada despliegue.
 
@@ -116,7 +116,7 @@ spec:
   message: "El agente agotó el número máximo de pasos. Revisa tools/logs o reduce la complejidad de la tarea."
 ```
 
-Origen de producto: responsabilidad ADP (Capa 3) — evitar bucles caros; ver [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md) §3.3 y [`PLAN_GUARDRAILS_IMPLEMENTATION.md`](PLAN_GUARDRAILS_IMPLEMENTATION.md) G1.6.
+Origen de producto: responsabilidad ADP (Capa 3) — evitar bucles caros; ver `docs/private/docs/PRODUCT_STRATEGY.md` §3.3 (privado) y [`PLAN_GUARDRAILS_IMPLEMENTATION.md`](PLAN_GUARDRAILS_IMPLEMENTATION.md) G1.6.
 
 ---
 

@@ -129,4 +129,4 @@ Reduce dependencia de nube y coste; requiere hardware adecuado. Detalle: [`docs/
 
 Universidades públicas reguladas o centros con ENS: SSO (Keycloak), informes OWL/SHACL, multi-tenant — **GratiaMesh Enterprise**. Core basta para piloto pedagógico y primeros cursos.
 
-Contacto comercial: ver informe GTM interno [`docs/informe-go-to-market-gratiamesh-paridad-sofia.md`](../../docs/informe-go-to-market-gratiamesh-paridad-sofia.md).
+Contacto comercial: ver informe GTM interno en `docs/private/` (privado).

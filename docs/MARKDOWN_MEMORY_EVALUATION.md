@@ -3,7 +3,7 @@
 > **Estado:** producto acotado (Wiki + M2 + RO + UI KPIs); impacto M2 documentado.  
 > **Fecha:** 2026-07-20.  
 > **Fuente:** [The Road to Unlimited Agent Memory — No RAG, No Papers, Just Markdown](https://medium.com/@andrew_zhu/the-road-to-unlimited-agent-memory-no-rag-no-papers-just-markdown) (Andrew Zhu, 2026-07-12).  
-> **Relacionado:** [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md), [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md), [`TODO.md`](../TODO.md) § Investigación.
+> **Relacionado:** [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md), [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md), [`TODO.md`](../PUBLIC_ROADMAP.md) § Investigación.
 
 ---
 

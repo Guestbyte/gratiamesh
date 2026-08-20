@@ -6,7 +6,7 @@ Este documento define el modelo comercial y de licencia de GratiaMesh (Go + Bifr
 
 **North star de licencia (2026-07-20):** no *capamos* funcionalidades en el binario para monetizar. Quien clona el repo puede construir y operar el mismo software. Cobramos por **hacer que funcione en su organización** (consultoría, instalación, hardening, IdP/ENS, casos de uso) y, si aplica, por **soporte SLA** o **hosted gestionado**.
 
-**North star de producto:** plataforma **generosa y auto-hospedable** de **contexto gobernado** — gateway LLM, RAG trazable, agentes con guardrails y FinOps nativo. Madurez prometida: **L1 → L2** — ver [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md) §3.1. Complementario a IDP/ADP (§3.2–3.3).
+**North star de producto:** plataforma **generosa y auto-hospedable** de **contexto gobernado** — gateway LLM, RAG trazable, agentes con guardrails y FinOps nativo. Madurez prometida: **L1 → L2** — ver `PRODUCT_STRATEGY.md` (privado) §3.1 (privado). Complementario a IDP/ADP (§3.2–3.3).
 
 **Token rationing, not tokenmaxxing:** sin planes “tokens ilimitados”. Cuotas enforced, atribución por agente/sesión, kill-switch, camino a pause-for-approval (HITL al umbral), AI-Lite layer (format conversion / OCR tabular / formateo → script/parser, no LLM upstream). KPI = ROI por agente.
 
@@ -18,7 +18,7 @@ Este documento define el modelo comercial y de licencia de GratiaMesh (Go + Bifr
 
 ## 0. Marco ético-operativo — IA centrada en la persona
 
-Principios de **IA responsable** que ordenan roadmap, GTM y segmentación (ver [`TODO.md`](../TODO.md)). Marco **laico y operativo**. Detalle: [`ETHICAL_USE.md`](ETHICAL_USE.md).
+Principios de **IA responsable** que ordenan roadmap, GTM y segmentación (ver [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md); backlog detallado en `docs/private/TODO.md`, privado). Marco **laico y operativo**. Detalle: [`ETHICAL_USE.md`](ETHICAL_USE.md).
 
 | Principio | Implicación en GratiaMesh |
 |-----------|---------------------------|
@@ -114,7 +114,7 @@ Las capas describen **capacidades de producto**. Columna **Software** = disponib
 
 ### 3.2 Priorización producto (independiente de licencia)
 
-P0 guardrails + metadatos → P1 UC-01/UC-02 + ARS → P2 OIDC/compliance **en el mismo árbol OSS** → amplitud en [`TODO_DEFERRED.md`](TODO_DEFERRED.md).
+P0 guardrails + metadatos → P1 UC-01/UC-02 + ARS → P2 OIDC/compliance **en el mismo árbol OSS** → amplitud en `TODO_DEFERRED.md` (privado) (privado).
 
 ---
 
@@ -174,9 +174,9 @@ Basado en [`OWL.md`](OWL.md). OWL no sustituye la DB ni el LLM; es capa de signi
 
 | Documento | Uso |
 |-----------|-----|
-| [`PRODUCT_STRATEGY.md`](PRODUCT_STRATEGY.md) | North star, madurez L1–L2, ICP |
-| [`PLAN_USE_CASES.md`](PLAN_USE_CASES.md) | UC-01 / UC-02 |
-| [`informe-go-to-market-gratiamesh-paridad-sofia.md`](informe-go-to-market-gratiamesh-paridad-sofia.md) | Escenarios comerciales |
+| `PRODUCT_STRATEGY.md` (privado) | North star, madurez L1–L2, ICP (privado) |
+| `PLAN_USE_CASES.md` (privado) | UC-01 / UC-02 (privado) |
+| `informe-go-to-market-gratiamesh-paridad-sofia.md` (privado) | Escenarios comerciales (privado) |
 
 | | Software OSS | Con servicios | DIY multi-servicio |
 |--|--------------|---------------|-------------------|
@@ -216,7 +216,7 @@ Basado en [`OWL.md`](OWL.md). OWL no sustituye la DB ni el LLM; es capa de signi
 
 **Público (trackeado):** README, ARCHITECTURE, STATUS, SECURITY, CONTRIBUTING, LICENSE, `OPEN_SOURCE_STRATEGY.md`, código Go + frontend + deploy.
 
-**Privado (no trackeado, no se publica):** `informe-go-to-market…`, `PRODUCT_STRATEGY.md`, `PLAN_USE_CASES.md`, `PLAN_MURCIA_AGENT_TOOLS.md`, `TODO.md`, `TODO_DEFERRED.md`, `TODO_INVESTIGATIONS/*`. El roadmap público se resume sin fechas ni pricing.
+**Privado (no trackeado, no se publica):** `docs/private/` — `informe-go-to-market…`, `PRODUCT_STRATEGY.md`, `PLAN_USE_CASES.md`, `PLAN_MURCIA_AGENT_TOOLS.md`, `TODO.md`, `TODO_DEFERRED.md`, `TODO_INVESTIGATIONS/*`. El roadmap público se resume en [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) sin fechas ni pricing.
 
 **Pendiente antes de publicar:**
 - Purgar ZIPs de mockups de la historia de git (`stitch_gratiamesh_unified_ai_runtime*.zip`, añadidos en `205f35f6`, mayo) → `.git` hoy 448 MB.

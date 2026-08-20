@@ -48,7 +48,7 @@ GratiaMesh tiene **controles sólidos en capas concretas** (Argon2id, JWT HS256 
 | M1 | ✅ | Rate limit valida JWT/API key; sin bypass por Bearer inválido (`57049a49`) |
 | M3 | 🟨 | Access token TTL = 15m; aún sin refresh real ni denylist `jti` en logout |
 
-Backlog operativo: [`TODO.md`](../../TODO.md) §P0 Seguridad.
+Backlog operativo: [`TODO.md`](../../PUBLIC_ROADMAP.md) §P0 Seguridad.
 
 ---
 

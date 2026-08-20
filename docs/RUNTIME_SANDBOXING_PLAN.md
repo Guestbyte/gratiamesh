@@ -25,7 +25,7 @@
 
 **Decisión cerrada:** gVisor es V2 (no se investiga más, se implementa cuando llegue detonante). Kata y Firecracker son **P3 / futuro**, documentados pero sin implementación. Seccomp+chroot es V1, ya en `SANDBOX_PLAN.md` §13.3.
 
-**Sandboxing alone is not enough (2026-08-11):** este plan cubre **isolation** (kernel). No cubre **densidad** de flotas (eso es KEDA/`SANDBOX_PLAN` §6 o, en el ecosistema CNCF, agent-substrate — **diferido**, NN 04). Tampoco sustituye **gobierno** (cuotas, MCP allowlist, audit): sin eso, gVisor solo no hace el harness “suficiente”. Scorecard → [`TODO_INVESTIGATIONS/04_kagent-dapr-kelos.md`](TODO_INVESTIGATIONS/04_kagent-dapr-kelos.md).
+**Sandboxing alone is not enough (2026-08-11):** este plan cubre **isolation** (kernel). No cubre **densidad** de flotas (eso es KEDA/`SANDBOX_PLAN` §6 o, en el ecosistema CNCF, agent-substrate — **diferido**, NN 04). Tampoco sustituye **gobierno** (cuotas, MCP allowlist, audit): sin eso, gVisor solo no hace el harness “suficiente”. Scorecard → `TODO_INVESTIGATIONS/04_kagent-dapr-kelos.md` (privado).
 
 ---
 
