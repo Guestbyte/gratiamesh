@@ -127,7 +127,7 @@ Basado en [`OWL.md`](OWL.md). OWL no sustituye la DB ni el LLM; es capa de signi
 | Entregable | Descripción |
 |------------|-------------|
 | Ontología `gm:` publicada | Clases/relaciones documentadas en repo |
-| Metadatos en API | `containsPII`, clasificación, owner, retención |
+| Metadatos en API | `containsPII`, clasificación, owner, retención; en Gold: `kind`, `grain`, `formula` |
 | Reglas ejecutables | Validación simple → motor SHACL/SWRL **cuando se implemente, en Apache-2.0** |
 | Auditoría | Eventos de acceso/denegación; enriquecer con “regla aplicada” en el mismo producto |
 
@@ -139,6 +139,7 @@ Basado en [`OWL.md`](OWL.md). OWL no sustituye la DB ni el LLM; es capa de signi
 | Diseño de políticas institucionales | Traducir reglamento interno → rules YAML / ontología |
 | Soberanía operativa | Diseño regiones/modelos + runbooks; el código de enforcement sigue en OSS |
 | Data products gobernados (proyecto) | Modelado, publicación, herencia de políticas *como trabajo de implementación* |
+| Taller de definiciones canónicas | Acordar los ~10 conceptos que el negocio opera (quién own *revenue* / *churn* / *cliente activo*); traducir a filas Gold + `owner_function`. El software no sustituye esa pelea — ver [`OWL.md`](OWL.md) §10.3 |
 
 ### 4.3 Implementación en código
 
@@ -208,6 +209,19 @@ Basado en [`OWL.md`](OWL.md). OWL no sustituye la DB ni el LLM; es capa de signi
 4. [ ] Backlog: etiquetas `software` / `services` (sustituye `core` / `enterprise` *edition*)
 5. [ ] Release semver: notas de **producto** + catálogo de **packs de servicio** (no “edition Enterprise”)
 6. [x] Estrategia Open Max + Servicios documentada (esta revisión)
+
+### 9.1 Decisión grill GTM 2026-08-20 — separación público/privado
+
+> El repo público lleva **solo narrativa + código**. La estrategia comercial y los planes de cliente viven en una **carpeta no trackeada** (fuera del repo público), hasta que la investigación de mercado valide el mensaje.
+
+**Público (trackeado):** README, ARCHITECTURE, STATUS, SECURITY, CONTRIBUTING, LICENSE, `OPEN_SOURCE_STRATEGY.md`, código Go + frontend + deploy.
+
+**Privado (no trackeado, no se publica):** `informe-go-to-market…`, `PRODUCT_STRATEGY.md`, `PLAN_USE_CASES.md`, `PLAN_DEMO_AGENT_TOOLS.md`, `TODO.md`, `TODO_DEFERRED.md`, `TODO_INVESTIGATIONS/*`. El roadmap público se resume sin fechas ni pricing.
+
+**Pendiente antes de publicar:**
+- Purgar ZIPs de mockups de la historia de git (`stitch_gratiamesh_unified_ai_runtime*.zip`, añadidos en `205f35f6`, mayo) → `.git` hoy 448 MB.
+- Reubicar docs privados a carpeta no trackeada y ajustar referencias cruzadas (README, AGENTS.md, presets).
+- Decidir si Demo se menciona públicamente (anonimizado como "caso sector público" mientras no haya autorización del ayuntamiento).
 
 ---
 
