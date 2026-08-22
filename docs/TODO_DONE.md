@@ -142,6 +142,20 @@ Fases −1/0 PoC Echo: ver mismo plan · seed `dev-baseline.json` · tests `poc_
 
 ---
 
+## Refactor wave 1 — file splits + dead code (2026-08-22)
+
+| Ítem | Nota |
+|------|------|
+| Dead code `src/lib/chat/*` | ✅ −1.835 LOC |
+| `httpx.ParsePagination` + graph `WriteJSON` | ✅ |
+| Split `supervisor.go` → guardrails/router/leaf | ✅ + `tool_loop.go` |
+| Split `knowledge_graph.go` → 6 ficheros | ✅ |
+| Playground → `public/lib/playground/page.js` | ✅ |
+
+Plan: `.omo/plans/gratiamesh-refactor-plan.md` · **Paralelo con Demo Fase 2** · wave 2 (knowledge/page.js, handlers B4) pendiente.
+
+---
+
 ## Historial de archivo
 
 | **2026-08-18** | Responses API W1–W4 archivado en `TODO_DONE` |
