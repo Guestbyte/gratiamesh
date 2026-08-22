@@ -5,179 +5,362 @@ export const prerender = true;
 ---
 
 <V2Layout title="Settings" activeSection="Manage" activeRail="Settings">
-  <!-- Settings v2 — GET/PATCH /api/v1/app-settings (admin), formulario por secciones.
-       PATCH es diferencial (campos con puntero). Alpine maneja el estado reactivo. -->
-  <div class="g2-page" x-data="g2Settings()" x-init="load()">
-    <header class="g2-page__header">
-      <div>
+  <!-- Settings v2 — GET/PATCH /api/v1/app-settings (admin).
+       Layout Foundry-style: nav lateral de secciones (scroll-spy) + formulario en
+       dos columnas (label+descripción a la izquierda, control a la derecha) con
+       switches. Save bar sticky con indicador de cambios sin guardar. -->
+  <div class="g2-page" x-data="g2Settings()" x-init="init()">
+    <!-- HEADER (sticky) -->
+    <header class="g2-page__head">
+      <div class="g2-page__head-main">
         <h1 class="g2-page__title">Settings</h1>
         <p class="g2-page__sub">Platform configuration for this GratiaMesh instance.</p>
       </div>
       <div class="g2-page__actions">
-        <span x-show="saved" x-cloak class="g2-saved-tag">✓ Saved</span>
-        <button type="button" class="g2-btn g2-btn--primary" @click="save()" :disabled="saving || !loaded" data-testid="v2-settings-save">
-          <span x-text="saving ? 'Saving…' : 'Save all'"></span>
+        <span x-show="saved" x-cloak class="g2-saved-tag">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg>
+          Saved
+        </span>
+        <span x-show="dirty" x-cloak class="g2-dirty-tag" data-testid="v2-settings-unsaved">Unsaved changes</span>
+        <button
+          type="button"
+          class="g2-btn g2-btn--primary"
+          @click="save()"
+          :disabled="saving || !loaded || !dirty"
+          data-testid="v2-settings-save"
+        >
+          <span x-show="!saving">Save all</span>
+          <span x-show="saving" class="g2-spinner" aria-hidden="true"></span>
+          <span x-show="saving" x-text="'Saving…'"></span>
         </button>
       </div>
     </header>
 
-    <!-- General -->
-    <section class="g2-card">
-      <h2 class="g2-card__title">General</h2>
-      <div class="g2-grid">
-        <label class="g2-field">
-          <span class="g2-field__label">App display name</span>
-          <input x-model="form.app_display_name" type="text" class="g2-input" data-testid="v2-settings-name" />
-        </label>
-        <label class="g2-field">
-          <span class="g2-field__label">Log level</span>
-          <select x-model="form.application_log_level" class="g2-input g2-input--select" data-testid="v2-settings-loglevel">
-            <option value="DEBUG">DEBUG</option>
-            <option value="INFO">INFO</option>
-          </select>
-        </label>
-        <label class="g2-field">
-          <span class="g2-field__label">Dashboard stats window (hours)</span>
-          <input x-model.number="form.dashboard_stats_hours" type="number" min="1" class="g2-input" data-testid="v2-settings-stats-hours" />
-        </label>
-      </div>
+    <div class="g2-settings">
+      <!-- NAV lateral de secciones -->
+      <aside class="g2-settings__nav" aria-label="Settings sections">
+        <template x-for="s in sections" :key="s.id">
+          <button
+            type="button"
+            class="g2-nav-item"
+            :class="{ 'g2-nav-item--active': active === s.id }"
+            @click="go(s.id)"
+            x-text="s.label"
+          ></button>
+        </template>
+        <div class="g2-settings__nav-foot">
+          <span class="g2-settings__env">self-hosted</span>
+        </div>
+      </aside>
 
-      <!-- Branding avatar -->
-      <div class="g2-card__sub">
-        <div class="g2-branding-row">
-          <img
-            x-show="avatarUrl"
-            :src="avatarUrl"
-            class="g2-avatar-lg"
-            alt="Brand avatar"
-            data-testid="v2-settings-avatar-preview"
-          />
-          <div class="g2-branding-row__fallback" x-show="!avatarUrl" aria-hidden="true">G</div>
-          <div class="g2-branding-row__meta">
-            <span class="g2-field__label">Branding avatar</span>
-            <div class="g2-row-btns">
-              <label class="g2-btn g2-btn--sm">
-                Upload
-                <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="g2-hidden-file" @change="uploadAvatar($event)" data-testid="v2-settings-avatar-upload" />
-              </label>
-              <button type="button" class="g2-btn g2-btn--sm g2-btn--danger" @click="deleteAvatar()" x-show="avatarUrl" data-testid="v2-settings-avatar-delete">Remove</button>
+      <!-- CONTENIDO -->
+      <div class="g2-settings__content">
+
+        <!-- ============ GENERAL ============ -->
+        <section id="section-general" data-sec="general" class="g2-sec">
+          <header class="g2-sec__head">
+            <span class="g2-sec__icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="12" cy="18" r="2"/></svg>
+            </span>
+            <div>
+              <h2 class="g2-sec__title">General</h2>
+              <p class="g2-sec__desc">Identity, branding and the dashboard summary window.</p>
+            </div>
+          </header>
+          <div class="g2-sec__body">
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>App display name</span>
+                <small>Shown in the sidebar, login and browser title.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="form.app_display_name" type="text" class="g2-input" data-testid="v2-settings-name" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Log level</span>
+                <small>DEBUG records verbose traces; INFO hides them.</small>
+              </div>
+              <div class="g2-row__control">
+                <select x-model="form.application_log_level" class="g2-input g2-input--select" data-testid="v2-settings-loglevel">
+                  <option value="DEBUG">DEBUG</option>
+                  <option value="INFO">INFO</option>
+                </select>
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Dashboard window</span>
+                <small>Hours averaged for the home statistics.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.dashboard_stats_hours" type="number" min="1" max="168" class="g2-input g2-input--num" data-testid="v2-settings-stats-hours" />
+              </div>
+            </div>
+            <div class="g2-row g2-row--avatar">
+              <div class="g2-row__label">
+                <span>Branding avatar</span>
+                <small>Shown on login, sidebar and footer.</small>
+              </div>
+              <div class="g2-row__control g2-row__control--avatar">
+                <img
+                  x-show="avatarUrl"
+                  :src="avatarUrl"
+                  class="g2-avatar-lg"
+                  alt="Brand avatar"
+                  data-testid="v2-settings-avatar-preview"
+                />
+                <span class="g2-avatar-lg g2-avatar-lg--fallback" x-show="!avatarUrl" aria-hidden="true">G</span>
+                <div class="g2-avatar-actions">
+                  <label class="g2-btn g2-btn--sm">
+                    Upload
+                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="g2-hidden-file" @change="uploadAvatar($event)" data-testid="v2-settings-avatar-upload" />
+                  </label>
+                  <button
+                    type="button"
+                    class="g2-btn g2-btn--sm g2-btn--danger"
+                    @click="deleteAvatar()"
+                    x-show="avatarUrl"
+                    data-testid="v2-settings-avatar-delete"
+                  >Remove</button>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      </div>
-    </section>
+        </section>
 
-    <!-- Rate limit -->
-    <section class="g2-card">
-      <h2 class="g2-card__title">Rate limit</h2>
-      <div class="g2-grid">
-        <label class="g2-field g2-field--inline">
-          <input x-model="form.rate_limit_enabled" type="checkbox" class="g2-checkbox" data-testid="v2-settings-rate-enabled" />
-          <span class="g2-field__label">Enable rate limiting</span>
-        </label>
-        <label class="g2-field" x-show="form.rate_limit_enabled" x-cloak>
-          <span class="g2-field__label">Requests per minute</span>
-          <input x-model.number="form.rate_limit_per_minute" type="number" min="1" class="g2-input" data-testid="v2-settings-rate-rpm" />
-        </label>
-      </div>
-    </section>
+        <!-- ============ RATE LIMIT ============ -->
+        <section id="section-rate" data-sec="rate" class="g2-sec">
+          <header class="g2-sec__head">
+            <span class="g2-sec__icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>
+            </span>
+            <div>
+              <h2 class="g2-sec__title">Rate limit</h2>
+              <p class="g2-sec__desc">Guard the API against bursts.</p>
+            </div>
+          </header>
+          <div class="g2-sec__body">
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Enable rate limiting</span>
+                <small>Applies globally to API requests.</small>
+              </div>
+              <div class="g2-row__control">
+                <label class="g2-switch">
+                  <input type="checkbox" x-model="form.rate_limit_enabled" data-testid="v2-settings-rate-enabled" />
+                  <span class="g2-switch__track" aria-hidden="true"></span>
+                </label>
+              </div>
+            </div>
+            <div class="g2-row" x-show="form.rate_limit_enabled" x-cloak>
+              <div class="g2-row__label">
+                <span>Requests per minute</span>
+                <small>Per-IP allowance once enabled.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.rate_limit_per_minute" type="number" min="1" class="g2-input g2-input--num" data-testid="v2-settings-rate-rpm" />
+              </div>
+            </div>
+          </div>
+        </section>
 
-    <!-- Concurrency -->
-    <section class="g2-card">
-      <h2 class="g2-card__title">Concurrency</h2>
-      <div class="g2-grid">
-        <label class="g2-field">
-          <span class="g2-field__label">Max concurrent upstream (LLM) calls</span>
-          <input x-model.number="form.max_concurrent_upstream" type="number" min="1" class="g2-input" data-testid="v2-settings-cc-upstream" />
-        </label>
-        <label class="g2-field">
-          <span class="g2-field__label">Max concurrent background jobs</span>
-          <input x-model.number="form.max_concurrent_jobs" type="number" min="1" class="g2-input" data-testid="v2-settings-cc-jobs" />
-        </label>
-      </div>
-    </section>
+        <!-- ============ CONCURRENCY ============ -->
+        <section id="section-concurrency" data-sec="concurrency" class="g2-sec">
+          <header class="g2-sec__head">
+            <span class="g2-sec__icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18"/><path d="M7 13v2M11 9v6M15 11v4M19 6v9"/></svg>
+            </span>
+            <div>
+              <h2 class="g2-sec__title">Concurrency</h2>
+              <p class="g2-sec__desc">Parallelism caps for shared resources.</p>
+            </div>
+          </header>
+          <div class="g2-sec__body">
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Max concurrent LLM calls</span>
+                <small>Upstream requests sent to Bifrost at once.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.max_concurrent_upstream" type="number" min="1" max="128" class="g2-input g2-input--num" data-testid="v2-settings-cc-upstream" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Max concurrent jobs</span>
+                <small>Background workers running in parallel.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.max_concurrent_jobs" type="number" min="1" max="32" class="g2-input g2-input--num" data-testid="v2-settings-cc-jobs" />
+              </div>
+            </div>
+          </div>
+        </section>
 
-    <!-- Extraction -->
-    <section class="g2-card">
-      <h2 class="g2-card__title">Document extraction</h2>
-      <div class="g2-grid">
-        <label class="g2-field">
-          <span class="g2-field__label">Extraction engine</span>
-          <select x-model="form.extraction_mode" class="g2-input g2-input--select" data-testid="v2-settings-extr-mode">
-            <option value="tika">Apache Tika (external)</option>
-            <option value="internal">Internal (OCR + native parsing)</option>
-          </select>
-        </label>
-        <label class="g2-field g2-field--inline">
-          <input x-model="form.extraction_ocr_enabled" type="checkbox" class="g2-checkbox" :disabled="form.extraction_mode !== 'internal'" data-testid="v2-settings-extr-ocr" />
-          <span class="g2-field__label">Enable OCR (vision models)</span>
-        </label>
-        <label class="g2-field">
-          <span class="g2-field__label">Max file size (bytes)</span>
-          <input x-model.number="form.extraction_max_bytes" type="number" min="0" class="g2-input" data-testid="v2-settings-extr-bytes" />
-        </label>
-      </div>
-    </section>
+        <!-- ============ EXTRACTION ============ -->
+        <section id="section-extraction" data-sec="extraction" class="g2-sec">
+          <header class="g2-sec__head">
+            <span class="g2-sec__icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>
+            </span>
+            <div>
+              <h2 class="g2-sec__title">Document extraction</h2>
+              <p class="g2-sec__desc">How files are parsed into text and chunks.</p>
+            </div>
+          </header>
+          <div class="g2-sec__body">
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Extraction engine</span>
+                <small>Apache Tika runs as a sidecar; internal mode parses natively with OCR.</small>
+              </div>
+              <div class="g2-row__control">
+                <select x-model="form.extraction_mode" class="g2-input g2-input--select" data-testid="v2-settings-extr-mode">
+                  <option value="tika">Apache Tika (external)</option>
+                  <option value="internal">Internal (OCR + native)</option>
+                </select>
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>OCR on images</span>
+                <small>Vision models transcribe scanned pages and images.</small>
+              </div>
+              <div class="g2-row__control">
+                <label class="g2-switch">
+                  <input
+                    type="checkbox"
+                    x-model="form.extraction_ocr_enabled"
+                    :disabled="form.extraction_mode !== 'internal'"
+                    data-testid="v2-settings-extr-ocr"
+                  />
+                  <span class="g2-switch__track" aria-hidden="true"></span>
+                </label>
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Max file size</span>
+                <small>Bytes; 0 means the engine default.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.extraction_max_bytes" type="number" min="0" class="g2-input g2-input--num" data-testid="v2-settings-extr-bytes" />
+              </div>
+            </div>
+          </div>
+        </section>
 
-    <!-- Chunking -->
-    <section class="g2-card">
-      <h2 class="g2-card__title">Chunking</h2>
-      <div class="g2-grid">
-        <label class="g2-field">
-          <span class="g2-field__label">Default chunk size</span>
-          <input x-model.number="form.default_chunk_size" type="number" min="64" class="g2-input" data-testid="v2-settings-chunk-size" />
-        </label>
-        <label class="g2-field">
-          <span class="g2-field__label">Default chunk overlap</span>
-          <input x-model.number="form.default_chunk_overlap" type="number" min="0" class="g2-input" data-testid="v2-settings-chunk-overlap" />
-        </label>
-      </div>
-    </section>
+        <!-- ============ CHUNKING ============ -->
+        <section id="section-chunking" data-sec="chunking" class="g2-sec">
+          <header class="g2-sec__head">
+            <span class="g2-sec__icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            </span>
+            <div>
+              <h2 class="g2-sec__title">Chunking</h2>
+              <p class="g2-sec__desc">Defaults used when a collection has no explicit value.</p>
+            </div>
+          </header>
+          <div class="g2-sec__body">
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Chunk size</span>
+                <small>Characters per retrieved text chunk.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.default_chunk_size" type="number" min="64" step="100" class="g2-input g2-input--num" data-testid="v2-settings-chunk-size" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Chunk overlap</span>
+                <small>Shared characters between neighbor chunks.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.default_chunk_overlap" type="number" min="0" step="20" class="g2-input g2-input--num" data-testid="v2-settings-chunk-overlap" />
+              </div>
+            </div>
+          </div>
+        </section>
 
-    <!-- Knowledge sync limits -->
-    <section class="g2-card">
-      <h2 class="g2-card__title">Knowledge sync limits</h2>
-      <div class="g2-grid g2-grid--4">
-        <label class="g2-field">
-          <span class="g2-field__label">S3 max objects</span>
-          <input x-model.number="form.knowledge_s3_max_objects" type="number" min="1" class="g2-input" data-testid="v2-settings-kn-s3obj" />
-        </label>
-        <label class="g2-field">
-          <span class="g2-field__label">S3 max enqueue</span>
-          <input x-model.number="form.knowledge_s3_max_enqueue" type="number" min="1" class="g2-input" data-testid="v2-settings-kn-s3enq" />
-        </label>
-        <label class="g2-field">
-          <span class="g2-field__label">S3 enqueue batch</span>
-          <input x-model.number="form.knowledge_s3_enqueue_batch" type="number" min="1" class="g2-input" data-testid="v2-settings-kn-s3batch" />
-        </label>
-        <label class="g2-field">
-          <span class="g2-field__label">Ingest max pending</span>
-          <input x-model.number="form.knowledge_ingest_max_pending" type="number" min="1" class="g2-input" data-testid="v2-settings-kn-pending" />
-        </label>
-      </div>
-    </section>
+        <!-- ============ KNOWLEDGE SYNC ============ -->
+        <section id="section-knowledge" data-sec="knowledge" class="g2-sec">
+          <header class="g2-sec__head">
+            <span class="g2-sec__icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
+            </span>
+            <div>
+              <h2 class="g2-sec__title">Knowledge sync</h2>
+              <p class="g2-sec__desc">Limits for S3/Drive/Git/Web ingestion jobs.</p>
+            </div>
+          </header>
+          <div class="g2-sec__body">
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Max objects / files</span>
+                <small>Per sync run (S3, Drive, Git…).</small>
+              </div>
+              <div class="g2-row__control g2-row__control--inline">
+                <input x-model.number="form.knowledge_s3_max_objects" type="number" min="1" class="g2-input g2-input--num" data-testid="v2-settings-kn-s3obj" />
+                <input x-model.number="form.knowledge_s3_max_enqueue" type="number" min="1" class="g2-input g2-input--num" data-testid="v2-settings-kn-s3enq" title="Max enqueue" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Enqueue batch</span>
+                <small>Files queued per job slice.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.knowledge_s3_enqueue_batch" type="number" min="1" class="g2-input g2-input--num" data-testid="v2-settings-kn-s3batch" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Max pending ingests</span>
+                <small>Pause new syncs above this queue length.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.knowledge_ingest_max_pending" type="number" min="1" class="g2-input g2-input--num" data-testid="v2-settings-kn-pending" />
+              </div>
+            </div>
+          </div>
+        </section>
 
-    <!-- Default token quotas (read-only por ahora) -->
-    <section class="g2-card">
-      <h2 class="g2-card__title">Default token quotas</h2>
-      <p class="g2-card__note">Per-user / per-agent / per-LLM default quotas are managed per entity. Day-level quotas come soon.</p>
-      <div class="g2-grid g2-grid--3">
-        <div class="g2-field">
-          <span class="g2-field__label">User default</span>
-          <span class="g2-muted-val" x-text="quotaSummary('user')"></span>
-        </div>
-        <div class="g2-field">
-          <span class="g2-field__label">Agent default</span>
-          <span class="g2-muted-val" x-text="quotaSummary('agent')"></span>
-        </div>
-        <div class="g2-field">
-          <span class="g2-field__label">LLM default</span>
-          <span class="g2-muted-val" x-text="quotaSummary('llm')"></span>
-        </div>
-      </div>
-    </section>
+        <!-- ============ TOKEN QUOTAS ============ -->
+        <section id="section-quota" data-sec="quota" class="g2-sec">
+          <header class="g2-sec__head">
+            <span class="g2-sec__icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c0-1.2-1.2-2-3-2s-3 .8-3 2 1.2 1.8 3 2.2 3 .8 3 1.8-1.2 2-3 2-3-.8-3-2"/></svg>
+            </span>
+            <div>
+              <h2 class="g2-sec__title">Default token quotas</h2>
+              <p class="g2-sec__desc">Fallback limits applied to new entities.</p>
+            </div>
+          </header>
+          <div class="g2-sec__body">
+            <div class="g2-quota-grid">
+              <div class="g2-quota-card">
+                <span class="g2-quota-card__label">Users</span>
+                <span class="g2-quota-card__value" x-text="quotaSummary('user')"></span>
+              </div>
+              <div class="g2-quota-card">
+                <span class="g2-quota-card__label">Agents</span>
+                <span class="g2-quota-card__value" x-text="quotaSummary('agent')"></span>
+              </div>
+              <div class="g2-quota-card">
+                <span class="g2-quota-card__label">LLM providers</span>
+                <span class="g2-quota-card__value" x-text="quotaSummary('llm')"></span>
+              </div>
+            </div>
+            <p class="g2-sec__note">Per-entity quotas are managed on each resource (user, agent, LLM). Editing defaults here is planned.</p>
+          </div>
+        </section>
 
-    <p x-show="error" x-cloak class="g2-error" role="alert" x-text="error"></p>
+        <p x-show="error" x-cloak class="g2-error" role="alert" x-text="error"></p>
+      </div>
+    </div>
   </div>
 
   <script is:inline>
@@ -186,9 +369,25 @@ export const prerender = true;
         loaded: false,
         saving: false,
         saved: false,
+        dirty: false,
         error: '',
         avatarUrl: '',
         form: {},
+        orig: '',
+        active: 'general',
+        sections: [
+          { id: 'general', label: 'General' },
+          { id: 'rate', label: 'Rate limit' },
+          { id: 'concurrency', label: 'Concurrency' },
+          { id: 'extraction', label: 'Extraction' },
+          { id: 'chunking', label: 'Chunking' },
+          { id: 'knowledge', label: 'Knowledge sync' },
+          { id: 'quota', label: 'Token quotas' },
+        ],
+
+        async init() {
+          await this.load();
+        },
 
         quotaSummary(kind) {
           const key = kind === 'user' ? 'default_user_token_quota'
@@ -203,6 +402,28 @@ export const prerender = true;
           } catch { return '—'; }
         },
 
+        serialize() {
+          const n = (v, d) => (v === '' || v == null ? d : Number(v));
+          return {
+            app_display_name: this.form.app_display_name || '',
+            application_log_level: this.form.application_log_level || 'INFO',
+            dashboard_stats_hours: n(this.form.dashboard_stats_hours, 24),
+            rate_limit_enabled: !!this.form.rate_limit_enabled,
+            rate_limit_per_minute: n(this.form.rate_limit_per_minute, 60),
+            max_concurrent_upstream: n(this.form.max_concurrent_upstream, 8),
+            max_concurrent_jobs: n(this.form.max_concurrent_jobs, 4),
+            extraction_mode: this.form.extraction_mode || 'tika',
+            extraction_ocr_enabled: !!this.form.extraction_ocr_enabled,
+            extraction_max_bytes: n(this.form.extraction_max_bytes, 0),
+            default_chunk_size: n(this.form.default_chunk_size, 1200),
+            default_chunk_overlap: n(this.form.default_chunk_overlap, 200),
+            knowledge_s3_max_objects: n(this.form.knowledge_s3_max_objects, 5000),
+            knowledge_s3_max_enqueue: n(this.form.knowledge_s3_max_enqueue, 100),
+            knowledge_s3_enqueue_batch: n(this.form.knowledge_s3_enqueue_batch, 50),
+            knowledge_ingest_max_pending: n(this.form.knowledge_ingest_max_pending, 500),
+          };
+        },
+
         async load() {
           try {
             const res = await fetch('/api/v1/app-settings', { credentials: 'include' });
@@ -210,6 +431,8 @@ export const prerender = true;
             const data = await res.json();
             this.form = Object.assign({}, data);
             this.avatarUrl = data.avatar_url || '';
+            this.orig = JSON.stringify(this.serialize());
+            this.dirty = false;
           } catch (_e) {
             this.error = 'Failed to load settings.';
           } finally {
@@ -220,33 +443,16 @@ export const prerender = true;
         async save() {
           this.saving = true;
           this.error = '';
-          this.saved = false;
-          const payload = {
-            app_display_name: this.form.app_display_name,
-            application_log_level: this.form.application_log_level,
-            dashboard_stats_hours: Number(this.form.dashboard_stats_hours) || 24,
-            rate_limit_enabled: !!this.form.rate_limit_enabled,
-            rate_limit_per_minute: Number(this.form.rate_limit_per_minute) || 60,
-            max_concurrent_upstream: Number(this.form.max_concurrent_upstream) || 8,
-            max_concurrent_jobs: Number(this.form.max_concurrent_jobs) || 4,
-            extraction_mode: this.form.extraction_mode,
-            extraction_ocr_enabled: !!this.form.extraction_ocr_enabled,
-            extraction_max_bytes: Number(this.form.extraction_max_bytes) || 0,
-            default_chunk_size: Number(this.form.default_chunk_size) || 1200,
-            default_chunk_overlap: Number(this.form.default_chunk_overlap) || 200,
-            knowledge_s3_max_objects: Number(this.form.knowledge_s3_max_objects) || 5000,
-            knowledge_s3_max_enqueue: Number(this.form.knowledge_s3_max_enqueue) || 100,
-            knowledge_s3_enqueue_batch: Number(this.form.knowledge_s3_enqueue_batch) || 50,
-            knowledge_ingest_max_pending: Number(this.form.knowledge_ingest_max_pending) || 500,
-          };
           try {
             const res = await fetch('/api/v1/app-settings', {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
               credentials: 'include',
-              body: JSON.stringify(payload),
+              body: JSON.stringify(this.serialize()),
             });
             if (!res.ok) throw new Error('save failed');
+            this.orig = JSON.stringify(this.serialize());
+            this.dirty = false;
             this.saved = true;
             setTimeout(() => (this.saved = false), 2500);
           } catch (_e) {
@@ -268,7 +474,7 @@ export const prerender = true;
               credentials: 'include',
             });
             if (!res.ok) throw new Error('upload failed');
-            this.avatarUrl = URL.createObjectURL(file); // preview optimista
+            this.avatarUrl = URL.createObjectURL(file);
             await this.load();
           } catch (_e) {
             this.error = 'Avatar upload failed.';
@@ -281,70 +487,235 @@ export const prerender = true;
           try {
             await fetch('/api/v1/app-settings/branding/avatar', { method: 'DELETE', credentials: 'include' });
             this.avatarUrl = '';
+            await this.load();
           } catch (_e) {
             this.error = 'Failed to remove avatar.';
           }
+        },
+
+        go(id) {
+          this.active = id;
+          const el = document.getElementById('section-' + id);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        },
+
+        onScroll() {
+          const pos = window.scrollY + 96;
+          let cur = this.sections[0].id;
+          document.querySelectorAll('[data-sec]').forEach((el) => {
+            const top = el.getBoundingClientRect().top + window.scrollY;
+            if (top <= pos) cur = el.dataset.sec;
+          });
+          this.active = cur;
         },
       }));
     });
   </script>
 
+  <!-- Scroll-spy: actualiza la sección activa al hacer scroll (window). -->
+  <script is:inline>
+    document.addEventListener('alpine:initialized', () => {
+      window.addEventListener(
+        'scroll',
+        () => {
+          const el = document.querySelector('[x-data="g2Settings()"]');
+          if (el && window.Alpine) {
+            window.Alpine.$data(el).onScroll();
+          }
+        },
+        { passive: true },
+      );
+    });
+  </script>
+
   <style>
-    .g2-page__actions { display: flex; align-items: center; gap: 0.75rem; }
-    .g2-saved-tag { font-size: 0.8rem; font-weight: 500; color: var(--g2-success); }
-
-    .g2-card {
-      background: var(--g2-surface); border: 1px solid var(--g2-border);
-      border-radius: 8px; padding: 1.1rem 1.25rem; margin-bottom: 1rem;
+    /* Page header (sticky) */
+    .g2-page__head {
+      display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem;
+      margin-bottom: 1.25rem;
+      padding-bottom: 0.85rem;
     }
-    .g2-card__title { margin: 0 0 0.85rem; font-size: 0.95rem; font-weight: 600; letter-spacing: -0.01em; }
-    .g2-card__note { margin: 0 0 0.85rem; font-size: 0.8rem; color: var(--g2-text-3); }
-    .g2-card__sub { border-top: 1px solid var(--g2-border); padding-top: 0.85rem; margin-top: 0.85rem; }
+    .g2-page__head-main { min-width: 0; }
+    .g2-page__title { margin: 0; font-size: var(--g2-font-size-display, 24px); font-weight: 600; letter-spacing: -0.025em; }
+    .g2-page__sub { margin: 0.3rem 0 0; font-size: 0.85rem; color: var(--g2-text-3); }
+    .g2-page__actions { display: flex; align-items: center; gap: 0.6rem; flex-shrink: 0; }
 
-    .g2-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem 1.25rem; }
-    .g2-grid--3 { grid-template-columns: repeat(3, 1fr); }
-    .g2-grid--4 { grid-template-columns: repeat(4, 1fr); }
+    .g2-saved-tag {
+      display: inline-flex; align-items: center; gap: 0.3rem;
+      font-size: 0.8rem; font-weight: 500; color: var(--g2-success);
+    }
+    .g2-dirty-tag {
+      font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+      color: var(--g2-warning);
+      background: color-mix(in srgb, var(--g2-warning) 12%, transparent);
+      border-radius: 999px; padding: 0.2rem 0.6rem;
+    }
 
-    .g2-field { display: flex; flex-direction: column; gap: 0.3rem; }
-    .g2-field--inline { flex-direction: row; align-items: center; gap: 0.5rem; }
-    .g2-field__label { font-size: 0.72rem; font-weight: 600; color: var(--g2-text-2); }
+    /* Layout: nav + content */
+    .g2-settings { display: grid; grid-template-columns: 180px minmax(0, 760px); gap: 2.25rem; align-items: start; }
+    .g2-settings__nav {
+      position: sticky; top: 64px;
+      display: flex; flex-direction: column; gap: 0.15rem;
+      padding-right: 0.5rem;
+    }
+    .g2-settings__nav-foot { margin-top: 1rem; padding: 0.5rem 0.6rem; }
+    .g2-settings__env {
+      font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--g2-text-3);
+      border: 1px solid var(--g2-border); border-radius: 999px; padding: 0.1rem 0.5rem;
+    }
 
+    .g2-nav-item {
+      display: block; text-align: left; width: 100%;
+      background: transparent; border: none; cursor: pointer;
+      color: var(--g2-text-2); font-size: 0.84rem; padding: 0.42rem 0.6rem;
+      border-radius: 6px; border-left: 2px solid transparent;
+    }
+    .g2-nav-item:hover { background: var(--g2-surface-2); color: var(--g2-text-1); }
+    .g2-nav-item--active {
+      background: color-mix(in srgb, var(--g2-brand) 10%, transparent);
+      color: var(--g2-text-1); font-weight: 550;
+      border-left-color: var(--g2-brand);
+    }
+
+    /* Sections */
+    .g2-settings__content { min-width: 0; }
+    .g2-sec {
+      margin-bottom: 1.75rem;
+      background: var(--g2-surface);
+      border: 1px solid var(--g2-border);
+      border-radius: 10px;
+      scroll-margin-top: 80px;
+      overflow: hidden;
+    }
+    .g2-sec__head {
+      display: flex; align-items: center; gap: 0.85rem;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--g2-border);
+      background: color-mix(in srgb, var(--g2-bg) 40%, transparent);
+    }
+    .g2-sec__icon {
+      width: 34px; height: 34px; flex-shrink: 0; border-radius: 8px;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: color-mix(in srgb, var(--g2-brand) 14%, transparent);
+      color: var(--g2-brand);
+    }
+    .g2-sec__title { margin: 0; font-size: 0.95rem; font-weight: 600; letter-spacing: -0.01em; }
+    .g2-sec__desc { margin: 0.15rem 0 0; font-size: 0.78rem; color: var(--g2-text-3); }
+    .g2-sec__note { margin: 0.85rem 0 0; font-size: 0.78rem; color: var(--g2-text-3); }
+    .g2-sec__body { padding: 0.25rem 1.25rem; }
+
+    /* Two-column rows */
+    .g2-row {
+      display: grid; grid-template-columns: 250px 1fr; gap: 1.25rem;
+      padding: 0.95rem 0.25rem;
+      border-bottom: 1px solid color-mix(in srgb, var(--g2-border) 55%, transparent);
+    }
+    .g2-row:last-child { border-bottom: none; }
+    .g2-row__label { display: flex; flex-direction: column; gap: 0.2rem; }
+    .g2-row__label span { font-size: 0.85rem; font-weight: 500; color: var(--g2-text-1); }
+    .g2-row__label small { font-size: 0.75rem; color: var(--g2-text-3); line-height: 1.35; }
+    .g2-row__control { display: flex; align-items: center; min-width: 0; }
+    .g2-row__control--inline { gap: 0.6rem; }
+    .g2-row__control--avatar { gap: 0.85rem; flex-wrap: wrap; }
+    .g2-row--avatar { align-items: center; }
+
+    /* Inputs */
     .g2-input {
-      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 6px;
-      color: var(--g2-text-1); padding: 0.45rem 0.6rem; font-size: 0.875rem; outline: none; width: 100%;
+      background: var(--g2-surface-2);
+      border: 1px solid var(--g2-border);
+      border-radius: 6px;
+      color: var(--g2-text-1);
+      padding: 0.5rem 0.7rem;
+      font-size: 0.875rem;
+      outline: none;
+      width: 100%; max-width: 420px;
+      transition: border-color 0.15s, box-shadow 0.15s;
     }
-    .g2-input:focus { border-color: var(--g2-ring); }
-    .g2-input--select { width: auto; min-width: 180px; }
+    .g2-input:focus { border-color: var(--g2-ring); box-shadow: 0 0 0 2px color-mix(in srgb, var(--g2-ring) 22%, transparent); }
+    .g2-input--select { width: auto; min-width: 200px; cursor: pointer; }
+    .g2-input--num { max-width: 160px; font-variant-numeric: tabular-nums; }
 
-    .g2-branding-row { display: flex; align-items: center; gap: 0.85rem; }
+    /* Switch (Foundry-style) */
+    .g2-switch { position: relative; display: inline-flex; cursor: pointer; }
+    .g2-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .g2-switch__track {
+      width: 38px; height: 20px; border-radius: 999px;
+      background: var(--g2-surface-3);
+      border: 1px solid var(--g2-border-strong);
+      position: relative; transition: background 0.18s, border-color 0.18s;
+    }
+    .g2-switch__track::after {
+      content: ''; position: absolute; top: 1px; left: 1px;
+      width: 16px; height: 16px; border-radius: 50%;
+      background: var(--g2-text-1);
+      transition: transform 0.18s, background 0.18s;
+    }
+    .g2-switch input:checked + .g2-switch__track {
+      background: var(--g2-brand); border-color: var(--g2-brand);
+    }
+    .g2-switch input:checked + .g2-switch__track::after {
+      transform: translateX(18px); background: #fff;
+    }
+    .g2-switch input:focus-visible + .g2-switch__track { box-shadow: 0 0 0 2px color-mix(in srgb, var(--g2-ring) 30%, transparent); }
+    .g2-switch input:disabled + .g2-switch__track { opacity: 0.45; cursor: not-allowed; }
+
+    /* Avatar */
     .g2-avatar-lg {
-      width: 40px; height: 40px; border-radius: 8px; object-fit: cover;
-      background: var(--g2-surface-2); border: 1px solid var(--g2-border);
+      width: 44px; height: 44px; border-radius: 9px; object-fit: cover;
+      border: 1px solid var(--g2-border); background: var(--g2-surface-2);
+      display: inline-flex; align-items: center; justify-content: center;
     }
-    .g2-branding-row__fallback {
-      width: 40px; height: 40px; border-radius: 8px;
-      background: var(--g2-brand); color: #fff; display: inline-flex;
-      align-items: center; justify-content: center; font-weight: 700; font-size: 1rem;
+    .g2-avatar-lg--fallback {
+      background: color-mix(in srgb, var(--g2-brand) 18%, transparent);
+      color: var(--g2-brand); font-weight: 700; font-size: 1.1rem;
     }
-    .g2-branding-row__meta { display: flex; flex-direction: column; gap: 0.45rem; }
-    .g2-row-btns { display: flex; gap: 0.5rem; }
+    .g2-avatar-actions { display: flex; gap: 0.5rem; }
 
-    .g2-btn {
-      border: 1px solid var(--g2-border); background: var(--g2-surface); color: var(--g2-text-1);
-      border-radius: 6px; padding: 0.4rem 0.85rem; font-size: 0.85rem; font-weight: 500; cursor: pointer;
-      display: inline-flex; align-items: center; gap: 0.4rem;
+    /* Quota cards */
+    .g2-quota-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
+    .g2-quota-card {
+      background: var(--g2-surface-2); border: 1px solid var(--g2-border);
+      border-radius: 8px; padding: 0.8rem 0.9rem;
+      display: flex; flex-direction: column; gap: 0.3rem;
     }
-    .g2-btn:hover { background: var(--g2-surface-2); }
-    .g2-btn--sm { padding: 0.25rem 0.6rem; font-size: 0.78rem; }
+    .g2-quota-card__label { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--g2-text-3); }
+    .g2-quota-card__value { font-family: var(--g2-font-mono); font-size: 1.05rem; font-weight: 600; color: var(--g2-text-1); }
+
+    /* Buttons */
+    .g2-btn {
+      border: 1px solid var(--g2-border); background: var(--g2-surface-2); color: var(--g2-text-1);
+      border-radius: 6px; padding: 0.5rem 0.9rem; font-size: 0.85rem; font-weight: 500; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 0.45rem; transition: background 0.15s, border-color 0.15s;
+    }
+    .g2-btn:hover { background: var(--g2-surface-3); border-color: var(--g2-border-strong); }
+    .g2-btn--sm { padding: 0.28rem 0.65rem; font-size: 0.78rem; }
     .g2-btn--primary { background: var(--g2-brand); border-color: var(--g2-brand); color: #fff; }
-    .g2-btn--primary:hover { background: var(--g2-brand-hover); }
-    .g2-btn--danger { background: transparent; border-color: var(--g2-danger); color: var(--g2-danger); }
-    .g2-btn--danger:hover { background: color-mix(in srgb, var(--g2-danger) 10%, transparent); }
-    .g2-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .g2-btn--primary:hover { background: var(--g2-brand-hover); border-color: var(--g2-brand-hover); }
+    .g2-btn--danger { background: transparent; border-color: color-mix(in srgb, var(--g2-danger) 45%, transparent); color: var(--g2-danger); }
+    .g2-btn--danger:hover { background: color-mix(in srgb, var(--g2-danger) 12%, transparent); border-color: var(--g2-danger); }
+    .g2-btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .g2-hidden-file { display: none; }
 
-    .g2-muted-val { font-family: var(--g2-font-mono); font-size: 0.8rem; color: var(--g2-text-3); padding-top: 0.3rem; }
-    .g2-error { margin: 0.75rem 0 0; font-size: 0.82rem; color: var(--g2-danger); }
+    .g2-spinner {
+      width: 13px; height: 13px; border-radius: 50%;
+      border: 2px solid rgb(255 255 255 / 0.35); border-top-color: #fff;
+      animation: g2-set-spin 0.7s linear infinite;
+    }
+    @keyframes g2-set-spin { to { transform: rotate(360deg); } }
+
+    .g2-error { margin: 0.85rem 0 0; font-size: 0.82rem; color: var(--g2-danger); }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .g2-settings { grid-template-columns: 1fr; gap: 0.5rem; }
+      .g2-settings__nav { position: static; flex-direction: row; flex-wrap: wrap; gap: 0.25rem; overflow-x: auto; padding: 0; margin-bottom: 0.5rem; }
+      .g2-nav-item { flex: 0 0 auto; border-left: none; border-bottom: 2px solid transparent; border-radius: 0; margin: 0; }
+      .g2-nav-item--active { border-bottom-color: var(--g2-brand); border-left: none; }
+      .g2-row { grid-template-columns: 1fr; gap: 0.4rem; }
+      .g2-quota-grid { grid-template-columns: 1fr; }
+      .g2-page__head { flex-direction: column; align-items: flex-start; }
+    }
 
     [x-cloak] { display: none !important; }
   </style>
