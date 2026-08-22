@@ -113,6 +113,54 @@ func parseMCPToolConfig(raw []byte) (MCPToolConfig, error) {
 	return cfg, nil
 }
 
+// InvokeMCPToolAtURL calls tools/call on an MCP server URL (admin test / direct invoke).
+func InvokeMCPToolAtURL(ctx context.Context, serverURL, toolName string, args json.RawMessage, timeoutMS int) (string, error) {
+	if timeoutMS <= 0 {
+		timeoutMS = 30000
+	}
+	callCtx, cancel := context.WithTimeout(ctx, time.Duration(timeoutMS)*time.Millisecond)
+	defer cancel()
+
+	if err := initializeMCP(callCtx, serverURL, serverURL); err != nil {
+		return "", err
+	}
+
+	var decodedArgs map[string]interface{}
+	if len(args) > 0 {
+		if err := json.Unmarshal(args, &decodedArgs); err != nil {
+			return "", fmt.Errorf("decode tool args: %w", err)
+		}
+	}
+	if decodedArgs == nil {
+		decodedArgs = map[string]interface{}{}
+	}
+
+	var mcpResult mcpCallResult
+	if err := doMCPRequest(callCtx, serverURL, mcpJSONRPCRequest{
+		JSONRPC: "2.0",
+		ID:      "admin-test",
+		Method:  "tools/call",
+		Params: map[string]interface{}{
+			"name":      toolName,
+			"arguments": decodedArgs,
+		},
+	}, &mcpResult); err != nil {
+		return "", err
+	}
+	if mcpResult.IsError {
+		if len(mcpResult.Content) > 0 && strings.TrimSpace(mcpResult.Content[0].Text) != "" {
+			return "", fmt.Errorf("mcp tool %s: %s", toolName, mcpResult.Content[0].Text)
+		}
+		return "", fmt.Errorf("mcp tool %s failed", toolName)
+	}
+	for _, item := range mcpResult.Content {
+		if item.Type == "text" && strings.TrimSpace(item.Text) != "" {
+			return item.Text, nil
+		}
+	}
+	return "{}", nil
+}
+
 func callMCPTool(ctx context.Context, queries *db.Queries, cfg MCPToolConfig, args json.RawMessage) (result string, err error) {
 	start := time.Now()
 	scope, _ := agents.ToolInvocationScopeFromContext(ctx)

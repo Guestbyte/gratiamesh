@@ -32,3 +32,9 @@ VALUES (
     sqlc.narg('error_message')
 )
 RETURNING *;
+
+-- name: ListToolInvocations :many
+SELECT *
+FROM gratia.tool_invocations
+ORDER BY created_at DESC
+LIMIT sqlc.arg('row_limit');

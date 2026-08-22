@@ -103,3 +103,47 @@ func (q *Queries) InsertToolInvocation(ctx context.Context, arg InsertToolInvoca
 	)
 	return i, err
 }
+
+const listToolInvocations = `-- name: ListToolInvocations :many
+SELECT id, request_id, agent_id, run_id, session_id, tool_id, tool_name, tool_type, mcp_server, mcp_tool, args_hash, latency_ms, ok, error_code, error_message, created_at
+FROM gratia.tool_invocations
+ORDER BY created_at DESC
+LIMIT $1
+`
+
+func (q *Queries) ListToolInvocations(ctx context.Context, rowLimit int32) ([]GratiaToolInvocation, error) {
+	rows, err := q.db.Query(ctx, listToolInvocations, rowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaToolInvocation{}
+	for rows.Next() {
+		var i GratiaToolInvocation
+		if err := rows.Scan(
+			&i.ID,
+			&i.RequestID,
+			&i.AgentID,
+			&i.RunID,
+			&i.SessionID,
+			&i.ToolID,
+			&i.ToolName,
+			&i.ToolType,
+			&i.MCPServer,
+			&i.MCPTool,
+			&i.ArgsHash,
+			&i.LatencyMs,
+			&i.Ok,
+			&i.ErrorCode,
+			&i.ErrorMessage,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

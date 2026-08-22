@@ -1,0 +1,137 @@
+---
+import BaseLayout from '@layouts/BaseLayout.astro';
+import PageHeader from '@components/ui/PageHeader.astro';
+import Button from '@components/ui/Button.astro';
+import Modal from '@components/ui/Modal.astro';
+export const prerender = true;
+---
+
+<BaseLayout title="Sandboxes" activeNav="sandboxes">
+  <PageHeader
+    title="MCP Sandboxes"
+    description="Create, publish and deploy Python MCP runners. Test commands and inspect tool invocations."
+  >
+    <Button slot="actions" variant="primary" id="sb-new-btn">New sandbox</Button>
+  </PageHeader>
+
+  <div class="flex gap-2 mb-4">
+    <button type="button" class="btn-primary btn-sm" data-sb-tab-btn="sandboxes">Sandboxes</button>
+    <button type="button" class="btn-ghost btn-sm" data-sb-tab-btn="invocations">Tool invocations</button>
+  </div>
+
+  <div data-sb-tab="sandboxes">
+    <div class="card">
+      <div class="card-body p-0">
+        <div class="gm-table-wrap">
+          <table class="gm-table">
+            <thead>
+              <tr>
+                <th class="gm-table__th">Sandbox</th>
+                <th class="gm-table__th">Status</th>
+                <th class="gm-table__th">Commands</th>
+                <th class="gm-table__th text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="sandboxes-list"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div data-sb-tab="invocations" class="hidden">
+    <div class="card">
+      <div class="card-body p-0">
+        <div class="gm-table-wrap">
+          <table class="gm-table">
+            <thead>
+              <tr>
+                <th class="gm-table__th">Time</th>
+                <th class="gm-table__th">Tool</th>
+                <th class="gm-table__th">MCP</th>
+                <th class="gm-table__th">Latency</th>
+                <th class="gm-table__th">OK</th>
+              </tr>
+            </thead>
+            <tbody id="invocations-list"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <Modal id="sandboxModal" title="Sandbox" size="md">
+    <form id="sandboxForm" class="space-y-4">
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Name</label>
+        <input type="text" id="sb_name" required class="input-field w-full" placeholder="my-sandbox" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">K8s deploy name (optional)</label>
+        <input type="text" id="sb_k8s_name" class="input-field w-full" placeholder="gratiamesh-mcp-my-sandbox" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Replicas</label>
+        <input type="number" id="sb_replicas" min="0" max="10" value="1" class="input-field w-full" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" class="btn-ghost" data-modal-close="sandboxModal">Cancel</button>
+        <button type="submit" class="btn-primary">Save</button>
+      </div>
+    </form>
+  </Modal>
+
+  <Modal id="commandModal" title="Command" size="xl">
+    <form id="commandForm" class="space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Name</label>
+          <input type="text" id="cmd_name" required class="input-field w-full" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Enabled</label>
+          <label class="inline-flex items-center gap-2 mt-2"><input type="checkbox" id="cmd_enabled" checked /> enabled</label>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Description</label>
+        <input type="text" id="cmd_description" class="input-field w-full" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">input_schema (JSON)</label>
+        <textarea id="cmd_input_schema" rows="4" class="input-field w-full font-mono text-sm"></textarea>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">source_code (Python execute)</label>
+        <textarea id="cmd_source_code" rows="14" class="input-field w-full font-mono text-sm"></textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" class="btn-ghost" data-modal-close="commandModal">Cancel</button>
+        <button type="submit" class="btn-primary">Save command</button>
+      </div>
+    </form>
+  </Modal>
+
+  <Modal id="logsModal" title="Pod logs" size="xl">
+    <pre id="logs-content" class="text-xs font-mono whitespace-pre-wrap max-h-[60vh] overflow-auto bg-[var(--surface-muted)] p-3 rounded"></pre>
+    <div class="flex justify-end gap-2 pt-3">
+      <button type="button" class="btn-ghost" data-modal-close="logsModal">Close</button>
+    </div>
+  </Modal>
+
+  <Modal id="testModal" title="Test command" size="lg">
+    <form id="testForm" class="space-y-4">
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">arguments (JSON)</label>
+        <textarea id="test_args" rows="6" class="input-field w-full font-mono text-sm">{}</textarea>
+      </div>
+      <pre id="test-result" class="hidden text-xs font-mono whitespace-pre-wrap bg-[var(--surface-muted)] p-3 rounded max-h-48 overflow-auto"></pre>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" class="btn-ghost" data-modal-close="testModal">Close</button>
+        <button type="submit" class="btn-primary">Run test</button>
+      </div>
+    </form>
+  </Modal>
+
+  <script is:inline src="/lib/admin/sandboxes/page.js"></script>
+</BaseLayout>
