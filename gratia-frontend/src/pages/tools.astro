@@ -23,6 +23,37 @@ export const prerender = true;
   <div data-tools-tab="tools">
     <div class="card">
       <div class="card-body p-0">
+        <div class="flex flex-wrap items-end gap-3 p-3 border-b border-[var(--border)] bg-[var(--surface-muted)]/40" data-tools-filters>
+          <div class="min-w-[10rem] flex-1">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Name</label>
+            <input type="search" data-tools-filter="name" class="input-field w-full text-sm" placeholder="Search tools…" />
+          </div>
+          <div class="min-w-[8rem]">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Type</label>
+            <select data-tools-filter="type" class="input-field w-full text-sm">
+              <option value="all">All types</option>
+              <option value="mcp">MCP</option>
+              <option value="api">API</option>
+              <option value="sql">SQL</option>
+              <option value="rag">RAG</option>
+            </select>
+          </div>
+          <div class="min-w-[8rem]">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Enabled</label>
+            <select data-tools-filter="enabled" class="input-field w-full text-sm">
+              <option value="all">All</option>
+              <option value="yes">Enabled</option>
+              <option value="no">Disabled</option>
+            </select>
+          </div>
+          <div class="min-w-[10rem] flex-1">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">MCP server</label>
+            <select data-tools-filter="mcp" class="input-field w-full text-sm">
+              <option value="">All servers</option>
+            </select>
+          </div>
+        </div>
+        <div class="px-3 py-2 text-xs text-[var(--text-muted)]" data-tools-summary></div>
         <div class="gm-table-wrap">
           <table class="gm-table">
             <thead>

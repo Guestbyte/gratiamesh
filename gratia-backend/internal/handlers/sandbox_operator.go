@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -54,6 +55,18 @@ func deployConfigForSandbox(sandbox db.GratiaSandbox) operator.DeployConfig {
 	return operator.ParseDeployConfig(sandbox.Config, sandbox.Name, internalURL)
 }
 
+func updateSandboxStatus(ctx context.Context, q *db.Queries, sandbox db.GratiaSandbox, status string) (db.GratiaSandbox, error) {
+	return q.UpdateSandbox(ctx, db.UpdateSandboxParams{
+		ID:              sandbox.ID,
+		Name:            sandbox.Name,
+		RuntimeLanguage: sandbox.RuntimeLanguage,
+		Status:          status,
+		MCPServerID:     sandbox.MCPServerID,
+		InternalBaseURL: sandbox.InternalBaseURL,
+		Config:          sandbox.Config,
+	})
+}
+
 func DeploySandbox(w http.ResponseWriter, r *http.Request) {
 	sandboxID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
@@ -98,6 +111,10 @@ func DeploySandbox(w http.ResponseWriter, r *http.Request) {
 		seed = []byte(`{"name":"","runtime_language":"python","commands":[]}`)
 	}
 
+	if deploying, derr := updateSandboxStatus(ctx, q, sandbox, "deploying"); derr == nil {
+		sandbox = deploying
+	}
+
 	result, err := op.Deploy(ctx, operator.DeployInput{
 		SandboxName:    sandbox.Name,
 		K8sName:        cfg.K8sName,
@@ -113,6 +130,9 @@ func DeploySandbox(w http.ResponseWriter, r *http.Request) {
 		SeedJSON:       seed,
 	})
 	if err != nil {
+		if failed, ferr := updateSandboxStatus(ctx, q, sandbox, "failed"); ferr == nil {
+			sandbox = failed
+		}
 		httpx.WriteInternalError(w, "handlers/sandbox_operator", err)
 		return
 	}

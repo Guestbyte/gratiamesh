@@ -69,8 +69,8 @@ export const prerender = true;
           />
         </div>
 
-        <!-- Session list -->
-        <div class="card-body p-0">
+        <!-- Session list (scrollable) -->
+        <div class="sessions-panel__scroll">
           <div id="sessions-loading" class="p-5 text-center">
             <LoadingSpinner label="Loading sessions..." />
           </div>
@@ -238,8 +238,15 @@ export const prerender = true;
     }
 
     /* ===== Session List ===== */
-    #sessions-list {
+    .sessions-panel__scroll {
+      max-height: min(70vh, 36rem);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
       border-top: 1px solid var(--border);
+    }
+    #sessions-list {
+      border-top: none;
     }
     .session-item {
       padding: 0.875rem 1rem;
