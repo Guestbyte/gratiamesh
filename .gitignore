@@ -51,8 +51,9 @@ Untitled
 
 # Leftover v2/ dir (docker volumes owned by root — remove with sudo rm -rf v2)
 v2/
-# ... pero las páginas del admin v2 del frontend SÍ se versionan
+# ... pero las páginas del admin v2 del frontend SÍ se versionan (fuente y embed)
 !gratia-frontend/src/pages/v2/
+!gratia-backend/internal/static/web/dist/v2/
 
 legacy/python-v1/data/
 
