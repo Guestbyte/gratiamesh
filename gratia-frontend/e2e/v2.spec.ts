@@ -1,0 +1,240 @@
+import { test, expect } from '@playwright/test';
+
+test.describe('Admin v2 (Foundry shell)', () => {
+  test.describe('login', () => {
+    test.use({ storageState: { cookies: [], origins: [] } });
+
+    test.beforeEach(async ({ page }) => {
+      await page.goto('/v2/login');
+    });
+
+    test('loads the v2 login form', async ({ page }) => {
+      await expect(page.getByTestId('v2-login-card')).toBeVisible();
+      await expect(page.getByTestId('v2-login-email')).toBeVisible();
+      await expect(page.getByTestId('v2-login-password')).toBeVisible();
+      await expect(page.getByTestId('v2-login-submit')).toHaveText('Sign in');
+      await expect(page.getByText('← Use the v1 admin')).toBeVisible();
+    });
+
+    test('rejects invalid credentials', async ({ page }) => {
+      await page.getByTestId('v2-login-email').fill('nobody@gratia.mesh');
+      await page.getByTestId('v2-login-password').fill('wrong-password');
+      await page.getByTestId('v2-login-submit').click();
+
+      const error = page.getByTestId('v2-login-error');
+      await expect(error).toBeVisible();
+      await expect(error).toContainText(/Invalid credentials/i);
+    });
+
+    test('redirects to /v2/ after successful login', async ({ page }) => {
+      await page.getByTestId('v2-login-email').fill('root');
+      await page.getByTestId('v2-login-password').fill('root');
+      await page.getByTestId('v2-login-submit').click();
+
+      await page.waitForURL('/v2/');
+      await expect(page.getByText('Welcome to GratiaMesh v2')).toBeVisible();
+    });
+  });
+
+  test.describe('shell and navigation', () => {
+    test.use({ storageState: 'e2e/.auth/user.json' });
+
+    test.beforeEach(async ({ page }) => {
+      await page.goto('/v2/');
+    });
+
+    test('home loads users through the shared session', async ({ page }) => {
+      await expect(page.getByText('Active users')).toBeVisible();
+      // El listado de usuarios viene de /api/v1/users con la cookie compartida.
+      await expect(page.locator('.g2-user').first()).toBeVisible();
+    });
+
+    test('home banner reflects the active section and has no left rail', async ({ page }) => {
+      const nav = page.locator('nav[aria-label="Sections"]');
+      await expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute('class', /g2-banner__link--active/);
+      for (const section of ['Discover', 'Build', 'Operate', 'Manage', 'Docs']) {
+        await expect(nav.getByRole('link', { name: section })).toBeVisible();
+      }
+      // Home no tiene left pane (firma Foundry).
+      await expect(page.locator('.g2-rail')).toHaveCount(0);
+    });
+
+    test('left rail navigates to Users and Settings', async ({ page }) => {
+      // Users es la única sección Build/Manage con rail; entra directo para tenerlo.
+      await page.goto('/v2/manage/users');
+      await page.getByRole('link', { name: 'Settings' }).click();
+      await page.waitForURL('/v2/manage/settings/');
+      await expect(page.getByTestId('v2-settings-save')).toBeVisible();
+
+      await page.getByRole('link', { name: 'Users', exact: true }).click();
+      await page.waitForURL('/v2/manage/users/');
+      await expect(page.getByTestId('v2-users-new')).toBeVisible();
+    });
+
+    test('manage rail reflects final structure and soon items go Home', async ({ page }) => {
+      await page.goto('/v2/manage/users');
+      const rail = page.locator('.g2-rail');
+      await expect(rail.getByRole('link', { name: 'Users', exact: true })).toHaveClass(/g2-rail__item--active/);
+      await expect(rail.getByRole('link', { name: /LLM Providers/ })).toBeVisible();
+      await expect(rail.getByRole('link', { name: /LLM Providers/ })).toHaveClass(/g2-rail__item--soon/);
+      // Los ítems "soon" navegan a Home (no 404).
+      await rail.getByRole('link', { name: /LLM Providers/ }).click();
+      await page.waitForURL('/v2/');
+      await expect(page.getByText('Welcome to GratiaMesh v2')).toBeVisible();
+    });
+
+    test('command palette filters and navigates', async ({ page }) => {
+      await page.getByTestId('v2-cmdk-open').click();
+      await expect(page.getByTestId('v2-cmdk-input')).toBeVisible();
+
+      await page.getByTestId('v2-cmdk-input').fill('user');
+      await expect(page.getByText('Manage: Users', { exact: false })).toBeVisible();
+
+      // Se cierra al navegar.
+      await page.getByRole('link', { name: 'Manage: Users' }).click();
+      await page.waitForURL('/v2/manage/users/');
+      await expect(page.getByTestId('v2-users-new')).toBeVisible();
+    });
+
+    test('theme toggle switches between dark and light', async ({ page }) => {
+      const html = page.locator('html');
+      const initial = (await html.getAttribute('data-theme')) ?? 'dark';
+
+      await page.getByTestId('v2-theme-toggle').click();
+      await expect(html).toHaveAttribute('data-theme', initial === 'dark' ? 'light' : 'dark');
+    });
+
+    test('logout returns to the v2 login', async ({ page }) => {
+      await page.click('.g2-profile__menu');
+      await page.getByRole('button', { name: 'Log out' }).click();
+
+      await page.waitForURL('/v2/login/');
+      await expect(page.getByTestId('v2-login-card')).toBeVisible();
+    });
+  });
+
+  test.describe('manage users (v2 CRUD)', () => {
+    test.use({ storageState: 'e2e/.auth/user.json' });
+
+    test.beforeEach(async ({ page }) => {
+      await page.goto('/v2/manage/users');
+    });
+
+    test('loads the users table', async ({ page }) => {
+      await expect(page.getByTestId('v2-users-new')).toBeVisible();
+      await expect(page.getByTestId('v2-users-table')).toBeVisible();
+      await expect(page.locator('tbody tr').first()).toBeVisible();
+    });
+
+    test('filters by search and role', async ({ page }) => {
+      const search = page.getByTestId('v2-users-search');
+      await search.fill('root');
+      await expect(page.locator('tbody tr')).toHaveCount(1);
+      await expect(page.getByTestId('v2-users-table')).toContainText('root');
+
+      await search.fill('no-such-email-xyz');
+      await expect(page.getByText('No users match the current filters.')).toBeVisible();
+    });
+
+    test('creates a user and shows it in the table', async ({ page }) => {
+      const email = `v2-user-${Date.now()}@gratia.mesh`;
+
+      await page.getByTestId('v2-users-new').click();
+      await page.getByTestId('v2-users-form-name').fill('V2 User');
+      await page.getByTestId('v2-users-form-email').fill(email);
+      await page.getByTestId('v2-users-form-password').fill('test-pass-123');
+      await page.getByTestId('v2-form-role-admin').check();
+
+      const createPromise = page.waitForResponse(
+        (r) => r.url().includes('/api/v1/users') && r.request().method() === 'POST',
+      );
+      await page.getByRole('button', { name: 'Create' }).click();
+      const createResp = await createPromise;
+      // El 409 es aceptable si el email ya existe de una corrida pasada.
+      expect(createResp.ok() || createResp.status() === 409).toBeTruthy();
+
+      await expect(page.getByText(email)).toBeVisible();
+    });
+
+    test('regenerates an API key and shows it in the dialog', async ({ page }) => {
+      const row = page.locator('tbody tr', { hasText: 'root' }).first();
+      await row.getByTestId('v2-users-apikey').click();
+
+      await expect(page.getByRole('dialog', { name: 'API key' })).toBeVisible();
+      await expect(page.locator('.g2-code')).toContainText(/sl_/);
+      const apiDialog = page.getByRole('dialog', { name: 'API key' });
+      await apiDialog.locator('footer.g2-dialog__footer').getByRole('button', { name: 'Close' }).click();
+      await expect(apiDialog).toBeHidden();
+    });
+
+    test('deletes a user via the confirm dialog', async ({ page }) => {
+      const email = `v2-user-${Date.now()}@gratia.mesh`;
+      await page.getByTestId('v2-users-new').click();
+      await page.getByTestId('v2-users-form-name').fill('V2 To Delete');
+      await page.getByTestId('v2-users-form-email').fill(email);
+      await page.getByTestId('v2-users-form-password').fill('test-pass-123');
+      await page.getByRole('button', { name: 'Create' }).click();
+      await expect(page.getByText(email)).toBeVisible();
+
+      const row = page.locator('tbody tr', { hasText: email });
+      await row.getByTestId('v2-users-delete').click();
+      const dialog = page.getByRole('alertdialog', { name: 'Delete user' });
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole('button', { name: 'Delete' }).click();
+
+      await expect(page.locator('tbody tr', { hasText: email })).toBeHidden({ timeout: 15000 });
+    });
+  });
+
+  test.describe('manage settings (v2)', () => {
+    test.use({ storageState: 'e2e/.auth/user.json' });
+
+    test.beforeEach(async ({ page }) => {
+      await page.goto('/v2/manage/settings');
+    });
+
+    test('loads settings and shows the save action disabled', async ({ page }) => {
+      await expect(page.getByTestId('v2-settings-name')).toBeVisible();
+      const save = page.getByTestId('v2-settings-save');
+      await expect(save).toBeVisible();
+      // Sin cambios: reiniciado el form con la carga, Save quedó disabled.
+      await expect(save).toBeDisabled();
+    });
+
+    test('edit value flags unsaved changes and saves', async ({ page }) => {
+      const name = page.getByTestId('v2-settings-name');
+      const original = await name.inputValue();
+      const next = original === 'GratiaMesh' ? 'GratiaMesh QA' : 'GratiaMesh';
+
+      await name.fill(next);
+      // Espera reacción reactiva de Alpine (x-model → dirty).
+      await expect(page.getByTestId('v2-settings-unsaved')).toBeVisible({ timeout: 5000 });
+
+      const savePromise = page.waitForResponse(
+        (r) => r.url().includes('/api/v1/app-settings') && r.request().method() === 'PATCH',
+      );
+      await page.getByTestId('v2-settings-save').click();
+      const saveResp = await savePromise;
+      expect(saveResp.ok()).toBeTruthy();
+
+      await expect(page.getByTestId('v2-settings-unsaved')).toBeHidden();
+      await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+
+      // Restaurar el valor original para no alterar el estado del entorno E2E.
+      await name.fill(original);
+      await page.getByTestId('v2-settings-save').click();
+      await savePromise;
+      await expect(page.getByTestId('v2-settings-unsaved')).toBeHidden();
+    });
+
+    test('navigation and scroll-spy highlight the active section', async ({ page }) => {
+      const navItem = page
+        .locator('.g2-settings__nav .g2-nav-item')
+        .filter({ hasText: 'Extraction' });
+      await navItem.click();
+
+      await expect(navItem).toHaveClass(/g2-nav-item--active/);
+      await expect(navItem).toBeInViewport();
+    });
+  });
+});
