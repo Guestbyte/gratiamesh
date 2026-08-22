@@ -273,7 +273,18 @@ func UpdateSandboxCommand(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/sandboxes", err)
 		return
 	}
-	writeSandboxCommandJSON(w, http.StatusOK, item)
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	synced := 0
+	syncErr := ""
+	if sandbox, serr := q.GetSandboxByID(ctx, item.SandboxID); serr == nil {
+		var syncE error
+		synced, syncE = syncMCPToolsForSandboxCommand(ctx, q, sandbox, item)
+		if syncE != nil {
+			syncErr = syncE.Error()
+		}
+	}
+	writeSandboxCommandSaveJSON(w, http.StatusOK, item, synced, syncErr)
 }
 
 func DeleteSandboxCommand(w http.ResponseWriter, r *http.Request) {

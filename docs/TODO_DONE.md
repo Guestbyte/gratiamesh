@@ -148,9 +148,17 @@ Fases −1/0 PoC Echo: ver mismo plan · seed `dev-baseline.json` · tests `poc_
 | Comandos `murcia_events`, `murcia_attractions` | ✅ |
 | Agente `murcia-events` (Murcia Tourism) | ✅ |
 
-**Siguiente (Murcia):** smoke cierre Fase 3 + commit cambios UI; polish Monaco / sync tool-schema — ver plan privado § post Fase 3.
+**Siguiente (Murcia):** smoke prod-like local · ampliar cobertura operator — ver plan privado § post Fase 3.
 
-## MCP PoC / Murcia — Fase 3 MVP (2026-08-22)
+## MCP PoC / Murcia — Fase 3 polish (2026-08-22)
+
+| Ítem | Nota |
+|------|------|
+| Monaco editor (command source, schema, test args, tool JSON) | ✅ `public/lib/ui/code-editor.js` |
+| Sync MCP tool al editar command | ✅ `sandbox_tool_sync.go` + respuesta `syncedTools` |
+| Filtro invocations por MCP server | ✅ `ToolInvocationsPanel` |
+| E2E `/admin/sandboxes` | ✅ `e2e/sandboxes.spec.ts` |
+| Docs admin + `sandboxes.config` | ✅ [`docs/SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) |
 
 | Ítem | Nota |
 |------|------|
@@ -163,7 +171,7 @@ Fases −1/0 PoC Echo: ver mismo plan · seed `dev-baseline.json` · tests `poc_
 | Playground scroll sesiones | ✅ |
 | PoC Echo prompts (add + fetch_post obligatorio) | ✅ seed `dev-baseline.json` |
 
-**Pendiente Fase 3:** commit sesión · smoke manual · Monaco editor · auto-sync tool al editar command · E2E sandboxes · docs `sandboxes.config`.
+**Pendiente post-Fase 3:** smoke prod-like local · tests operator ampliados.
 
 ---
 

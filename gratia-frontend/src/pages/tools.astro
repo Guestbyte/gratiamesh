@@ -117,7 +117,7 @@ export const prerender = true;
         </div>
         <div>
           <label class="block text-xs text-[var(--text-muted)] mb-1">Input schema (JSON)</label>
-          <textarea id="tool_input_schema" rows="6" class="input-field w-full font-mono text-xs" spellcheck="false"></textarea>
+          <div id="tool_input_schema_editor" class="gm-code-editor-mount"></div>
         </div>
         <p class="text-xs text-[var(--text-muted)]">
           MCP commands are defined in each sandbox. Manage sandboxes at
@@ -126,7 +126,7 @@ export const prerender = true;
       </div>
       <div id="tool-config-fields" class="hidden">
         <label class="block text-xs text-[var(--text-muted)] mb-1">Config (JSON)</label>
-        <textarea id="tool_config_json" rows="8" class="input-field w-full font-mono text-xs" spellcheck="false">{}</textarea>
+        <div id="tool_config_json_editor" class="gm-code-editor-mount"></div>
       </div>
       <label class="flex items-center gap-2 text-sm">
         <input type="checkbox" id="tool_enabled" checked />
@@ -141,6 +141,13 @@ export const prerender = true;
 
   <ToolInvocationDetailModal />
 
+  <style is:global>
+    .gm-code-editor-mount {
+      min-height: 160px;
+    }
+  </style>
+
+  <script src="/lib/ui/code-editor.js" is:inline></script>
   <script src="/lib/common.js" is:inline></script>
   <script src="/lib/ui/icons.js" is:inline></script>
   <script src="/lib/tool-invocations/panel.js" is:inline></script>
