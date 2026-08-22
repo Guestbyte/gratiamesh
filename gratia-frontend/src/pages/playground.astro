@@ -920,7 +920,11 @@ export const prerender = true;
                 <div class="message__avatar">${icon}</div>
                 <div class="message__content">
                   <div class="message__header">${headerTitle}</div>
-                  ${m.content ? `<div class="message__bubble ${isUser ? 'user' : 'assistant'}">${escapeHtml(m.content)}</div>` : ''}
+                  ${m.content
+                    ? `<div class="message__bubble ${isUser ? 'user' : 'assistant'}">${escapeHtml(m.content)}</div>`
+                    : (!isUser && tools.length
+                      ? `<div class="message__bubble assistant text-[var(--text-muted)] text-sm">Tools ejecutadas; el modelo no devolvió texto. Abre <strong>Tools</strong> para ver los resultados.</div>`
+                      : '')}
                   ${atts}
                   ${badges.length ? `<div class="message__meta">${badges.join('')}</div>` : ''}
                   ${thinkPanel}${toolsPanel}${knowPanel}${subPanel}

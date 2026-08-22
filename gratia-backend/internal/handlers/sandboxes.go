@@ -67,8 +67,7 @@ func ListSandboxes(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/sandboxes", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(items)
+	writeSandboxesJSON(w, items)
 }
 
 func CreateSandbox(w http.ResponseWriter, r *http.Request) {
@@ -105,9 +104,7 @@ func CreateSandbox(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/sandboxes", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	_ = json.NewEncoder(w).Encode(item)
+	writeSandboxJSON(w, http.StatusCreated, item)
 }
 
 func GetSandbox(w http.ResponseWriter, r *http.Request) {
@@ -121,8 +118,7 @@ func GetSandbox(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(item)
+	writeSandboxJSON(w, http.StatusOK, item)
 }
 
 func UpdateSandbox(w http.ResponseWriter, r *http.Request) {
@@ -165,8 +161,7 @@ func UpdateSandbox(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/sandboxes", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(item)
+	writeSandboxJSON(w, http.StatusOK, item)
 }
 
 func DeleteSandbox(w http.ResponseWriter, r *http.Request) {
@@ -193,8 +188,7 @@ func ListSandboxCommands(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/sandboxes", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(items)
+	writeSandboxCommandsJSON(w, items)
 }
 
 func CreateSandboxCommand(w http.ResponseWriter, r *http.Request) {
@@ -231,9 +225,7 @@ func CreateSandboxCommand(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/sandboxes", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	_ = json.NewEncoder(w).Encode(item)
+	writeSandboxCommandJSON(w, http.StatusCreated, item)
 }
 
 func UpdateSandboxCommand(w http.ResponseWriter, r *http.Request) {
@@ -269,8 +261,7 @@ func UpdateSandboxCommand(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/sandboxes", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(item)
+	writeSandboxCommandJSON(w, http.StatusOK, item)
 }
 
 func DeleteSandboxCommand(w http.ResponseWriter, r *http.Request) {
@@ -319,7 +310,7 @@ func PublishSandbox(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
-		"sandbox":  updated,
+		"sandbox":  newSandboxResponse(updated),
 		"snapshot": snapshot,
 	})
 }

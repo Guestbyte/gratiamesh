@@ -363,6 +363,7 @@ func (g *SupervisorGraph) invokeLeaf(ctx context.Context, msgs []*schema.Message
 	history := append([]*schema.Message(nil), msgs...)
 	llmCalls := 0
 	toolRounds := 0
+	emptyNudged := false
 
 	for {
 		resp, stop, err := g.generateChecked(ctx, history, budget, llmCalls)
@@ -375,7 +376,27 @@ func (g *SupervisorGraph) invokeLeaf(ctx context.Context, msgs []*schema.Message
 		llmCalls++
 
 		if len(resp.ToolCalls) == 0 {
-			return &SupervisorOutput{Message: resp}, nil
+			if strings.TrimSpace(resp.Content) != "" {
+				return &SupervisorOutput{Message: resp}, nil
+			}
+			// After tools: nudge / summarize tool results (parallel batches often go blank).
+			if toolRounds > 0 {
+				return g.recoverEmptyAfterTools(ctx, history, budget, llmCalls)
+			}
+			// First turn empty with no tools: some models (e.g. Gemini) occasionally
+			// return a blank completion for simple asks. Nudge once then continue.
+			if !emptyNudged {
+				emptyNudged = true
+				history = append(history, &schema.Message{
+					Role:    schema.User,
+					Content: emptyFirstTurnNudge,
+				})
+				continue
+			}
+			return &SupervisorOutput{Message: &schema.Message{
+				Role:    schema.Assistant,
+				Content: "No pude generar una respuesta. Inténtalo de nuevo o reformula la pregunta.",
+			}}, nil
 		}
 
 		if d := guardrails.CheckMaxToolRounds(budget, toolRounds); !d.Allow {
@@ -399,6 +420,59 @@ func (g *SupervisorGraph) invokeLeaf(ctx context.Context, msgs []*schema.Message
 		history = newHistory
 		// Loop: next Generate consumes tool results (counts toward max_llm_calls).
 	}
+}
+
+const emptyFirstTurnNudge = "Your previous reply was empty. Answer the user now. If arithmetic is needed, call the `add` tool. If posts are needed, call `fetch_post` (one or more times). Then give a short final answer."
+
+const emptyAfterToolsNudge = "Using only the tool results above, answer the user briefly in plain language. Do not call tools again."
+
+func (g *SupervisorGraph) recoverEmptyAfterTools(ctx context.Context, history []*schema.Message, budget *guardrails.RunBudget, llmCalls int) (*SupervisorOutput, error) {
+	nudgeHistory := append(append([]*schema.Message(nil), history...), &schema.Message{
+		Role:    schema.User,
+		Content: emptyAfterToolsNudge,
+	})
+	resp, stop, err := g.generateChecked(ctx, nudgeHistory, budget, llmCalls)
+	if err != nil {
+		return &SupervisorOutput{Message: &schema.Message{
+			Role:    schema.Assistant,
+			Content: summarizeToolMessages(history),
+		}}, nil
+	}
+	if stop != nil {
+		return stop, nil
+	}
+	if resp != nil && len(resp.ToolCalls) == 0 && strings.TrimSpace(resp.Content) != "" {
+		return &SupervisorOutput{Message: resp}, nil
+	}
+	return &SupervisorOutput{Message: &schema.Message{
+		Role:    schema.Assistant,
+		Content: summarizeToolMessages(history),
+	}}, nil
+}
+
+func summarizeToolMessages(history []*schema.Message) string {
+	var b strings.Builder
+	b.WriteString("Tool results:\n")
+	n := 0
+	for _, m := range history {
+		if m == nil || m.Role != schema.Tool {
+			continue
+		}
+		n++
+		name := strings.TrimSpace(m.Name)
+		if name == "" {
+			name = "tool"
+		}
+		b.WriteString("- ")
+		b.WriteString(name)
+		b.WriteString(": ")
+		b.WriteString(truncateForTelemetry(m.Content, 800))
+		b.WriteByte('\n')
+	}
+	if n == 0 {
+		return "Tools ran but the model returned no final answer. Try asking again."
+	}
+	return strings.TrimRight(b.String(), "\n")
 }
 
 type toolRoundResult struct {

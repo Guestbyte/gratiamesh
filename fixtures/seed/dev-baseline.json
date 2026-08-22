@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Local dev baseline: LLMs, file knowledge, leaf + supervisor agents with guardrails.",
+  "description": "Local dev baseline: LLMs, file knowledge, leaf + supervisor agents, and PoC Echo (MCP add + fetch_post).",
   "sandboxes": [
     {
       "name": "poc-python",
@@ -11,16 +11,40 @@
       "commands": [
         {
           "name": "add",
-          "description": "Add two numbers and return a JSON result with the sum.",
+          "description": "Sum numbers. Prefer {\"numbers\":[...]} with EXACT values from prior tool results. Also supports {\"a\":x,\"b\":y}.",
+          "input_schema": {
+            "type": "object",
+            "description": "Sum numbers. Prefer numbers:[...] with EXACT values from prior tool results (e.g. userId).",
+            "properties": {
+              "numbers": {
+                "type": "array",
+                "description": "List of numbers to sum (copy EXACTLY from previous tool results)",
+                "items": { "type": "number" },
+                "minItems": 1
+              },
+              "a": { "type": "number", "description": "First operand (only if not using numbers)" },
+              "b": { "type": "number", "description": "Second operand (only if not using numbers)" }
+            }
+          },
+          "source_code": "def execute(input: dict) -> dict:\n    if \"numbers\" in input and input.get(\"numbers\") is not None:\n        raw = input.get(\"numbers\")\n        if not isinstance(raw, list) or len(raw) == 0:\n            return {\"ok\": False, \"error\": \"numbers must be a non-empty list of numbers\"}\n        vals = []\n        for i, item in enumerate(raw):\n            try:\n                vals.append(float(item))\n            except (TypeError, ValueError):\n                return {\"ok\": False, \"error\": f\"numbers[{i}] is not a number: {item!r}\"}\n        total = sum(vals)\n        if all(float(v).is_integer() for v in vals):\n            total = int(total)\n            vals = [int(v) for v in vals]\n        return {\"ok\": True, \"data\": {\"sum\": total, \"numbers\": vals, \"count\": len(vals)}}\n\n    if \"a\" not in input or \"b\" not in input:\n        return {\"ok\": False, \"error\": \"provide either numbers:[...] or both a and b\"}\n    try:\n        a = float(input.get(\"a\"))\n        b = float(input.get(\"b\"))\n    except (TypeError, ValueError):\n        return {\"ok\": False, \"error\": \"a and b must be numbers\"}\n    total = a + b\n    if float(a).is_integer() and float(b).is_integer():\n        total = int(total)\n        a, b = int(a), int(b)\n    return {\"ok\": True, \"data\": {\"sum\": total, \"a\": a, \"b\": b}}\n"
+        },
+        {
+          "name": "fetch_post",
+          "description": "Fetch a demo blog post from the public JSONPlaceholder API (internet).",
           "input_schema": {
             "type": "object",
             "properties": {
-              "a": { "type": "number", "description": "First operand" },
-              "b": { "type": "number", "description": "Second operand" }
+              "post_id": {
+                "type": "integer",
+                "description": "Post id (1-100)",
+                "minimum": 1,
+                "maximum": 100,
+                "default": 1
+              }
             },
-            "required": ["a", "b"]
+            "required": ["post_id"]
           },
-          "source_code": "def execute(input: dict) -> dict:\n    a = input.get(\"a\")\n    b = input.get(\"b\")\n    return {\"ok\": True, \"data\": {\"sum\": a + b, \"a\": a, \"b\": b}}\n"
+          "source_code": "def execute(input: dict) -> dict:\n    import json\n    import urllib.error\n    import urllib.request\n\n    post_id = input.get(\"post_id\", 1)\n    try:\n        post_id = int(post_id)\n    except (TypeError, ValueError):\n        return {\"ok\": False, \"error\": \"post_id must be an integer\"}\n    if post_id < 1 or post_id > 100:\n        return {\"ok\": False, \"error\": \"post_id must be between 1 and 100 inclusive\"}\n\n    url = f\"https://jsonplaceholder.typicode.com/posts/{post_id}\"\n    req = urllib.request.Request(\n        url,\n        headers={\"Accept\": \"application/json\", \"User-Agent\": \"gratiamesh-mcp-poc/1.0\"},\n    )\n    try:\n        with urllib.request.urlopen(req, timeout=10) as resp:\n            data = json.loads(resp.read().decode(\"utf-8\"))\n    except urllib.error.HTTPError as e:\n        return {\"ok\": False, \"error\": f\"HTTP {e.code}\"}\n    except Exception as e:\n        return {\"ok\": False, \"error\": str(e)}\n\n    return {\n        \"ok\": True,\n        \"data\": {\n            \"id\": data.get(\"id\"),\n            \"userId\": data.get(\"userId\"),\n            \"title\": data.get(\"title\"),\n            \"body\": data.get(\"body\"),\n            \"source\": url,\n        },\n    }\n"
         }
       ]
     }
@@ -40,7 +64,7 @@
     {
       "name": "add",
       "tool_type": "mcp",
-      "description": "Add two numbers through the Phase -1 MCP sandbox.",
+      "description": "Sum numbers via MCP. Prefer numbers:[...] copying EXACT values from prior fetch_post results. Also supports a+b.",
       "enabled": true,
       "config": {
         "mcp_server_name": "poc-python",
@@ -49,10 +73,38 @@
         "input_schema": {
           "type": "object",
           "properties": {
+            "numbers": {
+              "type": "array",
+              "description": "List of numbers to sum (copy EXACTLY from previous tool results)",
+              "items": { "type": "number" },
+              "minItems": 1
+            },
             "a": { "type": "number", "description": "First operand" },
             "b": { "type": "number", "description": "Second operand" }
+          }
+        }
+      }
+    },
+    {
+      "name": "fetch_post",
+      "tool_type": "mcp",
+      "description": "Fetch a demo blog post from the public JSONPlaceholder API over the internet (post_id 1-100 inclusive; 50 is valid).",
+      "enabled": true,
+      "config": {
+        "mcp_server_name": "poc-python",
+        "mcp_tool_name": "fetch_post",
+        "timeout_ms": 15000,
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "post_id": {
+              "type": "integer",
+              "description": "Post id 1-100 inclusive",
+              "minimum": 1,
+              "maximum": 100
+            }
           },
-          "required": ["a", "b"]
+          "required": ["post_id"]
         }
       }
     }
@@ -264,10 +316,10 @@
       "agent_type": "leaf",
       "llm": "gemini-2.5-flash-lite",
       "enabled": true,
-      "description": "Phase -1 validation agent for MCP tool calling against the Python PoC sandbox.",
-      "temperature": 0.0,
-      "chat_memory_limit": 10,
-      "system_prompt": "Eres un agente de validacion tecnica para GratiaMesh. Cuando el usuario te pida sumar dos numeros, debes llamar la tool `add` con los operandos correctos y responder con el resultado numerico de forma breve. Si la peticion no es una suma simple, explica que solo validas esa capacidad."
+      "description": "Multi-tool orchestration PoC: fetch_post + add.",
+      "temperature": 0.1,
+      "chat_memory_limit": 20,
+      "system_prompt": "Eres un agente de validacion tecnica GratiaMesh. Tools MCP:\n1) add — suma numeros. Preferido: {\"numbers\":[...]} con valores EXACTOS de tools previas. Alternativa: {\"a\":x,\"b\":y}.\n2) fetch_post(post_id) — post JSONPlaceholder (post_id 1-100 inclusive; 50 es valido). Devuelve data con: id, userId, title, body, source.\n\nComo responder segun la pregunta:\n- Si pide TODOS los datos / el post completo / detalle: incluye en la respuesta final TODOS los campos del resultado (id, userId, title, body, source). No te limites a userId.\n- Si pide sumar userId (u otro campo) de varios posts: (1) fetch_post por cada id, (2) copia EXACTOS esos valores, (3) un add con {\"numbers\":[...]}, (4) responde con el sum.\n- Si pide un campo concreto (p.ej. solo title), responde solo ese campo.\n\nReglas:\n- NUNCA inventes errores de rango ni operandos ni contenidos de posts.\n- Tras las tools, SIEMPRE escribe una respuesta final breve pero completa respecto a lo pedido. Nunca dejes la respuesta vacia."
     },
     {
       "indicator": "chat-assistant",
@@ -331,7 +383,7 @@
   "agent_tools": [
     {
       "agent_indicator": "poc-echo",
-      "tools": ["add"]
+      "tools": ["add", "fetch_post"]
     }
   ]
 }

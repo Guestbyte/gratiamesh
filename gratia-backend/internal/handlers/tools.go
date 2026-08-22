@@ -26,8 +26,7 @@ func ListTools(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/tools", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(items)
+	writeToolsJSON(w, items)
 }
 
 func CreateTool(w http.ResponseWriter, r *http.Request) {
@@ -49,9 +48,7 @@ func CreateTool(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/tools", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	_ = json.NewEncoder(w).Encode(tool)
+	writeToolJSON(w, http.StatusCreated, tool)
 }
 
 func GetTool(w http.ResponseWriter, r *http.Request) {
@@ -65,8 +62,7 @@ func GetTool(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(tool)
+	writeToolJSON(w, http.StatusOK, tool)
 }
 
 func UpdateTool(w http.ResponseWriter, r *http.Request) {
@@ -93,8 +89,7 @@ func UpdateTool(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/tools", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(tool)
+	writeToolJSON(w, http.StatusOK, tool)
 }
 
 func DeleteTool(w http.ResponseWriter, r *http.Request) {
@@ -125,8 +120,7 @@ func GetAgentTools(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/tools", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(tools)
+	writeToolsJSON(w, tools)
 }
 
 func SetAgentTools(w http.ResponseWriter, r *http.Request) {
