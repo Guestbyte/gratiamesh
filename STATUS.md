@@ -26,7 +26,7 @@
 |------|-----------|
 | **Wave 1** | Dead code `src/lib/chat/*`; `httpx.ParsePagination`; split `supervisor.go` + `knowledge_graph.go` (6 ficheros); playground → `public/lib/playground/page.js`. Plan: [`.omo/plans/gratiamesh-refactor-plan.md`](.omo/plans/gratiamesh-refactor-plan.md). |
 | **Wave 2a** | Helpers `pgField` / `pgTime` / `formatDurationSecs` → `common.js`; `knowledge/page.js` **4.164 LOC** (split completo pospuesto); E2E `knowledge-detail.spec.ts`. |
-| **Murcia** | Fases −1/0/1/2 ✅ · **Fase 3 ✅** (operator, `/admin/sandboxes`, invocations, filtros, deploy, Monaco, sync tool/command, E2E). Ver [`docs/SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md). |
+| **Murcia** | Fases −1/0/1/2/3 ✅ (prod local validado). Capacidad sandbox/MCP cerrada como caso técnico; pack Murcia extra no priorizado. Siguiente plataforma: [`docs/SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md) Fase 4/5. |
 
 ## Avance reciente (2026-08-22) — MCP PoC Fase 1 + doom-loop
 

@@ -148,7 +148,7 @@ Fases −1/0 PoC Echo: ver mismo plan · seed `dev-baseline.json` · tests `poc_
 | Comandos `murcia_events`, `murcia_attractions` | ✅ |
 | Agente `murcia-events` (Murcia Tourism) | ✅ |
 
-**Siguiente (Murcia):** smoke prod-like local · ampliar cobertura operator — ver plan privado § post Fase 3.
+**Siguiente:** plataforma sandbox genérica — [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) Fase 4 (KEDA / multi-lang / workflows) o Fase 5 (MCP externo). Pack Murcia extra no priorizado.
 
 ## MCP PoC / Murcia — Fase 3 polish (2026-08-22)
 
@@ -159,6 +159,8 @@ Fases −1/0 PoC Echo: ver mismo plan · seed `dev-baseline.json` · tests `poc_
 | Filtro invocations por MCP server | ✅ `ToolInvocationsPanel` |
 | E2E `/admin/sandboxes` | ✅ `e2e/sandboxes.spec.ts` |
 | Docs admin + `sandboxes.config` | ✅ [`docs/SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) |
+| Smoke prod k8s (`gratiamesh.prod.local`) + operator enable | ✅ NetworkPolicy ipBlock + deploy validado |
+| Tests operator Deploy/Stop/Restart/Logs (fake clientset) | ✅ `internal/sandbox/operator/k8s_test.go` |
 
 | Ítem | Nota |
 |------|------|
@@ -171,7 +173,7 @@ Fases −1/0 PoC Echo: ver mismo plan · seed `dev-baseline.json` · tests `poc_
 | Playground scroll sesiones | ✅ |
 | PoC Echo prompts (add + fetch_post obligatorio) | ✅ seed `dev-baseline.json` |
 
-**Pendiente post-Fase 3:** smoke prod-like local · tests operator ampliados.
+**Pendiente post-Fase 3:** ninguno bloqueante · siguiente = SANDBOX_PLAN Fase 4/5 (no pack Murcia).
 
 ---
 

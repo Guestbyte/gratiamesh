@@ -23,7 +23,7 @@ import (
 )
 
 type k8sOperator struct {
-	clientset *kubernetes.Clientset
+	clientset kubernetes.Interface
 	metrics   *metricsclientset.Clientset
 	namespace string
 }
