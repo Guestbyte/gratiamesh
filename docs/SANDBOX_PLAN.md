@@ -744,6 +744,23 @@ Para tools con tráfico alto, mantener un pool de N pods "calientes" con la imag
 - ❌ No permite imports fuera de la whitelist.
 - ❌ No hay marketplace (D2: marketplace es futuro).
 
+### 8.5 Escalado y recursos por sandbox (idea — Fase 3 operator)
+
+> **Estado 2026-08-22:** no implementado. Hoy cada MCP server se despliega con manifiesto k8s manual (`replicas: 1`, sin limits en dev). La arquitectura multi-pod por sandbox **sí** permite escalar por dominio cuando exista el operator.
+
+**Objetivo:** el admin configura desde UI (o `sandboxes.config` JSON) por sandbox:
+
+| Campo | Ejemplo | Efecto (operator) |
+|-------|---------|-------------------|
+| `replicas` | `1` → `3` | `Deployment.spec.replicas` |
+| `resources.requests/limits` | `cpu: 500m`, `memory: 512Mi` | container resources |
+| `timeout_seconds` | `120` | alineado con `tools.config.timeout_ms` |
+| `autoscaling` (opt-in Fase 4) | KEDA min/max | `ScaledObject` por sandbox |
+
+**Prerequisitos:** Fase 3 operator K8s (§14); opcional Fase 4 KEDA para scale-to-zero en modo B script-based (§6).
+
+**Fuera de alcance inmediato:** no añadir targets `make` ad hoc por sandbox; el operator o Helm values unificados son el camino producto.
+
 ---
 
 ## 9. Versioning

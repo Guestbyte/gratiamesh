@@ -26,7 +26,7 @@
 |------|-----------|
 | **Wave 1** | Dead code `src/lib/chat/*`; `httpx.ParsePagination`; split `supervisor.go` + `knowledge_graph.go` (6 ficheros); playground → `public/lib/playground/page.js`. Plan: [`.omo/plans/gratiamesh-refactor-plan.md`](.omo/plans/gratiamesh-refactor-plan.md). |
 | **Wave 2a** | Helpers `pgField` / `pgTime` / `formatDurationSecs` → `common.js`; `knowledge/page.js` **4.164 LOC** (split completo pospuesto); E2E `knowledge-detail.spec.ts`. |
-| **Murcia** | Fases −1/0/1 ✅ · **siguiente: Fase 2** (sandbox `murcia-tourism` + agente real). Plan privado: `docs/private/docs/PLAN_MURCIA_AGENT_TOOLS.md`. |
+| **Murcia** | Fases −1/0/1/2 ✅ · **siguiente: Fase 3** (admin UX + operator). Plan privado: `docs/private/docs/PLAN_MURCIA_AGENT_TOOLS.md`. |
 
 ## Avance reciente (2026-08-22) — MCP PoC Fase 1 + doom-loop
 

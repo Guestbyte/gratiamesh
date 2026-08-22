@@ -140,6 +140,16 @@ Plan: [`PLAN_RESPONSES_API.md`](PLAN_RESPONSES_API.md) · manual: [`PLAYGROUND_R
 
 Fases −1/0 PoC Echo: ver mismo plan · seed `dev-baseline.json` · tests `poc_echo_orchestration_test.go`.
 
+## MCP PoC / Murcia — Fase 2 ✅ (2026-08-22)
+
+| Ítem | Nota |
+|------|------|
+| Sandbox `murcia-tourism` + pod MCP dedicado | ✅ |
+| Comandos `murcia_events`, `murcia_attractions` | ✅ |
+| Agente `murcia-events` (Murcia Tourism) | ✅ |
+
+**Siguiente:** Fase 3 (admin UX + operator) — ver `docs/private/docs/PLAN_MURCIA_AGENT_TOOLS.md` § Fase 3.
+
 ---
 
 ## Refactor wave 1 — file splits + dead code (2026-08-22)
