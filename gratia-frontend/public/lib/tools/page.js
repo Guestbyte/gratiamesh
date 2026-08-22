@@ -7,6 +7,36 @@
   let commandsBySandbox = {};
   let editingToolId = null;
 
+  const TOOL_EDITOR_IDS = {
+    inputSchema: 'tool-input-schema',
+    configJson: 'tool-config-json',
+  };
+
+  async function mountToolEditors(inputSchemaText, configText, type) {
+    if (!window.GMCodeEditor) return;
+    if (type === 'mcp') {
+      GMCodeEditor.dispose(TOOL_EDITOR_IDS.configJson);
+      await GMCodeEditor.create('tool_input_schema_editor', {
+        id: TOOL_EDITOR_IDS.inputSchema,
+        language: 'json',
+        value: inputSchemaText,
+        height: '180px',
+      });
+    } else {
+      GMCodeEditor.dispose(TOOL_EDITOR_IDS.inputSchema);
+      await GMCodeEditor.create('tool_config_json_editor', {
+        id: TOOL_EDITOR_IDS.configJson,
+        language: 'json',
+        value: configText,
+        height: '220px',
+      });
+    }
+  }
+
+  function toolEditorValue(id) {
+    return window.GMCodeEditor ? GMCodeEditor.getValue(id) : '';
+  }
+
   function escapeHtml(s) {
     if (!s) return '';
     const d = document.createElement('div');
@@ -204,38 +234,42 @@
     document.getElementById('tool-config-fields')?.classList.toggle('hidden', type === 'mcp');
   }
 
-  function openToolModal(id) {
+  async function openToolModal(id) {
     editingToolId = id || null;
     document.getElementById('toolForm').reset();
     fillMcpSelects();
     const titleEl = document.querySelector('#toolModal .gm-modal__title');
     if (titleEl) titleEl.textContent = id ? 'Edit Tool' : 'New Tool';
+    let type = 'mcp';
+    let inputSchemaText = JSON.stringify({ type: 'object', properties: {} }, null, 2);
+    let configText = '{}';
     if (id) {
       const t = toolsCache.find((x) => x.id === id);
       if (!t) return;
       document.getElementById('tool_name').value = t.name;
-      document.getElementById('tool_type').value = toolType(t);
+      type = toolType(t);
+      document.getElementById('tool_type').value = type;
       document.getElementById('tool_description').value = t.description?.String || t.description || '';
       document.getElementById('tool_enabled').checked = t.enabled !== false;
       const cfg = parseConfig(t.config);
-      if (toolType(t) === 'mcp') {
+      if (type === 'mcp') {
         document.getElementById('tool_mcp_server').value = cfg.mcp_server_name || '';
         fillCommandSelect(cfg.mcp_tool_name || t.name);
         document.getElementById('tool_mcp_command').value = cfg.mcp_tool_name || t.name;
-        document.getElementById('tool_input_schema').value = JSON.stringify(cfg.input_schema || { type: 'object' }, null, 2);
+        inputSchemaText = JSON.stringify(cfg.input_schema || { type: 'object' }, null, 2);
         const timeoutSec = Math.max(1, Math.round((cfg.timeout_ms || 60000) / 1000));
         document.getElementById('tool_timeout_sec').value = timeoutSec;
       } else {
-        document.getElementById('tool_config_json').value = JSON.stringify(cfg, null, 2);
+        configText = JSON.stringify(cfg, null, 2);
       }
     } else {
       document.getElementById('tool_type').value = 'mcp';
       document.getElementById('tool_enabled').checked = true;
-      document.getElementById('tool_input_schema').value = JSON.stringify({ type: 'object', properties: {} }, null, 2);
       document.getElementById('tool_timeout_sec').value = '60';
     }
     toggleToolTypeFields();
     window.GMModals?.toolModal?.open();
+    await mountToolEditors(inputSchemaText, configText, type);
   }
 
   async function syncLinkedCommandTimeout(mcpServerName, commandName, timeoutSec) {
@@ -271,7 +305,7 @@
     if (type === 'mcp') {
       let inputSchema = { type: 'object' };
       try {
-        inputSchema = JSON.parse(document.getElementById('tool_input_schema').value || '{}');
+        inputSchema = JSON.parse(toolEditorValue(TOOL_EDITOR_IDS.inputSchema) || '{}');
       } catch {
         alert('Invalid input_schema JSON');
         return;
@@ -284,7 +318,7 @@
       };
     } else {
       try {
-        config = JSON.parse(document.getElementById('tool_config_json').value || '{}');
+        config = JSON.parse(toolEditorValue(TOOL_EDITOR_IDS.configJson) || '{}');
       } catch {
         alert('Invalid config JSON');
         return;

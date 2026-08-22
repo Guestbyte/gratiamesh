@@ -108,6 +108,19 @@ func writeSandboxCommandJSON(w http.ResponseWriter, status int, c db.GratiaSandb
 	_ = json.NewEncoder(w).Encode(newSandboxCommandResponse(c))
 }
 
+func writeSandboxCommandSaveJSON(w http.ResponseWriter, status int, c db.GratiaSandboxCommand, syncedTools int, syncErr string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	payload := map[string]interface{}{
+		"command":     newSandboxCommandResponse(c),
+		"syncedTools": syncedTools,
+	}
+	if syncErr != "" {
+		payload["syncError"] = syncErr
+	}
+	_ = json.NewEncoder(w).Encode(payload)
+}
+
 func writeSandboxCommandsJSON(w http.ResponseWriter, items []db.GratiaSandboxCommand) {
 	out := make([]sandboxCommandResponse, len(items))
 	for i, c := range items {

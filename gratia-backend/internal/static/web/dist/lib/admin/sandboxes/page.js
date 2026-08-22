@@ -12,6 +12,42 @@
     return {"ok": True, "data": input}
 `;
 
+  const EDITOR_IDS = {
+    cmdSchema: 'cmd-input-schema',
+    cmdSource: 'cmd-source-code',
+    testArgs: 'test-args-json',
+  };
+
+  async function mountCommandEditors(schemaText, sourceText) {
+    if (!window.GMCodeEditor) return;
+    await GMCodeEditor.create('cmd_input_schema_editor', {
+      id: EDITOR_IDS.cmdSchema,
+      language: 'json',
+      value: schemaText,
+      height: '140px',
+    });
+    await GMCodeEditor.create('cmd_source_code_editor', {
+      id: EDITOR_IDS.cmdSource,
+      language: 'python',
+      value: sourceText,
+      height: '320px',
+    });
+  }
+
+  async function mountTestArgsEditor(value) {
+    if (!window.GMCodeEditor) return;
+    await GMCodeEditor.create('test_args_json_editor', {
+      id: EDITOR_IDS.testArgs,
+      language: 'json',
+      value: value || '{}',
+      height: '160px',
+    });
+  }
+
+  function editorValue(id) {
+    return window.GMCodeEditor ? GMCodeEditor.getValue(id) : '';
+  }
+
   function escapeHtml(s) {
     if (!s) return '';
     const d = document.createElement('div');
@@ -756,10 +792,12 @@
       .join('');
   }
 
-  function openCommandFormModal(sandboxId, commandId) {
+  async function openCommandFormModal(sandboxId, commandId) {
     document.getElementById('commandForm')?.reset();
     document.getElementById('cmd_sandbox_id').value = sandboxId;
     const titleEl = document.querySelector('#commandFormModal .gm-modal__title');
+    let schemaText;
+    let sourceText;
     if (commandId) {
       const cmd = (commandsBySandbox[sandboxId] || []).find((c) => c.id === commandId);
       if (!cmd) return;
@@ -769,17 +807,18 @@
       document.getElementById('cmd_description').value = pgText(cmd.description);
       document.getElementById('cmd_enabled').checked = cmd.enabled !== false;
       document.getElementById('cmd_timeout_sec').value = String(cmd.executionTimeoutSec ?? cmd.execution_timeout_sec ?? 30);
-      document.getElementById('cmd_input_schema').value = schemaToText(cmd.inputSchema ?? cmd.input_schema);
-      document.getElementById('cmd_source_code').value = cmd.sourceCode || cmd.source_code || DEFAULT_SOURCE;
+      schemaText = schemaToText(cmd.inputSchema ?? cmd.input_schema);
+      sourceText = cmd.sourceCode || cmd.source_code || DEFAULT_SOURCE;
     } else {
       if (titleEl) titleEl.textContent = 'New command';
       document.getElementById('cmd_id').value = '';
       document.getElementById('cmd_enabled').checked = true;
       document.getElementById('cmd_timeout_sec').value = '30';
-      document.getElementById('cmd_input_schema').value = JSON.stringify({ type: 'object', properties: {} }, null, 2);
-      document.getElementById('cmd_source_code').value = DEFAULT_SOURCE;
+      schemaText = JSON.stringify({ type: 'object', properties: {} }, null, 2);
+      sourceText = DEFAULT_SOURCE;
     }
     window.GMModals?.commandFormModal?.open();
+    await mountCommandEditors(schemaText, sourceText);
   }
 
   async function saveCommand(e) {
@@ -788,8 +827,14 @@
     const cmdId = document.getElementById('cmd_id').value.trim();
     const name = document.getElementById('cmd_name').value.trim();
     let inputSchema;
+    const schemaRaw = editorValue(EDITOR_IDS.cmdSchema);
+    const sourceCode = editorValue(EDITOR_IDS.cmdSource);
+    if (!sourceCode.trim()) {
+      alert('Source code is required');
+      return;
+    }
     try {
-      inputSchema = JSON.parse(document.getElementById('cmd_input_schema').value || '{}');
+      inputSchema = JSON.parse(schemaRaw || '{}');
     } catch {
       alert('Invalid input_schema JSON');
       return;
@@ -800,7 +845,7 @@
       enabled: document.getElementById('cmd_enabled').checked,
       execution_timeout_sec: parseInt(document.getElementById('cmd_timeout_sec').value || '30', 10),
       input_schema: inputSchema,
-      source_code: document.getElementById('cmd_source_code').value,
+      source_code: sourceCode,
     };
     const url = cmdId
       ? `/api/v1/sandboxes/${sandboxId}/commands/${cmdId}`
@@ -816,9 +861,17 @@
       alert('Save command failed: ' + (err.error || res.status));
       return;
     }
+    const payload = await res.json().catch(() => ({}));
+    const synced = payload.syncedTools ?? payload.synced_tools ?? 0;
+    const syncErr = payload.syncError ?? payload.sync_error;
     window.GMModals?.commandFormModal?.close();
     await refresh();
     renderCommandsList(sandboxId);
+    if (synced > 0) {
+      alert(`Command saved. Updated ${synced} linked MCP tool${synced === 1 ? '' : 's'}.`);
+    } else if (syncErr) {
+      alert(`Command saved, but tool sync failed: ${syncErr}`);
+    }
   }
 
   async function deleteCommand(sandboxId, commandId) {
@@ -835,19 +888,19 @@
     renderCommandsList(sandboxId);
   }
 
-  function openTestCommandModal(sandboxId, commandId) {
+  async function openTestCommandModal(sandboxId, commandId) {
     const cmd = (commandsBySandbox[sandboxId] || []).find((c) => c.id === commandId);
     if (!cmd) return;
     document.getElementById('test_sandbox_id').value = sandboxId;
     document.getElementById('test_command_id').value = commandId;
     document.getElementById('test_command_label').textContent = cmd.name;
-    document.getElementById('test_args_json').value = '{}';
     const pre = document.getElementById('test_result');
     if (pre) {
       pre.textContent = '';
       pre.classList.add('hidden');
     }
     window.GMModals?.testCommandModal?.open();
+    await mountTestArgsEditor('{}');
   }
 
   async function runTestCommand() {
@@ -855,7 +908,7 @@
     const commandId = document.getElementById('test_command_id').value;
     let args;
     try {
-      args = JSON.parse(document.getElementById('test_args_json').value || '{}');
+      args = JSON.parse(editorValue(EDITOR_IDS.testArgs) || '{}');
     } catch {
       alert('Invalid arguments JSON');
       return;

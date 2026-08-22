@@ -67,6 +67,10 @@
     return new Date(raw).getTime();
   }
 
+  function rowMCPServer(row) {
+    return row.mcpServer ?? row.mcp_server ?? '';
+  }
+
   function getFilters() {
     if (!root) return {};
     const val = (name) => root.querySelector(`[data-inv-filter="${name}"]`)?.value ?? '';
@@ -74,6 +78,7 @@
       time: val('time') || 'all',
       agent: val('agent'),
       tool: val('tool'),
+      sandbox: val('sandbox'),
       latency: val('latency') || 'any',
       status: val('status') || 'all',
     };
@@ -86,6 +91,7 @@
     }
     if (f.agent && rowAgentName(row) !== f.agent) return false;
     if (f.tool && rowToolName(row) !== f.tool) return false;
+    if (f.sandbox && rowMCPServer(row) !== f.sandbox) return false;
     const ms = rowLatency(row);
     if (f.latency === 'fast' && ms >= 1000) return false;
     if (f.latency === 'medium' && (ms < 1000 || ms > 5000)) return false;
@@ -181,11 +187,14 @@
     if (!root) return;
     const agentSel = root.querySelector('[data-inv-filter="agent"]');
     const toolSel = root.querySelector('[data-inv-filter="tool"]');
+    const sandboxSel = root.querySelector('[data-inv-filter="sandbox"]');
     const prevAgent = agentSel?.value || '';
     const prevTool = toolSel?.value || '';
+    const prevSandbox = sandboxSel?.value || '';
 
     const agents = [...new Set(cache.map(rowAgentName).filter(Boolean))].sort();
     const tools = [...new Set(cache.map(rowToolName).filter(Boolean))].sort();
+    const sandboxes = [...new Set(cache.map(rowMCPServer).filter(Boolean))].sort();
 
     if (agentSel) {
       agentSel.innerHTML =
@@ -198,6 +207,12 @@
         '<option value="">All tools</option>' +
         tools.map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
       if (tools.includes(prevTool)) toolSel.value = prevTool;
+    }
+    if (sandboxSel) {
+      sandboxSel.innerHTML =
+        '<option value="">All MCP servers</option>' +
+        sandboxes.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+      if (sandboxes.includes(prevSandbox)) sandboxSel.value = prevSandbox;
     }
   }
 
