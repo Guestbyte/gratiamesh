@@ -66,10 +66,12 @@ func ToolExecMetaFromContext(ctx context.Context) (ToolExecMeta, bool) {
 // RunTrace accumulates knowledge collections that meaningfully contributed
 // chunks during one agent invocation (pre-inject RAG and/or search_knowledge).
 type RunTrace struct {
-	mu            sync.Mutex
-	hits          map[string]*KnowledgeHit
-	order         []string
+	mu             sync.Mutex
+	hits           map[string]*KnowledgeHit
+	order          []string
 	toolExecutions []ToolExecutionHit
+	doomLastFP     string
+	doomConsecutive int
 }
 
 // WithRunTrace attaches a fresh accumulator to ctx.

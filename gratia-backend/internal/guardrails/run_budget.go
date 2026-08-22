@@ -12,7 +12,11 @@ const (
 	KindSpendCap           = "spend_cap"
 	KindMaxRetries         = "max_retries"
 	KindRequireRAGCitation = "require_rag_citation"
+	KindDoomLoop           = "doom_loop"
 )
+
+// DefaultDoomLoopThreshold is used when run_budget omits doom_loop_threshold (0 = off).
+const DefaultDoomLoopThreshold = 0
 
 // DefaultMaxToolRounds is used when run_budget omits max_tool_rounds (legacy leaf loop).
 const DefaultMaxToolRounds = 10
@@ -33,9 +37,12 @@ type RunBudget struct {
 	MaxToolRounds     int    `json:"max_tool_rounds,omitempty"`
 	SpendCapMessage   string `json:"spend_cap_message,omitempty"`
 	MaxRetriesMessage string `json:"max_retries_message,omitempty"`
+	DoomLoopThreshold int    `json:"doom_loop_threshold,omitempty"`
 	// ToolRoundsSet is true when max_tool_rounds was present in JSON (including 0).
 	// Internal: not serialized; set by ParseRunBudget.
 	ToolRoundsSet bool `json:"-"`
+	// DoomLoopThresholdSet is true when doom_loop_threshold was present in JSON.
+	DoomLoopThresholdSet bool `json:"-"`
 }
 
 // ParseRunBudget decodes JSONB. Empty/null → (nil, nil).
@@ -52,6 +59,7 @@ func ParseRunBudget(raw []byte) (*RunBudget, error) {
 		return nil, fmt.Errorf("parse run_budget: %w", err)
 	}
 	_, b.ToolRoundsSet = probe["max_tool_rounds"]
+	_, b.DoomLoopThresholdSet = probe["doom_loop_threshold"]
 	b.SpendCapMessage = strings.TrimSpace(b.SpendCapMessage)
 	b.MaxRetriesMessage = strings.TrimSpace(b.MaxRetriesMessage)
 	return &b, nil
@@ -63,9 +71,10 @@ func NormalizeRunBudget(b *RunBudget) (*RunBudget, error) {
 		return nil, nil
 	}
 	out := &RunBudget{
-		SpendCapMessage:   b.SpendCapMessage,
-		MaxRetriesMessage: b.MaxRetriesMessage,
-		ToolRoundsSet:     b.ToolRoundsSet,
+		SpendCapMessage:      b.SpendCapMessage,
+		MaxRetriesMessage:    b.MaxRetriesMessage,
+		ToolRoundsSet:        b.ToolRoundsSet,
+		DoomLoopThresholdSet: b.DoomLoopThresholdSet,
 	}
 	if b.MaxTokensPerRun < 0 {
 		return nil, fmt.Errorf("max_tokens_per_run must be >= 0")
@@ -76,10 +85,14 @@ func NormalizeRunBudget(b *RunBudget) (*RunBudget, error) {
 	if b.MaxToolRounds < 0 {
 		return nil, fmt.Errorf("max_tool_rounds must be >= 0")
 	}
+	if b.DoomLoopThreshold < 0 {
+		return nil, fmt.Errorf("doom_loop_threshold must be >= 0")
+	}
 	out.MaxTokensPerRun = b.MaxTokensPerRun
 	out.MaxLLMCalls = b.MaxLLMCalls
 	out.MaxToolRounds = b.MaxToolRounds
-	if out.MaxTokensPerRun == 0 && out.MaxLLMCalls == 0 && !out.ToolRoundsSet {
+	out.DoomLoopThreshold = b.DoomLoopThreshold
+	if out.MaxTokensPerRun == 0 && out.MaxLLMCalls == 0 && !out.ToolRoundsSet && !out.DoomLoopThresholdSet {
 		return nil, nil
 	}
 	return out, nil
@@ -104,6 +117,9 @@ func RunBudgetToJSON(b *RunBudget) ([]byte, error) {
 	if norm.ToolRoundsSet {
 		payload["max_tool_rounds"] = norm.MaxToolRounds
 	}
+	if norm.DoomLoopThresholdSet {
+		payload["doom_loop_threshold"] = norm.DoomLoopThreshold
+	}
 	if norm.SpendCapMessage != "" {
 		payload["spend_cap_message"] = norm.SpendCapMessage
 	}
@@ -123,6 +139,14 @@ func EffectiveMaxToolRounds(b *RunBudget) int {
 		return b.MaxToolRounds
 	}
 	return DefaultMaxToolRounds
+}
+
+// EffectiveDoomLoopThreshold returns consecutive identical tool-call cap (0 = disabled).
+func EffectiveDoomLoopThreshold(b *RunBudget) int {
+	if b != nil && b.DoomLoopThresholdSet {
+		return b.DoomLoopThreshold
+	}
+	return DefaultDoomLoopThreshold
 }
 
 // CheckSpendCap returns a blocking Decision when used tokens reach the cap.

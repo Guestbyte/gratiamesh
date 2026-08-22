@@ -257,6 +257,7 @@ func runAgentChatCompletions(ctx context.Context, rawBody []byte) ([]byte, int, 
 
 	result, err := agentrun.Run(ctx, db.New(db.Pool), agent, agentrun.Options{
 		SessionID: uuid.New(),
+		RunID:     uuid.New(),
 		Store:     memory.NewSliceMessageStore(messages),
 	})
 	if err != nil {
@@ -380,6 +381,7 @@ func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawB
 	var streamedContent strings.Builder
 	result, runErr := agentrun.Run(ctx, db.New(db.Pool), agent, agentrun.Options{
 		SessionID: uuid.New(),
+		RunID:     uuid.New(),
 		Store:     memory.NewSliceMessageStore(messages),
 		Stream:    true,
 		Emit: func(m *schema.Message) {

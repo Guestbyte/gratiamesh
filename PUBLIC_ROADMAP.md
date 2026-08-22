@@ -1,7 +1,7 @@
 # GratiaMesh — Roadmap público
 
 > Resumen público del backlog. Detalle completo y estrategia: repositorio privado / `docs/private/`.
-> Última actualización: 2026-08-20.
+> Última actualización: 2026-08-22.
 
 ---
 
@@ -10,7 +10,7 @@
 | # | Área | Estado |
 |---|------|--------|
 | 1 | L2 gates (pause-HITL + ARS-1 + G3 schema) | Planificado |
-| 2 | Tools runtime (tipos + executor) | En curso (Fase 1 Demo) |
+| 2 | Tools runtime (tipos + executor) | En curso — PoC MCP Fase 1 ✅ (auditoría + doom-loop); gate #4 pendiente |
 | 3 | NHI A+B (sponsor + `ga_*` + run autónomo) | Planificado |
 | 4 | MCP dinámica + admin gate | Planificado |
 | 5 | Sandbox V1 + custom scripts | Planificado |

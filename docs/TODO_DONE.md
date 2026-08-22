@@ -127,6 +127,21 @@ Plan: [`PLAN_RESPONSES_API.md`](PLAN_RESPONSES_API.md) · manual: [`PLAYGROUND_R
 
 ---
 
+## MCP PoC / Demo — Fase 1 runtime (2026-08-22)
+
+| Ítem | Plan | Nota |
+|------|------|------|
+| Auditoría PG `tool_invocations` | [`PLAN_DEMO_AGENT_TOOLS`](private/docs/PLAN_DEMO_AGENT_TOOLS.md) §1.1 | ✅ migración **00041**; args SHA-256 hash |
+| Logs MCP estructurados (`event=call\|done`) | §1.2 | ✅ `internal/tools/mcp.go` |
+| Tests unitarios MCP client (mock HTTP) | §1.3 | ✅ `internal/tools/mcp_test.go` |
+| Propagación `agent_id` / `run_id` / `session_id` | §1.5 | ✅ `agentrun` + handlers agent/chat/responses |
+| Doom-loop detection | §1.7 · NN 26 | ✅ `doom_loop_threshold` en `run_budget` (default 0=off); métrica `gratiamesh_agent_doomloop_detected_total`; tests `tool_loop_test.go`, `supervisor_doom_loop_test.go` |
+| UI invocaciones cross-session (1.6) | §1.6 | ⬜ diferido Fase 3 (playground cubre turno actual) |
+
+Fases −1/0 PoC Echo: ver mismo plan · seed `dev-baseline.json` · tests `poc_echo_orchestration_test.go`.
+
+---
+
 ## Historial de archivo
 
 | **2026-08-18** | Responses API W1–W4 archivado en `TODO_DONE` |

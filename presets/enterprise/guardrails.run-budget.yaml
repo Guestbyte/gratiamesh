@@ -26,6 +26,8 @@ spec:
   max_tool_rounds: 8
   on_exceed: block
   message: "El agente agotó el número máximo de pasos. Revisa tools/logs o reduce la complejidad de la tarea."
+# Optional in agents.run_budget JSONB (not a separate rule kind in V1):
+#   doom_loop_threshold: 3   # consecutive identical tool+args → synthetic nudge (0 = off)
 ---
 id: ent-internal-help-require-citations
 kind: require_rag_citation

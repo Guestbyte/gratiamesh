@@ -41,6 +41,7 @@ var blocksByKind = struct {
 	spendCap   atomic.Uint64
 	maxRetries atomic.Uint64
 	citation   atomic.Uint64
+	doomLoop   atomic.Uint64
 }{}
 
 // IncBlock increments Prometheus-facing counters for token_quota subjects.
@@ -70,6 +71,18 @@ func IncKindBlock(kind string) {
 	case KindTokenQuota:
 		blocksByKind.tokenQuota.Add(1)
 	}
+}
+
+// IncDoomLoopDetected increments the doom-loop detector counter (not a hard block).
+func IncDoomLoopDetected() {
+	doomLoopDetected.Add(1)
+}
+
+var doomLoopDetected atomic.Uint64
+
+// DoomLoopDetectedCount returns total doom-loop detections for /metrics.
+func DoomLoopDetectedCount() uint64 {
+	return doomLoopDetected.Load()
 }
 
 // BlockCounts returns token_quota subject counters for /metrics.

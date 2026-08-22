@@ -61,6 +61,7 @@ func runAgentResponses(w http.ResponseWriter, ctx context.Context, r *http.Reque
 	usageAcc := llmgateway.UsageAccumulatorFromContext(ctx)
 	result, runErr := agentrun.Run(ctx, queries, agent, agentrun.Options{
 		SessionID: uuid.New(),
+		RunID:     uuid.New(),
 		Store:     memory.NewSliceMessageStore(messages),
 	})
 	if runErr != nil {
@@ -120,6 +121,7 @@ func streamAgentResponsesNative(w http.ResponseWriter, ctx context.Context, star
 	var toolCalls []schema.ToolCall
 	result, runErr := agentrun.Run(ctx, queries, agent, agentrun.Options{
 		SessionID: uuid.New(),
+		RunID:     uuid.New(),
 		Store:     memory.NewSliceMessageStore(messages),
 		Stream:    true,
 		Emit: func(m *schema.Message) {

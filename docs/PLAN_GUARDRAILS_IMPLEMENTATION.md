@@ -36,10 +36,11 @@ Sin enforcement, los mitos del artículo (coste descontrolado, respuestas sin co
 |--------------|-----------|---------|--------|
 | `spend_cap` | Tokens **por agent run** | `max_tokens_per_run: 50000` → stop + audit | ✅ |
 | `max_retries` | Llamadas LLM / rondas tool | `max_llm_calls: 12`, `max_tool_rounds: 8` | ✅ |
+| `doom_loop_threshold` | Mismo tool+args N× consecutivos → nudge sintético (no hard stop) | `doom_loop_threshold: 3` (0=off) | ✅ 2026-08-22 |
 
 **Orden de evaluación con G1.1–G1.4:** primero `token_quota` (periodo); si pasa, aplicar `spend_cap`/`max_retries` durante el run. Ambos pueden `block`.
 
-**Verificación G1.6:** `TestSupervisorLeafMaxLLMCallsStops` (`max_llm_calls: 2`); `TestSupervisorLeafSpendCapStops`; métricas `kind=spend_cap|max_retries`.
+**Verificación G1.6:** `TestSupervisorLeafMaxLLMCallsStops` (`max_llm_calls: 2`); `TestSupervisorLeafSpendCapStops`; `TestSupervisor_DoomLoopBlocksRepeatedToolCall`; métricas `kind=spend_cap|max_retries` + `gratiamesh_agent_doomloop_detected_total`.
 
 **Verificación Fase 1 (G1.1–G1.5):** tests `internal/guardrails` + smoke UI Settings/Users/Agents/LLMs.
 
