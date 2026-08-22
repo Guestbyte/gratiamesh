@@ -161,7 +161,7 @@ Plan: `.omo/plans/gratiamesh-refactor-plan.md` · **Paralelo con Murcia Fase 2**
 | Ítem | Nota |
 |------|------|
 | `pgField` / `pgTime` / `formatDurationSecs` → `common.js` | ✅ reutilizable en otras páginas |
-| `knowledge/page.js` | ✅ −~50 LOC duplicados |
+| `knowledge/page.js` | ✅ 4.164 LOC; helpers en `common.js`; split 4 módulos ⬜ |
 | E2E `knowledge-detail.spec.ts` | ✅ docs + reindex confirm + graph nodes tab |
 
 ---
