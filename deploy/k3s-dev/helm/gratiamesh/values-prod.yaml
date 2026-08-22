@@ -28,6 +28,10 @@ api:
     tag: latest
   dev:
     enabled: false
+  sandboxOperator:
+    # Required for /admin/sandboxes Deploy / logs / runtime-stats in local prod.
+    enabled: true
+    mcpPublishKey: "prod-local-mcp-key"
   resources:
     requests: { cpu: 50m, memory: 128Mi }
     limits:   { cpu: 500m, memory: 384Mi }

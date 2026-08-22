@@ -151,6 +151,17 @@ func DeploySandbox(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/sandbox_operator", err)
 		return
 	}
+	if sandbox.MCPServerID.Valid {
+		if mcp, merr := q.GetMCPServerByID(ctx, sandbox.MCPServerID.UUID); merr == nil {
+			_, _ = q.UpdateMCPServer(ctx, db.UpdateMCPServerParams{
+				ID:      mcp.ID,
+				Name:    mcp.Name,
+				URL:     result.InternalMCPURL,
+				Enabled: mcp.Enabled,
+				Config:  mcp.Config,
+			})
+		}
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
