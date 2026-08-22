@@ -146,7 +146,9 @@ make test-all                       # lint + go test + embed + e2e
 ```bash
 make build                          # binario bin/gratia (con frontend-embed previo)
 make docker-build                   # imagen gratiamesh:latest (multi-stage distroless)
-make docker-run-prod                # imagen en :8081 (DB vía port-forward-postgres)
+make docker-build                   # imágenes api+worker (usa make prod en k3s)
+# Prod local k8s: cd deploy/k3s-dev && make prod  → https://gratiamesh.prod.local
+# (docker-run-prod está deprecado)
 make docker-smoke                   # curls https://gratiamesh.local
 make verify-release                 # test-all + build + docker-build + docker-smoke
 make lint                           # go vet + staticcheck
