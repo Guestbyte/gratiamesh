@@ -93,9 +93,12 @@ E2E: `make test-e2e-targeted E2E_ARGS='e2e/sandboxes.spec.ts'`
 Requires Postgres reachable from the host:
 
 ```bash
-make port-forward-postgres   # k3s-dev
-make build docker-build docker-run-prod
-# API on :8081 — import seed via fixtures CLI or k3s make seed
+make port-forward-postgres   # k3s-dev (127.0.0.1:5432)
+make docker-run-prod         # gratiamesh-api:latest on :8081 (host network on Linux)
+GRATIA_URL=http://localhost:8081 make seed
+curl -sf http://localhost:8081/health | jq .
 ```
+
+On Linux, `docker-run-prod` uses `--network host` so the container can reach `kubectl port-forward` on `127.0.0.1`. Bifrost/storage stay degraded unless you port-forward those services too.
 
 K8s deploy/publish from `docker-run-prod` alone requires in-cluster operator credentials; use k3s-dev for full operator flows.
