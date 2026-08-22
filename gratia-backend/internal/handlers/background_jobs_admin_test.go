@@ -5,23 +5,25 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"gratia/internal/httpx"
+
 	"github.com/stretchr/testify/require"
 )
 
 func TestAdminListPagination(t *testing.T) {
 	r := httptest.NewRequest("GET", "/?limit=200&offset=10", nil)
-	limit, offset := adminListPagination(r)
-	require.Equal(t, int32(200), limit)
-	require.Equal(t, int32(10), offset)
+	limit, offset := httpx.ParsePagination(r, 50, 200)
+	require.Equal(t, 200, limit)
+	require.Equal(t, 10, offset)
 
 	r2 := httptest.NewRequest("GET", "/", nil)
-	limit2, offset2 := adminListPagination(r2)
-	require.Equal(t, int32(50), limit2)
-	require.Equal(t, int32(0), offset2)
+	limit2, offset2 := httpx.ParsePagination(r2, 50, 200)
+	require.Equal(t, 50, limit2)
+	require.Equal(t, 0, offset2)
 
 	r3 := httptest.NewRequest("GET", "/?limit=9999", nil)
-	limit3, _ := adminListPagination(r3)
-	require.Equal(t, int32(50), limit3)
+	limit3, _ := httpx.ParsePagination(r3, 50, 200)
+	require.Equal(t, 50, limit3)
 }
 
 func TestParseBackgroundJobID(t *testing.T) {

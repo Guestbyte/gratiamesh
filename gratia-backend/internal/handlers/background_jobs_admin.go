@@ -33,14 +33,14 @@ func ListBackgroundJobsAdmin(w http.ResponseWriter, r *http.Request) {
 	status := r.URL.Query().Get("status")
 	kind := r.URL.Query().Get("kind")
 	search := r.URL.Query().Get("q")
-	limit, offset := adminListPagination(r)
+	limit, offset := httpx.ParsePagination(r, 50, 200)
 
 	filter := db.ListBackgroundJobsAdminParams{
 		Status: pgtype.Text{String: status, Valid: status != ""},
 		Kind:   pgtype.Text{String: kind, Valid: kind != ""},
 		Search: pgtype.Text{String: search, Valid: search != ""},
-		Limit:  limit,
-		Offset: offset,
+		Limit:  int32(limit),
+		Offset: int32(offset),
 	}
 
 	items, err := q.ListBackgroundJobsAdmin(ctx, filter)
@@ -342,16 +342,4 @@ func bulkBackgroundJobsAction(w http.ResponseWriter, r *http.Request, action str
 
 func parseBackgroundJobID(raw string) (int64, error) {
 	return strconv.ParseInt(raw, 10, 64)
-}
-
-func adminListPagination(r *http.Request) (int32, int32) {
-	limit := int32(50)
-	if l, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && l > 0 && l <= 200 {
-		limit = int32(l)
-	}
-	offset := int32(0)
-	if o, err := strconv.Atoi(r.URL.Query().Get("offset")); err == nil && o >= 0 {
-		offset = int32(o)
-	}
-	return limit, offset
 }
