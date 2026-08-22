@@ -148,17 +148,22 @@ Fases −1/0 PoC Echo: ver mismo plan · seed `dev-baseline.json` · tests `poc_
 | Comandos `murcia_events`, `murcia_attractions` | ✅ |
 | Agente `murcia-events` (Murcia Tourism) | ✅ |
 
-**Siguiente:** Fase 3 polish (Monaco editor, wizard MCP tool, HPA) — ver plan privado § Fase 3.
+**Siguiente (Murcia):** smoke cierre Fase 3 + commit cambios UI; polish Monaco / sync tool-schema — ver plan privado § post Fase 3.
 
 ## MCP PoC / Murcia — Fase 3 MVP (2026-08-22)
 
 | Ítem | Nota |
 |------|------|
-| Operator K8s (`GRATIA_SANDBOX_OPERATOR=k8s`) | ✅ `internal/sandbox/operator` + Helm RBAC |
-| API deploy/stop/restart/logs + test command | ✅ `/api/v1/sandboxes/{id}/deploy` … |
-| List tool invocations | ✅ `GET /api/v1/tool-invocations` |
-| Admin UI `/admin/sandboxes` | ✅ deploy, publish, test, invocations |
+| Operator K8s (`GRATIA_SANDBOX_OPERATOR=k8s`) | ✅ `internal/sandbox/operator` + Helm RBAC + runtime load % |
+| API deploy/stop/restart/logs + test command | ✅ status `deploying`/`running`/`failed` |
+| List tool invocations | ✅ `GET /api/v1/tool-invocations` + tab admin |
+| Admin UI `/admin/sandboxes` | ✅ CRUD sandbox/command, publish, deploy modal, wizard MCP tool, test, Actions dropdown |
+| Filtros sandboxes + tools | ✅ name, status, published; type, enabled, MCP server |
 | Validación `def execute` en comandos | ✅ create/update sandbox command |
+| Playground scroll sesiones | ✅ |
+| PoC Echo prompts (add + fetch_post obligatorio) | ✅ seed `dev-baseline.json` |
+
+**Pendiente Fase 3:** commit sesión · smoke manual · Monaco editor · auto-sync tool al editar command · E2E sandboxes · docs `sandboxes.config`.
 
 ---
 

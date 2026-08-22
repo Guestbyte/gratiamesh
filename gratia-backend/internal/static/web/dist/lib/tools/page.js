@@ -46,6 +46,66 @@
     return `<button type="button" class="${className}" ${dataAttr}="${escapeHtml(id)}">${escapeHtml(title)}</button>`;
   }
 
+  function getToolFilters() {
+    const root = document.querySelector('[data-tools-filters]');
+    if (!root) return { name: '', type: 'all', enabled: 'all', mcp: '' };
+    return {
+      name: (root.querySelector('[data-tools-filter="name"]')?.value || '').trim().toLowerCase(),
+      type: root.querySelector('[data-tools-filter="type"]')?.value || 'all',
+      enabled: root.querySelector('[data-tools-filter="enabled"]')?.value || 'all',
+      mcp: root.querySelector('[data-tools-filter="mcp"]')?.value || '',
+    };
+  }
+
+  function toolMatchesFilters(t, f) {
+    if (f.name && !(t.name || '').toLowerCase().includes(f.name)) return false;
+    if (f.type !== 'all' && toolType(t) !== f.type) return false;
+    const enabled = t.enabled !== false;
+    if (f.enabled === 'yes' && !enabled) return false;
+    if (f.enabled === 'no' && enabled) return false;
+    if (f.mcp) {
+      const cfg = parseConfig(t.config);
+      if ((cfg.mcp_server_name || '') !== f.mcp) return false;
+    }
+    return true;
+  }
+
+  function filteredTools() {
+    return toolsCache.filter((t) => toolMatchesFilters(t, getToolFilters()));
+  }
+
+  function populateToolMcpFilter() {
+    const sel = document.querySelector('[data-tools-filter="mcp"]');
+    if (!sel) return;
+    const prev = sel.value || '';
+    const servers = [
+      ...new Set(
+        toolsCache
+          .map((t) => parseConfig(t.config).mcp_server_name)
+          .filter(Boolean)
+      ),
+    ].sort();
+    sel.innerHTML =
+      '<option value="">All servers</option>' +
+      servers.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+    if (servers.includes(prev)) sel.value = prev;
+  }
+
+  function updateToolsSummary(shown, total) {
+    const el = document.querySelector('[data-tools-summary]');
+    if (!el) return;
+    el.textContent = shown === total ? `${total} tool${total === 1 ? '' : 's'}` : `${shown} of ${total} tools`;
+  }
+
+  function wireToolFilters() {
+    const root = document.querySelector('[data-tools-filters]');
+    if (!root) return;
+    root.querySelectorAll('[data-tools-filter]').forEach((el) => {
+      el.addEventListener('input', () => renderToolsTable());
+      el.addEventListener('change', () => renderToolsTable());
+    });
+  }
+
   async function loadAll() {
     const [toolsRes, sbRes, mcpRes] = await Promise.all([
       fetch('/api/v1/tools', { credentials: 'include' }),
@@ -70,11 +130,16 @@
   function renderToolsTable() {
     const tbody = document.getElementById('tools-list');
     if (!tbody) return;
-    if (!toolsCache.length) {
-      tbody.innerHTML = '<tr><td colspan="4" class="gm-table__td text-[var(--text-muted)]">No tools yet.</td></tr>';
+    const rows = filteredTools();
+    updateToolsSummary(rows.length, toolsCache.length);
+    if (!rows.length) {
+      tbody.innerHTML =
+        '<tr><td colspan="4" class="gm-table__td text-[var(--text-muted)]">' +
+        (toolsCache.length ? 'No tools match the filters.' : 'No tools yet.') +
+        '</td></tr>';
       return;
     }
-    tbody.innerHTML = toolsCache
+    tbody.innerHTML = rows
       .map((t) => {
         const cfg = parseConfig(t.config);
         const mcpHint =
@@ -261,10 +326,12 @@
 
   async function refresh() {
     await loadAll();
+    populateToolMcpFilter();
     renderToolsTable();
   }
 
   function wire() {
+    wireToolFilters();
     document.getElementById('tool-new-btn')?.addEventListener('click', () => openToolModal(null));
     document.getElementById('toolForm')?.addEventListener('submit', saveTool);
     document.getElementById('tool_type')?.addEventListener('change', toggleToolTypeFields);

@@ -26,7 +26,7 @@
 |------|-----------|
 | **Wave 1** | Dead code `src/lib/chat/*`; `httpx.ParsePagination`; split `supervisor.go` + `knowledge_graph.go` (6 ficheros); playground → `public/lib/playground/page.js`. Plan: [`.omo/plans/gratiamesh-refactor-plan.md`](.omo/plans/gratiamesh-refactor-plan.md). |
 | **Wave 2a** | Helpers `pgField` / `pgTime` / `formatDurationSecs` → `common.js`; `knowledge/page.js` **4.164 LOC** (split completo pospuesto); E2E `knowledge-detail.spec.ts`. |
-| **Murcia** | Fases −1/0/1/2 ✅ · **Fase 3 MVP** ✅ (operator K8s, `/admin/sandboxes`, tool invocations). Plan privado: `docs/private/docs/PLAN_MURCIA_AGENT_TOOLS.md`. |
+| **Murcia** | Fases −1/0/1/2 ✅ · **Fase 3 MVP ✅** (operator, `/admin/sandboxes` CRUD+wizard, invocations, filtros, deploy status). Polish: Monaco, sync tool/command, E2E smoke. |
 
 ## Avance reciente (2026-08-22) — MCP PoC Fase 1 + doom-loop
 
@@ -36,7 +36,7 @@
 | **MCP executor** | Logs `event=call\|done`; propagación context desde `agentrun.Run` (fix `run_id` en agent/chat/responses handlers). |
 | **Doom-loop** | `agents.run_budget.doom_loop_threshold` (0=off): N consecutivos mismo tool+args → tool result sintético `[gratia:doom_loop]` sin llamar MCP; métrica Prometheus. |
 | **Tests** | `mcp_test.go`, `tool_loop_test.go`, `supervisor_doom_loop_test.go`, PoC echo golden (mock LLM). |
-| **Plan** | [`docs/private/docs/PLAN_MURCIA_AGENT_TOOLS.md`](docs/private/docs/PLAN_MURCIA_AGENT_TOOLS.md) Fase 1 ✅; Fase 2 Murcia real siguiente. |
+| **Plan** | [`docs/private/docs/PLAN_MURCIA_AGENT_TOOLS.md`](docs/private/docs/PLAN_MURCIA_AGENT_TOOLS.md) Fase 1 ✅ · Fase 2 ✅ · **Fase 3 MVP ✅** |
 
 ## Avance reciente (2026-08-08) — G1.6 + citation
 

@@ -4,13 +4,33 @@
   let sandboxesCache = [];
   let commandsBySandbox = {};
   let runtimeBySandbox = {};
+  let mcpCache = [];
+  let agentsCache = [];
   let refreshTimer = null;
+
+  const DEFAULT_SOURCE = `def execute(input: dict) -> dict:
+    return {"ok": True, "data": input}
+`;
 
   function escapeHtml(s) {
     if (!s) return '';
     const d = document.createElement('div');
     d.textContent = s;
     return d.innerHTML;
+  }
+
+  function pgText(v) {
+    if (v == null) return '';
+    if (typeof v === 'string') return v;
+    if (v.Valid === false) return '';
+    return v.String || '';
+  }
+
+  function mcpServerId(sb) {
+    const id = sb?.mcpServerId ?? sb?.mcp_server_id;
+    if (!id) return '';
+    if (typeof id === 'string') return id;
+    return id.UUID || id.uuid || '';
   }
 
   function parseConfig(raw) {
@@ -25,6 +45,22 @@
     }
   }
 
+  function schemaToText(schema) {
+    if (!schema) return JSON.stringify({ type: 'object', properties: {} }, null, 2);
+    if (typeof schema === 'string') {
+      try {
+        return JSON.stringify(JSON.parse(schema), null, 2);
+      } catch {
+        return schema;
+      }
+    }
+    try {
+      return JSON.stringify(schema, null, 2);
+    } catch {
+      return '{"type":"object"}';
+    }
+  }
+
   function switchTab(tab) {
     document.querySelectorAll('[data-sb-tab]').forEach((el) => {
       el.classList.toggle('hidden', el.dataset.sbTab !== tab);
@@ -35,10 +71,250 @@
     });
   }
 
-  function sandboxActionBtn(title, iconKey, className, dataAttr, id) {
-    const iconBtn = window.GMIcons?.iconBtn;
-    if (iconBtn) return iconBtn(title, iconKey, className, dataAttr, id);
-    return `<button type="button" class="${className}" ${dataAttr}="${escapeHtml(id)}">${escapeHtml(title)}</button>`;
+  function rowActionsMenu(menuKey, items) {
+    const body = items
+      .map((item) => {
+        if (item.divider) return '<div class="gm-user-menu__divider" role="separator"></div>';
+        const danger = item.danger ? ' gm-user-menu__item--danger' : '';
+        const attrs = [
+          `data-menu-action="${escapeHtml(item.action)}"`,
+          `data-menu-key="${escapeHtml(menuKey)}"`,
+        ];
+        if (item.sandboxId) attrs.push(`data-sandbox-id="${escapeHtml(item.sandboxId)}"`);
+        if (item.commandId) attrs.push(`data-command-id="${escapeHtml(item.commandId)}"`);
+        return `<button type="button" class="gm-user-menu__item${danger}" role="menuitem" ${attrs.join(' ')}>${escapeHtml(item.label)}</button>`;
+      })
+      .join('');
+    return `<div class="gm-row-actions">
+      <button type="button" class="btn-ghost btn-sm gm-row-actions__trigger" aria-haspopup="menu" aria-expanded="false" data-menu-trigger="${escapeHtml(menuKey)}">
+        Actions <span aria-hidden="true">▾</span>
+      </button>
+      <div class="gm-row-actions__dropdown gm-row-actions__panel" role="menu" hidden data-menu-dropdown="${escapeHtml(menuKey)}">${body}</div>
+    </div>`;
+  }
+
+  function sandboxActionsMenu(sbId) {
+    return rowActionsMenu(`sb-${sbId}`, [
+      { label: 'Edit sandbox', action: 'edit-sb', sandboxId: sbId },
+      { label: 'Manage commands', action: 'commands', sandboxId: sbId },
+      { label: 'Deploy', action: 'deploy', sandboxId: sbId },
+      { divider: true },
+      { label: 'Publish snapshot', action: 'publish', sandboxId: sbId },
+      { label: 'Restart pod', action: 'restart', sandboxId: sbId },
+      { label: 'View logs', action: 'logs', sandboxId: sbId },
+      { label: 'Stop (scale to 0)', action: 'stop', sandboxId: sbId },
+      { divider: true },
+      { label: 'Delete sandbox', action: 'delete-sb', sandboxId: sbId, danger: true },
+    ]);
+  }
+
+  function commandActionsMenu(sandboxId, commandId) {
+    return rowActionsMenu(`cmd-${sandboxId}-${commandId}`, [
+      { label: 'Edit command', action: 'edit-cmd', sandboxId, commandId },
+      { label: 'Test command', action: 'test-cmd', sandboxId, commandId },
+      { label: 'Create MCP tool', action: 'tool-cmd', sandboxId, commandId },
+      { divider: true },
+      { label: 'Delete command', action: 'delete-cmd', sandboxId, commandId, danger: true },
+    ]);
+  }
+
+  function resetActionMenuDropdown(dropdown) {
+    if (!dropdown) return;
+    dropdown.hidden = true;
+    dropdown.classList.remove('gm-row-actions__dropdown--open');
+    dropdown.style.top = '';
+    dropdown.style.left = '';
+    dropdown.style.maxHeight = '';
+    dropdown.style.overflowY = '';
+  }
+
+  function positionActionMenuDropdown(trigger, dropdown) {
+    dropdown.hidden = false;
+    dropdown.classList.add('gm-row-actions__dropdown--open');
+    const rect = trigger.getBoundingClientRect();
+    const gap = 4;
+    const margin = 8;
+    const menuWidth = dropdown.offsetWidth || 192;
+    const menuHeight = dropdown.offsetHeight || 200;
+    let top = rect.bottom + gap;
+    let left = rect.right - menuWidth;
+    if (top + menuHeight > window.innerHeight - margin) {
+      top = Math.max(margin, rect.top - menuHeight - gap);
+    }
+    if (left < margin) left = margin;
+    if (left + menuWidth > window.innerWidth - margin) {
+      left = window.innerWidth - menuWidth - margin;
+    }
+    dropdown.style.top = `${top}px`;
+    dropdown.style.left = `${left}px`;
+    const spaceBelow = window.innerHeight - top - margin;
+    if (menuHeight > spaceBelow) {
+      dropdown.style.maxHeight = `${Math.max(120, spaceBelow)}px`;
+      dropdown.style.overflowY = 'auto';
+    } else {
+      dropdown.style.maxHeight = '';
+      dropdown.style.overflowY = '';
+    }
+  }
+
+  function closeAllActionMenus() {
+    document.querySelectorAll('[data-menu-dropdown]').forEach((el) => resetActionMenuDropdown(el));
+    document.querySelectorAll('[data-menu-trigger]').forEach((el) => {
+      el.setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  function toggleActionMenu(menuKey) {
+    const dropdown = document.querySelector(`[data-menu-dropdown="${menuKey}"]`);
+    const trigger = document.querySelector(`[data-menu-trigger="${menuKey}"]`);
+    const willOpen = dropdown?.hidden !== false;
+    closeAllActionMenus();
+    if (willOpen && dropdown && trigger) {
+      positionActionMenuDropdown(trigger, dropdown);
+      trigger.setAttribute('aria-expanded', 'true');
+    }
+  }
+
+  function dispatchMenuAction(btn) {
+    const action = btn.dataset.menuAction;
+    const sandboxId = btn.dataset.sandboxId;
+    const commandId = btn.dataset.commandId;
+    switch (action) {
+      case 'edit-sb':
+        openSandboxModal(sandboxId);
+        break;
+      case 'commands':
+        openCommandsModal(sandboxId);
+        break;
+      case 'deploy':
+        openDeployModal(sandboxId);
+        break;
+      case 'publish':
+        publishSandbox(sandboxId);
+        break;
+      case 'restart':
+        restartSandbox(sandboxId);
+        break;
+      case 'logs':
+        showLogs(sandboxId);
+        break;
+      case 'stop':
+        stopSandbox(sandboxId);
+        break;
+      case 'delete-sb':
+        deleteSandbox(sandboxId);
+        break;
+      case 'edit-cmd':
+        openCommandFormModal(sandboxId, commandId);
+        break;
+      case 'test-cmd':
+        openTestCommandModal(sandboxId, commandId);
+        break;
+      case 'tool-cmd':
+        openToolWizardModal(sandboxId, commandId);
+        break;
+      case 'delete-cmd':
+        deleteCommand(sandboxId, commandId);
+        break;
+      default:
+        break;
+    }
+  }
+
+  function wireActionMenus() {
+    document.addEventListener('click', (e) => {
+      const trigger = e.target.closest('[data-menu-trigger]');
+      if (trigger) {
+        e.stopPropagation();
+        toggleActionMenu(trigger.dataset.menuTrigger);
+        return;
+      }
+      const item = e.target.closest('[data-menu-action]');
+      if (item) {
+        e.stopPropagation();
+        closeAllActionMenus();
+        dispatchMenuAction(item);
+        return;
+      }
+      closeAllActionMenus();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeAllActionMenus();
+    });
+    window.addEventListener('scroll', closeAllActionMenus, true);
+    window.addEventListener('resize', closeAllActionMenus);
+  }
+
+  function getSandboxFilters() {
+    const root = document.querySelector('[data-sb-filters]');
+    if (!root) return { name: '', status: 'all', published: 'all' };
+    return {
+      name: (root.querySelector('[data-sb-filter="name"]')?.value || '').trim().toLowerCase(),
+      status: root.querySelector('[data-sb-filter="status"]')?.value || 'all',
+      published: root.querySelector('[data-sb-filter="published"]')?.value || 'all',
+    };
+  }
+
+  function sandboxMatchesFilters(sb, f) {
+    if (f.name && !(sb.name || '').toLowerCase().includes(f.name)) return false;
+    const status = sb.status || 'draft';
+    if (f.status !== 'all' && status !== f.status) return false;
+    const pub = sb.publishedAt || sb.published_at;
+    const isPublished = Boolean(pub);
+    if (f.published === 'yes' && !isPublished) return false;
+    if (f.published === 'no' && isPublished) return false;
+    return true;
+  }
+
+  function filteredSandboxes() {
+    const f = getSandboxFilters();
+    return sandboxesCache.filter((sb) => sandboxMatchesFilters(sb, f));
+  }
+
+  function updateSandboxSummary(shown, total) {
+    const el = document.querySelector('[data-sb-summary]');
+    if (!el) return;
+    el.textContent = shown === total ? `${total} sandbox${total === 1 ? '' : 'es'}` : `${shown} of ${total} sandboxes`;
+  }
+
+  function wireSandboxFilters() {
+    const root = document.querySelector('[data-sb-filters]');
+    if (!root) return;
+    root.querySelectorAll('[data-sb-filter]').forEach((el) => {
+      el.addEventListener('input', () => renderSandboxes());
+      el.addEventListener('change', () => renderSandboxes());
+    });
+  }
+
+  function statusBadge(status) {
+    const map = {
+      running: 'badge-success',
+      deploying: 'badge-warning',
+      failed: 'badge-danger',
+      stopped: 'badge-ghost',
+      draft: 'badge-info',
+    };
+    const cls = map[status] || 'badge-info';
+    return `<span class="badge ${cls}">${escapeHtml(status || 'draft')}</span>`;
+  }
+
+  async function loadMcpServers() {
+    const res = await fetch('/api/v1/mcp/servers', { credentials: 'include' });
+    mcpCache = res.ok ? await res.json() : [];
+    if (!Array.isArray(mcpCache)) mcpCache = [];
+  }
+
+  async function loadAgents() {
+    const res = await fetch('/api/v1/agents', { credentials: 'include' });
+    agentsCache = res.ok ? await res.json() : [];
+    if (!Array.isArray(agentsCache)) agentsCache = [];
+  }
+
+  function resolveMcpServerName(sb) {
+    const linkedId = mcpServerId(sb);
+    const linked = mcpCache.find((m) => m.id === linkedId);
+    if (linked?.name) return linked.name;
+    return sb?.name || '';
   }
 
   async function loadSandboxes() {
@@ -156,29 +432,34 @@
     </div>`;
   }
 
-  function formatCommandsCell(cmds) {
+  function formatCommandsCell(sbId, cmds) {
     if (!cmds || !cmds.length) {
-      return '<span class="text-[var(--text-muted)]">none</span>';
+      return `<button type="button" class="text-[var(--text-muted)] text-sm hover:underline" data-open-cmds="${escapeHtml(sbId)}">none — add</button>`;
     }
-    return cmds
+    const badges = cmds
       .map((c) => {
         const off = c.enabled === false;
         const cls = off ? 'badge-ghost opacity-60' : 'badge-info';
-        const title = escapeHtml(c.description?.String || c.description || c.name);
+        const title = escapeHtml(pgText(c.description) || c.name);
         return `<span class="badge ${cls} mr-1 mb-1" title="${title}"><code>${escapeHtml(c.name)}</code></span>`;
       })
       .join('');
+    return `${badges}<button type="button" class="text-xs text-[var(--accent)] hover:underline ml-1" data-open-cmds="${escapeHtml(sbId)}">manage</button>`;
   }
 
   function renderSandboxes() {
     const tbody = document.getElementById('sandboxes-list');
     if (!tbody) return;
-    if (!sandboxesCache.length) {
+    const rows = filteredSandboxes();
+    updateSandboxSummary(rows.length, sandboxesCache.length);
+    if (!rows.length) {
       tbody.innerHTML =
-        '<tr><td colspan="5" class="gm-table__td text-[var(--text-muted)]">No sandboxes. Create one or run seed.</td></tr>';
+        '<tr><td colspan="5" class="gm-table__td text-[var(--text-muted)]">' +
+        (sandboxesCache.length ? 'No sandboxes match the filters.' : 'No sandboxes. Create one or run seed.') +
+        '</td></tr>';
       return;
     }
-    tbody.innerHTML = sandboxesCache
+    tbody.innerHTML = rows
       .map((sb) => {
         const cmds = commandsBySandbox[sb.id] || [];
         const cfg = parseConfig(sb.config);
@@ -187,68 +468,119 @@
         const k8s = cfg.k8s_name || cfg.k8sName || '';
         const replicas = configReplicas(cfg);
         const runtime = formatRuntimeCell(runtimeBySandbox[sb.id]);
-        const commands = formatCommandsCell(cmds);
+        const commands = formatCommandsCell(sb.id, cmds);
+        const k8sLine = k8s
+          ? `<div class="text-xs text-[var(--text-muted)] font-mono">${escapeHtml(k8s)}</div>`
+          : '';
         return `<tr class="gm-table__tr">
           <td class="gm-table__td">
             <div class="font-medium">${escapeHtml(sb.name)}</div>
-            <div class="text-xs text-[var(--text-muted)]">${escapeHtml(k8s || sb.internalBaseUrl || sb.internal_base_url || '')}</div>
+            ${k8sLine}
             <div class="text-xs text-[var(--text-muted)]">${replicas} replica${replicas === 1 ? '' : 's'} configured</div>
           </td>
-          <td class="gm-table__td"><span class="badge badge-info">${escapeHtml(status)}</span>${pub ? ' <span class="text-xs text-[var(--text-muted)]">published</span>' : ''}</td>
+          <td class="gm-table__td">${statusBadge(status)}${pub ? ' <span class="text-xs text-[var(--text-muted)]">published</span>' : ''}</td>
           <td class="gm-table__td text-sm">${runtime}</td>
           <td class="gm-table__td text-sm">${commands}</td>
-          <td class="gm-table__td text-right">
-            <div class="inline-flex flex-wrap justify-end gap-0.5">
-              ${sandboxActionBtn('Deploy — create or update K8s MCP runner', 'deploy', 'btn-primary btn-sm', 'data-deploy-sb', sb.id)}
-              ${sandboxActionBtn('Stop — scale pods to 0', 'stop', 'btn-ghost btn-sm', 'data-stop-sb', sb.id)}
-              ${sandboxActionBtn('Restart MCP pod', 'restart', 'btn-ghost btn-sm', 'data-restart-sb', sb.id)}
-              ${sandboxActionBtn('View pod logs', 'logs', 'btn-ghost btn-sm', 'data-logs-sb', sb.id)}
-              ${sandboxActionBtn('Publish command snapshot (pods reload ~30s)', 'publish', 'btn-ghost btn-sm', 'data-pub-sb', sb.id)}
-            </div>
-          </td>
+          <td class="gm-table__td text-right">${sandboxActionsMenu(sb.id)}</td>
         </tr>`;
       })
       .join('');
-
-    tbody.querySelectorAll('[data-deploy-sb]').forEach((b) => b.addEventListener('click', () => openDeployModal(b.dataset.deploySb)));
-    tbody.querySelectorAll('[data-stop-sb]').forEach((b) => b.addEventListener('click', () => stopSandbox(b.dataset.stopSb)));
-    tbody.querySelectorAll('[data-restart-sb]').forEach((b) => b.addEventListener('click', () => restartSandbox(b.dataset.restartSb)));
-    tbody.querySelectorAll('[data-logs-sb]').forEach((b) => b.addEventListener('click', () => showLogs(b.dataset.logsSb)));
-    tbody.querySelectorAll('[data-pub-sb]').forEach((b) => b.addEventListener('click', () => publishSandbox(b.dataset.pubSb)));
+    tbody.querySelectorAll('[data-open-cmds]').forEach((b) =>
+      b.addEventListener('click', () => openCommandsModal(b.dataset.openCmds))
+    );
   }
 
-  function openSandboxModal() {
+  function openSandboxModal(id) {
     document.getElementById('sandboxForm')?.reset();
-    document.getElementById('sb_replicas').value = '1';
+    const titleEl = document.querySelector('#sandboxModal .gm-modal__title');
+    const submitBtn = document.getElementById('sb_submit_btn');
+    if (id) {
+      const sb = sandboxesCache.find((s) => s.id === id);
+      if (!sb) return;
+      if (titleEl) titleEl.textContent = 'Edit sandbox';
+      if (submitBtn) submitBtn.textContent = 'Save';
+      document.getElementById('sb_id').value = sb.id;
+      document.getElementById('sb_name').value = sb.name;
+      const cfg = parseConfig(sb.config);
+      document.getElementById('sb_k8s_name').value = cfg.k8s_name || cfg.k8sName || '';
+      document.getElementById('sb_replicas').value = String(configReplicas(cfg));
+    } else {
+      if (titleEl) titleEl.textContent = 'New sandbox';
+      if (submitBtn) submitBtn.textContent = 'Create';
+      document.getElementById('sb_id').value = '';
+      document.getElementById('sb_replicas').value = '1';
+    }
     window.GMModals?.sandboxModal?.open();
+  }
+
+  function sandboxPayload(sb, config, formExtras) {
+    const payload = {
+      name: formExtras?.name ?? sb?.name ?? '',
+      runtime_language: sb?.runtimeLanguage || sb?.runtime_language || 'python',
+      status: sb?.status || 'draft',
+      config,
+    };
+    const internalUrl = pgText(sb?.internalBaseUrl) || pgText(sb?.internal_base_url);
+    if (internalUrl) payload.internal_base_url = internalUrl;
+    const mcpId = mcpServerId(sb);
+    if (mcpId) payload.mcp_server_id = mcpId;
+    return payload;
   }
 
   async function saveSandbox(e) {
     e.preventDefault();
+    const id = document.getElementById('sb_id').value.trim();
     const name = document.getElementById('sb_name').value.trim();
     const k8s = document.getElementById('sb_k8s_name').value.trim();
     const replicas = parseInt(document.getElementById('sb_replicas').value || '1', 10);
     const config = { replicas: Number.isFinite(replicas) ? replicas : 1 };
     if (k8s) config.k8s_name = k8s;
-    const res = await fetch('/api/v1/sandboxes', {
-      method: 'POST',
+    if (id) {
+      const sb = sandboxesCache.find((s) => s.id === id);
+      const existing = parseConfig(sb?.config);
+      if (existing.resources) config.resources = existing.resources;
+    }
+    const body = sandboxPayload(id ? sandboxesCache.find((s) => s.id === id) : null, config, {
+      name,
+    });
+    const url = id ? `/api/v1/sandboxes/${id}` : '/api/v1/sandboxes';
+    const method = id ? 'PUT' : 'POST';
+    const res = await fetch(url, {
+      method,
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify({ name, runtime_language: 'python', status: 'draft', config }),
+      body: JSON.stringify(body),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      alert('Create failed: ' + (err.error || res.status));
+      alert((id ? 'Save' : 'Create') + ' failed: ' + (err.error || res.status));
       return;
     }
     window.GMModals?.sandboxModal?.close();
     await refresh();
   }
 
+  async function deleteSandbox(id) {
+    if (
+      !(await window.sofiaConfirm?.({
+        title: 'Delete sandbox',
+        message: 'Delete this sandbox and all its commands?',
+        danger: true,
+        confirmText: 'Delete',
+      }))
+    ) {
+      return;
+    }
+    const res = await fetch(`/api/v1/sandboxes/${id}`, { method: 'DELETE', credentials: 'include' });
+    if (!res.ok) alert('Delete failed');
+    await refresh();
+  }
+
   async function publishSandbox(id) {
+    const cmds = commandsBySandbox[id] || [];
     const ok = await window.sofiaConfirm?.({
       title: 'Publish sandbox',
-      message: 'Publish the command snapshot so MCP pods reload from the API (~30s)?',
+      message: `Publish ${cmds.length} command(s) so MCP pods reload from the API (~30s)?`,
       confirmText: 'Publish',
     });
     if (!ok) return;
@@ -282,22 +614,6 @@
     return merged;
   }
 
-  function sandboxPayload(sb, config) {
-    const url =
-      (typeof sb.internalBaseUrl === 'string' && sb.internalBaseUrl) ||
-      (typeof sb.internal_base_url === 'string' && sb.internal_base_url) ||
-      sb.internalBaseUrl?.String ||
-      '';
-    const payload = {
-      name: sb.name,
-      runtime_language: sb.runtimeLanguage || sb.runtime_language || 'python',
-      status: sb.status || 'draft',
-      config,
-    };
-    if (url) payload.internal_base_url = url;
-    return payload;
-  }
-
   function openDeployModal(id) {
     const sb = sandboxesCache.find((s) => s.id === id);
     if (!sb) return;
@@ -312,7 +628,7 @@
     document.getElementById('deploy_replicas').value = String(configReplicas(cfg));
     const k8sInput = document.getElementById('deploy_k8s_name');
     k8sInput.value = k8s;
-    const locked = Boolean(k8s || sb.internalBaseUrl || sb.internal_base_url);
+    const locked = Boolean(k8s || pgText(sb.internalBaseUrl) || pgText(sb.internal_base_url));
     k8sInput.readOnly = locked;
     k8sInput.classList.toggle('opacity-70', locked);
     document.getElementById('deploy_k8s_hint').textContent = locked
@@ -370,6 +686,7 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         alert('Deploy failed: ' + (data.error || res.status));
+        await refresh();
         return;
       }
       window.GMModals?.deployModal?.close();
@@ -404,6 +721,274 @@
     if (pre) pre.textContent = res.ok ? data.logs || '' : 'Failed: ' + (data.error || res.status);
   }
 
+  function openCommandsModal(sandboxId) {
+    const sb = sandboxesCache.find((s) => s.id === sandboxId);
+    if (!sb) return;
+    document.getElementById('cmds_sandbox_id').value = sandboxId;
+    document.getElementById('cmds_sandbox_label').textContent = sb.name;
+    renderCommandsList(sandboxId);
+    window.GMModals?.commandsModal?.open();
+  }
+
+  function renderCommandsList(sandboxId) {
+    const tbody = document.getElementById('commands-list');
+    if (!tbody) return;
+    const cmds = commandsBySandbox[sandboxId] || [];
+    if (!cmds.length) {
+      tbody.innerHTML =
+        '<tr><td colspan="3" class="gm-table__td text-[var(--text-muted)]">No commands yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = cmds
+      .map((c) => {
+        const timeout = c.executionTimeoutSec ?? c.execution_timeout_sec ?? 30;
+        const off = c.enabled === false;
+        const desc = pgText(c.description);
+        return `<tr class="gm-table__tr">
+          <td class="gm-table__td">
+            <div class="font-mono font-medium">${escapeHtml(c.name)}${off ? ' <span class="badge badge-ghost text-xs">disabled</span>' : ''}</div>
+            ${desc ? `<div class="text-xs text-[var(--text-muted)]">${escapeHtml(desc)}</div>` : ''}
+          </td>
+          <td class="gm-table__td text-sm">${timeout}s</td>
+          <td class="gm-table__td text-right">${commandActionsMenu(sandboxId, c.id)}</td>
+        </tr>`;
+      })
+      .join('');
+  }
+
+  function openCommandFormModal(sandboxId, commandId) {
+    document.getElementById('commandForm')?.reset();
+    document.getElementById('cmd_sandbox_id').value = sandboxId;
+    const titleEl = document.querySelector('#commandFormModal .gm-modal__title');
+    if (commandId) {
+      const cmd = (commandsBySandbox[sandboxId] || []).find((c) => c.id === commandId);
+      if (!cmd) return;
+      if (titleEl) titleEl.textContent = 'Edit command';
+      document.getElementById('cmd_id').value = cmd.id;
+      document.getElementById('cmd_name').value = cmd.name;
+      document.getElementById('cmd_description').value = pgText(cmd.description);
+      document.getElementById('cmd_enabled').checked = cmd.enabled !== false;
+      document.getElementById('cmd_timeout_sec').value = String(cmd.executionTimeoutSec ?? cmd.execution_timeout_sec ?? 30);
+      document.getElementById('cmd_input_schema').value = schemaToText(cmd.inputSchema ?? cmd.input_schema);
+      document.getElementById('cmd_source_code').value = cmd.sourceCode || cmd.source_code || DEFAULT_SOURCE;
+    } else {
+      if (titleEl) titleEl.textContent = 'New command';
+      document.getElementById('cmd_id').value = '';
+      document.getElementById('cmd_enabled').checked = true;
+      document.getElementById('cmd_timeout_sec').value = '30';
+      document.getElementById('cmd_input_schema').value = JSON.stringify({ type: 'object', properties: {} }, null, 2);
+      document.getElementById('cmd_source_code').value = DEFAULT_SOURCE;
+    }
+    window.GMModals?.commandFormModal?.open();
+  }
+
+  async function saveCommand(e) {
+    e.preventDefault();
+    const sandboxId = document.getElementById('cmd_sandbox_id').value;
+    const cmdId = document.getElementById('cmd_id').value.trim();
+    const name = document.getElementById('cmd_name').value.trim();
+    let inputSchema;
+    try {
+      inputSchema = JSON.parse(document.getElementById('cmd_input_schema').value || '{}');
+    } catch {
+      alert('Invalid input_schema JSON');
+      return;
+    }
+    const body = {
+      name,
+      description: document.getElementById('cmd_description').value.trim(),
+      enabled: document.getElementById('cmd_enabled').checked,
+      execution_timeout_sec: parseInt(document.getElementById('cmd_timeout_sec').value || '30', 10),
+      input_schema: inputSchema,
+      source_code: document.getElementById('cmd_source_code').value,
+    };
+    const url = cmdId
+      ? `/api/v1/sandboxes/${sandboxId}/commands/${cmdId}`
+      : `/api/v1/sandboxes/${sandboxId}/commands`;
+    const res = await fetch(url, {
+      method: cmdId ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert('Save command failed: ' + (err.error || res.status));
+      return;
+    }
+    window.GMModals?.commandFormModal?.close();
+    await refresh();
+    renderCommandsList(sandboxId);
+  }
+
+  async function deleteCommand(sandboxId, commandId) {
+    if (!(await window.sofiaConfirm?.({ message: 'Delete this command?', danger: true }))) return;
+    const res = await fetch(`/api/v1/sandboxes/${sandboxId}/commands/${commandId}`, {
+      method: 'DELETE',
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      alert('Delete failed');
+      return;
+    }
+    await refresh();
+    renderCommandsList(sandboxId);
+  }
+
+  function openTestCommandModal(sandboxId, commandId) {
+    const cmd = (commandsBySandbox[sandboxId] || []).find((c) => c.id === commandId);
+    if (!cmd) return;
+    document.getElementById('test_sandbox_id').value = sandboxId;
+    document.getElementById('test_command_id').value = commandId;
+    document.getElementById('test_command_label').textContent = cmd.name;
+    document.getElementById('test_args_json').value = '{}';
+    const pre = document.getElementById('test_result');
+    if (pre) {
+      pre.textContent = '';
+      pre.classList.add('hidden');
+    }
+    window.GMModals?.testCommandModal?.open();
+  }
+
+  async function runTestCommand() {
+    const sandboxId = document.getElementById('test_sandbox_id').value;
+    const commandId = document.getElementById('test_command_id').value;
+    let args;
+    try {
+      args = JSON.parse(document.getElementById('test_args_json').value || '{}');
+    } catch {
+      alert('Invalid arguments JSON');
+      return;
+    }
+    const btn = document.getElementById('test_run_btn');
+    const pre = document.getElementById('test_result');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Running…';
+    }
+    if (pre) {
+      pre.textContent = 'Invoking MCP…';
+      pre.classList.remove('hidden');
+    }
+    try {
+      const res = await fetch(`/api/v1/sandboxes/${sandboxId}/commands/${commandId}/test`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ arguments: args }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (pre) {
+        if (res.ok) {
+          const text = data.result ?? JSON.stringify(data, null, 2);
+          pre.textContent = typeof text === 'string' ? text : JSON.stringify(text, null, 2);
+        } else {
+          pre.textContent = 'Error: ' + (data.error || res.status);
+        }
+      }
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Run test';
+      }
+    }
+  }
+
+  function fillAgentCheckboxes(containerId) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    if (!agentsCache.length) {
+      el.innerHTML = '<p class="text-[var(--text-muted)]">No agents found.</p>';
+      return;
+    }
+    el.innerHTML = agentsCache
+      .map(
+        (a) =>
+          `<label class="flex items-center gap-2"><input type="checkbox" class="wiz-agent-cb rounded" value="${escapeHtml(a.id)}" /> ${escapeHtml(a.name)}</label>`
+      )
+      .join('');
+  }
+
+  function openToolWizardModal(sandboxId, commandId) {
+    const sb = sandboxesCache.find((s) => s.id === sandboxId);
+    const cmd = (commandsBySandbox[sandboxId] || []).find((c) => c.id === commandId);
+    if (!sb || !cmd) return;
+    document.getElementById('toolWizardForm')?.reset();
+    document.getElementById('wiz_sandbox_id').value = sandboxId;
+    document.getElementById('wiz_command_id').value = commandId;
+    document.getElementById('wiz_command_label').textContent = cmd.name;
+    document.getElementById('wiz_tool_name').value = cmd.name;
+    document.getElementById('wiz_mcp_server').value = resolveMcpServerName(sb);
+    document.getElementById('wiz_mcp_tool').value = cmd.name;
+    const timeout = cmd.executionTimeoutSec ?? cmd.execution_timeout_sec ?? 30;
+    document.getElementById('wiz_timeout_sec').value = String(Math.max(timeout, 30));
+    fillAgentCheckboxes('wiz_agents_list');
+    window.GMModals?.toolWizardModal?.open();
+  }
+
+  async function assignToolToAgent(agentId, toolId) {
+    const res = await fetch(`/api/v1/agents/${agentId}/tools`, { credentials: 'include' });
+    const current = res.ok ? await res.json() : [];
+    const ids = (Array.isArray(current) ? current : []).map((t) => t.id);
+    if (!ids.includes(toolId)) ids.push(toolId);
+    await fetch(`/api/v1/agents/${agentId}/tools`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ tool_ids: ids }),
+    });
+  }
+
+  async function submitToolWizard(e) {
+    e.preventDefault();
+    const sandboxId = document.getElementById('wiz_sandbox_id').value;
+    const commandId = document.getElementById('wiz_command_id').value;
+    const cmd = (commandsBySandbox[sandboxId] || []).find((c) => c.id === commandId);
+    if (!cmd) return;
+    let inputSchema = { type: 'object' };
+    try {
+      inputSchema = JSON.parse(schemaToText(cmd.inputSchema ?? cmd.input_schema));
+    } catch {
+      /* keep default */
+    }
+    const timeoutSec = Math.max(1, parseInt(document.getElementById('wiz_timeout_sec').value || '60', 10));
+    const body = {
+      name: document.getElementById('wiz_tool_name').value.trim(),
+      tool_type: 'mcp',
+      description: pgText(cmd.description) || `MCP tool ${cmd.name}`,
+      enabled: true,
+      config: {
+        mcp_server_name: document.getElementById('wiz_mcp_server').value.trim(),
+        mcp_tool_name: document.getElementById('wiz_mcp_tool').value.trim(),
+        timeout_ms: timeoutSec * 1000,
+        input_schema: inputSchema,
+      },
+    };
+    const res = await fetch('/api/v1/tools', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert('Create tool failed: ' + (err.error || res.status));
+      return;
+    }
+    const tool = await res.json();
+    const toolId = tool.id;
+    const selectedAgents = [...document.querySelectorAll('.wiz-agent-cb:checked')].map((cb) => cb.value);
+    for (const agentId of selectedAgents) {
+      await assignToolToAgent(agentId, toolId);
+    }
+    window.GMModals?.toolWizardModal?.close();
+    if (selectedAgents.length) {
+      alert(`Tool "${body.name}" created and assigned to ${selectedAgents.length} agent(s).`);
+    } else {
+      alert(`Tool "${body.name}" created. Assign it from Agents or Tools page.`);
+    }
+  }
+
   async function refreshRuntimeOnly() {
     const rtRes = await fetch('/api/v1/sandboxes/runtime-stats', { credentials: 'include' });
     if (!rtRes.ok) return;
@@ -418,6 +1003,7 @@
   }
 
   async function refresh() {
+    await Promise.all([loadMcpServers(), loadAgents()]);
     await loadSandboxes();
     renderSandboxes();
   }
@@ -428,6 +1014,8 @@
   }
 
   document.addEventListener('DOMContentLoaded', async () => {
+    wireActionMenus();
+    wireSandboxFilters();
     document.querySelectorAll('[data-sb-tab-btn]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         switchTab(btn.dataset.sbTabBtn);
@@ -436,10 +1024,17 @@
         }
       });
     });
-    document.getElementById('sb-new-btn')?.addEventListener('click', openSandboxModal);
+    document.getElementById('sb-new-btn')?.addEventListener('click', () => openSandboxModal());
     document.getElementById('sb-refresh-btn')?.addEventListener('click', refresh);
     document.getElementById('sandboxForm')?.addEventListener('submit', saveSandbox);
     document.getElementById('deployForm')?.addEventListener('submit', submitDeploy);
+    document.getElementById('cmds_add_btn')?.addEventListener('click', () => {
+      const sandboxId = document.getElementById('cmds_sandbox_id').value;
+      openCommandFormModal(sandboxId, null);
+    });
+    document.getElementById('commandForm')?.addEventListener('submit', saveCommand);
+    document.getElementById('test_run_btn')?.addEventListener('click', runTestCommand);
+    document.getElementById('toolWizardForm')?.addEventListener('submit', submitToolWizard);
     await refresh();
     switchTab('sandboxes');
     startAutoRefresh();

@@ -11,7 +11,7 @@ export const prerender = true;
 <BaseLayout title="Sandboxes" activeNav="sandboxes">
   <PageHeader
     title="MCP Sandboxes"
-    description="Deploy and operate MCP runner pods. Load % shows CPU/RAM vs pod limits (hover for absolute values). Commands are read-only here (seed or API)."
+    description="Deploy MCP runner pods, edit commands, and create MCP tools. Load % shows CPU/RAM vs pod limits."
   >
     <Button slot="actions" variant="secondary" size="sm" id="sb-refresh-btn">Refresh</Button>
     <Button slot="actions" variant="primary" id="sb-new-btn">New sandbox</Button>
@@ -25,6 +25,32 @@ export const prerender = true;
   <div data-sb-tab="sandboxes">
     <div class="card">
       <div class="card-body p-0">
+        <div class="flex flex-wrap items-end gap-3 p-3 border-b border-[var(--border)] bg-[var(--surface-muted)]/40" data-sb-filters>
+          <div class="min-w-[10rem] flex-1">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Name</label>
+            <input type="search" data-sb-filter="name" class="input-field w-full text-sm" placeholder="Search sandboxes…" />
+          </div>
+          <div class="min-w-[9rem]">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Status</label>
+            <select data-sb-filter="status" class="input-field w-full text-sm">
+              <option value="all">All statuses</option>
+              <option value="running">Running</option>
+              <option value="deploying">Deploying</option>
+              <option value="draft">Draft</option>
+              <option value="stopped">Stopped</option>
+              <option value="failed">Failed</option>
+            </select>
+          </div>
+          <div class="min-w-[9rem]">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Published</label>
+            <select data-sb-filter="published" class="input-field w-full text-sm">
+              <option value="all">All</option>
+              <option value="yes">Published</option>
+              <option value="no">Not published</option>
+            </select>
+          </div>
+        </div>
+        <div class="px-3 py-2 text-xs text-[var(--text-muted)]" data-sb-summary></div>
         <div class="gm-table-wrap">
           <table class="gm-table">
             <thead>
@@ -53,6 +79,7 @@ export const prerender = true;
 
   <Modal id="sandboxModal" title="Sandbox" size="md">
     <form id="sandboxForm" class="space-y-4">
+      <input type="hidden" id="sb_id" />
       <div>
         <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Name</label>
         <input type="text" id="sb_name" required class="input-field w-full" placeholder="my-sandbox" />
@@ -67,7 +94,7 @@ export const prerender = true;
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button type="button" class="btn-ghost" data-modal-close>Cancel</button>
-        <button type="submit" class="btn-primary">Save</button>
+        <button type="submit" class="btn-primary" id="sb_submit_btn">Save</button>
       </div>
     </form>
   </Modal>
@@ -125,9 +152,157 @@ export const prerender = true;
     </div>
   </Modal>
 
+  <Modal id="commandsModal" title="Sandbox commands" size="xl">
+    <input type="hidden" id="cmds_sandbox_id" />
+    <p class="text-sm text-[var(--text-muted)] mb-3">
+      Commands for <strong id="cmds_sandbox_label" class="text-[var(--text)]"></strong>.
+      Publish after edits so MCP pods reload the snapshot.
+    </p>
+    <div class="flex justify-end mb-3">
+      <button type="button" class="btn-primary btn-sm" id="cmds_add_btn">Add command</button>
+    </div>
+    <div class="gm-table-wrap">
+      <table class="gm-table">
+        <thead>
+          <tr>
+            <th class="gm-table__th">Command</th>
+            <th class="gm-table__th">Timeout</th>
+            <th class="gm-table__th text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="commands-list"></tbody>
+      </table>
+    </div>
+    <div class="flex justify-end gap-2 pt-4">
+      <button type="button" class="btn-ghost" data-modal-close>Close</button>
+    </div>
+  </Modal>
+
+  <Modal id="commandFormModal" title="Command" size="xl">
+    <form id="commandForm" class="space-y-4">
+      <input type="hidden" id="cmd_id" />
+      <input type="hidden" id="cmd_sandbox_id" />
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Name</label>
+          <input type="text" id="cmd_name" required class="input-field w-full font-mono" placeholder="fetch_post" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Timeout (seconds)</label>
+          <input type="number" id="cmd_timeout_sec" min="1" max="600" value="30" class="input-field w-full" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Description</label>
+        <input type="text" id="cmd_description" class="input-field w-full" />
+      </div>
+      <div>
+        <label class="flex items-center gap-2 text-sm">
+          <input type="checkbox" id="cmd_enabled" checked class="rounded" />
+          Enabled (included in publish snapshot)
+        </label>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Input schema (JSON)</label>
+        <textarea id="cmd_input_schema" rows="4" class="input-field w-full font-mono text-sm"></textarea>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Source code (Python)</label>
+        <textarea id="cmd_source_code" rows="14" required class="input-field w-full font-mono text-sm"></textarea>
+        <p class="text-xs text-[var(--text-muted)] mt-1">Must define <code>def execute(input: dict) -&gt; dict</code>.</p>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" class="btn-ghost" data-modal-close>Cancel</button>
+        <button type="submit" class="btn-primary">Save command</button>
+      </div>
+    </form>
+  </Modal>
+
+  <Modal id="testCommandModal" title="Test command" size="md">
+    <input type="hidden" id="test_sandbox_id" />
+    <input type="hidden" id="test_command_id" />
+    <p class="text-sm text-[var(--text-muted)] mb-3">
+      Invoke <code id="test_command_label"></code> on the running MCP pod.
+    </p>
+    <div>
+      <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Arguments (JSON)</label>
+      <textarea id="test_args_json" rows="6" class="input-field w-full font-mono text-sm">{}</textarea>
+    </div>
+    <pre id="test_result" class="hidden mt-3 text-xs font-mono whitespace-pre-wrap max-h-[40vh] overflow-auto bg-[var(--surface-muted)] p-3 rounded"></pre>
+    <div class="flex justify-end gap-2 pt-4">
+      <button type="button" class="btn-ghost" data-modal-close>Close</button>
+      <button type="button" class="btn-primary" id="test_run_btn">Run test</button>
+    </div>
+  </Modal>
+
+  <Modal id="toolWizardModal" title="Create MCP tool" size="md">
+    <form id="toolWizardForm" class="space-y-4">
+      <input type="hidden" id="wiz_sandbox_id" />
+      <input type="hidden" id="wiz_command_id" />
+      <p class="text-sm text-[var(--text-muted)]">
+        Registers an MCP tool pointing at command <code id="wiz_command_label"></code>.
+      </p>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Tool name</label>
+        <input type="text" id="wiz_tool_name" required class="input-field w-full" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">MCP server name</label>
+        <input type="text" id="wiz_mcp_server" required class="input-field w-full font-mono text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">MCP tool name</label>
+        <input type="text" id="wiz_mcp_tool" required class="input-field w-full font-mono text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Timeout (seconds)</label>
+        <input type="number" id="wiz_timeout_sec" min="1" max="600" value="60" class="input-field w-full" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">Assign to agents (optional)</label>
+        <div id="wiz_agents_list" class="max-h-40 overflow-y-auto space-y-2 border border-[var(--border)] rounded p-3 text-sm"></div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" class="btn-ghost" data-modal-close>Cancel</button>
+        <button type="submit" class="btn-primary">Create tool</button>
+      </div>
+    </form>
+  </Modal>
+
   <ToolInvocationDetailModal />
 
-  <script is:inline src="/lib/ui/icons.js"></script>
+  <style>
+    .gm-row-actions {
+      position: relative;
+      display: inline-block;
+    }
+    .gm-row-actions__trigger {
+      min-width: 5.5rem;
+      justify-content: space-between;
+      gap: 0.35rem;
+    }
+    .gm-row-actions__dropdown {
+      position: fixed;
+      min-width: 12rem;
+      z-index: 200;
+      padding: 0.375rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      background: var(--surface);
+      box-shadow: var(--shadow-lg);
+    }
+    .gm-row-actions__dropdown[hidden] {
+      display: none !important;
+    }
+    .gm-row-actions__dropdown--open {
+      display: block;
+      animation: gm-menu-in 0.14s ease;
+    }
+    .gm-table__td .gm-row-actions {
+      vertical-align: middle;
+    }
+  </style>
+
   <script is:inline src="/lib/tool-invocations/panel.js"></script>
   <script is:inline src="/lib/admin/sandboxes/page.js"></script>
 </BaseLayout>
