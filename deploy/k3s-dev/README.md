@@ -78,15 +78,15 @@ Mismo cluster k3s, namespace y release separados (`gratiamesh-prod`). No interfi
 
 ```bash
 cd deploy/k3s-dev
-make mkcert-generate    # TLS en gratiamesh + gratiamesh-prod
-make hosts-add          # incluye prod.gratiamesh.local
+make mkcert-generate    # TLS en gratiamesh + gratiamesh-prod (incluye gratiamesh.prod.local)
+make hosts-add          # incluye gratiamesh.prod.local
 make prod               # build imagen + helm install (2× api, 2× worker, recursos mínimos)
 make prod-status
 make prod-down          # desinstalar solo prod
 ```
 
-- **API + UI**: `https://prod.gratiamesh.local`
-- **OpenAI-compatible**: `https://prod.gratiamesh.local/v1`
+- **API + UI**: `https://gratiamesh.prod.local`
+- **OpenAI-compatible**: `https://gratiamesh.prod.local/v1`
 
 Consumo del cluster: [`docs/DEPLOY.md`](../../docs/DEPLOY.md) (secciones **dev** y **prod**).
 

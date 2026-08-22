@@ -88,17 +88,17 @@ make seed   # optional demo sandboxes/tools
 
 E2E: `make test-e2e-targeted E2E_ARGS='e2e/sandboxes.spec.ts'`
 
-## Prod-like smoke (no Air)
-
-Requires Postgres reachable from the host:
+## Prod-like smoke (k8s, no Air)
 
 ```bash
-make port-forward-postgres   # k3s-dev (127.0.0.1:5432)
-make docker-run-prod         # gratiamesh-api:latest on :8081 (host network on Linux)
-GRATIA_URL=http://localhost:8081 make seed
-curl -sf http://localhost:8081/health | jq .
+cd deploy/k3s-dev
+make mkcert-generate && make hosts-add
+make prod
+cd ../..
+make seed GRATIA_URL=https://gratiamesh.prod.local
+./scripts/smoke-prod-local.sh
 ```
 
-On Linux, `docker-run-prod` uses `--network host` so the container can reach `kubectl port-forward` on `127.0.0.1`. Bifrost/storage stay degraded unless you port-forward those services too.
+See [`docs/PROD_LOCAL_SMOKE.md`](PROD_LOCAL_SMOKE.md). Operator flows (deploy/publish pods) work inside the same cluster.
 
-K8s deploy/publish from `docker-run-prod` alone requires in-cluster operator credentials; use k3s-dev for full operator flows.
+`make docker-run-prod` is deprecated — do not use Docker-only API for prod smoke.
