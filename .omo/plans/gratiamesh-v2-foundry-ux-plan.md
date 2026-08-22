@@ -1,9 +1,9 @@
 # GratiaMesh — Plan UX v2: admin estilo Microsoft Foundry (dark + light)
 
-> Estado: **APROBADO — Fase A en curso** · Fecha: 2026-08-22
+> Estado: **APROBADO — Fase A COMPLETA · Fase B/C en curso** · Fecha: 2026-08-22
 > Alcance: `gratia-frontend/` — nueva UX bajo `/v2/*` con Alpine.js
 > Dirección: **Microsoft Foundry / Fluent 2** — admin industrial, de alta señal, denso, con command palette y dark/light.
-> Decisión tomada: se ejecuta **Fase A** (tokens `gratia-v2-theme.css` + refactor de `V2Layout` al shell Foundry) como primer PR de la base UX v2.
+> Fase A (tokens + shell Foundry) **implementada y desplegada** (PReiden: f2179627, 6fabc684, 97bc8902, 7a63eab7). Fase B (command palette) base hecha; Fase C (patrón de página) validada con Users y Settings.
 
 ---
 
@@ -179,8 +179,8 @@ Se ejecuta sobre el shell ya creado `V2Layout.astro` + Alpine (`@astrojs/alpinej
 | `/tools` | `/v2/build/tools` | Build |
 | `/metrics` | `/v2/operate` | Operate |
 | `/admin/jobs` | `/v2/operate/jobs` | Operate |
-| `/users` | `/v2/manage/users` | Manage |
-| `/settings` | `/v2/manage/config` | Manage |
+| `/users` | `/v2/manage/users` ✅ | Manage |
+| `/settings` | `/v2/manage/settings` ✅ | Manage |
 | `/docs` | `/v2/docs` | Docs |
 
 Cada una migra su `page.js` vanilla → componente Alpine (patrón establecido en `v2/index.astro` + `v2/login.astro`).
@@ -189,22 +189,22 @@ Cada una migra su `page.js` vanilla → componente Alpine (patrón establecido e
 
 ## 6. Hoja de ruta de implementación (fases)
 
-**Fase A — Fundación UX (1 PR):**
-1. `gratia-v2-theme.css` (tokens completos dark/light binario).
-2. Refactor `V2Layout` → shell en 3 bandas + breadcrumb + ThemeToggle + CommandPalette base (Ctrl+K naviga rutas; + proyecto "GratiaMesh dev" placeholder).
-3. Ajustar `login` y `home` para usar tokens g2 (in soft).
+**Fase A — Fundación UX ✅ COMPLETA (PRs f2179627 + 7a63eab7):**
+1. ✅ `gratia-v2-theme.css` (tokens completos dark/light Fluent 2, hex verificados — grey/brand ramps, radii/spacing/typography).
+2. ✅ Refactor `V2Layout` → **shell Foundry**: banner (brand, project selector, search ⌘K con command palette, top sections, theme toggle, perfil), left rail por sección (estructura real), breadcrumb, Ctrl+K palette base.
+3. ✅ `login` y `home` usando tokens g2.
 
-**Fase B — Comandos + navegación**
-4. Search global + Command palette con filtro live (Alpine).
-5. Project selector stub (función local).
+**Fase B — Comandos + navegación 🔶 parcialmente**
+4. ✅ Command palette con filtro live (Alpine `filteredCommands`) + `@click.outside`/Escape — **sin** search global sobre datos aún.
+5. ✅ Project selector stub (un proyecto "GratiaMesh dev", popover funcional).
 
-**Fase C — Patrón de página (1 sección de referencia)**
-6. Sección **Build/Agents** migrada a v2 completa: tabla densa con badges, modal create/edit Alpine, kebab menu, searches y paginación. Sirve de plantilla para el resto.
+**Fase C — Patrón de página ✅ validado con Users + Settings**
+6. ⏳ **Build/Agents** (pendiente) — pero el patrón CRUD completo quedó demostrado con **Users** (tabla densa, badges, modal create/edit Alpine, delete confirm, API key) y **Settings** (nav lateral + scroll-spy + filas label/control + switches + save sticky con dirty tracking).
 
-**Fase D — Rodar el patrón**
-7. Migrar LLMs, Knowledge, Datasources, Users, Jobs por secciones (cada una, PR).
+**Fase D — Rodar el patrón 🔶 en curso**
+7. ✅ **Users** (`/v2/manage/users`), ✅ **Settings** (`/v2/manage/settings`). ⏳ Resto: LLMs, Knowledge, Datasources, Jobs, Agents, Playground.
 
-**Fase E — Home real (dashboard con entitlements/kpi otimizado para v2)**
+**Fase E — Home real** ⏳ pendiente (dashboard con KPIs/entitlements otimizado para v2).
 
 ---
 
@@ -220,10 +220,14 @@ Cada una migra su `page.js` vanilla → componente Alpine (patrón establecido e
 
 ---
 
-## 8. `rentaban dar prioridad` si quieres que la base se detalle (aún no codificamos)
+## 8. Estado por componente del shell (Fase A)
 
-1. Los 4 componentes del shell: `ThemeToggle`, `CommandPalette`, `Breadcrumbs`, `ProjectSelector`.
-2. El fichero de tokens `gratia-v2-theme.css`.
+1. ✅ **ThemeToggle** (en V2Layout, `data-testid="v2-theme-toggle"`).
+2. ✅ **CommandPalette** (en V2Layout, Ctrl+K + filtro — a11y listbox pendiente de pulido).
+3. ✅ **Breadcrumbs** (en V2Layout, ruta actual).
+4. ✅ **ProjectSelector** (popover con "GratiaMesh dev").
+
+> Nota operativa: el deploy del v2 requiere `make frontend-embed` (rebuild del pod). Solo `frontend-sync` deja el binario servido viejo — incidente verificado 2026-08-22 (`/v2` no disponible hasta reinicio del pod). Ver `gratiamesh-v2-admin-plan.md` §Riesgos.
 
 ---
 
