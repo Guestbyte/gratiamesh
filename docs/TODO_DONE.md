@@ -152,7 +152,17 @@ Fases −1/0 PoC Echo: ver mismo plan · seed `dev-baseline.json` · tests `poc_
 | Split `knowledge_graph.go` → 6 ficheros | ✅ |
 | Playground → `public/lib/playground/page.js` | ✅ |
 
-Plan: `.omo/plans/gratiamesh-refactor-plan.md` · **Paralelo con Demo Fase 2** · wave 2 (knowledge/page.js, handlers B4) pendiente.
+Plan: `.omo/plans/gratiamesh-refactor-plan.md` · **Paralelo con Demo Fase 2** · wave 2a (helpers + E2E) ✅ · split completo item 6 ⬜.
+
+---
+
+## Refactor wave 2a — knowledge helpers (2026-08-22)
+
+| Ítem | Nota |
+|------|------|
+| `pgField` / `pgTime` / `formatDurationSecs` → `common.js` | ✅ reutilizable en otras páginas |
+| `knowledge/page.js` | ✅ −~50 LOC duplicados |
+| E2E `knowledge-detail.spec.ts` | ✅ docs + reindex confirm + graph nodes tab |
 
 ---
 
