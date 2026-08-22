@@ -155,20 +155,11 @@ Eliminado `src/lib/chat/*` (−1.835 LOC). Verificado `grep` 0 refs.
 
 `playground.astro` 577 LOC; `public/lib/playground/page.js` 958 LOC. Patrón igual que `knowledge.astro`.
 
-### F3 — Frontend: split `public/lib/knowledge/page.js` (M)
+### F3 — Frontend: `knowledge/page.js` (M) — wave 2a ✅ parcial
 
-Dividir en módulos JS cargados secuencialmente (mismo patrón ACTUAL de `knowledge.astro`, que hoy sirve un solo script):
-
-| Módulo | Aprox LOC | Contenido |
-|---|---|---|
-| `page.js` | ~1.600 | CRUD listado + create/edit: `buildGraphConfigFromForm` (L1417), `renderKnowledgeGrid` |
-| `documents.js` | ~300 | `renderDocumentsTable` (L~2000-2200), borrado de docs |
-| `index-runs.js` | ~200 | `renderIndexRuns` (L1683+) + historial/estats |
-| `graph.js` | ~330 | Visor Cytoscape: `loadGraphView`, `renderCytoscape`, `graphCyInstance` (L2361-2601), tabs nodes/edges/mutations |
-
-**Regla:** todas las funciones quedan **globales** (`function` declarations) con nombres únicos prefijados (`renderGraph*`, `renderDocs*`, `renderRuns*`) para que cualquier orden de carga funcione. Conservar el orden actual de `<script src>` en `knowledge.astro`.
-
-**Verificación:** `make test` (API intacta) + E2E knowledge + chequeo visual de la pestaña grafo.
+- Helpers puros movidos a `common.js`: `pgField`, `pgTime`, `formatDurationSecs` (−~50 LOC en page.js).
+- E2E ampliado: `e2e/knowledge-detail.spec.ts` (docs + reindex confirm + graph nodes tab).
+- **Split en 4 módulos:** pospuesto hasta E2E estable en CI; ver evaluación 2026-08-22 (riesgo medio–alto).
 
 ### F4 — Frontend: unificar utilidades (S)
 
@@ -189,7 +180,7 @@ Orden recomendado (menor riesgo primero; cada ítem es un PR independiente a `de
 | 3 | Split `supervisor.go` | ✅ wave 1 |
 | 4 | Split `knowledge_graph.go` | ✅ wave 1 |
 | 5 | Playground → `lib/playground/page.js` | ✅ wave 1 |
-| 6 | Split `knowledge/page.js` | ⬜ wave 2 |
+| 6 | Split `knowledge/page.js` | 🟡 **wave 2a** helpers → `common.js` (pgField/pgTime/formatDurationSecs); split completo ⬜ |
 | 7 | Handlers varios (B4) | ⬜ wave 2 |
 | 8 | Motor sync genérico (B3) | ⬜ pospuesto (post-Murcia estable) |
 
