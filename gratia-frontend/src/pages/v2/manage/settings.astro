@@ -387,6 +387,10 @@ export const prerender = true;
 
         async init() {
           await this.load();
+          // Dirty tracking: cualquier cambio en form (via x-model) marca cambios sin guardar.
+          this.$watch('form', () => {
+            this.dirty = !this.loaded || JSON.stringify(this.serialize()) !== this.orig;
+          }, { deep: true });
         },
 
         quotaSummary(kind) {

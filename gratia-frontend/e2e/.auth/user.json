@@ -2,10 +2,10 @@
   "cookies": [
     {
       "name": "gratia_access_token",
-      "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6InJvb3QiLCJyb2xlIjoiYWRtaW4iLCJzdWIiOiJlMjllMGM5Mi03NTk0LTQ5OTItYjVlYi0xMDE2ODQ2ZWFjNzUiLCJleHAiOjE3NzkxNDk4MTcsImlhdCI6MTc3OTA2MzQxN30.ozmnZK4DxXSnDjtNPQujdV6WKSSXM-TMA1aB_d8k4S0",
+      "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6InJvb3QiLCJyb2xlIjoiYWRtaW4iLCJzdWIiOiIyN2IzNWFjOS1lY2ViLTQwN2QtYTE4Ni02MTIxZGE5NTlkMDQiLCJleHAiOjE3ODc0NDM3NzIsImlhdCI6MTc4NzQ0Mjg3Mn0.hDkAy6dHQWs1qaP7K7aEDWJ3jiHg4lPkkX7h58BoCVw",
       "domain": "localhost",
       "path": "/",
-      "expires": 1779149817.78,
+      "expires": 1787443772.513,
       "httpOnly": true,
       "secure": false,
       "sameSite": "Strict"

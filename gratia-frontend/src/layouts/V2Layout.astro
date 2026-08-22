@@ -15,32 +15,35 @@ interface Props {
 // + left rail por sección (estructura real de GratiaMesh) + main (breadcrumb).
 const { title, activeSection = 'Home', activeRail = '', requireAuth = true } = Astro.props;
 
-// Secciones top-level (Foundry). Cada una mapea a un conjunto de rutas v2.
+// Secciones top-level (Foundry). Las secciones sin página de aterrizaje real aún
+// (Discover/Build/Operate/Manage) apuntan a Home hasta que exista su hub.
 const sections = [
   { id: 'Home', label: 'Home', href: '/v2/' },
-  { id: 'Discover', label: 'Discover', href: '/v2/discover' },
-  { id: 'Build', label: 'Build', href: '/v2/build' },
-  { id: 'Operate', label: 'Operate', href: '/v2/operate' },
-  { id: 'Manage', label: 'Manage', href: '/v2/manage' },
+  { id: 'Discover', label: 'Discover', href: '/' },
+  { id: 'Build', label: 'Build', href: '/' },
+  { id: 'Operate', label: 'Operate', href: '/' },
+  { id: 'Manage', label: 'Manage', href: '/' },
   { id: 'Docs', label: 'Docs', href: '/docs', external: true },
 ];
 
-// Left rail real de GratiaMesh (fuente: AGENTS.md / rutas v1). `available`
-// marca si la página v2 ya existe; el resto son "coming soon".
+// Left rail real de GratiaMesh (fuente: plan gratiamesh-v2-navigation-structure).
+// `available` marca si la página v2 ya existe. Las que no están disponibles
+// navegan a Home (no existe la página aún / coming soon).
 const railItems: Record<string, { id: string; label: string; href: string; available: boolean }[]> = {
   Home: [],
   Discover: [
-    { id: 'Models', label: 'Model catalog', href: '/v2/discover/models', available: false },
+    { id: 'Overview', label: 'Overview', href: '/v2/discover/overview', available: false },
+    { id: 'Knowledge', label: 'Knowledge', href: '/v2/discover/knowledge', available: false },
+    { id: 'Datasources', label: 'Datasources', href: '/v2/discover/datasources', available: false },
+    { id: 'DataRetrievers', label: 'Data Retrievers', href: '/v2/discover/data-retrievers', available: false },
   ],
   Build: [
-    { id: 'Playground', label: 'Playground', href: '/v2/build/playground', available: false },
+    { id: 'Models', label: 'Models', href: '/v2/build/models', available: false },
     { id: 'Agents', label: 'Agents', href: '/v2/build/agents', available: false },
-    { id: 'LLMs', label: 'LLM Providers', href: '/v2/build/llms', available: false },
-    { id: 'Knowledge', label: 'Knowledge', href: '/v2/build/knowledge', available: false },
-    { id: 'Datasources', label: 'Datasources', href: '/v2/build/datasources', available: false },
-    { id: 'DataRetrievers', label: 'Data Retrievers', href: '/v2/build/data-retrievers', available: false },
     { id: 'DataAgents', label: 'Data Agents', href: '/v2/build/data-agents', available: false },
     { id: 'Tools', label: 'Tools', href: '/v2/build/tools', available: false },
+    { id: 'Sandboxes', label: 'Sandboxes', href: '/v2/build/sandboxes', available: false },
+    { id: 'Playground', label: 'Playground', href: '/v2/build/playground', available: false },
   ],
   Operate: [
     { id: 'Overview', label: 'Overview', href: '/v2/operate/overview', available: false },
@@ -50,6 +53,7 @@ const railItems: Record<string, { id: string; label: string; href: string; avail
   ],
   Manage: [
     { id: 'Users', label: 'Users', href: '/v2/manage/users', available: true },
+    { id: 'LLMs', label: 'LLM Providers', href: '/v2/manage/llms', available: false },
     { id: 'Settings', label: 'Settings', href: '/v2/manage/settings', available: true },
   ],
 };
@@ -187,10 +191,14 @@ const rail = railItems[activeSection] || [];
                   {r.label}
                 </a>
               ) : (
-                <span class="g2-rail__item g2-rail__item--soon" title={`Coming soon: ${r.href}`}>
+                <a
+                  href="/v2/"
+                  class="g2-rail__item g2-rail__item--soon"
+                  title={`Coming soon (goes to Home): ${r.href}`}
+                >
                   {r.label}
                   <span class="g2-badge g2-badge--soon">soon</span>
-                </span>
+                </a>
               ),
             )}
           </aside>
@@ -257,11 +265,16 @@ const rail = railItems[activeSection] || [];
           projectOpenProject: 'GratiaMesh Dev',
           userName: '…',
           commands: [
-            { section: 'Build', label: 'Agents', href: '/v2/build/agents' },
-            { section: 'Build', label: 'Models', href: '/v2/build/models' },
-            { section: 'Build', label: 'Knowledge', href: '/v2/build/knowledge' },
-            { section: 'Operate', label: 'Jobs', href: '/v2/operate/jobs' },
+            { section: 'Discover', label: 'Knowledge', href: '/v2/' },
+            { section: 'Discover', label: 'Datasources', href: '/v2/' },
+            { section: 'Build', label: 'Models', href: '/v2/' },
+            { section: 'Build', label: 'Agents', href: '/v2/' },
+            { section: 'Build', label: 'Sandboxes', href: '/v2/' },
+            { section: 'Build', label: 'Playground', href: '/v2/' },
+            { section: 'Operate', label: 'Jobs', href: '/v2/' },
+            { section: 'Operate', label: 'DLQ', href: '/v2/' },
             { section: 'Manage', label: 'Users', href: '/v2/manage/users' },
+            { section: 'Manage', label: 'LLM Providers', href: '/v2/' },
             { section: 'Manage', label: 'Settings', href: '/v2/manage/settings' },
             { section: 'Docs', label: 'API docs', href: '/docs' },
           ],
