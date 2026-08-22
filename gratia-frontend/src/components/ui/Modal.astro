@@ -132,7 +132,6 @@ const maxW = widthMap[size] || widthMap.md;
   (function initModal() {
     const dialog = document.getElementById(modalId);
     if (!dialog) return;
-    const closeBtn = dialog.querySelector('[data-modal-close]');
     const closeOverlay = dialog.dataset.closeOverlay === 'true';
 
     function gmOpen() {
@@ -142,7 +141,9 @@ const maxW = widthMap[size] || widthMap.md;
     }
     function gmClose() { if (dialog.open) dialog.close(); }
 
-    if (closeBtn) closeBtn.addEventListener('click', gmClose);
+    dialog.querySelectorAll('[data-modal-close]').forEach((btn) => {
+      btn.addEventListener('click', gmClose);
+    });
     if (closeOverlay) {
       dialog.addEventListener('click', (e) => {
         if (e.target === dialog) gmClose();

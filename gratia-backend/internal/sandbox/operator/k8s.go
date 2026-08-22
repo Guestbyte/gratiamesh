@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"strconv"
 	"strings"
@@ -18,10 +19,12 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
+	metricsclientset "k8s.io/metrics/pkg/client/clientset/versioned"
 )
 
 type k8sOperator struct {
 	clientset *kubernetes.Clientset
+	metrics   *metricsclientset.Clientset
 	namespace string
 }
 
@@ -38,7 +41,13 @@ func newK8sOperatorFromEnv() (Operator, error) {
 	if err != nil {
 		return nil, fmt.Errorf("kubernetes client: %w", err)
 	}
-	return &k8sOperator{clientset: cs, namespace: ns}, nil
+	var metrics *metricsclientset.Clientset
+	if mc, merr := metricsclientset.NewForConfig(cfg); merr == nil {
+		metrics = mc
+	} else {
+		log.Printf("[sandbox/operator] metrics client unavailable: %v", merr)
+	}
+	return &k8sOperator{clientset: cs, metrics: metrics, namespace: ns}, nil
 }
 
 func restInClusterOrKubeconfig() (*rest.Config, error) {
@@ -128,6 +137,10 @@ func (o *k8sOperator) Deploy(ctx context.Context, in DeployInput) (DeployResult,
 		if _, uerr := o.clientset.CoreV1().Services(o.namespace).Update(ctx, svc, metav1.UpdateOptions{}); uerr != nil {
 			return DeployResult{}, fmt.Errorf("service %s update: %w", in.K8sName, uerr)
 		}
+	}
+
+	if err := o.Restart(ctx, in.K8sName); err != nil {
+		log.Printf("[sandbox/operator] deploy rollout restart %s: %v", in.K8sName, err)
 	}
 
 	return DeployResult{

@@ -561,6 +561,8 @@ type GratiaSandboxCommand struct {
 	Enabled        bool               `db:"enabled" json:"enabled"`
 	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	// Hard limit enforced in MCP runner (subprocess kill). Default 60s.
+	ExecutionTimeoutSec int32 `db:"execution_timeout_sec" json:"executionTimeoutSec"`
 }
 
 type GratiaTool struct {
@@ -592,6 +594,10 @@ type GratiaToolInvocation struct {
 	ErrorCode    pgtype.Text        `db:"error_code" json:"errorCode"`
 	ErrorMessage pgtype.Text        `db:"error_message" json:"errorMessage"`
 	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	// Tool call arguments (truncated). args_hash retained for dedup/audit.
+	ArgsJSON []byte `db:"args_json" json:"argsJson"`
+	// Tool result text preview (truncated). Errors also in error_message.
+	ResultText pgtype.Text `db:"result_text" json:"resultText"`
 }
 
 type GratiaUsageLog struct {

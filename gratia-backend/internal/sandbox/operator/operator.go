@@ -15,6 +15,7 @@ type Operator interface {
 	Stop(ctx context.Context, k8sName string) error
 	Restart(ctx context.Context, k8sName string) error
 	Logs(ctx context.Context, k8sName string, tail int64) (string, error)
+	RuntimeStats(ctx context.Context, k8sName string) (RuntimeStats, error)
 }
 
 // DeployInput describes a sandbox deployment request.
@@ -79,4 +80,8 @@ func (noopOperator) Restart(context.Context, string) error {
 
 func (noopOperator) Logs(context.Context, string, int64) (string, error) {
 	return "", fmt.Errorf("sandbox operator disabled")
+}
+
+func (noopOperator) RuntimeStats(context.Context, string) (RuntimeStats, error) {
+	return RuntimeStats{}, nil
 }

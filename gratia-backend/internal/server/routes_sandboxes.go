@@ -36,6 +36,17 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
+	s.registerRoute(http.MethodGet, "/api/v1/sandboxes/runtime-stats", deps.withAuth(http.HandlerFunc(handlers.ListSandboxesRuntimeStats)), &docs.Route{
+		Summary:     "CPU/RAM en vivo de pods MCP por sandbox",
+		OperationID: "listSandboxesRuntimeStats",
+		Tags:        []string{"Sandboxes"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:                {Description: "Métricas por sandbox", Value: docs.GenericArray()},
+			http.StatusNotImplemented:    {Description: "Operator deshabilitado", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized:      docs.AuthRequired(),
+		},
+	})
 	s.registerRoute(http.MethodPost, "/api/v1/sandboxes", deps.withAdmin(http.HandlerFunc(handlers.CreateSandbox)), &docs.Route{
 		Summary:     "Crear sandbox",
 		OperationID: "createSandbox",

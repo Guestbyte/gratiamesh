@@ -3,11 +3,13 @@ import BaseLayout from '@layouts/BaseLayout.astro';
 import PageHeader from '@components/ui/PageHeader.astro';
 import Button from '@components/ui/Button.astro';
 import Modal from '@components/ui/Modal.astro';
+import ToolInvocationsPanel from '@components/tools/ToolInvocationsPanel.astro';
+import ToolInvocationDetailModal from '@components/tools/ToolInvocationDetailModal.astro';
 export const prerender = true;
 ---
 
 <BaseLayout title="Tools" activeNav="tools">
-  <PageHeader title="Tools" description="Logical tools for agents and MCP sandbox commands (Python execute).">
+  <PageHeader title="Tools" description="Logical tools exposed to agents (MCP, API, SQL, RAG).">
     <Button slot="actions" variant="primary" id="tool-new-btn" data-testid="tools-new">
       New Tool
     </Button>
@@ -15,7 +17,7 @@ export const prerender = true;
 
   <div class="flex gap-2 mb-4">
     <button type="button" class="btn-primary btn-sm" data-tools-tab-btn="tools">Tools</button>
-    <button type="button" class="btn-ghost btn-sm" data-tools-tab-btn="sandboxes">Sandboxes &amp; code</button>
+    <button type="button" class="btn-ghost btn-sm" data-tools-tab-btn="invocations">Tool invocations</button>
   </div>
 
   <div data-tools-tab="tools">
@@ -38,26 +40,10 @@ export const prerender = true;
     </div>
   </div>
 
-  <div data-tools-tab="sandboxes" class="hidden">
-      <p class="text-sm text-[var(--text-muted)] mb-3">
-      Edit Python <code>execute(input)</code> for each command, then <strong>Publish</strong> so the MCP pod reloads from the API (~30s).
-      For deploy, logs and invocations see <a href="/admin/sandboxes" class="text-[var(--accent)] underline">Admin → Sandboxes</a>.
-    </p>
+  <div data-tools-tab="invocations" class="hidden">
     <div class="card">
       <div class="card-body p-0">
-        <div class="gm-table-wrap">
-          <table class="gm-table">
-            <thead>
-              <tr>
-                <th class="gm-table__th">Sandbox / command</th>
-                <th class="gm-table__th">Runtime</th>
-                <th class="gm-table__th">Status</th>
-                <th class="gm-table__th text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody id="sandboxes-list"></tbody>
-          </table>
-        </div>
+        <ToolInvocationsPanel />
       </div>
     </div>
   </div>
@@ -94,10 +80,18 @@ export const prerender = true;
           </div>
         </div>
         <div>
+          <label class="block text-xs text-[var(--text-muted)] mb-1">Execution timeout (seconds)</label>
+          <input type="number" id="tool_timeout_sec" min="1" max="3600" value="60" class="input-field w-full" />
+          <p class="text-xs text-[var(--text-muted)] mt-1">Hard limit in the MCP pod (subprocess kill). Default 60s. Agent waits up to this + 5s grace.</p>
+        </div>
+        <div>
           <label class="block text-xs text-[var(--text-muted)] mb-1">Input schema (JSON)</label>
           <textarea id="tool_input_schema" rows="6" class="input-field w-full font-mono text-xs" spellcheck="false"></textarea>
         </div>
-        <button type="button" id="tool_edit_code_btn" class="btn-ghost btn-sm">Edit command source code…</button>
+        <p class="text-xs text-[var(--text-muted)]">
+          MCP commands are defined in each sandbox. Manage sandboxes at
+          <a href="/admin/sandboxes" class="text-[var(--accent)] underline">Admin → Sandboxes</a>.
+        </p>
       </div>
       <div id="tool-config-fields" class="hidden">
         <label class="block text-xs text-[var(--text-muted)] mb-1">Config (JSON)</label>
@@ -114,37 +108,10 @@ export const prerender = true;
     </form>
   </Modal>
 
-  <Modal id="commandModal" title="Command" size="lg">
-    <form id="commandForm" class="space-y-4">
-      <div id="commandModalTitle" class="hidden">Command</div>
-      <div>
-        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Command name</label>
-        <input type="text" id="cmd_name" required class="input-field w-full" placeholder="add" />
-      </div>
-      <div>
-        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Description</label>
-        <textarea id="cmd_description" rows="2" class="input-field w-full"></textarea>
-      </div>
-      <div>
-        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Input schema (JSON)</label>
-        <textarea id="cmd_input_schema" rows="6" class="input-field w-full font-mono text-xs" spellcheck="false"></textarea>
-      </div>
-      <div>
-        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Source code (Python)</label>
-        <p class="text-xs text-[var(--text-muted)] mb-1">Must define <code>execute(input: dict) -&gt; dict</code></p>
-        <textarea id="cmd_source_code" rows="14" class="input-field w-full font-mono text-sm" spellcheck="false"></textarea>
-      </div>
-      <label class="flex items-center gap-2 text-sm">
-        <input type="checkbox" id="cmd_enabled" checked />
-        Enabled
-      </label>
-      <div class="flex gap-2 justify-end pt-2">
-        <button type="button" onclick="GMModals['commandModal'].close()" class="btn-ghost">Cancel</button>
-        <button type="submit" class="btn-primary">Save</button>
-      </div>
-    </form>
-  </Modal>
+  <ToolInvocationDetailModal />
 
   <script src="/lib/common.js" is:inline></script>
+  <script src="/lib/ui/icons.js" is:inline></script>
+  <script src="/lib/tool-invocations/panel.js" is:inline></script>
   <script src="/lib/tools/page.js" is:inline></script>
 </BaseLayout>

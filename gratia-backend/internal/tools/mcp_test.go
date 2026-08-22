@@ -183,10 +183,11 @@ func TestHashToolArgs(t *testing.T) {
 }
 
 func TestRecordToolInvocation_NilQueriesNoPanic(t *testing.T) {
+	args := json.RawMessage(`{"a":1}`)
 	recordToolInvocation(context.Background(), nil, agents.ToolInvocationScope{
-		AgentID: uuid.New(),
+		AgentID:  uuid.New(),
 		ToolName: "add",
-	}, MCPToolConfig{MCPServerName: "poc", MCPToolName: "add"}, "abc", time.Millisecond, nil)
+	}, MCPToolConfig{MCPServerName: "poc", MCPToolName: "add"}, args, hashToolArgs(args), "", time.Millisecond, nil)
 }
 
 func TestRecordToolInvocation_WithQueriesRequiresDB(t *testing.T) {
@@ -195,11 +196,12 @@ func TestRecordToolInvocation_WithQueriesRequiresDB(t *testing.T) {
 	}
 	ctx := context.Background()
 	q := db.New(db.Pool)
+	args := json.RawMessage(`{"a":1,"b":2}`)
 	recordToolInvocation(ctx, q, agents.ToolInvocationScope{
 		RequestID: "req-test",
 		RunID:     uuid.New(),
 		ToolName:  "add",
-	}, MCPToolConfig{MCPServerName: "poc-python", MCPToolName: "add"}, hashToolArgs(json.RawMessage(`{"a":1,"b":2}`)), 12*time.Millisecond, nil)
+	}, MCPToolConfig{MCPServerName: "poc-python", MCPToolName: "add"}, args, hashToolArgs(args), `{"result":3}`, 12*time.Millisecond, nil)
 }
 
 type fmtError string

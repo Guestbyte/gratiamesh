@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 import json
 import os
+import subprocess
+import sys
 import time
 import traceback
 import urllib.error
@@ -14,6 +16,7 @@ SANDBOX_NAME = os.environ.get("GRATIA_MCP_SANDBOX", "poc-python")
 SNAPSHOT_URL = os.environ.get("GRATIA_SNAPSHOT_URL", "").strip()
 SNAPSHOT_KEY = os.environ.get("GRATIA_MCP_PUBLISH_KEY", "dev-mcp-key")
 SNAPSHOT_TTL = int(os.environ.get("GRATIA_SNAPSHOT_TTL_SEC", "30"))
+DEFAULT_EXECUTION_TIMEOUT_SEC = 60
 
 _registry = None
 _registry_loaded_at = 0.0
@@ -54,9 +57,16 @@ def fetch_sandbox_from_api():
     return {"name": data.get("name", SANDBOX_NAME), "commands": commands}
 
 
+def is_health_path(path):
+    return path.split("?", 1)[0] == "/health"
+
+
 def load_sandbox_from_seed_file():
     with open(SEED_FILE, "r", encoding="utf-8") as handle:
         seed = json.load(handle)
+    # Flat snapshot JSON written by operator deploy (published snapshot).
+    if seed.get("name") == SANDBOX_NAME and isinstance(seed.get("commands"), list):
+        return seed
     for sandbox in seed.get("sandboxes", []):
         if sandbox.get("name") == SANDBOX_NAME:
             return sandbox
@@ -77,20 +87,97 @@ def load_sandbox_definition():
     return load_sandbox_from_seed_file()
 
 
+def normalize_execution_timeout_sec(raw):
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        value = DEFAULT_EXECUTION_TIMEOUT_SEC
+    if value <= 0:
+        value = DEFAULT_EXECUTION_TIMEOUT_SEC
+    if value > 3600:
+        value = 3600
+    return value
+
+
+def python_executable():
+    for candidate in (
+        os.environ.get("GRATIA_PYTHON_BIN", ""),
+        sys.executable,
+        "/usr/local/bin/python",
+        "/usr/bin/python3",
+        "python3",
+    ):
+        if not candidate:
+            continue
+        if candidate in ("python3", "python") or os.path.isfile(candidate):
+            return candidate
+    return "python3"
+
+
+_EXECUTE_WORKER = r"""
+import json, sys, traceback
+try:
+    msg = json.loads(sys.stdin.read())
+    namespace = {}
+    exec(msg["source_code"], namespace)
+    execute = namespace.get("execute")
+    if not callable(execute):
+        raise RuntimeError("command does not define execute(input)")
+    args = msg.get("arguments") or {}
+    if not isinstance(args, dict):
+        args = {}
+    result = execute(args)
+    print(json.dumps({"ok": True, "result": result}))
+except Exception as exc:
+    print(json.dumps({"ok": False, "error": str(exc), "trace": traceback.format_exc(limit=3)}))
+    sys.exit(1)
+"""
+
+
+def run_execute_with_timeout(source_code, arguments, timeout_sec):
+    payload = json.dumps({"source_code": source_code, "arguments": arguments})
+    try:
+        completed = subprocess.run(
+            [python_executable(), "-c", _EXECUTE_WORKER],
+            input=payload.encode("utf-8"),
+            capture_output=True,
+            timeout=timeout_sec,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise TimeoutError(f"command execution exceeded {timeout_sec}s limit") from exc
+
+    stdout = (completed.stdout or b"").decode("utf-8").strip()
+    if not stdout:
+        stderr = (completed.stderr or b"").decode("utf-8").strip()
+        raise RuntimeError(stderr or f"command worker exited with code {completed.returncode}")
+    msg = json.loads(stdout)
+    if msg.get("ok"):
+        return msg.get("result")
+    err = msg.get("error") or "command failed"
+    trace = msg.get("trace")
+    if trace:
+        err = f"{err}\n{trace}"
+    raise RuntimeError(err)
+
+
 class CommandRegistry:
     def __init__(self, sandbox):
         self.sandbox = sandbox
         self.commands = {}
         for item in sandbox.get("commands", []):
-            namespace = {}
-            exec(item["source_code"], namespace)
-            execute = namespace.get("execute")
-            if not callable(execute):
-                raise RuntimeError(f"command {item['name']} does not define execute(input)")
-            self.commands[item["name"]] = {
+            if "source_code" not in item:
+                raise RuntimeError(f"command {item.get('name', '?')} missing source_code")
+            name = item["name"]
+            if name in self.commands:
+                raise RuntimeError(f"duplicate command name: {name}")
+            self.commands[name] = {
                 "description": item.get("description", ""),
                 "input_schema": item.get("input_schema", {"type": "object"}),
-                "execute": execute,
+                "source_code": item["source_code"],
+                "execution_timeout_sec": normalize_execution_timeout_sec(
+                    item.get("execution_timeout_sec", DEFAULT_EXECUTION_TIMEOUT_SEC)
+                ),
             }
 
     def tools_list(self):
@@ -111,7 +198,11 @@ class CommandRegistry:
         command = self.commands[name]
         payload = arguments if isinstance(arguments, dict) else {}
         validate_input(command["input_schema"], payload)
-        return command["execute"](payload)
+        return run_execute_with_timeout(
+            command["source_code"],
+            payload,
+            command["execution_timeout_sec"],
+        )
 
 
 def get_registry():
@@ -133,18 +224,19 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(encoded)
 
     def do_GET(self):
-        registry = get_registry()
-        if self.path == "/health":
+        if is_health_path(self.path):
+            commands = list(_registry.commands.keys()) if _registry else []
             self._write_json(
                 200,
                 {
                     "ok": True,
                     "sandbox": SANDBOX_NAME,
-                    "commands": list(registry.commands.keys()),
+                    "commands": commands,
                     "snapshot_url": SNAPSHOT_URL or None,
                 },
             )
             return
+        get_registry()
         self._write_json(404, {"error": "not found"})
 
     def do_POST(self):
@@ -229,8 +321,19 @@ class Handler(BaseHTTPRequestHandler):
                 },
             )
 
+    def log_request(self, code="-", size="-"):
+        if is_health_path(self.path):
+            return
+        print(
+            f"[mcp-runner] {self.address_string()} - \"{self.requestline}\" {code} {size}",
+            flush=True,
+        )
+
     def log_message(self, fmt, *args):
-        print(f"[mcp-runner] {self.address_string()} - {fmt % args}")
+        line = fmt % args if args else fmt
+        if "/health" in line:
+            return
+        print(f"[mcp-runner] {self.address_string()} - {line}", flush=True)
 
 
 if __name__ == "__main__":

@@ -1,9 +1,9 @@
 -- name: CreateSandboxCommand :one
 INSERT INTO gratia.sandbox_commands (
     sandbox_id, name, description, input_schema, output_schema,
-    source_code, source_language, version, enabled
+    source_code, source_language, version, enabled, execution_timeout_sec
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 RETURNING *;
 
 -- name: GetSandboxCommandByID :one
@@ -33,6 +33,7 @@ SET name = $2,
     source_language = $7,
     version = version + 1,
     enabled = $8,
+    execution_timeout_sec = $9,
     updated_at = now()
 WHERE id = $1
 RETURNING *;

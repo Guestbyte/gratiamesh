@@ -25,20 +25,22 @@ type SandboxRequest struct {
 }
 
 type SandboxCommandRequest struct {
-	Name           string          `json:"name"`
-	Description    string          `json:"description,omitempty"`
-	InputSchema    json.RawMessage `json:"input_schema,omitempty"`
-	OutputSchema   json.RawMessage `json:"output_schema,omitempty"`
-	SourceCode     string          `json:"source_code"`
-	SourceLanguage string          `json:"source_language,omitempty"`
-	Enabled        bool            `json:"enabled"`
+	Name                  string          `json:"name"`
+	Description           string          `json:"description,omitempty"`
+	InputSchema           json.RawMessage `json:"input_schema,omitempty"`
+	OutputSchema          json.RawMessage `json:"output_schema,omitempty"`
+	SourceCode            string          `json:"source_code"`
+	SourceLanguage        string          `json:"source_language,omitempty"`
+	Enabled               bool            `json:"enabled"`
+	ExecutionTimeoutSec   int             `json:"execution_timeout_sec,omitempty"`
 }
 
 type sandboxCommandSnapshot struct {
-	Name         string          `json:"name"`
-	Description  string          `json:"description,omitempty"`
-	InputSchema  json.RawMessage `json:"input_schema"`
-	SourceCode   string          `json:"source_code"`
+	Name                  string          `json:"name"`
+	Description           string          `json:"description,omitempty"`
+	InputSchema           json.RawMessage `json:"input_schema"`
+	SourceCode            string          `json:"source_code"`
+	ExecutionTimeoutSec   int             `json:"execution_timeout_sec,omitempty"`
 }
 
 type sandboxPublishedSnapshot struct {
@@ -215,15 +217,16 @@ func CreateSandboxCommand(w http.ResponseWriter, r *http.Request) {
 		lang = "python"
 	}
 	item, err := db.New(db.Pool).CreateSandboxCommand(r.Context(), db.CreateSandboxCommandParams{
-		SandboxID:      sandboxID,
-		Name:           strings.TrimSpace(req.Name),
-		Description:    pgtype.Text{String: strings.TrimSpace(req.Description), Valid: strings.TrimSpace(req.Description) != ""},
-		InputSchema:    inputSchema,
-		OutputSchema:   req.OutputSchema,
-		SourceCode:     req.SourceCode,
-		SourceLanguage: lang,
-		Version:        1,
-		Enabled:        req.Enabled,
+		SandboxID:           sandboxID,
+		Name:                strings.TrimSpace(req.Name),
+		Description:         pgtype.Text{String: strings.TrimSpace(req.Description), Valid: strings.TrimSpace(req.Description) != ""},
+		InputSchema:         inputSchema,
+		OutputSchema:        req.OutputSchema,
+		SourceCode:          req.SourceCode,
+		SourceLanguage:      lang,
+		Version:             1,
+		Enabled:             req.Enabled,
+		ExecutionTimeoutSec: normalizeExecutionTimeoutSec(req.ExecutionTimeoutSec),
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/sandboxes", err)
@@ -256,14 +259,15 @@ func UpdateSandboxCommand(w http.ResponseWriter, r *http.Request) {
 		lang = "python"
 	}
 	item, err := db.New(db.Pool).UpdateSandboxCommand(r.Context(), db.UpdateSandboxCommandParams{
-		ID:             cmdID,
-		Name:           strings.TrimSpace(req.Name),
-		Description:    pgtype.Text{String: strings.TrimSpace(req.Description), Valid: strings.TrimSpace(req.Description) != ""},
-		InputSchema:    inputSchema,
-		OutputSchema:   req.OutputSchema,
-		SourceCode:     req.SourceCode,
-		SourceLanguage: lang,
-		Enabled:        req.Enabled,
+		ID:                  cmdID,
+		Name:                strings.TrimSpace(req.Name),
+		Description:         pgtype.Text{String: strings.TrimSpace(req.Description), Valid: strings.TrimSpace(req.Description) != ""},
+		InputSchema:         inputSchema,
+		OutputSchema:        req.OutputSchema,
+		SourceCode:          req.SourceCode,
+		SourceLanguage:      lang,
+		Enabled:             req.Enabled,
+		ExecutionTimeoutSec: normalizeExecutionTimeoutSec(req.ExecutionTimeoutSec),
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/sandboxes", err)
@@ -370,10 +374,11 @@ func buildSandboxSnapshot(ctx context.Context, q *db.Queries, sandbox db.GratiaS
 			schema = []byte(`{"type":"object"}`)
 		}
 		out.Commands = append(out.Commands, sandboxCommandSnapshot{
-			Name:        cmd.Name,
-			Description: desc,
-			InputSchema: schema,
-			SourceCode:  cmd.SourceCode,
+			Name:                cmd.Name,
+			Description:         desc,
+			InputSchema:         schema,
+			SourceCode:          cmd.SourceCode,
+			ExecutionTimeoutSec: int(normalizeExecutionTimeoutSec(int(cmd.ExecutionTimeoutSec))),
 		})
 	}
 	return out, nil
