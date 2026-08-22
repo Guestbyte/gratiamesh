@@ -3,8 +3,11 @@ package tools
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"strings"
@@ -13,6 +16,9 @@ import (
 
 	"gratia/internal/agents"
 	"gratia/internal/db"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type MCPToolConfig struct {
@@ -47,7 +53,14 @@ type mcpCallResult struct {
 	IsError bool `json:"isError"`
 }
 
-var mcpInitCache sync.Map
+type mcpHTTPDoer interface {
+	Do(req *http.Request) (*http.Response, error)
+}
+
+var (
+	mcpInitCache sync.Map
+	mcpHTTPClient mcpHTTPDoer = http.DefaultClient
+)
 
 func MCPTool(ctx context.Context, queries *db.Queries, row db.GratiaTool) (agents.Tool, error) {
 	cfg, err := parseMCPToolConfig(row.Config)
@@ -65,6 +78,10 @@ func MCPTool(ctx context.Context, queries *db.Queries, row db.GratiaTool) (agent
 		description = "Call external MCP tool " + cfg.MCPToolName
 	}
 
+	toolID := row.ID
+	toolName := row.Name
+	toolType := row.ToolType
+
 	return agents.Tool{
 		Name:        row.Name,
 		Description: description,
@@ -72,10 +89,11 @@ func MCPTool(ctx context.Context, queries *db.Queries, row db.GratiaTool) (agent
 		Run: func(ctx context.Context, args json.RawMessage) (string, error) {
 			ctx = agents.WithToolExecMeta(ctx, agents.ToolExecMeta{
 				Backend:    "mcp",
-				ToolType:   row.ToolType,
+				ToolType:   toolType,
 				MCPServer:  cfg.MCPServerName,
 				MCPCommand: cfg.MCPToolName,
 			})
+			ctx = agents.WithToolInvocationTool(ctx, toolID, toolName)
 			return callMCPTool(ctx, queries, cfg, args)
 		},
 	}, nil
@@ -95,7 +113,15 @@ func parseMCPToolConfig(raw []byte) (MCPToolConfig, error) {
 	return cfg, nil
 }
 
-func callMCPTool(ctx context.Context, queries *db.Queries, cfg MCPToolConfig, args json.RawMessage) (string, error) {
+func callMCPTool(ctx context.Context, queries *db.Queries, cfg MCPToolConfig, args json.RawMessage) (result string, err error) {
+	start := time.Now()
+	scope, _ := agents.ToolInvocationScopeFromContext(ctx)
+	argsHash := hashToolArgs(args)
+
+	defer func() {
+		recordToolInvocation(ctx, queries, scope, cfg, argsHash, time.Since(start), err)
+	}()
+
 	server, err := queries.GetMCPServerByName(ctx, cfg.MCPServerName)
 	if err != nil {
 		return "", fmt.Errorf("resolve mcp server %q: %w", cfg.MCPServerName, err)
@@ -122,9 +148,9 @@ func callMCPTool(ctx context.Context, queries *db.Queries, cfg MCPToolConfig, ar
 		decodedArgs = map[string]interface{}{}
 	}
 
-	log.Printf("[tools/mcp] call server=%q tool=%q args=%s", cfg.MCPServerName, cfg.MCPToolName, truncateLogJSON(args, 300))
+	logMCPEvent("call", scope, cfg, argsHash, 0, true, "")
 
-	var result mcpCallResult
+	var mcpResult mcpCallResult
 	if err := doMCPRequest(callCtx, server.URL, mcpJSONRPCRequest{
 		JSONRPC: "2.0",
 		ID:      "tools-call",
@@ -133,24 +159,132 @@ func callMCPTool(ctx context.Context, queries *db.Queries, cfg MCPToolConfig, ar
 			"name":      cfg.MCPToolName,
 			"arguments": decodedArgs,
 		},
-	}, &result); err != nil {
+	}, &mcpResult); err != nil {
 		return "", err
 	}
 
-	if result.IsError {
-		if len(result.Content) > 0 && strings.TrimSpace(result.Content[0].Text) != "" {
-			return "", fmt.Errorf("mcp tool %s: %s", cfg.MCPToolName, result.Content[0].Text)
+	if mcpResult.IsError {
+		if len(mcpResult.Content) > 0 && strings.TrimSpace(mcpResult.Content[0].Text) != "" {
+			return "", fmt.Errorf("mcp tool %s: %s", cfg.MCPToolName, mcpResult.Content[0].Text)
 		}
 		return "", fmt.Errorf("mcp tool %s failed", cfg.MCPToolName)
 	}
 
-	for _, item := range result.Content {
+	for _, item := range mcpResult.Content {
 		if item.Type == "text" && strings.TrimSpace(item.Text) != "" {
-			log.Printf("[tools/mcp] ok server=%q tool=%q result=%s", cfg.MCPServerName, cfg.MCPToolName, truncateLogJSON([]byte(item.Text), 300))
 			return item.Text, nil
 		}
 	}
 	return "{}", nil
+}
+
+func hashToolArgs(args json.RawMessage) string {
+	if len(args) == 0 {
+		return ""
+	}
+	sum := sha256.Sum256(args)
+	return hex.EncodeToString(sum[:])
+}
+
+func logMCPEvent(event string, scope agents.ToolInvocationScope, cfg MCPToolConfig, argsHash string, latencyMs int64, ok bool, errMsg string) {
+	log.Printf(
+		"[tools/mcp] event=%s request_id=%q agent_id=%s run_id=%s tool=%q mcp_server=%q mcp_tool=%q args_hash=%s latency_ms=%d ok=%t err=%q",
+		event,
+		scope.RequestID,
+		uuidOrDash(scope.AgentID),
+		uuidOrDash(scope.RunID),
+		firstNonEmpty(scope.ToolName, cfg.MCPToolName),
+		cfg.MCPServerName,
+		cfg.MCPToolName,
+		truncateLogJSON([]byte(argsHash), 16),
+		latencyMs,
+		ok,
+		truncateLogJSON([]byte(errMsg), 120),
+	)
+}
+
+func uuidOrDash(id uuid.UUID) string {
+	if id == uuid.Nil {
+		return "-"
+	}
+	return id.String()
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return "-"
+}
+
+func recordToolInvocation(ctx context.Context, queries *db.Queries, scope agents.ToolInvocationScope, cfg MCPToolConfig, argsHash string, latency time.Duration, callErr error) {
+	latencyMs := int32(latency.Milliseconds())
+	ok := callErr == nil
+	errCode := pgtype.Text{}
+	errMsg := pgtype.Text{}
+	if callErr != nil {
+		errCode = pgtype.Text{String: classifyMCPError(callErr), Valid: true}
+		errMsg = pgtype.Text{String: truncateLogJSON([]byte(callErr.Error()), 500), Valid: true}
+	}
+
+	logMCPEvent("done", scope, cfg, argsHash, int64(latencyMs), ok, errMsg.String)
+
+	if queries == nil {
+		return
+	}
+
+	toolName := scope.ToolName
+	if toolName == "" {
+		toolName = cfg.MCPToolName
+	}
+
+	params := db.InsertToolInvocationParams{
+		RequestID:    pgtype.Text{String: scope.RequestID, Valid: scope.RequestID != ""},
+		AgentID:      nullUUID(scope.AgentID),
+		RunID:        nullUUID(scope.RunID),
+		SessionID:    nullUUID(scope.SessionID),
+		ToolID:       nullUUID(scope.ToolID),
+		ToolName:     toolName,
+		ToolType:     "mcp",
+		MCPServer:    pgtype.Text{String: cfg.MCPServerName, Valid: cfg.MCPServerName != ""},
+		MCPTool:      pgtype.Text{String: cfg.MCPToolName, Valid: cfg.MCPToolName != ""},
+		ArgsHash:     pgtype.Text{String: argsHash, Valid: argsHash != ""},
+		LatencyMs:    latencyMs,
+		Ok:           ok,
+		ErrorCode:    errCode,
+		ErrorMessage: errMsg,
+	}
+
+	if _, err := queries.InsertToolInvocation(ctx, params); err != nil {
+		log.Printf("[tools/mcp] event=audit_fail tool=%q err=%v", toolName, err)
+	}
+}
+
+func nullUUID(id uuid.UUID) uuid.NullUUID {
+	if id == uuid.Nil {
+		return uuid.NullUUID{}
+	}
+	return uuid.NullUUID{UUID: id, Valid: true}
+}
+
+func classifyMCPError(err error) string {
+	msg := err.Error()
+	switch {
+	case strings.Contains(msg, "context deadline exceeded"), strings.Contains(msg, "timeout"):
+		return "timeout"
+	case strings.Contains(msg, "mcp http status"):
+		return "http_error"
+	case strings.Contains(msg, "mcp rpc error"):
+		return "rpc_error"
+	case strings.Contains(msg, "is disabled"):
+		return "server_disabled"
+	case strings.Contains(msg, "mcp tool"):
+		return "tool_error"
+	default:
+		return "error"
+	}
 }
 
 func truncateLogJSON(raw []byte, max int) string {
@@ -196,7 +330,7 @@ func doMCPRequest(ctx context.Context, serverURL string, payload mcpJSONRPCReque
 	}
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := mcpHTTPClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("post mcp request: %w", err)
 	}
@@ -206,8 +340,13 @@ func doMCPRequest(ctx context.Context, serverURL string, payload mcpJSONRPCReque
 		return fmt.Errorf("mcp http status %d", resp.StatusCode)
 	}
 
+	respBody, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Errorf("read mcp response: %w", err)
+	}
+
 	var rpcResp mcpJSONRPCResponse
-	if err := json.NewDecoder(resp.Body).Decode(&rpcResp); err != nil {
+	if err := json.Unmarshal(respBody, &rpcResp); err != nil {
 		return fmt.Errorf("decode mcp response: %w", err)
 	}
 	if rpcResp.Error != nil {

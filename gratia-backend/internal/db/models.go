@@ -574,6 +574,26 @@ type GratiaTool struct {
 	UpdatedAt   pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 }
 
+// Audit log for synchronous tool executions (MCP Phase 1). Args stored as SHA-256 hash only.
+type GratiaToolInvocation struct {
+	ID           uuid.UUID          `db:"id" json:"id"`
+	RequestID    pgtype.Text        `db:"request_id" json:"requestId"`
+	AgentID      uuid.NullUUID      `db:"agent_id" json:"agentId"`
+	RunID        uuid.NullUUID      `db:"run_id" json:"runId"`
+	SessionID    uuid.NullUUID      `db:"session_id" json:"sessionId"`
+	ToolID       uuid.NullUUID      `db:"tool_id" json:"toolId"`
+	ToolName     string             `db:"tool_name" json:"toolName"`
+	ToolType     string             `db:"tool_type" json:"toolType"`
+	MCPServer    pgtype.Text        `db:"mcp_server" json:"mcpServer"`
+	MCPTool      pgtype.Text        `db:"mcp_tool" json:"mcpTool"`
+	ArgsHash     pgtype.Text        `db:"args_hash" json:"argsHash"`
+	LatencyMs    int32              `db:"latency_ms" json:"latencyMs"`
+	Ok           bool               `db:"ok" json:"ok"`
+	ErrorCode    pgtype.Text        `db:"error_code" json:"errorCode"`
+	ErrorMessage pgtype.Text        `db:"error_message" json:"errorMessage"`
+	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
 type GratiaUsageLog struct {
 	ID           uuid.UUID          `db:"id" json:"id"`
 	UserID       uuid.UUID          `db:"user_id" json:"userId"`

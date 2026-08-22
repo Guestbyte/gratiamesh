@@ -8,6 +8,7 @@ import (
 	"gratia/internal/db"
 
 	"github.com/cloudwego/eino/schema"
+	"github.com/go-chi/chi/v5/middleware"
 	"github.com/google/uuid"
 )
 
@@ -29,6 +30,15 @@ type Options struct {
 // via SupervisorGraph (leaf, supervisor, chain).
 func Run(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Options) (Result, error) {
 	ctx, _ = agents.WithRunTrace(ctx)
+	scope := agents.ToolInvocationScope{
+		AgentID:   agent.ID,
+		RunID:     opts.RunID,
+		SessionID: opts.SessionID,
+	}
+	if reqID := middleware.GetReqID(ctx); reqID != "" {
+		scope.RequestID = reqID
+	}
+	ctx = agents.WithToolInvocationScope(ctx, scope)
 	mode := agents.NormalizeAgentType(agent.AgentType)
 	cfg := agents.ParseOrchestrationConfig(agent.OrchestrationConfig)
 
