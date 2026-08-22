@@ -1,0 +1,207 @@
+package tools
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"gratia/internal/agents"
+	"gratia/internal/db"
+
+	"github.com/google/uuid"
+)
+
+func TestDoMCPRequest_InitializeAndToolsCall(t *testing.T) {
+	mcpInitCache = sync.Map{}
+	t.Cleanup(func() { mcpInitCache = sync.Map{} })
+
+	var gotMethods []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req mcpJSONRPCRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		gotMethods = append(gotMethods, req.Method)
+		w.Header().Set("Content-Type", "application/json")
+		switch req.Method {
+		case "initialize":
+			_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":"initialize","result":{}}`))
+		case "tools/call":
+			_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":"tools-call","result":{"content":[{"type":"text","text":"{\"ok\":true,\"data\":{\"sum\":8}}"}],"isError":false}}`))
+		default:
+			t.Fatalf("unexpected method %q", req.Method)
+		}
+	}))
+	defer srv.Close()
+
+	mcpHTTPClient = srv.Client()
+	t.Cleanup(func() { mcpHTTPClient = http.DefaultClient })
+
+	ctx := context.Background()
+	if err := initializeMCP(ctx, "test", srv.URL); err != nil {
+		t.Fatalf("initialize: %v", err)
+	}
+
+	var result mcpCallResult
+	if err := doMCPRequest(ctx, srv.URL, mcpJSONRPCRequest{
+		JSONRPC: "2.0",
+		ID:      "tools-call",
+		Method:  "tools/call",
+		Params: map[string]interface{}{
+			"name":      "add",
+			"arguments": map[string]interface{}{"a": 3, "b": 5},
+		},
+	}, &result); err != nil {
+		t.Fatalf("tools/call: %v", err)
+	}
+	if result.IsError || len(result.Content) == 0 {
+		t.Fatalf("result=%+v", result)
+	}
+	if !strings.Contains(result.Content[0].Text, `"sum":8`) {
+		t.Fatalf("text=%q", result.Content[0].Text)
+	}
+	if len(gotMethods) != 2 || gotMethods[0] != "initialize" || gotMethods[1] != "tools/call" {
+		t.Fatalf("methods=%v", gotMethods)
+	}
+}
+
+func TestDoMCPRequest_RPCError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":"1","error":{"code":-32601,"message":"unknown tool"}}`))
+	}))
+	defer srv.Close()
+
+	mcpHTTPClient = srv.Client()
+	t.Cleanup(func() { mcpHTTPClient = http.DefaultClient })
+
+	err := doMCPRequest(context.Background(), srv.URL, mcpJSONRPCRequest{
+		JSONRPC: "2.0",
+		ID:      "1",
+		Method:  "tools/call",
+	}, nil)
+	if err == nil || !strings.Contains(err.Error(), "mcp rpc error") {
+		t.Fatalf("err=%v", err)
+	}
+}
+
+func TestDoMCPRequest_HTTPError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	defer srv.Close()
+
+	mcpHTTPClient = srv.Client()
+	t.Cleanup(func() { mcpHTTPClient = http.DefaultClient })
+
+	err := doMCPRequest(context.Background(), srv.URL, mcpJSONRPCRequest{
+		JSONRPC: "2.0",
+		ID:      "1",
+		Method:  "tools/call",
+	}, nil)
+	if err == nil || !strings.Contains(err.Error(), "mcp http status 502") {
+		t.Fatalf("err=%v", err)
+	}
+}
+
+func TestDoMCPRequest_Timeout(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		time.Sleep(200 * time.Millisecond)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	mcpHTTPClient = srv.Client()
+	t.Cleanup(func() { mcpHTTPClient = http.DefaultClient })
+
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+
+	err := doMCPRequest(ctx, srv.URL, mcpJSONRPCRequest{
+		JSONRPC: "2.0",
+		ID:      "1",
+		Method:  "tools/call",
+	}, nil)
+	if err == nil {
+		t.Fatal("expected timeout error")
+	}
+}
+
+func TestDoMCPRequest_ToolIsError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":"tools-call","result":{"content":[{"type":"text","text":"bad input"}],"isError":true}}`))
+	}))
+	defer srv.Close()
+
+	mcpHTTPClient = srv.Client()
+	t.Cleanup(func() { mcpHTTPClient = http.DefaultClient })
+
+	var result mcpCallResult
+	if err := doMCPRequest(context.Background(), srv.URL, mcpJSONRPCRequest{
+		JSONRPC: "2.0",
+		ID:      "tools-call",
+		Method:  "tools/call",
+	}, &result); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if !result.IsError {
+		t.Fatalf("expected isError=true")
+	}
+}
+
+func TestClassifyMCPError(t *testing.T) {
+	cases := []struct {
+		err  error
+		want string
+	}{
+		{fmtError("context deadline exceeded"), "timeout"},
+		{fmtError("mcp http status 503"), "http_error"},
+		{fmtError("mcp rpc error -32601: x"), "rpc_error"},
+		{fmtError("mcp server x is disabled"), "server_disabled"},
+		{fmtError("mcp tool add: boom"), "tool_error"},
+	}
+	for _, tc := range cases {
+		if got := classifyMCPError(tc.err); got != tc.want {
+			t.Fatalf("%v → %q want %q", tc.err, got, tc.want)
+		}
+	}
+}
+
+func TestHashToolArgs(t *testing.T) {
+	a := hashToolArgs(json.RawMessage(`{"a":1}`))
+	b := hashToolArgs(json.RawMessage(`{"a":1}`))
+	c := hashToolArgs(json.RawMessage(`{"a":2}`))
+	if a == "" || a != b || a == c {
+		t.Fatalf("hashes a=%s b=%s c=%s", a, b, c)
+	}
+}
+
+func TestRecordToolInvocation_NilQueriesNoPanic(t *testing.T) {
+	recordToolInvocation(context.Background(), nil, agents.ToolInvocationScope{
+		AgentID: uuid.New(),
+		ToolName: "add",
+	}, MCPToolConfig{MCPServerName: "poc", MCPToolName: "add"}, "abc", time.Millisecond, nil)
+}
+
+func TestRecordToolInvocation_WithQueriesRequiresDB(t *testing.T) {
+	if db.Pool == nil {
+		t.Skip("DATABASE_URL not configured")
+	}
+	ctx := context.Background()
+	q := db.New(db.Pool)
+	recordToolInvocation(ctx, q, agents.ToolInvocationScope{
+		RequestID: "req-test",
+		RunID:     uuid.New(),
+		ToolName:  "add",
+	}, MCPToolConfig{MCPServerName: "poc-python", MCPToolName: "add"}, hashToolArgs(json.RawMessage(`{"a":1,"b":2}`)), 12*time.Millisecond, nil)
+}
+
+type fmtError string
+
+func (e fmtError) Error() string { return string(e) }
