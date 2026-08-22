@@ -296,3 +296,34 @@ func TestSandboxCommand(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]string{"result": result})
 }
+
+type sandboxRuntimeItem struct {
+	SandboxID uuid.UUID `json:"sandboxId"`
+	operator.RuntimeStats
+}
+
+func ListSandboxesRuntimeStats(w http.ResponseWriter, r *http.Request) {
+	op := operator.Default()
+	if !op.Enabled() {
+		httpx.WriteError(w, http.StatusNotImplemented, "sandbox operator disabled")
+		return
+	}
+	ctx := r.Context()
+	sandboxes, err := db.New(db.Pool).ListSandboxes(ctx)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/sandbox_operator", err)
+		return
+	}
+	out := make([]sandboxRuntimeItem, 0, len(sandboxes))
+	for _, sb := range sandboxes {
+		cfg := deployConfigForSandbox(sb)
+		stats, err := op.RuntimeStats(ctx, cfg.K8sName)
+		if err != nil {
+			httpx.WriteInternalError(w, "handlers/sandbox_operator", err)
+			return
+		}
+		out = append(out, sandboxRuntimeItem{SandboxID: sb.ID, RuntimeStats: stats})
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
+}

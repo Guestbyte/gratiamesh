@@ -21,6 +21,11 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const (
+	defaultMCPToolTimeoutMS = 60000
+	mcpClientTimeoutGraceMS = 5000
+)
+
 type MCPToolConfig struct {
 	MCPServerName string                 `json:"mcp_server_name"`
 	MCPToolName   string                 `json:"mcp_tool_name"`
@@ -108,7 +113,7 @@ func parseMCPToolConfig(raw []byte) (MCPToolConfig, error) {
 		return cfg, fmt.Errorf("decode mcp config: %w", err)
 	}
 	if cfg.TimeoutMS <= 0 {
-		cfg.TimeoutMS = 5000
+		cfg.TimeoutMS = defaultMCPToolTimeoutMS
 	}
 	return cfg, nil
 }
@@ -116,9 +121,9 @@ func parseMCPToolConfig(raw []byte) (MCPToolConfig, error) {
 // InvokeMCPToolAtURL calls tools/call on an MCP server URL (admin test / direct invoke).
 func InvokeMCPToolAtURL(ctx context.Context, serverURL, toolName string, args json.RawMessage, timeoutMS int) (string, error) {
 	if timeoutMS <= 0 {
-		timeoutMS = 30000
+		timeoutMS = defaultMCPToolTimeoutMS
 	}
-	callCtx, cancel := context.WithTimeout(ctx, time.Duration(timeoutMS)*time.Millisecond)
+	callCtx, cancel := context.WithTimeout(ctx, time.Duration(timeoutMS+mcpClientTimeoutGraceMS)*time.Millisecond)
 	defer cancel()
 
 	if err := initializeMCP(callCtx, serverURL, serverURL); err != nil {
@@ -165,9 +170,10 @@ func callMCPTool(ctx context.Context, queries *db.Queries, cfg MCPToolConfig, ar
 	start := time.Now()
 	scope, _ := agents.ToolInvocationScopeFromContext(ctx)
 	argsHash := hashToolArgs(args)
+	var resultOut string
 
 	defer func() {
-		recordToolInvocation(ctx, queries, scope, cfg, argsHash, time.Since(start), err)
+		recordToolInvocation(ctx, queries, scope, cfg, args, argsHash, resultOut, time.Since(start), err)
 	}()
 
 	server, err := queries.GetMCPServerByName(ctx, cfg.MCPServerName)
@@ -178,7 +184,7 @@ func callMCPTool(ctx context.Context, queries *db.Queries, cfg MCPToolConfig, ar
 		return "", fmt.Errorf("mcp server %q is disabled", cfg.MCPServerName)
 	}
 
-	timeout := time.Duration(cfg.TimeoutMS) * time.Millisecond
+	timeout := time.Duration(cfg.TimeoutMS+mcpClientTimeoutGraceMS) * time.Millisecond
 	callCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
@@ -213,6 +219,7 @@ func callMCPTool(ctx context.Context, queries *db.Queries, cfg MCPToolConfig, ar
 
 	if mcpResult.IsError {
 		if len(mcpResult.Content) > 0 && strings.TrimSpace(mcpResult.Content[0].Text) != "" {
+			resultOut = mcpResult.Content[0].Text
 			return "", fmt.Errorf("mcp tool %s: %s", cfg.MCPToolName, mcpResult.Content[0].Text)
 		}
 		return "", fmt.Errorf("mcp tool %s failed", cfg.MCPToolName)
@@ -220,10 +227,12 @@ func callMCPTool(ctx context.Context, queries *db.Queries, cfg MCPToolConfig, ar
 
 	for _, item := range mcpResult.Content {
 		if item.Type == "text" && strings.TrimSpace(item.Text) != "" {
-			return item.Text, nil
+			resultOut = item.Text
+			return resultOut, nil
 		}
 	}
-	return "{}", nil
+	resultOut = "{}"
+	return resultOut, nil
 }
 
 func hashToolArgs(args json.RawMessage) string {
@@ -267,7 +276,7 @@ func firstNonEmpty(values ...string) string {
 	return "-"
 }
 
-func recordToolInvocation(ctx context.Context, queries *db.Queries, scope agents.ToolInvocationScope, cfg MCPToolConfig, argsHash string, latency time.Duration, callErr error) {
+func recordToolInvocation(ctx context.Context, queries *db.Queries, scope agents.ToolInvocationScope, cfg MCPToolConfig, args json.RawMessage, argsHash, resultText string, latency time.Duration, callErr error) {
 	latencyMs := int32(latency.Milliseconds())
 	ok := callErr == nil
 	errCode := pgtype.Text{}
@@ -288,6 +297,15 @@ func recordToolInvocation(ctx context.Context, queries *db.Queries, scope agents
 		toolName = cfg.MCPToolName
 	}
 
+	argsJSON := []byte(nil)
+	if trimmed := truncateLogJSON(args, 8192); trimmed != "" {
+		argsJSON = []byte(trimmed)
+	}
+	resultStored := pgtype.Text{}
+	if trimmed := truncateLogJSON([]byte(resultText), 16384); trimmed != "" {
+		resultStored = pgtype.Text{String: trimmed, Valid: true}
+	}
+
 	params := db.InsertToolInvocationParams{
 		RequestID:    pgtype.Text{String: scope.RequestID, Valid: scope.RequestID != ""},
 		AgentID:      nullUUID(scope.AgentID),
@@ -299,6 +317,8 @@ func recordToolInvocation(ctx context.Context, queries *db.Queries, scope agents
 		MCPServer:    pgtype.Text{String: cfg.MCPServerName, Valid: cfg.MCPServerName != ""},
 		MCPTool:      pgtype.Text{String: cfg.MCPToolName, Valid: cfg.MCPToolName != ""},
 		ArgsHash:     pgtype.Text{String: argsHash, Valid: argsHash != ""},
+		ArgsJSON:     argsJSON,
+		ResultText:   resultStored,
 		LatencyMs:    latencyMs,
 		Ok:           ok,
 		ErrorCode:    errCode,
@@ -320,6 +340,8 @@ func nullUUID(id uuid.UUID) uuid.NullUUID {
 func classifyMCPError(err error) string {
 	msg := err.Error()
 	switch {
+	case strings.Contains(msg, "execution exceeded"), strings.Contains(msg, "execution_timeout"):
+		return "execution_timeout"
 	case strings.Contains(msg, "context deadline exceeded"), strings.Contains(msg, "timeout"):
 		return "timeout"
 	case strings.Contains(msg, "mcp http status"):

@@ -1,0 +1,66 @@
+---
+---
+
+<div data-tool-invocations-root>
+  <div class="flex flex-wrap items-end gap-3 p-3 border-b border-[var(--border)] bg-[var(--surface-muted)]/40">
+    <div class="min-w-[9rem]">
+      <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Time</label>
+      <select data-inv-filter="time" class="input-field w-full text-sm">
+        <option value="all">All time</option>
+        <option value="1h">Last hour</option>
+        <option value="24h" selected>Last 24 hours</option>
+        <option value="7d">Last 7 days</option>
+      </select>
+    </div>
+    <div class="min-w-[10rem] flex-1">
+      <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Agent</label>
+      <select data-inv-filter="agent" class="input-field w-full text-sm">
+        <option value="">All agents</option>
+      </select>
+    </div>
+    <div class="min-w-[10rem] flex-1">
+      <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Tool</label>
+      <select data-inv-filter="tool" class="input-field w-full text-sm">
+        <option value="">All tools</option>
+      </select>
+    </div>
+    <div class="min-w-[9rem]">
+      <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Latency</label>
+      <select data-inv-filter="latency" class="input-field w-full text-sm">
+        <option value="any">Any</option>
+        <option value="fast">&lt; 1 s</option>
+        <option value="medium">1 s – 5 s</option>
+        <option value="slow">&gt; 5 s</option>
+      </select>
+    </div>
+    <div class="min-w-[8rem]">
+      <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Status</label>
+      <select data-inv-filter="status" class="input-field w-full text-sm">
+        <option value="all">All</option>
+        <option value="ok">OK</option>
+        <option value="error">Error</option>
+      </select>
+    </div>
+    <div class="pb-0.5">
+      <button type="button" class="btn-ghost btn-sm" data-inv-refresh title="Refresh invocations" aria-label="Refresh invocations">Refresh</button>
+    </div>
+  </div>
+  <div class="px-3 py-2 text-xs text-[var(--text-muted)]" data-inv-summary>Loading…</div>
+  <div class="gm-table-wrap">
+    <table class="gm-table">
+      <thead>
+        <tr>
+          <th class="gm-table__th">Time</th>
+          <th class="gm-table__th">Agent</th>
+          <th class="gm-table__th">Tool</th>
+          <th class="gm-table__th">Latency</th>
+          <th class="gm-table__th">Status</th>
+          <th class="gm-table__th">Input</th>
+          <th class="gm-table__th">Output</th>
+          <th class="gm-table__th text-right">Details</th>
+        </tr>
+      </thead>
+      <tbody id="invocations-list"></tbody>
+    </table>
+  </div>
+</div>

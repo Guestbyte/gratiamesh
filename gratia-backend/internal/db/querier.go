@@ -245,7 +245,7 @@ type Querier interface {
 	ListRecentUsageLog(ctx context.Context, limit int32) ([]ListRecentUsageLogRow, error)
 	ListSandboxCommands(ctx context.Context, sandboxID uuid.UUID) ([]GratiaSandboxCommand, error)
 	ListSandboxes(ctx context.Context) ([]GratiaSandbox, error)
-	ListToolInvocations(ctx context.Context, rowLimit int32) ([]GratiaToolInvocation, error)
+	ListToolInvocations(ctx context.Context, rowLimit int32) ([]ListToolInvocationsRow, error)
 	ListTools(ctx context.Context) ([]GratiaTool, error)
 	ListToolsForAgent(ctx context.Context, agentID uuid.UUID) ([]GratiaTool, error)
 	ListUsageLogByLLM(ctx context.Context, arg ListUsageLogByLLMParams) ([]ListUsageLogByLLMRow, error)

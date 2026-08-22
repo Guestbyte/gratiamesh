@@ -26,18 +26,19 @@ type sandboxResponse struct {
 }
 
 type sandboxCommandResponse struct {
-	ID             uuid.UUID          `json:"id"`
-	SandboxID      uuid.UUID          `json:"sandboxId"`
-	Name           string             `json:"name"`
-	Description    pgtype.Text        `json:"description"`
-	InputSchema    json.RawMessage    `json:"inputSchema"`
-	OutputSchema   json.RawMessage    `json:"outputSchema"`
-	SourceCode     string             `json:"sourceCode"`
-	SourceLanguage string             `json:"sourceLanguage"`
-	Version        int32              `json:"version"`
-	Enabled        bool               `json:"enabled"`
-	CreatedAt      pgtype.Timestamptz `json:"createdAt"`
-	UpdatedAt      pgtype.Timestamptz `json:"updatedAt"`
+	ID                    uuid.UUID          `json:"id"`
+	SandboxID             uuid.UUID          `json:"sandboxId"`
+	Name                  string             `json:"name"`
+	Description           pgtype.Text        `json:"description"`
+	InputSchema           json.RawMessage    `json:"inputSchema"`
+	OutputSchema          json.RawMessage    `json:"outputSchema"`
+	SourceCode            string             `json:"sourceCode"`
+	SourceLanguage        string             `json:"sourceLanguage"`
+	Version               int32              `json:"version"`
+	Enabled               bool               `json:"enabled"`
+	ExecutionTimeoutSec   int32              `json:"executionTimeoutSec"`
+	CreatedAt             pgtype.Timestamptz `json:"createdAt"`
+	UpdatedAt             pgtype.Timestamptz `json:"updatedAt"`
 }
 
 func newSandboxResponse(s db.GratiaSandbox) sandboxResponse {
@@ -64,17 +65,18 @@ func newSandboxResponse(s db.GratiaSandbox) sandboxResponse {
 
 func newSandboxCommandResponse(c db.GratiaSandboxCommand) sandboxCommandResponse {
 	r := sandboxCommandResponse{
-		ID:             c.ID,
-		SandboxID:      c.SandboxID,
-		Name:           c.Name,
-		Description:    c.Description,
-		SourceCode:     c.SourceCode,
-		SourceLanguage: c.SourceLanguage,
-		Version:        c.Version,
-		Enabled:        c.Enabled,
-		CreatedAt:      c.CreatedAt,
-		UpdatedAt:      c.UpdatedAt,
-		InputSchema:    json.RawMessage("{}"),
+		ID:                  c.ID,
+		SandboxID:           c.SandboxID,
+		Name:                c.Name,
+		Description:         c.Description,
+		SourceCode:          c.SourceCode,
+		SourceLanguage:      c.SourceLanguage,
+		Version:             c.Version,
+		Enabled:             c.Enabled,
+		ExecutionTimeoutSec: c.ExecutionTimeoutSec,
+		CreatedAt:           c.CreatedAt,
+		UpdatedAt:           c.UpdatedAt,
+		InputSchema:         json.RawMessage("{}"),
 	}
 	if len(c.InputSchema) > 0 {
 		r.InputSchema = json.RawMessage(c.InputSchema)

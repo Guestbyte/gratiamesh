@@ -3,14 +3,17 @@ import BaseLayout from '@layouts/BaseLayout.astro';
 import PageHeader from '@components/ui/PageHeader.astro';
 import Button from '@components/ui/Button.astro';
 import Modal from '@components/ui/Modal.astro';
+import ToolInvocationsPanel from '@components/tools/ToolInvocationsPanel.astro';
+import ToolInvocationDetailModal from '@components/tools/ToolInvocationDetailModal.astro';
 export const prerender = true;
 ---
 
 <BaseLayout title="Sandboxes" activeNav="sandboxes">
   <PageHeader
     title="MCP Sandboxes"
-    description="Create, publish and deploy Python MCP runners. Test commands and inspect tool invocations."
+    description="Deploy and operate MCP runner pods. Load % shows CPU/RAM vs pod limits (hover for absolute values). Commands are read-only here (seed or API)."
   >
+    <Button slot="actions" variant="secondary" size="sm" id="sb-refresh-btn">Refresh</Button>
     <Button slot="actions" variant="primary" id="sb-new-btn">New sandbox</Button>
   </PageHeader>
 
@@ -28,7 +31,8 @@ export const prerender = true;
               <tr>
                 <th class="gm-table__th">Sandbox</th>
                 <th class="gm-table__th">Status</th>
-                <th class="gm-table__th">Commands</th>
+                <th class="gm-table__th">Load (CPU · RAM)</th>
+                <th class="gm-table__th">MCP commands</th>
                 <th class="gm-table__th text-right">Actions</th>
               </tr>
             </thead>
@@ -42,20 +46,7 @@ export const prerender = true;
   <div data-sb-tab="invocations" class="hidden">
     <div class="card">
       <div class="card-body p-0">
-        <div class="gm-table-wrap">
-          <table class="gm-table">
-            <thead>
-              <tr>
-                <th class="gm-table__th">Time</th>
-                <th class="gm-table__th">Tool</th>
-                <th class="gm-table__th">MCP</th>
-                <th class="gm-table__th">Latency</th>
-                <th class="gm-table__th">OK</th>
-              </tr>
-            </thead>
-            <tbody id="invocations-list"></tbody>
-          </table>
-        </div>
+        <ToolInvocationsPanel />
       </div>
     </div>
   </div>
@@ -75,39 +66,54 @@ export const prerender = true;
         <input type="number" id="sb_replicas" min="0" max="10" value="1" class="input-field w-full" />
       </div>
       <div class="flex justify-end gap-2 pt-2">
-        <button type="button" class="btn-ghost" data-modal-close="sandboxModal">Cancel</button>
+        <button type="button" class="btn-ghost" data-modal-close>Cancel</button>
         <button type="submit" class="btn-primary">Save</button>
       </div>
     </form>
   </Modal>
 
-  <Modal id="commandModal" title="Command" size="xl">
-    <form id="commandForm" class="space-y-4">
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Name</label>
-          <input type="text" id="cmd_name" required class="input-field w-full" />
+  <Modal id="deployModal" title="Deploy sandbox" size="md">
+    <form id="deployForm" class="space-y-4">
+      <input type="hidden" id="deploy_sb_id" />
+      <p class="text-sm text-[var(--text-muted)]">
+        Deploy or update the MCP runner in Kubernetes for
+        <strong id="deploy_sb_label" class="text-[var(--text)]"></strong>.
+        Replica count applies on every deploy (scale up/down).
+      </p>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Replicas</label>
+        <input type="number" id="deploy_replicas" min="0" max="10" value="1" required class="input-field w-full" />
+        <p class="text-xs text-[var(--text-muted)] mt-1">0 = stopped after deploy (prefer Stop). Typical: 1–3 for MCP tools.</p>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">K8s deployment name</label>
+        <input type="text" id="deploy_k8s_name" class="input-field w-full font-mono text-sm" placeholder="gratiamesh-mcp-my-sandbox" />
+        <p id="deploy_k8s_hint" class="text-xs text-[var(--text-muted)] mt-1"></p>
+      </div>
+      <details class="rounded border border-[var(--border)] p-3">
+        <summary class="text-sm font-medium cursor-pointer select-none">Resource limits (optional)</summary>
+        <div class="grid grid-cols-2 gap-3 mt-3">
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">CPU limit</label>
+            <input type="text" id="deploy_cpu_limit" class="input-field w-full font-mono text-sm" placeholder="500m" />
+          </div>
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Memory limit</label>
+            <input type="text" id="deploy_mem_limit" class="input-field w-full font-mono text-sm" placeholder="256Mi" />
+          </div>
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">CPU request</label>
+            <input type="text" id="deploy_cpu_request" class="input-field w-full font-mono text-sm" placeholder="50m" />
+          </div>
+          <div>
+            <label class="block text-xs text-[var(--text-muted)] mb-1">Memory request</label>
+            <input type="text" id="deploy_mem_request" class="input-field w-full font-mono text-sm" placeholder="64Mi" />
+          </div>
         </div>
-        <div>
-          <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Enabled</label>
-          <label class="inline-flex items-center gap-2 mt-2"><input type="checkbox" id="cmd_enabled" checked /> enabled</label>
-        </div>
-      </div>
-      <div>
-        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Description</label>
-        <input type="text" id="cmd_description" class="input-field w-full" />
-      </div>
-      <div>
-        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">input_schema (JSON)</label>
-        <textarea id="cmd_input_schema" rows="4" class="input-field w-full font-mono text-sm"></textarea>
-      </div>
-      <div>
-        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">source_code (Python execute)</label>
-        <textarea id="cmd_source_code" rows="14" class="input-field w-full font-mono text-sm"></textarea>
-      </div>
+      </details>
       <div class="flex justify-end gap-2 pt-2">
-        <button type="button" class="btn-ghost" data-modal-close="commandModal">Cancel</button>
-        <button type="submit" class="btn-primary">Save command</button>
+        <button type="button" class="btn-ghost" data-modal-close>Cancel</button>
+        <button type="submit" class="btn-primary" id="deploy_submit_btn">Deploy</button>
       </div>
     </form>
   </Modal>
@@ -115,23 +121,13 @@ export const prerender = true;
   <Modal id="logsModal" title="Pod logs" size="xl">
     <pre id="logs-content" class="text-xs font-mono whitespace-pre-wrap max-h-[60vh] overflow-auto bg-[var(--surface-muted)] p-3 rounded"></pre>
     <div class="flex justify-end gap-2 pt-3">
-      <button type="button" class="btn-ghost" data-modal-close="logsModal">Close</button>
+      <button type="button" class="btn-ghost" data-modal-close>Close</button>
     </div>
   </Modal>
 
-  <Modal id="testModal" title="Test command" size="lg">
-    <form id="testForm" class="space-y-4">
-      <div>
-        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">arguments (JSON)</label>
-        <textarea id="test_args" rows="6" class="input-field w-full font-mono text-sm">{}</textarea>
-      </div>
-      <pre id="test-result" class="hidden text-xs font-mono whitespace-pre-wrap bg-[var(--surface-muted)] p-3 rounded max-h-48 overflow-auto"></pre>
-      <div class="flex justify-end gap-2 pt-2">
-        <button type="button" class="btn-ghost" data-modal-close="testModal">Close</button>
-        <button type="submit" class="btn-primary">Run test</button>
-      </div>
-    </form>
-  </Modal>
+  <ToolInvocationDetailModal />
 
+  <script is:inline src="/lib/ui/icons.js"></script>
+  <script is:inline src="/lib/tool-invocations/panel.js"></script>
   <script is:inline src="/lib/admin/sandboxes/page.js"></script>
 </BaseLayout>

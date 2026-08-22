@@ -24,6 +24,8 @@ INSERT INTO gratia.tool_invocations (
     mcp_server,
     mcp_tool,
     args_hash,
+    args_json,
+    result_text,
     latency_ms,
     ok,
     error_code,
@@ -43,9 +45,11 @@ VALUES (
     $11,
     $12,
     $13,
-    $14
+    $14,
+    $15,
+    $16
 )
-RETURNING id, request_id, agent_id, run_id, session_id, tool_id, tool_name, tool_type, mcp_server, mcp_tool, args_hash, latency_ms, ok, error_code, error_message, created_at
+RETURNING id, request_id, agent_id, run_id, session_id, tool_id, tool_name, tool_type, mcp_server, mcp_tool, args_hash, latency_ms, ok, error_code, error_message, created_at, args_json, result_text
 `
 
 type InsertToolInvocationParams struct {
@@ -59,6 +63,8 @@ type InsertToolInvocationParams struct {
 	MCPServer    pgtype.Text   `db:"mcp_server" json:"mcpServer"`
 	MCPTool      pgtype.Text   `db:"mcp_tool" json:"mcpTool"`
 	ArgsHash     pgtype.Text   `db:"args_hash" json:"argsHash"`
+	ArgsJSON     []byte        `db:"args_json" json:"argsJson"`
+	ResultText   pgtype.Text   `db:"result_text" json:"resultText"`
 	LatencyMs    int32         `db:"latency_ms" json:"latencyMs"`
 	Ok           bool          `db:"ok" json:"ok"`
 	ErrorCode    pgtype.Text   `db:"error_code" json:"errorCode"`
@@ -77,6 +83,8 @@ func (q *Queries) InsertToolInvocation(ctx context.Context, arg InsertToolInvoca
 		arg.MCPServer,
 		arg.MCPTool,
 		arg.ArgsHash,
+		arg.ArgsJSON,
+		arg.ResultText,
 		arg.LatencyMs,
 		arg.Ok,
 		arg.ErrorCode,
@@ -100,26 +108,72 @@ func (q *Queries) InsertToolInvocation(ctx context.Context, arg InsertToolInvoca
 		&i.ErrorCode,
 		&i.ErrorMessage,
 		&i.CreatedAt,
+		&i.ArgsJSON,
+		&i.ResultText,
 	)
 	return i, err
 }
 
 const listToolInvocations = `-- name: ListToolInvocations :many
-SELECT id, request_id, agent_id, run_id, session_id, tool_id, tool_name, tool_type, mcp_server, mcp_tool, args_hash, latency_ms, ok, error_code, error_message, created_at
-FROM gratia.tool_invocations
-ORDER BY created_at DESC
+SELECT
+    ti.id,
+    ti.request_id,
+    ti.agent_id,
+    ti.run_id,
+    ti.session_id,
+    ti.tool_id,
+    ti.tool_name,
+    ti.tool_type,
+    ti.mcp_server,
+    ti.mcp_tool,
+    ti.args_hash,
+    ti.args_json,
+    ti.result_text,
+    ti.latency_ms,
+    ti.ok,
+    ti.error_code,
+    ti.error_message,
+    ti.created_at,
+    a.name AS agent_name,
+    a.indicator AS agent_indicator
+FROM gratia.tool_invocations ti
+LEFT JOIN gratia.agents a ON a.id = ti.agent_id
+ORDER BY ti.created_at DESC
 LIMIT $1
 `
 
-func (q *Queries) ListToolInvocations(ctx context.Context, rowLimit int32) ([]GratiaToolInvocation, error) {
+type ListToolInvocationsRow struct {
+	ID             uuid.UUID          `db:"id" json:"id"`
+	RequestID      pgtype.Text        `db:"request_id" json:"requestId"`
+	AgentID        uuid.NullUUID      `db:"agent_id" json:"agentId"`
+	RunID          uuid.NullUUID      `db:"run_id" json:"runId"`
+	SessionID      uuid.NullUUID      `db:"session_id" json:"sessionId"`
+	ToolID         uuid.NullUUID      `db:"tool_id" json:"toolId"`
+	ToolName       string             `db:"tool_name" json:"toolName"`
+	ToolType       string             `db:"tool_type" json:"toolType"`
+	MCPServer      pgtype.Text        `db:"mcp_server" json:"mcpServer"`
+	MCPTool        pgtype.Text        `db:"mcp_tool" json:"mcpTool"`
+	ArgsHash       pgtype.Text        `db:"args_hash" json:"argsHash"`
+	ArgsJSON       []byte             `db:"args_json" json:"argsJson"`
+	ResultText     pgtype.Text        `db:"result_text" json:"resultText"`
+	LatencyMs      int32              `db:"latency_ms" json:"latencyMs"`
+	Ok             bool               `db:"ok" json:"ok"`
+	ErrorCode      pgtype.Text        `db:"error_code" json:"errorCode"`
+	ErrorMessage   pgtype.Text        `db:"error_message" json:"errorMessage"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	AgentName      pgtype.Text        `db:"agent_name" json:"agentName"`
+	AgentIndicator pgtype.Text        `db:"agent_indicator" json:"agentIndicator"`
+}
+
+func (q *Queries) ListToolInvocations(ctx context.Context, rowLimit int32) ([]ListToolInvocationsRow, error) {
 	rows, err := q.db.Query(ctx, listToolInvocations, rowLimit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []GratiaToolInvocation{}
+	items := []ListToolInvocationsRow{}
 	for rows.Next() {
-		var i GratiaToolInvocation
+		var i ListToolInvocationsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.RequestID,
@@ -132,11 +186,15 @@ func (q *Queries) ListToolInvocations(ctx context.Context, rowLimit int32) ([]Gr
 			&i.MCPServer,
 			&i.MCPTool,
 			&i.ArgsHash,
+			&i.ArgsJSON,
+			&i.ResultText,
 			&i.LatencyMs,
 			&i.Ok,
 			&i.ErrorCode,
 			&i.ErrorMessage,
 			&i.CreatedAt,
+			&i.AgentName,
+			&i.AgentIndicator,
 		); err != nil {
 			return nil, err
 		}
