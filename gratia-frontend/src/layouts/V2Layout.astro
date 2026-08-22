@@ -6,14 +6,14 @@ import '@lib/gratia-v2-theme.css';
 interface Props {
   title: string;
   activeSection?: string;
+  activeRail?: string;
   requireAuth?: boolean;
 }
 
 // V2 layout — shell estilo Microsoft Foundry.
 // Banner superior (logo, project, search ⌘K, sections, settings/perfil)
-// + left rail por sección + main (breadcrumb). Dark/light via data-theme
-// en <html> (tokens --g2-* en gratia-v2-theme.css, sin tocar v1).
-const { title, activeSection = 'Home', requireAuth = true } = Astro.props;
+// + left rail por sección (estructura real de GratiaMesh) + main (breadcrumb).
+const { title, activeSection = 'Home', activeRail = '', requireAuth = true } = Astro.props;
 
 // Secciones top-level (Foundry). Cada una mapea a un conjunto de rutas v2.
 const sections = [
@@ -25,21 +25,32 @@ const sections = [
   { id: 'Docs', label: 'Docs', href: '/docs', external: true },
 ];
 
-const railItems: Record<string, { label: string; href: string }[]> = {
+// Left rail real de GratiaMesh (fuente: AGENTS.md / rutas v1). `available`
+// marca si la página v2 ya existe; el resto son "coming soon".
+const railItems: Record<string, { id: string; label: string; href: string; available: boolean }[]> = {
   Home: [],
+  Discover: [
+    { id: 'Models', label: 'Model catalog', href: '/v2/discover/models', available: false },
+  ],
   Build: [
-    { label: 'Agents', href: '/v2/build/agents' },
-    { label: 'Models', href: '/v2/build/models' },
-    { label: 'Playground', href: '/v2/build/playground' },
-    { label: 'Knowledge', href: '/v2/build/knowledge' },
+    { id: 'Playground', label: 'Playground', href: '/v2/build/playground', available: false },
+    { id: 'Agents', label: 'Agents', href: '/v2/build/agents', available: false },
+    { id: 'LLMs', label: 'LLM Providers', href: '/v2/build/llms', available: false },
+    { id: 'Knowledge', label: 'Knowledge', href: '/v2/build/knowledge', available: false },
+    { id: 'Datasources', label: 'Datasources', href: '/v2/build/datasources', available: false },
+    { id: 'DataRetrievers', label: 'Data Retrievers', href: '/v2/build/data-retrievers', available: false },
+    { id: 'DataAgents', label: 'Data Agents', href: '/v2/build/data-agents', available: false },
+    { id: 'Tools', label: 'Tools', href: '/v2/build/tools', available: false },
   ],
   Operate: [
-    { label: 'Overview', href: '/v2/operate/overview' },
-    { label: 'Jobs', href: '/v2/operate/jobs' },
+    { id: 'Overview', label: 'Overview', href: '/v2/operate/overview', available: false },
+    { id: 'Jobs', label: 'Jobs', href: '/v2/operate/jobs', available: false },
+    { id: 'DLQ', label: 'Failed jobs', href: '/v2/operate/dlq', available: false },
+    { id: 'Metrics', label: 'Metrics', href: '/v2/operate/metrics', available: false },
   ],
   Manage: [
-    { label: 'Users', href: '/v2/manage/users' },
-    { label: 'Settings', href: '/v2/manage/config' },
+    { id: 'Users', label: 'Users', href: '/v2/manage/users', available: true },
+    { id: 'Settings', label: 'Settings', href: '/v2/manage/settings', available: false },
   ],
 };
 const rail = railItems[activeSection] || [];
@@ -164,17 +175,24 @@ const rail = railItems[activeSection] || [];
         {rail.length > 0 && (
           <aside class="g2-rail" aria-label="Section">
             <div class="g2-rail__title">{activeSection}</div>
-            {rail.map((r) => (
-              <a
-                href={r.href}
-                class:list={{
-                  'g2-rail__item': true,
-                  'g2-rail__item--active': false, // TODO: match current path
-                }}
-              >
-                {r.label}
-              </a>
-            ))}
+            {rail.map((r) =>
+              r.available ? (
+                <a
+                  href={r.href}
+                  class:list={{
+                    'g2-rail__item': true,
+                    'g2-rail__item--active': activeRail === r.id,
+                  }}
+                >
+                  {r.label}
+                </a>
+              ) : (
+                <span class="g2-rail__item g2-rail__item--soon" title={`Coming soon: ${r.href}`}>
+                  {r.label}
+                  <span class="g2-badge g2-badge--soon">soon</span>
+                </span>
+              ),
+            )}
           </aside>
         )}
 
@@ -427,6 +445,11 @@ const rail = railItems[activeSection] || [];
       }
       .g2-rail__item:hover { background: var(--g2-surface-2); color: var(--g2-text-1); }
       .g2-rail__item--active { background: var(--g2-surface-3); color: var(--g2-text-1); font-weight: 500; }
+      .g2-rail__item--soon {
+        display: flex; align-items: center; justify-content: space-between; gap: 0.4rem;
+        color: var(--g2-text-3); cursor: default; font-size: 0.8rem;
+      }
+      .g2-badge--soon { background: var(--g2-surface-3); border: 1px solid var(--g2-border); color: var(--g2-text-3); }
 
       .g2-main { flex: 1; padding: 1.25rem 1.5rem; overflow-x: auto; }
 
