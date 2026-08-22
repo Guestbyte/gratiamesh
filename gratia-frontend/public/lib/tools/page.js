@@ -23,9 +23,12 @@
 
   function parseConfig(raw) {
     if (!raw) return {};
-    if (typeof raw === 'object') return raw;
+    if (typeof raw === 'object' && !Array.isArray(raw)) return raw;
     try {
-      return JSON.parse(raw);
+      if (typeof raw !== 'string') return {};
+      if (raw.startsWith('{') || raw.startsWith('[')) return JSON.parse(raw);
+      // Legacy: Go []byte is base64-encoded in JSON responses.
+      return JSON.parse(atob(raw));
     } catch {
       return {};
     }

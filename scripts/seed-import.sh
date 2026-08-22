@@ -52,12 +52,18 @@ if [[ "$schema_version" != "1" ]]; then
   die "unsupported schema_version=$schema_version (expected 1)"
 fi
 
-if ! curl -sf "${GRATIA_URL%/}/health" >/dev/null; then
+# Local mkcert (gratiamesh.local) is often not in the system trust store; allow -k for HTTPS.
+CURL_OPTS=(-s)
+if [[ "${GRATIA_URL}" == https://* ]]; then
+  CURL_OPTS+=(-k)
+fi
+
+if ! curl "${CURL_OPTS[@]}" -f "${GRATIA_URL%/}/health" >/dev/null; then
   die "GratiaMesh not reachable at $GRATIA_URL (run: cd deploy/k3s-dev && make dev)"
 fi
 
 COOKIE_JAR="$(mktemp)"
-login_code="$(curl -s -o /dev/null -w '%{http_code}' -c "$COOKIE_JAR" \
+login_code="$(curl "${CURL_OPTS[@]}" -o /dev/null -w '%{http_code}' -c "$COOKIE_JAR" \
   -X POST "${GRATIA_URL%/}/api/v1/auth/login" \
   -H 'Content-Type: application/json' \
   -d "$(jq -n --arg email "$SEED_USER" --arg password "$SEED_PASSWORD" \
@@ -70,7 +76,7 @@ llm_created=0
 llm_skipped=0
 llm_failed=0
 
-existing_llms="$(curl -sf -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/llm" || die "failed to list LLMs")"
+existing_llms="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/llm" || die "failed to list LLMs")"
 
 while IFS= read -r llm_row; do
   name="$(jq -r '.name' <<<"$llm_row")"
@@ -100,7 +106,7 @@ while IFS= read -r llm_row; do
     + (if .extra then {extra: .extra} else {} end)
   ' <<<"$llm_row")"
 
-  http_code="$(curl -s -o /tmp/seed-llm-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
+  http_code="$(curl "${CURL_OPTS[@]}" -o /tmp/seed-llm-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
     -X POST "${GRATIA_URL%/}/api/v1/llm" \
     -H 'Content-Type: application/json' \
     -d "$body")"
@@ -108,11 +114,11 @@ while IFS= read -r llm_row; do
   if [[ "$http_code" == "201" ]]; then
     echo "  LLM created: $name"
     llm_created=$((llm_created + 1))
-    existing_llms="$(curl -sf -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/llm")"
+    existing_llms="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/llm")"
   elif [[ "$http_code" == "409" ]]; then
     echo "  LLM skip: $name (409 conflict)"
     llm_skipped=$((llm_skipped + 1))
-    existing_llms="$(curl -sf -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/llm")"
+    existing_llms="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/llm")"
   else
     detail="$(jq -r '.detail // .error // .message // empty' /tmp/seed-llm-resp.json 2>/dev/null || true)"
     echo "  LLM FAIL: $name (HTTP $http_code) ${detail:+$detail}" >&2
@@ -124,7 +130,7 @@ knowledge_created=0
 knowledge_skipped=0
 knowledge_failed=0
 
-existing_knowledge="$(curl -sf -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/knowledge" || die "failed to list knowledge")"
+existing_knowledge="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/knowledge" || die "failed to list knowledge")"
 
 while IFS= read -r know_row; do
   kname="$(jq -r '.name' <<<"$know_row")"
@@ -146,7 +152,7 @@ while IFS= read -r know_row; do
       + (if .description then {description: .description} else {} end)
     ' <<<"$know_row")"
 
-    http_code="$(curl -s -o /tmp/seed-knowledge-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
+    http_code="$(curl "${CURL_OPTS[@]}" -o /tmp/seed-knowledge-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
       -X POST "${GRATIA_URL%/}/api/v1/knowledge" \
       -H 'Content-Type: application/json' \
       -d "$body")"
@@ -160,7 +166,7 @@ while IFS= read -r know_row; do
     kid="$(jq -r '.id // .ID // empty' /tmp/seed-knowledge-resp.json)"
     echo "  Knowledge created: $kname"
     knowledge_created=$((knowledge_created + 1))
-    existing_knowledge="$(curl -sf -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/knowledge")"
+    existing_knowledge="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/knowledge")"
   else
     echo "  Knowledge skip: $kname (exists)"
     knowledge_skipped=$((knowledge_skipped + 1))
@@ -173,7 +179,7 @@ while IFS= read -r know_row; do
     [[ -f "$doc_path" ]] || die "Knowledge $kname: document not found: $doc_path"
     fname="$(basename "$doc_path")"
 
-    http_code="$(curl -s -o /tmp/seed-knowledge-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
+    http_code="$(curl "${CURL_OPTS[@]}" -o /tmp/seed-knowledge-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
       -X POST "${GRATIA_URL%/}/api/v1/knowledge/${kid}/documents/upload" \
       -F "file=@${doc_path}" \
       -F "name=${fname}")"
@@ -187,7 +193,7 @@ while IFS= read -r know_row; do
     fi
   done < <(jq -c '.documents[]?' <<<"$know_row")
 
-  reindex_code="$(curl -s -o /tmp/seed-knowledge-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
+  reindex_code="$(curl "${CURL_OPTS[@]}" -o /tmp/seed-knowledge-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
     -X POST "${GRATIA_URL%/}/api/v1/knowledge/${kid}/reindex")"
   if [[ "$reindex_code" == "200" ]]; then
     chunks="$(jq -r '.chunks // 0' /tmp/seed-knowledge-resp.json 2>/dev/null || echo 0)"
@@ -202,18 +208,13 @@ agent_created=0
 agent_skipped=0
 agent_failed=0
 
-existing_agents="$(curl -sf -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/agents" || die "failed to list agents")"
+existing_agents="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/agents" || die "failed to list agents")"
 
 import_agent() {
   local agent_row="$1"
-  local indicator llm_name body http_code detail llm_id
+  local indicator llm_name body http_code detail llm_id existing_id
   indicator="$(jq -r '.indicator' <<<"$agent_row")"
-
-  if jq -e --arg ind "$indicator" '.[] | select(.indicator == $ind)' <<<"$existing_agents" >/dev/null; then
-    echo "  Agent skip: $indicator (exists)"
-    agent_skipped=$((agent_skipped + 1))
-    return 0
-  fi
+  existing_id="$(jq -r --arg ind "$indicator" '.[] | select(.indicator == $ind) | .id' <<<"$existing_agents" | head -n1)"
 
   llm_name="$(jq -r '.llm // empty' <<<"$agent_row")"
   llm_id=""
@@ -246,6 +247,42 @@ import_agent() {
     fi
   fi
 
+  # Re-seed refreshes poc-echo prompt/LLM without recreating the row.
+  if [[ -n "$existing_id" && "$existing_id" != "null" ]]; then
+    if [[ "$indicator" == "poc-echo" ]]; then
+      body="$(jq -c \
+        --arg lid "$llm_id" \
+        '
+        {
+          name,
+          agent_type,
+          enabled: (.enabled // true),
+          chat_memory_limit: (.chat_memory_limit // 20)
+        }
+        + (if .description then {description: .description} else {} end)
+        + (if .system_prompt then {system_prompt: .system_prompt} else {} end)
+        + (if .temperature != null then {temperature: .temperature} else {} end)
+        + (if $lid != "" then {llm_id: $lid} else {} end)
+      ' <<<"$agent_row")"
+      http_code="$(curl "${CURL_OPTS[@]}" -o /tmp/seed-agent-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
+        -X PUT "${GRATIA_URL%/}/api/v1/agents/${existing_id}" \
+        -H 'Content-Type: application/json' \
+        -d "$body")"
+      if [[ "$http_code" == "200" ]]; then
+        echo "  Agent updated: $indicator"
+        agent_created=$((agent_created + 1))
+      else
+        detail="$(jq -r '.detail // .error // .message // empty' /tmp/seed-agent-resp.json 2>/dev/null || true)"
+        echo "  Agent FAIL update: $indicator (HTTP $http_code) ${detail:+$detail}" >&2
+        agent_failed=$((agent_failed + 1))
+      fi
+      return 0
+    fi
+    echo "  Agent skip: $indicator (exists)"
+    agent_skipped=$((agent_skipped + 1))
+    return 0
+  fi
+
   body="$(jq -c \
     --arg lid "$llm_id" \
     --argjson kids "$knowledge_ids_json" \
@@ -266,7 +303,7 @@ import_agent() {
     + (if $lid != "" then {llm_id: $lid} else {} end)
   ' <<<"$agent_row")"
 
-  http_code="$(curl -s -o /tmp/seed-agent-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
+  http_code="$(curl "${CURL_OPTS[@]}" -o /tmp/seed-agent-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
     -X POST "${GRATIA_URL%/}/api/v1/agents" \
     -H 'Content-Type: application/json' \
     -d "$body")"
@@ -274,7 +311,7 @@ import_agent() {
   if [[ "$http_code" == "201" ]]; then
     echo "  Agent created: $indicator"
     agent_created=$((agent_created + 1))
-    existing_agents="$(curl -sf -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/agents")"
+    existing_agents="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/agents")"
   else
     detail="$(jq -r '.detail // .error // .message // empty' /tmp/seed-agent-resp.json 2>/dev/null || true)"
     echo "  Agent FAIL: $indicator (HTTP $http_code) ${detail:+$detail}" >&2
@@ -290,7 +327,7 @@ while IFS= read -r agent_row; do
   import_agent "$agent_row"
 done < <(jq -c '.agents[]? | select(.agent_type == "supervisor")' "$SEED_FILE")
 
-existing_mcp_servers="$(curl -sf -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/mcp/servers" || die "failed to list mcp servers")"
+existing_mcp_servers="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/mcp/servers" || die "failed to list mcp servers")"
 mcp_created=0
 mcp_skipped=0
 mcp_failed=0
@@ -312,7 +349,7 @@ while IFS= read -r mcp_row; do
     }
   ' <<<"$mcp_row")"
 
-  http_code="$(curl -s -o /tmp/seed-mcp-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
+  http_code="$(curl "${CURL_OPTS[@]}" -o /tmp/seed-mcp-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
     -X POST "${GRATIA_URL%/}/api/v1/mcp/servers" \
     -H 'Content-Type: application/json' \
     -d "$body")"
@@ -320,7 +357,7 @@ while IFS= read -r mcp_row; do
   if [[ "$http_code" == "201" ]]; then
     echo "  MCP created: $mcp_name"
     mcp_created=$((mcp_created + 1))
-    existing_mcp_servers="$(curl -sf -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/mcp/servers")"
+    existing_mcp_servers="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/mcp/servers")"
   else
     detail="$(jq -r '.detail // .error // .message // empty' /tmp/seed-mcp-resp.json 2>/dev/null || true)"
     echo "  MCP FAIL: $mcp_name (HTTP $http_code) ${detail:+$detail}" >&2
@@ -328,10 +365,11 @@ while IFS= read -r mcp_row; do
   fi
 done < <(jq -c '.mcp_servers[]?' "$SEED_FILE")
 
-existing_sandboxes="$(curl -sf -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/sandboxes" || die "failed to list sandboxes")"
+existing_sandboxes="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/sandboxes" || die "failed to list sandboxes")"
 sandbox_created=0
 sandbox_skipped=0
 sandbox_failed=0
+sandbox_publish_failed=0
 command_created=0
 command_skipped=0
 command_failed=0
@@ -356,7 +394,7 @@ while IFS= read -r sb_row; do
       }
       + (if $mid != "" then {mcp_server_id: $mid} else {} end)
     ' <<<"$sb_row")"
-    http_code="$(curl -s -o /tmp/seed-sandbox-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
+    http_code="$(curl "${CURL_OPTS[@]}" -o /tmp/seed-sandbox-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
       -X POST "${GRATIA_URL%/}/api/v1/sandboxes" \
       -H 'Content-Type: application/json' \
       -d "$body")"
@@ -364,7 +402,7 @@ while IFS= read -r sb_row; do
       sb_id="$(jq -r '.id' /tmp/seed-sandbox-resp.json)"
       echo "  Sandbox created: $sb_name"
       sandbox_created=$((sandbox_created + 1))
-      existing_sandboxes="$(curl -sf -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/sandboxes")"
+      existing_sandboxes="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/sandboxes")"
     else
       detail="$(jq -r '.detail // .error // .message // empty' /tmp/seed-sandbox-resp.json 2>/dev/null || true)"
       echo "  Sandbox FAIL: $sb_name (HTTP $http_code) ${detail:+$detail}" >&2
@@ -376,14 +414,9 @@ while IFS= read -r sb_row; do
     sandbox_skipped=$((sandbox_skipped + 1))
   fi
 
-  existing_cmds="$(curl -sf -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/sandboxes/${sb_id}/commands" || echo '[]')"
+  existing_cmds="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/sandboxes/${sb_id}/commands" || echo '[]')"
   while IFS= read -r cmd_row; do
     cmd_name="$(jq -r '.name' <<<"$cmd_row")"
-    if jq -e --arg n "$cmd_name" '.[] | select(.name == $n)' <<<"$existing_cmds" >/dev/null; then
-      echo "    Command skip: $sb_name/$cmd_name (exists)"
-      command_skipped=$((command_skipped + 1))
-      continue
-    fi
     cmd_body="$(jq -c '
       {
         name,
@@ -394,14 +427,30 @@ while IFS= read -r sb_row; do
         enabled: (.enabled // true)
       }
     ' <<<"$cmd_row")"
-    cmd_http="$(curl -s -o /tmp/seed-cmd-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
+    existing_cmd_id="$(jq -r --arg n "$cmd_name" '.[] | select(.name == $n) | .id' <<<"$existing_cmds" | head -n1)"
+    if [[ -n "$existing_cmd_id" && "$existing_cmd_id" != "null" ]]; then
+      cmd_http="$(curl "${CURL_OPTS[@]}" -o /tmp/seed-cmd-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
+        -X PUT "${GRATIA_URL%/}/api/v1/sandboxes/${sb_id}/commands/${existing_cmd_id}" \
+        -H 'Content-Type: application/json' \
+        -d "$cmd_body")"
+      if [[ "$cmd_http" == "200" ]]; then
+        echo "    Command updated: $sb_name/$cmd_name"
+        command_created=$((command_created + 1))
+      else
+        detail="$(jq -r '.detail // .error // .message // empty' /tmp/seed-cmd-resp.json 2>/dev/null || true)"
+        echo "    Command FAIL update: $sb_name/$cmd_name (HTTP $cmd_http) ${detail:+$detail}" >&2
+        command_failed=$((command_failed + 1))
+      fi
+      continue
+    fi
+    cmd_http="$(curl "${CURL_OPTS[@]}" -o /tmp/seed-cmd-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
       -X POST "${GRATIA_URL%/}/api/v1/sandboxes/${sb_id}/commands" \
       -H 'Content-Type: application/json' \
       -d "$cmd_body")"
     if [[ "$cmd_http" == "201" ]]; then
       echo "    Command created: $sb_name/$cmd_name"
       command_created=$((command_created + 1))
-      existing_cmds="$(curl -sf -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/sandboxes/${sb_id}/commands")"
+      existing_cmds="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/sandboxes/${sb_id}/commands")"
     else
       detail="$(jq -r '.detail // .error // .message // empty' /tmp/seed-cmd-resp.json 2>/dev/null || true)"
       echo "    Command FAIL: $sb_name/$cmd_name (HTTP $cmd_http) ${detail:+$detail}" >&2
@@ -409,7 +458,7 @@ while IFS= read -r sb_row; do
     fi
   done < <(jq -c '.commands[]?' <<<"$sb_row")
 
-  pub_http="$(curl -s -o /tmp/seed-pub-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
+  pub_http="$(curl "${CURL_OPTS[@]}" -o /tmp/seed-pub-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
     -X POST "${GRATIA_URL%/}/api/v1/sandboxes/${sb_id}/publish" \
     -H 'Content-Type: application/json')"
   if [[ "$pub_http" == "200" ]]; then
@@ -417,22 +466,18 @@ while IFS= read -r sb_row; do
   else
     detail="$(jq -r '.detail // .error // .message // empty' /tmp/seed-pub-resp.json 2>/dev/null || true)"
     echo "  Sandbox publish FAIL: $sb_name (HTTP $pub_http) ${detail:+$detail}" >&2
+    sandbox_publish_failed=$((sandbox_publish_failed + 1))
   fi
 done < <(jq -c '.sandboxes[]?' "$SEED_FILE")
 
-existing_tools="$(curl -sf -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/tools" || die "failed to list tools")"
+existing_tools="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/tools" || die "failed to list tools")"
 tool_created=0
-tool_skipped=0
+tool_updated=0
 tool_failed=0
 
 while IFS= read -r tool_row; do
   tool_name="$(jq -r '.name' <<<"$tool_row")"
-  if jq -e --arg n "$tool_name" '.[] | select(.name == $n)' <<<"$existing_tools" >/dev/null; then
-    echo "  Tool skip: $tool_name (exists)"
-    tool_skipped=$((tool_skipped + 1))
-    continue
-  fi
-
+  tool_id="$(jq -r --arg n "$tool_name" '.[] | select(.name == $n) | .id' <<<"$existing_tools" | head -n1)"
   body="$(jq -c '
     {
       name,
@@ -443,7 +488,23 @@ while IFS= read -r tool_row; do
     }
   ' <<<"$tool_row")"
 
-  http_code="$(curl -s -o /tmp/seed-tool-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
+  if [[ -n "$tool_id" && "$tool_id" != "null" ]]; then
+    http_code="$(curl "${CURL_OPTS[@]}" -o /tmp/seed-tool-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
+      -X PUT "${GRATIA_URL%/}/api/v1/tools/${tool_id}" \
+      -H 'Content-Type: application/json' \
+      -d "$body")"
+    if [[ "$http_code" == "200" ]]; then
+      echo "  Tool updated: $tool_name"
+      tool_updated=$((tool_updated + 1))
+    else
+      detail="$(jq -r '.detail // .error // .message // empty' /tmp/seed-tool-resp.json 2>/dev/null || true)"
+      echo "  Tool FAIL update: $tool_name (HTTP $http_code) ${detail:+$detail}" >&2
+      tool_failed=$((tool_failed + 1))
+    fi
+    continue
+  fi
+
+  http_code="$(curl "${CURL_OPTS[@]}" -o /tmp/seed-tool-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
     -X POST "${GRATIA_URL%/}/api/v1/tools" \
     -H 'Content-Type: application/json' \
     -d "$body")"
@@ -451,13 +512,16 @@ while IFS= read -r tool_row; do
   if [[ "$http_code" == "201" ]]; then
     echo "  Tool created: $tool_name"
     tool_created=$((tool_created + 1))
-    existing_tools="$(curl -sf -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/tools")"
+    existing_tools="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/tools")"
   else
     detail="$(jq -r '.detail // .error // .message // empty' /tmp/seed-tool-resp.json 2>/dev/null || true)"
     echo "  Tool FAIL: $tool_name (HTTP $http_code) ${detail:+$detail}" >&2
     tool_failed=$((tool_failed + 1))
   fi
 done < <(jq -c '.tools[]?' "$SEED_FILE")
+
+# Refresh tools list after upserts so bindings see latest ids.
+existing_tools="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/tools" || die "failed to list tools")"
 
 binding_failed=0
 while IFS= read -r binding_row; do
@@ -477,7 +541,7 @@ while IFS= read -r binding_row; do
     continue
   fi
   body="$(jq -cn --argjson ids "$tool_ids" '{tool_ids: $ids}')"
-  http_code="$(curl -s -o /tmp/seed-tool-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
+  http_code="$(curl "${CURL_OPTS[@]}" -o /tmp/seed-tool-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
     -X PUT "${GRATIA_URL%/}/api/v1/agents/${agent_id}/tools" \
     -H 'Content-Type: application/json' \
     -d "$body")"
@@ -494,11 +558,11 @@ echo "seed-import: done — LLMs: ${llm_created} created, ${llm_skipped} skipped
 echo "              knowledge: ${knowledge_created} created, ${knowledge_skipped} skipped, ${knowledge_failed} failed"
 echo "              agents: ${agent_created} created, ${agent_skipped} skipped, ${agent_failed} failed"
 echo "              mcp servers: ${mcp_created} created, ${mcp_skipped} skipped, ${mcp_failed} failed"
-echo "              sandboxes: ${sandbox_created} created, ${sandbox_skipped} skipped, ${sandbox_failed} failed"
+echo "              sandboxes: ${sandbox_created} created, ${sandbox_skipped} skipped, ${sandbox_failed} failed, publish_fail=${sandbox_publish_failed}"
 echo "              commands: ${command_created} created, ${command_skipped} skipped, ${command_failed} failed"
-echo "              tools: ${tool_created} created, ${tool_skipped} skipped, ${tool_failed} failed"
+echo "              tools: ${tool_created} created, ${tool_updated} updated, ${tool_failed} failed"
 
-if [[ "$llm_failed" -gt 0 || "$agent_failed" -gt 0 || "$knowledge_failed" -gt 0 || "$mcp_failed" -gt 0 || "$sandbox_failed" -gt 0 || "$command_failed" -gt 0 || "$tool_failed" -gt 0 || "$binding_failed" -gt 0 ]]; then
+if [[ "$llm_failed" -gt 0 || "$agent_failed" -gt 0 || "$knowledge_failed" -gt 0 || "$mcp_failed" -gt 0 || "$sandbox_failed" -gt 0 || "$sandbox_publish_failed" -gt 0 || "$command_failed" -gt 0 || "$tool_failed" -gt 0 || "$binding_failed" -gt 0 ]]; then
   exit 1
 fi
 

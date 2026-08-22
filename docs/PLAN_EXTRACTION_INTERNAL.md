@@ -600,6 +600,7 @@ Upload HTTP (`UploadKnowledge` / `UploadKnowledgeDocument`) **solo** persiste ob
 - [`docs/OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) — Apache-2.0; license gate.  
 - `docs/PRODUCT_STRATEGY.md` (privado) — conocimiento L4.  
 - SofIA `parser.py` / `ocr_processor.py` — referencia de comportamiento, no código compartido.
+- [`PLAN_EXTRACTION_MIME_ROUTER.md`](PLAN_EXTRACTION_MIME_ROUTER.md) — **siguiente ola** (post MCP/Sandbox): `extraction_mode=auto` enruta por MIME/documento; no cambia el anti-fallback de mode `internal` forzado.
 
 ---
 
