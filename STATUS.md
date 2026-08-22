@@ -1,8 +1,7 @@
 # Estado Actual — GratiaMesh
 
-> Última actualización: **2026-08-08**
-> Migraciones Goose: **00035** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
-> Rama activa: **`feature/extraction-fase2-3`** (extracción internal completa + reindex async + PDF escaneado)
+> Última actualización: **2026-08-22**
+> Migraciones Goose: **00041** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
 
 ## TL;DR
 
@@ -16,10 +15,22 @@
 - **Seguridad:** H8 (`/metrics` admin) + H9 (cookie Secure; `access_token` opt-in) cerrados
 - **Knowledge:** `files`, `s3`, `drive`, **`git`**, **`web`**, **`rss`**, **`graph`**, **`microsoft365`**
 - **Agentes:** tipos `leaf` / `chain` / `supervisor` / `external` + `orchestration_config` + `rag_mode` + Eino ADK
-- **Observabilidad:** Langfuse OTLP (opt-in) · Prometheus `/metrics` con `rag_*` + `gratiamesh_guardrail_blocks_total`
+- **Observabilidad:** Langfuse OTLP (opt-in) · Prometheus `/metrics` con `rag_*` + `gratiamesh_guardrail_blocks_total` + `gratiamesh_agent_doomloop_detected_total`
 - **Roadmap fuentes:** [`docs/KNOWLEDGE_SOURCES_PLAN.md`](docs/KNOWLEDGE_SOURCES_PLAN.md)
 
 ---
+
+---
+
+## Avance reciente (2026-08-22) — MCP PoC Fase 1 + doom-loop
+
+| Área | Entregado |
+|------|-----------|
+| **tool_invocations** | Migración 00041: auditoría PG por `tools/call` MCP (`args_hash`, latency, ok, agent/run/session/request ids). |
+| **MCP executor** | Logs `event=call\|done`; propagación context desde `agentrun.Run` (fix `run_id` en agent/chat/responses handlers). |
+| **Doom-loop** | `agents.run_budget.doom_loop_threshold` (0=off): N consecutivos mismo tool+args → tool result sintético `[gratia:doom_loop]` sin llamar MCP; métrica Prometheus. |
+| **Tests** | `mcp_test.go`, `tool_loop_test.go`, `supervisor_doom_loop_test.go`, PoC echo golden (mock LLM). |
+| **Plan** | [`docs/private/docs/PLAN_MURCIA_AGENT_TOOLS.md`](docs/private/docs/PLAN_MURCIA_AGENT_TOOLS.md) Fase 1 ✅; Fase 2 Murcia real siguiente. |
 
 ## Avance reciente (2026-08-08) — G1.6 + citation
 

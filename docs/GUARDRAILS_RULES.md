@@ -68,6 +68,7 @@ Orden de evaluación (más específico primero; dentro de cada nivel, el **menor
 | `token_quota` | Límite tokens por periodo | G0 user field → G1 motor | `limit_tokens`, `period`, `on_exceed`, `sources` |
 | `spend_cap` | Techo tokens (opc. coste) **por run** | G1.6 | `max_tokens_per_run`, `max_estimated_usd` opcional, `on_exceed` |
 | `max_retries` | Tope de bucles LLM/tool en un run | G1.6 | `max_llm_calls`, `max_tool_rounds`, `on_exceed` |
+| `doom_loop` | Detección patrón repetido (mismo tool+args consecutivos) | G1.6+ | `doom_loop_threshold` en `agents.run_budget` (0=off); nudge sintético, no hard stop |
 | `tool_allowlist` | Solo tools permitidos | G1 / G3 | `allowed_tools: []` |
 | `tool_denylist` | Prohibir tools (email, computer use…) | G1 / G3 | `denied_tools: []` |
 | `require_rag_citation` | Respuesta exige chunks citados | G1 / G2 | `min_sources: 1`, `knowledge_ids` opcional |

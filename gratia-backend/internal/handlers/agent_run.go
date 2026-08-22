@@ -195,6 +195,7 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 
 	result, err := agentrun.Run(ctx, queries, agent, agentrun.Options{
 		SessionID: sessionID,
+		RunID:     uuid.New(),
 		Store:     store,
 		Stream:    req.Stream,
 		Emit:      streamEmitFunc(w),
