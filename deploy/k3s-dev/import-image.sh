@@ -8,31 +8,29 @@
 set -euo pipefail
 
 if [ $# -lt 1 ]; then
-    echo "Uso: $0 <imagen>[:tag]"
-    echo "Ej:  $0 gratiamesh-dev:dev"
+    echo "Uso: $0 <imagen>[:tag] [imagen2...]"
+    echo "Ej:  $0 gratiamesh-api:latest"
     exit 1
 fi
 
-IMAGE="$1"
+IMAGES=("$@")
 
 if ! command -v k3s >/dev/null 2>&1; then
     echo "k3s no encontrado. Ejecuta install.sh primero."
     exit 1
 fi
 
-# Save Docker image a un tar
-TMPTAR=$(mktemp /tmp/gratiamesh-image-XXXXX.tar)
-trap "rm -f $TMPTAR" EXIT
+# Fixed path for the privileged Job fallback (must match import-image-job.yaml).
+IMPORT_TAR=/tmp/gratiamesh-import.tar
+rm -f "$IMPORT_TAR"
 
-echo "==> Saving Docker image $IMAGE to $TMPTAR..."
-docker save "$IMAGE" -o "$TMPTAR"
+echo "==> Saving Docker image(s) ${IMAGES[*]} to $IMPORT_TAR..."
+docker save "${IMAGES[@]}" -o "$IMPORT_TAR"
 
 echo "==> Importing into k3s containerd..."
-if sudo -n k3s ctr images import "$TMPTAR" 2>/dev/null; then
+if sudo -n k3s ctr images import "$IMPORT_TAR" 2>/dev/null; then
   :
 elif [ -f "$(dirname "$0")/import-image-job.yaml" ]; then
-  BASENAME=$(basename "$TMPTAR")
-  cp "$TMPTAR" "/tmp/$BASENAME"
   echo "==> sudo unavailable; using privileged import Job (nsenter)..."
   KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}" kubectl delete job gratiamesh-image-import -n kube-system --ignore-not-found >/dev/null 2>&1 || true
   KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}" kubectl apply -f "$(dirname "$0")/import-image-job.yaml"
@@ -42,5 +40,5 @@ else
   exit 1
 fi
 
-echo "==> Done. Image $IMAGE available in k3s."
-echo "    Verify: sudo k3s ctr images ls | grep $IMAGE"
+echo "==> Done. Image(s) available in k3s: ${IMAGES[*]}"
+echo "    Verify: sudo k3s ctr images ls | grep gratiamesh"

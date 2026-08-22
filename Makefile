@@ -100,9 +100,9 @@ help: check-go
 	@echo ""
 	@echo "Build & Quality:"
 	@echo "  make build             Compile binary -> bin/gratia"
-	@echo "  make docker-build      Build Docker image gratiamesh:latest"
-	@echo "  make docker-run-prod   Run gratiamesh:latest on :8081 (needs stack DB up)"
-	@echo "  make docker-smoke      HTTP smoke checks on :8080 (dev or prod)"
+	@echo "  make docker-build      Build images gratiamesh-api + gratiamesh-worker"
+	@echo "  make docker-run-prod   DEPRECATED — use: cd deploy/k3s-dev && make prod"
+	@echo "  make docker-smoke      HTTP smoke checks (set GRATIA_URL)"
 	@echo "  make lint              go vet + staticcheck"
 	@echo "  make vet               go vet only"
 	@echo ""
@@ -265,8 +265,8 @@ docker-build-worker: ## Build gratiamesh-worker:[IMAGE_TAG] (debian-slim, CGO=1,
 	docker build -f $(ROOT)/Dockerfile -t gratiamesh-worker:$(IMAGE_TAG) --build-arg ROLE=worker $(ROOT)
 	@docker images gratiamesh-worker:$(IMAGE_TAG) --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
 
-# Production image smoke on :8081 (requires Postgres reachable; use port-forward-postgres).
-# Linux: kubectl port-forward binds 127.0.0.1 — default --network host + 127.0.0.1 DB URL.
+# DEPRECATED: local prod smoke is k8s — `cd deploy/k3s-dev && make prod`
+# (URL https://gratiamesh.prod.local). Kept only for emergency host debugging.
 DOCKER_PROD_NAME ?= gratiamesh-prod-test
 DOCKER_PROD_PORT ?= 8081
 UNAME_S := $(shell uname -s)
@@ -283,6 +283,7 @@ DOCKER_PROD_PUBLISH = -p $(DOCKER_PROD_PORT):8080 --add-host=host.docker.interna
 endif
 
 docker-run-prod: docker-build-api
+	@echo "[docker-run-prod] DEPRECATED — prefer: cd deploy/k3s-dev && make prod (https://gratiamesh.prod.local)"
 	@echo "[docker-run-prod] Starting $(DOCKER_PROD_NAME) on port $(DOCKER_PROD_PORT)..."
 	@docker rm -f $(DOCKER_PROD_NAME) 2>/dev/null || true
 	@docker run -d --name $(DOCKER_PROD_NAME) \

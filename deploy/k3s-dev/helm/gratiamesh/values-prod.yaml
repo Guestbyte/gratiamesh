@@ -3,7 +3,7 @@
 # ============================================================================
 # Namespace: gratiamesh-prod · Release: gratiamesh-prod
 # Instalar: cd deploy/k3s-dev && make prod
-# URL:      https://prod.gratiamesh.local
+# URL:      https://gratiamesh.prod.local
 #
 # Perfil: requests bajos + 2× api + 2× worker (HA local / prueba de escala).
 # Escala: subir replicas o limits; ver docs/DEPLOY.md §Consumo del cluster.
@@ -46,32 +46,32 @@ worker:
     limits:   { cpu: 500m, memory: 384Mi }
 
 # ----------------------------------------------------------------------------
-# Ingress (TLS mkcert *.gratiamesh.local — ver make mkcert-generate)
+# Ingress (TLS mkcert — ver make mkcert-generate; incluye gratiamesh.prod.local)
 # ----------------------------------------------------------------------------
 
 ingress:
   enabled: true
   className: traefik
   hosts:
-    - host: prod.gratiamesh.local
+    - host: gratiamesh.prod.local
       service: api
       port: 8080
       paths:
         - path: /
           pathType: Prefix
-    - host: bifrost-prod.gratiamesh.local
+    - host: bifrost.gratiamesh.prod.local
       service: bifrost
       port: 8080
       paths:
         - path: /
           pathType: Prefix
-    - host: seaweedfs-prod.gratiamesh.local
+    - host: seaweedfs.gratiamesh.prod.local
       service: seaweedfs
       port: 8333
       paths:
         - path: /
           pathType: Prefix
-    - host: tika-prod.gratiamesh.local
+    - host: tika.gratiamesh.prod.local
       service: tika
       port: 9998
       paths:
@@ -79,7 +79,8 @@ ingress:
           pathType: Prefix
   tls:
     - hosts:
-        - prod.gratiamesh.local
+        - gratiamesh.prod.local
+        - "*.gratiamesh.prod.local"
         - "*.gratiamesh.local"
       secretName: gratiamesh-local-tls
 

@@ -89,7 +89,9 @@ while IFS= read -r llm_row; do
 
   api_key="$(resolve_env_template "$(jq -r '.api_key // empty' <<<"$llm_row")")"
   if [[ -z "$api_key" ]]; then
-    die "LLM $name: api_key empty (set env var referenced in seed JSON, e.g. OPENAI_API_KEY in .env)"
+    echo "  LLM skip: $name (api_key empty — set env in .env, e.g. OPENROUTER_API_KEY)"
+    llm_skipped=$((llm_skipped + 1))
+    continue
   fi
 
   body="$(jq -c --arg k "$api_key" '
@@ -140,7 +142,9 @@ while IFS= read -r know_row; do
     emb_name="$(jq -r '.embedding_llm' <<<"$know_row")"
     emb_id="$(jq -r --arg n "$emb_name" '.[] | select(.name == $n) | .id' <<<"$existing_llms" | head -n1)"
     if [[ -z "$emb_id" || "$emb_id" == "null" ]]; then
-      die "Knowledge $kname: embedding LLM $emb_name not found"
+      echo "  Knowledge skip: $kname (embedding LLM $emb_name not found — seed LLMs first)"
+      knowledge_skipped=$((knowledge_skipped + 1))
+      continue
     fi
 
     body="$(jq -c --arg eid "$emb_id" '
@@ -221,7 +225,9 @@ import_agent() {
   if [[ -n "$llm_name" ]]; then
     llm_id="$(jq -r --arg n "$llm_name" '.[] | select(.name == $n) | .id' <<<"$existing_llms" | head -n1)"
     if [[ -z "$llm_id" || "$llm_id" == "null" ]]; then
-      die "Agent $indicator: LLM $llm_name not found"
+      echo "  Agent skip: $indicator (LLM $llm_name not found — seed LLMs first)"
+      agent_skipped=$((agent_skipped + 1))
+      return 0
     fi
   fi
 
@@ -232,7 +238,9 @@ import_agent() {
         ($existing | map(select(.name == $kn)) | .[0].id) // empty]
     ' <<<"$agent_row")"
     if [[ "$(jq 'length' <<<"$knowledge_ids_json")" -eq 0 ]]; then
-      die "Agent $indicator: no knowledge collections resolved"
+      echo "  Agent skip: $indicator (no knowledge collections resolved)"
+      agent_skipped=$((agent_skipped + 1))
+      return 0
     fi
   fi
 
@@ -243,7 +251,9 @@ import_agent() {
         ($agents | map(select(.indicator == $ind)) | .[0].id) // empty] | {children: .}
     ' <<<"$agent_row")"
     if [[ "$(jq '.children | length' <<<"$orch_json")" -eq 0 ]]; then
-      die "Agent $indicator: could not resolve children indicators"
+      echo "  Agent skip: $indicator (could not resolve children indicators)"
+      agent_skipped=$((agent_skipped + 1))
+      return 0
     fi
   fi
 

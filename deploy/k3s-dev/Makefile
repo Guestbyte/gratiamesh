@@ -18,7 +18,7 @@ GRATIA_URL      ?= https://gratiamesh.local
 # Variables — prod local (paralelo a dev)
 PROD_RELEASE    := gratiamesh-prod
 PROD_NAMESPACE  := gratiamesh-prod
-GRATIA_PROD_URL ?= https://prod.gratiamesh.local
+GRATIA_PROD_URL ?= https://gratiamesh.prod.local
 # Cursor/IDE shells may set MAKE to a broken AppImage path.
 MAKE_CMD        := $(shell command -v gmake 2>/dev/null || command -v make 2>/dev/null || echo make)
 
@@ -75,13 +75,15 @@ mkcert-generate: ## Generar cert autofirmado para *.gratiamesh.local y crear Sec
 		echo "Error: kubectl/k3s no encontrado. Ejecuta: make install"; \
 		exit 1; \
 	fi
-	@echo "Generando cert para *.gratiamesh.local..."
+	@echo "Generando cert para *.gratiamesh.local + *.gratiamesh.prod.local..."
 	@CERTS_DIR=$$HOME/certs; \
 	mkdir -p $$CERTS_DIR; \
 	cd $$CERTS_DIR && \
 		mkcert -cert-file gratiamesh.pem -key-file gratiamesh-key.pem \
 			"gratiamesh.local" \
 			"*.gratiamesh.local" \
+			"gratiamesh.prod.local" \
+			"*.gratiamesh.prod.local" \
 			"localhost" \
 			"127.0.0.1" 2>&1 | tail -5
 	@echo "Creando Secret gratiamesh-local-tls en namespaces $(NAMESPACE) y $(PROD_NAMESPACE)..."
@@ -102,20 +104,31 @@ mkcert-generate: ## Generar cert autofirmado para *.gratiamesh.local y crear Sec
 .PHONY: hosts-add
 hosts-add: ## Añadir entradas a /etc/hosts para *.gratiamesh.local
 	@echo "Añadiendo entradas a /etc/hosts..."
-	@HOSTS="gratiamesh.local bifrost.gratiamesh.local seaweedfs.gratiamesh.local tika.gratiamesh.local prod.gratiamesh.local bifrost-prod.gratiamesh.local seaweedfs-prod.gratiamesh.local tika-prod.gratiamesh.local"; \
+	@HOSTS="gratiamesh.local bifrost.gratiamesh.local seaweedfs.gratiamesh.local tika.gratiamesh.local gratiamesh.prod.local bifrost.gratiamesh.prod.local seaweedfs.gratiamesh.prod.local tika.gratiamesh.prod.local"; \
+	FAIL=0; \
 	for H in $$HOSTS; do \
-		if ! grep -qE "(^|[[:space:]])$$H($$|[[:space:]])" /etc/hosts 2>/dev/null; then \
-			sudo sh -c "echo '127.0.0.1 $$H' >> /etc/hosts"; \
-			echo "  + Añadido: $$H"; \
-		else \
+		if grep -qE "(^|[[:space:]])$$H($$|[[:space:]])" /etc/hosts 2>/dev/null; then \
 			echo "  ✓ Ya existe: $$H"; \
+		else \
+			if sudo sh -c "echo '127.0.0.1 $$H' >> /etc/hosts"; then \
+				echo "  + Añadido: $$H"; \
+			else \
+				echo "  ✗ No se pudo añadir: $$H (sudo requerido)"; \
+				FAIL=1; \
+			fi; \
 		fi; \
-	done
+	done; \
+	if [ $$FAIL -ne 0 ]; then \
+		echo ""; \
+		echo "Ejecuta manualmente:"; \
+		echo "  sudo sh -c 'printf \"%s\\n\" \"127.0.0.1 gratiamesh.prod.local\" \"127.0.0.1 bifrost.gratiamesh.prod.local\" \"127.0.0.1 seaweedfs.gratiamesh.prod.local\" \"127.0.0.1 tika.gratiamesh.prod.local\" >> /etc/hosts'"; \
+		exit 1; \
+	fi
 	@echo "✓ /etc/hosts actualizado."
 
 .PHONY: check-hosts
 check-hosts: ## Verificar que /etc/hosts tiene las entradas necesarias
-	@HOSTS="gratiamesh.local bifrost.gratiamesh.local seaweedfs.gratiamesh.local tika.gratiamesh.local prod.gratiamesh.local bifrost-prod.gratiamesh.local seaweedfs-prod.gratiamesh.local tika-prod.gratiamesh.local"; \
+	@HOSTS="gratiamesh.local bifrost.gratiamesh.local seaweedfs.gratiamesh.local tika.gratiamesh.local gratiamesh.prod.local bifrost.gratiamesh.prod.local seaweedfs.gratiamesh.prod.local tika.gratiamesh.prod.local"; \
 	MISSING=0; \
 	for H in $$HOSTS; do \
 		if grep -qE "(^|[[:space:]])$$H($$|[[:space:]])" /etc/hosts 2>/dev/null; then \
@@ -225,8 +238,7 @@ build: ## Build imágenes de production (gratiamesh-api + gratiamesh-worker) e i
 .PHONY: prod
 prod: build ## Instalar production local (ns gratiamesh-prod, 2× api + 2× worker, recursos mínimos)
 	@echo "==> Installing chart in PROD mode (ns $(PROD_NAMESPACE), release $(PROD_RELEASE))..."
-	@./import-image.sh gratiamesh-api:latest
-	@./import-image.sh gratiamesh-worker:latest
+	@./import-image.sh gratiamesh-api:latest gratiamesh-worker:latest
 	$(KUBECONFIG_ENV) helm upgrade --install $(PROD_RELEASE) $(HELM_CHART) \
 		--namespace $(PROD_NAMESPACE) --create-namespace \
 		-f $(HELM_CHART)/values.yaml \
@@ -240,6 +252,7 @@ prod: build ## Instalar production local (ns gratiamesh-prod, 2× api + 2× work
 	@echo "API:     $(GRATIA_PROD_URL)"
 	@echo "Logs:    make prod-logs-api"
 	@echo "Down:    make prod-down"
+	@echo "Smoke:   GRATIA_URL=$(GRATIA_PROD_URL) $(REPO_ROOT)/scripts/smoke-prod-local.sh"
 
 .PHONY: prod-down
 prod-down: ## Desinstalar release production (sin tocar dev)

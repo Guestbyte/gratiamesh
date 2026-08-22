@@ -34,11 +34,11 @@ Al arrancar los pods de GratiaMesh (`make dev` / `make prod`), el binario:
 |------|--------|------------------|
 | `/etc/hosts` + TLS local | Primera vez en la máquina | `make hosts-add` · `make mkcert-generate` |
 | Rotar secretos | Antes de exponer fuera de localhost | Editar `values-prod.yaml` (`jwt.secret`, `bifrost.encryptionKey`, S3 keys) |
-| Seed demo (LLMs, knowledge, agentes) | Opcional | `make seed` o `make seed GRATIA_URL=https://prod.gratiamesh.local` |
-| Proveedores LLM | Para chat real | Configurar API keys en Bifrost (`https://bifrost*.gratiamesh.local`) |
+| Seed demo (LLMs, knowledge, agentes) | Opcional | `make seed` o `make seed GRATIA_URL=https://gratiamesh.prod.local` |
+| Proveedores LLM | Para chat real | Configurar API keys en Bifrost (`https://bifrost*.gratiamesh.local` / `https://bifrost.gratiamesh.prod.local`) |
 | Prod en internet | TLS público + secretos fuertes | Reverse proxy (Nginx/Traefik) + Postgres/S3 gestionados (ver abajo) |
 
-Tras `make prod`: **https://prod.gratiamesh.local** · login `root` / `root`.
+Tras `make prod`: **https://gratiamesh.prod.local** · login `root` / `root`.
 
 ### Roles de pod (`GRATIA_ROLE`)
 

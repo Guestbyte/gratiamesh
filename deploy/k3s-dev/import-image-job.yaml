@@ -1,5 +1,5 @@
 # One-shot Job: import local Docker images into k3s containerd without interactive sudo.
-# Requires: docker save gratiamesh:{latest,full} to /tmp/ on the node first.
+# Requires: docker save … -o /tmp/gratiamesh-import.tar on the node first.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -26,14 +26,13 @@ spec:
             - -ec
             - |
               set -e
-              for tar in gratiamesh-import.tar gratiamesh-full.tar; do
-                if [ ! -f "/host/tmp/$tar" ]; then
-                  echo "missing /host/tmp/$tar"
-                  exit 1
-                fi
-                echo "importing /host/tmp/$tar via nsenter..."
-                nsenter -t 1 -m -u -i -n -p -- k3s ctr images import "/tmp/$tar"
-              done
+              TAR=/host/tmp/gratiamesh-import.tar
+              if [ ! -f "$TAR" ]; then
+                echo "missing $TAR"
+                exit 1
+              fi
+              echo "importing $TAR via nsenter..."
+              nsenter -t 1 -m -u -i -n -p -- k3s ctr images import /tmp/gratiamesh-import.tar
               nsenter -t 1 -m -u -i -n -p -- k3s ctr images ls | grep gratiamesh || true
               echo "done"
       volumes:
