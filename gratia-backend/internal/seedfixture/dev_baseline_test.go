@@ -102,18 +102,19 @@ func TestDevBaseline_Phase0PoC(t *testing.T) {
 	}
 
 	toolNames := map[string]bool{}
+	pocToolNames := map[string]bool{}
 	for _, tool := range seed.Tools {
 		if tool.ToolType != "mcp" {
 			continue
 		}
 		toolNames[tool.Name] = true
-		if tool.Config.MCPServerName != "poc-python" {
-			t.Fatalf("tool %q mcp_server_name=%q want poc-python", tool.Name, tool.Config.MCPServerName)
+		if tool.Config.MCPServerName == "poc-python" {
+			pocToolNames[tool.Name] = true
 		}
 	}
 	for _, want := range []string{"add", "fetch_post"} {
-		if !toolNames[want] {
-			t.Fatalf("missing tools[].name %q", want)
+		if !pocToolNames[want] {
+			t.Fatalf("missing poc-python tools[].name %q", want)
 		}
 	}
 
