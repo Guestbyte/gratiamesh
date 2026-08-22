@@ -188,8 +188,8 @@ while IFS= read -r know_row; do
       -F "file=@${doc_path}" \
       -F "name=${fname}")"
 
-    if [[ "$http_code" == "201" ]]; then
-      echo "    document uploaded: $fname"
+    if [[ "$http_code" == "201" || "$http_code" == "202" ]]; then
+      echo "    document uploaded: $fname (HTTP $http_code)"
     else
       detail="$(jq -r '.detail // .error // .message // empty' /tmp/seed-knowledge-resp.json 2>/dev/null || true)"
       echo "    document FAIL: $fname (HTTP $http_code) ${detail:+$detail}" >&2
@@ -199,9 +199,11 @@ while IFS= read -r know_row; do
 
   reindex_code="$(curl "${CURL_OPTS[@]}" -o /tmp/seed-knowledge-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
     -X POST "${GRATIA_URL%/}/api/v1/knowledge/${kid}/reindex")"
-  if [[ "$reindex_code" == "200" ]]; then
+  if [[ "$reindex_code" == "200" || "$reindex_code" == "202" ]]; then
     chunks="$(jq -r '.chunks // 0' /tmp/seed-knowledge-resp.json 2>/dev/null || echo 0)"
-    echo "    reindex OK (chunks: $chunks)"
+    echo "    reindex OK (HTTP $reindex_code, chunks: $chunks)"
+  elif [[ "$reindex_code" == "409" ]]; then
+    echo "    reindex already running/queued (HTTP 409)"
   else
     warn="$(jq -r '.embedding_warning // .detail // empty' /tmp/seed-knowledge-resp.json 2>/dev/null || true)"
     echo "    reindex note (HTTP $reindex_code) ${warn:+$warn}"
