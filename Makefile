@@ -266,19 +266,33 @@ docker-build-worker: ## Build gratiamesh-worker:[IMAGE_TAG] (debian-slim, CGO=1,
 	@docker images gratiamesh-worker:$(IMAGE_TAG) --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
 
 # Production image smoke on :8081 (requires Postgres reachable; use port-forward-postgres).
+# Linux: kubectl port-forward binds 127.0.0.1 — default --network host + 127.0.0.1 DB URL.
 DOCKER_PROD_NAME ?= gratiamesh-prod-test
 DOCKER_PROD_PORT ?= 8081
+UNAME_S := $(shell uname -s)
+ifeq ($(UNAME_S),Linux)
+DOCKER_PROD_NETWORK ?= host
+DATABASE_URL_PROD ?= postgres://gratiamesh:gratiamesh@127.0.0.1:5432/gratiamesh?sslmode=disable&search_path=gratia,public
+DOCKER_PROD_PORT_ENV = -e PORT=$(DOCKER_PROD_PORT)
+DOCKER_PROD_PUBLISH =
+else
+DOCKER_PROD_NETWORK ?=
 DATABASE_URL_PROD ?= postgres://gratiamesh:gratiamesh@host.docker.internal:5432/gratiamesh?sslmode=disable&search_path=gratia,public
+DOCKER_PROD_PORT_ENV =
+DOCKER_PROD_PUBLISH = -p $(DOCKER_PROD_PORT):8080 --add-host=host.docker.internal:host-gateway
+endif
 
-docker-run-prod: docker-build
+docker-run-prod: docker-build-api
 	@echo "[docker-run-prod] Starting $(DOCKER_PROD_NAME) on port $(DOCKER_PROD_PORT)..."
 	@docker rm -f $(DOCKER_PROD_NAME) 2>/dev/null || true
 	@docker run -d --name $(DOCKER_PROD_NAME) \
-		--add-host=host.docker.internal:host-gateway \
-		-p $(DOCKER_PROD_PORT):8080 \
+		$(if $(DOCKER_PROD_NETWORK),--network $(DOCKER_PROD_NETWORK),) \
+		$(DOCKER_PROD_PUBLISH) \
+		$(DOCKER_PROD_PORT_ENV) \
 		-e DATABASE_URL="$(DATABASE_URL_PROD)" \
 		-e JWT_SECRET="gratia-jwt-secret-change-me-in-production" \
-		gratiamesh:latest
+		-e GRATIA_ROLE=api \
+		gratiamesh-api:$(IMAGE_TAG)
 	@echo "[docker-run-prod] Waiting for /health on :$(DOCKER_PROD_PORT)..."
 	@timeout 90 sh -c 'until curl -sf http://localhost:$(DOCKER_PROD_PORT)/health >/dev/null 2>&1; do sleep 2; done' \
 		|| (docker logs $(DOCKER_PROD_NAME) --tail 30; docker rm -f $(DOCKER_PROD_NAME); exit 1)
