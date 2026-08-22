@@ -80,6 +80,10 @@ api:
   sandboxOperator:
     enabled: false
     mcpPublishKey: "dev-mcp-key"
+    # CIDR allowed for kube-apiserver egress when operator is enabled.
+    # k3s maps kubernetes.default ClusterIP → node:6443 (not a pod), so NetworkPolicy
+    # must use ipBlock. Override to a tighter range in hardened clusters.
+    kubeAPIEgressCIDR: "0.0.0.0/0"
 
 worker:
   role: worker

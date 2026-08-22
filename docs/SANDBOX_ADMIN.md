@@ -99,6 +99,8 @@ make seed GRATIA_URL=https://gratiamesh.prod.local
 ./scripts/smoke-prod-local.sh
 ```
 
-See [`docs/PROD_LOCAL_SMOKE.md`](PROD_LOCAL_SMOKE.md). Operator flows (deploy/publish pods) work inside the same cluster.
+Requires `api.sandboxOperator.enabled: true` in `values-prod.yaml` (Deploy / logs / runtime-stats). NetworkPolicy must allow kube-apiserver via `ipBlock` (node IP, not a pod).
+
+See [`docs/PROD_LOCAL_SMOKE.md`](PROD_LOCAL_SMOKE.md).
 
 `make docker-run-prod` is deprecated — do not use Docker-only API for prod smoke.
