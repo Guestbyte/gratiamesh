@@ -1,0 +1,298 @@
+package handlers
+
+import (
+	"encoding/json"
+	"net/http"
+	"os"
+	"strconv"
+	"strings"
+
+	"gratia/internal/db"
+	"gratia/internal/httpx"
+	"gratia/internal/sandbox/operator"
+	"gratia/internal/tools"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+func validateSandboxSourceCode(source string) error {
+	if !strings.Contains(source, "def execute") {
+		return errBadRequest("source_code must define execute(input)")
+	}
+	return nil
+}
+
+type errBadRequest string
+
+func (e errBadRequest) Error() string { return string(e) }
+
+func apiInternalBaseURL() string {
+	if v := strings.TrimRight(strings.TrimSpace(os.Getenv("GRATIA_API_INTERNAL_BASE_URL")), "/"); v != "" {
+		return v
+	}
+	return "http://gratiamesh-dev-api.gratiamesh.svc.cluster.local:8080"
+}
+
+func mcpPublishKey() string {
+	if v := strings.TrimSpace(os.Getenv("GRATIA_MCP_PUBLISH_KEY")); v != "" {
+		return v
+	}
+	return "dev-mcp-key"
+}
+
+func sandboxSnapshotURL(name string) string {
+	return apiInternalBaseURL() + "/api/v1/sandboxes/by-name/" + name + "/published"
+}
+
+func deployConfigForSandbox(sandbox db.GratiaSandbox) operator.DeployConfig {
+	internalURL := ""
+	if sandbox.InternalBaseURL.Valid {
+		internalURL = sandbox.InternalBaseURL.String
+	}
+	return operator.ParseDeployConfig(sandbox.Config, sandbox.Name, internalURL)
+}
+
+func DeploySandbox(w http.ResponseWriter, r *http.Request) {
+	sandboxID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	op := operator.Default()
+	if !op.Enabled() {
+		httpx.WriteError(w, http.StatusNotImplemented, "sandbox operator disabled (GRATIA_SANDBOX_OPERATOR=k8s)")
+		return
+	}
+
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	sandbox, err := q.GetSandboxByID(ctx, sandboxID)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "sandbox not found")
+		return
+	}
+
+	if len(sandbox.PublishedSnapshot) == 0 {
+		snapshot, snapErr := buildSandboxSnapshot(ctx, q, sandbox)
+		if snapErr != nil {
+			httpx.WriteInternalError(w, "handlers/sandbox_operator", snapErr)
+			return
+		}
+		raw, mErr := json.Marshal(snapshot)
+		if mErr != nil {
+			httpx.WriteInternalError(w, "handlers/sandbox_operator", mErr)
+			return
+		}
+		sandbox, err = q.PublishSandbox(ctx, db.PublishSandboxParams{ID: sandboxID, PublishedSnapshot: raw})
+		if err != nil {
+			httpx.WriteInternalError(w, "handlers/sandbox_operator", err)
+			return
+		}
+	}
+
+	cfg := deployConfigForSandbox(sandbox)
+	seed := sandbox.PublishedSnapshot
+	if len(seed) == 0 {
+		seed = []byte(`{"name":"","runtime_language":"python","commands":[]}`)
+	}
+
+	result, err := op.Deploy(ctx, operator.DeployInput{
+		SandboxName:    sandbox.Name,
+		K8sName:        cfg.K8sName,
+		Replicas:       cfg.Replicas,
+		Image:          cfg.Image,
+		CPURequest:     cfg.CPURequest,
+		MemoryRequest:  cfg.MemoryRequest,
+		CPULimit:       cfg.CPULimit,
+		MemoryLimit:    cfg.MemoryLimit,
+		SnapshotURL:    sandboxSnapshotURL(sandbox.Name),
+		PublishKey:     mcpPublishKey(),
+		SnapshotTTLSec: cfg.SnapshotTTLSec,
+		SeedJSON:       seed,
+	})
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/sandbox_operator", err)
+		return
+	}
+
+	internalURL := pgtype.Text{String: result.InternalMCPURL, Valid: true}
+	updated, err := q.UpdateSandbox(ctx, db.UpdateSandboxParams{
+		ID:              sandbox.ID,
+		Name:            sandbox.Name,
+		RuntimeLanguage: sandbox.RuntimeLanguage,
+		Status:          "running",
+		MCPServerID:     sandbox.MCPServerID,
+		InternalBaseURL: internalURL,
+		Config:          sandbox.Config,
+	})
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/sandbox_operator", err)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"sandbox": newSandboxResponse(updated),
+		"deploy":  result,
+	})
+}
+
+func StopSandbox(w http.ResponseWriter, r *http.Request) {
+	sandboxID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	op := operator.Default()
+	if !op.Enabled() {
+		httpx.WriteError(w, http.StatusNotImplemented, "sandbox operator disabled")
+		return
+	}
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	sandbox, err := q.GetSandboxByID(ctx, sandboxID)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "sandbox not found")
+		return
+	}
+	cfg := deployConfigForSandbox(sandbox)
+	if err := op.Stop(ctx, cfg.K8sName); err != nil {
+		httpx.WriteInternalError(w, "handlers/sandbox_operator", err)
+		return
+	}
+	updated, err := q.UpdateSandbox(ctx, db.UpdateSandboxParams{
+		ID:              sandbox.ID,
+		Name:            sandbox.Name,
+		RuntimeLanguage: sandbox.RuntimeLanguage,
+		Status:          "stopped",
+		MCPServerID:     sandbox.MCPServerID,
+		InternalBaseURL: sandbox.InternalBaseURL,
+		Config:          sandbox.Config,
+	})
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/sandbox_operator", err)
+		return
+	}
+	writeSandboxJSON(w, http.StatusOK, updated)
+}
+
+func RestartSandbox(w http.ResponseWriter, r *http.Request) {
+	sandboxID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	op := operator.Default()
+	if !op.Enabled() {
+		httpx.WriteError(w, http.StatusNotImplemented, "sandbox operator disabled")
+		return
+	}
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	sandbox, err := q.GetSandboxByID(ctx, sandboxID)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "sandbox not found")
+		return
+	}
+	cfg := deployConfigForSandbox(sandbox)
+	if err := op.Restart(ctx, cfg.K8sName); err != nil {
+		httpx.WriteInternalError(w, "handlers/sandbox_operator", err)
+		return
+	}
+	writeSandboxJSON(w, http.StatusOK, sandbox)
+}
+
+func SandboxLogs(w http.ResponseWriter, r *http.Request) {
+	sandboxID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	op := operator.Default()
+	if !op.Enabled() {
+		httpx.WriteError(w, http.StatusNotImplemented, "sandbox operator disabled")
+		return
+	}
+	tail := int64(200)
+	if raw := strings.TrimSpace(r.URL.Query().Get("tail")); raw != "" {
+		if n, perr := strconv.ParseInt(raw, 10, 64); perr == nil && n > 0 {
+			tail = n
+		}
+	}
+	ctx := r.Context()
+	sandbox, err := db.New(db.Pool).GetSandboxByID(ctx, sandboxID)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "sandbox not found")
+		return
+	}
+	cfg := deployConfigForSandbox(sandbox)
+	logs, err := op.Logs(ctx, cfg.K8sName, tail)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/sandbox_operator", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]string{"logs": logs})
+}
+
+type testCommandRequest struct {
+	Arguments json.RawMessage `json:"arguments"`
+}
+
+func TestSandboxCommand(w http.ResponseWriter, r *http.Request) {
+	sandboxID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid sandbox id")
+		return
+	}
+	commandID, err := uuid.Parse(chi.URLParam(r, "commandId"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid command id")
+		return
+	}
+	var req testCommandRequest
+	if r.Body != nil {
+		_ = json.NewDecoder(r.Body).Decode(&req)
+	}
+	if len(req.Arguments) == 0 {
+		req.Arguments = []byte("{}")
+	}
+
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	sandbox, err := q.GetSandboxByID(ctx, sandboxID)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "sandbox not found")
+		return
+	}
+	cmd, err := q.GetSandboxCommandByID(ctx, commandID)
+	if err != nil || cmd.SandboxID != sandboxID {
+		httpx.WriteError(w, http.StatusNotFound, "command not found")
+		return
+	}
+	mcpURL := ""
+	if sandbox.InternalBaseURL.Valid && sandbox.InternalBaseURL.String != "" {
+		mcpURL = sandbox.InternalBaseURL.String
+	} else {
+		cfg := deployConfigForSandbox(sandbox)
+		ns := strings.TrimSpace(os.Getenv("GRATIA_K8S_NAMESPACE"))
+		if ns == "" {
+			ns = "gratiamesh"
+		}
+		if cfg.K8sName == "" {
+			httpx.WriteError(w, http.StatusBadRequest, "sandbox has no k8s name; set config.k8s_name or deploy first")
+			return
+		}
+		mcpURL = operator.InternalMCPURL(cfg.K8sName, ns)
+	}
+
+	result, err := tools.InvokeMCPToolAtURL(ctx, mcpURL, cmd.Name, req.Arguments, 30000)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]string{"result": result})
+}

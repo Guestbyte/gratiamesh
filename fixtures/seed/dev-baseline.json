@@ -7,6 +7,7 @@
       "runtime_language": "python",
       "mcp_server_name": "poc-python",
       "url": "http://gratiamesh-mcp-poc.gratiamesh.svc.cluster.local:8080/mcp",
+      "config": { "k8s_name": "gratiamesh-mcp-poc", "replicas": 1 },
       "description": "Phase -1 MCP PoC runner mounted from the seed fixture.",
       "commands": [
         {
@@ -63,6 +64,7 @@
       "runtime_language": "python",
       "mcp_server_name": "demo-sandbox",
       "url": "http://gratiamesh-mcp-demo.gratiamesh.svc.cluster.local:8080/mcp",
+      "config": { "k8s_name": "gratiamesh-mcp-demo", "replicas": 1 },
       "description": "Demo tourism: events RSS + attractions JSON:API.",
       "commands": [
         {

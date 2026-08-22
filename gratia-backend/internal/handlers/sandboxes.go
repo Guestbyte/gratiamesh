@@ -202,6 +202,10 @@ func CreateSandboxCommand(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "name required")
 		return
 	}
+	if err := validateSandboxSourceCode(req.SourceCode); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	inputSchema := req.InputSchema
 	if len(inputSchema) == 0 {
 		inputSchema = []byte(`{"type":"object"}`)
@@ -237,6 +241,10 @@ func UpdateSandboxCommand(w http.ResponseWriter, r *http.Request) {
 	var req SandboxCommandRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	if err := validateSandboxSourceCode(req.SourceCode); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	inputSchema := req.InputSchema

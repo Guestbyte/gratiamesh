@@ -140,4 +140,72 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
+	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/deploy", deps.withAdmin(http.HandlerFunc(handlers.DeploySandbox)), &docs.Route{
+		Summary:     "Desplegar sandbox MCP en K8s",
+		OperationID: "deploySandbox",
+		Tags:        []string{"Sandboxes"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{sandboxIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:                {Description: "Sandbox desplegado", Value: docs.GenericObject()},
+			http.StatusNotImplemented:    {Description: "Operator deshabilitado", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized:      docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/stop", deps.withAdmin(http.HandlerFunc(handlers.StopSandbox)), &docs.Route{
+		Summary:     "Detener sandbox MCP (scale 0)",
+		OperationID: "stopSandbox",
+		Tags:        []string{"Sandboxes"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{sandboxIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Sandbox detenido", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/restart", deps.withAdmin(http.HandlerFunc(handlers.RestartSandbox)), &docs.Route{
+		Summary:     "Reiniciar pods del sandbox MCP",
+		OperationID: "restartSandbox",
+		Tags:        []string{"Sandboxes"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{sandboxIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Sandbox reiniciado", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/sandboxes/{id}/logs", deps.withAdmin(http.HandlerFunc(handlers.SandboxLogs)), &docs.Route{
+		Summary:     "Logs del pod MCP del sandbox",
+		OperationID: "sandboxLogs",
+		Tags:        []string{"Sandboxes"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{sandboxIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Últimas líneas de log", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/commands/{commandId}/test", deps.withAdmin(http.HandlerFunc(handlers.TestSandboxCommand)), &docs.Route{
+		Summary:     "Probar comando MCP directamente",
+		OperationID: "testSandboxCommand",
+		Tags:        []string{"Sandboxes"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{sandboxIDParam, commandIDParam},
+		RequestBody: &docs.RequestBody{Required: false, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Resultado del tool call", Value: docs.GenericObject()},
+			http.StatusBadGateway:   {Description: "Error MCP", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/tool-invocations", deps.withAdmin(http.HandlerFunc(handlers.ListToolInvocations)), &docs.Route{
+		Summary:     "Listar invocaciones de tools (auditoría)",
+		OperationID: "listToolInvocations",
+		Tags:        []string{"Tools"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Invocaciones recientes", Value: docs.GenericArray()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
 }

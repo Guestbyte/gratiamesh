@@ -148,7 +148,17 @@ Fases −1/0 PoC Echo: ver mismo plan · seed `dev-baseline.json` · tests `poc_
 | Comandos `demo_events`, `demo_attractions` | ✅ |
 | Agente `demo-events` (Demo Tourism) | ✅ |
 
-**Siguiente:** Fase 3 (admin UX + operator) — ver `docs/private/docs/PLAN_DEMO_AGENT_TOOLS.md` § Fase 3.
+**Siguiente:** Fase 3 polish (Monaco editor, wizard MCP tool, HPA) — ver plan privado § Fase 3.
+
+## MCP PoC / Demo — Fase 3 MVP (2026-08-22)
+
+| Ítem | Nota |
+|------|------|
+| Operator K8s (`GRATIA_SANDBOX_OPERATOR=k8s`) | ✅ `internal/sandbox/operator` + Helm RBAC |
+| API deploy/stop/restart/logs + test command | ✅ `/api/v1/sandboxes/{id}/deploy` … |
+| List tool invocations | ✅ `GET /api/v1/tool-invocations` |
+| Admin UI `/admin/sandboxes` | ✅ deploy, publish, test, invocations |
+| Validación `def execute` en comandos | ✅ create/update sandbox command |
 
 ---
 

@@ -1,0 +1,311 @@
+package operator
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"strconv"
+	"strings"
+
+	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/util/intstr"
+	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
+	"k8s.io/client-go/tools/clientcmd"
+)
+
+type k8sOperator struct {
+	clientset *kubernetes.Clientset
+	namespace string
+}
+
+func newK8sOperatorFromEnv() (Operator, error) {
+	ns := strings.TrimSpace(os.Getenv("GRATIA_K8S_NAMESPACE"))
+	if ns == "" {
+		ns = "gratiamesh"
+	}
+	cfg, err := restInClusterOrKubeconfig()
+	if err != nil {
+		return nil, err
+	}
+	cs, err := kubernetes.NewForConfig(cfg)
+	if err != nil {
+		return nil, fmt.Errorf("kubernetes client: %w", err)
+	}
+	return &k8sOperator{clientset: cs, namespace: ns}, nil
+}
+
+func restInClusterOrKubeconfig() (*rest.Config, error) {
+	if cfg, err := rest.InClusterConfig(); err == nil {
+		return cfg, nil
+	}
+	kubeconfig := strings.TrimSpace(os.Getenv("KUBECONFIG"))
+	if kubeconfig == "" {
+		if home, err := os.UserHomeDir(); err == nil {
+			kubeconfig = home + "/.kube/config"
+		}
+	}
+	return clientcmd.BuildConfigFromFlags("", kubeconfig)
+}
+
+func (o *k8sOperator) Enabled() bool { return true }
+
+func (o *k8sOperator) Deploy(ctx context.Context, in DeployInput) (DeployResult, error) {
+	if strings.TrimSpace(in.K8sName) == "" {
+		return DeployResult{}, fmt.Errorf("k8s name required")
+	}
+	mainPy := embeddedRunnerMain
+	if len(mainPy) == 0 {
+		return DeployResult{}, fmt.Errorf("embedded runner main.py is empty")
+	}
+	seed := in.SeedJSON
+	if len(seed) == 0 {
+		seed = []byte(`{"name":"","runtime_language":"python","commands":[]}`)
+	}
+
+	cmName := in.K8sName
+	cm := &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      cmName,
+			Namespace: o.namespace,
+			Labels:    mcpLabels(in.K8sName, in.SandboxName),
+		},
+		Data: map[string]string{
+			"main.py":   string(mainPy),
+			"seed.json": string(seed),
+		},
+	}
+	if _, err := o.clientset.CoreV1().ConfigMaps(o.namespace).Create(ctx, cm, metav1.CreateOptions{}); err != nil {
+		if !apierrors.IsAlreadyExists(err) {
+			return DeployResult{}, fmt.Errorf("configmap %s: %w", cmName, err)
+		}
+		existing, gerr := o.clientset.CoreV1().ConfigMaps(o.namespace).Get(ctx, cmName, metav1.GetOptions{})
+		if gerr != nil {
+			return DeployResult{}, fmt.Errorf("configmap %s get: %w", cmName, gerr)
+		}
+		cm.ResourceVersion = existing.ResourceVersion
+		if _, uerr := o.clientset.CoreV1().ConfigMaps(o.namespace).Update(ctx, cm, metav1.UpdateOptions{}); uerr != nil {
+			return DeployResult{}, fmt.Errorf("configmap %s update: %w", cmName, uerr)
+		}
+	}
+
+	replicas := in.Replicas
+	if replicas <= 0 {
+		replicas = 1
+	}
+	dep := buildDeployment(in, o.namespace, cmName, replicas)
+	if _, err := o.clientset.AppsV1().Deployments(o.namespace).Create(ctx, dep, metav1.CreateOptions{}); err != nil {
+		if !apierrors.IsAlreadyExists(err) {
+			return DeployResult{}, fmt.Errorf("deployment %s: %w", in.K8sName, err)
+		}
+		existing, gerr := o.clientset.AppsV1().Deployments(o.namespace).Get(ctx, in.K8sName, metav1.GetOptions{})
+		if gerr != nil {
+			return DeployResult{}, fmt.Errorf("deployment %s get: %w", in.K8sName, gerr)
+		}
+		dep.ResourceVersion = existing.ResourceVersion
+		if _, uerr := o.clientset.AppsV1().Deployments(o.namespace).Update(ctx, dep, metav1.UpdateOptions{}); uerr != nil {
+			return DeployResult{}, fmt.Errorf("deployment %s update: %w", in.K8sName, uerr)
+		}
+	}
+
+	svc := buildService(in, o.namespace)
+	if _, err := o.clientset.CoreV1().Services(o.namespace).Create(ctx, svc, metav1.CreateOptions{}); err != nil {
+		if !apierrors.IsAlreadyExists(err) {
+			return DeployResult{}, fmt.Errorf("service %s: %w", in.K8sName, err)
+		}
+		existing, gerr := o.clientset.CoreV1().Services(o.namespace).Get(ctx, in.K8sName, metav1.GetOptions{})
+		if gerr != nil {
+			return DeployResult{}, fmt.Errorf("service %s get: %w", in.K8sName, gerr)
+		}
+		svc.Spec.ClusterIP = existing.Spec.ClusterIP
+		svc.ResourceVersion = existing.ResourceVersion
+		if _, uerr := o.clientset.CoreV1().Services(o.namespace).Update(ctx, svc, metav1.UpdateOptions{}); uerr != nil {
+			return DeployResult{}, fmt.Errorf("service %s update: %w", in.K8sName, uerr)
+		}
+	}
+
+	return DeployResult{
+		K8sName:        in.K8sName,
+		InternalMCPURL: InternalMCPURL(in.K8sName, o.namespace),
+		ConfigMapName:  cmName,
+		DeploymentName: in.K8sName,
+		ServiceName:    in.K8sName,
+	}, nil
+}
+
+func buildDeployment(in DeployInput, namespace, cmName string, replicas int32) *appsv1.Deployment {
+	ttl := in.SnapshotTTLSec
+	if ttl == "" {
+		ttl = "30"
+	}
+	publishKey := in.PublishKey
+	if publishKey == "" {
+		publishKey = "dev-mcp-key"
+	}
+	return &appsv1.Deployment{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      in.K8sName,
+			Namespace: namespace,
+			Labels:    mcpLabels(in.K8sName, in.SandboxName),
+		},
+		Spec: appsv1.DeploymentSpec{
+			Replicas: &replicas,
+			Selector: &metav1.LabelSelector{
+				MatchLabels: map[string]string{
+					"app.kubernetes.io/name": in.K8sName,
+				},
+			},
+			Template: corev1.PodTemplateSpec{
+				ObjectMeta: metav1.ObjectMeta{
+					Labels: mcpPodLabels(in.K8sName, in.SandboxName),
+				},
+				Spec: corev1.PodSpec{
+					Containers: []corev1.Container{
+						{
+							Name:            "runner",
+							Image:           in.Image,
+							ImagePullPolicy: corev1.PullIfNotPresent,
+							Command:         []string{"python", "/app/main.py"},
+							Env: []corev1.EnvVar{
+								{Name: "PORT", Value: "8080"},
+								{Name: "GRATIA_MCP_SEED_FILE", Value: "/app/seed.json"},
+								{Name: "GRATIA_MCP_SANDBOX", Value: in.SandboxName},
+								{Name: "GRATIA_SNAPSHOT_URL", Value: in.SnapshotURL},
+								{Name: "GRATIA_MCP_PUBLISH_KEY", Value: publishKey},
+								{Name: "GRATIA_SNAPSHOT_TTL_SEC", Value: ttl},
+							},
+							Ports: []corev1.ContainerPort{{Name: "http", ContainerPort: 8080}},
+							ReadinessProbe: &corev1.Probe{
+								ProbeHandler: corev1.ProbeHandler{
+									HTTPGet: &corev1.HTTPGetAction{Path: "/health", Port: intstr.FromString("http")},
+								},
+								InitialDelaySeconds: 2,
+								PeriodSeconds:       5,
+							},
+							LivenessProbe: &corev1.Probe{
+								ProbeHandler: corev1.ProbeHandler{
+									HTTPGet: &corev1.HTTPGetAction{Path: "/health", Port: intstr.FromString("http")},
+								},
+								InitialDelaySeconds: 5,
+								PeriodSeconds:       10,
+							},
+							Resources: corev1.ResourceRequirements{
+								Requests: corev1.ResourceList{
+									corev1.ResourceCPU:    resource.MustParse(in.CPURequest),
+									corev1.ResourceMemory: resource.MustParse(in.MemoryRequest),
+								},
+								Limits: corev1.ResourceList{
+									corev1.ResourceCPU:    resource.MustParse(in.CPULimit),
+									corev1.ResourceMemory: resource.MustParse(in.MemoryLimit),
+								},
+							},
+							VolumeMounts: []corev1.VolumeMount{{Name: "app", MountPath: "/app"}},
+						},
+					},
+					Volumes: []corev1.Volume{
+						{
+							Name: "app",
+							VolumeSource: corev1.VolumeSource{
+								ConfigMap: &corev1.ConfigMapVolumeSource{LocalObjectReference: corev1.LocalObjectReference{Name: cmName}},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
+func buildService(in DeployInput, namespace string) *corev1.Service {
+	return &corev1.Service{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      in.K8sName,
+			Namespace: namespace,
+			Labels:    mcpLabels(in.K8sName, in.SandboxName),
+		},
+		Spec: corev1.ServiceSpec{
+			Selector: map[string]string{"app.kubernetes.io/name": in.K8sName},
+			Ports: []corev1.ServicePort{
+				{Name: "http", Port: 8080, TargetPort: intstr.FromString("http")},
+			},
+		},
+	}
+}
+
+func mcpLabels(k8sName, sandboxName string) map[string]string {
+	return map[string]string{
+		"app.kubernetes.io/name":       k8sName,
+		"app.kubernetes.io/component":  "mcp-runner",
+		"gratiamesh.io/mcp-sandbox":    "true",
+		"gratiamesh.io/sandbox-name":   sandboxName,
+	}
+}
+
+func mcpPodLabels(k8sName, sandboxName string) map[string]string {
+	l := mcpLabels(k8sName, sandboxName)
+	return l
+}
+
+func (o *k8sOperator) Stop(ctx context.Context, k8sName string) error {
+	dep, err := o.clientset.AppsV1().Deployments(o.namespace).Get(ctx, k8sName, metav1.GetOptions{})
+	if err != nil {
+		return fmt.Errorf("get deployment: %w", err)
+	}
+	zero := int32(0)
+	dep.Spec.Replicas = &zero
+	if _, err := o.clientset.AppsV1().Deployments(o.namespace).Update(ctx, dep, metav1.UpdateOptions{}); err != nil {
+		return fmt.Errorf("scale deployment: %w", err)
+	}
+	return nil
+}
+
+func (o *k8sOperator) Restart(ctx context.Context, k8sName string) error {
+	dep, err := o.clientset.AppsV1().Deployments(o.namespace).Get(ctx, k8sName, metav1.GetOptions{})
+	if err != nil {
+		return fmt.Errorf("get deployment: %w", err)
+	}
+	if dep.Spec.Template.Annotations == nil {
+		dep.Spec.Template.Annotations = map[string]string{}
+	}
+	dep.Spec.Template.Annotations["gratiamesh.io/restartedAt"] = strconv.FormatInt(metav1.Now().Unix(), 10)
+	if _, err := o.clientset.AppsV1().Deployments(o.namespace).Update(ctx, dep, metav1.UpdateOptions{}); err != nil {
+		return fmt.Errorf("restart deployment: %w", err)
+	}
+	return nil
+}
+
+func (o *k8sOperator) Logs(ctx context.Context, k8sName string, tail int64) (string, error) {
+	if tail <= 0 {
+		tail = 200
+	}
+	if tail > 2000 {
+		tail = 2000
+	}
+	pods, err := o.clientset.CoreV1().Pods(o.namespace).List(ctx, metav1.ListOptions{
+		LabelSelector: "app.kubernetes.io/name=" + k8sName,
+	})
+	if err != nil {
+		return "", fmt.Errorf("list pods: %w", err)
+	}
+	if len(pods.Items) == 0 {
+		return "", fmt.Errorf("no pods for %s", k8sName)
+	}
+	podName := pods.Items[0].Name
+	req := o.clientset.CoreV1().Pods(o.namespace).GetLogs(podName, &corev1.PodLogOptions{TailLines: &tail})
+	stream, err := req.Stream(ctx)
+	if err != nil {
+		return "", fmt.Errorf("stream logs: %w", err)
+	}
+	defer stream.Close()
+	var buf bytes.Buffer
+	if _, err := io.Copy(&buf, stream); err != nil {
+		return "", fmt.Errorf("read logs: %w", err)
+	}
+	return buf.String(), nil
+}
