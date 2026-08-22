@@ -1,0 +1,111 @@
+---
+import V2Layout from '@layouts/V2Layout.astro';
+
+export const prerender = true;
+---
+
+<V2Layout title="Dashboard" requireAuth>
+  <!-- Landing v2 — placeholder. La sesión se valida en V2Layout
+       (fetch /api/v1/auth/me → redirige a /v2/login). Alpine declarativo:
+       estado reactivo, x-for y fetch sin DOM manual. -->
+  <div class="g2-card" x-data="v2Dashboard()" x-init="loadUsers()">
+    <header class="g2-card__header">
+      <div>
+        <h2 class="g2-card__title">Welcome to GratiaMesh v2</h2>
+        <p class="g2-card__desc">Foundation of the new admin. More sections will land here.</p>
+      </div>
+    </header>
+
+    <div class="g2-stats">
+      <div class="g2-stat">
+        <span class="g2-stat__label">Active users</span>
+        <span class="g2-stat__value" x-text="users.length"></span>
+      </div>
+      <div class="g2-stat">
+        <span class="g2-stat__label">Session</span>
+        <span class="g2-stat__value">OK</span>
+      </div>
+    </div>
+
+    <!-- Listado reactivo de ejemplo con Alpine (x-for + fetch). -->
+    <div x-show="loadingUsers" class="g2-empty">Loading…</div>
+    <ul x-show="!loadingUsers && users.length" class="g2-users">
+      <template x-for="u in users" :key="u.id">
+        <li class="g2-user">
+          <span class="g2-user__avatar" x-text="(u.name || u.email || '?').slice(0,1).toUpperCase()"></span>
+          <span x-text="u.email"></span>
+        </li>
+      </template>
+    </ul>
+    <p x-show="!loadingUsers && !users.length" class="g2-empty">No users.</p>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      window.Alpine.data('v2Dashboard', () => ({
+        users: [],
+        loadingUsers: true,
+
+        async loadUsers() {
+          try {
+            const res = await fetch('/api/v1/users', { credentials: 'include' });
+            if (!res.ok) throw new Error('unauthorized');
+            const data = await res.json();
+            this.users = ((data && data.items) || data || []).slice(0, 10);
+          } catch (_e) {
+            this.users = [];
+          } finally {
+            this.loadingUsers = false;
+          }
+        },
+      }));
+    });
+  </script>
+
+  <style>
+    .g2-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl, 1rem);
+      padding: 1.5rem;
+    }
+    .g2-card__header { margin-bottom: 1.25rem; }
+    .g2-card__title { margin: 0; font-size: 1.25rem; letter-spacing: -0.02em; }
+    .g2-card__desc { margin: 0.25rem 0 0; font-size: 0.85rem; color: var(--text-muted); }
+    .g2-stats { display: flex; gap: 1rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
+    .g2-stat {
+      flex: 1;
+      min-width: 140px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg, 0.75rem);
+      padding: 0.9rem 1rem;
+    }
+    .g2-stat__label { display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+    .g2-stat__value { display: block; margin-top: 0.25rem; font-size: 1.5rem; font-weight: 700; }
+    .g2-empty { padding: 1rem 0; font-size: 0.85rem; color: var(--text-muted); }
+    .g2-users { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+    .g2-user {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.55rem 0.75rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md, 0.5rem);
+      font-size: 0.9rem;
+    }
+    .g2-user__avatar {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.75rem;
+      height: 1.75rem;
+      border-radius: 0.5rem;
+      background: color-mix(in srgb, var(--accent) 22%, transparent);
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 0.8rem;
+    }
+  </style>
+</V2Layout>

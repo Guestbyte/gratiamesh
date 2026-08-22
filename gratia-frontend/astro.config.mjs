@@ -2,6 +2,7 @@ import { defineConfig } from 'astro/config';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import tailwindcss from '@tailwindcss/vite';
+import alpinejs from '@astrojs/alpinejs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const apiTarget = process.env.API_PROXY_TARGET || 'http://127.0.0.1:8080';
@@ -13,6 +14,7 @@ export default defineConfig({
   build: {
     assets: '_astro',
   },
+  integrations: [alpinejs()],
   server: {
     port: 4321,
     host: true,

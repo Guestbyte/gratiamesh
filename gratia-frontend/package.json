@@ -12,7 +12,9 @@
     "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
+    "@astrojs/alpinejs": "^1.0.0",
     "@tailwindcss/vite": "^4.2.1",
+    "alpinejs": "^3.16.2",
     "astro": "^6.4.4",
     "tailwindcss": "^4.2.1"
   },
