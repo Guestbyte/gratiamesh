@@ -10,11 +10,11 @@ export const prerender = true;
     <!-- Page header -->
     <header class="g2-page__header">
       <div>
-        <h1 class="g2-page__title">Users</h1>
-        <p class="g2-page__sub">Manage accounts, roles and API keys.</p>
+        <h1 class="g2-page__title" data-i18n="users.title"><span data-i18n="users.title">Users</span></h1>
+        <p class="g2-page__sub" data-i18n="users.subtitle"><span data-i18n="users.subtitle">Manage accounts, roles and API keys.</span></p>
       </div>
       <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-users-new">
-        + New user
+        + <span data-i18n="users.newUser"><span data-i18n="users.newUser">New user</span></span>
       </button>
     </header>
 
@@ -49,13 +49,13 @@ export const prerender = true;
       <table x-show="!loading && filteredUsers.length" class="g2-table" data-testid="v2-users-table">
         <thead>
           <tr>
-            <th>User</th>
-            <th>Email</th>
-            <th>Role</th>
-            <th>Status</th>
-            <th>API key</th>
-            <th>Created</th>
-            <th class="g2-table__th-actions">Actions</th>
+            <th data-i18n="users.colUser">User</th>
+            <th data-i18n="users.colEmail">Email</th>
+            <th data-i18n="users.colRole">Role</th>
+            <th data-i18n="users.colStatus">Status</th>
+            <th data-i18n="users.colApiKey">API key</th>
+            <th data-i18n="users.colCreated">Created</th>
+            <th class="g2-table__th-actions" data-i18n="users.colActions">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -79,17 +79,17 @@ export const prerender = true;
               </td>
               <td class="g2-cell-muted" x-text="fmtDate(u.createdAt)"></td>
               <td class="g2-table__td-actions">
-                <button type="button" class="g2-icon-btn" title="Edit" @click="openEdit(u)" data-testid="v2-users-edit">
+                <button type="button" class="g2-icon-btn" data-i18n-title="users.edit" title="Edit" @click="openEdit(u)" data-testid="v2-users-edit">
                   ✏️
                 </button>
-                <button type="button" class="g2-icon-btn" title="Regenerate API key" @click="openRegenerate(u)" data-testid="v2-users-apikey">🔑</button>
-                <button type="button" class="g2-icon-btn g2-icon-btn--danger" title="Delete" @click="openDelete(u)" data-testid="v2-users-delete">🗑</button>
+                <button type="button" class="g2-icon-btn" data-i18n-title="users.regenerateKey" title="Regenerate API key" @click="openRegenerate(u)" data-testid="v2-users-apikey">🔑</button>
+                <button type="button" class="g2-icon-btn g2-icon-btn--danger" data-i18n-title="users.delete" title="Delete" @click="openDelete(u)" data-testid="v2-users-delete">🗑</button>
               </td>
             </tr>
           </template>
         </tbody>
       </table>
-      <p x-show="!loading && !filteredUsers.length" class="g2-empty">No users match the current filters.</p>
+      <p x-show="!loading && !filteredUsers.length" class="g2-empty" data-i18n="users.noMatch"><span data-i18n="users.noMatch">No users match the current filters.</span></p>
     </div>
 
     <!-- MODAL: create / edit -->
@@ -101,11 +101,11 @@ export const prerender = true;
         </header>
         <form class="g2-dialog__body" @submit.prevent="save()">
           <label class="g2-field">
-            <span class="g2-field__label">Name</span>
+            <span class="g2-field__label" data-i18n="users.name">Name</span>
             <input x-model="form.name" type="text" class="g2-input" required data-testid="v2-users-form-name" />
           </label>
           <label class="g2-field">
-            <span class="g2-field__label">Email</span>
+            <span class="g2-field__label" data-i18n="users.email">Email</span>
             <input
               x-model="form.email"
               type="email"
@@ -114,34 +114,34 @@ export const prerender = true;
               :disabled="editing"
               data-testid="v2-users-form-email"
             />
-            <p x-show="editing" class="g2-field__hint">Email can't be changed.</p>
+            <p x-show="editing" class="g2-field__hint" data-i18n="users.emailNotChangeable"><span data-i18n="users.emailNotChangeable">Email can't be changed.</span></p>
           </label>
           <label class="g2-field" x-show="!editing">
-            <span class="g2-field__label">Password</span>
+            <span class="g2-field__label" data-i18n="users.password">Password</span>
             <input x-model="form.password" type="password" class="g2-input" required minlength="6" data-testid="v2-users-form-password" />
           </label>
           <fieldset class="g2-field g2-field--radio">
-            <span class="g2-field__label">Role</span>
+            <span class="g2-field__label" data-i18n="users.role">Role</span>
             <div class="g2-radio-row">
               <label class="g2-radio">
                 <input type="radio" x-model="form.role" value="user" checked data-testid="v2-form-role-user" />
-                <span>User</span>
+                <span data-i18n="users.roleUser"><span data-i18n="users.roleUser">User</span></span>
               </label>
               <label class="g2-radio">
                 <input type="radio" x-model="form.role" value="admin" data-testid="v2-form-role-admin" />
-                <span>Admin</span>
+                <span data-i18n="users.roleAdmin"><span data-i18n="users.roleAdmin">Admin</span></span>
               </label>
             </div>
           </fieldset>
           <label class="g2-field g2-field--inline" x-show="editing">
             <input x-model="form.enabled" type="checkbox" class="g2-checkbox" />
-            <span class="g2-field__label">Enabled</span>
+            <span class="g2-field__label" data-i18n="users.enabled"><span data-i18n="users.enabled">Enabled</span></span>
           </label>
 
           <p x-show="error" x-cloak class="g2-error" x-text="error"></p>
 
           <footer class="g2-dialog__footer">
-            <button type="button" class="g2-btn" @click="modalOpen = false">Cancel</button>
+            <button type="button" class="g2-btn" @click="modalOpen = false" data-i18n="common.cancel"><span data-i18n="common.cancel">Cancel</span></button>
             <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving" x-text="saving ? 'Saving…' : (editing ? 'Save' : 'Create')"></button>
           </footer>
         </form>
@@ -150,20 +150,20 @@ export const prerender = true;
 
     <!-- CONFIRM: delete -->
     <div x-show="deleteTarget" x-cloak class="g2-overlay" @click.self="deleteTarget = null">
-      <div class="g2-dialog g2-dialog--sm" role="alertdialog" aria-label="Delete user">
+      <div class="g2-dialog g2-dialog--sm" role="alertdialog" data-i18n-aria="users.deleteAria" aria-label="Delete user">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title">Delete user</h2>
-          <button type="button" class="g2-icon-btn" @click="deleteTarget = null" aria-label="Close">✕</button>
+          <h2 class="g2-dialog__title" data-i18n="users.deleteUser"><span data-i18n="users.deleteUser">Delete user</span></h2>
+          <button type="button" class="g2-icon-btn" @click="deleteTarget = null" data-i18n-aria="common.close" aria-label="Close">✕</button>
         </header>
         <div class="g2-dialog__body">
           <p class="g2-dialog__text">
-            Are you sure you want to delete
-            <strong x-text="deleteTarget?.email || ''"></strong>? This can't be undone.
+            <span data-i18n="users.deleteConfirm"><span data-i18n="users.deleteConfirm">Are you sure you want to delete</span></span>
+            <strong x-text="deleteTarget?.email || ''"></strong><span data-i18n="users.cantBeUndone"><span data-i18n="users.cantBeUndone">? This can't be undone.</span></span>
           </p>
         </div>
         <footer class="g2-dialog__footer">
-          <button type="button" class="g2-btn" @click="deleteTarget = null">Cancel</button>
-          <button type="button" class="g2-btn g2-btn--danger" @click="doDelete()" :disabled="saving">Delete</button>
+          <button type="button" class="g2-btn" @click="deleteTarget = null" data-i18n="common.cancel"><span data-i18n="common.cancel">Cancel</span></button>
+          <button type="button" class="g2-btn g2-btn--danger" @click="doDelete()" :disabled="saving" data-i18n="common.delete"><span data-i18n="common.delete">Delete</span></button>
         </footer>
       </div>
     </div>
@@ -172,16 +172,16 @@ export const prerender = true;
     <div x-show="apiKey" x-cloak class="g2-overlay" @click.self="apiKey = ''">
       <div class="g2-dialog g2-dialog--sm" role="dialog" aria-label="API key">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title">New API key</h2>
-          <button type="button" class="g2-icon-btn" @click="apiKey = ''" aria-label="Close">✕</button>
+          <h2 class="g2-dialog__title" data-i18n="users.newApiKey"><span data-i18n="users.newApiKey">New API key</span></h2>
+          <button type="button" class="g2-icon-btn" @click="apiKey = ''" data-i18n-aria="common.close" aria-label="Close">✕</button>
         </header>
         <div class="g2-dialog__body">
-          <p class="g2-dialog__text">Copy this key now — it won't be shown again.</p>
+          <p class="g2-dialog__text" data-i18n="users.copyKeyNow"><span data-i18n="users.copyKeyNow">Copy this key now — it won't be shown again.</span></p>
           <code class="g2-code" x-text="apiKey"></code>
         </div>
         <footer class="g2-dialog__footer">
-          <button type="button" class="g2-btn g2-btn--primary" @click="copyKey()">Copy</button>
-          <button type="button" class="g2-btn" @click="apiKey = ''">Close</button>
+          <button type="button" class="g2-btn g2-btn--primary" @click="copyKey()" data-i18n="users.copy"><span data-i18n="users.copy">Copy</span></button>
+          <button type="button" class="g2-btn" @click="apiKey = ''" data-i18n="common.close"><span data-i18n="common.close">Close</span></button>
         </footer>
       </div>
     </div>
