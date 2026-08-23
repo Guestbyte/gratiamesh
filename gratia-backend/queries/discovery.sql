@@ -40,11 +40,38 @@ ON CONFLICT (knowledge_id, fingerprint) DO UPDATE SET
 WHERE gratia.discovery_findings.status = 'suggested'
 RETURNING *;
 
+-- name: GetDiscoveryFindingByID :one
+SELECT * FROM gratia.discovery_findings
+WHERE id = sqlc.arg('id') AND knowledge_id = sqlc.arg('knowledge_id');
+
 -- name: ListDiscoveryFindingsByKnowledge :many
 SELECT * FROM gratia.discovery_findings
-WHERE knowledge_id = $1
-ORDER BY created_at DESC
-LIMIT $2 OFFSET $3;
+WHERE knowledge_id = sqlc.arg('knowledge_id')
+  AND (sqlc.narg('status')::text IS NULL OR status = sqlc.narg('status'))
+  AND (sqlc.narg('finding_type')::text IS NULL OR finding_type = sqlc.narg('finding_type'))
+ORDER BY
+  CASE status
+    WHEN 'suggested' THEN 0
+    WHEN 'in_review' THEN 1
+    WHEN 'validated' THEN 2
+    ELSE 3
+  END,
+  confidence DESC,
+  created_at DESC
+LIMIT sqlc.arg('limit') OFFSET sqlc.arg('offset');
 
 -- name: CountDiscoveryFindingsByKnowledge :one
-SELECT COUNT(*)::bigint FROM gratia.discovery_findings WHERE knowledge_id = $1;
+SELECT COUNT(*)::bigint FROM gratia.discovery_findings
+WHERE knowledge_id = sqlc.arg('knowledge_id')
+  AND (sqlc.narg('status')::text IS NULL OR status = sqlc.narg('status'))
+  AND (sqlc.narg('finding_type')::text IS NULL OR finding_type = sqlc.narg('finding_type'));
+
+-- name: UpdateDiscoveryFinding :one
+UPDATE gratia.discovery_findings
+SET status = COALESCE(sqlc.narg('status'), status),
+    owner_function = COALESCE(sqlc.narg('owner_function'), owner_function),
+    pii_handling = COALESCE(sqlc.narg('pii_handling'), pii_handling),
+    payload = COALESCE(sqlc.narg('payload')::jsonb, payload),
+    updated_at = now()
+WHERE id = sqlc.arg('id') AND knowledge_id = sqlc.arg('knowledge_id')
+RETURNING *;

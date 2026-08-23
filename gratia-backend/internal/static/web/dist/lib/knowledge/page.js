@@ -1660,6 +1660,221 @@
       }
     }
 
+    function discoveryProfileOf(k) {
+      return (k?.discoveryProfile || k?.discovery_profile || 'off').toLowerCase();
+    }
+
+    function findingStatusBadge(status) {
+      const s = (status || '').toLowerCase();
+      if (s === 'validated') return 'badge-success';
+      if (s === 'rejected') return 'badge-error';
+      if (s === 'in_review') return 'badge-warning';
+      return 'badge-info';
+    }
+
+    function findingSummary(f) {
+      const p = f.payload || {};
+      const ev = f.evidence || {};
+      const type = f.finding_type || f.findingType || '';
+      if (type === 'pii') {
+        return `${p.pii_type || 'pii'}${p.column_name ? ' · ' + p.column_name : ''}${p.field ? ' · ' + p.field : ''}${p.sample ? ' · ' + p.sample : ''}`;
+      }
+      if (type === 'glossary_term') {
+        return p.term || 'term';
+      }
+      if (type === 'data_product_candidate') {
+        return `${p.kind || 'dp'}: ${p.name || '—'}`;
+      }
+      return type || 'finding';
+    }
+
+    function findingEvidenceLine(f) {
+      const ev = f.evidence || {};
+      const parts = [];
+      if (ev.file_name) parts.push(ev.file_name);
+      if (ev.column_name) parts.push('col ' + ev.column_name);
+      if (ev.source) parts.push(ev.source);
+      return parts.join(' · ') || '—';
+    }
+
+    async function loadFindings(knowledgeId, silent) {
+      if (!knowledgeId) return;
+      const panel = document.getElementById('detail-findings-panel');
+      const body = document.getElementById('detail-findings-body');
+      const countEl = document.getElementById('detail-findings-count');
+      const profile = discoveryProfileOf(currentKnowledge);
+      if (panel) {
+        panel.classList.toggle('hidden', profile === 'off');
+      }
+      if (profile === 'off') {
+        if (countEl) countEl.textContent = '';
+        return;
+      }
+      if (!silent && body) {
+        body.innerHTML = '<div class="text-xs text-[var(--text-muted)] py-2">Loading…</div>';
+      }
+      const status = document.getElementById('detail-findings-status')?.value || '';
+      const ftype = document.getElementById('detail-findings-type')?.value || '';
+      const qs = new URLSearchParams({ limit: '100' });
+      if (status) qs.set('status', status);
+      if (ftype) qs.set('finding_type', ftype);
+      try {
+        const res = await fetch(`/api/v1/knowledge/${knowledgeId}/findings?${qs}`, {
+          credentials: 'include',
+        });
+        if (!res.ok) {
+          if (body) body.innerHTML = `<div class="text-xs text-[var(--danger)] py-2">Could not load findings (${res.status}).</div>`;
+          return;
+        }
+        const data = await res.json();
+        renderFindings(data);
+      } catch (_e) {
+        if (body) body.innerHTML = '<div class="text-xs text-[var(--danger)] py-2">Could not load findings.</div>';
+      }
+    }
+
+    function renderFindings(data) {
+      const body = document.getElementById('detail-findings-body');
+      const countEl = document.getElementById('detail-findings-count');
+      if (!body) return;
+      const items = data?.items || [];
+      const total = data?.total ?? items.length;
+      if (countEl) countEl.textContent = `(${total})`;
+      if (!items.length) {
+        body.innerHTML = '<div class="text-xs text-[var(--text-muted)] py-2">No findings yet. Run a scan after documents are ready.</div>';
+        return;
+      }
+      body.innerHTML = items
+        .map((f) => {
+          const id = f.id;
+          const status = f.status || 'suggested';
+          const type = f.finding_type || f.findingType || '';
+          const conf = typeof f.confidence === 'number' ? f.confidence.toFixed(2) : '—';
+          const owner = f.owner_function || f.ownerFunction || '';
+          const handling = f.pii_handling || f.piiHandling || '';
+          const isPii = type === 'pii';
+          const terminal = status === 'validated' || status === 'rejected';
+          return `<div class="border border-[var(--border)] rounded-lg p-2 mb-2 space-y-2" data-finding-id="${escapeHtml(id)}">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2 mb-1">
+                  <span class="badge ${findingStatusBadge(status)}">${escapeHtml(status)}</span>
+                  <span class="badge badge-info">${escapeHtml(type)}</span>
+                  <span class="text-[10px] text-[var(--text-muted)]">conf ${escapeHtml(String(conf))} · ${escapeHtml(f.detected_by || f.detectedBy || '')}</span>
+                </div>
+                <div class="text-sm font-medium text-[var(--text)]">${escapeHtml(findingSummary(f))}</div>
+                <div class="text-[11px] text-[var(--text-muted)]">${escapeHtml(findingEvidenceLine(f))}</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2 items-end">
+              <label class="text-[10px] text-[var(--text-muted)]">Owner
+                <input class="input-field text-xs mt-0.5 w-28" data-field="owner" value="${escapeHtml(owner)}" ${terminal ? 'disabled' : ''} />
+              </label>
+              ${
+                isPii
+                  ? `<label class="text-[10px] text-[var(--text-muted)]">PII handling
+                <select class="input-field text-xs mt-0.5" data-field="pii_handling" ${terminal ? 'disabled' : ''}>
+                  <option value="">—</option>
+                  <option value="allow" ${handling === 'allow' ? 'selected' : ''}>allow</option>
+                  <option value="mask" ${handling === 'mask' ? 'selected' : ''}>mask</option>
+                  <option value="redact" ${handling === 'redact' ? 'selected' : ''}>redact</option>
+                  <option value="block" ${handling === 'block' ? 'selected' : ''}>block</option>
+                </select>
+              </label>`
+                  : ''
+              }
+              ${
+                !terminal
+                  ? `<button type="button" class="btn-primary btn-sm" onclick="patchFinding('${escapeHtml(id)}','validated')">Validate</button>
+              <button type="button" class="btn-ghost btn-sm" onclick="patchFinding('${escapeHtml(id)}','in_review')">Review</button>
+              <button type="button" class="btn-danger btn-sm" onclick="patchFinding('${escapeHtml(id)}','rejected')">Reject</button>`
+                  : `<button type="button" class="btn-ghost btn-sm" onclick="patchFinding('${escapeHtml(id)}','in_review')">Reopen</button>`
+              }
+            </div>
+          </div>`;
+        })
+        .join('');
+    }
+
+    async function patchFinding(findingId, status) {
+      if (!currentKnowledgeId || !findingId) return;
+      const card = document.querySelector(`[data-finding-id="${findingId}"]`);
+      const owner = card?.querySelector('[data-field="owner"]')?.value?.trim() || '';
+      const handling = card?.querySelector('[data-field="pii_handling"]')?.value || '';
+      const title =
+        status === 'validated' ? 'Validate finding' : status === 'rejected' ? 'Reject finding' : 'Update finding';
+      const message =
+        status === 'validated'
+          ? 'Mark this finding as validated? Catalog materialization (PII registry / glossary) comes in a later slice.'
+          : status === 'rejected'
+            ? 'Discard this finding? It will not enter the certified catalog.'
+            : 'Move this finding to in review?';
+      const ok = await window.sofiaConfirm?.({
+        title,
+        message,
+        danger: status === 'rejected',
+        confirmText: status === 'validated' ? 'Validate' : status === 'rejected' ? 'Reject' : 'Continue',
+      });
+      if (!ok) return;
+      const payload = { status };
+      if (owner) payload.owner_function = owner;
+      if (handling) payload.pii_handling = handling;
+      try {
+        const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/findings/${findingId}`, {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          window.sofiaToast?.(data.error || 'Update failed', 'error');
+          return;
+        }
+        window.sofiaToast?.(
+          status === 'validated' ? 'Finding validated' : status === 'rejected' ? 'Finding rejected' : 'Finding updated',
+          'success',
+        );
+        await loadFindings(currentKnowledgeId);
+      } catch (e) {
+        window.sofiaToast?.(e.message || 'Update failed', 'error');
+      }
+    }
+
+    async function runDiscoveryScan() {
+      if (!currentKnowledgeId) return;
+      const profile = discoveryProfileOf(currentKnowledge);
+      if (profile === 'off') {
+        window.sofiaToast?.('Set Data Intelligence to Light (or higher) in Edit first', 'error');
+        return;
+      }
+      const ok = await window.sofiaConfirm?.({
+        title: 'Run Data Intelligence',
+        message: 'Enqueue a discovery scan for this collection?',
+        confirmText: 'Run scan',
+      });
+      if (!ok) return;
+      try {
+        const res = await fetch(`/api/v1/knowledge/${currentKnowledgeId}/discover`, {
+          method: 'POST',
+          credentials: 'include',
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          window.sofiaToast?.(data.error || 'Could not queue scan', 'error');
+          return;
+        }
+        window.sofiaToast?.('Discovery scan queued', 'success');
+        setTimeout(() => loadFindings(currentKnowledgeId), 1500);
+      } catch (e) {
+        window.sofiaToast?.(e.message || 'Could not queue scan', 'error');
+      }
+    }
+
+    window.loadFindings = loadFindings;
+    window.patchFinding = patchFinding;
+    window.runDiscoveryScan = runDiscoveryScan;
+
     function knowledgeStatusLabel(status) {
       const s = (status || '').toLowerCase();
       if (s === 'scheduled') return 'scheduled';
@@ -2847,6 +3062,7 @@
         await loadDocuments(id);
         await loadIndexRuns(id);
       }
+      await loadFindings(id);
     }
 
     function closeDetailModal() {
