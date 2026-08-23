@@ -62,7 +62,9 @@ func (c *httpLLMClient) Complete(ctx context.Context, req CompletionRequest) (Co
 	if strings.TrimSpace(req.Model) != "" {
 		body["model"] = req.Model
 	} else {
-		body["model"] = "gpt-4o-mini"
+		// Upstream Bifrost/OpenRouter model id (not the GratiaMesh display name).
+		// Override via CompletionRequest.Model when extraction_llm_id is wired.
+		body["model"] = "google/gemini-2.5-flash-lite"
 	}
 	if req.JSONMode {
 		body["response_format"] = map[string]string{"type": "json_object"}

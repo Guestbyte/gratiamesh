@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"net/http"
 	"strings"
 
@@ -94,13 +93,13 @@ func RetryGraphMutation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	args, _ := json.Marshal(graphsvc.GraphMutationJobArgs{
+	// Pass the struct; jobqueue.Enqueue marshals args itself (do not pre-Marshal).
+	if err := jobqueue.Enqueue(ctx, q, graphsvc.KindGraphMutation, graphsvc.GraphMutationJobArgs{
 		MutationID:  m.ID,
 		KnowledgeID: knowledgeID,
 		AgentID:     m.AgentID.UUID,
 		RunID:       m.RunID.UUID,
-	})
-	if err := jobqueue.Enqueue(ctx, q, graphsvc.KindGraphMutation, args, 5); err != nil {
+	}, 5); err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge_graph", err)
 		return
 	}

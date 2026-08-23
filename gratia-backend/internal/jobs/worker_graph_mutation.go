@@ -56,10 +56,10 @@ func (w *GraphMutationWorker) Work(ctx context.Context, job *Job) error {
 
 	repo := graphrepo.New(db.Pool)
 	var agentID, runID *uuid.UUID
-	if args.AgentID != uuid.Nil {
+	if args.AgentID != uuid.Nil && args.AgentID != graphsvc.SystemExtractionAgentID {
 		agentID = &args.AgentID
 	}
-	if args.RunID != uuid.Nil {
+	if args.RunID != uuid.Nil && args.RunID != graphsvc.SystemExtractionRunID {
 		runID = &args.RunID
 	}
 

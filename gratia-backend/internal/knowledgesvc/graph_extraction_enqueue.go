@@ -2,7 +2,6 @@ package knowledgesvc
 
 import (
 	"context"
-	"encoding/json"
 	"log"
 
 	"gratia/internal/db"
@@ -53,13 +52,10 @@ func enqueueExtractEntitiesJob(
 	q *db.Queries,
 	graphKnowledgeID, sourceKnowledgeID, chunkID uuid.UUID,
 ) error {
-	args, err := json.Marshal(extractEntitiesJobPayload{
+	// Pass the struct; jobqueue.Enqueue marshals args itself (do not pre-Marshal).
+	return jobqueue.Enqueue(ctx, q, extractEntitiesJobKind, extractEntitiesJobPayload{
 		GraphKnowledgeID:  graphKnowledgeID,
 		SourceKnowledgeID: sourceKnowledgeID,
 		ChunkID:           chunkID,
-	})
-	if err != nil {
-		return err
-	}
-	return jobqueue.Enqueue(ctx, q, extractEntitiesJobKind, args, 5)
+	}, 5)
 }
