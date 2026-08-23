@@ -8,9 +8,53 @@
   let agentsCache = [];
   let refreshTimer = null;
 
-  const DEFAULT_SOURCE = `def execute(input: dict) -> dict:
+  const DEFAULT_SOURCES = {
+    python: `def execute(input: dict) -> dict:
     return {"ok": True, "data": input}
-`;
+`,
+    nodejs: `function execute(input) {
+  return { ok: true, data: input };
+}
+`,
+    go: `func Execute(input map[string]interface{}) (interface{}, error) {
+	return map[string]interface{}{"ok": true, "data": input}, nil
+}
+`,
+  };
+
+  function normalizeLang(lang) {
+    const v = String(lang || 'python').toLowerCase();
+    if (v === 'node' || v === 'js' || v === 'javascript') return 'nodejs';
+    if (v === 'golang') return 'go';
+    if (v === 'nodejs' || v === 'go') return v;
+    return 'python';
+  }
+
+  function monacoLang(lang) {
+    switch (normalizeLang(lang)) {
+      case 'nodejs':
+        return 'javascript';
+      case 'go':
+        return 'go';
+      default:
+        return 'python';
+    }
+  }
+
+  function sourceHint(lang) {
+    switch (normalizeLang(lang)) {
+      case 'nodejs':
+        return 'Must define <code>function execute(input)</code>.';
+      case 'go':
+        return 'Must define <code>func Execute(input map[string]interface{}) (interface{}, error)</code>.';
+      default:
+        return 'Must define <code>def execute(input: dict) -&gt; dict</code>.';
+    }
+  }
+
+  function defaultSource(lang) {
+    return DEFAULT_SOURCES[normalizeLang(lang)] || DEFAULT_SOURCES.python;
+  }
 
   const EDITOR_IDS = {
     cmdSchema: 'cmd-input-schema',
@@ -18,7 +62,7 @@
     testArgs: 'test-args-json',
   };
 
-  async function mountCommandEditors(schemaText, sourceText) {
+  async function mountCommandEditors(schemaText, sourceText, runtimeLang) {
     if (!window.GMCodeEditor) return;
     await GMCodeEditor.create('cmd_input_schema_editor', {
       id: EDITOR_IDS.cmdSchema,
@@ -28,7 +72,7 @@
     });
     await GMCodeEditor.create('cmd_source_code_editor', {
       id: EDITOR_IDS.cmdSource,
-      language: 'python',
+      language: monacoLang(runtimeLang),
       value: sourceText,
       height: '320px',
     });
@@ -510,7 +554,7 @@
           : '';
         return `<tr class="gm-table__tr">
           <td class="gm-table__td">
-            <div class="font-medium">${escapeHtml(sb.name)}</div>
+            <div class="font-medium">${escapeHtml(sb.name)} <span class="badge badge-ghost text-xs ml-1">${escapeHtml(normalizeLang(sb.runtimeLanguage || sb.runtime_language || 'python'))}</span></div>
             ${k8sLine}
             <div class="text-xs text-[var(--text-muted)]">${replicas} replica${replicas === 1 ? '' : 's'} configured</div>
           </td>
@@ -537,6 +581,9 @@
       if (submitBtn) submitBtn.textContent = 'Save';
       document.getElementById('sb_id').value = sb.id;
       document.getElementById('sb_name').value = sb.name;
+      document.getElementById('sb_runtime_language').value = normalizeLang(
+        sb.runtimeLanguage || sb.runtime_language || 'python'
+      );
       const cfg = parseConfig(sb.config);
       document.getElementById('sb_k8s_name').value = cfg.k8s_name || cfg.k8sName || '';
       document.getElementById('sb_replicas').value = String(configReplicas(cfg));
@@ -544,6 +591,7 @@
       if (titleEl) titleEl.textContent = 'New sandbox';
       if (submitBtn) submitBtn.textContent = 'Create';
       document.getElementById('sb_id').value = '';
+      document.getElementById('sb_runtime_language').value = 'python';
       document.getElementById('sb_replicas').value = '1';
     }
     window.GMModals?.sandboxModal?.open();
@@ -552,7 +600,10 @@
   function sandboxPayload(sb, config, formExtras) {
     const payload = {
       name: formExtras?.name ?? sb?.name ?? '',
-      runtime_language: sb?.runtimeLanguage || sb?.runtime_language || 'python',
+      runtime_language: formExtras?.runtime_language
+        ?? sb?.runtimeLanguage
+        ?? sb?.runtime_language
+        ?? 'python',
       status: sb?.status || 'draft',
       config,
     };
@@ -567,6 +618,7 @@
     e.preventDefault();
     const id = document.getElementById('sb_id').value.trim();
     const name = document.getElementById('sb_name').value.trim();
+    const runtimeLanguage = normalizeLang(document.getElementById('sb_runtime_language').value);
     const k8s = document.getElementById('sb_k8s_name').value.trim();
     const replicas = parseInt(document.getElementById('sb_replicas').value || '1', 10);
     const config = { replicas: Number.isFinite(replicas) ? replicas : 1 };
@@ -575,9 +627,11 @@
       const sb = sandboxesCache.find((s) => s.id === id);
       const existing = parseConfig(sb?.config);
       if (existing.resources) config.resources = existing.resources;
+      if (existing.image) config.image = existing.image;
     }
     const body = sandboxPayload(id ? sandboxesCache.find((s) => s.id === id) : null, config, {
       name,
+      runtime_language: runtimeLanguage,
     });
     const url = id ? `/api/v1/sandboxes/${id}` : '/api/v1/sandboxes';
     const method = id ? 'PUT' : 'POST';
@@ -795,6 +849,15 @@
   async function openCommandFormModal(sandboxId, commandId) {
     document.getElementById('commandForm')?.reset();
     document.getElementById('cmd_sandbox_id').value = sandboxId;
+    const sb = sandboxesCache.find((s) => s.id === sandboxId);
+    const runtimeLang = normalizeLang(sb?.runtimeLanguage || sb?.runtime_language || 'python');
+    const hint = document.getElementById('cmd_source_hint');
+    if (hint) hint.innerHTML = sourceHint(runtimeLang);
+    const label = document.getElementById('cmd_source_label');
+    if (label) {
+      const names = { python: 'Python', nodejs: 'JavaScript', go: 'Go' };
+      label.textContent = `Source code (${names[runtimeLang] || runtimeLang})`;
+    }
     const titleEl = document.querySelector('#commandFormModal .gm-modal__title');
     let schemaText;
     let sourceText;
@@ -808,17 +871,17 @@
       document.getElementById('cmd_enabled').checked = cmd.enabled !== false;
       document.getElementById('cmd_timeout_sec').value = String(cmd.executionTimeoutSec ?? cmd.execution_timeout_sec ?? 30);
       schemaText = schemaToText(cmd.inputSchema ?? cmd.input_schema);
-      sourceText = cmd.sourceCode || cmd.source_code || DEFAULT_SOURCE;
+      sourceText = cmd.sourceCode || cmd.source_code || defaultSource(runtimeLang);
     } else {
       if (titleEl) titleEl.textContent = 'New command';
       document.getElementById('cmd_id').value = '';
       document.getElementById('cmd_enabled').checked = true;
       document.getElementById('cmd_timeout_sec').value = '30';
       schemaText = JSON.stringify({ type: 'object', properties: {} }, null, 2);
-      sourceText = DEFAULT_SOURCE;
+      sourceText = defaultSource(runtimeLang);
     }
     window.GMModals?.commandFormModal?.open();
-    await mountCommandEditors(schemaText, sourceText);
+    await mountCommandEditors(schemaText, sourceText, runtimeLang);
   }
 
   async function saveCommand(e) {
@@ -826,6 +889,8 @@
     const sandboxId = document.getElementById('cmd_sandbox_id').value;
     const cmdId = document.getElementById('cmd_id').value.trim();
     const name = document.getElementById('cmd_name').value.trim();
+    const sb = sandboxesCache.find((s) => s.id === sandboxId);
+    const runtimeLang = normalizeLang(sb?.runtimeLanguage || sb?.runtime_language || 'python');
     let inputSchema;
     const schemaRaw = editorValue(EDITOR_IDS.cmdSchema);
     const sourceCode = editorValue(EDITOR_IDS.cmdSource);
@@ -846,6 +911,7 @@
       execution_timeout_sec: parseInt(document.getElementById('cmd_timeout_sec').value || '30', 10),
       input_schema: inputSchema,
       source_code: sourceCode,
+      source_language: runtimeLang,
     };
     const url = cmdId
       ? `/api/v1/sandboxes/${sandboxId}/commands/${cmdId}`

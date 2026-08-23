@@ -63,6 +63,7 @@ func TestK8sOperatorDeployCreatesResources(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, int32(1), *dep.Spec.Replicas)
 	require.Equal(t, in.Image, dep.Spec.Template.Spec.Containers[0].Image)
+	require.Equal(t, []string{"python", "/app/main.py"}, dep.Spec.Template.Spec.Containers[0].Command)
 	require.Equal(t, "test-key", envValue(dep, "GRATIA_MCP_PUBLISH_KEY"))
 
 	svc, err := cs.CoreV1().Services("gratiamesh-prod").Get(context.Background(), in.K8sName, metav1.GetOptions{})
@@ -208,6 +209,45 @@ func TestBuildDeploymentAndService(t *testing.T) {
 	svc := buildService(in, "ns")
 	require.Equal(t, in.K8sName, svc.Name)
 	require.Equal(t, in.K8sName, svc.Spec.Selector["app.kubernetes.io/name"])
+}
+
+func TestK8sOperatorDeployNodejs(t *testing.T) {
+	cs := fake.NewSimpleClientset()
+	op := &k8sOperator{clientset: cs, namespace: "ns"}
+	in := testDeployInput("node-poc")
+	in.RuntimeLanguage = "nodejs"
+	in.Image = "node:22-alpine"
+	res, err := op.Deploy(context.Background(), in)
+	require.NoError(t, err)
+	require.Equal(t, in.K8sName, res.K8sName)
+
+	cm, err := cs.CoreV1().ConfigMaps("ns").Get(context.Background(), in.K8sName, metav1.GetOptions{})
+	require.NoError(t, err)
+	require.Contains(t, cm.Data, "main.js")
+	require.NotContains(t, cm.Data, "main.py")
+
+	dep, err := cs.AppsV1().Deployments("ns").Get(context.Background(), in.K8sName, metav1.GetOptions{})
+	require.NoError(t, err)
+	require.Equal(t, []string{"node", "/app/main.js"}, dep.Spec.Template.Spec.Containers[0].Command)
+	require.Equal(t, "node:22-alpine", dep.Spec.Template.Spec.Containers[0].Image)
+}
+
+func TestK8sOperatorDeployGo(t *testing.T) {
+	cs := fake.NewSimpleClientset()
+	op := &k8sOperator{clientset: cs, namespace: "ns"}
+	in := testDeployInput("go-poc")
+	in.RuntimeLanguage = "go"
+	in.Image = "golang:1.25-alpine"
+	_, err := op.Deploy(context.Background(), in)
+	require.NoError(t, err)
+
+	cm, err := cs.CoreV1().ConfigMaps("ns").Get(context.Background(), in.K8sName, metav1.GetOptions{})
+	require.NoError(t, err)
+	require.Contains(t, cm.Data, "main.go")
+
+	dep, err := cs.AppsV1().Deployments("ns").Get(context.Background(), in.K8sName, metav1.GetOptions{})
+	require.NoError(t, err)
+	require.Equal(t, []string{"go", "run", "/app/main.go"}, dep.Spec.Template.Spec.Containers[0].Command)
 }
 
 func TestInternalMCPURL(t *testing.T) {

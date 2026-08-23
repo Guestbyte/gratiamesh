@@ -69,13 +69,17 @@ func (o *k8sOperator) Deploy(ctx context.Context, in DeployInput) (DeployResult,
 	if strings.TrimSpace(in.K8sName) == "" {
 		return DeployResult{}, fmt.Errorf("k8s name required")
 	}
-	mainPy := embeddedRunnerMain
-	if len(mainPy) == 0 {
-		return DeployResult{}, fmt.Errorf("embedded runner main.py is empty")
+	runner := RunnerFor(in.RuntimeLanguage)
+	mainSrc, err := EmbeddedRunner(in.RuntimeLanguage)
+	if err != nil {
+		return DeployResult{}, err
 	}
 	seed := in.SeedJSON
 	if len(seed) == 0 {
-		seed = []byte(`{"name":"","runtime_language":"python","commands":[]}`)
+		seed = []byte(fmt.Sprintf(`{"name":"","runtime_language":%q,"commands":[]}`, runner.Language))
+	}
+	if strings.TrimSpace(in.Image) == "" {
+		in.Image = runner.Image
 	}
 
 	cmName := in.K8sName
@@ -86,8 +90,8 @@ func (o *k8sOperator) Deploy(ctx context.Context, in DeployInput) (DeployResult,
 			Labels:    mcpLabels(in.K8sName, in.SandboxName),
 		},
 		Data: map[string]string{
-			"main.py":   string(mainPy),
-			"seed.json": string(seed),
+			runner.Entrypoint: string(mainSrc),
+			"seed.json":       string(seed),
 		},
 	}
 	if _, err := o.clientset.CoreV1().ConfigMaps(o.namespace).Create(ctx, cm, metav1.CreateOptions{}); err != nil {
@@ -184,7 +188,7 @@ func buildDeployment(in DeployInput, namespace, cmName string, replicas int32) *
 							Name:            "runner",
 							Image:           in.Image,
 							ImagePullPolicy: corev1.PullIfNotPresent,
-							Command:         []string{"python", "/app/main.py"},
+							Command:         RunnerFor(in.RuntimeLanguage).Command,
 							Env: []corev1.EnvVar{
 								{Name: "PORT", Value: "8080"},
 								{Name: "GRATIA_MCP_SEED_FILE", Value: "/app/seed.json"},

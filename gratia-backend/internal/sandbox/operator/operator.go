@@ -20,18 +20,19 @@ type Operator interface {
 
 // DeployInput describes a sandbox deployment request.
 type DeployInput struct {
-	SandboxName       string
-	K8sName           string
-	Replicas          int32
-	Image             string
-	CPURequest        string
-	MemoryRequest     string
-	CPULimit          string
-	MemoryLimit       string
-	SnapshotURL       string
-	PublishKey        string
-	SnapshotTTLSec    string
-	SeedJSON          []byte
+	SandboxName    string
+	RuntimeLanguage string
+	K8sName        string
+	Replicas       int32
+	Image          string
+	CPURequest     string
+	MemoryRequest  string
+	CPULimit       string
+	MemoryLimit    string
+	SnapshotURL    string
+	PublishKey     string
+	SnapshotTTLSec string
+	SeedJSON       []byte
 }
 
 // DeployResult is returned after a successful deploy.

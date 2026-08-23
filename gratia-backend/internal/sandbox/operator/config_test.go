@@ -3,7 +3,7 @@ package operator
 import "testing"
 
 func TestParseDeployConfigK8sNameFromURL(t *testing.T) {
-	cfg := ParseDeployConfig(nil, "murcia-tourism", "http://gratiamesh-mcp-murcia.gratiamesh.svc.cluster.local:8080/mcp")
+	cfg := ParseDeployConfig(nil, "murcia-tourism", "http://gratiamesh-mcp-murcia.gratiamesh.svc.cluster.local:8080/mcp", "python")
 	if cfg.K8sName != "gratiamesh-mcp-murcia" {
 		t.Fatalf("expected gratiamesh-mcp-murcia, got %q", cfg.K8sName)
 	}
@@ -11,14 +11,14 @@ func TestParseDeployConfigK8sNameFromURL(t *testing.T) {
 
 func TestParseDeployConfigExplicitK8sName(t *testing.T) {
 	raw := []byte(`{"k8s_name":"custom-mcp","replicas":2}`)
-	cfg := ParseDeployConfig(raw, "x", "")
+	cfg := ParseDeployConfig(raw, "x", "", "python")
 	if cfg.K8sName != "custom-mcp" || cfg.Replicas != 2 {
 		t.Fatalf("unexpected cfg: %+v", cfg)
 	}
 }
 
 func TestParseDeployConfigDefaultsAndResources(t *testing.T) {
-	cfg := ParseDeployConfig(nil, "my_sandbox", "")
+	cfg := ParseDeployConfig(nil, "my_sandbox", "", "python")
 	if cfg.K8sName != "gratiamesh-mcp-my-sandbox" {
 		t.Fatalf("k8sName=%q", cfg.K8sName)
 	}
@@ -33,14 +33,43 @@ func TestParseDeployConfigDefaultsAndResources(t *testing.T) {
 		},
 		"snapshot_ttl_sec": 45
 	}`)
-	cfg = ParseDeployConfig(raw, "x", "")
+	cfg = ParseDeployConfig(raw, "x", "", "python")
 	if cfg.Image != "custom:1" || cfg.CPURequest != "100m" || cfg.MemoryLimit != "512Mi" || cfg.SnapshotTTLSec != "45" {
 		t.Fatalf("resources cfg: %+v", cfg)
+	}
+}
+
+func TestParseDeployConfigLanguageImages(t *testing.T) {
+	node := ParseDeployConfig(nil, "n", "", "nodejs")
+	if node.Image != "node:22-alpine" {
+		t.Fatalf("nodejs image=%q", node.Image)
+	}
+	goCfg := ParseDeployConfig(nil, "g", "", "go")
+	if goCfg.Image != "golang:1.25-alpine" || goCfg.MemoryLimit != "512Mi" {
+		t.Fatalf("go cfg: %+v", goCfg)
 	}
 }
 
 func TestDeriveK8sName(t *testing.T) {
 	if got := deriveK8sName("a_b", ""); got != "gratiamesh-mcp-a-b" {
 		t.Fatalf("got %q", got)
+	}
+}
+
+func TestNormalizeLanguageAndRunner(t *testing.T) {
+	if NormalizeLanguage("node") != "nodejs" {
+		t.Fatal("node alias")
+	}
+	r := RunnerFor("golang")
+	if r.Entrypoint != "main.go" || r.Command[0] != "go" {
+		t.Fatalf("go runner: %+v", r)
+	}
+	src, err := EmbeddedRunner("nodejs")
+	if err != nil || len(src) == 0 {
+		t.Fatalf("nodejs embed: %v len=%d", err, len(src))
+	}
+	src, err = EmbeddedRunner("go")
+	if err != nil || len(src) == 0 {
+		t.Fatalf("go embed: %v len=%d", err, len(src))
 	}
 }

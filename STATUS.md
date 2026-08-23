@@ -1,6 +1,6 @@
 # Estado Actual — GratiaMesh
 
-> Última actualización: **2026-08-22**
+> Última actualización: **2026-08-23**
 > Migraciones Goose: **00041** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
 
 ## TL;DR
@@ -8,6 +8,7 @@
 - **Stack local:** `cd deploy/k3s-dev && make dev` → https://gratiamesh.local, login `root` / `root`
 - **Seed demo:** `make seed` (en `deploy/k3s-dev/`; requiere `OPENROUTER_API_KEY` en `.env`)
 - **Monolito Go** con UI Astro embebida (`make frontend-embed` tras cambios en `gratia-frontend/src/`)
+- **MCP sandboxes:** runners **Python / Node.js / Go** (`runtime_language` → imagen + entrypoint embebido). Admin: [`docs/SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md). Pendiente Fase 4 resto: KEDA + workflows ([`docs/SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md)).
 - **FinOps / guardrails:** `token_quota` (periodo, user∧agent∧llm) + `agents.run_budget` (spend_cap / max_retries por run) + `require_rag_citation`
 - **Extracción interna (Fase 1–5c + Fase 4 ops):** toggle global `app_settings.extraction_mode` (tika | internal) + override per-knowledge + re-extract + MaxBytesReader. Mode `internal` extrae texto, DOCX/PPTX/XLSX, PDF digital (`pdfcpu`), y **imágenes** (png/jpeg/webp/gif → Markdown vía Bifrost vision cuando OCR está on). OCR también sobre imágenes embebidas en PDF. **Cost caps OCR:** `max_images_per_sync` / `max_images_per_day` / `skip_globs` + override `knowledge.extraction_ocr_mode` + métrica `gratia_extraction_ocr_images_total`. Upload ingest async en worker. **Tika opcional:** documentado en `DEPLOY.md` / `OPERATIONS.md` (`helm --set tika.enabled=false`); default Helm sigue `true`. Plan: [`docs/PLAN_EXTRACTION_INTERNAL.md`](docs/PLAN_EXTRACTION_INTERNAL.md)
 - **Knowledge ingest:** upload, **Reindex all**, **delete document** (reindex) y sync S3/SharePoint/Drive/Git/Web/**RSS** encolan jobs en el worker. Extracción/OCR/chunk/embed **no** corren en el request path del API. Schedule RSS alineado con el resto de fuentes (tick 60s).
@@ -27,6 +28,7 @@
 | **Wave 1** | Dead code `src/lib/chat/*`; `httpx.ParsePagination`; split `supervisor.go` + `knowledge_graph.go` (6 ficheros); playground → `public/lib/playground/page.js`. Plan: [`.omo/plans/gratiamesh-refactor-plan.md`](.omo/plans/gratiamesh-refactor-plan.md). |
 | **Wave 2a** | Helpers `pgField` / `pgTime` / `formatDurationSecs` → `common.js`; `knowledge/page.js` **4.164 LOC** (split completo pospuesto); E2E `knowledge-detail.spec.ts`. |
 | **Murcia** | Fases −1/0/1/2/3 ✅ (prod local validado). Capacidad sandbox/MCP cerrada como caso técnico; pack Murcia extra no priorizado. Siguiente plataforma: [`docs/SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md) Fase 4/5. |
+| **Sandbox multi-lang** | Runners embebidos Node (`main.js`) + Go (`main.go`) + Python; operator elige imagen/command por `runtime_language`; UI selector + Monaco dialect. |
 
 ## Avance reciente (2026-08-22) — MCP PoC Fase 1 + doom-loop
 
