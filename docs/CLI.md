@@ -23,55 +23,69 @@ gratiamesh auth login --email root --password root \
   --server https://gratiamesh.local --insecure
 
 gratiamesh auth whoami
+gratiamesh auth refresh              # rota access + refresh JWT
 gratiamesh auth regenerate-api-key   # guarda sl_* en el perfil
 gratiamesh auth logout
 ```
 
-Perfil YAML: `~/.config/gratiamesh/config.yaml`. Flags: `--server`, `--profile`, `--api-key`, `--insecure`, `-o table|json`.
+Perfil YAML: `~/.config/gratiamesh/config.yaml` (`token`, `refresh_token`, `api_key`).  
+Flags: `--server`, `--profile`, `--api-key`, `--insecure`, `-o table|json`.
 
-## Alta prioridad (listados + sandboxes)
+Access JWT TTL ≈ 15m; `auth refresh` usa `POST /api/v1/auth/refresh`.
+
+## List / watch
 
 ```bash
-gratiamesh get agents
-gratiamesh get llms
-gratiamesh get knowledge
-gratiamesh get tools
-gratiamesh get mcp
-gratiamesh get sandboxes
-gratiamesh get users
-gratiamesh get jobs --status failed --limit 20
-
-# resolución por name o UUID (también prefijo 8 chars)
+gratiamesh get agents|llms|knowledge|tools|mcp|sandboxes|users|jobs
 gratiamesh get agents poc-echo
-gratiamesh get sandboxes poc-python
-
-gratiamesh sandbox list
-gratiamesh sandbox publish poc-python
-gratiamesh sandbox deploy poc-python
-gratiamesh sandbox stop poc-python
-gratiamesh sandbox restart poc-python
-gratiamesh sandbox logs poc-python --tail 100
-gratiamesh sandbox commands poc-python
-gratiamesh sandbox test poc-python add --args '{"a":2,"b":3}'
+gratiamesh get jobs --status failed --watch --interval 5s
+gratiamesh health --deep --watch
 ```
 
-## Media prioridad (knowledge + jobs)
+## CRUD + apply
 
 ```bash
-gratiamesh knowledge list
-gratiamesh knowledge upload ./doc.pdf --name my-kb
-gratiamesh knowledge upload ./extra.txt --knowledge my-kb
-gratiamesh knowledge documents my-kb
-gratiamesh knowledge reindex my-kb --wait --timeout 15m
-gratiamesh knowledge index-runs my-kb
+gratiamesh create knowledge --name manuals
+gratiamesh create agents -f agent.json
+gratiamesh update llms my-llm -d '{"name":"my-llm","enabled":true,...}'
+gratiamesh delete tools old-tool --yes
 
-gratiamesh jobs failed
-gratiamesh jobs retry 42
-gratiamesh jobs cancel 43
-gratiamesh jobs bulk-retry --ids 42,45,46
+gratiamesh apply -f manifest.json
 ```
 
-No hay API DLQ separada: jobs fallidos = `background_jobs` con `status=failed`.
+Manifest `gratia/v1` (objeto o array):
+
+```json
+{
+  "apiVersion": "gratia/v1",
+  "kind": "Knowledge",
+  "metadata": { "name": "manuals" },
+  "spec": { "description": "…", "source_type": "files" }
+}
+```
+
+Kinds: `Agent`, `LLM`, `Knowledge`, `Tool`, `MCPServer`, `Sandbox`, `User`.  
+Si el name existe → PUT; si no → POST.
+
+## Sandboxes / knowledge / jobs
+
+```bash
+gratiamesh sandbox list|publish|deploy|stop|restart|logs|commands|test …
+gratiamesh knowledge upload|reindex|--wait|documents|index-runs …
+gratiamesh jobs failed|retry|cancel|bulk-retry --ids 1,2
+```
+
+## Metrics / chat
+
+```bash
+gratiamesh metrics              # overview
+gratiamesh metrics chat
+gratiamesh metrics footer
+gratiamesh metrics prometheus   # GET /metrics (admin)
+
+gratiamesh chat --model poc-echo --message "4+8"
+gratiamesh chat --model gpt-4o-mini -m "hola" --stream
+```
 
 ## Escape hatch
 
@@ -80,17 +94,11 @@ gratiamesh api GET /api/v1/agents
 gratiamesh api POST /api/v1/knowledge/ID/search -d '{"query":"foo","limit":5}'
 ```
 
-## Health / version
-
-```bash
-gratiamesh health --server https://gratiamesh.local --insecure
-gratiamesh version
-```
-
 ## Para agentes Cursor
 
-1. Preferir el binario: `bin/gratiamesh` o `gratiamesh` en PATH tras `make install-cli`.
-2. Dev TLS: siempre `--insecure` contra `https://gratiamesh.local` / `.prod.local`.
-3. Operaciones de sandbox/knowledge/jobs requieren rol **admin** (o API key de admin).
-4. Si no hay atajo, usar `gratiamesh api`.
-5. No inventar endpoints: OpenAPI en `/openapi.json` o `docs/CLI.md` / `AGENTS.md` §13.
+1. Binario: `bin/gratiamesh` o `gratiamesh` tras `make install-cli`.
+2. Dev TLS: `--insecure` contra `https://gratiamesh.local` / `.prod.local`.
+3. Admin para sandbox/knowledge/jobs/CRUD.
+4. Job IDs numéricos; UUID/name para el resto.
+5. Preferir `-o json` al encadenar.
+6. Fuera de atajos: `gratiamesh api` (providers/keys, backup, etc.).

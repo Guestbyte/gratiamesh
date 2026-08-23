@@ -160,35 +160,57 @@ func (c *Client) PollUntil(ctx context.Context, path string, interval, timeout t
 	}
 }
 
-// Login exchanges email/password for a token.
-func (c *Client) Login(ctx context.Context, email, password string) (string, error) {
+// LoginResult holds tokens returned by login/refresh.
+type LoginResult struct {
+	AccessToken  string
+	RefreshToken string
+}
+
+// Login exchanges email/password for access + refresh tokens.
+func (c *Client) Login(ctx context.Context, email, password string) (LoginResult, error) {
 	payload := map[string]string{"email": email, "password": password}
 	b, err := json.Marshal(payload)
 	if err != nil {
-		return "", err
+		return LoginResult{}, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+"/api/v1/auth/login", bytes.NewReader(b))
 	if err != nil {
-		return "", err
+		return LoginResult{}, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Gratia-Token-In-Body", "1")
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return "", err
+		return LoginResult{}, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 400 {
 		body, _ := io.ReadAll(resp.Body)
-		return "", fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		return LoginResult{}, fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}
 	var out map[string]any
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return "", err
+		return LoginResult{}, err
 	}
 	tok, _ := out["access_token"].(string)
 	if tok == "" {
-		return "", fmt.Errorf("no access_token in response")
+		return LoginResult{}, fmt.Errorf("no access_token in response")
 	}
-	return tok, nil
+	ref, _ := out["refresh_token"].(string)
+	return LoginResult{AccessToken: tok, RefreshToken: ref}, nil
+}
+
+// Refresh exchanges a refresh token for a new access (+ refresh) pair.
+func (c *Client) Refresh(ctx context.Context, refreshToken string) (LoginResult, error) {
+	payload := map[string]string{"refresh_token": refreshToken}
+	var out map[string]any
+	if err := c.JSON(ctx, http.MethodPost, "/api/v1/auth/refresh", payload, &out); err != nil {
+		return LoginResult{}, err
+	}
+	tok, _ := out["access_token"].(string)
+	if tok == "" {
+		return LoginResult{}, fmt.Errorf("no access_token in refresh response")
+	}
+	ref, _ := out["refresh_token"].(string)
+	return LoginResult{AccessToken: tok, RefreshToken: ref}, nil
 }

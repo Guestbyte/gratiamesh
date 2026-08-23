@@ -10,10 +10,11 @@ import (
 
 // Profile holds config for a single CLI profile.
 type Profile struct {
-	ServerURL string `mapstructure:"server_url"`
-	APIKey    string `mapstructure:"api_key"`
-	Token     string `mapstructure:"token"` // JWT access token
-	Insecure  bool   `mapstructure:"insecure"`
+	ServerURL    string `mapstructure:"server_url"`
+	APIKey       string `mapstructure:"api_key"`
+	Token        string `mapstructure:"token"`         // JWT access token
+	RefreshToken string `mapstructure:"refresh_token"` // JWT refresh token
+	Insecure     bool   `mapstructure:"insecure"`
 }
 
 // Manager loads / stores profiles in XDG config dir.
