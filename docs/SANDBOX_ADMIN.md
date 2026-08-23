@@ -1,14 +1,24 @@
 # MCP Sandbox Admin
 
-Admin UI at `/admin/sandboxes` for MCP runner pods: CRUD sandboxes, edit Python commands, publish snapshots, deploy to Kubernetes, and create linked MCP tools.
+Admin UI at `/admin/sandboxes` for MCP runner pods: CRUD sandboxes, edit commands (Python / Node.js / Go), publish snapshots, deploy to Kubernetes, and create linked MCP tools.
 
 ## Concepts
 
 | Entity | Table | Role |
 |--------|-------|------|
-| **Sandbox** | `sandboxes` | Logical MCP runner; links to `mcp_servers` row (internal URL, K8s name). |
-| **Command** | `sandbox_commands` | Python `execute(input)` source + JSON Schema; included in publish snapshot. |
+| **Sandbox** | `sandboxes` | Logical MCP runner; `runtime_language` selects image/command dialect; links to `mcp_servers`. |
+| **Command** | `sandbox_commands` | Language-specific `execute` / `Execute` source + JSON Schema; included in publish snapshot. |
 | **Tool** | `tools` (`tool_type=mcp`) | Agent-facing catalog entry; linked by `mcp_server_name` + `mcp_tool_name` in `config`. |
+
+## Runtime languages
+
+| `runtime_language` | Default image | Entrypoint | Command contract |
+|--------------------|---------------|------------|------------------|
+| `python` (default) | `python:3.12-alpine` | `main.py` | `def execute(input: dict) -> dict` |
+| `nodejs` | `node:22-alpine` | `main.js` | `function execute(input) { ... }` |
+| `go` | `golang:1.25-alpine` | `main.go` | `func Execute(input map[string]interface{}) (interface{}, error)` |
+
+Override image via `sandboxes.config.image`. Changing language requires **redeploy** so the operator remounts the matching runner.
 
 Publishing a sandbox builds a snapshot consumed by the MCP pod. Creating a tool via the wizard does **not** auto-create commands — define commands first, then publish, then register the tool.
 

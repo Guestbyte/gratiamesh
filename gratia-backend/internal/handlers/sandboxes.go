@@ -204,7 +204,20 @@ func CreateSandboxCommand(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "name required")
 		return
 	}
-	if err := validateSandboxSourceCode(req.SourceCode); err != nil {
+	q := db.New(db.Pool)
+	sandbox, err := q.GetSandboxByID(r.Context(), sandboxID)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "sandbox not found")
+		return
+	}
+	lang := strings.TrimSpace(req.SourceLanguage)
+	if lang == "" {
+		lang = sandbox.RuntimeLanguage
+	}
+	if lang == "" {
+		lang = "python"
+	}
+	if err := validateSandboxSourceCode(req.SourceCode, lang); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -212,11 +225,7 @@ func CreateSandboxCommand(w http.ResponseWriter, r *http.Request) {
 	if len(inputSchema) == 0 {
 		inputSchema = []byte(`{"type":"object"}`)
 	}
-	lang := strings.TrimSpace(req.SourceLanguage)
-	if lang == "" {
-		lang = "python"
-	}
-	item, err := db.New(db.Pool).CreateSandboxCommand(r.Context(), db.CreateSandboxCommandParams{
+	item, err := q.CreateSandboxCommand(r.Context(), db.CreateSandboxCommandParams{
 		SandboxID:           sandboxID,
 		Name:                strings.TrimSpace(req.Name),
 		Description:         pgtype.Text{String: strings.TrimSpace(req.Description), Valid: strings.TrimSpace(req.Description) != ""},
@@ -236,6 +245,11 @@ func CreateSandboxCommand(w http.ResponseWriter, r *http.Request) {
 }
 
 func UpdateSandboxCommand(w http.ResponseWriter, r *http.Request) {
+	sandboxID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid sandbox id")
+		return
+	}
 	cmdID, err := uuid.Parse(chi.URLParam(r, "commandId"))
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid command id")
@@ -246,7 +260,21 @@ func UpdateSandboxCommand(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
-	if err := validateSandboxSourceCode(req.SourceCode); err != nil {
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	sandbox, err := q.GetSandboxByID(ctx, sandboxID)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "sandbox not found")
+		return
+	}
+	lang := strings.TrimSpace(req.SourceLanguage)
+	if lang == "" {
+		lang = sandbox.RuntimeLanguage
+	}
+	if lang == "" {
+		lang = "python"
+	}
+	if err := validateSandboxSourceCode(req.SourceCode, lang); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -254,11 +282,7 @@ func UpdateSandboxCommand(w http.ResponseWriter, r *http.Request) {
 	if len(inputSchema) == 0 {
 		inputSchema = []byte(`{"type":"object"}`)
 	}
-	lang := strings.TrimSpace(req.SourceLanguage)
-	if lang == "" {
-		lang = "python"
-	}
-	item, err := db.New(db.Pool).UpdateSandboxCommand(r.Context(), db.UpdateSandboxCommandParams{
+	item, err := q.UpdateSandboxCommand(ctx, db.UpdateSandboxCommandParams{
 		ID:                  cmdID,
 		Name:                strings.TrimSpace(req.Name),
 		Description:         pgtype.Text{String: strings.TrimSpace(req.Description), Valid: strings.TrimSpace(req.Description) != ""},
@@ -273,16 +297,12 @@ func UpdateSandboxCommand(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/sandboxes", err)
 		return
 	}
-	ctx := r.Context()
-	q := db.New(db.Pool)
 	synced := 0
 	syncErr := ""
-	if sandbox, serr := q.GetSandboxByID(ctx, item.SandboxID); serr == nil {
-		var syncE error
-		synced, syncE = syncMCPToolsForSandboxCommand(ctx, q, sandbox, item)
-		if syncE != nil {
-			syncErr = syncE.Error()
-		}
+	var syncE error
+	synced, syncE = syncMCPToolsForSandboxCommand(ctx, q, sandbox, item)
+	if syncE != nil {
+		syncErr = syncE.Error()
 	}
 	writeSandboxCommandSaveJSON(w, http.StatusOK, item, synced, syncErr)
 }

@@ -85,6 +85,15 @@ export const prerender = true;
         <input type="text" id="sb_name" required class="input-field w-full" placeholder="my-sandbox" />
       </div>
       <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Runtime language</label>
+        <select id="sb_runtime_language" class="input-field w-full">
+          <option value="python">Python</option>
+          <option value="nodejs">Node.js</option>
+          <option value="go">Go</option>
+        </select>
+        <p class="text-xs text-[var(--text-muted)] mt-1">Chooses the MCP runner image and command source dialect. Redeploy after changing.</p>
+      </div>
+      <div>
         <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">K8s deploy name (optional)</label>
         <input type="text" id="sb_k8s_name" class="input-field w-full" placeholder="gratiamesh-mcp-my-sandbox" />
       </div>
@@ -207,9 +216,9 @@ export const prerender = true;
         <div id="cmd_input_schema_editor" class="gm-code-editor-mount"></div>
       </div>
       <div>
-        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Source code (Python)</label>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" id="cmd_source_label">Source code</label>
         <div id="cmd_source_code_editor" class="gm-code-editor-mount gm-code-editor-mount--tall"></div>
-        <p class="text-xs text-[var(--text-muted)] mt-1">Must define <code>def execute(input: dict) -&gt; dict</code>.</p>
+        <p class="text-xs text-[var(--text-muted)] mt-1" id="cmd_source_hint">Must define <code>def execute(input: dict) -&gt; dict</code>.</p>
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button type="button" class="btn-ghost" data-modal-close>Cancel</button>

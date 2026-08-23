@@ -19,14 +19,16 @@ type DeployConfig struct {
 	SnapshotTTLSec string
 }
 
-func ParseDeployConfig(configJSON []byte, sandboxName, internalBaseURL string) DeployConfig {
+// ParseDeployConfig parses sandbox.config JSON and applies language-aware defaults.
+func ParseDeployConfig(configJSON []byte, sandboxName, internalBaseURL, runtimeLanguage string) DeployConfig {
+	runner := RunnerFor(runtimeLanguage)
 	cfg := DeployConfig{
 		Replicas:       1,
-		Image:          "python:3.12-alpine",
+		Image:          runner.Image,
 		CPURequest:     "50m",
-		MemoryRequest:  "64Mi",
+		MemoryRequest:  runner.MemoryRequest,
 		CPULimit:       "500m",
-		MemoryLimit:    "256Mi",
+		MemoryLimit:    runner.MemoryLimit,
 		SnapshotTTLSec: "30",
 	}
 	var raw map[string]interface{}

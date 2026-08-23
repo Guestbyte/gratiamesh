@@ -18,9 +18,27 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-func validateSandboxSourceCode(source string) error {
-	if !strings.Contains(source, "def execute") {
-		return errBadRequest("source_code must define execute(input)")
+func validateSandboxSourceCode(source, runtimeLanguage string) error {
+	src := strings.TrimSpace(source)
+	if src == "" {
+		return errBadRequest("source_code is required")
+	}
+	switch operator.NormalizeLanguage(runtimeLanguage) {
+	case "nodejs":
+		if !(strings.Contains(src, "function execute") ||
+			strings.Contains(src, "execute =") ||
+			strings.Contains(src, "exports.execute") ||
+			strings.Contains(src, "module.exports")) {
+			return errBadRequest("source_code must define execute(input) for nodejs")
+		}
+	case "go":
+		if !strings.Contains(src, "func Execute") {
+			return errBadRequest("source_code must define func Execute(...) for go")
+		}
+	default:
+		if !strings.Contains(src, "def execute") {
+			return errBadRequest("source_code must define execute(input)")
+		}
 	}
 	return nil
 }
@@ -52,7 +70,7 @@ func deployConfigForSandbox(sandbox db.GratiaSandbox) operator.DeployConfig {
 	if sandbox.InternalBaseURL.Valid {
 		internalURL = sandbox.InternalBaseURL.String
 	}
-	return operator.ParseDeployConfig(sandbox.Config, sandbox.Name, internalURL)
+	return operator.ParseDeployConfig(sandbox.Config, sandbox.Name, internalURL, sandbox.RuntimeLanguage)
 }
 
 func updateSandboxStatus(ctx context.Context, q *db.Queries, sandbox db.GratiaSandbox, status string) (db.GratiaSandbox, error) {
@@ -116,18 +134,19 @@ func DeploySandbox(w http.ResponseWriter, r *http.Request) {
 	}
 
 	result, err := op.Deploy(ctx, operator.DeployInput{
-		SandboxName:    sandbox.Name,
-		K8sName:        cfg.K8sName,
-		Replicas:       cfg.Replicas,
-		Image:          cfg.Image,
-		CPURequest:     cfg.CPURequest,
-		MemoryRequest:  cfg.MemoryRequest,
-		CPULimit:       cfg.CPULimit,
-		MemoryLimit:    cfg.MemoryLimit,
-		SnapshotURL:    sandboxSnapshotURL(sandbox.Name),
-		PublishKey:     mcpPublishKey(),
-		SnapshotTTLSec: cfg.SnapshotTTLSec,
-		SeedJSON:       seed,
+		SandboxName:     sandbox.Name,
+		RuntimeLanguage: sandbox.RuntimeLanguage,
+		K8sName:         cfg.K8sName,
+		Replicas:        cfg.Replicas,
+		Image:           cfg.Image,
+		CPURequest:      cfg.CPURequest,
+		MemoryRequest:   cfg.MemoryRequest,
+		CPULimit:        cfg.CPULimit,
+		MemoryLimit:     cfg.MemoryLimit,
+		SnapshotURL:     sandboxSnapshotURL(sandbox.Name),
+		PublishKey:      mcpPublishKey(),
+		SnapshotTTLSec:  cfg.SnapshotTTLSec,
+		SeedJSON:        seed,
 	})
 	if err != nil {
 		if failed, ferr := updateSandboxStatus(ctx, q, sandbox, "failed"); ferr == nil {
