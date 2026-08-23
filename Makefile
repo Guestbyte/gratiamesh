@@ -400,16 +400,20 @@ docs:
 
 CLI_DIR := $(ROOT)/gratiamesh-cli
 CLI_BIN := $(BIN)/gratiamesh-cli
+CLI_INSTALL_DIR ?= $(HOME)/.local/bin
 
 build-cli:
 	@echo "[build-cli] Building gratiamesh CLI..."
 	cd $(CLI_DIR) && $(GO) build -o $(CLI_BIN) .
-	@echo "[build-cli] CLI ready: $(CLI_BIN)"
+	@ln -sfn gratiamesh-cli $(BIN)/gratiamesh
+	@echo "[build-cli] CLI ready: $(CLI_BIN) (symlink $(BIN)/gratiamesh)"
 
 install-cli: build-cli
-	@echo "[install-cli] Installing to /usr/local/bin/gratiamesh..."
-	install $(CLI_BIN) /usr/local/bin/gratiamesh
-	@echo "[install-cli] Installed. Run 'gratiamesh --help'"
+	@echo "[install-cli] Installing to $(CLI_INSTALL_DIR)/gratiamesh..."
+	@mkdir -p "$(CLI_INSTALL_DIR)"
+	install "$(CLI_BIN)" "$(CLI_INSTALL_DIR)/gratiamesh"
+	@echo "[install-cli] Installed. Ensure $(CLI_INSTALL_DIR) is on PATH, then run 'gratiamesh --help'"
+	@echo "[install-cli] Override: make install-cli CLI_INSTALL_DIR=/usr/local/bin"
 
 test-cli:
 	@echo "[test-cli] Running CLI tests..."
@@ -417,5 +421,5 @@ test-cli:
 	@echo "[test-cli] CLI tests OK"
 
 clean-cli:
-	rm -f $(CLI_BIN)
+	rm -f $(CLI_BIN) $(BIN)/gratiamesh
 	@echo "[clean-cli] CLI binary removed"

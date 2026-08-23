@@ -815,8 +815,6 @@ Sin esto el CLI auth/version es inconsistente:
 
 ### Próximos pasos recomendados
 
-1. **Test funcional:** `gratiamesh auth login --email root --password root` contra servidor local (:8080)
-2. **Tests unitarios CLI:** Client mock, tabla output, config round-trip
-3. **Documentación `docs/CLI.md`:** Guía de usuario completa con ejemplos
-4. **Sprint 2 backend:** `POST /api/v1/auth/refresh` para re-login automático
-5. **Registry ampliado:** `get agents`, `get llms`, `get knowledge` cuando la API los exponga completamente
+1. ~~Tests unitarios + `docs/CLI.md` + get ampliado + sandboxes/knowledge/jobs (alta+media)~~ — hechos. Ver `docs/CLI.md` y `.cursor/skills/gratiamesh-cli/`.
+2. **Sprint 2 backend:** `POST /api/v1/auth/refresh` para re-login automático
+3. **Baja prioridad CLI:** CRUD create/update, watch, metrics, chat SSE (seguir vía `gratiamesh api` hasta demanda)

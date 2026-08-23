@@ -179,8 +179,8 @@ make go-mod-tidy                    # go mod tidy
 
 **CLI (gratiamesh-cli):**
 ```bash
-make build-cli                      # Compila bin/gratiamesh-cli
-make install-cli                    # Instala en /usr/local/bin/gratiamesh
+make build-cli                      # Compila bin/gratiamesh-cli (+ symlink bin/gratiamesh)
+make install-cli                    # Instala en ~/.local/bin/gratiamesh (sin sudo)
 make test-cli                       # Tests del CLI
 make clean-cli                      # Limpia binario CLI
 ```
@@ -379,27 +379,27 @@ Ver `STATUS.md` y `ARCHITECTURE.md` para el desglose detallado. Implementado a f
 
 ## 13. CLI (gratiamesh-cli)
 
-CLI autónomo escrito en Go (Cobra + Viper) para gestionar GratiaMesh vía API REST. Módulo separado en `gratiamesh-cli/`.
+CLI autónomo escrito en Go (Cobra + Viper) para gestionar GratiaMesh vía API REST. Módulo separado en `gratiamesh-cli/`. Guía de usuario: [`docs/CLI.md`](docs/CLI.md). Skill Cursor: [`.cursor/skills/gratiamesh-cli/SKILL.md`](.cursor/skills/gratiamesh-cli/SKILL.md).
 
 **Instalación:**
 ```bash
-make build-cli      # Compila bin/gratiamesh-cli
-make install-cli    # Instala en /usr/local/bin/gratiamesh
+make build-cli      # bin/gratiamesh-cli (+ symlink bin/gratiamesh)
+make install-cli    # ~/.local/bin/gratiamesh (sin sudo; override CLI_INSTALL_DIR=…)
+make test-cli
 ```
 
 **Comandos disponibles:**
 
 | Comando | Descripción |
 |---------|-------------|
-| `gratiamesh auth login --email X --password Y` | Login + guarda token en perfil |
-| `gratiamesh auth whoami` | Usuario actual (GET /api/v1/auth/me) |
-| `gratiamesh auth logout` | Borra credenciales del perfil local |
-| `gratiamesh auth regenerate-api-key` | Genera nueva API key (POST) |
-| `gratiamesh health` | Health + ready + resumen de jobs |
-| `gratiamesh get jobs` | Tabla de background_jobs con filtros |
-| `gratiamesh logs --type jobs` | Alias de get jobs con filtros |
+| `gratiamesh auth login\|whoami\|logout\|regenerate-api-key` | Auth + perfil YAML |
+| `gratiamesh health` / `version` | Health + ready + versión |
+| `gratiamesh get agents\|llms\|knowledge\|tools\|mcp\|sandboxes\|users\|jobs` | List/get por name o ID |
+| `gratiamesh sandbox list\|publish\|deploy\|stop\|restart\|logs\|commands\|test` | Ops MCP sandbox |
+| `gratiamesh knowledge upload\|reindex\|documents\|index-runs` | Ingest + reindex (`--wait`) |
+| `gratiamesh jobs failed\|retry\|cancel\|bulk-retry` | Background jobs fallidos |
+| `gratiamesh logs --type jobs` | Alias de `get jobs` |
 | `gratiamesh api METHOD PATH -d '{...}'` | Escape hatch raw API |
-| `gratiamesh version` | Versión del servidor |
 
 **Flags globales:** `--server`, `--profile`, `--api-key`, `--insecure`, `--output`
 
@@ -416,12 +416,16 @@ El CLI expone **atajos específicos** para los flujos más usados y un *escape h
 | `gratiamesh auth login` | `POST /api/v1/auth/login` | Persiste token en perfil YAML. |
 | `gratiamesh auth whoami` | `GET /api/v1/auth/me` | Usuario actual. |
 | `gratiamesh auth logout` | `POST /api/v1/auth/logout` | Borra credenciales locales; no invalida el JWT. |
-| `gratiamesh auth regenerate-api-key` | `POST /api/v1/users/{id}/api-key/regenerate` | Genera nueva API key (`sl_...`). |
-| `gratiamesh get jobs` | `GET /api/v1/admin/background-jobs` | Tabla de `background_jobs` con filtros. |
+| `gratiamesh auth regenerate-api-key` | regenerate API key del usuario | Genera `sl_...`. |
+| `gratiamesh get agents\|llms\|knowledge\|tools\|mcp\|sandboxes\|users` | `GET /api/v1/...` | List + get por name/ID. |
+| `gratiamesh get jobs` | `GET /api/v1/admin/background-jobs` | Filtros `--status` / `--kind`. |
+| `gratiamesh sandbox *` | `/api/v1/sandboxes/{id}/…` | publish, deploy, stop, restart, logs, commands, test. |
+| `gratiamesh knowledge *` | upload / reindex / documents / index-runs | multipart + `--wait` en reindex. |
+| `gratiamesh jobs failed\|retry\|cancel\|bulk-retry` | admin background-jobs | Sin DLQ separada. |
 | `gratiamesh logs --type jobs` | `GET /api/v1/admin/background-jobs` | Alias de `get jobs`. |
 | `gratiamesh api METHOD PATH -d '{...}'` | cualquiera | Escape hatch raw (sin wrapper). |
 
-**Fuera de cobertura CLI (usar `gratiamesh api`):** CRUD de `/api/v1/agents`, `/api/v1/knowledge`, `/api/v1/llm`, `/api/v1/tools`, `/api/v1/mcp/servers`, `/api/v1/datasources`, `/api/v1/data-retrievers`, `/api/v1/users`, `/api/v1/datasources/{id}/probe`, `/api/v1/knowledge/{id}/search`, `/api/v1/knowledge/{id}/reindex`, `/api/v1/agents/{id}/run`, `GET /api/v1/agent-runs/{id}`, `/v1/responses`, `/v1/conversations`, `/v1/chat/completions`, `/v1/models`, `/v1/providers`, `/v1/providers/{provider}/keys/*`.
+**Fuera de cobertura CLI (usar `gratiamesh api`):** create/update/delete de agents/LLM/tools/datasources, probe datasource, search knowledge, agent runs, `/v1/responses`, `/v1/chat/completions`, providers/keys.
 
 > **Regla:** si necesitas algo que no es atajo, usa `gratiamesh api`. Si el atajo se vuelve recurrente, promuévelo a subcomando dedicado en `gratiamesh-cli/internal/cmd/`.
 

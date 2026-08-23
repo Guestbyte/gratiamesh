@@ -7,15 +7,18 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
 
 // Client wraps the HTTP client for GratiaMesh API.
 type Client struct {
-	BaseURL string
-	Token   string // sl_* or JWT
+	BaseURL  string
+	Token    string // sl_* or JWT
 	Insecure bool
 
 	httpClient *http.Client
@@ -25,13 +28,13 @@ type Client struct {
 func NewClient(baseURL, token string, insecure bool) *Client {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	if insecure {
-		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // CLI --insecure for local mkcert
 	}
 	return &Client{
 		BaseURL:  strings.TrimRight(baseURL, "/"),
 		Token:    token,
 		Insecure: insecure,
-		httpClient: &http.Client{Transport: tr, Timeout: 30 * time.Second},
+		httpClient: &http.Client{Transport: tr, Timeout: 120 * time.Second},
 	}
 }
 
@@ -49,7 +52,7 @@ func (c *Client) Do(ctx context.Context, method, path string, body io.Reader) (*
 		return nil, err
 	}
 	c.authHeaders(req)
-	if body != nil {
+	if body != nil && req.Header.Get("Content-Type") == "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	return c.httpClient.Do(req)
@@ -70,20 +73,70 @@ func (c *Client) JSON(ctx context.Context, method, path string, body any, out an
 		return err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode >= 400 {
-		b, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return err
 	}
-	if out != nil {
-		if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
-			return err
+	if resp.StatusCode >= 400 {
+		return fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
+	}
+	if out == nil || len(bytes.TrimSpace(raw)) == 0 {
+		return nil
+	}
+	return json.Unmarshal(raw, out)
+}
+
+// GetJSON is GET + JSON decode.
+func (c *Client) GetJSON(ctx context.Context, path string, out any) error {
+	return c.JSON(ctx, http.MethodGet, path, nil, out)
+}
+
+// UploadFile posts multipart/form-data with a file field and optional string fields.
+func (c *Client) UploadFile(ctx context.Context, path, fieldName, filePath string, fields map[string]string) ([]byte, int, error) {
+	f, err := os.Open(filePath)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer f.Close()
+
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	for k, v := range fields {
+		if err := w.WriteField(k, v); err != nil {
+			return nil, 0, err
 		}
 	}
-	return nil
+	part, err := w.CreateFormFile(fieldName, filepath.Base(filePath))
+	if err != nil {
+		return nil, 0, err
+	}
+	if _, err := io.Copy(part, f); err != nil {
+		return nil, 0, err
+	}
+	if err := w.Close(); err != nil {
+		return nil, 0, err
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+path, &buf)
+	if err != nil {
+		return nil, 0, err
+	}
+	c.authHeaders(req)
+	req.Header.Set("Content-Type", w.FormDataContentType())
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode >= 400 {
+		return raw, resp.StatusCode, fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
+	}
+	return raw, resp.StatusCode, nil
 }
 
 // PollUntil repeatedly GETs a resource until the condition is true or timeout.
-func (c *Client) PollUntil(ctx context.Context, path string, interval time.Duration, timeout time.Duration, cond func(body []byte) bool) error {
+func (c *Client) PollUntil(ctx context.Context, path string, interval, timeout time.Duration, cond func(body []byte) bool) error {
 	deadline := time.Now().Add(timeout)
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -92,18 +145,19 @@ func (c *Client) PollUntil(ctx context.Context, path string, interval time.Durat
 		if err == nil {
 			b, _ := io.ReadAll(resp.Body)
 			resp.Body.Close()
-			if cond(b) || time.Now().After(deadline) {
-				break
+			if cond(b) {
+				return nil
 			}
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("timeout waiting for %s", path)
 		}
 		select {
 		case <-ticker.C:
-			continue
 		case <-ctx.Done():
 			return ctx.Err()
 		}
 	}
-	return nil
 }
 
 // Login exchanges email/password for a token.
@@ -118,7 +172,6 @@ func (c *Client) Login(ctx context.Context, email, password string) (string, err
 		return "", err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	// H9: tokens are cookie-only by default; CLI opts into JSON body.
 	req.Header.Set("X-Gratia-Token-In-Body", "1")
 	resp, err := c.httpClient.Do(req)
 	if err != nil {

@@ -20,7 +20,7 @@ var logsCmd = &cobra.Command{
             fmt.Println("Type: jobs")
             getLimit = logsLimit
             getStatus = logsStatus
-            getJobs()
+            getJobs("")
             return
         }
         fmt.Println("Only --type jobs is supported in MVP.")
