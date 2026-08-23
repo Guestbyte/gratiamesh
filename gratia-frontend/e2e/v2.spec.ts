@@ -57,31 +57,33 @@ test.describe('Admin v2 (Foundry shell)', () => {
       const manage = nav.getByRole('button', { name: 'Manage' });
       await expect(manage).toBeVisible();
       await manage.click();
-      // El flyout de Manage lista Users, LLM Providers y Settings.
+      // El flyout de Manage lista Users y Settings (LLM Providers ya no existe por separado).
       const flyout = page.locator('.g2-flyout');
       await expect(flyout.getByRole('menuitem', { name: 'Users', exact: true })).toBeVisible();
-      await expect(flyout.getByRole('menuitem', { name: /LLM Providers/ })).toBeVisible();
       await expect(flyout.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
+      await expect(flyout.getByRole('menuitem', { name: /LLM Providers/ })).toHaveCount(0);
       // Docs es un enlace externo (nueva pestaña).
       await expect(nav.getByRole('link', { name: 'Docs' })).toBeVisible();
       // Home no tiene left pane (firma Foundry); el submenú viene del banner.
       await expect(page.locator('.g2-rail')).toHaveCount(0);
     });
 
-    test('flyout soon items navigate Home and available items go to Manage pages', async ({ page }) => {
+    test('flyout Models navs to /v2/build/models and soon items go Home', async ({ page }) => {
       const nav = page.locator('nav[aria-label="Sections"]');
-      await nav.getByRole('button', { name: 'Manage' }).click();
+      await nav.getByRole('button', { name: 'Build' }).click();
       const flyout = page.locator('.g2-flyout');
-      await expect(flyout.getByRole('menuitem', { name: /LLM Providers/ })).toHaveClass(/g2-flyout__item--soon/);
+      // Models es un ítem disponible; Agents sigue "soon" (badge forma parte del nombre accesible).
+      await expect(flyout.getByRole('menuitem', { name: 'Models', exact: true })).toBeVisible();
+      await expect(flyout.getByRole('menuitem', { name: 'Agents soon', exact: true })).toHaveClass(/g2-flyout__item--soon/);
       // "soon" lleva a Home.
-      await flyout.getByRole('menuitem', { name: /LLM Providers/ }).click();
+      await flyout.getByRole('menuitem', { name: 'Agents soon', exact: true }).click();
       await page.waitForURL('/v2/');
       await expect(page.getByText('Welcome to GratiaMesh v2')).toBeVisible();
 
-      await nav.getByRole('button', { name: 'Manage' }).click();
-      await flyout.getByRole('menuitem', { name: 'Users', exact: true }).click();
-      await page.waitForURL('/v2/manage/users/');
-      await expect(page.getByTestId('v2-users-new')).toBeVisible();
+      await nav.getByRole('button', { name: 'Build' }).click();
+      await page.locator('.g2-flyout').getByRole('menuitem', { name: 'Models', exact: true }).click();
+      await page.waitForURL('/v2/build/models/');
+      await expect(page.getByTestId('v2-models-new')).toBeVisible();
     });
 
     test('left rail navigates to Users and Settings', async ({ page }) => {
@@ -96,14 +98,13 @@ test.describe('Admin v2 (Foundry shell)', () => {
       await expect(page.getByTestId('v2-users-new')).toBeVisible();
     });
 
-    test('manage rail reflects final structure and soon items go Home', async ({ page }) => {
-      await page.goto('/v2/manage/users');
+    test('build rail reflects final structure and soon items go Home', async ({ page }) => {
+      await page.goto('/v2/build/models');
       const rail = page.locator('.g2-rail');
-      await expect(rail.getByRole('link', { name: 'Users', exact: true })).toHaveClass(/g2-rail__item--active/);
-      await expect(rail.getByRole('link', { name: /LLM Providers/ })).toBeVisible();
-      await expect(rail.getByRole('link', { name: /LLM Providers/ })).toHaveClass(/g2-rail__item--soon/);
+      await expect(rail.getByRole('link', { name: 'Models', exact: true })).toHaveClass(/g2-rail__item--active/);
+      await expect(rail.getByRole('link', { name: 'Agents soon', exact: true })).toHaveClass(/g2-rail__item--soon/);
       // Los ítems "soon" navegan a Home (no 404).
-      await rail.getByRole('link', { name: /LLM Providers/ }).click();
+      await rail.getByRole('link', { name: 'Agents soon', exact: true }).click();
       await page.waitForURL('/v2/');
       await expect(page.getByText('Welcome to GratiaMesh v2')).toBeVisible();
     });
@@ -260,6 +261,100 @@ test.describe('Admin v2 (Foundry shell)', () => {
 
       await expect(navItem).toHaveClass(/g2-nav-item--active/);
       await expect(navItem).toBeInViewport();
+    });
+  });
+
+  test.describe('build models (v2 single entity)', () => {
+    test.use({ storageState: 'e2e/.auth/user.json' });
+
+    test.beforeEach(async ({ page }) => {
+      await page.goto('/v2/build/models');
+    });
+
+    test('loads the models table', async ({ page }) => {
+      await expect(page.getByTestId('v2-models-new')).toBeVisible();
+      await expect(page.getByTestId('v2-models-table')).toBeVisible();
+    });
+
+    test('open modal lists providers from Bifrost or fallback', async ({ page }) => {
+      await page.getByTestId('v2-models-new').click();
+      await expect(page.getByRole('dialog', { name: 'Model form' })).toBeVisible();
+      const provider = page.getByTestId('v2-models-form-provider');
+      await expect(provider).toBeVisible();
+      // Placeholder + al menos un provider (Bifrost o fallback estático).
+      expect(await provider.locator('option').count()).toBeGreaterThan(1);
+    });
+
+    test('create form requires api key and posts to the LLM API', async ({ page }) => {
+      const name = `v2-model-${Date.now()}`;
+      await page.getByTestId('v2-models-new').click();
+      await page.getByTestId('v2-models-form-name').fill(name);
+      await page.getByTestId('v2-models-form-provider').selectOption({ index: 1 });
+      await page.getByTestId('v2-models-form-model-name').fill('gpt-4o-test');
+
+      // Sin API key, el front debe bloquear el envío.
+      await page.getByTestId('v2-models-save').click();
+      await expect(page.getByText('An API key is required to create a model.')).toBeVisible();
+
+      // Con API key, se dispara el POST al backend (el resultado puede variar según el sync Bifrost).
+      await page.getByTestId('v2-models-form-api-key').fill('sk-' + Date.now());
+      const createPromise = page.waitForResponse(
+        (r) => r.url().includes('/api/v1/llm') && r.request().method() === 'POST',
+      );
+      await page.getByTestId('v2-models-save').click();
+      const createResp = await createPromise;
+      expect(createResp).toBeTruthy();
+    });
+
+    test('edit modal opens with pre-filled values', async ({ page }) => {
+      const rows = page.locator('tbody tr');
+      await expect(rows.first()).toBeVisible();
+      const row = rows.first();
+      const name = (await row.locator('.g2-cell-name').textContent())?.trim() || '';
+      await row.getByTestId('v2-models-edit').click();
+      await expect(page.getByRole('dialog', { name: 'Model form' })).toBeVisible();
+      await expect(page.getByTestId('v2-models-form-name')).toHaveValue(name);
+    });
+  });
+
+  test.describe('operate jobs (v2)', () => {
+    test.use({ storageState: 'e2e/.auth/user.json' });
+
+    test.beforeEach(async ({ page }) => {
+      await page.goto('/v2/operate/jobs');
+    });
+
+    test('loads the jobs list and summary KPIs', async ({ page }) => {
+      await expect(page.getByTestId('v2-jobs-table')).toBeVisible();
+      await expect(page.getByTestId('v2-jobs-kpi-all')).toBeVisible();
+      await expect(page.getByTestId('v2-jobs-refresh')).toBeVisible();
+    });
+
+    test('opens the args detail panel with pretty JSON', async ({ page }) => {
+      const row = page.locator('tbody tr').first();
+      if (await row.count()) {
+        await row.locator('[data-testid="v2-jobs-detail"]').click();
+        await expect(page.locator('.g2-pre').first()).toBeVisible();
+      }
+    });
+  });
+
+  test.describe('operate DLQ (v2)', () => {
+    test.use({ storageState: 'e2e/.auth/user.json' });
+
+    test('loads the failed jobs view', async ({ page }) => {
+      await page.goto('/v2/operate/dlq');
+      await expect(page.getByTestId('v2-dlq-table')).toBeVisible();
+    });
+  });
+
+  test.describe('operate metrics (v2)', () => {
+    test.use({ storageState: 'e2e/.auth/user.json' });
+
+    test('loads the metrics overview', async ({ page }) => {
+      await page.goto('/v2/operate/metrics');
+      await expect(page.getByTestId('v2-metrics-platform')).toBeVisible();
+      await expect(page.getByTestId('v2-metrics-refresh')).toBeVisible();
     });
   });
 });

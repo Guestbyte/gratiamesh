@@ -1,0 +1,341 @@
+---
+import V2Layout from '@layouts/V2Layout.astro';
+import PageStyles from '@components/v2/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<V2Layout title="Metrics" activeSection="Operate" activeRail="Metrics">
+  <PageStyles />
+  <!-- Metrics v2 — overview consolidado: health, inventario, uso chat, tops. -->
+  <div class="g2-page" x-data="g2Metrics()" x-init="load()">
+    <header class="g2-page__header">
+      <div>
+        <h1 class="g2-page__title">Metrics</h1>
+        <p class="g2-page__sub">Platform health, inventory, chat usage and top consumers.</p>
+      </div>
+      <div class="g2-header-actions">
+        <span class="g2-toolbar__count" x-show="overview.checked_at" x-text="`Updated ${fmtFull(overview.checked_at)}`"></span>
+        <button type="button" class="g2-btn" @click="load()" data-testid="v2-metrics-refresh">⟳ Refresh</button>
+      </div>
+    </header>
+
+    <!-- Health -->
+    <h3 class="g2-section-title">System health</h3>
+    <div class="g2-kpis" data-testid="v2-metrics-health">
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Overall</span>
+        <span class="g2-kpi__value" :class="healthStatusClass" x-text="overview.health_status || '—'"></span>
+      </div>
+      <template x-for="(h, name) in healthComponents" :key="name" x-show="name !== 'overall'">
+        <div class="g2-kpi g2-kpi--static">
+          <span class="g2-kpi__label" x-text="labelFor(name)"></span>
+          <span class="g2-kpi__value" :class="healthBadgeClass(h.status)" x-text="h.status || '—'"></span>
+          <span class="g2-kpi__detail" x-show="h.latency_ms" x-text="`${h.latency_ms}ms`"></span>
+        </div>
+      </template>
+    </div>
+
+    <!-- Platform inventory -->
+    <h3 class="g2-section-title">Platform inventory</h3>
+    <div class="g2-kpis g2-kpis--auto" data-testid="v2-metrics-platform">
+      <a class="g2-kpi g2-kpi--link" href="/v2/manage/users">
+        <span class="g2-kpi__label">Users</span>
+        <span class="g2-kpi__value" x-text="platform.users ?? '—'"></span>
+      </a>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Agents</span>
+        <span class="g2-kpi__value" x-text="platform.agents ?? '—'"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">LLMs</span>
+        <span class="g2-kpi__value" x-text="platform.llms ?? '—'"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Knowledge</span>
+        <span class="g2-kpi__value" x-text="platform.knowledge ?? '—'"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Datasources</span>
+        <span class="g2-kpi__value" x-text="platform.datasources ?? '—'"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Tools</span>
+        <span class="g2-kpi__value" x-text="platform.tools ?? '—'"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Chat sessions</span>
+        <span class="g2-kpi__value" x-text="platform.chat_sessions ?? '—'"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Messages</span>
+        <span class="g2-kpi__value" x-text="platform.chat_messages ?? '—'"></span>
+      </div>
+      <a class="g2-kpi g2-kpi--link" href="/v2/operate/jobs">
+        <span class="g2-kpi__label">Jobs pending</span>
+        <span class="g2-kpi__value" x-text="platform.jobs_pending ?? '—'"></span>
+      </a>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Jobs running</span>
+        <span class="g2-kpi__value" x-text="platform.jobs_running ?? '—'"></span>
+      </div>
+      <a class="g2-kpi g2-kpi--link" href="/v2/operate/dlq">
+        <span class="g2-kpi__label">Failed jobs</span>
+        <span class="g2-kpi__value" x-text="platform.failed_jobs ?? '—'"></span>
+      </a>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">API keys</span>
+        <span class="g2-kpi__value" x-text="platform.api_keys ?? '—'"></span>
+      </div>
+    </div>
+
+    <!-- Chat usage snapshot (combined windows) -->
+    <h3 class="g2-section-title">Chat usage snapshot</h3>
+    <div class="g2-kpis" data-testid="v2-metrics-snapshot">
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Requests (5m)</span>
+        <span class="g2-kpi__value" x-text="snapshot.requests5m"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Tokens (5m)</span>
+        <span class="g2-kpi__value" x-text="snapshot.tokens5m"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Errors (5m)</span>
+        <span class="g2-kpi__value" x-text="snapshot.errors5m"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Requests (24h)</span>
+        <span class="g2-kpi__value" x-text="snapshot.requests24h"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Tokens (24h)</span>
+        <span class="g2-kpi__value" x-text="snapshot.tokens24h"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Unique users (24h)</span>
+        <span class="g2-kpi__value" x-text="snapshot.users24h"></span>
+      </div>
+    </div>
+
+    <!-- Chat blocks por fuente -->
+    <h3 class="g2-section-title">Chat usage by source</h3>
+    <div class="g2-chat-blocks">
+      <template x-for="b in chatBlocks" :key="b.source">
+        <div>
+          <h4 class="g2-block-title" x-text="b.label"></h4>
+          <div class="g2-table-wrap">
+            <table class="g2-table" :data-testid="`v2-metrics-chat-${b.source}`">
+              <thead>
+                <tr>
+                  <th>Window</th>
+                  <th>Requests</th>
+                  <th>Tokens in</th>
+                  <th>Tokens out</th>
+                  <th>Users</th>
+                  <th>Avg latency</th>
+                  <th>Errors</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="w in windowRows(b)" :key="w.label">
+                  <tr>
+                    <td class="g2-cell-name" x-text="w.label"></td>
+                    <td class="g2-cell-mono" x-text="fmtInt(w.requests)"></td>
+                    <td class="g2-cell-mono" x-text="fmtInt(w.tokensIn)"></td>
+                    <td class="g2-cell-mono" x-text="fmtInt(w.tokensOut)"></td>
+                    <td class="g2-cell-muted" x-text="fmtInt(w.users)"></td>
+                    <td class="g2-cell-muted" x-text="w.avgLatency ? `${w.avgLatency}ms` : '—'"></td>
+                    <td class="g2-cell-muted" x-text="w.errors ? `${w.errors} (${(w.errorRate * 100).toFixed(1)}%)` : '—'"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <!-- Sessions -->
+    <h3 class="g2-section-title">Chat sessions (UI)</h3>
+    <div class="g2-kpis" data-testid="v2-metrics-sessions">
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Total sessions</span>
+        <span class="g2-kpi__value" x-text="sessions.total ?? '—'"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Active (5m)</span>
+        <span class="g2-kpi__value" x-text="sessions.active_5m ?? '—'"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Active (24h)</span>
+        <span class="g2-kpi__value" x-text="sessions.active_24h ?? '—'"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Messages stored</span>
+        <span class="g2-kpi__value" x-text="sessions.messages_total ?? '—'"></span>
+      </div>
+    </div>
+
+    <!-- Top LLMs / Users 24h -->
+    <div class="g2-grid-2">
+      <div>
+        <h3 class="g2-section-title">Top LLMs (24h)</h3>
+        <div class="g2-table-wrap">
+          <table class="g2-table" data-testid="v2-metrics-top-llms">
+            <thead>
+              <tr><th>LLM</th><th>Provider</th><th>Requests</th><th>Tokens</th></tr>
+            </thead>
+            <tbody>
+              <template x-for="t in topLLMs" :key="t.llm_id">
+                <tr>
+                  <td class="g2-cell-name" x-text="t.llm_name || t.llm_id"></td>
+                  <td class="g2-cell-muted" x-text="t.provider || '—'"></td>
+                  <td class="g2-cell-mono" x-text="fmtInt(t.total_requests)"></td>
+                  <td class="g2-cell-mono" x-text="fmtInt(t.tokens_total)"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+          <p x-show="!loading && !topLLMs.length" class="g2-empty">No usage recorded in the last 24h.</p>
+        </div>
+      </div>
+      <div>
+        <h3 class="g2-section-title">Top users (24h)</h3>
+        <div class="g2-table-wrap">
+          <table class="g2-table" data-testid="v2-metrics-top-users">
+            <thead>
+              <tr><th>User</th><th>Email</th><th>Requests</th><th>Tokens</th></tr>
+            </thead>
+            <tbody>
+              <template x-for="t in topUsers" :key="t.user_id">
+                <tr>
+                  <td class="g2-cell-name" x-text="t.user_label || t.user_email || t.user_id"></td>
+                  <td class="g2-cell-mono" x-text="t.user_email || '—'"></td>
+                  <td class="g2-cell-mono" x-text="fmtInt(t.total_requests)"></td>
+                  <td class="g2-cell-mono" x-text="fmtInt(t.tokens_total)"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+          <p x-show="!loading && !topUsers.length" class="g2-empty">No usage recorded in the last 24h.</p>
+        </div>
+      </div>
+    </div>
+
+    <div x-show="loading" class="g2-empty">Loading…</div>
+    <p x-show="!loading && !loaded" class="g2-empty">Metrics unavailable right now.</p>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      window.Alpine.data('g2Metrics', () => ({
+        loading: true,
+        loaded: false,
+        overview: {},
+        healthComponents: [],
+        platform: {},
+        sessions: {},
+        topLLMs: [],
+        topUsers: [],
+        blocks: [],
+
+        get chatBlocks() {
+          return this.blocks;
+        },
+        get healthStatusClass() {
+          const s = this.overview.health_status;
+          if (s === 'healthy' || s === 'ok') return 'g2-status ok';
+          if (s === 'degraded') return 'g2-status warn';
+          if (s) return 'g2-status off';
+          return 'g2-status muted';
+        },
+        get snapshot() {
+          const c = this.overview.chat_combined || { last_5m: {}, last_24h: {} };
+          const five = c.last_5m || {};
+          const day = c.last_24h || {};
+          return {
+            requests5m: fmtOrDash(five.requests),
+            tokens5m: fmtOrDash(five.tokens_total),
+            errors5m: fmtOrDash(five.error_count),
+            requests24h: fmtOrDash(day.requests),
+            tokens24h: fmtOrDash(day.tokens_total),
+            users24h: fmtOrDash(day.unique_users),
+          };
+        },
+
+        async load() {
+          this.loading = true;
+          try {
+            const res = await fetch('/api/v1/metrics/overview', { credentials: 'include' });
+            if (!res.ok) throw new Error('metrics unavailable');
+            this.overview = await res.json();
+            this.loaded = true;
+            this.healthComponents = Object.entries(this.overview.health_components || {}).map(([name, h]) => ({ name, ...h }));
+            this.platform = this.overview.platform || {};
+            this.sessions = this.overview.sessions || {};
+            this.topLLMs = this.overview.top_llms_24h || [];
+            this.topUsers = this.overview.top_users_24h || [];
+            this.blocks = ['chat_external', 'chat_ui', 'chat_combined']
+              .map((k) => this.overview[k])
+              .filter(Boolean);
+          } catch (_e) {
+            this.loaded = false;
+            this.overview = {};
+            this.healthComponents = [];
+            this.platform = {};
+            this.sessions = {};
+            this.topLLMs = [];
+            this.topUsers = [];
+            this.blocks = [];
+          } finally {
+            this.loading = false;
+          }
+        },
+
+        labelFor(name) {
+          const labels = {
+            postgres: 'PostgreSQL', bifrost: 'Bifrost', seaweedfs: 'SeaweedFS',
+            worker: 'Worker', app: 'Gratia API', overall: 'Overall',
+          };
+          return labels[name] || name;
+        },
+        healthBadgeClass(s) {
+          if (s === 'healthy' || s === 'ok') return 'g2-status ok';
+          if (s === 'degraded') return 'g2-status warn';
+          return s ? 'g2-status off' : 'g2-status muted';
+        },
+
+        windowRows(block) {
+          const defs = [
+            ['Total', block.total],
+            ['Last 5m', block.last_5m],
+            ['Last 24h', block.last_24h],
+            ['Last 7d', block.last_7d],
+          ];
+          return defs.map(([label, w]) => ({
+            label,
+            requests: w?.requests || 0,
+            tokensIn: w?.tokens_in || 0,
+            tokensOut: w?.tokens_out || 0,
+            users: w?.unique_users || 0,
+            avgLatency: w?.avg_latency_ms || 0,
+            errors: w?.error_count || 0,
+            errorRate: w?.error_rate || 0,
+          }));
+        },
+
+        fmtInt(n) { return n == null ? '—' : Number(n).toLocaleString(); },
+        fmtFull(d) {
+          if (!d) return '';
+          const dt = new Date(d);
+          return isNaN(dt) ? '' : dt.toLocaleString();
+        },
+      }));
+    });
+
+    function fmtOrDash(n) {
+      return n == null ? '—' : Number(n).toLocaleString();
+    }
+  </script>
+</V2Layout>

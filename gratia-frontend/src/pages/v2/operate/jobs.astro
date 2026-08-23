@@ -1,0 +1,423 @@
+---
+import V2Layout from '@layouts/V2Layout.astro';
+import PageStyles from '@components/v2/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<V2Layout title="Jobs" activeSection="Operate" activeRail="Jobs">
+  <PageStyles />
+  <!-- Jobs v2 — cola gratia.background_jobs con KPIs, filtros, bulk y acciones. -->
+  <div class="g2-page" x-data="g2Jobs()" x-init="load()">
+    <header class="g2-page__header">
+      <div>
+        <h1 class="g2-page__title">Jobs</h1>
+        <p class="g2-page__sub">Monitor and manage the background job queue.</p>
+      </div>
+      <button type="button" class="g2-btn" @click="load()" data-testid="v2-jobs-refresh">⟳ Refresh</button>
+    </header>
+
+    <!-- Summary KPIs (click = status filter) -->
+    <div class="g2-kpis" data-testid="v2-jobs-summary">
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': statusFilter === '' }"
+        @click="setStatus('')"
+        data-testid="v2-jobs-kpi-all"
+      >
+        <span class="g2-kpi__label">All</span>
+        <span class="g2-kpi__value" x-text="summary.total ?? '—'"></span>
+      </button>
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': statusFilter === 'pending' }"
+        @click="setStatus('pending')"
+        data-testid="v2-jobs-kpi-pending"
+      >
+        <span class="g2-kpi__label">Pending</span>
+        <span class="g2-kpi__value" x-text="summary.pending ?? '—'"></span>
+      </button>
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': statusFilter === 'running' }"
+        @click="setStatus('running')"
+        data-testid="v2-jobs-kpi-running"
+      >
+        <span class="g2-kpi__label">Running</span>
+        <span class="g2-kpi__value" x-text="summary.running ?? '—'"></span>
+      </button>
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': statusFilter === 'failed' }"
+        @click="setStatus('failed')"
+        data-testid="v2-jobs-kpi-failed"
+      >
+        <span class="g2-kpi__label">Failed</span>
+        <span class="g2-kpi__value" x-text="summary.failed ?? '—'"></span>
+      </button>
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': statusFilter === 'completed' }"
+        @click="setStatus('completed')"
+        data-testid="v2-jobs-kpi-completed"
+      >
+        <span class="g2-kpi__label">Completed</span>
+        <span class="g2-kpi__value" x-text="summary.completed ?? '—'"></span>
+      </button>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="g2-toolbar">
+      <div class="g2-toolbar__search">
+        <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
+        <input
+          x-model="q"
+          type="search"
+          placeholder="Search kind, args or error…"
+          class="g2-input"
+          @input.debounce.300ms="load()"
+          data-testid="v2-jobs-search"
+        />
+      </div>
+      <select x-model="statusFilter" class="g2-input g2-input--select" @change="reload()" data-testid="v2-jobs-status">
+        <option value="">All statuses</option>
+        <option value="pending">Pending</option>
+        <option value="running">Running</option>
+        <option value="failed">Failed</option>
+        <option value="completed">Completed</option>
+      </select>
+      <select x-model="kindFilter" class="g2-input g2-input--select" @change="reload()" data-testid="v2-jobs-kind">
+        <option value="">All job types</option>
+        <template x-for="k in kinds" :key="k.kind">
+          <option :value="k.kind" x-text="k.kind"></option>
+        </template>
+      </select>
+      <span class="g2-toolbar__count" x-text="`${total} jobs`"></span>
+    </div>
+
+    <!-- Bulk bar -->
+    <div class="g2-bulk-bar" :class="{ 'g2-bulk-bar--show': selectedIds.length > 0 }" data-testid="v2-jobs-bulk">
+      <span class="g2-bulk-bar__count" x-text="`${selectedIds.length} selected`"></span>
+      <button type="button" class="g2-btn" @click="bulkAction('retry')" :disabled="!selectedIds.length">Requeue selected</button>
+      <button type="button" class="g2-btn" @click="bulkAction('cancel')" :disabled="!selectedIds.length">Cancel selected</button>
+      <button type="button" class="g2-btn g2-btn--danger" @click="bulkAction('delete')" :disabled="!selectedIds.length">Delete selected</button>
+      <button type="button" class="g2-btn g2-btn--danger" @click="filterAction('cancel')">Cancel all matching</button>
+      <button type="button" class="g2-btn g2-btn--danger" @click="filterAction('delete')">Delete all matching</button>
+      <button type="button" class="g2-btn g2-btn--ghost" @click="clearSelection()">Clear</button>
+    </div>
+
+    <!-- Table -->
+    <div class="g2-table-wrap">
+      <div x-show="loading" class="g2-empty">Loading…</div>
+      <table x-show="!loading && items.length" class="g2-table" data-testid="v2-jobs-table">
+        <thead>
+          <tr>
+            <th style="width:28px">
+              <input type="checkbox" class="g2-checkbox" :checked="allSelected" @change="toggleAll($event.target.checked)" aria-label="Select all on this page" data-testid="v2-jobs-select-all" />
+            </th>
+            <th>ID</th>
+            <th>Kind</th>
+            <th>Status</th>
+            <th>Attempts</th>
+            <th>Error</th>
+            <th>Created</th>
+            <th class="g2-table__th-actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="j in items" :key="j.id">
+            <tr>
+              <td>
+                <input
+                  type="checkbox"
+                  class="g2-checkbox"
+                  :checked="selectedIds.includes(j.id)"
+                  @change="toggleSelect(j.id)"
+                  :aria-label="`Select job ${j.id}`"
+                />
+              </td>
+              <td class="g2-cell-mono" x-text="j.id"></td>
+              <td><span class="g2-cell-name" x-text="j.kind"></span></td>
+              <td>
+                <span class="g2-badge" :class="statusClass(j.status)" x-text="j.status"></span>
+              </td>
+              <td class="g2-cell-muted" x-text="`${j.attempts}/${j.maxAttempts}`"></td>
+              <td>
+                <span class="g2-cell-muted g2-cell-trunc" :title="j.lastError || ''" x-text="truncate(j.lastError, 60)"></span>
+              </td>
+              <td class="g2-cell-muted" x-text="fmtDate(j.createdAt)"></td>
+              <td class="g2-table__td-actions">
+                <button
+                  type="button"
+                  class="g2-icon-btn"
+                  title="Details"
+                  @click="openDetails(j)"
+                  data-testid="v2-jobs-detail"
+                >👁</button>
+                <button
+                  type="button"
+                  class="g2-icon-btn"
+                  title="Requeue"
+                  @click="retryJob(j)"
+                  x-show="j.status === 'failed' || j.status === 'completed'"
+                  data-testid="v2-jobs-requeue"
+                >⟳</button>
+                <button
+                  type="button"
+                  class="g2-icon-btn"
+                  title="Cancel"
+                  @click="cancelJob(j)"
+                  x-show="j.status === 'pending' || j.status === 'running'"
+                  data-testid="v2-jobs-cancel"
+                >✕</button>
+                <button
+                  type="button"
+                  class="g2-icon-btn g2-icon-btn--danger"
+                  title="Delete"
+                  @click="deleteJob(j)"
+                  x-show="j.status === 'failed' || j.status === 'completed'"
+                  data-testid="v2-jobs-delete"
+                >🗑</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <p x-show="!loading && !items.length" class="g2-empty">No jobs match the current filters.</p>
+
+      <!-- Pagination -->
+      <div class="g2-pager" x-show="!loading && total > 0">
+        <span class="g2-toolbar__count" x-text="range"></span>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(-1)" :disabled="page <= 1">Prev</button>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(1)" :disabled="page * limit >= total">Next</button>
+      </div>
+    </div>
+
+    <!-- DIALOG: details -->
+    <div x-show="detailTarget" x-cloak class="g2-overlay" @click.self="detailTarget = null">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-label="Job details">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title"><span x-text="`Job #${detailTarget?.id}`"></span></h2>
+          <button type="button" class="g2-icon-btn" @click="detailTarget = null" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="detailTarget">
+          <div class="g2-badge-row">
+            <span class="g2-badge" :class="badgeClass(detailTarget.status)" x-text="detailTarget.status"></span>
+            <span class="g2-badge g2-badge--neutral" x-text="detailTarget.kind"></span>
+          </div>
+          <dl class="g2-dl">
+            <div><dt>Created</dt><dd x-text="fmtFull(detailTarget.createdAt)"></dd></div>
+            <div><dt>Scheduled</dt><dd x-text="fmtFull(detailTarget.scheduledAt)"></dd></div>
+            <div><dt>Started</dt><dd x-text="fmtFull(detailTarget.startedAt)"></dd></div>
+            <div><dt>Completed</dt><dd x-text="fmtFull(detailTarget.completedAt)"></dd></div>
+            <div><dt>Attempts</dt><dd x-text="`${detailTarget.attempts} / ${detailTarget.maxAttempts}`"></dd></div>
+            <div><dt>Priority</dt><dd x-text="detailTarget.priority"></dd></div>
+            <div x-show="detailTarget.workerId"><dt>Worker</dt><dd x-text="detailTarget.workerId"></dd></div>
+          </dl>
+          <div class="g2-detail-section">
+            <div class="g2-detail-section__label">Args (JSON)</div>
+            <pre class="g2-pre" x-text="prettyArgs"></pre>
+          </div>
+          <div class="g2-detail-section" x-show="detailTarget.lastError">
+            <div class="g2-detail-section__label">Last error</div>
+            <pre class="g2-pre g2-pre--error" x-text="detailTarget.lastError"></pre>
+          </div>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn g2-btn--primary" @click="detailAction('retry')" x-show="detailTarget.status === 'failed' || detailTarget.status === 'completed'">Requeue</button>
+          <button type="button" class="g2-btn" @click="detailAction('cancel')" x-show="detailTarget.status === 'pending' || detailTarget.status === 'running'">Cancel</button>
+          <button type="button" class="g2-btn g2-btn--danger" @click="detailAction('delete')" x-show="detailTarget.status === 'failed' || detailTarget.status === 'completed'">Delete</button>
+          <button type="button" class="g2-btn" @click="detailTarget = null">Close</button>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      window.Alpine.data('g2Jobs', () => ({
+        items: [],
+        total: 0,
+        loading: true,
+        saving: false,
+        q: '',
+        statusFilter: '',
+        kindFilter: '',
+        page: 1,
+        limit: 50,
+        summary: { pending: '—', running: '—', failed: '—', completed: '—', total: '—' },
+        kinds: [],
+        selectedIds: [],
+        detailTarget: null,
+
+        get allSelected() {
+          return this.items.length > 0 && this.items.every((j) => this.selectedIds.includes(j.id));
+        },
+        get range() {
+          if (!this.total) return '';
+          const from = (this.page - 1) * this.limit + 1;
+          const to = Math.min(this.page * this.limit, this.total);
+          return `${from}–${to} of ${this.total}`;
+        },
+        get prettyArgs() {
+          const j = this.detailTarget;
+          if (!j) return '';
+          try {
+            let txt = typeof j.args === 'string' ? j.args : JSON.stringify(j.args);
+            // El backend serializa `args` como base64 cuando es []byte.
+            if (/^[A-Za-z0-9+/]+={0,2}$/.test(txt.trim()) && !txt.trim().startsWith('{')) {
+              const dec = atob(txt);
+              if (dec.startsWith('{') || dec.startsWith('[')) txt = dec;
+            }
+            return JSON.stringify(JSON.parse(txt), null, 2);
+          } catch {
+            return typeof j.args === 'string' ? j.args : '';
+          }
+        },
+
+        async loadSummary() {
+          try {
+            const res = await fetch('/api/v1/admin/background-jobs/summary', { credentials: 'include' });
+            if (!res.ok) return;
+            this.summary = await res.json();
+          } catch (_e) {
+            /* keep dashes */
+          }
+        },
+
+        async loadKinds() {
+          try {
+            const res = await fetch('/api/v1/admin/background-jobs/kinds', { credentials: 'include' });
+            if (!res.ok) return;
+            const data = await res.json();
+            this.kinds = data?.items || [];
+          } catch (_e) {
+            this.kinds = [];
+          }
+        },
+
+        async load() {
+          this.loading = true;
+          try {
+            const params = new URLSearchParams({ limit: String(this.limit), offset: String((this.page - 1) * this.limit) });
+            if (this.statusFilter) params.set('status', this.statusFilter);
+            if (this.kindFilter) params.set('kind', this.kindFilter);
+            if (this.q.trim()) params.set('q', this.q.trim());
+            const res = await fetch('/api/v1/admin/background-jobs?' + params.toString(), { credentials: 'include' });
+            if (!res.ok) throw new Error('unauthorized');
+            const data = await res.json();
+            this.items = data?.items || [];
+            this.total = data?.total ?? 0;
+          } catch (_e) {
+            this.items = [];
+            this.total = 0;
+          } finally {
+            this.loading = false;
+          }
+        },
+
+        reload() {
+          this.page = 1;
+          this.selectedIds = [];
+          this.load();
+          this.loadSummary();
+        },
+
+        setStatus(s) { this.statusFilter = s; this.reload(); },
+
+        changePage(delta) { this.page = Math.max(1, this.page + delta); this.load(); },
+
+        toggleSelect(j) {
+          const i = this.selectedIds.indexOf(j.id);
+          if (i >= 0) this.selectedIds.splice(i, 1);
+          else this.selectedIds.push(j.id);
+        },
+        clearSelection() { this.selectedIds = []; },
+        toggleAll(checked) {
+          this.selectedIds = checked ? this.items.map((j) => j.id) : [];
+        },
+
+        async retryJob(j) { await this.jobAction(`/api/v1/admin/background-jobs/${j.id}/retry`, 'POST', j); },
+        async cancelJob(j) { await this.jobAction(`/api/v1/admin/background-jobs/${j.id}/cancel`, 'POST', j); },
+        async deleteJob(j) { await this.jobAction(`/api/v1/admin/background-jobs/${j.id}`, 'DELETE', j); },
+
+        async jobAction(url, method, _j) {
+          this.saving = true;
+          try {
+            await fetch(url, { method, credentials: 'include' });
+          } catch (_e) { /* toast-ish not available; ignore */ }
+          this.saving = false;
+          await this.reload();
+        },
+
+        async detailAction(action) {
+          const j = this.detailTarget;
+          this.detailTarget = null;
+          if (action === 'retry') await this.retryJob(j);
+          else if (action === 'cancel') await this.cancelJob(j);
+          else await this.deleteJob(j);
+        },
+        openDetails(j) { this.detailTarget = j; },
+
+        async bulkAction(action) {
+          if (!this.selectedIds.length) return;
+          const ids = this.selectedIds.slice(0, 200);
+          await fetch(`/api/v1/admin/background-jobs/bulk/${action}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ ids }),
+          });
+          await this.reload();
+        },
+
+        async filterAction(action) {
+          const body = {
+            status: this.statusFilter || '',
+            kind: this.kindFilter || '',
+            q: this.q.trim() || '',
+          };
+          await fetch(`/api/v1/admin/background-jobs/bulk/${action}-filter`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify(body),
+          });
+          await this.reload();
+        },
+
+        statusClass(s) {
+          switch (s) {
+            case 'pending': return 'g2-badge--neutral';
+            case 'running': return 'g2-badge--brand';
+            case 'failed': return 'g2-badge--danger';
+            case 'completed': return 'g2-badge--success';
+            default: return 'g2-badge--neutral';
+          }
+        },
+        badgeClass(s) { return this.statusClass(s); },
+
+        truncate(s, n) {
+          if (!s) return '—';
+          const t = String(s);
+          return t.length > n ? t.slice(0, n) + '…' : t;
+        },
+        fmtDate(d) {
+          if (!d) return '—';
+          const dt = new Date(d);
+          return isNaN(dt) ? '—' : dt.toLocaleDateString();
+        },
+        fmtFull(d) {
+          if (!d) return '—';
+          const dt = new Date(d);
+          return isNaN(dt) ? '—' : dt.toLocaleString();
+        },
+      }));
+    });
+  </script>
+</V2Layout>
