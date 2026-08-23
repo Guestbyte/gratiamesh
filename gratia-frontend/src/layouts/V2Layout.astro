@@ -139,17 +139,68 @@ const rail = railItems[activeSection] || [];
         </button>
         <span class="g2-search__kbd">⌘K</span>
 
-        <!-- Top sections nav (Foundry) -->
+        <!-- Top sections nav (Foundry) con flyout de submenú -->
         <nav class="g2-banner__nav" aria-label="Sections">
-          {sections.map((s) => (
-            <a
-              href={s.href}
-              class:list={{ 'g2-banner__link': true, 'g2-banner__link--active': activeSection === s.id }}
-              {...(s.external ? { target: '_blank', rel: 'noopener' } : {})}
-            >
-              {s.label}
-            </a>
-          ))}
+          {sections.map((s) => {
+            const items = railItems[s.id] || [];
+            const hasFlyout = items.length > 0;
+            return (
+              <div class="g2-section" :key="s.id">
+                {hasFlyout ? (
+                  <button
+                    type="button"
+                    class:list={{
+                      'g2-banner__link': true,
+                      'g2-banner__link--active': activeSection === s.id,
+                    }}
+                    @click={`setActiveSection('${s.id}')`}
+                    aria-haspopup="true"
+                    :aria-expanded={`menuOpen === '${s.id}'`}
+                  >
+                    {s.label}
+                  </button>
+                ) : (
+                  <a
+                    href={s.href}
+                    class:list={{
+                      'g2-banner__link': true,
+                      'g2-banner__link--active': activeSection === s.id,
+                    }}
+                    {...(s.external ? { target: '_blank', rel: 'noopener' } : {})}
+                  >
+                    {s.label}
+                  </a>
+                )}
+                {items.length > 0 && (
+                  <div x-show={`menuOpen === '${s.id}'`} x-cloak @click.outside="menuOpen = ''" class="g2-flyout" role="menu">
+                    {items.map((r) =>
+                      r.available ? (
+                        <a
+                          href={r.href}
+                          class="g2-flyout__item"
+                          role="menuitem"
+                          @click="menuOpen = ''"
+                        >
+                          {r.label}
+                        </a>
+                      ) : (
+                        <a
+                          href="/v2/"
+                          class="g2-flyout__item g2-flyout__item--soon"
+                          role="menuitem"
+                          title={`Coming soon (goes to Home): ${r.href}`}
+                          @click="menuOpen = ''"
+                        >
+                          {r.label}
+                          <span class="g2-badge g2-badge--soon">soon</span>
+                        </a>
+                      ),
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </nav>
 
         <div class="g2-banner__actions">
@@ -264,6 +315,7 @@ const rail = railItems[activeSection] || [];
           cmdQuery: '',
           projectOpenProject: 'GratiaMesh Dev',
           userName: '…',
+          menuOpen: '',
           commands: [
             { section: 'Discover', label: 'Knowledge', href: '/v2/' },
             { section: 'Discover', label: 'Datasources', href: '/v2/' },
@@ -283,6 +335,11 @@ const rail = railItems[activeSection] || [];
             const saved = localStorage.getItem('gratia-mesh-theme');
             this.theme = saved === 'light' ? 'light' : 'dark';
             document.documentElement.setAttribute('data-theme', this.theme);
+          },
+
+          // Al hacer click en una sección del banner, marca el submenú abierto.
+          setActiveSection(id) {
+            this.menuOpen = this.menuOpen === id ? '' : id;
           },
 
           toggleTheme() {
@@ -360,10 +417,11 @@ const rail = railItems[activeSection] || [];
         border: 1px solid var(--g2-border); border-radius: 999px; padding: 0.05rem 0.4rem;
       }
       .g2-banner__nav { display: flex; gap: 0.1rem; align-items: center; }
+      .g2-section { position: relative; }
       .g2-banner__link {
         color: var(--g2-text-2); text-decoration: none;
         padding: 0.3rem 0.7rem; border-radius: 6px; font-size: 0.85rem;
-        border-bottom: 2px solid transparent;
+        border-bottom: 2px solid transparent; display: inline-block;
       }
       .g2-banner__link:hover { color: var(--g2-text-1); background: var(--g2-surface-2); }
       .g2-banner__link--active {
@@ -371,6 +429,21 @@ const rail = railItems[activeSection] || [];
         border-bottom-color: var(--g2-brand);
         font-weight: 500;
       }
+
+      /* Flyout de submenú por sección (Foundry) */
+      .g2-flyout {
+        position: absolute; top: calc(100% + 6px); left: 0; min-width: 210px;
+        background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 8px;
+        box-shadow: var(--g2-shadow-8); z-index: 60; padding: 0.3rem;
+        display: flex; flex-direction: column; gap: 0.1rem;
+      }
+      .g2-flyout__item {
+        display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+        color: var(--g2-text-2); text-decoration: none; font-size: 0.85rem;
+        padding: 0.45rem 0.55rem; border-radius: 6px;
+      }
+      .g2-flyout__item:hover { background: var(--g2-surface-2); color: var(--g2-text-1); }
+      .g2-flyout__item--soon { color: var(--g2-text-3); }
       .g2-banner__actions { margin-left: auto; display: flex; align-items: center; gap: 0.5rem; }
 
       .g2-project { position: relative; }

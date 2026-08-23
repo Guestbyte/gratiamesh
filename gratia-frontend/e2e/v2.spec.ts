@@ -49,14 +49,39 @@ test.describe('Admin v2 (Foundry shell)', () => {
       await expect(page.locator('.g2-user').first()).toBeVisible();
     });
 
-    test('home banner reflects the active section and has no left rail', async ({ page }) => {
+    test('banner sections open flyouts with their submenu items', async ({ page }) => {
       const nav = page.locator('nav[aria-label="Sections"]');
+      // Home sigue siendo la sección activa en la portada y es un link.
       await expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute('class', /g2-banner__link--active/);
-      for (const section of ['Discover', 'Build', 'Operate', 'Manage', 'Docs']) {
-        await expect(nav.getByRole('link', { name: section })).toBeVisible();
-      }
-      // Home no tiene left pane (firma Foundry).
+      // Discover/Build/Operate/Manage son botones que abren flyout.
+      const manage = nav.getByRole('button', { name: 'Manage' });
+      await expect(manage).toBeVisible();
+      await manage.click();
+      // El flyout de Manage lista Users, LLM Providers y Settings.
+      const flyout = page.locator('.g2-flyout');
+      await expect(flyout.getByRole('menuitem', { name: 'Users', exact: true })).toBeVisible();
+      await expect(flyout.getByRole('menuitem', { name: /LLM Providers/ })).toBeVisible();
+      await expect(flyout.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
+      // Docs es un enlace externo (nueva pestaña).
+      await expect(nav.getByRole('link', { name: 'Docs' })).toBeVisible();
+      // Home no tiene left pane (firma Foundry); el submenú viene del banner.
       await expect(page.locator('.g2-rail')).toHaveCount(0);
+    });
+
+    test('flyout soon items navigate Home and available items go to Manage pages', async ({ page }) => {
+      const nav = page.locator('nav[aria-label="Sections"]');
+      await nav.getByRole('button', { name: 'Manage' }).click();
+      const flyout = page.locator('.g2-flyout');
+      await expect(flyout.getByRole('menuitem', { name: /LLM Providers/ })).toHaveClass(/g2-flyout__item--soon/);
+      // "soon" lleva a Home.
+      await flyout.getByRole('menuitem', { name: /LLM Providers/ }).click();
+      await page.waitForURL('/v2/');
+      await expect(page.getByText('Welcome to GratiaMesh v2')).toBeVisible();
+
+      await nav.getByRole('button', { name: 'Manage' }).click();
+      await flyout.getByRole('menuitem', { name: 'Users', exact: true }).click();
+      await page.waitForURL('/v2/manage/users/');
+      await expect(page.getByTestId('v2-users-new')).toBeVisible();
     });
 
     test('left rail navigates to Users and Settings', async ({ page }) => {
