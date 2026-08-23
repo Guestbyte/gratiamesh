@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"gratia/internal/db"
+	"gratia/internal/discovery"
 	"gratia/internal/embedding"
 	"gratia/internal/httpx"
 	"gratia/internal/knowledgesvc"
@@ -70,6 +71,7 @@ type UpdateKnowledgeRequest struct {
 	GraphConfig       json.RawMessage `json:"graph_config,omitempty"`
 	ExtractionMode    *string         `json:"extraction_mode,omitempty"`
 	ExtractionOCRMode *string         `json:"extraction_ocr_mode,omitempty"`
+	DiscoveryProfile  *string         `json:"discovery_profile,omitempty"`
 }
 
 // UpdateKnowledgeResponse extends the knowledge row with reindex feedback.
@@ -392,6 +394,18 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	discoveryProfileArg := pgtype.Text{Valid: false}
+	if req.DiscoveryProfile != nil {
+		normalized, derr := discovery.NormalizeProfile(*req.DiscoveryProfile)
+		if derr != nil {
+			httpx.WriteError(w, http.StatusBadRequest, derr.Error())
+			return
+		}
+		if normalized != current.DiscoveryProfile {
+			discoveryProfileArg = pgtype.Text{String: normalized, Valid: true}
+		}
+	}
+
 	scheduleChanged := false
 	syncSchedule := current.SyncSchedule
 	if req.SyncSchedule != nil &&
@@ -532,6 +546,7 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 		WebInlineConfig:   webInlineUpdate,
 		ExtractionMode:    extractionModeArg,
 		ExtractionOcrMode: extractionOCRModeArg,
+		DiscoveryProfile:  discoveryProfileArg,
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge", err)
@@ -554,6 +569,9 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp := UpdateKnowledgeResponse{GratiaKnowledge: k, ReextractRequired: reextractRequired}
+	if discoveryProfileArg.Valid {
+		knowledgesvc.MaybeEnqueueDiscoverKnowledge(ctx, queries, id, "profile_change")
+	}
 	if embeddingChanged {
 		if err := knowledgesvc.EnqueueKnowledgeReindex(ctx, queries, id, "embedding_change"); err != nil {
 			if errors.Is(err, knowledgesvc.ErrIndexInProgress) {

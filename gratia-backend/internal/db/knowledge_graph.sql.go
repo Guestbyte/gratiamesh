@@ -39,7 +39,7 @@ INSERT INTO gratia.knowledge (
     name, description, source_type, status, graph_config, graph_write_enabled
 )
 VALUES ($1, $2, 'graph', 'ready', COALESCE($3::jsonb, '{}'), false)
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile
 `
 
 type CreateGraphKnowledgeCollectionParams struct {
@@ -103,6 +103,7 @@ func (q *Queries) CreateGraphKnowledgeCollection(ctx context.Context, arg Create
 		&i.Microsoft365DriveID,
 		&i.ExtractionMode,
 		&i.ExtractionOcrMode,
+		&i.DiscoveryProfile,
 	)
 	return i, err
 }
@@ -685,7 +686,7 @@ SET name = $1,
     graph_config = $4,
     updated_at = now()
 WHERE id = $5 AND source_type = 'graph'
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile
 `
 
 type UpdateGraphKnowledgeSettingsParams struct {
@@ -757,6 +758,7 @@ func (q *Queries) UpdateGraphKnowledgeSettings(ctx context.Context, arg UpdateGr
 		&i.Microsoft365DriveID,
 		&i.ExtractionMode,
 		&i.ExtractionOcrMode,
+		&i.DiscoveryProfile,
 	)
 	return i, err
 }
@@ -837,7 +839,7 @@ UPDATE gratia.knowledge
 SET embedding_llm_id = $1,
     updated_at = now()
 WHERE id = $2
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile
 `
 
 type UpdateKnowledgeEmbeddingLLMParams struct {
@@ -900,6 +902,7 @@ func (q *Queries) UpdateKnowledgeEmbeddingLLM(ctx context.Context, arg UpdateKno
 		&i.Microsoft365DriveID,
 		&i.ExtractionMode,
 		&i.ExtractionOcrMode,
+		&i.DiscoveryProfile,
 	)
 	return i, err
 }
@@ -909,7 +912,7 @@ UPDATE gratia.knowledge
 SET graph_config = $1,
     updated_at = now()
 WHERE id = $2
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile
 `
 
 type UpdateKnowledgeGraphConfigParams struct {
@@ -972,6 +975,7 @@ func (q *Queries) UpdateKnowledgeGraphConfig(ctx context.Context, arg UpdateKnow
 		&i.Microsoft365DriveID,
 		&i.ExtractionMode,
 		&i.ExtractionOcrMode,
+		&i.DiscoveryProfile,
 	)
 	return i, err
 }

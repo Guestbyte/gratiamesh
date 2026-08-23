@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"gratia/internal/db"
+	"gratia/internal/discovery"
 	"gratia/internal/embedding"
 	"gratia/internal/graphsvc"
 	"gratia/internal/httpx"
@@ -47,6 +48,7 @@ type CreateKnowledgeCollectionRequest struct {
 	Microsoft365Recursive      *bool           `json:"microsoft365_recursive,omitempty"`
 	ExtractionMode             string          `json:"extraction_mode,omitempty"`
 	ExtractionOCRMode          string          `json:"extraction_ocr_mode,omitempty"`
+	DiscoveryProfile           string          `json:"discovery_profile,omitempty"`
 }
 
 type KnowledgeDetailResponse struct {
@@ -262,6 +264,12 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	discoveryProfile, discErr := discovery.NormalizeProfile(req.DiscoveryProfile)
+	if discErr != nil {
+		httpx.WriteError(w, http.StatusBadRequest, discErr.Error())
+		return
+	}
+
 	k, err := queries.CreateKnowledgeCollection(ctx, db.CreateKnowledgeCollectionParams{
 		Name:                       req.Name,
 		Description:                pgtype.Text{String: req.Description, Valid: req.Description != ""},
@@ -288,6 +296,7 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		SyncSchedule:               pgtype.Text{String: strings.TrimSpace(req.SyncSchedule), Valid: strings.TrimSpace(req.SyncSchedule) != ""},
 		NextSyncAt:                 nextSync,
 		ExtractionMode:             extractionMode,
+		DiscoveryProfile:           discoveryProfile,
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge_collections", err)

@@ -365,6 +365,8 @@ func (r *Runner) workerFor(kind string) func(context.Context, *Job) error {
 		return newExtractEntitiesWorker(r.Queries).Work
 	case KindReembedGraphEntities:
 		return (&ReembedGraphEntitiesWorker{Queries: r.Queries}).Work
+	case KindDiscoverKnowledge:
+		return (&discoverKnowledgeWorker{q: r.Queries}).Work
 	default:
 		return nil
 	}

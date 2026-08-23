@@ -144,6 +144,7 @@ func reindexKnowledgeUnlockedLocked(ctx context.Context, q *db.Queries, knowledg
 	enqueueGraphExtractionJobs(ctx, q, knowledgeID)
 
 	_ = RefreshKnowledgeStatus(ctx, q, knowledgeID)
+	MaybeEnqueueDiscoverKnowledge(ctx, q, knowledgeID, "reindex")
 	if k, e := q.GetKnowledgeByID(ctx, knowledgeID); e == nil {
 		res.Status = k.Status
 	}

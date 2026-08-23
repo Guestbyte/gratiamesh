@@ -182,6 +182,12 @@ WHERE j.kind = 'ReindexKnowledgeJob'
   AND j.status IN ('pending', 'running')
   AND (j.args->>'knowledge_id')::uuid = @kid::uuid;
 
+-- name: CountPendingDiscoveryJobsForKnowledge :one
+SELECT COUNT(*)::bigint FROM gratia.background_jobs AS j
+WHERE j.kind = 'DiscoverKnowledgeJob'
+  AND j.status IN ('pending', 'running')
+  AND (j.args->>'knowledge_id')::uuid = @kid::uuid;
+
 -- name: CountRunningIngestJobsForKnowledge :one
 SELECT COUNT(*)::bigint
 FROM gratia.background_jobs j

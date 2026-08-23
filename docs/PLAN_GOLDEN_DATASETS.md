@@ -155,7 +155,7 @@ Handling sugerido: clientes **mask**; empleados e IBAN empleado **block**; tarje
 
 | Ítem | Complejidad / ~LOC / riesgo / superficie / verificación |
 |------|--------------------------------------------------------|
-| MVP Data Intelligence inbox ([PLAN_KNOWLEDGE_DISCOVERY](PLAN_KNOWLEDGE_DISCOVERY.md)) | `L` / ~1–1.5k / medio / jobs+UI+bind / golden inventarios + E2E |
+| MVP Data Intelligence inbox ([PLAN_KNOWLEDGE_DISCOVERY](PLAN_KNOWLEDGE_DISCOVERY.md)) | I1+I2 ✅ · I3 bandeja `L` / ~400 / medio / handlers+UI / golden inventarios |
 | Harness assert keywords / status (opcional) | `M` / ~200 / bajo / scripts o CLI / smoke ingest |
 | Extender `pii_type` enum (`iban`, health) en mig | `S` / ~50 SQL+Go / medio / dataproducts / unit |
 | Knowledge RRHH aislado + PAR | `L` / ~500 / alto / auth+retrieval / E2E |

@@ -1312,13 +1312,17 @@
       if (sourceType !== 'graph') {
         body.embedding_llm_id = embeddingLlmId;
       }
-      const extractionMode = document.getElementById('create-extraction-mode')?.value || 'inherit';
+      const extractionMode = document.getElementById('create-extraction-mode')?.value || 'auto';
       if (extractionMode) {
         body.extraction_mode = extractionMode;
       }
       const extractionOCRMode = document.getElementById('create-extraction-ocr-mode')?.value || 'inherit';
       if (extractionOCRMode) {
         body.extraction_ocr_mode = extractionOCRMode;
+      }
+      const discoveryProfile = document.getElementById('create-discovery-profile')?.value || 'off';
+      if (discoveryProfile) {
+        body.discovery_profile = discoveryProfile;
       }
       if (body.source_type === 's3') {
         const probe = buildS3ProbePayload();
@@ -1993,7 +1997,7 @@
 
     function docCanRetry(d) {
       const s = docDisplayStatus(d);
-      return s === 'error' || docIsInProgress(d) || isDocStale(d);
+      return s === 'error' || s === 'skipped' || docIsInProgress(d) || isDocStale(d);
     }
 
     function docStatusBadge(status) {
@@ -2003,11 +2007,11 @@
           ? 'badge-success'
           : s === 'error'
             ? 'badge-error'
-            : s === 'queued'
+            : s === 'skipped' || s === 'queued'
               ? 'badge-warning'
               : 'badge-info';
       const label =
-        s === 'queued' ? 'queued' : s === 'processing' ? 'processing' : s;
+        s === 'skipped' ? 'Omitido' : s === 'queued' ? 'queued' : s === 'processing' ? 'processing' : s;
       return `<span class="badge ${cls} text-xs">${escapeHtml(label)}</span>`;
     }
 
@@ -3881,6 +3885,10 @@
       if (extractionOCRSel) {
         extractionOCRSel.value = k.extractionOcrMode || k.extraction_ocr_mode || 'inherit';
       }
+      const discoveryProfileSel = document.getElementById('edit-discovery-profile');
+      if (discoveryProfileSel) {
+        discoveryProfileSel.value = k.discoveryProfile || k.discovery_profile || 'off';
+      }
       const currentLlm = k.embeddingLlmId || k.embedding_llm_id || '';
       const llmId =
         currentLlm && typeof currentLlm === 'object'
@@ -3951,6 +3959,14 @@
           const newOCR = extractionOCRSel.value || 'inherit';
           if (newOCR !== prevOCR) {
             payload.extraction_ocr_mode = newOCR;
+          }
+        }
+        const discoveryProfileSel = document.getElementById('edit-discovery-profile');
+        if (discoveryProfileSel) {
+          const prevDisc = (currentKnowledge?.discoveryProfile || currentKnowledge?.discovery_profile || 'off');
+          const newDisc = discoveryProfileSel.value || 'off';
+          if (newDisc !== prevDisc) {
+            payload.discovery_profile = newDisc;
           }
         }
         if (st === 'graph') {
@@ -4147,12 +4163,13 @@
       loadKnowledge();
     }
 
-    /** Show amber banner when extraction mode is internal (Fase 1 text-only). */
+    /** Show amber banner when extraction mode is internal or auto. */
     function updateExtractionModeHint(prefix) {
       const sel = document.getElementById(prefix + '-extraction-mode');
       const hint = document.getElementById(prefix + '-extraction-internal-hint');
       if (!sel || !hint) return;
-      hint.classList.toggle('hidden', (sel.value || '') !== 'internal');
+      const v = sel.value || '';
+      hint.classList.toggle('hidden', v !== 'internal' && v !== 'auto');
     }
     window.updateExtractionModeHint = updateExtractionModeHint;
 

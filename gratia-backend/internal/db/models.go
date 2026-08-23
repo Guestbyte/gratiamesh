@@ -105,7 +105,7 @@ type GratiaAppSetting struct {
 	DefaultAgentTokenQuota    []byte             `db:"default_agent_token_quota" json:"defaultAgentTokenQuota"`
 	DefaultLLMTokenQuota      []byte             `db:"default_llm_token_quota" json:"defaultLlmTokenQuota"`
 	TokenQuotaTimezone        string             `db:"token_quota_timezone" json:"tokenQuotaTimezone"`
-	// Global default extraction backend. tika = Apache Tika sidecar (default). internal = in-process Go stack (Fase 2+).
+	// tika | internal | auto (per-document MIME router: internal-capable → Go stack, else Tika)
 	ExtractionMode string `db:"extraction_mode" json:"extractionMode"`
 	// Reserved for Fase 3 — toggles Bifrost multimodal OCR for scanned PDFs. Currently a no-op flag.
 	ExtractionOcrEnabled bool `db:"extraction_ocr_enabled" json:"extractionOcrEnabled"`
@@ -300,6 +300,37 @@ type GratiaDatasource struct {
 	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 }
 
+type GratiaDiscoveryFinding struct {
+	ID            uuid.UUID          `db:"id" json:"id"`
+	KnowledgeID   uuid.UUID          `db:"knowledge_id" json:"knowledgeId"`
+	RunID         uuid.NullUUID      `db:"run_id" json:"runId"`
+	DocumentID    uuid.NullUUID      `db:"document_id" json:"documentId"`
+	FindingType   string             `db:"finding_type" json:"findingType"`
+	Status        string             `db:"status" json:"status"`
+	Payload       []byte             `db:"payload" json:"payload"`
+	Evidence      []byte             `db:"evidence" json:"evidence"`
+	Confidence    float32            `db:"confidence" json:"confidence"`
+	DetectedBy    string             `db:"detected_by" json:"detectedBy"`
+	OwnerFunction pgtype.Text        `db:"owner_function" json:"ownerFunction"`
+	PiiHandling   pgtype.Text        `db:"pii_handling" json:"piiHandling"`
+	PromotedTo    uuid.NullUUID      `db:"promoted_to" json:"promotedTo"`
+	Fingerprint   string             `db:"fingerprint" json:"fingerprint"`
+	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
+type GratiaDiscoveryRun struct {
+	ID          uuid.UUID          `db:"id" json:"id"`
+	KnowledgeID uuid.UUID          `db:"knowledge_id" json:"knowledgeId"`
+	Profile     string             `db:"profile" json:"profile"`
+	Status      string             `db:"status" json:"status"`
+	StartedAt   pgtype.Timestamptz `db:"started_at" json:"startedAt"`
+	FinishedAt  pgtype.Timestamptz `db:"finished_at" json:"finishedAt"`
+	ErrorText   pgtype.Text        `db:"error_text" json:"errorText"`
+	Details     []byte             `db:"details" json:"details"`
+	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
 type GratiaFailedJob struct {
 	ID         uuid.UUID          `db:"id" json:"id"`
 	JobKind    string             `db:"job_kind" json:"jobKind"`
@@ -375,10 +406,12 @@ type GratiaKnowledge struct {
 	Microsoft365LastDeltaToken pgtype.Text        `db:"microsoft365_last_delta_token" json:"microsoft365LastDeltaToken"`
 	Microsoft365SiteID         pgtype.Text        `db:"microsoft365_site_id" json:"microsoft365SiteId"`
 	Microsoft365DriveID        pgtype.Text        `db:"microsoft365_drive_id" json:"microsoft365DriveId"`
-	// inherit = app_settings.extraction_mode; tika|internal = override. Applies to all documents in this knowledge.
+	// inherit = app_settings; tika|internal|auto = override. auto routes per document MIME.
 	ExtractionMode string `db:"extraction_mode" json:"extractionMode"`
 	// inherit = app_settings.extraction_ocr_enabled; on|off = force OCR for this collection (mode internal only).
 	ExtractionOcrMode string `db:"extraction_ocr_mode" json:"extractionOcrMode"`
+	// Data Intelligence: off|lite|standard|deep. lite=L0+L1 (no LLM). Post-ingest async discovery.
+	DiscoveryProfile string `db:"discovery_profile" json:"discoveryProfile"`
 }
 
 type GratiaKnowledgeChunk struct {
@@ -391,19 +424,20 @@ type GratiaKnowledgeChunk struct {
 }
 
 type GratiaKnowledgeDocument struct {
-	ID            uuid.UUID          `db:"id" json:"id"`
-	KnowledgeID   uuid.UUID          `db:"knowledge_id" json:"knowledgeId"`
-	FileName      string             `db:"file_name" json:"fileName"`
-	ContentType   pgtype.Text        `db:"content_type" json:"contentType"`
-	FileSize      pgtype.Int8        `db:"file_size" json:"fileSize"`
-	StorageKey    pgtype.Text        `db:"storage_key" json:"storageKey"`
-	ExtractedText pgtype.Text        `db:"extracted_text" json:"extractedText"`
-	Status        string             `db:"status" json:"status"`
-	SourceURI     pgtype.Text        `db:"source_uri" json:"sourceUri"`
-	ErrorCount    int32              `db:"error_count" json:"errorCount"`
-	LastError     pgtype.Text        `db:"last_error" json:"lastError"`
-	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"createdAt"`
-	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	ID            uuid.UUID   `db:"id" json:"id"`
+	KnowledgeID   uuid.UUID   `db:"knowledge_id" json:"knowledgeId"`
+	FileName      string      `db:"file_name" json:"fileName"`
+	ContentType   pgtype.Text `db:"content_type" json:"contentType"`
+	FileSize      pgtype.Int8 `db:"file_size" json:"fileSize"`
+	StorageKey    pgtype.Text `db:"storage_key" json:"storageKey"`
+	ExtractedText pgtype.Text `db:"extracted_text" json:"extractedText"`
+	// pending|extracting|embedding|ready|error|skipped. skipped = omitted (e.g. auto + Tika off + MIME not internal-capable).
+	Status     string             `db:"status" json:"status"`
+	SourceURI  pgtype.Text        `db:"source_uri" json:"sourceUri"`
+	ErrorCount int32              `db:"error_count" json:"errorCount"`
+	LastError  pgtype.Text        `db:"last_error" json:"lastError"`
+	CreatedAt  pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt  pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 }
 
 type GratiaKnowledgeGraphChunkLink struct {
