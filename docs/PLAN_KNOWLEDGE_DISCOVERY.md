@@ -1,6 +1,6 @@
 # PLAN_KNOWLEDGE_DISCOVERY.md — Hallazgos post-ingest (PII, glosario, DP)
 
-> **Estado:** I1–I3 ✅ · **I3.5 graph-read** ✅ (2026-08-23) · certify/promote (I4) ⬜ · **Data Intelligence** Off\|Light\|Standard\|Deep  
+> **Estado:** I1–I4 ✅ (2026-08-23) · I4+ Parquet/`lookup_definition` ⬜ · **Data Intelligence** Off\|Light\|Standard\|Deep  
 > **No es:** runtime OWL/SPARQL · DuckDB data agent completo · PAR/ACL doc-level · cross-knowledge ER V1
 
 **Refs:** NN 21 · [`DATA_AGENT_PLAN.md`](DATA_AGENT_PLAN.md) §4.2 · [`OWL.md`](OWL.md) §10 · [`PLAN_GOLDEN_DATASETS.md`](PLAN_GOLDEN_DATASETS.md) · `fixtures/golden/domain-acme/{pii,glossary}-inventory.md`
@@ -15,8 +15,8 @@
 | **I2** | `discovery_runs` + `discovery_findings`, `DiscoverKnowledgeJob` L0+L1, enqueue post-ready/reindex | ✅ mig `00046`, `internal/discovery/`, worker + hook |
 | **I3** | Bandeja API+UI findings (validate/reject) | ✅ list/patch + detail panel + Run scan |
 | **I3.5** | Light lee grafo vinculado (agent `knowledge_ids`) → glossary / entity DP / relationship findings (`detected_by=graph`) | ✅ `scan_graph.go` + worker ReadGraph; no re-extract LLM |
-| **I4** | Certify/promote → `pii_registry` / `glossary` / `data_products` + `promoted_to` | ⬜ |
-| **I4+** | Parquet snapshot · agent bind a catálogo `production` | ⬜ |
+| **I4** | Certify/promote → `pii_registry` / `glossary` / `data_products` + `promoted_to` | ✅ mig `00047`, `discovery.PromoteFinding`, PATCH validate, `GET …/catalog`, agent `data_product_ids`/`glossary_ids` |
+| **I4+** | Parquet snapshot · `lookup_definition` tool · UI bind agent completa | ⬜ |
 
 **Código:** `gratia-backend/internal/discovery/` (+ `scan_graph.go`), `internal/jobs/worker_discover_knowledge.go`, `internal/knowledgesvc/discovery_enqueue.go`, `migrations/00045_*`, `00046_*`.
 

@@ -28,6 +28,8 @@ type agentResponse struct {
 	Enabled             bool                   `json:"enabled"`
 	AvatarURL           pgtype.Text            `json:"avatarUrl"`
 	KnowledgeIds        []uuid.UUID            `json:"knowledgeIds"`
+	DataProductIds      []uuid.UUID            `json:"dataProductIds"`
+	GlossaryIds         []uuid.UUID            `json:"glossaryIds"`
 	ChatMemoryLimit     int32                  `json:"chatMemoryLimit"`
 	CreatedAt           pgtype.Timestamptz     `json:"createdAt"`
 	UpdatedAt           pgtype.Timestamptz     `json:"updatedAt"`
@@ -64,6 +66,8 @@ func newAgentResponse(a db.GratiaAgent) agentResponse {
 		Enabled:             a.Enabled,
 		AvatarURL:           a.AvatarURL,
 		KnowledgeIds:        a.KnowledgeIds,
+		DataProductIds:      a.DataProductIds,
+		GlossaryIds:         a.GlossaryIds,
 		ChatMemoryLimit:     a.ChatMemoryLimit,
 		CreatedAt:           a.CreatedAt,
 		UpdatedAt:           a.UpdatedAt,

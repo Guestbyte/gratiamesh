@@ -40,6 +40,7 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/findings/{fid}", deps.withAuth(http.HandlerFunc(handlers.GetDiscoveryFinding)), nil)
 	s.registerRoute(http.MethodPatch, "/api/v1/knowledge/{id}/findings/{fid}", deps.withAdmin(http.HandlerFunc(handlers.UpdateDiscoveryFinding)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/discover", deps.withAdmin(http.HandlerFunc(handlers.RunDiscoveryKnowledge)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/catalog", deps.withAuth(http.HandlerFunc(handlers.ListKnowledgeCatalog)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-s3", deps.withAdmin(http.HandlerFunc(handlers.SyncKnowledgeS3)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-drive", deps.withAdmin(http.HandlerFunc(handlers.SyncKnowledgeDrive)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-git", deps.withAdmin(http.HandlerFunc(handlers.SyncKnowledgeGit)), nil)
