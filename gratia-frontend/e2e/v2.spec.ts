@@ -58,11 +58,18 @@ test.describe('Admin v2 (Foundry shell)', () => {
       const manage = nav.getByRole('button', { name: 'Manage' });
       await expect(manage).toBeVisible();
       await manage.click();
+      // El botón de sección con flyout muestra la flecha/caret indicativa de menú.
+      await expect(manage.locator('svg.g2-banner__caret')).toBeVisible();
       // El flyout de Manage lista Users y Settings (LLM Providers ya no existe por separado).
-      const flyout = page.locator('.g2-flyout');
+      const flyout = nav.locator('.g2-flyout', { hasText: 'Settings' });
       await expect(flyout.getByRole('menuitem', { name: 'Users', exact: true })).toBeVisible();
       await expect(flyout.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
       await expect(flyout.getByRole('menuitem', { name: /LLM Providers/ })).toHaveCount(0);
+      // Se cierra al salir (mouseleave del .g2-section) y vuelve a abrir con hover (no solo click).
+      await page.mouse.move(0, 0);
+      await expect(flyout).toBeHidden();
+      await nav.getByRole('button', { name: 'Build' }).hover();
+      await expect(nav.locator('.g2-flyout', { hasText: 'Models' }).getByRole('menuitem', { name: 'Models', exact: true })).toBeVisible();
       // Docs se movió al footer (ya no está en el banner).
       await expect(nav.getByRole('link', { name: 'Docs' })).toHaveCount(0);
       await expect(page.getByTestId('v2-footer').getByRole('link', { name: 'API Docs' })).toBeVisible();
