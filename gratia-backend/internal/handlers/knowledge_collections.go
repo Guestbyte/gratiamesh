@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -19,33 +20,33 @@ import (
 )
 
 type CreateKnowledgeCollectionRequest struct {
-	Name                string          `json:"name"`
-	Description         string          `json:"description,omitempty"`
-	SourceType          string          `json:"source_type"`
-	FeedURL             string          `json:"feed_url,omitempty"`
-	S3Prefix            string          `json:"s3_prefix,omitempty"`
-	S3Bucket            string          `json:"s3_bucket,omitempty"`
-	S3ConnectionMode    string          `json:"s3_connection_mode,omitempty"`
-	DatasourceID        string          `json:"datasource_id,omitempty"`
-	S3InlineConfig      json.RawMessage `json:"s3_inline_config,omitempty"`
-	DriveConnectionMode string          `json:"drive_connection_mode,omitempty"`
-	DriveInlineConfig   json.RawMessage `json:"drive_inline_config,omitempty"`
-	DriveFolderID       string          `json:"drive_folder_id,omitempty"`
-	GitConnectionMode   string          `json:"git_connection_mode,omitempty"`
-	GitInlineConfig     json.RawMessage `json:"git_inline_config,omitempty"`
-	GitPathPrefix       string          `json:"git_path_prefix,omitempty"`
-	GitBranch           string          `json:"git_branch,omitempty"`
-	WebInlineConfig     json.RawMessage `json:"web_inline_config,omitempty"`
-	SyncSchedule        string          `json:"sync_schedule,omitempty"`
-	EmbeddingLLMID      string          `json:"embedding_llm_id"`
-	GraphConfig                 json.RawMessage `json:"graph_config,omitempty"`
-	Microsoft365ConnectionMode  string          `json:"microsoft365_connection_mode,omitempty"`
-	Microsoft365InlineConfig    json.RawMessage `json:"microsoft365_inline_config,omitempty"`
-	Microsoft365FolderPath      string          `json:"microsoft365_folder_path,omitempty"`
-	Microsoft365FilePattern     string          `json:"microsoft365_file_pattern,omitempty"`
-	Microsoft365Recursive       *bool           `json:"microsoft365_recursive,omitempty"`
-	ExtractionMode              string          `json:"extraction_mode,omitempty"`
-	ExtractionOCRMode           string          `json:"extraction_ocr_mode,omitempty"`
+	Name                       string          `json:"name"`
+	Description                string          `json:"description,omitempty"`
+	SourceType                 string          `json:"source_type"`
+	FeedURL                    string          `json:"feed_url,omitempty"`
+	S3Prefix                   string          `json:"s3_prefix,omitempty"`
+	S3Bucket                   string          `json:"s3_bucket,omitempty"`
+	S3ConnectionMode           string          `json:"s3_connection_mode,omitempty"`
+	DatasourceID               string          `json:"datasource_id,omitempty"`
+	S3InlineConfig             json.RawMessage `json:"s3_inline_config,omitempty"`
+	DriveConnectionMode        string          `json:"drive_connection_mode,omitempty"`
+	DriveInlineConfig          json.RawMessage `json:"drive_inline_config,omitempty"`
+	DriveFolderID              string          `json:"drive_folder_id,omitempty"`
+	GitConnectionMode          string          `json:"git_connection_mode,omitempty"`
+	GitInlineConfig            json.RawMessage `json:"git_inline_config,omitempty"`
+	GitPathPrefix              string          `json:"git_path_prefix,omitempty"`
+	GitBranch                  string          `json:"git_branch,omitempty"`
+	WebInlineConfig            json.RawMessage `json:"web_inline_config,omitempty"`
+	SyncSchedule               string          `json:"sync_schedule,omitempty"`
+	EmbeddingLLMID             string          `json:"embedding_llm_id"`
+	GraphConfig                json.RawMessage `json:"graph_config,omitempty"`
+	Microsoft365ConnectionMode string          `json:"microsoft365_connection_mode,omitempty"`
+	Microsoft365InlineConfig   json.RawMessage `json:"microsoft365_inline_config,omitempty"`
+	Microsoft365FolderPath     string          `json:"microsoft365_folder_path,omitempty"`
+	Microsoft365FilePattern    string          `json:"microsoft365_file_pattern,omitempty"`
+	Microsoft365Recursive      *bool           `json:"microsoft365_recursive,omitempty"`
+	ExtractionMode             string          `json:"extraction_mode,omitempty"`
+	ExtractionOCRMode          string          `json:"extraction_ocr_mode,omitempty"`
 }
 
 type KnowledgeDetailResponse struct {
@@ -244,14 +245,9 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	extractionMode := strings.TrimSpace(req.ExtractionMode)
-	switch extractionMode {
-	case "", "inherit", "tika", "internal":
-		if extractionMode == "" {
-			extractionMode = "inherit"
-		}
-	default:
-		httpx.WriteError(w, http.StatusBadRequest, "extraction_mode must be one of inherit|tika|internal")
+	extractionMode, modeErr := normalizeCreateExtractionMode(sourceType, req.ExtractionMode)
+	if modeErr != nil {
+		httpx.WriteError(w, http.StatusBadRequest, modeErr.Error())
 		return
 	}
 
@@ -267,22 +263,22 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 	}
 
 	k, err := queries.CreateKnowledgeCollection(ctx, db.CreateKnowledgeCollectionParams{
-		Name:             req.Name,
-		Description:      pgtype.Text{String: req.Description, Valid: req.Description != ""},
-		SourceType:       sourceType,
-		S3Prefix:         pgtype.Text{String: strings.Trim(s3Prefix, "/"), Valid: s3Prefix != ""},
-		S3Bucket:         s3Bucket,
-		EmbeddingLLMID:   uuid.NullUUID{UUID: embeddingLLMID, Valid: true},
-		S3ConnectionMode:    connMode,
-		DatasourceID:        datasourceID,
-		S3InlineConfig:      inlineConfig,
-		DriveConnectionMode: driveConnMode,
-		DriveInlineConfig:   driveInline,
-		DriveFolderID:       driveFolder,
-		GitConnectionMode:   gitConnMode,
-		GitInlineConfig:     gitInline,
-		GitPathPrefix:       gitPathPrefix,
-		GitBranch:           gitBranch,
+		Name:                       req.Name,
+		Description:                pgtype.Text{String: req.Description, Valid: req.Description != ""},
+		SourceType:                 sourceType,
+		S3Prefix:                   pgtype.Text{String: strings.Trim(s3Prefix, "/"), Valid: s3Prefix != ""},
+		S3Bucket:                   s3Bucket,
+		EmbeddingLLMID:             uuid.NullUUID{UUID: embeddingLLMID, Valid: true},
+		S3ConnectionMode:           connMode,
+		DatasourceID:               datasourceID,
+		S3InlineConfig:             inlineConfig,
+		DriveConnectionMode:        driveConnMode,
+		DriveInlineConfig:          driveInline,
+		DriveFolderID:              driveFolder,
+		GitConnectionMode:          gitConnMode,
+		GitInlineConfig:            gitInline,
+		GitPathPrefix:              gitPathPrefix,
+		GitBranch:                  gitBranch,
 		WebInlineConfig:            webInline,
 		Microsoft365ConnectionMode: m365ConnMode,
 		Microsoft365InlineConfig:   m365Inline,
@@ -290,8 +286,8 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		Microsoft365FilePattern:    m365Pattern,
 		Microsoft365Recursive:      m365Recursive,
 		SyncSchedule:               pgtype.Text{String: strings.TrimSpace(req.SyncSchedule), Valid: strings.TrimSpace(req.SyncSchedule) != ""},
-		NextSyncAt:          nextSync,
-		ExtractionMode:      extractionMode,
+		NextSyncAt:                 nextSync,
+		ExtractionMode:             extractionMode,
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge_collections", err)
@@ -553,3 +549,20 @@ func ListKnowledgeIndexRuns(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(out)
 }
 
+// normalizeCreateExtractionMode validates create-time extraction_mode.
+// Empty → auto for file-like sources, inherit for graph (D26).
+func normalizeCreateExtractionMode(sourceType, mode string) (string, error) {
+	extractionMode := strings.TrimSpace(mode)
+	switch extractionMode {
+	case "", "inherit", "tika", "internal", "auto":
+		if extractionMode == "" {
+			if sourceType == "graph" {
+				return "inherit", nil
+			}
+			return "auto", nil
+		}
+		return extractionMode, nil
+	default:
+		return "", fmt.Errorf("extraction_mode must be one of inherit|tika|internal|auto")
+	}
+}

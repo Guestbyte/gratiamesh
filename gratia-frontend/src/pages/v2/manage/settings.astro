@@ -220,6 +220,7 @@ export const prerender = true;
                 <select x-model="form.extraction_mode" class="g2-input g2-input--select" data-testid="v2-settings-extr-mode">
                   <option value="tika">Apache Tika (external)</option>
                   <option value="internal">Internal (OCR + native)</option>
+                  <option value="auto">Auto (per format)</option>
                 </select>
               </div>
             </div>
@@ -233,7 +234,7 @@ export const prerender = true;
                   <input
                     type="checkbox"
                     x-model="form.extraction_ocr_enabled"
-                    :disabled="form.extraction_mode !== 'internal'"
+                    :disabled="form.extraction_mode !== 'internal' && form.extraction_mode !== 'auto'"
                     data-testid="v2-settings-extr-ocr"
                   />
                   <span class="g2-switch__track" aria-hidden="true"></span>

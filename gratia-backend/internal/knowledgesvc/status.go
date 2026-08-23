@@ -16,13 +16,10 @@ const ErrDegradedNoEmbeddings = "chunks indexed but embeddings missing; reindex 
 // RefreshKnowledgeStatus aggregates per-document statuses onto the
 // parent knowledge row using these rules:
 //   - no documents at all       → "pending"
-//   - every document ready      → "ready" (or "degraded" if chunks lack embeddings)
-//   - at least one ready        → "ready" / "degraded" (partial success is still useful)
+//   - every document ready/skipped → "ready" (or "degraded" if chunks lack embeddings)
+//   - at least one ready        → "ready" / "degraded"
 //   - only errors, none ready   → "error"
 //   - otherwise (still ingesting)→ "embedding"
-//
-// The "embedding" name is historical; it covers any non-terminal state
-// (extracting, chunking, etc.).
 func RefreshKnowledgeStatus(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID) error {
 	rows, err := q.CountKnowledgeDocumentsByStatus(ctx, knowledgeID)
 	if err != nil {
@@ -31,7 +28,7 @@ func RefreshKnowledgeStatus(ctx context.Context, q *db.Queries, knowledgeID uuid
 	if len(rows) == 0 {
 		return q.UpdateKnowledgeStatus(ctx, db.UpdateKnowledgeStatusParams{ID: knowledgeID, Status: "pending"})
 	}
-	var total, ready, errCount int64
+	var total, ready, errCount, skipped int64
 	for _, r := range rows {
 		total += r.Count
 		switch r.Status {
@@ -39,9 +36,11 @@ func RefreshKnowledgeStatus(ctx context.Context, q *db.Queries, knowledgeID uuid
 			ready = r.Count
 		case "error":
 			errCount = r.Count
+		case "skipped":
+			skipped = r.Count
 		}
 	}
-	status := EffectiveKnowledgeStatus(total, ready, errCount)
+	status := EffectiveKnowledgeStatus(total, ready, errCount, skipped)
 	status, degraded := ApplyEmbeddingCoverageStatus(ctx, q, knowledgeID, status)
 	if degraded {
 		_ = q.UpdateKnowledgeError(ctx, db.UpdateKnowledgeErrorParams{
@@ -55,12 +54,14 @@ func RefreshKnowledgeStatus(ctx context.Context, q *db.Queries, knowledgeID uuid
 }
 
 // EffectiveKnowledgeStatus derives collection status from document counts.
-func EffectiveKnowledgeStatus(total, ready, errCount int64) string {
+// skipped (MIME omit) does not block ready.
+func EffectiveKnowledgeStatus(total, ready, errCount, skipped int64) string {
 	if total == 0 {
 		return "pending"
 	}
+	ok := ready + skipped
 	switch {
-	case ready == total:
+	case ok == total:
 		return "ready"
 	case errCount > 0 && ready == 0:
 		return "error"
@@ -100,4 +101,27 @@ func markDocError(ctx context.Context, q *db.Queries, docID, knowledgeID uuid.UU
 		ID:        knowledgeID,
 		LastError: pgtype.Text{String: msg, Valid: true},
 	})
+}
+
+// markDocSkipped sets status=skipped with a stable reason code in last_error.
+func markDocSkipped(ctx context.Context, q *db.Queries, docID, knowledgeID uuid.UUID, reason string) {
+	msg := reason
+	if msg == "" {
+		msg = "skipped"
+	}
+	doc, err := q.GetKnowledgeDocumentByID(ctx, docID)
+	if err != nil {
+		return
+	}
+	_, _ = q.UpdateKnowledgeDocument(ctx, db.UpdateKnowledgeDocumentParams{
+		ID:            docID,
+		FileName:      doc.FileName,
+		ContentType:   doc.ContentType,
+		FileSize:      doc.FileSize,
+		StorageKey:    doc.StorageKey,
+		ExtractedText: doc.ExtractedText,
+		Status:        "skipped",
+		LastError:     pgtype.Text{String: msg, Valid: true},
+	})
+	_ = RefreshKnowledgeStatus(ctx, q, knowledgeID)
 }

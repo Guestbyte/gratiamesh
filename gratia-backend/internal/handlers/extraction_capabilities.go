@@ -15,15 +15,19 @@ import (
 // ExtractionCapabilitiesResponse summarises what the in-process extraction
 // stack can and cannot do, plus OCR readiness for Fase 3.
 type ExtractionCapabilitiesResponse struct {
-	GlobalMode           string              `json:"global_mode"`
-	MaxBytes             int64               `json:"max_bytes"`
-	TikaReachable        bool                `json:"tika_reachable"`
-	InternalContentTypes []string            `json:"internal_content_types"`
-	TikaContentTypes     []string            `json:"tika_content_types"`
-	OCREnabled           bool                `json:"ocr_enabled"`
-	OCRReady             bool                `json:"ocr_ready"`
-	OCRLLMID             string              `json:"ocr_llm_id,omitempty"`
-	VisionLLMs           []map[string]string `json:"vision_llms,omitempty"`
+	GlobalMode               string              `json:"global_mode"`
+	Modes                    []string            `json:"modes"`
+	MaxBytes                 int64               `json:"max_bytes"`
+	TikaReachable            bool                `json:"tika_reachable"`
+	TikaState                string              `json:"tika_state"`
+	InternalContentTypes     []string            `json:"internal_content_types"`
+	AutoInternalContentTypes []string            `json:"auto_internal_content_types"`
+	TikaContentTypes         []string            `json:"tika_content_types"`
+	AutoNote                 string              `json:"auto_note,omitempty"`
+	OCREnabled               bool                `json:"ocr_enabled"`
+	OCRReady                 bool                `json:"ocr_ready"`
+	OCRLLMID                 string              `json:"ocr_llm_id,omitempty"`
+	VisionLLMs               []map[string]string `json:"vision_llms,omitempty"`
 }
 
 // GetExtractionCapabilities returns the current capabilities. Admin-only.
@@ -45,7 +49,8 @@ func GetExtractionCapabilities(w http.ResponseWriter, r *http.Request) {
 	tikaTypes := registry.SupportedContentTypes(extraction.ModeTika)
 
 	tikaReachable := true
-	if err := knowledgesvc.EnsureModeAvailable(ctx, extraction.ModeTika); err != nil {
+	tikaState := string(knowledgesvc.ProbeTikaState(ctx))
+	if tikaState != string(knowledgesvc.TikaOK) {
 		tikaReachable = false
 	}
 
@@ -63,15 +68,19 @@ func GetExtractionCapabilities(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp := ExtractionCapabilitiesResponse{
-		GlobalMode:           settings.ExtractionMode,
-		MaxBytes:             extraction.ResolveMaxBytes(settings),
-		TikaReachable:        tikaReachable,
-		InternalContentTypes: internalTypes,
-		TikaContentTypes:     tikaTypes,
-		OCREnabled:           settings.ExtractionOcrEnabled,
-		OCRReady:             ocrReady && settings.ExtractionOcrEnabled,
-		OCRLLMID:             ocrLLM,
-		VisionLLMs:           visionLLMs,
+		GlobalMode:               settings.ExtractionMode,
+		Modes:                    []string{"tika", "internal", "auto"},
+		MaxBytes:                 extraction.ResolveMaxBytes(settings),
+		TikaReachable:            tikaReachable,
+		TikaState:                tikaState,
+		InternalContentTypes:     internalTypes,
+		AutoInternalContentTypes: internalTypes,
+		TikaContentTypes:         tikaTypes,
+		AutoNote:                 "Documents whose MIME is not in auto_internal_content_types use Tika when mode=auto; without Tika they are skipped",
+		OCREnabled:               settings.ExtractionOcrEnabled,
+		OCRReady:                 ocrReady && settings.ExtractionOcrEnabled,
+		OCRLLMID:                 ocrLLM,
+		VisionLLMs:               visionLLMs,
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(resp)

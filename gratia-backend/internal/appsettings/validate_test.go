@@ -83,6 +83,8 @@ func TestNormalizeExtractionMode(t *testing.T) {
 		" tika ":   "tika",
 		"internal": "internal",
 		"Internal": "internal",
+		"auto":     "auto",
+		"Auto":     "auto",
 		"":         "tika",
 		"unknown":  "tika",
 	}

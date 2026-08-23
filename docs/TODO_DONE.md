@@ -67,6 +67,7 @@ Detalle G1.6: contadores in-run en `SupervisorGraph`, métrica `gratiamesh_guard
 | Reindex all async + PDF escaneado `pdftoppm` | follow-up | ✅ |
 | Delete doc → enqueue `ReindexKnowledgeJob` | worker offload | ✅ `e5abbea0` |
 | Sync RSS manual + schedule | worker offload | ✅ `e5abbea0` + mig 00036 |
+| MIME router `extraction_mode=auto` (core) | PLAN_EXTRACTION_MIME_ROUTER | ✅ parcial 2026-08-23 · `00044` + RouteAuto + skipped + UI; pause/ticker ⬜ |
 
 ---
 

@@ -1312,7 +1312,7 @@
       if (sourceType !== 'graph') {
         body.embedding_llm_id = embeddingLlmId;
       }
-      const extractionMode = document.getElementById('create-extraction-mode')?.value || 'inherit';
+      const extractionMode = document.getElementById('create-extraction-mode')?.value || 'auto';
       if (extractionMode) {
         body.extraction_mode = extractionMode;
       }
@@ -1993,7 +1993,7 @@
 
     function docCanRetry(d) {
       const s = docDisplayStatus(d);
-      return s === 'error' || docIsInProgress(d) || isDocStale(d);
+      return s === 'error' || s === 'skipped' || docIsInProgress(d) || isDocStale(d);
     }
 
     function docStatusBadge(status) {
@@ -2003,11 +2003,11 @@
           ? 'badge-success'
           : s === 'error'
             ? 'badge-error'
-            : s === 'queued'
+            : s === 'skipped' || s === 'queued'
               ? 'badge-warning'
               : 'badge-info';
       const label =
-        s === 'queued' ? 'queued' : s === 'processing' ? 'processing' : s;
+        s === 'skipped' ? 'Omitido' : s === 'queued' ? 'queued' : s === 'processing' ? 'processing' : s;
       return `<span class="badge ${cls} text-xs">${escapeHtml(label)}</span>`;
     }
 
@@ -4147,12 +4147,13 @@
       loadKnowledge();
     }
 
-    /** Show amber banner when extraction mode is internal (Fase 1 text-only). */
+    /** Show amber banner when extraction mode is internal or auto. */
     function updateExtractionModeHint(prefix) {
       const sel = document.getElementById(prefix + '-extraction-mode');
       const hint = document.getElementById(prefix + '-extraction-internal-hint');
       if (!sel || !hint) return;
-      hint.classList.toggle('hidden', (sel.value || '') !== 'internal');
+      const v = sel.value || '';
+      hint.classList.toggle('hidden', v !== 'internal' && v !== 'auto');
     }
     window.updateExtractionModeHint = updateExtractionModeHint;
 

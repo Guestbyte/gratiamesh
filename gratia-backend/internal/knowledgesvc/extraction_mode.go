@@ -2,6 +2,7 @@ package knowledgesvc
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -20,9 +21,21 @@ import (
 // mode cannot run (e.g. Tika sidecar unreachable).
 var ErrModeUnavailable = fmt.Errorf("extraction mode unavailable")
 
+// ErrDocumentSkipped means the document was intentionally omitted (status=skipped).
+// Ingest must not treat this as a pipeline error / DLQ failure.
+var ErrDocumentSkipped = errors.New("document skipped")
+
+// TikaState classifies the Tika sidecar for mode=auto triage (§3.1).
+type TikaState string
+
+const (
+	TikaOK       TikaState = "ok"
+	TikaDisabled TikaState = "disabled" // intentional off (no URL)
+	TikaDown     TikaState = "down"     // configured but unreachable
+)
+
 // ResolveMode resolves a knowledge collection's effective extraction mode
-// honouring the inherit -> app_settings.extraction_mode fallback. The
-// returned Mode is always one of ModeTika / ModeInternal — never inherit.
+// honouring inherit → app_settings. Returns tika | internal | auto (never inherit).
 func ResolveMode(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID) (extraction.Mode, error) {
 	k, err := q.GetKnowledgeByID(ctx, knowledgeID)
 	if err != nil {
@@ -30,7 +43,7 @@ func ResolveMode(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID) (ext
 	}
 	mode := strings.TrimSpace(k.ExtractionMode)
 	switch mode {
-	case string(extraction.ModeTika), string(extraction.ModeInternal):
+	case string(extraction.ModeTika), string(extraction.ModeInternal), string(extraction.ModeAuto):
 		return extraction.Mode(mode), nil
 	case string(extraction.ModeInherit), "":
 		settings, err := q.GetAppSettings(ctx)
@@ -41,23 +54,59 @@ func ResolveMode(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID) (ext
 		if m == "" {
 			return extraction.ModeTika, nil
 		}
-		return extraction.Mode(m), nil
+		switch m {
+		case string(extraction.ModeTika), string(extraction.ModeInternal), string(extraction.ModeAuto):
+			return extraction.Mode(m), nil
+		default:
+			return extraction.ModeTika, nil
+		}
 	default:
-		// Unknown values (shouldn't survive the CHECK constraint) fall
-		// back to Tika rather than failing the ingest path.
 		return extraction.ModeTika, nil
 	}
 }
 
+// ProbeTikaState returns ok | disabled | down (cached 30s for reachability).
+func ProbeTikaState(ctx context.Context) TikaState {
+	base := strings.TrimSpace(os.Getenv("TIKA_BASE_URL"))
+	if base == "" {
+		return TikaDisabled
+	}
+	if err := ensureTikaReachable(ctx); err != nil {
+		return TikaDown
+	}
+	return TikaOK
+}
+
+// AutoRouteDecision is the outcome of mode=auto triage before extraction.
+type AutoRouteDecision struct {
+	Routed     extraction.Mode
+	SkipReason string // non-empty → ErrDocumentSkipped
+	TikaDown   bool   // → ErrModeUnavailable + knowledge degraded
+}
+
+// DecideAutoRoute chooses internal vs Tika (or skip) for one document under mode=auto.
+func DecideAutoRoute(ct, fileName string, reg extraction.Registry, state TikaState) AutoRouteDecision {
+	switch state {
+	case TikaDown:
+		return AutoRouteDecision{TikaDown: true}
+	case TikaDisabled:
+		if !extraction.InternalCapable(ct, fileName, reg) {
+			return AutoRouteDecision{SkipReason: extraction.SkipReasonTikaDisabledUnsupportedMIME}
+		}
+		return AutoRouteDecision{Routed: extraction.ModeInternal}
+	default:
+		return AutoRouteDecision{Routed: extraction.RouteAuto(ct, fileName, reg)}
+	}
+}
+
 // EnsureModeAvailable probes the active backend. For tika it does a short
-// HTTP HEAD/GET against TIKA_BASE_URL (2s timeout) cached for 30s. For
-// internal the check is a no-op (always available in Fase 1; the lack of
-// a catch-all is reported per-MIME by the registry).
+// HTTP GET against TIKA_BASE_URL (2s timeout) cached for 30s. For internal
+// and auto the check is a no-op (auto probes per document in extractText).
 func EnsureModeAvailable(ctx context.Context, mode extraction.Mode) error {
 	switch mode {
 	case extraction.ModeTika:
 		return ensureTikaReachable(ctx)
-	case extraction.ModeInternal:
+	case extraction.ModeInternal, extraction.ModeAuto:
 		return nil
 	default:
 		return fmt.Errorf("%w: unknown mode %q", ErrModeUnavailable, mode)
@@ -113,7 +162,6 @@ func ensureTikaReachable(ctx context.Context) error {
 }
 
 // InvalidateTikaProbe forces the next EnsureModeAvailable call to re-probe.
-// Exposed for tests; production code has no need to call this.
 func InvalidateTikaProbe() {
 	tikaProbeMu.Lock()
 	defer tikaProbeMu.Unlock()
