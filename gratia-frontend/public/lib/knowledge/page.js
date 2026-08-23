@@ -1320,6 +1320,10 @@
       if (extractionOCRMode) {
         body.extraction_ocr_mode = extractionOCRMode;
       }
+      const discoveryProfile = document.getElementById('create-discovery-profile')?.value || 'off';
+      if (discoveryProfile) {
+        body.discovery_profile = discoveryProfile;
+      }
       if (body.source_type === 's3') {
         const probe = buildS3ProbePayload();
         body.s3_connection_mode = probe.s3_connection_mode;
@@ -3881,6 +3885,10 @@
       if (extractionOCRSel) {
         extractionOCRSel.value = k.extractionOcrMode || k.extraction_ocr_mode || 'inherit';
       }
+      const discoveryProfileSel = document.getElementById('edit-discovery-profile');
+      if (discoveryProfileSel) {
+        discoveryProfileSel.value = k.discoveryProfile || k.discovery_profile || 'off';
+      }
       const currentLlm = k.embeddingLlmId || k.embedding_llm_id || '';
       const llmId =
         currentLlm && typeof currentLlm === 'object'
@@ -3951,6 +3959,14 @@
           const newOCR = extractionOCRSel.value || 'inherit';
           if (newOCR !== prevOCR) {
             payload.extraction_ocr_mode = newOCR;
+          }
+        }
+        const discoveryProfileSel = document.getElementById('edit-discovery-profile');
+        if (discoveryProfileSel) {
+          const prevDisc = (currentKnowledge?.discoveryProfile || currentKnowledge?.discovery_profile || 'off');
+          const newDisc = discoveryProfileSel.value || 'off';
+          if (newDisc !== prevDisc) {
+            payload.discovery_profile = newDisc;
           }
         }
         if (st === 'graph') {

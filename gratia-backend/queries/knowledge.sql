@@ -12,11 +12,13 @@ INSERT INTO gratia.knowledge (
     web_inline_config,
     microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path,
     microsoft365_file_pattern, microsoft365_recursive,
-    extraction_mode
+    extraction_mode,
+    discovery_profile
 )
 VALUES (
     $1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24,
-    COALESCE(NULLIF(sqlc.arg('extraction_mode')::text, ''), 'inherit')
+    COALESCE(NULLIF(sqlc.arg('extraction_mode')::text, ''), 'inherit'),
+    COALESCE(NULLIF(sqlc.arg('discovery_profile')::text, ''), 'off')
 )
 RETURNING *;
 
@@ -53,6 +55,7 @@ SET name = sqlc.arg('name'),
     microsoft365_recursive = COALESCE(sqlc.narg('microsoft365_recursive'), microsoft365_recursive),
     extraction_mode = COALESCE(sqlc.narg('extraction_mode'), extraction_mode),
     extraction_ocr_mode = COALESCE(sqlc.narg('extraction_ocr_mode'), extraction_ocr_mode),
+    discovery_profile = COALESCE(sqlc.narg('discovery_profile'), discovery_profile),
     updated_at = now()
 WHERE id = sqlc.arg('id')
 RETURNING *;

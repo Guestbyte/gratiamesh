@@ -23,4 +23,5 @@ var KnownKinds = []KindMeta{
 	{Kind: "GraphMutationJob", Description: "Apply queued graph node/edge mutations"},
 	{Kind: "ExtractEntitiesJob", Description: "LLM entity extraction from one chunk"},
 	{Kind: "ReembedGraphEntitiesJob", Description: "Re-embed all graph nodes for a collection"},
+	{Kind: "DiscoverKnowledgeJob", Description: "Data Intelligence L0+L1 scan (PII, glossary, DP candidates)"},
 }

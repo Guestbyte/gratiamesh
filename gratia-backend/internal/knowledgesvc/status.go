@@ -21,6 +21,9 @@ const ErrDegradedNoEmbeddings = "chunks indexed but embeddings missing; reindex 
 //   - only errors, none ready   → "error"
 //   - otherwise (still ingesting)→ "embedding"
 func RefreshKnowledgeStatus(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID) error {
+	prevRow, _ := q.GetKnowledgeByID(ctx, knowledgeID)
+	prevStatus := prevRow.Status
+
 	rows, err := q.CountKnowledgeDocumentsByStatus(ctx, knowledgeID)
 	if err != nil {
 		return err
@@ -50,7 +53,13 @@ func RefreshKnowledgeStatus(ctx context.Context, q *db.Queries, knowledgeID uuid
 	} else if status == "ready" {
 		_ = q.ClearKnowledgeLastError(ctx, knowledgeID)
 	}
-	return q.UpdateKnowledgeStatus(ctx, db.UpdateKnowledgeStatusParams{ID: knowledgeID, Status: status})
+	if err := q.UpdateKnowledgeStatus(ctx, db.UpdateKnowledgeStatusParams{ID: knowledgeID, Status: status}); err != nil {
+		return err
+	}
+	if (status == "ready" || status == "degraded") && prevStatus != status {
+		MaybeEnqueueDiscoverKnowledge(ctx, q, knowledgeID, "status_ready")
+	}
+	return nil
 }
 
 // EffectiveKnowledgeStatus derives collection status from document counts.
