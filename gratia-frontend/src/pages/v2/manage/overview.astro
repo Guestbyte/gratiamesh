@@ -1,0 +1,170 @@
+---
+import V2Layout from '@layouts/V2Layout.astro';
+import PageStyles from '@components/v2/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<V2Layout title="Manage Overview" activeSection="Manage" activeRail="Overview">
+  <PageStyles />
+  <!-- Manage Overview v2 — hub de administración: usuarios, API keys y configuración. -->
+  <div class="g2-page" x-data="g2Manage()" x-init="load()">
+    <header class="g2-page__header">
+      <div>
+        <h1 class="g2-page__title">Manage Overview</h1>
+        <p class="g2-page__sub">Who has access and how the platform is configured.</p>
+      </div>
+      <div class="g2-header-actions">
+        <span class="g2-toolbar__count" x-show="overview.checked_at" x-text="`Updated ${fmtDateTime(overview.checked_at)}`"></span>
+        <button type="button" class="g2-btn" @click="load()" data-testid="v2-manage-refresh">⟳ Refresh</button>
+      </div>
+    </header>
+
+    <!-- Access KPIs -->
+    <h3 class="g2-section-title">Access</h3>
+    <div class="g2-kpis" data-testid="v2-manage-access">
+      <a class="g2-kpi g2-kpi--link" href="/v2/manage/users">
+        <span class="g2-kpi__label">Users</span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.users)"></span>
+      </a>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">API keys</span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.api_keys)"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Chat sessions</span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.chat_sessions)"></span>
+        <span class="g2-kpi__detail">total</span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Messages stored</span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.chat_messages)"></span>
+      </div>
+    </div>
+
+    <!-- Configuration KPIs -->
+    <h3 class="g2-section-title">Configuration</h3>
+    <div class="g2-kpis g2-kpis--auto" data-testid="v2-manage-config">
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">LLM models</span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.llms)"></span>
+        <span class="g2-kpi__detail" x-text="`${fmtNum(platform.llms_enabled)} enabled`"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Agents</span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.agents)"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Knowledge</span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.knowledge)"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Datasources</span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.datasources)"></span>
+      </div>
+    </div>
+
+    <!-- Usage snapshot -->
+    <h3 class="g2-section-title">Usage</h3>
+    <div class="g2-kpis" data-testid="v2-manage-usage">
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Requests (24h)</span>
+        <span class="g2-kpi__value" x-text="fmtNum(requests24h)"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Tokens (24h)</span>
+        <span class="g2-kpi__value" x-text="fmtNum(tokens24h)"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Unique users (24h)</span>
+        <span class="g2-kpi__value" x-text="fmtNum(users24h)"></span>
+      </div>
+    </div>
+
+    <!-- Hub shortcuts -->
+    <h3 class="g2-section-title">Manage</h3>
+    <div class="g2-quick">
+      <a class="g2-quick__card" href="/v2/manage/users">
+        <span class="g2-quick__icon">👥</span>
+        <span>
+          <span class="g2-quick__title">Users</span>
+          <span class="g2-quick__desc">Accounts, roles & API keys</span>
+        </span>
+      </a>
+      <a class="g2-quick__card" href="/v2/manage/settings">
+        <span class="g2-quick__icon">⚙️</span>
+        <span>
+          <span class="g2-quick__title">Settings</span>
+          <span class="g2-quick__desc">Branding, limits & quotas</span>
+        </span>
+      </a>
+    </div>
+
+    <div x-show="loading" class="g2-empty">Loading…</div>
+    <p x-show="!loading && !loaded" class="g2-empty">Manage data unavailable right now.</p>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      window.Alpine.data('g2Manage', () => ({
+        loading: true,
+        loaded: false,
+        overview: {},
+        platform: {},
+
+        get requests24h() {
+          const c = this.overview.chat_combined || {};
+          const w = c.last_24h || {};
+          return w.requests || 0;
+        },
+        get tokens24h() {
+          const c = this.overview.chat_combined || {};
+          const w = c.last_24h || {};
+          return w.tokens_total || 0;
+        },
+        get users24h() {
+          const c = this.overview.chat_combined || {};
+          const w = c.last_24h || {};
+          return w.unique_users || 0;
+        },
+
+        async load() {
+          this.loading = true;
+          try {
+            const res = await fetch('/api/v1/metrics/overview', { credentials: 'include' });
+            if (!res.ok) throw new Error('unavailable');
+            this.overview = await res.json();
+            this.platform = this.overview.platform || {};
+            this.loaded = true;
+          } catch (_e) {
+            this.loaded = false;
+            this.overview = {};
+            this.platform = {};
+          } finally {
+            this.loading = false;
+          }
+        },
+
+        fmtNum(n) { return n == null ? '—' : Number(n).toLocaleString(); },
+        fmtDateTime(d) {
+          if (!d) return '';
+          const dt = new Date(d);
+          return isNaN(dt) ? '' : dt.toLocaleString();
+        },
+      }));
+    });
+  </script>
+
+  <style>
+    .g2-quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.75rem; }
+    .g2-quick__card {
+      display: flex; align-items: flex-start; gap: 0.6rem; text-decoration: none;
+      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 8px;
+      padding: 0.85rem 1rem; color: var(--g2-text-1);
+    }
+    .g2-quick__card:hover { border-color: var(--g2-border-strong); background: var(--g2-surface-2); }
+    .g2-quick__icon { font-size: 1.1rem; opacity: 0.9; }
+    .g2-quick__title { display: block; font-size: 0.9rem; font-weight: 600; }
+    .g2-quick__desc { display: block; font-size: 0.75rem; color: var(--g2-text-3); }
+  </style>
+</V2Layout>
