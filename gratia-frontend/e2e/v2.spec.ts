@@ -63,8 +63,9 @@ test.describe('Admin v2 (Foundry shell)', () => {
       await expect(flyout.getByRole('menuitem', { name: 'Users', exact: true })).toBeVisible();
       await expect(flyout.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
       await expect(flyout.getByRole('menuitem', { name: /LLM Providers/ })).toHaveCount(0);
-      // Docs es un enlace externo (nueva pestaña).
-      await expect(nav.getByRole('link', { name: 'Docs' })).toBeVisible();
+      // Docs se movió al footer (ya no está en el banner).
+      await expect(nav.getByRole('link', { name: 'Docs' })).toHaveCount(0);
+      await expect(page.getByTestId('v2-footer').getByRole('link', { name: 'API Docs' })).toBeVisible();
       // Home no tiene left pane (firma Foundry); el submenú viene del banner.
       await expect(page.locator('.g2-rail')).toHaveCount(0);
     });
