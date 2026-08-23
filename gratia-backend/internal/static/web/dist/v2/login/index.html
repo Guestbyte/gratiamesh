@@ -7,15 +7,116 @@
           document.documentElement.setAttribute('data-theme', 'dark');
         }
       })();
-    </script><title>Sign in — GratiaMesh v2</title><link rel="stylesheet" href="/_astro/gratia-theme.ByfPmccl.css">
+    </script><title>Sign in — GratiaMesh v2</title><script>
+      window.__i18nData = {
+        en: {JSON.stringify(enDict)},
+        es: {JSON.stringify(esDict)}
+      };
+    </script><script>// i18n runtime for UI v2 (prerender-static friendly).
+// El dict de traducciones se monta en `window.__i18nData` por el <script> del
+// layout, que importa i18n-en.json / i18n-es.json y los inyecta. Este script
+// consume ese dict, resuelve claves con t(), reescribe nodos estáticos
+// marcados con data-i18n y expone toggleLocale().
+
+(function () {
+  function getData() {
+    return (window && window.__i18nData) || { en: {}, es: {} };
+  }
+  function resolveLocale() {
+    try {
+      var v = localStorage.getItem('gm-locale');
+      return v === 'es' ? 'es' : 'en';
+    } catch (_e) {
+      return 'en';
+    }
+  }
+  var DICT = getData();
+  var active = resolveLocale();
+
+  function lookup(d, key) {
+    var val = d;
+    var parts = key.split('.');
+    for (var i = 0; i < parts.length; i++) {
+      val = val == null ? undefined : val[parts[i]];
+      if (val === undefined) return undefined;
+    }
+    return val;
+  }
+  function interpolate(str, params) {
+    if (!params) return str;
+    return String(str).replace(/\{(\w+)\}/g, function (m, k) {
+      return params[k] !== undefined ? String(params[k]) : m;
+    });
+  }
+
+  window.i18nDict = DICT;
+  window.i18nLocale = active;
+
+  // Mapeo label→clave usado por el shell (nav/rail/commands/footer).
+  window.i18nKeyMap = {
+    Home: 'common.home', Discover: 'common.discover', Build: 'common.build',
+    Operate: 'common.operate', Manage: 'common.manage', Overview: 'common.overview',
+    Knowledge: 'common.knowledge', Datasources: 'common.datasources',
+    'Data Retrievers': 'common.dataRetrievers', Models: 'common.models',
+    Agents: 'common.agents', 'Data Agents': 'common.dataAgents', Tools: 'common.tools',
+    Sandboxes: 'common.sandboxes', Playground: 'common.playground', Jobs: 'common.jobs',
+    'Failed jobs': 'common.failedJobs', Metrics: 'common.metrics', Users: 'common.users',
+    Settings: 'common.settings',
+  };
+
+  window.t = function (key, fallback, params) {
+    var v = lookup(DICT[active], key);
+    if (v === undefined) v = lookup(DICT.en, key);
+    if (v === undefined) v = fallback !== undefined ? fallback : key;
+    return params ? interpolate(v, params) : v;
+  };
+
+  window.setLocale = function (loc) {
+    try {
+      localStorage.setItem('gm-locale', loc === 'es' ? 'es' : 'en');
+    } catch (_e) {}
+    window.location.reload();
+  };
+  window.toggleLocale = function () {
+    window.setLocale(active === 'es' ? 'en' : 'es');
+  };
+
+  // Reescribir nodos estáticos (nav/rail/footer/Palette prerender) cuando el
+  // locale activo es 'es'. Los nodos se marcan con data-i18n="clave",
+  // data-i18n-placeholder="clave"/title="clave".
+  window.applyI18n = function () {
+    if (window.i18nLocale === 'en') return;
+    var nodes = document.querySelectorAll('[data-i18n], [data-i18n-title], [data-i18n-placeholder], [data-i18n-aria]');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      var k = el.getAttribute('data-i18n');
+      if (k) {
+        var v = window.t(k);
+        if (v !== k) el.textContent = v;
+      }
+      var tt = el.getAttribute('data-i18n-title');
+      if (tt) {
+        var tv = window.t(tt, el.getAttribute('title'));
+        if (tv !== tt) el.setAttribute('title', tv);
+      }
+      var ph = el.getAttribute('data-i18n-placeholder');
+      if (ph) el.setAttribute('placeholder', window.t(ph, el.getAttribute('placeholder')));
+      var ar = el.getAttribute('data-i18n-aria');
+      if (ar) el.setAttribute('aria-label', window.t(ar, el.getAttribute('aria-label')));
+    }
+  };
+})();
+
+(function () {
+  var apply = function () { window.applyI18n && window.applyI18n(); };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', apply);
+  } else {
+    apply();
+  }
+})();</script><link rel="stylesheet" href="/_astro/gratia-theme.ByfPmccl.css">
 <style>.g2-login[data-astro-cid-prsuozhk]{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5rem;padding:2rem 1.5rem;background:var(--bg);color:var(--text)}.g2-login__brand[data-astro-cid-prsuozhk]{display:flex;align-items:center;gap:.6rem;font-weight:700;letter-spacing:-.02em}.g2-login__avatar[data-astro-cid-prsuozhk]{width:44px;height:44px;border-radius:.75rem;background:var(--accent);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:1.25rem}.g2-login__avatar--fallback[data-astro-cid-prsuozhk]{background:var(--accent)}.g2-login__name[data-astro-cid-prsuozhk]{font-size:1.4rem}.g2-login__tag[data-astro-cid-prsuozhk]{font-size:.65rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--text-muted);border:1px solid var(--border);border-radius:999px;padding:.15rem .55rem}.g2-login__card[data-astro-cid-prsuozhk]{width:100%;max-width:400px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-xl, 1rem);padding:1.75rem;box-shadow:0 20px 40px #00000038;display:flex;flex-direction:column;gap:1rem}.g2-login__title[data-astro-cid-prsuozhk]{margin:0;font-size:1.35rem;letter-spacing:-.02em}.g2-login__subtitle[data-astro-cid-prsuozhk]{margin:0;font-size:.85rem;color:var(--text-muted)}.g2-field[data-astro-cid-prsuozhk]{display:flex;flex-direction:column;gap:.35rem}.g2-field__label[data-astro-cid-prsuozhk]{font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted)}.g2-field__input[data-astro-cid-prsuozhk]{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-md, .5rem);color:var(--text);padding:.6rem .75rem;font-size:.95rem;outline:none}.g2-field__input[data-astro-cid-prsuozhk]:focus{border-color:var(--accent)}.g2-login__error[data-astro-cid-prsuozhk]{margin:0;font-size:.85rem;color:var(--danger, #ef4444)}.g2-login__submit[data-astro-cid-prsuozhk]{border:none;border-radius:var(--radius-md, .5rem);background:var(--accent);color:#fff;font-weight:600;font-size:.95rem;padding:.65rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.5rem}.g2-login__submit[data-astro-cid-prsuozhk]:disabled{opacity:.6;cursor:not-allowed}.g2-login__spinner[data-astro-cid-prsuozhk]{width:14px;height:14px;border:2px solid rgb(255 255 255 / .4);border-top-color:#fff;border-radius:50%;animation:g2-spin .7s linear infinite}@keyframes g2-spin{to{transform:rotate(360deg)}}.g2-login__legacy[data-astro-cid-prsuozhk]{text-align:center;font-size:.8rem;color:var(--text-muted);text-decoration:none}.g2-login__legacy[data-astro-cid-prsuozhk]:hover{color:var(--text)}.g2-login__health[data-astro-cid-prsuozhk]{display:flex;align-items:center;gap:.5rem;font-size:.75rem;color:var(--text-muted)}.g2-health-dot[data-astro-cid-prsuozhk]{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--text-muted)}.g2-health-dot[data-astro-cid-prsuozhk].g2-health-dot,.g2-health-dot[data-astro-cid-prsuozhk].ok{background:#34d399}.g2-health-dot[data-astro-cid-prsuozhk].err{background:#ef4444}[data-astro-cid-prsuozhk][x-cloak]{display:none!important}
-</style><script type="module" src="/_astro/page.lQInjubX.js"></script></head> <body data-astro-cid-prsuozhk> <!-- Login v2 — Alpine declarativo: estado reactivo (email/password/loading/error) sin DOM manual. --> <div class="g2-login" x-data="g2Login()" x-init="checkHealth()" data-astro-cid-prsuozhk> <!-- Branding --> <div class="g2-login__brand" data-astro-cid-prsuozhk> <img class="g2-login__avatar" data-gm-brand-avatar alt="" width="44" height="44" hidden data-astro-cid-prsuozhk> <div class="g2-login__avatar g2-login__avatar--fallback" data-gm-brand-fallback aria-hidden="true" data-astro-cid-prsuozhk>G</div> <span class="g2-login__name" data-gm-brand-name data-astro-cid-prsuozhk>GratiaMesh</span> <span class="g2-login__tag" data-astro-cid-prsuozhk>v2</span> </div> <form class="g2-login__card" @submit.prevent="doLogin" data-testid="v2-login-card" novalidate data-astro-cid-prsuozhk> <h1 class="g2-login__title" data-astro-cid-prsuozhk>Sign in</h1> <p class="g2-login__subtitle" data-astro-cid-prsuozhk>Continue to the GratiaMesh v2 admin</p> <label class="g2-field" data-astro-cid-prsuozhk> <span class="g2-field__label" data-astro-cid-prsuozhk>Email</span> <input type="text" x-model="email" class="g2-field__input" placeholder="Email or username" autocomplete="username" required data-testid="v2-login-email" @keydown.enter="doLogin" data-astro-cid-prsuozhk> </label> <label class="g2-field" data-astro-cid-prsuozhk> <span class="g2-field__label" data-astro-cid-prsuozhk>Password</span> <input type="password" x-model="password" class="g2-field__input" placeholder="Password" autocomplete="current-password" required data-testid="v2-login-password" @keydown.enter="doLogin" data-astro-cid-prsuozhk> </label> <p x-show="error" x-cloak class="g2-login__error" role="alert" data-testid="v2-login-error" x-text="error" data-astro-cid-prsuozhk></p> <button type="submit" class="g2-login__submit" :disabled="loading || !email || !password" data-testid="v2-login-submit" data-astro-cid-prsuozhk> <span x-show="!loading" data-astro-cid-prsuozhk>Sign in</span> <span x-show="loading" class="g2-login__spinner" aria-hidden="true" data-astro-cid-prsuozhk></span> </button> <a href="/login" class="g2-login__legacy" title="Usar el admin v1" data-astro-cid-prsuozhk>← Use the v1 admin</a> </form> <!-- Health status (info) --> <div class="g2-login__health" x-show="health.api" x-cloak data-astro-cid-prsuozhk> <span class="g2-health-dot" :class="health.api && health.db ? 'ok' : 'err'" data-astro-cid-prsuozhk></span>
-API
-<span class="g2-health-dot" :class="health.api && health.db ? 'ok' : 'err'" data-astro-cid-prsuozhk></span>
-DB
-<span class="g2-health-dot" :class="health.bifrost ? 'ok' : 'err'" data-astro-cid-prsuozhk></span>
-LLM Gateway
-</div> </div> <!-- Alpine data: g2Login component. Se registra en alpine:init (evento que
+</style><script type="module" src="/_astro/page.lQInjubX.js"></script></head> <body data-astro-cid-prsuozhk> <!-- Login v2 — Alpine declarativo: estado reactivo (email/password/loading/error) sin DOM manual. --> <div class="g2-login" x-data="g2Login()" x-init="checkHealth()" data-astro-cid-prsuozhk> <!-- Branding --> <div class="g2-login__brand" data-astro-cid-prsuozhk> <img class="g2-login__avatar" data-gm-brand-avatar alt="" width="44" height="44" hidden data-astro-cid-prsuozhk> <div class="g2-login__avatar g2-login__avatar--fallback" data-gm-brand-fallback aria-hidden="true" data-astro-cid-prsuozhk>G</div> <span class="g2-login__name" data-gm-brand-name data-astro-cid-prsuozhk>GratiaMesh</span> <span class="g2-login__tag" data-astro-cid-prsuozhk>v2</span> </div> <form class="g2-login__card" @submit.prevent="doLogin" data-testid="v2-login-card" novalidate data-astro-cid-prsuozhk> <h1 class="g2-login__title" data-i18n="login.title" data-astro-cid-prsuozhk><span data-i18n="login.title" data-astro-cid-prsuozhk>Sign in</span></h1> <p class="g2-login__subtitle" data-i18n="login.subtitle" data-astro-cid-prsuozhk><span data-i18n="login.subtitle" data-astro-cid-prsuozhk>Continue to the GratiaMesh v2 admin</span></p> <label class="g2-field" data-astro-cid-prsuozhk> <span class="g2-field__label" data-i18n="login.email" data-astro-cid-prsuozhk><span data-i18n="login.email" data-astro-cid-prsuozhk>Email</span></span> <input type="text" x-model="email" class="g2-field__input" placeholder="Email or username" data-i18n-placeholder="login.emailPlaceholder" autocomplete="username" required data-testid="v2-login-email" @keydown.enter="doLogin" data-astro-cid-prsuozhk> </label> <label class="g2-field" data-astro-cid-prsuozhk> <span class="g2-field__label" data-i18n="login.password" data-astro-cid-prsuozhk><span data-i18n="login.password" data-astro-cid-prsuozhk>Password</span></span> <input type="password" x-model="password" class="g2-field__input" placeholder="Password" data-i18n-placeholder="login.passwordPlaceholder" autocomplete="current-password" required data-testid="v2-login-password" @keydown.enter="doLogin" data-astro-cid-prsuozhk> </label> <p x-show="error" x-cloak class="g2-login__error" role="alert" data-testid="v2-login-error" x-text="error" data-astro-cid-prsuozhk></p> <button type="submit" class="g2-login__submit" :disabled="loading || !email || !password" data-testid="v2-login-submit" data-astro-cid-prsuozhk> <span x-show="!loading" data-i18n="login.submit" data-astro-cid-prsuozhk><span data-i18n="login.submit" data-astro-cid-prsuozhk>Sign in</span></span> <span x-show="loading" class="g2-login__spinner" aria-hidden="true" data-astro-cid-prsuozhk></span> </button> <a href="/login" class="g2-login__legacy" data-i18n="login.legacy" data-astro-cid-prsuozhk><span data-i18n="login.legacy" data-astro-cid-prsuozhk>← Use the v1 admin</span></a> </form> <!-- Health status (info) --> <div class="g2-login__health" x-show="health.api" x-cloak data-astro-cid-prsuozhk> <span class="g2-health-dot" :class="health.api && health.db ? 'ok' : 'err'" data-astro-cid-prsuozhk></span> <span data-i18n="footer.apiLabel" data-astro-cid-prsuozhk><span data-i18n="footer.apiLabel" data-astro-cid-prsuozhk>API</span></span> <span class="g2-health-dot" :class="health.api && health.db ? 'ok' : 'err'" data-astro-cid-prsuozhk></span> <span data-i18n="footer.dbLabel" data-astro-cid-prsuozhk><span data-i18n="footer.dbLabel" data-astro-cid-prsuozhk>DB</span></span> <span class="g2-health-dot" :class="health.bifrost ? 'ok' : 'err'" data-astro-cid-prsuozhk></span> <span data-i18n="footer.llmGateway" data-astro-cid-prsuozhk><span data-i18n="footer.llmGateway" data-astro-cid-prsuozhk>LLM Gateway</span></span> </div> </div> <!-- Alpine data: g2Login component. Se registra en alpine:init (evento que
          Alpine dispara antes de inicializar el árbol DOM), evitando la carrera
          con el bundle de @astrojs/alpinejs. --> <script>
       document.addEventListener('alpine:init', () => {

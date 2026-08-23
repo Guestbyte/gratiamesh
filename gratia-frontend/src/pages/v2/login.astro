@@ -1,6 +1,9 @@
 ---
 import '@styles/global.css';
 import '@lib/gratia-theme.css';
+import enDict from '@lib/i18n-en.json';
+import esDict from '@lib/i18n-es.json';
+import i18nRaw from '@lib/i18n-v2.js?raw';
 import brandingRaw from '@lib/branding.js?raw';
 
 export const prerender = true;
@@ -28,6 +31,13 @@ export const prerender = true;
       })();
     </script>
     <title>Sign in — GratiaMesh v2</title>
+    <script is:inline>
+      window.__i18nData = {
+        en: {JSON.stringify(enDict)},
+        es: {JSON.stringify(esDict)}
+      };
+    </script>
+    <script is:inline set:html={i18nRaw} />
   </head>
   <body>
     <!-- Login v2 — Alpine declarativo: estado reactivo (email/password/loading/error) sin DOM manual. -->
@@ -41,16 +51,17 @@ export const prerender = true;
       </div>
 
       <form class="g2-login__card" @submit.prevent="doLogin" data-testid="v2-login-card" novalidate>
-        <h1 class="g2-login__title">Sign in</h1>
-        <p class="g2-login__subtitle">Continue to the GratiaMesh v2 admin</p>
+        <h1 class="g2-login__title" data-i18n="login.title"><span data-i18n="login.title">Sign in</span></h1>
+        <p class="g2-login__subtitle" data-i18n="login.subtitle"><span data-i18n="login.subtitle">Continue to the GratiaMesh v2 admin</span></p>
 
         <label class="g2-field">
-          <span class="g2-field__label">Email</span>
+          <span class="g2-field__label" data-i18n="login.email"><span data-i18n="login.email">Email</span></span>
           <input
             type="text"
             x-model="email"
             class="g2-field__input"
             placeholder="Email or username"
+            data-i18n-placeholder="login.emailPlaceholder"
             autocomplete="username"
             required
             data-testid="v2-login-email"
@@ -59,12 +70,13 @@ export const prerender = true;
         </label>
 
         <label class="g2-field">
-          <span class="g2-field__label">Password</span>
+          <span class="g2-field__label" data-i18n="login.password"><span data-i18n="login.password">Password</span></span>
           <input
             type="password"
             x-model="password"
             class="g2-field__input"
             placeholder="Password"
+            data-i18n-placeholder="login.passwordPlaceholder"
             autocomplete="current-password"
             required
             data-testid="v2-login-password"
@@ -80,21 +92,21 @@ export const prerender = true;
           :disabled="loading || !email || !password"
           data-testid="v2-login-submit"
         >
-          <span x-show="!loading">Sign in</span>
+          <span x-show="!loading" data-i18n="login.submit"><span data-i18n="login.submit">Sign in</span></span>
           <span x-show="loading" class="g2-login__spinner" aria-hidden="true"></span>
         </button>
 
-        <a href="/login" class="g2-login__legacy" title="Usar el admin v1">← Use the v1 admin</a>
+        <a href="/login" class="g2-login__legacy" data-i18n="login.legacy"><span data-i18n="login.legacy">← Use the v1 admin</span></a>
       </form>
 
       <!-- Health status (info) -->
       <div class="g2-login__health" x-show="health.api" x-cloak>
         <span class="g2-health-dot" :class="health.api && health.db ? 'ok' : 'err'"></span>
-        API
+        <span data-i18n="footer.apiLabel"><span data-i18n="footer.apiLabel">API</span></span>
         <span class="g2-health-dot" :class="health.api && health.db ? 'ok' : 'err'"></span>
-        DB
+        <span data-i18n="footer.dbLabel"><span data-i18n="footer.dbLabel">DB</span></span>
         <span class="g2-health-dot" :class="health.bifrost ? 'ok' : 'err'"></span>
-        LLM Gateway
+        <span data-i18n="footer.llmGateway"><span data-i18n="footer.llmGateway">LLM Gateway</span></span>
       </div>
     </div>
 

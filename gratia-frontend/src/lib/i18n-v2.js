@@ -1,0 +1,103 @@
+// i18n runtime for UI v2 (prerender-static friendly).
+// El dict de traducciones se monta en `window.__i18nData` por el <script> del
+// layout, que importa i18n-en.json / i18n-es.json y los inyecta. Este script
+// consume ese dict, resuelve claves con t(), reescribe nodos estáticos
+// marcados con data-i18n y expone toggleLocale().
+
+(function () {
+  function getData() {
+    return (window && window.__i18nData) || { en: {}, es: {} };
+  }
+  function resolveLocale() {
+    try {
+      var v = localStorage.getItem('gm-locale');
+      return v === 'es' ? 'es' : 'en';
+    } catch (_e) {
+      return 'en';
+    }
+  }
+  var DICT = getData();
+  var active = resolveLocale();
+
+  function lookup(d, key) {
+    var val = d;
+    var parts = key.split('.');
+    for (var i = 0; i < parts.length; i++) {
+      val = val == null ? undefined : val[parts[i]];
+      if (val === undefined) return undefined;
+    }
+    return val;
+  }
+  function interpolate(str, params) {
+    if (!params) return str;
+    return String(str).replace(/\{(\w+)\}/g, function (m, k) {
+      return params[k] !== undefined ? String(params[k]) : m;
+    });
+  }
+
+  window.i18nDict = DICT;
+  window.i18nLocale = active;
+
+  // Mapeo label→clave usado por el shell (nav/rail/commands/footer).
+  window.i18nKeyMap = {
+    Home: 'common.home', Discover: 'common.discover', Build: 'common.build',
+    Operate: 'common.operate', Manage: 'common.manage', Overview: 'common.overview',
+    Knowledge: 'common.knowledge', Datasources: 'common.datasources',
+    'Data Retrievers': 'common.dataRetrievers', Models: 'common.models',
+    Agents: 'common.agents', 'Data Agents': 'common.dataAgents', Tools: 'common.tools',
+    Sandboxes: 'common.sandboxes', Playground: 'common.playground', Jobs: 'common.jobs',
+    'Failed jobs': 'common.failedJobs', Metrics: 'common.metrics', Users: 'common.users',
+    Settings: 'common.settings',
+  };
+
+  window.t = function (key, fallback, params) {
+    var v = lookup(DICT[active], key);
+    if (v === undefined) v = lookup(DICT.en, key);
+    if (v === undefined) v = fallback !== undefined ? fallback : key;
+    return params ? interpolate(v, params) : v;
+  };
+
+  window.setLocale = function (loc) {
+    try {
+      localStorage.setItem('gm-locale', loc === 'es' ? 'es' : 'en');
+    } catch (_e) {}
+    window.location.reload();
+  };
+  window.toggleLocale = function () {
+    window.setLocale(active === 'es' ? 'en' : 'es');
+  };
+
+  // Reescribir nodos estáticos (nav/rail/footer/Palette prerender) cuando el
+  // locale activo es 'es'. Los nodos se marcan con data-i18n="clave",
+  // data-i18n-placeholder="clave"/title="clave".
+  window.applyI18n = function () {
+    if (window.i18nLocale === 'en') return;
+    var nodes = document.querySelectorAll('[data-i18n], [data-i18n-title], [data-i18n-placeholder], [data-i18n-aria]');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      var k = el.getAttribute('data-i18n');
+      if (k) {
+        var v = window.t(k);
+        if (v !== k) el.textContent = v;
+      }
+      var tt = el.getAttribute('data-i18n-title');
+      if (tt) {
+        var tv = window.t(tt, el.getAttribute('title'));
+        if (tv !== tt) el.setAttribute('title', tv);
+      }
+      var ph = el.getAttribute('data-i18n-placeholder');
+      if (ph) el.setAttribute('placeholder', window.t(ph, el.getAttribute('placeholder')));
+      var ar = el.getAttribute('data-i18n-aria');
+      if (ar) el.setAttribute('aria-label', window.t(ar, el.getAttribute('aria-label')));
+    }
+  };
+})();
+
+(function () {
+  var apply = function () { window.applyI18n && window.applyI18n(); };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', apply);
+  } else {
+    apply();
+  }
+})();
