@@ -40,11 +40,11 @@ const railItems: Record<string, { id: string; label: string; href: string; avail
   Build: [
     { id: 'Overview', label: 'Overview', href: '/v2/build/overview', available: true },
     { id: 'Models', label: 'Models', href: '/v2/build/models', available: true },
-    { id: 'Agents', label: 'Agents', href: '/v2/build/agents', available: false },
+    { id: 'Agents', label: 'Agents', href: '/v2/build/agents', available: true },
     { id: 'DataAgents', label: 'Data Agents', href: '/v2/build/data-agents', available: false },
-    { id: 'Tools', label: 'Tools', href: '/v2/build/tools', available: false },
-    { id: 'Sandboxes', label: 'Sandboxes', href: '/v2/build/sandboxes', available: false },
-    { id: 'Playground', label: 'Playground', href: '/v2/build/playground', available: false },
+    { id: 'Tools', label: 'Tools', href: '/v2/build/tools', available: true },
+    { id: 'Sandboxes', label: 'Sandboxes', href: '/v2/build/sandboxes', available: true },
+    { id: 'Playground', label: 'Playground', href: '/v2/build/playground', available: true },
   ],
   Operate: [
     { id: 'Overview', label: 'Overview', href: '/v2/operate/overview', available: true },
@@ -323,9 +323,10 @@ const rail = railItems[activeSection] || [];
             { section: 'Discover', label: 'Datasources', href: '/v2/' },
             { section: 'Build', label: 'Overview', href: '/v2/build/overview' },
             { section: 'Build', label: 'Models', href: '/v2/build/models' },
-            { section: 'Build', label: 'Agents', href: '/v2/' },
-            { section: 'Build', label: 'Sandboxes', href: '/v2/' },
-            { section: 'Build', label: 'Playground', href: '/v2/' },
+            { section: 'Build', label: 'Agents', href: '/v2/build/agents' },
+            { section: 'Build', label: 'Tools', href: '/v2/build/tools' },
+            { section: 'Build', label: 'Sandboxes', href: '/v2/build/sandboxes' },
+            { section: 'Build', label: 'Playground', href: '/v2/build/playground' },
             { section: 'Operate', label: 'Overview', href: '/v2/operate/overview' },
             { section: 'Operate', label: 'Jobs', href: '/v2/operate/jobs' },
             { section: 'Operate', label: 'Failed jobs', href: '/v2/operate/dlq' },
@@ -573,6 +574,161 @@ const rail = railItems[activeSection] || [];
 
       .g2-badge { font-size: 0.65rem; font-weight: 600; padding: 0.05rem 0.45rem; border-radius: 999px; }
       .g2-badge--neutral { background: var(--g2-surface-3); color: var(--g2-text-2); border: 1px solid var(--g2-border); }
+
+      /* Footer / status bar (Foundry) */
+      .g2-footer {
+        display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;
+        padding: 0.5rem 1.5rem; font-size: 0.75rem; color: var(--g2-text-3);
+        background: var(--g2-surface); border-top: 1px solid var(--g2-border);
+      }
+      .g2-footer__brand { display: flex; align-items: center; gap: 0.4rem; font-weight: 600; color: var(--g2-text-1); }
+      .g2-footer__version { font-family: var(--g2-font-mono); font-size: 0.7rem; opacity: 0.8; }
+      .g2-footer__status {
+        display: flex; align-items: center; gap: 0.5rem; cursor: pointer;
+        padding: 0.15rem 0.5rem; border-radius: 999px; border: 1px solid var(--g2-border);
+        background: var(--g2-surface-2); color: var(--g2-text-2);
+      }
+      .g2-footer__status:hover { border-color: var(--g2-border-strong); }
+      .g2-footer__dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+      .g2-footer__dot.ok { background: var(--g2-success); }
+      .g2-footer__dot.warn { background: var(--g2-warn, #f59e0b); }
+      .g2-footer__dot.error { background: var(--g2-danger); }
+      .g2-footer__panel {
+        position: absolute; bottom: calc(100% + 4px); left: 0; min-width: 300px;
+        background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 8px;
+        box-shadow: var(--g2-shadow-8); padding: 0.75rem; z-index: 60;
+      }
+      .g2-footer__wrap { position: relative; }
+      .g2-footer__metrics { display: flex; gap: 1.25rem; flex-wrap: wrap; }
+      .g2-footer__metric { display: flex; flex-direction: column; }
+      .g2-footer__metric dt { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.04em; }
+      .g2-footer__metric dd { margin: 0; font-size: 0.8rem; font-weight: 600; color: var(--g2-text-1); font-variant-numeric: tabular-nums; }
+      .g2-footer__health-list { list-style: none; margin: 0 0 0.5rem; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem 1rem; }
+      .g2-footer__health-item { display: flex; align-items: center; gap: 0.35rem; font-size: 0.72rem; color: var(--g2-text-2); }
+      .g2-footer__links { display: flex; align-items: center; gap: 1rem; margin-left: auto; }
+      .g2-footer__link { color: var(--g2-text-3); text-decoration: none; }
+      .g2-footer__link:hover { color: var(--g2-text-1); }
+      .g2-footer__updated { color: var(--g2-text-3); }
     </style>
+
+    <!-- FOOTER / STATUS BAR (v2) -->
+    <footer class="g2-footer" data-testid="v2-footer" x-data="g2Footer()" x-init="load()">
+      <div class="g2-footer__brand">
+        <span class="g2-footer__name">GratiaMesh</span>
+        <span class="g2-footer__version" x-text="versionLabel">v—</span>
+        <span class="g2-badge g2-badge--neutral">v2</span>
+      </div>
+
+      <div class="g2-footer__wrap">
+        <button
+          type="button"
+          class="g2-footer__status"
+          @click="panelOpen = !panelOpen"
+          :title="`System ${overall} — click for details`"
+          data-testid="v2-footer-health"
+        >
+          <span class="g2-footer__dot" :class="dotClass" aria-hidden="true"></span>
+          <span x-text="statusLabel">System status…</span>
+        </button>
+        <div x-show="panelOpen" x-cloak @click.outside="panelOpen = false" class="g2-footer__panel" role="region" aria-label="System status details" data-testid="v2-footer-panel">
+          <div class="g2-footer__updated" x-text="updatedLabel">—</div>
+          <ul class="g2-footer__health-list">
+            <template x-for="comp in healthEntries" :key="comp.key">
+              <li class="g2-footer__health-item">
+                <span class="g2-footer__dot" :class="comp.dot" aria-hidden="true"></span>
+                <span>
+                  <span x-text="comp.label"></span>
+                  <strong :class="comp.textClass" x-text="comp.ok ? 'OK' : 'ERR'"></strong>
+                </span>
+              </li>
+            </template>
+          </ul>
+          <dl class="g2-footer__metrics">
+            <div class="g2-footer__metric">
+              <dt>Requests (5m)</dt>
+              <dd x-text="fmtNum(footer.chat_requests_5m)">—</dd>
+            </div>
+            <div class="g2-footer__metric">
+              <dt>Tokens (5m)</dt>
+              <dd x-text="fmtNum(footer.chat_tokens_5m)">—</dd>
+            </div>
+            <div class="g2-footer__metric">
+              <dt>Active chats</dt>
+              <dd x-text="fmtNum(footer.chat_sessions_active_5m)">—</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+
+      <nav class="g2-footer__links" aria-label="Footer">
+        <a href="/v2/build/playground" class="g2-footer__link">Playground</a>
+        <a href="/v2/operate/jobs" class="g2-footer__link">Jobs</a>
+        <a href="/v2/operate/metrics" class="g2-footer__link">Metrics</a>
+        <a href="/v2/manage/settings" class="g2-footer__link">Settings</a>
+        <a href="/docs/" class="g2-footer__link" target="_blank" rel="noopener noreferrer">API Docs</a>
+        <a href="/openapi.json" class="g2-footer__link" target="_blank" rel="noopener noreferrer">OpenAPI</a>
+      </nav>
+    </footer>
+
+    <!-- FOOTER DATA SCRIPT -->
+    <script is:inline>
+      document.addEventListener('alpine:init', () => {
+        function footerHealthLabel(key) {
+          const labels = {
+            app: 'Gratia API', postgres: 'PostgreSQL', bifrost: 'Bifrost gateway',
+            seaweedfs: 'SeaweedFS', storage: 'SeaweedFS', worker: 'Worker', langfuse: 'Langfuse',
+          };
+          return labels[key] || key;
+        }
+        window.Alpine.data('g2Footer', () => ({
+          footer: {},
+          panelOpen: false,
+          get overall() { return this.footer.health_status || 'unknown'; },
+          get dotClass() {
+            const s = this.overall;
+            return s === 'ok' ? 'ok' : s === 'degraded' ? 'warn' : 'error';
+          },
+          get versionLabel() {
+            const v = this.footer.version;
+            return v ? 'v' + v : 'v—';
+          },
+          get statusLabel() {
+            const s = this.overall;
+            if (s === 'ok') return 'All systems operational';
+            if (s === 'degraded') return 'System degraded';
+            return 'System status';
+          },
+          get updatedLabel() {
+            if (!this.footer.checked_at) return '';
+            const d = new Date(this.footer.checked_at);
+            return 'Checked ' + (isNaN(d) ? '' : d.toLocaleTimeString());
+          },
+          get healthEntries() {
+            return Object.entries(this.footer.health_components || {}).map(([key, c]) => {
+              const ok = c.status === 'ok';
+              const detail = c.detail ? ' — ' + c.detail : '';
+              const lat = c.latency_ms != null ? ' (' + c.latency_ms + ' ms)' : '';
+              return {
+                key, label: footerHealthLabel(key) + detail + lat,
+                ok,
+                dot: ok ? 'ok' : (c.status === 'unknown' ? 'warn' : 'error'),
+                textClass: ok ? 'g2-footer__dot ok' : (c.status === 'unknown' ? 'g2-footer__dot warn' : 'g2-footer__dot error'),
+              };
+            });
+          },
+          fmtNum(n) {
+            if (n == null || Number.isNaN(Number(n))) return '—';
+            return Number(n).toLocaleString();
+          },
+          async load() {
+            try {
+              const res = await fetch('/api/v1/footer/status', { credentials: 'include' });
+              if (!res.ok) return;
+              this.footer = await res.json();
+            } catch (_e) {}
+          },
+        }));
+      });
+    </script>
   </body>
 </html>

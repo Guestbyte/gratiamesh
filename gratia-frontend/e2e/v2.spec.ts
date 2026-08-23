@@ -73,24 +73,26 @@ test.describe('Admin v2 (Foundry shell)', () => {
       const nav = page.locator('nav[aria-label="Sections"]');
       await nav.getByRole('button', { name: 'Build' }).click();
       const flyout = page.locator('.g2-flyout');
-      // Models es un ítem disponible; Agents sigue "soon" (badge forma parte del nombre accesible).
+      // Models es un ítem disponible; Agents ya no es "soon" (Data Agents sigue "soon").
       await expect(flyout.getByRole('menuitem', { name: 'Models', exact: true })).toBeVisible();
-      await expect(flyout.getByRole('menuitem', { name: 'Agents soon', exact: true })).toHaveClass(/g2-flyout__item--soon/);
+      await expect(flyout.getByRole('menuitem', { name: 'Agents', exact: true })).toBeVisible();
+      await expect(flyout.getByRole('menuitem', { name: 'Data Agents soon', exact: true })).toHaveClass(/g2-flyout__item--soon/);
       // "soon" lleva a Home.
-      await flyout.getByRole('menuitem', { name: 'Agents soon', exact: true }).click();
+      await flyout.getByRole('menuitem', { name: 'Data Agents soon', exact: true }).click();
       await page.waitForURL('/v2/');
       await expect(page.getByTestId('v2-home-refresh')).toBeVisible();
 
       await nav.getByRole('button', { name: 'Build' }).click();
-      await page.locator('.g2-flyout').getByRole('menuitem', { name: 'Models', exact: true }).click();
-      await page.waitForURL('/v2/build/models/');
-      await expect(page.getByTestId('v2-models-new')).toBeVisible();
+      await page.locator('.g2-flyout').getByRole('menuitem', { name: 'Agents', exact: true }).click();
+      await page.waitForURL('/v2/build/agents/');
+      await expect(page.getByTestId('v2-agents-new')).toBeVisible();
     });
 
     test('left rail navigates to Users and Settings', async ({ page }) => {
       // Users es la única sección Build/Manage con rail; entra directo para tenerlo.
       await page.goto('/v2/manage/users');
-      await page.getByRole('link', { name: 'Settings' }).click();
+      // Settings también aparece en el footer v2; scope the grid next to scope it.
+      await page.locator('.g2-rail').getByRole('link', { name: 'Settings' }).click();
       await page.waitForURL('/v2/manage/settings/');
       await expect(page.getByTestId('v2-settings-save')).toBeVisible();
 
@@ -103,9 +105,11 @@ test.describe('Admin v2 (Foundry shell)', () => {
       await page.goto('/v2/build/models');
       const rail = page.locator('.g2-rail');
       await expect(rail.getByRole('link', { name: 'Models', exact: true })).toHaveClass(/g2-rail__item--active/);
-      await expect(rail.getByRole('link', { name: 'Agents soon', exact: true })).toHaveClass(/g2-rail__item--soon/);
+      // Agents ya está disponible; Data Agents sigue "soon".
+      await expect(rail.getByRole('link', { name: 'Agents', exact: true })).toBeVisible();
+      await expect(rail.getByRole('link', { name: 'Data Agents soon', exact: true })).toHaveClass(/g2-rail__item--soon/);
       // Los ítems "soon" navegan a Home (no 404).
-      await rail.getByRole('link', { name: 'Agents soon', exact: true }).click();
+      await rail.getByRole('link', { name: 'Data Agents soon', exact: true }).click();
       await page.waitForURL('/v2/');
       await expect(page.getByTestId('v2-home-refresh')).toBeVisible();
     });
@@ -453,6 +457,122 @@ test.describe('Admin v2 (Foundry shell)', () => {
       await flyout.getByRole('menuitem', { name: 'Overview', exact: true }).click();
       await page.waitForURL('/v2/manage/overview/');
       await expect(page.getByTestId('v2-manage-refresh')).toBeVisible();
+    });
+  });
+
+  test.describe('build agents (v2)', () => {
+    test.use({ storageState: 'e2e/.auth/user.json' });
+
+    test.beforeEach(async ({ page }) => {
+      await page.goto('/v2/build/agents');
+    });
+
+    test('loads the agents table with KPIs', async ({ page }) => {
+      await expect(page.getByTestId('v2-agents-new')).toBeVisible();
+      await expect(page.getByTestId('v2-agents-kpis')).toBeVisible();
+      await expect(page.getByTestId('v2-agents-table')).toBeVisible();
+    });
+
+    test('opens the create agent form', async ({ page }) => {
+      await page.getByTestId('v2-agents-new').click();
+      await expect(page.getByRole('dialog', { name: 'Agent form' })).toBeVisible();
+      await expect(page.getByTestId('v2-agents-form-name')).toBeVisible();
+      await expect(page.getByTestId('v2-agents-form-llm')).toBeVisible();
+    });
+
+    test('edit modal opens with the agent name', async ({ page }) => {
+      const rows = page.locator('tbody tr');
+      await expect(rows.first()).toBeVisible();
+      const row = rows.first();
+      const name = (await row.locator('.g2-cell-name').textContent())?.trim() || '';
+      await row.getByTestId('v2-agents-edit').click();
+      await expect(page.getByRole('dialog', { name: 'Agent form' })).toBeVisible();
+      await expect(page.getByTestId('v2-agents-form-name')).toHaveValue(name);
+    });
+  });
+
+  test.describe('build tools (v2)', () => {
+    test.use({ storageState: 'e2e/.auth/user.json' });
+
+    test.beforeEach(async ({ page }) => {
+      await page.goto('/v2/build/tools');
+    });
+
+    test('loads the tools table with KPIs', async ({ page }) => {
+      await expect(page.getByTestId('v2-tools-new')).toBeVisible();
+      await expect(page.getByTestId('v2-tools-kpis')).toBeVisible();
+      await expect(page.getByTestId('v2-tools-table')).toBeVisible();
+    });
+
+    test('opens the create tool form', async ({ page }) => {
+      await page.getByTestId('v2-tools-new').click();
+      await expect(page.getByRole('dialog', { name: 'Tool form' })).toBeVisible();
+      await expect(page.getByTestId('v2-tools-form-name')).toBeVisible();
+      await expect(page.getByTestId('v2-tools-form-type')).toBeVisible();
+    });
+  });
+
+  test.describe('build sandboxes (v2)', () => {
+    test.use({ storageState: 'e2e/.auth/user.json' });
+
+    test('loads the sandboxes table with KPIs', async ({ page }) => {
+      await page.goto('/v2/build/sandboxes');
+      await expect(page.getByTestId('v2-sandboxes-new')).toBeVisible();
+      await expect(page.getByTestId('v2-sandboxes-kpis')).toBeVisible();
+      await expect(page.getByTestId('v2-sandboxes-table')).toBeVisible();
+    });
+
+    test('opens the new sandbox form', async ({ page }) => {
+      await page.goto('/v2/build/sandboxes');
+      await page.getByTestId('v2-sandboxes-new').click();
+      await expect(page.getByRole('dialog', { name: 'Sandbox form' })).toBeVisible();
+      await expect(page.getByTestId('v2-sandboxes-form-name')).toBeVisible();
+    });
+  });
+
+  test.describe('build playground (v2)', () => {
+    test.use({ storageState: 'e2e/.auth/user.json' });
+
+    test('loads the playground shell with target selector', async ({ page }) => {
+      await page.goto('/v2/build/playground');
+      await expect(page.getByTestId('v2-playground-target')).toBeVisible();
+      await expect(page.getByTestId('v2-playground-start')).toBeVisible();
+    });
+  });
+
+  test.describe('footer (v2)', () => {
+    test.use({ storageState: 'e2e/.auth/user.json' });
+
+    test.beforeEach(async ({ page }) => {
+      await page.goto('/v2/');
+    });
+
+    test('renders brand, version badge and status pill', async ({ page }) => {
+      const footer = page.getByTestId('v2-footer');
+      await expect(footer).toBeVisible();
+      await expect(footer.getByText('GratiaMesh')).toBeVisible();
+      await expect(footer.getByText('v2', { exact: true })).toBeVisible();
+      await expect(page.getByTestId('v2-footer-health')).toBeVisible();
+      // El status pill debe reflejar salud: operativo, degradado o desconocido.
+      await expect(page.getByTestId('v2-footer-health')).toContainText(/All systems operational|System degraded|System status/);
+    });
+
+    test('opens the health panel with metrics', async ({ page }) => {
+      await page.getByTestId('v2-footer-health').click();
+      const panel = page.getByTestId('v2-footer-panel');
+      await expect(panel).toBeVisible();
+      await expect(panel.getByText('Requests (5m)')).toBeVisible();
+      await expect(panel.getByText('Tokens (5m)')).toBeVisible();
+      await expect(panel.getByText('Active chats')).toBeVisible();
+      // La health pill refleja el estado (operativo/degradado/desconocido).
+      await expect(page.getByTestId('v2-footer-health')).toContainText(/All systems operational|System degraded|System status/);
+    });
+
+    test('footer links reachable sections', async ({ page }) => {
+      const footer = page.getByTestId('v2-footer');
+      await expect(footer.getByRole('link', { name: 'Metrics' })).toBeVisible();
+      await expect(footer.getByRole('link', { name: 'Jobs' })).toBeVisible();
+      await expect(footer.getByRole('link', { name: 'OpenAPI' })).toBeVisible();
     });
   });
 });
