@@ -1,111 +1,192 @@
 ---
 import V2Layout from '@layouts/V2Layout.astro';
+import PageStyles from '@components/v2/PageStyles.astro';
 
 export const prerender = true;
 ---
 
-<V2Layout title="Dashboard" requireAuth>
-  <!-- Landing v2 — placeholder. La sesión se valida en V2Layout
-       (fetch /api/v1/auth/me → redirige a /v2/login). Alpine declarativo:
-       estado reactivo, x-for y fetch sin DOM manual. -->
-  <div class="g2-card" x-data="v2Dashboard()" x-init="loadUsers()">
-    <header class="g2-card__header">
+<V2Layout title="Home" activeSection="Home" activeRail="">
+  <PageStyles />
+  <!-- Home v2 — landing del admin: KPIs de plataforma, estado del sistema y accesos rápidos. -->
+  <div class="g2-page" x-data="g2Home()" x-init="load()">
+    <header class="g2-page__header">
       <div>
-        <h2 class="g2-card__title">Welcome to GratiaMesh v2</h2>
-        <p class="g2-card__desc">Foundation of the new admin. More sections will land here.</p>
+        <h1 class="g2-page__title">Home</h1>
+        <p class="g2-page__sub">Platform overview and quick access to the day-to-day administration.</p>
+      </div>
+      <div class="g2-header-actions">
+        <span class="g2-toolbar__count" x-show="stats.chat_requests_24h != null" x-text="`Updated ${fmtDateTime(checkedAt)}`"></span>
+        <button type="button" class="g2-btn" @click="load()" data-testid="v2-home-refresh">⟳ Refresh</button>
       </div>
     </header>
 
-    <div class="g2-stats">
-      <div class="g2-stat">
-        <span class="g2-stat__label">Active users</span>
-        <span class="g2-stat__value" x-text="users.length"></span>
+    <!-- System health -->
+    <h3 class="g2-section-title">System health</h3>
+    <div class="g2-kpis" data-testid="v2-home-health">
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Overall</span>
+        <span class="g2-kpi__value" :class="overallClass" x-text="overall"></span>
       </div>
-      <div class="g2-stat">
-        <span class="g2-stat__label">Session</span>
-        <span class="g2-stat__value">OK</span>
+      <template x-for="h in healthComponents" :key="h.name">
+        <div class="g2-kpi g2-kpi--static">
+          <span class="g2-kpi__label" x-text="labelFor(h.name)"></span>
+          <span class="g2-kpi__value" :class="badgeClass(h.status)" x-text="h.status || '—'"></span>
+          <span class="g2-kpi__detail" x-show="h.latency_ms" x-text="`${h.latency_ms}ms`"></span>
+        </div>
+      </template>
+    </div>
+
+    <!-- Platform KPIs -->
+    <h3 class="g2-section-title">Platform</h3>
+    <div class="g2-kpis g2-kpis--auto">
+      <a class="g2-kpi g2-kpi--link" href="/v2/manage/users">
+        <span class="g2-kpi__label">Users</span>
+        <span class="g2-kpi__value" x-text="fmtNum(stats.users)"></span>
+      </a>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Agents</span>
+        <span class="g2-kpi__value" x-text="fmtNum(stats.agents)"></span>
+      </div>
+      <a class="g2-kpi g2-kpi--link" href="/v2/build/models">
+        <span class="g2-kpi__label">Models</span>
+        <span class="g2-kpi__value" x-text="fmtNum(stats.llms)"></span>
+      </a>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Knowledge</span>
+        <span class="g2-kpi__value" x-text="fmtNum(stats.knowledge)"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Datasources</span>
+        <span class="g2-kpi__value" x-text="fmtNum(stats.datasources)"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Chat sessions</span>
+        <span class="g2-kpi__value" x-text="fmtNum(stats.sessions)"></span>
+      </div>
+      <a class="g2-kpi g2-kpi--link" href="/v2/operate/dlq">
+        <span class="g2-kpi__label">Failed jobs</span>
+        <span class="g2-kpi__value" :class="stats.failed_jobs > 0 ? 'g2-status off' : 'g2-status ok'" x-text="fmtNum(stats.failed_jobs)"></span>
+      </a>
+    </div>
+
+    <!-- Usage snapshot 24h -->
+    <h3 class="g2-section-title">Usage (24h)</h3>
+    <div class="g2-kpis">
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Chat requests</span>
+        <span class="g2-kpi__value" x-text="fmtNum(stats.chat_requests_24h)"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Tokens (24h)</span>
+        <span class="g2-kpi__value" x-text="fmtNum(stats.chat_tokens_24h)"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Chat messages</span>
+        <span class="g2-kpi__value" x-text="fmtNum(stats.messages)"></span>
       </div>
     </div>
 
-    <!-- Listado reactivo de ejemplo con Alpine (x-for + fetch). -->
-    <div x-show="loadingUsers" class="g2-empty">Loading…</div>
-    <ul x-show="!loadingUsers && users.length" class="g2-users">
-      <template x-for="u in users" :key="u.id">
-        <li class="g2-user">
-          <span class="g2-user__avatar" x-text="(u.name || u.email || '?').slice(0,1).toUpperCase()"></span>
-          <span x-text="u.email"></span>
-        </li>
+    <!-- Quick access -->
+    <h3 class="g2-section-title">Quick access</h3>
+    <div class="g2-quick" data-testid="v2-home-quick">
+      <template x-for="q in quickLinks" :key="q.href">
+        <a class="g2-quick__card" :href="q.href">
+          <span class="g2-quick__icon" x-text="q.icon"></span>
+          <span>
+            <span class="g2-quick__title" x-text="q.label"></span>
+            <span class="g2-quick__desc" x-text="q.desc"></span>
+          </span>
+        </a>
       </template>
-    </ul>
-    <p x-show="!loadingUsers && !users.length" class="g2-empty">No users.</p>
+    </div>
+
+    <div x-show="loading" class="g2-empty">Loading…</div>
+    <p x-show="!loading && !loaded" class="g2-empty">Dashboard data unavailable right now.</p>
   </div>
 
   <script is:inline>
     document.addEventListener('alpine:init', () => {
-      window.Alpine.data('v2Dashboard', () => ({
-        users: [],
-        loadingUsers: true,
+      window.Alpine.data('g2Home', () => ({
+        loading: true,
+        loaded: false,
+        stats: {},
+        health: [],
+        healthComponents: [],
+        overall: '—',
+        checkedAt: '',
 
-        async loadUsers() {
+        quickLinks: [
+          { icon: '🤖', label: 'Agents', desc: 'Build AI agents', href: '/v2/build/agents' },
+          { icon: '🎛', label: 'Models', desc: 'LLM & embedding catalog', href: '/v2/build/models' },
+          { icon: '🏺', label: 'Knowledge', desc: 'Document corpus & RAG', href: '/v2/discover/knowledge' },
+          { icon: '🗄', label: 'Datasources', desc: 'External connections', href: '/v2/discover/datasources' },
+          { icon: '📟', label: 'Jobs', desc: 'Background job queue', href: '/v2/operate/jobs' },
+          { icon: '📉', label: 'Metrics', desc: 'Usage, health, top consumers', href: '/v2/operate/metrics' },
+          { icon: '👥', label: 'Users', desc: 'Accounts & API keys', href: '/v2/manage/users' },
+          { icon: '⚙️', label: 'Settings', desc: 'Platform configuration', href: '/v2/manage/settings' },
+        ],
+
+        get overallClass() {
+          const s = this.overall;
+          if (s === 'ok' || s === 'healthy') return 'g2-status ok';
+          if (s === 'degraded') return 'g2-status warn';
+          return s ? 'g2-status off' : 'g2-status muted';
+        },
+
+        async load() {
+          this.loading = true;
           try {
-            const res = await fetch('/api/v1/users', { credentials: 'include' });
-            if (!res.ok) throw new Error('unauthorized');
-            const data = await res.json();
-            this.users = ((data && data.items) || data || []).slice(0, 10);
+            const [statsRes, healthRes] = await Promise.all([
+              fetch('/api/v1/dashboard/stats', { credentials: 'include' }),
+              fetch('/api/v1/dashboard/health', { credentials: 'include' }),
+            ]);
+            if (statsRes.ok) this.stats = await statsRes.json();
+            if (healthRes.ok) {
+              const h = await healthRes.json();
+              this.overall = h.status || '—';
+              this.checkedAt = h.checked_at || '';
+              this.healthComponents = Object.entries(h.components || {}).map(([name, c]) => ({ name, ...c }));
+            }
+            this.loaded = true;
           } catch (_e) {
-            this.users = [];
+            this.loaded = false;
           } finally {
-            this.loadingUsers = false;
+            this.loading = false;
           }
+        },
+
+        labelFor(name) {
+          const labels = {
+            postgres: 'PostgreSQL', bifrost: 'Bifrost', seaweedfs: 'SeaweedFS',
+            worker: 'Worker', app: 'Gratia API',
+          };
+          return labels[name] || name;
+        },
+        badgeClass(s) {
+          if (s === 'ok' || s === 'healthy') return 'g2-status ok';
+          if (s === 'degraded') return 'g2-status warn';
+          return s ? 'g2-status off' : 'g2-status muted';
+        },
+        fmtNum(n) { return n == null ? '—' : Number(n).toLocaleString(); },
+        fmtDateTime(d) {
+          if (!d) return '';
+          const dt = new Date(d);
+          return isNaN(dt) ? '' : dt.toLocaleString();
         },
       }));
     });
   </script>
 
   <style>
-    .g2-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-xl, 1rem);
-      padding: 1.5rem;
+    .g2-quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.75rem; }
+    .g2-quick__card {
+      display: flex; align-items: flex-start; gap: 0.6rem; text-decoration: none;
+      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 8px;
+      padding: 0.85rem 1rem; color: var(--g2-text-1);
     }
-    .g2-card__header { margin-bottom: 1.25rem; }
-    .g2-card__title { margin: 0; font-size: 1.25rem; letter-spacing: -0.02em; }
-    .g2-card__desc { margin: 0.25rem 0 0; font-size: 0.85rem; color: var(--text-muted); }
-    .g2-stats { display: flex; gap: 1rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
-    .g2-stat {
-      flex: 1;
-      min-width: 140px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg, 0.75rem);
-      padding: 0.9rem 1rem;
-    }
-    .g2-stat__label { display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
-    .g2-stat__value { display: block; margin-top: 0.25rem; font-size: 1.5rem; font-weight: 700; }
-    .g2-empty { padding: 1rem 0; font-size: 0.85rem; color: var(--text-muted); }
-    .g2-users { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; }
-    .g2-user {
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-      padding: 0.55rem 0.75rem;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md, 0.5rem);
-      font-size: 0.9rem;
-    }
-    .g2-user__avatar {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 1.75rem;
-      height: 1.75rem;
-      border-radius: 0.5rem;
-      background: color-mix(in srgb, var(--accent) 22%, transparent);
-      color: var(--accent);
-      font-weight: 700;
-      font-size: 0.8rem;
-    }
+    .g2-quick__card:hover { border-color: var(--g2-border-strong); background: var(--g2-surface-2); }
+    .g2-quick__icon { font-size: 1.1rem; opacity: 0.9; }
+    .g2-quick__title { display: block; font-size: 0.9rem; font-weight: 600; }
+    .g2-quick__desc { display: block; font-size: 0.75rem; color: var(--g2-text-3); }
   </style>
 </V2Layout>

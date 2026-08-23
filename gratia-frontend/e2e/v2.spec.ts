@@ -32,7 +32,7 @@ test.describe('Admin v2 (Foundry shell)', () => {
       await page.getByTestId('v2-login-submit').click();
 
       await page.waitForURL('/v2/');
-      await expect(page.getByText('Welcome to GratiaMesh v2')).toBeVisible();
+      await expect(page.getByTestId('v2-home-refresh')).toBeVisible();
     });
   });
 
@@ -43,10 +43,11 @@ test.describe('Admin v2 (Foundry shell)', () => {
       await page.goto('/v2/');
     });
 
-    test('home loads users through the shared session', async ({ page }) => {
-      await expect(page.getByText('Active users')).toBeVisible();
-      // El listado de usuarios viene de /api/v1/users con la cookie compartida.
-      await expect(page.locator('.g2-user').first()).toBeVisible();
+    test('home loads platform stats and health', async ({ page }) => {
+      await expect(page.getByTestId('v2-home-health')).toBeVisible();
+      await expect(page.getByTestId('v2-home-quick')).toBeVisible();
+      // El healthcheck viene de /api/v1/dashboard/health con la cookie compartida.
+      await expect(page.getByText('Overall', { exact: true })).toBeVisible();
     });
 
     test('banner sections open flyouts with their submenu items', async ({ page }) => {
@@ -78,7 +79,7 @@ test.describe('Admin v2 (Foundry shell)', () => {
       // "soon" lleva a Home.
       await flyout.getByRole('menuitem', { name: 'Agents soon', exact: true }).click();
       await page.waitForURL('/v2/');
-      await expect(page.getByText('Welcome to GratiaMesh v2')).toBeVisible();
+      await expect(page.getByTestId('v2-home-refresh')).toBeVisible();
 
       await nav.getByRole('button', { name: 'Build' }).click();
       await page.locator('.g2-flyout').getByRole('menuitem', { name: 'Models', exact: true }).click();
@@ -106,7 +107,7 @@ test.describe('Admin v2 (Foundry shell)', () => {
       // Los ítems "soon" navegan a Home (no 404).
       await rail.getByRole('link', { name: 'Agents soon', exact: true }).click();
       await page.waitForURL('/v2/');
-      await expect(page.getByText('Welcome to GratiaMesh v2')).toBeVisible();
+      await expect(page.getByTestId('v2-home-refresh')).toBeVisible();
     });
 
     test('command palette filters and navigates', async ({ page }) => {
@@ -354,6 +355,55 @@ test.describe('Admin v2 (Foundry shell)', () => {
     test('loads the metrics overview', async ({ page }) => {
       await page.goto('/v2/operate/metrics');
       await expect(page.getByTestId('v2-metrics-platform')).toBeVisible();
+      await expect(page.getByTestId('v2-metrics-refresh')).toBeVisible();
+    });
+  });
+
+  test.describe('discover overview (v2)', () => {
+    test.use({storageState: 'e2e/.auth/user.json'});
+
+    test('loads the discover overview hub', async ({ page }) => {
+      await page.goto('/v2/discover/overview');
+      await expect(page.getByTestId('v2-discover-corpus')).toBeVisible();
+      await expect(page.getByTestId('v2-discover-refresh')).toBeVisible();
+    });
+
+    test('navigates from the Discover flyout to the overview', async ({ page }) => {
+      await page.goto('/v2/');
+      await page.locator('nav[aria-label="Sections"]').getByRole('button', { name: 'Discover' }).click();
+      const flyout = page.locator('.g2-flyout');
+      await expect(flyout.getByRole('menuitem', { name: 'Overview', exact: true })).toBeVisible();
+      await flyout.getByRole('menuitem', { name: 'Overview', exact: true }).click();
+      await page.waitForURL('/v2/discover/overview/');
+      await expect(page.getByTestId('v2-discover-refresh')).toBeVisible();
+    });
+  });
+
+  test.describe('operate overview (v2)', () => {
+    test.use({storageState: 'e2e/.auth/user.json'});
+
+    test('loads the operate overview hub', async ({ page }) => {
+      await page.goto('/v2/operate/overview');
+      await expect(page.getByTestId('v2-operate-health')).toBeVisible();
+      await expect(page.getByTestId('v2-operate-jobs')).toBeVisible();
+      await expect(page.getByTestId('v2-operate-refresh')).toBeVisible();
+    });
+
+    test('navigates from the Operate flyout to the overview', async ({ page }) => {
+      await page.goto('/v2/');
+      await page.locator('nav[aria-label="Sections"]').getByRole('button', { name: 'Operate' }).click();
+      const flyout = page.locator('.g2-flyout');
+      await expect(flyout.getByRole('menuitem', { name: 'Overview', exact: true })).toBeVisible();
+      await flyout.getByRole('menuitem', { name: 'Overview', exact: true }).click();
+      await page.waitForURL('/v2/operate/overview/');
+      await expect(page.getByTestId('v2-operate-refresh')).toBeVisible();
+    });
+
+    test('left rail navigate between operate hubs', async ({ page }) => {
+      await page.goto('/v2/operate/overview');
+      const rail = page.locator('.g2-rail');
+      await rail.getByRole('link', { name: 'Metrics', exact: true }).click();
+      await page.waitForURL('/v2/operate/metrics/');
       await expect(page.getByTestId('v2-metrics-refresh')).toBeVisible();
     });
   });

@@ -1,0 +1,164 @@
+---
+import V2Layout from '@layouts/V2Layout.astro';
+import PageStyles from '@components/v2/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<V2Layout title="Discover Overview" activeSection="Discover" activeRail="Overview">
+  <PageStyles />
+  <!-- Discover Overview v2 — hub del corpus: colecciones, documentos, embeddings e ingesta. -->
+  <div class="g2-page" x-data="g2Discover()" x-init="load()">
+    <header class="g2-page__header">
+      <div>
+        <h1 class="g2-page__title">Discover Overview</h1>
+        <p class="g2-page__sub">Corpus at a glance: knowledge collections, ingests and retrievers.</p>
+      </div>
+      <div class="g2-header-actions">
+        <span class="g2-toolbar__count" x-show="overview.checked_at" x-text="`Updated ${fmtDateTime(overview.checked_at)}`"></span>
+        <button type="button" class="g2-btn" @click="load()" data-testid="v2-discover-refresh">⟳ Refresh</button>
+      </div>
+    </header>
+
+    <!-- Corpus KPIs -->
+    <h3 class="g2-section-title">Corpus</h3>
+    <div class="g2-kpis" data-testid="v2-discover-corpus">
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Knowledge</span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.knowledge)"></span>
+        <span class="g2-kpi__detail">collections</span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Datasources</span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.datasources)"></span>
+        <span class="g2-kpi__detail">connections</span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Data retrievers</span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.data_retrievers)"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Documents</span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.chat_messages)"></span>
+      </div>
+    </div>
+
+    <!-- Knowledge by status -->
+    <h3 class="g2-section-title">Knowledge by status</h3>
+    <div class="g2-kpis g2-kpis--auto" data-testid="v2-discover-status">
+      <template x-for="ks in knowledgeStatusRows" :key="ks.label">
+        <div class="g2-kpi g2-kpi--static">
+          <span class="g2-kpi__label" x-text="ks.label"></span>
+          <span class="g2-kpi__value" x-text="fmtNum(ks.count)"></span>
+        </div>
+      </template>
+      <p x-show="!loading && !knowledgeStatusRows.length" class="g2-empty">No knowledge collections yet.</p>
+    </div>
+
+    <!-- Usage -->
+    <h3 class="g2-section-title">Usage</h3>
+    <div class="g2-kpis">
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Embedding requests (24h)</span>
+        <span class="g2-kpi__value" x-text="fmtNum(embedRequests24h)"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Index runs (7d)</span>
+        <span class="g2-kpi__value">—</span>
+      </div>
+    </div>
+
+    <!-- Hub shortcuts -->
+    <h3 class="g2-section-title">Explore</h3>
+    <div class="g2-quick">
+      <a class="g2-quick__card" href="/v2/discover/knowledge">
+        <span class="g2-quick__icon">🏺</span>
+        <span>
+          <span class="g2-quick__title">Knowledge</span>
+          <span class="g2-quick__desc">Collections, upload, RAG search</span>
+        </span>
+      </a>
+      <a class="g2-quick__card" href="/v2/discover/datasources">
+        <span class="g2-quick__icon">🗄</span>
+        <span>
+          <span class="g2-quick__title">Datasources</span>
+          <span class="g2-quick__desc">External connections & probe</span>
+        </span>
+      </a>
+      <a class="g2-quick__card" href="/v2/discover/data-retrievers">
+        <span class="g2-quick__icon">🧲</span>
+        <span>
+          <span class="g2-quick__title">Data Retrievers</span>
+          <span class="g2-quick__desc">Hybrid vector + full-text + RRF</span>
+        </span>
+      </a>
+    </div>
+
+    <div x-show="loading" class="g2-empty">Loading…</div>
+    <p x-show="!loading && !loaded" class="g2-empty">Discover data unavailable right now.</p>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      const LABELS = {
+        pending: 'Pending', processing: 'Processing', ready: 'Ready',
+        failed: 'Failed', active: 'Active', paused: 'Paused', draft: 'Draft',
+      };
+      window.Alpine.data('g2Discover', () => ({
+        loading: true,
+        loaded: false,
+        overview: {},
+        platform: {},
+
+        get knowledgeStatusRows() {
+          const m = this.platform.knowledge_by_status || {};
+          return Object.entries(m)
+            .filter(([, v]) => Number(v) > 0)
+            .map(([k, v]) => ({ label: LABELS[k] || k, count: v }));
+        },
+        get embedRequests24h() {
+          const chat = this.overview.chat_external || {};
+          const day = chat.last_24h || {};
+          return day.requests || 0;
+        },
+
+        async load() {
+          this.loading = true;
+          try {
+            const res = await fetch('/api/v1/metrics/overview', { credentials: 'include' });
+            if (!res.ok) throw new Error('unavailable');
+            this.overview = await res.json();
+            this.platform = this.overview.platform || {};
+            this.loaded = true;
+          } catch (_e) {
+            this.loaded = false;
+            this.overview = {};
+            this.platform = {};
+          } finally {
+            this.loading = false;
+          }
+        },
+
+        fmtNum(n) { return n == null ? '—' : Number(n).toLocaleString(); },
+        fmtDateTime(d) {
+          if (!d) return '';
+          const dt = new Date(d);
+          return isNaN(dt) ? '' : dt.toLocaleString();
+        },
+      }));
+    });
+  </script>
+
+  <style>
+    .g2-quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.75rem; }
+    .g2-quick__card {
+      display: flex; align-items: flex-start; gap: 0.6rem; text-decoration: none;
+      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 8px;
+      padding: 0.85rem 1rem; color: var(--g2-text-1);
+    }
+    .g2-quick__card:hover { border-color: var(--g2-border-strong); background: var(--g2-surface-2); }
+    .g2-quick__icon { font-size: 1.1rem; opacity: 0.9; }
+    .g2-quick__title { display: block; font-size: 0.9rem; font-weight: 600; }
+    .g2-quick__desc { display: block; font-size: 0.75rem; color: var(--g2-text-3); }
+  </style>
+</V2Layout>

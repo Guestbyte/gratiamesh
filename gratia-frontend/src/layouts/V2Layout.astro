@@ -32,7 +32,7 @@ const sections = [
 const railItems: Record<string, { id: string; label: string; href: string; available: boolean }[]> = {
   Home: [],
   Discover: [
-    { id: 'Overview', label: 'Overview', href: '/v2/discover/overview', available: false },
+    { id: 'Overview', label: 'Overview', href: '/v2/discover/overview', available: true },
     { id: 'Knowledge', label: 'Knowledge', href: '/v2/discover/knowledge', available: false },
     { id: 'Datasources', label: 'Datasources', href: '/v2/discover/datasources', available: false },
     { id: 'DataRetrievers', label: 'Data Retrievers', href: '/v2/discover/data-retrievers', available: false },
@@ -46,7 +46,7 @@ const railItems: Record<string, { id: string; label: string; href: string; avail
     { id: 'Playground', label: 'Playground', href: '/v2/build/playground', available: false },
   ],
   Operate: [
-    { id: 'Overview', label: 'Overview', href: '/v2/operate/overview', available: false },
+    { id: 'Overview', label: 'Overview', href: '/v2/operate/overview', available: true },
     { id: 'Jobs', label: 'Jobs', href: '/v2/operate/jobs', available: true },
     { id: 'DLQ', label: 'Failed jobs', href: '/v2/operate/dlq', available: true },
     { id: 'Metrics', label: 'Metrics', href: '/v2/operate/metrics', available: true },
@@ -316,12 +316,14 @@ const rail = railItems[activeSection] || [];
           userName: '…',
           menuOpen: '',
           commands: [
+            { section: 'Discover', label: 'Overview', href: '/v2/discover/overview' },
             { section: 'Discover', label: 'Knowledge', href: '/v2/' },
             { section: 'Discover', label: 'Datasources', href: '/v2/' },
             { section: 'Build', label: 'Models', href: '/v2/build/models' },
             { section: 'Build', label: 'Agents', href: '/v2/' },
             { section: 'Build', label: 'Sandboxes', href: '/v2/' },
             { section: 'Build', label: 'Playground', href: '/v2/' },
+            { section: 'Operate', label: 'Overview', href: '/v2/operate/overview' },
             { section: 'Operate', label: 'Jobs', href: '/v2/operate/jobs' },
             { section: 'Operate', label: 'Failed jobs', href: '/v2/operate/dlq' },
             { section: 'Operate', label: 'Metrics', href: '/v2/operate/metrics' },
