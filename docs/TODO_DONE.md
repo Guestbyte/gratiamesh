@@ -69,6 +69,13 @@ Detalle G1.6: contadores in-run en `SupervisorGraph`, métrica `gratiamesh_guard
 | Sync RSS manual + schedule | worker offload | ✅ `e5abbea0` + mig 00036 |
 | MIME router `extraction_mode=auto` (core) | PLAN_EXTRACTION_MIME_ROUTER | ✅ parcial 2026-08-23 · `00044` + RouteAuto + skipped + UI; pause/ticker ⬜ |
 
+## Data Intelligence / golden corpus (docs + fixtures)
+
+| Ítem | Nota |
+|------|------|
+| Corpus golden Acme (+ PII/glosario inventarios) | ✅ `fixtures/golden/` · [`PLAN_GOLDEN_DATASETS.md`](PLAN_GOLDEN_DATASETS.md) · mirror Seaweed `s3://gratia/golden/` |
+| Plan discovery / Data Intelligence | ✅ [`PLAN_KNOWLEDGE_DISCOVERY.md`](PLAN_KNOWLEDGE_DISCOVERY.md) · UI **Data Intelligence: Off\|Light\|Standard\|Deep** · PG findings + Parquet snapshots · validate UX §12 · impl ⬜ |
+
 ---
 
 ## Observabilidad LangSmith / OTEL

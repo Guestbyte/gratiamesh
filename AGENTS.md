@@ -97,6 +97,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Lenguaje del core (Go; Rust out of scope) | `docs/RUST_EVALUATION.md` |
 | Plan de proveedores LLM | `docs/LLM_PROVIDERS_PLAN.md` |
 | Plan de fuentes knowledge | `docs/KNOWLEDGE_SOURCES_PLAN.md` |
+| Golden corpus + Data Intelligence | `docs/PLAN_GOLDEN_DATASETS.md` · `docs/PLAN_KNOWLEDGE_DISCOVERY.md` · `fixtures/golden/` |
 | Memoria / colección Wiki (eval) | `docs/MARKDOWN_MEMORY_EVALUATION.md` |
 | Workflows + sandboxes + imágenes Docker | `docs/WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md` |
 | Plan de UI | `gratia-frontend/docs/UI_PLAN.md` |

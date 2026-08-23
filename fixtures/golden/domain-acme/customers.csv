@@ -1,0 +1,6 @@
+customer_id,name,email,phone,address_line,city,postal_code,tax_id,segment
+C-001,Ana Torres,ana.torres@cliente.example,+34 612 111 001,Calle Mayor 12 3B,Madrid,28013,12345678Z,enterprise
+C-002,Luis García,luis.garcia@cliente.example,+34 612 111 002,Av. del Puerto 45,Valencia,46021,87654321X,midmarket
+C-003,Marta Ruiz,marta.ruiz@cliente.example,+34 612 111 003,Carrer Balmes 88,Barcelona,08008,11223344B,enterprise
+C-004,Pedro Nova,pedro.nova@cliente.example,+34 612 111 004,Calle Sierpes 3,Sevilla,41004,55667788N,smb
+C-005,Nova Consulting,compras@novaconsulting.example,+34 944 000 555,Gran Vía 1,Bilbao,48001,B12345678,enterprise
