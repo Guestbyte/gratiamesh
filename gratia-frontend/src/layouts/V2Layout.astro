@@ -145,7 +145,12 @@ const rail = railItems[activeSection] || [];
             const items = railItems[s.id] || [];
             const hasFlyout = items.length > 0;
             return (
-              <div class="g2-section" :key="s.id">
+              <div
+                class="g2-section"
+                :key="s.id"
+                @mouseenter={`menuOpen = '${s.id}'`}
+                @mouseleave="menuOpen = ''"
+              >
                 {hasFlyout ? (
                   <button
                     type="button"
@@ -157,7 +162,10 @@ const rail = railItems[activeSection] || [];
                     aria-haspopup="true"
                     :aria-expanded={`menuOpen === '${s.id}'`}
                   >
-                    {s.label}
+                    <span>{s.label}</span>
+                    <svg class="g2-banner__caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <path d="M6 9l6 6 6-6"/>
+                    </svg>
                   </button>
                 ) : (
                   <a
@@ -341,9 +349,10 @@ const rail = railItems[activeSection] || [];
             document.documentElement.setAttribute('data-theme', this.theme);
           },
 
-          // Al hacer click en una sección del banner, marca el submenú abierto.
+          // Al hacer hover o click en una sección del banner la abre; el cierre
+          // lo gestionan el mouseleave de .g2-section y @click.outside del flyout.
           setActiveSection(id) {
-            this.menuOpen = this.menuOpen === id ? '' : id;
+            this.menuOpen = id;
           },
 
           toggleTheme() {
@@ -424,8 +433,10 @@ const rail = railItems[activeSection] || [];
       .g2-section { position: relative; }
       .g2-banner__link {
         color: var(--g2-text-2); text-decoration: none;
-        padding: 0.3rem 0.7rem; border-radius: 6px; font-size: 0.85rem;
-        border-bottom: 2px solid transparent; display: inline-block;
+        padding: 0.3rem 0.55rem; border-radius: 6px; font-size: 0.85rem;
+        border-bottom: 2px solid transparent; display: inline-flex;
+        align-items: center; gap: 0.3rem; background: transparent; cursor: pointer;
+        font-family: inherit;
       }
       .g2-banner__link:hover { color: var(--g2-text-1); background: var(--g2-surface-2); }
       .g2-banner__link--active {
@@ -433,6 +444,12 @@ const rail = railItems[activeSection] || [];
         border-bottom-color: var(--g2-brand);
         font-weight: 500;
       }
+      .g2-banner__caret {
+        display: inline-block; color: var(--g2-text-3);
+        transition: transform 0.15s ease;
+      }
+      .g2-banner__link--active .g2-banner__caret,
+      .g2-section:hover .g2-banner__caret { transform: rotate(180deg); color: var(--g2-text-2); }
 
       /* Flyout de submenú por sección (Foundry) */
       .g2-flyout {
