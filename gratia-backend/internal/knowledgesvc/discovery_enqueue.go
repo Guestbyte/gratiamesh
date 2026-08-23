@@ -2,7 +2,6 @@ package knowledgesvc
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log"
 
@@ -52,15 +51,12 @@ func EnqueueDiscoverKnowledge(ctx context.Context, q *db.Queries, knowledgeID uu
 	if trigger == "" {
 		trigger = "post_ingest"
 	}
-	args, err := json.Marshal(DiscoverKnowledgeJobArgs{
+	// Pass the struct; jobqueue.Enqueue marshals args itself (do not pre-Marshal).
+	return jobqueue.Enqueue(ctx, q, discoverKnowledgeJobKind, DiscoverKnowledgeJobArgs{
 		KnowledgeID: knowledgeID,
 		Profile:     profile,
 		Trigger:     trigger,
-	})
-	if err != nil {
-		return err
-	}
-	return jobqueue.Enqueue(ctx, q, discoverKnowledgeJobKind, args, 3)
+	}, 3)
 }
 
 // MaybeEnqueueDiscoverKnowledge loads the knowledge row and enqueues discovery if eligible.
