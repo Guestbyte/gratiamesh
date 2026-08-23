@@ -45,6 +45,8 @@ type GratiaAgent struct {
 	TokenQuota          []byte        `db:"token_quota" json:"tokenQuota"`
 	RunBudget           []byte        `db:"run_budget" json:"runBudget"`
 	RequireRagCitation  bool          `db:"require_rag_citation" json:"requireRagCitation"`
+	DataProductIds      []uuid.UUID   `db:"data_product_ids" json:"dataProductIds"`
+	GlossaryIds         []uuid.UUID   `db:"glossary_ids" json:"glossaryIds"`
 }
 
 type GratiaAgentRun struct {
@@ -265,6 +267,27 @@ type GratiaDataAgentSchema struct {
 	DetectedAt  pgtype.Timestamptz `db:"detected_at" json:"detectedAt"`
 }
 
+type GratiaDataProduct struct {
+	ID            uuid.UUID          `db:"id" json:"id"`
+	Name          string             `db:"name" json:"name"`
+	DisplayName   string             `db:"display_name" json:"displayName"`
+	Description   pgtype.Text        `db:"description" json:"description"`
+	Version       string             `db:"version" json:"version"`
+	Status        string             `db:"status" json:"status"`
+	Kind          string             `db:"kind" json:"kind"`
+	OwnerFunction pgtype.Text        `db:"owner_function" json:"ownerFunction"`
+	OwnerUserID   uuid.NullUUID      `db:"owner_user_id" json:"ownerUserId"`
+	Formula       pgtype.Text        `db:"formula" json:"formula"`
+	Grain         pgtype.Text        `db:"grain" json:"grain"`
+	Anchors       []byte             `db:"anchors" json:"anchors"`
+	SourceType    string             `db:"source_type" json:"sourceType"`
+	SourceConfig  []byte             `db:"source_config" json:"sourceConfig"`
+	KnowledgeID   uuid.NullUUID      `db:"knowledge_id" json:"knowledgeId"`
+	PiiHandling   pgtype.Text        `db:"pii_handling" json:"piiHandling"`
+	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
 type GratiaDataRetriever struct {
 	ID                  uuid.UUID          `db:"id" json:"id"`
 	Name                string             `db:"name" json:"name"`
@@ -353,6 +376,22 @@ type GratiaFeedback struct {
 	Rating      int32              `db:"rating" json:"rating"`
 	Comment     pgtype.Text        `db:"comment" json:"comment"`
 	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
+type GratiaGlossary struct {
+	ID            uuid.UUID          `db:"id" json:"id"`
+	Term          string             `db:"term" json:"term"`
+	Definition    string             `db:"definition" json:"definition"`
+	Synonyms      []string           `db:"synonyms" json:"synonyms"`
+	Context       pgtype.Text        `db:"context" json:"context"`
+	KnowledgeID   uuid.NullUUID      `db:"knowledge_id" json:"knowledgeId"`
+	DataProductID uuid.NullUUID      `db:"data_product_id" json:"dataProductId"`
+	OwnerFunction pgtype.Text        `db:"owner_function" json:"ownerFunction"`
+	Status        string             `db:"status" json:"status"`
+	ApprovedBy    uuid.NullUUID      `db:"approved_by" json:"approvedBy"`
+	ApprovedAt    pgtype.Timestamptz `db:"approved_at" json:"approvedAt"`
+	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 }
 
 type GratiaKnowledge struct {
@@ -549,6 +588,18 @@ type GratiaMCPServer struct {
 	Config    []byte             `db:"config" json:"config"`
 	CreatedAt pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	UpdatedAt pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
+type GratiaPiiRegistry struct {
+	ID            uuid.UUID          `db:"id" json:"id"`
+	KnowledgeID   uuid.NullUUID      `db:"knowledge_id" json:"knowledgeId"`
+	DataProductID uuid.NullUUID      `db:"data_product_id" json:"dataProductId"`
+	ColumnName    string             `db:"column_name" json:"columnName"`
+	PiiType       string             `db:"pii_type" json:"piiType"`
+	DetectedBy    string             `db:"detected_by" json:"detectedBy"`
+	Confidence    float32            `db:"confidence" json:"confidence"`
+	Handling      string             `db:"handling" json:"handling"`
+	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 }
 
 type GratiaResponseRecord struct {

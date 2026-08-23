@@ -96,6 +96,36 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.DataProductIDs != nil || req.GlossaryIDs != nil {
+		dpIDs := agent.DataProductIds
+		glIDs := agent.GlossaryIds
+		if req.DataProductIDs != nil {
+			parsed, perr := parseKnowledgeIDs(*req.DataProductIDs)
+			if perr != nil {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid data_product_ids")
+				return
+			}
+			dpIDs = parsed
+		}
+		if req.GlossaryIDs != nil {
+			parsed, perr := parseKnowledgeIDs(*req.GlossaryIDs)
+			if perr != nil {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid glossary_ids")
+				return
+			}
+			glIDs = parsed
+		}
+		agent, err = queries.UpdateAgentCatalogBindings(ctx, db.UpdateAgentCatalogBindingsParams{
+			ID:             id,
+			DataProductIds: dpIDs,
+			GlossaryIds:    glIDs,
+		})
+		if err != nil {
+			httpx.WriteInternalError(w, "handlers/agents", err)
+			return
+		}
+	}
+
 	writeAgentJSON(w, http.StatusOK, agent)
 }
 

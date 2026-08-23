@@ -51,6 +51,8 @@ type UpdateAgentRequest struct {
 	Temperature         *float64                    `json:"temperature,omitempty"`
 	Enabled             bool                        `json:"enabled"`
 	KnowledgeIDs        []string                    `json:"knowledge_ids,omitempty"`
+	DataProductIDs      *[]string                   `json:"data_product_ids,omitempty"`
+	GlossaryIDs         *[]string                   `json:"glossary_ids,omitempty"`
 	ChatMemoryLimit     int32                       `json:"chat_memory_limit"`
 	OrchestrationConfig *OrchestrationConfigRequest `json:"orchestration_config,omitempty"`
 	TokenQuota          OptionalQuota               `json:"token_quota"`

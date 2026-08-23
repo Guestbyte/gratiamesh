@@ -23,17 +23,6 @@ func (q *Queries) CountAgents(ctx context.Context) (int64, error) {
 	return count, err
 }
 
-const countAgentsByKnowledgeID = `-- name: CountAgentsByKnowledgeID :one
-SELECT COUNT(*) FROM gratia.agents WHERE $1::uuid = ANY(knowledge_ids)
-`
-
-func (q *Queries) CountAgentsByKnowledgeID(ctx context.Context, dollar_1 uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, countAgentsByKnowledgeID, dollar_1)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const countAgentsByType = `-- name: CountAgentsByType :many
 SELECT agent_type, COUNT(*) FROM gratia.agents GROUP BY agent_type
 `
@@ -66,7 +55,7 @@ func (q *Queries) CountAgentsByType(ctx context.Context) ([]CountAgentsByTypeRow
 const createAgent = `-- name: CreateAgent :one
 INSERT INTO gratia.agents (indicator, name, agent_type, llm_id, description, system_prompt, temperature, enabled, avatar_url, knowledge_ids, chat_memory_limit, orchestration_config, token_quota, run_budget, require_rag_citation)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE($12::jsonb, '{}'::jsonb), $13, $14, $15)
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids
 `
 
 type CreateAgentParams struct {
@@ -128,6 +117,8 @@ func (q *Queries) CreateAgent(ctx context.Context, arg CreateAgentParams) (Grati
 		&i.TokenQuota,
 		&i.RunBudget,
 		&i.RequireRagCitation,
+		&i.DataProductIds,
+		&i.GlossaryIds,
 	)
 	return i, err
 }
@@ -142,7 +133,7 @@ func (q *Queries) DeleteAgent(ctx context.Context, id uuid.UUID) error {
 }
 
 const getAgentByID = `-- name: GetAgentByID :one
-SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation FROM gratia.agents WHERE id = $1
+SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids FROM gratia.agents WHERE id = $1
 `
 
 func (q *Queries) GetAgentByID(ctx context.Context, id uuid.UUID) (GratiaAgent, error) {
@@ -170,12 +161,14 @@ func (q *Queries) GetAgentByID(ctx context.Context, id uuid.UUID) (GratiaAgent, 
 		&i.TokenQuota,
 		&i.RunBudget,
 		&i.RequireRagCitation,
+		&i.DataProductIds,
+		&i.GlossaryIds,
 	)
 	return i, err
 }
 
 const getAgentByIndicator = `-- name: GetAgentByIndicator :one
-SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation FROM gratia.agents WHERE indicator = $1
+SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids FROM gratia.agents WHERE indicator = $1
 `
 
 func (q *Queries) GetAgentByIndicator(ctx context.Context, indicator string) (GratiaAgent, error) {
@@ -203,12 +196,14 @@ func (q *Queries) GetAgentByIndicator(ctx context.Context, indicator string) (Gr
 		&i.TokenQuota,
 		&i.RunBudget,
 		&i.RequireRagCitation,
+		&i.DataProductIds,
+		&i.GlossaryIds,
 	)
 	return i, err
 }
 
 const listAgents = `-- name: ListAgents :many
-SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation FROM gratia.agents ORDER BY created_at DESC LIMIT $1 OFFSET $2
+SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids FROM gratia.agents ORDER BY created_at DESC LIMIT $1 OFFSET $2
 `
 
 type ListAgentsParams struct {
@@ -247,6 +242,8 @@ func (q *Queries) ListAgents(ctx context.Context, arg ListAgentsParams) ([]Grati
 			&i.TokenQuota,
 			&i.RunBudget,
 			&i.RequireRagCitation,
+			&i.DataProductIds,
+			&i.GlossaryIds,
 		); err != nil {
 			return nil, err
 		}
@@ -262,7 +259,7 @@ const updateAgent = `-- name: UpdateAgent :one
 UPDATE gratia.agents
 SET name = $2, agent_type = $3, llm_id = $4, description = $5, system_prompt = $6, temperature = $7, enabled = $8, avatar_url = $9, knowledge_ids = $10, chat_memory_limit = $11, orchestration_config = COALESCE($12::jsonb, orchestration_config), token_quota = $13, run_budget = $14, require_rag_citation = COALESCE($15, require_rag_citation), updated_at = now()
 WHERE id = $1
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids
 `
 
 type UpdateAgentParams struct {
@@ -324,6 +321,54 @@ func (q *Queries) UpdateAgent(ctx context.Context, arg UpdateAgentParams) (Grati
 		&i.TokenQuota,
 		&i.RunBudget,
 		&i.RequireRagCitation,
+		&i.DataProductIds,
+		&i.GlossaryIds,
+	)
+	return i, err
+}
+
+const updateAgentCatalogBindings = `-- name: UpdateAgentCatalogBindings :one
+UPDATE gratia.agents
+SET data_product_ids = COALESCE($1, data_product_ids),
+    glossary_ids = COALESCE($2, glossary_ids),
+    updated_at = now()
+WHERE id = $3
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids
+`
+
+type UpdateAgentCatalogBindingsParams struct {
+	DataProductIds []uuid.UUID `db:"data_product_ids" json:"dataProductIds"`
+	GlossaryIds    []uuid.UUID `db:"glossary_ids" json:"glossaryIds"`
+	ID             uuid.UUID   `db:"id" json:"id"`
+}
+
+func (q *Queries) UpdateAgentCatalogBindings(ctx context.Context, arg UpdateAgentCatalogBindingsParams) (GratiaAgent, error) {
+	row := q.db.QueryRow(ctx, updateAgentCatalogBindings, arg.DataProductIds, arg.GlossaryIds, arg.ID)
+	var i GratiaAgent
+	err := row.Scan(
+		&i.ID,
+		&i.Indicator,
+		&i.Name,
+		&i.AgentType,
+		&i.LLMProviderID,
+		&i.SystemPrompt,
+		&i.Enabled,
+		&i.AvatarURL,
+		&i.KnowledgeIds,
+		&i.ChatMemoryLimit,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.LLMID,
+		&i.Description,
+		&i.Temperature,
+		&i.AvatarStorageKey,
+		&i.OrchestrationConfig,
+		&i.RagMode,
+		&i.TokenQuota,
+		&i.RunBudget,
+		&i.RequireRagCitation,
+		&i.DataProductIds,
+		&i.GlossaryIds,
 	)
 	return i, err
 }

@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"gratia/internal/auth"
 	"gratia/internal/db"
 	"gratia/internal/discovery"
 	"gratia/internal/httpx"
@@ -200,6 +201,38 @@ func UpdateDiscoveryFinding(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/discovery", err)
 		return
 	}
+
+	// I4: materialize Gold catalog when transitioning to validated.
+	nextStatus := updated.Status
+	if statusArg.Valid {
+		nextStatus = statusArg.String
+	}
+	if nextStatus == "validated" && !updated.PromotedTo.Valid {
+		var approvedBy uuid.NullUUID
+		if uidStr, err := auth.CurrentUserID(ctx); err == nil {
+			if uid, perr := uuid.Parse(uidStr); perr == nil {
+				approvedBy = uuid.NullUUID{UUID: uid, Valid: true}
+			}
+		}
+		promotedID, perr := discovery.PromoteFinding(ctx, q, updated, approvedBy)
+		if perr != nil {
+			httpx.WriteInternalError(w, "handlers/discovery-promote", perr)
+			return
+		}
+		if promotedID != uuid.Nil {
+			updated, err = q.UpdateDiscoveryFindingPromoted(ctx, db.UpdateDiscoveryFindingPromotedParams{
+				ID:          findingID,
+				KnowledgeID: knowledgeID,
+				Status:      pgtype.Text{String: "validated", Valid: true},
+				PromotedTo:  uuid.NullUUID{UUID: promotedID, Valid: true},
+			})
+			if err != nil {
+				httpx.WriteInternalError(w, "handlers/discovery", err)
+				return
+			}
+		}
+	}
+
 	httpx.WriteJSON(w, http.StatusOK, findingToMap(updated))
 }
 
@@ -226,9 +259,47 @@ func RunDiscoveryKnowledge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusAccepted, map[string]any{
-		"queued":        true,
-		"knowledge_id":  knowledgeID,
-		"profile":       k.DiscoveryProfile,
+		"queued":       true,
+		"knowledge_id": knowledgeID,
+		"profile":      k.DiscoveryProfile,
+	})
+}
+
+// ListKnowledgeCatalog GET /api/v1/knowledge/{id}/catalog
+// Returns production data products, glossary terms, and PII registry rows
+// promoted from this knowledge's discovery findings.
+func ListKnowledgeCatalog(w http.ResponseWriter, r *http.Request) {
+	knowledgeID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	if _, err := q.GetKnowledgeByID(ctx, knowledgeID); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	kid := uuid.NullUUID{UUID: knowledgeID, Valid: true}
+	dps, err := q.ListProductionDataProductsByKnowledge(ctx, kid)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/catalog", err)
+		return
+	}
+	gloss, err := q.ListProductionGlossaryByKnowledge(ctx, kid)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/catalog", err)
+		return
+	}
+	piis, err := q.ListPiiRegistryByKnowledge(ctx, kid)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/catalog", err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"data_products": dps,
+		"glossary":      gloss,
+		"pii_registry":  piis,
 	})
 }
 

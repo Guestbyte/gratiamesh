@@ -1752,6 +1752,7 @@
           const conf = typeof f.confidence === 'number' ? f.confidence.toFixed(2) : '—';
           const owner = f.owner_function || f.ownerFunction || '';
           const handling = f.pii_handling || f.piiHandling || '';
+          const promoted = f.promoted_to || f.promotedTo || '';
           const isPii = type === 'pii';
           const terminal = status === 'validated' || status === 'rejected';
           return `<div class="border border-[var(--border)] rounded-lg p-2 mb-2 space-y-2" data-finding-id="${escapeHtml(id)}">
@@ -1761,6 +1762,7 @@
                   <span class="badge ${findingStatusBadge(status)}">${escapeHtml(status)}</span>
                   <span class="badge badge-info">${escapeHtml(type)}</span>
                   <span class="text-[10px] text-[var(--text-muted)]">conf ${escapeHtml(String(conf))} · ${escapeHtml(f.detected_by || f.detectedBy || '')}</span>
+                  ${promoted ? `<span class="badge badge-success" title="promoted_to">catalog ${escapeHtml(String(promoted).slice(0, 8))}…</span>` : ''}
                 </div>
                 <div class="text-sm font-medium text-[var(--text)]">${escapeHtml(findingSummary(f))}</div>
                 <div class="text-[11px] text-[var(--text-muted)]">${escapeHtml(findingEvidenceLine(f))}</div>
@@ -1805,7 +1807,7 @@
         status === 'validated' ? 'Validate finding' : status === 'rejected' ? 'Reject finding' : 'Update finding';
       const message =
         status === 'validated'
-          ? 'Mark this finding as validated? Catalog materialization (PII registry / glossary) comes in a later slice.'
+          ? 'Validate this finding and promote it to the certified catalog (PII registry / glossary / data product)?'
           : status === 'rejected'
             ? 'Discard this finding? It will not enter the certified catalog.'
             : 'Move this finding to in review?';

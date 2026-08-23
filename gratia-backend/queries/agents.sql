@@ -27,5 +27,11 @@ SELECT COUNT(*) FROM gratia.agents;
 -- name: CountAgentsByType :many
 SELECT agent_type, COUNT(*) FROM gratia.agents GROUP BY agent_type;
 
--- name: CountAgentsByKnowledgeID :one
-SELECT COUNT(*) FROM gratia.agents WHERE $1::uuid = ANY(knowledge_ids);
+-- name: UpdateAgentCatalogBindings :one
+UPDATE gratia.agents
+SET data_product_ids = COALESCE(sqlc.narg('data_product_ids'), data_product_ids),
+    glossary_ids = COALESCE(sqlc.narg('glossary_ids'), glossary_ids),
+    updated_at = now()
+WHERE id = sqlc.arg('id')
+RETURNING *;
+
