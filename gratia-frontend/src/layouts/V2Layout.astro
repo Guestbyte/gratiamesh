@@ -38,6 +38,7 @@ const railItems: Record<string, { id: string; label: string; href: string; avail
     { id: 'DataRetrievers', label: 'Data Retrievers', href: '/v2/discover/data-retrievers', available: false },
   ],
   Build: [
+    { id: 'Overview', label: 'Overview', href: '/v2/build/overview', available: true },
     { id: 'Models', label: 'Models', href: '/v2/build/models', available: true },
     { id: 'Agents', label: 'Agents', href: '/v2/build/agents', available: false },
     { id: 'DataAgents', label: 'Data Agents', href: '/v2/build/data-agents', available: false },
@@ -52,6 +53,7 @@ const railItems: Record<string, { id: string; label: string; href: string; avail
     { id: 'Metrics', label: 'Metrics', href: '/v2/operate/metrics', available: true },
   ],
   Manage: [
+    { id: 'Overview', label: 'Overview', href: '/v2/manage/overview', available: true },
     { id: 'Users', label: 'Users', href: '/v2/manage/users', available: true },
     { id: 'Settings', label: 'Settings', href: '/v2/manage/settings', available: true },
   ],
@@ -319,6 +321,7 @@ const rail = railItems[activeSection] || [];
             { section: 'Discover', label: 'Overview', href: '/v2/discover/overview' },
             { section: 'Discover', label: 'Knowledge', href: '/v2/' },
             { section: 'Discover', label: 'Datasources', href: '/v2/' },
+            { section: 'Build', label: 'Overview', href: '/v2/build/overview' },
             { section: 'Build', label: 'Models', href: '/v2/build/models' },
             { section: 'Build', label: 'Agents', href: '/v2/' },
             { section: 'Build', label: 'Sandboxes', href: '/v2/' },
@@ -327,6 +330,7 @@ const rail = railItems[activeSection] || [];
             { section: 'Operate', label: 'Jobs', href: '/v2/operate/jobs' },
             { section: 'Operate', label: 'Failed jobs', href: '/v2/operate/dlq' },
             { section: 'Operate', label: 'Metrics', href: '/v2/operate/metrics' },
+            { section: 'Manage', label: 'Overview', href: '/v2/manage/overview' },
             { section: 'Manage', label: 'Users', href: '/v2/manage/users' },
             { section: 'Manage', label: 'Settings', href: '/v2/manage/settings' },
             { section: 'Docs', label: 'API docs', href: '/docs' },
