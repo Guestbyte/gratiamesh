@@ -123,12 +123,33 @@ func TestLogin(t *testing.T) {
 		if r.Header.Get("X-Gratia-Token-In-Body") != "1" {
 			t.Error("missing token-in-body header")
 		}
-		_ = json.NewEncoder(w).Encode(map[string]string{"access_token": "jwt-xyz"})
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"access_token":  "jwt-xyz",
+			"refresh_token": "ref-xyz",
+		})
 	}))
 	defer srv.Close()
 	c := client.NewClient(srv.URL, "", false)
-	tok, err := c.Login(context.Background(), "a@b.c", "pw")
-	if err != nil || tok != "jwt-xyz" {
-		t.Fatalf("tok=%q err=%v", tok, err)
+	res, err := c.Login(context.Background(), "a@b.c", "pw")
+	if err != nil || res.AccessToken != "jwt-xyz" || res.RefreshToken != "ref-xyz" {
+		t.Fatalf("res=%+v err=%v", res, err)
+	}
+}
+
+func TestRefresh(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/auth/refresh" {
+			t.Fatalf("path=%s", r.URL.Path)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"access_token":  "new-access",
+			"refresh_token": "new-refresh",
+		})
+	}))
+	defer srv.Close()
+	c := client.NewClient(srv.URL, "", false)
+	res, err := c.Refresh(context.Background(), "old-ref")
+	if err != nil || res.AccessToken != "new-access" {
+		t.Fatalf("%+v %v", res, err)
 	}
 }

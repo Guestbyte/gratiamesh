@@ -1,11 +1,10 @@
 ---
 name: gratiamesh-cli
 description: >-
-  Use the GratiaMesh CLI (gratiamesh / bin/gratiamesh-cli) for auth, listing
-  resources, sandbox MCP ops, knowledge upload/reindex, and background jobs.
+  Use the GratiaMesh CLI (gratiamesh / bin/gratiamesh-cli) for auth, CRUD,
+  apply manifests, sandboxes, knowledge, jobs, metrics, and chat completions.
   Apply when the user asks to operate GratiaMesh from the terminal, manage
-  sandboxes, jobs, knowledge via CLI, or when shell API curls can be replaced
-  by gratiamesh commands.
+  resources via CLI, or when shell API curls can be replaced by gratiamesh.
 ---
 
 # GratiaMesh CLI
@@ -15,75 +14,67 @@ description: >-
 Prefer this CLI over raw `curl` for GratiaMesh REST ops in this repo.
 
 - Binary: `make build-cli` → `bin/gratiamesh-cli` (symlink `bin/gratiamesh`)
-- Install for PATH: `make install-cli` → `~/.local/bin/gratiamesh` (no sudo)
-- Docs: `docs/CLI.md`
-- Tests: `make test-cli`
+- Install: `make install-cli` → `~/.local/bin/gratiamesh` (no sudo)
+- Docs: `docs/CLI.md` · Tests: `make test-cli`
 
-## Defaults for local / prod k3s
+## Defaults
 
 ```bash
-# Dev
 BIN=./bin/gratiamesh
 SRV='--server https://gratiamesh.local --insecure'
-
-# Prod local
-SRV='--server https://gratiamesh.prod.local --insecure'
+# Prod: --server https://gratiamesh.prod.local --insecure
 ```
 
-Always pass `--insecure` with mkcert hosts. Auth via profile after login, or `--api-key sl_...`.
+Always `--insecure` with mkcert. Auth via profile after login, or `--api-key sl_...`.
 
-## First-time auth
+## Auth
 
 ```bash
 make build-cli
-./bin/gratiamesh auth login --email root --password root \
-  --server https://gratiamesh.local --insecure
-./bin/gratiamesh auth whoami $SRV
+./bin/gratiamesh auth login --email root --password root $SRV
+./bin/gratiamesh auth refresh          # after ~15m access JWT expiry
+./bin/gratiamesh auth whoami
 ```
 
-Config: `~/.config/gratiamesh/config.yaml`.
+Stores `token` + `refresh_token` in `~/.config/gratiamesh/config.yaml`.
 
-## Command map (alta + media)
+## Command map
 
 | Intent | Command |
 |--------|---------|
-| List agents/llms/knowledge/tools/mcp/sandboxes/users | `gratiamesh get <resource> [NAME\|ID]` |
-| Background jobs | `gratiamesh get jobs [--status failed] [--kind …]` |
-| Sandbox lifecycle | `gratiamesh sandbox publish\|deploy\|stop\|restart NAME` |
-| Sandbox logs / commands / MCP test | `gratiamesh sandbox logs\|commands\|test …` |
-| Knowledge upload | `gratiamesh knowledge upload FILE [--name …] [--knowledge NAME\|ID]` |
-| Reindex (+ wait) | `gratiamesh knowledge reindex NAME --wait` |
-| Docs / index runs | `gratiamesh knowledge documents\|index-runs NAME` |
-| Failed jobs / retry | `gratiamesh jobs failed` · `jobs retry ID` · `jobs bulk-retry --ids 1,2` |
-| Anything else | `gratiamesh api METHOD PATH [-d JSON]` |
-| Health | `gratiamesh health` · `gratiamesh version` |
+| List / get | `get agents\|llms\|knowledge\|tools\|mcp\|sandboxes\|users\|jobs [NAME]` |
+| Watch | `get jobs --watch --interval 5s` · `health --watch` |
+| Create / update / delete | `create\|update\|delete RESOURCE` (`-f`/`-d`, delete `--yes`) |
+| Apply manifest | `apply -f manifest.json` (`gratia/v1`) |
+| Sandbox ops | `sandbox publish\|deploy\|stop\|restart\|logs\|commands\|test` |
+| Knowledge | `knowledge upload\|reindex --wait\|documents\|index-runs` |
+| Jobs | `jobs failed\|retry\|cancel\|bulk-retry --ids 1,2` |
+| Metrics | `metrics [overview\|chat\|footer\|prometheus]` |
+| Chat (+ SSE) | `chat --model X --message "…" [--stream]` |
+| Health deep | `health --deep` |
+| Raw API | `api METHOD PATH [-d JSON]` |
 
-Resource names resolve by **exact name**, full UUID, or **8-char UUID prefix**.
+Names resolve by exact name, full UUID, or 8-char prefix. Job IDs are **numeric**.
 
 ## Agent rules
 
-1. Run via Makefile when building/testing: `make build-cli`, `make test-cli`, `make install-cli`.
-2. Do not `sudo` install; default install dir is `~/.local/bin`.
-3. Sandbox/knowledge/jobs admin routes need admin credentials.
-4. Job IDs are **numeric** (`int64`), not UUIDs.
-5. There is no separate DLQ API — use `jobs failed` / `get jobs --status failed`.
-6. Escape hatch: `gratiamesh api` for CRUD create/update/delete and chat/completions.
-7. Prefer `-o json` when piping into scripts or further tool calls.
+1. Build/test via Makefile: `make build-cli`, `make test-cli`, `make install-cli`.
+2. No sudo install (`~/.local/bin`).
+3. Admin creds for sandbox/knowledge/jobs/CRUD.
+4. Prefer `-o json` when piping.
+5. Escape hatch: `gratiamesh api` for providers/keys and anything without a shortcut.
+6. After JWT expiry: `auth refresh` (needs stored refresh_token from login).
 
-## Examples (copy-paste)
+## Examples
 
 ```bash
-./bin/gratiamesh get sandboxes --server https://gratiamesh.local --insecure
-./bin/gratiamesh sandbox test poc-python add --args '{"a":4,"b":8}' \
-  --server https://gratiamesh.local --insecure
-./bin/gratiamesh knowledge reindex my-kb --wait --timeout 10m \
-  --server https://gratiamesh.local --insecure
-./bin/gratiamesh jobs failed --server https://gratiamesh.local --insecure
-./bin/gratiamesh api GET /api/v1/agents -o json \
-  --server https://gratiamesh.local --insecure
+./bin/gratiamesh create knowledge --name manuals $SRV
+./bin/gratiamesh apply -f ./fixtures/seed/my-manifest.json $SRV
+./bin/gratiamesh chat --model poc-echo -m "4+8" $SRV
+./bin/gratiamesh metrics overview $SRV -o json
+./bin/gratiamesh get jobs --status failed --watch --interval 5s $SRV
 ```
 
-## Out of scope for dedicated subcommands
+## Out of scope
 
-Create/update/delete agents, LLMs, tools, datasources; chat SSE; provider keys; backup/restore.
-Use `gratiamesh api` or the UI.
+GoReleaser/Homebrew; backup/restore; provider key management (use `api` or UI).

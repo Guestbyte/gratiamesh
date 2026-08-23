@@ -2,9 +2,12 @@ package cmd
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
+	"time"
 
 	"github.com/spf13/cobra"
 )
@@ -15,6 +18,8 @@ var (
 	getStatus string
 	getKind   string
 	getWide   bool
+	getWatch  bool
+	getWatchInterval time.Duration
 )
 
 var getCmd = &cobra.Command{
@@ -25,6 +30,22 @@ var getCmd = &cobra.Command{
 		"agents", "llms", "knowledge", "tools", "mcp", "sandboxes", "users", "jobs",
 	},
 	Run: func(cmd *cobra.Command, args []string) {
+		runOnce := func() {
+			runGet(args)
+		}
+		if !getWatch {
+			runOnce()
+			return
+		}
+		for {
+			runOnce()
+			fmt.Fprintln(os.Stderr, "---")
+			time.Sleep(getWatchInterval)
+		}
+	},
+}
+
+func runGet(args []string) {
 		resource := args[0]
 		var name string
 		if len(args) > 1 {
@@ -115,7 +136,6 @@ var getCmd = &cobra.Command{
 		default:
 			dief("Unknown resource: %s\nSupported: agents llms knowledge tools mcp sandboxes users jobs", resource)
 		}
-	},
 }
 
 func getSimpleList(path, name string, nameKeys, headers []string, rowFn func(map[string]any) []string) {
@@ -205,4 +225,6 @@ func init() {
 	getCmd.Flags().StringVar(&getStatus, "status", "", "Filter jobs by status (pending|running|failed|completed)")
 	getCmd.Flags().StringVar(&getKind, "kind", "", "Filter jobs by kind")
 	getCmd.Flags().BoolVarP(&getWide, "wide", "w", false, "Show extra columns")
+	getCmd.Flags().BoolVar(&getWatch, "watch", false, "Refresh output periodically")
+	getCmd.Flags().DurationVar(&getWatchInterval, "interval", 5*time.Second, "Watch refresh interval")
 }

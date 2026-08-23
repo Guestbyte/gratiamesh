@@ -815,6 +815,6 @@ Sin esto el CLI auth/version es inconsistente:
 
 ### Próximos pasos recomendados
 
-1. ~~Tests unitarios + `docs/CLI.md` + get ampliado + sandboxes/knowledge/jobs (alta+media)~~ — hechos. Ver `docs/CLI.md` y `.cursor/skills/gratiamesh-cli/`.
-2. **Sprint 2 backend:** `POST /api/v1/auth/refresh` para re-login automático
-3. **Baja prioridad CLI:** CRUD create/update, watch, metrics, chat SSE (seguir vía `gratiamesh api` hasta demanda)
+1. ~~Alta + media + baja CLI~~ — hechos (`docs/CLI.md`, skill, CRUD/apply/metrics/watch/chat + `POST /api/v1/auth/refresh`).
+2. **Opcional packaging:** GoReleaser / Homebrew (fuera del binario CLI).
+3. **Backend residual:** self-service `POST /api/v1/auth/api-key/regenerate` wiring si falta en routes; ring-buffer app logs SSE.
