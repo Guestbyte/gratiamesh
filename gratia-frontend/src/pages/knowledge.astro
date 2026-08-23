@@ -652,6 +652,33 @@ export const prerender = true;
           </div>
         </details>
         </div>
+        <details id="detail-findings-panel" class="hidden mb-4 border border-[var(--border)] rounded-lg group" open>
+          <summary class="cursor-pointer px-3 py-2 text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] select-none list-none flex items-center justify-between gap-2">
+            <span>Data Intelligence <span id="detail-findings-count" class="font-normal normal-case text-[var(--text-muted)]"></span></span>
+            <span class="text-[10px] opacity-60 group-open:rotate-180 transition-transform">▼</span>
+          </summary>
+          <div class="px-3 pb-3 border-t border-[var(--border)] space-y-2">
+            <div class="flex flex-wrap items-center gap-2 pt-2">
+              <select id="detail-findings-status" class="input-field text-sm" onchange="loadFindings(currentKnowledgeId)">
+                <option value="">All statuses</option>
+                <option value="suggested" selected>Suggested</option>
+                <option value="in_review">In review</option>
+                <option value="validated">Validated</option>
+                <option value="rejected">Rejected</option>
+              </select>
+              <select id="detail-findings-type" class="input-field text-sm" onchange="loadFindings(currentKnowledgeId)">
+                <option value="">All types</option>
+                <option value="pii">PII</option>
+                <option value="glossary_term">Glossary</option>
+                <option value="data_product_candidate">Data product</option>
+                <option value="relationship">Relationship</option>
+              </select>
+              <button type="button" class="btn-secondary btn-sm" onclick="runDiscoveryScan()" data-testid="knowledge-discover">Run scan</button>
+              <button type="button" class="btn-ghost btn-sm" onclick="loadFindings(currentKnowledgeId)">Refresh</button>
+            </div>
+            <div id="detail-findings-body" class="text-xs text-[var(--text-muted)] py-2">Loading…</div>
+          </div>
+        </details>
         <div class="flex gap-2 flex-wrap">
           <button type="button" onclick="openEditModal()" class="btn-secondary btn-sm" data-testid="knowledge-edit">Edit</button>
           <button type="button" id="detail-reindex-btn" onclick="reindexCurrent()" class="btn-secondary btn-sm" data-testid="knowledge-reindex">Reindex all</button>

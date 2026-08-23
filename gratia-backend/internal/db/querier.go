@@ -53,7 +53,7 @@ type Querier interface {
 	CountDataAgents(ctx context.Context) (int64, error)
 	CountDataRetrievers(ctx context.Context) (int64, error)
 	CountDatasources(ctx context.Context) (int64, error)
-	CountDiscoveryFindingsByKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
+	CountDiscoveryFindingsByKnowledge(ctx context.Context, arg CountDiscoveryFindingsByKnowledgeParams) (int64, error)
 	CountEnabledAgents(ctx context.Context) (int64, error)
 	CountEnabledLLMs(ctx context.Context) (int64, error)
 	CountFailedJobs(ctx context.Context, dollar_1 string) (int64, error)
@@ -158,6 +158,7 @@ type Querier interface {
 	GetDataAgentSchema(ctx context.Context, dataAgentID uuid.UUID) (GratiaDataAgentSchema, error)
 	GetDataRetrieverByID(ctx context.Context, id uuid.UUID) (GratiaDataRetriever, error)
 	GetDatasourceByID(ctx context.Context, id uuid.UUID) (GratiaDatasource, error)
+	GetDiscoveryFindingByID(ctx context.Context, arg GetDiscoveryFindingByIDParams) (GratiaDiscoveryFinding, error)
 	GetDiscoveryRunByID(ctx context.Context, id uuid.UUID) (GratiaDiscoveryRun, error)
 	GetEmbeddingByChunkAndModel(ctx context.Context, arg GetEmbeddingByChunkAndModelParams) (GratiaChunkEmbedding, error)
 	GetFailedJobByID(ctx context.Context, id uuid.UUID) (GratiaFailedJob, error)
@@ -298,6 +299,7 @@ type Querier interface {
 	UpdateDataRetrieverSyncState(ctx context.Context, arg UpdateDataRetrieverSyncStateParams) error
 	UpdateDatasource(ctx context.Context, arg UpdateDatasourceParams) (GratiaDatasource, error)
 	UpdateDatasourceProbeResult(ctx context.Context, arg UpdateDatasourceProbeResultParams) error
+	UpdateDiscoveryFinding(ctx context.Context, arg UpdateDiscoveryFindingParams) (GratiaDiscoveryFinding, error)
 	UpdateGraphKnowledgeSettings(ctx context.Context, arg UpdateGraphKnowledgeSettingsParams) (GratiaKnowledge, error)
 	UpdateGraphMutationStatus(ctx context.Context, arg UpdateGraphMutationStatusParams) error
 	UpdateGraphNode(ctx context.Context, arg UpdateGraphNodeParams) (GratiaKnowledgeGraphNode, error)

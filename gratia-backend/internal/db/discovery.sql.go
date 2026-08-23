@@ -64,11 +64,20 @@ func (q *Queries) CountActiveDiscoveryRunsForKnowledge(ctx context.Context, know
 }
 
 const countDiscoveryFindingsByKnowledge = `-- name: CountDiscoveryFindingsByKnowledge :one
-SELECT COUNT(*)::bigint FROM gratia.discovery_findings WHERE knowledge_id = $1
+SELECT COUNT(*)::bigint FROM gratia.discovery_findings
+WHERE knowledge_id = $1
+  AND ($2::text IS NULL OR status = $2)
+  AND ($3::text IS NULL OR finding_type = $3)
 `
 
-func (q *Queries) CountDiscoveryFindingsByKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, countDiscoveryFindingsByKnowledge, knowledgeID)
+type CountDiscoveryFindingsByKnowledgeParams struct {
+	KnowledgeID uuid.UUID   `db:"knowledge_id" json:"knowledgeId"`
+	Status      pgtype.Text `db:"status" json:"status"`
+	FindingType pgtype.Text `db:"finding_type" json:"findingType"`
+}
+
+func (q *Queries) CountDiscoveryFindingsByKnowledge(ctx context.Context, arg CountDiscoveryFindingsByKnowledgeParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countDiscoveryFindingsByKnowledge, arg.KnowledgeID, arg.Status, arg.FindingType)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -102,6 +111,40 @@ func (q *Queries) CreateDiscoveryRun(ctx context.Context, arg CreateDiscoveryRun
 	return i, err
 }
 
+const getDiscoveryFindingByID = `-- name: GetDiscoveryFindingByID :one
+SELECT id, knowledge_id, run_id, document_id, finding_type, status, payload, evidence, confidence, detected_by, owner_function, pii_handling, promoted_to, fingerprint, created_at, updated_at FROM gratia.discovery_findings
+WHERE id = $1 AND knowledge_id = $2
+`
+
+type GetDiscoveryFindingByIDParams struct {
+	ID          uuid.UUID `db:"id" json:"id"`
+	KnowledgeID uuid.UUID `db:"knowledge_id" json:"knowledgeId"`
+}
+
+func (q *Queries) GetDiscoveryFindingByID(ctx context.Context, arg GetDiscoveryFindingByIDParams) (GratiaDiscoveryFinding, error) {
+	row := q.db.QueryRow(ctx, getDiscoveryFindingByID, arg.ID, arg.KnowledgeID)
+	var i GratiaDiscoveryFinding
+	err := row.Scan(
+		&i.ID,
+		&i.KnowledgeID,
+		&i.RunID,
+		&i.DocumentID,
+		&i.FindingType,
+		&i.Status,
+		&i.Payload,
+		&i.Evidence,
+		&i.Confidence,
+		&i.DetectedBy,
+		&i.OwnerFunction,
+		&i.PiiHandling,
+		&i.PromotedTo,
+		&i.Fingerprint,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getDiscoveryRunByID = `-- name: GetDiscoveryRunByID :one
 SELECT id, knowledge_id, profile, status, started_at, finished_at, error_text, details, created_at FROM gratia.discovery_runs WHERE id = $1
 `
@@ -126,18 +169,36 @@ func (q *Queries) GetDiscoveryRunByID(ctx context.Context, id uuid.UUID) (Gratia
 const listDiscoveryFindingsByKnowledge = `-- name: ListDiscoveryFindingsByKnowledge :many
 SELECT id, knowledge_id, run_id, document_id, finding_type, status, payload, evidence, confidence, detected_by, owner_function, pii_handling, promoted_to, fingerprint, created_at, updated_at FROM gratia.discovery_findings
 WHERE knowledge_id = $1
-ORDER BY created_at DESC
-LIMIT $2 OFFSET $3
+  AND ($2::text IS NULL OR status = $2)
+  AND ($3::text IS NULL OR finding_type = $3)
+ORDER BY
+  CASE status
+    WHEN 'suggested' THEN 0
+    WHEN 'in_review' THEN 1
+    WHEN 'validated' THEN 2
+    ELSE 3
+  END,
+  confidence DESC,
+  created_at DESC
+LIMIT $5 OFFSET $4
 `
 
 type ListDiscoveryFindingsByKnowledgeParams struct {
-	KnowledgeID uuid.UUID `db:"knowledge_id" json:"knowledgeId"`
-	Limit       int32     `db:"limit" json:"limit"`
-	Offset      int32     `db:"offset" json:"offset"`
+	KnowledgeID uuid.UUID   `db:"knowledge_id" json:"knowledgeId"`
+	Status      pgtype.Text `db:"status" json:"status"`
+	FindingType pgtype.Text `db:"finding_type" json:"findingType"`
+	Offset      int32       `db:"offset" json:"offset"`
+	Limit       int32       `db:"limit" json:"limit"`
 }
 
 func (q *Queries) ListDiscoveryFindingsByKnowledge(ctx context.Context, arg ListDiscoveryFindingsByKnowledgeParams) ([]GratiaDiscoveryFinding, error) {
-	rows, err := q.db.Query(ctx, listDiscoveryFindingsByKnowledge, arg.KnowledgeID, arg.Limit, arg.Offset)
+	rows, err := q.db.Query(ctx, listDiscoveryFindingsByKnowledge,
+		arg.KnowledgeID,
+		arg.Status,
+		arg.FindingType,
+		arg.Offset,
+		arg.Limit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -214,6 +275,57 @@ func (q *Queries) ListDiscoveryRunsByKnowledge(ctx context.Context, arg ListDisc
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateDiscoveryFinding = `-- name: UpdateDiscoveryFinding :one
+UPDATE gratia.discovery_findings
+SET status = COALESCE($1, status),
+    owner_function = COALESCE($2, owner_function),
+    pii_handling = COALESCE($3, pii_handling),
+    payload = COALESCE($4::jsonb, payload),
+    updated_at = now()
+WHERE id = $5 AND knowledge_id = $6
+RETURNING id, knowledge_id, run_id, document_id, finding_type, status, payload, evidence, confidence, detected_by, owner_function, pii_handling, promoted_to, fingerprint, created_at, updated_at
+`
+
+type UpdateDiscoveryFindingParams struct {
+	Status        pgtype.Text `db:"status" json:"status"`
+	OwnerFunction pgtype.Text `db:"owner_function" json:"ownerFunction"`
+	PiiHandling   pgtype.Text `db:"pii_handling" json:"piiHandling"`
+	Payload       []byte      `db:"payload" json:"payload"`
+	ID            uuid.UUID   `db:"id" json:"id"`
+	KnowledgeID   uuid.UUID   `db:"knowledge_id" json:"knowledgeId"`
+}
+
+func (q *Queries) UpdateDiscoveryFinding(ctx context.Context, arg UpdateDiscoveryFindingParams) (GratiaDiscoveryFinding, error) {
+	row := q.db.QueryRow(ctx, updateDiscoveryFinding,
+		arg.Status,
+		arg.OwnerFunction,
+		arg.PiiHandling,
+		arg.Payload,
+		arg.ID,
+		arg.KnowledgeID,
+	)
+	var i GratiaDiscoveryFinding
+	err := row.Scan(
+		&i.ID,
+		&i.KnowledgeID,
+		&i.RunID,
+		&i.DocumentID,
+		&i.FindingType,
+		&i.Status,
+		&i.Payload,
+		&i.Evidence,
+		&i.Confidence,
+		&i.DetectedBy,
+		&i.OwnerFunction,
+		&i.PiiHandling,
+		&i.PromotedTo,
+		&i.Fingerprint,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const upsertDiscoveryFinding = `-- name: UpsertDiscoveryFinding :one
