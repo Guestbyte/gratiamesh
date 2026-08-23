@@ -25,9 +25,9 @@ func ParseDeployConfig(configJSON []byte, sandboxName, internalBaseURL, runtimeL
 	cfg := DeployConfig{
 		Replicas:       1,
 		Image:          runner.Image,
-		CPURequest:     "50m",
+		CPURequest:     runner.CPURequest,
 		MemoryRequest:  runner.MemoryRequest,
-		CPULimit:       "500m",
+		CPULimit:       runner.CPULimit,
 		MemoryLimit:    runner.MemoryLimit,
 		SnapshotTTLSec: "30",
 	}

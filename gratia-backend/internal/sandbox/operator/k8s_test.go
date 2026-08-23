@@ -247,7 +247,11 @@ func TestK8sOperatorDeployGo(t *testing.T) {
 
 	dep, err := cs.AppsV1().Deployments("ns").Get(context.Background(), in.K8sName, metav1.GetOptions{})
 	require.NoError(t, err)
-	require.Equal(t, []string{"go", "run", "/app/main.go"}, dep.Spec.Template.Spec.Containers[0].Command)
+	cmd := dep.Spec.Template.Spec.Containers[0].Command
+	require.Equal(t, "sh", cmd[0])
+	require.Contains(t, cmd[2], "go build")
+	require.Contains(t, cmd[2], "exec /tmp/gratia-runner/runner")
+	require.Equal(t, int32(90), dep.Spec.Template.Spec.Containers[0].ReadinessProbe.InitialDelaySeconds)
 }
 
 func TestInternalMCPURL(t *testing.T) {

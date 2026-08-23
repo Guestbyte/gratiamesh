@@ -427,15 +427,16 @@ while IFS= read -r sb_row; do
   fi
 
   existing_cmds="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/sandboxes/${sb_id}/commands" || echo '[]')"
+  sb_lang="$(jq -r '.runtime_language // "python"' <<<"$sb_row")"
   while IFS= read -r cmd_row; do
     cmd_name="$(jq -r '.name' <<<"$cmd_row")"
-    cmd_body="$(jq -c '
+    cmd_body="$(jq -c --arg lang "$sb_lang" '
       {
         name,
         description: (.description // ""),
         input_schema: (.input_schema // {"type":"object"}),
         source_code: (.source_code // ""),
-        source_language: (.source_language // "python"),
+        source_language: (.source_language // $lang),
         enabled: (.enabled // true)
       }
     ' <<<"$cmd_row")"

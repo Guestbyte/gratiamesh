@@ -45,7 +45,7 @@ func TestParseDeployConfigLanguageImages(t *testing.T) {
 		t.Fatalf("nodejs image=%q", node.Image)
 	}
 	goCfg := ParseDeployConfig(nil, "g", "", "go")
-	if goCfg.Image != "golang:1.25-alpine" || goCfg.MemoryLimit != "512Mi" {
+	if goCfg.Image != "golang:1.25-alpine" || goCfg.MemoryLimit != "1Gi" {
 		t.Fatalf("go cfg: %+v", goCfg)
 	}
 }
@@ -61,7 +61,7 @@ func TestNormalizeLanguageAndRunner(t *testing.T) {
 		t.Fatal("node alias")
 	}
 	r := RunnerFor("golang")
-	if r.Entrypoint != "main.go" || r.Command[0] != "go" {
+	if r.Entrypoint != "main.go" || r.Command[0] != "sh" {
 		t.Fatalf("go runner: %+v", r)
 	}
 	src, err := EmbeddedRunner("nodejs")

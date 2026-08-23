@@ -137,4 +137,45 @@ func TestDevBaseline_Phase0PoC(t *testing.T) {
 	if len(binding) != 2 {
 		t.Fatalf("poc-echo agent_tools=%v want [add fetch_post]", binding)
 	}
+
+	for _, wantSB := range []string{"poc-nodejs", "poc-go"} {
+		found := false
+		for _, sb := range seed.Sandboxes {
+			if sb.Name != wantSB {
+				continue
+			}
+			found = true
+			names := map[string]bool{}
+			for _, c := range sb.Commands {
+				names[c.Name] = true
+				if c.SourceCode == "" {
+					t.Fatalf("%s command %q missing source_code", wantSB, c.Name)
+				}
+			}
+			for _, want := range []string{"add", "sum"} {
+				if !names[want] {
+					t.Fatalf("%s missing command %q", wantSB, want)
+				}
+			}
+		}
+		if !found {
+			t.Fatalf("missing sandboxes[].name %s", wantSB)
+		}
+	}
+	for _, wantTool := range []string{"add_nodejs", "sum_nodejs", "add_go", "sum_go"} {
+		if !toolNames[wantTool] {
+			t.Fatalf("missing tools[].name %q", wantTool)
+		}
+	}
+	for _, wantAgent := range []string{"poc-echo-nodejs", "poc-echo-go"} {
+		ok := false
+		for _, a := range seed.Agents {
+			if a.Indicator == wantAgent {
+				ok = true
+			}
+		}
+		if !ok {
+			t.Fatalf("missing agents[].indicator %s", wantAgent)
+		}
+	}
 }
