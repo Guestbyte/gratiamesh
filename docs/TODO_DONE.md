@@ -74,7 +74,7 @@ Detalle G1.6: contadores in-run en `SupervisorGraph`, métrica `gratiamesh_guard
 | Ítem | Nota |
 |------|------|
 | Corpus golden Acme (+ PII/glosario inventarios) | ✅ `fixtures/golden/` · [`PLAN_GOLDEN_DATASETS.md`](PLAN_GOLDEN_DATASETS.md) · mirror Seaweed `s3://gratia/golden/` |
-| Plan discovery / Data Intelligence | ✅ I1–I3 (2026-08-23) · [`PLAN_KNOWLEDGE_DISCOVERY.md`](PLAN_KNOWLEDGE_DISCOVERY.md) · bandeja validate/reject · promote registry I4 ⬜ |
+| Plan discovery / Data Intelligence | ✅ I1–I3 + I3.5 graph-read (2026-08-23) · [`PLAN_KNOWLEDGE_DISCOVERY.md`](PLAN_KNOWLEDGE_DISCOVERY.md) · bandeja + ReadGraph findings · promote registry I4 ⬜ |
 
 ---
 

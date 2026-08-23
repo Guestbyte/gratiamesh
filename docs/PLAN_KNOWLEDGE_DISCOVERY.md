@@ -1,6 +1,6 @@
 # PLAN_KNOWLEDGE_DISCOVERY.md — Hallazgos post-ingest (PII, glosario, DP)
 
-> **Estado:** I1+I2+I3 ✅ (2026-08-23) · certify DP / promote registry (I4) ⬜ · **Data Intelligence** Off\|Light\|Standard\|Deep  
+> **Estado:** I1–I3 ✅ · **I3.5 graph-read** ✅ (2026-08-23) · certify/promote (I4) ⬜ · **Data Intelligence** Off\|Light\|Standard\|Deep  
 > **No es:** runtime OWL/SPARQL · DuckDB data agent completo · PAR/ACL doc-level · cross-knowledge ER V1
 
 **Refs:** NN 21 · [`DATA_AGENT_PLAN.md`](DATA_AGENT_PLAN.md) §4.2 · [`OWL.md`](OWL.md) §10 · [`PLAN_GOLDEN_DATASETS.md`](PLAN_GOLDEN_DATASETS.md) · `fixtures/golden/domain-acme/{pii,glossary}-inventory.md`
@@ -14,9 +14,13 @@
 | **I1** | `discovery_profile` en `gratia.knowledge` + UI selector **Data Intelligence** | ✅ mig `00045`, CRUD API, knowledge create/edit |
 | **I2** | `discovery_runs` + `discovery_findings`, `DiscoverKnowledgeJob` L0+L1, enqueue post-ready/reindex | ✅ mig `00046`, `internal/discovery/`, worker + hook |
 | **I3** | Bandeja API+UI findings (validate/reject) | ✅ list/patch + detail panel + Run scan |
-| **I4+** | Certify DP, promote `pii_registry`/`glossary`, graph read, Parquet snapshot, agent bind | ⬜ |
+| **I3.5** | Light lee grafo vinculado (agent `knowledge_ids`) → glossary / entity DP / relationship findings (`detected_by=graph`) | ✅ `scan_graph.go` + worker ReadGraph; no re-extract LLM |
+| **I4** | Certify/promote → `pii_registry` / `glossary` / `data_products` + `promoted_to` | ⬜ |
+| **I4+** | Parquet snapshot · agent bind a catálogo `production` | ⬜ |
 
-**Código:** `gratia-backend/internal/discovery/`, `internal/jobs/worker_discover_knowledge.go`, `internal/knowledgesvc/discovery_enqueue.go`, `migrations/00045_*`, `00046_*`.
+**Código:** `gratia-backend/internal/discovery/` (+ `scan_graph.go`), `internal/jobs/worker_discover_knowledge.go`, `internal/knowledgesvc/discovery_enqueue.go`, `migrations/00045_*`, `00046_*`.
+
+**Fixes colaterales (mismo día):** enqueue `ExtractEntitiesJob` / `GraphMutationJob` sin doble `json.Marshal`; model Bifrost default `google/gemini-2.5-flash-lite`; FK `source_agent_id` nulo para extracción sintética.
 
 ---
 

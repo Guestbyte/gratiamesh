@@ -2,7 +2,6 @@ package graphsvc
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -99,14 +98,24 @@ func enqueueMutation(
 		return db.GratiaKnowledgeGraphMutation{}, fmt.Errorf("insert mutation: %w", err)
 	}
 
-	args, _ := json.Marshal(GraphMutationJobArgs{
+	// Pass the struct; jobqueue.Enqueue marshals args itself (do not pre-Marshal).
+	// System extraction IDs are for idempotency only — store Nil in job args so
+	// ApplyMutationBatch does not write fake FKs into source_agent_id / source_run_id.
+	jobAgentID := agentID
+	if jobAgentID == SystemExtractionAgentID {
+		jobAgentID = uuid.Nil
+	}
+	jobRunID := runID
+	if jobRunID == SystemExtractionRunID {
+		jobRunID = uuid.Nil
+	}
+	if err := jobqueue.Enqueue(ctx, q, KindGraphMutation, GraphMutationJobArgs{
 		MutationID:  m.ID,
 		KnowledgeID: knowledgeID,
-		AgentID:     agentID,
-		RunID:       runID,
+		AgentID:     jobAgentID,
+		RunID:       jobRunID,
 		ChunkID:     chunkID,
-	})
-	if err := jobqueue.Enqueue(ctx, q, KindGraphMutation, args, 5); err != nil {
+	}, 5); err != nil {
 		_ = FailMutation(ctx, q, m.ID, err.Error())
 		return db.GratiaKnowledgeGraphMutation{}, fmt.Errorf("enqueue graph mutation: %w", err)
 	}
