@@ -388,12 +388,13 @@ export const prerender = true;
         <div id="create-extraction-wrap">
           <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1" for="create-extraction-mode">Extraction mode</label>
           <select id="create-extraction-mode" class="input-field w-full" onchange="updateExtractionModeHint('create')">
-            <option value="inherit" selected>Inherit from global settings</option>
+            <option value="auto" selected>Auto (per format)</option>
+            <option value="inherit">Inherit from global settings</option>
             <option value="tika">Apache Tika (sidecar)</option>
             <option value="internal">Internal stack (Office + PDF)</option>
           </select>
           <p class="text-xs text-[var(--text-muted)] mt-1">
-            Inherit uses Settings → Knowledge · Extraction. Changing mode later can require re-extract.
+            Auto: PDF/Office/text/images → internal; legacy formats → Tika. Without Tika, legacy files are omitted (skipped).
           </p>
           <div id="create-extraction-internal-hint" class="hidden mt-2 p-3 rounded-lg text-sm space-y-1" style="background: color-mix(in srgb, var(--gm-core-amber) 14%, transparent); color: var(--badge-warning-fg);" role="status">
             <div class="font-semibold">Internal stack — supported formats</div>
@@ -867,6 +868,7 @@ export const prerender = true;
         <div id="edit-extraction-wrap">
           <label class="block text-xs font-semibold uppercase text-[var(--text-muted)] mb-1" for="edit-extraction-mode">Extraction mode</label>
           <select id="edit-extraction-mode" class="input-field w-full" onchange="updateExtractionModeHint('edit')">
+            <option value="auto">Auto (per format)</option>
             <option value="inherit">Inherit from global settings</option>
             <option value="tika">Apache Tika (sidecar)</option>
             <option value="internal">Internal stack (Office + PDF)</option>

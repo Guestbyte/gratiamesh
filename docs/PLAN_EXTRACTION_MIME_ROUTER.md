@@ -1,7 +1,7 @@
 # PLAN_EXTRACTION_MIME_ROUTER.md — Router por MIME (`extraction_mode=auto`)
 
-> **Estado:** plan listo · **Implementación:** ⬜ encolada **después** de roadmap **#4 MCP + #5 Sandbox** (bloqueo: trabajo Murcia/sandbox en curso).  
-> **Fecha:** 2026-08-21  
+> **Estado:** implementación **parcial** (2026-08-23) · core `auto` + skipped + UI ✅ · pause/ticker (D17–D25) ⬜ deferred.  
+> **Fecha plan:** 2026-08-21 · **Código:** 2026-08-23  
 > **No es:** PaddleOCR pod · fallback silencioso `internal`→Tika cuando el knowledge fuerza `internal` · override por documento en DB.
 
 **Refs:** [`PLAN_EXTRACTION_INTERNAL.md`](PLAN_EXTRACTION_INTERNAL.md) · `knowledgesvc/extract.go` · `knowledgesvc/extraction_mode.go` · `extraction/registry.go` · `formats.go`
@@ -24,12 +24,12 @@ Beneficio: una sola colección mixta (PDF digital + DOCX + algún `.doc` raro) s
 
 | | |
 |---|---|
-| Complejidad | `M`–`L` (grill amplió: skipped, pausa, cascada PDF, defaults) |
-| ~LOC | ~400–700 (Go + SQL + FE + tests) |
+| Complejidad | `L` (core hecho; pause/ticker deferred) |
+| ~LOC | ~500 shipped + pause/ticker pendiente |
 | Riesgo | medio (regresión ingest; Tika down; heurística PDF) |
-| Superficie | `extraction/`, `knowledgesvc/`, migraciones CHECK, `appsettings`, Settings/Knowledge UI, capabilities, métricas |
-| Verificación | unit router + integration extract + E2E knowledge `auto` |
-| Prerrequisito backlog | Cerrar **#4 / #5** (MCP gate + Sandbox V1 / Murcia Phase 0+) antes de abrir PR de implementación |
+| Superficie | `extraction/`, `knowledgesvc/`, migraciones CHECK, `appsettings`, Settings/Knowledge UI, capabilities |
+| Verificación | unit router + status skipped ✅; E2E knowledge `auto` ⬜ |
+| Prerrequisito backlog | ~~Cerrar #4/#5~~ — core implementado; follow-ups ops (pause) opcionales |
 
 ---
 

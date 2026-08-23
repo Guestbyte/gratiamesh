@@ -96,6 +96,8 @@ func NormalizeExtractionMode(mode string) string {
 	switch strings.ToLower(strings.TrimSpace(mode)) {
 	case "internal":
 		return "internal"
+	case "auto":
+		return "auto"
 	case "tika":
 		return "tika"
 	default:

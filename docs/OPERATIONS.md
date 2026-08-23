@@ -258,14 +258,16 @@ Si el chart tiene `tika.enabled=false`, el pod no existe: es **esperado**. Enton
 Antes de `helm … --set tika.enabled=false` (detalle en [`DEPLOY.md`](DEPLOY.md) § Tika opcional):
 
 1. **Capabilities (admin):**  
-   `GET /api/v1/app-settings/extraction-capabilities` → anotar `global_mode`, `ocr_ready`, `internal_content_types`.
-2. **Default DB:** `app_settings.extraction_mode = 'internal'` (Settings UI → Save extraction).
-3. **Overrides:** ningún knowledge crítico en `extraction_mode='tika'` (o aceptar que fallarán tras apagar sidecar).
-4. **Smoke ingest (worker):** subir PDF digital + DOCX + (opcional) PNG con OCR; jobs `IngestKnowledgeDocumentJob` → `completed`; docs `ready`.
-5. **DLQ / errores:** sin errores recientes `tika unavailable` / `TIKA_BASE_URL unset` en `background_jobs` / DLQ.
+   `GET /api/v1/app-settings/extraction-capabilities` → anotar `global_mode`, `ocr_ready`, `tika_state`, `auto_internal_content_types`.
+2. **Default DB (global):** `app_settings.extraction_mode = 'internal'` (Settings UI → Save extraction).  
+   Knowledges nuevos file-like defaultean a `auto` (router MIME); forzar `internal` global solo si quieres apagar Tika en overrides `inherit`.
+3. **Overrides:** ningún knowledge crítico en `extraction_mode='tika'` (o aceptar que fallarán tras apagar sidecar).  
+   Con `auto`: MIME internos (PDF digital, Office OOXML, texto/CSV/MD/HTML) siguen sin Tika; `.doc`/imágenes OCR/legacy quedan `skipped` (no DLQ) si Tika está off.
+4. **Smoke ingest (worker):** subir PDF digital + DOCX + (opcional) PNG con OCR; jobs `IngestKnowledgeDocumentJob` → `completed`; docs `ready` (o `skipped` para legacy si Tika off).
+5. **DLQ / errores:** sin errores recientes `tika unavailable` / `TIKA_BASE_URL unset` en `background_jobs` / DLQ. Docs `skipped` son esperables con `auto` + Tika off.
 6. **Agente:** pregunta RAG que use el corpus; badge 📚 si aplica (score vectorial).
 
-Revertir: `--set tika.enabled=true` + esperar `/version` OK.
+Revertir: `--set tika.enabled=true` + esperar `/version` OK. Re-ingest docs `skipped` vía Retry en UI.
 
 ## 6. Mantenimiento
 

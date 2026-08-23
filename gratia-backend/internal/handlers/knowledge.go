@@ -366,13 +366,13 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 	if req.ExtractionMode != nil {
 		trimmed := strings.TrimSpace(*req.ExtractionMode)
 		switch trimmed {
-		case "inherit", "tika", "internal":
+		case "inherit", "tika", "internal", "auto":
 			if trimmed != current.ExtractionMode {
 				extractionModeArg = pgtype.Text{String: trimmed, Valid: true}
 				reextractRequired = trimmed != "inherit"
 			}
 		default:
-			httpx.WriteError(w, http.StatusBadRequest, "extraction_mode must be one of inherit|tika|internal")
+			httpx.WriteError(w, http.StatusBadRequest, "extraction_mode must be one of inherit|tika|internal|auto")
 			return
 		}
 	}

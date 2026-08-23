@@ -27,6 +27,37 @@ func TestCreateKnowledgeCollectionRequest_json(t *testing.T) {
 	}
 }
 
+func TestNormalizeCreateExtractionMode(t *testing.T) {
+	cases := []struct {
+		source, mode, want string
+		wantErr            bool
+	}{
+		{"files", "", "auto", false},
+		{"s3", "", "auto", false},
+		{"graph", "", "inherit", false},
+		{"files", "auto", "auto", false},
+		{"files", "tika", "tika", false},
+		{"files", "internal", "internal", false},
+		{"files", "inherit", "inherit", false},
+		{"files", "bogus", "", true},
+	}
+	for _, tc := range cases {
+		got, err := normalizeCreateExtractionMode(tc.source, tc.mode)
+		if tc.wantErr {
+			if err == nil {
+				t.Fatalf("source=%s mode=%q: expected error", tc.source, tc.mode)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("source=%s mode=%q: %v", tc.source, tc.mode, err)
+		}
+		if got != tc.want {
+			t.Fatalf("source=%s mode=%q: got %q want %q", tc.source, tc.mode, got, tc.want)
+		}
+	}
+}
+
 func TestCreateKnowledgeCollectionRequest_s3Platform_json(t *testing.T) {
 	raw := `{
 		"name":"s3-docs",

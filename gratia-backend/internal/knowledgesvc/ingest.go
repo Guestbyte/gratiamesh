@@ -72,6 +72,11 @@ func IngestDocumentWithOpts(ctx context.Context, q *db.Queries, docID uuid.UUID,
 		}
 		text, err = extractText(ctx, q, doc.KnowledgeID, contentType, doc.FileName, pgText(doc.SourceURI), raw, opts.SkipOCR)
 		if err != nil {
+			if errors.Is(err, ErrDocumentSkipped) {
+				reason := strings.TrimPrefix(err.Error(), ErrDocumentSkipped.Error()+": ")
+				markDocSkipped(ctx, q, docID, k.ID, reason)
+				return nil
+			}
 			markDocError(ctx, q, docID, k.ID, "extraction: "+err.Error())
 			return err
 		}

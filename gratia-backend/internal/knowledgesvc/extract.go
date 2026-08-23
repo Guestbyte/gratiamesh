@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"log/slog"
 	"path/filepath"
 	"strings"
 
@@ -14,6 +15,7 @@ import (
 	"gratia/internal/storage"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // loadDocumentBytes pulls the original raw bytes for a document from
@@ -93,22 +95,15 @@ func loadDocumentBytesFromS3Source(ctx context.Context, doc db.GratiaKnowledgeDo
 	return data, ct, nil
 }
 
-// extractText turns raw document bytes into plaintext. The active backend
-// is selected by ResolveMode(q, knowledgeID); short-circuits (text/*,
-// JSON, etc.) run without consulting Tika even in tika mode. The registry
-// is fetched from DefaultRegistry(); callers may override by passing nil
-// and using extractTextWithRegistry for tests.
-// jobSkipOCR comes from IngestKnowledgeDocumentJob when sync OCR budget is hit.
+// extractText turns raw document bytes into plaintext.
+// When mode=auto, routes per MIME (internal vs tika) with skip when Tika is off.
 func extractText(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, contentType, fileName, sourceURI string, raw []byte, jobSkipOCR bool) (string, error) {
 	if len(raw) == 0 {
 		return "", fmt.Errorf("empty file")
 	}
-	mode, err := ResolveMode(ctx, q, knowledgeID)
+	configured, err := ResolveMode(ctx, q, knowledgeID)
 	if err != nil {
 		return "", fmt.Errorf("resolve extraction mode: %w", err)
-	}
-	if err := EnsureModeAvailable(ctx, mode); err != nil {
-		return "", err
 	}
 	settings, err := q.GetAppSettings(ctx)
 	if err != nil {
@@ -122,16 +117,40 @@ func extractText(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, cont
 	if isPlainTextLike(ct, fileName) {
 		return string(raw), nil
 	}
+
 	registry := DefaultRegistry()
-	ex, ok := registry.ForContentType(ct, mode)
+	routed := configured
+	tikaState := TikaOK
+
+	if configured == extraction.ModeAuto {
+		tikaState = ProbeTikaState(ctx)
+		dec := DecideAutoRoute(ct, fileName, registry, tikaState)
+		if dec.TikaDown {
+			_ = q.UpdateKnowledgeStatus(ctx, db.UpdateKnowledgeStatusParams{ID: knowledgeID, Status: "degraded"})
+			_ = q.UpdateKnowledgeError(ctx, db.UpdateKnowledgeErrorParams{
+				ID:        knowledgeID,
+				LastError: pgtype.Text{String: "tika_down: extraction paused until Tika recovers", Valid: true},
+			})
+			return "", fmt.Errorf("%w: tika down (auto)", ErrModeUnavailable)
+		}
+		if dec.SkipReason != "" {
+			slog.Info("[extraction] skipped", "knowledge", knowledgeID, "file", fileName, "mode", "auto", "routed", "skipped", "reason", dec.SkipReason)
+			return "", fmt.Errorf("%w: %s", ErrDocumentSkipped, dec.SkipReason)
+		}
+		routed = dec.Routed
+	} else if err := EnsureModeAvailable(ctx, configured); err != nil {
+		return "", err
+	}
+
+	ex, ok := registry.ForContentType(ct, routed)
 	if !ok {
-		return "", fmt.Errorf("unsupported content type %q for mode %s", ct, mode)
+		return "", fmt.Errorf("unsupported content type %q for mode %s", ct, routed)
 	}
 	opts := extraction.ExtractOptions{
 		FileName: fileName,
 		MaxBytes: maxBytes,
 	}
-	if mode == extraction.ModeInternal {
+	if routed == extraction.ModeInternal {
 		k, kerr := q.GetKnowledgeByID(ctx, knowledgeID)
 		if kerr != nil {
 			return "", fmt.Errorf("get knowledge for OCR: %w", kerr)
@@ -151,7 +170,6 @@ func extractText(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, cont
 			opts.OCREnabled = false
 			reason = extraction.OCRSkipDisabled
 		}
-		// Day budget for standalone images (PDF embedded images check per call).
 		if opts.OCREnabled && extraction.LooksLikeImageFile(fileName) {
 			if !extraction.TryConsumeOCRDayBudget(1, ocrCfg.MaxImagesPerDay) {
 				opts.OCREnabled = false
@@ -159,11 +177,17 @@ func extractText(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, cont
 			}
 		}
 		if !opts.OCREnabled && isImageContentType(ct, fileName) {
+			if configured == extraction.ModeAuto {
+				slog.Info("[extraction] skipped", "knowledge", knowledgeID, "file", fileName, "mode", "auto", "reason", extraction.SkipReasonOCRRequiredButDisabled)
+				return "", fmt.Errorf("%w: %s", ErrDocumentSkipped, extraction.SkipReasonOCRRequiredButDisabled)
+			}
 			metrics.AddOCRImage("skipped")
 			body := fmt.Sprintf("### Visible text (OCR)\n(none)\n\n### Description\nOCR skipped (%s).", reason)
 			return extraction.FormatImageKnowledgeMarkdown(fileName, ct, body), nil
 		}
 	}
+
+	slog.Info("[extraction]", "knowledge", knowledgeID, "file", fileName, "mode", configured, "routed", routed, "extractor", ex.Name())
 	res, err := ex.Extract(ctx, bytes.NewReader(raw), opts)
 	if err != nil {
 		return "", err
@@ -172,6 +196,27 @@ func extractText(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, cont
 	if text == "" && len(res.Warnings) > 0 {
 		return "", fmt.Errorf("no text extracted (%s)", strings.Join(res.Warnings, "; "))
 	}
+
+	// D22 cascade: auto + PDF via internal with poor text → try Tika if OK.
+	if configured == extraction.ModeAuto && routed == extraction.ModeInternal &&
+		strings.EqualFold(ct, "application/pdf") &&
+		len(extraction.CleanText(text)) < extraction.MinPDFUsefulChars() {
+		if tikaState == TikaOK || ProbeTikaState(ctx) == TikaOK {
+			if tex, ok := registry.ForContentType(ct, extraction.ModeTika); ok {
+				slog.Info("[extraction] pdf cascade to tika", "knowledge", knowledgeID, "file", fileName)
+				tres, terr := tex.Extract(ctx, bytes.NewReader(raw), extraction.ExtractOptions{FileName: fileName, MaxBytes: maxBytes})
+				if terr == nil && strings.TrimSpace(tres.Text) != "" {
+					return tres.Text, nil
+				}
+			}
+		}
+		if !opts.OCREnabled || len(extraction.CleanText(text)) < extraction.MinPDFUsefulChars() {
+			if ProbeTikaState(ctx) != TikaOK {
+				return "", fmt.Errorf("%w: %s", ErrDocumentSkipped, extraction.SkipReasonOCRRequiredScannedPDF)
+			}
+		}
+	}
+
 	return res.Text, nil
 }
 
@@ -188,8 +233,6 @@ func isImageContentType(ct, fileName string) bool {
 	return extraction.LooksLikeImageFile(fileName)
 }
 
-// isPlainTextLike returns true for content types / extensions that bypass
-// any extractor. Both modes share this gate.
 func isPlainTextLike(ct, fileName string) bool {
 	lcExt := strings.ToLower(filepath.Ext(fileName))
 	if strings.HasPrefix(strings.ToLower(ct), "text/") {
@@ -202,7 +245,6 @@ func isPlainTextLike(ct, fileName string) bool {
 	return false
 }
 
-// resolveContentType prefers magic-byte sniffing over unreliable S3 metadata.
 func resolveContentType(declared, fileName string, raw []byte) string {
 	if len(raw) >= 4 && bytes.HasPrefix(raw, []byte("%PDF")) {
 		return "application/pdf"
@@ -240,9 +282,6 @@ func resolveContentType(declared, fileName string, raw []byte) string {
 	return declared
 }
 
-// guessContentType maps a filename extension to a MIME type. The
-// fallback is application/octet-stream so the Tika client picks its own
-// magic-number detection rather than the wrong text branch.
 func guessContentType(fileName string) string {
 	switch strings.ToLower(filepath.Ext(fileName)) {
 	case ".pdf":

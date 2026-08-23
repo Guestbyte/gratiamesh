@@ -16,6 +16,7 @@ type Mode string
 const (
 	ModeTika     Mode = "tika"
 	ModeInternal Mode = "internal"
+	ModeAuto     Mode = "auto"
 )
 
 // ModeInherit is used only on knowledge.extraction_mode and resolves to

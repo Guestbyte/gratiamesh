@@ -205,7 +205,7 @@ export const prerender = true;
             <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">
               Default mode
             </label>
-            <div class="flex items-center gap-4">
+            <div class="flex items-center gap-4 flex-wrap">
               <label class="flex items-center gap-2 text-sm cursor-pointer">
                 <input type="radio" name="app-extraction-mode" value="tika" class="accent-[var(--accent)]" />
                 Apache Tika (sidecar)
@@ -214,8 +214,12 @@ export const prerender = true;
                 <input type="radio" name="app-extraction-mode" value="internal" class="accent-[var(--accent)]" />
                 Internal stack (Office + PDF)
               </label>
+              <label class="flex items-center gap-2 text-sm cursor-pointer">
+                <input type="radio" name="app-extraction-mode" value="auto" class="accent-[var(--accent)]" />
+                Auto (per format)
+              </label>
             </div>
-            <p class="text-xs text-[var(--text-muted)] mt-1 m-0">Internal covers text, DOCX/PPTX/XLSX and digital PDF (pdfcpu). Tika remains available for legacy/scanned docs.</p>
+            <p class="text-xs text-[var(--text-muted)] mt-1 m-0">Auto routes PDF/Office/text/images to internal and the rest to Tika. New collections default to Auto.</p>
             <div id="settings-extraction-internal-hint" class="hidden mt-2 p-3 rounded-lg text-sm space-y-1" style="background: color-mix(in srgb, var(--gm-core-amber) 14%, transparent); color: var(--badge-warning-fg);" role="status">
               <div class="font-semibold">Internal default — formats</div>
               <p class="m-0 font-mono text-xs">.txt · .md · .html · .csv · .xml · .json · .yaml · .docx · .pptx · .xlsx · .pdf · .png · .jpg · .webp · .gif</p>
