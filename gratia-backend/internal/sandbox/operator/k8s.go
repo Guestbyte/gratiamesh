@@ -165,6 +165,14 @@ func buildDeployment(in DeployInput, namespace, cmName string, replicas int32) *
 	if publishKey == "" {
 		publishKey = "dev-mcp-key"
 	}
+	runner := RunnerFor(in.RuntimeLanguage)
+	readyDelay := int32(2)
+	liveDelay := int32(15)
+	if runner.Language == "go" {
+		// First boot compiles the embedded runner (`go build`).
+		readyDelay = 90
+		liveDelay = 180
+	}
 	return &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      in.K8sName,
@@ -188,7 +196,7 @@ func buildDeployment(in DeployInput, namespace, cmName string, replicas int32) *
 							Name:            "runner",
 							Image:           in.Image,
 							ImagePullPolicy: corev1.PullIfNotPresent,
-							Command:         RunnerFor(in.RuntimeLanguage).Command,
+							Command:         runner.Command,
 							Env: []corev1.EnvVar{
 								{Name: "PORT", Value: "8080"},
 								{Name: "GRATIA_MCP_SEED_FILE", Value: "/app/seed.json"},
@@ -202,15 +210,17 @@ func buildDeployment(in DeployInput, namespace, cmName string, replicas int32) *
 								ProbeHandler: corev1.ProbeHandler{
 									HTTPGet: &corev1.HTTPGetAction{Path: "/health", Port: intstr.FromString("http")},
 								},
-								InitialDelaySeconds: 2,
+								InitialDelaySeconds: readyDelay,
 								PeriodSeconds:       5,
+								FailureThreshold:    12,
 							},
 							LivenessProbe: &corev1.Probe{
 								ProbeHandler: corev1.ProbeHandler{
 									HTTPGet: &corev1.HTTPGetAction{Path: "/health", Port: intstr.FromString("http")},
 								},
-								InitialDelaySeconds: 5,
+								InitialDelaySeconds: liveDelay,
 								PeriodSeconds:       10,
+								FailureThreshold:    6,
 							},
 							Resources: corev1.ResourceRequirements{
 								Requests: corev1.ResourceList{

@@ -11,6 +11,8 @@ type RunnerSpec struct {
 	Image         string
 	Entrypoint    string
 	Command       []string
+	CPURequest    string
+	CPULimit      string
 	MemoryRequest string
 	MemoryLimit   string
 }
@@ -36,6 +38,8 @@ func RunnerFor(lang string) RunnerSpec {
 			Image:         "node:22-alpine",
 			Entrypoint:    "main.js",
 			Command:       []string{"node", "/app/main.js"},
+			CPURequest:    "50m",
+			CPULimit:      "500m",
 			MemoryRequest: "64Mi",
 			MemoryLimit:   "256Mi",
 		}
@@ -44,9 +48,17 @@ func RunnerFor(lang string) RunnerSpec {
 			Language:      "go",
 			Image:         "golang:1.25-alpine",
 			Entrypoint:    "main.go",
-			Command:       []string{"go", "run", "/app/main.go"},
-			MemoryRequest: "128Mi",
-			MemoryLimit:   "512Mi",
+			// ConfigMap mount is read-only; copy + compile once, then exec the binary.
+			Command: []string{"sh", "-c",
+				"mkdir -p /tmp/gratia-runner /tmp/gocache && " +
+					"cp /app/main.go /tmp/gratia-runner/main.go && " +
+					"printf 'module gratiarunner\\n\\ngo 1.25\\n' > /tmp/gratia-runner/go.mod && " +
+					"cd /tmp/gratia-runner && GOCACHE=/tmp/gocache go build -o /tmp/gratia-runner/runner . && " +
+					"exec /tmp/gratia-runner/runner"},
+			CPURequest:    "100m",
+			CPULimit:      "1",
+			MemoryRequest: "256Mi",
+			MemoryLimit:   "1Gi",
 		}
 	default:
 		return RunnerSpec{
@@ -54,6 +66,8 @@ func RunnerFor(lang string) RunnerSpec {
 			Image:         "python:3.12-alpine",
 			Entrypoint:    "main.py",
 			Command:       []string{"python", "/app/main.py"},
+			CPURequest:    "50m",
+			CPULimit:      "500m",
 			MemoryRequest: "64Mi",
 			MemoryLimit:   "256Mi",
 		}

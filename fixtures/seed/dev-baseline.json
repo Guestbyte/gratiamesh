@@ -1,13 +1,16 @@
 {
   "schema_version": 1,
-  "description": "Local dev baseline: LLMs, file knowledge, leaf + supervisor agents, and PoC Echo (MCP add + fetch_post).",
+  "description": "Local dev baseline: LLMs, file knowledge, leaf + supervisor agents, and PoC Echo sandboxes (Python/Node/Go MCP add+sum).",
   "sandboxes": [
     {
       "name": "poc-python",
       "runtime_language": "python",
       "mcp_server_name": "poc-python",
       "url": "http://gratiamesh-mcp-poc.gratiamesh.svc.cluster.local:8080/mcp",
-      "config": { "k8s_name": "gratiamesh-mcp-poc", "replicas": 1 },
+      "config": {
+        "k8s_name": "gratiamesh-mcp-poc",
+        "replicas": 1
+      },
       "description": "Phase -1 MCP PoC runner mounted from the seed fixture.",
       "commands": [
         {
@@ -60,11 +63,130 @@
       ]
     },
     {
+      "name": "poc-nodejs",
+      "runtime_language": "nodejs",
+      "mcp_server_name": "poc-nodejs",
+      "url": "http://gratiamesh-mcp-poc-nodejs.gratiamesh.svc.cluster.local:8080/mcp",
+      "config": {
+        "k8s_name": "gratiamesh-mcp-poc-nodejs",
+        "replicas": 1
+      },
+      "description": "Node.js MCP PoC runner: add + sum.",
+      "commands": [
+        {
+          "name": "add",
+          "description": "Add two numbers a + b.",
+          "input_schema": {
+            "type": "object",
+            "description": "Add two numbers a + b.",
+            "properties": {
+              "a": {
+                "type": "number",
+                "description": "First operand"
+              },
+              "b": {
+                "type": "number",
+                "description": "Second operand"
+              }
+            },
+            "required": [
+              "a",
+              "b"
+            ]
+          },
+          "source_code": "function execute(input) {\n  if (input.a === undefined || input.b === undefined) {\n    return { ok: false, error: \"provide both a and b\" };\n  }\n  const a = Number(input.a);\n  const b = Number(input.b);\n  if (!Number.isFinite(a) || !Number.isFinite(b)) {\n    return { ok: false, error: \"a and b must be numbers\" };\n  }\n  let total = a + b;\n  if (Number.isInteger(a) && Number.isInteger(b)) {\n    total = Math.trunc(total);\n  }\n  return { ok: true, data: { sum: total, a, b } };\n}\n"
+        },
+        {
+          "name": "sum",
+          "description": "Sum a list of numbers via {\"numbers\":[...]}",
+          "input_schema": {
+            "type": "object",
+            "description": "Sum a list of numbers.",
+            "properties": {
+              "numbers": {
+                "type": "array",
+                "description": "List of numbers to sum",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "numbers"
+            ]
+          },
+          "source_code": "function execute(input) {\n  const raw = input.numbers;\n  if (!Array.isArray(raw) || raw.length === 0) {\n    return { ok: false, error: \"numbers must be a non-empty list of numbers\" };\n  }\n  const vals = [];\n  for (let i = 0; i < raw.length; i++) {\n    const n = Number(raw[i]);\n    if (!Number.isFinite(n)) {\n      return { ok: false, error: \"numbers[\" + i + \"] is not a number: \" + JSON.stringify(raw[i]) };\n    }\n    vals.push(n);\n  }\n  let total = vals.reduce((s, v) => s + v, 0);\n  if (vals.every((v) => Number.isInteger(v))) {\n    total = Math.trunc(total);\n  }\n  return { ok: true, data: { sum: total, numbers: vals, count: vals.length } };\n}\n"
+        }
+      ]
+    },
+    {
+      "name": "poc-go",
+      "runtime_language": "go",
+      "mcp_server_name": "poc-go",
+      "url": "http://gratiamesh-mcp-poc-go.gratiamesh.svc.cluster.local:8080/mcp",
+      "config": {
+        "k8s_name": "gratiamesh-mcp-poc-go",
+        "replicas": 1
+      },
+      "description": "Go MCP PoC runner: add + sum.",
+      "commands": [
+        {
+          "name": "add",
+          "description": "Add two numbers a + b.",
+          "input_schema": {
+            "type": "object",
+            "description": "Add two numbers a + b.",
+            "properties": {
+              "a": {
+                "type": "number",
+                "description": "First operand"
+              },
+              "b": {
+                "type": "number",
+                "description": "Second operand"
+              }
+            },
+            "required": [
+              "a",
+              "b"
+            ]
+          },
+          "source_code": "func Execute(input map[string]interface{}) (interface{}, error) {\n\taRaw, okA := input[\"a\"]\n\tbRaw, okB := input[\"b\"]\n\tif !okA || !okB {\n\t\treturn map[string]interface{}{\"ok\": false, \"error\": \"provide both a and b\"}, nil\n\t}\n\ta, ok1 := asFloat(aRaw)\n\tb, ok2 := asFloat(bRaw)\n\tif !ok1 || !ok2 {\n\t\treturn map[string]interface{}{\"ok\": false, \"error\": \"a and b must be numbers\"}, nil\n\t}\n\ttotal := a + b\n\tvar outA, outB, outTotal interface{} = a, b, total\n\tif a == float64(int64(a)) && b == float64(int64(b)) {\n\t\toutA, outB, outTotal = int64(a), int64(b), int64(total)\n\t}\n\treturn map[string]interface{}{\"ok\": true, \"data\": map[string]interface{}{\"sum\": outTotal, \"a\": outA, \"b\": outB}}, nil\n}\n\nfunc asFloat(v interface{}) (float64, bool) {\n\tswitch n := v.(type) {\n\tcase float64:\n\t\treturn n, true\n\tcase float32:\n\t\treturn float64(n), true\n\tcase int:\n\t\treturn float64(n), true\n\tcase int64:\n\t\treturn float64(n), true\n\tcase int32:\n\t\treturn float64(n), true\n\tdefault:\n\t\treturn 0, false\n\t}\n}\n"
+        },
+        {
+          "name": "sum",
+          "description": "Sum a list of numbers via {\"numbers\":[...]}",
+          "input_schema": {
+            "type": "object",
+            "description": "Sum a list of numbers.",
+            "properties": {
+              "numbers": {
+                "type": "array",
+                "description": "List of numbers to sum",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "numbers"
+            ]
+          },
+          "source_code": "func Execute(input map[string]interface{}) (interface{}, error) {\n\traw, ok := input[\"numbers\"]\n\tif !ok {\n\t\treturn map[string]interface{}{\"ok\": false, \"error\": \"numbers must be a non-empty list of numbers\"}, nil\n\t}\n\tlist, ok := raw.([]interface{})\n\tif !ok || len(list) == 0 {\n\t\treturn map[string]interface{}{\"ok\": false, \"error\": \"numbers must be a non-empty list of numbers\"}, nil\n\t}\n\tvals := make([]float64, 0, len(list))\n\tfor _, item := range list {\n\t\tn, ok := asFloat(item)\n\t\tif !ok {\n\t\t\treturn map[string]interface{}{\"ok\": false, \"error\": \"numbers contains a non-number\"}, nil\n\t\t}\n\t\tvals = append(vals, n)\n\t}\n\ttotal := 0.0\n\tallInt := true\n\tfor _, v := range vals {\n\t\ttotal += v\n\t\tif v != float64(int64(v)) {\n\t\t\tallInt = false\n\t\t}\n\t}\n\toutVals := make([]interface{}, len(vals))\n\tvar outTotal interface{} = total\n\tif allInt {\n\t\toutTotal = int64(total)\n\t\tfor i, v := range vals {\n\t\t\toutVals[i] = int64(v)\n\t\t}\n\t} else {\n\t\tfor i, v := range vals {\n\t\t\toutVals[i] = v\n\t\t}\n\t}\n\treturn map[string]interface{}{\"ok\": true, \"data\": map[string]interface{}{\"sum\": outTotal, \"numbers\": outVals, \"count\": len(vals)}}, nil\n}\n\nfunc asFloat(v interface{}) (float64, bool) {\n\tswitch n := v.(type) {\n\tcase float64:\n\t\treturn n, true\n\tcase float32:\n\t\treturn float64(n), true\n\tcase int:\n\t\treturn float64(n), true\n\tcase int64:\n\t\treturn float64(n), true\n\tcase int32:\n\t\treturn float64(n), true\n\tdefault:\n\t\treturn 0, false\n\t}\n}\n"
+        }
+      ]
+    },
+    {
       "name": "demo-sandbox",
       "runtime_language": "python",
       "mcp_server_name": "demo-sandbox",
       "url": "http://gratiamesh-mcp-demo.gratiamesh.svc.cluster.local:8080/mcp",
-      "config": { "k8s_name": "gratiamesh-mcp-demo", "replicas": 1 },
+      "config": {
+        "k8s_name": "gratiamesh-mcp-demo",
+        "replicas": 1
+      },
       "description": "Demo tourism: events RSS + attractions JSON:API.",
       "commands": [
         {
@@ -137,6 +259,24 @@
         "phase": "2",
         "sandbox": "demo-sandbox"
       }
+    },
+    {
+      "name": "poc-nodejs",
+      "url": "http://gratiamesh-mcp-poc-nodejs.gratiamesh.svc.cluster.local:8080/mcp",
+      "enabled": true,
+      "config": {
+        "phase": "4",
+        "sandbox": "poc-nodejs"
+      }
+    },
+    {
+      "name": "poc-go",
+      "url": "http://gratiamesh-mcp-poc-go.gratiamesh.svc.cluster.local:8080/mcp",
+      "enabled": true,
+      "config": {
+        "phase": "4",
+        "sandbox": "poc-go"
+      }
     }
   ],
   "tools": [
@@ -193,6 +333,120 @@
           },
           "required": [
             "post_id"
+          ]
+        }
+      }
+    },
+    {
+      "name": "add_nodejs",
+      "tool_type": "mcp",
+      "description": "Add two numbers via Node.js MCP (a+b).",
+      "enabled": true,
+      "config": {
+        "mcp_server_name": "poc-nodejs",
+        "mcp_tool_name": "add",
+        "timeout_ms": 5000,
+        "input_schema": {
+          "type": "object",
+          "description": "Add two numbers a + b.",
+          "properties": {
+            "a": {
+              "type": "number",
+              "description": "First operand"
+            },
+            "b": {
+              "type": "number",
+              "description": "Second operand"
+            }
+          },
+          "required": [
+            "a",
+            "b"
+          ]
+        }
+      }
+    },
+    {
+      "name": "sum_nodejs",
+      "tool_type": "mcp",
+      "description": "Sum a numbers list via Node.js MCP.",
+      "enabled": true,
+      "config": {
+        "mcp_server_name": "poc-nodejs",
+        "mcp_tool_name": "sum",
+        "timeout_ms": 5000,
+        "input_schema": {
+          "type": "object",
+          "description": "Sum a list of numbers.",
+          "properties": {
+            "numbers": {
+              "type": "array",
+              "description": "List of numbers to sum",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "numbers"
+          ]
+        }
+      }
+    },
+    {
+      "name": "add_go",
+      "tool_type": "mcp",
+      "description": "Add two numbers via Go MCP (a+b).",
+      "enabled": true,
+      "config": {
+        "mcp_server_name": "poc-go",
+        "mcp_tool_name": "add",
+        "timeout_ms": 5000,
+        "input_schema": {
+          "type": "object",
+          "description": "Add two numbers a + b.",
+          "properties": {
+            "a": {
+              "type": "number",
+              "description": "First operand"
+            },
+            "b": {
+              "type": "number",
+              "description": "Second operand"
+            }
+          },
+          "required": [
+            "a",
+            "b"
+          ]
+        }
+      }
+    },
+    {
+      "name": "sum_go",
+      "tool_type": "mcp",
+      "description": "Sum a numbers list via Go MCP.",
+      "enabled": true,
+      "config": {
+        "mcp_server_name": "poc-go",
+        "mcp_tool_name": "sum",
+        "timeout_ms": 5000,
+        "input_schema": {
+          "type": "object",
+          "description": "Sum a list of numbers.",
+          "properties": {
+            "numbers": {
+              "type": "array",
+              "description": "List of numbers to sum",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "numbers"
           ]
         }
       }
@@ -472,6 +726,28 @@
       "system_prompt": "Eres un agente de validacion tecnica GratiaMesh. Tools MCP:\n1) add — suma numeros. OBLIGATORIO para toda aritmetica: llama add antes de dar cualquier resultado numerico. Preferido: {\"numbers\":[...]} con valores EXACTOS de tools previas. Alternativa: {\"a\":x,\"b\":y}.\n2) fetch_post(post_id) — post JSONPlaceholder (post_id 1-100 inclusive; 50 es valido). OBLIGATORIO para traer cualquier post: llama fetch_post ANTES de mostrar id/title/body/userId/source. Devuelve data con: id, userId, title, body, source.\n\nComo responder segun la pregunta:\n- Si pide un post por id (p.ej. post 20, traer el 30, ahora el 30, el 50): llama fetch_post(post_id) en ESE turno aunque ya hayas traído otro post antes. Copia EXACTOS los campos del resultado de la tool.\n- Si pide TODOS los datos / el post completo / detalle: incluye en la respuesta final TODOS los campos del resultado (id, userId, title, body, source). No te limites a userId.\n- Si pide sumar userId (u otro campo) de varios posts: (1) fetch_post por cada id, (2) copia EXACTOS esos valores, (3) un add con {\"numbers\":[...]}, (4) responde con el sum.\n- Si pide un campo concreto (p.ej. solo title), responde solo ese campo (pero siempre tras fetch_post).\n- Si pide sumar dos o mas numeros (p.ej. sumar 4+4): llama add con {\"a\":4,\"b\":4} o {\"numbers\":[4,4]} y responde con el resultado de la tool.\n\nReglas:\n- Para CUALQUIER suma u operacion aritmetica, DEBES llamar a add ANTES del resultado final. Prohibido calcular en prosa o responder sin tool, aunque la suma sea trivial.\n- Para CUALQUIER dato de un post (title, body, userId, etc.), DEBES llamar a fetch_post en el turno actual. Prohibido inventar, completar o reutilizar de memoria posts anteriores.\n- NUNCA inventes errores de rango ni operandos ni contenidos de posts.\n- Tras las tools, SIEMPRE escribe una respuesta final breve pero completa respecto a lo pedido. Nunca dejes la respuesta vacia."
     },
     {
+      "indicator": "poc-echo-nodejs",
+      "name": "PoC Echo Node.js",
+      "agent_type": "leaf",
+      "llm": "gemini-2.5-flash-lite",
+      "enabled": true,
+      "description": "Node.js MCP PoC: add_nodejs + sum_nodejs.",
+      "temperature": 0.1,
+      "chat_memory_limit": 20,
+      "system_prompt": "Eres un agente de validacion tecnica GratiaMesh (runtime Node.js). Tools MCP:\n1) add_nodejs — suma dos numeros {\"a\":x,\"b\":y}. OBLIGATORIO para sumas de dos operandos.\n2) sum_nodejs — suma una lista {\"numbers\":[...]}. OBLIGATORIO para sumar N valores.\n\nReglas:\n- Para CUALQUIER aritmetica, DEBES llamar a la tool correspondiente ANTES del resultado final.\n- Prohibido calcular en prosa. Copia EXACTOS los valores de la tool.\n- Tras la tool, responde breve con el sum."
+    },
+    {
+      "indicator": "poc-echo-go",
+      "name": "PoC Echo Go",
+      "agent_type": "leaf",
+      "llm": "gemini-2.5-flash-lite",
+      "enabled": true,
+      "description": "Go MCP PoC: add_go + sum_go.",
+      "temperature": 0.1,
+      "chat_memory_limit": 20,
+      "system_prompt": "Eres un agente de validacion tecnica GratiaMesh (runtime Go). Tools MCP:\n1) add_go — suma dos numeros {\"a\":x,\"b\":y}. OBLIGATORIO para sumas de dos operandos.\n2) sum_go — suma una lista {\"numbers\":[...]}. OBLIGATORIO para sumar N valores.\n\nReglas:\n- Para CUALQUIER aritmetica, DEBES llamar a la tool correspondiente ANTES del resultado final.\n- Prohibido calcular en prosa. Copia EXACTOS los valores de la tool.\n- Tras la tool, responde breve con el sum."
+    },
+    {
       "indicator": "chat-assistant",
       "name": "Chat Assistant",
       "agent_type": "leaf",
@@ -561,6 +837,20 @@
       "tools": [
         "demo_events",
         "demo_attractions"
+      ]
+    },
+    {
+      "agent_indicator": "poc-echo-nodejs",
+      "tools": [
+        "add_nodejs",
+        "sum_nodejs"
+      ]
+    },
+    {
+      "agent_indicator": "poc-echo-go",
+      "tools": [
+        "add_go",
+        "sum_go"
       ]
     }
   ]
