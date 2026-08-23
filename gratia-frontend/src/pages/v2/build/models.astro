@@ -1,0 +1,570 @@
+---
+import V2Layout from '@layouts/V2Layout.astro';
+import PageStyles from '@components/v2/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<V2Layout title="Models" activeSection="Build" activeRail="Models">
+  <!-- Models v2 — entidad única: LLMs de GratiaMesh con integración Bifrost.
+       Los providers se gestionan desde el propio modal al crear/editar
+       (GET /v1/providers desde Bifrost), por eso no hay página separada
+       de "LLM Providers" en v2. -->
+  <div class="g2-page" x-data="g2Models()" x-init="load()">
+    <!-- Page header -->
+    <header class="g2-page__header">
+      <div>
+        <h1 class="g2-page__title">Models</h1>
+        <p class="g2-page__sub">LLM and embedding models routed through Bifrost.</p>
+      </div>
+      <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-models-new">
+        + New model
+      </button>
+    </header>
+
+    <!-- Summary KPIs -->
+    <div class="g2-kpis">
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Total</span>
+        <span class="g2-kpi__value" x-text="models.length"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Active</span>
+        <span class="g2-kpi__value" x-text="countEnabled"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">LLM</span>
+        <span class="g2-kpi__value" x-text="countType('llm')"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label">Embedding</span>
+        <span class="g2-kpi__value" x-text="countType('embeddings')"></span>
+      </div>
+    </div>
+
+    <!-- Toolbar: search + filters -->
+    <div class="g2-toolbar">
+      <div class="g2-toolbar__search">
+        <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
+        <input
+          x-model="q"
+          type="search"
+          placeholder="Filter by name, provider or model…"
+          class="g2-input"
+          data-testid="v2-models-search"
+        />
+      </div>
+      <select x-model="typeFilter" class="g2-input g2-input--select" data-testid="v2-models-type">
+        <option value="">All types</option>
+        <option value="llm">LLM</option>
+        <option value="embeddings">Embedding</option>
+      </select>
+      <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-models-status">
+        <option value="">Any status</option>
+        <option value="enabled">Enabled</option>
+        <option value="disabled">Disabled</option>
+      </select>
+      <span class="g2-toolbar__count" x-text="`${filteredModels.length} of ${models.length}`"></span>
+    </div>
+
+    <!-- Table -->
+    <div class="g2-table-wrap">
+      <div x-show="loading" class="g2-empty">Loading…</div>
+      <table x-show="!loading && filteredModels.length" class="g2-table" data-testid="v2-models-table">
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th>Type</th>
+            <th>Provider</th>
+            <th>Base URL</th>
+            <th>Status</th>
+            <th class="g2-table__th-actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="m in filteredModels" :key="m.id">
+            <tr>
+              <td>
+                <span class="g2-cell-name" x-text="m.name"></span>
+                <span class="g2-cell-muted g2-cell-sub" x-text="modelName(m)"></span>
+              </td>
+              <td>
+                <span class="g2-badge" :class="type(m) === 'embeddings' ? 'g2-badge--warn' : 'g2-badge--brand'" x-text="typeLabel(m)"></span>
+              </td>
+              <td>
+                <span class="g2-badge g2-badge--neutral" x-text="m.provider"></span>
+              </td>
+              <td class="g2-cell-muted" x-text="baseURL(m)"></td>
+              <td>
+                <button
+                  type="button"
+                  class="g2-status"
+                  :class="m.enabled ? 'ok' : 'off'"
+                  @click="toggle(m)"
+                  :title="m.enabled ? 'Click to disable' : 'Click to enable'"
+                  data-testid="v2-models-toggle"
+                  x-text="m.enabled ? 'enabled' : 'disabled'"
+                ></button>
+              </td>
+              <td class="g2-table__td-actions">
+                <button type="button" class="g2-icon-btn" title="Duplicate" @click="openDuplicate(m)" data-testid="v2-models-duplicate">⧉</button>
+                <button type="button" class="g2-icon-btn" title="Edit" @click="openEdit(m)" data-testid="v2-models-edit">✏️</button>
+                <button
+                  type="button"
+                  class="g2-icon-btn g2-icon-btn--danger"
+                  title="Delete"
+                  :disabled="!canDelete(m)"
+                  @click="openDelete(m)"
+                  data-testid="v2-models-delete"
+                >🗑</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <p x-show="!loading && !filteredModels.length" class="g2-empty">No models match the current filters.</p>
+    </div>
+
+    <!-- MODAL: create / edit / duplicate -->
+    <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="modalOpen = false">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-label="Model form">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="editing ? 'Edit model' : (duplicating ? 'Duplicate model' : 'New model')"></h2>
+          <button type="button" class="g2-icon-btn" @click="modalOpen = false" aria-label="Close">✕</button>
+        </header>
+        <form class="g2-dialog__body" @submit.prevent="save()">
+          <div class="g2-form-grid">
+            <label class="g2-field">
+              <span class="g2-field__label">Type *</span>
+              <select x-model="form.type" class="g2-input g2-input--select" data-testid="v2-models-form-type">
+                <option value="llm">LLM (chat)</option>
+                <option value="embeddings">Embedding</option>
+              </select>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label">Name *</span>
+              <input x-model="form.name" type="text" placeholder="gpt-4o" required class="g2-input" data-testid="v2-models-form-name" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label">Provider *</span>
+              <select x-model="form.provider" class="g2-input g2-input--select" required data-testid="v2-models-form-provider">
+                <option value="">Select a provider…</option>
+                <template x-for="p in providerOptions" :key="p">
+                  <option :value="p" x-text="p"></option>
+                </template>
+              </select>
+              <p x-show="providersLoading" class="g2-field__hint">Loading providers from Bifrost…</p>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label">Model name *</span>
+              <input x-model="form.modelName" type="text" placeholder="gpt-4o" required class="g2-input" data-testid="v2-models-form-model-name" />
+            </label>
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label">Base URL (optional)</span>
+              <input x-model="form.baseUrl" type="text" placeholder="https://api.openai.com/v1" class="g2-input" data-testid="v2-models-form-base-url" />
+            </label>
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label">API key <span x-text="editing ? '' : '*'"></span></span>
+              <div class="g2-api-wrap">
+                <input
+                  x-model="form.apiKey"
+                  :type="apiKeyVisible ? 'text' : 'password'"
+                  placeholder="sk-…"
+                  autocomplete="off"
+                  class="g2-input"
+                  data-testid="v2-models-form-api-key"
+                />
+                <button
+                  type="button"
+                  class="g2-icon-btn"
+                  title="Show / hide API key"
+                  @click="apiKeyVisible = !apiKeyVisible"
+                >👁</button>
+              </div>
+              <p x-show="editing" class="g2-field__hint">Leave empty to keep the existing key.</p>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label">Max input</span>
+              <input x-model.number="form.maxInput" type="number" placeholder="128000" min="0" class="g2-input" data-testid="v2-models-form-max-input" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label">Max output</span>
+              <input x-model.number="form.maxOutput" type="number" placeholder="4096" min="0" class="g2-input" data-testid="v2-models-form-max-output" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label">Temperature</span>
+              <input x-model.number="form.temperature" type="number" step="0.1" min="0" max="2" placeholder="1.0" class="g2-input" data-testid="v2-models-form-temp" />
+            </label>
+          </div>
+
+          <label class="g2-field g2-field--inline">
+            <input x-model="form.enabled" type="checkbox" class="g2-checkbox" data-testid="v2-models-form-enabled" />
+            <span class="g2-field__label">Enabled</span>
+          </label>
+
+          <div x-show="testResult" x-cloak class="g2-test-result" :class="testResult?.ok ? 'ok' : 'err'" x-text="testResult?.msg"></div>
+
+          <p x-show="error" x-cloak class="g2-error" x-text="error"></p>
+
+          <footer class="g2-dialog__footer">
+            <button type="button" class="g2-btn" @click="modalOpen = false">Cancel</button>
+            <button
+              type="button"
+              class="g2-btn"
+              @click="testConnection()"
+              :disabled="saving || testing"
+              x-text="testing ? 'Testing…' : 'Test connection'"
+              data-testid="v2-models-test-connection"
+            ></button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving || testing" x-text="saving ? 'Saving…' : (editing ? 'Save' : 'Create')" data-testid="v2-models-save"></button>
+          </footer>
+        </form>
+      </div>
+    </div>
+
+    <!-- CONFIRM: delete -->
+    <div x-show="deleteTarget" x-cloak class="g2-overlay" @click.self="deleteTarget = null">
+      <div class="g2-dialog g2-dialog--sm" role="alertdialog" aria-label="Delete model">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title">Delete model</h2>
+          <button type="button" class="g2-icon-btn" @click="deleteTarget = null" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body">
+          <p x-show="canDelete(deleteTarget)" class="g2-dialog__text">
+            Are you sure you want to delete <strong x-text="deleteTarget?.name || ''"></strong>? This can't be undone.
+          </p>
+          <p x-show="!canDelete(deleteTarget)" class="g2-dialog__text g2-error">
+            Cannot delete <strong x-text="deleteTarget?.name || ''"></strong>: it is still used by linked agents or knowledge collections. Reassign them first.
+          </p>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn" @click="deleteTarget = null">Cancel</button>
+          <button
+            type="button"
+            class="g2-btn g2-btn--danger"
+            @click="doDelete()"
+            :disabled="saving || !canDelete(deleteTarget)"
+          >Delete</button>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      const FALLBACK_PROVIDERS = ['openai', 'anthropic', 'gemini', 'azure', 'groq', 'ollama', 'openrouter', 'custom'];
+
+      function parseLlmExtra(m) {
+        const raw = m && (m.extra ?? m.Extra);
+        if (!raw) return {};
+        if (typeof raw === 'object' && !Array.isArray(raw)) return raw;
+        if (typeof raw !== 'string') return {};
+        try {
+          if (raw.startsWith('{') || raw.startsWith('[')) return JSON.parse(raw);
+          return JSON.parse(atob(raw));
+        } catch (_e) { return {}; }
+      }
+
+      function pgText(v) {
+        if (v && typeof v === 'object' && 'String' in v) return v.String || '';
+        return v || '';
+      }
+      function pgInt(v) {
+        if (v && typeof v === 'object' && 'Int32' in v) return v.Int32 || 0;
+        return v || 0;
+      }
+      function pgFloat(v) {
+        if (v && typeof v === 'object' && 'Float64' in v) return v.Float64 !== undefined ? v.Float64 : 0;
+        return v || 0;
+      }
+      function pgBool(v) {
+        if (v && typeof v === 'object' && 'Bool' in v) return v.Bool;
+        return Boolean(v);
+      }
+
+      window.Alpine.data('g2Models', () => ({
+        models: [],
+        providers: [],
+        providersLoading: false,
+        loading: true,
+        saving: false,
+        testing: false,
+        q: '',
+        typeFilter: '',
+        statusFilter: '',
+        modalOpen: false,
+        editing: false,
+        duplicating: false,
+        editingId: '',
+        apiKeyVisible: false,
+        testResult: null,
+        error: '',
+        deleteTarget: null,
+        form: { type: 'llm', name: '', provider: '', modelName: '', baseUrl: '', apiKey: '', maxInput: '', maxOutput: '', temperature: '', enabled: true },
+
+        get providerOptions() {
+          if (this.providers && this.providers.length) return this.providers;
+          return FALLBACK_PROVIDERS;
+        },
+        get countEnabled() { return this.models.filter((m) => m.enabled).length; },
+        countType(t) { return this.models.filter((m) => this.type(m) === t).length; },
+
+        type(m) { return parseLlmExtra(m)?.sofia?.type === 'embeddings' ? 'embeddings' : 'llm'; },
+        typeLabel(m) { return this.type(m) === 'embeddings' ? 'Embedding' : 'LLM'; },
+        modelName(m) {
+          const mn = m.modelName || m.model_name || '';
+          return (mn && mn !== 'undefined') ? mn : (m.name || '');
+        },
+        baseURL(m) { return pgText(m.baseURL ?? m.base_url) ? pgText(m.baseURL ?? m.base_url) : '—'; },
+        canDelete(m) {
+          if (!m) return true;
+          if (m.can_delete != null) return Boolean(m.can_delete);
+          return Number(m.agent_count ?? 0) === 0 && Number(m.knowledge_count ?? 0) === 0;
+        },
+
+        get filteredModels() {
+          const q = this.q.trim().toLowerCase();
+          return this.models.filter((m) => {
+            if (q && !`${m.name} ${m.provider} ${this.modelName(m)}`.toLowerCase().includes(q)) return false;
+            if (this.typeFilter && this.type(m) !== this.typeFilter) return false;
+            if (this.statusFilter === 'enabled' && !m.enabled) return false;
+            if (this.statusFilter === 'disabled' && m.enabled) return false;
+            return true;
+          });
+        },
+
+        async load() {
+          this.loading = true;
+          try {
+            const res = await fetch('/api/v1/llm', { credentials: 'include' });
+            this.models = res.ok ? await res.json() : [];
+          } catch (_e) {
+            this.models = [];
+          } finally {
+            this.loading = false;
+          }
+        },
+
+        async loadProviders() {
+          this.providersLoading = true;
+          try {
+            const res = await fetch('/v1/providers', { credentials: 'include' });
+            if (res.ok) {
+              const data = await res.json();
+              const list = Array.isArray(data) ? data : (data && data.items) || [];
+              const names = list.map((p) => p.provider || p.name || '').filter(Boolean);
+              this.providers = [...new Set(names)].sort();
+            }
+          } catch (_e) {
+            // fallback a la lista estática
+          } finally {
+            this.providersLoading = false;
+          }
+        },
+
+        openCreate() {
+          this.editing = false;
+          this.duplicating = false;
+          this.editingId = '';
+          this.form = { type: 'llm', name: '', provider: '', modelName: '', baseUrl: '', apiKey: '', maxInput: '', maxOutput: '', temperature: '', enabled: true };
+          this.apiKeyVisible = false;
+          this.error = '';
+          this.testResult = null;
+          this.loadProviders();
+          this.modalOpen = true;
+        },
+
+        openEdit(m) {
+          this.editing = true;
+          this.duplicating = false;
+          this.editingId = m.id;
+          this.form = {
+            type: this.type(m),
+            name: m.name || '',
+            provider: m.provider || '',
+            modelName: this.modelName(m),
+            baseUrl: pgText(m.baseURL ?? m.base_url),
+            apiKey: '',
+            maxInput: pgInt(m.maxInputTokens ?? m.max_input_tokens) || '',
+            maxOutput: pgInt(m.maxOutputTokens ?? m.max_output_tokens) || '',
+            temperature: pgFloat(m.temperature) || '',
+            enabled: pgBool(m.enabled) !== false,
+          };
+          this.apiKeyVisible = false;
+          this.error = '';
+          this.testResult = null;
+          this.loadProviders();
+          this.modalOpen = true;
+        },
+
+        openDuplicate(m) {
+          this.editing = false;
+          this.duplicating = true;
+          this.editingId = '';
+          this.form = {
+            type: this.type(m),
+            name: this.dupName(m.name || ''),
+            provider: m.provider || '',
+            modelName: this.modelName(m),
+            baseUrl: pgText(m.baseURL ?? m.base_url),
+            apiKey: '',
+            maxInput: pgInt(m.maxInputTokens ?? m.max_input_tokens) || '',
+            maxOutput: pgInt(m.maxOutputTokens ?? m.max_output_tokens) || '',
+            temperature: pgFloat(m.temperature) || '',
+            enabled: pgBool(m.enabled) !== false,
+          };
+          this.apiKeyVisible = false;
+          this.error = '';
+          this.testResult = null;
+          this.loadProviders();
+          this.modalOpen = true;
+        },
+
+        dupName(base) {
+          const used = new Set(this.models.map((m) => m.name));
+          if (!used.has(base)) return base + ' (copy)';
+          let i = 2;
+          while (used.has(`${base} (copy ${i})`)) i++;
+          return `${base} (copy ${i})`;
+        },
+
+        buildPayload() {
+          const p = this.form;
+          const body = {
+            name: p.name.trim(),
+            type: p.type,
+            provider: p.provider,
+            model_name: p.modelName.trim(),
+            enabled: !!p.enabled,
+            max_input_tokens: Number(p.maxInput) || 0,
+            max_output_tokens: Number(p.maxOutput) || 0,
+            temperature: Number(p.temperature) || 0,
+          };
+          const baseUrl = p.baseUrl.trim();
+          if (baseUrl) body.base_url = baseUrl;
+          const apiKey = p.apiKey.trim();
+          if (apiKey) body.api_key = apiKey;
+          return body;
+        },
+
+        async save() {
+          if (!this.form.name.trim() || !this.form.provider || !this.form.modelName.trim()) {
+            this.error = 'Name, provider and model name are required.';
+            return;
+          }
+          if (!this.editing && !this.form.apiKey.trim()) {
+            this.error = 'An API key is required to create a model.';
+            return;
+          }
+          this.saving = true;
+          this.error = '';
+          try {
+            const url = this.editing ? '/api/v1/llm/' + this.editingId : '/api/v1/llm';
+            const res = await fetch(url, {
+              method: this.editing ? 'PUT' : 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify(this.buildPayload()),
+            });
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              this.error = data.error || 'Could not save the model.';
+              return;
+            }
+            this.modalOpen = false;
+            await this.load();
+          } catch (_e) {
+            this.error = 'An error occurred. Try again.';
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        async testConnection() {
+          const provider = this.form.provider;
+          const modelName = this.form.modelName.trim();
+          if (!provider || !modelName) {
+            this.testResult = { ok: false, msg: 'Provider and model name are required.' };
+            return;
+          }
+          this.testing = true;
+          this.testResult = null;
+          try {
+            const body = { provider, model_name: modelName, type: this.form.type };
+            const baseUrl = this.form.baseUrl.trim();
+            if (baseUrl) body.base_url = baseUrl;
+            const apiKey = this.form.apiKey.trim();
+            if (apiKey) body.api_key = apiKey;
+            if (this.editing) body.llm_id = this.editingId;
+            const res = await fetch('/api/v1/llm/test-connection', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.testResult = { ok: false, msg: data.error || 'Test connection failed.' };
+              return;
+            }
+            this.testResult = {
+              ok: !!data.success,
+              msg: data.success
+                ? (this.form.type === 'embeddings' ? 'Connection OK — embedding model responded via Bifrost.' : 'Connection OK — model responded via Bifrost.')
+                : (data.error || 'Connection failed.'),
+            };
+          } catch (_e) {
+            this.testResult = { ok: false, msg: 'Connection error while testing.' };
+          } finally {
+            this.testing = false;
+          }
+        },
+
+        async toggle(m) {
+          try {
+            const res = await fetch('/api/v1/llm/' + m.id + '/enabled', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ enabled: !m.enabled }),
+            });
+            if (res.ok) await this.load();
+          } catch (_e) {}
+        },
+
+        openDelete(m) { this.deleteTarget = m; },
+
+        async doDelete() {
+          if (!this.deleteTarget) return;
+          this.saving = true;
+          try {
+            const res = await fetch('/api/v1/llm/' + this.deleteTarget.id, { method: 'DELETE', credentials: 'include' });
+            this.deleteTarget = null;
+            await this.load();
+          } catch (_e) {
+            this.deleteTarget = null;
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        fmtDate(d) {
+          if (!d) return '—';
+          const dt = new Date(d);
+          return isNaN(dt) ? '—' : dt.toLocaleDateString();
+        },
+      }));
+    });
+  </script>
+
+  <style>
+    .g2-cell-sub { display: block; font-size: 0.75rem; }
+    .g2-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .g2-field--span { grid-column: 1 / -1; }
+    .g2-api-wrap { display: flex; gap: 0.4rem; }
+    .g2-api-wrap .g2-input { flex: 1; }
+    .g2-test-result { padding: 0.55rem 0.7rem; border-radius: 6px; font-size: 0.82rem; border: 1px solid; }
+    .g2-test-result.ok { color: var(--g2-success); border-color: color-mix(in srgb, var(--g2-success) 45%, transparent); background: color-mix(in srgb, var(--g2-success) 10%, transparent); }
+    .g2-test-result.err { color: var(--g2-danger); border-color: color-mix(in srgb, var(--g2-danger) 45%, transparent); background: color-mix(in srgb, var(--g2-danger) 10%, transparent); }
+  </style>
+</V2Layout>
