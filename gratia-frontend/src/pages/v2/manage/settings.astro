@@ -196,6 +196,15 @@ export const prerender = true;
                 <input x-model.number="form.max_concurrent_jobs" type="number" min="1" max="32" class="g2-input g2-input--num" data-testid="v2-settings-cc-jobs" />
               </div>
             </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Delete jobs after (days)</span>
+                <small>Background jobs older than this are removed automatically, regardless of status.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.job_retention_days" type="number" min="1" max="3650" class="g2-input g2-input--num" data-testid="v2-settings-job-retention" />
+              </div>
+            </div>
           </div>
         </section>
 
@@ -417,6 +426,7 @@ export const prerender = true;
             rate_limit_per_minute: n(this.form.rate_limit_per_minute, 60),
             max_concurrent_upstream: n(this.form.max_concurrent_upstream, 8),
             max_concurrent_jobs: n(this.form.max_concurrent_jobs, 4),
+            job_retention_days: n(this.form.job_retention_days, 60),
             extraction_mode: this.form.extraction_mode || 'tika',
             extraction_ocr_enabled: !!this.form.extraction_ocr_enabled,
             extraction_max_bytes: n(this.form.extraction_max_bytes, 0),

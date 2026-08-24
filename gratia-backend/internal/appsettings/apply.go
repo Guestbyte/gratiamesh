@@ -20,6 +20,7 @@ type Patch struct {
 	ApplicationLogLevel   *string `json:"application_log_level"`
 	MaxConcurrentUpstream *int32  `json:"max_concurrent_upstream"`
 	MaxConcurrentJobs     *int32  `json:"max_concurrent_jobs"`
+	JobRetentionDays      *int32  `json:"job_retention_days"`
 	DefaultChunkSize      *int32  `json:"default_chunk_size"`
 	DefaultChunkOverlap   *int32  `json:"default_chunk_overlap"`
 	RateLimitEnabled      *bool   `json:"rate_limit_enabled"`
@@ -67,6 +68,11 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 	}
 	if p.MaxConcurrentJobs != nil {
 		maxJobs = ClampInt32(*p.MaxConcurrentJobs, MaxConcurrentJobsMin, MaxConcurrentJobsMax)
+	}
+
+	jobRetention := NormalizeJobRetentionDays(row.JobRetentionDays)
+	if p.JobRetentionDays != nil {
+		jobRetention = ClampInt32(*p.JobRetentionDays, JobRetentionDaysMin, JobRetentionDaysMax)
 	}
 
 	chunkSize := row.DefaultChunkSize
@@ -160,6 +166,7 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		LogLevel:              logLevel,
 		MaxConcurrentUpstream: maxUpstream,
 		MaxConcurrentJobs:     maxJobs,
+		JobRetentionDays:      jobRetention,
 		DefaultChunkSize:      chunkSize,
 		DefaultChunkOverlap:   chunkOverlap,
 		HnswM:                 row.HnswM,

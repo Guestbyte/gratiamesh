@@ -1,12 +1,22 @@
 ---
 import '@styles/global.css';
-import '@lib/gratia-theme.css';
+import '@lib/gratia-v2-theme.css';
 import enDict from '@lib/i18n-en.json';
 import esDict from '@lib/i18n-es.json';
 import i18nRaw from '@lib/i18n-v2.js?raw';
 import brandingRaw from '@lib/branding.js?raw';
+import FaviconLinks from '@components/FaviconLinks.astro';
 
 export const prerender = true;
+
+// Bloque JS que monta el dict i18n en el cliente (construido en servidor,
+// volcado con set:html porque Astro no interpola {...} dentro de <script>).
+const i18nSetup = `
+window.__i18nData = {
+  en: ${JSON.stringify(enDict)},
+  es: ${JSON.stringify(esDict)}
+};
+`;
 ---
 
 <!doctype html>
@@ -14,6 +24,7 @@ export const prerender = true;
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <FaviconLinks />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -31,12 +42,7 @@ export const prerender = true;
       })();
     </script>
     <title>Sign in — GratiaMesh v2</title>
-    <script is:inline>
-      window.__i18nData = {
-        en: {JSON.stringify(enDict)},
-        es: {JSON.stringify(esDict)}
-      };
-    </script>
+    <script is:inline set:html={i18nSetup} />
     <script is:inline set:html={i18nRaw} />
   </head>
   <body>
@@ -169,40 +175,42 @@ export const prerender = true;
         justify-content: center;
         gap: 1.5rem;
         padding: 2rem 1.5rem;
-        background: var(--bg);
-        color: var(--text);
+        background: var(--g2-bg);
+        color: var(--g2-text-1);
       }
       .g2-login__brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; letter-spacing: -0.02em; }
       .g2-login__avatar {
         width: 44px;
         height: 44px;
-        border-radius: 0.75rem;
-        background: var(--accent);
-        color: #fff;
+        border-radius: var(--g2-radius-lg);
+        background: var(--g2-surface-2);
+        color: var(--g2-text-1);
         display: inline-flex;
         align-items: center;
         justify-content: center;
         font-weight: 700;
         font-size: 1.25rem;
       }
-      .g2-login__avatar--fallback { background: var(--accent); }
+      /* La imagen del logo real no lleva fondo: la fuente suele ser transparente. */
+      .g2-login__avatar[data-gm-brand-avatar] { background: transparent; }
+      .g2-login__avatar--fallback { background: var(--g2-surface-2); }
       .g2-login__name { font-size: 1.4rem; }
       .g2-login__tag {
         font-size: 0.65rem;
         font-weight: 600;
         text-transform: uppercase;
         letter-spacing: 0.08em;
-        color: var(--text-muted);
-        border: 1px solid var(--border);
+        color: var(--g2-text-2);
+        border: 1px solid var(--g2-border);
         border-radius: 999px;
         padding: 0.15rem 0.55rem;
       }
       .g2-login__card {
         width: 100%;
         max-width: 400px;
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: var(--radius-xl, 1rem);
+        background: var(--g2-surface);
+        border: 1px solid var(--g2-border);
+        border-radius: var(--g2-radius-lg);
         padding: 1.75rem;
         box-shadow: 0 20px 40px rgb(0 0 0 / 0.22);
         display: flex;
@@ -210,25 +218,25 @@ export const prerender = true;
         gap: 1rem;
       }
       .g2-login__title { margin: 0; font-size: 1.35rem; letter-spacing: -0.02em; }
-      .g2-login__subtitle { margin: 0; font-size: 0.85rem; color: var(--text-muted); }
+      .g2-login__subtitle { margin: 0; font-size: 0.85rem; color: var(--g2-text-2); }
       .g2-field { display: flex; flex-direction: column; gap: 0.35rem; }
-      .g2-field__label { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+      .g2-field__label { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--g2-text-2); }
       .g2-field__input {
-        background: var(--bg);
-        border: 1px solid var(--border);
-        border-radius: var(--radius-md, 0.5rem);
-        color: var(--text);
+        background: var(--g2-bg);
+        border: 1px solid var(--g2-border);
+        border-radius: var(--g2-radius-md);
+        color: var(--g2-text-1);
         padding: 0.6rem 0.75rem;
         font-size: 0.95rem;
         outline: none;
       }
-      .g2-field__input:focus { border-color: var(--accent); }
-      .g2-login__error { margin: 0; font-size: 0.85rem; color: var(--danger, #ef4444); }
+      .g2-field__input:focus { border-color: var(--g2-brand); }
+      .g2-login__error { margin: 0; font-size: 0.85rem; color: var(--g2-danger); }
       .g2-login__submit {
         border: none;
-        border-radius: var(--radius-md, 0.5rem);
-        background: var(--accent);
-        color: #fff;
+        border-radius: var(--g2-radius-md);
+        background: var(--g2-brand);
+        color: var(--g2-brand-fg);
         font-weight: 600;
         font-size: 0.95rem;
         padding: 0.65rem;
@@ -238,23 +246,23 @@ export const prerender = true;
         justify-content: center;
         gap: 0.5rem;
       }
+      .g2-login__submit:hover:not(:disabled) { background: var(--g2-brand-hover); }
       .g2-login__submit:disabled { opacity: 0.6; cursor: not-allowed; }
       .g2-login__spinner {
         width: 14px;
         height: 14px;
-        border: 2px solid rgb(255 255 255 / 0.4);
-        border-top-color: #fff;
+        border: 2px solid var(--g2-brand-fg);
+        border-top-color: transparent;
         border-radius: 50%;
         animation: g2-spin 0.7s linear infinite;
       }
       @keyframes g2-spin { to { transform: rotate(360deg); } }
-      .g2-login__legacy { text-align: center; font-size: 0.8rem; color: var(--text-muted); text-decoration: none; }
-      .g2-login__legacy:hover { color: var(--text); }
-      .g2-login__health { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; color: var(--text-muted); }
-      .g2-health-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--text-muted); }
-      .g2-health-dot.g2-health-dot,
-      .g2-health-dot.ok { background: #34d399; }
-      .g2-health-dot.err { background: #ef4444; }
+      .g2-login__legacy { text-align: center; font-size: 0.8rem; color: var(--g2-text-2); text-decoration: none; }
+      .g2-login__legacy:hover { color: var(--g2-text-1); }
+      .g2-login__health { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; color: var(--g2-text-2); }
+      .g2-health-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--g2-text-3); }
+      .g2-health-dot.ok { background: var(--g2-success); }
+      .g2-health-dot.err { background: var(--g2-danger); }
       [x-cloak] { display: none !important; }
     </style>
   </body>

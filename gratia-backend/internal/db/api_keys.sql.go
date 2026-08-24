@@ -82,6 +82,17 @@ func (q *Queries) GetAPIKeyByHash(ctx context.Context, keyHash string) (GratiaAP
 	return i, err
 }
 
+const lastAPIKeyUsedAtByUser = `-- name: LastAPIKeyUsedAtByUser :one
+SELECT MAX(last_used_at)::timestamptz FROM gratia.api_keys WHERE user_id = $1
+`
+
+func (q *Queries) LastAPIKeyUsedAtByUser(ctx context.Context, userID uuid.UUID) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, lastAPIKeyUsedAtByUser, userID)
+	var column_1 pgtype.Timestamptz
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const listUsersWithoutAPIKeys = `-- name: ListUsersWithoutAPIKeys :many
 SELECT u.id, u.email, u.name, u.password_hash, u.role, u.enabled, u.created_at, u.updated_at, u.token_quota
 FROM gratia.users u

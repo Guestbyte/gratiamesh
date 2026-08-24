@@ -18,7 +18,7 @@ INSERT INTO gratia.sandbox_commands (
     source_code, source_language, version, enabled, execution_timeout_sec
 )
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-RETURNING id, sandbox_id, name, description, input_schema, output_schema, source_code, source_language, version, enabled, created_at, updated_at, execution_timeout_sec
+RETURNING id, sandbox_id, name, description, input_schema, output_schema, source_code, source_language, version, enabled, created_at, updated_at, execution_timeout_sec, source_versions
 `
 
 type CreateSandboxCommandParams struct {
@@ -62,6 +62,7 @@ func (q *Queries) CreateSandboxCommand(ctx context.Context, arg CreateSandboxCom
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ExecutionTimeoutSec,
+		&i.SourceVersions,
 	)
 	return i, err
 }
@@ -76,7 +77,7 @@ func (q *Queries) DeleteSandboxCommand(ctx context.Context, id uuid.UUID) error 
 }
 
 const getSandboxCommandByID = `-- name: GetSandboxCommandByID :one
-SELECT id, sandbox_id, name, description, input_schema, output_schema, source_code, source_language, version, enabled, created_at, updated_at, execution_timeout_sec FROM gratia.sandbox_commands WHERE id = $1
+SELECT id, sandbox_id, name, description, input_schema, output_schema, source_code, source_language, version, enabled, created_at, updated_at, execution_timeout_sec, source_versions FROM gratia.sandbox_commands WHERE id = $1
 `
 
 func (q *Queries) GetSandboxCommandByID(ctx context.Context, id uuid.UUID) (GratiaSandboxCommand, error) {
@@ -96,12 +97,13 @@ func (q *Queries) GetSandboxCommandByID(ctx context.Context, id uuid.UUID) (Grat
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ExecutionTimeoutSec,
+		&i.SourceVersions,
 	)
 	return i, err
 }
 
 const getSandboxCommandByName = `-- name: GetSandboxCommandByName :one
-SELECT id, sandbox_id, name, description, input_schema, output_schema, source_code, source_language, version, enabled, created_at, updated_at, execution_timeout_sec FROM gratia.sandbox_commands
+SELECT id, sandbox_id, name, description, input_schema, output_schema, source_code, source_language, version, enabled, created_at, updated_at, execution_timeout_sec, source_versions FROM gratia.sandbox_commands
 WHERE sandbox_id = $1 AND name = $2
 `
 
@@ -127,12 +129,13 @@ func (q *Queries) GetSandboxCommandByName(ctx context.Context, arg GetSandboxCom
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ExecutionTimeoutSec,
+		&i.SourceVersions,
 	)
 	return i, err
 }
 
 const listEnabledSandboxCommands = `-- name: ListEnabledSandboxCommands :many
-SELECT id, sandbox_id, name, description, input_schema, output_schema, source_code, source_language, version, enabled, created_at, updated_at, execution_timeout_sec FROM gratia.sandbox_commands
+SELECT id, sandbox_id, name, description, input_schema, output_schema, source_code, source_language, version, enabled, created_at, updated_at, execution_timeout_sec, source_versions FROM gratia.sandbox_commands
 WHERE sandbox_id = $1 AND enabled = true
 ORDER BY name
 `
@@ -160,6 +163,7 @@ func (q *Queries) ListEnabledSandboxCommands(ctx context.Context, sandboxID uuid
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.ExecutionTimeoutSec,
+			&i.SourceVersions,
 		); err != nil {
 			return nil, err
 		}
@@ -172,7 +176,7 @@ func (q *Queries) ListEnabledSandboxCommands(ctx context.Context, sandboxID uuid
 }
 
 const listSandboxCommands = `-- name: ListSandboxCommands :many
-SELECT id, sandbox_id, name, description, input_schema, output_schema, source_code, source_language, version, enabled, created_at, updated_at, execution_timeout_sec FROM gratia.sandbox_commands
+SELECT id, sandbox_id, name, description, input_schema, output_schema, source_code, source_language, version, enabled, created_at, updated_at, execution_timeout_sec, source_versions FROM gratia.sandbox_commands
 WHERE sandbox_id = $1
 ORDER BY name
 `
@@ -200,6 +204,7 @@ func (q *Queries) ListSandboxCommands(ctx context.Context, sandboxID uuid.UUID) 
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.ExecutionTimeoutSec,
+			&i.SourceVersions,
 		); err != nil {
 			return nil, err
 		}
@@ -222,9 +227,10 @@ SET name = $2,
     version = version + 1,
     enabled = $8,
     execution_timeout_sec = $9,
+    source_versions = $10,
     updated_at = now()
 WHERE id = $1
-RETURNING id, sandbox_id, name, description, input_schema, output_schema, source_code, source_language, version, enabled, created_at, updated_at, execution_timeout_sec
+RETURNING id, sandbox_id, name, description, input_schema, output_schema, source_code, source_language, version, enabled, created_at, updated_at, execution_timeout_sec, source_versions
 `
 
 type UpdateSandboxCommandParams struct {
@@ -237,6 +243,7 @@ type UpdateSandboxCommandParams struct {
 	SourceLanguage      string      `db:"source_language" json:"sourceLanguage"`
 	Enabled             bool        `db:"enabled" json:"enabled"`
 	ExecutionTimeoutSec int32       `db:"execution_timeout_sec" json:"executionTimeoutSec"`
+	SourceVersions      []byte      `db:"source_versions" json:"sourceVersions"`
 }
 
 func (q *Queries) UpdateSandboxCommand(ctx context.Context, arg UpdateSandboxCommandParams) (GratiaSandboxCommand, error) {
@@ -250,6 +257,7 @@ func (q *Queries) UpdateSandboxCommand(ctx context.Context, arg UpdateSandboxCom
 		arg.SourceLanguage,
 		arg.Enabled,
 		arg.ExecutionTimeoutSec,
+		arg.SourceVersions,
 	)
 	var i GratiaSandboxCommand
 	err := row.Scan(
@@ -266,6 +274,7 @@ func (q *Queries) UpdateSandboxCommand(ctx context.Context, arg UpdateSandboxCom
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ExecutionTimeoutSec,
+		&i.SourceVersions,
 	)
 	return i, err
 }

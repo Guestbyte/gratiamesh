@@ -13,6 +13,7 @@ import shellRaw from '@lib/shell.js?raw';
 import listFiltersRaw from '@lib/list-filters.js?raw';
 import brandingRaw from '@lib/branding.js?raw';
 import footerRaw from '@lib/footer.js?raw';
+import FaviconLinks from '@components/FaviconLinks.astro';
 
 export const prerender = true;
 
@@ -31,6 +32,7 @@ const { title, activeNav = '', requireAuth = true, showFooter = true } = Astro.p
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <FaviconLinks />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

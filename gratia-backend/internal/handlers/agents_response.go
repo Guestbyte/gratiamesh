@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 
@@ -41,6 +42,7 @@ type agentResponse struct {
 	TokenQuota          any                    `json:"tokenQuota,omitempty"`
 	RunBudget           any                    `json:"runBudget,omitempty"`
 	RequireRAGCitation  bool                   `json:"requireRagCitation"`
+	ToolIDs             []uuid.UUID            `json:"toolIds,omitempty"`
 }
 
 func orchestrationConfigForAPI(raw []byte) agentOrchestrationJSON {
@@ -55,7 +57,7 @@ func orchestrationConfigForAPI(raw []byte) agentOrchestrationJSON {
 	return out
 }
 
-func newAgentResponse(a db.GratiaAgent) agentResponse {
+func newAgentResponse(a db.GratiaAgent, toolIDs []uuid.UUID) agentResponse {
 	return agentResponse{
 		ID:                  a.ID,
 		Indicator:           a.Indicator,
@@ -79,19 +81,35 @@ func newAgentResponse(a db.GratiaAgent) agentResponse {
 		TokenQuota:          tokenQuotaAPI(a.TokenQuota),
 		RunBudget:           tokenQuotaAPI(a.RunBudget),
 		RequireRAGCitation:  a.RequireRagCitation,
+		ToolIDs:             toolIDs,
 	}
 }
 
-func writeAgentJSON(w http.ResponseWriter, status int, agent db.GratiaAgent) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(newAgentResponse(agent))
+// toolIDsForAgent returns the enabled tool UUIDs bound to an agent.
+func toolIDsForAgent(ctx context.Context, agentID uuid.UUID) []uuid.UUID {
+	tools, err := db.New(db.Pool).ListToolsForAgent(ctx, agentID)
+	if err != nil {
+		return nil
+	}
+	out := make([]uuid.UUID, 0, len(tools))
+	for _, t := range tools {
+		out = append(out, t.ID)
+	}
+	return out
 }
 
-func writeAgentsJSON(w http.ResponseWriter, agents []db.GratiaAgent) {
+func writeAgentJSON(w http.ResponseWriter, status int, ctx context.Context, agent db.GratiaAgent) {
+	ids := toolIDsForAgent(ctx, agent.ID)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(newAgentResponse(agent, ids))
+}
+
+func writeAgentsJSON(w http.ResponseWriter, ctx context.Context, agents []db.GratiaAgent) {
 	out := make([]agentResponse, 0, len(agents))
 	for _, a := range agents {
-		out = append(out, newAgentResponse(a))
+		ids := toolIDsForAgent(ctx, a.ID)
+		out = append(out, newAgentResponse(a, ids))
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(out)

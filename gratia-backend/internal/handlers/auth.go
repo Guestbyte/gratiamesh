@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"time"
 
 	"gratia/internal/auth"
@@ -123,7 +124,7 @@ func RegisterHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Hand
 			return
 		}
 
-		refreshToken, err := tokenSvc.GenerateRefreshToken(user.ID)
+		refreshToken, err := tokenSvc.GenerateRefreshToken(user.ID, user.Email, user.Role)
 		if err != nil {
 			if audit != nil {
 				audit.Email = emailForAudit
@@ -240,7 +241,7 @@ func LoginHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 			return
 		}
 
-		refreshToken, err := tokenSvc.GenerateRefreshToken(user.ID)
+		refreshToken, err := tokenSvc.GenerateRefreshToken(user.ID, user.Email, user.Role)
 		if err != nil {
 			if audit != nil {
 				audit.Email = emailForAudit
@@ -282,6 +283,58 @@ func LogoutHandler(w http.ResponseWriter, r *http.Request) {
 	auth.ClearAuthCookie(w, r)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]string{"message": "Logged out"})
+}
+
+// RefreshRequest is the body for POST /api/v1/auth/refresh.
+type RefreshRequest struct {
+	RefreshToken string `json:"refresh_token"`
+}
+
+// RefreshHandler exchanges a refresh JWT for a new access (+ refresh) pair.
+func RefreshHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var req RefreshRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.RefreshToken) == "" {
+			httpx.WriteError(w, http.StatusBadRequest, "refresh_token required")
+			return
+		}
+		claims, err := tokenSvc.ParseRefreshToken(strings.TrimSpace(req.RefreshToken))
+		if err != nil {
+			httpx.WriteError(w, http.StatusUnauthorized, "invalid refresh token")
+			return
+		}
+		userID, err := uuid.Parse(claims.Subject)
+		if err != nil {
+			httpx.WriteError(w, http.StatusUnauthorized, "invalid refresh token")
+			return
+		}
+		user, err := queries.GetUserByID(r.Context(), userID)
+		if err != nil || !user.Enabled {
+			httpx.WriteError(w, http.StatusUnauthorized, "invalid refresh token")
+			return
+		}
+		user.PasswordHash = ""
+
+		accessToken, err := tokenSvc.GenerateToken(user.ID, user.Email, user.Role, accessTokenTTL)
+		if err != nil {
+			httpx.WriteError(w, http.StatusInternalServerError, "Failed to generate token")
+			return
+		}
+		refreshToken, err := tokenSvc.GenerateRefreshToken(user.ID, user.Email, user.Role)
+		if err != nil {
+			httpx.WriteError(w, http.StatusInternalServerError, "Failed to generate refresh token")
+			return
+		}
+
+		auth.SetAuthCookie(w, r, accessToken, int(accessTokenTTL/time.Second))
+		// Always return tokens in body for refresh (CLI / SPA clients).
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(AuthResponse{
+			User:         user,
+			AccessToken:  accessToken,
+			RefreshToken: refreshToken,
+		})
+	}
 }
 
 // RegenerateMyAPIKeyHandler invalida las claves activas del usuario y crea una nueva por defecto.

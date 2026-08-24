@@ -32,6 +32,7 @@ type CreateAgentRequest struct {
 	Temperature          *float64                    `json:"temperature,omitempty"`
 	Enabled              bool                        `json:"enabled"`
 	KnowledgeIDs         []string                    `json:"knowledge_ids,omitempty"`
+	ToolIDs              []string                    `json:"tool_ids,omitempty"`
 	ChatMemoryLimit      int32                       `json:"chat_memory_limit"`
 	OrchestrationConfig  *OrchestrationConfigRequest `json:"orchestration_config,omitempty"`
 	TokenQuota           OptionalQuota               `json:"token_quota"`
@@ -51,6 +52,7 @@ type UpdateAgentRequest struct {
 	Temperature         *float64                    `json:"temperature,omitempty"`
 	Enabled             bool                        `json:"enabled"`
 	KnowledgeIDs        []string                    `json:"knowledge_ids,omitempty"`
+	ToolIDs             []string                    `json:"tool_ids,omitempty"`
 	DataProductIDs      *[]string                   `json:"data_product_ids,omitempty"`
 	GlossaryIDs         *[]string                   `json:"glossary_ids,omitempty"`
 	ChatMemoryLimit     int32                       `json:"chat_memory_limit"`
@@ -65,6 +67,7 @@ type UpdateAgentRequest struct {
 var (
 	ErrInvalidLLMID       = errors.New("invalid llm_id")
 	ErrInvalidKnowledgeID = errors.New("invalid knowledge_id")
+	ErrInvalidToolID      = errors.New("invalid tool_id")
 	ErrInvalidAgentName   = errors.New("name is required")
 )
 
@@ -87,6 +90,18 @@ func parseKnowledgeIDs(raw []string) ([]uuid.UUID, error) {
 		id, err := uuid.Parse(k)
 		if err != nil {
 			return nil, ErrInvalidKnowledgeID
+		}
+		out = append(out, id)
+	}
+	return out, nil
+}
+
+func parseToolIDs(raw []string) ([]uuid.UUID, error) {
+	out := make([]uuid.UUID, 0, len(raw))
+	for _, k := range raw {
+		id, err := uuid.Parse(k)
+		if err != nil {
+			return nil, ErrInvalidToolID
 		}
 		out = append(out, id)
 	}

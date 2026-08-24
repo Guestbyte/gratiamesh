@@ -1,0 +1,2068 @@
+---
+import V2Layout from '@layouts/V2Layout.astro';
+import PageStyles from '@components/v2/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<V2Layout title="Sandboxes" activeSection="Build" activeRail="Sandboxes">
+  <PageStyles />
+  <script src="/lib/ui/code-editor.js" is:inline></script>
+  <div class="g2-page" x-data="g2Sandboxes()" x-init="init()">
+    <header class="g2-page__header">
+      <div>
+        <h1 class="g2-page__title">Sandboxes</h1>
+        <p class="g2-page__sub">Deploy MCP runner pods, edit commands, and publish snapshots. Load % is CPU/RAM vs pod limits.</p>
+      </div>
+      <div class="g2-header-actions">
+        <button type="button" class="g2-btn" @click="load()" data-testid="v2-sandboxes-refresh">⟳ Refresh</button>
+        <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-sandboxes-new">+ New sandbox</button>
+      </div>
+    </header>
+
+    <div class="g2-kpis" data-testid="v2-sandboxes-kpis">
+      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === '' && publishedFilter === '' }" @click="clearFilters()" data-testid="v2-sandboxes-kpi-all">
+        <span class="g2-kpi__label">Total</span>
+        <span class="g2-kpi__value" x-text="sandboxes.length"></span>
+      </button>
+      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': publishedFilter === 'yes' }" @click="setPublishedFilter(publishedFilter === 'yes' ? '' : 'yes')" data-testid="v2-sandboxes-kpi-published">
+        <span class="g2-kpi__label">Published</span>
+        <span class="g2-kpi__value" x-text="countPublished"></span>
+      </button>
+      <template x-for="k in statusCounts" :key="k.key">
+        <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === k.key }" @click="setStatusFilter(statusFilter === k.key ? '' : k.key)">
+          <span class="g2-kpi__label" x-text="k.label"></span>
+          <span class="g2-kpi__value" x-text="k.count"></span>
+        </button>
+      </template>
+    </div>
+
+    <div class="g2-toolbar">
+      <div class="g2-toolbar__search">
+        <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
+        <input x-model="q" type="search" placeholder="Filter by name, runtime, k8s or command…" class="g2-input" data-testid="v2-sandboxes-search" />
+      </div>
+      <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-sandboxes-status">
+        <option value="">Any status</option>
+        <option value="running">Running</option>
+        <option value="deploying">Deploying</option>
+        <option value="draft">Draft</option>
+        <option value="stopped">Stopped</option>
+        <option value="failed">Failed</option>
+        <option value="published">Published</option>
+        <option value="deployed">Deployed</option>
+      </select>
+      <select x-model="publishedFilter" class="g2-input g2-input--select" data-testid="v2-sandboxes-published">
+        <option value="">Any publish</option>
+        <option value="yes">Published</option>
+        <option value="no">Not published</option>
+      </select>
+      <span class="g2-toolbar__count" x-text="`${filteredSandboxes.length} of ${sandboxes.length}`"></span>
+    </div>
+
+    <div class="g2-bulk-bar" x-cloak x-show="selectedIds.length > 0" :class="{ 'g2-bulk-bar--show': selectedIds.length > 0 }" data-testid="v2-sandboxes-bulk">
+      <span class="g2-bulk-bar__count" x-text="`${selectedIds.length} selected`"></span>
+      <button type="button" class="g2-btn g2-btn--danger" @click="bulkDelete()" :disabled="saving" data-testid="v2-sandboxes-bulk-delete">Delete selected</button>
+      <button type="button" class="g2-btn g2-btn--ghost" @click="selectedIds = []">Clear</button>
+    </div>
+
+    <p x-show="actionError" x-cloak class="g2-error" x-text="actionError"></p>
+
+    <div class="g2-table-wrap g2-table-wrap--menus">
+      <div x-show="loading" class="g2-empty">Loading…</div>
+      <table x-show="!loading && filteredSandboxes.length" class="g2-table" data-testid="v2-sandboxes-table">
+        <thead>
+          <tr>
+            <th style="width:28px">
+              <input type="checkbox" class="g2-checkbox" :checked="allSelected" @change="toggleAll($event.target.checked)" aria-label="Select all sandboxes" data-testid="v2-sandboxes-select-all" />
+            </th>
+            <th>Sandbox</th>
+            <th>Status</th>
+            <th>Load</th>
+            <th>Pods</th>
+            <th>MCP commands</th>
+            <th class="g2-table__th-actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="s in filteredSandboxes" :key="s.id">
+            <tr>
+              <td>
+                <input type="checkbox" class="g2-checkbox" :checked="selectedIds.includes(s.id)" @change="toggleSelect(s.id)" :aria-label="`Select ${s.name}`" />
+              </td>
+              <td>
+                <span class="g2-cell-name" x-text="s.name"></span>
+                <span class="g2-badge g2-badge--neutral" x-text="runtimeLabel(s)"></span>
+                <span class="g2-cell-muted g2-cell-sub g2-cell-mono" x-show="k8sName(s)" x-text="k8sName(s)"></span>
+                <span class="g2-cell-muted g2-cell-sub" x-text="`${replicasOf(s)} replica${replicasOf(s) === 1 ? '' : 's'} configured`"></span>
+              </td>
+              <td>
+                <span class="g2-status" :class="statusClass(s)" x-text="statusLabel(s)"></span>
+                <span x-show="isPublished(s)" class="g2-cell-muted g2-cell-sub">published</span>
+              </td>
+              <td>
+                <div class="g2-load" :title="loadTip(s)">
+                  <template x-if="loadKind(s) === 'empty'">
+                    <span class="g2-cell-muted">—</span>
+                  </template>
+                  <template x-if="loadKind(s) === 'nopods'">
+                    <span class="g2-cell-muted">—</span>
+                  </template>
+                  <template x-if="loadKind(s) === 'nometrics'">
+                    <span class="g2-cell-muted">n/a</span>
+                  </template>
+                  <template x-if="loadKind(s) === 'bars'">
+                    <div class="g2-load__grid" :class="{ 'g2-load__grid--hot': isHot(s) }">
+                      <div class="g2-load__metric">
+                        <span class="g2-load__lab">CPU</span>
+                        <div class="g2-load__track"><div class="g2-load__bar" :class="barClass(cpuPct(s))" :style="`width:${barW(cpuPct(s))}%`"></div></div>
+                        <span class="g2-load__pct" :class="pctClass(cpuPct(s))" x-text="pctLabel(cpuPct(s))"></span>
+                      </div>
+                      <div class="g2-load__metric">
+                        <span class="g2-load__lab">RAM</span>
+                        <div class="g2-load__track"><div class="g2-load__bar" :class="barClass(memPct(s))" :style="`width:${barW(memPct(s))}%`"></div></div>
+                        <span class="g2-load__pct" :class="pctClass(memPct(s))" x-text="pctLabel(memPct(s))"></span>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+              </td>
+              <td>
+                <span class="g2-pods" :class="podClass(s)" :title="podTip(s)" x-text="podLabel(s)"></span>
+              </td>
+              <td>
+                <template x-if="cmdsOf(s).length === 0">
+                  <button type="button" class="g2-link-btn" @click="openCommandFromList(s)">none — add</button>
+                </template>
+                <template x-if="cmdsOf(s).length">
+                  <div class="g2-cmd-cell">
+                    <template x-for="c in cmdsOf(s)" :key="c.id">
+                      <button
+                        type="button"
+                        class="g2-badge g2-badge--btn"
+                        :class="c.enabled === false ? 'g2-badge--neutral' : 'g2-badge--brand'"
+                        :title="c.description || c.name"
+                        @click="openCommandFromList(s, c)"
+                        x-text="c.name"
+                      ></button>
+                    </template>
+                  </div>
+                </template>
+              </td>
+              <td class="g2-table__td-actions">
+                <div class="g2-menu" @click.outside="actionMenu = actionMenu === s.id ? '' : actionMenu">
+                  <button
+                    type="button"
+                    class="g2-menu__trigger"
+                    :class="{ 'g2-menu__trigger--open': actionMenu === s.id }"
+                    :aria-expanded="actionMenu === s.id"
+                    aria-haspopup="menu"
+                    @click.stop="actionMenu = actionMenu === s.id ? '' : s.id"
+                    data-testid="v2-sandboxes-actions"
+                  >
+                    Actions
+                    <svg class="g2-menu__chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </button>
+                  <div
+                    x-show="actionMenu === s.id"
+                    class="g2-menu__panel"
+                    :class="{ 'g2-menu__panel--open': actionMenu === s.id }"
+                    role="menu"
+                  >
+                    <button type="button" class="g2-menu__item" :title="t('sandboxes.actionEditHint', 'Edit name, runtime language and replica count.')" @click="openEdit(s); actionMenu = ''" x-text="t('sandboxes.actionEdit', 'Edit sandbox')"></button>
+                    <button type="button" class="g2-menu__item" :title="t('sandboxes.actionCommandsHint', 'Add, edit, test or delete MCP commands for this sandbox.')" @click="openCommands(s); actionMenu = ''" x-text="t('sandboxes.actionCommands', 'Manage commands')"></button>
+                    <button type="button" class="g2-menu__item" :title="t('sandboxes.actionDeployHint', 'Create or update the Kubernetes MCP runner (replicas, resources, deployment name).')" @click="openDeploy(s); actionMenu = ''" x-text="t('sandboxes.actionDeploy', 'Deploy')"></button>
+                    <hr class="g2-menu__sep" />
+                    <button type="button" class="g2-menu__item" :title="t('sandboxes.actionPublishHint', 'Publish the current commands snapshot so running MCP pods reload it.')" @click="publish(s); actionMenu = ''" x-text="t('sandboxes.actionPublish', 'Publish snapshot')"></button>
+                    <button type="button" class="g2-menu__item" :title="t('sandboxes.actionRestartHint', 'Restart the MCP runner pod(s) without changing the deployment config.')" @click="restart(s); actionMenu = ''" x-text="t('sandboxes.actionRestart', 'Restart pod')"></button>
+                    <button type="button" class="g2-menu__item" :title="t('sandboxes.actionLogsHint', 'Show recent logs from the MCP runner pod.')" @click="openLogs(s); actionMenu = ''" x-text="t('sandboxes.actionLogs', 'View logs')"></button>
+                    <button type="button" class="g2-menu__item" :title="t('sandboxes.actionStopHint', 'Scale the deployment to 0 replicas (stops the pods, keeps the sandbox).')" @click="stop(s); actionMenu = ''" x-text="t('sandboxes.actionStop', 'Stop (scale to 0)')"></button>
+                    <hr class="g2-menu__sep" />
+                    <button type="button" class="g2-menu__item g2-menu__item--danger" :title="t('sandboxes.actionDeleteHint', 'Permanently delete this sandbox and all of its commands.')" @click="openDelete(s); actionMenu = ''" x-text="t('sandboxes.actionDelete', 'Delete sandbox')"></button>
+                  </div>
+                </div>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <p x-show="!loading && !filteredSandboxes.length" class="g2-empty">No sandboxes match the current filters.</p>
+    </div>
+
+    <!-- CREATE / EDIT -->
+    <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="modalOpen = false">
+      <div class="g2-dialog" role="dialog" aria-modal="true" aria-label="Sandbox form">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="editing ? 'Edit sandbox' : 'New sandbox'"></h2>
+          <button type="button" class="g2-icon-btn" @click="modalOpen = false" aria-label="Close">✕</button>
+        </header>
+        <form class="g2-dialog__body" @submit.prevent="save()">
+          <label class="g2-field">
+            <span class="g2-field__label">Name *</span>
+            <input x-model="form.name" type="text" required placeholder="my-sandbox" class="g2-input" data-testid="v2-sandboxes-form-name" />
+          </label>
+          <label class="g2-field">
+            <span class="g2-field__label">Runtime language</span>
+            <select x-model="form.runtime" class="g2-input g2-input--select" data-testid="v2-sandboxes-form-runtime">
+              <option value="python">Python</option>
+              <option value="nodejs">Node.js</option>
+              <option value="go">Go</option>
+            </select>
+            <p class="g2-field__hint">Chooses the MCP runner image and command source dialect. Redeploy after changing.</p>
+          </label>
+          <label class="g2-field">
+            <span class="g2-field__label">Replicas</span>
+            <input x-model.number="form.replicas" type="number" min="0" max="10" class="g2-input" />
+          </label>
+          <p x-show="error" x-cloak class="g2-error" x-text="error"></p>
+          <footer class="g2-dialog__footer">
+            <button type="button" class="g2-btn" @click="modalOpen = false">Cancel</button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving" x-text="saving ? 'Saving…' : (editing ? 'Save' : 'Create')" data-testid="v2-sandboxes-save"></button>
+          </footer>
+        </form>
+      </div>
+    </div>
+
+    <!-- DEPLOY -->
+    <div x-show="deployOpen" x-cloak class="g2-overlay" @click.self="deployOpen = false">
+      <div class="g2-dialog" role="dialog" aria-label="Deploy sandbox">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title">Deploy sandbox</h2>
+          <button type="button" class="g2-icon-btn" @click="deployOpen = false" aria-label="Close">✕</button>
+        </header>
+        <form class="g2-dialog__body" @submit.prevent="submitDeploy()">
+          <p class="g2-dialog__text">Deploy or update the MCP runner for <strong x-text="deployLabel"></strong>. Replica count applies on every deploy.</p>
+          <label class="g2-field">
+            <span class="g2-field__label">Replicas</span>
+            <input x-model.number="deployForm.replicas" type="number" min="0" max="10" required class="g2-input" />
+            <p class="g2-field__hint">0 = stopped after deploy (prefer Stop). Typical: 1–3.</p>
+          </label>
+          <details class="g2-details">
+            <summary class="g2-details__sum">Resource limits (optional)</summary>
+            <div class="g2-form-grid">
+              <label class="g2-field"><span class="g2-field__label">CPU limit</span><input x-model="deployForm.cpuLimit" class="g2-input g2-cell-mono" placeholder="500m" /></label>
+              <label class="g2-field"><span class="g2-field__label">Memory limit</span><input x-model="deployForm.memLimit" class="g2-input g2-cell-mono" placeholder="256Mi" /></label>
+              <label class="g2-field"><span class="g2-field__label">CPU request</span><input x-model="deployForm.cpuRequest" class="g2-input g2-cell-mono" placeholder="50m" /></label>
+              <label class="g2-field"><span class="g2-field__label">Memory request</span><input x-model="deployForm.memRequest" class="g2-input g2-cell-mono" placeholder="64Mi" /></label>
+            </div>
+          </details>
+          <p x-show="error" x-cloak class="g2-error" x-text="error"></p>
+          <footer class="g2-dialog__footer">
+            <button type="button" class="g2-btn" @click="deployOpen = false">Cancel</button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving" x-text="saving ? 'Deploying…' : 'Deploy'"></button>
+          </footer>
+        </form>
+      </div>
+    </div>
+
+    <!-- LOGS -->
+    <div x-show="logsOpen" x-cloak class="g2-overlay" @click.self="logsOpen = false">
+      <div class="g2-dialog g2-dialog--xl" role="dialog" aria-label="Pod logs">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title">Pod logs</h2>
+          <button type="button" class="g2-icon-btn" @click="logsOpen = false" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body">
+          <pre class="g2-pre g2-pre--tall" x-text="logsText"></pre>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn" @click="logsOpen = false">Close</button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- COMMANDS LIST -->
+    <div x-show="cmdsOpen" x-cloak class="g2-overlay" @click.self="closeCommands()">
+      <div class="g2-dialog g2-dialog--xl" role="dialog" aria-label="Sandbox commands">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title">Sandbox commands</h2>
+          <button type="button" class="g2-icon-btn" @click="closeCommands()" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body">
+          <p class="g2-dialog__text">Commands for <strong x-text="cmdsLabel"></strong>. Publish after edits so MCP pods reload the snapshot.</p>
+          <div class="g2-header-actions" style="justify-content:flex-end">
+            <button type="button" class="g2-btn g2-btn--primary" @click="openCommandForm()">+ Add command</button>
+          </div>
+          <div class="g2-table-wrap">
+            <table class="g2-table">
+              <thead>
+                <tr>
+                  <th>Command</th>
+                  <th>Timeout</th>
+                  <th class="g2-table__th-actions">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr x-show="!activeCmds.length"><td colspan="3" class="g2-cell-muted">No commands yet.</td></tr>
+                <template x-for="c in activeCmds" :key="c.id">
+                  <tr>
+                    <td>
+                      <span class="g2-cell-mono g2-cell-name" x-text="c.name"></span>
+                      <span x-show="c.enabled === false" class="g2-badge g2-badge--neutral">disabled</span>
+                      <div class="g2-cell-muted g2-cell-sub" x-text="pgText(c.description)"></div>
+                    </td>
+                    <td class="g2-cell-muted" x-text="`${c.executionTimeoutSec ?? c.execution_timeout_sec ?? 30}s`"></td>
+                    <td class="g2-table__td-actions">
+                      <button type="button" class="g2-icon-btn" title="Edit" @click="openCommandForm(c)">✏️</button>
+                      <button type="button" class="g2-icon-btn" title="Test" @click="openTest(c)">▶</button>
+                      <button type="button" class="g2-icon-btn" title="Create MCP tool" @click="openWizard(c)">🛠</button>
+                      <button type="button" class="g2-icon-btn g2-icon-btn--danger" title="Delete" @click="deleteCommand(c)">🗑</button>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn" @click="closeCommands()">Close</button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- COMMAND FORM -->
+    <div x-show="cmdFormOpen" x-cloak class="g2-overlay" @click.self="closeCommandForm()">
+      <div class="g2-dialog g2-dialog--xl" role="dialog" aria-label="Command form">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="cmdEditing ? t('sandboxes.editCommand', 'Edit command') : t('sandboxes.newCommand', 'New command')"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeCommandForm()" :aria-label="t('common.close', 'Close')">✕</button>
+        </header>
+        <form class="g2-dialog__body" @submit.prevent="saveCommand()">
+          <div class="g2-form-grid">
+            <label class="g2-field">
+              <span class="g2-field__label" data-i18n="sandboxes.cmdName"><span data-i18n="sandboxes.cmdName">Name *</span></span>
+              <input x-model="cmdForm.name" required class="g2-input g2-cell-mono" placeholder="fetch_post" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" data-i18n="sandboxes.timeoutSec"><span data-i18n="sandboxes.timeoutSec">Timeout (seconds)</span></span>
+              <input x-model.number="cmdForm.timeoutSec" type="number" min="1" max="600" class="g2-input" />
+            </label>
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label" data-i18n="sandboxes.description"><span data-i18n="sandboxes.description">Description</span></span>
+              <input x-model="cmdForm.description" class="g2-input" />
+            </label>
+          </div>
+          <div class="g2-switch-row">
+            <label class="g2-switch">
+              <input x-model="cmdForm.enabled" type="checkbox" />
+              <span class="g2-switch__track" aria-hidden="true"></span>
+            </label>
+            <span class="g2-field__label" data-i18n="sandboxes.enabledInPublish"><span data-i18n="sandboxes.enabledInPublish">Enabled (included in publish snapshot)</span></span>
+          </div>
+          <div class="g2-field g2-field--span">
+            <span class="g2-field__label" data-i18n="sandboxes.inputSchema"><span data-i18n="sandboxes.inputSchema">Input schema (JSON)</span></span>
+            <div id="v2-sb-cmd-schema" class="g2-code-editor-mount"></div>
+          </div>
+          <div class="g2-field g2-field--span">
+            <div class="g2-field__label-row">
+              <span class="g2-field__label" x-text="sourceLabel"></span>
+              <template x-if="cmdEditing && cmdSourceVersions.length">
+                <div class="g2-version-bar">
+                  <label class="g2-version-bar__label">
+                    <span data-i18n="sandboxes.previousVersions"><span data-i18n="sandboxes.previousVersions">Previous versions</span></span>
+                    <select x-model="selectedVersionIdx" class="g2-input g2-input--select g2-version-bar__select" data-testid="v2-sandboxes-cmd-version">
+                      <template x-for="(v, i) in cmdSourceVersions" :key="(v.version || i) + '-' + i">
+                        <option :value="String(i)" x-text="versionOptionLabel(v, i)"></option>
+                      </template>
+                    </select>
+                  </label>
+                  <button type="button" class="g2-btn g2-btn--sm" @click="recoverSelectedVersion()" data-testid="v2-sandboxes-cmd-recover" data-i18n="sandboxes.recover">
+                    <span data-i18n="sandboxes.recover">Recover</span>
+                  </button>
+                </div>
+              </template>
+            </div>
+            <div class="g2-code-editor-shell g2-code-editor-shell--resizable" title="Drag the bottom edge to resize">
+              <div id="v2-sb-cmd-source" class="g2-code-editor-mount g2-code-editor-mount--fill"></div>
+            </div>
+            <p class="g2-field__hint" x-html="sourceHint"></p>
+          </div>
+
+          <div
+            x-show="cmdEditing && cmdForm.id"
+            x-cloak
+            class="g2-cmd-status"
+            :class="'g2-cmd-status--' + cmdMcpStatus.state"
+            data-testid="v2-sandboxes-cmd-mcp-status"
+          >
+            <span class="g2-cmd-status__dot" aria-hidden="true"></span>
+            <div class="g2-cmd-status__body">
+              <strong class="g2-cmd-status__title" x-text="cmdMcpStatus.title"></strong>
+              <p class="g2-cmd-status__detail" x-text="cmdMcpStatus.detail"></p>
+            </div>
+            <button
+              type="button"
+              class="g2-btn g2-btn--sm"
+              x-show="cmdMcpStatus.canPublish"
+              @click="saveAndPublishCurrentSandbox()"
+              :disabled="!!saving"
+              x-text="saving ? t('common.saving', 'Saving…') : t('sandboxes.publishNow', 'Publish now')"
+              data-testid="v2-sandboxes-cmd-publish-now"
+              :title="t('sandboxes.publishNowHint', 'Saves this command, then publishes the sandbox snapshot to MCP.')"
+            ></button>
+          </div>
+
+          <section
+            x-show="cmdEditing && cmdForm.id"
+            x-cloak
+            class="g2-cmd-test"
+            data-testid="v2-sandboxes-cmd-test"
+          >
+            <div class="g2-cmd-test__head">
+              <h3 class="g2-cmd-test__title" x-text="t('sandboxes.testCall', 'Test call')"></h3>
+              <p class="g2-cmd-test__sub" x-text="t('sandboxes.testCallHint', 'Runs against the code currently deployed on the MCP runner (last published snapshot), not unsaved editor changes.')"></p>
+            </div>
+            <div class="g2-field g2-field--span">
+              <span class="g2-field__label" x-text="t('sandboxes.testArgs', 'Arguments (JSON)')"></span>
+              <div id="v2-sb-cmd-test-args" class="g2-code-editor-mount"></div>
+            </div>
+            <div class="g2-cmd-test__actions">
+              <button
+                type="button"
+                class="g2-btn g2-btn--primary"
+                @click="runCmdFormTest()"
+                :disabled="!!(cmdTesting || !cmdMcpStatus.canTest)"
+                x-text="cmdTesting ? t('sandboxes.testing', 'Running…') : t('sandboxes.runTest', 'Run test')"
+                data-testid="v2-sandboxes-cmd-run-test"
+              ></button>
+              <span class="g2-field__hint" x-show="!cmdMcpStatus.canTest" x-text="cmdMcpStatus.testBlockedReason"></span>
+            </div>
+            <div
+              x-show="cmdTestHasResult"
+              x-cloak
+              class="g2-cmd-test__result"
+              data-testid="v2-sandboxes-cmd-test-result"
+            >
+              <div class="g2-cmd-test__meta">
+                <span
+                  class="g2-badge"
+                  :class="cmdTestOk ? 'g2-badge--brand' : 'g2-badge--warn'"
+                  x-show="cmdTestMs != null"
+                  x-text="fmtDuration(cmdTestMs)"
+                  data-testid="v2-sandboxes-cmd-test-ms"
+                ></span>
+                <span class="g2-badge g2-badge--neutral" x-text="cmdTestIsJson ? 'JSON' : 'text'"></span>
+              </div>
+              <div
+                x-show="cmdTestIsJson"
+                class="g2-json-tree"
+                x-html="cmdTestTreeHtml"
+                data-testid="v2-sandboxes-cmd-test-json"
+              ></div>
+              <pre
+                x-show="!cmdTestIsJson"
+                class="g2-pre g2-pre--tall g2-pre--code"
+                x-text="cmdTestResult"
+                data-testid="v2-sandboxes-cmd-test-text"
+              ></pre>
+              <details class="g2-accordion g2-cmd-test__logs" data-testid="v2-sandboxes-cmd-test-logs">
+                <summary class="g2-accordion__summary">
+                  <span x-text="t('sandboxes.testLogs', 'Sandbox logs')"></span>
+                  <button
+                    type="button"
+                    class="g2-btn g2-btn--sm"
+                    @click.stop.prevent="refreshCmdTestLogs()"
+                    :disabled="!!cmdTestLogsLoading"
+                    x-text="cmdTestLogsLoading ? t('common.loading', 'Loading…') : t('common.refresh', 'Refresh')"
+                    data-testid="v2-sandboxes-cmd-test-logs-refresh"
+                  ></button>
+                </summary>
+                <div class="g2-accordion__body">
+                  <pre class="g2-pre g2-pre--tall" x-text="cmdTestLogs || t('sandboxes.testLogsEmpty', 'No logs loaded yet. Click Refresh.')"></pre>
+                </div>
+              </details>
+            </div>
+          </section>
+
+          <p x-show="error" x-cloak class="g2-error" x-text="error"></p>
+          <footer class="g2-dialog__footer">
+            <button type="button" class="g2-btn" @click="closeCommandForm()" data-i18n="common.cancel"><span data-i18n="common.cancel">Cancel</span></button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving" x-text="saving ? t('common.saving', 'Saving…') : t('sandboxes.saveCommand', 'Save command')"></button>
+          </footer>
+        </form>
+      </div>
+    </div>
+
+    <!-- TEST COMMAND -->
+    <div x-show="testOpen" x-cloak class="g2-overlay" @click.self="closeTest()">
+      <div class="g2-dialog" role="dialog" aria-label="Test command">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title">Test command</h2>
+          <button type="button" class="g2-icon-btn" @click="closeTest()" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body">
+          <p class="g2-dialog__text">Invoke <code class="g2-cell-mono" x-text="testLabel"></code> on the running MCP pod.</p>
+          <div class="g2-field">
+            <span class="g2-field__label">Arguments (JSON)</span>
+            <div id="v2-sb-test-args" class="g2-code-editor-mount"></div>
+          </div>
+          <div x-show="testHasResult" x-cloak class="g2-cmd-test__result" data-testid="v2-sandboxes-test-result">
+            <div class="g2-cmd-test__meta">
+              <span
+                class="g2-badge"
+                :class="testOk ? 'g2-badge--brand' : 'g2-badge--warn'"
+                x-show="testMs != null"
+                x-text="fmtDuration(testMs)"
+              ></span>
+              <span class="g2-badge g2-badge--neutral" x-text="testIsJson ? 'JSON' : 'text'"></span>
+            </div>
+            <div x-show="testIsJson" class="g2-json-tree" x-html="testTreeHtml"></div>
+            <pre x-show="!testIsJson" class="g2-pre g2-pre--tall g2-pre--code" x-text="testResult"></pre>
+            <details class="g2-accordion g2-cmd-test__logs">
+              <summary class="g2-accordion__summary">
+                <span x-text="t('sandboxes.testLogs', 'Sandbox logs')"></span>
+                <button
+                  type="button"
+                  class="g2-btn g2-btn--sm"
+                  @click.stop.prevent="refreshTestLogs()"
+                  :disabled="!!testLogsLoading"
+                  x-text="testLogsLoading ? t('common.loading', 'Loading…') : t('common.refresh', 'Refresh')"
+                ></button>
+              </summary>
+              <div class="g2-accordion__body">
+                <pre class="g2-pre g2-pre--tall" x-text="testLogs || t('sandboxes.testLogsEmpty', 'No logs loaded yet. Click Refresh.')"></pre>
+              </div>
+            </details>
+          </div>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn" @click="closeTest()">Close</button>
+          <button type="button" class="g2-btn g2-btn--primary" @click="runTest()" :disabled="!!saving" x-text="saving ? 'Running…' : 'Run test'"></button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- TOOL WIZARD -->
+    <div x-show="wizOpen" x-cloak class="g2-overlay" @click.self="wizOpen = false">
+      <div class="g2-dialog" role="dialog" aria-label="Create MCP tool">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title">Create MCP tool</h2>
+          <button type="button" class="g2-icon-btn" @click="wizOpen = false" aria-label="Close">✕</button>
+        </header>
+        <form class="g2-dialog__body" @submit.prevent="submitWizard()">
+          <p class="g2-dialog__text">Registers an MCP tool pointing at command <code class="g2-cell-mono" x-text="wizForm.mcpTool"></code>.</p>
+          <label class="g2-field"><span class="g2-field__label">Tool name</span><input x-model="wizForm.name" required class="g2-input" /></label>
+          <label class="g2-field"><span class="g2-field__label">MCP server name</span><input x-model="wizForm.mcpServer" required class="g2-input g2-cell-mono" /></label>
+          <label class="g2-field"><span class="g2-field__label">MCP tool name</span><input x-model="wizForm.mcpTool" required class="g2-input g2-cell-mono" /></label>
+          <label class="g2-field"><span class="g2-field__label">Timeout (seconds)</span><input x-model.number="wizForm.timeoutSec" type="number" min="1" max="600" class="g2-input" /></label>
+          <div class="g2-field">
+            <span class="g2-field__label">Assign to agents (optional)</span>
+            <div class="g2-check-list">
+              <p x-show="!agents.length" class="g2-cell-muted">No agents found.</p>
+              <template x-for="a in agents" :key="a.id">
+                <label class="g2-check">
+                  <input type="checkbox" class="g2-checkbox" :checked="wizForm.agentIds.includes(a.id)" @change="toggleWizAgent(a.id)" />
+                  <span x-text="a.name"></span>
+                </label>
+              </template>
+            </div>
+          </div>
+          <p x-show="error" x-cloak class="g2-error" x-text="error"></p>
+          <footer class="g2-dialog__footer">
+            <button type="button" class="g2-btn" @click="wizOpen = false">Cancel</button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving" x-text="saving ? 'Creating…' : 'Create tool'"></button>
+          </footer>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      const DEFAULT_SOURCES = {
+        python: 'def execute(input: dict) -> dict:\n    return {"ok": True, "data": input}\n',
+        nodejs: 'function execute(input) {\n  return { ok: true, data: input };\n}\n',
+        go: 'func Execute(input map[string]interface{}) (interface{}, error) {\n\treturn map[string]interface{}{"ok": true, "data": input}, nil\n}\n',
+      };
+
+      window.Alpine.data('g2Sandboxes', () => ({
+        sandboxes: [],
+        mcpServers: [],
+        agents: [],
+        commandsBySandbox: {},
+        runtimeBySandbox: {},
+        loading: true,
+        saving: false,
+        q: '',
+        statusFilter: '',
+        publishedFilter: '',
+        selectedIds: [],
+        actionMenu: '',
+        actionError: '',
+        error: '',
+        modalOpen: false,
+        editing: false,
+        editingId: '',
+        form: { name: '', runtime: 'python', replicas: 1 },
+        deployOpen: false,
+        deployId: '',
+        deployLabel: '',
+        deployForm: { replicas: 1, cpuLimit: '500m', memLimit: '256Mi', cpuRequest: '50m', memRequest: '64Mi' },
+        deployDefaultsFor(lang) {
+          const runtime = this.normalizeLang(lang);
+          if (runtime === 'go') {
+            // go build of user commands needs headroom; python/node defaults starve cold compiles.
+            return { replicas: 1, cpuLimit: '1', memLimit: '1Gi', cpuRequest: '100m', memRequest: '256Mi' };
+          }
+          return { replicas: 1, cpuLimit: '500m', memLimit: '256Mi', cpuRequest: '50m', memRequest: '64Mi' };
+        },
+        logsOpen: false,
+        logsText: '',
+        cmdsOpen: false,
+        cmdsSandboxId: '',
+        cmdsLabel: '',
+        cmdFormOpen: false,
+        cmdEditing: false,
+        cmdForm: { id: '', name: '', description: '', enabled: true, timeoutSec: 30, schemaText: '', sourceText: '' },
+        cmdSourceVersions: [],
+        selectedVersionIdx: '0',
+        cmdTestResult: '',
+        cmdTestTreeHtml: '',
+        cmdTestIsJson: false,
+        cmdTestHasResult: false,
+        cmdTestOk: false,
+        cmdTestMs: null,
+        cmdTesting: false,
+        cmdTestLogs: '',
+        cmdTestLogsLoading: false,
+        testOpen: false,
+        testCmdId: '',
+        testLabel: '',
+        testResult: '',
+        testTreeHtml: '',
+        testIsJson: false,
+        testHasResult: false,
+        testOk: false,
+        testMs: null,
+        testLogs: '',
+        testLogsLoading: false,
+        wizOpen: false,
+        wizCmd: null,
+        wizForm: { name: '', mcpServer: '', mcpTool: '', timeoutSec: 60, agentIds: [] },
+        _rtTimer: null,
+
+        async init() {
+          await this.load();
+          this._rtTimer = setInterval(() => this.refreshRuntime(), 30000);
+        },
+
+        pgText(v) {
+          if (v == null) return '';
+          if (typeof v === 'string') return v;
+          if (v.Valid === false) return '';
+          return v.String || '';
+        },
+        parseConfig(raw) {
+          if (!raw) return {};
+          if (typeof raw === 'object' && !Array.isArray(raw)) return raw;
+          try {
+            if (typeof raw !== 'string') return {};
+            if (raw.startsWith('{') || raw.startsWith('[')) return JSON.parse(raw);
+            return JSON.parse(atob(raw));
+          } catch (_e) { return {}; }
+        },
+        normalizeLang(lang) {
+          const v = String(lang || 'python').toLowerCase();
+          if (v === 'node' || v === 'js' || v === 'javascript') return 'nodejs';
+          if (v === 'golang') return 'go';
+          if (v === 'nodejs' || v === 'go') return v;
+          return 'python';
+        },
+        monacoLang(lang) {
+          const v = this.normalizeLang(lang);
+          if (v === 'nodejs') return 'javascript';
+          if (v === 'go') return 'go';
+          return 'python';
+        },
+        runtimeLabel(s) { return this.normalizeLang(s.runtimeLanguage || s.runtime_language); },
+        k8sName(s) {
+          const cfg = this.parseConfig(s.config);
+          return cfg.k8s_name || cfg.k8sName || '';
+        },
+        replicasOf(s) {
+          const n = Number(this.parseConfig(s.config).replicas);
+          return Number.isFinite(n) ? n : 1;
+        },
+        isPublished(s) { return !!(s.publishedAt || s.published_at); },
+        statusLabel(s) { return String(s.status || 'draft').toLowerCase(); },
+        statusClass(s) {
+          const v = this.statusLabel(s);
+          if (v === 'running' || v === 'published') return 'ok';
+          if (v === 'deploying' || v === 'deployed') return 'warn';
+          if (v === 'stopped' || v === 'draft') return 'muted';
+          return 'off';
+        },
+        mcpServerId(s) {
+          const id = s.mcpServerId ?? s.mcp_server_id;
+          if (!id) return '';
+          if (typeof id === 'string') return id;
+          return id.UUID || id.uuid || '';
+        },
+        mcpName(s) {
+          const linked = this.mcpServers.find((m) => m.id === this.mcpServerId(s));
+          return linked?.name || s.name || '';
+        },
+        cmdsOf(s) { return this.commandsBySandbox[s.id] || []; },
+        parsePublishedSnapshot(sb) {
+          const raw = sb?.publishedSnapshot ?? sb?.published_snapshot;
+          if (!raw) return null;
+          if (typeof raw === 'object' && !Array.isArray(raw)) return raw;
+          try {
+            if (typeof raw === 'string') {
+              if (raw.startsWith('{') || raw.startsWith('[')) return JSON.parse(raw);
+              return JSON.parse(atob(raw));
+            }
+          } catch (_e) { /* ignore */ }
+          return null;
+        },
+        publishedCommand(sb, name) {
+          const snap = this.parsePublishedSnapshot(sb);
+          const cmds = snap?.commands || [];
+          const n = String(name || '').trim();
+          return cmds.find((c) => c.name === n) || null;
+        },
+        sandboxMcpReachable(sb) {
+          if (!sb) return false;
+          const st = String(sb.status || '').toLowerCase();
+          if (st === 'running' || st === 'deployed' || st === 'published') {
+            if (this.pgText(sb.internalBaseUrl) || this.pgText(sb.internal_base_url)) return true;
+          }
+          const rt = this.runtimeBySandbox[sb.id];
+          if (rt && Number(rt.podsReady || rt.pods_ready || 0) > 0) return true;
+          return false;
+        },
+        defaultArgsFromSchema(schemaText) {
+          try {
+            const schema = typeof schemaText === 'string' ? JSON.parse(schemaText || '{}') : (schemaText || {});
+            const props = schema.properties || {};
+            const out = {};
+            for (const [key, def] of Object.entries(props)) {
+              const t = Array.isArray(def?.type) ? def.type[0] : def?.type;
+              if (t === 'number' || t === 'integer') out[key] = 0;
+              else if (t === 'boolean') out[key] = false;
+              else if (t === 'array') out[key] = [];
+              else if (t === 'object') out[key] = {};
+              else out[key] = '';
+            }
+            return out;
+          } catch (_e) {
+            return {};
+          }
+        },
+        get cmdMcpStatus() {
+          if (!this.cmdEditing) {
+            return { state: 'draft', title: '', detail: '', canTest: false, canPublish: false, testBlockedReason: '' };
+          }
+          const sb = this.sandboxes.find((x) => x.id === this.cmdsSandboxId);
+          const name = (this.cmdForm.name || '').trim();
+          if (!this.cmdForm.id) {
+            return {
+              state: 'draft',
+              title: this.t('sandboxes.mcpStatusDraft', 'Not on MCP yet'),
+              detail: this.t('sandboxes.mcpStatusDraftDetail', 'Save the command, then publish the sandbox snapshot.'),
+              canTest: false,
+              canPublish: false,
+              testBlockedReason: this.t('sandboxes.testNeedSave', 'Save the command before testing.'),
+            };
+          }
+          if (!this.cmdForm.enabled) {
+            return {
+              state: 'disabled',
+              title: this.t('sandboxes.mcpStatusDisabled', 'Disabled'),
+              detail: this.t('sandboxes.mcpStatusDisabledDetail', 'Disabled commands are excluded from the publish snapshot.'),
+              canTest: false,
+              canPublish: false,
+              testBlockedReason: this.t('sandboxes.testNeedEnabled', 'Enable the command to test it on MCP.'),
+            };
+          }
+          const pub = this.publishedCommand(sb, name);
+          const reachable = this.sandboxMcpReachable(sb);
+          if (!pub) {
+            return {
+              state: 'unpublished',
+              title: this.t('sandboxes.mcpStatusUnpublished', 'Not published to MCP'),
+              detail: this.t('sandboxes.mcpStatusUnpublishedDetail', 'This command is not in the last published snapshot. Click Publish now to Save, then publish to MCP.'),
+              canTest: false,
+              canPublish: true,
+              testBlockedReason: this.t('sandboxes.testNeedPublish', 'Publish the sandbox so the command is available on MCP.'),
+            };
+          }
+          const currentSource = (() => {
+            try {
+              return (window.GMCodeEditor && GMCodeEditor.getValue('v2-sb-source')) || this.cmdForm.sourceText || '';
+            } catch (_e) {
+              return this.cmdForm.sourceText || '';
+            }
+          })();
+          const pubSource = pub.source_code || pub.sourceCode || '';
+          const stale = pubSource && currentSource && pubSource !== currentSource;
+          if (!reachable) {
+            return {
+              state: 'offline',
+              title: this.t('sandboxes.mcpStatusOffline', 'Published · MCP offline'),
+              detail: this.t('sandboxes.mcpStatusOfflineDetail', 'In the last snapshot, but the MCP runner is not reachable. Deploy or wait for pods to become ready.'),
+              canTest: false,
+              canPublish: stale,
+              testBlockedReason: this.t('sandboxes.testNeedDeploy', 'Deploy the sandbox (or wait for pods) before testing.'),
+            };
+          }
+          if (stale) {
+            return {
+              state: 'stale',
+              title: this.t('sandboxes.mcpStatusStale', 'Published code outdated'),
+              detail: this.t(
+                'sandboxes.mcpStatusStaleDetail',
+                'Editor source differs from the code on MCP. Test call uses the deployed snapshot. Click Publish now to Save, then publish.',
+              ),
+              canTest: true,
+              canPublish: true,
+              testBlockedReason: '',
+            };
+          }
+          return {
+            state: 'live',
+            title: this.t('sandboxes.mcpStatusLive', 'Available on MCP'),
+            detail: this.t('sandboxes.mcpStatusLiveDetail', 'Published and reachable on the MCP runner. Test call runs this deployed code.'),
+            canTest: true,
+            canPublish: false,
+            testBlockedReason: '',
+          };
+        },
+        async saveAndPublishCurrentSandbox() {
+          const sb = this.sandboxes.find((x) => x.id === this.cmdsSandboxId);
+          if (!sb) return;
+          const ok = await window.sofiaConfirm({
+            title: this.t('sandboxes.saveAndPublishTitle', 'Save & publish'),
+            message: this.t(
+              'sandboxes.saveAndPublishConfirm',
+              'Save this command, then publish the sandbox snapshot so MCP pods reload (~30s)?',
+            ),
+            confirmText: this.t('sandboxes.publishNow', 'Publish now'),
+          });
+          if (!ok) return;
+          const saved = await this.saveCommand();
+          if (!saved) return;
+          this.saving = true;
+          try {
+            const res = await fetch('/api/v1/sandboxes/' + sb.id + '/publish', {
+              method: 'POST',
+              credentials: 'include',
+            });
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              this.error = data.error || this.t('sandboxes.publishFailed', 'Publish failed.');
+              return;
+            }
+            await this.load();
+          } catch (_e) {
+            this.error = this.t('sandboxes.publishFailed', 'Publish failed.');
+          } finally {
+            this.saving = false;
+          }
+        },
+        async publishCurrentSandbox() {
+          return this.saveAndPublishCurrentSandbox();
+        },
+        rt(s) { return this.runtimeBySandbox[s.id] || null; },
+        cpuPct(s) { const st = this.rt(s); return st ? st.cpuPercent ?? st.cpu_percent : null; },
+        memPct(s) { const st = this.rt(s); return st ? st.memoryPercent ?? st.memory_percent : null; },
+        loadKind(s) {
+          const st = this.rt(s);
+          if (!st) return 'empty';
+          const total = st.podsTotal ?? st.pods_total ?? 0;
+          if (total === 0) return 'nopods';
+          if (!(st.metricsAvailable ?? st.metrics_available)) return 'nometrics';
+          const c = Number(this.cpuPct(s));
+          const m = Number(this.memPct(s));
+          if (!Number.isFinite(c) && !Number.isFinite(m)) return 'nometrics';
+          return 'bars';
+        },
+        podReady(s) {
+          const st = this.rt(s);
+          if (!st) return null;
+          return st.podsReady ?? st.pods_ready ?? 0;
+        },
+        podTotal(s) {
+          const st = this.rt(s);
+          if (!st) return null;
+          return st.podsTotal ?? st.pods_total ?? 0;
+        },
+        podLabel(s) {
+          const total = this.podTotal(s);
+          if (total == null) return '—';
+          return `${this.podReady(s)}/${total}`;
+        },
+        podTip(s) {
+          const total = this.podTotal(s);
+          if (total == null) return '';
+          const ready = this.podReady(s);
+          return `${ready} ready of ${total} pod${total === 1 ? '' : 's'}`;
+        },
+        podClass(s) {
+          const total = this.podTotal(s);
+          if (total == null) return 'g2-pods--muted';
+          if (total === 0) return 'g2-pods--muted';
+          if (this.podReady(s) < total) return 'g2-pods--warn';
+          return '';
+        },
+        formatCPU(milli) {
+          if (milli == null || milli <= 0) return '—';
+          if (milli >= 1000) return (milli / 1000).toFixed(2) + ' cores';
+          return milli + 'm';
+        },
+        formatMem(bytes) {
+          if (bytes == null || bytes <= 0) return '—';
+          const mib = bytes / (1024 * 1024);
+          if (mib >= 1024) return (mib / 1024).toFixed(1) + ' Gi';
+          if (mib < 0.1) return '<1 Mi';
+          return mib.toFixed(mib < 10 ? 1 : 0) + ' Mi';
+        },
+        loadTip(s) {
+          const st = this.rt(s);
+          if (!st) return '';
+          return `CPU ${this.formatCPU(st.cpuMillicores ?? st.cpu_millicores)} / ${this.formatCPU(st.cpuLimitMillicores ?? st.cpu_limit_millicores)} · RAM ${this.formatMem(st.memoryBytes ?? st.memory_bytes)} / ${this.formatMem(st.memoryLimitBytes ?? st.memory_limit_bytes)}`;
+        },
+        pctLabel(v) {
+          const n = Number(v);
+          if (!Number.isFinite(n)) return '—';
+          return n.toFixed(1) + '%' + (n > 100 ? ' +' : '');
+        },
+        pctClass(v) {
+          const n = Number(v);
+          if (!Number.isFinite(n)) return 'muted';
+          if (n >= 90) return 'hot';
+          if (n >= 75) return 'warn';
+          return '';
+        },
+        barClass(v) {
+          const n = Number(v);
+          if (!Number.isFinite(n)) return 'off';
+          if (n >= 90) return 'hot';
+          if (n >= 75) return 'warn';
+          return 'ok';
+        },
+        barW(v) {
+          const n = Number(v);
+          return Number.isFinite(n) ? Math.min(n, 100) : 0;
+        },
+        isHot(s) {
+          const c = Number(this.cpuPct(s));
+          const m = Number(this.memPct(s));
+          return (Number.isFinite(c) && c >= 85) || (Number.isFinite(m) && m >= 85);
+        },
+
+        get countPublished() { return this.sandboxes.filter((s) => this.isPublished(s)).length; },
+        get statusCounts() {
+          const map = {};
+          for (const s of this.sandboxes) {
+            const k = this.statusLabel(s);
+            map[k] = (map[k] || 0) + 1;
+          }
+          return Object.entries(map).map(([key, count]) => ({ key, label: key.toUpperCase(), count }));
+        },
+        get allSelected() {
+          return this.filteredSandboxes.length > 0 && this.filteredSandboxes.every((s) => this.selectedIds.includes(s.id));
+        },
+        get filteredSandboxes() {
+          const query = this.q.trim().toLowerCase();
+          return this.sandboxes.filter((s) => {
+            const st = this.statusLabel(s);
+            const cmds = this.cmdsOf(s).map((c) => c.name).join(' ');
+            const hay = `${s.name} ${this.runtimeLabel(s)} ${st} ${this.k8sName(s)} ${cmds}`.toLowerCase();
+            if (query && !hay.includes(query)) return false;
+            if (this.statusFilter && st !== this.statusFilter) return false;
+            if (this.publishedFilter === 'yes' && !this.isPublished(s)) return false;
+            if (this.publishedFilter === 'no' && this.isPublished(s)) return false;
+            return true;
+          });
+        },
+        get activeCmds() { return this.commandsBySandbox[this.cmdsSandboxId] || []; },
+        get sourceLabel() {
+          const names = { python: 'Python', nodejs: 'JavaScript', go: 'Go' };
+          const lang = this.currentRuntime();
+          return this.t('sandboxes.sourceCodeLang', 'Source code ({lang})', { lang: names[lang] || lang });
+        },
+        get sourceHint() {
+          const lang = this.currentRuntime();
+          if (lang === 'nodejs') return this.t('sandboxes.sourceHintNode', 'Must export <code>async function execute(input)</code> or <code>module.exports = { execute }</code>.');
+          if (lang === 'go') return this.t('sandboxes.sourceHintGo', 'Must define <code>func Execute(input map[string]any) (map[string]any, error)</code>.');
+          return this.t('sandboxes.sourceHintPython', 'Must define <code>def execute(input: dict) -&gt; dict</code>.');
+        },
+
+        t(key, fallback, params) {
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
+        parseSourceVersions(cmd) {
+          const raw = cmd?.sourceVersions ?? cmd?.source_versions ?? [];
+          if (typeof raw === 'string') {
+            try {
+              const parsed = JSON.parse(raw);
+              return Array.isArray(parsed) ? parsed : [];
+            } catch (_e) {
+              return [];
+            }
+          }
+          return Array.isArray(raw) ? raw : [];
+        },
+        versionOptionLabel(v, i) {
+          // History is newest-first. Show chronological source # (oldest kept = Version 1).
+          // Avoids confusing labels when legacy entries stored the row version (e.g. 6).
+          const n = this.cmdSourceVersions.length - i;
+          const raw = v.savedAt || v.saved_at || '';
+          let date = raw || '—';
+          try {
+            const d = new Date(raw);
+            if (!Number.isNaN(d.getTime())) {
+              date = d.toLocaleString(window.i18nLocale === 'es' ? 'es' : 'en', {
+                dateStyle: 'short',
+                timeStyle: 'short',
+              });
+            }
+          } catch (_e) { /* keep raw */ }
+          return this.t('sandboxes.versionOption', 'Version {n} [{date}]', { n, date });
+        },
+        async recoverSelectedVersion() {
+          const idx = parseInt(this.selectedVersionIdx, 10);
+          const v = this.cmdSourceVersions[idx];
+          if (!v) return;
+          const code = v.sourceCode || v.source_code || '';
+          const displayN = this.cmdSourceVersions.length - idx;
+          const ok = await window.sofiaConfirm({
+            title: this.t('sandboxes.recoverTitle', 'Recover version'),
+            message: this.t(
+              'sandboxes.recoverConfirm',
+              'Load Version {n} into the editor? Unsaved changes in the editor will be replaced.',
+              { n: displayN },
+            ),
+            confirmText: this.t('sandboxes.recover', 'Recover'),
+          });
+          if (!ok) return;
+          this.cmdForm.sourceText = code;
+          if (window.GMCodeEditor) GMCodeEditor.setValue('v2-sb-source', code);
+        },
+        currentRuntime() {
+          const sb = this.sandboxes.find((s) => s.id === this.cmdsSandboxId);
+          return this.normalizeLang(sb?.runtimeLanguage || sb?.runtime_language);
+        },
+
+        clearFilters() { this.statusFilter = ''; this.publishedFilter = ''; this.selectedIds = []; },
+        setStatusFilter(v) { this.statusFilter = v; this.selectedIds = []; },
+        setPublishedFilter(v) { this.publishedFilter = v; this.selectedIds = []; },
+        toggleSelect(id) {
+          this.selectedIds = this.selectedIds.includes(id)
+            ? this.selectedIds.filter((x) => x !== id)
+            : [...this.selectedIds, id];
+        },
+        toggleAll(checked) {
+          this.selectedIds = checked ? this.filteredSandboxes.map((s) => s.id) : [];
+        },
+
+        async load() {
+          this.loading = true;
+          this.actionError = '';
+          try {
+            const [sr, mr, ar, rr] = await Promise.all([
+              fetch('/api/v1/sandboxes', { credentials: 'include' }),
+              fetch('/api/v1/mcp/servers', { credentials: 'include' }),
+              fetch('/api/v1/agents', { credentials: 'include' }),
+              fetch('/api/v1/sandboxes/runtime-stats', { credentials: 'include' }),
+            ]);
+            this.sandboxes = sr.ok ? (await sr.json()) || [] : [];
+            if (!Array.isArray(this.sandboxes)) this.sandboxes = [];
+            this.mcpServers = mr.ok ? (await mr.json()) || [] : [];
+            this.agents = ar.ok ? (await ar.json()) || [] : [];
+            const stats = rr.ok ? await rr.json() : [];
+            const rt = {};
+            if (Array.isArray(stats)) {
+              for (const row of stats) {
+                const id = row.sandboxId || row.sandbox_id;
+                if (id) rt[id] = row;
+              }
+            }
+            this.runtimeBySandbox = rt;
+            const cmds = {};
+            await Promise.all(this.sandboxes.map(async (s) => {
+              try {
+                const r = await fetch('/api/v1/sandboxes/' + s.id + '/commands', { credentials: 'include' });
+                cmds[s.id] = r.ok ? (await r.json()) || [] : [];
+              } catch (_e) { cmds[s.id] = []; }
+            }));
+            this.commandsBySandbox = cmds;
+          } catch (_e) {
+            this.sandboxes = [];
+          } finally {
+            this.loading = false;
+          }
+        },
+        async refreshRuntime() {
+          try {
+            const r = await fetch('/api/v1/sandboxes/runtime-stats', { credentials: 'include' });
+            if (!r.ok) return;
+            const stats = await r.json();
+            const rt = {};
+            if (Array.isArray(stats)) {
+              for (const row of stats) {
+                const id = row.sandboxId || row.sandbox_id;
+                if (id) rt[id] = row;
+              }
+            }
+            this.runtimeBySandbox = rt;
+          } catch (_e) { /* ignore */ }
+        },
+
+        sandboxPayload(sb, config, extras) {
+          const payload = {
+            name: extras?.name ?? sb?.name ?? '',
+            runtime_language: extras?.runtime_language ?? sb?.runtimeLanguage ?? sb?.runtime_language ?? 'python',
+            status: sb?.status || 'draft',
+            config,
+          };
+          const url = this.pgText(sb?.internalBaseUrl) || this.pgText(sb?.internal_base_url);
+          if (url) payload.internal_base_url = url;
+          const mcpId = this.mcpServerId(sb || {});
+          if (mcpId) payload.mcp_server_id = mcpId;
+          return payload;
+        },
+
+        openCreate() {
+          this.editing = false;
+          this.editingId = '';
+          this.error = '';
+          this.form = { name: '', runtime: 'python', replicas: 1 };
+          this.modalOpen = true;
+        },
+        openEdit(s) {
+          this.editing = true;
+          this.editingId = s.id;
+          this.error = '';
+          const cfg = this.parseConfig(s.config);
+          this.form = {
+            name: s.name || '',
+            runtime: this.normalizeLang(s.runtimeLanguage || s.runtime_language),
+            replicas: Number.isFinite(Number(cfg.replicas)) ? Number(cfg.replicas) : 1,
+          };
+          this.modalOpen = true;
+        },
+        async save() {
+          if (!this.form.name.trim()) {
+            this.error = 'Name is required.';
+            return;
+          }
+          this.saving = true;
+          this.error = '';
+          const config = { replicas: Number.isFinite(Number(this.form.replicas)) ? Number(this.form.replicas) : 1 };
+          const existing = this.editing ? this.sandboxes.find((x) => x.id === this.editingId) : null;
+          if (existing) {
+            const prev = this.parseConfig(existing.config);
+            const prevK8s = prev.k8s_name || prev.k8sName;
+            if (prevK8s) config.k8s_name = prevK8s;
+            if (prev.resources) config.resources = prev.resources;
+            if (prev.image) config.image = prev.image;
+          }
+          const body = this.sandboxPayload(existing, config, {
+            name: this.form.name.trim(),
+            runtime_language: this.normalizeLang(this.form.runtime),
+          });
+          try {
+            const url = this.editing ? '/api/v1/sandboxes/' + this.editingId : '/api/v1/sandboxes';
+            const res = await fetch(url, {
+              method: this.editing ? 'PUT' : 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify(body),
+            });
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              this.error = data.error || 'Could not save the sandbox.';
+              return;
+            }
+            this.modalOpen = false;
+            await this.load();
+          } catch (_e) {
+            this.error = 'An error occurred. Try again.';
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        openDeploy(s) {
+          const cfg = this.parseConfig(s.config);
+          const res = cfg.resources || {};
+          const req = res.requests || {};
+          const lim = res.limits || {};
+          const defaults = this.deployDefaultsFor(s.runtimeLanguage || s.runtime_language);
+          this.deployId = s.id;
+          this.deployLabel = s.name;
+          this.deployForm = {
+            replicas: Number.isFinite(Number(cfg.replicas)) ? Number(cfg.replicas) : defaults.replicas,
+            cpuLimit: lim.cpu || defaults.cpuLimit,
+            memLimit: lim.memory || defaults.memLimit,
+            cpuRequest: req.cpu || defaults.cpuRequest,
+            memRequest: req.memory || defaults.memRequest,
+          };
+          this.error = '';
+          this.deployOpen = true;
+        },
+        async submitDeploy() {
+          const sb = this.sandboxes.find((x) => x.id === this.deployId);
+          if (!sb) return;
+          const replicas = Number(this.deployForm.replicas);
+          if (!Number.isFinite(replicas) || replicas < 0 || replicas > 10) {
+            this.error = 'Replicas must be between 0 and 10.';
+            return;
+          }
+          const existing = this.parseConfig(sb.config);
+          const merged = { ...existing, replicas };
+          const resources = { ...(existing.resources || {}) };
+          const requests = { ...(resources.requests || {}) };
+          const limits = { ...(resources.limits || {}) };
+          if (this.deployForm.cpuRequest) requests.cpu = this.deployForm.cpuRequest;
+          if (this.deployForm.memRequest) requests.memory = this.deployForm.memRequest;
+          if (this.deployForm.cpuLimit) limits.cpu = this.deployForm.cpuLimit;
+          if (this.deployForm.memLimit) limits.memory = this.deployForm.memLimit;
+          if (Object.keys(requests).length) resources.requests = requests;
+          if (Object.keys(limits).length) resources.limits = limits;
+          if (Object.keys(resources).length) merged.resources = resources;
+          this.saving = true;
+          this.error = '';
+          try {
+            const putRes = await fetch('/api/v1/sandboxes/' + this.deployId, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify(this.sandboxPayload(sb, merged)),
+            });
+            if (!putRes.ok) {
+              const data = await putRes.json().catch(() => ({}));
+              this.error = data.error || 'Could not save deploy config.';
+              return;
+            }
+            const res = await fetch('/api/v1/sandboxes/' + this.deployId + '/deploy', { method: 'POST', credentials: 'include' });
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              this.error = data.error || 'Deploy failed.';
+              return;
+            }
+            this.deployOpen = false;
+            await this.load();
+          } catch (_e) {
+            this.error = 'Deploy failed.';
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        async publish(s) {
+          const n = this.cmdsOf(s).length;
+          const ok = await window.sofiaConfirm({
+            title: 'Publish sandbox',
+            message: `Publish ${n} command(s) so MCP pods reload from the API (~30s)?`,
+            confirmText: 'Publish',
+          });
+          if (!ok) return;
+          const res = await fetch('/api/v1/sandboxes/' + s.id + '/publish', { method: 'POST', credentials: 'include' });
+          if (!res.ok) this.actionError = 'Publish failed.';
+          await this.load();
+        },
+        async stop(s) {
+          const ok = await window.sofiaConfirm({
+            title: 'Stop sandbox',
+            message: `Scale ${s.name} to 0 replicas?`,
+            confirmText: 'Stop',
+            danger: true,
+          });
+          if (!ok) return;
+          const res = await fetch('/api/v1/sandboxes/' + s.id + '/stop', { method: 'POST', credentials: 'include' });
+          if (!res.ok) this.actionError = 'Stop failed.';
+          await this.load();
+        },
+        async restart(s) {
+          const res = await fetch('/api/v1/sandboxes/' + s.id + '/restart', { method: 'POST', credentials: 'include' });
+          if (!res.ok) this.actionError = 'Restart failed.';
+          await this.load();
+        },
+        async openLogs(s) {
+          this.logsText = 'Loading…';
+          this.logsOpen = true;
+          const res = await fetch('/api/v1/sandboxes/' + s.id + '/logs?tail=300', { credentials: 'include' });
+          const data = await res.json().catch(() => ({}));
+          this.logsText = res.ok ? (data.logs || '') : ('Failed: ' + (data.error || res.status));
+        },
+
+        async openDelete(s) {
+          const ok = await window.sofiaConfirm({
+            title: 'Delete sandbox',
+            message: `Delete ${s.name} and all its commands? This can't be undone.`,
+            confirmText: 'Delete',
+            danger: true,
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            await fetch('/api/v1/sandboxes/' + s.id, { method: 'DELETE', credentials: 'include' });
+            await this.load();
+          } finally {
+            this.saving = false;
+          }
+        },
+        async bulkDelete() {
+          if (!this.selectedIds.length) return;
+          const ok = await window.sofiaConfirm({
+            title: 'Delete sandboxes',
+            message: `Delete ${this.selectedIds.length} sandbox(es) and their commands? This can't be undone.`,
+            confirmText: 'Delete',
+            danger: true,
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            await Promise.all(this.selectedIds.map((id) => fetch('/api/v1/sandboxes/' + id, { method: 'DELETE', credentials: 'include' })));
+            this.selectedIds = [];
+            await this.load();
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        openCommands(s) {
+          this.cmdsSandboxId = s.id;
+          this.cmdsLabel = s.name;
+          this.cmdsOpen = true;
+          this.actionMenu = '';
+        },
+        closeCommands() { this.cmdsOpen = false; },
+        openCommandFromList(s, cmd) {
+          this.cmdsSandboxId = s.id;
+          this.cmdsLabel = s.name;
+          this.actionMenu = '';
+          return this.openCommandForm(cmd);
+        },
+
+        async openCommandForm(cmd) {
+          const lang = this.currentRuntime();
+          this.error = '';
+          this.resetCmdTestUi();
+          if (cmd) {
+            this.cmdEditing = true;
+            this.cmdSourceVersions = this.parseSourceVersions(cmd);
+            this.selectedVersionIdx = '0';
+            this.cmdForm = {
+              id: cmd.id,
+              name: cmd.name || '',
+              description: this.pgText(cmd.description),
+              enabled: cmd.enabled !== false,
+              timeoutSec: cmd.executionTimeoutSec ?? cmd.execution_timeout_sec ?? (lang === 'go' ? 60 : 30),
+              schemaText: JSON.stringify(cmd.inputSchema || cmd.input_schema || { type: 'object', properties: {} }, null, 2),
+              sourceText: cmd.sourceCode || cmd.source_code || DEFAULT_SOURCES[lang],
+            };
+          } else {
+            this.cmdEditing = false;
+            this.cmdSourceVersions = [];
+            this.selectedVersionIdx = '0';
+            this.cmdForm = {
+              id: '',
+              name: '',
+              description: '',
+              enabled: true,
+              timeoutSec: lang === 'go' ? 60 : 30,
+              schemaText: JSON.stringify({ type: 'object', properties: {} }, null, 2),
+              sourceText: DEFAULT_SOURCES[lang] || DEFAULT_SOURCES.python,
+            };
+          }
+          this.cmdFormOpen = true;
+          await this.$nextTick();
+          if (window.applyI18n) window.applyI18n();
+          await this.mountCmdEditors();
+        },
+        closeCommandForm() {
+          this.cmdFormOpen = false;
+          this.cmdSourceVersions = [];
+          this.resetCmdTestUi();
+          if (window.GMCodeEditor) {
+            GMCodeEditor.dispose('v2-sb-schema');
+            GMCodeEditor.dispose('v2-sb-source');
+            GMCodeEditor.dispose('v2-sb-cmd-test');
+          }
+        },
+        resetCmdTestUi() {
+          this.cmdTestResult = '';
+          this.cmdTestTreeHtml = '';
+          this.cmdTestIsJson = false;
+          this.cmdTestHasResult = false;
+          this.cmdTestOk = false;
+          this.cmdTestMs = null;
+          this.cmdTesting = false;
+          this.cmdTestLogs = '';
+          this.cmdTestLogsLoading = false;
+        },
+        resetModalTestUi() {
+          this.testResult = '';
+          this.testTreeHtml = '';
+          this.testIsJson = false;
+          this.testHasResult = false;
+          this.testOk = false;
+          this.testMs = null;
+          this.testLogs = '';
+          this.testLogsLoading = false;
+        },
+        escHtml(s) {
+          return String(s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+        },
+        fmtDuration(ms) {
+          if (ms == null || Number.isNaN(ms)) return '—';
+          if (ms < 1000) return `${Math.round(ms)} ms`;
+          return `${(ms / 1000).toFixed(2)} s`;
+        },
+        tryParseJson(raw) {
+          if (raw == null) return { ok: false, value: null };
+          if (typeof raw === 'object') return { ok: true, value: raw };
+          if (typeof raw !== 'string') return { ok: false, value: null };
+          const trimmed = raw.trim();
+          if (!trimmed) return { ok: false, value: null };
+          try {
+            return { ok: true, value: JSON.parse(trimmed) };
+          } catch (_e) {
+            return { ok: false, value: null };
+          }
+        },
+        buildJsonTreeHtml(value, depth = 0) {
+          const openAttr = depth < 2 ? ' open' : '';
+          if (value === null) return '<span class="g2-json-null">null</span>';
+          if (typeof value === 'boolean') {
+            return `<span class="g2-json-bool">${value ? 'true' : 'false'}</span>`;
+          }
+          if (typeof value === 'number') {
+            return `<span class="g2-json-num">${this.escHtml(String(value))}</span>`;
+          }
+          if (typeof value === 'string') {
+            return `<span class="g2-json-str">"${this.escHtml(value)}"</span>`;
+          }
+          if (Array.isArray(value)) {
+            if (!value.length) return '<span class="g2-json-bracket">[]</span>';
+            const rows = value.map((item, i) => (
+              `<div class="g2-json-row">`
+              + `<span class="g2-json-key">${i}</span><span class="g2-json-colon">:</span> `
+              + `${this.buildJsonTreeHtml(item, depth + 1)}`
+              + `</div>`
+            )).join('');
+            return `<details class="g2-json-node"${openAttr}>`
+              + `<summary><span class="g2-json-bracket">[</span>`
+              + `<span class="g2-json-hint">${value.length}</span></summary>`
+              + `<div class="g2-json-children">${rows}</div>`
+              + `<span class="g2-json-bracket">]</span></details>`;
+          }
+          if (typeof value === 'object') {
+            const keys = Object.keys(value);
+            if (!keys.length) return '<span class="g2-json-bracket">{}</span>';
+            const rows = keys.map((k) => (
+              `<div class="g2-json-row">`
+              + `<span class="g2-json-key">"${this.escHtml(k)}"</span><span class="g2-json-colon">:</span> `
+              + `${this.buildJsonTreeHtml(value[k], depth + 1)}`
+              + `</div>`
+            )).join('');
+            return `<details class="g2-json-node"${openAttr}>`
+              + `<summary><span class="g2-json-bracket">{</span>`
+              + `<span class="g2-json-hint">${keys.length}</span></summary>`
+              + `<div class="g2-json-children">${rows}</div>`
+              + `<span class="g2-json-bracket">}</span></details>`;
+          }
+          return `<span class="g2-json-str">${this.escHtml(String(value))}</span>`;
+        },
+        applyParsedResult(target, raw, ok, ms) {
+          const parsed = this.tryParseJson(raw);
+          const text = typeof raw === 'string'
+            ? raw
+            : (raw == null ? '' : JSON.stringify(raw, null, 2));
+          if (target === 'cmd') {
+            this.cmdTestOk = !!ok;
+            this.cmdTestMs = ms;
+            this.cmdTestHasResult = true;
+            if (parsed.ok) {
+              this.cmdTestIsJson = true;
+              this.cmdTestTreeHtml = this.buildJsonTreeHtml(parsed.value);
+              this.cmdTestResult = JSON.stringify(parsed.value, null, 2);
+            } else {
+              this.cmdTestIsJson = false;
+              this.cmdTestTreeHtml = '';
+              this.cmdTestResult = text;
+            }
+          } else {
+            this.testOk = !!ok;
+            this.testMs = ms;
+            this.testHasResult = true;
+            if (parsed.ok) {
+              this.testIsJson = true;
+              this.testTreeHtml = this.buildJsonTreeHtml(parsed.value);
+              this.testResult = JSON.stringify(parsed.value, null, 2);
+            } else {
+              this.testIsJson = false;
+              this.testTreeHtml = '';
+              this.testResult = text;
+            }
+          }
+        },
+        async refreshCmdTestLogs() {
+          if (!this.cmdsSandboxId) return;
+          this.cmdTestLogsLoading = true;
+          try {
+            const res = await fetch(`/api/v1/sandboxes/${this.cmdsSandboxId}/logs?tail=300`, { credentials: 'include' });
+            const data = await res.json().catch(() => ({}));
+            this.cmdTestLogs = res.ok
+              ? (data.logs || '')
+              : (this.t('sandboxes.testLogsFailed', 'Failed to load logs') + ': ' + (data.error || res.status));
+          } catch (_e) {
+            this.cmdTestLogs = this.t('sandboxes.testLogsFailed', 'Failed to load logs') + ': network';
+          } finally {
+            this.cmdTestLogsLoading = false;
+          }
+        },
+        async refreshTestLogs() {
+          if (!this.cmdsSandboxId) return;
+          this.testLogsLoading = true;
+          try {
+            const res = await fetch(`/api/v1/sandboxes/${this.cmdsSandboxId}/logs?tail=300`, { credentials: 'include' });
+            const data = await res.json().catch(() => ({}));
+            this.testLogs = res.ok
+              ? (data.logs || '')
+              : (this.t('sandboxes.testLogsFailed', 'Failed to load logs') + ': ' + (data.error || res.status));
+          } catch (_e) {
+            this.testLogs = this.t('sandboxes.testLogsFailed', 'Failed to load logs') + ': network';
+          } finally {
+            this.testLogsLoading = false;
+          }
+        },
+        async mountCmdEditors() {
+          if (!window.GMCodeEditor) return;
+          const lang = this.currentRuntime();
+          const schemaEl = document.getElementById('v2-sb-cmd-schema');
+          const sourceEl = document.getElementById('v2-sb-cmd-source');
+          if (schemaEl) await GMCodeEditor.create(schemaEl, { id: 'v2-sb-schema', language: 'json', value: this.cmdForm.schemaText, height: '140px' });
+          if (sourceEl) {
+            await GMCodeEditor.create(sourceEl, {
+              id: 'v2-sb-source',
+              language: this.monacoLang(lang),
+              value: this.cmdForm.sourceText,
+              fillParent: true,
+            });
+          }
+          if (this.cmdEditing && this.cmdForm.id) {
+            const testEl = document.getElementById('v2-sb-cmd-test-args');
+            const args = this.defaultArgsFromSchema(this.cmdForm.schemaText);
+            if (testEl) {
+              await GMCodeEditor.create(testEl, {
+                id: 'v2-sb-cmd-test',
+                language: 'json',
+                value: JSON.stringify(args, null, 2),
+                height: '140px',
+              });
+            }
+          }
+        },
+        async runCmdFormTest() {
+          if (!this.cmdForm.id) return;
+          let args;
+          try {
+            args = JSON.parse((window.GMCodeEditor && GMCodeEditor.getValue('v2-sb-cmd-test')) || '{}');
+          } catch (_e) {
+            this.applyParsedResult('cmd', this.t('sandboxes.invalidTestArgs', 'Invalid arguments JSON.'), false, null);
+            return;
+          }
+          this.cmdTesting = true;
+          this.cmdTestHasResult = true;
+          this.cmdTestOk = false;
+          this.cmdTestIsJson = false;
+          this.cmdTestTreeHtml = '';
+          this.cmdTestResult = this.t('sandboxes.invokingMcp', 'Invoking MCP…');
+          this.cmdTestMs = null;
+          const t0 = performance.now();
+          try {
+            const res = await fetch(`/api/v1/sandboxes/${this.cmdsSandboxId}/commands/${this.cmdForm.id}/test`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ arguments: args }),
+            });
+            const ms = performance.now() - t0;
+            const data = await res.json().catch(() => ({}));
+            if (res.ok) {
+              this.applyParsedResult('cmd', data.result ?? data, true, ms);
+            } else {
+              this.applyParsedResult(
+                'cmd',
+                this.t('sandboxes.testError', 'Error') + ': ' + (data.error || res.status),
+                false,
+                ms,
+              );
+            }
+            this.refreshCmdTestLogs();
+          } catch (_e) {
+            this.applyParsedResult(
+              'cmd',
+              this.t('sandboxes.testError', 'Error') + ': network',
+              false,
+              performance.now() - t0,
+            );
+          } finally {
+            this.cmdTesting = false;
+          }
+        },
+        async saveCommand() {
+          const sourceCode = (window.GMCodeEditor && GMCodeEditor.getValue('v2-sb-source')) || this.cmdForm.sourceText || '';
+          if (!sourceCode.trim()) {
+            this.error = this.t('sandboxes.sourceRequired', 'Source code is required.');
+            return false;
+          }
+          let inputSchema;
+          try {
+            inputSchema = JSON.parse((window.GMCodeEditor && GMCodeEditor.getValue('v2-sb-schema')) || this.cmdForm.schemaText || '{}');
+          } catch (_e) {
+            this.error = this.t('sandboxes.invalidSchema', 'Invalid input schema JSON.');
+            return false;
+          }
+          this.saving = true;
+          this.error = '';
+          const body = {
+            name: this.cmdForm.name.trim(),
+            description: this.cmdForm.description.trim(),
+            enabled: !!this.cmdForm.enabled,
+            execution_timeout_sec: parseInt(this.cmdForm.timeoutSec, 10) || 30,
+            input_schema: inputSchema,
+            source_code: sourceCode,
+            source_language: this.currentRuntime(),
+          };
+          const sid = this.cmdsSandboxId;
+          const url = this.cmdForm.id
+            ? `/api/v1/sandboxes/${sid}/commands/${this.cmdForm.id}`
+            : `/api/v1/sandboxes/${sid}/commands`;
+          try {
+            const res = await fetch(url, {
+              method: this.cmdForm.id ? 'PUT' : 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify(body),
+            });
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              this.error = data.error || this.t('sandboxes.saveCommandFailed', 'Could not save the command.');
+              return false;
+            }
+            const saved = await res.json().catch(() => null);
+            await this.load();
+            if (saved && saved.id) {
+              this.cmdEditing = true;
+              this.cmdForm.id = saved.id;
+              this.cmdForm.name = saved.name || this.cmdForm.name;
+              this.cmdForm.sourceText = sourceCode;
+              this.cmdForm.schemaText = JSON.stringify(inputSchema, null, 2);
+              this.cmdSourceVersions = this.parseSourceVersions(saved);
+              this.cmdFormOpen = true;
+              await this.$nextTick();
+              await this.mountCmdEditors();
+              return true;
+            }
+            this.closeCommandForm();
+            return true;
+          } catch (_e) {
+            this.error = this.t('sandboxes.saveCommandFailed', 'Could not save the command.');
+            return false;
+          } finally {
+            this.saving = false;
+          }
+        },
+        async deleteCommand(c) {
+          const ok = await window.sofiaConfirm({
+            title: 'Delete command',
+            message: `Delete command ${c.name}?`,
+            confirmText: 'Delete',
+            danger: true,
+          });
+          if (!ok) return;
+          await fetch(`/api/v1/sandboxes/${this.cmdsSandboxId}/commands/${c.id}`, { method: 'DELETE', credentials: 'include' });
+          await this.load();
+        },
+
+        async openTest(c) {
+          this.testCmdId = c.id;
+          this.testLabel = c.name;
+          this.resetModalTestUi();
+          this.testOpen = true;
+          await this.$nextTick();
+          if (window.GMCodeEditor) {
+            const el = document.getElementById('v2-sb-test-args');
+            if (el) await GMCodeEditor.create(el, { id: 'v2-sb-test', language: 'json', value: '{}', height: '160px' });
+          }
+        },
+        closeTest() {
+          this.testOpen = false;
+          this.resetModalTestUi();
+          if (window.GMCodeEditor) GMCodeEditor.dispose('v2-sb-test');
+        },
+        async runTest() {
+          let args;
+          try {
+            args = JSON.parse((window.GMCodeEditor && GMCodeEditor.getValue('v2-sb-test')) || '{}');
+          } catch (_e) {
+            this.applyParsedResult('modal', this.t('sandboxes.invalidTestArgs', 'Invalid arguments JSON.'), false, null);
+            return;
+          }
+          this.saving = true;
+          this.testHasResult = true;
+          this.testOk = false;
+          this.testIsJson = false;
+          this.testTreeHtml = '';
+          this.testResult = this.t('sandboxes.invokingMcp', 'Invoking MCP…');
+          this.testMs = null;
+          const t0 = performance.now();
+          try {
+            const res = await fetch(`/api/v1/sandboxes/${this.cmdsSandboxId}/commands/${this.testCmdId}/test`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ arguments: args }),
+            });
+            const ms = performance.now() - t0;
+            const data = await res.json().catch(() => ({}));
+            if (res.ok) {
+              this.applyParsedResult('modal', data.result ?? data, true, ms);
+            } else {
+              this.applyParsedResult(
+                'modal',
+                this.t('sandboxes.testError', 'Error') + ': ' + (data.error || res.status),
+                false,
+                ms,
+              );
+            }
+            this.refreshTestLogs();
+          } catch (_e) {
+            this.applyParsedResult(
+              'modal',
+              this.t('sandboxes.testError', 'Error') + ': network',
+              false,
+              performance.now() - t0,
+            );
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        openWizard(c) {
+          const sb = this.sandboxes.find((s) => s.id === this.cmdsSandboxId);
+          this.wizCmd = c;
+          this.error = '';
+          this.wizForm = {
+            name: c.name,
+            mcpServer: this.mcpName(sb || {}),
+            mcpTool: c.name,
+            timeoutSec: Math.max(c.executionTimeoutSec ?? c.execution_timeout_sec ?? 30, 30),
+            agentIds: [],
+          };
+          this.wizOpen = true;
+        },
+        toggleWizAgent(id) {
+          this.wizForm.agentIds = this.wizForm.agentIds.includes(id)
+            ? this.wizForm.agentIds.filter((x) => x !== id)
+            : [...this.wizForm.agentIds, id];
+        },
+        async submitWizard() {
+          const c = this.wizCmd;
+          if (!c) return;
+          let inputSchema = { type: 'object' };
+          try { inputSchema = c.inputSchema || c.input_schema || inputSchema; } catch (_e) { /* keep */ }
+          this.saving = true;
+          this.error = '';
+          try {
+            const res = await fetch('/api/v1/tools', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({
+                name: this.wizForm.name.trim(),
+                tool_type: 'mcp',
+                description: this.pgText(c.description) || `MCP tool ${c.name}`,
+                enabled: true,
+                config: {
+                  mcp_server_name: this.wizForm.mcpServer.trim(),
+                  mcp_tool_name: this.wizForm.mcpTool.trim(),
+                  timeout_ms: Math.max(1, parseInt(this.wizForm.timeoutSec, 10) || 60) * 1000,
+                  input_schema: inputSchema,
+                },
+              }),
+            });
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              this.error = data.error || 'Could not create the tool.';
+              return;
+            }
+            const tool = await res.json();
+            for (const agentId of this.wizForm.agentIds) {
+              const tr = await fetch('/api/v1/agents/' + agentId + '/tools', { credentials: 'include' });
+              const current = tr.ok ? await tr.json() : [];
+              const ids = (Array.isArray(current) ? current : []).map((t) => t.id);
+              if (!ids.includes(tool.id)) ids.push(tool.id);
+              await fetch('/api/v1/agents/' + agentId + '/tools', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ tool_ids: ids }),
+              });
+            }
+            this.wizOpen = false;
+          } catch (_e) {
+            this.error = 'Could not create the tool.';
+          } finally {
+            this.saving = false;
+          }
+        },
+      }));
+    });
+  </script>
+
+  <style>
+    .g2-table-wrap--menus { overflow: visible; }
+    .g2-cell-sub { display: block; font-size: 0.75rem; }
+    .g2-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .g2-field--span { grid-column: 1 / -1; }
+    .g2-link-btn { background: none; border: 0; color: var(--g2-brand-link); cursor: pointer; font: inherit; font-size: 0.8rem; padding: 0; }
+    .g2-link-btn:hover { text-decoration: underline; }
+    .g2-cmd-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+    .g2-badge--btn {
+      appearance: none; border: 0; font: inherit; cursor: pointer;
+      line-height: inherit; transition: filter 0.12s ease, box-shadow 0.12s ease;
+    }
+    .g2-badge--btn:hover { filter: brightness(0.96); box-shadow: 0 0 0 2px color-mix(in srgb, var(--g2-brand) 25%, transparent); }
+    .g2-badge--btn:focus-visible { outline: 2px solid var(--g2-brand); outline-offset: 1px; }
+    .g2-cmd-status {
+      display: flex; align-items: flex-start; gap: 0.75rem;
+      margin: 1.1rem 0 0; padding: 0.75rem 0.9rem;
+      border-radius: 10px; border: 1px solid var(--g2-border);
+      background: var(--g2-surface-2);
+    }
+    .g2-cmd-status__dot {
+      width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; margin-top: 0.3rem;
+      background: var(--g2-text-3);
+    }
+    .g2-cmd-status__body { flex: 1; min-width: 0; }
+    .g2-cmd-status__title { display: block; font-size: 0.85rem; font-weight: 600; color: var(--g2-text-1); }
+    .g2-cmd-status__detail { margin: 0.2rem 0 0; font-size: 0.75rem; color: var(--g2-text-2); line-height: 1.4; }
+    .g2-cmd-status--live { border-color: color-mix(in srgb, var(--g2-success) 40%, var(--g2-border)); background: color-mix(in srgb, var(--g2-success) 10%, var(--g2-surface)); }
+    .g2-cmd-status--live .g2-cmd-status__dot { background: var(--g2-success); }
+    .g2-cmd-status--stale { border-color: color-mix(in srgb, var(--g2-warn, #f59e0b) 45%, var(--g2-border)); background: color-mix(in srgb, var(--g2-warn, #f59e0b) 10%, var(--g2-surface)); }
+    .g2-cmd-status--stale .g2-cmd-status__dot { background: var(--g2-warn, #f59e0b); }
+    .g2-cmd-status--unpublished,
+    .g2-cmd-status--offline,
+    .g2-cmd-status--disabled,
+    .g2-cmd-status--draft { border-color: var(--g2-border); }
+    .g2-cmd-status--unpublished .g2-cmd-status__dot,
+    .g2-cmd-status--draft .g2-cmd-status__dot { background: var(--g2-warn, #f59e0b); }
+    .g2-cmd-status--offline .g2-cmd-status__dot,
+    .g2-cmd-status--disabled .g2-cmd-status__dot { background: var(--g2-danger); }
+    .g2-cmd-test {
+      margin-top: 0.75rem; padding-top: 0.85rem;
+      border-top: 1px solid var(--g2-border);
+    }
+    .g2-cmd-test__head { margin-bottom: 0.65rem; }
+    .g2-cmd-test__title { margin: 0; font-size: 0.9rem; font-weight: 600; color: var(--g2-text-1); }
+    .g2-cmd-test__sub { margin: 0.2rem 0 0; font-size: 0.75rem; color: var(--g2-text-3); }
+    .g2-cmd-test__actions { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin: 0.65rem 0; }
+    .g2-cmd-test__result {
+      margin-top: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+    .g2-cmd-test__meta { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+    .g2-pre--code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .g2-json-tree {
+      margin: 0;
+      padding: 0.75rem 0.85rem;
+      border: 1px solid var(--g2-border);
+      border-radius: 10px;
+      background: var(--g2-surface-2, var(--g2-surface));
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: var(--g2-text-1);
+      max-height: 280px;
+      overflow: auto;
+    }
+    .g2-json-node { margin: 0.1rem 0; }
+    .g2-json-node > summary {
+      cursor: pointer;
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      user-select: none;
+    }
+    .g2-json-node > summary::-webkit-details-marker { display: none; }
+    .g2-json-node > summary::before {
+      content: '▸';
+      color: var(--g2-text-3);
+      font-size: 0.7rem;
+      transition: transform 0.12s ease;
+    }
+    .g2-json-node[open] > summary::before { transform: rotate(90deg); }
+    .g2-json-children { margin-left: 1rem; border-left: 1px solid color-mix(in srgb, var(--g2-border) 80%, transparent); padding-left: 0.65rem; }
+    .g2-json-row { margin: 0.12rem 0; }
+    .g2-json-key { color: color-mix(in srgb, var(--g2-brand) 75%, var(--g2-text-1)); }
+    .g2-json-colon { color: var(--g2-text-3); }
+    .g2-json-str { color: color-mix(in srgb, #16a34a 70%, var(--g2-text-1)); }
+    .g2-json-num { color: color-mix(in srgb, #2563eb 70%, var(--g2-text-1)); }
+    .g2-json-bool { color: color-mix(in srgb, #d97706 75%, var(--g2-text-1)); }
+    .g2-json-null { color: var(--g2-text-3); font-style: italic; }
+    .g2-json-bracket { color: var(--g2-text-2); font-weight: 600; }
+    .g2-json-hint {
+      color: var(--g2-text-3);
+      font-size: 0.7rem;
+      margin-left: 0.15rem;
+    }
+    .g2-json-hint::before { content: '· '; }
+    .g2-accordion {
+      border: 1px solid var(--g2-border);
+      border-radius: 10px;
+      background: var(--g2-surface);
+      overflow: hidden;
+    }
+    .g2-accordion__summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.55rem 0.75rem;
+      cursor: pointer;
+      list-style: none;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--g2-text-1);
+      user-select: none;
+    }
+    .g2-accordion__summary::-webkit-details-marker { display: none; }
+    .g2-accordion__summary::before {
+      content: '▸';
+      margin-right: 0.15rem;
+      color: var(--g2-text-3);
+      font-size: 0.7rem;
+      flex-shrink: 0;
+    }
+    .g2-accordion[open] > .g2-accordion__summary::before { content: '▾'; }
+    .g2-accordion__summary > span { flex: 1; min-width: 0; }
+    .g2-accordion__body {
+      border-top: 1px solid var(--g2-border);
+      padding: 0.65rem 0.75rem 0.75rem;
+    }
+    .g2-accordion__body .g2-pre { margin: 0; max-height: 220px; }
+    .g2-menu { position: relative; display: inline-block; }
+    .g2-menu__trigger {
+      display: inline-flex; align-items: center; gap: 0.35rem;
+      padding: 0.32rem 0.65rem 0.32rem 0.75rem;
+      font: inherit; font-size: 0.8rem; font-weight: 500;
+      color: var(--g2-text-1); background: var(--g2-surface);
+      border: 1px solid var(--g2-border); border-radius: 7px;
+      cursor: pointer; line-height: 1.2;
+      box-shadow: 0 1px 0 color-mix(in srgb, var(--g2-text-1) 4%, transparent);
+      transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+    .g2-menu__trigger:hover {
+      background: var(--g2-surface-2); border-color: color-mix(in srgb, var(--g2-brand) 35%, var(--g2-border));
+    }
+    .g2-menu__trigger--open {
+      background: var(--g2-surface-2);
+      border-color: var(--g2-brand);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--g2-brand) 22%, transparent);
+    }
+    .g2-menu__chev { flex-shrink: 0; opacity: 0.7; transition: transform 0.15s ease; }
+    .g2-menu__trigger--open .g2-menu__chev { transform: rotate(180deg); opacity: 1; }
+    .g2-menu__panel {
+      position: absolute; right: 0; top: calc(100% + 4px); z-index: 40;
+      min-width: 12.5rem; background: var(--g2-surface); border: 1px solid var(--g2-border);
+      border-radius: 8px; box-shadow: var(--g2-shadow-8); padding: 0.3rem; display: none; flex-direction: column;
+    }
+    .g2-menu__panel--open { display: flex !important; }
+    .g2-menu__item {
+      background: none; border: 0; text-align: left; color: var(--g2-text-1); font: inherit; font-size: 0.82rem;
+      padding: 0.4rem 0.55rem; border-radius: 6px; cursor: pointer;
+    }
+    .g2-menu__item:hover { background: var(--g2-surface-2); }
+    .g2-menu__item--danger { color: var(--g2-danger); }
+    .g2-menu__sep { border: 0; border-top: 1px solid var(--g2-border); margin: 0.25rem 0; }
+    .g2-load { min-width: 11.5rem; }
+    .g2-load__grid { display: flex; flex-direction: column; gap: 0.28rem; }
+    .g2-load__grid--hot .g2-load__pct.hot { font-weight: 600; }
+    .g2-load__metric {
+      display: grid; grid-template-columns: 1.7rem 1fr 2.6rem;
+      align-items: center; gap: 0.35rem; min-height: 0;
+    }
+    .g2-load__lab {
+      font-size: 0.65rem; font-weight: 600; letter-spacing: 0.03em;
+      color: var(--g2-text-3); text-transform: uppercase;
+    }
+    .g2-load__pct {
+      font-size: 0.72rem; font-variant-numeric: tabular-nums;
+      color: var(--g2-text-2); text-align: right; white-space: nowrap;
+    }
+    .g2-load__pct.hot { color: var(--g2-danger); }
+    .g2-load__pct.warn { color: var(--g2-warn, #e0a106); }
+    .g2-load__pct.muted { color: var(--g2-text-3); }
+    .g2-load__track {
+      height: 4px; border-radius: 99px; background: var(--g2-surface-3);
+      overflow: hidden;
+    }
+    .g2-load__bar { height: 100%; border-radius: inherit; background: var(--g2-brand); }
+    .g2-load__bar.hot { background: var(--g2-danger); }
+    .g2-load__bar.warn { background: var(--g2-warn, #e0a106); }
+    .g2-load__bar.off { background: var(--g2-border); }
+    .g2-pods {
+      font-size: 0.85rem; font-variant-numeric: tabular-nums;
+      font-weight: 500; color: var(--g2-text-1);
+    }
+    .g2-pods--muted { color: var(--g2-text-3); font-weight: 400; }
+    .g2-pods--warn { color: var(--g2-warn, #e0a106); }
+    .g2-field__label-row {
+      display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+      gap: 0.5rem 1rem; margin-bottom: 0.4rem;
+    }
+    .g2-field__label-row .g2-field__label { margin-bottom: 0; }
+    .g2-version-bar {
+      display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.45rem;
+    }
+    .g2-version-bar__label {
+      display: flex; flex-direction: column; gap: 0.2rem;
+      font-size: 0.72rem; color: var(--g2-text-3); font-weight: 500;
+    }
+    .g2-version-bar__select {
+      min-width: 14rem; font-size: 0.8rem; padding: 0.3rem 0.5rem;
+    }
+    .g2-btn--sm { padding: 0.32rem 0.7rem; font-size: 0.78rem; }
+    .g2-code-editor-shell--resizable {
+      resize: vertical;
+      overflow: hidden;
+      min-height: 280px;
+      height: 320px;
+      max-height: 80vh;
+      border: 1px solid var(--g2-border);
+      border-radius: 8px;
+      background: var(--g2-surface);
+    }
+    .g2-code-editor-mount--fill {
+      height: 100% !important;
+      min-height: 100% !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+    }
+    .g2-pre--tall { max-height: 60vh; }
+    .g2-code-editor-mount--tall { min-height: 280px; }
+    .g2-details { border: 1px solid var(--g2-border); border-radius: 8px; padding: 0 0.75rem 0.75rem; }
+    .g2-details__sum { cursor: pointer; font-size: 0.85rem; font-weight: 500; padding: 0.65rem 0; }
+    .g2-check-list { max-height: 10rem; overflow: auto; border: 1px solid var(--g2-border); border-radius: 6px; padding: 0.5rem 0.65rem; }
+    .g2-check { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; margin: 0.25rem 0; }
+  </style>
+</V2Layout>

@@ -11,6 +11,9 @@ LIMIT 1;
 -- name: CountAPIKeysByUser :one
 SELECT COUNT(*)::bigint FROM gratia.api_keys WHERE user_id = $1;
 
+-- name: LastAPIKeyUsedAtByUser :one
+SELECT MAX(last_used_at)::timestamptz FROM gratia.api_keys WHERE user_id = $1;
+
 -- name: ListUsersWithoutAPIKeys :many
 SELECT u.*
 FROM gratia.users u

@@ -23,24 +23,48 @@ export const prerender = true;
       </button>
     </header>
 
-    <!-- Summary KPIs -->
+    <!-- Summary KPIs (click = table filter) -->
     <div class="g2-kpis">
-      <div class="g2-kpi g2-kpi--static">
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': typeFilter === '' && statusFilter === '' && providerFilter === '' }"
+        @click="setTypeFilter('')"
+        data-testid="v2-models-kpi-all"
+      >
         <span class="g2-kpi__label">Total</span>
         <span class="g2-kpi__value" x-text="models.length"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
+      </button>
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': statusFilter === 'enabled' }"
+        @click="setStatusFilter('enabled')"
+        data-testid="v2-models-kpi-active"
+      >
         <span class="g2-kpi__label">Active</span>
         <span class="g2-kpi__value" x-text="countEnabled"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
+      </button>
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': typeFilter === 'llm' }"
+        @click="setTypeFilter('llm')"
+        data-testid="v2-models-kpi-llm"
+      >
         <span class="g2-kpi__label">LLM</span>
         <span class="g2-kpi__value" x-text="countType('llm')"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
+      </button>
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': typeFilter === 'embeddings' }"
+        @click="setTypeFilter('embeddings')"
+        data-testid="v2-models-kpi-emb"
+      >
         <span class="g2-kpi__label">Embedding</span>
         <span class="g2-kpi__value" x-text="countType('embeddings')"></span>
-      </div>
+      </button>
     </div>
 
     <!-- Toolbar: search + filters -->
@@ -60,6 +84,12 @@ export const prerender = true;
         <option value="llm">LLM</option>
         <option value="embeddings">Embedding</option>
       </select>
+      <select x-model="providerFilter" class="g2-input g2-input--select" data-testid="v2-models-provider">
+        <option value="">All providers</option>
+        <template x-for="p in providerFilterOptions" :key="p">
+          <option :value="p" x-text="p"></option>
+        </template>
+      </select>
       <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-models-status">
         <option value="">Any status</option>
         <option value="enabled">Enabled</option>
@@ -68,23 +98,42 @@ export const prerender = true;
       <span class="g2-toolbar__count" x-text="`${filteredModels.length} of ${models.length}`"></span>
     </div>
 
+    <!-- Bulk bar -->
+    <div class="g2-bulk-bar" x-cloak x-show="selectedIds.length > 0" :class="{ 'g2-bulk-bar--show': selectedIds.length > 0 }" data-testid="v2-models-bulk">
+      <span class="g2-bulk-bar__count" x-text="`${selectedIds.length} selected`"></span>
+      <button type="button" class="g2-btn g2-btn--danger" @click="bulkDelete()" :disabled="saving" data-testid="v2-models-bulk-delete">Delete selected</button>
+      <button type="button" class="g2-btn g2-btn--ghost" @click="selectedIds = []">Clear</button>
+    </div>
+
     <!-- Table -->
     <div class="g2-table-wrap">
       <div x-show="loading" class="g2-empty">Loading…</div>
       <table x-show="!loading && filteredModels.length" class="g2-table" data-testid="v2-models-table">
         <thead>
           <tr>
+            <th style="width:28px">
+              <input type="checkbox" class="g2-checkbox" :checked="allSelected" @change="toggleAll($event.target.checked)" aria-label="Select all models" data-testid="v2-models-select-all" />
+            </th>
             <th>Model</th>
             <th>Type</th>
             <th>Provider</th>
-            <th>Base URL</th>
             <th>Status</th>
             <th class="g2-table__th-actions">Actions</th>
           </tr>
         </thead>
         <tbody>
-          <template x-for="m in filteredModels" :key="m.id">
+          <template x-for="m in pagedModels" :key="m.id">
             <tr>
+              <td>
+                <input
+                  type="checkbox"
+                  class="g2-checkbox"
+                  :checked="selectedIds.includes(m.id)"
+                  @change="toggleSelect(m.id)"
+                  :aria-label="`Select ${m.name}`"
+                  data-testid="v2-models-select"
+                />
+              </td>
               <td>
                 <span class="g2-cell-name" x-text="m.name"></span>
                 <span class="g2-cell-muted g2-cell-sub" x-text="modelName(m)"></span>
@@ -95,7 +144,6 @@ export const prerender = true;
               <td>
                 <span class="g2-badge g2-badge--neutral" x-text="m.provider"></span>
               </td>
-              <td class="g2-cell-muted" x-text="baseURL(m)"></td>
               <td>
                 <button
                   type="button"
@@ -124,6 +172,13 @@ export const prerender = true;
         </tbody>
       </table>
       <p x-show="!loading && !filteredModels.length" class="g2-empty">No models match the current filters.</p>
+
+      <!-- Pagination (50/page) -->
+      <div class="g2-pager" x-show="!loading && filteredModels.length > limit">
+        <span class="g2-toolbar__count" x-text="range"></span>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(-1)" :disabled="page <= 1" data-testid="v2-models-prev">Prev</button>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(1)" :disabled="page * limit >= filteredModels.length" data-testid="v2-models-next">Next</button>
+      </div>
     </div>
 
     <!-- MODAL: create / edit / duplicate -->
@@ -198,10 +253,117 @@ export const prerender = true;
             </label>
           </div>
 
-          <label class="g2-field g2-field--inline">
-            <input x-model="form.enabled" type="checkbox" class="g2-checkbox" data-testid="v2-models-form-enabled" />
+          <div class="g2-switch-row">
+            <label class="g2-switch">
+              <input x-model="form.enabled" type="checkbox" data-testid="v2-models-form-enabled" />
+              <span class="g2-switch__track" aria-hidden="true"></span>
+            </label>
             <span class="g2-field__label">Enabled</span>
-          </label>
+          </div>
+
+          <div class="g2-field g2-field--span">
+            <span class="g2-field__label">Token quota (FinOps)</span>
+            <div class="g2-switch-row">
+              <label class="g2-switch">
+                <input x-model="form.hasTokenQuota" type="checkbox" data-testid="v2-models-form-quota" />
+                <span class="g2-switch__track" aria-hidden="true"></span>
+              </label>
+              <span class="g2-field__label">Cap tokens used by this model</span>
+            </div>
+            <div x-show="form.hasTokenQuota" class="g2-form-grid">
+              <label class="g2-field">
+                <span class="g2-field__label">Limit (tokens)</span>
+                <input x-model.number="form.tqLimit" type="number" min="1" placeholder="e.g. 50000" class="g2-input" />
+              </label>
+              <label class="g2-field">
+                <span class="g2-field__label">Period</span>
+                <select x-model="form.tqPeriod" class="g2-input g2-input--select">
+                  <option value="hour">Hour</option>
+                  <option value="day">Day</option>
+                  <option value="week">Week</option>
+                  <option value="month">Month</option>
+                  <option value="rolling_days">Rolling days</option>
+                </select>
+              </label>
+              <label x-show="form.tqPeriod === 'rolling_days'" class="g2-field">
+                <span class="g2-field__label">Days</span>
+                <input x-model.number="form.tqPeriodDays" type="number" min="1" max="366" class="g2-input" />
+              </label>
+              <label x-show="form.tqPeriod !== 'rolling_days'" class="g2-field">
+                <span class="g2-field__label">Timezone</span>
+                <input x-model="form.tqTimezone" placeholder="UTC" class="g2-input" />
+              </label>
+            </div>
+          </div>
+
+          <details x-show="editing" x-cloak class="g2-details">
+            <summary class="g2-details__sum">
+              Linked entities
+              <span class="g2-cell-muted" x-text="refsCountLabel"></span>
+            </summary>
+            <p x-show="refs && refs.canDelete === false" class="g2-error">This model cannot be deleted while linked entities exist. Reassign them first.</p>
+            <div x-show="form.type !== 'embeddings'" class="g2-details__block">
+              <p class="g2-field__label">Agents (chat LLM)</p>
+              <p x-show="!refsAgents.length" class="g2-cell-muted">None</p>
+              <ul class="g2-details__list">
+                <template x-for="a in refsAgents" :key="a.id">
+                  <li><span x-text="a.name"></span> <span class="g2-cell-muted" x-text="a.type || a.agent_type || ''"></span></li>
+                </template>
+              </ul>
+            </div>
+            <div x-show="form.type === 'embeddings'" class="g2-details__block">
+              <p class="g2-field__label">Knowledge collections (embedding model)</p>
+              <p x-show="!refsKnowledge.length" class="g2-cell-muted">None</p>
+              <ul class="g2-details__list">
+                <template x-for="k in refsKnowledge" :key="k.id">
+                  <li x-text="k.name"></li>
+                </template>
+              </ul>
+            </div>
+          </details>
+
+          <details x-show="editing && form.type !== 'embeddings'" x-cloak class="g2-details">
+            <summary class="g2-details__sum">Recent API requests (chat completions)</summary>
+            <div class="g2-kpis" style="margin: 0.6rem 0;">
+              <div class="g2-kpi g2-kpi--static">
+                <span class="g2-kpi__label">Requests</span>
+                <span class="g2-kpi__value" x-text="usageStats.total_requests ?? '—'"></span>
+              </div>
+              <div class="g2-kpi g2-kpi--static">
+                <span class="g2-kpi__label">Tokens</span>
+                <span class="g2-kpi__value" x-text="usageTokensLabel"></span>
+              </div>
+              <div class="g2-kpi g2-kpi--static">
+                <span class="g2-kpi__label">Users</span>
+                <span class="g2-kpi__value" x-text="usageStats.unique_users ?? '—'"></span>
+              </div>
+            </div>
+            <div class="g2-table-wrap">
+              <table class="g2-table">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>User</th>
+                    <th>Tokens</th>
+                    <th>Latency</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr x-show="!usageRequests.length"><td colspan="5" class="g2-cell-muted">No requests logged for this model</td></tr>
+                  <template x-for="r in usageRequests" :key="r.id || r.timestamp">
+                    <tr>
+                      <td class="g2-cell-muted" x-text="fmtTs(r.timestamp)"></td>
+                      <td x-text="r.user || '—'"></td>
+                      <td class="g2-cell-mono" x-text="usageRowTokens(r)"></td>
+                      <td class="g2-cell-muted" x-text="r.latency_ms != null ? r.latency_ms + ' ms' : '—'"></td>
+                      <td><span class="g2-status" :class="r.status === 'ok' ? 'ok' : 'off'" x-text="r.status || '—'"></span></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </details>
 
           <div x-show="testResult" x-cloak class="g2-test-result" :class="testResult?.ok ? 'ok' : 'err'" x-text="testResult?.msg"></div>
 
@@ -292,7 +454,11 @@ export const prerender = true;
         testing: false,
         q: '',
         typeFilter: '',
+        providerFilter: '',
         statusFilter: '',
+        selectedIds: [],
+        page: 1,
+        limit: 50,
         modalOpen: false,
         editing: false,
         duplicating: false,
@@ -301,7 +467,23 @@ export const prerender = true;
         testResult: null,
         error: '',
         deleteTarget: null,
-        form: { type: 'llm', name: '', provider: '', modelName: '', baseUrl: '', apiKey: '', maxInput: '', maxOutput: '', temperature: '', enabled: true },
+        refs: null,
+        usageStats: {},
+        usageRequests: [],
+        form: { type: 'llm', name: '', provider: '', modelName: '', baseUrl: '', apiKey: '', maxInput: '', maxOutput: '', temperature: '', enabled: true, hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
+        get refsAgents() { return (this.refs && this.refs.agents) || []; },
+        get refsKnowledge() { return (this.refs && this.refs.knowledge) || []; },
+        get refsCountLabel() {
+          const n = this.form.type === 'embeddings' ? this.refsKnowledge.length : this.refsAgents.length;
+          return n ? `(${n})` : '';
+        },
+        get usageTokensLabel() {
+          const st = this.usageStats || {};
+          const tin = Number(st.tokens_in || 0);
+          const tout = Number(st.tokens_out || 0);
+          const tt = Number(st.tokens_total || tin + tout);
+          return tt > 0 ? `${tt.toLocaleString()} (${tin}+${tout})` : '0';
+        },
 
         get providerOptions() {
           if (this.providers && this.providers.length) return this.providers;
@@ -323,19 +505,84 @@ export const prerender = true;
           return Number(m.agent_count ?? 0) === 0 && Number(m.knowledge_count ?? 0) === 0;
         },
 
+        get providerFilterOptions() {
+          const set = this.models.map((m) => m.provider || '').filter(Boolean);
+          const merged = [...new Set([...this.providerOptions, ...set])].sort();
+          return merged;
+        },
+
         get filteredModels() {
           const q = this.q.trim().toLowerCase();
           return this.models.filter((m) => {
             if (q && !`${m.name} ${m.provider} ${this.modelName(m)}`.toLowerCase().includes(q)) return false;
             if (this.typeFilter && this.type(m) !== this.typeFilter) return false;
+            if (this.providerFilter && (m.provider || '') !== this.providerFilter) return false;
             if (this.statusFilter === 'enabled' && !m.enabled) return false;
             if (this.statusFilter === 'disabled' && m.enabled) return false;
             return true;
           });
         },
 
+        get pagedModels() {
+          const from = (this.page - 1) * this.limit;
+          return this.filteredModels.slice(from, from + this.limit);
+        },
+
+        get allSelected() {
+          return this.pagedModels.length > 0 && this.pagedModels.every((m) => this.selectedIds.includes(m.id));
+        },
+
+        get range() {
+          if (!this.filteredModels.length) return '';
+          const from = (this.page - 1) * this.limit + 1;
+          const to = Math.min(this.page * this.limit, this.filteredModels.length);
+          return `${from}–${to} of ${this.filteredModels.length}`;
+        },
+
+        toggleSelect(id) {
+          this.selectedIds = this.selectedIds.includes(id)
+            ? this.selectedIds.filter((x) => x !== id)
+            : [...this.selectedIds, id];
+        },
+        toggleAll(checked) {
+          this.selectedIds = checked ? this.pagedModels.map((m) => m.id) : [];
+        },
+        clearSelection() { this.selectedIds = []; },
+
+        async bulkDelete() {
+          const ids = this.selectedIds;
+          if (!ids.length) return;
+          const undoable = ids.filter((id) => this.canDelete(this.models.find((m) => m.id === id)));
+          if (ids.length !== undoable.length) {
+            this.error = 'Some selected models are in use and cannot be deleted.';
+            return;
+          }
+          const ok = await window.sofiaConfirm({
+            message: `Delete ${ids.length} model${ids.length > 1 ? 's' : ''}? This can't be undone.`,
+            title: 'Delete models',
+            confirmText: 'Delete',
+            danger: true,
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            await Promise.all(ids.map((id) => fetch('/api/v1/llm/' + id, { method: 'DELETE', credentials: 'include' })));
+          } catch (_e) {
+            /* best effort; reload reflects outcome */
+          } finally {
+            this.saving = false;
+            this.selectedIds = [];
+            await this.load();
+          }
+        },
+
+        setTypeFilter(t) { this.typeFilter = t; this.selectedIds = []; this.page = 1; },
+        setStatusFilter(s) { this.statusFilter = s; this.selectedIds = []; this.page = 1; },
+        changePage(delta) { this.page = Math.max(1, this.page + delta); },
+
         async load() {
           this.loading = true;
+          this.page = 1;
           try {
             const res = await fetch('/api/v1/llm', { credentials: 'include' });
             this.models = res.ok ? await res.json() : [];
@@ -343,6 +590,14 @@ export const prerender = true;
             this.models = [];
           } finally {
             this.loading = false;
+          }
+          const editId = new URLSearchParams(window.location.search).get('edit');
+          if (editId) {
+            const model = (this.models || []).find((m) => String(m.id) === String(editId));
+            if (model) this.openEdit(model);
+            const url = new URL(window.location.href);
+            url.searchParams.delete('edit');
+            window.history.replaceState({}, '', url.pathname + url.search + url.hash);
           }
         },
 
@@ -363,14 +618,36 @@ export const prerender = true;
           }
         },
 
+        tqFrom(m) {
+          const tq = m.tokenQuota || m.token_quota || null;
+          if (!tq) return null;
+          if (typeof tq === 'string') { try { return JSON.parse(tq); } catch { return null; } }
+          return typeof tq === 'object' ? tq : null;
+        },
+        tqFields(m) {
+          const tq = this.tqFrom(m);
+          return {
+            hasTokenQuota: !!tq,
+            tqLimit: tq?.limit_tokens != null ? String(tq.limit_tokens) : '',
+            tqPeriod: tq?.period || 'day',
+            tqPeriodDays: tq?.period_days != null ? String(tq.period_days) : '30',
+            tqTimezone: tq?.timezone || 'UTC',
+          };
+        },
+        blankForm() {
+          return { type: 'llm', name: '', provider: '', modelName: '', baseUrl: '', apiKey: '', maxInput: '', maxOutput: '', temperature: '', enabled: true, hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
+        },
         openCreate() {
           this.editing = false;
           this.duplicating = false;
           this.editingId = '';
-          this.form = { type: 'llm', name: '', provider: '', modelName: '', baseUrl: '', apiKey: '', maxInput: '', maxOutput: '', temperature: '', enabled: true };
+          this.form = this.blankForm();
           this.apiKeyVisible = false;
           this.error = '';
           this.testResult = null;
+          this.refs = null;
+          this.usageStats = {};
+          this.usageRequests = [];
           this.loadProviders();
           this.modalOpen = true;
         },
@@ -390,12 +667,14 @@ export const prerender = true;
             maxOutput: pgInt(m.maxOutputTokens ?? m.max_output_tokens) || '',
             temperature: pgFloat(m.temperature) || '',
             enabled: pgBool(m.enabled) !== false,
+            ...this.tqFields(m),
           };
           this.apiKeyVisible = false;
           this.error = '';
           this.testResult = null;
           this.loadProviders();
           this.modalOpen = true;
+          this.loadEditMeta(m.id, this.form.type);
         },
 
         openDuplicate(m) {
@@ -413,12 +692,45 @@ export const prerender = true;
             maxOutput: pgInt(m.maxOutputTokens ?? m.max_output_tokens) || '',
             temperature: pgFloat(m.temperature) || '',
             enabled: pgBool(m.enabled) !== false,
+            ...this.tqFields(m),
           };
           this.apiKeyVisible = false;
           this.error = '';
           this.testResult = null;
+          this.refs = null;
+          this.usageStats = {};
+          this.usageRequests = [];
           this.loadProviders();
           this.modalOpen = true;
+        },
+
+        async loadEditMeta(id) {
+          this.refs = { agents: [], knowledge: [], canDelete: true };
+          this.usageStats = {};
+          this.usageRequests = [];
+          try {
+            const [rr, ur] = await Promise.all([
+              fetch('/api/v1/llm/' + id + '/references', { credentials: 'include' }),
+              fetch('/api/v1/llm/' + id + '/usage?limit=30', { credentials: 'include' }),
+            ]);
+            if (rr.ok) this.refs = await rr.json();
+            if (ur.ok) {
+              const data = await ur.json();
+              this.usageStats = data.stats || {};
+              this.usageRequests = data.requests || [];
+            }
+          } catch (_e) { /* keep empty panels */ }
+        },
+        fmtTs(ts) {
+          if (!ts) return '—';
+          const d = new Date(ts);
+          return isNaN(d) ? '—' : d.toLocaleString();
+        },
+        usageRowTokens(r) {
+          const tin = r.tokens_in ?? r.tokensIn ?? 0;
+          const tout = r.tokens_out ?? r.tokensOut ?? 0;
+          const total = r.tokens_total ?? tin + tout;
+          return total > 0 ? `${Number(total).toLocaleString()} (${tin}+${tout})` : '—';
         },
 
         dupName(base) {
@@ -445,6 +757,21 @@ export const prerender = true;
           if (baseUrl) body.base_url = baseUrl;
           const apiKey = p.apiKey.trim();
           if (apiKey) body.api_key = apiKey;
+          if (p.hasTokenQuota) {
+            const tq = {};
+            const tl = parseInt(p.tqLimit, 10);
+            if (!isNaN(tl) && tl > 0) {
+              tq.limit_tokens = tl;
+              if (p.tqPeriod === 'rolling_days') {
+                tq.period = 'rolling_days';
+                tq.period_days = parseInt(p.tqPeriodDays, 10) || 30;
+              } else {
+                tq.period = p.tqPeriod || 'day';
+                tq.timezone = p.tqTimezone || 'UTC';
+              }
+            }
+            if (Object.keys(tq).length) body.token_quota = tq;
+          }
           return body;
         },
 
@@ -567,5 +894,9 @@ export const prerender = true;
     .g2-test-result { padding: 0.55rem 0.7rem; border-radius: 6px; font-size: 0.82rem; border: 1px solid; }
     .g2-test-result.ok { color: var(--g2-success); border-color: color-mix(in srgb, var(--g2-success) 45%, transparent); background: color-mix(in srgb, var(--g2-success) 10%, transparent); }
     .g2-test-result.err { color: var(--g2-danger); border-color: color-mix(in srgb, var(--g2-danger) 45%, transparent); background: color-mix(in srgb, var(--g2-danger) 10%, transparent); }
+    .g2-details { border: 1px solid var(--g2-border); border-radius: 8px; padding: 0 0.75rem 0.75rem; }
+    .g2-details__sum { cursor: pointer; font-size: 0.85rem; font-weight: 500; padding: 0.65rem 0; }
+    .g2-details__block { margin-top: 0.35rem; }
+    .g2-details__list { margin: 0.25rem 0 0; padding-left: 1.1rem; font-size: 0.82rem; }
   </style>
 </V2Layout>

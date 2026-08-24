@@ -20,6 +20,7 @@ type AppSettingsResponse struct {
 	ApplicationLogLevel   string `json:"application_log_level"`
 	MaxConcurrentUpstream int32  `json:"max_concurrent_upstream"`
 	MaxConcurrentJobs     int32  `json:"max_concurrent_jobs"`
+	JobRetentionDays      int32  `json:"job_retention_days"`
 	DefaultChunkSize      int32  `json:"default_chunk_size"`
 	DefaultChunkOverlap   int32  `json:"default_chunk_overlap"`
 	RateLimitEnabled      bool   `json:"rate_limit_enabled"`
@@ -58,6 +59,7 @@ func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
 			}
 			return appsettings.MaxConcurrentJobsDefault
 		}(),
+		JobRetentionDays: appsettings.NormalizeJobRetentionDays(row.JobRetentionDays),
 		DefaultChunkSize: row.DefaultChunkSize,
 		DefaultChunkOverlap:   row.DefaultChunkOverlap,
 		RateLimitEnabled:      row.RateLimitEnabled,
@@ -89,6 +91,10 @@ func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
 		} else {
 			resp.AvatarStorage = "database"
 		}
+	} else {
+		// Embedded Grati default (docs/brand/images/grati-favicon-source.png).
+		resp.AvatarURL = publicBrandingAvatarPath
+		resp.AvatarStorage = "default"
 	}
 	return resp
 }

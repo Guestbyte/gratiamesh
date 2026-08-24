@@ -25,6 +25,11 @@ const (
 	MaxConcurrentJobsMax int32 = 64
 	MaxConcurrentJobsDefault int32 = 4
 
+	// JobRetentionDays is how long background_jobs rows are kept (any status).
+	JobRetentionDaysMin     int32 = 1
+	JobRetentionDaysMax     int32 = 3650
+	JobRetentionDaysDefault int32 = 60
+
 	ChunkSizeMin int32 = 64
 	ChunkSizeMax int32 = 32000
 
@@ -87,6 +92,18 @@ func ClampInt64(v, min, max int64) int64 {
 		return max
 	}
 	return v
+}
+
+// NormalizeJobRetentionDays clamps to [min, max]. Values below the minimum
+// (including the zero value before a migration backfill) fall back to the default.
+func NormalizeJobRetentionDays(n int32) int32 {
+	if n < JobRetentionDaysMin {
+		return JobRetentionDaysDefault
+	}
+	if n > JobRetentionDaysMax {
+		return JobRetentionDaysMax
+	}
+	return n
 }
 
 // NormalizeExtractionMode accepts "tika" or "internal". Anything else

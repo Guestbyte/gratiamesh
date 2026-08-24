@@ -37,6 +37,7 @@ type sandboxCommandResponse struct {
 	Version               int32              `json:"version"`
 	Enabled               bool               `json:"enabled"`
 	ExecutionTimeoutSec   int32              `json:"executionTimeoutSec"`
+	SourceVersions        json.RawMessage    `json:"sourceVersions"`
 	CreatedAt             pgtype.Timestamptz `json:"createdAt"`
 	UpdatedAt             pgtype.Timestamptz `json:"updatedAt"`
 }
@@ -77,12 +78,16 @@ func newSandboxCommandResponse(c db.GratiaSandboxCommand) sandboxCommandResponse
 		CreatedAt:           c.CreatedAt,
 		UpdatedAt:           c.UpdatedAt,
 		InputSchema:         json.RawMessage("{}"),
+		SourceVersions:      json.RawMessage("[]"),
 	}
 	if len(c.InputSchema) > 0 {
 		r.InputSchema = json.RawMessage(c.InputSchema)
 	}
 	if len(c.OutputSchema) > 0 {
 		r.OutputSchema = json.RawMessage(c.OutputSchema)
+	}
+	if len(c.SourceVersions) > 0 {
+		r.SourceVersions = json.RawMessage(c.SourceVersions)
 	}
 	return r
 }

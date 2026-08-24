@@ -391,6 +391,74 @@ test.describe('Admin v2 (Foundry shell)', () => {
     });
   });
 
+  test.describe('discover knowledge (v2)', () => {
+    test.use({ storageState: 'e2e/.auth/user.json' });
+
+    test.beforeEach(async ({ page }) => {
+      await page.goto('/v2/discover/knowledge');
+    });
+
+    test('loads the knowledge table with KPIs', async ({ page }) => {
+      await expect(page.getByTestId('v2-knowledge-new')).toBeVisible();
+      await expect(page.getByTestId('v2-knowledge-kpis')).toBeVisible();
+      await expect(page.getByTestId('v2-knowledge-search')).toBeVisible();
+    });
+
+    test('opens the new collection modal', async ({ page }) => {
+      await page.getByTestId('v2-knowledge-new').click();
+      await expect(page.getByTestId('v2-knowledge-form-name')).toBeVisible();
+      await expect(page.getByTestId('v2-knowledge-form-source')).toBeVisible();
+    });
+
+    test('left rail navigate from overview to knowledge', async ({ page }) => {
+      await page.goto('/v2/discover/overview');
+      const rail = page.locator('.g2-rail');
+      await rail.getByRole('link', { name: 'Knowledge', exact: true }).click();
+      await page.waitForURL('/v2/discover/knowledge/');
+      await expect(page.getByTestId('v2-knowledge-new')).toBeVisible();
+    });
+  });
+
+  test.describe('discover datasources (v2)', () => {
+    test.use({ storageState: 'e2e/.auth/user.json' });
+
+    test.beforeEach(async ({ page }) => {
+      await page.goto('/v2/discover/datasources');
+    });
+
+    test('loads the datasources table with KPIs', async ({ page }) => {
+      await expect(page.getByTestId('v2-datasources-new')).toBeVisible();
+      await expect(page.getByTestId('v2-datasources-kpis')).toBeVisible();
+      await expect(page.getByTestId('v2-datasources-search')).toBeVisible();
+    });
+
+    test('opens the new datasource modal', async ({ page }) => {
+      await page.getByTestId('v2-datasources-new').click();
+      await expect(page.getByTestId('v2-datasources-form-name')).toBeVisible();
+      await expect(page.getByTestId('v2-datasources-form-kind')).toBeVisible();
+    });
+  });
+
+  test.describe('discover data retrievers (v2)', () => {
+    test.use({ storageState: 'e2e/.auth/user.json' });
+
+    test.beforeEach(async ({ page }) => {
+      await page.goto('/v2/discover/data-retrievers');
+    });
+
+    test('loads the data retrievers table with KPIs', async ({ page }) => {
+      await expect(page.getByTestId('v2-data-retrievers-new')).toBeVisible();
+      await expect(page.getByTestId('v2-data-retrievers-kpis')).toBeVisible();
+      await expect(page.getByTestId('v2-data-retrievers-search')).toBeVisible();
+    });
+
+    test('opens the new retriever modal', async ({ page }) => {
+      await page.getByTestId('v2-data-retrievers-new').click();
+      await expect(page.getByTestId('v2-data-retrievers-form-name')).toBeVisible();
+      await expect(page.getByTestId('v2-data-retrievers-form-type')).toBeVisible();
+    });
+  });
+
   test.describe('operate overview (v2)', () => {
     test.use({storageState: 'e2e/.auth/user.json'});
 
@@ -544,7 +612,8 @@ test.describe('Admin v2 (Foundry shell)', () => {
     test('loads the playground shell with target selector', async ({ page }) => {
       await page.goto('/v2/build/playground');
       await expect(page.getByTestId('v2-playground-target')).toBeVisible();
-      await expect(page.getByTestId('v2-playground-start')).toBeVisible();
+      await expect(page.getByTestId('v2-playground-new')).toBeVisible();
+      await expect(page.getByTestId('v2-playground-target')).toBeEnabled();
     });
   });
 

@@ -13,6 +13,10 @@ import (
 const (
 	MinJWTSecretLength = 32
 	devJWTSecret       = "gratia-dev-secret"
+
+	tokenUseAccess  = "access"
+	tokenUseRefresh = "refresh"
+	refreshTokenTTL = 7 * 24 * time.Hour
 )
 
 // TokenService encapsula la generación y validación de tokens JWT.
@@ -20,10 +24,11 @@ type TokenService struct {
 	secret []byte
 }
 
-// Claims representa los claims utilizados en los tokens de acceso.
+// Claims representa los claims utilizados en los tokens de acceso y refresh.
 type Claims struct {
 	Email string `json:"email"`
 	Role  string `json:"role"`
+	Use   string `json:"use,omitempty"` // "access" | "refresh"
 	jwt.RegisteredClaims
 }
 
@@ -52,6 +57,7 @@ func (s *TokenService) GenerateToken(userID uuid.UUID, email, role string, ttl t
 	claims := &Claims{
 		Email: email,
 		Role:  role,
+		Use:   tokenUseAccess,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   userID.String(),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
@@ -63,10 +69,44 @@ func (s *TokenService) GenerateToken(userID uuid.UUID, email, role string, ttl t
 	return token.SignedString(s.secret)
 }
 
-// GenerateRefreshToken genera un identificador único para usar como refresh token.
-func (s *TokenService) GenerateRefreshToken(userID uuid.UUID) (string, error) {
-	_ = userID // reservado para futuras validaciones/auditoría
-	return uuid.NewString(), nil
+// GenerateRefreshToken crea un JWT de refresh (TTL 7d) para renovar el access token.
+func (s *TokenService) GenerateRefreshToken(userID uuid.UUID, email, role string) (string, error) {
+	claims := &Claims{
+		Email: email,
+		Role:  role,
+		Use:   tokenUseRefresh,
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   userID.String(),
+			IssuedAt:  jwt.NewNumericDate(time.Now()),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(refreshTokenTTL)),
+		},
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	return token.SignedString(s.secret)
+}
+
+// ParseRefreshToken valida un JWT de refresh y devuelve sus claims.
+func (s *TokenService) ParseRefreshToken(tokenString string) (*Claims, error) {
+	claims, err := s.parseToken(tokenString)
+	if err != nil {
+		return nil, err
+	}
+	if claims.Use != tokenUseRefresh {
+		return nil, errors.New("not a refresh token")
+	}
+	return claims, nil
+}
+
+// ParseAccessToken valida un JWT de acceso (use vacío o "access" por compatibilidad).
+func (s *TokenService) ParseAccessToken(tokenString string) (*Claims, error) {
+	claims, err := s.parseToken(tokenString)
+	if err != nil {
+		return nil, err
+	}
+	if claims.Use != "" && claims.Use != tokenUseAccess {
+		return nil, errors.New("not an access token")
+	}
+	return claims, nil
 }
 
 func (s *TokenService) parseToken(tokenString string) (*Claims, error) {

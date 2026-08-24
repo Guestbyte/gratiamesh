@@ -1,0 +1,529 @@
+---
+import V2Layout from '@layouts/V2Layout.astro';
+import PageStyles from '@components/v2/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<V2Layout title="Tools" activeSection="Build" activeRail="Tools">
+  <PageStyles />
+  <script src="/lib/ui/code-editor.js" is:inline></script>
+  <!-- Tools v2 — tools lógicas expuestas a los agentes (MCP, API, SQL, RAG). -->
+  <div class="g2-page" x-data="g2Tools()" x-init="load()">
+    <header class="g2-page__header">
+      <div>
+        <h1 class="g2-page__title">Tools</h1>
+        <p class="g2-page__sub">Logical tools exposed to agents (MCP, API, SQL, RAG).</p>
+      </div>
+      <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-tools-new">
+        + New tool
+      </button>
+    </header>
+
+    <div class="g2-kpis" data-testid="v2-tools-kpis">
+      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': typeFilter === '' && statusFilter === '' && sandboxFilter === '' }" @click="clearFilters()" data-testid="v2-tools-kpi-all">
+        <span class="g2-kpi__label">Total</span>
+        <span class="g2-kpi__value" x-text="tools.length"></span>
+      </button>
+      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'enabled' }" @click="setStatusFilter(statusFilter === 'enabled' ? '' : 'enabled')" data-testid="v2-tools-kpi-enabled">
+        <span class="g2-kpi__label">Enabled</span>
+        <span class="g2-kpi__value" x-text="countEnabled"></span>
+      </button>
+      <template x-for="k in typeCounts" :key="k.key">
+        <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': typeFilter === k.key }" @click="setTypeFilter(typeFilter === k.key ? '' : k.key)">
+          <span class="g2-kpi__label" x-text="k.label"></span>
+          <span class="g2-kpi__value" x-text="k.count"></span>
+        </button>
+      </template>
+    </div>
+
+    <div class="g2-toolbar">
+      <div class="g2-toolbar__search">
+        <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
+        <input x-model="q" type="search" placeholder="Filter by name, type or description…" class="g2-input" data-testid="v2-tools-search" />
+      </div>
+      <select x-model="typeFilter" class="g2-input g2-input--select" data-testid="v2-tools-type">
+        <option value="">All types</option>
+        <option value="mcp">MCP</option>
+        <option value="api">API</option>
+        <option value="sql">SQL</option>
+        <option value="rag">RAG</option>
+      </select>
+      <select x-model="sandboxFilter" class="g2-input g2-input--select" data-testid="v2-tools-sandbox">
+        <option value="">All sandboxes</option>
+        <template x-for="s in sandboxFilterOptions" :key="s">
+          <option :value="s" x-text="s"></option>
+        </template>
+      </select>
+      <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-tools-status">
+        <option value="">Any status</option>
+        <option value="enabled">Enabled</option>
+        <option value="disabled">Disabled</option>
+      </select>
+      <span class="g2-toolbar__count" x-text="`${filteredTools.length} of ${tools.length}`"></span>
+    </div>
+
+    <div class="g2-bulk-bar" x-cloak x-show="selectedIds.length > 0" :class="{ 'g2-bulk-bar--show': selectedIds.length > 0 }" data-testid="v2-tools-bulk">
+      <span class="g2-bulk-bar__count" x-text="`${selectedIds.length} selected`"></span>
+      <button type="button" class="g2-btn g2-btn--danger" @click="bulkDelete()" :disabled="saving" data-testid="v2-tools-bulk-delete">Delete selected</button>
+      <button type="button" class="g2-btn g2-btn--ghost" @click="selectedIds = []">Clear</button>
+    </div>
+
+    <div class="g2-table-wrap">
+      <div x-show="loading" class="g2-empty">Loading…</div>
+      <table x-show="!loading && filteredTools.length" class="g2-table" data-testid="v2-tools-table">
+        <thead>
+          <tr>
+            <th style="width:28px">
+              <input type="checkbox" class="g2-checkbox" :checked="allSelected" @change="toggleAll($event.target.checked)" aria-label="Select all tools" data-testid="v2-tools-select-all" />
+            </th>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Sandbox</th>
+            <th>Description</th>
+            <th>Status</th>
+            <th class="g2-table__th-actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="t in filteredTools" :key="t.id">
+            <tr>
+              <td>
+                <input type="checkbox" class="g2-checkbox" :checked="selectedIds.includes(t.id)" @change="toggleSelect(t.id)" :aria-label="`Select ${t.name}`" />
+              </td>
+              <td>
+                <span class="g2-cell-mono g2-cell-name" x-text="t.name"></span>
+              </td>
+              <td>
+                <span class="g2-badge" :class="typeBadge(t)" x-text="typeLabel(t)"></span>
+              </td>
+              <td class="g2-cell-muted" x-text="sandboxName(t) || '—'"></td>
+              <td class="g2-cell-muted" x-text="truncate(descOf(t), 60)"></td>
+              <td>
+                <span class="g2-status" :class="t.enabled ? 'ok' : 'off'" x-text="t.enabled ? 'enabled' : 'disabled'"></span>
+              </td>
+              <td class="g2-table__td-actions">
+                <button type="button" class="g2-icon-btn" title="Edit" @click="openEdit(t)" data-testid="v2-tools-edit">✏️</button>
+                <button type="button" class="g2-icon-btn g2-icon-btn--danger" title="Delete" @click="openDelete(t)" data-testid="v2-tools-delete">🗑</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <p x-show="!loading && !filteredTools.length" class="g2-empty">No tools match the current filters.</p>
+    </div>
+
+    <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="closeModal()">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-label="Tool form">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="editing ? 'Edit tool' : 'New tool'"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeModal()" aria-label="Close">✕</button>
+        </header>
+        <form class="g2-dialog__body" @submit.prevent="save()">
+          <div class="g2-form-grid">
+            <label class="g2-field">
+              <span class="g2-field__label">Name *</span>
+              <input x-model="form.name" type="text" placeholder="add" required class="g2-input g2-cell-mono" data-testid="v2-tools-form-name" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label">Type</span>
+              <select x-model="form.type" class="g2-input g2-input--select" data-testid="v2-tools-form-type" @change="onTypeChange()">
+                <option value="mcp">MCP</option>
+                <option value="api">API</option>
+                <option value="sql">SQL</option>
+                <option value="rag">RAG</option>
+              </select>
+            </label>
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label">Description</span>
+              <textarea x-model="form.description" rows="2" placeholder="For the LLM tool picker" class="g2-input" data-testid="v2-tools-form-description"></textarea>
+            </label>
+          </div>
+
+          <div x-show="form.type === 'mcp'" class="g2-form-grid">
+            <label class="g2-field">
+              <span class="g2-field__label">MCP server</span>
+              <select x-model="form.mcpServer" class="g2-input g2-input--select" data-testid="v2-tools-form-mcp-server" @change="onMcpServerChange()">
+                <option value="">Select MCP server…</option>
+                <template x-for="m in mcpServers" :key="m.id">
+                  <option :value="m.name" x-text="m.name"></option>
+                </template>
+              </select>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label">MCP command</span>
+              <select x-model="form.mcpCommand" class="g2-input g2-input--select" data-testid="v2-tools-form-mcp-command">
+                <option value="">Select command…</option>
+                <template x-for="c in mcpCommands" :key="c.name">
+                  <option :value="c.name" x-text="c.enabled === false ? `${c.name} (disabled)` : c.name"></option>
+                </template>
+              </select>
+            </label>
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label">Execution timeout (seconds)</span>
+              <input x-model.number="form.timeoutSec" type="number" min="1" max="3600" class="g2-input" />
+              <p class="g2-field__hint">Hard limit in the MCP pod. Default 60s. Agent waits up to this + 5s grace.</p>
+            </label>
+            <div class="g2-field g2-field--span">
+              <span class="g2-field__label">Input schema (JSON)</span>
+              <div id="v2-tool-schema-editor" class="g2-code-editor-mount"></div>
+              <p class="g2-field__hint">MCP commands are defined in each sandbox. Manage them at <a href="/v2/build/sandboxes">Build → Sandboxes</a>.</p>
+            </div>
+          </div>
+
+          <div x-show="form.type !== 'mcp'" class="g2-field g2-field--span">
+            <span class="g2-field__label">Config (JSON)</span>
+            <div id="v2-tool-config-editor" class="g2-code-editor-mount"></div>
+          </div>
+
+          <div class="g2-switch-row">
+            <label class="g2-switch">
+              <input x-model="form.enabled" type="checkbox" data-testid="v2-tools-form-enabled" />
+              <span class="g2-switch__track" aria-hidden="true"></span>
+            </label>
+            <span class="g2-field__label">Enabled</span>
+          </div>
+
+          <p x-show="error" x-cloak class="g2-error" x-text="error"></p>
+
+          <footer class="g2-dialog__footer">
+            <button type="button" class="g2-btn" @click="closeModal()">Cancel</button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving" x-text="saving ? 'Saving…' : (editing ? 'Save' : 'Create')" data-testid="v2-tools-save"></button>
+          </footer>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      window.Alpine.data('g2Tools', () => ({
+        tools: [],
+        mcpServers: [],
+        sandboxes: [],
+        commandsBySandbox: {},
+        mcpCommands: [],
+        loading: true,
+        saving: false,
+        q: '',
+        typeFilter: '',
+        statusFilter: '',
+        sandboxFilter: '',
+        selectedIds: [],
+        modalOpen: false,
+        editing: false,
+        editingId: '',
+        error: '',
+        form: { name: '', type: 'mcp', description: '', enabled: true, mcpServer: '', mcpCommand: '', timeoutSec: 60, schemaText: '', configText: '{}' },
+
+        get countEnabled() { return this.tools.filter((t) => t.enabled).length; },
+        get allSelected() {
+          return this.filteredTools.length > 0 && this.filteredTools.every((t) => this.selectedIds.includes(t.id));
+        },
+        typeLabel(t) { return String(t.toolType || t.tool_type || 'custom').toUpperCase(); },
+        typeOf(t) { return String(t.toolType || t.tool_type || 'custom').toLowerCase(); },
+        typeBadge(t) {
+          const v = this.typeOf(t);
+          if (v === 'mcp') return 'g2-badge--brand';
+          if (v === 'api') return 'g2-badge--warn';
+          return 'g2-badge--neutral';
+        },
+        descOf(t) {
+          const d = t.description;
+          if (d && typeof d === 'object' && 'String' in d) return d.String || '';
+          return d || '';
+        },
+        parseConfig(raw) {
+          if (!raw) return {};
+          if (typeof raw === 'object' && !Array.isArray(raw)) return raw;
+          try {
+            if (typeof raw !== 'string') return {};
+            if (raw.startsWith('{') || raw.startsWith('[')) return JSON.parse(raw);
+            return JSON.parse(atob(raw));
+          } catch (_e) { return {}; }
+        },
+        sandboxName(t) {
+          return this.parseConfig(t.config).mcp_server_name || '';
+        },
+        get typeCounts() {
+          const map = {};
+          for (const t of this.tools) {
+            const k = this.typeOf(t) || 'other';
+            map[k] = (map[k] || 0) + 1;
+          }
+          return Object.entries(map).map(([key, count]) => ({ key, label: key.toUpperCase(), count }));
+        },
+        get sandboxFilterOptions() {
+          const names = new Set();
+          for (const t of this.tools) {
+            const n = this.sandboxName(t);
+            if (n) names.add(n);
+          }
+          for (const s of this.sandboxes) {
+            if (s.name) names.add(s.name);
+          }
+          for (const m of this.mcpServers) {
+            if (m.name) names.add(m.name);
+          }
+          return [...names].sort();
+        },
+        truncate(s, n) {
+          if (!s) return '—';
+          const str = String(s);
+          return str.length > n ? str.slice(0, n) + '…' : str;
+        },
+        get filteredTools() {
+          const query = this.q.trim().toLowerCase();
+          return this.tools.filter((t) => {
+            const tt = this.typeOf(t);
+            const desc = this.descOf(t);
+            const hay = `${t.name} ${tt} ${desc}`.toLowerCase();
+            if (query && !hay.includes(query)) return false;
+            if (this.typeFilter && tt !== this.typeFilter) return false;
+            if (this.statusFilter === 'enabled' && !t.enabled) return false;
+            if (this.statusFilter === 'disabled' && t.enabled) return false;
+            if (this.sandboxFilter && this.sandboxName(t) !== this.sandboxFilter) return false;
+            return true;
+          });
+        },
+        setTypeFilter(v) { this.typeFilter = v; this.selectedIds = []; },
+        setStatusFilter(v) { this.statusFilter = v; this.selectedIds = []; },
+        clearFilters() { this.typeFilter = ''; this.statusFilter = ''; this.sandboxFilter = ''; this.selectedIds = []; },
+        toggleSelect(id) {
+          this.selectedIds = this.selectedIds.includes(id)
+            ? this.selectedIds.filter((x) => x !== id)
+            : [...this.selectedIds, id];
+        },
+        toggleAll(checked) {
+          this.selectedIds = checked ? this.filteredTools.map((t) => t.id) : [];
+        },
+
+        async load() {
+          this.loading = true;
+          try {
+            const [tr, mr, sr] = await Promise.all([
+              fetch('/api/v1/tools', { credentials: 'include' }),
+              fetch('/api/v1/mcp/servers', { credentials: 'include' }),
+              fetch('/api/v1/sandboxes', { credentials: 'include' }),
+            ]);
+            this.tools = (tr.ok ? await tr.json() : []) || [];
+            this.mcpServers = (mr.ok ? await mr.json() : []) || [];
+            this.sandboxes = (sr.ok ? await sr.json() : []) || [];
+            const cmds = {};
+            await Promise.all(this.sandboxes.map(async (s) => {
+              try {
+                const r = await fetch('/api/v1/sandboxes/' + s.id + '/commands', { credentials: 'include' });
+                cmds[s.id] = r.ok ? (await r.json()) || [] : [];
+              } catch (_e) { cmds[s.id] = []; }
+            }));
+            this.commandsBySandbox = cmds;
+          } catch (_e) {
+            this.tools = [];
+          } finally {
+            this.loading = false;
+          }
+        },
+
+        commandsForMcp(mcpName) {
+          const sb = this.sandboxes.find((s) => {
+            const linked = this.mcpServers.find((m) => m.id === (s.mcpServerId || s.mcp_server_id));
+            return linked?.name === mcpName || s.name === mcpName;
+          });
+          return sb ? (this.commandsBySandbox[sb.id] || []) : [];
+        },
+        onMcpServerChange() {
+          this.mcpCommands = this.commandsForMcp(this.form.mcpServer);
+          if (!this.mcpCommands.some((c) => c.name === this.form.mcpCommand)) this.form.mcpCommand = '';
+        },
+        async onTypeChange() {
+          await this.mountEditors();
+        },
+
+        blankForm() {
+          return { name: '', type: 'mcp', description: '', enabled: true, mcpServer: '', mcpCommand: '', timeoutSec: 60, schemaText: JSON.stringify({ type: 'object', properties: {} }, null, 2), configText: '{}' };
+        },
+        async openCreate() {
+          this.editing = false;
+          this.editingId = '';
+          this.error = '';
+          this.form = this.blankForm();
+          this.mcpCommands = [];
+          this.modalOpen = true;
+          await this.$nextTick();
+          await this.mountEditors();
+        },
+        async openEdit(t) {
+          this.editing = true;
+          this.editingId = t.id;
+          this.error = '';
+          const cfg = this.parseConfig(t.config);
+          const type = this.typeOf(t);
+          this.form = {
+            name: t.name || '',
+            type,
+            description: this.descOf(t),
+            enabled: t.enabled !== false,
+            mcpServer: cfg.mcp_server_name || '',
+            mcpCommand: cfg.mcp_tool_name || t.name || '',
+            timeoutSec: Math.max(1, Math.round((cfg.timeout_ms || 60000) / 1000)),
+            schemaText: JSON.stringify(cfg.input_schema || { type: 'object' }, null, 2),
+            configText: JSON.stringify(type === 'mcp' ? {} : cfg, null, 2),
+          };
+          this.mcpCommands = this.commandsForMcp(this.form.mcpServer);
+          this.modalOpen = true;
+          await this.$nextTick();
+          await this.mountEditors();
+        },
+        closeModal() {
+          this.modalOpen = false;
+          if (window.GMCodeEditor) {
+            GMCodeEditor.dispose('v2-tool-schema');
+            GMCodeEditor.dispose('v2-tool-config');
+          }
+        },
+        async mountEditors() {
+          if (!window.GMCodeEditor) return;
+          const type = this.form.type;
+          if (type === 'mcp') {
+            GMCodeEditor.dispose('v2-tool-config');
+            const el = document.getElementById('v2-tool-schema-editor');
+            if (!el) return;
+            await GMCodeEditor.create(el, { id: 'v2-tool-schema', language: 'json', value: this.form.schemaText, height: '180px' });
+          } else {
+            GMCodeEditor.dispose('v2-tool-schema');
+            const el = document.getElementById('v2-tool-config-editor');
+            if (!el) return;
+            await GMCodeEditor.create(el, { id: 'v2-tool-config', language: 'json', value: this.form.configText, height: '220px' });
+          }
+        },
+
+        async save() {
+          if (!this.form.name.trim()) {
+            this.error = 'Name is required.';
+            return;
+          }
+          let config = {};
+          if (this.form.type === 'mcp') {
+            let inputSchema = { type: 'object' };
+            try {
+              inputSchema = JSON.parse((window.GMCodeEditor && GMCodeEditor.getValue('v2-tool-schema')) || this.form.schemaText || '{}');
+            } catch (_e) {
+              this.error = 'Invalid input schema JSON.';
+              return;
+            }
+            config = {
+              mcp_server_name: this.form.mcpServer,
+              mcp_tool_name: this.form.mcpCommand,
+              timeout_ms: Math.max(1, parseInt(this.form.timeoutSec, 10) || 60) * 1000,
+              input_schema: inputSchema,
+            };
+          } else {
+            try {
+              config = JSON.parse((window.GMCodeEditor && GMCodeEditor.getValue('v2-tool-config')) || this.form.configText || '{}');
+            } catch (_e) {
+              this.error = 'Invalid config JSON.';
+              return;
+            }
+          }
+          this.saving = true;
+          this.error = '';
+          const body = {
+            name: this.form.name.trim(),
+            tool_type: this.form.type,
+            description: (this.form.description || '').trim(),
+            config,
+            enabled: !!this.form.enabled,
+          };
+          try {
+            const url = this.editing ? '/api/v1/tools/' + this.editingId : '/api/v1/tools';
+            const res = await fetch(url, {
+              method: this.editing ? 'PUT' : 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify(body),
+            });
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              this.error = data.error || 'Could not save the tool.';
+              return;
+            }
+            if (this.form.type === 'mcp') await this.syncLinkedCommandTimeout();
+            this.closeModal();
+            await this.load();
+          } catch (_e) {
+            this.error = 'An error occurred. Try again.';
+          } finally {
+            this.saving = false;
+          }
+        },
+        async syncLinkedCommandTimeout() {
+          const mcpName = this.form.mcpServer;
+          const commandName = this.form.mcpCommand;
+          const timeoutSec = Math.max(1, parseInt(this.form.timeoutSec, 10) || 60);
+          const sb = this.sandboxes.find((s) => {
+            const linked = this.mcpServers.find((m) => m.id === (s.mcpServerId || s.mcp_server_id));
+            return linked?.name === mcpName || s.name === mcpName;
+          });
+          if (!sb) return;
+          const cmd = (this.commandsBySandbox[sb.id] || []).find((c) => c.name === commandName);
+          if (!cmd) return;
+          const desc = cmd.description?.String || cmd.description || '';
+          const schema = cmd.inputSchema || cmd.input_schema || { type: 'object' };
+          await fetch(`/api/v1/sandboxes/${sb.id}/commands/${cmd.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({
+              name: cmd.name,
+              description: desc,
+              source_code: cmd.sourceCode || cmd.source_code || '',
+              enabled: cmd.enabled !== false,
+              input_schema: schema,
+              execution_timeout_sec: timeoutSec,
+            }),
+          });
+        },
+
+        async openDelete(t) {
+          const ok = await window.sofiaConfirm({
+            title: 'Delete tool',
+            message: `Delete ${t.name}? This can't be undone.`,
+            confirmText: 'Delete',
+            danger: true,
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            await fetch('/api/v1/tools/' + t.id, { method: 'DELETE', credentials: 'include' });
+            await this.load();
+          } finally {
+            this.saving = false;
+          }
+        },
+        async bulkDelete() {
+          if (!this.selectedIds.length) return;
+          const ok = await window.sofiaConfirm({
+            title: 'Delete tools',
+            message: `Delete ${this.selectedIds.length} tools? This can't be undone.`,
+            confirmText: 'Delete',
+            danger: true,
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            await Promise.all(this.selectedIds.map((id) => fetch('/api/v1/tools/' + id, { method: 'DELETE', credentials: 'include' })));
+            this.selectedIds = [];
+            await this.load();
+          } finally {
+            this.saving = false;
+          }
+        },
+      }));
+    });
+  </script>
+
+  <style>
+    .g2-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .g2-field--span { grid-column: 1 / -1; }
+  </style>
+</V2Layout>

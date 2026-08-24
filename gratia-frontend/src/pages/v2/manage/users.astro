@@ -1,12 +1,14 @@
 ---
 import V2Layout from '@layouts/V2Layout.astro';
+import PageStyles from '@components/v2/PageStyles.astro';
 
 export const prerender = true;
 ---
 
 <V2Layout title="Users" activeSection="Manage" activeRail="Users">
+  <PageStyles />
   <!-- Users v2 — CRUD declarativo con Alpine sobre /api/v1/users (misma cookie). -->
-  <div class="g2-page" x-data="g2Users()" x-init="load()">
+  <div class="g2-page" x-data="g2Users()" x-init="init()">
     <!-- Page header -->
     <header class="g2-page__header">
       <div>
@@ -17,6 +19,40 @@ export const prerender = true;
         + <span data-i18n="users.newUser"><span data-i18n="users.newUser">New user</span></span>
       </button>
     </header>
+
+    <!-- Summary KPIs (click = role filter) -->
+    <div class="g2-kpis">
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': roleFilter === '' }"
+        @click="roleFilter = ''"
+        data-testid="v2-users-kpi-all"
+      >
+        <span class="g2-kpi__label">Total</span>
+        <span class="g2-kpi__value" x-text="users.length"></span>
+      </button>
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': roleFilter === 'admin' }"
+        @click="roleFilter = 'admin'"
+        data-testid="v2-users-kpi-admins"
+      >
+        <span class="g2-kpi__label">Admins</span>
+        <span class="g2-kpi__value" x-text="countRole('admin')"></span>
+      </button>
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': roleFilter === 'user' }"
+        @click="roleFilter = 'user'"
+        data-testid="v2-users-kpi-users"
+      >
+        <span class="g2-kpi__label">Users</span>
+        <span class="g2-kpi__value" x-text="countRole('user')"></span>
+      </button>
+    </div>
 
     <!-- Toolbar: search + filters -->
     <div class="g2-toolbar">
@@ -43,17 +79,27 @@ export const prerender = true;
       <span class="g2-toolbar__count" x-text="`${filteredUsers.length} of ${users.length}`"></span>
     </div>
 
+    <!-- Bulk bar -->
+    <div class="g2-bulk-bar" x-cloak x-show="selectedIds.length > 0" :class="{ 'g2-bulk-bar--show': selectedIds.length > 0 }" data-testid="v2-users-bulk">
+      <span class="g2-bulk-bar__count" x-text="`${selectedIds.length} selected`"></span>
+      <button type="button" class="g2-btn g2-btn--danger" @click="bulkDelete()" :disabled="saving" data-testid="v2-users-bulk-delete">Delete selected</button>
+      <button type="button" class="g2-btn g2-btn--ghost" @click="selectedIds = []">Clear</button>
+    </div>
+
     <!-- Table -->
     <div class="g2-table-wrap">
       <div x-show="loading" class="g2-empty">Loading…</div>
       <table x-show="!loading && filteredUsers.length" class="g2-table" data-testid="v2-users-table">
         <thead>
           <tr>
+            <th style="width:28px">
+              <input type="checkbox" class="g2-checkbox" :checked="allSelected" @change="toggleAll($event.target.checked)" aria-label="Select all users" data-testid="v2-users-select-all" />
+            </th>
             <th data-i18n="users.colUser">User</th>
             <th data-i18n="users.colEmail">Email</th>
             <th data-i18n="users.colRole">Role</th>
             <th data-i18n="users.colStatus">Status</th>
-            <th data-i18n="users.colApiKey">API key</th>
+            <th data-i18n="users.colLastKeyUse">Last API key use</th>
             <th data-i18n="users.colCreated">Created</th>
             <th class="g2-table__th-actions" data-i18n="users.colActions">Actions</th>
           </tr>
@@ -61,6 +107,16 @@ export const prerender = true;
         <tbody>
           <template x-for="u in filteredUsers" :key="u.id">
             <tr>
+              <td>
+                <input
+                  type="checkbox"
+                  class="g2-checkbox"
+                  :checked="selectedIds.includes(u.id)"
+                  @change="toggleSelect(u.id)"
+                  :aria-label="`Select ${u.name || u.email}`"
+                  data-testid="v2-users-select"
+                />
+              </td>
               <td>
                 <span class="g2-avatar" x-text="(u.name || u.email || '?').slice(0,1).toUpperCase()"></span>
                 <span class="g2-cell-name" x-text="u.name || u.email"></span>
@@ -72,10 +128,8 @@ export const prerender = true;
               <td>
                 <span class="g2-status" :class="u.enabled ? 'ok' : 'off'" x-text="u.enabled ? 'enabled' : 'disabled'"></span>
               </td>
-              <td>
-                <span class="g2-status" :class="u.has_api_key ? 'ok' : 'muted'">
-                  <span x-text="u.has_api_key ? 'sl_' : '—'"></span>
-                </span>
+              <td class="g2-cell-muted">
+                <span x-text="u.last_api_key_used_at ? fmtDate(u.last_api_key_used_at) : (u.has_api_key ? t('users.neverUsed', 'Never used') : '—')"></span>
               </td>
               <td class="g2-cell-muted" x-text="fmtDate(u.createdAt)"></td>
               <td class="g2-table__td-actions">
@@ -133,10 +187,13 @@ export const prerender = true;
               </label>
             </div>
           </fieldset>
-          <label class="g2-field g2-field--inline" x-show="editing">
-            <input x-model="form.enabled" type="checkbox" class="g2-checkbox" />
+          <div class="g2-switch-row" x-show="editing">
+            <label class="g2-switch">
+              <input x-model="form.enabled" type="checkbox" />
+              <span class="g2-switch__track" aria-hidden="true"></span>
+            </label>
             <span class="g2-field__label" data-i18n="users.enabled"><span data-i18n="users.enabled">Enabled</span></span>
-          </label>
+          </div>
 
           <p x-show="error" x-cloak class="g2-error" x-text="error"></p>
 
@@ -193,14 +250,20 @@ export const prerender = true;
         users: [],
         loading: true,
         saving: false,
+        currentUser: null,
         q: '',
         roleFilter: '',
         statusFilter: '',
+        selectedIds: [],
         modalOpen: false,
         editing: false,
         form: { id: '', name: '', email: '', password: '', role: 'user', enabled: true },
         deleteTarget: null,
         apiKey: '',
+
+        t(key, fallback, params) {
+          return window.t(key, fallback, params);
+        },
 
         get filteredUsers() {
           const q = this.q.trim().toLowerCase();
@@ -213,9 +276,24 @@ export const prerender = true;
           });
         },
 
+        countRole(role) {
+          return this.users.filter((u) => u.role === role).length;
+        },
+
+        async init() {
+          await this.load();
+          // "Editar perfil" desde el header navega con ?edit=me.
+          const params = new URLSearchParams(window.location.search);
+          if (params.get('edit') === 'me' && this.currentUser) {
+            this.openEdit(this.currentUser);
+          }
+        },
+
         async load() {
           this.loading = true;
           try {
+            const meRes = await fetch('/api/v1/auth/me', { credentials: 'include' });
+            if (meRes.ok) this.currentUser = await meRes.json();
             const res = await fetch('/api/v1/users', { credentials: 'include' });
             if (!res.ok) throw new Error('unauthorized');
             const data = await res.json();
@@ -224,6 +302,45 @@ export const prerender = true;
             this.users = [];
           } finally {
             this.loading = false;
+          }
+        },
+
+        openEditMe() {
+          if (this.currentUser) this.openEdit(this.currentUser);
+        },
+
+        get allSelected() {
+          return this.filteredUsers.length > 0 && this.filteredUsers.every((u) => this.selectedIds.includes(u.id));
+        },
+
+        toggleSelect(id) {
+          this.selectedIds = this.selectedIds.includes(id)
+            ? this.selectedIds.filter((x) => x !== id)
+            : [...this.selectedIds, id];
+        },
+        toggleAll(checked) {
+          this.selectedIds = checked ? this.filteredUsers.map((u) => u.id) : [];
+        },
+
+        async bulkDelete() {
+          const ids = this.selectedIds;
+          if (!ids.length) return;
+          const ok = await window.sofiaConfirm({
+            message: this.t('users.bulkDeleteConfirm', `Delete ${ids.length} users? This can't be undone.`, { n: ids.length }),
+            title: this.t('users.bulkDeleteTitle', 'Delete users'),
+            confirmText: this.t('common.delete', 'Delete'),
+            danger: true,
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            await Promise.all(ids.map((id) => fetch('/api/v1/users/' + id, { method: 'DELETE', credentials: 'include' })));
+          } catch (_e) {
+            /* best effort; reload reflects outcome */
+          } finally {
+            this.saving = false;
+            this.selectedIds = [];
+            await this.load();
           }
         },
 

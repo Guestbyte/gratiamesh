@@ -60,7 +60,7 @@ export const prerender = true;
     </div>
 
     <!-- Bulk bar -->
-    <div class="g2-bulk-bar" :class="{ 'g2-bulk-bar--show': selectedIds.length > 0 }" data-testid="v2-dlq-bulk">
+    <div class="g2-bulk-bar" x-cloak x-show="selectedIds.length > 0" :class="{ 'g2-bulk-bar--show': selectedIds.length > 0 }" data-testid="v2-dlq-bulk">
       <span class="g2-bulk-bar__count" x-text="`${selectedIds.length} selected`"></span>
       <button type="button" class="g2-btn" @click="bulkAction('retry')" :disabled="!selectedIds.length">Requeue selected</button>
       <button type="button" class="g2-btn g2-btn--danger" @click="bulkAction('delete')" :disabled="!selectedIds.length">Delete selected</button>
@@ -250,10 +250,11 @@ export const prerender = true;
 
         changePage(delta) { this.page = Math.max(1, this.page + delta); this.load(); },
 
-        toggleSelect(j) {
-          const i = this.selectedIds.indexOf(j.id);
-          if (i >= 0) this.selectedIds.splice(i, 1);
-          else this.selectedIds.push(j.id);
+        toggleSelect(id) {
+          const i = this.selectedIds.indexOf(id);
+          this.selectedIds = i >= 0
+            ? this.selectedIds.filter((x) => x !== id)
+            : [...this.selectedIds, id];
         },
         clearSelection() { this.selectedIds = []; },
         toggleAll(checked) {

@@ -338,7 +338,7 @@ func TestSandboxCommand(w http.ResponseWriter, r *http.Request) {
 		mcpURL = operator.InternalMCPURL(cfg.K8sName, ns)
 	}
 
-	result, err := tools.InvokeMCPToolAtURL(ctx, mcpURL, cmd.Name, req.Arguments, 30000)
+	result, err := tools.InvokeMCPToolAtURL(ctx, mcpURL, cmd.Name, req.Arguments, int(cmd.ExecutionTimeoutSec)*1000)
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadGateway, err.Error())
 		return

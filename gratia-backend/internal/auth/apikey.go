@@ -133,7 +133,7 @@ func ResolveBearer(ctx context.Context, queries *db.Queries, tokenSvc *TokenServ
 		}
 		return user.ID, nil
 	}
-	claims, err := tokenSvc.parseToken(token)
+	claims, err := tokenSvc.ParseAccessToken(token)
 	if err != nil {
 		return uuid.Nil, errors.New("invalid token")
 	}

@@ -289,11 +289,10 @@ WHERE status = 'running'
   AND heartbeat_at = started_at
   AND started_at < now() - make_interval(secs => @orphan_secs::int);
 
--- name: PurgeOldCompletedBackgroundJobs :execrows
+-- name: PurgeOldBackgroundJobs :execrows
+-- Drops jobs of any status whose created_at is older than retention_days.
 DELETE FROM gratia.background_jobs
-WHERE status = 'completed'
-  AND completed_at IS NOT NULL
-  AND completed_at < now() - make_interval(days => @retention_days::int);
+WHERE created_at < now() - make_interval(days => @retention_days::int);
 
 -- name: ListBackgroundJobsAdmin :many
 SELECT * FROM gratia.background_jobs
@@ -314,6 +313,7 @@ AND (
     OR kind ILIKE '%' || sqlc.narg('search')::text || '%'
     OR COALESCE(last_error, '') ILIKE '%' || sqlc.narg('search')::text || '%'
     OR args::text ILIKE '%' || sqlc.narg('search')::text || '%'
+    OR id::text ILIKE '%' || sqlc.narg('search')::text || '%'
 )
 ORDER BY created_at DESC, id DESC
 LIMIT sqlc.arg('limit') OFFSET sqlc.arg('offset');
@@ -337,6 +337,7 @@ AND (
     OR kind ILIKE '%' || sqlc.narg('search')::text || '%'
     OR COALESCE(last_error, '') ILIKE '%' || sqlc.narg('search')::text || '%'
     OR args::text ILIKE '%' || sqlc.narg('search')::text || '%'
+    OR id::text ILIKE '%' || sqlc.narg('search')::text || '%'
 );
 
 -- name: GetBackgroundJobByID :one
