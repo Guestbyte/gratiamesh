@@ -78,7 +78,7 @@ export const prerender = true;
         <input
           x-model="q"
           type="search"
-          placeholder="Search kind, args or error…"
+          placeholder="Search ID, kind, args or error…"
           class="g2-input"
           @input.debounce.300ms="load()"
           data-testid="v2-jobs-search"
@@ -101,7 +101,7 @@ export const prerender = true;
     </div>
 
     <!-- Bulk bar -->
-    <div class="g2-bulk-bar" :class="{ 'g2-bulk-bar--show': selectedIds.length > 0 }" data-testid="v2-jobs-bulk">
+    <div class="g2-bulk-bar" x-cloak x-show="selectedIds.length > 0" :class="{ 'g2-bulk-bar--show': selectedIds.length > 0 }" data-testid="v2-jobs-bulk">
       <span class="g2-bulk-bar__count" x-text="`${selectedIds.length} selected`"></span>
       <button type="button" class="g2-btn" @click="bulkAction('retry')" :disabled="!selectedIds.length">Requeue selected</button>
       <button type="button" class="g2-btn" @click="bulkAction('cancel')" :disabled="!selectedIds.length">Cancel selected</button>
@@ -332,10 +332,10 @@ export const prerender = true;
 
         changePage(delta) { this.page = Math.max(1, this.page + delta); this.load(); },
 
-        toggleSelect(j) {
-          const i = this.selectedIds.indexOf(j.id);
-          if (i >= 0) this.selectedIds.splice(i, 1);
-          else this.selectedIds.push(j.id);
+        toggleSelect(id) {
+          this.selectedIds = this.selectedIds.includes(id)
+            ? this.selectedIds.filter((x) => x !== id)
+            : [...this.selectedIds, id];
         },
         clearSelection() { this.selectedIds = []; },
         toggleAll(checked) {
@@ -366,6 +366,16 @@ export const prerender = true;
 
         async bulkAction(action) {
           if (!this.selectedIds.length) return;
+          const destructive = action === 'delete' || action === 'cancel';
+          if (destructive) {
+            const ok = await window.sofiaConfirm({
+              title: action === 'delete' ? 'Delete jobs' : 'Cancel jobs',
+              message: `${action === 'delete' ? 'Delete' : 'Cancel'} ${this.selectedIds.length} selected job(s)?`,
+              confirmText: action === 'delete' ? 'Delete' : 'Cancel',
+              danger: action === 'delete',
+            });
+            if (!ok) return;
+          }
           const ids = this.selectedIds.slice(0, 200);
           await fetch(`/api/v1/admin/background-jobs/bulk/${action}`, {
             method: 'POST',
@@ -377,6 +387,16 @@ export const prerender = true;
         },
 
         async filterAction(action) {
+          const destructive = action === 'delete' || action === 'cancel';
+          if (destructive) {
+            const ok = await window.sofiaConfirm({
+              title: action === 'delete' ? 'Delete matching jobs' : 'Cancel matching jobs',
+              message: `${action === 'delete' ? 'Delete' : 'Cancel'} all jobs matching the current filters?`,
+              confirmText: action === 'delete' ? 'Delete' : 'Cancel',
+              danger: action === 'delete',
+            });
+            if (!ok) return;
+          }
           const body = {
             status: this.statusFilter || '',
             kind: this.kindFilter || '',

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"gratia/internal/db"
 	"gratia/internal/httpx"
@@ -278,10 +279,25 @@ func UpdateSandboxCommand(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	existing, err := q.GetSandboxCommandByID(ctx, cmdID)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "command not found")
+		return
+	}
+	if existing.SandboxID != sandboxID {
+		httpx.WriteError(w, http.StatusNotFound, "command not found")
+		return
+	}
 	inputSchema := req.InputSchema
 	if len(inputSchema) == 0 {
 		inputSchema = []byte(`{"type":"object"}`)
 	}
+	sourceVersions := appendSandboxCommandSourceVersion(
+		existing.SourceVersions,
+		existing.SourceCode,
+		req.SourceCode,
+		time.Now().UTC(),
+	)
 	item, err := q.UpdateSandboxCommand(ctx, db.UpdateSandboxCommandParams{
 		ID:                  cmdID,
 		Name:                strings.TrimSpace(req.Name),
@@ -292,6 +308,7 @@ func UpdateSandboxCommand(w http.ResponseWriter, r *http.Request) {
 		SourceLanguage:      lang,
 		Enabled:             req.Enabled,
 		ExecutionTimeoutSec: normalizeExecutionTimeoutSec(req.ExecutionTimeoutSec),
+		SourceVersions:      sourceVersions,
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/sandboxes", err)

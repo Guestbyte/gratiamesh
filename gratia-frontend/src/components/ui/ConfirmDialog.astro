@@ -34,6 +34,8 @@
       cancelBtn.textContent = cancelText;
       cancelBtn.hidden = !!infoOnly;
       okBtn.className = danger ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
+      okBtn.setAttribute('data-variant', danger ? 'danger' : 'primary');
+      cancelBtn.className = 'btn btn-ghost btn-sm';
       if (typeof closeAllOverlayModals === 'function') closeAllOverlayModals();
       dialog.showModal();
     });

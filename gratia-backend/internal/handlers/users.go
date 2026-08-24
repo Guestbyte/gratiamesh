@@ -14,28 +14,30 @@ import (
 )
 
 type userAPI struct {
-	ID         uuid.UUID          `json:"id"`
-	Email      string             `json:"email"`
-	Name       string             `json:"name"`
-	Role       string             `json:"role"`
-	Enabled    bool               `json:"enabled"`
-	CreatedAt  pgtype.Timestamptz `json:"createdAt"`
-	UpdatedAt  pgtype.Timestamptz `json:"updatedAt"`
-	TokenQuota any                `json:"tokenQuota,omitempty"`
-	HasAPIKey  bool               `json:"has_api_key,omitempty"`
+	ID                uuid.UUID          `json:"id"`
+	Email             string             `json:"email"`
+	Name              string             `json:"name"`
+	Role              string             `json:"role"`
+	Enabled           bool               `json:"enabled"`
+	CreatedAt         pgtype.Timestamptz `json:"createdAt"`
+	UpdatedAt         pgtype.Timestamptz `json:"updatedAt"`
+	TokenQuota        any                `json:"tokenQuota,omitempty"`
+	HasAPIKey         bool               `json:"has_api_key,omitempty"`
+	LastAPIKeyUsedAt  pgtype.Timestamptz `json:"last_api_key_used_at,omitempty"`
 }
 
-func newUserAPI(u db.GratiaUser, hasAPIKey bool) userAPI {
+func newUserAPI(u db.GratiaUser, hasAPIKey bool, lastAPIKeyUsedAt pgtype.Timestamptz) userAPI {
 	return userAPI{
-		ID:         u.ID,
-		Email:      u.Email,
-		Name:       u.Name,
-		Role:       u.Role,
-		Enabled:    u.Enabled,
-		CreatedAt:  u.CreatedAt,
-		UpdatedAt:  u.UpdatedAt,
-		TokenQuota: tokenQuotaAPI(u.TokenQuota),
-		HasAPIKey:  hasAPIKey,
+		ID:               u.ID,
+		Email:            u.Email,
+		Name:             u.Name,
+		Role:             u.Role,
+		Enabled:          u.Enabled,
+		CreatedAt:        u.CreatedAt,
+		UpdatedAt:        u.UpdatedAt,
+		TokenQuota:       tokenQuotaAPI(u.TokenQuota),
+		HasAPIKey:        hasAPIKey,
+		LastAPIKeyUsedAt: lastAPIKeyUsedAt,
 	}
 }
 
@@ -62,7 +64,12 @@ func ListUsers(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteInternalError(w, "handlers/users", err)
 			return
 		}
-		out = append(out, newUserAPI(users[i], n > 0))
+		lastUsed, err := queries.LastAPIKeyUsedAtByUser(ctx, users[i].ID)
+		if err != nil {
+			httpx.WriteInternalError(w, "handlers/users", err)
+			return
+		}
+		out = append(out, newUserAPI(users[i], n > 0, lastUsed))
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -153,8 +160,18 @@ func GetUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user.PasswordHash = ""
+	n, err := queries.CountAPIKeysByUser(ctx, user.ID)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/users", err)
+		return
+	}
+	lastUsed, err := queries.LastAPIKeyUsedAtByUser(ctx, user.ID)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/users", err)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(newUserAPI(user, false))
+	_ = json.NewEncoder(w).Encode(newUserAPI(user, n > 0, lastUsed))
 }
 
 func UpdateUser(w http.ResponseWriter, r *http.Request) {
@@ -211,8 +228,18 @@ func UpdateUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user.PasswordHash = ""
+	n, err := queries.CountAPIKeysByUser(ctx, user.ID)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/users", err)
+		return
+	}
+	lastUsed, err := queries.LastAPIKeyUsedAtByUser(ctx, user.ID)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/users", err)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(newUserAPI(user, false))
+	_ = json.NewEncoder(w).Encode(newUserAPI(user, n > 0, lastUsed))
 }
 
 func RegenerateUserAPIKey(w http.ResponseWriter, r *http.Request) {

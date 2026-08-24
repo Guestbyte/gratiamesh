@@ -94,10 +94,6 @@ export const prerender = true;
         <p class="text-xs text-[var(--text-muted)] mt-1">Chooses the MCP runner image and command source dialect. Redeploy after changing.</p>
       </div>
       <div>
-        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">K8s deploy name (optional)</label>
-        <input type="text" id="sb_k8s_name" class="input-field w-full" placeholder="gratiamesh-mcp-my-sandbox" />
-      </div>
-      <div>
         <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Replicas</label>
         <input type="number" id="sb_replicas" min="0" max="10" value="1" class="input-field w-full" />
       </div>
@@ -120,11 +116,6 @@ export const prerender = true;
         <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Replicas</label>
         <input type="number" id="deploy_replicas" min="0" max="10" value="1" required class="input-field w-full" />
         <p class="text-xs text-[var(--text-muted)] mt-1">0 = stopped after deploy (prefer Stop). Typical: 1–3 for MCP tools.</p>
-      </div>
-      <div>
-        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">K8s deployment name</label>
-        <input type="text" id="deploy_k8s_name" class="input-field w-full font-mono text-sm" placeholder="gratiamesh-mcp-my-sandbox" />
-        <p id="deploy_k8s_hint" class="text-xs text-[var(--text-muted)] mt-1"></p>
       </div>
       <details class="rounded border border-[var(--border)] p-3">
         <summary class="text-sm font-medium cursor-pointer select-none">Resource limits (optional)</summary>

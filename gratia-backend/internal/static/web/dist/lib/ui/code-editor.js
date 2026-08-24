@@ -4,7 +4,7 @@
   const MONACO_VERSION = '0.52.2';
   const MONACO_BASE = `https://cdn.jsdelivr.net/npm/monaco-editor@${MONACO_VERSION}/min`;
   let loaderPromise = null;
-  /** @type {Map<string, { editor: import('monaco-editor').editor.IStandaloneCodeEditor, container: HTMLElement }>} */
+  /** @type {Map<string, { editor: import('monaco-editor').editor.IStandaloneCodeEditor, container: HTMLElement, resizeObserver?: ResizeObserver }>} */
   const instances = new Map();
 
   function loadMonaco() {
@@ -30,7 +30,7 @@
 
   /**
    * @param {HTMLElement|string} containerEl
-   * @param {{ id?: string, language?: string, value?: string, height?: string, readOnly?: boolean }} options
+   * @param {{ id?: string, language?: string, value?: string, height?: string, readOnly?: boolean, fillParent?: boolean }} options
    */
   async function create(containerEl, options) {
     const container =
@@ -41,8 +41,13 @@
 
     await loadMonaco();
     container.innerHTML = '';
-    container.style.height = options.height || '280px';
-    container.style.minHeight = options.height || '280px';
+    if (options.fillParent) {
+      container.style.height = '100%';
+      container.style.minHeight = '0';
+    } else {
+      container.style.height = options.height || '280px';
+      container.style.minHeight = options.height || '280px';
+    }
     container.style.border = '1px solid var(--border)';
     container.style.borderRadius = 'var(--radius-md)';
     container.style.overflow = 'hidden';
@@ -60,7 +65,19 @@
       tabSize: 4,
       wordWrap: 'on',
     });
-    instances.set(id, { editor, container });
+
+    let resizeObserver;
+    if (typeof ResizeObserver !== 'undefined') {
+      const target = options.fillParent && container.parentElement ? container.parentElement : container;
+      resizeObserver = new ResizeObserver(() => {
+        try {
+          editor.layout();
+        } catch (_e) { /* disposed */ }
+      });
+      resizeObserver.observe(target);
+    }
+
+    instances.set(id, { editor, container, resizeObserver });
     return { id, editor, getValue: () => editor.getValue(), setValue: (v) => editor.setValue(v || '') };
   }
 
@@ -81,6 +98,9 @@
   function dispose(id) {
     const row = instances.get(id);
     if (!row) return;
+    if (row.resizeObserver) {
+      try { row.resizeObserver.disconnect(); } catch (_e) { /* ignore */ }
+    }
     row.editor.dispose();
     row.container.innerHTML = '';
     instances.delete(id);

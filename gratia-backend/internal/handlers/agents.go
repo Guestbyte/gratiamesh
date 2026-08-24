@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 
@@ -42,7 +43,18 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeAgentJSON(w, http.StatusCreated, agent)
+	if req.ToolIDs != nil {
+		if err := applyAgentToolBindings(ctx, agent.ID, req.ToolIDs); err != nil {
+			if err == ErrInvalidToolID {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid tool_id")
+				return
+			}
+			httpx.WriteInternalError(w, "handlers/agents", err)
+			return
+		}
+	}
+
+	writeAgentJSON(w, http.StatusCreated, r.Context(), agent)
 }
 
 func GetAgent(w http.ResponseWriter, r *http.Request) {
@@ -60,7 +72,7 @@ func GetAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeAgentJSON(w, http.StatusOK, agent)
+	writeAgentJSON(w, http.StatusOK, r.Context(), agent)
 }
 
 func UpdateAgent(w http.ResponseWriter, r *http.Request) {
@@ -126,7 +138,18 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	writeAgentJSON(w, http.StatusOK, agent)
+	if req.ToolIDs != nil {
+		if err := applyAgentToolBindings(ctx, id, req.ToolIDs); err != nil {
+			if err == ErrInvalidToolID {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid tool_id")
+				return
+			}
+			httpx.WriteInternalError(w, "handlers/agents", err)
+			return
+		}
+	}
+
+	writeAgentJSON(w, http.StatusOK, r.Context(), agent)
 }
 
 func DeleteAgent(w http.ResponseWriter, r *http.Request) {
@@ -159,7 +182,7 @@ func ListAgents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeAgentsJSON(w, agents)
+	writeAgentsJSON(w, ctx, agents)
 }
 
 // parseAgentID extracts the {id} URL parameter and writes a 400 on
@@ -171,4 +194,23 @@ func parseAgentID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 		return uuid.Nil, false
 	}
 	return id, true
+}
+
+// applyAgentToolBindings replaces the agent's tool bindings when the
+// request includes tool_ids. A clear-then-add keeps the set in sync.
+func applyAgentToolBindings(ctx context.Context, agentID uuid.UUID, raw []string) error {
+	ids, err := parseToolIDs(raw)
+	if err != nil {
+		return err
+	}
+	queries := db.New(db.Pool)
+	if err := queries.ClearAgentTools(ctx, agentID); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if err := queries.AddAgentTool(ctx, db.AddAgentToolParams{AgentID: agentID, ToolID: id}); err != nil {
+			return err
+		}
+	}
+	return nil
 }

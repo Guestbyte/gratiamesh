@@ -76,6 +76,24 @@ func TestClampInt64(t *testing.T) {
 	}
 }
 
+func TestNormalizeJobRetentionDays(t *testing.T) {
+	tests := []struct {
+		in, want int32
+	}{
+		{0, JobRetentionDaysDefault},
+		{-1, JobRetentionDaysDefault},
+		{1, 1},
+		{60, 60},
+		{3650, 3650},
+		{3651, JobRetentionDaysMax},
+	}
+	for _, tt := range tests {
+		if got := NormalizeJobRetentionDays(tt.in); got != tt.want {
+			t.Errorf("NormalizeJobRetentionDays(%d) = %d, want %d", tt.in, got, tt.want)
+		}
+	}
+}
+
 func TestNormalizeExtractionMode(t *testing.T) {
 	cases := map[string]string{
 		"tika":     "tika",

@@ -20,6 +20,9 @@ gratia-frontend/playwright-results
 # Go build
 bin/
 gratia-backend/tmp/
+.gocache/
+.gomodcache/
+.gopath/
 
 # Data & secrets
 data/
@@ -29,6 +32,9 @@ data/
 .secrets/*.txt
 !.secrets/*.example
 .env
+
+# Playwright local auth (JWT cookies)
+gratia-frontend/e2e/.auth/
 
 # Assets / scratch (not product)
 cookies.txt
@@ -59,3 +65,4 @@ legacy/python-v1/data/
 
 # Private strategy/client docs (not published)
 docs/private/
+.gstack/

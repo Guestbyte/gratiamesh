@@ -514,17 +514,16 @@
 
   function formatCommandsCell(sbId, cmds) {
     if (!cmds || !cmds.length) {
-      return `<button type="button" class="text-[var(--text-muted)] text-sm hover:underline" data-open-cmds="${escapeHtml(sbId)}">none — add</button>`;
+      return `<button type="button" class="text-[var(--text-muted)] text-sm hover:underline" data-open-cmd-new="${escapeHtml(sbId)}">none — add</button>`;
     }
-    const badges = cmds
+    return cmds
       .map((c) => {
         const off = c.enabled === false;
         const cls = off ? 'badge-ghost opacity-60' : 'badge-info';
         const title = escapeHtml(pgText(c.description) || c.name);
-        return `<span class="badge ${cls} mr-1 mb-1" title="${title}"><code>${escapeHtml(c.name)}</code></span>`;
+        return `<button type="button" class="badge ${cls} mr-1 mb-1 cursor-pointer hover:underline" title="${title}" data-open-cmd="${escapeHtml(sbId)}" data-cmd-id="${escapeHtml(c.id)}"><code>${escapeHtml(c.name)}</code></button>`;
       })
       .join('');
-    return `${badges}<button type="button" class="text-xs text-[var(--accent)] hover:underline ml-1" data-open-cmds="${escapeHtml(sbId)}">manage</button>`;
   }
 
   function renderSandboxes() {
@@ -565,8 +564,11 @@
         </tr>`;
       })
       .join('');
-    tbody.querySelectorAll('[data-open-cmds]').forEach((b) =>
-      b.addEventListener('click', () => openCommandsModal(b.dataset.openCmds))
+    tbody.querySelectorAll('[data-open-cmd]').forEach((b) =>
+      b.addEventListener('click', () => openCommandFormModal(b.dataset.openCmd, b.dataset.cmdId))
+    );
+    tbody.querySelectorAll('[data-open-cmd-new]').forEach((b) =>
+      b.addEventListener('click', () => openCommandFormModal(b.dataset.openCmdNew))
     );
   }
 
@@ -585,7 +587,6 @@
         sb.runtimeLanguage || sb.runtime_language || 'python'
       );
       const cfg = parseConfig(sb.config);
-      document.getElementById('sb_k8s_name').value = cfg.k8s_name || cfg.k8sName || '';
       document.getElementById('sb_replicas').value = String(configReplicas(cfg));
     } else {
       if (titleEl) titleEl.textContent = 'New sandbox';
@@ -619,13 +620,13 @@
     const id = document.getElementById('sb_id').value.trim();
     const name = document.getElementById('sb_name').value.trim();
     const runtimeLanguage = normalizeLang(document.getElementById('sb_runtime_language').value);
-    const k8s = document.getElementById('sb_k8s_name').value.trim();
     const replicas = parseInt(document.getElementById('sb_replicas').value || '1', 10);
     const config = { replicas: Number.isFinite(replicas) ? replicas : 1 };
-    if (k8s) config.k8s_name = k8s;
     if (id) {
       const sb = sandboxesCache.find((s) => s.id === id);
       const existing = parseConfig(sb?.config);
+      const prevK8s = existing.k8s_name || existing.k8sName;
+      if (prevK8s) config.k8s_name = prevK8s;
       if (existing.resources) config.resources = existing.resources;
       if (existing.image) config.image = existing.image;
     }
@@ -690,7 +691,6 @@
   function mergeDeployConfig(existing, form) {
     const merged = { ...existing };
     merged.replicas = form.replicas;
-    if (form.k8sName) merged.k8s_name = form.k8sName;
     const resources = { ...(existing.resources || {}) };
     const requests = { ...(resources.requests || {}) };
     const limits = { ...(resources.limits || {}) };
@@ -708,7 +708,6 @@
     const sb = sandboxesCache.find((s) => s.id === id);
     if (!sb) return;
     const cfg = parseConfig(sb.config);
-    const k8s = cfg.k8s_name || cfg.k8sName || '';
     const res = cfg.resources || {};
     const req = res.requests || {};
     const lim = res.limits || {};
@@ -716,14 +715,6 @@
     document.getElementById('deploy_sb_id').value = id;
     document.getElementById('deploy_sb_label').textContent = sb.name;
     document.getElementById('deploy_replicas').value = String(configReplicas(cfg));
-    const k8sInput = document.getElementById('deploy_k8s_name');
-    k8sInput.value = k8s;
-    const locked = Boolean(k8s || pgText(sb.internalBaseUrl) || pgText(sb.internal_base_url));
-    k8sInput.readOnly = locked;
-    k8sInput.classList.toggle('opacity-70', locked);
-    document.getElementById('deploy_k8s_hint').textContent = locked
-      ? 'Deployment name is fixed after first deploy.'
-      : 'Optional. Defaults to gratiamesh-mcp-<sandbox-name>.';
     document.getElementById('deploy_cpu_limit').value = lim.cpu || '500m';
     document.getElementById('deploy_mem_limit').value = lim.memory || '256Mi';
     document.getElementById('deploy_cpu_request').value = req.cpu || '50m';
@@ -745,7 +736,6 @@
 
     const form = {
       replicas,
-      k8sName: document.getElementById('deploy_k8s_name').value.trim(),
       cpuLimit: document.getElementById('deploy_cpu_limit').value.trim(),
       memLimit: document.getElementById('deploy_mem_limit').value.trim(),
       cpuRequest: document.getElementById('deploy_cpu_request').value.trim(),

@@ -416,6 +416,7 @@ AND (
     OR kind ILIKE '%' || $3::text || '%'
     OR COALESCE(last_error, '') ILIKE '%' || $3::text || '%'
     OR args::text ILIKE '%' || $3::text || '%'
+    OR id::text ILIKE '%' || $3::text || '%'
 )
 `
 
@@ -784,6 +785,7 @@ AND (
     OR kind ILIKE '%' || $3::text || '%'
     OR COALESCE(last_error, '') ILIKE '%' || $3::text || '%'
     OR args::text ILIKE '%' || $3::text || '%'
+    OR id::text ILIKE '%' || $3::text || '%'
 )
 ORDER BY created_at DESC, id DESC
 LIMIT $5 OFFSET $4
@@ -872,15 +874,14 @@ func (q *Queries) ListIngestJobStatesForKnowledge(ctx context.Context, knowledge
 	return items, nil
 }
 
-const purgeOldCompletedBackgroundJobs = `-- name: PurgeOldCompletedBackgroundJobs :execrows
+const purgeOldBackgroundJobs = `-- name: PurgeOldBackgroundJobs :execrows
 DELETE FROM gratia.background_jobs
-WHERE status = 'completed'
-  AND completed_at IS NOT NULL
-  AND completed_at < now() - make_interval(days => $1::int)
+WHERE created_at < now() - make_interval(days => $1::int)
 `
 
-func (q *Queries) PurgeOldCompletedBackgroundJobs(ctx context.Context, retentionDays int32) (int64, error) {
-	result, err := q.db.Exec(ctx, purgeOldCompletedBackgroundJobs, retentionDays)
+// Drops jobs of any status whose created_at is older than retention_days.
+func (q *Queries) PurgeOldBackgroundJobs(ctx context.Context, retentionDays int32) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeOldBackgroundJobs, retentionDays)
 	if err != nil {
 		return 0, err
 	}

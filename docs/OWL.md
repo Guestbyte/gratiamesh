@@ -311,3 +311,46 @@ Esto es tambien token rationing: no re-derivar semantica en cada query.
 `Gramatica `kind` + owner + grain/formula/anchors + tool lookup` — `M` / ~250 LOC backend + ~150 UI / medio (regresion bind agente) / `dataproducts` + `glossary` + tools / tests: termino sin fila `production` → no se afirma; metrica sin grain → no certifica.
 
 El trabajo grande sigue siendo el workflow L2 de certificacion ya disenado (NN 21). La gramatica evita que Gold sea un JSON libre.
+
+---
+
+## 10.7 Capa CDM (datos de intercambio) distinta de ontologia y grafo (2026-08-24)
+
+> **Origen:** Thilo Hermann, *Stop Mixing CDM, Ontology, and Knowledge Graphs* (2026-07). Refuerza la distincion ya absorbida en §10: SON tres capas, NO una.
+> **Filtro:** no se absorbe runtime OWL/SPARQL ni taxonomia generica; solo se nombra y gobierna una capa que hoy esta **implicita** en GM.
+
+Posicion tres capas (y donde vive cada una en GM):
+
+| Capa | Pregunta | En GM | Origen |
+|------|----------|-------|--------|
+| **CDM** | Como **formato** el dato para intercambiar/exponer | Parquet manifest por DP + contrato REST `/api/v1` + entrega SOW | Hoy implicito -> §10.7 |
+| **Ontologia** | Que **significa**, reglas y relaciones | Plataforma `gm:` + dominio `glossary`/`data_products` (`kind` + grain + owner) | §10.1–10.4 |
+| **Knowledge graph (LPG)** | Cual es el **estado real** | `knowledge_graph_nodes`/`edges`, extraido | `GRAPH_MEMORY_PLAN.md` Fase 4–5 |
+
+El articulo condena el anti-patron verbal "construyamos un knowledge graph" para resolver integracion (structure/meaning/data colapsados en uno). En GM, la decision ya estaba tomada (C4b: LPG + IRIs `gm:`, sin SPARQL); lo que faltaba era **nombrar la capa de intercambio como CDM propio** y apuntar a sus riesgos.
+
+### 10.7.1 Que es el CDM en GM
+
+CDM = **contrato de formato de intercambio**, no significado, no estado, no inferencia. Su unico trabajo: N sistemas (agentes, tools, SOW, clientes externos) → N mappings a un formato compartido, en vez de N×(N-1) traducciones punto a punto (patron Canonical Data Model, Hohpe & Woolf 2003).
+
+En estado de productos Gold tras `PublishCatalogSnapshotJob` (`PLAN_KNOWLEDGE_DISCOVERY.md` §11.6):
+
+```text
+gold/{dp_name}/v{semver}.parquet   <- CDM por DP (formato de intercambio)
+gold/{dp_name}/manifest.json        <- schema/version/grain/owner
+bronze|silver/...                  <- no CDM (metadatos internos, no contrato expuesto)
+```
+
+### 10.7.2 Reglas (CDM de GM)
+
+1. **CDM != ontologia; mergearlos es el error del articulo.** El manifest declara `grain`/`formula` de un DP (formato), no la definicion del termino (es de `glossary` + `data_products`). No poner semantica entera en el manifest.
+2. **CDM != knowledge graph.** El grafo extrae estado (`rel_*`, alias); no es el diccionario de intercambio. Ese gap (C4) ya esta marcado en §10.5.
+3. **Versionado por DP** (`v{semver}`) + diff entre runs silver = CDM versionable y auditable; conecta con `data_product_reconciliations` (§10.4) para cuadrar la metrica.
+4. **Export/Import = capa CDM.** Al publicar un DP (`production` + snapshot), el zip de oro + glosario JSON es el CDM que el cliente consume. No es la ontologia; es su proyeccion serializada.
+5. **Parquet gold sin columnas `block`** (PII). La PII de `block` queda en silver/offline; no entra al contrato de oro. Reflejarlo en `manifest.json`.
+
+### 10.7.3 Complejidad del absorbido
+
+`Nombrar capa CDM + versionado + manifest.json` — `S`-`M` / ~200 LOC backend + UI minima / medio (revisar import/export, no tocar retrieval) / `dataproducts` + `source_config` + UI bind agente / verificación: exportar DP → consumir sin glosario; PII `block` no entra en gold.
+
+Es un hallazgo de **gobierno**, no de arquitectura nueva. No rompe la decision C4b; la refuerza (el CDM vive en PG + Parquet, no en un triple store).

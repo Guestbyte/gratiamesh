@@ -1,0 +1,582 @@
+---
+import V2Layout from '@layouts/V2Layout.astro';
+import PageStyles from '@components/v2/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<V2Layout title="Playground" activeSection="Build" activeRail="Playground">
+  <PageStyles />
+  <!-- Playground v2 — conversa con agentes o LLMs. -->
+  <div class="g2-page" x-data="g2Playground()" x-init="load()">
+    <header class="g2-page__header">
+      <div>
+        <h1 class="g2-page__title">Playground</h1>
+        <p class="g2-page__sub">Converse with agents or LLMs using your knowledge base.</p>
+      </div>
+    </header>
+
+    <!-- Target selector -->
+    <div class="g2-toolbar">
+      <span class="g2-toolbar__icon">🎯</span>
+      <select x-model="targetId" class="g2-input g2-input--select g2-input--grow" data-testid="v2-playground-target">
+        <option value="">Select agent or LLM…</option>
+        <optgroup label="Agents">
+          <template x-for="a in agents" :key="a.id">
+            <option :value="'agent:' + a.id" x-text="`${a.name} (agent)`"></option>
+          </template>
+        </optgroup>
+        <optgroup label="Models">
+          <template x-for="l in llms" :key="l.id">
+            <option :value="'llm:' + l.id" x-text="`${l.name} — ${l.provider}`"></option>
+          </template>
+        </optgroup>
+      </select>
+      <button type="button" class="g2-btn g2-btn--primary" @click="startConversation()" :disabled="!!(!targetId || busy || loadingSessions)" data-testid="v2-playground-new">
+        + New conversation
+      </button>
+      <button
+        type="button"
+        class="g2-btn g2-btn--ghost"
+        x-show="targetId"
+        x-cloak
+        @click="editSelectedTarget()"
+        :disabled="!!busy"
+        data-testid="v2-playground-edit-target"
+        x-text="editTargetLabel()"
+      ></button>
+    </div>
+    <p x-show="chatError && !currentId" x-cloak class="g2-error" x-text="chatError" data-testid="v2-playground-start-error"></p>
+
+    <div class="g2-pg-layout">
+      <!-- Sidebar: sessions -->
+      <div class="g2-pg-side">
+        <div class="g2-block-title">Conversations</div>
+        <div class="g2-session-list">
+          <template x-for="s in sessions" :key="s.id">
+            <div
+              class="g2-session-item"
+              :class="s.id === currentId ? 'g2-session-item--active' : ''"
+              data-testid="v2-playground-session"
+            >
+              <button type="button" class="g2-session-item__main" @click="openSession(s)">
+                <span class="g2-session-item__title" x-text="truncate(s.title || 'Untitled', 32)"></span>
+                <span class="g2-session-item__meta" x-text="targetOf(s)"></span>
+              </button>
+              <button
+                type="button"
+                class="g2-session-item__del"
+                title="Delete conversation"
+                aria-label="Delete conversation"
+                @click.stop="deleteSession(s)"
+                :disabled="!!busy"
+                data-testid="v2-playground-session-delete"
+              >🗑</button>
+            </div>
+          </template>
+          <p x-show="!loadingSessions && !sessions.length" class="g2-empty">No conversations yet.</p>
+          <div x-show="loadingSessions" class="g2-empty">Loading…</div>
+        </div>
+      </div>
+
+      <!-- Main chat -->
+      <div class="g2-pg-main">
+        <div x-show="!currentId" class="g2-empty">
+          Select an agent or model and click New conversation, or open one from the list.
+        </div>
+
+        <template x-if="currentId">
+          <div class="g2-pg-chat-bar">
+            <div class="g2-pg-chat-bar__info">
+              <span class="g2-pg-chat-bar__title" x-text="truncate(currentSession()?.title || 'Untitled', 48)"></span>
+              <span class="g2-pg-chat-bar__meta" x-text="targetOf(currentSession() || {})"></span>
+            </div>
+            <div class="g2-pg-chat-bar__actions">
+              <button
+                type="button"
+                class="g2-btn g2-btn--ghost g2-btn--sm"
+                @click="editCurrentTarget()"
+                :disabled="!!(!sessionEditHref() || busy)"
+                data-testid="v2-playground-edit-current"
+                x-text="editCurrentLabel()"
+              ></button>
+              <button
+                type="button"
+                class="g2-btn g2-btn--danger g2-btn--sm"
+                @click="deleteSession(currentSession())"
+                :disabled="!!busy"
+                data-testid="v2-playground-delete-current"
+              >Delete</button>
+            </div>
+          </div>
+        </template>
+
+        <template x-if="currentId">
+          <div class="g2-thread">
+            <template x-for="m in messages" :key="m.id || $index">
+              <div class="g2-msg" :class="m.role === 'user' ? 'g2-msg--user' : 'g2-msg--assistant'">
+                <span class="g2-msg__role" x-text="m.role === 'user' ? 'You' : (m.role || 'assistant')"></span>
+                <template x-if="m.role === 'assistant'">
+                  <div class="g2-msg__meta" x-show="m.tokens || m.latency_ms != null || (m.tools && m.tools.length) || (m.knowledges && m.knowledges.length) || m.reasoningContent">
+                    <span class="g2-meta-badge" x-show="m.tokens" x-text="tokensLabel(m)"></span>
+                    <span class="g2-meta-badge" x-show="m.latency_ms != null" x-text="latencyLabel(m)"></span>
+                    <button type="button" class="g2-meta-toggle" x-show="m.tools && m.tools.length" :class="mDetOpen(m, 'tools') ? 'g2-meta-toggle--open' : ''" @click="toggleDet(m.id, 'tools')">
+                      <span x-text="`🛠 Tools (${m.tools.length})`"></span>
+                    </button>
+                    <button type="button" class="g2-meta-toggle" x-show="m.knowledges && m.knowledges.length" :class="mDetOpen(m, 'kb') ? 'g2-meta-toggle--open' : ''" @click="toggleDet(m.id, 'kb')">
+                      <span x-text="`📚 Knowledge (${m.knowledges.length})`"></span>
+                    </button>
+                    <button type="button" class="g2-meta-toggle" x-show="m.reasoningContent" :class="mDetOpen(m, 'think') ? 'g2-meta-toggle--open' : ''" @click="toggleDet(m.id, 'think')">
+                      <span>🧠 Thinking</span>
+                    </button>
+                  </div>
+                </template>
+                <div class="g2-msg__text" x-text="blockText(m)" x-show="blockText(m)"></div>
+                <template x-if="m.role === 'assistant' && mDetOpen(m, 'tools')">
+                  <div class="g2-msg__detail">
+                    <template x-for="t in (m.tools || [])" :key="t.id || t.name || $index">
+                      <div class="g2-tool-item">
+                        <div class="g2-tool-item__head">
+                          <span class="g2-cell-mono" x-text="t.name || 'tool'"></span>
+                          <span class="g2-cell-muted" x-text="t.backend || t.tool_type || t.mcp_server || ''"></span>
+                        </div>
+                        <div class="g2-pre" x-show="t.args" x-text="t.args"></div>
+                        <div class="g2-pre" x-show="t.result" x-text="t.result"></div>
+                      </div>
+                    </template>
+                  </div>
+                </template>
+                <template x-if="m.role === 'assistant' && mDetOpen(m, 'kb')">
+                  <div class="g2-msg__detail">
+                    <template x-for="k in (m.knowledges || [])" :key="k.id ?? k.collection_id ?? $index">
+                      <div class="g2-tool-item">
+                        <div class="g2-tool-item__head">
+                          <span class="g2-cell-name" x-text="k.name || k.collection || k.collection_id || k.id"></span>
+                          <span class="g2-cell-muted" x-text="kbMeta(k)"></span>
+                        </div>
+                        <div class="g2-cell-muted" x-show="k.chunks != null" x-text="`${k.chunks} chunks · via ${k.via || 'RAG'}`"></div>
+                      </div>
+                    </template>
+                  </div>
+                </template>
+                <template x-if="m.role === 'assistant' && mDetOpen(m, 'think')">
+                  <div class="g2-msg__detail">
+                    <div class="g2-pre" x-text="m.reasoningContent"></div>
+                  </div>
+                </template>
+              </div>
+            </template>
+            <p x-show="!loadingMessages && !messages.length" class="g2-empty">No messages yet. Send the first one below.</p>
+            <div x-show="loadingMessages" class="g2-empty">Loading…</div>
+          </div>
+        </template>
+
+        <template x-if="currentId">
+          <form class="g2-composer" @submit.prevent="send()">
+            <textarea
+              x-model="draft"
+              rows="2"
+              placeholder="Type your message…"
+              class="g2-input"
+              style="resize:none;"
+              data-testid="v2-playground-input"
+            ></textarea>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="!!(busy || !draft.trim())" data-testid="v2-playground-send">
+              Send
+            </button>
+          </form>
+          <p x-show="chatError" x-cloak class="g2-error" x-text="chatError" data-testid="v2-playground-chat-error"></p>
+          <p x-show="busy" class="g2-empty g2-pg-thinking">Thinking…</p>
+        </template>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      window.Alpine.data('g2Playground', () => ({
+        agents: [],
+        llms: [],
+        sessions: [],
+        messages: [],
+        targetId: '',
+        currentId: '',
+        draft: '',
+        busy: false,
+        chatError: '',
+        loadingSessions: true,
+        loadingMessages: false,
+        providers: {},
+        openDets: {},
+
+        targetOf(s) {
+          const agentId = s.agentId || s.agent_id;
+          if (agentId) {
+            const a = this.agents.find((x) => x.id === agentId);
+            return 'Agent — ' + (a ? a.name : agentId);
+          }
+          const llmId = s.llmId || s.llm_id;
+          if (llmId) {
+            const l = this.llms.find((x) => x.id === llmId);
+            return 'Model — ' + (l ? l.name : llmId);
+          }
+          return '—';
+        },
+        blockText(m) {
+          if (typeof m.content === 'string') return m.content;
+          if (Array.isArray(m.content)) {
+            return m.content.map((b) => typeof b === 'string' ? b : (b.text || '')).filter(Boolean).join('\n');
+          }
+          return '';
+        },
+        truncate(s, n) {
+          if (!s) return 'Untitled';
+          const str = String(s);
+          return str.length > n ? str.slice(0, n) + '…' : str;
+        },
+
+        tokensLabel(m) {
+          const t = m.tokens;
+          if (!t) return '';
+          const input = t.input ?? t.input_tokens ?? t.prompt_tokens ?? t.prompt;
+          const output = t.output ?? t.output_tokens ?? t.completion_tokens ?? t.completion;
+          const total = t.total ?? t.total_tokens;
+          if (input == null && output == null) return total != null ? `${total} tokens` : '';
+          if (output == null) return `${input} in`;
+          return `${this.fmtNum(input)} in · ${this.fmtNum(output)} out`;
+        },
+        latencyLabel(m) {
+          const ms = m.latency_ms;
+          if (ms == null) return '';
+          return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`;
+        },
+        kbMeta(k) {
+          const bits = [];
+          if (k.best_score != null) bits.push(`score ${Number(k.best_score).toFixed(2)}`);
+          if (k.via) bits.push(k.via);
+          return bits.filter(Boolean).join(' · ');
+        },
+        mDetOpen(m, kind) {
+          const key = m.id + ':' + kind;
+          return !!this.openDets[key];
+        },
+        toggleDet(id, kind) {
+          const key = id + ':' + kind;
+          this.openDets[key] = !this.openDets[key];
+        },
+        fmtNum(n) {
+          const v = Number(n);
+          return Number.isFinite(v) ? v.toLocaleString() : '';
+        },
+        jstr(v) {
+          try { return JSON.stringify(v, null, 2); } catch (_e) { return String(v); }
+        },
+
+        async load() {
+          const params = new URLSearchParams(window.location.search);
+          const presetAgent = params.get('agent');
+          const presetLlm = params.get('llm');
+          try {
+            const ares = await fetch('/api/v1/agents', { credentials: 'include' });
+            this.agents = (ares.ok ? await ares.json() : []) || [];
+          } catch (_e) { this.agents = []; }
+          try {
+            const lres = await fetch('/api/v1/llm', { credentials: 'include' });
+            this.llms = (lres.ok ? await lres.json() : []) || [];
+          } catch (_e) { this.llms = []; }
+          this.loadSessions();
+          if (presetAgent) {
+            this.targetId = 'agent:' + presetAgent;
+          } else if (presetLlm) {
+            this.targetId = 'llm:' + presetLlm;
+          }
+        },
+        async loadSessions() {
+          this.loadingSessions = true;
+          try {
+            const res = await fetch('/api/v1/playground/sessions', { credentials: 'include' });
+            const data = res.ok ? await res.json() : {};
+            this.sessions = Array.isArray(data) ? data : (data.sessions || []);
+          } catch (_e) {
+            this.sessions = [];
+          } finally {
+            this.loadingSessions = false;
+          }
+        },
+
+        async startConversation() {
+          if (!this.targetId || this.busy) return;
+          const [kind, id] = this.targetId.split(':');
+          if (!kind || !id) {
+            this.chatError = 'Select a valid agent or model.';
+            return;
+          }
+          const body = kind === 'agent' ? { agent_id: id } : { llm_id: id };
+          const a = kind === 'agent' ? this.agents.find((x) => x.id === id) : null;
+          const l = kind === 'llm' ? this.llms.find((x) => x.id === id) : null;
+          if (a) body.title = a.name;
+          if (l) body.title = l.name;
+          this.busy = true;
+          this.chatError = '';
+          try {
+            const res = await fetch('/api/v1/playground/sessions', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.chatError = data.error || 'Could not start the conversation.';
+              return;
+            }
+            const newId = data.session_id || data.id;
+            if (newId) {
+              this.currentId = newId;
+              await this.loadSessions();
+              await this.loadMessages();
+            } else {
+              this.chatError = 'Could not start the conversation.';
+            }
+          } catch (_e) {
+            this.chatError = 'Connection error.';
+          } finally {
+            this.busy = false;
+          }
+        },
+        openSession(s) {
+          const id = typeof s === 'string' ? s : (s && s.id);
+          if (!id) return;
+          this.currentId = id;
+          this.draft = '';
+          this.chatError = '';
+          const session = typeof s === 'string' ? this.sessions.find((x) => x.id === id) : s;
+          if (session) {
+            const agentId = session.agentId || session.agent_id;
+            const llmId = session.llmId || session.llm_id;
+            if (agentId) this.targetId = 'agent:' + agentId;
+            else if (llmId) this.targetId = 'llm:' + llmId;
+          }
+          this.loadMessages();
+        },
+        async loadMessages() {
+          if (!this.currentId) return;
+          this.loadingMessages = true;
+          try {
+            const res = await fetch('/api/v1/playground/sessions/' + this.currentId + '/messages', { credentials: 'include' });
+            const data = res.ok ? await res.json() : [];
+            this.messages = Array.isArray(data) ? data : (data.messages || []);
+          } catch (_e) {
+            this.messages = [];
+          } finally {
+            this.loadingMessages = false;
+          }
+        },
+        currentSession() {
+          return this.sessions.find((s) => s.id === this.currentId) || null;
+        },
+        sessionAgentId(s) {
+          if (!s) return '';
+          return String(s.agentId || s.agent_id || '');
+        },
+        sessionLlmId(s) {
+          if (!s) return '';
+          return String(s.llmId || s.llm_id || '');
+        },
+        editTargetLabel() {
+          if (!this.targetId) return 'Edit';
+          return this.targetId.startsWith('agent:') ? 'Edit agent' : 'Edit model';
+        },
+        editCurrentLabel() {
+          const s = this.currentSession();
+          if (this.sessionAgentId(s)) return 'Edit agent';
+          if (this.sessionLlmId(s)) return 'Edit model';
+          return 'Edit';
+        },
+        sessionEditHref(s) {
+          const session = s || this.currentSession();
+          const agentId = this.sessionAgentId(session);
+          if (agentId) return '/v2/build/agents/?edit=' + encodeURIComponent(agentId);
+          const llmId = this.sessionLlmId(session);
+          if (llmId) return '/v2/build/models/?edit=' + encodeURIComponent(llmId);
+          return '';
+        },
+        editSelectedTarget() {
+          if (!this.targetId) return;
+          const [kind, id] = this.targetId.split(':');
+          if (!kind || !id) return;
+          const href = kind === 'agent'
+            ? '/v2/build/agents/?edit=' + encodeURIComponent(id)
+            : '/v2/build/models/?edit=' + encodeURIComponent(id);
+          window.open(href, '_blank', 'noopener');
+        },
+        editCurrentTarget() {
+          const href = this.sessionEditHref();
+          if (!href) return;
+          window.open(href, '_blank', 'noopener');
+        },
+        async deleteSession(s) {
+          const id = s && s.id;
+          if (!id || this.busy) return;
+          const title = this.truncate(s.title || 'Untitled', 40);
+          const ok = window.sofiaConfirm
+            ? await window.sofiaConfirm({
+                title: 'Delete conversation',
+                message: `Delete “${title}”? This cannot be undone.`,
+                confirmText: 'Delete',
+                danger: true,
+              })
+            : false;
+          if (!ok) return;
+          this.busy = true;
+          this.chatError = '';
+          try {
+            const res = await fetch('/api/v1/playground/sessions/' + id, {
+              method: 'DELETE',
+              credentials: 'include',
+            });
+            if (!res.ok && res.status !== 204) {
+              const data = await res.json().catch(() => ({}));
+              this.chatError = data.error || 'Could not delete the conversation.';
+              return;
+            }
+            if (this.currentId === id) {
+              this.currentId = '';
+              this.messages = [];
+              this.draft = '';
+            }
+            await this.loadSessions();
+          } catch (_e) {
+            this.chatError = 'Connection error while deleting.';
+          } finally {
+            this.busy = false;
+          }
+        },
+        async send() {
+          const text = this.draft.trim();
+          if (!this.currentId || !text || this.busy) return;
+          this.busy = true;
+          this.chatError = '';
+          this.draft = '';
+          const optimistic = { role: 'user', content: text, _optimistic: true };
+          try {
+            this.messages.push(optimistic);
+            const session = this.currentSession();
+            const agentId = this.sessionAgentId(session);
+            let res;
+            if (agentId) {
+              // Agent sessions must use the agent run endpoint (same as v1 playground).
+              res = await fetch('/api/v1/agents/' + agentId + '/run', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ session_id: this.currentId, message: text }),
+              });
+            } else {
+              res = await fetch('/api/v1/playground/sessions/' + this.currentId + '/run', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ message: text }),
+              });
+            }
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.chatError = data.error || 'The run failed.';
+              this.messages = this.messages.filter((m) => m !== optimistic);
+              this.draft = text;
+              return;
+            }
+            // Releer el hilo enriquecido (tokens/tools/knowledge/reasoning/latencia).
+            await this.loadMessages();
+            await this.loadSessions();
+          } catch (_e) {
+            this.chatError = 'Connection error while sending.';
+            this.messages = this.messages.filter((m) => m !== optimistic);
+            this.draft = text;
+          } finally {
+            this.busy = false;
+          }
+        },
+      }));
+    });
+  </script>
+
+  <style>
+    .g2-pg-layout {
+      display: grid;
+      grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+      gap: 1rem;
+      align-items: stretch;
+      min-height: min(70vh, 720px);
+    }
+    @media (max-width: 900px) {
+      .g2-pg-layout { grid-template-columns: 1fr; min-height: 0; }
+    }
+    .g2-input--grow { flex: 1; min-width: 220px; }
+    .g2-pg-side {
+      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 8px;
+      padding: 0.85rem; display: flex; flex-direction: column; gap: 0.4rem; min-height: 0;
+    }
+    .g2-session-list { display: flex; flex-direction: column; gap: 0.25rem; flex: 1; overflow-y: auto; min-height: 12rem; }
+    .g2-session-item {
+      display: flex; align-items: stretch; gap: 0.15rem;
+      background: transparent; border: 1px solid transparent; border-radius: 6px;
+      color: var(--g2-text-1);
+    }
+    .g2-session-item:hover { background: var(--g2-surface-2); }
+    .g2-session-item--active { background: var(--g2-surface-2); border-color: var(--g2-ring); }
+    .g2-session-item__main {
+      flex: 1; min-width: 0; background: transparent; border: 0; color: inherit;
+      text-align: left; padding: 0.5rem 0.4rem 0.5rem 0.6rem; cursor: pointer; font: inherit;
+    }
+    .g2-session-item__title { display: block; font-weight: 500; font-size: 0.85rem; }
+    .g2-session-item__meta { display: block; font-size: 0.72rem; color: var(--g2-text-3); }
+    .g2-session-item__del {
+      flex: 0 0 auto; align-self: center; margin-right: 0.25rem;
+      background: transparent; border: 0; border-radius: 4px; cursor: pointer;
+      color: var(--g2-text-3); font-size: 0.85rem; line-height: 1; padding: 0.35rem 0.4rem;
+    }
+    .g2-session-item__del:hover { color: var(--g2-danger, #c44); background: color-mix(in srgb, var(--g2-danger, #c44) 12%, transparent); }
+    .g2-session-item__del:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .g2-pg-main {
+      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 8px;
+      display: flex; flex-direction: column; min-height: 0;
+    }
+    .g2-pg-chat-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+      padding: 0.65rem 0.9rem; border-bottom: 1px solid var(--g2-border);
+    }
+    .g2-pg-chat-bar__info { min-width: 0; }
+    .g2-pg-chat-bar__title { display: block; font-weight: 600; font-size: 0.9rem; }
+    .g2-pg-chat-bar__meta { display: block; font-size: 0.72rem; color: var(--g2-text-3); }
+    .g2-pg-chat-bar__actions { display: flex; flex-wrap: wrap; gap: 0.35rem; flex-shrink: 0; }
+    .g2-btn--sm { padding: 0.3rem 0.65rem; font-size: 0.8rem; }
+    .g2-thread { display: flex; flex-direction: column; gap: 0.6rem; flex: 1; overflow-y: auto; padding: 0.9rem; min-height: 16rem; }
+    .g2-msg { background: var(--g2-surface-2); border: 1px solid var(--g2-border); border-radius: 8px; padding: 0.6rem 0.8rem; }
+    .g2-msg--user { background: color-mix(in srgb, var(--g2-brand) 12%, transparent); border-color: color-mix(in srgb, var(--g2-brand) 40%, transparent); }
+    .g2-msg__role { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--g2-text-3); }
+    .g2-msg__text { font-size: 0.875rem; line-height: 1.5; white-space: pre-wrap; word-break: break-word; margin-top: 0.3rem; }
+    .g2-composer { display: flex; gap: 0.5rem; padding: 0.85rem; border-top: 1px solid var(--g2-border); align-items: flex-end; }
+    .g2-composer .g2-input { flex: 1; }
+    .g2-pg-thinking { font-style: italic; }
+    .g2-msg__meta { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-bottom: 0.35rem; }
+    .g2-meta-badge {
+      font-size: 0.68rem; font-weight: 600; padding: 0.1rem 0.5rem; border-radius: 999px;
+      background: var(--g2-surface-3); color: var(--g2-text-2); border: 1px solid var(--g2-border);
+    }
+    .g2-meta-toggle {
+      font-size: 0.7rem; font-weight: 600; padding: 0.15rem 0.55rem; border-radius: 999px; cursor: pointer;
+      background: transparent; border: 1px solid var(--g2-border); color: var(--g2-text-2);
+    }
+    .g2-meta-toggle:hover { background: var(--g2-surface-2); }
+    .g2-meta-toggle--open { background: color-mix(in srgb, var(--g2-brand) 15%, transparent); border-color: var(--g2-ring); color: var(--g2-brand); }
+    .g2-msg__detail { margin-top: 0.4rem; display: flex; flex-direction: column; gap: 0.5rem; }
+    .g2-tool-item {
+      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 6px;
+      padding: 0.5rem 0.6rem; display: flex; flex-direction: column; gap: 0.3rem;
+    }
+    .g2-tool-item__head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+  </style>
+</V2Layout>

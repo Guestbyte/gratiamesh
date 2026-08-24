@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -267,6 +268,14 @@ func writeErr(err error) {
 }
 `
 
+func killProcessGroup(cmd *exec.Cmd) {
+	if cmd == nil || cmd.Process == nil {
+		return
+	}
+	// Negative PID = process group (requires Setpgid on start).
+	_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+}
+
 func runExecuteWithTimeout(sourceCode string, arguments map[string]interface{}, timeoutSec int) (interface{}, error) {
 	dir, err := os.MkdirTemp("", "gratia-exec-*")
 	if err != nil {
@@ -291,16 +300,46 @@ func runExecuteWithTimeout(sourceCode string, arguments map[string]interface{}, 
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeoutSec)*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "go", "run", ".")
+	// Prefer build+exec over `go run` so a timeout can kill a single process tree
+	// cleanly. Always set a process group: CommandContext alone only signals `go`,
+	// leaving orphan compile/asm children that starve the next call under tight limits.
+	_ = os.MkdirAll("/tmp/gocache", 0o755)
+	binPath := filepath.Join(dir, "command")
+	build := exec.CommandContext(ctx, "go", "build", "-o", binPath, ".")
+	build.Dir = dir
+	build.Env = append(os.Environ(),
+		"GOCACHE=/tmp/gocache",
+		"GOTOOLCHAIN=local",
+	)
+	build.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	var buildErr bytes.Buffer
+	build.Stderr = &buildErr
+	if err := build.Run(); err != nil {
+		if ctx.Err() == context.DeadlineExceeded {
+			killProcessGroup(build)
+			return nil, fmt.Errorf("command execution exceeded %ds limit", timeoutSec)
+		}
+		killProcessGroup(build)
+		msg := strings.TrimSpace(buildErr.String())
+		if msg == "" {
+			msg = err.Error()
+		}
+		return nil, fmt.Errorf("go build: %s", msg)
+	}
+
+	cmd := exec.CommandContext(ctx, binPath)
 	cmd.Dir = dir
 	cmd.Stdin = bytes.NewReader(payload)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() == context.DeadlineExceeded {
+			killProcessGroup(cmd)
 			return nil, fmt.Errorf("command execution exceeded %ds limit", timeoutSec)
 		}
+		killProcessGroup(cmd)
 		out := strings.TrimSpace(stdout.String())
 		if out != "" {
 			var msg map[string]interface{}

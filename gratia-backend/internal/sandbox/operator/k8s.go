@@ -181,6 +181,11 @@ func buildDeployment(in DeployInput, namespace, cmName string, replicas int32) *
 		},
 		Spec: appsv1.DeploymentSpec{
 			Replicas: &replicas,
+			// Recreate: never surge above desired replicas (default RollingUpdate
+			// maxSurge=1 would briefly run replicas+1 during deploy/restart).
+			Strategy: appsv1.DeploymentStrategy{
+				Type: appsv1.RecreateDeploymentStrategyType,
+			},
 			Selector: &metav1.LabelSelector{
 				MatchLabels: map[string]string{
 					"app.kubernetes.io/name": in.K8sName,

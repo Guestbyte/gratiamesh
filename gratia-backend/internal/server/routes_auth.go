@@ -51,6 +51,19 @@ func (s *Server) registerAuthRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodPost, "/api/v1/auth/refresh", handlers.RefreshHandler(deps.queries, deps.tokenSvc), &docs.Route{
+		Summary:     "Refresh access token",
+		Description: "Exchanges a refresh JWT for a new access token and rotated refresh token.",
+		OperationID: "refreshToken",
+		Tags:        []string{"Auth"},
+		RequestBody: &docs.RequestBody{Description: "Refresh token", Required: true, Value: &handlers.RefreshRequest{}},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Tokens renovados", Value: &handlers.AuthResponse{}},
+			http.StatusBadRequest:   docs.BadRequest(),
+			http.StatusUnauthorized: {Description: "Refresh inválido", Value: docs.ErrorSchema()},
+		},
+	})
+
 	s.registerRoute(http.MethodGet, "/api/v1/auth/me", deps.withAuth(handlers.MeHandler(deps.queries)), &docs.Route{
 		Summary:     "Usuario autenticado",
 		Description: "Devuelve los datos del usuario autenticado.",
@@ -59,6 +72,18 @@ func (s *Server) registerAuthRoutes(deps routeDeps) {
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Datos del usuario", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/auth/api-key/regenerate", deps.withAuth(handlers.RegenerateMyAPIKeyHandler(deps.queries)), &docs.Route{
+		Summary:     "Regenerate own API key",
+		Description: "Invalidates existing user API keys and returns a new sl_* key (shown once).",
+		OperationID: "regenerateMyAPIKey",
+		Tags:        []string{"Auth"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Nueva API key", Value: docs.GenericObject()},
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})

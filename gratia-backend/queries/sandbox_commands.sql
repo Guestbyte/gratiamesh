@@ -34,6 +34,7 @@ SET name = $2,
     version = version + 1,
     enabled = $8,
     execution_timeout_sec = $9,
+    source_versions = $10,
     updated_at = now()
 WHERE id = $1
 RETURNING *;

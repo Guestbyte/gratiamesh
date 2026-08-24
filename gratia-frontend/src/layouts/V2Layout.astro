@@ -5,6 +5,10 @@ import '@lib/gratia-v2-theme.css';
 import enDict from '@lib/i18n-en.json';
 import esDict from '@lib/i18n-es.json';
 import i18nRaw from '@lib/i18n-v2.js?raw';
+import brandingRaw from '@lib/branding.js?raw';
+import FaviconLinks from '@components/FaviconLinks.astro';
+import Toast from '@components/ui/Toast.astro';
+import ConfirmDialog from '@components/ui/ConfirmDialog.astro';
 
 interface Props {
   title: string;
@@ -35,9 +39,9 @@ const railItems: Record<string, { id: string; label: string; href: string; avail
   Home: [],
   Discover: [
     { id: 'Overview', label: 'Overview', href: '/v2/discover/overview', available: true },
-    { id: 'Knowledge', label: 'Knowledge', href: '/v2/discover/knowledge', available: false },
-    { id: 'Datasources', label: 'Datasources', href: '/v2/discover/datasources', available: false },
-    { id: 'DataRetrievers', label: 'Data Retrievers', href: '/v2/discover/data-retrievers', available: false },
+    { id: 'Knowledge', label: 'Knowledge', href: '/v2/discover/knowledge', available: true },
+    { id: 'Datasources', label: 'Datasources', href: '/v2/discover/datasources', available: true },
+    { id: 'DataRetrievers', label: 'Data Retrievers', href: '/v2/discover/data-retrievers', available: true },
   ],
   Build: [
     { id: 'Overview', label: 'Overview', href: '/v2/build/overview', available: true },
@@ -51,7 +55,6 @@ const railItems: Record<string, { id: string; label: string; href: string; avail
   Operate: [
     { id: 'Overview', label: 'Overview', href: '/v2/operate/overview', available: true },
     { id: 'Jobs', label: 'Jobs', href: '/v2/operate/jobs', available: true },
-    { id: 'DLQ', label: 'Failed jobs', href: '/v2/operate/dlq', available: true },
     { id: 'Metrics', label: 'Metrics', href: '/v2/operate/metrics', available: true },
   ],
   Manage: [
@@ -62,6 +65,16 @@ const railItems: Record<string, { id: string; label: string; href: string; avail
 };
 const rail = railItems[activeSection] || [];
 
+// Bloque JS que monta el dict i18n en el cliente. Se construye en servidor
+// (frontmatter) y se vuelca con set:html porque dentro de <script is:inline>
+// Astro NO interpola expresiones {...}.
+const i18nSetup = `
+window.__i18nData = {
+  en: ${JSON.stringify(enDict)},
+  es: ${JSON.stringify(esDict)}
+};
+`;
+
 // label del shell → clave i18n (los labels en build-time son inglés 'en').
 const i18nKeyOf = (label) => {
   const map = {
@@ -71,7 +84,8 @@ const i18nKeyOf = (label) => {
     'Data Retrievers': 'common.dataRetrievers', Models: 'common.models',
     Agents: 'common.agents', 'Data Agents': 'common.dataAgents', Tools: 'common.tools',
     Sandboxes: 'common.sandboxes', Playground: 'common.playground', Jobs: 'common.jobs',
-    'Failed jobs': 'common.failedJobs', Metrics: 'common.metrics', Users: 'common.users',
+    DLQ: 'common.jobs', 'Failed jobs': 'common.jobs',
+    Metrics: 'common.metrics', Users: 'common.users',
     Settings: 'common.settings', 'API Docs': 'footer.apiDocs', 'OpenAPI': 'footer.openapi',
     'Log out': 'common.logOut', 'Projects': 'banner.projects', 'Search…': 'common.search',
   };
@@ -84,6 +98,7 @@ const i18nKeyOf = (label) => {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <FaviconLinks />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -101,13 +116,9 @@ const i18nKeyOf = (label) => {
       })();
     </script>
     <title>{title} — GratiaMesh v2</title>
-    <script is:inline>
-      window.__i18nData = {
-        en: {JSON.stringify(enDict)},
-        es: {JSON.stringify(esDict)}
-      };
-    </script>
+    <script is:inline set:html={i18nSetup} />
     <script is:inline set:html={i18nRaw} />
+    <script is:inline set:html={brandingRaw} />
   </head>
   <body class="g2-body">
     {requireAuth && (
@@ -126,6 +137,14 @@ const i18nKeyOf = (label) => {
       <!-- TOP BANNER (Foundry) -->
       <header class="g2-banner">
         <div class="g2-banner__brand">
+          <img
+            class="g2-banner__logo g2-banner__logo--img"
+            data-gm-brand-avatar
+            alt=""
+            width="24"
+            height="24"
+            hidden
+          />
           <span class="g2-banner__logo" data-gm-brand-fallback aria-hidden="true">G</span>
           <span class="g2-banner__name" data-gm-brand-name>GratiaMesh</span>
           <span class="g2-banner__tag">v2</span>
@@ -174,8 +193,8 @@ const i18nKeyOf = (label) => {
               <div
                 class="g2-section"
                 :key="s.id"
-                @mouseenter={`menuOpen = '${s.id}'`}
-                @mouseleave="menuOpen = ''"
+                @mouseenter={`openMenu('${s.id}')`}
+                @mouseleave="scheduleCloseMenu()"
               >
                 {hasFlyout ? (
                   <button
@@ -206,7 +225,15 @@ const i18nKeyOf = (label) => {
                   </a>
                 )}
                 {items.length > 0 && (
-                  <div x-show={`menuOpen === '${s.id}'`} x-cloak @click.outside="menuOpen = ''" class="g2-flyout" role="menu">
+                  <div
+                    x-show={`menuOpen === '${s.id}'`}
+                    x-cloak
+                    @mouseenter={`openMenu('${s.id}')`}
+                    @mouseleave="scheduleCloseMenu()"
+                    @click.outside="menuOpen = ''"
+                    class="g2-flyout"
+                    role="menu"
+                  >
                     {items.map((r) =>
                       r.available ? (
                         <a
@@ -248,14 +275,15 @@ const i18nKeyOf = (label) => {
           <div class="g2-profile">
             <span class="g2-profile__avatar" x-text="userInitial">?</span>
             <span class="g2-profile__info">
-              <span class="g2-profile__name" data-testid="v2-user-name">…</span>
-              <span class="g2-profile__role">admin</span>
+              <span class="g2-profile__name" x-text="userName" data-testid="v2-user-name">…</span>
+              <span class="g2-profile__role" x-text="userRole">admin</span>
             </span>
             <button type="button" class="g2-profile__menu" @click="profileOpen = !profileOpen" aria-label="Account">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
             </button>
             <div x-show="profileOpen" x-cloak @click.outside="profileOpen = false" class="g2-popover g2-popover--right">
               <div class="g2-popover__header" data-i18n="banner.account">Account</div>
+              <a href="/v2/manage/users?edit=me" class="g2-popover__item" data-i18n="users.editProfile" data-testid="v2-profile-edit"><span data-i18n="users.editProfile">Edit profile</span></a>
               <button type="button" class="g2-popover__item" @click="logout()" data-i18n="common.logOut"><span data-i18n="common.logOut">Log out</span></button>
             </div>
           </div>
@@ -293,14 +321,88 @@ const i18nKeyOf = (label) => {
         )}
 
         <main class="g2-main">
-          <div class="g2-breadcrumb">
+          <nav class="g2-breadcrumb" aria-label="Breadcrumb">
             <a href="/v2/" data-i18n="common.home"><span data-i18n="common.home">Home</span></a>
-            <span class="g2-breadcrumb__sep">/</span>
-            <span x-text="breadcrumb"></span>
-          </div>
+            {activeSection && activeSection !== 'Home' && (
+              <span class="g2-breadcrumb__mid">
+                <span class="g2-breadcrumb__sep">/</span>
+                <a href={rail.find((r) => r.id === 'Overview')?.href || '/v2/'} data-i18n={i18nKeyOf(activeSection)}>
+                  <span data-i18n={i18nKeyOf(activeSection)}>{activeSection}</span>
+                </a>
+              </span>
+            )}
+            {activeRail && (
+              <span class="g2-breadcrumb__mid">
+                <span class="g2-breadcrumb__sep">/</span>
+                <span aria-current="page" data-i18n={i18nKeyOf(activeRail)}>{activeRail}</span>
+              </span>
+            )}
+          </nav>
           <slot />
         </main>
       </div>
+
+      <!-- FOOTER / STATUS BAR (v2) — inside .g2-app so short pages pin it to the viewport -->
+      <footer class="g2-footer" data-testid="v2-footer" x-data="g2Footer()" x-init="load()">
+        <div class="g2-footer__brand">
+          <span class="g2-footer__name">GratiaMesh</span>
+          <span class="g2-footer__version" x-text="versionLabel">v—</span>
+          <span class="g2-badge g2-badge--neutral">v2</span>
+        </div>
+
+        <div class="g2-footer__wrap">
+          <button
+            type="button"
+            class="g2-footer__status"
+            @click="panelOpen = !panelOpen"
+            :title="`System ${overall} — click for details`"
+            data-testid="v2-footer-health"
+          >
+            <span class="g2-footer__dot" :class="dotClass" aria-hidden="true"></span>
+            <span x-text="statusLabel">System status…</span>
+          </button>
+          <div x-show="panelOpen" x-cloak @click.outside="panelOpen = false" class="g2-footer__panel" role="region" aria-label="System status details" data-testid="v2-footer-panel">
+            <p class="g2-footer__panel-title">Components</p>
+            <ul class="g2-footer__health-list">
+              <template x-for="comp in healthEntries" :key="comp.key">
+                <li class="g2-footer__health-item">
+                  <span class="g2-footer__dot" :class="comp.dot" aria-hidden="true"></span>
+                  <div class="g2-footer__health-body">
+                    <span class="g2-footer__health-name" x-text="comp.label"></span>
+                    <span class="g2-footer__health-meta" x-show="comp.meta" x-text="'· ' + comp.meta"></span>
+                  </div>
+                  <span class="g2-footer__health-status" :class="comp.dot" x-text="comp.statusText"></span>
+                </li>
+              </template>
+            </ul>
+            <p class="g2-footer__panel-title">Usage (last 5m)</p>
+            <dl class="g2-footer__metrics">
+              <div class="g2-footer__metric">
+                <dt>Requests</dt>
+                <dd x-text="fmtNum(footer.chat_requests_5m)">—</dd>
+              </div>
+              <div class="g2-footer__metric">
+                <dt>Tokens</dt>
+                <dd x-text="fmtNum(footer.chat_tokens_5m)">—</dd>
+              </div>
+              <div class="g2-footer__metric">
+                <dt>Active chats</dt>
+                <dd x-text="fmtNum(footer.chat_sessions_active_5m)">—</dd>
+              </div>
+            </dl>
+            <p class="g2-footer__updated" x-show="updatedLabel" x-text="updatedLabel">—</p>
+          </div>
+        </div>
+
+        <nav class="g2-footer__links" aria-label="Footer">
+          <a href="/v2/build/playground" class="g2-footer__link" data-i18n="common.playground"><span data-i18n="common.playground">Playground</span></a>
+          <a href="/v2/operate/jobs" class="g2-footer__link" data-i18n="common.jobs"><span data-i18n="common.jobs">Jobs</span></a>
+          <a href="/v2/operate/metrics" class="g2-footer__link" data-i18n="common.metrics"><span data-i18n="common.metrics">Metrics</span></a>
+          <a href="/v2/manage/settings" class="g2-footer__link" data-i18n="common.settings"><span data-i18n="common.settings">Settings</span></a>
+          <a href="/docs/" class="g2-footer__link" target="_blank" rel="noopener noreferrer" data-i18n="footer.apiDocs"><span data-i18n="footer.apiDocs">API Docs</span></a>
+          <a href="/openapi.json" class="g2-footer__link" target="_blank" rel="noopener noreferrer" data-i18n="footer.openapi"><span data-i18n="footer.openapi">OpenAPI</span></a>
+        </nav>
+      </footer>
     </div>
 
     <!-- COMMAND PALETTE (Ctrl+K) -->
@@ -342,6 +444,9 @@ const i18nKeyOf = (label) => {
       </div>
     </div>
 
+    <Toast />
+    <ConfirmDialog />
+
     <!-- GLOBAL SCRIPT: shell Alpine state + logout -->
     <script is:inline>
       document.addEventListener('alpine:init', () => {
@@ -353,11 +458,23 @@ const i18nKeyOf = (label) => {
           cmdQuery: '',
           projectOpenProject: 'GratiaMesh Dev',
           userName: '…',
+          userRole: 'admin',
+          userInitial: '?',
           menuOpen: '',
+          menuCloseTimer: null,
+          openMenu(id) {
+            if (this.menuCloseTimer) { clearTimeout(this.menuCloseTimer); this.menuCloseTimer = null; }
+            this.menuOpen = id;
+          },
+          scheduleCloseMenu() {
+            if (this.menuCloseTimer) clearTimeout(this.menuCloseTimer);
+            this.menuCloseTimer = setTimeout(() => { this.menuOpen = ''; this.menuCloseTimer = null; }, 400);
+          },
           commands: [
             { section: 'Discover', label: 'Overview', href: '/v2/discover/overview' },
-            { section: 'Discover', label: 'Knowledge', href: '/v2/' },
-            { section: 'Discover', label: 'Datasources', href: '/v2/' },
+            { section: 'Discover', label: 'Knowledge', href: '/v2/discover/knowledge' },
+            { section: 'Discover', label: 'Datasources', href: '/v2/discover/datasources' },
+            { section: 'Discover', label: 'Data Retrievers', href: '/v2/discover/data-retrievers' },
             { section: 'Build', label: 'Overview', href: '/v2/build/overview' },
             { section: 'Build', label: 'Models', href: '/v2/build/models' },
             { section: 'Build', label: 'Agents', href: '/v2/build/agents' },
@@ -366,7 +483,6 @@ const i18nKeyOf = (label) => {
             { section: 'Build', label: 'Playground', href: '/v2/build/playground' },
             { section: 'Operate', label: 'Overview', href: '/v2/operate/overview' },
             { section: 'Operate', label: 'Jobs', href: '/v2/operate/jobs' },
-            { section: 'Operate', label: 'Failed jobs', href: '/v2/operate/dlq' },
             { section: 'Operate', label: 'Metrics', href: '/v2/operate/metrics' },
             { section: 'Manage', label: 'Overview', href: '/v2/manage/overview' },
             { section: 'Manage', label: 'Users', href: '/v2/manage/users' },
@@ -382,7 +498,7 @@ const i18nKeyOf = (label) => {
           // Al hacer hover o click en una sección del banner la abre; el cierre
           // lo gestionan el mouseleave de .g2-section y @click.outside del flyout.
           setActiveSection(id) {
-            this.menuOpen = id;
+            this.openMenu(id);
           },
 
           toggleTheme() {
@@ -432,9 +548,10 @@ const i18nKeyOf = (label) => {
           .then((u) => {
             const el = document.querySelector('[x-data="g2Shell()"]');
             if (el && window.Alpine) {
-              window.Alpine.$data(el).userName = u.email || 'user';
-              const av = document.querySelector('.g2-profile__avatar');
-              if (av) av.textContent = (u.email || 'u').slice(0, 1).toUpperCase();
+              const name = u.name || u.email || 'user';
+              window.Alpine.$data(el).userName = name;
+              window.Alpine.$data(el).userRole = u.role || 'user';
+              window.Alpine.$data(el).userInitial = name.slice(0, 1).toUpperCase();
             }
           })
           .catch(() => {});
@@ -450,8 +567,14 @@ const i18nKeyOf = (label) => {
         font-family: var(--g2-font-sans);
         font-size: var(--g2-font-size-body);
         min-height: 100vh;
+        min-height: 100dvh;
       }
-      .g2-app { display: flex; flex-direction: column; min-height: 100vh; }
+      .g2-app {
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+        min-height: 100dvh;
+      }
 
       /* Banner */
       .g2-banner {
@@ -473,6 +596,9 @@ const i18nKeyOf = (label) => {
         display: inline-flex; align-items: center; justify-content: center;
         font-size: 0.875rem; font-weight: 700;
       }
+      .g2-banner__logo--img {
+        object-fit: cover; background: transparent; padding: 0;
+      }
       .g2-banner__name { font-size: 0.95rem; letter-spacing: -0.02em; }
       .g2-banner__tag {
         font-size: 0.6rem; font-weight: 600; text-transform: uppercase;
@@ -481,6 +607,15 @@ const i18nKeyOf = (label) => {
       }
       .g2-banner__nav { display: flex; gap: 0.1rem; align-items: center; }
       .g2-section { position: relative; }
+      /* Invisible hover bridge so the pointer can travel slowly from the
+         banner link into the flyout without the menu closing. */
+      .g2-section::after {
+        content: '';
+        position: absolute;
+        left: 0; right: 0; top: 100%;
+        height: 22px;
+        z-index: 59;
+      }
       .g2-banner__link {
         color: var(--g2-text-2); text-decoration: none;
         padding: 0.3rem 0.55rem; border-radius: 6px; font-size: 0.85rem;
@@ -503,9 +638,10 @@ const i18nKeyOf = (label) => {
 
       /* Flyout de submenú por sección (Foundry) */
       .g2-flyout {
-        position: absolute; top: calc(100% + 6px); left: 0; min-width: 210px;
+        position: absolute; top: 100%; left: 0; min-width: 210px;
+        margin-top: -8px;
         background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 8px;
-        box-shadow: var(--g2-shadow-8); z-index: 60; padding: 0.3rem;
+        box-shadow: var(--g2-shadow-8); z-index: 60; padding: 0.85rem 0.3rem 0.3rem;
         display: flex; flex-direction: column; gap: 0.1rem;
       }
       .g2-flyout__item {
@@ -590,7 +726,7 @@ const i18nKeyOf = (label) => {
       .g2-profile__menu:hover { background: var(--g2-surface-2); }
 
       /* Body row */
-      .g2-body-row { display: flex; flex: 1; min-height: 0; }
+      .g2-body-row { display: flex; flex: 1 1 auto; min-height: 0; }
 
       /* Left rail */
       .g2-rail {
@@ -620,7 +756,36 @@ const i18nKeyOf = (label) => {
 
       .g2-breadcrumb { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--g2-text-3); margin-bottom: 1rem; }
       .g2-breadcrumb a { color: var(--g2-brand-link); text-decoration: none; }
+      .g2-breadcrumb a:hover { text-decoration: underline; }
+      .g2-breadcrumb [aria-current="page"] { color: var(--g2-text-1); font-weight: 500; }
       .g2-breadcrumb__sep { opacity: 0.6; }
+      .g2-breadcrumb__mid { display: contents; }
+
+      /* Confirm dialog (sofiaConfirm) — v2 tokens; danger = red, not brand blue */
+      #app-confirm-dialog {
+        background: var(--g2-surface);
+        color: var(--g2-text-1);
+        border: 1px solid var(--g2-border);
+        border-radius: 10px;
+        padding: 1rem 1.15rem;
+        box-shadow: var(--g2-shadow-16);
+      }
+      #app-confirm-dialog .gm-modal-title { color: var(--g2-text-1); margin: 0 0 0.5rem; }
+      #app-confirm-dialog #app-confirm-message { color: var(--g2-text-2); font-size: 0.9rem; }
+      #app-confirm-dialog .gm-confirm-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
+      #app-confirm-ok[data-variant="danger"],
+      #app-confirm-dialog .btn-danger,
+      #app-confirm-ok.btn-danger,
+      #app-confirm-ok.g2-btn--danger {
+        background: var(--g2-danger) !important;
+        border-color: var(--g2-danger) !important;
+        color: #fff !important;
+      }
+      #app-confirm-ok.btn-primary:not(.btn-danger) {
+        background: var(--g2-brand);
+        border-color: var(--g2-brand);
+        color: #fff;
+      }
 
       /* Command palette */
       .g2-cmdk {
@@ -651,6 +816,7 @@ const i18nKeyOf = (label) => {
       /* Footer / status bar (Foundry) */
       .g2-footer {
         display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;
+        flex-shrink: 0; margin-top: auto;
         padding: 0.5rem 1.5rem; font-size: 0.75rem; color: var(--g2-text-3);
         background: var(--g2-surface); border-top: 1px solid var(--g2-border);
       }
@@ -662,86 +828,70 @@ const i18nKeyOf = (label) => {
         background: var(--g2-surface-2); color: var(--g2-text-2);
       }
       .g2-footer__status:hover { border-color: var(--g2-border-strong); }
-      .g2-footer__dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+      .g2-footer__dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
       .g2-footer__dot.ok { background: var(--g2-success); }
       .g2-footer__dot.warn { background: var(--g2-warn, #f59e0b); }
       .g2-footer__dot.error { background: var(--g2-danger); }
-      .g2-footer__panel {
-        position: absolute; bottom: calc(100% + 4px); left: 0; min-width: 300px;
-        background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 8px;
-        box-shadow: var(--g2-shadow-8); padding: 0.75rem; z-index: 60;
-      }
       .g2-footer__wrap { position: relative; }
-      .g2-footer__metrics { display: flex; gap: 1.25rem; flex-wrap: wrap; }
-      .g2-footer__metric { display: flex; flex-direction: column; }
-      .g2-footer__metric dt { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.04em; }
-      .g2-footer__metric dd { margin: 0; font-size: 0.8rem; font-weight: 600; color: var(--g2-text-1); font-variant-numeric: tabular-nums; }
-      .g2-footer__health-list { list-style: none; margin: 0 0 0.5rem; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem 1rem; }
-      .g2-footer__health-item { display: flex; align-items: center; gap: 0.35rem; font-size: 0.72rem; color: var(--g2-text-2); }
+      .g2-footer__panel {
+        position: absolute; bottom: calc(100% + 6px); left: 0;
+        width: max(18rem, max-content); max-width: min(22rem, 92vw);
+        background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 10px;
+        box-shadow: var(--g2-shadow-8, 0 10px 28px rgba(0, 0, 0, 0.18));
+        padding: 0.75rem 0.85rem; z-index: 60;
+      }
+      .g2-footer__panel-title {
+        margin: 0 0 0.55rem; font-size: 0.65rem; font-weight: 600;
+        text-transform: uppercase; letter-spacing: 0.05em; color: var(--g2-text-3);
+      }
+      .g2-footer__health-list {
+        list-style: none; margin: 0 0 0.85rem; padding: 0;
+        display: flex; flex-direction: column; gap: 0.55rem;
+      }
+      .g2-footer__health-item {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.75rem;
+        color: var(--g2-text-2);
+        line-height: 1.3;
+      }
+      .g2-footer__health-body {
+        min-width: 0;
+        display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.4rem;
+      }
+      .g2-footer__health-name { color: var(--g2-text-1); font-weight: 500; }
+      .g2-footer__health-meta { color: var(--g2-text-3); font-size: 0.68rem; white-space: nowrap; }
+      .g2-footer__health-status {
+        font-size: 0.65rem; font-weight: 700; letter-spacing: 0.03em;
+        text-transform: uppercase; white-space: nowrap;
+      }
+      .g2-footer__health-status.ok { color: var(--g2-success); }
+      .g2-footer__health-status.warn { color: var(--g2-warn, #f59e0b); }
+      .g2-footer__health-status.error { color: var(--g2-danger); }
+      .g2-footer__metrics {
+        display: grid; grid-template-columns: 1fr; gap: 0.35rem;
+        margin: 0;
+      }
+      .g2-footer__metric {
+        display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem;
+      }
+      .g2-footer__metric dt {
+        margin: 0; font-size: 0.7rem; color: var(--g2-text-3);
+      }
+      .g2-footer__metric dd {
+        margin: 0; font-size: 0.8rem; font-weight: 600; color: var(--g2-text-1);
+        font-variant-numeric: tabular-nums;
+      }
       .g2-footer__links { display: flex; align-items: center; gap: 1rem; margin-left: auto; }
       .g2-footer__link { color: var(--g2-text-3); text-decoration: none; }
       .g2-footer__link:hover { color: var(--g2-text-1); }
-      .g2-footer__updated { color: var(--g2-text-3); }
+      .g2-footer__updated {
+        margin: 0.55rem 0 0; padding-top: 0.45rem; border-top: 1px solid var(--g2-border);
+        font-size: 0.68rem; color: var(--g2-text-3);
+      }
     </style>
-
-    <!-- FOOTER / STATUS BAR (v2) -->
-    <footer class="g2-footer" data-testid="v2-footer" x-data="g2Footer()" x-init="load()">
-      <div class="g2-footer__brand">
-        <span class="g2-footer__name">GratiaMesh</span>
-        <span class="g2-footer__version" x-text="versionLabel">v—</span>
-        <span class="g2-badge g2-badge--neutral">v2</span>
-      </div>
-
-      <div class="g2-footer__wrap">
-        <button
-          type="button"
-          class="g2-footer__status"
-          @click="panelOpen = !panelOpen"
-          :title="`System ${overall} — click for details`"
-          data-testid="v2-footer-health"
-        >
-          <span class="g2-footer__dot" :class="dotClass" aria-hidden="true"></span>
-          <span x-text="statusLabel">System status…</span>
-        </button>
-        <div x-show="panelOpen" x-cloak @click.outside="panelOpen = false" class="g2-footer__panel" role="region" aria-label="System status details" data-testid="v2-footer-panel">
-          <div class="g2-footer__updated" x-text="updatedLabel">—</div>
-          <ul class="g2-footer__health-list">
-            <template x-for="comp in healthEntries" :key="comp.key">
-              <li class="g2-footer__health-item">
-                <span class="g2-footer__dot" :class="comp.dot" aria-hidden="true"></span>
-                <span>
-                  <span x-text="comp.label"></span>
-                  <strong :class="comp.textClass" x-text="comp.ok ? 'OK' : 'ERR'"></strong>
-                </span>
-              </li>
-            </template>
-          </ul>
-          <dl class="g2-footer__metrics">
-            <div class="g2-footer__metric">
-              <dt>Requests (5m)</dt>
-              <dd x-text="fmtNum(footer.chat_requests_5m)">—</dd>
-            </div>
-            <div class="g2-footer__metric">
-              <dt>Tokens (5m)</dt>
-              <dd x-text="fmtNum(footer.chat_tokens_5m)">—</dd>
-            </div>
-            <div class="g2-footer__metric">
-              <dt>Active chats</dt>
-              <dd x-text="fmtNum(footer.chat_sessions_active_5m)">—</dd>
-            </div>
-          </dl>
-        </div>
-      </div>
-
-      <nav class="g2-footer__links" aria-label="Footer">
-        <a href="/v2/build/playground" class="g2-footer__link" data-i18n="common.playground"><span data-i18n="common.playground">Playground</span></a>
-        <a href="/v2/operate/jobs" class="g2-footer__link" data-i18n="common.jobs"><span data-i18n="common.jobs">Jobs</span></a>
-        <a href="/v2/operate/metrics" class="g2-footer__link" data-i18n="common.metrics"><span data-i18n="common.metrics">Metrics</span></a>
-        <a href="/v2/manage/settings" class="g2-footer__link" data-i18n="common.settings"><span data-i18n="common.settings">Settings</span></a>
-        <a href="/docs/" class="g2-footer__link" target="_blank" rel="noopener noreferrer" data-i18n="footer.apiDocs"><span data-i18n="footer.apiDocs">API Docs</span></a>
-        <a href="/openapi.json" class="g2-footer__link" target="_blank" rel="noopener noreferrer" data-i18n="footer.openapi"><span data-i18n="footer.openapi">OpenAPI</span></a>
-      </nav>
-    </footer>
 
     <!-- FOOTER DATA SCRIPT -->
     <script is:inline>
@@ -779,13 +929,17 @@ const i18nKeyOf = (label) => {
           get healthEntries() {
             return Object.entries(this.footer.health_components || {}).map(([key, c]) => {
               const ok = c.status === 'ok';
-              const detail = c.detail ? ' — ' + c.detail : '';
-              const lat = c.latency_ms != null ? ' (' + c.latency_ms + ' ms)' : '';
+              const unknown = c.status === 'unknown';
+              const parts = [];
+              if (c.latency_ms != null) parts.push(c.latency_ms + ' ms');
+              if (c.detail) parts.push(c.detail);
               return {
-                key, label: footerHealthLabel(key) + detail + lat,
+                key,
+                label: footerHealthLabel(key),
+                meta: parts.join(' · '),
                 ok,
-                dot: ok ? 'ok' : (c.status === 'unknown' ? 'warn' : 'error'),
-                textClass: ok ? 'g2-footer__dot ok' : (c.status === 'unknown' ? 'g2-footer__dot warn' : 'g2-footer__dot error'),
+                statusText: ok ? 'OK' : (unknown ? '—' : 'Error'),
+                dot: ok ? 'ok' : (unknown ? 'warn' : 'error'),
               };
             });
           },

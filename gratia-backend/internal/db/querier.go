@@ -207,6 +207,7 @@ type Querier interface {
 	InsertToolInvocation(ctx context.Context, arg InsertToolInvocationParams) (GratiaToolInvocation, error)
 	InsertUsageLog(ctx context.Context, arg InsertUsageLogParams) (GratiaUsageLog, error)
 	IsBackgroundJobKindPaused(ctx context.Context, kind string) (bool, error)
+	LastAPIKeyUsedAtByUser(ctx context.Context, userID uuid.UUID) (pgtype.Timestamptz, error)
 	LinkChatAttachmentToMessage(ctx context.Context, arg LinkChatAttachmentToMessageParams) error
 	ListAgents(ctx context.Context, arg ListAgentsParams) ([]GratiaAgent, error)
 	ListAgentsForLLM(ctx context.Context, llmID uuid.NullUUID) ([]ListAgentsForLLMRow, error)
@@ -272,7 +273,8 @@ type Querier interface {
 	MarkFailedJobRetried(ctx context.Context, arg MarkFailedJobRetriedParams) error
 	NextConversationItemSeq(ctx context.Context, conversationID uuid.UUID) (int32, error)
 	PublishSandbox(ctx context.Context, arg PublishSandboxParams) (GratiaSandbox, error)
-	PurgeOldCompletedBackgroundJobs(ctx context.Context, retentionDays int32) (int64, error)
+	// Drops jobs of any status whose created_at is older than retention_days.
+	PurgeOldBackgroundJobs(ctx context.Context, retentionDays int32) (int64, error)
 	// Jobs claimed but never heartbeated again (worker died or claim pile-up).
 	ReclaimOrphanedRunningBackgroundJobs(ctx context.Context, orphanSecs int32) (int64, error)
 	ReclaimStaleRunningBackgroundJobs(ctx context.Context, staleSecs int32) (int64, error)

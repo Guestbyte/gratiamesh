@@ -32,6 +32,7 @@ SET current_embedding_model = $1,
     extraction_ocr_config = $27,
     extraction_max_bytes = $28,
     max_concurrent_jobs = $29,
+    job_retention_days = $30,
     updated_at = now()
 RETURNING *;
 

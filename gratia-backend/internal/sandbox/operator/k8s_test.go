@@ -203,6 +203,7 @@ func TestBuildDeploymentAndService(t *testing.T) {
 	in := testDeployInput("build")
 	dep := buildDeployment(in, "ns", in.K8sName, 3)
 	require.Equal(t, int32(3), *dep.Spec.Replicas)
+	require.Equal(t, appsv1.RecreateDeploymentStrategyType, dep.Spec.Strategy.Type)
 	require.Equal(t, []string{"python", "/app/main.py"}, dep.Spec.Template.Spec.Containers[0].Command)
 	require.Equal(t, in.K8sName, dep.Spec.Template.Spec.Volumes[0].ConfigMap.Name)
 

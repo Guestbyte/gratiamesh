@@ -54,6 +54,8 @@
         if (mcu) mcu.value = String(d.max_concurrent_upstream != null ? d.max_concurrent_upstream : 200);
         const mcj = document.getElementById('app-max-concurrent-jobs');
         if (mcj) mcj.value = String(d.max_concurrent_jobs != null ? d.max_concurrent_jobs : 4);
+        const jrd = document.getElementById('app-job-retention-days');
+        if (jrd) jrd.value = String(d.job_retention_days != null ? d.job_retention_days : 60);
         const cs = document.getElementById('app-chunk-size');
         if (cs) cs.value = String(d.default_chunk_size != null ? d.default_chunk_size : 800);
         const co = document.getElementById('app-chunk-overlap');
@@ -253,6 +255,7 @@
               application_log_level: logLevel,
               max_concurrent_upstream: maxUpstream,
               max_concurrent_jobs: readInt('app-max-concurrent-jobs', 4, 1, 64),
+              job_retention_days: readInt('app-job-retention-days', 60, 1, 3650),
               default_chunk_size: chunkSize,
               default_chunk_overlap: chunkOverlap,
               rate_limit_enabled: !!rle?.checked,

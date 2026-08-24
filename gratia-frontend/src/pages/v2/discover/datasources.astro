@@ -1,0 +1,622 @@
+---
+import V2Layout from '@layouts/V2Layout.astro';
+import PageStyles from '@components/v2/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<V2Layout title="Datasources" activeSection="Discover" activeRail="Datasources">
+  <PageStyles />
+  <!-- Datasources v2 — external connections (SQL, S3/MinIO, Drive, Git). -->
+  <div class="g2-page" x-data="g2Datasources()" x-init="load()">
+    <header class="g2-page__header">
+      <div>
+        <h1 class="g2-page__title">Datasources</h1>
+        <p class="g2-page__sub">External data connections for agents (SQL, object storage, Drive, Git).</p>
+      </div>
+      <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-datasources-new">
+        + New datasource
+      </button>
+    </header>
+
+    <div class="g2-kpis" data-testid="v2-datasources-kpis">
+      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === '' && kindFilter === '' }" @click="clearFilters()" data-testid="v2-datasources-kpi-all">
+        <span class="g2-kpi__label">Total</span>
+        <span class="g2-kpi__value" x-text="rows.length"></span>
+      </button>
+      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'connected' }" @click="setStatusFilter(statusFilter === 'connected' ? '' : 'connected')" data-testid="v2-datasources-kpi-connected">
+        <span class="g2-kpi__label">Connected</span>
+        <span class="g2-kpi__value" x-text="countStatus('connected')"></span>
+      </button>
+      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'error' }" @click="setStatusFilter(statusFilter === 'error' ? '' : 'error')" data-testid="v2-datasources-kpi-error">
+        <span class="g2-kpi__label">Error</span>
+        <span class="g2-kpi__value" x-text="countStatus('error')"></span>
+      </button>
+      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'unknown' }" @click="setStatusFilter(statusFilter === 'unknown' ? '' : 'unknown')" data-testid="v2-datasources-kpi-unknown">
+        <span class="g2-kpi__label">Unknown</span>
+        <span class="g2-kpi__value" x-text="countStatus('unknown')"></span>
+      </button>
+      <template x-for="k in kindCounts" :key="k.key">
+        <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': kindFilter === k.key }" @click="setKindFilter(kindFilter === k.key ? '' : k.key)" :data-testid="`v2-datasources-kpi-kind-${k.key}`">
+          <span class="g2-kpi__label" x-text="k.label"></span>
+          <span class="g2-kpi__value" x-text="k.count"></span>
+        </button>
+      </template>
+    </div>
+
+    <div class="g2-toolbar">
+      <div class="g2-toolbar__search">
+        <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
+        <input x-model="q" type="search" placeholder="Filter by name or kind…" class="g2-input" data-testid="v2-datasources-search" @input="page = 1" />
+      </div>
+      <select x-model="kindFilter" class="g2-input g2-input--select" data-testid="v2-datasources-kind" @change="page = 1; selectedIds = []">
+        <option value="">All kinds</option>
+        <option value="postgres">Postgres</option>
+        <option value="mysql">MySQL</option>
+        <option value="s3">S3</option>
+        <option value="minio">MinIO</option>
+        <option value="drive">Drive</option>
+        <option value="git">Git</option>
+      </select>
+      <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-datasources-status" @change="page = 1; selectedIds = []">
+        <option value="">Any status</option>
+        <option value="connected">Connected</option>
+        <option value="error">Error</option>
+        <option value="unknown">Unknown</option>
+      </select>
+      <span class="g2-toolbar__count" x-text="`${filtered.length} of ${rows.length}`" data-testid="v2-datasources-count"></span>
+    </div>
+
+    <div class="g2-bulk-bar" x-cloak x-show="selectedIds.length > 0" :class="{ 'g2-bulk-bar--show': selectedIds.length > 0 }" data-testid="v2-datasources-bulk">
+      <span class="g2-bulk-bar__count" x-text="`${selectedIds.length} selected`"></span>
+      <button type="button" class="g2-btn g2-btn--danger" @click="bulkDelete()" :disabled="!!saving" data-testid="v2-datasources-bulk-delete">Delete selected</button>
+      <button type="button" class="g2-btn g2-btn--ghost" @click="selectedIds = []" data-testid="v2-datasources-bulk-clear">Clear</button>
+    </div>
+
+    <div class="g2-table-wrap">
+      <div x-show="loading" class="g2-empty">Loading…</div>
+      <table x-show="!loading && filtered.length" class="g2-table" data-testid="v2-datasources-table">
+        <thead>
+          <tr>
+            <th style="width:28px">
+              <input type="checkbox" class="g2-checkbox" :checked="allSelected" @change="toggleAll($event.target.checked)" aria-label="Select all datasources" data-testid="v2-datasources-select-all" />
+            </th>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Status</th>
+            <th>Last probed</th>
+            <th class="g2-table__th-actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="d in pagedRows" :key="d.id">
+            <tr>
+              <td>
+                <input type="checkbox" class="g2-checkbox" :checked="selectedIds.includes(d.id)" @change="toggleSelect(d.id)" :aria-label="`Select ${d.name}`" data-testid="v2-datasources-select" />
+              </td>
+              <td>
+                <span class="g2-cell-mono g2-cell-name" x-text="d.name"></span>
+              </td>
+              <td>
+                <span class="g2-badge" :class="kindBadge(d)" x-text="kindOf(d)"></span>
+              </td>
+              <td>
+                <span class="g2-status" :class="statusClass(d)" x-text="statusOf(d)"></span>
+              </td>
+              <td class="g2-cell-muted" x-text="fmtProbed(d)"></td>
+              <td class="g2-table__td-actions">
+                <button type="button" class="g2-icon-btn" title="Probe" @click="probe(d)" :disabled="!!probingId" data-testid="v2-datasources-probe">🔌</button>
+                <button type="button" class="g2-icon-btn" title="Edit" @click="openEdit(d)" data-testid="v2-datasources-edit">✏️</button>
+                <button type="button" class="g2-icon-btn g2-icon-btn--danger" title="Delete" @click="openDelete(d)" data-testid="v2-datasources-delete">🗑</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <p x-show="!loading && !filtered.length" class="g2-empty">No datasources match the current filters.</p>
+
+      <div class="g2-pager" x-show="!loading && filtered.length > limit" data-testid="v2-datasources-pager">
+        <span class="g2-toolbar__count" x-text="range"></span>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(-1)" :disabled="!!(page <= 1)" data-testid="v2-datasources-prev">Prev</button>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(1)" :disabled="!!(page * limit >= filtered.length)" data-testid="v2-datasources-next">Next</button>
+      </div>
+    </div>
+
+    <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="closeModal()">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-label="Datasource form">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="editing ? 'Edit datasource' : 'New datasource'"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeModal()" aria-label="Close">✕</button>
+        </header>
+        <form class="g2-dialog__body" @submit.prevent="save()">
+          <div class="g2-form-grid">
+            <label class="g2-field">
+              <span class="g2-field__label">Name *</span>
+              <input x-model="form.name" type="text" placeholder="my-postgres" required class="g2-input g2-cell-mono" data-testid="v2-datasources-form-name" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label">Kind</span>
+              <select x-model="form.kind" class="g2-input g2-input--select" :disabled="!!editing" data-testid="v2-datasources-form-kind">
+                <option value="postgres">Postgres</option>
+                <option value="mysql">MySQL</option>
+                <option value="s3">S3</option>
+                <option value="minio">MinIO</option>
+                <option value="drive">Drive</option>
+                <option value="git">Git</option>
+              </select>
+            </label>
+          </div>
+
+          <div x-show="isSqlKind(form.kind)" class="g2-form-grid" data-testid="v2-datasources-fields-sql">
+            <label class="g2-field">
+              <span class="g2-field__label">Host</span>
+              <input x-model="form.host" type="text" placeholder="db.example.com" class="g2-input" data-testid="v2-datasources-form-host" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label">Port</span>
+              <input x-model="form.port" type="text" placeholder="5432" class="g2-input" data-testid="v2-datasources-form-port" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label">Database</span>
+              <input x-model="form.database" type="text" placeholder="app" class="g2-input" data-testid="v2-datasources-form-database" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label">User</span>
+              <input x-model="form.user" type="text" placeholder="app_user" class="g2-input" autocomplete="off" data-testid="v2-datasources-form-user" />
+            </label>
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label">Password</span>
+              <input x-model="form.password" type="password" :placeholder="editing ? 'Leave blank to keep current' : 'Password'" class="g2-input" autocomplete="new-password" data-testid="v2-datasources-form-password" />
+            </label>
+          </div>
+
+          <div x-show="isS3Kind(form.kind)" class="g2-form-grid" data-testid="v2-datasources-fields-s3">
+            <label class="g2-field">
+              <span class="g2-field__label">Access key ID</span>
+              <input x-model="form.aws_access_key_id" type="text" class="g2-input" autocomplete="off" data-testid="v2-datasources-form-ak" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label">Secret access key</span>
+              <input x-model="form.aws_secret_access_key" type="password" :placeholder="editing ? 'Leave blank to keep current' : 'Secret access key'" class="g2-input" autocomplete="new-password" data-testid="v2-datasources-form-sk" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label">Region</span>
+              <input x-model="form.aws_region" type="text" placeholder="us-east-1" class="g2-input" data-testid="v2-datasources-form-region" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label">Bucket</span>
+              <input x-model="form.bucket_name" type="text" class="g2-input" data-testid="v2-datasources-form-bucket" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label">Endpoint URL</span>
+              <input x-model="form.endpoint_url" type="text" placeholder="https://s3.example.com" class="g2-input" data-testid="v2-datasources-form-endpoint" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label">Path prefix</span>
+              <input x-model="form.path_prefix" type="text" placeholder="optional/" class="g2-input" data-testid="v2-datasources-form-prefix" />
+            </label>
+          </div>
+
+          <div x-show="form.kind === 'git'" class="g2-form-grid" data-testid="v2-datasources-fields-git">
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label">Repo URL</span>
+              <input x-model="form.repo_url" type="text" placeholder="https://github.com/org/repo.git" class="g2-input" data-testid="v2-datasources-form-repo-url" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label">User name</span>
+              <input x-model="form.user_name" type="text" class="g2-input" autocomplete="off" data-testid="v2-datasources-form-git-user" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label">User PAT</span>
+              <input x-model="form.user_pat" type="password" :placeholder="editing ? 'Leave blank to keep current' : 'Personal access token'" class="g2-input" autocomplete="new-password" data-testid="v2-datasources-form-git-pat" />
+            </label>
+          </div>
+
+          <div x-show="form.kind === 'drive'" data-testid="v2-datasources-fields-drive">
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label">Service account JSON</span>
+              <textarea x-model="form.service_account_json_text" rows="10" class="g2-input g2-cell-mono" placeholder='{"type":"service_account","project_id":"…",…}' data-testid="v2-datasources-form-drive-sa"></textarea>
+              <p class="g2-field__hint" x-show="editing">Leave empty to keep the existing service account JSON.</p>
+            </label>
+          </div>
+
+          <p x-show="error" x-cloak class="g2-error" x-text="error" data-testid="v2-datasources-form-error"></p>
+
+          <footer class="g2-dialog__footer">
+            <button type="button" class="g2-btn" @click="closeModal()">Cancel</button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="!!saving" x-text="saving ? 'Saving…' : (editing ? 'Save' : 'Create')" data-testid="v2-datasources-save"></button>
+          </footer>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      const KIND_ORDER = ['postgres', 'mysql', 's3', 'minio', 'drive', 'git'];
+
+      window.Alpine.data('g2Datasources', () => ({
+        rows: [],
+        loading: true,
+        saving: false,
+        probingId: '',
+        q: '',
+        kindFilter: '',
+        statusFilter: '',
+        selectedIds: [],
+        page: 1,
+        limit: 25,
+        modalOpen: false,
+        editing: false,
+        editingId: '',
+        editingConfig: null,
+        error: '',
+        form: {},
+
+        kindOf(d) { return String(d?.kind || '').toLowerCase(); },
+        statusOf(d) {
+          const s = String(d?.status || '').toLowerCase().trim();
+          return s || 'unknown';
+        },
+        lastProbedOf(d) {
+          return d?.lastProbedAt || d?.last_probe_at || d?.lastProbeAt || '';
+        },
+        countStatus(st) {
+          return this.rows.filter((d) => this.statusOf(d) === st).length;
+        },
+        statusClass(d) {
+          const s = this.statusOf(d);
+          if (s === 'connected') return 'ok';
+          if (s === 'error') return 'off';
+          return 'muted';
+        },
+        kindBadge(d) {
+          const k = this.kindOf(d);
+          if (k === 'postgres' || k === 'mysql') return 'g2-badge--brand';
+          if (k === 's3' || k === 'minio') return 'g2-badge--warn';
+          return 'g2-badge--neutral';
+        },
+        isSqlKind(kind) { return kind === 'postgres' || kind === 'mysql'; },
+        isS3Kind(kind) { return kind === 's3' || kind === 'minio'; },
+        fmtProbed(d) {
+          const raw = this.lastProbedOf(d);
+          if (!raw) return '—';
+          const dt = new Date(raw);
+          return isNaN(dt) ? '—' : dt.toLocaleString();
+        },
+        parseConfig(raw) {
+          if (!raw) return {};
+          if (typeof raw === 'object' && !Array.isArray(raw)) return raw;
+          try {
+            if (typeof raw !== 'string') return {};
+            if (raw.startsWith('{') || raw.startsWith('[')) return JSON.parse(raw);
+            return JSON.parse(atob(raw));
+          } catch (_e) { return {}; }
+        },
+
+        get kindCounts() {
+          const map = {};
+          for (const d of this.rows) {
+            const k = this.kindOf(d);
+            if (!k || !KIND_ORDER.includes(k)) continue;
+            map[k] = (map[k] || 0) + 1;
+          }
+          return KIND_ORDER
+            .filter((key) => (map[key] || 0) > 0)
+            .map((key) => ({ key, label: key, count: map[key] }));
+        },
+
+        get filtered() {
+          const query = this.q.trim().toLowerCase();
+          return this.rows.filter((d) => {
+            const kind = this.kindOf(d);
+            const status = this.statusOf(d);
+            const hay = `${d.name || ''} ${kind}`.toLowerCase();
+            if (query && !hay.includes(query)) return false;
+            if (this.kindFilter && kind !== this.kindFilter) return false;
+            if (this.statusFilter && status !== this.statusFilter) return false;
+            return true;
+          });
+        },
+
+        get pagedRows() {
+          const from = (this.page - 1) * this.limit;
+          return this.filtered.slice(from, from + this.limit);
+        },
+
+        get allSelected() {
+          return this.pagedRows.length > 0 && this.pagedRows.every((d) => this.selectedIds.includes(d.id));
+        },
+
+        get range() {
+          if (!this.filtered.length) return '';
+          const from = (this.page - 1) * this.limit + 1;
+          const to = Math.min(this.page * this.limit, this.filtered.length);
+          return `${from}–${to} of ${this.filtered.length}`;
+        },
+
+        setStatusFilter(v) { this.statusFilter = v; this.selectedIds = []; this.page = 1; },
+        setKindFilter(v) { this.kindFilter = v; this.selectedIds = []; this.page = 1; },
+        clearFilters() { this.statusFilter = ''; this.kindFilter = ''; this.selectedIds = []; this.page = 1; },
+        changePage(delta) { this.page = Math.max(1, this.page + delta); },
+        toggleSelect(id) {
+          this.selectedIds = this.selectedIds.includes(id)
+            ? this.selectedIds.filter((x) => x !== id)
+            : [...this.selectedIds, id];
+        },
+        toggleAll(checked) {
+          this.selectedIds = checked ? this.pagedRows.map((d) => d.id) : [];
+        },
+
+        async load() {
+          this.loading = true;
+          this.page = 1;
+          try {
+            const res = await fetch('/api/v1/datasources', { credentials: 'include' });
+            this.rows = (res.ok ? await res.json() : []) || [];
+          } catch (_e) {
+            this.rows = [];
+          } finally {
+            this.loading = false;
+          }
+        },
+
+        blankForm() {
+          return {
+            name: '',
+            kind: 'postgres',
+            host: '',
+            port: '',
+            database: '',
+            user: '',
+            password: '',
+            aws_access_key_id: '',
+            aws_secret_access_key: '',
+            aws_region: 'us-east-1',
+            bucket_name: '',
+            endpoint_url: '',
+            path_prefix: '',
+            repo_url: '',
+            user_name: '',
+            user_pat: '',
+            service_account_json_text: '',
+          };
+        },
+
+        openCreate() {
+          this.editing = false;
+          this.editingId = '';
+          this.editingConfig = null;
+          this.error = '';
+          this.form = this.blankForm();
+          this.modalOpen = true;
+        },
+
+        async openEdit(d) {
+          this.editing = true;
+          this.editingId = d.id;
+          this.error = '';
+          let row = d;
+          try {
+            const res = await fetch('/api/v1/datasources/' + d.id, { credentials: 'include' });
+            if (res.ok) row = await res.json();
+          } catch (_e) { /* use list row */ }
+          const cfg = this.parseConfig(row.config);
+          this.editingConfig = cfg;
+          const kind = this.kindOf(row) || 'postgres';
+          const form = this.blankForm();
+          form.name = row.name || '';
+          form.kind = kind;
+          if (this.isSqlKind(kind)) {
+            form.host = cfg.host || '';
+            form.port = cfg.port != null ? String(cfg.port) : '';
+            form.database = cfg.database || '';
+            form.user = cfg.user || cfg.username || '';
+            form.password = '';
+          } else if (this.isS3Kind(kind)) {
+            form.aws_access_key_id = cfg.aws_access_key_id || cfg.awsAccessKeyId || '';
+            form.aws_secret_access_key = '';
+            form.aws_region = cfg.aws_region || cfg.awsRegion || 'us-east-1';
+            form.bucket_name = cfg.bucket_name || cfg.bucketName || '';
+            form.endpoint_url = cfg.endpoint_url || cfg.endpointUrl || '';
+            form.path_prefix = cfg.path_prefix || cfg.pathPrefix || '';
+          } else if (kind === 'git') {
+            form.repo_url = cfg.repo_url || '';
+            form.user_name = cfg.user_name || '';
+            form.user_pat = '';
+          } else if (kind === 'drive') {
+            const sa = cfg.service_account_json || cfg.serviceAccountJson || {};
+            form.service_account_json_text = Object.keys(sa).length
+              ? JSON.stringify(sa, null, 2)
+              : '';
+          }
+          this.form = form;
+          this.modalOpen = true;
+        },
+
+        closeModal() {
+          this.modalOpen = false;
+          this.error = '';
+        },
+
+        buildConfig() {
+          const kind = this.form.kind;
+          const prev = this.editingConfig || {};
+          if (kind === 'drive') {
+            const raw = String(this.form.service_account_json_text || '').trim();
+            if (!raw) {
+              if (this.editing && prev.service_account_json) {
+                return { config: { service_account_json: prev.service_account_json } };
+              }
+              return { error: 'Service account JSON is required.' };
+            }
+            try {
+              const parsed = JSON.parse(raw);
+              if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                return { error: 'Service account JSON must be an object.' };
+              }
+              return { config: { service_account_json: parsed } };
+            } catch (_e) {
+              return { error: 'Invalid service account JSON.' };
+            }
+          }
+          if (kind === 'git') {
+            let pat = String(this.form.user_pat || '');
+            if (!pat && this.editing) pat = prev.user_pat || '';
+            return {
+              config: {
+                repo_url: String(this.form.repo_url || '').trim(),
+                user_name: String(this.form.user_name || '').trim(),
+                user_pat: pat,
+              },
+            };
+          }
+          if (this.isS3Kind(kind)) {
+            let secret = String(this.form.aws_secret_access_key || '');
+            if (!secret && this.editing) {
+              secret = prev.aws_secret_access_key || prev.awsSecretAccessKey || '';
+            }
+            const cfg = {
+              aws_access_key_id: String(this.form.aws_access_key_id || '').trim(),
+              aws_secret_access_key: secret,
+              aws_region: String(this.form.aws_region || '').trim() || 'us-east-1',
+              bucket_name: String(this.form.bucket_name || '').trim(),
+            };
+            const ep = String(this.form.endpoint_url || '').trim();
+            if (ep) cfg.endpoint_url = ep;
+            const pp = String(this.form.path_prefix || '').trim();
+            if (pp) cfg.path_prefix = pp;
+            return { config: cfg };
+          }
+          const rawPort = String(this.form.port || '').trim();
+          const parsedPort = parseInt(rawPort, 10);
+          let password = this.form.password || '';
+          if (!password && this.editing) password = prev.password || '';
+          return {
+            config: {
+              host: String(this.form.host || ''),
+              port: Number.isFinite(parsedPort) ? parsedPort : 0,
+              database: String(this.form.database || ''),
+              user: String(this.form.user || ''),
+              password,
+            },
+          };
+        },
+
+        async save() {
+          if (!this.form.name.trim()) {
+            this.error = 'Name is required.';
+            return;
+          }
+          const built = this.buildConfig();
+          if (built.error) {
+            this.error = built.error;
+            return;
+          }
+          this.saving = true;
+          this.error = '';
+          const body = {
+            name: this.form.name.trim(),
+            kind: this.form.kind,
+            config: built.config,
+          };
+          try {
+            const url = this.editing ? '/api/v1/datasources/' + this.editingId : '/api/v1/datasources';
+            const res = await fetch(url, {
+              method: this.editing ? 'PUT' : 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify(body),
+            });
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              this.error = data.error || 'Could not save the datasource.';
+              return;
+            }
+            this.closeModal();
+            await this.load();
+          } catch (_e) {
+            this.error = 'An error occurred. Try again.';
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        async probe(d) {
+          if (!d?.id || this.probingId) return;
+          this.probingId = d.id;
+          let data = null;
+          let httpErr = null;
+          try {
+            const res = await fetch('/api/v1/datasources/' + d.id + '/probe', {
+              method: 'POST',
+              credentials: 'include',
+            });
+            data = await res.json().catch(() => null);
+            if (!res.ok && !data) httpErr = 'HTTP ' + res.status;
+          } catch (e) {
+            httpErr = e.message || String(e);
+          } finally {
+            this.probingId = '';
+          }
+          await this.load();
+          const ok = data && data.ok;
+          const msg = (data && data.message) || httpErr || (ok ? 'Connection successful.' : 'Connection failed.');
+          if (window.sofiaConfirm) {
+            await window.sofiaConfirm({
+              title: ok ? 'Probe succeeded' : 'Probe failed',
+              message: msg,
+              infoOnly: true,
+              danger: !ok,
+            });
+          }
+        },
+
+        async openDelete(d) {
+          const ok = await window.sofiaConfirm({
+            title: 'Delete datasource',
+            message: `Delete ${d.name}? This can't be undone.`,
+            confirmText: 'Delete',
+            danger: true,
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            await fetch('/api/v1/datasources/' + d.id, { method: 'DELETE', credentials: 'include' });
+            await this.load();
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        async bulkDelete() {
+          if (!this.selectedIds.length) return;
+          const ok = await window.sofiaConfirm({
+            title: 'Delete datasources',
+            message: `Delete ${this.selectedIds.length} datasources? This can't be undone.`,
+            confirmText: 'Delete',
+            danger: true,
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            await Promise.all(
+              this.selectedIds.map((id) =>
+                fetch('/api/v1/datasources/' + id, { method: 'DELETE', credentials: 'include' }),
+              ),
+            );
+            this.selectedIds = [];
+            await this.load();
+          } finally {
+            this.saving = false;
+          }
+        },
+      }));
+    });
+  </script>
+
+  <style>
+    .g2-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .g2-field--span { grid-column: 1 / -1; }
+  </style>
+</V2Layout>

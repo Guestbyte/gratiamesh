@@ -119,6 +119,8 @@ type GratiaAppSetting struct {
 	ExtractionMaxBytes int64 `db:"extraction_max_bytes" json:"extractionMaxBytes"`
 	// Max parallel background_jobs per worker pod. Runner reads this live; change applies without restart.
 	MaxConcurrentJobs int32 `db:"max_concurrent_jobs" json:"maxConcurrentJobs"`
+	// Delete background_jobs older than this many days (any status). Runner reads this live; change applies without restart.
+	JobRetentionDays int32 `db:"job_retention_days" json:"jobRetentionDays"`
 }
 
 type GratiaBackgroundJob struct {
@@ -648,6 +650,8 @@ type GratiaSandboxCommand struct {
 	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 	// Hard limit enforced in MCP runner (subprocess kill). Default 60s.
 	ExecutionTimeoutSec int32 `db:"execution_timeout_sec" json:"executionTimeoutSec"`
+	// JSON array of previous source snapshots: [{version, sourceCode, savedAt}], newest first, max 3.
+	SourceVersions []byte `db:"source_versions" json:"sourceVersions"`
 }
 
 type GratiaTool struct {

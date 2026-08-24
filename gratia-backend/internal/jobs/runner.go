@@ -30,7 +30,6 @@ const (
 	jobOrphanReclaimSecs         = 120 // running but never heartbeated after claim
 	jobStaleReclaimSecs          = 900 // no heartbeat update (long work or zombie)
 	reconcileBifrostStaleSecs    = 240 // kind-specific: Bifrost bulk sync can run several minutes
-	completedRetentionDays       = 30
 )
 
 // Runner polls gratia.background_jobs and executes workers.
@@ -119,8 +118,8 @@ func (r *Runner) loop(ctx context.Context) {
 		knowledgesvc.ReconcileAllStaleIndexes(ctx, r.Queries)
 		return nil
 	})
-	_ = observability.RunScheduledTask(ctx, "purge_completed_jobs", func(ctx context.Context) error {
-		_, err := r.Queries.PurgeOldCompletedBackgroundJobs(ctx, completedRetentionDays)
+	_ = observability.RunScheduledTask(ctx, "purge_old_jobs", func(ctx context.Context) error {
+		_, err := r.Queries.PurgeOldBackgroundJobs(ctx, r.jobRetentionDays(ctx))
 		return err
 	})
 
@@ -142,9 +141,10 @@ func (r *Runner) loop(ctx context.Context) {
 				return nil
 			})
 		case <-purgeTicker.C:
-			_ = observability.RunScheduledTask(ctx, "purge_completed_jobs", func(ctx context.Context) error {
-				if n, err := r.Queries.PurgeOldCompletedBackgroundJobs(ctx, completedRetentionDays); err == nil && n > 0 {
-					log.Printf("[Jobs] purged %d completed background jobs older than %d days", n, completedRetentionDays)
+			_ = observability.RunScheduledTask(ctx, "purge_old_jobs", func(ctx context.Context) error {
+				days := r.jobRetentionDays(ctx)
+				if n, err := r.Queries.PurgeOldBackgroundJobs(ctx, days); err == nil && n > 0 {
+					log.Printf("[Jobs] purged %d background jobs older than %d days", n, days)
 				}
 				return nil
 			})
@@ -198,6 +198,14 @@ func (r *Runner) maxConcurrentJobs(ctx context.Context) int {
 		return int(appsettings.MaxConcurrentJobsMax)
 	}
 	return n
+}
+
+func (r *Runner) jobRetentionDays(ctx context.Context) int32 {
+	row, err := r.Queries.GetAppSettings(ctx)
+	if err != nil {
+		return appsettings.JobRetentionDaysDefault
+	}
+	return appsettings.NormalizeJobRetentionDays(row.JobRetentionDays)
 }
 
 func (r *Runner) fillDispatch(ctx context.Context) bool {

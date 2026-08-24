@@ -104,3 +104,25 @@ func TestGenerateTokenHonorsTTL(t *testing.T) {
 		t.Fatalf("expected ttl around 15m, got %v", got)
 	}
 }
+
+func TestRefreshTokenRoundTrip(t *testing.T) {
+	svc, err := NewTokenService("0123456789abcdef0123456789abcdef")
+	if err != nil {
+		t.Fatal(err)
+	}
+	uid := uuid.New()
+	ref, err := svc.GenerateRefreshToken(uid, "a@b.c", "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims, err := svc.ParseRefreshToken(ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if claims.Subject != uid.String() || claims.Email != "a@b.c" {
+		t.Fatalf("%+v", claims)
+	}
+	if _, err := svc.ParseAccessToken(ref); err == nil {
+		t.Fatal("refresh must not parse as access")
+	}
+}

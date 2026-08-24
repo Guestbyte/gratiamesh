@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en" data-theme="dark" x-data="g2Shell()" x-init="initTheme()"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><script>
+<!DOCTYPE html><html lang="en" data-theme="dark" x-data="g2Shell()" x-init="initTheme()"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"><link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#1a1a1a"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><script>
       (function () {
         try {
           var v = localStorage.getItem('gratia-mesh-theme');
@@ -8,11 +8,11 @@
         }
       })();
     </script><title>Manage Overview — GratiaMesh v2</title><script>
-      window.__i18nData = {
-        en: {JSON.stringify(enDict)},
-        es: {JSON.stringify(esDict)}
-      };
-    </script><script>// i18n runtime for UI v2 (prerender-static friendly).
+window.__i18nData = {
+  en: {"common":{"home":"Home","discover":"Discover","build":"Build","operate":"Operate","manage":"Manage","overview":"Overview","knowledge":"Knowledge","datasources":"Datasources","dataRetrievers":"Data Retrievers","models":"Models","agents":"Agents","dataAgents":"Data Agents","tools":"Tools","sandboxes":"Sandboxes","playground":"Playground","jobs":"Jobs","failedJobs":"Failed jobs","metrics":"Metrics","users":"Users","settings":"Settings","soon":"soon","comingSoon":"Coming soon (goes to Home)","cancel":"Cancel","save":"Save","create":"Create","delete":"Delete","close":"Close","copy":"Copy","edit":"Edit","duplicate":"Duplicate","refresh":"Refresh","back":"Back","loading":"Loading...","saving":"Saving…","enabled":"Enabled","disabled":"Disabled","admin":"admin","logOut":"Log out","search":"Search","allSystemsOperational":"All systems operational","systemDegraded":"System degraded","systemStatus":"System status","system":"System","clickForDetails":"System {status} — click for details","statusDetails":"System status details"},"banner":{"projects":"Projects","projectDev":"GratiaMesh dev","default":"default","manage":"Manage...","searchPlaceholder":"Search...","searchPages":"Search pages, actions...","switchLight":"Switch to light","switchDark":"Switch to dark","account":"Account"},"nav":{"title":"Sections","section":"Section"},"footer":{"brand":"GratiaMesh","playground":"Playground","jobs":"Jobs","metrics":"Metrics","settings":"Settings","apiDocs":"API Docs","openapi":"OpenAPI","apiLabel":"API","dbLabel":"DB","llmGateway":"LLM Gateway","gratiaApi":"Gratia API","postgres":"PostgreSQL","bifrost":"Bifrost gateway","seaweedfs":"SeaweedFS","storage":"SeaweedFS","worker":"Worker","langfuse":"Langfuse","requests5m":"Requests (5m)","tokens5m":"Tokens (5m)","activeChats":"Active chats"},"login":{"title":"Sign in","subtitle":"Continue to the GratiaMesh v2 admin","email":"Email","emailPlaceholder":"Email or username","password":"Password","passwordPlaceholder":"Password","submit":"Sign in","legacy":"Use the v1 admin","invalid":"Invalid credentials","connectionError":"Connection error"},"home":{"title":"Home","subtitle":"Platform overview and quick access to the day-to-day administration.","systemHealth":"System health","overall":"Overall","platform":"Platform","chatRequests":"Chat requests","tokens24h":"Tokens (24h)","chatMessages":"Chat messages","activeSessions":"Chat sessions","usage24h":"Usage (24h)","quickAccess":"Quick access","buildAgents":"Build AI agents","modelsCatalog":"LLM & embedding catalog","knowledgeDesc":"Document corpus & RAG","datasourcesDesc":"External connections","backgroundJobs":"Background job queue","usageHealth":"Usage, health, top consumers","accountsApi":"Accounts & API","platformConfig":"Platform configuration","updated":"Updated {date}","loading":"Loading...","unavailable":"Dashboard data unavailable right now."},"buildOverview":{"title":"Build Overview","subtitle":"What you build: models, agents, tools and sandboxes at a glance.","modelCatalog":"Model catalog","chatLlm":"Chat LLM","embeddingModels":"Embedding models","requests24h":"Requests (24h)","tokens24h":"Tokens (24h)","sessions24h":"Active sessions (24h)","crudAgents":"CRUD & run agents","dataAgents":"Data-oriented agents","customMcp":"Custom & MCP","sandboxExec":"MCP execution sandboxes","chatTest":"Chat & test agents","countEnabled":"{count} enabled","loading":"Loading...","unavailable":"Build data unavailable right now.","updated":"Updated {date}"},"users":{"title":"Users","subtitle":"Manage accounts, roles and API keys.","newUser":"New user","searchPlaceholder":"Filter by name or email…","allRoles":"All roles","roleAdmin":"Admin","roleUser":"User","anyStatus":"Any status","enabled":"Enabled","disabled":"Disabled","loading":"Loading…","colUser":"User","colEmail":"Email","colRole":"Role","colStatus":"Status","colLastKeyUse":"Last API key use","colCreated":"Created","colActions":"Actions","edit":"Edit","regenerateKey":"Regenerate API key","delete":"Delete","noMatch":"No users match the current filters.","modalTitleNew":"New user","modalTitleEdit":"Edit user","modalAria":"User form","name":"Name","email":"Email","emailNotChangeable":"Email can't be changed.","password":"Password","role":"Role","saving":"Saving…","save":"Save","create":"Create","countOf":"{n} of {m}","deleteUser":"Delete user","deleteAria":"Delete user","deleteConfirm":"Are you sure you want to delete ","cantBeUndone":"? This can't be undone.","emailExists":"A user with this email already exists.","genericError":"An error occurred. Try again.","newApiKey":"New API key","copyKeyNow":"Copy this key now — it won't be shown again.","copy":"Copy","neverUsed":"Never used","bulkDeleteTitle":"Delete users","bulkDeleteConfirm":"Delete {n} users? This can't be undone.","editProfile":"Edit profile"},"models":{"title":"Models","subtitle":"LLM and embedding models routed through Bifrost.","newModel":"New model","total":"Total","active":"Active","llm":"LLM","embedding":"Embedding","filterPlaceholder":"Filter by name, provider or model...","allTypes":"All types","llmChat":"LLM (chat)","allStatuses":"All statuses","selectProvider":"Select a provider...","loadingProviders":"Loading providers from Bifrost...","baseUrl":"Base URL","optional":"Optional","apiKey":"API key","emptyRegion":"Empty region","modelName":"Model name","maxInput":"Max input","maxOutput":"Max output","temperature":"Temperature","newModelTitle":"New model","editModel":"Edit model","duplicateModel":"Duplicate model","testConnection":"Test connection","testing":"Testing...","showHideKey":"Show / hide API key","connectionOk":"Connection OK — model responds via Bifrost (embeddings / chat)","connectionError":"Could not test the connection. Check the base URL and API key.","saving":"Saving...","leaveEmpty":"Leave empty to keep the existing key.","deleteModel":"Delete model","deleteConfirm":"Are you sure you want to delete {name}? This can't be undone.","deleteBlocked":"Cannot delete {name}: it is still used by linked agents or knowledge collections. Reassign them first.","saveFailed":"Could not save the model.","genericError":"An error occurred. Try again.","noMatch":"No models match the current filters.","requiredError":"Name, provider and model name are required.","apiKeyRequired":"An API key is required to create a model."},"sandboxes":{"title":"Sandboxes","subtitle":"Deploy MCP runner pods, edit commands, and publish snapshots.","newCommand":"New command","editCommand":"Edit command","cmdName":"Name *","timeoutSec":"Timeout (seconds)","description":"Description","enabledInPublish":"Enabled (included in publish snapshot)","inputSchema":"Input schema (JSON)","sourceCodeLang":"Source code ({lang})","sourceHintPython":"Must define <code>def execute(input: dict) → dict</code>.","sourceHintNode":"Must export <code>async function execute(input)</code> or <code>module.exports = { execute }</code>.","sourceHintGo":"Must define <code>func Execute(input map[string]any) (map[string]any, error)</code>.","previousVersions":"Previous versions","versionOption":"Version {n} [{date}]","recover":"Recover","recoverTitle":"Recover version","recoverConfirm":"Load Version {n} into the editor? Unsaved changes in the editor will be replaced.","saveCommand":"Save command","sourceRequired":"Source code is required.","invalidSchema":"Invalid input schema JSON.","saveCommandFailed":"Could not save the command.","actionEdit":"Edit sandbox","actionEditHint":"Edit name, runtime language and replica count.","actionCommands":"Manage commands","actionCommandsHint":"Add, edit, test or delete MCP commands for this sandbox.","actionDeploy":"Deploy","actionDeployHint":"Create or update the Kubernetes MCP runner (replicas, resources, deployment name).","actionPublish":"Publish snapshot","actionPublishHint":"Publish the current commands snapshot so running MCP pods reload it.","actionRestart":"Restart pod","actionRestartHint":"Restart the MCP runner pod(s) without changing the deployment config.","actionLogs":"View logs","actionLogsHint":"Show recent logs from the MCP runner pod.","actionStop":"Stop (scale to 0)","actionStopHint":"Scale the deployment to 0 replicas (stops the pods, keeps the sandbox).","actionDelete":"Delete sandbox","actionDeleteHint":"Permanently delete this sandbox and all of its commands.","publishNow":"Publish now","publishNowHint":"Saves this command, then publishes the sandbox snapshot to MCP.","saveAndPublishTitle":"Save & publish","saveAndPublishConfirm":"Save this command, then publish the sandbox snapshot so MCP pods reload (~30s)?","publishFailed":"Publish failed.","testCall":"Test call","testCallHint":"Runs against the code currently deployed on the MCP runner (last published snapshot), not unsaved editor changes.","testArgs":"Arguments (JSON)","runTest":"Run test","testing":"Running…","invokingMcp":"Invoking MCP…","invalidTestArgs":"Invalid arguments JSON.","testError":"Error","testNeedSave":"Save the command before testing.","testNeedEnabled":"Enable the command to test it on MCP.","testNeedPublish":"Publish the sandbox so the command is available on MCP.","testNeedDeploy":"Deploy the sandbox (or wait for pods) before testing.","mcpStatusDraft":"Not on MCP yet","mcpStatusDraftDetail":"Save the command, then publish the sandbox snapshot.","mcpStatusDisabled":"Disabled","mcpStatusDisabledDetail":"Disabled commands are excluded from the publish snapshot.","mcpStatusUnpublished":"Not published to MCP","mcpStatusUnpublishedDetail":"This command is not in the last published snapshot. Click Publish now to Save, then publish to MCP.","mcpStatusOffline":"Published · MCP offline","mcpStatusOfflineDetail":"In the last snapshot, but the MCP runner is not reachable. Deploy or wait for pods to become ready.","mcpStatusStale":"Published code outdated","mcpStatusStaleDetail":"Editor source differs from the code on MCP. Test call uses the deployed snapshot. Click Publish now to Save, then publish.","mcpStatusLive":"Available on MCP","mcpStatusLiveDetail":"Published and reachable on the MCP runner. Test call runs this deployed code.","testLogs":"Sandbox logs","testLogsEmpty":"No logs loaded yet. Click Refresh.","testLogsFailed":"Failed to load logs"}},
+  es: {"common":{"home":"Inicio","discover":"Descubrir","build":"Construir","operate":"Operar","manage":"Gestionar","overview":"Resumen","knowledge":"Conocimiento","datasources":"Fuentes de datos","dataRetrievers":"Buscadores de datos","models":"Modelos","agents":"Agentes","dataAgents":"Agentes de datos","tools":"Herramientas","sandboxes":"Sandboxes","playground":"Playground","jobs":"Trabajos","failedJobs":"Trabajos fallidos","metrics":"Métricas","users":"Usuarios","settings":"Ajustes","soon":"pronto","comingSoon":"Próximamente (va a Inicio)","cancel":"Cancelar","save":"Guardar","create":"Crear","delete":"Eliminar","close":"Cerrar","copy":"Copiar","edit":"Editar","duplicate":"Duplicar","refresh":"Actualizar","back":"Volver","loading":"Cargando...","saving":"Guardando…","enabled":"Activado","disabled":"Desactivado","admin":"admin","logOut":"Cerrar sesión","search":"Buscar","allSystemsOperational":"Todos los sistemas operativos","systemDegraded":"Sistema degradado","systemStatus":"Estado del sistema","system":"Sistema","clickForDetails":"Sistema {status} — clic para detalles","statusDetails":"Detalles del estado del sistema"},"banner":{"projects":"Proyectos","projectDev":"GratiaMesh dev","default":"por defecto","manage":"Gestionar...","searchPlaceholder":"Buscar...","searchPages":"Buscar páginas, acciones...","switchLight":"Cambiar a claro","switchDark":"Cambiar a oscuro","account":"Cuenta"},"nav":{"title":"Secciones","section":"Sección"},"footer":{"brand":"GratiaMesh","playground":"Playground","jobs":"Trabajos","metrics":"Métricas","settings":"Ajustes","apiDocs":"Docs de API","openapi":"OpenAPI","apiLabel":"API","dbLabel":"BD","llmGateway":"Pasarela LLM","gratiaApi":"API de Gratia","postgres":"PostgreSQL","bifrost":"Pasarela Bifrost","seaweedfs":"SeaweedFS","storage":"SeaweedFS","worker":"Worker","langfuse":"Langfuse","requests5m":"Peticiones (5m)","tokens5m":"Tokens (5m)","activeChats":"Chats activos"},"login":{"title":"Iniciar sesión","subtitle":"Continúa al admin de GratiaMesh v2","email":"Correo","emailPlaceholder":"Correo o nombre de usuario","password":"Contraseña","passwordPlaceholder":"Contraseña","submit":"Iniciar sesión","legacy":"Usar el admin v1","invalid":"Credenciales inválidas","connectionError":"Error de conexión"},"home":{"title":"Inicio","subtitle":"Resumen de la plataforma y acceso rápido a la administración diaria.","systemHealth":"Salud del sistema","overall":"Global","platform":"Plataforma","chatRequests":"Peticiones de chat","tokens24h":"Tokens (24h)","chatMessages":"Mensajes de chat","activeSessions":"Sesiones de chat","usage24h":"Uso (24h)","quickAccess":"Acceso rápido","buildAgents":"Construir agentes IA","modelsCatalog":"Catálogo de LLM y embeddings","knowledgeDesc":"Corpus documental y RAG","datasourcesDesc":"Conexiones externas","backgroundJobs":"Cola de trabajos en segundo plano","usageHealth":"Uso, salud, principales consumidores","accountsApi":"Cuentas y API","platformConfig":"Configuración de la plataforma","updated":"Actualizado {date}","loading":"Cargando...","unavailable":"Los datos del panel no están disponibles ahora mismo."},"buildOverview":{"title":"Resumen de Construir","subtitle":"Lo que construyes: modelos, agentes, herramientas y sandboxes de un vistazo.","modelCatalog":"Catálogo de modelos","chatLlm":"LLM de chat","embeddingModels":"Modelos de embedding","requests24h":"Peticiones (24h)","tokens24h":"Tokens (24h)","sessions24h":"Sesiones activas (24h)","crudAgents":"CRUD y ejecución de agentes","dataAgents":"Agentes orientados a datos","customMcp":"Custom y MCP","sandboxExec":"Sandboxes de ejecución MCP","chatTest":"Chat y prueba de agentes","countEnabled":"{count} activos","loading":"Cargando...","unavailable":"Los datos de construcción no están disponibles ahora mismo.","updated":"Actualizado {date}"},"users":{"title":"Usuarios","subtitle":"Gestiona cuentas, roles y claves de API.","newUser":"Nuevo usuario","searchPlaceholder":"Filtrar por nombre o correo…","allRoles":"Todos los roles","roleAdmin":"Admin","roleUser":"Usuario","anyStatus":"Cualquier estado","enabled":"Activado","disabled":"Desactivado","loading":"Cargando…","colUser":"Usuario","colEmail":"Correo","colRole":"Rol","colStatus":"Estado","colLastKeyUse":"Último uso de API key","colCreated":"Creado","colActions":"Acciones","edit":"Editar","regenerateKey":"Regenerar clave de API","delete":"Eliminar","noMatch":"Ningún usuario coincide con los filtros actuales.","modalTitleNew":"Nuevo usuario","modalTitleEdit":"Editar usuario","modalAria":"Formulario de usuario","name":"Nombre","email":"Correo","emailNotChangeable":"El correo no se puede cambiar.","password":"Contraseña","role":"Rol","saving":"Guardando…","save":"Guardar","create":"Crear","countOf":"{n} de {m}","deleteUser":"Eliminar usuario","deleteAria":"Eliminar usuario","deleteConfirm":"¿Seguro que quieres eliminar a ","cantBeUndone":"? Esto no se puede deshacer.","emailExists":"Ya existe un usuario con este correo.","genericError":"Ocurrió un error. Inténtalo de nuevo.","newApiKey":"Nueva clave de API","copyKeyNow":"Copia esta clave ahora — no se volverá a mostrar.","copy":"Copiar","neverUsed":"Nunca usada","bulkDeleteTitle":"Eliminar usuarios","bulkDeleteConfirm":"¿Eliminar {n} usuarios? Esto no se puede deshacer.","editProfile":"Editar perfil"},"models":{"title":"Modelos","subtitle":"Modelos de LLM y embeddings enrutados a través de Bifrost.","newModel":"Nuevo modelo","total":"Total","active":"Activos","llm":"LLM","embedding":"Embedding","filterPlaceholder":"Filtrar por nombre, proveedor o modelo...","allTypes":"Todos los tipos","llmChat":"LLM (chat)","allStatuses":"Todos los estados","selectProvider":"Selecciona un proveedor...","loadingProviders":"Cargando proveedores desde Bifrost...","baseUrl":"URL base","optional":"Opcional","apiKey":"Clave de API","emptyRegion":"Región vacía","modelName":"Nombre del modelo","maxInput":"Máx. entrada","maxOutput":"Máx. salida","temperature":"Temperatura","newModelTitle":"Nuevo modelo","editModel":"Editar modelo","duplicateModel":"Duplicar modelo","testConnection":"Probar conexión","testing":"Probando...","showHideKey":"Mostrar / ocultar clave","connectionOk":"Conexión OK — el modelo responde vía Bifrost (embeddings / chat)","connectionError":"No se pudo probar la conexión. Comprueba la URL base y la clave de API.","saving":"Guardando...","leaveEmpty":"Deja vacío para conservar la clave existente.","deleteModel":"Eliminar modelo","deleteConfirm":"¿Seguro que quieres eliminar {name}? Esto no se puede deshacer.","deleteBlocked":"No se puede eliminar {name}: todavía lo usan agentes o colecciones de conocimiento vinculados. Reasigna primero.","saveFailed":"No se pudo guardar el modelo.","genericError":"Ocurrió un error. Inténtalo de nuevo.","noMatch":"Ningún modelo coincide con los filtros actuales.","requiredError":"Nombre, proveedor y nombre del modelo son obligatorios.","apiKeyRequired":"Se requiere una clave de API para crear un modelo."},"sandboxes":{"title":"Sandboxes","subtitle":"Despliega pods MCP, edita comandos y publica snapshots.","newCommand":"Nuevo comando","editCommand":"Editar comando","cmdName":"Nombre *","timeoutSec":"Timeout (segundos)","description":"Descripción","enabledInPublish":"Activo (incluido en el snapshot al publicar)","inputSchema":"Esquema de entrada (JSON)","sourceCodeLang":"Código fuente ({lang})","sourceHintPython":"Debe definir <code>def execute(input: dict) → dict</code>.","sourceHintNode":"Debe exportar <code>async function execute(input)</code> o <code>module.exports = { execute }</code>.","sourceHintGo":"Debe definir <code>func Execute(input map[string]any) (map[string]any, error)</code>.","previousVersions":"Versiones anteriores","versionOption":"Versión {n} [{date}]","recover":"Recuperar","recoverTitle":"Recuperar versión","recoverConfirm":"¿Cargar la Versión {n} en el editor? Se sustituirán los cambios no guardados.","saveCommand":"Guardar comando","sourceRequired":"El código fuente es obligatorio.","invalidSchema":"JSON del esquema de entrada no válido.","saveCommandFailed":"No se pudo guardar el comando.","actionEdit":"Editar sandbox","actionEditHint":"Edita el nombre, el lenguaje de runtime y el número de réplicas.","actionCommands":"Gestionar comandos","actionCommandsHint":"Añade, edita, prueba o elimina comandos MCP de este sandbox.","actionDeploy":"Desplegar","actionDeployHint":"Crea o actualiza el runner MCP en Kubernetes (réplicas, recursos, nombre del deployment).","actionPublish":"Publicar snapshot","actionPublishHint":"Publica el snapshot actual de comandos para que los pods MCP en ejecución lo recarguen.","actionRestart":"Reiniciar pod","actionRestartHint":"Reinicia el/los pod(s) del runner MCP sin cambiar la configuración del deployment.","actionLogs":"Ver logs","actionLogsHint":"Muestra los logs recientes del pod del runner MCP.","actionStop":"Detener (escalar a 0)","actionStopHint":"Escala el deployment a 0 réplicas (detiene los pods, mantiene el sandbox).","actionDelete":"Eliminar sandbox","actionDeleteHint":"Elimina de forma permanente este sandbox y todos sus comandos.","publishNow":"Publicar ahora","publishNowHint":"Guarda este comando y después publica el snapshot del sandbox en MCP.","saveAndPublishTitle":"Guardar y publicar","saveAndPublishConfirm":"¿Guardar este comando y publicar el snapshot del sandbox para que los pods MCP recarguen (~30s)?","publishFailed":"Error al publicar.","testCall":"Probar llamada","testCallHint":"Se ejecuta contra el código desplegado en el runner MCP (último snapshot publicado), no contra cambios sin guardar del editor.","testArgs":"Argumentos (JSON)","runTest":"Ejecutar prueba","testing":"Ejecutando…","invokingMcp":"Invocando MCP…","invalidTestArgs":"JSON de argumentos no válido.","testError":"Error","testNeedSave":"Guarda el comando antes de probarlo.","testNeedEnabled":"Activa el comando para probarlo en MCP.","testNeedPublish":"Publica el sandbox para que el comando esté disponible en MCP.","testNeedDeploy":"Despliega el sandbox (o espera a que los pods estén listos) antes de probar.","mcpStatusDraft":"Aún no está en MCP","mcpStatusDraftDetail":"Guarda el comando y luego publica el snapshot del sandbox.","mcpStatusDisabled":"Desactivado","mcpStatusDisabledDetail":"Los comandos desactivados se excluyen del snapshot al publicar.","mcpStatusUnpublished":"No publicado en MCP","mcpStatusUnpublishedDetail":"Este comando no está en el último snapshot publicado. Pulsa Publicar ahora (guarda y publica) para cargarlo en el runner MCP.","mcpStatusOffline":"Publicado · MCP sin conexión","mcpStatusOfflineDetail":"Está en el último snapshot, pero el runner MCP no es alcanzable. Despliega o espera a que los pods estén listos.","mcpStatusStale":"Código publicado desactualizado","mcpStatusStaleDetail":"El código del editor difiere del desplegado en MCP. Test call usa el snapshot desplegado. Publicar ahora = Guardar y después publish.","mcpStatusLive":"Disponible en MCP","mcpStatusLiveDetail":"Publicado y alcanzable en el runner MCP. Test call ejecuta este código desplegado.","testLogs":"Logs del sandbox","testLogsEmpty":"Aún no hay logs. Pulsa Refresh.","testLogsFailed":"No se pudieron cargar los logs"}}
+};
+</script><script>// i18n runtime for UI v2 (prerender-static friendly).
 // El dict de traducciones se monta en `window.__i18nData` por el <script> del
 // layout, que importa i18n-en.json / i18n-es.json y los inyecta. Este script
 // consume ese dict, resuelve claves con t(), reescribe nodos estáticos
@@ -114,11 +114,53 @@
   } else {
     apply();
   }
-})();</script><link rel="stylesheet" href="/_astro/gratia-theme.ByfPmccl.css">
-<link rel="stylesheet" href="/_astro/PageStyles.D7shj72n.css">
+})();</script><script>/** Public branding for login, sidebar and document title (no auth). */
+(function applyGratiaBranding() {
+  function setBrandName(name) {
+    const label = name && String(name).trim() ? String(name).trim() : 'GratiaMesh';
+    document.querySelectorAll('[data-gm-brand-name]').forEach((el) => {
+      el.textContent = label;
+    });
+    const parts = document.title.split(' — ');
+    if (parts.length >= 2) {
+      document.title = parts[0] + ' — ' + label;
+    }
+  }
+
+  function setBrandAvatar(avatarUrl) {
+    const url = avatarUrl ? String(avatarUrl) + '?t=' + Date.now() : '';
+    document.querySelectorAll('[data-gm-brand-avatar]').forEach((img) => {
+      if (url) {
+        img.src = url;
+        img.hidden = false;
+      } else {
+        img.removeAttribute('src');
+        img.hidden = true;
+      }
+    });
+    document.querySelectorAll('[data-gm-brand-fallback]').forEach((el) => {
+      el.hidden = !!url;
+    });
+  }
+
+  window.gmApplyBranding = function gmApplyBranding(data) {
+    if (!data) return;
+    setBrandName(data.app_display_name);
+    setBrandAvatar(data.avatar_url);
+  };
+
+  fetch('/api/v1/branding', { credentials: 'omit', cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => window.gmApplyBranding(d))
+    .catch(() => {});
+})();
+</script><link rel="stylesheet" href="/_astro/FaviconLinks.xH1RFsFD.css">
+<link rel="stylesheet" href="/_astro/gratia-theme.Cerdg8Yj.css">
+<link rel="stylesheet" href="/_astro/PageStyles.CNXme_ZI.css">
 <style>.g2-quick[data-astro-cid-wzscxigt]{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:.75rem}.g2-quick__card[data-astro-cid-wzscxigt]{display:flex;align-items:flex-start;gap:.6rem;text-decoration:none;background:var(--g2-surface);border:1px solid var(--g2-border);border-radius:8px;padding:.85rem 1rem;color:var(--g2-text-1)}.g2-quick__card[data-astro-cid-wzscxigt]:hover{border-color:var(--g2-border-strong);background:var(--g2-surface-2)}.g2-quick__icon[data-astro-cid-wzscxigt]{font-size:1.1rem;opacity:.9}.g2-quick__title[data-astro-cid-wzscxigt]{display:block;font-size:.9rem;font-weight:600}.g2-quick__desc[data-astro-cid-wzscxigt]{display:block;font-size:.75rem;color:var(--g2-text-3)}
+:root{--g2-grey-14: #242424;--g2-grey-16: #292929;--g2-grey-20: #333333;--g2-grey-12: #1f1f1f;--g2-grey-8: #141414;--g2-grey-96: #f5f5f5;--g2-grey-94: #f0f0f0;--g2-grey-38: #616161;--g2-grey-68: #adadad;--g2-grey-82: #d1d1d1;--g2-grey-32: #525252;--g2-brand-40: #0b58a0;--g2-brand-60: #0f6cbd;--g2-brand-70: #115ea3;--g2-brand-100: #479ef5;--g2-brand-160: #0e305a;--g2-bg: #ffffff;--g2-bg-hover: var(--g2-grey-96);--g2-surface: #ffffff;--g2-surface-2: var(--g2-grey-96);--g2-surface-3: var(--g2-grey-94);--g2-border: var(--g2-grey-82);--g2-border-strong: #ababab;--g2-text-1: var(--g2-grey-14);--g2-text-2: var(--g2-grey-38);--g2-text-3: #757575;--g2-text-disabled: #8a8a8a;--g2-brand: var(--g2-brand-60);--g2-brand-hover: var(--g2-brand-40);--g2-brand-fg: #ffffff;--g2-brand-link: var(--g2-brand-60);--g2-ring: var(--g2-brand-60);--g2-success: #107c10;--g2-warning: #8a5a00;--g2-danger: #d13438;--g2-info: #0078d4;&[data-theme=dark]{--g2-bg: var(--g2-grey-8);--g2-bg-2: var(--g2-grey-12);--g2-surface: var(--g2-grey-12);--g2-surface-2: var(--g2-grey-16);--g2-surface-3: var(--g2-grey-20);--g2-border: #3a3a3a;--g2-border-strong: #5a5a5a;--g2-text-1: #ffffff;--g2-text-2: var(--g2-grey-68);--g2-text-3: #8a8a8a;--g2-text-disabled: #5c5c5c;--g2-brand: #115ea3;--g2-brand-hover: #1e6fb8;--g2-brand-fg: #ffffff;--g2-brand-link: var(--g2-brand-100);--g2-ring: var(--g2-brand-100);--g2-success: #54b054;--g2-warning: #ff8f6b;--g2-danger: #f1707b;--g2-info: var(--g2-brand-100)}--g2-radius-sm: 4px;--g2-radius-md: 6px;--g2-radius-lg: 8px;--g2-radius-xl: 10px;--g2-stroke-1: 1px;--g2-stroke-2: 2px;--g2-space-1: 4px;--g2-space-2: 8px;--g2-space-3: 12px;--g2-space-4: 16px;--g2-space-5: 24px;--g2-shadow-2: 0 2px 4px rgb(0 0 0 / .03);--g2-shadow-8: 0 8px 16px rgb(0 0 0 / .07);--g2-shadow-16: 0 16px 32px rgb(0 0 0 / .12);--g2-font-sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;--g2-font-mono: "Cascadia Code", "SF Mono", Consolas, "Courier New", monospace;--g2-font-size-caption: 12px;--g2-font-size-body: 14px;--g2-font-size-subtitle: 16px;--g2-font-size-title: 20px;--g2-font-size-display: 28px;--g2-font-weight-normal: 400;--g2-font-weight-medium: 500;--g2-font-weight-semibold: 600;--g2-font-weight-bold: 700}[x-cloak]{display:none!important}
 </style>
-<link rel="stylesheet" href="/_astro/V2Layout.CLPt2Dne.css"><script type="module" src="/_astro/page.lQInjubX.js"></script></head> <body class="g2-body"> <script>
+<link rel="stylesheet" href="/_astro/V2Layout.Cx-zG46Y.css"><script type="module" src="/_astro/page.lQInjubX.js"></script></head> <body class="g2-body"> <script>
         fetch('/api/v1/auth/me', { credentials: 'include' })
           .then((r) => {
             if (!r.ok) window.location.replace('/v2/login');
@@ -126,8 +168,8 @@
           .catch(() => {
             window.location.replace('/v2/login');
           });
-      </script> <div class="g2-app"> <!-- TOP BANNER (Foundry) --> <header class="g2-banner"> <div class="g2-banner__brand"> <span class="g2-banner__logo" data-gm-brand-fallback aria-hidden="true">G</span> <span class="g2-banner__name" data-gm-brand-name>GratiaMesh</span> <span class="g2-banner__tag">v2</span> </div> <!-- Project selector (placeholder funcional: un proyecto por ahora) --> <div class="g2-project"> <button type="button" class="g2-project__btn" @click="projectOpen = !projectOpen" aria-haspopup="listbox" aria-expanded="projectOpen"> <span class="g2-project__icon" aria-hidden="true">🗂</span> <span x-text="project"></span> <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"></path></svg> </button> <div x-show="projectOpen" x-cloak @click.outside="projectOpen = false" class="g2-popover" role="listbox"> <div class="g2-popover__header" data-i18n="banner.projects">Projects</div> <button type="button" class="g2-popover__item g2-popover__item--active" @click="projectOpen = false" role="option">
-GratiaMesh dev <span class="g2-badge g2-badge--neutral" data-i18n="banner.default">default</span> </button> <div class="g2-popover__footer"> <a href="/v2/manage/settings" class="g2-popover__link" data-i18n="banner.manage"><span data-i18n="banner.manage">Manage…</span></a> </div> </div> </div> <!-- Search / command palette trigger --> <button type="button" class="g2-search" @click="cmdOpen = true" x-text="`  ${searchQuery ? '' : 'Search…'}  `" data-testid="v2-cmdk-open"></button> <span class="g2-search__kbd">⌘K</span> <!-- Top sections nav (Foundry) con flyout de submenú --> <nav class="g2-banner__nav" aria-label="Sections"> <div class="g2-section" :key="s.id" @mouseenter="menuOpen = 'Home'" @mouseleave="menuOpen = ''"> <a href="/v2/" class="g2-banner__link"> <span data-i18n="common.home">Home</span> </a>  </div><div class="g2-section" :key="s.id" @mouseenter="menuOpen = 'Discover'" @mouseleave="menuOpen = ''"> <button type="button" class="g2-banner__link" @click="setActiveSection('Discover')" aria-haspopup="true" :aria-expanded="menuOpen === 'Discover'"> <span data-i18n="common.discover">Discover</span> <svg class="g2-banner__caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"> <path d="M6 9l6 6 6-6"></path> </svg> </button> <div x-show="menuOpen === 'Discover'" x-cloak @click.outside="menuOpen = ''" class="g2-flyout" role="menu"> <a href="/v2/discover/overview" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.overview">Overview</span> </a><a href="/v2/" class="g2-flyout__item g2-flyout__item--soon" role="menuitem" title="Coming soon (goes to Home): /v2/discover/knowledge" @click="menuOpen = ''"> <span data-i18n="common.knowledge">Knowledge</span> <span class="g2-badge g2-badge--soon" data-i18n="common.soon">soon</span> </a><a href="/v2/" class="g2-flyout__item g2-flyout__item--soon" role="menuitem" title="Coming soon (goes to Home): /v2/discover/datasources" @click="menuOpen = ''"> <span data-i18n="common.datasources">Datasources</span> <span class="g2-badge g2-badge--soon" data-i18n="common.soon">soon</span> </a><a href="/v2/" class="g2-flyout__item g2-flyout__item--soon" role="menuitem" title="Coming soon (goes to Home): /v2/discover/data-retrievers" @click="menuOpen = ''"> <span data-i18n="common.dataRetrievers">Data Retrievers</span> <span class="g2-badge g2-badge--soon" data-i18n="common.soon">soon</span> </a> </div> </div><div class="g2-section" :key="s.id" @mouseenter="menuOpen = 'Build'" @mouseleave="menuOpen = ''"> <button type="button" class="g2-banner__link" @click="setActiveSection('Build')" aria-haspopup="true" :aria-expanded="menuOpen === 'Build'"> <span data-i18n="common.build">Build</span> <svg class="g2-banner__caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"> <path d="M6 9l6 6 6-6"></path> </svg> </button> <div x-show="menuOpen === 'Build'" x-cloak @click.outside="menuOpen = ''" class="g2-flyout" role="menu"> <a href="/v2/build/overview" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.overview">Overview</span> </a><a href="/v2/build/models" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.models">Models</span> </a><a href="/v2/build/agents" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.agents">Agents</span> </a><a href="/v2/" class="g2-flyout__item g2-flyout__item--soon" role="menuitem" title="Coming soon (goes to Home): /v2/build/data-agents" @click="menuOpen = ''"> <span data-i18n="common.dataAgents">Data Agents</span> <span class="g2-badge g2-badge--soon" data-i18n="common.soon">soon</span> </a><a href="/v2/build/tools" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.tools">Tools</span> </a><a href="/v2/build/sandboxes" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.sandboxes">Sandboxes</span> </a><a href="/v2/build/playground" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.playground">Playground</span> </a> </div> </div><div class="g2-section" :key="s.id" @mouseenter="menuOpen = 'Operate'" @mouseleave="menuOpen = ''"> <button type="button" class="g2-banner__link" @click="setActiveSection('Operate')" aria-haspopup="true" :aria-expanded="menuOpen === 'Operate'"> <span data-i18n="common.operate">Operate</span> <svg class="g2-banner__caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"> <path d="M6 9l6 6 6-6"></path> </svg> </button> <div x-show="menuOpen === 'Operate'" x-cloak @click.outside="menuOpen = ''" class="g2-flyout" role="menu"> <a href="/v2/operate/overview" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.overview">Overview</span> </a><a href="/v2/operate/jobs" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.jobs">Jobs</span> </a><a href="/v2/operate/dlq" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.failedJobs">Failed jobs</span> </a><a href="/v2/operate/metrics" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.metrics">Metrics</span> </a> </div> </div><div class="g2-section" :key="s.id" @mouseenter="menuOpen = 'Manage'" @mouseleave="menuOpen = ''"> <button type="button" class="g2-banner__link g2-banner__link--active" @click="setActiveSection('Manage')" aria-haspopup="true" :aria-expanded="menuOpen === 'Manage'"> <span data-i18n="common.manage">Manage</span> <svg class="g2-banner__caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"> <path d="M6 9l6 6 6-6"></path> </svg> </button> <div x-show="menuOpen === 'Manage'" x-cloak @click.outside="menuOpen = ''" class="g2-flyout" role="menu"> <a href="/v2/manage/overview" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.overview">Overview</span> </a><a href="/v2/manage/users" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.users">Users</span> </a><a href="/v2/manage/settings" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.settings">Settings</span> </a> </div> </div> </nav> <div class="g2-banner__actions"> <button type="button" class="g2-locale" @click="toggleLocale()" :title="i18nLocale === 'es' ? 'Switch to English' : 'Cambiar a español'" data-testid="v2-locale-toggle"> <span x-text="i18nLocale === 'es' ? 'ES' : 'EN'"></span> </button> <button type="button" class="g2-icon-btn" @click="toggleTheme()" :title="theme === 'dark' ? 'Switch to light' : 'Switch to dark'" data-testid="v2-theme-toggle"> <span x-show="theme === 'dark'">☾</span> <span x-show="theme === 'light'">☀</span> </button> <div class="g2-profile"> <span class="g2-profile__avatar" x-text="userInitial">?</span> <span class="g2-profile__info"> <span class="g2-profile__name" data-testid="v2-user-name">…</span> <span class="g2-profile__role">admin</span> </span> <button type="button" class="g2-profile__menu" @click="profileOpen = !profileOpen" aria-label="Account"> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"></path></svg> </button> <div x-show="profileOpen" x-cloak @click.outside="profileOpen = false" class="g2-popover g2-popover--right"> <div class="g2-popover__header" data-i18n="banner.account">Account</div> <button type="button" class="g2-popover__item" @click="logout()" data-i18n="common.logOut"><span data-i18n="common.logOut">Log out</span></button> </div> </div> </div> </header> <!-- BODY: left rail + main --> <div class="g2-body-row"> <aside class="g2-rail" aria-label="Section"> <div class="g2-rail__title" data-i18n="common.manage">Manage</div> <a href="/v2/manage/overview" class="g2-rail__item g2-rail__item--active"> <span data-i18n="common.overview">Overview</span> </a><a href="/v2/manage/users" class="g2-rail__item"> <span data-i18n="common.users">Users</span> </a><a href="/v2/manage/settings" class="g2-rail__item"> <span data-i18n="common.settings">Settings</span> </a> </aside> <main class="g2-main"> <div class="g2-breadcrumb"> <a href="/v2/" data-i18n="common.home"><span data-i18n="common.home">Home</span></a> <span class="g2-breadcrumb__sep">/</span> <span x-text="breadcrumb"></span> </div>    <div class="g2-page" x-data="g2Manage()" x-init="load()" data-astro-cid-wzscxigt> <header class="g2-page__header" data-astro-cid-wzscxigt> <div data-astro-cid-wzscxigt> <h1 class="g2-page__title" data-astro-cid-wzscxigt>Manage Overview</h1> <p class="g2-page__sub" data-astro-cid-wzscxigt>Who has access and how the platform is configured.</p> </div> <div class="g2-header-actions" data-astro-cid-wzscxigt> <span class="g2-toolbar__count" x-show="overview.checked_at" x-text="`Updated ${fmtDateTime(overview.checked_at)}`" data-astro-cid-wzscxigt></span> <button type="button" class="g2-btn" @click="load()" data-testid="v2-manage-refresh" data-astro-cid-wzscxigt>⟳ Refresh</button> </div> </header> <!-- Access KPIs --> <h3 class="g2-section-title" data-astro-cid-wzscxigt>Access</h3> <div class="g2-kpis" data-testid="v2-manage-access" data-astro-cid-wzscxigt> <a class="g2-kpi g2-kpi--link" href="/v2/manage/users" data-astro-cid-wzscxigt> <span class="g2-kpi__label" data-astro-cid-wzscxigt>Users</span> <span class="g2-kpi__value" x-text="fmtNum(platform.users)" data-astro-cid-wzscxigt></span> </a> <div class="g2-kpi g2-kpi--static" data-astro-cid-wzscxigt> <span class="g2-kpi__label" data-astro-cid-wzscxigt>API keys</span> <span class="g2-kpi__value" x-text="fmtNum(platform.api_keys)" data-astro-cid-wzscxigt></span> </div> <div class="g2-kpi g2-kpi--static" data-astro-cid-wzscxigt> <span class="g2-kpi__label" data-astro-cid-wzscxigt>Chat sessions</span> <span class="g2-kpi__value" x-text="fmtNum(platform.chat_sessions)" data-astro-cid-wzscxigt></span> <span class="g2-kpi__detail" data-astro-cid-wzscxigt>total</span> </div> <div class="g2-kpi g2-kpi--static" data-astro-cid-wzscxigt> <span class="g2-kpi__label" data-astro-cid-wzscxigt>Messages stored</span> <span class="g2-kpi__value" x-text="fmtNum(platform.chat_messages)" data-astro-cid-wzscxigt></span> </div> </div> <!-- Configuration KPIs --> <h3 class="g2-section-title" data-astro-cid-wzscxigt>Configuration</h3> <div class="g2-kpis g2-kpis--auto" data-testid="v2-manage-config" data-astro-cid-wzscxigt> <div class="g2-kpi g2-kpi--static" data-astro-cid-wzscxigt> <span class="g2-kpi__label" data-astro-cid-wzscxigt>LLM models</span> <span class="g2-kpi__value" x-text="fmtNum(platform.llms)" data-astro-cid-wzscxigt></span> <span class="g2-kpi__detail" x-text="`${fmtNum(platform.llms_enabled)} enabled`" data-astro-cid-wzscxigt></span> </div> <div class="g2-kpi g2-kpi--static" data-astro-cid-wzscxigt> <span class="g2-kpi__label" data-astro-cid-wzscxigt>Agents</span> <span class="g2-kpi__value" x-text="fmtNum(platform.agents)" data-astro-cid-wzscxigt></span> </div> <div class="g2-kpi g2-kpi--static" data-astro-cid-wzscxigt> <span class="g2-kpi__label" data-astro-cid-wzscxigt>Knowledge</span> <span class="g2-kpi__value" x-text="fmtNum(platform.knowledge)" data-astro-cid-wzscxigt></span> </div> <div class="g2-kpi g2-kpi--static" data-astro-cid-wzscxigt> <span class="g2-kpi__label" data-astro-cid-wzscxigt>Datasources</span> <span class="g2-kpi__value" x-text="fmtNum(platform.datasources)" data-astro-cid-wzscxigt></span> </div> </div> <!-- Usage snapshot --> <h3 class="g2-section-title" data-astro-cid-wzscxigt>Usage</h3> <div class="g2-kpis" data-testid="v2-manage-usage" data-astro-cid-wzscxigt> <div class="g2-kpi g2-kpi--static" data-astro-cid-wzscxigt> <span class="g2-kpi__label" data-astro-cid-wzscxigt>Requests (24h)</span> <span class="g2-kpi__value" x-text="fmtNum(requests24h)" data-astro-cid-wzscxigt></span> </div> <div class="g2-kpi g2-kpi--static" data-astro-cid-wzscxigt> <span class="g2-kpi__label" data-astro-cid-wzscxigt>Tokens (24h)</span> <span class="g2-kpi__value" x-text="fmtNum(tokens24h)" data-astro-cid-wzscxigt></span> </div> <div class="g2-kpi g2-kpi--static" data-astro-cid-wzscxigt> <span class="g2-kpi__label" data-astro-cid-wzscxigt>Unique users (24h)</span> <span class="g2-kpi__value" x-text="fmtNum(users24h)" data-astro-cid-wzscxigt></span> </div> </div> <!-- Hub shortcuts --> <h3 class="g2-section-title" data-astro-cid-wzscxigt>Manage</h3> <div class="g2-quick" data-astro-cid-wzscxigt> <a class="g2-quick__card" href="/v2/manage/users" data-astro-cid-wzscxigt> <span class="g2-quick__icon" data-astro-cid-wzscxigt>👥</span> <span data-astro-cid-wzscxigt> <span class="g2-quick__title" data-astro-cid-wzscxigt>Users</span> <span class="g2-quick__desc" data-astro-cid-wzscxigt>Accounts, roles & API keys</span> </span> </a> <a class="g2-quick__card" href="/v2/manage/settings" data-astro-cid-wzscxigt> <span class="g2-quick__icon" data-astro-cid-wzscxigt>⚙️</span> <span data-astro-cid-wzscxigt> <span class="g2-quick__title" data-astro-cid-wzscxigt>Settings</span> <span class="g2-quick__desc" data-astro-cid-wzscxigt>Branding, limits & quotas</span> </span> </a> </div> <div x-show="loading" class="g2-empty" data-astro-cid-wzscxigt>Loading…</div> <p x-show="!loading && !loaded" class="g2-empty" data-astro-cid-wzscxigt>Manage data unavailable right now.</p> </div> <script>
+      </script> <div class="g2-app"> <!-- TOP BANNER (Foundry) --> <header class="g2-banner"> <div class="g2-banner__brand"> <img class="g2-banner__logo g2-banner__logo--img" data-gm-brand-avatar alt="" width="24" height="24" hidden> <span class="g2-banner__logo" data-gm-brand-fallback aria-hidden="true">G</span> <span class="g2-banner__name" data-gm-brand-name>GratiaMesh</span> <span class="g2-banner__tag">v2</span> </div> <!-- Project selector (placeholder funcional: un proyecto por ahora) --> <div class="g2-project"> <button type="button" class="g2-project__btn" @click="projectOpen = !projectOpen" aria-haspopup="listbox" aria-expanded="projectOpen"> <span class="g2-project__icon" aria-hidden="true">🗂</span> <span x-text="project"></span> <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"></path></svg> </button> <div x-show="projectOpen" x-cloak @click.outside="projectOpen = false" class="g2-popover" role="listbox"> <div class="g2-popover__header" data-i18n="banner.projects">Projects</div> <button type="button" class="g2-popover__item g2-popover__item--active" @click="projectOpen = false" role="option">
+GratiaMesh dev <span class="g2-badge g2-badge--neutral" data-i18n="banner.default">default</span> </button> <div class="g2-popover__footer"> <a href="/v2/manage/settings" class="g2-popover__link" data-i18n="banner.manage"><span data-i18n="banner.manage">Manage…</span></a> </div> </div> </div> <!-- Search / command palette trigger --> <button type="button" class="g2-search" @click="cmdOpen = true" x-text="`  ${searchQuery ? '' : 'Search…'}  `" data-testid="v2-cmdk-open"></button> <span class="g2-search__kbd">⌘K</span> <!-- Top sections nav (Foundry) con flyout de submenú --> <nav class="g2-banner__nav" aria-label="Sections"> <div class="g2-section" :key="s.id" @mouseenter="openMenu('Home')" @mouseleave="scheduleCloseMenu()"> <a href="/v2/" class="g2-banner__link"> <span data-i18n="common.home">Home</span> </a>  </div><div class="g2-section" :key="s.id" @mouseenter="openMenu('Discover')" @mouseleave="scheduleCloseMenu()"> <button type="button" class="g2-banner__link" @click="setActiveSection('Discover')" aria-haspopup="true" :aria-expanded="menuOpen === 'Discover'"> <span data-i18n="common.discover">Discover</span> <svg class="g2-banner__caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"> <path d="M6 9l6 6 6-6"></path> </svg> </button> <div x-show="menuOpen === 'Discover'" x-cloak @mouseenter="openMenu('Discover')" @mouseleave="scheduleCloseMenu()" @click.outside="menuOpen = ''" class="g2-flyout" role="menu"> <a href="/v2/discover/overview" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.overview">Overview</span> </a><a href="/v2/discover/knowledge" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.knowledge">Knowledge</span> </a><a href="/v2/discover/datasources" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.datasources">Datasources</span> </a><a href="/v2/discover/data-retrievers" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.dataRetrievers">Data Retrievers</span> </a> </div> </div><div class="g2-section" :key="s.id" @mouseenter="openMenu('Build')" @mouseleave="scheduleCloseMenu()"> <button type="button" class="g2-banner__link" @click="setActiveSection('Build')" aria-haspopup="true" :aria-expanded="menuOpen === 'Build'"> <span data-i18n="common.build">Build</span> <svg class="g2-banner__caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"> <path d="M6 9l6 6 6-6"></path> </svg> </button> <div x-show="menuOpen === 'Build'" x-cloak @mouseenter="openMenu('Build')" @mouseleave="scheduleCloseMenu()" @click.outside="menuOpen = ''" class="g2-flyout" role="menu"> <a href="/v2/build/overview" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.overview">Overview</span> </a><a href="/v2/build/models" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.models">Models</span> </a><a href="/v2/build/agents" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.agents">Agents</span> </a><a href="/v2/" class="g2-flyout__item g2-flyout__item--soon" role="menuitem" title="Coming soon (goes to Home): /v2/build/data-agents" @click="menuOpen = ''"> <span data-i18n="common.dataAgents">Data Agents</span> <span class="g2-badge g2-badge--soon" data-i18n="common.soon">soon</span> </a><a href="/v2/build/tools" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.tools">Tools</span> </a><a href="/v2/build/sandboxes" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.sandboxes">Sandboxes</span> </a><a href="/v2/build/playground" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.playground">Playground</span> </a> </div> </div><div class="g2-section" :key="s.id" @mouseenter="openMenu('Operate')" @mouseleave="scheduleCloseMenu()"> <button type="button" class="g2-banner__link" @click="setActiveSection('Operate')" aria-haspopup="true" :aria-expanded="menuOpen === 'Operate'"> <span data-i18n="common.operate">Operate</span> <svg class="g2-banner__caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"> <path d="M6 9l6 6 6-6"></path> </svg> </button> <div x-show="menuOpen === 'Operate'" x-cloak @mouseenter="openMenu('Operate')" @mouseleave="scheduleCloseMenu()" @click.outside="menuOpen = ''" class="g2-flyout" role="menu"> <a href="/v2/operate/overview" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.overview">Overview</span> </a><a href="/v2/operate/jobs" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.jobs">Jobs</span> </a><a href="/v2/operate/metrics" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.metrics">Metrics</span> </a> </div> </div><div class="g2-section" :key="s.id" @mouseenter="openMenu('Manage')" @mouseleave="scheduleCloseMenu()"> <button type="button" class="g2-banner__link g2-banner__link--active" @click="setActiveSection('Manage')" aria-haspopup="true" :aria-expanded="menuOpen === 'Manage'"> <span data-i18n="common.manage">Manage</span> <svg class="g2-banner__caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"> <path d="M6 9l6 6 6-6"></path> </svg> </button> <div x-show="menuOpen === 'Manage'" x-cloak @mouseenter="openMenu('Manage')" @mouseleave="scheduleCloseMenu()" @click.outside="menuOpen = ''" class="g2-flyout" role="menu"> <a href="/v2/manage/overview" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.overview">Overview</span> </a><a href="/v2/manage/users" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.users">Users</span> </a><a href="/v2/manage/settings" class="g2-flyout__item" role="menuitem" @click="menuOpen = ''"> <span data-i18n="common.settings">Settings</span> </a> </div> </div> </nav> <div class="g2-banner__actions"> <button type="button" class="g2-locale" @click="toggleLocale()" :title="i18nLocale === 'es' ? 'Switch to English' : 'Cambiar a español'" data-testid="v2-locale-toggle"> <span x-text="i18nLocale === 'es' ? 'ES' : 'EN'"></span> </button> <button type="button" class="g2-icon-btn" @click="toggleTheme()" :title="theme === 'dark' ? 'Switch to light' : 'Switch to dark'" data-testid="v2-theme-toggle"> <span x-show="theme === 'dark'">☾</span> <span x-show="theme === 'light'">☀</span> </button> <div class="g2-profile"> <span class="g2-profile__avatar" x-text="userInitial">?</span> <span class="g2-profile__info"> <span class="g2-profile__name" x-text="userName" data-testid="v2-user-name">…</span> <span class="g2-profile__role" x-text="userRole">admin</span> </span> <button type="button" class="g2-profile__menu" @click="profileOpen = !profileOpen" aria-label="Account"> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"></path></svg> </button> <div x-show="profileOpen" x-cloak @click.outside="profileOpen = false" class="g2-popover g2-popover--right"> <div class="g2-popover__header" data-i18n="banner.account">Account</div> <a href="/v2/manage/users?edit=me" class="g2-popover__item" data-i18n="users.editProfile" data-testid="v2-profile-edit"><span data-i18n="users.editProfile">Edit profile</span></a> <button type="button" class="g2-popover__item" @click="logout()" data-i18n="common.logOut"><span data-i18n="common.logOut">Log out</span></button> </div> </div> </div> </header> <!-- BODY: left rail + main --> <div class="g2-body-row"> <aside class="g2-rail" aria-label="Section"> <div class="g2-rail__title" data-i18n="common.manage">Manage</div> <a href="/v2/manage/overview" class="g2-rail__item g2-rail__item--active"> <span data-i18n="common.overview">Overview</span> </a><a href="/v2/manage/users" class="g2-rail__item"> <span data-i18n="common.users">Users</span> </a><a href="/v2/manage/settings" class="g2-rail__item"> <span data-i18n="common.settings">Settings</span> </a> </aside> <main class="g2-main"> <nav class="g2-breadcrumb" aria-label="Breadcrumb"> <a href="/v2/" data-i18n="common.home"><span data-i18n="common.home">Home</span></a> <span class="g2-breadcrumb__mid"> <span class="g2-breadcrumb__sep">/</span> <a href="/v2/manage/overview" data-i18n="common.manage"> <span data-i18n="common.manage">Manage</span> </a> </span> <span class="g2-breadcrumb__mid"> <span class="g2-breadcrumb__sep">/</span> <span aria-current="page" data-i18n="common.overview">Overview</span> </span> </nav>    <div class="g2-page" x-data="g2Manage()" x-init="load()" data-astro-cid-wzscxigt> <header class="g2-page__header" data-astro-cid-wzscxigt> <div data-astro-cid-wzscxigt> <h1 class="g2-page__title" data-astro-cid-wzscxigt>Manage Overview</h1> <p class="g2-page__sub" data-astro-cid-wzscxigt>Who has access and how the platform is configured.</p> </div> <div class="g2-header-actions" data-astro-cid-wzscxigt> <span class="g2-toolbar__count" x-show="overview.checked_at" x-text="`Updated ${fmtDateTime(overview.checked_at)}`" data-astro-cid-wzscxigt></span> <button type="button" class="g2-btn" @click="load()" data-testid="v2-manage-refresh" data-astro-cid-wzscxigt>⟳ Refresh</button> </div> </header> <!-- Access KPIs --> <h3 class="g2-section-title" data-astro-cid-wzscxigt>Access</h3> <div class="g2-kpis" data-testid="v2-manage-access" data-astro-cid-wzscxigt> <a class="g2-kpi g2-kpi--link" href="/v2/manage/users" data-astro-cid-wzscxigt> <span class="g2-kpi__label" data-astro-cid-wzscxigt>Users</span> <span class="g2-kpi__value" x-text="fmtNum(platform.users)" data-astro-cid-wzscxigt></span> </a> <div class="g2-kpi g2-kpi--static" data-astro-cid-wzscxigt> <span class="g2-kpi__label" data-astro-cid-wzscxigt>API keys</span> <span class="g2-kpi__value" x-text="fmtNum(platform.api_keys)" data-astro-cid-wzscxigt></span> </div> <div class="g2-kpi g2-kpi--static" data-astro-cid-wzscxigt> <span class="g2-kpi__label" data-astro-cid-wzscxigt>Chat sessions</span> <span class="g2-kpi__value" x-text="fmtNum(platform.chat_sessions)" data-astro-cid-wzscxigt></span> <span class="g2-kpi__detail" data-astro-cid-wzscxigt>total</span> </div> <div class="g2-kpi g2-kpi--static" data-astro-cid-wzscxigt> <span class="g2-kpi__label" data-astro-cid-wzscxigt>Messages stored</span> <span class="g2-kpi__value" x-text="fmtNum(platform.chat_messages)" data-astro-cid-wzscxigt></span> </div> </div> <!-- Configuration KPIs --> <h3 class="g2-section-title" data-astro-cid-wzscxigt>Configuration</h3> <div class="g2-kpis g2-kpis--auto" data-testid="v2-manage-config" data-astro-cid-wzscxigt> <div class="g2-kpi g2-kpi--static" data-astro-cid-wzscxigt> <span class="g2-kpi__label" data-astro-cid-wzscxigt>LLM models</span> <span class="g2-kpi__value" x-text="fmtNum(platform.llms)" data-astro-cid-wzscxigt></span> <span class="g2-kpi__detail" x-text="`${fmtNum(platform.llms_enabled)} enabled`" data-astro-cid-wzscxigt></span> </div> <div class="g2-kpi g2-kpi--static" data-astro-cid-wzscxigt> <span class="g2-kpi__label" data-astro-cid-wzscxigt>Agents</span> <span class="g2-kpi__value" x-text="fmtNum(platform.agents)" data-astro-cid-wzscxigt></span> </div> <div class="g2-kpi g2-kpi--static" data-astro-cid-wzscxigt> <span class="g2-kpi__label" data-astro-cid-wzscxigt>Knowledge</span> <span class="g2-kpi__value" x-text="fmtNum(platform.knowledge)" data-astro-cid-wzscxigt></span> </div> <div class="g2-kpi g2-kpi--static" data-astro-cid-wzscxigt> <span class="g2-kpi__label" data-astro-cid-wzscxigt>Datasources</span> <span class="g2-kpi__value" x-text="fmtNum(platform.datasources)" data-astro-cid-wzscxigt></span> </div> </div> <!-- Usage snapshot --> <h3 class="g2-section-title" data-astro-cid-wzscxigt>Usage</h3> <div class="g2-kpis" data-testid="v2-manage-usage" data-astro-cid-wzscxigt> <div class="g2-kpi g2-kpi--static" data-astro-cid-wzscxigt> <span class="g2-kpi__label" data-astro-cid-wzscxigt>Requests (24h)</span> <span class="g2-kpi__value" x-text="fmtNum(requests24h)" data-astro-cid-wzscxigt></span> </div> <div class="g2-kpi g2-kpi--static" data-astro-cid-wzscxigt> <span class="g2-kpi__label" data-astro-cid-wzscxigt>Tokens (24h)</span> <span class="g2-kpi__value" x-text="fmtNum(tokens24h)" data-astro-cid-wzscxigt></span> </div> <div class="g2-kpi g2-kpi--static" data-astro-cid-wzscxigt> <span class="g2-kpi__label" data-astro-cid-wzscxigt>Unique users (24h)</span> <span class="g2-kpi__value" x-text="fmtNum(users24h)" data-astro-cid-wzscxigt></span> </div> </div> <!-- Hub shortcuts --> <h3 class="g2-section-title" data-astro-cid-wzscxigt>Manage</h3> <div class="g2-quick" data-astro-cid-wzscxigt> <a class="g2-quick__card" href="/v2/manage/users" data-astro-cid-wzscxigt> <span class="g2-quick__icon" data-astro-cid-wzscxigt>👥</span> <span data-astro-cid-wzscxigt> <span class="g2-quick__title" data-astro-cid-wzscxigt>Users</span> <span class="g2-quick__desc" data-astro-cid-wzscxigt>Accounts, roles & API keys</span> </span> </a> <a class="g2-quick__card" href="/v2/manage/settings" data-astro-cid-wzscxigt> <span class="g2-quick__icon" data-astro-cid-wzscxigt>⚙️</span> <span data-astro-cid-wzscxigt> <span class="g2-quick__title" data-astro-cid-wzscxigt>Settings</span> <span class="g2-quick__desc" data-astro-cid-wzscxigt>Branding, limits & quotas</span> </span> </a> </div> <div x-show="loading" class="g2-empty" data-astro-cid-wzscxigt>Loading…</div> <p x-show="!loading && !loaded" class="g2-empty" data-astro-cid-wzscxigt>Manage data unavailable right now.</p> </div> <script>
     document.addEventListener('alpine:init', () => {
       window.Alpine.data('g2Manage', () => ({
         loading: true,
@@ -176,7 +218,220 @@ GratiaMesh dev <span class="g2-badge g2-badge--neutral" data-i18n="banner.defaul
         },
       }));
     });
-  </script>  </main> </div> </div> <!-- COMMAND PALETTE (Ctrl+K) --> <div x-show="cmdOpen" x-cloak class="g2-cmdk" @keydown.escape.window="cmdOpen = false" @click.outside="cmdOpen = false" role="dialog" aria-modal="true" aria-label="Search"> <div class="g2-cmdk__panel"> <div class="g2-cmdk__input-wrap"> <span class="g2-cmdk__icon">🔍</span> <input x-model="cmdQuery" type="text" placeholder="Search pages, actions…" data-i18n-placeholder="banner.searchPages" class="g2-cmdk__input" data-testid="v2-cmdk-input"> <kbd class="g2-cmdk__esc" @click="cmdOpen = false">esc</kbd> </div> <ul class="g2-cmdk__list" role="listbox"> <template x-for="r in filteredCommands" :key="r.href"> <li> <a :href="r.href" class="g2-cmdk__item" @click="cmdOpen = false" x-text="`${r.section}: ${r.label}`"></a> </li> </template> </ul> </div> </div> <!-- GLOBAL SCRIPT: shell Alpine state + logout --> <script>
+  </script>  </main> </div> <!-- FOOTER / STATUS BAR (v2) — inside .g2-app so short pages pin it to the viewport --> <footer class="g2-footer" data-testid="v2-footer" x-data="g2Footer()" x-init="load()"> <div class="g2-footer__brand"> <span class="g2-footer__name">GratiaMesh</span> <span class="g2-footer__version" x-text="versionLabel">v—</span> <span class="g2-badge g2-badge--neutral">v2</span> </div> <div class="g2-footer__wrap"> <button type="button" class="g2-footer__status" @click="panelOpen = !panelOpen" :title="`System ${overall} — click for details`" data-testid="v2-footer-health"> <span class="g2-footer__dot" :class="dotClass" aria-hidden="true"></span> <span x-text="statusLabel">System status…</span> </button> <div x-show="panelOpen" x-cloak @click.outside="panelOpen = false" class="g2-footer__panel" role="region" aria-label="System status details" data-testid="v2-footer-panel"> <p class="g2-footer__panel-title">Components</p> <ul class="g2-footer__health-list"> <template x-for="comp in healthEntries" :key="comp.key"> <li class="g2-footer__health-item"> <span class="g2-footer__dot" :class="comp.dot" aria-hidden="true"></span> <div class="g2-footer__health-body"> <span class="g2-footer__health-name" x-text="comp.label"></span> <span class="g2-footer__health-meta" x-show="comp.meta" x-text="'· ' + comp.meta"></span> </div> <span class="g2-footer__health-status" :class="comp.dot" x-text="comp.statusText"></span> </li> </template> </ul> <p class="g2-footer__panel-title">Usage (last 5m)</p> <dl class="g2-footer__metrics"> <div class="g2-footer__metric"> <dt>Requests</dt> <dd x-text="fmtNum(footer.chat_requests_5m)">—</dd> </div> <div class="g2-footer__metric"> <dt>Tokens</dt> <dd x-text="fmtNum(footer.chat_tokens_5m)">—</dd> </div> <div class="g2-footer__metric"> <dt>Active chats</dt> <dd x-text="fmtNum(footer.chat_sessions_active_5m)">—</dd> </div> </dl> <p class="g2-footer__updated" x-show="updatedLabel" x-text="updatedLabel">—</p> </div> </div> <nav class="g2-footer__links" aria-label="Footer"> <a href="/v2/build/playground" class="g2-footer__link" data-i18n="common.playground"><span data-i18n="common.playground">Playground</span></a> <a href="/v2/operate/jobs" class="g2-footer__link" data-i18n="common.jobs"><span data-i18n="common.jobs">Jobs</span></a> <a href="/v2/operate/metrics" class="g2-footer__link" data-i18n="common.metrics"><span data-i18n="common.metrics">Metrics</span></a> <a href="/v2/manage/settings" class="g2-footer__link" data-i18n="common.settings"><span data-i18n="common.settings">Settings</span></a> <a href="/docs/" class="g2-footer__link" target="_blank" rel="noopener noreferrer" data-i18n="footer.apiDocs"><span data-i18n="footer.apiDocs">API Docs</span></a> <a href="/openapi.json" class="g2-footer__link" target="_blank" rel="noopener noreferrer" data-i18n="footer.openapi"><span data-i18n="footer.openapi">OpenAPI</span></a> </nav> </footer> </div> <!-- COMMAND PALETTE (Ctrl+K) --> <div x-show="cmdOpen" x-cloak class="g2-cmdk" @keydown.escape.window="cmdOpen = false" @click.outside="cmdOpen = false" role="dialog" aria-modal="true" aria-label="Search"> <div class="g2-cmdk__panel"> <div class="g2-cmdk__input-wrap"> <span class="g2-cmdk__icon">🔍</span> <input x-model="cmdQuery" type="text" placeholder="Search pages, actions…" data-i18n-placeholder="banner.searchPages" class="g2-cmdk__input" data-testid="v2-cmdk-input"> <kbd class="g2-cmdk__esc" @click="cmdOpen = false">esc</kbd> </div> <ul class="g2-cmdk__list" role="listbox"> <template x-for="r in filteredCommands" :key="r.href"> <li> <a :href="r.href" class="g2-cmdk__item" @click="cmdOpen = false" x-text="`${r.section}: ${r.label}`"></a> </li> </template> </ul> </div> </div> <!--
+  Toast stack lives in a non-modal <dialog> so it can enter the browser
+  top layer via dialog.show(). Without this, any modal <dialog> opened by
+  sofiaConfirm() renders above the toast stack regardless of z-index,
+  because the top layer always wins over the CSS stacking context.
+--><dialog id="toast-stack" class="flex flex-col gap-2 max-w-xs w-full" aria-label="Notifications"></dialog> <style>
+  #toast-stack {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    left: auto;
+    bottom: auto;
+    max-height: none;
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+    pointer-events: none;
+  }
+  #toast-stack[open] {
+    display: flex;
+  }
+  #toast-stack > .gm-toast {
+    pointer-events: auto;
+  }
+  #toast-stack::backdrop {
+    display: none;
+    background: transparent;
+  }
+  .gm-toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-lg);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    animation: toastIn 0.2s var(--ease-enter);
+    position: relative;
+    overflow: hidden;
+  }
+  .gm-toast--success { border-left: 3px solid var(--gm-success); }
+  .gm-toast--error   { border-left: 3px solid var(--gm-error); }
+  .gm-toast--warning { border-left: 3px solid var(--gm-core-amber); }
+  .gm-toast--info    { border-left: 3px solid var(--gm-mesh-teal); }
+  .gm-toast__progress {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 2px;
+    background: var(--accent);
+    opacity: 0.5;
+    transition: width linear;
+  }
+  .gm-toast__icon {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.875rem;
+  }
+  .gm-toast__close {
+    flex-shrink: 0;
+    margin-left: auto;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1rem;
+    cursor: pointer;
+    padding: 0;
+    line-height: 1;
+    opacity: 0.6;
+    transition: opacity 0.15s;
+  }
+  .gm-toast__close:hover { opacity: 1; }
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateX(1rem); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes toastOut {
+    from { opacity: 1; transform: translateX(0); }
+    to   { opacity: 0; transform: translateX(1rem); }
+  }
+  .gm-toast--out {
+    animation: toastOut 0.2s var(--ease-exit) forwards;
+  }
+</style> <script>
+(function() {
+  const stack = document.getElementById('toast-stack');
+  const MAX_TOASTS = 5;
+
+  // promoteToTopLayer re-enters the top layer on every toast so the stack
+  // sits above any modal <dialog> that may have been opened after page load.
+  // close() + show() forces a fresh top-layer entry; calling show() on an
+  // already-open dialog is a no-op in the spec.
+  function promoteToTopLayer() {
+    if (!stack) return;
+    try {
+      if (stack.open) stack.close();
+      stack.show();
+    } catch (_) { /* InvalidStateError if mid-transition; safe to ignore */ }
+  }
+
+  // Block ESC and outside clicks from closing the toast container.
+  if (stack) {
+    stack.addEventListener('cancel', (e) => e.preventDefault());
+    promoteToTopLayer();
+  }
+
+  window.sofiaToast = function(arg, typeArg, durationArg) {
+    let message, type, duration;
+    if (typeof arg === 'string') {
+      message = arg;
+      type = typeArg || 'info';
+      duration = durationArg == null ? 4000 : durationArg;
+    } else if (arg && typeof arg === 'object') {
+      message = arg.message;
+      type = arg.type || 'info';
+      duration = arg.duration == null ? 4000 : arg.duration;
+    } else {
+      return;
+    }
+    if (!stack || !message) return;
+    promoteToTopLayer();
+    while (stack.children.length >= MAX_TOASTS) {
+      stack.removeChild(stack.firstChild);
+    }
+
+    const toast = document.createElement('div');
+    toast.className = 'gm-toast gm-toast--' + type;
+
+    const icons = { success: '✓', error: '✕', warning: '⚠', info: 'ℹ' };
+
+    toast.innerHTML = `
+      <span class="gm-toast__icon">${icons[type] || icons.info}</span>
+      <span style="flex:1;min-width:0;">${message}</span>
+      <button class="gm-toast__close" onclick="this.parentElement.remove()">×</button>
+      <div class="gm-toast__progress" style="width:100%"></div>
+    `;
+
+    stack.appendChild(toast);
+
+    const progress = toast.querySelector('.gm-toast__progress');
+    if (progress && duration > 0) {
+      requestAnimationFrame(() => {
+        progress.style.transition = `width ${duration}ms linear`;
+        progress.style.width = '0%';
+      });
+    }
+
+    setTimeout(() => {
+      toast.classList.add('gm-toast--out');
+      setTimeout(() => toast.remove(), 200);
+    }, duration);
+  };
+})();
+</script> <dialog id="app-confirm-dialog" class="gm-modal-dialog" style="width: min(92vw, 28rem);" data-testid="app-confirm-dialog"> <div> <h3 id="app-confirm-title" class="gm-modal-title">Confirm</h3> <p id="app-confirm-message"></p> <div class="gm-confirm-actions"> <button type="button" id="app-confirm-cancel" class="btn btn-ghost btn-sm">Cancel</button> <button type="button" id="app-confirm-ok" class="btn btn-primary btn-sm">Confirm</button> </div> </div> </dialog> <script>
+(function() {
+  const dialog = document.getElementById('app-confirm-dialog');
+  const titleEl = document.getElementById('app-confirm-title');
+  const msgEl = document.getElementById('app-confirm-message');
+  const okBtn = document.getElementById('app-confirm-ok');
+  const cancelBtn = document.getElementById('app-confirm-cancel');
+  let resolveFn = null;
+
+  let dismissResult = false;
+
+  window.sofiaConfirm = function({ message, title = 'Confirm', confirmText = 'Confirm', cancelText = 'Cancel', danger = false, infoOnly = false }) {
+    return new Promise((resolve) => {
+      resolveFn = resolve;
+      dismissResult = !!infoOnly;
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      okBtn.textContent = infoOnly ? (confirmText === 'Confirm' ? 'OK' : confirmText) : confirmText;
+      cancelBtn.textContent = cancelText;
+      cancelBtn.hidden = !!infoOnly;
+      okBtn.className = danger ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
+      okBtn.setAttribute('data-variant', danger ? 'danger' : 'primary');
+      cancelBtn.className = 'btn btn-ghost btn-sm';
+      if (typeof closeAllOverlayModals === 'function') closeAllOverlayModals();
+      dialog.showModal();
+    });
+  };
+
+  okBtn.addEventListener('click', () => {
+    dialog.close();
+    if (resolveFn) { resolveFn(true); resolveFn = null; }
+  });
+
+  cancelBtn.addEventListener('click', () => {
+    dialog.close();
+    if (resolveFn) { resolveFn(false); resolveFn = null; }
+  });
+
+  dialog.addEventListener('close', () => {
+    if (resolveFn) { resolveFn(dismissResult); resolveFn = null; }
+  });
+
+  dialog.addEventListener('click', (e) => {
+    const rect = dialog.getBoundingClientRect();
+    if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+      dialog.close();
+      if (resolveFn) { resolveFn(dismissResult); resolveFn = null; }
+    }
+  });
+})();
+</script> <!-- GLOBAL SCRIPT: shell Alpine state + logout --> <script>
       document.addEventListener('alpine:init', () => {
         window.Alpine.data('g2Shell', () => ({
           theme: 'dark',
@@ -186,11 +441,23 @@ GratiaMesh dev <span class="g2-badge g2-badge--neutral" data-i18n="banner.defaul
           cmdQuery: '',
           projectOpenProject: 'GratiaMesh Dev',
           userName: '…',
+          userRole: 'admin',
+          userInitial: '?',
           menuOpen: '',
+          menuCloseTimer: null,
+          openMenu(id) {
+            if (this.menuCloseTimer) { clearTimeout(this.menuCloseTimer); this.menuCloseTimer = null; }
+            this.menuOpen = id;
+          },
+          scheduleCloseMenu() {
+            if (this.menuCloseTimer) clearTimeout(this.menuCloseTimer);
+            this.menuCloseTimer = setTimeout(() => { this.menuOpen = ''; this.menuCloseTimer = null; }, 400);
+          },
           commands: [
             { section: 'Discover', label: 'Overview', href: '/v2/discover/overview' },
-            { section: 'Discover', label: 'Knowledge', href: '/v2/' },
-            { section: 'Discover', label: 'Datasources', href: '/v2/' },
+            { section: 'Discover', label: 'Knowledge', href: '/v2/discover/knowledge' },
+            { section: 'Discover', label: 'Datasources', href: '/v2/discover/datasources' },
+            { section: 'Discover', label: 'Data Retrievers', href: '/v2/discover/data-retrievers' },
             { section: 'Build', label: 'Overview', href: '/v2/build/overview' },
             { section: 'Build', label: 'Models', href: '/v2/build/models' },
             { section: 'Build', label: 'Agents', href: '/v2/build/agents' },
@@ -199,7 +466,6 @@ GratiaMesh dev <span class="g2-badge g2-badge--neutral" data-i18n="banner.defaul
             { section: 'Build', label: 'Playground', href: '/v2/build/playground' },
             { section: 'Operate', label: 'Overview', href: '/v2/operate/overview' },
             { section: 'Operate', label: 'Jobs', href: '/v2/operate/jobs' },
-            { section: 'Operate', label: 'Failed jobs', href: '/v2/operate/dlq' },
             { section: 'Operate', label: 'Metrics', href: '/v2/operate/metrics' },
             { section: 'Manage', label: 'Overview', href: '/v2/manage/overview' },
             { section: 'Manage', label: 'Users', href: '/v2/manage/users' },
@@ -215,7 +481,7 @@ GratiaMesh dev <span class="g2-badge g2-badge--neutral" data-i18n="banner.defaul
           // Al hacer hover o click en una sección del banner la abre; el cierre
           // lo gestionan el mouseleave de .g2-section y @click.outside del flyout.
           setActiveSection(id) {
-            this.menuOpen = id;
+            this.openMenu(id);
           },
 
           toggleTheme() {
@@ -265,14 +531,15 @@ GratiaMesh dev <span class="g2-badge g2-badge--neutral" data-i18n="banner.defaul
           .then((u) => {
             const el = document.querySelector('[x-data="g2Shell()"]');
             if (el && window.Alpine) {
-              window.Alpine.$data(el).userName = u.email || 'user';
-              const av = document.querySelector('.g2-profile__avatar');
-              if (av) av.textContent = (u.email || 'u').slice(0, 1).toUpperCase();
+              const name = u.name || u.email || 'user';
+              window.Alpine.$data(el).userName = name;
+              window.Alpine.$data(el).userRole = u.role || 'user';
+              window.Alpine.$data(el).userInitial = name.slice(0, 1).toUpperCase();
             }
           })
           .catch(() => {});
       });
-    </script> <!-- Styles del shell v2 (tokens --g2-*) -->  <!-- FOOTER / STATUS BAR (v2) --> <footer class="g2-footer" data-testid="v2-footer" x-data="g2Footer()" x-init="load()"> <div class="g2-footer__brand"> <span class="g2-footer__name">GratiaMesh</span> <span class="g2-footer__version" x-text="versionLabel">v—</span> <span class="g2-badge g2-badge--neutral">v2</span> </div> <div class="g2-footer__wrap"> <button type="button" class="g2-footer__status" @click="panelOpen = !panelOpen" :title="`System ${overall} — click for details`" data-testid="v2-footer-health"> <span class="g2-footer__dot" :class="dotClass" aria-hidden="true"></span> <span x-text="statusLabel">System status…</span> </button> <div x-show="panelOpen" x-cloak @click.outside="panelOpen = false" class="g2-footer__panel" role="region" aria-label="System status details" data-testid="v2-footer-panel"> <div class="g2-footer__updated" x-text="updatedLabel">—</div> <ul class="g2-footer__health-list"> <template x-for="comp in healthEntries" :key="comp.key"> <li class="g2-footer__health-item"> <span class="g2-footer__dot" :class="comp.dot" aria-hidden="true"></span> <span> <span x-text="comp.label"></span> <strong :class="comp.textClass" x-text="comp.ok ? 'OK' : 'ERR'"></strong> </span> </li> </template> </ul> <dl class="g2-footer__metrics"> <div class="g2-footer__metric"> <dt>Requests (5m)</dt> <dd x-text="fmtNum(footer.chat_requests_5m)">—</dd> </div> <div class="g2-footer__metric"> <dt>Tokens (5m)</dt> <dd x-text="fmtNum(footer.chat_tokens_5m)">—</dd> </div> <div class="g2-footer__metric"> <dt>Active chats</dt> <dd x-text="fmtNum(footer.chat_sessions_active_5m)">—</dd> </div> </dl> </div> </div> <nav class="g2-footer__links" aria-label="Footer"> <a href="/v2/build/playground" class="g2-footer__link" data-i18n="common.playground"><span data-i18n="common.playground">Playground</span></a> <a href="/v2/operate/jobs" class="g2-footer__link" data-i18n="common.jobs"><span data-i18n="common.jobs">Jobs</span></a> <a href="/v2/operate/metrics" class="g2-footer__link" data-i18n="common.metrics"><span data-i18n="common.metrics">Metrics</span></a> <a href="/v2/manage/settings" class="g2-footer__link" data-i18n="common.settings"><span data-i18n="common.settings">Settings</span></a> <a href="/docs/" class="g2-footer__link" target="_blank" rel="noopener noreferrer" data-i18n="footer.apiDocs"><span data-i18n="footer.apiDocs">API Docs</span></a> <a href="/openapi.json" class="g2-footer__link" target="_blank" rel="noopener noreferrer" data-i18n="footer.openapi"><span data-i18n="footer.openapi">OpenAPI</span></a> </nav> </footer> <!-- FOOTER DATA SCRIPT --> <script>
+    </script> <!-- Styles del shell v2 (tokens --g2-*) -->  <!-- FOOTER DATA SCRIPT --> <script>
       document.addEventListener('alpine:init', () => {
         function footerHealthLabel(key) {
           const labels = {
@@ -307,13 +574,17 @@ GratiaMesh dev <span class="g2-badge g2-badge--neutral" data-i18n="banner.defaul
           get healthEntries() {
             return Object.entries(this.footer.health_components || {}).map(([key, c]) => {
               const ok = c.status === 'ok';
-              const detail = c.detail ? ' — ' + c.detail : '';
-              const lat = c.latency_ms != null ? ' (' + c.latency_ms + ' ms)' : '';
+              const unknown = c.status === 'unknown';
+              const parts = [];
+              if (c.latency_ms != null) parts.push(c.latency_ms + ' ms');
+              if (c.detail) parts.push(c.detail);
               return {
-                key, label: footerHealthLabel(key) + detail + lat,
+                key,
+                label: footerHealthLabel(key),
+                meta: parts.join(' · '),
                 ok,
-                dot: ok ? 'ok' : (c.status === 'unknown' ? 'warn' : 'error'),
-                textClass: ok ? 'g2-footer__dot ok' : (c.status === 'unknown' ? 'g2-footer__dot warn' : 'g2-footer__dot error'),
+                statusText: ok ? 'OK' : (unknown ? '—' : 'Error'),
+                dot: ok ? 'ok' : (unknown ? 'warn' : 'error'),
               };
             });
           },

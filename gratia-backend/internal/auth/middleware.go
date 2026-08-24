@@ -45,7 +45,7 @@ func (s *TokenService) Middleware(queries *db.Queries) func(http.Handler) http.H
 				return
 			}
 
-			claims, err := s.parseToken(token)
+			claims, err := s.ParseAccessToken(token)
 			if err != nil {
 				httpx.WriteError(w, http.StatusUnauthorized, "invalid token")
 				return

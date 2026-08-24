@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en" data-theme="dark"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><script>
+<!DOCTYPE html><html lang="en" data-theme="dark"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"><link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#1a1a1a"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><script>
       (function () {
         try {
           var v = localStorage.getItem('gratia-mesh-theme');
@@ -155,7 +155,8 @@ window.GMListFilters = {
     );
   },
 };
-</script><link rel="stylesheet" href="/_astro/gratia-theme.ByfPmccl.css">
+</script><link rel="stylesheet" href="/_astro/FaviconLinks.xH1RFsFD.css">
+<link rel="stylesheet" href="/_astro/gratia-theme.Cerdg8Yj.css">
 <style>.gm-settings-panel[data-astro-cid-swhfej32][open] .gm-settings-chevron[data-astro-cid-swhfej32]{transform:rotate(180deg)}.gm-settings-chevron[data-astro-cid-swhfej32]{display:inline-block;transition:transform .2s ease}
 </style>
 <link rel="stylesheet" href="/_astro/BaseLayout.Cy9aeuNk.css"><script type="module" src="/_astro/page.lQInjubX.js"></script></head> <body class="layout-body"> <a href="#main-content" class="gm-skip-link">Skip to content</a> <script>
@@ -176,7 +177,9 @@ Log level
 Max concurrent upstream
 </label> <input type="number" id="app-max-concurrent-upstream" min="1" max="10000" class="input-field w-full max-w-xs" data-astro-cid-swhfej32> </div> <div data-astro-cid-swhfej32> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-max-concurrent-jobs" data-astro-cid-swhfej32>
 Max concurrent jobs (per worker)
-</label> <input type="number" id="app-max-concurrent-jobs" min="1" max="64" class="input-field w-full max-w-xs" data-astro-cid-swhfej32> <p class="text-xs text-[var(--text-muted)] mt-1 m-0" data-astro-cid-swhfej32>Applies live — no pod restart. Cluster total ≈ value × worker replicas.</p> </div> <div data-astro-cid-swhfej32> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-chunk-size" data-astro-cid-swhfej32>
+</label> <input type="number" id="app-max-concurrent-jobs" min="1" max="64" class="input-field w-full max-w-xs" data-astro-cid-swhfej32> <p class="text-xs text-[var(--text-muted)] mt-1 m-0" data-astro-cid-swhfej32>Applies live — no pod restart. Cluster total ≈ value × worker replicas.</p> </div> <div data-astro-cid-swhfej32> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-job-retention-days" data-astro-cid-swhfej32>
+Delete jobs after (days)
+</label> <input type="number" id="app-job-retention-days" min="1" max="3650" class="input-field w-full max-w-xs" data-astro-cid-swhfej32> <p class="text-xs text-[var(--text-muted)] mt-1 m-0" data-astro-cid-swhfej32>Jobs older than this are deleted automatically, regardless of status. Default 60.</p> </div> <div data-astro-cid-swhfej32> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-chunk-size" data-astro-cid-swhfej32>
 Default chunk size
 </label> <input type="number" id="app-chunk-size" min="64" max="32000" class="input-field w-full max-w-xs" data-astro-cid-swhfej32> </div> <div data-astro-cid-swhfej32> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-chunk-overlap" data-astro-cid-swhfej32>
 Default chunk overlap
@@ -198,11 +201,13 @@ Max pending ingest jobs (global)
 Tika sidecar is not reachable. New uploads in mode <code data-astro-cid-swhfej32>tika</code> will fail until the sidecar is back up. Switch the mode or restart the Tika pod.
 </div> <div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl" data-astro-cid-swhfej32> <div data-astro-cid-swhfej32> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" data-astro-cid-swhfej32>
 Default mode
-</label> <div class="flex items-center gap-4" data-astro-cid-swhfej32> <label class="flex items-center gap-2 text-sm cursor-pointer" data-astro-cid-swhfej32> <input type="radio" name="app-extraction-mode" value="tika" class="accent-[var(--accent)]" data-astro-cid-swhfej32>
+</label> <div class="flex items-center gap-4 flex-wrap" data-astro-cid-swhfej32> <label class="flex items-center gap-2 text-sm cursor-pointer" data-astro-cid-swhfej32> <input type="radio" name="app-extraction-mode" value="tika" class="accent-[var(--accent)]" data-astro-cid-swhfej32>
 Apache Tika (sidecar)
 </label> <label class="flex items-center gap-2 text-sm cursor-pointer" data-astro-cid-swhfej32> <input type="radio" name="app-extraction-mode" value="internal" class="accent-[var(--accent)]" data-astro-cid-swhfej32>
 Internal stack (Office + PDF)
-</label> </div> <p class="text-xs text-[var(--text-muted)] mt-1 m-0" data-astro-cid-swhfej32>Internal covers text, DOCX/PPTX/XLSX and digital PDF (pdfcpu). Tika remains available for legacy/scanned docs.</p> <div id="settings-extraction-internal-hint" class="hidden mt-2 p-3 rounded-lg text-sm space-y-1" style="background: color-mix(in srgb, var(--gm-core-amber) 14%, transparent); color: var(--badge-warning-fg);" role="status" data-astro-cid-swhfej32> <div class="font-semibold" data-astro-cid-swhfej32>Internal default — formats</div> <p class="m-0 font-mono text-xs" data-astro-cid-swhfej32>.txt · .md · .html · .csv · .xml · .json · .yaml · .docx · .pptx · .xlsx · .pdf · .png · .jpg · .webp · .gif</p> <p class="m-0 text-xs" data-astro-cid-swhfej32>Images need OCR (vision LLM) enabled below. Collections that inherit this default use the in-process stack.</p> </div> </div> <div data-astro-cid-swhfej32> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-extraction-max-bytes" data-astro-cid-swhfej32>
+</label> <label class="flex items-center gap-2 text-sm cursor-pointer" data-astro-cid-swhfej32> <input type="radio" name="app-extraction-mode" value="auto" class="accent-[var(--accent)]" data-astro-cid-swhfej32>
+Auto (per format)
+</label> </div> <p class="text-xs text-[var(--text-muted)] mt-1 m-0" data-astro-cid-swhfej32>Auto routes PDF/Office/text/images to internal and the rest to Tika. New collections default to Auto.</p> <div id="settings-extraction-internal-hint" class="hidden mt-2 p-3 rounded-lg text-sm space-y-1" style="background: color-mix(in srgb, var(--gm-core-amber) 14%, transparent); color: var(--badge-warning-fg);" role="status" data-astro-cid-swhfej32> <div class="font-semibold" data-astro-cid-swhfej32>Internal default — formats</div> <p class="m-0 font-mono text-xs" data-astro-cid-swhfej32>.txt · .md · .html · .csv · .xml · .json · .yaml · .docx · .pptx · .xlsx · .pdf · .png · .jpg · .webp · .gif</p> <p class="m-0 text-xs" data-astro-cid-swhfej32>Images need OCR (vision LLM) enabled below. Collections that inherit this default use the in-process stack.</p> </div> </div> <div data-astro-cid-swhfej32> <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1" for="app-extraction-max-bytes" data-astro-cid-swhfej32>
 Max upload size (bytes)
 </label> <input type="number" id="app-extraction-max-bytes" min="1048576" max="524288000" step="1048576" class="input-field w-full max-w-xs" data-astro-cid-swhfej32> <p class="text-xs text-[var(--text-muted)] mt-1 m-0" data-astro-cid-swhfej32>Hard ceiling enforced by http.MaxBytesReader. Default 50 MiB (1–500 MiB).</p> </div> </div> <fieldset class="border border-dashed border-[var(--border)] rounded-lg p-4 space-y-3" data-astro-cid-swhfej32> <legend class="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] px-2" data-astro-cid-swhfej32>OCR (embedded PDF images)</legend> <label class="flex items-center gap-2 text-sm cursor-pointer" data-astro-cid-swhfej32> <input type="checkbox" id="app-extraction-ocr-enabled" class="accent-[var(--accent)]" data-astro-cid-swhfej32>
 Enable OCR via Bifrost multimodal
@@ -720,6 +725,8 @@ applyI18n();
       cancelBtn.textContent = cancelText;
       cancelBtn.hidden = !!infoOnly;
       okBtn.className = danger ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
+      okBtn.setAttribute('data-variant', danger ? 'danger' : 'primary');
+      cancelBtn.className = 'btn btn-ghost btn-sm';
       if (typeof closeAllOverlayModals === 'function') closeAllOverlayModals();
       dialog.showModal();
     });

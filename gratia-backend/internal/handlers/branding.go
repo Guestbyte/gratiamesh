@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	_ "embed"
 	"encoding/json"
 	"io"
 	"log"
@@ -24,23 +25,26 @@ const (
 	// passed to ParseMultipartForm intentionally overshoots by 1 KiB so the
 	// "too large" branch is reachable instead of erroring out as malformed.
 	maxBrandingAvatarBytes = 2 * 1024 * 1024
+
+	defaultBrandingAvatarMIME = "image/png"
 )
 
-// defaultBrandingAvatar is served by GetBrandingAvatar when no admin-uploaded
-// logo is configured (or when the configured one cannot be resolved). It is a
-// rounded square with the letter "G" using a neutral dark palette that reads
-// on both light and dark UI themes. Kept inline (not //go:embed) because the
-// payload is ~280 B and avoids spawning a separate asset file.
-var defaultBrandingAvatar = []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="GratiaMesh"><rect width="64" height="64" rx="14" ry="14" fill="#1f2937"/><text x="50%" y="52%" text-anchor="middle" dominant-baseline="central" font-family="ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="36" font-weight="700" fill="#ffffff">G</text></svg>`)
+// defaultBrandingAvatar is Grati (silk moth) — served when no admin-uploaded
+// logo is configured (or when the configured one cannot be resolved).
+// Source art: docs/brand/images/grati-favicon-source.png (resized 256×256).
+//
+//go:embed assets/grati-default-avatar.png
+var defaultBrandingAvatar []byte
 
 type brandingPublicResponse struct {
 	AppDisplayName string `json:"app_display_name"`
 	AvatarURL      string `json:"avatar_url,omitempty"`
 }
 
-// GetBrandingPublic returns the application name plus the avatar URL when one
-// is configured. Public on purpose: the login page must render the brand
-// before the user has a token.
+// GetBrandingPublic returns the application name plus the avatar URL.
+// Always includes avatar_url: custom upload when present, otherwise the
+// embedded Grati default via GetBrandingAvatar. Public on purpose: the login
+// page must render the brand before the user has a token.
 func GetBrandingPublic(w http.ResponseWriter, r *http.Request) {
 	queries := db.New(db.Pool)
 	row, err := queries.GetAppSettings(r.Context())
@@ -48,9 +52,9 @@ func GetBrandingPublic(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusInternalServerError, "branding unavailable")
 		return
 	}
-	resp := brandingPublicResponse{AppDisplayName: appSettingsFromRow(row).AppDisplayName}
-	if hasBrandingAvatar(row) {
-		resp.AvatarURL = publicBrandingAvatarPath
+	resp := brandingPublicResponse{
+		AppDisplayName: appSettingsFromRow(row).AppDisplayName,
+		AvatarURL:      publicBrandingAvatarPath,
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(resp)
@@ -60,8 +64,8 @@ func GetBrandingPublic(w http.ResponseWriter, r *http.Request) {
 // the bytes are fetched on demand; otherwise the DB-resident copy is served.
 // Cache-Control is short (1h) so admin changes propagate without forcing
 // users to clear their cache. When no avatar is configured — or the stored
-// reference cannot be resolved — a small embedded SVG fallback is returned
-// so the endpoint never 404s. The fallback uses a shorter cache window so an
+// reference cannot be resolved — the embedded Grati PNG default is returned
+// so the endpoint never 404s. The default uses a shorter cache window so an
 // admin upload propagates quickly.
 func GetBrandingAvatar(w http.ResponseWriter, r *http.Request) {
 	queries := db.New(db.Pool)
@@ -81,7 +85,7 @@ func GetBrandingAvatar(w http.ResponseWriter, r *http.Request) {
 		log.Printf("branding avatar: stored reference unreadable, serving fallback: %v", lerr)
 	}
 
-	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Content-Type", defaultBrandingAvatarMIME)
 	w.Header().Set("Cache-Control", "public, max-age=300")
 	_, _ = w.Write(defaultBrandingAvatar)
 }
