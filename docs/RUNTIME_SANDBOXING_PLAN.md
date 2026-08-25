@@ -1,7 +1,7 @@
 # RUNTIME_SANDBOXING_PLAN.md — Sandbox kernel-level para agentes GratiaMesh
 
 > **Estado:** Plan de diseño. Documento vivo (se actualiza con benchmarks reales cuando se implementen).
-> **Update 2026-08-25:** antes de RuntimeClass (gVisor/Kata), cerrar hardening P0 de pods MCP (`securityContext`, emptyDir `/tmp`, NetworkPolicy, auth `/mcp`). Publish-key constant-time + Secret ✅. Ops: [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) · §13.6 [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md).
+> **Update 2026-08-25:** hardening P0–P2 de pods MCP **cerrado en local** (`securityContext`, emptyDir `/tmp`, NetworkPolicy, auth `/mcp`, `script_policy`/`egress`, validador estructural, MCP admin gate). Siguiente runtime: RuntimeClass gVisor/Kata cuando haya detonante. Ops: [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) · §13.6 / §14 [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md).
 > **Trigger (2026-07-02):** KubeCon talk Broadcom (Rajesh Kakodkar) + entrada de investigación en `TODO.md` ("Sandbox runtime para agentes").
 > **Relación con otros planes:**
 > - `SANDBOX_PLAN.md` §13.3 (Runtime isolation V1: seccomp + chroot) — este doc es la V2/V3.
