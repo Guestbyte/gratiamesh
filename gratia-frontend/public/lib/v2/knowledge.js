@@ -35,8 +35,10 @@
         graphTab: 'nodes',
         graphNodes: [],
         graphEdges: [],
+        graphMutations: [],
         graphNodesLoading: false,
         graphEdgesLoading: false,
+        graphMutationsLoading: false,
         graphViewLoading: false,
         graphViewStats: '',
         graphNodeQ: '',
@@ -45,6 +47,13 @@
         graphSettingsMsg: '',
         graphCy: null,
         graphNodeNameById: {},
+        showAddNodeForm: false,
+        showAddEdgeForm: false,
+        addNodeForm: { name: '', label: 'Entity' },
+        addEdgeForm: { relType: '', sourceNodeId: '', targetNodeId: '' },
+        extractionForm: { prompt: '', entityTypes: '', relTypes: '', entityEmbed: false },
+        extractionTestText: '',
+        extractionMsg: '',
 
         findings: [],
         findingsTotal: 0,
@@ -628,6 +637,11 @@
           this.graphTab = 'nodes';
           this.graphNodeQ = '';
           this.graphViewStats = '';
+          this.graphMutations = [];
+          this.hideAddNodeForm();
+          this.hideAddEdgeForm();
+          this.extractionMsg = '';
+          this.extractionTestText = '';
           this.findingsStatus = '';
           this.findingsType = '';
           this.findingsOpen = true;
@@ -641,6 +655,7 @@
           this.docs = [];
           this.graphNodes = [];
           this.graphEdges = [];
+          this.graphMutations = [];
           this.findings = [];
           this.findingsTotal = 0;
         },
@@ -709,10 +724,241 @@
         async switchGraphTab(tab) {
           this.graphTab = tab;
           if (tab === 'nodes') await this.loadGraphNodes();
-          else if (tab === 'edges') await this.loadGraphEdges();
-          else if (tab === 'graphview') {
+          else if (tab === 'edges') {
+            await this.loadGraphNodes();
+            await this.loadGraphEdges();
+          } else if (tab === 'graphview') {
             await this.$nextTick();
             await this.loadGraphView();
+          } else if (tab === 'mutations') await this.loadGraphMutations();
+          else if (tab === 'settings') await this.loadExtractionConfig();
+        },
+        hideAddNodeForm() {
+          this.showAddNodeForm = false;
+          this.addNodeForm = { name: '', label: 'Entity' };
+        },
+        hideAddEdgeForm() {
+          this.showAddEdgeForm = false;
+          this.addEdgeForm = { relType: '', sourceNodeId: '', targetNodeId: '' };
+        },
+        async submitAddGraphNode() {
+          if (!this.detail?.id) return;
+          const name = String(this.addNodeForm.name || '').trim();
+          if (!name) {
+            this.detailError = this.t('knowledge.graphNodeNameRequired', 'Node name required.');
+            return;
+          }
+          const label = String(this.addNodeForm.label || '').trim() || 'Entity';
+          this.saving = true;
+          this.detailError = '';
+          try {
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/graph/nodes`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ name, label }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.detailError = data.error || this.t('knowledge.graphCreateNodeFailed', 'Could not create node.');
+              return;
+            }
+            this.hideAddNodeForm();
+            await this.loadGraphNodes();
+            await this.load();
+            this.detail = this.rows.find((x) => x.id === this.detail.id) || this.detail;
+          } catch (e) {
+            this.detailError = e.message || this.t('knowledge.graphCreateNodeFailed', 'Could not create node.');
+          } finally {
+            this.saving = false;
+          }
+        },
+        async submitAddGraphEdge() {
+          if (!this.detail?.id) return;
+          const relType = String(this.addEdgeForm.relType || '').trim();
+          const sourceNodeId = String(this.addEdgeForm.sourceNodeId || '').trim();
+          const targetNodeId = String(this.addEdgeForm.targetNodeId || '').trim();
+          if (!relType || !sourceNodeId || !targetNodeId) {
+            this.detailError = this.t('knowledge.graphEdgeFieldsRequired', 'rel_type, source and target are required.');
+            return;
+          }
+          this.saving = true;
+          this.detailError = '';
+          try {
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/graph/edges`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({
+                rel_type: relType,
+                source_node_id: sourceNodeId,
+                target_node_id: targetNodeId,
+              }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.detailError = data.error || this.t('knowledge.graphCreateEdgeFailed', 'Could not create edge.');
+              return;
+            }
+            this.hideAddEdgeForm();
+            await this.loadGraphEdges();
+            await this.load();
+            this.detail = this.rows.find((x) => x.id === this.detail.id) || this.detail;
+          } catch (e) {
+            this.detailError = e.message || this.t('knowledge.graphCreateEdgeFailed', 'Could not create edge.');
+          } finally {
+            this.saving = false;
+          }
+        },
+        mutationStatusClass(m) {
+          const s = String(m?.status || '').toLowerCase();
+          if (s === 'failed') return 'off';
+          if (s === 'pending' || s === 'running') return 'warn';
+          if (s === 'done' || s === 'completed' || s === 'ok') return 'ok';
+          return 'muted';
+        },
+        fmtMutationTime(m) {
+          const raw = m?.createdAt || m?.created_at;
+          if (!raw) return '—';
+          try {
+            const d = new Date(raw);
+            if (Number.isNaN(d.getTime())) return String(raw);
+            return d.toLocaleString(window.i18nLocale === 'es' ? 'es' : 'en');
+          } catch (_e) {
+            return String(raw);
+          }
+        },
+        async loadGraphMutations() {
+          if (!this.detail?.id) return;
+          this.graphMutationsLoading = true;
+          try {
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/graph/mutations`, {
+              credentials: 'include',
+            });
+            if (!res.ok) {
+              this.graphMutations = [];
+              this.detailError = `Could not load mutations (${res.status}).`;
+              return;
+            }
+            const rows = await res.json();
+            this.graphMutations = Array.isArray(rows) ? rows : (rows?.items || []);
+          } catch (e) {
+            this.graphMutations = [];
+            this.detailError = e.message || 'Could not load mutations.';
+          } finally {
+            this.graphMutationsLoading = false;
+          }
+        },
+        async retryGraphMutation(m) {
+          if (!this.detail?.id || !m?.id) return;
+          this.saving = true;
+          try {
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/graph/mutations/${m.id}/retry`, {
+              method: 'POST',
+              credentials: 'include',
+            });
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              this.detailError = data.error || this.t('knowledge.graphRetryFailed', 'Retry failed.');
+              return;
+            }
+            await this.loadGraphMutations();
+          } finally {
+            this.saving = false;
+          }
+        },
+        async loadExtractionConfig() {
+          if (!this.detail?.id) return;
+          this.extractionMsg = this.t('common.loading', 'Loading…');
+          try {
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/graph/extraction-config`, {
+              credentials: 'include',
+            });
+            if (!res.ok) {
+              this.extractionMsg = `Error ${res.status}`;
+              return;
+            }
+            const cfg = await res.json();
+            this.extractionForm = {
+              prompt: cfg.prompt_template || cfg.promptTemplate || '',
+              entityTypes: (cfg.allowed_entity_types || cfg.allowedEntityTypes || []).join(', '),
+              relTypes: (cfg.allowed_rel_types || cfg.allowedRelTypes || []).join(', '),
+              entityEmbed: !!(cfg.entity_embedding_enabled ?? cfg.entityEmbeddingEnabled),
+            };
+            const defLen = cfg.default_prompt_length ?? cfg.defaultPromptLength;
+            this.extractionMsg = this.t(
+              'knowledge.extractionLoaded',
+              'Loaded (default prompt: {n} chars).',
+              { n: defLen != null ? defLen : '?' },
+            );
+          } catch (e) {
+            this.extractionMsg = e.message || 'Network error';
+          }
+        },
+        async saveExtractionConfig() {
+          if (!this.detail?.id) return;
+          this.saving = true;
+          this.extractionMsg = this.t('common.saving', 'Saving…');
+          const body = {
+            prompt_template: this.extractionForm.prompt || '',
+            allowed_entity_types: String(this.extractionForm.entityTypes || '')
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean),
+            allowed_rel_types: String(this.extractionForm.relTypes || '')
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean),
+            entity_embedding_enabled: !!this.extractionForm.entityEmbed,
+          };
+          try {
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/graph/extraction-config`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify(body),
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              this.extractionMsg = `Error ${res.status}: ${err.error || ''}`;
+              return;
+            }
+            this.extractionMsg = this.t('knowledge.extractionSaved', 'Extraction config saved.');
+          } catch (e) {
+            this.extractionMsg = e.message || 'Network error';
+          } finally {
+            this.saving = false;
+          }
+        },
+        resetExtractionPrompt() {
+          this.extractionForm.prompt = '';
+          this.extractionMsg = this.t('knowledge.extractionResetHint', 'Reset to default. Save to apply.');
+        },
+        async testExtractionPrompt() {
+          if (!this.detail?.id) return;
+          const text = String(this.extractionTestText || '').trim();
+          if (!text) return;
+          this.saving = true;
+          this.extractionMsg = this.t('knowledge.extractionTesting', 'Testing…');
+          try {
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/graph/extraction-config/test`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ text }),
+            });
+            if (!res.ok) {
+              this.extractionMsg = `Error ${res.status}`;
+              return;
+            }
+            const data = await res.json();
+            const preview = data.prompt_preview || data.promptPreview || '';
+            const truncated = preview.length > 500 ? preview.slice(0, 500) + '…' : preview;
+            this.extractionMsg = `OK. ${data.warning || ''} Preview: ${truncated}`.trim();
+          } catch (e) {
+            this.extractionMsg = e.message || 'Network error';
+          } finally {
+            this.saving = false;
           }
         },
         edgeEndpoint(e, which) {

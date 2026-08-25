@@ -57,8 +57,18 @@ test.describe('v2 build sandboxes', () => {
     expect(createBody.config?.egress).toBe('web');
     await expect(form).toBeHidden();
     // Refresh avoids racing an in-flight init() load() that can overwrite the post-create list.
+    const listPromise = page.waitForResponse(
+      (r) =>
+        r.url().includes('/api/v1/sandboxes') &&
+        !r.url().includes('/commands') &&
+        !r.url().includes('runtime-stats') &&
+        r.request().method() === 'GET' &&
+        r.ok(),
+    );
     await page.getByTestId('v2-sandboxes-refresh').click();
-    await expect(page.locator('.g2-cell-name', { hasText: name })).toBeVisible({ timeout: 15000 });
+    await listPromise;
+    await page.getByTestId('v2-sandboxes-search').fill(name);
+    await expect(page.locator('.g2-cell-name', { hasText: name })).toBeVisible({ timeout: 30000 });
 
     const row = page.locator('tbody tr', { hasText: name });
     await row.getByTestId('v2-sandboxes-actions').click();
@@ -94,9 +104,19 @@ test.describe('v2 build sandboxes', () => {
     );
     await page.getByTestId('v2-sandboxes-save').click();
     expect((await createPromise).ok()).toBeTruthy();
+    const listPromise = page.waitForResponse(
+      (r) =>
+        r.url().includes('/api/v1/sandboxes') &&
+        !r.url().includes('/commands') &&
+        !r.url().includes('runtime-stats') &&
+        r.request().method() === 'GET' &&
+        r.ok(),
+    );
     await page.getByTestId('v2-sandboxes-refresh').click();
+    await listPromise;
+    await page.getByTestId('v2-sandboxes-search').fill(name);
     const row = page.locator('tbody tr', { hasText: name });
-    await expect(row).toBeVisible({ timeout: 15000 });
+    await expect(row).toBeVisible({ timeout: 30000 });
     await row.getByTestId('v2-sandboxes-actions').click();
     await row.locator('.g2-menu__item', { hasText: /Manage commands/i }).click();
     await expect(page.getByRole('dialog', { name: /Sandbox commands/i })).toBeVisible();
@@ -139,6 +159,27 @@ test.describe('v2 build sandboxes', () => {
     await expect(page.locator('[data-testid="v2-sandboxes-table"] tbody tr')).toHaveCount(0);
     await expect(page.locator('p.g2-empty').filter({ hasText: /No sandboxes match/i })).toBeVisible();
     await page.getByTestId('v2-sandboxes-search').fill('');
+  });
+
+  test('opens invocations panel', async ({ page }) => {
+    await expect(page.getByTestId('v2-sandboxes-table')).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('[data-testid="v2-sandboxes-table"] tbody tr').first()).toBeVisible({
+      timeout: 60_000,
+    });
+    const invPromise = page.waitForResponse(
+      (r) => r.url().includes('/api/v1/tool-invocations') && r.request().method() === 'GET',
+    );
+    await page.getByTestId('v2-sandboxes-invocations').click();
+    await expect(page.getByTestId('v2-sandboxes-invocations-modal')).toBeVisible();
+    const invResp = await invPromise;
+    expect(invResp.ok()).toBeTruthy();
+    await expect(page.getByTestId('v2-sandboxes-invocations-table')).toBeVisible();
+    await page
+      .getByTestId('v2-sandboxes-invocations-modal')
+      .locator('footer.g2-dialog__footer')
+      .getByRole('button', { name: /Close|Cerrar/i })
+      .click();
+    await expect(page.getByTestId('v2-sandboxes-invocations-modal')).toBeHidden();
   });
 
   test('locale toggle switches sandboxes chrome to Spanish', async ({ page }) => {

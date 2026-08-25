@@ -69,9 +69,62 @@ test.describe('v2 discover knowledge', () => {
     await expect(page.getByTestId('v2-knowledge-graph-tab-nodes')).toBeVisible();
     await page.getByTestId('v2-knowledge-graph-tab-edges').click();
     await expect(page.getByTestId('v2-knowledge-graph-edges')).toBeVisible();
+    await page.getByTestId('v2-knowledge-graph-tab-mutations').click();
+    await expect(page.getByTestId('v2-knowledge-graph-mutations')).toBeVisible();
+    await page.getByTestId('v2-knowledge-graph-tab-view').click();
+    await expect(page.getByTestId('v2-knowledge-graph-view')).toBeVisible();
+    await expect(page.getByTestId('v2-knowledge-graph-canvas')).toBeVisible();
     await page.getByTestId('v2-knowledge-graph-tab-settings').click();
     await expect(page.getByTestId('v2-knowledge-graph-settings')).toBeVisible();
     await expect(page.getByTestId('v2-knowledge-graph-write-enabled')).toBeVisible();
+    await expect(page.getByTestId('v2-knowledge-extraction-prompt')).toBeVisible();
+
+    await page.getByTestId('v2-knowledge-detail-delete').click();
+    const delPromise = page.waitForResponse(
+      (r) => r.url().includes('/api/v1/knowledge/') && r.request().method() === 'DELETE',
+    );
+    await page.locator('#app-confirm-ok').click();
+    const delResp = await delPromise;
+    expect(delResp.ok() || delResp.status() === 204).toBeTruthy();
+  });
+
+  test('adds a graph node and persists extraction settings', async ({ page }) => {
+    const name = `e2e-kn-node-${Date.now()}`;
+    await page.getByTestId('v2-knowledge-new').click();
+    await page.getByTestId('v2-knowledge-form-name').fill(name);
+    await page.getByTestId('v2-knowledge-form-source').selectOption('graph');
+    const createPromise = page.waitForResponse(
+      (r) => r.url().includes('/api/v1/knowledge') && r.request().method() === 'POST',
+    );
+    await page.getByTestId('v2-knowledge-form-save').click();
+    expect((await createPromise).ok()).toBeTruthy();
+    await expect(page.getByTestId('v2-knowledge-detail-modal')).toBeVisible({ timeout: 15000 });
+
+    await page.getByTestId('v2-knowledge-graph-add-node').click();
+    await expect(page.getByTestId('v2-knowledge-graph-add-node-form')).toBeVisible();
+    await page.getByTestId('v2-knowledge-graph-node-name').fill('E2ENode');
+    await page.getByTestId('v2-knowledge-graph-node-label').fill('Entity');
+    const nodePromise = page.waitForResponse(
+      (r) => r.url().includes('/graph/nodes') && r.request().method() === 'POST',
+    );
+    await page.getByTestId('v2-knowledge-graph-node-save').click();
+    expect((await nodePromise).ok()).toBeTruthy();
+    await expect(page.getByTestId('v2-knowledge-graph-nodes-table')).toContainText('E2ENode', {
+      timeout: 10000,
+    });
+
+    await page.getByTestId('v2-knowledge-graph-tab-settings').click();
+    await expect(page.getByTestId('v2-knowledge-extraction-prompt')).toBeVisible();
+    await page.getByTestId('v2-knowledge-extraction-entities').fill('Person, Organization');
+    const saveExt = page.waitForResponse(
+      (r) => r.url().includes('/graph/extraction-config') && r.request().method() === 'PUT',
+    );
+    await page.getByTestId('v2-knowledge-extraction-save').click();
+    expect((await saveExt).ok()).toBeTruthy();
+    await expect(page.getByTestId('v2-knowledge-extraction-msg')).toContainText(/saved|guardad/i);
+
+    await page.getByTestId('v2-knowledge-extraction-reload').click();
+    await expect(page.getByTestId('v2-knowledge-extraction-entities')).toHaveValue(/Person/);
 
     await page.getByTestId('v2-knowledge-detail-delete').click();
     const delPromise = page.waitForResponse(

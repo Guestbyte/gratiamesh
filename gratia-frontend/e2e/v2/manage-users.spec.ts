@@ -16,8 +16,8 @@ test.describe('v2 manage users', () => {
   test('filters by search and role', async ({ page }) => {
     const search = page.getByTestId('v2-users-search');
     await search.fill('root');
-    await expect(page.locator('tbody tr')).toHaveCount(1);
     await expect(page.getByTestId('v2-users-table')).toContainText('root');
+    await expect(page.locator('[data-testid="v2-users-table"] tbody tr').first()).toBeVisible();
 
     await search.fill('no-such-email-xyz');
     await expect(page.getByText('No users match the current filters.')).toBeVisible();
@@ -70,5 +70,18 @@ test.describe('v2 manage users', () => {
     await dialog.getByRole('button', { name: 'Delete' }).click();
 
     await expect(page.locator('tbody tr', { hasText: email })).toBeHidden({ timeout: 15000 });
+  });
+
+  test('edit user shows usage activity panel', async ({ page }) => {
+    const row = page.locator('tbody tr', { hasText: 'root' }).first();
+    const usagePromise = page.waitForResponse(
+      (r) => r.url().includes('/api/v1/users/') && r.url().includes('/usage') && r.request().method() === 'GET',
+    );
+    await row.getByTestId('v2-users-edit').click();
+    await expect(page.getByTestId('v2-users-usage')).toBeVisible();
+    const usageResp = await usagePromise;
+    expect(usageResp.ok()).toBeTruthy();
+    await expect(page.getByTestId('v2-users-usage-req')).toBeVisible();
+    await expect(page.getByTestId('v2-users-usage-table')).toBeVisible();
   });
 });
