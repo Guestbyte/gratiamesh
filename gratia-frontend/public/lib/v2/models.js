@@ -1,0 +1,639 @@
+document.addEventListener('alpine:init', () => {
+  const FALLBACK_PROVIDERS = ['openai', 'anthropic', 'gemini', 'azure', 'groq', 'ollama', 'openrouter', 'custom'];
+
+  function parseLlmExtra(m) {
+    const raw = m && (m.extra ?? m.Extra);
+    if (!raw) return {};
+    if (typeof raw === 'object' && !Array.isArray(raw)) return raw;
+    if (typeof raw !== 'string') return {};
+    try {
+      if (raw.startsWith('{') || raw.startsWith('[')) return JSON.parse(raw);
+      return JSON.parse(atob(raw));
+    } catch (_e) { return {}; }
+  }
+
+  function pgText(v) {
+    if (v && typeof v === 'object' && 'String' in v) return v.String || '';
+    return v || '';
+  }
+  function pgInt(v) {
+    if (v && typeof v === 'object' && 'Int32' in v) return v.Int32 || 0;
+    return v || 0;
+  }
+  function pgFloat(v) {
+    if (v && typeof v === 'object' && 'Float64' in v) return v.Float64 !== undefined ? v.Float64 : 0;
+    return v || 0;
+  }
+  function pgBool(v) {
+    if (v && typeof v === 'object' && 'Bool' in v) return v.Bool;
+    return Boolean(v);
+  }
+
+  window.Alpine.data('g2Models', () => ({
+    t(key, fallback, params) {
+      return window.t ? window.t(key, fallback, params) : (fallback || key);
+    },
+    models: [],
+    providers: [],
+    providersLoading: false,
+    activeTab: 'models',
+    bifrostProviders: [],
+    bifrostKeys: [],
+    providersListLoading: false,
+    providersSaving: false,
+    providersError: '',
+    providerModalOpen: false,
+    keyModalOpen: false,
+    providerForm: { name: '' },
+    providerFormError: '',
+    keyForm: { provider: '', name: '', value: '', models: '*' },
+    keyFormError: '',
+    loading: true,
+    saving: false,
+    testing: false,
+    q: '',
+    typeFilter: '',
+    providerFilter: '',
+    statusFilter: '',
+    selectedIds: [],
+    page: 1,
+    limit: 50,
+    modalOpen: false,
+    editing: false,
+    duplicating: false,
+    editingId: '',
+    apiKeyVisible: false,
+    testResult: null,
+    error: '',
+    deleteTarget: null,
+    refs: null,
+    usageStats: {},
+    usageRequests: [],
+    form: { type: 'llm', name: '', provider: '', modelName: '', baseUrl: '', apiKey: '', maxInput: '', maxOutput: '', temperature: '', enabled: true, hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
+    get refsAgents() { return (this.refs && this.refs.agents) || []; },
+    get refsKnowledge() { return (this.refs && this.refs.knowledge) || []; },
+    get refsCountLabel() {
+      const n = this.form.type === 'embeddings' ? this.refsKnowledge.length : this.refsAgents.length;
+      return n ? `(${n})` : '';
+    },
+    get usageTokensLabel() {
+      const st = this.usageStats || {};
+      const tin = Number(st.tokens_in || 0);
+      const tout = Number(st.tokens_out || 0);
+      const tt = Number(st.tokens_total || tin + tout);
+      return tt > 0 ? `${tt.toLocaleString()} (${tin}+${tout})` : '0';
+    },
+
+    get providerOptions() {
+      if (this.providers && this.providers.length) return this.providers;
+      return FALLBACK_PROVIDERS;
+    },
+    get countEnabled() { return this.models.filter((m) => m.enabled).length; },
+    countType(t) { return this.models.filter((m) => this.type(m) === t).length; },
+
+    type(m) { return parseLlmExtra(m)?.sofia?.type === 'embeddings' ? 'embeddings' : 'llm'; },
+    typeLabel(m) { return this.type(m) === 'embeddings' ? 'Embedding' : 'LLM'; },
+    modelName(m) {
+      const mn = m.modelName || m.model_name || '';
+      return (mn && mn !== 'undefined') ? mn : (m.name || '');
+    },
+    baseURL(m) { return pgText(m.baseURL ?? m.base_url) ? pgText(m.baseURL ?? m.base_url) : '—'; },
+    canDelete(m) {
+      if (!m) return true;
+      if (m.can_delete != null) return Boolean(m.can_delete);
+      return Number(m.agent_count ?? 0) === 0 && Number(m.knowledge_count ?? 0) === 0;
+    },
+
+    get providerFilterOptions() {
+      const set = this.models.map((m) => m.provider || '').filter(Boolean);
+      const merged = [...new Set([...this.providerOptions, ...set])].sort();
+      return merged;
+    },
+
+    get filteredModels() {
+      const q = this.q.trim().toLowerCase();
+      return this.models.filter((m) => {
+        if (q && !`${m.name} ${m.provider} ${this.modelName(m)}`.toLowerCase().includes(q)) return false;
+        if (this.typeFilter && this.type(m) !== this.typeFilter) return false;
+        if (this.providerFilter && (m.provider || '') !== this.providerFilter) return false;
+        if (this.statusFilter === 'enabled' && !m.enabled) return false;
+        if (this.statusFilter === 'disabled' && m.enabled) return false;
+        return true;
+      });
+    },
+
+    get pagedModels() {
+      const from = (this.page - 1) * this.limit;
+      return this.filteredModels.slice(from, from + this.limit);
+    },
+
+    get allSelected() {
+      return this.pagedModels.length > 0 && this.pagedModels.every((m) => this.selectedIds.includes(m.id));
+    },
+
+    get range() {
+      if (!this.filteredModels.length) return '';
+      const from = (this.page - 1) * this.limit + 1;
+      const to = Math.min(this.page * this.limit, this.filteredModels.length);
+      return `${from}–${to} of ${this.filteredModels.length}`;
+    },
+
+    toggleSelect(id) {
+      this.selectedIds = this.selectedIds.includes(id)
+        ? this.selectedIds.filter((x) => x !== id)
+        : [...this.selectedIds, id];
+    },
+    toggleAll(checked) {
+      this.selectedIds = checked ? this.pagedModels.map((m) => m.id) : [];
+    },
+    clearSelection() { this.selectedIds = []; },
+
+    async bulkDelete() {
+      const ids = this.selectedIds;
+      if (!ids.length) return;
+      const undoable = ids.filter((id) => this.canDelete(this.models.find((m) => m.id === id)));
+      if (ids.length !== undoable.length) {
+        this.error = 'Some selected models are in use and cannot be deleted.';
+        return;
+      }
+      const ok = await window.sofiaConfirm({
+        message: `Delete ${ids.length} model${ids.length > 1 ? 's' : ''}? This can't be undone.`,
+        title: 'Delete models',
+        confirmText: 'Delete',
+        danger: true,
+      });
+      if (!ok) return;
+      this.saving = true;
+      try {
+        await Promise.all(ids.map((id) => fetch('/api/v1/llm/' + id, { method: 'DELETE', credentials: 'include' })));
+      } catch (_e) {
+        /* best effort; reload reflects outcome */
+      } finally {
+        this.saving = false;
+        this.selectedIds = [];
+        await this.load();
+      }
+    },
+
+    setTypeFilter(t) { this.typeFilter = t; this.selectedIds = []; this.page = 1; },
+    setStatusFilter(s) { this.statusFilter = s; this.selectedIds = []; this.page = 1; },
+    changePage(delta) { this.page = Math.max(1, this.page + delta); },
+
+    async load() {
+      this.loading = true;
+      this.page = 1;
+      try {
+        const res = await fetch('/api/v1/llm', { credentials: 'include' });
+        this.models = res.ok ? await res.json() : [];
+      } catch (_e) {
+        this.models = [];
+      } finally {
+        this.loading = false;
+      }
+      const editId = new URLSearchParams(window.location.search).get('edit');
+      if (editId) {
+        const model = (this.models || []).find((m) => String(m.id) === String(editId));
+        if (model) this.openEdit(model);
+        const url = new URL(window.location.href);
+        url.searchParams.delete('edit');
+        window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+      }
+    },
+
+    async loadProviders() {
+      this.providersLoading = true;
+      try {
+        const res = await fetch('/v1/providers', { credentials: 'include' });
+        if (res.ok) {
+          const data = await res.json();
+          const list = Array.isArray(data) ? data : (data && data.items) || [];
+          const names = list.map((p) => p.provider || p.name || '').filter(Boolean);
+          this.providers = [...new Set(names)].sort();
+        }
+      } catch (_e) {
+        // fallback a la lista estática
+      } finally {
+        this.providersLoading = false;
+      }
+    },
+
+    setTab(tab) {
+      this.activeTab = tab === 'providers' ? 'providers' : 'models';
+      if (this.activeTab === 'providers') this.loadBifrostProviders();
+    },
+    providerName(p) {
+      return (p && (p.provider || p.name)) || '';
+    },
+    keysFor(p) {
+      const name = this.providerName(p);
+      return (this.bifrostKeys || []).filter((k) => k.provider === name);
+    },
+    providerMeta(p) {
+      const modelsN = (p.models || []).length;
+      const keysN = this.keysFor(p).length;
+      return this.t('models.providersMeta', '{models} models · {keys} keys', { models: modelsN, keys: keysN });
+    },
+    async loadBifrostProviders() {
+      this.providersListLoading = true;
+      this.providersError = '';
+      try {
+        const [pRes, kRes] = await Promise.all([
+          fetch('/v1/providers', { credentials: 'include' }),
+          fetch('/v1/providers/keys', { credentials: 'include' }),
+        ]);
+        const pdata = pRes.ok ? await pRes.json() : [];
+        const kdata = kRes.ok ? await kRes.json() : [];
+        this.bifrostProviders = Array.isArray(pdata) ? pdata : (pdata && pdata.items) || [];
+        this.bifrostKeys = Array.isArray(kdata) ? kdata : (kdata && kdata.items) || [];
+        if (!pRes.ok) {
+          this.providersError = this.t('models.providersLoadFailed', 'Could not load providers.');
+        }
+      } catch (_e) {
+        this.bifrostProviders = [];
+        this.bifrostKeys = [];
+        this.providersError = this.t('models.providersLoadFailed', 'Could not load providers.');
+      } finally {
+        this.providersListLoading = false;
+      }
+    },
+    openProviderModal() {
+      this.providerForm = { name: '' };
+      this.providerFormError = '';
+      this.providerModalOpen = true;
+    },
+    openKeyModal() {
+      this.keyForm = { provider: '', name: '', value: '', models: '*' };
+      this.keyFormError = '';
+      this.keyModalOpen = true;
+      if (!this.bifrostProviders.length) this.loadBifrostProviders();
+    },
+    async createProvider() {
+      const name = (this.providerForm.name || '').trim();
+      if (!name) {
+        this.providerFormError = this.t('providers.nameRequired', 'Provider name is required.');
+        return;
+      }
+      this.providersSaving = true;
+      this.providerFormError = '';
+      try {
+        const res = await fetch('/v1/providers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ provider: name }),
+        });
+        if (res.ok) {
+          this.providerModalOpen = false;
+          await this.loadBifrostProviders();
+          await this.loadProviders();
+          if (window.sofiaToast) window.sofiaToast({ message: this.t('providers.created', 'Provider created.'), type: 'success' });
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 409) {
+          this.providerFormError = this.t('providers.conflict', 'Provider already exists (base providers cannot be created via POST).');
+        } else {
+          this.providerFormError = data.error || this.t('providers.createFailed', 'Could not create provider.');
+        }
+      } catch (_e) {
+        this.providerFormError = this.t('providers.createFailed', 'Could not create provider.');
+      } finally {
+        this.providersSaving = false;
+      }
+    },
+    async createKey() {
+      const provider = (this.keyForm.provider || '').trim();
+      const keyName = (this.keyForm.name || '').trim();
+      const value = this.keyForm.value || '';
+      if (!provider || !keyName || !value) {
+        this.keyFormError = this.t('providers.keyRequired', 'Provider, key name and value are required.');
+        return;
+      }
+      const models = String(this.keyForm.models || '*').split(',').map((s) => s.trim()).filter(Boolean);
+      const body = {
+        id: (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()),
+        name: keyName,
+        value: { value, env_var: '', from_env: false },
+        models: models.length ? models : ['*'],
+        enabled: true,
+      };
+      this.providersSaving = true;
+      this.keyFormError = '';
+      try {
+        const res = await fetch('/v1/providers/' + encodeURIComponent(provider) + '/keys', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(body),
+        });
+        if (res.ok) {
+          this.keyModalOpen = false;
+          await this.loadBifrostProviders();
+          if (window.sofiaToast) window.sofiaToast({ message: this.t('providers.keyCreated', 'Key created.'), type: 'success' });
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        this.keyFormError = data.error || this.t('providers.keyCreateFailed', 'Could not create key.');
+      } catch (_e) {
+        this.keyFormError = this.t('providers.keyCreateFailed', 'Could not create key.');
+      } finally {
+        this.providersSaving = false;
+      }
+    },
+    async deleteProvider(p) {
+      const name = this.providerName(p);
+      if (!name) return;
+      const ok = window.sofiaConfirm
+        ? await window.sofiaConfirm({
+            title: this.t('models.providersDelete', 'Delete provider'),
+            message: this.t('models.providersDeleteConfirm', 'Delete provider {name}?', { name }),
+            confirmText: this.t('common.delete', 'Delete'),
+            danger: true,
+          })
+        : false;
+      if (!ok) return;
+      this.providersSaving = true;
+      try {
+        const res = await fetch('/v1/providers/' + encodeURIComponent(name), {
+          method: 'DELETE',
+          credentials: 'include',
+        });
+        if (!res.ok && res.status !== 204) {
+          const data = await res.json().catch(() => ({}));
+          this.providersError = data.error || this.t('models.providersDeleteFailed', 'Could not delete provider.');
+          return;
+        }
+        await this.loadBifrostProviders();
+        await this.loadProviders();
+      } catch (_e) {
+        this.providersError = this.t('models.providersDeleteFailed', 'Could not delete provider.');
+      } finally {
+        this.providersSaving = false;
+      }
+    },
+
+    tqFrom(m) {
+      const tq = m.tokenQuota || m.token_quota || null;
+      if (!tq) return null;
+      if (typeof tq === 'string') { try { return JSON.parse(tq); } catch { return null; } }
+      return typeof tq === 'object' ? tq : null;
+    },
+    tqFields(m) {
+      const tq = this.tqFrom(m);
+      return {
+        hasTokenQuota: !!tq,
+        tqLimit: tq?.limit_tokens != null ? String(tq.limit_tokens) : '',
+        tqPeriod: tq?.period || 'day',
+        tqPeriodDays: tq?.period_days != null ? String(tq.period_days) : '30',
+        tqTimezone: tq?.timezone || 'UTC',
+      };
+    },
+    blankForm() {
+      return { type: 'llm', name: '', provider: '', modelName: '', baseUrl: '', apiKey: '', maxInput: '', maxOutput: '', temperature: '', enabled: true, hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
+    },
+    openCreate() {
+      this.editing = false;
+      this.duplicating = false;
+      this.editingId = '';
+      this.form = this.blankForm();
+      this.apiKeyVisible = false;
+      this.error = '';
+      this.testResult = null;
+      this.refs = null;
+      this.usageStats = {};
+      this.usageRequests = [];
+      this.loadProviders();
+      this.modalOpen = true;
+    },
+
+    openEdit(m) {
+      this.editing = true;
+      this.duplicating = false;
+      this.editingId = m.id;
+      this.form = {
+        type: this.type(m),
+        name: m.name || '',
+        provider: m.provider || '',
+        modelName: this.modelName(m),
+        baseUrl: pgText(m.baseURL ?? m.base_url),
+        apiKey: '',
+        maxInput: pgInt(m.maxInputTokens ?? m.max_input_tokens) || '',
+        maxOutput: pgInt(m.maxOutputTokens ?? m.max_output_tokens) || '',
+        temperature: pgFloat(m.temperature) || '',
+        enabled: pgBool(m.enabled) !== false,
+        ...this.tqFields(m),
+      };
+      this.apiKeyVisible = false;
+      this.error = '';
+      this.testResult = null;
+      this.loadProviders();
+      this.modalOpen = true;
+      this.loadEditMeta(m.id, this.form.type);
+    },
+
+    openDuplicate(m) {
+      this.editing = false;
+      this.duplicating = true;
+      this.editingId = '';
+      this.form = {
+        type: this.type(m),
+        name: this.dupName(m.name || ''),
+        provider: m.provider || '',
+        modelName: this.modelName(m),
+        baseUrl: pgText(m.baseURL ?? m.base_url),
+        apiKey: '',
+        maxInput: pgInt(m.maxInputTokens ?? m.max_input_tokens) || '',
+        maxOutput: pgInt(m.maxOutputTokens ?? m.max_output_tokens) || '',
+        temperature: pgFloat(m.temperature) || '',
+        enabled: pgBool(m.enabled) !== false,
+        ...this.tqFields(m),
+      };
+      this.apiKeyVisible = false;
+      this.error = '';
+      this.testResult = null;
+      this.refs = null;
+      this.usageStats = {};
+      this.usageRequests = [];
+      this.loadProviders();
+      this.modalOpen = true;
+    },
+
+    async loadEditMeta(id) {
+      this.refs = { agents: [], knowledge: [], canDelete: true };
+      this.usageStats = {};
+      this.usageRequests = [];
+      try {
+        const [rr, ur] = await Promise.all([
+          fetch('/api/v1/llm/' + id + '/references', { credentials: 'include' }),
+          fetch('/api/v1/llm/' + id + '/usage?limit=30', { credentials: 'include' }),
+        ]);
+        if (rr.ok) this.refs = await rr.json();
+        if (ur.ok) {
+          const data = await ur.json();
+          this.usageStats = data.stats || {};
+          this.usageRequests = data.requests || [];
+        }
+      } catch (_e) { /* keep empty panels */ }
+    },
+    fmtTs(ts) {
+      if (!ts) return '—';
+      const d = new Date(ts);
+      return isNaN(d) ? '—' : d.toLocaleString();
+    },
+    usageRowTokens(r) {
+      const tin = r.tokens_in ?? r.tokensIn ?? 0;
+      const tout = r.tokens_out ?? r.tokensOut ?? 0;
+      const total = r.tokens_total ?? tin + tout;
+      return total > 0 ? `${Number(total).toLocaleString()} (${tin}+${tout})` : '—';
+    },
+
+    dupName(base) {
+      const used = new Set(this.models.map((m) => m.name));
+      if (!used.has(base)) return base + ' (copy)';
+      let i = 2;
+      while (used.has(`${base} (copy ${i})`)) i++;
+      return `${base} (copy ${i})`;
+    },
+
+    buildPayload() {
+      const p = this.form;
+      const body = {
+        name: p.name.trim(),
+        type: p.type,
+        provider: p.provider,
+        model_name: p.modelName.trim(),
+        enabled: !!p.enabled,
+        max_input_tokens: Number(p.maxInput) || 0,
+        max_output_tokens: Number(p.maxOutput) || 0,
+        temperature: Number(p.temperature) || 0,
+      };
+      const baseUrl = p.baseUrl.trim();
+      if (baseUrl) body.base_url = baseUrl;
+      const apiKey = p.apiKey.trim();
+      if (apiKey) body.api_key = apiKey;
+      if (p.hasTokenQuota) {
+        const tq = {};
+        const tl = parseInt(p.tqLimit, 10);
+        if (!isNaN(tl) && tl > 0) {
+          tq.limit_tokens = tl;
+          if (p.tqPeriod === 'rolling_days') {
+            tq.period = 'rolling_days';
+            tq.period_days = parseInt(p.tqPeriodDays, 10) || 30;
+          } else {
+            tq.period = p.tqPeriod || 'day';
+            tq.timezone = p.tqTimezone || 'UTC';
+          }
+        }
+        if (Object.keys(tq).length) body.token_quota = tq;
+      }
+      return body;
+    },
+
+    async save() {
+      if (!this.form.name.trim() || !this.form.provider || !this.form.modelName.trim()) {
+        this.error = 'Name, provider and model name are required.';
+        return;
+      }
+      if (!this.editing && !this.form.apiKey.trim()) {
+        this.error = 'An API key is required to create a model.';
+        return;
+      }
+      this.saving = true;
+      this.error = '';
+      try {
+        const url = this.editing ? '/api/v1/llm/' + this.editingId : '/api/v1/llm';
+        const res = await fetch(url, {
+          method: this.editing ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(this.buildPayload()),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          this.error = data.error || 'Could not save the model.';
+          return;
+        }
+        this.modalOpen = false;
+        await this.load();
+      } catch (_e) {
+        this.error = 'An error occurred. Try again.';
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    async testConnection() {
+      const provider = this.form.provider;
+      const modelName = this.form.modelName.trim();
+      if (!provider || !modelName) {
+        this.testResult = { ok: false, msg: 'Provider and model name are required.' };
+        return;
+      }
+      this.testing = true;
+      this.testResult = null;
+      try {
+        const body = { provider, model_name: modelName, type: this.form.type };
+        const baseUrl = this.form.baseUrl.trim();
+        if (baseUrl) body.base_url = baseUrl;
+        const apiKey = this.form.apiKey.trim();
+        if (apiKey) body.api_key = apiKey;
+        if (this.editing) body.llm_id = this.editingId;
+        const res = await fetch('/api/v1/llm/test-connection', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          this.testResult = { ok: false, msg: data.error || 'Test connection failed.' };
+          return;
+        }
+        this.testResult = {
+          ok: !!data.success,
+          msg: data.success
+            ? (this.form.type === 'embeddings' ? 'Connection OK — embedding model responded via Bifrost.' : 'Connection OK — model responded via Bifrost.')
+            : (data.error || 'Connection failed.'),
+        };
+      } catch (_e) {
+        this.testResult = { ok: false, msg: 'Connection error while testing.' };
+      } finally {
+        this.testing = false;
+      }
+    },
+
+    async toggle(m) {
+      try {
+        const res = await fetch('/api/v1/llm/' + m.id + '/enabled', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ enabled: !m.enabled }),
+        });
+        if (res.ok) await this.load();
+      } catch (_e) {}
+    },
+
+    openDelete(m) { this.deleteTarget = m; },
+
+    async doDelete() {
+      if (!this.deleteTarget) return;
+      this.saving = true;
+      try {
+        const res = await fetch('/api/v1/llm/' + this.deleteTarget.id, { method: 'DELETE', credentials: 'include' });
+        this.deleteTarget = null;
+        await this.load();
+      } catch (_e) {
+        this.deleteTarget = null;
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    fmtDate(d) {
+      if (!d) return '—';
+      const dt = new Date(d);
+      return isNaN(dt) ? '—' : dt.toLocaleDateString();
+    },
+  }));
+});
