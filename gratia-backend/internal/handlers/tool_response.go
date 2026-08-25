@@ -18,17 +18,25 @@ type toolResponse struct {
 	Description pgtype.Text        `json:"description"`
 	Config      json.RawMessage    `json:"config"`
 	Enabled     bool               `json:"enabled"`
+	GroupID     uuid.UUID          `json:"groupId"`
+	Tags        []string           `json:"tags"`
 	CreatedAt   pgtype.Timestamptz `json:"createdAt"`
 	UpdatedAt   pgtype.Timestamptz `json:"updatedAt"`
 }
 
 func newToolResponse(t db.GratiaTool) toolResponse {
+	tags := t.Tags
+	if tags == nil {
+		tags = []string{}
+	}
 	r := toolResponse{
 		ID:          t.ID,
 		Name:        t.Name,
 		ToolType:    t.ToolType,
 		Description: t.Description,
 		Enabled:     t.Enabled,
+		GroupID:     t.GroupID,
+		Tags:        tags,
 		CreatedAt:   t.CreatedAt,
 		UpdatedAt:   t.UpdatedAt,
 		Config:      json.RawMessage("{}"),
@@ -39,6 +47,14 @@ func newToolResponse(t db.GratiaTool) toolResponse {
 	return r
 }
 
+func toolsToResponses(tools []db.GratiaTool) []toolResponse {
+	out := make([]toolResponse, len(tools))
+	for i, t := range tools {
+		out[i] = newToolResponse(t)
+	}
+	return out
+}
+
 func writeToolJSON(w http.ResponseWriter, status int, tool db.GratiaTool) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -46,10 +62,6 @@ func writeToolJSON(w http.ResponseWriter, status int, tool db.GratiaTool) {
 }
 
 func writeToolsJSON(w http.ResponseWriter, tools []db.GratiaTool) {
-	out := make([]toolResponse, len(tools))
-	for i, t := range tools {
-		out[i] = newToolResponse(t)
-	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(out)
+	_ = json.NewEncoder(w).Encode(toolsToResponses(tools))
 }

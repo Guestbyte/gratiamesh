@@ -535,6 +535,7 @@ done < <(jq -c '.tools[]?' "$SEED_FILE")
 
 # Refresh tools list after upserts so bindings see latest ids.
 existing_tools="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/tools" || die "failed to list tools")"
+existing_tool_groups="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/tool-groups" || echo '[]')"
 
 binding_failed=0
 while IFS= read -r binding_row; do
@@ -546,14 +547,18 @@ while IFS= read -r binding_row; do
     continue
   fi
   tool_ids="$(jq -c --argjson toolsDb "$existing_tools" '
-    [.tools[] as $toolName | ($toolsDb | map(select(.name == $toolName)) | .[0].id) // empty]
+    [(.tools // [])[] as $toolName | ($toolsDb | map(select(.name == $toolName)) | .[0].id) // empty]
   ' <<<"$binding_row")"
-  if [[ "$(jq 'length' <<<"$tool_ids")" -eq 0 ]]; then
-    echo "  Agent tool binding FAIL: no tools resolved for $agent_indicator" >&2
+  tool_group_ids="$(jq -c --argjson groupsDb "${existing_tool_groups:-[]}" '
+    [(.tool_groups // [])[] as $slug |
+      ($groupsDb | map(select(.slug == $slug)) | .[0].id) // empty]
+  ' <<<"$binding_row")"
+  if [[ "$(jq 'length' <<<"$tool_ids")" -eq 0 && "$(jq 'length' <<<"$tool_group_ids")" -eq 0 ]]; then
+    echo "  Agent tool binding FAIL: no tools/groups resolved for $agent_indicator" >&2
     binding_failed=$((binding_failed + 1))
     continue
   fi
-  body="$(jq -cn --argjson ids "$tool_ids" '{tool_ids: $ids}')"
+  body="$(jq -cn --argjson ids "$tool_ids" --argjson gids "$tool_group_ids" '{tool_ids: $ids, tool_group_ids: $gids}')"
   http_code="$(curl "${CURL_OPTS[@]}" -o /tmp/seed-tool-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
     -X PUT "${GRATIA_URL%/}/api/v1/agents/${agent_id}/tools" \
     -H 'Content-Type: application/json' \

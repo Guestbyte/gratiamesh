@@ -76,6 +76,67 @@ func (s *Server) registerToolRoutes(deps routeDeps) {
 		},
 	})
 
+	groupIDParam := docs.PathParam("id", "Identificador del tool group")
+	s.registerRoute(http.MethodGet, "/api/v1/tool-groups", deps.withAuth(http.HandlerFunc(handlers.ListToolGroups)), &docs.Route{
+		Summary:     "Listar tool groups",
+		Description: "Carpetas/toolbox de tools (sistema + custom).",
+		OperationID: "listToolGroups",
+		Tags:        []string{"Tools"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Colección de groups", Value: docs.GenericArray()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/tool-groups", deps.withAdmin(http.HandlerFunc(handlers.CreateToolGroup)), &docs.Route{
+		Summary:     "Crear tool group",
+		Description: "Crea un grupo custom de tools.",
+		OperationID: "createToolGroup",
+		Tags:        []string{"Tools"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Description: "name/slug/description", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusCreated:      {Description: "Group creado", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/tool-groups/{id}", deps.withAuth(http.HandlerFunc(handlers.GetToolGroup)), &docs.Route{
+		Summary:     "Obtener tool group",
+		OperationID: "getToolGroup",
+		Tags:        []string{"Tools"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{groupIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Detalle", Value: docs.GenericObject()},
+			http.StatusNotFound:     {Description: "No encontrado", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodPut, "/api/v1/tool-groups/{id}", deps.withAdmin(http.HandlerFunc(handlers.UpdateToolGroup)), &docs.Route{
+		Summary:     "Actualizar tool group",
+		OperationID: "updateToolGroup",
+		Tags:        []string{"Tools"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{groupIDParam},
+		RequestBody: &docs.RequestBody{Description: "name/description", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Group actualizado", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodDelete, "/api/v1/tool-groups/{id}", deps.withAdmin(http.HandlerFunc(handlers.DeleteToolGroup)), &docs.Route{
+		Summary:     "Eliminar tool group",
+		Description: "Elimina un group custom; mueve tools a ungrouped.",
+		OperationID: "deleteToolGroup",
+		Tags:        []string{"Tools"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{groupIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusNoContent:    {Description: "Group eliminado"},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
 	mcpIDParam := docs.PathParam("id", "Identificador del servidor MCP")
 	s.registerRoute(http.MethodGet, "/api/v1/mcp/servers", deps.withAuth(http.HandlerFunc(handlers.ListMCPServers)), &docs.Route{
 		Summary:     "Listar servidores MCP",

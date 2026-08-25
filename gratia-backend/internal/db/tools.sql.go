@@ -37,9 +37,9 @@ func (q *Queries) ClearAgentTools(ctx context.Context, agentID uuid.UUID) error 
 }
 
 const createTool = `-- name: CreateTool :one
-INSERT INTO gratia.tools (name, tool_type, description, config, enabled)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, name, tool_type, description, config, enabled, created_at, updated_at
+INSERT INTO gratia.tools (name, tool_type, description, config, enabled, group_id, tags)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, name, tool_type, description, config, enabled, created_at, updated_at, group_id, tags
 `
 
 type CreateToolParams struct {
@@ -48,6 +48,8 @@ type CreateToolParams struct {
 	Description pgtype.Text `db:"description" json:"description"`
 	Config      []byte      `db:"config" json:"config"`
 	Enabled     bool        `db:"enabled" json:"enabled"`
+	GroupID     uuid.UUID   `db:"group_id" json:"groupId"`
+	Tags        []string    `db:"tags" json:"tags"`
 }
 
 func (q *Queries) CreateTool(ctx context.Context, arg CreateToolParams) (GratiaTool, error) {
@@ -57,6 +59,8 @@ func (q *Queries) CreateTool(ctx context.Context, arg CreateToolParams) (GratiaT
 		arg.Description,
 		arg.Config,
 		arg.Enabled,
+		arg.GroupID,
+		arg.Tags,
 	)
 	var i GratiaTool
 	err := row.Scan(
@@ -68,6 +72,8 @@ func (q *Queries) CreateTool(ctx context.Context, arg CreateToolParams) (GratiaT
 		&i.Enabled,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.GroupID,
+		&i.Tags,
 	)
 	return i, err
 }
@@ -96,7 +102,7 @@ func (q *Queries) DeleteTool(ctx context.Context, id uuid.UUID) error {
 }
 
 const getToolByID = `-- name: GetToolByID :one
-SELECT id, name, tool_type, description, config, enabled, created_at, updated_at FROM gratia.tools WHERE id = $1
+SELECT id, name, tool_type, description, config, enabled, created_at, updated_at, group_id, tags FROM gratia.tools WHERE id = $1
 `
 
 func (q *Queries) GetToolByID(ctx context.Context, id uuid.UUID) (GratiaTool, error) {
@@ -111,12 +117,99 @@ func (q *Queries) GetToolByID(ctx context.Context, id uuid.UUID) (GratiaTool, er
 		&i.Enabled,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.GroupID,
+		&i.Tags,
 	)
 	return i, err
 }
 
+const listDirectToolsForAgent = `-- name: ListDirectToolsForAgent :many
+SELECT t.id, t.name, t.tool_type, t.description, t.config, t.enabled, t.created_at, t.updated_at, t.group_id, t.tags FROM gratia.tools t
+JOIN gratia.agent_tools at ON at.tool_id = t.id
+WHERE at.agent_id = $1 AND t.enabled = true
+ORDER BY t.name
+`
+
+func (q *Queries) ListDirectToolsForAgent(ctx context.Context, agentID uuid.UUID) ([]GratiaTool, error) {
+	rows, err := q.db.Query(ctx, listDirectToolsForAgent, agentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaTool{}
+	for rows.Next() {
+		var i GratiaTool
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.ToolType,
+			&i.Description,
+			&i.Config,
+			&i.Enabled,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.GroupID,
+			&i.Tags,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEffectiveToolsForAgent = `-- name: ListEffectiveToolsForAgent :many
+SELECT DISTINCT t.id, t.name, t.tool_type, t.description, t.config, t.enabled, t.created_at, t.updated_at, t.group_id, t.tags FROM gratia.tools t
+WHERE t.enabled = true
+  AND (
+    EXISTS (
+      SELECT 1 FROM gratia.agent_tools at
+      WHERE at.agent_id = $1 AND at.tool_id = t.id
+    )
+    OR EXISTS (
+      SELECT 1 FROM gratia.agent_tool_groups atg
+      WHERE atg.agent_id = $1 AND atg.group_id = t.group_id
+    )
+  )
+ORDER BY t.name
+`
+
+func (q *Queries) ListEffectiveToolsForAgent(ctx context.Context, agentID uuid.UUID) ([]GratiaTool, error) {
+	rows, err := q.db.Query(ctx, listEffectiveToolsForAgent, agentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaTool{}
+	for rows.Next() {
+		var i GratiaTool
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.ToolType,
+			&i.Description,
+			&i.Config,
+			&i.Enabled,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.GroupID,
+			&i.Tags,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTools = `-- name: ListTools :many
-SELECT id, name, tool_type, description, config, enabled, created_at, updated_at FROM gratia.tools ORDER BY name
+SELECT id, name, tool_type, description, config, enabled, created_at, updated_at, group_id, tags FROM gratia.tools ORDER BY name
 `
 
 func (q *Queries) ListTools(ctx context.Context) ([]GratiaTool, error) {
@@ -137,6 +230,8 @@ func (q *Queries) ListTools(ctx context.Context) ([]GratiaTool, error) {
 			&i.Enabled,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.GroupID,
+			&i.Tags,
 		); err != nil {
 			return nil, err
 		}
@@ -148,14 +243,12 @@ func (q *Queries) ListTools(ctx context.Context) ([]GratiaTool, error) {
 	return items, nil
 }
 
-const listToolsForAgent = `-- name: ListToolsForAgent :many
-SELECT t.id, t.name, t.tool_type, t.description, t.config, t.enabled, t.created_at, t.updated_at FROM gratia.tools t
-JOIN gratia.agent_tools at ON at.tool_id = t.id
-WHERE at.agent_id = $1 AND t.enabled = true
+const listToolsByGroup = `-- name: ListToolsByGroup :many
+SELECT id, name, tool_type, description, config, enabled, created_at, updated_at, group_id, tags FROM gratia.tools WHERE group_id = $1 ORDER BY name
 `
 
-func (q *Queries) ListToolsForAgent(ctx context.Context, agentID uuid.UUID) ([]GratiaTool, error) {
-	rows, err := q.db.Query(ctx, listToolsForAgent, agentID)
+func (q *Queries) ListToolsByGroup(ctx context.Context, groupID uuid.UUID) ([]GratiaTool, error) {
+	rows, err := q.db.Query(ctx, listToolsByGroup, groupID)
 	if err != nil {
 		return nil, err
 	}
@@ -172,6 +265,8 @@ func (q *Queries) ListToolsForAgent(ctx context.Context, agentID uuid.UUID) ([]G
 			&i.Enabled,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.GroupID,
+			&i.Tags,
 		); err != nil {
 			return nil, err
 		}
@@ -185,9 +280,10 @@ func (q *Queries) ListToolsForAgent(ctx context.Context, agentID uuid.UUID) ([]G
 
 const updateTool = `-- name: UpdateTool :one
 UPDATE gratia.tools
-SET name = $2, tool_type = $3, description = $4, config = $5, enabled = $6, updated_at = now()
+SET name = $2, tool_type = $3, description = $4, config = $5, enabled = $6,
+    group_id = $7, tags = $8, updated_at = now()
 WHERE id = $1
-RETURNING id, name, tool_type, description, config, enabled, created_at, updated_at
+RETURNING id, name, tool_type, description, config, enabled, created_at, updated_at, group_id, tags
 `
 
 type UpdateToolParams struct {
@@ -197,6 +293,8 @@ type UpdateToolParams struct {
 	Description pgtype.Text `db:"description" json:"description"`
 	Config      []byte      `db:"config" json:"config"`
 	Enabled     bool        `db:"enabled" json:"enabled"`
+	GroupID     uuid.UUID   `db:"group_id" json:"groupId"`
+	Tags        []string    `db:"tags" json:"tags"`
 }
 
 func (q *Queries) UpdateTool(ctx context.Context, arg UpdateToolParams) (GratiaTool, error) {
@@ -207,6 +305,8 @@ func (q *Queries) UpdateTool(ctx context.Context, arg UpdateToolParams) (GratiaT
 		arg.Description,
 		arg.Config,
 		arg.Enabled,
+		arg.GroupID,
+		arg.Tags,
 	)
 	var i GratiaTool
 	err := row.Scan(
@@ -218,6 +318,8 @@ func (q *Queries) UpdateTool(ctx context.Context, arg UpdateToolParams) (GratiaT
 		&i.Enabled,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.GroupID,
+		&i.Tags,
 	)
 	return i, err
 }

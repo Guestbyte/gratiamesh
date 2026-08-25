@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"gratia/internal/audit"
 	"gratia/internal/db"
@@ -19,6 +20,8 @@ type ToolRequest struct {
 	Description string          `json:"description,omitempty"`
 	Config      json.RawMessage `json:"config,omitempty"`
 	Enabled     bool            `json:"enabled"`
+	GroupID     string          `json:"group_id,omitempty"`
+	Tags        []string        `json:"tags,omitempty"`
 }
 
 func ListTools(w http.ResponseWriter, r *http.Request) {
@@ -40,10 +43,20 @@ func CreateTool(w http.ResponseWriter, r *http.Request) {
 	if len(cfg) == 0 {
 		cfg = []byte("{}")
 	}
+	groupID, err := resolveCreateGroupID(r, req.Name, req.GroupID)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	tags := req.Tags
+	if tags == nil {
+		tags = []string{}
+	}
 	tool, err := db.New(db.Pool).CreateTool(r.Context(), db.CreateToolParams{
 		Name: req.Name, ToolType: req.ToolType,
 		Description: pgtype.Text{String: req.Description, Valid: req.Description != ""},
 		Config:      cfg, Enabled: req.Enabled,
+		GroupID: groupID, Tags: tags,
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/tools", err)
@@ -77,6 +90,13 @@ func UpdateTool(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	existing, err := q.GetToolByID(ctx, id)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "not found")
+		return
+	}
 	var req ToolRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
@@ -86,16 +106,42 @@ func UpdateTool(w http.ResponseWriter, r *http.Request) {
 	if len(cfg) == 0 {
 		cfg = []byte("{}")
 	}
-	tool, err := db.New(db.Pool).UpdateTool(r.Context(), db.UpdateToolParams{
+	groupID := existing.GroupID
+	if gid, ok := platformGroupForToolName(req.Name); ok {
+		groupID = gid
+	} else if req.GroupID != "" {
+		gid, gerr := resolveWritableGroupID(r, req.GroupID, false)
+		if gerr != nil {
+			httpx.WriteError(w, http.StatusBadRequest, gerr.Error())
+			return
+		}
+		if err := assertGroupMoveAllowed(ctx, q, existing, gid); err != nil {
+			httpx.WriteError(w, http.StatusForbidden, err.Error())
+			return
+		}
+		groupID = gid
+	} else if _, wasPlatform := platformGroupForToolName(existing.Name); wasPlatform && !strings.HasPrefix(req.Name, "gm_") {
+		// Renamed away from gm_* → move to ungrouped unless client set group_id.
+		groupID = ToolGroupUngroupedID
+	}
+	tags := req.Tags
+	if tags == nil {
+		tags = existing.Tags
+		if tags == nil {
+			tags = []string{}
+		}
+	}
+	tool, err := q.UpdateTool(ctx, db.UpdateToolParams{
 		ID: id, Name: req.Name, ToolType: req.ToolType,
 		Description: pgtype.Text{String: req.Description, Valid: req.Description != ""},
 		Config:      cfg, Enabled: req.Enabled,
+		GroupID: groupID, Tags: tags,
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/tools", err)
 		return
 	}
-	audit.Record(r.Context(), db.New(db.Pool), audit.Event{
+	audit.Record(ctx, q, audit.Event{
 		Action: "update", ResourceType: "tool",
 		ResourceID: tool.ID.String(), ResourceName: tool.Name,
 		Summary: "updated tool via API",
@@ -121,7 +167,8 @@ func DeleteTool(w http.ResponseWriter, r *http.Request) {
 }
 
 type SetAgentToolsRequest struct {
-	ToolIDs []uuid.UUID `json:"tool_ids"`
+	ToolIDs      []uuid.UUID `json:"tool_ids"`
+	ToolGroupIDs []uuid.UUID `json:"tool_group_ids"`
 }
 
 func GetAgentTools(w http.ResponseWriter, r *http.Request) {
@@ -130,12 +177,44 @@ func GetAgentTools(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid agent id")
 		return
 	}
-	tools, err := db.New(db.Pool).ListToolsForAgent(r.Context(), agentID)
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	direct, err := q.ListDirectToolsForAgent(ctx, agentID)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/tools", err)
 		return
 	}
-	writeToolsJSON(w, tools)
+	groups, err := q.ListAgentToolGroups(ctx, agentID)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/tools", err)
+		return
+	}
+	effective, err := q.ListEffectiveToolsForAgent(ctx, agentID)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/tools", err)
+		return
+	}
+	groupIDs := make([]uuid.UUID, 0, len(groups))
+	for _, g := range groups {
+		groupIDs = append(groupIDs, g.ID)
+	}
+	directIDs := make([]uuid.UUID, 0, len(direct))
+	for _, t := range direct {
+		directIDs = append(directIDs, t.ID)
+	}
+	effIDs := make([]uuid.UUID, 0, len(effective))
+	for _, t := range effective {
+		effIDs = append(effIDs, t.ID)
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"agentId":          agentID,
+		"toolIds":          directIDs,
+		"toolGroupIds":     groupIDs,
+		"effectiveToolIds": effIDs,
+		"tools":            toolsToResponses(effective),
+		"groups":           groups,
+	})
 }
 
 func SetAgentTools(w http.ResponseWriter, r *http.Request) {
@@ -149,12 +228,32 @@ func SetAgentTools(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
+	if req.ToolIDs == nil {
+		req.ToolIDs = []uuid.UUID{}
+	}
+	if req.ToolGroupIDs == nil {
+		req.ToolGroupIDs = []uuid.UUID{}
+	}
 	ctx := r.Context()
 	q := db.New(db.Pool)
-	_ = q.ClearAgentTools(ctx, agentID)
+	if err := q.ClearAgentTools(ctx, agentID); err != nil {
+		httpx.WriteInternalError(w, "handlers/tools", err)
+		return
+	}
+	if err := q.ClearAgentToolGroups(ctx, agentID); err != nil {
+		httpx.WriteInternalError(w, "handlers/tools", err)
+		return
+	}
 	for _, tid := range req.ToolIDs {
 		_ = q.AddAgentTool(ctx, db.AddAgentToolParams{AgentID: agentID, ToolID: tid})
 	}
+	for _, gid := range req.ToolGroupIDs {
+		_ = q.AddAgentToolGroup(ctx, db.AddAgentToolGroupParams{AgentID: agentID, GroupID: gid})
+	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]interface{}{"agent_id": agentID, "tool_ids": req.ToolIDs})
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"agent_id":       agentID,
+		"tool_ids":       req.ToolIDs,
+		"tool_group_ids": req.ToolGroupIDs,
+	})
 }

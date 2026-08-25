@@ -55,6 +55,12 @@ export const prerender = true;
           <option :value="s" x-text="s"></option>
         </template>
       </select>
+      <select x-model="groupFilter" class="g2-input g2-input--select" data-testid="v2-tools-group">
+        <option value="" x-text="t('tools.allGroups', 'All groups')"></option>
+        <template x-for="g in toolGroups" :key="g.id">
+          <option :value="g.id" x-text="g.name"></option>
+        </template>
+      </select>
       <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-tools-status">
         <option value="" x-text="t('common.anyStatus', 'Any status')"></option>
         <option value="enabled" x-text="t('common.enabled', 'Enabled')"></option>
@@ -79,6 +85,7 @@ export const prerender = true;
             </th>
             <th x-text="t('common.name', 'Name')"></th>
             <th x-text="t('common.type', 'Type')"></th>
+            <th x-text="t('tools.colGroup', 'Group')"></th>
             <th x-text="t('tools.colSandbox', 'Sandbox')"></th>
             <th x-text="t('common.description', 'Description')"></th>
             <th x-text="t('common.status', 'Status')"></th>
@@ -97,6 +104,7 @@ export const prerender = true;
               <td>
                 <span class="g2-badge" :class="typeBadge(tool)" x-text="typeLabel(tool)"></span>
               </td>
+              <td class="g2-cell-muted" x-text="groupName(tool) || '—'"></td>
               <td class="g2-cell-muted" x-text="sandboxName(tool) || '—'"></td>
               <td class="g2-cell-muted" x-text="truncate(descOf(tool), 60)"></td>
               <td>
@@ -133,6 +141,16 @@ export const prerender = true;
                 <option value="sql" x-text="t('tools.typeSql', 'SQL')"></option>
                 <option value="rag" x-text="t('tools.typeRag', 'RAG')"></option>
               </select>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('tools.colGroup', 'Group')"></span>
+              <select x-model="form.groupId" class="g2-input g2-input--select" data-testid="v2-tools-form-group"
+                :disabled="form.name.startsWith('gm_')">
+                <template x-for="g in writableGroups()" :key="g.id">
+                  <option :value="g.id" x-text="g.name"></option>
+                </template>
+              </select>
+              <span x-show="form.name.startsWith('gm_')" class="g2-field__hint" x-text="t('tools.gmGroupHint', 'GM tools are assigned to system platform groups automatically.')"></span>
             </label>
             <label class="g2-field g2-field--span">
               <span class="g2-field__label" x-text="t('common.description', 'Description')"></span>
@@ -202,6 +220,7 @@ export const prerender = true;
           return window.t ? window.t(key, fallback, params) : (fallback || key);
         },
         tools: [],
+        toolGroups: [],
         mcpServers: [],
         sandboxes: [],
         commandsBySandbox: {},
@@ -212,16 +231,25 @@ export const prerender = true;
         typeFilter: '',
         statusFilter: '',
         sandboxFilter: '',
+        groupFilter: '',
         selectedIds: [],
         modalOpen: false,
         editing: false,
         editingId: '',
         error: '',
-        form: { name: '', type: 'mcp', description: '', enabled: true, mcpServer: '', mcpCommand: '', timeoutSec: 60, schemaText: '', configText: '{}' },
+        form: { name: '', type: 'mcp', description: '', enabled: true, groupId: '', mcpServer: '', mcpCommand: '', timeoutSec: 60, schemaText: '', configText: '{}' },
 
         get countEnabled() { return this.tools.filter((t) => t.enabled).length; },
         get allSelected() {
           return this.filteredTools.length > 0 && this.filteredTools.every((t) => this.selectedIds.includes(t.id));
+        },
+        groupName(t) {
+          const gid = t.groupId || t.group_id || '';
+          const g = (this.toolGroups || []).find((x) => String(x.id) === String(gid));
+          return g ? g.name : '';
+        },
+        writableGroups() {
+          return (this.toolGroups || []).filter((g) => !g.isSystem || g.slug === 'ungrouped');
         },
         typeLabel(t) { return String(t.toolType || t.tool_type || 'custom').toUpperCase(); },
         typeOf(t) { return String(t.toolType || t.tool_type || 'custom').toLowerCase(); },
@@ -286,12 +314,13 @@ export const prerender = true;
             if (this.statusFilter === 'enabled' && !t.enabled) return false;
             if (this.statusFilter === 'disabled' && t.enabled) return false;
             if (this.sandboxFilter && this.sandboxName(t) !== this.sandboxFilter) return false;
+            if (this.groupFilter && String(t.groupId || t.group_id || '') !== String(this.groupFilter)) return false;
             return true;
           });
         },
         setTypeFilter(v) { this.typeFilter = v; this.selectedIds = []; },
         setStatusFilter(v) { this.statusFilter = v; this.selectedIds = []; },
-        clearFilters() { this.typeFilter = ''; this.statusFilter = ''; this.sandboxFilter = ''; this.selectedIds = []; },
+        clearFilters() { this.typeFilter = ''; this.statusFilter = ''; this.sandboxFilter = ''; this.groupFilter = ''; this.selectedIds = []; },
         toggleSelect(id) {
           this.selectedIds = this.selectedIds.includes(id)
             ? this.selectedIds.filter((x) => x !== id)
@@ -304,14 +333,16 @@ export const prerender = true;
         async load() {
           this.loading = true;
           try {
-            const [tr, mr, sr] = await Promise.all([
+            const [tr, mr, sr, gr] = await Promise.all([
               fetch('/api/v1/tools', { credentials: 'include' }),
               fetch('/api/v1/mcp/servers', { credentials: 'include' }),
               fetch('/api/v1/sandboxes', { credentials: 'include' }),
+              fetch('/api/v1/tool-groups', { credentials: 'include' }),
             ]);
             this.tools = (tr.ok ? await tr.json() : []) || [];
             this.mcpServers = (mr.ok ? await mr.json() : []) || [];
             this.sandboxes = (sr.ok ? await sr.json() : []) || [];
+            this.toolGroups = (gr.ok ? await gr.json() : []) || [];
             const cmds = {};
             await Promise.all(this.sandboxes.map(async (s) => {
               try {
@@ -343,7 +374,8 @@ export const prerender = true;
         },
 
         blankForm() {
-          return { name: '', type: 'mcp', description: '', enabled: true, mcpServer: '', mcpCommand: '', timeoutSec: 60, schemaText: JSON.stringify({ type: 'object', properties: {} }, null, 2), configText: '{}' };
+          const ungrouped = (this.toolGroups || []).find((g) => g.slug === 'ungrouped');
+          return { name: '', type: 'mcp', description: '', enabled: true, groupId: ungrouped?.id || '', mcpServer: '', mcpCommand: '', timeoutSec: 60, schemaText: JSON.stringify({ type: 'object', properties: {} }, null, 2), configText: '{}' };
         },
         async openCreate() {
           this.editing = false;
@@ -366,6 +398,7 @@ export const prerender = true;
             type,
             description: this.descOf(t),
             enabled: t.enabled !== false,
+            groupId: t.groupId || t.group_id || '',
             mcpServer: cfg.mcp_server_name || '',
             mcpCommand: cfg.mcp_tool_name || t.name || '',
             timeoutSec: Math.max(1, Math.round((cfg.timeout_ms || 60000) / 1000)),
@@ -437,6 +470,7 @@ export const prerender = true;
             config,
             enabled: !!this.form.enabled,
           };
+          if (this.form.groupId && !this.form.name.startsWith('gm_')) body.group_id = this.form.groupId;
           try {
             const url = this.editing ? '/api/v1/tools/' + this.editingId : '/api/v1/tools';
             const res = await fetch(url, {
