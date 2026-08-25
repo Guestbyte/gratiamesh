@@ -47,7 +47,7 @@ export const prerender = true;
     <div class="g2-toolbar">
       <div class="g2-toolbar__search">
         <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
-        <input x-model="q" type="search" :placeholder="t('sandboxes.searchPlaceholder', 'Filter by name, runtime, k8s or command…')" class="g2-input" data-testid="v2-sandboxes-search" />
+        <input x-model="q" type="search" :placeholder="t('sandboxes.searchPlaceholder', 'Filter by name, runtime, k8s, command or agent…')" class="g2-input" data-testid="v2-sandboxes-search" />
       </div>
       <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-sandboxes-status">
         <option value="" x-text="t('sandboxes.anyStatus', 'Any status')"></option>
@@ -88,6 +88,7 @@ export const prerender = true;
             <th x-text="t('sandboxes.colLoad', 'Load')"></th>
             <th x-text="t('sandboxes.colPods', 'Pods')"></th>
             <th x-text="t('sandboxes.colCommands', 'MCP commands')"></th>
+            <th x-text="t('sandboxes.colAgents', 'Agents')"></th>
             <th class="g2-table__th-actions" x-text="t('sandboxes.colActions', 'Actions')"></th>
           </tr>
         </thead>
@@ -152,6 +153,23 @@ export const prerender = true;
                         @click="openCommandFromList(s, c)"
                         x-text="c.name"
                       ></button>
+                    </template>
+                  </div>
+                </template>
+              </td>
+              <td>
+                <template x-if="agentsOf(s).length === 0">
+                  <span class="g2-cell-muted" x-text="t('sandboxes.noAgentsLinked', '—')"></span>
+                </template>
+                <template x-if="agentsOf(s).length">
+                  <div class="g2-cmd-cell">
+                    <template x-for="a in agentsOf(s)" :key="a.id">
+                      <a
+                        class="g2-badge g2-badge--btn g2-badge--neutral"
+                        :href="'/v2/build/agents/?edit=' + encodeURIComponent(a.id)"
+                        :title="agentLinkTitle(a, s)"
+                        x-text="a.name"
+                      ></a>
                     </template>
                   </div>
                 </template>
@@ -684,6 +702,7 @@ export const prerender = true;
     .g2-badge--btn {
       appearance: none; border: 0; font: inherit; cursor: pointer;
       line-height: inherit; transition: filter 0.12s ease, box-shadow 0.12s ease;
+      text-decoration: none; color: inherit;
     }
     .g2-badge--btn:hover { filter: brightness(0.96); box-shadow: 0 0 0 2px color-mix(in srgb, var(--g2-brand) 25%, transparent); }
     .g2-badge--btn:focus-visible { outline: 2px solid var(--g2-brand); outline-offset: 1px; }

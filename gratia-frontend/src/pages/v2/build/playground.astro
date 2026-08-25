@@ -580,12 +580,12 @@ export const prerender = true;
           const href = kind === 'agent'
             ? '/v2/build/agents/?edit=' + encodeURIComponent(id)
             : '/v2/build/models/?edit=' + encodeURIComponent(id);
-          window.open(href, '_blank', 'noopener');
+          window.location.assign(href);
         },
         editCurrentTarget() {
           const href = this.sessionEditHref();
           if (!href) return;
-          window.open(href, '_blank', 'noopener');
+          window.location.assign(href);
         },
         async deleteSession(s) {
           const id = s && s.id;

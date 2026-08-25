@@ -77,9 +77,9 @@ Runtime: `src/lib/i18n-v2.js` + `i18n-en.json` / `i18n-es.json` (**991** claves,
 
 ### Pendiente UI v2 (prioridad sugerida)
 
-1. **Retirada gradual v1** — P0 cerrado para ops diarias; residual knowledge mutations/extraction-config y users usage detail pueden seguir en v1 un tiempo.
-2. **UX polish residual** — mobile rail; knowledge graph add-node/edge forms.
-3. **Users usage detail** — paridad P1 residual.
+1. **Retirada gradual v1** — gaps P0/P1 cerrados (knowledge mutations/add/extraction-config, users usage). Login v1 se mantiene por ahora.
+2. **UX polish residual** — mobile rail.
+3. ~~Users usage detail~~ ✅
 
 ### Paridad funcional v1 → v2 (actualizado 2026-08-25)
 
@@ -90,12 +90,12 @@ Runtime: `src/lib/i18n-v2.js` + `i18n-en.json` / `i18n-es.json` (**991** claves,
 | Data Agents página `/v2/build/data-agents` + rail | ✅ |
 | Playground attachments | ✅ |
 | Models → Providers (Bifrost) tab | ✅ |
-| Knowledge graph tabs + findings/DI (MVP) | ✅ (diferido: mutations, add node/edge, extraction-config) |
+| Knowledge graph tabs + findings/DI | ✅ (nodes/edges CRUD, mutations, graphview, extraction-config) |
 | Settings FinOps defaults editables | ✅ |
 | Sandboxes invocations panel | ✅ |
-| Users usage detail | ⬜ P1 residual |
+| Users usage detail | ✅ |
 
-**Criterio de retirada v1:** ya se puede empezar a deprecar `/data-agents`, tab providers de `/llms`, pause kinds de `/admin/jobs`, attachments de `/playground` y DLQ destructivo sin confirm. Mantener `/knowledge` hasta cerrar mutations/extraction-config si ops lo usan.
+**Criterio de retirada v1:** P0/P1 de paridad cerrado. Congelar features en v1; deprecar rutas legacy cuando E2E críticos vivan solo en `e2e/v2/`. Login puede seguir en `/login` hasta redirect explícito.
 
 Plan de tokens/corporate histórico: `.omo/plans/ui-corporate-design-system.md` (CSS v1). El shell v2 es la evolución operativa.
 

@@ -76,4 +76,18 @@ test.describe('v2 build playground', () => {
     await page.waitForLoadState('domcontentloaded');
     await expect(page.getByTestId('v2-locale-toggle')).toContainText('EN');
   });
+
+  test('preselects agent from ?agent= deep link', async ({ page }) => {
+    const agentId = await page.evaluate(async () => {
+      const res = await fetch('/api/v1/agents', { credentials: 'include' });
+      const rows = res.ok ? await res.json() : [];
+      return Array.isArray(rows) && rows[0]?.id ? String(rows[0].id) : '';
+    });
+    if (!agentId) test.skip();
+    await page.goto('/v2/build/playground?agent=' + encodeURIComponent(agentId));
+    await ensureLocaleEn(page);
+    await expect(page.getByTestId('v2-playground-target')).toHaveValue('agent:' + agentId, {
+      timeout: 15000,
+    });
+  });
 });

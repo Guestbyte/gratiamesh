@@ -148,7 +148,7 @@ export const prerender = true;
 
     <!-- MODAL: create / edit -->
     <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="modalOpen = false">
-      <div class="g2-dialog" role="dialog" aria-modal="true" aria-label="User form">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-label="User form">
         <header class="g2-dialog__header">
           <h2 class="g2-dialog__title" x-text="editing ? t('users.modalTitleEdit', 'Edit user') : t('users.modalTitleNew', 'New user')"></h2>
           <button type="button" class="g2-icon-btn" @click="modalOpen = false" aria-label="Close">✕</button>
@@ -194,6 +194,55 @@ export const prerender = true;
             </label>
             <span class="g2-field__label" data-i18n="users.enabled"><span data-i18n="users.enabled">Enabled</span></span>
           </div>
+
+          <details x-show="editing" x-cloak class="g2-details" data-testid="v2-users-usage" open>
+            <summary class="g2-details__sum" x-text="t('users.recentActivity', 'Recent chat activity')"></summary>
+            <div class="g2-kpis" style="margin: 0.6rem 0;">
+              <div class="g2-kpi g2-kpi--static">
+                <span class="g2-kpi__label" x-text="t('common.requests', 'Requests')"></span>
+                <span class="g2-kpi__value" x-text="usageStats.total_requests ?? '—'" data-testid="v2-users-usage-req"></span>
+              </div>
+              <div class="g2-kpi g2-kpi--static">
+                <span class="g2-kpi__label" x-text="t('common.tokens', 'Tokens')"></span>
+                <span class="g2-kpi__value" x-text="usageTokensLabel" data-testid="v2-users-usage-tokens"></span>
+              </div>
+              <div class="g2-kpi g2-kpi--static">
+                <span class="g2-kpi__label" x-text="t('users.uniqueModels', 'Models')"></span>
+                <span class="g2-kpi__value" x-text="usageStats.unique_models ?? '—'" data-testid="v2-users-usage-models"></span>
+              </div>
+            </div>
+            <p x-show="usageLoading" class="g2-cell-muted" x-text="t('common.loading', 'Loading…')"></p>
+            <p x-show="usageError" class="g2-error" x-text="usageError" data-testid="v2-users-usage-error"></p>
+            <div class="g2-table-wrap" x-show="!usageLoading">
+              <table class="g2-table" data-testid="v2-users-usage-table">
+                <thead>
+                  <tr>
+                    <th x-text="t('common.time', 'Time')"></th>
+                    <th x-text="t('common.model', 'Model')"></th>
+                    <th x-text="t('users.usageSource', 'Source')"></th>
+                    <th x-text="t('common.tokens', 'Tokens')"></th>
+                    <th x-text="t('common.latency', 'Latency')"></th>
+                    <th x-text="t('common.status', 'Status')"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr x-show="!usageRequests.length">
+                    <td colspan="6" class="g2-cell-muted" x-text="t('users.noActivity', 'No chat activity logged for this user')"></td>
+                  </tr>
+                  <template x-for="r in usageRequests" :key="r.id || r.timestamp">
+                    <tr>
+                      <td class="g2-cell-muted" x-text="fmtTs(r.timestamp)"></td>
+                      <td x-text="r.model || '—'"></td>
+                      <td class="g2-cell-muted" x-text="usageSourceLabel(r.source)"></td>
+                      <td class="g2-cell-mono" x-text="usageRowTokens(r)"></td>
+                      <td class="g2-cell-muted" x-text="r.latency_ms != null ? r.latency_ms + ' ms' : '—'"></td>
+                      <td><span class="g2-status" :class="r.status === 'ok' ? 'ok' : 'off'" x-text="r.status || '—'"></span></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </details>
 
           <p x-show="error" x-cloak class="g2-error" x-text="error"></p>
 
@@ -260,9 +309,68 @@ export const prerender = true;
         form: { id: '', name: '', email: '', password: '', role: 'user', enabled: true },
         deleteTarget: null,
         apiKey: '',
+        usageLoading: false,
+        usageError: '',
+        usageStats: {},
+        usageRequests: [],
 
         t(key, fallback, params) {
           return window.t(key, fallback, params);
+        },
+        get usageTokensLabel() {
+          const st = this.usageStats || {};
+          const tin = Number(st.tokens_in || 0);
+          const tout = Number(st.tokens_out || 0);
+          const tt = Number(st.tokens_total || tin + tout);
+          if (!tt) return '0';
+          return `${tt.toLocaleString()} (${tin}+${tout})`;
+        },
+        fmtTs(raw) {
+          if (!raw) return '—';
+          try {
+            const d = new Date(raw);
+            if (Number.isNaN(d.getTime())) return String(raw);
+            return d.toLocaleString(window.i18nLocale === 'es' ? 'es' : 'en');
+          } catch (_e) {
+            return String(raw);
+          }
+        },
+        usageSourceLabel(source) {
+          const s = String(source || '').toLowerCase();
+          if (s === 'agent') return this.t('users.sourceAgent', 'Agent');
+          if (s === 'session' || s === 'playground') return this.t('users.sourceSession', 'Session');
+          if (s === 'api') return this.t('users.sourceApi', 'API');
+          return source || '—';
+        },
+        usageRowTokens(r) {
+          const tin = r.tokens_in ?? r.tokensIn ?? 0;
+          const tout = r.tokens_out ?? r.tokensOut ?? 0;
+          const total = r.tokens_total ?? tin + tout;
+          if (!total) return '—';
+          return `${Number(total).toLocaleString()} (${tin}+${tout})`;
+        },
+        async loadUserUsage(userId) {
+          this.usageStats = {};
+          this.usageRequests = [];
+          this.usageError = '';
+          if (!userId) return;
+          this.usageLoading = true;
+          try {
+            const res = await fetch('/api/v1/users/' + userId + '/usage?limit=30', {
+              credentials: 'include',
+            });
+            if (!res.ok) {
+              this.usageError = this.t('users.usageLoadFailed', 'Could not load activity');
+              return;
+            }
+            const data = await res.json();
+            this.usageStats = data.stats || {};
+            this.usageRequests = data.requests || [];
+          } catch (_e) {
+            this.usageError = this.t('users.usageLoadFailed', 'Could not load activity');
+          } finally {
+            this.usageLoading = false;
+          }
         },
 
         get filteredUsers() {
@@ -347,6 +455,9 @@ export const prerender = true;
         openCreate() {
           this.editing = false;
           this.form = { id: '', name: '', email: '', password: '', role: 'user', enabled: true };
+          this.usageStats = {};
+          this.usageRequests = [];
+          this.usageError = '';
           this.modalOpen = true;
         },
 
@@ -354,6 +465,7 @@ export const prerender = true;
           this.editing = true;
           this.form = { id: u.id, name: u.name || '', email: u.email, password: '', role: u.role, enabled: u.enabled };
           this.modalOpen = true;
+          this.loadUserUsage(u.id);
         },
 
         async save() {
@@ -505,6 +617,9 @@ export const prerender = true;
       border-radius: 10px; box-shadow: var(--g2-shadow-16); display: flex; flex-direction: column; max-height: 90vh;
     }
     .g2-dialog--sm { width: min(420px, 94vw); }
+    .g2-dialog--lg { width: min(720px, 96vw); }
+    .g2-details { border: 1px solid var(--g2-border); border-radius: 8px; padding: 0 0.75rem 0.75rem; margin-top: 0.25rem; }
+    .g2-details__sum { cursor: pointer; font-size: 0.85rem; font-weight: 500; padding: 0.65rem 0; }
     .g2-dialog__header { display: flex; align-items: center; justify-content: space-between; padding: 0.9rem 1rem; border-bottom: 1px solid var(--g2-border); }
     .g2-dialog__title { margin: 0; font-size: 1rem; font-weight: 600; }
     .g2-dialog__body { padding: 1rem; display: flex; flex-direction: column; gap: 0.85rem; overflow-y: auto; }

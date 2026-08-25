@@ -442,6 +442,7 @@ export const prerender = true;
               <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': graphTab === 'nodes' }" :aria-selected="graphTab === 'nodes'" @click="switchGraphTab('nodes')" data-testid="v2-knowledge-graph-tab-nodes" x-text="t('knowledge.graphTabNodes', 'Nodes')"></button>
               <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': graphTab === 'edges' }" :aria-selected="graphTab === 'edges'" @click="switchGraphTab('edges')" data-testid="v2-knowledge-graph-tab-edges" x-text="t('knowledge.graphTabEdges', 'Edges')"></button>
               <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': graphTab === 'graphview' }" :aria-selected="graphTab === 'graphview'" @click="switchGraphTab('graphview')" data-testid="v2-knowledge-graph-tab-view" x-text="t('knowledge.graphTabView', 'Graph view')"></button>
+              <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': graphTab === 'mutations' }" :aria-selected="graphTab === 'mutations'" @click="switchGraphTab('mutations')" data-testid="v2-knowledge-graph-tab-mutations" x-text="t('knowledge.graphTabMutations', 'Mutations')"></button>
               <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': graphTab === 'settings' }" :aria-selected="graphTab === 'settings'" @click="switchGraphTab('settings')" data-testid="v2-knowledge-graph-tab-settings" x-text="t('knowledge.graphTabSettings', 'Settings')"></button>
             </div>
 
@@ -452,7 +453,22 @@ export const prerender = true;
                   <input x-model="graphNodeQ" @keydown.enter.prevent="loadGraphNodes()" type="search" :placeholder="t('knowledge.graphSearchNodes', 'Search nodes…')" class="g2-input" data-testid="v2-knowledge-graph-node-search" />
                 </div>
                 <button type="button" class="g2-btn g2-btn--ghost" @click="loadGraphNodes()" :disabled="!!graphNodesLoading" data-testid="v2-knowledge-graph-nodes-refresh" x-text="t('common.refresh', 'Refresh')"></button>
+                <button type="button" class="g2-btn g2-btn--primary" @click="showAddNodeForm = !showAddNodeForm" data-testid="v2-knowledge-graph-add-node" x-text="t('knowledge.graphAddNode', 'Add node')"></button>
               </div>
+              <form x-show="showAddNodeForm" x-cloak class="g2-form-grid" style="margin-bottom:0.75rem" @submit.prevent="submitAddGraphNode()" data-testid="v2-knowledge-graph-add-node-form">
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('common.nameRequired', 'Name *')"></span>
+                  <input x-model="addNodeForm.name" type="text" required class="g2-input" data-testid="v2-knowledge-graph-node-name" />
+                </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('knowledge.graphLabel', 'Label')"></span>
+                  <input x-model="addNodeForm.label" type="text" class="g2-input" placeholder="Entity" data-testid="v2-knowledge-graph-node-label" />
+                </label>
+                <div class="g2-field g2-field--span" style="display:flex;gap:0.5rem;align-items:flex-end">
+                  <button type="submit" class="g2-btn g2-btn--primary" :disabled="!!saving" data-testid="v2-knowledge-graph-node-save" x-text="t('common.create', 'Create')"></button>
+                  <button type="button" class="g2-btn" @click="hideAddNodeForm()" x-text="t('common.cancel', 'Cancel')"></button>
+                </div>
+              </form>
               <div class="g2-table-wrap">
                 <div x-show="graphNodesLoading" class="g2-empty" x-text="t('knowledge.graphLoadingNodes', 'Loading nodes…')"></div>
                 <table x-show="!graphNodesLoading && graphNodes.length" class="g2-table" data-testid="v2-knowledge-graph-nodes-table">
@@ -482,7 +498,36 @@ export const prerender = true;
             <div x-show="graphTab === 'edges'" data-testid="v2-knowledge-graph-edges">
               <div class="g2-toolbar">
                 <button type="button" class="g2-btn g2-btn--ghost" @click="loadGraphEdges()" :disabled="!!graphEdgesLoading" data-testid="v2-knowledge-graph-edges-refresh" x-text="t('common.refresh', 'Refresh')"></button>
+                <button type="button" class="g2-btn g2-btn--primary" @click="showAddEdgeForm = !showAddEdgeForm" data-testid="v2-knowledge-graph-add-edge" x-text="t('knowledge.graphAddEdge', 'Add edge')"></button>
               </div>
+              <form x-show="showAddEdgeForm" x-cloak class="g2-form-grid" style="margin-bottom:0.75rem" @submit.prevent="submitAddGraphEdge()" data-testid="v2-knowledge-graph-add-edge-form">
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('knowledge.graphRelType', 'Rel type')"></span>
+                  <input x-model="addEdgeForm.relType" type="text" required class="g2-input" data-testid="v2-knowledge-graph-edge-rel" />
+                </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('knowledge.graphSource', 'Source')"></span>
+                  <select x-model="addEdgeForm.sourceNodeId" required class="g2-input g2-input--select" data-testid="v2-knowledge-graph-edge-src">
+                    <option value="" x-text="t('common.selectEllipsis', 'Select…')"></option>
+                    <template x-for="n in graphNodes" :key="'src-' + n.id">
+                      <option :value="n.id" x-text="n.name"></option>
+                    </template>
+                  </select>
+                </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('knowledge.graphTarget', 'Target')"></span>
+                  <select x-model="addEdgeForm.targetNodeId" required class="g2-input g2-input--select" data-testid="v2-knowledge-graph-edge-tgt">
+                    <option value="" x-text="t('common.selectEllipsis', 'Select…')"></option>
+                    <template x-for="n in graphNodes" :key="'tgt-' + n.id">
+                      <option :value="n.id" x-text="n.name"></option>
+                    </template>
+                  </select>
+                </label>
+                <div class="g2-field g2-field--span" style="display:flex;gap:0.5rem;align-items:flex-end">
+                  <button type="submit" class="g2-btn g2-btn--primary" :disabled="!!saving" data-testid="v2-knowledge-graph-edge-save" x-text="t('common.create', 'Create')"></button>
+                  <button type="button" class="g2-btn" @click="hideAddEdgeForm()" x-text="t('common.cancel', 'Cancel')"></button>
+                </div>
+              </form>
               <div class="g2-table-wrap">
                 <div x-show="graphEdgesLoading" class="g2-empty" x-text="t('knowledge.graphLoadingEdges', 'Loading edges…')"></div>
                 <table x-show="!graphEdgesLoading && graphEdges.length" class="g2-table" data-testid="v2-knowledge-graph-edges-table">
@@ -520,6 +565,44 @@ export const prerender = true;
               <p class="g2-field__hint" x-text="t('knowledge.graphCyHint', 'Powered by Cytoscape.js. Nodes colored by label; click a node for details.')"></p>
             </div>
 
+            <div x-show="graphTab === 'mutations'" data-testid="v2-knowledge-graph-mutations">
+              <div class="g2-toolbar">
+                <button type="button" class="g2-btn g2-btn--ghost" @click="loadGraphMutations()" :disabled="!!graphMutationsLoading" data-testid="v2-knowledge-graph-mutations-refresh" x-text="t('common.refresh', 'Refresh')"></button>
+              </div>
+              <div class="g2-table-wrap">
+                <div x-show="graphMutationsLoading" class="g2-empty" x-text="t('knowledge.graphLoadingMutations', 'Loading mutations…')"></div>
+                <table x-show="!graphMutationsLoading && graphMutations.length" class="g2-table" data-testid="v2-knowledge-graph-mutations-table">
+                  <thead>
+                    <tr>
+                      <th x-text="t('common.status', 'Status')"></th>
+                      <th x-text="t('common.time', 'Time')"></th>
+                      <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <template x-for="m in graphMutations" :key="m.id">
+                      <tr>
+                        <td><span class="g2-status" :class="mutationStatusClass(m)" x-text="m.status || '—'"></span></td>
+                        <td class="g2-cell-muted" x-text="fmtMutationTime(m)"></td>
+                        <td class="g2-table__td-actions">
+                          <button
+                            type="button"
+                            class="g2-btn g2-btn--ghost g2-btn--sm"
+                            x-show="String(m.status || '').toLowerCase() === 'failed'"
+                            @click="retryGraphMutation(m)"
+                            :disabled="!!saving"
+                            data-testid="v2-knowledge-graph-mutation-retry"
+                            x-text="t('common.retry', 'Retry')"
+                          ></button>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+                <p x-show="!graphMutationsLoading && !graphMutations.length" class="g2-empty" x-text="t('knowledge.graphNoMutations', 'No mutations yet.')" data-testid="v2-knowledge-graph-mutations-empty"></p>
+              </div>
+            </div>
+
             <div x-show="graphTab === 'settings'" data-testid="v2-knowledge-graph-settings">
               <div class="g2-form-grid">
                 <label class="g2-field g2-field--span g2-check">
@@ -528,12 +611,43 @@ export const prerender = true;
                 </label>
                 <label class="g2-field g2-field--span">
                   <span class="g2-field__label" x-text="t('knowledge.graphConfig', 'graph_config (JSON)')"></span>
-                  <textarea x-model="graphSettingsConfigText" rows="6" class="g2-input g2-cell-mono" data-testid="v2-knowledge-graph-settings-json"></textarea>
+                  <textarea x-model="graphSettingsConfigText" rows="4" class="g2-input g2-cell-mono" data-testid="v2-knowledge-graph-settings-json"></textarea>
                 </label>
               </div>
               <p x-show="graphSettingsMsg" class="g2-field__hint" x-text="graphSettingsMsg" data-testid="v2-knowledge-graph-settings-msg"></p>
               <div class="g2-detail-actions" style="margin-top:0.75rem">
                 <button type="button" class="g2-btn g2-btn--primary" @click="saveGraphSettings()" :disabled="!!saving" data-testid="v2-knowledge-graph-settings-save" x-text="t('common.save', 'Save')"></button>
+              </div>
+
+              <h3 class="g2-section-title" style="margin-top:1.25rem" x-text="t('knowledge.extractionConfigTitle', 'Entity extraction')"></h3>
+              <div class="g2-form-grid">
+                <label class="g2-field g2-field--span">
+                  <span class="g2-field__label" x-text="t('knowledge.extractionPrompt', 'Extraction prompt')"></span>
+                  <textarea x-model="extractionForm.prompt" rows="5" class="g2-input g2-cell-mono" data-testid="v2-knowledge-extraction-prompt"></textarea>
+                </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('knowledge.extractionEntityTypes', 'Allowed entity types')"></span>
+                  <input x-model="extractionForm.entityTypes" type="text" class="g2-input" :placeholder="t('knowledge.extractionTypesHint', 'Comma-separated')" data-testid="v2-knowledge-extraction-entities" />
+                </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('knowledge.extractionRelTypes', 'Allowed relationship types')"></span>
+                  <input x-model="extractionForm.relTypes" type="text" class="g2-input" :placeholder="t('knowledge.extractionTypesHint', 'Comma-separated')" data-testid="v2-knowledge-extraction-rels" />
+                </label>
+                <label class="g2-field g2-field--span g2-check">
+                  <input type="checkbox" class="g2-checkbox" x-model="extractionForm.entityEmbed" data-testid="v2-knowledge-extraction-embed" />
+                  <span x-text="t('knowledge.extractionEntityEmbed', 'Compute embeddings on entities')"></span>
+                </label>
+                <label class="g2-field g2-field--span">
+                  <span class="g2-field__label" x-text="t('knowledge.extractionTestText', 'Test text (optional)')"></span>
+                  <textarea x-model="extractionTestText" rows="2" class="g2-input" data-testid="v2-knowledge-extraction-test-text"></textarea>
+                </label>
+              </div>
+              <p class="g2-field__hint" x-text="extractionMsg" data-testid="v2-knowledge-extraction-msg"></p>
+              <div class="g2-detail-actions" style="margin-top:0.75rem;display:flex;flex-wrap:wrap;gap:0.5rem">
+                <button type="button" class="g2-btn g2-btn--primary" @click="saveExtractionConfig()" :disabled="!!saving" data-testid="v2-knowledge-extraction-save" x-text="t('common.save', 'Save')"></button>
+                <button type="button" class="g2-btn" @click="loadExtractionConfig()" :disabled="!!saving" data-testid="v2-knowledge-extraction-reload" x-text="t('common.refresh', 'Refresh')"></button>
+                <button type="button" class="g2-btn g2-btn--ghost" @click="resetExtractionPrompt()" data-testid="v2-knowledge-extraction-reset" x-text="t('knowledge.extractionReset', 'Reset prompt')"></button>
+                <button type="button" class="g2-btn g2-btn--ghost" @click="testExtractionPrompt()" :disabled="!!saving || !extractionTestText.trim()" data-testid="v2-knowledge-extraction-test" x-text="t('knowledge.extractionTest', 'Test prompt')"></button>
               </div>
             </div>
           </div>
@@ -665,6 +779,7 @@ export const prerender = true;
     }
     .g2-tab:hover { color: var(--g2-text-1); }
     .g2-tab--active { color: var(--g2-brand); border-bottom-color: var(--g2-brand); }
+    .g2-btn--sm { padding: 0.3rem 0.65rem; font-size: 0.8rem; }
     .g2-graph-panel { margin-bottom: 1.25rem; }
     .g2-graph-meta { margin-bottom: 0.35rem; }
     .g2-graph-canvas {

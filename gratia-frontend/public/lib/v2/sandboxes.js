@@ -9,6 +9,7 @@ document.addEventListener('alpine:init', () => {
     sandboxes: [],
     mcpServers: [],
     agents: [],
+    tools: [],
     commandsBySandbox: {},
     runtimeBySandbox: {},
     loading: true,
@@ -156,6 +157,48 @@ document.addEventListener('alpine:init', () => {
       return linked?.name || s.name || '';
     },
     cmdsOf(s) { return this.commandsBySandbox[s.id] || []; },
+    toolType(t) {
+      return String(t?.toolType || t?.tool_type || '').toLowerCase();
+    },
+    toolMcpServer(t) {
+      const cfg = this.parseConfig(t?.config);
+      return cfg.mcp_server_name || cfg.mcpServerName || '';
+    },
+    toolMcpTool(t) {
+      const cfg = this.parseConfig(t?.config);
+      return cfg.mcp_tool_name || cfg.mcpToolName || t?.name || '';
+    },
+    agentEffectiveToolIds(a) {
+      const ids = a?.effectiveToolIds || a?.effective_tool_ids || a?.toolIds || a?.tool_ids || [];
+      return Array.isArray(ids) ? ids.map(String) : [];
+    },
+    /** Agents that effectively use MCP tools linked to this sandbox's commands. */
+    agentsOf(s) {
+      const server = this.mcpName(s);
+      if (!server) return [];
+      const cmdNames = new Set(this.cmdsOf(s).map((c) => c.name).filter(Boolean));
+      const toolIds = new Set();
+      for (const t of this.tools || []) {
+        if (this.toolType(t) !== 'mcp') continue;
+        if (this.toolMcpServer(t) !== server) continue;
+        const toolName = this.toolMcpTool(t);
+        if (cmdNames.size && toolName && !cmdNames.has(toolName)) continue;
+        if (t?.id) toolIds.add(String(t.id));
+      }
+      if (!toolIds.size) return [];
+      return (this.agents || []).filter((a) =>
+        this.agentEffectiveToolIds(a).some((id) => toolIds.has(id))
+      );
+    },
+    agentLinkTitle(a, s) {
+      const cmds = this.cmdsOf(s).map((c) => c.name).filter(Boolean).join(', ');
+      const base = a?.name || '';
+      if (!cmds) return base;
+      return this.t('sandboxes.agentUsesCommands', '{agent} · commands: {cmds}', {
+        agent: base,
+        cmds,
+      });
+    },
     parsePublishedSnapshot(sb) {
       const raw = sb?.publishedSnapshot ?? sb?.published_snapshot;
       if (!raw) return null;
@@ -421,7 +464,8 @@ document.addEventListener('alpine:init', () => {
       return this.sandboxes.filter((s) => {
         const st = this.statusLabel(s);
         const cmds = this.cmdsOf(s).map((c) => c.name).join(' ');
-        const hay = `${s.name} ${this.runtimeLabel(s)} ${st} ${this.k8sName(s)} ${cmds}`.toLowerCase();
+        const agents = this.agentsOf(s).map((a) => a.name).join(' ');
+        const hay = `${s.name} ${this.runtimeLabel(s)} ${st} ${this.k8sName(s)} ${cmds} ${agents}`.toLowerCase();
         if (query && !hay.includes(query)) return false;
         if (this.statusFilter && st !== this.statusFilter) return false;
         if (this.publishedFilter === 'yes' && !this.isPublished(s)) return false;
@@ -515,10 +559,11 @@ document.addEventListener('alpine:init', () => {
       this.loading = true;
       this.actionError = '';
       try {
-        const [sr, mr, ar, rr] = await Promise.all([
+        const [sr, mr, ar, tr, rr] = await Promise.all([
           fetch('/api/v1/sandboxes', { credentials: 'include' }),
           fetch('/api/v1/mcp/servers', { credentials: 'include' }),
           fetch('/api/v1/agents', { credentials: 'include' }),
+          fetch('/api/v1/tools', { credentials: 'include' }),
           fetch('/api/v1/sandboxes/runtime-stats', { credentials: 'include' }),
         ]);
         if (gen !== this.loadGen) return;
@@ -526,6 +571,9 @@ document.addEventListener('alpine:init', () => {
         if (!Array.isArray(this.sandboxes)) this.sandboxes = [];
         this.mcpServers = mr.ok ? (await mr.json()) || [] : [];
         this.agents = ar.ok ? (await ar.json()) || [] : [];
+        if (!Array.isArray(this.agents)) this.agents = [];
+        this.tools = tr.ok ? (await tr.json()) || [] : [];
+        if (!Array.isArray(this.tools)) this.tools = [];
         const stats = rr.ok ? await rr.json() : [];
         const rt = {};
         if (Array.isArray(stats)) {
@@ -1419,6 +1467,7 @@ document.addEventListener('alpine:init', () => {
           });
         }
         this.wizOpen = false;
+        await this.load();
       } catch (_e) {
         this.error = this.t('sandboxes.createToolFailed', 'Could not create the tool.');
       } finally {
