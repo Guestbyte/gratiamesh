@@ -97,7 +97,42 @@ export const prerender = true;
           <option :value="k.kind" x-text="k.kind"></option>
         </template>
       </select>
+      <button type="button" class="g2-btn" @click="kindsOpen = !kindsOpen" data-testid="v2-jobs-kinds-toggle"
+        x-text="kindsPausedCount > 0 ? t('jobs.kindsPausedLabel', 'Job kinds ({n} paused)', { n: kindsPausedCount }) : t('jobs.kindsLabel', 'Job kinds')"></button>
       <span class="g2-toolbar__count" x-text="t('jobs.jobsCount', '{n} jobs', { n: total })"></span>
+    </div>
+
+    <div class="g2-table-wrap" x-cloak x-show="kindsOpen" data-testid="v2-jobs-kinds-panel" style="margin-bottom:0.75rem">
+      <div x-show="!kinds.length" class="g2-empty" x-text="t('jobs.noKinds', 'No job kinds configured.')"></div>
+      <table x-show="kinds.length" class="g2-table">
+        <thead>
+          <tr>
+            <th x-text="t('jobs.kindCol', 'Kind')"></th>
+            <th x-text="t('common.description', 'Description')"></th>
+            <th x-text="t('jobs.queueCol', 'Queue')"></th>
+            <th style="width:7rem" x-text="t('jobs.pausedCol', 'Paused')"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="k in kinds" :key="'kind-' + k.kind">
+            <tr>
+              <td class="g2-cell-mono" x-text="k.kind"></td>
+              <td class="g2-cell-muted" x-text="k.description || '—'"></td>
+              <td class="g2-cell-muted" x-text="(k.pending||0) + 'p · ' + (k.running||0) + 'r · ' + (k.failed||0) + 'f'"></td>
+              <td>
+                <button
+                  type="button"
+                  class="g2-btn g2-btn--sm"
+                  :class="k.paused ? 'g2-btn--primary' : ''"
+                  @click="setKindPaused(k.kind, !k.paused)"
+                  :data-testid="'v2-jobs-kind-pause-' + k.kind"
+                  x-text="k.paused ? t('jobs.resume', 'Resume') : t('jobs.pause', 'Pause')"
+                ></button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
     </div>
 
     <!-- Bulk bar -->
@@ -255,9 +290,13 @@ export const prerender = true;
         limit: 50,
         summary: { pending: '—', running: '—', failed: '—', completed: '—', total: '—' },
         kinds: [],
+        kindsOpen: false,
         selectedIds: [],
         detailTarget: null,
 
+        get kindsPausedCount() {
+          return (this.kinds || []).filter((k) => k.paused).length;
+        },
         get allSelected() {
           return this.items.length > 0 && this.items.every((j) => this.selectedIds.includes(j.id));
         },
@@ -301,6 +340,45 @@ export const prerender = true;
             this.kinds = data?.items || [];
           } catch (_e) {
             this.kinds = [];
+          }
+        },
+
+        async setKindPaused(kind, paused) {
+          const ok = await window.sofiaConfirm({
+            title: paused ? this.t('jobs.pauseKindTitle', 'Pause job kind') : this.t('jobs.resumeKindTitle', 'Resume job kind'),
+            message: paused
+              ? this.t('jobs.pauseKindMsg', 'Pause {kind}? Running jobs of this kind finish; no new ones are claimed or enqueued.', { kind })
+              : this.t('jobs.resumeKindMsg', 'Resume {kind}? Pending jobs and schedulers can run again.', { kind }),
+            confirmText: paused ? this.t('jobs.pause', 'Pause') : this.t('jobs.resume', 'Resume'),
+            danger: !!paused,
+          });
+          if (!ok) return;
+          try {
+            const res = await fetch('/api/v1/admin/background-jobs/kinds/' + encodeURIComponent(kind), {
+              method: 'PATCH',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ paused: !!paused }),
+            });
+            if (!res.ok) {
+              const body = await res.json().catch(() => ({}));
+              await window.sofiaConfirm({
+                title: this.t('common.error', 'Error'),
+                message: body.error || ('HTTP ' + res.status),
+                confirmText: 'OK',
+                infoOnly: true,
+              });
+              return;
+            }
+            await this.loadKinds();
+            await this.load();
+          } catch (e) {
+            await window.sofiaConfirm({
+              title: this.t('common.error', 'Error'),
+              message: String(e?.message || e),
+              confirmText: 'OK',
+              infoOnly: true,
+            });
           }
         },
 

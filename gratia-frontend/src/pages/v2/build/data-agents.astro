@@ -1,0 +1,464 @@
+---
+import V2Layout from '@layouts/V2Layout.astro';
+import PageStyles from '@components/v2/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<V2Layout title="Data Agents" activeSection="Build" activeRail="DataAgents">
+  <PageStyles />
+  <!-- Data Agents v2 — self-contained NL→SQL agents over Parquet/CSV/knowledge. -->
+  <div class="g2-page" x-data="g2DataAgents()" x-init="load()">
+    <header class="g2-page__header">
+      <div>
+        <h1 class="g2-page__title" data-i18n="common.dataAgents"><span data-i18n="common.dataAgents">Data Agents</span></h1>
+        <p class="g2-page__sub" data-i18n="dataAgents.subtitle"><span data-i18n="dataAgents.subtitle">Self-contained data agents. Each one maps a Parquet/CSV/knowledge source to an LLM that translates natural-language questions into SQL.</span></p>
+      </div>
+      <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-data-agents-new">
+        + <span x-text="t('dataAgents.new', 'New Data Agent')"></span>
+      </button>
+    </header>
+
+    <div class="g2-toolbar">
+      <div class="g2-toolbar__search">
+        <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
+        <input
+          x-model="q"
+          type="search"
+          :placeholder="t('dataAgents.filterPlaceholder', 'Search by name or indicator…')"
+          class="g2-input"
+          data-testid="v2-data-agents-search"
+        />
+      </div>
+      <select x-model="sourceFilter" class="g2-input g2-input--select" data-testid="v2-data-agents-source">
+        <option value="" x-text="t('dataAgents.allSources', 'All sources')"></option>
+        <option value="parquet" x-text="t('dataAgents.sourceParquet', 'Parquet')"></option>
+        <option value="csv" x-text="t('dataAgents.sourceCsv', 'CSV')"></option>
+        <option value="knowledge" x-text="t('dataAgents.sourceKnowledge', 'Knowledge')"></option>
+      </select>
+      <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-data-agents-status">
+        <option value="" x-text="t('common.allStatuses', 'All statuses')"></option>
+        <option value="draft" x-text="t('dataAgents.statusDraft', 'Draft')"></option>
+        <option value="ready" x-text="t('common.ready', 'Ready')"></option>
+        <option value="failed" x-text="t('common.failed', 'Failed')"></option>
+      </select>
+      <span class="g2-toolbar__count" x-text="t('common.countOf', '{n} of {m}', { n: filtered.length, m: agents.length })"></span>
+    </div>
+
+    <div class="g2-table-wrap">
+      <div x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
+      <table x-show="!loading && filtered.length" class="g2-table" data-testid="v2-data-agents-table">
+        <thead>
+          <tr>
+            <th x-text="t('common.name', 'Name')"></th>
+            <th x-text="t('dataAgents.colIndicator', 'Indicator')"></th>
+            <th x-text="t('dataAgents.colSource', 'Source')"></th>
+            <th x-text="t('common.status', 'Status')"></th>
+            <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="a in filtered" :key="a.id">
+            <tr>
+              <td>
+                <span class="g2-cell-name" x-text="a.name"></span>
+              </td>
+              <td>
+                <span class="g2-cell-mono g2-cell-muted" x-text="a.indicator || '—'"></span>
+              </td>
+              <td>
+                <span class="g2-badge g2-badge--neutral" x-text="a.sourceType || a.source_type || '—'"></span>
+              </td>
+              <td>
+                <span class="g2-status" :class="statusClass(a.status)" x-text="a.status || t('common.unknown', 'unknown')"></span>
+              </td>
+              <td class="g2-table__td-actions">
+                <button
+                  type="button"
+                  class="g2-btn g2-btn--ghost"
+                  @click="openAsk(a)"
+                  data-testid="v2-data-agents-ask"
+                  x-text="t('dataAgents.ask', 'Ask')"
+                ></button>
+                <button
+                  type="button"
+                  class="g2-icon-btn g2-icon-btn--danger"
+                  :title="t('common.delete', 'Delete')"
+                  @click="openDelete(a)"
+                  data-testid="v2-data-agents-delete"
+                >🗑</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <p
+        x-show="!loading && !filtered.length"
+        class="g2-empty"
+        x-text="agents.length ? t('dataAgents.noMatch', 'No data agents match the current filters.') : t('dataAgents.empty', 'No data agents yet. Create your first one.')"
+      ></p>
+    </div>
+
+    <!-- Create modal -->
+    <div x-show="createOpen" x-cloak class="g2-overlay" @click.self="closeCreate()">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" :aria-label="t('dataAgents.formAria', 'Create Data Agent')">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="t('dataAgents.createTitle', 'Create Data Agent')"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeCreate()" :aria-label="t('common.close', 'Close')">✕</button>
+        </header>
+        <form class="g2-dialog__body" @submit.prevent="create()">
+          <div class="g2-form-grid">
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('common.nameRequired', 'Name *')"></span>
+              <input x-model="form.name" type="text" :placeholder="t('dataAgents.namePlaceholder', 'Sales Q3')" required class="g2-input" data-testid="v2-data-agents-form-name" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('dataAgents.indicator', 'Indicator')"></span>
+              <input x-model="form.indicator" type="text" :placeholder="t('dataAgents.indicatorPlaceholder', '(auto-derived from name)')" class="g2-input g2-cell-mono" data-testid="v2-data-agents-form-indicator" />
+            </label>
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label" x-text="t('common.description', 'Description')"></span>
+              <textarea x-model="form.description" rows="2" :placeholder="t('dataAgents.descriptionPlaceholder', 'What does this data agent answer?')" class="g2-input" data-testid="v2-data-agents-form-description"></textarea>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('dataAgents.sourceType', 'Source type')"></span>
+              <select x-model="form.sourceType" class="g2-input g2-input--select" data-testid="v2-data-agents-form-source-type">
+                <option value="parquet" x-text="t('dataAgents.sourceParquet', 'Parquet')"></option>
+                <option value="csv" x-text="t('dataAgents.sourceCsv', 'CSV')"></option>
+                <option value="knowledge" x-text="t('dataAgents.sourceKnowledge', 'Knowledge')"></option>
+              </select>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('dataAgents.llm', 'LLM')"></span>
+              <select x-model="form.llmId" required class="g2-input g2-input--select" data-testid="v2-data-agents-form-llm">
+                <option value="" x-text="llmsLoading ? t('dataAgents.loadingLlms', 'Loading…') : (llms.length ? t('dataAgents.selectLlm', 'Select LLM…') : t('dataAgents.noLlms', 'No LLMs configured'))"></option>
+                <template x-for="l in llms" :key="l.id">
+                  <option :value="l.id" x-text="(l.name || l.id) + ' (' + (l.provider || '?') + ')'"></option>
+                </template>
+              </select>
+            </label>
+          </div>
+
+          <div x-show="form.sourceType === 'parquet'" class="g2-form-grid">
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label" x-text="t('dataAgents.parquetPath', 'Parquet path')"></span>
+              <input x-model="form.parquetPath" type="text" placeholder="/data-cache/sales.parquet" class="g2-input g2-cell-mono" data-testid="v2-data-agents-form-parquet-path" />
+            </label>
+          </div>
+          <div x-show="form.sourceType === 'csv'" class="g2-form-grid">
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('dataAgents.csvPath', 'CSV path')"></span>
+              <input x-model="form.csvPath" type="text" placeholder="/data-cache/sales.csv" class="g2-input g2-cell-mono" data-testid="v2-data-agents-form-csv-path" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('dataAgents.delimiter', 'Delimiter')"></span>
+              <input x-model="form.csvDelimiter" type="text" placeholder="," class="g2-input g2-cell-mono" data-testid="v2-data-agents-form-csv-delimiter" />
+            </label>
+          </div>
+          <div x-show="form.sourceType === 'knowledge'" class="g2-form-grid">
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label" x-text="t('dataAgents.knowledgeId', 'Knowledge ID')"></span>
+              <input x-model="form.knowledgeId" type="text" :placeholder="t('dataAgents.knowledgeIdPlaceholder', 'UUID of a gratia.knowledge row')" class="g2-input g2-cell-mono" data-testid="v2-data-agents-form-knowledge-id" />
+            </label>
+          </div>
+
+          <label class="g2-field g2-field--span">
+            <span class="g2-field__label" x-text="t('dataAgents.validator', 'Validator (JSON, optional)')"></span>
+            <textarea x-model="form.validator" rows="2" :placeholder="t('dataAgents.validatorPlaceholder', '{\"max_rows\":1000,\"max_query_time_ms\":5000}')" class="g2-input g2-cell-mono" data-testid="v2-data-agents-form-validator"></textarea>
+          </label>
+
+          <div class="g2-switch-row">
+            <label class="g2-switch">
+              <input x-model="form.enabled" type="checkbox" data-testid="v2-data-agents-form-enabled" />
+              <span class="g2-switch__track" aria-hidden="true"></span>
+            </label>
+            <span class="g2-field__label" x-text="t('common.enabled', 'Enabled')"></span>
+          </div>
+
+          <p x-show="error" x-cloak class="g2-error" x-text="error"></p>
+
+          <footer class="g2-dialog__footer">
+            <button type="button" class="g2-btn" @click="closeCreate()" x-text="t('common.cancel', 'Cancel')"></button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving" x-text="saving ? t('common.saving', 'Saving…') : t('common.create', 'Create')" data-testid="v2-data-agents-save"></button>
+          </footer>
+        </form>
+      </div>
+    </div>
+
+    <!-- Ask modal -->
+    <div x-show="askOpen" x-cloak class="g2-overlay" @click.self="closeAsk()">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" :aria-label="t('dataAgents.askAria', 'Ask Data Agent')">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="t('dataAgents.askTitle', 'Ask Data Agent')"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeAsk()" :aria-label="t('common.close', 'Close')">✕</button>
+        </header>
+        <div class="g2-dialog__body">
+          <label class="g2-field g2-field--span">
+            <span class="g2-field__label" x-text="t('dataAgents.question', 'Question')"></span>
+            <textarea x-model="askQuestion" rows="3" :placeholder="t('dataAgents.questionPlaceholder', 'How many rows are there?')" class="g2-input" data-testid="v2-data-agents-ask-question"></textarea>
+          </label>
+          <p x-show="askError" x-cloak class="g2-error" x-text="askError"></p>
+          <footer class="g2-dialog__footer">
+            <button type="button" class="g2-btn" @click="closeAsk()" x-text="t('common.close', 'Close')"></button>
+            <button type="button" class="g2-btn g2-btn--primary" @click="runAsk()" :disabled="askRunning" x-text="askRunning ? t('dataAgents.running', 'Running…') : t('dataAgents.run', 'Run')" data-testid="v2-data-agents-ask-run"></button>
+          </footer>
+          <div x-show="askResult !== null" x-cloak class="g2-field g2-field--span" style="margin-top:0.75rem">
+            <pre class="g2-code-block" data-testid="v2-data-agents-ask-result" x-text="askResult"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      window.Alpine.data('g2DataAgents', () => ({
+        t(key, fallback, params) {
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
+        agents: [],
+        llms: [],
+        llmsLoading: false,
+        loading: true,
+        saving: false,
+        q: '',
+        sourceFilter: '',
+        statusFilter: '',
+        createOpen: false,
+        askOpen: false,
+        askId: '',
+        askQuestion: '',
+        askResult: null,
+        askRunning: false,
+        askError: '',
+        error: '',
+        form: {
+          name: '',
+          indicator: '',
+          description: '',
+          sourceType: 'parquet',
+          llmId: '',
+          parquetPath: '',
+          csvPath: '',
+          csvDelimiter: ',',
+          knowledgeId: '',
+          validator: '',
+          enabled: true,
+        },
+
+        get filtered() {
+          const query = this.q.trim().toLowerCase();
+          return this.agents.filter((a) => {
+            const src = String(a.sourceType || a.source_type || '').toLowerCase();
+            const st = String(a.status || '').toLowerCase();
+            const hay = `${a.name || ''} ${a.indicator || ''}`.toLowerCase();
+            if (query && !hay.includes(query)) return false;
+            if (this.sourceFilter && src !== this.sourceFilter) return false;
+            if (this.statusFilter && st !== this.statusFilter) return false;
+            return true;
+          });
+        },
+
+        statusClass(s) {
+          const v = String(s || '').toLowerCase();
+          if (v === 'ready') return 'ok';
+          if (v === 'failed') return 'off';
+          return 'muted';
+        },
+
+        blankForm() {
+          return {
+            name: '',
+            indicator: '',
+            description: '',
+            sourceType: 'parquet',
+            llmId: '',
+            parquetPath: '',
+            csvPath: '',
+            csvDelimiter: ',',
+            knowledgeId: '',
+            validator: '',
+            enabled: true,
+          };
+        },
+
+        async load() {
+          this.loading = true;
+          try {
+            const res = await fetch('/api/v1/data-agents?limit=200', { credentials: 'include' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            this.agents = (await res.json()) || [];
+          } catch (_e) {
+            this.agents = [];
+          } finally {
+            this.loading = false;
+          }
+        },
+
+        async loadLlms() {
+          this.llmsLoading = true;
+          this.llms = [];
+          try {
+            const res = await fetch('/api/v1/llms', { credentials: 'include' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            this.llms = (await res.json()) || [];
+          } catch (_e) {
+            this.llms = [];
+          } finally {
+            this.llmsLoading = false;
+          }
+        },
+
+        async openCreate() {
+          this.error = '';
+          this.form = this.blankForm();
+          this.createOpen = true;
+          await this.loadLlms();
+        },
+        closeCreate() {
+          this.createOpen = false;
+          this.error = '';
+        },
+
+        async create() {
+          if (!this.form.name.trim()) {
+            this.error = this.t('dataAgents.nameRequired', 'Name is required.');
+            return;
+          }
+          if (!this.form.llmId) {
+            this.error = this.t('dataAgents.llmRequired', 'LLM is required.');
+            return;
+          }
+          const src = this.form.sourceType;
+          const cfg = {};
+          if (src === 'parquet') cfg.path = (this.form.parquetPath || '').trim();
+          if (src === 'csv') {
+            cfg.path = (this.form.csvPath || '').trim();
+            cfg.delimiter = this.form.csvDelimiter || ',';
+          }
+          if (src === 'knowledge') cfg.knowledge_id = (this.form.knowledgeId || '').trim();
+
+          let validator;
+          const validatorRaw = (this.form.validator || '').trim();
+          if (validatorRaw) {
+            try {
+              validator = JSON.parse(validatorRaw);
+            } catch (err) {
+              this.error = this.t('dataAgents.validatorInvalid', 'Validator JSON is invalid: {err}', { err: String(err) });
+              return;
+            }
+          }
+
+          const body = {
+            name: this.form.name.trim(),
+            indicator: (this.form.indicator || '').trim(),
+            description: (this.form.description || '').trim(),
+            sourceType: src,
+            sourceConfig: cfg,
+            llmId: this.form.llmId,
+            enabled: !!this.form.enabled,
+          };
+          if (validator) body.sqlValidatorConfig = validator;
+
+          this.saving = true;
+          this.error = '';
+          try {
+            const res = await fetch('/api/v1/data-agents', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify(body),
+            });
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              this.error = data.error || this.t('dataAgents.createFailed', 'Could not create the data agent.');
+              return;
+            }
+            this.closeCreate();
+            await this.load();
+          } catch (_e) {
+            this.error = this.t('dataAgents.createFailed', 'Could not create the data agent.');
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        openAsk(a) {
+          this.askId = a.id;
+          this.askQuestion = this.t('dataAgents.askDefault', 'Tell me about {name}', { name: a.name || 'this dataset' });
+          this.askResult = null;
+          this.askError = '';
+          this.askOpen = true;
+        },
+        closeAsk() {
+          this.askOpen = false;
+          this.askId = '';
+          this.askQuestion = '';
+          this.askResult = null;
+          this.askError = '';
+          this.askRunning = false;
+        },
+
+        async runAsk() {
+          if (!this.askId) return;
+          const q = (this.askQuestion || '').trim();
+          if (!q) {
+            this.askError = this.t('dataAgents.questionRequired', 'Type a question first.');
+            return;
+          }
+          this.askError = '';
+          this.askRunning = true;
+          this.askResult = this.t('dataAgents.running', 'Running…');
+          try {
+            const res = await fetch('/api/v1/data-agents/' + this.askId + '/ask', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ question: q }),
+            });
+            const payload = await res.json().catch(() => null);
+            this.askResult = JSON.stringify(payload, null, 2);
+          } catch (e) {
+            this.askResult = 'Error: ' + e;
+          } finally {
+            this.askRunning = false;
+          }
+        },
+
+        async openDelete(a) {
+          const ok = await window.sofiaConfirm({
+            title: this.t('dataAgents.deleteTitle', 'Delete data agent'),
+            message: this.t('dataAgents.deleteConfirm', 'Delete this data agent and all its invocations?'),
+            confirmText: this.t('common.delete', 'Delete'),
+            danger: true,
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            await fetch('/api/v1/data-agents/' + a.id, { method: 'DELETE', credentials: 'include' });
+            await this.load();
+          } finally {
+            this.saving = false;
+          }
+        },
+      }));
+    });
+  </script>
+
+  <style>
+    .g2-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .g2-field--span { grid-column: 1 / -1; }
+    .g2-code-block {
+      background: var(--g2-bg-elev, var(--bg-elev, #0f1419));
+      border: 1px solid var(--g2-border, var(--border, #2a3340));
+      border-radius: 0.375rem;
+      padding: 0.75rem;
+      font-size: 0.75rem;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 0;
+      max-height: 24rem;
+    }
+  </style>
+</V2Layout>

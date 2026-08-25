@@ -7,10 +7,7 @@ export const prerender = true;
 
 <V2Layout title="Knowledge" activeSection="Discover" activeRail="Knowledge">
   <PageStyles />
-  <!--
-    Knowledge v2 — collections for RAG / sync sources / graph memory.
-    Deferred (v1 only for now): Cytoscape graph explorer, findings / Data Intelligence UI.
-  -->
+  <!-- Knowledge v2 — collections for RAG / sync sources / graph memory + graph explorer / findings. -->
   <div class="g2-page" x-data="g2Knowledge()" x-init="load()" data-testid="v2-knowledge-page">
     <header class="g2-page__header">
       <div>
@@ -395,7 +392,7 @@ export const prerender = true;
               <span class="g2-field__label" x-text="t('knowledge.graphConfig', 'graph_config (JSON)')"></span>
               <textarea x-model="form.graph_config_text" rows="4" class="g2-input g2-cell-mono" placeholder='{"schema_hint":"entities and relations…","max_traversal_depth":5}' data-testid="v2-knowledge-form-graph-json"></textarea>
             </label>
-            <p class="g2-field__hint g2-field--span" x-text="t('knowledge.graphDeferred', 'Cytoscape graph explorer / findings UI is deferred — use v1 /knowledge after create.')"></p>
+            <p class="g2-field__hint g2-field--span" x-text="t('knowledge.graphCreateHint', 'After create, open the collection to explore nodes, edges and the graph view.')"></p>
           </div>
 
           <p x-show="!editing && form.source_type === 'files'" class="g2-field__hint" x-text="t('knowledge.uploadAfterCreate', 'Upload documents from the detail view after create.')"></p>
@@ -425,53 +422,214 @@ export const prerender = true;
         </header>
         <div class="g2-dialog__body" x-show="detail">
           <div class="g2-detail-actions">
-            <label class="g2-btn g2-btn--primary" data-testid="v2-knowledge-upload">
+            <label class="g2-btn g2-btn--primary" x-show="detail && sourceType(detail) !== 'graph'" data-testid="v2-knowledge-upload">
               <span x-text="t('common.upload', 'Upload')"></span>
               <input type="file" class="g2-sr-only" multiple @change="uploadDocs($event)" :disabled="!!saving" />
             </label>
             <button type="button" class="g2-btn" x-show="detail && isSyncable(sourceType(detail))" @click="syncOne(detail)" :disabled="!!saving" data-testid="v2-knowledge-sync" x-text="t('common.sync', 'Sync')"></button>
-            <button type="button" class="g2-btn" @click="reindex(detail)" :disabled="!!saving" data-testid="v2-knowledge-detail-reindex" x-text="t('common.reindex', 'Reindex')"></button>
+            <button type="button" class="g2-btn" x-show="detail && sourceType(detail) !== 'graph'" @click="reindex(detail)" :disabled="!!saving" data-testid="v2-knowledge-detail-reindex" x-text="t('common.reindex', 'Reindex')"></button>
             <button type="button" class="g2-btn" @click="openEdit(detail)" data-testid="v2-knowledge-detail-edit" x-text="t('common.edit', 'Edit')"></button>
             <button type="button" class="g2-btn g2-btn--danger" @click="deleteOne(detail, true)" :disabled="!!saving" data-testid="v2-knowledge-detail-delete" x-text="t('common.delete', 'Delete')"></button>
           </div>
-          <p x-show="detail && sourceType(detail) === 'graph'" class="g2-field__hint" x-text="t('knowledge.graphExplorerDeferred', 'Graph explorer / findings deferred to v1 /knowledge.')"></p>
           <p x-show="detailError" x-cloak class="g2-error" x-text="detailError"></p>
 
-          <h3 class="g2-section-title" x-text="t('common.documents', 'Documents')"></h3>
-          <div class="g2-toolbar">
-            <div class="g2-toolbar__search">
-              <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
-              <input x-model="docQ" @input="docPage = 1" type="search" :placeholder="t('knowledge.filterDocs', 'Filter documents…')" class="g2-input" data-testid="v2-knowledge-docs-search" />
+          <!-- Graph explorer -->
+          <div x-show="detail && sourceType(detail) === 'graph'" x-cloak class="g2-graph-panel" data-testid="v2-knowledge-graph-panel">
+            <div class="g2-graph-meta">
+              <span class="g2-cell-muted" x-text="graphCountsLabel()" data-testid="v2-knowledge-graph-counts"></span>
             </div>
-            <span class="g2-toolbar__count" x-text="t('knowledge.docsCount', '{n} docs', { n: filteredDocs.length })"></span>
+            <div class="g2-tabs" role="tablist" :aria-label="t('knowledge.graphTabsAria', 'Graph views')">
+              <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': graphTab === 'nodes' }" :aria-selected="graphTab === 'nodes'" @click="switchGraphTab('nodes')" data-testid="v2-knowledge-graph-tab-nodes" x-text="t('knowledge.graphTabNodes', 'Nodes')"></button>
+              <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': graphTab === 'edges' }" :aria-selected="graphTab === 'edges'" @click="switchGraphTab('edges')" data-testid="v2-knowledge-graph-tab-edges" x-text="t('knowledge.graphTabEdges', 'Edges')"></button>
+              <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': graphTab === 'graphview' }" :aria-selected="graphTab === 'graphview'" @click="switchGraphTab('graphview')" data-testid="v2-knowledge-graph-tab-view" x-text="t('knowledge.graphTabView', 'Graph view')"></button>
+              <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': graphTab === 'settings' }" :aria-selected="graphTab === 'settings'" @click="switchGraphTab('settings')" data-testid="v2-knowledge-graph-tab-settings" x-text="t('knowledge.graphTabSettings', 'Settings')"></button>
+            </div>
+
+            <div x-show="graphTab === 'nodes'" data-testid="v2-knowledge-graph-nodes">
+              <div class="g2-toolbar">
+                <div class="g2-toolbar__search">
+                  <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
+                  <input x-model="graphNodeQ" @keydown.enter.prevent="loadGraphNodes()" type="search" :placeholder="t('knowledge.graphSearchNodes', 'Search nodes…')" class="g2-input" data-testid="v2-knowledge-graph-node-search" />
+                </div>
+                <button type="button" class="g2-btn g2-btn--ghost" @click="loadGraphNodes()" :disabled="!!graphNodesLoading" data-testid="v2-knowledge-graph-nodes-refresh" x-text="t('common.refresh', 'Refresh')"></button>
+              </div>
+              <div class="g2-table-wrap">
+                <div x-show="graphNodesLoading" class="g2-empty" x-text="t('knowledge.graphLoadingNodes', 'Loading nodes…')"></div>
+                <table x-show="!graphNodesLoading && graphNodes.length" class="g2-table" data-testid="v2-knowledge-graph-nodes-table">
+                  <thead>
+                    <tr>
+                      <th x-text="t('common.name', 'Name')"></th>
+                      <th x-text="t('knowledge.graphLabel', 'Label')"></th>
+                      <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <template x-for="n in graphNodes" :key="n.id">
+                      <tr>
+                        <td><span class="g2-cell-mono" x-text="n.name"></span></td>
+                        <td x-text="n.label || '—'"></td>
+                        <td class="g2-table__td-actions">
+                          <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="deleteGraphNode(n)" :disabled="!!saving" data-testid="v2-knowledge-graph-node-delete">🗑</button>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+                <p x-show="!graphNodesLoading && !graphNodes.length" class="g2-empty" x-text="t('knowledge.graphNoNodes', 'No nodes yet.')"></p>
+              </div>
+            </div>
+
+            <div x-show="graphTab === 'edges'" data-testid="v2-knowledge-graph-edges">
+              <div class="g2-toolbar">
+                <button type="button" class="g2-btn g2-btn--ghost" @click="loadGraphEdges()" :disabled="!!graphEdgesLoading" data-testid="v2-knowledge-graph-edges-refresh" x-text="t('common.refresh', 'Refresh')"></button>
+              </div>
+              <div class="g2-table-wrap">
+                <div x-show="graphEdgesLoading" class="g2-empty" x-text="t('knowledge.graphLoadingEdges', 'Loading edges…')"></div>
+                <table x-show="!graphEdgesLoading && graphEdges.length" class="g2-table" data-testid="v2-knowledge-graph-edges-table">
+                  <thead>
+                    <tr>
+                      <th x-text="t('knowledge.graphRelType', 'Rel type')"></th>
+                      <th x-text="t('knowledge.graphSource', 'Source')"></th>
+                      <th x-text="t('knowledge.graphTarget', 'Target')"></th>
+                      <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <template x-for="e in graphEdges" :key="e.id">
+                      <tr>
+                        <td><span class="g2-cell-mono" x-text="e.rel_type || e.relType || '—'"></span></td>
+                        <td class="g2-cell-muted" x-text="edgeEndpoint(e, 'source')"></td>
+                        <td class="g2-cell-muted" x-text="edgeEndpoint(e, 'target')"></td>
+                        <td class="g2-table__td-actions">
+                          <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="deleteGraphEdge(e)" :disabled="!!saving" data-testid="v2-knowledge-graph-edge-delete">🗑</button>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+                <p x-show="!graphEdgesLoading && !graphEdges.length" class="g2-empty" x-text="t('knowledge.graphNoEdges', 'No edges yet.')"></p>
+              </div>
+            </div>
+
+            <div x-show="graphTab === 'graphview'" data-testid="v2-knowledge-graph-view">
+              <div class="g2-toolbar">
+                <span class="g2-toolbar__count" x-text="graphViewStats" data-testid="v2-knowledge-graph-view-stats"></span>
+                <button type="button" class="g2-btn g2-btn--ghost" @click="loadGraphView()" :disabled="!!graphViewLoading" data-testid="v2-knowledge-graph-view-refresh" x-text="t('common.refresh', 'Refresh')"></button>
+              </div>
+              <div x-ref="graphCanvas" class="g2-graph-canvas" data-testid="v2-knowledge-graph-canvas"></div>
+              <p class="g2-field__hint" x-text="t('knowledge.graphCyHint', 'Powered by Cytoscape.js. Nodes colored by label; click a node for details.')"></p>
+            </div>
+
+            <div x-show="graphTab === 'settings'" data-testid="v2-knowledge-graph-settings">
+              <div class="g2-form-grid">
+                <label class="g2-field g2-field--span g2-check">
+                  <input type="checkbox" class="g2-checkbox" x-model="graphWriteEnabled" data-testid="v2-knowledge-graph-write-enabled" />
+                  <span x-text="t('knowledge.graphWriteEnabled', 'Allow agent writes (graph_write_enabled)')"></span>
+                </label>
+                <label class="g2-field g2-field--span">
+                  <span class="g2-field__label" x-text="t('knowledge.graphConfig', 'graph_config (JSON)')"></span>
+                  <textarea x-model="graphSettingsConfigText" rows="6" class="g2-input g2-cell-mono" data-testid="v2-knowledge-graph-settings-json"></textarea>
+                </label>
+              </div>
+              <p x-show="graphSettingsMsg" class="g2-field__hint" x-text="graphSettingsMsg" data-testid="v2-knowledge-graph-settings-msg"></p>
+              <div class="g2-detail-actions" style="margin-top:0.75rem">
+                <button type="button" class="g2-btn g2-btn--primary" @click="saveGraphSettings()" :disabled="!!saving" data-testid="v2-knowledge-graph-settings-save" x-text="t('common.save', 'Save')"></button>
+              </div>
+            </div>
           </div>
-          <div class="g2-table-wrap">
-            <div x-show="docsLoading" class="g2-empty" x-text="t('knowledge.loadingDocs', 'Loading documents…')"></div>
-            <table x-show="!docsLoading && pagedDocs.length" class="g2-table" data-testid="v2-knowledge-docs-table">
-              <thead>
-                <tr>
-                  <th x-text="t('common.name', 'Name')"></th>
-                  <th x-text="t('common.status', 'Status')"></th>
-                  <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
-                </tr>
-              </thead>
-              <tbody>
-                <template x-for="d in pagedDocs" :key="d.id">
+
+          <!-- Findings / Data Intelligence -->
+          <details
+            x-show="detail && discoveryProfile(detail) !== 'off'"
+            x-cloak
+            class="g2-findings"
+            :open="findingsOpen"
+            data-testid="v2-knowledge-findings-panel"
+          >
+            <summary class="g2-findings__summary" @click.prevent="findingsOpen = !findingsOpen">
+              <span x-text="t('knowledge.findingsTitle', 'Data Intelligence')"></span>
+              <span class="g2-cell-muted" x-text="findingsTotal ? '(' + findingsTotal + ')' : ''" data-testid="v2-knowledge-findings-count"></span>
+            </summary>
+            <div class="g2-findings__body" x-show="findingsOpen">
+              <div class="g2-toolbar">
+                <select x-model="findingsStatus" @change="loadFindings()" class="g2-input g2-input--select" data-testid="v2-knowledge-findings-status">
+                  <option value="" x-text="t('knowledge.findingsAllStatuses', 'All statuses')"></option>
+                  <option value="suggested">suggested</option>
+                  <option value="in_review">in_review</option>
+                  <option value="validated">validated</option>
+                  <option value="rejected">rejected</option>
+                </select>
+                <select x-model="findingsType" @change="loadFindings()" class="g2-input g2-input--select" data-testid="v2-knowledge-findings-type">
+                  <option value="" x-text="t('knowledge.findingsAllTypes', 'All types')"></option>
+                  <option value="pii">pii</option>
+                  <option value="glossary_term">glossary_term</option>
+                  <option value="data_product_candidate">data_product_candidate</option>
+                </select>
+                <button type="button" class="g2-btn g2-btn--primary" @click="runDiscoveryScan()" :disabled="!!saving" data-testid="v2-knowledge-findings-scan" x-text="t('knowledge.findingsRunScan', 'Run discovery scan')"></button>
+                <button type="button" class="g2-btn g2-btn--ghost" @click="loadFindings()" :disabled="!!findingsLoading" data-testid="v2-knowledge-findings-refresh" x-text="t('common.refresh', 'Refresh')"></button>
+              </div>
+              <div x-show="findingsLoading" class="g2-empty" x-text="t('knowledge.findingsLoading', 'Loading findings…')"></div>
+              <div x-show="!findingsLoading && !findings.length" class="g2-empty" x-text="t('knowledge.findingsEmpty', 'No findings yet. Run a scan after documents are ready.')" data-testid="v2-knowledge-findings-empty"></div>
+              <template x-for="f in findings" :key="f.id">
+                <div class="g2-finding-card" :data-finding-id="f.id" data-testid="v2-knowledge-findings-item">
+                  <div class="g2-finding-card__head">
+                    <span class="g2-badge" :class="findingStatusClass(f.status)" x-text="f.status || 'suggested'"></span>
+                    <span class="g2-badge g2-badge--neutral" x-text="f.finding_type || f.findingType || ''"></span>
+                    <span class="g2-cell-muted" x-text="findingMetaLine(f)"></span>
+                  </div>
+                  <div class="g2-finding-card__title" x-text="findingSummary(f)"></div>
+                  <div class="g2-cell-muted" x-text="findingEvidence(f)"></div>
+                  <div class="g2-finding-card__actions">
+                    <div class="g2-finding-card__actions-inner" x-show="!isFindingTerminal(f)">
+                      <button type="button" class="g2-btn g2-btn--primary" @click="patchFinding(f, 'validated')" :disabled="!!saving" data-testid="v2-knowledge-findings-validate" x-text="t('knowledge.findingsValidate', 'Validate')"></button>
+                      <button type="button" class="g2-btn" @click="patchFinding(f, 'in_review')" :disabled="!!saving" data-testid="v2-knowledge-findings-review" x-text="t('knowledge.findingsReview', 'Review')"></button>
+                      <button type="button" class="g2-btn g2-btn--danger" @click="patchFinding(f, 'rejected')" :disabled="!!saving" data-testid="v2-knowledge-findings-reject" x-text="t('knowledge.findingsReject', 'Reject')"></button>
+                    </div>
+                    <button type="button" class="g2-btn" x-show="isFindingTerminal(f)" @click="patchFinding(f, 'in_review')" :disabled="!!saving" data-testid="v2-knowledge-findings-reopen" x-text="t('knowledge.findingsReopen', 'Reopen')"></button>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </details>
+
+          <!-- Documents (hidden for graph) -->
+          <div x-show="detail && sourceType(detail) !== 'graph'" data-testid="v2-knowledge-docs-section">
+            <h3 class="g2-section-title" x-text="t('common.documents', 'Documents')"></h3>
+            <div class="g2-toolbar">
+              <div class="g2-toolbar__search">
+                <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
+                <input x-model="docQ" @input="docPage = 1" type="search" :placeholder="t('knowledge.filterDocs', 'Filter documents…')" class="g2-input" data-testid="v2-knowledge-docs-search" />
+              </div>
+              <span class="g2-toolbar__count" x-text="t('knowledge.docsCount', '{n} docs', { n: filteredDocs.length })"></span>
+            </div>
+            <div class="g2-table-wrap">
+              <div x-show="docsLoading" class="g2-empty" x-text="t('knowledge.loadingDocs', 'Loading documents…')"></div>
+              <table x-show="!docsLoading && pagedDocs.length" class="g2-table" data-testid="v2-knowledge-docs-table">
+                <thead>
                   <tr>
-                    <td><span class="g2-cell-mono" x-text="docName(d)"></span></td>
-                    <td><span class="g2-status" :class="statusClass(pgText(d.status) || 'pending')" x-text="pgText(d.status) || '—'"></span></td>
-                    <td class="g2-table__td-actions">
-                      <button type="button" class="g2-icon-btn" :title="t('common.retry', 'Retry')" @click="retryDoc(d)" :disabled="!!saving" data-testid="v2-knowledge-doc-retry">⟳</button>
-                      <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="deleteDoc(d)" :disabled="!!saving" data-testid="v2-knowledge-doc-delete">🗑</button>
-                    </td>
+                    <th x-text="t('common.name', 'Name')"></th>
+                    <th x-text="t('common.status', 'Status')"></th>
+                    <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
                   </tr>
-                </template>
-              </tbody>
-            </table>
-            <p x-show="!docsLoading && !filteredDocs.length" class="g2-empty" x-text="t('knowledge.noDocuments', 'No documents yet.')"></p>
-            <div class="g2-pager" x-show="!docsLoading && filteredDocs.length > docLimit" data-testid="v2-knowledge-docs-pager">
-              <button type="button" class="g2-btn g2-btn--ghost" @click="docPage = Math.max(1, docPage - 1)" :disabled="!!(docPage <= 1)" data-testid="v2-knowledge-docs-prev" x-text="t('common.prev', 'Prev')"></button>
-              <button type="button" class="g2-btn g2-btn--ghost" @click="docPage = docPage + 1" :disabled="!!(docPage * docLimit >= filteredDocs.length)" data-testid="v2-knowledge-docs-next" x-text="t('common.next', 'Next')"></button>
+                </thead>
+                <tbody>
+                  <template x-for="d in pagedDocs" :key="d.id">
+                    <tr>
+                      <td><span class="g2-cell-mono" x-text="docName(d)"></span></td>
+                      <td><span class="g2-status" :class="statusClass(pgText(d.status) || 'pending')" x-text="pgText(d.status) || '—'"></span></td>
+                      <td class="g2-table__td-actions">
+                        <button type="button" class="g2-icon-btn" :title="t('common.retry', 'Retry')" @click="retryDoc(d)" :disabled="!!saving" data-testid="v2-knowledge-doc-retry">⟳</button>
+                        <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="deleteDoc(d)" :disabled="!!saving" data-testid="v2-knowledge-doc-delete">🗑</button>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+              <p x-show="!docsLoading && !filteredDocs.length" class="g2-empty" x-text="t('knowledge.noDocuments', 'No documents yet.')"></p>
+              <div class="g2-pager" x-show="!docsLoading && filteredDocs.length > docLimit" data-testid="v2-knowledge-docs-pager">
+                <button type="button" class="g2-btn g2-btn--ghost" @click="docPage = Math.max(1, docPage - 1)" :disabled="!!(docPage <= 1)" data-testid="v2-knowledge-docs-prev" x-text="t('common.prev', 'Prev')"></button>
+                <button type="button" class="g2-btn g2-btn--ghost" @click="docPage = docPage + 1" :disabled="!!(docPage * docLimit >= filteredDocs.length)" data-testid="v2-knowledge-docs-next" x-text="t('common.next', 'Next')"></button>
+              </div>
             </div>
           </div>
         </div>
@@ -514,6 +672,27 @@ export const prerender = true;
         docLimit: 10,
         form: {},
 
+        graphTab: 'nodes',
+        graphNodes: [],
+        graphEdges: [],
+        graphNodesLoading: false,
+        graphEdgesLoading: false,
+        graphViewLoading: false,
+        graphViewStats: '',
+        graphNodeQ: '',
+        graphWriteEnabled: false,
+        graphSettingsConfigText: '',
+        graphSettingsMsg: '',
+        graphCy: null,
+        graphNodeNameById: {},
+
+        findings: [],
+        findingsTotal: 0,
+        findingsLoading: false,
+        findingsStatus: '',
+        findingsType: '',
+        findingsOpen: true,
+
         blankForm() {
           return {
             name: '',
@@ -549,6 +728,7 @@ export const prerender = true;
             microsoft365_folder_path: '',
             microsoft365_inline_json: '',
             graph_config_text: '{"schema_hint":"","max_traversal_depth":5}',
+            graph_write_enabled: false,
           };
         },
 
@@ -584,6 +764,16 @@ export const prerender = true;
         },
         isSyncable(st) {
           return ['s3', 'drive', 'git', 'web', 'rss', 'microsoft365'].includes(st);
+        },
+        discoveryProfile(k) {
+          return String(this.pgText(k?.discoveryProfile || k?.discovery_profile) || 'off').toLowerCase();
+        },
+        graphCountsLabel() {
+          const k = this.detail;
+          if (!k) return '';
+          const nodes = k.nodeCount ?? k.node_count ?? this.graphNodes.length ?? 0;
+          const edges = k.edgeCount ?? k.edge_count ?? this.graphEdges.length ?? 0;
+          return `${nodes} nodes · ${edges} edges`;
         },
         syncPath(st) {
           return {
@@ -718,6 +908,13 @@ export const prerender = true;
           this.editingId = k.id;
           this.error = '';
           this.probeMsg = '';
+          let graphText = '{"schema_hint":"","max_traversal_depth":5}';
+          const cfg = k.graphConfig || k.graph_config;
+          if (cfg) {
+            try {
+              graphText = typeof cfg === 'string' ? cfg : JSON.stringify(cfg, null, 2);
+            } catch (_e) { /* keep default */ }
+          }
           this.form = {
             ...this.blankForm(),
             name: k.name || '',
@@ -728,6 +925,8 @@ export const prerender = true;
             extraction_ocr_mode: this.pgText(k.extractionOcrMode || k.extraction_ocr_mode) || 'inherit',
             discovery_profile: this.pgText(k.discoveryProfile || k.discovery_profile) || 'off',
             sync_schedule: this.pgText(k.syncSchedule || k.sync_schedule),
+            graph_config_text: graphText,
+            graph_write_enabled: !!(k.graphWriteEnabled ?? k.graph_write_enabled),
           };
           this.modalOpen = true;
         },
@@ -1030,6 +1229,12 @@ export const prerender = true;
           };
           if (this.form.source_type !== 'graph') body.embedding_llm_id = this.form.embedding_llm_id;
           if (this.isSyncable(this.form.source_type)) body.sync_schedule = this.form.sync_schedule || '';
+          if (this.form.source_type === 'graph') {
+            const cfg = this.parseGraphConfig();
+            if (cfg.__error) { this.error = cfg.__error; this.saving = false; return; }
+            body.graph_config = cfg;
+            body.graph_write_enabled = !!this.form.graph_write_enabled;
+          }
           try {
             const res = await fetch('/api/v1/knowledge/' + this.editingId, {
               method: 'PUT',
@@ -1060,28 +1265,75 @@ export const prerender = true;
           this.detailError = '';
           this.docQ = '';
           this.docPage = 1;
+          this.graphTab = 'nodes';
+          this.graphNodeQ = '';
+          this.graphViewStats = '';
+          this.findingsStatus = '';
+          this.findingsType = '';
+          this.findingsOpen = true;
+          this.initGraphSettingsFromDetail(k);
           await this.refreshDetail(k.id);
         },
         closeDetail() {
+          this.destroyGraphCy();
           this.detailOpen = false;
           this.detail = null;
           this.docs = [];
+          this.graphNodes = [];
+          this.graphEdges = [];
+          this.findings = [];
+          this.findingsTotal = 0;
+        },
+        initGraphSettingsFromDetail(k) {
+          if (!k) return;
+          this.graphWriteEnabled = !!(k.graphWriteEnabled ?? k.graph_write_enabled);
+          const cfg = k.graphConfig || k.graph_config;
+          if (cfg) {
+            try {
+              this.graphSettingsConfigText = typeof cfg === 'string' ? cfg : JSON.stringify(cfg, null, 2);
+            } catch (_e) {
+              this.graphSettingsConfigText = '{"schema_hint":"","max_traversal_depth":5}';
+            }
+          } else {
+            this.graphSettingsConfigText = '{"schema_hint":"","max_traversal_depth":5}';
+          }
+          this.graphSettingsMsg = '';
         },
         async refreshDetail(id) {
           if (!id) return;
           this.docsLoading = true;
           try {
-            const [dr, gr] = await Promise.all([
-              fetch(`/api/v1/knowledge/${id}/documents`, { credentials: 'include' }),
-              fetch(`/api/v1/knowledge/${id}`, { credentials: 'include' }),
-            ]);
-            this.docs = (dr.ok ? await dr.json() : []) || [];
-            if (gr.ok) {
-              const g = await gr.json();
-              this.detail = { ...this.detail, ...g };
-              if (Array.isArray(g.documents) && g.documents.length && !this.docs.length) {
-                this.docs = g.documents;
+            const isGraph = this.detail && this.sourceType(this.detail) === 'graph';
+            const fetches = [fetch(`/api/v1/knowledge/${id}`, { credentials: 'include' })];
+            if (!isGraph) fetches.unshift(fetch(`/api/v1/knowledge/${id}/documents`, { credentials: 'include' }));
+            const results = await Promise.all(fetches);
+            if (!isGraph) {
+              const dr = results[0];
+              const gr = results[1];
+              this.docs = (dr.ok ? await dr.json() : []) || [];
+              if (gr.ok) {
+                const g = await gr.json();
+                this.detail = { ...this.detail, ...g };
+                this.initGraphSettingsFromDetail(this.detail);
+                if (Array.isArray(g.documents) && g.documents.length && !this.docs.length) {
+                  this.docs = g.documents;
+                }
               }
+            } else {
+              const gr = results[0];
+              if (gr.ok) {
+                const g = await gr.json();
+                this.detail = { ...this.detail, ...g };
+                this.initGraphSettingsFromDetail(this.detail);
+              }
+              this.docs = [];
+              await this.switchGraphTab(this.graphTab || 'nodes');
+            }
+            if (this.discoveryProfile(this.detail) !== 'off') {
+              await this.loadFindings();
+            } else {
+              this.findings = [];
+              this.findingsTotal = 0;
             }
           } catch (_e) {
             this.docs = [];
@@ -1092,6 +1344,393 @@ export const prerender = true;
         async loadDocs() {
           if (!this.detail?.id) return;
           await this.refreshDetail(this.detail.id);
+        },
+
+        async switchGraphTab(tab) {
+          this.graphTab = tab;
+          if (tab === 'nodes') await this.loadGraphNodes();
+          else if (tab === 'edges') await this.loadGraphEdges();
+          else if (tab === 'graphview') {
+            await this.$nextTick();
+            await this.loadGraphView();
+          }
+        },
+        edgeEndpoint(e, which) {
+          const id = which === 'source'
+            ? (e.source_node_id || e.sourceNodeId || e.source || '')
+            : (e.target_node_id || e.targetNodeId || e.target || '');
+          return this.graphNodeNameById[id] || String(id).slice(0, 8) || '—';
+        },
+        async loadGraphNodes() {
+          if (!this.detail?.id) return;
+          this.graphNodesLoading = true;
+          try {
+            const q = (this.graphNodeQ || '').trim();
+            const url = q
+              ? `/api/v1/knowledge/${this.detail.id}/graph/nodes?q=${encodeURIComponent(q)}`
+              : `/api/v1/knowledge/${this.detail.id}/graph/nodes`;
+            const res = await fetch(url, { credentials: 'include' });
+            if (!res.ok) {
+              this.graphNodes = [];
+              this.detailError = `Could not load nodes (${res.status}).`;
+              return;
+            }
+            const rows = await res.json();
+            this.graphNodes = Array.isArray(rows) ? rows : (rows?.items || []);
+            const map = {};
+            this.graphNodes.forEach((n) => { if (n?.id) map[n.id] = n.name; });
+            this.graphNodeNameById = { ...this.graphNodeNameById, ...map };
+          } catch (e) {
+            this.graphNodes = [];
+            this.detailError = e.message || 'Could not load nodes.';
+          } finally {
+            this.graphNodesLoading = false;
+          }
+        },
+        async loadGraphEdges() {
+          if (!this.detail?.id) return;
+          this.graphEdgesLoading = true;
+          try {
+            if (!Object.keys(this.graphNodeNameById).length) {
+              await this.loadGraphNodes();
+            }
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/graph/edges`, { credentials: 'include' });
+            if (!res.ok) {
+              this.graphEdges = [];
+              this.detailError = `Could not load edges (${res.status}).`;
+              return;
+            }
+            const rows = await res.json();
+            this.graphEdges = Array.isArray(rows) ? rows : (rows?.items || []);
+          } catch (e) {
+            this.graphEdges = [];
+            this.detailError = e.message || 'Could not load edges.';
+          } finally {
+            this.graphEdgesLoading = false;
+          }
+        },
+        destroyGraphCy() {
+          if (this.graphCy) {
+            try { this.graphCy.destroy(); } catch (_e) { /* ignore */ }
+            this.graphCy = null;
+          }
+        },
+        async ensureCytoscape() {
+          if (typeof window.cytoscape !== 'undefined') return true;
+          return new Promise((resolve) => {
+            const existing = document.querySelector('script[data-v2-cytoscape]');
+            if (existing) {
+              existing.addEventListener('load', () => resolve(typeof window.cytoscape !== 'undefined'));
+              existing.addEventListener('error', () => resolve(false));
+              return;
+            }
+            const s = document.createElement('script');
+            s.src = 'https://unpkg.com/cytoscape@3.30.2/dist/cytoscape.min.js';
+            s.async = true;
+            s.dataset.v2Cytoscape = '1';
+            s.onload = () => resolve(typeof window.cytoscape !== 'undefined');
+            s.onerror = () => resolve(false);
+            document.head.appendChild(s);
+          });
+        },
+        async loadGraphView() {
+          if (!this.detail?.id) return;
+          this.graphViewLoading = true;
+          this.graphViewStats = this.t('knowledge.graphLoadingView', 'Loading…');
+          try {
+            const ok = await this.ensureCytoscape();
+            if (!ok) {
+              this.graphViewStats = this.t('knowledge.graphCyMissing', 'Cytoscape failed to load');
+              return;
+            }
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/graph/render?max_nodes=200`, {
+              credentials: 'include',
+            });
+            if (!res.ok) {
+              this.graphViewStats = `Error ${res.status}`;
+              return;
+            }
+            const data = await res.json();
+            const nodes = data.nodes || [];
+            const edges = data.edges || [];
+            await this.$nextTick();
+            this.renderCytoscape(nodes, edges);
+            if (this.graphCy) {
+              try { this.graphCy.resize(); this.graphCy.fit(undefined, 30); } catch (_e) { /* ignore */ }
+            }
+            const trunc = data.truncated ? ' (truncated)' : '';
+            this.graphViewStats = `${nodes.length} nodes · ${edges.length} edges${trunc}`;
+          } catch (e) {
+            this.graphViewStats = this.t('knowledge.graphViewError', 'Network error');
+            console.error('loadGraphView', e);
+          } finally {
+            this.graphViewLoading = false;
+          }
+        },
+        renderCytoscape(nodes, edges) {
+          const container = this.$refs.graphCanvas;
+          if (!container || typeof window.cytoscape === 'undefined') return;
+          this.destroyGraphCy();
+          const cyNodes = nodes.map((n) => ({
+            data: { id: n.id, label: n.name, kind: n.label, props: n.properties || {} },
+          }));
+          const cyEdges = edges.map((e) => ({
+            data: {
+              id: e.id,
+              source: e.source || e.source_node_id || e.sourceNodeId,
+              target: e.target || e.target_node_id || e.targetNodeId,
+              label: e.rel_type || e.relType || '',
+            },
+          }));
+          this.graphCy = window.cytoscape({
+            container,
+            elements: { nodes: cyNodes, edges: cyEdges },
+            layout: { name: 'cose', animate: false, fit: true, padding: 30 },
+            style: [
+              { selector: 'node', style: { 'background-color': '#3b82f6', label: 'data(label)', color: '#0f172a', 'font-size': 10, 'text-wrap': 'wrap', 'text-max-width': 80 } },
+              { selector: 'node[kind = "Person"]', style: { 'background-color': '#10b981' } },
+              { selector: 'node[kind = "Organization"]', style: { 'background-color': '#f59e0b' } },
+              { selector: 'node[kind = "Location"]', style: { 'background-color': '#ef4444' } },
+              { selector: 'node[kind = "Concept"]', style: { 'background-color': '#8b5cf6' } },
+              { selector: 'edge', style: { width: 1.2, 'line-color': '#94a3b8', 'target-arrow-color': '#94a3b8', 'target-arrow-shape': 'triangle', 'curve-style': 'bezier', label: 'data(label)', 'font-size': 8, color: '#475569' } },
+            ],
+            minZoom: 0.2,
+            maxZoom: 3,
+            wheelSensitivity: 0.2,
+          });
+          this.graphCy.on('tap', 'node', (evt) => {
+            const n = evt.target.data();
+            const msg = `${n.label} (${n.kind})\n\n${JSON.stringify(n.props || {}, null, 2)}`;
+            if (window.sofiaConfirm) {
+              window.sofiaConfirm({ title: n.label || 'Node', message: msg, infoOnly: true, confirmText: 'OK' });
+            }
+          });
+        },
+        async deleteGraphNode(n) {
+          if (!this.detail?.id || !n?.id) return;
+          const ok = await window.sofiaConfirm({
+            title: this.t('knowledge.graphDeleteNodeTitle', 'Delete node'),
+            message: this.t('knowledge.graphDeleteNodeConfirm', 'Delete this node and its edges?'),
+            confirmText: this.t('common.delete', 'Delete'),
+            danger: true,
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/graph/nodes/${n.id}`, {
+              method: 'DELETE',
+              credentials: 'include',
+            });
+            if (!res.ok && res.status !== 204) {
+              const data = await res.json().catch(() => ({}));
+              this.detailError = data.error || 'Delete failed.';
+              return;
+            }
+            await this.loadGraphNodes();
+            await this.load();
+            this.detail = this.rows.find((x) => x.id === this.detail.id) || this.detail;
+          } finally {
+            this.saving = false;
+          }
+        },
+        async deleteGraphEdge(e) {
+          if (!this.detail?.id || !e?.id) return;
+          const ok = await window.sofiaConfirm({
+            title: this.t('knowledge.graphDeleteEdgeTitle', 'Delete edge'),
+            message: this.t('knowledge.graphDeleteEdgeConfirm', 'Delete this edge?'),
+            confirmText: this.t('common.delete', 'Delete'),
+            danger: true,
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/graph/edges/${e.id}`, {
+              method: 'DELETE',
+              credentials: 'include',
+            });
+            if (!res.ok && res.status !== 204) {
+              const data = await res.json().catch(() => ({}));
+              this.detailError = data.error || 'Delete failed.';
+              return;
+            }
+            await this.loadGraphEdges();
+            await this.load();
+            this.detail = this.rows.find((x) => x.id === this.detail.id) || this.detail;
+          } finally {
+            this.saving = false;
+          }
+        },
+        async saveGraphSettings() {
+          if (!this.detail?.id) return;
+          let cfg = {};
+          try {
+            cfg = JSON.parse(String(this.graphSettingsConfigText || '').trim() || '{}');
+          } catch (_e) {
+            this.graphSettingsMsg = this.t('knowledge.graphInvalidJson', 'Invalid graph_config JSON.');
+            return;
+          }
+          this.saving = true;
+          this.graphSettingsMsg = this.t('common.saving', 'Saving…');
+          try {
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({
+                name: this.detail.name || '',
+                graph_write_enabled: !!this.graphWriteEnabled,
+                graph_config: cfg,
+              }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.graphSettingsMsg = data.error || 'Save failed.';
+              return;
+            }
+            this.detail = { ...this.detail, ...data, graph_write_enabled: this.graphWriteEnabled, graphWriteEnabled: this.graphWriteEnabled, graph_config: cfg, graphConfig: cfg };
+            this.graphSettingsMsg = this.t('knowledge.graphSettingsSaved', 'Graph settings saved.');
+            await this.load();
+          } catch (e) {
+            this.graphSettingsMsg = e.message || 'Save failed.';
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        findingSummary(f) {
+          const p = f?.payload || {};
+          const type = f?.finding_type || f?.findingType || '';
+          if (type === 'pii') {
+            return `${p.pii_type || 'pii'}${p.column_name ? ' · ' + p.column_name : ''}${p.field ? ' · ' + p.field : ''}${p.sample ? ' · ' + p.sample : ''}`;
+          }
+          if (type === 'glossary_term') return p.term || 'term';
+          if (type === 'data_product_candidate') return `${p.kind || 'dp'}: ${p.name || '—'}`;
+          return type || 'finding';
+        },
+        findingEvidence(f) {
+          const ev = f?.evidence || {};
+          const parts = [];
+          if (ev.file_name) parts.push(ev.file_name);
+          if (ev.column_name) parts.push('col ' + ev.column_name);
+          if (ev.source) parts.push(ev.source);
+          return parts.join(' · ') || '—';
+        },
+        findingMetaLine(f) {
+          const conf = typeof f?.confidence === 'number' ? f.confidence.toFixed(2) : '—';
+          const by = f?.detected_by || f?.detectedBy || '';
+          return `conf ${conf}${by ? ' · ' + by : ''}`;
+        },
+        findingStatusClass(status) {
+          const s = String(status || '').toLowerCase();
+          if (s === 'validated') return 'g2-badge--success';
+          if (s === 'rejected') return 'g2-badge--danger';
+          if (s === 'in_review') return 'g2-badge--warn';
+          return 'g2-badge--neutral';
+        },
+        isFindingTerminal(f) {
+          const s = String(f?.status || '').toLowerCase();
+          return s === 'validated' || s === 'rejected';
+        },
+        async loadFindings() {
+          if (!this.detail?.id) return;
+          if (this.discoveryProfile(this.detail) === 'off') {
+            this.findings = [];
+            this.findingsTotal = 0;
+            return;
+          }
+          this.findingsLoading = true;
+          try {
+            const qs = new URLSearchParams({ limit: '100' });
+            if (this.findingsStatus) qs.set('status', this.findingsStatus);
+            if (this.findingsType) qs.set('finding_type', this.findingsType);
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/findings?${qs}`, {
+              credentials: 'include',
+            });
+            if (!res.ok) {
+              this.findings = [];
+              this.findingsTotal = 0;
+              this.detailError = `Could not load findings (${res.status}).`;
+              return;
+            }
+            const data = await res.json();
+            this.findings = data?.items || [];
+            this.findingsTotal = data?.total ?? this.findings.length;
+          } catch (e) {
+            this.findings = [];
+            this.findingsTotal = 0;
+            this.detailError = e.message || 'Could not load findings.';
+          } finally {
+            this.findingsLoading = false;
+          }
+        },
+        async patchFinding(f, status) {
+          if (!this.detail?.id || !f?.id) return;
+          const title =
+            status === 'validated' ? this.t('knowledge.findingsValidateTitle', 'Validate finding')
+              : status === 'rejected' ? this.t('knowledge.findingsRejectTitle', 'Reject finding')
+              : this.t('knowledge.findingsUpdateTitle', 'Update finding');
+          const message =
+            status === 'validated' ? this.t('knowledge.findingsValidateConfirm', 'Validate this finding and promote it to the certified catalog?')
+              : status === 'rejected' ? this.t('knowledge.findingsRejectConfirm', 'Discard this finding? It will not enter the certified catalog.')
+              : this.t('knowledge.findingsReviewConfirm', 'Move this finding to in review?');
+          const ok = await window.sofiaConfirm({
+            title,
+            message,
+            danger: status === 'rejected',
+            confirmText: status === 'validated' ? this.t('knowledge.findingsValidate', 'Validate')
+              : status === 'rejected' ? this.t('knowledge.findingsReject', 'Reject')
+              : this.t('common.continue', 'Continue'),
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/findings/${f.id}`, {
+              method: 'PATCH',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ status }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.detailError = data.error || 'Update failed.';
+              return;
+            }
+            await this.loadFindings();
+          } catch (e) {
+            this.detailError = e.message || 'Update failed.';
+          } finally {
+            this.saving = false;
+          }
+        },
+        async runDiscoveryScan() {
+          if (!this.detail?.id) return;
+          if (this.discoveryProfile(this.detail) === 'off') {
+            this.detailError = this.t('knowledge.findingsProfileOff', 'Set Data Intelligence to Light (or higher) in Edit first.');
+            return;
+          }
+          const ok = await window.sofiaConfirm({
+            title: this.t('knowledge.findingsScanTitle', 'Run Data Intelligence'),
+            message: this.t('knowledge.findingsScanConfirm', 'Enqueue a discovery scan for this collection?'),
+            confirmText: this.t('knowledge.findingsRunScan', 'Run discovery scan'),
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/discover`, {
+              method: 'POST',
+              credentials: 'include',
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.detailError = data.error || 'Could not queue scan.';
+              return;
+            }
+            setTimeout(() => this.loadFindings(), 1500);
+          } catch (e) {
+            this.detailError = e.message || 'Could not queue scan.';
+          } finally {
+            this.saving = false;
+          }
         },
 
         async uploadDocs(ev) {
@@ -1302,5 +1941,40 @@ export const prerender = true;
     }
     .g2-link-btn:hover { text-decoration: underline; }
     .g2-cell-sub { display: block; font-size: 0.75rem; margin-top: 0.15rem; }
+    .g2-tabs {
+      display: flex; gap: 0.15rem; margin: 0.5rem 0 0.75rem;
+      border-bottom: 1px solid var(--g2-border); flex-wrap: wrap;
+    }
+    .g2-tab {
+      background: transparent; border: 0; border-bottom: 2px solid transparent;
+      color: var(--g2-text-3); font: inherit; font-size: 0.875rem; font-weight: 500;
+      padding: 0.55rem 0.9rem; cursor: pointer; margin-bottom: -1px;
+    }
+    .g2-tab:hover { color: var(--g2-text-1); }
+    .g2-tab--active { color: var(--g2-brand); border-bottom-color: var(--g2-brand); }
+    .g2-graph-panel { margin-bottom: 1.25rem; }
+    .g2-graph-meta { margin-bottom: 0.35rem; }
+    .g2-graph-canvas {
+      height: 420px; border: 1px solid var(--g2-border); border-radius: 8px;
+      background: var(--g2-surface-1, transparent);
+    }
+    .g2-check { display: flex; align-items: center; gap: 0.5rem; }
+    .g2-findings {
+      margin: 0 0 1.25rem; border: 1px solid var(--g2-border); border-radius: 8px;
+      padding: 0 0.85rem 0.85rem;
+    }
+    .g2-findings__summary {
+      cursor: pointer; list-style: none; display: flex; align-items: center; gap: 0.5rem;
+      font-size: 0.9rem; font-weight: 600; padding: 0.75rem 0;
+    }
+    .g2-findings__summary::-webkit-details-marker { display: none; }
+    .g2-finding-card {
+      border: 1px solid var(--g2-border); border-radius: 8px; padding: 0.65rem 0.75rem;
+      margin-bottom: 0.5rem;
+    }
+    .g2-finding-card__head { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-bottom: 0.35rem; }
+    .g2-finding-card__title { font-size: 0.9rem; font-weight: 500; margin-bottom: 0.2rem; }
+    .g2-finding-card__actions { margin-top: 0.5rem; }
+    .g2-finding-card__actions-inner { display: flex; flex-wrap: wrap; gap: 0.4rem; }
   </style>
 </V2Layout>

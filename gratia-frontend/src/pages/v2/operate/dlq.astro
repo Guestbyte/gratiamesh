@@ -265,7 +265,16 @@ export const prerender = true;
         },
 
         async retryJob(j) { await this.jobAction(`/api/v1/admin/background-jobs/${j.id}/retry`, 'POST'); },
-        async deleteJob(j) { await this.jobAction(`/api/v1/admin/background-jobs/${j.id}`, 'DELETE'); },
+        async deleteJob(j) {
+          const ok = await window.sofiaConfirm({
+            title: this.t('common.delete', 'Delete'),
+            message: this.t('dlq.confirmDeleteOne', 'Delete this failed job permanently?'),
+            confirmText: this.t('common.delete', 'Delete'),
+            danger: true,
+          });
+          if (!ok) return;
+          await this.jobAction(`/api/v1/admin/background-jobs/${j.id}`, 'DELETE');
+        },
 
         async jobAction(url, method) {
           try {
@@ -276,6 +285,15 @@ export const prerender = true;
 
         async bulkAction(action) {
           if (!this.selectedIds.length) return;
+          if (action === 'delete') {
+            const ok = await window.sofiaConfirm({
+              title: this.t('common.deleteSelected', 'Delete selected'),
+              message: this.t('dlq.confirmDeleteSelected', 'Delete {n} selected failed job(s)?', { n: this.selectedIds.length }),
+              confirmText: this.t('common.delete', 'Delete'),
+              danger: true,
+            });
+            if (!ok) return;
+          }
           const ids = this.selectedIds.slice(0, 200);
           await fetch(`/api/v1/admin/background-jobs/bulk/${action}`, {
             method: 'POST',
@@ -287,6 +305,15 @@ export const prerender = true;
         },
 
         async filterAction(action) {
+          if (action === 'delete') {
+            const ok = await window.sofiaConfirm({
+              title: this.t('common.deleteAllMatching', 'Delete all matching'),
+              message: this.t('dlq.confirmDeleteMatching', 'Delete all failed jobs matching the current filters?'),
+              confirmText: this.t('common.delete', 'Delete'),
+              danger: true,
+            });
+            if (!ok) return;
+          }
           await fetch(`/api/v1/admin/background-jobs/bulk/${action}-filter`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

@@ -47,7 +47,7 @@ const railItems: Record<string, { id: string; label: string; href: string; avail
     { id: 'Overview', label: 'Overview', href: '/v2/build/overview', available: true },
     { id: 'Models', label: 'Models', href: '/v2/build/models', available: true },
     { id: 'Agents', label: 'Agents', href: '/v2/build/agents', available: true },
-    { id: 'DataAgents', label: 'Data Agents', href: '/v2/build/data-agents', available: false },
+    { id: 'DataAgents', label: 'Data Agents', href: '/v2/build/data-agents', available: true },
     { id: 'Tools', label: 'Tools', href: '/v2/build/tools', available: true },
     { id: 'Sandboxes', label: 'Sandboxes', href: '/v2/build/sandboxes', available: true },
     { id: 'Playground', label: 'Playground', href: '/v2/build/playground', available: true },
@@ -55,6 +55,7 @@ const railItems: Record<string, { id: string; label: string; href: string; avail
   Operate: [
     { id: 'Overview', label: 'Overview', href: '/v2/operate/overview', available: true },
     { id: 'Jobs', label: 'Jobs', href: '/v2/operate/jobs', available: true },
+    { id: 'DLQ', label: 'Failed jobs', href: '/v2/operate/dlq', available: true },
     { id: 'Metrics', label: 'Metrics', href: '/v2/operate/metrics', available: true },
   ],
   Manage: [

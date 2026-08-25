@@ -18,6 +18,9 @@ export const prerender = true;
         <button type="button" class="g2-btn" @click="load()" data-testid="v2-sandboxes-refresh">
           <span x-text="'⟳ ' + t('common.refresh', 'Refresh')"></span>
         </button>
+        <button type="button" class="g2-btn" @click="openInvocations()" data-testid="v2-sandboxes-invocations">
+          <span x-text="t('sandboxes.invocations', 'Invocations')"></span>
+        </button>
         <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-sandboxes-new">
           <span x-text="'+ ' + t('sandboxes.newSandbox', 'New sandbox')"></span>
         </button>
@@ -180,6 +183,7 @@ export const prerender = true;
                     <button type="button" class="g2-menu__item" :title="t('sandboxes.actionPublishHint', 'Publish the current commands snapshot so running MCP pods reload it.')" @click="publish(s); actionMenu = ''" x-text="t('sandboxes.actionPublish', 'Publish snapshot')"></button>
                     <button type="button" class="g2-menu__item" :title="t('sandboxes.actionRestartHint', 'Restart the MCP runner pod(s) without changing the deployment config.')" @click="restart(s); actionMenu = ''" x-text="t('sandboxes.actionRestart', 'Restart pod')"></button>
                     <button type="button" class="g2-menu__item" :title="t('sandboxes.actionLogsHint', 'Show recent logs from the MCP runner pod.')" @click="openLogs(s); actionMenu = ''" x-text="t('sandboxes.actionLogs', 'View logs')"></button>
+                    <button type="button" class="g2-menu__item" :title="t('sandboxes.actionInvocationsHint', 'Show recent tool invocations for this sandbox.')" @click="openInvocations(s); actionMenu = ''" x-text="t('sandboxes.actionInvocations', 'View invocations')"></button>
                     <button type="button" class="g2-menu__item" :title="t('sandboxes.actionStopHint', 'Scale the deployment to 0 replicas (stops the pods, keeps the sandbox).')" @click="stop(s); actionMenu = ''" x-text="t('sandboxes.actionStop', 'Stop (scale to 0)')"></button>
                     <hr class="g2-menu__sep" />
                     <button type="button" class="g2-menu__item g2-menu__item--danger" :title="t('sandboxes.actionDeleteHint', 'Permanently delete this sandbox, its commands, published MCP snapshot, and Kubernetes deployment.')" @click.stop="openDelete(s)" x-text="t('sandboxes.actionDelete', 'Delete sandbox')"></button>
@@ -292,6 +296,73 @@ export const prerender = true;
       </div>
     </div>
 
+    <!-- TOOL INVOCATIONS -->
+    <div x-show="invOpen" x-cloak class="g2-overlay" @click.self="invOpen = false" data-testid="v2-sandboxes-invocations-modal">
+      <div class="g2-dialog g2-dialog--xl" role="dialog" :aria-label="t('sandboxes.invocationsTitle', 'Tool invocations')">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="t('sandboxes.invocationsTitle', 'Tool invocations')"></h2>
+          <button type="button" class="g2-icon-btn" @click="invOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
+        </header>
+        <div class="g2-dialog__body">
+          <p class="g2-dialog__text" x-text="t('sandboxes.invocationsHint', 'Recent MCP tool calls. Filter by sandbox.')"></p>
+          <div class="g2-toolbar">
+            <select x-model="invFilter" class="g2-input g2-input--select" data-testid="v2-sandboxes-invocations-filter">
+              <option value="" x-text="t('sandboxes.invocationsAll', 'All sandboxes')"></option>
+              <template x-for="opt in invSandboxOptions" :key="opt.value">
+                <option :value="opt.value" x-text="opt.label"></option>
+              </template>
+            </select>
+            <button type="button" class="g2-btn" @click="loadInvocations()" data-testid="v2-sandboxes-invocations-refresh" x-text="t('common.refresh', 'Refresh')"></button>
+            <span class="g2-toolbar__count" x-text="t('common.countOf', '{n} of {m}', { n: filteredInvocations.length, m: invRows.length })"></span>
+          </div>
+          <p x-show="invError" x-cloak class="g2-error" x-text="invError"></p>
+          <p x-show="invLoading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></p>
+          <div class="g2-table-wrap" x-show="!invLoading" data-testid="v2-sandboxes-invocations-table">
+            <table class="g2-table">
+              <thead>
+                <tr>
+                  <th x-text="t('sandboxes.invocationsColTime', 'Time')"></th>
+                  <th x-text="t('sandboxes.invocationsColTool', 'Tool')"></th>
+                  <th x-text="t('sandboxes.invocationsColStatus', 'Status')"></th>
+                  <th x-text="t('sandboxes.invocationsColDuration', 'Duration')"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="row in filteredInvocations" :key="row.id">
+                  <tr
+                    @click="invSelected = invSelected && invSelected.id === row.id ? null : row"
+                    :class="{ 'g2-table__tr--active': invSelected && invSelected.id === row.id }"
+                    data-testid="v2-sandboxes-invocations-row"
+                  >
+                    <td class="g2-cell-mono" x-text="invTime(row)"></td>
+                    <td>
+                      <code x-text="invTool(row)"></code>
+                      <div class="g2-cell-muted g2-cell-sub" x-show="invMcp(row)" x-text="invMcp(row)"></div>
+                    </td>
+                    <td>
+                      <span class="g2-badge" :class="invOk(row) ? 'g2-badge--success' : 'g2-badge--danger'" x-text="invOk(row) ? t('sandboxes.invocationsOk', 'OK') : t('sandboxes.invocationsError', 'Error')"></span>
+                    </td>
+                    <td class="g2-cell-mono" x-text="invMs(row) + ' ms'"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+            <p x-show="!filteredInvocations.length" class="g2-empty" data-testid="v2-sandboxes-invocations-empty" x-text="t('sandboxes.invocationsEmpty', 'No invocations match the current filter.')"></p>
+          </div>
+          <pre
+            x-show="invSelected"
+            x-cloak
+            class="g2-pre"
+            data-testid="v2-sandboxes-invocations-detail"
+            x-text="invDetailText(invSelected)"
+          ></pre>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn" @click="invOpen = false" x-text="t('common.close', 'Close')"></button>
+        </footer>
+      </div>
+    </div>
+
     <!-- COMMANDS LIST -->
     <div x-show="cmdsOpen" x-cloak class="g2-overlay" @click.self="closeCommands()">
       <div class="g2-dialog g2-dialog--xl" role="dialog" :aria-label="t('sandboxes.commandsTitle', 'Sandbox commands')">
@@ -302,7 +373,7 @@ export const prerender = true;
         <div class="g2-dialog__body">
           <p class="g2-dialog__text" x-text="t('sandboxes.commandsIntro', 'Commands for {name}. Publish after edits so MCP pods reload the snapshot.', { name: cmdsLabel })"></p>
           <div class="g2-header-actions" style="justify-content:flex-end">
-            <button type="button" class="g2-btn g2-btn--primary" @click="openCommandForm()" x-text="'+ ' + t('sandboxes.addCommand', 'Add command')"></button>
+            <button type="button" class="g2-btn g2-btn--primary" @click="openCommandForm()" data-testid="v2-sandboxes-add-command" x-text="'+ ' + t('sandboxes.addCommand', 'Add command')"></button>
           </div>
           <div class="g2-table-wrap">
             <table class="g2-table">
@@ -495,10 +566,20 @@ export const prerender = true;
             </div>
           </section>
 
-          <p x-show="error" x-cloak class="g2-error" x-text="error"></p>
+          <p x-show="error" x-cloak class="g2-error" x-text="error" data-testid="v2-sandboxes-cmd-error"></p>
+          <p x-show="validateOk" x-cloak class="g2-field__hint" style="color: var(--g2-success, #16a34a)" x-text="validateOk" data-testid="v2-sandboxes-cmd-validate-ok"></p>
           <footer class="g2-dialog__footer">
             <button type="button" class="g2-btn" @click="closeCommandForm()" data-i18n="common.cancel"><span data-i18n="common.cancel">Cancel</span></button>
-            <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving" x-text="saving ? t('common.saving', 'Saving…') : t('sandboxes.saveCommand', 'Save command')"></button>
+            <button
+              type="button"
+              class="g2-btn"
+              :disabled="saving || validating"
+              @click="validateCommand()"
+              data-testid="v2-sandboxes-cmd-validate"
+              :title="t('sandboxes.validateHint', 'Check execute contract and script_policy without saving.')"
+              x-text="validating ? t('sandboxes.validating', 'Validating…') : t('sandboxes.validateCode', 'Validate code')"
+            ></button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving || validating" data-testid="v2-sandboxes-cmd-save" x-text="saving ? t('common.saving', 'Saving…') : t('sandboxes.saveCommand', 'Save command')"></button>
           </footer>
         </form>
       </div>
@@ -605,6 +686,8 @@ export const prerender = true;
         loading: true,
         loadGen: 0,
         saving: false,
+        validating: false,
+        validateOk: '',
         q: '',
         statusFilter: '',
         publishedFilter: '',
@@ -630,6 +713,12 @@ export const prerender = true;
         },
         logsOpen: false,
         logsText: '',
+        invOpen: false,
+        invLoading: false,
+        invError: '',
+        invRows: [],
+        invFilter: '',
+        invSelected: null,
         cmdsOpen: false,
         cmdsSandboxId: '',
         cmdsLabel: '',
@@ -1337,6 +1426,72 @@ export const prerender = true;
             ? (data.logs || '')
             : this.t('sandboxes.logsFailed', 'Failed: {detail}', { detail: data.error || res.status });
         },
+        invMcp(row) { return row.mcpServer ?? row.mcp_server ?? ''; },
+        invTool(row) { return row.toolName ?? row.tool_name ?? ''; },
+        invTime(row) {
+          const raw = row.createdAt ?? row.created_at ?? '';
+          return String(raw).replace('T', ' ').slice(0, 19);
+        },
+        invMs(row) {
+          const n = Number(row.latencyMs ?? row.latency_ms ?? 0);
+          return Number.isFinite(n) ? n : 0;
+        },
+        invOk(row) { return row.ok !== false; },
+        get invSandboxOptions() {
+          const seen = new Set();
+          const out = [];
+          for (const s of this.sandboxes) {
+            const v = this.mcpName(s);
+            if (!v || seen.has(v)) continue;
+            seen.add(v);
+            out.push({ value: v, label: s.name });
+          }
+          return out;
+        },
+        get filteredInvocations() {
+          const f = this.invFilter;
+          if (!f) return this.invRows;
+          return this.invRows.filter((r) => this.invMcp(r) === f);
+        },
+        invPretty(value) {
+          if (value == null || value === '') return '—';
+          if (typeof value === 'object') {
+            try { return JSON.stringify(value, null, 2); } catch { return String(value); }
+          }
+          const text = String(value);
+          try { return JSON.stringify(JSON.parse(text), null, 2); } catch { return text; }
+        },
+        invDetailText(row) {
+          if (!row) return '';
+          const parts = [];
+          const err = row.errorMessage ?? row.error_message;
+          if (err) parts.push('Error: ' + err);
+          parts.push('Args: ' + this.invPretty(row.argsJson ?? row.args_json));
+          parts.push('Result: ' + this.invPretty(row.resultText ?? row.result_text));
+          return parts.join('\n\n');
+        },
+        async openInvocations(s) {
+          this.invFilter = s ? this.mcpName(s) : '';
+          this.invSelected = null;
+          this.invOpen = true;
+          this.actionMenu = '';
+          await this.loadInvocations();
+        },
+        async loadInvocations() {
+          this.invLoading = true;
+          this.invError = '';
+          try {
+            const res = await fetch('/api/v1/tool-invocations?limit=500', { credentials: 'include' });
+            const data = res.ok ? await res.json() : [];
+            this.invRows = Array.isArray(data) ? data : [];
+            if (!res.ok) this.invError = this.t('sandboxes.invocationsFailed', 'Could not load invocations.');
+          } catch (_e) {
+            this.invRows = [];
+            this.invError = this.t('sandboxes.invocationsFailed', 'Could not load invocations.');
+          } finally {
+            this.invLoading = false;
+          }
+        },
 
         async openDelete(s) {
           this.actionMenu = '';
@@ -1456,6 +1611,8 @@ export const prerender = true;
         },
         closeCommandForm() {
           this.cmdFormOpen = false;
+          this.error = '';
+          this.validateOk = '';
           this.cmdSourceVersions = [];
           this.resetCmdTestUi();
           if (window.GMCodeEditor) {
@@ -1690,6 +1847,44 @@ export const prerender = true;
             this.cmdTesting = false;
           }
         },
+        async validateCommand() {
+          const sourceCode = (window.GMCodeEditor && GMCodeEditor.getValue('v2-sb-source')) || this.cmdForm.sourceText || '';
+          this.error = '';
+          this.validateOk = '';
+          if (!sourceCode.trim()) {
+            this.error = this.t('sandboxes.sourceRequired', 'Source code is required.');
+            return false;
+          }
+          this.validating = true;
+          try {
+            const res = await fetch(`/api/v1/sandboxes/${this.cmdsSandboxId}/commands/validate`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({
+                name: this.cmdForm.name.trim() || 'draft',
+                source_code: sourceCode,
+                source_language: this.currentRuntime(),
+              }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.error = data.error || this.t('sandboxes.validateFailed', 'Validation failed.');
+              return false;
+            }
+            this.validateOk = this.t(
+              'sandboxes.validateOk',
+              'Code looks good for script_policy={policy} ({lang}).',
+              { policy: data.script_policy || 'open', lang: data.language || this.currentRuntime() },
+            );
+            return true;
+          } catch (_e) {
+            this.error = this.t('sandboxes.validateFailed', 'Validation failed.');
+            return false;
+          } finally {
+            this.validating = false;
+          }
+        },
         async saveCommand() {
           const sourceCode = (window.GMCodeEditor && GMCodeEditor.getValue('v2-sb-source')) || this.cmdForm.sourceText || '';
           if (!sourceCode.trim()) {
@@ -1703,6 +1898,9 @@ export const prerender = true;
             this.error = this.t('sandboxes.invalidSchema', 'Invalid input schema JSON.');
             return false;
           }
+          // Dry-run policy first so the admin sees feedback before persist.
+          const ok = await this.validateCommand();
+          if (!ok) return false;
           this.saving = true;
           this.error = '';
           const body = {
@@ -1728,9 +1926,11 @@ export const prerender = true;
             if (!res.ok) {
               const data = await res.json().catch(() => ({}));
               this.error = data.error || this.t('sandboxes.saveCommandFailed', 'Could not save the command.');
+              this.validateOk = '';
               return false;
             }
-            const saved = await res.json().catch(() => null);
+            const payload = await res.json().catch(() => null);
+            const saved = payload && payload.command ? payload.command : payload;
             await this.load();
             if (saved && saved.id) {
               this.cmdEditing = true;
@@ -1904,6 +2104,8 @@ export const prerender = true;
   <style>
     .g2-table-wrap--menus { overflow: visible; }
     .g2-cell-sub { display: block; font-size: 0.75rem; }
+    .g2-table tbody tr[data-testid="v2-sandboxes-invocations-row"] { cursor: pointer; }
+    .g2-table__tr--active { background: var(--g2-surface-2); }
     .g2-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
     .g2-field--span { grid-column: 1 / -1; }
     .g2-link-btn { background: none; border: 0; color: var(--g2-brand-link); cursor: pointer; font: inherit; font-size: 0.8rem; padding: 0; }

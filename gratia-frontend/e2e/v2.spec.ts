@@ -726,6 +726,14 @@ test.describe('Admin v2 (Foundry shell)', () => {
       await expect(page.getByRole('dialog', { name: 'Tool form' })).toBeVisible();
       await expect(page.getByTestId('v2-tools-form-name')).toBeVisible();
       await expect(page.getByTestId('v2-tools-form-type')).toBeVisible();
+      await page.getByTestId('v2-tools-form-type').selectOption('mcp');
+      const server = page.getByTestId('v2-tools-form-mcp-server');
+      await expect(server).toBeVisible();
+      const optCount = await server.locator('option').count();
+      if (optCount > 1) {
+        await server.selectOption({ index: 1 });
+        await expect(page.getByTestId('v2-tools-form-mcp-gate')).toBeVisible();
+      }
     });
 
     test('creates an API tool and cancels delete via sofiaConfirm', async ({ page }) => {
@@ -846,6 +854,47 @@ test.describe('Admin v2 (Foundry shell)', () => {
       const delResp = await delPromise;
       expect(delResp.ok() || delResp.status() === 204).toBeTruthy();
       await page.getByTestId('v2-sandboxes-refresh').click();
+      await expect(page.locator('.g2-cell-name', { hasText: name })).toHaveCount(0, { timeout: 15000 });
+    });
+
+    test('validates command source against script_policy before save', async ({ page }) => {
+      const name = `e2e-sb-val-${Date.now()}`;
+      await page.getByTestId('v2-sandboxes-new').click();
+      await expect(page.getByRole('dialog', { name: 'Sandbox form' })).toBeVisible();
+      await page.getByTestId('v2-sandboxes-form-name').fill(name);
+      await page.getByTestId('v2-sandboxes-form-runtime').selectOption('python');
+      await page.getByTestId('v2-sandboxes-form-script-policy').selectOption('standard');
+      const createPromise = page.waitForResponse(
+        (r) => r.url().includes('/api/v1/sandboxes') && r.request().method() === 'POST' && !r.url().includes('commands'),
+      );
+      await page.getByTestId('v2-sandboxes-save').click();
+      expect((await createPromise).ok()).toBeTruthy();
+      await page.getByTestId('v2-sandboxes-refresh').click();
+      const row = page.locator('tbody tr', { hasText: name });
+      await expect(row).toBeVisible({ timeout: 15000 });
+      await row.getByTestId('v2-sandboxes-actions').click();
+      await row.locator('.g2-menu__item', { hasText: /Manage commands/i }).click();
+      await expect(page.getByRole('dialog', { name: /Sandbox commands/i })).toBeVisible();
+      await page.getByTestId('v2-sandboxes-add-command').click();
+      await expect(page.getByTestId('v2-sandboxes-cmd-validate')).toBeVisible();
+      await page.evaluate(() => {
+        window.GMCodeEditor?.setValue(
+          'v2-sb-source',
+          'def execute(input):\n    import subprocess\n    return {}\n',
+        );
+      });
+      const valPromise = page.waitForResponse(
+        (r) => r.url().includes('/commands/validate') && r.request().method() === 'POST',
+      );
+      await page.getByTestId('v2-sandboxes-cmd-validate').click();
+      expect((await valPromise).status()).toBe(400);
+      await expect(page.getByTestId('v2-sandboxes-cmd-error')).toContainText(/subprocess/i);
+
+      await page.getByRole('button', { name: /Cancel/i }).click();
+      await page.getByRole('button', { name: /Close/i }).first().click();
+      await row.getByTestId('v2-sandboxes-actions').click();
+      await row.locator('.g2-menu__item', { hasText: /Delete sandbox/i }).click();
+      await page.locator('#app-confirm-ok').click();
       await expect(page.locator('.g2-cell-name', { hasText: name })).toHaveCount(0, { timeout: 15000 });
     });
 

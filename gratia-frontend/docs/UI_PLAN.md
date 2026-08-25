@@ -24,7 +24,7 @@
 | Área | Rutas |
 |------|--------|
 | Shell | `index`, `login` |
-| Build | `overview`, `agents`, `models`, `tools`, `sandboxes`, `playground` |
+| Build | `overview`, `agents`, `models`, `tools`, `sandboxes`, `playground`, `data-agents` |
 | Discover | `overview`, `knowledge`, `datasources`, `data-retrievers` |
 | Operate | `overview`, `jobs`, `metrics`, `dlq` |
 | Manage | `overview`, `users`, `settings` |
@@ -53,47 +53,25 @@ Runtime: `src/lib/i18n-v2.js` + `i18n-en.json` / `i18n-es.json` (**991** claves,
 
 ### Pendiente UI v2 (prioridad sugerida)
 
-1. **Paridad v1→v2** — cerrar gaps P0 (tabla abajo) antes de deprecar v1.
-2. **E2E v2 resto** — models / datasources / jobs bulk + locale smoke residual.
-3. **Retirada gradual v1** — cuando P0 + E2E lo permitan (`/admin/…` → redirect o deprecation).
-4. **UX polish residual** — mobile rail.
+1. **E2E v2 resto** — models / datasources / jobs bulk + data-agents + graph smoke.
+2. **Retirada gradual v1** — P0 cerrado para ops diarias; residual knowledge mutations/extraction-config y users usage detail pueden seguir en v1 un tiempo.
+3. **UX polish residual** — mobile rail; knowledge graph add-node/edge forms.
 
-### Paridad funcional v1 → v2 (investigación 2026-08-25)
+### Paridad funcional v1 → v2 (actualizado 2026-08-25)
 
-Inventario: páginas v1 en `src/pages/*.astro` + `admin/` vs `src/pages/v2/`. **No listo para deprecar v1** mientras existan gaps P0.
+| Área | Estado |
+|------|--------|
+| DLQ `sofiaConfirm` + rail Operate → Failed jobs | ✅ |
+| Jobs pause/resume kinds | ✅ |
+| Data Agents página `/v2/build/data-agents` + rail | ✅ |
+| Playground attachments | ✅ |
+| Models → Providers (Bifrost) tab | ✅ |
+| Knowledge graph tabs + findings/DI (MVP) | ✅ (diferido: mutations, add node/edge, extraction-config) |
+| Settings FinOps defaults editables | ✅ |
+| Sandboxes invocations panel | ✅ |
+| Users usage detail | ⬜ P1 residual |
 
-#### P0 — bloquean deprecación v1
-
-| Área | v1 | v2 | Gap |
-|------|----|----|-----|
-| Knowledge graph / findings | Cytoscape + DI en `/knowledge` | Create `graph` + hint “use v1” | Explorer / findings / DI solo v1 |
-| Data Agents | CRUD completo `/data-agents` | Sin página; rail `available: false`; overview link → `/v2/build/data-agents` **404** | Página stub o port; arreglar link roto |
-| Playground attachments | Imágenes multipart en `/playground` | Sin attach UI | Multimodal incompleto en v2 |
-| Jobs pause/resume kinds | `/admin/jobs` | Solo list/retry/cancel bulk en `/v2/operate/jobs` | Falta control por kind |
-| LLM Providers CRUD | Flujo v1 / Bifrost ops | Models lee `GET /v1/providers` en modal; sin página Providers | Decisión: Bifrost-only documentado **o** CRUD Manage |
-| DLQ destructivo | (v1 admin jobs) | `/v2/operate/dlq` delete/bulk **sin** `sofiaConfirm` | Confirmar antes de delete |
-
-#### P1 — paridad deseable
-
-| Área | Gap |
-|------|-----|
-| Users | Usage/quota detallado vs v1 |
-| Settings | FinOps defaults solo lectura (“editing defaults planned”) |
-| Sandboxes | Tab **invocations** en `/admin/sandboxes`; no en v2 |
-| Playground | Quota / subagents UX residual |
-| Knowledge | Duplicate / probe preview residual |
-| Home | Activity feed más rico en v1 |
-| Operate rail | DLQ ya en rail; verificar copy/i18n residual |
-| E2E | Models, datasources, jobs bulk |
-
-#### v2 ≥ v1 (ya mejor)
-
-- **Data Retrievers**: CRUD completo en v2 vs UI mínima v1.
-- Bulk bars, KPIs, shell Foundry, i18n EN/ES, sandboxes runtime %.
-
-#### Criterio de retirada v1
-
-No retirar `/knowledge`, `/playground`, `/data-agents`, `/admin/jobs` hasta cerrar **P0**. Sandboxes admin puede coexistir hasta portar invocations.
+**Criterio de retirada v1:** ya se puede empezar a deprecar `/data-agents`, tab providers de `/llms`, pause kinds de `/admin/jobs`, attachments de `/playground` y DLQ destructivo sin confirm. Mantener `/knowledge` hasta cerrar mutations/extraction-config si ops lo usan.
 
 Plan de tokens/corporate histórico: `.omo/plans/ui-corporate-design-system.md` (CSS v1). El shell v2 es la evolución operativa.
 

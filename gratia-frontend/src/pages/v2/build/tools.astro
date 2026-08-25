@@ -168,6 +168,17 @@ export const prerender = true;
                 </template>
               </select>
             </label>
+            <label class="g2-field g2-field--span" x-show="form.mcpServer">
+              <span class="g2-field__label" x-text="t('tools.mcpGate', 'Admin gate (allowed MCP commands)')"></span>
+              <input
+                x-model="form.mcpAllowedTools"
+                type="text"
+                class="g2-input"
+                data-testid="v2-tools-form-mcp-gate"
+                :placeholder="t('tools.mcpGatePlaceholder', 'Leave empty = all commands. Comma-separated names, e.g. add, fetch_post')"
+              />
+              <p class="g2-field__hint" x-text="t('tools.mcpGateHint', 'Restricts which remote MCP tool names can be created or invoked for this server. Empty means ungated. Save applies the gate to the MCP server.')"></p>
+            </label>
             <label class="g2-field">
               <span class="g2-field__label" x-text="t('tools.mcpCommand', 'MCP command')"></span>
               <select x-model="form.mcpCommand" class="g2-input g2-input--select" data-testid="v2-tools-form-mcp-command">
@@ -237,7 +248,7 @@ export const prerender = true;
         editing: false,
         editingId: '',
         error: '',
-        form: { name: '', type: 'mcp', description: '', enabled: true, groupId: '', mcpServer: '', mcpCommand: '', timeoutSec: 60, schemaText: '', configText: '{}' },
+        form: { name: '', type: 'mcp', description: '', enabled: true, groupId: '', mcpServer: '', mcpCommand: '', mcpAllowedTools: '', timeoutSec: 60, schemaText: '', configText: '{}' },
 
         get countEnabled() { return this.tools.filter((t) => t.enabled).length; },
         get allSelected() {
@@ -363,10 +374,23 @@ export const prerender = true;
             const linked = this.mcpServers.find((m) => m.id === (s.mcpServerId || s.mcp_server_id));
             return linked?.name === mcpName || s.name === mcpName;
           });
-          return sb ? (this.commandsBySandbox[sb.id] || []) : [];
+          let cmds = sb ? (this.commandsBySandbox[sb.id] || []) : [];
+          const srv = this.mcpServers.find((m) => m.name === mcpName);
+          const gate = srv?.allowed_tools ?? srv?.allowedTools;
+          if (Array.isArray(gate) && gate.length) {
+            const allow = new Set(gate.map((n) => String(n)));
+            cmds = cmds.filter((c) => allow.has(c.name));
+          }
+          return cmds;
+        },
+        fillMcpGateFromServer() {
+          const srv = this.mcpServers.find((m) => m.name === this.form.mcpServer);
+          const list = srv?.allowed_tools ?? srv?.allowedTools;
+          this.form.mcpAllowedTools = Array.isArray(list) ? list.join(', ') : '';
         },
         onMcpServerChange() {
           this.mcpCommands = this.commandsForMcp(this.form.mcpServer);
+          this.fillMcpGateFromServer();
           if (!this.mcpCommands.some((c) => c.name === this.form.mcpCommand)) this.form.mcpCommand = '';
         },
         async onTypeChange() {
@@ -375,7 +399,7 @@ export const prerender = true;
 
         blankForm() {
           const ungrouped = (this.toolGroups || []).find((g) => g.slug === 'ungrouped');
-          return { name: '', type: 'mcp', description: '', enabled: true, groupId: ungrouped?.id || '', mcpServer: '', mcpCommand: '', timeoutSec: 60, schemaText: JSON.stringify({ type: 'object', properties: {} }, null, 2), configText: '{}' };
+          return { name: '', type: 'mcp', description: '', enabled: true, groupId: ungrouped?.id || '', mcpServer: '', mcpCommand: '', mcpAllowedTools: '', timeoutSec: 60, schemaText: JSON.stringify({ type: 'object', properties: {} }, null, 2), configText: '{}' };
         },
         async openCreate() {
           this.editing = false;
@@ -401,11 +425,13 @@ export const prerender = true;
             groupId: t.groupId || t.group_id || '',
             mcpServer: cfg.mcp_server_name || '',
             mcpCommand: cfg.mcp_tool_name || t.name || '',
+            mcpAllowedTools: '',
             timeoutSec: Math.max(1, Math.round((cfg.timeout_ms || 60000) / 1000)),
             schemaText: JSON.stringify(cfg.input_schema || { type: 'object' }, null, 2),
             configText: JSON.stringify(type === 'mcp' ? {} : cfg, null, 2),
           };
           this.mcpCommands = this.commandsForMcp(this.form.mcpServer);
+          this.fillMcpGateFromServer();
           this.modalOpen = true;
           await this.$nextTick();
           await this.mountEditors();
@@ -463,6 +489,29 @@ export const prerender = true;
           }
           this.saving = true;
           this.error = '';
+          if (this.form.type === 'mcp' && this.form.mcpServer) {
+            const srv = this.mcpServers.find((m) => m.name === this.form.mcpServer);
+            if (srv) {
+              const raw = (this.form.mcpAllowedTools || '').trim();
+              const allowed = raw ? raw.split(',').map((s) => s.trim()).filter(Boolean) : [];
+              const gateRes = await fetch('/api/v1/mcp/servers/' + srv.id, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ allowed_tools: allowed, enabled: srv.enabled !== false }),
+              });
+              if (!gateRes.ok) {
+                const data = await gateRes.json().catch(() => ({}));
+                this.error = data.error || this.t('tools.gateSaveFailed', 'Could not save the MCP admin gate.');
+                this.saving = false;
+                return;
+              }
+              const updated = await gateRes.json().catch(() => null);
+              if (updated) {
+                this.mcpServers = this.mcpServers.map((m) => (m.id === srv.id ? updated : m));
+              }
+            }
+          }
           const body = {
             name: this.form.name.trim(),
             tool_type: this.form.type,
