@@ -49,7 +49,9 @@ Migración `00050_tool_type_platform.sql` admite `tool_type='platform'`.
 | `gm_list_sandboxes` | `sandboxes.list` | Sandboxes |
 | `gm_list_jobs` | `jobs.list` | Background jobs |
 | `gm_list_users` | `users.list` | Usuarios |
+| `gm_get_user` | `users.get` | Usuario por id/email (admin) |
 | `gm_list_datasources` | `datasources.list` | Datasources |
+| `gm_get_datasource` | `datasources.get` | Datasource (config sin secretos) |
 | `gm_get_agent` | `agents.get` | Agente por id/indicator |
 | `gm_get_llm` | `llms.get` | LLM por id/name |
 | `gm_get_knowledge` | `knowledge.get` | Knowledge enriquecido (storage, vectores, grafo, cron, source) |
@@ -88,6 +90,11 @@ Misma fuente que dashboard/metrics HTTP (`usage_log`, counts sqlc, `metrics.Buil
 
 | Tool | Action | Efecto |
 |------|--------|--------|
+| `gm_create_agent` / `gm_update_agent` / `gm_delete_agent` | `agents.create/update/delete` | CRUD agentes (`name`=display; indicator inmutable en update; borrar `gratia-assistant` → `force=true`) |
+| `gm_create_llm` / `gm_update_llm` / `gm_delete_llm` | `llms.*` | CRUD LLMs + sync Bifrost (delete in-use → `force=true`) |
+| `gm_create_user` / `gm_update_user` / `gm_delete_user` | `users.*` | CRUD users (create devuelve `apiKey` una vez; root/self → `force=true`) |
+| `gm_create_datasource` / `gm_update_datasource` / `gm_delete_datasource` | `datasources.*` | CRUD datasources (secrets merge en update) |
+| `gm_probe_datasource` | `datasources.probe` | Probe + actualiza status |
 | `gm_create_tool` / `gm_update_tool` / `gm_delete_tool` | `tools.*` | CRUD catálogo (`gm_*` delete → `force=true`) |
 | `gm_list_agent_tools` / `gm_bind_agent_tool` / `gm_unbind_agent_tool` / `gm_set_agent_tools` | `agents.*_tool*` | Bindings directos |
 | `gm_create_tool_group` / `gm_update_tool_group` / `gm_delete_tool_group` | `tool_groups.*` | CRUD grupos custom (system locked) |
