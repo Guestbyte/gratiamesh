@@ -107,6 +107,21 @@ func TestKnownActionsIncludesMetricsAndOps(t *testing.T) {
 		"storage.list_buckets",
 		"storage.list_objects",
 		"storage.bucket_stats",
+		"agents.create",
+		"agents.update",
+		"agents.delete",
+		"llms.create",
+		"llms.update",
+		"llms.delete",
+		"users.get",
+		"users.create",
+		"users.update",
+		"users.delete",
+		"datasources.get",
+		"datasources.create",
+		"datasources.update",
+		"datasources.delete",
+		"datasources.probe",
 	}
 	have := map[string]bool{}
 	for _, a := range KnownActions() {
