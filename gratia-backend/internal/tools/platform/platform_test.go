@@ -1,0 +1,126 @@
+package platform
+
+import (
+	"context"
+	"encoding/json"
+	"testing"
+
+	"gratia/internal/db"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+func TestParseConfig(t *testing.T) {
+	cfg, err := parseConfig([]byte(`{"action":"agents.list","input_schema":{"type":"object"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Action != "agents.list" {
+		t.Fatalf("action=%q", cfg.Action)
+	}
+	if cfg.InputSchema["type"] != "object" {
+		t.Fatalf("schema=%v", cfg.InputSchema)
+	}
+}
+
+func TestParseConfigMissingAction(t *testing.T) {
+	_, err := parseConfig([]byte(`{"input_schema":{}}`))
+	if err == nil {
+		t.Fatal("expected error")
+	}
+}
+
+func TestPlatformToolUnknownAction(t *testing.T) {
+	_, err := PlatformTool(context.Background(), nil, db.GratiaTool{
+		ID:       uuid.New(),
+		Name:     "gm_broken",
+		ToolType: "platform",
+		Config:   []byte(`{"action":"no.such.action"}`),
+	})
+	if err == nil {
+		t.Fatal("expected error")
+	}
+}
+
+func TestPlatformToolBuilds(t *testing.T) {
+	tool, err := PlatformTool(context.Background(), nil, db.GratiaTool{
+		ID:          uuid.New(),
+		Name:        "gm_list_agents",
+		ToolType:    "platform",
+		Description: pgtype.Text{String: "List agents", Valid: true},
+		Config:      []byte(`{"action":"agents.list","input_schema":{"type":"object","properties":{"limit":{"type":"integer"}}}}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tool.Name != "gm_list_agents" {
+		t.Fatalf("name=%q", tool.Name)
+	}
+	if tool.Run == nil {
+		t.Fatal("nil Run")
+	}
+}
+
+func TestClampLimit(t *testing.T) {
+	if clampLimit(0) != defaultListLimit {
+		t.Fatalf("default: %d", clampLimit(0))
+	}
+	if clampLimit(3) != 3 {
+		t.Fatalf("3: %d", clampLimit(3))
+	}
+	if clampLimit(999) != maxListLimit {
+		t.Fatalf("max: %d", clampLimit(999))
+	}
+}
+
+func TestKnownActionsIncludesMetricsAndOps(t *testing.T) {
+	need := []string{
+		"dashboard.stats",
+		"metrics.overview",
+		"usage.by_llm",
+		"usage.by_user",
+		"usage.by_agent",
+		"usage.timeseries",
+		"tool_invocations.error_rate",
+		"knowledge.reindex",
+		"jobs.retry",
+		"jobs.cancel",
+		"audit.search",
+	}
+	have := map[string]bool{}
+	for _, a := range KnownActions() {
+		have[a] = true
+	}
+	for _, a := range need {
+		if !have[a] {
+			t.Fatalf("missing platform action %q", a)
+		}
+	}
+}
+
+func TestClampDays(t *testing.T) {
+	if clampDays(0, 14) != 14 {
+		t.Fatalf("default: %d", clampDays(0, 14))
+	}
+	if clampDays(7, 14) != 7 {
+		t.Fatalf("7: %d", clampDays(7, 14))
+	}
+	if clampDays(999, 14) != 90 {
+		t.Fatalf("max: %d", clampDays(999, 14))
+	}
+}
+
+func TestEncodeJSON(t *testing.T) {
+	s, err := encodeJSON(map[string]int{"n": 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out map[string]int
+	if err := json.Unmarshal([]byte(s), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out["n"] != 1 {
+		t.Fatalf("%v", out)
+	}
+}

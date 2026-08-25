@@ -726,3 +726,50 @@ func (q *Queries) UsageStatsChatWindowAll(ctx context.Context, createdAt pgtype.
 	)
 	return i, err
 }
+
+const usageTokensByDaySince = `-- name: UsageTokensByDaySince :many
+SELECT
+    (date_trunc('day', ul.created_at AT TIME ZONE 'UTC'))::date AS day,
+    COUNT(*)::bigint AS requests,
+    COALESCE(SUM(ul.tokens_in), 0)::bigint AS tokens_in,
+    COALESCE(SUM(ul.tokens_out), 0)::bigint AS tokens_out,
+    COALESCE(SUM(ul.tokens_in + ul.tokens_out), 0)::bigint AS tokens_total
+FROM gratia.usage_log ul
+WHERE ul.operation = 'chat' AND ul.created_at >= $1
+GROUP BY 1
+ORDER BY 1
+`
+
+type UsageTokensByDaySinceRow struct {
+	Day         pgtype.Date `db:"day" json:"day"`
+	Requests    int64       `db:"requests" json:"requests"`
+	TokensIn    int64       `db:"tokens_in" json:"tokensIn"`
+	TokensOut   int64       `db:"tokens_out" json:"tokensOut"`
+	TokensTotal int64       `db:"tokens_total" json:"tokensTotal"`
+}
+
+func (q *Queries) UsageTokensByDaySince(ctx context.Context, createdAt pgtype.Timestamptz) ([]UsageTokensByDaySinceRow, error) {
+	rows, err := q.db.Query(ctx, usageTokensByDaySince, createdAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UsageTokensByDaySinceRow{}
+	for rows.Next() {
+		var i UsageTokensByDaySinceRow
+		if err := rows.Scan(
+			&i.Day,
+			&i.Requests,
+			&i.TokensIn,
+			&i.TokensOut,
+			&i.TokensTotal,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

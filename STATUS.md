@@ -1,16 +1,16 @@
 # Estado Actual — GratiaMesh
 
 > Última actualización: **2026-08-25**
-> Migraciones Goose: **00049** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
+> Migraciones Goose: **00051** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
 
 ## TL;DR
 
 - **Stack local:** `cd deploy/k3s-dev && make dev` → https://gratiamesh.local, login `root` / `root`
 - **Seed demo:** `make seed` (en `deploy/k3s-dev/`; requiere `OPENROUTER_API_KEY` en `.env`)
 - **Monolito Go** con UI Astro embebida (`make frontend-embed` tras cambios en `gratia-frontend/src/`)
-- **UI v2 (en curso):** shell Alpine + tokens `--g2-*` en `/v2/…` (Build / Discover / Operate / Manage). Coexiste con v1 (`/admin/…`). Sandboxes v2: https://gratiamesh.local/v2/build/sandboxes
+- **UI v2 (en curso):** shell Alpine + tokens `--g2-*` en `/v2/…` (Build / Discover / Operate / Manage). i18n EN/ES chrome ✅ (home/hubs/lists/sandboxes/playground); formularios ⬜. Coexiste con v1 (`/admin/…`). Sandboxes: https://gratiamesh.local/v2/build/sandboxes · plan UI: [`gratia-frontend/docs/UI_PLAN.md`](gratia-frontend/docs/UI_PLAN.md)
 - **MCP sandboxes (plataforma):** operator K8s + runners **Python / Node / Go** (Go con imagen prebuilt `gratiamesh-mcp-go:local`), publish/deploy/test/logs, undeploy al borrar, seed PoC (`add`/`fetch_post`/`fibonacci`/`workload`). Docs: [`SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) · plan: [`SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md)
-- **Hardening sandboxes (P0+P1 ✅ local):** publish key Secret + constant-time; pod non-root / RO rootfs / emptyDir `/tmp`; NetworkPolicy; **auth `POST /mcp`** (`X-Gratia-MCP-Key` = mismo Secret); cap `source_code` 128 KiB + timeout max 120s; sin traceback en JSON Python. Residual: gVisor/Kata ([`RUNTIME_SANDBOXING_PLAN`](docs/RUNTIME_SANDBOXING_PLAN.md) · [`SANDBOX_PLAN`](docs/SANDBOX_PLAN.md) §13.6)
+- **Hardening sandboxes (P0–P2 ✅ local):** P0/P1 (Secret, PSS, NP, auth `/mcp`, caps) + **P2** `script_policy` / `egress` en create/edit. gVisor/Kata: fases futuras ([`RUNTIME_SANDBOXING_PLAN`](docs/RUNTIME_SANDBOXING_PLAN.md)).
 - **FinOps / guardrails:** `token_quota` (periodo, user∧agent∧llm) + `agents.run_budget` (spend_cap / max_retries por run) + `require_rag_citation`
 - **Extracción interna (Fase 1–5c + Fase 4 ops):** toggle global `app_settings.extraction_mode` (tika | internal) + override per-knowledge + re-extract + MaxBytesReader. Mode `internal` extrae texto, DOCX/PPTX/XLSX, PDF digital (`pdfcpu`), y **imágenes** (png/jpeg/webp/gif → Markdown vía Bifrost vision cuando OCR está on). OCR también sobre imágenes embebidas en PDF. **Cost caps OCR:** `max_images_per_sync` / `max_images_per_day` / `skip_globs` + override `knowledge.extraction_ocr_mode` + métrica `gratia_extraction_ocr_images_total`. Upload ingest async en worker. **Tika opcional:** documentado en `DEPLOY.md` / `OPERATIONS.md` (`helm --set tika.enabled=false`); default Helm sigue `true`. Plan: [`docs/PLAN_EXTRACTION_INTERNAL.md`](docs/PLAN_EXTRACTION_INTERNAL.md)
 - **Knowledge ingest:** upload, **Reindex all**, **delete document** (reindex) y sync S3/SharePoint/Drive/Git/Web/**RSS** encolan jobs en el worker. Extracción/OCR/chunk/embed **no** corren en el request path del API. Schedule RSS alineado con el resto de fuentes (tick 60s).
@@ -20,8 +20,20 @@
 - **Agentes:** tipos `leaf` / `chain` / `supervisor` / `external` + `orchestration_config` + `rag_mode` + Eino ADK
 - **Observabilidad:** Langfuse OTLP (opt-in) · Prometheus `/metrics` con `rag_*` + `gratiamesh_guardrail_blocks_total` + `gratiamesh_agent_doomloop_detected_total`
 - **Roadmap fuentes:** [`docs/KNOWLEDGE_SOURCES_PLAN.md`](docs/KNOWLEDGE_SOURCES_PLAN.md)
+- **Copiloto admin:** agente `gratia-assistant` + tools `tool_type=platform` (list/get, métricas, CRUD tools, reindex/jobs, `audit_events`). Doc: [`docs/PLATFORM_ASSISTANT.md`](docs/PLATFORM_ASSISTANT.md)
 
 ---
+
+## Avance reciente (2026-08-25) — GratiaMesh Assistant + platform tools
+
+| Área | Entregado |
+|------|-----------|
+| **Agente** | Seed `gratia-assistant` (`agent:gratia-assistant`), LLM `kimi-k2.6`, bindings `gm_*` |
+| **Runtime** | `tool_type=platform` (migración 00050); registry in-process; mount en `agentrun` |
+| **Métricas** | `dashboard.stats`, `metrics.overview`, `usage.by_*`, `usage.timeseries`, `tool_invocations.error_rate` |
+| **Ops** | `knowledge.reindex`, `jobs.retry`, `jobs.cancel` (admin + `confirm=true`) |
+| **Audit** | Tabla `audit_events` (00051); `audit.search`; hooks HTTP agents/LLMs/tools + reindex/jobs |
+| **Doc** | [`docs/PLATFORM_ASSISTANT.md`](docs/PLATFORM_ASSISTANT.md) |
 
 ## Avance reciente (2026-08-24…25) — Sandboxes plataforma + UI v2 + hardening
 
@@ -33,9 +45,11 @@
 | **Bench** | Comando seed `workload` (mismo algo ops+mb en 3 langs); PoC `fibonacci` / `fetch_post` multi-runtime |
 | **CLI** | `gratiamesh sandbox publish\|deploy\|restart\|logs\|test\|commands` |
 | **UI v2** | Páginas `/v2/build|discover|operate|manage/…` + Alpine + `--g2-*`; sandboxes/playground/tools/agents/models; confirmaciones `sofiaConfirm` |
+| **UI v2 i18n** | EN/ES shell + home/hubs + list chrome + sandboxes/playground (~682 claves); E2E locale/confirm sandboxes+playground (`a09bce3f`, `f3aa49f5`). ⬜ formularios profundos · [`UI_PLAN.md`](gratia-frontend/docs/UI_PLAN.md) §0 |
 | **UI v1** | `/admin/sandboxes` sigue válido (E2E); migración gradual a v2 |
-| **Hardening P0+P1** | ✅ publish key Secret + CT compare · securityContext non-root/RO + emptyDir `/tmp` · NetworkPolicy · auth `/mcp` (reusa key) · source ≤128 KiB · timeout ≤120s · sin traceback JSON Python. ⬜ gVisor/Kata |
-| **Pendiente plan** | KEDA, workflows lineales, gVisor/Kata, egress Squid — [`SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md) |
+| **Hardening P0+P1** | ✅ publish key Secret + CT compare · securityContext non-root/RO + emptyDir `/tmp` · NetworkPolicy · auth `/mcp` (reusa key) · source ≤128 KiB · timeout ≤120s · sin traceback JSON Python |
+| **P2 guardrails (config sandbox)** | ✅ `script_policy` open/standard/strict + `egress` internal/web en create/edit |
+| **Pendiente plan** | KEDA, workflows, gVisor/Kata (fases futuras), egress host allowlist fina — [`SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md) |
 
 ## Avance reciente (2026-08-22) — Refactor wave 1 + 2a (paralelo Murcia)
 
@@ -224,7 +238,7 @@ Fuente de verdad tokens: tabla **`gratia.usage_log`** (`source`: `raw` \| `sessi
 ### Pendiente / diferido
 
 - SMB, SQL data retriever sync workers · M365 fase 2 (delta query, datasource probe UI, eTag dedup)
-- Import/export, auditoría ampliada, API keys programáticas (fase gobierno)
+- Import/export, API keys programáticas (fase gobierno). Audit trail de mutaciones: `gratia.audit_events` + `gm_audit_search` (cobertura parcial; no OWL de plataforma)
 - Bifrost billing UI / agregación desde `/api/usage`
 
 ---
@@ -324,4 +338,5 @@ OpenAPI runtime: https://gratiamesh.local/openapi.json · Swagger: https://grati
 | [`docs/MICROSOFT365_KNOWLEDGE_IMPLEMENTATION.md`](docs/MICROSOFT365_KNOWLEDGE_IMPLEMENTATION.md) | SharePoint / M365 sync (Graph API) |
 | [`docs/LLM_PROVIDERS_PLAN.md`](docs/LLM_PROVIDERS_PLAN.md) | Proveedores LLM / Bifrost |
 | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | Runbooks, DLQ, métricas |
+| [`docs/PLATFORM_ASSISTANT.md`](docs/PLATFORM_ASSISTANT.md) | Copiloto admin + catálogo `gm_*` |
 | [`PARITY_REPORT.md`](PARITY_REPORT.md) | Paridad vs SofIA v1 (informe base 2026-05-12) |

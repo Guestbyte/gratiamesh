@@ -93,6 +93,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Estado actual de features | `STATUS.md` (multimodal, tool-calling fallback, agent empty-completion, usage en agent path, retriever logs — ver avance 2026-06-23) |
 | Despliegue producción | `docs/DEPLOY.md` |
 | Operación / DLQ / runbooks | `docs/OPERATIONS.md` |
+| Copiloto admin + tools `platform` | `docs/PLATFORM_ASSISTANT.md` · seed `gratia-assistant` · `internal/tools/platform/` |
 | OSS vs servicios | `docs/OPEN_SOURCE_STRATEGY.md` |
 | Lenguaje del core (Go; Rust out of scope) | `docs/RUST_EVALUATION.md` |
 | Plan de proveedores LLM | `docs/LLM_PROVIDERS_PLAN.md` |
@@ -330,6 +331,7 @@ Ver `.env.example` para lista completa. Las críticas:
 - ❌ Importar `pgx`/`sqlc`/`internal/db`/`internal/repository` desde `internal/agents/*` (excepto `memory/`). Rompe el boundary; el check `go list -deps` falla.
 - ❌ Operadores vectoriales en `queries/*.sql`: sqlc no entiende `<=>`. Van en `vectorrepo`.
 - ❌ `window.confirm/alert/prompt` en UI. Usa `window.sofiaConfirm()`.
+- ❌ Invocar el CLI `gratiamesh` desde el monolito (agent → CLI → HTTP). Ops del assistant van en `tool_type=platform` (`docs/PLATFORM_ASSISTANT.md`).
 - ❌ React en cliente en páginas Astro. Solo vanilla JS `is:inline`.
 - ❌ Hardcodear versión vía env var. Inyectar con `-ldflags -X` (ver `.cursor/rules/go-build.mdc`).
 - ❌ Build local sin `-trimpath`/`CGO_ENABLED=0`: el binario filtra rutas absolutas y no es portable a distroless.

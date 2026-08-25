@@ -72,6 +72,20 @@ func (q *Queries) CreateTool(ctx context.Context, arg CreateToolParams) (GratiaT
 	return i, err
 }
 
+const deleteAgentTool = `-- name: DeleteAgentTool :exec
+DELETE FROM gratia.agent_tools WHERE agent_id = $1 AND tool_id = $2
+`
+
+type DeleteAgentToolParams struct {
+	AgentID uuid.UUID `db:"agent_id" json:"agentId"`
+	ToolID  uuid.UUID `db:"tool_id" json:"toolId"`
+}
+
+func (q *Queries) DeleteAgentTool(ctx context.Context, arg DeleteAgentToolParams) error {
+	_, err := q.db.Exec(ctx, deleteAgentTool, arg.AgentID, arg.ToolID)
+	return err
+}
+
 const deleteTool = `-- name: DeleteTool :exec
 DELETE FROM gratia.tools WHERE id = $1
 `

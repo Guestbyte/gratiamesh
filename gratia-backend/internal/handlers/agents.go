@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"gratia/internal/audit"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
 
@@ -54,6 +55,11 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	audit.Record(ctx, queries, audit.Event{
+		Action: "create", ResourceType: "agent",
+		ResourceID: agent.ID.String(), ResourceName: agent.Indicator,
+		Summary: "created agent via API",
+	})
 	writeAgentJSON(w, http.StatusCreated, r.Context(), agent)
 }
 
@@ -149,6 +155,11 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	audit.Record(ctx, queries, audit.Event{
+		Action: "update", ResourceType: "agent",
+		ResourceID: agent.ID.String(), ResourceName: agent.Indicator,
+		Summary: "updated agent via API",
+	})
 	writeAgentJSON(w, http.StatusOK, r.Context(), agent)
 }
 
@@ -161,11 +172,20 @@ func DeleteAgent(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	queries := db.New(db.Pool)
 
+	existing, _ := queries.GetAgentByID(ctx, id)
 	if err := queries.DeleteAgent(ctx, id); err != nil {
 		httpx.WriteInternalError(w, "handlers/agents", err)
 		return
 	}
-
+	name := id.String()
+	if existing.Indicator != "" {
+		name = existing.Indicator
+	}
+	audit.Record(ctx, queries, audit.Event{
+		Action: "delete", ResourceType: "agent",
+		ResourceID: id.String(), ResourceName: name,
+		Summary: "deleted agent via API",
+	})
 	w.WriteHeader(http.StatusNoContent)
 }
 

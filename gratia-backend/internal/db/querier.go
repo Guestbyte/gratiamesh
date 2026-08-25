@@ -106,6 +106,7 @@ type Querier interface {
 	CreateUser(ctx context.Context, arg CreateUserParams) (GratiaUser, error)
 	DeleteAgent(ctx context.Context, id uuid.UUID) error
 	DeleteAgentRun(ctx context.Context, id uuid.UUID) error
+	DeleteAgentTool(ctx context.Context, arg DeleteAgentToolParams) error
 	DeleteBackgroundJobAdmin(ctx context.Context, id int64) (int64, error)
 	DeleteBackgroundJobsAdminByFilter(ctx context.Context, arg DeleteBackgroundJobsAdminByFilterParams) (int64, error)
 	DeleteChatMessagesBySession(ctx context.Context, id uuid.UUID) error
@@ -191,6 +192,7 @@ type Querier interface {
 	GetUsageLogByID(ctx context.Context, id uuid.UUID) (GetUsageLogByIDRow, error)
 	GetUserByEmail(ctx context.Context, email string) (GratiaUser, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (GratiaUser, error)
+	InsertAuditEvent(ctx context.Context, arg InsertAuditEventParams) (GratiaAuditEvent, error)
 	InsertChatMessage(ctx context.Context, arg InsertChatMessageParams) (GratiaChatMessage, error)
 	InsertChatMessageWithMetadata(ctx context.Context, arg InsertChatMessageWithMetadataParams) (GratiaChatMessage, error)
 	InsertConversation(ctx context.Context, arg InsertConversationParams) (GratiaConversation, error)
@@ -211,6 +213,7 @@ type Querier interface {
 	LinkChatAttachmentToMessage(ctx context.Context, arg LinkChatAttachmentToMessageParams) error
 	ListAgents(ctx context.Context, arg ListAgentsParams) ([]GratiaAgent, error)
 	ListAgentsForLLM(ctx context.Context, llmID uuid.NullUUID) ([]ListAgentsForLLMRow, error)
+	ListAuditEvents(ctx context.Context, arg ListAuditEventsParams) ([]GratiaAuditEvent, error)
 	ListBackgroundJobKindPolicies(ctx context.Context) ([]GratiaBackgroundJobKindPolicy, error)
 	ListBackgroundJobsAdmin(ctx context.Context, arg ListBackgroundJobsAdminParams) ([]GratiaBackgroundJob, error)
 	ListBifrostSyncStates(ctx context.Context) ([]GratiaBifrostSyncState, error)
@@ -350,6 +353,7 @@ type Querier interface {
 	UsageStatsChatGlobal(ctx context.Context) (UsageStatsChatGlobalRow, error)
 	UsageStatsChatWindow(ctx context.Context, arg UsageStatsChatWindowParams) (UsageStatsChatWindowRow, error)
 	UsageStatsChatWindowAll(ctx context.Context, createdAt pgtype.Timestamptz) (UsageStatsChatWindowAllRow, error)
+	UsageTokensByDaySince(ctx context.Context, createdAt pgtype.Timestamptz) ([]UsageTokensByDaySinceRow, error)
 }
 
 var _ Querier = (*Queries)(nil)
