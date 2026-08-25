@@ -100,23 +100,25 @@ func BuildToolset(
 		})...)
 	}
 
-	assignedTools, err := queries.ListToolsForAgent(ctx, primary.ID)
-	if err == nil {
-		for _, row := range assignedTools {
-			var tool agents.Tool
-			var buildErr error
-			switch row.ToolType {
-			case "mcp":
-				tool, buildErr = tools.MCPTool(ctx, queries, row)
-			case "platform":
-				tool, buildErr = platform.PlatformTool(ctx, queries, row)
-			default:
-				continue
+	if queries != nil {
+		assignedTools, err := queries.ListEffectiveToolsForAgent(ctx, primary.ID)
+		if err == nil {
+			for _, row := range assignedTools {
+				var tool agents.Tool
+				var buildErr error
+				switch row.ToolType {
+				case "mcp":
+					tool, buildErr = tools.MCPTool(ctx, queries, row)
+				case "platform":
+					tool, buildErr = platform.PlatformTool(ctx, queries, row)
+				default:
+					continue
+				}
+				if buildErr != nil {
+					continue
+				}
+				toolList = append(toolList, tool)
 			}
-			if buildErr != nil {
-				continue
-			}
-			toolList = append(toolList, tool)
 		}
 	}
 

@@ -9,6 +9,7 @@ import (
 	"gratia/internal/audit"
 	"gratia/internal/auth"
 	"gratia/internal/db"
+	"gratia/internal/toolgroups"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -105,12 +106,18 @@ func actionCreateTool(ctx context.Context, queries *db.Queries, args json.RawMes
 	if params.Enabled != nil {
 		enabled = *params.Enabled
 	}
+	groupID := toolgroups.UngroupedID
+	if gid, ok := toolgroups.PlatformGroupForName(name); ok {
+		groupID = gid
+	}
 	tool, err := queries.CreateTool(ctx, db.CreateToolParams{
 		Name:        name,
 		ToolType:    toolType,
 		Description: pgtype.Text{String: params.Description, Valid: params.Description != ""},
 		Config:      cfg,
 		Enabled:     enabled,
+		GroupID:     groupID,
+		Tags:        []string{},
 	})
 	if err != nil {
 		return "", fmt.Errorf("create tool: %w", err)
@@ -181,6 +188,16 @@ func actionUpdateTool(ctx context.Context, queries *db.Queries, args json.RawMes
 			return "", err
 		}
 	}
+	groupID := existing.GroupID
+	tags := existing.Tags
+	if tags == nil {
+		tags = []string{}
+	}
+	if gid, ok := toolgroups.PlatformGroupForName(newName); ok {
+		groupID = gid
+	} else if _, was := toolgroups.PlatformGroupForName(existing.Name); was && !strings.HasPrefix(newName, "gm_") {
+		groupID = toolgroups.UngroupedID
+	}
 	tool, err := queries.UpdateTool(ctx, db.UpdateToolParams{
 		ID:          existing.ID,
 		Name:        newName,
@@ -188,6 +205,8 @@ func actionUpdateTool(ctx context.Context, queries *db.Queries, args json.RawMes
 		Description: desc,
 		Config:      cfg,
 		Enabled:     enabled,
+		GroupID:     groupID,
+		Tags:        tags,
 	})
 	if err != nil {
 		return "", fmt.Errorf("update tool: %w", err)
@@ -257,7 +276,7 @@ func actionListAgentTools(ctx context.Context, queries *db.Queries, args json.Ra
 	if err != nil {
 		return "", err
 	}
-	rows, err := queries.ListToolsForAgent(ctx, agent.ID)
+	rows, err := queries.ListEffectiveToolsForAgent(ctx, agent.ID)
 	if err != nil {
 		return "", err
 	}

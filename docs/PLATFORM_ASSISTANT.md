@@ -101,10 +101,42 @@ CRUD MCP servers, sandbox deploy/stop/restart, quotas FinOps como tools, OWL de 
 
 Escape hatch humano: `gratiamesh api METHOD PATH`.
 
+## Tool groups (toolbox-style)
+
+Tools live in exactly one **group** (`tool_groups`). Agents bind:
+
+- **Groups** (live): `agent_tool_groups` — membership changes apply at runtime
+- **Tools sueltas**: `agent_tools` — extras outside (or instead of) a full group
+
+Effective tools = group members ∪ direct tools.
+
+### System groups (seed / migration `00052`)
+
+| Slug | Uso |
+|------|-----|
+| `ungrouped` | Default for new non-GM tools |
+| `gratia-platform-read` | `gm_*` list/get/metrics/audit |
+| `gratia-platform-write` | `gm_*` CRUD tools, reindex, jobs |
+
+System platform groups: **use-only** (bind to agents). Membership of `gm_*` is seed/API-auto; no rename/delete.
+
+### API
+
+- `GET/POST /api/v1/tool-groups`, `GET/PUT/DELETE /api/v1/tool-groups/{id}`
+- Tools: `group_id`, `tags[]` (optional filter metadata)
+- Agent: `tool_ids` + `tool_group_ids`; response also `effectiveToolIds`
+
+### Seed
+
+`gratia-assistant` binds `tool_groups: ["gratia-platform-read","gratia-platform-write"]`.
+
+Tags: optional on tools for future UI filters; **not** used for binding.
+
 ## Verificar
 
 ```bash
-cd deploy/k3s-dev && make seed   # upsert tools + bindings + prompt
+cd deploy/k3s-dev && make seed
 # Chat: modelo agent:gratia-assistant
-# gm_list_platform_actions → incluye dashboard.stats, audit.search, knowledge.reindex
+# GET /api/v1/tool-groups → ungrouped + platform-read/write
+# Agent picker v2: groups + individual tools
 ```

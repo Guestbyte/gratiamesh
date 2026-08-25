@@ -43,6 +43,8 @@ type agentResponse struct {
 	RunBudget           any                    `json:"runBudget,omitempty"`
 	RequireRAGCitation  bool                   `json:"requireRagCitation"`
 	ToolIDs             []uuid.UUID            `json:"toolIds,omitempty"`
+	ToolGroupIDs        []uuid.UUID            `json:"toolGroupIds,omitempty"`
+	EffectiveToolIDs    []uuid.UUID            `json:"effectiveToolIds,omitempty"`
 }
 
 func orchestrationConfigForAPI(raw []byte) agentOrchestrationJSON {
@@ -57,7 +59,7 @@ func orchestrationConfigForAPI(raw []byte) agentOrchestrationJSON {
 	return out
 }
 
-func newAgentResponse(a db.GratiaAgent, toolIDs []uuid.UUID) agentResponse {
+func newAgentResponse(a db.GratiaAgent, toolIDs, toolGroupIDs, effectiveToolIDs []uuid.UUID) agentResponse {
 	return agentResponse{
 		ID:                  a.ID,
 		Indicator:           a.Indicator,
@@ -82,12 +84,38 @@ func newAgentResponse(a db.GratiaAgent, toolIDs []uuid.UUID) agentResponse {
 		RunBudget:           tokenQuotaAPI(a.RunBudget),
 		RequireRAGCitation:  a.RequireRagCitation,
 		ToolIDs:             toolIDs,
+		ToolGroupIDs:        toolGroupIDs,
+		EffectiveToolIDs:    effectiveToolIDs,
 	}
 }
 
-// toolIDsForAgent returns the enabled tool UUIDs bound to an agent.
+// toolIDsForAgent returns direct tool bindings only.
 func toolIDsForAgent(ctx context.Context, agentID uuid.UUID) []uuid.UUID {
-	tools, err := db.New(db.Pool).ListToolsForAgent(ctx, agentID)
+	tools, err := db.New(db.Pool).ListDirectToolsForAgent(ctx, agentID)
+	if err != nil {
+		return nil
+	}
+	out := make([]uuid.UUID, 0, len(tools))
+	for _, t := range tools {
+		out = append(out, t.ID)
+	}
+	return out
+}
+
+func toolGroupIDsForAgent(ctx context.Context, agentID uuid.UUID) []uuid.UUID {
+	groups, err := db.New(db.Pool).ListAgentToolGroups(ctx, agentID)
+	if err != nil {
+		return nil
+	}
+	out := make([]uuid.UUID, 0, len(groups))
+	for _, g := range groups {
+		out = append(out, g.ID)
+	}
+	return out
+}
+
+func effectiveToolIDsForAgent(ctx context.Context, agentID uuid.UUID) []uuid.UUID {
+	tools, err := db.New(db.Pool).ListEffectiveToolsForAgent(ctx, agentID)
 	if err != nil {
 		return nil
 	}
@@ -99,17 +127,23 @@ func toolIDsForAgent(ctx context.Context, agentID uuid.UUID) []uuid.UUID {
 }
 
 func writeAgentJSON(w http.ResponseWriter, status int, ctx context.Context, agent db.GratiaAgent) {
-	ids := toolIDsForAgent(ctx, agent.ID)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(newAgentResponse(agent, ids))
+	_ = json.NewEncoder(w).Encode(newAgentResponse(agent,
+		toolIDsForAgent(ctx, agent.ID),
+		toolGroupIDsForAgent(ctx, agent.ID),
+		effectiveToolIDsForAgent(ctx, agent.ID),
+	))
 }
 
 func writeAgentsJSON(w http.ResponseWriter, ctx context.Context, agents []db.GratiaAgent) {
 	out := make([]agentResponse, 0, len(agents))
 	for _, a := range agents {
-		ids := toolIDsForAgent(ctx, a.ID)
-		out = append(out, newAgentResponse(a, ids))
+		out = append(out, newAgentResponse(a,
+			toolIDsForAgent(ctx, a.ID),
+			toolGroupIDsForAgent(ctx, a.ID),
+			effectiveToolIDsForAgent(ctx, a.ID),
+		))
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(out)

@@ -196,16 +196,31 @@ export const prerender = true;
             </div>
             <div class="g2-field g2-field--span">
               <span class="g2-field__label" x-text="t('agents.colTools', 'Tools')"></span>
-              <div class="g2-chipbox">
-                <template x-if="tools.length">
-                  <template x-for="tool in tools" :key="tool.id">
-                    <label class="g2-chip">
-                      <input type="checkbox" class="g2-checkbox" :checked="form.toolIds.includes(normUUID(tool.id))" @change="toggleFormTool(normUUID(tool.id))" />
-                      <span x-text="tool.name"></span>
+              <p class="g2-field__hint" x-text="t('agents.toolsHint', 'Bind a whole group (live) or pick individual tools.')"></p>
+              <div class="g2-tool-groups" style="display:flex;flex-direction:column;gap:0.75rem;max-height:16rem;overflow:auto;border:1px solid var(--g2-border, #ddd);border-radius:0.5rem;padding:0.75rem;">
+                <template x-for="g in toolGroups" :key="g.id">
+                  <div>
+                    <label class="g2-chip" style="font-weight:600;margin-bottom:0.35rem;">
+                      <input type="checkbox" class="g2-checkbox" :checked="form.toolGroupIds.includes(normUUID(g.id))" @change="toggleFormToolGroup(normUUID(g.id))" />
+                      <span x-text="g.name"></span>
+                      <span class="g2-field__hint" x-text="'(' + toolsInGroup(g.id).length + ')'"></span>
+                      <span x-show="g.isSystem" class="g2-badge" x-text="t('common.system', 'system')"></span>
                     </label>
-                  </template>
+                    <div class="g2-chipbox" style="margin-left:1.25rem;">
+                      <template x-for="tool in toolsInGroup(g.id)" :key="tool.id">
+                        <label class="g2-chip" :title="toolInBoundGroup(tool) ? t('agents.viaGroup', 'Included via group') : ''">
+                          <input type="checkbox" class="g2-checkbox"
+                            :checked="toolSelected(tool)"
+                            :disabled="toolInBoundGroup(tool)"
+                            @change="toggleFormTool(normUUID(tool.id))" />
+                          <span x-text="tool.name"></span>
+                        </label>
+                      </template>
+                      <span x-show="!toolsInGroup(g.id).length" class="g2-field__hint" x-text="t('agents.emptyGroup', 'No tools in this group')"></span>
+                    </div>
+                  </div>
                 </template>
-                <span x-show="!tools.length" class="g2-field__hint" x-text="t('agents.noTools', 'No tools available.')"></span>
+                <span x-show="!toolGroups.length" class="g2-field__hint" x-text="t('agents.noTools', 'No tools available.')"></span>
               </div>
             </div>
             <div class="g2-field g2-field--span">
@@ -338,6 +353,7 @@ export const prerender = true;
         llms: [],
         knowledge: [],
         tools: [],
+        toolGroups: [],
         loading: true,
         saving: false,
         q: '',
@@ -353,7 +369,7 @@ export const prerender = true;
         editingId: '',
         deleteTarget: null,
         error: '',
-        form: { name: '', type: 'leaf', llmId: '', temperature: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], toolIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
+        form: { name: '', type: 'leaf', llmId: '', temperature: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
 
         get countEnabled() { return this.agents.filter((a) => a.enabled).length; },
         countType(t) { return this.agents.filter((a) => this.type(a) === t).length; },
@@ -365,7 +381,21 @@ export const prerender = true;
           return '';
         },
         knowledgeCount(a) { return Array.isArray(a.knowledgeIds) ? a.knowledgeIds.length : (a.knowledge_ids || []).length; },
-        toolCount(a) { return Array.isArray(a.toolIds) ? a.toolIds.length : 0; },
+        toolCount(a) {
+          const eff = Array.isArray(a.effectiveToolIds) ? a.effectiveToolIds : (Array.isArray(a.toolIds) ? a.toolIds : []);
+          return eff.length;
+        },
+        toolsInGroup(groupId) {
+          const gid = this.normUUID(groupId);
+          return (this.tools || []).filter((t) => this.normUUID(t.groupId) === gid);
+        },
+        toolInBoundGroup(tool) {
+          return (this.form.toolGroupIds || []).includes(this.normUUID(tool.groupId));
+        },
+        toolSelected(tool) {
+          const id = this.normUUID(tool.id);
+          return this.toolInBoundGroup(tool) || (this.form.toolIds || []).includes(id);
+        },
         knowName(id) {
           const k = this.knowledge.find((x) => this.normUUID(x.id) === this.normUUID(id));
           return k ? (k.name || k.title || 'id') : 'id';
@@ -390,7 +420,7 @@ export const prerender = true;
           const ids = new Set();
           const out = [];
           for (const a of this.agents) {
-            const arr = Array.isArray(a.toolIds) ? a.toolIds : [];
+            const arr = Array.isArray(a.effectiveToolIds) ? a.effectiveToolIds : (Array.isArray(a.toolIds) ? a.toolIds : []);
             for (const id of arr) {
               const key = this.normUUID(id);
               if (key && !ids.has(key)) { ids.add(key); out.push({ id: key, name: this.toolName(key) }); }
@@ -460,7 +490,7 @@ export const prerender = true;
             if (this.hasBudgetFilter === 'yes' && !a.runBudget) return false;
             if (this.hasBudgetFilter === 'no' && a.runBudget) return false;
             if (this.knowledgeFilter && !(Array.isArray(a.knowledgeIds) ? a.knowledgeIds : (a.knowledge_ids || [])).some((id) => this.normUUID(id) === this.knowledgeFilter)) return false;
-            if (this.toolFilter && !(Array.isArray(a.toolIds) ? a.toolIds : []).some((id) => this.normUUID(id) === this.toolFilter)) return false;
+            if (this.toolFilter && !(Array.isArray(a.effectiveToolIds) ? a.effectiveToolIds : (Array.isArray(a.toolIds) ? a.toolIds : [])).some((id) => this.normUUID(id) === this.toolFilter)) return false;
             return true;
           });
         },
@@ -508,10 +538,15 @@ export const prerender = true;
         },
         async loadTools() {
           try {
-            const res = await fetch('/api/v1/tools', { credentials: 'include' });
-            this.tools = (res.ok ? await res.json() : []) || [];
+            const [toolsRes, groupsRes] = await Promise.all([
+              fetch('/api/v1/tools', { credentials: 'include' }),
+              fetch('/api/v1/tool-groups', { credentials: 'include' }),
+            ]);
+            this.tools = (toolsRes.ok ? await toolsRes.json() : []) || [];
+            this.toolGroups = (groupsRes.ok ? await groupsRes.json() : []) || [];
           } catch (_e) {
             this.tools = [];
+            this.toolGroups = [];
           }
         },
 
@@ -520,7 +555,7 @@ export const prerender = true;
           this.duplicating = false;
           this.editingId = '';
           this.error = '';
-          this.form = { name: '', type: 'leaf', llmId: '', temperature: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], toolIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
+          this.form = { name: '', type: 'leaf', llmId: '', temperature: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
           this.modalOpen = true;
         },
         openEdit(a) {
@@ -541,6 +576,7 @@ export const prerender = true;
             enabled: a.enabled !== false,
             knowledgeIds: Array.isArray(a.knowledgeIds) ? a.knowledgeIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
             toolIds: Array.isArray(a.toolIds) ? a.toolIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
+            toolGroupIds: Array.isArray(a.toolGroupIds) ? a.toolGroupIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
             hasRunBudget: !!budget,
             maxTokensPerRun: typeof budget?.max_tokens_per_run === 'number' ? String(budget.max_tokens_per_run) : '',
             maxLlmCalls: typeof budget?.max_llm_calls === 'number' ? String(budget.max_llm_calls) : '',
@@ -575,6 +611,7 @@ export const prerender = true;
             enabled: a.enabled !== false,
             knowledgeIds: Array.isArray(a.knowledgeIds) ? a.knowledgeIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
             toolIds: Array.isArray(a.toolIds) ? a.toolIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
+            toolGroupIds: Array.isArray(a.toolGroupIds) ? a.toolGroupIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
             hasRunBudget: !!budget,
             maxTokensPerRun: typeof budget?.max_tokens_per_run === 'number' ? String(budget.max_tokens_per_run) : '',
             maxLlmCalls: typeof budget?.max_llm_calls === 'number' ? String(budget.max_llm_calls) : '',
@@ -613,7 +650,8 @@ export const prerender = true;
           const t = parseFloat(f.temperature);
           if (!isNaN(t)) body.temperature = Math.min(2, Math.max(0, t));
           if (Array.isArray(f.knowledgeIds) && f.knowledgeIds.length) body.knowledge_ids = f.knowledgeIds;
-          if (Array.isArray(f.toolIds) && f.toolIds.length) body.tool_ids = f.toolIds;
+          body.tool_ids = Array.isArray(f.toolIds) ? f.toolIds : [];
+          body.tool_group_ids = Array.isArray(f.toolGroupIds) ? f.toolGroupIds : [];
           if (typeof f.requireRag === 'boolean') body.require_rag_citation = f.requireRag;
           if (f.hasRunBudget) {
             const rb = {};
@@ -715,8 +753,21 @@ export const prerender = true;
           this.form.knowledgeIds = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
         },
         toggleFormTool(id) {
+          const tool = (this.tools || []).find((t) => this.normUUID(t.id) === id);
+          if (tool && this.toolInBoundGroup(tool)) return;
           const cur = this.form.toolIds || [];
           this.form.toolIds = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+        },
+        toggleFormToolGroup(id) {
+          const cur = this.form.toolGroupIds || [];
+          const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+          this.form.toolGroupIds = next;
+          // Drop direct picks that are now covered by a bound group.
+          const covered = new Set();
+          for (const gid of next) {
+            for (const t of this.toolsInGroup(gid)) covered.add(this.normUUID(t.id));
+          }
+          this.form.toolIds = (this.form.toolIds || []).filter((tid) => !covered.has(tid));
         },
         orchModeNeedsPicker() { return this.form.type === 'supervisor' || this.form.type === 'chain'; },
         orchOptions() { return this.agents.filter((a) => String(a.id) !== String(this.editingId)); },

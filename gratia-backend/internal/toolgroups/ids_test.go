@@ -1,0 +1,17 @@
+package toolgroups
+
+import "testing"
+
+func TestPlatformGroupForName(t *testing.T) {
+	id, ok := PlatformGroupForName("gm_health")
+	if !ok || id != PlatformReadID {
+		t.Fatalf("gm_health => %v %v", id, ok)
+	}
+	id, ok = PlatformGroupForName("gm_create_tool")
+	if !ok || id != PlatformWriteID {
+		t.Fatalf("gm_create_tool => %v %v", id, ok)
+	}
+	if _, ok := PlatformGroupForName("add"); ok {
+		t.Fatal("non-gm should not map")
+	}
+}

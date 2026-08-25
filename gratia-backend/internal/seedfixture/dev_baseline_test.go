@@ -54,6 +54,7 @@ func TestDevBaseline_Phase0PoC(t *testing.T) {
 		AgentTools []struct {
 			AgentIndicator string   `json:"agent_indicator"`
 			Tools          []string `json:"tools"`
+			ToolGroups     []string `json:"tool_groups"`
 		} `json:"agent_tools"`
 	}
 	if err := json.Unmarshal(raw, &seed); err != nil {

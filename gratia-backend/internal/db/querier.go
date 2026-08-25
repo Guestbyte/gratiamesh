@@ -13,6 +13,7 @@ import (
 
 type Querier interface {
 	AddAgentTool(ctx context.Context, arg AddAgentToolParams) error
+	AddAgentToolGroup(ctx context.Context, arg AddAgentToolGroupParams) error
 	BackgroundJobsCountByKind(ctx context.Context) ([]BackgroundJobsCountByKindRow, error)
 	BackgroundJobsSummary(ctx context.Context) ([]BackgroundJobsSummaryRow, error)
 	BulkCancelBackgroundJobs(ctx context.Context, ids []int64) (int64, error)
@@ -24,6 +25,7 @@ type Querier interface {
 	CancelPendingIngestJobsForDocument(ctx context.Context, docID uuid.UUID) error
 	ClaimNextBackgroundJob(ctx context.Context, arg ClaimNextBackgroundJobParams) (GratiaBackgroundJob, error)
 	ClearAgentAvatarStorageKey(ctx context.Context, id uuid.UUID) (GratiaAgent, error)
+	ClearAgentToolGroups(ctx context.Context, agentID uuid.UUID) error
 	ClearAgentTools(ctx context.Context, agentID uuid.UUID) error
 	ClearBrandingAvatar(ctx context.Context) (GratiaAppSetting, error)
 	ClearBrandingAvatarObject(ctx context.Context) (GratiaAppSetting, error)
@@ -77,6 +79,7 @@ type Querier interface {
 	CountRunningIngestJobsForKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
 	CountRunningSyncJobsForKnowledge(ctx context.Context, kid uuid.UUID) (int64, error)
 	CountTools(ctx context.Context) (int64, error)
+	CountToolsInGroup(ctx context.Context, groupID uuid.UUID) (int64, error)
 	CountUsageLogChatSince(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error)
 	CountUsers(ctx context.Context) (int64, error)
 	CountUsersByRole(ctx context.Context) ([]CountUsersByRoleRow, error)
@@ -103,6 +106,7 @@ type Querier interface {
 	CreateSandbox(ctx context.Context, arg CreateSandboxParams) (GratiaSandbox, error)
 	CreateSandboxCommand(ctx context.Context, arg CreateSandboxCommandParams) (GratiaSandboxCommand, error)
 	CreateTool(ctx context.Context, arg CreateToolParams) (GratiaTool, error)
+	CreateToolGroup(ctx context.Context, arg CreateToolGroupParams) (GratiaToolGroup, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (GratiaUser, error)
 	DeleteAgent(ctx context.Context, id uuid.UUID) error
 	DeleteAgentRun(ctx context.Context, id uuid.UUID) error
@@ -129,6 +133,7 @@ type Querier interface {
 	DeleteSandbox(ctx context.Context, id uuid.UUID) error
 	DeleteSandboxCommand(ctx context.Context, id uuid.UUID) error
 	DeleteTool(ctx context.Context, id uuid.UUID) error
+	DeleteToolGroup(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteUser(ctx context.Context, id uuid.UUID) error
 	DisableAPIKeysByUser(ctx context.Context, userID uuid.UUID) error
 	EnqueueBackgroundJob(ctx context.Context, arg EnqueueBackgroundJobParams) (GratiaBackgroundJob, error)
@@ -189,6 +194,8 @@ type Querier interface {
 	GetSandboxCommandByID(ctx context.Context, id uuid.UUID) (GratiaSandboxCommand, error)
 	GetSandboxCommandByName(ctx context.Context, arg GetSandboxCommandByNameParams) (GratiaSandboxCommand, error)
 	GetToolByID(ctx context.Context, id uuid.UUID) (GratiaTool, error)
+	GetToolGroupByID(ctx context.Context, id uuid.UUID) (GratiaToolGroup, error)
+	GetToolGroupBySlug(ctx context.Context, slug string) (GratiaToolGroup, error)
 	GetUsageLogByID(ctx context.Context, id uuid.UUID) (GetUsageLogByIDRow, error)
 	GetUserByEmail(ctx context.Context, email string) (GratiaUser, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (GratiaUser, error)
@@ -211,6 +218,7 @@ type Querier interface {
 	IsBackgroundJobKindPaused(ctx context.Context, kind string) (bool, error)
 	LastAPIKeyUsedAtByUser(ctx context.Context, userID uuid.UUID) (pgtype.Timestamptz, error)
 	LinkChatAttachmentToMessage(ctx context.Context, arg LinkChatAttachmentToMessageParams) error
+	ListAgentToolGroups(ctx context.Context, agentID uuid.UUID) ([]GratiaToolGroup, error)
 	ListAgents(ctx context.Context, arg ListAgentsParams) ([]GratiaAgent, error)
 	ListAgentsForLLM(ctx context.Context, llmID uuid.NullUUID) ([]ListAgentsForLLMRow, error)
 	ListAuditEvents(ctx context.Context, arg ListAuditEventsParams) ([]GratiaAuditEvent, error)
@@ -228,8 +236,10 @@ type Querier interface {
 	ListDataRetrievers(ctx context.Context) ([]GratiaDataRetriever, error)
 	ListDataRetrieversByKnowledgeID(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaDataRetriever, error)
 	ListDatasources(ctx context.Context) ([]GratiaDatasource, error)
+	ListDirectToolsForAgent(ctx context.Context, agentID uuid.UUID) ([]GratiaTool, error)
 	ListDiscoveryFindingsByKnowledge(ctx context.Context, arg ListDiscoveryFindingsByKnowledgeParams) ([]GratiaDiscoveryFinding, error)
 	ListDiscoveryRunsByKnowledge(ctx context.Context, arg ListDiscoveryRunsByKnowledgeParams) ([]GratiaDiscoveryRun, error)
+	ListEffectiveToolsForAgent(ctx context.Context, agentID uuid.UUID) ([]GratiaTool, error)
 	ListEnabledDataAgents(ctx context.Context) ([]GratiaDataAgent, error)
 	ListEnabledDataRetrieversWithCron(ctx context.Context) ([]GratiaDataRetriever, error)
 	ListEnabledSandboxCommands(ctx context.Context, sandboxID uuid.UUID) ([]GratiaSandboxCommand, error)
@@ -265,9 +275,10 @@ type Querier interface {
 	ListRecentUsageLog(ctx context.Context, limit int32) ([]ListRecentUsageLogRow, error)
 	ListSandboxCommands(ctx context.Context, sandboxID uuid.UUID) ([]GratiaSandboxCommand, error)
 	ListSandboxes(ctx context.Context) ([]GratiaSandbox, error)
+	ListToolGroups(ctx context.Context) ([]GratiaToolGroup, error)
 	ListToolInvocations(ctx context.Context, rowLimit int32) ([]ListToolInvocationsRow, error)
 	ListTools(ctx context.Context) ([]GratiaTool, error)
-	ListToolsForAgent(ctx context.Context, agentID uuid.UUID) ([]GratiaTool, error)
+	ListToolsByGroup(ctx context.Context, groupID uuid.UUID) ([]GratiaTool, error)
 	ListUsageLogByLLM(ctx context.Context, arg ListUsageLogByLLMParams) ([]ListUsageLogByLLMRow, error)
 	ListUsageLogByUser(ctx context.Context, arg ListUsageLogByUserParams) ([]ListUsageLogByUserRow, error)
 	ListUsers(ctx context.Context, arg ListUsersParams) ([]GratiaUser, error)
@@ -341,6 +352,7 @@ type Querier interface {
 	UpdateSandbox(ctx context.Context, arg UpdateSandboxParams) (GratiaSandbox, error)
 	UpdateSandboxCommand(ctx context.Context, arg UpdateSandboxCommandParams) (GratiaSandboxCommand, error)
 	UpdateTool(ctx context.Context, arg UpdateToolParams) (GratiaTool, error)
+	UpdateToolGroup(ctx context.Context, arg UpdateToolGroupParams) (GratiaToolGroup, error)
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (GratiaUser, error)
 	UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error
 	UpsertBackgroundJobKindPolicy(ctx context.Context, arg UpsertBackgroundJobKindPolicyParams) (GratiaBackgroundJobKindPolicy, error)

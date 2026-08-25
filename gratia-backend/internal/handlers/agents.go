@@ -54,6 +54,16 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if req.ToolGroupIDs != nil {
+		if err := applyAgentToolGroupBindings(ctx, agent.ID, req.ToolGroupIDs); err != nil {
+			if err == ErrInvalidToolGroupID {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid tool_group_id")
+				return
+			}
+			httpx.WriteInternalError(w, "handlers/agents", err)
+			return
+		}
+	}
 
 	audit.Record(ctx, queries, audit.Event{
 		Action: "create", ResourceType: "agent",
@@ -154,6 +164,16 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if req.ToolGroupIDs != nil {
+		if err := applyAgentToolGroupBindings(ctx, id, req.ToolGroupIDs); err != nil {
+			if err == ErrInvalidToolGroupID {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid tool_group_id")
+				return
+			}
+			httpx.WriteInternalError(w, "handlers/agents", err)
+			return
+		}
+	}
 
 	audit.Record(ctx, queries, audit.Event{
 		Action: "update", ResourceType: "agent",
@@ -216,7 +236,7 @@ func parseAgentID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	return id, true
 }
 
-// applyAgentToolBindings replaces the agent's tool bindings when the
+// applyAgentToolBindings replaces the agent's direct tool bindings when the
 // request includes tool_ids. A clear-then-add keeps the set in sync.
 func applyAgentToolBindings(ctx context.Context, agentID uuid.UUID, raw []string) error {
 	ids, err := parseToolIDs(raw)
@@ -229,6 +249,23 @@ func applyAgentToolBindings(ctx context.Context, agentID uuid.UUID, raw []string
 	}
 	for _, id := range ids {
 		if err := queries.AddAgentTool(ctx, db.AddAgentToolParams{AgentID: agentID, ToolID: id}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func applyAgentToolGroupBindings(ctx context.Context, agentID uuid.UUID, raw []string) error {
+	ids, err := parseToolGroupIDs(raw)
+	if err != nil {
+		return err
+	}
+	queries := db.New(db.Pool)
+	if err := queries.ClearAgentToolGroups(ctx, agentID); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if err := queries.AddAgentToolGroup(ctx, db.AddAgentToolGroupParams{AgentID: agentID, GroupID: id}); err != nil {
 			return err
 		}
 	}

@@ -1,7 +1,7 @@
 # Estado Actual — GratiaMesh
 
 > Última actualización: **2026-08-25**
-> Migraciones Goose: **00051** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
+> Migraciones Goose: **00052** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
 
 ## TL;DR
 
@@ -10,7 +10,7 @@
 - **Monolito Go** con UI Astro embebida (`make frontend-embed` tras cambios en `gratia-frontend/src/`)
 - **UI v2 (en curso):** shell Alpine + tokens `--g2-*` en `/v2/…` (Build / Discover / Operate / Manage). i18n EN/ES chrome ✅ (home/hubs/lists/sandboxes/playground); formularios ⬜. Coexiste con v1 (`/admin/…`). Sandboxes: https://gratiamesh.local/v2/build/sandboxes · plan UI: [`gratia-frontend/docs/UI_PLAN.md`](gratia-frontend/docs/UI_PLAN.md)
 - **MCP sandboxes (plataforma):** operator K8s + runners **Python / Node / Go** (Go con imagen prebuilt `gratiamesh-mcp-go:local`), publish/deploy/test/logs, undeploy al borrar, seed PoC (`add`/`fetch_post`/`fibonacci`/`workload`). Docs: [`SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) · plan: [`SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md)
-- **Hardening sandboxes (P0–P2 ✅ local):** P0/P1 (Secret, PSS, NP, auth `/mcp`, caps) + **P2** `script_policy` / `egress` en create/edit. gVisor/Kata: fases futuras ([`RUNTIME_SANDBOXING_PLAN`](docs/RUNTIME_SANDBOXING_PLAN.md)).
+- **Hardening sandboxes (P0–P2 ✅ local):** P0/P1 (Secret, PSS, NP, auth `/mcp`, caps) + **P2** `script_policy` / `egress` + validador estructural + dry-run validate. **MCP admin gate** (`allowed_tools` en `mcp_servers.config`). Egress FQDN allowlist ⏸. gVisor/Kata: fases futuras ([`RUNTIME_SANDBOXING_PLAN`](docs/RUNTIME_SANDBOXING_PLAN.md)).
 - **FinOps / guardrails:** `token_quota` (periodo, user∧agent∧llm) + `agents.run_budget` (spend_cap / max_retries por run) + `require_rag_citation`
 - **Extracción interna (Fase 1–5c + Fase 4 ops):** toggle global `app_settings.extraction_mode` (tika | internal) + override per-knowledge + re-extract + MaxBytesReader. Mode `internal` extrae texto, DOCX/PPTX/XLSX, PDF digital (`pdfcpu`), y **imágenes** (png/jpeg/webp/gif → Markdown vía Bifrost vision cuando OCR está on). OCR también sobre imágenes embebidas en PDF. **Cost caps OCR:** `max_images_per_sync` / `max_images_per_day` / `skip_globs` + override `knowledge.extraction_ocr_mode` + métrica `gratia_extraction_ocr_images_total`. Upload ingest async en worker. **Tika opcional:** documentado en `DEPLOY.md` / `OPERATIONS.md` (`helm --set tika.enabled=false`); default Helm sigue `true`. Plan: [`docs/PLAN_EXTRACTION_INTERNAL.md`](docs/PLAN_EXTRACTION_INTERNAL.md)
 - **Knowledge ingest:** upload, **Reindex all**, **delete document** (reindex) y sync S3/SharePoint/Drive/Git/Web/**RSS** encolan jobs en el worker. Extracción/OCR/chunk/embed **no** corren en el request path del API. Schedule RSS alineado con el resto de fuentes (tick 60s).
@@ -33,6 +33,7 @@
 | **Métricas** | `dashboard.stats`, `metrics.overview`, `usage.by_*`, `usage.timeseries`, `tool_invocations.error_rate` |
 | **Ops** | `knowledge.reindex`, `jobs.retry`, `jobs.cancel` (admin + `confirm=true`) |
 | **Audit** | Tabla `audit_events` (00051); `audit.search`; hooks HTTP agents/LLMs/tools + reindex/jobs |
+| **Tool groups** | Migración 00052: `tool_groups` + `agent_tool_groups`; seed read/write + ungrouped; picker v2 por grupo |
 | **Doc** | [`docs/PLATFORM_ASSISTANT.md`](docs/PLATFORM_ASSISTANT.md) |
 
 ## Avance reciente (2026-08-24…25) — Sandboxes plataforma + UI v2 + hardening

@@ -93,7 +93,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Estado actual de features | `STATUS.md` (multimodal, tool-calling fallback, agent empty-completion, usage en agent path, retriever logs — ver avance 2026-06-23) |
 | Despliegue producción | `docs/DEPLOY.md` |
 | Operación / DLQ / runbooks | `docs/OPERATIONS.md` |
-| Copiloto admin + tools `platform` | `docs/PLATFORM_ASSISTANT.md` · seed `gratia-assistant` · `internal/tools/platform/` |
+| Copiloto admin + tools `platform` | `docs/PLATFORM_ASSISTANT.md` · seed `gratia-assistant` · `internal/tools/platform/` · tool groups (`tool_groups`) |
 | OSS vs servicios | `docs/OPEN_SOURCE_STRATEGY.md` |
 | Lenguaje del core (Go; Rust out of scope) | `docs/RUST_EVALUATION.md` |
 | Plan de proveedores LLM | `docs/LLM_PROVIDERS_PLAN.md` |

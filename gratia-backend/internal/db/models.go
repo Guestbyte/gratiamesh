@@ -78,6 +78,12 @@ type GratiaAgentTool struct {
 	ToolID  uuid.UUID `db:"tool_id" json:"toolId"`
 }
 
+// Live agent↔group bindings. Effective tools = group members ∪ agent_tools.
+type GratiaAgentToolGroup struct {
+	AgentID uuid.UUID `db:"agent_id" json:"agentId"`
+	GroupID uuid.UUID `db:"group_id" json:"groupId"`
+}
+
 type GratiaAppSetting struct {
 	ID                        uuid.UUID          `db:"id" json:"id"`
 	CurrentEmbeddingModel     pgtype.Text        `db:"current_embedding_model" json:"currentEmbeddingModel"`
@@ -675,6 +681,19 @@ type GratiaTool struct {
 	Description pgtype.Text        `db:"description" json:"description"`
 	Config      []byte             `db:"config" json:"config"`
 	Enabled     bool               `db:"enabled" json:"enabled"`
+	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt   pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	GroupID     uuid.UUID          `db:"group_id" json:"groupId"`
+	Tags        []string           `db:"tags" json:"tags"`
+}
+
+// Toolbox-style tool folders. System groups (is_system) are seed-managed; agents bind live via agent_tool_groups.
+type GratiaToolGroup struct {
+	ID          uuid.UUID          `db:"id" json:"id"`
+	Name        string             `db:"name" json:"name"`
+	Slug        string             `db:"slug" json:"slug"`
+	Description pgtype.Text        `db:"description" json:"description"`
+	IsSystem    bool               `db:"is_system" json:"isSystem"`
 	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	UpdatedAt   pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 }

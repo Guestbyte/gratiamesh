@@ -23,21 +23,22 @@ type OrchestrationConfigRequest struct {
 
 // CreateAgentRequest is the JSON body for POST /api/v1/agents.
 type CreateAgentRequest struct {
-	Indicator            string                      `json:"indicator,omitempty"`
-	Name                 string                      `json:"name"`
-	AgentType            string                      `json:"agent_type"`
-	LLMID                string                      `json:"llm_id,omitempty"`
-	Description          string                      `json:"description,omitempty"`
-	SystemPrompt         string                      `json:"system_prompt,omitempty"`
-	Temperature          *float64                    `json:"temperature,omitempty"`
-	Enabled              bool                        `json:"enabled"`
-	KnowledgeIDs         []string                    `json:"knowledge_ids,omitempty"`
-	ToolIDs              []string                    `json:"tool_ids,omitempty"`
-	ChatMemoryLimit      int32                       `json:"chat_memory_limit"`
-	OrchestrationConfig  *OrchestrationConfigRequest `json:"orchestration_config,omitempty"`
-	TokenQuota           OptionalQuota               `json:"token_quota"`
-	RunBudget            OptionalRunBudget           `json:"run_budget"`
-	RequireRAGCitation   OptionalBool                `json:"require_rag_citation"`
+	Indicator           string                      `json:"indicator,omitempty"`
+	Name                string                      `json:"name"`
+	AgentType           string                      `json:"agent_type"`
+	LLMID               string                      `json:"llm_id,omitempty"`
+	Description         string                      `json:"description,omitempty"`
+	SystemPrompt        string                      `json:"system_prompt,omitempty"`
+	Temperature         *float64                    `json:"temperature,omitempty"`
+	Enabled             bool                        `json:"enabled"`
+	KnowledgeIDs        []string                    `json:"knowledge_ids,omitempty"`
+	ToolIDs             []string                    `json:"tool_ids,omitempty"`
+	ToolGroupIDs        []string                    `json:"tool_group_ids,omitempty"`
+	ChatMemoryLimit     int32                       `json:"chat_memory_limit"`
+	OrchestrationConfig *OrchestrationConfigRequest `json:"orchestration_config,omitempty"`
+	TokenQuota          OptionalQuota               `json:"token_quota"`
+	RunBudget           OptionalRunBudget           `json:"run_budget"`
+	RequireRAGCitation  OptionalBool                `json:"require_rag_citation"`
 }
 
 // UpdateAgentRequest is the JSON body for PATCH /api/v1/agents/{id}.
@@ -53,6 +54,7 @@ type UpdateAgentRequest struct {
 	Enabled             bool                        `json:"enabled"`
 	KnowledgeIDs        []string                    `json:"knowledge_ids,omitempty"`
 	ToolIDs             []string                    `json:"tool_ids,omitempty"`
+	ToolGroupIDs        []string                    `json:"tool_group_ids,omitempty"`
 	DataProductIDs      *[]string                   `json:"data_product_ids,omitempty"`
 	GlossaryIDs         *[]string                   `json:"glossary_ids,omitempty"`
 	ChatMemoryLimit     int32                       `json:"chat_memory_limit"`
@@ -68,6 +70,7 @@ var (
 	ErrInvalidLLMID       = errors.New("invalid llm_id")
 	ErrInvalidKnowledgeID = errors.New("invalid knowledge_id")
 	ErrInvalidToolID      = errors.New("invalid tool_id")
+	ErrInvalidToolGroupID = errors.New("invalid tool_group_id")
 	ErrInvalidAgentName   = errors.New("name is required")
 )
 
@@ -102,6 +105,18 @@ func parseToolIDs(raw []string) ([]uuid.UUID, error) {
 		id, err := uuid.Parse(k)
 		if err != nil {
 			return nil, ErrInvalidToolID
+		}
+		out = append(out, id)
+	}
+	return out, nil
+}
+
+func parseToolGroupIDs(raw []string) ([]uuid.UUID, error) {
+	out := make([]uuid.UUID, 0, len(raw))
+	for _, k := range raw {
+		id, err := uuid.Parse(k)
+		if err != nil {
+			return nil, ErrInvalidToolGroupID
 		}
 		out = append(out, id)
 	}
