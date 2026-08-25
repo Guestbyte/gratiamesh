@@ -591,29 +591,151 @@ test.describe('Admin v2 (Foundry shell)', () => {
   test.describe('build sandboxes (v2)', () => {
     test.use({ storageState: 'e2e/.auth/user.json' });
 
-    test('loads the sandboxes table with KPIs', async ({ page }) => {
+    test.beforeEach(async ({ page }) => {
       await page.goto('/v2/build/sandboxes');
+      // Force EN without addInitScript (that would reset locale again on toggle→reload).
+      const loc = await page.evaluate(() => localStorage.getItem('gm-locale') || 'en');
+      if (loc === 'es') {
+        await page.evaluate(() => localStorage.setItem('gm-locale', 'en'));
+        await page.reload();
+      }
+    });
+
+    test('loads the sandboxes table with KPIs', async ({ page }) => {
       await expect(page.getByTestId('v2-sandboxes-new')).toBeVisible();
       await expect(page.getByTestId('v2-sandboxes-kpis')).toBeVisible();
       await expect(page.getByTestId('v2-sandboxes-table')).toBeVisible();
+      await expect(page.getByTestId('v2-sandboxes-new')).toContainText(/New sandbox/i);
     });
 
     test('opens the new sandbox form', async ({ page }) => {
-      await page.goto('/v2/build/sandboxes');
       await page.getByTestId('v2-sandboxes-new').click();
       await expect(page.getByRole('dialog', { name: 'Sandbox form' })).toBeVisible();
       await expect(page.getByTestId('v2-sandboxes-form-name')).toBeVisible();
+    });
+
+    test('creates a sandbox and cancels delete via sofiaConfirm', async ({ page }) => {
+      const name = `e2e-sb-${Date.now()}`;
+      await page.getByTestId('v2-sandboxes-new').click();
+      const form = page.getByRole('dialog', { name: 'Sandbox form' });
+      await expect(form).toBeVisible();
+      await page.getByTestId('v2-sandboxes-form-name').fill(name);
+      await page.getByTestId('v2-sandboxes-form-runtime').selectOption('python');
+
+      const createPromise = page.waitForResponse(
+        (r) => r.url().includes('/api/v1/sandboxes') && r.request().method() === 'POST',
+      );
+      await page.getByTestId('v2-sandboxes-save').click();
+      const createResp = await createPromise;
+      expect(createResp.ok()).toBeTruthy();
+      await expect(form).toBeHidden();
+      // Refresh avoids racing an in-flight init() load() that can overwrite the post-create list.
+      await page.getByTestId('v2-sandboxes-refresh').click();
+      await expect(page.locator('.g2-cell-name', { hasText: name })).toBeVisible({ timeout: 15000 });
+
+      const row = page.locator('tbody tr', { hasText: name });
+      await row.getByTestId('v2-sandboxes-actions').click();
+      await row.locator('.g2-menu__item', { hasText: /Delete sandbox/i }).click();
+      await expect(page.locator('#app-confirm-dialog')).toBeVisible();
+      await page.locator('#app-confirm-cancel').click();
+      await expect(page.locator('#app-confirm-dialog')).toBeHidden();
+      await expect(row).toBeVisible();
+
+      // Cleanup: confirm delete
+      await row.getByTestId('v2-sandboxes-actions').click();
+      await row.locator('.g2-menu__item', { hasText: /Delete sandbox/i }).click();
+      await expect(page.locator('#app-confirm-dialog')).toBeVisible();
+      const delPromise = page.waitForResponse(
+        (r) => r.url().includes('/api/v1/sandboxes/') && r.request().method() === 'DELETE',
+      );
+      await page.locator('#app-confirm-ok').click();
+      const delResp = await delPromise;
+      expect(delResp.ok() || delResp.status() === 204).toBeTruthy();
+      await page.getByTestId('v2-sandboxes-refresh').click();
+      await expect(page.locator('.g2-cell-name', { hasText: name })).toHaveCount(0, { timeout: 15000 });
+    });
+
+    test('filters sandboxes by search', async ({ page }) => {
+      await expect(page.getByTestId('v2-sandboxes-search')).toBeVisible();
+      await page.getByTestId('v2-sandboxes-search').fill('___no-such-sandbox___');
+      await expect(page.locator('[data-testid="v2-sandboxes-table"] tbody tr')).toHaveCount(0);
+      await expect(page.getByText(/No sandboxes match/i)).toBeVisible();
+      await page.getByTestId('v2-sandboxes-search').fill('');
+    });
+
+    test('locale toggle switches sandboxes chrome to Spanish', async ({ page }) => {
+      await expect(page.getByTestId('v2-sandboxes-new')).toContainText(/New sandbox/i);
+      await page.getByTestId('v2-locale-toggle').click();
+      await page.waitForLoadState('domcontentloaded');
+      await expect(page.getByTestId('v2-locale-toggle')).toContainText('ES');
+      await expect(page.getByTestId('v2-sandboxes-new')).toContainText(/Nuevo sandbox/i);
+      await page.getByTestId('v2-locale-toggle').click();
+      await page.waitForLoadState('domcontentloaded');
+      await expect(page.getByTestId('v2-locale-toggle')).toContainText('EN');
     });
   });
 
   test.describe('build playground (v2)', () => {
     test.use({ storageState: 'e2e/.auth/user.json' });
 
-    test('loads the playground shell with target selector', async ({ page }) => {
+    test.beforeEach(async ({ page }) => {
       await page.goto('/v2/build/playground');
+      const loc = await page.evaluate(() => localStorage.getItem('gm-locale') || 'en');
+      if (loc === 'es') {
+        await page.evaluate(() => localStorage.setItem('gm-locale', 'en'));
+        await page.reload();
+      }
+    });
+
+    test('loads the playground shell with target selector', async ({ page }) => {
       await expect(page.getByTestId('v2-playground-target')).toBeVisible();
       await expect(page.getByTestId('v2-playground-new')).toBeVisible();
       await expect(page.getByTestId('v2-playground-target')).toBeEnabled();
+      await expect(page.getByTestId('v2-playground-new')).toContainText(/New conversation/i);
+    });
+
+    test('starts a conversation and cancels delete via sofiaConfirm', async ({ page }) => {
+      const target = page.getByTestId('v2-playground-target');
+      const options = target.locator('option:not([value=""])');
+      await expect(options.first()).toBeAttached({ timeout: 15000 });
+      const value = await options.first().getAttribute('value');
+      if (!value) test.skip();
+      await target.selectOption(value!);
+
+      const startPromise = page.waitForResponse(
+        (r) => r.url().includes('/api/v1/playground/sessions') && r.request().method() === 'POST',
+      );
+      await page.getByTestId('v2-playground-new').click();
+      const startResp = await startPromise;
+      expect(startResp.ok()).toBeTruthy();
+
+      const session = page.getByTestId('v2-playground-session').first();
+      await expect(session).toBeVisible({ timeout: 15000 });
+      await expect(page.getByTestId('v2-playground-input')).toBeVisible();
+      await expect(page.getByTestId('v2-playground-send')).toBeVisible();
+
+      await session.getByTestId('v2-playground-session-delete').click();
+      await expect(page.locator('#app-confirm-dialog')).toBeVisible();
+      await page.locator('#app-confirm-cancel').click();
+      await expect(page.locator('#app-confirm-dialog')).toBeHidden();
+      await expect(session).toBeVisible();
+
+      // Cleanup
+      await session.getByTestId('v2-playground-session-delete').click();
+      await expect(page.locator('#app-confirm-dialog')).toBeVisible();
+      await page.locator('#app-confirm-ok').click();
+      await expect(page.locator('#app-confirm-dialog')).toBeHidden();
+    });
+
+    test('locale toggle switches playground chrome to Spanish', async ({ page }) => {
+      await expect(page.getByTestId('v2-playground-new')).toContainText(/New conversation/i);
+      await page.getByTestId('v2-locale-toggle').click();
+      await page.waitForLoadState('domcontentloaded');
+      await expect(page.getByTestId('v2-locale-toggle')).toContainText('ES');
+      await expect(page.getByTestId('v2-playground-new')).toContainText(/Nueva conversaci[oó]n/i);
+      await page.getByTestId('v2-locale-toggle').click();
+      await page.waitForLoadState('domcontentloaded');
+      await expect(page.getByTestId('v2-locale-toggle')).toContainText('EN');
     });
   });
 
