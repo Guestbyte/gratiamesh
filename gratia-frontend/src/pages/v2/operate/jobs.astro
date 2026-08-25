@@ -11,10 +11,10 @@ export const prerender = true;
   <div class="g2-page" x-data="g2Jobs()" x-init="load()">
     <header class="g2-page__header">
       <div>
-        <h1 class="g2-page__title">Jobs</h1>
-        <p class="g2-page__sub">Monitor and manage the background job queue.</p>
+        <h1 class="g2-page__title" data-i18n="common.jobs"><span data-i18n="common.jobs">Jobs</span></h1>
+        <p class="g2-page__sub" data-i18n="jobs.subtitle"><span data-i18n="jobs.subtitle">Monitor and manage the background job queue.</span></p>
       </div>
-      <button type="button" class="g2-btn" @click="load()" data-testid="v2-jobs-refresh">⟳ Refresh</button>
+      <button type="button" class="g2-btn" @click="load()" data-testid="v2-jobs-refresh">⟳ <span data-i18n="common.refresh">Refresh</span></button>
     </header>
 
     <!-- Summary KPIs (click = status filter) -->
@@ -26,7 +26,7 @@ export const prerender = true;
         @click="setStatus('')"
         data-testid="v2-jobs-kpi-all"
       >
-        <span class="g2-kpi__label">All</span>
+        <span class="g2-kpi__label" x-text="t('common.all', 'All')"></span>
         <span class="g2-kpi__value" x-text="summary.total ?? '—'"></span>
       </button>
       <button
@@ -36,7 +36,7 @@ export const prerender = true;
         @click="setStatus('pending')"
         data-testid="v2-jobs-kpi-pending"
       >
-        <span class="g2-kpi__label">Pending</span>
+        <span class="g2-kpi__label" x-text="t('common.pending', 'Pending')"></span>
         <span class="g2-kpi__value" x-text="summary.pending ?? '—'"></span>
       </button>
       <button
@@ -46,7 +46,7 @@ export const prerender = true;
         @click="setStatus('running')"
         data-testid="v2-jobs-kpi-running"
       >
-        <span class="g2-kpi__label">Running</span>
+        <span class="g2-kpi__label" x-text="t('common.running', 'Running')"></span>
         <span class="g2-kpi__value" x-text="summary.running ?? '—'"></span>
       </button>
       <button
@@ -56,7 +56,7 @@ export const prerender = true;
         @click="setStatus('failed')"
         data-testid="v2-jobs-kpi-failed"
       >
-        <span class="g2-kpi__label">Failed</span>
+        <span class="g2-kpi__label" x-text="t('common.failed', 'Failed')"></span>
         <span class="g2-kpi__value" x-text="summary.failed ?? '—'"></span>
       </button>
       <button
@@ -66,7 +66,7 @@ export const prerender = true;
         @click="setStatus('completed')"
         data-testid="v2-jobs-kpi-completed"
       >
-        <span class="g2-kpi__label">Completed</span>
+        <span class="g2-kpi__label" x-text="t('common.completed', 'Completed')"></span>
         <span class="g2-kpi__value" x-text="summary.completed ?? '—'"></span>
       </button>
     </div>
@@ -78,55 +78,55 @@ export const prerender = true;
         <input
           x-model="q"
           type="search"
-          placeholder="Search ID, kind, args or error…"
+          :placeholder="t('jobs.filterPlaceholder', 'Search ID, kind, args or error…')"
           class="g2-input"
           @input.debounce.300ms="load()"
           data-testid="v2-jobs-search"
         />
       </div>
       <select x-model="statusFilter" class="g2-input g2-input--select" @change="reload()" data-testid="v2-jobs-status">
-        <option value="">All statuses</option>
-        <option value="pending">Pending</option>
-        <option value="running">Running</option>
-        <option value="failed">Failed</option>
-        <option value="completed">Completed</option>
+        <option value="" x-text="t('common.allStatuses', 'All statuses')"></option>
+        <option value="pending" x-text="t('common.pending', 'Pending')"></option>
+        <option value="running" x-text="t('common.running', 'Running')"></option>
+        <option value="failed" x-text="t('common.failed', 'Failed')"></option>
+        <option value="completed" x-text="t('common.completed', 'Completed')"></option>
       </select>
       <select x-model="kindFilter" class="g2-input g2-input--select" @change="reload()" data-testid="v2-jobs-kind">
-        <option value="">All job types</option>
+        <option value="" x-text="t('jobs.allJobTypes', 'All job types')"></option>
         <template x-for="k in kinds" :key="k.kind">
           <option :value="k.kind" x-text="k.kind"></option>
         </template>
       </select>
-      <span class="g2-toolbar__count" x-text="`${total} jobs`"></span>
+      <span class="g2-toolbar__count" x-text="t('jobs.jobsCount', '{n} jobs', { n: total })"></span>
     </div>
 
     <!-- Bulk bar -->
     <div class="g2-bulk-bar" x-cloak x-show="selectedIds.length > 0" :class="{ 'g2-bulk-bar--show': selectedIds.length > 0 }" data-testid="v2-jobs-bulk">
-      <span class="g2-bulk-bar__count" x-text="`${selectedIds.length} selected`"></span>
-      <button type="button" class="g2-btn" @click="bulkAction('retry')" :disabled="!selectedIds.length">Requeue selected</button>
-      <button type="button" class="g2-btn" @click="bulkAction('cancel')" :disabled="!selectedIds.length">Cancel selected</button>
-      <button type="button" class="g2-btn g2-btn--danger" @click="bulkAction('delete')" :disabled="!selectedIds.length">Delete selected</button>
-      <button type="button" class="g2-btn g2-btn--danger" @click="filterAction('cancel')">Cancel all matching</button>
-      <button type="button" class="g2-btn g2-btn--danger" @click="filterAction('delete')">Delete all matching</button>
-      <button type="button" class="g2-btn g2-btn--ghost" @click="clearSelection()">Clear</button>
+      <span class="g2-bulk-bar__count" x-text="t('common.selectedCount', '{n} selected', { n: selectedIds.length })"></span>
+      <button type="button" class="g2-btn" @click="bulkAction('retry')" :disabled="!selectedIds.length" x-text="t('common.requeueSelected', 'Requeue selected')"></button>
+      <button type="button" class="g2-btn" @click="bulkAction('cancel')" :disabled="!selectedIds.length" x-text="t('common.cancelSelected', 'Cancel selected')"></button>
+      <button type="button" class="g2-btn g2-btn--danger" @click="bulkAction('delete')" :disabled="!selectedIds.length" x-text="t('common.deleteSelected', 'Delete selected')"></button>
+      <button type="button" class="g2-btn g2-btn--danger" @click="filterAction('cancel')" x-text="t('common.cancelAllMatching', 'Cancel all matching')"></button>
+      <button type="button" class="g2-btn g2-btn--danger" @click="filterAction('delete')" x-text="t('common.deleteAllMatching', 'Delete all matching')"></button>
+      <button type="button" class="g2-btn g2-btn--ghost" @click="clearSelection()" x-text="t('common.clearSelection', 'Clear')"></button>
     </div>
 
     <!-- Table -->
     <div class="g2-table-wrap">
-      <div x-show="loading" class="g2-empty">Loading…</div>
+      <div x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
       <table x-show="!loading && items.length" class="g2-table" data-testid="v2-jobs-table">
         <thead>
           <tr>
             <th style="width:28px">
-              <input type="checkbox" class="g2-checkbox" :checked="allSelected" @change="toggleAll($event.target.checked)" aria-label="Select all on this page" data-testid="v2-jobs-select-all" />
+              <input type="checkbox" class="g2-checkbox" :checked="allSelected" @change="toggleAll($event.target.checked)" :aria-label="t('jobs.selectAll', 'Select all on this page')" data-testid="v2-jobs-select-all" />
             </th>
-            <th>ID</th>
-            <th>Kind</th>
-            <th>Status</th>
-            <th>Attempts</th>
-            <th>Error</th>
-            <th>Created</th>
-            <th class="g2-table__th-actions">Actions</th>
+            <th x-text="t('jobs.colId', 'ID')"></th>
+            <th x-text="t('jobs.colKind', 'Kind')"></th>
+            <th x-text="t('common.status', 'Status')"></th>
+            <th x-text="t('jobs.colAttempts', 'Attempts')"></th>
+            <th x-text="t('jobs.colError', 'Error')"></th>
+            <th x-text="t('jobs.colCreated', 'Created')"></th>
+            <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
           </tr>
         </thead>
         <tbody>
@@ -188,22 +188,22 @@ export const prerender = true;
           </template>
         </tbody>
       </table>
-      <p x-show="!loading && !items.length" class="g2-empty">No jobs match the current filters.</p>
+      <p x-show="!loading && !items.length" class="g2-empty" x-text="t('jobs.noMatch', 'No jobs match the current filters.')"></p>
 
       <!-- Pagination -->
       <div class="g2-pager" x-show="!loading && total > 0">
         <span class="g2-toolbar__count" x-text="range"></span>
-        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(-1)" :disabled="page <= 1">Prev</button>
-        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(1)" :disabled="page * limit >= total">Next</button>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(-1)" :disabled="page <= 1" x-text="t('common.prev', 'Prev')"></button>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(1)" :disabled="page * limit >= total" x-text="t('common.next', 'Next')"></button>
       </div>
     </div>
 
     <!-- DIALOG: details -->
     <div x-show="detailTarget" x-cloak class="g2-overlay" @click.self="detailTarget = null">
-      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-label="Job details">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" :aria-label="t('jobs.detailsAria', 'Job details')">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title"><span x-text="`Job #${detailTarget?.id}`"></span></h2>
-          <button type="button" class="g2-icon-btn" @click="detailTarget = null" aria-label="Close">✕</button>
+          <h2 class="g2-dialog__title"><span x-text="t('jobs.detailsTitle', 'Job #{id}', { id: detailTarget?.id })"></span></h2>
+          <button type="button" class="g2-icon-btn" @click="detailTarget = null" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <div class="g2-dialog__body" x-show="detailTarget">
           <div class="g2-badge-row">
@@ -241,6 +241,9 @@ export const prerender = true;
   <script is:inline>
     document.addEventListener('alpine:init', () => {
       window.Alpine.data('g2Jobs', () => ({
+        t(key, fallback, params) {
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
         items: [],
         total: 0,
         loading: true,

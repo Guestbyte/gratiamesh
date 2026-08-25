@@ -11,20 +11,20 @@ export const prerender = true;
   <div class="g2-page" x-data="g2Metrics()" x-init="load()">
     <header class="g2-page__header">
       <div>
-        <h1 class="g2-page__title">Metrics</h1>
-        <p class="g2-page__sub">Platform health, inventory, chat usage and top consumers.</p>
+        <h1 class="g2-page__title" data-i18n="common.metrics"><span data-i18n="common.metrics">Metrics</span></h1>
+        <p class="g2-page__sub" data-i18n="metrics.subtitle"><span data-i18n="metrics.subtitle">Platform health, inventory, chat usage and top consumers.</span></p>
       </div>
       <div class="g2-header-actions">
-        <span class="g2-toolbar__count" x-show="overview.checked_at" x-text="`Updated ${fmtFull(overview.checked_at)}`"></span>
-        <button type="button" class="g2-btn" @click="load()" data-testid="v2-metrics-refresh">⟳ Refresh</button>
+        <span class="g2-toolbar__count" x-show="overview.checked_at" x-text="t('common.updatedAt', 'Updated {date}', { date: fmtFull(overview.checked_at) })"></span>
+        <button type="button" class="g2-btn" @click="load()" data-testid="v2-metrics-refresh">⟳ <span data-i18n="common.refresh">Refresh</span></button>
       </div>
     </header>
 
     <!-- Health -->
-    <h3 class="g2-section-title">System health</h3>
+    <h3 class="g2-section-title" data-i18n="metrics.systemHealth">System health</h3>
     <div class="g2-kpis" data-testid="v2-metrics-health">
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Overall</span>
+        <span class="g2-kpi__label" x-text="t('common.overall', 'Overall')"></span>
         <span class="g2-kpi__value" :class="healthStatusClass" x-text="overview.health_status || '—'"></span>
       </div>
       <template x-for="(h, name) in healthComponents" :key="name" x-show="name !== 'overall'">
@@ -37,89 +37,89 @@ export const prerender = true;
     </div>
 
     <!-- Platform inventory -->
-    <h3 class="g2-section-title">Platform inventory</h3>
+    <h3 class="g2-section-title" data-i18n="metrics.platformInventory">Platform inventory</h3>
     <div class="g2-kpis g2-kpis--auto" data-testid="v2-metrics-platform">
       <a class="g2-kpi g2-kpi--link" href="/v2/manage/users">
-        <span class="g2-kpi__label">Users</span>
+        <span class="g2-kpi__label" x-text="t('common.users', 'Users')"></span>
         <span class="g2-kpi__value" x-text="platform.users ?? '—'"></span>
       </a>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Agents</span>
+        <span class="g2-kpi__label" x-text="t('common.agents', 'Agents')"></span>
         <span class="g2-kpi__value" x-text="platform.agents ?? '—'"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">LLMs</span>
+        <span class="g2-kpi__label" x-text="t('common.llms', 'LLMs')"></span>
         <span class="g2-kpi__value" x-text="platform.llms ?? '—'"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Knowledge</span>
+        <span class="g2-kpi__label" x-text="t('common.knowledge', 'Knowledge')"></span>
         <span class="g2-kpi__value" x-text="platform.knowledge ?? '—'"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Datasources</span>
+        <span class="g2-kpi__label" x-text="t('common.datasources', 'Datasources')"></span>
         <span class="g2-kpi__value" x-text="platform.datasources ?? '—'"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Tools</span>
+        <span class="g2-kpi__label" x-text="t('common.tools', 'Tools')"></span>
         <span class="g2-kpi__value" x-text="platform.tools ?? '—'"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Chat sessions</span>
+        <span class="g2-kpi__label" x-text="t('common.chatSessions', 'Chat sessions')"></span>
         <span class="g2-kpi__value" x-text="platform.chat_sessions ?? '—'"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Messages</span>
+        <span class="g2-kpi__label" x-text="t('common.messages', 'Messages')"></span>
         <span class="g2-kpi__value" x-text="platform.chat_messages ?? '—'"></span>
       </div>
       <a class="g2-kpi g2-kpi--link" href="/v2/operate/jobs">
-        <span class="g2-kpi__label">Jobs pending</span>
+        <span class="g2-kpi__label" x-text="t('common.jobsPending', 'Jobs pending')"></span>
         <span class="g2-kpi__value" x-text="platform.jobs_pending ?? '—'"></span>
       </a>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Jobs running</span>
+        <span class="g2-kpi__label" x-text="t('common.jobsRunning', 'Jobs running')"></span>
         <span class="g2-kpi__value" x-text="platform.jobs_running ?? '—'"></span>
       </div>
       <a class="g2-kpi g2-kpi--link" href="/v2/operate/dlq">
-        <span class="g2-kpi__label">Failed jobs</span>
+        <span class="g2-kpi__label" x-text="t('common.failedJobs', 'Failed jobs')"></span>
         <span class="g2-kpi__value" x-text="platform.failed_jobs ?? '—'"></span>
       </a>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">API keys</span>
+        <span class="g2-kpi__label" x-text="t('common.apiKeys', 'API keys')"></span>
         <span class="g2-kpi__value" x-text="platform.api_keys ?? '—'"></span>
       </div>
     </div>
 
     <!-- Chat usage snapshot (combined windows) -->
-    <h3 class="g2-section-title">Chat usage snapshot</h3>
+    <h3 class="g2-section-title" data-i18n="metrics.chatUsageSnapshot">Chat usage snapshot</h3>
     <div class="g2-kpis" data-testid="v2-metrics-snapshot">
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Requests (5m)</span>
+        <span class="g2-kpi__label" x-text="t('metrics.requests5m', 'Requests (5m)')"></span>
         <span class="g2-kpi__value" x-text="snapshot.requests5m"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Tokens (5m)</span>
+        <span class="g2-kpi__label" x-text="t('metrics.tokens5m', 'Tokens (5m)')"></span>
         <span class="g2-kpi__value" x-text="snapshot.tokens5m"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Errors (5m)</span>
+        <span class="g2-kpi__label" x-text="t('metrics.errors5m', 'Errors (5m)')"></span>
         <span class="g2-kpi__value" x-text="snapshot.errors5m"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Requests (24h)</span>
+        <span class="g2-kpi__label" x-text="t('metrics.requests24h', 'Requests (24h)')"></span>
         <span class="g2-kpi__value" x-text="snapshot.requests24h"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Tokens (24h)</span>
+        <span class="g2-kpi__label" x-text="t('metrics.tokens24h', 'Tokens (24h)')"></span>
         <span class="g2-kpi__value" x-text="snapshot.tokens24h"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Unique users (24h)</span>
+        <span class="g2-kpi__label" x-text="t('metrics.uniqueUsers24h', 'Unique users (24h)')"></span>
         <span class="g2-kpi__value" x-text="snapshot.users24h"></span>
       </div>
     </div>
 
     <!-- Chat blocks por fuente -->
-    <h3 class="g2-section-title">Chat usage by source</h3>
+    <h3 class="g2-section-title" data-i18n="metrics.chatUsageBySource">Chat usage by source</h3>
     <div class="g2-chat-blocks">
       <template x-for="b in chatBlocks" :key="b.source">
         <div>
@@ -128,13 +128,13 @@ export const prerender = true;
             <table class="g2-table" :data-testid="`v2-metrics-chat-${b.source}`">
               <thead>
                 <tr>
-                  <th>Window</th>
-                  <th>Requests</th>
-                  <th>Tokens in</th>
-                  <th>Tokens out</th>
-                  <th>Users</th>
-                  <th>Avg latency</th>
-                  <th>Errors</th>
+                  <th x-text="t('metrics.colWindow', 'Window')"></th>
+                  <th x-text="t('metrics.colRequests', 'Requests')"></th>
+                  <th x-text="t('metrics.colTokensIn', 'Tokens in')"></th>
+                  <th x-text="t('metrics.colTokensOut', 'Tokens out')"></th>
+                  <th x-text="t('metrics.colUsers', 'Users')"></th>
+                  <th x-text="t('metrics.colAvgLatency', 'Avg latency')"></th>
+                  <th x-text="t('metrics.colErrors', 'Errors')"></th>
                 </tr>
               </thead>
               <tbody>
@@ -157,22 +157,22 @@ export const prerender = true;
     </div>
 
     <!-- Sessions -->
-    <h3 class="g2-section-title">Chat sessions (UI)</h3>
+    <h3 class="g2-section-title" data-i18n="metrics.chatSessionsUi">Chat sessions (UI)</h3>
     <div class="g2-kpis" data-testid="v2-metrics-sessions">
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Total sessions</span>
+        <span class="g2-kpi__label" x-text="t('metrics.totalSessions', 'Total sessions')"></span>
         <span class="g2-kpi__value" x-text="sessions.total ?? '—'"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Active (5m)</span>
+        <span class="g2-kpi__label" x-text="t('metrics.active5m', 'Active (5m)')"></span>
         <span class="g2-kpi__value" x-text="sessions.active_5m ?? '—'"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Active (24h)</span>
+        <span class="g2-kpi__label" x-text="t('metrics.active24h', 'Active (24h)')"></span>
         <span class="g2-kpi__value" x-text="sessions.active_24h ?? '—'"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Messages stored</span>
+        <span class="g2-kpi__label" x-text="t('metrics.messagesStored', 'Messages stored')"></span>
         <span class="g2-kpi__value" x-text="sessions.messages_total ?? '—'"></span>
       </div>
     </div>
@@ -180,56 +180,69 @@ export const prerender = true;
     <!-- Top LLMs / Users 24h -->
     <div class="g2-grid-2">
       <div>
-        <h3 class="g2-section-title">Top LLMs (24h)</h3>
+        <h3 class="g2-section-title" data-i18n="metrics.topLlms">Top LLMs (24h)</h3>
         <div class="g2-table-wrap">
           <table class="g2-table" data-testid="v2-metrics-top-llms">
             <thead>
-              <tr><th>LLM</th><th>Provider</th><th>Requests</th><th>Tokens</th></tr>
+              <tr>
+                <th x-text="t('metrics.colLlm', 'LLM')"></th>
+                <th x-text="t('metrics.colProvider', 'Provider')"></th>
+                <th x-text="t('metrics.colRequests', 'Requests')"></th>
+                <th x-text="t('metrics.colTokens', 'Tokens')"></th>
+              </tr>
             </thead>
             <tbody>
-              <template x-for="t in topLLMs" :key="t.llm_id">
+              <template x-for="row in topLLMs" :key="row.llm_id">
                 <tr>
-                  <td class="g2-cell-name" x-text="t.llm_name || t.llm_id"></td>
-                  <td class="g2-cell-muted" x-text="t.provider || '—'"></td>
-                  <td class="g2-cell-mono" x-text="fmtInt(t.total_requests)"></td>
-                  <td class="g2-cell-mono" x-text="fmtInt(t.tokens_total)"></td>
+                  <td class="g2-cell-name" x-text="row.llm_name || row.llm_id"></td>
+                  <td class="g2-cell-muted" x-text="row.provider || '—'"></td>
+                  <td class="g2-cell-mono" x-text="fmtInt(row.total_requests)"></td>
+                  <td class="g2-cell-mono" x-text="fmtInt(row.tokens_total)"></td>
                 </tr>
               </template>
             </tbody>
           </table>
-          <p x-show="!loading && !topLLMs.length" class="g2-empty">No usage recorded in the last 24h.</p>
+          <p x-show="!loading && !topLLMs.length" class="g2-empty" x-text="t('metrics.noUsage24h', 'No usage recorded in the last 24h.')"></p>
         </div>
       </div>
       <div>
-        <h3 class="g2-section-title">Top users (24h)</h3>
+        <h3 class="g2-section-title" data-i18n="metrics.topUsers">Top users (24h)</h3>
         <div class="g2-table-wrap">
           <table class="g2-table" data-testid="v2-metrics-top-users">
             <thead>
-              <tr><th>User</th><th>Email</th><th>Requests</th><th>Tokens</th></tr>
+              <tr>
+                <th x-text="t('metrics.colUser', 'User')"></th>
+                <th x-text="t('metrics.colEmail', 'Email')"></th>
+                <th x-text="t('metrics.colRequests', 'Requests')"></th>
+                <th x-text="t('metrics.colTokens', 'Tokens')"></th>
+              </tr>
             </thead>
             <tbody>
-              <template x-for="t in topUsers" :key="t.user_id">
+              <template x-for="row in topUsers" :key="row.user_id">
                 <tr>
-                  <td class="g2-cell-name" x-text="t.user_label || t.user_email || t.user_id"></td>
-                  <td class="g2-cell-mono" x-text="t.user_email || '—'"></td>
-                  <td class="g2-cell-mono" x-text="fmtInt(t.total_requests)"></td>
-                  <td class="g2-cell-mono" x-text="fmtInt(t.tokens_total)"></td>
+                  <td class="g2-cell-name" x-text="row.user_label || row.user_email || row.user_id"></td>
+                  <td class="g2-cell-mono" x-text="row.user_email || '—'"></td>
+                  <td class="g2-cell-mono" x-text="fmtInt(row.total_requests)"></td>
+                  <td class="g2-cell-mono" x-text="fmtInt(row.tokens_total)"></td>
                 </tr>
               </template>
             </tbody>
           </table>
-          <p x-show="!loading && !topUsers.length" class="g2-empty">No usage recorded in the last 24h.</p>
+          <p x-show="!loading && !topUsers.length" class="g2-empty" x-text="t('metrics.noUsage24h', 'No usage recorded in the last 24h.')"></p>
         </div>
       </div>
     </div>
 
-    <div x-show="loading" class="g2-empty">Loading…</div>
-    <p x-show="!loading && !loaded" class="g2-empty">Metrics unavailable right now.</p>
+    <div x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
+    <p x-show="!loading && !loaded" class="g2-empty" x-text="t('metrics.unavailable', 'Metrics unavailable right now.')"></p>
   </div>
 
   <script is:inline>
     document.addEventListener('alpine:init', () => {
       window.Alpine.data('g2Metrics', () => ({
+        t(key, fallback, params) {
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
         loading: true,
         loaded: false,
         overview: {},

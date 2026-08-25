@@ -11,11 +11,11 @@ export const prerender = true;
   <div class="g2-page" x-data="g2DataRetrievers()" x-init="load()">
     <header class="g2-page__header">
       <div>
-        <h1 class="g2-page__title">Data Retrievers</h1>
-        <p class="g2-page__sub">Sync datasources into knowledge collections on a schedule or on demand.</p>
+        <h1 class="g2-page__title" data-i18n="common.dataRetrievers"><span data-i18n="common.dataRetrievers">Data Retrievers</span></h1>
+        <p class="g2-page__sub" data-i18n="dataRetrievers.subtitle"><span data-i18n="dataRetrievers.subtitle">Sync datasources into knowledge collections on a schedule or on demand.</span></p>
       </div>
       <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-data-retrievers-new">
-        + New retriever
+        + <span x-text="t('common.newRetriever', 'New retriever')"></span>
       </button>
     </header>
 
@@ -27,7 +27,7 @@ export const prerender = true;
         @click="clearFilters()"
         data-testid="v2-data-retrievers-kpi-all"
       >
-        <span class="g2-kpi__label">Total</span>
+        <span class="g2-kpi__label" x-text="t('common.total', 'Total')"></span>
         <span class="g2-kpi__value" x-text="retrievers.length"></span>
       </button>
       <button
@@ -37,7 +37,7 @@ export const prerender = true;
         @click="setStatusFilter(statusFilter === 'enabled' ? '' : 'enabled')"
         data-testid="v2-data-retrievers-kpi-enabled"
       >
-        <span class="g2-kpi__label">Enabled</span>
+        <span class="g2-kpi__label" x-text="t('common.enabled', 'Enabled')"></span>
         <span class="g2-kpi__value" x-text="countEnabled"></span>
       </button>
       <button
@@ -47,7 +47,7 @@ export const prerender = true;
         @click="setStatusFilter(statusFilter === 'disabled' ? '' : 'disabled')"
         data-testid="v2-data-retrievers-kpi-disabled"
       >
-        <span class="g2-kpi__label">Disabled</span>
+        <span class="g2-kpi__label" x-text="t('common.disabled', 'Disabled')"></span>
         <span class="g2-kpi__value" x-text="countDisabled"></span>
       </button>
       <button
@@ -57,7 +57,7 @@ export const prerender = true;
         @click="setSyncFilter(syncFilter === 'pending' ? '' : 'pending')"
         data-testid="v2-data-retrievers-kpi-pending"
       >
-        <span class="g2-kpi__label">Pending</span>
+        <span class="g2-kpi__label" x-text="t('common.pending', 'Pending')"></span>
         <span class="g2-kpi__value" x-text="countSync('pending')"></span>
       </button>
       <button
@@ -67,7 +67,7 @@ export const prerender = true;
         @click="setSyncFilter(syncFilter === 'error' ? '' : 'error')"
         data-testid="v2-data-retrievers-kpi-error"
       >
-        <span class="g2-kpi__label">Error</span>
+        <span class="g2-kpi__label" x-text="t('common.error', 'Error')"></span>
         <span class="g2-kpi__value" x-text="countSync('error')"></span>
       </button>
     </div>
@@ -78,30 +78,30 @@ export const prerender = true;
         <input
           x-model="q"
           type="search"
-          placeholder="Filter by name, type or sync status…"
+          :placeholder="t('dataRetrievers.filterPlaceholder', 'Filter by name, type or sync status…')"
           class="g2-input"
           data-testid="v2-data-retrievers-search"
           @input="page = 1"
         />
       </div>
       <select x-model="typeFilter" class="g2-input g2-input--select" data-testid="v2-data-retrievers-type" @change="page = 1">
-        <option value="">All types</option>
+        <option value="" x-text="t('common.allTypes', 'All types')"></option>
         <option value="sql">SQL</option>
         <option value="folder">Folder</option>
       </select>
       <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-data-retrievers-status" @change="page = 1">
-        <option value="">Any status</option>
-        <option value="enabled">Enabled</option>
-        <option value="disabled">Disabled</option>
+        <option value="" x-text="t('common.anyStatus', 'Any status')"></option>
+        <option value="enabled" x-text="t('common.enabled', 'Enabled')"></option>
+        <option value="disabled" x-text="t('common.disabled', 'Disabled')"></option>
       </select>
       <select x-model="syncFilter" class="g2-input g2-input--select" data-testid="v2-data-retrievers-sync" @change="page = 1">
-        <option value="">Any sync status</option>
-        <option value="pending">Pending</option>
-        <option value="error">Error</option>
-        <option value="ok">OK</option>
-        <option value="success">Success</option>
+        <option value="" x-text="t('dataRetrievers.anySyncStatus', 'Any sync status')"></option>
+        <option value="pending" x-text="t('common.pending', 'Pending')"></option>
+        <option value="error" x-text="t('common.error', 'Error')"></option>
+        <option value="ok" x-text="t('dataRetrievers.syncOk', 'OK')"></option>
+        <option value="success" x-text="t('dataRetrievers.syncSuccess', 'Success')"></option>
       </select>
-      <span class="g2-toolbar__count" x-text="`${filteredRetrievers.length} of ${retrievers.length}`"></span>
+      <span class="g2-toolbar__count" x-text="t('common.countOf', '{n} of {m}', { n: filteredRetrievers.length, m: retrievers.length })"></span>
     </div>
 
     <div
@@ -111,19 +111,20 @@ export const prerender = true;
       :class="{ 'g2-bulk-bar--show': selectedIds.length > 0 }"
       data-testid="v2-data-retrievers-bulk"
     >
-      <span class="g2-bulk-bar__count" x-text="`${selectedIds.length} selected`"></span>
+      <span class="g2-bulk-bar__count" x-text="t('common.selectedCount', '{n} selected', { n: selectedIds.length })"></span>
       <button
         type="button"
         class="g2-btn g2-btn--danger"
         @click="bulkDelete()"
         :disabled="!!saving"
         data-testid="v2-data-retrievers-bulk-delete"
-      >Delete selected</button>
-      <button type="button" class="g2-btn g2-btn--ghost" @click="selectedIds = []">Clear</button>
+        x-text="t('common.deleteSelected', 'Delete selected')"
+      ></button>
+      <button type="button" class="g2-btn g2-btn--ghost" @click="selectedIds = []" x-text="t('common.clearSelection', 'Clear')"></button>
     </div>
 
     <div class="g2-table-wrap">
-      <div x-show="loading" class="g2-empty">Loading…</div>
+      <div x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
       <table x-show="!loading && filteredRetrievers.length" class="g2-table" data-testid="v2-data-retrievers-table">
         <thead>
           <tr>
@@ -133,17 +134,17 @@ export const prerender = true;
                 class="g2-checkbox"
                 :checked="allSelected"
                 @change="toggleAll($event.target.checked)"
-                aria-label="Select all retrievers"
+                :aria-label="t('dataRetrievers.selectAll', 'Select all retrievers')"
                 data-testid="v2-data-retrievers-select-all"
               />
             </th>
-            <th>Name</th>
-            <th>Type</th>
-            <th>Datasource</th>
-            <th>Knowledge</th>
-            <th>Sync status</th>
-            <th>Enabled</th>
-            <th class="g2-table__th-actions">Actions</th>
+            <th x-text="t('common.name', 'Name')"></th>
+            <th x-text="t('common.type', 'Type')"></th>
+            <th x-text="t('dataRetrievers.colDatasource', 'Datasource')"></th>
+            <th x-text="t('dataRetrievers.colKnowledge', 'Knowledge')"></th>
+            <th x-text="t('dataRetrievers.colSyncStatus', 'Sync status')"></th>
+            <th x-text="t('common.enabled', 'Enabled')"></th>
+            <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
           </tr>
         </thead>
         <tbody>
@@ -175,22 +176,22 @@ export const prerender = true;
                 ></span>
               </td>
               <td>
-                <span class="g2-status" :class="r.enabled ? 'ok' : 'off'" x-text="r.enabled ? 'enabled' : 'disabled'"></span>
+                <span class="g2-status" :class="r.enabled ? 'ok' : 'off'" x-text="r.enabled ? t('common.enabled', 'enabled') : t('common.disabled', 'disabled')"></span>
               </td>
               <td class="g2-table__td-actions">
                 <button
                   type="button"
                   class="g2-icon-btn"
-                  title="Sync"
+                  :title="t('common.refresh', 'Sync')"
                   @click="syncOne(r)"
                   :disabled="!!saving"
                   data-testid="v2-data-retrievers-sync-btn"
                 >↻</button>
-                <button type="button" class="g2-icon-btn" title="Edit" @click="openEdit(r)" data-testid="v2-data-retrievers-edit">✏️</button>
+                <button type="button" class="g2-icon-btn" :title="t('common.edit', 'Edit')" @click="openEdit(r)" data-testid="v2-data-retrievers-edit">✏️</button>
                 <button
                   type="button"
                   class="g2-icon-btn g2-icon-btn--danger"
-                  title="Delete"
+                  :title="t('common.delete', 'Delete')"
                   @click="openDelete(r)"
                   :disabled="!!saving"
                   data-testid="v2-data-retrievers-delete"
@@ -200,7 +201,7 @@ export const prerender = true;
           </template>
         </tbody>
       </table>
-      <p x-show="!loading && !filteredRetrievers.length" class="g2-empty">No data retrievers match the current filters.</p>
+      <p x-show="!loading && !filteredRetrievers.length" class="g2-empty" x-text="t('dataRetrievers.noMatch', 'No data retrievers match the current filters.')"></p>
 
       <div class="g2-pager" x-show="!loading && filteredRetrievers.length > limit" data-testid="v2-data-retrievers-pager">
         <span class="g2-toolbar__count" x-text="range"></span>
@@ -210,22 +211,24 @@ export const prerender = true;
           @click="changePage(-1)"
           :disabled="!!(page <= 1)"
           data-testid="v2-data-retrievers-prev"
-        >Prev</button>
+          x-text="t('common.prev', 'Prev')"
+        ></button>
         <button
           type="button"
           class="g2-btn g2-btn--ghost"
           @click="changePage(1)"
           :disabled="!!(page * limit >= filteredRetrievers.length)"
           data-testid="v2-data-retrievers-next"
-        >Next</button>
+          x-text="t('common.next', 'Next')"
+        ></button>
       </div>
     </div>
 
     <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="closeModal()">
       <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-label="Data retriever form">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="editing ? 'Edit data retriever' : 'New data retriever'"></h2>
-          <button type="button" class="g2-icon-btn" @click="closeModal()" aria-label="Close">✕</button>
+          <h2 class="g2-dialog__title" x-text="editing ? t('common.editRetriever', 'Edit data retriever') : t('common.newRetriever', 'New retriever')"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeModal()" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <form class="g2-dialog__body" @submit.prevent="save()">
           <div class="g2-form-grid">
@@ -365,12 +368,12 @@ export const prerender = true;
           <p x-show="error" x-cloak class="g2-error" x-text="error"></p>
 
           <footer class="g2-dialog__footer">
-            <button type="button" class="g2-btn" @click="closeModal()">Cancel</button>
+            <button type="button" class="g2-btn" @click="closeModal()" x-text="t('common.cancel', 'Cancel')"></button>
             <button
               type="submit"
               class="g2-btn g2-btn--primary"
               :disabled="!!saving"
-              x-text="saving ? 'Saving…' : (editing ? 'Save' : 'Create')"
+              x-text="saving ? t('common.saving', 'Saving…') : (editing ? t('common.save', 'Save') : t('common.create', 'Create'))"
               data-testid="v2-data-retrievers-save"
             ></button>
           </footer>
@@ -387,6 +390,9 @@ export const prerender = true;
       }
 
       window.Alpine.data('g2DataRetrievers', () => ({
+        t(key, fallback, params) {
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
         retrievers: [],
         datasources: [],
         knowledge: [],

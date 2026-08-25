@@ -11,29 +11,29 @@ export const prerender = true;
   <div class="g2-page" x-data="g2Datasources()" x-init="load()">
     <header class="g2-page__header">
       <div>
-        <h1 class="g2-page__title">Datasources</h1>
-        <p class="g2-page__sub">External data connections for agents (SQL, object storage, Drive, Git).</p>
+        <h1 class="g2-page__title" data-i18n="common.datasources"><span data-i18n="common.datasources">Datasources</span></h1>
+        <p class="g2-page__sub" data-i18n="datasources.subtitle"><span data-i18n="datasources.subtitle">External data connections for agents (SQL, object storage, Drive, Git).</span></p>
       </div>
       <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-datasources-new">
-        + New datasource
+        + <span x-text="t('common.newDatasource', 'New datasource')"></span>
       </button>
     </header>
 
     <div class="g2-kpis" data-testid="v2-datasources-kpis">
       <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === '' && kindFilter === '' }" @click="clearFilters()" data-testid="v2-datasources-kpi-all">
-        <span class="g2-kpi__label">Total</span>
+        <span class="g2-kpi__label" x-text="t('common.total', 'Total')"></span>
         <span class="g2-kpi__value" x-text="rows.length"></span>
       </button>
       <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'connected' }" @click="setStatusFilter(statusFilter === 'connected' ? '' : 'connected')" data-testid="v2-datasources-kpi-connected">
-        <span class="g2-kpi__label">Connected</span>
+        <span class="g2-kpi__label" x-text="t('common.connected', 'Connected')"></span>
         <span class="g2-kpi__value" x-text="countStatus('connected')"></span>
       </button>
       <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'error' }" @click="setStatusFilter(statusFilter === 'error' ? '' : 'error')" data-testid="v2-datasources-kpi-error">
-        <span class="g2-kpi__label">Error</span>
+        <span class="g2-kpi__label" x-text="t('common.error', 'Error')"></span>
         <span class="g2-kpi__value" x-text="countStatus('error')"></span>
       </button>
       <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'unknown' }" @click="setStatusFilter(statusFilter === 'unknown' ? '' : 'unknown')" data-testid="v2-datasources-kpi-unknown">
-        <span class="g2-kpi__label">Unknown</span>
+        <span class="g2-kpi__label" x-text="t('common.unknown', 'Unknown')"></span>
         <span class="g2-kpi__value" x-text="countStatus('unknown')"></span>
       </button>
       <template x-for="k in kindCounts" :key="k.key">
@@ -47,10 +47,10 @@ export const prerender = true;
     <div class="g2-toolbar">
       <div class="g2-toolbar__search">
         <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
-        <input x-model="q" type="search" placeholder="Filter by name or kind…" class="g2-input" data-testid="v2-datasources-search" @input="page = 1" />
+        <input x-model="q" type="search" :placeholder="t('datasources.filterPlaceholder', 'Filter by name or kind…')" class="g2-input" data-testid="v2-datasources-search" @input="page = 1" />
       </div>
       <select x-model="kindFilter" class="g2-input g2-input--select" data-testid="v2-datasources-kind" @change="page = 1; selectedIds = []">
-        <option value="">All kinds</option>
+        <option value="" x-text="t('datasources.allKinds', 'All kinds')"></option>
         <option value="postgres">Postgres</option>
         <option value="mysql">MySQL</option>
         <option value="s3">S3</option>
@@ -59,33 +59,33 @@ export const prerender = true;
         <option value="git">Git</option>
       </select>
       <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-datasources-status" @change="page = 1; selectedIds = []">
-        <option value="">Any status</option>
-        <option value="connected">Connected</option>
-        <option value="error">Error</option>
-        <option value="unknown">Unknown</option>
+        <option value="" x-text="t('common.anyStatus', 'Any status')"></option>
+        <option value="connected" x-text="t('common.connected', 'Connected')"></option>
+        <option value="error" x-text="t('common.error', 'Error')"></option>
+        <option value="unknown" x-text="t('common.unknown', 'Unknown')"></option>
       </select>
-      <span class="g2-toolbar__count" x-text="`${filtered.length} of ${rows.length}`" data-testid="v2-datasources-count"></span>
+      <span class="g2-toolbar__count" x-text="t('common.countOf', '{n} of {m}', { n: filtered.length, m: rows.length })" data-testid="v2-datasources-count"></span>
     </div>
 
     <div class="g2-bulk-bar" x-cloak x-show="selectedIds.length > 0" :class="{ 'g2-bulk-bar--show': selectedIds.length > 0 }" data-testid="v2-datasources-bulk">
-      <span class="g2-bulk-bar__count" x-text="`${selectedIds.length} selected`"></span>
-      <button type="button" class="g2-btn g2-btn--danger" @click="bulkDelete()" :disabled="!!saving" data-testid="v2-datasources-bulk-delete">Delete selected</button>
-      <button type="button" class="g2-btn g2-btn--ghost" @click="selectedIds = []" data-testid="v2-datasources-bulk-clear">Clear</button>
+      <span class="g2-bulk-bar__count" x-text="t('common.selectedCount', '{n} selected', { n: selectedIds.length })"></span>
+      <button type="button" class="g2-btn g2-btn--danger" @click="bulkDelete()" :disabled="!!saving" data-testid="v2-datasources-bulk-delete" x-text="t('common.deleteSelected', 'Delete selected')"></button>
+      <button type="button" class="g2-btn g2-btn--ghost" @click="selectedIds = []" data-testid="v2-datasources-bulk-clear" x-text="t('common.clearSelection', 'Clear')"></button>
     </div>
 
     <div class="g2-table-wrap">
-      <div x-show="loading" class="g2-empty">Loading…</div>
+      <div x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
       <table x-show="!loading && filtered.length" class="g2-table" data-testid="v2-datasources-table">
         <thead>
           <tr>
             <th style="width:28px">
-              <input type="checkbox" class="g2-checkbox" :checked="allSelected" @change="toggleAll($event.target.checked)" aria-label="Select all datasources" data-testid="v2-datasources-select-all" />
+              <input type="checkbox" class="g2-checkbox" :checked="allSelected" @change="toggleAll($event.target.checked)" :aria-label="t('datasources.selectAll', 'Select all datasources')" data-testid="v2-datasources-select-all" />
             </th>
-            <th>Name</th>
-            <th>Type</th>
-            <th>Status</th>
-            <th>Last probed</th>
-            <th class="g2-table__th-actions">Actions</th>
+            <th x-text="t('common.name', 'Name')"></th>
+            <th x-text="t('common.type', 'Type')"></th>
+            <th x-text="t('common.status', 'Status')"></th>
+            <th x-text="t('datasources.colLastProbed', 'Last probed')"></th>
+            <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
           </tr>
         </thead>
         <tbody>
@@ -106,27 +106,27 @@ export const prerender = true;
               <td class="g2-cell-muted" x-text="fmtProbed(d)"></td>
               <td class="g2-table__td-actions">
                 <button type="button" class="g2-icon-btn" title="Probe" @click="probe(d)" :disabled="!!probingId" data-testid="v2-datasources-probe">🔌</button>
-                <button type="button" class="g2-icon-btn" title="Edit" @click="openEdit(d)" data-testid="v2-datasources-edit">✏️</button>
-                <button type="button" class="g2-icon-btn g2-icon-btn--danger" title="Delete" @click="openDelete(d)" data-testid="v2-datasources-delete">🗑</button>
+                <button type="button" class="g2-icon-btn" :title="t('common.edit', 'Edit')" @click="openEdit(d)" data-testid="v2-datasources-edit">✏️</button>
+                <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="openDelete(d)" data-testid="v2-datasources-delete">🗑</button>
               </td>
             </tr>
           </template>
         </tbody>
       </table>
-      <p x-show="!loading && !filtered.length" class="g2-empty">No datasources match the current filters.</p>
+      <p x-show="!loading && !filtered.length" class="g2-empty" x-text="t('datasources.noMatch', 'No datasources match the current filters.')"></p>
 
       <div class="g2-pager" x-show="!loading && filtered.length > limit" data-testid="v2-datasources-pager">
         <span class="g2-toolbar__count" x-text="range"></span>
-        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(-1)" :disabled="!!(page <= 1)" data-testid="v2-datasources-prev">Prev</button>
-        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(1)" :disabled="!!(page * limit >= filtered.length)" data-testid="v2-datasources-next">Next</button>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(-1)" :disabled="!!(page <= 1)" data-testid="v2-datasources-prev" x-text="t('common.prev', 'Prev')"></button>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(1)" :disabled="!!(page * limit >= filtered.length)" data-testid="v2-datasources-next" x-text="t('common.next', 'Next')"></button>
       </div>
     </div>
 
     <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="closeModal()">
       <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-label="Datasource form">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="editing ? 'Edit datasource' : 'New datasource'"></h2>
-          <button type="button" class="g2-icon-btn" @click="closeModal()" aria-label="Close">✕</button>
+          <h2 class="g2-dialog__title" x-text="editing ? t('common.editDatasource', 'Edit datasource') : t('common.newDatasource', 'New datasource')"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeModal()" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <form class="g2-dialog__body" @submit.prevent="save()">
           <div class="g2-form-grid">
@@ -223,8 +223,8 @@ export const prerender = true;
           <p x-show="error" x-cloak class="g2-error" x-text="error" data-testid="v2-datasources-form-error"></p>
 
           <footer class="g2-dialog__footer">
-            <button type="button" class="g2-btn" @click="closeModal()">Cancel</button>
-            <button type="submit" class="g2-btn g2-btn--primary" :disabled="!!saving" x-text="saving ? 'Saving…' : (editing ? 'Save' : 'Create')" data-testid="v2-datasources-save"></button>
+            <button type="button" class="g2-btn" @click="closeModal()" x-text="t('common.cancel', 'Cancel')"></button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="!!saving" x-text="saving ? t('common.saving', 'Saving…') : (editing ? t('common.save', 'Save') : t('common.create', 'Create'))" data-testid="v2-datasources-save"></button>
           </footer>
         </form>
       </div>
@@ -236,6 +236,9 @@ export const prerender = true;
       const KIND_ORDER = ['postgres', 'mysql', 's3', 'minio', 'drive', 'git'];
 
       window.Alpine.data('g2Datasources', () => ({
+        t(key, fallback, params) {
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
         rows: [],
         loading: true,
         saving: false,

@@ -15,11 +15,11 @@ export const prerender = true;
     <!-- Page header -->
     <header class="g2-page__header">
       <div>
-        <h1 class="g2-page__title">Models</h1>
-        <p class="g2-page__sub">LLM and embedding models routed through Bifrost.</p>
+        <h1 class="g2-page__title" data-i18n="models.title"><span data-i18n="models.title">Models</span></h1>
+        <p class="g2-page__sub" data-i18n="models.subtitle"><span data-i18n="models.subtitle">LLM and embedding models routed through Bifrost.</span></p>
       </div>
       <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-models-new">
-        + New model
+        + <span x-text="t('common.newModel', 'New model')"></span>
       </button>
     </header>
 
@@ -32,7 +32,7 @@ export const prerender = true;
         @click="setTypeFilter('')"
         data-testid="v2-models-kpi-all"
       >
-        <span class="g2-kpi__label">Total</span>
+        <span class="g2-kpi__label" x-text="t('common.total', 'Total')"></span>
         <span class="g2-kpi__value" x-text="models.length"></span>
       </button>
       <button
@@ -42,7 +42,7 @@ export const prerender = true;
         @click="setStatusFilter('enabled')"
         data-testid="v2-models-kpi-active"
       >
-        <span class="g2-kpi__label">Active</span>
+        <span class="g2-kpi__label" x-text="t('common.active', 'Active')"></span>
         <span class="g2-kpi__value" x-text="countEnabled"></span>
       </button>
       <button
@@ -52,7 +52,7 @@ export const prerender = true;
         @click="setTypeFilter('llm')"
         data-testid="v2-models-kpi-llm"
       >
-        <span class="g2-kpi__label">LLM</span>
+        <span class="g2-kpi__label" x-text="t('models.llm', 'LLM')"></span>
         <span class="g2-kpi__value" x-text="countType('llm')"></span>
       </button>
       <button
@@ -62,7 +62,7 @@ export const prerender = true;
         @click="setTypeFilter('embeddings')"
         data-testid="v2-models-kpi-emb"
       >
-        <span class="g2-kpi__label">Embedding</span>
+        <span class="g2-kpi__label" x-text="t('models.embedding', 'Embedding')"></span>
         <span class="g2-kpi__value" x-text="countType('embeddings')"></span>
       </button>
     </div>
@@ -74,51 +74,51 @@ export const prerender = true;
         <input
           x-model="q"
           type="search"
-          placeholder="Filter by name, provider or model…"
+          :placeholder="t('models.filterPlaceholder', 'Filter by name, provider or model…')"
           class="g2-input"
           data-testid="v2-models-search"
         />
       </div>
       <select x-model="typeFilter" class="g2-input g2-input--select" data-testid="v2-models-type">
-        <option value="">All types</option>
-        <option value="llm">LLM</option>
-        <option value="embeddings">Embedding</option>
+        <option value="" x-text="t('common.allTypes', 'All types')"></option>
+        <option value="llm" x-text="t('models.llm', 'LLM')"></option>
+        <option value="embeddings" x-text="t('models.embedding', 'Embedding')"></option>
       </select>
       <select x-model="providerFilter" class="g2-input g2-input--select" data-testid="v2-models-provider">
-        <option value="">All providers</option>
+        <option value="" x-text="t('models.allProviders', 'All providers')"></option>
         <template x-for="p in providerFilterOptions" :key="p">
           <option :value="p" x-text="p"></option>
         </template>
       </select>
       <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-models-status">
-        <option value="">Any status</option>
-        <option value="enabled">Enabled</option>
-        <option value="disabled">Disabled</option>
+        <option value="" x-text="t('common.anyStatus', 'Any status')"></option>
+        <option value="enabled" x-text="t('common.enabled', 'Enabled')"></option>
+        <option value="disabled" x-text="t('common.disabled', 'Disabled')"></option>
       </select>
-      <span class="g2-toolbar__count" x-text="`${filteredModels.length} of ${models.length}`"></span>
+      <span class="g2-toolbar__count" x-text="t('common.countOf', '{n} of {m}', { n: filteredModels.length, m: models.length })"></span>
     </div>
 
     <!-- Bulk bar -->
     <div class="g2-bulk-bar" x-cloak x-show="selectedIds.length > 0" :class="{ 'g2-bulk-bar--show': selectedIds.length > 0 }" data-testid="v2-models-bulk">
-      <span class="g2-bulk-bar__count" x-text="`${selectedIds.length} selected`"></span>
-      <button type="button" class="g2-btn g2-btn--danger" @click="bulkDelete()" :disabled="saving" data-testid="v2-models-bulk-delete">Delete selected</button>
-      <button type="button" class="g2-btn g2-btn--ghost" @click="selectedIds = []">Clear</button>
+      <span class="g2-bulk-bar__count" x-text="t('common.selectedCount', '{n} selected', { n: selectedIds.length })"></span>
+      <button type="button" class="g2-btn g2-btn--danger" @click="bulkDelete()" :disabled="saving" data-testid="v2-models-bulk-delete" x-text="t('common.deleteSelected', 'Delete selected')"></button>
+      <button type="button" class="g2-btn g2-btn--ghost" @click="selectedIds = []" x-text="t('common.clearSelection', 'Clear')"></button>
     </div>
 
     <!-- Table -->
     <div class="g2-table-wrap">
-      <div x-show="loading" class="g2-empty">Loading…</div>
+      <div x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
       <table x-show="!loading && filteredModels.length" class="g2-table" data-testid="v2-models-table">
         <thead>
           <tr>
             <th style="width:28px">
-              <input type="checkbox" class="g2-checkbox" :checked="allSelected" @change="toggleAll($event.target.checked)" aria-label="Select all models" data-testid="v2-models-select-all" />
+              <input type="checkbox" class="g2-checkbox" :checked="allSelected" @change="toggleAll($event.target.checked)" :aria-label="t('models.selectAll', 'Select all models')" data-testid="v2-models-select-all" />
             </th>
-            <th>Model</th>
-            <th>Type</th>
-            <th>Provider</th>
-            <th>Status</th>
-            <th class="g2-table__th-actions">Actions</th>
+            <th x-text="t('models.colModel', 'Model')"></th>
+            <th x-text="t('common.type', 'Type')"></th>
+            <th x-text="t('models.colProvider', 'Provider')"></th>
+            <th x-text="t('common.status', 'Status')"></th>
+            <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
           </tr>
         </thead>
         <tbody>
@@ -152,16 +152,16 @@ export const prerender = true;
                   @click="toggle(m)"
                   :title="m.enabled ? 'Click to disable' : 'Click to enable'"
                   data-testid="v2-models-toggle"
-                  x-text="m.enabled ? 'enabled' : 'disabled'"
+                  x-text="m.enabled ? t('common.enabled', 'enabled') : t('common.disabled', 'disabled')"
                 ></button>
               </td>
               <td class="g2-table__td-actions">
-                <button type="button" class="g2-icon-btn" title="Duplicate" @click="openDuplicate(m)" data-testid="v2-models-duplicate">⧉</button>
-                <button type="button" class="g2-icon-btn" title="Edit" @click="openEdit(m)" data-testid="v2-models-edit">✏️</button>
+                <button type="button" class="g2-icon-btn" :title="t('common.duplicate', 'Duplicate')" @click="openDuplicate(m)" data-testid="v2-models-duplicate">⧉</button>
+                <button type="button" class="g2-icon-btn" :title="t('common.edit', 'Edit')" @click="openEdit(m)" data-testid="v2-models-edit">✏️</button>
                 <button
                   type="button"
                   class="g2-icon-btn g2-icon-btn--danger"
-                  title="Delete"
+                  :title="t('common.delete', 'Delete')"
                   :disabled="!canDelete(m)"
                   @click="openDelete(m)"
                   data-testid="v2-models-delete"
@@ -171,13 +171,13 @@ export const prerender = true;
           </template>
         </tbody>
       </table>
-      <p x-show="!loading && !filteredModels.length" class="g2-empty">No models match the current filters.</p>
+      <p x-show="!loading && !filteredModels.length" class="g2-empty" x-text="t('models.noMatch', 'No models match the current filters.')"></p>
 
       <!-- Pagination (50/page) -->
       <div class="g2-pager" x-show="!loading && filteredModels.length > limit">
         <span class="g2-toolbar__count" x-text="range"></span>
-        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(-1)" :disabled="page <= 1" data-testid="v2-models-prev">Prev</button>
-        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(1)" :disabled="page * limit >= filteredModels.length" data-testid="v2-models-next">Next</button>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(-1)" :disabled="page <= 1" data-testid="v2-models-prev" x-text="t('common.prev', 'Prev')"></button>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(1)" :disabled="page * limit >= filteredModels.length" data-testid="v2-models-next" x-text="t('common.next', 'Next')"></button>
       </div>
     </div>
 
@@ -185,8 +185,8 @@ export const prerender = true;
     <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="modalOpen = false">
       <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-label="Model form">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="editing ? 'Edit model' : (duplicating ? 'Duplicate model' : 'New model')"></h2>
-          <button type="button" class="g2-icon-btn" @click="modalOpen = false" aria-label="Close">✕</button>
+          <h2 class="g2-dialog__title" x-text="editing ? t('common.editModel', 'Edit model') : (duplicating ? t('common.duplicateModel', 'Duplicate model') : t('common.newModel', 'New model'))"></h2>
+          <button type="button" class="g2-icon-btn" @click="modalOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <form class="g2-dialog__body" @submit.prevent="save()">
           <div class="g2-form-grid">
@@ -370,7 +370,7 @@ export const prerender = true;
           <p x-show="error" x-cloak class="g2-error" x-text="error"></p>
 
           <footer class="g2-dialog__footer">
-            <button type="button" class="g2-btn" @click="modalOpen = false">Cancel</button>
+            <button type="button" class="g2-btn" @click="modalOpen = false" x-text="t('common.cancel', 'Cancel')"></button>
             <button
               type="button"
               class="g2-btn"
@@ -379,7 +379,7 @@ export const prerender = true;
               x-text="testing ? 'Testing…' : 'Test connection'"
               data-testid="v2-models-test-connection"
             ></button>
-            <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving || testing" x-text="saving ? 'Saving…' : (editing ? 'Save' : 'Create')" data-testid="v2-models-save"></button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving || testing" x-text="saving ? t('common.saving', 'Saving…') : (editing ? t('common.save', 'Save') : t('common.create', 'Create'))" data-testid="v2-models-save"></button>
           </footer>
         </form>
       </div>
@@ -446,6 +446,9 @@ export const prerender = true;
       }
 
       window.Alpine.data('g2Models', () => ({
+        t(key, fallback, params) {
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
         models: [],
         providers: [],
         providersLoading: false,
