@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"gratia/internal/audit"
 	"gratia/internal/db"
 	"gratia/internal/extraction"
 	"gratia/internal/httpx"
@@ -174,11 +175,11 @@ func UploadKnowledge(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusAccepted)
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
-		"knowledge_id": knowledgeID,
-		"document_id":  doc.ID,
-		"status":       status,
+		"knowledge_id":    knowledgeID,
+		"document_id":     doc.ID,
+		"status":          status,
 		"document_status": "pending",
-		"queued":       true,
+		"queued":          true,
 	})
 }
 
@@ -199,6 +200,15 @@ func ReindexKnowledge(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/knowledge_upload", err)
 		return
 	}
+	name := id.String()
+	if k, gerr := queries.GetKnowledgeByID(ctx, id); gerr == nil {
+		name = k.Name
+	}
+	audit.Record(ctx, queries, audit.Event{
+		Action: "reindex", ResourceType: "knowledge",
+		ResourceID: id.String(), ResourceName: name,
+		Summary: "queued ReindexKnowledgeJob via API",
+	})
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusAccepted)
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{

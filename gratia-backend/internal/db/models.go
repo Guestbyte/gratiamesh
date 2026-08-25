@@ -123,6 +123,20 @@ type GratiaAppSetting struct {
 	JobRetentionDays int32 `db:"job_retention_days" json:"jobRetentionDays"`
 }
 
+// Platform CRUD/ops audit trail (who did what to which resource).
+type GratiaAuditEvent struct {
+	ID           uuid.UUID          `db:"id" json:"id"`
+	ActorUserID  uuid.NullUUID      `db:"actor_user_id" json:"actorUserId"`
+	ActorEmail   pgtype.Text        `db:"actor_email" json:"actorEmail"`
+	Action       string             `db:"action" json:"action"`
+	ResourceType string             `db:"resource_type" json:"resourceType"`
+	ResourceID   pgtype.Text        `db:"resource_id" json:"resourceId"`
+	ResourceName pgtype.Text        `db:"resource_name" json:"resourceName"`
+	Summary      pgtype.Text        `db:"summary" json:"summary"`
+	Detail       []byte             `db:"detail" json:"detail"`
+	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
 type GratiaBackgroundJob struct {
 	ID          int64              `db:"id" json:"id"`
 	Kind        string             `db:"kind" json:"kind"`

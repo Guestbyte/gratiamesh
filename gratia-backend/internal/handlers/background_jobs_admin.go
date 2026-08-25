@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"gratia/internal/audit"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
 
@@ -129,6 +130,11 @@ func RetryBackgroundJobAdmin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	item, _ := q.GetBackgroundJobByID(ctx, id)
+	audit.Record(ctx, q, audit.Event{
+		Action: "retry", ResourceType: "job",
+		ResourceID: strconv.FormatInt(id, 10), ResourceName: item.Kind,
+		Summary: "job requeued via API",
+	})
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"message": "job requeued",
@@ -157,6 +163,11 @@ func CancelBackgroundJobAdmin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	item, _ := q.GetBackgroundJobByID(ctx, id)
+	audit.Record(ctx, q, audit.Event{
+		Action: "cancel", ResourceType: "job",
+		ResourceID: strconv.FormatInt(id, 10), ResourceName: item.Kind,
+		Summary: "job cancelled via API",
+	})
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"message": "job cancelled",

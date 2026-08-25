@@ -351,3 +351,14 @@ func NewMyAgent(cfg MyAgentConfig) (*compose.Graph, error) {
 | Worker nuevo | `OPERATIONS.md` (sección DLQ) |
 | Configuración nueva | `DEPLOY.md` (variables de entorno) |
 | Arquitectura nueva | `ARCHITECTURE.md` (decisiones) |
+| Tool `platform` / assistant | [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md) |
+
+## Cómo añadir una tool de plataforma
+
+Tools in-process (`tool_type=platform`) para el copiloto admin u otros agentes. Guía y catálogo: [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md).
+
+Resumen:
+
+1. Registrar `action` en `gratia-backend/internal/tools/platform/`.
+2. Sembrar la tool `gm_*` en `fixtures/seed/dev-baseline.json` y el binding en `agent_tools`.
+3. Escrituras: admin + `confirm=true` + `audit.Record`.

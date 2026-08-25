@@ -147,3 +147,15 @@ WHERE ul.operation = 'chat' AND ul.created_at >= $1
 GROUP BY u.id, u.name, u.email
 ORDER BY tokens_total DESC
 LIMIT $2;
+
+-- name: UsageTokensByDaySince :many
+SELECT
+    (date_trunc('day', ul.created_at AT TIME ZONE 'UTC'))::date AS day,
+    COUNT(*)::bigint AS requests,
+    COALESCE(SUM(ul.tokens_in), 0)::bigint AS tokens_in,
+    COALESCE(SUM(ul.tokens_out), 0)::bigint AS tokens_out,
+    COALESCE(SUM(ul.tokens_in + ul.tokens_out), 0)::bigint AS tokens_total
+FROM gratia.usage_log ul
+WHERE ul.operation = 'chat' AND ul.created_at >= sqlc.arg('created_at')
+GROUP BY 1
+ORDER BY 1;

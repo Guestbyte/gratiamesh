@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"gratia/internal/audit"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
 
@@ -48,6 +49,11 @@ func CreateTool(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/tools", err)
 		return
 	}
+	audit.Record(r.Context(), db.New(db.Pool), audit.Event{
+		Action: "create", ResourceType: "tool",
+		ResourceID: tool.ID.String(), ResourceName: tool.Name,
+		Summary: "created tool via API",
+	})
 	writeToolJSON(w, http.StatusCreated, tool)
 }
 
@@ -89,6 +95,11 @@ func UpdateTool(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/tools", err)
 		return
 	}
+	audit.Record(r.Context(), db.New(db.Pool), audit.Event{
+		Action: "update", ResourceType: "tool",
+		ResourceID: tool.ID.String(), ResourceName: tool.Name,
+		Summary: "updated tool via API",
+	})
 	writeToolJSON(w, http.StatusOK, tool)
 }
 
@@ -102,6 +113,10 @@ func DeleteTool(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/tools", err)
 		return
 	}
+	audit.Record(r.Context(), db.New(db.Pool), audit.Event{
+		Action: "delete", ResourceType: "tool",
+		ResourceID: id.String(), Summary: "deleted tool via API",
+	})
 	w.WriteHeader(http.StatusNoContent)
 }
 

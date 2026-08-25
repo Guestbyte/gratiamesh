@@ -12,6 +12,7 @@ import (
 	"gratia/internal/repository/graphrepo"
 	"gratia/internal/retrieval"
 	"gratia/internal/tools"
+	"gratia/internal/tools/platform"
 
 	"github.com/cloudwego/eino/schema"
 	"github.com/google/uuid"
@@ -102,11 +103,17 @@ func BuildToolset(
 	assignedTools, err := queries.ListToolsForAgent(ctx, primary.ID)
 	if err == nil {
 		for _, row := range assignedTools {
-			if row.ToolType != "mcp" {
+			var tool agents.Tool
+			var buildErr error
+			switch row.ToolType {
+			case "mcp":
+				tool, buildErr = tools.MCPTool(ctx, queries, row)
+			case "platform":
+				tool, buildErr = platform.PlatformTool(ctx, queries, row)
+			default:
 				continue
 			}
-			tool, err := tools.MCPTool(ctx, queries, row)
-			if err != nil {
+			if buildErr != nil {
 				continue
 			}
 			toolList = append(toolList, tool)

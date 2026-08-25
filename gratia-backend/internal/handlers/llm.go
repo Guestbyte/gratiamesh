@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"gratia/internal/audit"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
 	"gratia/internal/llmgateway"
@@ -101,6 +102,11 @@ func CreateLLM(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	audit.Record(ctx, queries, audit.Event{
+		Action: "create", ResourceType: "llm",
+		ResourceID: llm.ID.String(), ResourceName: llm.Name,
+		Summary: "created LLM via API",
+	})
 	writeLLMJSON(w, http.StatusCreated, llm)
 }
 
@@ -152,6 +158,11 @@ func UpdateLLM(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	audit.Record(ctx, queries, audit.Event{
+		Action: "update", ResourceType: "llm",
+		ResourceID: llm.ID.String(), ResourceName: llm.Name,
+		Summary: "updated LLM via API",
+	})
 	writeLLMJSON(w, http.StatusOK, llm)
 }
 
@@ -186,6 +197,11 @@ func DeleteLLM(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = llmgateway.NewLLMSyncer().AfterDelete(ctx, llmRow)
+	audit.Record(ctx, queries, audit.Event{
+		Action: "delete", ResourceType: "llm",
+		ResourceID: id.String(), ResourceName: llmRow.Name,
+		Summary: "deleted LLM via API",
+	})
 	w.WriteHeader(http.StatusNoContent)
 }
 

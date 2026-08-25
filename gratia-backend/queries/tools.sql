@@ -29,3 +29,6 @@ DELETE FROM gratia.agent_tools WHERE agent_id = $1;
 -- name: AddAgentTool :exec
 INSERT INTO gratia.agent_tools (agent_id, tool_id) VALUES ($1, $2)
 ON CONFLICT DO NOTHING;
+
+-- name: DeleteAgentTool :exec
+DELETE FROM gratia.agent_tools WHERE agent_id = $1 AND tool_id = $2;
