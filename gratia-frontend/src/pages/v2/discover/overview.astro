@@ -11,40 +11,42 @@ export const prerender = true;
   <div class="g2-page" x-data="g2Discover()" x-init="load()">
     <header class="g2-page__header">
       <div>
-        <h1 class="g2-page__title">Discover Overview</h1>
-        <p class="g2-page__sub">Corpus at a glance: knowledge collections, ingests and retrievers.</p>
+        <h1 class="g2-page__title" x-text="t('discoverOverview.title', 'Discover Overview')"></h1>
+        <p class="g2-page__sub" x-text="t('discoverOverview.subtitle', 'Corpus at a glance: knowledge collections, ingests and retrievers.')"></p>
       </div>
       <div class="g2-header-actions">
-        <span class="g2-toolbar__count" x-show="overview.checked_at" x-text="`Updated ${fmtDateTime(overview.checked_at)}`"></span>
-        <button type="button" class="g2-btn" @click="load()" data-testid="v2-discover-refresh">⟳ Refresh</button>
+        <span class="g2-toolbar__count" x-show="overview.checked_at" x-text="t('discoverOverview.updated', 'Updated {date}', { date: fmtDateTime(overview.checked_at) })"></span>
+        <button type="button" class="g2-btn" @click="load()" data-testid="v2-discover-refresh">
+          ⟳ <span x-text="t('common.refresh', 'Refresh')"></span>
+        </button>
       </div>
     </header>
 
     <!-- Corpus KPIs -->
-    <h3 class="g2-section-title">Corpus</h3>
+    <h3 class="g2-section-title" x-text="t('discoverOverview.corpus', 'Corpus')"></h3>
     <div class="g2-kpis" data-testid="v2-discover-corpus">
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Knowledge</span>
+        <span class="g2-kpi__label" x-text="t('common.knowledge', 'Knowledge')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.knowledge)"></span>
-        <span class="g2-kpi__detail">collections</span>
+        <span class="g2-kpi__detail" x-text="t('discoverOverview.collections', 'collections')"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Datasources</span>
+        <span class="g2-kpi__label" x-text="t('common.datasources', 'Datasources')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.datasources)"></span>
-        <span class="g2-kpi__detail">connections</span>
+        <span class="g2-kpi__detail" x-text="t('discoverOverview.connections', 'connections')"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Data retrievers</span>
+        <span class="g2-kpi__label" x-text="t('common.dataRetrievers', 'Data Retrievers')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.data_retrievers)"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Documents</span>
+        <span class="g2-kpi__label" x-text="t('discoverOverview.documents', 'Documents')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.chat_messages)"></span>
       </div>
     </div>
 
     <!-- Knowledge by status -->
-    <h3 class="g2-section-title">Knowledge by status</h3>
+    <h3 class="g2-section-title" x-text="t('discoverOverview.knowledgeByStatus', 'Knowledge by status')"></h3>
     <div class="g2-kpis g2-kpis--auto" data-testid="v2-discover-status">
       <template x-for="ks in knowledgeStatusRows" :key="ks.label">
         <div class="g2-kpi g2-kpi--static">
@@ -52,69 +54,85 @@ export const prerender = true;
           <span class="g2-kpi__value" x-text="fmtNum(ks.count)"></span>
         </div>
       </template>
-      <p x-show="!loading && !knowledgeStatusRows.length" class="g2-empty">No knowledge collections yet.</p>
+      <p x-show="!loading && !knowledgeStatusRows.length" class="g2-empty" x-text="t('discoverOverview.noCollections', 'No knowledge collections yet.')"></p>
     </div>
 
     <!-- Usage -->
-    <h3 class="g2-section-title">Usage</h3>
+    <h3 class="g2-section-title" x-text="t('discoverOverview.usage', 'Usage')"></h3>
     <div class="g2-kpis">
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Embedding requests (24h)</span>
+        <span class="g2-kpi__label" x-text="t('discoverOverview.embeddingRequests24h', 'Embedding requests (24h)')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(embedRequests24h)"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Index runs (7d)</span>
+        <span class="g2-kpi__label" x-text="t('discoverOverview.indexRuns7d', 'Index runs (7d)')"></span>
         <span class="g2-kpi__value">—</span>
       </div>
     </div>
 
     <!-- Hub shortcuts -->
-    <h3 class="g2-section-title">Explore</h3>
+    <h3 class="g2-section-title" x-text="t('discoverOverview.explore', 'Explore')"></h3>
     <div class="g2-quick">
       <a class="g2-quick__card" href="/v2/discover/knowledge">
         <span class="g2-quick__icon">🏺</span>
         <span>
-          <span class="g2-quick__title">Knowledge</span>
-          <span class="g2-quick__desc">Collections, upload, RAG search</span>
+          <span class="g2-quick__title" data-i18n="common.knowledge">Knowledge</span>
+          <span class="g2-quick__desc" data-i18n="discoverOverview.knowledgeDesc">Collections, upload, RAG search</span>
         </span>
       </a>
       <a class="g2-quick__card" href="/v2/discover/datasources">
         <span class="g2-quick__icon">🗄</span>
         <span>
-          <span class="g2-quick__title">Datasources</span>
-          <span class="g2-quick__desc">External connections & probe</span>
+          <span class="g2-quick__title" data-i18n="common.datasources">Datasources</span>
+          <span class="g2-quick__desc" data-i18n="discoverOverview.datasourcesDesc">External connections & probe</span>
         </span>
       </a>
       <a class="g2-quick__card" href="/v2/discover/data-retrievers">
         <span class="g2-quick__icon">🧲</span>
         <span>
-          <span class="g2-quick__title">Data Retrievers</span>
-          <span class="g2-quick__desc">Hybrid vector + full-text + RRF</span>
+          <span class="g2-quick__title" data-i18n="common.dataRetrievers">Data Retrievers</span>
+          <span class="g2-quick__desc" data-i18n="discoverOverview.retrieversDesc">Hybrid vector + full-text + RRF</span>
         </span>
       </a>
     </div>
 
-    <div x-show="loading" class="g2-empty">Loading…</div>
-    <p x-show="!loading && !loaded" class="g2-empty">Discover data unavailable right now.</p>
+    <div x-show="loading" class="g2-empty" x-text="t('discoverOverview.loading', 'Loading…')"></div>
+    <p x-show="!loading && !loaded" class="g2-empty" x-text="t('discoverOverview.unavailable', 'Discover data unavailable right now.')"></p>
   </div>
 
   <script is:inline>
     document.addEventListener('alpine:init', () => {
-      const LABELS = {
-        pending: 'Pending', processing: 'Processing', ready: 'Ready',
-        failed: 'Failed', active: 'Active', paused: 'Paused', draft: 'Draft',
-      };
       window.Alpine.data('g2Discover', () => ({
         loading: true,
         loaded: false,
         overview: {},
         platform: {},
 
+        t(key, fallback, params) {
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
+
         get knowledgeStatusRows() {
           const m = this.platform.knowledge_by_status || {};
+          const statusKey = {
+            pending: 'discoverOverview.statusPending',
+            processing: 'discoverOverview.statusProcessing',
+            ready: 'discoverOverview.statusReady',
+            failed: 'discoverOverview.statusFailed',
+            active: 'discoverOverview.statusActive',
+            paused: 'discoverOverview.statusPaused',
+            draft: 'discoverOverview.statusDraft',
+          };
+          const fallbacks = {
+            pending: 'Pending', processing: 'Processing', ready: 'Ready',
+            failed: 'Failed', active: 'Active', paused: 'Paused', draft: 'Draft',
+          };
           return Object.entries(m)
             .filter(([, v]) => Number(v) > 0)
-            .map(([k, v]) => ({ label: LABELS[k] || k, count: v }));
+            .map(([k, v]) => ({
+              label: statusKey[k] ? this.t(statusKey[k], fallbacks[k]) : k,
+              count: v,
+            }));
         },
         get embedRequests24h() {
           const chat = this.overview.chat_external || {};

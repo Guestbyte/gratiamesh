@@ -14,37 +14,37 @@ export const prerender = true;
   <div class="g2-page" x-data="g2Knowledge()" x-init="load()" data-testid="v2-knowledge-page">
     <header class="g2-page__header">
       <div>
-        <h1 class="g2-page__title">Knowledge</h1>
-        <p class="g2-page__sub">Collections for RAG, sync sources and graph memory.</p>
+        <h1 class="g2-page__title" data-i18n="common.knowledge"><span data-i18n="common.knowledge">Knowledge</span></h1>
+        <p class="g2-page__sub" data-i18n="knowledge.subtitle"><span data-i18n="knowledge.subtitle">Collections for RAG, sync sources and graph memory.</span></p>
       </div>
       <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-knowledge-new">
-        + New collection
+        + <span x-text="t('common.newKnowledge', 'New collection')"></span>
       </button>
     </header>
 
     <div class="g2-kpis" data-testid="v2-knowledge-kpis">
       <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': !statusFilter }" @click="setStatusFilter('')" data-testid="v2-knowledge-kpi-all">
-        <span class="g2-kpi__label">Total</span>
+        <span class="g2-kpi__label" x-text="t('common.total', 'Total')"></span>
         <span class="g2-kpi__value" x-text="rows.length"></span>
       </button>
       <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'ready' }" @click="setStatusFilter(statusFilter === 'ready' ? '' : 'ready')" data-testid="v2-knowledge-kpi-ready">
-        <span class="g2-kpi__label">Ready</span>
+        <span class="g2-kpi__label" x-text="t('common.ready', 'Ready')"></span>
         <span class="g2-kpi__value" x-text="countStatus('ready')"></span>
       </button>
       <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'processing' }" @click="setStatusFilter(statusFilter === 'processing' ? '' : 'processing')" data-testid="v2-knowledge-kpi-processing">
-        <span class="g2-kpi__label">Processing</span>
+        <span class="g2-kpi__label" x-text="t('common.processing', 'Processing')"></span>
         <span class="g2-kpi__value" x-text="countStatus('processing')"></span>
       </button>
       <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'error_degraded' }" @click="setStatusFilter(statusFilter === 'error_degraded' ? '' : 'error_degraded')" data-testid="v2-knowledge-kpi-error">
-        <span class="g2-kpi__label">Error / Degraded</span>
+        <span class="g2-kpi__label" x-text="t('knowledge.errorDegraded', 'Error / Degraded')"></span>
         <span class="g2-kpi__value" x-text="countStatus('error_degraded')"></span>
       </button>
       <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'pending' }" @click="setStatusFilter(statusFilter === 'pending' ? '' : 'pending')" data-testid="v2-knowledge-kpi-pending">
-        <span class="g2-kpi__label">Pending</span>
+        <span class="g2-kpi__label" x-text="t('common.pending', 'Pending')"></span>
         <span class="g2-kpi__value" x-text="countStatus('pending')"></span>
       </button>
       <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'scheduled' }" @click="setStatusFilter(statusFilter === 'scheduled' ? '' : 'scheduled')" data-testid="v2-knowledge-kpi-scheduled">
-        <span class="g2-kpi__label">Scheduled</span>
+        <span class="g2-kpi__label" x-text="t('common.scheduled', 'Scheduled')"></span>
         <span class="g2-kpi__value" x-text="countStatus('scheduled')"></span>
       </button>
     </div>
@@ -52,10 +52,10 @@ export const prerender = true;
     <div class="g2-toolbar">
       <div class="g2-toolbar__search">
         <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
-        <input x-model="q" type="search" placeholder="Filter by name or description…" class="g2-input" data-testid="v2-knowledge-search" @input="page = 1" />
+        <input x-model="q" type="search" :placeholder="t('knowledge.filterPlaceholder', 'Filter by name or description…')" class="g2-input" data-testid="v2-knowledge-search" @input="page = 1" />
       </div>
       <select x-model="sourceFilter" class="g2-input g2-input--select" data-testid="v2-knowledge-source" @change="page = 1; selectedIds = []">
-        <option value="">All sources</option>
+        <option value="" x-text="t('knowledge.allSources', 'All sources')"></option>
         <option value="files">Files</option>
         <option value="s3">S3</option>
         <option value="drive">Drive</option>
@@ -66,40 +66,40 @@ export const prerender = true;
         <option value="microsoft365">Microsoft 365</option>
       </select>
       <select x-model="docsFilter" class="g2-input g2-input--select" data-testid="v2-knowledge-docs-filter" @change="page = 1; selectedIds = []">
-        <option value="">Any docs</option>
-        <option value="has">Has documents</option>
-        <option value="empty">Empty</option>
+        <option value="" x-text="t('knowledge.anyDocs', 'Any docs')"></option>
+        <option value="has" x-text="t('knowledge.hasDocuments', 'Has documents')"></option>
+        <option value="empty" x-text="t('knowledge.emptyDocs', 'Empty')"></option>
       </select>
       <select x-model="embeddingFilter" class="g2-input g2-input--select" data-testid="v2-knowledge-embedding" @change="page = 1; selectedIds = []">
-        <option value="">All embeddings</option>
+        <option value="" x-text="t('knowledge.allEmbeddings', 'All embeddings')"></option>
         <template x-for="l in embeddingLlms" :key="l.id">
           <option :value="l.id" x-text="l.name"></option>
         </template>
       </select>
-      <span class="g2-toolbar__count" x-text="`${filtered.length} of ${rows.length}`" data-testid="v2-knowledge-count"></span>
+      <span class="g2-toolbar__count" x-text="t('common.countOf', '{n} of {m}', { n: filtered.length, m: rows.length })" data-testid="v2-knowledge-count"></span>
     </div>
 
     <div class="g2-bulk-bar" x-cloak x-show="selectedIds.length > 0" :class="{ 'g2-bulk-bar--show': selectedIds.length > 0 }" data-testid="v2-knowledge-bulk">
-      <span class="g2-bulk-bar__count" x-text="`${selectedIds.length} selected`"></span>
-      <button type="button" class="g2-btn g2-btn--danger" @click="bulkDelete()" :disabled="!!saving" data-testid="v2-knowledge-bulk-delete">Delete selected</button>
-      <button type="button" class="g2-btn g2-btn--ghost" @click="selectedIds = []" data-testid="v2-knowledge-bulk-clear">Clear</button>
+      <span class="g2-bulk-bar__count" x-text="t('common.selectedCount', '{n} selected', { n: selectedIds.length })"></span>
+      <button type="button" class="g2-btn g2-btn--danger" @click="bulkDelete()" :disabled="!!saving" data-testid="v2-knowledge-bulk-delete" x-text="t('common.deleteSelected', 'Delete selected')"></button>
+      <button type="button" class="g2-btn g2-btn--ghost" @click="selectedIds = []" data-testid="v2-knowledge-bulk-clear" x-text="t('common.clearSelection', 'Clear')"></button>
     </div>
 
     <div class="g2-table-wrap">
-      <div x-show="loading" class="g2-empty">Loading…</div>
+      <div x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
       <table x-show="!loading && filtered.length" class="g2-table" data-testid="v2-knowledge-table">
         <thead>
           <tr>
             <th style="width:28px">
-              <input type="checkbox" class="g2-checkbox" :checked="allSelected" @change="toggleAll($event.target.checked)" aria-label="Select all collections" data-testid="v2-knowledge-select-all" />
+              <input type="checkbox" class="g2-checkbox" :checked="allSelected" @change="toggleAll($event.target.checked)" :aria-label="t('knowledge.selectAll', 'Select all collections')" data-testid="v2-knowledge-select-all" />
             </th>
-            <th>Name</th>
-            <th>Source</th>
-            <th>Status</th>
-            <th>Docs</th>
-            <th>Agents</th>
-            <th>Embedding</th>
-            <th class="g2-table__th-actions">Actions</th>
+            <th x-text="t('common.name', 'Name')"></th>
+            <th x-text="t('knowledge.colSource', 'Source')"></th>
+            <th x-text="t('common.status', 'Status')"></th>
+            <th x-text="t('knowledge.colDocs', 'Docs')"></th>
+            <th x-text="t('knowledge.colAgents', 'Agents')"></th>
+            <th x-text="t('knowledge.colEmbedding', 'Embedding')"></th>
+            <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
           </tr>
         </thead>
         <tbody>
@@ -118,21 +118,21 @@ export const prerender = true;
               <td class="g2-cell-muted" x-text="agentCount(k)"></td>
               <td class="g2-cell-muted" x-text="sourceType(k) === 'graph' ? '—' : (llmName(embeddingId(k)) || '—')"></td>
               <td class="g2-table__td-actions">
-                <button type="button" class="g2-icon-btn" title="Documents" @click="openDetail(k)" data-testid="v2-knowledge-open">📄</button>
-                <button type="button" class="g2-icon-btn" title="Sync" x-show="isSyncable(sourceType(k))" @click="syncOne(k)" :disabled="!!saving" data-testid="v2-knowledge-sync-row">⟳</button>
-                <button type="button" class="g2-icon-btn" title="Edit" @click="openEdit(k)" data-testid="v2-knowledge-edit">✏️</button>
-                <button type="button" class="g2-icon-btn g2-icon-btn--danger" title="Delete" @click="deleteOne(k)" :disabled="!!saving" data-testid="v2-knowledge-delete">🗑</button>
+                <button type="button" class="g2-icon-btn" :title="t('knowledge.colDocs', 'Documents')" @click="openDetail(k)" data-testid="v2-knowledge-open">📄</button>
+                <button type="button" class="g2-icon-btn" :title="t('common.refresh', 'Sync')" x-show="isSyncable(sourceType(k))" @click="syncOne(k)" :disabled="!!saving" data-testid="v2-knowledge-sync-row">⟳</button>
+                <button type="button" class="g2-icon-btn" :title="t('common.edit', 'Edit')" @click="openEdit(k)" data-testid="v2-knowledge-edit">✏️</button>
+                <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="deleteOne(k)" :disabled="!!saving" data-testid="v2-knowledge-delete">🗑</button>
               </td>
             </tr>
           </template>
         </tbody>
       </table>
-      <p x-show="!loading && !filtered.length" class="g2-empty">No knowledge collections match the current filters.</p>
+      <p x-show="!loading && !filtered.length" class="g2-empty" x-text="t('knowledge.noMatch', 'No knowledge collections match the current filters.')"></p>
 
       <div class="g2-pager" x-show="!loading && filtered.length > limit" data-testid="v2-knowledge-pager">
         <span class="g2-toolbar__count" x-text="range"></span>
-        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(-1)" :disabled="!!(page <= 1)" data-testid="v2-knowledge-prev">Prev</button>
-        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(1)" :disabled="!!(page * limit >= filtered.length)" data-testid="v2-knowledge-next">Next</button>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(-1)" :disabled="!!(page <= 1)" data-testid="v2-knowledge-prev" x-text="t('common.prev', 'Prev')"></button>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(1)" :disabled="!!(page * limit >= filtered.length)" data-testid="v2-knowledge-next" x-text="t('common.next', 'Next')"></button>
       </div>
     </div>
 
@@ -140,8 +140,8 @@ export const prerender = true;
     <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="closeModal()" data-testid="v2-knowledge-form-modal">
       <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-label="Collection form">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="editing ? 'Edit collection' : 'New collection'"></h2>
-          <button type="button" class="g2-icon-btn" @click="closeModal()" aria-label="Close">✕</button>
+          <h2 class="g2-dialog__title" x-text="editing ? t('common.editKnowledge', 'Edit collection') : t('common.newKnowledge', 'New collection')"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeModal()" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <form class="g2-dialog__body" @submit.prevent="save()">
           <div class="g2-form-grid">
@@ -402,8 +402,8 @@ export const prerender = true;
 
           <p x-show="error" x-cloak class="g2-error" x-text="error" data-testid="v2-knowledge-form-error"></p>
           <footer class="g2-dialog__footer">
-            <button type="button" class="g2-btn" @click="closeModal()">Cancel</button>
-            <button type="submit" class="g2-btn g2-btn--primary" :disabled="!!saving" x-text="saving ? 'Saving…' : (editing ? 'Save' : 'Create')" data-testid="v2-knowledge-form-save"></button>
+            <button type="button" class="g2-btn" @click="closeModal()" x-text="t('common.cancel', 'Cancel')"></button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="!!saving" x-text="saving ? t('common.saving', 'Saving…') : (editing ? t('common.save', 'Save') : t('common.create', 'Create'))" data-testid="v2-knowledge-form-save"></button>
           </footer>
         </form>
       </div>
@@ -482,6 +482,9 @@ export const prerender = true;
   <script is:inline>
     document.addEventListener('alpine:init', () => {
       window.Alpine.data('g2Knowledge', () => ({
+        t(key, fallback, params) {
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
         rows: [],
         embeddingLlms: [],
         datasources: [],

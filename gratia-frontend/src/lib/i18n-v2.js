@@ -46,7 +46,8 @@
     'Data Retrievers': 'common.dataRetrievers', Models: 'common.models',
     Agents: 'common.agents', 'Data Agents': 'common.dataAgents', Tools: 'common.tools',
     Sandboxes: 'common.sandboxes', Playground: 'common.playground', Jobs: 'common.jobs',
-    'Failed jobs': 'common.failedJobs', Metrics: 'common.metrics', Users: 'common.users',
+    DLQ: 'common.failedJobs', 'Failed jobs': 'common.failedJobs',
+    Metrics: 'common.metrics', Users: 'common.users',
     Settings: 'common.settings',
   };
 

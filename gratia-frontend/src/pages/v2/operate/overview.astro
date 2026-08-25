@@ -11,20 +11,22 @@ export const prerender = true;
   <div class="g2-page" x-data="g2Operate()" x-init="load()">
     <header class="g2-page__header">
       <div>
-        <h1 class="g2-page__title">Operate Overview</h1>
-        <p class="g2-page__sub">System health, background jobs and platform resources at a glance.</p>
+        <h1 class="g2-page__title" x-text="t('operateOverview.title', 'Operate Overview')"></h1>
+        <p class="g2-page__sub" x-text="t('operateOverview.subtitle', 'System health, background jobs and platform resources at a glance.')"></p>
       </div>
       <div class="g2-header-actions">
-        <span class="g2-toolbar__count" x-show="overview.checked_at" x-text="`Updated ${fmtDateTime(overview.checked_at)}`"></span>
-        <button type="button" class="g2-btn" @click="loadOverview()" data-testid="v2-operate-refresh">⟳ Refresh</button>
+        <span class="g2-toolbar__count" x-show="overview.checked_at" x-text="t('operateOverview.updated', 'Updated {date}', { date: fmtDateTime(overview.checked_at) })"></span>
+        <button type="button" class="g2-btn" @click="loadOverview()" data-testid="v2-operate-refresh">
+          ⟳ <span x-text="t('common.refresh', 'Refresh')"></span>
+        </button>
       </div>
     </header>
 
     <!-- Health -->
-    <h3 class="g2-section-title">System health</h3>
+    <h3 class="g2-section-title" x-text="t('operateOverview.systemHealth', 'System health')"></h3>
     <div class="g2-kpis" data-testid="v2-operate-health">
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Overall</span>
+        <span class="g2-kpi__label" x-text="t('operateOverview.overall', 'Overall')"></span>
         <span class="g2-kpi__value" :class="overallClass" x-text="overview.health_status || '—'"></span>
       </div>
       <template x-for="h in healthComponents" :key="h.name" x-show="h.name !== 'overall'">
@@ -37,104 +39,104 @@ export const prerender = true;
     </div>
 
     <!-- Background jobs -->
-    <h3 class="g2-section-title">Background jobs</h3>
+    <h3 class="g2-section-title" x-text="t('operateOverview.backgroundJobs', 'Background jobs')"></h3>
     <div class="g2-kpis" data-testid="v2-operate-jobs">
       <a class="g2-kpi g2-kpi--link" href="/v2/operate/jobs">
-        <span class="g2-kpi__label">Pending</span>
+        <span class="g2-kpi__label" x-text="t('operateOverview.pending', 'Pending')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.jobs_pending)"></span>
       </a>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Running</span>
+        <span class="g2-kpi__label" x-text="t('operateOverview.running', 'Running')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.jobs_running)"></span>
       </div>
       <a class="g2-kpi g2-kpi--link" href="/v2/operate/dlq">
-        <span class="g2-kpi__label">Failed</span>
+        <span class="g2-kpi__label" x-text="t('operateOverview.failed', 'Failed')"></span>
         <span class="g2-kpi__value" :class="Number(platform.failed_jobs || 0) > 0 ? 'g2-status off' : 'g2-status ok'" x-text="fmtNum(platform.failed_jobs)"></span>
       </a>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">API keys</span>
+        <span class="g2-kpi__label" x-text="t('operateOverview.apiKeys', 'API keys')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.api_keys)"></span>
       </div>
     </div>
 
     <!-- Chat activity -->
-    <h3 class="g2-section-title">Chat activity</h3>
+    <h3 class="g2-section-title" x-text="t('operateOverview.chatActivity', 'Chat activity')"></h3>
     <div class="g2-kpis" data-testid="v2-operate-activity">
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Sessions total</span>
+        <span class="g2-kpi__label" x-text="t('operateOverview.sessionsTotal', 'Sessions total')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(sessions.total)"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Active (24h)</span>
+        <span class="g2-kpi__label" x-text="t('operateOverview.active24h', 'Active (24h)')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(sessions.active_24h)"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Messages stored</span>
+        <span class="g2-kpi__label" x-text="t('operateOverview.messagesStored', 'Messages stored')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(sessions.messages_total)"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Tokens (7d)</span>
+        <span class="g2-kpi__label" x-text="t('operateOverview.tokens7d', 'Tokens (7d)')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(totalTokens7d)"></span>
       </div>
     </div>
 
     <!-- Inventory -->
-    <h3 class="g2-section-title">Resources</h3>
+    <h3 class="g2-section-title" x-text="t('operateOverview.resources', 'Resources')"></h3>
     <div class="g2-kpis g2-kpis--auto" data-testid="v2-operate-resources">
       <a class="g2-kpi g2-kpi--link" href="/v2/manage/users">
-        <span class="g2-kpi__label">Users</span>
+        <span class="g2-kpi__label" x-text="t('common.users', 'Users')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.users)"></span>
       </a>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Agents</span>
+        <span class="g2-kpi__label" x-text="t('common.agents', 'Agents')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.agents)"></span>
       </div>
       <a class="g2-kpi g2-kpi--link" href="/v2/build/models">
-        <span class="g2-kpi__label">Models</span>
+        <span class="g2-kpi__label" x-text="t('common.models', 'Models')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.llms)"></span>
       </a>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Knowledge</span>
+        <span class="g2-kpi__label" x-text="t('common.knowledge', 'Knowledge')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.knowledge)"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Datasources</span>
+        <span class="g2-kpi__label" x-text="t('common.datasources', 'Datasources')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.datasources)"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Tools</span>
+        <span class="g2-kpi__label" x-text="t('common.tools', 'Tools')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.tools)"></span>
       </div>
     </div>
 
     <!-- Hub shortcuts -->
-    <h3 class="g2-section-title">Operate</h3>
+    <h3 class="g2-section-title" x-text="t('common.operate', 'Operate')"></h3>
     <div class="g2-quick">
       <a class="g2-quick__card" href="/v2/operate/jobs">
         <span class="g2-quick__icon">📟</span>
         <span>
-          <span class="g2-quick__title">Jobs</span>
-          <span class="g2-quick__desc">Background queue & filters</span>
+          <span class="g2-quick__title" data-i18n="common.jobs">Jobs</span>
+          <span class="g2-quick__desc" data-i18n="operateOverview.jobsDesc">Background queue & filters</span>
         </span>
       </a>
       <a class="g2-quick__card" href="/v2/operate/dlq">
         <span class="g2-quick__icon">🗑</span>
         <span>
-          <span class="g2-quick__title">Failed jobs</span>
-          <span class="g2-quick__desc">Dead-letter queue & retries</span>
+          <span class="g2-quick__title" data-i18n="common.failedJobs">Failed jobs</span>
+          <span class="g2-quick__desc" data-i18n="operateOverview.failedJobsDesc">Dead-letter queue & retries</span>
         </span>
       </a>
       <a class="g2-quick__card" href="/v2/operate/metrics">
         <span class="g2-quick__icon">📉</span>
         <span>
-          <span class="g2-quick__title">Metrics</span>
-          <span class="g2-quick__desc">Chat usage & top consumers</span>
+          <span class="g2-quick__title" data-i18n="common.metrics">Metrics</span>
+          <span class="g2-quick__desc" data-i18n="operateOverview.metricsDesc">Chat usage & top consumers</span>
         </span>
       </a>
     </div>
 
-    <div x-show="loading" class="g2-empty">Loading…</div>
-    <p x-show="!loading && !loaded" class="g2-empty">Operate data unavailable right now.</p>
+    <div x-show="loading" class="g2-empty" x-text="t('operateOverview.loading', 'Loading…')"></div>
+    <p x-show="!loading && !loaded" class="g2-empty" x-text="t('operateOverview.unavailable', 'Operate data unavailable right now.')"></p>
   </div>
 
   <script is:inline>
@@ -147,6 +149,10 @@ export const prerender = true;
         platform: {},
         sessions: {},
 
+        t(key, fallback, params) {
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
+
         get overallClass() {
           const s = this.overview.health_status;
           if (s === 'ok' || s === 'healthy') return 'g2-status ok';
@@ -157,6 +163,10 @@ export const prerender = true;
           const c = this.overview.chat_combined || {};
           const w = c.last_7d || {};
           return w.tokens_total || 0;
+        },
+
+        async load() {
+          return this.loadOverview();
         },
 
         async loadOverview() {

@@ -13,8 +13,8 @@ export const prerender = true;
     <!-- HEADER (sticky) -->
     <header class="g2-page__head">
       <div class="g2-page__head-main">
-        <h1 class="g2-page__title">Settings</h1>
-        <p class="g2-page__sub">Platform configuration for this GratiaMesh instance.</p>
+        <h1 class="g2-page__title" data-i18n="common.settings"><span data-i18n="common.settings">Settings</span></h1>
+        <p class="g2-page__sub" data-i18n="settings.subtitle"><span data-i18n="settings.subtitle">Platform configuration for this GratiaMesh instance.</span></p>
       </div>
       <div class="g2-page__actions">
         <span x-show="saved" x-cloak class="g2-saved-tag">
@@ -63,7 +63,7 @@ export const prerender = true;
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="12" cy="18" r="2"/></svg>
             </span>
             <div>
-              <h2 class="g2-sec__title">General</h2>
+              <h2 class="g2-sec__title" data-i18n="settings.secGeneral">General</h2>
               <p class="g2-sec__desc">Identity, branding and the dashboard summary window.</p>
             </div>
           </header>
@@ -137,7 +137,7 @@ export const prerender = true;
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>
             </span>
             <div>
-              <h2 class="g2-sec__title">Rate limit</h2>
+              <h2 class="g2-sec__title" data-i18n="settings.secRateLimit">Rate limit</h2>
               <p class="g2-sec__desc">Guard the API against bursts.</p>
             </div>
           </header>
@@ -173,7 +173,7 @@ export const prerender = true;
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18"/><path d="M7 13v2M11 9v6M15 11v4M19 6v9"/></svg>
             </span>
             <div>
-              <h2 class="g2-sec__title">Concurrency</h2>
+              <h2 class="g2-sec__title" data-i18n="settings.secConcurrency">Concurrency</h2>
               <p class="g2-sec__desc">Parallelism caps for shared resources.</p>
             </div>
           </header>
@@ -215,7 +215,7 @@ export const prerender = true;
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>
             </span>
             <div>
-              <h2 class="g2-sec__title">Document extraction</h2>
+              <h2 class="g2-sec__title" data-i18n="settings.secExtraction">Document extraction</h2>
               <p class="g2-sec__desc">How files are parsed into text and chunks.</p>
             </div>
           </header>
@@ -269,7 +269,7 @@ export const prerender = true;
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
             </span>
             <div>
-              <h2 class="g2-sec__title">Chunking</h2>
+              <h2 class="g2-sec__title" data-i18n="settings.secChunking">Chunking</h2>
               <p class="g2-sec__desc">Defaults used when a collection has no explicit value.</p>
             </div>
           </header>
@@ -302,7 +302,7 @@ export const prerender = true;
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
             </span>
             <div>
-              <h2 class="g2-sec__title">Knowledge sync</h2>
+              <h2 class="g2-sec__title" data-i18n="settings.secKnowledgeSync">Knowledge sync</h2>
               <p class="g2-sec__desc">Limits for S3/Drive/Git/Web ingestion jobs.</p>
             </div>
           </header>
@@ -345,7 +345,7 @@ export const prerender = true;
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c0-1.2-1.2-2-3-2s-3 .8-3 2 1.2 1.8 3 2.2 3 .8 3 1.8-1.2 2-3 2-3-.8-3-2"/></svg>
             </span>
             <div>
-              <h2 class="g2-sec__title">Default token quotas</h2>
+              <h2 class="g2-sec__title" data-i18n="settings.secTokenQuotas">Default token quotas</h2>
               <p class="g2-sec__desc">Fallback limits applied to new entities.</p>
             </div>
           </header>

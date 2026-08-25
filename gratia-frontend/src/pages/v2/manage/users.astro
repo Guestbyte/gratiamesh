@@ -29,7 +29,7 @@ export const prerender = true;
         @click="roleFilter = ''"
         data-testid="v2-users-kpi-all"
       >
-        <span class="g2-kpi__label">Total</span>
+        <span class="g2-kpi__label" x-text="t('common.total', 'Total')"></span>
         <span class="g2-kpi__value" x-text="users.length"></span>
       </button>
       <button
@@ -39,7 +39,7 @@ export const prerender = true;
         @click="roleFilter = 'admin'"
         data-testid="v2-users-kpi-admins"
       >
-        <span class="g2-kpi__label">Admins</span>
+        <span class="g2-kpi__label" x-text="t('common.admins', 'Admins')"></span>
         <span class="g2-kpi__value" x-text="countRole('admin')"></span>
       </button>
       <button
@@ -49,7 +49,7 @@ export const prerender = true;
         @click="roleFilter = 'user'"
         data-testid="v2-users-kpi-users"
       >
-        <span class="g2-kpi__label">Users</span>
+        <span class="g2-kpi__label" x-text="t('common.users', 'Users')"></span>
         <span class="g2-kpi__value" x-text="countRole('user')"></span>
       </button>
     </div>
@@ -61,39 +61,39 @@ export const prerender = true;
         <input
           x-model="q"
           type="search"
-          placeholder="Filter by name or email…"
+          :placeholder="t('users.searchPlaceholder', 'Filter by name or email…')"
           class="g2-input"
           data-testid="v2-users-search"
         />
       </div>
       <select x-model="roleFilter" class="g2-input g2-input--select" data-testid="v2-users-role">
-        <option value="">All roles</option>
-        <option value="admin">Admin</option>
-        <option value="user">User</option>
+        <option value="" x-text="t('users.allRoles', 'All roles')"></option>
+        <option value="admin" x-text="t('users.roleAdmin', 'Admin')"></option>
+        <option value="user" x-text="t('users.roleUser', 'User')"></option>
       </select>
       <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-users-status">
-        <option value="">Any status</option>
-        <option value="enabled">Enabled</option>
-        <option value="disabled">Disabled</option>
+        <option value="" x-text="t('common.anyStatus', 'Any status')"></option>
+        <option value="enabled" x-text="t('common.enabled', 'Enabled')"></option>
+        <option value="disabled" x-text="t('common.disabled', 'Disabled')"></option>
       </select>
-      <span class="g2-toolbar__count" x-text="`${filteredUsers.length} of ${users.length}`"></span>
+      <span class="g2-toolbar__count" x-text="t('common.countOf', '{n} of {m}', { n: filteredUsers.length, m: users.length })"></span>
     </div>
 
     <!-- Bulk bar -->
     <div class="g2-bulk-bar" x-cloak x-show="selectedIds.length > 0" :class="{ 'g2-bulk-bar--show': selectedIds.length > 0 }" data-testid="v2-users-bulk">
-      <span class="g2-bulk-bar__count" x-text="`${selectedIds.length} selected`"></span>
-      <button type="button" class="g2-btn g2-btn--danger" @click="bulkDelete()" :disabled="saving" data-testid="v2-users-bulk-delete">Delete selected</button>
-      <button type="button" class="g2-btn g2-btn--ghost" @click="selectedIds = []">Clear</button>
+      <span class="g2-bulk-bar__count" x-text="t('common.selectedCount', '{n} selected', { n: selectedIds.length })"></span>
+      <button type="button" class="g2-btn g2-btn--danger" @click="bulkDelete()" :disabled="saving" data-testid="v2-users-bulk-delete" x-text="t('common.deleteSelected', 'Delete selected')"></button>
+      <button type="button" class="g2-btn g2-btn--ghost" @click="selectedIds = []" x-text="t('common.clearSelection', 'Clear')"></button>
     </div>
 
     <!-- Table -->
     <div class="g2-table-wrap">
-      <div x-show="loading" class="g2-empty">Loading…</div>
+      <div x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
       <table x-show="!loading && filteredUsers.length" class="g2-table" data-testid="v2-users-table">
         <thead>
           <tr>
             <th style="width:28px">
-              <input type="checkbox" class="g2-checkbox" :checked="allSelected" @change="toggleAll($event.target.checked)" aria-label="Select all users" data-testid="v2-users-select-all" />
+              <input type="checkbox" class="g2-checkbox" :checked="allSelected" @change="toggleAll($event.target.checked)" :aria-label="t('users.selectAll', 'Select all users')" data-testid="v2-users-select-all" />
             </th>
             <th data-i18n="users.colUser">User</th>
             <th data-i18n="users.colEmail">Email</th>
@@ -126,7 +126,7 @@ export const prerender = true;
                 <span class="g2-badge" :class="u.role === 'admin' ? 'g2-badge--brand' : 'g2-badge--neutral'" x-text="u.role"></span>
               </td>
               <td>
-                <span class="g2-status" :class="u.enabled ? 'ok' : 'off'" x-text="u.enabled ? 'enabled' : 'disabled'"></span>
+                <span class="g2-status" :class="u.enabled ? 'ok' : 'off'" x-text="u.enabled ? t('common.enabled', 'enabled') : t('common.disabled', 'disabled')"></span>
               </td>
               <td class="g2-cell-muted">
                 <span x-text="u.last_api_key_used_at ? fmtDate(u.last_api_key_used_at) : (u.has_api_key ? t('users.neverUsed', 'Never used') : '—')"></span>
@@ -150,7 +150,7 @@ export const prerender = true;
     <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="modalOpen = false">
       <div class="g2-dialog" role="dialog" aria-modal="true" aria-label="User form">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="editing ? 'Edit user' : 'New user'"></h2>
+          <h2 class="g2-dialog__title" x-text="editing ? t('users.modalTitleEdit', 'Edit user') : t('users.modalTitleNew', 'New user')"></h2>
           <button type="button" class="g2-icon-btn" @click="modalOpen = false" aria-label="Close">✕</button>
         </header>
         <form class="g2-dialog__body" @submit.prevent="save()">
@@ -199,7 +199,7 @@ export const prerender = true;
 
           <footer class="g2-dialog__footer">
             <button type="button" class="g2-btn" @click="modalOpen = false" data-i18n="common.cancel"><span data-i18n="common.cancel">Cancel</span></button>
-            <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving" x-text="saving ? 'Saving…' : (editing ? 'Save' : 'Create')"></button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving" x-text="saving ? t('common.saving', 'Saving…') : (editing ? t('common.save', 'Save') : t('common.create', 'Create'))"></button>
           </footer>
         </form>
       </div>

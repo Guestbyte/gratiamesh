@@ -11,117 +11,119 @@ export const prerender = true;
   <div class="g2-page" x-data="g2Build()" x-init="load()">
     <header class="g2-page__header">
       <div>
-        <h1 class="g2-page__title">Build Overview</h1>
-        <p class="g2-page__sub">What you build: models, agents, tools and sandboxes at a glance.</p>
+        <h1 class="g2-page__title" x-text="t('buildOverview.title', 'Build Overview')"></h1>
+        <p class="g2-page__sub" x-text="t('buildOverview.subtitle', 'What you build: models, agents, tools and sandboxes at a glance.')"></p>
       </div>
       <div class="g2-header-actions">
-        <span class="g2-toolbar__count" x-show="overview.checked_at" x-text="`Updated ${fmtDateTime(overview.checked_at)}`"></span>
-        <button type="button" class="g2-btn" @click="load()" data-testid="v2-build-refresh">⟳ Refresh</button>
+        <span class="g2-toolbar__count" x-show="overview.checked_at" x-text="t('buildOverview.updated', 'Updated {date}', { date: fmtDateTime(overview.checked_at) })"></span>
+        <button type="button" class="g2-btn" @click="load()" data-testid="v2-build-refresh">
+          ⟳ <span x-text="t('common.refresh', 'Refresh')"></span>
+        </button>
       </div>
     </header>
 
     <!-- Built components -->
-    <h3 class="g2-section-title">Building blocks</h3>
+    <h3 class="g2-section-title" x-text="t('buildOverview.buildingBlocks', 'Building blocks')"></h3>
     <div class="g2-kpis" data-testid="v2-build-blocks">
       <a class="g2-kpi g2-kpi--link" href="/v2/build/models">
-        <span class="g2-kpi__label">Models</span>
+        <span class="g2-kpi__label" x-text="t('common.models', 'Models')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.llms)"></span>
-        <span class="g2-kpi__detail" x-text="`${fmtNum(platform.llms_enabled)} enabled`"></span>
+        <span class="g2-kpi__detail" x-text="t('buildOverview.countEnabled', '{count} enabled', { count: fmtNum(platform.llms_enabled) })"></span>
       </a>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Agents</span>
+        <span class="g2-kpi__label" x-text="t('common.agents', 'Agents')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.agents)"></span>
-        <span class="g2-kpi__detail" x-text="`${fmtNum(platform.agents_enabled)} enabled`"></span>
+        <span class="g2-kpi__detail" x-text="t('buildOverview.countEnabled', '{count} enabled', { count: fmtNum(platform.agents_enabled) })"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Tools</span>
+        <span class="g2-kpi__label" x-text="t('common.tools', 'Tools')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.tools)"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">MCP servers</span>
+        <span class="g2-kpi__label" x-text="t('buildOverview.mcpServers', 'MCP servers')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.mcp_servers)"></span>
       </div>
     </div>
 
     <!-- Model catalog -->
-    <h3 class="g2-section-title">Model catalog</h3>
+    <h3 class="g2-section-title" x-text="t('buildOverview.modelCatalog', 'Model catalog')"></h3>
     <div class="g2-kpis">
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Chat LLMs</span>
+        <span class="g2-kpi__label" x-text="t('buildOverview.chatLlms', 'Chat LLMs')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(chatLLMs)"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Embedding models</span>
+        <span class="g2-kpi__label" x-text="t('buildOverview.embeddingModels', 'Embedding models')"></span>
         <span class="g2-kpi__value">—</span>
       </div>
     </div>
 
     <!-- Chat usage driven by built agents/models -->
-    <h3 class="g2-section-title">Usage</h3>
+    <h3 class="g2-section-title" x-text="t('buildOverview.usage', 'Usage')"></h3>
     <div class="g2-kpis" data-testid="v2-build-usage">
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Requests (24h)</span>
+        <span class="g2-kpi__label" x-text="t('buildOverview.requests24h', 'Requests (24h)')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(requests24h)"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Tokens (24h)</span>
+        <span class="g2-kpi__label" x-text="t('buildOverview.tokens24h', 'Tokens (24h)')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(tokens24h)"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Active sessions (24h)</span>
+        <span class="g2-kpi__label" x-text="t('buildOverview.sessions24h', 'Active sessions (24h)')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(sessions.active_24h)"></span>
       </div>
     </div>
 
     <!-- Hub shortcuts -->
-    <h3 class="g2-section-title">Build</h3>
+    <h3 class="g2-section-title" x-text="t('common.build', 'Build')"></h3>
     <div class="g2-quick">
       <a class="g2-quick__card" href="/v2/build/models">
         <span class="g2-quick__icon">🎛</span>
         <span>
-          <span class="g2-quick__title">Models</span>
-          <span class="g2-quick__desc">LLM & embedding catalog</span>
+          <span class="g2-quick__title" data-i18n="common.models">Models</span>
+          <span class="g2-quick__desc" data-i18n="home.modelsCatalog">LLM & embedding catalog</span>
         </span>
       </a>
       <a class="g2-quick__card" href="/v2/build/agents">
         <span class="g2-quick__icon">🤖</span>
         <span>
-          <span class="g2-quick__title">Agents</span>
-          <span class="g2-quick__desc">CRUD & run agents</span>
+          <span class="g2-quick__title" data-i18n="common.agents">Agents</span>
+          <span class="g2-quick__desc" data-i18n="buildOverview.crudAgents">CRUD & run agents</span>
         </span>
       </a>
       <a class="g2-quick__card" href="/v2/build/data-agents">
         <span class="g2-quick__icon">🧭</span>
         <span>
-          <span class="g2-quick__title">Data Agents</span>
-          <span class="g2-quick__desc">Data-oriented agents</span>
+          <span class="g2-quick__title" data-i18n="common.dataAgents">Data Agents</span>
+          <span class="g2-quick__desc" data-i18n="buildOverview.dataAgents">Data-oriented agents</span>
         </span>
       </a>
       <a class="g2-quick__card" href="/v2/build/tools">
         <span class="g2-quick__icon">🛠</span>
         <span>
-          <span class="g2-quick__title">Tools</span>
-          <span class="g2-quick__desc">Custom & MCP tools</span>
+          <span class="g2-quick__title" data-i18n="common.tools">Tools</span>
+          <span class="g2-quick__desc" data-i18n="buildOverview.customMcp">Custom & MCP tools</span>
         </span>
       </a>
       <a class="g2-quick__card" href="/v2/build/sandboxes">
         <span class="g2-quick__icon">📦</span>
         <span>
-          <span class="g2-quick__title">Sandboxes</span>
-          <span class="g2-quick__desc">MCP execution sandboxes</span>
+          <span class="g2-quick__title" data-i18n="common.sandboxes">Sandboxes</span>
+          <span class="g2-quick__desc" data-i18n="buildOverview.sandboxExec">MCP execution sandboxes</span>
         </span>
       </a>
       <a class="g2-quick__card" href="/v2/build/playground">
         <span class="g2-quick__icon">🎮</span>
         <span>
-          <span class="g2-quick__title">Playground</span>
-          <span class="g2-quick__desc">Chat & test agents</span>
+          <span class="g2-quick__title" data-i18n="common.playground">Playground</span>
+          <span class="g2-quick__desc" data-i18n="buildOverview.chatTest">Chat & test agents</span>
         </span>
       </a>
     </div>
 
-    <div x-show="loading" class="g2-empty">Loading…</div>
-    <p x-show="!loading && !loaded" class="g2-empty">Build data unavailable right now.</p>
+    <div x-show="loading" class="g2-empty" x-text="t('buildOverview.loading', 'Loading…')"></div>
+    <p x-show="!loading && !loaded" class="g2-empty" x-text="t('buildOverview.unavailable', 'Build data unavailable right now.')"></p>
   </div>
 
   <script is:inline>
@@ -132,6 +134,10 @@ export const prerender = true;
         overview: {},
         platform: {},
         sessions: {},
+
+        t(key, fallback, params) {
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
 
         get chatLLMs() { return this.platform.llms || 0; },
         get requests24h() {

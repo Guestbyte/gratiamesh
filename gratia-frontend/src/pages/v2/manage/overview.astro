@@ -11,97 +11,99 @@ export const prerender = true;
   <div class="g2-page" x-data="g2Manage()" x-init="load()">
     <header class="g2-page__header">
       <div>
-        <h1 class="g2-page__title">Manage Overview</h1>
-        <p class="g2-page__sub">Who has access and how the platform is configured.</p>
+        <h1 class="g2-page__title" x-text="t('manageOverview.title', 'Manage Overview')"></h1>
+        <p class="g2-page__sub" x-text="t('manageOverview.subtitle', 'Who has access and how the platform is configured.')"></p>
       </div>
       <div class="g2-header-actions">
-        <span class="g2-toolbar__count" x-show="overview.checked_at" x-text="`Updated ${fmtDateTime(overview.checked_at)}`"></span>
-        <button type="button" class="g2-btn" @click="load()" data-testid="v2-manage-refresh">⟳ Refresh</button>
+        <span class="g2-toolbar__count" x-show="overview.checked_at" x-text="t('manageOverview.updated', 'Updated {date}', { date: fmtDateTime(overview.checked_at) })"></span>
+        <button type="button" class="g2-btn" @click="load()" data-testid="v2-manage-refresh">
+          ⟳ <span x-text="t('common.refresh', 'Refresh')"></span>
+        </button>
       </div>
     </header>
 
     <!-- Access KPIs -->
-    <h3 class="g2-section-title">Access</h3>
+    <h3 class="g2-section-title" x-text="t('manageOverview.access', 'Access')"></h3>
     <div class="g2-kpis" data-testid="v2-manage-access">
       <a class="g2-kpi g2-kpi--link" href="/v2/manage/users">
-        <span class="g2-kpi__label">Users</span>
+        <span class="g2-kpi__label" x-text="t('common.users', 'Users')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.users)"></span>
       </a>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">API keys</span>
+        <span class="g2-kpi__label" x-text="t('manageOverview.apiKeys', 'API keys')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.api_keys)"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Chat sessions</span>
+        <span class="g2-kpi__label" x-text="t('manageOverview.chatSessions', 'Chat sessions')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.chat_sessions)"></span>
-        <span class="g2-kpi__detail">total</span>
+        <span class="g2-kpi__detail" x-text="t('manageOverview.total', 'total')"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Messages stored</span>
+        <span class="g2-kpi__label" x-text="t('manageOverview.messagesStored', 'Messages stored')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.chat_messages)"></span>
       </div>
     </div>
 
     <!-- Configuration KPIs -->
-    <h3 class="g2-section-title">Configuration</h3>
+    <h3 class="g2-section-title" x-text="t('manageOverview.configuration', 'Configuration')"></h3>
     <div class="g2-kpis g2-kpis--auto" data-testid="v2-manage-config">
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">LLM models</span>
+        <span class="g2-kpi__label" x-text="t('manageOverview.llmModels', 'LLM models')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.llms)"></span>
-        <span class="g2-kpi__detail" x-text="`${fmtNum(platform.llms_enabled)} enabled`"></span>
+        <span class="g2-kpi__detail" x-text="t('manageOverview.countEnabled', '{count} enabled', { count: fmtNum(platform.llms_enabled) })"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Agents</span>
+        <span class="g2-kpi__label" x-text="t('common.agents', 'Agents')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.agents)"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Knowledge</span>
+        <span class="g2-kpi__label" x-text="t('common.knowledge', 'Knowledge')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.knowledge)"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Datasources</span>
+        <span class="g2-kpi__label" x-text="t('common.datasources', 'Datasources')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.datasources)"></span>
       </div>
     </div>
 
     <!-- Usage snapshot -->
-    <h3 class="g2-section-title">Usage</h3>
+    <h3 class="g2-section-title" x-text="t('manageOverview.usage', 'Usage')"></h3>
     <div class="g2-kpis" data-testid="v2-manage-usage">
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Requests (24h)</span>
+        <span class="g2-kpi__label" x-text="t('manageOverview.requests24h', 'Requests (24h)')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(requests24h)"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Tokens (24h)</span>
+        <span class="g2-kpi__label" x-text="t('manageOverview.tokens24h', 'Tokens (24h)')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(tokens24h)"></span>
       </div>
       <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label">Unique users (24h)</span>
+        <span class="g2-kpi__label" x-text="t('manageOverview.uniqueUsers24h', 'Unique users (24h)')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(users24h)"></span>
       </div>
     </div>
 
     <!-- Hub shortcuts -->
-    <h3 class="g2-section-title">Manage</h3>
+    <h3 class="g2-section-title" x-text="t('common.manage', 'Manage')"></h3>
     <div class="g2-quick">
       <a class="g2-quick__card" href="/v2/manage/users">
         <span class="g2-quick__icon">👥</span>
         <span>
-          <span class="g2-quick__title">Users</span>
-          <span class="g2-quick__desc">Accounts, roles & API keys</span>
+          <span class="g2-quick__title" data-i18n="common.users">Users</span>
+          <span class="g2-quick__desc" data-i18n="manageOverview.usersDesc">Accounts, roles & API keys</span>
         </span>
       </a>
       <a class="g2-quick__card" href="/v2/manage/settings">
         <span class="g2-quick__icon">⚙️</span>
         <span>
-          <span class="g2-quick__title">Settings</span>
-          <span class="g2-quick__desc">Branding, limits & quotas</span>
+          <span class="g2-quick__title" data-i18n="common.settings">Settings</span>
+          <span class="g2-quick__desc" data-i18n="manageOverview.settingsDesc">Branding, limits & quotas</span>
         </span>
       </a>
     </div>
 
-    <div x-show="loading" class="g2-empty">Loading…</div>
-    <p x-show="!loading && !loaded" class="g2-empty">Manage data unavailable right now.</p>
+    <div x-show="loading" class="g2-empty" x-text="t('manageOverview.loading', 'Loading…')"></div>
+    <p x-show="!loading && !loaded" class="g2-empty" x-text="t('manageOverview.unavailable', 'Manage data unavailable right now.')"></p>
   </div>
 
   <script is:inline>
@@ -111,6 +113,10 @@ export const prerender = true;
         loaded: false,
         overview: {},
         platform: {},
+
+        t(key, fallback, params) {
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
 
         get requests24h() {
           const c = this.overview.chat_combined || {};
