@@ -41,6 +41,11 @@ test.describe('Admin v2 (Foundry shell)', () => {
 
     test.beforeEach(async ({ page }) => {
       await page.goto('/v2/');
+      const loc = await page.evaluate(() => localStorage.getItem('gm-locale') || 'en');
+      if (loc === 'es') {
+        await page.evaluate(() => localStorage.setItem('gm-locale', 'en'));
+        await page.reload();
+      }
     });
 
     test('home loads platform stats and health', async ({ page }) => {
@@ -48,6 +53,22 @@ test.describe('Admin v2 (Foundry shell)', () => {
       await expect(page.getByTestId('v2-home-quick')).toBeVisible();
       // El healthcheck viene de /api/v1/dashboard/health con la cookie compartida.
       await expect(page.getByText('Overall', { exact: true })).toBeVisible();
+    });
+
+    test('locale toggle switches home chrome to Spanish', async ({ page }) => {
+      await expect(page.locator('h1.g2-page__title')).toContainText(/Home|Inicio/i);
+      await expect(page.getByTestId('v2-locale-toggle')).toContainText('EN');
+      await page.getByTestId('v2-locale-toggle').click();
+      await page.waitForLoadState('domcontentloaded');
+      await expect(page.getByTestId('v2-locale-toggle')).toContainText('ES');
+      await expect(page.locator('h1.g2-page__title')).toContainText(/Inicio/i);
+      const nav = page.locator('nav[aria-label="Sections"]');
+      await expect(nav.getByRole('button', { name: /Descubrir/i })).toBeVisible();
+      await expect(page.getByTestId('v2-home-quick').locator('.g2-quick__title').first()).toBeVisible();
+      // Restore EN for subsequent specs in this file.
+      await page.getByTestId('v2-locale-toggle').click();
+      await page.waitForLoadState('domcontentloaded');
+      await expect(page.getByTestId('v2-locale-toggle')).toContainText('EN');
     });
 
     test('banner sections open flyouts with their submenu items', async ({ page }) => {
@@ -396,6 +417,11 @@ test.describe('Admin v2 (Foundry shell)', () => {
 
     test.beforeEach(async ({ page }) => {
       await page.goto('/v2/discover/knowledge');
+      const loc = await page.evaluate(() => localStorage.getItem('gm-locale') || 'en');
+      if (loc === 'es') {
+        await page.evaluate(() => localStorage.setItem('gm-locale', 'en'));
+        await page.reload();
+      }
     });
 
     test('loads the knowledge table with KPIs', async ({ page }) => {
@@ -408,6 +434,39 @@ test.describe('Admin v2 (Foundry shell)', () => {
       await page.getByTestId('v2-knowledge-new').click();
       await expect(page.getByTestId('v2-knowledge-form-name')).toBeVisible();
       await expect(page.getByTestId('v2-knowledge-form-source')).toBeVisible();
+    });
+
+    test('creates a graph collection and cancels delete via sofiaConfirm', async ({ page }) => {
+      const name = `e2e-kn-${Date.now()}`;
+      await page.getByTestId('v2-knowledge-new').click();
+      await page.getByTestId('v2-knowledge-form-name').fill(name);
+      // graph skips embedding_llm (files filter misses extra.sofia.type embeddings in this env).
+      await page.getByTestId('v2-knowledge-form-source').selectOption('graph');
+
+      const createPromise = page.waitForResponse(
+        (r) => r.url().includes('/api/v1/knowledge') && r.request().method() === 'POST',
+      );
+      await page.getByTestId('v2-knowledge-form-save').click();
+      const createResp = await createPromise;
+      expect(createResp.ok()).toBeTruthy();
+      // Create opens the detail overlay — delete from there (or close first).
+      await expect(page.getByTestId('v2-knowledge-detail-modal')).toBeVisible({ timeout: 15000 });
+      await page.getByTestId('v2-knowledge-detail-delete').click();
+      await expect(page.locator('#app-confirm-dialog')).toBeVisible();
+      await page.locator('#app-confirm-cancel').click();
+      await expect(page.locator('#app-confirm-dialog')).toBeHidden();
+      await expect(page.getByTestId('v2-knowledge-detail-modal')).toBeVisible();
+
+      await page.getByTestId('v2-knowledge-detail-delete').click();
+      await expect(page.locator('#app-confirm-dialog')).toBeVisible();
+      const delPromise = page.waitForResponse(
+        (r) => r.url().includes('/api/v1/knowledge/') && r.request().method() === 'DELETE',
+      );
+      await page.locator('#app-confirm-ok').click();
+      const delResp = await delPromise;
+      expect(delResp.ok() || delResp.status() === 204).toBeTruthy();
+      await expect(page.getByTestId('v2-knowledge-detail-modal')).toBeHidden();
+      await expect(page.getByTestId('v2-knowledge-name').filter({ hasText: name })).toHaveCount(0, { timeout: 15000 });
     });
 
     test('left rail navigate from overview to knowledge', async ({ page }) => {
@@ -444,6 +503,11 @@ test.describe('Admin v2 (Foundry shell)', () => {
 
     test.beforeEach(async ({ page }) => {
       await page.goto('/v2/discover/data-retrievers');
+      const loc = await page.evaluate(() => localStorage.getItem('gm-locale') || 'en');
+      if (loc === 'es') {
+        await page.evaluate(() => localStorage.setItem('gm-locale', 'en'));
+        await page.reload();
+      }
     });
 
     test('loads the data retrievers table with KPIs', async ({ page }) => {
@@ -456,6 +520,19 @@ test.describe('Admin v2 (Foundry shell)', () => {
       await page.getByTestId('v2-data-retrievers-new').click();
       await expect(page.getByTestId('v2-data-retrievers-form-name')).toBeVisible();
       await expect(page.getByTestId('v2-data-retrievers-form-type')).toBeVisible();
+    });
+
+    test('locale toggle switches retrievers chrome to Spanish', async ({ page }) => {
+      await expect(page.locator('h1.g2-page__title')).toContainText(/Data Retrievers|Buscadores de datos/i);
+      await expect(page.getByTestId('v2-data-retrievers-new')).toContainText(/New retriever|Nuevo buscador/i);
+      await page.getByTestId('v2-locale-toggle').click();
+      await page.waitForLoadState('domcontentloaded');
+      await expect(page.getByTestId('v2-locale-toggle')).toContainText('ES');
+      await expect(page.locator('h1.g2-page__title')).toContainText(/Buscadores de datos/i);
+      await expect(page.getByTestId('v2-data-retrievers-new')).toContainText(/Nuevo buscador/i);
+      await page.getByTestId('v2-locale-toggle').click();
+      await page.waitForLoadState('domcontentloaded');
+      await expect(page.getByTestId('v2-locale-toggle')).toContainText('EN');
     });
   });
 
@@ -541,6 +618,11 @@ test.describe('Admin v2 (Foundry shell)', () => {
 
     test.beforeEach(async ({ page }) => {
       await page.goto('/v2/build/agents');
+      const loc = await page.evaluate(() => localStorage.getItem('gm-locale') || 'en');
+      if (loc === 'es') {
+        await page.evaluate(() => localStorage.setItem('gm-locale', 'en'));
+        await page.reload();
+      }
     });
 
     test('loads the agents table with KPIs', async ({ page }) => {
@@ -565,6 +647,56 @@ test.describe('Admin v2 (Foundry shell)', () => {
       await expect(page.getByRole('dialog', { name: 'Agent form' })).toBeVisible();
       await expect(page.getByTestId('v2-agents-form-name')).toHaveValue(name);
     });
+
+    test('creates an agent and deletes via alertdialog (cancel then confirm)', async ({ page }) => {
+      const name = `e2e-ag-${Date.now()}`;
+      await page.getByTestId('v2-agents-new').click();
+      await expect(page.getByRole('dialog', { name: 'Agent form' })).toBeVisible();
+      await page.getByTestId('v2-agents-form-name').fill(name);
+      const llm = page.getByTestId('v2-agents-form-llm');
+      const llmOpts = llm.locator('option:not([value=""])');
+      await expect(llmOpts.first()).toBeAttached({ timeout: 15000 });
+      const llmVal = await llmOpts.first().getAttribute('value');
+      if (!llmVal) test.skip();
+      await llm.selectOption(llmVal!);
+
+      const createPromise = page.waitForResponse(
+        (r) => r.url().includes('/api/v1/agents') && r.request().method() === 'POST',
+      );
+      await page.getByTestId('v2-agents-save').click();
+      const createResp = await createPromise;
+      expect(createResp.ok()).toBeTruthy();
+      await expect(page.locator('.g2-cell-name', { hasText: name })).toBeVisible({ timeout: 15000 });
+
+      const row = page.locator('tbody tr', { hasText: name });
+      await row.getByTestId('v2-agents-delete').click();
+      const dialog = page.getByRole('alertdialog', { name: 'Delete agent' });
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect(dialog).toBeHidden();
+      await expect(row).toBeVisible();
+
+      await row.getByTestId('v2-agents-delete').click();
+      await expect(dialog).toBeVisible();
+      const delPromise = page.waitForResponse(
+        (r) => r.url().includes('/api/v1/agents/') && r.request().method() === 'DELETE',
+      );
+      await dialog.getByRole('button', { name: 'Delete' }).click();
+      const delResp = await delPromise;
+      expect(delResp.ok() || delResp.status() === 204).toBeTruthy();
+      await expect(page.locator('.g2-cell-name', { hasText: name })).toHaveCount(0, { timeout: 15000 });
+    });
+
+    test('locale toggle switches agents new button to Spanish', async ({ page }) => {
+      await expect(page.getByTestId('v2-agents-new')).toContainText(/New agent/i);
+      await page.getByTestId('v2-locale-toggle').click();
+      await page.waitForLoadState('domcontentloaded');
+      await expect(page.getByTestId('v2-locale-toggle')).toContainText('ES');
+      await expect(page.getByTestId('v2-agents-new')).toContainText(/Nuevo agente/i);
+      await page.getByTestId('v2-locale-toggle').click();
+      await page.waitForLoadState('domcontentloaded');
+      await expect(page.getByTestId('v2-locale-toggle')).toContainText('EN');
+    });
   });
 
   test.describe('build tools (v2)', () => {
@@ -572,6 +704,11 @@ test.describe('Admin v2 (Foundry shell)', () => {
 
     test.beforeEach(async ({ page }) => {
       await page.goto('/v2/build/tools');
+      const loc = await page.evaluate(() => localStorage.getItem('gm-locale') || 'en');
+      if (loc === 'es') {
+        await page.evaluate(() => localStorage.setItem('gm-locale', 'en'));
+        await page.reload();
+      }
     });
 
     test('loads the tools table with KPIs', async ({ page }) => {
@@ -585,6 +722,40 @@ test.describe('Admin v2 (Foundry shell)', () => {
       await expect(page.getByRole('dialog', { name: 'Tool form' })).toBeVisible();
       await expect(page.getByTestId('v2-tools-form-name')).toBeVisible();
       await expect(page.getByTestId('v2-tools-form-type')).toBeVisible();
+    });
+
+    test('creates an API tool and cancels delete via sofiaConfirm', async ({ page }) => {
+      const name = `e2e-tool-${Date.now()}`;
+      await page.getByTestId('v2-tools-new').click();
+      await expect(page.getByRole('dialog', { name: 'Tool form' })).toBeVisible();
+      await page.getByTestId('v2-tools-form-name').fill(name);
+      await page.getByTestId('v2-tools-form-type').selectOption('api');
+      await page.getByTestId('v2-tools-form-description').fill('e2e api tool');
+
+      const createPromise = page.waitForResponse(
+        (r) => r.url().includes('/api/v1/tools') && r.request().method() === 'POST',
+      );
+      await page.getByTestId('v2-tools-save').click();
+      const createResp = await createPromise;
+      expect(createResp.ok()).toBeTruthy();
+      await expect(page.locator('.g2-cell-name', { hasText: name })).toBeVisible({ timeout: 15000 });
+
+      const row = page.locator('tbody tr', { hasText: name });
+      await row.getByTestId('v2-tools-delete').click();
+      await expect(page.locator('#app-confirm-dialog')).toBeVisible();
+      await page.locator('#app-confirm-cancel').click();
+      await expect(page.locator('#app-confirm-dialog')).toBeHidden();
+      await expect(row).toBeVisible();
+
+      await row.getByTestId('v2-tools-delete').click();
+      await expect(page.locator('#app-confirm-dialog')).toBeVisible();
+      const delPromise = page.waitForResponse(
+        (r) => r.url().includes('/api/v1/tools/') && r.request().method() === 'DELETE',
+      );
+      await page.locator('#app-confirm-ok').click();
+      const delResp = await delPromise;
+      expect(delResp.ok() || delResp.status() === 204).toBeTruthy();
+      await expect(page.locator('.g2-cell-name', { hasText: name })).toHaveCount(0, { timeout: 15000 });
     });
   });
 

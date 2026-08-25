@@ -33,11 +33,29 @@
 
 **Playground v2**: sesiones agent/model, tools panel, delete conversation, deep-link edit agent/model.
 
-### Pendiente UI v2
+### i18n EN/ES (avance 2026-08-25)
 
-- E2E Playwright dedicados a `/v2/…` (hoy E2E sandboxes apunta a v1).
-- Retirada gradual de páginas v1 cuando la paridad y tests lo permitan.
-- Pulido i18n EN/ES en todas las pantallas v2.
+Runtime: `src/lib/i18n-v2.js` + `i18n-en.json` / `i18n-es.json` (~682 claves, parity). Toggle EN/ES en shell (`gm-locale` + reload). Commits: `f3aa49f5` (E2E sandboxes/playground + embed), `a09bce3f` (home/hubs/list chrome).
+
+| Capa | Estado |
+|------|--------|
+| Shell (nav / rail / footer / Failed jobs map) | ✅ |
+| Home + overviews Build/Discover/Operate/Manage (KPIs, cards) | ✅ |
+| List chrome (títulos, CTAs Nuevo…, KPIs, filtros, bulk delete) | ✅ |
+| Sandboxes + Playground (copy + `sofiaConfirm`) | ✅ |
+| E2E v2 sandboxes/playground + locale toggle + `#app-confirm-*` | ✅ (`e2e/v2.spec.ts`) |
+| E2E v2 breadth A/B/D/E/G (home locale, agents alertdialog, tools/knowledge sofiaConfirm, retrievers locale) | ✅ 2026-08-25 |
+| Formularios profundos (S3/Drive/Git, settings fields, agent budget…) | ⬜ |
+| E2E v2 resto (models/datasources/jobs bulk…) | ⬜ parcial |
+| Document `title` / `<html lang>` dinámico por locale | ⬜ |
+
+### Pendiente UI v2 (prioridad sugerida)
+
+1. **i18n formularios** — campos de create/edit en knowledge, agents, models, settings, data-retrievers.
+2. **E2E v2 breadth** — agents/models/knowledge/jobs + `sofiaConfirm`; ampliar locale smoke.
+3. **Paridad v1→v2** — gaps funcionales residuales (knowledge detail/graph tabs, data-agents “soon”, etc.).
+4. **Retirada gradual v1** — cuando paridad + E2E lo permitan (`/admin/…` → redirect o deprecation).
+5. **UX polish** — `lang`/`document.title` por locale; race `load()` post-create (sandboxes); mobile rail.
 
 Plan de tokens/corporate histórico: `.omo/plans/ui-corporate-design-system.md` (CSS v1). El shell v2 es la evolución operativa.
 
