@@ -62,10 +62,10 @@ func TestDeploySandboxInvalidID(t *testing.T) {
 
 func TestValidateSandboxSourceCodeSizeLimit(t *testing.T) {
 	ok := "def execute(input):\n  return input\n"
-	require.NoError(t, validateSandboxSourceCode(ok, "python"))
+	require.NoError(t, validateSandboxSourceCode(ok, "python", operator.ScriptPolicyOpen))
 
 	huge := strings.Repeat("x", maxSandboxCommandSourceBytes+1)
-	err := validateSandboxSourceCode(huge, "python")
+	err := validateSandboxSourceCode(huge, "python", operator.ScriptPolicyOpen)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "128KiB")
 }

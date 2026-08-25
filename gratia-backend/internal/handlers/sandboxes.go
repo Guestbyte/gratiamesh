@@ -285,7 +285,7 @@ func CreateSandboxCommand(w http.ResponseWriter, r *http.Request) {
 	if lang == "" {
 		lang = "python"
 	}
-	if err := validateSandboxSourceCode(req.SourceCode, lang); err != nil {
+	if err := validateSandboxSourceCode(req.SourceCode, lang, sandboxScriptPolicy(sandbox)); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -342,7 +342,7 @@ func UpdateSandboxCommand(w http.ResponseWriter, r *http.Request) {
 	if lang == "" {
 		lang = "python"
 	}
-	if err := validateSandboxSourceCode(req.SourceCode, lang); err != nil {
+	if err := validateSandboxSourceCode(req.SourceCode, lang, sandboxScriptPolicy(sandbox)); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -416,6 +416,25 @@ func PublishSandbox(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		httpx.WriteError(w, http.StatusNotFound, "sandbox not found")
 		return
+	}
+	policy := sandboxScriptPolicy(sandbox)
+	cmds, listErr := q.ListSandboxCommands(ctx, sandboxID)
+	if listErr != nil {
+		httpx.WriteInternalError(w, "handlers/sandboxes", listErr)
+		return
+	}
+	for _, cmd := range cmds {
+		if !cmd.Enabled {
+			continue
+		}
+		lang := strings.TrimSpace(cmd.SourceLanguage)
+		if lang == "" {
+			lang = sandbox.RuntimeLanguage
+		}
+		if err := validateSandboxSourceCode(cmd.SourceCode, lang, policy); err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, fmt.Sprintf("command %q: %s", cmd.Name, err.Error()))
+			return
+		}
 	}
 	snapshot, err := buildSandboxSnapshot(ctx, q, sandbox)
 	if err != nil {

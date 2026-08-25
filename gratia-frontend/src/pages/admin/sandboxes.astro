@@ -97,6 +97,23 @@ export const prerender = true;
         <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Replicas</label>
         <input type="number" id="sb_replicas" min="0" max="10" value="1" class="input-field w-full" />
       </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Script policy</label>
+        <select id="sb_script_policy" class="input-field w-full">
+          <option value="open">Open — execute() only</option>
+          <option value="standard">Standard — block shells / eval / raw sockets</option>
+          <option value="strict">Strict — standard + no HTTP clients</option>
+        </select>
+        <p class="text-xs text-[var(--text-muted)] mt-1">Checked when saving a command or publishing.</p>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">Network egress</label>
+        <select id="sb_egress" class="input-field w-full">
+          <option value="internal">Internal — DNS + Gratia API only</option>
+          <option value="web">Web — also HTTPS (port 443)</option>
+        </select>
+        <p class="text-xs text-[var(--text-muted)] mt-1">Applied on the next Deploy. Internal cannot call public HTTP APIs.</p>
+      </div>
       <div class="flex justify-end gap-2 pt-2">
         <button type="button" class="btn-ghost" data-modal-close>Cancel</button>
         <button type="submit" class="btn-primary" id="sb_submit_btn">Save</button>

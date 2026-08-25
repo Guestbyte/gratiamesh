@@ -21,9 +21,10 @@
 | Publish-key hardening (constant-time, fail-closed, Secret) | ✅ | handlers + operator env |
 | Pod PSS / securityContext / NP runner | ✅ local | non-root, drop ALL, RO rootfs, emptyDir `/tmp`, NP ingress API-only |
 | Auth `POST /mcp` + source/timeout caps | ✅ local | `X-Gratia-MCP-Key` (= publish key); source ≤128 KiB; timeout ≤120s |
+| `script_policy` + `egress` por sandbox | ✅ local | UI create/edit; NP + validador estático |
 | KEDA scale-to-zero | ⬜ | §6 / Fase 4 |
 | Workflows lineales | ⬜ | §5 |
-| gVisor / Kata | ⬜ | `RUNTIME_SANDBOXING_PLAN.md` |
+| gVisor / Kata | ⬜ | fases futuras · `RUNTIME_SANDBOXING_PLAN.md` |
 | MCP externo `mcp_source=external_server` | ⬜ | Fase 5 |
 
 Ops day-to-day: [`docs/SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) · runtime status: [`STATUS.md`](../STATUS.md).

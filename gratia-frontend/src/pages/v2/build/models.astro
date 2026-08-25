@@ -183,7 +183,7 @@ export const prerender = true;
 
     <!-- MODAL: create / edit / duplicate -->
     <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="modalOpen = false">
-      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-label="Model form">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" :aria-label="t('models.formAria', 'Model form')">
         <header class="g2-dialog__header">
           <h2 class="g2-dialog__title" x-text="editing ? t('common.editModel', 'Edit model') : (duplicating ? t('common.duplicateModel', 'Duplicate model') : t('common.newModel', 'New model'))"></h2>
           <button type="button" class="g2-icon-btn" @click="modalOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
@@ -191,41 +191,41 @@ export const prerender = true;
         <form class="g2-dialog__body" @submit.prevent="save()">
           <div class="g2-form-grid">
             <label class="g2-field">
-              <span class="g2-field__label">Type *</span>
+              <span class="g2-field__label" x-text="t('models.typeRequired', 'Type *')"></span>
               <select x-model="form.type" class="g2-input g2-input--select" data-testid="v2-models-form-type">
-                <option value="llm">LLM (chat)</option>
-                <option value="embeddings">Embedding</option>
+                <option value="llm" x-text="t('models.llmChat', 'LLM (chat)')"></option>
+                <option value="embeddings" x-text="t('models.embedding', 'Embedding')"></option>
               </select>
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Name *</span>
-              <input x-model="form.name" type="text" placeholder="gpt-4o" required class="g2-input" data-testid="v2-models-form-name" />
+              <span class="g2-field__label" x-text="t('common.nameRequired', 'Name *')"></span>
+              <input x-model="form.name" type="text" :placeholder="t('models.namePlaceholder', 'gpt-4o')" required class="g2-input" data-testid="v2-models-form-name" />
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Provider *</span>
+              <span class="g2-field__label" x-text="t('common.providerRequired', 'Provider *')"></span>
               <select x-model="form.provider" class="g2-input g2-input--select" required data-testid="v2-models-form-provider">
-                <option value="">Select a provider…</option>
+                <option value="" x-text="t('models.selectProvider', 'Select a provider…')"></option>
                 <template x-for="p in providerOptions" :key="p">
                   <option :value="p" x-text="p"></option>
                 </template>
               </select>
-              <p x-show="providersLoading" class="g2-field__hint">Loading providers from Bifrost…</p>
+              <p x-show="providersLoading" class="g2-field__hint" x-text="t('models.loadingProviders', 'Loading providers from Bifrost…')"></p>
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Model name *</span>
-              <input x-model="form.modelName" type="text" placeholder="gpt-4o" required class="g2-input" data-testid="v2-models-form-model-name" />
+              <span class="g2-field__label" x-text="t('models.modelName', 'Model name') + ' *'"></span>
+              <input x-model="form.modelName" type="text" :placeholder="t('models.namePlaceholder', 'gpt-4o')" required class="g2-input" data-testid="v2-models-form-model-name" />
             </label>
             <label class="g2-field g2-field--span">
-              <span class="g2-field__label">Base URL (optional)</span>
-              <input x-model="form.baseUrl" type="text" placeholder="https://api.openai.com/v1" class="g2-input" data-testid="v2-models-form-base-url" />
+              <span class="g2-field__label" x-text="t('models.baseUrlOptional', 'Base URL (optional)')"></span>
+              <input x-model="form.baseUrl" type="text" :placeholder="t('models.baseUrlPlaceholder', 'https://api.openai.com/v1')" class="g2-input" data-testid="v2-models-form-base-url" />
             </label>
             <label class="g2-field g2-field--span">
-              <span class="g2-field__label">API key <span x-text="editing ? '' : '*'"></span></span>
+              <span class="g2-field__label"><span x-text="t('models.apiKey', 'API key')"></span> <span x-text="editing ? '' : '*'"></span></span>
               <div class="g2-api-wrap">
                 <input
                   x-model="form.apiKey"
                   :type="apiKeyVisible ? 'text' : 'password'"
-                  placeholder="sk-…"
+                  :placeholder="t('models.apiKeyPlaceholder', 'sk-…')"
                   autocomplete="off"
                   class="g2-input"
                   data-testid="v2-models-form-api-key"
@@ -233,22 +233,22 @@ export const prerender = true;
                 <button
                   type="button"
                   class="g2-icon-btn"
-                  title="Show / hide API key"
+                  :title="t('models.showHideKey', 'Show / hide API key')"
                   @click="apiKeyVisible = !apiKeyVisible"
                 >👁</button>
               </div>
-              <p x-show="editing" class="g2-field__hint">Leave empty to keep the existing key.</p>
+              <p x-show="editing" class="g2-field__hint" x-text="t('models.leaveEmpty', 'Leave empty to keep the existing key.')"></p>
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Max input</span>
+              <span class="g2-field__label" x-text="t('models.maxInput', 'Max input')"></span>
               <input x-model.number="form.maxInput" type="number" placeholder="128000" min="0" class="g2-input" data-testid="v2-models-form-max-input" />
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Max output</span>
+              <span class="g2-field__label" x-text="t('models.maxOutput', 'Max output')"></span>
               <input x-model.number="form.maxOutput" type="number" placeholder="4096" min="0" class="g2-input" data-testid="v2-models-form-max-output" />
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Temperature</span>
+              <span class="g2-field__label" x-text="t('models.temperature', 'Temperature')"></span>
               <input x-model.number="form.temperature" type="number" step="0.1" min="0" max="2" placeholder="1.0" class="g2-input" data-testid="v2-models-form-temp" />
             </label>
           </div>
@@ -258,39 +258,39 @@ export const prerender = true;
               <input x-model="form.enabled" type="checkbox" data-testid="v2-models-form-enabled" />
               <span class="g2-switch__track" aria-hidden="true"></span>
             </label>
-            <span class="g2-field__label">Enabled</span>
+            <span class="g2-field__label" x-text="t('common.enabled', 'Enabled')"></span>
           </div>
 
           <div class="g2-field g2-field--span">
-            <span class="g2-field__label">Token quota (FinOps)</span>
+            <span class="g2-field__label" x-text="t('common.tokenQuota', 'Token quota (FinOps)')"></span>
             <div class="g2-switch-row">
               <label class="g2-switch">
                 <input x-model="form.hasTokenQuota" type="checkbox" data-testid="v2-models-form-quota" />
                 <span class="g2-switch__track" aria-hidden="true"></span>
               </label>
-              <span class="g2-field__label">Cap tokens used by this model</span>
+              <span class="g2-field__label" x-text="t('models.capTokensModel', 'Cap tokens used by this model')"></span>
             </div>
             <div x-show="form.hasTokenQuota" class="g2-form-grid">
               <label class="g2-field">
-                <span class="g2-field__label">Limit (tokens)</span>
-                <input x-model.number="form.tqLimit" type="number" min="1" placeholder="e.g. 50000" class="g2-input" />
+                <span class="g2-field__label" x-text="t('common.limitTokens', 'Limit (tokens)')"></span>
+                <input x-model.number="form.tqLimit" type="number" min="1" :placeholder="t('common.egTokens', 'e.g. 50000')" class="g2-input" />
               </label>
               <label class="g2-field">
-                <span class="g2-field__label">Period</span>
+                <span class="g2-field__label" x-text="t('common.period', 'Period')"></span>
                 <select x-model="form.tqPeriod" class="g2-input g2-input--select">
-                  <option value="hour">Hour</option>
-                  <option value="day">Day</option>
-                  <option value="week">Week</option>
-                  <option value="month">Month</option>
-                  <option value="rolling_days">Rolling days</option>
+                  <option value="hour" x-text="t('common.periodHour', 'Hour')"></option>
+                  <option value="day" x-text="t('common.periodDay', 'Day')"></option>
+                  <option value="week" x-text="t('common.periodWeek', 'Week')"></option>
+                  <option value="month" x-text="t('common.periodMonth', 'Month')"></option>
+                  <option value="rolling_days" x-text="t('common.periodRollingDays', 'Rolling days')"></option>
                 </select>
               </label>
               <label x-show="form.tqPeriod === 'rolling_days'" class="g2-field">
-                <span class="g2-field__label">Days</span>
+                <span class="g2-field__label" x-text="t('common.days', 'Days')"></span>
                 <input x-model.number="form.tqPeriodDays" type="number" min="1" max="366" class="g2-input" />
               </label>
               <label x-show="form.tqPeriod !== 'rolling_days'" class="g2-field">
-                <span class="g2-field__label">Timezone</span>
+                <span class="g2-field__label" x-text="t('common.timezone', 'Timezone')"></span>
                 <input x-model="form.tqTimezone" placeholder="UTC" class="g2-input" />
               </label>
             </div>
@@ -298,13 +298,13 @@ export const prerender = true;
 
           <details x-show="editing" x-cloak class="g2-details">
             <summary class="g2-details__sum">
-              Linked entities
+              <span x-text="t('models.linkedEntities', 'Linked entities')"></span>
               <span class="g2-cell-muted" x-text="refsCountLabel"></span>
             </summary>
-            <p x-show="refs && refs.canDelete === false" class="g2-error">This model cannot be deleted while linked entities exist. Reassign them first.</p>
+            <p x-show="refs && refs.canDelete === false" class="g2-error" x-text="t('models.cannotDeleteLinked', 'This model cannot be deleted while linked entities exist. Reassign them first.')"></p>
             <div x-show="form.type !== 'embeddings'" class="g2-details__block">
-              <p class="g2-field__label">Agents (chat LLM)</p>
-              <p x-show="!refsAgents.length" class="g2-cell-muted">None</p>
+              <p class="g2-field__label" x-text="t('models.agentsChatLlm', 'Agents (chat LLM)')"></p>
+              <p x-show="!refsAgents.length" class="g2-cell-muted" x-text="t('common.none', 'None')"></p>
               <ul class="g2-details__list">
                 <template x-for="a in refsAgents" :key="a.id">
                   <li><span x-text="a.name"></span> <span class="g2-cell-muted" x-text="a.type || a.agent_type || ''"></span></li>
@@ -312,8 +312,8 @@ export const prerender = true;
               </ul>
             </div>
             <div x-show="form.type === 'embeddings'" class="g2-details__block">
-              <p class="g2-field__label">Knowledge collections (embedding model)</p>
-              <p x-show="!refsKnowledge.length" class="g2-cell-muted">None</p>
+              <p class="g2-field__label" x-text="t('models.knowledgeEmbedding', 'Knowledge collections (embedding model)')"></p>
+              <p x-show="!refsKnowledge.length" class="g2-cell-muted" x-text="t('common.none', 'None')"></p>
               <ul class="g2-details__list">
                 <template x-for="k in refsKnowledge" :key="k.id">
                   <li x-text="k.name"></li>
@@ -323,18 +323,18 @@ export const prerender = true;
           </details>
 
           <details x-show="editing && form.type !== 'embeddings'" x-cloak class="g2-details">
-            <summary class="g2-details__sum">Recent API requests (chat completions)</summary>
+            <summary class="g2-details__sum" x-text="t('models.recentRequests', 'Recent API requests (chat completions)')"></summary>
             <div class="g2-kpis" style="margin: 0.6rem 0;">
               <div class="g2-kpi g2-kpi--static">
-                <span class="g2-kpi__label">Requests</span>
+                <span class="g2-kpi__label" x-text="t('common.requests', 'Requests')"></span>
                 <span class="g2-kpi__value" x-text="usageStats.total_requests ?? '—'"></span>
               </div>
               <div class="g2-kpi g2-kpi--static">
-                <span class="g2-kpi__label">Tokens</span>
+                <span class="g2-kpi__label" x-text="t('common.tokens', 'Tokens')"></span>
                 <span class="g2-kpi__value" x-text="usageTokensLabel"></span>
               </div>
               <div class="g2-kpi g2-kpi--static">
-                <span class="g2-kpi__label">Users</span>
+                <span class="g2-kpi__label" x-text="t('common.users', 'Users')"></span>
                 <span class="g2-kpi__value" x-text="usageStats.unique_users ?? '—'"></span>
               </div>
             </div>
@@ -342,15 +342,15 @@ export const prerender = true;
               <table class="g2-table">
                 <thead>
                   <tr>
-                    <th>Time</th>
-                    <th>User</th>
-                    <th>Tokens</th>
-                    <th>Latency</th>
-                    <th>Status</th>
+                    <th x-text="t('common.time', 'Time')"></th>
+                    <th x-text="t('common.userLabel', 'User')"></th>
+                    <th x-text="t('common.tokens', 'Tokens')"></th>
+                    <th x-text="t('common.latency', 'Latency')"></th>
+                    <th x-text="t('common.status', 'Status')"></th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr x-show="!usageRequests.length"><td colspan="5" class="g2-cell-muted">No requests logged for this model</td></tr>
+                  <tr x-show="!usageRequests.length"><td colspan="5" class="g2-cell-muted" x-text="t('models.noRequests', 'No requests logged for this model')"></td></tr>
                   <template x-for="r in usageRequests" :key="r.id || r.timestamp">
                     <tr>
                       <td class="g2-cell-muted" x-text="fmtTs(r.timestamp)"></td>
@@ -376,7 +376,7 @@ export const prerender = true;
               class="g2-btn"
               @click="testConnection()"
               :disabled="saving || testing"
-              x-text="testing ? 'Testing…' : 'Test connection'"
+              x-text="testing ? t('common.testing', 'Testing…') : t('common.testConnection', 'Test connection')"
               data-testid="v2-models-test-connection"
             ></button>
             <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving || testing" x-text="saving ? t('common.saving', 'Saving…') : (editing ? t('common.save', 'Save') : t('common.create', 'Create'))" data-testid="v2-models-save"></button>

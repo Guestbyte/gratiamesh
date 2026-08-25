@@ -158,6 +158,7 @@ Fases −1/0 PoC Echo: ver mismo plan · seed `dev-baseline.json` · tests `poc_
 | Seed `workload` / `fibonacci` / `fetch_post` multi-lang | ✅ |
 | CLI sandbox ops | ✅ |
 | UI v2 shell + sandboxes/playground/discover/… | 🟡 en curso · [`gratia-frontend/docs/UI_PLAN.md`](../gratia-frontend/docs/UI_PLAN.md) |
+| UI v2 i18n chrome (home/hubs/lists/sandboxes/playground) + E2E locale/confirm | ✅ `a09bce3f` · `f3aa49f5` · ⬜ formularios profundos |
 | Publish-key constant-time + fail-closed + Secret mount | ✅ |
 | Pod securityContext / RO rootfs / emptyDir `/tmp` | ✅ |
 | NetworkPolicy ingress API-only (+ egress DNS/API/HTTPS) | ✅ |
@@ -165,7 +166,8 @@ Fases −1/0 PoC Echo: ver mismo plan · seed `dev-baseline.json` · tests `poc_
 | Cap `source_code` 128 KiB + timeout max 120s (API + runners) | ✅ |
 | Sin traceback en JSON de error Python MCP | ✅ |
 | UI timeout max 120s (admin + v2 sandboxes) | ✅ |
-| gVisor / Kata | ⬜ [`RUNTIME_SANDBOXING_PLAN`](RUNTIME_SANDBOXING_PLAN.md) |
+| `script_policy` + `egress` en create/edit sandbox | ✅ |
+| gVisor / Kata | ⬜ fases futuras [`RUNTIME_SANDBOXING_PLAN`](RUNTIME_SANDBOXING_PLAN.md) |
 
 Docs ops: [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) · plan fases: [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) §14.
 
@@ -179,7 +181,7 @@ Docs ops: [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) · plan fases: [`SANDBOX_PLAN.m
 | Comandos `murcia_events`, `murcia_attractions` | ✅ |
 | Agente `murcia-events` (Murcia Tourism) | ✅ |
 
-**Siguiente:** UI v2 parity/E2E · luego [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) Fase 4 (KEDA / workflows) o Fase 5 (MCP externo) · gVisor/Kata. Pack Murcia extra no priorizado. Hardening P0/P1 sandboxes ✅ local (2026-08-25).
+**Siguiente:** UI v2 i18n formularios + E2E breadth · luego [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) Fase 4 (KEDA / workflows) o Fase 5 (MCP externo) · gVisor/Kata. Pack Murcia extra no priorizado. Hardening P0/P1 sandboxes ✅ local (2026-08-25).
 
 ## MCP PoC / Murcia — Fase 3 polish (2026-08-22)
 

@@ -21,7 +21,7 @@ import (
 // maxSandboxCommandSourceBytes caps admin-supplied command source (DoS / oversized snapshots).
 const maxSandboxCommandSourceBytes = 128 << 10 // 128 KiB
 
-func validateSandboxSourceCode(source, runtimeLanguage string) error {
+func validateSandboxSourceCode(source, runtimeLanguage string, policy operator.ScriptPolicy) error {
 	if len(source) > maxSandboxCommandSourceBytes {
 		return errBadRequest("source_code exceeds 128KiB limit")
 	}
@@ -46,7 +46,14 @@ func validateSandboxSourceCode(source, runtimeLanguage string) error {
 			return errBadRequest("source_code must define execute(input)")
 		}
 	}
+	if err := operator.ValidateScriptPolicy(src, runtimeLanguage, policy); err != nil {
+		return errBadRequest(err.Error())
+	}
 	return nil
+}
+
+func sandboxScriptPolicy(sandbox db.GratiaSandbox) operator.ScriptPolicy {
+	return operator.ParseDeployConfig(sandbox.Config, sandbox.Name, "", sandbox.RuntimeLanguage).ScriptPolicy
 }
 
 type errBadRequest string

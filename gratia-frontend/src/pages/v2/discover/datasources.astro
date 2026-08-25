@@ -51,12 +51,12 @@ export const prerender = true;
       </div>
       <select x-model="kindFilter" class="g2-input g2-input--select" data-testid="v2-datasources-kind" @change="page = 1; selectedIds = []">
         <option value="" x-text="t('datasources.allKinds', 'All kinds')"></option>
-        <option value="postgres">Postgres</option>
-        <option value="mysql">MySQL</option>
-        <option value="s3">S3</option>
-        <option value="minio">MinIO</option>
-        <option value="drive">Drive</option>
-        <option value="git">Git</option>
+        <option value="postgres" x-text="t('datasources.kindPostgres', 'Postgres')"></option>
+        <option value="mysql" x-text="t('datasources.kindMysql', 'MySQL')"></option>
+        <option value="s3" x-text="t('datasources.kindS3', 'S3')"></option>
+        <option value="minio" x-text="t('datasources.kindMinio', 'MinIO')"></option>
+        <option value="drive" x-text="t('datasources.kindDrive', 'Drive')"></option>
+        <option value="git" x-text="t('datasources.kindGit', 'Git')"></option>
       </select>
       <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-datasources-status" @change="page = 1; selectedIds = []">
         <option value="" x-text="t('common.anyStatus', 'Any status')"></option>
@@ -123,7 +123,7 @@ export const prerender = true;
     </div>
 
     <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="closeModal()">
-      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-label="Datasource form">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" :aria-label="t('datasources.formAria', 'Datasource form')">
         <header class="g2-dialog__header">
           <h2 class="g2-dialog__title" x-text="editing ? t('common.editDatasource', 'Edit datasource') : t('common.newDatasource', 'New datasource')"></h2>
           <button type="button" class="g2-icon-btn" @click="closeModal()" :aria-label="t('common.close', 'Close')">✕</button>
@@ -131,92 +131,92 @@ export const prerender = true;
         <form class="g2-dialog__body" @submit.prevent="save()">
           <div class="g2-form-grid">
             <label class="g2-field">
-              <span class="g2-field__label">Name *</span>
-              <input x-model="form.name" type="text" placeholder="my-postgres" required class="g2-input g2-cell-mono" data-testid="v2-datasources-form-name" />
+              <span class="g2-field__label" x-text="t('common.nameRequired', 'Name *')"></span>
+              <input x-model="form.name" type="text" :placeholder="t('datasources.namePlaceholder', 'my-postgres')" required class="g2-input g2-cell-mono" data-testid="v2-datasources-form-name" />
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Kind</span>
+              <span class="g2-field__label" x-text="t('common.kind', 'Kind')"></span>
               <select x-model="form.kind" class="g2-input g2-input--select" :disabled="!!editing" data-testid="v2-datasources-form-kind">
-                <option value="postgres">Postgres</option>
-                <option value="mysql">MySQL</option>
-                <option value="s3">S3</option>
-                <option value="minio">MinIO</option>
-                <option value="drive">Drive</option>
-                <option value="git">Git</option>
+                <option value="postgres" x-text="t('datasources.kindPostgres', 'Postgres')"></option>
+                <option value="mysql" x-text="t('datasources.kindMysql', 'MySQL')"></option>
+                <option value="s3" x-text="t('datasources.kindS3', 'S3')"></option>
+                <option value="minio" x-text="t('datasources.kindMinio', 'MinIO')"></option>
+                <option value="drive" x-text="t('datasources.kindDrive', 'Drive')"></option>
+                <option value="git" x-text="t('datasources.kindGit', 'Git')"></option>
               </select>
             </label>
           </div>
 
           <div x-show="isSqlKind(form.kind)" class="g2-form-grid" data-testid="v2-datasources-fields-sql">
             <label class="g2-field">
-              <span class="g2-field__label">Host</span>
-              <input x-model="form.host" type="text" placeholder="db.example.com" class="g2-input" data-testid="v2-datasources-form-host" />
+              <span class="g2-field__label" x-text="t('common.host', 'Host')"></span>
+              <input x-model="form.host" type="text" :placeholder="t('datasources.hostPlaceholder', 'db.example.com')" class="g2-input" data-testid="v2-datasources-form-host" />
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Port</span>
-              <input x-model="form.port" type="text" placeholder="5432" class="g2-input" data-testid="v2-datasources-form-port" />
+              <span class="g2-field__label" x-text="t('common.port', 'Port')"></span>
+              <input x-model="form.port" type="text" :placeholder="t('datasources.portPlaceholder', '5432')" class="g2-input" data-testid="v2-datasources-form-port" />
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Database</span>
-              <input x-model="form.database" type="text" placeholder="app" class="g2-input" data-testid="v2-datasources-form-database" />
+              <span class="g2-field__label" x-text="t('common.database', 'Database')"></span>
+              <input x-model="form.database" type="text" :placeholder="t('datasources.databasePlaceholder', 'app')" class="g2-input" data-testid="v2-datasources-form-database" />
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">User</span>
-              <input x-model="form.user" type="text" placeholder="app_user" class="g2-input" autocomplete="off" data-testid="v2-datasources-form-user" />
+              <span class="g2-field__label" x-text="t('common.user', 'User')"></span>
+              <input x-model="form.user" type="text" :placeholder="t('datasources.userPlaceholder', 'app_user')" class="g2-input" autocomplete="off" data-testid="v2-datasources-form-user" />
             </label>
             <label class="g2-field g2-field--span">
-              <span class="g2-field__label">Password</span>
-              <input x-model="form.password" type="password" :placeholder="editing ? 'Leave blank to keep current' : 'Password'" class="g2-input" autocomplete="new-password" data-testid="v2-datasources-form-password" />
+              <span class="g2-field__label" x-text="t('common.password', 'Password')"></span>
+              <input x-model="form.password" type="password" :placeholder="editing ? t('common.leaveBlankKeep', 'Leave blank to keep current') : t('common.password', 'Password')" class="g2-input" autocomplete="new-password" data-testid="v2-datasources-form-password" />
             </label>
           </div>
 
           <div x-show="isS3Kind(form.kind)" class="g2-form-grid" data-testid="v2-datasources-fields-s3">
             <label class="g2-field">
-              <span class="g2-field__label">Access key ID</span>
+              <span class="g2-field__label" x-text="t('common.accessKeyId', 'Access key ID')"></span>
               <input x-model="form.aws_access_key_id" type="text" class="g2-input" autocomplete="off" data-testid="v2-datasources-form-ak" />
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Secret access key</span>
-              <input x-model="form.aws_secret_access_key" type="password" :placeholder="editing ? 'Leave blank to keep current' : 'Secret access key'" class="g2-input" autocomplete="new-password" data-testid="v2-datasources-form-sk" />
+              <span class="g2-field__label" x-text="t('common.secretAccessKey', 'Secret access key')"></span>
+              <input x-model="form.aws_secret_access_key" type="password" :placeholder="editing ? t('common.leaveBlankKeep', 'Leave blank to keep current') : t('common.secretAccessKey', 'Secret access key')" class="g2-input" autocomplete="new-password" data-testid="v2-datasources-form-sk" />
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Region</span>
-              <input x-model="form.aws_region" type="text" placeholder="us-east-1" class="g2-input" data-testid="v2-datasources-form-region" />
+              <span class="g2-field__label" x-text="t('common.region', 'Region')"></span>
+              <input x-model="form.aws_region" type="text" :placeholder="t('datasources.regionPlaceholder', 'us-east-1')" class="g2-input" data-testid="v2-datasources-form-region" />
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Bucket</span>
+              <span class="g2-field__label" x-text="t('common.bucket', 'Bucket')"></span>
               <input x-model="form.bucket_name" type="text" class="g2-input" data-testid="v2-datasources-form-bucket" />
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Endpoint URL</span>
-              <input x-model="form.endpoint_url" type="text" placeholder="https://s3.example.com" class="g2-input" data-testid="v2-datasources-form-endpoint" />
+              <span class="g2-field__label" x-text="t('common.endpointUrl', 'Endpoint URL')"></span>
+              <input x-model="form.endpoint_url" type="text" :placeholder="t('datasources.endpointPlaceholder', 'https://s3.example.com')" class="g2-input" data-testid="v2-datasources-form-endpoint" />
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Path prefix</span>
-              <input x-model="form.path_prefix" type="text" placeholder="optional/" class="g2-input" data-testid="v2-datasources-form-prefix" />
+              <span class="g2-field__label" x-text="t('common.pathPrefix', 'Path prefix')"></span>
+              <input x-model="form.path_prefix" type="text" :placeholder="t('datasources.prefixPlaceholder', 'optional/')" class="g2-input" data-testid="v2-datasources-form-prefix" />
             </label>
           </div>
 
           <div x-show="form.kind === 'git'" class="g2-form-grid" data-testid="v2-datasources-fields-git">
             <label class="g2-field g2-field--span">
-              <span class="g2-field__label">Repo URL</span>
-              <input x-model="form.repo_url" type="text" placeholder="https://github.com/org/repo.git" class="g2-input" data-testid="v2-datasources-form-repo-url" />
+              <span class="g2-field__label" x-text="t('common.repoUrl', 'Repo URL')"></span>
+              <input x-model="form.repo_url" type="text" :placeholder="t('datasources.repoPlaceholder', 'https://github.com/org/repo.git')" class="g2-input" data-testid="v2-datasources-form-repo-url" />
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">User name</span>
+              <span class="g2-field__label" x-text="t('common.userName', 'User name')"></span>
               <input x-model="form.user_name" type="text" class="g2-input" autocomplete="off" data-testid="v2-datasources-form-git-user" />
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">User PAT</span>
-              <input x-model="form.user_pat" type="password" :placeholder="editing ? 'Leave blank to keep current' : 'Personal access token'" class="g2-input" autocomplete="new-password" data-testid="v2-datasources-form-git-pat" />
+              <span class="g2-field__label" x-text="t('common.userPat', 'User PAT')"></span>
+              <input x-model="form.user_pat" type="password" :placeholder="editing ? t('common.leaveBlankKeep', 'Leave blank to keep current') : t('datasources.patPlaceholder', 'Personal access token')" class="g2-input" autocomplete="new-password" data-testid="v2-datasources-form-git-pat" />
             </label>
           </div>
 
           <div x-show="form.kind === 'drive'" data-testid="v2-datasources-fields-drive">
             <label class="g2-field g2-field--span">
-              <span class="g2-field__label">Service account JSON</span>
+              <span class="g2-field__label" x-text="t('common.serviceAccountJson', 'Service account JSON')"></span>
               <textarea x-model="form.service_account_json_text" rows="10" class="g2-input g2-cell-mono" placeholder='{"type":"service_account","project_id":"…",…}' data-testid="v2-datasources-form-drive-sa"></textarea>
-              <p class="g2-field__hint" x-show="editing">Leave empty to keep the existing service account JSON.</p>
+              <p class="g2-field__hint" x-show="editing" x-text="t('datasources.leaveEmptySa', 'Leave empty to keep the existing service account JSON.')"></p>
             </label>
           </div>
 

@@ -88,9 +88,12 @@ const i18nKeyOf = (label) => {
     Metrics: 'common.metrics', Users: 'common.users',
     Settings: 'common.settings', 'API Docs': 'footer.apiDocs', 'OpenAPI': 'footer.openapi',
     'Log out': 'common.logOut', 'Projects': 'banner.projects', 'Search…': 'common.search',
+    'Build Overview': 'buildOverview.title', 'Discover Overview': 'discoverOverview.title',
+    'Operate Overview': 'operateOverview.title', 'Manage Overview': 'manageOverview.title',
   };
   return map[label] || '';
 };
+const docTitleKey = i18nKeyOf(title);
 ---
 
 <!doctype html>
@@ -116,6 +119,7 @@ const i18nKeyOf = (label) => {
       })();
     </script>
     <title>{title} — GratiaMesh v2</title>
+    {docTitleKey ? <meta name="gm-i18n-title" content={docTitleKey} /> : null}
     <script is:inline set:html={i18nSetup} />
     <script is:inline set:html={i18nRaw} />
     <script is:inline set:html={brandingRaw} />

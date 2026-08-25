@@ -125,6 +125,14 @@
     }
   }
 
+  function egressFromConfig(cfg) {
+    const mode = String(cfg?.egress || cfg?.egressMode || '').toLowerCase();
+    if (mode === 'internal' || mode === 'none' || mode === 'cluster') return 'internal';
+    if (mode === 'web') return 'web';
+    if (cfg?.egress_https === false || cfg?.egressHttps === false) return 'internal';
+    return 'web';
+  }
+
   function schemaToText(schema) {
     if (!schema) return JSON.stringify({ type: 'object', properties: {} }, null, 2);
     if (typeof schema === 'string') {
@@ -588,12 +596,16 @@
       );
       const cfg = parseConfig(sb.config);
       document.getElementById('sb_replicas').value = String(configReplicas(cfg));
+      document.getElementById('sb_script_policy').value = cfg.script_policy || cfg.scriptPolicy || 'open';
+      document.getElementById('sb_egress').value = egressFromConfig(cfg);
     } else {
       if (titleEl) titleEl.textContent = 'New sandbox';
       if (submitBtn) submitBtn.textContent = 'Create';
       document.getElementById('sb_id').value = '';
       document.getElementById('sb_runtime_language').value = 'python';
       document.getElementById('sb_replicas').value = '1';
+      document.getElementById('sb_script_policy').value = 'standard';
+      document.getElementById('sb_egress').value = 'internal';
     }
     window.GMModals?.sandboxModal?.open();
   }
@@ -630,6 +642,8 @@
       if (existing.resources) config.resources = existing.resources;
       if (existing.image) config.image = existing.image;
     }
+    config.script_policy = document.getElementById('sb_script_policy').value || 'standard';
+    config.egress = document.getElementById('sb_egress').value === 'web' ? 'web' : 'internal';
     const body = sandboxPayload(id ? sandboxesCache.find((s) => s.id === id) : null, config, {
       name,
       runtime_language: runtimeLanguage,
@@ -684,7 +698,8 @@
     if (!ok) return;
     const res = await fetch(`/api/v1/sandboxes/${id}/publish`, { method: 'POST', credentials: 'include' });
     if (!res.ok) {
-      alert('Publish failed');
+      const err = await res.json().catch(() => ({}));
+      alert('Publish failed: ' + (err.error || res.status));
       return;
     }
     await refresh();
