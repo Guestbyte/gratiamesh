@@ -24,26 +24,18 @@ func actionGetAgent(ctx context.Context, queries *db.Queries, args json.RawMessa
 	var params struct {
 		ID        string `json:"id"`
 		Indicator string `json:"indicator"`
+		Name      string `json:"name"`
 	}
 	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
 		return "", err
 	}
-	var agent db.GratiaAgent
-	var err error
-	switch {
-	case strings.TrimSpace(params.ID) != "":
-		id, perr := uuid.Parse(strings.TrimSpace(params.ID))
-		if perr != nil {
-			return "", fmt.Errorf("invalid id")
-		}
-		agent, err = queries.GetAgentByID(ctx, id)
-	case strings.TrimSpace(params.Indicator) != "":
-		agent, err = queries.GetAgentByIndicator(ctx, strings.TrimSpace(params.Indicator))
-	default:
-		return "", fmt.Errorf("provide id or indicator")
+	key := params.Indicator
+	if key == "" {
+		key = params.Name
 	}
+	agent, err := resolveAgent(ctx, queries, params.ID, key)
 	if err != nil {
-		return "", fmt.Errorf("agent not found")
+		return "", err
 	}
 	out := map[string]interface{}{
 		"id":              agent.ID.String(),
