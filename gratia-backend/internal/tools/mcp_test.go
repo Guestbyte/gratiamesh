@@ -17,11 +17,15 @@ import (
 )
 
 func TestDoMCPRequest_InitializeAndToolsCall(t *testing.T) {
+	t.Setenv("APP_ENV", "test")
+	t.Setenv("GRATIA_MCP_PUBLISH_KEY", "test-mcp-key")
 	mcpInitCache = sync.Map{}
 	t.Cleanup(func() { mcpInitCache = sync.Map{} })
 
 	var gotMethods []string
+	var gotKeys []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotKeys = append(gotKeys, r.Header.Get(HeaderMCPKey))
 		var req mcpJSONRPCRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			t.Fatalf("decode: %v", err)
@@ -68,9 +72,15 @@ func TestDoMCPRequest_InitializeAndToolsCall(t *testing.T) {
 	if len(gotMethods) != 2 || gotMethods[0] != "initialize" || gotMethods[1] != "tools/call" {
 		t.Fatalf("methods=%v", gotMethods)
 	}
+	for i, k := range gotKeys {
+		if k != "test-mcp-key" {
+			t.Fatalf("request %d missing MCP key header: %q", i, k)
+		}
+	}
 }
 
 func TestDoMCPRequest_RPCError(t *testing.T) {
+	t.Setenv("APP_ENV", "test")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":"1","error":{"code":-32601,"message":"unknown tool"}}`))
@@ -91,6 +101,7 @@ func TestDoMCPRequest_RPCError(t *testing.T) {
 }
 
 func TestDoMCPRequest_HTTPError(t *testing.T) {
+	t.Setenv("APP_ENV", "test")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusBadGateway)
 	}))
@@ -110,6 +121,7 @@ func TestDoMCPRequest_HTTPError(t *testing.T) {
 }
 
 func TestDoMCPRequest_Timeout(t *testing.T) {
+	t.Setenv("APP_ENV", "test")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		time.Sleep(200 * time.Millisecond)
 		w.WriteHeader(http.StatusOK)
@@ -133,6 +145,7 @@ func TestDoMCPRequest_Timeout(t *testing.T) {
 }
 
 func TestDoMCPRequest_ToolIsError(t *testing.T) {
+	t.Setenv("APP_ENV", "test")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":"tools-call","result":{"content":[{"type":"text","text":"bad input"}],"isError":true}}`))
@@ -152,6 +165,20 @@ func TestDoMCPRequest_ToolIsError(t *testing.T) {
 	}
 	if !result.IsError {
 		t.Fatalf("expected isError=true")
+	}
+}
+
+func TestResolveMCPInvokeKey_RequiresEnvOutsideDev(t *testing.T) {
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("GRATIA_MCP_PUBLISH_KEY", "")
+	t.Setenv("GRATIA_MCP_ALLOW_INSECURE_PUBLISH_KEY", "")
+	if _, err := resolveMCPInvokeKey(); err == nil {
+		t.Fatal("expected error without key in production")
+	}
+	t.Setenv("GRATIA_MCP_PUBLISH_KEY", "prod-key")
+	got, err := resolveMCPInvokeKey()
+	if err != nil || got != "prod-key" {
+		t.Fatalf("got=%q err=%v", got, err)
 	}
 }
 

@@ -10,7 +10,7 @@
 - **Monolito Go** con UI Astro embebida (`make frontend-embed` tras cambios en `gratia-frontend/src/`)
 - **UI v2 (en curso):** shell Alpine + tokens `--g2-*` en `/v2/…` (Build / Discover / Operate / Manage). Coexiste con v1 (`/admin/…`). Sandboxes v2: https://gratiamesh.local/v2/build/sandboxes
 - **MCP sandboxes (plataforma):** operator K8s + runners **Python / Node / Go** (Go con imagen prebuilt `gratiamesh-mcp-go:local`), publish/deploy/test/logs, undeploy al borrar, seed PoC (`add`/`fetch_post`/`fibonacci`/`workload`). Docs: [`SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) · plan: [`SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md)
-- **Hardening sandboxes (en curso, hilo paralelo):** P0 parcial — MCP publish key fail-closed + compare constant-time + `secretKeyRef` en pods. Pendiente: `securityContext` / emptyDir `/tmp` / NetworkPolicy runner ([`SANDBOX_PLAN`](docs/SANDBOX_PLAN.md) §13.6 · [`RUNTIME_SANDBOXING_PLAN`](docs/RUNTIME_SANDBOXING_PLAN.md))
+- **Hardening sandboxes (P0+P1 ✅ local):** publish key Secret + constant-time; pod non-root / RO rootfs / emptyDir `/tmp`; NetworkPolicy; **auth `POST /mcp`** (`X-Gratia-MCP-Key` = mismo Secret); cap `source_code` 128 KiB + timeout max 120s; sin traceback en JSON Python. Residual: gVisor/Kata ([`RUNTIME_SANDBOXING_PLAN`](docs/RUNTIME_SANDBOXING_PLAN.md) · [`SANDBOX_PLAN`](docs/SANDBOX_PLAN.md) §13.6)
 - **FinOps / guardrails:** `token_quota` (periodo, user∧agent∧llm) + `agents.run_budget` (spend_cap / max_retries por run) + `require_rag_citation`
 - **Extracción interna (Fase 1–5c + Fase 4 ops):** toggle global `app_settings.extraction_mode` (tika | internal) + override per-knowledge + re-extract + MaxBytesReader. Mode `internal` extrae texto, DOCX/PPTX/XLSX, PDF digital (`pdfcpu`), y **imágenes** (png/jpeg/webp/gif → Markdown vía Bifrost vision cuando OCR está on). OCR también sobre imágenes embebidas en PDF. **Cost caps OCR:** `max_images_per_sync` / `max_images_per_day` / `skip_globs` + override `knowledge.extraction_ocr_mode` + métrica `gratia_extraction_ocr_images_total`. Upload ingest async en worker. **Tika opcional:** documentado en `DEPLOY.md` / `OPERATIONS.md` (`helm --set tika.enabled=false`); default Helm sigue `true`. Plan: [`docs/PLAN_EXTRACTION_INTERNAL.md`](docs/PLAN_EXTRACTION_INTERNAL.md)
 - **Knowledge ingest:** upload, **Reindex all**, **delete document** (reindex) y sync S3/SharePoint/Drive/Git/Web/**RSS** encolan jobs en el worker. Extracción/OCR/chunk/embed **no** corren en el request path del API. Schedule RSS alineado con el resto de fuentes (tick 60s).
@@ -34,7 +34,7 @@
 | **CLI** | `gratiamesh sandbox publish\|deploy\|restart\|logs\|test\|commands` |
 | **UI v2** | Páginas `/v2/build|discover|operate|manage/…` + Alpine + `--g2-*`; sandboxes/playground/tools/agents/models; confirmaciones `sofiaConfirm` |
 | **UI v1** | `/admin/sandboxes` sigue válido (E2E); migración gradual a v2 |
-| **Hardening P0** | 🟡 publish key: constant-time + fail-closed fuera de dev + mount Secret en runner. ⬜ pod `securityContext` / NetworkPolicy / auth en `/mcp` |
+| **Hardening P0+P1** | ✅ publish key Secret + CT compare · securityContext non-root/RO + emptyDir `/tmp` · NetworkPolicy · auth `/mcp` (reusa key) · source ≤128 KiB · timeout ≤120s · sin traceback JSON Python. ⬜ gVisor/Kata |
 | **Pendiente plan** | KEDA, workflows lineales, gVisor/Kata, egress Squid — [`SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md) |
 
 ## Avance reciente (2026-08-22) — Refactor wave 1 + 2a (paralelo Murcia)

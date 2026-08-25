@@ -18,7 +18,13 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+// maxSandboxCommandSourceBytes caps admin-supplied command source (DoS / oversized snapshots).
+const maxSandboxCommandSourceBytes = 128 << 10 // 128 KiB
+
 func validateSandboxSourceCode(source, runtimeLanguage string) error {
+	if len(source) > maxSandboxCommandSourceBytes {
+		return errBadRequest("source_code exceeds 128KiB limit")
+	}
 	src := strings.TrimSpace(source)
 	if src == "" {
 		return errBadRequest("source_code is required")

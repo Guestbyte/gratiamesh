@@ -159,7 +159,13 @@ Fases −1/0 PoC Echo: ver mismo plan · seed `dev-baseline.json` · tests `poc_
 | CLI sandbox ops | ✅ |
 | UI v2 shell + sandboxes/playground/discover/… | 🟡 en curso · [`gratia-frontend/docs/UI_PLAN.md`](../gratia-frontend/docs/UI_PLAN.md) |
 | Publish-key constant-time + fail-closed + Secret mount | ✅ |
-| Pod securityContext / NetworkPolicy / auth `/mcp` | ⬜ hilo hardening · `SANDBOX_PLAN` §13.6 |
+| Pod securityContext / RO rootfs / emptyDir `/tmp` | ✅ |
+| NetworkPolicy ingress API-only (+ egress DNS/API/HTTPS) | ✅ |
+| Auth `POST /mcp` (`X-Gratia-MCP-Key`, mismo Secret que publish) | ✅ |
+| Cap `source_code` 128 KiB + timeout max 120s (API + runners) | ✅ |
+| Sin traceback en JSON de error Python MCP | ✅ |
+| UI timeout max 120s (admin + v2 sandboxes) | ✅ |
+| gVisor / Kata | ⬜ [`RUNTIME_SANDBOXING_PLAN`](RUNTIME_SANDBOXING_PLAN.md) |
 
 Docs ops: [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) · plan fases: [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) §14.
 
@@ -173,7 +179,7 @@ Docs ops: [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) · plan fases: [`SANDBOX_PLAN.m
 | Comandos `murcia_events`, `murcia_attractions` | ✅ |
 | Agente `murcia-events` (Murcia Tourism) | ✅ |
 
-**Siguiente:** hardening P0 sandboxes (§13.6) + UI v2 parity/E2E · luego [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) Fase 4 (KEDA / workflows) o Fase 5 (MCP externo). Pack Murcia extra no priorizado.
+**Siguiente:** UI v2 parity/E2E · luego [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) Fase 4 (KEDA / workflows) o Fase 5 (MCP externo) · gVisor/Kata. Pack Murcia extra no priorizado. Hardening P0/P1 sandboxes ✅ local (2026-08-25).
 
 ## MCP PoC / Murcia — Fase 3 polish (2026-08-22)
 
@@ -198,7 +204,7 @@ Docs ops: [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) · plan fases: [`SANDBOX_PLAN.m
 | Playground scroll sesiones | ✅ |
 | PoC Echo prompts (add + fetch_post obligatorio) | ✅ seed `dev-baseline.json` |
 
-**Pendiente post-Fase 3 Murcia:** ninguno bloqueante · plataforma sandbox avanzó (multi-lang + operator ✅) · siguiente = hardening P0 + UI v2 · luego SANDBOX_PLAN Fase 4/5.
+**Pendiente post-Fase 3 Murcia:** ninguno bloqueante · plataforma sandbox + hardening P0/P1 ✅ local · siguiente = UI v2 parity/E2E · luego SANDBOX_PLAN Fase 4/5 / gVisor.
 
 ---
 

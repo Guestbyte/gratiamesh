@@ -3,6 +3,7 @@
 
 const http = require('http');
 const fs = require('fs');
+const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 
 const PROTOCOL_VERSION = '2025-03-26';
@@ -12,6 +13,18 @@ const SNAPSHOT_URL = (process.env.GRATIA_SNAPSHOT_URL || '').trim();
 const SNAPSHOT_KEY = process.env.GRATIA_MCP_PUBLISH_KEY || 'dev-mcp-key';
 const SNAPSHOT_TTL = parseInt(process.env.GRATIA_SNAPSHOT_TTL_SEC || '30', 10) || 30;
 const DEFAULT_EXECUTION_TIMEOUT_SEC = 60;
+const MAX_EXECUTION_TIMEOUT_SEC = 120;
+const MCP_KEY_HEADER = 'x-gratia-mcp-key';
+
+function authorizeMcp(req) {
+  const expected = SNAPSHOT_KEY || '';
+  if (!expected) return false;
+  const got = req.headers[MCP_KEY_HEADER] || '';
+  const a = Buffer.from(String(got));
+  const b = Buffer.from(String(expected));
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
 
 let registry = null;
 let registryLoadedAt = 0;
@@ -77,7 +90,7 @@ async function loadSandboxDefinition() {
 function normalizeTimeout(raw) {
   let value = parseInt(raw, 10);
   if (!Number.isFinite(value) || value <= 0) value = DEFAULT_EXECUTION_TIMEOUT_SEC;
-  if (value > 3600) value = 3600;
+  if (value > MAX_EXECUTION_TIMEOUT_SEC) value = MAX_EXECUTION_TIMEOUT_SEC;
   return value;
 }
 
@@ -197,6 +210,11 @@ const server = http.createServer(async (req, res) => {
   }
 
   const client = (req.socket && req.socket.remoteAddress) || '?';
+  if (!authorizeMcp(req)) {
+    log(`POST /mcp unauthorized client=${client}`);
+    writeJSON(res, 401, { error: 'unauthorized' });
+    return;
+  }
   log(`POST /mcp client=${client}`);
 
   let requestId = null;

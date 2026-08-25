@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -57,4 +58,14 @@ func TestDeploySandboxInvalidID(t *testing.T) {
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusBadRequest, rec.Code)
+}
+
+func TestValidateSandboxSourceCodeSizeLimit(t *testing.T) {
+	ok := "def execute(input):\n  return input\n"
+	require.NoError(t, validateSandboxSourceCode(ok, "python"))
+
+	huge := strings.Repeat("x", maxSandboxCommandSourceBytes+1)
+	err := validateSandboxSourceCode(huge, "python")
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "128KiB")
 }
