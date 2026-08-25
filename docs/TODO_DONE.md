@@ -247,7 +247,16 @@ Plan: `.omo/plans/gratiamesh-refactor-plan.md` · **Paralelo con Murcia Fase 2**
 | MCP get/create/update/delete | ✅ `manage_mcp.go` |
 | Sandbox CRUD + publish/deploy/stop/restart | ✅ `manage_sandboxes.go` |
 | Seed + docs | ✅ `dev-baseline.json` · `PLATFORM_ASSISTANT.md` · `STATUS.md` |
-| Siguiente | SeaweedFS bucket inspect · FinOps quotas |
+| Siguiente | FinOps quotas · OWL plataforma |
+
+---
+
+## Platform storage inspect (2026-08-25)
+
+| Ítem | Nota |
+|------|------|
+| `gm_list_buckets` / `gm_list_bucket` / `gm_bucket_stats` | ✅ SeaweedFS/S3 via `internal/storage` |
+| Doc + seed | ✅ `PLATFORM_ASSISTANT` · `STATUS` |
 
 ---
 

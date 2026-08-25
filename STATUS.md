@@ -34,7 +34,8 @@
 | **MCP** | get/create/update/delete (+ `allowed_tools`) |
 | **Sandboxes** | CRUD + publish/deploy/stop/restart + list commands |
 | **Clasificación** | Heurística `gm_create_*`/`gm_publish_*`/… → `gratia-platform-write` |
-| **Pendiente** | FinOps quotas · OWL plataforma · inspección buckets SeaweedFS genéricos |
+| **Storage** | `gm_list_buckets` · `gm_list_bucket` · `gm_bucket_stats` (SeaweedFS/S3) |
+| **Pendiente** | FinOps quotas · OWL plataforma |
 
 ## Avance reciente (2026-08-25) — GratiaMesh Assistant + platform tools
 

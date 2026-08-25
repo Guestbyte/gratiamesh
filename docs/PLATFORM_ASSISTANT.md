@@ -55,6 +55,9 @@ Migración `00050_tool_type_platform.sql` admite `tool_type='platform'`.
 | `gm_list_agent_tool_groups` | `agents.list_tool_groups` | Grupos bound a un agente |
 | `gm_list_tags` | `tags.list` | Tags únicos (+ counts) |
 | `gm_list_tools_by_tag` | `tags.tools` | Tools con un tag |
+| `gm_list_buckets` | `storage.list_buckets` | Buckets visibles en SeaweedFS/S3 |
+| `gm_list_bucket` | `storage.list_objects` | Objetos en un bucket (`prefix`, `limit`, paginación) |
+| `gm_bucket_stats` | `storage.bucket_stats` | Conteo + tamaño total (+ top prefixes / largest) |
 
 ### Métricas
 
@@ -110,7 +113,6 @@ Tabla `gratia.audit_events` (migración `00051`). Insertos best-effort (`interna
 
 - Quotas FinOps como tools
 - OWL de plataforma
-- Listado/inspección de buckets SeaweedFS genéricos (p. ej. “ficheros en bucket X”) — candidato siguiente
 - Create knowledge de sources complejos vía assistant (`drive`/`git`/`web`/`rss`/`microsoft365` con inline secrets): usar API/CLI; el assistant cubre `files`/`s3` platform/`graph`
 
 Escape hatch humano: `gratiamesh api METHOD PATH`.

@@ -104,6 +104,9 @@ func TestKnownActionsIncludesMetricsAndOps(t *testing.T) {
 		"sandboxes.deploy",
 		"sandboxes.stop",
 		"sandboxes.restart",
+		"storage.list_buckets",
+		"storage.list_objects",
+		"storage.bucket_stats",
 	}
 	have := map[string]bool{}
 	for _, a := range KnownActions() {
