@@ -1,10 +1,31 @@
 # SANDBOX_PLAN.md — Sandboxes + MCP Builder (plan unificado)
 
-> **Estado:** Diseño acordado. Unifica `WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md` (929 líneas, 2026-06-01) + `SANDBOX_MCP_BUILDER_PLAN.md` (831 líneas, 2026-07-02). El primero se renombra a `docs/_archive/WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md` (histórico); el segundo se elimina (contenido absorbido aquí).
+> **Estado (2026-08-25):** **Modo B script-based + operator K8s multi-lenguaje están en producción local** (Python/Node/Go, admin UI v1+v2, CLI, seed PoC). El diseño largo de este documento sigue siendo la referencia; la tabla de fases §14 refleja el avance real. Hardening P0 pod/NetworkPolicy **en curso** (hilo paralelo).
 >
 > **TL;DR:** una sola `Tool` con dos modos de ejecución. Modo A = "image-based" (sandbox clásica, caso workflow/batch). Modo B = "script-based" (admin builder UI, MCP-wrapped, caso LLM interactivo). El pod implementa **siempre JSON-RPC MCP** como contrato estándar. El monolito proxy-translate, mantiene auditoría, RBAC, cuotas.
 >
 > **Sandboxing alone is not enough (2026-08-11):** aislamiento (seccomp/gVisor) es necesario pero no suficiente. En GratiaMesh “suficiente” = isolation **+** FinOps/policy/audit/MCP gate; en runtime K8s, isolation **+** densidad (no 1 pod idle por cada tool). Density CNCF (`agent-substrate`) queda **fuera del core** — ver scorecard en `TODO_INVESTIGATIONS/04_kagent-dapr-kelos.md` (privado). Defaults de densidad: §6.
+
+### Implementado hoy (mapa rápido)
+
+| Capacidad | Estado | Dónde |
+|-----------|--------|--------|
+| CRUD sandbox + commands + publish snapshot | ✅ | API + mig 00040+ |
+| Operator Deploy/Stop/Restart/Logs/Undeploy | ✅ | `internal/sandbox/operator` |
+| Runners Python / Node / Go | ✅ | `operator/assets` · Go prebuilt `gratiamesh-mcp-go` |
+| Go: cache binarios por hash source | ✅ | runner `assets/main.go` |
+| UI admin v1 `/admin/sandboxes` | ✅ | + E2E |
+| UI admin v2 `/v2/build/sandboxes` | 🟡 | Alpine/`--g2-*`; parity en progreso |
+| CLI `gratiamesh sandbox *` | ✅ | |
+| Seed PoC multi-lang + `workload` bench | ✅ | `fixtures/seed/dev-baseline.json` |
+| Publish-key hardening (constant-time, fail-closed, Secret) | ✅ | handlers + operator env |
+| Pod PSS / securityContext / NP runner | 🟡 | investigación + P0 plan; código PSS ⬜ |
+| KEDA scale-to-zero | ⬜ | §6 / Fase 4 |
+| Workflows lineales | ⬜ | §5 |
+| gVisor / Kata | ⬜ | `RUNTIME_SANDBOXING_PLAN.md` |
+| MCP externo `mcp_source=external_server` | ⬜ | Fase 5 |
+
+Ops day-to-day: [`docs/SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) · runtime status: [`STATUS.md`](../STATUS.md).
 
 ---
 
@@ -746,7 +767,7 @@ Para tools con tráfico alto, mantener un pool de N pods "calientes" con la imag
 
 ### 8.5 Escalado y recursos por sandbox (idea — Fase 3 operator)
 
-> **Estado 2026-08-22:** no implementado. Hoy cada MCP server se despliega con manifiesto k8s manual (`replicas: 1`, sin limits en dev). La arquitectura multi-pod por sandbox **sí** permite escalar por dominio cuando exista el operator.
+> **Estado 2026-08-25:** operator K8s **sí** aplica `replicas` + `resources` desde `sandboxes.config` (UI deploy modal / v2). Autoscaling KEDA sigue **no implementado** (Fase 4).
 
 **Objetivo:** el admin configura desde UI (o `sandboxes.config` JSON) por sandbox:
 
@@ -1323,21 +1344,23 @@ spec:
 
 ## 14. Fases de implementación
 
-| Fase | Alcance | LOC | Tiempo | Criterio de éxito |
-|------|---------|-----|--------|------------------|
-| **Fase 1** | Image-based register-only (modo A) | ~1.500 backend + 500 UI | 2-3 sem | Sandbox image-based con manifest, deployada manualmente, agent invoca `/run`, recibe output |
-| **Fase 2** | Script-based register-only (modo B, 1 lenguaje) | ~1.500 backend + 600 UI + 300 SDK Python | 2-3 sem | Admin crea script Python, valida, deploya manual, agent invoca via MCP-wrapped proxy |
-| **Fase 3** | Operator K8s (ambos modos) | ~2.000 backend + 400 operator | 3-4 sem | Operator deploy automático en K8s para los dos modos |
-| **Fase 4** | KEDA + multi-lenguaje + workflow | ~1.500 backend + 500 SDK Node/Go | 3-4 sem | KEDA scale-to-zero, scripts en Node y Go, workflows lineales usando sandboxes |
-| **Fase 5** | MCP externo (`mcp_source='external_server'`) | ~800 | 1-2 sem | Cliente MCP en el monolito habla contra servers externos (Claude Desktop) |
+> Estimaciones temporales históricas omitidas (política repo: complejidad / LOC / riesgo). Actualizado **2026-08-25**.
 
-**Total V1+V2 (Fases 1-4):** ~8.000 LOC, **10-14 semanas**. Aceptable como un quarter de trabajo para un feature estratégico.
+| Fase | Alcance | Estado | Complejidad residual | Notas |
+|------|---------|--------|----------------------|-------|
+| **Fase 1** | Image-based register-only (modo A) | 🟡 parcial | `L` | Operator despliega imagen; manifest YAML modo A no es el path principal |
+| **Fase 2** | Script-based (modo B) | ✅ | — | Admin scripts Python/Node/Go vía commands + MCP |
+| **Fase 3** | Operator K8s | ✅ | `S` polish | Deploy/stop/restart/logs/undeploy + RBAC Helm |
+| **Fase 3b** | Hardening P0 (§13.6) | 🟡 | `M`–`L` | Key ✅ · securityContext/NP/auth `/mcp` ⬜ |
+| **Fase 4** | KEDA + workflows | ⬜ | `XL` | Multi-lang **ya hecho**; faltan KEDA + workflows lineales |
+| **Fase 5** | MCP externo | ⬜ | `L` | `mcp_source=external_server` |
 
 ### 14.1 Dependencias entre fases
 
 - Fase 2 depende de Fase 1 (concepto de sandbox y tool_type extendido).
-- Fase 3 depende de Fases 1 y 2 (operator unificado).
-- Fase 4 depende de Fase 3 (KEDA + multi-lenguaje + workflow son opcionales).
+- Fase 3 depende de Fases 1 y 2 (operator unificado) — **cerrada en local**.
+- Fase 3b (hardening) puede ir en paralelo al resto; **bloqueante antes de multi-tenant / prod estricto**.
+- Fase 4: KEDA + workflow (multi-lenguaje ya no bloquea).
 - Fase 5 es independiente (MCP externo no requiere sandbox).
 
 ### 14.2 Detonante para promover a P0/P1
@@ -1345,6 +1368,7 @@ spec:
 - UC-01 confirma que custom tools son tracción → Fase 1 entra en P1.
 - UC-02 (educación) necesita tools rápidas para aulas → Fase 1 entra en P1.
 - UC-01 con cliente design partner pide scripts del admin → Fase 2 entra en P1.
+- **2026-08:** hardening P0 (§13.6) promovido a trabajo activo en paralelo a UI v2.
 
 ---
 

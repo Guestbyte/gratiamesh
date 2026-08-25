@@ -11,22 +11,26 @@ export const prerender = true;
   <div class="g2-page" x-data="g2Sandboxes()" x-init="init()">
     <header class="g2-page__header">
       <div>
-        <h1 class="g2-page__title">Sandboxes</h1>
-        <p class="g2-page__sub">Deploy MCP runner pods, edit commands, and publish snapshots. Load % is CPU/RAM vs pod limits.</p>
+        <h1 class="g2-page__title" x-text="t('sandboxes.title', 'Sandboxes')"></h1>
+        <p class="g2-page__sub" x-text="t('sandboxes.subtitle', 'Deploy MCP runner pods, edit commands, and publish snapshots. Load % is CPU/RAM vs pod limits.')"></p>
       </div>
       <div class="g2-header-actions">
-        <button type="button" class="g2-btn" @click="load()" data-testid="v2-sandboxes-refresh">⟳ Refresh</button>
-        <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-sandboxes-new">+ New sandbox</button>
+        <button type="button" class="g2-btn" @click="load()" data-testid="v2-sandboxes-refresh">
+          <span x-text="'⟳ ' + t('common.refresh', 'Refresh')"></span>
+        </button>
+        <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-sandboxes-new">
+          <span x-text="'+ ' + t('sandboxes.newSandbox', 'New sandbox')"></span>
+        </button>
       </div>
     </header>
 
     <div class="g2-kpis" data-testid="v2-sandboxes-kpis">
       <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === '' && publishedFilter === '' }" @click="clearFilters()" data-testid="v2-sandboxes-kpi-all">
-        <span class="g2-kpi__label">Total</span>
+        <span class="g2-kpi__label" x-text="t('sandboxes.kpiTotal', 'Total')"></span>
         <span class="g2-kpi__value" x-text="sandboxes.length"></span>
       </button>
       <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': publishedFilter === 'yes' }" @click="setPublishedFilter(publishedFilter === 'yes' ? '' : 'yes')" data-testid="v2-sandboxes-kpi-published">
-        <span class="g2-kpi__label">Published</span>
+        <span class="g2-kpi__label" x-text="t('sandboxes.kpiPublished', 'Published')"></span>
         <span class="g2-kpi__value" x-text="countPublished"></span>
       </button>
       <template x-for="k in statusCounts" :key="k.key">
@@ -40,65 +44,65 @@ export const prerender = true;
     <div class="g2-toolbar">
       <div class="g2-toolbar__search">
         <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
-        <input x-model="q" type="search" placeholder="Filter by name, runtime, k8s or command…" class="g2-input" data-testid="v2-sandboxes-search" />
+        <input x-model="q" type="search" :placeholder="t('sandboxes.searchPlaceholder', 'Filter by name, runtime, k8s or command…')" class="g2-input" data-testid="v2-sandboxes-search" />
       </div>
       <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-sandboxes-status">
-        <option value="">Any status</option>
-        <option value="running">Running</option>
-        <option value="deploying">Deploying</option>
-        <option value="draft">Draft</option>
-        <option value="stopped">Stopped</option>
-        <option value="failed">Failed</option>
-        <option value="published">Published</option>
+        <option value="" x-text="t('sandboxes.anyStatus', 'Any status')"></option>
+        <option value="running" x-text="t('sandboxes.statusRunning', 'Running')"></option>
+        <option value="deploying" x-text="t('sandboxes.statusDeploying', 'Deploying')"></option>
+        <option value="draft" x-text="t('sandboxes.statusDraft', 'Draft')"></option>
+        <option value="stopped" x-text="t('sandboxes.statusStopped', 'Stopped')"></option>
+        <option value="failed" x-text="t('sandboxes.statusFailed', 'Failed')"></option>
+        <option value="published" x-text="t('sandboxes.statusPublishedOpt', 'Published')"></option>
         <option value="deployed">Deployed</option>
       </select>
       <select x-model="publishedFilter" class="g2-input g2-input--select" data-testid="v2-sandboxes-published">
-        <option value="">Any publish</option>
-        <option value="yes">Published</option>
-        <option value="no">Not published</option>
+        <option value="" x-text="t('sandboxes.anyPublish', 'Any publish')"></option>
+        <option value="yes" x-text="t('sandboxes.publishedYes', 'Published')"></option>
+        <option value="no" x-text="t('sandboxes.publishedNo', 'Not published')"></option>
       </select>
-      <span class="g2-toolbar__count" x-text="`${filteredSandboxes.length} of ${sandboxes.length}`"></span>
+      <span class="g2-toolbar__count" x-text="t('sandboxes.countOf', '{filtered} of {total}', { filtered: filteredSandboxes.length, total: sandboxes.length })"></span>
     </div>
 
     <div class="g2-bulk-bar" x-cloak x-show="selectedIds.length > 0" :class="{ 'g2-bulk-bar--show': selectedIds.length > 0 }" data-testid="v2-sandboxes-bulk">
-      <span class="g2-bulk-bar__count" x-text="`${selectedIds.length} selected`"></span>
-      <button type="button" class="g2-btn g2-btn--danger" @click="bulkDelete()" :disabled="saving" data-testid="v2-sandboxes-bulk-delete">Delete selected</button>
-      <button type="button" class="g2-btn g2-btn--ghost" @click="selectedIds = []">Clear</button>
+      <span class="g2-bulk-bar__count" x-text="t('sandboxes.selectedCount', '{n} selected', { n: selectedIds.length })"></span>
+      <button type="button" class="g2-btn g2-btn--danger" @click="bulkDelete()" :disabled="saving" data-testid="v2-sandboxes-bulk-delete" x-text="t('sandboxes.deleteSelected', 'Delete selected')"></button>
+      <button type="button" class="g2-btn g2-btn--ghost" @click="selectedIds = []" x-text="t('sandboxes.clearSelection', 'Clear')"></button>
     </div>
 
     <p x-show="actionError" x-cloak class="g2-error" x-text="actionError"></p>
 
     <div class="g2-table-wrap g2-table-wrap--menus">
-      <div x-show="loading" class="g2-empty">Loading…</div>
+      <div x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
       <table x-show="!loading && filteredSandboxes.length" class="g2-table" data-testid="v2-sandboxes-table">
         <thead>
           <tr>
             <th style="width:28px">
-              <input type="checkbox" class="g2-checkbox" :checked="allSelected" @change="toggleAll($event.target.checked)" aria-label="Select all sandboxes" data-testid="v2-sandboxes-select-all" />
+              <input type="checkbox" class="g2-checkbox" :checked="allSelected" @change="toggleAll($event.target.checked)" :aria-label="t('sandboxes.selectAll', 'Select all sandboxes')" data-testid="v2-sandboxes-select-all" />
             </th>
-            <th>Sandbox</th>
-            <th>Status</th>
-            <th>Load</th>
-            <th>Pods</th>
-            <th>MCP commands</th>
-            <th class="g2-table__th-actions">Actions</th>
+            <th x-text="t('sandboxes.colSandbox', 'Sandbox')"></th>
+            <th x-text="t('sandboxes.colStatus', 'Status')"></th>
+            <th x-text="t('sandboxes.colLoad', 'Load')"></th>
+            <th x-text="t('sandboxes.colPods', 'Pods')"></th>
+            <th x-text="t('sandboxes.colCommands', 'MCP commands')"></th>
+            <th class="g2-table__th-actions" x-text="t('sandboxes.colActions', 'Actions')"></th>
           </tr>
         </thead>
         <tbody>
           <template x-for="s in filteredSandboxes" :key="s.id">
             <tr>
               <td>
-                <input type="checkbox" class="g2-checkbox" :checked="selectedIds.includes(s.id)" @change="toggleSelect(s.id)" :aria-label="`Select ${s.name}`" />
+                <input type="checkbox" class="g2-checkbox" :checked="selectedIds.includes(s.id)" @change="toggleSelect(s.id)" :aria-label="t('sandboxes.selectOne', 'Select {name}', { name: s.name })" />
               </td>
               <td>
                 <span class="g2-cell-name" x-text="s.name"></span>
                 <span class="g2-badge g2-badge--neutral" x-text="runtimeLabel(s)"></span>
                 <span class="g2-cell-muted g2-cell-sub g2-cell-mono" x-show="k8sName(s)" x-text="k8sName(s)"></span>
-                <span class="g2-cell-muted g2-cell-sub" x-text="`${replicasOf(s)} replica${replicasOf(s) === 1 ? '' : 's'} configured`"></span>
+                <span class="g2-cell-muted g2-cell-sub" x-text="replicasConfiguredLabel(s)"></span>
               </td>
               <td>
                 <span class="g2-status" :class="statusClass(s)" x-text="statusLabel(s)"></span>
-                <span x-show="isPublished(s)" class="g2-cell-muted g2-cell-sub">published</span>
+                <span x-show="isPublished(s)" class="g2-cell-muted g2-cell-sub" x-text="t('sandboxes.publishedBadge', 'published')"></span>
               </td>
               <td>
                 <div class="g2-load" :title="loadTip(s)">
@@ -109,17 +113,17 @@ export const prerender = true;
                     <span class="g2-cell-muted">—</span>
                   </template>
                   <template x-if="loadKind(s) === 'nometrics'">
-                    <span class="g2-cell-muted">n/a</span>
+                    <span class="g2-cell-muted" x-text="t('sandboxes.loadNa', 'n/a')"></span>
                   </template>
                   <template x-if="loadKind(s) === 'bars'">
                     <div class="g2-load__grid" :class="{ 'g2-load__grid--hot': isHot(s) }">
                       <div class="g2-load__metric">
-                        <span class="g2-load__lab">CPU</span>
+                        <span class="g2-load__lab" x-text="t('sandboxes.loadCpu', 'CPU')"></span>
                         <div class="g2-load__track"><div class="g2-load__bar" :class="barClass(cpuPct(s))" :style="`width:${barW(cpuPct(s))}%`"></div></div>
                         <span class="g2-load__pct" :class="pctClass(cpuPct(s))" x-text="pctLabel(cpuPct(s))"></span>
                       </div>
                       <div class="g2-load__metric">
-                        <span class="g2-load__lab">RAM</span>
+                        <span class="g2-load__lab" x-text="t('sandboxes.loadRam', 'RAM')"></span>
                         <div class="g2-load__track"><div class="g2-load__bar" :class="barClass(memPct(s))" :style="`width:${barW(memPct(s))}%`"></div></div>
                         <span class="g2-load__pct" :class="pctClass(memPct(s))" x-text="pctLabel(memPct(s))"></span>
                       </div>
@@ -132,7 +136,7 @@ export const prerender = true;
               </td>
               <td>
                 <template x-if="cmdsOf(s).length === 0">
-                  <button type="button" class="g2-link-btn" @click="openCommandFromList(s)">none — add</button>
+                  <button type="button" class="g2-link-btn" @click="openCommandFromList(s)" x-text="t('sandboxes.noneAdd', 'none — add')"></button>
                 </template>
                 <template x-if="cmdsOf(s).length">
                   <div class="g2-cmd-cell">
@@ -160,7 +164,7 @@ export const prerender = true;
                     @click.stop="actionMenu = actionMenu === s.id ? '' : s.id"
                     data-testid="v2-sandboxes-actions"
                   >
-                    Actions
+                    <span x-text="t('sandboxes.actions', 'Actions')"></span>
                     <svg class="g2-menu__chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
                   </button>
                   <div
@@ -178,7 +182,7 @@ export const prerender = true;
                     <button type="button" class="g2-menu__item" :title="t('sandboxes.actionLogsHint', 'Show recent logs from the MCP runner pod.')" @click="openLogs(s); actionMenu = ''" x-text="t('sandboxes.actionLogs', 'View logs')"></button>
                     <button type="button" class="g2-menu__item" :title="t('sandboxes.actionStopHint', 'Scale the deployment to 0 replicas (stops the pods, keeps the sandbox).')" @click="stop(s); actionMenu = ''" x-text="t('sandboxes.actionStop', 'Stop (scale to 0)')"></button>
                     <hr class="g2-menu__sep" />
-                    <button type="button" class="g2-menu__item g2-menu__item--danger" :title="t('sandboxes.actionDeleteHint', 'Permanently delete this sandbox and all of its commands.')" @click="openDelete(s); actionMenu = ''" x-text="t('sandboxes.actionDelete', 'Delete sandbox')"></button>
+                    <button type="button" class="g2-menu__item g2-menu__item--danger" :title="t('sandboxes.actionDeleteHint', 'Permanently delete this sandbox, its commands, published MCP snapshot, and Kubernetes deployment.')" @click.stop="openDelete(s)" x-text="t('sandboxes.actionDelete', 'Delete sandbox')"></button>
                   </div>
                 </div>
               </td>
@@ -186,38 +190,38 @@ export const prerender = true;
           </template>
         </tbody>
       </table>
-      <p x-show="!loading && !filteredSandboxes.length" class="g2-empty">No sandboxes match the current filters.</p>
+      <p x-show="!loading && !filteredSandboxes.length" class="g2-empty" x-text="t('sandboxes.noMatch', 'No sandboxes match the current filters.')"></p>
     </div>
 
     <!-- CREATE / EDIT -->
     <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="modalOpen = false">
-      <div class="g2-dialog" role="dialog" aria-modal="true" aria-label="Sandbox form">
+      <div class="g2-dialog" role="dialog" aria-modal="true" :aria-label="t('sandboxes.formAria', 'Sandbox form')">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="editing ? 'Edit sandbox' : 'New sandbox'"></h2>
-          <button type="button" class="g2-icon-btn" @click="modalOpen = false" aria-label="Close">✕</button>
+          <h2 class="g2-dialog__title" x-text="editing ? t('sandboxes.actionEdit', 'Edit sandbox') : t('sandboxes.newSandbox', 'New sandbox')"></h2>
+          <button type="button" class="g2-icon-btn" @click="modalOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <form class="g2-dialog__body" @submit.prevent="save()">
           <label class="g2-field">
-            <span class="g2-field__label">Name *</span>
-            <input x-model="form.name" type="text" required placeholder="my-sandbox" class="g2-input" data-testid="v2-sandboxes-form-name" />
+            <span class="g2-field__label" x-text="t('sandboxes.nameLabel', 'Name *')"></span>
+            <input x-model="form.name" type="text" required :placeholder="t('sandboxes.namePlaceholder', 'my-sandbox')" class="g2-input" data-testid="v2-sandboxes-form-name" />
           </label>
           <label class="g2-field">
-            <span class="g2-field__label">Runtime language</span>
+            <span class="g2-field__label" x-text="t('sandboxes.runtimeLanguage', 'Runtime language')"></span>
             <select x-model="form.runtime" class="g2-input g2-input--select" data-testid="v2-sandboxes-form-runtime">
               <option value="python">Python</option>
               <option value="nodejs">Node.js</option>
               <option value="go">Go</option>
             </select>
-            <p class="g2-field__hint">Chooses the MCP runner image and command source dialect. Redeploy after changing.</p>
+            <p class="g2-field__hint" x-text="t('sandboxes.runtimeHint', 'Chooses the MCP runner image and command source dialect. Redeploy after changing.')"></p>
           </label>
           <label class="g2-field">
-            <span class="g2-field__label">Replicas</span>
+            <span class="g2-field__label" x-text="t('sandboxes.replicas', 'Replicas')"></span>
             <input x-model.number="form.replicas" type="number" min="0" max="10" class="g2-input" />
           </label>
           <p x-show="error" x-cloak class="g2-error" x-text="error"></p>
           <footer class="g2-dialog__footer">
-            <button type="button" class="g2-btn" @click="modalOpen = false">Cancel</button>
-            <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving" x-text="saving ? 'Saving…' : (editing ? 'Save' : 'Create')" data-testid="v2-sandboxes-save"></button>
+            <button type="button" class="g2-btn" @click="modalOpen = false" x-text="t('common.cancel', 'Cancel')"></button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving" x-text="saving ? t('common.saving', 'Saving…') : (editing ? t('common.save', 'Save') : t('common.create', 'Create'))" data-testid="v2-sandboxes-save"></button>
           </footer>
         </form>
       </div>
@@ -225,31 +229,31 @@ export const prerender = true;
 
     <!-- DEPLOY -->
     <div x-show="deployOpen" x-cloak class="g2-overlay" @click.self="deployOpen = false">
-      <div class="g2-dialog" role="dialog" aria-label="Deploy sandbox">
+      <div class="g2-dialog" role="dialog" :aria-label="t('sandboxes.deployTitle', 'Deploy sandbox')">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title">Deploy sandbox</h2>
-          <button type="button" class="g2-icon-btn" @click="deployOpen = false" aria-label="Close">✕</button>
+          <h2 class="g2-dialog__title" x-text="t('sandboxes.deployTitle', 'Deploy sandbox')"></h2>
+          <button type="button" class="g2-icon-btn" @click="deployOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <form class="g2-dialog__body" @submit.prevent="submitDeploy()">
-          <p class="g2-dialog__text">Deploy or update the MCP runner for <strong x-text="deployLabel"></strong>. Replica count applies on every deploy.</p>
+          <p class="g2-dialog__text" x-text="t('sandboxes.deployIntro', 'Deploy or update the MCP runner for {name}. Replica count applies on every deploy.', { name: deployLabel })"></p>
           <label class="g2-field">
-            <span class="g2-field__label">Replicas</span>
+            <span class="g2-field__label" x-text="t('sandboxes.replicas', 'Replicas')"></span>
             <input x-model.number="deployForm.replicas" type="number" min="0" max="10" required class="g2-input" />
-            <p class="g2-field__hint">0 = stopped after deploy (prefer Stop). Typical: 1–3.</p>
+            <p class="g2-field__hint" x-text="t('sandboxes.replicasHint', '0 = stopped after deploy (prefer Stop). Typical: 1–3.')"></p>
           </label>
           <details class="g2-details">
-            <summary class="g2-details__sum">Resource limits (optional)</summary>
+            <summary class="g2-details__sum" x-text="t('sandboxes.resourceLimits', 'Resource limits (optional)')"></summary>
             <div class="g2-form-grid">
-              <label class="g2-field"><span class="g2-field__label">CPU limit</span><input x-model="deployForm.cpuLimit" class="g2-input g2-cell-mono" placeholder="500m" /></label>
-              <label class="g2-field"><span class="g2-field__label">Memory limit</span><input x-model="deployForm.memLimit" class="g2-input g2-cell-mono" placeholder="256Mi" /></label>
-              <label class="g2-field"><span class="g2-field__label">CPU request</span><input x-model="deployForm.cpuRequest" class="g2-input g2-cell-mono" placeholder="50m" /></label>
-              <label class="g2-field"><span class="g2-field__label">Memory request</span><input x-model="deployForm.memRequest" class="g2-input g2-cell-mono" placeholder="64Mi" /></label>
+              <label class="g2-field"><span class="g2-field__label" x-text="t('sandboxes.cpuLimit', 'CPU limit')"></span><input x-model="deployForm.cpuLimit" class="g2-input g2-cell-mono" placeholder="500m" /></label>
+              <label class="g2-field"><span class="g2-field__label" x-text="t('sandboxes.memLimit', 'Memory limit')"></span><input x-model="deployForm.memLimit" class="g2-input g2-cell-mono" placeholder="256Mi" /></label>
+              <label class="g2-field"><span class="g2-field__label" x-text="t('sandboxes.cpuRequest', 'CPU request')"></span><input x-model="deployForm.cpuRequest" class="g2-input g2-cell-mono" placeholder="50m" /></label>
+              <label class="g2-field"><span class="g2-field__label" x-text="t('sandboxes.memRequest', 'Memory request')"></span><input x-model="deployForm.memRequest" class="g2-input g2-cell-mono" placeholder="64Mi" /></label>
             </div>
           </details>
           <p x-show="error" x-cloak class="g2-error" x-text="error"></p>
           <footer class="g2-dialog__footer">
-            <button type="button" class="g2-btn" @click="deployOpen = false">Cancel</button>
-            <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving" x-text="saving ? 'Deploying…' : 'Deploy'"></button>
+            <button type="button" class="g2-btn" @click="deployOpen = false" x-text="t('common.cancel', 'Cancel')"></button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving" x-text="saving ? t('sandboxes.deploying', 'Deploying…') : t('sandboxes.actionDeploy', 'Deploy')"></button>
           </footer>
         </form>
       </div>
@@ -257,56 +261,56 @@ export const prerender = true;
 
     <!-- LOGS -->
     <div x-show="logsOpen" x-cloak class="g2-overlay" @click.self="logsOpen = false">
-      <div class="g2-dialog g2-dialog--xl" role="dialog" aria-label="Pod logs">
+      <div class="g2-dialog g2-dialog--xl" role="dialog" :aria-label="t('sandboxes.logsTitle', 'Pod logs')">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title">Pod logs</h2>
-          <button type="button" class="g2-icon-btn" @click="logsOpen = false" aria-label="Close">✕</button>
+          <h2 class="g2-dialog__title" x-text="t('sandboxes.logsTitle', 'Pod logs')"></h2>
+          <button type="button" class="g2-icon-btn" @click="logsOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <div class="g2-dialog__body">
           <pre class="g2-pre g2-pre--tall" x-text="logsText"></pre>
         </div>
         <footer class="g2-dialog__footer">
-          <button type="button" class="g2-btn" @click="logsOpen = false">Close</button>
+          <button type="button" class="g2-btn" @click="logsOpen = false" x-text="t('common.close', 'Close')"></button>
         </footer>
       </div>
     </div>
 
     <!-- COMMANDS LIST -->
     <div x-show="cmdsOpen" x-cloak class="g2-overlay" @click.self="closeCommands()">
-      <div class="g2-dialog g2-dialog--xl" role="dialog" aria-label="Sandbox commands">
+      <div class="g2-dialog g2-dialog--xl" role="dialog" :aria-label="t('sandboxes.commandsTitle', 'Sandbox commands')">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title">Sandbox commands</h2>
-          <button type="button" class="g2-icon-btn" @click="closeCommands()" aria-label="Close">✕</button>
+          <h2 class="g2-dialog__title" x-text="t('sandboxes.commandsTitle', 'Sandbox commands')"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeCommands()" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <div class="g2-dialog__body">
-          <p class="g2-dialog__text">Commands for <strong x-text="cmdsLabel"></strong>. Publish after edits so MCP pods reload the snapshot.</p>
+          <p class="g2-dialog__text" x-text="t('sandboxes.commandsIntro', 'Commands for {name}. Publish after edits so MCP pods reload the snapshot.', { name: cmdsLabel })"></p>
           <div class="g2-header-actions" style="justify-content:flex-end">
-            <button type="button" class="g2-btn g2-btn--primary" @click="openCommandForm()">+ Add command</button>
+            <button type="button" class="g2-btn g2-btn--primary" @click="openCommandForm()" x-text="'+ ' + t('sandboxes.addCommand', 'Add command')"></button>
           </div>
           <div class="g2-table-wrap">
             <table class="g2-table">
               <thead>
                 <tr>
-                  <th>Command</th>
-                  <th>Timeout</th>
-                  <th class="g2-table__th-actions">Actions</th>
+                  <th x-text="t('sandboxes.colCommand', 'Command')"></th>
+                  <th x-text="t('sandboxes.colTimeout', 'Timeout')"></th>
+                  <th class="g2-table__th-actions" x-text="t('sandboxes.colActions', 'Actions')"></th>
                 </tr>
               </thead>
               <tbody>
-                <tr x-show="!activeCmds.length"><td colspan="3" class="g2-cell-muted">No commands yet.</td></tr>
+                <tr x-show="!activeCmds.length"><td colspan="3" class="g2-cell-muted" x-text="t('sandboxes.noCommandsYet', 'No commands yet.')"></td></tr>
                 <template x-for="c in activeCmds" :key="c.id">
                   <tr>
                     <td>
                       <span class="g2-cell-mono g2-cell-name" x-text="c.name"></span>
-                      <span x-show="c.enabled === false" class="g2-badge g2-badge--neutral">disabled</span>
+                      <span x-show="c.enabled === false" class="g2-badge g2-badge--neutral" x-text="t('sandboxes.disabledBadge', 'disabled')"></span>
                       <div class="g2-cell-muted g2-cell-sub" x-text="pgText(c.description)"></div>
                     </td>
                     <td class="g2-cell-muted" x-text="`${c.executionTimeoutSec ?? c.execution_timeout_sec ?? 30}s`"></td>
                     <td class="g2-table__td-actions">
-                      <button type="button" class="g2-icon-btn" title="Edit" @click="openCommandForm(c)">✏️</button>
-                      <button type="button" class="g2-icon-btn" title="Test" @click="openTest(c)">▶</button>
-                      <button type="button" class="g2-icon-btn" title="Create MCP tool" @click="openWizard(c)">🛠</button>
-                      <button type="button" class="g2-icon-btn g2-icon-btn--danger" title="Delete" @click="deleteCommand(c)">🗑</button>
+                      <button type="button" class="g2-icon-btn" :title="t('sandboxes.titleEdit', 'Edit')" @click="openCommandForm(c)">✏️</button>
+                      <button type="button" class="g2-icon-btn" :title="t('sandboxes.titleTest', 'Test')" @click="openTest(c)">▶</button>
+                      <button type="button" class="g2-icon-btn" :title="t('sandboxes.titleCreateMcpTool', 'Create MCP tool')" @click="openWizard(c)">🛠</button>
+                      <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('sandboxes.titleDelete', 'Delete')" @click="deleteCommand(c)">🗑</button>
                     </td>
                   </tr>
                 </template>
@@ -315,7 +319,7 @@ export const prerender = true;
           </div>
         </div>
         <footer class="g2-dialog__footer">
-          <button type="button" class="g2-btn" @click="closeCommands()">Close</button>
+          <button type="button" class="g2-btn" @click="closeCommands()" x-text="t('common.close', 'Close')"></button>
         </footer>
       </div>
     </div>
@@ -372,7 +376,7 @@ export const prerender = true;
                 </div>
               </template>
             </div>
-            <div class="g2-code-editor-shell g2-code-editor-shell--resizable" title="Drag the bottom edge to resize">
+            <div class="g2-code-editor-shell g2-code-editor-shell--resizable" :title="t('sandboxes.editorResizeTitle', 'Drag the bottom edge to resize')">
               <div id="v2-sb-cmd-source" class="g2-code-editor-mount g2-code-editor-mount--fill"></div>
             </div>
             <p class="g2-field__hint" x-html="sourceHint"></p>
@@ -441,7 +445,7 @@ export const prerender = true;
                   x-text="fmtDuration(cmdTestMs)"
                   data-testid="v2-sandboxes-cmd-test-ms"
                 ></span>
-                <span class="g2-badge g2-badge--neutral" x-text="cmdTestIsJson ? 'JSON' : 'text'"></span>
+                  <span class="g2-badge g2-badge--neutral" x-text="cmdTestIsJson ? t('sandboxes.resultJson', 'JSON') : t('sandboxes.resultText', 'text')"></span>
               </div>
               <div
                 x-show="cmdTestIsJson"
@@ -485,15 +489,15 @@ export const prerender = true;
 
     <!-- TEST COMMAND -->
     <div x-show="testOpen" x-cloak class="g2-overlay" @click.self="closeTest()">
-      <div class="g2-dialog" role="dialog" aria-label="Test command">
+      <div class="g2-dialog" role="dialog" :aria-label="t('sandboxes.testCommandTitle', 'Test command')">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title">Test command</h2>
-          <button type="button" class="g2-icon-btn" @click="closeTest()" aria-label="Close">✕</button>
+          <h2 class="g2-dialog__title" x-text="t('sandboxes.testCommandTitle', 'Test command')"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeTest()" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <div class="g2-dialog__body">
-          <p class="g2-dialog__text">Invoke <code class="g2-cell-mono" x-text="testLabel"></code> on the running MCP pod.</p>
+          <p class="g2-dialog__text" x-text="t('sandboxes.testCommandIntro', 'Invoke {name} on the running MCP pod.', { name: testLabel })"></p>
           <div class="g2-field">
-            <span class="g2-field__label">Arguments (JSON)</span>
+            <span class="g2-field__label" x-text="t('sandboxes.testArgs', 'Arguments (JSON)')"></span>
             <div id="v2-sb-test-args" class="g2-code-editor-mount"></div>
           </div>
           <div x-show="testHasResult" x-cloak class="g2-cmd-test__result" data-testid="v2-sandboxes-test-result">
@@ -504,7 +508,7 @@ export const prerender = true;
                 x-show="testMs != null"
                 x-text="fmtDuration(testMs)"
               ></span>
-              <span class="g2-badge g2-badge--neutral" x-text="testIsJson ? 'JSON' : 'text'"></span>
+              <span class="g2-badge g2-badge--neutral" x-text="testIsJson ? t('sandboxes.resultJson', 'JSON') : t('sandboxes.resultText', 'text')"></span>
             </div>
             <div x-show="testIsJson" class="g2-json-tree" x-html="testTreeHtml"></div>
             <pre x-show="!testIsJson" class="g2-pre g2-pre--tall g2-pre--code" x-text="testResult"></pre>
@@ -526,29 +530,29 @@ export const prerender = true;
           </div>
         </div>
         <footer class="g2-dialog__footer">
-          <button type="button" class="g2-btn" @click="closeTest()">Close</button>
-          <button type="button" class="g2-btn g2-btn--primary" @click="runTest()" :disabled="!!saving" x-text="saving ? 'Running…' : 'Run test'"></button>
+          <button type="button" class="g2-btn" @click="closeTest()" x-text="t('common.close', 'Close')"></button>
+          <button type="button" class="g2-btn g2-btn--primary" @click="runTest()" :disabled="!!saving" x-text="saving ? t('sandboxes.testing', 'Running…') : t('sandboxes.runTest', 'Run test')"></button>
         </footer>
       </div>
     </div>
 
     <!-- TOOL WIZARD -->
     <div x-show="wizOpen" x-cloak class="g2-overlay" @click.self="wizOpen = false">
-      <div class="g2-dialog" role="dialog" aria-label="Create MCP tool">
+      <div class="g2-dialog" role="dialog" :aria-label="t('sandboxes.wizardTitle', 'Create MCP tool')">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title">Create MCP tool</h2>
-          <button type="button" class="g2-icon-btn" @click="wizOpen = false" aria-label="Close">✕</button>
+          <h2 class="g2-dialog__title" x-text="t('sandboxes.wizardTitle', 'Create MCP tool')"></h2>
+          <button type="button" class="g2-icon-btn" @click="wizOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <form class="g2-dialog__body" @submit.prevent="submitWizard()">
-          <p class="g2-dialog__text">Registers an MCP tool pointing at command <code class="g2-cell-mono" x-text="wizForm.mcpTool"></code>.</p>
-          <label class="g2-field"><span class="g2-field__label">Tool name</span><input x-model="wizForm.name" required class="g2-input" /></label>
-          <label class="g2-field"><span class="g2-field__label">MCP server name</span><input x-model="wizForm.mcpServer" required class="g2-input g2-cell-mono" /></label>
-          <label class="g2-field"><span class="g2-field__label">MCP tool name</span><input x-model="wizForm.mcpTool" required class="g2-input g2-cell-mono" /></label>
-          <label class="g2-field"><span class="g2-field__label">Timeout (seconds)</span><input x-model.number="wizForm.timeoutSec" type="number" min="1" max="600" class="g2-input" /></label>
+          <p class="g2-dialog__text" x-text="t('sandboxes.wizardIntro', 'Registers an MCP tool pointing at command {name}.', { name: wizForm.mcpTool })"></p>
+          <label class="g2-field"><span class="g2-field__label" x-text="t('sandboxes.toolName', 'Tool name')"></span><input x-model="wizForm.name" required class="g2-input" /></label>
+          <label class="g2-field"><span class="g2-field__label" x-text="t('sandboxes.mcpServerName', 'MCP server name')"></span><input x-model="wizForm.mcpServer" required class="g2-input g2-cell-mono" /></label>
+          <label class="g2-field"><span class="g2-field__label" x-text="t('sandboxes.mcpToolName', 'MCP tool name')"></span><input x-model="wizForm.mcpTool" required class="g2-input g2-cell-mono" /></label>
+          <label class="g2-field"><span class="g2-field__label" x-text="t('sandboxes.timeoutSec', 'Timeout (seconds)')"></span><input x-model.number="wizForm.timeoutSec" type="number" min="1" max="600" class="g2-input" /></label>
           <div class="g2-field">
-            <span class="g2-field__label">Assign to agents (optional)</span>
+            <span class="g2-field__label" x-text="t('sandboxes.assignAgents', 'Assign to agents (optional)')"></span>
             <div class="g2-check-list">
-              <p x-show="!agents.length" class="g2-cell-muted">No agents found.</p>
+              <p x-show="!agents.length" class="g2-cell-muted" x-text="t('sandboxes.noAgents', 'No agents found.')"></p>
               <template x-for="a in agents" :key="a.id">
                 <label class="g2-check">
                   <input type="checkbox" class="g2-checkbox" :checked="wizForm.agentIds.includes(a.id)" @change="toggleWizAgent(a.id)" />
@@ -559,8 +563,8 @@ export const prerender = true;
           </div>
           <p x-show="error" x-cloak class="g2-error" x-text="error"></p>
           <footer class="g2-dialog__footer">
-            <button type="button" class="g2-btn" @click="wizOpen = false">Cancel</button>
-            <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving" x-text="saving ? 'Creating…' : 'Create tool'"></button>
+            <button type="button" class="g2-btn" @click="wizOpen = false" x-text="t('common.cancel', 'Cancel')"></button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving" x-text="saving ? t('sandboxes.creating', 'Creating…') : t('sandboxes.createTool', 'Create tool')"></button>
           </footer>
         </form>
       </div>
@@ -682,6 +686,13 @@ export const prerender = true;
         replicasOf(s) {
           const n = Number(this.parseConfig(s.config).replicas);
           return Number.isFinite(n) ? n : 1;
+        },
+        replicasConfiguredLabel(s) {
+          const n = this.replicasOf(s);
+          if (n === 1) {
+            return this.t('sandboxes.replicasConfigured', '{n} replica configured', { n });
+          }
+          return this.t('sandboxes.replicasConfiguredPlural', '{n} replicas configured', { n });
         },
         isPublished(s) { return !!(s.publishedAt || s.published_at); },
         statusLabel(s) { return String(s.status || 'draft').toLowerCase(); },
@@ -896,7 +907,7 @@ export const prerender = true;
           const total = this.podTotal(s);
           if (total == null) return '';
           const ready = this.podReady(s);
-          return `${ready} ready of ${total} pod${total === 1 ? '' : 's'}`;
+          return this.t('sandboxes.podsReadyTip', '{ready} ready of {total} pod(s)', { ready, total });
         },
         podClass(s) {
           const total = this.podTotal(s);
@@ -907,7 +918,7 @@ export const prerender = true;
         },
         formatCPU(milli) {
           if (milli == null || milli <= 0) return '—';
-          if (milli >= 1000) return (milli / 1000).toFixed(2) + ' cores';
+          if (milli >= 1000) return (milli / 1000).toFixed(2) + ' ' + this.t('sandboxes.cores', 'cores');
           return milli + 'm';
         },
         formatMem(bytes) {
@@ -1145,7 +1156,7 @@ export const prerender = true;
         },
         async save() {
           if (!this.form.name.trim()) {
-            this.error = 'Name is required.';
+            this.error = this.t('sandboxes.nameRequired', 'Name is required.');
             return;
           }
           this.saving = true;
@@ -1173,13 +1184,13 @@ export const prerender = true;
             });
             if (!res.ok) {
               const data = await res.json().catch(() => ({}));
-              this.error = data.error || 'Could not save the sandbox.';
+              this.error = data.error || this.t('sandboxes.saveFailed', 'Could not save the sandbox.');
               return;
             }
             this.modalOpen = false;
             await this.load();
           } catch (_e) {
-            this.error = 'An error occurred. Try again.';
+            this.error = this.t('sandboxes.genericError', 'An error occurred. Try again.');
           } finally {
             this.saving = false;
           }
@@ -1208,7 +1219,7 @@ export const prerender = true;
           if (!sb) return;
           const replicas = Number(this.deployForm.replicas);
           if (!Number.isFinite(replicas) || replicas < 0 || replicas > 10) {
-            this.error = 'Replicas must be between 0 and 10.';
+            this.error = this.t('sandboxes.replicasRange', 'Replicas must be between 0 and 10.');
             return;
           }
           const existing = this.parseConfig(sb.config);
@@ -1234,19 +1245,19 @@ export const prerender = true;
             });
             if (!putRes.ok) {
               const data = await putRes.json().catch(() => ({}));
-              this.error = data.error || 'Could not save deploy config.';
+              this.error = data.error || this.t('sandboxes.deployConfigFailed', 'Could not save deploy config.');
               return;
             }
             const res = await fetch('/api/v1/sandboxes/' + this.deployId + '/deploy', { method: 'POST', credentials: 'include' });
             if (!res.ok) {
               const data = await res.json().catch(() => ({}));
-              this.error = data.error || 'Deploy failed.';
+              this.error = data.error || this.t('sandboxes.deployFailed', 'Deploy failed.');
               return;
             }
             this.deployOpen = false;
             await this.load();
           } catch (_e) {
-            this.error = 'Deploy failed.';
+            this.error = this.t('sandboxes.deployFailed', 'Deploy failed.');
           } finally {
             this.saving = false;
           }
@@ -1255,70 +1266,103 @@ export const prerender = true;
         async publish(s) {
           const n = this.cmdsOf(s).length;
           const ok = await window.sofiaConfirm({
-            title: 'Publish sandbox',
-            message: `Publish ${n} command(s) so MCP pods reload from the API (~30s)?`,
-            confirmText: 'Publish',
+            title: this.t('sandboxes.publishTitle', 'Publish sandbox'),
+            message: this.t('sandboxes.publishConfirm', 'Publish {n} command(s) so MCP pods reload from the API (~30s)?', { n }),
+            confirmText: this.t('sandboxes.publishConfirmBtn', 'Publish'),
           });
           if (!ok) return;
           const res = await fetch('/api/v1/sandboxes/' + s.id + '/publish', { method: 'POST', credentials: 'include' });
-          if (!res.ok) this.actionError = 'Publish failed.';
+          if (!res.ok) this.actionError = this.t('sandboxes.publishFailed', 'Publish failed.');
           await this.load();
         },
         async stop(s) {
           const ok = await window.sofiaConfirm({
-            title: 'Stop sandbox',
-            message: `Scale ${s.name} to 0 replicas?`,
-            confirmText: 'Stop',
+            title: this.t('sandboxes.stopTitle', 'Stop sandbox'),
+            message: this.t('sandboxes.stopConfirm', 'Scale {name} to 0 replicas?', { name: s.name }),
+            confirmText: this.t('sandboxes.stopConfirmBtn', 'Stop'),
             danger: true,
           });
           if (!ok) return;
           const res = await fetch('/api/v1/sandboxes/' + s.id + '/stop', { method: 'POST', credentials: 'include' });
-          if (!res.ok) this.actionError = 'Stop failed.';
+          if (!res.ok) this.actionError = this.t('sandboxes.stopFailed', 'Stop failed.');
           await this.load();
         },
         async restart(s) {
           const res = await fetch('/api/v1/sandboxes/' + s.id + '/restart', { method: 'POST', credentials: 'include' });
-          if (!res.ok) this.actionError = 'Restart failed.';
+          if (!res.ok) this.actionError = this.t('sandboxes.restartFailed', 'Restart failed.');
           await this.load();
         },
         async openLogs(s) {
-          this.logsText = 'Loading…';
+          this.logsText = this.t('common.loading', 'Loading…');
           this.logsOpen = true;
           const res = await fetch('/api/v1/sandboxes/' + s.id + '/logs?tail=300', { credentials: 'include' });
           const data = await res.json().catch(() => ({}));
-          this.logsText = res.ok ? (data.logs || '') : ('Failed: ' + (data.error || res.status));
+          this.logsText = res.ok
+            ? (data.logs || '')
+            : this.t('sandboxes.logsFailed', 'Failed: {detail}', { detail: data.error || res.status });
         },
 
         async openDelete(s) {
-          const ok = await window.sofiaConfirm({
-            title: 'Delete sandbox',
-            message: `Delete ${s.name} and all its commands? This can't be undone.`,
-            confirmText: 'Delete',
-            danger: true,
-          });
+          this.actionMenu = '';
+          const ok = window.sofiaConfirm
+            ? await window.sofiaConfirm({
+                title: this.t('sandboxes.deleteConfirmTitle', 'Delete sandbox'),
+                message: this.t(
+                  'sandboxes.deleteConfirmMsg',
+                  'Delete sandbox "{name}"? This removes the sandbox, its commands, published MCP snapshot, and Kubernetes deployment. This cannot be undone.',
+                  { name: s.name },
+                ),
+                confirmText: this.t('common.delete', 'Delete'),
+                danger: true,
+              })
+            : false;
           if (!ok) return;
           this.saving = true;
+          this.error = '';
           try {
-            await fetch('/api/v1/sandboxes/' + s.id, { method: 'DELETE', credentials: 'include' });
+            const res = await fetch('/api/v1/sandboxes/' + s.id, { method: 'DELETE', credentials: 'include' });
+            if (!res.ok && res.status !== 204) {
+              const data = await res.json().catch(() => ({}));
+              this.error = data.error || this.t('sandboxes.deleteFailed', 'Could not delete the sandbox.');
+              return;
+            }
             await this.load();
+          } catch (_e) {
+            this.error = this.t('sandboxes.deleteFailed', 'Could not delete the sandbox.');
           } finally {
             this.saving = false;
           }
         },
         async bulkDelete() {
           if (!this.selectedIds.length) return;
-          const ok = await window.sofiaConfirm({
-            title: 'Delete sandboxes',
-            message: `Delete ${this.selectedIds.length} sandbox(es) and their commands? This can't be undone.`,
-            confirmText: 'Delete',
-            danger: true,
-          });
+          this.actionMenu = '';
+          const ok = window.sofiaConfirm
+            ? await window.sofiaConfirm({
+                title: this.t('sandboxes.deleteConfirmTitleBulk', 'Delete sandboxes'),
+                message: this.t(
+                  'sandboxes.bulkDeleteConfirm',
+                  'Delete {n} sandbox(es)? This removes each sandbox, its commands, published MCP snapshot, and Kubernetes deployment.',
+                  { n: this.selectedIds.length },
+                ),
+                confirmText: this.t('common.delete', 'Delete'),
+                danger: true,
+              })
+            : false;
           if (!ok) return;
           this.saving = true;
+          this.error = '';
           try {
-            await Promise.all(this.selectedIds.map((id) => fetch('/api/v1/sandboxes/' + id, { method: 'DELETE', credentials: 'include' })));
+            const results = await Promise.all(
+              this.selectedIds.map((id) => fetch('/api/v1/sandboxes/' + id, { method: 'DELETE', credentials: 'include' }))
+            );
+            const failed = results.filter((r) => !r.ok && r.status !== 204);
+            if (failed.length) {
+              this.error = this.t('sandboxes.bulkDeletePartial', 'Could not delete {n} sandbox(es).', { n: failed.length });
+            }
             this.selectedIds = [];
             await this.load();
+          } catch (_e) {
+            this.error = this.t('sandboxes.bulkDeleteFailed', 'Could not delete the sandboxes.');
           } finally {
             this.saving = false;
           }
@@ -1675,9 +1719,9 @@ export const prerender = true;
         },
         async deleteCommand(c) {
           const ok = await window.sofiaConfirm({
-            title: 'Delete command',
-            message: `Delete command ${c.name}?`,
-            confirmText: 'Delete',
+            title: this.t('sandboxes.deleteCommandTitle', 'Delete command'),
+            message: this.t('sandboxes.deleteCommandConfirm', 'Delete command {name}?', { name: c.name }),
+            confirmText: this.t('common.delete', 'Delete'),
             danger: true,
           });
           if (!ok) return;
@@ -1794,7 +1838,7 @@ export const prerender = true;
             });
             if (!res.ok) {
               const data = await res.json().catch(() => ({}));
-              this.error = data.error || 'Could not create the tool.';
+              this.error = data.error || this.t('sandboxes.createToolFailed', 'Could not create the tool.');
               return;
             }
             const tool = await res.json();
@@ -1812,7 +1856,7 @@ export const prerender = true;
             }
             this.wizOpen = false;
           } catch (_e) {
-            this.error = 'Could not create the tool.';
+            this.error = this.t('sandboxes.createToolFailed', 'Could not create the tool.');
           } finally {
             this.saving = false;
           }

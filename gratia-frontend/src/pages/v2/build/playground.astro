@@ -11,8 +11,8 @@ export const prerender = true;
   <div class="g2-page" x-data="g2Playground()" x-init="load()">
     <header class="g2-page__header">
       <div>
-        <h1 class="g2-page__title">Playground</h1>
-        <p class="g2-page__sub">Converse with agents or LLMs using your knowledge base.</p>
+        <h1 class="g2-page__title" x-text="t('playground.title', 'Playground')"></h1>
+        <p class="g2-page__sub" x-text="t('playground.subtitle', 'Converse with agents or LLMs using your knowledge base.')"></p>
       </div>
     </header>
 
@@ -20,20 +20,20 @@ export const prerender = true;
     <div class="g2-toolbar">
       <span class="g2-toolbar__icon">🎯</span>
       <select x-model="targetId" class="g2-input g2-input--select g2-input--grow" data-testid="v2-playground-target">
-        <option value="">Select agent or LLM…</option>
-        <optgroup label="Agents">
+        <option value="" x-text="t('playground.selectTarget', 'Select agent or LLM…')"></option>
+        <optgroup :label="t('playground.optgroupAgents', 'Agents')">
           <template x-for="a in agents" :key="a.id">
-            <option :value="'agent:' + a.id" x-text="`${a.name} (agent)`"></option>
+            <option :value="'agent:' + a.id" x-text="t('playground.agentOption', '{name} (agent)', { name: a.name })"></option>
           </template>
         </optgroup>
-        <optgroup label="Models">
+        <optgroup :label="t('playground.optgroupModels', 'Models')">
           <template x-for="l in llms" :key="l.id">
             <option :value="'llm:' + l.id" x-text="`${l.name} — ${l.provider}`"></option>
           </template>
         </optgroup>
       </select>
       <button type="button" class="g2-btn g2-btn--primary" @click="startConversation()" :disabled="!!(!targetId || busy || loadingSessions)" data-testid="v2-playground-new">
-        + New conversation
+        <span x-text="'+ ' + t('playground.newConversation', 'New conversation')"></span>
       </button>
       <button
         type="button"
@@ -51,7 +51,7 @@ export const prerender = true;
     <div class="g2-pg-layout">
       <!-- Sidebar: sessions -->
       <div class="g2-pg-side">
-        <div class="g2-block-title">Conversations</div>
+        <div class="g2-block-title" x-text="t('playground.conversations', 'Conversations')"></div>
         <div class="g2-session-list">
           <template x-for="s in sessions" :key="s.id">
             <div
@@ -60,35 +60,34 @@ export const prerender = true;
               data-testid="v2-playground-session"
             >
               <button type="button" class="g2-session-item__main" @click="openSession(s)">
-                <span class="g2-session-item__title" x-text="truncate(s.title || 'Untitled', 32)"></span>
+                <span class="g2-session-item__title" x-text="truncate(s.title || t('playground.untitled', 'Untitled'), 32)"></span>
                 <span class="g2-session-item__meta" x-text="targetOf(s)"></span>
               </button>
               <button
                 type="button"
                 class="g2-session-item__del"
-                title="Delete conversation"
-                aria-label="Delete conversation"
+                :title="t('playground.deleteConversation', 'Delete conversation')"
+                :aria-label="t('playground.deleteConversation', 'Delete conversation')"
                 @click.stop="deleteSession(s)"
                 :disabled="!!busy"
                 data-testid="v2-playground-session-delete"
               >🗑</button>
             </div>
           </template>
-          <p x-show="!loadingSessions && !sessions.length" class="g2-empty">No conversations yet.</p>
-          <div x-show="loadingSessions" class="g2-empty">Loading…</div>
+          <p x-show="!loadingSessions && !sessions.length" class="g2-empty" x-text="t('playground.noConversations', 'No conversations yet.')"></p>
+          <div x-show="loadingSessions" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
         </div>
       </div>
 
       <!-- Main chat -->
       <div class="g2-pg-main">
-        <div x-show="!currentId" class="g2-empty">
-          Select an agent or model and click New conversation, or open one from the list.
+        <div x-show="!currentId" class="g2-empty" x-text="t('playground.emptyHint', 'Select an agent or model and click New conversation, or open one from the list.')">
         </div>
 
         <template x-if="currentId">
           <div class="g2-pg-chat-bar">
             <div class="g2-pg-chat-bar__info">
-              <span class="g2-pg-chat-bar__title" x-text="truncate(currentSession()?.title || 'Untitled', 48)"></span>
+              <span class="g2-pg-chat-bar__title" x-text="truncate(currentSession()?.title || t('playground.untitled', 'Untitled'), 48)"></span>
               <span class="g2-pg-chat-bar__meta" x-text="targetOf(currentSession() || {})"></span>
             </div>
             <div class="g2-pg-chat-bar__actions">
@@ -106,7 +105,8 @@ export const prerender = true;
                 @click="deleteSession(currentSession())"
                 :disabled="!!busy"
                 data-testid="v2-playground-delete-current"
-              >Delete</button>
+                x-text="t('playground.delete', 'Delete')"
+              ></button>
             </div>
           </div>
         </template>
@@ -115,59 +115,56 @@ export const prerender = true;
           <div class="g2-thread">
             <template x-for="m in messages" :key="m.id || $index">
               <div class="g2-msg" :class="m.role === 'user' ? 'g2-msg--user' : 'g2-msg--assistant'">
-                <span class="g2-msg__role" x-text="m.role === 'user' ? 'You' : (m.role || 'assistant')"></span>
+                <span class="g2-msg__role" x-text="m.role === 'user' ? t('playground.you', 'You') : (m.role || 'assistant')"></span>
                 <template x-if="m.role === 'assistant'">
                   <div class="g2-msg__meta" x-show="m.tokens || m.latency_ms != null || (m.tools && m.tools.length) || (m.knowledges && m.knowledges.length) || m.reasoningContent">
-                    <span class="g2-meta-badge" x-show="m.tokens" x-text="tokensLabel(m)"></span>
-                    <span class="g2-meta-badge" x-show="m.latency_ms != null" x-text="latencyLabel(m)"></span>
-                    <button type="button" class="g2-meta-toggle" x-show="m.tools && m.tools.length" :class="mDetOpen(m, 'tools') ? 'g2-meta-toggle--open' : ''" @click="toggleDet(m.id, 'tools')">
-                      <span x-text="`🛠 Tools (${m.tools.length})`"></span>
-                    </button>
-                    <button type="button" class="g2-meta-toggle" x-show="m.knowledges && m.knowledges.length" :class="mDetOpen(m, 'kb') ? 'g2-meta-toggle--open' : ''" @click="toggleDet(m.id, 'kb')">
-                      <span x-text="`📚 Knowledge (${m.knowledges.length})`"></span>
-                    </button>
-                    <button type="button" class="g2-meta-toggle" x-show="m.reasoningContent" :class="mDetOpen(m, 'think') ? 'g2-meta-toggle--open' : ''" @click="toggleDet(m.id, 'think')">
-                      <span>🧠 Thinking</span>
-                    </button>
+                    <div class="g2-msg__meta-row">
+                      <span class="g2-meta-badge" x-show="m.tokens" x-text="tokensLabel(m)"></span>
+                      <span class="g2-meta-badge" x-show="m.latency_ms != null" x-text="latencyLabel(m)"></span>
+                      <button type="button" class="g2-meta-toggle" x-show="m.tools && m.tools.length" :class="mDetOpen(m, 'tools') ? 'g2-meta-toggle--open' : ''" @click="toggleDet(m.id, 'tools')">
+                        <span x-text="'🛠 ' + t('playground.tools', 'Tools ({n})', { n: m.tools.length })"></span>
+                      </button>
+                      <button type="button" class="g2-meta-toggle" x-show="m.knowledges && m.knowledges.length" :class="mDetOpen(m, 'kb') ? 'g2-meta-toggle--open' : ''" @click="toggleDet(m.id, 'kb')">
+                        <span x-text="'📚 ' + t('playground.knowledge', 'Knowledge ({n})', { n: m.knowledges.length })"></span>
+                      </button>
+                      <button type="button" class="g2-meta-toggle" x-show="m.reasoningContent" :class="mDetOpen(m, 'think') ? 'g2-meta-toggle--open' : ''" @click="toggleDet(m.id, 'think')">
+                        <span x-text="'🧠 ' + t('playground.thinking', 'Thinking')"></span>
+                      </button>
+                    </div>
+                    <!-- Tools panel sits directly under the Tools toggle (not below the message body). -->
+                    <div class="g2-msg__detail" x-show="mDetOpen(m, 'tools')" x-cloak>
+                      <template x-for="(t, ti) in (m.tools || [])" :key="toolRowKey(m, t, ti)">
+                        <div class="g2-tool-item">
+                          <div class="g2-tool-item__head">
+                            <span class="g2-cell-mono" x-text="toolTitle(t, ti)"></span>
+                            <span class="g2-cell-muted" x-text="t.backend || t.tool_type || t.mcp_server || ''"></span>
+                          </div>
+                          <div class="g2-pre" x-show="t.args" x-text="t.args"></div>
+                          <div class="g2-pre" x-show="t.result" x-text="t.result"></div>
+                        </div>
+                      </template>
+                    </div>
+                    <div class="g2-msg__detail" x-show="mDetOpen(m, 'kb')" x-cloak>
+                      <template x-for="(k, ki) in (m.knowledges || [])" :key="(m.id || 'm') + '-kb-' + ki">
+                        <div class="g2-tool-item">
+                          <div class="g2-tool-item__head">
+                            <span class="g2-cell-name" x-text="k.name || k.collection || k.collection_id || k.id"></span>
+                            <span class="g2-cell-muted" x-text="kbMeta(k)"></span>
+                          </div>
+                          <div class="g2-cell-muted" x-show="k.chunks != null" x-text="t('playground.chunksVia', '{n} chunks · via {via}', { n: k.chunks, via: k.via || 'RAG' })"></div>
+                        </div>
+                      </template>
+                    </div>
+                    <div class="g2-msg__detail" x-show="mDetOpen(m, 'think')" x-cloak>
+                      <div class="g2-pre" x-text="m.reasoningContent"></div>
+                    </div>
                   </div>
                 </template>
                 <div class="g2-msg__text" x-text="blockText(m)" x-show="blockText(m)"></div>
-                <template x-if="m.role === 'assistant' && mDetOpen(m, 'tools')">
-                  <div class="g2-msg__detail">
-                    <template x-for="t in (m.tools || [])" :key="t.id || t.name || $index">
-                      <div class="g2-tool-item">
-                        <div class="g2-tool-item__head">
-                          <span class="g2-cell-mono" x-text="t.name || 'tool'"></span>
-                          <span class="g2-cell-muted" x-text="t.backend || t.tool_type || t.mcp_server || ''"></span>
-                        </div>
-                        <div class="g2-pre" x-show="t.args" x-text="t.args"></div>
-                        <div class="g2-pre" x-show="t.result" x-text="t.result"></div>
-                      </div>
-                    </template>
-                  </div>
-                </template>
-                <template x-if="m.role === 'assistant' && mDetOpen(m, 'kb')">
-                  <div class="g2-msg__detail">
-                    <template x-for="k in (m.knowledges || [])" :key="k.id ?? k.collection_id ?? $index">
-                      <div class="g2-tool-item">
-                        <div class="g2-tool-item__head">
-                          <span class="g2-cell-name" x-text="k.name || k.collection || k.collection_id || k.id"></span>
-                          <span class="g2-cell-muted" x-text="kbMeta(k)"></span>
-                        </div>
-                        <div class="g2-cell-muted" x-show="k.chunks != null" x-text="`${k.chunks} chunks · via ${k.via || 'RAG'}`"></div>
-                      </div>
-                    </template>
-                  </div>
-                </template>
-                <template x-if="m.role === 'assistant' && mDetOpen(m, 'think')">
-                  <div class="g2-msg__detail">
-                    <div class="g2-pre" x-text="m.reasoningContent"></div>
-                  </div>
-                </template>
               </div>
             </template>
-            <p x-show="!loadingMessages && !messages.length" class="g2-empty">No messages yet. Send the first one below.</p>
-            <div x-show="loadingMessages" class="g2-empty">Loading…</div>
+            <p x-show="!loadingMessages && !messages.length" class="g2-empty" x-text="t('playground.noMessages', 'No messages yet. Send the first one below.')"></p>
+            <div x-show="loadingMessages" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
           </div>
         </template>
 
@@ -176,17 +173,16 @@ export const prerender = true;
             <textarea
               x-model="draft"
               rows="2"
-              placeholder="Type your message…"
+              :placeholder="t('playground.inputPlaceholder', 'Type your message…')"
               class="g2-input"
               style="resize:none;"
               data-testid="v2-playground-input"
             ></textarea>
-            <button type="submit" class="g2-btn g2-btn--primary" :disabled="!!(busy || !draft.trim())" data-testid="v2-playground-send">
-              Send
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="!!(busy || !draft.trim())" data-testid="v2-playground-send" x-text="t('playground.send', 'Send')">
             </button>
           </form>
           <p x-show="chatError" x-cloak class="g2-error" x-text="chatError" data-testid="v2-playground-chat-error"></p>
-          <p x-show="busy" class="g2-empty g2-pg-thinking">Thinking…</p>
+          <p x-show="busy" class="g2-empty g2-pg-thinking" x-text="t('playground.thinkingEllipsis', 'Thinking…')"></p>
         </template>
       </div>
     </div>
@@ -209,16 +205,19 @@ export const prerender = true;
         providers: {},
         openDets: {},
 
+        t(key, fallback, params) {
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
         targetOf(s) {
           const agentId = s.agentId || s.agent_id;
           if (agentId) {
             const a = this.agents.find((x) => x.id === agentId);
-            return 'Agent — ' + (a ? a.name : agentId);
+            return this.t('playground.targetAgent', 'Agent — {name}', { name: a ? a.name : agentId });
           }
           const llmId = s.llmId || s.llm_id;
           if (llmId) {
             const l = this.llms.find((x) => x.id === llmId);
-            return 'Model — ' + (l ? l.name : llmId);
+            return this.t('playground.targetModel', 'Model — {name}', { name: l ? l.name : llmId });
           }
           return '—';
         },
@@ -230,20 +229,25 @@ export const prerender = true;
           return '';
         },
         truncate(s, n) {
-          if (!s) return 'Untitled';
+          if (!s) return this.t('playground.untitled', 'Untitled');
           const str = String(s);
           return str.length > n ? str.slice(0, n) + '…' : str;
         },
 
         tokensLabel(m) {
-          const t = m.tokens;
-          if (!t) return '';
-          const input = t.input ?? t.input_tokens ?? t.prompt_tokens ?? t.prompt;
-          const output = t.output ?? t.output_tokens ?? t.completion_tokens ?? t.completion;
-          const total = t.total ?? t.total_tokens;
-          if (input == null && output == null) return total != null ? `${total} tokens` : '';
-          if (output == null) return `${input} in`;
-          return `${this.fmtNum(input)} in · ${this.fmtNum(output)} out`;
+          const tok = m.tokens;
+          if (!tok) return '';
+          const input = tok.input ?? tok.input_tokens ?? tok.prompt_tokens ?? tok.prompt;
+          const output = tok.output ?? tok.output_tokens ?? tok.completion_tokens ?? tok.completion;
+          const total = tok.total ?? tok.total_tokens;
+          if (input == null && output == null) {
+            return total != null ? this.t('playground.tokensTotal', '{n} tokens', { n: total }) : '';
+          }
+          if (output == null) return this.t('playground.tokensIn', '{n} in', { n: input });
+          return this.t('playground.tokensInOut', '{in} in · {out} out', {
+            in: this.fmtNum(input),
+            out: this.fmtNum(output),
+          });
         },
         latencyLabel(m) {
           const ms = m.latency_ms;
@@ -252,7 +256,7 @@ export const prerender = true;
         },
         kbMeta(k) {
           const bits = [];
-          if (k.best_score != null) bits.push(`score ${Number(k.best_score).toFixed(2)}`);
+          if (k.best_score != null) bits.push(this.t('playground.score', 'score {n}', { n: Number(k.best_score).toFixed(2) }));
           if (k.via) bits.push(k.via);
           return bits.filter(Boolean).join(' · ');
         },
@@ -263,6 +267,14 @@ export const prerender = true;
         toggleDet(id, kind) {
           const key = id + ':' + kind;
           this.openDets[key] = !this.openDets[key];
+        },
+        toolRowKey(m, t, ti) {
+          // Unique per invocation — same tool name can appear many times in one turn.
+          return String(m && m.id ? m.id : 'm') + '-tool-' + ti + '-' + String((t && t.name) || 'tool');
+        },
+        toolTitle(t, ti) {
+          const name = (t && t.name) || 'tool';
+          return `#${ti + 1} ${name}`;
         },
         fmtNum(n) {
           const v = Number(n);
@@ -308,7 +320,7 @@ export const prerender = true;
           if (!this.targetId || this.busy) return;
           const [kind, id] = this.targetId.split(':');
           if (!kind || !id) {
-            this.chatError = 'Select a valid agent or model.';
+            this.chatError = this.t('playground.selectValid', 'Select a valid agent or model.');
             return;
           }
           const body = kind === 'agent' ? { agent_id: id } : { llm_id: id };
@@ -327,7 +339,7 @@ export const prerender = true;
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-              this.chatError = data.error || 'Could not start the conversation.';
+              this.chatError = data.error || this.t('playground.startFailed', 'Could not start the conversation.');
               return;
             }
             const newId = data.session_id || data.id;
@@ -336,10 +348,10 @@ export const prerender = true;
               await this.loadSessions();
               await this.loadMessages();
             } else {
-              this.chatError = 'Could not start the conversation.';
+              this.chatError = this.t('playground.startFailed', 'Could not start the conversation.');
             }
           } catch (_e) {
-            this.chatError = 'Connection error.';
+            this.chatError = this.t('playground.connectionError', 'Connection error.');
           } finally {
             this.busy = false;
           }
@@ -384,14 +396,16 @@ export const prerender = true;
           return String(s.llmId || s.llm_id || '');
         },
         editTargetLabel() {
-          if (!this.targetId) return 'Edit';
-          return this.targetId.startsWith('agent:') ? 'Edit agent' : 'Edit model';
+          if (!this.targetId) return this.t('playground.edit', 'Edit');
+          return this.targetId.startsWith('agent:')
+            ? this.t('playground.editAgent', 'Edit agent')
+            : this.t('playground.editModel', 'Edit model');
         },
         editCurrentLabel() {
           const s = this.currentSession();
-          if (this.sessionAgentId(s)) return 'Edit agent';
-          if (this.sessionLlmId(s)) return 'Edit model';
-          return 'Edit';
+          if (this.sessionAgentId(s)) return this.t('playground.editAgent', 'Edit agent');
+          if (this.sessionLlmId(s)) return this.t('playground.editModel', 'Edit model');
+          return this.t('playground.edit', 'Edit');
         },
         sessionEditHref(s) {
           const session = s || this.currentSession();
@@ -418,12 +432,12 @@ export const prerender = true;
         async deleteSession(s) {
           const id = s && s.id;
           if (!id || this.busy) return;
-          const title = this.truncate(s.title || 'Untitled', 40);
+          const title = this.truncate(s.title || this.t('playground.untitled', 'Untitled'), 40);
           const ok = window.sofiaConfirm
             ? await window.sofiaConfirm({
-                title: 'Delete conversation',
-                message: `Delete “${title}”? This cannot be undone.`,
-                confirmText: 'Delete',
+                title: this.t('playground.deleteConversation', 'Delete conversation'),
+                message: this.t('playground.deleteConfirm', 'Delete "{title}"? This cannot be undone.', { title }),
+                confirmText: this.t('common.delete', 'Delete'),
                 danger: true,
               })
             : false;
@@ -437,7 +451,7 @@ export const prerender = true;
             });
             if (!res.ok && res.status !== 204) {
               const data = await res.json().catch(() => ({}));
-              this.chatError = data.error || 'Could not delete the conversation.';
+              this.chatError = data.error || this.t('playground.deleteFailed', 'Could not delete the conversation.');
               return;
             }
             if (this.currentId === id) {
@@ -447,7 +461,7 @@ export const prerender = true;
             }
             await this.loadSessions();
           } catch (_e) {
-            this.chatError = 'Connection error while deleting.';
+            this.chatError = this.t('playground.deleteConnectionError', 'Connection error while deleting.');
           } finally {
             this.busy = false;
           }
@@ -482,7 +496,7 @@ export const prerender = true;
             }
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-              this.chatError = data.error || 'The run failed.';
+              this.chatError = data.error || this.t('playground.runFailed', 'The run failed.');
               this.messages = this.messages.filter((m) => m !== optimistic);
               this.draft = text;
               return;
@@ -491,7 +505,7 @@ export const prerender = true;
             await this.loadMessages();
             await this.loadSessions();
           } catch (_e) {
-            this.chatError = 'Connection error while sending.';
+            this.chatError = this.t('playground.sendConnectionError', 'Connection error while sending.');
             this.messages = this.messages.filter((m) => m !== optimistic);
             this.draft = text;
           } finally {
@@ -561,7 +575,8 @@ export const prerender = true;
     .g2-composer { display: flex; gap: 0.5rem; padding: 0.85rem; border-top: 1px solid var(--g2-border); align-items: flex-end; }
     .g2-composer .g2-input { flex: 1; }
     .g2-pg-thinking { font-style: italic; }
-    .g2-msg__meta { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-bottom: 0.35rem; }
+    .g2-msg__meta { display: flex; flex-direction: column; gap: 0.45rem; margin-bottom: 0.35rem; }
+    .g2-msg__meta-row { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
     .g2-meta-badge {
       font-size: 0.68rem; font-weight: 600; padding: 0.1rem 0.5rem; border-radius: 999px;
       background: var(--g2-surface-3); color: var(--g2-text-2); border: 1px solid var(--g2-border);
@@ -572,7 +587,7 @@ export const prerender = true;
     }
     .g2-meta-toggle:hover { background: var(--g2-surface-2); }
     .g2-meta-toggle--open { background: color-mix(in srgb, var(--g2-brand) 15%, transparent); border-color: var(--g2-ring); color: var(--g2-brand); }
-    .g2-msg__detail { margin-top: 0.4rem; display: flex; flex-direction: column; gap: 0.5rem; }
+    .g2-msg__detail { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; }
     .g2-tool-item {
       background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 6px;
       padding: 0.5rem 0.6rem; display: flex; flex-direction: column; gap: 0.3rem;

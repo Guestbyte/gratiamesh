@@ -148,6 +148,23 @@ Plan: [`PLAN_RESPONSES_API.md`](PLAN_RESPONSES_API.md) · manual: [`PLAYGROUND_R
 
 Fases −1/0 PoC Echo: ver mismo plan · seed `dev-baseline.json` · tests `poc_echo_orchestration_test.go`.
 
+## Sandbox plataforma + UI v2 + hardening (2026-08-24…25)
+
+| Ítem | Nota |
+|------|------|
+| Operator Undeploy + delete limpia K8s | ✅ |
+| Go prebuilt image `gratiamesh-mcp-go` + cache hash comandos | ✅ local (`make mcp-go-image`) |
+| Logs tools/call parity Node/Go (= Python args+result) | ✅ |
+| Seed `workload` / `fibonacci` / `fetch_post` multi-lang | ✅ |
+| CLI sandbox ops | ✅ |
+| UI v2 shell + sandboxes/playground/discover/… | 🟡 en curso · [`gratia-frontend/docs/UI_PLAN.md`](../gratia-frontend/docs/UI_PLAN.md) |
+| Publish-key constant-time + fail-closed + Secret mount | ✅ |
+| Pod securityContext / NetworkPolicy / auth `/mcp` | ⬜ hilo hardening · `SANDBOX_PLAN` §13.6 |
+
+Docs ops: [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) · plan fases: [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) §14.
+
+---
+
 ## MCP PoC / Demo — Fase 2 ✅ (2026-08-22)
 
 | Ítem | Nota |
@@ -156,7 +173,7 @@ Fases −1/0 PoC Echo: ver mismo plan · seed `dev-baseline.json` · tests `poc_
 | Comandos `demo_events`, `demo_attractions` | ✅ |
 | Agente `demo-events` (Demo Tourism) | ✅ |
 
-**Siguiente:** plataforma sandbox genérica — [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) Fase 4 (KEDA / multi-lang / workflows) o Fase 5 (MCP externo). Pack Demo extra no priorizado.
+**Siguiente:** hardening P0 sandboxes (§13.6) + UI v2 parity/E2E · luego [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) Fase 4 (KEDA / workflows) o Fase 5 (MCP externo). Pack Demo extra no priorizado.
 
 ## MCP PoC / Demo — Fase 3 polish (2026-08-22)
 
@@ -181,7 +198,7 @@ Fases −1/0 PoC Echo: ver mismo plan · seed `dev-baseline.json` · tests `poc_
 | Playground scroll sesiones | ✅ |
 | PoC Echo prompts (add + fetch_post obligatorio) | ✅ seed `dev-baseline.json` |
 
-**Pendiente post-Fase 3:** ninguno bloqueante · siguiente = SANDBOX_PLAN Fase 4/5 (no pack Demo).
+**Pendiente post-Fase 3 Demo:** ninguno bloqueante · plataforma sandbox avanzó (multi-lang + operator ✅) · siguiente = hardening P0 + UI v2 · luego SANDBOX_PLAN Fase 4/5.
 
 ---
 

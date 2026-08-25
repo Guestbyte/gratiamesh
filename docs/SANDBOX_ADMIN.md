@@ -1,26 +1,50 @@
 # MCP Sandbox Admin
 
-Admin UI at `/admin/sandboxes` for MCP runner pods: CRUD sandboxes, edit commands (Python / Node.js / Go), publish snapshots, deploy to Kubernetes, and create linked MCP tools.
+Admin UI for MCP runner pods: CRUD sandboxes, edit commands (Python / Node.js / Go), publish snapshots, deploy to Kubernetes, and create linked MCP tools.
+
+| UI | URL | Notas |
+|----|-----|--------|
+| **v2 (preferida)** | https://gratiamesh.local/v2/build/sandboxes | Alpine + tokens `--g2-*`; KPIs, bulk delete, logs, runtime % |
+| **v1** | https://gratiamesh.local/admin/sandboxes | Monaco CDN; E2E `e2e/sandboxes.spec.ts` |
+
+Confirmaciones destructivas: siempre `window.sofiaConfirm` (no `window.confirm`).
 
 ## Concepts
 
 | Entity | Table | Role |
 |--------|-------|------|
 | **Sandbox** | `sandboxes` | Logical MCP runner; `runtime_language` selects image/command dialect; links to `mcp_servers`. |
-| **Command** | `sandbox_commands` | Language-specific `execute` / `Execute` source + JSON Schema; included in publish snapshot. |
+| **Command** | `sandbox_commands` | Language-specific `execute` / `Execute` source + JSON Schema; `execution_timeout_sec`; optional source version history (mig 00049). |
 | **Tool** | `tools` (`tool_type=mcp`) | Agent-facing catalog entry; linked by `mcp_server_name` + `mcp_tool_name` in `config`. |
 
 ## Runtime languages
 
-| `runtime_language` | Default image | Entrypoint | Command contract |
-|--------------------|---------------|------------|------------------|
+| `runtime_language` | Default image | Entrypoint (ConfigMap) | Command contract |
+|--------------------|---------------|------------------------|------------------|
 | `python` (default) | `python:3.12-alpine` | `main.py` | `def execute(input: dict) -> dict` |
-| `nodejs` | `node:22-alpine` | `main.js` | `function execute(input) { ... }` |
-| `go` | `golang:1.25-alpine` | `main.go` | `func Execute(input map[string]interface{}) (interface{}, error)` |
+| `nodejs` | `node:22-alpine` | `main.js` | `function execute(input) { ... }` (async OK) |
+| `go` | **`gratiamesh-mcp-go:local`** (prebuilt runner + toolchain) | `main.go` (audit only; not executed) | `func Execute(...)` — function-only **or** full `package main` + imports |
 
-Override image via `sandboxes.config.image`. Changing language requires **redeploy** so the operator remounts the matching runner.
+Override image via `sandboxes.config.image`. Changing language requires **redeploy**.
 
-Publishing a sandbox builds a snapshot consumed by the MCP pod. Creating a tool via the wizard does **not** auto-create commands — define commands first, then publish, then register the tool.
+**Go local image:** `make mcp-go-image` (o `make docker-build-mcp-go`) construye e importa en k3s-dev. Los targets `make` son **solo apoyo al entorno local**, no el pipeline de producción real. Tras cambiar `operator/assets/main.go`: rebuild imagen + redeploy sandbox.
+
+**Go command binaries:** el runner cachea por hash de source en `/tmp/gratia-cmd-cache` (se pierde en restart de pod; el warm recompila).
+
+Publishing a sandbox builds a snapshot consumed by the MCP pod (poll `GRATIA_SNAPSHOT_TTL_SEC`, default 30s). Creating a tool via the wizard does **not** auto-create commands — define commands first, then publish, then register the tool.
+
+## Seed PoC commands
+
+`fixtures/seed/dev-baseline.json` — sandboxes `poc-python` / `poc-nodejs` / `poc-go` (live names may be `poc-node`):
+
+| Command | Purpose |
+|---------|---------|
+| `add` / `sum` | Aritmética |
+| `fetch_post` | HTTP demo JSONPlaceholder |
+| `fibonacci` | CPU ligera (`n` 0..78) |
+| `workload` | **Bench comparable:** mismo algoritmo `ops`+`mb` en los 3 runtimes → `elapsed_ms` + `sink` |
+
+Comparar rendimiento con `workload` (trabajo fijo), no con `seconds` wall-clock.
 
 ## `sandboxes.config` JSON
 
@@ -29,20 +53,24 @@ Stored in `sandboxes.config` (JSONB). Operator and UI use these keys:
 | Key | Type | Description |
 |-----|------|-------------|
 | `replicas` | int | Desired pod count (default `1`). |
-| `k8s_name` | string | Kubernetes Deployment name prefix (auto-generated if omitted). |
-| `resources` | object | Pod limits/requests: `cpu`, `memory` (e.g. `"500m"`, `"512Mi"`). |
-| `image` | string | Optional custom MCP runner image override. |
-| `env` | object | Extra env vars for the MCP pod. |
+| `k8s_name` | string | Kubernetes Deployment name (auto-generated if omitted). |
+| `resources` | object | Pod limits/requests: nested `requests`/`limits` → `cpu`, `memory`. |
+| `image` | string | Optional custom MCP runner image override. Legacy Go `golang:1.25-alpine` migrates to prebuilt. |
+| `snapshot_ttl_sec` | int/string | Runner snapshot refresh TTL. |
+| `network_policy` | bool | Create per-sandbox NetworkPolicy (default `true`). Ingress solo desde API; egress DNS+API (+HTTPS si aplica). |
+| `egress_https` | bool | Permitir TCP/443 (default `true`, demos `fetch_post`). `false` = sin internet HTTPS. |
 
 Example:
 
 ```json
 {
   "replicas": 1,
-  "k8s_name": "mcp-demo",
+  "k8s_name": "gratiamesh-mcp-poc-go",
+  "network_policy": true,
+  "egress_https": true,
   "resources": {
-    "cpu": "500m",
-    "memory": "512Mi"
+    "requests": { "cpu": "100m", "memory": "256Mi" },
+    "limits": { "cpu": "1", "memory": "1Gi" }
   }
 }
 ```
@@ -67,50 +95,79 @@ Response shape:
 }
 ```
 
+## Operator behaviour
+
+- **Deploy / Restart:** recreate strategy; ConfigMap = runner source (lang) + `seed.json` snapshot.
+- **Delete sandbox:** Undeploy K8s resources (Deployment, Service, ConfigMap) then DB delete.
+- **Logs:** pod logs; Go/Node/Python runners log `tools/call` with `args` + truncated `result`.
+- **Publish key:** pods receive `GRATIA_MCP_PUBLISH_KEY` via Secret `secretKeyRef` when configured; API middleware compares with constant-time; fail-closed if unset outside `APP_ENV=dev|local|test`.
+
 ## UI features
 
-- **Monaco editor** (CDN) for command source, input schema, test args, and tool JSON fields.
-- **Filters**: sandbox list (name, status, published); tool invocations (time, agent, tool, MCP server, latency, status).
-- **Deploy modal**: replica count and resource hints; status `draft` → `deploying` → `running` / `failed`.
-- **Load %**: CPU/RAM vs pod limits when runtime metrics are available.
+- List + KPIs (status / published), search, bulk delete.
+- Commands modal: source editor, schema, test invoke, timeout.
+- Deploy modal: replicas + resources.
+- Runtime load % (CPU/RAM vs limits) when metrics available.
+- Linked MCP tool wizard.
 
 ## API (operator)
 
 | Method | Path | Notes |
 |--------|------|-------|
 | GET/POST | `/api/v1/sandboxes` | List / create |
-| GET/PUT/DELETE | `/api/v1/sandboxes/{id}` | CRUD |
+| GET/PUT/DELETE | `/api/v1/sandboxes/{id}` | CRUD (DELETE undeploys K8s) |
 | POST | `/api/v1/sandboxes/{id}/deploy` | Start K8s deploy |
 | POST | `/api/v1/sandboxes/{id}/publish` | Publish command snapshot |
+| POST | `/api/v1/sandboxes/{id}/stop` \| `/restart` | Scale / rollout |
 | GET/POST | `/api/v1/sandboxes/{id}/commands` | List / create commands |
 | PUT/DELETE | `/api/v1/sandboxes/{id}/commands/{cmdId}` | Update (with tool sync) / delete |
 | POST | `/api/v1/sandboxes/{id}/commands/{cmdId}/test` | Invoke via MCP |
 | GET | `/api/v1/sandboxes/{id}/runtime` | Pod status + load |
 | GET | `/api/v1/sandboxes/{id}/logs` | Pod logs |
+| GET | `/api/v1/sandboxes/by-name/{name}/published` | Snapshot (header `X-Gratia-MCP-Key`) |
+
+## CLI (local)
+
+```bash
+./bin/gratiamesh sandbox list|publish|deploy|restart|logs|commands|test NAME …
+# ejemplo bench
+./bin/gratiamesh sandbox test poc-go workload --args '{"ops":2000000,"mb":32}' \
+  --server https://gratiamesh.local --insecure
+```
 
 ## Local dev
 
 ```bash
 cd deploy/k3s-dev && make dev
-# UI: https://gratiamesh.local/admin/sandboxes
-make seed   # optional demo sandboxes/tools
+make seed   # demo sandboxes/tools
+make mcp-go-image   # si usas sandboxes Go (imagen prebuilt)
+make logs           # logs unidos ns gratiamesh
 ```
 
-E2E: `make test-e2e-targeted E2E_ARGS='e2e/sandboxes.spec.ts'`
+E2E v1: `make test-e2e-targeted E2E_ARGS='e2e/sandboxes.spec.ts'`
 
-## Prod-like smoke (k8s, no Air)
+## Hardening (estado)
+
+| Ítem | Estado |
+|------|--------|
+| Publish key constant-time + fail-closed | ✅ |
+| Publish key via K8s Secret en runner | ✅ |
+| Pod `securityContext` / readOnlyRoot + emptyDir `/tmp` | ⬜ en curso (hilo hardening) |
+| NetworkPolicy ingress solo desde API | ⬜ |
+| Auth en `POST /mcp` del runner | ⬜ |
+| gVisor / Kata | ⬜ plan [`RUNTIME_SANDBOXING_PLAN.md`](RUNTIME_SANDBOXING_PLAN.md) |
+
+## Prod-like smoke (k8s local, no Air)
 
 ```bash
 cd deploy/k3s-dev
 make mkcert-generate && make hosts-add
-make prod
+make prod   # incluye import de gratiamesh-mcp-go (solo local)
 cd ../..
 make seed GRATIA_URL=https://gratiamesh.prod.local
 ./scripts/smoke-prod-local.sh
 ```
 
-Requires `api.sandboxOperator.enabled: true` in `values-prod.yaml` (Deploy / logs / runtime-stats). NetworkPolicy must allow kube-apiserver via `ipBlock` (node IP, not a pod).
+Requires `api.sandboxOperator.enabled: true` in `values-prod.yaml`. NetworkPolicy must allow kube-apiserver via `ipBlock` (node IP).
 
 See [`docs/PROD_LOCAL_SMOKE.md`](PROD_LOCAL_SMOKE.md).
-
-`make docker-run-prod` is deprecated — do not use Docker-only API for prod smoke.

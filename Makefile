@@ -1,4 +1,4 @@
-.PHONY: help check-go dev dev-down seed dev-clean dev-reset mcp-poc-deploy mcp-poc-delete mcp-poc-logs test test-v test-db test-llmgateway test-race lint build docker-build docker-run-prod docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-all verify-release build-cli install-cli test-cli clean-cli
+.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset mcp-poc-deploy mcp-poc-delete mcp-poc-logs test test-v test-db test-llmgateway test-race lint build docker-build docker-run-prod docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-all verify-release build-cli install-cli test-cli clean-cli
 .DEFAULT_GOAL := help
 
 # =============================================================================
@@ -73,10 +73,12 @@ help: check-go
 	@echo "  make mcp-poc-deploy    Deploy Phase -1 MCP Python runner"
 	@echo "  make mcp-poc-logs      Follow MCP PoC logs"
 	@echo "  make mcp-poc-delete    Remove MCP PoC runner"
+	@echo "  make logs              Follow merged logs (all pods in ns gratiamesh)"
+	@echo "  make mcp-go-image      Local only: rebuild+import Go MCP runner into k3s"
 	@echo "  make dev-clean         WIPE k3s PVCs (DESTRUCTIVE)"
 	@echo "  make dev-reset         dev-clean + dev + seed (DESTRUCTIVE)"
 	@echo "  cd deploy/k3s-dev && make help   More k3s targets (logs, port-forward, …)"
-	@echo "  cd deploy/k3s-dev && make prod   Production local (ns gratiamesh-prod, 2× api/worker)"
+	@echo "  cd deploy/k3s-dev && make prod   Local prod-like ns (not real CI/CD prod)"
 	@echo ""
 	@echo "Frontend & E2E:"
 	@echo "  make frontend-embed    Build Astro + sync to go:embed (+ air rebuild in k3s)"
@@ -100,7 +102,7 @@ help: check-go
 	@echo ""
 	@echo "Build & Quality:"
 	@echo "  make build             Compile binary -> bin/gratia"
-	@echo "  make docker-build      Build images gratiamesh-api + gratiamesh-worker"
+	@echo "  make docker-build      Build images api + worker + mcp-go"
 	@echo "  make docker-run-prod   DEPRECATED — use: cd deploy/k3s-dev && make prod"
 	@echo "  make docker-smoke      HTTP smoke checks (set GRATIA_URL)"
 	@echo "  make lint              go vet + staticcheck"
@@ -148,6 +150,9 @@ mcp-poc-delete:
 
 mcp-poc-logs:
 	$(MAKE_CMD) -C $(K3S_DEV) mcp-poc-logs
+
+logs logs-dev:
+	$(MAKE_CMD) -C $(K3S_DEV) logs
 
 dev-clean:
 	@echo "[dev-clean] WARNING: Deletes k3s namespace gratiamesh and PVCs."
@@ -248,22 +253,38 @@ build: frontend-embed
 	@echo "[build] Binary ready: $(BIN)/gratia"
 	@ls -lh $(BIN)/gratia
 
-# Convenciones de imágenes (ver DATA_AGENT_PLAN.md §2.1 y DEPLOY.md §Imágenes):
+# Local k3s-dev images only (not the real production CI/CD path):
 #   gratiamesh-api:latest     — distroless, CGO=0, sin DuckDB
 #   gratiamesh-worker:latest  — debian-slim, CGO=1, con DuckDB
+#   gratiamesh-mcp-go:local   — golang toolchain + prebuilt MCP runner binary
 IMAGE_TAG ?= latest
+MCP_GO_IMAGE_LOCAL ?= gratiamesh-mcp-go:local
+MCP_GO_IMAGE_RELEASE ?= gratiamesh-mcp-go:$(IMAGE_TAG)
+MCP_GO_DOCKERFILE := $(BACK)/internal/sandbox/operator/Dockerfile
+MCP_GO_CONTEXT := $(BACK)/internal/sandbox/operator
 
-docker-build: docker-build-api docker-build-worker ## Build ambas imágenes (api + worker)
+docker-build: docker-build-api docker-build-worker docker-build-mcp-go ## Local: build api + worker + MCP Go runner
 
-docker-build-api: ## Build gratiamesh-api:[IMAGE_TAG] (distroless, CGO=0)
+docker-build-api: ## Local: build gratiamesh-api:[IMAGE_TAG]
 	@echo "[docker-build-api] Building gratiamesh-api:$(IMAGE_TAG)..."
 	docker build -f $(ROOT)/Dockerfile -t gratiamesh-api:$(IMAGE_TAG) --build-arg ROLE=api $(ROOT)
 	@docker images gratiamesh-api:$(IMAGE_TAG) --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
 
-docker-build-worker: ## Build gratiamesh-worker:[IMAGE_TAG] (debian-slim, CGO=1, DuckDB)
+docker-build-worker: ## Local: build gratiamesh-worker:[IMAGE_TAG]
 	@echo "[docker-build-worker] Building gratiamesh-worker:$(IMAGE_TAG)..."
 	docker build -f $(ROOT)/Dockerfile -t gratiamesh-worker:$(IMAGE_TAG) --build-arg ROLE=worker $(ROOT)
 	@docker images gratiamesh-worker:$(IMAGE_TAG) --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
+
+docker-build-mcp-go: ## Local: build gratiamesh-mcp-go (:local + :IMAGE_TAG)
+	@echo "[docker-build-mcp-go] Building $(MCP_GO_IMAGE_RELEASE)..."
+	docker build -f $(MCP_GO_DOCKERFILE) -t $(MCP_GO_IMAGE_RELEASE) -t $(MCP_GO_IMAGE_LOCAL) $(MCP_GO_CONTEXT)
+	@docker images gratiamesh-mcp-go --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
+
+# Local k3s helper: build MCP Go image and import into containerd.
+mcp-go-image: docker-build-mcp-go ## Local: build + import gratiamesh-mcp-go into k3s
+	@echo "[mcp-go-image] Importing $(MCP_GO_IMAGE_LOCAL) into k3s..."
+	@bash $(K3S_DEV)/import-image.sh $(MCP_GO_IMAGE_LOCAL)
+	@echo "[mcp-go-image] Done. Redeploy Go sandboxes if already running."
 
 # DEPRECATED: local prod smoke is k8s — `cd deploy/k3s-dev && make prod`
 # (URL https://gratiamesh.prod.local). Kept only for emergency host debugging.

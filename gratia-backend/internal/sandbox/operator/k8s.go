@@ -143,6 +143,10 @@ func (o *k8sOperator) Deploy(ctx context.Context, in DeployInput) (DeployResult,
 		}
 	}
 
+	if err := o.ensureNetworkPolicy(ctx, in); err != nil {
+		return DeployResult{}, err
+	}
+
 	if err := o.Restart(ctx, in.K8sName); err != nil {
 		log.Printf("[sandbox/operator] deploy rollout restart %s: %v", in.K8sName, err)
 	}
@@ -161,17 +165,21 @@ func buildDeployment(in DeployInput, namespace, cmName string, replicas int32) *
 	if ttl == "" {
 		ttl = "30"
 	}
-	publishKey := in.PublishKey
-	if publishKey == "" {
-		publishKey = "dev-mcp-key"
-	}
 	runner := RunnerFor(in.RuntimeLanguage)
 	readyDelay := int32(2)
 	liveDelay := int32(15)
 	if runner.Language == "go" {
-		// First boot compiles the embedded runner (`go build`).
-		readyDelay = 90
-		liveDelay = 180
+		// Runner binary is prebuilt in the image; only per-command warm compile remains.
+		readyDelay = 5
+		liveDelay = 30
+	}
+	env := []corev1.EnvVar{
+		{Name: "PORT", Value: "8080"},
+		{Name: "GRATIA_MCP_SEED_FILE", Value: "/app/seed.json"},
+		{Name: "GRATIA_MCP_SANDBOX", Value: in.SandboxName},
+		{Name: "GRATIA_SNAPSHOT_URL", Value: in.SnapshotURL},
+		{Name: "GRATIA_SNAPSHOT_TTL_SEC", Value: ttl},
+		publishKeyEnv(in),
 	}
 	return &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{
@@ -196,21 +204,36 @@ func buildDeployment(in DeployInput, namespace, cmName string, replicas int32) *
 					Labels: mcpPodLabels(in.K8sName, in.SandboxName),
 				},
 				Spec: corev1.PodSpec{
+					AutomountServiceAccountToken: boolPtr(false),
+					SecurityContext: &corev1.PodSecurityContext{
+						RunAsNonRoot: boolPtr(true),
+						RunAsUser:    int64Ptr(65532),
+						RunAsGroup:   int64Ptr(65532),
+						FSGroup:      int64Ptr(65532),
+						SeccompProfile: &corev1.SeccompProfile{
+							Type: corev1.SeccompProfileTypeRuntimeDefault,
+						},
+					},
 					Containers: []corev1.Container{
 						{
 							Name:            "runner",
 							Image:           in.Image,
 							ImagePullPolicy: corev1.PullIfNotPresent,
 							Command:         runner.Command,
-							Env: []corev1.EnvVar{
-								{Name: "PORT", Value: "8080"},
-								{Name: "GRATIA_MCP_SEED_FILE", Value: "/app/seed.json"},
-								{Name: "GRATIA_MCP_SANDBOX", Value: in.SandboxName},
-								{Name: "GRATIA_SNAPSHOT_URL", Value: in.SnapshotURL},
-								{Name: "GRATIA_MCP_PUBLISH_KEY", Value: publishKey},
-								{Name: "GRATIA_SNAPSHOT_TTL_SEC", Value: ttl},
-							},
+							Env: append(env,
+								corev1.EnvVar{Name: "HOME", Value: "/tmp"},
+								corev1.EnvVar{Name: "TMPDIR", Value: "/tmp"},
+							),
 							Ports: []corev1.ContainerPort{{Name: "http", ContainerPort: 8080}},
+							SecurityContext: &corev1.SecurityContext{
+								AllowPrivilegeEscalation: boolPtr(false),
+								ReadOnlyRootFilesystem:   boolPtr(true),
+								RunAsNonRoot:             boolPtr(true),
+								RunAsUser:                int64Ptr(65532),
+								Capabilities: &corev1.Capabilities{
+									Drop: []corev1.Capability{"ALL"},
+								},
+							},
 							ReadinessProbe: &corev1.Probe{
 								ProbeHandler: corev1.ProbeHandler{
 									HTTPGet: &corev1.HTTPGetAction{Path: "/health", Port: intstr.FromString("http")},
@@ -237,7 +260,10 @@ func buildDeployment(in DeployInput, namespace, cmName string, replicas int32) *
 									corev1.ResourceMemory: resource.MustParse(in.MemoryLimit),
 								},
 							},
-							VolumeMounts: []corev1.VolumeMount{{Name: "app", MountPath: "/app"}},
+							VolumeMounts: []corev1.VolumeMount{
+								{Name: "app", MountPath: "/app"},
+								{Name: "tmp", MountPath: "/tmp"},
+							},
 						},
 					},
 					Volumes: []corev1.Volume{
@@ -247,11 +273,44 @@ func buildDeployment(in DeployInput, namespace, cmName string, replicas int32) *
 								ConfigMap: &corev1.ConfigMapVolumeSource{LocalObjectReference: corev1.LocalObjectReference{Name: cmName}},
 							},
 						},
+						{
+							Name: "tmp",
+							VolumeSource: corev1.VolumeSource{
+								EmptyDir: &corev1.EmptyDirVolumeSource{},
+							},
+						},
 					},
 				},
 			},
 		},
 	}
+}
+
+func boolPtr(v bool) *bool       { return &v }
+func int64Ptr(v int64) *int64   { return &v }
+
+func publishKeyEnv(in DeployInput) corev1.EnvVar {
+	secretName := strings.TrimSpace(in.PublishKeySecretName)
+	if secretName != "" {
+		key := strings.TrimSpace(in.PublishKeySecretKey)
+		if key == "" {
+			key = "GRATIA_MCP_PUBLISH_KEY"
+		}
+		return corev1.EnvVar{
+			Name: "GRATIA_MCP_PUBLISH_KEY",
+			ValueFrom: &corev1.EnvVarSource{
+				SecretKeyRef: &corev1.SecretKeySelector{
+					LocalObjectReference: corev1.LocalObjectReference{Name: secretName},
+					Key:                  key,
+				},
+			},
+		}
+	}
+	publishKey := strings.TrimSpace(in.PublishKey)
+	if publishKey == "" {
+		publishKey = "dev-mcp-key"
+	}
+	return corev1.EnvVar{Name: "GRATIA_MCP_PUBLISH_KEY", Value: publishKey}
 }
 
 func buildService(in DeployInput, namespace string) *corev1.Service {
@@ -293,6 +352,31 @@ func (o *k8sOperator) Stop(ctx context.Context, k8sName string) error {
 	dep.Spec.Replicas = &zero
 	if _, err := o.clientset.AppsV1().Deployments(o.namespace).Update(ctx, dep, metav1.UpdateOptions{}); err != nil {
 		return fmt.Errorf("scale deployment: %w", err)
+	}
+	return nil
+}
+
+func (o *k8sOperator) Undeploy(ctx context.Context, k8sName string) error {
+	k8sName = strings.TrimSpace(k8sName)
+	if k8sName == "" {
+		return fmt.Errorf("k8s name required")
+	}
+	delOpts := metav1.DeleteOptions{}
+	var errs []string
+	if err := o.clientset.AppsV1().Deployments(o.namespace).Delete(ctx, k8sName, delOpts); err != nil && !apierrors.IsNotFound(err) {
+		errs = append(errs, fmt.Sprintf("deployment: %v", err))
+	}
+	if err := o.clientset.CoreV1().Services(o.namespace).Delete(ctx, k8sName, delOpts); err != nil && !apierrors.IsNotFound(err) {
+		errs = append(errs, fmt.Sprintf("service: %v", err))
+	}
+	if err := o.clientset.CoreV1().ConfigMaps(o.namespace).Delete(ctx, k8sName, delOpts); err != nil && !apierrors.IsNotFound(err) {
+		errs = append(errs, fmt.Sprintf("configmap: %v", err))
+	}
+	if err := o.deleteNetworkPolicy(ctx, k8sName); err != nil {
+		errs = append(errs, fmt.Sprintf("networkpolicy: %v", err))
+	}
+	if len(errs) > 0 {
+		return fmt.Errorf("undeploy %s: %s", k8sName, strings.Join(errs, "; "))
 	}
 	return nil
 }

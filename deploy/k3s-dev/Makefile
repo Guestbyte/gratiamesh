@@ -205,6 +205,10 @@ mcp-poc-delete: ## Remove MCP PoC runner resources
 mcp-poc-logs: ## Follow MCP PoC runner logs
 	$(KUBECONFIG_ENV) kubectl logs -n $(NAMESPACE) -l app.kubernetes.io/component=mcp-poc -f
 
+.PHONY: mcp-go-image
+mcp-go-image: ## Build+import gratiamesh-mcp-go:local (prebuilt runner)
+	@$(MAKE_CMD) -C $(REPO_ROOT) mcp-go-image
+
 .PHONY: seed
 seed: ## Import demo LLMs + knowledge + agents (OPENROUTER_API_KEY in repo .env)
 	@bash $(REPO_ROOT)/scripts/seed-import.sh \
@@ -227,18 +231,20 @@ dev-clean: dev-down ## Limpiar volumes huérfanos
 # Modo PROD-LIKE (imágenes built, sin bind mounts)
 # ============================================================================
 .PHONY: build
-build: ## Build imágenes de production (gratiamesh-api + gratiamesh-worker) e import
+build: ## Local prod-like: build api + worker + mcp-go images
 	@$(MAKE_CMD) -C $(REPO_ROOT) frontend-embed
 
 	# Build api (distroless, CGO=0)
 	docker build -f $(REPO_ROOT)/Dockerfile -t gratiamesh-api:latest --build-arg ROLE=api $(REPO_ROOT)
 	# Build worker (debian-slim, CGO=1, con DuckDB)
 	docker build -f $(REPO_ROOT)/Dockerfile -t gratiamesh-worker:latest --build-arg ROLE=worker $(REPO_ROOT)
+	# Prebuilt Go MCP sandbox runner (local k3s only)
+	@$(MAKE_CMD) -C $(REPO_ROOT) docker-build-mcp-go IMAGE_TAG=latest
 
 .PHONY: prod
-prod: build ## Instalar production local (ns gratiamesh-prod, 2× api + 2× worker, recursos mínimos)
+prod: build ## Local prod-like install (ns gratiamesh-prod) — not real CI/CD production
 	@echo "==> Installing chart in PROD mode (ns $(PROD_NAMESPACE), release $(PROD_RELEASE))..."
-	@./import-image.sh gratiamesh-api:latest gratiamesh-worker:latest
+	@./import-image.sh gratiamesh-api:latest gratiamesh-worker:latest gratiamesh-mcp-go:local gratiamesh-mcp-go:latest
 	$(KUBECONFIG_ENV) helm upgrade --install $(PROD_RELEASE) $(HELM_CHART) \
 		--namespace $(PROD_NAMESPACE) --create-namespace \
 		-f $(HELM_CHART)/values.yaml \
@@ -248,7 +254,7 @@ prod: build ## Instalar production local (ns gratiamesh-prod, 2× api + 2× work
 		-l app.kubernetes.io/component=api,app.kubernetes.io/instance=$(PROD_RELEASE) \
 		-n $(PROD_NAMESPACE) --timeout=600s || true
 	@echo ""
-	@echo "==> DONE. Production release ready."
+	@echo "==> DONE. Local prod-like release ready (not CI/CD production)."
 	@echo "API:     $(GRATIA_PROD_URL)"
 	@echo "Logs:    make prod-logs-api"
 	@echo "Down:    make prod-down"
@@ -303,6 +309,28 @@ lite: build ## Instalar chart en modo lite (single-binary con DuckDB)
 status: ## Estado del cluster y pods
 	$(KUBECONFIG_ENV) kubectl get nodes
 	$(KUBECONFIG_ENV) kubectl get pods -n $(NAMESPACE)
+
+# Optional: LOGS_SINCE=30m make logs  (default 15m for stern / kubectl --since)
+LOGS_SINCE ?= 15m
+
+.PHONY: logs
+logs: ## Logs unidos de todos los pods del ns dev (follow, prefix por pod)
+	@if command -v stern >/dev/null 2>&1; then \
+		echo "[logs] stern ns=$(NAMESPACE) since=$(LOGS_SINCE) (Ctrl-C to stop)"; \
+		$(KUBECONFIG_ENV) stern '.*' -n $(NAMESPACE) --since=$(LOGS_SINCE) --color=auto --max-log-requests=40; \
+	else \
+		echo "[logs] kubectl merged streams ns=$(NAMESPACE) since=$(LOGS_SINCE) (Ctrl-C to stop)"; \
+		echo "[logs] tip: install stern for a cleaner UX — https://github.com/stern/stern"; \
+		pids=""; \
+		$(KUBECONFIG_ENV) kubectl logs -n $(NAMESPACE) -f --prefix=true --all-containers=true \
+			--ignore-errors=true --max-log-requests=40 --since=$(LOGS_SINCE) \
+			-l app.kubernetes.io/instance=$(RELEASE_NAME) & pids="$$pids $$!"; \
+		$(KUBECONFIG_ENV) kubectl logs -n $(NAMESPACE) -f --prefix=true --all-containers=true \
+			--ignore-errors=true --max-log-requests=40 --since=$(LOGS_SINCE) \
+			-l gratiamesh.io/mcp-sandbox=true & pids="$$pids $$!"; \
+		trap 'kill $$pids 2>/dev/null' EXIT INT TERM; \
+		wait $$pids; \
+	fi
 
 .PHONY: logs-api
 logs-api: ## Logs del api (follow)

@@ -2,6 +2,7 @@ package operator
 
 import (
 	"fmt"
+	"os"
 	"strings"
 )
 
@@ -45,18 +46,15 @@ func RunnerFor(lang string) RunnerSpec {
 		}
 	case "go":
 		return RunnerSpec{
-			Language:      "go",
-			Image:         "golang:1.25-alpine",
-			Entrypoint:    "main.go",
-			// ConfigMap mount is read-only; copy + compile once, then exec the binary.
-			Command: []string{"sh", "-c",
-				"mkdir -p /tmp/gratia-runner /tmp/gocache && " +
-					"cp /app/main.go /tmp/gratia-runner/main.go && " +
-					"printf 'module gratiarunner\\n\\ngo 1.25\\n' > /tmp/gratia-runner/go.mod && " +
-					"cd /tmp/gratia-runner && GOCACHE=/tmp/gocache go build -o /tmp/gratia-runner/runner . && " +
-					"exec /tmp/gratia-runner/runner"},
-			CPURequest:    "100m",
-			CPULimit:      "1",
+			Language: "go",
+			// Prebuilt runner binary in the image (see Dockerfile in this package).
+			// Override with GRATIA_MCP_GO_IMAGE. Still needs the golang toolchain image
+			// so per-command Execute() sources can `go build` into /tmp/gratia-cmd-cache.
+			Image:      goMCPImage(),
+			Entrypoint: "main.go", // kept in ConfigMap for audit; not executed at runtime
+			Command:    []string{"/usr/local/bin/gratia-mcp-runner"},
+			CPURequest: "100m",
+			CPULimit:   "1",
 			MemoryRequest: "256Mi",
 			MemoryLimit:   "1Gi",
 		}
@@ -72,6 +70,16 @@ func RunnerFor(lang string) RunnerSpec {
 			MemoryLimit:   "256Mi",
 		}
 	}
+}
+
+// DefaultGoMCPImage is imported into local k3s via `make mcp-go-image`.
+const DefaultGoMCPImage = "gratiamesh-mcp-go:local"
+
+func goMCPImage() string {
+	if v := strings.TrimSpace(os.Getenv("GRATIA_MCP_GO_IMAGE")); v != "" {
+		return v
+	}
+	return DefaultGoMCPImage
 }
 
 // EmbeddedRunner returns the embedded MCP entrypoint source for a language.

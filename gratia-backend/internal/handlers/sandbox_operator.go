@@ -54,11 +54,19 @@ func apiInternalBaseURL() string {
 	return "http://gratiamesh-dev-api.gratiamesh.svc.cluster.local:8080"
 }
 
-func mcpPublishKey() string {
-	if v := strings.TrimSpace(os.Getenv("GRATIA_MCP_PUBLISH_KEY")); v != "" {
+func mcpPublishKey() (string, error) {
+	return resolveMCPPublishKey()
+}
+
+func mcpPublishKeySecretName() string {
+	return strings.TrimSpace(os.Getenv("GRATIA_MCP_PUBLISH_SECRET_NAME"))
+}
+
+func mcpPublishKeySecretKey() string {
+	if v := strings.TrimSpace(os.Getenv("GRATIA_MCP_PUBLISH_SECRET_KEY")); v != "" {
 		return v
 	}
-	return "dev-mcp-key"
+	return "GRATIA_MCP_PUBLISH_KEY"
 }
 
 func sandboxSnapshotURL(name string) string {
@@ -133,20 +141,29 @@ func DeploySandbox(w http.ResponseWriter, r *http.Request) {
 		sandbox = deploying
 	}
 
+	publishKey, keyErr := mcpPublishKey()
+	if keyErr != nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "mcp publish key not configured")
+		return
+	}
 	result, err := op.Deploy(ctx, operator.DeployInput{
-		SandboxName:     sandbox.Name,
-		RuntimeLanguage: sandbox.RuntimeLanguage,
-		K8sName:         cfg.K8sName,
-		Replicas:        cfg.Replicas,
-		Image:           cfg.Image,
-		CPURequest:      cfg.CPURequest,
-		MemoryRequest:   cfg.MemoryRequest,
-		CPULimit:        cfg.CPULimit,
-		MemoryLimit:     cfg.MemoryLimit,
-		SnapshotURL:     sandboxSnapshotURL(sandbox.Name),
-		PublishKey:      mcpPublishKey(),
-		SnapshotTTLSec:  cfg.SnapshotTTLSec,
-		SeedJSON:        seed,
+		SandboxName:          sandbox.Name,
+		RuntimeLanguage:      sandbox.RuntimeLanguage,
+		K8sName:              cfg.K8sName,
+		Replicas:             cfg.Replicas,
+		Image:                cfg.Image,
+		CPURequest:           cfg.CPURequest,
+		MemoryRequest:        cfg.MemoryRequest,
+		CPULimit:             cfg.CPULimit,
+		MemoryLimit:          cfg.MemoryLimit,
+		SnapshotURL:          sandboxSnapshotURL(sandbox.Name),
+		PublishKey:           publishKey,
+		PublishKeySecretName: mcpPublishKeySecretName(),
+		PublishKeySecretKey:  mcpPublishKeySecretKey(),
+		SnapshotTTLSec:       cfg.SnapshotTTLSec,
+		SeedJSON:             seed,
+		NetworkPolicy:        cfg.NetworkPolicy,
+		AllowEgressHTTPS:     cfg.AllowEgressHTTPS,
 	})
 	if err != nil {
 		if failed, ferr := updateSandboxStatus(ctx, q, sandbox, "failed"); ferr == nil {

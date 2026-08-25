@@ -9,27 +9,31 @@ import (
 
 // DeployConfig holds K8s deploy parameters parsed from sandboxes.config.
 type DeployConfig struct {
-	K8sName        string
-	Replicas       int32
-	Image          string
-	CPURequest     string
-	MemoryRequest  string
-	CPULimit       string
-	MemoryLimit    string
-	SnapshotTTLSec string
+	K8sName          string
+	Replicas         int32
+	Image            string
+	CPURequest       string
+	MemoryRequest    string
+	CPULimit         string
+	MemoryLimit      string
+	SnapshotTTLSec   string
+	NetworkPolicy    bool
+	AllowEgressHTTPS bool
 }
 
 // ParseDeployConfig parses sandbox.config JSON and applies language-aware defaults.
 func ParseDeployConfig(configJSON []byte, sandboxName, internalBaseURL, runtimeLanguage string) DeployConfig {
 	runner := RunnerFor(runtimeLanguage)
 	cfg := DeployConfig{
-		Replicas:       1,
-		Image:          runner.Image,
-		CPURequest:     runner.CPURequest,
-		MemoryRequest:  runner.MemoryRequest,
-		CPULimit:       runner.CPULimit,
-		MemoryLimit:    runner.MemoryLimit,
-		SnapshotTTLSec: "30",
+		Replicas:         1,
+		Image:            runner.Image,
+		CPURequest:       runner.CPURequest,
+		MemoryRequest:    runner.MemoryRequest,
+		CPULimit:         runner.CPULimit,
+		MemoryLimit:      runner.MemoryLimit,
+		SnapshotTTLSec:   "30",
+		NetworkPolicy:    true,
+		AllowEgressHTTPS: true,
 	}
 	var raw map[string]interface{}
 	if len(configJSON) > 0 {
@@ -45,6 +49,10 @@ func ParseDeployConfig(configJSON []byte, sandboxName, internalBaseURL, runtimeL
 	}
 	if v, ok := raw["image"].(string); ok && strings.TrimSpace(v) != "" {
 		cfg.Image = strings.TrimSpace(v)
+	}
+	// Migrate previous Go default (compile-at-boot) to the prebuilt MCP image.
+	if NormalizeLanguage(runtimeLanguage) == "go" && (cfg.Image == "golang:1.25-alpine" || cfg.Image == "golang:1.24-alpine") {
+		cfg.Image = goMCPImage()
 	}
 	if res, ok := raw["resources"].(map[string]interface{}); ok {
 		if req, ok := res["requests"].(map[string]interface{}); ok {
@@ -68,6 +76,12 @@ func ParseDeployConfig(configJSON []byte, sandboxName, internalBaseURL, runtimeL
 		cfg.SnapshotTTLSec = v
 	} else if v, ok := raw["snapshot_ttl_sec"].(float64); ok && v > 0 {
 		cfg.SnapshotTTLSec = fmt.Sprintf("%d", int(v))
+	}
+	if v, ok := raw["network_policy"].(bool); ok {
+		cfg.NetworkPolicy = v
+	}
+	if v, ok := raw["egress_https"].(bool); ok {
+		cfg.AllowEgressHTTPS = v
 	}
 	return cfg
 }

@@ -152,7 +152,7 @@ func TestDevBaseline_Phase0PoC(t *testing.T) {
 					t.Fatalf("%s command %q missing source_code", wantSB, c.Name)
 				}
 			}
-			for _, want := range []string{"add", "sum"} {
+			for _, want := range []string{"add", "sum", "fetch_post"} {
 				if !names[want] {
 					t.Fatalf("%s missing command %q", wantSB, want)
 				}
@@ -162,7 +162,7 @@ func TestDevBaseline_Phase0PoC(t *testing.T) {
 			t.Fatalf("missing sandboxes[].name %s", wantSB)
 		}
 	}
-	for _, wantTool := range []string{"add_nodejs", "sum_nodejs", "add_go", "sum_go"} {
+	for _, wantTool := range []string{"add_nodejs", "sum_nodejs", "fetch_post_nodejs", "add_go", "sum_go", "fetch_post_go"} {
 		if !toolNames[wantTool] {
 			t.Fatalf("missing tools[].name %q", wantTool)
 		}

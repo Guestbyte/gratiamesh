@@ -1,9 +1,45 @@
 # GratiaMesh v2 — Plan de UI Administrativa
 
-> **Versión**: 1.0 (POC v2)
-> **Fecha**: 2026-05-12
-> **Estilo**: Corporate Ant Design (squared, dense, flat) + paleta Deep Mesh & Core Glow
-> **Framework**: Astro 5 static + vanilla JS + Tailwind CSS v4 (sin React en cliente)
+> **Versión**: 1.1  
+> **Actualizado**: 2026-08-25  
+> **Estado**: **v2 en implementación activa** (coexiste con v1). Shell Alpine.js + tokens CSS `--g2-*` (corporate dense). Framework: Astro 5 static + vanilla/Alpine + Tailwind CSS v4 (sin React en cliente).
+
+---
+
+## 0. Estado de implementación (2026-08-25)
+
+### Información arquitectura v2
+
+| Eje | Decisión |
+|-----|----------|
+| URL base | `/v2/…` (login `/v2/login`) |
+| IA navegación | **Build** · **Discover** · **Operate** · **Manage** (+ overview por área) |
+| Interactividad | Alpine.js (`x-data`) en páginas; sin SPA framework |
+| Tokens | Prefijo `--g2-*` / clases `g2-*` (design system corporate) |
+| Confirmaciones | `window.sofiaConfirm` vía `AppConfirmDialog` / `ConfirmDialog` |
+| v1 | Sigue en `/admin/…`, `/agents`, etc. Migración gradual; E2E históricos en v1 |
+
+### Páginas v2 presentes (`gratia-frontend/src/pages/v2/`)
+
+| Área | Rutas |
+|------|--------|
+| Shell | `index`, `login` |
+| Build | `overview`, `agents`, `models`, `tools`, `sandboxes`, `playground` |
+| Discover | `overview`, `knowledge`, `datasources`, `data-retrievers` |
+| Operate | `overview`, `jobs`, `metrics`, `dlq` |
+| Manage | `overview`, `users`, `settings` |
+
+**Sandboxes v2** (`/v2/build/sandboxes`): CRUD, commands, publish/deploy/stop/restart, test, logs, runtime %, bulk delete, `sofiaConfirm`. Paridad funcional cercana a `/admin/sandboxes`.
+
+**Playground v2**: sesiones agent/model, tools panel, delete conversation, deep-link edit agent/model.
+
+### Pendiente UI v2
+
+- E2E Playwright dedicados a `/v2/…` (hoy E2E sandboxes apunta a v1).
+- Retirada gradual de páginas v1 cuando la paridad y tests lo permitan.
+- Pulido i18n EN/ES en todas las pantallas v2.
+
+Plan de tokens/corporate histórico: `.omo/plans/ui-corporate-design-system.md` (CSS v1). El shell v2 es la evolución operativa.
 
 ---
 
