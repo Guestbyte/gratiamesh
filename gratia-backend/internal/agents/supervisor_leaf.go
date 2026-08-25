@@ -229,8 +229,22 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 			result, err := t.Run(toolCtx, json.RawMessage(args))
 			if err != nil {
 				toolSpan.RecordError(err)
+				errContent := fmt.Sprintf(`{"ok":false,"error":%q}`, err.Error())
+				RecordToolExecution(toolCtx, ToolExecutionHit{
+					Name:   toolName,
+					Args:   args,
+					Result: truncateForTelemetry(errContent, 500),
+				})
+				observability.AnnotateObservationIO(toolSpan, args, errContent)
 				toolSpan.End()
-				return nil, nil, fmt.Errorf("tool %s: %w", toolName, err)
+				history = append(history, &schema.Message{
+					Role:       schema.Tool,
+					Content:    errContent,
+					ToolCallID: tc.ID,
+					Name:       toolName,
+				})
+				toolExecuted = true
+				break
 			}
 			RecordToolExecution(toolCtx, ToolExecutionHit{
 				Name:   toolName,

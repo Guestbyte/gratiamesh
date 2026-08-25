@@ -534,7 +534,7 @@ func resolveTool(ctx context.Context, queries *db.Queries, idStr, name string) (
 	return db.GratiaTool{}, fmt.Errorf("tool not found: %s", name)
 }
 
-func resolveAgent(ctx context.Context, queries *db.Queries, idStr, indicator string) (db.GratiaAgent, error) {
+func resolveAgent(ctx context.Context, queries *db.Queries, idStr, indicatorOrName string) (db.GratiaAgent, error) {
 	if strings.TrimSpace(idStr) != "" {
 		id, err := uuid.Parse(strings.TrimSpace(idStr))
 		if err != nil {
@@ -546,15 +546,55 @@ func resolveAgent(ctx context.Context, queries *db.Queries, idStr, indicator str
 		}
 		return agent, nil
 	}
-	indicator = strings.TrimSpace(indicator)
-	if indicator == "" {
-		return db.GratiaAgent{}, fmt.Errorf("provide agent_id or agent_indicator")
+	key := strings.TrimSpace(indicatorOrName)
+	if key == "" {
+		return db.GratiaAgent{}, fmt.Errorf("provide agent_id, agent_indicator, or name")
 	}
-	agent, err := queries.GetAgentByIndicator(ctx, indicator)
+	if agent, err := queries.GetAgentByIndicator(ctx, key); err == nil {
+		return agent, nil
+	}
+	rows, err := queries.ListAgents(ctx, db.ListAgentsParams{Limit: 500, Offset: 0})
 	if err != nil {
-		return db.GratiaAgent{}, fmt.Errorf("agent not found")
+		return db.GratiaAgent{}, err
 	}
-	return agent, nil
+	lower := strings.ToLower(key)
+	var byName []db.GratiaAgent
+	for _, a := range rows {
+		if strings.EqualFold(a.Indicator, key) {
+			return a, nil
+		}
+		if strings.EqualFold(a.Name, key) {
+			byName = append(byName, a)
+		}
+	}
+	if len(byName) == 1 {
+		return byName[0], nil
+	}
+	if len(byName) > 1 {
+		inds := make([]string, 0, len(byName))
+		for _, a := range byName {
+			inds = append(inds, a.Indicator)
+		}
+		return db.GratiaAgent{}, fmt.Errorf("ambiguous name %q matches indicators %v; pass id or indicator", key, inds)
+	}
+	// Substring match on name as last resort (UI display names).
+	var partial []db.GratiaAgent
+	for _, a := range rows {
+		if strings.Contains(strings.ToLower(a.Name), lower) {
+			partial = append(partial, a)
+		}
+	}
+	if len(partial) == 1 {
+		return partial[0], nil
+	}
+	if len(partial) > 1 {
+		inds := make([]string, 0, len(partial))
+		for _, a := range partial {
+			inds = append(inds, a.Indicator)
+		}
+		return db.GratiaAgent{}, fmt.Errorf("ambiguous name %q matches indicators %v; pass id or indicator", key, inds)
+	}
+	return db.GratiaAgent{}, fmt.Errorf("agent not found")
 }
 
 func toolSummary(t db.GratiaTool, withConfig bool) map[string]interface{} {

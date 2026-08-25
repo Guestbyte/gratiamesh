@@ -125,7 +125,11 @@ func actionUpdateAgent(ctx context.Context, queries *db.Queries, args json.RawMe
 	if err := requireConfirm(params.Confirm, "agents.update"); err != nil {
 		return "", err
 	}
-	existing, err := resolveAgent(ctx, queries, params.ID, params.Indicator)
+	lookup := params.Indicator
+	if lookup == "" && params.Name != nil {
+		lookup = *params.Name
+	}
+	existing, err := resolveAgent(ctx, queries, params.ID, lookup)
 	if err != nil {
 		return "", err
 	}
@@ -136,7 +140,10 @@ func actionUpdateAgent(ctx context.Context, queries *db.Queries, args json.RawMe
 		if n == "" {
 			return "", fmt.Errorf("name cannot be empty")
 		}
-		name = n
+		// Only rename when name was not the sole lookup key matching this agent.
+		if params.ID != "" || params.Indicator != "" || !strings.EqualFold(n, existing.Name) {
+			name = n
+		}
 	}
 	agentType := existing.AgentType
 	if params.AgentType != nil {
@@ -224,6 +231,7 @@ func actionDeleteAgent(ctx context.Context, queries *db.Queries, args json.RawMe
 	var params struct {
 		ID        string `json:"id"`
 		Indicator string `json:"indicator"`
+		Name      string `json:"name"`
 		Force     bool   `json:"force"`
 		Confirm   bool   `json:"confirm"`
 	}
@@ -233,7 +241,11 @@ func actionDeleteAgent(ctx context.Context, queries *db.Queries, args json.RawMe
 	if err := requireConfirm(params.Confirm, "agents.delete"); err != nil {
 		return "", err
 	}
-	existing, err := resolveAgent(ctx, queries, params.ID, params.Indicator)
+	key := params.Indicator
+	if key == "" {
+		key = params.Name
+	}
+	existing, err := resolveAgent(ctx, queries, params.ID, key)
 	if err != nil {
 		return "", err
 	}
