@@ -744,7 +744,17 @@ applyI18n();
       okBtn.setAttribute('data-variant', danger ? 'danger' : 'primary');
       cancelBtn.className = 'btn btn-ghost btn-sm';
       if (typeof closeAllOverlayModals === 'function') closeAllOverlayModals();
-      dialog.showModal();
+      // Defer showModal so the originating click cannot light-dismiss the dialog
+      // (same-tick click coords are often outside the centered dialog).
+      requestAnimationFrame(() => {
+        if (!resolveFn) return;
+        try {
+          dialog.showModal();
+        } catch (_e) {
+          resolveFn(false);
+          resolveFn = null;
+        }
+      });
     });
   };
 

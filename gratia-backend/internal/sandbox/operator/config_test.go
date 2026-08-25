@@ -45,8 +45,12 @@ func TestParseDeployConfigLanguageImages(t *testing.T) {
 		t.Fatalf("nodejs image=%q", node.Image)
 	}
 	goCfg := ParseDeployConfig(nil, "g", "", "go")
-	if goCfg.Image != "golang:1.25-alpine" || goCfg.MemoryLimit != "1Gi" {
+	if goCfg.Image != DefaultGoMCPImage || goCfg.MemoryLimit != "1Gi" {
 		t.Fatalf("go cfg: %+v", goCfg)
+	}
+	legacy := ParseDeployConfig([]byte(`{"image":"golang:1.25-alpine"}`), "g", "", "go")
+	if legacy.Image != DefaultGoMCPImage {
+		t.Fatalf("legacy go image not migrated: %q", legacy.Image)
 	}
 }
 
@@ -61,7 +65,7 @@ func TestNormalizeLanguageAndRunner(t *testing.T) {
 		t.Fatal("node alias")
 	}
 	r := RunnerFor("golang")
-	if r.Entrypoint != "main.go" || r.Command[0] != "sh" {
+	if r.Entrypoint != "main.go" || r.Command[0] != "/usr/local/bin/gratia-mcp-runner" {
 		t.Fatalf("go runner: %+v", r)
 	}
 	src, err := EmbeddedRunner("nodejs")

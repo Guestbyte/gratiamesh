@@ -99,8 +99,9 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Plan de fuentes knowledge | `docs/KNOWLEDGE_SOURCES_PLAN.md` |
 | Golden corpus + Data Intelligence | `docs/PLAN_GOLDEN_DATASETS.md` · `docs/PLAN_KNOWLEDGE_DISCOVERY.md` · `fixtures/golden/` |
 | Memoria / colección Wiki (eval) | `docs/MARKDOWN_MEMORY_EVALUATION.md` |
-| Workflows + sandboxes + imágenes Docker | `docs/WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md` |
-| Plan de UI | `gratia-frontend/docs/UI_PLAN.md` |
+| Workflows + sandboxes (plan unificado) | `docs/SANDBOX_PLAN.md` · ops `docs/SANDBOX_ADMIN.md` · runtime isolation `docs/RUNTIME_SANDBOXING_PLAN.md` |
+| Plan de UI (v2 Alpine/`--g2-*`) | `gratia-frontend/docs/UI_PLAN.md` · páginas `/v2/…` |
+| Estado runtime | `STATUS.md` |
 | Migraciones SQL | `gratia-backend/migrations/*.sql` |
 | Queries sqlc | `gratia-backend/queries/*.sql` |
 | Modelos sqlc generados | `gratia-backend/internal/db/` (regenerar con `make sqlc-generate`; no editar a mano salvo emergencia) |

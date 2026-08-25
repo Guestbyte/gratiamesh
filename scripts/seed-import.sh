@@ -259,9 +259,9 @@ import_agent() {
     fi
   fi
 
-  # Re-seed refreshes poc-echo prompt/LLM without recreating the row.
+  # Re-seed refreshes selected agents' prompt/LLM without recreating the row.
   if [[ -n "$existing_id" && "$existing_id" != "null" ]]; then
-    if [[ "$indicator" == "poc-echo" ]]; then
+    if [[ "$indicator" == "poc-echo" || "$indicator" == "gratia-assistant" ]]; then
       body="$(jq -c \
         --arg lid "$llm_id" \
         '

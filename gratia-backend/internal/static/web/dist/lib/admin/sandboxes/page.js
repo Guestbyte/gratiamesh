@@ -652,10 +652,17 @@
   }
 
   async function deleteSandbox(id) {
+    const sb = (state.sandboxes || []).find((s) => String(s.id) === String(id));
+    const name = sb?.name || 'this sandbox';
+    const cmds = (commandsBySandbox[id] || []).length;
+    const published = !!(sb?.publishedSnapshot || sb?.published_snapshot);
     if (
       !(await window.sofiaConfirm?.({
         title: 'Delete sandbox',
-        message: 'Delete this sandbox and all its commands?',
+        message:
+          `Delete “${name}”? ` +
+          (cmds ? `This removes ${cmds} command(s)` + (published ? ' and the published MCP snapshot' : '') + '. ' : '') +
+          'If deployed, the Kubernetes Deployment, Service and ConfigMap will also be deleted. This cannot be undone.',
         danger: true,
         confirmText: 'Delete',
       }))

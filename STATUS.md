@@ -1,14 +1,16 @@
 # Estado Actual — GratiaMesh
 
-> Última actualización: **2026-08-23**
-> Migraciones Goose: **00041** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
+> Última actualización: **2026-08-25**
+> Migraciones Goose: **00049** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
 
 ## TL;DR
 
 - **Stack local:** `cd deploy/k3s-dev && make dev` → https://gratiamesh.local, login `root` / `root`
 - **Seed demo:** `make seed` (en `deploy/k3s-dev/`; requiere `OPENROUTER_API_KEY` en `.env`)
 - **Monolito Go** con UI Astro embebida (`make frontend-embed` tras cambios en `gratia-frontend/src/`)
-- **MCP sandboxes:** runners **Python / Node.js / Go** (`runtime_language` → imagen + entrypoint embebido). Admin: [`docs/SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md). Pendiente Fase 4 resto: KEDA + workflows ([`docs/SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md)).
+- **UI v2 (en curso):** shell Alpine + tokens `--g2-*` en `/v2/…` (Build / Discover / Operate / Manage). Coexiste con v1 (`/admin/…`). Sandboxes v2: https://gratiamesh.local/v2/build/sandboxes
+- **MCP sandboxes (plataforma):** operator K8s + runners **Python / Node / Go** (Go con imagen prebuilt `gratiamesh-mcp-go:local`), publish/deploy/test/logs, undeploy al borrar, seed PoC (`add`/`fetch_post`/`fibonacci`/`workload`). Docs: [`SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) · plan: [`SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md)
+- **Hardening sandboxes (en curso, hilo paralelo):** P0 parcial — MCP publish key fail-closed + compare constant-time + `secretKeyRef` en pods. Pendiente: `securityContext` / emptyDir `/tmp` / NetworkPolicy runner ([`SANDBOX_PLAN`](docs/SANDBOX_PLAN.md) §13.6 · [`RUNTIME_SANDBOXING_PLAN`](docs/RUNTIME_SANDBOXING_PLAN.md))
 - **FinOps / guardrails:** `token_quota` (periodo, user∧agent∧llm) + `agents.run_budget` (spend_cap / max_retries por run) + `require_rag_citation`
 - **Extracción interna (Fase 1–5c + Fase 4 ops):** toggle global `app_settings.extraction_mode` (tika | internal) + override per-knowledge + re-extract + MaxBytesReader. Mode `internal` extrae texto, DOCX/PPTX/XLSX, PDF digital (`pdfcpu`), y **imágenes** (png/jpeg/webp/gif → Markdown vía Bifrost vision cuando OCR está on). OCR también sobre imágenes embebidas en PDF. **Cost caps OCR:** `max_images_per_sync` / `max_images_per_day` / `skip_globs` + override `knowledge.extraction_ocr_mode` + métrica `gratia_extraction_ocr_images_total`. Upload ingest async en worker. **Tika opcional:** documentado en `DEPLOY.md` / `OPERATIONS.md` (`helm --set tika.enabled=false`); default Helm sigue `true`. Plan: [`docs/PLAN_EXTRACTION_INTERNAL.md`](docs/PLAN_EXTRACTION_INTERNAL.md)
 - **Knowledge ingest:** upload, **Reindex all**, **delete document** (reindex) y sync S3/SharePoint/Drive/Git/Web/**RSS** encolan jobs en el worker. Extracción/OCR/chunk/embed **no** corren en el request path del API. Schedule RSS alineado con el resto de fuentes (tick 60s).
@@ -21,13 +23,27 @@
 
 ---
 
+## Avance reciente (2026-08-24…25) — Sandboxes plataforma + UI v2 + hardening
+
+| Área | Entregado / estado |
+|------|-------------------|
+| **Operator** | Deploy/Stop/Restart/Logs/Undeploy; delete sandbox → limpia Deployment+Service+ConfigMap |
+| **Runtimes** | Python / Node / Go MCP runners embebidos; logs `tools/call` con args+result (parity) |
+| **Go runtime** | Imagen prebuilt `gratiamesh-mcp-go:local` (`make mcp-go-image` / `docker-build-mcp-go`, **solo local**); Ready ~10s vs ~99s; cache binarios comando por hash de source |
+| **Bench** | Comando seed `workload` (mismo algo ops+mb en 3 langs); PoC `fibonacci` / `fetch_post` multi-runtime |
+| **CLI** | `gratiamesh sandbox publish\|deploy\|restart\|logs\|test\|commands` |
+| **UI v2** | Páginas `/v2/build|discover|operate|manage/…` + Alpine + `--g2-*`; sandboxes/playground/tools/agents/models; confirmaciones `sofiaConfirm` |
+| **UI v1** | `/admin/sandboxes` sigue válido (E2E); migración gradual a v2 |
+| **Hardening P0** | 🟡 publish key: constant-time + fail-closed fuera de dev + mount Secret en runner. ⬜ pod `securityContext` / NetworkPolicy / auth en `/mcp` |
+| **Pendiente plan** | KEDA, workflows lineales, gVisor/Kata, egress Squid — [`SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md) |
+
 ## Avance reciente (2026-08-22) — Refactor wave 1 + 2a (paralelo Murcia)
 
 | Área | Entregado |
 |------|-----------|
 | **Wave 1** | Dead code `src/lib/chat/*`; `httpx.ParsePagination`; split `supervisor.go` + `knowledge_graph.go` (6 ficheros); playground → `public/lib/playground/page.js`. Plan: [`.omo/plans/gratiamesh-refactor-plan.md`](.omo/plans/gratiamesh-refactor-plan.md). |
 | **Wave 2a** | Helpers `pgField` / `pgTime` / `formatDurationSecs` → `common.js`; `knowledge/page.js` **4.164 LOC** (split completo pospuesto); E2E `knowledge-detail.spec.ts`. |
-| **Murcia** | Fases −1/0/1/2/3 ✅ (prod local validado). Capacidad sandbox/MCP cerrada como caso técnico; pack Murcia extra no priorizado. Siguiente plataforma: [`docs/SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md) Fase 4/5. |
+| **Murcia** | Fases −1/0/1/2/3 ✅ (prod local validado). Capacidad sandbox/MCP cerrada como caso técnico; pack Murcia extra no priorizado. |
 | **Sandbox multi-lang** | Runners embebidos Node (`main.js`) + Go (`main.go`) + Python; operator elige imagen/command por `runtime_language`; UI selector + Monaco dialect. |
 
 ## Avance reciente (2026-08-22) — MCP PoC Fase 1 + doom-loop

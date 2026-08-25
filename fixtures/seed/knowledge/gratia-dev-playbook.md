@@ -26,7 +26,7 @@
 
 ## Convención de agentes en chat
 
-Usar modelo `agent:{indicator}` o el campo `agent` en el body de chat. Ejemplos de indicadores seed: `chat-assistant`, `code-assistant`, `support-rag`.
+Usar modelo `agent:{indicator}` o el campo `agent` en el body de chat. Ejemplos de indicadores seed: `gratia-assistant` (copiloto admin), `chat-assistant`, `code-assistant`, `support-rag`.
 
 ## Chunking de knowledge
 

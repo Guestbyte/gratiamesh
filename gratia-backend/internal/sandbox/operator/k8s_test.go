@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/fake"
@@ -36,6 +37,7 @@ func TestNoopOperatorDisabled(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "GRATIA_SANDBOX_OPERATOR=k8s")
 	require.Error(t, op.Stop(context.Background(), "x"))
+	require.Error(t, op.Undeploy(context.Background(), "x"))
 	require.Error(t, op.Restart(context.Background(), "x"))
 	_, err = op.Logs(context.Background(), "x", 10)
 	require.Error(t, err)
@@ -111,6 +113,24 @@ func TestK8sOperatorStopScalesToZero(t *testing.T) {
 	dep, err := cs.AppsV1().Deployments("ns").Get(context.Background(), in.K8sName, metav1.GetOptions{})
 	require.NoError(t, err)
 	require.Equal(t, int32(0), *dep.Spec.Replicas)
+}
+
+func TestK8sOperatorUndeployRemovesResources(t *testing.T) {
+	cs := fake.NewSimpleClientset()
+	op := &k8sOperator{clientset: cs, namespace: "ns"}
+	in := testDeployInput("poc-del")
+	_, err := op.Deploy(context.Background(), in)
+	require.NoError(t, err)
+
+	require.NoError(t, op.Undeploy(context.Background(), in.K8sName))
+	_, err = cs.AppsV1().Deployments("ns").Get(context.Background(), in.K8sName, metav1.GetOptions{})
+	require.True(t, apierrors.IsNotFound(err))
+	_, err = cs.CoreV1().Services("ns").Get(context.Background(), in.K8sName, metav1.GetOptions{})
+	require.True(t, apierrors.IsNotFound(err))
+	_, err = cs.CoreV1().ConfigMaps("ns").Get(context.Background(), in.K8sName, metav1.GetOptions{})
+	require.True(t, apierrors.IsNotFound(err))
+
+	require.NoError(t, op.Undeploy(context.Background(), in.K8sName))
 }
 
 func TestK8sOperatorRestartAnnotatesTemplate(t *testing.T) {
@@ -238,7 +258,7 @@ func TestK8sOperatorDeployGo(t *testing.T) {
 	op := &k8sOperator{clientset: cs, namespace: "ns"}
 	in := testDeployInput("go-poc")
 	in.RuntimeLanguage = "go"
-	in.Image = "golang:1.25-alpine"
+	in.Image = DefaultGoMCPImage
 	_, err := op.Deploy(context.Background(), in)
 	require.NoError(t, err)
 
@@ -249,10 +269,91 @@ func TestK8sOperatorDeployGo(t *testing.T) {
 	dep, err := cs.AppsV1().Deployments("ns").Get(context.Background(), in.K8sName, metav1.GetOptions{})
 	require.NoError(t, err)
 	cmd := dep.Spec.Template.Spec.Containers[0].Command
-	require.Equal(t, "sh", cmd[0])
-	require.Contains(t, cmd[2], "go build")
-	require.Contains(t, cmd[2], "exec /tmp/gratia-runner/runner")
-	require.Equal(t, int32(90), dep.Spec.Template.Spec.Containers[0].ReadinessProbe.InitialDelaySeconds)
+	require.Equal(t, []string{"/usr/local/bin/gratia-mcp-runner"}, cmd)
+	require.Equal(t, DefaultGoMCPImage, dep.Spec.Template.Spec.Containers[0].Image)
+	require.Equal(t, int32(5), dep.Spec.Template.Spec.Containers[0].ReadinessProbe.InitialDelaySeconds)
+}
+
+func TestBuildDeploymentPublishKeySecretRef(t *testing.T) {
+	in := testDeployInput("sec")
+	in.PublishKey = ""
+	in.PublishKeySecretName = "gratiamesh-dev-api-secret"
+	in.PublishKeySecretKey = "GRATIA_MCP_PUBLISH_KEY"
+	dep := buildDeployment(in, "ns", in.K8sName, 1)
+	var found *corev1.EnvVar
+	for i := range dep.Spec.Template.Spec.Containers[0].Env {
+		e := &dep.Spec.Template.Spec.Containers[0].Env[i]
+		if e.Name == "GRATIA_MCP_PUBLISH_KEY" {
+			found = e
+			break
+		}
+	}
+	require.NotNil(t, found)
+	require.Empty(t, found.Value)
+	require.NotNil(t, found.ValueFrom)
+	require.NotNil(t, found.ValueFrom.SecretKeyRef)
+	require.Equal(t, "gratiamesh-dev-api-secret", found.ValueFrom.SecretKeyRef.Name)
+	require.Equal(t, "GRATIA_MCP_PUBLISH_KEY", found.ValueFrom.SecretKeyRef.Key)
+}
+
+func TestBuildDeploymentPodSecurity(t *testing.T) {
+	in := testDeployInput("secctx")
+	dep := buildDeployment(in, "ns", in.K8sName, 1)
+	spec := dep.Spec.Template.Spec
+	require.NotNil(t, spec.AutomountServiceAccountToken)
+	require.False(t, *spec.AutomountServiceAccountToken)
+	require.NotNil(t, spec.SecurityContext)
+	require.NotNil(t, spec.SecurityContext.RunAsNonRoot)
+	require.True(t, *spec.SecurityContext.RunAsNonRoot)
+	require.Equal(t, int64(65532), *spec.SecurityContext.RunAsUser)
+	c := spec.Containers[0]
+	require.NotNil(t, c.SecurityContext)
+	require.NotNil(t, c.SecurityContext.ReadOnlyRootFilesystem)
+	require.True(t, *c.SecurityContext.ReadOnlyRootFilesystem)
+	require.NotNil(t, c.SecurityContext.AllowPrivilegeEscalation)
+	require.False(t, *c.SecurityContext.AllowPrivilegeEscalation)
+	require.NotNil(t, c.SecurityContext.Capabilities)
+	require.Equal(t, []corev1.Capability{"ALL"}, c.SecurityContext.Capabilities.Drop)
+	mounts := map[string]string{}
+	for _, m := range c.VolumeMounts {
+		mounts[m.Name] = m.MountPath
+	}
+	require.Equal(t, "/tmp", mounts["tmp"])
+	var hasEmptyDir bool
+	for _, v := range spec.Volumes {
+		if v.Name == "tmp" && v.EmptyDir != nil {
+			hasEmptyDir = true
+		}
+	}
+	require.True(t, hasEmptyDir)
+}
+
+func TestBuildNetworkPolicy(t *testing.T) {
+	in := testDeployInput("np")
+	in.NetworkPolicy = true
+	in.AllowEgressHTTPS = true
+	np := buildNetworkPolicy(in, "ns")
+	require.Equal(t, "gratiamesh-mcp-np-netpol", np.Name)
+	require.Equal(t, in.K8sName, np.Spec.PodSelector.MatchLabels["app.kubernetes.io/name"])
+	require.Len(t, np.Spec.Ingress, 1)
+	require.GreaterOrEqual(t, len(np.Spec.Egress), 3) // DNS + API + HTTPS
+
+	in.AllowEgressHTTPS = false
+	np2 := buildNetworkPolicy(in, "ns")
+	require.Len(t, np2.Spec.Egress, 2)
+}
+
+func TestK8sOperatorDeployCreatesNetworkPolicy(t *testing.T) {
+	cs := fake.NewSimpleClientset()
+	op := &k8sOperator{clientset: cs, namespace: "ns"}
+	in := testDeployInput("with-np")
+	in.NetworkPolicy = true
+	in.AllowEgressHTTPS = true
+	_, err := op.Deploy(context.Background(), in)
+	require.NoError(t, err)
+	np, err := cs.NetworkingV1().NetworkPolicies("ns").Get(context.Background(), networkPolicyName(in.K8sName), metav1.GetOptions{})
+	require.NoError(t, err)
+	require.Equal(t, in.K8sName, np.Spec.PodSelector.MatchLabels["app.kubernetes.io/name"])
 }
 
 func TestInternalMCPURL(t *testing.T) {

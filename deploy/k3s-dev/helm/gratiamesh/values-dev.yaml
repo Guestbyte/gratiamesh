@@ -5,6 +5,10 @@
 
 deploymentMode: "all"
 
+config:
+  # Allow insecure publish-key fallback only in local air/dev.
+  appEnv: development
+
 # ----------------------------------------------------------------------------
 # Runtime dev compartido (golang:1.25-alpine + air, sin imagen custom)
 # ----------------------------------------------------------------------------

@@ -196,6 +196,9 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  const client = (req.socket && req.socket.remoteAddress) || '?';
+  log(`POST /mcp client=${client}`);
+
   let requestId = null;
   try {
     const raw = await readBody(req);
@@ -206,6 +209,7 @@ const server = http.createServer(async (req, res) => {
     const reg = await getRegistry();
 
     if (method === 'initialize') {
+      log(`initialize client=${client}`);
       writeJSON(res, 200, {
         jsonrpc: '2.0',
         id: requestId,
@@ -223,14 +227,27 @@ const server = http.createServer(async (req, res) => {
     }
     if (method === 'tools/call') {
       const name = params.name || '';
-      const args = params.arguments || {};
-      log(`tools/call tool=${name}`);
-      const result = reg.call(name, args);
-      writeJSON(res, 200, {
-        jsonrpc: '2.0',
-        id: requestId,
-        result: { content: [{ type: 'text', text: JSON.stringify(result) }], isError: false },
-      });
+      const args = params.arguments && typeof params.arguments === 'object' ? params.arguments : {};
+      log(`tools/call client=${client} tool=${JSON.stringify(name)} args=${JSON.stringify(args)}`);
+      try {
+        const result = reg.call(name, args);
+        const text = JSON.stringify(result);
+        const clipped = text.length > 300 ? text.slice(0, 300) + '…' : text;
+        log(`tools/call ok tool=${JSON.stringify(name)} result=${clipped}`);
+        writeJSON(res, 200, {
+          jsonrpc: '2.0',
+          id: requestId,
+          result: { content: [{ type: 'text', text }], isError: false },
+        });
+      } catch (callExc) {
+        const msg = String(callExc && callExc.message || callExc);
+        log(`tools/call error tool=${JSON.stringify(name)} err=${msg}`);
+        writeJSON(res, 200, {
+          jsonrpc: '2.0',
+          id: requestId,
+          error: { code: -32000, message: msg },
+        });
+      }
       return;
     }
     writeJSON(res, 200, {

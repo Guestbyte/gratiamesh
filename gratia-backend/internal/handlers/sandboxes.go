@@ -2,7 +2,9 @@ package handlers
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"strings"
@@ -10,6 +12,7 @@ import (
 
 	"gratia/internal/db"
 	"gratia/internal/httpx"
+	"gratia/internal/sandbox/operator"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -51,17 +54,60 @@ type sandboxPublishedSnapshot struct {
 }
 
 func MCPInternalKeyMiddleware(next http.Handler) http.Handler {
-	expected := strings.TrimSpace(os.Getenv("GRATIA_MCP_PUBLISH_KEY"))
-	if expected == "" {
-		expected = "dev-mcp-key"
-	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("X-Gratia-MCP-Key") != expected {
+		expected, err := resolveMCPPublishKey()
+		if err != nil {
+			httpx.WriteError(w, http.StatusServiceUnavailable, "mcp publish key not configured")
+			return
+		}
+		got := r.Header.Get("X-Gratia-MCP-Key")
+		if !secureStringEqual(got, expected) {
 			httpx.WriteError(w, http.StatusUnauthorized, "invalid mcp key")
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// resolveMCPPublishKey returns the shared MCP snapshot key.
+// In production-like APP_ENV the key is required (no insecure default).
+func resolveMCPPublishKey() (string, error) {
+	key := strings.TrimSpace(os.Getenv("GRATIA_MCP_PUBLISH_KEY"))
+	if key != "" {
+		return key, nil
+	}
+	if allowInsecureMCPPublishKey() {
+		return "dev-mcp-key", nil
+	}
+	return "", errMCPPublishKeyRequired
+}
+
+var errMCPPublishKeyRequired = errString("GRATIA_MCP_PUBLISH_KEY is required")
+
+type errString string
+
+func (e errString) Error() string { return string(e) }
+
+func allowInsecureMCPPublishKey() bool {
+	if strings.EqualFold(strings.TrimSpace(os.Getenv("GRATIA_MCP_ALLOW_INSECURE_PUBLISH_KEY")), "true") {
+		return true
+	}
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV"))) {
+	case "development", "dev", "local", "test":
+		return true
+	default:
+		return false
+	}
+}
+
+func secureStringEqual(a, b string) bool {
+	ab := []byte(a)
+	bb := []byte(b)
+	if len(ab) != len(bb) {
+		// Compare against self to keep roughly constant work on length mismatch.
+		return subtle.ConstantTimeCompare(ab, ab) == 1 && false
+	}
+	return subtle.ConstantTimeCompare(ab, bb) == 1
 }
 
 func ListSandboxes(w http.ResponseWriter, r *http.Request) {
@@ -173,7 +219,28 @@ func DeleteSandbox(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
-	if err := db.New(db.Pool).DeleteSandbox(r.Context(), id); err != nil {
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	sandbox, err := q.GetSandboxByID(ctx, id)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "sandbox not found")
+		return
+	}
+
+	// Tear down Kubernetes resources before removing the DB row so pods/MCP
+	// endpoints do not outlive the sandbox record.
+	op := operator.Default()
+	if op.Enabled() {
+		cfg := deployConfigForSandbox(sandbox)
+		if strings.TrimSpace(cfg.K8sName) != "" {
+			if uerr := op.Undeploy(ctx, cfg.K8sName); uerr != nil {
+				httpx.WriteInternalError(w, "handlers/sandboxes", fmt.Errorf("undeploy k8s sandbox: %w", uerr))
+				return
+			}
+		}
+	}
+
+	if err := q.DeleteSandbox(ctx, id); err != nil {
 		httpx.WriteInternalError(w, "handlers/sandboxes", err)
 		return
 	}
