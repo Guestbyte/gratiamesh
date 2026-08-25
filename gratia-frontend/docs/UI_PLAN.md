@@ -29,9 +29,31 @@
 | Operate | `overview`, `jobs`, `metrics`, `dlq` |
 | Manage | `overview`, `users`, `settings` |
 
-**Sandboxes v2** (`/v2/build/sandboxes`): CRUD, commands, publish/deploy/stop/restart, test, logs, runtime %, bulk delete, `sofiaConfirm`. Paridad funcional cercana a `/admin/sandboxes`.
+**Sandboxes v2** (`/v2/build/sandboxes`): CRUD, commands, publish/deploy/stop/restart, test, logs, runtime %, bulk delete, `sofiaConfirm`. Paridad funcional cercana a `/admin/sandboxes`. Lógica Alpine en `public/lib/v2/sandboxes.js`.
 
 **Playground v2**: sesiones agent/model, tools panel, delete conversation, deep-link edit agent/model.
+
+### Tamaño v1 vs v2 (2026-08-25)
+
+| Superficie | LOC aprox. | Notas |
+|------------|------------|--------|
+| Páginas v2 (`src/pages/v2/**`) | ~10.2k (tras extract) | Antes ~13.5k con Alpine inline en `.astro` |
+| Páginas v1 (`src/pages` excl. v2) | ~4.7k | Markup fino |
+| Lógica v1 (`public/lib/**/page.js`) | ~12.5k | Imperativo DOM |
+| Lógica v2 (`public/lib/v2/*.js`) | ~3.5k (+ resto aún en `.astro`) | Alpine `Alpine.data` |
+| E2E v2 | `e2e/v2/*.spec.ts` (~20 ficheros) | Antes monolito `e2e/v2.spec.ts` ~1257 |
+
+**Conclusión:** v2 no es intrínsecamente “más código” que v1+lib; el efecto Alpine es **colocar markup + estado en el mismo `.astro`**, lo que infla la página vista sola. Separar a `public/lib/v2/` (mismo patrón que v1 `page.js`) reduce el `.astro` sin cambiar comportamiento. Alpine añade algo de verbosidad (`x-show`/`x-text`) vs DOM manual, pero el diferencial grande era la **colocation**, no Alpine per se.
+
+### Refactor estructura (2026-08-25)
+
+| Antes | Después |
+|-------|---------|
+| `e2e/v2.spec.ts` monolito | `e2e/v2/{login,shell,build-*,discover-*,operate-*,manage-*}.spec.ts` + `_helpers.ts` |
+| `sandboxes.astro` ~2350 | ~920 + `public/lib/v2/sandboxes.js` |
+| `knowledge.astro` ~1980 | ~693 + `public/lib/v2/knowledge.js` |
+| `models.astro` ~1218 | ~578 + `public/lib/v2/models.js` |
+| `V2Layout.astro` ~967 | ~523 + `public/lib/v2/shell.js` + `src/styles/gratia-v2-shell.css` |
 
 ### i18n EN/ES (avance 2026-08-25)
 
@@ -46,16 +68,18 @@ Runtime: `src/lib/i18n-v2.js` + `i18n-en.json` / `i18n-es.json` (**991** claves,
 | Formularios create/edit (knowledge S3/Drive/Git/graph, agents, models, tools, datasources, data-retrievers, settings) | ✅ |
 | E2E v2 sandboxes/playground + locale toggle + `#app-confirm-*` | ✅ (`e2e/v2.spec.ts`) |
 | E2E v2 breadth A/B/D/E/G (home locale, agents alertdialog, tools/knowledge sofiaConfirm, retrievers locale) | ✅ |
+| E2E v2 resto (models providers, datasources CRUD, jobs kinds/bulk, DLQ confirm, data-agents, graph tabs, playground attach, settings quotas) | ✅ 2026-08-25 |
+| E2E v2 split → `e2e/v2/*.spec.ts` | ✅ |
+| Extract Alpine → `public/lib/v2/{sandboxes,knowledge,models,shell}.js` | ✅ |
 | `<html lang>` + `document.title` por locale (`meta[name=gm-i18n-title]`) | ✅ |
 | Race `load()` sandboxes (generation token) | ✅ |
-| E2E v2 resto (models/datasources/jobs bulk…) | ⬜ parcial |
 | Mobile rail polish | ⬜ |
 
 ### Pendiente UI v2 (prioridad sugerida)
 
-1. **E2E v2 resto** — models / datasources / jobs bulk + data-agents + graph smoke.
-2. **Retirada gradual v1** — P0 cerrado para ops diarias; residual knowledge mutations/extraction-config y users usage detail pueden seguir en v1 un tiempo.
-3. **UX polish residual** — mobile rail; knowledge graph add-node/edge forms.
+1. **Retirada gradual v1** — P0 cerrado para ops diarias; residual knowledge mutations/extraction-config y users usage detail pueden seguir en v1 un tiempo.
+2. **UX polish residual** — mobile rail; knowledge graph add-node/edge forms.
+3. **Users usage detail** — paridad P1 residual.
 
 ### Paridad funcional v1 → v2 (actualizado 2026-08-25)
 
