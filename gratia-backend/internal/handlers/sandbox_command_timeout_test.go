@@ -11,8 +11,10 @@ func TestNormalizeExecutionTimeoutSec(t *testing.T) {
 		{-1, 60},
 		{30, 30},
 		{60, 60},
-		{3600, 3600},
-		{7200, 3600},
+		{120, 120},
+		{121, 120},
+		{3600, 120},
+		{7200, 120},
 	}
 	for _, tc := range tests {
 		if got := normalizeExecutionTimeoutSec(tc.in); got != tc.want {

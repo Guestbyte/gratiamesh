@@ -10,6 +10,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -20,6 +21,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+// HeaderMCPKey is the shared API↔MCP auth header (snapshot fetch + invoke).
+const HeaderMCPKey = "X-Gratia-MCP-Key"
 
 const (
 	defaultMCPToolTimeoutMS = 60000
@@ -389,6 +393,24 @@ func initializeMCP(ctx context.Context, serverName, serverURL string) error {
 	return nil
 }
 
+// resolveMCPInvokeKey returns the key the API sends on POST /mcp.
+// Same secret as snapshot publish (GRATIA_MCP_PUBLISH_KEY); mirrors handlers fallbacks.
+func resolveMCPInvokeKey() (string, error) {
+	key := strings.TrimSpace(os.Getenv("GRATIA_MCP_PUBLISH_KEY"))
+	if key != "" {
+		return key, nil
+	}
+	if strings.EqualFold(strings.TrimSpace(os.Getenv("GRATIA_MCP_ALLOW_INSECURE_PUBLISH_KEY")), "true") {
+		return "dev-mcp-key", nil
+	}
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV"))) {
+	case "development", "dev", "local", "test":
+		return "dev-mcp-key", nil
+	default:
+		return "", fmt.Errorf("GRATIA_MCP_PUBLISH_KEY is required")
+	}
+}
+
 func doMCPRequest(ctx context.Context, serverURL string, payload mcpJSONRPCRequest, out interface{}) error {
 	body, err := json.Marshal(payload)
 	if err != nil {
@@ -399,6 +421,11 @@ func doMCPRequest(ctx context.Context, serverURL string, payload mcpJSONRPCReque
 		return fmt.Errorf("build mcp request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
+	key, keyErr := resolveMCPInvokeKey()
+	if keyErr != nil {
+		return fmt.Errorf("mcp invoke auth: %w", keyErr)
+	}
+	req.Header.Set(HeaderMCPKey, key)
 
 	resp, err := mcpHTTPClient.Do(req)
 	if err != nil {

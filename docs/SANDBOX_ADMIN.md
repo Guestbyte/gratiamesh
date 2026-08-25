@@ -152,10 +152,16 @@ E2E v1: `make test-e2e-targeted E2E_ARGS='e2e/sandboxes.spec.ts'`
 |------|--------|
 | Publish key constant-time + fail-closed | ✅ |
 | Publish key via K8s Secret en runner | ✅ |
-| Pod `securityContext` / readOnlyRoot + emptyDir `/tmp` | ⬜ en curso (hilo hardening) |
-| NetworkPolicy ingress solo desde API | ⬜ |
-| Auth en `POST /mcp` del runner | ⬜ |
+| Pod `securityContext` / readOnlyRoot + emptyDir `/tmp` | ✅ |
+| NetworkPolicy ingress solo desde API | ✅ |
+| Auth en `POST /mcp` (`X-Gratia-MCP-Key`, mismo Secret que publish) | ✅ |
+| Cap `source_code` (128 KiB) + timeout max 120s | ✅ |
+| Sin traceback en JSON de error Python MCP | ✅ |
 | gVisor / Kata | ⬜ plan [`RUNTIME_SANDBOXING_PLAN.md`](RUNTIME_SANDBOXING_PLAN.md) |
+
+**Decisión auth `/mcp`:** reutilizar el publish key (un solo Secret API↔runner). Defense-in-depth junto a NetworkPolicy. Health (`GET /health`) sin auth. Key de invoke separado solo si hace falta rotación/ACL distinta (multi-tenant).
+
+Tras cambiar runners/API: `make restart-api` (o air), `make mcp-go-image` si tocas Go prebuilt, y **redeploy** de cada sandbox para refrescar ConfigMap/imagen.
 
 ## Prod-like smoke (k8s local, no Air)
 

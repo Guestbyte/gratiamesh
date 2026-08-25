@@ -339,7 +339,7 @@ export const prerender = true;
             </label>
             <label class="g2-field">
               <span class="g2-field__label" data-i18n="sandboxes.timeoutSec"><span data-i18n="sandboxes.timeoutSec">Timeout (seconds)</span></span>
-              <input x-model.number="cmdForm.timeoutSec" type="number" min="1" max="600" class="g2-input" />
+              <input x-model.number="cmdForm.timeoutSec" type="number" min="1" max="120" class="g2-input" />
             </label>
             <label class="g2-field g2-field--span">
               <span class="g2-field__label" data-i18n="sandboxes.description"><span data-i18n="sandboxes.description">Description</span></span>
@@ -548,7 +548,7 @@ export const prerender = true;
           <label class="g2-field"><span class="g2-field__label" x-text="t('sandboxes.toolName', 'Tool name')"></span><input x-model="wizForm.name" required class="g2-input" /></label>
           <label class="g2-field"><span class="g2-field__label" x-text="t('sandboxes.mcpServerName', 'MCP server name')"></span><input x-model="wizForm.mcpServer" required class="g2-input g2-cell-mono" /></label>
           <label class="g2-field"><span class="g2-field__label" x-text="t('sandboxes.mcpToolName', 'MCP tool name')"></span><input x-model="wizForm.mcpTool" required class="g2-input g2-cell-mono" /></label>
-          <label class="g2-field"><span class="g2-field__label" x-text="t('sandboxes.timeoutSec', 'Timeout (seconds)')"></span><input x-model.number="wizForm.timeoutSec" type="number" min="1" max="600" class="g2-input" /></label>
+          <label class="g2-field"><span class="g2-field__label" x-text="t('sandboxes.timeoutSec', 'Timeout (seconds)')"></span><input x-model.number="wizForm.timeoutSec" type="number" min="1" max="120" class="g2-input" /></label>
           <div class="g2-field">
             <span class="g2-field__label" x-text="t('sandboxes.assignAgents', 'Assign to agents (optional)')"></span>
             <div class="g2-check-list">

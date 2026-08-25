@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import hmac
 import json
 import os
 import subprocess
@@ -17,6 +18,8 @@ SNAPSHOT_URL = os.environ.get("GRATIA_SNAPSHOT_URL", "").strip()
 SNAPSHOT_KEY = os.environ.get("GRATIA_MCP_PUBLISH_KEY", "dev-mcp-key")
 SNAPSHOT_TTL = int(os.environ.get("GRATIA_SNAPSHOT_TTL_SEC", "30"))
 DEFAULT_EXECUTION_TIMEOUT_SEC = 60
+MAX_EXECUTION_TIMEOUT_SEC = 120
+MCP_KEY_HEADER = "X-Gratia-MCP-Key"
 
 _registry = None
 _registry_loaded_at = 0.0
@@ -94,8 +97,8 @@ def normalize_execution_timeout_sec(raw):
         value = DEFAULT_EXECUTION_TIMEOUT_SEC
     if value <= 0:
         value = DEFAULT_EXECUTION_TIMEOUT_SEC
-    if value > 3600:
-        value = 3600
+    if value > MAX_EXECUTION_TIMEOUT_SEC:
+        value = MAX_EXECUTION_TIMEOUT_SEC
     return value
 
 
@@ -115,7 +118,7 @@ def python_executable():
 
 
 _EXECUTE_WORKER = r"""
-import json, sys, traceback
+import json, sys
 try:
     msg = json.loads(sys.stdin.read())
     namespace = {}
@@ -129,7 +132,7 @@ try:
     result = execute(args)
     print(json.dumps({"ok": True, "result": result}))
 except Exception as exc:
-    print(json.dumps({"ok": False, "error": str(exc), "trace": traceback.format_exc(limit=3)}))
+    print(json.dumps({"ok": False, "error": str(exc)}))
     sys.exit(1)
 """
 
@@ -155,9 +158,6 @@ def run_execute_with_timeout(source_code, arguments, timeout_sec):
     if msg.get("ok"):
         return msg.get("result")
     err = msg.get("error") or "command failed"
-    trace = msg.get("trace")
-    if trace:
-        err = f"{err}\n{trace}"
     raise RuntimeError(err)
 
 
@@ -239,9 +239,20 @@ class Handler(BaseHTTPRequestHandler):
         get_registry()
         self._write_json(404, {"error": "not found"})
 
+    def _authorize_mcp(self):
+        expected = (SNAPSHOT_KEY or "").encode("utf-8")
+        got = (self.headers.get(MCP_KEY_HEADER) or "").encode("utf-8")
+        if not expected or len(got) != len(expected):
+            return False
+        return hmac.compare_digest(got, expected)
+
     def do_POST(self):
         if self.path != "/mcp":
             self._write_json(404, {"error": "not found"})
+            return
+        if not self._authorize_mcp():
+            print(f"[mcp-runner] POST /mcp unauthorized client={self.address_string()}", flush=True)
+            self._write_json(401, {"error": "unauthorized"})
             return
         print(f"[mcp-runner] POST /mcp client={self.address_string()}", flush=True)
         content_length = int(self.headers.get("Content-Length", "0"))
@@ -307,7 +318,11 @@ class Handler(BaseHTTPRequestHandler):
                 200,
                 {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32601, "message": f"unknown method: {method}"}},
             )
-        except Exception as exc:  # noqa: BLE001 - PoC runner needs readable failures.
+        except Exception as exc:  # noqa: BLE001 - message only in JSON; stack in pod logs.
+            print(
+                f"[mcp-runner] tools/call error client={self.address_string()}: {exc}\n{traceback.format_exc(limit=5)}",
+                flush=True,
+            )
             self._write_json(
                 200,
                 {
@@ -316,7 +331,6 @@ class Handler(BaseHTTPRequestHandler):
                     "error": {
                         "code": -32000,
                         "message": str(exc),
-                        "data": traceback.format_exc(limit=3),
                     },
                 },
             )

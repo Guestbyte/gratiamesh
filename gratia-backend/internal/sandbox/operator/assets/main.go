@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -24,8 +25,10 @@ import (
 
 const protocolVersion = "2025-03-26"
 const defaultExecutionTimeoutSec = 60
+const maxExecutionTimeoutSec = 120
 const defaultBuildTimeoutSec = 180
 const binCacheDir = "/tmp/gratia-cmd-cache"
+const mcpKeyHeader = "X-Gratia-MCP-Key"
 
 var (
 	seedFile    = envOr("GRATIA_MCP_SEED_FILE", "/app/seed.json")
@@ -67,6 +70,19 @@ func logf(format string, args ...interface{}) {
 	log.Printf("[mcp-runner] "+format, args...)
 }
 
+func authorizeMCPRequest(r *http.Request) bool {
+	expected := []byte(snapshotKey)
+	if len(expected) == 0 {
+		return false
+	}
+	got := []byte(r.Header.Get(mcpKeyHeader))
+	if len(got) != len(expected) {
+		_, _ = subtle.ConstantTimeCompare(expected, expected), false
+		return false
+	}
+	return subtle.ConstantTimeCompare(got, expected) == 1
+}
+
 type commandDef struct {
 	Description         string
 	InputSchema         map[string]interface{}
@@ -92,8 +108,8 @@ func normalizeTimeout(raw interface{}) int {
 	if n <= 0 {
 		n = defaultExecutionTimeoutSec
 	}
-	if n > 3600 {
-		n = 3600
+	if n > maxExecutionTimeoutSec {
+		n = maxExecutionTimeoutSec
 	}
 	return n
 }
@@ -630,6 +646,11 @@ func main() {
 	mux.HandleFunc("/mcp", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
+			return
+		}
+		if !authorizeMCPRequest(r) {
+			logf("POST /mcp unauthorized client=%s", r.RemoteAddr)
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 			return
 		}
 		logf("POST /mcp client=%s", r.RemoteAddr)

@@ -1,6 +1,6 @@
 # SANDBOX_PLAN.md — Sandboxes + MCP Builder (plan unificado)
 
-> **Estado (2026-08-25):** **Modo B script-based + operator K8s multi-lenguaje están en producción local** (Python/Node/Go, admin UI v1+v2, CLI, seed PoC). El diseño largo de este documento sigue siendo la referencia; la tabla de fases §14 refleja el avance real. Hardening P0 pod/NetworkPolicy **en curso** (hilo paralelo).
+> **Estado (2026-08-25):** **Modo B script-based + operator K8s multi-lenguaje están en producción local** (Python/Node/Go, admin UI v1+v2, CLI, seed PoC). El diseño largo de este documento sigue siendo la referencia; la tabla de fases §14 refleja el avance real. **Hardening P0+P1 (pod/NP/auth `/mcp`/caps) ✅ local**; residual gVisor/Kata.
 >
 > **TL;DR:** una sola `Tool` con dos modos de ejecución. Modo A = "image-based" (sandbox clásica, caso workflow/batch). Modo B = "script-based" (admin builder UI, MCP-wrapped, caso LLM interactivo). El pod implementa **siempre JSON-RPC MCP** como contrato estándar. El monolito proxy-translate, mantiene auditoría, RBAC, cuotas.
 >
@@ -19,7 +19,8 @@
 | CLI `gratiamesh sandbox *` | ✅ | |
 | Seed PoC multi-lang + `workload` bench | ✅ | `fixtures/seed/dev-baseline.json` |
 | Publish-key hardening (constant-time, fail-closed, Secret) | ✅ | handlers + operator env |
-| Pod PSS / securityContext / NP runner | 🟡 | investigación + P0 plan; código PSS ⬜ |
+| Pod PSS / securityContext / NP runner | ✅ local | non-root, drop ALL, RO rootfs, emptyDir `/tmp`, NP ingress API-only |
+| Auth `POST /mcp` + source/timeout caps | ✅ local | `X-Gratia-MCP-Key` (= publish key); source ≤128 KiB; timeout ≤120s |
 | KEDA scale-to-zero | ⬜ | §6 / Fase 4 |
 | Workflows lineales | ⬜ | §5 |
 | gVisor / Kata | ⬜ | `RUNTIME_SANDBOXING_PLAN.md` |
@@ -1351,7 +1352,7 @@ spec:
 | **Fase 1** | Image-based register-only (modo A) | 🟡 parcial | `L` | Operator despliega imagen; manifest YAML modo A no es el path principal |
 | **Fase 2** | Script-based (modo B) | ✅ | — | Admin scripts Python/Node/Go vía commands + MCP |
 | **Fase 3** | Operator K8s | ✅ | `S` polish | Deploy/stop/restart/logs/undeploy + RBAC Helm |
-| **Fase 3b** | Hardening P0 (§13.6) | 🟡 | `M`–`L` | Key ✅ · securityContext/NP/auth `/mcp` ⬜ |
+| **Fase 3b** | Hardening P0+P1 (§13.6 + caps/auth) | ✅ local | `M` | Key+PSS+NP+auth `/mcp`+caps ✅ · gVisor ⬜ |
 | **Fase 4** | KEDA + workflows | ⬜ | `XL` | Multi-lang **ya hecho**; faltan KEDA + workflows lineales |
 | **Fase 5** | MCP externo | ⬜ | `L` | `mcp_source=external_server` |
 
