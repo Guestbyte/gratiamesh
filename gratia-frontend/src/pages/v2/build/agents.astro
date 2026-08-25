@@ -196,31 +196,46 @@ export const prerender = true;
             </div>
             <div class="g2-field g2-field--span">
               <span class="g2-field__label" x-text="t('agents.colTools', 'Tools')"></span>
-              <p class="g2-field__hint" x-text="t('agents.toolsHint', 'Bind a whole group (live) or pick individual tools.')"></p>
-              <div class="g2-tool-groups" style="display:flex;flex-direction:column;gap:0.75rem;max-height:16rem;overflow:auto;border:1px solid var(--g2-border, #ddd);border-radius:0.5rem;padding:0.75rem;">
-                <template x-for="g in toolGroups" :key="g.id">
-                  <div>
-                    <label class="g2-chip" style="font-weight:600;margin-bottom:0.35rem;">
-                      <input type="checkbox" class="g2-checkbox" :checked="form.toolGroupIds.includes(normUUID(g.id))" @change="toggleFormToolGroup(normUUID(g.id))" />
-                      <span x-text="g.name"></span>
-                      <span class="g2-field__hint" x-text="'(' + toolsInGroup(g.id).length + ')'"></span>
+              <p class="g2-field__hint" x-text="t('agents.toolsHint', 'Bind a whole group (membership applies live) or pick individual tools outside those groups.')"></p>
+              <p class="g2-field__hint" x-show="formEffectiveToolCount > 0" x-text="t('agents.effectiveTools', 'Effective tools: {n}').replace('{n}', String(formEffectiveToolCount))"></p>
+              <input type="search" class="g2-input" style="margin-bottom:0.5rem;" x-model="toolPickerQuery" :placeholder="t('agents.toolPickerFilter', 'Filter tools or groups…')" data-testid="v2-agents-tool-filter" />
+              <div class="g2-tool-groups" style="display:flex;flex-direction:column;gap:0.75rem;max-height:20rem;overflow:auto;border:1px solid var(--g2-border, #ddd);border-radius:0.5rem;padding:0.75rem;">
+                <template x-for="g in sortedToolGroups" :key="g.id">
+                  <div x-show="groupMatchesPicker(g)">
+                    <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                      <label class="g2-chip" style="font-weight:600;margin-bottom:0;">
+                        <input type="checkbox" class="g2-checkbox" :checked="form.toolGroupIds.includes(normUUID(g.id))" @change="toggleFormToolGroup(normUUID(g.id))" :data-testid="'v2-agents-tool-group-' + (g.slug || g.id)" />
+                        <span x-text="g.name"></span>
+                        <span class="g2-field__hint" x-text="'(' + toolsInGroup(g.id).length + ')'"></span>
+                      </label>
+                      <span class="g2-cell-muted" style="font-size:0.75rem;" x-text="g.slug || ''"></span>
                       <span x-show="g.isSystem" class="g2-badge" x-text="t('common.system', 'system')"></span>
-                    </label>
-                    <div class="g2-chipbox" style="margin-left:1.25rem;">
-                      <template x-for="tool in toolsInGroup(g.id)" :key="tool.id">
-                        <label class="g2-chip" :title="toolInBoundGroup(tool) ? t('agents.viaGroup', 'Included via group') : ''">
+                      <button type="button" class="g2-icon-btn" style="font-size:0.75rem;"
+                        x-show="toolsInGroup(g.id).length > 0"
+                        @click="toggleGroupExpanded(normUUID(g.id))"
+                        :aria-expanded="isGroupExpanded(g.id)"
+                        :title="t('agents.toggleGroupTools', 'Show or hide tools in group')">
+                        <span x-text="isGroupExpanded(g.id) ? '▾' : '▸'"></span>
+                      </button>
+                    </div>
+                    <div class="g2-chipbox" style="margin-left:1.25rem;margin-top:0.35rem;" x-show="isGroupExpanded(g.id)">
+                      <template x-for="tool in filteredToolsInGroup(g.id)" :key="tool.id">
+                        <label class="g2-chip" :class="toolInBoundGroup(tool) ? 'g2-chip--muted' : ''" :title="toolInBoundGroup(tool) ? t('agents.viaGroup', 'Included via bound group (live)') : (tool.description || '')">
                           <input type="checkbox" class="g2-checkbox"
                             :checked="toolSelected(tool)"
                             :disabled="toolInBoundGroup(tool)"
-                            @change="toggleFormTool(normUUID(tool.id))" />
+                            @change="toggleFormTool(normUUID(tool.id))"
+                            :data-testid="'v2-agents-tool-' + tool.name" />
                           <span x-text="tool.name"></span>
+                          <span x-show="toolInBoundGroup(tool)" class="g2-field__hint" x-text="t('agents.viaGroupShort', 'via group')"></span>
                         </label>
                       </template>
-                      <span x-show="!toolsInGroup(g.id).length" class="g2-field__hint" x-text="t('agents.emptyGroup', 'No tools in this group')"></span>
+                      <span x-show="!filteredToolsInGroup(g.id).length" class="g2-field__hint" x-text="t('agents.emptyGroup', 'No tools in this group')"></span>
                     </div>
                   </div>
                 </template>
                 <span x-show="!toolGroups.length" class="g2-field__hint" x-text="t('agents.noTools', 'No tools available.')"></span>
+                <span x-show="toolGroups.length && !sortedToolGroups.some((g) => groupMatchesPicker(g))" class="g2-field__hint" x-text="t('agents.noToolPickerMatch', 'No groups or tools match the filter.')"></span>
               </div>
             </div>
             <div class="g2-field g2-field--span">
@@ -354,6 +369,8 @@ export const prerender = true;
         knowledge: [],
         tools: [],
         toolGroups: [],
+        toolPickerQuery: '',
+        expandedToolGroups: {},
         loading: true,
         saving: false,
         q: '',
@@ -388,6 +405,60 @@ export const prerender = true;
         toolsInGroup(groupId) {
           const gid = this.normUUID(groupId);
           return (this.tools || []).filter((t) => this.normUUID(t.groupId) === gid);
+        },
+        get sortedToolGroups() {
+          const rank = (g) => {
+            const s = String(g.slug || '');
+            if (s === 'gratia-platform-read') return 0;
+            if (s === 'gratia-platform-write') return 1;
+            if (s === 'ungrouped') return 90;
+            return g.isSystem ? 10 : 20;
+          };
+          return [...(this.toolGroups || [])].sort((a, b) => {
+            const d = rank(a) - rank(b);
+            if (d !== 0) return d;
+            return String(a.name || '').localeCompare(String(b.name || ''));
+          });
+        },
+        get formEffectiveToolCount() {
+          const ids = new Set();
+          for (const gid of this.form.toolGroupIds || []) {
+            for (const t of this.toolsInGroup(gid)) ids.add(this.normUUID(t.id));
+          }
+          for (const tid of this.form.toolIds || []) ids.add(this.normUUID(tid));
+          return ids.size;
+        },
+        pickerQuery() {
+          return String(this.toolPickerQuery || '').trim().toLowerCase();
+        },
+        groupMatchesPicker(g) {
+          const q = this.pickerQuery();
+          if (!q) return true;
+          const hay = `${g.name || ''} ${g.slug || ''}`.toLowerCase();
+          if (hay.includes(q)) return true;
+          return this.toolsInGroup(g.id).some((t) => String(t.name || '').toLowerCase().includes(q));
+        },
+        filteredToolsInGroup(groupId) {
+          const q = this.pickerQuery();
+          const tools = this.toolsInGroup(groupId);
+          if (!q) return tools;
+          const g = (this.toolGroups || []).find((x) => this.normUUID(x.id) === this.normUUID(groupId));
+          if (g && `${g.name || ''} ${g.slug || ''}`.toLowerCase().includes(q)) return tools;
+          return tools.filter((t) => String(t.name || '').toLowerCase().includes(q));
+        },
+        isGroupExpanded(groupId) {
+          const gid = this.normUUID(groupId);
+          if (this.pickerQuery()) return true;
+          if (Object.prototype.hasOwnProperty.call(this.expandedToolGroups, gid)) {
+            return !!this.expandedToolGroups[gid];
+          }
+          // Large groups start collapsed; small ones open.
+          return this.toolsInGroup(gid).length <= 8;
+        },
+        toggleGroupExpanded(groupId) {
+          const gid = this.normUUID(groupId);
+          const next = !this.isGroupExpanded(gid);
+          this.expandedToolGroups = { ...this.expandedToolGroups, [gid]: next };
         },
         toolInBoundGroup(tool) {
           return (this.form.toolGroupIds || []).includes(this.normUUID(tool.groupId));
@@ -556,6 +627,8 @@ export const prerender = true;
           this.editingId = '';
           this.error = '';
           this.form = { name: '', type: 'leaf', llmId: '', temperature: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
+          this.toolPickerQuery = '';
+          this.expandedToolGroups = {};
           this.modalOpen = true;
         },
         openEdit(a) {
@@ -591,6 +664,8 @@ export const prerender = true;
             tqPeriodDays: tq?.period_days != null ? String(tq.period_days) : '30',
             tqTimezone: tq?.timezone || 'UTC',
           };
+          this.toolPickerQuery = '';
+          this.expandedToolGroups = {};
           this.modalOpen = true;
         },
         openDuplicate(a) {
@@ -626,6 +701,8 @@ export const prerender = true;
             tqPeriodDays: tq?.period_days != null ? String(tq.period_days) : '30',
             tqTimezone: tq?.timezone || 'UTC',
           };
+          this.toolPickerQuery = '';
+          this.expandedToolGroups = {};
           this.modalOpen = true;
         },
         dupName(base) {

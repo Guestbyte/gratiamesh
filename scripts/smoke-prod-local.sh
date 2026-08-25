@@ -48,13 +48,32 @@ else
 fi
 
 if "${CURL[@]}" -b "$COOKIE" "${GRATIA_URL%/}/api/v1/tools" | jq -e 'type == "array"' >/dev/null; then
-  ok "GET /api/v1/tools"
+  gm_n="$("${CURL[@]}" -b "$COOKIE" "${GRATIA_URL%/}/api/v1/tools" | jq '[.[] | select(.name | startswith("gm_"))] | length')"
+  ok "GET /api/v1/tools (gm_*=$gm_n)"
+  [[ "$gm_n" -ge 50 ]] || bad "expected >=50 gm_* tools (got $gm_n)"
 else
   bad "GET /api/v1/tools"
 fi
 
+agents_json="$("${CURL[@]}" -b "$COOKIE" "${GRATIA_URL%/}/api/v1/agents?limit=100" || true)"
+if echo "$agents_json" | jq -e 'type == "array"' >/dev/null; then
+  ga="$(echo "$agents_json" | jq -c '[.[] | select(.indicator=="gratia-assistant")][0] // empty')"
+  if [[ -n "$ga" && "$ga" != "null" ]]; then
+    eff="$(echo "$ga" | jq -r '.effectiveToolIds // [] | length')"
+    ok "agent gratia-assistant (effectiveTools=$eff)"
+    [[ "$eff" -ge 50 ]] || bad "gratia-assistant effective tools < 50"
+  else
+    bad "agent gratia-assistant missing (boot platformassist.Ensure?)"
+  fi
+else
+  bad "GET /api/v1/agents"
+fi
+
 html_code="$("${CURL[@]}" -o /dev/null -w '%{http_code}' -b "$COOKIE" "${GRATIA_URL%/}/admin/sandboxes/" || true)"
 [[ "$html_code" == "200" ]] && ok "GET /admin/sandboxes/ ($html_code)" || bad "GET /admin/sandboxes/ ($html_code)"
+
+v2_code="$("${CURL[@]}" -o /dev/null -w '%{http_code}' -b "$COOKIE" "${GRATIA_URL%/}/v2/build/agents/" || true)"
+[[ "$v2_code" == "200" ]] && ok "GET /v2/build/agents/ ($v2_code)" || bad "GET /v2/build/agents/ ($v2_code)"
 
 if [[ "$fail" -ne 0 ]]; then
   echo "smoke-prod-local: FAILED"

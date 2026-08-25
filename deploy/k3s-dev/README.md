@@ -80,13 +80,19 @@ Mismo cluster k3s, namespace y release separados (`gratiamesh-prod`). No interfi
 cd deploy/k3s-dev
 make mkcert-generate    # TLS en gratiamesh + gratiamesh-prod (incluye gratiamesh.prod.local)
 make hosts-add          # incluye gratiamesh.prod.local
+make prod-clean         # wipe ns + PVs (solo prod; no toca dev)
+make mkcert-generate    # TLS secret de nuevo en gratiamesh-prod
 make prod               # build imagen + helm install (2× api, 2× worker, recursos mínimos)
 make prod-status
+make seed GRATIA_URL=https://gratiamesh.prod.local   # desde raíz del repo
+./scripts/smoke-prod-local.sh
 make prod-down          # desinstalar solo prod
 ```
 
 - **API + UI**: `https://gratiamesh.prod.local`
 - **OpenAI-compatible**: `https://gratiamesh.prod.local/v1`
+- **Checklist funcional** (assistant boot, sandboxes, chat): [`docs/PROD_LOCAL_SMOKE.md`](../../docs/PROD_LOCAL_SMOKE.md)
+- Al arrancar, `platformassist.Ensure` crea `gratia-assistant` + tools `gm_*` sin necesidad de seed.
 
 Consumo del cluster: [`docs/DEPLOY.md`](../../docs/DEPLOY.md) (secciones **dev** y **prod**).
 

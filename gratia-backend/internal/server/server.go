@@ -26,6 +26,7 @@ import (
 	"gratia/internal/llmgateway"
 	gratiamiddleware "gratia/internal/middleware"
 	"gratia/internal/observability"
+	"gratia/internal/platformassist"
 	"gratia/internal/roles"
 	"gratia/internal/storage"
 )
@@ -214,6 +215,9 @@ func (s *Server) startJobsAndSchedulers(ctx context.Context, role roles.Role) {
 	queries := db.New(db.PoolHandle())
 	if err := auth.EnsureAllUsersHaveAPIKeys(ctx, queries); err != nil {
 		log.Printf("api keys backfill: %v", err)
+	}
+	if err := platformassist.Ensure(ctx, queries); err != nil {
+		log.Printf("platformassist ensure: %v", err)
 	}
 	gateway := llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase())
 	if role.IsWorker() {

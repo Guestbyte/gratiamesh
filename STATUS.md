@@ -6,7 +6,7 @@
 ## TL;DR
 
 - **Stack local:** `cd deploy/k3s-dev && make dev` → https://gratiamesh.local, login `root` / `root`
-- **Seed demo:** `make seed` (en `deploy/k3s-dev/`; requiere `OPENROUTER_API_KEY` en `.env`)
+- **Seed demo:** `make seed` (en `deploy/k3s-dev/`; requiere `OPENROUTER_API_KEY` en `.env`) — opcional; el copiloto `gratia-assistant` se asegura en cada arranque (`platformassist.Ensure`)
 - **Monolito Go** con UI Astro embebida (`make frontend-embed` tras cambios en `gratia-frontend/src/`)
 - **UI v2 (en curso):** shell Alpine + tokens `--g2-*` en `/v2/…` (Build / Discover / Operate / Manage). i18n EN/ES chrome ✅ (home/hubs/lists/sandboxes/playground); formularios ⬜. Coexiste con v1 (`/admin/…`). Sandboxes: https://gratiamesh.local/v2/build/sandboxes · plan UI: [`gratia-frontend/docs/UI_PLAN.md`](gratia-frontend/docs/UI_PLAN.md)
 - **MCP sandboxes (plataforma):** operator K8s + runners **Python / Node / Go** (Go con imagen prebuilt `gratiamesh-mcp-go:local`), publish/deploy/test/logs, undeploy al borrar, seed PoC (`add`/`fetch_post`/`fibonacci`/`workload`). Docs: [`SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) · plan: [`SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md)
@@ -41,7 +41,7 @@
 
 | Área | Entregado |
 |------|-----------|
-| **Agente** | Seed `gratia-assistant` (`agent:gratia-assistant`), LLM `kimi-k2.6`, bindings `gm_*` |
+| **Agente** | Boot `platformassist.Ensure` → `agent:gratia-assistant` + `gm_*`; LLM preferido `kimi-k2.6` si existe |
 | **Runtime** | `tool_type=platform` (migración 00050); registry in-process; mount en `agentrun` |
 | **Métricas** | `dashboard.stats`, `metrics.overview`, `usage.by_*`, `usage.timeseries`, `tool_invocations.error_rate` |
 | **Ops** | `knowledge.reindex`, `jobs.retry`, `jobs.cancel` (admin + `confirm=true`) |

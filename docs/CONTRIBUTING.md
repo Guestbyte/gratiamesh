@@ -361,4 +361,7 @@ Resumen:
 
 1. Registrar `action` en `gratia-backend/internal/tools/platform/`.
 2. Sembrar la tool `gm_*` en `fixtures/seed/dev-baseline.json` y el binding en `agent_tools`.
-3. Escrituras: admin + `confirm=true` + `audit.Record`.
+3. Sincronizar el catálogo embebido de boot: `bash scripts/sync-platform-assistant-catalog.sh`.
+4. Escrituras: admin + `confirm=true` + `audit.Record`.
+
+El agente `gratia-assistant` se crea/actualiza en cada arranque (`internal/platformassist`), no solo con `make seed`.

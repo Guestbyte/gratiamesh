@@ -70,6 +70,7 @@ help: check-go
 	@echo "  make dev               Deploy/upgrade k3s chart (air hot reload)"
 	@echo "  make dev-down          Uninstall chart + namespace"
 	@echo "  make seed              Import demo LLMs + knowledge + agents"
+	@echo "  make sync-platform-assistant-catalog  Refresh boot catalog from seed (gm_* + gratia-assistant)"
 	@echo "  make mcp-poc-deploy    Deploy Phase -1 MCP Python runner"
 	@echo "  make mcp-poc-logs      Follow MCP PoC logs"
 	@echo "  make mcp-poc-delete    Remove MCP PoC runner"
@@ -141,6 +142,10 @@ dev-down:
 seed:
 	@echo "[seed] Importing $(SEED_FILE) → $(GRATIA_URL)"
 	@bash $(ROOT)/scripts/seed-import.sh "$(SEED_FILE)" "$(GRATIA_URL)"
+
+.PHONY: sync-platform-assistant-catalog
+sync-platform-assistant-catalog: ## Sync embedded platformassist catalog from seed
+	@bash $(ROOT)/scripts/sync-platform-assistant-catalog.sh "$(SEED_FILE)"
 
 mcp-poc-deploy:
 	$(MAKE_CMD) -C $(K3S_DEV) mcp-poc-deploy

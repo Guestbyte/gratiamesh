@@ -171,7 +171,21 @@ export const prerender = true;
                 <div class="g2-msg__text" x-text="blockText(m)" x-show="blockText(m)"></div>
               </div>
             </template>
-            <p x-show="!loadingMessages && !messages.length" class="g2-empty" x-text="t('playground.noMessages', 'No messages yet. Send the first one below.')"></p>
+            <div
+              x-show="busy"
+              x-cloak
+              class="g2-msg g2-msg--assistant g2-msg--pending"
+              aria-live="polite"
+              aria-busy="true"
+              data-testid="v2-playground-pending-reply"
+            >
+              <span class="g2-msg__role" x-text="pendingReplyRole()"></span>
+              <div class="g2-msg__text g2-msg__text--pending">
+                <span class="g2-typing-dots" aria-hidden="true"><span>·</span><span>·</span><span>·</span></span>
+                <span x-text="t('playground.waitingReply', 'Waiting for response')"></span>
+              </div>
+            </div>
+            <p x-show="!loadingMessages && !messages.length && !busy" class="g2-empty" x-text="t('playground.noMessages', 'No messages yet. Send the first one below.')"></p>
             <div x-show="loadingMessages" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
           </div>
         </template>
@@ -223,7 +237,6 @@ export const prerender = true;
               ></button>
             </form>
             <p x-show="chatError" x-cloak class="g2-error" x-text="chatError" data-testid="v2-playground-chat-error"></p>
-            <p x-show="busy" class="g2-empty g2-pg-thinking" x-text="t('playground.thinkingEllipsis', 'Thinking…')"></p>
           </div>
         </template>
       </div>
@@ -517,6 +530,21 @@ export const prerender = true;
         currentSession() {
           return this.sessions.find((s) => s.id === this.currentId) || null;
         },
+        pendingReplyRole() {
+          const s = this.currentSession();
+          if (this.sessionAgentId(s)) {
+            return this.t('playground.assistantResponding', 'Assistant · responding…');
+          }
+          return this.t('playground.modelResponding', 'Model · responding…');
+        },
+        scrollThreadToEnd() {
+          this.$nextTick(() => {
+            const el = this.$el && this.$el.querySelector
+              ? this.$el.querySelector('.g2-thread')
+              : document.querySelector('.g2-thread');
+            if (el) el.scrollTop = el.scrollHeight;
+          });
+        },
         sessionAgentId(s) {
           if (!s) return '';
           return String(s.agentId || s.agent_id || '');
@@ -619,6 +647,7 @@ export const prerender = true;
           };
           try {
             this.messages.push(optimistic);
+            this.scrollThreadToEnd();
             const session = this.currentSession();
             const agentId = this.sessionAgentId(session);
             const body = { message: text || ' ', attachment_ids: attIds };
@@ -747,7 +776,25 @@ export const prerender = true;
       border-radius: 6px; border: 1px solid var(--g2-border);
     }
     .g2-msg__att-name { font-size: 0.75rem; text-decoration: underline; color: var(--g2-text-2); }
-    .g2-pg-thinking { font-style: italic; }
+    .g2-msg--pending { opacity: 0.92; }
+    .g2-msg__text--pending {
+      display: inline-flex; align-items: center; gap: 0.45rem;
+      font-style: italic; color: var(--g2-text-2);
+    }
+    .g2-typing-dots { display: inline-flex; gap: 0.05rem; letter-spacing: 0.05em; }
+    .g2-typing-dots span {
+      animation: g2-pg-blink 1.2s infinite both;
+      opacity: 0.35;
+      font-weight: 700;
+      font-size: 1.15em;
+      line-height: 1;
+    }
+    .g2-typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .g2-typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes g2-pg-blink {
+      0%, 80%, 100% { opacity: 0.25; }
+      40% { opacity: 1; }
+    }
     .g2-msg__meta { display: flex; flex-direction: column; gap: 0.45rem; margin-bottom: 0.35rem; }
     .g2-msg__meta-row { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
     .g2-meta-badge {
