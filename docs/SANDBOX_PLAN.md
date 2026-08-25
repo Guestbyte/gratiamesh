@@ -1,6 +1,6 @@
 # SANDBOX_PLAN.md — Sandboxes + MCP Builder (plan unificado)
 
-> **Estado (2026-08-25):** **Modo B script-based + operator K8s multi-lenguaje están en producción local** (Python/Node/Go, admin UI v1+v2, CLI, seed PoC). El diseño largo de este documento sigue siendo la referencia; la tabla de fases §14 refleja el avance real. **Hardening P0+P1 (pod/NP/auth `/mcp`/caps) ✅ local**; residual gVisor/Kata.
+> **Estado (2026-08-25):** **Modo B script-based + operator K8s multi-lenguaje están en producción local** (Python/Node/Go, admin UI v1+v2, CLI, seed PoC). El diseño largo de este documento sigue siendo la referencia; la tabla de fases §14 refleja el avance real. **Hardening runner cerrado local (P0–P2 + policy estructural + MCP admin gate)**; residual gVisor/Kata · egress FQDN ⏸.
 >
 > **TL;DR:** una sola `Tool` con dos modos de ejecución. Modo A = "image-based" (sandbox clásica, caso workflow/batch). Modo B = "script-based" (admin builder UI, MCP-wrapped, caso LLM interactivo). El pod implementa **siempre JSON-RPC MCP** como contrato estándar. El monolito proxy-translate, mantiene auditoría, RBAC, cuotas.
 >
@@ -1371,7 +1371,7 @@ Ops actuales: [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) § Guardrails.
 | **Fase 1** | Image-based register-only (modo A) | 🟡 parcial | `L` | Operator despliega imagen; manifest YAML modo A no es el path principal |
 | **Fase 2** | Script-based (modo B) | ✅ | — | Admin scripts Python/Node/Go vía commands + MCP |
 | **Fase 3** | Operator K8s | ✅ | `S` polish | Deploy/stop/restart/logs/undeploy + RBAC Helm |
-| **Fase 3b** | Hardening P0+P1 (§13.6 + caps/auth) | ✅ local | `M` | Key+PSS+NP+auth `/mcp`+caps ✅ · gVisor ⬜ · AST policy + MCP gate ✅ · egress FQDN ⏸ |
+| **Fase 3b** | Hardening runner (P0–P2 + AST policy + MCP gate) | ✅ local | — | Cerrado. Residual: gVisor ⬜ · egress FQDN ⏸ |
 | **Fase 4** | KEDA + workflows | ⬜ | `XL` | Multi-lang **ya hecho**; faltan KEDA + workflows lineales |
 | **Fase 5** | MCP externo | ⬜ | `L` | `mcp_source=external_server` |
 
@@ -1379,7 +1379,7 @@ Ops actuales: [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) § Guardrails.
 
 - Fase 2 depende de Fase 1 (concepto de sandbox y tool_type extendido).
 - Fase 3 depende de Fases 1 y 2 (operator unificado) — **cerrada en local**.
-- Fase 3b (hardening) puede ir en paralelo al resto; **bloqueante antes de multi-tenant / prod estricto**.
+- Fase 3b (hardening) **cerrada en local** (2026-08-25). Residual gVisor/Kata y egress FQDN siguen siendo prereqs de multi-tenant / prod estricto.
 - Fase 4: KEDA + workflow (multi-lenguaje ya no bloquea).
 - Fase 5 es independiente (MCP externo no requiere sandbox).
 

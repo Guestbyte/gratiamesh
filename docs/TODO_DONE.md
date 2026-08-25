@@ -174,6 +174,8 @@ Fases −1/0 PoC Echo: ver mismo plan · seed `dev-baseline.json` · tests `poc_
 
 Docs ops: [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) · plan fases: [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) §14.
 
+**Estado:** arco hardening runner **cerrado en local** (2026-08-25). Residual no bloqueante: egress FQDN ⏸ · gVisor/Kata ⬜.
+
 ---
 
 ## MCP PoC / Murcia — Fase 2 ✅ (2026-08-22)
@@ -184,7 +186,7 @@ Docs ops: [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) · plan fases: [`SANDBOX_PLAN.m
 | Comandos `murcia_events`, `murcia_attractions` | ✅ |
 | Agente `murcia-events` (Murcia Tourism) | ✅ |
 
-**Siguiente:** UI v2 i18n formularios + E2E breadth · luego [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) Fase 4 (KEDA / workflows) o Fase 5 (MCP externo) · gVisor/Kata. Pack Murcia extra no priorizado. Hardening P0/P1 sandboxes ✅ local (2026-08-25).
+**Siguiente:** UI v2 i18n formularios + E2E breadth · luego [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) Fase 4 (KEDA / workflows) o Fase 5 (MCP externo) · gVisor/Kata. Pack Murcia extra no priorizado. **Hardening sandboxes cerrado** (P0–P2 + policy validate + MCP gate ✅ local, 2026-08-25).
 
 ## MCP PoC / Murcia — Fase 3 polish (2026-08-22)
 
@@ -209,7 +211,7 @@ Docs ops: [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) · plan fases: [`SANDBOX_PLAN.m
 | Playground scroll sesiones | ✅ |
 | PoC Echo prompts (add + fetch_post obligatorio) | ✅ seed `dev-baseline.json` |
 
-**Pendiente post-Fase 3 Murcia:** ninguno bloqueante · plataforma sandbox + hardening P0/P1 ✅ local · siguiente = UI v2 parity/E2E · luego SANDBOX_PLAN Fase 4/5 / gVisor.
+**Pendiente post-Fase 3 Murcia:** ninguno bloqueante · plataforma sandbox + **hardening cerrado** ✅ local · siguiente = UI v2 parity/E2E · luego SANDBOX_PLAN Fase 4/5 / gVisor.
 
 ---
 

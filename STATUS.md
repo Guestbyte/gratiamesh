@@ -10,7 +10,7 @@
 - **Monolito Go** con UI Astro embebida (`make frontend-embed` tras cambios en `gratia-frontend/src/`)
 - **UI v2 (en curso):** shell Alpine + tokens `--g2-*` en `/v2/…` (Build / Discover / Operate / Manage). i18n EN/ES chrome ✅ (home/hubs/lists/sandboxes/playground); formularios ⬜. Coexiste con v1 (`/admin/…`). Sandboxes: https://gratiamesh.local/v2/build/sandboxes · plan UI: [`gratia-frontend/docs/UI_PLAN.md`](gratia-frontend/docs/UI_PLAN.md)
 - **MCP sandboxes (plataforma):** operator K8s + runners **Python / Node / Go** (Go con imagen prebuilt `gratiamesh-mcp-go:local`), publish/deploy/test/logs, undeploy al borrar, seed PoC (`add`/`fetch_post`/`fibonacci`/`workload`). Docs: [`SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) · plan: [`SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md)
-- **Hardening sandboxes (P0–P2 ✅ local):** P0/P1 (Secret, PSS, NP, auth `/mcp`, caps) + **P2** `script_policy` / `egress` + validador estructural + dry-run validate. **MCP admin gate** (`allowed_tools` en `mcp_servers.config`). Egress FQDN allowlist ⏸. gVisor/Kata: fases futuras ([`RUNTIME_SANDBOXING_PLAN`](docs/RUNTIME_SANDBOXING_PLAN.md)).
+- **Hardening sandboxes (cerrado local · 2026-08-25):** P0–P2 ✅ (Secret, PSS, NP, auth `/mcp`, caps, `script_policy`/`egress`, validador estructural + `POST …/commands/validate`, MCP admin gate `allowed_tools`). **Aplazado:** egress FQDN allowlist. **Futuro:** gVisor/Kata ([`RUNTIME_SANDBOXING_PLAN`](docs/RUNTIME_SANDBOXING_PLAN.md)). Ops: [`SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md).
 - **FinOps / guardrails:** `token_quota` (periodo, user∧agent∧llm) + `agents.run_budget` (spend_cap / max_retries por run) + `require_rag_citation`
 - **Extracción interna (Fase 1–5c + Fase 4 ops):** toggle global `app_settings.extraction_mode` (tika | internal) + override per-knowledge + re-extract + MaxBytesReader. Mode `internal` extrae texto, DOCX/PPTX/XLSX, PDF digital (`pdfcpu`), y **imágenes** (png/jpeg/webp/gif → Markdown vía Bifrost vision cuando OCR está on). OCR también sobre imágenes embebidas en PDF. **Cost caps OCR:** `max_images_per_sync` / `max_images_per_day` / `skip_globs` + override `knowledge.extraction_ocr_mode` + métrica `gratia_extraction_ocr_images_total`. Upload ingest async en worker. **Tika opcional:** documentado en `DEPLOY.md` / `OPERATIONS.md` (`helm --set tika.enabled=false`); default Helm sigue `true`. Plan: [`docs/PLAN_EXTRACTION_INTERNAL.md`](docs/PLAN_EXTRACTION_INTERNAL.md)
 - **Knowledge ingest:** upload, **Reindex all**, **delete document** (reindex) y sync S3/SharePoint/Drive/Git/Web/**RSS** encolan jobs en el worker. Extracción/OCR/chunk/embed **no** corren en el request path del API. Schedule RSS alineado con el resto de fuentes (tick 60s).
@@ -62,8 +62,11 @@
 | **UI v2 i18n** | EN/ES shell + home/hubs + list chrome + sandboxes/playground (~682 claves); E2E locale/confirm sandboxes+playground (`a09bce3f`, `f3aa49f5`). ⬜ formularios profundos · [`UI_PLAN.md`](gratia-frontend/docs/UI_PLAN.md) §0 |
 | **UI v1** | `/admin/sandboxes` sigue válido (E2E); migración gradual a v2 |
 | **Hardening P0+P1** | ✅ publish key Secret + CT compare · securityContext non-root/RO + emptyDir `/tmp` · NetworkPolicy · auth `/mcp` (reusa key) · source ≤128 KiB · timeout ≤120s · sin traceback JSON Python |
-| **P2 guardrails (config sandbox)** | ✅ `script_policy` open/standard/strict + `egress` internal/web en create/edit |
-| **Pendiente plan** | KEDA, workflows, gVisor/Kata, egress FQDN allowlist (⏸) — [`SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md) |
+| **P2 guardrails** | ✅ `script_policy` + `egress` en create/edit |
+| **Policy validate** | ✅ validador estructural + `POST …/commands/validate` + feedback UI (save/publish) |
+| **MCP admin gate** | ✅ `mcp_servers.config.allowed_tools` (CreateTool / BuildToolset / invoke) |
+| **Hardening arco** | ✅ **cerrado** (local). Residual no bloqueante: egress FQDN ⏸ · gVisor/Kata ⬜ |
+| **Siguiente plan sandbox** | KEDA / workflows / MCP externo — [`SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md) §14 |
 
 ## Avance reciente (2026-08-22) — Refactor wave 1 + 2a (paralelo Murcia)
 

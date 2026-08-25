@@ -195,7 +195,12 @@ E2E v1: `make test-e2e-targeted E2E_ARGS='e2e/sandboxes.spec.ts'`
 | Cap `source_code` (128 KiB) + timeout max 120s | ✅ |
 | Sin traceback en JSON de error Python MCP | ✅ |
 | `script_policy` + `egress` configurables en create/edit | ✅ |
+| Validador estructural + `POST …/commands/validate` + UI feedback | ✅ |
+| MCP admin gate (`allowed_tools`) | ✅ |
+| Egress host allowlist (FQDN) | ⏸ aplazado § Guardrails arriba |
 | gVisor / Kata | ⬜ fases futuras [`RUNTIME_SANDBOXING_PLAN.md`](RUNTIME_SANDBOXING_PLAN.md) |
+
+**Arco hardening runner (P0–P2 + policy + gate): cerrado en local (2026-08-25).**
 
 **Decisión auth `/mcp`:** reutilizar el publish key (un solo Secret API↔runner). Defense-in-depth junto a NetworkPolicy. Health (`GET /health`) sin auth. Key de invoke separado solo si hace falta rotación/ACL distinta (multi-tenant).
 
