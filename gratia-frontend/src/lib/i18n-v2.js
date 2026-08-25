@@ -38,6 +38,28 @@
   window.i18nDict = DICT;
   window.i18nLocale = active;
 
+  function applyDocumentLang() {
+    try {
+      if (document.documentElement) {
+        document.documentElement.lang = active === 'es' ? 'es' : 'en';
+      }
+    } catch (_e) {}
+  }
+
+  function applyDocumentTitle() {
+    try {
+      var meta = document.querySelector('meta[name="gm-i18n-title"]');
+      if (!meta) return;
+      var key = meta.getAttribute('content');
+      if (!key) return;
+      var page = window.t(key);
+      if (!page || page === key) return;
+      document.title = page + ' — GratiaMesh v2';
+    } catch (_e) {}
+  }
+
+  applyDocumentLang();
+
   // Mapeo label→clave usado por el shell (nav/rail/commands/footer).
   window.i18nKeyMap = {
     Home: 'common.home', Discover: 'common.discover', Build: 'common.build',
@@ -71,7 +93,10 @@
   // Reescribir nodos estáticos (nav/rail/footer/Palette prerender) cuando el
   // locale activo es 'es'. Los nodos se marcan con data-i18n="clave",
   // data-i18n-placeholder="clave"/title="clave".
+  // También fija <html lang> en load / apply (antes del reload de setLocale).
   window.applyI18n = function () {
+    applyDocumentLang();
+    applyDocumentTitle();
     if (window.i18nLocale === 'en') return;
     var nodes = document.querySelectorAll('[data-i18n], [data-i18n-title], [data-i18n-placeholder], [data-i18n-aria]');
     for (var i = 0; i < nodes.length; i++) {

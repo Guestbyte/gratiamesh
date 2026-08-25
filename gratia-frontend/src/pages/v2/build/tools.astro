@@ -44,10 +44,10 @@ export const prerender = true;
       </div>
       <select x-model="typeFilter" class="g2-input g2-input--select" data-testid="v2-tools-type">
         <option value="" x-text="t('common.allTypes', 'All types')"></option>
-        <option value="mcp">MCP</option>
-        <option value="api">API</option>
-        <option value="sql">SQL</option>
-        <option value="rag">RAG</option>
+        <option value="mcp" x-text="t('tools.typeMcp', 'MCP')"></option>
+        <option value="api" x-text="t('tools.typeApi', 'API')"></option>
+        <option value="sql" x-text="t('tools.typeSql', 'SQL')"></option>
+        <option value="rag" x-text="t('tools.typeRag', 'RAG')"></option>
       </select>
       <select x-model="sandboxFilter" class="g2-input g2-input--select" data-testid="v2-tools-sandbox">
         <option value="" x-text="t('tools.allSandboxes', 'All sandboxes')"></option>
@@ -114,7 +114,7 @@ export const prerender = true;
     </div>
 
     <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="closeModal()">
-      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-label="Tool form">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" :aria-label="t('tools.formAria', 'Tool form')">
         <header class="g2-dialog__header">
           <h2 class="g2-dialog__title" x-text="editing ? t('common.editTool', 'Edit tool') : t('common.newTool', 'New tool')"></h2>
           <button type="button" class="g2-icon-btn" @click="closeModal()" :aria-label="t('common.close', 'Close')">✕</button>
@@ -122,57 +122,57 @@ export const prerender = true;
         <form class="g2-dialog__body" @submit.prevent="save()">
           <div class="g2-form-grid">
             <label class="g2-field">
-              <span class="g2-field__label">Name *</span>
+              <span class="g2-field__label" x-text="t('common.nameRequired', 'Name *')"></span>
               <input x-model="form.name" type="text" placeholder="add" required class="g2-input g2-cell-mono" data-testid="v2-tools-form-name" />
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Type</span>
+              <span class="g2-field__label" x-text="t('common.type', 'Type')"></span>
               <select x-model="form.type" class="g2-input g2-input--select" data-testid="v2-tools-form-type" @change="onTypeChange()">
-                <option value="mcp">MCP</option>
-                <option value="api">API</option>
-                <option value="sql">SQL</option>
-                <option value="rag">RAG</option>
+                <option value="mcp" x-text="t('tools.typeMcp', 'MCP')"></option>
+                <option value="api" x-text="t('tools.typeApi', 'API')"></option>
+                <option value="sql" x-text="t('tools.typeSql', 'SQL')"></option>
+                <option value="rag" x-text="t('tools.typeRag', 'RAG')"></option>
               </select>
             </label>
             <label class="g2-field g2-field--span">
-              <span class="g2-field__label">Description</span>
-              <textarea x-model="form.description" rows="2" placeholder="For the LLM tool picker" class="g2-input" data-testid="v2-tools-form-description"></textarea>
+              <span class="g2-field__label" x-text="t('common.description', 'Description')"></span>
+              <textarea x-model="form.description" rows="2" :placeholder="t('tools.descriptionPlaceholder', 'For the LLM tool picker')" class="g2-input" data-testid="v2-tools-form-description"></textarea>
             </label>
           </div>
 
           <div x-show="form.type === 'mcp'" class="g2-form-grid">
             <label class="g2-field">
-              <span class="g2-field__label">MCP server</span>
+              <span class="g2-field__label" x-text="t('tools.mcpServer', 'MCP server')"></span>
               <select x-model="form.mcpServer" class="g2-input g2-input--select" data-testid="v2-tools-form-mcp-server" @change="onMcpServerChange()">
-                <option value="">Select MCP server…</option>
+                <option value="" x-text="t('tools.selectMcpServer', 'Select MCP server…')"></option>
                 <template x-for="m in mcpServers" :key="m.id">
                   <option :value="m.name" x-text="m.name"></option>
                 </template>
               </select>
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">MCP command</span>
+              <span class="g2-field__label" x-text="t('tools.mcpCommand', 'MCP command')"></span>
               <select x-model="form.mcpCommand" class="g2-input g2-input--select" data-testid="v2-tools-form-mcp-command">
-                <option value="">Select command…</option>
+                <option value="" x-text="t('tools.selectCommand', 'Select command…')"></option>
                 <template x-for="c in mcpCommands" :key="c.name">
-                  <option :value="c.name" x-text="c.enabled === false ? `${c.name} (disabled)` : c.name"></option>
+                  <option :value="c.name" x-text="c.enabled === false ? t('tools.commandDisabled', '{name} (disabled)', { name: c.name }) : c.name"></option>
                 </template>
               </select>
             </label>
             <label class="g2-field g2-field--span">
-              <span class="g2-field__label">Execution timeout (seconds)</span>
+              <span class="g2-field__label" x-text="t('tools.timeoutSec', 'Execution timeout (seconds)')"></span>
               <input x-model.number="form.timeoutSec" type="number" min="1" max="3600" class="g2-input" />
-              <p class="g2-field__hint">Hard limit in the MCP pod. Default 60s. Agent waits up to this + 5s grace.</p>
+              <p class="g2-field__hint" x-text="t('tools.timeoutHint', 'Hard limit in the MCP pod. Default 60s. Agent waits up to this + 5s grace.')"></p>
             </label>
             <div class="g2-field g2-field--span">
-              <span class="g2-field__label">Input schema (JSON)</span>
+              <span class="g2-field__label" x-text="t('tools.inputSchema', 'Input schema (JSON)')"></span>
               <div id="v2-tool-schema-editor" class="g2-code-editor-mount"></div>
-              <p class="g2-field__hint">MCP commands are defined in each sandbox. Manage them at <a href="/v2/build/sandboxes">Build → Sandboxes</a>.</p>
+              <p class="g2-field__hint"><span x-text="t('tools.inputSchemaHint', 'MCP commands are defined in each sandbox. Manage them at')"></span> <a href="/v2/build/sandboxes" x-text="'Build → ' + t('common.sandboxes', 'Sandboxes')"></a>.</p>
             </div>
           </div>
 
           <div x-show="form.type !== 'mcp'" class="g2-field g2-field--span">
-            <span class="g2-field__label">Config (JSON)</span>
+            <span class="g2-field__label" x-text="t('tools.configJson', 'Config (JSON)')"></span>
             <div id="v2-tool-config-editor" class="g2-code-editor-mount"></div>
           </div>
 
@@ -181,7 +181,7 @@ export const prerender = true;
               <input x-model="form.enabled" type="checkbox" data-testid="v2-tools-form-enabled" />
               <span class="g2-switch__track" aria-hidden="true"></span>
             </label>
-            <span class="g2-field__label">Enabled</span>
+            <span class="g2-field__label" x-text="t('common.enabled', 'Enabled')"></span>
           </div>
 
           <p x-show="error" x-cloak class="g2-error" x-text="error"></p>

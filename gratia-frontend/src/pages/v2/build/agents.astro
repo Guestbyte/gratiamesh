@@ -53,8 +53,8 @@ export const prerender = true;
         <option value="" x-text="t('common.allTypes', 'All types')"></option>
         <option value="leaf" x-text="t('common.leaf', 'Leaf')"></option>
         <option value="supervisor" x-text="t('common.supervisor', 'Supervisor')"></option>
-        <option value="chain">Chain</option>
-        <option value="external">External</option>
+        <option value="chain" x-text="t('common.chain', 'Chain')"></option>
+        <option value="external" x-text="t('common.external', 'External')"></option>
       </select>
       <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-agents-status">
         <option value="" x-text="t('common.anyStatus', 'Any status')"></option>
@@ -139,7 +139,7 @@ export const prerender = true;
 
     <!-- MODAL: create / edit -->
     <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="modalOpen = false">
-      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-label="Agent form">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" :aria-label="t('agents.formAria', 'Agent form')">
         <header class="g2-dialog__header">
           <h2 class="g2-dialog__title" x-text="editing ? t('common.editAgent', 'Edit agent') : (duplicating ? t('common.duplicateAgent', 'Duplicate agent') : t('common.newAgent', 'New agent'))"></h2>
           <button type="button" class="g2-icon-btn" @click="modalOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
@@ -147,41 +147,41 @@ export const prerender = true;
         <form class="g2-dialog__body" @submit.prevent="save()">
           <div class="g2-form-grid">
             <label class="g2-field">
-              <span class="g2-field__label">Display name *</span>
-              <input x-model="form.name" type="text" placeholder="Research assistant" required class="g2-input" data-testid="v2-agents-form-name" />
+              <span class="g2-field__label" x-text="t('agents.displayName', 'Display name *')"></span>
+              <input x-model="form.name" type="text" :placeholder="t('agents.namePlaceholder', 'Research assistant')" required class="g2-input" data-testid="v2-agents-form-name" />
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Orchestration</span>
+              <span class="g2-field__label" x-text="t('agents.orchestration', 'Orchestration')"></span>
               <select x-model="form.type" class="g2-input g2-input--select" data-testid="v2-agents-form-type" @change="formModeChanged()">
-                <option value="leaf">Agent (single LLM)</option>
-                <option value="supervisor">Supervisor</option>
-                <option value="chain">Chain</option>
-                <option value="external">External</option>
+                <option value="leaf" x-text="t('agents.typeLeaf', 'Agent (single LLM)')"></option>
+                <option value="supervisor" x-text="t('agents.typeSupervisor', 'Supervisor')"></option>
+                <option value="chain" x-text="t('agents.typeChain', 'Chain')"></option>
+                <option value="external" x-text="t('agents.typeExternal', 'External')"></option>
               </select>
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">LLM</span>
+              <span class="g2-field__label" x-text="t('agents.colLlm', 'LLM')"></span>
               <select x-model="form.llmId" class="g2-input g2-input--select" data-testid="v2-agents-form-llm">
-                <option value="">No LLM assigned</option>
+                <option value="" x-text="t('agents.noLlm', 'No LLM assigned')"></option>
                 <template x-for="l in llms" :key="l.id">
                   <option :value="l.id" x-text="`${l.name} — ${l.provider}`"></option>
                 </template>
               </select>
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Temperature</span>
-              <input x-model.number="form.temperature" type="number" step="0.05" min="0" max="2" placeholder="Use LLM default" class="g2-input" data-testid="v2-agents-form-temp" />
+              <span class="g2-field__label" x-text="t('common.temperature', 'Temperature')"></span>
+              <input x-model.number="form.temperature" type="number" step="0.05" min="0" max="2" :placeholder="t('agents.tempPlaceholder', 'Use LLM default')" class="g2-input" data-testid="v2-agents-form-temp" />
             </label>
             <label class="g2-field g2-field--span">
-              <span class="g2-field__label">Description</span>
-              <textarea x-model="form.description" rows="2" placeholder="Short summary for the UI" class="g2-input" data-testid="v2-agents-form-description"></textarea>
+              <span class="g2-field__label" x-text="t('common.description', 'Description')"></span>
+              <textarea x-model="form.description" rows="2" :placeholder="t('agents.descriptionPlaceholder', 'Short summary for the UI')" class="g2-input" data-testid="v2-agents-form-description"></textarea>
             </label>
             <label class="g2-field g2-field--span">
-              <span class="g2-field__label">System prompt</span>
-              <textarea x-model="form.systemPrompt" rows="4" placeholder="Instructions for the model" class="g2-input" data-testid="v2-agents-form-system"></textarea>
+              <span class="g2-field__label" x-text="t('agents.systemPrompt', 'System prompt')"></span>
+              <textarea x-model="form.systemPrompt" rows="4" :placeholder="t('agents.systemPromptPlaceholder', 'Instructions for the model')" class="g2-input" data-testid="v2-agents-form-system"></textarea>
             </label>
             <div class="g2-field g2-field--span">
-              <span class="g2-field__label">Knowledge collections</span>
+              <span class="g2-field__label" x-text="t('agents.knowledgeCollections', 'Knowledge collections')"></span>
               <div class="g2-chipbox">
                 <template x-if="knowledge.length">
                   <template x-for="k in knowledge" :key="k.id">
@@ -191,49 +191,49 @@ export const prerender = true;
                     </label>
                   </template>
                 </template>
-                <span x-show="!knowledge.length" class="g2-field__hint">No knowledge collections available.</span>
+                <span x-show="!knowledge.length" class="g2-field__hint" x-text="t('agents.noKnowledge', 'No knowledge collections available.')"></span>
               </div>
             </div>
             <div class="g2-field g2-field--span">
-              <span class="g2-field__label">Tools</span>
+              <span class="g2-field__label" x-text="t('agents.colTools', 'Tools')"></span>
               <div class="g2-chipbox">
                 <template x-if="tools.length">
-                  <template x-for="t in tools" :key="t.id">
+                  <template x-for="tool in tools" :key="tool.id">
                     <label class="g2-chip">
-                      <input type="checkbox" class="g2-checkbox" :checked="form.toolIds.includes(normUUID(t.id))" @change="toggleFormTool(normUUID(t.id))" />
-                      <span x-text="t.name"></span>
+                      <input type="checkbox" class="g2-checkbox" :checked="form.toolIds.includes(normUUID(tool.id))" @change="toggleFormTool(normUUID(tool.id))" />
+                      <span x-text="tool.name"></span>
                     </label>
                   </template>
                 </template>
-                <span x-show="!tools.length" class="g2-field__hint">No tools available.</span>
+                <span x-show="!tools.length" class="g2-field__hint" x-text="t('agents.noTools', 'No tools available.')"></span>
               </div>
             </div>
             <div class="g2-field g2-field--span">
-              <span class="g2-field__label">Run budget</span>
+              <span class="g2-field__label" x-text="t('agents.runBudget', 'Run budget')"></span>
               <div class="g2-switch-row">
                 <label class="g2-switch">
                   <input x-model="form.hasRunBudget" type="checkbox" data-testid="v2-agents-form-budget" />
                   <span class="g2-switch__track" aria-hidden="true"></span>
                 </label>
-                <span class="g2-field__label">Limit per-run budget</span>
+                <span class="g2-field__label" x-text="t('agents.limitRunBudget', 'Limit per-run budget')"></span>
               </div>
               <div x-show="form.hasRunBudget" class="g2-form-grid">
                 <label class="g2-field">
-                  <span class="g2-field__label">Max tokens per run</span>
-                  <input x-model.number="form.maxTokensPerRun" type="number" min="1" placeholder="e.g. 50000" class="g2-input" />
+                  <span class="g2-field__label" x-text="t('agents.maxTokensPerRun', 'Max tokens per run')"></span>
+                  <input x-model.number="form.maxTokensPerRun" type="number" min="1" :placeholder="t('common.egTokens', 'e.g. 50000')" class="g2-input" />
                 </label>
                 <label class="g2-field">
-                  <span class="g2-field__label">Max LLM calls</span>
-                  <input x-model.number="form.maxLlmCalls" type="number" min="1" placeholder="e.g. 12" class="g2-input" />
+                  <span class="g2-field__label" x-text="t('agents.maxLlmCalls', 'Max LLM calls')"></span>
+                  <input x-model.number="form.maxLlmCalls" type="number" min="1" :placeholder="t('agents.egLlmCalls', 'e.g. 12')" class="g2-input" />
                 </label>
                 <label class="g2-field">
-                  <span class="g2-field__label">Max tool rounds</span>
-                  <input x-model.number="form.maxToolRounds" type="number" min="0" placeholder="e.g. 8 (10 default)" class="g2-input" />
+                  <span class="g2-field__label" x-text="t('agents.maxToolRounds', 'Max tool rounds')"></span>
+                  <input x-model.number="form.maxToolRounds" type="number" min="0" :placeholder="t('agents.egToolRounds', 'e.g. 8 (10 default)')" class="g2-input" />
                 </label>
               </div>
             </div>
             <div x-show="orchModeNeedsPicker()" class="g2-field g2-field--span">
-              <span class="g2-field__label" x-text="form.type === 'chain' ? 'Chain steps (sub-agents in order)' : 'Sub-agents (supervisors/leaves)'"></span>
+              <span class="g2-field__label" x-text="form.type === 'chain' ? t('agents.chainSteps', 'Chain steps (sub-agents in order)') : t('agents.subAgents', 'Sub-agents (supervisors/leaves)')"></span>
               <div class="g2-chipbox">
                 <template x-if="orchOptions().length">
                   <template x-for="sa in orchOptions()" :key="sa.id">
@@ -243,39 +243,39 @@ export const prerender = true;
                     </label>
                   </template>
                 </template>
-                <span x-show="!orchOptions().length" class="g2-field__hint">No other agents available to orchestrate.</span>
+                <span x-show="!orchOptions().length" class="g2-field__hint" x-text="t('agents.noOrchAgents', 'No other agents available to orchestrate.')"></span>
               </div>
             </div>
             <div class="g2-field g2-field--span">
-              <span class="g2-field__label">Token quota (FinOps)</span>
+              <span class="g2-field__label" x-text="t('common.tokenQuota', 'Token quota (FinOps)')"></span>
               <div class="g2-switch-row">
                 <label class="g2-switch">
                   <input x-model="form.hasTokenQuota" type="checkbox" data-testid="v2-agents-form-quota" />
                   <span class="g2-switch__track" aria-hidden="true"></span>
                 </label>
-                <span class="g2-field__label">Cap tokens used by this agent</span>
+                <span class="g2-field__label" x-text="t('agents.capTokensAgent', 'Cap tokens used by this agent')"></span>
               </div>
               <div x-show="form.hasTokenQuota" class="g2-form-grid">
                 <label class="g2-field">
-                  <span class="g2-field__label">Limit (tokens)</span>
-                  <input x-model.number="form.tqLimit" type="number" min="1" placeholder="e.g. 50000" class="g2-input" data-testid="v2-agents-form-quota-limit" />
+                  <span class="g2-field__label" x-text="t('common.limitTokens', 'Limit (tokens)')"></span>
+                  <input x-model.number="form.tqLimit" type="number" min="1" :placeholder="t('common.egTokens', 'e.g. 50000')" class="g2-input" data-testid="v2-agents-form-quota-limit" />
                 </label>
                 <label class="g2-field">
-                  <span class="g2-field__label">Period</span>
+                  <span class="g2-field__label" x-text="t('common.period', 'Period')"></span>
                   <select x-model="form.tqPeriod" class="g2-input g2-input--select" data-testid="v2-agents-form-quota-period">
-                    <option value="hour">Hour</option>
-                    <option value="day">Day</option>
-                    <option value="week">Week</option>
-                    <option value="month">Month</option>
-                    <option value="rolling_days">Rolling days</option>
+                    <option value="hour" x-text="t('common.periodHour', 'Hour')"></option>
+                    <option value="day" x-text="t('common.periodDay', 'Day')"></option>
+                    <option value="week" x-text="t('common.periodWeek', 'Week')"></option>
+                    <option value="month" x-text="t('common.periodMonth', 'Month')"></option>
+                    <option value="rolling_days" x-text="t('common.periodRollingDays', 'Rolling days')"></option>
                   </select>
                 </label>
                 <label x-show="form.tqPeriod === 'rolling_days'" class="g2-field">
-                  <span class="g2-field__label">Days</span>
+                  <span class="g2-field__label" x-text="t('common.days', 'Days')"></span>
                   <input x-model.number="form.tqPeriodDays" type="number" min="1" max="366" class="g2-input" />
                 </label>
                 <label x-show="form.tqPeriod !== 'rolling_days'" class="g2-field">
-                  <span class="g2-field__label">Timezone</span>
+                  <span class="g2-field__label" x-text="t('common.timezone', 'Timezone')"></span>
                   <input x-model="form.tqTimezone" list="tz-list" placeholder="UTC" class="g2-input" />
                 </label>
               </div>
@@ -285,7 +285,7 @@ export const prerender = true;
                 <input x-model="form.requireRag" type="checkbox" />
                 <span class="g2-switch__track" aria-hidden="true"></span>
               </label>
-              <span class="g2-field__label">Require RAG citation in answers</span>
+              <span class="g2-field__label" x-text="t('agents.requireRag', 'Require RAG citation in answers')"></span>
             </div>
           </div>
 
@@ -294,7 +294,7 @@ export const prerender = true;
               <input x-model="form.enabled" type="checkbox" data-testid="v2-agents-form-enabled" />
               <span class="g2-switch__track" aria-hidden="true"></span>
             </label>
-            <span class="g2-field__label">Enabled</span>
+            <span class="g2-field__label" x-text="t('common.enabled', 'Enabled')"></span>
           </div>
 
           <p x-show="error" x-cloak class="g2-error" x-text="error"></p>
@@ -309,19 +309,20 @@ export const prerender = true;
 
     <!-- CONFIRM: delete -->
     <div x-show="deleteTarget" x-cloak class="g2-overlay" @click.self="deleteTarget = null">
-      <div class="g2-dialog g2-dialog--sm" role="alertdialog" aria-label="Delete agent">
+      <div class="g2-dialog g2-dialog--sm" role="alertdialog" :aria-label="t('agents.deleteTitle', 'Delete agent')">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title">Delete agent</h2>
-          <button type="button" class="g2-icon-btn" @click="deleteTarget = null" aria-label="Close">✕</button>
+          <h2 class="g2-dialog__title" x-text="t('agents.deleteTitle', 'Delete agent')"></h2>
+          <button type="button" class="g2-icon-btn" @click="deleteTarget = null" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <div class="g2-dialog__body">
           <p class="g2-dialog__text">
-            Are you sure you want to delete <strong x-text="deleteTarget?.name || ''"></strong>? This can't be undone.
+            <span x-text="t('agents.deleteConfirmBefore', 'Are you sure you want to delete')"></span>
+            <strong x-text="deleteTarget?.name || ''"></strong><span x-text="t('agents.deleteConfirmAfter', '? This cannot be undone.')"></span>
           </p>
         </div>
         <footer class="g2-dialog__footer">
-          <button type="button" class="g2-btn" @click="deleteTarget = null">Cancel</button>
-          <button type="button" class="g2-btn g2-btn--danger" @click="doDelete()" :disabled="saving">Delete</button>
+          <button type="button" class="g2-btn" @click="deleteTarget = null" x-text="t('common.cancel', 'Cancel')"></button>
+          <button type="button" class="g2-btn g2-btn--danger" @click="doDelete()" :disabled="saving" x-text="t('common.delete', 'Delete')"></button>
         </footer>
       </div>
     </div>

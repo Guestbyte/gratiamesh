@@ -78,11 +78,13 @@ test.describe('Admin v2 (Foundry shell)', () => {
       // Discover/Build/Operate/Manage son botones que abren flyout.
       const manage = nav.getByRole('button', { name: 'Manage' });
       await expect(manage).toBeVisible();
-      await manage.click();
+      // Prefer hover: click + @click.outside on the flyout can close it in the same gesture.
+      await manage.hover();
       // El botón de sección con flyout muestra la flecha/caret indicativa de menú.
       await expect(manage.locator('svg.g2-banner__caret')).toBeVisible();
-      // El flyout de Manage lista Users y Settings (LLM Providers ya no existe por separado).
+      // Manage: Overview + Users + Settings (LLM Providers ya no existe por separado).
       const flyout = nav.locator('.g2-flyout', { hasText: 'Settings' });
+      await expect(flyout.getByRole('menuitem', { name: 'Overview', exact: true })).toBeVisible();
       await expect(flyout.getByRole('menuitem', { name: 'Users', exact: true })).toBeVisible();
       await expect(flyout.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
       await expect(flyout.getByRole('menuitem', { name: /LLM Providers/ })).toHaveCount(0);
@@ -320,6 +322,7 @@ test.describe('Admin v2 (Foundry shell)', () => {
     });
 
     test('create form requires api key and posts to the LLM API', async ({ page }) => {
+      test.setTimeout(60_000);
       const name = `v2-model-${Date.now()}`;
       await page.getByTestId('v2-models-new').click();
       await page.getByTestId('v2-models-form-name').fill(name);
@@ -330,14 +333,14 @@ test.describe('Admin v2 (Foundry shell)', () => {
       await page.getByTestId('v2-models-save').click();
       await expect(page.getByText('An API key is required to create a model.')).toBeVisible();
 
-      // Con API key, se dispara el POST al backend (el resultado puede variar según el sync Bifrost).
-      await page.getByTestId('v2-models-form-api-key').fill('sk-' + Date.now());
-      const createPromise = page.waitForResponse(
-        (r) => r.url().includes('/api/v1/llm') && r.request().method() === 'POST',
+      // Assert the POST is issued; Bifrost sync may keep the response open for a long time.
+      const createReq = page.waitForRequest(
+        (r) => r.url().includes('/api/v1/llm') && r.method() === 'POST',
       );
+      await page.getByTestId('v2-models-form-api-key').fill('sk-' + Date.now());
+      await expect(page.getByTestId('v2-models-form-api-key')).not.toHaveValue('');
       await page.getByTestId('v2-models-save').click();
-      const createResp = await createPromise;
-      expect(createResp).toBeTruthy();
+      expect(await createReq).toBeTruthy();
     });
 
     test('edit modal opens with pre-filled values', async ({ page }) => {
@@ -403,8 +406,9 @@ test.describe('Admin v2 (Foundry shell)', () => {
 
     test('navigates from the Discover flyout to the overview', async ({ page }) => {
       await page.goto('/v2/');
-      await page.locator('nav[aria-label="Sections"]').getByRole('button', { name: 'Discover' }).click();
-      const flyout = page.locator('.g2-flyout');
+      const nav = page.locator('nav[aria-label="Sections"]');
+      await nav.getByRole('button', { name: 'Discover' }).hover();
+      const flyout = nav.locator('.g2-flyout').filter({ has: page.getByRole('menuitem', { name: 'Knowledge' }) });
       await expect(flyout.getByRole('menuitem', { name: 'Overview', exact: true })).toBeVisible();
       await flyout.getByRole('menuitem', { name: 'Overview', exact: true }).click();
       await page.waitForURL('/v2/discover/overview/');
@@ -783,6 +787,18 @@ test.describe('Admin v2 (Foundry shell)', () => {
       await page.getByTestId('v2-sandboxes-new').click();
       await expect(page.getByRole('dialog', { name: 'Sandbox form' })).toBeVisible();
       await expect(page.getByTestId('v2-sandboxes-form-name')).toBeVisible();
+      await expect(page.getByTestId('v2-sandboxes-form-script-policy')).toBeVisible();
+      await expect(page.getByTestId('v2-sandboxes-form-egress')).toBeVisible();
+      await expect(page.getByTestId('v2-sandboxes-form-script-policy')).toHaveValue('standard');
+      await expect(page.getByTestId('v2-sandboxes-form-egress')).toHaveValue('internal');
+      await expect(page.getByTestId('v2-sandboxes-form-script-policy')).toHaveAttribute(
+        'title',
+        /save a command or Publish/i,
+      );
+      await expect(page.getByTestId('v2-sandboxes-form-egress')).toHaveAttribute(
+        'title',
+        /NetworkPolicy|Deploy/i,
+      );
     });
 
     test('creates a sandbox and cancels delete via sofiaConfirm', async ({ page }) => {
@@ -792,6 +808,8 @@ test.describe('Admin v2 (Foundry shell)', () => {
       await expect(form).toBeVisible();
       await page.getByTestId('v2-sandboxes-form-name').fill(name);
       await page.getByTestId('v2-sandboxes-form-runtime').selectOption('python');
+      await page.getByTestId('v2-sandboxes-form-script-policy').selectOption('standard');
+      await page.getByTestId('v2-sandboxes-form-egress').selectOption('web');
 
       const createPromise = page.waitForResponse(
         (r) => r.url().includes('/api/v1/sandboxes') && r.request().method() === 'POST',
@@ -799,6 +817,11 @@ test.describe('Admin v2 (Foundry shell)', () => {
       await page.getByTestId('v2-sandboxes-save').click();
       const createResp = await createPromise;
       expect(createResp.ok()).toBeTruthy();
+      const createBody = createResp.request().postDataJSON() as {
+        config?: { script_policy?: string; egress?: string };
+      };
+      expect(createBody.config?.script_policy).toBe('standard');
+      expect(createBody.config?.egress).toBe('web');
       await expect(form).toBeHidden();
       // Refresh avoids racing an in-flight init() load() that can overwrite the post-create list.
       await page.getByTestId('v2-sandboxes-refresh').click();
@@ -828,9 +851,11 @@ test.describe('Admin v2 (Foundry shell)', () => {
 
     test('filters sandboxes by search', async ({ page }) => {
       await expect(page.getByTestId('v2-sandboxes-search')).toBeVisible();
+      // load() stays busy while fetching per-sandbox commands; wait for the table first.
+      await expect(page.getByTestId('v2-sandboxes-table')).toBeVisible({ timeout: 60_000 });
       await page.getByTestId('v2-sandboxes-search').fill('___no-such-sandbox___');
       await expect(page.locator('[data-testid="v2-sandboxes-table"] tbody tr')).toHaveCount(0);
-      await expect(page.getByText(/No sandboxes match/i)).toBeVisible();
+      await expect(page.locator('p.g2-empty').filter({ hasText: /No sandboxes match/i })).toBeVisible();
       await page.getByTestId('v2-sandboxes-search').fill('');
     });
 
@@ -931,8 +956,9 @@ test.describe('Admin v2 (Foundry shell)', () => {
       await page.getByTestId('v2-footer-health').click();
       const panel = page.getByTestId('v2-footer-panel');
       await expect(panel).toBeVisible();
-      await expect(panel.getByText('Requests (5m)')).toBeVisible();
-      await expect(panel.getByText('Tokens (5m)')).toBeVisible();
+      await expect(panel.getByText('Usage (last 5m)')).toBeVisible();
+      await expect(panel.getByText('Requests', { exact: true })).toBeVisible();
+      await expect(panel.getByText('Tokens', { exact: true })).toBeVisible();
       await expect(panel.getByText('Active chats')).toBeVisible();
       // La health pill refleja el estado (operativo/degradado/desconocido).
       await expect(page.getByTestId('v2-footer-health')).toContainText(/All systems operational|System degraded|System status/);

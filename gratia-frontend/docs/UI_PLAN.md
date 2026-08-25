@@ -35,7 +35,7 @@
 
 ### i18n EN/ES (avance 2026-08-25)
 
-Runtime: `src/lib/i18n-v2.js` + `i18n-en.json` / `i18n-es.json` (~682 claves, parity). Toggle EN/ES en shell (`gm-locale` + reload). Commits: `f3aa49f5` (E2E sandboxes/playground + embed), `a09bce3f` (home/hubs/list chrome).
+Runtime: `src/lib/i18n-v2.js` + `i18n-en.json` / `i18n-es.json` (**991** claves, parity EN↔ES). Toggle EN/ES en shell (`gm-locale` + reload). Commits previos: `f3aa49f5`, `a09bce3f`, `597a665b` (E2E breadth).
 
 | Capa | Estado |
 |------|--------|
@@ -43,24 +43,61 @@ Runtime: `src/lib/i18n-v2.js` + `i18n-en.json` / `i18n-es.json` (~682 claves, pa
 | Home + overviews Build/Discover/Operate/Manage (KPIs, cards) | ✅ |
 | List chrome (títulos, CTAs Nuevo…, KPIs, filtros, bulk delete) | ✅ |
 | Sandboxes + Playground (copy + `sofiaConfirm`) | ✅ |
+| Formularios create/edit (knowledge S3/Drive/Git/graph, agents, models, tools, datasources, data-retrievers, settings) | ✅ |
 | E2E v2 sandboxes/playground + locale toggle + `#app-confirm-*` | ✅ (`e2e/v2.spec.ts`) |
-| E2E v2 breadth A/B/D/E/G (home locale, agents alertdialog, tools/knowledge sofiaConfirm, retrievers locale) | ✅ 2026-08-25 |
-| Formularios profundos (S3/Drive/Git, settings fields, agent budget…) | ⬜ |
+| E2E v2 breadth A/B/D/E/G (home locale, agents alertdialog, tools/knowledge sofiaConfirm, retrievers locale) | ✅ |
+| `<html lang>` + `document.title` por locale (`meta[name=gm-i18n-title]`) | ✅ |
+| Race `load()` sandboxes (generation token) | ✅ |
 | E2E v2 resto (models/datasources/jobs bulk…) | ⬜ parcial |
-| Document `title` / `<html lang>` dinámico por locale | ⬜ |
+| Mobile rail polish | ⬜ |
 
 ### Pendiente UI v2 (prioridad sugerida)
 
-1. **i18n formularios** — campos de create/edit en knowledge, agents, models, settings, data-retrievers.
-2. **E2E v2 breadth** — agents/models/knowledge/jobs + `sofiaConfirm`; ampliar locale smoke.
-3. **Paridad v1→v2** — gaps funcionales residuales (knowledge detail/graph tabs, data-agents “soon”, etc.).
-4. **Retirada gradual v1** — cuando paridad + E2E lo permitan (`/admin/…` → redirect o deprecation).
-5. **UX polish** — `lang`/`document.title` por locale; race `load()` post-create (sandboxes); mobile rail.
+1. **Paridad v1→v2** — cerrar gaps P0 (tabla abajo) antes de deprecar v1.
+2. **E2E v2 resto** — models / datasources / jobs bulk + locale smoke residual.
+3. **Retirada gradual v1** — cuando P0 + E2E lo permitan (`/admin/…` → redirect o deprecation).
+4. **UX polish residual** — mobile rail.
+
+### Paridad funcional v1 → v2 (investigación 2026-08-25)
+
+Inventario: páginas v1 en `src/pages/*.astro` + `admin/` vs `src/pages/v2/`. **No listo para deprecar v1** mientras existan gaps P0.
+
+#### P0 — bloquean deprecación v1
+
+| Área | v1 | v2 | Gap |
+|------|----|----|-----|
+| Knowledge graph / findings | Cytoscape + DI en `/knowledge` | Create `graph` + hint “use v1” | Explorer / findings / DI solo v1 |
+| Data Agents | CRUD completo `/data-agents` | Sin página; rail `available: false`; overview link → `/v2/build/data-agents` **404** | Página stub o port; arreglar link roto |
+| Playground attachments | Imágenes multipart en `/playground` | Sin attach UI | Multimodal incompleto en v2 |
+| Jobs pause/resume kinds | `/admin/jobs` | Solo list/retry/cancel bulk en `/v2/operate/jobs` | Falta control por kind |
+| LLM Providers CRUD | Flujo v1 / Bifrost ops | Models lee `GET /v1/providers` en modal; sin página Providers | Decisión: Bifrost-only documentado **o** CRUD Manage |
+| DLQ destructivo | (v1 admin jobs) | `/v2/operate/dlq` delete/bulk **sin** `sofiaConfirm` | Confirmar antes de delete |
+
+#### P1 — paridad deseable
+
+| Área | Gap |
+|------|-----|
+| Users | Usage/quota detallado vs v1 |
+| Settings | FinOps defaults solo lectura (“editing defaults planned”) |
+| Sandboxes | Tab **invocations** en `/admin/sandboxes`; no en v2 |
+| Playground | Quota / subagents UX residual |
+| Knowledge | Duplicate / probe preview residual |
+| Home | Activity feed más rico en v1 |
+| Operate rail | DLQ ya en rail; verificar copy/i18n residual |
+| E2E | Models, datasources, jobs bulk |
+
+#### v2 ≥ v1 (ya mejor)
+
+- **Data Retrievers**: CRUD completo en v2 vs UI mínima v1.
+- Bulk bars, KPIs, shell Foundry, i18n EN/ES, sandboxes runtime %.
+
+#### Criterio de retirada v1
+
+No retirar `/knowledge`, `/playground`, `/data-agents`, `/admin/jobs` hasta cerrar **P0**. Sandboxes admin puede coexistir hasta portar invocations.
 
 Plan de tokens/corporate histórico: `.omo/plans/ui-corporate-design-system.md` (CSS v1). El shell v2 es la evolución operativa.
 
 ---
-
 ## 1. Principios de Diseño
 
 | Principio | Aplicación |

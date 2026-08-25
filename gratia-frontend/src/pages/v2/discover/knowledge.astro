@@ -56,14 +56,14 @@ export const prerender = true;
       </div>
       <select x-model="sourceFilter" class="g2-input g2-input--select" data-testid="v2-knowledge-source" @change="page = 1; selectedIds = []">
         <option value="" x-text="t('knowledge.allSources', 'All sources')"></option>
-        <option value="files">Files</option>
-        <option value="s3">S3</option>
-        <option value="drive">Drive</option>
-        <option value="git">Git</option>
-        <option value="web">Web</option>
-        <option value="rss">RSS</option>
-        <option value="graph">Graph</option>
-        <option value="microsoft365">Microsoft 365</option>
+        <option value="files" x-text="t('knowledge.sourceFiles', 'Files')"></option>
+        <option value="s3" x-text="t('knowledge.sourceS3', 'S3')"></option>
+        <option value="drive" x-text="t('knowledge.sourceDrive', 'Drive')"></option>
+        <option value="git" x-text="t('knowledge.sourceGit', 'Git')"></option>
+        <option value="web" x-text="t('knowledge.sourceWeb', 'Web')"></option>
+        <option value="rss" x-text="t('knowledge.sourceRss', 'RSS')"></option>
+        <option value="graph" x-text="t('knowledge.sourceGraph', 'Graph')"></option>
+        <option value="microsoft365" x-text="t('knowledge.sourceM365', 'Microsoft 365')"></option>
       </select>
       <select x-model="docsFilter" class="g2-input g2-input--select" data-testid="v2-knowledge-docs-filter" @change="page = 1; selectedIds = []">
         <option value="" x-text="t('knowledge.anyDocs', 'Any docs')"></option>
@@ -138,7 +138,7 @@ export const prerender = true;
 
     <!-- Create / Edit -->
     <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="closeModal()" data-testid="v2-knowledge-form-modal">
-      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-label="Collection form">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" :aria-label="t('knowledge.formAria', 'Collection form')">
         <header class="g2-dialog__header">
           <h2 class="g2-dialog__title" x-text="editing ? t('common.editKnowledge', 'Edit collection') : t('common.newKnowledge', 'New collection')"></h2>
           <button type="button" class="g2-icon-btn" @click="closeModal()" :aria-label="t('common.close', 'Close')">✕</button>
@@ -146,70 +146,70 @@ export const prerender = true;
         <form class="g2-dialog__body" @submit.prevent="save()">
           <div class="g2-form-grid">
             <label class="g2-field">
-              <span class="g2-field__label">Name *</span>
+              <span class="g2-field__label" x-text="t('common.nameRequired', 'Name *')"></span>
               <input x-model="form.name" type="text" required class="g2-input" data-testid="v2-knowledge-form-name" />
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Source type *</span>
+              <span class="g2-field__label" x-text="t('knowledge.sourceType', 'Source type *')"></span>
               <select x-model="form.source_type" class="g2-input g2-input--select" :disabled="!!editing" data-testid="v2-knowledge-form-source">
-                <option value="files">Files (upload)</option>
-                <option value="s3">S3</option>
-                <option value="drive">Google Drive</option>
-                <option value="git">Git</option>
-                <option value="web">Web</option>
-                <option value="rss">RSS</option>
-                <option value="graph">Graph memory</option>
-                <option value="microsoft365">Microsoft 365</option>
+                <option value="files" x-text="t('knowledge.sourceFilesUpload', 'Files (upload)')"></option>
+                <option value="s3" x-text="t('knowledge.sourceS3', 'S3')"></option>
+                <option value="drive" x-text="t('knowledge.sourceGoogleDrive', 'Google Drive')"></option>
+                <option value="git" x-text="t('knowledge.sourceGit', 'Git')"></option>
+                <option value="web" x-text="t('knowledge.sourceWeb', 'Web')"></option>
+                <option value="rss" x-text="t('knowledge.sourceRss', 'RSS')"></option>
+                <option value="graph" x-text="t('knowledge.sourceGraphMemory', 'Graph memory')"></option>
+                <option value="microsoft365" x-text="t('knowledge.sourceM365', 'Microsoft 365')"></option>
               </select>
             </label>
             <label class="g2-field g2-field--span">
-              <span class="g2-field__label">Description</span>
+              <span class="g2-field__label" x-text="t('common.description', 'Description')"></span>
               <textarea x-model="form.description" rows="2" class="g2-input" data-testid="v2-knowledge-form-description"></textarea>
             </label>
             <label class="g2-field" x-show="form.source_type !== 'graph'">
-              <span class="g2-field__label">Embedding model *</span>
+              <span class="g2-field__label" x-text="t('knowledge.embeddingModel', 'Embedding model *')"></span>
               <select x-model="form.embedding_llm_id" class="g2-input g2-input--select" data-testid="v2-knowledge-form-embedding">
-                <option value="">Select…</option>
+                <option value="" x-text="t('common.selectEllipsis', 'Select…')"></option>
                 <template x-for="l in embeddingLlms" :key="l.id">
                   <option :value="l.id" x-text="`${l.name} (${l.provider || ''}/${l.modelName || l.model_name || 'model'})`"></option>
                 </template>
               </select>
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Extraction mode</span>
+              <span class="g2-field__label" x-text="t('knowledge.extractionMode', 'Extraction mode')"></span>
               <select x-model="form.extraction_mode" class="g2-input g2-input--select" data-testid="v2-knowledge-form-extraction">
-                <option value="inherit">inherit</option>
-                <option value="auto">auto</option>
-                <option value="tika">tika</option>
-                <option value="internal">internal</option>
+                <option value="inherit" x-text="t('knowledge.modeInherit', 'inherit')"></option>
+                <option value="auto" x-text="t('knowledge.modeAuto', 'auto')"></option>
+                <option value="tika" x-text="t('knowledge.modeTika', 'tika')"></option>
+                <option value="internal" x-text="t('knowledge.modeInternal', 'internal')"></option>
               </select>
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">OCR mode</span>
+              <span class="g2-field__label" x-text="t('knowledge.ocrMode', 'OCR mode')"></span>
               <select x-model="form.extraction_ocr_mode" class="g2-input g2-input--select" data-testid="v2-knowledge-form-ocr">
-                <option value="inherit">inherit</option>
-                <option value="on">on</option>
-                <option value="off">off</option>
+                <option value="inherit" x-text="t('knowledge.modeInherit', 'inherit')"></option>
+                <option value="on" x-text="t('knowledge.modeOn', 'on')"></option>
+                <option value="off" x-text="t('knowledge.modeOff', 'off')"></option>
               </select>
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Discovery profile</span>
+              <span class="g2-field__label" x-text="t('knowledge.discoveryProfile', 'Discovery profile')"></span>
               <select x-model="form.discovery_profile" class="g2-input g2-input--select" data-testid="v2-knowledge-form-discovery">
-                <option value="off">off</option>
-                <option value="lite">lite</option>
-                <option value="standard">standard</option>
-                <option value="deep">deep</option>
+                <option value="off" x-text="t('knowledge.profileOff', 'off')"></option>
+                <option value="lite" x-text="t('knowledge.profileLite', 'lite')"></option>
+                <option value="standard" x-text="t('knowledge.profileStandard', 'standard')"></option>
+                <option value="deep" x-text="t('knowledge.profileDeep', 'deep')"></option>
               </select>
             </label>
             <label class="g2-field" x-show="isSyncable(form.source_type)">
-              <span class="g2-field__label">Sync schedule</span>
+              <span class="g2-field__label" x-text="t('knowledge.syncSchedule', 'Sync schedule')"></span>
               <select x-model="form.sync_schedule" class="g2-input g2-input--select" data-testid="v2-knowledge-form-schedule">
-                <option value="">Manual only</option>
-                <option value="2m">Every 2 minutes</option>
-                <option value="15m">Every 15 minutes</option>
-                <option value="1h">Every hour</option>
-                <option value="6h">Every 6 hours</option>
-                <option value="24h">Every 24 hours</option>
+                <option value="" x-text="t('knowledge.scheduleManual', 'Manual only')"></option>
+                <option value="2m" x-text="t('knowledge.schedule2m', 'Every 2 minutes')"></option>
+                <option value="15m" x-text="t('knowledge.schedule15m', 'Every 15 minutes')"></option>
+                <option value="1h" x-text="t('knowledge.schedule1h', 'Every hour')"></option>
+                <option value="6h" x-text="t('knowledge.schedule6h', 'Every 6 hours')"></option>
+                <option value="24h" x-text="t('knowledge.schedule24h', 'Every 24 hours')"></option>
               </select>
             </label>
           </div>
@@ -217,25 +217,25 @@ export const prerender = true;
           <!-- S3 (create only extra fields) -->
           <div x-show="!editing && form.source_type === 's3'" class="g2-form-grid g2-source-block" data-testid="v2-knowledge-fields-s3">
             <label class="g2-field">
-              <span class="g2-field__label">Connection</span>
+              <span class="g2-field__label" x-text="t('common.connection', 'Connection')"></span>
               <select x-model="form.s3_connection_mode" class="g2-input g2-input--select" data-testid="v2-knowledge-form-s3-mode">
-                <option value="platform">Platform S3</option>
-                <option value="external_inline">External (inline credentials)</option>
-                <option value="external_datasource">External (datasource)</option>
+                <option value="platform" x-text="t('knowledge.connPlatformS3', 'Platform S3')"></option>
+                <option value="external_inline" x-text="t('knowledge.connExternalInline', 'External (inline credentials)')"></option>
+                <option value="external_datasource" x-text="t('knowledge.connExternalDatasource', 'External (datasource)')"></option>
               </select>
             </label>
             <label class="g2-field" x-show="form.s3_connection_mode === 'platform' || form.s3_connection_mode === 'external_datasource'">
-              <span class="g2-field__label">Bucket</span>
-              <input x-model="form.s3_bucket" class="g2-input g2-cell-mono" placeholder="Optional for platform" data-testid="v2-knowledge-form-s3-bucket" />
+              <span class="g2-field__label" x-text="t('common.bucket', 'Bucket')"></span>
+              <input x-model="form.s3_bucket" class="g2-input g2-cell-mono" :placeholder="t('knowledge.optionalForPlatform', 'Optional for platform')" data-testid="v2-knowledge-form-s3-bucket" />
             </label>
             <label class="g2-field" x-show="form.s3_connection_mode === 'platform' || form.s3_connection_mode === 'external_datasource'">
-              <span class="g2-field__label">Prefix</span>
+              <span class="g2-field__label" x-text="t('common.prefix', 'Prefix')"></span>
               <input x-model="form.s3_prefix" class="g2-input g2-cell-mono" data-testid="v2-knowledge-form-s3-prefix" />
             </label>
             <label class="g2-field g2-field--span" x-show="form.s3_connection_mode === 'external_datasource'">
-              <span class="g2-field__label">Datasource *</span>
+              <span class="g2-field__label" x-text="t('common.datasourceRequired', 'Datasource *')"></span>
               <select x-model="form.datasource_id" class="g2-input g2-input--select" data-testid="v2-knowledge-form-s3-ds">
-                <option value="">Select S3/MinIO datasource…</option>
+                <option value="" x-text="t('knowledge.selectS3Datasource', 'Select S3/MinIO datasource…')"></option>
                 <template x-for="d in datasourcesByKind(['s3','minio'])" :key="d.id">
                   <option :value="d.id" x-text="d.name"></option>
                 </template>
@@ -243,16 +243,16 @@ export const prerender = true;
             </label>
             <template x-if="form.s3_connection_mode === 'external_inline'">
               <div class="g2-form-grid g2-field--span">
-                <label class="g2-field"><span class="g2-field__label">Access key ID</span><input x-model="form.aws_access_key_id" class="g2-input g2-cell-mono" data-testid="v2-knowledge-form-s3-ak" /></label>
-                <label class="g2-field"><span class="g2-field__label">Secret access key</span><input x-model="form.aws_secret_access_key" type="password" class="g2-input" data-testid="v2-knowledge-form-s3-sk" /></label>
-                <label class="g2-field"><span class="g2-field__label">Region</span><input x-model="form.aws_region" class="g2-input g2-cell-mono" data-testid="v2-knowledge-form-s3-region" /></label>
-                <label class="g2-field"><span class="g2-field__label">Endpoint URL</span><input x-model="form.endpoint_url" class="g2-input g2-cell-mono" placeholder="Optional MinIO URL" /></label>
-                <label class="g2-field"><span class="g2-field__label">Bucket *</span><input x-model="form.bucket_name" class="g2-input g2-cell-mono" /></label>
-                <label class="g2-field"><span class="g2-field__label">Path prefix</span><input x-model="form.path_prefix" class="g2-input g2-cell-mono" /></label>
+                <label class="g2-field"><span class="g2-field__label" x-text="t('common.accessKeyId', 'Access key ID')"></span><input x-model="form.aws_access_key_id" class="g2-input g2-cell-mono" data-testid="v2-knowledge-form-s3-ak" /></label>
+                <label class="g2-field"><span class="g2-field__label" x-text="t('common.secretAccessKey', 'Secret access key')"></span><input x-model="form.aws_secret_access_key" type="password" class="g2-input" data-testid="v2-knowledge-form-s3-sk" /></label>
+                <label class="g2-field"><span class="g2-field__label" x-text="t('common.region', 'Region')"></span><input x-model="form.aws_region" class="g2-input g2-cell-mono" data-testid="v2-knowledge-form-s3-region" /></label>
+                <label class="g2-field"><span class="g2-field__label" x-text="t('common.endpointUrl', 'Endpoint URL')"></span><input x-model="form.endpoint_url" class="g2-input g2-cell-mono" :placeholder="t('knowledge.optionalMinioUrl', 'Optional MinIO URL')" /></label>
+                <label class="g2-field"><span class="g2-field__label" x-text="t('common.bucketRequired', 'Bucket *')"></span><input x-model="form.bucket_name" class="g2-input g2-cell-mono" /></label>
+                <label class="g2-field"><span class="g2-field__label" x-text="t('common.pathPrefix', 'Path prefix')"></span><input x-model="form.path_prefix" class="g2-input g2-cell-mono" /></label>
               </div>
             </template>
             <div class="g2-field g2-field--span g2-probe-row">
-              <button type="button" class="g2-btn" @click="probe('s3')" :disabled="!!probing" data-testid="v2-knowledge-probe-s3">Test connection</button>
+              <button type="button" class="g2-btn" @click="probe('s3')" :disabled="!!probing" data-testid="v2-knowledge-probe-s3" x-text="t('common.testConnection', 'Test connection')"></button>
               <span class="g2-field__hint" x-text="probeMsg"></span>
             </div>
           </div>
@@ -260,31 +260,31 @@ export const prerender = true;
           <!-- Drive -->
           <div x-show="!editing && form.source_type === 'drive'" class="g2-form-grid g2-source-block" data-testid="v2-knowledge-fields-drive">
             <label class="g2-field">
-              <span class="g2-field__label">Connection</span>
+              <span class="g2-field__label" x-text="t('common.connection', 'Connection')"></span>
               <select x-model="form.drive_connection_mode" class="g2-input g2-input--select" data-testid="v2-knowledge-form-drive-mode">
-                <option value="external_inline">Inline (service account)</option>
-                <option value="external_datasource">Datasource</option>
+                <option value="external_inline" x-text="t('knowledge.connInlineSa', 'Inline (service account)')"></option>
+                <option value="external_datasource" x-text="t('knowledge.connDatasource', 'Datasource')"></option>
               </select>
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Folder ID</span>
-              <input x-model="form.drive_folder_id" class="g2-input g2-cell-mono" placeholder="Optional" data-testid="v2-knowledge-form-drive-folder" />
+              <span class="g2-field__label" x-text="t('knowledge.folderId', 'Folder ID')"></span>
+              <input x-model="form.drive_folder_id" class="g2-input g2-cell-mono" :placeholder="t('common.optional', 'Optional')" data-testid="v2-knowledge-form-drive-folder" />
             </label>
             <label class="g2-field g2-field--span" x-show="form.drive_connection_mode === 'external_datasource'">
-              <span class="g2-field__label">Datasource *</span>
+              <span class="g2-field__label" x-text="t('common.datasourceRequired', 'Datasource *')"></span>
               <select x-model="form.datasource_id" class="g2-input g2-input--select" data-testid="v2-knowledge-form-drive-ds">
-                <option value="">Select Drive datasource…</option>
+                <option value="" x-text="t('knowledge.selectDriveDatasource', 'Select Drive datasource…')"></option>
                 <template x-for="d in datasourcesByKind(['drive'])" :key="d.id">
                   <option :value="d.id" x-text="d.name"></option>
                 </template>
               </select>
             </label>
             <label class="g2-field g2-field--span" x-show="form.drive_connection_mode !== 'external_datasource'">
-              <span class="g2-field__label">Service account JSON</span>
+              <span class="g2-field__label" x-text="t('common.serviceAccountJson', 'Service account JSON')"></span>
               <textarea x-model="form.drive_sa_json" rows="5" class="g2-input g2-cell-mono" placeholder='{"type":"service_account",…}' data-testid="v2-knowledge-form-drive-sa"></textarea>
             </label>
             <div class="g2-field g2-field--span g2-probe-row">
-              <button type="button" class="g2-btn" @click="probe('drive')" :disabled="!!probing" data-testid="v2-knowledge-probe-drive">Test connection</button>
+              <button type="button" class="g2-btn" @click="probe('drive')" :disabled="!!probing" data-testid="v2-knowledge-probe-drive" x-text="t('common.testConnection', 'Test connection')"></button>
               <span class="g2-field__hint" x-text="probeMsg"></span>
             </div>
           </div>
@@ -292,43 +292,43 @@ export const prerender = true;
           <!-- Git -->
           <div x-show="!editing && form.source_type === 'git'" class="g2-form-grid g2-source-block" data-testid="v2-knowledge-fields-git">
             <label class="g2-field">
-              <span class="g2-field__label">Connection</span>
+              <span class="g2-field__label" x-text="t('common.connection', 'Connection')"></span>
               <select x-model="form.git_connection_mode" class="g2-input g2-input--select" data-testid="v2-knowledge-form-git-mode">
-                <option value="external_inline">Inline</option>
-                <option value="external_datasource">Datasource</option>
+                <option value="external_inline" x-text="t('knowledge.connInline', 'Inline')"></option>
+                <option value="external_datasource" x-text="t('knowledge.connDatasource', 'Datasource')"></option>
               </select>
             </label>
             <label class="g2-field" x-show="form.git_connection_mode === 'external_datasource'">
-              <span class="g2-field__label">Datasource *</span>
+              <span class="g2-field__label" x-text="t('common.datasourceRequired', 'Datasource *')"></span>
               <select x-model="form.datasource_id" class="g2-input g2-input--select" data-testid="v2-knowledge-form-git-ds">
-                <option value="">Select Git datasource…</option>
+                <option value="" x-text="t('knowledge.selectGitDatasource', 'Select Git datasource…')"></option>
                 <template x-for="d in datasourcesByKind(['git'])" :key="d.id">
                   <option :value="d.id" x-text="d.name"></option>
                 </template>
               </select>
             </label>
             <label class="g2-field g2-field--span" x-show="form.git_connection_mode !== 'external_datasource'">
-              <span class="g2-field__label">Repo URL *</span>
+              <span class="g2-field__label" x-text="t('common.repoUrlRequired', 'Repo URL *')"></span>
               <input x-model="form.repo_url" class="g2-input g2-cell-mono" data-testid="v2-knowledge-form-git-repo" />
             </label>
             <label class="g2-field" x-show="form.git_connection_mode !== 'external_datasource'">
-              <span class="g2-field__label">User name</span>
+              <span class="g2-field__label" x-text="t('common.userName', 'User name')"></span>
               <input x-model="form.user_name" class="g2-input" />
             </label>
             <label class="g2-field" x-show="form.git_connection_mode !== 'external_datasource'">
-              <span class="g2-field__label">PAT</span>
+              <span class="g2-field__label" x-text="t('common.pat', 'PAT')"></span>
               <input x-model="form.user_pat" type="password" class="g2-input" />
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Path prefix</span>
+              <span class="g2-field__label" x-text="t('common.pathPrefix', 'Path prefix')"></span>
               <input x-model="form.git_path_prefix" class="g2-input g2-cell-mono" />
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Branch</span>
-              <input x-model="form.git_branch" class="g2-input g2-cell-mono" placeholder="default" />
+              <span class="g2-field__label" x-text="t('common.branch', 'Branch')"></span>
+              <input x-model="form.git_branch" class="g2-input g2-cell-mono" :placeholder="t('knowledge.branchDefault', 'default')" />
             </label>
             <div class="g2-field g2-field--span g2-probe-row">
-              <button type="button" class="g2-btn" @click="probe('git')" :disabled="!!probing" data-testid="v2-knowledge-probe-git">Test connection</button>
+              <button type="button" class="g2-btn" @click="probe('git')" :disabled="!!probing" data-testid="v2-knowledge-probe-git" x-text="t('common.testConnection', 'Test connection')"></button>
               <span class="g2-field__hint" x-text="probeMsg"></span>
             </div>
           </div>
@@ -336,11 +336,11 @@ export const prerender = true;
           <!-- Web -->
           <div x-show="!editing && form.source_type === 'web'" class="g2-form-grid g2-source-block" data-testid="v2-knowledge-fields-web">
             <label class="g2-field g2-field--span">
-              <span class="g2-field__label">web_inline_config (JSON)</span>
+              <span class="g2-field__label" x-text="t('knowledge.webInlineConfig', 'web_inline_config (JSON)')"></span>
               <textarea x-model="form.web_inline_config_text" rows="4" class="g2-input g2-cell-mono" placeholder='{"url":"https://example.com"} or {"seed_urls":["https://…"]}' data-testid="v2-knowledge-form-web-json"></textarea>
             </label>
             <div class="g2-field g2-field--span g2-probe-row">
-              <button type="button" class="g2-btn" @click="probe('web')" :disabled="!!probing" data-testid="v2-knowledge-probe-web">Test connection</button>
+              <button type="button" class="g2-btn" @click="probe('web')" :disabled="!!probing" data-testid="v2-knowledge-probe-web" x-text="t('common.testConnection', 'Test connection')"></button>
               <span class="g2-field__hint" x-text="probeMsg"></span>
             </div>
           </div>
@@ -348,11 +348,11 @@ export const prerender = true;
           <!-- RSS -->
           <div x-show="!editing && form.source_type === 'rss'" class="g2-form-grid g2-source-block" data-testid="v2-knowledge-fields-rss">
             <label class="g2-field g2-field--span">
-              <span class="g2-field__label">Feed URL *</span>
+              <span class="g2-field__label" x-text="t('knowledge.feedUrlRequired', 'Feed URL *')"></span>
               <input x-model="form.feed_url" class="g2-input g2-cell-mono" data-testid="v2-knowledge-form-feed-url" />
             </label>
             <div class="g2-field g2-field--span g2-probe-row">
-              <button type="button" class="g2-btn" @click="probe('rss')" :disabled="!!probing" data-testid="v2-knowledge-probe-rss">Test feed</button>
+              <button type="button" class="g2-btn" @click="probe('rss')" :disabled="!!probing" data-testid="v2-knowledge-probe-rss" x-text="t('knowledge.testFeed', 'Test feed')"></button>
               <span class="g2-field__hint" x-text="probeMsg"></span>
             </div>
           </div>
@@ -360,31 +360,31 @@ export const prerender = true;
           <!-- Microsoft 365 -->
           <div x-show="!editing && form.source_type === 'microsoft365'" class="g2-form-grid g2-source-block" data-testid="v2-knowledge-fields-m365">
             <label class="g2-field">
-              <span class="g2-field__label">Connection</span>
+              <span class="g2-field__label" x-text="t('common.connection', 'Connection')"></span>
               <select x-model="form.microsoft365_connection_mode" class="g2-input g2-input--select" data-testid="v2-knowledge-form-m365-mode">
-                <option value="external_inline">Inline</option>
-                <option value="external_datasource">Datasource</option>
+                <option value="external_inline" x-text="t('knowledge.connInline', 'Inline')"></option>
+                <option value="external_datasource" x-text="t('knowledge.connDatasource', 'Datasource')"></option>
               </select>
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Folder path</span>
+              <span class="g2-field__label" x-text="t('common.folderPath', 'Folder path')"></span>
               <input x-model="form.microsoft365_folder_path" class="g2-input g2-cell-mono" placeholder="/" data-testid="v2-knowledge-form-m365-folder" />
             </label>
             <label class="g2-field g2-field--span" x-show="form.microsoft365_connection_mode === 'external_datasource'">
-              <span class="g2-field__label">Datasource *</span>
+              <span class="g2-field__label" x-text="t('common.datasourceRequired', 'Datasource *')"></span>
               <select x-model="form.datasource_id" class="g2-input g2-input--select" data-testid="v2-knowledge-form-m365-ds">
-                <option value="">Select Microsoft 365 datasource…</option>
+                <option value="" x-text="t('knowledge.selectM365Datasource', 'Select Microsoft 365 datasource…')"></option>
                 <template x-for="d in datasourcesByKind(['microsoft365'])" :key="d.id">
                   <option :value="d.id" x-text="d.name"></option>
                 </template>
               </select>
             </label>
             <label class="g2-field g2-field--span" x-show="form.microsoft365_connection_mode !== 'external_datasource'">
-              <span class="g2-field__label">Inline config JSON</span>
+              <span class="g2-field__label" x-text="t('knowledge.inlineConfigJson', 'Inline config JSON')"></span>
               <textarea x-model="form.microsoft365_inline_json" rows="5" class="g2-input g2-cell-mono" placeholder='{"tenant_id":"…","client_id":"…","client_secret":"…","drive_id":"…"}' data-testid="v2-knowledge-form-m365-json"></textarea>
             </label>
             <div class="g2-field g2-field--span g2-probe-row">
-              <button type="button" class="g2-btn" @click="probe('microsoft365')" :disabled="!!probing" data-testid="v2-knowledge-probe-m365">Test connection</button>
+              <button type="button" class="g2-btn" @click="probe('microsoft365')" :disabled="!!probing" data-testid="v2-knowledge-probe-m365" x-text="t('common.testConnection', 'Test connection')"></button>
               <span class="g2-field__hint" x-text="probeMsg"></span>
             </div>
           </div>
@@ -392,13 +392,13 @@ export const prerender = true;
           <!-- Graph -->
           <div x-show="!editing && form.source_type === 'graph'" class="g2-form-grid g2-source-block" data-testid="v2-knowledge-fields-graph">
             <label class="g2-field g2-field--span">
-              <span class="g2-field__label">graph_config (JSON)</span>
+              <span class="g2-field__label" x-text="t('knowledge.graphConfig', 'graph_config (JSON)')"></span>
               <textarea x-model="form.graph_config_text" rows="4" class="g2-input g2-cell-mono" placeholder='{"schema_hint":"entities and relations…","max_traversal_depth":5}' data-testid="v2-knowledge-form-graph-json"></textarea>
             </label>
-            <p class="g2-field__hint g2-field--span">Cytoscape graph explorer / findings UI is deferred — use v1 /knowledge after create.</p>
+            <p class="g2-field__hint g2-field--span" x-text="t('knowledge.graphDeferred', 'Cytoscape graph explorer / findings UI is deferred — use v1 /knowledge after create.')"></p>
           </div>
 
-          <p x-show="!editing && form.source_type === 'files'" class="g2-field__hint">Upload documents from the detail view after create.</p>
+          <p x-show="!editing && form.source_type === 'files'" class="g2-field__hint" x-text="t('knowledge.uploadAfterCreate', 'Upload documents from the detail view after create.')"></p>
 
           <p x-show="error" x-cloak class="g2-error" x-text="error" data-testid="v2-knowledge-form-error"></p>
           <footer class="g2-dialog__footer">
@@ -411,48 +411,48 @@ export const prerender = true;
 
     <!-- Detail -->
     <div x-show="detailOpen" x-cloak class="g2-overlay" @click.self="closeDetail()" data-testid="v2-knowledge-detail-modal">
-      <div class="g2-dialog g2-dialog--xl" role="dialog" aria-modal="true" aria-label="Collection detail">
+      <div class="g2-dialog g2-dialog--xl" role="dialog" aria-modal="true" :aria-label="t('knowledge.detailAria', 'Collection detail')">
         <header class="g2-dialog__header">
           <div>
-            <h2 class="g2-dialog__title" x-text="detail?.name || 'Collection'"></h2>
+            <h2 class="g2-dialog__title" x-text="detail?.name || t('knowledge.collection', 'Collection')"></h2>
             <p class="g2-page__sub">
               <span class="g2-badge g2-badge--neutral" x-text="detail ? sourceType(detail) : ''"></span>
               <span class="g2-status" :class="detail ? statusClass(statusOf(detail)) : ''" x-text="detail ? statusOf(detail) : ''"></span>
               <span class="g2-cell-muted" x-show="detail" x-text="detailMeta(detail)"></span>
             </p>
           </div>
-          <button type="button" class="g2-icon-btn" @click="closeDetail()" aria-label="Close">✕</button>
+          <button type="button" class="g2-icon-btn" @click="closeDetail()" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <div class="g2-dialog__body" x-show="detail">
           <div class="g2-detail-actions">
             <label class="g2-btn g2-btn--primary" data-testid="v2-knowledge-upload">
-              Upload
+              <span x-text="t('common.upload', 'Upload')"></span>
               <input type="file" class="g2-sr-only" multiple @change="uploadDocs($event)" :disabled="!!saving" />
             </label>
-            <button type="button" class="g2-btn" x-show="detail && isSyncable(sourceType(detail))" @click="syncOne(detail)" :disabled="!!saving" data-testid="v2-knowledge-sync">Sync</button>
-            <button type="button" class="g2-btn" @click="reindex(detail)" :disabled="!!saving" data-testid="v2-knowledge-detail-reindex">Reindex</button>
-            <button type="button" class="g2-btn" @click="openEdit(detail)" data-testid="v2-knowledge-detail-edit">Edit</button>
-            <button type="button" class="g2-btn g2-btn--danger" @click="deleteOne(detail, true)" :disabled="!!saving" data-testid="v2-knowledge-detail-delete">Delete</button>
+            <button type="button" class="g2-btn" x-show="detail && isSyncable(sourceType(detail))" @click="syncOne(detail)" :disabled="!!saving" data-testid="v2-knowledge-sync" x-text="t('common.sync', 'Sync')"></button>
+            <button type="button" class="g2-btn" @click="reindex(detail)" :disabled="!!saving" data-testid="v2-knowledge-detail-reindex" x-text="t('common.reindex', 'Reindex')"></button>
+            <button type="button" class="g2-btn" @click="openEdit(detail)" data-testid="v2-knowledge-detail-edit" x-text="t('common.edit', 'Edit')"></button>
+            <button type="button" class="g2-btn g2-btn--danger" @click="deleteOne(detail, true)" :disabled="!!saving" data-testid="v2-knowledge-detail-delete" x-text="t('common.delete', 'Delete')"></button>
           </div>
-          <p x-show="detail && sourceType(detail) === 'graph'" class="g2-field__hint">Graph explorer / findings deferred to v1 /knowledge.</p>
+          <p x-show="detail && sourceType(detail) === 'graph'" class="g2-field__hint" x-text="t('knowledge.graphExplorerDeferred', 'Graph explorer / findings deferred to v1 /knowledge.')"></p>
           <p x-show="detailError" x-cloak class="g2-error" x-text="detailError"></p>
 
-          <h3 class="g2-section-title">Documents</h3>
+          <h3 class="g2-section-title" x-text="t('common.documents', 'Documents')"></h3>
           <div class="g2-toolbar">
             <div class="g2-toolbar__search">
               <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
-              <input x-model="docQ" @input="docPage = 1" type="search" placeholder="Filter documents…" class="g2-input" data-testid="v2-knowledge-docs-search" />
+              <input x-model="docQ" @input="docPage = 1" type="search" :placeholder="t('knowledge.filterDocs', 'Filter documents…')" class="g2-input" data-testid="v2-knowledge-docs-search" />
             </div>
-            <span class="g2-toolbar__count" x-text="`${filteredDocs.length} docs`"></span>
+            <span class="g2-toolbar__count" x-text="t('knowledge.docsCount', '{n} docs', { n: filteredDocs.length })"></span>
           </div>
           <div class="g2-table-wrap">
-            <div x-show="docsLoading" class="g2-empty">Loading documents…</div>
+            <div x-show="docsLoading" class="g2-empty" x-text="t('knowledge.loadingDocs', 'Loading documents…')"></div>
             <table x-show="!docsLoading && pagedDocs.length" class="g2-table" data-testid="v2-knowledge-docs-table">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Status</th>
-                  <th class="g2-table__th-actions">Actions</th>
+                  <th x-text="t('common.name', 'Name')"></th>
+                  <th x-text="t('common.status', 'Status')"></th>
+                  <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
                 </tr>
               </thead>
               <tbody>
@@ -461,17 +461,17 @@ export const prerender = true;
                     <td><span class="g2-cell-mono" x-text="docName(d)"></span></td>
                     <td><span class="g2-status" :class="statusClass(pgText(d.status) || 'pending')" x-text="pgText(d.status) || '—'"></span></td>
                     <td class="g2-table__td-actions">
-                      <button type="button" class="g2-icon-btn" title="Retry" @click="retryDoc(d)" :disabled="!!saving" data-testid="v2-knowledge-doc-retry">⟳</button>
-                      <button type="button" class="g2-icon-btn g2-icon-btn--danger" title="Delete" @click="deleteDoc(d)" :disabled="!!saving" data-testid="v2-knowledge-doc-delete">🗑</button>
+                      <button type="button" class="g2-icon-btn" :title="t('common.retry', 'Retry')" @click="retryDoc(d)" :disabled="!!saving" data-testid="v2-knowledge-doc-retry">⟳</button>
+                      <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="deleteDoc(d)" :disabled="!!saving" data-testid="v2-knowledge-doc-delete">🗑</button>
                     </td>
                   </tr>
                 </template>
               </tbody>
             </table>
-            <p x-show="!docsLoading && !filteredDocs.length" class="g2-empty">No documents yet.</p>
+            <p x-show="!docsLoading && !filteredDocs.length" class="g2-empty" x-text="t('knowledge.noDocuments', 'No documents yet.')"></p>
             <div class="g2-pager" x-show="!docsLoading && filteredDocs.length > docLimit" data-testid="v2-knowledge-docs-pager">
-              <button type="button" class="g2-btn g2-btn--ghost" @click="docPage = Math.max(1, docPage - 1)" :disabled="!!(docPage <= 1)" data-testid="v2-knowledge-docs-prev">Prev</button>
-              <button type="button" class="g2-btn g2-btn--ghost" @click="docPage = docPage + 1" :disabled="!!(docPage * docLimit >= filteredDocs.length)" data-testid="v2-knowledge-docs-next">Next</button>
+              <button type="button" class="g2-btn g2-btn--ghost" @click="docPage = Math.max(1, docPage - 1)" :disabled="!!(docPage <= 1)" data-testid="v2-knowledge-docs-prev" x-text="t('common.prev', 'Prev')"></button>
+              <button type="button" class="g2-btn g2-btn--ghost" @click="docPage = docPage + 1" :disabled="!!(docPage * docLimit >= filteredDocs.length)" data-testid="v2-knowledge-docs-next" x-text="t('common.next', 'Next')"></button>
             </div>
           </div>
         </div>
@@ -689,7 +689,9 @@ export const prerender = true;
             this.rows = (kr.ok ? await kr.json() : []) || [];
             const llms = (lr.ok ? await lr.json() : []) || [];
             this.embeddingLlms = llms.filter((l) => {
-              const t = String(l.type || l.llm_type || '').toLowerCase();
+              const t = String(
+                l.type || l.llm_type || l.extra?.sofia?.type || '',
+              ).toLowerCase();
               return t === 'embeddings' || t === 'embedding';
             }).filter((l) => l.enabled !== false);
             this.datasources = (dr.ok ? await dr.json() : []) || [];
@@ -1129,9 +1131,9 @@ export const prerender = true;
           const path = this.syncPath(st);
           if (!path) return;
           const ok = await window.sofiaConfirm({
-            title: 'Sync collection',
-            message: `Sync ${k.name} from ${st}?`,
-            confirmText: 'Sync',
+            title: this.t('knowledge.syncTitle', 'Sync collection'),
+            message: this.t('knowledge.syncConfirm', 'Sync {name} from {source}?', { name: k.name, source: st }),
+            confirmText: this.t('common.sync', 'Sync'),
           });
           if (!ok) return;
           this.saving = true;
@@ -1145,7 +1147,7 @@ export const prerender = true;
             if (!res.ok) {
               this.detailError = data.error || 'Sync failed.';
               if (!this.detailOpen && window.sofiaConfirm) {
-                await window.sofiaConfirm({ title: 'Sync failed', message: this.detailError, infoOnly: true, danger: true });
+                await window.sofiaConfirm({ title: this.t('knowledge.syncFailed', 'Sync failed'), message: this.detailError, infoOnly: true, danger: true });
               }
               return;
             }
@@ -1164,9 +1166,9 @@ export const prerender = true;
         async reindex(k) {
           if (!k?.id) return;
           const ok = await window.sofiaConfirm({
-            title: 'Reindex collection',
-            message: `Reindex ${k.name}? Existing vectors will be rebuilt.`,
-            confirmText: 'Reindex',
+            title: this.t('knowledge.reindexTitle', 'Reindex collection'),
+            message: this.t('knowledge.reindexConfirm', 'Reindex {name}? Existing vectors will be rebuilt.', { name: k.name }),
+            confirmText: this.t('common.reindex', 'Reindex'),
           });
           if (!ok) return;
           this.saving = true;

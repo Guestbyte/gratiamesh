@@ -86,8 +86,8 @@ export const prerender = true;
       </div>
       <select x-model="typeFilter" class="g2-input g2-input--select" data-testid="v2-data-retrievers-type" @change="page = 1">
         <option value="" x-text="t('common.allTypes', 'All types')"></option>
-        <option value="sql">SQL</option>
-        <option value="folder">Folder</option>
+        <option value="sql" x-text="t('dataRetrievers.typeSql', 'SQL')"></option>
+        <option value="folder" x-text="t('dataRetrievers.typeFolder', 'Folder')"></option>
       </select>
       <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-data-retrievers-status" @change="page = 1">
         <option value="" x-text="t('common.anyStatus', 'Any status')"></option>
@@ -225,7 +225,7 @@ export const prerender = true;
     </div>
 
     <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="closeModal()">
-      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-label="Data retriever form">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" :aria-label="t('dataRetrievers.formAria', 'Data retriever form')">
         <header class="g2-dialog__header">
           <h2 class="g2-dialog__title" x-text="editing ? t('common.editRetriever', 'Edit data retriever') : t('common.newRetriever', 'New retriever')"></h2>
           <button type="button" class="g2-icon-btn" @click="closeModal()" :aria-label="t('common.close', 'Close')">✕</button>
@@ -233,43 +233,43 @@ export const prerender = true;
         <form class="g2-dialog__body" @submit.prevent="save()">
           <div class="g2-form-grid">
             <label class="g2-field">
-              <span class="g2-field__label">Name *</span>
+              <span class="g2-field__label" x-text="t('common.nameRequired', 'Name *')"></span>
               <input
                 x-model="form.name"
                 type="text"
-                placeholder="crm-sync"
+                :placeholder="t('dataRetrievers.namePlaceholder', 'crm-sync')"
                 required
                 class="g2-input g2-cell-mono"
                 data-testid="v2-data-retrievers-form-name"
               />
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Type *</span>
+              <span class="g2-field__label" x-text="t('common.typeRequired', 'Type *')"></span>
               <select x-model="form.type" class="g2-input g2-input--select" required data-testid="v2-data-retrievers-form-type">
-                <option value="sql">SQL</option>
-                <option value="folder">Folder</option>
+                <option value="sql" x-text="t('dataRetrievers.typeSql', 'SQL')"></option>
+                <option value="folder" x-text="t('dataRetrievers.typeFolder', 'Folder')"></option>
               </select>
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Datasource *</span>
+              <span class="g2-field__label" x-text="t('common.datasourceRequired', 'Datasource *')"></span>
               <select x-model="form.datasourceId" class="g2-input g2-input--select" required data-testid="v2-data-retrievers-form-datasource">
-                <option value="">Select a datasource…</option>
+                <option value="" x-text="t('dataRetrievers.selectDatasource', 'Select a datasource…')"></option>
                 <template x-for="d in datasources" :key="d.id">
                   <option :value="d.id" x-text="d.name"></option>
                 </template>
               </select>
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">Knowledge *</span>
+              <span class="g2-field__label" x-text="t('dataRetrievers.colKnowledge', 'Knowledge') + ' *'"></span>
               <select x-model="form.knowledgeId" class="g2-input g2-input--select" required data-testid="v2-data-retrievers-form-knowledge">
-                <option value="">Select a knowledge collection…</option>
+                <option value="" x-text="t('dataRetrievers.selectKnowledge', 'Select a knowledge collection…')"></option>
                 <template x-for="k in knowledge" :key="k.id">
                   <option :value="k.id" x-text="k.name"></option>
                 </template>
               </select>
             </label>
             <label class="g2-field g2-field--span">
-              <span class="g2-field__label">Cron expression (optional)</span>
+              <span class="g2-field__label" x-text="t('dataRetrievers.cronOptional', 'Cron expression (optional)')"></span>
               <input
                 x-model="form.cronExpression"
                 type="text"
@@ -277,7 +277,7 @@ export const prerender = true;
                 class="g2-input g2-cell-mono"
                 data-testid="v2-data-retrievers-form-cron"
               />
-              <p class="g2-field__hint">Standard 5-field cron. Leave empty for manual sync only.</p>
+              <p class="g2-field__hint" x-text="t('dataRetrievers.cronHint', 'Standard 5-field cron. Leave empty for manual sync only.')"></p>
             </label>
           </div>
 
@@ -286,7 +286,7 @@ export const prerender = true;
               <input x-model="form.enabled" type="checkbox" data-testid="v2-data-retrievers-form-enabled" />
               <span class="g2-switch__track" aria-hidden="true"></span>
             </label>
-            <span class="g2-field__label">Enabled</span>
+            <span class="g2-field__label" x-text="t('common.enabled', 'Enabled')"></span>
           </div>
 
           <div class="g2-switch-row">
@@ -294,12 +294,12 @@ export const prerender = true;
               <input x-model="form.incremental" type="checkbox" data-testid="v2-data-retrievers-form-incremental" />
               <span class="g2-switch__track" aria-hidden="true"></span>
             </label>
-            <span class="g2-field__label">Incremental</span>
+            <span class="g2-field__label" x-text="t('dataRetrievers.incremental', 'Incremental')"></span>
           </div>
 
           <div x-show="form.type === 'sql'" class="g2-form-grid">
             <label class="g2-field g2-field--span">
-              <span class="g2-field__label">SQL query</span>
+              <span class="g2-field__label" x-text="t('dataRetrievers.sqlQuery', 'SQL query')"></span>
               <textarea
                 x-model="form.sqlQuery"
                 rows="4"
@@ -309,7 +309,7 @@ export const prerender = true;
               ></textarea>
             </label>
             <label x-show="form.incremental" class="g2-field g2-field--span">
-              <span class="g2-field__label">Incremental SQL query</span>
+              <span class="g2-field__label" x-text="t('dataRetrievers.incrementalSql', 'Incremental SQL query')"></span>
               <textarea
                 x-model="form.incrementalSqlQuery"
                 rows="3"
@@ -322,7 +322,7 @@ export const prerender = true;
 
           <div x-show="form.type === 'folder'" class="g2-form-grid">
             <label class="g2-field g2-field--span">
-              <span class="g2-field__label">Folder path</span>
+              <span class="g2-field__label" x-text="t('common.folderPath', 'Folder path')"></span>
               <input
                 x-model="form.folderPath"
                 type="text"
@@ -332,7 +332,7 @@ export const prerender = true;
               />
             </label>
             <label class="g2-field">
-              <span class="g2-field__label">File pattern</span>
+              <span class="g2-field__label" x-text="t('dataRetrievers.filePattern', 'File pattern')"></span>
               <input
                 x-model="form.filePattern"
                 type="text"
@@ -342,19 +342,19 @@ export const prerender = true;
               />
             </label>
             <div class="g2-field">
-              <span class="g2-field__label">Recursive</span>
+              <span class="g2-field__label" x-text="t('dataRetrievers.recursive', 'Recursive')"></span>
               <div class="g2-switch-row" style="margin-top:0.35rem">
                 <label class="g2-switch">
                   <input x-model="form.recursive" type="checkbox" data-testid="v2-data-retrievers-form-recursive" />
                   <span class="g2-switch__track" aria-hidden="true"></span>
                 </label>
-                <span class="g2-field__label">Scan subfolders</span>
+                <span class="g2-field__label" x-text="t('dataRetrievers.scanSubfolders', 'Scan subfolders')"></span>
               </div>
             </div>
           </div>
 
           <label class="g2-field g2-field--span">
-            <span class="g2-field__label">Content columns (JSON)</span>
+            <span class="g2-field__label" x-text="t('dataRetrievers.contentColumns', 'Content columns (JSON)')"></span>
             <textarea
               x-model="form.contentColumnsText"
               rows="3"
@@ -362,7 +362,7 @@ export const prerender = true;
               class="g2-input g2-cell-mono"
               data-testid="v2-data-retrievers-form-columns"
             ></textarea>
-            <p class="g2-field__hint">Optional JSON array of column names used as document content. Default [].</p>
+            <p class="g2-field__hint" x-text="t('dataRetrievers.contentColumnsHint', 'Optional JSON array of column names used as document content. Default [].')"></p>
           </label>
 
           <p x-show="error" x-cloak class="g2-error" x-text="error"></p>

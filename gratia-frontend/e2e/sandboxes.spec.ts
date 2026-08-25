@@ -26,6 +26,10 @@ test.describe('Admin sandboxes', () => {
     await page.locator('#sb-new-btn').click();
     await expect(page.locator('#sandboxModal')).toBeVisible();
     await expect(page.locator('#sb_name')).toBeVisible();
+    await expect(page.locator('#sb_script_policy')).toBeVisible();
+    await expect(page.locator('#sb_egress')).toBeVisible();
+    await expect(page.locator('#sb_script_policy')).toHaveValue('standard');
+    await expect(page.locator('#sb_egress')).toHaveValue('internal');
     await page.locator('#sandboxModal [data-modal-close]').first().click();
   });
 });

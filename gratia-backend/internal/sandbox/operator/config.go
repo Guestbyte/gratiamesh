@@ -19,6 +19,8 @@ type DeployConfig struct {
 	SnapshotTTLSec   string
 	NetworkPolicy    bool
 	AllowEgressHTTPS bool
+	ScriptPolicy     ScriptPolicy
+	Egress           EgressMode
 }
 
 // ParseDeployConfig parses sandbox.config JSON and applies language-aware defaults.
@@ -33,7 +35,9 @@ func ParseDeployConfig(configJSON []byte, sandboxName, internalBaseURL, runtimeL
 		MemoryLimit:      runner.MemoryLimit,
 		SnapshotTTLSec:   "30",
 		NetworkPolicy:    true,
-		AllowEgressHTTPS: true,
+		AllowEgressHTTPS: true, // missing egress field = web (compat with fetch_post demos)
+		ScriptPolicy:     ScriptPolicyOpen,
+		Egress:           EgressWeb,
 	}
 	var raw map[string]interface{}
 	if len(configJSON) > 0 {
@@ -80,8 +84,19 @@ func ParseDeployConfig(configJSON []byte, sandboxName, internalBaseURL, runtimeL
 	if v, ok := raw["network_policy"].(bool); ok {
 		cfg.NetworkPolicy = v
 	}
-	if v, ok := raw["egress_https"].(bool); ok {
+	if v, ok := raw["script_policy"].(string); ok {
+		cfg.ScriptPolicy = NormalizeScriptPolicy(v)
+	}
+	if v, ok := raw["egress"].(string); ok && strings.TrimSpace(v) != "" {
+		cfg.Egress = NormalizeEgressMode(v)
+		cfg.AllowEgressHTTPS = cfg.Egress == EgressWeb
+	} else if v, ok := raw["egress_https"].(bool); ok {
 		cfg.AllowEgressHTTPS = v
+		if v {
+			cfg.Egress = EgressWeb
+		} else {
+			cfg.Egress = EgressInternal
+		}
 	}
 	return cfg
 }

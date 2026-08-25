@@ -27,6 +27,17 @@ Confirmaciones destructivas: siempre `window.sofiaConfirm` (no `window.confirm`)
 
 Override image via `sandboxes.config.image`. Changing language requires **redeploy**.
 
+### Guardrails (`sandboxes.config`)
+
+| Campo | Valores | Default si falta | Efecto |
+|-------|---------|------------------|--------|
+| `script_policy` | `open` · `standard` · `strict` | `open` (compat) | Validador estático al **guardar comando** y al **publish**. UI new sandbox: `standard`. |
+| `egress` | `internal` · `web` | `web` (`egress_https` legacy) | NetworkPolicy: interno = DNS+API; web = + TCP/443. UI new sandbox: `internal`. Requiere **Deploy**. |
+
+**Niveles de script:** `open` = contrato `execute`/`Execute`. `standard` = niega shells/eval/sockets crudos (permite `urllib`/`fetch`/`net/http`). `strict` = también niega clientes HTTP. Heurístico (substrings), no AST. **gVisor/Kata:** fases futuras.
+
+PoC seed (`fetch_post` / Demo RSS): `standard` + `web`.
+
 **Go local image:** `make mcp-go-image` (o `make docker-build-mcp-go`) construye e importa en k3s-dev. Los targets `make` son **solo apoyo al entorno local**, no el pipeline de producción real. Tras cambiar `operator/assets/main.go`: rebuild imagen + redeploy sandbox.
 
 **Go command binaries:** el runner cachea por hash de source en `/tmp/gratia-cmd-cache` (se pierde en restart de pod; el warm recompila).
@@ -157,7 +168,8 @@ E2E v1: `make test-e2e-targeted E2E_ARGS='e2e/sandboxes.spec.ts'`
 | Auth en `POST /mcp` (`X-Gratia-MCP-Key`, mismo Secret que publish) | ✅ |
 | Cap `source_code` (128 KiB) + timeout max 120s | ✅ |
 | Sin traceback en JSON de error Python MCP | ✅ |
-| gVisor / Kata | ⬜ plan [`RUNTIME_SANDBOXING_PLAN.md`](RUNTIME_SANDBOXING_PLAN.md) |
+| `script_policy` + `egress` configurables en create/edit | ✅ |
+| gVisor / Kata | ⬜ fases futuras [`RUNTIME_SANDBOXING_PLAN.md`](RUNTIME_SANDBOXING_PLAN.md) |
 
 **Decisión auth `/mcp`:** reutilizar el publish key (un solo Secret API↔runner). Defense-in-depth junto a NetworkPolicy. Health (`GET /health`) sin auth. Key de invoke separado solo si hace falta rotación/ACL distinta (multi-tenant).
 
