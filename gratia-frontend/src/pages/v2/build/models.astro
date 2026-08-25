@@ -7,10 +7,7 @@ export const prerender = true;
 
 <V2Layout title="Models" activeSection="Build" activeRail="Models">
   <PageStyles />
-  <!-- Models v2 — entidad única: LLMs de GratiaMesh con integración Bifrost.
-       Los providers se gestionan desde el propio modal al crear/editar
-       (GET /v1/providers desde Bifrost), por eso no hay página separada
-       de "LLM Providers" en v2. -->
+  <!-- Models v2 — LLMs de GratiaMesh + pestaña Bifrost Providers. -->
   <div class="g2-page" x-data="g2Models()" x-init="load()">
     <!-- Page header -->
     <header class="g2-page__header">
@@ -18,11 +15,47 @@ export const prerender = true;
         <h1 class="g2-page__title" data-i18n="models.title"><span data-i18n="models.title">Models</span></h1>
         <p class="g2-page__sub" data-i18n="models.subtitle"><span data-i18n="models.subtitle">LLM and embedding models routed through Bifrost.</span></p>
       </div>
-      <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-models-new">
-        + <span x-text="t('common.newModel', 'New model')"></span>
-      </button>
+      <div class="g2-header-actions" x-show="activeTab === 'models'" x-cloak>
+        <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-models-new">
+          + <span x-text="t('common.newModel', 'New model')"></span>
+        </button>
+      </div>
+      <div class="g2-header-actions" x-show="activeTab === 'providers'" x-cloak>
+        <button type="button" class="g2-btn g2-btn--primary" @click="openProviderModal()" data-testid="v2-providers-new">
+          + <span x-text="t('models.providersNew', 'Provider')"></span>
+        </button>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="openKeyModal()" data-testid="v2-providers-new-key">
+          + <span x-text="t('models.providersNewKey', 'Key')"></span>
+        </button>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="loadBifrostProviders()" :disabled="!!providersListLoading" data-testid="v2-providers-refresh" x-text="t('common.refresh', 'Refresh')"></button>
+      </div>
     </header>
 
+    <!-- Tabs: Models | Providers -->
+    <div class="g2-tabs" role="tablist" aria-label="Models views">
+      <button
+        type="button"
+        role="tab"
+        class="g2-tab"
+        :class="{ 'g2-tab--active': activeTab === 'models' }"
+        :aria-selected="activeTab === 'models'"
+        @click="setTab('models')"
+        data-testid="v2-models-tab-models"
+        x-text="t('models.tabModels', 'Models')"
+      ></button>
+      <button
+        type="button"
+        role="tab"
+        class="g2-tab"
+        :class="{ 'g2-tab--active': activeTab === 'providers' }"
+        :aria-selected="activeTab === 'providers'"
+        @click="setTab('providers')"
+        data-testid="v2-models-tab-providers"
+        x-text="t('models.tabProviders', 'Providers')"
+      ></button>
+    </div>
+
+    <div x-show="activeTab === 'models'">
     <!-- Summary KPIs (click = table filter) -->
     <div class="g2-kpis">
       <button
@@ -178,6 +211,108 @@ export const prerender = true;
         <span class="g2-toolbar__count" x-text="range"></span>
         <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(-1)" :disabled="page <= 1" data-testid="v2-models-prev" x-text="t('common.prev', 'Prev')"></button>
         <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(1)" :disabled="page * limit >= filteredModels.length" data-testid="v2-models-next" x-text="t('common.next', 'Next')"></button>
+      </div>
+    </div>
+    </div><!-- /activeTab models -->
+
+    <!-- Providers (Bifrost) tab -->
+    <div x-show="activeTab === 'providers'" x-cloak data-testid="v2-providers-panel">
+      <p class="g2-page__sub" style="margin-bottom:0.85rem" x-text="t('models.providersSubtitle', 'Direct management of providers and keys in the Bifrost gateway.')"></p>
+      <div class="g2-table-wrap">
+        <div x-show="providersListLoading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
+        <table x-show="!providersListLoading && bifrostProviders.length" class="g2-table" data-testid="v2-providers-table">
+          <thead>
+            <tr>
+              <th x-text="t('models.providersColProvider', 'Provider')"></th>
+              <th x-text="t('models.providersColKind', 'Kind')"></th>
+              <th x-text="t('models.providersColModelsKeys', 'Models / Keys')"></th>
+              <th x-text="t('common.status', 'Status')"></th>
+              <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="p in bifrostProviders" :key="providerName(p)">
+              <tr data-testid="v2-providers-row">
+                <td><span class="g2-cell-name" x-text="providerName(p)"></span></td>
+                <td><span class="g2-badge g2-badge--neutral" x-text="p.kind || '—'"></span></td>
+                <td class="g2-cell-muted" x-text="providerMeta(p)"></td>
+                <td>
+                  <span class="g2-status" :class="p.enabled !== false ? 'ok' : 'off'" x-text="p.enabled !== false ? t('common.active', 'Active') : t('common.inactive', 'Inactive')"></span>
+                </td>
+                <td class="g2-table__td-actions">
+                  <button
+                    type="button"
+                    class="g2-icon-btn g2-icon-btn--danger"
+                    :title="t('models.providersDelete', 'Delete provider')"
+                    @click="deleteProvider(p)"
+                    data-testid="v2-providers-delete"
+                  >🗑</button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+        <p x-show="!providersListLoading && !bifrostProviders.length" class="g2-empty" x-text="t('models.providersEmpty', 'No providers found.')" data-testid="v2-providers-empty"></p>
+        <p x-show="providersError" x-cloak class="g2-error" x-text="providersError" data-testid="v2-providers-error"></p>
+      </div>
+    </div>
+
+    <!-- MODAL: create Bifrost provider -->
+    <div x-show="providerModalOpen" x-cloak class="g2-overlay" @click.self="providerModalOpen = false">
+      <div class="g2-dialog g2-dialog--sm" role="dialog" aria-modal="true" :aria-label="t('providers.createTitle', 'Create Provider in Bifrost')">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="t('providers.createTitle', 'Create Provider in Bifrost')"></h2>
+          <button type="button" class="g2-icon-btn" @click="providerModalOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
+        </header>
+        <form class="g2-dialog__body" @submit.prevent="createProvider()">
+          <label class="g2-field">
+            <span class="g2-field__label" x-text="t('providers.name', 'Provider name')"></span>
+            <input x-model="providerForm.name" type="text" required class="g2-input" :placeholder="t('providers.namePlaceholder', 'Provider name')" data-testid="v2-providers-form-name" />
+          </label>
+          <p x-show="providerFormError" x-cloak class="g2-error" x-text="providerFormError"></p>
+          <footer class="g2-dialog__footer">
+            <button type="button" class="g2-btn" @click="providerModalOpen = false" x-text="t('common.cancel', 'Cancel')"></button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="!!providersSaving" data-testid="v2-providers-form-save" x-text="providersSaving ? t('common.saving', 'Saving…') : t('common.create', 'Create')"></button>
+          </footer>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: create Bifrost key -->
+    <div x-show="keyModalOpen" x-cloak class="g2-overlay" @click.self="keyModalOpen = false">
+      <div class="g2-dialog" role="dialog" aria-modal="true" :aria-label="t('providers.createKeyTitle', 'Create Key in Bifrost')">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="t('providers.createKeyTitle', 'Create Key in Bifrost')"></h2>
+          <button type="button" class="g2-icon-btn" @click="keyModalOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
+        </header>
+        <form class="g2-dialog__body" @submit.prevent="createKey()">
+          <label class="g2-field">
+            <span class="g2-field__label" x-text="t('providers.selectProvider', 'Provider')"></span>
+            <select x-model="keyForm.provider" required class="g2-input g2-input--select" data-testid="v2-providers-key-provider">
+              <option value="" x-text="t('providers.selectProviderPlaceholder', 'Select provider…')"></option>
+              <template x-for="p in bifrostProviders" :key="'keyopt-' + providerName(p)">
+                <option :value="providerName(p)" x-text="providerName(p)"></option>
+              </template>
+            </select>
+          </label>
+          <label class="g2-field">
+            <span class="g2-field__label" x-text="t('providers.keyName', 'Key name')"></span>
+            <input x-model="keyForm.name" type="text" required class="g2-input" :placeholder="t('providers.keyNamePlaceholder', 'Key name')" data-testid="v2-providers-key-name" />
+          </label>
+          <label class="g2-field">
+            <span class="g2-field__label" x-text="t('providers.keyValue', 'API key value')"></span>
+            <input x-model="keyForm.value" type="password" required class="g2-input" :placeholder="t('providers.keyValuePlaceholder', 'API Key value')" autocomplete="off" data-testid="v2-providers-key-value" />
+          </label>
+          <label class="g2-field">
+            <span class="g2-field__label" x-text="t('providers.keyModels', 'Models')"></span>
+            <input x-model="keyForm.models" type="text" class="g2-input" :placeholder="t('providers.keyModelsPlaceholder', 'Models (comma-separated, or * for all)')" data-testid="v2-providers-key-models" />
+          </label>
+          <p x-show="keyFormError" x-cloak class="g2-error" x-text="keyFormError"></p>
+          <footer class="g2-dialog__footer">
+            <button type="button" class="g2-btn" @click="keyModalOpen = false" x-text="t('common.cancel', 'Cancel')"></button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="!!providersSaving" data-testid="v2-providers-key-save" x-text="providersSaving ? t('common.saving', 'Saving…') : t('common.create', 'Create')"></button>
+          </footer>
+        </form>
       </div>
     </div>
 
@@ -452,6 +587,18 @@ export const prerender = true;
         models: [],
         providers: [],
         providersLoading: false,
+        activeTab: 'models',
+        bifrostProviders: [],
+        bifrostKeys: [],
+        providersListLoading: false,
+        providersSaving: false,
+        providersError: '',
+        providerModalOpen: false,
+        keyModalOpen: false,
+        providerForm: { name: '' },
+        providerFormError: '',
+        keyForm: { provider: '', name: '', value: '', models: '*' },
+        keyFormError: '',
         loading: true,
         saving: false,
         testing: false,
@@ -618,6 +765,161 @@ export const prerender = true;
             // fallback a la lista estática
           } finally {
             this.providersLoading = false;
+          }
+        },
+
+        setTab(tab) {
+          this.activeTab = tab === 'providers' ? 'providers' : 'models';
+          if (this.activeTab === 'providers') this.loadBifrostProviders();
+        },
+        providerName(p) {
+          return (p && (p.provider || p.name)) || '';
+        },
+        keysFor(p) {
+          const name = this.providerName(p);
+          return (this.bifrostKeys || []).filter((k) => k.provider === name);
+        },
+        providerMeta(p) {
+          const modelsN = (p.models || []).length;
+          const keysN = this.keysFor(p).length;
+          return this.t('models.providersMeta', '{models} models · {keys} keys', { models: modelsN, keys: keysN });
+        },
+        async loadBifrostProviders() {
+          this.providersListLoading = true;
+          this.providersError = '';
+          try {
+            const [pRes, kRes] = await Promise.all([
+              fetch('/v1/providers', { credentials: 'include' }),
+              fetch('/v1/providers/keys', { credentials: 'include' }),
+            ]);
+            const pdata = pRes.ok ? await pRes.json() : [];
+            const kdata = kRes.ok ? await kRes.json() : [];
+            this.bifrostProviders = Array.isArray(pdata) ? pdata : (pdata && pdata.items) || [];
+            this.bifrostKeys = Array.isArray(kdata) ? kdata : (kdata && kdata.items) || [];
+            if (!pRes.ok) {
+              this.providersError = this.t('models.providersLoadFailed', 'Could not load providers.');
+            }
+          } catch (_e) {
+            this.bifrostProviders = [];
+            this.bifrostKeys = [];
+            this.providersError = this.t('models.providersLoadFailed', 'Could not load providers.');
+          } finally {
+            this.providersListLoading = false;
+          }
+        },
+        openProviderModal() {
+          this.providerForm = { name: '' };
+          this.providerFormError = '';
+          this.providerModalOpen = true;
+        },
+        openKeyModal() {
+          this.keyForm = { provider: '', name: '', value: '', models: '*' };
+          this.keyFormError = '';
+          this.keyModalOpen = true;
+          if (!this.bifrostProviders.length) this.loadBifrostProviders();
+        },
+        async createProvider() {
+          const name = (this.providerForm.name || '').trim();
+          if (!name) {
+            this.providerFormError = this.t('providers.nameRequired', 'Provider name is required.');
+            return;
+          }
+          this.providersSaving = true;
+          this.providerFormError = '';
+          try {
+            const res = await fetch('/v1/providers', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ provider: name }),
+            });
+            if (res.ok) {
+              this.providerModalOpen = false;
+              await this.loadBifrostProviders();
+              await this.loadProviders();
+              if (window.sofiaToast) window.sofiaToast({ message: this.t('providers.created', 'Provider created.'), type: 'success' });
+              return;
+            }
+            const data = await res.json().catch(() => ({}));
+            if (res.status === 409) {
+              this.providerFormError = this.t('providers.conflict', 'Provider already exists (base providers cannot be created via POST).');
+            } else {
+              this.providerFormError = data.error || this.t('providers.createFailed', 'Could not create provider.');
+            }
+          } catch (_e) {
+            this.providerFormError = this.t('providers.createFailed', 'Could not create provider.');
+          } finally {
+            this.providersSaving = false;
+          }
+        },
+        async createKey() {
+          const provider = (this.keyForm.provider || '').trim();
+          const keyName = (this.keyForm.name || '').trim();
+          const value = this.keyForm.value || '';
+          if (!provider || !keyName || !value) {
+            this.keyFormError = this.t('providers.keyRequired', 'Provider, key name and value are required.');
+            return;
+          }
+          const models = String(this.keyForm.models || '*').split(',').map((s) => s.trim()).filter(Boolean);
+          const body = {
+            id: (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()),
+            name: keyName,
+            value: { value, env_var: '', from_env: false },
+            models: models.length ? models : ['*'],
+            enabled: true,
+          };
+          this.providersSaving = true;
+          this.keyFormError = '';
+          try {
+            const res = await fetch('/v1/providers/' + encodeURIComponent(provider) + '/keys', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify(body),
+            });
+            if (res.ok) {
+              this.keyModalOpen = false;
+              await this.loadBifrostProviders();
+              if (window.sofiaToast) window.sofiaToast({ message: this.t('providers.keyCreated', 'Key created.'), type: 'success' });
+              return;
+            }
+            const data = await res.json().catch(() => ({}));
+            this.keyFormError = data.error || this.t('providers.keyCreateFailed', 'Could not create key.');
+          } catch (_e) {
+            this.keyFormError = this.t('providers.keyCreateFailed', 'Could not create key.');
+          } finally {
+            this.providersSaving = false;
+          }
+        },
+        async deleteProvider(p) {
+          const name = this.providerName(p);
+          if (!name) return;
+          const ok = window.sofiaConfirm
+            ? await window.sofiaConfirm({
+                title: this.t('models.providersDelete', 'Delete provider'),
+                message: this.t('models.providersDeleteConfirm', 'Delete provider {name}?', { name }),
+                confirmText: this.t('common.delete', 'Delete'),
+                danger: true,
+              })
+            : false;
+          if (!ok) return;
+          this.providersSaving = true;
+          try {
+            const res = await fetch('/v1/providers/' + encodeURIComponent(name), {
+              method: 'DELETE',
+              credentials: 'include',
+            });
+            if (!res.ok && res.status !== 204) {
+              const data = await res.json().catch(() => ({}));
+              this.providersError = data.error || this.t('models.providersDeleteFailed', 'Could not delete provider.');
+              return;
+            }
+            await this.loadBifrostProviders();
+            await this.loadProviders();
+          } catch (_e) {
+            this.providersError = this.t('models.providersDeleteFailed', 'Could not delete provider.');
+          } finally {
+            this.providersSaving = false;
           }
         },
 
@@ -889,6 +1191,18 @@ export const prerender = true;
   </script>
 
   <style>
+    .g2-header-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+    .g2-tabs {
+      display: flex; gap: 0.15rem; margin-bottom: 1rem;
+      border-bottom: 1px solid var(--g2-border);
+    }
+    .g2-tab {
+      background: transparent; border: 0; border-bottom: 2px solid transparent;
+      color: var(--g2-text-3); font: inherit; font-size: 0.875rem; font-weight: 500;
+      padding: 0.55rem 0.9rem; cursor: pointer; margin-bottom: -1px;
+    }
+    .g2-tab:hover { color: var(--g2-text-1); }
+    .g2-tab--active { color: var(--g2-brand); border-bottom-color: var(--g2-brand); }
     .g2-cell-sub { display: block; font-size: 0.75rem; }
     .g2-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
     .g2-field--span { grid-column: 1 / -1; }

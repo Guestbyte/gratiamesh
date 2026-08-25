@@ -351,21 +351,77 @@ export const prerender = true;
             </div>
           </header>
           <div class="g2-sec__body">
-            <div class="g2-quota-grid">
-              <div class="g2-quota-card">
-                <span class="g2-quota-card__label" data-i18n="settings.quotaUsers">Users</span>
-                <span class="g2-quota-card__value" x-text="quotaSummary('user')"></span>
+            <template x-for="qk in quotaKinds" :key="qk.id">
+              <div class="g2-row">
+                <div class="g2-row__label">
+                  <span x-text="t(qk.labelKey, qk.label)"></span>
+                  <small x-text="t(qk.hintKey, qk.hint)"></small>
+                </div>
+                <div class="g2-row__control g2-row__control--stack">
+                  <div class="g2-switch-row">
+                    <label class="g2-switch">
+                      <input
+                        type="checkbox"
+                        x-model="form['quota_' + qk.id + '_enabled']"
+                        :data-testid="'v2-settings-quota-' + qk.id + '-enabled'"
+                      />
+                      <span class="g2-switch__track" aria-hidden="true"></span>
+                    </label>
+                    <span class="g2-quota-enable" x-text="t('settings.quotaEnable', 'Cap tokens')"></span>
+                  </div>
+                  <div class="g2-quota-fields" x-show="form['quota_' + qk.id + '_enabled']" x-cloak>
+                    <label class="g2-quota-field">
+                      <span x-text="t('common.limitTokens', 'Limit (tokens)')"></span>
+                      <input
+                        x-model.number="form['quota_' + qk.id + '_limit']"
+                        type="number"
+                        min="1"
+                        class="g2-input g2-input--num"
+                        :placeholder="t('common.egTokens', 'e.g. 50000')"
+                        :data-testid="'v2-settings-quota-' + qk.id + '-limit'"
+                      />
+                    </label>
+                    <label class="g2-quota-field">
+                      <span x-text="t('common.period', 'Period')"></span>
+                      <select
+                        x-model="form['quota_' + qk.id + '_period']"
+                        class="g2-input g2-input--select"
+                        :data-testid="'v2-settings-quota-' + qk.id + '-period'"
+                      >
+                        <option value="hour" x-text="t('common.periodHour', 'Hour')"></option>
+                        <option value="day" x-text="t('common.periodDay', 'Day')"></option>
+                        <option value="week" x-text="t('common.periodWeek', 'Week')"></option>
+                        <option value="month" x-text="t('common.periodMonth', 'Month')"></option>
+                        <option value="rolling_days" x-text="t('common.periodRollingDays', 'Rolling days')"></option>
+                      </select>
+                    </label>
+                    <label class="g2-quota-field" x-show="form['quota_' + qk.id + '_period'] === 'rolling_days'" x-cloak>
+                      <span x-text="t('common.days', 'Days')"></span>
+                      <input
+                        x-model.number="form['quota_' + qk.id + '_days']"
+                        type="number"
+                        min="1"
+                        max="366"
+                        class="g2-input g2-input--num"
+                        :data-testid="'v2-settings-quota-' + qk.id + '-days'"
+                      />
+                    </label>
+                    <label class="g2-quota-field" x-show="form['quota_' + qk.id + '_period'] !== 'rolling_days'" x-cloak>
+                      <span x-text="t('common.timezone', 'Timezone')"></span>
+                      <input
+                        x-model="form['quota_' + qk.id + '_tz']"
+                        type="text"
+                        placeholder="UTC"
+                        class="g2-input"
+                        style="max-width:160px"
+                        :data-testid="'v2-settings-quota-' + qk.id + '-tz'"
+                      />
+                    </label>
+                  </div>
+                </div>
               </div>
-              <div class="g2-quota-card">
-                <span class="g2-quota-card__label" data-i18n="settings.quotaAgents">Agents</span>
-                <span class="g2-quota-card__value" x-text="quotaSummary('agent')"></span>
-              </div>
-              <div class="g2-quota-card">
-                <span class="g2-quota-card__label" data-i18n="settings.quotaLlms">LLM providers</span>
-                <span class="g2-quota-card__value" x-text="quotaSummary('llm')"></span>
-              </div>
-            </div>
-            <p class="g2-sec__note" data-i18n="settings.quotaNote">Per-entity quotas are managed on each resource (user, agent, LLM). Editing defaults here is planned.</p>
+            </template>
+            <p class="g2-sec__note" data-i18n="settings.quotaNote">Fallback limits applied when a user, agent, or LLM has no explicit quota. Per-entity quotas still override these defaults.</p>
           </div>
         </section>
 
@@ -398,6 +454,11 @@ export const prerender = true;
           { id: 'knowledge', labelKey: 'settings.navKnowledge', label: 'Knowledge sync' },
           { id: 'quota', labelKey: 'settings.navQuota', label: 'Token quotas' },
         ],
+        quotaKinds: [
+          { id: 'user', labelKey: 'settings.quotaUsers', label: 'Users', hintKey: 'settings.quotaUsersHint', hint: 'Fallback for users without an explicit quota.' },
+          { id: 'agent', labelKey: 'settings.quotaAgents', label: 'Agents', hintKey: 'settings.quotaAgentsHint', hint: 'Fallback for agents without an explicit quota.' },
+          { id: 'llm', labelKey: 'settings.quotaLlms', label: 'LLM providers', hintKey: 'settings.quotaLlmsHint', hint: 'Fallback for LLM providers without an explicit quota.' },
+        ],
 
         async init() {
           await this.load();
@@ -407,17 +468,43 @@ export const prerender = true;
           }, { deep: true });
         },
 
-        quotaSummary(kind) {
-          const key = kind === 'user' ? 'default_user_token_quota'
-            : kind === 'agent' ? 'default_agent_token_quota' : 'default_llm_token_quota';
-          const q = this.form[key];
-          if (!q) return '—';
-          try {
-            const parsed = typeof q === 'string' ? JSON.parse(q) : q;
-            const daily = parsed.daily_enabled || parsed.day_enabled;
-            if (daily && (parsed.daily_limit || parsed.daily_tokens)) return parsed.daily_limit || parsed.daily_tokens;
-            return 'off';
-          } catch { return '—'; }
+        parseQuota(raw) {
+          if (!raw) return null;
+          if (typeof raw === 'string') {
+            try { return JSON.parse(raw); } catch { return null; }
+          }
+          return typeof raw === 'object' ? raw : null;
+        },
+        hydrateQuotas(data) {
+          ['user', 'agent', 'llm'].forEach((kind) => {
+            const key = kind === 'user' ? 'default_user_token_quota'
+              : kind === 'agent' ? 'default_agent_token_quota' : 'default_llm_token_quota';
+            const q = this.parseQuota(data[key]);
+            const enabled = !!(q && Number(q.limit_tokens) > 0);
+            this.form['quota_' + kind + '_enabled'] = enabled;
+            this.form['quota_' + kind + '_limit'] = enabled ? Number(q.limit_tokens) : '';
+            this.form['quota_' + kind + '_period'] = (q && q.period) || 'day';
+            this.form['quota_' + kind + '_days'] = (q && q.period_days != null) ? Number(q.period_days) : 30;
+            this.form['quota_' + kind + '_tz'] = (q && q.timezone) || data.token_quota_timezone || 'UTC';
+          });
+        },
+        quotaPayload(kind) {
+          if (!this.form['quota_' + kind + '_enabled']) return { limit_tokens: 0 };
+          const tl = parseInt(this.form['quota_' + kind + '_limit'], 10);
+          if (!Number.isFinite(tl) || tl < 1) return { limit_tokens: 0 };
+          const period = this.form['quota_' + kind + '_period'] || 'day';
+          if (period === 'rolling_days') {
+            return {
+              limit_tokens: tl,
+              period: 'rolling_days',
+              period_days: parseInt(this.form['quota_' + kind + '_days'], 10) || 30,
+            };
+          }
+          return {
+            limit_tokens: tl,
+            period,
+            timezone: this.form['quota_' + kind + '_tz'] || 'UTC',
+          };
         },
 
         serialize() {
@@ -440,6 +527,9 @@ export const prerender = true;
             knowledge_s3_max_enqueue: n(this.form.knowledge_s3_max_enqueue, 100),
             knowledge_s3_enqueue_batch: n(this.form.knowledge_s3_enqueue_batch, 50),
             knowledge_ingest_max_pending: n(this.form.knowledge_ingest_max_pending, 500),
+            default_user_token_quota: this.quotaPayload('user'),
+            default_agent_token_quota: this.quotaPayload('agent'),
+            default_llm_token_quota: this.quotaPayload('llm'),
           };
         },
 
@@ -449,6 +539,7 @@ export const prerender = true;
             if (!res.ok) throw new Error('unauthorized');
             const data = await res.json();
             this.form = Object.assign({}, data);
+            this.hydrateQuotas(data);
             this.avatarUrl = data.avatar_url || '';
             this.orig = JSON.stringify(this.serialize());
             this.dirty = false;
@@ -470,6 +561,11 @@ export const prerender = true;
               body: JSON.stringify(this.serialize()),
             });
             if (!res.ok) throw new Error('save failed');
+            const saved = await res.json().catch(() => null);
+            if (saved) {
+              this.form = Object.assign({}, saved);
+              this.hydrateQuotas(saved);
+            }
             this.orig = JSON.stringify(this.serialize());
             this.dirty = false;
             this.saved = true;
@@ -636,7 +732,13 @@ export const prerender = true;
     .g2-row__label small { font-size: 0.75rem; color: var(--g2-text-3); line-height: 1.35; }
     .g2-row__control { display: flex; align-items: center; min-width: 0; }
     .g2-row__control--inline { gap: 0.6rem; }
+    .g2-row__control--stack { flex-direction: column; align-items: flex-start; gap: 0.55rem; }
     .g2-row__control--avatar { gap: 0.85rem; flex-wrap: wrap; }
+    .g2-switch-row { display: flex; align-items: center; gap: 0.65rem; }
+    .g2-quota-enable { font-size: 0.82rem; color: var(--g2-text-2); }
+    .g2-quota-fields { display: flex; flex-wrap: wrap; gap: 0.6rem; width: 100%; }
+    .g2-quota-field { display: flex; flex-direction: column; gap: 0.2rem; }
+    .g2-quota-field span { font-size: 0.7rem; font-weight: 600; color: var(--g2-text-3); }
     .g2-row--avatar { align-items: center; }
 
     /* Inputs */
@@ -691,16 +793,6 @@ export const prerender = true;
     }
     .g2-avatar-actions { display: flex; gap: 0.5rem; }
 
-    /* Quota cards */
-    .g2-quota-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
-    .g2-quota-card {
-      background: var(--g2-surface-2); border: 1px solid var(--g2-border);
-      border-radius: 8px; padding: 0.8rem 0.9rem;
-      display: flex; flex-direction: column; gap: 0.3rem;
-    }
-    .g2-quota-card__label { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--g2-text-3); }
-    .g2-quota-card__value { font-family: var(--g2-font-mono); font-size: 1.05rem; font-weight: 600; color: var(--g2-text-1); }
-
     /* Buttons */
     .g2-btn {
       border: 1px solid var(--g2-border); background: var(--g2-surface-2); color: var(--g2-text-1);
@@ -732,7 +824,6 @@ export const prerender = true;
       .g2-nav-item { flex: 0 0 auto; border-left: none; border-bottom: 2px solid transparent; border-radius: 0; margin: 0; }
       .g2-nav-item--active { border-bottom-color: var(--g2-brand); border-left: none; }
       .g2-row { grid-template-columns: 1fr; gap: 0.4rem; }
-      .g2-quota-grid { grid-template-columns: 1fr; }
       .g2-page__head { flex-direction: column; align-items: flex-start; }
     }
 

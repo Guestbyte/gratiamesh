@@ -160,6 +160,14 @@ export const prerender = true;
                     </div>
                   </div>
                 </template>
+                <div class="g2-msg__atts" x-show="msgAttachments(m).length" x-cloak>
+                  <template x-for="(att, ai) in msgAttachments(m)" :key="(att.id || att.file_name || 'a') + '-' + ai">
+                    <a :href="attachmentURL(att)" target="_blank" rel="noopener" class="g2-msg__att">
+                      <img x-show="isImageAtt(att)" :src="attachmentURL(att)" :alt="att.file_name || att.fileName || att.name || 'file'" loading="lazy" />
+                      <span x-show="!isImageAtt(att)" class="g2-msg__att-name" x-text="att.file_name || att.fileName || att.name || 'file'"></span>
+                    </a>
+                  </template>
+                </div>
                 <div class="g2-msg__text" x-text="blockText(m)" x-show="blockText(m)"></div>
               </div>
             </template>
@@ -169,20 +177,54 @@ export const prerender = true;
         </template>
 
         <template x-if="currentId">
-          <form class="g2-composer" @submit.prevent="send()">
-            <textarea
-              x-model="draft"
-              rows="2"
-              :placeholder="t('playground.inputPlaceholder', 'Type your message…')"
-              class="g2-input"
-              style="resize:none;"
-              data-testid="v2-playground-input"
-            ></textarea>
-            <button type="submit" class="g2-btn g2-btn--primary" :disabled="!!(busy || !draft.trim())" data-testid="v2-playground-send" x-text="t('playground.send', 'Send')">
-            </button>
-          </form>
-          <p x-show="chatError" x-cloak class="g2-error" x-text="chatError" data-testid="v2-playground-chat-error"></p>
-          <p x-show="busy" class="g2-empty g2-pg-thinking" x-text="t('playground.thinkingEllipsis', 'Thinking…')"></p>
+          <div class="g2-composer-wrap">
+            <div class="g2-pending-atts" x-show="pendingAttachments.length" x-cloak data-testid="v2-playground-pending">
+              <template x-for="(att, i) in pendingAttachments" :key="att.id || i">
+                <span class="g2-pending-att">
+                  <img x-show="att.preview" :src="att.preview" alt="" />
+                  <span class="g2-pending-att__name" x-text="att.name"></span>
+                  <button type="button" class="g2-pending-att__rm" :title="t('playground.removeAttachment', 'Remove')" @click="removePending(i)" :disabled="!!busy">×</button>
+                </span>
+              </template>
+            </div>
+            <form class="g2-composer" @submit.prevent="send()">
+              <input
+                type="file"
+                class="g2-visually-hidden"
+                accept="image/png,image/jpeg,image/jpg,image/webp,image/gif"
+                multiple
+                x-ref="fileInput"
+                @change="onFilesSelected($event)"
+                data-testid="v2-playground-file-input"
+              />
+              <button
+                type="button"
+                class="g2-btn g2-btn--ghost g2-btn--icon"
+                :disabled="!!busy"
+                @click="pickFiles()"
+                :title="t('playground.attachImage', 'Attach image')"
+                :aria-label="t('playground.attachImage', 'Attach image')"
+                data-testid="v2-playground-attach"
+              >📎</button>
+              <textarea
+                x-model="draft"
+                rows="2"
+                :placeholder="t('playground.inputPlaceholder', 'Type your message…')"
+                class="g2-input"
+                style="resize:none;"
+                data-testid="v2-playground-input"
+              ></textarea>
+              <button
+                type="submit"
+                class="g2-btn g2-btn--primary"
+                :disabled="!!(busy || (!draft.trim() && !pendingAttachments.length))"
+                data-testid="v2-playground-send"
+                x-text="t('playground.send', 'Send')"
+              ></button>
+            </form>
+            <p x-show="chatError" x-cloak class="g2-error" x-text="chatError" data-testid="v2-playground-chat-error"></p>
+            <p x-show="busy" class="g2-empty g2-pg-thinking" x-text="t('playground.thinkingEllipsis', 'Thinking…')"></p>
+          </div>
         </template>
       </div>
     </div>
@@ -204,9 +246,95 @@ export const prerender = true;
         loadingMessages: false,
         providers: {},
         openDets: {},
+        pendingAttachments: [],
 
         t(key, fallback, params) {
           return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
+        notify(message, type) {
+          if (window.sofiaToast) {
+            window.sofiaToast({ message, type: type || 'info' });
+            return;
+          }
+          if (window.sofiaConfirm) {
+            window.sofiaConfirm({ title: this.t('playground.notice', 'Notice'), message, infoOnly: true, danger: type === 'error' });
+          }
+        },
+        attachmentURL(att) {
+          if (!att) return '';
+          return att.download_url || att.url || (att.id ? '/api/v1/playground/attachments/' + att.id : '');
+        },
+        isImageAtt(att) {
+          const ct = String(att.content_type || att.contentType || att.type || '').toLowerCase();
+          if (ct.startsWith('image/')) return true;
+          const name = String(att.file_name || att.fileName || att.name || '').toLowerCase();
+          return /\.(png|jpe?g|gif|webp)$/.test(name);
+        },
+        msgAttachments(m) {
+          return (m && (m.attachments || m.Attachments)) || [];
+        },
+        clearPending() {
+          (this.pendingAttachments || []).forEach((a) => {
+            if (a && a.preview) URL.revokeObjectURL(a.preview);
+          });
+          this.pendingAttachments = [];
+        },
+        removePending(i) {
+          const gone = this.pendingAttachments.splice(i, 1)[0];
+          if (gone && gone.preview) URL.revokeObjectURL(gone.preview);
+        },
+        async onFilesSelected(ev) {
+          const input = ev && ev.target;
+          const files = input && input.files ? [...input.files] : [];
+          if (files.length) await this.uploadFiles(files);
+          if (input) input.value = '';
+        },
+        pickFiles() {
+          const el = (this.$refs && this.$refs.fileInput)
+            || document.querySelector('[data-testid="v2-playground-file-input"]');
+          if (el) el.click();
+        },
+        async uploadFiles(fileList) {
+          if (!this.currentId || this.busy) return;
+          for (const file of fileList) {
+            if (!file.type || !file.type.startsWith('image/')) {
+              this.notify(this.t('playground.imagesOnly', 'Only images are supported (PNG, JPEG, WebP, GIF).'), 'warning');
+              continue;
+            }
+            if (file.size > 25 * 1024 * 1024) {
+              this.notify(this.t('playground.fileTooLarge', 'File too large: {name} (max 25 MB)', { name: file.name }), 'warning');
+              continue;
+            }
+            const fd = new FormData();
+            fd.append('file', file);
+            try {
+              const res = await fetch('/api/v1/playground/sessions/' + this.currentId + '/attachments', {
+                method: 'POST',
+                body: fd,
+                credentials: 'include',
+              });
+              if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.error || res.statusText || 'upload failed');
+              }
+              const data = await res.json();
+              this.pendingAttachments.push({
+                id: data.id,
+                name: data.file_name || file.name,
+                type: data.content_type || file.type,
+                preview: URL.createObjectURL(file),
+                download_url: data.download_url,
+              });
+            } catch (err) {
+              this.notify(
+                this.t('playground.uploadFailed', 'Failed to upload {name}: {error}', {
+                  name: file.name,
+                  error: (err && err.message) || String(err),
+                }),
+                'error',
+              );
+            }
+          }
         },
         targetOf(s) {
           const agentId = s.agentId || s.agent_id;
@@ -345,6 +473,7 @@ export const prerender = true;
             const newId = data.session_id || data.id;
             if (newId) {
               this.currentId = newId;
+              this.clearPending();
               await this.loadSessions();
               await this.loadMessages();
             } else {
@@ -362,6 +491,7 @@ export const prerender = true;
           this.currentId = id;
           this.draft = '';
           this.chatError = '';
+          this.clearPending();
           const session = typeof s === 'string' ? this.sessions.find((x) => x.id === id) : s;
           if (session) {
             const agentId = session.agentId || session.agent_id;
@@ -458,6 +588,7 @@ export const prerender = true;
               this.currentId = '';
               this.messages = [];
               this.draft = '';
+              this.clearPending();
             }
             await this.loadSessions();
           } catch (_e) {
@@ -468,15 +599,29 @@ export const prerender = true;
         },
         async send() {
           const text = this.draft.trim();
-          if (!this.currentId || !text || this.busy) return;
+          const attIds = this.pendingAttachments.map((a) => a.id).filter(Boolean);
+          if (!this.currentId || (!text && !attIds.length) || this.busy) return;
           this.busy = true;
           this.chatError = '';
           this.draft = '';
-          const optimistic = { role: 'user', content: text, _optimistic: true };
+          const pendingSnap = [...this.pendingAttachments];
+          this.pendingAttachments = [];
+          const optimistic = {
+            role: 'user',
+            content: text,
+            _optimistic: true,
+            attachments: pendingSnap.map((a) => ({
+              id: a.id,
+              file_name: a.name,
+              content_type: a.type,
+              download_url: a.download_url || a.preview,
+            })),
+          };
           try {
             this.messages.push(optimistic);
             const session = this.currentSession();
             const agentId = this.sessionAgentId(session);
+            const body = { message: text || ' ', attachment_ids: attIds };
             let res;
             if (agentId) {
               // Agent sessions must use the agent run endpoint (same as v1 playground).
@@ -484,14 +629,14 @@ export const prerender = true;
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 credentials: 'include',
-                body: JSON.stringify({ session_id: this.currentId, message: text }),
+                body: JSON.stringify({ session_id: this.currentId, ...body }),
               });
             } else {
               res = await fetch('/api/v1/playground/sessions/' + this.currentId + '/run', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 credentials: 'include',
-                body: JSON.stringify({ message: text }),
+                body: JSON.stringify(body),
               });
             }
             const data = await res.json().catch(() => ({}));
@@ -499,8 +644,10 @@ export const prerender = true;
               this.chatError = data.error || this.t('playground.runFailed', 'The run failed.');
               this.messages = this.messages.filter((m) => m !== optimistic);
               this.draft = text;
+              this.pendingAttachments = pendingSnap;
               return;
             }
+            pendingSnap.forEach((a) => { if (a.preview) URL.revokeObjectURL(a.preview); });
             // Releer el hilo enriquecido (tokens/tools/knowledge/reasoning/latencia).
             await this.loadMessages();
             await this.loadSessions();
@@ -508,6 +655,7 @@ export const prerender = true;
             this.chatError = this.t('playground.sendConnectionError', 'Connection error while sending.');
             this.messages = this.messages.filter((m) => m !== optimistic);
             this.draft = text;
+            this.pendingAttachments = pendingSnap;
           } finally {
             this.busy = false;
           }
@@ -572,8 +720,33 @@ export const prerender = true;
     .g2-msg--user { background: color-mix(in srgb, var(--g2-brand) 12%, transparent); border-color: color-mix(in srgb, var(--g2-brand) 40%, transparent); }
     .g2-msg__role { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--g2-text-3); }
     .g2-msg__text { font-size: 0.875rem; line-height: 1.5; white-space: pre-wrap; word-break: break-word; margin-top: 0.3rem; }
-    .g2-composer { display: flex; gap: 0.5rem; padding: 0.85rem; border-top: 1px solid var(--g2-border); align-items: flex-end; }
+    .g2-composer-wrap { border-top: 1px solid var(--g2-border); padding: 0.85rem; display: flex; flex-direction: column; gap: 0.45rem; }
+    .g2-composer { display: flex; gap: 0.5rem; align-items: flex-end; }
     .g2-composer .g2-input { flex: 1; }
+    .g2-btn--icon { padding: 0.45rem 0.55rem; line-height: 1; flex-shrink: 0; }
+    .g2-visually-hidden {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+    .g2-pending-atts { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .g2-pending-att {
+      display: inline-flex; align-items: center; gap: 0.35rem;
+      padding: 0.25rem 0.5rem; border: 1px solid var(--g2-border); border-radius: 6px;
+      background: var(--g2-surface-2); font-size: 0.75rem; max-width: 12rem;
+    }
+    .g2-pending-att img { width: 1.75rem; height: 1.75rem; object-fit: cover; border-radius: 4px; }
+    .g2-pending-att__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .g2-pending-att__rm {
+      border: 0; background: transparent; cursor: pointer; color: var(--g2-text-3);
+      font-size: 1rem; line-height: 1; padding: 0 0.15rem;
+    }
+    .g2-pending-att__rm:hover { color: var(--g2-danger, #c44); }
+    .g2-msg__atts { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }
+    .g2-msg__att img {
+      max-width: min(280px, 100%); max-height: 200px; object-fit: contain;
+      border-radius: 6px; border: 1px solid var(--g2-border);
+    }
+    .g2-msg__att-name { font-size: 0.75rem; text-decoration: underline; color: var(--g2-text-2); }
     .g2-pg-thinking { font-style: italic; }
     .g2-msg__meta { display: flex; flex-direction: column; gap: 0.45rem; margin-bottom: 0.35rem; }
     .g2-msg__meta-row { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
