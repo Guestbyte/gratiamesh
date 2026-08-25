@@ -10,6 +10,7 @@ import (
 	"gratia/internal/auth"
 	"gratia/internal/db"
 	"gratia/internal/toolgroups"
+	"gratia/internal/tools"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -101,6 +102,19 @@ func actionCreateTool(ctx context.Context, queries *db.Queries, args json.RawMes
 	cfg, err := validateToolConfig(toolType, params.Config)
 	if err != nil {
 		return "", err
+	}
+	if strings.EqualFold(toolType, "mcp") {
+		var mc tools.MCPToolConfig
+		_ = json.Unmarshal(cfg, &mc)
+		if strings.TrimSpace(mc.MCPServerName) != "" && strings.TrimSpace(mc.MCPToolName) != "" {
+			srv, gerr := queries.GetMCPServerByName(ctx, mc.MCPServerName)
+			if gerr != nil {
+				return "", fmt.Errorf("mcp server %q not found", mc.MCPServerName)
+			}
+			if !tools.MCPToolAllowed(srv.Config, mc.MCPToolName) {
+				return "", tools.ErrMCPToolGated(srv.Name, mc.MCPToolName)
+			}
+		}
 	}
 	enabled := true
 	if params.Enabled != nil {
@@ -549,9 +563,15 @@ func toolSummary(t db.GratiaTool, withConfig bool) map[string]interface{} {
 		"name":     t.Name,
 		"toolType": t.ToolType,
 		"enabled":  t.Enabled,
+		"groupId":  t.GroupID.String(),
 	}
 	if t.Description.Valid && t.Description.String != "" {
 		out["description"] = t.Description.String
+	}
+	if len(t.Tags) > 0 {
+		out["tags"] = t.Tags
+	} else {
+		out["tags"] = []string{}
 	}
 	if withConfig && len(t.Config) > 0 {
 		var cfg interface{}

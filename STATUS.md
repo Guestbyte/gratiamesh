@@ -20,9 +20,21 @@
 - **Agentes:** tipos `leaf` / `chain` / `supervisor` / `external` + `orchestration_config` + `rag_mode` + Eino ADK
 - **Observabilidad:** Langfuse OTLP (opt-in) · Prometheus `/metrics` con `rag_*` + `gratiamesh_guardrail_blocks_total` + `gratiamesh_agent_doomloop_detected_total`
 - **Roadmap fuentes:** [`docs/KNOWLEDGE_SOURCES_PLAN.md`](docs/KNOWLEDGE_SOURCES_PLAN.md)
-- **Copiloto admin:** agente `gratia-assistant` + tools `tool_type=platform` (list/get, métricas, CRUD tools, reindex/jobs, `audit_events`). Doc: [`docs/PLATFORM_ASSISTANT.md`](docs/PLATFORM_ASSISTANT.md)
+- **Copiloto admin:** agente `gratia-assistant` + tools `tool_type=platform` (CRUD tools/groups/tags/knowledge/MCP/sandboxes, métricas, reindex/jobs, `audit_events`). Doc: [`docs/PLATFORM_ASSISTANT.md`](docs/PLATFORM_ASSISTANT.md)
 
 ---
+
+## Avance reciente (2026-08-25) — Platform CRUD ampliado (assistant)
+
+| Área | Entregado |
+|------|-----------|
+| **Tool groups** | `gm_*` list/get/create/update/delete + move tool + agent bind/unbind/set groups |
+| **Tags** | `gm_list_tags`, `gm_list_tools_by_tag`, `gm_set_tool_tags` |
+| **Knowledge** | create/update/delete/sync/documents; `gm_get_knowledge` con storage/vectores/grafo/cron/source |
+| **MCP** | get/create/update/delete (+ `allowed_tools`) |
+| **Sandboxes** | CRUD + publish/deploy/stop/restart + list commands |
+| **Clasificación** | Heurística `gm_create_*`/`gm_publish_*`/… → `gratia-platform-write` |
+| **Pendiente** | FinOps quotas · OWL plataforma · inspección buckets SeaweedFS genéricos |
 
 ## Avance reciente (2026-08-25) — GratiaMesh Assistant + platform tools
 
@@ -50,7 +62,7 @@
 | **UI v1** | `/admin/sandboxes` sigue válido (E2E); migración gradual a v2 |
 | **Hardening P0+P1** | ✅ publish key Secret + CT compare · securityContext non-root/RO + emptyDir `/tmp` · NetworkPolicy · auth `/mcp` (reusa key) · source ≤128 KiB · timeout ≤120s · sin traceback JSON Python |
 | **P2 guardrails (config sandbox)** | ✅ `script_policy` open/standard/strict + `egress` internal/web en create/edit |
-| **Pendiente plan** | KEDA, workflows, gVisor/Kata (fases futuras), egress host allowlist fina — [`SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md) |
+| **Pendiente plan** | KEDA, workflows, gVisor/Kata, egress FQDN allowlist (⏸) — [`SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md) |
 
 ## Avance reciente (2026-08-22) — Refactor wave 1 + 2a (paralelo Murcia)
 

@@ -69,3 +69,12 @@ func TestValidateSandboxSourceCodeSizeLimit(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "128KiB")
 }
+
+func TestValidateSandboxSourceCodePolicy(t *testing.T) {
+	ok := "def execute(input):\n    return input\n"
+	require.NoError(t, validateSandboxSourceCode(ok, "python", operator.ScriptPolicyStandard))
+	bad := "def execute(input):\n    import subprocess\n    return input\n"
+	err := validateSandboxSourceCode(bad, "python", operator.ScriptPolicyStandard)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "subprocess")
+}

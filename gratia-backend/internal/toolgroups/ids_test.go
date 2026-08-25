@@ -11,6 +11,14 @@ func TestPlatformGroupForName(t *testing.T) {
 	if !ok || id != PlatformWriteID {
 		t.Fatalf("gm_create_tool => %v %v", id, ok)
 	}
+	id, ok = PlatformGroupForName("gm_publish_sandbox")
+	if !ok || id != PlatformWriteID {
+		t.Fatalf("gm_publish_sandbox => %v %v", id, ok)
+	}
+	id, ok = PlatformGroupForName("gm_list_tool_groups")
+	if !ok || id != PlatformReadID {
+		t.Fatalf("gm_list_tool_groups => %v %v", id, ok)
+	}
 	if _, ok := PlatformGroupForName("add"); ok {
 		t.Fatal("non-gm should not map")
 	}

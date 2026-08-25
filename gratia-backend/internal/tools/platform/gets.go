@@ -120,54 +120,11 @@ func actionGetKnowledge(ctx context.Context, queries *db.Queries, args json.RawM
 	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
 		return "", err
 	}
-	var k db.GratiaKnowledge
-	var err error
-	if strings.TrimSpace(params.ID) != "" {
-		id, perr := uuid.Parse(strings.TrimSpace(params.ID))
-		if perr != nil {
-			return "", fmt.Errorf("invalid id")
-		}
-		k, err = queries.GetKnowledgeByID(ctx, id)
-	} else if strings.TrimSpace(params.Name) != "" {
-		// Resolve by scanning recent list (no GetKnowledgeByName in queries).
-		rows, lerr := queries.ListKnowledge(ctx, db.ListKnowledgeParams{Limit: maxListLimit, Offset: 0})
-		if lerr != nil {
-			return "", lerr
-		}
-		want := strings.TrimSpace(params.Name)
-		found := false
-		for _, row := range rows {
-			if row.Name == want {
-				k = row
-				found = true
-				break
-			}
-		}
-		if !found {
-			return "", fmt.Errorf("knowledge not found")
-		}
-	} else {
-		return "", fmt.Errorf("provide id or name")
-	}
+	k, err := resolveKnowledge(ctx, queries, params.ID, params.Name)
 	if err != nil {
-		return "", fmt.Errorf("knowledge not found")
+		return "", err
 	}
-	out := map[string]interface{}{
-		"id":         k.ID.String(),
-		"name":       k.Name,
-		"sourceType": k.SourceType,
-		"status":     k.Status,
-	}
-	if k.Description.Valid {
-		out["description"] = k.Description.String
-	}
-	if k.LastError.Valid && k.LastError.String != "" {
-		out["lastError"] = truncate(k.LastError.String, 500)
-	}
-	if k.UpdatedAt.Valid {
-		out["updatedAt"] = k.UpdatedAt.Time.UTC().Format(timeRFC3339)
-	}
-	return encodeJSON(out)
+	return encodeJSON(knowledgeSummary(ctx, queries, k))
 }
 
 func actionGetSandbox(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {

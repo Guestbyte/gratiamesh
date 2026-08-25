@@ -21,7 +21,9 @@
 | Publish-key hardening (constant-time, fail-closed, Secret) | ✅ | handlers + operator env |
 | Pod PSS / securityContext / NP runner | ✅ local | non-root, drop ALL, RO rootfs, emptyDir `/tmp`, NP ingress API-only |
 | Auth `POST /mcp` + source/timeout caps | ✅ local | `X-Gratia-MCP-Key` (= publish key); source ≤128 KiB; timeout ≤120s |
-| `script_policy` + `egress` por sandbox | ✅ local | UI create/edit; NP + validador estático |
+| `script_policy` + `egress` por sandbox | ✅ local | UI create/edit; NP + validador estructural |
+| Egress host allowlist (FQDN) | ⏸ aplazado | Proxy/CNI; ver §13.4 + `SANDBOX_ADMIN` |
+| MCP admin gate (`allowed_tools`) | ✅ | `mcp_servers.config.allowed_tools` |
 | KEDA scale-to-zero | ⬜ | §6 / Fase 4 |
 | Workflows lineales | ⬜ | §5 |
 | gVisor / Kata | ⬜ | fases futuras · `RUNTIME_SANDBOXING_PLAN.md` |
@@ -546,7 +548,7 @@ MCP da “manos” al LLM; **sin admin gate es Wild West** (pegar API key → 10
 | Capa | Qué | Estado / plan |
 |------|-----|----------------|
 | **0. USB-C** | Conectar MCP servers externos + pods MCP; monolito como cliente y (inbound) `/mcp` server | 🟡 CRUD `mcp_servers` · dial/filter incompleto · `SANDBOX` §5 |
-| **1. Admin gate** | Admin elige **qué tools del catálogo MCP existen** para la org (p.ej. GitHub 91 → allow 57 **read-only**). Tool denegada **no aparece** en el world del agente (no solo “please don’t”) | ⬜ `allowed_tools` / denylist por `mcp_server_id`; UI admin; enforce en sync + `BuildToolset` |
+| **1. Admin gate** | Admin elige **qué tools del catálogo MCP existen** para la org (p.ej. GitHub 91 → allow 57 **read-only**). Tool denegada **no aparece** en el world del agente (no solo “please don’t”) | ✅ `mcp_servers.config.allowed_tools` (NULL/omit = ungated; `[]` = none); enforce CreateTool/`BuildToolset`/`callMCPTool` |
 | **1b. Scope por grupo** | Jira→eng, HubSpot→sales vía resource groups (#4) | ⬜ prereq #4 |
 | **2. Progressive disclosure** | No cargar 400–600 tools: core pequeño + **descubrir** skills/tools bajo demanda (ToolRAG #1 / “skills” handbook) | 🔬 NN 14; evita context bloat + colisiones `get_user` Jira vs Salesforce |
 | **3. OAuth-as-user** | Agente actúa **como el usuario** (OAuth delegation), no service account global; permisos ⊆ user ∩ admin allowlist | ⬜ no implementado; distinto de JWT cookie actual · detalle Obot + RFC 8693 → `TODO_INVESTIGATIONS/24_obot-mcp-k8s-idp-oauth.md` (privado) §8 |
@@ -1340,6 +1342,22 @@ spec:
 
 **Regla operativa:** Squid se activa solo cuando el tool/sandbox se ejecuta, no es un sidecar global.
 
+### 13.4.1 Egress host allowlist por sandbox (aplazado · 2026-08-25)
+
+**Estado:** documentado; **no implementar** hasta detonante (cliente pide “solo estos hosts”).
+
+Hoy `egress=internal|web` basta. `web` = TCP/443 **sin** filtro FQDN (límite de NetworkPolicy vanilla).
+
+**Diseño cuando se reactive:**
+
+1. Nuevo modo `egress: allowlist` + `egress_hosts: ["api.example.com", "*.github.com"]`.
+2. Pods MCP no tienen 443 libre: egress solo al Service del **proxy** (Squid/Envoy) en el cluster.
+3. El proxy aplica la allowlist (por sandbox id / SNI); logs de denegación.
+4. Opcional: capa app en publish (`standard`/`strict`) rechazando URLs literales fuera de lista (best-effort; no sustituye al proxy).
+5. Alternativas descartadas para el core OSS: resolver FQDN→IP al Deploy (frágil); exigir Cilium (no portable en k3s-dev).
+
+Ops actuales: [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) § Guardrails.
+
 ### 13.4 SSRF Proxy (Squid, del plan antiguo §17)
 
 ---
@@ -1353,7 +1371,7 @@ spec:
 | **Fase 1** | Image-based register-only (modo A) | 🟡 parcial | `L` | Operator despliega imagen; manifest YAML modo A no es el path principal |
 | **Fase 2** | Script-based (modo B) | ✅ | — | Admin scripts Python/Node/Go vía commands + MCP |
 | **Fase 3** | Operator K8s | ✅ | `S` polish | Deploy/stop/restart/logs/undeploy + RBAC Helm |
-| **Fase 3b** | Hardening P0+P1 (§13.6 + caps/auth) | ✅ local | `M` | Key+PSS+NP+auth `/mcp`+caps ✅ · gVisor ⬜ |
+| **Fase 3b** | Hardening P0+P1 (§13.6 + caps/auth) | ✅ local | `M` | Key+PSS+NP+auth `/mcp`+caps ✅ · gVisor ⬜ · AST policy + MCP gate ✅ · egress FQDN ⏸ |
 | **Fase 4** | KEDA + workflows | ⬜ | `XL` | Multi-lang **ya hecho**; faltan KEDA + workflows lineales |
 | **Fase 5** | MCP externo | ⬜ | `L` | `mcp_source=external_server` |
 

@@ -877,12 +877,20 @@ test.describe('Admin v2 (Foundry shell)', () => {
       await expect(page.getByRole('dialog', { name: /Sandbox commands/i })).toBeVisible();
       await page.getByTestId('v2-sandboxes-add-command').click();
       await expect(page.getByTestId('v2-sandboxes-cmd-validate')).toBeVisible();
+      await expect
+        .poll(async () =>
+          page.evaluate(() => !!(window.GMCodeEditor && String(GMCodeEditor.getValue('v2-sb-source') || '').length > 0)),
+        )
+        .toBeTruthy();
       await page.evaluate(() => {
-        window.GMCodeEditor?.setValue(
+        window.GMCodeEditor.setValue(
           'v2-sb-source',
           'def execute(input):\n    import subprocess\n    return {}\n',
         );
       });
+      await expect
+        .poll(async () => page.evaluate(() => String(window.GMCodeEditor.getValue('v2-sb-source') || '')))
+        .toContain('subprocess');
       const valPromise = page.waitForResponse(
         (r) => r.url().includes('/commands/validate') && r.request().method() === 'POST',
       );
@@ -890,8 +898,8 @@ test.describe('Admin v2 (Foundry shell)', () => {
       expect((await valPromise).status()).toBe(400);
       await expect(page.getByTestId('v2-sandboxes-cmd-error')).toContainText(/subprocess/i);
 
-      await page.getByRole('button', { name: /Cancel/i }).click();
-      await page.getByRole('button', { name: /Close/i }).first().click();
+      await page.getByRole('dialog', { name: 'Command form' }).getByRole('button', { name: /Cancel/i }).click();
+      await page.getByRole('dialog', { name: /Sandbox commands/i }).locator('button', { hasText: /Close/i }).click();
       await row.getByTestId('v2-sandboxes-actions').click();
       await row.locator('.g2-menu__item', { hasText: /Delete sandbox/i }).click();
       await page.locator('#app-confirm-ok').click();

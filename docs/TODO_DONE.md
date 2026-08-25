@@ -167,6 +167,9 @@ Fases −1/0 PoC Echo: ver mismo plan · seed `dev-baseline.json` · tests `poc_
 | Sin traceback en JSON de error Python MCP | ✅ |
 | UI timeout max 120s (admin + v2 sandboxes) | ✅ |
 | `script_policy` + `egress` en create/edit sandbox | ✅ |
+| Validador estructural `script_policy` + `POST …/commands/validate` + feedback UI | ✅ |
+| MCP admin gate `mcp_servers.config.allowed_tools` | ✅ |
+| Egress host allowlist (FQDN) | ⏸ aplazado [`SANDBOX_PLAN`](SANDBOX_PLAN.md) §13.4.1 |
 | gVisor / Kata | ⬜ fases futuras [`RUNTIME_SANDBOXING_PLAN`](RUNTIME_SANDBOXING_PLAN.md) |
 
 Docs ops: [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) · plan fases: [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) §14.
@@ -231,6 +234,20 @@ Plan: `.omo/plans/gratiamesh-refactor-plan.md` · **Paralelo con Murcia Fase 2**
 | `pgField` / `pgTime` / `formatDurationSecs` → `common.js` | ✅ reutilizable en otras páginas |
 | `knowledge/page.js` | ✅ 4.164 LOC; helpers en `common.js`; split 4 módulos ⬜ |
 | E2E `knowledge-detail.spec.ts` | ✅ docs + reindex confirm + graph nodes tab |
+
+---
+
+## Platform assistant CRUD ampliado (2026-08-25)
+
+| Ítem | Nota |
+|------|------|
+| Tool groups `gm_*` CRUD + agent bind/set | ✅ `manage_groups.go` |
+| Tags list / by-tag / set | ✅ `manage_tags.go` |
+| Knowledge create/update/delete/sync/documents + get enriquecido | ✅ storage/vectores/grafo/cron |
+| MCP get/create/update/delete | ✅ `manage_mcp.go` |
+| Sandbox CRUD + publish/deploy/stop/restart | ✅ `manage_sandboxes.go` |
+| Seed + docs | ✅ `dev-baseline.json` · `PLATFORM_ASSISTANT.md` · `STATUS.md` |
+| Siguiente | SeaweedFS bucket inspect · FinOps quotas |
 
 ---
 

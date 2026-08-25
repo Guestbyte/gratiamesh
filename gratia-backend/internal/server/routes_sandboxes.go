@@ -42,9 +42,9 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 		Tags:        []string{"Sandboxes"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{
-			http.StatusOK:                {Description: "Métricas por sandbox", Value: docs.GenericArray()},
-			http.StatusNotImplemented:    {Description: "Operator deshabilitado", Value: docs.ErrorSchema()},
-			http.StatusUnauthorized:      docs.AuthRequired(),
+			http.StatusOK:             {Description: "Métricas por sandbox", Value: docs.GenericArray()},
+			http.StatusNotImplemented: {Description: "Operator deshabilitado", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized:   docs.AuthRequired(),
 		},
 	})
 	s.registerRoute(http.MethodPost, "/api/v1/sandboxes", deps.withAdmin(http.HandlerFunc(handlers.CreateSandbox)), &docs.Route{
@@ -128,6 +128,19 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
+	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/commands/validate", deps.withAdmin(http.HandlerFunc(handlers.ValidateSandboxCommand)), &docs.Route{
+		Summary:     "Validar código de comando (dry-run script_policy)",
+		OperationID: "validateSandboxCommand",
+		Tags:        []string{"Sandboxes"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{sandboxIDParam},
+		RequestBody: &docs.RequestBody{Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Código válido", Value: docs.GenericObject()},
+			http.StatusBadRequest:   {Description: "Política o contrato fallido", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
 	s.registerRoute(http.MethodPut, "/api/v1/sandboxes/{id}/commands/{commandId}", deps.withAdmin(http.HandlerFunc(handlers.UpdateSandboxCommand)), &docs.Route{
 		Summary:     "Actualizar comando sandbox",
 		OperationID: "updateSandboxCommand",
@@ -158,9 +171,9 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Parameters:  openapi3.Parameters{sandboxIDParam},
 		Responses: map[int]docs.Response{
-			http.StatusOK:                {Description: "Sandbox desplegado", Value: docs.GenericObject()},
-			http.StatusNotImplemented:    {Description: "Operator deshabilitado", Value: docs.ErrorSchema()},
-			http.StatusUnauthorized:      docs.AuthRequired(),
+			http.StatusOK:             {Description: "Sandbox desplegado", Value: docs.GenericObject()},
+			http.StatusNotImplemented: {Description: "Operator deshabilitado", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized:   docs.AuthRequired(),
 		},
 	})
 	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/stop", deps.withAdmin(http.HandlerFunc(handlers.StopSandbox)), &docs.Route{

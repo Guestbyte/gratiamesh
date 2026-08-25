@@ -67,7 +67,7 @@ type mcpHTTPDoer interface {
 }
 
 var (
-	mcpInitCache sync.Map
+	mcpInitCache  sync.Map
 	mcpHTTPClient mcpHTTPDoer = http.DefaultClient
 )
 
@@ -81,6 +81,15 @@ func MCPTool(ctx context.Context, queries *db.Queries, row db.GratiaTool) (agent
 	}
 	if cfg.MCPToolName == "" {
 		cfg.MCPToolName = row.Name
+	}
+	if queries != nil {
+		server, err := queries.GetMCPServerByName(ctx, cfg.MCPServerName)
+		if err != nil {
+			return agents.Tool{}, fmt.Errorf("resolve mcp server %q: %w", cfg.MCPServerName, err)
+		}
+		if !MCPToolAllowed(server.Config, cfg.MCPToolName) {
+			return agents.Tool{}, ErrMCPToolGated(server.Name, cfg.MCPToolName)
+		}
 	}
 	description := strings.TrimSpace(row.Description.String)
 	if description == "" {
@@ -186,6 +195,9 @@ func callMCPTool(ctx context.Context, queries *db.Queries, cfg MCPToolConfig, ar
 	}
 	if !server.Enabled {
 		return "", fmt.Errorf("mcp server %q is disabled", cfg.MCPServerName)
+	}
+	if !MCPToolAllowed(server.Config, cfg.MCPToolName) {
+		return "", ErrMCPToolGated(server.Name, cfg.MCPToolName)
 	}
 
 	timeout := time.Duration(cfg.TimeoutMS+mcpClientTimeoutGraceMS) * time.Millisecond

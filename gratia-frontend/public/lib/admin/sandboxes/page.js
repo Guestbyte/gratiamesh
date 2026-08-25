@@ -896,6 +896,44 @@
     await mountCommandEditors(schemaText, sourceText, runtimeLang);
   }
 
+  function setCmdFormFeedback(err, ok) {
+    const errEl = document.getElementById('cmd_form_error');
+    const okEl = document.getElementById('cmd_form_ok');
+    if (errEl) {
+      errEl.textContent = err || '';
+      errEl.classList.toggle('hidden', !err);
+    }
+    if (okEl) {
+      okEl.textContent = ok || '';
+      okEl.classList.toggle('hidden', !ok);
+    }
+  }
+
+  async function validateCommandSource(sandboxId, sourceCode, runtimeLang) {
+    setCmdFormFeedback('', '');
+    if (!sourceCode.trim()) {
+      setCmdFormFeedback('Source code is required', '');
+      return false;
+    }
+    const res = await fetch(`/api/v1/sandboxes/${sandboxId}/commands/validate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        name: document.getElementById('cmd_name')?.value.trim() || 'draft',
+        source_code: sourceCode,
+        source_language: runtimeLang,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setCmdFormFeedback(data.error || 'Validation failed', '');
+      return false;
+    }
+    setCmdFormFeedback('', `Code looks good for script_policy=${data.script_policy || 'open'} (${data.language || runtimeLang}).`);
+    return true;
+  }
+
   async function saveCommand(e) {
     e.preventDefault();
     const sandboxId = document.getElementById('cmd_sandbox_id').value;
@@ -906,16 +944,14 @@
     let inputSchema;
     const schemaRaw = editorValue(EDITOR_IDS.cmdSchema);
     const sourceCode = editorValue(EDITOR_IDS.cmdSource);
-    if (!sourceCode.trim()) {
-      alert('Source code is required');
-      return;
-    }
     try {
       inputSchema = JSON.parse(schemaRaw || '{}');
     } catch {
-      alert('Invalid input_schema JSON');
+      setCmdFormFeedback('Invalid input_schema JSON', '');
       return;
     }
+    const ok = await validateCommandSource(sandboxId, sourceCode, runtimeLang);
+    if (!ok) return;
     const body = {
       name,
       description: document.getElementById('cmd_description').value.trim(),
@@ -936,7 +972,7 @@
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      alert('Save command failed: ' + (err.error || res.status));
+      setCmdFormFeedback('Save command failed: ' + (err.error || res.status), '');
       return;
     }
     const payload = await res.json().catch(() => ({}));
@@ -946,9 +982,10 @@
     await refresh();
     renderCommandsList(sandboxId);
     if (synced > 0) {
-      alert(`Command saved. Updated ${synced} linked MCP tool${synced === 1 ? '' : 's'}.`);
-    } else if (syncErr) {
-      alert(`Command saved, but tool sync failed: ${syncErr}`);
+      setCmdFormFeedback('', `Command saved. Updated ${synced} linked MCP tool${synced === 1 ? '' : 's'}.`);
+    }
+    if (syncErr) {
+      setCmdFormFeedback('Command saved, but tool sync failed: ' + syncErr, '');
     }
   }
 
@@ -1164,6 +1201,12 @@
       openCommandFormModal(sandboxId, null);
     });
     document.getElementById('commandForm')?.addEventListener('submit', saveCommand);
+    document.getElementById('cmd_validate_btn')?.addEventListener('click', async () => {
+      const sandboxId = document.getElementById('cmd_sandbox_id').value;
+      const sb = sandboxesCache.find((s) => s.id === sandboxId);
+      const runtimeLang = normalizeLang(sb?.runtimeLanguage || sb?.runtime_language || 'python');
+      await validateCommandSource(sandboxId, editorValue(EDITOR_IDS.cmdSource), runtimeLang);
+    });
     document.getElementById('test_run_btn')?.addEventListener('click', runTestCommand);
     document.getElementById('toolWizardForm')?.addEventListener('submit', submitToolWizard);
     await refresh();
