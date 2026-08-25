@@ -195,6 +195,7 @@ type Querier interface {
 	GetSandboxCommandByID(ctx context.Context, id uuid.UUID) (GratiaSandboxCommand, error)
 	GetSandboxCommandByName(ctx context.Context, arg GetSandboxCommandByNameParams) (GratiaSandboxCommand, error)
 	GetToolByID(ctx context.Context, id uuid.UUID) (GratiaTool, error)
+	GetToolByName(ctx context.Context, name string) (GratiaTool, error)
 	GetToolGroupByID(ctx context.Context, id uuid.UUID) (GratiaToolGroup, error)
 	GetToolGroupBySlug(ctx context.Context, slug string) (GratiaToolGroup, error)
 	GetUsageLogByID(ctx context.Context, id uuid.UUID) (GetUsageLogByIDRow, error)

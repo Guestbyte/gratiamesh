@@ -123,6 +123,28 @@ func (q *Queries) GetToolByID(ctx context.Context, id uuid.UUID) (GratiaTool, er
 	return i, err
 }
 
+const getToolByName = `-- name: GetToolByName :one
+SELECT id, name, tool_type, description, config, enabled, created_at, updated_at, group_id, tags FROM gratia.tools WHERE name = $1
+`
+
+func (q *Queries) GetToolByName(ctx context.Context, name string) (GratiaTool, error) {
+	row := q.db.QueryRow(ctx, getToolByName, name)
+	var i GratiaTool
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.ToolType,
+		&i.Description,
+		&i.Config,
+		&i.Enabled,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.GroupID,
+		&i.Tags,
+	)
+	return i, err
+}
+
 const listDirectToolsForAgent = `-- name: ListDirectToolsForAgent :many
 SELECT t.id, t.name, t.tool_type, t.description, t.config, t.enabled, t.created_at, t.updated_at, t.group_id, t.tags FROM gratia.tools t
 JOIN gratia.agent_tools at ON at.tool_id = t.id

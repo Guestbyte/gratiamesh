@@ -6,6 +6,9 @@ RETURNING *;
 -- name: GetToolByID :one
 SELECT * FROM gratia.tools WHERE id = $1;
 
+-- name: GetToolByName :one
+SELECT * FROM gratia.tools WHERE name = $1;
+
 -- name: ListTools :many
 SELECT * FROM gratia.tools ORDER BY name;
 

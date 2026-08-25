@@ -262,6 +262,17 @@ Plan: `.omo/plans/gratiamesh-refactor-plan.md` · **Paralelo con Demo Fase 2** �
 
 ---
 
+## Platform assistant en cada deploy (2026-08-25)
+
+| Ítem | Nota |
+|------|------|
+| Boot `platformassist.Ensure` | ✅ tools `gm_*` + agente + grupos tras migraciones |
+| Catálogo embebido | ✅ `internal/platformassist/catalog.json` · `make sync-platform-assistant-catalog` |
+| Sin depender de `make seed` / OpenRouter | ✅ LLM opcional si ya existe en DB |
+| Validado prod-local | ✅ `make prod-clean` → `make prod` → seed → smoke + chat/sandbox (2026-08-25) |
+
+---
+
 ## Historial de archivo
 
 | **2026-08-18** | Responses API W1–W4 archivado en `TODO_DONE` |

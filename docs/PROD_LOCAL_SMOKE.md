@@ -1,15 +1,14 @@
 # Ruta de prueba — prod local k8s (`gratiamesh.prod.local`)
 
-Smoke checklist after `cd deploy/k3s-dev && make prod` + seed.
+Smoke checklist after a **clean** prod-local redeploy (`make prod-clean` → `make prod`) + seed.
+Goal: validate the same binary/image built from DEV sources in a **real** image-only namespace (no air, no bind-mount).
 
 ## Prerequisites
 
 ```bash
 cd deploy/k3s-dev
-make mkcert-generate   # includes gratiamesh.prod.local
+make mkcert-generate   # includes gratiamesh.prod.local (+ TLS secret in both ns)
 make hosts-add         # needs sudo once
-make prod
-make prod-status
 ```
 
 **Hosts (si `make hosts-add` falla por sudo):**
@@ -22,7 +21,31 @@ sudo sh -c 'printf "%s\n" \
   "127.0.0.1 tika.gratiamesh.prod.local" >> /etc/hosts'
 ```
 
-Seed (from repo root). Copy `.env.example` → `.env` and set `OPENROUTER_API_KEY` (and other keys) for full LLM/agent/knowledge seed; without keys, sandboxes/MCP/tools still import:
+## Wipe + redeploy (prod-like)
+
+Destructive **only** for `gratiamesh-prod` (dev `gratiamesh` untouched):
+
+```bash
+cd deploy/k3s-dev
+make prod-clean        # helm uninstall + delete ns + orphan PVs
+make mkcert-generate   # recreate ns + TLS secret
+make prod              # frontend-embed + docker build api/worker/mcp-go + helm install
+make prod-status
+```
+
+Expect: 2× api, 2× worker, postgres, bifrost, seaweedfs, tika — all Ready.
+URL: `https://gratiamesh.prod.local`
+
+On API boot (no seed yet), logs should show:
+
+```text
+[boot] platformassist: created agent gratia-assistant
+# or: ensured agent gratia-assistant (71 platform tools)
+```
+
+## Seed
+
+From repo root. Copy `.env.example` → `.env` and set `OPENROUTER_API_KEY` (and other keys) for full LLM/agent/knowledge seed; without keys, sandboxes/MCP/tools still import:
 
 ```bash
 cp -n .env.example .env   # edit keys
@@ -30,6 +53,8 @@ make seed GRATIA_URL=https://gratiamesh.prod.local
 ```
 
 Login: `root` / `root`
+
+After seed: `gratia-assistant` keeps platform groups; LLM prefers `kimi-k2.6` when present.
 
 ## Automated smoke
 
@@ -39,21 +64,21 @@ Login: `root` / `root`
 GRATIA_URL=https://gratiamesh.prod.local ./scripts/smoke-prod-local.sh
 ```
 
-## Manual route (UI + API)
+## Functional route (API)
 
 | # | Paso | Cómo verificar |
 |---|------|----------------|
-| 1 | Health | `curl -fsSk https://gratiamesh.prod.local/health` → `db`/`bifrost` ok (or degraded only if deps down) |
-| 2 | Ready | `curl -fsSk https://gratiamesh.prod.local/api/v1/ready` → `{"status":"ok"}` |
-| 3 | Login UI | Open https://gratiamesh.prod.local/login → `root` / `root` |
-| 4 | Dashboard | https://gratiamesh.prod.local/ loads after login |
-| 5 | Sandboxes admin | https://gratiamesh.prod.local/admin/sandboxes — list `poc-python`, `demo-sandbox` after seed |
-| 6 | Tools | https://gratiamesh.prod.local/tools — MCP tools `add`, `fetch_post`, `demo_*` |
-| 7 | Agents | https://gratiamesh.prod.local/agents — `poc-echo`, `demo-events` present |
-| 8 | Chat smoke | Playground / chat with agent `poc-echo` (needs Bifrost + provider keys) |
-| 9 | OpenAPI | https://gratiamesh.prod.local/docs |
+| 1 | Health / ready | `curl -fsSk https://gratiamesh.prod.local/health` → db/bifrost/storage ok; `/api/v1/ready` → `ok` |
+| 2 | Login | `POST /api/v1/auth/login` `root`/`root` |
+| 3 | Assistant boot | `GET /api/v1/agents` → `gratia-assistant`, ~71 `effectiveToolIds`, 2 tool groups, 0 knowledge |
+| 4 | Catalog | ≥17 LLMs (con seed+keys), tools include `gm_*` + MCP tools, 4 sandboxes, 4 MCP servers |
+| 5 | Sandbox deploy | `POST /api/v1/sandboxes/{id}/deploy` → status `running` |
+| 6 | Sandbox command | `POST .../commands/{commandId}/test` e.g. `add` → `sum` |
+| 7 | Chat agent | `POST /v1/chat/completions` `model=agent:poc-echo` (tool add) |
+| 8 | Chat assistant | `model=agent:gratia-assistant` asking for `gm_health` |
+| 9 | UI | `/v2/build/agents/`, `/tools/`, `/admin/sandboxes/` → 200 |
 
-## API-only checks (cookie after login)
+### Cookie helpers
 
 ```bash
 COOKIE=$(mktemp)
@@ -61,15 +86,24 @@ curl -fsSk -c "$COOKIE" -X POST https://gratiamesh.prod.local/api/v1/auth/login 
   -H 'Content-Type: application/json' \
   -d '{"email":"root","password":"root"}'
 curl -fsSk -b "$COOKIE" https://gratiamesh.prod.local/api/v1/sandboxes | jq '.[].name'
-curl -fsSk -b "$COOKIE" https://gratiamesh.prod.local/api/v1/tools | jq '.[].name'
+curl -fsSk -b "$COOKIE" https://gratiamesh.prod.local/api/v1/tools | jq '[.[]|select(.name|startswith("gm_"))]|length'
 rm -f "$COOKIE"
 ```
+
+## Fix loop (DEV → PROD)
+
+If something fails in prod-local:
+
+1. Fix in **DEV** sources (and/or `make dev` on `gratiamesh.local`) — never patch running prod pods.
+2. Re-run `cd deploy/k3s-dev && make prod` (rebuilds images from repo) or only redeploy after commit.
+3. Re-seed if DB schema/fixtures changed: `make seed GRATIA_URL=https://gratiamesh.prod.local`.
+4. Re-run `./scripts/smoke-prod-local.sh` + the functional table above.
 
 ## Teardown
 
 ```bash
 cd deploy/k3s-dev && make prod-down
-# optional wipe PVCs: make prod-clean
+# optional wipe PVCs/PVs: make prod-clean
 ```
 
 Dev (`https://gratiamesh.local`) stays untouched.

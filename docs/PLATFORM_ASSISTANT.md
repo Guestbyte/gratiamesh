@@ -10,12 +10,22 @@ Copiloto admin de la instancia (`agent:gratia-assistant`) y catálogo `tool_type
 - Escrituras: sesión **admin** + `confirm=true`. Borrar tools `gm_*` exige además `force=true`.
 - No hay feature-gates: cualquier agente puede recibir un subconjunto granular de estas tools.
 
-Chat / OpenAI-compatible: modelo `agent:gratia-assistant`. Seed: `fixtures/seed/dev-baseline.json` (`make seed`).
+Chat / OpenAI-compatible: modelo `agent:gratia-assistant`.
+
+**Bootstrap en cada despliegue:** al arrancar la API/worker (tras migraciones), `platformassist.Ensure` upserta las tools `gm_*`, el agente y los bindings a `gratia-platform-read` / `gratia-platform-write`. No depende de `make seed` ni de `OPENROUTER_API_KEY`. El LLM se asigna si existe (`preferred_llm` del catálogo, p. ej. `kimi-k2.6`, o el primer LLM habilitado); si aún no hay LLMs, el agente queda sin `llm_id` hasta que configures uno.
+
+Catálogo embebido: `gratia-backend/internal/platformassist/catalog.json` (origen: seed). Tras cambiar tools/prompt del assistant en el seed:
+
+```bash
+bash scripts/sync-platform-assistant-catalog.sh
+```
+
+`make seed` sigue siendo opcional para demos (otros agentes, knowledge, LLMs OpenRouter).
 
 ## Cómo añadir una action
 
 1. `register("dominio.accion", handler)` en el paquete `platform` (init).
-2. Fila en seed (`name` `gm_*`, `tool_type: platform`, `config.action`).
+2. Fila en seed (`name` `gm_*`, `tool_type: platform`, `config.action`) **y** `bash scripts/sync-platform-assistant-catalog.sh`.
 3. Binding vía grupos `gratia-platform-read` / `gratia-platform-write` (o `agent_tools`).
 4. Escrituras: `requireAdmin` + `requireConfirm`; `audit.Record` tras éxito.
 5. `gm_list_platform_actions` lista el registro en runtime.
@@ -146,11 +156,18 @@ System platform groups: **use-only** (bind to agents). Membership of `gm_*` is s
 
 `gratia-assistant` binds `tool_groups: ["gratia-platform-read","gratia-platform-write"]`.
 
+**Sin knowledge/RAG:** el assistant no tiene colecciones MD adjuntas. El contexto operativo sale de las tools `gm_*` (estado vivo). FAQ de producto y playbook de desarrollo van a `support-rag` / `code-assistant`. Añadir knowledge al assistant solo diluye el foco y puede alucinar docs desactualizados.
+
+Tags: optional on tools for UI filters; **not** used for binding.
+
 ## Verificar
 
 ```bash
-cd deploy/k3s-dev && make seed
-# Chat: modelo agent:gratia-assistant
+# Tras make dev (sin seed): el agente debe existir
+curl -fsSk https://gratiamesh.local/api/v1/agents | jq '.[] | select(.indicator=="gratia-assistant")'
+# Chat: modelo agent:gratia-assistant (asignar LLM si aún no hay)
 # GET /api/v1/tool-groups → ungrouped + platform-read/write
 # gm_list_platform_actions → incluye tool_groups.*, knowledge.create, mcp.*, sandboxes.deploy, …
 ```
+
+Demo completa (LLMs OpenRouter + otros agentes): `cd deploy/k3s-dev && make seed`.
