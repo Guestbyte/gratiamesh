@@ -14,10 +14,13 @@ var (
 	PlatformWriteID = uuid.MustParse("a0000000-0000-4000-8000-000000000003")
 )
 
-var writeNames = map[string]struct{}{
-	"gm_create_tool": {}, "gm_update_tool": {}, "gm_delete_tool": {},
-	"gm_bind_agent_tool": {}, "gm_unbind_agent_tool": {}, "gm_set_agent_tools": {},
-	"gm_reindex_knowledge": {}, "gm_retry_job": {}, "gm_cancel_job": {},
+// writePrefixes classify gm_* mutators into gratia-platform-write.
+// Read tools (list/get/metrics/audit/…) stay in gratia-platform-read.
+var writePrefixes = []string{
+	"gm_create_", "gm_update_", "gm_delete_",
+	"gm_bind_", "gm_unbind_", "gm_set_", "gm_move_",
+	"gm_reindex_", "gm_retry_", "gm_cancel_", "gm_sync_",
+	"gm_publish_", "gm_deploy_", "gm_stop_", "gm_restart_", "gm_test_",
 }
 
 // PlatformGroupForName returns the system platform group for gm_* tools.
@@ -25,8 +28,10 @@ func PlatformGroupForName(name string) (uuid.UUID, bool) {
 	if !strings.HasPrefix(name, "gm_") {
 		return uuid.Nil, false
 	}
-	if _, ok := writeNames[name]; ok {
-		return PlatformWriteID, true
+	for _, p := range writePrefixes {
+		if strings.HasPrefix(name, p) {
+			return PlatformWriteID, true
+		}
 	}
 	return PlatformReadID, true
 }

@@ -4,9 +4,9 @@ Copiloto admin de la instancia (`agent:gratia-assistant`) y catálogo `tool_type
 
 ## Principios
 
-- El assistant es un **agente leaf normal**. Recibe tools vía `agent_tools`; no hay runtime especial.
+- El assistant es un **agente leaf normal**. Recibe tools vía `agent_tools` / `agent_tool_groups`; no hay runtime especial.
 - Las tools `platform` viven en `gratia-backend/internal/tools/platform/` y se montan en `internal/agentrun/tools.go` junto a MCP.
-- El CLI (`gratiamesh`) es el cliente humano. Las tools **espejan esa superficie**; el agente no invoca el binario CLI (evitaría agent → CLI → HTTP → mismo monolito).
+- El CLI (`gratiamesh`) es el cliente humano. Las tools **espejan esa superficie**; el agente no invoca el binario CLI.
 - Escrituras: sesión **admin** + `confirm=true`. Borrar tools `gm_*` exige además `force=true`.
 - No hay feature-gates: cualquier agente puede recibir un subconjunto granular de estas tools.
 
@@ -16,9 +16,11 @@ Chat / OpenAI-compatible: modelo `agent:gratia-assistant`. Seed: `fixtures/seed/
 
 1. `register("dominio.accion", handler)` en el paquete `platform` (init).
 2. Fila en seed (`name` `gm_*`, `tool_type: platform`, `config.action`).
-3. Binding en `agent_tools` del assistant (u otro agente).
+3. Binding vía grupos `gratia-platform-read` / `gratia-platform-write` (o `agent_tools`).
 4. Escrituras: `requireAdmin` + `requireConfirm`; `audit.Record` tras éxito.
 5. `gm_list_platform_actions` lista el registro en runtime.
+
+Clasificación automática: nombres `gm_create_*` / `gm_update_*` / `gm_delete_*` / `gm_bind_*` / `gm_publish_*` / … → `gratia-platform-write`; resto de `gm_*` → read.
 
 Migración `00050_tool_type_platform.sql` admite `tool_type='platform'`.
 
@@ -31,7 +33,7 @@ Migración `00050_tool_type_platform.sql` admite `tool_type='platform'`.
 | `gm_health` | `system.health` | Versión, DB, storage |
 | `gm_list_agents` | `agents.list` | Agentes |
 | `gm_list_llms` | `llms.list` | LLMs |
-| `gm_list_knowledge` | `knowledge.list` | Colecciones |
+| `gm_list_knowledge` | `knowledge.list` | Colecciones (+ cron/bucket si aplica) |
 | `gm_list_tools` | `tools.list` | Catálogo tools |
 | `gm_list_mcp` | `mcp.list` | Servidores MCP |
 | `gm_list_sandboxes` | `sandboxes.list` | Sandboxes |
@@ -40,11 +42,19 @@ Migración `00050_tool_type_platform.sql` admite `tool_type='platform'`.
 | `gm_list_datasources` | `datasources.list` | Datasources |
 | `gm_get_agent` | `agents.get` | Agente por id/indicator |
 | `gm_get_llm` | `llms.get` | LLM por id/name |
-| `gm_get_knowledge` | `knowledge.get` | Knowledge por id/name |
+| `gm_get_knowledge` | `knowledge.get` | Knowledge enriquecido (storage, vectores, grafo, cron, source) |
+| `gm_list_knowledge_documents` | `knowledge.documents` | Documentos de una colección |
 | `gm_get_sandbox` | `sandboxes.get` | Sandbox |
-| `gm_get_tool` | `tools.get` | Tool de catálogo |
+| `gm_list_sandbox_commands` | `sandboxes.commands` | Commands del sandbox |
+| `gm_get_tool` | `tools.get` | Tool de catálogo (+ tags/group) |
+| `gm_get_mcp` | `mcp.get` | MCP server |
 | `gm_sandbox_logs` | `sandboxes.logs` | Logs del sandbox |
 | `gm_list_platform_actions` | `platform.actions` | Actions registradas |
+| `gm_list_tool_groups` | `tool_groups.list` | Grupos |
+| `gm_get_tool_group` | `tool_groups.get` | Grupo + tools miembro |
+| `gm_list_agent_tool_groups` | `agents.list_tool_groups` | Grupos bound a un agente |
+| `gm_list_tags` | `tags.list` | Tags únicos (+ counts) |
+| `gm_list_tools_by_tag` | `tags.tools` | Tools con un tag |
 
 ### Métricas
 
@@ -52,41 +62,42 @@ Misma fuente que dashboard/metrics HTTP (`usage_log`, counts sqlc, `metrics.Buil
 
 | Tool | Action | Qué hace |
 |------|--------|----------|
-| `gm_dashboard_stats` | `dashboard.stats` | KPIs (users, agents, jobs failed, tokens ventana) |
-| `gm_metrics_overview` | `metrics.overview` | Overview + health DB/storage |
-| `gm_usage_by_llm` | `usage.by_llm` | Totales + ventana por LLM (`id` o `name`) |
-| `gm_usage_by_user` | `usage.by_user` | Totales + ventana por usuario (`id` o `email`) |
-| `gm_usage_by_agent` | `usage.by_agent` | Tokens ventana por agente (`id` o `indicator`) |
-| `gm_usage_timeseries` | `usage.timeseries` | Chat tokens/requests por día UTC (`days`, max 90) |
-| `gm_tool_error_rate` | `tool_invocations.error_rate` | Error rate por tool (muestra reciente) |
-| `gm_list_usage` | `usage.list` | Filas recientes de `usage_log` |
-| `gm_usage_top_llms` | `usage.top_llms` | Ranking LLMs por tokens |
-| `gm_list_tool_invocations` | `tool_invocations.list` | Invocaciones MCP/platform |
+| `gm_dashboard_stats` | `dashboard.stats` | KPIs |
+| `gm_metrics_overview` | `metrics.overview` | Overview + health |
+| `gm_usage_by_llm` / `gm_usage_by_user` / `gm_usage_by_agent` | `usage.by_*` | Totales + ventana |
+| `gm_usage_timeseries` | `usage.timeseries` | Tokens/requests por día |
+| `gm_tool_error_rate` | `tool_invocations.error_rate` | Error rate por tool |
+| `gm_list_usage` | `usage.list` | Filas `usage_log` |
+| `gm_usage_top_llms` | `usage.top_llms` | Ranking LLMs |
+| `gm_list_tool_invocations` | `tool_invocations.list` | Invocaciones |
 
 ### Escritura (admin + `confirm=true`)
 
 | Tool | Action | Efecto |
 |------|--------|--------|
-| `gm_create_tool` | `tools.create` | Alta catálogo (`mcp` necesita server+tool; `platform` necesita action conocida) |
-| `gm_update_tool` | `tools.update` | Editar tool |
-| `gm_delete_tool` | `tools.delete` | Borrar (`gm_*` → `force=true`) |
-| `gm_list_agent_tools` | `agents.list_tools` | Bindings de un agente |
-| `gm_bind_agent_tool` | `agents.bind_tool` | Añadir binding |
-| `gm_unbind_agent_tool` | `agents.unbind_tool` | Quitar binding |
-| `gm_set_agent_tools` | `agents.set_tools` | Replace total de bindings |
+| `gm_create_tool` / `gm_update_tool` / `gm_delete_tool` | `tools.*` | CRUD catálogo (`gm_*` delete → `force=true`) |
+| `gm_list_agent_tools` / `gm_bind_agent_tool` / `gm_unbind_agent_tool` / `gm_set_agent_tools` | `agents.*_tool*` | Bindings directos |
+| `gm_create_tool_group` / `gm_update_tool_group` / `gm_delete_tool_group` | `tool_groups.*` | CRUD grupos custom (system locked) |
+| `gm_move_tool_group` | `tools.set_group` | Mover tool no-`gm_*` a un grupo |
+| `gm_bind_agent_tool_group` / `gm_unbind_agent_tool_group` / `gm_set_agent_tool_groups` | `agents.*_tool_group*` | Bindings de grupos |
+| `gm_set_tool_tags` | `tools.set_tags` | Replace tags de una tool |
+| `gm_create_knowledge` | `knowledge.create` | `files` \| `s3` (platform) \| `graph` |
+| `gm_update_knowledge` | `knowledge.update` | Metadata, cron, s3, embedding, graph |
+| `gm_delete_knowledge` | `knowledge.delete` | Borra colección + objetos storage |
+| `gm_sync_knowledge` | `knowledge.sync` | Encola sync por source_type |
 | `gm_reindex_knowledge` | `knowledge.reindex` | Encola `ReindexKnowledgeJob` |
-| `gm_retry_job` | `jobs.retry` | Requeue job |
-| `gm_cancel_job` | `jobs.cancel` | Cancela job |
+| `gm_create_mcp` / `gm_update_mcp` / `gm_delete_mcp` | `mcp.*` | CRUD servidores MCP (+ `allowed_tools`) |
+| `gm_create_sandbox` / `gm_update_sandbox` / `gm_delete_sandbox` | `sandboxes.*` | CRUD (+ undeploy al borrar) |
+| `gm_publish_sandbox` / `gm_deploy_sandbox` / `gm_stop_sandbox` / `gm_restart_sandbox` | `sandboxes.*` | Lifecycle k8s |
+| `gm_retry_job` / `gm_cancel_job` | `jobs.*` | Jobs |
 
 ### Auditoría
 
-Tabla `gratia.audit_events` (migración `00051`). Insertos best-effort (`internal/audit.Record`): no fallan la mutación si el insert falla.
+Tabla `gratia.audit_events` (migración `00051`). Insertos best-effort (`internal/audit.Record`).
 
 | Tool | Action | Qué hace |
 |------|--------|----------|
 | `gm_audit_search` | `audit.search` | Eventos (filtros `resource_type`, `resource_id`, `action`, `actor_email`) |
-
-Quedan auditados: CRUD HTTP de agents/LLMs/tools; mutaciones platform de tools/bindings; reindex y retry/cancel (HTTP y tools).
 
 ## Seguridad
 
@@ -97,7 +108,10 @@ Quedan auditados: CRUD HTTP de agents/LLMs/tools; mutaciones platform de tools/b
 
 ## Fuera de alcance (hoy)
 
-CRUD MCP servers, sandbox deploy/stop/restart, quotas FinOps como tools, OWL de plataforma.
+- Quotas FinOps como tools
+- OWL de plataforma
+- Listado/inspección de buckets SeaweedFS genéricos (p. ej. “ficheros en bucket X”) — candidato siguiente
+- Create knowledge de sources complejos vía assistant (`drive`/`git`/`web`/`rss`/`microsoft365` con inline secrets): usar API/CLI; el assistant cubre `files`/`s3` platform/`graph`
 
 Escape hatch humano: `gratiamesh api METHOD PATH`.
 
@@ -116,21 +130,19 @@ Effective tools = group members ∪ direct tools.
 |------|-----|
 | `ungrouped` | Default for new non-GM tools |
 | `gratia-platform-read` | `gm_*` list/get/metrics/audit |
-| `gratia-platform-write` | `gm_*` CRUD tools, reindex, jobs |
+| `gratia-platform-write` | `gm_*` mutators (create/update/delete/publish/…) |
 
 System platform groups: **use-only** (bind to agents). Membership of `gm_*` is seed/API-auto; no rename/delete.
 
 ### API
 
 - `GET/POST /api/v1/tool-groups`, `GET/PUT/DELETE /api/v1/tool-groups/{id}`
-- Tools: `group_id`, `tags[]` (optional filter metadata)
+- Tools: `group_id`, `tags[]` (filter metadata; binding sigue siendo por group/tool)
 - Agent: `tool_ids` + `tool_group_ids`; response also `effectiveToolIds`
 
 ### Seed
 
 `gratia-assistant` binds `tool_groups: ["gratia-platform-read","gratia-platform-write"]`.
-
-Tags: optional on tools for future UI filters; **not** used for binding.
 
 ## Verificar
 
@@ -138,5 +150,5 @@ Tags: optional on tools for future UI filters; **not** used for binding.
 cd deploy/k3s-dev && make seed
 # Chat: modelo agent:gratia-assistant
 # GET /api/v1/tool-groups → ungrouped + platform-read/write
-# Agent picker v2: groups + individual tools
+# gm_list_platform_actions → incluye tool_groups.*, knowledge.create, mcp.*, sandboxes.deploy, …
 ```

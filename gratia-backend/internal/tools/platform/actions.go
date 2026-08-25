@@ -108,6 +108,12 @@ func actionListKnowledge(ctx context.Context, queries *db.Queries, args json.Raw
 		if k.Description.Valid {
 			item["description"] = k.Description.String
 		}
+		if k.SyncSchedule.Valid && k.SyncSchedule.String != "" {
+			item["syncSchedule"] = k.SyncSchedule.String
+		}
+		if k.S3Bucket.Valid {
+			item["s3Bucket"] = k.S3Bucket.String
+		}
 		items = append(items, item)
 	}
 	return encodeJSON(map[string]interface{}{"count": len(items), "knowledge": items})

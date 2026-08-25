@@ -25,6 +25,15 @@ func TestValidateScriptPolicyLevels(t *testing.T) {
 	if err := ValidateScriptPolicy(emptyMsg, "python", ScriptPolicyStandard); err != nil {
 		t.Fatalf("false positive pty in empty: %v", err)
 	}
+	// Denied token only inside a string must not trip the policy.
+	strOnly := "def execute(input):\n    return {\"note\": \"do not import subprocess here\"}\n"
+	if err := ValidateScriptPolicy(strOnly, "python", ScriptPolicyStandard); err != nil {
+		t.Fatalf("subprocess inside string: %v", err)
+	}
+	evalCall := "def execute(input):\n    return eval(input.get('x'))\n"
+	if err := ValidateScriptPolicy(evalCall, "python", ScriptPolicyStandard); err == nil {
+		t.Fatal("expected eval blocked")
+	}
 }
 
 func TestValidateScriptPolicyNodeAndGo(t *testing.T) {

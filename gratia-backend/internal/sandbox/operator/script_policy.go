@@ -44,72 +44,23 @@ func NormalizeEgressMode(raw string) EgressMode {
 
 // ValidateScriptPolicy rejects dangerous imports/calls for standard/strict.
 // Open only requires the execute contract (checked by the caller).
+// Uses structural analysis (strip strings/comments; Go go/parser) rather than raw substrings.
 func ValidateScriptPolicy(source, runtimeLanguage string, policy ScriptPolicy) error {
 	p := NormalizeScriptPolicy(string(policy))
 	if p == ScriptPolicyOpen {
 		return nil
 	}
-	src := source
 	lang := NormalizeLanguage(runtimeLanguage)
-	denied := standardDenied(lang)
-	if p == ScriptPolicyStrict {
-		denied = append(denied, strictDenied(lang)...)
-	}
-	for _, token := range denied {
-		if sourceHasDenied(src, token) {
-			return fmt.Errorf("script_policy %s forbids %s", p, token)
-		}
-	}
-	return nil
-}
-
-func standardDenied(lang string) []string {
 	switch lang {
 	case "nodejs":
-		return []string{
-			"child_process",
-			"require('vm')", `require("vm")`,
-			"require('dgram')", `require("dgram")`,
-			"require('cluster')", `require("cluster")`,
-			"worker_threads",
-			"process.binding", "eval(", "new Function",
-		}
+		return validateNodeScriptPolicy(source, p)
 	case "go":
-		return []string{
-			`"os/exec"`, `"syscall"`, `"unsafe"`, `"plugin"`,
-		}
+		return validateGoScriptPolicy(source, p)
 	default:
-		return []string{
-			"import subprocess", "from subprocess",
-			"import ctypes", "from ctypes",
-			"import importlib", "from importlib",
-			"import pickle", "from pickle",
-			"import pty", "from pty",
-			"import multiprocessing", "from multiprocessing",
-			"os.system", "os.popen", "os.exec", "os.spawn",
-			"eval(", "exec(", "compile(", "__import__",
-			"import socket", "from socket",
-		}
+		return validatePythonScriptPolicy(source, p)
 	}
 }
 
-func strictDenied(lang string) []string {
-	switch lang {
-	case "nodejs":
-		return []string{"require('http')", `require("http")`, "require('https')", `require("https")`, "require('net')", `require("net")`, "fetch("}
-	case "go":
-		return []string{`"net/http"`, `"net"`}
-	default:
-		return []string{
-			"urllib", "http.client", "httpx", "aiohttp",
-			"import requests", "from requests",
-		}
-	}
-}
-
-func sourceHasDenied(src, token string) bool {
-	if token == "" {
-		return false
-	}
-	return strings.Contains(src, token)
+func policyForbids(policy ScriptPolicy, what string) error {
+	return fmt.Errorf("script_policy %s forbids %s", policy, what)
 }

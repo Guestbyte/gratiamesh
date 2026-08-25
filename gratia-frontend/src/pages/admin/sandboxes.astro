@@ -228,8 +228,11 @@ export const prerender = true;
         <div id="cmd_source_code_editor" class="gm-code-editor-mount gm-code-editor-mount--tall"></div>
         <p class="text-xs text-[var(--text-muted)] mt-1" id="cmd_source_hint">Must define <code>def execute(input: dict) -&gt; dict</code>.</p>
       </div>
+      <p id="cmd_form_error" class="text-sm text-red-600 hidden"></p>
+      <p id="cmd_form_ok" class="text-sm text-green-700 hidden"></p>
       <div class="flex justify-end gap-2 pt-2">
         <button type="button" class="btn-ghost" data-modal-close>Cancel</button>
+        <button type="button" class="btn-ghost" id="cmd_validate_btn">Validate code</button>
         <button type="submit" class="btn-primary">Save command</button>
       </div>
     </form>

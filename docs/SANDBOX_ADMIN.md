@@ -34,15 +34,41 @@ Override image via `sandboxes.config.image`. Changing language requires **redepl
 | `script_policy` | `open` · `standard` · `strict` | `open` (compat) | Validador estático al **guardar comando** y al **publish**. UI new sandbox: `standard`. |
 | `egress` | `internal` · `web` | `web` (`egress_https` legacy) | NetworkPolicy: interno = DNS+API; web = + TCP/443. UI new sandbox: `internal`. Requiere **Deploy**. |
 
-**Niveles de script:** `open` = contrato `execute`/`Execute`. `standard` = niega shells/eval/sockets crudos (permite `urllib`/`fetch`/`net/http`). `strict` = también niega clientes HTTP. Heurístico (substrings), no AST. **gVisor/Kata:** fases futuras.
+**Niveles de script:** `open` = contrato `execute`/`Execute`. `standard` = niega shells/eval/sockets crudos (permite `urllib`/`fetch`/`net/http`). `strict` = también niega clientes HTTP. Validación **estructural** (imports/calls tras strip de strings/comentarios; Go vía `go/parser`). No es sandbox kernel. **gVisor/Kata:** fases futuras.
+
+Al **editar un comando**, la UI puede llamar `POST …/commands/validate` (dry-run) y el **save/publish** revalidan en servidor con el mismo mensaje en `{"error":"…"}`.
 
 PoC seed (`fetch_post` / Demo RSS): `standard` + `web`.
+
+### Egress host allowlist fina (aplazado)
+
+Hoy `egress=web` abre **TCP/443 a cualquier destino** (NetworkPolicy vanilla no entiende FQDN). Una allowlist por hostname requiere **proxy egress** (Squid/Envoy) o CNI con FQDN (Cilium) — no solo `netpol.go`.
+
+**Diseño aplazado (no implementar aún):**
+
+| Campo | Valores | Notas |
+|-------|---------|--------|
+| `egress` | `+ allowlist` | Además de `internal` / `web` |
+| `egress_hosts` | FQDN / CIDR | Proxy enforce; NP solo al Service del proxy |
+
+Hasta entonces: usar `internal` o `web`. Detalle en [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) §13.4 / tabla de fases.
 
 **Go local image:** `make mcp-go-image` (o `make docker-build-mcp-go`) construye e importa en k3s-dev. Los targets `make` son **solo apoyo al entorno local**, no el pipeline de producción real. Tras cambiar `operator/assets/main.go`: rebuild imagen + redeploy sandbox.
 
 **Go command binaries:** el runner cachea por hash de source en `/tmp/gratia-cmd-cache` (se pierde en restart de pod; el warm recompila).
 
 Publishing a sandbox builds a snapshot consumed by the MCP pod (poll `GRATIA_SNAPSHOT_TTL_SEC`, default 30s). Creating a tool via the wizard does **not** auto-create commands — define commands first, then publish, then register the tool.
+
+## MCP admin gate
+
+`mcp_servers.config.allowed_tools` (también expuesto como `allowed_tools` en GET/PUT `/api/v1/mcp/servers`):
+
+| Valor | Efecto |
+|-------|--------|
+| omitido / `[]` | Sin puerta (compat) |
+| `["add","fetch_post"]` | Solo esos `mcp_tool_name` se pueden **crear**, **cargar en `BuildToolset`** o **invocar** |
+
+UI v2 Tools: campo “Admin gate” al elegir servidor MCP; Save persiste la lista en el servidor. Tool denegada **no existe** para el agente (no es un “please don’t”).
 
 ## Seed PoC commands
 

@@ -2,12 +2,14 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 
 	"gratia/internal/audit"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
+	"gratia/internal/tools"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -42,6 +44,10 @@ func CreateTool(w http.ResponseWriter, r *http.Request) {
 	cfg := req.Config
 	if len(cfg) == 0 {
 		cfg = []byte("{}")
+	}
+	if err := enforceMCPToolGate(r, req.ToolType, cfg); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
 	}
 	groupID, err := resolveCreateGroupID(r, req.Name, req.GroupID)
 	if err != nil {
@@ -105,6 +111,10 @@ func UpdateTool(w http.ResponseWriter, r *http.Request) {
 	cfg := req.Config
 	if len(cfg) == 0 {
 		cfg = []byte("{}")
+	}
+	if err := enforceMCPToolGate(r, req.ToolType, cfg); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
 	}
 	groupID := existing.GroupID
 	if gid, ok := platformGroupForToolName(req.Name); ok {
@@ -256,4 +266,31 @@ func SetAgentTools(w http.ResponseWriter, r *http.Request) {
 		"tool_ids":       req.ToolIDs,
 		"tool_group_ids": req.ToolGroupIDs,
 	})
+}
+
+// enforceMCPToolGate rejects MCP catalog tools whose mcp_tool_name is outside
+// mcp_servers.config.allowed_tools (when that gate is set).
+func enforceMCPToolGate(r *http.Request, toolType string, cfgJSON []byte) error {
+	if strings.ToLower(strings.TrimSpace(toolType)) != "mcp" {
+		return nil
+	}
+	var cfg tools.MCPToolConfig
+	if err := json.Unmarshal(cfgJSON, &cfg); err != nil {
+		return nil // create/update will fail elsewhere on bad config
+	}
+	if strings.TrimSpace(cfg.MCPServerName) == "" {
+		return nil
+	}
+	toolName := strings.TrimSpace(cfg.MCPToolName)
+	if toolName == "" {
+		return nil
+	}
+	srv, err := db.New(db.Pool).GetMCPServerByName(r.Context(), cfg.MCPServerName)
+	if err != nil {
+		return fmt.Errorf("mcp server %q not found", cfg.MCPServerName)
+	}
+	if !tools.MCPToolAllowed(srv.Config, toolName) {
+		return tools.ErrMCPToolGated(srv.Name, toolName)
+	}
+	return nil
 }

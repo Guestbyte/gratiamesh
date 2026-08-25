@@ -20,31 +20,31 @@ import (
 )
 
 type SandboxRequest struct {
-	Name              string          `json:"name"`
-	RuntimeLanguage   string          `json:"runtime_language"`
-	Status            string          `json:"status"`
-	MCPServerID       *uuid.UUID      `json:"mcp_server_id,omitempty"`
-	InternalBaseURL   string          `json:"internal_base_url,omitempty"`
-	Config            json.RawMessage `json:"config,omitempty"`
+	Name            string          `json:"name"`
+	RuntimeLanguage string          `json:"runtime_language"`
+	Status          string          `json:"status"`
+	MCPServerID     *uuid.UUID      `json:"mcp_server_id,omitempty"`
+	InternalBaseURL string          `json:"internal_base_url,omitempty"`
+	Config          json.RawMessage `json:"config,omitempty"`
 }
 
 type SandboxCommandRequest struct {
-	Name                  string          `json:"name"`
-	Description           string          `json:"description,omitempty"`
-	InputSchema           json.RawMessage `json:"input_schema,omitempty"`
-	OutputSchema          json.RawMessage `json:"output_schema,omitempty"`
-	SourceCode            string          `json:"source_code"`
-	SourceLanguage        string          `json:"source_language,omitempty"`
-	Enabled               bool            `json:"enabled"`
-	ExecutionTimeoutSec   int             `json:"execution_timeout_sec,omitempty"`
+	Name                string          `json:"name"`
+	Description         string          `json:"description,omitempty"`
+	InputSchema         json.RawMessage `json:"input_schema,omitempty"`
+	OutputSchema        json.RawMessage `json:"output_schema,omitempty"`
+	SourceCode          string          `json:"source_code"`
+	SourceLanguage      string          `json:"source_language,omitempty"`
+	Enabled             bool            `json:"enabled"`
+	ExecutionTimeoutSec int             `json:"execution_timeout_sec,omitempty"`
 }
 
 type sandboxCommandSnapshot struct {
-	Name                  string          `json:"name"`
-	Description           string          `json:"description,omitempty"`
-	InputSchema           json.RawMessage `json:"input_schema"`
-	SourceCode            string          `json:"source_code"`
-	ExecutionTimeoutSec   int             `json:"execution_timeout_sec,omitempty"`
+	Name                string          `json:"name"`
+	Description         string          `json:"description,omitempty"`
+	InputSchema         json.RawMessage `json:"input_schema"`
+	SourceCode          string          `json:"source_code"`
+	ExecutionTimeoutSec int             `json:"execution_timeout_sec,omitempty"`
 }
 
 type sandboxPublishedSnapshot struct {
@@ -310,6 +310,43 @@ func CreateSandboxCommand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeSandboxCommandJSON(w, http.StatusCreated, item)
+}
+
+// ValidateSandboxCommand dry-runs script_policy + execute-contract without persisting.
+func ValidateSandboxCommand(w http.ResponseWriter, r *http.Request) {
+	sandboxID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid sandbox id")
+		return
+	}
+	var req SandboxCommandRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	q := db.New(db.Pool)
+	sandbox, err := q.GetSandboxByID(r.Context(), sandboxID)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "sandbox not found")
+		return
+	}
+	lang := strings.TrimSpace(req.SourceLanguage)
+	if lang == "" {
+		lang = sandbox.RuntimeLanguage
+	}
+	if lang == "" {
+		lang = "python"
+	}
+	if err := validateSandboxSourceCode(req.SourceCode, lang, sandboxScriptPolicy(sandbox)); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"ok":            true,
+		"script_policy": string(sandboxScriptPolicy(sandbox)),
+		"language":      lang,
+	})
 }
 
 func UpdateSandboxCommand(w http.ResponseWriter, r *http.Request) {

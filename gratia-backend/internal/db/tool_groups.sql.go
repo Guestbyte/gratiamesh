@@ -74,6 +74,20 @@ func (q *Queries) CreateToolGroup(ctx context.Context, arg CreateToolGroupParams
 	return i, err
 }
 
+const deleteAgentToolGroup = `-- name: DeleteAgentToolGroup :exec
+DELETE FROM gratia.agent_tool_groups WHERE agent_id = $1 AND group_id = $2
+`
+
+type DeleteAgentToolGroupParams struct {
+	AgentID uuid.UUID `db:"agent_id" json:"agentId"`
+	GroupID uuid.UUID `db:"group_id" json:"groupId"`
+}
+
+func (q *Queries) DeleteAgentToolGroup(ctx context.Context, arg DeleteAgentToolGroupParams) error {
+	_, err := q.db.Exec(ctx, deleteAgentToolGroup, arg.AgentID, arg.GroupID)
+	return err
+}
+
 const deleteToolGroup = `-- name: DeleteToolGroup :execrows
 DELETE FROM gratia.tool_groups WHERE id = $1 AND is_system = false
 `
