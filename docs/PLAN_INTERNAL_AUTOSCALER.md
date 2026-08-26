@@ -1,6 +1,6 @@
 # PLAN_INTERNAL_AUTOSCALER.md — Autoscaler interno (api / worker / sandbox)
 
-> **Estado:** fases **0–3 implementadas** (2026-08-26) · fases 4+ pendientes · **Prioridad:** sustituir dependencia de KEDA/HPA del cluster por un control loop de GratiaMesh  
+> **Estado:** fases **0–4 implementadas** (2026-08-26) · fase 5 vertical pendiente · **Prioridad:** sustituir dependencia de KEDA/HPA del cluster por un control loop de GratiaMesh  
 > **Complejidad global:** `L`–`XL` · **Riesgo:** medio (worker/sandbox) → alto (api + vertical)  
 > **Superficie:** `internal/autoscaling/`, `internal/jobs/`, `internal/sandbox/operator/`, `app_settings`, UI Settings/Operate
 
@@ -12,7 +12,8 @@
 | **1 · Worker** | ✅ signals cola+edad, `AutoscaleReconcileJob`, settings JSONB + UI kill-switch/dry-run, Helm SA/RBAC worker + `GRATIA_WORKER_DEPLOYMENT_NAME` |
 | **2 · Sandbox** | ✅ agg `tool_invocations`, `DecideSandbox`, `ReconcileSandboxes`, `config.autoscaling`, scale-to-zero opt-in, UI Deploy + settings defaults, mig `00057` index |
 | **3 · API** | ✅ middleware `HTTPLoadSampler` · flush `autoscaling_live_signals` · `DecideAPI`/`ReconcileAPI` · Settings API toggle · `GRATIA_API_DEPLOYMENT_NAME` · exclusión mutua documentada en DEPLOY |
-| **4–5** | ⏳ pendientes |
+| **4 · Hardening** | ✅ Operate `/v2/operate/autoscaling` · `GET /api/v1/admin/autoscaling/events` · Prometheus `gratiamesh_autoscaling_*` · purge events · runbook OPERATIONS |
+| **5 · Vertical** | ⏳ fuera de MVP |
 
 ## 0. TL;DR
 
@@ -357,7 +358,7 @@ Doc cruzada: actualizar `docs/DEPLOY.md` §Escalado y `SANDBOX_PLAN` Fase 4 (“
 | **1 · Worker** | Cola + edad pending; schedule/enqueue; settings JSONB; apply Scale worker; UI kill-switch/dry-run | `M` | ~350–500 | bajo | `jobs/`, `appsettings/`, Helm docs | backlog → replicas↑; vacía →↓ tras stabilization |
 | **2 · Sandbox** | Agg `tool_invocations` por sandbox; CPU/RAM apoyo; `config.autoscaling`; scale-to-zero opt-in (idle invokes) | `L` | ~450–700 | medio | sqlc, handlers sandbox, UI v2 | invoke load →↑; idle window →0 si opt-in |
 | **3 · API** | Middleware métricas p95/RPS/5xx; Scale api Deployment; exclusión mutua HPA | `L` | ~400–650 | medio–alto | middleware, metrics, docs DEPLOY | carga chat/synth →↑; HPA off documentado |
-| **4 · Hardening** | Tuning umbrales, Operate events UI, métricas Prometheus del scaler, runbooks | `M` | ~200–350 | bajo | UI Operate, metrics | checklist ops + dry_run prod-like |
+| **4 · Hardening** | Tuning umbrales, Operate events UI, métricas Prometheus del scaler, runbooks | `M` | ~200–350 | bajo | UI Operate, metrics | ✅ checklist ops + dry_run · `/v2/operate/autoscaling` · Prom counters |
 | **5 · Vertical** | Ajuste requests/limits (rollout) | `XL` | ~800+ | **alto** | operator + policy | **fuera de MVP** |
 
 **Orden:** `0 → 1 → 2 → 3 → 4`. La fase 5 solo con detonante FinOps fuerte.

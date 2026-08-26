@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"gratia/internal/db"
+	"gratia/internal/metrics"
 	"gratia/internal/sandbox/operator"
 
 	"github.com/google/uuid"
@@ -198,17 +199,34 @@ func insertEvent(ctx context.Context, q *db.Queries, p EventParams) (db.GratiaAu
 	if p.AppliedReplicas != nil {
 		applied = pgtype.Int4{Int32: *p.AppliedReplicas, Valid: true}
 	}
-	return q.InsertAutoscalingEvent(ctx, db.InsertAutoscalingEventParams{
-		TargetType:        string(p.TargetType),
-		TargetID:          tid,
-		TargetName:        p.TargetName,
-		Observed:          obs,
-		PreviousReplicas:  prev,
-		DesiredReplicas:   p.DesiredReplicas,
-		AppliedReplicas:   applied,
-		Reason:            p.Reason,
-		DryRun:            p.DryRun,
+	ev, err := q.InsertAutoscalingEvent(ctx, db.InsertAutoscalingEventParams{
+		TargetType:       string(p.TargetType),
+		TargetID:         tid,
+		TargetName:       p.TargetName,
+		Observed:         obs,
+		PreviousReplicas: prev,
+		DesiredReplicas:  p.DesiredReplicas,
+		AppliedReplicas:  applied,
+		Reason:           p.Reason,
+		DryRun:           p.DryRun,
 	})
+	if err == nil {
+		metrics.RecordAutoscalingEvent(eventResult(p))
+	}
+	return ev, err
+}
+
+func eventResult(p EventParams) string {
+	if p.AppliedReplicas != nil {
+		return "applied"
+	}
+	if strings.Contains(p.Reason, "cooldown") || strings.Contains(p.Reason, "stabilization") {
+		return "blocked"
+	}
+	if p.DryRun {
+		return "dry_run"
+	}
+	return "other"
 }
 
 // LoadConfig reads autoscaling_config from app_settings.

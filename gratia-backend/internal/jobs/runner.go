@@ -120,7 +120,12 @@ func (r *Runner) loop(ctx context.Context) {
 		return nil
 	})
 	_ = observability.RunScheduledTask(ctx, "purge_old_jobs", func(ctx context.Context) error {
-		_, err := r.Queries.PurgeOldBackgroundJobs(ctx, r.jobRetentionDays(ctx))
+		days := r.jobRetentionDays(ctx)
+		_, err := r.Queries.PurgeOldBackgroundJobs(ctx, days)
+		if err != nil {
+			return err
+		}
+		_, err = r.Queries.PurgeOldAutoscalingEvents(ctx, days)
 		return err
 	})
 
@@ -146,6 +151,9 @@ func (r *Runner) loop(ctx context.Context) {
 				days := r.jobRetentionDays(ctx)
 				if n, err := r.Queries.PurgeOldBackgroundJobs(ctx, days); err == nil && n > 0 {
 					log.Printf("[Jobs] purged %d background jobs older than %d days", n, days)
+				}
+				if n, err := r.Queries.PurgeOldAutoscalingEvents(ctx, days); err == nil && n > 0 {
+					log.Printf("[Jobs] purged %d autoscaling events older than %d days", n, days)
 				}
 				return nil
 			})

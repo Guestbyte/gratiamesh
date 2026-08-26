@@ -14,6 +14,7 @@ import (
 type Querier interface {
 	AddAgentTool(ctx context.Context, arg AddAgentToolParams) error
 	AddAgentToolGroup(ctx context.Context, arg AddAgentToolGroupParams) error
+	AutoscalingEventsSummary(ctx context.Context) ([]AutoscalingEventsSummaryRow, error)
 	BackgroundJobsCountByKind(ctx context.Context) ([]BackgroundJobsCountByKindRow, error)
 	BackgroundJobsSummary(ctx context.Context) ([]BackgroundJobsSummaryRow, error)
 	BulkCancelBackgroundJobs(ctx context.Context, ids []int64) (int64, error)
@@ -42,6 +43,7 @@ type Querier interface {
 	CountAgents(ctx context.Context) (int64, error)
 	CountAgentsByType(ctx context.Context) ([]CountAgentsByTypeRow, error)
 	CountAgentsUsingLLM(ctx context.Context, llmID uuid.NullUUID) (int64, error)
+	CountAutoscalingEvents(ctx context.Context, arg CountAutoscalingEventsParams) (int64, error)
 	CountAutoscalingQueueDepth(ctx context.Context) (int64, error)
 	CountBackgroundJobsAdmin(ctx context.Context, arg CountBackgroundJobsAdminParams) (int64, error)
 	CountBackgroundJobsByStatus(ctx context.Context, status string) (int64, error)
@@ -228,6 +230,7 @@ type Querier interface {
 	ListAgents(ctx context.Context, arg ListAgentsParams) ([]GratiaAgent, error)
 	ListAgentsForLLM(ctx context.Context, llmID uuid.NullUUID) ([]ListAgentsForLLMRow, error)
 	ListAuditEvents(ctx context.Context, arg ListAuditEventsParams) ([]GratiaAuditEvent, error)
+	ListAutoscalingEvents(ctx context.Context, arg ListAutoscalingEventsParams) ([]GratiaAutoscalingEvent, error)
 	ListBackgroundJobKindPolicies(ctx context.Context) ([]GratiaBackgroundJobKindPolicy, error)
 	ListBackgroundJobsAdmin(ctx context.Context, arg ListBackgroundJobsAdminParams) ([]GratiaBackgroundJob, error)
 	ListBifrostSyncStates(ctx context.Context) ([]GratiaBifrostSyncState, error)

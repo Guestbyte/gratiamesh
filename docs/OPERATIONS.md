@@ -111,6 +111,8 @@ Agent traces nest: `agent.run` → `Agent:`/`Supervisor:` → `retriever.hybrid`
 | `gratia_chat_messages_total` | counter | Mensajes de chat por role |
 | `gratia_tika_extraction_duration` | histogram | Duración de extracción Tika |
 | `gratia_tika_extraction_errors_total` | counter | Errores de extracción Tika |
+| `gratiamesh_autoscaling_events_total{result=…}` | counter | Decisiones del autoscaler (`applied` / `dry_run` / `blocked`) |
+| `gratiamesh_autoscaling_reconcile_events_total` | counter | Todos los eventos registrados en el proceso |
 
 > Extracción **internal** (pdfcpu / Office / vision OCR): logs del worker (`[IngestKnowledgeDocument]`, `[extraction/ocr]`, `[ReindexKnowledge]`, `[IndexRun]`). Contadores Prometheus `gratia_extraction_ocr_images_total{status=ok|error|skipped}`.
 >
@@ -139,7 +141,41 @@ Agent traces nest: `agent.run` → `Agent:`/`Supervisor:` → `retriever.hybrid`
   for: 5m
   labels:
     severity: warning
+
+# Autoscaler applying unexpectedly (dry_run should be on until trusted)
+- alert: GratiaMeshAutoscalerApplied
+  expr: increase(gratiamesh_autoscaling_events_total{result="applied"}[15m]) > 5
+  for: 0m
+  labels:
+    severity: info
 ```
+
+## 2.1 Autoscaler interno (runbook)
+
+Plan: [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md). Escala Deployments **worker** / **sandbox** / **api** vía job `AutoscaleReconcileJob` (default **off + dry_run**).
+
+### Checklist ops (activar con seguridad)
+
+1. Confirmar que **HPA/KEDA Helm están off** para el mismo target (exclusión mutua — ver [`DEPLOY.md`](DEPLOY.md) §Escalado).
+2. Settings → Autoscaling: `enabled=true`, `dry_run=true`, targets deseados on.
+3. Worker pods tienen `GRATIA_WORKER_DEPLOYMENT_NAME` / `GRATIA_API_DEPLOYMENT_NAME` y RBAC `deployments` get/update/patch.
+4. Observar UI Operate → **Autoscaling** (`/v2/operate/autoscaling`) o API:
+   ```bash
+   curl -fsSk -b cookies.txt \
+     'https://gratiamesh.local/api/v1/admin/autoscaling/events?limit=20'
+   ```
+5. Prometheus (admin): `gratiamesh_autoscaling_events_total{result="dry_run"}` debe subir; `applied` = 0 mientras `dry_run`.
+6. Solo entonces `dry_run=false` en un entorno controlado. Kill-switch: `enabled=false`.
+7. Pausar el kind: Jobs → pause `AutoscaleReconcileJob` (jobcontrol).
+8. Retención: `autoscaling_events` se purgan con el mismo `job_retention_days` que la cola.
+
+### Señales por target
+
+| Target | Primaria | Nunca scale-to-zero |
+|--------|----------|---------------------|
+| Worker | cola `background_jobs` + edad pending | sí (min≥1) |
+| Sandbox | invokes/min + p95 (`tool_invocations`); opt-in `config.autoscaling` | no (min=0 opt-in) |
+| API | p95/RPS/5xx (`HTTPLoadSampler` → `autoscaling_live_signals`) | sí |
 
 ## 3. Dead Letter Queue (DLQ)
 

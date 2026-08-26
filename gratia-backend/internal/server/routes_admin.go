@@ -175,4 +175,16 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/admin/autoscaling/events", deps.withAdmin(http.HandlerFunc(handlers.ListAutoscalingEventsAdmin)), &docs.Route{
+		Summary:     "Eventos del autoscaler interno",
+		Description: "Lista auditoría de autoscaling_events (filtros target_type, dry_run).",
+		OperationID: "listAutoscalingEvents",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Lista de eventos", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
 }

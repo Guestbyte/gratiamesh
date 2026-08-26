@@ -1,0 +1,13 @@
+import { test, expect } from '@playwright/test';
+
+test.describe('v2 operate autoscaling', () => {
+  test.use({ storageState: 'e2e/.auth/user.json' });
+
+  test('loads the autoscaling events view', async ({ page }) => {
+    await page.goto('/v2/operate/autoscaling');
+    await expect(page.getByTestId('v2-autoscaling-summary')).toBeVisible();
+    await expect(page.getByTestId('v2-autoscaling-refresh')).toBeVisible();
+    // Table or empty state after load
+    await expect(page.getByTestId('v2-autoscaling-table').or(page.locator('.g2-empty'))).toBeVisible();
+  });
+});
