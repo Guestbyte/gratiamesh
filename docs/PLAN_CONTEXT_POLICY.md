@@ -324,18 +324,16 @@ El admin define (ficha agente / JSON) una **context policy**, por ejemplo:
 
 ## 12. Pendiente (post-MVP)
 
-Prioridad sugerida para el siguiente ciclo:
-
-| Ítem | Complejidad | Notas |
-|------|-------------|-------|
-| UI v2 `context_policy` en ficha agente (T1.6) | M | JSON editor o campos clave; i18n |
-| Métricas `context_policy_*` (T1.5) | S | truncations, prunes, summaries, tools_in_prompt |
-| Tool RAG **embeddings** ANN (T2.1) | L | sustituye score léxico V1; tabla `tool_embeddings` |
-| Eval tool selection ≥50 tools (T2.5) | M | golden prompts / harness en CI |
-| Summarization LLM vs extractivo (T1.8) | M | `summary_llm_id` opcional; coste/latencia |
-| `gm_create/update_agent` + `context_policy` (T1.9) | S | paridad platform assistant |
-| Botón playground compact (T3.2) | S | llama misma policy / `gm_compact_session` |
-| E2E Playwright sesión larga + tool dumps | M | verificar ventana + prune en UI |
-| `discover_tools` mid-run (T2.3) | L | progressive disclosure estilo NN 14 |
+| Ítem | Estado | Notas |
+|------|--------|-------|
+| UI v2 `context_policy` en ficha agente (T1.6) | ✅ | campos clave + i18n en `/v2/build/agents` |
+| Métricas `context_policy_*` (T1.5) | ✅ | `GET /metrics` · truncations, prunes, summaries, tools_in_prompt |
+| Tool RAG **embeddings** ANN (T2.1) | ✅ | mig `00059` · lazy embed · fallback léxico |
+| Eval tool selection ≥50 tools (T2.5) | ✅ | `contextpolicy/eval_test.go` |
+| Summarization LLM vs extractivo (T1.8) | ✅ | `summarize_mode`: extractive\|llm |
+| `gm_create/update_agent` + `context_policy` (T1.9) | ✅ | platform `manage_agents.go` |
+| Botón playground compact (T3.2) | ✅ | `POST …/playground/sessions/{id}/compact` |
+| E2E Playwright sesión larga + tool dumps | ⏳ | opcional; smoke manual playground |
+| `discover_tools` mid-run (T2.3) | ✅ | `gm_discover_tools` · catálogo catalog.json |
 
 **No bloqueante hoy:** el assistant ya arranca con policy semantic + core; la compactación runtime aplica sin tool del modelo.

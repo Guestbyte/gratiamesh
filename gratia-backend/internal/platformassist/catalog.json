@@ -2407,6 +2407,37 @@
       }
     },
     {
+      "name": "gm_discover_tools",
+      "description": "Search the agent effective tool catalog by query (Tool RAG helper). Returns names and descriptions; schemas follow context_policy on the next turn.",
+      "enabled": true,
+      "config": {
+        "action": "tools.discover",
+        "input_schema": {
+          "type": "object",
+          "required": ["query"],
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Natural language description of the capability needed"
+            },
+            "agent_id": {
+              "type": "string",
+              "description": "Agent UUID (defaults to gratia-assistant)"
+            },
+            "agent_indicator": {
+              "type": "string",
+              "description": "Agent indicator when agent_id omitted"
+            },
+            "top_k": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30
+            }
+          }
+        }
+      }
+    },
+    {
       "name": "gm_compact_session",
       "description": "Compact a chat session context: append an extractive session summary for older turns (admin + confirm=true). Full history is kept in DB.",
       "enabled": true,
@@ -2458,6 +2489,7 @@
         "gm_get_app_settings",
         "gm_update_app_settings",
         "gm_list_platform_actions",
+        "gm_discover_tools",
         "gm_compact_session",
         "gm_list_agents",
         "gm_list_jobs"

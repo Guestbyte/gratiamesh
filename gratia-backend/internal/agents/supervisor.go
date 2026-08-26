@@ -9,6 +9,7 @@ import (
 
 	"gratia/internal/agents/memory"
 	"gratia/internal/guardrails"
+	"gratia/internal/metrics"
 	"gratia/internal/observability"
 	"gratia/internal/retrieval"
 
@@ -98,7 +99,24 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 	if pol == nil {
 		pol = contextpolicy.Defaults()
 	}
-	msgs = contextpolicy.ApplyHistory(msgs, pol)
+	if pol.SummarizeWhenMessagesGt > 0 && len(msgs) > pol.SummarizeWhenMessagesGt {
+		if strings.EqualFold(strings.TrimSpace(pol.SummarizeMode), "llm") && g.config.ChatModel != nil {
+			var sumErr error
+			msgs, sumErr = contextpolicy.ApplyHistoryLLM(ctx, msgs, pol, func(c context.Context, old []*schema.Message) (string, error) {
+				return contextpolicy.SummarizeMessagesLLM(c, g.config.ChatModel, old)
+			})
+			if sumErr != nil {
+				log.Printf("[agents/supervisor] llm summarize failed agent=%s: %v", g.config.AgentID, sumErr)
+				msgs = contextpolicy.ApplyHistory(msgs, pol)
+				metrics.AddContextPolicySummary("extractive")
+			} else {
+				metrics.AddContextPolicySummary("llm")
+			}
+		} else {
+			msgs = contextpolicy.ApplyHistory(msgs, pol)
+			metrics.AddContextPolicySummary("extractive")
+		}
+	}
 
 	// Observability: playground agent path enriches attachments via
 	// chatmedia.EnrichEinoMessage; if images never reach UserInputMultiContent
@@ -193,7 +211,7 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 				ctxText += "- " + d.Content + "\n"
 			}
 			if pol := g.config.ContextPolicy; pol != nil {
-				ctxText = contextpolicy.CapRAGContext(ctxText, pol.MaxRAGChars)
+				ctxText = contextpolicy.CapRAGContextWithMetric(ctxText, pol.MaxRAGChars, metrics.AddContextPolicyRAGTruncated)
 			}
 			msgs = append(msgs, &schema.Message{
 				Role:    schema.System,

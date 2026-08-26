@@ -45,42 +45,27 @@ func actionCompactSession(ctx context.Context, q *db.Queries, args json.RawMessa
 		keep = *p.KeepRecent
 	}
 	store := memory.NewPostgresMessageStore(q)
-	msgs, err := store.GetMessages(ctx, sid, 500)
+	res, err := contextpolicy.CompactSession(ctx, store, sid, keep)
 	if err != nil {
-		return "", fmt.Errorf("load messages: %w", err)
+		return "", err
 	}
-	if len(msgs) <= keep {
-		return encodeJSON(map[string]any{
-			"ok":           true,
-			"compacted":    false,
-			"messageCount": len(msgs),
-			"keepRecent":   keep,
-			"note":         "session already within keep_recent_messages; no summary appended",
+	if res.Compacted {
+		audit.Record(ctx, q, audit.Event{
+			Action:       "compact",
+			ResourceType: "chat_session",
+			ResourceID:   sid.String(),
+			Summary:      fmt.Sprintf("compacted session (%d messages → keep %d + summary)", res.MessageCount, keep),
 		})
 	}
-	pol := &contextpolicy.Policy{
-		SummarizeWhenMessagesGt: 1,
-		KeepRecentMessages:      keep,
+	note := "session already within keep_recent_messages; no summary appended"
+	if res.Compacted {
+		note = ""
 	}
-	compacted := contextpolicy.ApplyHistory(msgs, pol)
-	if len(compacted) == 0 || compacted[0] == nil {
-		return "", fmt.Errorf("compact produced empty summary")
-	}
-	if err := store.Append(ctx, sid, compacted[0]); err != nil {
-		return "", fmt.Errorf("append summary: %w", err)
-	}
-	audit.Record(ctx, q, audit.Event{
-		Action:       "compact",
-		ResourceType: "chat_session",
-		ResourceID:   sid.String(),
-		Summary:      fmt.Sprintf("compacted session (%d messages → keep %d + summary)", len(msgs), keep),
-	})
 	return encodeJSON(map[string]any{
 		"ok":           true,
-		"compacted":    true,
-		"messageCount": len(msgs),
-		"keepRecent":   keep,
-		"summary":      compacted[0].Content,
-		"note":         "summary appended as system message; full history retained in DB",
+		"compacted":    res.Compacted,
+		"messageCount": res.MessageCount,
+		"keepRecent":   res.KeepRecent,
+		"note":         note,
 	})
 }

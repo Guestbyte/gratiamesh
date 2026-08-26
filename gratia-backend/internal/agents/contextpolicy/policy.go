@@ -29,6 +29,7 @@ type Policy struct {
 	ToolRetrieval              string   `json:"tool_retrieval,omitempty"` // off|core_only|semantic
 	ToolCore                   []string `json:"tool_core,omitempty"`
 	ToolTopK                   int      `json:"tool_top_k,omitempty"`
+	SummarizeMode              string   `json:"summarize_mode,omitempty"` // extractive|llm
 }
 
 // Parse decodes JSONB. Empty/null → defaults with retrieval off.
@@ -87,7 +88,16 @@ func Normalize(p *Policy) (*Policy, error) {
 	if out.ToolTopK == 0 {
 		out.ToolTopK = 5
 	}
-	mode := strings.ToLower(strings.TrimSpace(out.ToolRetrieval))
+	mode := strings.ToLower(strings.TrimSpace(out.SummarizeMode))
+	switch mode {
+	case "", "extractive":
+		out.SummarizeMode = "extractive"
+	case "llm":
+		out.SummarizeMode = "llm"
+	default:
+		return nil, fmt.Errorf("summarize_mode must be extractive|llm")
+	}
+	mode = strings.ToLower(strings.TrimSpace(out.ToolRetrieval))
 	switch mode {
 	case "", ToolRetrievalOff:
 		out.ToolRetrieval = ToolRetrievalOff

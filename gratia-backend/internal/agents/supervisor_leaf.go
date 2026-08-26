@@ -8,6 +8,7 @@ import (
 
 	"gratia/internal/agents/contextpolicy"
 	"gratia/internal/guardrails"
+	"gratia/internal/metrics"
 	"gratia/internal/observability"
 
 	"github.com/cloudwego/eino/schema"
@@ -255,7 +256,7 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 			observability.AnnotateObservationIO(toolSpan, args, result)
 			toolSpan.End()
 			if pol := g.config.ContextPolicy; pol != nil {
-				result = contextpolicy.TruncateToolResult(result, pol.MaxToolResultChars)
+				result = contextpolicy.TruncateToolResultWithMetric(result, pol.MaxToolResultChars, metrics.AddContextPolicyTruncatedToolResult)
 			}
 			history = append(history, &schema.Message{
 				Role:       schema.Tool,
@@ -269,8 +270,7 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 	}
 
 	if pol := g.config.ContextPolicy; pol != nil && pol.PruneToolResultsAfterRounds >= 0 {
-		// After appending this round's tools, prune older rounds' bodies.
-		history = contextpolicy.PruneOldToolResults(history, pol.PruneToolResultsAfterRounds)
+		history = contextpolicy.PruneOldToolResultsWithMetric(history, pol.PruneToolResultsAfterRounds, metrics.AddContextPolicyPrunedToolRound)
 	}
 
 	return &toolRoundResult{SupervisorOutput: output, toolExecuted: toolExecuted}, history, nil

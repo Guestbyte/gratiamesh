@@ -85,6 +85,19 @@ func (s *Server) registerPlaygroundRoutes(deps routeDeps) {
 
 	s.registerRoute(http.MethodPost, "/api/v1/playground/sessions/{id}/attachments", deps.withAuth(http.HandlerFunc(handlers.UploadChatAttachment)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/playground/attachments/{id}", deps.withAuth(http.HandlerFunc(handlers.GetChatAttachment)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/playground/sessions/{id}/compact", deps.withAuth(http.HandlerFunc(handlers.CompactPlaygroundSession)), &docs.Route{
+		Summary:     "Compact session context",
+		Description: "Appends an extractive summary for older turns; full history remains in DB.",
+		OperationID: "compactPlaygroundSession",
+		Tags:        []string{"PlayGround"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{sessionIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Compaction result", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
 	s.registerRoute(http.MethodPost, "/api/v1/playground/sessions/{id}/run", deps.withAuth(http.HandlerFunc(handlers.RunChatSession)), nil)
 
 	s.registerRoute(http.MethodPost, "/api/v1/playground/sessions/{id}/messages", deps.withAuth(http.HandlerFunc(handlers.PostChatMessage)), &docs.Route{
