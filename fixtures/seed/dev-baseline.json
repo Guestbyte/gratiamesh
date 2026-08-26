@@ -3722,6 +3722,7 @@
         "tool_core": [
           "gm_health",
           "gm_get_app_settings",
+          "gm_update_app_settings",
           "gm_list_platform_actions",
           "gm_compact_session",
           "gm_list_agents",

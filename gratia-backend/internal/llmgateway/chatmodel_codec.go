@@ -12,6 +12,11 @@ import (
 	"github.com/cloudwego/eino/schema"
 )
 
+// ErrUpstreamEmptyCompletion is returned when the provider answers with
+// finish_reason=error and no content/tool_calls (seen with OpenRouter/Gemini
+// under tool-heavy prompts). Callers should treat it as a retryable upstream fault.
+var ErrUpstreamEmptyCompletion = errors.New("upstream completion finish_reason=error (empty message)")
+
 type chatCompletionParse struct {
 	Choices []struct {
 		FinishReason string `json:"finish_reason"`
@@ -163,7 +168,7 @@ func parseChatCompletionBytes(raw []byte) (*schema.Message, int32, int32, error)
 	if strings.EqualFold(strings.TrimSpace(choice.FinishReason), "error") &&
 		len(choice.Message.ToolCalls) == 0 &&
 		strings.TrimSpace(choice.Message.Content) == "" {
-		return nil, 0, 0, fmt.Errorf("upstream completion finish_reason=error (empty message)")
+		return nil, 0, 0, ErrUpstreamEmptyCompletion
 	}
 
 	msg := &schema.Message{

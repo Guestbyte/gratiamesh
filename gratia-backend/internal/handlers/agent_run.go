@@ -290,8 +290,10 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	// assistant message as a single SSE frame so the client gets the response.
 	if req.Stream {
 		if result.Message != nil {
-			_ = store.Append(context.Background(), sessionID, result.Message)
-			persistAgentAssistantTelemetry(context.Background(), queries, sessionID, agent, usageAcc, start, result)
+			if shouldPersistAssistantMessage(result.Message) {
+				_ = store.Append(context.Background(), sessionID, result.Message)
+				persistAgentAssistantTelemetry(context.Background(), queries, sessionID, agent, usageAcc, start, result)
+			}
 			if !result.Streamed && result.Message.Content != "" {
 				_, _ = w.Write([]byte("data: " + jsonEscape(result.Message.Content) + "\n\n"))
 				if f, ok := w.(http.Flusher); ok {
@@ -306,7 +308,7 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if result.Message != nil {
+	if result.Message != nil && shouldPersistAssistantMessage(result.Message) {
 		_ = store.Append(ctx, sessionID, result.Message)
 		persistAgentAssistantTelemetry(ctx, queries, sessionID, agent, usageAcc, start, result)
 	}
@@ -516,9 +518,22 @@ func writeRunnerError(w http.ResponseWriter, err error) {
 		httpx.WriteError(w, http.StatusServiceUnavailable, "embedding service unavailable; check Bifrost/LiteLLM for RAG")
 	case errors.Is(err, agentrun.ErrExternalAgent):
 		httpx.WriteError(w, http.StatusNotImplemented, "external agents are not executed in GratiaMesh yet")
+	case errors.Is(err, llmgateway.ErrUpstreamEmptyCompletion), errors.Is(err, agentrun.ErrLLMUpstream), errors.Is(err, agentrun.ErrEmptyCompletion):
+		// Known flaky OpenRouter/Gemini tool completions — surface as 502, not opaque 500.
+		httpx.WriteError(w, http.StatusBadGateway, "LLM upstream returned an empty error completion; retry or switch the assistant model")
 	default:
 		httpx.WriteInternalError(w, "handlers/agent_run", err)
 	}
+}
+
+func shouldPersistAssistantMessage(msg *schema.Message) bool {
+	if msg == nil {
+		return false
+	}
+	if len(msg.ToolCalls) > 0 {
+		return true
+	}
+	return strings.TrimSpace(msg.Content) != ""
 }
 
 func jsonEscape(s string) string {

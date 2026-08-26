@@ -122,11 +122,19 @@ spec:
             - name: go-mod-cache
               mountPath: /go/pkg/mod
             {{- end }}
-            {{- if .Values.devRuntime.goBuildCachePath }}
+            {{- if and .Values.worker.dev .Values.worker.dev.enabled (or .Values.devRuntime.goBuildCachePathWorker .Values.devRuntime.goBuildCachePath) }}
             - name: go-build-cache
               mountPath: /root/.cache/go-build
             {{- end }}
             {{- end }}
+          {{- if and .Values.worker.dev .Values.worker.dev.enabled }}
+          startupProbe:
+            tcpSocket:
+              port: {{ .Values.workerConfig.grpcPort | default 8081 }}
+            periodSeconds: {{ .Values.devRuntime.probes.startup.periodSeconds | default 10 }}
+            failureThreshold: {{ .Values.devRuntime.probes.startup.failureThreshold | default 36 }}
+            timeoutSeconds: {{ .Values.devRuntime.probes.startup.timeoutSeconds | default 3 }}
+          {{- end }}
           # Probe targets the gRPC port (worker pods no longer serve HTTP).
           # tcpSocket is enough; gRPC-aware probes can replace this once
           # the chart carries metrics-server or kubelet gRPC health checks.
@@ -160,10 +168,10 @@ spec:
             path: {{ .Values.devRuntime.goModCachePath | quote }}
             type: DirectoryOrCreate
         {{- end }}
-        {{- if .Values.devRuntime.goBuildCachePath }}
+        {{- if or .Values.devRuntime.goBuildCachePathWorker .Values.devRuntime.goBuildCachePath }}
         - name: go-build-cache
           hostPath:
-            path: {{ .Values.devRuntime.goBuildCachePath | quote }}
+            path: {{ (.Values.devRuntime.goBuildCachePathWorker | default .Values.devRuntime.goBuildCachePath) | quote }}
             type: DirectoryOrCreate
         {{- end }}
         {{- end }}

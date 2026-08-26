@@ -13,6 +13,8 @@ REPO_ROOT       := $(abspath $(CURDIR)/../..)
 BACKEND_SRC     := $(REPO_ROOT)/gratia-backend
 GOMOD_CACHE     ?= $(HOME)/go/pkg/mod
 GO_BUILD_CACHE  ?= $(HOME)/.cache/go-build
+GO_BUILD_CACHE_API    ?= $(HOME)/.cache/go-build-gratiamesh-api
+GO_BUILD_CACHE_WORKER ?= $(HOME)/.cache/go-build-gratiamesh-worker
 GRATIA_URL      ?= https://gratiamesh.local
 
 # Variables — prod local (paralelo a dev)
@@ -26,7 +28,8 @@ MAKE_CMD        := $(shell command -v gmake 2>/dev/null || command -v make 2>/de
 HELM_DEV_SETS   := \
 	--set devRuntime.sourcePath=$(BACKEND_SRC) \
 	--set devRuntime.goModCachePath=$(GOMOD_CACHE) \
-	--set devRuntime.goBuildCachePath=$(GO_BUILD_CACHE)
+	--set devRuntime.goBuildCachePathApi=$(GO_BUILD_CACHE_API) \
+	--set devRuntime.goBuildCachePathWorker=$(GO_BUILD_CACHE_WORKER)
 
 # ============================================================================
 # Setup

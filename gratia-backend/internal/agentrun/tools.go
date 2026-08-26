@@ -182,6 +182,8 @@ func filterCatalogTools(catalog []agents.Tool, primary db.GratiaAgent, userQuery
 		"gm_list_platform_actions": {},
 		"gm_discover_tools":        {},
 		"gm_compact_session":       {},
+		"gm_get_app_settings":      {},
+		"gm_update_app_settings":   {},
 	}
 	idxs := contextpolicy.FilterTools(metas, userQuery, pol, always)
 	out := make([]agents.Tool, 0, len(idxs))
