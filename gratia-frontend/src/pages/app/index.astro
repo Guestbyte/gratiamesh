@@ -96,6 +96,20 @@ export const prerender = true;
             <div class="app-msg__body">
               <div class="app-msg__role" x-text="m.role === 'user' ? 'You' : assistantName"></div>
               <div class="app-msg__text" x-text="m.content || ''"></div>
+              <div class="app-msg__attachments" x-show="(m.attachments || []).length" x-cloak>
+                <template x-for="(att, ai) in (m.attachments || [])" :key="ai">
+                  <div class="app-msg__att" :title="att.file_name || att.name || 'attachment'">
+                    <img
+                      x-show="!att.content_type || att.content_type.startsWith('image/')"
+                      :src="att.preview || (att.id ? attUrl(att.id) : att.download_url)"
+                      alt=""
+                      class="app-msg__img"
+                      loading="lazy"
+                    />
+                    <span x-show="att.content_type && !att.content_type.startsWith('image/')" class="app-msg__att-name" x-text="att.file_name || att.name || 'file'"></span>
+                  </div>
+                </template>
+              </div>
             </div>
           </article>
         </template>
@@ -111,24 +125,39 @@ export const prerender = true;
 
       <footer class="app-composer" :class="{ 'app-composer--empty': !sessionId && !busy }">
         <div class="app-composer__box">
-          <textarea
-            x-model="draft"
-            rows="1"
-            class="app-composer__input"
-            placeholder="Send a message…"
-            @keydown="onKeydown($event)"
-            :disabled="busy"
-            data-testid="app-input"
-          ></textarea>
-          <button
-            type="button"
-            class="app-composer__send"
-            @click="send()"
-            :disabled="busy || !draft.trim()"
-            data-testid="app-send"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
-          </button>
+          <div class="app-composer__attachments" x-show="pendingAttachments.length" x-cloak>
+            <template x-for="(a, i) in pendingAttachments" :key="a.id || i">
+              <span class="app-attach">
+                <img x-show="a.preview" :src="a.preview" alt="" class="app-attach__thumb" />
+                <span class="app-attach__name" x-text="a.name"></span>
+                <button type="button" class="app-attach__remove" @click="removePending(i)" aria-label="Remove attachment">&times;</button>
+              </span>
+            </template>
+          </div>
+          <div class="app-composer__row">
+            <input x-ref="fileInput" type="file" accept="image/*" class="app-composer__file" title="Attach image" data-testid="app-attach-input" @change="onFiles($event)" hidden />
+            <button type="button" class="app-composer__attach" @click="pickFiles()" :disabled="busy" aria-label="Attach image" data-testid="app-attach">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05 12.25 20.24a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.82-2.82l8.49-8.48"/></svg>
+            </button>
+            <textarea
+              x-model="draft"
+              rows="1"
+              class="app-composer__input"
+              placeholder="Send a message…"
+              @keydown="onKeydown($event)"
+              :disabled="busy"
+              data-testid="app-input"
+            ></textarea>
+            <button
+              type="button"
+              class="app-composer__send"
+              @click="send()"
+              :disabled="busy || (!draft.trim() && !pendingAttachments.length)"
+              data-testid="app-send"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+            </button>
+          </div>
         </div>
         <p class="app-composer__error" x-show="error" x-cloak x-text="error" role="alert"></p>
         <p class="app-composer__powered" x-show="showPoweredBy" x-cloak>Powered by GratiaMesh</p>
@@ -199,6 +228,10 @@ export const prerender = true;
     .app-msg--user .app-msg__avatar { background: var(--accent-2, var(--accent)); }
     .app-msg__role { font-size:0.78rem; font-weight:700; margin-bottom:0.3rem; color:var(--text-muted); }
     .app-msg__text { white-space:pre-wrap; word-break:break-word; font-size:0.95rem; line-height:1.55; }
+    .app-msg__attachments { display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.5rem; }
+    .app-msg__att { max-width:240px; }
+    .app-msg__img { max-width:240px; max-height:180px; border-radius:10px; border:1px solid var(--border); display:block; object-fit:cover; }
+    .app-msg__att-name { font-size:0.8rem; color:var(--accent); }
     .app-msg__text--typing { color:var(--text-muted); }
     .app-dots span { animation: appBlink 1.2s infinite; }
     .app-dots span:nth-child(2){ animation-delay:0.2s; }
@@ -206,7 +239,18 @@ export const prerender = true;
     @keyframes appBlink { 0%,100%{opacity:0.2} 50%{opacity:1} }
 
     .app-composer { padding:0.75rem 1.5rem 1.25rem; max-width:760px; width:100%; margin:0 auto; }
-    .app-composer__box { display:flex; align-items:flex-end; gap:0.6rem; background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:0.5rem 0.6rem; box-shadow:0 4px 20px rgb(0 0 0 / 0.12); }
+    .app-composer__box { display:flex; flex-direction:column; gap:0.4rem; background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:0.5rem 0.6rem; box-shadow:0 4px 20px rgb(0 0 0 / 0.12); }
+    .app-composer__row { display:flex; align-items:flex-end; gap:0.6rem; }
+    .app-composer__attachments { display:flex; flex-wrap:wrap; gap:0.4rem; }
+    .app-attach { display:inline-flex; align-items:center; gap:0.35rem; background:var(--background); border:1px solid var(--border); border-radius:8px; padding:0.2rem 0.45rem; font-size:0.78rem; }
+    .app-attach__thumb { width:22px; height:22px; border-radius:4px; object-fit:cover; }
+    .app-attach__name { max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .app-attach__remove { background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:1rem; line-height:1; padding:0 0.15rem; }
+    .app-attach__remove:hover { color:var(--danger, #e5484d); }
+    .app-composer__file { display:none; }
+    .app-composer__attach { width:34px; height:38px; border-radius:10px; border:none; background:transparent; color:var(--text-muted); cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .app-composer__attach:hover { color:var(--accent); background:var(--surface-hover); }
+    .app-composer__attach:disabled { opacity:0.5; cursor:not-allowed; }
     .app-composer__input { flex:1; resize:none; border:none; background:transparent; color:var(--foreground); font-size:0.95rem; outline:none; max-height:140px; line-height:1.4; }
     .app-composer__send { width:38px; height:38px; border-radius:10px; border:none; background:var(--accent); color:#fff; cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
     .app-composer__send:disabled { opacity:0.5; cursor:not-allowed; }
@@ -238,6 +282,7 @@ export const prerender = true;
         draft: '',
         busy: false,
         error: '',
+        pendingAttachments: [],
         profileOpen: false,
         userName: '…',
         userEmail: '',
@@ -253,6 +298,8 @@ export const prerender = true;
         },
         get assistantName() { return (this.defaultAgent && this.defaultAgent.name) || 'Assistant'; },
         get assistantAvatar() { return (this.assistantName || 'A').slice(0,1).toUpperCase(); },
+
+        attUrl(id) { return id ? '/api/v1/chat/attachments/' + id : ''; },
 
         sessionTitle(s) {
           if (s.title && String(s.title).trim()) return String(s.title).trim();
@@ -288,7 +335,7 @@ export const prerender = true;
 
         async loadSessions() {
           try {
-            const res = await fetch('/api/v1/playground/sessions', { credentials: 'include' });
+            const res = await fetch('/api/v1/chat/sessions', { credentials: 'include' });
             if (!res.ok) return;
             const data = await res.json();
             this.sessions = (data.sessions || []).filter((s) => !s.agentId || s.agentId);
@@ -336,6 +383,7 @@ export const prerender = true;
           this.sessionId = '';
           this.messages = [];
           this.error = '';
+          this.clearPending();
           history.replaceState({}, '', '/app/');
           this.focusInput();
         },
@@ -345,7 +393,7 @@ export const prerender = true;
           history.replaceState({}, '', '/app/?session=' + id);
           this.error = '';
           try {
-            const res = await fetch(`/api/v1/playground/sessions/${id}/messages`, { credentials: 'include' });
+            const res = await fetch(`/api/v1/chat/sessions/${id}/messages`, { credentials: 'include' });
             if (!res.ok) { this.error = 'Could not load conversation.'; return; }
             const data = await res.json();
             this.messages = data.messages || [];
@@ -357,10 +405,13 @@ export const prerender = true;
 
         async send() {
           const text = this.draft.trim();
-          if (!text || this.busy) return;
+          const attIds = this.pendingAttachments.map((a) => a.id).filter(Boolean);
+          if ((!text && !attIds.length) || this.busy) return;
           this.error = '';
           this.draft = '';
-          this.messages.push({ role: 'user', content: text, id: 'u' + Date.now() });
+          const pendingSnap = [...this.pendingAttachments];
+          this.pendingAttachments = [];
+          this.messages.push({ role: 'user', content: text || ' ', id: 'u' + Date.now(), attachments: pendingSnap });
           this.busy = true;
           this.scrollBottom();
 
@@ -369,21 +420,13 @@ export const prerender = true;
             if (!sid) {
               if (!this.defaultAgent) { this.error = 'No assistant selected. Pick one above.'; await this.rollback(text); return; }
               const agent = this.agents.find((a) => a.id === this.defaultAgent.id) || this.defaultAgent;
-              const createRes = await fetch('/api/v1/playground/sessions', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-                body: JSON.stringify({ agent_id: agent.id, metadata: { source: 'end-user-chat' } }),
-              });
-              if (!createRes.ok) { this.error = 'Could not start a conversation.'; await this.rollback(text); return; }
-              const created = await createRes.json();
-              sid = created.session_id;
-              this.sessionId = sid;
-              history.replaceState({}, '', '/app/?session=' + sid);
-              await this.loadSessions();
+              sid = await this.createSession(agent);
+              if (!sid) { await this.rollback(text); return; }
             }
 
             const session = this.sessions.find((x) => x.id === sid);
             const agentId = session?.agentId || this.defaultAgent?.id || null;
-            const body = { message: text };
+            const body = { message: text || ' ', attachment_ids: attIds };
 
             let ok;
             if (agentId) {
@@ -393,7 +436,7 @@ export const prerender = true;
               });
               ok = await this.consumeSSE(runRes);
             } else {
-              const runRes = await fetch(`/api/v1/playground/sessions/${sid}/run`, {
+              const runRes = await fetch(`/api/v1/chat/sessions/${sid}/run`, {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
                 body: JSON.stringify(body),
               });
@@ -422,7 +465,7 @@ export const prerender = true;
         async refreshAfterSend(sid) {
           try {
             this.busy = false;
-            const res = await fetch(`/api/v1/playground/sessions/${sid}/messages`, { credentials: 'include' });
+            const res = await fetch(`/api/v1/chat/sessions/${sid}/messages`, { credentials: 'include' });
             if (res.ok) {
               const data = await res.json();
               this.messages = data.messages || [];
@@ -474,6 +517,78 @@ export const prerender = true;
         onKeydown(e) {
           if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.send(); }
         },
+
+        pickFiles() {
+          const el = this.$refs && this.$refs.fileInput;
+          if (el) el.click();
+        },
+        clearPending() {
+          (this.pendingAttachments || []).forEach((a) => { if (a.preview) URL.revokeObjectURL(a.preview); });
+          this.pendingAttachments = [];
+        },
+        removePending(i) {
+          const gone = this.pendingAttachments.splice(i, 1)[0];
+          if (gone && gone.preview) URL.revokeObjectURL(gone.preview);
+        },
+        async onFiles(ev) {
+          const input = ev && ev.target;
+          const files = input && input.files ? [...input.files] : [];
+          if (files.length) await this.uploadFiles(files);
+          if (input) input.value = '';
+        },
+        async uploadFiles(fileList) {
+          let sid = this.sessionId;
+          if (!sid) {
+            const agent = this.defaultAgent || (this.agents.length ? this.agents[0] : null);
+            if (!agent) { this.error = 'No assistant selected. Pick one above.'; return; }
+            const created = await this.createSession(agent);
+            if (!created) return;
+            sid = created;
+          }
+          for (const file of fileList) {
+            if (!file.type || !file.type.startsWith('image/')) {
+              this.error = 'Only images are supported (PNG, JPEG, WebP, GIF).';
+              continue;
+            }
+            if (file.size > 25 * 1024 * 1024) {
+              this.error = 'File too large: ' + file.name + ' (max 25 MB).';
+              continue;
+            }
+            const fd = new FormData();
+            fd.append('file', file);
+            try {
+              const res = await fetch(`/api/v1/chat/sessions/${sid}/attachments`, {
+                method: 'POST', body: fd, credentials: 'include',
+              });
+              if (!res.ok) { this.error = 'Could not upload ' + file.name + '.'; continue; }
+              const data = await res.json();
+              this.pendingAttachments.push({
+                id: data.id, name: data.file_name || file.name,
+                type: data.content_type || file.type,
+                preview: URL.createObjectURL(file),
+                download_url: data.download_url,
+              });
+            } catch (_e) { this.error = 'Could not upload ' + file.name + '.'; }
+          }
+        },
+
+        async createSession(agent) {
+          try {
+            const createRes = await fetch('/api/v1/chat/sessions', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+              body: JSON.stringify({ agent_id: agent.id, metadata: { source: 'end-user-chat' } }),
+            });
+            if (!createRes.ok) { this.error = 'Could not start a conversation.'; return null; }
+            const created = await createRes.json();
+            const sid = created.session_id;
+            this.sessionId = sid;
+            this.messages = [];
+            history.replaceState({}, '', '/app/?session=' + sid);
+            await this.loadSessions();
+            return sid;
+          } catch (_e) { this.error = 'Could not start a conversation.'; return null; }
+        },
+
         scrollBottom() {
           const el = this.$refs && this.$refs.transcript;
           if (el) el.scrollTop = el.scrollHeight;

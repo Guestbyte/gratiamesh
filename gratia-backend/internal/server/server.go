@@ -144,6 +144,7 @@ func (s *Server) setupRoutes() {
 	s.registerSettingsRoutes(deps)
 	s.registerDashboardRoutes(deps)
 	s.registerPlaygroundRoutes(deps)
+	s.registerChatRoutes(deps)
 	s.registerUserRoutes(deps)
 	s.registerKnowledgeRoutes(deps)
 	s.registerDatasourceRoutes(deps)
