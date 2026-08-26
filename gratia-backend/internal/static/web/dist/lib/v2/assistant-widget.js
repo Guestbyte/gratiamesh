@@ -1,0 +1,381 @@
+document.addEventListener('alpine:init', () => {
+  window.Alpine.data('g2AssistantWidget', () => ({
+    // Gate
+    visible: false,
+    ready: false,
+    agentId: '',
+    llmId: '',
+    gateReason: '',
+
+    // Panel
+    open: false,
+    loading: false,
+
+    // Chat
+    sessionId: '',
+    messages: [],
+    draft: '',
+    busy: false,
+    chatError: '',
+    pendingAttachments: [],
+
+    suggestions: [
+      { id: 'health', label: 'System status', text: 'Show the health and overall status of this instance.' },
+      { id: 'agents', label: 'List agents', text: 'List all agents and their configuration.' },
+      { id: 'metrics', label: 'Metrics overview', text: 'Show the metrics overview and usage KPIs.' },
+    ],
+
+    t(key, fallback, params) {
+      return window.t ? window.t(key, fallback, params) : (fallback || key);
+    },
+    notify(message, type) {
+      if (window.sofiaToast) { window.sofiaToast({ message, type: type || 'info' }); return; }
+    },
+
+    // Minimal safe Markdown renderer (tables, headings, code, emphasis, lists).
+    // Input is HTML-escaped first, then transformed, so no raw HTML passes through.
+    md(text) {
+      if (!text) return '';
+      const src = String(text);
+      const esc = (s) =>
+        String(s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+
+      let html = esc(src);
+
+      // Fenced code blocks first: keep them verbatim.
+      html = html.replace(/```([^\n`]*)```/g, (m, lang) => {
+        const code = m.slice(3, -3).replace(/\n?$/, '');
+        const l = lang && lang.trim();
+        return '<pre class="g2-aw-md__pre"><code' + (l ? ' class="lang-' + l + '"' : '') + '>' + esc(code) + '</code></pre>';
+      });
+
+      // Tables: | a | b | / |---|---| / | 1 | 2 |
+      const lines = html.split('\n');
+      for (let i = 0; i < lines.length; i++) {
+        if (!lines[i].includes('|')) continue;
+        let j = i;
+        while (j < lines.length && lines[j].includes('|')) j++;
+        const blockLines = lines.slice(i, j);
+        if (blockLines.length < 2) continue;
+        const isSep = (l) => /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(l) && l.includes('-');
+        if (!isSep(blockLines[1])) continue;
+        const header = blockLines[0];
+        const body = blockLines.slice(2).filter((l) => !isSep(l));
+        if (body.length === 0) continue;
+        const cell = (c) => '<td>' + this.mdInline(c.trim().replace(/^\|/, '').replace(/\|$/, '')) + '</td>';
+        const colsOf = (l) => l.split('|');
+        const hcells = colsOf(header).filter((c) => c.trim() !== '' || colsOf(header).length === 2);
+        const th = hcells.map((c) => '<th>' + this.mdInline(c.trim()) + '</th>').join('');
+        let trs = '';
+        for (const l of body) {
+          const cells = colsOf(l).filter((c) => c.trim() !== '' || colsOf(header).length === 2);
+          trs += '<tr>' + cells.map((x) => cell(x)).join('') + '</tr>';
+        }
+        const tbl = '<table class="g2-aw-md__table"><thead><tr>' + th + '</tr></thead><tbody>' + trs + '</tbody></table>';
+        lines.splice(i, j - i, tbl);
+        i += 0;
+      }
+      html = lines.join('\n');
+
+      // Headings
+      html = html.replace(/^######\s+(.*)$/gm, (m, t) => '<h6>' + this.mdInline(t) + '</h6>');
+      html = html.replace(/^#####\s+(.*)$/gm, (m, t) => '<h5>' + this.mdInline(t) + '</h5>');
+      html = html.replace(/^####\s+(.*)$/gm, (m, t) => '<h4>' + this.mdInline(t) + '</h4>');
+      html = html.replace(/^###\s+(.*)$/gm, (m, t) => '<h3>' + this.mdInline(t) + '</h3>');
+      html = html.replace(/^##\s+(.*)$/gm, (m, t) => '<h2>' + this.mdInline(t) + '</h2>');
+      html = html.replace(/^#\s+(.*)$/gm, (m, t) => '<h1>' + this.mdInline(t) + '</h1>');
+
+      // Unordered lists (lines starting with - or *)
+      const lists = [];
+      const ulRe = /(^|\n)((?:[ \t]*[-*][ \t]+[^\n]*\n?)+)/g;
+      html = html.replace(ulRe, (m, lead, body) => {
+        const items = body.split('\n').filter((l) => l.trim()).map((l) => {
+          const li = l.replace(/^\s*[-*]\s+/, '');
+          return '<li>' + this.mdInline(li) + '</li>';
+        }).join('');
+        return lead + '<ul class="g2-aw-md__ul">' + items + '</ul>';
+      });
+
+      // Ordered lists
+      html = html.replace(/(^|\n)((?:[ \t]*\d+[.)][ \t]+[^\n]*\n?)+)/g, (m, lead, body) => {
+        const items = body.split('\n').filter((l) => l.trim()).map((l) => {
+          const li = l.replace(/^\s*\d+[.)]\s+/, '');
+          return '<li>' + this.mdInline(li) + '</li>';
+        }).join('');
+        return lead + '<ol class="g2-aw-md__ol">' + items + '</ol>';
+      });
+
+      // Paragraphs + line breaks
+      const blocks = html.split(/\n{2,}/);
+      html = blocks.map((b) => {
+        const t = b.replace(/\n+/g, '<br>');
+        if (/^\s*<(h[1-6]|ul|ol|pre|table)/.test(t)) return t;
+        return '<p class="g2-aw-md__p">' + t + '</p>';
+      }).join('\n');
+
+      return html;
+    },
+
+    mdInline(s) {
+      return String(s || '')
+        .replace(/`([^`]+)`/g, '<code class="g2-aw-md__code">$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/__([^_]+)__/g, '<strong>$1</strong>')
+        .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    },
+
+    get canSend() {
+      return !!this.draft.trim() || !!this.pendingAttachments.length;
+    },
+
+    async init() {
+      this.loadStored();
+      await this.probe();
+      if (this.visible && this.open) this.ensureSession();
+    },
+
+    loadStored() {
+      try {
+        const raw = localStorage.getItem('gm.v2.assistant');
+        if (raw) {
+          const s = JSON.parse(raw);
+          this.agentId = s.agentId || '';
+          this.sessionId = s.sessionId || '';
+        }
+      } catch (_e) {}
+    },
+    saveStored() {
+      try {
+        localStorage.setItem('gm.v2.assistant', JSON.stringify({ agentId: this.agentId, sessionId: this.sessionId }));
+      } catch (_e) {}
+    },
+
+    // Probe: role admin + assistant ready via dedicated endpoint (fallback to agents list).
+    async probe() {
+      // 1) Non-admin users: hide silently.
+      const me = await this.fetchJSON('/api/v1/auth/me');
+      if (!me || (me.role && me.role !== 'admin')) return;
+
+      // 2) Assistant readiness.
+      const status = await this.fetchJSON('/api/v1/platform/assistant');
+      if (status && typeof status.ready === 'boolean') {
+        this.ready = status.ready;
+        this.gateReason = status.reason || '';
+        if (this.ready) { this.agentId = status.agentId || ''; this.llmId = status.llmId || ''; }
+      } else {
+        // Fallback: find gratia-assistant in the agents list.
+        const agents = await this.fetchJSON('/api/v1/agents');
+        const list = Array.isArray(agents) ? agents : (agents && agents.agents) || [];
+        const asst = list.find((a) => a.indicator === 'gratia-assistant');
+        if (asst && asst.enabled && asst.llmId) {
+          this.ready = true;
+          this.agentId = asst.id;
+          this.llmId = asst.llmId;
+        }
+      }
+
+      this.visible = this.ready && !!this.agentId;
+    },
+
+    async fetchJSON(url, options) {
+      try {
+        const res = await fetch(url, { credentials: 'include', ...options });
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (_e) { return null; }
+    },
+
+    toggle() {
+      this.open = !this.open;
+      if (this.open) this.ensureSession();
+    },
+
+    async ensureSession() {
+      if (this.sessionId) {
+        if (!this.messages.length) await this.loadMessages();
+        return;
+      }
+      if (!this.agentId || this.busy) return;
+      this.loading = true;
+      this.chatError = '';
+      try {
+        const res = await fetch('/api/v1/playground/sessions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            agent_id: this.agentId,
+            title: 'Admin assistant',
+            metadata: { source: 'admin-assistant-widget' },
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          this.chatError = data.error || this.t('assistantWidget.startFailed', 'Could not start the conversation.');
+          return;
+        }
+        this.sessionId = data.session_id || data.id || '';
+        this.saveStored();
+        await this.loadMessages();
+      } catch (_e) {
+        this.chatError = this.t('assistantWidget.connectionError', 'Connection error.');
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async loadMessages() {
+      if (!this.sessionId) return;
+      this.loading = true;
+      try {
+        const res = await fetch('/api/v1/playground/sessions/' + this.sessionId + '/messages', { credentials: 'include' });
+        const data = res.ok ? await res.json() : [];
+        this.messages = Array.isArray(data) ? data : (data.messages || []);
+      } catch (_e) {
+        this.messages = this.messages || [];
+      } finally {
+        this.loading = false;
+        this.scrollToEnd();
+      }
+    },
+
+    async newConversation() {
+      if (this.busy) return;
+      const wasOpen = this.open;
+      if (this.sessionId) {
+        try {
+          await fetch('/api/v1/playground/sessions/' + this.sessionId, { method: 'DELETE', credentials: 'include' });
+        } catch (_e) {}
+      }
+      this.sessionId = '';
+      this.messages = [];
+      this.draft = '';
+      this.chatError = '';
+      this.pendingAttachments = [];
+      this.saveStored();
+      if (wasOpen) await this.ensureSession();
+    },
+
+    async quickStart(text) {
+      this.draft = text;
+      await this.send();
+    },
+
+    msgAttachments(m) {
+      return (m && (m.attachments || m.Attachments)) || [];
+    },
+    attachmentURL(att) {
+      if (!att) return '';
+      return att.download_url || att.url || (att.id ? '/api/v1/playground/attachments/' + att.id : '');
+    },
+
+    onEnter(e) {
+      if (e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      this.send();
+    },
+    onFilesSelected(ev) {
+      const input = ev && ev.target;
+      const files = input && input.files ? [...input.files] : [];
+      if (files.length) this.uploadFiles(files);
+      if (input) input.value = '';
+    },
+    async uploadFiles(fileList) {
+      if (!this.sessionId || this.busy) return;
+      for (const file of fileList) {
+        if (!file.type || !file.type.startsWith('image/')) {
+          this.notify(this.t('assistantWidget.imagesOnly', 'Only images are supported (PNG, JPEG, WebP, GIF).'), 'warning');
+          continue;
+        }
+        if (file.size > 25 * 1024 * 1024) {
+          this.notify(this.t('assistantWidget.fileTooLarge', 'File too large: {name} (max 25 MB)', { name: file.name }), 'warning');
+          continue;
+        }
+        const fd = new FormData();
+        fd.append('file', file);
+        try {
+          const res = await fetch('/api/v1/playground/sessions/' + this.sessionId + '/attachments', {
+            method: 'POST', body: fd, credentials: 'include',
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error || res.statusText || 'upload failed');
+          }
+          const data = await res.json();
+          this.pendingAttachments.push({
+            id: data.id,
+            name: data.file_name || file.name,
+            type: data.content_type || file.type,
+            preview: data.download_url || URL.createObjectURL(file),
+            download_url: data.download_url,
+          });
+        } catch (err) {
+          this.notify(this.t('assistantWidget.uploadFailed', 'Failed to upload {name}: {error}', {
+            name: file.name, error: (err && err.message) || String(err),
+          }), 'error');
+        }
+      }
+    },
+
+    scrollToEnd() {
+      this.$nextTick(() => {
+        const el = this.$refs && this.$refs.body;
+        if (el) el.scrollTop = el.scrollHeight;
+      });
+    },
+
+    async send() {
+      const text = this.draft.trim();
+      const attIds = this.pendingAttachments.map((a) => a.id).filter(Boolean);
+      if ((!text && !attIds.length) || this.busy) return;
+      await this.ensureSession();
+      if (!this.sessionId) return;
+
+      this.busy = true;
+      this.chatError = '';
+      this.draft = '';
+      const pendingSnap = [...this.pendingAttachments];
+      this.pendingAttachments = [];
+      const optimistic = {
+        role: 'user', content: text, _optimistic: true,
+        attachments: pendingSnap.map((a) => ({
+          id: a.id, file_name: a.name, content_type: a.type, download_url: a.download_url || a.preview,
+        })),
+      };
+      this.messages.push(optimistic);
+      this.scrollToEnd();
+
+      try {
+        const res = await fetch('/api/v1/agents/' + this.agentId + '/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ session_id: this.sessionId, message: text || ' ', attachment_ids: attIds }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          this.chatError = data.error || this.t('assistantWidget.runFailed', 'The assistant failed to reply.');
+          this.messages = this.messages.filter((m) => m !== optimistic);
+          this.draft = text;
+          this.pendingAttachments = pendingSnap;
+          return;
+        }
+        pendingSnap.forEach((a) => { if (a.preview && a.preview.startsWith('blob:')) URL.revokeObjectURL(a.preview); });
+        await this.loadMessages();
+      } catch (_e) {
+        this.chatError = this.t('assistantWidget.sendConnectionError', 'Connection error while sending.');
+        this.messages = this.messages.filter((m) => m !== optimistic);
+        this.draft = text;
+        this.pendingAttachments = pendingSnap;
+      } finally {
+        this.busy = false;
+        this.scrollToEnd();
+      }
+    },
+  }));
+});

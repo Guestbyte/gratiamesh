@@ -27,6 +27,32 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodGet, "/api/v1/agents/by-indicator/{indicator}", deps.withAuth(http.HandlerFunc(handlers.GetAgentByIndicator)), &docs.Route{
+		Summary:     "Obtener agente por indicator",
+		Description: "Devuelve un agente buscado por su indicator (por ejemplo gratia-assistant).",
+		OperationID: "getAgentByIndicator",
+		Tags:        []string{"Agents"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{docs.PathParam("indicator", "Indicator del agente")},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Agente", Value: docs.GenericObject()},
+			http.StatusNotFound:     {Description: "No existe", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/platform/assistant", deps.withAuth(http.HandlerFunc(handlers.GetPlatformAssistantStatus)), &docs.Route{
+		Summary:     "Estado del asistente de plataforma",
+		Description: "Indica si el agente gratia-assistant está listo para operar (admin, enabled y con LLM asignado). Requiere rol admin.",
+		OperationID: "getPlatformAssistantStatus",
+		Tags:        []string{"Platform"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Estado del asistente", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
 	s.registerRoute(http.MethodPost, "/api/v1/agents/{id}/run", deps.withAuth(http.HandlerFunc(handlers.RunAgent)), &docs.Route{
 		Summary:     "Ejecutar agente",
 		Description: "Ejecuta un turno del agente con memoria, tools y posible delegaci?n a sub-agentes. Con async=true devuelve 202 y run_id.",

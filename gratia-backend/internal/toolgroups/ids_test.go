@@ -22,4 +22,12 @@ func TestPlatformGroupForName(t *testing.T) {
 	if _, ok := PlatformGroupForName("add"); ok {
 		t.Fatal("non-gm should not map")
 	}
+	id, ok = PlatformGroupForName("gm_get_app_settings")
+	if !ok || id != PlatformReadID {
+		t.Fatalf("gm_get_app_settings => %v %v", id, ok)
+	}
+	id, ok = PlatformGroupForName("gm_update_app_settings")
+	if !ok || id != PlatformWriteID {
+		t.Fatalf("gm_update_app_settings => %v %v", id, ok)
+	}
 }

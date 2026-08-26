@@ -1,6 +1,8 @@
 package platformassist
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -30,5 +32,51 @@ func TestLoadCatalog(t *testing.T) {
 	}
 	if !seen["gm_health"] || !seen["gm_list_buckets"] {
 		t.Fatalf("expected core gm_* tools in catalog")
+	}
+	if !seen["gm_get_app_settings"] || !seen["gm_update_app_settings"] {
+		t.Fatal("expected gm_get_app_settings and gm_update_app_settings in catalog")
+	}
+	var getAction, updateAction string
+	for _, tool := range c.Tools {
+		switch tool.Name {
+		case "gm_get_app_settings":
+			getAction = tool.Config.Action
+		case "gm_update_app_settings":
+			updateAction = tool.Config.Action
+		}
+	}
+	if getAction != "settings.get" || updateAction != "settings.update" {
+		t.Fatalf("settings actions: get=%q update=%q", getAction, updateAction)
+	}
+	haveRead, haveWrite := false, false
+	for _, g := range c.ToolGroups {
+		if g == "gratia-platform-read" {
+			haveRead = true
+		}
+		if g == "gratia-platform-write" {
+			haveWrite = true
+		}
+	}
+	if !haveRead || !haveWrite {
+		t.Fatalf("assistant tool_groups=%v", c.ToolGroups)
+	}
+	if !strings.Contains(c.Agent.SystemPrompt, "gm_get_app_settings") {
+		t.Fatal("system_prompt should mention gm_get_app_settings")
+	}
+	var policy struct {
+		ToolCore []string `json:"tool_core"`
+	}
+	if err := json.Unmarshal(c.Agent.ContextPolicy, &policy); err != nil {
+		t.Fatalf("context_policy: %v", err)
+	}
+	coreOK := false
+	for _, name := range policy.ToolCore {
+		if name == "gm_get_app_settings" {
+			coreOK = true
+			break
+		}
+	}
+	if !coreOK {
+		t.Fatalf("tool_core missing gm_get_app_settings: %v", policy.ToolCore)
 	}
 }

@@ -22,6 +22,9 @@ type ListSessionsResponse struct {
 }
 
 // ListChatSessions returns the caller's own sessions, newest first.
+// Sessions authored by the admin-assistant widget (metadata.source ===
+// "admin-assistant-widget") are excluded unless ?include_widget=1 is passed,
+// so the widget's internal chats do not clutter the Playground list.
 // 100-row cap mirrors the SPA pagination; older sessions are reachable
 // via dedicated /history endpoints (out of scope here).
 func ListChatSessions(w http.ResponseWriter, r *http.Request) {
@@ -48,6 +51,18 @@ func ListChatSessions(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/chat_sessions", err)
 		return
+	}
+
+	includeWidget := r.URL.Query().Get("include_widget") == "1"
+	if !includeWidget {
+		filtered := sessions[:0]
+		for _, s := range sessions {
+			if sessionMetadataSource(s.Metadata) == AdminAssistantSource {
+				continue
+			}
+			filtered = append(filtered, s)
+		}
+		sessions = filtered
 	}
 
 	w.Header().Set("Content-Type", "application/json")

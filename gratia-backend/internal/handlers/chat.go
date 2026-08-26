@@ -17,10 +17,30 @@ type CreateSessionResponse struct {
 	SessionID uuid.UUID `json:"session_id"`
 }
 
+// AdminAssistantSource marks chat sessions created by the admin assistant
+// widget (v2) so the Playground list can exclude them unless requested.
+const AdminAssistantSource = "admin-assistant-widget"
+
+// sessionMetadataSource reads the "source" key from a session's jsonb metadata.
+func sessionMetadataSource(metadata []byte) string {
+	if len(metadata) == 0 {
+		return ""
+	}
+	var m map[string]interface{}
+	if err := json.Unmarshal(metadata, &m); err != nil {
+		return ""
+	}
+	if src, ok := m["source"].(string); ok {
+		return src
+	}
+	return ""
+}
+
 type CreateSessionRequest struct {
-	AgentID string `json:"agent_id"`
-	LLMID   string `json:"llm_id"`
-	Title   string `json:"title,omitempty"`
+	AgentID  string                 `json:"agent_id"`
+	LLMID    string                 `json:"llm_id"`
+	Title    string                 `json:"title,omitempty"`
+	Metadata map[string]interface{} `json:"metadata,omitempty"`
 }
 
 func CreateChatSession(w http.ResponseWriter, r *http.Request) {
@@ -50,10 +70,15 @@ func CreateChatSession(w http.ResponseWriter, r *http.Request) {
 	}
 
 	queries := db.New(db.Pool)
+	metadata := []byte("{}")
+	if len(req.Metadata) > 0 {
+		metadata, _ = json.Marshal(req.Metadata)
+	}
+
 	params := db.CreateChatSessionParams{
 		UserID:   userID,
 		Title:    pgtype.Text{String: req.Title, Valid: req.Title != ""},
-		Metadata: []byte("{}"),
+		Metadata: metadata,
 	}
 
 	if hasAgent {
