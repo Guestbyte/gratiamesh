@@ -262,6 +262,18 @@ Plan: `.omo/plans/gratiamesh-refactor-plan.md` · **Paralelo con Demo Fase 2** �
 
 ---
 
+## Context policy F0–F3 (2026-08-26)
+
+| Ítem | Nota |
+|------|------|
+| F0 sliding window (últimos N) + `ChatMemoryLimit` | ✅ `ListChatMessagesForModel` · supervisor |
+| F1 `agents.context_policy` trim/prune/summary/RAG | ✅ `internal/agents/contextpolicy` · mig `00054` |
+| F2 Tool RAG core + keyword top-k | ✅ `tool_retrieval` · assistant semantic |
+| F3 `gm_compact_session` | ✅ `sessions.compact` |
+| Plan | [`PLAN_CONTEXT_POLICY.md`](PLAN_CONTEXT_POLICY.md) |
+
+---
+
 ## Platform assistant en cada deploy (2026-08-25)
 
 | Ítem | Nota |
@@ -273,6 +285,39 @@ Plan: `.omo/plans/gratiamesh-refactor-plan.md` · **Paralelo con Demo Fase 2** �
 
 ---
 
+## Autoscaler interno (fases 0–3 · 2026-08-26)
+
+| Ítem | Nota |
+|------|------|
+| Fase 0 fundamentos | ✅ `operator.Scale`/`GetReplicas` · `DecideWorker` · mig `00055` · `autoscaling_events` |
+| Fase 1 worker | ✅ cola+edad · `AutoscaleReconcileJob` · settings JSONB + UI kill-switch/dry-run · Helm SA/RBAC worker |
+| Fase 2 sandbox | ✅ agg `tool_invocations` · `DecideSandbox` · `config.autoscaling` · scale-to-zero opt-in · UI Deploy · mig `00057` |
+| Fase 3 API | ✅ `HTTPLoadSampler` · `autoscaling_live_signals` (mig `00058`) · `DecideAPI`/`ReconcileAPI` · exclusión mutua HPA en DEPLOY |
+| Plan | [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md) |
+| Smoke | dry-run worker · sandbox invokes · API dry-run vía señal flush |
+
+**Siguiente:** fase 4 hardening (Operate events UI, métricas Prometheus del scaler, runbooks).
+
+---
+
+## Admin assistant widget UI v2 (2026-08-26)
+
+| Ítem | Nota |
+|------|------|
+| Gate (admin + assistant ready + LLM) | ✅ FAB en `V2Layout` · `GET /api/v1/platform/assistant` |
+| Chat rico (session sticky, send, nueva conversación) | ✅ `public/lib/v2/assistant-widget.js` · `POST /agents/{id}/run` |
+| Sesiones widget excluidas del Playground | ✅ `metadata.source=admin-assistant-widget` + filtro list |
+| Adjuntos imagen | ✅ upload/attach; exige LLM multimodal (catálogo `preferred_llm=kimi-k2.6`; `deepseek-v4-flash` text-only → 404) |
+| Render Markdown (tablas/headings/code/lists) | ✅ renderer seguro `md()` en el widget · `x-html` |
+| Tools/tokens/latencia ocultos en la vista | ✅ se procesan internamente, no se renderizan |
+| E2E | ✅ `e2e/v2/assistant-widget.spec.ts` (4 passed) |
+| Unit | ✅ `TestSessionMetadataSource` |
+| Plan | [`ASSISTANT_WIDGET_PLAN.md`](ASSISTANT_WIDGET_PLAN.md) |
+
+---
+
 ## Historial de archivo
 
 | **2026-08-18** | Responses API W1–W4 archivado en `TODO_DONE` |
+| **2026-08-26** | Autoscaler interno fases 0–3 |
+| **2026-08-26** | Admin assistant widget UI v2 |

@@ -16,30 +16,33 @@ import (
 // Pointer fields distinguish "client did not send this key" (nil) from
 // "client explicitly sent a value" — including the zero value for the type.
 type Patch struct {
-	AppDisplayName        *string `json:"app_display_name"`
-	ApplicationLogLevel   *string `json:"application_log_level"`
-	MaxConcurrentUpstream *int32  `json:"max_concurrent_upstream"`
-	MaxConcurrentJobs     *int32  `json:"max_concurrent_jobs"`
-	JobRetentionDays      *int32  `json:"job_retention_days"`
-	DefaultChunkSize      *int32  `json:"default_chunk_size"`
-	DefaultChunkOverlap   *int32  `json:"default_chunk_overlap"`
-	RateLimitEnabled      *bool   `json:"rate_limit_enabled"`
-	RateLimitPerMinute    *int32  `json:"rate_limit_per_minute"`
-	DashboardStatsHours   *int32  `json:"dashboard_stats_hours"`
-	KnowledgeS3MaxObjects *int32 `json:"knowledge_s3_max_objects"`
-	KnowledgeS3MaxEnqueue *int32 `json:"knowledge_s3_max_enqueue"`
-	KnowledgeS3EnqueueBatch *int32 `json:"knowledge_s3_enqueue_batch"`
-	KnowledgeIngestMaxPending *int32 `json:"knowledge_ingest_max_pending"`
-	DefaultUserTokenQuota  *json.RawMessage `json:"default_user_token_quota"`
-	DefaultAgentTokenQuota *json.RawMessage `json:"default_agent_token_quota"`
-	DefaultLLMTokenQuota   *json.RawMessage `json:"default_llm_token_quota"`
-	TokenQuotaTimezone     *string          `json:"token_quota_timezone"`
+	AppDisplayName            *string          `json:"app_display_name"`
+	ApplicationLogLevel       *string          `json:"application_log_level"`
+	MaxConcurrentUpstream     *int32           `json:"max_concurrent_upstream"`
+	MaxConcurrentJobs         *int32           `json:"max_concurrent_jobs"`
+	JobRetentionDays          *int32           `json:"job_retention_days"`
+	DefaultChunkSize          *int32           `json:"default_chunk_size"`
+	DefaultChunkOverlap       *int32           `json:"default_chunk_overlap"`
+	RateLimitEnabled          *bool            `json:"rate_limit_enabled"`
+	RateLimitPerMinute        *int32           `json:"rate_limit_per_minute"`
+	DashboardStatsHours       *int32           `json:"dashboard_stats_hours"`
+	KnowledgeS3MaxObjects     *int32           `json:"knowledge_s3_max_objects"`
+	KnowledgeS3MaxEnqueue     *int32           `json:"knowledge_s3_max_enqueue"`
+	KnowledgeS3EnqueueBatch   *int32           `json:"knowledge_s3_enqueue_batch"`
+	KnowledgeIngestMaxPending *int32           `json:"knowledge_ingest_max_pending"`
+	DefaultUserTokenQuota     *json.RawMessage `json:"default_user_token_quota"`
+	DefaultAgentTokenQuota    *json.RawMessage `json:"default_agent_token_quota"`
+	DefaultLLMTokenQuota      *json.RawMessage `json:"default_llm_token_quota"`
+	TokenQuotaTimezone        *string          `json:"token_quota_timezone"`
 	// Extraction (Fase 1 of PLAN_EXTRACTION_INTERNAL.md).
 	ExtractionMode       *string          `json:"extraction_mode"`
 	ExtractionOCREnabled *bool            `json:"extraction_ocr_enabled"`
 	ExtractionOCRLLMID   *json.RawMessage `json:"extraction_ocr_llm_id"`
 	ExtractionOCRConfig  *json.RawMessage `json:"extraction_ocr_config"`
 	ExtractionMaxBytes   *int64           `json:"extraction_max_bytes"`
+	AutoscalingConfig    *json.RawMessage `json:"autoscaling_config"`
+	BrandTheme           *json.RawMessage `json:"brand_theme"`
+	ShowPoweredBy        *bool            `json:"show_powered_by"`
 }
 
 // Apply merges a Patch onto the current row and returns the sqlc params for
@@ -160,38 +163,114 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		extractionMaxBytes = ClampInt64(*p.ExtractionMaxBytes, ExtractionMaxBytesMin, ExtractionMaxBytesMax)
 	}
 
-	return db.UpdateAppSettingsParams{
-		CurrentEmbeddingModel: row.CurrentEmbeddingModel,
-		PendingEmbeddingModel: row.PendingEmbeddingModel,
-		LogLevel:              logLevel,
-		MaxConcurrentUpstream: maxUpstream,
-		MaxConcurrentJobs:     maxJobs,
-		JobRetentionDays:      jobRetention,
-		DefaultChunkSize:      chunkSize,
-		DefaultChunkOverlap:   chunkOverlap,
-		HnswM:                 row.HnswM,
-		HnswEfConstruction:    row.HnswEfConstruction,
-		HnswEfSearch:          row.HnswEfSearch,
-		RateLimitEnabled:      rateEnabled,
-		RateLimitPerMinute:    ratePerMin,
-		BrandingName:          brandingName,
-		BrandingLogoURL:       row.BrandingLogoURL,
-		LLMProviderDefaults:   row.LLMProviderDefaults,
-		DashboardStatsHours:   dashboardHours,
-		KnowledgeS3MaxObjects: s3MaxObj,
-		KnowledgeS3MaxEnqueue: s3MaxEnq,
-		KnowledgeS3EnqueueBatch: s3Batch,
-		KnowledgeIngestMaxPending: s3Pending,
-		DefaultUserTokenQuota:  userQuota,
-		DefaultAgentTokenQuota: agentQuota,
-		DefaultLLMTokenQuota:   llmQuota,
-		TokenQuotaTimezone:     tz,
-		ExtractionMode:         extractionMode,
-		ExtractionOcrEnabled:   extractionOCREnabled,
-		ExtractionOcrLLMID:     extractionOCRLLM,
-		ExtractionOcrConfig:    extractionOCRConfig,
-		ExtractionMaxBytes:     extractionMaxBytes,
+	autoscalingCfg := row.AutoscalingConfig
+	if p.AutoscalingConfig != nil {
+		autoscalingCfg = normalizeAutoscalingConfig(*p.AutoscalingConfig)
 	}
+
+	brandTheme := row.BrandTheme
+	if p.BrandTheme != nil {
+		brandTheme = normalizeBrandTheme(*p.BrandTheme)
+	}
+
+	showPoweredBy := row.ShowPoweredBy
+	if p.ShowPoweredBy != nil {
+		showPoweredBy = *p.ShowPoweredBy
+	}
+
+	return db.UpdateAppSettingsParams{
+		CurrentEmbeddingModel:     row.CurrentEmbeddingModel,
+		PendingEmbeddingModel:     row.PendingEmbeddingModel,
+		LogLevel:                  logLevel,
+		MaxConcurrentUpstream:     maxUpstream,
+		MaxConcurrentJobs:         maxJobs,
+		JobRetentionDays:          jobRetention,
+		DefaultChunkSize:          chunkSize,
+		DefaultChunkOverlap:       chunkOverlap,
+		HnswM:                     row.HnswM,
+		HnswEfConstruction:        row.HnswEfConstruction,
+		HnswEfSearch:              row.HnswEfSearch,
+		RateLimitEnabled:          rateEnabled,
+		RateLimitPerMinute:        ratePerMin,
+		BrandingName:              brandingName,
+		BrandingLogoURL:           row.BrandingLogoURL,
+		LLMProviderDefaults:       row.LLMProviderDefaults,
+		DashboardStatsHours:       dashboardHours,
+		KnowledgeS3MaxObjects:     s3MaxObj,
+		KnowledgeS3MaxEnqueue:     s3MaxEnq,
+		KnowledgeS3EnqueueBatch:   s3Batch,
+		KnowledgeIngestMaxPending: s3Pending,
+		DefaultUserTokenQuota:     userQuota,
+		DefaultAgentTokenQuota:    agentQuota,
+		DefaultLLMTokenQuota:      llmQuota,
+		TokenQuotaTimezone:        tz,
+		ExtractionMode:            extractionMode,
+		ExtractionOcrEnabled:      extractionOCREnabled,
+		ExtractionOcrLLMID:        extractionOCRLLM,
+		ExtractionOcrConfig:       extractionOCRConfig,
+		ExtractionMaxBytes:        extractionMaxBytes,
+		AutoscalingConfig:         autoscalingCfg,
+		BrandTheme:                brandTheme,
+		ShowPoweredBy:             showPoweredBy,
+	}
+}
+
+// BrandTheme holds the white-label colour/radius tokens for the end-user chat
+// (PLAN_END_USER_CHAT P2). Only validated hex colours and a fixed radius enum
+// are accepted; free-form CSS is intentionally rejected (OSS MVP).
+type BrandTheme struct {
+	Primary string `json:"primary,omitempty"`
+	Accent  string `json:"accent,omitempty"`
+	Radius  string `json:"radius,omitempty"`
+}
+
+const (
+	brandRadiusSmall = "sm"
+	brandRadiusMed   = "md"
+	brandRadiusLarge = "lg"
+)
+
+var brandThemeDefaults = []byte(`{}`)
+
+// normalizeBrandTheme validates and clamps a submitted brand_theme payload.
+// Unknown keys are dropped; unsupported colours/radius fall back to empty so
+// the UI uses its built-in default palette.
+func normalizeBrandTheme(raw json.RawMessage) []byte {
+	s := strings.TrimSpace(string(raw))
+	if s == "" || s == "null" {
+		return brandThemeDefaults
+	}
+	var in map[string]interface{}
+	if err := json.Unmarshal([]byte(s), &in); err != nil {
+		return brandThemeDefaults
+	}
+	out := map[string]interface{}{}
+	if c, ok := in["primary"].(string); ok && validHexColor(c) {
+		out["primary"] = strings.ToLower(c)
+	}
+	if c, ok := in["accent"].(string); ok && validHexColor(c) {
+		out["accent"] = strings.ToLower(c)
+	}
+	if r, ok := in["radius"].(string); ok {
+		switch r {
+		case brandRadiusSmall, brandRadiusMed, brandRadiusLarge:
+			out["radius"] = r
+		}
+	}
+	b, _ := json.Marshal(out)
+	return b
+}
+
+func validHexColor(s string) bool {
+	if len(s) != 7 || s[0] != '#' {
+		return false
+	}
+	for _, c := range s[1:] {
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			return false
+		}
+	}
+	return true
 }
 
 func encodeQuota(raw json.RawMessage, defaultTZ string) ([]byte, error) {
@@ -250,4 +329,14 @@ func normalizeJSONB(raw json.RawMessage) []byte {
 		return nil
 	}
 	return []byte(s)
+}
+
+func normalizeAutoscalingConfig(raw json.RawMessage) []byte {
+	s := strings.TrimSpace(string(raw))
+	if s == "" || s == "null" {
+		cfg, _ := MarshalAutoscalingDefault()
+		return cfg
+	}
+	// Round-trip through autoscaling.ParseConfig for clamp/defaults.
+	return NormalizeAutoscalingRaw([]byte(s))
 }

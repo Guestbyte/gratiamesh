@@ -128,10 +128,42 @@ export const prerender = true;
                 </div>
               </div>
             </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Accent color</span>
+                <small>Chat button, highlights and accents on the end-user UI (hex #RRGGBB).</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="form.brand_accent" type="color" list="brand-accent-presets" class="g2-input g2-input--color" data-testid="v2-settings-brand-accent" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Corner radius</span>
+                <small>Global shape for the end-user chat components.</small>
+              </div>
+              <div class="g2-row__control">
+                <select x-model="form.brand_radius" class="g2-input g2-input--select" data-testid="v2-settings-brand-radius">
+                  <option value="sm">Small</option>
+                  <option value="md">Medium</option>
+                  <option value="lg">Large</option>
+                </select>
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Show "Powered by GratiaMesh"</span>
+                <small>Display the attribution footer on the end-user chat.</small>
+              </div>
+              <div class="g2-row__control">
+                <label class="g2-switch">
+                  <input type="checkbox" x-model="form.show_powered_by" data-testid="v2-settings-show-powered" />
+                  <span class="g2-switch__track" aria-hidden="true"></span>
+                </label>
+              </div>
+            </div>
           </div>
         </section>
-
-        <!-- ============ RATE LIMIT ============ -->
         <section id="section-rate" data-sec="rate" class="g2-sec">
           <header class="g2-sec__head">
             <span class="g2-sec__icon">
@@ -206,6 +238,115 @@ export const prerender = true;
                 <input x-model.number="form.job_retention_days" type="number" min="1" max="3650" class="g2-input g2-input--num" data-testid="v2-settings-job-retention" />
               </div>
             </div>
+          </div>
+        </section>
+
+        <!-- ============ AUTOSCALING ============ -->
+        <section id="section-autoscaling" data-sec="autoscaling" class="g2-sec">
+          <header class="g2-sec__head">
+            <span class="g2-sec__icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5M10 19V9M16 19v-6M22 19V7"/><path d="M2 19h20"/></svg>
+            </span>
+            <div>
+              <h2 class="g2-sec__title" data-i18n="settings.secAutoscaling">Autoscaling</h2>
+              <p class="g2-sec__desc" data-i18n="settings.descAutoscaling">Internal horizontal scaler for worker (queue) and sandboxes (tool invocations). Disable cluster HPA/KEDA when this is on.</p>
+            </div>
+          </header>
+          <div class="g2-sec__body">
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.autoscalingEnabled">Enable autoscaler</span>
+                <small data-i18n="settings.autoscalingEnabledHint">Global kill-switch. When off, no reconcile jobs run.</small>
+              </div>
+              <div class="g2-row__control">
+                <label class="g2-switch">
+                  <input type="checkbox" x-model="form.as_enabled" data-testid="v2-settings-as-enabled" />
+                  <span class="g2-switch__track"></span>
+                </label>
+              </div>
+            </div>
+            <div class="g2-row" x-show="form.as_enabled" x-cloak>
+              <div class="g2-row__label">
+                <span data-i18n="settings.autoscalingDryRun">Dry run</span>
+                <small data-i18n="settings.autoscalingDryRunHint">Record decisions without changing Deployment replicas.</small>
+              </div>
+              <div class="g2-row__control">
+                <label class="g2-switch">
+                  <input type="checkbox" x-model="form.as_dry_run" data-testid="v2-settings-as-dry-run" />
+                  <span class="g2-switch__track"></span>
+                </label>
+              </div>
+            </div>
+            <div class="g2-row" x-show="form.as_enabled" x-cloak>
+              <div class="g2-row__label">
+                <span data-i18n="settings.autoscalingWorkerMin">Worker min replicas</span>
+                <small data-i18n="settings.autoscalingWorkerMinHint">Never scale the worker below this (phase 1 floor is 1).</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.as_worker_min" type="number" min="1" max="32" class="g2-input g2-input--num" data-testid="v2-settings-as-worker-min" />
+              </div>
+            </div>
+            <div class="g2-row" x-show="form.as_enabled" x-cloak>
+              <div class="g2-row__label">
+                <span data-i18n="settings.autoscalingWorkerMax">Worker max replicas</span>
+                <small data-i18n="settings.autoscalingWorkerMaxHint">Hard cap for queue-driven scale-up.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.as_worker_max" type="number" min="1" max="64" class="g2-input g2-input--num" data-testid="v2-settings-as-worker-max" />
+              </div>
+            </div>
+            <div class="g2-row" x-show="form.as_enabled" x-cloak>
+              <div class="g2-row__label">
+                <span data-i18n="settings.autoscalingTargetJobs">Target jobs per replica</span>
+                <small data-i18n="settings.autoscalingTargetJobsHint">Desired pending jobs each worker replica should absorb.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.as_target_jobs" type="number" min="1" max="100" class="g2-input g2-input--num" data-testid="v2-settings-as-target-jobs" />
+              </div>
+            </div>
+            <div class="g2-row" x-show="form.as_enabled" x-cloak>
+              <div class="g2-row__label">
+                <span data-i18n="settings.autoscalingSandboxDefaults">Sandbox defaults enabled</span>
+                <small data-i18n="settings.autoscalingSandboxDefaultsHint">When on, running sandboxes inherit autoscaling unless they opt out. Prefer per-sandbox enable in Deploy.</small>
+              </div>
+              <div class="g2-row__control">
+                <label class="g2-switch">
+                  <input type="checkbox" x-model="form.as_sb_defaults_enabled" data-testid="v2-settings-as-sb-defaults" />
+                  <span class="g2-switch__track"></span>
+                </label>
+              </div>
+            </div>
+            <div class="g2-row" x-show="form.as_enabled" x-cloak>
+              <div class="g2-row__label">
+                <span data-i18n="settings.autoscalingSandboxMax">Sandbox default max replicas</span>
+                <small data-i18n="settings.autoscalingSandboxMaxHint">Default cap for MCP sandbox Deployments (override per sandbox).</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.as_sb_max" type="number" min="1" max="32" class="g2-input g2-input--num" data-testid="v2-settings-as-sb-max" />
+              </div>
+            </div>
+            <div class="g2-row" x-show="form.as_enabled" x-cloak>
+              <div class="g2-row__label">
+                <span data-i18n="settings.autoscalingAPIEnabled">API autoscaling</span>
+                <small data-i18n="settings.autoscalingAPIEnabledHint">Scale the API Deployment from HTTP p95/RPS/5xx. Disable Helm HPA when on.</small>
+              </div>
+              <div class="g2-row__control">
+                <label class="g2-switch">
+                  <input type="checkbox" x-model="form.as_api_enabled" data-testid="v2-settings-as-api-enabled" />
+                  <span class="g2-switch__track"></span>
+                </label>
+              </div>
+            </div>
+            <div class="g2-row" x-show="form.as_enabled && form.as_api_enabled" x-cloak>
+              <div class="g2-row__label">
+                <span data-i18n="settings.autoscalingAPIMax">API max replicas</span>
+                <small data-i18n="settings.autoscalingAPIMaxHint">Hard cap for API scale-up (min is always ≥ 1).</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.as_api_max" type="number" min="1" max="32" class="g2-input g2-input--num" data-testid="v2-settings-as-api-max" />
+              </div>
+            </div>
+            <p class="g2-sec__note" data-i18n="settings.autoscalingNote">Starts in dry-run. Turn dry-run off only after reviewing autoscaling_events and confirming HPA/KEDA are disabled for the worker.</p>
           </div>
         </section>
 
@@ -449,6 +590,7 @@ export const prerender = true;
           { id: 'general', labelKey: 'settings.navGeneral', label: 'General' },
           { id: 'rate', labelKey: 'settings.navRate', label: 'Rate limit' },
           { id: 'concurrency', labelKey: 'settings.navConcurrency', label: 'Concurrency' },
+          { id: 'autoscaling', labelKey: 'settings.navAutoscaling', label: 'Autoscaling' },
           { id: 'extraction', labelKey: 'settings.navExtraction', label: 'Extraction' },
           { id: 'chunking', labelKey: 'settings.navChunking', label: 'Chunking' },
           { id: 'knowledge', labelKey: 'settings.navKnowledge', label: 'Knowledge sync' },
@@ -486,6 +628,76 @@ export const prerender = true;
             this.form['quota_' + kind + '_period'] = (q && q.period) || 'day';
             this.form['quota_' + kind + '_days'] = (q && q.period_days != null) ? Number(q.period_days) : 30;
             this.form['quota_' + kind + '_tz'] = (q && q.timezone) || data.token_quota_timezone || 'UTC';
+          });
+        },
+        hydrateAutoscaling(data) {
+          const c = this.parseQuota(data.autoscaling_config) || {};
+          const w = (c.worker && typeof c.worker === 'object') ? c.worker : {};
+          const sb = (c.sandbox_defaults && typeof c.sandbox_defaults === 'object') ? c.sandbox_defaults : {};
+          this.form.as_enabled = !!c.enabled;
+          this.form.as_dry_run = c.dry_run !== false;
+          this.form.as_worker_min = Number(w.min_replicas) > 0 ? Number(w.min_replicas) : 1;
+          this.form.as_worker_max = Number(w.max_replicas) > 0 ? Number(w.max_replicas) : 5;
+          this.form.as_target_jobs = Number(w.target_jobs_per_replica) > 0 ? Number(w.target_jobs_per_replica) : 2;
+          this.form.as_sb_defaults_enabled = !!sb.enabled;
+          this.form.as_sb_max = Number(sb.max_replicas) > 0 ? Number(sb.max_replicas) : 3;
+          const api = (c.api && typeof c.api === 'object') ? c.api : {};
+          this.form.as_api_enabled = !!api.enabled;
+          this.form.as_api_max = Number(api.max_replicas) > 0 ? Number(api.max_replicas) : 6;
+          this.form._as_raw = c;
+        },
+        hydrateBrand(data) {
+          const bt = this.parseQuota(data.brand_theme) || {};
+          this.form.brand_accent = typeof bt.accent === 'string' && bt.accent ? bt.accent : '#6366f1';
+          this.form.brand_radius = bt.radius || 'md';
+          this.form.show_powered_by = data.show_powered_by !== false;
+          this.form._brand_raw = bt;
+        },
+        brandPayload() {
+          const raw = (this.form._brand_raw && typeof this.form._brand_raw === 'object') ? this.form._brand_raw : {};
+          const out = Object.assign({}, raw);
+          const accent = String(this.form.brand_accent || '').trim();
+          out.accent = /^#[0-9a-fA-F]{6}$/.test(accent) ? accent.toLowerCase() : '';
+          out.radius = this.form.brand_radius || 'md';
+          return out;
+        },
+        autoscalingPayload() {
+          const base = (this.form._as_raw && typeof this.form._as_raw === 'object')
+            ? JSON.parse(JSON.stringify(this.form._as_raw))
+            : {};
+          const worker = (base.worker && typeof base.worker === 'object') ? base.worker : {};
+          const sbDef = (base.sandbox_defaults && typeof base.sandbox_defaults === 'object') ? base.sandbox_defaults : {};
+          let minR = parseInt(this.form.as_worker_min, 10);
+          let maxR = parseInt(this.form.as_worker_max, 10);
+          let target = parseInt(this.form.as_target_jobs, 10);
+          let sbMax = parseInt(this.form.as_sb_max, 10);
+          let apiMax = parseInt(this.form.as_api_max, 10);
+          if (!Number.isFinite(minR) || minR < 1) minR = 1;
+          if (!Number.isFinite(maxR) || maxR < 1) maxR = 5;
+          if (maxR < minR) maxR = minR;
+          if (!Number.isFinite(target) || target < 1) target = 2;
+          if (!Number.isFinite(sbMax) || sbMax < 1) sbMax = 3;
+          if (!Number.isFinite(apiMax) || apiMax < 1) apiMax = 6;
+          const api = (base.api && typeof base.api === 'object') ? base.api : {};
+          return Object.assign({}, base, {
+            enabled: !!this.form.as_enabled,
+            dry_run: !!this.form.as_dry_run,
+            worker: Object.assign({}, worker, {
+              enabled: worker.enabled !== false,
+              min_replicas: minR,
+              max_replicas: maxR,
+              target_jobs_per_replica: target,
+            }),
+            sandbox_defaults: Object.assign({}, sbDef, {
+              enabled: !!this.form.as_sb_defaults_enabled,
+              max_replicas: sbMax,
+              min_replicas: Number(sbDef.min_replicas) >= 0 ? Number(sbDef.min_replicas) : 1,
+            }),
+            api: Object.assign({}, api, {
+              enabled: !!this.form.as_api_enabled,
+              max_replicas: apiMax,
+              min_replicas: Number(api.min_replicas) >= 1 ? Number(api.min_replicas) : 1,
+            }),
           });
         },
         quotaPayload(kind) {
@@ -530,6 +742,9 @@ export const prerender = true;
             default_user_token_quota: this.quotaPayload('user'),
             default_agent_token_quota: this.quotaPayload('agent'),
             default_llm_token_quota: this.quotaPayload('llm'),
+            autoscaling_config: this.autoscalingPayload(),
+            brand_theme: this.brandPayload(),
+            show_powered_by: !!this.form.show_powered_by,
           };
         },
 
@@ -540,6 +755,8 @@ export const prerender = true;
             const data = await res.json();
             this.form = Object.assign({}, data);
             this.hydrateQuotas(data);
+            this.hydrateAutoscaling(data);
+            this.hydrateBrand(data);
             this.avatarUrl = data.avatar_url || '';
             this.orig = JSON.stringify(this.serialize());
             this.dirty = false;
@@ -565,6 +782,8 @@ export const prerender = true;
             if (saved) {
               this.form = Object.assign({}, saved);
               this.hydrateQuotas(saved);
+              this.hydrateAutoscaling(saved);
+              this.hydrateBrand(saved);
             }
             this.orig = JSON.stringify(this.serialize());
             this.dirty = false;

@@ -12,6 +12,9 @@ SELECT * FROM gratia.sandboxes WHERE name = $1;
 -- name: ListSandboxes :many
 SELECT * FROM gratia.sandboxes ORDER BY name;
 
+-- name: ListRunningSandboxes :many
+SELECT * FROM gratia.sandboxes WHERE status = 'running' ORDER BY name;
+
 -- name: UpdateSandbox :one
 UPDATE gratia.sandboxes
 SET name = $2,

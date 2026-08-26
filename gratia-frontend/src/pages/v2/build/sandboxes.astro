@@ -280,6 +280,23 @@ export const prerender = true;
             <input x-model.number="deployForm.replicas" type="number" min="0" max="10" required class="g2-input" :title="t('sandboxes.replicasHint', '0 = stopped after deploy (prefer Stop). Typical: 1–3.')" />
             <p class="g2-field__hint" x-text="t('sandboxes.replicasHint', '0 = stopped after deploy (prefer Stop). Typical: 1–3.')"></p>
           </label>
+          <label class="g2-field g2-field--check" :title="t('sandboxes.autoscaleHint', 'Let GratiaMesh scale replicas from tool invocations (Settings → Autoscaling must be on).')">
+            <span class="g2-field__label">
+              <input type="checkbox" x-model="deployForm.autoscaleEnabled" data-testid="v2-sandboxes-deploy-autoscale" />
+              <span x-text="t('sandboxes.autoscaleEnable', 'Enable autoscaling')"></span>
+            </span>
+            <p class="g2-field__hint" x-text="t('sandboxes.autoscaleHint', 'Let GratiaMesh scale replicas from tool invocations (Settings → Autoscaling must be on).')"></p>
+          </label>
+          <div class="g2-form-grid" x-show="deployForm.autoscaleEnabled" x-cloak>
+            <label class="g2-field" :title="t('sandboxes.autoscaleMinHint', 'Floor replicas (0 = allow scale-to-zero when idle).')">
+              <span class="g2-field__label" x-text="t('sandboxes.autoscaleMin', 'Autoscale min')"></span>
+              <input x-model.number="deployForm.autoscaleMin" type="number" min="0" max="10" class="g2-input" data-testid="v2-sandboxes-deploy-as-min" />
+            </label>
+            <label class="g2-field" :title="t('sandboxes.autoscaleMaxHint', 'Ceiling for load-driven scale-up.')">
+              <span class="g2-field__label" x-text="t('sandboxes.autoscaleMax', 'Autoscale max')"></span>
+              <input x-model.number="deployForm.autoscaleMax" type="number" min="1" max="10" class="g2-input" data-testid="v2-sandboxes-deploy-as-max" />
+            </label>
+          </div>
           <details class="g2-details">
             <summary class="g2-details__sum" x-text="t('sandboxes.resourceLimits', 'Resource limits (optional)')"></summary>
             <div class="g2-form-grid">

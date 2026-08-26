@@ -18,7 +18,7 @@ SET avatar_storage_key = NULL,
     avatar_url = NULL,
     updated_at = now()
 WHERE id = $1
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy
 `
 
 func (q *Queries) ClearAgentAvatarStorageKey(ctx context.Context, id uuid.UUID) (GratiaAgent, error) {
@@ -48,6 +48,8 @@ func (q *Queries) ClearAgentAvatarStorageKey(ctx context.Context, id uuid.UUID) 
 		&i.RequireRagCitation,
 		&i.DataProductIds,
 		&i.GlossaryIds,
+		&i.ReasoningEffort,
+		&i.ContextPolicy,
 	)
 	return i, err
 }
@@ -59,7 +61,7 @@ SET branding_avatar_mime = NULL,
     branding_avatar_storage_key = NULL,
     branding_logo_url = NULL,
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by
 `
 
 func (q *Queries) ClearBrandingAvatarObject(ctx context.Context) (GratiaAppSetting, error) {
@@ -101,6 +103,9 @@ func (q *Queries) ClearBrandingAvatarObject(ctx context.Context) (GratiaAppSetti
 		&i.ExtractionMaxBytes,
 		&i.MaxConcurrentJobs,
 		&i.JobRetentionDays,
+		&i.AutoscalingConfig,
+		&i.BrandTheme,
+		&i.ShowPoweredBy,
 	)
 	return i, err
 }
@@ -292,7 +297,7 @@ SET avatar_storage_key = $2,
     avatar_url = $3,
     updated_at = now()
 WHERE id = $1
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy
 `
 
 type SetAgentAvatarStorageKeyParams struct {
@@ -328,6 +333,8 @@ func (q *Queries) SetAgentAvatarStorageKey(ctx context.Context, arg SetAgentAvat
 		&i.RequireRagCitation,
 		&i.DataProductIds,
 		&i.GlossaryIds,
+		&i.ReasoningEffort,
+		&i.ContextPolicy,
 	)
 	return i, err
 }
@@ -339,7 +346,7 @@ SET branding_avatar_mime = $1,
     branding_avatar_storage_key = $2,
     branding_logo_url = '/api/v1/branding/avatar',
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by
 `
 
 type SetBrandingAvatarObjectParams struct {
@@ -386,6 +393,9 @@ func (q *Queries) SetBrandingAvatarObject(ctx context.Context, arg SetBrandingAv
 		&i.ExtractionMaxBytes,
 		&i.MaxConcurrentJobs,
 		&i.JobRetentionDays,
+		&i.AutoscalingConfig,
+		&i.BrandTheme,
+		&i.ShowPoweredBy,
 	)
 	return i, err
 }

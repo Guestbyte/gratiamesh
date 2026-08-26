@@ -31,7 +31,7 @@ document.addEventListener('alpine:init', () => {
     deployOpen: false,
     deployId: '',
     deployLabel: '',
-    deployForm: { replicas: 1, cpuLimit: '500m', memLimit: '256Mi', cpuRequest: '50m', memRequest: '64Mi' },
+    deployForm: { replicas: 1, cpuLimit: '500m', memLimit: '256Mi', cpuRequest: '50m', memRequest: '64Mi', autoscaleEnabled: false, autoscaleMin: 1, autoscaleMax: 3 },
     deployDefaultsFor(lang) {
       const runtime = this.normalizeLang(lang);
       if (runtime === 'go') {
@@ -702,12 +702,16 @@ document.addEventListener('alpine:init', () => {
       const defaults = this.deployDefaultsFor(s.runtimeLanguage || s.runtime_language);
       this.deployId = s.id;
       this.deployLabel = s.name;
+      const as = (cfg.autoscaling && typeof cfg.autoscaling === 'object') ? cfg.autoscaling : {};
       this.deployForm = {
         replicas: Number.isFinite(Number(cfg.replicas)) ? Number(cfg.replicas) : defaults.replicas,
         cpuLimit: lim.cpu || defaults.cpuLimit,
         memLimit: lim.memory || defaults.memLimit,
         cpuRequest: req.cpu || defaults.cpuRequest,
         memRequest: req.memory || defaults.memRequest,
+        autoscaleEnabled: !!as.enabled,
+        autoscaleMin: Number.isFinite(Number(as.min_replicas)) ? Number(as.min_replicas) : 1,
+        autoscaleMax: Number.isFinite(Number(as.max_replicas)) ? Number(as.max_replicas) : 3,
       };
       this.error = '';
       this.deployOpen = true;
@@ -722,6 +726,21 @@ document.addEventListener('alpine:init', () => {
       }
       const existing = this.parseConfig(sb.config);
       const merged = { ...existing, replicas };
+      if (this.deployForm.autoscaleEnabled) {
+        let minR = Number(this.deployForm.autoscaleMin);
+        let maxR = Number(this.deployForm.autoscaleMax);
+        if (!Number.isFinite(minR) || minR < 0) minR = 1;
+        if (!Number.isFinite(maxR) || maxR < 1) maxR = 3;
+        if (maxR < minR) maxR = minR;
+        merged.autoscaling = {
+          ...((existing.autoscaling && typeof existing.autoscaling === 'object') ? existing.autoscaling : {}),
+          enabled: true,
+          min_replicas: minR,
+          max_replicas: maxR,
+        };
+      } else if (existing.autoscaling && typeof existing.autoscaling === 'object') {
+        merged.autoscaling = { ...existing.autoscaling, enabled: false };
+      }
       const resources = { ...(existing.resources || {}) };
       const requests = { ...(resources.requests || {}) };
       const limits = { ...(resources.limits || {}) };

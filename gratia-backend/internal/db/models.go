@@ -47,6 +47,10 @@ type GratiaAgent struct {
 	RequireRagCitation  bool          `db:"require_rag_citation" json:"requireRagCitation"`
 	DataProductIds      []uuid.UUID   `db:"data_product_ids" json:"dataProductIds"`
 	GlossaryIds         []uuid.UUID   `db:"glossary_ids" json:"glossaryIds"`
+	// Overrides linked LLM reasoning_effort when set; NULL = inherit from LLM
+	ReasoningEffort pgtype.Text `db:"reasoning_effort" json:"reasoningEffort"`
+	// Optional context engineering policy (trim tool results, summarize history, tool retrieval). See docs/PLAN_CONTEXT_POLICY.md
+	ContextPolicy []byte `db:"context_policy" json:"contextPolicy"`
 }
 
 type GratiaAgentRun struct {
@@ -127,6 +131,12 @@ type GratiaAppSetting struct {
 	MaxConcurrentJobs int32 `db:"max_concurrent_jobs" json:"maxConcurrentJobs"`
 	// Delete background_jobs older than this many days (any status). Runner reads this live; change applies without restart.
 	JobRetentionDays int32 `db:"job_retention_days" json:"jobRetentionDays"`
+	// Internal autoscaler policy (JSON). See docs/PLAN_INTERNAL_AUTOSCALER.md. Default off + dry_run.
+	AutoscalingConfig []byte `db:"autoscaling_config" json:"autoscalingConfig"`
+	// White-label theme tokens (primary/accent/radius). See docs/PLAN_END_USER_CHAT.md P2.
+	BrandTheme []byte `db:"brand_theme" json:"brandTheme"`
+	// When true the end-user chat shows a "Powered by GratiaMesh" label.
+	ShowPoweredBy bool `db:"show_powered_by" json:"showPoweredBy"`
 }
 
 // Platform CRUD/ops audit trail (who did what to which resource).
@@ -141,6 +151,28 @@ type GratiaAuditEvent struct {
 	Summary      pgtype.Text        `db:"summary" json:"summary"`
 	Detail       []byte             `db:"detail" json:"detail"`
 	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
+// Audit trail for internal autoscaler decisions (dry-run and applied).
+type GratiaAutoscalingEvent struct {
+	ID               int64              `db:"id" json:"id"`
+	TargetType       string             `db:"target_type" json:"targetType"`
+	TargetID         uuid.NullUUID      `db:"target_id" json:"targetId"`
+	TargetName       string             `db:"target_name" json:"targetName"`
+	Observed         []byte             `db:"observed" json:"observed"`
+	PreviousReplicas pgtype.Int4        `db:"previous_replicas" json:"previousReplicas"`
+	DesiredReplicas  int32              `db:"desired_replicas" json:"desiredReplicas"`
+	AppliedReplicas  pgtype.Int4        `db:"applied_replicas" json:"appliedReplicas"`
+	Reason           string             `db:"reason" json:"reason"`
+	DryRun           bool               `db:"dry_run" json:"dryRun"`
+	CreatedAt        pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
+// Latest in-process HTTP load snapshot for the internal API autoscaler (PLAN_INTERNAL_AUTOSCALER phase 3).
+type GratiaAutoscalingLiveSignal struct {
+	TargetType string             `db:"target_type" json:"targetType"`
+	Observed   []byte             `db:"observed" json:"observed"`
+	UpdatedAt  pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 }
 
 type GratiaBackgroundJob struct {
@@ -589,6 +621,8 @@ type GratiaLLM struct {
 	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 	TokenQuota      []byte             `db:"token_quota" json:"tokenQuota"`
+	// Default reasoning effort for this LLM (none|minimal|low|medium|high|xhigh); NULL = omit (provider default)
+	ReasoningEffort pgtype.Text `db:"reasoning_effort" json:"reasoningEffort"`
 }
 
 type GratiaLLMProvider struct {
@@ -750,4 +784,6 @@ type GratiaUser struct {
 	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	UpdatedAt    pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 	TokenQuota   []byte             `db:"token_quota" json:"tokenQuota"`
+	// End-user chat preferences (theme, locale, default_agent_id). See docs/PLAN_END_USER_CHAT.md P1.
+	Preferences []byte `db:"preferences" json:"preferences"`
 }

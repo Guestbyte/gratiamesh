@@ -13,6 +13,10 @@ type Operator interface {
 	Enabled() bool
 	Deploy(ctx context.Context, in DeployInput) (DeployResult, error)
 	Stop(ctx context.Context, k8sName string) error
+	// Scale sets Deployment.spec.replicas (0 = stopped). Prefer Scale over Deploy for replica-only changes.
+	Scale(ctx context.Context, k8sName string, replicas int32) error
+	// GetReplicas returns the desired replica count from the Deployment spec.
+	GetReplicas(ctx context.Context, k8sName string) (int32, error)
 	// Undeploy removes Deployment, Service, ConfigMap and NetworkPolicy (idempotent).
 	Undeploy(ctx context.Context, k8sName string) error
 	Restart(ctx context.Context, k8sName string) error
@@ -83,6 +87,14 @@ func (noopOperator) Deploy(context.Context, DeployInput) (DeployResult, error) {
 
 func (noopOperator) Stop(context.Context, string) error {
 	return fmt.Errorf("sandbox operator disabled")
+}
+
+func (noopOperator) Scale(context.Context, string, int32) error {
+	return fmt.Errorf("sandbox operator disabled")
+}
+
+func (noopOperator) GetReplicas(context.Context, string) (int32, error) {
+	return 0, fmt.Errorf("sandbox operator disabled")
 }
 
 func (noopOperator) Undeploy(context.Context, string) error {
