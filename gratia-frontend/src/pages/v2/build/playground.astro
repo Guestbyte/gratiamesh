@@ -223,10 +223,11 @@ export const prerender = true;
               <textarea
                 x-model="draft"
                 rows="2"
-                :placeholder="t('playground.inputPlaceholder', 'Type your message…')"
+                :placeholder="t('playground.inputPlaceholder', 'Type your message… Enter to send, Ctrl+Enter for a new line')"
                 class="g2-input"
                 style="resize:none;"
                 data-testid="v2-playground-input"
+                @keydown.enter="onComposerEnter($event)"
               ></textarea>
               <button
                 type="submit"
@@ -624,6 +625,12 @@ export const prerender = true;
           } finally {
             this.busy = false;
           }
+        },
+        onComposerEnter(e) {
+          // Enter → send; Ctrl/Cmd+Enter → newline (default).
+          if (e.ctrlKey || e.metaKey) return;
+          e.preventDefault();
+          this.send();
         },
         async send() {
           const text = this.draft.trim();

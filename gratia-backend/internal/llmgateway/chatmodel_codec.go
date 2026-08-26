@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	"gratia/internal/chatmedia"
 
@@ -13,7 +14,8 @@ import (
 
 type chatCompletionParse struct {
 	Choices []struct {
-		Message struct {
+		FinishReason string `json:"finish_reason"`
+		Message      struct {
 			Role      string            `json:"role"`
 			Content   string            `json:"content"`
 			ToolCalls []schema.ToolCall `json:"tool_calls"`
@@ -151,12 +153,22 @@ func parseChatCompletionBytes(raw []byte) (*schema.Message, int32, int32, error)
 		return nil, 0, 0, errors.New("no choices in completion response")
 	}
 
-	msg := &schema.Message{
-		Role:    schema.RoleType(result.Choices[0].Message.Role),
-		Content: result.Choices[0].Message.Content,
+	choice := result.Choices[0]
+	// OpenRouter/Gemini occasionally returns finish_reason=error with an empty
+	// message when tools are present. Treat that as a hard failure so callers
+	// do not surface a blank assistant reply as success.
+	if strings.EqualFold(strings.TrimSpace(choice.FinishReason), "error") &&
+		len(choice.Message.ToolCalls) == 0 &&
+		strings.TrimSpace(choice.Message.Content) == "" {
+		return nil, 0, 0, fmt.Errorf("upstream completion finish_reason=error (empty message)")
 	}
-	if len(result.Choices[0].Message.ToolCalls) > 0 {
-		msg.ToolCalls = result.Choices[0].Message.ToolCalls
+
+	msg := &schema.Message{
+		Role:    schema.RoleType(choice.Message.Role),
+		Content: choice.Message.Content,
+	}
+	if len(choice.Message.ToolCalls) > 0 {
+		msg.ToolCalls = choice.Message.ToolCalls
 	}
 	var prompt, completion int32
 	if result.Usage != nil {

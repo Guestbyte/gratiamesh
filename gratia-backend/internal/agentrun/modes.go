@@ -27,26 +27,27 @@ func buildSupervisorSystemPrompt(base string, toolList []agents.Tool) string {
 		return base
 	}
 
+	// Keep this block short: long router prose has caused OpenRouter/Gemini
+	// chat completions with tools to return finish_reason=error and empty
+	// content (no tool_calls), which surfaces as a blank supervisor reply.
 	var b strings.Builder
 	if strings.TrimSpace(base) != "" {
 		b.WriteString(strings.TrimSpace(base))
 		b.WriteString("\n\n")
 	}
-	b.WriteString("You are a routing supervisor with no knowledge base of your own.\n")
-	b.WriteString("Your ONLY job is to delegate the user question to exactly ONE sub-agent via the available tools.\n")
-	b.WriteString("Workflow:\n")
-	b.WriteString("1. Read the user message.\n")
-	b.WriteString("2. Pick the sub-agent whose description best matches the topic.\n")
-	b.WriteString("3. Call that sub-agent's tool with a clear, self-contained `query` string.\n")
-	b.WriteString("4. After receiving the sub-agent's response, summarize it for the user in your own words.\n")
-	b.WriteString("5. Do NOT call any sub-agent a second time — one delegation per turn.\n")
-	b.WriteString("If no sub-agent fits, say you cannot answer instead of guessing.\n")
-	b.WriteString("Available sub-agents:\n")
+	b.WriteString("Route each user question to exactly ONE specialist by calling one function tool.\n")
+	b.WriteString("Pass a clear self-contained query. Do not answer specialist topics yourself.\n")
+	b.WriteString("After the tool returns, summarize once. Never call a second specialist in the same turn.\n")
+	b.WriteString("Specialists:\n")
 	for _, t := range delegateTools {
 		b.WriteString("- ")
 		b.WriteString(t.Name)
 		b.WriteString(": ")
-		b.WriteString(t.Description)
+		desc := strings.TrimSpace(t.Description)
+		if len(desc) > 160 {
+			desc = desc[:160] + "…"
+		}
+		b.WriteString(desc)
 		b.WriteString("\n")
 	}
 	return b.String()
@@ -191,6 +192,11 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 
 	toolList, subAgents := BuildToolset(ctx, queries, agent, retriever, childIDs, opts.RunID)
 	modelWithTools := bindTools(chatModel, toolList)
+	// Force a tool call when children exist: Gemini/OpenRouter sometimes
+	// returns finish_reason=error / empty prose under tool_choice=auto.
+	if modelWithTools != nil && len(subAgents) > 0 {
+		modelWithTools = modelWithTools.WithToolChoice("required")
+	}
 
 	budget, _ := guardrails.ParseRunBudget(agent.RunBudget)
 	supervisor := agents.NewSupervisorGraph(agents.SupervisorConfig{

@@ -1235,7 +1235,7 @@
     "modelResponding": "Modelo · respondiendo…",
     "chunksVia": "{n} fragmentos · vía {via}",
     "noMessages": "Aún no hay mensajes. Envía el primero abajo.",
-    "inputPlaceholder": "Escribe tu mensaje…",
+    "inputPlaceholder": "Escribe tu mensaje… Enter envía, Ctrl+Enter nueva línea",
     "send": "Enviar",
     "targetAgent": "Agente — {name}",
     "targetModel": "Modelo — {name}",

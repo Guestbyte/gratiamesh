@@ -14,13 +14,12 @@ func TestBuildSupervisorSystemPromptListsDelegates(t *testing.T) {
 	if !strings.Contains(prompt, "call_agent_toyota") {
 		t.Fatalf("expected delegate tool in prompt: %q", prompt)
 	}
-	// The router workflow must instruct delegation exactly once per turn
-	// (the rest is prose) so it does not loop calling sub-agents.
 	for _, want := range []string{
-		"delegate",
-		"ONE sub-agent",
-		"summarize",
-		"Do NOT call any sub-agent a second time",
+		"Route each user question",
+		"exactly ONE specialist",
+		"Never call a second specialist",
+		"Specialists:",
+		"Toyota specialist",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Errorf("prompt missing %q. full prompt:\n%s", want, prompt)

@@ -1231,7 +1231,7 @@
     "modelResponding": "Model · responding…",
     "chunksVia": "{n} chunks · via {via}",
     "noMessages": "No messages yet. Send the first one below.",
-    "inputPlaceholder": "Type your message…",
+    "inputPlaceholder": "Type your message… Enter to send, Ctrl+Enter for a new line",
     "send": "Send",
     "targetAgent": "Agent — {name}",
     "targetModel": "Model — {name}",
