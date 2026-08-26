@@ -25,6 +25,19 @@
 
 ---
 
+## Avance reciente (2026-08-27) — Chat end-user (MVP P0–P2) + alias API `/chat`
+
+| Área | Entregado |
+|------|-----------|
+| **Chat end-user `/app`** | Primer shell ChatGPT-like para `role=user` (`/app`, `/app/login`, `/app/settings`): layout propio sin rail admin, historial de sesiones, composer con **streaming SSE**, selector de agente, preferencias (tema/locale/agente por defecto persistidas en `users.preferences`). Plan: [`docs/PLAN_END_USER_CHAT.md`](docs/PLAN_END_USER_CHAT.md). |
+| **Gate por rol** | Login v1/v2 y shell `/v2` redirigen `role=user` → `/app`; admins pueden probar `/app` con banner. |
+| **Brand pack (white-label)** | `app_settings.brand_theme` (accent/radius) + `show_powered_by` servidos por `GET /api/v1/branding`; login y `/app` aplican CSS vars; admin Settings UI permite editarlos. |
+| **Alias API `/api/v1/chat/*`** | Alias estable de sessions/messages/run/attachments para que `/app` no filtre el nombre "playground" (D10). |
+| **Adjuntos imagen** | Upload multipart en el composer de `/app` (`POST …/sessions/{id}/attachments`) con vista previa y `attachment_ids` en el run. |
+| **E2E** | `e2e/end-user-chat.spec.ts`: shell `/app` carga, empty state, menú de perfil. |
+
+---
+
 ## Avance reciente (2026-08-25) — Platform CRUD ampliado (assistant)
 
 | Área | Entregado |

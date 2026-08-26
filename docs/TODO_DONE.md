@@ -318,9 +318,30 @@ Plan: `.omo/plans/gratiamesh-refactor-plan.md` · **Paralelo con Murcia Fase 2**
 
 ---
 
+---
+
+## End-user chat (MVP P0–P2 · 2026-08-27)
+
+| Ítem | Plan | Nota |
+|------|------|------|
+| Shell `/app` (layout propio, sesiones, composer SSE) | P0.1–P0.4 | ✅ `AppLayout` + `/app/index.astro` |
+| Branding header + login | P0.5 | ✅ `GET /api/v1/branding` + `/app/login` |
+| Redirect por rol + bloqueo `/v2` a user | P0.6 | ✅ login v1/v2 + `V2Layout` |
+| Adjuntos imagen | P0.7 | ✅ upload multipart + preview + `attachment_ids` |
+| Alias API `/api/v1/chat/*` | D10 / P5.2 | ✅ `routes_chat.go` (sesions/messages/run/attachments) |
+| E2E `/app` | P0.8 | ✅ `e2e/end-user-chat.spec.ts` |
+| `users.preferences` + `PATCH /users/me` | P1.1–P1.2 | ✅ mig `00056` + `handlers/me.go` |
+| UI `/app/settings` (tema/locale/agente default) | P1.3–P1.4 | ✅ hidrata desde servidor |
+| Brand pack tokens + show_powered_by | P2.1–P2.4 | ✅ mig `00056` + branding público + admin Settings UI |
+
+**Pendiente (post-MVP):** P3 auth producto (invites/self-register), P4 gobernanza (allowlist agentes), P5 convergencia `/v1/responses` / share / PWA.
+
+---
+
 ## Historial de archivo
 
 | **2026-08-18** | Responses API W1–W4 archivado en `TODO_DONE` |
 | **2026-08-26** | Autoscaler interno fases 0–3 |
 | **2026-08-27** | Autoscaler interno MVP cerrado (fase 4 + tests/smoke verificados) |
 | **2026-08-26** | Admin assistant widget UI v2 |
+| **2026-08-27** | End-user chat MVP P0–P2 + alias API `/chat` |

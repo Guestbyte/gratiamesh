@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Diseño e investigación del chat para **usuarios finales** (empleados / ciudadanos / alumnos), **no** el Playground admin.  
 > **Decisión de producto (2026-08-26):** modelo **1 marca = 1 despliegue** (opción A). No multi-tenant SaaS en este plan.  
-> **Estado:** plan funcional · **MVP objetivo:** fases P0–P2  
+> **Estado:** MVP **P0–P2 implementado (2026-08-27)** ✅ · pendientes P3–P6  
 > **Complejidad MVP:** `L` / ~1.5–2.5k LOC (FE dominante + glue BE) / riesgo **medio** / `gratia-frontend` + auth redirects + preferences  
 > **Fuera de alcance MVP:** multi-empresa en una DB, knowledge ACL por usuario, OIDC (ver [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md))
 
@@ -24,6 +24,11 @@
 | D8 | Path de conversación canónico (MVP) | Reutilizar **sesiones playground + agent/session run con streaming**; UI nueva. Convergencia a `/v1/responses` = evolución opcional (P5) | 2026-08-26 |
 
 *Pendientes al implementar (actualizar tabla):* path exacto login unificado vs `/app/login` (D9), rename API `playground/sessions` → alias `chat/sessions` (D10), flag “Powered by GratiaMesh” (D11).
+
+**Cerradas (2026-08-27):**
+| D10 | Alias API productivo | **`/api/v1/chat/sessions`** alias estable para el shell `/app` (list/get/messages/run/attachments); handler compartido con playground | 2026-08-27 |
+| D11 | Powered by | **`show_powered_by`** en `app_settings` (default true) servido por `GET /api/v1/branding` y mostrado en `/app` | 2026-08-27 |
+| D9 | Login del shell | **`/app/login`** dedicado con branding (no unificar aún); `/login` admin queda como está | 2026-08-27 |
 
 ---
 
@@ -493,16 +498,18 @@ Alineado a [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §3 L7.
 
 ## 11. Checklist de arranque implementación (P0)
 
-- [ ] Crear páginas `gratia-frontend/src/pages/app/**`
-- [ ] Layout end-user sin rail admin
-- [ ] Cliente JS `public/lib/app/chat.js` (sesiones + SSE)
-- [ ] Post-login redirect por `role` en login v1/v2
-- [ ] Guard en shell `/v2` para `role=user`
-- [ ] Aplicar branding existente en `/app`
-- [ ] E2E mínimo
-- [ ] `make frontend-embed`
-- [ ] Actualizar esta tabla D7–D11 al cerrar paths finales
+- [x] Crear páginas `gratia-frontend/src/pages/app/**`
+- [x] Layout end-user sin rail admin
+- [x] Cliente JS `public/lib/app/chat.js` (sesiones + SSE) — implementado inline en `/app/index.astro`
+- [x] Post-login redirect por `role` en login v1/v2
+- [x] Guard en shell `/v2` para `role=user`
+- [x] Aplicar branding existente en `/app`
+- [x] E2E mínimo
+- [x] `make frontend-embed`
+- [x] Actualizar esta tabla D7–D11 al cerrar paths finales
 - [ ] Mencionar en `STATUS.md` cuando P0 aterrice
+
+**Nota:** el alias `/api/v1/chat/*` (D10) quedó implementado en `routes_chat.go` y `/app` solo consume esa familia de endpoints.
 
 ---
 
