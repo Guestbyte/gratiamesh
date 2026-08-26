@@ -16,6 +16,22 @@ import (
 func (s *Server) registerUserRoutes(deps routeDeps) {
 	userIDParam := docs.PathParam("id", "Identificador del usuario")
 
+	// Self-service profile/preferences (not admin) — registered before /{id}
+	// so chi's longest-prefix match resolves /me to the own-profile handler.
+	s.registerRoute(http.MethodPatch, "/api/v1/users/me", deps.withAuth(http.HandlerFunc(handlers.PatchCurrentUser)), &docs.Route{
+		Summary:     "Actualizar perfil propio",
+		Description: "Actualiza nombre, password y preferencias de chat del usuario autenticado (self-service).",
+		OperationID: "patchCurrentUser",
+		Tags:        []string{"Users"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Description: "Datos a actualizar", Required: true, Value: &handlers.MeProfilePatch{}},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Usuario actualizado", Value: docs.GenericObject()},
+			http.StatusBadRequest:   docs.BadRequest(),
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
 	s.registerRoute(http.MethodPost, "/api/v1/users", deps.withAdmin(http.HandlerFunc(handlers.CreateUser)), &docs.Route{
 		Summary:     "Crear usuario",
 		Description: "Crea un usuario y su API key por defecto (solo admin).",

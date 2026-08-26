@@ -54,7 +54,7 @@ func (q *Queries) CountUsersByRole(ctx context.Context) ([]CountUsersByRoleRow, 
 const createUser = `-- name: CreateUser :one
 INSERT INTO gratia.users (email, name, password_hash, role)
 VALUES ($1, $2, $3, $4)
-RETURNING id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota
+RETURNING id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota, preferences
 `
 
 type CreateUserParams struct {
@@ -82,6 +82,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (GratiaU
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.TokenQuota,
+		&i.Preferences,
 	)
 	return i, err
 }
@@ -96,7 +97,7 @@ func (q *Queries) DeleteUser(ctx context.Context, id uuid.UUID) error {
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota FROM gratia.users WHERE email = $1
+SELECT id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota, preferences FROM gratia.users WHERE email = $1
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GratiaUser, error) {
@@ -112,12 +113,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GratiaUser,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.TokenQuota,
+		&i.Preferences,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota FROM gratia.users WHERE id = $1
+SELECT id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota, preferences FROM gratia.users WHERE id = $1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GratiaUser, error) {
@@ -133,12 +135,13 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GratiaUser, er
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.TokenQuota,
+		&i.Preferences,
 	)
 	return i, err
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota FROM gratia.users ORDER BY created_at DESC LIMIT $1 OFFSET $2
+SELECT id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota, preferences FROM gratia.users ORDER BY created_at DESC LIMIT $1 OFFSET $2
 `
 
 type ListUsersParams struct {
@@ -165,6 +168,7 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]GratiaU
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.TokenQuota,
+			&i.Preferences,
 		); err != nil {
 			return nil, err
 		}
@@ -180,7 +184,7 @@ const updateUser = `-- name: UpdateUser :one
 UPDATE gratia.users
 SET name = $2, role = $3, enabled = $4, token_quota = $5, updated_at = now()
 WHERE id = $1
-RETURNING id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota
+RETURNING id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota, preferences
 `
 
 type UpdateUserParams struct {
@@ -210,6 +214,7 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (GratiaU
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.TokenQuota,
+		&i.Preferences,
 	)
 	return i, err
 }
@@ -226,4 +231,31 @@ type UpdateUserPasswordParams struct {
 func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error {
 	_, err := q.db.Exec(ctx, updateUserPassword, arg.ID, arg.PasswordHash)
 	return err
+}
+
+const updateUserPreferences = `-- name: UpdateUserPreferences :one
+UPDATE gratia.users SET preferences = $2, updated_at = now() WHERE id = $1 RETURNING id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota, preferences
+`
+
+type UpdateUserPreferencesParams struct {
+	ID          uuid.UUID `db:"id" json:"id"`
+	Preferences []byte    `db:"preferences" json:"preferences"`
+}
+
+func (q *Queries) UpdateUserPreferences(ctx context.Context, arg UpdateUserPreferencesParams) (GratiaUser, error) {
+	row := q.db.QueryRow(ctx, updateUserPreferences, arg.ID, arg.Preferences)
+	var i GratiaUser
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.PasswordHash,
+		&i.Role,
+		&i.Enabled,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.TokenQuota,
+		&i.Preferences,
+	)
+	return i, err
 }

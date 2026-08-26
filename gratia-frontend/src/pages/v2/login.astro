@@ -151,7 +151,9 @@ window.__i18nData = {
                 body: JSON.stringify({ email: this.email, password: this.password }),
               });
               if (res.ok) {
-                window.location.href = '/v2/';
+                const data = await res.json().catch(() => null);
+                const role = data?.user?.role;
+                window.location.href = role === 'user' ? '/app/' : '/v2/';
                 return;
               }
               this.error = 'Invalid credentials';

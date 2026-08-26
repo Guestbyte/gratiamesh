@@ -1,0 +1,73 @@
+---
+import '@styles/global.css';
+import '@lib/gratia-theme.css';
+import FaviconLinks from '@components/FaviconLinks.astro';
+import Toast from '@components/ui/Toast.astro';
+import ConfirmDialog from '@components/ui/ConfirmDialog.astro';
+import brandingRaw from '@lib/branding.js?raw';
+
+interface Props {
+  title: string;
+  requireAuth?: boolean;
+}
+
+const { title, requireAuth = true } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <FaviconLinks />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script is:inline>
+      (function () {
+        try {
+          var v = localStorage.getItem('gratia-mesh-theme');
+          document.documentElement.setAttribute('data-theme', v === 'light' ? 'light' : 'dark');
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      })();
+    </script>
+    <title>{title} — GratiaMesh</title>
+  </head>
+  <body class="layout-body app-body">
+    {requireAuth && (
+      <script is:inline>
+        fetch('/api/v1/auth/me', { credentials: 'include' })
+          .then((r) => r.json())
+          .then((u) => {
+            if (!u || !u.id) {
+              window.location.replace('/app/login');
+              return;
+            }
+            if (u.role && u.role !== 'user') {
+              // Admins may use the end-user chat; keep them here, show a banner.
+              document.body.classList.add('app-is-admin');
+            }
+            window.__gmMe = u;
+            if (u.preferences && u.preferences.locale) {
+              document.documentElement.setAttribute('lang', u.preferences.locale);
+            }
+            document.dispatchEvent(new CustomEvent('gm-me-loaded', { detail: u }));
+          })
+          .catch(() => {
+            window.location.replace('/app/login');
+          });
+      </script>
+    )}
+
+    <script is:inline set:html={brandingRaw} />
+    <slot />
+
+    <Toast />
+    <ConfirmDialog />
+  </body>
+</html>

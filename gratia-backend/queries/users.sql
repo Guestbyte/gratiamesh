@@ -29,3 +29,6 @@ SELECT role, COUNT(*) FROM gratia.users GROUP BY role;
 
 -- name: UpdateUserPassword :exec
 UPDATE gratia.users SET password_hash = $2, updated_at = now() WHERE id = $1;
+
+-- name: UpdateUserPreferences :one
+UPDATE gratia.users SET preferences = $2, updated_at = now() WHERE id = $1 RETURNING *;

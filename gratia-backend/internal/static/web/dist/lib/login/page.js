@@ -50,7 +50,9 @@
           body: JSON.stringify({ email, password }),
         });
         if (res.ok) {
-          window.location.href = '/';
+          const data = await res.json().catch(() => null);
+          const role = data?.user?.role;
+          window.location.href = role === 'user' ? '/app/' : '/';
           return;
         }
         if (err) {
