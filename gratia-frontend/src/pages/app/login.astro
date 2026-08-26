@@ -1,0 +1,113 @@
+---
+import '@styles/global.css';
+import '@lib/gratia-theme.css';
+import FaviconLinks from '@components/FaviconLinks.astro';
+import brandingRaw from '@lib/branding.js?raw';
+
+export const prerender = true;
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <FaviconLinks />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <script is:inline>
+      (function () {
+        try {
+          var v = localStorage.getItem('gratia-mesh-theme');
+          document.documentElement.setAttribute('data-theme', v === 'light' ? 'light' : 'dark');
+        } catch (e) { document.documentElement.setAttribute('data-theme', 'dark'); }
+      })();
+    </script>
+    <title>Sign in — GratiaMesh</title>
+  </head>
+  <body class="app-login-body">
+    <script is:inline set:html={brandingRaw} />
+
+    <div class="app-login" x-data="gAppLogin()">
+      <div class="app-login__card">
+        <div class="app-login__brand">
+          <img class="app-login__avatar" data-gm-brand-avatar alt="" width="44" height="44" hidden />
+          <span class="app-login__logo" data-gm-brand-fallback aria-hidden="true">G</span>
+          <span class="app-login__name" data-gm-brand-name>GratiaMesh</span>
+        </div>
+        <p class="app-login__sub">Sign in to continue</p>
+
+        <form class="app-login__form" @submit.prevent="doLogin" data-testid="app-login-form">
+          <label class="app-field">
+            <span class="app-field__label">Email</span>
+            <input x-model="email" type="text" class="app-field__input" placeholder="Email or username" autocomplete="username" required data-testid="app-login-email" />
+          </label>
+          <label class="app-field">
+            <span class="app-field__label">Password</span>
+            <input x-model="password" type="password" class="app-field__input" placeholder="Password" autocomplete="current-password" required data-testid="app-login-password" />
+          </label>
+          <p x-show="error" x-cloak class="app-login__error" role="alert" data-testid="app-login-error" x-text="error"></p>
+          <button type="submit" class="app-login__submit" :disabled="loading || !email || !password" data-testid="app-login-submit">
+            <span x-show="!loading">Sign in</span>
+            <span x-show="loading" class="app-login__spinner" aria-hidden="true"></span>
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <script is:inline>
+      document.addEventListener('alpine:init', () => {
+        window.Alpine.data('gAppLogin', () => ({
+          email: '',
+          password: '',
+          loading: false,
+          error: '',
+          async doLogin() {
+            this.error = '';
+            this.loading = true;
+            try {
+              const res = await fetch('/api/v1/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ email: this.email, password: this.password }),
+              });
+              if (res.ok) {
+                window.location.href = '/app/';
+                return;
+              }
+              this.error = 'Invalid credentials';
+            } catch (_e) {
+              this.error = 'Connection error';
+            } finally {
+              this.loading = false;
+            }
+          },
+        }));
+      });
+    </script>
+
+    <style>
+      .app-login-body { background: var(--background); color: var(--foreground); }
+      .app-login { min-height: 100vh; display:flex; align-items:center; justify-content:center; padding: 2rem 1.5rem; }
+      .app-login__card { width:100%; max-width:380px; background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:2rem; box-shadow:0 20px 40px rgb(0 0 0 / 0.22); }
+      .app-login__brand { display:flex; align-items:center; justify-content:center; gap:0.6rem; margin-bottom:0.5rem; font-weight:800; }
+      .app-login__avatar { width:44px; height:44px; border-radius:12px; object-fit:cover; }
+      .app-login__logo { width:44px; height:44px; border-radius:12px; display:flex; align-items:center; justify-content:center; background:var(--accent); color:#fff; font-size:1.25rem; }
+      .app-login__name { font-size:1.3rem; }
+      .app-login__sub { text-align:center; color:var(--text-muted); font-size:0.85rem; margin:0 0 1.5rem; }
+      .app-login__form { display:flex; flex-direction:column; gap:1rem; }
+      .app-field { display:flex; flex-direction:column; gap:0.35rem; }
+      .app-field__label { font-size:0.72rem; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; color:var(--text-muted); }
+      .app-field__input { padding:0.6rem 0.75rem; border:1px solid var(--border); border-radius:10px; background:var(--background); color:var(--foreground); font-size:0.95rem; outline:none; }
+      .app-field__input:focus { border-color: var(--accent); }
+      .app-login__error { margin:0; font-size:0.85rem; color:var(--danger, #e5484d); }
+      .app-login__submit { padding:0.65rem; border:none; border-radius:10px; background:var(--accent); color:#fff; font-weight:600; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+      .app-login__submit:disabled { opacity:0.6; cursor:not-allowed; }
+      .app-login__spinner { width:14px; height:14px; border:2px solid #fff; border-top-color:transparent; border-radius:50%; animation: appSpin 0.7s linear infinite; }
+      @keyframes appSpin { to { transform: rotate(360deg); } }
+      [x-cloak] { display:none !important; }
+    </style>
+  </body>
+</html>

@@ -14,16 +14,16 @@ import (
 )
 
 type userAPI struct {
-	ID                uuid.UUID          `json:"id"`
-	Email             string             `json:"email"`
-	Name              string             `json:"name"`
-	Role              string             `json:"role"`
-	Enabled           bool               `json:"enabled"`
-	CreatedAt         pgtype.Timestamptz `json:"createdAt"`
-	UpdatedAt         pgtype.Timestamptz `json:"updatedAt"`
-	TokenQuota        any                `json:"tokenQuota,omitempty"`
-	HasAPIKey         bool               `json:"has_api_key,omitempty"`
-	LastAPIKeyUsedAt  pgtype.Timestamptz `json:"last_api_key_used_at,omitempty"`
+	ID               uuid.UUID          `json:"id"`
+	Email            string             `json:"email"`
+	Name             string             `json:"name"`
+	Role             string             `json:"role"`
+	Enabled          bool               `json:"enabled"`
+	CreatedAt        pgtype.Timestamptz `json:"createdAt"`
+	UpdatedAt        pgtype.Timestamptz `json:"updatedAt"`
+	TokenQuota       any                `json:"tokenQuota,omitempty"`
+	HasAPIKey        bool               `json:"has_api_key,omitempty"`
+	LastAPIKeyUsedAt pgtype.Timestamptz `json:"last_api_key_used_at,omitempty"`
 }
 
 func newUserAPI(u db.GratiaUser, hasAPIKey bool, lastAPIKeyUsedAt pgtype.Timestamptz) userAPI {
