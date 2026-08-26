@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"gratia/internal/agents"
+	"gratia/internal/agents/contextpolicy"
 	"gratia/internal/audit"
 	"gratia/internal/db"
 	"gratia/internal/platformassist"
@@ -38,8 +39,9 @@ func actionCreateAgent(ctx context.Context, queries *db.Queries, args json.RawMe
 		Temperature     *float64 `json:"temperature"`
 		Enabled         *bool    `json:"enabled"`
 		KnowledgeIDs    []string `json:"knowledge_ids"`
-		ChatMemoryLimit *int     `json:"chat_memory_limit"`
-		Confirm         bool     `json:"confirm"`
+		ChatMemoryLimit *int             `json:"chat_memory_limit"`
+		ContextPolicy   json.RawMessage  `json:"context_policy"`
+		Confirm         bool             `json:"confirm"`
 	}
 	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
 		return "", err
@@ -75,6 +77,10 @@ func actionCreateAgent(ctx context.Context, queries *db.Queries, args json.RawMe
 	if params.ChatMemoryLimit != nil && *params.ChatMemoryLimit > 0 {
 		limit = int32(*params.ChatMemoryLimit)
 	}
+	cp, err := encodeContextPolicyRaw(params.ContextPolicy)
+	if err != nil {
+		return "", err
+	}
 	created, err := queries.CreateAgent(ctx, db.CreateAgentParams{
 		Indicator:           indicator,
 		Name:                name,
@@ -88,6 +94,7 @@ func actionCreateAgent(ctx context.Context, queries *db.Queries, args json.RawMe
 		ChatMemoryLimit:     limit,
 		OrchestrationConfig: []byte("{}"),
 		RequireRagCitation:  false,
+		ContextPolicy:       cp,
 	})
 	if err != nil {
 		return "", fmt.Errorf("create agent: %w", err)
@@ -117,8 +124,9 @@ func actionUpdateAgent(ctx context.Context, queries *db.Queries, args json.RawMe
 		Temperature     *float64  `json:"temperature"`
 		Enabled         *bool     `json:"enabled"`
 		KnowledgeIDs    *[]string `json:"knowledge_ids"`
-		ChatMemoryLimit *int      `json:"chat_memory_limit"`
-		Confirm         bool      `json:"confirm"`
+		ChatMemoryLimit *int             `json:"chat_memory_limit"`
+		ContextPolicy   *json.RawMessage `json:"context_policy"`
+		Confirm         bool             `json:"confirm"`
 	}
 	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
 		return "", err
@@ -196,6 +204,13 @@ func actionUpdateAgent(ctx context.Context, queries *db.Queries, args json.RawMe
 	if params.ChatMemoryLimit != nil && *params.ChatMemoryLimit > 0 {
 		limit = int32(*params.ChatMemoryLimit)
 	}
+	cp := existing.ContextPolicy
+	if params.ContextPolicy != nil {
+		cp, err = encodeContextPolicyRaw(*params.ContextPolicy)
+		if err != nil {
+			return "", err
+		}
+	}
 
 	updated, err := queries.UpdateAgent(ctx, db.UpdateAgentParams{
 		ID:                  existing.ID,
@@ -214,7 +229,7 @@ func actionUpdateAgent(ctx context.Context, queries *db.Queries, args json.RawMe
 		RunBudget:           existing.RunBudget,
 		RequireRagCitation:  pgtype.Bool{Bool: existing.RequireRagCitation, Valid: true},
 		ReasoningEffort:     existing.ReasoningEffort,
-		ContextPolicy:       existing.ContextPolicy,
+		ContextPolicy:       cp,
 	})
 	if err != nil {
 		return "", fmt.Errorf("update agent: %w", err)
@@ -292,6 +307,12 @@ func agentSummary(a db.GratiaAgent) map[string]interface{} {
 	}
 	if a.Temperature.Valid {
 		out["temperature"] = a.Temperature.Float64
+	}
+	if len(a.ContextPolicy) > 0 && string(a.ContextPolicy) != "null" {
+		var v any
+		if err := json.Unmarshal(a.ContextPolicy, &v); err == nil {
+			out["contextPolicy"] = v
+		}
 	}
 	if a.UpdatedAt.Valid {
 		out["updatedAt"] = a.UpdatedAt.Time.UTC().Format(timeRFC3339)
@@ -399,4 +420,15 @@ func pgFloat(p *float64) pgtype.Float8 {
 		v = 2
 	}
 	return pgtype.Float8{Float64: v, Valid: true}
+}
+
+func encodeContextPolicyRaw(raw json.RawMessage) ([]byte, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil, nil
+	}
+	p, err := contextpolicy.Parse(raw)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(p)
 }

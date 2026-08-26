@@ -70,13 +70,16 @@ func TestLoadCatalog(t *testing.T) {
 		t.Fatalf("context_policy: %v", err)
 	}
 	coreOK := false
+	updateCore := false
 	for _, name := range policy.ToolCore {
 		if name == "gm_get_app_settings" {
 			coreOK = true
-			break
+		}
+		if name == "gm_update_app_settings" {
+			updateCore = true
 		}
 	}
-	if !coreOK {
-		t.Fatalf("tool_core missing gm_get_app_settings: %v", policy.ToolCore)
+	if !coreOK || !updateCore {
+		t.Fatalf("tool_core missing settings tools: get=%v update=%v core=%v", coreOK, updateCore, policy.ToolCore)
 	}
 }

@@ -275,6 +275,61 @@ export const prerender = true;
                 </label>
               </div>
             </div>
+            <div class="g2-field g2-field--span">
+              <span class="g2-field__label" x-text="t('agents.contextPolicy', 'Context policy')"></span>
+              <div class="g2-switch-row">
+                <label class="g2-switch">
+                  <input x-model="form.hasContextPolicy" type="checkbox" data-testid="v2-agents-form-context-policy" />
+                  <span class="g2-switch__track" aria-hidden="true"></span>
+                </label>
+                <span class="g2-field__label" x-text="t('agents.limitContextPolicy', 'Trim history, tools and RAG for the model')"></span>
+              </div>
+              <div x-show="form.hasContextPolicy" class="g2-form-grid">
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('agents.maxToolResultChars', 'Max tool result chars')"></span>
+                  <input x-model.number="form.cpMaxToolResultChars" type="number" min="0" placeholder="4000" class="g2-input" />
+                </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('agents.pruneToolRounds', 'Prune tool results after rounds')"></span>
+                  <input x-model.number="form.cpPruneToolRounds" type="number" min="0" placeholder="2" class="g2-input" />
+                </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('agents.summarizeWhenGt', 'Summarize when messages >')"></span>
+                  <input x-model.number="form.cpSummarizeWhenGt" type="number" min="0" placeholder="40" class="g2-input" />
+                </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('agents.keepRecentMessages', 'Keep recent messages')"></span>
+                  <input x-model.number="form.cpKeepRecent" type="number" min="1" placeholder="12" class="g2-input" />
+                </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('agents.maxRagChars', 'Max RAG chars')"></span>
+                  <input x-model.number="form.cpMaxRagChars" type="number" min="0" placeholder="12000" class="g2-input" />
+                </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('agents.summarizeMode', 'Summarize mode')"></span>
+                  <select x-model="form.cpSummarizeMode" class="g2-input g2-input--select">
+                    <option value="extractive" x-text="t('agents.summarizeExtractive', 'Extractive (default)')"></option>
+                    <option value="llm" x-text="t('agents.summarizeLLM', 'LLM summary')"></option>
+                  </select>
+                </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('agents.toolRetrieval', 'Tool retrieval')"></span>
+                  <select x-model="form.cpToolRetrieval" class="g2-input g2-input--select">
+                    <option value="off" x-text="t('agents.toolRetrievalOff', 'Off (all tools)')"></option>
+                    <option value="core_only" x-text="t('agents.toolRetrievalCore', 'Core only')"></option>
+                    <option value="semantic" x-text="t('agents.toolRetrievalSemantic', 'Semantic top-k')"></option>
+                  </select>
+                </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('agents.toolTopK', 'Tool top-k')"></span>
+                  <input x-model.number="form.cpToolTopK" type="number" min="1" placeholder="5" class="g2-input" />
+                </label>
+                <label class="g2-field g2-field--span">
+                  <span class="g2-field__label" x-text="t('agents.toolCore', 'Core tools (comma-separated names)')"></span>
+                  <input x-model="form.cpToolCore" type="text" placeholder="gm_health, gm_list_agents" class="g2-input" />
+                </label>
+              </div>
+            </div>
             <div x-show="orchModeNeedsPicker()" class="g2-field g2-field--span">
               <span class="g2-field__label" x-text="form.type === 'chain' ? t('agents.chainSteps', 'Chain steps (sub-agents in order)') : t('agents.subAgents', 'Sub-agents (supervisors/leaves)')"></span>
               <div class="g2-chipbox">
@@ -648,7 +703,7 @@ export const prerender = true;
           this.duplicating = false;
           this.editingId = '';
           this.error = '';
-          this.form = { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
+          this.form = { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
           this.toolPickerQuery = '';
           this.expandedToolGroups = {};
           this.modalOpen = true;
@@ -661,6 +716,7 @@ export const prerender = true;
           const mode = this.type(a);
           const budget = a.runBudget || null;
           const tq = this.tqFrom(a);
+          const cp = this.cpFrom(a);
           this.form = {
             name: a.name || '',
             type: mode,
@@ -678,6 +734,16 @@ export const prerender = true;
             maxLlmCalls: typeof budget?.max_llm_calls === 'number' ? String(budget.max_llm_calls) : '',
             maxToolRounds: typeof budget?.max_tool_rounds === 'number' ? String(budget.max_tool_rounds) : '',
             spendCapMessage: budget?.spend_cap_message || '',
+            hasContextPolicy: !!cp,
+            cpMaxToolResultChars: cp?.max_tool_result_chars != null ? String(cp.max_tool_result_chars) : '',
+            cpPruneToolRounds: cp?.prune_tool_results_after_rounds != null ? String(cp.prune_tool_results_after_rounds) : '',
+            cpSummarizeWhenGt: cp?.summarize_when_messages_gt != null ? String(cp.summarize_when_messages_gt) : '',
+            cpKeepRecent: cp?.keep_recent_messages != null ? String(cp.keep_recent_messages) : '',
+            cpMaxRagChars: cp?.max_rag_chars != null ? String(cp.max_rag_chars) : '',
+            cpSummarizeMode: cp?.summarize_mode || 'extractive',
+            cpToolRetrieval: cp?.tool_retrieval || 'off',
+            cpToolTopK: cp?.tool_top_k != null ? String(cp.tool_top_k) : '',
+            cpToolCore: Array.isArray(cp?.tool_core) ? cp.tool_core.join(', ') : '',
             requireRag: !!a.requireRagCitation,
             orchChildren: mode === 'supervisor' ? this.orchIds(a, 'supervisor') : [],
             orchSteps: mode === 'chain' ? this.orchIds(a, 'chain') : [],
@@ -699,6 +765,7 @@ export const prerender = true;
           const mode = this.type(a);
           const budget = a.runBudget || null;
           const tq = this.tqFrom(a);
+          const cp = this.cpFrom(a);
           this.form = {
             name: this.dupName(a.name || ''),
             type: mode,
@@ -716,6 +783,16 @@ export const prerender = true;
             maxLlmCalls: typeof budget?.max_llm_calls === 'number' ? String(budget.max_llm_calls) : '',
             maxToolRounds: typeof budget?.max_tool_rounds === 'number' ? String(budget.max_tool_rounds) : '',
             spendCapMessage: budget?.spend_cap_message || '',
+            hasContextPolicy: !!cp,
+            cpMaxToolResultChars: cp?.max_tool_result_chars != null ? String(cp.max_tool_result_chars) : '',
+            cpPruneToolRounds: cp?.prune_tool_results_after_rounds != null ? String(cp.prune_tool_results_after_rounds) : '',
+            cpSummarizeWhenGt: cp?.summarize_when_messages_gt != null ? String(cp.summarize_when_messages_gt) : '',
+            cpKeepRecent: cp?.keep_recent_messages != null ? String(cp.keep_recent_messages) : '',
+            cpMaxRagChars: cp?.max_rag_chars != null ? String(cp.max_rag_chars) : '',
+            cpSummarizeMode: cp?.summarize_mode || 'extractive',
+            cpToolRetrieval: cp?.tool_retrieval || 'off',
+            cpToolTopK: cp?.tool_top_k != null ? String(cp.tool_top_k) : '',
+            cpToolCore: Array.isArray(cp?.tool_core) ? cp.tool_core.join(', ') : '',
             requireRag: !!a.requireRagCitation,
             orchChildren: mode === 'supervisor' ? this.orchIds(a, 'supervisor') : [],
             orchSteps: mode === 'chain' ? this.orchIds(a, 'chain') : [],
@@ -737,6 +814,11 @@ export const prerender = true;
           return `${base} (copy ${i})`;
         },
 
+        cpFrom(a) {
+          const raw = a.contextPolicy || a.context_policy;
+          if (!raw || typeof raw !== 'object') return null;
+          return raw;
+        },
         buildPayload() {
           const f = this.form;
           const body = {
@@ -784,6 +866,26 @@ export const prerender = true;
               }
             }
             if (Object.keys(tq).length) body.token_quota = tq;
+          }
+          if (f.hasContextPolicy) {
+            const cp = {};
+            const mt = parseInt(f.cpMaxToolResultChars, 10);
+            if (!isNaN(mt) && mt >= 0) cp.max_tool_result_chars = mt;
+            const pr = parseInt(f.cpPruneToolRounds, 10);
+            if (!isNaN(pr) && pr >= 0) cp.prune_tool_results_after_rounds = pr;
+            const sw = parseInt(f.cpSummarizeWhenGt, 10);
+            if (!isNaN(sw) && sw > 0) cp.summarize_when_messages_gt = sw;
+            const kr = parseInt(f.cpKeepRecent, 10);
+            if (!isNaN(kr) && kr > 0) cp.keep_recent_messages = kr;
+            const mr = parseInt(f.cpMaxRagChars, 10);
+            if (!isNaN(mr) && mr > 0) cp.max_rag_chars = mr;
+            if (f.cpSummarizeMode === 'llm') cp.summarize_mode = 'llm';
+            if (f.cpToolRetrieval && f.cpToolRetrieval !== 'off') cp.tool_retrieval = f.cpToolRetrieval;
+            const tk = parseInt(f.cpToolTopK, 10);
+            if (!isNaN(tk) && tk > 0) cp.tool_top_k = tk;
+            const core = (f.cpToolCore || '').split(',').map((s) => s.trim()).filter(Boolean);
+            if (core.length) cp.tool_core = core;
+            if (Object.keys(cp).length) body.context_policy = cp;
           }
           return body;
         },

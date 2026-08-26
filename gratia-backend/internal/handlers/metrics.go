@@ -51,6 +51,7 @@ func Metrics(w http.ResponseWriter, r *http.Request) {
 		metrics.WriteAutoscalingPrometheus(w, r.Context(), nil)
 	}
 	metrics.WriteGraphPrometheus(w)
+	metrics.WriteContextPolicyPrometheus(w)
 	metrics.WriteRAGPrometheus(w)
 	metrics.WriteExtractionPrometheus(w)
 

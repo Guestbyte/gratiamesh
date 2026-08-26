@@ -15,6 +15,7 @@ import (
 	"gratia/internal/tools/platform"
 
 	"gratia/internal/agents/contextpolicy"
+	"gratia/internal/metrics"
 
 	"github.com/cloudwego/eino/schema"
 	"github.com/google/uuid"
@@ -104,7 +105,7 @@ func BuildToolset(
 		})...)
 	}
 
-	var catalog []agents.Tool
+	var catalog []catalogItem
 	if queries != nil {
 		assignedTools, err := queries.ListEffectiveToolsForAgent(ctx, primary.ID)
 		if err == nil {
@@ -122,11 +123,13 @@ func BuildToolset(
 				if buildErr != nil {
 					continue
 				}
-				catalog = append(catalog, tool)
+				catalog = append(catalog, catalogItem{id: row.ID, tool: tool})
 			}
 		}
 	}
-	toolList = append(toolList, filterCatalogTools(catalog, primary, userQuery)...)
+	filtered := filterCatalogTools(ctx, queries, catalog, primary, userQuery)
+	metrics.ObserveContextPolicyToolsInPrompt(len(filtered))
+	toolList = append(toolList, filtered...)
 
 	if len(delegateIDs) == 0 {
 		return toolList, subAgents
@@ -166,17 +169,21 @@ func BuildToolset(
 	return toolList, subAgents
 }
 
-func filterCatalogTools(catalog []agents.Tool, primary db.GratiaAgent, userQuery string) []agents.Tool {
+func filterCatalogTools(ctx context.Context, queries *db.Queries, catalog []catalogItem, primary db.GratiaAgent, userQuery string) []agents.Tool {
 	if len(catalog) == 0 {
-		return catalog
+		return nil
+	}
+	allTools := make([]agents.Tool, len(catalog))
+	for i, c := range catalog {
+		allTools[i] = c.tool
 	}
 	pol, err := contextpolicy.Parse(primary.ContextPolicy)
 	if err != nil || pol == nil || pol.ToolRetrieval == contextpolicy.ToolRetrievalOff {
-		return catalog
+		return allTools
 	}
 	metas := make([]contextpolicy.ToolMeta, len(catalog))
-	for i, t := range catalog {
-		metas[i] = contextpolicy.ToolMeta{Name: t.Name, Description: t.Description}
+	for i, c := range catalog {
+		metas[i] = contextpolicy.ToolMeta{Name: c.tool.Name, Description: c.tool.Description}
 	}
 	always := map[string]struct{}{
 		"gm_list_platform_actions": {},
@@ -185,10 +192,18 @@ func filterCatalogTools(catalog []agents.Tool, primary db.GratiaAgent, userQuery
 		"gm_get_app_settings":      {},
 		"gm_update_app_settings":   {},
 	}
-	idxs := contextpolicy.FilterTools(metas, userQuery, pol, always)
+	var idxs []int
+	if pol.ToolRetrieval == contextpolicy.ToolRetrievalSemantic {
+		if embIdxs, ok := rankToolsByEmbedding(ctx, queries, catalog, userQuery, pol, always); ok {
+			idxs = embIdxs
+		}
+	}
+	if idxs == nil {
+		idxs = contextpolicy.FilterTools(metas, userQuery, pol, always)
+	}
 	out := make([]agents.Tool, 0, len(idxs))
 	for _, i := range idxs {
-		out = append(out, catalog[i])
+		out = append(out, catalog[i].tool)
 	}
 	return out
 }

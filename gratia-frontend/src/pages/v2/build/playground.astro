@@ -101,6 +101,14 @@ export const prerender = true;
               ></button>
               <button
                 type="button"
+                class="g2-btn g2-btn--ghost g2-btn--sm"
+                @click="compactSession()"
+                :disabled="!!busy"
+                data-testid="v2-playground-compact"
+                x-text="t('playground.compactContext', 'Compact context')"
+              ></button>
+              <button
+                type="button"
                 class="g2-btn g2-btn--danger g2-btn--sm"
                 @click="deleteSession(currentSession())"
                 :disabled="!!busy"
@@ -597,6 +605,37 @@ export const prerender = true;
           const href = this.sessionEditHref();
           if (!href) return;
           window.location.assign(href);
+        },
+        async compactSession() {
+          if (!this.currentId || this.busy) return;
+          const ok = window.sofiaConfirm
+            ? await window.sofiaConfirm({
+                title: this.t('playground.compactTitle', 'Compact context'),
+                message: this.t('playground.compactConfirm', 'Append a summary for older turns? Full history stays in the database.'),
+                confirmText: this.t('playground.compactContext', 'Compact context'),
+              })
+            : false;
+          if (!ok) return;
+          this.busy = true;
+          this.chatError = '';
+          try {
+            const res = await fetch('/api/v1/playground/sessions/' + this.currentId + '/compact', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: '{}',
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.chatError = data.error || this.t('playground.compactFailed', 'Could not compact the session.');
+              return;
+            }
+            await this.loadMessages();
+          } catch (_e) {
+            this.chatError = this.t('playground.compactConnectionError', 'Connection error while compacting.');
+          } finally {
+            this.busy = false;
+          }
         },
         async deleteSession(s) {
           const id = s && s.id;
