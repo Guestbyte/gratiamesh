@@ -122,6 +122,9 @@ func TestKnownActionsIncludesMetricsAndOps(t *testing.T) {
 		"datasources.update",
 		"datasources.delete",
 		"datasources.probe",
+		"settings.get",
+		"settings.update",
+		"sessions.compact",
 	}
 	have := map[string]bool{}
 	for _, a := range KnownActions() {

@@ -73,6 +73,7 @@ Runtime: `src/lib/i18n-v2.js` + `i18n-en.json` / `i18n-es.json` (**991** claves,
 | Extract Alpine → `public/lib/v2/{sandboxes,knowledge,models,shell}.js` | ✅ |
 | `<html lang>` + `document.title` por locale (`meta[name=gm-i18n-title]`) | ✅ |
 | Race `load()` sandboxes (generation token) | ✅ |
+| **Admin Assistant Widget** (FAB + chat rico con `gratia-assistant`; adjuntos imagen; render Markdown) | ✅ 2026-08-26 · E2E 4 passed · [`docs/ASSISTANT_WIDGET_PLAN.md`](../../docs/ASSISTANT_WIDGET_PLAN.md) |
 | Mobile rail polish | ⬜ |
 
 ### Pendiente UI v2 (prioridad sugerida)

@@ -215,10 +215,23 @@ window.GMListFilters = {
     });
   }
 
+  function setBrandTheme(theme) {
+    if (!theme || typeof theme !== 'object') return;
+    const root = document.documentElement;
+    if (theme.accent && /^#[0-9a-fA-F]{6}$/.test(String(theme.accent))) {
+      root.style.setProperty('--accent', String(theme.accent));
+    }
+    if (theme.radius) {
+      const map = { sm: '6px', md: '10px', lg: '14px' };
+      if (map[theme.radius]) root.style.setProperty('--app-radius', map[theme.radius]);
+    }
+  }
+
   window.gmApplyBranding = function gmApplyBranding(data) {
     if (!data) return;
     setBrandName(data.app_display_name);
     setBrandAvatar(data.avatar_url);
+    setBrandTheme(data.brand_theme);
   };
 
   fetch('/api/v1/branding', { credentials: 'omit', cache: 'no-store' })

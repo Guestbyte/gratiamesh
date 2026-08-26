@@ -70,6 +70,7 @@ Migración `00050_tool_type_platform.sql` admite `tool_type='platform'`.
 | `gm_list_buckets` | `storage.list_buckets` | Buckets visibles en SeaweedFS/S3 |
 | `gm_list_bucket` | `storage.list_objects` | Objetos en un bucket (`prefix`, `limit`, paginación) |
 | `gm_bucket_stats` | `storage.bucket_stats` | Conteo + tamaño total (+ top prefixes / largest) |
+| `gm_get_app_settings` | `settings.get` | App settings (display name, default token quotas, rate limits, …); admin |
 
 ### Métricas
 
@@ -110,6 +111,8 @@ Misma fuente que dashboard/metrics HTTP (`usage_log`, counts sqlc, `metrics.Buil
 | `gm_create_sandbox` / `gm_update_sandbox` / `gm_delete_sandbox` | `sandboxes.*` | CRUD (+ undeploy al borrar) |
 | `gm_publish_sandbox` / `gm_deploy_sandbox` / `gm_stop_sandbox` / `gm_restart_sandbox` | `sandboxes.*` | Lifecycle k8s |
 | `gm_retry_job` / `gm_cancel_job` | `jobs.*` | Jobs |
+| `gm_compact_session` | `sessions.compact` | Compacta contexto de una sesión (summary extractivo + keep recent; admin + `confirm`) |
+| `gm_update_app_settings` | `settings.update` | Patch settings (mismo shape que `PATCH /api/v1/app-settings`; admin + `confirm`) |
 
 ### Auditoría
 
@@ -131,6 +134,7 @@ Tabla `gratia.audit_events` (migración `00051`). Insertos best-effort (`interna
 - Quotas FinOps como tools
 - OWL de plataforma
 - Create knowledge de sources complejos vía assistant (`drive`/`git`/`web`/`rss`/`microsoft365` con inline secrets): usar API/CLI; el assistant cubre `files`/`s3` platform/`graph`
+- Compactación de contexto como tool primaria del modelo — ver plan runtime [`PLAN_CONTEXT_POLICY.md`](PLAN_CONTEXT_POLICY.md) (ventana → policy interna → Tool RAG)
 
 Escape hatch humano: `gratiamesh api METHOD PATH`.
 
@@ -166,6 +170,14 @@ System platform groups: **use-only** (bind to agents). Membership of `gm_*` is s
 **Sin knowledge/RAG:** el assistant no tiene colecciones MD adjuntas. El contexto operativo sale de las tools `gm_*` (estado vivo). FAQ de producto y playbook de desarrollo van a `support-rag` / `code-assistant`. Añadir knowledge al assistant solo diluye el foco y puede alucinar docs desactualizados.
 
 Tags: optional on tools for UI filters; **not** used for binding.
+
+## Admin UI widget (v2)
+
+Copiloto embebido en el shell admin v2 (FAB + panel rico). Plan de implementación: [`ASSISTANT_WIDGET_PLAN.md`](ASSISTANT_WIDGET_PLAN.md).
+
+- Visible solo si el usuario es **admin** y el agente está **enabled** con **llmId**.
+- Chat vía `POST /api/v1/agents/{id}/run` + chat sessions; **no** es la página Playground.
+- Sesiones marcadas `metadata.source = "admin-assistant-widget"` para no mezclarse con el listado del Playground.
 
 ## Verificar
 
