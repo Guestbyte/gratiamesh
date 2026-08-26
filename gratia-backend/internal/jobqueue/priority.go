@@ -24,6 +24,8 @@ func DefaultPriority(kind string) int16 {
 		return 5
 	case KindReconcileBifrost:
 		return -10
+	case "AutoscaleReconcileJob":
+		return -5
 	default:
 		return 0
 	}

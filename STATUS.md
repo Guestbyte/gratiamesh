@@ -1,14 +1,15 @@
 # Estado Actual — GratiaMesh
 
-> Última actualización: **2026-08-25**
-> Migraciones Goose: **00052** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
+> Última actualización: **2026-08-26**
+> Migraciones Goose: **00058** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
 
 ## TL;DR
 
 - **Stack local:** `cd deploy/k3s-dev && make dev` → https://gratiamesh.local, login `root` / `root`
 - **Seed demo:** `make seed` (en `deploy/k3s-dev/`; requiere `OPENROUTER_API_KEY` en `.env`) — opcional; el copiloto `gratia-assistant` se asegura en cada arranque (`platformassist.Ensure`)
 - **Monolito Go** con UI Astro embebida (`make frontend-embed` tras cambios en `gratia-frontend/src/`)
-- **UI v2 (en curso):** shell Alpine + tokens `--g2-*` en `/v2/…` (Build / Discover / Operate / Manage). i18n EN/ES chrome ✅ (home/hubs/lists/sandboxes/playground); formularios ⬜. Coexiste con v1 (`/admin/…`). Sandboxes: https://gratiamesh.local/v2/build/sandboxes · plan UI: [`gratia-frontend/docs/UI_PLAN.md`](gratia-frontend/docs/UI_PLAN.md)
+- **Autoscaler interno (fases 0–3):** job `AutoscaleReconcileJob` escala **worker** (cola), **sandbox** (invokes) y **api** (HTTP p95/RPS/5xx vía flush DB). Kill-switch + dry-run en Settings. Default **off**. **No combinar** con HPA/KEDA Helm. Plan: [`docs/PLAN_INTERNAL_AUTOSCALER.md`](docs/PLAN_INTERNAL_AUTOSCALER.md). **Pendiente:** fase 4 hardening / Operate UI.
+- **UI v2 (en curso):** shell Alpine + tokens `--g2-*` en `/v2/…` (Build / Discover / Operate / Manage). i18n EN/ES chrome ✅ (home/hubs/lists/sandboxes/playground); formularios ⬜. Coexiste con v1 (`/admin/…`). Sandboxes: https://gratiamesh.local/v2/build/sandboxes · plan UI: [`gratia-frontend/docs/UI_PLAN.md`](gratia-frontend/docs/UI_PLAN.md). **Widget assistant admin** en `V2Layout` (FAB + chat rico, adjuntos imagen, render markdown) ✅ · E2E 4 passed · [`docs/ASSISTANT_WIDGET_PLAN.md`](docs/ASSISTANT_WIDGET_PLAN.md)
 - **MCP sandboxes (plataforma):** operator K8s + runners **Python / Node / Go** (Go con imagen prebuilt `gratiamesh-mcp-go:local`), publish/deploy/test/logs, undeploy al borrar, seed PoC (`add`/`fetch_post`/`fibonacci`/`workload`). Docs: [`SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) · plan: [`SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md)
 - **Hardening sandboxes (cerrado local · 2026-08-25):** P0–P2 ✅ (Secret, PSS, NP, auth `/mcp`, caps, `script_policy`/`egress`, validador estructural + `POST …/commands/validate`, MCP admin gate `allowed_tools`). **Aplazado:** egress FQDN allowlist. **Futuro:** gVisor/Kata ([`RUNTIME_SANDBOXING_PLAN`](docs/RUNTIME_SANDBOXING_PLAN.md)). Ops: [`SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md).
 - **FinOps / guardrails:** `token_quota` (periodo, user∧agent∧llm) + `agents.run_budget` (spend_cap / max_retries por run) + `require_rag_citation`
@@ -206,6 +207,7 @@
 | Tool-calling fallback (`attempt_completion` anti-loop) | ✅ Roo Code ≥ 3.54 / OpenAI tool semantics |
 | Agent empty-completion fallback (HTTP 200, no 502) | ✅ ErrEmptyCompletion / ErrLLMUpstream |
 | Agent run sync + SSE opcional | ✅ |
+| **Widget assistant admin (UI v2)** | ✅ FAB en `V2Layout` · gate admin+ready · chat rico + adjuntos imagen + render markdown · sesiones `metadata.source=admin-assistant-widget` excluidas del Playground · E2E 4 passed · [`ASSISTANT_WIDGET_PLAN.md`](docs/ASSISTANT_WIDGET_PLAN.md) |
 | Supervisor / chain / leaf | ✅ |
 | Eino ADK runtime (`ChatModelAgent + AgentTool`) | ✅ leaf + router; router sobre minimax-m3 |
 | `rag_mode` per-agent (`always` / `tool_only` / `auto`) | ✅ migración 00028 |

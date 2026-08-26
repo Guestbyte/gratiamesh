@@ -108,6 +108,42 @@ func (q *Queries) GetSandboxByName(ctx context.Context, name string) (GratiaSand
 	return i, err
 }
 
+const listRunningSandboxes = `-- name: ListRunningSandboxes :many
+SELECT id, name, runtime_language, status, mcp_server_id, internal_base_url, config, published_snapshot, published_at, created_at, updated_at FROM gratia.sandboxes WHERE status = 'running' ORDER BY name
+`
+
+func (q *Queries) ListRunningSandboxes(ctx context.Context) ([]GratiaSandbox, error) {
+	rows, err := q.db.Query(ctx, listRunningSandboxes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaSandbox{}
+	for rows.Next() {
+		var i GratiaSandbox
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.RuntimeLanguage,
+			&i.Status,
+			&i.MCPServerID,
+			&i.InternalBaseURL,
+			&i.Config,
+			&i.PublishedSnapshot,
+			&i.PublishedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSandboxes = `-- name: ListSandboxes :many
 SELECT id, name, runtime_language, status, mcp_server_id, internal_base_url, config, published_snapshot, published_at, created_at, updated_at FROM gratia.sandboxes ORDER BY name
 `

@@ -18,7 +18,7 @@ SET branding_avatar_mime = NULL,
     branding_avatar_data = NULL,
     branding_logo_url = NULL,
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by
 `
 
 func (q *Queries) ClearBrandingAvatar(ctx context.Context) (GratiaAppSetting, error) {
@@ -60,12 +60,15 @@ func (q *Queries) ClearBrandingAvatar(ctx context.Context) (GratiaAppSetting, er
 		&i.ExtractionMaxBytes,
 		&i.MaxConcurrentJobs,
 		&i.JobRetentionDays,
+		&i.AutoscalingConfig,
+		&i.BrandTheme,
+		&i.ShowPoweredBy,
 	)
 	return i, err
 }
 
 const getAppSettings = `-- name: GetAppSettings :one
-SELECT id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days FROM gratia.app_settings LIMIT 1
+SELECT id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by FROM gratia.app_settings LIMIT 1
 `
 
 func (q *Queries) GetAppSettings(ctx context.Context) (GratiaAppSetting, error) {
@@ -107,6 +110,9 @@ func (q *Queries) GetAppSettings(ctx context.Context) (GratiaAppSetting, error) 
 		&i.ExtractionMaxBytes,
 		&i.MaxConcurrentJobs,
 		&i.JobRetentionDays,
+		&i.AutoscalingConfig,
+		&i.BrandTheme,
+		&i.ShowPoweredBy,
 	)
 	return i, err
 }
@@ -117,7 +123,7 @@ SET branding_avatar_mime = $1,
     branding_avatar_data = $2,
     branding_logo_url = '/api/v1/branding/avatar',
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by
 `
 
 type SetBrandingAvatarParams struct {
@@ -164,6 +170,9 @@ func (q *Queries) SetBrandingAvatar(ctx context.Context, arg SetBrandingAvatarPa
 		&i.ExtractionMaxBytes,
 		&i.MaxConcurrentJobs,
 		&i.JobRetentionDays,
+		&i.AutoscalingConfig,
+		&i.BrandTheme,
+		&i.ShowPoweredBy,
 	)
 	return i, err
 }
@@ -200,8 +209,11 @@ SET current_embedding_model = $1,
     extraction_max_bytes = $28,
     max_concurrent_jobs = $29,
     job_retention_days = $30,
+    autoscaling_config = $31,
+    brand_theme = $32,
+    show_powered_by = $33,
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by
 `
 
 type UpdateAppSettingsParams struct {
@@ -235,6 +247,9 @@ type UpdateAppSettingsParams struct {
 	ExtractionMaxBytes        int64         `db:"extraction_max_bytes" json:"extractionMaxBytes"`
 	MaxConcurrentJobs         int32         `db:"max_concurrent_jobs" json:"maxConcurrentJobs"`
 	JobRetentionDays          int32         `db:"job_retention_days" json:"jobRetentionDays"`
+	AutoscalingConfig         []byte        `db:"autoscaling_config" json:"autoscalingConfig"`
+	BrandTheme                []byte        `db:"brand_theme" json:"brandTheme"`
+	ShowPoweredBy             bool          `db:"show_powered_by" json:"showPoweredBy"`
 }
 
 func (q *Queries) UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsParams) (GratiaAppSetting, error) {
@@ -269,6 +284,9 @@ func (q *Queries) UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsPa
 		arg.ExtractionMaxBytes,
 		arg.MaxConcurrentJobs,
 		arg.JobRetentionDays,
+		arg.AutoscalingConfig,
+		arg.BrandTheme,
+		arg.ShowPoweredBy,
 	)
 	var i GratiaAppSetting
 	err := row.Scan(
@@ -307,6 +325,9 @@ func (q *Queries) UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsPa
 		&i.ExtractionMaxBytes,
 		&i.MaxConcurrentJobs,
 		&i.JobRetentionDays,
+		&i.AutoscalingConfig,
+		&i.BrandTheme,
+		&i.ShowPoweredBy,
 	)
 	return i, err
 }

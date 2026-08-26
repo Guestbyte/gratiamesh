@@ -19,6 +19,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"gratia/internal/auth"
+	"gratia/internal/autoscaling"
 	"gratia/internal/db"
 	"gratia/internal/docs"
 	"gratia/internal/jobs"
@@ -91,6 +92,7 @@ func (s *Server) setupMiddleware() {
 	s.router.Use(middleware.Recoverer)
 
 	s.router.Use(gratiamiddleware.HTTPTracing)
+	s.router.Use(gratiamiddleware.HTTPLoadSampler)
 	s.router.Use(gratiamiddleware.RequireDatabase)
 
 	rateLimit := s.rateLimiter
@@ -227,6 +229,10 @@ func (s *Server) startJobsAndSchedulers(ctx context.Context, role roles.Role) {
 		log.Printf("[boot] role=api: background jobs runner disabled (worker pods only)")
 	}
 	jobs.ScheduleReconcileEvery(ctx, queries, 5*time.Minute)
+	jobs.ScheduleAutoscaleEvery(ctx, queries, 30*time.Second)
+	if role.IsAPI() {
+		autoscaling.ScheduleAPILoadFlush(ctx, queries, 10*time.Second)
+	}
 	jobs.ScheduleKnowledgeS3SyncEvery(ctx, queries, 60*time.Second)
 	jobs.ScheduleKnowledgeDriveSyncEvery(ctx, queries, 60*time.Second)
 	jobs.ScheduleKnowledgeGitSyncEvery(ctx, queries, 60*time.Second)

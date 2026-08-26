@@ -38,6 +38,7 @@ const (
 	KindExtractEntities         = "ExtractEntitiesJob"
 	KindReembedGraphEntities    = "ReembedGraphEntitiesJob"
 	KindDiscoverKnowledge       = "DiscoverKnowledgeJob"
+	KindAutoscaleReconcile      = "AutoscaleReconcileJob"
 )
 
 // ErrPermanent marks an error as non-retryable. Wrap with %w so callers can

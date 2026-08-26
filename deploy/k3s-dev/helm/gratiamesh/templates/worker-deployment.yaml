@@ -21,6 +21,9 @@ spec:
         {{- include "gratiamesh.labels" . | nindent 8 }}
         app.kubernetes.io/component: worker
     spec:
+      {{- if .Values.api.sandboxOperator.enabled }}
+      serviceAccountName: {{ include "gratiamesh.fullname" . }}-worker
+      {{- end }}
       containers:
         - name: worker
           {{- if and .Values.worker.dev .Values.worker.dev.enabled }}

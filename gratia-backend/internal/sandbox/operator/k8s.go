@@ -344,16 +344,41 @@ func mcpPodLabels(k8sName, sandboxName string) map[string]string {
 }
 
 func (o *k8sOperator) Stop(ctx context.Context, k8sName string) error {
+	return o.Scale(ctx, k8sName, 0)
+}
+
+func (o *k8sOperator) Scale(ctx context.Context, k8sName string, replicas int32) error {
+	k8sName = strings.TrimSpace(k8sName)
+	if k8sName == "" {
+		return fmt.Errorf("k8s name required")
+	}
+	if replicas < 0 {
+		replicas = 0
+	}
 	dep, err := o.clientset.AppsV1().Deployments(o.namespace).Get(ctx, k8sName, metav1.GetOptions{})
 	if err != nil {
 		return fmt.Errorf("get deployment: %w", err)
 	}
-	zero := int32(0)
-	dep.Spec.Replicas = &zero
+	dep.Spec.Replicas = &replicas
 	if _, err := o.clientset.AppsV1().Deployments(o.namespace).Update(ctx, dep, metav1.UpdateOptions{}); err != nil {
 		return fmt.Errorf("scale deployment: %w", err)
 	}
 	return nil
+}
+
+func (o *k8sOperator) GetReplicas(ctx context.Context, k8sName string) (int32, error) {
+	k8sName = strings.TrimSpace(k8sName)
+	if k8sName == "" {
+		return 0, fmt.Errorf("k8s name required")
+	}
+	dep, err := o.clientset.AppsV1().Deployments(o.namespace).Get(ctx, k8sName, metav1.GetOptions{})
+	if err != nil {
+		return 0, fmt.Errorf("get deployment: %w", err)
+	}
+	if dep.Spec.Replicas == nil {
+		return 1, nil
+	}
+	return *dep.Spec.Replicas, nil
 }
 
 func (o *k8sOperator) Undeploy(ctx context.Context, k8sName string) error {

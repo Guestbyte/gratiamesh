@@ -42,6 +42,7 @@ type Querier interface {
 	CountAgents(ctx context.Context) (int64, error)
 	CountAgentsByType(ctx context.Context) ([]CountAgentsByTypeRow, error)
 	CountAgentsUsingLLM(ctx context.Context, llmID uuid.NullUUID) (int64, error)
+	CountAutoscalingQueueDepth(ctx context.Context) (int64, error)
 	CountBackgroundJobsAdmin(ctx context.Context, arg CountBackgroundJobsAdminParams) (int64, error)
 	CountBackgroundJobsByStatus(ctx context.Context, status string) (int64, error)
 	CountChatMessages(ctx context.Context) (int64, error)
@@ -149,6 +150,7 @@ type Querier interface {
 	GetAgentByIndicator(ctx context.Context, indicator string) (GratiaAgent, error)
 	GetAgentRunByID(ctx context.Context, id uuid.UUID) (GratiaAgentRun, error)
 	GetAppSettings(ctx context.Context) (GratiaAppSetting, error)
+	GetAutoscalingLiveSignal(ctx context.Context, targetType string) (GratiaAutoscalingLiveSignal, error)
 	GetBackgroundJobByID(ctx context.Context, id int64) (GratiaBackgroundJob, error)
 	GetBackgroundJobKindPolicy(ctx context.Context, kind string) (GratiaBackgroundJobKindPolicy, error)
 	GetBifrostSyncState(ctx context.Context, arg GetBifrostSyncStateParams) (GratiaBifrostSyncState, error)
@@ -202,6 +204,7 @@ type Querier interface {
 	GetUserByEmail(ctx context.Context, email string) (GratiaUser, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (GratiaUser, error)
 	InsertAuditEvent(ctx context.Context, arg InsertAuditEventParams) (GratiaAuditEvent, error)
+	InsertAutoscalingEvent(ctx context.Context, arg InsertAutoscalingEventParams) (GratiaAutoscalingEvent, error)
 	InsertChatMessage(ctx context.Context, arg InsertChatMessageParams) (GratiaChatMessage, error)
 	InsertChatMessageWithMetadata(ctx context.Context, arg InsertChatMessageWithMetadataParams) (GratiaChatMessage, error)
 	InsertConversation(ctx context.Context, arg InsertConversationParams) (GratiaConversation, error)
@@ -219,6 +222,7 @@ type Querier interface {
 	InsertUsageLog(ctx context.Context, arg InsertUsageLogParams) (GratiaUsageLog, error)
 	IsBackgroundJobKindPaused(ctx context.Context, kind string) (bool, error)
 	LastAPIKeyUsedAtByUser(ctx context.Context, userID uuid.UUID) (pgtype.Timestamptz, error)
+	LastAutoscalingEventForTarget(ctx context.Context, arg LastAutoscalingEventForTargetParams) (GratiaAutoscalingEvent, error)
 	LinkChatAttachmentToMessage(ctx context.Context, arg LinkChatAttachmentToMessageParams) error
 	ListAgentToolGroups(ctx context.Context, agentID uuid.UUID) ([]GratiaToolGroup, error)
 	ListAgents(ctx context.Context, arg ListAgentsParams) ([]GratiaAgent, error)
@@ -230,6 +234,8 @@ type Querier interface {
 	ListChatAttachmentsByMessage(ctx context.Context, messageID uuid.NullUUID) ([]GratiaChatAttachment, error)
 	ListChatAttachmentsBySession(ctx context.Context, sessionID uuid.UUID) ([]GratiaChatAttachment, error)
 	ListChatMessages(ctx context.Context, arg ListChatMessagesParams) ([]GratiaChatMessage, error)
+	// Latest N messages in chronological order (sliding window for the LLM).
+	ListChatMessagesForModel(ctx context.Context, arg ListChatMessagesForModelParams) ([]GratiaChatMessage, error)
 	ListChatSessions(ctx context.Context, arg ListChatSessionsParams) ([]GratiaChatSession, error)
 	ListChunksByKnowledgeID(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaKnowledgeChunk, error)
 	ListConversationItems(ctx context.Context, conversationID uuid.UUID) ([]GratiaConversationItem, error)
@@ -275,6 +281,7 @@ type Querier interface {
 	ListProductionDataProductsByKnowledge(ctx context.Context, knowledgeID uuid.NullUUID) ([]GratiaDataProduct, error)
 	ListProductionGlossaryByKnowledge(ctx context.Context, knowledgeID uuid.NullUUID) ([]GratiaGlossary, error)
 	ListRecentUsageLog(ctx context.Context, limit int32) ([]ListRecentUsageLogRow, error)
+	ListRunningSandboxes(ctx context.Context) ([]GratiaSandbox, error)
 	ListSandboxCommands(ctx context.Context, sandboxID uuid.UUID) ([]GratiaSandboxCommand, error)
 	ListSandboxes(ctx context.Context) ([]GratiaSandbox, error)
 	ListToolGroups(ctx context.Context) ([]GratiaToolGroup, error)
@@ -288,7 +295,9 @@ type Querier interface {
 	MarkAgentRunRunning(ctx context.Context, id uuid.UUID) error
 	MarkFailedJobRetried(ctx context.Context, arg MarkFailedJobRetriedParams) error
 	NextConversationItemSeq(ctx context.Context, conversationID uuid.UUID) (int32, error)
+	OldestPendingJobAgeSeconds(ctx context.Context) (int64, error)
 	PublishSandbox(ctx context.Context, arg PublishSandboxParams) (GratiaSandbox, error)
+	PurgeOldAutoscalingEvents(ctx context.Context, dollar_1 int32) (int64, error)
 	// Drops jobs of any status whose created_at is older than retention_days.
 	PurgeOldBackgroundJobs(ctx context.Context, retentionDays int32) (int64, error)
 	// Jobs claimed but never heartbeated again (worker died or claim pile-up).
@@ -298,6 +307,8 @@ type Querier interface {
 	ReleaseKnowledgeIndexLock(ctx context.Context, arg ReleaseKnowledgeIndexLockParams) error
 	RequeueBackgroundJob(ctx context.Context, id int64) (int64, error)
 	ResetKnowledgeDocumentForIngest(ctx context.Context, arg ResetKnowledgeDocumentForIngestParams) error
+	// Aggregates tool_invocations for one MCP server name over the last $2 seconds.
+	SandboxInvocationWindowStats(ctx context.Context, arg SandboxInvocationWindowStatsParams) (SandboxInvocationWindowStatsRow, error)
 	SetAgentAvatarStorageKey(ctx context.Context, arg SetAgentAvatarStorageKeyParams) (GratiaAgent, error)
 	SetBrandingAvatar(ctx context.Context, arg SetBrandingAvatarParams) (GratiaAppSetting, error)
 	SetBrandingAvatarObject(ctx context.Context, arg SetBrandingAvatarObjectParams) (GratiaAppSetting, error)
@@ -357,6 +368,8 @@ type Querier interface {
 	UpdateToolGroup(ctx context.Context, arg UpdateToolGroupParams) (GratiaToolGroup, error)
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (GratiaUser, error)
 	UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error
+	UpdateUserPreferences(ctx context.Context, arg UpdateUserPreferencesParams) (GratiaUser, error)
+	UpsertAutoscalingLiveSignal(ctx context.Context, arg UpsertAutoscalingLiveSignalParams) (GratiaAutoscalingLiveSignal, error)
 	UpsertBackgroundJobKindPolicy(ctx context.Context, arg UpsertBackgroundJobKindPolicyParams) (GratiaBackgroundJobKindPolicy, error)
 	UpsertDataAgentSchema(ctx context.Context, arg UpsertDataAgentSchemaParams) (GratiaDataAgentSchema, error)
 	UpsertDiscoveryFinding(ctx context.Context, arg UpsertDiscoveryFindingParams) (GratiaDiscoveryFinding, error)

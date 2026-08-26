@@ -112,3 +112,39 @@ func TestNormalizeExtractionMode(t *testing.T) {
 		}
 	}
 }
+
+func TestBrandThemeDefaults(t *testing.T) {
+	if got := string(normalizeBrandTheme(nil)); got != "{}" {
+		t.Errorf("normalizeBrandTheme(nil) = %s, want {}", got)
+	}
+	if got := string(normalizeBrandTheme([]byte("null"))); got != "{}" {
+		t.Errorf("normalizeBrandTheme(null) = %s, want {}", got)
+	}
+	if got := string(normalizeBrandTheme([]byte("garbage"))); got != "{}" {
+		t.Errorf("normalizeBrandTheme(garbage) = %s, want {}", got)
+	}
+}
+
+func TestBrandThemeNormalization(t *testing.T) {
+	raw := []byte(`{"accent":"#0F766E","primary":"#000000","radius":"lg","evil":"x","inject":"#zzz"}`)
+	got := string(normalizeBrandTheme(raw))
+	if !strings.Contains(got, `"accent":"#0f766e"`) {
+		t.Errorf("expected lowercased accent, got %s", got)
+	}
+	if !strings.Contains(got, `"primary":"#000000"`) {
+		t.Errorf("expected primary kept, got %s", got)
+	}
+	if !strings.Contains(got, `"radius":"lg"`) {
+		t.Errorf("expected radius lg, got %s", got)
+	}
+	if strings.Contains(got, "evil") || strings.Contains(got, "inject") {
+		t.Errorf("unexpected keys kept: %s", got)
+	}
+}
+
+func TestBrandThemeRejectsBadColor(t *testing.T) {
+	got := string(normalizeBrandTheme([]byte(`{"accent":"notacolor","radius":"xl"}`)))
+	if got != "{}" {
+		t.Errorf("expected empty theme for bad color+radius, got %s", got)
+	}
+}

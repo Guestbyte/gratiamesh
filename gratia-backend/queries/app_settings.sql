@@ -33,6 +33,9 @@ SET current_embedding_model = $1,
     extraction_max_bytes = $28,
     max_concurrent_jobs = $29,
     job_retention_days = $30,
+    autoscaling_config = $31,
+    brand_theme = $32,
+    show_powered_by = $33,
     updated_at = now()
 RETURNING *;
 

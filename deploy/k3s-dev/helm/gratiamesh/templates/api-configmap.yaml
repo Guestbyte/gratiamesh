@@ -42,6 +42,8 @@ data:
   GRATIA_SANDBOX_OPERATOR: "k8s"
   GRATIA_K8S_NAMESPACE: {{ .Release.Namespace | quote }}
   GRATIA_API_INTERNAL_BASE_URL: {{ printf "http://%s-api:%v" (include "gratiamesh.fullname" .) (.Values.apiConfig.httpPort | default 8080) | quote }}
+  GRATIA_WORKER_DEPLOYMENT_NAME: {{ printf "%s-worker" (include "gratiamesh.fullname" .) | quote }}
+  GRATIA_API_DEPLOYMENT_NAME: {{ printf "%s-api" (include "gratiamesh.fullname" .) | quote }}
   # Publish key lives in Secret; runners mount it via secretKeyRef.
   GRATIA_MCP_PUBLISH_SECRET_NAME: {{ printf "%s-api-secret" (include "gratiamesh.fullname" .) | quote }}
   GRATIA_MCP_PUBLISH_SECRET_KEY: "GRATIA_MCP_PUBLISH_KEY"

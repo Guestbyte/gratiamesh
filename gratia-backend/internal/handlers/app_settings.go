@@ -16,32 +16,35 @@ import (
 
 // AppSettingsResponse mirrors v1 field names used by the settings UI.
 type AppSettingsResponse struct {
-	AppDisplayName        string `json:"app_display_name"`
-	ApplicationLogLevel   string `json:"application_log_level"`
-	MaxConcurrentUpstream int32  `json:"max_concurrent_upstream"`
-	MaxConcurrentJobs     int32  `json:"max_concurrent_jobs"`
-	JobRetentionDays      int32  `json:"job_retention_days"`
-	DefaultChunkSize      int32  `json:"default_chunk_size"`
-	DefaultChunkOverlap   int32  `json:"default_chunk_overlap"`
-	RateLimitEnabled      bool   `json:"rate_limit_enabled"`
-	RateLimitPerMinute    int32  `json:"rate_limit_per_minute"`
-	DashboardStatsHours       int32 `json:"dashboard_stats_hours"`
-	KnowledgeS3MaxObjects     int32 `json:"knowledge_s3_max_objects"`
-	KnowledgeS3MaxEnqueue     int32 `json:"knowledge_s3_max_enqueue"`
-	KnowledgeS3EnqueueBatch   int32 `json:"knowledge_s3_enqueue_batch"`
-	KnowledgeIngestMaxPending int32 `json:"knowledge_ingest_max_pending"`
+	AppDisplayName            string `json:"app_display_name"`
+	ApplicationLogLevel       string `json:"application_log_level"`
+	MaxConcurrentUpstream     int32  `json:"max_concurrent_upstream"`
+	MaxConcurrentJobs         int32  `json:"max_concurrent_jobs"`
+	JobRetentionDays          int32  `json:"job_retention_days"`
+	DefaultChunkSize          int32  `json:"default_chunk_size"`
+	DefaultChunkOverlap       int32  `json:"default_chunk_overlap"`
+	RateLimitEnabled          bool   `json:"rate_limit_enabled"`
+	RateLimitPerMinute        int32  `json:"rate_limit_per_minute"`
+	DashboardStatsHours       int32  `json:"dashboard_stats_hours"`
+	KnowledgeS3MaxObjects     int32  `json:"knowledge_s3_max_objects"`
+	KnowledgeS3MaxEnqueue     int32  `json:"knowledge_s3_max_enqueue"`
+	KnowledgeS3EnqueueBatch   int32  `json:"knowledge_s3_enqueue_batch"`
+	KnowledgeIngestMaxPending int32  `json:"knowledge_ingest_max_pending"`
 	DefaultUserTokenQuota     any    `json:"default_user_token_quota,omitempty"`
 	DefaultAgentTokenQuota    any    `json:"default_agent_token_quota,omitempty"`
 	DefaultLLMTokenQuota      any    `json:"default_llm_token_quota,omitempty"`
 	TokenQuotaTimezone        string `json:"token_quota_timezone"`
 	AvatarURL                 string `json:"avatar_url,omitempty"`
-	AvatarStorage         string `json:"avatar_storage,omitempty"`
+	AvatarStorage             string `json:"avatar_storage,omitempty"`
 	// Extraction (Fase 1 of PLAN_EXTRACTION_INTERNAL.md).
 	ExtractionMode       string          `json:"extraction_mode"`
 	ExtractionOCREnabled bool            `json:"extraction_ocr_enabled"`
 	ExtractionOCRLLMID   string          `json:"extraction_ocr_llm_id,omitempty"`
 	ExtractionOCRConfig  json.RawMessage `json:"extraction_ocr_config"`
 	ExtractionMaxBytes   int64           `json:"extraction_max_bytes"`
+	AutoscalingConfig    json.RawMessage `json:"autoscaling_config"`
+	BrandTheme           json.RawMessage `json:"brand_theme,omitempty"`
+	ShowPoweredBy        bool            `json:"show_powered_by"`
 }
 
 func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
@@ -59,11 +62,11 @@ func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
 			}
 			return appsettings.MaxConcurrentJobsDefault
 		}(),
-		JobRetentionDays: appsettings.NormalizeJobRetentionDays(row.JobRetentionDays),
-		DefaultChunkSize: row.DefaultChunkSize,
-		DefaultChunkOverlap:   row.DefaultChunkOverlap,
-		RateLimitEnabled:      row.RateLimitEnabled,
-		RateLimitPerMinute:    row.RateLimitPerMinute,
+		JobRetentionDays:          appsettings.NormalizeJobRetentionDays(row.JobRetentionDays),
+		DefaultChunkSize:          row.DefaultChunkSize,
+		DefaultChunkOverlap:       row.DefaultChunkOverlap,
+		RateLimitEnabled:          row.RateLimitEnabled,
+		RateLimitPerMinute:        row.RateLimitPerMinute,
 		DashboardStatsHours:       row.DashboardStatsHours,
 		KnowledgeS3MaxObjects:     row.KnowledgeS3MaxObjects,
 		KnowledgeS3MaxEnqueue:     row.KnowledgeS3MaxEnqueue,
@@ -77,6 +80,9 @@ func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
 		ExtractionOCREnabled:      row.ExtractionOcrEnabled,
 		ExtractionOCRConfig:       emptyJSONB(row.ExtractionOcrConfig),
 		ExtractionMaxBytes:        extraction.ResolveMaxBytes(row),
+		AutoscalingConfig:         autoscalingConfigFromRow(row),
+		BrandTheme:                emptyJSONB(row.BrandTheme),
+		ShowPoweredBy:             row.ShowPoweredBy,
 	}
 	if row.ExtractionOcrLLMID.Valid {
 		resp.ExtractionOCRLLMID = row.ExtractionOcrLLMID.UUID.String()
@@ -97,6 +103,17 @@ func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
 		resp.AvatarStorage = "default"
 	}
 	return resp
+}
+
+func autoscalingConfigFromRow(row db.GratiaAppSetting) json.RawMessage {
+	if len(row.AutoscalingConfig) == 0 {
+		raw, err := appsettings.MarshalAutoscalingDefault()
+		if err != nil {
+			return json.RawMessage(`{"enabled":false,"dry_run":true}`)
+		}
+		return json.RawMessage(raw)
+	}
+	return json.RawMessage(row.AutoscalingConfig)
 }
 
 // emptyJSONB returns the row payload as RawMessage, defaulting to "{}"

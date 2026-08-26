@@ -575,10 +575,14 @@ Asumiendo el mismo baseline `values-prod.yaml` (2× api + 2× worker, postgres i
 ### Escalado
 
 1. **Horizontal estático**: `api.replicas` / `worker.replicas` en `values-prod.yaml`.
-2. **HPA CPU (api, K1)**: `api.autoscaling.enabled: true` activa un `HorizontalPodAutoscaler` con target CPU configurable (`targetCPUUtilizationPercentage`, por defecto 70%). Verificado en dev: 1 → 3 réplicas tras generar carga sintética con `dd if=/dev/urandom` dentro del pod. k3s trae `metrics-server` por defecto; no requiere instalación extra.
-3. **KEDA (worker, K2)**: `worker.autoscaling.enabled: true` activa un `ScaledObject` (KEDA) que escala los workers en función de la profundidad de la cola `background_jobs`. Trigger: `SELECT COUNT(*) FROM gratia.background_jobs WHERE status IN ('pending','queued','running')` con `targetQueryValue: 2` (jobs por worker). **Requiere KEDA instalado** (ver `Instalación de KEDA` más abajo); sin KEDA el ScaledObject queda en `no matches for kind` y los workers no escalan, pero el chart sigue funcionando con `replicas` estáticos.
-4. **Vertical**: subir `limits` de worker/bifrost antes de indexación masiva.
-5. **Prod real**: Postgres y S3 externos.
+2. **Autoscaler interno (recomendado OSS / air-gapped):** `app_settings.autoscaling_config` (Settings → Autoscaling). Job `AutoscaleReconcileJob` escala **worker** (cola), **sandbox** (invokes) y **api** (HTTP p95/RPS/5xx). Default **off + dry_run**. Plan: [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md).
+3. **HPA CPU (api, legacy Helm):** `api.autoscaling.enabled: true` → `HorizontalPodAutoscaler`. **No combinar** con `autoscaling_config.enabled` + `api.enabled` del autoscaler interno (dos control loops).
+4. **KEDA (worker, legacy Helm):** `worker.autoscaling.enabled: true` → `ScaledObject` sobre `background_jobs`. **Requiere KEDA.** Preferir autoscaler interno si el cluster no tiene el CRD. **No combinar** con `autoscaling_config.worker.enabled`.
+5. **Vertical**: subir `limits` de worker/bifrost antes de indexación masiva.
+6. **Prod real**: Postgres y S3 externos.
+
+> **Exclusión mutua:** si activas el autoscaler interno para un target, desactiva el homólogo Helm (`api.autoscaling` / `worker.autoscaling`). Sandboxes: autoscaling vía `sandboxes.config.autoscaling` (no KEDA).
+
 
 #### Perfil HA (K3)
 

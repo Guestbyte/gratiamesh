@@ -101,7 +101,11 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Golden corpus + Data Intelligence | `docs/PLAN_GOLDEN_DATASETS.md` · `docs/PLAN_KNOWLEDGE_DISCOVERY.md` · `fixtures/golden/` |
 | Memoria / colección Wiki (eval) | `docs/MARKDOWN_MEMORY_EVALUATION.md` |
 | Workflows + sandboxes (plan unificado) | `docs/SANDBOX_PLAN.md` · ops `docs/SANDBOX_ADMIN.md` · runtime isolation `docs/RUNTIME_SANDBOXING_PLAN.md` |
+| Webhooks (inbound HMAC → agente; outbound planeado) | `docs/WEBHOOKS_PLAN.md` (diferido; ver `TODO_DEFERRED`) |
 | Plan de UI (v2 Alpine/`--g2-*`) | `gratia-frontend/docs/UI_PLAN.md` · páginas `/v2/…` |
+| Context policy (ventana / prune / Tool RAG) | `docs/PLAN_CONTEXT_POLICY.md` |
+| Autoscaler interno (worker / sandbox / api) | `docs/PLAN_INTERNAL_AUTOSCALER.md` · fases 0–3 ✅ · 4+ pend. |
+| Chat end-user (ChatGPT-style, white-label instancia) | `docs/PLAN_END_USER_CHAT.md` · `/app/*` (plan; no implementado) |
 | Estado runtime | `STATUS.md` |
 | Migraciones SQL | `gratia-backend/migrations/*.sql` |
 | Queries sqlc | `gratia-backend/queries/*.sql` |

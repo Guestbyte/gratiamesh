@@ -24,7 +24,7 @@
 | `script_policy` + `egress` por sandbox | ✅ local | UI create/edit; NP + validador estructural |
 | Egress host allowlist (FQDN) | ⏸ aplazado | Proxy/CNI; ver §13.4 + `SANDBOX_ADMIN` |
 | MCP admin gate (`allowed_tools`) | ✅ | `mcp_servers.config.allowed_tools` |
-| KEDA scale-to-zero | ⬜ | §6 / Fase 4 |
+| KEDA scale-to-zero | ⬜ / **alternativa** | §6 / Fase 4 · **o** autoscaler interno ([`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md) fase 2 ✅) |
 | Workflows lineales | ⬜ | §5 |
 | gVisor / Kata | ⬜ | fases futuras · `RUNTIME_SANDBOXING_PLAN.md` |
 | MCP externo `mcp_source=external_server` | ⬜ | Fase 5 |
@@ -771,7 +771,7 @@ Para tools con tráfico alto, mantener un pool de N pods "calientes" con la imag
 
 ### 8.5 Escalado y recursos por sandbox (idea — Fase 3 operator)
 
-> **Estado 2026-08-25:** operator K8s **sí** aplica `replicas` + `resources` desde `sandboxes.config` (UI deploy modal / v2). Autoscaling KEDA sigue **no implementado** (Fase 4).
+> **Estado 2026-08-26:** operator K8s **sí** aplica `replicas` + `resources` desde `sandboxes.config` (UI deploy modal / v2). **Autoscaling:** KEDA Fase 4 ⬜; **autoscaler interno** (invokes/p95 + `config.autoscaling`) fase 2 ✅ — ver [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md). Preferir uno u otro, no ambos.
 
 **Objetivo:** el admin configura desde UI (o `sandboxes.config` JSON) por sandbox:
 
@@ -1372,7 +1372,7 @@ Ops actuales: [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) § Guardrails.
 | **Fase 2** | Script-based (modo B) | ✅ | — | Admin scripts Python/Node/Go vía commands + MCP |
 | **Fase 3** | Operator K8s | ✅ | `S` polish | Deploy/stop/restart/logs/undeploy + RBAC Helm |
 | **Fase 3b** | Hardening runner (P0–P2 + AST policy + MCP gate) | ✅ local | — | Cerrado. Residual: gVisor ⬜ · egress FQDN ⏸ |
-| **Fase 4** | KEDA + workflows | ⬜ | `XL` | Multi-lang **ya hecho**; faltan KEDA + workflows lineales |
+| **Fase 4** | KEDA **o** autoscaler interno + workflows | 🟡 | `XL` | Autoscaler interno sandboxes ✅ (PLAN_INTERNAL_AUTOSCALER f2); KEDA ScaledObject ⬜; workflows lineales ⬜ |
 | **Fase 5** | MCP externo | ⬜ | `L` | `mcp_source=external_server` |
 
 ### 14.1 Dependencias entre fases

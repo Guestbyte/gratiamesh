@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"gratia/internal/appsettings"
+	"gratia/internal/autoscaling"
 	"gratia/internal/db"
 	"gratia/internal/jobcontrol"
 	"gratia/internal/knowledgesvc"
@@ -375,6 +376,8 @@ func (r *Runner) workerFor(kind string) func(context.Context, *Job) error {
 		return (&ReembedGraphEntitiesWorker{Queries: r.Queries}).Work
 	case KindDiscoverKnowledge:
 		return (&discoverKnowledgeWorker{q: r.Queries}).Work
+	case KindAutoscaleReconcile:
+		return (&AutoscaleWorker{Queries: r.Queries}).Work
 	default:
 		return nil
 	}
@@ -402,6 +405,50 @@ func ScheduleReconcileEvery(ctx context.Context, q *db.Queries, interval time.Du
 						return nil
 					}
 					if err := EnqueueReconcileBifrost(ctx, q, 2); err != nil {
+						if errors.Is(err, jobcontrol.ErrKindPaused) {
+							return nil
+						}
+						return err
+					}
+					return nil
+				})
+			}
+		}
+	}()
+}
+
+// ScheduleAutoscaleEvery enqueues AutoscaleReconcileJob on a fixed ticker when enabled in settings.
+func ScheduleAutoscaleEvery(ctx context.Context, q *db.Queries, interval time.Duration) {
+	go func() {
+		defer func() {
+			if rec := recover(); rec != nil {
+				log.Printf("[ScheduleAutoscaleEvery] panic recovered: %v\n%s", rec, debug.Stack())
+			}
+		}()
+		if interval <= 0 {
+			interval = 30 * time.Second
+		}
+		t := time.NewTicker(interval)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				_ = observability.RunScheduledTask(ctx, "autoscale_reconcile", func(ctx context.Context) error {
+					cfg, err := autoscaling.LoadConfig(ctx, q)
+					if err != nil {
+						return err
+					}
+					if !cfg.Enabled {
+						return nil
+					}
+					poll := time.Duration(cfg.PollIntervalSec) * time.Second
+					if poll > 0 && poll != interval {
+						// Interval is fixed at boot; poll_interval_sec is informational for admins.
+						// Re-enqueue still respects enabled flag each tick.
+					}
+					if err := autoscaling.MaybeEnqueueIfEnabled(ctx, q); err != nil {
 						if errors.Is(err, jobcontrol.ErrKindPaused) {
 							return nil
 						}

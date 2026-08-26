@@ -115,6 +115,27 @@ func TestK8sOperatorStopScalesToZero(t *testing.T) {
 	require.Equal(t, int32(0), *dep.Spec.Replicas)
 }
 
+func TestK8sOperatorScaleAndGetReplicas(t *testing.T) {
+	cs := fake.NewSimpleClientset()
+	op := &k8sOperator{clientset: cs, namespace: "ns"}
+	in := testDeployInput("scale")
+	_, err := op.Deploy(context.Background(), in)
+	require.NoError(t, err)
+
+	n, err := op.GetReplicas(context.Background(), in.K8sName)
+	require.NoError(t, err)
+	require.Equal(t, int32(1), n)
+
+	require.NoError(t, op.Scale(context.Background(), in.K8sName, 3))
+	n, err = op.GetReplicas(context.Background(), in.K8sName)
+	require.NoError(t, err)
+	require.Equal(t, int32(3), n)
+
+	dep, err := cs.AppsV1().Deployments("ns").Get(context.Background(), in.K8sName, metav1.GetOptions{})
+	require.NoError(t, err)
+	require.Equal(t, int32(3), *dep.Spec.Replicas)
+}
+
 func TestK8sOperatorUndeployRemovesResources(t *testing.T) {
 	cs := fake.NewSimpleClientset()
 	op := &k8sOperator{clientset: cs, namespace: "ns"}

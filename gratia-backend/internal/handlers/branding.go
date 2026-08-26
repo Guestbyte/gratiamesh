@@ -37,8 +37,10 @@ const (
 var defaultBrandingAvatar []byte
 
 type brandingPublicResponse struct {
-	AppDisplayName string `json:"app_display_name"`
-	AvatarURL      string `json:"avatar_url,omitempty"`
+	AppDisplayName string          `json:"app_display_name"`
+	AvatarURL      string          `json:"avatar_url,omitempty"`
+	BrandTheme     json.RawMessage `json:"brand_theme,omitempty"`
+	ShowPoweredBy  bool            `json:"show_powered_by"`
 }
 
 // GetBrandingPublic returns the application name plus the avatar URL.
@@ -55,6 +57,8 @@ func GetBrandingPublic(w http.ResponseWriter, r *http.Request) {
 	resp := brandingPublicResponse{
 		AppDisplayName: appSettingsFromRow(row).AppDisplayName,
 		AvatarURL:      publicBrandingAvatarPath,
+		BrandTheme:     emptyJSONB(row.BrandTheme),
+		ShowPoweredBy:  row.ShowPoweredBy,
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(resp)
