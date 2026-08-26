@@ -46,6 +46,10 @@ func BuildChatModel(ctx context.Context, queries *db.Queries, agent db.GratiaAge
 	if mid == "" {
 		return nil
 	}
-	return llmgateway.NewBifrostChatModel(gateway, mid).
+	m := llmgateway.NewBifrostChatModel(gateway, mid).
 		WithTemperature(llmgateway.EffectiveTemperature(agent.Temperature, llm.Temperature))
+	if effort := llmgateway.EffectiveReasoningEffort(agent.ReasoningEffort, llm.ReasoningEffort); effort != nil {
+		m = m.WithReasoning(*effort)
+	}
+	return m
 }

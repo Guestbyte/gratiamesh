@@ -6,6 +6,7 @@ import (
 
 	"gratia/internal/agents"
 	"gratia/internal/db"
+	"gratia/internal/llmgateway"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -30,6 +31,7 @@ type CreateAgentRequest struct {
 	Description         string                      `json:"description,omitempty"`
 	SystemPrompt        string                      `json:"system_prompt,omitempty"`
 	Temperature         *float64                    `json:"temperature,omitempty"`
+	ReasoningEffort     *string                     `json:"reasoning_effort,omitempty"`
 	Enabled             bool                        `json:"enabled"`
 	KnowledgeIDs        []string                    `json:"knowledge_ids,omitempty"`
 	ToolIDs             []string                    `json:"tool_ids,omitempty"`
@@ -38,6 +40,7 @@ type CreateAgentRequest struct {
 	OrchestrationConfig *OrchestrationConfigRequest `json:"orchestration_config,omitempty"`
 	TokenQuota          OptionalQuota               `json:"token_quota"`
 	RunBudget           OptionalRunBudget           `json:"run_budget"`
+	ContextPolicy       OptionalRunBudget           `json:"context_policy"`
 	RequireRAGCitation  OptionalBool                `json:"require_rag_citation"`
 }
 
@@ -51,6 +54,7 @@ type UpdateAgentRequest struct {
 	Description         string                      `json:"description,omitempty"`
 	SystemPrompt        string                      `json:"system_prompt,omitempty"`
 	Temperature         *float64                    `json:"temperature,omitempty"`
+	ReasoningEffort     *string                     `json:"reasoning_effort,omitempty"`
 	Enabled             bool                        `json:"enabled"`
 	KnowledgeIDs        []string                    `json:"knowledge_ids,omitempty"`
 	ToolIDs             []string                    `json:"tool_ids,omitempty"`
@@ -61,17 +65,19 @@ type UpdateAgentRequest struct {
 	OrchestrationConfig *OrchestrationConfigRequest `json:"orchestration_config,omitempty"`
 	TokenQuota          OptionalQuota               `json:"token_quota"`
 	RunBudget           OptionalRunBudget           `json:"run_budget"`
+	ContextPolicy       OptionalRunBudget           `json:"context_policy"`
 	RequireRAGCitation  OptionalBool                `json:"require_rag_citation"`
 }
 
 // ErrInvalidLLMID and ErrInvalidKnowledgeID are returned by the
 // parse helpers so the caller can map them to the right 400 message.
 var (
-	ErrInvalidLLMID       = errors.New("invalid llm_id")
-	ErrInvalidKnowledgeID = errors.New("invalid knowledge_id")
-	ErrInvalidToolID      = errors.New("invalid tool_id")
-	ErrInvalidToolGroupID = errors.New("invalid tool_group_id")
-	ErrInvalidAgentName   = errors.New("name is required")
+	ErrInvalidLLMID            = errors.New("invalid llm_id")
+	ErrInvalidKnowledgeID      = errors.New("invalid knowledge_id")
+	ErrInvalidToolID           = errors.New("invalid tool_id")
+	ErrInvalidToolGroupID      = errors.New("invalid tool_group_id")
+	ErrInvalidAgentName        = errors.New("name is required")
+	ErrInvalidReasoningEffort  = errors.New("invalid reasoning_effort")
 )
 
 // parseAgentLLMID accepts an empty string (no LLM linked) and returns
@@ -210,9 +216,20 @@ func buildCreateAgentParams(indicator string, req CreateAgentRequest) (db.Create
 			return db.CreateAgentParams{}, err
 		}
 	}
+	var cp []byte
+	if req.ContextPolicy.Set {
+		cp, err = encodeContextPolicyForStore(req.ContextPolicy.Raw)
+		if err != nil {
+			return db.CreateAgentParams{}, err
+		}
+	}
 	cite := false
 	if req.RequireRAGCitation.Set {
 		cite = req.RequireRAGCitation.Value
+	}
+	effort, ok := llmgateway.ReasoningEffortField(req.ReasoningEffort)
+	if !ok {
+		return db.CreateAgentParams{}, ErrInvalidReasoningEffort
 	}
 	return db.CreateAgentParams{
 		Indicator:           indicator,
@@ -229,13 +246,15 @@ func buildCreateAgentParams(indicator string, req CreateAgentRequest) (db.Create
 		TokenQuota:          tq,
 		RunBudget:           rb,
 		RequireRagCitation:  cite,
+		ReasoningEffort:     effort,
+		ContextPolicy:       cp,
 	}, nil
 }
 
 // buildUpdateAgentParams converts a validated UpdateAgentRequest into
 // the sqlc params shape. id is parsed by the caller from the URL.
-// existingQuota / existingBudget / existingCite are used when fields are omitted.
-func buildUpdateAgentParams(id uuid.UUID, req UpdateAgentRequest, existingQuota, existingBudget []byte, existingCite bool) (db.UpdateAgentParams, error) {
+// existingQuota / existingBudget / existingCite / existingPolicy are used when fields are omitted.
+func buildUpdateAgentParams(id uuid.UUID, req UpdateAgentRequest, existingQuota, existingBudget, existingPolicy []byte, existingCite bool) (db.UpdateAgentParams, error) {
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
 		return db.UpdateAgentParams{}, ErrInvalidAgentName
@@ -277,9 +296,20 @@ func buildUpdateAgentParams(id uuid.UUID, req UpdateAgentRequest, existingQuota,
 			return db.UpdateAgentParams{}, err
 		}
 	}
+	cp := existingPolicy
+	if req.ContextPolicy.Set {
+		cp, err = encodeContextPolicyForStore(req.ContextPolicy.Raw)
+		if err != nil {
+			return db.UpdateAgentParams{}, err
+		}
+	}
 	cite := pgtype.Bool{Bool: existingCite, Valid: true}
 	if req.RequireRAGCitation.Set {
 		cite = pgtype.Bool{Bool: req.RequireRAGCitation.Value, Valid: true}
+	}
+	effort, ok := llmgateway.ReasoningEffortField(req.ReasoningEffort)
+	if !ok {
+		return db.UpdateAgentParams{}, ErrInvalidReasoningEffort
 	}
 	return db.UpdateAgentParams{
 		ID:                  id,
@@ -296,5 +326,7 @@ func buildUpdateAgentParams(id uuid.UUID, req UpdateAgentRequest, existingQuota,
 		TokenQuota:          tq,
 		RunBudget:           rb,
 		RequireRagCitation:  cite,
+		ReasoningEffort:     effort,
+		ContextPolicy:       cp,
 	}, nil
 }

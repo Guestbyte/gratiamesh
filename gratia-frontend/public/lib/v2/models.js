@@ -69,7 +69,7 @@ document.addEventListener('alpine:init', () => {
     refs: null,
     usageStats: {},
     usageRequests: [],
-    form: { type: 'llm', name: '', provider: '', modelName: '', baseUrl: '', apiKey: '', maxInput: '', maxOutput: '', temperature: '', enabled: true, hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
+    form: { type: 'llm', name: '', provider: '', modelName: '', baseUrl: '', apiKey: '', maxInput: '', maxOutput: '', temperature: '', reasoningEffort: '', enabled: true, hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
     get refsAgents() { return (this.refs && this.refs.agents) || []; },
     get refsKnowledge() { return (this.refs && this.refs.knowledge) || []; },
     get refsCountLabel() {
@@ -389,7 +389,7 @@ document.addEventListener('alpine:init', () => {
       };
     },
     blankForm() {
-      return { type: 'llm', name: '', provider: '', modelName: '', baseUrl: '', apiKey: '', maxInput: '', maxOutput: '', temperature: '', enabled: true, hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
+      return { type: 'llm', name: '', provider: '', modelName: '', baseUrl: '', apiKey: '', maxInput: '', maxOutput: '', temperature: '', reasoningEffort: '', enabled: true, hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
     },
     openCreate() {
       this.editing = false;
@@ -420,6 +420,7 @@ document.addEventListener('alpine:init', () => {
         maxInput: pgInt(m.maxInputTokens ?? m.max_input_tokens) || '',
         maxOutput: pgInt(m.maxOutputTokens ?? m.max_output_tokens) || '',
         temperature: pgFloat(m.temperature) || '',
+        reasoningEffort: pgText(m.reasoningEffort ?? m.reasoning_effort),
         enabled: pgBool(m.enabled) !== false,
         ...this.tqFields(m),
       };
@@ -445,6 +446,7 @@ document.addEventListener('alpine:init', () => {
         maxInput: pgInt(m.maxInputTokens ?? m.max_input_tokens) || '',
         maxOutput: pgInt(m.maxOutputTokens ?? m.max_output_tokens) || '',
         temperature: pgFloat(m.temperature) || '',
+        reasoningEffort: pgText(m.reasoningEffort ?? m.reasoning_effort),
         enabled: pgBool(m.enabled) !== false,
         ...this.tqFields(m),
       };
@@ -507,6 +509,9 @@ document.addEventListener('alpine:init', () => {
         max_output_tokens: Number(p.maxOutput) || 0,
         temperature: Number(p.temperature) || 0,
       };
+      const re = (p.reasoningEffort || '').trim();
+      if (re) body.reasoning_effort = re;
+      else body.reasoning_effort = '';
       const baseUrl = p.baseUrl.trim();
       if (baseUrl) body.base_url = baseUrl;
       const apiKey = p.apiKey.trim();

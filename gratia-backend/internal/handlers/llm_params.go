@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"strings"
 
 	"gratia/internal/db"
@@ -8,6 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+var errInvalidReasoningEffort = errors.New("invalid reasoning_effort")
 
 // Payload <-> sqlc parameter conversion for the LLM CRUD endpoints.
 // Lives next to handlers/llm.go but is HTTP-free so it can be unit
@@ -25,6 +28,7 @@ type LLMRequest struct {
 	MaxInputTokens  int32                  `json:"max_input_tokens,omitempty"`
 	MaxOutputTokens int32                  `json:"max_output_tokens,omitempty"`
 	Temperature     float64                `json:"temperature,omitempty"`
+	ReasoningEffort *string                `json:"reasoning_effort,omitempty"`
 	Extra           map[string]interface{} `json:"extra,omitempty"`
 	TokenQuota      OptionalQuota          `json:"token_quota"`
 }
@@ -64,6 +68,10 @@ func buildCreateLLMParams(req LLMRequest, extraJSON []byte) (db.CreateLLMParams,
 			return db.CreateLLMParams{}, err
 		}
 	}
+	effort, ok := llmgateway.ReasoningEffortField(req.ReasoningEffort)
+	if !ok {
+		return db.CreateLLMParams{}, errInvalidReasoningEffort
+	}
 	return db.CreateLLMParams{
 		Name:            req.Name,
 		Provider:        req.Provider,
@@ -76,6 +84,7 @@ func buildCreateLLMParams(req LLMRequest, extraJSON []byte) (db.CreateLLMParams,
 		Temperature:     pgtype.Float8{Float64: req.Temperature, Valid: req.Temperature != 0},
 		Extra:           extraJSON,
 		TokenQuota:      tq,
+		ReasoningEffort: effort,
 	}, nil
 }
 
@@ -91,6 +100,10 @@ func buildUpdateLLMParams(id [16]byte, req LLMRequest, extraJSON, existingQuota 
 			return db.UpdateLLMParams{}, err
 		}
 	}
+	effort, ok := llmgateway.ReasoningEffortField(req.ReasoningEffort)
+	if !ok {
+		return db.UpdateLLMParams{}, errInvalidReasoningEffort
+	}
 	return db.UpdateLLMParams{
 		ID:              id,
 		Name:            req.Name,
@@ -104,5 +117,6 @@ func buildUpdateLLMParams(id [16]byte, req LLMRequest, extraJSON, existingQuota 
 		Temperature:     pgtype.Float8{Float64: req.Temperature, Valid: req.Temperature != 0},
 		Extra:           extraJSON,
 		TokenQuota:      tq,
+		ReasoningEffort: effort,
 	}, nil
 }

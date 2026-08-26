@@ -114,6 +114,9 @@ func (m *BifrostChatModel) toChatRequest(input []*schema.Message, stream bool) C
 		t := m.temperature
 		req.Temperature = &t
 	}
+	if m.setReasoning {
+		req.Reasoning = &ChatReasoning{Effort: m.reasoningEffort}
+	}
 
 	return req
 }

@@ -37,10 +37,12 @@ type agentResponse struct {
 	LLMID               uuid.NullUUID          `json:"llmId"`
 	Description         pgtype.Text            `json:"description"`
 	Temperature         pgtype.Float8          `json:"temperature"`
+	ReasoningEffort     pgtype.Text            `json:"reasoningEffort"`
 	AvatarStorageKey    pgtype.Text            `json:"avatarStorageKey"`
 	OrchestrationConfig agentOrchestrationJSON `json:"orchestrationConfig"`
 	TokenQuota          any                    `json:"tokenQuota,omitempty"`
 	RunBudget           any                    `json:"runBudget,omitempty"`
+	ContextPolicy       any                    `json:"contextPolicy,omitempty"`
 	RequireRAGCitation  bool                   `json:"requireRagCitation"`
 	ToolIDs             []uuid.UUID            `json:"toolIds,omitempty"`
 	ToolGroupIDs        []uuid.UUID            `json:"toolGroupIds,omitempty"`
@@ -78,10 +80,12 @@ func newAgentResponse(a db.GratiaAgent, toolIDs, toolGroupIDs, effectiveToolIDs 
 		LLMID:               a.LLMID,
 		Description:         a.Description,
 		Temperature:         a.Temperature,
+		ReasoningEffort:     a.ReasoningEffort,
 		AvatarStorageKey:    a.AvatarStorageKey,
 		OrchestrationConfig: orchestrationConfigForAPI(a.OrchestrationConfig),
 		TokenQuota:          tokenQuotaAPI(a.TokenQuota),
 		RunBudget:           tokenQuotaAPI(a.RunBudget),
+		ContextPolicy:       tokenQuotaAPI(a.ContextPolicy),
 		RequireRAGCitation:  a.RequireRagCitation,
 		ToolIDs:             toolIDs,
 		ToolGroupIDs:        toolGroupIDs,

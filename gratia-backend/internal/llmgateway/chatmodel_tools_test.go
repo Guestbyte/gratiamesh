@@ -94,3 +94,20 @@ func TestBifrostChatModelToolMessage_PropagatesToolCallIDAndName(t *testing.T) {
 	require.Equal(t, "call_abc", toolMsg.ToolCallID, "tool_call_id must be forwarded so upstream can match")
 	require.Equal(t, "do_thing", toolMsg.Name, "name must be forwarded alongside tool_call_id")
 }
+
+func TestBifrostChatModelWithReasoning(t *testing.T) {
+	gw := &captureGateway{}
+	m := llmgateway.NewBifrostChatModel(gw, "gpt-4").WithReasoning("high")
+	require.NotNil(t, m)
+	_, err := m.Generate(context.Background(), []*schema.Message{{Role: schema.User, Content: "hi"}})
+	require.NoError(t, err)
+	require.NotNil(t, gw.lastReq.Reasoning)
+	require.Equal(t, "high", gw.lastReq.Reasoning.Effort)
+
+	m2, err := m.WithTools([]*schema.ToolInfo{{Name: "t", Desc: "d"}})
+	require.NoError(t, err)
+	_, err = m2.Generate(context.Background(), []*schema.Message{{Role: schema.User, Content: "hi"}})
+	require.NoError(t, err)
+	require.NotNil(t, gw.lastReq.Reasoning)
+	require.Equal(t, "high", gw.lastReq.Reasoning.Effort)
+}

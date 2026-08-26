@@ -386,6 +386,19 @@ export const prerender = true;
               <span class="g2-field__label" x-text="t('models.temperature', 'Temperature')"></span>
               <input x-model.number="form.temperature" type="number" step="0.1" min="0" max="2" placeholder="1.0" class="g2-input" data-testid="v2-models-form-temp" />
             </label>
+            <label class="g2-field" x-show="form.type === 'llm'">
+              <span class="g2-field__label" x-text="t('models.reasoningEffort', 'Reasoning effort')"></span>
+              <select x-model="form.reasoningEffort" class="g2-input g2-input--select" data-testid="v2-models-form-reasoning">
+                <option value="" x-text="t('models.reasoningDefault', 'Default (provider)')"></option>
+                <option value="none">none</option>
+                <option value="minimal">minimal</option>
+                <option value="low">low</option>
+                <option value="medium">medium</option>
+                <option value="high">high</option>
+                <option value="xhigh">xhigh</option>
+              </select>
+              <p class="g2-field__hint" x-text="t('models.reasoningHint', 'Default for agents that inherit this model. Leave empty to omit (provider default).')"></p>
+            </label>
           </div>
 
           <div class="g2-switch-row">

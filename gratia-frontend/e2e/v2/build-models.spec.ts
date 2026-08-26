@@ -19,15 +19,18 @@ test.describe('v2 build models', () => {
     await expect(provider).toBeVisible();
     // Placeholder + al menos un provider (Bifrost o fallback estático).
     expect(await provider.locator('option').count()).toBeGreaterThan(1);
+    await expect(page.getByTestId('v2-models-form-reasoning')).toBeVisible();
+    await expect(page.getByTestId('v2-models-form-reasoning')).toHaveValue('');
   });
 
-  test('create form requires api key and posts to the LLM API', async ({ page }) => {
+  test('create form requires api key and posts reasoning_effort to the LLM API', async ({ page }) => {
     test.setTimeout(60_000);
     const name = `v2-model-${Date.now()}`;
     await page.getByTestId('v2-models-new').click();
     await page.getByTestId('v2-models-form-name').fill(name);
     await page.getByTestId('v2-models-form-provider').selectOption({ index: 1 });
     await page.getByTestId('v2-models-form-model-name').fill('gpt-4o-test');
+    await page.getByTestId('v2-models-form-reasoning').selectOption('medium');
 
     // Sin API key, el front debe bloquear el envío.
     await page.getByTestId('v2-models-save').click();
@@ -40,7 +43,10 @@ test.describe('v2 build models', () => {
     await page.getByTestId('v2-models-form-api-key').fill('sk-' + Date.now());
     await expect(page.getByTestId('v2-models-form-api-key')).not.toHaveValue('');
     await page.getByTestId('v2-models-save').click();
-    expect(await createReq).toBeTruthy();
+    const req = await createReq;
+    expect(req).toBeTruthy();
+    const body = req.postDataJSON() as { reasoning_effort?: string };
+    expect(body.reasoning_effort).toBe('medium');
   });
 
   test('edit modal opens with pre-filled values', async ({ page }) => {
@@ -51,6 +57,7 @@ test.describe('v2 build models', () => {
     await row.getByTestId('v2-models-edit').click();
     await expect(page.getByRole('dialog', { name: 'Model form' })).toBeVisible();
     await expect(page.getByTestId('v2-models-form-name')).toHaveValue(name);
+    await expect(page.getByTestId('v2-models-form-reasoning')).toBeVisible();
   });
 
   test('providers tab lists Bifrost providers panel', async ({ page }) => {

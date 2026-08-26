@@ -9,6 +9,7 @@ import (
 
 	"gratia/internal/auth"
 	"gratia/internal/db"
+	"gratia/internal/agents/contextpolicy"
 	"gratia/internal/guardrails"
 	"gratia/internal/httpx"
 
@@ -80,6 +81,17 @@ func encodeRunBudgetForStore(raw json.RawMessage) ([]byte, error) {
 		return nil, err
 	}
 	return guardrails.RunBudgetToJSON(b)
+}
+
+func encodeContextPolicyForStore(raw json.RawMessage) ([]byte, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	p, err := contextpolicy.Parse(raw)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(p)
 }
 
 func tokenQuotaAPI(raw []byte) any {

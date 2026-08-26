@@ -172,6 +172,19 @@ export const prerender = true;
               <span class="g2-field__label" x-text="t('common.temperature', 'Temperature')"></span>
               <input x-model.number="form.temperature" type="number" step="0.05" min="0" max="2" :placeholder="t('agents.tempPlaceholder', 'Use LLM default')" class="g2-input" data-testid="v2-agents-form-temp" />
             </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('agents.reasoningEffort', 'Reasoning effort')"></span>
+              <select x-model="form.reasoningEffort" class="g2-input g2-input--select" data-testid="v2-agents-form-reasoning">
+                <option value="" x-text="t('agents.reasoningInherit', 'Use LLM default')"></option>
+                <option value="none">none</option>
+                <option value="minimal">minimal</option>
+                <option value="low">low</option>
+                <option value="medium">medium</option>
+                <option value="high">high</option>
+                <option value="xhigh">xhigh</option>
+              </select>
+              <p class="g2-field__hint" x-text="t('agents.reasoningHint', 'Overrides linked model reasoning effort when set.')"></p>
+            </label>
             <label class="g2-field g2-field--span">
               <span class="g2-field__label" x-text="t('common.description', 'Description')"></span>
               <textarea x-model="form.description" rows="2" :placeholder="t('agents.descriptionPlaceholder', 'Short summary for the UI')" class="g2-input" data-testid="v2-agents-form-description"></textarea>
@@ -386,7 +399,7 @@ export const prerender = true;
         editingId: '',
         deleteTarget: null,
         error: '',
-        form: { name: '', type: 'leaf', llmId: '', temperature: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
+        form: { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
 
         get countEnabled() { return this.agents.filter((a) => a.enabled).length; },
         countType(t) { return this.agents.filter((a) => this.type(a) === t).length; },
@@ -533,6 +546,15 @@ export const prerender = true;
           const n = typeof t === 'object' && 'Float64' in t ? t.Float64 : Number(t);
           return Number.isFinite(n) ? n.toFixed(2) : 'LLM';
         },
+        fmtReasoning(a) {
+          const r = a.reasoningEffort ?? a.reasoning_effort;
+          if (r == null || r === '') return '';
+          if (typeof r === 'object' && 'String' in r) {
+            if (r.Valid === false) return '';
+            return r.String || '';
+          }
+          return String(r);
+        },
         truncate(s, n) {
           if (!s) return '—';
           const str = String(s);
@@ -626,7 +648,7 @@ export const prerender = true;
           this.duplicating = false;
           this.editingId = '';
           this.error = '';
-          this.form = { name: '', type: 'leaf', llmId: '', temperature: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
+          this.form = { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
           this.toolPickerQuery = '';
           this.expandedToolGroups = {};
           this.modalOpen = true;
@@ -644,6 +666,7 @@ export const prerender = true;
             type: mode,
             llmId: this.normUUID(a.llmId),
             temperature: this.fmtTemp(a) === '—' || this.fmtTemp(a) === 'LLM' || a.temperature == null ? '' : String(a.temperature),
+            reasoningEffort: this.fmtReasoning(a),
             description: a.description || '',
             systemPrompt: a.systemPrompt || '',
             enabled: a.enabled !== false,
@@ -681,6 +704,7 @@ export const prerender = true;
             type: mode,
             llmId: this.normUUID(a.llmId),
             temperature: a.temperature == null ? '' : String(a.temperature),
+            reasoningEffort: this.fmtReasoning(a),
             description: a.description || '',
             systemPrompt: a.systemPrompt || '',
             enabled: a.enabled !== false,
@@ -726,6 +750,8 @@ export const prerender = true;
           if (f.llmId) body.llm_id = f.llmId;
           const t = parseFloat(f.temperature);
           if (!isNaN(t)) body.temperature = Math.min(2, Math.max(0, t));
+          const re = (f.reasoningEffort || '').trim();
+          if (re) body.reasoning_effort = re;
           if (Array.isArray(f.knowledgeIds) && f.knowledgeIds.length) body.knowledge_ids = f.knowledgeIds;
           body.tool_ids = Array.isArray(f.toolIds) ? f.toolIds : [];
           body.tool_group_ids = Array.isArray(f.toolGroupIds) ? f.toolGroupIds : [];

@@ -89,6 +89,7 @@ func TestCreateAgent(t *testing.T) {
 	cleanupLLM(t, queries, llm.ID)
 
 	temp := 0.3
+	effort := "high"
 	req := CreateAgentRequest{
 		Name:            "Created Agent",
 		AgentType:       "leaf",
@@ -96,6 +97,7 @@ func TestCreateAgent(t *testing.T) {
 		Description:     "Test agent for QA",
 		SystemPrompt:    "You help with testing.",
 		Temperature:     &temp,
+		ReasoningEffort: &effort,
 		Enabled:         true,
 		ChatMemoryLimit: 20,
 	}
@@ -128,6 +130,9 @@ func TestCreateAgent(t *testing.T) {
 	}
 	if !agent.Temperature.Valid || agent.Temperature.Float64 != 0.3 {
 		t.Fatalf("expected temperature 0.3, got %+v", agent.Temperature)
+	}
+	if !agent.ReasoningEffort.Valid || agent.ReasoningEffort.String != "high" {
+		t.Fatalf("expected reasoning_effort high, got %+v", agent.ReasoningEffort)
 	}
 	cleanupAgent(t, queries, agent.ID)
 }

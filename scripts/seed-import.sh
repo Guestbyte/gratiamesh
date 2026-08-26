@@ -105,6 +105,7 @@ while IFS= read -r llm_row; do
     + (if .max_input_tokens then {max_input_tokens: .max_input_tokens} else {} end)
     + (if .max_output_tokens then {max_output_tokens: .max_output_tokens} else {} end)
     + (if .temperature then {temperature: .temperature} else {} end)
+    + (if .reasoning_effort then {reasoning_effort: .reasoning_effort} else {} end)
     + (if .extra then {extra: .extra} else {} end)
   ' <<<"$llm_row")"
 
@@ -274,6 +275,7 @@ import_agent() {
         + (if .description then {description: .description} else {} end)
         + (if .system_prompt then {system_prompt: .system_prompt} else {} end)
         + (if .temperature != null then {temperature: .temperature} else {} end)
+        + (if .reasoning_effort then {reasoning_effort: .reasoning_effort} else {} end)
         + (if $lid != "" then {llm_id: $lid} else {} end)
       ' <<<"$agent_row")"
       http_code="$(curl "${CURL_OPTS[@]}" -o /tmp/seed-agent-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
@@ -310,6 +312,7 @@ import_agent() {
     + (if .description then {description: .description} else {} end)
     + (if .system_prompt then {system_prompt: .system_prompt} else {} end)
     + (if .temperature != null then {temperature: .temperature} else {} end)
+    + (if .reasoning_effort then {reasoning_effort: .reasoning_effort} else {} end)
     + (if ($kids | length) > 0 then {knowledge_ids: $kids} else {} end)
     + (if $orch != null then {orchestration_config: $orch} else {} end)
     + (if $lid != "" then {llm_id: $lid} else {} end)
