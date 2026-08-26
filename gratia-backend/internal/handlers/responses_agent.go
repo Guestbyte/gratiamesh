@@ -69,7 +69,7 @@ func runAgentResponses(w http.ResponseWriter, ctx context.Context, r *http.Reque
 		if errors.Is(runErr, agentrun.ErrExternalAgent) {
 			status = http.StatusNotImplemented
 		}
-		if errors.Is(runErr, agentrun.ErrEmptyCompletion) || errors.Is(runErr, agentrun.ErrLLMUpstream) {
+		if errors.Is(runErr, agentrun.ErrEmptyCompletion) || errors.Is(runErr, agentrun.ErrLLMUpstream) || errors.Is(runErr, llmgateway.ErrUpstreamEmptyCompletion) {
 			result = agentrun.Result{
 				Message: &schema.Message{Role: schema.Assistant, Content: buildAgentEmptyFallback(agent, runErr)},
 			}
@@ -146,7 +146,7 @@ func streamAgentResponsesNative(w http.ResponseWriter, ctx context.Context, star
 	}
 
 	if runErr != nil {
-		if errors.Is(runErr, agentrun.ErrEmptyCompletion) || errors.Is(runErr, agentrun.ErrLLMUpstream) {
+		if errors.Is(runErr, agentrun.ErrEmptyCompletion) || errors.Is(runErr, agentrun.ErrLLMUpstream) || errors.Is(runErr, llmgateway.ErrUpstreamEmptyCompletion) {
 			content = buildAgentEmptyFallback(agent, runErr)
 			runErr = nil
 		}

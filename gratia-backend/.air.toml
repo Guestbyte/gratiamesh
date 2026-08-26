@@ -1,13 +1,13 @@
 root = "."
-tmp_dir = "tmp"
+tmp_dir = "tmp/api"
 
 [build]
-  entrypoint = ["./tmp/main"]
-  cmd = "go build -o ./tmp/main ."
+  entrypoint = ["./tmp/api/main"]
+  cmd = "go build -o ./tmp/api/main ."
   delay = 1000
-  exclude_dir = ["assets", "tmp", "vendor", "web", "queries", "scripts"]
+  exclude_dir = ["assets", "tmp", "vendor", "web", "queries", "scripts", "internal/static/web/dist"]
   exclude_regex = ["_test.go"]
-  include_ext = ["go", "sql", "tpl", "tmpl", "html", "css", "js", "svg"]
+  include_ext = ["go", "sql", "tpl", "tmpl"]
   include_dir = [
     ".",
     "migrations",

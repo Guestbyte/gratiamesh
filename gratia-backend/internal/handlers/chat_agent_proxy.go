@@ -264,7 +264,7 @@ func runAgentChatCompletions(ctx context.Context, rawBody []byte) ([]byte, int, 
 		if errors.Is(err, agentrun.ErrExternalAgent) {
 			return nil, http.StatusNotImplemented, err
 		}
-		if errors.Is(err, agentrun.ErrEmptyCompletion) || errors.Is(err, agentrun.ErrLLMUpstream) || strings.Contains(err.Error(), "no choices") {
+		if errors.Is(err, agentrun.ErrEmptyCompletion) || errors.Is(err, agentrun.ErrLLMUpstream) || errors.Is(err, llmgateway.ErrUpstreamEmptyCompletion) || strings.Contains(err.Error(), "no choices") {
 			log.Printf("[chat] agent_empty_completion req_id=%s agent=%q llm_id=%s err=%q prompt_msgs=%d",
 				chatRequestID(ctx), agent.Indicator, agent.LLMID.UUID.String(), err.Error(), len(messages))
 			body, mErr := marshalAgentChatCompletion(agent, agentrun.Result{
@@ -394,7 +394,7 @@ func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawB
 	})
 
 	if runErr != nil {
-		if errors.Is(runErr, agentrun.ErrEmptyCompletion) || errors.Is(runErr, agentrun.ErrLLMUpstream) || strings.Contains(runErr.Error(), "no choices") {
+		if errors.Is(runErr, agentrun.ErrEmptyCompletion) || errors.Is(runErr, agentrun.ErrLLMUpstream) || errors.Is(runErr, llmgateway.ErrUpstreamEmptyCompletion) || strings.Contains(runErr.Error(), "no choices") {
 			fallback := buildAgentEmptyFallback(agent, runErr)
 			writeOpenAIChatStreamChunk(w, flusher, genID, publicModelID, map[string]interface{}{"content": fallback}, "stop")
 			writeAgentChatStreamDone(w, flusher, genID, publicModelID, usageAcc)
@@ -530,6 +530,8 @@ func buildAgentEmptyFallback(agent db.GratiaAgent, err error) string {
 		switch {
 		case strings.Contains(msg, "no choices"):
 			cause = "the underlying language model returned no completion (likely context too long or content filter)"
+		case strings.Contains(msg, "finish_reason=error"), strings.Contains(msg, "empty message"):
+			cause = "the upstream model returned finish_reason=error with an empty message (common with Gemini+tools; retry or switch model)"
 		case strings.Contains(msg, "context length"):
 			cause = "the prompt exceeded the model's context length limit"
 		case strings.Contains(msg, "rate limit"), strings.Contains(msg, "rate_limit"):

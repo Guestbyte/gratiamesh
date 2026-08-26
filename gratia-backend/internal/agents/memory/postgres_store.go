@@ -3,6 +3,7 @@ package memory
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"gratia/internal/chatmedia"
 	"gratia/internal/db"
@@ -64,7 +65,14 @@ func (s *PostgresMessageStore) GetMessages(ctx context.Context, sessionID uuid.U
 
 	msgs := make([]*schema.Message, 0, len(rows))
 	for _, r := range rows {
-		msgs = append(msgs, chatmedia.EnrichEinoMessage(ctx, s.queries, r))
+		msg := chatmedia.EnrichEinoMessage(ctx, s.queries, r)
+		// Skip blank assistant turns (failed upstream completions that were
+		// persisted before we guarded Append) — they poison subsequent tool calls.
+		if msg != nil && msg.Role == schema.Assistant &&
+			strings.TrimSpace(msg.Content) == "" && len(msg.ToolCalls) == 0 {
+			continue
+		}
+		msgs = append(msgs, msg)
 	}
 	return msgs, nil
 }

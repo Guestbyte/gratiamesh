@@ -73,6 +73,10 @@ if ! command -v air >/dev/null 2>&1; then
   go install github.com/air-verse/air@{{ .Values.devRuntime.airVersion | default "v1.65.0" }}
 fi
 cd /app
-echo "Starting air (watch /app, config .air.toml)..."
-exec air -c .air.toml
+case "${GRATIA_ROLE}" in
+  worker) AIR_CFG=".air.worker.toml" ;;
+  *) AIR_CFG=".air.toml" ;;
+esac
+echo "Starting air (watch /app, role=${GRATIA_ROLE}, config ${AIR_CFG})..."
+exec air -c "${AIR_CFG}"
 {{- end -}}

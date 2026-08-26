@@ -67,10 +67,19 @@ spec:
             - name: go-mod-cache
               mountPath: /go/pkg/mod
             {{- end }}
-            {{- if .Values.devRuntime.goBuildCachePath }}
+            {{- if and .Values.api.dev .Values.api.dev.enabled (or .Values.devRuntime.goBuildCachePathApi .Values.devRuntime.goBuildCachePath) }}
             - name: go-build-cache
               mountPath: /root/.cache/go-build
             {{- end }}
+          {{- end }}
+          {{- if and .Values.api.dev .Values.api.dev.enabled }}
+          startupProbe:
+            httpGet:
+              path: /livez
+              port: {{ .Values.apiConfig.httpPort | default 8080 }}
+            periodSeconds: {{ .Values.devRuntime.probes.startup.periodSeconds | default 10 }}
+            failureThreshold: {{ .Values.devRuntime.probes.startup.failureThreshold | default 36 }}
+            timeoutSeconds: {{ .Values.devRuntime.probes.startup.timeoutSeconds | default 3 }}
           {{- end }}
           readinessProbe:
             httpGet:
@@ -100,10 +109,10 @@ spec:
             path: {{ .Values.devRuntime.goModCachePath | quote }}
             type: DirectoryOrCreate
         {{- end }}
-        {{- if .Values.devRuntime.goBuildCachePath }}
+        {{- if or .Values.devRuntime.goBuildCachePathApi .Values.devRuntime.goBuildCachePath }}
         - name: go-build-cache
           hostPath:
-            path: {{ .Values.devRuntime.goBuildCachePath | quote }}
+            path: {{ (.Values.devRuntime.goBuildCachePathApi | default .Values.devRuntime.goBuildCachePath) | quote }}
             type: DirectoryOrCreate
         {{- end }}
       {{- end }}

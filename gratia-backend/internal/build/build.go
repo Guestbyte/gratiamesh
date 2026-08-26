@@ -18,3 +18,4 @@ func Info() map[string]string {
 		"go_version": runtime.Version(),
 	}
 }
+

@@ -17,8 +17,14 @@ devRuntime:
   golangImage: golang:1.25-alpine
   airVersion: v1.65.0
   imagePullPolicy: IfNotPresent
-  # sourcePath, goModCachePath, goBuildCachePath: set by `make dev` via --set
+  # sourcePath, goModCachePath, goBuildCachePath{Api,Worker}: set by `make dev` via --set
   # (repo-relative bind-mounts; no machine-specific paths in git).
+  # startupProbe: air install + cold go build can exceed 2 min; liveness waits until startup ok.
+  probes:
+    startup:
+      periodSeconds: 10
+      failureThreshold: 36
+      timeoutSeconds: 3
 
 # ----------------------------------------------------------------------------
 # API y worker en modo dev (bind-mount + air)
@@ -32,8 +38,8 @@ api:
   sandboxOperator:
     enabled: true
   resources:
-    requests: { cpu: 100m, memory: 256Mi }
-    limits:   { cpu: 1, memory: 1Gi }
+    requests: { cpu: 100m, memory: 512Mi }
+    limits:   { cpu: 2, memory: 2Gi }
 
 worker:
   enabled: true
