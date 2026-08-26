@@ -1,7 +1,12 @@
 # GITOPS_PLAN.md — Backup declarativo + Sync remoto para GratiaMesh
 
-> **Estado:** Análisis previo (sin código).
-> **Fecha:** 2026-07-02.
+> **Estado:** Análisis previo (sin código). **MVP de producto actualizado en**
+> [`CONFIG_IMPORT_EXPORT_PLAN.md`](CONFIG_IMPORT_EXPORT_PLAN.md) (2026-08-26):
+> UI selectiva, S3, schedule, secretos **A (omit) \| C (passphrase)** para
+> replicar entornos/marcas. Este doc sigue siendo referencia para GitOps Fase 2+;
+> no usar la política “solo `${ENV}`” del §4.1 como decisión de MVP.
+>
+> **Fecha:** 2026-07-02 (anexo schema ~00029; ver plan nuevo para catálogo ~00052+).
 > **Autor (sesión):** Hermes · análisis técnico, no implementación.
 > **Inspiración:** ArgoCD / Helmfile / Kustomize / Config Sync.
 > **Trigger:** Idea de Fernando — "que el sistema vuelque su config a un repo git y pueda hacer pull/sync tipo ArgoCD".
