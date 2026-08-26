@@ -181,7 +181,15 @@ func RunChatSession(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusInternalServerError, "failed to save assistant message")
 		return
 	}
-	meta, _ := json.Marshal(map[string]interface{}{"latency_ms": latency})
+	runMeta := assistantRunMetaForLLM(llm)
+	metaMap := map[string]interface{}{"latency_ms": latency}
+	if runMeta.ModelUsed != "" {
+		metaMap["model_used"] = runMeta.ModelUsed
+	}
+	if runMeta.ReasoningEffort != "" {
+		metaMap["reasoning_effort"] = runMeta.ReasoningEffort
+	}
+	meta, _ := json.Marshal(metaMap)
 	_ = queries.UpdateChatMessageTelemetry(ctx, db.UpdateChatMessageTelemetryParams{
 		ID:        assistantMsg.ID,
 		TokensIn:  pgtype.Int4{Int32: tokensIn, Valid: tokensIn > 0},

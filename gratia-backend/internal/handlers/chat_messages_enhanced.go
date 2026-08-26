@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"gratia/internal/chatmedia"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
+	"gratia/internal/llmgateway"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -67,6 +69,8 @@ type EnhancedMessage struct {
 	Knowledges       []KnowledgeRef      `json:"knowledges,omitempty"`
 	Subagents        []SubagentRef       `json:"subagents,omitempty"`
 	ReasoningContent string              `json:"reasoningContent,omitempty"`
+	ModelUsed        string              `json:"modelUsed,omitempty"`
+	ReasoningEffort  string              `json:"reasoningEffort,omitempty"`
 	Source           *MessageSource      `json:"source,omitempty"`
 	Attachments      []map[string]string `json:"attachments,omitempty"`
 }
@@ -104,7 +108,7 @@ func formatHumanTime(now time.Time, t time.Time) string {
 	}
 }
 
-func parseMetadataExtra(metadata []byte) (reasoning string, knowledges []KnowledgeRef, subagents []SubagentRef, tools []ToolCallInfo, modelUsed, agentUsed string, latencyMs int32) {
+func parseMetadataExtra(metadata []byte) (reasoning string, knowledges []KnowledgeRef, subagents []SubagentRef, tools []ToolCallInfo, modelUsed, agentUsed, reasoningEffort string, latencyMs int32) {
 	if len(metadata) == 0 {
 		return
 	}
@@ -120,6 +124,9 @@ func parseMetadataExtra(metadata []byte) (reasoning string, knowledges []Knowled
 	}
 	if a, ok := meta["agent_used"].(string); ok {
 		agentUsed = a
+	}
+	if e, ok := meta["reasoning_effort"].(string); ok {
+		reasoningEffort = e
 	}
 	switch v := meta["latency_ms"].(type) {
 	case float64:
@@ -270,15 +277,30 @@ func ListChatMessagesEnhanced(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var agentName, agentID, llmName, llmID string
+	var fallbackModel, fallbackEffort string
 	if session.AgentID.Valid {
 		if agent, err := queries.GetAgentByID(ctx, session.AgentID.UUID); err == nil {
 			agentName = agent.Name
 			agentID = agent.ID.String()
+			if agent.LLMID.Valid {
+				if llm, err := queries.GetLLMByID(ctx, agent.LLMID.UUID); err == nil {
+					fallbackModel = llmgateway.ModelLabel(llm.Provider, llm.ModelName, llm.Name)
+					if effort := llmgateway.EffectiveReasoningEffort(agent.ReasoningEffort, llm.ReasoningEffort); effort != nil {
+						fallbackEffort = *effort
+					}
+				}
+			}
 		}
 	} else if session.LLMID.Valid {
 		if llm, err := queries.GetLLMByID(ctx, session.LLMID.UUID); err == nil {
 			llmName = llm.Name
 			llmID = llm.ID.String()
+			fallbackModel = llmgateway.ModelLabel(llm.Provider, llm.ModelName, llm.Name)
+			if llm.ReasoningEffort.Valid {
+				if v := strings.TrimSpace(llm.ReasoningEffort.String); v != "" {
+					fallbackEffort = v
+				}
+			}
 		}
 	}
 
@@ -319,7 +341,7 @@ func ListChatMessagesEnhanced(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		reasoning, knowledges, subagents, toolsExecuted, modelUsed, agentUsed, latencyMs := parseMetadataExtra(m.Metadata)
+		reasoning, knowledges, subagents, toolsExecuted, modelUsed, agentUsed, reasoningEffort, latencyMs := parseMetadataExtra(m.Metadata)
 		msg.ReasoningContent = reasoning
 		msg.Knowledges = knowledges
 		msg.Subagents = subagents
@@ -329,11 +351,23 @@ func ListChatMessagesEnhanced(w http.ResponseWriter, r *http.Request) {
 		if latencyMs > 0 {
 			msg.LatencyMs = latencyMs
 		}
+		if modelUsed == "" && m.ModelUsed.Valid {
+			modelUsed = strings.TrimSpace(m.ModelUsed.String)
+		}
+		if m.Role == "assistant" {
+			if modelUsed == "" {
+				modelUsed = fallbackModel
+			}
+			if reasoningEffort == "" {
+				reasoningEffort = fallbackEffort
+			}
+			msg.ModelUsed = modelUsed
+			msg.ReasoningEffort = reasoningEffort
+		}
 
 		if m.Role == "assistant" {
-			if modelUsed != "" {
-				msg.Source = &MessageSource{Type: "llm", Name: modelUsed}
-			} else if agentUsed != "" {
+			// Source is the session target (agent or LLM resource), not the upstream model id.
+			if agentUsed != "" {
 				msg.Source = &MessageSource{Type: "agent", Name: agentUsed}
 			} else if agentName != "" {
 				msg.Source = &MessageSource{Type: "agent", ID: agentID, Name: agentName}

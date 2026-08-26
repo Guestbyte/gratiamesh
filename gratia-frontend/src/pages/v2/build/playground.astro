@@ -117,13 +117,15 @@ export const prerender = true;
               <div class="g2-msg" :class="m.role === 'user' ? 'g2-msg--user' : 'g2-msg--assistant'">
                 <span class="g2-msg__role" x-text="m.role === 'user' ? t('playground.you', 'You') : (m.role || 'assistant')"></span>
                 <template x-if="m.role === 'assistant'">
-                  <div class="g2-msg__meta" x-show="m.tokens || m.latency_ms != null || (m.tools && m.tools.length) || (m.knowledges && m.knowledges.length) || m.reasoningContent">
+                  <div class="g2-msg__meta" x-show="m.tokens || m.latency_ms != null || (m.tools && m.tools.length) || (m.knowledges && m.knowledges.length) || m.reasoningContent || msgModel(m) || msgEffort(m)">
                     <div class="g2-msg__meta-row">
                       <span class="g2-meta-badge" x-show="m.tokens" x-text="tokensLabel(m)"></span>
                       <span class="g2-meta-badge" x-show="m.latency_ms != null" x-text="latencyLabel(m)"></span>
                       <button type="button" class="g2-meta-toggle" x-show="m.tools && m.tools.length" :class="mDetOpen(m, 'tools') ? 'g2-meta-toggle--open' : ''" @click="toggleDet(m.id, 'tools')">
                         <span x-text="'🛠 ' + t('playground.tools', 'Tools ({n})', { n: m.tools.length })"></span>
                       </button>
+                      <span class="g2-meta-badge" x-show="msgModel(m)" :title="t('playground.modelUsed', 'Model used')" x-text="msgModel(m)"></span>
+                      <span class="g2-meta-badge" x-show="msgEffort(m)" :title="t('playground.reasoningEffort', 'Reasoning effort')" x-text="t('playground.effortChip', 'effort: {v}', { v: msgEffort(m) })"></span>
                       <button type="button" class="g2-meta-toggle" x-show="m.knowledges && m.knowledges.length" :class="mDetOpen(m, 'kb') ? 'g2-meta-toggle--open' : ''" @click="toggleDet(m.id, 'kb')">
                         <span x-text="'📚 ' + t('playground.knowledge', 'Knowledge ({n})', { n: m.knowledges.length })"></span>
                       </button>
@@ -395,6 +397,14 @@ export const prerender = true;
           const ms = m.latency_ms;
           if (ms == null) return '';
           return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`;
+        },
+        msgModel(m) {
+          if (!m || m.role === 'user') return '';
+          return String(m.modelUsed || m.model_used || '').trim();
+        },
+        msgEffort(m) {
+          if (!m || m.role === 'user') return '';
+          return String(m.reasoningEffort || m.reasoning_effort || '').trim();
         },
         kbMeta(k) {
           const bits = [];
