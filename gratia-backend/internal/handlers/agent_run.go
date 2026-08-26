@@ -285,13 +285,13 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-// Streaming runs: if the runtime already emitted chunks via Emit, we
+	// Streaming runs: if the runtime already emitted chunks via Emit, we
 	// persist the final message and close. Otherwise we emit the final
 	// assistant message as a single SSE frame so the client gets the response.
 	if req.Stream {
 		if result.Message != nil {
 			_ = store.Append(context.Background(), sessionID, result.Message)
-			persistAgentAssistantTelemetry(context.Background(), queries, sessionID, usageAcc, start, result)
+			persistAgentAssistantTelemetry(context.Background(), queries, sessionID, agent, usageAcc, start, result)
 			if !result.Streamed && result.Message.Content != "" {
 				_, _ = w.Write([]byte("data: " + jsonEscape(result.Message.Content) + "\n\n"))
 				if f, ok := w.(http.Flusher); ok {
@@ -308,7 +308,7 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 
 	if result.Message != nil {
 		_ = store.Append(ctx, sessionID, result.Message)
-		persistAgentAssistantTelemetry(ctx, queries, sessionID, usageAcc, start, result)
+		persistAgentAssistantTelemetry(ctx, queries, sessionID, agent, usageAcc, start, result)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -321,7 +321,7 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func persistAgentAssistantTelemetry(ctx context.Context, queries *db.Queries, sessionID uuid.UUID, usageAcc *llmgateway.UsageAccumulator, start time.Time, result agentrun.Result) {
+func persistAgentAssistantTelemetry(ctx context.Context, queries *db.Queries, sessionID uuid.UUID, agent db.GratiaAgent, usageAcc *llmgateway.UsageAccumulator, start time.Time, result agentrun.Result) {
 	var tokensIn, tokensOut int32
 	if usageAcc != nil {
 		tokensIn = usageAcc.PromptTokens
@@ -342,7 +342,33 @@ func persistAgentAssistantTelemetry(ctx context.Context, queries *db.Queries, se
 			"name": name,
 		}}
 	}
-	chatmedia.SetLastAssistantTelemetry(ctx, queries, sessionID, tokensIn, tokensOut, int32(time.Since(start).Milliseconds()), knowledges, subagents, toolExecutionsForPersist(result))
+	chatmedia.SetLastAssistantTelemetry(ctx, queries, sessionID, tokensIn, tokensOut, int32(time.Since(start).Milliseconds()), knowledges, subagents, toolExecutionsForPersist(result), assistantRunMetaForAgent(ctx, queries, agent))
+}
+
+func assistantRunMetaForAgent(ctx context.Context, queries *db.Queries, agent db.GratiaAgent) chatmedia.AssistantRunMeta {
+	meta := chatmedia.AssistantRunMeta{AgentUsed: agent.Name}
+	if !agent.LLMID.Valid {
+		return meta
+	}
+	llm, err := queries.GetLLMByID(ctx, agent.LLMID.UUID)
+	if err != nil {
+		return meta
+	}
+	meta.ModelUsed = llmgateway.ModelLabel(llm.Provider, llm.ModelName, llm.Name)
+	if effort := llmgateway.EffectiveReasoningEffort(agent.ReasoningEffort, llm.ReasoningEffort); effort != nil {
+		meta.ReasoningEffort = *effort
+	}
+	return meta
+}
+
+func assistantRunMetaForLLM(llm db.GratiaLLM) chatmedia.AssistantRunMeta {
+	meta := chatmedia.AssistantRunMeta{ModelUsed: llmgateway.ModelLabel(llm.Provider, llm.ModelName, llm.Name)}
+	if llm.ReasoningEffort.Valid {
+		if v := strings.TrimSpace(llm.ReasoningEffort.String); v != "" {
+			meta.ReasoningEffort = v
+		}
+	}
+	return meta
 }
 
 func toolExecutionsForPersist(result agentrun.Result) []map[string]string {

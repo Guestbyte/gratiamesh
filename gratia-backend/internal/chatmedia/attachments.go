@@ -98,10 +98,21 @@ func LastMessageIDForSession(ctx context.Context, queries *db.Queries, sessionID
 	return uuid.Nil
 }
 
+// AssistantRunMeta is optional identity of the model/effort used for a turn.
+type AssistantRunMeta struct {
+	ModelUsed       string
+	ReasoningEffort string
+	AgentUsed       string
+}
+
 // SetLastAssistantTelemetry writes usage, latency and optional run details
-// (knowledges / subagents / tools) onto the most recent assistant message.
-func SetLastAssistantTelemetry(ctx context.Context, queries *db.Queries, sessionID uuid.UUID, tokensIn, tokensOut, latencyMs int32, knowledges []map[string]string, subagents []map[string]string, tools []map[string]string) {
-	if tokensIn <= 0 && tokensOut <= 0 && latencyMs <= 0 && len(knowledges) == 0 && len(subagents) == 0 && len(tools) == 0 {
+// (knowledges / subagents / tools / model / reasoning) onto the most recent assistant message.
+func SetLastAssistantTelemetry(ctx context.Context, queries *db.Queries, sessionID uuid.UUID, tokensIn, tokensOut, latencyMs int32, knowledges []map[string]string, subagents []map[string]string, tools []map[string]string, runMeta ...AssistantRunMeta) {
+	var rm AssistantRunMeta
+	if len(runMeta) > 0 {
+		rm = runMeta[0]
+	}
+	if tokensIn <= 0 && tokensOut <= 0 && latencyMs <= 0 && len(knowledges) == 0 && len(subagents) == 0 && len(tools) == 0 && rm.ModelUsed == "" && rm.ReasoningEffort == "" && rm.AgentUsed == "" {
 		return
 	}
 	mid := LastMessageIDForSession(ctx, queries, sessionID, "assistant")
@@ -120,6 +131,15 @@ func SetLastAssistantTelemetry(ctx context.Context, queries *db.Queries, session
 	}
 	if len(tools) > 0 {
 		meta["tools_executed"] = tools
+	}
+	if rm.ModelUsed != "" {
+		meta["model_used"] = rm.ModelUsed
+	}
+	if rm.ReasoningEffort != "" {
+		meta["reasoning_effort"] = rm.ReasoningEffort
+	}
+	if rm.AgentUsed != "" {
+		meta["agent_used"] = rm.AgentUsed
 	}
 	raw, err := json.Marshal(meta)
 	if err != nil || string(raw) == "{}" {

@@ -411,6 +411,14 @@
           if (tools.length) {
             badges.push(`<span class="message__meta-item toggle" data-panel="detail-tools-${mid}">🔧 Tools (${tools.length})</span>`);
           }
+          const modelUsed = (!isUser && (m.modelUsed || m.model_used || '')).toString().trim();
+          const effort = (!isUser && (m.reasoningEffort || m.reasoning_effort || '')).toString().trim();
+          if (modelUsed) {
+            badges.push(`<span class="message__meta-item" title="Model used">${escapeHtml(modelUsed)}</span>`);
+          }
+          if (effort) {
+            badges.push(`<span class="message__meta-item" title="Reasoning effort">effort: ${escapeHtml(effort)}</span>`);
+          }
           if (reasoning) {
             badges.push(`<span class="message__meta-item toggle" data-panel="detail-think-${mid}">🧠 Pensamiento</span>`);
           }

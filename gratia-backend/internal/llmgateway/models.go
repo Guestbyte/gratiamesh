@@ -26,7 +26,14 @@ type ChatRequest struct {
 	Tools       []map[string]interface{} `json:"tools,omitempty"`
 	ToolChoice  interface{}              `json:"tool_choice,omitempty"`
 	Temperature *float64                 `json:"temperature,omitempty"`
+	Reasoning   *ChatReasoning           `json:"reasoning,omitempty"`
 	Config      map[string]interface{}   `json:"config,omitempty"`
+}
+
+// ChatReasoning is the Bifrost/OpenAI-compatible reasoning control block.
+type ChatReasoning struct {
+	Effort    string `json:"effort,omitempty"`
+	MaxTokens *int   `json:"max_tokens,omitempty"`
 }
 
 type ChatMessage struct {
@@ -132,4 +139,19 @@ func EffectiveModelName(modelName, displayName string) string {
 		return name
 	}
 	return ""
+}
+
+// ModelLabel is a human-readable model id for telemetry chips (provider/model when known).
+func ModelLabel(provider, modelName, displayName string) string {
+	name := EffectiveModelName(modelName, displayName)
+	if name == "" {
+		return strings.TrimSpace(displayName)
+	}
+	if strings.Contains(name, "/") {
+		return name
+	}
+	if p := strings.TrimSpace(provider); p != "" {
+		return p + "/" + name
+	}
+	return name
 }

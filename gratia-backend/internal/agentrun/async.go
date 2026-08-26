@@ -150,7 +150,16 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 			}
 			subagents = []map[string]string{{"id": result.CalledAgent, "name": name}}
 		}
-		chatmedia.SetLastAssistantTelemetry(ctx, q, in.SessionID, usageAcc.PromptTokens, usageAcc.CompletionTokens, int32(time.Since(started).Milliseconds()), knowledges, subagents, toolExecutionsInput(result.ToolExecutions))
+		runMeta := chatmedia.AssistantRunMeta{AgentUsed: agent.Name}
+		if agent.LLMID.Valid {
+			if llm, llmErr := q.GetLLMByID(ctx, agent.LLMID.UUID); llmErr == nil {
+				runMeta.ModelUsed = llmgateway.ModelLabel(llm.Provider, llm.ModelName, llm.Name)
+				if effort := llmgateway.EffectiveReasoningEffort(agent.ReasoningEffort, llm.ReasoningEffort); effort != nil {
+					runMeta.ReasoningEffort = *effort
+				}
+			}
+		}
+		chatmedia.SetLastAssistantTelemetry(ctx, q, in.SessionID, usageAcc.PromptTokens, usageAcc.CompletionTokens, int32(time.Since(started).Milliseconds()), knowledges, subagents, toolExecutionsInput(result.ToolExecutions), runMeta)
 	}
 
 	out := AsyncRunOutput{
