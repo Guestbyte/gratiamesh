@@ -48,6 +48,9 @@
 | D7 | GitOps continuo | Fuera de alcance de este plan (ver `GITOPS_PLAN.md` Fase 2+) |
 | D8 | Users / API keys | Fuera del bundle por defecto |
 | D9 | Remap multi-entorno | **Wizard search-replace** en import (dry-run → mapa `old→new` → apply). Ver §8.1 |
+| D10 | Passphrase modo C (interactivo) | **Solo en memoria** — cada export/download/import pide passphrase; sin session unlock ni key de servidor para historial. Ver §4.4 |
+| D11 | Mirror bucket externo | **Reutilizar datasource S3/MinIO** existente + prefix destino. Sin `export_mirror_*` en settings. Ver §6.2 |
+| D12 | Gold catalog | **Fuera del MVP** — `data_products` / `glossary` en fase posterior. Ver §3.1 |
 
 ---
 
@@ -68,7 +71,7 @@
 | `datasources` | ver §7 | `config` con secretos → A/C |
 | `data_retrievers` | name (+ parent) | Cron expression sí; no historial de sync |
 | `data_agents` | `indicator` | |
-| `data_products` / `glossary` | name/slug | Opcional (gold catalog) |
+| ~~`data_products` / `glossary`~~ | — | **Post-MVP (D12)** — gold catalog; agents pueden exportar `data_product_ids` / `glossary_ids` como refs huérfanas con warning |
 
 ### 3.2 Siempre excluidos
 
@@ -116,7 +119,7 @@ El export **siempre** elige un modo. No hay “plaintext en claro”.
 
 - Interior: mismo layout YAML que A, **pero con secretos en claro dentro del payload cifrado**.
 - Empaquetado: `.tar.gz` → cifrado autenticado (AES-256-GCM o age) → fichero `.gratia-bundle` / `.tar.gz.enc`.
-- Passphrase pedida en UI al export y al import (nunca logueada; no persistir en `config_exports` ni en schedule args en claro — ver §4.1).
+- Passphrase pedida en UI al export y al import (nunca logueada; no persistir en `config_exports` — ver §4.1 schedule y §4.4 unlock).
 - Ideal para: replicar entorno completo a otra URL/marca llevando LLM keys, tokens de connectors, etc., vía fichero o bucket privado.
 
 ### 4.1 Schedule + modo C
@@ -137,6 +140,25 @@ Alineado con [`PLAN_ENCRYPTION_AT_REST.md`](PLAN_ENCRYPTION_AT_REST.md) §9.4.
 
 `${OPENROUTER_API_KEY}` queda como idea GitOps / seed; **no** es opción de UI en este plan. Se puede reintroducir después si hace falta CI/GitOps sin passphrase.
 
+### 4.4 Unlock passphrase modo C — interactivo (D10 — cerrado)
+
+Flujos **on-demand** (export manual, download desde historial, import upload/S3):
+
+- Passphrase **solo en memoria**: form/header en cada operación (`X-Gratia-Export-Passphrase` o body en POST).
+- **No** session unlock (cookie/server session).
+- **No** key de servidor para descifrar historial ni downloads — el blob en S3/bucket permanece cifrado; sin passphrase correcta → 401/403.
+- Tras la respuesta HTTP, descartar passphrase del request; no cachear en Redis/sesión/logs/audit payload.
+
+UI:
+
+- Export C: modal passphrase al crear.
+- History → Download: modal passphrase cada vez.
+- Import C: passphrase antes de dry-run y apply (misma sesión de wizard; re-pedir si el usuario recarga la página).
+
+CLI: flag `--passphrase` o prompt TTY (no guardar en perfil YAML).
+
+**Separado de §4.1 (schedule):** export programado con modo C sigue usando `export_encryption_key` / `GRATIA_EXPORT_PASSPHRASE` en secret store del servidor — el operador conoce esa key por runbook, no por UI unlock persistente.
+
 ---
 
 ## 5. Formato del bundle
@@ -156,7 +178,7 @@ gratia-bundle-v1/
 ├── datasources/
 ├── data_retrievers/
 ├── data_agents/
-└── catalog/                  # data_products, glossary (opcional)
+└── catalog/                  # reservado — data_products, glossary (post-MVP, D12)
 ```
 
 - Componentes: YAML (diff-friendly). Empaque: `.tar.gz`.
@@ -176,7 +198,7 @@ gratia-bundle-v1/
 | `POST /api/v1/admin/config-exports` | Crea export (scope, secrets_mode, destinations). Async → job |
 | `GET /api/v1/admin/config-exports` | Historial |
 | `GET /api/v1/admin/config-exports/{id}` | Metadata + estado |
-| `GET /api/v1/admin/config-exports/{id}/download` | Stream del artefacto (pide passphrase header si C y blob cifrado at-rest con key distinta — ver impl) |
+| `GET /api/v1/admin/config-exports/{id}/download` | Stream del artefacto cifrado tal cual; **modo C requiere passphrase en cada request** (§4.4) |
 | `POST /api/v1/admin/config-imports` | Upload o `s3_key`; `dry_run`, `strategy=merge` |
 | `GET/POST/PATCH/DELETE …/config-export-schedules` | Cron + scope + destinos + secrets_mode |
 
@@ -186,7 +208,25 @@ Auth: `role=admin` only.
 
 1. **Platform storage** — siempre: `exports/{export_id}/bundle.tar.gz` (+ `.enc` si C).
 2. **Download** — UI / CLI.
-3. **External bucket** — opcional: credenciales vía datasource S3 existente o settings dedicados (`export_mirror_*`).
+3. **External mirror (opcional, D11)** — `Put` del mismo artefacto a un bucket referenciado por **datasource** `kind` ∈ `{s3, minio}`:
+
+```json
+{
+  "destinations": {
+    "mirror": {
+      "datasource_name": "backup-offsite",
+      "prefix": "gratiamesh/exports/",
+      "object_name": "{export_id}/bundle.tar.gz.enc"
+    }
+  }
+}
+```
+
+- Credenciales: las del datasource (`MergeSecrets` / redaction ya existentes). **No** bloque `export_mirror_*` en `app_settings`.
+- UI: dropdown de datasources S3/MinIO habilitados + prefix (default `gratiamesh/exports/`).
+- Schedule: mismo `mirror` en la fila `config_export_schedules`.
+- Re-mirror desde historial: reusa `datasource_name` + prefix guardados en metadata del export (o el admin elige otro datasource al reintentar).
+- Fallo mirror: export en platform storage sigue **completed**; mirror status `failed` + error en metadata (no rollback del export local).
 
 ### 6.3 Job
 
@@ -200,10 +240,10 @@ Ruta: `/v2/manage/import-export` (Manage).
 
 Pantallas:
 
-1. **Export** — presets de scope + árbol + `include_dependencies` + radio **Secrets: Omit (A) | Encrypted (C)** + passphrase si C + destinos (download / mirror).
-2. **History** — lista exports, download, re-mirror.
+1. **Export** — presets de scope + árbol + `include_dependencies` + radio **Secrets: Omit (A) | Encrypted (C)** + passphrase si C + destinos (download / mirror vía datasource S3).
+2. **History** — lista exports; download con modal passphrase si C; re-mirror.
 3. **Import** — upload, dry-run plan (create/update/skip), confirm con `sofiaConfirm`, apply.
-4. **Schedules** — cron UI, scope guardado, modo A o C (C requiere key de servidor).
+4. **Schedules** — cron UI, scope guardado, modo A o C (C requiere key de servidor), mirror datasource opcional.
 
 Confirmaciones destructivas / apply: `window.sofiaConfirm` (no `window.confirm`).
 
@@ -281,29 +321,203 @@ Reglas:
 
 ---
 
-## 9. Fases de implementación
+## 9. Plan de implementación (funcional + complejidad)
 
 > Sin estimaciones temporales. Dimensiones según `AGENTS.md` §14.
+> **Orden:** H (schema) en paralelo con A; luego **A → B → C → D → E → F → G**.
 
-| Fase | Entrega | Complejidad / ~LOC / riesgo | Verificación |
-|------|---------|------------------------------|--------------|
-| **A** | `internal/configbundle` + export builder + redaction A + golden | `L` / ~800 / medio | roundtrip sha; sin secretos en modo A |
-| **B** | Cifrado C (passphrase) + tests | `M` / ~250 / alto (crypto) | decrypt roundtrip; A/C mutually exclusive paths |
-| **C** | API exports + S3 `exports/` + download | `M` / ~400 / bajo | curl admin + objeto en prefix |
-| **D** | Import dry-run + merge apply | `L` / ~600 / alto | idempotencia; A merge secrets; C apply secrets |
-| **E** | UI Manage import-export | `M` / ~500 FE / bajo | E2E export download + import dry-run |
-| **F** | Schedules + mirror bucket externo | `M` / ~350 / medio | job periódico; objeto mirror |
-| **G** | CLI `config export\|import` | `S` / ~200 / bajo | smoke CLI |
-| **H** | Unique/slug knowledge+datasources | `S`–`M` / migración / medio | import por slug estable |
+### 9.1 Mapa de dependencias
 
-Orden recomendado: **A → B → C → D → E → F → G**; **H** en paralelo o antes de D si el import se bloquea.
+```mermaid
+flowchart LR
+  H[Schema slug unique] --> D
+  A[Bundle + export builder] --> B[Crypto modo C]
+  A --> C[API export + S3]
+  B --> C
+  C --> E[UI export/history]
+  A --> D[Import plan + apply]
+  B --> D
+  D --> E
+  C --> F[Schedule + mirror]
+  E --> G[CLI]
+```
+
+### 9.2 Capacidades funcionales (MVP)
+
+Cada fila = lo que el **admin** puede hacer cuando la épica está cerrada.
+
+| # | Capacidad funcional | Épica | Complejidad | ~LOC | Riesgo | Superficie | Depende de |
+|---|---------------------|-------|-------------|------|--------|------------|------------|
+| F1 | Elegir qué exportar (tipos, filtros, deps, presets) | Scope engine | M | ~200 | medio | `configbundle/scope` | — |
+| F2 | Exportar defs a bundle YAML/tar.gz (modo A) | Export builder | L | ~600 | medio | `configbundle`, queries | F1 |
+| F3 | Exportar con secretos cifrados (modo C) | Crypto envelope | M | ~250 | alto | `configbundle/crypto` | F2 |
+| F4 | Ver historial de exports y descargar artefacto | API + storage | M | ~350 | bajo | handlers, migrations, `storage/` | F2, F3 |
+| F5 | Programar export recurrente | Schedules + job | M | ~300 | medio | jobs, SQL, ticker | F4 |
+| F6 | Enviar copia a bucket externo (datasource S3) | Mirror | S–M | ~150 | medio | job worker, datasource client | F4 |
+| F7 | Subir bundle e importar con dry-run (plan) | Import planner | L | ~400 | alto | `configbundle/import` | F2, H |
+| F8 | Remapear URLs/hosts antes de apply | Remap wizard | M | ~200 | medio | import + UI step | F7 |
+| F9 | Aplicar import (merge, secretos A/C) | Import applier | L | ~350 | alto | handlers, tx por recurso | F7, F8 |
+| F10 | UI Manage: export / import / history / schedules | Admin UI | M | ~500 | bajo | `v2/manage/import-export.astro`, E2E | F4–F9 |
+| F11 | CLI `config export` / `import` | CLI | S | ~200 | bajo | `gratiamesh-cli` | F4, F7 |
+| F12 | Identidad estable knowledge/datasource | Schema | S–M | ~80 + SQL | medio | migrations, export/import | — |
+
+### 9.3 Desglose por épica
+
+#### Épica A — Bundle core + export (F1, F2)
+
+**Funcional:** admin (vía API/CLI) obtiene un `.tar.gz` con solo los recursos del scope, sin secretos en claro (modo A).
+
+| Tarea | Qué hace | Cx / LOC |
+|-------|----------|----------|
+| A1 | Tipos `Bundle`, `Manifest`, defs por recurso (`AgentDef`, …) | S / ~120 |
+| A2 | **Scope engine**: parse `include`/`exclude`/`filters`/`include_dependencies`; resolver deps (agent → llm, tools, knowledge, MCP) | M / ~180 |
+| A3 | **Serializers** por tabla: read DB → YAML; refs UUID → logical name | L / ~350 |
+| A4 | **Redaction A**: reutilizar patrones LLM/datasource/knowledge; linter anti-fuga | M / ~120 |
+| A5 | Empaquetado tar.gz + `manifest.yaml` + `meta.yaml` (sha256, scope, secrets_mode) | S / ~80 |
+| A6 | Golden tests: seed roundtrip, scope “todo menos llms”, tools pack | M / ~150 |
+
+**Épica A —** `L` / ~800 LOC backend / riesgo **medio** / `internal/configbundle/` + tests / `make test` + golden files.
+
+---
+
+#### Épica B — Modo C cifrado (F3)
+
+**Funcional:** mismo bundle que A pero interior con secretos; exterior AES-256-GCM (o age) con passphrase; blob opaco en storage.
+
+| Tarea | Qué hace | Cx / LOC |
+|-------|----------|----------|
+| B1 | `EncryptBundle(tarGz, passphrase)` / `DecryptBundle` | M / ~120 |
+| B2 | Integrar en export pipeline; extensión `.tar.gz.enc` | S / ~40 |
+| B3 | Tests: wrong passphrase, tamper, roundtrip con api_keys dentro | M / ~90 |
+
+**Épica B —** `M` / ~250 / riesgo **alto** (crypto) / `configbundle/crypto` / tests unit + §10.2.
+
+---
+
+#### Épica C — API export + persistencia (F4)
+
+**Funcional:** admin crea export async; ve estado; descarga; artefacto en `exports/{id}/` del bucket platform.
+
+| Tarea | Qué hace | Cx / LOC |
+|-------|----------|----------|
+| C1 | Migración: `config_exports` (id, scope JSON, secrets_mode, status, s3_key, mirror_meta, actor, timestamps) | S / SQL |
+| C2 | `POST/GET …/config-exports`; enqueue `ExportConfigJob` | M / ~120 |
+| C3 | Worker: scope → builder → Put S3 → update row | M / ~150 |
+| C4 | `GET …/download` — stream blob; modo C sin descifrar en servidor (D10) | S / ~60 |
+| C5 | Audit event `config_export.completed` | S / ~30 |
+
+**Épica C —** `M` / ~400 / riesgo **bajo** / handlers, jobs, migrations / curl + objeto en prefix.
+
+---
+
+#### Épica D — Import plan + apply (F7, F8, F9)
+
+**Funcional:** admin sube bundle → dry-run con plan → remap URLs → apply merge; replica entorno en otra instancia.
+
+| Tarea | Qué hace | Cx / LOC |
+|-------|----------|----------|
+| D1 | Parse bundle; validar schema + semver | M / ~100 |
+| D2 | **Planner**: diff DB vs bundle → create/update/skip; detect remap candidates | L / ~250 |
+| D3 | **Replacements**: apply literal substring map post-decrypt | M / ~120 |
+| D4 | **Applier** por tipo: upsert sqlc; refs name→UUID; MergeSecrets (A) / apply secrets (C) | L / ~350 |
+| D5 | Orden de apply: llms → knowledge → datasources → tools/groups → MCP → sandboxes → agents → app_settings | M / ~80 |
+| D6 | `POST …/config-imports`; tabla `config_imports`; audit | M / ~100 |
+| D7 | Warnings: gold refs huérfanas (D12), sandbox k8s names | S / ~40 |
+
+**Épica D —** `L` / ~600 / riesgo **alto** / `configbundle/import`, handlers / §10.5–7, idempotencia.
+
+---
+
+#### Épica E — UI Manage (F10)
+
+**Funcional:** pantalla única para export selectivo, historial, import wizard (dry-run → remap → confirm), schedules.
+
+| Tarea | Qué hace | Cx / LOC |
+|-------|----------|----------|
+| E1 | Página `/v2/manage/import-export.astro` + nav Manage | S / ~40 |
+| E2 | **Export form**: presets scope, árbol tipos, A/C, passphrase modal, mirror datasource | M / ~220 |
+| E3 | **History**: tabla exports, download + passphrase modal, re-mirror | M / ~120 |
+| E4 | **Import wizard**: upload → dry-run table → remap grid → preview → `sofiaConfirm` apply | L / ~200 |
+| E5 | E2E Playwright: export A, download; import dry-run | M / ~120 |
+
+**Épica E —** `M` / ~500 FE / riesgo **bajo** / `gratia-frontend` / `make test-e2e-targeted`.
+
+---
+
+#### Épica F — Schedule + mirror (F5, F6)
+
+**Funcional:** export automático cada cron; copia opcional a datasource S3; fallo mirror no invalida export local.
+
+| Tarea | Qué hace | Cx / LOC |
+|-------|----------|----------|
+| F1 | Migración `config_export_schedules` + cron next_run | S / SQL |
+| F2 | Ticker + enqueue deduplicado (patrón ReconcileBifrost) | M / ~100 |
+| F3 | Mirror Put vía credenciales datasource + prefix (D11) | M / ~120 |
+| F4 | Schedule C: `GRATIA_EXPORT_PASSPHRASE` / settings key (§4.1) | S / ~50 |
+| F5 | UI schedules CRUD | M / ~80 |
+
+**Épica F —** `M` / ~350 / riesgo **medio** / jobs, handlers, UI / §10.11, 13.
+
+---
+
+#### Épica G — CLI (F11)
+
+**Funcional:** operador scriptea export/import sin UI.
+
+| Tarea | Qué hace | Cx / LOC |
+|-------|----------|----------|
+| G1 | `gratiamesh config export --scope-file … --secrets omit\|encrypted` | M / ~120 |
+| G2 | `gratiamesh config import --dry-run --replacements-file …` | M / ~80 |
+
+**Épica G —** `S` / ~200 / riesgo **bajo** / `gratiamesh-cli` / smoke manual.
+
+---
+
+#### Épica H — Schema identity (F12)
+
+**Funcional:** knowledge y datasources importables de forma determinista entre clusters.
+
+| Tarea | Qué hace | Cx / LOC |
+|-------|----------|----------|
+| H1 | Migración: `slug` UNIQUE en `knowledge` y `datasources` (backfill desde name) | M / SQL |
+| H2 | Export/import usa `slug`; UI muestra slug | S / ~40 |
+
+**Épica H —** `S`–`M` / ~80 + migración / riesgo **medio** / migrations, bundle / import estable.
+
+---
+
+### 9.4 Resumen por fase (referencia rápida)
+
+| Fase | Épicas | Entrega | Cx / ~LOC / riesgo | Verificación |
+|------|--------|---------|-------------------|--------------|
+| **A** | A | Bundle + export A + scope | L / ~800 / medio | golden; sin secretos en tar |
+| **B** | B | Cifrado C | M / ~250 / alto | decrypt roundtrip |
+| **C** | C | API + S3 + download | M / ~400 / bajo | curl admin |
+| **D** | D (+ H) | Import dry-run + apply + remap | L / ~600 / alto | idempotencia; merge C→A |
+| **E** | E | UI Manage | M / ~500 FE / bajo | E2E |
+| **F** | F | Schedule + mirror | M / ~350 / medio | job + mirror fail isolated |
+| **G** | G | CLI | S / ~200 / bajo | smoke CLI |
+| **H** | H | slug unique | S–M / ~80 / medio | import cross-env |
+
+**Total MVP (orden de magnitud):** ~2.8k LOC backend + ~500 FE + 3 migraciones SQL.
+
+### 9.5 Hitos funcionales (demo al usuario)
+
+| Hito | Capacidades | Épicas |
+|------|-------------|--------|
+| **H1 — Export manual** | F1, F2, F4 (sync pequeño) | A + C (sin job async al inicio) |
+| **H2 — Clone seguro** | F3, F7 (dry-run only) | B + D parcial |
+| **H3 — Clone completo** | F8, F9 | D completo + H |
+| **H4 — Operación admin** | F10 | E |
+| **H5 — Backup automático** | F5, F6 | F |
+| **H6 — Automatización** | F11 | G |
 
 ---
 
 ## 10. Tests críticos
 
 1. Modo A: ningún secreto en bytes del `.tar.gz`.
-2. Modo C: sin passphrase no se lee; con passphrase roundtrip igual que interior A+secrets.
+2. Modo C: sin passphrase no se lee; con passphrase roundtrip igual que interior A+secrets; download historial re-pide passphrase (D10).
 3. Scope “todo menos llms” no incluye carpeta `llms/`; deps no arrastran llms si `include_dependencies=false`.
 4. Tools pack: solo group filtrado + tools miembros.
 5. Dry-run no muta DB.
@@ -314,6 +528,7 @@ Orden recomendado: **A → B → C → D → E → F → G**; **H** en paralelo 
 10. Bundle no contiene chunks/embeddings (assert negativo).
 11. Schedule encola un solo pending por schedule_id.
 12. Remap: dry-run lista hosts; apply con `replacements` cambia `mcp.url` / datasource host; sin mapa, valores origen se importan tal cual (warning).
+13. Mirror: export completed en platform aunque Put al datasource falle; re-mirror reintenta solo el mirror.
 
 ---
 
@@ -330,10 +545,14 @@ Orden recomendado: **A → B → C → D → E → F → G**; **H** en paralelo 
 
 ## 12. Decisiones abiertas (siguientes)
 
+Todas cerradas para MVP:
+
 1. ~~Remap URLs/hosts~~ → **D9: wizard search-replace** (§8.1).
-2. ¿Passphrase C solo en memoria (header) o también unlock session corto para download del historial cifrado?
-3. ¿Mirror externo = credenciales nuevas en settings o reutilizar `datasources` kind S3?
-4. ¿Incluir `data_products`/`glossary` en MVP o fase posterior?
+2. ~~Passphrase C en historial~~ → **D10: solo en memoria** (§4.4).
+3. ~~Mirror externo~~ → **D11: datasource S3/MinIO** (§6.2).
+4. ~~Gold catalog~~ → **D12: fuera del MVP** (§3.1).
+
+**Post-MVP:** scope `catalog` (data_products, glossary, pii_registry); perfiles de remap guardados; modo B env-refs.
 
 ---
 
@@ -341,3 +560,7 @@ Orden recomendado: **A → B → C → D → E → F → G**; **H** en paralelo 
 
 - **2026-08-26** — Plan inicial: multi-entorno/marca; secretos **A u C**; scope selectivo; UI + S3 + schedule; GitOps diferido.
 - **2026-08-26** — D9: remap multi-entorno = wizard search-replace en import (dry-run → mapa → apply).
+- **2026-08-27** — D10: passphrase modo C interactivo solo en memoria (sin session unlock; schedule C sigue con key de servidor §4.1).
+- **2026-08-27** — D11: mirror bucket externo vía datasource S3/MinIO existente (sin settings dedicados).
+- **2026-08-27** — D12: gold catalog (`data_products`, `glossary`) fuera del MVP.
+- **2026-08-27** — §9: plan funcional por épicas (F1–F12), tareas, hitos H1–H6.
