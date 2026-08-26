@@ -38,6 +38,46 @@ WHERE status = 'pending'
 DELETE FROM gratia.autoscaling_events
 WHERE created_at < now() - ($1::int * interval '1 day');
 
+-- name: ListAutoscalingEvents :many
+SELECT *
+FROM gratia.autoscaling_events
+WHERE (
+    sqlc.narg('target_type')::text IS NULL
+    OR sqlc.narg('target_type')::text = ''
+    OR target_type = sqlc.narg('target_type')::text
+  )
+  AND (
+    sqlc.narg('dry_run_filter')::text IS NULL
+    OR sqlc.narg('dry_run_filter')::text = ''
+    OR sqlc.narg('dry_run_filter')::text = 'all'
+    OR (sqlc.narg('dry_run_filter')::text = 'true' AND dry_run = true)
+    OR (sqlc.narg('dry_run_filter')::text = 'false' AND dry_run = false)
+  )
+ORDER BY created_at DESC
+LIMIT sqlc.arg('limit') OFFSET sqlc.arg('offset');
+
+-- name: CountAutoscalingEvents :one
+SELECT COUNT(*)::bigint
+FROM gratia.autoscaling_events
+WHERE (
+    sqlc.narg('target_type')::text IS NULL
+    OR sqlc.narg('target_type')::text = ''
+    OR target_type = sqlc.narg('target_type')::text
+  )
+  AND (
+    sqlc.narg('dry_run_filter')::text IS NULL
+    OR sqlc.narg('dry_run_filter')::text = ''
+    OR sqlc.narg('dry_run_filter')::text = 'all'
+    OR (sqlc.narg('dry_run_filter')::text = 'true' AND dry_run = true)
+    OR (sqlc.narg('dry_run_filter')::text = 'false' AND dry_run = false)
+  );
+
+-- name: AutoscalingEventsSummary :many
+SELECT target_type, COUNT(*)::bigint AS count
+FROM gratia.autoscaling_events
+WHERE created_at > now() - interval '24 hours'
+GROUP BY target_type;
+
 -- name: SandboxInvocationWindowStats :one
 -- Aggregates tool_invocations for one MCP server name over the last $2 seconds.
 SELECT

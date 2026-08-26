@@ -26,6 +26,9 @@ test.describe('v2 operate overview', () => {
     await rail.getByRole('link', { name: 'Metrics', exact: true }).click();
     await page.waitForURL('/v2/operate/metrics/');
     await expect(page.getByTestId('v2-metrics-refresh')).toBeVisible();
+    await rail.getByRole('link', { name: 'Autoscaling', exact: true }).click();
+    await page.waitForURL('/v2/operate/autoscaling/');
+    await expect(page.getByTestId('v2-autoscaling-summary')).toBeVisible();
     await rail.getByRole('link', { name: 'Failed jobs', exact: true }).click();
     await page.waitForURL('/v2/operate/dlq/');
     await expect(page.getByTestId('v2-dlq-table')).toBeVisible();

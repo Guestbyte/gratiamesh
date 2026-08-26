@@ -12,6 +12,67 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const autoscalingEventsSummary = `-- name: AutoscalingEventsSummary :many
+SELECT target_type, COUNT(*)::bigint AS count
+FROM gratia.autoscaling_events
+WHERE created_at > now() - interval '24 hours'
+GROUP BY target_type
+`
+
+type AutoscalingEventsSummaryRow struct {
+	TargetType string `db:"target_type" json:"targetType"`
+	Count      int64  `db:"count" json:"count"`
+}
+
+func (q *Queries) AutoscalingEventsSummary(ctx context.Context) ([]AutoscalingEventsSummaryRow, error) {
+	rows, err := q.db.Query(ctx, autoscalingEventsSummary)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AutoscalingEventsSummaryRow{}
+	for rows.Next() {
+		var i AutoscalingEventsSummaryRow
+		if err := rows.Scan(&i.TargetType, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const countAutoscalingEvents = `-- name: CountAutoscalingEvents :one
+SELECT COUNT(*)::bigint
+FROM gratia.autoscaling_events
+WHERE (
+    $1::text IS NULL
+    OR $1::text = ''
+    OR target_type = $1::text
+  )
+  AND (
+    $2::text IS NULL
+    OR $2::text = ''
+    OR $2::text = 'all'
+    OR ($2::text = 'true' AND dry_run = true)
+    OR ($2::text = 'false' AND dry_run = false)
+  )
+`
+
+type CountAutoscalingEventsParams struct {
+	TargetType   pgtype.Text `db:"target_type" json:"targetType"`
+	DryRunFilter pgtype.Text `db:"dry_run_filter" json:"dryRunFilter"`
+}
+
+func (q *Queries) CountAutoscalingEvents(ctx context.Context, arg CountAutoscalingEventsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countAutoscalingEvents, arg.TargetType, arg.DryRunFilter)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countAutoscalingQueueDepth = `-- name: CountAutoscalingQueueDepth :one
 SELECT COUNT(*)::bigint FROM gratia.background_jobs
 WHERE status IN ('pending', 'running')
@@ -125,6 +186,69 @@ func (q *Queries) LastAutoscalingEventForTarget(ctx context.Context, arg LastAut
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const listAutoscalingEvents = `-- name: ListAutoscalingEvents :many
+SELECT id, target_type, target_id, target_name, observed, previous_replicas, desired_replicas, applied_replicas, reason, dry_run, created_at
+FROM gratia.autoscaling_events
+WHERE (
+    $1::text IS NULL
+    OR $1::text = ''
+    OR target_type = $1::text
+  )
+  AND (
+    $2::text IS NULL
+    OR $2::text = ''
+    OR $2::text = 'all'
+    OR ($2::text = 'true' AND dry_run = true)
+    OR ($2::text = 'false' AND dry_run = false)
+  )
+ORDER BY created_at DESC
+LIMIT $4 OFFSET $3
+`
+
+type ListAutoscalingEventsParams struct {
+	TargetType   pgtype.Text `db:"target_type" json:"targetType"`
+	DryRunFilter pgtype.Text `db:"dry_run_filter" json:"dryRunFilter"`
+	Offset       int32       `db:"offset" json:"offset"`
+	Limit        int32       `db:"limit" json:"limit"`
+}
+
+func (q *Queries) ListAutoscalingEvents(ctx context.Context, arg ListAutoscalingEventsParams) ([]GratiaAutoscalingEvent, error) {
+	rows, err := q.db.Query(ctx, listAutoscalingEvents,
+		arg.TargetType,
+		arg.DryRunFilter,
+		arg.Offset,
+		arg.Limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaAutoscalingEvent{}
+	for rows.Next() {
+		var i GratiaAutoscalingEvent
+		if err := rows.Scan(
+			&i.ID,
+			&i.TargetType,
+			&i.TargetID,
+			&i.TargetName,
+			&i.Observed,
+			&i.PreviousReplicas,
+			&i.DesiredReplicas,
+			&i.AppliedReplicas,
+			&i.Reason,
+			&i.DryRun,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const oldestPendingJobAgeSeconds = `-- name: OldestPendingJobAgeSeconds :one
