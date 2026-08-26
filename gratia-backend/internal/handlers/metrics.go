@@ -43,10 +43,13 @@ func Metrics(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "gratia_gc_cycles_total %d\n", m.NumGC)
 
 	if db.Pool != nil {
-		metrics.WriteBackgroundJobsPrometheus(w, r.Context(), db.New(db.Pool))
+		q := db.New(db.Pool)
+		metrics.WriteBackgroundJobsPrometheus(w, r.Context(), q)
 		metrics.WriteDBPoolPrometheus(w, db.Pool)
+		metrics.WriteAutoscalingPrometheus(w, r.Context(), q)
+	} else {
+		metrics.WriteAutoscalingPrometheus(w, r.Context(), nil)
 	}
-	metrics.WriteAutoscalingPrometheus(w)
 	metrics.WriteGraphPrometheus(w)
 	metrics.WriteRAGPrometheus(w)
 	metrics.WriteExtractionPrometheus(w)

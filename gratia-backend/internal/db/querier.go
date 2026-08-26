@@ -14,6 +14,7 @@ import (
 type Querier interface {
 	AddAgentTool(ctx context.Context, arg AddAgentToolParams) error
 	AddAgentToolGroup(ctx context.Context, arg AddAgentToolGroupParams) error
+	AutoscalingEventsOutcomeSummary(ctx context.Context) ([]AutoscalingEventsOutcomeSummaryRow, error)
 	AutoscalingEventsSummary(ctx context.Context) ([]AutoscalingEventsSummaryRow, error)
 	BackgroundJobsCountByKind(ctx context.Context) ([]BackgroundJobsCountByKindRow, error)
 	BackgroundJobsSummary(ctx context.Context) ([]BackgroundJobsSummaryRow, error)
