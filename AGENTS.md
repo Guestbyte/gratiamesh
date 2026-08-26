@@ -104,7 +104,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Webhooks (inbound HMAC → agente; outbound planeado) | `docs/WEBHOOKS_PLAN.md` (diferido; ver `TODO_DEFERRED`) |
 | Plan de UI (v2 Alpine/`--g2-*`) | `gratia-frontend/docs/UI_PLAN.md` · páginas `/v2/…` |
 | Context policy (ventana / prune / Tool RAG) | `docs/PLAN_CONTEXT_POLICY.md` |
-| Autoscaler interno (worker / sandbox / api) | `docs/PLAN_INTERNAL_AUTOSCALER.md` · fases 0–4 ✅ · 5 vertical fuera MVP |
+| Autoscaler interno (worker / sandbox / api) | `docs/PLAN_INTERNAL_AUTOSCALER.md` · **MVP cerrado** fases 0–4 ✅ · fase 5 vertical aplazada |
 | Chat end-user (ChatGPT-style, white-label instancia) | `docs/PLAN_END_USER_CHAT.md` · `/app/*` (plan; no implementado) |
 | Estado runtime | `STATUS.md` |
 | Migraciones SQL | `gratia-backend/migrations/*.sql` |

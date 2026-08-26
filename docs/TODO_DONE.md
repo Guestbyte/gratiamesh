@@ -285,7 +285,7 @@ Plan: `.omo/plans/gratiamesh-refactor-plan.md` · **Paralelo con Demo Fase 2** �
 
 ---
 
-## Autoscaler interno (fases 0–4 · 2026-08-26)
+## Autoscaler interno — **plan cerrado (MVP fases 0–4 · 2026-08-27)**
 
 | Ítem | Nota |
 |------|------|
@@ -293,11 +293,12 @@ Plan: `.omo/plans/gratiamesh-refactor-plan.md` · **Paralelo con Demo Fase 2** �
 | Fase 1 worker | ✅ cola+edad · `AutoscaleReconcileJob` · settings JSONB + UI kill-switch/dry-run · Helm SA/RBAC worker |
 | Fase 2 sandbox | ✅ agg `tool_invocations` · `DecideSandbox` · `config.autoscaling` · scale-to-zero opt-in · UI Deploy · mig `00057` |
 | Fase 3 API | ✅ `HTTPLoadSampler` · `autoscaling_live_signals` (mig `00058`) · `DecideAPI`/`ReconcileAPI` · exclusión mutua HPA en DEPLOY |
-| Fase 4 hardening | ✅ Operate UI `/v2/operate/autoscaling` · `GET /api/v1/admin/autoscaling/events` · Prom `gratiamesh_autoscaling_*` · purge con `job_retention_days` · runbook OPERATIONS |
-| Plan | [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md) |
-| Smoke | dry-run worker · sandbox invokes · API dry-run vía señal flush · list events API |
+| Fase 4 hardening | ✅ Operate UI `/v2/operate/autoscaling` · `GET /api/v1/admin/autoscaling/events` · Prom `gratiamesh_autoscaling_*` · purge · runbook OPERATIONS |
+| Tests | ✅ unit `Decide*` + policy · integration `Reconcile*DryRun*` (PG) · handlers/metrics · E2E Operate |
+| Smoke | ✅ dry-run worker/sandbox/API · list events API · gauges Prom 24h |
+| Plan | [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md) — **MVP cerrado** |
 
-**Siguiente:** fase 5 vertical (requests/limits) solo con detonante FinOps; fuera de MVP.
+**Aplazado (no bloquea cierre):** fase 5 vertical (requests/limits) — backlog FinOps, fuera de MVP.
 
 ---
 
@@ -321,4 +322,5 @@ Plan: `.omo/plans/gratiamesh-refactor-plan.md` · **Paralelo con Demo Fase 2** �
 
 | **2026-08-18** | Responses API W1–W4 archivado en `TODO_DONE` |
 | **2026-08-26** | Autoscaler interno fases 0–3 |
+| **2026-08-27** | Autoscaler interno MVP cerrado (fase 4 + tests/smoke verificados) |
 | **2026-08-26** | Admin assistant widget UI v2 |

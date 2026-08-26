@@ -1,6 +1,7 @@
 # PLAN_INTERNAL_AUTOSCALER.md — Autoscaler interno (api / worker / sandbox)
 
-> **Estado:** fases **0–4 implementadas** (2026-08-26) · fase 5 vertical pendiente · **Prioridad:** sustituir dependencia de KEDA/HPA del cluster por un control loop de GratiaMesh  
+> **Estado:** **MVP cerrado** — fases **0–4 implementadas y verificadas** (2026-08-27) · fase 5 vertical **aplazada** (FinOps; fuera de MVP)  
+> **Prioridad original:** sustituir dependencia de KEDA/HPA del cluster por un control loop de GratiaMesh — **cumplida** para escalado horizontal  
 > **Complejidad global:** `L`–`XL` · **Riesgo:** medio (worker/sandbox) → alto (api + vertical)  
 > **Superficie:** `internal/autoscaling/`, `internal/jobs/`, `internal/sandbox/operator/`, `app_settings`, UI Settings/Operate
 
@@ -13,7 +14,24 @@
 | **2 · Sandbox** | ✅ agg `tool_invocations`, `DecideSandbox`, `ReconcileSandboxes`, `config.autoscaling`, scale-to-zero opt-in, UI Deploy + settings defaults, mig `00057` index |
 | **3 · API** | ✅ middleware `HTTPLoadSampler` · flush `autoscaling_live_signals` · `DecideAPI`/`ReconcileAPI` · Settings API toggle · `GRATIA_API_DEPLOYMENT_NAME` · exclusión mutua documentada en DEPLOY |
 | **4 · Hardening** | ✅ Operate `/v2/operate/autoscaling` · `GET /api/v1/admin/autoscaling/events` · Prometheus `gratiamesh_autoscaling_*` · purge events · runbook OPERATIONS |
-| **5 · Vertical** | ⏳ fuera de MVP |
+| **5 · Vertical** | ⏸ aplazada | requests/limits + rollout — **fuera de MVP**; ver backlog FinOps |
+
+### Verificación (cierre MVP · 2026-08-27)
+
+| Capa | Qué | Cómo |
+|------|-----|------|
+| **Unit** | `DecideWorker` / `DecideSandbox` / `DecideAPI`, policy, HTTP load | `go test ./internal/autoscaling/ -run Decide` |
+| **Integration** | dry-run reconcile worker / sandbox / API → `autoscaling_events` | `DATABASE_URL=… go test ./internal/autoscaling/` (3 tests `Reconcile*DryRun*`) |
+| **Handlers / metrics** | DTO eventos admin, Prom counters + gauges 24h | `go test ./internal/handlers/ ./internal/metrics/ -run Autoscaling` |
+| **E2E** | Operate UI eventos + rail | `e2e/v2/operate-autoscaling.spec.ts`, `operate-overview.spec.ts` |
+| **Smoke k3s-dev** | API events, `/metrics` gauges, Settings PATCH dry-run | manual / cluster dev (2026-08-26) |
+
+Comando rápido (requiere Postgres `:5432`, p. ej. `make port-forward-postgres` en k3s-dev):
+
+```bash
+DATABASE_URL='postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode=disable&search_path=gratia,public' \
+  make test-v  # o: cd gratia-backend && go test ./internal/autoscaling/ ./internal/metrics/ ./internal/handlers/ -run Autoscaling
+```
 
 ## 0. TL;DR
 
@@ -422,6 +440,8 @@ Sin fase 0 no hay apply seguro. Sin fase 1 el producto no sustituye KEDA. Fase 3
 
 ## 12. Veredicto
 
-Señales **por demanda real** (cola, invokes, latencia) + CPU/RAM como apoyo. Eso evita el falso idle I/O-bound y alinea worker con KEDA sin CRDs. Complejidad total del MVP horizontal (fases 0–3): **`L` / ~1.3–2k LOC** repartido; el salto duro es **api (instrumentación)** y **sandbox (agregados + overrides)**, no el loop de Scale en sí.
+Señales **por demanda real** (cola, invokes, latencia) + CPU/RAM como apoyo. Eso evita el falso idle I/O-bound y alinea worker con KEDA sin CRDs.
 
-Implementación: OpenSpec change + migración + tests pure de `decision.go` + smoke k3s-dev con `dry_run` antes de apply.
+**MVP horizontal (fases 0–4): cerrado** — escalado worker/sandbox/api con auditoría, Settings, Operate UI, Prometheus y runbook. La fase 5 (vertical) queda **aplazada** hasta demanda FinOps explícita; no bloquea uso del autoscaler interno en producción con dry-run → apply.
+
+Implementación: migraciones + tests pure/integration + smoke k3s-dev con `dry_run` antes de apply.
