@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"gratia/internal/agents/contextpolicy"
 	"gratia/internal/guardrails"
 	"gratia/internal/observability"
 
@@ -253,6 +254,9 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 			})
 			observability.AnnotateObservationIO(toolSpan, args, result)
 			toolSpan.End()
+			if pol := g.config.ContextPolicy; pol != nil {
+				result = contextpolicy.TruncateToolResult(result, pol.MaxToolResultChars)
+			}
 			history = append(history, &schema.Message{
 				Role:       schema.Tool,
 				Content:    result,
@@ -262,6 +266,11 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 			toolExecuted = true
 			break
 		}
+	}
+
+	if pol := g.config.ContextPolicy; pol != nil && pol.PruneToolResultsAfterRounds >= 0 {
+		// After appending this round's tools, prune older rounds' bodies.
+		history = contextpolicy.PruneOldToolResults(history, pol.PruneToolResultsAfterRounds)
 	}
 
 	return &toolRoundResult{SupervisorOutput: output, toolExecuted: toolExecuted}, history, nil

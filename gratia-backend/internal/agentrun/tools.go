@@ -14,6 +14,8 @@ import (
 	"gratia/internal/tools"
 	"gratia/internal/tools/platform"
 
+	"gratia/internal/agents/contextpolicy"
+
 	"github.com/cloudwego/eino/schema"
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
@@ -71,6 +73,7 @@ func extractDelegateQuery(msgs []*schema.Message) string {
 //   - retriever may be nil; when present, search_knowledge is added for RAG.
 //   - delegateIDs lists child agents (supervisor only); leaf agents pass nil.
 //   - runID is used for graph mutation idempotency (may be uuid.Nil).
+//   - userQuery drives optional tool retrieval (context_policy.tool_retrieval).
 func BuildToolset(
 	ctx context.Context,
 	queries *db.Queries,
@@ -78,6 +81,7 @@ func BuildToolset(
 	retriever *retrieval.EinoHybridRetriever,
 	delegateIDs []uuid.UUID,
 	runID uuid.UUID,
+	userQuery string,
 ) ([]agents.Tool, map[string]*agents.SubAgent) {
 	toolList := []agents.Tool{}
 	subAgents := map[string]*agents.SubAgent{}
@@ -100,6 +104,7 @@ func BuildToolset(
 		})...)
 	}
 
+	var catalog []agents.Tool
 	if queries != nil {
 		assignedTools, err := queries.ListEffectiveToolsForAgent(ctx, primary.ID)
 		if err == nil {
@@ -117,10 +122,11 @@ func BuildToolset(
 				if buildErr != nil {
 					continue
 				}
-				toolList = append(toolList, tool)
+				catalog = append(catalog, tool)
 			}
 		}
 	}
+	toolList = append(toolList, filterCatalogTools(catalog, primary, userQuery)...)
 
 	if len(delegateIDs) == 0 {
 		return toolList, subAgents
@@ -158,6 +164,31 @@ func BuildToolset(
 	}
 
 	return toolList, subAgents
+}
+
+func filterCatalogTools(catalog []agents.Tool, primary db.GratiaAgent, userQuery string) []agents.Tool {
+	if len(catalog) == 0 {
+		return catalog
+	}
+	pol, err := contextpolicy.Parse(primary.ContextPolicy)
+	if err != nil || pol == nil || pol.ToolRetrieval == contextpolicy.ToolRetrievalOff {
+		return catalog
+	}
+	metas := make([]contextpolicy.ToolMeta, len(catalog))
+	for i, t := range catalog {
+		metas[i] = contextpolicy.ToolMeta{Name: t.Name, Description: t.Description}
+	}
+	always := map[string]struct{}{
+		"gm_list_platform_actions": {},
+		"gm_discover_tools":        {},
+		"gm_compact_session":       {},
+	}
+	idxs := contextpolicy.FilterTools(metas, userQuery, pol, always)
+	out := make([]agents.Tool, 0, len(idxs))
+	for _, i := range idxs {
+		out = append(out, catalog[i])
+	}
+	return out
 }
 
 func agentDomainSummary(agent db.GratiaAgent) string {

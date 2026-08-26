@@ -12,6 +12,8 @@ import (
 	"gratia/internal/observability"
 	"gratia/internal/retrieval"
 
+	"gratia/internal/agents/contextpolicy"
+
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 	"github.com/google/uuid"
@@ -45,6 +47,10 @@ type SupervisorConfig struct {
 	RunBudget *guardrails.RunBudget
 	// RequireRAGCitation forces a refusal when KnowledgeHits are empty after the run.
 	RequireRAGCitation bool
+	// ChatMemoryLimit is the sliding window size for MessageStore.GetMessages (default 20).
+	ChatMemoryLimit int32
+	// ContextPolicy trims tool results, summarizes history, caps RAG (nil = defaults).
+	ContextPolicy *contextpolicy.Policy
 }
 
 type SubAgent struct {
@@ -80,10 +86,19 @@ type SupervisorOutput struct {
 }
 
 func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*SupervisorOutput, error) {
-	msgs, err := g.config.MessageStore.GetMessages(ctx, input.SessionID, 20)
+	limit := g.config.ChatMemoryLimit
+	if limit <= 0 {
+		limit = 20
+	}
+	msgs, err := g.config.MessageStore.GetMessages(ctx, input.SessionID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("load memory: %w", err)
 	}
+	pol := g.config.ContextPolicy
+	if pol == nil {
+		pol = contextpolicy.Defaults()
+	}
+	msgs = contextpolicy.ApplyHistory(msgs, pol)
 
 	// Observability: playground agent path enriches attachments via
 	// chatmedia.EnrichEinoMessage; if images never reach UserInputMultiContent
@@ -176,6 +191,9 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 			ctxText := "Retrieved context:\n"
 			for _, d := range docs {
 				ctxText += "- " + d.Content + "\n"
+			}
+			if pol := g.config.ContextPolicy; pol != nil {
+				ctxText = contextpolicy.CapRAGContext(ctxText, pol.MaxRAGChars)
 			}
 			msgs = append(msgs, &schema.Message{
 				Role:    schema.System,
