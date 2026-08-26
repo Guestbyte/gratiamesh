@@ -12,6 +12,45 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const autoscalingEventsOutcomeSummary = `-- name: AutoscalingEventsOutcomeSummary :many
+SELECT
+    CASE
+        WHEN applied_replicas IS NOT NULL THEN 'applied'
+        WHEN reason ILIKE '%cooldown%' OR reason ILIKE '%stabilization%' THEN 'blocked'
+        WHEN dry_run THEN 'dry_run'
+        ELSE 'other'
+    END AS outcome,
+    COUNT(*)::bigint AS count
+FROM gratia.autoscaling_events
+WHERE created_at > now() - interval '24 hours'
+GROUP BY 1
+`
+
+type AutoscalingEventsOutcomeSummaryRow struct {
+	Outcome string `db:"outcome" json:"outcome"`
+	Count   int64  `db:"count" json:"count"`
+}
+
+func (q *Queries) AutoscalingEventsOutcomeSummary(ctx context.Context) ([]AutoscalingEventsOutcomeSummaryRow, error) {
+	rows, err := q.db.Query(ctx, autoscalingEventsOutcomeSummary)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AutoscalingEventsOutcomeSummaryRow{}
+	for rows.Next() {
+		var i AutoscalingEventsOutcomeSummaryRow
+		if err := rows.Scan(&i.Outcome, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const autoscalingEventsSummary = `-- name: AutoscalingEventsSummary :many
 SELECT target_type, COUNT(*)::bigint AS count
 FROM gratia.autoscaling_events

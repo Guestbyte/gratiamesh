@@ -78,6 +78,19 @@ FROM gratia.autoscaling_events
 WHERE created_at > now() - interval '24 hours'
 GROUP BY target_type;
 
+-- name: AutoscalingEventsOutcomeSummary :many
+SELECT
+    CASE
+        WHEN applied_replicas IS NOT NULL THEN 'applied'
+        WHEN reason ILIKE '%cooldown%' OR reason ILIKE '%stabilization%' THEN 'blocked'
+        WHEN dry_run THEN 'dry_run'
+        ELSE 'other'
+    END AS outcome,
+    COUNT(*)::bigint AS count
+FROM gratia.autoscaling_events
+WHERE created_at > now() - interval '24 hours'
+GROUP BY 1;
+
 -- name: SandboxInvocationWindowStats :one
 -- Aggregates tool_invocations for one MCP server name over the last $2 seconds.
 SELECT

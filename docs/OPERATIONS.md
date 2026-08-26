@@ -111,8 +111,10 @@ Agent traces nest: `agent.run` → `Agent:`/`Supervisor:` → `retriever.hybrid`
 | `gratia_chat_messages_total` | counter | Mensajes de chat por role |
 | `gratia_tika_extraction_duration` | histogram | Duración de extracción Tika |
 | `gratia_tika_extraction_errors_total` | counter | Errores de extracción Tika |
-| `gratiamesh_autoscaling_events_total{result=…}` | counter | Decisiones del autoscaler (`applied` / `dry_run` / `blocked`) |
+| `gratiamesh_autoscaling_events_total{result=…}` | counter | Decisiones del autoscaler en **este proceso** (`applied` / `dry_run` / `blocked`) |
 | `gratiamesh_autoscaling_reconcile_events_total` | counter | Todos los eventos registrados en el proceso |
+| `gratiamesh_autoscaling_events_24h{target_type=…}` | gauge | Eventos 24h por target (desde DB; útil en scrape API) |
+| `gratiamesh_autoscaling_events_outcome_24h{result=…}` | gauge | Eventos 24h por outcome (desde DB) |
 
 > Extracción **internal** (pdfcpu / Office / vision OCR): logs del worker (`[IngestKnowledgeDocument]`, `[extraction/ocr]`, `[ReindexKnowledge]`, `[IndexRun]`). Contadores Prometheus `gratia_extraction_ocr_images_total{status=ok|error|skipped}`.
 >
@@ -142,12 +144,18 @@ Agent traces nest: `agent.run` → `Agent:`/`Supervisor:` → `retriever.hybrid`
   labels:
     severity: warning
 
-# Autoscaler applying unexpectedly (dry_run should be on until trusted)
-- alert: GratiaMeshAutoscalerApplied
-  expr: increase(gratiamesh_autoscaling_events_total{result="applied"}[15m]) > 5
-  for: 0m
+# Autoscaler activity (DB gauges — prefer over process counters on API scrape)
+- alert: GratiaMeshAutoscalerDryRunActive
+  expr: gratiamesh_autoscaling_events_outcome_24h{result="dry_run"} > 0
+  for: 1h
   labels:
     severity: info
+
+- alert: GratiaMeshAutoscalerApplied
+  expr: gratiamesh_autoscaling_events_outcome_24h{result="applied"} > 5
+  for: 15m
+  labels:
+    severity: warning
 ```
 
 ## 2.1 Autoscaler interno (runbook)
