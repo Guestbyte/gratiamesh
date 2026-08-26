@@ -75,6 +75,10 @@ func prepareChatBifrost(ctx context.Context, rawBody []byte) (db.GratiaLLM, []by
 		return db.GratiaLLM{}, nil, err
 	}
 	payload["model"] = bifrostModel
+	if llm.ReasoningEffort.Valid {
+		effort := llm.ReasoningEffort.String
+		llmgateway.InjectReasoningIfAbsent(payload, &effort)
+	}
 	out, err := json.Marshal(payload)
 	if err != nil {
 		return db.GratiaLLM{}, nil, err

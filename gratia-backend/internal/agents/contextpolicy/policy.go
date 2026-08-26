@@ -1,0 +1,383 @@
+// Package contextpolicy implements runtime context engineering for agent runs
+// (PLAN_CONTEXT_POLICY.md): tool-result trim/prune, history summarization hooks,
+// RAG char budget, and tool-definition filtering.
+package contextpolicy
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/cloudwego/eino/schema"
+)
+
+// ToolRetrieval modes for BuildToolset filtering.
+const (
+	ToolRetrievalOff      = "off"
+	ToolRetrievalCoreOnly = "core_only"
+	ToolRetrievalSemantic = "semantic" // keyword/score V1; embeddings later
+)
+
+// Policy is stored in agents.context_policy JSONB.
+type Policy struct {
+	MaxToolResultChars         int      `json:"max_tool_result_chars,omitempty"`
+	PruneToolResultsAfterRounds int     `json:"prune_tool_results_after_rounds,omitempty"`
+	SummarizeWhenMessagesGt    int      `json:"summarize_when_messages_gt,omitempty"`
+	KeepRecentMessages         int      `json:"keep_recent_messages,omitempty"`
+	MaxRAGChars                int      `json:"max_rag_chars,omitempty"`
+	ToolRetrieval              string   `json:"tool_retrieval,omitempty"` // off|core_only|semantic
+	ToolCore                   []string `json:"tool_core,omitempty"`
+	ToolTopK                   int      `json:"tool_top_k,omitempty"`
+}
+
+// Parse decodes JSONB. Empty/null → defaults with retrieval off.
+func Parse(raw []byte) (*Policy, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return Defaults(), nil
+	}
+	var p Policy
+	if err := json.Unmarshal(raw, &p); err != nil {
+		return nil, fmt.Errorf("parse context_policy: %w", err)
+	}
+	return Normalize(&p)
+}
+
+// Defaults returns a safe policy (trim on, summarization/tool RAG off).
+func Defaults() *Policy {
+	return &Policy{
+		MaxToolResultChars:          4000,
+		PruneToolResultsAfterRounds: 2,
+		KeepRecentMessages:          12,
+		ToolRetrieval:               ToolRetrievalOff,
+		ToolTopK:                    5,
+	}
+}
+
+// Normalize clamps and fills defaults for zero fields that should have baselines.
+func Normalize(p *Policy) (*Policy, error) {
+	if p == nil {
+		return Defaults(), nil
+	}
+	out := *p
+	if out.MaxToolResultChars < 0 {
+		return nil, fmt.Errorf("max_tool_result_chars must be >= 0")
+	}
+	if out.PruneToolResultsAfterRounds < 0 {
+		return nil, fmt.Errorf("prune_tool_results_after_rounds must be >= 0")
+	}
+	if out.SummarizeWhenMessagesGt < 0 {
+		return nil, fmt.Errorf("summarize_when_messages_gt must be >= 0")
+	}
+	if out.KeepRecentMessages < 0 {
+		return nil, fmt.Errorf("keep_recent_messages must be >= 0")
+	}
+	if out.MaxRAGChars < 0 {
+		return nil, fmt.Errorf("max_rag_chars must be >= 0")
+	}
+	if out.ToolTopK < 0 {
+		return nil, fmt.Errorf("tool_top_k must be >= 0")
+	}
+	if out.MaxToolResultChars == 0 {
+		out.MaxToolResultChars = 4000
+	}
+	if out.KeepRecentMessages == 0 {
+		out.KeepRecentMessages = 12
+	}
+	if out.ToolTopK == 0 {
+		out.ToolTopK = 5
+	}
+	mode := strings.ToLower(strings.TrimSpace(out.ToolRetrieval))
+	switch mode {
+	case "", ToolRetrievalOff:
+		out.ToolRetrieval = ToolRetrievalOff
+	case ToolRetrievalCoreOnly, ToolRetrievalSemantic:
+		out.ToolRetrieval = mode
+	default:
+		return nil, fmt.Errorf("tool_retrieval must be off|core_only|semantic")
+	}
+	return &out, nil
+}
+
+// TruncateToolResult caps a single tool body.
+func TruncateToolResult(content string, maxChars int) string {
+	if maxChars <= 0 {
+		return content
+	}
+	content = strings.TrimSpace(content)
+	if utf8.RuneCountInString(content) <= maxChars {
+		return content
+	}
+	runes := []rune(content)
+	return string(runes[:maxChars]) + fmt.Sprintf("…[truncated %d chars]", len(runes)-maxChars)
+}
+
+// ApplyHistory applies summarization window: if len(msgs) > threshold,
+// keep an extractive summary of the old part + the last keepRecent messages.
+// System messages at the front (agent prompt) are preserved when possible.
+func ApplyHistory(msgs []*schema.Message, p *Policy) []*schema.Message {
+	if p == nil || p.SummarizeWhenMessagesGt <= 0 || len(msgs) <= p.SummarizeWhenMessagesGt {
+		return msgs
+	}
+	keep := p.KeepRecentMessages
+	if keep <= 0 {
+		keep = 12
+	}
+	if keep >= len(msgs) {
+		return msgs
+	}
+	old := msgs[:len(msgs)-keep]
+	recent := msgs[len(msgs)-keep:]
+	summary := ExtractiveSummary(old)
+	out := make([]*schema.Message, 0, 1+len(recent))
+	out = append(out, &schema.Message{
+		Role:    schema.System,
+		Content: "Session summary (older turns compacted):\n" + summary,
+	})
+	out = append(out, recent...)
+	return out
+}
+
+// ExtractiveSummary builds a deterministic short summary (no LLM).
+func ExtractiveSummary(msgs []*schema.Message) string {
+	var b strings.Builder
+	n := 0
+	for _, m := range msgs {
+		if m == nil {
+			continue
+		}
+		role := string(m.Role)
+		text := strings.TrimSpace(m.Content)
+		if text == "" && len(m.ToolCalls) > 0 {
+			names := make([]string, 0, len(m.ToolCalls))
+			for _, tc := range m.ToolCalls {
+				names = append(names, tc.Function.Name)
+			}
+			text = "tool_calls: " + strings.Join(names, ", ")
+		}
+		if text == "" {
+			continue
+		}
+		if utf8.RuneCountInString(text) > 240 {
+			runes := []rune(text)
+			text = string(runes[:240]) + "…"
+		}
+		b.WriteString("- [")
+		b.WriteString(role)
+		if m.Name != "" {
+			b.WriteString("/")
+			b.WriteString(m.Name)
+		}
+		b.WriteString("] ")
+		b.WriteString(text)
+		b.WriteByte('\n')
+		n++
+		if n >= 40 {
+			b.WriteString("- …(more turns omitted)\n")
+			break
+		}
+	}
+	if n == 0 {
+		return "(no textual content in compacted turns)"
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
+// PruneOldToolResults replaces tool-message bodies older than the last
+// `keepRounds` tool rounds with a short stub. A "round" is a contiguous
+// group of tool messages following an assistant tool_calls message.
+func PruneOldToolResults(history []*schema.Message, keepRounds int) []*schema.Message {
+	if keepRounds < 0 || len(history) == 0 {
+		return history
+	}
+	// Collect indices of tool messages grouped by round (each assistant
+	// with tool_calls starts a round; following tool msgs belong to it).
+	type round struct{ toolIdxs []int }
+	var rounds []round
+	i := 0
+	for i < len(history) {
+		m := history[i]
+		if m != nil && m.Role == schema.Assistant && len(m.ToolCalls) > 0 {
+			r := round{}
+			j := i + 1
+			for j < len(history) && history[j] != nil && history[j].Role == schema.Tool {
+				r.toolIdxs = append(r.toolIdxs, j)
+				j++
+			}
+			if len(r.toolIdxs) > 0 {
+				rounds = append(rounds, r)
+			}
+			i = j
+			continue
+		}
+		i++
+	}
+	if keepRounds == 0 {
+		// prune all tool bodies
+		out := cloneMsgs(history)
+		for _, r := range rounds {
+			for _, idx := range r.toolIdxs {
+				stubTool(out[idx])
+			}
+		}
+		return out
+	}
+	if len(rounds) <= keepRounds {
+		return history
+	}
+	out := cloneMsgs(history)
+	dropUntil := len(rounds) - keepRounds
+	for ri := 0; ri < dropUntil; ri++ {
+		for _, idx := range rounds[ri].toolIdxs {
+			stubTool(out[idx])
+		}
+	}
+	return out
+}
+
+func cloneMsgs(in []*schema.Message) []*schema.Message {
+	out := make([]*schema.Message, len(in))
+	for i, m := range in {
+		if m == nil {
+			continue
+		}
+		cp := *m
+		out[i] = &cp
+	}
+	return out
+}
+
+func stubTool(m *schema.Message) {
+	if m == nil {
+		return
+	}
+	name := strings.TrimSpace(m.Name)
+	if name == "" {
+		name = "tool"
+	}
+	orig := utf8.RuneCountInString(m.Content)
+	m.Content = fmt.Sprintf("[pruned: %s, was %d chars]", name, orig)
+}
+
+// CapRAGContext truncates the assembled retrieved-context string.
+func CapRAGContext(ctxText string, maxChars int) string {
+	if maxChars <= 0 {
+		return ctxText
+	}
+	if utf8.RuneCountInString(ctxText) <= maxChars {
+		return ctxText
+	}
+	runes := []rune(ctxText)
+	return string(runes[:maxChars]) + "\n…[rag truncated]"
+}
+
+// ToolMeta is the minimum info needed to score tools for retrieval.
+type ToolMeta struct {
+	Name        string
+	Description string
+}
+
+// FilterTools returns a subset of indices into metas according to policy.
+// alwaysKeep names (e.g. search_knowledge, discover_tools) are always included when present.
+func FilterTools(metas []ToolMeta, query string, p *Policy, alwaysKeep map[string]struct{}) []int {
+	if p == nil || p.ToolRetrieval == ToolRetrievalOff || len(metas) == 0 {
+		out := make([]int, len(metas))
+		for i := range metas {
+			out[i] = i
+		}
+		return out
+	}
+	coreSet := map[string]struct{}{}
+	for _, n := range p.ToolCore {
+		n = strings.TrimSpace(n)
+		if n != "" {
+			coreSet[n] = struct{}{}
+		}
+	}
+	selected := map[int]struct{}{}
+	for i, m := range metas {
+		if _, ok := alwaysKeep[m.Name]; ok {
+			selected[i] = struct{}{}
+		}
+		if _, ok := coreSet[m.Name]; ok {
+			selected[i] = struct{}{}
+		}
+	}
+	if p.ToolRetrieval == ToolRetrievalCoreOnly {
+		return mapKeysSorted(selected, len(metas))
+	}
+	// semantic V1: keyword overlap score
+	qTokens := tokenize(query)
+	type scored struct {
+		idx   int
+		score int
+	}
+	var ranked []scored
+	for i, m := range metas {
+		if _, ok := selected[i]; ok {
+			continue
+		}
+		s := scoreTool(m, qTokens)
+		if s > 0 {
+			ranked = append(ranked, scored{i, s})
+		}
+	}
+	// sort by score desc
+	for i := 0; i < len(ranked); i++ {
+		for j := i + 1; j < len(ranked); j++ {
+			if ranked[j].score > ranked[i].score {
+				ranked[i], ranked[j] = ranked[j], ranked[i]
+			}
+		}
+	}
+	k := p.ToolTopK
+	if k <= 0 {
+		k = 5
+	}
+	for i := 0; i < len(ranked) && i < k; i++ {
+		selected[ranked[i].idx] = struct{}{}
+	}
+	// If nothing matched besides core, keep core only (already in selected).
+	return mapKeysSorted(selected, len(metas))
+}
+
+func mapKeysSorted(selected map[int]struct{}, n int) []int {
+	out := make([]int, 0, len(selected))
+	for i := 0; i < n; i++ {
+		if _, ok := selected[i]; ok {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+func tokenize(s string) []string {
+	s = strings.ToLower(s)
+	fields := strings.FieldsFunc(s, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_')
+	})
+	out := make([]string, 0, len(fields))
+	for _, f := range fields {
+		if len(f) >= 2 {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+func scoreTool(m ToolMeta, qTokens []string) int {
+	if len(qTokens) == 0 {
+		return 0
+	}
+	hay := strings.ToLower(m.Name + " " + m.Description)
+	score := 0
+	for _, t := range qTokens {
+		if strings.Contains(hay, t) {
+			score++
+			if strings.Contains(strings.ToLower(m.Name), t) {
+				score += 2
+			}
+		}
+	}
+	return score
+}

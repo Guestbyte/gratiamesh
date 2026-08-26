@@ -10,7 +10,8 @@ jq '{
   tools: [.tools[] | select(.tool_type=="platform") | {name, description, enabled: (.enabled // true), config}],
   agent: (.agents[] | select(.indicator=="gratia-assistant") | {
     indicator, name, agent_type, description, temperature, chat_memory_limit, system_prompt,
-    preferred_llm: .llm
+    preferred_llm: .llm,
+    context_policy
   }),
   tool_groups: (.agent_tools[] | select(.agent_indicator=="gratia-assistant") | .tool_groups)
 }' "$SEED" > "$OUT"

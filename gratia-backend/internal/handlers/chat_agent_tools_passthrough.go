@@ -12,6 +12,7 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"gratia/internal/db"
+	"gratia/internal/llmgateway"
 )
 
 // toolClientClosingUserMessage is injected as a single user turn when a
@@ -180,6 +181,9 @@ func prepareAgentToolsPassthroughUpstream(ctx context.Context, agent db.GratiaAg
 
 	if _, ok := payload["temperature"]; !ok && agent.Temperature.Valid {
 		payload["temperature"] = agent.Temperature.Float64
+	}
+	if effort := llmgateway.EffectiveReasoningEffort(agent.ReasoningEffort, llm.ReasoningEffort); effort != nil {
+		llmgateway.InjectReasoningIfAbsent(payload, effort)
 	}
 
 	out, err := json.Marshal(payload)

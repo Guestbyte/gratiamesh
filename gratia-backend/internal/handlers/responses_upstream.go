@@ -37,6 +37,10 @@ func prepareResponsesBifrost(ctx context.Context, rawBody []byte) (db.GratiaLLM,
 		return db.GratiaLLM{}, nil, responses.RequestBody{}, errors.New("invalid JSON body")
 	}
 	payload["model"] = bifrostModel
+	if llm.ReasoningEffort.Valid {
+		effort := llm.ReasoningEffort.String
+		llmgateway.InjectReasoningIfAbsent(payload, &effort)
+	}
 	out, err := json.Marshal(payload)
 	if err != nil {
 		return db.GratiaLLM{}, nil, responses.RequestBody{}, err

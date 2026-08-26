@@ -22,14 +22,15 @@ type catalogTool struct {
 }
 
 type catalogAgent struct {
-	Indicator       string   `json:"indicator"`
-	Name            string   `json:"name"`
-	AgentType       string   `json:"agent_type"`
-	Description     string   `json:"description"`
-	Temperature     *float64 `json:"temperature"`
-	ChatMemoryLimit *int     `json:"chat_memory_limit"`
-	SystemPrompt    string   `json:"system_prompt"`
-	PreferredLLM    string   `json:"preferred_llm"`
+	Indicator       string          `json:"indicator"`
+	Name            string          `json:"name"`
+	AgentType       string          `json:"agent_type"`
+	Description     string          `json:"description"`
+	Temperature     *float64        `json:"temperature"`
+	ChatMemoryLimit *int            `json:"chat_memory_limit"`
+	SystemPrompt    string          `json:"system_prompt"`
+	PreferredLLM    string          `json:"preferred_llm"`
+	ContextPolicy   json.RawMessage `json:"context_policy"`
 }
 
 type catalog struct {

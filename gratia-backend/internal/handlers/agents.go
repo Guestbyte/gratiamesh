@@ -112,7 +112,7 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	params, err := buildUpdateAgentParams(id, req, existing.TokenQuota, existing.RunBudget, existing.RequireRagCitation)
+	params, err := buildUpdateAgentParams(id, req, existing.TokenQuota, existing.RunBudget, existing.ContextPolicy, existing.RequireRagCitation)
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return

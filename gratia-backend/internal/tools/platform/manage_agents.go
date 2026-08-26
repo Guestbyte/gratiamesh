@@ -87,6 +87,7 @@ func actionCreateAgent(ctx context.Context, queries *db.Queries, args json.RawMe
 		KnowledgeIds:        knowledgeIDs,
 		ChatMemoryLimit:     limit,
 		OrchestrationConfig: []byte("{}"),
+		RequireRagCitation:  false,
 	})
 	if err != nil {
 		return "", fmt.Errorf("create agent: %w", err)
@@ -212,6 +213,8 @@ func actionUpdateAgent(ctx context.Context, queries *db.Queries, args json.RawMe
 		TokenQuota:          existing.TokenQuota,
 		RunBudget:           existing.RunBudget,
 		RequireRagCitation:  pgtype.Bool{Bool: existing.RequireRagCitation, Valid: true},
+		ReasoningEffort:     existing.ReasoningEffort,
+		ContextPolicy:       existing.ContextPolicy,
 	})
 	if err != nil {
 		return "", fmt.Errorf("update agent: %w", err)

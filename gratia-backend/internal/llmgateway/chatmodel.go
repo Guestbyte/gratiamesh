@@ -3,6 +3,7 @@ package llmgateway
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
@@ -21,6 +22,9 @@ type BifrostChatModel struct {
 	tools       []*schema.ToolInfo
 	temperature float64
 	setTemp     bool
+	// reasoningEffort, when setReasoning is true, is sent as reasoning.effort.
+	reasoningEffort string
+	setReasoning    bool
 	// toolChoice, when non-empty, overrides the default "auto". The router
 	// ADK sets this to "required" so the supervisor model always
 	// delegates (rather than answering in prose). OpenAI's accepted
@@ -51,6 +55,23 @@ func (m *BifrostChatModel) WithTemperature(t float64) *BifrostChatModel {
 	return &out
 }
 
+// WithReasoning returns a copy that sends reasoning.effort on each request.
+// Empty effort is ignored (callers should omit WithReasoning when Effective
+// returns nil). Nil-safe for chaining.
+func (m *BifrostChatModel) WithReasoning(effort string) *BifrostChatModel {
+	if m == nil {
+		return nil
+	}
+	v := strings.TrimSpace(effort)
+	if v == "" {
+		return m
+	}
+	out := *m
+	out.reasoningEffort = v
+	out.setReasoning = true
+	return &out
+}
+
 // WithTools implements model.ToolCallingChatModel. Returns a NEW
 // instance (immutable receiver) so multiple supervisors can bind their
 // own tool sets to the same underlying model id without interfering.
@@ -59,12 +80,14 @@ func (m *BifrostChatModel) WithTools(tools []*schema.ToolInfo) (model.ToolCallin
 		return m, nil
 	}
 	return &BifrostChatModel{
-		gateway:     m.gateway,
-		modelID:     m.modelID,
-		tools:       tools,
-		temperature: m.temperature,
-		setTemp:     m.setTemp,
-		toolChoice:  m.toolChoice,
+		gateway:         m.gateway,
+		modelID:         m.modelID,
+		tools:           tools,
+		temperature:     m.temperature,
+		setTemp:         m.setTemp,
+		reasoningEffort: m.reasoningEffort,
+		setReasoning:    m.setReasoning,
+		toolChoice:      m.toolChoice,
 	}, nil
 }
 

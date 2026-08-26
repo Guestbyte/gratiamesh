@@ -20,6 +20,8 @@ test.describe('v2 build agents', () => {
     await expect(page.getByRole('dialog', { name: 'Agent form' })).toBeVisible();
     await expect(page.getByTestId('v2-agents-form-name')).toBeVisible();
     await expect(page.getByTestId('v2-agents-form-llm')).toBeVisible();
+    await expect(page.getByTestId('v2-agents-form-reasoning')).toBeVisible();
+    await expect(page.getByTestId('v2-agents-form-reasoning')).toHaveValue('');
   });
 
   test('edit modal opens with the agent name', async ({ page }) => {
@@ -30,9 +32,10 @@ test.describe('v2 build agents', () => {
     await row.getByTestId('v2-agents-edit').click();
     await expect(page.getByRole('dialog', { name: 'Agent form' })).toBeVisible();
     await expect(page.getByTestId('v2-agents-form-name')).toHaveValue(name);
+    await expect(page.getByTestId('v2-agents-form-reasoning')).toBeVisible();
   });
 
-  test('creates an agent and deletes via alertdialog (cancel then confirm)', async ({ page }) => {
+  test('creates an agent with reasoning effort and deletes via alertdialog (cancel then confirm)', async ({ page }) => {
     const name = `e2e-ag-${Date.now()}`;
     await page.getByTestId('v2-agents-new').click();
     await expect(page.getByRole('dialog', { name: 'Agent form' })).toBeVisible();
@@ -43,6 +46,7 @@ test.describe('v2 build agents', () => {
     const llmVal = await llmOpts.first().getAttribute('value');
     if (!llmVal) test.skip();
     await llm.selectOption(llmVal!);
+    await page.getByTestId('v2-agents-form-reasoning').selectOption('high');
 
     const createPromise = page.waitForResponse(
       (r) => r.url().includes('/api/v1/agents') && r.request().method() === 'POST',
@@ -50,9 +54,20 @@ test.describe('v2 build agents', () => {
     await page.getByTestId('v2-agents-save').click();
     const createResp = await createPromise;
     expect(createResp.ok()).toBeTruthy();
+    const created = await createResp.json();
+    const effort =
+      created.reasoningEffort?.String ??
+      created.reasoningEffort ??
+      created.reasoning_effort?.String ??
+      created.reasoning_effort;
+    expect(effort).toBe('high');
     await expect(page.locator('.g2-cell-name', { hasText: name })).toBeVisible({ timeout: 15000 });
 
     const row = page.locator('tbody tr', { hasText: name });
+    await row.getByTestId('v2-agents-edit').click();
+    await expect(page.getByTestId('v2-agents-form-reasoning')).toHaveValue('high');
+    await page.getByRole('dialog', { name: 'Agent form' }).getByRole('button', { name: 'Cancel' }).click();
+
     await row.getByTestId('v2-agents-delete').click();
     const dialog = page.getByRole('alertdialog', { name: 'Delete agent' });
     await expect(dialog).toBeVisible();

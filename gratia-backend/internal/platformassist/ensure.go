@@ -118,6 +118,7 @@ func ensureAgent(ctx context.Context, queries *db.Queries, cat catalog) (db.Grat
 			Enabled:         true,
 			KnowledgeIds:    []uuid.UUID{},
 			ChatMemoryLimit: int32Or(a.ChatMemoryLimit, 30),
+			ContextPolicy:   a.ContextPolicy,
 		})
 		if err != nil {
 			// Concurrent boot (api+worker): another pod may have won the insert.
@@ -150,6 +151,8 @@ func ensureAgent(ctx context.Context, queries *db.Queries, cat catalog) (db.Grat
 		TokenQuota:          existing.TokenQuota,
 		RunBudget:           existing.RunBudget,
 		RequireRagCitation:  pgtype.Bool{Bool: existing.RequireRagCitation, Valid: true},
+		ReasoningEffort:     existing.ReasoningEffort,
+		ContextPolicy:       coalesceBytes(a.ContextPolicy, existing.ContextPolicy),
 	})
 	if err != nil {
 		return db.GratiaAgent{}, false, fmt.Errorf("platformassist: update agent: %w", err)
@@ -213,4 +216,11 @@ func int32Or(p *int, fallback int32) int32 {
 		return fallback
 	}
 	return int32(*p)
+}
+
+func coalesceBytes(preferred, fallback []byte) []byte {
+	if len(preferred) > 0 && string(preferred) != "null" {
+		return preferred
+	}
+	return fallback
 }
