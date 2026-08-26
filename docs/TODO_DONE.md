@@ -270,7 +270,7 @@ Plan: `.omo/plans/gratiamesh-refactor-plan.md` · **Paralelo con Demo Fase 2** �
 | F1 `agents.context_policy` trim/prune/summary/RAG | ✅ `internal/agents/contextpolicy` · mig `00054` |
 | F2 Tool RAG core + keyword top-k | ✅ `tool_retrieval` · assistant semantic |
 | F3 `gm_compact_session` | ✅ `sessions.compact` |
-| Plan | [`PLAN_CONTEXT_POLICY.md`](PLAN_CONTEXT_POLICY.md) |
+| Plan + pendientes post-MVP | [`PLAN_CONTEXT_POLICY.md`](PLAN_CONTEXT_POLICY.md) §12 |
 
 ---
 
