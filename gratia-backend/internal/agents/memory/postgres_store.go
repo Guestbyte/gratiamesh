@@ -51,13 +51,15 @@ func (s *PostgresMessageStore) Append(ctx context.Context, sessionID uuid.UUID, 
 }
 
 func (s *PostgresMessageStore) GetMessages(ctx context.Context, sessionID uuid.UUID, limit int32) ([]*schema.Message, error) {
-	rows, err := s.queries.ListChatMessages(ctx, db.ListChatMessagesParams{
+	if limit <= 0 {
+		limit = 20
+	}
+	rows, err := s.queries.ListChatMessagesForModel(ctx, db.ListChatMessagesForModelParams{
 		SessionID: sessionID,
 		Limit:     limit,
-		Offset:    0,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("list messages: %w", err)
+		return nil, fmt.Errorf("list messages for model: %w", err)
 	}
 
 	msgs := make([]*schema.Message, 0, len(rows))

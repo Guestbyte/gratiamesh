@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"gratia/internal/agents"
+	"gratia/internal/agents/contextpolicy"
 	"gratia/internal/agents/memory"
 	"gratia/internal/db"
 	"gratia/internal/guardrails"
@@ -123,7 +124,8 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 		return Result{}, err
 	}
 
-	toolList, _ := BuildToolset(ctx, queries, agent, retriever, nil, opts.RunID)
+	userQuery := resolveUserQuery(ctx, opts, seedMsgs)
+	toolList, _ := BuildToolset(ctx, queries, agent, retriever, nil, opts.RunID, userQuery)
 	modelWithTools := bindTools(chatModel, toolList)
 
 	store := opts.Store
@@ -134,6 +136,7 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 	sysPrompt := enrichSystemPromptWithGraph(ctx, queries, agent.SystemPrompt.String, agent)
 
 	budget, _ := guardrails.ParseRunBudget(agent.RunBudget)
+	pol, _ := contextpolicy.Parse(agent.ContextPolicy)
 	supervisor := agents.NewSupervisorGraph(agents.SupervisorConfig{
 		AgentID:            agent.ID,
 		AgentName:          agent.Name,
@@ -147,6 +150,8 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 		MaxToolIters:       guardrails.EffectiveMaxToolRounds(budget),
 		RunBudget:          budget,
 		RequireRAGCitation: agent.RequireRagCitation,
+		ChatMemoryLimit:    agent.ChatMemoryLimit,
+		ContextPolicy:      pol,
 	})
 
 	output, err := supervisor.Invoke(ctx, agents.SupervisorInput{
@@ -190,7 +195,8 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 		return Result{}, err
 	}
 
-	toolList, subAgents := BuildToolset(ctx, queries, agent, retriever, childIDs, opts.RunID)
+	userQuery := resolveUserQuery(ctx, opts, nil)
+	toolList, subAgents := BuildToolset(ctx, queries, agent, retriever, childIDs, opts.RunID, userQuery)
 	modelWithTools := bindTools(chatModel, toolList)
 	// Force a tool call when children exist: Gemini/OpenRouter sometimes
 	// returns finish_reason=error / empty prose under tool_choice=auto.
@@ -199,6 +205,7 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 	}
 
 	budget, _ := guardrails.ParseRunBudget(agent.RunBudget)
+	pol, _ := contextpolicy.Parse(agent.ContextPolicy)
 	supervisor := agents.NewSupervisorGraph(agents.SupervisorConfig{
 		AgentID:   agent.ID,
 		AgentName: agent.Name,
@@ -215,6 +222,8 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 		MaxToolIters:       guardrails.EffectiveMaxToolRounds(budget),
 		RunBudget:          budget,
 		RequireRAGCitation: agent.RequireRagCitation,
+		ChatMemoryLimit:    agent.ChatMemoryLimit,
+		ContextPolicy:      pol,
 	})
 
 	output, err := supervisor.Invoke(ctx, agents.SupervisorInput{
@@ -237,4 +246,18 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 		GuardrailKind:   output.GuardrailKind,
 		ChatModel:       modelWithTools,
 	}, nil
+}
+
+func resolveUserQuery(ctx context.Context, opts Options, seedMsgs []*schema.Message) string {
+	if q := extractDelegateQuery(seedMsgs); q != "" {
+		return q
+	}
+	if opts.Store == nil || opts.SessionID == uuid.Nil {
+		return ""
+	}
+	msgs, err := opts.Store.GetMessages(ctx, opts.SessionID, 5)
+	if err != nil {
+		return ""
+	}
+	return extractDelegateQuery(msgs)
 }

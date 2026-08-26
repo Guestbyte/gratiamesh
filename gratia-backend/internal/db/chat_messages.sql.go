@@ -307,6 +307,61 @@ func (q *Queries) ListChatMessages(ctx context.Context, arg ListChatMessagesPara
 	return items, nil
 }
 
+const listChatMessagesForModel = `-- name: ListChatMessagesForModel :many
+SELECT id, session_id, ord, role, content, tool_calls, tool_call_id, tokens_in, tokens_out, metadata, created_at, reasoning_content, input_tokens, output_tokens, total_tokens, knowledge_refs, model_used, agent_used FROM (
+  SELECT id, session_id, ord, role, content, tool_calls, tool_call_id, tokens_in, tokens_out, metadata, created_at, reasoning_content, input_tokens, output_tokens, total_tokens, knowledge_refs, model_used, agent_used FROM gratia.chat_messages
+  WHERE session_id = $1
+  ORDER BY ord DESC
+  LIMIT $2
+) AS recent
+ORDER BY ord ASC
+`
+
+type ListChatMessagesForModelParams struct {
+	SessionID uuid.UUID `db:"session_id" json:"sessionId"`
+	Limit     int32     `db:"limit" json:"limit"`
+}
+
+// Latest N messages in chronological order (sliding window for the LLM).
+func (q *Queries) ListChatMessagesForModel(ctx context.Context, arg ListChatMessagesForModelParams) ([]GratiaChatMessage, error) {
+	rows, err := q.db.Query(ctx, listChatMessagesForModel, arg.SessionID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaChatMessage{}
+	for rows.Next() {
+		var i GratiaChatMessage
+		if err := rows.Scan(
+			&i.ID,
+			&i.SessionID,
+			&i.Ord,
+			&i.Role,
+			&i.Content,
+			&i.ToolCalls,
+			&i.ToolCallID,
+			&i.TokensIn,
+			&i.TokensOut,
+			&i.Metadata,
+			&i.CreatedAt,
+			&i.ReasoningContent,
+			&i.InputTokens,
+			&i.OutputTokens,
+			&i.TotalTokens,
+			&i.KnowledgeRefs,
+			&i.ModelUsed,
+			&i.AgentUsed,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateChatMessageTelemetry = `-- name: UpdateChatMessageTelemetry :exec
 UPDATE gratia.chat_messages
 SET tokens_in = $1,

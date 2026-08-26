@@ -37,6 +37,16 @@ WHERE session_id = $1
 ORDER BY ord ASC
 LIMIT $2 OFFSET $3;
 
+-- name: ListChatMessagesForModel :many
+-- Latest N messages in chronological order (sliding window for the LLM).
+SELECT * FROM (
+  SELECT * FROM gratia.chat_messages
+  WHERE session_id = $1
+  ORDER BY ord DESC
+  LIMIT $2
+) AS recent
+ORDER BY ord ASC;
+
 -- name: GetLastOrdForSession :one
 SELECT COALESCE(MAX(ord), 0) FROM gratia.chat_messages WHERE session_id = $1;
 

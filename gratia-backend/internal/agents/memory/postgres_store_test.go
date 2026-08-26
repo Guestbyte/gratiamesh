@@ -132,7 +132,7 @@ func TestPostgresMessageStore(t *testing.T) {
 		}
 	}
 
-	// Verify sliding window (limit)
+	// Verify sliding window keeps the newest messages
 	limited, err := store.GetMessages(ctx, session.ID, 2)
 	if err != nil {
 		t.Fatalf("get limited messages: %v", err)
@@ -140,7 +140,10 @@ func TestPostgresMessageStore(t *testing.T) {
 	if len(limited) != 2 {
 		t.Fatalf("expected 2 messages, got %d", len(limited))
 	}
-	if limited[0].Content != "Hello" {
-		t.Fatalf("expected first limited message 'Hello', got %s", limited[0].Content)
+	if limited[0].Content != "Hi there" {
+		t.Fatalf("expected first limited message 'Hi there', got %s", limited[0].Content)
+	}
+	if limited[1].Content != "How are you?" {
+		t.Fatalf("expected second limited message 'How are you?', got %s", limited[1].Content)
 	}
 }
