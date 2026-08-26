@@ -131,6 +131,14 @@
 
 ---
 
+## Avance reciente (2026-08-26)
+
+| Área | Entregado |
+|------|-----------|
+| **Context policy (F0–F3 MVP)** | Ventana últimos N (`ListChatMessagesForModel`), `agents.context_policy` (trim/prune/summary extractivo/RAG cap), Tool RAG keyword (`tool_retrieval`), `gm_compact_session`. Plan: [`docs/PLAN_CONTEXT_POLICY.md`](docs/PLAN_CONTEXT_POLICY.md). |
+
+---
+
 ## Avance reciente (2026-06-23)
 
 | Área | Entregado |

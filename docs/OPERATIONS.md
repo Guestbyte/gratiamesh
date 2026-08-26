@@ -249,6 +249,22 @@ curl -X PATCH "http://localhost:8080/api/v1/agents/$ID/enabled" \
 3. Revisar métricas: `gratia_llm_tokens_total` + `gratia_agent_runs_total`
 4. Si hay 429s del proveedor LLM: aumentar `max_concurrent_upstream` o esperar rate limit
 
+### Contexto muy largo / agente “olvida” lo reciente
+
+Ver [`PLAN_CONTEXT_POLICY.md`](PLAN_CONTEXT_POLICY.md).
+
+1. **Ventana:** `chat_memory_limit` en ficha agente (default 20). El runtime carga los **últimos N** mensajes, no los más antiguos.
+2. **Policy:** columna `context_policy` (JSON) — truncado de tool results, prune entre rounds, summary extractivo si `summarize_when_messages_gt`, cap RAG (`max_rag_chars`), Tool RAG (`tool_retrieval`).
+3. **Compact manual:** tool `gm_compact_session` (`sessions.compact`, admin + `confirm=true`) o chat con `gratia-assistant`.
+4. **Assistant seed:** `gratia-assistant` trae `tool_retrieval=semantic` + core fijo; revisar con `GET /api/v1/agents` → `contextPolicy`.
+
+```bash
+# Ver policy del assistant
+curl -fsSk https://gratiamesh.local/api/v1/agents \
+  -H "Authorization: Bearer $JWT" \
+  | jq '.[] | select(.indicator=="gratia-assistant") | {chatMemoryLimit, contextPolicy}'
+```
+
 ## 5. Troubleshooting de Knowledge
 
 ### Upload no procesa

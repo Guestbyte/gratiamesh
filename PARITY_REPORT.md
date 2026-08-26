@@ -65,7 +65,7 @@ GratiaMesh v2 (Go monolítico) replica el **~65% de la superficie funcional core
 | **Tools asociados** | ✅ Python functions | ✅ **eino tool nodes** | Patrón `AddToolNode` en grafos |
 | **Llamada a otros agentes** | ✅ LangGraph `Command` | ✅ **eino branching** | `AddBranch` con condicional |
 | Streaming SSE | ✅ | ✅ | `/v1/chat/completions` proxy + handlers propios |
-| Memoria persistente | ✅ SQLite/Redis | ✅ **Postgres** (`chat_sessions` + `chat_messages`) | Sliding window 20 msgs |
+| Memoria persistente | ✅ SQLite/Redis | ✅ **Postgres** (`chat_sessions` + `chat_messages`) | Ventana runtime: últimos N msgs (`ListChatMessagesForModel`; ver `PLAN_CONTEXT_POLICY`) |
 
 **Paridad: 80%** — El core de agentes (CRUD, orquestación, memoria, streaming) está presente. Los avatares y tools UI son stubs. La orquestación multi-agent con eino es arquitectónicamente equivalente a LangGraph.
 
@@ -102,7 +102,7 @@ GratiaMesh v2 (Go monolítico) replica el **~65% de la superficie funcional core
 | Listar mensajes | ✅ | ✅ | `GET /api/v1/chat/sessions/{id}/messages` |
 | Enviar mensaje | ✅ | ✅ | `POST /api/v1/chat/sessions/{id}/messages` |
 | SSE streaming | ✅ | ✅ | Chi `http.Flusher` directo |
-| Memoria (sliding window) | ✅ 20 msgs | ✅ 20 msgs | `PostgresMessageStore` |
+| Memoria (sliding window) | ✅ 20 msgs | ✅ configurable | `PostgresMessageStore` + `chat_memory_limit`; runtime = **últimos N** (F0) |
 | Tool calls en mensajes | ✅ | ✅ | Schema `tool_calls` JSONB |
 
 **Paridad: 100%** — Funcionalmente equivalente. La memoria persistente en Postgres es más robusta que SQLite/Redis para auditoría.

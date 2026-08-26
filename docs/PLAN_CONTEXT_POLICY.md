@@ -1,6 +1,6 @@
 # Plan: Context policy (compactación de contexto)
 
-> **Estado:** implementación en curso (ago 2026) — F0–F3 en código  
+> **Estado:** MVP cerrado (ago 2026) — F0–F3 en runtime · pendientes en §12  
 > **Problema:** el contexto que ve el modelo (historial + resultados de tools + RAG + schemas de tools) crece sin una política explícita; hoy hay límites incompletos o incorrectos.  
 > **Principio:** la compactación es **infraestructura de runtime** (como memoria, FinOps y RAG inject), no una tool de negocio que el modelo “decida” llamar.  
 > **Referencias:** [`EINO_VS_GOOGLE_ADK.md`](EINO_VS_GOOGLE_ADK.md) (middleware ADK) · investigación Tool RAG [`TODO_INVESTIGATIONS/14_tool-rag-dynamic-retrieval.md`](private/docs/TODO_INVESTIGATIONS/14_tool-rag-dynamic-retrieval.md) · [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md) · [`MARKDOWN_MEMORY_EVALUATION.md`](MARKDOWN_MEMORY_EVALUATION.md) · `internal/agents/memory/` · `internal/agentrun/tools.go` · `handlers/tool_driven_client_messages.go`
@@ -244,35 +244,37 @@ El admin define (ficha agente / JSON) una **context policy**, por ejemplo:
 
 ### F0 — Ventana correcta
 
-- [ ] **T0.1** Query sqlc: listar últimos N por sesión (subquery `ORDER BY ord DESC LIMIT` + `ORDER BY ord ASC`), sin romper listados UI que necesitan paginación ASC desde el inicio — **separar** `ListChatMessages` (UI) de `ListChatMessagesForModel` (runtime) si hace falta.
-- [ ] **T0.2** `PostgresMessageStore.GetMessages` usa la query “for model”.
-- [ ] **T0.3** Supervisor + leaf: pasar `agent.ChatMemoryLimit` (clamp existente en handlers).
-- [ ] **T0.4** Tests store + supervisor; actualizar PARITY/STATUS si citan sliding window.
-- [ ] **T0.5** Smoke: playground sesión larga, verificar que el modelo cita el turn reciente.
+- [x] **T0.1** Query sqlc `ListChatMessagesForModel` (últimos N cronológicos); `ListChatMessages` sigue ASC+offset para UI.
+- [x] **T0.2** `PostgresMessageStore.GetMessages` usa la query “for model”.
+- [x] **T0.3** Supervisor + leaf: `agent.ChatMemoryLimit` (default 20).
+- [ ] **T0.4** Tests integración supervisor; actualizar `PARITY_REPORT` (sliding window).
+- [x] **T0.5** Smoke DEV: playground / assistant cita turns recientes.
 
 ### F1 — Context policy interna
 
-- [ ] **T1.1** Migración `context_policy JSONB` (o campo en `orchestration_config` según D4) + API agents create/update + `gm_create/update_agent` + seed/catalog si aplica.
-- [ ] **T1.2** Paquete `internal/agents/contextpolicy` (o `agentrun/contextpolicy`): parse, defaults, `ApplyHistory`, `TruncateToolResult`, `PruneOldToolResults`, `MaybeSummarize`.
-- [ ] **T1.3** Enganche en Invoke (pre-LLM) y en el loop post-tool.
-- [ ] **T1.4** Presupuesto RAG en inject path (`supervisor` / retriever assemble).
-- [ ] **T1.5** Métricas + log estructurado (`context_policy=…`).
-- [ ] **T1.6** UI v2 ficha agente: sección “Context policy” (campos principales); i18n EN/ES.
-- [ ] **T1.7** Tests unitarios de truncado/prune/summary mock; integración con tool result > cap.
+- [x] **T1.1** Migración `00054` `context_policy JSONB` + API agents create/update + `platformassist` catalog.
+- [x] **T1.2** Paquete `internal/agents/contextpolicy`: parse, defaults, `ApplyHistory` (extractivo), `TruncateToolResult`, `PruneOldToolResults`.
+- [x] **T1.3** Enganche en `SupervisorGraph.Invoke` (pre-LLM) y post-tool en `supervisor_leaf`.
+- [x] **T1.4** Presupuesto RAG (`max_rag_chars`) en pre-inject.
+- [ ] **T1.5** Métricas Prometheus + log estructurado (`context_policy_*`).
+- [ ] **T1.6** UI v2 ficha agente: sección “Context policy”; i18n EN/ES.
+- [x] **T1.7** Tests unitarios `contextpolicy` + store window; falta integración tool result > cap con Postgres.
+- [ ] **T1.8** Summarization **LLM** (hoy extractivo determinista); opcional `summary_llm_id` / AI-Lite.
+- [ ] **T1.9** `gm_create/update_agent` acepta `context_policy` (hoy solo API REST + seed/catalog).
 
 ### F2 — Tool RAG
 
-- [ ] **T2.1** Diseño tabla `tool_embeddings` + job reembed al cambiar description/schema.
-- [ ] **T2.2** `BuildToolset(ctx, agent, query string)` → core ∪ top-k; flag `tool_retrieval: off|semantic`.
-- [ ] **T2.3** Opcional `discover_tools` para ampliar mid-run (invalidate bind / second WithTools según Eino).
-- [ ] **T2.4** Defaults seed para `gratia-assistant` (core platform read essentials).
-- [ ] **T2.5** Eval: accuracy tool selection con catálogo ≥50 (harness o golden prompts).
+- [ ] **T2.1** Tabla `tool_embeddings` + job reembed al cambiar description/schema.
+- [x] **T2.2** `BuildToolset(..., userQuery)` → core ∪ top-k; `tool_retrieval: off|core_only|semantic`.
+- [ ] **T2.3** `discover_tools` / `gm_discover_tools` para ampliar mid-run.
+- [x] **T2.4** Defaults seed/catalog `gratia-assistant` (`tool_core` + `semantic`, top-k 8).
+- [ ] **T2.5** Eval harness: accuracy tool-call con catálogo ≥50 tools.
 
 ### F3 — Escape hatch
 
-- [ ] **T3.1** Action `sessions.compact` / tool `gm_compact_session` → reutiliza F1.
-- [ ] **T3.2** (Opcional) botón playground “Compact context”.
-- [ ] **T3.3** Doc en `PLATFORM_ASSISTANT` + `OPERATIONS`.
+- [x] **T3.1** `gm_compact_session` → `sessions.compact` (admin + `confirm=true`).
+- [ ] **T3.2** Botón playground “Compact context”.
+- [x] **T3.3** Doc `PLATFORM_ASSISTANT` · `OPERATIONS` §4.2 · `TODO_DONE`.
 
 ---
 
@@ -317,3 +319,23 @@ El admin define (ficha agente / JSON) una **context policy**, por ejemplo:
 2. **Necesario como tool del modelo:** no.  
 3. **Necesario como policy interna:** sí, empezando por **arreglar la ventana (F0)**.  
 4. **Fases funcionales:** recordar lo reciente → compactar en runtime → elegir tools → (opcional) botón/tool humano.
+
+---
+
+## 12. Pendiente (post-MVP)
+
+Prioridad sugerida para el siguiente ciclo:
+
+| Ítem | Complejidad | Notas |
+|------|-------------|-------|
+| UI v2 `context_policy` en ficha agente (T1.6) | M | JSON editor o campos clave; i18n |
+| Métricas `context_policy_*` (T1.5) | S | truncations, prunes, summaries, tools_in_prompt |
+| Tool RAG **embeddings** ANN (T2.1) | L | sustituye score léxico V1; tabla `tool_embeddings` |
+| Eval tool selection ≥50 tools (T2.5) | M | golden prompts / harness en CI |
+| Summarization LLM vs extractivo (T1.8) | M | `summary_llm_id` opcional; coste/latencia |
+| `gm_create/update_agent` + `context_policy` (T1.9) | S | paridad platform assistant |
+| Botón playground compact (T3.2) | S | llama misma policy / `gm_compact_session` |
+| E2E Playwright sesión larga + tool dumps | M | verificar ventana + prune en UI |
+| `discover_tools` mid-run (T2.3) | L | progressive disclosure estilo NN 14 |
+
+**No bloqueante hoy:** el assistant ya arranca con policy semantic + core; la compactación runtime aplica sin tool del modelo.
