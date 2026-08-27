@@ -283,6 +283,25 @@ type GratiaConfigExport struct {
 	CompletedAt  pgtype.Timestamptz `db:"completed_at" json:"completedAt"`
 }
 
+// Config definition import runs (dry-run + apply). See docs/CONFIG_IMPORT_EXPORT_PLAN.md.
+type GratiaConfigImport struct {
+	ID           uuid.UUID          `db:"id" json:"id"`
+	ActorUserID  uuid.NullUUID      `db:"actor_user_id" json:"actorUserId"`
+	Status       string             `db:"status" json:"status"`
+	SecretsMode  string             `db:"secrets_mode" json:"secretsMode"`
+	DryRun       bool               `db:"dry_run" json:"dryRun"`
+	Strategy     string             `db:"strategy" json:"strategy"`
+	Replacements []byte             `db:"replacements" json:"replacements"`
+	Plan         []byte             `db:"plan" json:"plan"`
+	SourceS3Key  pgtype.Text        `db:"source_s3_key" json:"sourceS3Key"`
+	SourceSha256 pgtype.Text        `db:"source_sha256" json:"sourceSha256"`
+	ByteSize     pgtype.Int8        `db:"byte_size" json:"byteSize"`
+	ErrorMessage pgtype.Text        `db:"error_message" json:"errorMessage"`
+	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt    pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	CompletedAt  pgtype.Timestamptz `db:"completed_at" json:"completedAt"`
+}
+
 type GratiaConversation struct {
 	ID        uuid.UUID          `db:"id" json:"id"`
 	PublicID  string             `db:"public_id" json:"publicId"`

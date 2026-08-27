@@ -235,4 +235,40 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
+
+	importIDParam := docs.PathParam("id", "UUID del config import")
+
+	s.registerRoute(http.MethodPost, "/api/v1/admin/config-imports", deps.withAdmin(http.HandlerFunc(handlers.CreateConfigImport)), &docs.Route{
+		Summary:     "Importar bundle de configuración",
+		Description: "Upload multipart (file) o JSON con s3_key. dry_run=true → plan create/update/skip + detected_values; dry_run=false → merge apply. Passphrase solo en memoria (D10).",
+		OperationID: "createConfigImport",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Dry-run o fallo con plan"},
+			http.StatusCreated:      {Description: "Import aplicado"},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/admin/config-imports", deps.withAdmin(http.HandlerFunc(handlers.ListConfigImports)), &docs.Route{
+		Summary:     "Listar imports de configuración",
+		OperationID: "listConfigImports",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Historial"},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/admin/config-imports/{id}", deps.withAdmin(http.HandlerFunc(handlers.GetConfigImport)), &docs.Route{
+		Summary:     "Detalle de un import",
+		OperationID: "getConfigImport",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{importIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Import"},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
 }
