@@ -137,6 +137,8 @@ Cierra la experiencia "día a día" del chat: leer, editar, copiar, cancelar, na
 - **Complejidad:** `L` / ~1–1.5k LOC (FE + BE) / **medio-alto** (RAG personal toca retrieval) / `retrieval/` + `handlers/` + `/app`  
 - **Verificación:** E2E RAG con fuentes · tests handlers documentos/fuentes
 
+**Estado:** ✅ **Q1.1, Q1.2, Q1.3, Q1.5 implementados** (solo FE, en `gratia-frontend/src/pages/app/index.astro`; `EnhancedMessage` ya expone `reasoningContent` y `knowledges`). ⏳ **Q1.4 (G13 Mis Documentos) aplazado**: requiere modelo de "documentos por usuario" + retrieval con scope (cruce `retrieval/` + migración + handlers).
+
 ### Fase Q2 — Voz, sonido, compartir (opcional por valor)
 | Ítem | Desc |
 |------|------|
