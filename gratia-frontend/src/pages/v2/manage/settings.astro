@@ -401,6 +401,20 @@ export const prerender = true;
                 <input x-model.number="form.extraction_max_bytes" type="number" min="0" class="g2-input g2-input--num" data-testid="v2-settings-extr-bytes" />
               </div>
             </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Graph entity extraction LLM</span>
+                <small>Default chat model for knowledge-graph entity extraction. Empty = fallback deepseek-v4-flash.</small>
+              </div>
+              <div class="g2-row__control">
+                <select x-model="form.entity_extraction_llm_id" class="g2-input g2-input--select" data-testid="v2-settings-entity-llm">
+                  <option value="">— Fallback —</option>
+                  <template x-for="llm in chatLlms" :key="llm.id">
+                    <option :value="llm.id" x-text="llm.name + (llm.model_name ? ' · ' + llm.model_name : '')"></option>
+                  </template>
+                </select>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -584,6 +598,7 @@ export const prerender = true;
         error: '',
         avatarUrl: '',
         form: {},
+        chatLlms: [],
         orig: '',
         active: 'general',
         sections: [
@@ -733,6 +748,7 @@ export const prerender = true;
             extraction_mode: this.form.extraction_mode || 'tika',
             extraction_ocr_enabled: !!this.form.extraction_ocr_enabled,
             extraction_max_bytes: n(this.form.extraction_max_bytes, 0),
+            entity_extraction_llm_id: this.form.entity_extraction_llm_id || null,
             default_chunk_size: n(this.form.default_chunk_size, 1200),
             default_chunk_overlap: n(this.form.default_chunk_overlap, 200),
             knowledge_s3_max_objects: n(this.form.knowledge_s3_max_objects, 5000),
@@ -754,9 +770,11 @@ export const prerender = true;
             if (!res.ok) throw new Error('unauthorized');
             const data = await res.json();
             this.form = Object.assign({}, data);
+            if (!this.form.entity_extraction_llm_id) this.form.entity_extraction_llm_id = '';
             this.hydrateQuotas(data);
             this.hydrateAutoscaling(data);
             this.hydrateBrand(data);
+            await this.loadChatLlms();
             this.avatarUrl = data.avatar_url || '';
             this.orig = JSON.stringify(this.serialize());
             this.dirty = false;
@@ -764,6 +782,28 @@ export const prerender = true;
             this.error = 'Failed to load settings.';
           } finally {
             this.loaded = true;
+          }
+        },
+
+        async loadChatLlms() {
+          try {
+            const res = await fetch('/api/v1/llm', { credentials: 'include' });
+            if (!res.ok) {
+              this.chatLlms = [];
+              return;
+            }
+            const list = await res.json();
+            this.chatLlms = (Array.isArray(list) ? list : []).filter((llm) => {
+              if (llm.enabled === false) return false;
+              const t = (llm.type || (llm.extra && llm.extra.sofia && llm.extra.sofia.type) || 'llm').toLowerCase();
+              return t === 'llm' || t === 'chat';
+            }).map((llm) => ({
+              id: llm.id,
+              name: llm.name || llm.id,
+              model_name: llm.model_name || llm.modelName || '',
+            }));
+          } catch (_e) {
+            this.chatLlms = [];
           }
         },
 

@@ -140,6 +140,39 @@
             ocrCfg.value = '{}';
           }
         }
+        fillEntityExtractionLLMSelect(d.entity_extraction_llm_id || '');
+      }
+
+      async function fillEntityExtractionLLMSelect(selectedId) {
+        const sel = document.getElementById('app-entity-extraction-llm');
+        if (!sel) return;
+        const prev = selectedId || sel.value || '';
+        try {
+          const res = await fetch('/api/v1/llm', { credentials: 'include' });
+          if (!res.ok) return;
+          const list = await res.json();
+          const chat = (Array.isArray(list) ? list : []).filter((llm) => {
+            if (llm.enabled === false) return false;
+            const t = (llm.type || llm.extra?.sofia?.type || 'llm').toLowerCase();
+            return t === 'llm' || t === 'chat';
+          });
+          sel.innerHTML = '<option value="">— Use fallback (deepseek-v4-flash) —</option>';
+          chat.forEach((llm) => {
+            const opt = document.createElement('option');
+            opt.value = llm.id;
+            opt.textContent = (llm.name || llm.id) + (llm.model_name || llm.modelName ? ' · ' + (llm.model_name || llm.modelName) : '');
+            sel.appendChild(opt);
+          });
+          if (prev && ![...sel.options].some((o) => o.value === prev)) {
+            const opt = document.createElement('option');
+            opt.value = prev;
+            opt.textContent = prev + ' (saved)';
+            sel.appendChild(opt);
+          }
+          sel.value = prev;
+        } catch (_) {
+          /* keep existing options */
+        }
       }
 
       function mountFinopsQuotas() {
@@ -440,6 +473,7 @@
         maxBytes = Math.max(1048576, Math.min(maxBytes, 524288000));
         const ocrEnabled = document.getElementById('app-extraction-ocr-enabled')?.checked === true;
         const ocrLlmId = document.getElementById('app-extraction-ocr-llm')?.value || '';
+        const entityLlmId = document.getElementById('app-entity-extraction-llm')?.value || '';
         const ocrCfgEl = document.getElementById('app-extraction-ocr-config');
         let ocrCfg = {};
         if (ocrCfgEl) {
@@ -469,6 +503,7 @@
           extraction_ocr_enabled: ocrEnabled,
           extraction_ocr_config: ocrCfg,
           extraction_ocr_llm_id: ocrLlmId || null,
+          entity_extraction_llm_id: entityLlmId || null,
         };
         try {
           const res = await fetch('/api/v1/app-settings', {

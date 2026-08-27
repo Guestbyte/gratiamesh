@@ -40,9 +40,13 @@ type Patch struct {
 	ExtractionOCRLLMID   *json.RawMessage `json:"extraction_ocr_llm_id"`
 	ExtractionOCRConfig  *json.RawMessage `json:"extraction_ocr_config"`
 	ExtractionMaxBytes   *int64           `json:"extraction_max_bytes"`
-	AutoscalingConfig    *json.RawMessage `json:"autoscaling_config"`
-	BrandTheme           *json.RawMessage `json:"brand_theme"`
-	ShowPoweredBy        *bool            `json:"show_powered_by"`
+	// EntityExtractionLLMID is the global default chat LLM for graph
+	// entity extraction (textgraphsvc). Per-collection override:
+	// knowledge.graph_config.extraction_llm_id.
+	EntityExtractionLLMID *json.RawMessage `json:"entity_extraction_llm_id"`
+	AutoscalingConfig     *json.RawMessage `json:"autoscaling_config"`
+	BrandTheme            *json.RawMessage `json:"brand_theme"`
+	ShowPoweredBy         *bool            `json:"show_powered_by"`
 }
 
 // Apply merges a Patch onto the current row and returns the sqlc params for
@@ -162,6 +166,10 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 	if p.ExtractionMaxBytes != nil {
 		extractionMaxBytes = ClampInt64(*p.ExtractionMaxBytes, ExtractionMaxBytesMin, ExtractionMaxBytesMax)
 	}
+	entityExtractionLLM := row.EntityExtractionLLMID
+	if p.EntityExtractionLLMID != nil {
+		entityExtractionLLM = parseNullableUUID(*p.EntityExtractionLLMID)
+	}
 
 	autoscalingCfg := row.AutoscalingConfig
 	if p.AutoscalingConfig != nil {
@@ -209,6 +217,7 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		ExtractionOcrLLMID:        extractionOCRLLM,
 		ExtractionOcrConfig:       extractionOCRConfig,
 		ExtractionMaxBytes:        extractionMaxBytes,
+		EntityExtractionLLMID:     entityExtractionLLM,
 		AutoscalingConfig:         autoscalingCfg,
 		BrandTheme:                brandTheme,
 		ShowPoweredBy:             showPoweredBy,

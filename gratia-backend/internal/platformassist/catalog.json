@@ -2386,6 +2386,9 @@
             "extraction_ocr_llm_id": {
               "description": "UUID string or null to clear"
             },
+            "entity_extraction_llm_id": {
+              "description": "UUID of chat LLM for graph entity extraction, or null to clear (fallback deepseek-v4-flash)"
+            },
             "extraction_ocr_config": {
               "type": "object"
             },

@@ -59,8 +59,8 @@ func TestExtractEntitiesWorker_enqueuesMutation(t *testing.T) {
 
 	w := &extractEntitiesWorker{
 		q: q,
-		load: func(_ context.Context, graphKnowledgeID, sourceKnowledgeID, chunkID uuid.UUID) (string, string, string, string, []string, []string, error) {
-			return "Alice works at Acme Corp.", "TestGraph", "", "", nil, nil, nil
+		load: func(_ context.Context, graphKnowledgeID, sourceKnowledgeID, chunkID uuid.UUID) (string, string, string, string, string, []string, []string, error) {
+			return "Alice works at Acme Corp.", "TestGraph", "", "", "", nil, nil, nil
 		},
 		llm: func() textgraphsvc.LLMClient {
 			return stubExtractLLM{content: `{"entities":[{"name":"Alice","label":"Person","properties":{}}],"relationships":[]}`}

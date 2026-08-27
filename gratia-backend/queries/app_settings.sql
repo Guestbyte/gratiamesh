@@ -36,6 +36,7 @@ SET current_embedding_model = $1,
     autoscaling_config = $31,
     brand_theme = $32,
     show_powered_by = $33,
+    entity_extraction_llm_id = $34,
     updated_at = now()
 RETURNING *;
 
