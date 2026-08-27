@@ -1,11 +1,11 @@
 -- name: CreateKnowledge :one
-INSERT INTO gratia.knowledge (name, description, content_type, file_name, file_size, source_type, s3_prefix, s3_bucket)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO gratia.knowledge (name, slug, description, content_type, file_name, file_size, source_type, s3_prefix, s3_bucket)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 RETURNING *;
 
 -- name: CreateKnowledgeCollection :one
 INSERT INTO gratia.knowledge (
-    name, description, source_type, s3_prefix, s3_bucket, embedding_llm_id, status,
+    name, slug, description, source_type, s3_prefix, s3_bucket, embedding_llm_id, status,
     s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, next_sync_at,
     drive_connection_mode, drive_inline_config, drive_folder_id,
     git_connection_mode, git_inline_config, git_path_prefix, git_branch,
@@ -16,7 +16,7 @@ INSERT INTO gratia.knowledge (
     discovery_profile
 )
 VALUES (
-    $1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24,
+    $1, $2, $3, $4, $5, $6, $7, 'pending', $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25,
     COALESCE(NULLIF(sqlc.arg('extraction_mode')::text, ''), 'inherit'),
     COALESCE(NULLIF(sqlc.arg('discovery_profile')::text, ''), 'off')
 )
@@ -24,6 +24,9 @@ RETURNING *;
 
 -- name: GetKnowledgeByID :one
 SELECT * FROM gratia.knowledge WHERE id = $1;
+
+-- name: GetKnowledgeBySlug :one
+SELECT * FROM gratia.knowledge WHERE slug = $1;
 
 -- name: ListKnowledge :many
 SELECT * FROM gratia.knowledge ORDER BY created_at DESC LIMIT $1 OFFSET $2;
@@ -37,6 +40,7 @@ RETURNING *;
 -- name: UpdateKnowledgeCollection :one
 UPDATE gratia.knowledge
 SET name = sqlc.arg('name'),
+    slug = COALESCE(NULLIF(sqlc.narg('slug')::text, ''), slug),
     description = sqlc.arg('description'),
     source_type = sqlc.arg('source_type'),
     s3_prefix = sqlc.arg('s3_prefix'),

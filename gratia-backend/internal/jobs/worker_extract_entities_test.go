@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"gratia/internal/db"
+	"gratia/internal/slugutil"
 	"gratia/internal/textgraphsvc"
 
 	"github.com/google/uuid"
@@ -38,8 +39,10 @@ func TestExtractEntitiesWorker_enqueuesMutation(t *testing.T) {
 	q := db.New(pool)
 	ctx := context.Background()
 
+	name := "extract-worker-" + uuid.New().String()[:8]
 	k, err := q.CreateGraphKnowledgeCollection(ctx, db.CreateGraphKnowledgeCollectionParams{
-		Name:        "extract-worker-" + uuid.New().String()[:8],
+		Name:        name,
+		Slug:        slugutil.FromName(name, "knowledge"),
 		GraphConfig: []byte("{}"),
 	})
 	if err != nil {

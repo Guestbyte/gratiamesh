@@ -3,10 +3,12 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"gratia/internal/datasources"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
+	"gratia/internal/slugutil"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -15,6 +17,7 @@ import (
 
 type CreateDatasourceRequest struct {
 	Name   string          `json:"name"`
+	Slug   string          `json:"slug,omitempty"`
 	Kind   string          `json:"kind"`
 	Config json.RawMessage `json:"config,omitempty"`
 }
@@ -44,6 +47,7 @@ func CreateDatasource(w http.ResponseWriter, r *http.Request) {
 
 	ds, err := queries.CreateDatasource(ctx, db.CreateDatasourceParams{
 		Name:   req.Name,
+		Slug:   resolveDatasourceSlug(req.Slug, req.Name),
 		Kind:   req.Kind,
 		Config: req.Config,
 		Status: "unknown",
@@ -110,9 +114,15 @@ func UpdateDatasource(w http.ResponseWriter, r *http.Request) {
 		kind = existing.Kind
 	}
 
+	slug := existing.Slug
+	if s := strings.TrimSpace(req.Slug); s != "" {
+		slug = slugutil.Normalize(s, "datasource")
+	}
+
 	ds, err := queries.UpdateDatasource(ctx, db.UpdateDatasourceParams{
 		ID:     id,
 		Name:   req.Name,
+		Slug:   slug,
 		Kind:   kind,
 		Config: merged,
 		Status: existing.Status,
@@ -172,4 +182,11 @@ func ProbeDatasource(w http.ResponseWriter, r *http.Request) {
 	})
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(result)
+}
+
+func resolveDatasourceSlug(explicit, name string) string {
+	if s := strings.TrimSpace(explicit); s != "" {
+		return slugutil.Normalize(s, "datasource")
+	}
+	return slugutil.FromName(name, "datasource")
 }

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"gratia/internal/db"
+	"gratia/internal/slugutil"
 	"gratia/internal/storage"
 
 	"github.com/go-chi/chi/v5"
@@ -35,8 +36,10 @@ func createFilesKnowledge(t *testing.T) db.GratiaKnowledge {
 	t.Helper()
 	initDB(t)
 	q := db.New(db.Pool)
+	name := "handler-files-" + uuid.New().String()[:8]
 	k, err := q.CreateKnowledgeCollection(context.Background(), db.CreateKnowledgeCollectionParams{
-		Name:           "handler-files-" + uuid.New().String()[:8],
+		Name:           name,
+		Slug:           slugutil.FromName(name, "knowledge"),
 		SourceType:     "files",
 		ExtractionMode: "inherit",
 	})
@@ -191,8 +194,10 @@ func TestDeleteKnowledgeDocument_enqueuesReindex(t *testing.T) {
 func TestDeleteKnowledgeDocument_rejectsS3(t *testing.T) {
 	initDB(t)
 	q := db.New(db.Pool)
+	name := "handler-s3-" + uuid.New().String()[:8]
 	k, err := q.CreateKnowledgeCollection(context.Background(), db.CreateKnowledgeCollectionParams{
-		Name:           "handler-s3-" + uuid.New().String()[:8],
+		Name:           name,
+		Slug:           slugutil.FromName(name, "knowledge"),
 		SourceType:     "s3",
 		ExtractionMode: "inherit",
 	})

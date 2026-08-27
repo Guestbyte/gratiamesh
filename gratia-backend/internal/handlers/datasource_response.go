@@ -16,6 +16,7 @@ import (
 type datasourceResponse struct {
 	ID             uuid.UUID          `json:"id"`
 	Name           string             `json:"name"`
+	Slug           string             `json:"slug"`
 	Kind           string             `json:"kind"`
 	Config         json.RawMessage    `json:"config"`
 	Status         string             `json:"status"`
@@ -33,6 +34,7 @@ func newDatasourceResponse(ds db.GratiaDatasource) datasourceResponse {
 	return datasourceResponse{
 		ID:             ds.ID,
 		Name:           ds.Name,
+		Slug:           ds.Slug,
 		Kind:           ds.Kind,
 		Config:         json.RawMessage(cfg),
 		Status:         ds.Status,

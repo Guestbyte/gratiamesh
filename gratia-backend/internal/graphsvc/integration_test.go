@@ -7,6 +7,7 @@ import (
 
 	"gratia/internal/db"
 	"gratia/internal/repository/graphrepo"
+	"gratia/internal/slugutil"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -36,8 +37,10 @@ func TestApplyMutationBatch_addNodeEdge(t *testing.T) {
 	repo := graphrepo.New(pool)
 	ctx := context.Background()
 
+	name := "batch-graph-" + uuid.New().String()[:8]
 	k, err := q.CreateGraphKnowledgeCollection(ctx, db.CreateGraphKnowledgeCollectionParams{
-		Name: "batch-graph-" + uuid.New().String()[:8], GraphConfig: []byte("{}"),
+		Name: name,
+		Slug: slugutil.FromName(name, "knowledge"), GraphConfig: []byte("{}"),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -62,8 +65,10 @@ func TestApplyMutationBatch_addNodeEdge(t *testing.T) {
 func TestPartitionKnowledgeIDs_graphOnly(t *testing.T) {
 	_, q := testGraphPool(t)
 	ctx := context.Background()
+	name := "part-only-" + uuid.New().String()[:8]
 	g, err := q.CreateGraphKnowledgeCollection(ctx, db.CreateGraphKnowledgeCollectionParams{
-		Name:        "part-only-" + uuid.New().String()[:8],
+		Name:        name,
+		Slug:        slugutil.FromName(name, "knowledge"),
 		Description: pgtype.Text{Valid: false},
 		GraphConfig: []byte("{}"),
 	})
@@ -85,8 +90,10 @@ func TestPartitionKnowledgeIDs_mixed(t *testing.T) {
 	_, q := testGraphPool(t)
 	ctx := context.Background()
 
+	name := "part-graph-" + uuid.New().String()[:8]
 	g, err := q.CreateGraphKnowledgeCollection(ctx, db.CreateGraphKnowledgeCollectionParams{
-		Name: "part-graph-" + uuid.New().String()[:8], GraphConfig: []byte("{}"),
+		Name: name,
+		Slug: slugutil.FromName(name, "knowledge"), GraphConfig: []byte("{}"),
 	})
 	if err != nil {
 		t.Fatal(err)

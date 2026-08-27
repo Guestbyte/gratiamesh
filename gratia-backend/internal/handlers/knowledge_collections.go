@@ -13,6 +13,7 @@ import (
 	"gratia/internal/graphsvc"
 	"gratia/internal/httpx"
 	"gratia/internal/knowledgesvc"
+	"gratia/internal/slugutil"
 	"gratia/internal/storage"
 
 	"github.com/go-chi/chi/v5"
@@ -22,6 +23,7 @@ import (
 
 type CreateKnowledgeCollectionRequest struct {
 	Name                       string          `json:"name"`
+	Slug                       string          `json:"slug,omitempty"`
 	Description                string          `json:"description,omitempty"`
 	SourceType                 string          `json:"source_type"`
 	FeedURL                    string          `json:"feed_url,omitempty"`
@@ -69,6 +71,12 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "name required")
 		return
 	}
+	slug := strings.TrimSpace(req.Slug)
+	if slug == "" {
+		slug = slugutil.FromName(req.Name, "knowledge")
+	} else {
+		slug = slugutil.Normalize(slug, "knowledge")
+	}
 	sourceType := strings.TrimSpace(req.SourceType)
 	if sourceType == "" {
 		httpx.WriteError(w, http.StatusBadRequest, "source_type required")
@@ -108,6 +116,7 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		}
 		k, err := queries.CreateGraphKnowledgeCollection(ctx, db.CreateGraphKnowledgeCollectionParams{
 			Name:        req.Name,
+			Slug:        slug,
 			Description: pgtype.Text{String: req.Description, Valid: req.Description != ""},
 			GraphConfig: graphConfig,
 		})
@@ -272,6 +281,7 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 
 	k, err := queries.CreateKnowledgeCollection(ctx, db.CreateKnowledgeCollectionParams{
 		Name:                       req.Name,
+		Slug:                       slug,
 		Description:                pgtype.Text{String: req.Description, Valid: req.Description != ""},
 		SourceType:                 sourceType,
 		S3Prefix:                   pgtype.Text{String: strings.Trim(s3Prefix, "/"), Valid: s3Prefix != ""},

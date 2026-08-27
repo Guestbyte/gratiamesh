@@ -5,6 +5,8 @@
 package db
 
 import (
+	"net/netip"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/pgvector/pgvector-go"
@@ -415,6 +417,8 @@ type GratiaDatasource struct {
 	LastProbeError pgtype.Text        `db:"last_probe_error" json:"lastProbeError"`
 	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	// Stable logical id for config import/export (unique).
+	Slug string `db:"slug" json:"slug"`
 }
 
 type GratiaDiscoveryFinding struct {
@@ -545,6 +549,8 @@ type GratiaKnowledge struct {
 	ExtractionOcrMode string `db:"extraction_ocr_mode" json:"extractionOcrMode"`
 	// Data Intelligence: off|lite|standard|deep. lite=L0+L1 (no LLM). Post-ingest async discovery.
 	DiscoveryProfile string `db:"discovery_profile" json:"discoveryProfile"`
+	// Stable logical id for config import/export (unique).
+	Slug string `db:"slug" json:"slug"`
 }
 
 type GratiaKnowledgeChunk struct {
@@ -835,4 +841,41 @@ type GratiaUser struct {
 	TokenQuota   []byte             `db:"token_quota" json:"tokenQuota"`
 	// End-user chat preferences (theme, locale, default_agent_id). See docs/PLAN_END_USER_CHAT.md P1.
 	Preferences []byte `db:"preferences" json:"preferences"`
+}
+
+type GratiaWebhookDelivery struct {
+	ID             uuid.UUID          `db:"id" json:"id"`
+	TriggerID      uuid.UUID          `db:"trigger_id" json:"triggerId"`
+	IdempotencyKey string             `db:"idempotency_key" json:"idempotencyKey"`
+	Status         string             `db:"status" json:"status"`
+	HTTPStatus     pgtype.Int4        `db:"http_status" json:"httpStatus"`
+	RequestHeaders []byte             `db:"request_headers" json:"requestHeaders"`
+	RequestBody    []byte             `db:"request_body" json:"requestBody"`
+	ErrorMessage   pgtype.Text        `db:"error_message" json:"errorMessage"`
+	AgentRunID     uuid.NullUUID      `db:"agent_run_id" json:"agentRunId"`
+	ReceivedAt     pgtype.Timestamptz `db:"received_at" json:"receivedAt"`
+	CompletedAt    pgtype.Timestamptz `db:"completed_at" json:"completedAt"`
+}
+
+type GratiaWebhookTrigger struct {
+	ID          uuid.UUID `db:"id" json:"id"`
+	Name        string    `db:"name" json:"name"`
+	Description string    `db:"description" json:"description"`
+	// SHA-256 hex of plaintext secret for audit/integrity.
+	SecretHash string `db:"secret_hash" json:"secretHash"`
+	// AES-256-GCM sealed webhook signing secret (HMAC verify); not hash-only.
+	SecretEnc []byte `db:"secret_enc" json:"secretEnc"`
+	// Public prefix for UI (e.g. whsec_ab12…).
+	SecretPrefix       string             `db:"secret_prefix" json:"secretPrefix"`
+	AgentID            uuid.UUID          `db:"agent_id" json:"agentId"`
+	ActionType         string             `db:"action_type" json:"actionType"`
+	MessageTemplate    string             `db:"message_template" json:"messageTemplate"`
+	ActionConfig       []byte             `db:"action_config" json:"actionConfig"`
+	Enabled            bool               `db:"enabled" json:"enabled"`
+	MaxBodyBytes       int32              `db:"max_body_bytes" json:"maxBodyBytes"`
+	RateLimitPerMinute int32              `db:"rate_limit_per_minute" json:"rateLimitPerMinute"`
+	IPAllowlist        []netip.Addr       `db:"ip_allowlist" json:"ipAllowlist"`
+	CreatedBy          uuid.NullUUID      `db:"created_by" json:"createdBy"`
+	CreatedAt          pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt          pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 }

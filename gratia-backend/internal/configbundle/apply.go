@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"gratia/internal/datasources"
 	"gratia/internal/db"
+	"gratia/internal/slugutil"
 	"gratia/internal/toolgroups"
 
 	"github.com/google/uuid"
@@ -307,13 +309,19 @@ func applyMCP(ctx context.Context, q *db.Queries, defs []MCPServerDef, mode Secr
 func applyDatasources(ctx context.Context, q *db.Queries, defs []DatasourceDef, mode SecretsMode) error {
 	for _, d := range defs {
 		cfg := mapJSON(d.Config)
-		row, n, err := firstDatasourceByName(ctx, q, d.Name)
+		row, found, err := resolveDatasource(ctx, q, d.Slug, d.Name)
 		if err != nil {
 			return err
 		}
-		if n == 0 {
+		if !found {
+			slug := strings.TrimSpace(d.Slug)
+			if slug == "" {
+				slug = slugutil.FromName(d.Name, "datasource")
+			} else {
+				slug = slugutil.Normalize(slug, "datasource")
+			}
 			_, err = q.CreateDatasource(ctx, db.CreateDatasourceParams{
-				Name: d.Name, Kind: d.Kind, Config: cfg, Status: "unknown",
+				Name: d.Name, Slug: slug, Kind: d.Kind, Config: cfg, Status: "unknown",
 			})
 			if err != nil {
 				return fmt.Errorf("create datasource %s: %w", d.Name, err)
@@ -328,14 +336,35 @@ func applyDatasources(ctx context.Context, q *db.Queries, defs []DatasourceDef, 
 				cfg = row.Config
 			}
 		}
+		slug := row.Slug
+		if s := strings.TrimSpace(d.Slug); s != "" {
+			slug = slugutil.Normalize(s, "datasource")
+		}
 		_, err = q.UpdateDatasource(ctx, db.UpdateDatasourceParams{
-			ID: row.ID, Name: d.Name, Kind: d.Kind, Config: cfg, Status: row.Status,
+			ID: row.ID, Name: d.Name, Slug: slug, Kind: d.Kind, Config: cfg, Status: row.Status,
 		})
 		if err != nil {
 			return fmt.Errorf("update datasource %s: %w", d.Name, err)
 		}
 	}
 	return nil
+}
+
+func resolveDatasource(ctx context.Context, q *db.Queries, slug, name string) (db.GratiaDatasource, bool, error) {
+	if s := strings.TrimSpace(slug); s != "" {
+		row, err := q.GetDatasourceBySlug(ctx, s)
+		if err == nil {
+			return row, true, nil
+		}
+		if err != pgx.ErrNoRows {
+			return db.GratiaDatasource{}, false, err
+		}
+	}
+	row, n, err := firstDatasourceByName(ctx, q, name)
+	if err != nil {
+		return db.GratiaDatasource{}, false, err
+	}
+	return row, n > 0, nil
 }
 
 func firstDatasourceByName(ctx context.Context, q *db.Queries, name string) (db.GratiaDatasource, int, error) {
@@ -366,7 +395,7 @@ func applyKnowledge(ctx context.Context, q *db.Queries, defs []KnowledgeDef, mod
 		}
 		var dsID uuid.NullUUID
 		if d.DatasourceName != "" {
-			if row, n, err := firstDatasourceByName(ctx, q, d.DatasourceName); err == nil && n > 0 {
+			if row, ok, err := resolveDatasource(ctx, q, d.DatasourceName, d.DatasourceName); err == nil && ok {
 				dsID = uuid.NullUUID{UUID: row.ID, Valid: true}
 			}
 		}
@@ -375,13 +404,19 @@ func applyKnowledge(ctx context.Context, q *db.Queries, defs []KnowledgeDef, mod
 		git := mapJSON(d.GitInlineConfig)
 		web := mapJSON(d.WebInlineConfig)
 		m365 := mapJSON(d.Microsoft365InlineConfig)
-		existing, n, err := firstKnowledgeByName(ctx, q, d.Name)
+		existing, found, err := resolveKnowledge(ctx, q, d.Slug, d.Name)
 		if err != nil {
 			return err
 		}
-		if n == 0 {
+		if !found {
+			slug := strings.TrimSpace(d.Slug)
+			if slug == "" {
+				slug = slugutil.FromName(d.Name, "knowledge")
+			} else {
+				slug = slugutil.Normalize(slug, "knowledge")
+			}
 			_, err = q.CreateKnowledgeCollection(ctx, db.CreateKnowledgeCollectionParams{
-				Name: d.Name, Description: textOrNull(d.Description), SourceType: d.SourceType,
+				Name: d.Name, Slug: slug, Description: textOrNull(d.Description), SourceType: d.SourceType,
 				S3Prefix: textOrNull(d.S3Prefix), S3Bucket: textOrNull(d.S3Bucket),
 				EmbeddingLLMID: emb, S3ConnectionMode: textOrNull(d.S3ConnectionMode),
 				DatasourceID: dsID, S3InlineConfig: s3cfg, SyncSchedule: textOrNull(d.SyncSchedule),
@@ -405,8 +440,12 @@ func applyKnowledge(ctx context.Context, q *db.Queries, defs []KnowledgeDef, mod
 			web, _ = datasources.MergeSecrets(web, existing.WebInlineConfig)
 			m365, _ = datasources.MergeSecrets(m365, existing.Microsoft365InlineConfig)
 		}
+		slugArg := pgtype.Text{}
+		if s := strings.TrimSpace(d.Slug); s != "" {
+			slugArg = pgtype.Text{String: slugutil.Normalize(s, "knowledge"), Valid: true}
+		}
 		_, err = q.UpdateKnowledgeCollection(ctx, db.UpdateKnowledgeCollectionParams{
-			ID: existing.ID, Name: d.Name, Description: textOrNull(d.Description), SourceType: d.SourceType,
+			ID: existing.ID, Name: d.Name, Slug: slugArg, Description: textOrNull(d.Description), SourceType: d.SourceType,
 			S3Prefix: textOrNull(d.S3Prefix), S3Bucket: textOrNull(d.S3Bucket), EmbeddingLLMID: emb,
 			S3InlineConfig: s3cfg, DriveInlineConfig: drive, DriveFolderID: textOrNull(d.DriveFolderID),
 			GitInlineConfig: git, GitPathPrefix: textOrNull(d.GitPathPrefix), GitBranch: textOrNull(d.GitBranch),
@@ -422,6 +461,23 @@ func applyKnowledge(ctx context.Context, q *db.Queries, defs []KnowledgeDef, mod
 		}
 	}
 	return nil
+}
+
+func resolveKnowledge(ctx context.Context, q *db.Queries, slug, name string) (db.GratiaKnowledge, bool, error) {
+	if s := strings.TrimSpace(slug); s != "" {
+		row, err := q.GetKnowledgeBySlug(ctx, s)
+		if err == nil {
+			return row, true, nil
+		}
+		if err != pgx.ErrNoRows {
+			return db.GratiaKnowledge{}, false, err
+		}
+	}
+	row, n, err := firstKnowledgeByName(ctx, q, name)
+	if err != nil {
+		return db.GratiaKnowledge{}, false, err
+	}
+	return row, n > 0, nil
 }
 
 func firstKnowledgeByName(ctx context.Context, q *db.Queries, name string) (db.GratiaKnowledge, int, error) {
@@ -454,18 +510,18 @@ func firstKnowledgeByName(ctx context.Context, q *db.Queries, name string) (db.G
 
 func applyDataRetrievers(ctx context.Context, q *db.Queries, defs []DataRetrieverDef) error {
 	for _, d := range defs {
-		ds, n, err := firstDatasourceByName(ctx, q, d.Datasource)
+		ds, ok, err := resolveDatasource(ctx, q, d.Datasource, d.Datasource)
 		if err != nil {
 			return err
 		}
-		if n == 0 {
+		if !ok {
 			return fmt.Errorf("data_retriever %s: datasource %q not found", d.Name, d.Datasource)
 		}
-		kb, kn, err := firstKnowledgeByName(ctx, q, d.Knowledge)
+		kb, kok, err := resolveKnowledge(ctx, q, d.Knowledge, d.Knowledge)
 		if err != nil {
 			return err
 		}
-		if kn == 0 {
+		if !kok {
 			return fmt.Errorf("data_retriever %s: knowledge %q not found", d.Name, d.Knowledge)
 		}
 		cols, _ := json.Marshal(d.ContentColumns)

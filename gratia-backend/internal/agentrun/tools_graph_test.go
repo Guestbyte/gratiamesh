@@ -7,6 +7,7 @@ import (
 
 	"gratia/internal/agents"
 	"gratia/internal/db"
+	"gratia/internal/slugutil"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -30,8 +31,10 @@ func TestBuildToolset_includesGraphTools(t *testing.T) {
 	q := db.New(pool)
 	ctx := context.Background()
 
+	name := "toolset-graph-" + uuid.New().String()[:8]
 	k, err := q.CreateGraphKnowledgeCollection(ctx, db.CreateGraphKnowledgeCollectionParams{
-		Name: "toolset-graph-" + uuid.New().String()[:8], GraphConfig: []byte("{}"),
+		Name: name,
+		Slug: slugutil.FromName(name, "knowledge"), GraphConfig: []byte("{}"),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -72,8 +75,10 @@ func TestBuildRetriever_graphOnly_returnsNil(t *testing.T) {
 	q := db.New(pool)
 	ctx := context.Background()
 
+	name := "ret-graph-" + uuid.New().String()[:8]
 	k, err := q.CreateGraphKnowledgeCollection(ctx, db.CreateGraphKnowledgeCollectionParams{
-		Name:        "ret-graph-" + uuid.New().String()[:8],
+		Name:        name,
+		Slug:        slugutil.FromName(name, "knowledge"),
 		Description: pgtype.Text{Valid: false},
 		GraphConfig: []byte("{}"),
 	})

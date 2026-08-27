@@ -1,13 +1,14 @@
 -- name: CreateGraphKnowledgeCollection :one
 INSERT INTO gratia.knowledge (
-    name, description, source_type, status, graph_config, graph_write_enabled
+    name, slug, description, source_type, status, graph_config, graph_write_enabled
 )
-VALUES ($1, $2, 'graph', 'ready', COALESCE(sqlc.arg('graph_config')::jsonb, '{}'), false)
+VALUES ($1, $2, $3, 'graph', 'ready', COALESCE(sqlc.arg('graph_config')::jsonb, '{}'), false)
 RETURNING *;
 
 -- name: UpdateGraphKnowledgeSettings :one
 UPDATE gratia.knowledge
 SET name = sqlc.arg('name'),
+    slug = COALESCE(NULLIF(sqlc.narg('slug')::text, ''), slug),
     description = sqlc.arg('description'),
     graph_write_enabled = sqlc.arg('graph_write_enabled'),
     graph_config = sqlc.arg('graph_config'),

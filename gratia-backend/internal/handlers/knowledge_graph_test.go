@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"gratia/internal/db"
+	"gratia/internal/slugutil"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -60,8 +61,10 @@ func TestCreateGraphCollection_noEmbedding(t *testing.T) {
 func TestGraphNodesCRUD(t *testing.T) {
 	initDB(t)
 	queries := db.New(db.Pool)
+	name := "crud-graph-" + uuid.New().String()[:8]
 	k, err := queries.CreateGraphKnowledgeCollection(context.Background(), db.CreateGraphKnowledgeCollectionParams{
-		Name: "crud-graph-" + uuid.New().String()[:8], GraphConfig: []byte("{}"),
+		Name: name,
+		Slug: slugutil.FromName(name, "knowledge"), GraphConfig: []byte("{}"),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -99,8 +102,10 @@ func TestGraphTraverseProbe(t *testing.T) {
 	initDB(t)
 	queries := db.New(db.Pool)
 	ctx := context.Background()
+	name := "trav-graph-" + uuid.New().String()[:8]
 	k, err := queries.CreateGraphKnowledgeCollection(ctx, db.CreateGraphKnowledgeCollectionParams{
-		Name: "trav-graph-" + uuid.New().String()[:8], GraphConfig: []byte(`{"max_traversal_depth":2}`),
+		Name: name,
+		Slug: slugutil.FromName(name, "knowledge"), GraphConfig: []byte(`{"max_traversal_depth":2}`),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -128,8 +133,10 @@ func TestGraphTraverseProbe(t *testing.T) {
 func TestGraphMutations_listEmpty(t *testing.T) {
 	initDB(t)
 	queries := db.New(db.Pool)
+	name := "mut-graph-" + uuid.New().String()[:8]
 	k, err := queries.CreateGraphKnowledgeCollection(context.Background(), db.CreateGraphKnowledgeCollectionParams{
-		Name: "mut-graph-" + uuid.New().String()[:8], GraphConfig: []byte("{}"),
+		Name: name,
+		Slug: slugutil.FromName(name, "knowledge"), GraphConfig: []byte("{}"),
 	})
 	if err != nil {
 		t.Fatal(err)

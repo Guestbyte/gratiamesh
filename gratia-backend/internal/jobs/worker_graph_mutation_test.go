@@ -10,6 +10,7 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/graphsvc"
 	"gratia/internal/repository/graphrepo"
+	"gratia/internal/slugutil"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -33,8 +34,10 @@ func TestGraphMutationWorker_success(t *testing.T) {
 	q := db.New(pool)
 	ctx := context.Background()
 
+	name := "worker-graph-" + uuid.New().String()[:8]
 	k, err := q.CreateGraphKnowledgeCollection(ctx, db.CreateGraphKnowledgeCollectionParams{
-		Name: "worker-graph-" + uuid.New().String()[:8], GraphConfig: []byte("{}"),
+		Name: name,
+		Slug: slugutil.FromName(name, "knowledge"), GraphConfig: []byte("{}"),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -93,8 +96,10 @@ func TestGraphMutationWorker_idempotentReplay(t *testing.T) {
 	q := db.New(pool)
 	ctx := context.Background()
 
+	name := "worker-idem-" + uuid.New().String()[:8]
 	k, _ := q.CreateGraphKnowledgeCollection(ctx, db.CreateGraphKnowledgeCollectionParams{
-		Name: "worker-idem-" + uuid.New().String()[:8], GraphConfig: []byte("{}"),
+		Name: name,
+		Slug: slugutil.FromName(name, "knowledge"), GraphConfig: []byte("{}"),
 	})
 	defer func() { _, _ = q.DeleteKnowledge(ctx, k.ID) }()
 
@@ -133,8 +138,10 @@ func TestGraphMutationWorker_permanentInvalidRelType(t *testing.T) {
 	q := db.New(pool)
 	ctx := context.Background()
 
+	name := "worker-reldeny-" + uuid.New().String()[:8]
 	k, err := q.CreateGraphKnowledgeCollection(ctx, db.CreateGraphKnowledgeCollectionParams{
-		Name:        "worker-reldeny-" + uuid.New().String()[:8],
+		Name:        name,
+		Slug:        slugutil.FromName(name, "knowledge"),
 		GraphConfig: []byte(`{"allowed_rel_types":["knows"]}`),
 	})
 	if err != nil {

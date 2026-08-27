@@ -284,6 +284,7 @@ func (e *Exporter) loadKnowledge(ctx context.Context, inv *Inventory) error {
 		}
 		for _, row := range rows {
 			def := KnowledgeDef{
+				Slug:                       row.Slug,
 				Name:                       row.Name,
 				Description:                textStr(row.Description),
 				SourceType:                 row.SourceType,
@@ -337,6 +338,7 @@ func (e *Exporter) loadDatasources(ctx context.Context, inv *Inventory) error {
 	for _, row := range rows {
 		_, has := RedactDatasourceConfig(row.Config)
 		inv.Datasources = append(inv.Datasources, DatasourceDef{
+			Slug:      row.Slug,
 			Name:      row.Name,
 			Kind:      row.Kind,
 			Config:    BytesToMap(row.Config),

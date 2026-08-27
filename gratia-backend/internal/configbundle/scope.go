@@ -185,14 +185,16 @@ func ResolveSelection(inv Inventory, scope Scope) (Selection, error) {
 	}
 	if typeEnabled(types, TypeKnowledge) {
 		for _, k := range inv.Knowledge {
-			if filterAllows(scope, string(TypeKnowledge), k.Name) {
+			if filterAllows(scope, string(TypeKnowledge), k.Slug) ||
+				filterAllows(scope, string(TypeKnowledge), k.Name) {
 				sel.Knowledge[k.Name] = true
 			}
 		}
 	}
 	if typeEnabled(types, TypeDatasources) {
 		for _, d := range inv.Datasources {
-			if filterAllows(scope, string(TypeDatasources), d.Name) {
+			if filterAllows(scope, string(TypeDatasources), d.Slug) ||
+				filterAllows(scope, string(TypeDatasources), d.Name) {
 				sel.Datasources[d.Name] = true
 			}
 		}

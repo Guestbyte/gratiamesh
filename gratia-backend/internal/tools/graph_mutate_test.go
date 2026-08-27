@@ -13,6 +13,7 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/graphsvc"
 	"gratia/internal/repository/graphrepo"
+	"gratia/internal/slugutil"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -53,8 +54,10 @@ func TestMutateGraphTool_enqueuesJob(t *testing.T) {
 	q := db.New(pool)
 	repo := graphrepo.New(pool)
 
+	name := "mutate-tool-" + uuid.New().String()[:8]
 	k, err := q.CreateGraphKnowledgeCollection(ctx, db.CreateGraphKnowledgeCollectionParams{
-		Name:        "mutate-tool-" + uuid.New().String()[:8],
+		Name:        name,
+		Slug:        slugutil.FromName(name, "knowledge"),
 		Description: pgtype.Text{Valid: false},
 		GraphConfig: []byte("{}"),
 	})
@@ -172,8 +175,10 @@ func TestMutateGraphTool_writeDisabledOnCollection(t *testing.T) {
 	q := db.New(pool)
 	repo := graphrepo.New(pool)
 
+	name := "mutate-nowrite-" + uuid.New().String()[:8]
 	k, err := q.CreateGraphKnowledgeCollection(ctx, db.CreateGraphKnowledgeCollectionParams{
-		Name:        "mutate-nowrite-" + uuid.New().String()[:8],
+		Name:        name,
+		Slug:        slugutil.FromName(name, "knowledge"),
 		Description: pgtype.Text{Valid: false},
 		GraphConfig: []byte("{}"),
 	})
@@ -211,8 +216,10 @@ func TestMutateGraphTool_agentNotLinked(t *testing.T) {
 	q := db.New(pool)
 	repo := graphrepo.New(pool)
 
+	name := "mutate-unlink-" + uuid.New().String()[:8]
 	k, err := q.CreateGraphKnowledgeCollection(ctx, db.CreateGraphKnowledgeCollectionParams{
-		Name:        "mutate-unlink-" + uuid.New().String()[:8],
+		Name:        name,
+		Slug:        slugutil.FromName(name, "knowledge"),
 		Description: pgtype.Text{Valid: false},
 		GraphConfig: []byte("{}"),
 	})
