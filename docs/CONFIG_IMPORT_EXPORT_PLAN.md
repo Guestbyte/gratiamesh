@@ -570,3 +570,5 @@ Todas cerradas para MVP:
 - **2026-08-27** — Épica D: parse/plan/replace/apply; `config_imports` + `POST/GET …/config-imports` (dry-run + merge); tests parse/remap/secrets merge.
 - **2026-08-27** — Épica H: `slug` UNIQUE en knowledge/datasources; export/import por slug (`00063`).
 - **2026-08-27** — Épica E: UI `/v2/manage/import-export` (export/import/history) + E2E smoke.
+- **2026-08-27** — Épica F: `config_export_schedules` (`00065`) + ticker; mirror S3/MinIO datasource + remirror; UI Schedules; `GRATIA_EXPORT_PASSPHRASE` para schedule C.
+- **2026-08-27** — Épica G: CLI `gratiamesh config export|import` + docs/CLI.md. MVP import/export **cerrado** (A–H).

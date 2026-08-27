@@ -121,5 +121,25 @@ func RunConfigExport(ctx context.Context, q *db.Queries, row db.GratiaConfigExpo
 		return fmt.Errorf("mark completed: %w", err)
 	}
 	log.Printf("[ExportConfig] completed export_id=%s key=%s bytes=%d", row.ID, key, len(data))
+
+	// Optional external mirror (D11): failure does not roll back platform export.
+	meta := configbundle.ParseMirrorMeta(row.MirrorMeta)
+	if meta.Requested.DatasourceName != "" {
+		objName := row.ID.String() + "/" + filename
+		mKey, merr := configbundle.MirrorExportArtifact(ctx, q, meta.Requested.DatasourceName, meta.Requested.Prefix, objName, data, ct)
+		if merr != nil {
+			meta.Status = "failed"
+			meta.Error = merr.Error()
+			log.Printf("[ExportConfig] mirror failed export_id=%s: %v", row.ID, merr)
+		} else {
+			meta.Status = "ok"
+			meta.Key = mKey
+			meta.Error = ""
+		}
+		_, _ = q.UpdateConfigExportMirrorMeta(ctx, db.UpdateConfigExportMirrorMetaParams{
+			ID:         row.ID,
+			MirrorMeta: configbundle.MarshalMirrorMeta(meta),
+		})
+	}
 	return nil
 }

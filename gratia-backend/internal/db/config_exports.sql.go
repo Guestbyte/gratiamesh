@@ -25,9 +25,9 @@ func (q *Queries) CountConfigExports(ctx context.Context) (int64, error) {
 
 const createConfigExport = `-- name: CreateConfigExport :one
 INSERT INTO gratia.config_exports (
-    actor_user_id, status, secrets_mode, scope
+    actor_user_id, status, secrets_mode, scope, mirror_meta
 ) VALUES (
-    $1, 'pending', $2, $3
+    $1, 'pending', $2, $3, $4
 )
 RETURNING id, actor_user_id, status, secrets_mode, scope, s3_key, content_type, byte_size, sha256, error_message, mirror_meta, job_id, created_at, updated_at, completed_at
 `
@@ -36,10 +36,16 @@ type CreateConfigExportParams struct {
 	ActorUserID uuid.NullUUID `db:"actor_user_id" json:"actorUserId"`
 	SecretsMode string        `db:"secrets_mode" json:"secretsMode"`
 	Scope       []byte        `db:"scope" json:"scope"`
+	MirrorMeta  []byte        `db:"mirror_meta" json:"mirrorMeta"`
 }
 
 func (q *Queries) CreateConfigExport(ctx context.Context, arg CreateConfigExportParams) (GratiaConfigExport, error) {
-	row := q.db.QueryRow(ctx, createConfigExport, arg.ActorUserID, arg.SecretsMode, arg.Scope)
+	row := q.db.QueryRow(ctx, createConfigExport,
+		arg.ActorUserID,
+		arg.SecretsMode,
+		arg.Scope,
+		arg.MirrorMeta,
+	)
 	var i GratiaConfigExport
 	err := row.Scan(
 		&i.ID,
@@ -204,6 +210,42 @@ type UpdateConfigExportFailedParams struct {
 
 func (q *Queries) UpdateConfigExportFailed(ctx context.Context, arg UpdateConfigExportFailedParams) (GratiaConfigExport, error) {
 	row := q.db.QueryRow(ctx, updateConfigExportFailed, arg.ID, arg.ErrorMessage)
+	var i GratiaConfigExport
+	err := row.Scan(
+		&i.ID,
+		&i.ActorUserID,
+		&i.Status,
+		&i.SecretsMode,
+		&i.Scope,
+		&i.S3Key,
+		&i.ContentType,
+		&i.ByteSize,
+		&i.Sha256,
+		&i.ErrorMessage,
+		&i.MirrorMeta,
+		&i.JobID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.CompletedAt,
+	)
+	return i, err
+}
+
+const updateConfigExportMirrorMeta = `-- name: UpdateConfigExportMirrorMeta :one
+UPDATE gratia.config_exports
+SET mirror_meta = $2,
+    updated_at = now()
+WHERE id = $1
+RETURNING id, actor_user_id, status, secrets_mode, scope, s3_key, content_type, byte_size, sha256, error_message, mirror_meta, job_id, created_at, updated_at, completed_at
+`
+
+type UpdateConfigExportMirrorMetaParams struct {
+	ID         uuid.UUID `db:"id" json:"id"`
+	MirrorMeta []byte    `db:"mirror_meta" json:"mirrorMeta"`
+}
+
+func (q *Queries) UpdateConfigExportMirrorMeta(ctx context.Context, arg UpdateConfigExportMirrorMetaParams) (GratiaConfigExport, error) {
+	row := q.db.QueryRow(ctx, updateConfigExportMirrorMeta, arg.ID, arg.MirrorMeta)
 	var i GratiaConfigExport
 	err := row.Scan(
 		&i.ID,

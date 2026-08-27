@@ -54,6 +54,7 @@ type Querier interface {
 	CountChatSessionsActiveSince(ctx context.Context, lastActiveAt pgtype.Timestamptz) (int64, error)
 	CountChatSessionsByUser(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountChunksByKnowledge(ctx context.Context) ([]CountChunksByKnowledgeRow, error)
+	CountConfigExportSchedules(ctx context.Context) (int64, error)
 	CountConfigExports(ctx context.Context) (int64, error)
 	CountConfigImports(ctx context.Context) (int64, error)
 	CountDataAgentInvocations(ctx context.Context, dataAgentID uuid.UUID) (int64, error)
@@ -78,6 +79,7 @@ type Querier interface {
 	CountMCPServers(ctx context.Context) (int64, error)
 	CountPendingBackgroundJobsByKind(ctx context.Context, kind string) (int64, error)
 	CountPendingDiscoveryJobsForKnowledge(ctx context.Context, kid uuid.UUID) (int64, error)
+	CountPendingExportsForSchedule(ctx context.Context, scheduleID string) (int64, error)
 	CountPendingIngestJobsForKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
 	CountPendingReindexJobsForKnowledge(ctx context.Context, kid uuid.UUID) (int64, error)
 	CountPendingSyncJobsForKnowledge(ctx context.Context, kid uuid.UUID) (int64, error)
@@ -97,6 +99,7 @@ type Querier interface {
 	CreateChatSession(ctx context.Context, arg CreateChatSessionParams) (GratiaChatSession, error)
 	CreateChunk(ctx context.Context, arg CreateChunkParams) (GratiaKnowledgeChunk, error)
 	CreateConfigExport(ctx context.Context, arg CreateConfigExportParams) (GratiaConfigExport, error)
+	CreateConfigExportSchedule(ctx context.Context, arg CreateConfigExportScheduleParams) (GratiaConfigExportSchedule, error)
 	CreateConfigImport(ctx context.Context, arg CreateConfigImportParams) (GratiaConfigImport, error)
 	CreateDataAgent(ctx context.Context, arg CreateDataAgentParams) (GratiaDataAgent, error)
 	CreateDataAgentInvocation(ctx context.Context, arg CreateDataAgentInvocationParams) (GratiaDataAgentInvocation, error)
@@ -126,6 +129,7 @@ type Querier interface {
 	DeleteChatMessagesBySession(ctx context.Context, id uuid.UUID) error
 	DeleteChatSession(ctx context.Context, id uuid.UUID) error
 	DeleteChunksByKnowledgeID(ctx context.Context, knowledgeID uuid.UUID) error
+	DeleteConfigExportSchedule(ctx context.Context, id uuid.UUID) error
 	DeleteConversationByPublicIDForUser(ctx context.Context, arg DeleteConversationByPublicIDForUserParams) error
 	DeleteDataAgent(ctx context.Context, id uuid.UUID) error
 	DeleteDataRetriever(ctx context.Context, id uuid.UUID) error
@@ -169,6 +173,7 @@ type Querier interface {
 	GetChatSessionByID(ctx context.Context, id uuid.UUID) (GratiaChatSession, error)
 	GetChunkByID(ctx context.Context, id uuid.UUID) (GratiaKnowledgeChunk, error)
 	GetConfigExportByID(ctx context.Context, id uuid.UUID) (GratiaConfigExport, error)
+	GetConfigExportScheduleByID(ctx context.Context, id uuid.UUID) (GratiaConfigExportSchedule, error)
 	GetConfigImportByID(ctx context.Context, id uuid.UUID) (GratiaConfigImport, error)
 	GetConversationByPublicIDForUser(ctx context.Context, arg GetConversationByPublicIDForUserParams) (GratiaConversation, error)
 	GetDataAgentByID(ctx context.Context, id uuid.UUID) (GratiaDataAgent, error)
@@ -251,6 +256,7 @@ type Querier interface {
 	ListChatMessagesForModel(ctx context.Context, arg ListChatMessagesForModelParams) ([]GratiaChatMessage, error)
 	ListChatSessions(ctx context.Context, arg ListChatSessionsParams) ([]GratiaChatSession, error)
 	ListChunksByKnowledgeID(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaKnowledgeChunk, error)
+	ListConfigExportSchedules(ctx context.Context, arg ListConfigExportSchedulesParams) ([]GratiaConfigExportSchedule, error)
 	ListConfigExports(ctx context.Context, arg ListConfigExportsParams) ([]GratiaConfigExport, error)
 	ListConfigImports(ctx context.Context, arg ListConfigImportsParams) ([]GratiaConfigImport, error)
 	ListConversationItems(ctx context.Context, conversationID uuid.UUID) ([]GratiaConversationItem, error)
@@ -262,6 +268,7 @@ type Querier interface {
 	ListDirectToolsForAgent(ctx context.Context, agentID uuid.UUID) ([]GratiaTool, error)
 	ListDiscoveryFindingsByKnowledge(ctx context.Context, arg ListDiscoveryFindingsByKnowledgeParams) ([]GratiaDiscoveryFinding, error)
 	ListDiscoveryRunsByKnowledge(ctx context.Context, arg ListDiscoveryRunsByKnowledgeParams) ([]GratiaDiscoveryRun, error)
+	ListDueConfigExportSchedules(ctx context.Context, limit int32) ([]GratiaConfigExportSchedule, error)
 	ListEffectiveToolsForAgent(ctx context.Context, agentID uuid.UUID) ([]GratiaTool, error)
 	ListEnabledDataAgents(ctx context.Context) ([]GratiaDataAgent, error)
 	ListEnabledDataRetrieversWithCron(ctx context.Context) ([]GratiaDataRetriever, error)
@@ -308,6 +315,8 @@ type Querier interface {
 	ListUsers(ctx context.Context, arg ListUsersParams) ([]GratiaUser, error)
 	ListUsersWithoutAPIKeys(ctx context.Context) ([]GratiaUser, error)
 	MarkAgentRunRunning(ctx context.Context, id uuid.UUID) error
+	MarkConfigExportScheduleError(ctx context.Context, arg MarkConfigExportScheduleErrorParams) (GratiaConfigExportSchedule, error)
+	MarkConfigExportScheduleRunning(ctx context.Context, arg MarkConfigExportScheduleRunningParams) (GratiaConfigExportSchedule, error)
 	MarkFailedJobRetried(ctx context.Context, arg MarkFailedJobRetriedParams) error
 	NextConversationItemSeq(ctx context.Context, conversationID uuid.UUID) (int32, error)
 	OldestPendingJobAgeSeconds(ctx context.Context) (int64, error)
@@ -348,7 +357,9 @@ type Querier interface {
 	UpdateChatSessionTitle(ctx context.Context, arg UpdateChatSessionTitleParams) error
 	UpdateConfigExportCompleted(ctx context.Context, arg UpdateConfigExportCompletedParams) (GratiaConfigExport, error)
 	UpdateConfigExportFailed(ctx context.Context, arg UpdateConfigExportFailedParams) (GratiaConfigExport, error)
+	UpdateConfigExportMirrorMeta(ctx context.Context, arg UpdateConfigExportMirrorMetaParams) (GratiaConfigExport, error)
 	UpdateConfigExportRunning(ctx context.Context, arg UpdateConfigExportRunningParams) (GratiaConfigExport, error)
+	UpdateConfigExportSchedule(ctx context.Context, arg UpdateConfigExportScheduleParams) (GratiaConfigExportSchedule, error)
 	UpdateConfigImportCompleted(ctx context.Context, arg UpdateConfigImportCompletedParams) (GratiaConfigImport, error)
 	UpdateConfigImportFailed(ctx context.Context, arg UpdateConfigImportFailedParams) (GratiaConfigImport, error)
 	UpdateDataAgent(ctx context.Context, arg UpdateDataAgentParams) (GratiaDataAgent, error)

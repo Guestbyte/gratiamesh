@@ -235,6 +235,72 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
+	s.registerRoute(http.MethodPost, "/api/v1/admin/config-exports/{id}/remirror", deps.withAdmin(http.HandlerFunc(handlers.RemirrorConfigExport)), &docs.Route{
+		Summary:     "Reintentar mirror externo de un export",
+		OperationID: "remirrorConfigExport",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{exportIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Mirror actualizado"},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	schedIDParam := docs.PathParam("id", "UUID del config export schedule")
+	s.registerRoute(http.MethodPost, "/api/v1/admin/config-export-schedules", deps.withAdmin(http.HandlerFunc(handlers.CreateConfigExportSchedule)), &docs.Route{
+		Summary:     "Crear schedule de export",
+		OperationID: "createConfigExportSchedule",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusCreated:      {Description: "Schedule creado"},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/admin/config-export-schedules", deps.withAdmin(http.HandlerFunc(handlers.ListConfigExportSchedules)), &docs.Route{
+		Summary:     "Listar schedules de export",
+		OperationID: "listConfigExportSchedules",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Lista"},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/admin/config-export-schedules/{id}", deps.withAdmin(http.HandlerFunc(handlers.GetConfigExportSchedule)), &docs.Route{
+		Summary:     "Detalle de schedule",
+		OperationID: "getConfigExportSchedule",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{schedIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Schedule"},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodPatch, "/api/v1/admin/config-export-schedules/{id}", deps.withAdmin(http.HandlerFunc(handlers.UpdateConfigExportSchedule)), &docs.Route{
+		Summary:     "Actualizar schedule",
+		OperationID: "updateConfigExportSchedule",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{schedIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Schedule"},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodDelete, "/api/v1/admin/config-export-schedules/{id}", deps.withAdmin(http.HandlerFunc(handlers.DeleteConfigExportSchedule)), &docs.Route{
+		Summary:     "Borrar schedule",
+		OperationID: "deleteConfigExportSchedule",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{schedIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusNoContent:    {Description: "Borrado"},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
 
 	importIDParam := docs.PathParam("id", "UUID del config import")
 
