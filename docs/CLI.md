@@ -75,6 +75,24 @@ gratiamesh knowledge upload|reindex|--wait|documents|index-runs …
 gratiamesh jobs failed|retry|cancel|bulk-retry --ids 1,2
 ```
 
+## Config export / import
+
+Admin-only config bundles (`POST /api/v1/admin/config-exports` / `config-imports`).
+
+```bash
+# Scope from file, or --include agents,llms,…
+gratiamesh config export --scope-file scope.json --out ./bundle.tar.gz
+gratiamesh config export --include agents,tools --secrets encrypted_payload \
+  --passphrase '…' --out ./bundle.tar.gz.enc
+
+# Dry-run (default) prints create/update/skip counts; --apply writes changes
+gratiamesh config import --in ./bundle.tar.gz
+gratiamesh config import --in ./bundle.tar.gz.enc --passphrase '…' --apply \
+  --replacements-file remap.json
+```
+
+Flags of note: export `--wait` (default true), `--timeout` (5m), optional `--mirror-datasource` / `--mirror-prefix`; import `--dry-run` vs `--apply`.
+
 ## Metrics / chat
 
 ```bash

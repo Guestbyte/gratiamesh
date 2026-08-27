@@ -20,9 +20,12 @@ import (
 )
 
 type createConfigExportRequest struct {
-	Scope       configbundle.Scope       `json:"scope"`
-	SecretsMode configbundle.SecretsMode `json:"secrets_mode"`
-	Passphrase  string                   `json:"passphrase,omitempty"`
+	Scope        configbundle.Scope       `json:"scope"`
+	SecretsMode  configbundle.SecretsMode `json:"secrets_mode"`
+	Passphrase   string                   `json:"passphrase,omitempty"`
+	Destinations *struct {
+		Mirror *configbundle.MirrorSpec `json:"mirror,omitempty"`
+	} `json:"destinations,omitempty"`
 }
 
 type configExportResponse struct {
@@ -35,6 +38,7 @@ type configExportResponse struct {
 	ByteSize     *int64          `json:"byte_size,omitempty"`
 	SHA256       string          `json:"sha256,omitempty"`
 	ErrorMessage string          `json:"error_message,omitempty"`
+	MirrorMeta   json.RawMessage `json:"mirror_meta,omitempty"`
 	JobID        *int64          `json:"job_id,omitempty"`
 	CreatedAt    string          `json:"created_at"`
 	UpdatedAt    string          `json:"updated_at"`
@@ -68,6 +72,9 @@ func configExportToResponse(row db.GratiaConfigExport) configExportResponse {
 	}
 	if row.ErrorMessage.Valid {
 		out.ErrorMessage = row.ErrorMessage.String
+	}
+	if len(row.MirrorMeta) > 0 {
+		out.MirrorMeta = json.RawMessage(row.MirrorMeta)
 	}
 	if row.JobID.Valid {
 		v := row.JobID.Int64
@@ -115,10 +122,19 @@ func CreateConfigExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	mirrorMeta := []byte("{}")
+	if req.Destinations != nil && req.Destinations.Mirror != nil && strings.TrimSpace(req.Destinations.Mirror.DatasourceName) != "" {
+		mirrorMeta = configbundle.MarshalMirrorMeta(configbundle.MirrorMeta{
+			Requested: *req.Destinations.Mirror,
+			Status:    "pending",
+		})
+	}
+
 	row, err := queries.CreateConfigExport(r.Context(), db.CreateConfigExportParams{
 		ActorUserID: uuid.NullUUID{UUID: user.ID, Valid: true},
 		SecretsMode: string(mode),
 		Scope:       scopeJSON,
+		MirrorMeta:  mirrorMeta,
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/config_exports", err)
@@ -285,4 +301,91 @@ func DownloadConfigExport(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(body)
+}
+
+type remirrorConfigExportRequest struct {
+	DatasourceName string `json:"datasource_name,omitempty"`
+	Prefix         string `json:"prefix,omitempty"`
+}
+
+// RemirrorConfigExport POST /api/v1/admin/config-exports/{id}/remirror
+func RemirrorConfigExport(w http.ResponseWriter, r *http.Request) {
+	queries := db.New(db.Pool)
+	if _, ok := requireAdmin(w, r, queries); !ok {
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	row, err := queries.GetConfigExportByID(r.Context(), id)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			httpx.WriteError(w, http.StatusNotFound, "export not found")
+			return
+		}
+		httpx.WriteInternalError(w, "handlers/config_exports", err)
+		return
+	}
+	if row.Status != "completed" || !row.S3Key.Valid {
+		httpx.WriteError(w, http.StatusConflict, "export not ready")
+		return
+	}
+	var req remirrorConfigExportRequest
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	meta := configbundle.ParseMirrorMeta(row.MirrorMeta)
+	dsName := strings.TrimSpace(req.DatasourceName)
+	prefix := strings.TrimSpace(req.Prefix)
+	if dsName == "" {
+		dsName = meta.Requested.DatasourceName
+	}
+	if prefix == "" {
+		prefix = meta.Requested.Prefix
+	}
+	if dsName == "" {
+		httpx.WriteError(w, http.StatusBadRequest, "datasource_name required")
+		return
+	}
+	store := storage.Default()
+	if !store.Enabled() {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "object storage disabled")
+		return
+	}
+	body, ct, err := store.Get(r.Context(), row.S3Key.String)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadGateway, "could not read export object")
+		return
+	}
+	filename := "bundle.tar.gz"
+	if row.SecretsMode == string(configbundle.SecretsEncrypted) {
+		filename = "bundle.tar.gz.enc"
+	}
+	objName := row.ID.String() + "/" + filename
+	mKey, merr := configbundle.MirrorExportArtifact(r.Context(), queries, dsName, prefix, objName, body, ct)
+	meta.Requested = configbundle.MirrorSpec{DatasourceName: dsName, Prefix: prefix}
+	if merr != nil {
+		meta.Status = "failed"
+		meta.Error = merr.Error()
+	} else {
+		meta.Status = "ok"
+		meta.Key = mKey
+		meta.Error = ""
+	}
+	row, err = queries.UpdateConfigExportMirrorMeta(r.Context(), db.UpdateConfigExportMirrorMetaParams{
+		ID:         row.ID,
+		MirrorMeta: configbundle.MarshalMirrorMeta(meta),
+	})
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/config_exports", err)
+		return
+	}
+	audit.Record(r.Context(), queries, audit.Event{
+		Action:       "config_export.remirror",
+		ResourceType: "config_export",
+		ResourceID:   row.ID.String(),
+		Summary:      "config export remirror",
+		Detail:       map[string]interface{}{"status": meta.Status},
+	})
+	httpx.WriteJSON(w, http.StatusOK, configExportToResponse(row))
 }

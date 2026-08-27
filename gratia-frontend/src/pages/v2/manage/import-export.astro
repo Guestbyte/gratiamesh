@@ -46,6 +46,16 @@ export const prerender = true;
         data-testid="v2-ie-tab-history"
         x-text="t('importExport.tabHistory', 'History')"
       ></button>
+      <button
+        type="button"
+        role="tab"
+        class="g2-tab"
+        :class="{ 'g2-tab--active': tab === 'schedules' }"
+        :aria-selected="tab === 'schedules'"
+        @click="setTab('schedules')"
+        data-testid="v2-ie-tab-schedules"
+        x-text="t('importExport.tabSchedules', 'Schedules')"
+      ></button>
     </div>
 
     <!-- ========== EXPORT ========== -->
@@ -93,6 +103,20 @@ export const prerender = true;
             <input type="checkbox" class="g2-checkbox" x-model="includeDependencies" data-testid="v2-ie-include-deps" />
             <span x-text="t('importExport.includeDeps', 'Include dependencies')"></span>
           </label>
+          <fieldset class="g2-field g2-field--span">
+            <legend x-text="t('importExport.mirrorSection', 'Mirror (optional)')"></legend>
+            <p class="g2-field__hint" style="margin-bottom:0.5rem" x-text="t('importExport.mirrorHint', 'Copy the bundle to an S3/MinIO datasource after export.')"></p>
+            <div class="g2-form-grid">
+              <label class="g2-field">
+                <span x-text="t('importExport.mirrorDatasource', 'Mirror datasource')"></span>
+                <input type="text" class="g2-input" x-model="mirrorDatasource" placeholder="my-s3-datasource" data-testid="v2-ie-mirror-ds" />
+              </label>
+              <label class="g2-field">
+                <span x-text="t('importExport.mirrorPrefix', 'Mirror prefix')"></span>
+                <input type="text" class="g2-input" x-model="mirrorPrefix" placeholder="exports/" data-testid="v2-ie-mirror-prefix" />
+              </label>
+            </div>
+          </fieldset>
         </div>
         <div class="g2-toolbar" style="margin-top:1rem">
           <button
@@ -111,6 +135,12 @@ export const prerender = true;
             <code class="g2-cell-mono" x-text="exportJob.id"></code>
             ·
             <span class="g2-badge" :class="statusClass(exportJob.status)" x-text="exportJob.status"></span>
+            <span
+              x-show="mirrorStatus(exportJob)"
+              class="g2-badge"
+              :class="mirrorStatusClass(exportJob)"
+              x-text="mirrorStatus(exportJob)"
+            ></span>
           </p>
           <p x-show="exportJob.error_message" class="g2-error" x-text="exportJob.error_message"></p>
           <a
@@ -287,6 +317,7 @@ export const prerender = true;
             <tr>
               <th>ID</th>
               <th x-text="t('common.status', 'Status')"></th>
+              <th x-text="t('importExport.mirrorStatus', 'Mirror')"></th>
               <th x-text="t('importExport.secretsMode', 'Secrets mode')"></th>
               <th x-text="t('importExport.createdAt', 'Created')"></th>
               <th x-text="t('common.actions', 'Actions')"></th>
@@ -297,6 +328,16 @@ export const prerender = true;
               <tr>
                 <td class="g2-cell-mono" x-text="shortId(row.id)" :title="row.id"></td>
                 <td><span class="g2-badge" :class="statusClass(row.status)" x-text="row.status"></span></td>
+                <td>
+                  <span
+                    x-show="mirrorStatus(row)"
+                    class="g2-badge"
+                    :class="mirrorStatusClass(row)"
+                    x-text="mirrorStatus(row)"
+                    :title="mirrorError(row)"
+                  ></span>
+                  <span x-show="!mirrorStatus(row)" class="g2-cell-muted">—</span>
+                </td>
                 <td class="g2-cell-muted" x-text="row.secrets_mode"></td>
                 <td class="g2-cell-muted" x-text="fmtDate(row.created_at)"></td>
                 <td>
@@ -306,6 +347,15 @@ export const prerender = true;
                     x-show="row.status === 'completed'"
                     @click="downloadExport(row.id)"
                     x-text="t('importExport.download', 'Download')"
+                  ></button>
+                  <button
+                    type="button"
+                    class="g2-btn g2-btn--sm"
+                    x-show="row.status === 'completed'"
+                    :disabled="remirrorBusy === row.id"
+                    @click="remirrorExport(row)"
+                    data-testid="v2-ie-remirror"
+                    x-text="remirrorBusy === row.id ? t('importExport.remirroring', 'Re-mirroring…') : t('importExport.remirror', 'Re-mirror')"
                   ></button>
                 </td>
               </tr>
@@ -343,6 +393,129 @@ export const prerender = true;
       </div>
       <p class="g2-error" x-show="historyError" x-text="historyError"></p>
     </div>
+
+    <!-- ========== SCHEDULES ========== -->
+    <div x-show="tab === 'schedules'" x-cloak data-testid="v2-ie-schedules-panel">
+      <section class="g2-sec" style="margin-bottom:1rem">
+        <header class="g2-sec__head" style="margin-bottom:0.75rem">
+          <div>
+            <h2 class="g2-sec__title" x-text="t('importExport.schedulesTitle', 'Export schedules')"></h2>
+            <p class="g2-sec__desc" x-text="t('importExport.schedulesHint', 'Run recurring config exports on a fixed interval.')"></p>
+          </div>
+        </header>
+
+        <div class="g2-form-grid">
+          <label class="g2-field">
+            <span x-text="t('importExport.scheduleName', 'Name')"></span>
+            <input type="text" class="g2-input" x-model="schedName" data-testid="v2-ie-sched-name" />
+          </label>
+          <label class="g2-field">
+            <span x-text="t('importExport.schedulePreset', 'Interval')"></span>
+            <select class="g2-input g2-input--select" x-model="schedPreset" data-testid="v2-ie-sched-preset">
+              <option value="15m">15m</option>
+              <option value="1h">1h</option>
+              <option value="6h">6h</option>
+              <option value="24h">24h</option>
+            </select>
+          </label>
+          <fieldset class="g2-field g2-field--span">
+            <legend x-text="t('importExport.secretsMode', 'Secrets mode')"></legend>
+            <label class="g2-field g2-field--row">
+              <input type="radio" name="sched_secrets_mode" value="omit" x-model="schedSecretsMode" data-testid="v2-ie-sched-secrets-omit" />
+              <span>omit</span>
+            </label>
+            <label class="g2-field g2-field--row">
+              <input type="radio" name="sched_secrets_mode" value="encrypted_payload" x-model="schedSecretsMode" data-testid="v2-ie-sched-secrets-enc" />
+              <span>encrypted_payload</span>
+            </label>
+          </fieldset>
+          <label class="g2-field g2-field--row g2-field--span">
+            <input type="checkbox" class="g2-checkbox" x-model="schedEnabled" data-testid="v2-ie-sched-enabled" />
+            <span x-text="t('importExport.scheduleEnabled', 'Enabled')"></span>
+          </label>
+        </div>
+
+        <h3 class="g2-section-title" style="margin-top:1rem" x-text="t('importExport.resourceTypes', 'Resource types')"></h3>
+        <div class="g2-ie-types" style="margin-bottom:0.75rem">
+          <template x-for="rt in resourceTypes" :key="'sched-' + rt">
+            <label class="g2-field g2-field--row">
+              <input type="checkbox" class="g2-checkbox" :value="rt" x-model="schedInclude" :data-testid="'v2-ie-sched-type-' + rt" />
+              <span class="g2-cell-mono" x-text="rt"></span>
+            </label>
+          </template>
+        </div>
+
+        <fieldset class="g2-field" style="margin-bottom:0.75rem">
+          <legend x-text="t('importExport.mirrorSection', 'Mirror (optional)')"></legend>
+          <div class="g2-form-grid">
+            <label class="g2-field">
+              <span x-text="t('importExport.mirrorDatasource', 'Mirror datasource')"></span>
+              <input type="text" class="g2-input" x-model="schedMirrorDatasource" data-testid="v2-ie-sched-mirror-ds" />
+            </label>
+            <label class="g2-field">
+              <span x-text="t('importExport.mirrorPrefix', 'Mirror prefix')"></span>
+              <input type="text" class="g2-input" x-model="schedMirrorPrefix" data-testid="v2-ie-sched-mirror-prefix" />
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="g2-toolbar">
+          <button
+            type="button"
+            class="g2-btn g2-btn--primary"
+            @click="createSchedule()"
+            :disabled="schedBusy || !schedName.trim() || !schedInclude.length"
+            data-testid="v2-ie-sched-create"
+            x-text="schedBusy ? t('importExport.creatingSchedule', 'Creating…') : t('importExport.createSchedule', 'Create schedule')"
+          ></button>
+          <button type="button" class="g2-btn" @click="loadSchedules()" data-testid="v2-ie-sched-refresh">
+            ⟳ <span x-text="t('common.refresh', 'Refresh')"></span>
+          </button>
+        </div>
+        <p class="g2-error" x-show="schedulesError" x-text="schedulesError" data-testid="v2-ie-sched-error"></p>
+      </section>
+
+      <div class="g2-table-wrap">
+        <div x-show="schedulesLoading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
+        <table class="g2-table" x-show="!schedulesLoading && schedules.length" data-testid="v2-ie-schedules-table">
+          <thead>
+            <tr>
+              <th x-text="t('importExport.scheduleName', 'Name')"></th>
+              <th x-text="t('importExport.schedulePreset', 'Interval')"></th>
+              <th x-text="t('common.status', 'Status')"></th>
+              <th x-text="t('importExport.nextRunAt', 'Next run')"></th>
+              <th x-text="t('importExport.lastExportId', 'Last export')"></th>
+              <th x-text="t('importExport.lastError', 'Last error')"></th>
+              <th x-text="t('common.actions', 'Actions')"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="row in schedules" :key="row.id">
+              <tr>
+                <td class="g2-cell-mono" x-text="row.name"></td>
+                <td class="g2-cell-muted" x-text="row.schedule_preset"></td>
+                <td>
+                  <span class="g2-badge" :class="row.enabled ? 'g2-badge--ok' : 'g2-badge--neutral'" x-text="row.enabled ? 'enabled' : 'disabled'"></span>
+                </td>
+                <td class="g2-cell-muted" x-text="fmtDate(row.next_run_at)"></td>
+                <td class="g2-cell-mono" x-text="row.last_export_id ? shortId(row.last_export_id) : '—'" :title="row.last_export_id || ''"></td>
+                <td class="g2-cell-muted g2-cell-trunc" :title="row.last_error || ''" x-text="row.last_error || '—'"></td>
+                <td>
+                  <button
+                    type="button"
+                    class="g2-btn g2-btn--sm g2-btn--danger"
+                    @click="deleteSchedule(row)"
+                    data-testid="v2-ie-sched-delete"
+                    x-text="t('common.delete', 'Delete')"
+                  ></button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+        <p x-show="!schedulesLoading && !schedules.length" class="g2-empty" x-text="t('importExport.noSchedules', 'No schedules yet.')"></p>
+      </div>
+    </div>
   </div>
 
   <script is:inline>
@@ -357,6 +530,8 @@ export const prerender = true;
         secretsMode: 'omit',
         exportPassphrase: '',
         includeDependencies: true,
+        mirrorDatasource: '',
+        mirrorPrefix: '',
         exportBusy: false,
         exportError: '',
         exportJob: null,
@@ -377,18 +552,34 @@ export const prerender = true;
         imports: [],
         historyLoading: false,
         historyError: '',
+        remirrorBusy: '',
+
+        schedules: [],
+        schedulesLoading: false,
+        schedulesError: '',
+        schedBusy: false,
+        schedName: '',
+        schedPreset: '1h',
+        schedSecretsMode: 'omit',
+        schedEnabled: true,
+        schedInclude: [],
+        schedMirrorDatasource: '',
+        schedMirrorPrefix: '',
 
         t(key, fallback, params) {
           return window.t ? window.t(key, fallback, params) : (fallback || key);
         },
 
         init() {
-          this.include = this.resourceTypes.filter((t) => t !== 'app_settings');
+          const def = this.resourceTypes.filter((t) => t !== 'app_settings');
+          this.include = [...def];
+          this.schedInclude = [...def];
         },
 
         setTab(name) {
           this.tab = name;
           if (name === 'history') this.loadHistory();
+          if (name === 'schedules') this.loadSchedules();
         },
 
         presetFull() {
@@ -405,6 +596,36 @@ export const prerender = true;
           if (s === 'completed' || s === 'dry_run') return 'g2-badge--ok';
           if (s === 'failed') return 'g2-badge--danger';
           if (s === 'running' || s === 'pending') return 'g2-badge--warn';
+          return 'g2-badge--neutral';
+        },
+
+        parseMirrorMeta(row) {
+          if (!row) return null;
+          let m = row.mirror_meta;
+          if (!m) return null;
+          if (typeof m === 'string') {
+            try { m = JSON.parse(m); } catch (_e) { return null; }
+          }
+          if (!m || typeof m !== 'object') return null;
+          if (!m.status && !(m.requested && m.requested.datasource_name)) return null;
+          return m;
+        },
+
+        mirrorStatus(row) {
+          const m = this.parseMirrorMeta(row);
+          return (m && m.status) || '';
+        },
+
+        mirrorError(row) {
+          const m = this.parseMirrorMeta(row);
+          return (m && m.error) || '';
+        },
+
+        mirrorStatusClass(row) {
+          const s = this.mirrorStatus(row);
+          if (s === 'ok') return 'g2-badge--ok';
+          if (s === 'failed') return 'g2-badge--danger';
+          if (s === 'pending') return 'g2-badge--warn';
           return 'g2-badge--neutral';
         },
 
@@ -488,6 +709,15 @@ export const prerender = true;
             if (this.secretsMode === 'encrypted_payload') {
               body.passphrase = this.exportPassphrase;
             }
+            const ds = String(this.mirrorDatasource || '').trim();
+            if (ds) {
+              body.destinations = {
+                mirror: {
+                  datasource_name: ds,
+                  prefix: String(this.mirrorPrefix || '').trim(),
+                },
+              };
+            }
             const res = await fetch('/api/v1/admin/config-exports', {
               method: 'POST',
               credentials: 'include',
@@ -552,6 +782,36 @@ export const prerender = true;
           } catch (e) {
             this.exportError = e.message || String(e);
             this.historyError = e.message || String(e);
+          }
+        },
+
+        async remirrorExport(row) {
+          if (!row || !row.id) return;
+          this.historyError = '';
+          this.remirrorBusy = row.id;
+          try {
+            const body = {};
+            const meta = this.parseMirrorMeta(row);
+            if (meta && meta.requested) {
+              if (meta.requested.datasource_name) body.datasource_name = meta.requested.datasource_name;
+              if (meta.requested.prefix) body.prefix = meta.requested.prefix;
+            }
+            const res = await fetch('/api/v1/admin/config-exports/' + row.id + '/remirror', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              throw new Error(data.error || data.message || ('HTTP ' + res.status));
+            }
+            const idx = this.exports.findIndex((e) => e.id === row.id);
+            if (idx >= 0) this.exports[idx] = data;
+          } catch (e) {
+            this.historyError = e.message || String(e);
+          } finally {
+            this.remirrorBusy = '';
           }
         },
 
@@ -647,6 +907,106 @@ export const prerender = true;
             this.imports = [];
           } finally {
             this.historyLoading = false;
+          }
+        },
+
+        async loadSchedules() {
+          this.schedulesLoading = true;
+          this.schedulesError = '';
+          try {
+            const res = await fetch('/api/v1/admin/config-export-schedules?limit=50', {
+              credentials: 'include',
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              throw new Error(data.error || data.message || ('HTTP ' + res.status));
+            }
+            this.schedules = data.schedules || [];
+          } catch (e) {
+            this.schedulesError = e.message || String(e);
+            this.schedules = [];
+          } finally {
+            this.schedulesLoading = false;
+          }
+        },
+
+        async createSchedule() {
+          this.schedulesError = '';
+          const name = String(this.schedName || '').trim();
+          if (!name) {
+            this.schedulesError = this.t('importExport.scheduleName', 'Name') + ' required';
+            return;
+          }
+          if (!this.schedInclude.length) {
+            this.schedulesError = this.t('importExport.resourceTypes', 'Resource types') + ' required';
+            return;
+          }
+          this.schedBusy = true;
+          try {
+            const body = {
+              name,
+              enabled: !!this.schedEnabled,
+              schedule_preset: this.schedPreset,
+              secrets_mode: this.schedSecretsMode,
+              scope: {
+                include: this.schedInclude,
+                filters: {},
+                include_dependencies: true,
+              },
+            };
+            const ds = String(this.schedMirrorDatasource || '').trim();
+            if (ds) {
+              body.mirror = {
+                datasource_name: ds,
+                prefix: String(this.schedMirrorPrefix || '').trim(),
+              };
+            }
+            const res = await fetch('/api/v1/admin/config-export-schedules', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              throw new Error(data.error || data.message || ('HTTP ' + res.status));
+            }
+            this.schedName = '';
+            this.schedMirrorDatasource = '';
+            this.schedMirrorPrefix = '';
+            await this.loadSchedules();
+          } catch (e) {
+            this.schedulesError = e.message || String(e);
+          } finally {
+            this.schedBusy = false;
+          }
+        },
+
+        async deleteSchedule(row) {
+          if (!row || !row.id) return;
+          const ok = await window.sofiaConfirm({
+            title: this.t('importExport.deleteSchedule', 'Delete schedule'),
+            message: this.t(
+              'importExport.deleteScheduleConfirm',
+              'Delete this export schedule?'
+            ),
+            danger: true,
+            confirmText: this.t('common.delete', 'Delete'),
+          });
+          if (!ok) return;
+          this.schedulesError = '';
+          try {
+            const res = await fetch('/api/v1/admin/config-export-schedules/' + row.id, {
+              method: 'DELETE',
+              credentials: 'include',
+            });
+            if (!res.ok && res.status !== 204) {
+              const data = await res.json().catch(() => ({}));
+              throw new Error(data.error || data.message || ('HTTP ' + res.status));
+            }
+            await this.loadSchedules();
+          } catch (e) {
+            this.schedulesError = e.message || String(e);
           }
         },
       }));

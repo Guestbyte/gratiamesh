@@ -240,4 +240,5 @@ func (s *Server) startJobsAndSchedulers(ctx context.Context, role roles.Role) {
 	jobs.ScheduleKnowledgeWebSyncEvery(ctx, queries, 60*time.Second)
 	jobs.ScheduleKnowledgeMicrosoft365SyncEvery(ctx, queries, 60*time.Second)
 	jobs.ScheduleKnowledgeRSSSyncEvery(ctx, queries, 60*time.Second)
+	jobs.ScheduleConfigExportEvery(ctx, queries, 60*time.Second)
 }
