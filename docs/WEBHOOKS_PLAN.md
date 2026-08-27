@@ -24,8 +24,9 @@
 | D8 | Eventos outbound V2 día 1 | `agent_run.completed`, `agent_run.failed`, `knowledge.reindex.finished`; `background_job.failed` y resto = ampliación posterior | 2026-08-26 |
 | D9 | UI webhooks | `/v2/operate/webhooks` (pestañas inbound / outbound cuando exista Fase 2); deep-link desde ficha de agente = mejora posterior | 2026-08-26 |
 | D10 | Firma inbound V1 | Solo esquema Gratia (`X-Gratia-Signature` + `X-Gratia-Timestamp`); adapters GitHub/GitLab (`X-Hub-Signature-256`, etc.) = **1b** si UC | 2026-08-26 |
+| D11 | UX admin | **Propuesta §13** — pendiente confirmación usuario | 2026-08-27 |
 
-*Grill de alcance V1 cerrado (D1–D10).* Nuevas decisiones → añadir filas aquí + changelog §11.
+*Grill de alcance V1 cerrado (D1–D10). D11 = UX (confirmar).* Nuevas decisiones → añadir filas aquí + changelog §11.
 
 ---
 
@@ -295,14 +296,13 @@ internal/jobs/
 
 Boundary: `webhooks` **no** importa `agents` graph; solo encola vía `agentrun.ScheduleAsyncRun` / jobqueue.
 
-### 4.8 UI (mínima) — D9 = A
+### 4.8 UI (mínima) — D9 = A · detalle UX → §13 (D11)
 
-- Ruta: **`/v2/operate/webhooks`** (menú Operate, junto a Jobs/DLQ).
-- V1: lista de triggers inbound, create, rotate secret (mostrar una vez), toggle enabled, deliveries + link a agent run.
-- Fase 2: pestaña **Outbound** en la misma página (subscriptions + test + deliveries).
+- Ruta: **`/v2/operate/webhooks`** (rail Operate, entre Failed jobs y Autoscaling).
+- V1: lista inbound, dialog create/edit, secret show-once, deliveries por trigger, tab Outbound disabled.
 - Confirmaciones con `window.sofiaConfirm` (borrar / rotate).
 - i18n en/es.
-- Mejora posterior (no V1): deep-link desde ficha del agente (“Triggers que apuntan aquí”).
+- Mejora posterior: deep-link desde ficha del agente.
 
 ### 4.9 Verificación Fase 1
 
@@ -497,6 +497,7 @@ ssrf              ── ya listo ──► solo outbound
 | 2026-08-26 | D8 = A (outbound V2: agent_run completed/failed + knowledge.reindex.finished). |
 | 2026-08-26 | D9 = A (UI `/v2/operate/webhooks`). |
 | 2026-08-26 | D10 = A (solo firma Gratia en V1; adapters GitHub/GitLab = 1b). Grill D1–D10 cerrado. |
+| 2026-08-27 | D11 propuesta UX admin (§13) — pendiente confirmación. |
 
 ---
 
@@ -514,5 +515,137 @@ ssrf              ── ya listo ──► solo outbound
 | D8 | Eventos outbound | agent_run.* + reindex (A) |
 | D9 | UI | `/v2/operate/webhooks` (A) |
 | D10 | Firma | Solo Gratia V1 (A) |
+| D11 | UX detallada | **Propuesta §13** (pendiente OK) |
 
-**Siguiente cuando se retome:** promover a implementación (OpenSpec/PR) o grill de detalles de schema (`max_body_bytes`, retención de `request_body`, soft-delete).
+**Siguiente:** confirmar §13 → cerrar D11; luego implementar o grill de schema.
+
+---
+
+## 13. UX admin — propuesta (D11, pendiente confirmación)
+
+> Rol: **admin** (mismo gate que Jobs/DLQ). Shell: `V2Layout` · Alpine · `g2-*` · `sofiaConfirm`.
+
+### 13.1 Menú y navegación
+
+**Top:** `Operate`  
+**Rail izquierdo** (orden propuesto):
+
+| # | Ítem | Ruta | Notas |
+|---|------|------|-------|
+| 1 | Overview | `/v2/operate/overview` | + card/KPI “Webhooks” (triggers enabled + deliveries 24h) |
+| 2 | Jobs | `/v2/operate/jobs` | existente |
+| 3 | Failed jobs | `/v2/operate/dlq` | existente |
+| 4 | **Webhooks** | `/v2/operate/webhooks` | **nuevo** · `available: true` al ship Fase 1 |
+| 5 | Autoscaling | … | existente |
+| 6 | Metrics | … | existente |
+
+Footer / Home quick links: opcional enlace “Webhooks” junto a Jobs (misma oleada que overview).
+
+**No** aparece en Build ni Manage en V1. Deep-link desde ficha de agente = mejora posterior (D9).
+
+### 13.2 Página `/v2/operate/webhooks`
+
+```
+┌─ Webhooks ────────────────────────────────────── [Refresh] [+ New inbound trigger]
+│  Receive signed HTTP events and run agents. (subtitle)
+│
+│  [ Inbound ]  [ Outbound ]     ← tabs; Outbound V1 = disabled + “Coming in Fase 2”
+│
+│  KPIs: Triggers · Enabled · Deliveries (24h) · Failed (24h)
+│  Toolbar: search · filter status (all/enabled/disabled) · filter agent
+│
+│  Tabla inbound…
+└──────────────────────────────────────────────────────────────
+```
+
+**Tab Outbound (Fase 1):** visible pero `disabled` / empty state (“Outbound subscriptions arrive in a later release”) — evita sorpresa cuando llegue Fase 2 en la misma URL.
+
+### 13.3 Lista inbound (tabla)
+
+| Columna | Contenido |
+|---------|-----------|
+| Name | nombre del trigger |
+| Status | badge Enabled / Disabled |
+| Agent | nombre + link a `/v2/build/agents` (o playground) |
+| Endpoint | path corto `/api/v1/hooks/{id}` + botón **Copy URL** (URL absoluta del origin) |
+| Secret | `whsec_ab12…` (prefix) · no plaintext |
+| Last delivery | relative time + status badge |
+| Actions | 👁 detalle/deliveries · ✎ edit · 🔑 rotate secret · ⏻ enable/disable · 🗑 delete |
+
+Empty state: “No inbound triggers yet” + CTA New.
+
+### 13.4 Crear / editar trigger (diálogo `g2-dialog--lg`)
+
+Flujo create:
+
+1. Admin pulsa **+ New inbound trigger**.
+2. Formulario:
+   - **Name** (único, obligatorio)
+   - **Description** (opcional)
+   - **Agent** (select de agentes enabled)
+   - **Message template** (textarea; placeholders documentados: `{{body}}`, `{{body_json}}`, `{{header:Name}}`)
+   - **System prefix** (opcional, textarea corta)
+   - **Enabled** (toggle, default on)
+   - Avanzado (collapsed): `rate_limit_per_minute`, `max_body_bytes`, IP allowlist (textarea CIDR, opcional)
+3. **Create** → API crea trigger + genera secret.
+4. **Diálogo “Save this secret”** (obligatorio, no cerrable sin confirmar):
+   - Muestra `whsec_…` una vez + Copy
+   - URL completa del hook + Copy
+   - Snippet curl de ejemplo (firma Gratia) + Copy
+   - Checkbox/botón “I have stored the secret” → cierra
+5. Edit: mismos campos **sin** re-mostrar secret; rotate es acción aparte.
+
+### 13.5 Rotar secret / borrar / disable
+
+| Acción | UX |
+|--------|-----|
+| Rotate secret | `sofiaConfirm` danger → nuevo secret en diálogo “show once” (igual que create) |
+| Disable | toggle en fila o edit; sin confirm si es disable; enable libre |
+| Delete | `sofiaConfirm` danger (“Deliveries history will be removed / kept?” — ver grill schema; propuesta: **cascade delete deliveries**) |
+
+### 13.6 Detalle del trigger + deliveries
+
+Desde 👁 o click en name → **panel/dialog grande** o subvista `?trigger={id}`:
+
+- Cabecera: name, status, agent, endpoint copy, secret prefix, Edit / Rotate / Disable.
+- Sub-tabla **Deliveries:** received_at, status, http_status, agent_run (link), error.
+- Filtros: status, rango tiempo.
+- Click delivery → detalle: headers redactados, body truncado, link a agent run / jobs.
+
+No hace falta página aparte `/deliveries` en V1: todo bajo el trigger.
+
+### 13.7 Cómo configura el admin “todo” (guion funcional V1)
+
+1. Va a **Operate → Webhooks**.
+2. Crea un trigger eligiendo el **agente** y la **plantilla**.
+3. Guarda el **secret** y la **URL** en el sistema emisor (CI, Airflow, script).
+4. El emisor firma con HMAC Gratia y hace POST.
+5. En la misma pantalla ve **deliveries** y abre el **agent run** si falla o para auditar.
+6. Si compromete el secret → **Rotate**; si quiere pausar → **Disable**.
+
+Outbound (Fase 2, misma página, tab):
+
+1. Tab **Outbound** → **+ New subscription**.
+2. URL destino + eventos (`agent_run.completed` / `failed` / `knowledge.reindex.finished`) + filtros opcionales.
+3. Secret show-once + **Test** (evento `webhook.test`).
+4. Historial de deliveries outbound + Retry.
+
+### 13.8 Permisos
+
+- CRUD + rotate: **admin** (igual que `/api/v1/admin/…` jobs).
+- Endpoint público `POST /hooks/{id}`: sin sesión; solo HMAC.
+- Lectura de deliveries: admin.
+
+### 13.9 i18n / E2E
+
+- Claves `webhooks.*` en `i18n-en.json` / `i18n-es.json`.
+- E2E: rail item, create → secret dialog, copy URL, sofiaConfirm rotate/delete (`#app-confirm-ok`).
+
+### 13.10 Alternativas descartadas (para el grill)
+
+| Alt | Por qué no en V1 |
+|-----|------------------|
+| Wizard multi-step | Overkill; un dialog basta |
+| Webhooks bajo Build/Agents | Config ops + deliveries viven mejor en Operate (D9) |
+| Página solo “Deliveries” global | Útil después; V1 por trigger es suficiente |
+| Outbound oculto del todo | Mejor tab disabled para anclar IA de producto |
