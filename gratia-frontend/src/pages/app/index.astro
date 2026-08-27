@@ -169,6 +169,39 @@ export const prerender = true;
                 </template>
                 <template x-if="m.role !== 'user'">
                   <div class="app-msg__markdown" x-html="renderMarkdown(m.content || '')"></div>
+
+                  <!-- Q1.1 Thinking / reasoning toggle (G5) -->
+                  <template x-if="m.reasoningContent">
+                    <div class="app-think" :class="{ 'app-think--open': thinkingVal[m.id] }">
+                      <button
+                        type="button"
+                        class="app-think__toggle"
+                        @click="toggleThinking(m.id)"
+                        data-testid="app-thinking-toggle"
+                      >
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0-5.66 8 5 5 0 1 0 3.84 8.5A5 5 0 1 0 18.1 12 6 6 0 0 0 12 3z"/><circle cx="12" cy="15" r="1"/><path d="M12 11V6"/></svg>
+                        <span x-text="reasoningLabel(m)"></span>
+                      </button>
+                      <div x-show="thinkingVal[m.id]" x-cloak class="app-thought__body">
+                        <div class="app-msg__markdown" x-html="renderMarkdown(m.reasoningContent || '')"></div>
+                      </div>
+                    </div>
+                  </template>
+
+                  <!-- Q1.2 RAG sources / citations (G4) -->
+                  <template x-if="(m.knowledges || []).length > 0">
+                    <div class="app-sources">
+                      <template x-for="k in (m.knowledges || [])" :key="k.id || k.name">
+                        <span class="app-source" :title="k.name">
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15A2.5 2.5 0 0 0 6.5 22H20"/></svg>
+                          <span class="app-source__name" x-text="k.name"></span>
+                          <template x-if="k.chunks">
+                            <span class="app-source__meta" x-text="'· ' + k.chunks + ' chunks'"></span>
+                          </template>
+                        </span>
+                      </template>
+                    </div>
+                  </template>
                 </template>
               </template>
 
@@ -199,8 +232,8 @@ export const prerender = true;
         </article>
       </section>
 
-      <footer class="app-composer" :class="{ 'app-composer--empty': !sessionId && !busy }">
-        <div class="app-composer__box">
+      <footer class="app-composer" :class="{ 'app-composer--empty': !sessionId && !busy, 'app-composer--dragover': dragOver }">
+        <div class="app-composer__box" @dragover.prevent="dragOver = true" @dragleave="dragOver = false" @drop.prevent="onDrop($event)" @paste="onPaste($event)">
           <div class="app-composer__attachments" x-show="pendingAttachments.length" x-cloak>
             <template x-for="(a, i) in pendingAttachments" :key="a.id || i">
               <span class="app-attach">
@@ -211,10 +244,26 @@ export const prerender = true;
             </template>
           </div>
           <div class="app-composer__row">
-            <input x-ref="fileInput" type="file" accept="image/*" class="app-composer__file" title="Attach image" data-testid="app-attach-input" @change="onFiles($event)" hidden />
-            <button type="button" class="app-composer__attach" @click="pickFiles()" :disabled="busy" aria-label="Attach image" data-testid="app-attach">
+            <input x-ref="fileInput" type="file" multiple accept="image/*,.pdf,.txt,.md,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.json,.csv" class="app-composer__file" title="Attach files" data-testid="app-attach-input" @change="onFiles($event)" hidden />
+            <button type="button" class="app-composer__attach" @click="pickFiles()" :disabled="busy" aria-label="Attach files" data-testid="app-attach">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05 12.25 20.24a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.82-2.82l8.49-8.48"/></svg>
             </button>
+            <div class="app-composer__extras" x-show="sessionId">
+              <button
+                type="button"
+                class="app-composer__attach"
+                title="Export conversation (Markdown / PDF)"
+                aria-label="Export conversation"
+                data-testid="app-export"
+                @click="toggleExport()"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+              </button>
+              <div x-show="exportOpen" x-cloak class="app-export-menu">
+                <button type="button" class="app-export-menu__item" @click="doExport('md')">Markdown (.md)</button>
+                <button type="button" class="app-export-menu__item" @click="doExport('pdf')">PDF (print)</button>
+              </div>
+            </div>
             <textarea
               x-model="draft"
               rows="1"
@@ -337,6 +386,25 @@ export const prerender = true;
     .app-code__copy { border: 1px solid var(--border); background: transparent; color: var(--text-muted); border-radius: 5px; padding: 0.1rem 0.45rem; font-size: 0.7rem; cursor: pointer; }
     .app-code__copy:hover { color: var(--foreground); border-color: var(--accent); }
 
+    /* Q1.1 Thinking toggle */
+    .app-think { margin: 0.4rem 0; }
+    .app-think__toggle { display: inline-flex; align-items: center; gap: 0.4rem; border: 1px solid var(--border); background: transparent; color: var(--text-muted); border-radius: 999px; padding: 0.22rem 0.7rem; font-size: 0.75rem; cursor: pointer; }
+    .app-think__toggle:hover { color: var(--foreground); border-color: var(--accent); }
+    .app-thought__body { margin-top: 0.5rem; padding: 0.7rem 0.8rem; border-left: 3px solid var(--border); background: var(--surface); border-radius: 8px; font-size: 0.85rem; color: var(--text-muted); }
+
+    /* Q1.2 — RAG sources */
+    .app-sources { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.6rem; }
+    .app-source { display: inline-flex; align-items: center; gap: 0.3rem; border: 1px solid var(--border); background: var(--surface); color: var(--foreground); border-radius: 999px; padding: 0.2rem 0.65rem; font-size: 0.75rem; }
+    .app-source__name { font-weight: 600; }
+    .app-source__meta { color: var(--text-muted); font-size: 0.7rem; }
+
+    /* Q1.3 — export menu */
+    .app-composer__extras { position: relative; display: flex; align-items: center; flex-shrink: 0; }
+    .app-export-menu { position: absolute; bottom: 2.4rem; right: 0; z-index: 30; min-width: 150px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 28px rgb(0 0 0 / 0.25); padding: 0.3rem; }
+    .app-export-menu__item { display: block; width: 100%; text-align: left; padding: 0.45rem 0.6rem; border-radius: 6px; background: transparent; border: none; color: var(--foreground); font-size: 0.82rem; cursor: pointer; }
+    .app-export-menu__item:hover { background: var(--surface-hover); }
+    .app-composer--dragover .app-composer__box { outline: 2px dashed var(--accent); outline-offset: -6px; }
+
     .app-edit { border: 1px solid var(--border); border-radius: 10px; padding: 0.4rem; background: var(--surface); }
     .app-edit__input { width: 100%; resize: vertical; border: 1px solid var(--border); border-radius: 8px; padding: 0.5rem; background: var(--background); color: var(--foreground); font-size: 0.95rem; outline: none; font-family: inherit; }
     .app-edit__input:focus { border-color: var(--accent); }
@@ -410,6 +478,9 @@ export const prerender = true;
         renameVal: {},
         editingId: null,
         editContent: {},
+        thinkingVal: {},
+        dragOver: false,
+        exportOpen: false,
         aborter: null,
         userName: '…',
         userEmail: '',
@@ -867,15 +938,22 @@ export const prerender = true;
             sid = created;
           }
           for (const file of fileList) {
-            if (!file.type || !file.type.startsWith('image/')) { this.error = 'Only images are supported (PNG, JPEG, WebP, GIF).'; continue; }
+            if (!file || !file.name) continue;
+            if (!this.isAcceptedFile(file)) { this.error = 'Unsupported file type: ' + file.name + '.'; continue; }
             if (file.size > 25 * 1024 * 1024) { this.error = 'File too large: ' + file.name + ' (max 25 MB).'; continue; }
+            if (this.pendingAttachments.some((p) => p.name === file.name && p.size === file.size)) continue; // dedupe
             const fd = new FormData();
             fd.append('file', file);
             try {
               const res = await fetch(`/api/v1/chat/sessions/${sid}/attachments`, { method: 'POST', body: fd, credentials: 'include' });
               if (!res.ok) { this.error = 'Could not upload ' + file.name + '.'; continue; }
               const data = await res.json();
-              this.pendingAttachments.push({ id: data.id, name: data.file_name || file.name, type: data.content_type || file.type, preview: URL.createObjectURL(file), download_url: data.download_url });
+              this.pendingAttachments.push({
+                id: data.id, name: data.file_name || file.name, size: file.size,
+                type: data.content_type || file.type || 'application/octet-stream',
+                preview: this.isImageFile(file) ? URL.createObjectURL(file) : '',
+                download_url: data.download_url,
+              });
             } catch (_e) { this.error = 'Could not upload ' + file.name + '.'; }
           }
         },
@@ -950,6 +1028,76 @@ export const prerender = true;
         async copyText(t) {
           if (navigator.clipboard && navigator.clipboard.writeText) { try { await navigator.clipboard.writeText(t); } catch (_e) {} }
         },
+
+        /* ---- Q1.1 thinking / reasoning (G5) ---- */
+        toggleThinking(id) {
+          const cur = !!this.thinkingVal[id];
+          this.$set(this.thinkingVal, id, !cur);
+        },
+        reasoningLabel(m) {
+          const chars = (m.reasoningContent || '').length;
+          if (this.thinkingVal[m.id]) return 'Thinking';
+          const approxWords = Math.round(chars / 5);
+          return 'Thought for ' + Math.max(1, approxWords) + ' words';
+        },
+
+        /* ---- Q1.3 export thread / response (G9) ---- */
+        mdEscape(s) { return String(s || '').replace(/\n/g, '\n').replace(/\r/g, ''); },
+        buildThreadMarkdown() {
+          const title = this.sessionTitle(this.sessions.find((x) => x.id === this.sessionId) || {}) || 'Conversation';
+          let md = '# ' + title + '\n\n';
+          md += '> ' + (this.assistantName) + ' · ' + new Date().toLocaleString() + '\n\n';
+          md += '---\n\n';
+          for (const m of this.messages) {
+            if (m.role === 'user') {
+              md += '## ' + this.userName + '\n\n' + (m.content || '') + '\n\n';
+            } else {
+              md += '## ' + this.assistantName + '\n\n' + (m.content || '') + '\n\n';
+              if (m.reasoningContent) md += '*Thinking:*\n\n' + m.reasoningContent + '\n\n';
+              if ((m.knowledges || []).length) {
+                md += '*Sources:* ' + (m.knowledges || []).map((k) => k.name).join('; ') + '\n\n';
+              }
+            }
+          }
+          return md;
+        },
+        async exportThread(format) {
+          const md = this.buildThreadMarkdown();
+          if (format === 'md') {
+            this.download('gratia-conversation-' + (this.sessionId ? this.sessionId.slice(0, 8) : 'new') + '.md', 'text/markdown', md);
+          } else {
+            // Print-friendly window for PDF via browser print-to-PDF.
+            const html = '<!doctype html><html><head><meta charset="utf-8"><title>Conversation</title>' +
+              '<style>body{font-family:system-ui,Segoe UI,sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem;color:#1a1a1a}code{background:#f2f2f2;padding:.1em .35em;border-radius:4px;font-family:ui-monospace,monospace}pre{background:#f6f6f6;padding:.75rem;border-radius:6px;white-space:pre-wrap}blockquote{border-left:3px solid #ccc;margin:.4rem 0;padding:.2rem .8rem;color:#555}h1{font-size:1.4rem}</style></head><body>' +
+              '<button onclick="window.print()" style="margin-bottom:1.5rem;padding:.5rem 1rem">Print / Save as PDF</button>' +
+              '<div>' + this.renderMarkdown(md) + '</div></body></html>';
+            const w = window.open('', '_blank');
+            if (w) { w.document.write(html); w.document.close(); } else { this.download('gratia-conversation.md', 'text/markdown', md); }
+          }
+        },
+        download(filename, charset, content) {
+          const blob = new Blob([content], { type: charset + ';charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = filename; document.body.appendChild(a); a.click();
+          setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 200);
+        },
+        isImageFile(f) { return f && f.type && f.type.startsWith('image/'); },
+        isAcceptedFile(f) {
+          return this.isImageFile(f) || /\.(pdf|txt|md|docx?|xlsx?|pptx?|json|csv)$/i.test(f.name || '');
+        },
+        onDrop(ev) {
+          ev.preventDefault();
+          const files = ev.dataTransfer && ev.dataTransfer.files ? [...ev.dataTransfer.files] : [];
+          if (files.length && !this.busy) this.uploadFiles(files);
+        },
+        onPaste(ev) {
+          const items = ev.clipboardData && ev.clipboardData.items ? [...ev.clipboardData.items] : [];
+          const files = items.filter((it) => it.kind === 'file').map((it) => it.getAsFile()).filter(Boolean);
+          if (files.length && !this.busy) this.uploadFiles(files);
+        },
+        toggleExport() { this.exportOpen = !this.exportOpen; },
+        doExport(format) { this.exportOpen = false; this.exportThread(format); },
 
         logout() {
           fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' }).finally(() => {
