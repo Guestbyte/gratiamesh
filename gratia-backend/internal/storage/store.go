@@ -17,6 +17,7 @@ const (
 	PrefixBranding  = "branding"
 	PrefixChat      = "chat"
 	PrefixAgents    = "agents"
+	PrefixExports   = "exports"
 )
 
 // Store abstracts S3-compatible object storage.

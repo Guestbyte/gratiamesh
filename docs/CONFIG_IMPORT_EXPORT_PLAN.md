@@ -1,7 +1,8 @@
 # CONFIG_IMPORT_EXPORT_PLAN.md — Snapshot de configuración entre entornos
 
-> **Estado:** Plan de producto (sin implementación).
-> **Fecha:** 2026-08-26.
+> **Estado:** Épicas A–C implementadas (`configbundle` + crypto C + API `config-exports` + job).
+> D–G pendientes. Ver §9.
+> **Fecha:** 2026-08-26 (actualizado 2026-08-27).
 > **Relación:** Complementa y **prioriza** frente a [`GITOPS_PLAN.md`](GITOPS_PLAN.md) Fase 1.
 >   GitOps (git pull/sync continuo) queda **diferido**. Este documento es la fuente de verdad
 >   para el MVP de import/export de definiciones.
@@ -564,3 +565,5 @@ Todas cerradas para MVP:
 - **2026-08-27** — D11: mirror bucket externo vía datasource S3/MinIO existente (sin settings dedicados).
 - **2026-08-27** — D12: gold catalog (`data_products`, `glossary`) fuera del MVP.
 - **2026-08-27** — §9: plan funcional por épicas (F1–F12), tareas, hitos H1–H6.
+- **2026-08-27** — Épica A: `gratia-backend/internal/configbundle` (tipos, scope, redact A, pack tar.gz, Export from DB).
+- **2026-08-27** — Épicas B+C: AES-GCM passphrase (`crypto.go`); `config_exports` + `ExportConfigJob`; admin API create/list/get/download.

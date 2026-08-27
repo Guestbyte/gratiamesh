@@ -187,4 +187,52 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
+
+	exportIDParam := docs.PathParam("id", "UUID del config export")
+
+	s.registerRoute(http.MethodPost, "/api/v1/admin/config-exports", deps.withAdmin(http.HandlerFunc(handlers.CreateConfigExport)), &docs.Route{
+		Summary:     "Crear export de configuración",
+		Description: "Scope selectivo de definiciones. Mode omit → job async; encrypted_payload → sync con passphrase (D10).",
+		OperationID: "createConfigExport",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusAccepted:     {Description: "Export encolado (omit)", Value: docs.GenericObject()},
+			http.StatusCreated:      {Description: "Export cifrado completado", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/admin/config-exports", deps.withAdmin(http.HandlerFunc(handlers.ListConfigExports)), &docs.Route{
+		Summary:     "Listar exports de configuración",
+		OperationID: "listConfigExports",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Historial", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/admin/config-exports/{id}", deps.withAdmin(http.HandlerFunc(handlers.GetConfigExport)), &docs.Route{
+		Summary:     "Detalle de un export",
+		OperationID: "getConfigExport",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{exportIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Export", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/admin/config-exports/{id}/download", deps.withAdmin(http.HandlerFunc(handlers.DownloadConfigExport)), &docs.Route{
+		Summary:     "Descargar artefacto de export",
+		Description: "Stream del blob en S3. Modo C: blob cifrado tal cual (sin descifrar en servidor).",
+		OperationID: "downloadConfigExport",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{exportIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Archivo"},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
 }
