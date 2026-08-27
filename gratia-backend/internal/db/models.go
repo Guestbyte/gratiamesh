@@ -137,6 +137,8 @@ type GratiaAppSetting struct {
 	BrandTheme []byte `db:"brand_theme" json:"brandTheme"`
 	// When true the end-user chat shows a "Powered by GratiaMesh" label.
 	ShowPoweredBy bool `db:"show_powered_by" json:"showPoweredBy"`
+	// Default chat LLM for graph entity/relationship extraction (Bifrost). NULL = worker fallback model string.
+	EntityExtractionLLMID uuid.NullUUID `db:"entity_extraction_llm_id" json:"entityExtractionLlmId"`
 }
 
 // Platform CRUD/ops audit trail (who did what to which resource).
@@ -260,6 +262,25 @@ type GratiaChunkEmbedding struct {
 	EmbeddingDim   int32              `db:"embedding_dim" json:"embeddingDim"`
 	Embedding      pgvector.Vector    `db:"embedding" json:"embedding"`
 	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
+// Config definition export artifacts (defs-only bundles). See docs/CONFIG_IMPORT_EXPORT_PLAN.md.
+type GratiaConfigExport struct {
+	ID           uuid.UUID          `db:"id" json:"id"`
+	ActorUserID  uuid.NullUUID      `db:"actor_user_id" json:"actorUserId"`
+	Status       string             `db:"status" json:"status"`
+	SecretsMode  string             `db:"secrets_mode" json:"secretsMode"`
+	Scope        []byte             `db:"scope" json:"scope"`
+	S3Key        pgtype.Text        `db:"s3_key" json:"s3Key"`
+	ContentType  pgtype.Text        `db:"content_type" json:"contentType"`
+	ByteSize     pgtype.Int8        `db:"byte_size" json:"byteSize"`
+	Sha256       pgtype.Text        `db:"sha256" json:"sha256"`
+	ErrorMessage pgtype.Text        `db:"error_message" json:"errorMessage"`
+	MirrorMeta   []byte             `db:"mirror_meta" json:"mirrorMeta"`
+	JobID        pgtype.Int8        `db:"job_id" json:"jobId"`
+	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt    pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	CompletedAt  pgtype.Timestamptz `db:"completed_at" json:"completedAt"`
 }
 
 type GratiaConversation struct {
@@ -719,6 +740,15 @@ type GratiaTool struct {
 	UpdatedAt   pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 	GroupID     uuid.UUID          `db:"group_id" json:"groupId"`
 	Tags        []string           `db:"tags" json:"tags"`
+}
+
+// Vector embeddings for Tool RAG (name+description). See docs/PLAN_CONTEXT_POLICY.md F2.
+type GratiaToolEmbedding struct {
+	ToolID         uuid.UUID          `db:"tool_id" json:"toolId"`
+	EmbeddingModel string             `db:"embedding_model" json:"embeddingModel"`
+	EmbeddingDim   int32              `db:"embedding_dim" json:"embeddingDim"`
+	Embedding      pgvector.Vector    `db:"embedding" json:"embedding"`
+	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 }
 
 // Toolbox-style tool folders. System groups (is_system) are seed-managed; agents bind live via agent_tool_groups.

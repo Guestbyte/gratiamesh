@@ -54,6 +54,7 @@ type Querier interface {
 	CountChatSessionsActiveSince(ctx context.Context, lastActiveAt pgtype.Timestamptz) (int64, error)
 	CountChatSessionsByUser(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountChunksByKnowledge(ctx context.Context) ([]CountChunksByKnowledgeRow, error)
+	CountConfigExports(ctx context.Context) (int64, error)
 	CountDataAgentInvocations(ctx context.Context, dataAgentID uuid.UUID) (int64, error)
 	CountDataAgents(ctx context.Context) (int64, error)
 	CountDataRetrievers(ctx context.Context) (int64, error)
@@ -94,6 +95,7 @@ type Querier interface {
 	CreateChatAttachment(ctx context.Context, arg CreateChatAttachmentParams) (GratiaChatAttachment, error)
 	CreateChatSession(ctx context.Context, arg CreateChatSessionParams) (GratiaChatSession, error)
 	CreateChunk(ctx context.Context, arg CreateChunkParams) (GratiaKnowledgeChunk, error)
+	CreateConfigExport(ctx context.Context, arg CreateConfigExportParams) (GratiaConfigExport, error)
 	CreateDataAgent(ctx context.Context, arg CreateDataAgentParams) (GratiaDataAgent, error)
 	CreateDataAgentInvocation(ctx context.Context, arg CreateDataAgentInvocationParams) (GratiaDataAgentInvocation, error)
 	CreateDataRetriever(ctx context.Context, arg CreateDataRetrieverParams) (GratiaDataRetriever, error)
@@ -164,6 +166,7 @@ type Querier interface {
 	GetChatMessagesBySession(ctx context.Context, arg GetChatMessagesBySessionParams) ([]GratiaChatMessage, error)
 	GetChatSessionByID(ctx context.Context, id uuid.UUID) (GratiaChatSession, error)
 	GetChunkByID(ctx context.Context, id uuid.UUID) (GratiaKnowledgeChunk, error)
+	GetConfigExportByID(ctx context.Context, id uuid.UUID) (GratiaConfigExport, error)
 	GetConversationByPublicIDForUser(ctx context.Context, arg GetConversationByPublicIDForUserParams) (GratiaConversation, error)
 	GetDataAgentByID(ctx context.Context, id uuid.UUID) (GratiaDataAgent, error)
 	GetDataAgentByIndicator(ctx context.Context, indicator string) (GratiaDataAgent, error)
@@ -243,6 +246,7 @@ type Querier interface {
 	ListChatMessagesForModel(ctx context.Context, arg ListChatMessagesForModelParams) ([]GratiaChatMessage, error)
 	ListChatSessions(ctx context.Context, arg ListChatSessionsParams) ([]GratiaChatSession, error)
 	ListChunksByKnowledgeID(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaKnowledgeChunk, error)
+	ListConfigExports(ctx context.Context, arg ListConfigExportsParams) ([]GratiaConfigExport, error)
 	ListConversationItems(ctx context.Context, conversationID uuid.UUID) ([]GratiaConversationItem, error)
 	ListDataAgentInvocations(ctx context.Context, arg ListDataAgentInvocationsParams) ([]GratiaDataAgentInvocation, error)
 	ListDataAgents(ctx context.Context, arg ListDataAgentsParams) ([]GratiaDataAgent, error)
@@ -336,6 +340,9 @@ type Querier interface {
 	UpdateChatMessageTelemetry(ctx context.Context, arg UpdateChatMessageTelemetryParams) error
 	UpdateChatSessionActivity(ctx context.Context, arg UpdateChatSessionActivityParams) error
 	UpdateChatSessionTitle(ctx context.Context, arg UpdateChatSessionTitleParams) error
+	UpdateConfigExportCompleted(ctx context.Context, arg UpdateConfigExportCompletedParams) (GratiaConfigExport, error)
+	UpdateConfigExportFailed(ctx context.Context, arg UpdateConfigExportFailedParams) (GratiaConfigExport, error)
+	UpdateConfigExportRunning(ctx context.Context, arg UpdateConfigExportRunningParams) (GratiaConfigExport, error)
 	UpdateDataAgent(ctx context.Context, arg UpdateDataAgentParams) (GratiaDataAgent, error)
 	UpdateDataAgentStatus(ctx context.Context, arg UpdateDataAgentStatusParams) (GratiaDataAgent, error)
 	UpdateDataRetriever(ctx context.Context, arg UpdateDataRetrieverParams) (GratiaDataRetriever, error)

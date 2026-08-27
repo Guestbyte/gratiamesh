@@ -24,13 +24,13 @@ import (
 )
 
 const (
-	defaultPollInterval          = 500 * time.Millisecond
-	maxPollInterval              = 5 * time.Second
-	defaultMaxConcurrentJobs     = int(appsettings.MaxConcurrentJobsDefault)
-	jobHeartbeatInterval         = 15 * time.Second
-	jobOrphanReclaimSecs         = 120 // running but never heartbeated after claim
-	jobStaleReclaimSecs          = 900 // no heartbeat update (long work or zombie)
-	reconcileBifrostStaleSecs    = 240 // kind-specific: Bifrost bulk sync can run several minutes
+	defaultPollInterval       = 500 * time.Millisecond
+	maxPollInterval           = 5 * time.Second
+	defaultMaxConcurrentJobs  = int(appsettings.MaxConcurrentJobsDefault)
+	jobHeartbeatInterval      = 15 * time.Second
+	jobOrphanReclaimSecs      = 120 // running but never heartbeated after claim
+	jobStaleReclaimSecs       = 900 // no heartbeat update (long work or zombie)
+	reconcileBifrostStaleSecs = 240 // kind-specific: Bifrost bulk sync can run several minutes
 )
 
 // Runner polls gratia.background_jobs and executes workers.
@@ -386,6 +386,8 @@ func (r *Runner) workerFor(kind string) func(context.Context, *Job) error {
 		return (&discoverKnowledgeWorker{q: r.Queries}).Work
 	case KindAutoscaleReconcile:
 		return (&AutoscaleWorker{Queries: r.Queries}).Work
+	case KindExportConfig:
+		return (&ExportConfigWorker{Queries: r.Queries}).Work
 	default:
 		return nil
 	}
