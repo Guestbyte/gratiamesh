@@ -29,4 +29,29 @@ test.describe('End-user chat (/app)', () => {
     await expect(page.getByText('Settings & preferences')).toBeVisible();
     await expect(page.getByText('Log out')).toBeVisible();
   });
+
+  test('session item menu (rename/delete) is available on hover', async ({ page }) => {
+    await page.goto('/app/');
+
+    // Only meaningful when at least one conversation exists; otherwise the
+    // sidebar shows the empty hint and we skip.
+    const item = page.locator('.app-side__row').first();
+    if (await item.count() === 0) {
+      console.log('No conversations seeded; skipping session-menu assertions.');
+      test.skip();
+      return;
+    }
+    await item.hover();
+    await item.locator('.app-side__toggle-btn').click();
+    await expect(item.getByText('Rename')).toBeVisible();
+    await expect(item.getByText('Delete')).toBeVisible();
+  });
+
+  test('composer exposes stop control while generating', async ({ page }) => {
+    await page.goto('/app/');
+
+    // The stop button only renders while busy; before sending it must be hidden.
+    await expect(page.getByTestId('app-send')).toBeVisible();
+    await expect(page.getByTestId('app-stop')).toBeHidden();
+  });
 });

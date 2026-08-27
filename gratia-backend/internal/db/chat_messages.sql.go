@@ -34,6 +34,20 @@ func (q *Queries) CountChatMessagesBySession(ctx context.Context, sessionID uuid
 	return count, err
 }
 
+const deleteChatMessagesAfterOrd = `-- name: DeleteChatMessagesAfterOrd :exec
+DELETE FROM gratia.chat_messages WHERE session_id = $1 AND ord > $2
+`
+
+type DeleteChatMessagesAfterOrdParams struct {
+	SessionID uuid.UUID `db:"session_id" json:"sessionId"`
+	Ord       int32     `db:"ord" json:"ord"`
+}
+
+func (q *Queries) DeleteChatMessagesAfterOrd(ctx context.Context, arg DeleteChatMessagesAfterOrdParams) error {
+	_, err := q.db.Exec(ctx, deleteChatMessagesAfterOrd, arg.SessionID, arg.Ord)
+	return err
+}
+
 const deleteChatMessagesBySession = `-- name: DeleteChatMessagesBySession :exec
 DELETE FROM gratia.chat_sessions WHERE id = $1
 `
@@ -360,6 +374,45 @@ func (q *Queries) ListChatMessagesForModel(ctx context.Context, arg ListChatMess
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateChatMessageContent = `-- name: UpdateChatMessageContent :one
+UPDATE gratia.chat_messages
+SET content = $3
+WHERE id = $1 AND session_id = $2
+RETURNING id, session_id, ord, role, content, tool_calls, tool_call_id, tokens_in, tokens_out, metadata, created_at, reasoning_content, input_tokens, output_tokens, total_tokens, knowledge_refs, model_used, agent_used
+`
+
+type UpdateChatMessageContentParams struct {
+	ID        uuid.UUID `db:"id" json:"id"`
+	SessionID uuid.UUID `db:"session_id" json:"sessionId"`
+	Content   string    `db:"content" json:"content"`
+}
+
+func (q *Queries) UpdateChatMessageContent(ctx context.Context, arg UpdateChatMessageContentParams) (GratiaChatMessage, error) {
+	row := q.db.QueryRow(ctx, updateChatMessageContent, arg.ID, arg.SessionID, arg.Content)
+	var i GratiaChatMessage
+	err := row.Scan(
+		&i.ID,
+		&i.SessionID,
+		&i.Ord,
+		&i.Role,
+		&i.Content,
+		&i.ToolCalls,
+		&i.ToolCallID,
+		&i.TokensIn,
+		&i.TokensOut,
+		&i.Metadata,
+		&i.CreatedAt,
+		&i.ReasoningContent,
+		&i.InputTokens,
+		&i.OutputTokens,
+		&i.TotalTokens,
+		&i.KnowledgeRefs,
+		&i.ModelUsed,
+		&i.AgentUsed,
+	)
+	return i, err
 }
 
 const updateChatMessageTelemetry = `-- name: UpdateChatMessageTelemetry :exec

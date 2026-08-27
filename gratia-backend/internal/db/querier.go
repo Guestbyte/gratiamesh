@@ -118,6 +118,7 @@ type Querier interface {
 	DeleteAgentToolGroup(ctx context.Context, arg DeleteAgentToolGroupParams) error
 	DeleteBackgroundJobAdmin(ctx context.Context, id int64) (int64, error)
 	DeleteBackgroundJobsAdminByFilter(ctx context.Context, arg DeleteBackgroundJobsAdminByFilterParams) (int64, error)
+	DeleteChatMessagesAfterOrd(ctx context.Context, arg DeleteChatMessagesAfterOrdParams) error
 	DeleteChatMessagesBySession(ctx context.Context, id uuid.UUID) error
 	DeleteChatSession(ctx context.Context, id uuid.UUID) error
 	DeleteChunksByKnowledgeID(ctx context.Context, knowledgeID uuid.UUID) error
@@ -331,6 +332,7 @@ type Querier interface {
 	UpdateAgentRunStatus(ctx context.Context, arg UpdateAgentRunStatusParams) (GratiaAgentRun, error)
 	UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsParams) (GratiaAppSetting, error)
 	UpdateBifrostSyncState(ctx context.Context, arg UpdateBifrostSyncStateParams) error
+	UpdateChatMessageContent(ctx context.Context, arg UpdateChatMessageContentParams) (GratiaChatMessage, error)
 	UpdateChatMessageTelemetry(ctx context.Context, arg UpdateChatMessageTelemetryParams) error
 	UpdateChatSessionActivity(ctx context.Context, arg UpdateChatSessionActivityParams) error
 	UpdateChatSessionTitle(ctx context.Context, arg UpdateChatSessionTitleParams) error
