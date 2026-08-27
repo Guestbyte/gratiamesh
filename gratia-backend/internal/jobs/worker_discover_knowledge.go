@@ -112,9 +112,9 @@ func (w *discoverKnowledgeWorker) Work(ctx context.Context, job *Job) error {
 	}
 
 	details, _ := json.Marshal(map[string]any{
-		"documents_scanned":   counts["documents"],
-		"findings_upserted":   counts["findings"],
-		"graph_collections":   counts["graph_collections"],
+		"documents_scanned": counts["documents"],
+		"findings_upserted": counts["findings"],
+		"graph_collections": counts["graph_collections"],
 		"requested_profile": profile,
 		"scan_profile":      runProfile,
 		"duration_ms":       time.Since(start).Milliseconds(),

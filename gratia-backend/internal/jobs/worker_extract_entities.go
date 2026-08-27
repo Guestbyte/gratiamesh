@@ -32,13 +32,13 @@ type ExtractEntitiesJobArgs struct {
 // enqueues a GraphMutationJob with the resulting ops.
 type extractEntitiesWorker struct {
 	q    *db.Queries
-	load func(ctx context.Context, graphKnowledgeID, sourceKnowledgeID, chunkID uuid.UUID) (chunkText, knowledgeName, schemaHint, promptTemplate string, entityTypes, relTypes []string, err error)
+	load func(ctx context.Context, graphKnowledgeID, sourceKnowledgeID, chunkID uuid.UUID) (chunkText, knowledgeName, schemaHint, promptTemplate, extractionLLMID string, entityTypes, relTypes []string, err error)
 	llm  func() textgraphsvc.LLMClient
 }
 
 func newExtractEntitiesWorker(q *db.Queries) *extractEntitiesWorker {
 	return &extractEntitiesWorker{
-		q: q,
+		q:    q,
 		load: loadChunkForExtraction,
 		llm:  defaultExtractLLMClient,
 	}
@@ -65,7 +65,7 @@ func (w *extractEntitiesWorker) Work(ctx context.Context, job *Job) error {
 	}
 
 	start := time.Now()
-	chunkText, knowledgeName, schemaHint, promptTemplate, entityTypes, relTypes, err := w.load(
+	chunkText, knowledgeName, schemaHint, promptTemplate, extractionLLMID, entityTypes, relTypes, err := w.load(
 		ctx, args.GraphKnowledgeID, sourceID, args.ChunkID,
 	)
 	if err != nil {
@@ -78,17 +78,19 @@ func (w *extractEntitiesWorker) Work(ctx context.Context, job *Job) error {
 	}
 	userPrompt := textgraphsvc.RenderUserMessage(promptTemplate, knowledgeName, schemaHint, entityTypes, relTypes, chunkText)
 
+	modelID := resolveEntityExtractionModel(ctx, w.q, extractionLLMID)
 	llmClient := w.llm()
 	result, resp, err := textgraphsvc.Extract(ctx, llmClient, textgraphsvc.CompletionRequest{
 		SystemPrompt: systemPrompt,
 		UserPrompt:   userPrompt,
+		Model:        modelID,
 		JSONMode:     true,
 		Temperature:  0.0,
 	})
 	if err != nil {
 		classifyAndCount(err)
-		log.Printf("[ExtractEntities] job_id=%d graph=%s chunk=%s err=%v elapsed=%s",
-			job.ID, args.GraphKnowledgeID, args.ChunkID, err, time.Since(start).Round(time.Millisecond))
+		log.Printf("[ExtractEntities] job_id=%d graph=%s chunk=%s model=%s err=%v elapsed=%s",
+			job.ID, args.GraphKnowledgeID, args.ChunkID, modelID, err, time.Since(start).Round(time.Millisecond))
 		if textgraphsvc.IsPermanent(err) {
 			return fmt.Errorf("%w: %v", ErrPermanent, err)
 		}
@@ -114,9 +116,9 @@ func (w *extractEntitiesWorker) Work(ctx context.Context, job *Job) error {
 		return fmt.Errorf("enqueue extraction: %w", err)
 	}
 
-	log.Printf("[ExtractEntities] job_id=%d graph=%s chunk=%s ops=%d in=%d out=%d elapsed=%s",
+	log.Printf("[ExtractEntities] job_id=%d graph=%s chunk=%s ops=%d in=%d out=%d model=%s elapsed=%s",
 		job.ID, args.GraphKnowledgeID, args.ChunkID,
-		len(ops), resp.TokensIn, resp.TokensOut,
+		len(ops), resp.TokensIn, resp.TokensOut, modelID,
 		time.Since(start).Round(time.Millisecond))
 	return nil
 }
@@ -138,25 +140,25 @@ func classifyAndCount(err error) {
 func loadChunkForExtraction(
 	ctx context.Context,
 	graphKnowledgeID, sourceKnowledgeID, chunkID uuid.UUID,
-) (chunkText, knowledgeName, schemaHint, promptTemplate string, entityTypes, relTypes []string, err error) {
+) (chunkText, knowledgeName, schemaHint, promptTemplate, extractionLLMID string, entityTypes, relTypes []string, err error) {
 	q := db.New(db.Pool)
 	if q == nil {
-		return "", "", "", "", nil, nil, fmt.Errorf("db not configured")
+		return "", "", "", "", "", nil, nil, fmt.Errorf("db not configured")
 	}
 	graphKnow, err := q.GetKnowledgeByID(ctx, graphKnowledgeID)
 	if err != nil {
-		return "", "", "", "", nil, nil, fmt.Errorf("get graph knowledge: %w", err)
+		return "", "", "", "", "", nil, nil, fmt.Errorf("get graph knowledge: %w", err)
 	}
 	if graphKnow.SourceType != "graph" {
-		return "", "", "", "", nil, nil, fmt.Errorf("not a graph collection")
+		return "", "", "", "", "", nil, nil, fmt.Errorf("not a graph collection")
 	}
 	cfg := graphsvc.ParseConfig(graphKnow.GraphConfig)
 	chunk, err := q.GetChunkByID(ctx, chunkID)
 	if err != nil {
-		return "", "", "", "", nil, nil, fmt.Errorf("load chunk: %w", err)
+		return "", "", "", "", "", nil, nil, fmt.Errorf("load chunk: %w", err)
 	}
 	if chunk.KnowledgeID != sourceKnowledgeID {
-		return "", "", "", "", nil, nil, fmt.Errorf("chunk knowledge mismatch")
+		return "", "", "", "", "", nil, nil, fmt.Errorf("chunk knowledge mismatch")
 	}
-	return chunk.Content, graphKnow.Name, cfg.SchemaHint, cfg.PromptTemplate, cfg.AllowedEntityTypes, cfg.AllowedRelTypes, nil
+	return chunk.Content, graphKnow.Name, cfg.SchemaHint, cfg.PromptTemplate, cfg.ExtractionLLMID, cfg.AllowedEntityTypes, cfg.AllowedRelTypes, nil
 }

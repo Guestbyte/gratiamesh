@@ -28,15 +28,15 @@ import (
 // wider than what the admin needs to expose the tuning knobs the
 // worker reads (extraction_llm_id, allowed_entity_types, etc.).
 type extractionConfigResponse struct {
-	PromptTemplate            string   `json:"prompt_template"`
-	DefaultPrompt            string   `json:"default_prompt"`
-	AllowedEntityTypes       []string `json:"allowed_entity_types"`
-	AllowedRelTypes          []string `json:"allowed_rel_types"`
-	ExtractionLLMID           *uuid.UUID `json:"extraction_llm_id"`
-	ExtractionMaxEntities    int        `json:"extraction_max_entities_per_chunk"`
-	ExtractionMaxRels         int        `json:"extraction_max_relationships_per_chunk"`
-	EntityEmbeddingEnabled   bool       `json:"entity_embedding_enabled"`
-	EntityEmbeddingLLMID     *uuid.UUID `json:"entity_embedding_llm_id"`
+	PromptTemplate         string     `json:"prompt_template"`
+	DefaultPrompt          string     `json:"default_prompt"`
+	AllowedEntityTypes     []string   `json:"allowed_entity_types"`
+	AllowedRelTypes        []string   `json:"allowed_rel_types"`
+	ExtractionLLMID        *uuid.UUID `json:"extraction_llm_id"`
+	ExtractionMaxEntities  int        `json:"extraction_max_entities_per_chunk"`
+	ExtractionMaxRels      int        `json:"extraction_max_relationships_per_chunk"`
+	EntityEmbeddingEnabled bool       `json:"entity_embedding_enabled"`
+	EntityEmbeddingLLMID   *uuid.UUID `json:"entity_embedding_llm_id"`
 }
 
 // GetExtractionConfig GET /api/v1/knowledge/{id}/graph/extraction-config
@@ -59,19 +59,24 @@ func GetExtractionConfig(w http.ResponseWriter, r *http.Request) {
 
 	cfg := graphsvc.ParseConfig(know.GraphConfig)
 	resp := extractionConfigResponse{
-		PromptTemplate:          cfg.PromptTemplate,
-		DefaultPrompt:           textgraphsvc.RenderDefaultPrompt(know.Name, cfg.SchemaHint, cfg.AllowedEntityTypes, cfg.AllowedRelTypes),
-		AllowedEntityTypes:      cfg.AllowedEntityTypes,
-		AllowedRelTypes:         cfg.AllowedRelTypes,
-		ExtractionMaxEntities:   cfg.ExtractionMaxEntities,
-		ExtractionMaxRels:        cfg.ExtractionMaxRels,
-		EntityEmbeddingEnabled:  cfg.EntityEmbeddingEnabled,
+		PromptTemplate:         cfg.PromptTemplate,
+		DefaultPrompt:          textgraphsvc.RenderDefaultPrompt(know.Name, cfg.SchemaHint, cfg.AllowedEntityTypes, cfg.AllowedRelTypes),
+		AllowedEntityTypes:     cfg.AllowedEntityTypes,
+		AllowedRelTypes:        cfg.AllowedRelTypes,
+		ExtractionMaxEntities:  cfg.ExtractionMaxEntities,
+		ExtractionMaxRels:      cfg.ExtractionMaxRels,
+		EntityEmbeddingEnabled: cfg.EntityEmbeddingEnabled,
+	}
+	if id := strings.TrimSpace(cfg.ExtractionLLMID); id != "" {
+		if parsed, err := uuid.Parse(id); err == nil {
+			resp.ExtractionLLMID = &parsed
+		}
 	}
 	if know.EmbeddingLLMID.Valid {
 		id := know.EmbeddingLLMID.UUID
 		resp.EntityEmbeddingLLMID = &id
 	}
-	httpx.WriteJSON(w, http.StatusOK,  resp)
+	httpx.WriteJSON(w, http.StatusOK, resp)
 }
 
 // PutExtractionConfig PUT /api/v1/knowledge/{id}/graph/extraction-config
@@ -87,13 +92,13 @@ func PutExtractionConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		PromptTemplate         *string  `json:"prompt_template"`
-		AllowedEntityTypes     []string `json:"allowed_entity_types"`
-		AllowedRelTypes        []string `json:"allowed_rel_types"`
+		PromptTemplate         *string    `json:"prompt_template"`
+		AllowedEntityTypes     []string   `json:"allowed_entity_types"`
+		AllowedRelTypes        []string   `json:"allowed_rel_types"`
 		ExtractionLLMID        *uuid.UUID `json:"extraction_llm_id"`
-		ExtractionMaxEntities  *int     `json:"extraction_max_entities_per_chunk"`
-		ExtractionMaxRels       *int     `json:"extraction_max_relationships_per_chunk"`
-		EntityEmbeddingEnabled *bool    `json:"entity_embedding_enabled"`
+		ExtractionMaxEntities  *int       `json:"extraction_max_entities_per_chunk"`
+		ExtractionMaxRels      *int       `json:"extraction_max_relationships_per_chunk"`
+		EntityEmbeddingEnabled *bool      `json:"entity_embedding_enabled"`
 		EntityEmbeddingLLMID   *uuid.UUID `json:"entity_embedding_llm_id"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024)).Decode(&body); err != nil {
@@ -135,6 +140,13 @@ func PutExtractionConfig(w http.ResponseWriter, r *http.Request) {
 	if body.EntityEmbeddingEnabled != nil {
 		cfg.EntityEmbeddingEnabled = *body.EntityEmbeddingEnabled
 	}
+	if body.ExtractionLLMID != nil {
+		if *body.ExtractionLLMID == uuid.Nil {
+			cfg.ExtractionLLMID = ""
+		} else {
+			cfg.ExtractionLLMID = body.ExtractionLLMID.String()
+		}
+	}
 	raw, _ := json.Marshal(cfg)
 	if _, err := q.UpdateKnowledgeGraphConfig(ctx, db.UpdateKnowledgeGraphConfigParams{
 		ID:          knowledgeID,
@@ -162,7 +174,7 @@ func PutExtractionConfig(w http.ResponseWriter, r *http.Request) {
 			_ = jobs.EnqueueReembedGraphEntities(ctx, q, knowledgeID)
 		}
 	}
-	httpx.WriteJSON(w, http.StatusOK,  map[string]any{"ok": true})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 // PostExtractionConfigTest POST /api/v1/knowledge/{id}/graph/extraction-config/test
@@ -206,7 +218,7 @@ func PostExtractionConfigTest(w http.ResponseWriter, r *http.Request) {
 	// Bifrost round-trip from a UI button. Instead we return the prompt
 	// the worker WOULD send so the admin can see the rendered text. The
 	// UI shows "Run preview" as a separate action when Bifrost is wired.
-	httpx.WriteJSON(w, http.StatusOK,  map[string]any{
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"prompt_preview": prompt + body.Text,
 		"warning":        "preview-only: live LLM round-trip is performed by the worker, not this endpoint",
 	})

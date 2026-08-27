@@ -136,6 +136,9 @@ func appSettingsView(row db.GratiaAppSetting) map[string]any {
 	if row.ExtractionOcrLLMID.Valid {
 		out["extraction_ocr_llm_id"] = row.ExtractionOcrLLMID.UUID.String()
 	}
+	if row.EntityExtractionLLMID.Valid {
+		out["entity_extraction_llm_id"] = row.EntityExtractionLLMID.UUID.String()
+	}
 	return out
 }
 
@@ -192,6 +195,7 @@ func settingsPatchHasFields(p appsettings.Patch) bool {
 		p.ExtractionOCRLLMID != nil ||
 		p.ExtractionOCRConfig != nil ||
 		p.ExtractionMaxBytes != nil ||
+		p.EntityExtractionLLMID != nil ||
 		p.AutoscalingConfig != nil ||
 		p.BrandTheme != nil ||
 		p.ShowPoweredBy != nil
@@ -219,7 +223,7 @@ func settingsPatchSummary(p appsettings.Patch) string {
 	add("default_agent_token_quota", p.DefaultAgentTokenQuota != nil)
 	add("default_llm_token_quota", p.DefaultLLMTokenQuota != nil)
 	add("token_quota_timezone", p.TokenQuotaTimezone != nil)
-	add("extraction", p.ExtractionMode != nil || p.ExtractionOCREnabled != nil || p.ExtractionOCRLLMID != nil || p.ExtractionOCRConfig != nil || p.ExtractionMaxBytes != nil)
+	add("extraction", p.ExtractionMode != nil || p.ExtractionOCREnabled != nil || p.ExtractionOCRLLMID != nil || p.ExtractionOCRConfig != nil || p.ExtractionMaxBytes != nil || p.EntityExtractionLLMID != nil)
 	add("autoscaling_config", p.AutoscalingConfig != nil)
 	add("brand_theme", p.BrandTheme != nil)
 	add("show_powered_by", p.ShowPoweredBy != nil)

@@ -37,14 +37,15 @@ type AppSettingsResponse struct {
 	AvatarURL                 string `json:"avatar_url,omitempty"`
 	AvatarStorage             string `json:"avatar_storage,omitempty"`
 	// Extraction (Fase 1 of PLAN_EXTRACTION_INTERNAL.md).
-	ExtractionMode       string          `json:"extraction_mode"`
-	ExtractionOCREnabled bool            `json:"extraction_ocr_enabled"`
-	ExtractionOCRLLMID   string          `json:"extraction_ocr_llm_id,omitempty"`
-	ExtractionOCRConfig  json.RawMessage `json:"extraction_ocr_config"`
-	ExtractionMaxBytes   int64           `json:"extraction_max_bytes"`
-	AutoscalingConfig    json.RawMessage `json:"autoscaling_config"`
-	BrandTheme           json.RawMessage `json:"brand_theme,omitempty"`
-	ShowPoweredBy        bool            `json:"show_powered_by"`
+	ExtractionMode        string          `json:"extraction_mode"`
+	ExtractionOCREnabled  bool            `json:"extraction_ocr_enabled"`
+	ExtractionOCRLLMID    string          `json:"extraction_ocr_llm_id,omitempty"`
+	ExtractionOCRConfig   json.RawMessage `json:"extraction_ocr_config"`
+	ExtractionMaxBytes    int64           `json:"extraction_max_bytes"`
+	EntityExtractionLLMID string          `json:"entity_extraction_llm_id,omitempty"`
+	AutoscalingConfig     json.RawMessage `json:"autoscaling_config"`
+	BrandTheme            json.RawMessage `json:"brand_theme,omitempty"`
+	ShowPoweredBy         bool            `json:"show_powered_by"`
 }
 
 func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
@@ -86,6 +87,9 @@ func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
 	}
 	if row.ExtractionOcrLLMID.Valid {
 		resp.ExtractionOCRLLMID = row.ExtractionOcrLLMID.UUID.String()
+	}
+	if row.EntityExtractionLLMID.Valid {
+		resp.EntityExtractionLLMID = row.EntityExtractionLLMID.UUID.String()
 	}
 	if resp.TokenQuotaTimezone == "" {
 		resp.TokenQuotaTimezone = "UTC"
