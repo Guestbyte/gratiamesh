@@ -31,6 +31,15 @@ LIMIT $2 OFFSET $3;
 -- name: DeleteChatMessagesBySession :exec
 DELETE FROM gratia.chat_sessions WHERE id = $1;
 
+-- name: DeleteChatMessagesAfterOrd :exec
+DELETE FROM gratia.chat_messages WHERE session_id = $1 AND ord > $2;
+
+-- name: UpdateChatMessageContent :one
+UPDATE gratia.chat_messages
+SET content = $3
+WHERE id = $1 AND session_id = $2
+RETURNING *;
+
 -- name: ListChatMessages :many
 SELECT * FROM gratia.chat_messages
 WHERE session_id = $1

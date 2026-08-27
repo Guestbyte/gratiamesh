@@ -103,4 +103,28 @@ func (s *Server) registerChatRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodPost, "/api/v1/chat/sessions/{id}/attachments", deps.withAuth(http.HandlerFunc(handlers.UploadChatAttachment)), nil)
 
 	s.registerRoute(http.MethodGet, "/api/v1/chat/attachments/{id}", deps.withAuth(http.HandlerFunc(handlers.GetChatAttachment)), nil)
+
+	s.registerRoute(http.MethodPatch, "/api/v1/chat/sessions/{id}/messages/{msgId}", deps.withAuth(http.HandlerFunc(handlers.UpdateChatMessage)), &docs.Route{
+		Summary:     "Update chat message",
+		Description: "Rewrites a message's content (edit-and-regenerate, end-user UI).",
+		OperationID: "updateChatMessage",
+		Tags:        []string{"Chat"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Updated message", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/chat/sessions/{id}/truncate", deps.withAuth(http.HandlerFunc(handlers.TruncateChatMessages)), &docs.Route{
+		Summary:     "Truncate chat messages",
+		Description: "Deletes all messages after a user message to fork/regenerate a conversation (end-user UI).",
+		OperationID: "truncateChatMessages",
+		Tags:        []string{"Chat"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Truncated", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
 }

@@ -78,6 +78,7 @@ type EnhancedMessage struct {
 type EnhancedListResponse struct {
 	SessionID string            `json:"sessionId"`
 	Messages  []EnhancedMessage `json:"messages"`
+	HasMore   bool              `json:"hasMore"`
 }
 
 func formatHumanTime(now time.Time, t time.Time) string {
@@ -262,7 +263,21 @@ func parseLegacyToolCalls(raw []byte) []ToolCallInfo {
 }
 
 // ListChatMessagesEnhanced devuelve mensajes con metadata enriquecida
+// Opciones de paginación: ?limit (default 200) y ?offset (default 0).
+// El historial largo se carga de atrás hacia adelante (ver G7 en el plan de paridad).
 func ListChatMessagesEnhanced(w http.ResponseWriter, r *http.Request) {
+	limit, offset := 200, 0
+	if v := r.URL.Query().Get("limit"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 2000 {
+			limit = n
+		}
+	}
+	if v := r.URL.Query().Get("offset"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			offset = n
+		}
+	}
+
 	sessionID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
@@ -306,18 +321,24 @@ func ListChatMessagesEnhanced(w http.ResponseWriter, r *http.Request) {
 
 	messages, err := queries.ListChatMessages(ctx, db.ListChatMessagesParams{
 		SessionID: sessionID,
-		Limit:     1000,
-		Offset:    0,
+		Limit:     int32(limit + 1),
+		Offset:    int32(offset),
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/chat_messages_enhanced", err)
 		return
 	}
 
+	hasMore := len(messages) > limit
+	if hasMore {
+		messages = messages[:limit]
+	}
+
 	now := time.Now()
 	response := EnhancedListResponse{
 		SessionID: sessionID.String(),
 		Messages:  make([]EnhancedMessage, 0, len(messages)),
+		HasMore:   hasMore,
 	}
 
 	for _, m := range messages {

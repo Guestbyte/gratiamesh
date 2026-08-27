@@ -37,15 +37,38 @@ export const prerender = true;
           <p class="app-side__hint">No conversations yet.</p>
         </template>
         <template x-for="s in filteredSessions" :key="s.id">
-          <button
-            type="button"
-            class="app-side__item"
-            :class="{ 'app-side__item--active': s.id === sessionId }"
-            @click="openSession(s.id)"
-            :title="sessionTitle(s)"
-          >
-            <span class="app-side__item-title" x-text="sessionTitle(s)"></span>
-          </button>
+          <div class="app-side__row" :class="{ 'app-side__row--active': s.id === sessionId }">
+            <template x-if="renamingId === s.id">
+              <form class="app-rename" @submit.prevent="commitRename(s.id)">
+                <input x-model="renameVal[s.id]" class="app-input" @keydown.escape="renamingId=''" autofocus />
+              </form>
+            </template>
+            <template x-if="renamingId !== s.id">
+              <button
+                type="button"
+                class="app-side__item"
+                @click="openSession(s.id)"
+                :title="sessionTitle(s)"
+              >
+                <span class="app-side__item-title" x-text="sessionTitle(s)"></span>
+              </button>
+            </template>
+            <div class="app-side__act" x-show="renamingId !== s.id">
+              <button
+                type="button"
+                class="app-side__toggle-btn"
+                aria-label="Conversation options"
+                @click="toggleItemMenu(s.id)"
+                data-testid="app-item-menu"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+              </button>
+              <div x-show="itemMenu === s.id" x-cloak @click.outside="itemMenu = ''" class="app-item-menu">
+                <button type="button" class="app-item-menu__item" @click="startRename(s.id)">Rename</button>
+                <button type="button" class="app-item-menu__item app-item-menu__item--danger" @click="confirmDelete(s.id)">Delete</button>
+              </div>
+            </div>
+          </div>
         </template>
       </nav>
 
@@ -90,12 +113,65 @@ export const prerender = true;
       </template>
 
       <section class="app-transcript" x-show="sessionId" x-cloak x-ref="transcript">
-        <template x-for="m in messages" :key="m.id || 'm' + $index">
+        <button
+          type="button"
+          class="app-load-earlier"
+          x-show="hasMore"
+          x-cloak
+          @click="loadEarlier()"
+          data-testid="app-load-earlier"
+        >
+          Load earlier messages
+        </button>
+
+        <template x-for="(m, mi) in messages" :key="m.id || 'm' + mi">
           <article class="app-msg" :class="m.role === 'user' ? 'app-msg--user' : 'app-msg--assistant'">
             <div class="app-msg__avatar" x-text="m.role === 'user' ? userInitial : assistantAvatar"></div>
             <div class="app-msg__body">
-              <div class="app-msg__role" x-text="m.role === 'user' ? 'You' : assistantName"></div>
-              <div class="app-msg__text" x-text="m.content || ''"></div>
+              <div class="app-msg__head">
+                <span class="app-msg__role" x-text="m.role === 'user' ? 'You' : assistantName"></span>
+                <span class="app-msg__actions">
+                  <template x-if="m.role !== 'user' && m.content">
+                    <button type="button" class="app-act" @click="copyMessage(m)" data-testid="app-copy" title="Copy message" aria-label="Copy message">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    </button>
+                  </template>
+                  <template x-if="m.role !== 'user' && m.content && !busy && mi === messages.length - 1">
+                    <button type="button" class="app-act" @click="regenerateLast(mi)" data-testid="app-regen" title="Regenerate" aria-label="Regenerate">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/></svg>
+                    </button>
+                  </template>
+                  <template x-if="m.role === 'user' && !busy">
+                    <button type="button" class="app-act" @click="beginEdit(mi)" data-testid="app-edit" title="Edit message" aria-label="Edit message">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg>
+                    </button>
+                  </template>
+                </span>
+              </div>
+
+              <!-- Edit mode (user) -->
+              <div x-show="editingId === m.id" x-cloak class="app-edit">
+                <textarea
+                  x-model="editContent[m.id]"
+                  class="app-edit__input"
+                  rows="3"
+                  data-testid="app-edit-input"
+                ></textarea>
+                <div class="app-edit__actions">
+                  <button type="button" class="app-edit__btn" @click="saveEdit(m)" data-testid="app-edit-save">Save & resend</button>
+                  <button type="button" class="app-edit__btn app-edit__btn--ghost" @click="cancelEdit(m.id)">Cancel</button>
+                </div>
+              </div>
+              <!-- Normal display (hidden while editing this message) -->
+              <template x-if="editingId !== m.id">
+                <template x-if="m.role === 'user'">
+                  <div class="app-msg__text" x-text="m.content || ' '"></div>
+                </template>
+                <template x-if="m.role !== 'user'">
+                  <div class="app-msg__markdown" x-html="renderMarkdown(m.content || '')"></div>
+                </template>
+              </template>
+
               <div class="app-msg__attachments" x-show="(m.attachments || []).length" x-cloak>
                 <template x-for="(att, ai) in (m.attachments || [])" :key="ai">
                   <div class="app-msg__att" :title="att.file_name || att.name || 'attachment'">
@@ -114,7 +190,7 @@ export const prerender = true;
           </article>
         </template>
 
-        <article class="app-msg app-msg--assistant" x-show="busy" x-cloak>
+        <article class="app-msg app-msg--assistant" x-show="busy && !streaming" x-cloak>
           <div class="app-msg__avatar" x-text="assistantAvatar"></div>
           <div class="app-msg__body">
             <div class="app-msg__role" x-text="assistantName"></div>
@@ -145,14 +221,28 @@ export const prerender = true;
               class="app-composer__input"
               placeholder="Send a message…"
               @keydown="onKeydown($event)"
+              @input.debounce.250ms="persistDraft()"
               :disabled="busy"
               data-testid="app-input"
             ></textarea>
+
+            <button
+              type="button"
+              class="app-composer__send app-composer__send--stop"
+              @click="stopGeneration()"
+              x-show="busy"
+              aria-label="Stop generating"
+              data-testid="app-stop"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+            </button>
+
             <button
               type="button"
               class="app-composer__send"
               @click="send()"
-              :disabled="busy || (!draft.trim() && !pendingAttachments.length)"
+              x-show="!busy"
+              :disabled="(!draft.trim() && !pendingAttachments.length)"
               data-testid="app-send"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
@@ -167,105 +257,134 @@ export const prerender = true;
 
   <style>
     /* End-user chat layout — compact, approachable, mobile-friendly. */
-    .app {
-      display: flex;
-      height: 100vh;
-      height: 100dvh;
-      background: var(--background);
-      color: var(--foreground);
-      overflow: hidden;
-    }
-    .app-side {
-      width: 260px;
-      flex-shrink: 0;
-      display: flex;
-      flex-direction: column;
-      border-right: 1px solid var(--border);
-      background: var(--surface);
-    }
+    .app { display: flex; height: 100vh; height: 100dvh; background: var(--background); color: var(--foreground); overflow: hidden; }
+    .app-side { width: 260px; flex-shrink: 0; display: flex; flex-direction: column; border-right: 1px solid var(--border); background: var(--surface); }
     .app-side__brand { display: flex; align-items: center; gap: 0.5rem; padding: 0.9rem 1rem; font-weight: 700; }
     .app-side__avatar { width: 28px; height: 28px; border-radius: 8px; object-fit: cover; }
-    .app-side__logo {
-      width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
-      background: var(--accent); color: #fff; font-weight: 800;
-    }
+    .app-side__logo { width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--accent); color: #fff; font-weight: 800; }
     .app-side__name { font-size: 0.95rem; }
-    .app-side__new { margin: 0.25rem 1rem 0.75rem; display:flex; align-items:center; gap:0.5rem; justify-content:center; padding: 0.55rem; border:1px solid var(--border); border-radius:10px; background: var(--accent); color:#fff; font-weight:600; cursor:pointer; }
+    .app-side__new { margin: 0.25rem 1rem 0.75rem; display: flex; align-items: center; gap: 0.5rem; justify-content: center; padding: 0.55rem; border: 1px solid var(--border); border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
     .app-side__new:hover { opacity: 0.92; }
     .app-side__search { padding: 0 1rem 0.5rem; }
-    .app-input { width:100%; padding:0.5rem 0.65rem; border:1px solid var(--border); border-radius:8px; background:var(--background); color:var(--foreground); outline:none; }
+    .app-input { width: 100%; padding: 0.5rem 0.65rem; border: 1px solid var(--border); border-radius: 8px; background: var(--background); color: var(--foreground); outline: none; }
     .app-input:focus { border-color: var(--accent); }
-    .app-side__list { flex:1; overflow-y:auto; padding: 0 0.5rem; }
-    .app-side__hint { padding:0.75rem 0.5rem; font-size:0.8rem; color:var(--text-muted); }
-    .app-side__item { display:block; width:100%; text-align:left; padding:0.5rem 0.6rem; border-radius:8px; background:transparent; border:none; color:var(--foreground); font-size:0.85rem; cursor:pointer; }
-    .app-side__item:hover { background: var(--surface-hover); }
-    .app-side__item--active { background: var(--surface-hover); font-weight:600; }
-    .app-side__item-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block; }
-    .app-side__foot { border-top:1px solid var(--border); padding:0.75rem 1rem; position:relative; }
-    .app-side__user { width:34px; height:34px; border-radius:50%; border:none; cursor:pointer; background: var(--accent); color:#fff; font-weight:700; }
-    .app-side__user-avatar { display:flex; width:100%; height:100%; align-items:center; justify-content:center; }
-    .app-menu { position:absolute; bottom:3.5rem; left:1rem; width:220px; background:var(--surface); border:1px solid var(--border); border-radius:12px; box-shadow:0 12px 32px rgb(0 0 0 / 0.25); padding:0.5rem; z-index:20; }
-    .app-menu__name { font-weight:700; font-size:0.9rem; padding:0.25rem 0.5rem; }
-    .app-menu__email { font-size:0.78rem; color:var(--text-muted); padding:0 0.5rem 0.5rem; }
-    .app-menu__item { display:block; width:100%; text-align:left; padding:0.5rem; border-radius:8px; background:transparent; border:none; color:var(--foreground); font-size:0.85rem; cursor:pointer; }
+    .app-side__list { flex: 1; overflow-y: auto; padding: 0 0.5rem; }
+    .app-side__hint { padding: 0.75rem 0.5rem; font-size: 0.8rem; color: var(--text-muted); }
+    .app-side__row { display: flex; align-items: center; border-radius: 8px; position: relative; }
+    .app-side__row:hover { background: var(--surface-hover); }
+    .app-side__row--active { background: var(--surface-hover); }
+    .app-side__item { flex: 1; min-width: 0; text-align: left; padding: 0.5rem 0.3rem 0.5rem 0.6rem; background: transparent; border: none; color: var(--foreground); font-size: 0.85rem; cursor: pointer; }
+    .app-side__row--active .app-side__item { font-weight: 600; }
+    .app-side__item-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+    .app-side__act { display: flex; align-items: center; flex-shrink: 0; margin-right: 0.3rem; }
+    .app-side__toggle-btn { width: 26px; height: 26px; border-radius: 6px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .app-side__toggle-btn:hover { background: var(--surface-hover); color: var(--foreground); }
+    .app-item-menu { position: absolute; right: 0.4rem; top: 2rem; z-index: 30; min-width: 120px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 28px rgb(0 0 0 / 0.25); padding: 0.3rem; }
+    .app-item-menu__item { display: block; width: 100%; text-align: left; padding: 0.45rem 0.6rem; border-radius: 6px; background: transparent; border: none; color: var(--foreground); font-size: 0.82rem; cursor: pointer; }
+    .app-item-menu__item:hover { background: var(--surface-hover); }
+    .app-item-menu__item--danger { color: var(--danger, #e5484d); }
+    .app-rename { flex: 1; padding: 0.2rem 0.3rem; }
+    .app-side__foot { border-top: 1px solid var(--border); padding: 0.75rem 1rem; position: relative; }
+    .app-side__user { width: 34px; height: 34px; border-radius: 50%; border: none; cursor: pointer; background: var(--accent); color: #fff; font-weight: 700; }
+    .app-side__user-avatar { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; }
+    .app-menu { position: absolute; bottom: 3.5rem; left: 1rem; width: 220px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 32px rgb(0 0 0 / 0.25); padding: 0.5rem; z-index: 20; }
+    .app-menu__name { font-weight: 700; font-size: 0.9rem; padding: 0.25rem 0.5rem; }
+    .app-menu__email { font-size: 0.78rem; color: var(--text-muted); padding: 0 0.5rem 0.5rem; }
+    .app-menu__item { display: block; width: 100%; text-align: left; padding: 0.5rem; border-radius: 8px; background: transparent; border: none; color: var(--foreground); font-size: 0.85rem; cursor: pointer; }
     .app-menu__item:hover { background: var(--surface-hover); }
     .app-menu__item--danger { color: var(--danger, #e5484d); }
 
-    .app-main { flex:1; display:flex; flex-direction:column; min-width:0; }
-    .app-empty { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1rem; padding:2rem; text-align:center; }
-    .app-empty__brand { display:flex; align-items:center; gap:0.6rem; font-weight:800; }
-    .app-empty__logo { width:44px; height:44px; border-radius:12px; display:flex; align-items:center; justify-content:center; background:var(--accent); color:#fff; font-size:1.4rem; }
-    .app-empty__name { font-size:1.5rem; }
-    .app-empty__sub { color:var(--text-muted); font-size:0.9rem; margin:0.25rem 0; }
-    .app-empty__agents { display:flex; flex-wrap:wrap; gap:0.5rem; justify-content:center; margin-top:0.75rem; }
-    .app-chip { display:flex; align-items:center; gap:0.5rem; padding:0.5rem 0.85rem; border:1px solid var(--border); border-radius:999px; background:var(--surface); color:var(--foreground); cursor:pointer; font-size:0.85rem; }
+    .app-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .app-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 2rem; text-align: center; }
+    .app-empty__brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 800; }
+    .app-empty__logo { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--accent); color: #fff; font-size: 1.4rem; }
+    .app-empty__name { font-size: 1.5rem; }
+    .app-empty__sub { color: var(--text-muted); font-size: 0.9rem; margin: 0.25rem 0; }
+    .app-empty__agents { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; margin-top: 0.75rem; }
+    .app-chip { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.85rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--foreground); cursor: pointer; font-size: 0.85rem; }
     .app-chip:hover { border-color: var(--accent); }
-    .app-chip__avatar { width:24px; height:24px; border-radius:50%; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; font-size:0.75rem; }
+    .app-chip__avatar { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; }
 
-    .app-transcript { flex:1; overflow-y:auto; padding:1.5rem 1rem; max-width:760px; width:100%; margin:0 auto; }
-    .app-msg { display:flex; gap:0.75rem; margin-bottom:1.5rem; }
-    .app-msg__avatar { width:32px; height:32px; border-radius:8px; flex-shrink:0; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; }
+    .app-transcript { flex: 1; overflow-y: auto; padding: 1.5rem 1rem; max-width: 760px; width: 100%; margin: 0 auto; scroll-behavior: smooth; }
+    .app-load-earlier { display: block; margin: 0 auto 1.25rem; padding: 0.4rem 0.9rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--foreground); font-size: 0.8rem; cursor: pointer; }
+    .app-load-earlier:hover { border-color: var(--accent); }
+    .app-msg { display: flex; gap: 0.75rem; margin-bottom: 1.5rem; }
+    .app-msg__avatar { width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; }
     .app-msg--user .app-msg__avatar { background: var(--accent-2, var(--accent)); }
-    .app-msg__role { font-size:0.78rem; font-weight:700; margin-bottom:0.3rem; color:var(--text-muted); }
-    .app-msg__text { white-space:pre-wrap; word-break:break-word; font-size:0.95rem; line-height:1.55; }
-    .app-msg__attachments { display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.5rem; }
-    .app-msg__att { max-width:240px; }
-    .app-msg__img { max-width:240px; max-height:180px; border-radius:10px; border:1px solid var(--border); display:block; object-fit:cover; }
-    .app-msg__att-name { font-size:0.8rem; color:var(--accent); }
-    .app-msg__text--typing { color:var(--text-muted); }
+    .app-msg__body { min-width: 0; flex: 1; }
+    .app-msg__head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.3rem; }
+    .app-msg__role { font-size: 0.78rem; font-weight: 700; color: var(--text-muted); }
+    .app-msg__actions { display: inline-flex; align-items: center; gap: 0.2rem; opacity: 0; transition: opacity 0.15s; }
+    .app-msg:hover .app-msg__actions { opacity: 1; }
+    .app-act { width: 26px; height: 26px; border-radius: 6px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .app-act:hover { background: var(--surface-hover); color: var(--foreground); }
+    .app-msg__text { white-space: pre-wrap; word-break: break-word; font-size: 0.95rem; line-height: 1.55; }
+    .app-msg__markdown { font-size: 0.95rem; line-height: 1.6; word-break: break-word; }
+    .app-msg__markdown p { margin: 0 0 0.6rem; } .app-msg__markdown p:last-child { margin-bottom: 0; }
+    .app-msg__markdown h1, .app-msg__markdown h2, .app-msg__markdown h3,
+    .app-msg__markdown h4, .app-msg__markdown h5, .app-msg__markdown h6 { margin: 0.9rem 0 0.4rem; line-height: 1.3; font-weight: 700; }
+    .app-msg__markdown h1 { font-size: 1.25rem; } .app-msg__markdown h2 { font-size: 1.15rem; }
+    .app-msg__markdown h3 { font-size: 1.05rem; } .app-msg__markdown h4 { font-size: 1rem; }
+    .app-msg__markdown ul, .app-msg__markdown ol { margin: 0.4rem 0 0.7rem; padding-left: 1.4rem; }
+    .app-msg__markdown li { margin: 0.2rem 0; }
+    .app-msg__markdown blockquote { border-left: 3px solid var(--border); margin: 0.4rem 0; padding: 0.2rem 0.8rem; color: var(--text-muted); }
+    .app-msg__markdown a { color: var(--accent); text-decoration: underline; }
+    .app-msg__markdown :not(pre) > code { background: var(--surface-hover); border-radius: 4px; padding: 0.1em 0.35em; font-size: 0.88em; }
+    .app-code { margin: 0.6rem 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); }
+    .app-code__head { display: flex; align-items: center; justify-content: space-between; padding: 0.3rem 0.6rem; background: var(--surface-hover); font-size: 0.72rem; color: var(--text-muted); }
+    .app-code pre { margin: 0; padding: 0.7rem 0.8rem; overflow-x: auto; }
+    .app-code code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.84rem; white-space: pre; }
+    .app-code__copy { border: 1px solid var(--border); background: transparent; color: var(--text-muted); border-radius: 5px; padding: 0.1rem 0.45rem; font-size: 0.7rem; cursor: pointer; }
+    .app-code__copy:hover { color: var(--foreground); border-color: var(--accent); }
+
+    .app-edit { border: 1px solid var(--border); border-radius: 10px; padding: 0.4rem; background: var(--surface); }
+    .app-edit__input { width: 100%; resize: vertical; border: 1px solid var(--border); border-radius: 8px; padding: 0.5rem; background: var(--background); color: var(--foreground); font-size: 0.95rem; outline: none; font-family: inherit; }
+    .app-edit__input:focus { border-color: var(--accent); }
+    .app-edit__actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.5rem; }
+    .app-edit__btn { padding: 0.4rem 0.8rem; border: none; border-radius: 8px; background: var(--accent); color: #fff; font-size: 0.82rem; cursor: pointer; }
+    .app-edit__btn--ghost { background: transparent; color: var(--foreground); border: 1px solid var(--border); }
+
+    .app-msg__attachments { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+    .app-msg__att { max-width: 240px; }
+    .app-msg__img { max-width: 240px; max-height: 180px; border-radius: 10px; border: 1px solid var(--border); display: block; object-fit: cover; }
+    .app-msg__att-name { font-size: 0.8rem; color: var(--accent); }
+    .app-msg__text--typing { color: var(--text-muted); }
     .app-dots span { animation: appBlink 1.2s infinite; }
-    .app-dots span:nth-child(2){ animation-delay:0.2s; }
-    .app-dots span:nth-child(3){ animation-delay:0.4s; }
-    @keyframes appBlink { 0%,100%{opacity:0.2} 50%{opacity:1} }
+    .app-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .app-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes appBlink { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
 
-    .app-composer { padding:0.75rem 1.5rem 1.25rem; max-width:760px; width:100%; margin:0 auto; }
-    .app-composer__box { display:flex; flex-direction:column; gap:0.4rem; background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:0.5rem 0.6rem; box-shadow:0 4px 20px rgb(0 0 0 / 0.12); }
-    .app-composer__row { display:flex; align-items:flex-end; gap:0.6rem; }
-    .app-composer__attachments { display:flex; flex-wrap:wrap; gap:0.4rem; }
-    .app-attach { display:inline-flex; align-items:center; gap:0.35rem; background:var(--background); border:1px solid var(--border); border-radius:8px; padding:0.2rem 0.45rem; font-size:0.78rem; }
-    .app-attach__thumb { width:22px; height:22px; border-radius:4px; object-fit:cover; }
-    .app-attach__name { max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .app-attach__remove { background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:1rem; line-height:1; padding:0 0.15rem; }
-    .app-attach__remove:hover { color:var(--danger, #e5484d); }
-    .app-composer__file { display:none; }
-    .app-composer__attach { width:34px; height:38px; border-radius:10px; border:none; background:transparent; color:var(--text-muted); cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
-    .app-composer__attach:hover { color:var(--accent); background:var(--surface-hover); }
-    .app-composer__attach:disabled { opacity:0.5; cursor:not-allowed; }
-    .app-composer__input { flex:1; resize:none; border:none; background:transparent; color:var(--foreground); font-size:0.95rem; outline:none; max-height:140px; line-height:1.4; }
-    .app-composer__send { width:38px; height:38px; border-radius:10px; border:none; background:var(--accent); color:#fff; cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
-    .app-composer__send:disabled { opacity:0.5; cursor:not-allowed; }
-    .app-composer__error { color:var(--danger, #e5484d); font-size:0.82rem; margin:0.5rem 0 0; }
-    .app-composer__powered { text-align:center; font-size:0.72rem; color:var(--text-muted); margin:0.6rem 0 0; }
+    .app-composer { padding: 0.75rem 1.5rem 1.25rem; max-width: 760px; width: 100%; margin: 0 auto; }
+    .app-composer__box { display: flex; flex-direction: column; gap: 0.4rem; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 0.5rem 0.6rem; box-shadow: 0 4px 20px rgb(0 0 0 / 0.12); }
+    .app-composer__row { display: flex; align-items: flex-end; gap: 0.6rem; }
+    .app-composer__attachments { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .app-attach { display: inline-flex; align-items: center; gap: 0.35rem; background: var(--background); border: 1px solid var(--border); border-radius: 8px; padding: 0.2rem 0.45rem; font-size: 0.78rem; }
+    .app-attach__thumb { width: 22px; height: 22px; border-radius: 4px; object-fit: cover; }
+    .app-attach__name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .app-attach__remove { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 1rem; line-height: 1; padding: 0 0.15rem; }
+    .app-attach__remove:hover { color: var(--danger, #e5484d); }
+    .app-composer__file { display: none; }
+    .app-composer__attach { width: 34px; height: 38px; border-radius: 10px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .app-composer__attach:hover { color: var(--accent); background: var(--surface-hover); }
+    .app-composer__attach:disabled { opacity: 0.5; cursor: not-allowed; }
+    .app-composer__input { flex: 1; resize: none; border: none; background: transparent; color: var(--foreground); font-size: 0.95rem; outline: none; max-height: 140px; line-height: 1.4; }
+    .app-composer__send { width: 38px; height: 38px; border-radius: 10px; border: none; background: var(--accent); color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .app-composer__send--stop { background: var(--danger, #e5484d); }
+    .app-composer__send:disabled { opacity: 0.5; cursor: not-allowed; }
+    .app-composer__error { color: var(--danger, #e5484d); font-size: 0.82rem; margin: 0.5rem 0 0; }
+    .app-composer__powered { text-align: center; font-size: 0.72rem; color: var(--text-muted); margin: 0.6rem 0 0; }
 
-    [x-cloak] { display:none !important; }
+    [x-cloak] { display: none !important; }
+    @media (hover: none) { .app-msg__actions { opacity: 1; } }
     @media (max-width: 640px) {
       .app-side { width: 200px; }
-      .app-side__name, .app-composer__powered { display:none; }
+      .app-side__name, .app-composer__powered { display: none; }
     }
     @media (max-width: 480px) {
       .app-side { width: 64px; }
-      .app-side__brand, .app-side__new, .app-side__search, .app-side__item { display:none; }
-      .app-side__foot { border-top:none; }
+      .app-side__brand, .app-side__new, .app-side__search { display: none; }
+      .app-side__item-title, .app-side__toggle-btn { display: none; }
+      .app-side__foot { border-top: none; }
     }
   </style>
 
@@ -279,11 +398,19 @@ export const prerender = true;
         agents: [],
         agentsLoaded: false,
         messages: [],
+        hasMore: false,
         draft: '',
         busy: false,
+        streaming: false,
         error: '',
         pendingAttachments: [],
         profileOpen: false,
+        itemMenu: '',
+        renamingId: null,
+        renameVal: {},
+        editingId: null,
+        editContent: {},
+        aborter: null,
         userName: '…',
         userEmail: '',
         userInitial: '?',
@@ -297,7 +424,7 @@ export const prerender = true;
           return this.sessions.filter((s) => this.sessionTitle(s).toLowerCase().includes(q));
         },
         get assistantName() { return (this.defaultAgent && this.defaultAgent.name) || 'Assistant'; },
-        get assistantAvatar() { return (this.assistantName || 'A').slice(0,1).toUpperCase(); },
+        get assistantAvatar() { return (this.assistantName || 'A').slice(0, 1).toUpperCase(); },
 
         attUrl(id) { return id ? '/api/v1/chat/attachments/' + id : ''; },
 
@@ -307,16 +434,85 @@ export const prerender = true;
           return 'New conversation';
         },
 
+        // --- Markdown rendering (safe: escape, then transform) ---
+        escapeHTML(s) {
+          return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        },
+        inlineMarkup(s) {
+          let h = this.escapeHTML(s)
+            .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+            .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+          h = h.replace(/(^|[^*\s])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+            .replace(/~~([^~\n]+)~~/g, '<del>$1</del>')
+            .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+          return h;
+        },
+        renderMarkdown(md) {
+          if (!md) return '';
+          const lines = String(md).split('\n');
+          let html = '', inCode = false, inUl = false, inOl = false, codeLang = '';
+          for (const raw of lines) {
+            if (/^\s*```/.test(raw)) {
+              if (inCode) { html += '</code></pre></div>'; inCode = false; }
+              else { codeLang = raw.replace(/^\s*```/, '').trim(); html += '<div class="app-code"><div class="app-code__head"><span>' + this.escapeHTML(codeLang) + '</span><button type="button" class="app-code__copy" data-code>Copy</button></div><pre><code>'; inCode = true; }
+              continue;
+            }
+            if (inCode) { html += this.escapeHTML(raw) + '\n'; continue; }
+            const line = raw.replace(/\s+$/, '');
+            let h = line.match(/^(#{1,4})\s+(.*)$/);
+            if (h) { html += '<h' + (h[1].length + 1) + '>' + this.inlineMarkup(h[2]) + '</h' + (h[1].length + 1) + '>'; continue; }
+            if (/^>\s?/.test(line)) { html += '<blockquote>' + this.inlineMarkup(line.replace(/^>\s?/, '')) + '</blockquote>'; continue; }
+            if (/^\s*[-*+]\s+/.test(line)) { if (!inUl) { html += '<ul>'; inUl = true; } html += '<li>' + this.inlineMarkup(line.replace(/^\s*[-*+]\s+/, '')) + '</li>'; continue; }
+            if (/^\s*\d+\.\s+/.test(line)) { if (!inOl) { html += '<ol>'; inOl = true; } html += '<li>' + this.inlineMarkup(line.replace(/^\s*\d+\.\s+/, '')) + '</li>'; continue; }
+            if (inUl) { html += '</ul>'; inUl = false; }
+            if (inOl) { html += '</ol>'; inOl = false; }
+            if (!line.trim()) continue;
+            html += '<p>' + this.inlineMarkup(line) + '</p>';
+          }
+          if (inCode) html += '</code></pre></div>';
+          if (inUl) html += '</ul>';
+          if (inOl) html += '</ol>';
+          return html;
+        },
+
+        // --- drafts (multi-thread persistence, G12) ---
+        draftKey() { return 'gratia.app.draft.' + (this.sessionId || 'new'); },
+        persistDraft() {
+          this.$nextTick(() => { try { localStorage.setItem(this.draftKey(), this.draft || ''); } catch (_e) {} });
+        },
+        loadDraft() {
+          try { return localStorage.getItem(this.draftKey()) || ''; } catch (_e) { return ''; }
+        },
+        clearDraftStorage() {
+          try { localStorage.removeItem(this.draftKey()); } catch (_e) {}
+        },
+
         async init() {
           await this.loadMe();
           this.loadAgents();
           this.loadBranding();
+          // bind copy for code blocks
+          this.$nextTick(() => this.bindCodeCopy());
           await this.loadSessions();
           const qs = new URLSearchParams(location.search);
           if (qs.get('session')) this.openSession(qs.get('session'));
+          else this.draft = this.loadDraft();
           this.focusInput();
         },
 
+        bindCodeCopy() {
+          const el = this.$refs && this.$refs.transcript;
+          if (!el) return;
+          el.addEventListener('click', (ev) => {
+            const btn = ev.target && ev.target.closest('[data-code]');
+            if (btn) {
+              const codeEl = btn.closest('.app-code') && btn.closest('.app-code').querySelector('code');
+              if (codeEl) { this.copyText(codeEl.textContent || ''); btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Copy'; }, 1500); }
+            }
+          });
+        },
+
+        /* ---- init data ---- */
         async loadMe() {
           try {
             const res = await fetch('/api/v1/auth/me', { credentials: 'include' });
@@ -325,14 +521,14 @@ export const prerender = true;
             const name = u.name || u.email || 'user';
             this.userName = name;
             this.userEmail = u.email || '';
-            this.userInitial = name.slice(0,1).toUpperCase();
+            this.userInitial = name.slice(0, 1).toUpperCase();
             this.locale = (u.preferences && u.preferences.locale) || 'en';
             if (u.preferences && u.preferences.default_agent_id) {
               this.defaultAgent = { id: u.preferences.default_agent_id };
             }
+            window.__gmMe = u;
           } catch (_e) { window.location.replace('/app/login'); }
         },
-
         async loadSessions() {
           try {
             const res = await fetch('/api/v1/chat/sessions', { credentials: 'include' });
@@ -342,7 +538,6 @@ export const prerender = true;
           } catch (_e) {}
           this.sessionsLoaded = true;
         },
-
         async loadAgents() {
           try {
             const res = await fetch('/api/v1/agents', { credentials: 'include' });
@@ -356,7 +551,6 @@ export const prerender = true;
             }
           } finally { this.agentsLoaded = true; }
         },
-
         async loadBranding() {
           try {
             const res = await fetch('/api/v1/branding', { credentials: 'include', cache: 'no-store' });
@@ -379,40 +573,71 @@ export const prerender = true;
           if (!this.sessionId) this.newChat();
         },
 
+        /* ---- session navigation ---- */
         async newChat() {
+          this.persistDraft();
           this.sessionId = '';
           this.messages = [];
+          this.hasMore = false;
           this.error = '';
+          this.editingId = null;
           this.clearPending();
+          this.draft = this.loadDraft();
           history.replaceState({}, '', '/app/');
           this.focusInput();
         },
-
         async openSession(id) {
+          this.persistDraft();
           this.sessionId = id;
           history.replaceState({}, '', '/app/?session=' + id);
           this.error = '';
+          this.messages = [];
+          this.hasMore = false;
+          this.editingId = null;
+          this.draft = this.loadDraft();
           try {
-            const res = await fetch(`/api/v1/chat/sessions/${id}/messages`, { credentials: 'include' });
-            if (!res.ok) { this.error = 'Could not load conversation.'; return; }
-            const data = await res.json();
+            const data = await this._loadMessages(0);
+            if (!data) { this.error = 'Could not load conversation.'; return; }
             this.messages = data.messages || [];
+            this.hasMore = !!data.hasMore;
             const s = this.sessions.find((x) => x.id === id);
             if (s && s.agentId && !this.defaultAgent) this.defaultAgent = { id: s.agentId };
           } catch (_e) { this.error = 'Could not load conversation.'; }
           this.$nextTick(() => this.scrollBottom());
         },
+        async _loadMessages(offset) {
+          const res = await fetch(`/api/v1/chat/sessions/${this.sessionId}/messages?offset=${offset}&limit=200`, { credentials: 'include' });
+          if (!res.ok) return null;
+          return res.json().catch(() => null);
+        },
+        async loadEarlier() {
+          if (this.busy) return;
+          const offset = this.messages.length;
+          try {
+            const data = await this._loadMessages(offset);
+            if (!data) { this.error = 'Could not load older messages.'; return; }
+            const older = data.messages || [];
+            const el = this.$refs && this.$refs.transcript;
+            const anchor = el ? el.scrollHeight : 0;
+            this.messages = older.concat(this.messages);
+            this.hasMore = !!data.hasMore;
+            this.$nextTick(() => { if (el) el.scrollTop = el.scrollHeight - anchor; });
+          } catch (_e) {}
+        },
 
+        /* ---- conversation run ---- */
         async send() {
           const text = this.draft.trim();
           const attIds = this.pendingAttachments.map((a) => a.id).filter(Boolean);
           if ((!text && !attIds.length) || this.busy) return;
           this.error = '';
           this.draft = '';
+          this.clearDraftStorage();
           const pendingSnap = [...this.pendingAttachments];
           this.pendingAttachments = [];
           this.messages.push({ role: 'user', content: text || ' ', id: 'u' + Date.now(), attachments: pendingSnap });
           this.busy = true;
+          this.streaming = false;
           this.scrollBottom();
 
           let sid = this.sessionId;
@@ -423,30 +648,7 @@ export const prerender = true;
               sid = await this.createSession(agent);
               if (!sid) { await this.rollback(text); return; }
             }
-
-            const session = this.sessions.find((x) => x.id === sid);
-            const agentId = session?.agentId || this.defaultAgent?.id || null;
-            const body = { message: text || ' ', attachment_ids: attIds };
-
-            let ok;
-            if (agentId) {
-              const runRes = await fetch(`/api/v1/agents/${agentId}/run?stream=1`, {
-                method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-                body: JSON.stringify(Object.assign({}, body, { session_id: sid, stream: true })),
-              });
-              ok = await this.consumeSSE(runRes);
-            } else {
-              const runRes = await fetch(`/api/v1/chat/sessions/${sid}/run`, {
-                method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-                body: JSON.stringify(body),
-              });
-              ok = await runRes.ok;
-              if (ok) {
-                const data = await runRes.json().catch(() => ({}));
-                if (data.response) this.messages.push({ role: 'assistant', content: data.response });
-              }
-            }
-            if (ok) await this.refreshAfterSend(sid);
+            await this.runConversation(sid, text, attIds);
           } catch (e) {
             this.error = 'Something went wrong sending your message.';
             await this.rollback(text);
@@ -454,47 +656,61 @@ export const prerender = true;
             this.focusInput();
           }
         },
+        async runConversation(sid, text, attIds) {
+          const session = this.sessions.find((x) => x.id === sid);
+          const agentId = session?.agentId || this.defaultAgent?.id || null;
+          const body = { message: text || ' ', attachment_ids: attIds || [] };
 
-        async rollback(text) {
-          this.messages = this.messages.filter((m) => !(m.role === 'user' && m.content === text && !m.id));
-          this.busy = false;
-          this.draft = text;
-          this.scrollBottom();
-        },
-
-        async refreshAfterSend(sid) {
-          try {
-            this.busy = false;
-            const res = await fetch(`/api/v1/chat/sessions/${sid}/messages`, { credentials: 'include' });
-            if (res.ok) {
-              const data = await res.json();
-              this.messages = data.messages || [];
+          let ok;
+          if (agentId) {
+            const runRes = await fetch(`/api/v1/agents/${agentId}/run?stream=1`, {
+              method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+              body: JSON.stringify(Object.assign({}, body, { session_id: sid, stream: true })),
+            });
+            ok = await this._consume(runRes, sid);
+          } else {
+            const runRes = await fetch(`/api/v1/chat/sessions/${sid}/run`, {
+              method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+              body: JSON.stringify(body),
+            });
+            ok = await runRes.ok;
+            if (ok) {
+              const data = await runRes.json().catch(() => ({}));
+              if (data.response) {
+                this.streaming = true;
+                this.messages.push({ role: 'assistant', content: data.response });
+              }
             }
-          } catch (_e) {}
-          await this.loadSessions();
-          this.$nextTick(() => this.scrollBottom());
+          }
+          if (ok) {
+            await this.refreshAfterSend(sid);
+          } else {
+            this.busy = false;
+          }
         },
-
-        async consumeSSE(res) {
+        // consumes SSE or JSON; appends a streaming assistant bubble
+        async _consume(res, sid) {
           if (!res.ok) {
             const t = await res.text().catch(() => '');
-            if (t) { this.error = t.slice(0, 120); return false; }
+            if (t) this.error = t.slice(0, 120);
             return false;
           }
           const ct = res.headers.get('content-type') || '';
           if (ct.includes('application/json')) {
             const data = await res.json().catch(() => ({}));
-            if (data.response) this.messages.push({ role: 'assistant', content: data.response });
+            if (data.response) { this.streaming = true; this.messages.push({ role: 'assistant', content: data.response }); }
             return true;
           }
-          // SSE stream
+          // SSE
+          this.aborter = new AbortController();
           let acc = '';
           const reader = res.body.getReader();
           const decoder = new TextDecoder();
           let done = false;
-          this.messages.push({ role: 'assistant', content: '', id: 'a' + Date.now() });
+          this.streaming = true;
+          this.messages.push({ role: 'assistant', content: '' });
           const ai = this.messages.length - 1;
-          while (!done) {
+          while (!done && !this.aborter.signal.aborted) {
             const { value, done: d } = await reader.read();
             done = d;
             if (value) {
@@ -506,18 +722,123 @@ export const prerender = true;
                   if (payload === '[DONE]') { done = true; break; }
                   acc += payload;
                   this.messages[ai].content = acc;
-                  this.scrollBottom();
+                  if (this.autoScroll()) this.scrollBottom();
                 }
               }
             }
           }
+          this.streaming = false;
+          this.aborter = null;
           return true;
         },
+        stopGeneration() {
+          if (this.aborter) { try { this.aborter.abort(); } catch (_e) {} }
+          this.busy = false;
+          this.streaming = false;
+          // keep partial assistant bubble; refresh server to persist what streamed
+          if (this.sessionId) {
+            this.loadSessions();
+            this.refreshAfterSend(this.sessionId);
+          }
+        },
 
+        autoScroll() {
+          const el = this.$refs && this.$refs.transcript;
+          if (!el) return true;
+          const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+          return dist < 160;
+        },
+        scrollBottom() {
+          const el = this.$refs && this.$refs.transcript;
+          if (el) el.scrollTop = el.scrollHeight;
+        },
+
+        /* ---- edit + regenerate (G1) ---- */
+        beginEdit(mi) {
+          const m = this.messages[mi];
+          if (!m || this.busy) return;
+          this.editingId = m.id;
+          this.$set(this.editContent, m.id, m.content || '');
+          this.$nextTick(() => {
+            const inp = document.querySelector('[data-testid="app-edit-input"]');
+            if (inp) inp.focus();
+          });
+        },
+        cancelEdit(id) {
+          this.editingId = null;
+          delete this.editContent[id];
+        },
+        async saveEdit(m) {
+          const newContent = (this.editContent[m.id] || '').trim();
+          if (!newContent) { this.error = 'Message cannot be empty.'; return; }
+          if (this.busy) return;
+          const prompt = newContent;
+          try {
+            const upd = await fetch(`/api/v1/chat/sessions/${this.sessionId}/messages/${m.id}`, {
+              method: 'PATCH', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+              body: JSON.stringify({ content: prompt }),
+            });
+            if (!upd.ok) { this.error = 'Could not update message.'; return; }
+            this.editingId = null;
+            await this._truncateThenRun(this.sessionId, m, prompt, false);
+          } catch (_e) { this.error = 'Could not regenerate.'; }
+        },
+        regenerateLast(mi) {
+          if (this.busy) return;
+          for (let i = mi - 1; i >= 0; i--) {
+            const um = this.messages[i];
+            if (um && um.role === 'user') {
+              this._truncateThenRun(this.sessionId, um, um.content || ' ', true);
+              return;
+            }
+          }
+          // fallback: resend last user message
+          const um = this.messages[mi - 1];
+          if (um) this._truncateThenRun(this.sessionId, um, um.content || ' ', true);
+        },
+        async _truncateThenRun(sid, pivot, promptText, keepUnsent) {
+          try {
+            const tr = await fetch(`/api/v1/chat/sessions/${sid}/truncate`, {
+              method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+              body: JSON.stringify({ message_id: pivot.id }),
+            });
+            if (!tr.ok) { this.error = 'Could not reset conversation.'; return; }
+            // keep only the messages up to (and including) the edited prompt
+            this.messages = this.messages.filter((msg) => msg.ord <= pivot.ord);
+            this.busy = true;
+            this.streaming = false;
+            this.scrollBottom();
+            await this.runConversation(sid, promptText, (pivot.attachments || []).map((a) => a.id).filter(Boolean));
+          } catch (_e) { this.error = 'Could not reset conversation.'; this.busy = false; }
+        },
+
+        async refreshAfterSend(sid) {
+          try {
+            const res = await fetch(`/api/v1/chat/sessions/${sid}/messages`, { credentials: 'include' });
+            if (res.ok) {
+              const data = await res.json();
+              this.messages = data.messages || [];
+              this.hasMore = !!data.hasMore;
+            }
+          } catch (_e) {}
+          this.busy = false;
+          await this.loadSessions();
+          this.$nextTick(() => this.scrollBottom());
+        },
+
+        async rollback(text) {
+          this.messages = this.messages.filter((m) => !(m.role === 'user' && m.content === text && !m.id));
+          this.busy = false;
+          this.streaming = false;
+          this.draft = text;
+          this.persistDraft();
+          this.scrollBottom();
+        },
+
+        /* ---- composer ---- */
         onKeydown(e) {
           if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.send(); }
         },
-
         pickFiles() {
           const el = this.$refs && this.$refs.fileInput;
           if (el) el.click();
@@ -546,32 +867,18 @@ export const prerender = true;
             sid = created;
           }
           for (const file of fileList) {
-            if (!file.type || !file.type.startsWith('image/')) {
-              this.error = 'Only images are supported (PNG, JPEG, WebP, GIF).';
-              continue;
-            }
-            if (file.size > 25 * 1024 * 1024) {
-              this.error = 'File too large: ' + file.name + ' (max 25 MB).';
-              continue;
-            }
+            if (!file.type || !file.type.startsWith('image/')) { this.error = 'Only images are supported (PNG, JPEG, WebP, GIF).'; continue; }
+            if (file.size > 25 * 1024 * 1024) { this.error = 'File too large: ' + file.name + ' (max 25 MB).'; continue; }
             const fd = new FormData();
             fd.append('file', file);
             try {
-              const res = await fetch(`/api/v1/chat/sessions/${sid}/attachments`, {
-                method: 'POST', body: fd, credentials: 'include',
-              });
+              const res = await fetch(`/api/v1/chat/sessions/${sid}/attachments`, { method: 'POST', body: fd, credentials: 'include' });
               if (!res.ok) { this.error = 'Could not upload ' + file.name + '.'; continue; }
               const data = await res.json();
-              this.pendingAttachments.push({
-                id: data.id, name: data.file_name || file.name,
-                type: data.content_type || file.type,
-                preview: URL.createObjectURL(file),
-                download_url: data.download_url,
-              });
+              this.pendingAttachments.push({ id: data.id, name: data.file_name || file.name, type: data.content_type || file.type, preview: URL.createObjectURL(file), download_url: data.download_url });
             } catch (_e) { this.error = 'Could not upload ' + file.name + '.'; }
           }
         },
-
         async createSession(agent) {
           try {
             const createRes = await fetch('/api/v1/chat/sessions', {
@@ -583,21 +890,67 @@ export const prerender = true;
             const sid = created.session_id;
             this.sessionId = sid;
             this.messages = [];
+            this.hasMore = false;
+            this.editContent = {};
             history.replaceState({}, '', '/app/?session=' + sid);
             await this.loadSessions();
             return sid;
           } catch (_e) { this.error = 'Could not start a conversation.'; return null; }
         },
 
-        scrollBottom() {
-          const el = this.$refs && this.$refs.transcript;
-          if (el) el.scrollTop = el.scrollHeight;
-        },
         focusInput() {
-          this.$nextTick(() => {
-            document.querySelector('[data-testid="app-input"]')?.focus();
-          });
+          this.$nextTick(() => { document.querySelector('[data-testid="app-input"]') && document.querySelector('[data-testid="app-input"]').focus(); });
         },
+
+        /* ---- session menu: rename/delete ---- */
+        toggleItemMenu(id) { this.itemMenu = this.itemMenu === id ? '' : id; },
+        startRename(id) {
+          this.itemMenu = '';
+          const s = this.sessions.find((x) => x.id === id);
+          if (!s) return;
+          this.renamingId = id;
+          this.$set(this.renameVal, id, this.sessionTitle(s));
+          this.$nextTick(() => { const inp = document.querySelector('.app-rename .app-input'); if (inp) inp.focus(); });
+        },
+        async commitRename(id) {
+          const title = (this.renameVal[id] || '').trim();
+          this.renamingId = null;
+          if (!title) return;
+          try {
+            const res = await fetch(`/api/v1/chat/sessions/${id}`, {
+              method: 'PATCH', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+              body: JSON.stringify({ title }),
+            });
+            if (!res.ok) { this.error = 'Could not rename conversation.'; return; }
+            await this.loadSessions();
+          } catch (_e) { this.error = 'Could not rename conversation.'; }
+        },
+        confirmDelete(id) {
+          this.itemMenu = '';
+          window.sofiaConfirm && window.sofiaConfirm({
+            message: 'Delete this conversation? This cannot be undone.',
+            title: 'Delete conversation',
+            danger: true,
+            confirmText: 'Delete',
+          }).then((ok) => { if (ok) this.deleteSession(id); });
+        },
+        async deleteSession(id) {
+          try {
+            const res = await fetch('/api/v1/chat/sessions/' + id, { method: 'DELETE', credentials: 'include' });
+            if (!res.ok) { this.error = 'Could not delete conversation.'; return; }
+            this.sessions = this.sessions.filter((x) => x.id !== id);
+            if (this.sessionId === id) await this.newChat();
+          } catch (_e) { this.error = 'Could not delete conversation.'; }
+        },
+
+        /* ---- copy (G2) ---- */
+        async copyMessage(m) {
+          if (navigator.clipboard && navigator.clipboard.writeText) { try { await navigator.clipboard.writeText(m.content || ''); } catch (_e) {} }
+        },
+        async copyText(t) {
+          if (navigator.clipboard && navigator.clipboard.writeText) { try { await navigator.clipboard.writeText(t); } catch (_e) {} }
+        },
+
         logout() {
           fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' }).finally(() => {
             window.location.replace('/app/login');
