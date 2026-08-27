@@ -6,7 +6,7 @@
 > **Complejidad MVP:** `L` / ~1.5–2.5k LOC (FE dominante + glue BE) / riesgo **medio** / `gratia-frontend` + auth redirects + preferences  
 > **Fuera de alcance MVP:** multi-empresa en una DB, knowledge ACL por usuario, OIDC (ver [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md))
 
-**Relacionados:** [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) L7 · [`gratia-frontend/docs/UI_PLAN.md`](../gratia-frontend/docs/UI_PLAN.md) · [`PLAN_RESPONSES_API.md`](PLAN_RESPONSES_API.md) · [`PLAN_FINOPS_TOKEN_QUOTAS.md`](PLAN_FINOPS_TOKEN_QUOTAS.md) · [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) · [`FEDERATION_PLAN.md`](FEDERATION_PLAN.md) · [`docs/brand/BRAND_GRATI.md`](brand/BRAND_GRATI.md) · `PRODUCT_STRATEGY.md` / `PLAN_USE_CASES.md` (privado)
+**Relacionados:** [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) L7 · [`gratia-frontend/docs/UI_PLAN.md`](../gratia-frontend/docs/UI_PLAN.md) · [`PLAN_RESPONSES_API.md`](PLAN_RESPONSES_API.md) · [`PLAN_FINOPS_TOKEN_QUOTAS.md`](PLAN_FINOPS_TOKEN_QUOTAS.md) · [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) · [`FEDERATION_PLAN.md`](FEDERATION_PLAN.md) · [`docs/brand/BRAND_GRATI.md`](brand/BRAND_GRATI.md) · `PRODUCT_STRATEGY.md` / `PLAN_USE_CASES.md` (privado) · **Paridad con chat SofIA:** [`PLAN_END_USER_CHAT_PARITY.md`](PLAN_END_USER_CHAT_PARITY.md)
 
 ---
 

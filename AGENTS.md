@@ -105,7 +105,8 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Plan de UI (v2 Alpine/`--g2-*`) | `gratia-frontend/docs/UI_PLAN.md` · páginas `/v2/…` |
 | Context policy (ventana / prune / Tool RAG) | `docs/PLAN_CONTEXT_POLICY.md` |
 | Autoscaler interno (worker / sandbox / api) | `docs/PLAN_INTERNAL_AUTOSCALER.md` · **MVP cerrado** fases 0–4 ✅ · fase 5 vertical aplazada |
-| Chat end-user (ChatGPT-style, white-label instancia) | `docs/PLAN_END_USER_CHAT.md` · `/app/*` (plan; no implementado) |
+| Chat end-user (ChatGPT-style, white-label instancia) | `docs/PLAN_END_USER_CHAT.md` · `/app/*` (MVP P0–P2 ✅) · paridad con chat SofIA: `docs/PLAN_END_USER_CHAT_PARITY.md` |
+| Model catalog OpenRouter (por caso de uso) | `docs/MODEL_CATALOG.md` · seed agents · `app_settings.entity_extraction_llm_id` |
 | Estado runtime | `STATUS.md` |
 | Migraciones SQL | `gratia-backend/migrations/*.sql` |
 | Queries sqlc | `gratia-backend/queries/*.sql` |
