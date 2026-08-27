@@ -238,6 +238,7 @@ type SandboxDef struct {
 
 // KnowledgeDef is collection config only (no chunks/docs/embeddings).
 type KnowledgeDef struct {
+	Slug                       string                 `yaml:"slug,omitempty" json:"slug,omitempty"`
 	Name                       string                 `yaml:"name" json:"name"`
 	Description                string                 `yaml:"description,omitempty" json:"description,omitempty"`
 	SourceType                 string                 `yaml:"source_type" json:"source_type"`
@@ -273,6 +274,7 @@ type KnowledgeDef struct {
 
 // DatasourceDef is a portable datasource (secrets redacted in mode A).
 type DatasourceDef struct {
+	Slug      string                 `yaml:"slug,omitempty" json:"slug,omitempty"`
 	Name      string                 `yaml:"name" json:"name"`
 	Kind      string                 `yaml:"kind" json:"kind"`
 	Config    map[string]interface{} `yaml:"config,omitempty" json:"config,omitempty"`

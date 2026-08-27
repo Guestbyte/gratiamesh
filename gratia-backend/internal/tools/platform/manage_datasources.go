@@ -9,6 +9,7 @@ import (
 	"gratia/internal/audit"
 	"gratia/internal/datasources"
 	"gratia/internal/db"
+	"gratia/internal/slugutil"
 
 	"github.com/google/uuid"
 )
@@ -42,6 +43,7 @@ func actionCreateDatasource(ctx context.Context, queries *db.Queries, args json.
 	}
 	var params struct {
 		Name    string          `json:"name"`
+		Slug    string          `json:"slug"`
 		Kind    string          `json:"kind"`
 		Config  json.RawMessage `json:"config"`
 		Confirm bool            `json:"confirm"`
@@ -57,12 +59,18 @@ func actionCreateDatasource(ctx context.Context, queries *db.Queries, args json.
 	if name == "" || kind == "" {
 		return "", fmt.Errorf("name and kind are required")
 	}
+	slug := strings.TrimSpace(params.Slug)
+	if slug == "" {
+		slug = slugutil.FromName(name, "datasource")
+	} else {
+		slug = slugutil.Normalize(slug, "datasource")
+	}
 	cfg := params.Config
 	if len(cfg) == 0 || string(cfg) == "null" {
 		cfg = []byte("{}")
 	}
 	created, err := queries.CreateDatasource(ctx, db.CreateDatasourceParams{
-		Name: name, Kind: kind, Config: cfg, Status: "unknown",
+		Name: name, Slug: slug, Kind: kind, Config: cfg, Status: "unknown",
 	})
 	if err != nil {
 		return "", fmt.Errorf("create datasource: %w", err)
@@ -83,6 +91,7 @@ func actionUpdateDatasource(ctx context.Context, queries *db.Queries, args json.
 		ID      string          `json:"id"`
 		Name    string          `json:"name"`
 		NewName *string         `json:"new_name"`
+		Slug    *string         `json:"slug"`
 		Kind    *string         `json:"kind"`
 		Config  json.RawMessage `json:"config"`
 		Confirm bool            `json:"confirm"`
@@ -109,6 +118,10 @@ func actionUpdateDatasource(ctx context.Context, queries *db.Queries, args json.
 	if params.Kind != nil && strings.TrimSpace(*params.Kind) != "" {
 		kind = strings.TrimSpace(*params.Kind)
 	}
+	slug := existing.Slug
+	if params.Slug != nil && strings.TrimSpace(*params.Slug) != "" {
+		slug = slugutil.Normalize(*params.Slug, "datasource")
+	}
 	cfg := existing.Config
 	if len(params.Config) > 0 && string(params.Config) != "null" {
 		merged, merr := datasources.MergeSecrets(params.Config, existing.Config)
@@ -118,7 +131,7 @@ func actionUpdateDatasource(ctx context.Context, queries *db.Queries, args json.
 		cfg = merged
 	}
 	updated, err := queries.UpdateDatasource(ctx, db.UpdateDatasourceParams{
-		ID: existing.ID, Name: name, Kind: kind, Config: cfg, Status: existing.Status,
+		ID: existing.ID, Name: name, Slug: slug, Kind: kind, Config: cfg, Status: existing.Status,
 	})
 	if err != nil {
 		return "", fmt.Errorf("update datasource: %w", err)
@@ -242,6 +255,7 @@ func datasourceSummary(ds db.GratiaDatasource) map[string]interface{} {
 	out := map[string]interface{}{
 		"id":     ds.ID.String(),
 		"name":   ds.Name,
+		"slug":   ds.Slug,
 		"kind":   ds.Kind,
 		"status": ds.Status,
 	}

@@ -106,16 +106,36 @@ func TestSecretsOmitMergeDoesNotWipeExisting(t *testing.T) {
 	}
 }
 
-func TestDetectRemapCandidates(t *testing.T) {
+func TestPackUsesSlugFilenames(t *testing.T) {
 	inv := sampleInventory()
-	vals := DetectRemapCandidates(inv)
-	found := false
-	for _, v := range vals {
-		if v.ResourceType == string(TypeMCPServers) && strings.Contains(v.Value, "mcp.local") {
-			found = true
-		}
+	inv.Knowledge[0].Slug = "faq-docs"
+	inv.Datasources[0].Slug = "pg-main"
+	scope := Scope{
+		Include: []ResourceType{TypeKnowledge, TypeDatasources},
+		Filters: map[string][]string{
+			string(TypeKnowledge):   {"faq"},
+			string(TypeDatasources): {"pg-main"},
+		},
 	}
-	if !found {
-		t.Fatalf("expected mcp.local in %+v", vals)
+	_, data, err := SelectAndPack(inv, scope, SecretsOmit, "test", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := Unpack(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := files[BundleRoot+"/knowledge/faq-docs.yaml"]; !ok {
+		t.Fatalf("expected slug filename; got %v", keys(files))
+	}
+	if _, ok := files[BundleRoot+"/datasources/pg-main.yaml"]; !ok {
+		t.Fatalf("expected ds slug filename; got %v", keys(files))
+	}
+	b, err := ParseArtifact(data, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(b.Knowledge) != 1 || b.Knowledge[0].Slug != "faq-docs" {
+		t.Fatalf("slug roundtrip: %+v", b.Knowledge)
 	}
 }

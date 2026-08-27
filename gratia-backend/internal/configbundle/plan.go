@@ -89,38 +89,50 @@ func BuildPlan(ctx context.Context, q *db.Queries, inv Inventory, mode SecretsMo
 		plan.add(existChange(string(TypeSandboxes), s.Name, err))
 	}
 	for _, k := range inv.Knowledge {
-		n, warn, err := countKnowledgeByName(ctx, q, k.Name)
+		rid := k.Slug
+		if rid == "" {
+			rid = k.Name
+		}
+		if k.Slug != "" {
+			_, err := q.GetKnowledgeBySlug(ctx, k.Slug)
+			plan.add(existChange(string(TypeKnowledge), rid, err))
+			continue
+		}
+		n, _, err := countKnowledgeByName(ctx, q, k.Name)
 		if err != nil {
 			return nil, err
 		}
-		if warn != "" {
-			plan.Warnings = append(plan.Warnings, warn)
-		}
 		switch {
 		case n == 0:
-			plan.add(Change{Action: ActionCreate, ResourceType: string(TypeKnowledge), ResourceID: k.Name, Reason: "new"})
+			plan.add(Change{Action: ActionCreate, ResourceType: string(TypeKnowledge), ResourceID: rid, Reason: "new"})
 		case n == 1:
-			plan.add(Change{Action: ActionUpdate, ResourceType: string(TypeKnowledge), ResourceID: k.Name, Reason: "name match"})
+			plan.add(Change{Action: ActionUpdate, ResourceType: string(TypeKnowledge), ResourceID: rid, Reason: "name match"})
 		default:
-			plan.add(Change{Action: ActionUpdate, ResourceType: string(TypeKnowledge), ResourceID: k.Name, Reason: "ambiguous name — first match"})
-			plan.Warnings = append(plan.Warnings, fmt.Sprintf("knowledge %q matches %d rows; import will update the first", k.Name, n))
+			plan.add(Change{Action: ActionUpdate, ResourceType: string(TypeKnowledge), ResourceID: rid, Reason: "ambiguous name — first match"})
+			plan.Warnings = append(plan.Warnings, fmt.Sprintf("knowledge %q matches %d rows; prefer slug in bundle", k.Name, n))
 		}
 	}
 	for _, d := range inv.Datasources {
-		n, warn, err := countDatasourcesByName(ctx, q, d.Name)
+		rid := d.Slug
+		if rid == "" {
+			rid = d.Name
+		}
+		if d.Slug != "" {
+			_, err := q.GetDatasourceBySlug(ctx, d.Slug)
+			plan.add(existChange(string(TypeDatasources), rid, err))
+			continue
+		}
+		n, _, err := countDatasourcesByName(ctx, q, d.Name)
 		if err != nil {
 			return nil, err
 		}
-		if warn != "" {
-			plan.Warnings = append(plan.Warnings, warn)
-		}
 		switch {
 		case n == 0:
-			plan.add(Change{Action: ActionCreate, ResourceType: string(TypeDatasources), ResourceID: d.Name, Reason: "new"})
+			plan.add(Change{Action: ActionCreate, ResourceType: string(TypeDatasources), ResourceID: rid, Reason: "new"})
 		default:
-			plan.add(Change{Action: ActionUpdate, ResourceType: string(TypeDatasources), ResourceID: d.Name, Reason: "name match"})
+			plan.add(Change{Action: ActionUpdate, ResourceType: string(TypeDatasources), ResourceID: rid, Reason: "name match"})
 			if n > 1 {
-				plan.Warnings = append(plan.Warnings, fmt.Sprintf("datasource %q matches %d rows; import will update the first", d.Name, n))
+				plan.Warnings = append(plan.Warnings, fmt.Sprintf("datasource %q matches %d rows; prefer slug in bundle", d.Name, n))
 			}
 		}
 	}

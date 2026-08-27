@@ -12,6 +12,7 @@ import (
 	"gratia/internal/embedding"
 	"gratia/internal/httpx"
 	"gratia/internal/knowledgesvc"
+	"gratia/internal/slugutil"
 	"gratia/internal/storage"
 
 	"github.com/go-chi/chi/v5"
@@ -54,12 +55,13 @@ type CreateKnowledgeRequest struct {
 // change to a non-inherit value is surfaced via ReextractRequired so the
 // UI can prompt the user to enqueue a re-extraction.
 type UpdateKnowledgeRequest struct {
-	Name           string          `json:"name"`
-	Description    string          `json:"description,omitempty"`
-	EmbeddingLLMID string          `json:"embedding_llm_id,omitempty"`
-	SyncSchedule   *string         `json:"sync_schedule,omitempty"`
-	S3Prefix       *string         `json:"s3_prefix,omitempty"`
-	S3Bucket       *string         `json:"s3_bucket,omitempty"`
+	Name              string          `json:"name"`
+	Slug              string          `json:"slug,omitempty"`
+	Description       string          `json:"description,omitempty"`
+	EmbeddingLLMID    string          `json:"embedding_llm_id,omitempty"`
+	SyncSchedule      *string         `json:"sync_schedule,omitempty"`
+	S3Prefix          *string         `json:"s3_prefix,omitempty"`
+	S3Bucket          *string         `json:"s3_bucket,omitempty"`
 	S3InlineConfig    json.RawMessage `json:"s3_inline_config,omitempty"`
 	DriveInlineConfig json.RawMessage `json:"drive_inline_config,omitempty"`
 	DriveFolderID     *string         `json:"drive_folder_id,omitempty"`
@@ -314,6 +316,11 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	slugArg := pgtype.Text{}
+	if s := strings.TrimSpace(req.Slug); s != "" {
+		slugArg = pgtype.Text{String: slugutil.Normalize(s, "knowledge"), Valid: true}
+	}
+
 	if current.SourceType == "graph" {
 		writeEnabled := current.GraphWriteEnabled
 		if req.GraphWriteEnabled != nil {
@@ -326,6 +333,7 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 		k, err := queries.UpdateGraphKnowledgeSettings(ctx, db.UpdateGraphKnowledgeSettingsParams{
 			ID:                id,
 			Name:              req.Name,
+			Slug:              slugArg,
 			Description:       pgtype.Text{String: req.Description, Valid: req.Description != ""},
 			GraphWriteEnabled: writeEnabled,
 			GraphConfig:       graphConfig,
@@ -532,6 +540,7 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 	k, err := queries.UpdateKnowledgeCollection(ctx, db.UpdateKnowledgeCollectionParams{
 		ID:                id,
 		Name:              req.Name,
+		Slug:              slugArg,
 		Description:       pgtype.Text{String: req.Description, Valid: req.Description != ""},
 		SourceType:        current.SourceType,
 		S3Prefix:          s3Prefix,

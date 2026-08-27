@@ -14,6 +14,7 @@ import (
 	"gratia/internal/extraction"
 	"gratia/internal/httpx"
 	"gratia/internal/knowledgesvc"
+	"gratia/internal/slugutil"
 	"gratia/internal/storage"
 
 	"github.com/go-chi/chi/v5"
@@ -127,6 +128,7 @@ func UploadKnowledge(w http.ResponseWriter, r *http.Request) {
 	} else {
 		k, err := queries.CreateKnowledgeCollection(ctx, db.CreateKnowledgeCollectionParams{
 			Name:        name,
+			Slug:        slugutil.FromName(name, "knowledge"),
 			Description: pgtype.Text{String: description, Valid: description != ""},
 			SourceType:  "files",
 			S3Prefix:    pgtype.Text{},

@@ -7,6 +7,7 @@ import (
 
 	"gratia/internal/db"
 	"gratia/internal/repository/graphrepo"
+	"gratia/internal/slugutil"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -44,8 +45,10 @@ func TestHybridSearchGraphNodes_lexicalOnlyWhenEmbeddingDisabled(t *testing.T) {
 	q := db.New(pool)
 	repo := graphrepo.New(pool)
 
+	name := "hybrid-lex-" + uuid.New().String()[:8]
 	k, err := q.CreateGraphKnowledgeCollection(ctx, db.CreateGraphKnowledgeCollectionParams{
-		Name:        "hybrid-lex-" + uuid.New().String()[:8],
+		Name:        name,
+		Slug:        slugutil.FromName(name, "knowledge"),
 		Description: pgtype.Text{Valid: false},
 		GraphConfig: []byte(`{"entity_embedding_enabled":false}`),
 	})
@@ -85,8 +88,10 @@ func TestHybridSearchGraphNodes_semanticFusionWithStubEmbedder(t *testing.T) {
 	q := db.New(pool)
 	repo := graphrepo.New(pool)
 
+	name := "hybrid-sem-" + uuid.New().String()[:8]
 	k, err := q.CreateGraphKnowledgeCollection(ctx, db.CreateGraphKnowledgeCollectionParams{
-		Name:        "hybrid-sem-" + uuid.New().String()[:8],
+		Name:        name,
+		Slug:        slugutil.FromName(name, "knowledge"),
 		Description: pgtype.Text{Valid: false},
 		GraphConfig: []byte(`{"entity_embedding_enabled":true}`),
 	})

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"gratia/internal/db"
+	"gratia/internal/slugutil"
 	"gratia/internal/storage"
 
 	"github.com/google/uuid"
@@ -88,8 +89,10 @@ func TestWebCrawlSync_listDocsTombstone(t *testing.T) {
 	}
 
 	// Non-manual schedule avoids shouldAbortStaleManualWebSync dropping later phases.
+	name := "web-sync-" + uuid.New().String()[:8]
 	k, err := q.CreateKnowledgeCollection(ctx, db.CreateKnowledgeCollectionParams{
-		Name:            "web-sync-" + uuid.New().String()[:8],
+		Name:            name,
+		Slug:            slugutil.FromName(name, "knowledge"),
 		SourceType:      "web",
 		WebInlineConfig: webCfg,
 		SyncSchedule:    pgtype.Text{String: "24h", Valid: true},

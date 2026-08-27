@@ -1,17 +1,20 @@
 -- name: CreateDatasource :one
-INSERT INTO gratia.datasources (name, kind, config, status)
-VALUES ($1, $2, $3, $4)
+INSERT INTO gratia.datasources (name, slug, kind, config, status)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING *;
 
 -- name: GetDatasourceByID :one
 SELECT * FROM gratia.datasources WHERE id = $1;
+
+-- name: GetDatasourceBySlug :one
+SELECT * FROM gratia.datasources WHERE slug = $1;
 
 -- name: ListDatasources :many
 SELECT * FROM gratia.datasources ORDER BY created_at DESC;
 
 -- name: UpdateDatasource :one
 UPDATE gratia.datasources
-SET name = $2, kind = $3, config = $4, status = $5, updated_at = now()
+SET name = $2, slug = $3, kind = $4, config = $5, status = $6, updated_at = now()
 WHERE id = $1
 RETURNING *;
 

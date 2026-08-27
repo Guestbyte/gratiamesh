@@ -1,0 +1,685 @@
+---
+import V2Layout from '@layouts/V2Layout.astro';
+import PageStyles from '@components/v2/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<V2Layout title="Import / Export" activeSection="Manage" activeRail="ImportExport">
+  <PageStyles />
+  <div class="g2-page" x-data="g2ImportExport()" x-init="init()">
+    <header class="g2-page__header">
+      <div>
+        <h1 class="g2-page__title" data-testid="v2-ie-title" x-text="t('importExport.title', 'Import / Export')"></h1>
+        <p class="g2-page__sub" x-text="t('importExport.subtitle', 'Export definitions as a portable bundle, or import with dry-run and merge.')"></p>
+      </div>
+    </header>
+
+    <div class="g2-tabs" role="tablist" aria-label="Import / Export">
+      <button
+        type="button"
+        role="tab"
+        class="g2-tab"
+        :class="{ 'g2-tab--active': tab === 'export' }"
+        :aria-selected="tab === 'export'"
+        @click="setTab('export')"
+        data-testid="v2-ie-tab-export"
+        x-text="t('importExport.tabExport', 'Export')"
+      ></button>
+      <button
+        type="button"
+        role="tab"
+        class="g2-tab"
+        :class="{ 'g2-tab--active': tab === 'import' }"
+        :aria-selected="tab === 'import'"
+        @click="setTab('import')"
+        data-testid="v2-ie-tab-import"
+        x-text="t('importExport.tabImport', 'Import')"
+      ></button>
+      <button
+        type="button"
+        role="tab"
+        class="g2-tab"
+        :class="{ 'g2-tab--active': tab === 'history' }"
+        :aria-selected="tab === 'history'"
+        @click="setTab('history')"
+        data-testid="v2-ie-tab-history"
+        x-text="t('importExport.tabHistory', 'History')"
+      ></button>
+    </div>
+
+    <!-- ========== EXPORT ========== -->
+    <div x-show="tab === 'export'" x-cloak data-testid="v2-ie-export-panel">
+      <section class="g2-sec" style="margin-bottom:1rem">
+        <header class="g2-sec__head" style="margin-bottom:0.75rem">
+          <div>
+            <h2 class="g2-sec__title" x-text="t('importExport.resourceTypes', 'Resource types')"></h2>
+            <p class="g2-sec__desc" x-text="t('importExport.resourceTypesHint', 'Select which definitions to include in the bundle.')"></p>
+          </div>
+        </header>
+        <div class="g2-toolbar" style="margin-bottom:0.75rem">
+          <button type="button" class="g2-btn g2-btn--sm" @click="presetFull()" data-testid="v2-ie-preset-full" x-text="t('importExport.presetFull', 'Full defs')"></button>
+          <button type="button" class="g2-btn g2-btn--sm" @click="presetTools()" data-testid="v2-ie-preset-tools" x-text="t('importExport.presetTools', 'Tools pack')"></button>
+          <button type="button" class="g2-btn g2-btn--sm" @click="presetOtherBrand()" data-testid="v2-ie-preset-brand" x-text="t('importExport.presetBrand', 'Other brand')"></button>
+        </div>
+        <div class="g2-ie-types">
+          <template x-for="rt in resourceTypes" :key="rt">
+            <label class="g2-field g2-field--row">
+              <input type="checkbox" class="g2-checkbox" :value="rt" x-model="include" :data-testid="'v2-ie-type-' + rt" />
+              <span class="g2-cell-mono" x-text="rt"></span>
+            </label>
+          </template>
+        </div>
+      </section>
+
+      <section class="g2-sec" style="margin-bottom:1rem">
+        <div class="g2-form-grid">
+          <fieldset class="g2-field g2-field--span">
+            <legend x-text="t('importExport.secretsMode', 'Secrets mode')"></legend>
+            <label class="g2-field g2-field--row">
+              <input type="radio" name="secrets_mode" value="omit" x-model="secretsMode" data-testid="v2-ie-secrets-omit" />
+              <span>omit</span>
+            </label>
+            <label class="g2-field g2-field--row">
+              <input type="radio" name="secrets_mode" value="encrypted_payload" x-model="secretsMode" data-testid="v2-ie-secrets-enc" />
+              <span>encrypted_payload</span>
+            </label>
+          </fieldset>
+          <label class="g2-field" x-show="secretsMode === 'encrypted_payload'" x-cloak>
+            <span x-text="t('importExport.passphrase', 'Passphrase')"></span>
+            <input type="password" class="g2-input" x-model="exportPassphrase" autocomplete="new-password" data-testid="v2-ie-export-passphrase" />
+          </label>
+          <label class="g2-field g2-field--row g2-field--span">
+            <input type="checkbox" class="g2-checkbox" x-model="includeDependencies" data-testid="v2-ie-include-deps" />
+            <span x-text="t('importExport.includeDeps', 'Include dependencies')"></span>
+          </label>
+        </div>
+        <div class="g2-toolbar" style="margin-top:1rem">
+          <button
+            type="button"
+            class="g2-btn g2-btn--primary"
+            @click="startExport()"
+            :disabled="exportBusy || !include.length"
+            data-testid="v2-ie-export-start"
+            x-text="exportBusy ? t('importExport.exporting', 'Exporting…') : t('importExport.startExport', 'Start export')"
+          ></button>
+        </div>
+        <p class="g2-error" x-show="exportError" x-text="exportError" data-testid="v2-ie-export-error"></p>
+        <div class="g2-ie-result" x-show="exportJob" x-cloak data-testid="v2-ie-export-result">
+          <p>
+            <span class="g2-cell-muted" x-text="t('importExport.exportId', 'Export')"></span>
+            <code class="g2-cell-mono" x-text="exportJob.id"></code>
+            ·
+            <span class="g2-badge" :class="statusClass(exportJob.status)" x-text="exportJob.status"></span>
+          </p>
+          <p x-show="exportJob.error_message" class="g2-error" x-text="exportJob.error_message"></p>
+          <a
+            x-show="exportJob.status === 'completed'"
+            class="g2-btn g2-btn--sm g2-btn--primary"
+            href="#"
+            @click.prevent="downloadExport(exportJob.id)"
+            data-testid="v2-ie-export-download"
+            x-text="t('importExport.download', 'Download')"
+          ></a>
+        </div>
+      </section>
+    </div>
+
+    <!-- ========== IMPORT ========== -->
+    <div x-show="tab === 'import'" x-cloak data-testid="v2-ie-import-panel">
+      <section class="g2-sec" style="margin-bottom:1rem">
+        <div class="g2-form-grid">
+          <label class="g2-field g2-field--span">
+            <span x-text="t('importExport.bundleFile', 'Bundle file')"></span>
+            <input type="file" class="g2-input" accept=".tar.gz,.tgz,.enc,.gz,application/gzip,application/octet-stream" @change="onFile($event)" data-testid="v2-ie-import-file" />
+            <span class="g2-field__hint" x-show="importFileName" x-text="importFileName"></span>
+          </label>
+          <label class="g2-field g2-field--row">
+            <input type="checkbox" class="g2-checkbox" x-model="dryRun" data-testid="v2-ie-dry-run" />
+            <span x-text="t('importExport.dryRun', 'Dry run')"></span>
+          </label>
+          <label class="g2-field">
+            <span x-text="t('importExport.passphrase', 'Passphrase')"></span>
+            <input type="password" class="g2-input" x-model="importPassphrase" autocomplete="new-password" data-testid="v2-ie-import-passphrase" />
+            <span class="g2-field__hint" x-text="t('importExport.passphraseHint', 'Required for encrypted_payload bundles.')"></span>
+          </label>
+          <label class="g2-field">
+            <span x-text="t('importExport.importSecretsMode', 'Secrets mode (optional)')"></span>
+            <select class="g2-input g2-input--select" x-model="importSecretsMode" data-testid="v2-ie-import-secrets">
+              <option value="">auto</option>
+              <option value="omit">omit</option>
+              <option value="encrypted_payload">encrypted_payload</option>
+            </select>
+          </label>
+        </div>
+
+        <h3 class="g2-section-title" style="margin-top:1rem" x-text="t('importExport.replacements', 'Replacements')"></h3>
+        <div class="g2-table-wrap" style="margin-bottom:0.5rem">
+          <table class="g2-table" x-show="replacements.length">
+            <thead>
+              <tr>
+                <th x-text="t('importExport.from', 'From')"></th>
+                <th x-text="t('importExport.to', 'To')"></th>
+                <th style="width:4rem"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="(row, idx) in replacements" :key="idx">
+                <tr>
+                  <td><input type="text" class="g2-input" x-model="row.from" :data-testid="'v2-ie-rep-from-' + idx" /></td>
+                  <td><input type="text" class="g2-input" x-model="row.to" :data-testid="'v2-ie-rep-to-' + idx" /></td>
+                  <td>
+                    <button type="button" class="g2-btn g2-btn--sm g2-btn--danger" @click="removeReplacement(idx)" x-text="t('common.remove', 'Remove')"></button>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+        <button type="button" class="g2-btn g2-btn--sm" @click="addReplacement()" data-testid="v2-ie-rep-add" x-text="t('importExport.addReplacement', '+ Add row')"></button>
+
+        <div class="g2-toolbar" style="margin-top:1rem">
+          <button
+            type="button"
+            class="g2-btn g2-btn--primary"
+            @click="runImport()"
+            :disabled="importBusy || !importFile"
+            data-testid="v2-ie-import-run"
+            x-text="importBusy ? t('common.loading', 'Loading…') : t('importExport.run', 'Run')"
+          ></button>
+          <button
+            type="button"
+            class="g2-btn g2-btn--danger"
+            x-show="canApply"
+            x-cloak
+            @click="applyImport()"
+            :disabled="importBusy"
+            data-testid="v2-ie-import-apply"
+            x-text="t('importExport.applyImport', 'Apply import')"
+          ></button>
+        </div>
+        <p class="g2-error" x-show="importError" x-text="importError" data-testid="v2-ie-import-error"></p>
+      </section>
+
+      <div x-show="importResult" x-cloak data-testid="v2-ie-import-result">
+        <p>
+          <span class="g2-cell-muted">ID</span>
+          <code class="g2-cell-mono" x-text="importResult?.id"></code>
+          ·
+          <span class="g2-badge" :class="statusClass(importResult?.status)" x-text="importResult?.status"></span>
+          <span x-show="importResult?.dry_run" class="g2-badge g2-badge--neutral">dry_run</span>
+          <span x-show="importResult?.applied" class="g2-badge g2-badge--ok">applied</span>
+        </p>
+        <p x-show="importResult?.error_message" class="g2-error" x-text="importResult?.error_message"></p>
+
+        <template x-for="section in planSections" :key="section.key">
+          <div class="g2-table-wrap" style="margin-bottom:1rem" x-show="section.rows.length">
+            <h3 class="g2-section-title" x-text="section.title + ' (' + section.rows.length + ')'"></h3>
+            <table class="g2-table">
+              <thead>
+                <tr>
+                  <th x-text="t('importExport.colType', 'Type')"></th>
+                  <th x-text="t('importExport.colId', 'ID')"></th>
+                  <th x-text="t('importExport.colReason', 'Reason')"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="(c, i) in section.rows" :key="section.key + '-' + i">
+                  <tr>
+                    <td class="g2-cell-mono" x-text="c.resource_type"></td>
+                    <td class="g2-cell-mono" x-text="c.resource_id"></td>
+                    <td class="g2-cell-muted" x-text="c.reason || '—'"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </template>
+
+        <div class="g2-table-wrap" style="margin-bottom:1rem" x-show="planWarnings.length">
+          <h3 class="g2-section-title" x-text="t('importExport.warnings', 'Warnings') + ' (' + planWarnings.length + ')'"></h3>
+          <ul class="g2-ie-list">
+            <template x-for="(w, i) in planWarnings" :key="'w-' + i">
+              <li x-text="w"></li>
+            </template>
+          </ul>
+        </div>
+
+        <div class="g2-table-wrap" x-show="planDetected.length">
+          <h3 class="g2-section-title" x-text="t('importExport.detected', 'Detected values') + ' (' + planDetected.length + ')'"></h3>
+          <table class="g2-table">
+            <thead>
+              <tr>
+                <th x-text="t('importExport.colType', 'Type')"></th>
+                <th x-text="t('importExport.colId', 'ID')"></th>
+                <th>Field</th>
+                <th>Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="(d, i) in planDetected" :key="'d-' + i">
+                <tr>
+                  <td class="g2-cell-mono" x-text="d.resource_type"></td>
+                  <td class="g2-cell-mono" x-text="d.resource_id"></td>
+                  <td class="g2-cell-mono" x-text="d.field"></td>
+                  <td class="g2-cell-muted g2-cell-trunc" :title="d.value" x-text="d.value"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== HISTORY ========== -->
+    <div x-show="tab === 'history'" x-cloak data-testid="v2-ie-history-panel">
+      <div class="g2-toolbar">
+        <button type="button" class="g2-btn" @click="loadHistory()" data-testid="v2-ie-history-refresh">
+          ⟳ <span x-text="t('common.refresh', 'Refresh')"></span>
+        </button>
+      </div>
+
+      <h3 class="g2-section-title" x-text="t('importExport.exportsHistory', 'Exports')"></h3>
+      <div class="g2-table-wrap">
+        <div x-show="historyLoading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
+        <table class="g2-table" x-show="!historyLoading && exports.length" data-testid="v2-ie-exports-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th x-text="t('common.status', 'Status')"></th>
+              <th x-text="t('importExport.secretsMode', 'Secrets mode')"></th>
+              <th x-text="t('importExport.createdAt', 'Created')"></th>
+              <th x-text="t('common.actions', 'Actions')"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="row in exports" :key="row.id">
+              <tr>
+                <td class="g2-cell-mono" x-text="shortId(row.id)" :title="row.id"></td>
+                <td><span class="g2-badge" :class="statusClass(row.status)" x-text="row.status"></span></td>
+                <td class="g2-cell-muted" x-text="row.secrets_mode"></td>
+                <td class="g2-cell-muted" x-text="fmtDate(row.created_at)"></td>
+                <td>
+                  <button
+                    type="button"
+                    class="g2-btn g2-btn--sm"
+                    x-show="row.status === 'completed'"
+                    @click="downloadExport(row.id)"
+                    x-text="t('importExport.download', 'Download')"
+                  ></button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+        <p x-show="!historyLoading && !exports.length" class="g2-empty" x-text="t('importExport.noExports', 'No exports yet.')"></p>
+      </div>
+
+      <h3 class="g2-section-title" style="margin-top:1.25rem" x-text="t('importExport.importsHistory', 'Imports')"></h3>
+      <div class="g2-table-wrap">
+        <table class="g2-table" x-show="!historyLoading && imports.length" data-testid="v2-ie-imports-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th x-text="t('common.status', 'Status')"></th>
+              <th>dry_run</th>
+              <th x-text="t('importExport.secretsMode', 'Secrets mode')"></th>
+              <th x-text="t('importExport.createdAt', 'Created')"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="row in imports" :key="row.id">
+              <tr>
+                <td class="g2-cell-mono" x-text="shortId(row.id)" :title="row.id"></td>
+                <td><span class="g2-badge" :class="statusClass(row.status)" x-text="row.status"></span></td>
+                <td class="g2-cell-muted" x-text="row.dry_run ? 'yes' : 'no'"></td>
+                <td class="g2-cell-muted" x-text="row.secrets_mode"></td>
+                <td class="g2-cell-muted" x-text="fmtDate(row.created_at)"></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+        <p x-show="!historyLoading && !imports.length" class="g2-empty" x-text="t('importExport.noImports', 'No imports yet.')"></p>
+      </div>
+      <p class="g2-error" x-show="historyError" x-text="historyError"></p>
+    </div>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      window.Alpine.data('g2ImportExport', () => ({
+        tab: 'export',
+        resourceTypes: [
+          'agents', 'tools', 'tool_groups', 'llms', 'mcp_servers',
+          'sandboxes', 'knowledge', 'datasources', 'data_agents', 'app_settings',
+        ],
+        include: [],
+        secretsMode: 'omit',
+        exportPassphrase: '',
+        includeDependencies: true,
+        exportBusy: false,
+        exportError: '',
+        exportJob: null,
+        _pollTimer: null,
+
+        dryRun: true,
+        importFile: null,
+        importFileName: '',
+        importPassphrase: '',
+        importSecretsMode: '',
+        replacements: [],
+        importBusy: false,
+        importError: '',
+        importResult: null,
+        lastDryRunOk: false,
+
+        exports: [],
+        imports: [],
+        historyLoading: false,
+        historyError: '',
+
+        t(key, fallback, params) {
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
+
+        init() {
+          this.include = this.resourceTypes.filter((t) => t !== 'app_settings');
+        },
+
+        setTab(name) {
+          this.tab = name;
+          if (name === 'history') this.loadHistory();
+        },
+
+        presetFull() {
+          this.include = [...this.resourceTypes];
+        },
+        presetTools() {
+          this.include = ['tools', 'tool_groups', 'mcp_servers'];
+        },
+        presetOtherBrand() {
+          this.include = this.resourceTypes.filter((t) => t !== 'app_settings');
+        },
+
+        statusClass(s) {
+          if (s === 'completed' || s === 'dry_run') return 'g2-badge--ok';
+          if (s === 'failed') return 'g2-badge--danger';
+          if (s === 'running' || s === 'pending') return 'g2-badge--warn';
+          return 'g2-badge--neutral';
+        },
+
+        shortId(id) {
+          if (!id) return '—';
+          return String(id).slice(0, 8);
+        },
+
+        fmtDate(d) {
+          if (!d) return '—';
+          const dt = new Date(d);
+          return isNaN(dt) ? String(d) : dt.toLocaleString();
+        },
+
+        get plan() {
+          const p = this.importResult && this.importResult.plan;
+          if (!p) return {};
+          if (typeof p === 'string') {
+            try { return JSON.parse(p); } catch (_e) { return {}; }
+          }
+          return p;
+        },
+
+        get planSections() {
+          const p = this.plan;
+          return [
+            { key: 'create', title: this.t('importExport.create', 'Create'), rows: p.create || [] },
+            { key: 'update', title: this.t('importExport.update', 'Update'), rows: p.update || [] },
+            { key: 'skip', title: this.t('importExport.skip', 'Skip'), rows: p.skip || [] },
+          ];
+        },
+
+        get planWarnings() {
+          return this.plan.warnings || [];
+        },
+
+        get planDetected() {
+          return this.plan.detected_values || [];
+        },
+
+        get canApply() {
+          return this.lastDryRunOk && !!this.importFile && this.importResult && this.importResult.dry_run;
+        },
+
+        addReplacement() {
+          this.replacements.push({ from: '', to: '' });
+        },
+        removeReplacement(idx) {
+          this.replacements.splice(idx, 1);
+        },
+
+        onFile(ev) {
+          const f = ev.target.files && ev.target.files[0];
+          this.importFile = f || null;
+          this.importFileName = f ? f.name : '';
+          this.lastDryRunOk = false;
+          this.importResult = null;
+        },
+
+        async startExport() {
+          this.exportError = '';
+          this.exportJob = null;
+          if (this._pollTimer) {
+            clearInterval(this._pollTimer);
+            this._pollTimer = null;
+          }
+          if (this.secretsMode === 'encrypted_payload' && !String(this.exportPassphrase || '').trim()) {
+            this.exportError = this.t('importExport.passphraseRequired', 'Passphrase required for encrypted_payload.');
+            return;
+          }
+          this.exportBusy = true;
+          try {
+            const body = {
+              scope: {
+                include: this.include,
+                filters: {},
+                include_dependencies: !!this.includeDependencies,
+              },
+              secrets_mode: this.secretsMode,
+            };
+            if (this.secretsMode === 'encrypted_payload') {
+              body.passphrase = this.exportPassphrase;
+            }
+            const res = await fetch('/api/v1/admin/config-exports', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              throw new Error(data.error || data.message || ('HTTP ' + res.status));
+            }
+            this.exportJob = data;
+            if (data.status === 'completed' || data.status === 'failed') {
+              return;
+            }
+            this.pollExport(data.id);
+          } catch (e) {
+            this.exportError = e.message || String(e);
+          } finally {
+            this.exportBusy = false;
+          }
+        },
+
+        pollExport(id) {
+          let tries = 0;
+          this._pollTimer = setInterval(async () => {
+            tries += 1;
+            try {
+              const res = await fetch('/api/v1/admin/config-exports/' + id, { credentials: 'include' });
+              if (!res.ok) return;
+              const data = await res.json();
+              this.exportJob = data;
+              if (data.status === 'completed' || data.status === 'failed' || tries > 60) {
+                clearInterval(this._pollTimer);
+                this._pollTimer = null;
+              }
+            } catch (_e) { /* keep polling */ }
+          }, 1500);
+        },
+
+        async downloadExport(id) {
+          try {
+            const res = await fetch('/api/v1/admin/config-exports/' + id + '/download', {
+              credentials: 'include',
+            });
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              throw new Error(data.error || data.message || ('HTTP ' + res.status));
+            }
+            const blob = await res.blob();
+            const cd = res.headers.get('Content-Disposition') || '';
+            let name = 'gratia-export.tar.gz';
+            const m = /filename="?([^";]+)"?/i.exec(cd);
+            if (m) name = m[1];
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = name;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+          } catch (e) {
+            this.exportError = e.message || String(e);
+            this.historyError = e.message || String(e);
+          }
+        },
+
+        async runImport(forceDryRun) {
+          this.importError = '';
+          if (!this.importFile) {
+            this.importError = this.t('importExport.fileRequired', 'Select a bundle file.');
+            return;
+          }
+          let useDry;
+          if (forceDryRun === true) useDry = true;
+          else if (forceDryRun === false) useDry = false;
+          else useDry = !!this.dryRun;
+
+          if (!useDry && forceDryRun !== false) {
+            const ok = await window.sofiaConfirm({
+              title: this.t('importExport.applyTitle', 'Apply import'),
+              message: this.t(
+                'importExport.applyConfirm',
+                'Apply this import to the live instance? This will create and update resources.'
+              ),
+              danger: true,
+              confirmText: this.t('importExport.applyImport', 'Apply import'),
+            });
+            if (!ok) return;
+          }
+
+          this.importBusy = true;
+          if (useDry) this.lastDryRunOk = false;
+          try {
+            const fd = new FormData();
+            fd.append('file', this.importFile);
+            fd.append('dry_run', useDry ? 'true' : 'false');
+            if (this.importPassphrase) fd.append('passphrase', this.importPassphrase);
+            if (this.importSecretsMode) fd.append('secrets_mode', this.importSecretsMode);
+            const reps = this.replacements
+              .filter((r) => String(r.from || '').trim())
+              .map((r) => ({ from: r.from, to: r.to || '' }));
+            fd.append('replacements', JSON.stringify(reps));
+            const res = await fetch('/api/v1/admin/config-imports', {
+              method: 'POST',
+              credentials: 'include',
+              body: fd,
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              throw new Error(data.error || data.message || ('HTTP ' + res.status));
+            }
+            this.importResult = data;
+            if (useDry && data.status === 'dry_run') {
+              this.lastDryRunOk = true;
+            }
+            if (!useDry) this.lastDryRunOk = false;
+          } catch (e) {
+            this.importError = e.message || String(e);
+          } finally {
+            this.importBusy = false;
+          }
+        },
+
+        async applyImport() {
+          const ok = await window.sofiaConfirm({
+            title: this.t('importExport.applyTitle', 'Apply import'),
+            message: this.t(
+              'importExport.applyConfirm',
+              'Apply this import to the live instance? This will create and update resources.'
+            ),
+            danger: true,
+            confirmText: this.t('importExport.applyImport', 'Apply import'),
+          });
+          if (!ok) return;
+          await this.runImport(false);
+        },
+
+        async loadHistory() {
+          this.historyLoading = true;
+          this.historyError = '';
+          try {
+            const [exRes, imRes] = await Promise.all([
+              fetch('/api/v1/admin/config-exports?limit=50', { credentials: 'include' }),
+              fetch('/api/v1/admin/config-imports?limit=50', { credentials: 'include' }),
+            ]);
+            if (!exRes.ok || !imRes.ok) {
+              throw new Error('Failed to load history');
+            }
+            const ex = await exRes.json();
+            const im = await imRes.json();
+            this.exports = ex.exports || [];
+            this.imports = im.imports || [];
+          } catch (e) {
+            this.historyError = e.message || String(e);
+            this.exports = [];
+            this.imports = [];
+          } finally {
+            this.historyLoading = false;
+          }
+        },
+      }));
+    });
+  </script>
+
+  <style>
+    .g2-tabs {
+      display: flex; gap: 0.15rem; margin-bottom: 1rem;
+      border-bottom: 1px solid var(--g2-border);
+    }
+    .g2-tab {
+      background: transparent; border: 0; border-bottom: 2px solid transparent;
+      color: var(--g2-text-3); font: inherit; font-size: 0.875rem; font-weight: 500;
+      padding: 0.55rem 0.9rem; cursor: pointer; margin-bottom: -1px;
+    }
+    .g2-tab:hover { color: var(--g2-text-1); }
+    .g2-tab--active { color: var(--g2-brand); border-bottom-color: var(--g2-brand); }
+    .g2-ie-types {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 0.35rem 0.75rem;
+    }
+    .g2-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .g2-field--span { grid-column: 1 / -1; }
+    .g2-ie-result {
+      margin-top: 0.85rem; padding: 0.75rem 0.9rem;
+      border: 1px solid var(--g2-border); border-radius: 8px; background: var(--g2-surface);
+    }
+    .g2-ie-list { margin: 0; padding-left: 1.1rem; font-size: 0.85rem; color: var(--g2-text-2); }
+    .g2-error { color: var(--g2-danger); font-size: 0.85rem; margin-top: 0.5rem; }
+    @media (max-width: 640px) {
+      .g2-form-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</V2Layout>

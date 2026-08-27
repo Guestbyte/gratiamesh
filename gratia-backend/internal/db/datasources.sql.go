@@ -24,13 +24,14 @@ func (q *Queries) CountDatasources(ctx context.Context) (int64, error) {
 }
 
 const createDatasource = `-- name: CreateDatasource :one
-INSERT INTO gratia.datasources (name, kind, config, status)
-VALUES ($1, $2, $3, $4)
-RETURNING id, name, kind, config, status, last_probed_at, last_probe_error, created_at, updated_at
+INSERT INTO gratia.datasources (name, slug, kind, config, status)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING id, name, kind, config, status, last_probed_at, last_probe_error, created_at, updated_at, slug
 `
 
 type CreateDatasourceParams struct {
 	Name   string `db:"name" json:"name"`
+	Slug   string `db:"slug" json:"slug"`
 	Kind   string `db:"kind" json:"kind"`
 	Config []byte `db:"config" json:"config"`
 	Status string `db:"status" json:"status"`
@@ -39,6 +40,7 @@ type CreateDatasourceParams struct {
 func (q *Queries) CreateDatasource(ctx context.Context, arg CreateDatasourceParams) (GratiaDatasource, error) {
 	row := q.db.QueryRow(ctx, createDatasource,
 		arg.Name,
+		arg.Slug,
 		arg.Kind,
 		arg.Config,
 		arg.Status,
@@ -54,6 +56,7 @@ func (q *Queries) CreateDatasource(ctx context.Context, arg CreateDatasourcePara
 		&i.LastProbeError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Slug,
 	)
 	return i, err
 }
@@ -68,7 +71,7 @@ func (q *Queries) DeleteDatasource(ctx context.Context, id uuid.UUID) error {
 }
 
 const getDatasourceByID = `-- name: GetDatasourceByID :one
-SELECT id, name, kind, config, status, last_probed_at, last_probe_error, created_at, updated_at FROM gratia.datasources WHERE id = $1
+SELECT id, name, kind, config, status, last_probed_at, last_probe_error, created_at, updated_at, slug FROM gratia.datasources WHERE id = $1
 `
 
 func (q *Queries) GetDatasourceByID(ctx context.Context, id uuid.UUID) (GratiaDatasource, error) {
@@ -84,12 +87,35 @@ func (q *Queries) GetDatasourceByID(ctx context.Context, id uuid.UUID) (GratiaDa
 		&i.LastProbeError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Slug,
+	)
+	return i, err
+}
+
+const getDatasourceBySlug = `-- name: GetDatasourceBySlug :one
+SELECT id, name, kind, config, status, last_probed_at, last_probe_error, created_at, updated_at, slug FROM gratia.datasources WHERE slug = $1
+`
+
+func (q *Queries) GetDatasourceBySlug(ctx context.Context, slug string) (GratiaDatasource, error) {
+	row := q.db.QueryRow(ctx, getDatasourceBySlug, slug)
+	var i GratiaDatasource
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Kind,
+		&i.Config,
+		&i.Status,
+		&i.LastProbedAt,
+		&i.LastProbeError,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Slug,
 	)
 	return i, err
 }
 
 const listDatasources = `-- name: ListDatasources :many
-SELECT id, name, kind, config, status, last_probed_at, last_probe_error, created_at, updated_at FROM gratia.datasources ORDER BY created_at DESC
+SELECT id, name, kind, config, status, last_probed_at, last_probe_error, created_at, updated_at, slug FROM gratia.datasources ORDER BY created_at DESC
 `
 
 func (q *Queries) ListDatasources(ctx context.Context) ([]GratiaDatasource, error) {
@@ -111,6 +137,7 @@ func (q *Queries) ListDatasources(ctx context.Context) ([]GratiaDatasource, erro
 			&i.LastProbeError,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Slug,
 		); err != nil {
 			return nil, err
 		}
@@ -124,14 +151,15 @@ func (q *Queries) ListDatasources(ctx context.Context) ([]GratiaDatasource, erro
 
 const updateDatasource = `-- name: UpdateDatasource :one
 UPDATE gratia.datasources
-SET name = $2, kind = $3, config = $4, status = $5, updated_at = now()
+SET name = $2, slug = $3, kind = $4, config = $5, status = $6, updated_at = now()
 WHERE id = $1
-RETURNING id, name, kind, config, status, last_probed_at, last_probe_error, created_at, updated_at
+RETURNING id, name, kind, config, status, last_probed_at, last_probe_error, created_at, updated_at, slug
 `
 
 type UpdateDatasourceParams struct {
 	ID     uuid.UUID `db:"id" json:"id"`
 	Name   string    `db:"name" json:"name"`
+	Slug   string    `db:"slug" json:"slug"`
 	Kind   string    `db:"kind" json:"kind"`
 	Config []byte    `db:"config" json:"config"`
 	Status string    `db:"status" json:"status"`
@@ -141,6 +169,7 @@ func (q *Queries) UpdateDatasource(ctx context.Context, arg UpdateDatasourcePara
 	row := q.db.QueryRow(ctx, updateDatasource,
 		arg.ID,
 		arg.Name,
+		arg.Slug,
 		arg.Kind,
 		arg.Config,
 		arg.Status,
@@ -156,6 +185,7 @@ func (q *Queries) UpdateDatasource(ctx context.Context, arg UpdateDatasourcePara
 		&i.LastProbeError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Slug,
 	)
 	return i, err
 }

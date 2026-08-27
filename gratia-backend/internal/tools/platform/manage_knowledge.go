@@ -10,6 +10,7 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/embedding"
 	"gratia/internal/knowledgesvc"
+	"gratia/internal/slugutil"
 	"gratia/internal/storage"
 
 	"github.com/google/uuid"
@@ -30,6 +31,7 @@ func actionCreateKnowledge(ctx context.Context, queries *db.Queries, args json.R
 	}
 	var params struct {
 		Name           string          `json:"name"`
+		Slug           string          `json:"slug"`
 		Description    string          `json:"description"`
 		SourceType     string          `json:"source_type"`
 		EmbeddingLLMID string          `json:"embedding_llm_id"`
@@ -50,6 +52,12 @@ func actionCreateKnowledge(ctx context.Context, queries *db.Queries, args json.R
 	if name == "" || sourceType == "" {
 		return "", fmt.Errorf("name and source_type are required")
 	}
+	slug := strings.TrimSpace(params.Slug)
+	if slug == "" {
+		slug = slugutil.FromName(name, "knowledge")
+	} else {
+		slug = slugutil.Normalize(slug, "knowledge")
+	}
 	switch sourceType {
 	case "files", "s3", "graph":
 	default:
@@ -63,6 +71,7 @@ func actionCreateKnowledge(ctx context.Context, queries *db.Queries, args json.R
 		}
 		k, err := queries.CreateGraphKnowledgeCollection(ctx, db.CreateGraphKnowledgeCollectionParams{
 			Name:        name,
+			Slug:        slug,
 			Description: pgtype.Text{String: params.Description, Valid: params.Description != ""},
 			GraphConfig: graphConfig,
 		})
@@ -122,6 +131,7 @@ func actionCreateKnowledge(ctx context.Context, queries *db.Queries, args json.R
 
 	k, err := queries.CreateKnowledgeCollection(ctx, db.CreateKnowledgeCollectionParams{
 		Name:                    name,
+		Slug:                    slug,
 		Description:             pgtype.Text{String: params.Description, Valid: params.Description != ""},
 		SourceType:              sourceType,
 		S3Prefix:                pgtype.Text{String: strings.Trim(s3Prefix, "/"), Valid: s3Prefix != ""},
@@ -156,6 +166,7 @@ func actionUpdateKnowledge(ctx context.Context, queries *db.Queries, args json.R
 		ID                string          `json:"id"`
 		Name              string          `json:"name"`
 		NewName           string          `json:"new_name"`
+		Slug              string          `json:"slug"`
 		Description       *string         `json:"description"`
 		SyncSchedule      *string         `json:"sync_schedule"`
 		S3Bucket          *string         `json:"s3_bucket"`
@@ -183,6 +194,10 @@ func actionUpdateKnowledge(ctx context.Context, queries *db.Queries, args json.R
 	if params.Description != nil {
 		desc = pgtype.Text{String: *params.Description, Valid: *params.Description != ""}
 	}
+	slugArg := pgtype.Text{}
+	if s := strings.TrimSpace(params.Slug); s != "" {
+		slugArg = pgtype.Text{String: slugutil.Normalize(s, "knowledge"), Valid: true}
+	}
 
 	if current.SourceType == "graph" {
 		writeEnabled := current.GraphWriteEnabled
@@ -194,7 +209,7 @@ func actionUpdateKnowledge(ctx context.Context, queries *db.Queries, args json.R
 			graphConfig = params.GraphConfig
 		}
 		k, err := queries.UpdateGraphKnowledgeSettings(ctx, db.UpdateGraphKnowledgeSettingsParams{
-			ID: current.ID, Name: newName, Description: desc,
+			ID: current.ID, Name: newName, Slug: slugArg, Description: desc,
 			GraphWriteEnabled: writeEnabled, GraphConfig: graphConfig,
 		})
 		if err != nil {
@@ -245,17 +260,18 @@ func actionUpdateKnowledge(ctx context.Context, queries *db.Queries, args json.R
 	}
 
 	k, err := queries.UpdateKnowledgeCollection(ctx, db.UpdateKnowledgeCollectionParams{
-		ID:                     current.ID,
-		Name:                   newName,
-		Description:            desc,
-		SourceType:             current.SourceType,
-		S3Prefix:               s3Prefix,
-		S3Bucket:               s3Bucket,
-		EmbeddingLLMID:         embeddingLLMID,
-		DriveFolderID:          current.DriveFolderID,
-		GitPathPrefix:          current.GitPathPrefix,
-		GitBranch:              current.GitBranch,
-		Microsoft365FolderPath: current.Microsoft365FolderPath,
+		ID:                      current.ID,
+		Name:                    newName,
+		Slug:                    slugArg,
+		Description:             desc,
+		SourceType:              current.SourceType,
+		S3Prefix:                s3Prefix,
+		S3Bucket:                s3Bucket,
+		EmbeddingLLMID:          embeddingLLMID,
+		DriveFolderID:           current.DriveFolderID,
+		GitPathPrefix:           current.GitPathPrefix,
+		GitBranch:               current.GitBranch,
+		Microsoft365FolderPath:  current.Microsoft365FolderPath,
 		Microsoft365FilePattern: pgtype.Text{String: current.Microsoft365FilePattern, Valid: current.Microsoft365FilePattern != ""},
 		Microsoft365Recursive:   pgtype.Bool{Bool: current.Microsoft365Recursive, Valid: true},
 		ExtractionMode:          pgtype.Text{Valid: false},
@@ -413,7 +429,7 @@ func actionListKnowledgeDocuments(ctx context.Context, queries *db.Queries, args
 
 func knowledgeSummary(ctx context.Context, queries *db.Queries, k db.GratiaKnowledge) map[string]interface{} {
 	out := map[string]interface{}{
-		"id": k.ID.String(), "name": k.Name, "sourceType": k.SourceType, "status": k.Status,
+		"id": k.ID.String(), "name": k.Name, "slug": k.Slug, "sourceType": k.SourceType, "status": k.Status,
 	}
 	if k.Description.Valid {
 		out["description"] = k.Description.String

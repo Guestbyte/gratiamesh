@@ -76,10 +76,10 @@ func buildComponentList(b *Bundle) ManifestComponents {
 		c.Sandboxes = append(c.Sandboxes, path.Join("sandboxes", safeFile(x.Name)+".yaml"))
 	}
 	for _, x := range b.Knowledge {
-		c.Knowledge = append(c.Knowledge, path.Join("knowledge", safeFile(x.Name)+".yaml"))
+		c.Knowledge = append(c.Knowledge, path.Join("knowledge", safeFile(logicalID(x.Slug, x.Name))+".yaml"))
 	}
 	for _, x := range b.Datasources {
-		c.Datasources = append(c.Datasources, path.Join("datasources", safeFile(x.Name)+".yaml"))
+		c.Datasources = append(c.Datasources, path.Join("datasources", safeFile(logicalID(x.Slug, x.Name))+".yaml"))
 	}
 	for _, x := range b.DataRetrievers {
 		c.DataRetrievers = append(c.DataRetrievers, path.Join("data_retrievers", safeFile(x.Name)+".yaml"))
@@ -109,6 +109,13 @@ func safeFile(name string) string {
 		return "unnamed"
 	}
 	return out
+}
+
+func logicalID(slug, name string) string {
+	if strings.TrimSpace(slug) != "" {
+		return slug
+	}
+	return name
 }
 
 // Files serializes a Bundle to relative path → YAML bytes (under BundleRoot/).
@@ -170,12 +177,12 @@ func Files(b *Bundle) (map[string][]byte, error) {
 		}
 	}
 	for _, x := range b.Knowledge {
-		if err := put(path.Join("knowledge", safeFile(x.Name)+".yaml"), x); err != nil {
+		if err := put(path.Join("knowledge", safeFile(logicalID(x.Slug, x.Name))+".yaml"), x); err != nil {
 			return nil, err
 		}
 	}
 	for _, x := range b.Datasources {
-		if err := put(path.Join("datasources", safeFile(x.Name)+".yaml"), x); err != nil {
+		if err := put(path.Join("datasources", safeFile(logicalID(x.Slug, x.Name))+".yaml"), x); err != nil {
 			return nil, err
 		}
 	}

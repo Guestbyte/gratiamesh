@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"gratia/internal/db"
+	"gratia/internal/slugutil"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -32,8 +33,10 @@ func testPool(t *testing.T) *pgxpool.Pool {
 
 func setupGraphKnowledge(t *testing.T, q *db.Queries) uuid.UUID {
 	t.Helper()
+	name := "graph-test-" + uuid.New().String()[:8]
 	k, err := q.CreateGraphKnowledgeCollection(context.Background(), db.CreateGraphKnowledgeCollectionParams{
-		Name:        "graph-test-" + uuid.New().String()[:8],
+		Name:        name,
+		Slug:        slugutil.FromName(name, "knowledge"),
 		Description: pgtype.Text{Valid: false},
 		GraphConfig: []byte(`{"max_traversal_depth":3}`),
 	})
