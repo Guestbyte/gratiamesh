@@ -11,6 +11,7 @@ const (
 	KindReconcileBifrost        = "ReconcileBifrostJob"
 	KindReindexEmbeddings       = "ReindexEmbeddingsJob"
 	KindReindexKnowledge        = "ReindexKnowledgeJob"
+	KindWebhookDelivery         = "WebhookDeliveryJob"
 )
 
 // DefaultPriority returns enqueue priority for a job kind.
@@ -21,6 +22,8 @@ func DefaultPriority(kind string) int16 {
 	case KindReindexKnowledge:
 		return 10
 	case KindAgentRun:
+		return 5
+	case KindWebhookDelivery:
 		return 5
 	case KindReconcileBifrost:
 		return -10
