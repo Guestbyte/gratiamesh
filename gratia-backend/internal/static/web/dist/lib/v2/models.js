@@ -206,7 +206,7 @@ document.addEventListener('alpine:init', () => {
         const res = await fetch('/v1/providers', { credentials: 'include' });
         if (res.ok) {
           const data = await res.json();
-          const list = Array.isArray(data) ? data : (data && data.items) || [];
+          const list = Array.isArray(data) ? data : (data && (data.providers || data.items)) || [];
           const names = list.map((p) => p.provider || p.name || '').filter(Boolean);
           this.providers = [...new Set(names)].sort();
         }
@@ -243,8 +243,8 @@ document.addEventListener('alpine:init', () => {
         ]);
         const pdata = pRes.ok ? await pRes.json() : [];
         const kdata = kRes.ok ? await kRes.json() : [];
-        this.bifrostProviders = Array.isArray(pdata) ? pdata : (pdata && pdata.items) || [];
-        this.bifrostKeys = Array.isArray(kdata) ? kdata : (kdata && kdata.items) || [];
+        this.bifrostProviders = Array.isArray(pdata) ? pdata : (pdata && (pdata.providers || pdata.items)) || [];
+        this.bifrostKeys = Array.isArray(kdata) ? kdata : (kdata && (kdata.keys || kdata.items)) || [];
         if (!pRes.ok) {
           this.providersError = this.t('models.providersLoadFailed', 'Could not load providers.');
         }

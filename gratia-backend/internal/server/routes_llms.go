@@ -31,6 +31,81 @@ func (s *Server) registerLLMRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodGet, "/api/v1/llm/catalog", deps.withAuth(http.HandlerFunc(handlers.ListLLMCatalog)), &docs.Route{
+		Summary:     "Upstream LLM catalog",
+		Description: "Lists upstream models from Bifrost with Gratia guidance overlay.",
+		OperationID: "listLLMCatalog",
+		Tags:        []string{"LLMs"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Catalog page", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/llm/catalog/entry", deps.withAuth(http.HandlerFunc(handlers.GetLLMCatalogEntry)), &docs.Route{
+		Summary:     "Upstream LLM catalog entry",
+		Description: "Returns one upstream model enriched with Gratia guidance.",
+		OperationID: "getLLMCatalogEntry",
+		Tags:        []string{"LLMs"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Catalog entry", Value: docs.GenericObject()},
+			http.StatusBadRequest:   docs.BadRequest(),
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/llm/recommendations", deps.withAuth(http.HandlerFunc(handlers.ListLLMRecommendations)), &docs.Route{
+		Summary:     "LLM use-case recommendations",
+		Description: "Curated use-case to model matrix maintained by GratiaMesh.",
+		OperationID: "listLLMRecommendations",
+		Tags:        []string{"LLMs"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Recommendation matrix", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/llm/sync-status", deps.withAdmin(http.HandlerFunc(handlers.ListLLMSyncStatus)), &docs.Route{
+		Summary:     "LLM Bifrost sync status",
+		Description: "Read-only mirror of gratia.llms sync state to Bifrost.",
+		OperationID: "listLLMSyncStatus",
+		Tags:        []string{"LLMs"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Sync rows", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/llm/reconcile", deps.withAdmin(http.HandlerFunc(handlers.ReconcileLLMs)), &docs.Route{
+		Summary:     "Enqueue Bifrost reconcile",
+		Description: "Queues ReconcileBifrostJob to mirror gratia.llms into Bifrost.",
+		OperationID: "reconcileLLMs",
+		Tags:        []string{"LLMs"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Job queued", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/llm/analyze", deps.withAuth(http.HandlerFunc(handlers.AnalyzeLLM)), &docs.Route{
+		Summary:     "Analyze registered LLM",
+		Description: "Structured use-case suggestions for a gratia.llms row.",
+		OperationID: "analyzeLLM",
+		Tags:        []string{"LLMs"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Analysis", Value: docs.GenericObject()},
+			http.StatusBadRequest:   docs.BadRequest(),
+			http.StatusNotFound:     {Description: "LLM not found", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
 	s.registerRoute(http.MethodGet, "/api/v1/llm", deps.withAuth(http.HandlerFunc(handlers.ListLLMs)), &docs.Route{
 		Summary:     "Listar LLMs",
 		Description: "Devuelve la lista de modelos de lenguaje configurados.",
