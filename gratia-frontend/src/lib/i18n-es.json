@@ -810,6 +810,7 @@
     "filterPlaceholder": "Buscar por nombre…",
     "triggerCount": "{n} triggers",
     "empty": "Aún no hay triggers entrantes",
+    "noMatch": "Ningún trigger coincide con los filtros actuales.",
     "endpoint": "Endpoint",
     "secret": "Secreto",
     "deliveries": "Entregas",
