@@ -18,7 +18,10 @@ test.describe('v2 discover knowledge', () => {
   test('opens the new collection modal', async ({ page }) => {
     await page.getByTestId('v2-knowledge-new').click();
     await expect(page.getByTestId('v2-knowledge-form-name')).toBeVisible();
+    await expect(page.getByTestId('v2-knowledge-form-slug')).toBeVisible();
     await expect(page.getByTestId('v2-knowledge-form-source')).toBeVisible();
+    await page.getByTestId('v2-knowledge-form-name').fill('My Collection');
+    await expect(page.getByTestId('v2-knowledge-form-slug')).toHaveValue('my-collection');
   });
 
   test('creates a graph collection and cancels delete via sofiaConfirm', async ({ page }) => {

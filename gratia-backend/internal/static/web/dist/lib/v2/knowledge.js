@@ -23,6 +23,7 @@
         modalOpen: false,
         editing: false,
         editingId: '',
+        slugTouched: false,
         detailOpen: false,
         detail: null,
         docs: [],
@@ -65,6 +66,7 @@
         blankForm() {
           return {
             name: '',
+            slug: '',
             description: '',
             source_type: 'files',
             embedding_llm_id: '',
@@ -121,6 +123,23 @@
           return 'muted';
         },
         sourceType(k) { return String(k?.sourceType || k?.source_type || 'files').toLowerCase(); },
+        slugOf(k) { return String(k?.slug || '').trim(); },
+        onNameInput() {
+          if (this.slugTouched || this.editing) return;
+          const fn = window.gratiaSlugFromName;
+          if (typeof fn === 'function') {
+            this.form.slug = fn(this.form.name, 'knowledge');
+          }
+        },
+        effectiveSlug() {
+          const raw = String(this.form.slug || '').trim();
+          if (raw) {
+            const norm = window.gratiaNormalizeSlug;
+            return typeof norm === 'function' ? norm(raw, 'knowledge') : raw;
+          }
+          const fn = window.gratiaSlugFromName;
+          return typeof fn === 'function' ? fn(this.form.name, 'knowledge') : '';
+        },
         statusOf(k) { return String(this.pgText(k?.status) || 'pending').toLowerCase(); },
         embeddingId(k) { return this.pgText(k?.embeddingLlmId || k?.embedding_llm_id); },
         docCount(k) {
@@ -193,8 +212,9 @@
           const query = this.q.trim().toLowerCase();
           return this.rows.filter((k) => {
             const name = (k.name || '').toLowerCase();
+            const slug = this.slugOf(k).toLowerCase();
             const desc = this.pgText(k.description).toLowerCase();
-            if (query && !`${name} ${desc}`.includes(query)) return false;
+            if (query && !`${name} ${slug} ${desc}`.includes(query)) return false;
             if (this.statusFilter && !this.matchStatus(this.statusOf(k), this.statusFilter)) return false;
             if (this.sourceFilter && this.sourceType(k) !== this.sourceFilter) return false;
             if (this.embeddingFilter && this.embeddingId(k) !== this.embeddingFilter) return false;
@@ -266,6 +286,7 @@
         openCreate() {
           this.editing = false;
           this.editingId = '';
+          this.slugTouched = false;
           this.form = this.blankForm();
           this.error = '';
           this.probeMsg = '';
@@ -275,6 +296,7 @@
           if (!k?.id) return;
           this.editing = true;
           this.editingId = k.id;
+          this.slugTouched = true;
           this.error = '';
           this.probeMsg = '';
           let graphText = '{"schema_hint":"","max_traversal_depth":5}';
@@ -287,6 +309,7 @@
           this.form = {
             ...this.blankForm(),
             name: k.name || '',
+            slug: this.slugOf(k),
             description: this.pgText(k.description),
             source_type: this.sourceType(k),
             embedding_llm_id: this.embeddingId(k),
@@ -347,6 +370,8 @@
             extraction_ocr_mode: f.extraction_ocr_mode || 'inherit',
             discovery_profile: f.discovery_profile || 'off',
           };
+          const slug = this.effectiveSlug();
+          if (slug) body.slug = slug;
           if (f.source_type !== 'graph') body.embedding_llm_id = f.embedding_llm_id;
           if (this.isSyncable(f.source_type)) body.sync_schedule = f.sync_schedule || '';
 
@@ -596,6 +621,8 @@
             extraction_ocr_mode: this.form.extraction_ocr_mode,
             discovery_profile: this.form.discovery_profile,
           };
+          const slug = this.effectiveSlug();
+          if (slug) body.slug = slug;
           if (this.form.source_type !== 'graph') body.embedding_llm_id = this.form.embedding_llm_id;
           if (this.isSyncable(this.form.source_type)) body.sync_schedule = this.form.sync_schedule || '';
           if (this.form.source_type === 'graph') {
