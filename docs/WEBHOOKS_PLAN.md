@@ -87,6 +87,7 @@ Paridad útil: outbound cron-firmado es lo que SofIA diseñó y no cerró; inbou
 |------|--------|--------|---------|
 | **0** | Modelo + este doc | ✅ | Decisiones D1–D12 |
 | **1** | **Inbound HMAC → agente** | ✅ implementado (2026-08-28) | CRUD trigger, endpoint público, deliveries, agent run async, UI `/v2/operate/webhooks` |
+| **1a** | Tools `gm_*` del assistant | 🔲 pendiente | CRUD triggers, list/get deliveries, summary, `audit.Record` en mutaciones — ver §4.9 |
 | **1b** | Acciones ricas inbound | 🔲 después | `agent_command`, `tool_invoke` (deps #2) |
 | **2** | **Outbound** firmado + reintentos | 🔲 planeado §7–§8 | Subscriptions, delivery job, SSRF, DLQ, UI |
 | **3** | Especializados | 🔲 opcional | Data-product refresh, gitops push (mismo patrón HMAC, workers distintos) |
@@ -304,7 +305,39 @@ Boundary: `webhooks` **no** importa `agents` graph; solo encola vía `agentrun.S
 - i18n en/es.
 - Mejora posterior: deep-link desde ficha del agente.
 
-### 4.9 Verificación Fase 1
+### 4.9 Platform assistant (`gm_*`) — pendiente
+
+El CRUD y la auditoría de webhooks inbound existen vía **REST** (`/api/v1/webhooks/…`) y **UI** (`/v2/operate/webhooks`), pero el copiloto **`agent:gratia-assistant`** aún **no** tiene tools `tool_type=platform` para operarlos. Hoy el escape hatch es `gratiamesh api` o la UI.
+
+**Objetivo:** espejar la superficie admin de webhooks en `internal/tools/platform/`, mismo patrón que jobs/datasources/users ([`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md)).
+
+| Tool (propuesta) | Action | Grupo | Qué hace |
+|------------------|--------|-------|----------|
+| `gm_webhooks_summary` | `webhooks.summary` | read | KPIs (`triggers_total`, `deliveries_24h`, …) |
+| `gm_list_webhook_triggers` | `webhooks.triggers.list` | read | Lista triggers inbound |
+| `gm_get_webhook_trigger` | `webhooks.triggers.get` | read | Trigger por id/name (sin secret) |
+| `gm_list_webhook_deliveries` | `webhooks.deliveries.list` | read | Historial por `trigger_id` (paginado) |
+| `gm_get_webhook_delivery` | `webhooks.deliveries.get` | read | Detalle delivery + `agent_run_id` |
+| `gm_create_webhook_trigger` | `webhooks.triggers.create` | write | Alta; respuesta incluye secret **una vez** |
+| `gm_update_webhook_trigger` | `webhooks.triggers.update` | write | Patch plantilla/agent/enabled/límites |
+| `gm_delete_webhook_trigger` | `webhooks.triggers.delete` | write | Borra trigger + historial (`confirm=true`) |
+| `gm_rotate_webhook_secret` | `webhooks.triggers.rotate_secret` | write | Nuevo secret show-once (`confirm=true`) |
+
+**Auditoría:** tras cada mutación exitosa, `audit.Record` con `resource_type=webhook_trigger` (y `webhook_delivery` en lecturas sensibles si aplica). Las tools de lectura no escriben audit salvo política futura de “access log”.
+
+**Implementación (checklist):**
+
+1. Handlers en `internal/tools/platform/` (reutilizar lógica de `handlers/webhooks_admin*.go` o extraer svc compartido).
+2. Filas en `platformassist/catalog.json` + `bash scripts/sync-platform-assistant-catalog.sh`.
+3. Membership en `gratia-platform-read` / `gratia-platform-write`.
+4. Mención en system prompt del assistant (webhooks operables vía `gm_*`).
+5. Tests unitarios de permisos (`requireAdmin`, `requireConfirm`) y happy path list/create.
+
+**Estimación:** `M` / ~200–400 LOC / riesgo medio / `tools/platform` + `catalog.json` + tests / verificar: `gm_list_platform_actions` incluye `webhooks.*`; assistant crea trigger con confirmación.
+
+**Estado:** 🔲 pendiente (post Fase 1 REST/UI).
+
+### 4.10 Verificación Fase 1
 
 - Unit: HMAC valid/invalid, replay fuera de ventana, idempotency duplicate.
 - Unit: template `{{body}}` / JSON path.
@@ -499,6 +532,7 @@ ssrf              ── ya listo ──► solo outbound
 | 2026-08-26 | D10 = A (solo firma Gratia en V1; adapters GitHub/GitLab = 1b). Grill D1–D10 cerrado. |
 | 2026-08-27 | D11 = A confirmado; **Fase 1 implementada** — `secret_enc` AES-GCM, routes, UI, delivery sync en agent run. |
 | 2026-08-28 | Integración cerrada: sqlc, `registerWebhookRoutes`, `ScheduleAsyncRunInput`, tests unitarios verdes. |
+| 2026-08-28 | **Fase 1a** documentada: tools `gm_*` del assistant para webhooks (CRUD, deliveries, audit) — pendiente de implementar. |
 
 ---
 
