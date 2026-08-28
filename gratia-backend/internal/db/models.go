@@ -873,6 +873,40 @@ type GratiaWebhookDelivery struct {
 	CompletedAt    pgtype.Timestamptz `db:"completed_at" json:"completedAt"`
 }
 
+type GratiaWebhookOutboundDelivery struct {
+	ID             uuid.UUID          `db:"id" json:"id"`
+	SubscriptionID uuid.UUID          `db:"subscription_id" json:"subscriptionId"`
+	EventType      string             `db:"event_type" json:"eventType"`
+	EventID        string             `db:"event_id" json:"eventId"`
+	Payload        []byte             `db:"payload" json:"payload"`
+	Status         string             `db:"status" json:"status"`
+	AttemptCount   int32              `db:"attempt_count" json:"attemptCount"`
+	NextAttemptAt  pgtype.Timestamptz `db:"next_attempt_at" json:"nextAttemptAt"`
+	LastHTTPStatus pgtype.Int4        `db:"last_http_status" json:"lastHttpStatus"`
+	LastError      pgtype.Text        `db:"last_error" json:"lastError"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	CompletedAt    pgtype.Timestamptz `db:"completed_at" json:"completedAt"`
+}
+
+type GratiaWebhookSubscription struct {
+	ID          uuid.UUID `db:"id" json:"id"`
+	Name        string    `db:"name" json:"name"`
+	Description string    `db:"description" json:"description"`
+	TargetURL   string    `db:"target_url" json:"targetUrl"`
+	SecretHash  string    `db:"secret_hash" json:"secretHash"`
+	// AES-256-GCM sealed signing secret (same layout as webhook_triggers).
+	SecretEnc    []byte   `db:"secret_enc" json:"secretEnc"`
+	SecretPrefix string   `db:"secret_prefix" json:"secretPrefix"`
+	Events       []string `db:"events" json:"events"`
+	// Optional JSON filters, e.g. {"agent_id":"uuid","knowledge_id":"uuid"}.
+	Filters     []byte             `db:"filters" json:"filters"`
+	Enabled     bool               `db:"enabled" json:"enabled"`
+	MaxAttempts int32              `db:"max_attempts" json:"maxAttempts"`
+	CreatedBy   uuid.NullUUID      `db:"created_by" json:"createdBy"`
+	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt   pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
 type GratiaWebhookTrigger struct {
 	ID          uuid.UUID `db:"id" json:"id"`
 	Name        string    `db:"name" json:"name"`
