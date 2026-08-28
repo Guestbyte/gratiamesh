@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -53,16 +54,19 @@ func InboundWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if int64(len(body)) > maxBody {
+		recordWebhookRejection(ctx, q, trigger.ID, body, r.Header, http.StatusRequestEntityTooLarge, "body too large")
 		httpx.WriteError(w, http.StatusRequestEntityTooLarge, "body too large")
 		return
 	}
 
 	if !clientIPAllowed(r, trigger.IPAllowlist) {
+		recordWebhookRejection(ctx, q, trigger.ID, body, r.Header, http.StatusForbidden, "ip not allowed")
 		httpx.WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	}
 
 	if !webhooks.DefaultLimiter.Allow(trigger.ID.String(), int(trigger.RateLimitPerMinute), time.Now()) {
+		recordWebhookRejection(ctx, q, trigger.ID, body, r.Header, http.StatusTooManyRequests, "rate limit exceeded")
 		httpx.WriteError(w, http.StatusTooManyRequests, "rate limit exceeded")
 		return
 	}
@@ -80,6 +84,7 @@ func InboundWebhook(w http.ResponseWriter, r *http.Request) {
 			"reason", ver.Reason,
 			"secret_fp", webhooks.Fingerprint(trigger.SecretHash),
 		)
+		recordWebhookRejection(ctx, q, trigger.ID, body, r.Header, http.StatusUnauthorized, ver.Reason)
 		httpx.WriteError(w, http.StatusUnauthorized, "invalid signature")
 		return
 	}
@@ -258,4 +263,29 @@ func redactHeaders(h http.Header) map[string]string {
 		}
 	}
 	return out
+}
+
+func recordWebhookRejection(ctx context.Context, q *db.Queries, triggerID uuid.UUID, body []byte, headers http.Header, httpStatus int, reason string) {
+	headersJSON, err := json.Marshal(redactHeaders(headers))
+	if err != nil {
+		headersJSON = []byte("{}")
+	}
+	storeBody := body
+	const maxStore = 4096
+	if len(storeBody) > maxStore {
+		storeBody = storeBody[:maxStore]
+	}
+	_, err = q.InsertWebhookDelivery(ctx, db.InsertWebhookDeliveryParams{
+		TriggerID:      triggerID,
+		IdempotencyKey: "reject:" + uuid.New().String(),
+		Status:         "rejected",
+		HTTPStatus:     pgtype.Int4{Int32: int32(httpStatus), Valid: true},
+		RequestHeaders: headersJSON,
+		RequestBody:    storeBody,
+		ErrorMessage:   pgtype.Text{String: reason, Valid: true},
+		AgentRunID:     uuid.NullUUID{},
+	})
+	if err != nil {
+		slog.Debug("webhook rejection delivery insert failed", "trigger_id", triggerID, "err", err)
+	}
 }

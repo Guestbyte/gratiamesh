@@ -357,6 +357,9 @@ func TestBuildNetworkPolicy(t *testing.T) {
 	require.Equal(t, "gratiamesh-mcp-np-netpol", np.Name)
 	require.Equal(t, in.K8sName, np.Spec.PodSelector.MatchLabels["app.kubernetes.io/name"])
 	require.Len(t, np.Spec.Ingress, 1)
+	require.Len(t, np.Spec.Ingress[0].From, 2) // api + worker (async agent runs)
+	require.Equal(t, "api", np.Spec.Ingress[0].From[0].PodSelector.MatchLabels["app.kubernetes.io/component"])
+	require.Equal(t, "worker", np.Spec.Ingress[0].From[1].PodSelector.MatchLabels["app.kubernetes.io/component"])
 	require.GreaterOrEqual(t, len(np.Spec.Egress), 3) // DNS + API + HTTPS
 
 	in.AllowEgressHTTPS = false

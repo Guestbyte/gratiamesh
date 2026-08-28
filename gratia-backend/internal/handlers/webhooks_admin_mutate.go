@@ -275,5 +275,11 @@ func GetWebhookDelivery(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, webhookDeliveryPublic(row, true))
+	pub := webhookDeliveryPublic(row, true)
+	if row.AgentRunID.Valid {
+		if run, runErr := q.GetAgentRunByID(r.Context(), row.AgentRunID.UUID); runErr == nil {
+			pub["agent_run"] = webhookAgentRunPublic(run)
+		}
+	}
+	httpx.WriteJSON(w, http.StatusOK, pub)
 }
