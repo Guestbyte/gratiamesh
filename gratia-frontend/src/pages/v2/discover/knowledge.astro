@@ -91,6 +91,7 @@ export const prerender = true;
               <input type="checkbox" class="g2-checkbox" :checked="allSelected" @change="toggleAll($event.target.checked)" :aria-label="t('knowledge.selectAll', 'Select all collections')" data-testid="v2-knowledge-select-all" />
             </th>
             <th x-text="t('common.name', 'Name')"></th>
+            <th x-text="t('common.slug', 'Slug')"></th>
             <th x-text="t('knowledge.colSource', 'Source')"></th>
             <th x-text="t('common.status', 'Status')"></th>
             <th x-text="t('knowledge.colDocs', 'Docs')"></th>
@@ -109,6 +110,7 @@ export const prerender = true;
                 <button type="button" class="g2-link-btn g2-cell-name" @click="openDetail(k)" data-testid="v2-knowledge-name" x-text="k.name"></button>
                 <span class="g2-cell-muted g2-cell-sub" x-show="pgText(k.description)" x-text="truncate(pgText(k.description), 48)"></span>
               </td>
+              <td><span class="g2-cell-mono g2-cell-muted" x-text="slugOf(k) || '—'" data-testid="v2-knowledge-slug"></span></td>
               <td><span class="g2-badge g2-badge--neutral" x-text="sourceType(k)"></span></td>
               <td><span class="g2-status" :class="statusClass(statusOf(k))" x-text="statusOf(k)"></span></td>
               <td class="g2-cell-muted" x-text="docCount(k)"></td>
@@ -144,7 +146,12 @@ export const prerender = true;
           <div class="g2-form-grid">
             <label class="g2-field">
               <span class="g2-field__label" x-text="t('common.nameRequired', 'Name *')"></span>
-              <input x-model="form.name" type="text" required class="g2-input" data-testid="v2-knowledge-form-name" />
+              <input x-model="form.name" @input="onNameInput()" type="text" required class="g2-input" data-testid="v2-knowledge-form-name" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('common.slug', 'Slug')"></span>
+              <input x-model="form.slug" @input="slugTouched = true" type="text" class="g2-input g2-cell-mono" :placeholder="t('common.slugPlaceholder', 'my-collection')" pattern="[a-z0-9]+(-[a-z0-9]+)*" data-testid="v2-knowledge-form-slug" />
+              <span class="g2-field__hint" x-text="t('common.slugHint', 'Stable ID for config import/export. Auto-filled from name if empty.')"></span>
             </label>
             <label class="g2-field">
               <span class="g2-field__label" x-text="t('knowledge.sourceType', 'Source type *')"></span>
@@ -415,6 +422,7 @@ export const prerender = true;
             <p class="g2-page__sub">
               <span class="g2-badge g2-badge--neutral" x-text="detail ? sourceType(detail) : ''"></span>
               <span class="g2-status" :class="detail ? statusClass(statusOf(detail)) : ''" x-text="detail ? statusOf(detail) : ''"></span>
+              <span class="g2-cell-mono g2-cell-muted" x-show="detail && slugOf(detail)" x-text="'slug: ' + slugOf(detail)" data-testid="v2-knowledge-detail-slug"></span>
               <span class="g2-cell-muted" x-show="detail" x-text="detailMeta(detail)"></span>
             </p>
           </div>
@@ -751,6 +759,7 @@ export const prerender = true;
     </div>
   </div>
 
+  <script src="/lib/v2/slug.js" is:inline></script>
   <script src="/lib/v2/knowledge.js" is:inline></script>
 
   <style>

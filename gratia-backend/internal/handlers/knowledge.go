@@ -121,6 +121,7 @@ func ListKnowledge(w http.ResponseWriter, r *http.Request) {
 		m := map[string]interface{}{
 			"id":                       k.ID,
 			"name":                     k.Name,
+			"slug":                     k.Slug,
 			"description":              pgJSONText(k.Description),
 			"source_type":              k.SourceType,
 			"s3_prefix":                pgJSONText(k.S3Prefix),
