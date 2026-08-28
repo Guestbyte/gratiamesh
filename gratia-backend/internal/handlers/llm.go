@@ -65,13 +65,19 @@ func CreateLLM(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.normalizeForCreate()
-	if strings.TrimSpace(req.APIKey) == "" {
-		httpx.WriteError(w, http.StatusBadRequest, "api_key is required (stored in DB and synced to Bifrost)")
-		return
-	}
 
 	ctx := r.Context()
 	queries := db.New(db.Pool)
+
+	if strings.TrimSpace(req.APIKey) == "" {
+		if _, err := llmgateway.ResolveLLMAPIKey(ctx, queries, db.GratiaLLM{
+			Name:     req.Name,
+			Provider: req.Provider,
+		}); err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "api_key is required (or configure shared credential on llm provider)")
+			return
+		}
+	}
 
 	extraJSON, err := buildLLMExtraJSON(req, nil)
 	if err != nil {

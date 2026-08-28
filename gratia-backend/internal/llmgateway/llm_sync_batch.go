@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"sync"
 
 	"gratia/internal/db"
@@ -159,9 +158,11 @@ func (c *BifrostClient) syncLLMBatch(
 	if modelName == "" {
 		return fmt.Errorf("llm %s: model_name is required", llm.Name)
 	}
-	if !llm.APIKey.Valid || strings.TrimSpace(llm.APIKey.String) == "" {
-		return fmt.Errorf("llm %s: api_key is required for Bifrost sync", llm.Name)
+	resolved, err := ResolveLLMAPIKey(ctx, q, llm)
+	if err != nil {
+		return err
 	}
+	llm = llmWithResolvedKey(llm, resolved)
 
 	mu.Lock()
 	_, ok := ensured[provider]

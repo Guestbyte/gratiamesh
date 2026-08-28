@@ -9,6 +9,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const countLLMProviders = `-- name: CountLLMProviders :one
@@ -23,16 +24,17 @@ func (q *Queries) CountLLMProviders(ctx context.Context) (int64, error) {
 }
 
 const createLLMProvider = `-- name: CreateLLMProvider :one
-INSERT INTO gratia.llm_providers (name, kind, config, enabled)
-VALUES ($1, $2, $3, $4)
-RETURNING id, name, kind, config, enabled, last_synced_at, created_at, updated_at
+INSERT INTO gratia.llm_providers (name, kind, config, enabled, api_key)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING id, name, kind, config, enabled, last_synced_at, created_at, updated_at, api_key
 `
 
 type CreateLLMProviderParams struct {
-	Name    string `db:"name" json:"name"`
-	Kind    string `db:"kind" json:"kind"`
-	Config  []byte `db:"config" json:"config"`
-	Enabled bool   `db:"enabled" json:"enabled"`
+	Name    string      `db:"name" json:"name"`
+	Kind    string      `db:"kind" json:"kind"`
+	Config  []byte      `db:"config" json:"config"`
+	Enabled bool        `db:"enabled" json:"enabled"`
+	APIKey  pgtype.Text `db:"api_key" json:"apiKey"`
 }
 
 func (q *Queries) CreateLLMProvider(ctx context.Context, arg CreateLLMProviderParams) (GratiaLLMProvider, error) {
@@ -41,6 +43,7 @@ func (q *Queries) CreateLLMProvider(ctx context.Context, arg CreateLLMProviderPa
 		arg.Kind,
 		arg.Config,
 		arg.Enabled,
+		arg.APIKey,
 	)
 	var i GratiaLLMProvider
 	err := row.Scan(
@@ -52,6 +55,7 @@ func (q *Queries) CreateLLMProvider(ctx context.Context, arg CreateLLMProviderPa
 		&i.LastSyncedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.APIKey,
 	)
 	return i, err
 }
@@ -66,7 +70,7 @@ func (q *Queries) DeleteLLMProvider(ctx context.Context, id uuid.UUID) error {
 }
 
 const getLLMProviderByID = `-- name: GetLLMProviderByID :one
-SELECT id, name, kind, config, enabled, last_synced_at, created_at, updated_at FROM gratia.llm_providers WHERE id = $1
+SELECT id, name, kind, config, enabled, last_synced_at, created_at, updated_at, api_key FROM gratia.llm_providers WHERE id = $1
 `
 
 func (q *Queries) GetLLMProviderByID(ctx context.Context, id uuid.UUID) (GratiaLLMProvider, error) {
@@ -81,12 +85,13 @@ func (q *Queries) GetLLMProviderByID(ctx context.Context, id uuid.UUID) (GratiaL
 		&i.LastSyncedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.APIKey,
 	)
 	return i, err
 }
 
 const getLLMProviderByName = `-- name: GetLLMProviderByName :one
-SELECT id, name, kind, config, enabled, last_synced_at, created_at, updated_at FROM gratia.llm_providers WHERE name = $1
+SELECT id, name, kind, config, enabled, last_synced_at, created_at, updated_at, api_key FROM gratia.llm_providers WHERE name = $1
 `
 
 func (q *Queries) GetLLMProviderByName(ctx context.Context, name string) (GratiaLLMProvider, error) {
@@ -101,12 +106,13 @@ func (q *Queries) GetLLMProviderByName(ctx context.Context, name string) (Gratia
 		&i.LastSyncedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.APIKey,
 	)
 	return i, err
 }
 
 const listLLMProviders = `-- name: ListLLMProviders :many
-SELECT id, name, kind, config, enabled, last_synced_at, created_at, updated_at FROM gratia.llm_providers ORDER BY created_at DESC
+SELECT id, name, kind, config, enabled, last_synced_at, created_at, updated_at, api_key FROM gratia.llm_providers ORDER BY created_at DESC
 `
 
 func (q *Queries) ListLLMProviders(ctx context.Context) ([]GratiaLLMProvider, error) {
@@ -127,6 +133,7 @@ func (q *Queries) ListLLMProviders(ctx context.Context) ([]GratiaLLMProvider, er
 			&i.LastSyncedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.APIKey,
 		); err != nil {
 			return nil, err
 		}
@@ -140,17 +147,18 @@ func (q *Queries) ListLLMProviders(ctx context.Context) ([]GratiaLLMProvider, er
 
 const updateLLMProvider = `-- name: UpdateLLMProvider :one
 UPDATE gratia.llm_providers
-SET name = $2, kind = $3, config = $4, enabled = $5, updated_at = now()
+SET name = $2, kind = $3, config = $4, enabled = $5, api_key = $6, updated_at = now()
 WHERE id = $1
-RETURNING id, name, kind, config, enabled, last_synced_at, created_at, updated_at
+RETURNING id, name, kind, config, enabled, last_synced_at, created_at, updated_at, api_key
 `
 
 type UpdateLLMProviderParams struct {
-	ID      uuid.UUID `db:"id" json:"id"`
-	Name    string    `db:"name" json:"name"`
-	Kind    string    `db:"kind" json:"kind"`
-	Config  []byte    `db:"config" json:"config"`
-	Enabled bool      `db:"enabled" json:"enabled"`
+	ID      uuid.UUID   `db:"id" json:"id"`
+	Name    string      `db:"name" json:"name"`
+	Kind    string      `db:"kind" json:"kind"`
+	Config  []byte      `db:"config" json:"config"`
+	Enabled bool        `db:"enabled" json:"enabled"`
+	APIKey  pgtype.Text `db:"api_key" json:"apiKey"`
 }
 
 func (q *Queries) UpdateLLMProvider(ctx context.Context, arg UpdateLLMProviderParams) (GratiaLLMProvider, error) {
@@ -160,6 +168,7 @@ func (q *Queries) UpdateLLMProvider(ctx context.Context, arg UpdateLLMProviderPa
 		arg.Kind,
 		arg.Config,
 		arg.Enabled,
+		arg.APIKey,
 	)
 	var i GratiaLLMProvider
 	err := row.Scan(
@@ -171,6 +180,7 @@ func (q *Queries) UpdateLLMProvider(ctx context.Context, arg UpdateLLMProviderPa
 		&i.LastSyncedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.APIKey,
 	)
 	return i, err
 }

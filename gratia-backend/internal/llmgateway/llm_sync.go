@@ -72,7 +72,11 @@ func (c *BifrostClient) SyncLLM(ctx context.Context, q *db.Queries, llm db.Grati
 		return fmt.Errorf("llm %s: model_name is required", llm.Name)
 	}
 	if !llm.APIKey.Valid || strings.TrimSpace(llm.APIKey.String) == "" {
-		return fmt.Errorf("llm %s: api_key is required for Bifrost sync", llm.Name)
+		resolved, err := ResolveLLMAPIKey(ctx, q, llm)
+		if err != nil {
+			return err
+		}
+		llm = llmWithResolvedKey(llm, resolved)
 	}
 
 	spec := providerSpecFromLLM(llm)

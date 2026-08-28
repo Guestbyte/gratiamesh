@@ -696,6 +696,8 @@ type GratiaLLMProvider struct {
 	LastSyncedAt pgtype.Timestamptz `db:"last_synced_at" json:"lastSyncedAt"`
 	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	UpdatedAt    pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	// Shared upstream API key for all LLMs of this provider name; gratia.llms.api_key overrides when set.
+	APIKey pgtype.Text `db:"api_key" json:"apiKey"`
 }
 
 type GratiaMCPServer struct {

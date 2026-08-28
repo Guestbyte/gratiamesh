@@ -76,6 +76,7 @@ type Querier interface {
 	CountKnowledgeUsingLLM(ctx context.Context, embeddingLlmID uuid.NullUUID) (int64, error)
 	CountLLMProviders(ctx context.Context) (int64, error)
 	CountLLMs(ctx context.Context) (int64, error)
+	CountLLMsByProvider(ctx context.Context, provider string) (int64, error)
 	CountMCPServers(ctx context.Context) (int64, error)
 	CountPendingBackgroundJobsByKind(ctx context.Context, kind string) (int64, error)
 	CountPendingDiscoveryJobsForKnowledge(ctx context.Context, kid uuid.UUID) (int64, error)
