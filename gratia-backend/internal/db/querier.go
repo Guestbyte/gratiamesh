@@ -91,6 +91,8 @@ type Querier interface {
 	CountUsageLogChatSince(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error)
 	CountUsers(ctx context.Context) (int64, error)
 	CountUsersByRole(ctx context.Context) ([]CountUsersByRoleRow, error)
+	CountWebhookDeliveriesByTrigger(ctx context.Context, triggerID uuid.UUID) (int64, error)
+	CountWebhookTriggers(ctx context.Context) (CountWebhookTriggersRow, error)
 	CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (GratiaAPIKey, error)
 	CreateAgent(ctx context.Context, arg CreateAgentParams) (GratiaAgent, error)
 	CreateAgentRun(ctx context.Context, arg CreateAgentRunParams) (GratiaAgentRun, error)
@@ -119,6 +121,7 @@ type Querier interface {
 	CreateTool(ctx context.Context, arg CreateToolParams) (GratiaTool, error)
 	CreateToolGroup(ctx context.Context, arg CreateToolGroupParams) (GratiaToolGroup, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (GratiaUser, error)
+	CreateWebhookTrigger(ctx context.Context, arg CreateWebhookTriggerParams) (GratiaWebhookTrigger, error)
 	DeleteAgent(ctx context.Context, id uuid.UUID) error
 	DeleteAgentRun(ctx context.Context, id uuid.UUID) error
 	DeleteAgentTool(ctx context.Context, arg DeleteAgentToolParams) error
@@ -149,6 +152,7 @@ type Querier interface {
 	DeleteTool(ctx context.Context, id uuid.UUID) error
 	DeleteToolGroup(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteUser(ctx context.Context, id uuid.UUID) error
+	DeleteWebhookTrigger(ctx context.Context, id uuid.UUID) error
 	DisableAPIKeysByUser(ctx context.Context, userID uuid.UUID) error
 	EnqueueBackgroundJob(ctx context.Context, arg EnqueueBackgroundJobParams) (GratiaBackgroundJob, error)
 	FailBackgroundJob(ctx context.Context, arg FailBackgroundJobParams) error
@@ -220,6 +224,9 @@ type Querier interface {
 	GetUsageLogByID(ctx context.Context, id uuid.UUID) (GetUsageLogByIDRow, error)
 	GetUserByEmail(ctx context.Context, email string) (GratiaUser, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (GratiaUser, error)
+	GetWebhookDeliveryByID(ctx context.Context, id uuid.UUID) (GratiaWebhookDelivery, error)
+	GetWebhookDeliveryByIdempotency(ctx context.Context, arg GetWebhookDeliveryByIdempotencyParams) (GratiaWebhookDelivery, error)
+	GetWebhookTriggerByID(ctx context.Context, id uuid.UUID) (GratiaWebhookTrigger, error)
 	InsertAuditEvent(ctx context.Context, arg InsertAuditEventParams) (GratiaAuditEvent, error)
 	InsertAutoscalingEvent(ctx context.Context, arg InsertAutoscalingEventParams) (GratiaAutoscalingEvent, error)
 	InsertChatMessage(ctx context.Context, arg InsertChatMessageParams) (GratiaChatMessage, error)
@@ -237,6 +244,7 @@ type Querier interface {
 	InsertResponseRecord(ctx context.Context, arg InsertResponseRecordParams) (GratiaResponseRecord, error)
 	InsertToolInvocation(ctx context.Context, arg InsertToolInvocationParams) (GratiaToolInvocation, error)
 	InsertUsageLog(ctx context.Context, arg InsertUsageLogParams) (GratiaUsageLog, error)
+	InsertWebhookDelivery(ctx context.Context, arg InsertWebhookDeliveryParams) (GratiaWebhookDelivery, error)
 	IsBackgroundJobKindPaused(ctx context.Context, kind string) (bool, error)
 	LastAPIKeyUsedAtByUser(ctx context.Context, userID uuid.UUID) (pgtype.Timestamptz, error)
 	LastAutoscalingEventForTarget(ctx context.Context, arg LastAutoscalingEventForTargetParams) (GratiaAutoscalingEvent, error)
@@ -314,6 +322,8 @@ type Querier interface {
 	ListUsageLogByUser(ctx context.Context, arg ListUsageLogByUserParams) ([]ListUsageLogByUserRow, error)
 	ListUsers(ctx context.Context, arg ListUsersParams) ([]GratiaUser, error)
 	ListUsersWithoutAPIKeys(ctx context.Context) ([]GratiaUser, error)
+	ListWebhookDeliveriesByTrigger(ctx context.Context, arg ListWebhookDeliveriesByTriggerParams) ([]GratiaWebhookDelivery, error)
+	ListWebhookTriggers(ctx context.Context) ([]GratiaWebhookTrigger, error)
 	MarkAgentRunRunning(ctx context.Context, id uuid.UUID) error
 	MarkConfigExportScheduleError(ctx context.Context, arg MarkConfigExportScheduleErrorParams) (GratiaConfigExportSchedule, error)
 	MarkConfigExportScheduleRunning(ctx context.Context, arg MarkConfigExportScheduleRunningParams) (GratiaConfigExportSchedule, error)
@@ -331,6 +341,7 @@ type Querier interface {
 	ReleaseKnowledgeIndexLock(ctx context.Context, arg ReleaseKnowledgeIndexLockParams) error
 	RequeueBackgroundJob(ctx context.Context, id int64) (int64, error)
 	ResetKnowledgeDocumentForIngest(ctx context.Context, arg ResetKnowledgeDocumentForIngestParams) error
+	RotateWebhookTriggerSecret(ctx context.Context, arg RotateWebhookTriggerSecretParams) (GratiaWebhookTrigger, error)
 	// Aggregates tool_invocations for one MCP server name over the last $2 seconds.
 	SandboxInvocationWindowStats(ctx context.Context, arg SandboxInvocationWindowStatsParams) (SandboxInvocationWindowStatsRow, error)
 	SetAgentAvatarStorageKey(ctx context.Context, arg SetAgentAvatarStorageKeyParams) (GratiaAgent, error)
@@ -401,6 +412,8 @@ type Querier interface {
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (GratiaUser, error)
 	UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error
 	UpdateUserPreferences(ctx context.Context, arg UpdateUserPreferencesParams) (GratiaUser, error)
+	UpdateWebhookDeliveryStatus(ctx context.Context, arg UpdateWebhookDeliveryStatusParams) (GratiaWebhookDelivery, error)
+	UpdateWebhookTrigger(ctx context.Context, arg UpdateWebhookTriggerParams) (GratiaWebhookTrigger, error)
 	UpsertAutoscalingLiveSignal(ctx context.Context, arg UpsertAutoscalingLiveSignalParams) (GratiaAutoscalingLiveSignal, error)
 	UpsertBackgroundJobKindPolicy(ctx context.Context, arg UpsertBackgroundJobKindPolicyParams) (GratiaBackgroundJobKindPolicy, error)
 	UpsertDataAgentSchema(ctx context.Context, arg UpsertDataAgentSchemaParams) (GratiaDataAgentSchema, error)
@@ -413,6 +426,7 @@ type Querier interface {
 	UsageStatsChatWindow(ctx context.Context, arg UsageStatsChatWindowParams) (UsageStatsChatWindowRow, error)
 	UsageStatsChatWindowAll(ctx context.Context, createdAt pgtype.Timestamptz) (UsageStatsChatWindowAllRow, error)
 	UsageTokensByDaySince(ctx context.Context, createdAt pgtype.Timestamptz) ([]UsageTokensByDaySinceRow, error)
+	WebhookDeliveriesSummary24h(ctx context.Context) (WebhookDeliveriesSummary24hRow, error)
 }
 
 var _ Querier = (*Queries)(nil)

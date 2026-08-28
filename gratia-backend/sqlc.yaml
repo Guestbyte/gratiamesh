@@ -42,3 +42,16 @@ sql:
           - go_type: "github.com/google/uuid.NullUUID"
             db_type: "uuid"
             nullable: true
+          # INET / INET[] → string / []string (CIDR text); validated in handlers.
+          - go_type: "string"
+            db_type: "inet"
+            nullable: false
+          - go_type:
+              type: "string"
+              pointer: true
+            db_type: "inet"
+            nullable: true
+          - go_type:
+              type: "string"
+              slice: true
+            db_type: "_inet"

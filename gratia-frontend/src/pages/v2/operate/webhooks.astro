@@ -1,0 +1,487 @@
+---
+import V2Layout from '@layouts/V2Layout.astro';
+import PageStyles from '@components/v2/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<V2Layout title="Webhooks" activeSection="Operate" activeRail="Webhooks">
+  <PageStyles />
+  <div class="g2-page" x-data="g2Webhooks()" x-init="load()">
+    <header class="g2-page__header">
+      <div>
+        <h1 class="g2-page__title" x-text="t('webhooks.title', 'Webhooks')"></h1>
+        <p class="g2-page__sub" x-text="t('webhooks.subtitle', 'Receive signed HTTP events and run agents.')"></p>
+      </div>
+      <div class="g2-header-actions">
+        <button type="button" class="g2-btn" @click="load()" data-testid="v2-webhooks-refresh">⟳ <span x-text="t('common.refresh', 'Refresh')"></span></button>
+        <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-webhooks-new" x-text="t('webhooks.newTrigger', '+ New inbound trigger')"></button>
+      </div>
+    </header>
+
+    <div class="g2-tabs" style="margin-bottom:1rem">
+      <button type="button" class="g2-btn g2-btn--primary" x-text="t('webhooks.tabInbound', 'Inbound')"></button>
+      <button type="button" class="g2-btn" disabled title="Coming in Fase 2" x-text="t('webhooks.tabOutbound', 'Outbound')"></button>
+    </div>
+
+    <div class="g2-kpis" data-testid="v2-webhooks-summary">
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label" x-text="t('webhooks.kpiTriggers', 'Triggers')"></span>
+        <span class="g2-kpi__value" x-text="summary.triggers_total ?? '—'"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label" x-text="t('common.enabled', 'Enabled')"></span>
+        <span class="g2-kpi__value" x-text="summary.triggers_enabled ?? '—'"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label" x-text="t('webhooks.kpiDeliveries24h', 'Deliveries (24h)')"></span>
+        <span class="g2-kpi__value" x-text="summary.deliveries_24h ?? '—'"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label" x-text="t('webhooks.kpiFailed24h', 'Failed (24h)')"></span>
+        <span class="g2-kpi__value" x-text="summary.failed_24h ?? '—'"></span>
+      </div>
+    </div>
+
+    <div class="g2-toolbar">
+      <div class="g2-toolbar__search">
+        <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
+        <input x-model="q" type="search" class="g2-input" :placeholder="t('webhooks.filterPlaceholder', 'Search by name…')" data-testid="v2-webhooks-search" />
+      </div>
+      <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-webhooks-status">
+        <option value="" x-text="t('common.allStatuses', 'All statuses')"></option>
+        <option value="enabled" x-text="t('common.enabled', 'Enabled')"></option>
+        <option value="disabled" x-text="t('common.disabled', 'Disabled')"></option>
+      </select>
+      <span class="g2-toolbar__count" x-text="t('webhooks.triggerCount', '{n} triggers', { n: filtered.length })"></span>
+    </div>
+
+    <div class="g2-table-wrap">
+      <div x-show="!filtered.length" class="g2-empty" x-text="t('webhooks.empty', 'No inbound triggers yet')"></div>
+      <table x-show="filtered.length" class="g2-table" data-testid="v2-webhooks-table">
+        <thead>
+          <tr>
+            <th x-text="t('common.name', 'Name')"></th>
+            <th x-text="t('common.status', 'Status')"></th>
+            <th x-text="t('common.agents', 'Agent')"></th>
+            <th x-text="t('webhooks.endpoint', 'Endpoint')"></th>
+            <th x-text="t('webhooks.secret', 'Secret')"></th>
+            <th style="width:12rem" x-text="t('common.actions', 'Actions')"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="row in filtered" :key="row.id">
+            <tr>
+              <td>
+                <button type="button" class="g2-linkish" @click="openDetail(row)" x-text="row.name"></button>
+              </td>
+              <td>
+                <span class="g2-badge" :class="row.enabled ? 'g2-badge--ok' : 'g2-badge--muted'" x-text="row.enabled ? t('common.enabled', 'Enabled') : t('common.disabled', 'Disabled')"></span>
+              </td>
+              <td class="g2-cell-muted" x-text="agentName(row.agent_id)"></td>
+              <td class="g2-cell-mono">
+                <span x-text="row.endpoint_path"></span>
+                <button type="button" class="g2-btn g2-btn--sm" @click="copyText(hookURL(row))" x-text="t('common.copy', 'Copy')"></button>
+              </td>
+              <td class="g2-cell-mono" x-text="row.secret_prefix || '—'"></td>
+              <td class="g2-actions">
+                <button type="button" class="g2-btn g2-btn--sm" @click="openDetail(row)" :title="t('webhooks.deliveries', 'Deliveries')">👁</button>
+                <button type="button" class="g2-btn g2-btn--sm" @click="openEdit(row)" :title="t('common.edit', 'Edit')">✎</button>
+                <button type="button" class="g2-btn g2-btn--sm" @click="rotateSecret(row)" :title="t('webhooks.rotate', 'Rotate secret')">🔑</button>
+                <button type="button" class="g2-btn g2-btn--sm" @click="toggleEnabled(row)" x-text="row.enabled ? '⏻' : '▶'"></button>
+                <button type="button" class="g2-btn g2-btn--sm g2-btn--danger" @click="deleteTrigger(row)" :title="t('common.delete', 'Delete')">🗑</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Create / Edit dialog -->
+    <dialog class="g2-dialog g2-dialog--lg" x-ref="formDialog" data-testid="v2-webhooks-form">
+      <form method="dialog" class="g2-dialog__body" @submit.prevent="saveForm()">
+        <h2 class="g2-dialog__title" x-text="editing ? t('webhooks.editTitle', 'Edit inbound trigger') : t('webhooks.createTitle', 'New inbound trigger')"></h2>
+        <label class="g2-field">
+          <span x-text="t('common.name', 'Name')"></span>
+          <input class="g2-input" x-model="form.name" required data-testid="v2-webhooks-name" />
+        </label>
+        <label class="g2-field">
+          <span x-text="t('common.description', 'Description')"></span>
+          <input class="g2-input" x-model="form.description" />
+        </label>
+        <label class="g2-field">
+          <span x-text="t('common.agents', 'Agent')"></span>
+          <select class="g2-input g2-input--select" x-model="form.agent_id" required data-testid="v2-webhooks-agent">
+            <option value="" x-text="t('webhooks.selectAgent', 'Select agent…')"></option>
+            <template x-for="a in agents" :key="a.id">
+              <option :value="a.id" x-text="a.name"></option>
+            </template>
+          </select>
+        </label>
+        <label class="g2-field">
+          <span x-text="t('webhooks.messageTemplate', 'Message template')"></span>
+          <textarea class="g2-input" rows="5" x-model="form.message_template" data-testid="v2-webhooks-template"></textarea>
+          <span class="g2-field__hint" x-text="t('webhooks.placeholdersHint', 'Placeholders: {{body}}, {{body_json}}, {{header:Name}}')"></span>
+        </label>
+        <label class="g2-field">
+          <span x-text="t('webhooks.systemPrefix', 'System prefix')"></span>
+          <textarea class="g2-input" rows="2" x-model="form.system_prefix"></textarea>
+        </label>
+        <label class="g2-field g2-field--row">
+          <input type="checkbox" x-model="form.enabled" />
+          <span x-text="t('common.enabled', 'Enabled')"></span>
+        </label>
+        <details class="g2-details">
+          <summary x-text="t('webhooks.advanced', 'Advanced')"></summary>
+          <label class="g2-field">
+            <span x-text="t('webhooks.rateLimit', 'Rate limit / minute')"></span>
+            <input type="number" class="g2-input" min="1" x-model.number="form.rate_limit_per_minute" />
+          </label>
+          <label class="g2-field">
+            <span x-text="t('webhooks.maxBody', 'Max body bytes')"></span>
+            <input type="number" class="g2-input" min="1024" x-model.number="form.max_body_bytes" />
+          </label>
+          <label class="g2-field">
+            <span x-text="t('webhooks.ipAllowlist', 'IP allowlist (CIDR, one per line)')"></span>
+            <textarea class="g2-input" rows="3" x-model="form.ip_allowlist_text"></textarea>
+          </label>
+        </details>
+        <p class="g2-error" x-show="formError" x-text="formError"></p>
+        <div class="g2-dialog__actions">
+          <button type="button" class="g2-btn" @click="$refs.formDialog.close()" x-text="t('common.cancel', 'Cancel')"></button>
+          <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving" x-text="saving ? t('common.saving', 'Saving…') : (editing ? t('common.save', 'Save') : t('common.create', 'Create'))"></button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Secret show-once -->
+    <dialog class="g2-dialog g2-dialog--lg" x-ref="secretDialog" data-testid="v2-webhooks-secret">
+      <div class="g2-dialog__body">
+        <h2 class="g2-dialog__title" x-text="t('webhooks.saveSecretTitle', 'Save this secret')"></h2>
+        <p class="g2-dialog__sub" x-text="t('webhooks.saveSecretHint', 'The plaintext secret is shown only once. Store it in your emitter now.')"></p>
+        <label class="g2-field">
+          <span x-text="t('webhooks.secret', 'Secret')"></span>
+          <div class="g2-inline">
+            <code class="g2-cell-mono" x-text="secretPlain"></code>
+            <button type="button" class="g2-btn g2-btn--sm" @click="copyText(secretPlain)" x-text="t('common.copy', 'Copy')"></button>
+          </div>
+        </label>
+        <label class="g2-field">
+          <span x-text="t('webhooks.hookURL', 'Hook URL')"></span>
+          <div class="g2-inline">
+            <code class="g2-cell-mono" x-text="secretURL"></code>
+            <button type="button" class="g2-btn g2-btn--sm" @click="copyText(secretURL)" x-text="t('common.copy', 'Copy')"></button>
+          </div>
+        </label>
+        <label class="g2-field">
+          <span>curl</span>
+          <textarea class="g2-input" rows="6" readonly x-text="secretCurl"></textarea>
+          <button type="button" class="g2-btn g2-btn--sm" @click="copyText(secretCurl)" x-text="t('common.copy', 'Copy')"></button>
+        </label>
+        <div class="g2-dialog__actions">
+          <button type="button" class="g2-btn g2-btn--primary" @click="$refs.secretDialog.close()" x-text="t('webhooks.secretStored', 'I have stored the secret')"></button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Detail + deliveries -->
+    <dialog class="g2-dialog g2-dialog--lg" x-ref="detailDialog" data-testid="v2-webhooks-detail">
+      <div class="g2-dialog__body" x-show="detail">
+        <h2 class="g2-dialog__title" x-text="detail?.name || ''"></h2>
+        <p class="g2-cell-muted">
+          <span x-text="detail?.endpoint_path"></span>
+          · <span x-text="detail?.secret_prefix"></span>
+          · <span x-text="agentName(detail?.agent_id)"></span>
+        </p>
+        <div class="g2-dialog__actions" style="justify-content:flex-start;margin-bottom:1rem">
+          <button type="button" class="g2-btn" @click="openEdit(detail); $refs.detailDialog.close()" x-text="t('common.edit', 'Edit')"></button>
+          <button type="button" class="g2-btn" @click="rotateSecret(detail)" x-text="t('webhooks.rotate', 'Rotate secret')"></button>
+          <button type="button" class="g2-btn" @click="loadDeliveries()" x-text="t('common.refresh', 'Refresh')"></button>
+        </div>
+        <h3 class="g2-section-title" x-text="t('webhooks.deliveries', 'Deliveries')"></h3>
+        <div class="g2-table-wrap">
+          <div x-show="!deliveries.length" class="g2-empty" x-text="t('webhooks.noDeliveries', 'No deliveries yet')"></div>
+          <table x-show="deliveries.length" class="g2-table">
+            <thead>
+              <tr>
+                <th x-text="t('webhooks.colReceived', 'Received')"></th>
+                <th x-text="t('common.status', 'Status')"></th>
+                <th>HTTP</th>
+                <th x-text="t('webhooks.colRun', 'Agent run')"></th>
+                <th x-text="t('common.error', 'Error')"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="d in deliveries" :key="d.id">
+                <tr>
+                  <td class="g2-cell-muted" x-text="fmtFull(d.received_at)"></td>
+                  <td x-text="d.status"></td>
+                  <td x-text="d.http_status ?? '—'"></td>
+                  <td class="g2-cell-mono" x-text="d.agent_run_id ? d.agent_run_id.slice(0, 8) + '…' : '—'"></td>
+                  <td class="g2-cell-muted" x-text="truncate(d.error_message, 80)"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+        <div class="g2-dialog__actions">
+          <button type="button" class="g2-btn" @click="$refs.detailDialog.close()" x-text="t('common.close', 'Close')"></button>
+        </div>
+      </div>
+    </dialog>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      Alpine.data('g2Webhooks', () => ({
+        items: [],
+        agents: [],
+        summary: {},
+        q: '',
+        statusFilter: '',
+        editing: false,
+        editingId: null,
+        saving: false,
+        formError: '',
+        form: {
+          name: '', description: '', agent_id: '', message_template: '{{body}}',
+          system_prefix: '', enabled: true, rate_limit_per_minute: 60, max_body_bytes: 262144,
+          ip_allowlist_text: '',
+        },
+        secretPlain: '',
+        secretURL: '',
+        secretCurl: '',
+        detail: null,
+        deliveries: [],
+
+        t(key, fallback, vars) {
+          const dict = (window.__i18nData && window.__i18nData[document.documentElement.lang || 'en']) || {};
+          let s = key.split('.').reduce((o, k) => (o && o[k] != null ? o[k] : null), dict);
+          if (s == null) s = fallback || key;
+          if (vars) Object.keys(vars).forEach((k) => { s = String(s).replace('{' + k + '}', vars[k]); });
+          return s;
+        },
+
+        get filtered() {
+          const q = this.q.trim().toLowerCase();
+          return this.items.filter((row) => {
+            if (this.statusFilter === 'enabled' && !row.enabled) return false;
+            if (this.statusFilter === 'disabled' && row.enabled) return false;
+            if (!q) return true;
+            return (row.name || '').toLowerCase().includes(q) || (row.description || '').toLowerCase().includes(q);
+          });
+        },
+
+        agentName(id) {
+          const a = this.agents.find((x) => x.id === id);
+          return a ? a.name : (id ? String(id).slice(0, 8) + '…' : '—');
+        },
+
+        hookURL(row) {
+          if (!row) return '';
+          return window.location.origin + (row.endpoint_path || ('/api/v1/hooks/' + row.id));
+        },
+
+        async load() {
+          await Promise.all([this.loadSummary(), this.loadTriggers(), this.loadAgents()]);
+        },
+
+        async loadSummary() {
+          try {
+            const res = await fetch('/api/v1/webhooks/summary', { credentials: 'include' });
+            if (res.ok) this.summary = await res.json();
+          } catch (_e) { /* ignore */ }
+        },
+
+        async loadTriggers() {
+          try {
+            const res = await fetch('/api/v1/webhooks/triggers', { credentials: 'include' });
+            if (!res.ok) return;
+            const data = await res.json();
+            this.items = data.items || [];
+          } catch (_e) { /* ignore */ }
+        },
+
+        async loadAgents() {
+          try {
+            const res = await fetch('/api/v1/agents', { credentials: 'include' });
+            if (!res.ok) return;
+            const data = await res.json();
+            const list = Array.isArray(data) ? data : (data.items || data.agents || []);
+            this.agents = list.filter((a) => a.enabled !== false);
+          } catch (_e) { /* ignore */ }
+        },
+
+        openCreate() {
+          this.editing = false;
+          this.editingId = null;
+          this.formError = '';
+          this.form = {
+            name: '', description: '', agent_id: '', message_template: '{{body}}',
+            system_prefix: '', enabled: true, rate_limit_per_minute: 60, max_body_bytes: 262144,
+            ip_allowlist_text: '',
+          };
+          this.$refs.formDialog.showModal();
+        },
+
+        openEdit(row) {
+          if (!row) return;
+          this.editing = true;
+          this.editingId = row.id;
+          this.formError = '';
+          this.form = {
+            name: row.name || '',
+            description: row.description || '',
+            agent_id: row.agent_id || '',
+            message_template: row.message_template || '{{body}}',
+            system_prefix: row.system_prefix || '',
+            enabled: !!row.enabled,
+            rate_limit_per_minute: row.rate_limit_per_minute || 60,
+            max_body_bytes: row.max_body_bytes || 262144,
+            ip_allowlist_text: (row.ip_allowlist || []).join('\n'),
+          };
+          this.$refs.formDialog.showModal();
+        },
+
+        allowlistFromForm() {
+          return (this.form.ip_allowlist_text || '').split(/\n+/).map((s) => s.trim()).filter(Boolean);
+        },
+
+        async saveForm() {
+          this.saving = true;
+          this.formError = '';
+          const body = {
+            name: this.form.name.trim(),
+            description: this.form.description,
+            agent_id: this.form.agent_id,
+            message_template: this.form.message_template,
+            system_prefix: this.form.system_prefix,
+            enabled: this.form.enabled,
+            rate_limit_per_minute: this.form.rate_limit_per_minute,
+            max_body_bytes: this.form.max_body_bytes,
+            ip_allowlist: this.allowlistFromForm(),
+          };
+          try {
+            const url = this.editing ? '/api/v1/webhooks/triggers/' + this.editingId : '/api/v1/webhooks/triggers';
+            const method = this.editing ? 'PATCH' : 'POST';
+            const res = await fetch(url, {
+              method,
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.formError = data.error || ('HTTP ' + res.status);
+              return;
+            }
+            this.$refs.formDialog.close();
+            await this.load();
+            if (data.secret) this.showSecret(data);
+          } catch (e) {
+            this.formError = String(e.message || e);
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        showSecret(row) {
+          this.secretPlain = row.secret || '';
+          this.secretURL = this.hookURL(row);
+          this.secretCurl = [
+            '# Sign body with HMAC-SHA256; set TS to unix seconds (±300s)',
+            'BODY=\'{"event":"test"}\'',
+            'TS=$(date +%s)',
+            'SIG=$(printf %s "$BODY" | openssl dgst -sha256 -hmac \'' + this.secretPlain + '\' | awk \'{print $2}\')',
+            'curl -sk -X POST \'' + this.secretURL + '\' \\',
+            '  -H "Content-Type: application/json" \\',
+            '  -H "X-Gratia-Timestamp: $TS" \\',
+            '  -H "X-Gratia-Signature: sha256=$SIG" \\',
+            '  -d "$BODY"',
+          ].join('\n');
+          this.$refs.secretDialog.showModal();
+        },
+
+        async rotateSecret(row) {
+          if (!row) return;
+          const ok = await window.sofiaConfirm({
+            title: this.t('webhooks.rotate', 'Rotate secret'),
+            message: this.t('webhooks.confirmRotate', 'Rotate the signing secret? Emitters must be updated immediately.'),
+            confirmText: this.t('webhooks.rotate', 'Rotate secret'),
+            danger: true,
+          });
+          if (!ok) return;
+          const res = await fetch('/api/v1/webhooks/triggers/' + row.id + '/rotate-secret', {
+            method: 'POST', credentials: 'include',
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.secret) {
+            await this.load();
+            this.showSecret(data);
+          }
+        },
+
+        async toggleEnabled(row) {
+          await fetch('/api/v1/webhooks/triggers/' + row.id, {
+            method: 'PATCH',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ enabled: !row.enabled }),
+          });
+          await this.load();
+        },
+
+        async deleteTrigger(row) {
+          const ok = await window.sofiaConfirm({
+            title: this.t('common.delete', 'Delete'),
+            message: this.t('webhooks.confirmDelete', 'Delete this trigger and its delivery history?'),
+            confirmText: this.t('common.delete', 'Delete'),
+            danger: true,
+          });
+          if (!ok) return;
+          await fetch('/api/v1/webhooks/triggers/' + row.id, { method: 'DELETE', credentials: 'include' });
+          await this.load();
+        },
+
+        async openDetail(row) {
+          this.detail = row;
+          this.deliveries = [];
+          this.$refs.detailDialog.showModal();
+          await this.loadDeliveries();
+        },
+
+        async loadDeliveries() {
+          if (!this.detail) return;
+          const res = await fetch('/api/v1/webhooks/triggers/' + this.detail.id + '/deliveries?limit=50', { credentials: 'include' });
+          if (!res.ok) return;
+          const data = await res.json();
+          this.deliveries = data.items || [];
+        },
+
+        async copyText(text) {
+          try { await navigator.clipboard.writeText(text || ''); } catch (_e) { /* ignore */ }
+        },
+
+        truncate(s, n) {
+          if (!s) return '—';
+          const t = String(s);
+          return t.length > n ? t.slice(0, n) + '…' : t;
+        },
+        fmtFull(d) {
+          if (!d) return '—';
+          const dt = new Date(d);
+          return isNaN(dt) ? '—' : dt.toLocaleString();
+        },
+      }));
+    });
+  </script>
+  <style is:global>
+    .g2-linkish { background: none; border: 0; color: var(--g2-accent, #6ea8fe); cursor: pointer; font: inherit; padding: 0; text-align: left; }
+    .g2-inline { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+    .g2-field--row { display: flex; align-items: center; gap: 0.5rem; }
+    .g2-details { margin: 0.75rem 0; }
+    .g2-tabs { display: flex; gap: 0.5rem; }
+    .g2-badge--ok { color: var(--g2-ok, #3dd68c); }
+    .g2-badge--muted { opacity: 0.7; }
+  </style>
+</V2Layout>

@@ -152,6 +152,7 @@ func (s *Server) setupRoutes() {
 	s.registerToolRoutes(deps)
 	s.registerSandboxRoutes(deps)
 	s.registerAdminRoutes(deps)
+	s.registerWebhookRoutes(deps)
 }
 
 // Router returns the underlying chi.Mux. Useful for tests and integration

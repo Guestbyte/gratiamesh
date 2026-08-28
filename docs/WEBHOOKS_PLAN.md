@@ -24,9 +24,9 @@
 | D8 | Eventos outbound V2 día 1 | `agent_run.completed`, `agent_run.failed`, `knowledge.reindex.finished`; `background_job.failed` y resto = ampliación posterior | 2026-08-26 |
 | D9 | UI webhooks | `/v2/operate/webhooks` (pestañas inbound / outbound cuando exista Fase 2); deep-link desde ficha de agente = mejora posterior | 2026-08-26 |
 | D10 | Firma inbound V1 | Solo esquema Gratia (`X-Gratia-Signature` + `X-Gratia-Timestamp`); adapters GitHub/GitLab (`X-Hub-Signature-256`, etc.) = **1b** si UC | 2026-08-26 |
-| D11 | UX admin | **Propuesta §13** — pendiente confirmación usuario | 2026-08-27 |
+| D11 | UX admin | §13 confirmado (A) · implementado | 2026-08-27 |
 
-*Grill de alcance V1 cerrado (D1–D10). D11 = UX (confirmar).* Nuevas decisiones → añadir filas aquí + changelog §11.
+*Grill V1 + UX cerrado (D1–D11). Fase 1 inbound integrada 2026-08-28.*
 
 ---
 
@@ -85,8 +85,8 @@ Paridad útil: outbound cron-firmado es lo que SofIA diseñó y no cerró; inbou
 
 | Fase | Nombre | Estado | Entrega |
 |------|--------|--------|---------|
-| **0** | Modelo + este doc | ✅ en curso | Decisiones D1–D5; grill pendiente D6+ |
-| **1** | **Inbound HMAC → agente** | 🔲 primer corte | CRUD trigger, endpoint público, deliveries, agent run async, UI mínima |
+| **0** | Modelo + este doc | ✅ | Decisiones D1–D12 |
+| **1** | **Inbound HMAC → agente** | ✅ implementado (2026-08-28) | CRUD trigger, endpoint público, deliveries, agent run async, UI `/v2/operate/webhooks` |
 | **1b** | Acciones ricas inbound | 🔲 después | `agent_command`, `tool_invoke` (deps #2) |
 | **2** | **Outbound** firmado + reintentos | 🔲 planeado §7–§8 | Subscriptions, delivery job, SSRF, DLQ, UI |
 | **3** | Especializados | 🔲 opcional | Data-product refresh, gitops push (mismo patrón HMAC, workers distintos) |
@@ -497,7 +497,8 @@ ssrf              ── ya listo ──► solo outbound
 | 2026-08-26 | D8 = A (outbound V2: agent_run completed/failed + knowledge.reindex.finished). |
 | 2026-08-26 | D9 = A (UI `/v2/operate/webhooks`). |
 | 2026-08-26 | D10 = A (solo firma Gratia en V1; adapters GitHub/GitLab = 1b). Grill D1–D10 cerrado. |
-| 2026-08-27 | D11 propuesta UX admin (§13) — pendiente confirmación. |
+| 2026-08-27 | D11 = A confirmado; **Fase 1 implementada** — `secret_enc` AES-GCM, routes, UI, delivery sync en agent run. |
+| 2026-08-28 | Integración cerrada: sqlc, `registerWebhookRoutes`, `ScheduleAsyncRunInput`, tests unitarios verdes. |
 
 ---
 
