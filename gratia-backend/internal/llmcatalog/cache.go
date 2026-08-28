@@ -41,6 +41,12 @@ func (c *catalogCache) set(key string, value ListResult) {
 	c.data[key] = cacheEntry{value: value, expiresAt: time.Now().Add(c.ttl)}
 }
 
+func (c *catalogCache) invalidateAll() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.data = make(map[string]cacheEntry)
+}
+
 func cacheKey(p ListParams) string {
 	reg := "any"
 	if p.Registered != nil {

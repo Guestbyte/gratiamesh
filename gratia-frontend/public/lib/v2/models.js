@@ -35,6 +35,15 @@ document.addEventListener('alpine:init', () => {
     },
     models: [],
     providers: [],
+    gratiaProviders: [],
+    gratiaProvidersLoading: false,
+    gratiaProvidersError: '',
+    gratiaProvidersSaving: false,
+    gratiaProviderModalOpen: false,
+    gratiaProviderEditing: false,
+    gratiaProviderEditingId: '',
+    gratiaProviderForm: { name: '', kind: '', apiKey: '', enabled: true },
+    gratiaProviderFormError: '',
     providersLoading: false,
     activeTab: 'models',
     catalogItems: [],
@@ -98,8 +107,14 @@ document.addEventListener('alpine:init', () => {
     },
 
     get providerOptions() {
-      if (this.providers && this.providers.length) return this.providers;
-      return FALLBACK_PROVIDERS;
+      const fromGratia = (this.gratiaProviders || []).map((p) => p.name).filter(Boolean);
+      const merged = [...new Set([...fromGratia, ...(this.providers || []), ...FALLBACK_PROVIDERS])].sort();
+      return merged;
+    },
+    providerHasSharedKey(name) {
+      const provider = (name || '').trim();
+      if (!provider) return false;
+      return (this.gratiaProviders || []).some((p) => p.name === provider && p.has_api_key && p.enabled !== false);
     },
     get countEnabled() { return this.models.filter((m) => m.enabled).length; },
     countType(t) { return this.models.filter((m) => this.type(m) === t).length; },
@@ -203,6 +218,7 @@ document.addEventListener('alpine:init', () => {
       } finally {
         this.loading = false;
       }
+      this.loadGratiaProviders();
       const editId = new URLSearchParams(window.location.search).get('edit');
       if (editId) {
         const model = (this.models || []).find((m) => String(m.id) === String(editId));
@@ -231,10 +247,132 @@ document.addEventListener('alpine:init', () => {
     },
 
     setTab(tab) {
-      const next = ['models', 'discover', 'sync'].includes(tab) ? tab : 'models';
+      const next = ['models', 'discover', 'providers', 'sync'].includes(tab) ? tab : 'models';
       this.activeTab = next;
       if (next === 'discover') this.loadCatalog(true);
+      if (next === 'providers') this.loadGratiaProviders();
       if (next === 'sync') this.loadSyncStatus();
+    },
+
+    async loadGratiaProviders() {
+      this.gratiaProvidersLoading = true;
+      this.gratiaProvidersError = '';
+      try {
+        const res = await fetch('/api/v1/llm/providers', { credentials: 'include' });
+        const data = res.ok ? await res.json() : [];
+        if (!res.ok) {
+          const err = typeof data === 'object' && data.error ? data.error : this.t('models.providersLoadFailed', 'Could not load providers.');
+          this.gratiaProvidersError = err;
+          this.gratiaProviders = [];
+          return;
+        }
+        this.gratiaProviders = Array.isArray(data) ? data : [];
+      } catch (_e) {
+        this.gratiaProviders = [];
+        this.gratiaProvidersError = this.t('models.providersLoadFailed', 'Could not load providers.');
+      } finally {
+        this.gratiaProvidersLoading = false;
+      }
+    },
+
+    openGratiaProviderCreate() {
+      this.gratiaProviderEditing = false;
+      this.gratiaProviderEditingId = '';
+      this.gratiaProviderForm = { name: '', kind: '', apiKey: '', enabled: true };
+      this.gratiaProviderFormError = '';
+      this.gratiaProviderModalOpen = true;
+    },
+
+    openGratiaProviderEdit(p) {
+      this.gratiaProviderEditing = true;
+      this.gratiaProviderEditingId = p.id;
+      this.gratiaProviderForm = {
+        name: p.name || '',
+        kind: p.kind || '',
+        apiKey: '',
+        enabled: p.enabled !== false,
+      };
+      this.gratiaProviderFormError = '';
+      this.gratiaProviderModalOpen = true;
+    },
+
+    async saveGratiaProvider() {
+      const name = (this.gratiaProviderForm.name || '').trim();
+      if (!name) {
+        this.gratiaProviderFormError = this.t('providers.nameRequired', 'Provider name is required.');
+        return;
+      }
+      if (!this.gratiaProviderEditing && !(this.gratiaProviderForm.apiKey || '').trim()) {
+        this.gratiaProviderFormError = this.t('models.providerApiKeyRequired', 'API key is required for a new provider credential.');
+        return;
+      }
+      const body = {
+        name,
+        kind: (this.gratiaProviderForm.kind || '').trim() || undefined,
+        enabled: !!this.gratiaProviderForm.enabled,
+      };
+      const apiKey = (this.gratiaProviderForm.apiKey || '').trim();
+      if (apiKey) body.api_key = apiKey;
+      this.gratiaProvidersSaving = true;
+      this.gratiaProviderFormError = '';
+      try {
+        const url = this.gratiaProviderEditing
+          ? '/api/v1/llm/providers/' + encodeURIComponent(this.gratiaProviderEditingId)
+          : '/api/v1/llm/providers';
+        const res = await fetch(url, {
+          method: this.gratiaProviderEditing ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          this.gratiaProviderFormError = data.error || this.t('models.providerSaveFailed', 'Could not save provider credential.');
+          return;
+        }
+        this.gratiaProviderModalOpen = false;
+        await this.loadGratiaProviders();
+        if (window.sofiaToast) {
+          window.sofiaToast({
+            message: this.gratiaProviderEditing
+              ? this.t('models.providerUpdated', 'Provider credential updated.')
+              : this.t('models.providerCreated', 'Provider credential created.'),
+            type: 'success',
+          });
+        }
+      } catch (_e) {
+        this.gratiaProviderFormError = this.t('models.providerSaveFailed', 'Could not save provider credential.');
+      } finally {
+        this.gratiaProvidersSaving = false;
+      }
+    },
+
+    async deleteGratiaProvider(p) {
+      if (!p || !p.id) return;
+      const ok = await window.sofiaConfirm({
+        title: this.t('models.providersDelete', 'Delete provider'),
+        message: this.t('models.gratiaProviderDeleteConfirm', 'Delete shared credential for {name}? LLMs using it must have their own key or another provider.', { name: p.name }),
+        confirmText: this.t('common.delete', 'Delete'),
+        danger: true,
+      });
+      if (!ok) return;
+      this.gratiaProvidersSaving = true;
+      try {
+        const res = await fetch('/api/v1/llm/providers/' + encodeURIComponent(p.id), {
+          method: 'DELETE',
+          credentials: 'include',
+        });
+        if (!res.ok && res.status !== 204) {
+          const data = await res.json().catch(() => ({}));
+          this.gratiaProvidersError = data.error || this.t('models.providersDeleteFailed', 'Could not delete provider.');
+          return;
+        }
+        await this.loadGratiaProviders();
+      } catch (_e) {
+        this.gratiaProvidersError = this.t('models.providersDeleteFailed', 'Could not delete provider.');
+      } finally {
+        this.gratiaProvidersSaving = false;
+      }
     },
 
     catalogParams(reset) {
@@ -316,6 +454,7 @@ document.addEventListener('alpine:init', () => {
       this.testResult = null;
       this.refs = null;
       this.loadProviders();
+      this.loadGratiaProviders();
       this.modalOpen = true;
       if (window.sofiaToast && sibling) {
         window.sofiaToast({ message: this.t('models.catalogApiKeyHint', 'Reuse an API key from an existing model of the same provider if needed.'), type: 'info' });
@@ -556,6 +695,7 @@ document.addEventListener('alpine:init', () => {
       this.usageStats = {};
       this.usageRequests = [];
       this.loadProviders();
+      this.loadGratiaProviders();
       this.modalOpen = true;
     },
 
@@ -581,6 +721,7 @@ document.addEventListener('alpine:init', () => {
       this.error = '';
       this.testResult = null;
       this.loadProviders();
+      this.loadGratiaProviders();
       this.modalOpen = true;
       this.loadEditMeta(m.id, this.form.type);
     },
@@ -610,6 +751,7 @@ document.addEventListener('alpine:init', () => {
       this.usageStats = {};
       this.usageRequests = [];
       this.loadProviders();
+      this.loadGratiaProviders();
       this.modalOpen = true;
     },
 
@@ -692,8 +834,8 @@ document.addEventListener('alpine:init', () => {
         this.error = 'Name, provider and model name are required.';
         return;
       }
-      if (!this.editing && !this.form.apiKey.trim()) {
-        this.error = 'An API key is required to create a model.';
+      if (!this.editing && !this.form.apiKey.trim() && !this.providerHasSharedKey(this.form.provider)) {
+        this.error = this.t('models.apiKeyRequired', 'An API key is required to create a model.');
         return;
       }
       this.saving = true;

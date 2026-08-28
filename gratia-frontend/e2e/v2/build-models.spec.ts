@@ -60,13 +60,12 @@ test.describe('v2 build models', () => {
     await expect(page.getByTestId('v2-models-form-reasoning')).toBeVisible();
   });
 
-  test('providers tab lists Bifrost providers panel', async ({ page }) => {
+  test('providers tab lists Gratia shared credentials panel', async ({ page }) => {
     await expect(page.getByTestId('v2-models-tab-providers')).toBeVisible();
     await page.getByTestId('v2-models-tab-providers').click();
     await expect(page.getByTestId('v2-providers-panel')).toBeVisible();
     await expect(page.getByTestId('v2-providers-new')).toBeVisible();
     await expect(page.getByTestId('v2-providers-refresh')).toBeVisible();
-    // Table or empty state after load.
     await expect
       .poll(async () => {
         const table = await page.getByTestId('v2-providers-table').count();
@@ -77,5 +76,21 @@ test.describe('v2 build models', () => {
       .toBeGreaterThan(0);
     await page.getByTestId('v2-models-tab-models').click();
     await expect(page.getByTestId('v2-models-table')).toBeVisible();
+  });
+
+  test('discover tab loads upstream catalog panel', async ({ page }) => {
+    await page.getByTestId('v2-models-tab-discover').click();
+    await expect(page.getByTestId('v2-discover-panel')).toBeVisible();
+    await expect(page.getByTestId('v2-catalog-search')).toBeVisible();
+    await expect(page.getByTestId('v2-catalog-provider')).toBeVisible();
+    await expect
+      .poll(async () => {
+        const rows = await page.getByTestId('v2-catalog-row').count();
+        const empty = await page.getByText('No upstream models match the filters.').count();
+        const loading = await page.getByText('Loading…').count();
+        const err = await page.locator('.g2-error').count();
+        return rows + empty + err + (loading ? 0 : 1);
+      })
+      .toBeGreaterThan(0);
   });
 });
