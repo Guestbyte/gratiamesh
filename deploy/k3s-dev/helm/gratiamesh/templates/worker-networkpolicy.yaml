@@ -78,6 +78,16 @@ spec:
         - port: {{ .Values.tika.service.port | default 9998 }}
           protocol: TCP
     {{- end }}
+    # Worker -> MCP sandboxes (AgentRunJob tool calls: webhooks, async runs)
+    {{- if .Values.api.sandboxOperator.enabled }}
+    - to:
+        - podSelector:
+            matchLabels:
+              gratiamesh.io/mcp-sandbox: "true"
+      ports:
+        - port: 8080
+          protocol: TCP
+    {{- end }}
     # DNS
     - to:
         - namespaceSelector: {}

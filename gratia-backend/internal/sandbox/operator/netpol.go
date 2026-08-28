@@ -17,6 +17,27 @@ func networkPolicyName(k8sName string) string {
 	return k8sName + "-netpol"
 }
 
+// gratiaPlatformIngressPeers allows MCP tool calls from API (playground, sync runs)
+// and worker (async AgentRunJob: webhooks, background agent runs).
+func gratiaPlatformIngressPeers() []networkingv1.NetworkPolicyPeer {
+	return []networkingv1.NetworkPolicyPeer{
+		{
+			PodSelector: &metav1.LabelSelector{
+				MatchLabels: map[string]string{
+					"app.kubernetes.io/component": "api",
+				},
+			},
+		},
+		{
+			PodSelector: &metav1.LabelSelector{
+				MatchLabels: map[string]string{
+					"app.kubernetes.io/component": "worker",
+				},
+			},
+		},
+	}
+}
+
 func networkPoliciesEnabled(in DeployInput) bool {
 	if strings.EqualFold(strings.TrimSpace(os.Getenv("GRATIA_MCP_NETWORK_POLICY")), "false") {
 		return false
@@ -82,15 +103,7 @@ func buildNetworkPolicy(in DeployInput, namespace string) *networkingv1.NetworkP
 			},
 			Ingress: []networkingv1.NetworkPolicyIngressRule{
 				{
-					From: []networkingv1.NetworkPolicyPeer{
-						{
-							PodSelector: &metav1.LabelSelector{
-								MatchLabels: map[string]string{
-									"app.kubernetes.io/component": "api",
-								},
-							},
-						},
-					},
+					From: gratiaPlatformIngressPeers(),
 					Ports: []networkingv1.NetworkPolicyPort{
 						{Protocol: &tcp, Port: &port8080},
 					},

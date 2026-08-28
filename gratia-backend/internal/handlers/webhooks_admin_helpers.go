@@ -70,6 +70,36 @@ func webhookDeliveryPublic(d db.GratiaWebhookDelivery, includeBody bool) map[str
 	return m
 }
 
+func webhookAgentRunPublic(run db.GratiaAgentRun) map[string]any {
+	m := map[string]any{
+		"id":       run.ID.String(),
+		"agent_id": run.AgentID.String(),
+		"status":   run.Status,
+	}
+	if run.TokensIn.Valid {
+		m["tokens_in"] = run.TokensIn.Int32
+	}
+	if run.TokensOut.Valid {
+		m["tokens_out"] = run.TokensOut.Int32
+	}
+	if run.Error.Valid {
+		m["error"] = run.Error.String
+	}
+	if run.StartedAt.Valid {
+		m["started_at"] = run.StartedAt.Time
+	}
+	if run.CompletedAt.Valid {
+		m["completed_at"] = run.CompletedAt.Time
+	}
+	if len(run.Input) > 0 {
+		m["input"] = json.RawMessage(run.Input)
+	}
+	if len(run.Output) > 0 {
+		m["output"] = json.RawMessage(run.Output)
+	}
+	return m
+}
+
 func mergeActionConfig(raw json.RawMessage, systemPrefix string) ([]byte, error) {
 	cfg := map[string]any{}
 	if len(raw) > 0 {
