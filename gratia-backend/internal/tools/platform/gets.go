@@ -144,23 +144,7 @@ func actionGetSandbox(ctx context.Context, queries *db.Queries, args json.RawMes
 	if err != nil {
 		return "", fmt.Errorf("sandbox not found")
 	}
-	out := map[string]interface{}{
-		"id":              s.ID.String(),
-		"name":            s.Name,
-		"runtimeLanguage": s.RuntimeLanguage,
-		"status":          s.Status,
-		"published":       len(s.PublishedSnapshot) > 0,
-	}
-	if s.InternalBaseURL.Valid {
-		out["internalBaseUrl"] = s.InternalBaseURL.String
-	}
-	if s.MCPServerID.Valid {
-		out["mcpServerId"] = s.MCPServerID.UUID.String()
-	}
-	if s.UpdatedAt.Valid {
-		out["updatedAt"] = s.UpdatedAt.Time.UTC().Format(timeRFC3339)
-	}
-	return encodeJSON(out)
+	return encodeJSON(sandboxDetail(s))
 }
 
 func actionSandboxLogs(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
