@@ -27,7 +27,7 @@ var getCmd = &cobra.Command{
 	Short: "List or get resources (agents, llms, knowledge, tools, mcp, sandboxes, users, jobs)",
 	Args:  cobra.RangeArgs(1, 2),
 	ValidArgs: []string{
-		"agents", "llms", "knowledge", "tools", "mcp", "sandboxes", "users", "jobs",
+		"agents", "llms", "llm-providers", "knowledge", "tools", "mcp", "sandboxes", "users", "jobs",
 	},
 	Run: func(cmd *cobra.Command, args []string) {
 		runOnce := func() {
@@ -78,6 +78,8 @@ func runGet(args []string) {
 						field(m, "enabled"),
 					}
 				})
+		case "llm-providers", "llm-provider", "llmproviders":
+			getLLMProviders(name)
 		case "knowledge":
 			getSimpleList("/api/v1/knowledge", name, []string{"name"},
 				[]string{"ID", "Name", "Source", "Docs"},
@@ -134,7 +136,7 @@ func runGet(args []string) {
 					}
 				})
 		default:
-			dief("Unknown resource: %s\nSupported: agents llms knowledge tools mcp sandboxes users jobs", resource)
+			dief("Unknown resource: %s\nSupported: agents llms llm-providers knowledge tools mcp sandboxes users jobs", resource)
 		}
 }
 

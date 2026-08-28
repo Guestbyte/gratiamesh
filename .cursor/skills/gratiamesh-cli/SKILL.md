@@ -42,7 +42,8 @@ Stores `token` + `refresh_token` in `~/.config/gratiamesh/config.yaml`.
 
 | Intent | Command |
 |--------|---------|
-| List / get | `get agents\|llms\|knowledge\|tools\|mcp\|sandboxes\|users\|jobs [NAME]` |
+| List / get | `get agents\|llms\|llm-providers\|knowledge\|tools\|mcp\|sandboxes\|users\|jobs [NAME]` |
+| LLM catalog / sync | `llm catalog` · `llm sync-status` · `llm reconcile` · `llm providers …` |
 | Watch | `get jobs --watch --interval 5s` · `health --watch` |
 | Create / update / delete | `create\|update\|delete RESOURCE` (`-f`/`-d`, delete `--yes`) |
 | Apply manifest | `apply -f manifest.json` (`gratia/v1`) |
@@ -62,7 +63,7 @@ Names resolve by exact name, full UUID, or 8-char prefix. Job IDs are **numeric*
 2. No sudo install (`~/.local/bin`).
 3. Admin creds for sandbox/knowledge/jobs/CRUD.
 4. Prefer `-o json` when piping.
-5. Escape hatch: `gratiamesh api` for providers/keys and anything without a shortcut.
+5. Escape hatch: `gratiamesh api` for endpoints without a dedicated shortcut (Bifrost `/v1/providers` passthrough).
 6. After JWT expiry: `auth refresh` (needs stored refresh_token from login).
 
 ## Examples
@@ -77,4 +78,4 @@ Names resolve by exact name, full UUID, or 8-char prefix. Job IDs are **numeric*
 
 ## Out of scope
 
-GoReleaser/Homebrew; backup/restore; provider key management (use `api` or UI).
+GoReleaser/Homebrew; backup/restore; direct Bifrost provider/key CRUD (use UI passthrough or `api`).

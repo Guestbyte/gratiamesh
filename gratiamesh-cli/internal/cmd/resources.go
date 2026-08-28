@@ -19,6 +19,7 @@ type resourceSpec struct {
 var resourceCatalog = []resourceSpec{
 	{Aliases: []string{"agents", "agent"}, ListPath: "/api/v1/agents", ListKeys: []string{"items", "agents", "data"}, NameKeys: []string{"indicator", "name"}},
 	{Aliases: []string{"llms", "llm"}, ListPath: "/api/v1/llm", ListKeys: []string{"items", "llms", "data"}, NameKeys: []string{"name"}},
+	{Aliases: []string{"llm-providers", "llm-provider", "llmproviders"}, ListPath: "/api/v1/llm/providers", ListKeys: []string{"items", "providers", "data"}, NameKeys: []string{"name"}},
 	{Aliases: []string{"knowledge", "knowledges", "kb"}, ListPath: "/api/v1/knowledge", ListKeys: []string{"items", "data"}, NameKeys: []string{"name"}},
 	{Aliases: []string{"tools", "tool"}, ListPath: "/api/v1/tools", ListKeys: []string{"items", "tools", "data"}, NameKeys: []string{"name"}},
 	{Aliases: []string{"mcp", "mcp-servers", "mcpserver"}, ListPath: "/api/v1/mcp/servers", ListKeys: []string{"items", "servers", "data"}, NameKeys: []string{"name"}},
@@ -35,7 +36,7 @@ func lookupResource(name string) (resourceSpec, error) {
 			}
 		}
 	}
-	return resourceSpec{}, fmt.Errorf("unknown resource %q (try: agents llms knowledge tools mcp sandboxes users)", name)
+	return resourceSpec{}, fmt.Errorf("unknown resource %q (try: agents llms llm-providers knowledge tools mcp sandboxes users)", name)
 }
 
 func (r resourceSpec) createPath() string {
