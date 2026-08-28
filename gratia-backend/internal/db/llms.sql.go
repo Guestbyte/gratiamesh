@@ -324,6 +324,38 @@ func (q *Queries) ListBifrostSyncStates(ctx context.Context) ([]GratiaBifrostSyn
 	return items, nil
 }
 
+const listBifrostSyncStatesByEntityType = `-- name: ListBifrostSyncStatesByEntityType :many
+SELECT id, entity_type, entity_id, bifrost_name, last_synced_at, sync_status, error_message FROM gratia.bifrost_sync_state WHERE entity_type = $1 ORDER BY last_synced_at DESC NULLS LAST
+`
+
+func (q *Queries) ListBifrostSyncStatesByEntityType(ctx context.Context, entityType string) ([]GratiaBifrostSyncState, error) {
+	rows, err := q.db.Query(ctx, listBifrostSyncStatesByEntityType, entityType)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaBifrostSyncState{}
+	for rows.Next() {
+		var i GratiaBifrostSyncState
+		if err := rows.Scan(
+			&i.ID,
+			&i.EntityType,
+			&i.EntityID,
+			&i.BifrostName,
+			&i.LastSyncedAt,
+			&i.SyncStatus,
+			&i.ErrorMessage,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listKnowledgeForLLM = `-- name: ListKnowledgeForLLM :many
 SELECT id, name FROM gratia.knowledge WHERE embedding_llm_id = $1
 `

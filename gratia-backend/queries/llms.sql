@@ -64,3 +64,6 @@ SELECT * FROM gratia.bifrost_sync_state WHERE entity_type = $1 AND entity_id = $
 
 -- name: ListBifrostSyncStates :many
 SELECT * FROM gratia.bifrost_sync_state WHERE sync_status = 'pending' ORDER BY last_synced_at;
+
+-- name: ListBifrostSyncStatesByEntityType :many
+SELECT * FROM gratia.bifrost_sync_state WHERE entity_type = $1 ORDER BY last_synced_at DESC NULLS LAST;

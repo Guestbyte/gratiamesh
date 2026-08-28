@@ -838,8 +838,10 @@
           fetch('/v1/providers', { credentials: 'include' }),
           fetch('/v1/providers/keys', { credentials: 'include' })
         ]);
-        const providers = pRes.ok ? await pRes.json() : [];
-        const keys = kRes.ok ? await kRes.json() : [];
+        const pdata = pRes.ok ? await pRes.json() : [];
+        const kdata = kRes.ok ? await kRes.json() : [];
+        const providers = Array.isArray(pdata) ? pdata : (pdata && (pdata.providers || pdata.items)) || [];
+        const keys = Array.isArray(kdata) ? kdata : (kdata && (kdata.keys || kdata.items)) || [];
 
         const sel = document.getElementById('bk-provider');
         sel.innerHTML = '<option value="">Select provider...</option>' +

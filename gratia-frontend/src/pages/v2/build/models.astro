@@ -20,14 +20,9 @@ export const prerender = true;
           + <span x-text="t('common.newModel', 'New model')"></span>
         </button>
       </div>
-      <div class="g2-header-actions" x-show="activeTab === 'providers'" x-cloak>
-        <button type="button" class="g2-btn g2-btn--primary" @click="openProviderModal()" data-testid="v2-providers-new">
-          + <span x-text="t('models.providersNew', 'Provider')"></span>
-        </button>
-        <button type="button" class="g2-btn g2-btn--ghost" @click="openKeyModal()" data-testid="v2-providers-new-key">
-          + <span x-text="t('models.providersNewKey', 'Key')"></span>
-        </button>
-        <button type="button" class="g2-btn g2-btn--ghost" @click="loadBifrostProviders()" :disabled="!!providersListLoading" data-testid="v2-providers-refresh" x-text="t('common.refresh', 'Refresh')"></button>
+      <div class="g2-header-actions" x-show="activeTab === 'sync'" x-cloak>
+        <button type="button" class="g2-btn g2-btn--primary" @click="reconcileNow()" :disabled="!!syncReconciling" data-testid="v2-models-reconcile" x-text="syncReconciling ? t('common.saving', 'Saving…') : t('models.reconcileAction', 'Reconcile')"></button>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="loadSyncStatus()" :disabled="!!syncLoading" data-testid="v2-sync-refresh" x-text="t('common.refresh', 'Refresh')"></button>
       </div>
     </header>
 
@@ -47,11 +42,21 @@ export const prerender = true;
         type="button"
         role="tab"
         class="g2-tab"
-        :class="{ 'g2-tab--active': activeTab === 'providers' }"
-        :aria-selected="activeTab === 'providers'"
-        @click="setTab('providers')"
-        data-testid="v2-models-tab-providers"
-        x-text="t('models.tabProviders', 'Providers')"
+        :class="{ 'g2-tab--active': activeTab === 'discover' }"
+        :aria-selected="activeTab === 'discover'"
+        @click="setTab('discover')"
+        data-testid="v2-models-tab-discover"
+        x-text="t('models.tabDiscover', 'Discover')"
+      ></button>
+      <button
+        type="button"
+        role="tab"
+        class="g2-tab"
+        :class="{ 'g2-tab--active': activeTab === 'sync' }"
+        :aria-selected="activeTab === 'sync'"
+        @click="setTab('sync')"
+        data-testid="v2-models-tab-sync"
+        x-text="t('models.tabSync', 'Sync status')"
       ></button>
     </div>
 
@@ -215,49 +220,101 @@ export const prerender = true;
     </div>
     </div><!-- /activeTab models -->
 
-    <!-- Providers (Bifrost) tab -->
-    <div x-show="activeTab === 'providers'" x-cloak data-testid="v2-providers-panel">
-      <p class="g2-page__sub" style="margin-bottom:0.85rem" x-text="t('models.providersSubtitle', 'Direct management of providers and keys in the Bifrost gateway.')"></p>
+    <!-- Discover upstream catalog -->
+    <div x-show="activeTab === 'discover'" x-cloak data-testid="v2-discover-panel">
+      <p class="g2-page__sub" style="margin-bottom:0.85rem" x-text="t('models.discoverSubtitle', 'Upstream models from configured providers (via Bifrost). GratiaMesh is the source of truth — register models here, not in Bifrost directly.')"></p>
+      <div class="g2-toolbar">
+        <div class="g2-toolbar__search">
+          <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
+          <input x-model="catalogQ" @keydown.enter="loadCatalog(true)" type="search" class="g2-input" :placeholder="t('models.catalogSearch', 'Search upstream models…')" data-testid="v2-catalog-search" />
+        </div>
+        <input x-model="catalogProvider" type="text" class="g2-input" :placeholder="t('models.catalogProvider', 'Provider (openrouter, openai…)')" data-testid="v2-catalog-provider" />
+        <select x-model="catalogCapability" class="g2-input g2-input--select" data-testid="v2-catalog-capability">
+          <option value="" x-text="t('models.catalogAnyCapability', 'Any capability')"></option>
+          <option value="tools" x-text="t('models.catalogTools', 'Tool-calling')"></option>
+          <option value="vision" x-text="t('models.catalogVision', 'Vision')"></option>
+          <option value="reasoning" x-text="t('models.catalogReasoning', 'Reasoning')"></option>
+          <option value="embeddings" x-text="t('models.catalogEmbeddings', 'Embeddings')"></option>
+        </select>
+        <select x-model="catalogRegistered" class="g2-input g2-input--select" data-testid="v2-catalog-registered">
+          <option value="" x-text="t('models.catalogAnyRegistration', 'Registered or not')"></option>
+          <option value="yes" x-text="t('models.catalogRegisteredYes', 'Registered in Gratia')"></option>
+          <option value="no" x-text="t('models.catalogRegisteredNo', 'Not registered')"></option>
+        </select>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="loadCatalog(true)" :disabled="catalogLoading" x-text="t('common.refresh', 'Refresh')"></button>
+      </div>
+      <div x-show="catalogLoading && !catalogItems.length" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
+      <p x-show="catalogError" class="g2-error" x-text="catalogError"></p>
+      <div class="g2-card-list">
+        <template x-for="entry in catalogItems" :key="entry.bifrost_id || (entry.provider + '/' + entry.provider_model_id)">
+          <article class="g2-card" data-testid="v2-catalog-row">
+            <header class="g2-card__header">
+              <div>
+                <h3 class="g2-card__title" x-text="entry.name || entry.provider_model_id"></h3>
+                <p class="g2-cell-muted" x-text="entry.provider + ' · ' + entry.provider_model_id"></p>
+              </div>
+              <span class="g2-badge" :class="entry.registered ? 'g2-badge--ok' : 'g2-badge--neutral'" x-text="entry.registered ? t('models.catalogRegisteredBadge', 'Registered') : t('models.catalogNewBadge', 'Available')"></span>
+            </header>
+            <p class="g2-card__body" x-show="entry.description" x-text="entry.description"></p>
+            <div class="g2-card__meta">
+              <template x-for="tag in catalogTags(entry)" :key="tag">
+                <span class="g2-badge g2-badge--neutral" x-text="tag"></span>
+              </template>
+              <span x-show="entry.context_length" class="g2-cell-muted" x-text="(entry.context_length || 0).toLocaleString() + ' ctx'"></span>
+            </div>
+            <ul x-show="entry.use_cases && entry.use_cases.length" class="g2-list-compact">
+              <template x-for="uc in entry.use_cases" :key="uc">
+                <li x-text="uc"></li>
+              </template>
+            </ul>
+            <p x-show="entry.warnings && entry.warnings.length" class="g2-warning" x-text="entry.warnings.join(' ')"></p>
+            <footer class="g2-card__footer">
+              <button x-show="entry.registered && entry.registered_llm_id" type="button" class="g2-btn g2-btn--ghost" @click="openEdit(models.find(m => m.id === entry.registered_llm_id))" x-text="t('common.edit', 'Edit')"></button>
+              <button x-show="!entry.registered" type="button" class="g2-btn g2-btn--primary" @click="registerFromCatalog(entry)" x-text="t('models.catalogRegister', '+ Register model')"></button>
+            </footer>
+          </article>
+        </template>
+      </div>
+      <p x-show="!catalogLoading && !catalogItems.length" class="g2-empty" x-text="t('models.catalogEmpty', 'No upstream models match the filters.')"></p>
+      <div class="g2-pager" x-show="catalogNextToken">
+        <button type="button" class="g2-btn g2-btn--ghost" @click="loadMoreCatalog()" :disabled="catalogLoading" x-text="t('models.catalogLoadMore', 'Load more')"></button>
+      </div>
+    </div>
+
+    <!-- Bifrost sync status (read-only) -->
+    <div x-show="activeTab === 'sync'" x-cloak data-testid="v2-sync-panel">
+      <p class="g2-page__sub" style="margin-bottom:0.85rem" x-text="t('models.syncSubtitle', 'Read-only mirror: GratiaMesh pushes each registered model to Bifrost. Operators manage models here — not Bifrost keys directly.')"></p>
       <div class="g2-table-wrap">
-        <div x-show="providersListLoading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
-        <table x-show="!providersListLoading && bifrostProviders.length" class="g2-table" data-testid="v2-providers-table">
+        <div x-show="syncLoading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
+        <table x-show="!syncLoading && syncItems.length" class="g2-table" data-testid="v2-sync-table">
           <thead>
             <tr>
-              <th x-text="t('models.providersColProvider', 'Provider')"></th>
-              <th x-text="t('models.providersColKind', 'Kind')"></th>
-              <th x-text="t('models.providersColModelsKeys', 'Models / Keys')"></th>
+              <th x-text="t('models.colModel', 'Model')"></th>
+              <th x-text="t('models.colProvider', 'Provider')"></th>
               <th x-text="t('common.status', 'Status')"></th>
-              <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
+              <th x-text="t('models.syncLast', 'Last sync')"></th>
+              <th x-text="t('models.syncError', 'Error')"></th>
             </tr>
           </thead>
           <tbody>
-            <template x-for="p in bifrostProviders" :key="providerName(p)">
-              <tr data-testid="v2-providers-row">
-                <td><span class="g2-cell-name" x-text="providerName(p)"></span></td>
-                <td><span class="g2-badge g2-badge--neutral" x-text="p.kind || '—'"></span></td>
-                <td class="g2-cell-muted" x-text="providerMeta(p)"></td>
-                <td>
-                  <span class="g2-status" :class="p.enabled !== false ? 'ok' : 'off'" x-text="p.enabled !== false ? t('common.active', 'Active') : t('common.inactive', 'Inactive')"></span>
-                </td>
-                <td class="g2-table__td-actions">
-                  <button
-                    type="button"
-                    class="g2-icon-btn g2-icon-btn--danger"
-                    :title="t('models.providersDelete', 'Delete provider')"
-                    @click="deleteProvider(p)"
-                    data-testid="v2-providers-delete"
-                  >🗑</button>
-                </td>
+            <template x-for="row in syncItems" :key="row.llm_id">
+              <tr data-testid="v2-sync-row">
+                <td><span class="g2-cell-name" x-text="row.llm_name"></span><br /><span class="g2-cell-muted" x-text="row.model_name"></span></td>
+                <td x-text="row.provider"></td>
+                <td><span class="g2-status" :class="syncStatusClass(row.sync_status)" x-text="row.sync_status || 'unknown'"></span></td>
+                <td class="g2-cell-muted" x-text="row.last_synced_at || '—'"></td>
+                <td class="g2-cell-muted" x-text="row.error_message || '—'"></td>
               </tr>
             </template>
           </tbody>
         </table>
-        <p x-show="!providersListLoading && !bifrostProviders.length" class="g2-empty" x-text="t('models.providersEmpty', 'No providers found.')" data-testid="v2-providers-empty"></p>
-        <p x-show="providersError" x-cloak class="g2-error" x-text="providersError" data-testid="v2-providers-error"></p>
+        <p x-show="!syncLoading && !syncItems.length" class="g2-empty" x-text="t('models.syncEmpty', 'No registered models.')"></p>
+        <p x-show="syncError" x-cloak class="g2-error" x-text="syncError"></p>
       </div>
     </div>
 
-    <!-- MODAL: create Bifrost provider -->
+    <!-- Legacy provider modals removed from primary UX; Bifrost is synced from Gratia -->
+    <div x-show="false" data-testid="v2-providers-panel-legacy">
     <div x-show="providerModalOpen" x-cloak class="g2-overlay" @click.self="providerModalOpen = false">
       <div class="g2-dialog g2-dialog--sm" role="dialog" aria-modal="true" :aria-label="t('providers.createTitle', 'Create Provider in Bifrost')">
         <header class="g2-dialog__header">
@@ -314,6 +371,7 @@ export const prerender = true;
           </footer>
         </form>
       </div>
+    </div>
     </div>
 
     <!-- MODAL: create / edit / duplicate -->

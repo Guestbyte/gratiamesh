@@ -37,6 +37,19 @@ document.addEventListener('alpine:init', () => {
     providers: [],
     providersLoading: false,
     activeTab: 'models',
+    catalogItems: [],
+    catalogLoading: false,
+    catalogError: '',
+    catalogQ: '',
+    catalogProvider: '',
+    catalogCapability: '',
+    catalogRegistered: '',
+    catalogPageToken: '',
+    catalogNextToken: '',
+    syncItems: [],
+    syncLoading: false,
+    syncError: '',
+    syncReconciling: false,
     bifrostProviders: [],
     bifrostKeys: [],
     providersListLoading: false,
@@ -206,7 +219,7 @@ document.addEventListener('alpine:init', () => {
         const res = await fetch('/v1/providers', { credentials: 'include' });
         if (res.ok) {
           const data = await res.json();
-          const list = Array.isArray(data) ? data : (data && data.items) || [];
+          const list = Array.isArray(data) ? data : (data && (data.providers || data.items)) || [];
           const names = list.map((p) => p.provider || p.name || '').filter(Boolean);
           this.providers = [...new Set(names)].sort();
         }
@@ -218,9 +231,149 @@ document.addEventListener('alpine:init', () => {
     },
 
     setTab(tab) {
-      this.activeTab = tab === 'providers' ? 'providers' : 'models';
-      if (this.activeTab === 'providers') this.loadBifrostProviders();
+      const next = ['models', 'discover', 'sync'].includes(tab) ? tab : 'models';
+      this.activeTab = next;
+      if (next === 'discover') this.loadCatalog(true);
+      if (next === 'sync') this.loadSyncStatus();
     },
+
+    catalogParams(reset) {
+      const params = new URLSearchParams();
+      params.set('page_size', '30');
+      if (this.catalogProvider) params.set('provider', this.catalogProvider);
+      if (this.catalogQ.trim()) params.set('q', this.catalogQ.trim());
+      if (this.catalogCapability) params.set('capability', this.catalogCapability);
+      if (this.catalogRegistered === 'yes') params.set('registered', 'true');
+      if (this.catalogRegistered === 'no') params.set('registered', 'false');
+      if (!reset && this.catalogPageToken) params.set('page_token', this.catalogPageToken);
+      return params;
+    },
+
+    async loadCatalog(reset) {
+      if (reset) {
+        this.catalogPageToken = '';
+        this.catalogItems = [];
+      }
+      this.catalogLoading = true;
+      this.catalogError = '';
+      try {
+        const res = await fetch('/api/v1/llm/catalog?' + this.catalogParams(reset).toString(), { credentials: 'include' });
+        const data = res.ok ? await res.json() : {};
+        if (!res.ok) {
+          this.catalogError = data.error || this.t('models.catalogLoadFailed', 'Could not load upstream catalog.');
+          return;
+        }
+        const rows = data.data || [];
+        this.catalogItems = reset ? rows : [...this.catalogItems, ...rows];
+        this.catalogNextToken = data.next_page_token || '';
+        if (data.provider && !this.catalogProvider) this.catalogProvider = data.provider;
+      } catch (_e) {
+        this.catalogError = this.t('models.catalogLoadFailed', 'Could not load upstream catalog.');
+      } finally {
+        this.catalogLoading = false;
+      }
+    },
+
+    loadMoreCatalog() {
+      if (!this.catalogNextToken || this.catalogLoading) return;
+      this.catalogPageToken = this.catalogNextToken;
+      return this.loadCatalog(false);
+    },
+
+    catalogTags(entry) {
+      const tags = [...(entry.categories || [])];
+      if (entry.recommendation) tags.unshift(entry.recommendation);
+      return tags;
+    },
+
+    registerFromCatalog(entry) {
+      const slug = (entry.provider_model_id || '').split('/').pop() || entry.provider_model_id || 'model';
+      const safeName = slug.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'model';
+      const sibling = (this.models || []).find((m) => (m.provider || '') === (entry.provider || '') && m.enabled);
+      this.editing = false;
+      this.duplicating = false;
+      this.editingId = '';
+      this.form = {
+        type: (entry.capabilities && entry.capabilities.embeddings) ? 'embeddings' : 'llm',
+        name: safeName,
+        provider: entry.provider || '',
+        modelName: entry.provider_model_id || '',
+        baseUrl: '',
+        apiKey: '',
+        maxInput: entry.context_length ? String(entry.context_length) : '',
+        maxOutput: '',
+        temperature: '',
+        reasoningEffort: entry.suggested_reasoning_effort || '',
+        enabled: true,
+        hasTokenQuota: false,
+        tqLimit: '',
+        tqPeriod: 'day',
+        tqPeriodDays: '30',
+        tqTimezone: 'UTC',
+      };
+      this.apiKeyVisible = false;
+      this.error = '';
+      this.testResult = null;
+      this.refs = null;
+      this.loadProviders();
+      this.modalOpen = true;
+      if (window.sofiaToast && sibling) {
+        window.sofiaToast({ message: this.t('models.catalogApiKeyHint', 'Reuse an API key from an existing model of the same provider if needed.'), type: 'info' });
+      }
+    },
+
+    async loadSyncStatus() {
+      this.syncLoading = true;
+      this.syncError = '';
+      try {
+        const res = await fetch('/api/v1/llm/sync-status', { credentials: 'include' });
+        const data = res.ok ? await res.json() : {};
+        if (!res.ok) {
+          this.syncError = data.error || this.t('models.syncLoadFailed', 'Could not load sync status.');
+          this.syncItems = [];
+          return;
+        }
+        this.syncItems = data.items || [];
+      } catch (_e) {
+        this.syncError = this.t('models.syncLoadFailed', 'Could not load sync status.');
+        this.syncItems = [];
+      } finally {
+        this.syncLoading = false;
+      }
+    },
+
+    syncStatusClass(status) {
+      const s = (status || '').toLowerCase();
+      if (s === 'synced') return 'ok';
+      if (s === 'failed') return 'err';
+      if (s === 'pending') return 'warn';
+      return 'off';
+    },
+
+    async reconcileNow() {
+      const ok = await window.sofiaConfirm({
+        title: this.t('models.reconcileTitle', 'Reconcile Bifrost'),
+        message: this.t('models.reconcileConfirm', 'Queue a job to mirror all Gratia models into Bifrost?'),
+        confirmText: this.t('models.reconcileAction', 'Reconcile'),
+      });
+      if (!ok) return;
+      this.syncReconciling = true;
+      try {
+        const res = await fetch('/api/v1/llm/reconcile', { method: 'POST', credentials: 'include' });
+        const data = res.ok ? await res.json() : {};
+        if (res.ok && window.sofiaToast) {
+          window.sofiaToast({ message: this.t('models.reconcileQueued', 'Reconcile job queued.'), type: 'success' });
+        } else if (!res.ok) {
+          this.syncError = data.error || this.t('models.reconcileFailed', 'Could not queue reconcile.');
+        }
+        await this.loadSyncStatus();
+      } catch (_e) {
+        this.syncError = this.t('models.reconcileFailed', 'Could not queue reconcile.');
+      } finally {
+        this.syncReconciling = false;
+      }
+    },
+
     providerName(p) {
       return (p && (p.provider || p.name)) || '';
     },
@@ -243,8 +396,8 @@ document.addEventListener('alpine:init', () => {
         ]);
         const pdata = pRes.ok ? await pRes.json() : [];
         const kdata = kRes.ok ? await kRes.json() : [];
-        this.bifrostProviders = Array.isArray(pdata) ? pdata : (pdata && pdata.items) || [];
-        this.bifrostKeys = Array.isArray(kdata) ? kdata : (kdata && kdata.items) || [];
+        this.bifrostProviders = Array.isArray(pdata) ? pdata : (pdata && (pdata.providers || pdata.items)) || [];
+        this.bifrostKeys = Array.isArray(kdata) ? kdata : (kdata && (kdata.keys || kdata.items)) || [];
         if (!pRes.ok) {
           this.providersError = this.t('models.providersLoadFailed', 'Could not load providers.');
         }

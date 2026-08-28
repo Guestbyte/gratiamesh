@@ -34,6 +34,10 @@ Status legend:
 
 OpenRouter model ids are stored in `gratia.llms.model_name` (e.g. `deepseek/deepseek-v4-flash`) with `provider=openrouter`.
 
+**Runtime API:** `GET /api/v1/llm/catalog` (upstream Bifrost + overlay) · `GET /api/v1/llm/analyze?name=` · `GET /api/v1/llm/sync-status` · `POST /api/v1/llm/reconcile`
+
+**Embedded overlay:** `gratia-backend/internal/llmcatalog/model_catalog.json`
+
 ---
 
 ## 2. Seed agent assignments
