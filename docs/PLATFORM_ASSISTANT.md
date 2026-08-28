@@ -114,6 +114,20 @@ Misma fuente que dashboard/metrics HTTP (`usage_log`, counts sqlc, `metrics.Buil
 | `gm_compact_session` | `sessions.compact` | Compacta contexto de una sesión (summary extractivo + keep recent; admin + `confirm`) |
 | `gm_update_app_settings` | `settings.update` | Patch settings (mismo shape que `PATCH /api/v1/app-settings`; admin + `confirm`) |
 
+### Pendiente (catálogo)
+
+Webhooks inbound (Fase 1 REST/UI ✅; tools assistant 🔲). Detalle y checklist en [`WEBHOOKS_PLAN.md`](WEBHOOKS_PLAN.md) §4.9.
+
+| Tool (propuesta) | Action | Qué hace |
+|------------------|--------|----------|
+| `gm_webhooks_summary` | `webhooks.summary` | KPIs triggers/deliveries |
+| `gm_list_webhook_triggers` / `gm_get_webhook_trigger` | `webhooks.triggers.*` | List/get triggers |
+| `gm_list_webhook_deliveries` / `gm_get_webhook_delivery` | `webhooks.deliveries.*` | Historial y detalle |
+| `gm_create_webhook_trigger` / `gm_update_webhook_trigger` / `gm_delete_webhook_trigger` | `webhooks.triggers.*` | CRUD (+ `audit.Record`) |
+| `gm_rotate_webhook_secret` | `webhooks.triggers.rotate_secret` | Rotar secret show-once |
+
+Hasta entonces: UI `/v2/operate/webhooks` o `gratiamesh api` sobre `/api/v1/webhooks/…`.
+
 ### Auditoría
 
 Tabla `gratia.audit_events` (migración `00051`). Insertos best-effort (`internal/audit.Record`).
@@ -135,6 +149,7 @@ Tabla `gratia.audit_events` (migración `00051`). Insertos best-effort (`interna
 - OWL de plataforma
 - Create knowledge de sources complejos vía assistant (`drive`/`git`/`web`/`rss`/`microsoft365` con inline secrets): usar API/CLI; el assistant cubre `files`/`s3` platform/`graph`
 - Compactación de contexto como tool primaria del modelo — ver plan runtime [`PLAN_CONTEXT_POLICY.md`](PLAN_CONTEXT_POLICY.md) (ventana → policy interna → Tool RAG)
+- **Webhooks inbound** — CRUD, deliveries y audit vía tools `gm_*` (pendiente; ver [`WEBHOOKS_PLAN.md`](WEBHOOKS_PLAN.md) §4.9)
 
 Escape hatch humano: `gratiamesh api METHOD PATH`.
 
