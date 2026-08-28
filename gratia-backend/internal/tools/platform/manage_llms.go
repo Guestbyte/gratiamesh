@@ -53,10 +53,12 @@ func actionCreateLLM(ctx context.Context, queries *db.Queries, args json.RawMess
 	if name == "" || provider == "" || model == "" {
 		return "", fmt.Errorf("name, provider and model_name are required")
 	}
-	if apiKey == "" {
-		return "", fmt.Errorf("api_key is required (stored in DB and synced to Bifrost)")
-	}
 	provider = llmgateway.BifrostProviderName(provider)
+	if apiKey == "" {
+		if _, err := llmgateway.ResolveLLMAPIKey(ctx, queries, db.GratiaLLM{Name: name, Provider: provider}); err != nil {
+			return "", fmt.Errorf("api_key is required (or configure shared credential on llm provider)")
+		}
+	}
 	enabled := true
 	if params.Enabled != nil {
 		enabled = *params.Enabled

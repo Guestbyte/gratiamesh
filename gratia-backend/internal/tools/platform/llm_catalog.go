@@ -9,7 +9,6 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/jobqueue"
 	"gratia/internal/llmcatalog"
-	"gratia/internal/llmgateway"
 )
 
 func init() {
@@ -22,7 +21,7 @@ func init() {
 }
 
 func catalogSvc() *llmcatalog.Service {
-	return llmcatalog.NewService(llmgateway.NewBifrostClient(""))
+	return llmcatalog.DefaultService()
 }
 
 func actionListLLMCatalog(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
@@ -147,5 +146,6 @@ func actionReconcileLLMs(ctx context.Context, queries *db.Queries, args json.Raw
 	if err := jobqueue.Enqueue(ctx, queries, "ReconcileBifrostJob", map[string]string{}, 2); err != nil {
 		return "", fmt.Errorf("enqueue reconcile: %w", err)
 	}
+	llmcatalog.InvalidateCatalogCache()
 	return encodeJSON(map[string]interface{}{"queued": true, "job_kind": "ReconcileBifrostJob"})
 }

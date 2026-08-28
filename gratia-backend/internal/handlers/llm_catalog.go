@@ -10,13 +10,12 @@ import (
 	"gratia/internal/httpx"
 	"gratia/internal/jobs"
 	"gratia/internal/llmcatalog"
-	"gratia/internal/llmgateway"
 
 	"github.com/google/uuid"
 )
 
 func catalogService() *llmcatalog.Service {
-	return llmcatalog.NewService(llmgateway.NewBifrostClient(""))
+	return llmcatalog.DefaultService()
 }
 
 // ListLLMCatalog returns upstream models from Bifrost enriched with Gratia guidance.
@@ -146,6 +145,7 @@ func ReconcileLLMs(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/llm_catalog", err)
 		return
 	}
+	llmcatalog.InvalidateCatalogCache()
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"queued":  true,

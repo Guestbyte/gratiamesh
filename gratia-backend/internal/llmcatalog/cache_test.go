@@ -32,6 +32,16 @@ func TestCatalogCacheKeySeparatesFilters(t *testing.T) {
 	require.NotEqual(t, cacheKey(base), cacheKey(withQuery))
 }
 
+func TestCatalogCacheInvalidateAll(t *testing.T) {
+	c := newCatalogCache(time.Minute)
+	p := ListParams{Provider: "openrouter"}
+	want := ListResult{Provider: "openrouter"}
+	c.set(cacheKey(p), want)
+	c.invalidateAll()
+	_, ok := c.get(cacheKey(p))
+	require.False(t, ok)
+}
+
 func TestStoreListCacheSkipsFilteredPages(t *testing.T) {
 	s := &Service{cache: newCatalogCache(time.Minute)}
 	filtered := ListParams{Provider: "openrouter", Query: "x"}

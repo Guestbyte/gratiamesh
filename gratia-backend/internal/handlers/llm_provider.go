@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -9,6 +10,8 @@ import (
 	"gratia/internal/audit"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
+	"gratia/internal/jobs"
+	"gratia/internal/llmcatalog"
 	"gratia/internal/llmgateway"
 
 	"github.com/go-chi/chi/v5"
@@ -121,6 +124,7 @@ func CreateLLMProvider(w http.ResponseWriter, r *http.Request) {
 		ResourceID: row.ID.String(), ResourceName: row.Name,
 		Summary: "created LLM provider via API",
 	})
+	afterLLMProviderCredentialChange(ctx, queries)
 	writeLLMProviderJSON(w, http.StatusCreated, row)
 }
 
@@ -193,6 +197,7 @@ func UpdateLLMProvider(w http.ResponseWriter, r *http.Request) {
 		ResourceID: row.ID.String(), ResourceName: row.Name,
 		Summary: "updated LLM provider via API",
 	})
+	afterLLMProviderCredentialChange(ctx, queries)
 	writeLLMProviderJSON(w, http.StatusOK, row)
 }
 
@@ -226,7 +231,13 @@ func DeleteLLMProvider(w http.ResponseWriter, r *http.Request) {
 		ResourceID: id.String(), ResourceName: existing.Name,
 		Summary: "deleted LLM provider via API",
 	})
+	llmcatalog.InvalidateCatalogCache()
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func afterLLMProviderCredentialChange(ctx context.Context, queries *db.Queries) {
+	llmcatalog.InvalidateCatalogCache()
+	_ = jobs.EnqueueReconcileBifrost(ctx, queries, 2)
 }
 
 func parseLLMProviderID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
