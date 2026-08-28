@@ -1,6 +1,6 @@
 -- name: CreateLLMProvider :one
-INSERT INTO gratia.llm_providers (name, kind, config, enabled)
-VALUES ($1, $2, $3, $4)
+INSERT INTO gratia.llm_providers (name, kind, config, enabled, api_key)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING *;
 
 -- name: GetLLMProviderByID :one
@@ -14,7 +14,7 @@ SELECT * FROM gratia.llm_providers ORDER BY created_at DESC;
 
 -- name: UpdateLLMProvider :one
 UPDATE gratia.llm_providers
-SET name = $2, kind = $3, config = $4, enabled = $5, updated_at = now()
+SET name = $2, kind = $3, config = $4, enabled = $5, api_key = $6, updated_at = now()
 WHERE id = $1
 RETURNING *;
 

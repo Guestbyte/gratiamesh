@@ -49,13 +49,14 @@ type ListResult struct {
 // Service lists upstream models via Bifrost and enriches with Gratia overlay.
 type Service struct {
 	Gateway llmgateway.Gateway
+	cache   *catalogCache
 }
 
 func NewService(g llmgateway.Gateway) *Service {
 	if g == nil {
 		g = llmgateway.NewBifrostClient("")
 	}
-	return &Service{Gateway: g}
+	return &Service{Gateway: g, cache: newCatalogCache(defaultCatalogCacheTTL)}
 }
 
 func (s *Service) client() *llmgateway.BifrostClient {
@@ -71,6 +72,10 @@ func (s *Service) client() *llmgateway.BifrostClient {
 
 // List returns upstream models for a provider with enrichment.
 func (s *Service) List(ctx context.Context, q *db.Queries, p ListParams) (ListResult, error) {
+	key := cacheKey(p)
+	if cached, ok := s.cache.get(key); ok {
+		return cached, nil
+	}
 	provider := llmgateway.BifrostProviderName(p.Provider)
 	if provider == "" {
 		providers, err := s.client().ListProvidersWithKeys(ctx)
@@ -111,11 +116,19 @@ func (s *Service) List(ctx context.Context, q *db.Queries, p ListParams) (ListRe
 		}
 		out = append(out, entry)
 	}
-	return ListResult{
+	res := ListResult{
 		Data:          out,
 		NextPageToken: page.NextPageToken,
 		Provider:      provider,
-	}, nil
+	}
+	return s.storeListCache(p, res), nil
+}
+
+func (s *Service) storeListCache(p ListParams, res ListResult) ListResult {
+	if p.Query == "" && p.Capability == "" && p.Registered == nil {
+		s.cache.set(cacheKey(p), res)
+	}
+	return res
 }
 
 func enrichEntry(m llmgateway.UpstreamModel, registered map[string]db.GratiaLLM) CatalogEntry {

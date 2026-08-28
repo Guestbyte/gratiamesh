@@ -106,6 +106,75 @@ func (s *Server) registerLLMRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodGet, "/api/v1/llm/providers", deps.withAuth(http.HandlerFunc(handlers.ListLLMProviders)), &docs.Route{
+		Summary:     "List LLM provider credentials",
+		Description: "Declarative upstream providers with shared API keys for gratia.llms.",
+		OperationID: "listLLMProviders",
+		Tags:        []string{"LLMs"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Provider rows", Value: docs.GenericArray()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/llm/providers", deps.withAdmin(http.HandlerFunc(handlers.CreateLLMProvider)), &docs.Route{
+		Summary:     "Create LLM provider credential",
+		Description: "Stores shared upstream API key used when gratia.llms.api_key is empty.",
+		OperationID: "createLLMProvider",
+		Tags:        []string{"LLMs"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Description: "Provider credential", Required: true, Value: &handlers.LLMProviderRequest{}},
+		Responses: map[int]docs.Response{
+			http.StatusCreated:      {Description: "Provider created", Value: docs.GenericObject()},
+			http.StatusBadRequest:   docs.BadRequest(),
+			http.StatusConflict:     {Description: "Name already exists", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	providerIDParam := docs.PathParam("id", "Identificador del LLM provider")
+
+	s.registerRoute(http.MethodGet, "/api/v1/llm/providers/{id}", deps.withAuth(http.HandlerFunc(handlers.GetLLMProvider)), &docs.Route{
+		Summary:     "Get LLM provider credential",
+		OperationID: "getLLMProvider",
+		Tags:        []string{"LLMs"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{providerIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Provider row", Value: docs.GenericObject()},
+			http.StatusNotFound:     {Description: "Not found", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPut, "/api/v1/llm/providers/{id}", deps.withAdmin(http.HandlerFunc(handlers.UpdateLLMProvider)), &docs.Route{
+		Summary:     "Update LLM provider credential",
+		OperationID: "updateLLMProvider",
+		Tags:        []string{"LLMs"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{providerIDParam},
+		RequestBody: &docs.RequestBody{Description: "Provider fields", Required: true, Value: &handlers.LLMProviderRequest{}},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Provider updated", Value: docs.GenericObject()},
+			http.StatusBadRequest:   docs.BadRequest(),
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodDelete, "/api/v1/llm/providers/{id}", deps.withAdmin(http.HandlerFunc(handlers.DeleteLLMProvider)), &docs.Route{
+		Summary:     "Delete LLM provider credential",
+		OperationID: "deleteLLMProvider",
+		Tags:        []string{"LLMs"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{providerIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusNoContent:    {Description: "Deleted"},
+			http.StatusConflict:     {Description: "LLMs still reference provider", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
 	s.registerRoute(http.MethodGet, "/api/v1/llm", deps.withAuth(http.HandlerFunc(handlers.ListLLMs)), &docs.Route{
 		Summary:     "Listar LLMs",
 		Description: "Devuelve la lista de modelos de lenguaje configurados.",

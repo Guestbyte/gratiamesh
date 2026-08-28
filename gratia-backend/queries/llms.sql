@@ -18,6 +18,9 @@ SELECT * FROM gratia.llms ORDER BY created_at DESC;
 -- name: CountLLMs :one
 SELECT COUNT(*)::bigint FROM gratia.llms;
 
+-- name: CountLLMsByProvider :one
+SELECT COUNT(*)::bigint FROM gratia.llms WHERE provider = $1;
+
 -- name: UpdateLLM :one
 UPDATE gratia.llms
 SET name = $2, provider = $3, model_name = $4, base_url = $5, api_key = $6, enabled = $7,

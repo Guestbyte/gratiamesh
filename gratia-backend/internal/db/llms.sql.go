@@ -45,6 +45,17 @@ func (q *Queries) CountLLMs(ctx context.Context) (int64, error) {
 	return column_1, err
 }
 
+const countLLMsByProvider = `-- name: CountLLMsByProvider :one
+SELECT COUNT(*)::bigint FROM gratia.llms WHERE provider = $1
+`
+
+func (q *Queries) CountLLMsByProvider(ctx context.Context, provider string) (int64, error) {
+	row := q.db.QueryRow(ctx, countLLMsByProvider, provider)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createBifrostSyncState = `-- name: CreateBifrostSyncState :one
 INSERT INTO gratia.bifrost_sync_state (entity_type, entity_id, bifrost_name, sync_status, last_synced_at)
 VALUES ($1, $2, $3, $4, now())
