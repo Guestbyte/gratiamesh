@@ -27,6 +27,10 @@ type AsyncRunInput struct {
 	SessionID     uuid.UUID `json:"session_id"`
 	Message       string    `json:"message"`
 	AttachmentIDs []string  `json:"attachment_ids,omitempty"`
+	// Autonomous / webhook metadata (PLAN_AGENT_IDENTITY / WEBHOOKS_PLAN D6).
+	ActingMode        string `json:"acting_mode,omitempty"`           // e.g. "autonomous"
+	TriggerKind       string `json:"trigger,omitempty"`               // e.g. "webhook"
+	WebhookDeliveryID string `json:"webhook_delivery_id,omitempty"`
 }
 
 // AsyncRunOutput is stored on gratia.agent_runs.output when completed.
@@ -46,11 +50,20 @@ func ScheduleAsyncRun(
 	message string,
 	attachmentIDs []string,
 ) (uuid.UUID, error) {
-	in := AsyncRunInput{
+	return ScheduleAsyncRunInput(ctx, q, agentID, userID, AsyncRunInput{
 		SessionID:     sessionID,
 		Message:       message,
 		AttachmentIDs: attachmentIDs,
-	}
+	})
+}
+
+// ScheduleAsyncRunInput enqueues a run from a full AsyncRunInput payload.
+func ScheduleAsyncRunInput(
+	ctx context.Context,
+	q *db.Queries,
+	agentID, userID uuid.UUID,
+	in AsyncRunInput,
+) (uuid.UUID, error) {
 	inJSON, err := json.Marshal(in)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("marshal run input: %w", err)
@@ -95,7 +108,7 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 
 	var in AsyncRunInput
 	if err := json.Unmarshal(run.Input, &in); err != nil {
-		return markRunFailed(ctx, q, runID, fmt.Errorf("%w: unmarshal input: %w", ErrPermanentRun, err))
+		return markRunFailed(ctx, q, runID, AsyncRunInput{}, fmt.Errorf("%w: unmarshal input: %w", ErrPermanentRun, err))
 	}
 
 	agent, err := q.GetAgentByID(ctx, run.AgentID)
@@ -103,10 +116,10 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 		return fmt.Errorf("get agent: %w", err)
 	}
 	if !agent.Enabled {
-		return markRunFailed(ctx, q, runID, fmt.Errorf("%w: agent disabled", ErrPermanentRun))
+		return markRunFailed(ctx, q, runID, in, fmt.Errorf("%w: agent disabled", ErrPermanentRun))
 	}
 	if agents.NormalizeAgentType(agent.AgentType) == agents.TypeExternal {
-		return markRunFailed(ctx, q, runID, ErrExternalAgent)
+		return markRunFailed(ctx, q, runID, in, ErrExternalAgent)
 	}
 
 	store := memory.NewPostgresMessageStore(q)
@@ -131,7 +144,7 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 	})
 	if err != nil {
 		if errors.Is(err, ErrExternalAgent) {
-			return markRunFailed(ctx, q, runID, err)
+			return markRunFailed(ctx, q, runID, in, err)
 		}
 		return fmt.Errorf("agent run: %w", err)
 	}
@@ -173,7 +186,7 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 	}
 	outJSON, err := json.Marshal(out)
 	if err != nil {
-		return markRunFailed(ctx, q, runID, fmt.Errorf("%w: marshal output: %w", ErrPermanentRun, err))
+		return markRunFailed(ctx, q, runID, in, fmt.Errorf("%w: marshal output: %w", ErrPermanentRun, err))
 	}
 
 	_, err = q.UpdateAgentRunStatus(ctx, db.UpdateAgentRunStatusParams{
@@ -187,6 +200,7 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 	if err != nil {
 		return fmt.Errorf("update run completed: %w", err)
 	}
+	syncWebhookDelivery(ctx, q, in, "succeeded", "")
 	return nil
 }
 
@@ -225,7 +239,7 @@ func toolExecutionsInput(hits []agents.ToolExecutionHit) []map[string]string {
 	return chatmedia.ResolveToolExecutions(inputs)
 }
 
-func markRunFailed(ctx context.Context, q *db.Queries, runID uuid.UUID, err error) error {
+func markRunFailed(ctx context.Context, q *db.Queries, runID uuid.UUID, in AsyncRunInput, err error) error {
 	msg := err.Error()
 	_, _ = q.UpdateAgentRunStatus(ctx, db.UpdateAgentRunStatusParams{
 		ID:          runID,
@@ -233,8 +247,29 @@ func markRunFailed(ctx context.Context, q *db.Queries, runID uuid.UUID, err erro
 		Error:       pgtype.Text{String: msg, Valid: true},
 		CompletedAt: pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true},
 	})
+	syncWebhookDelivery(ctx, q, in, "failed", msg)
 	if errors.Is(err, ErrPermanentRun) || errors.Is(err, ErrExternalAgent) {
 		return fmt.Errorf("%w: %s", ErrPermanentRun, msg)
 	}
 	return err
+}
+
+// syncWebhookDelivery updates inbound delivery status when the run was
+// scheduled from a webhook (WEBHOOKS_PLAN Fase 1).
+func syncWebhookDelivery(ctx context.Context, q *db.Queries, in AsyncRunInput, status, errMsg string) {
+	if strings.TrimSpace(in.WebhookDeliveryID) == "" {
+		return
+	}
+	id, err := uuid.Parse(in.WebhookDeliveryID)
+	if err != nil {
+		return
+	}
+	params := db.UpdateWebhookDeliveryStatusParams{
+		ID:     id,
+		Status: status,
+	}
+	if errMsg != "" {
+		params.ErrorMessage = pgtype.Text{String: errMsg, Valid: true}
+	}
+	_, _ = q.UpdateWebhookDeliveryStatus(ctx, params)
 }
