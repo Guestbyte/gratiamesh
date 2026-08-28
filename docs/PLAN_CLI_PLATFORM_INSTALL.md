@@ -1,7 +1,8 @@
 # Plan: CLI `platform install` (instalación local de GratiaMesh)
 
-> Estado: **borrador en grill** (decisiones parciales).  
+> Estado: **WIP** — grill pausado (2026-08-28). Decisiones D1–D7 cerradas; TLS/acceso local y varios detalles de implementación **sin cerrar**.  
 > Fecha inicio: 2026-08-26  
+> Backlog: [`docs/private/TODO.md`](private/TODO.md) § *CLI platform install*  
 > Relacionado: [`docs/CLI.md`](CLI.md) · [`docs/GRATIAMESH_CLI_PLAN.md`](GRATIAMESH_CLI_PLAN.md) · [`docs/DEPLOY.md`](DEPLOY.md) · [`deploy/k3s-dev/README.md`](../deploy/k3s-dev/README.md) · [`docs/PLAN_OSS_PUBLICATION.md`](PLAN_OSS_PUBLICATION.md)
 
 ---
@@ -42,7 +43,7 @@ que **instale GratiaMesh en local** en la máquina del usuario (evaluador OSS / 
 
 Antes de mutar el cluster, el CLI debe:
 
-1. **Validar herramientas** en el PATH / servicios: al menos `k3s` o cluster usable + `kubectl`, `helm`; y según TLS: `mkcert` (o documentar alternativa).
+1. **Validar herramientas** en el PATH / servicios: al menos `k3s` o cluster usable + `kubectl`, `helm`; checks TLS según estrategia acordada (§7.1 — **WIP**).
 2. Si falta algo → **abortar con instrucciones concretas** (comando o enlace a docs), no fallar en silencio.
 3. **Analizar capacidad** del host: CPU, RAM, disco libre vs umbrales del perfil `prod-local` (baseline en `docs/DEPLOY.md`).
 4. Mostrar un **resumen técnico** de lo que se pretende instalar (componentes, configuración, namespaces, URLs, versiones) y pedir confirmación explícita antes de `helm upgrade --install`.
@@ -166,7 +167,7 @@ gratiamesh platform install [--version vX.Y.Z] [--yes] [--dry-run]
         │       registry no listo → mensaje bloqueante (§4)
         ├─ 4. Print technical summary (§3.3)
         ├─ 5. Confirm (skip if --yes)
-        ├─ 6. Ensure TLS/hosts steps (detect + suggest if missing; no auto-sudo)
+        ├─ 6. TLS / acceso local (§7.1 — estrategia WIP; siempre detect + suggest, **nunca** editar `/etc/hosts` desde el CLI)
         ├─ 7. helm upgrade --install … values prod-local + image repos públicos
         ├─ 8. Wait ready (kubectl/helm status + optional /health)
         └─ 9. Write CLI profile + next steps (login, health)
@@ -197,15 +198,54 @@ Comandos satélite deseables (fase cercana):
 
 - [x] **Nombre del comando**: `gratiamesh platform install` (D6).
 - [x] **Fuente del chart**: GitHub Release `.tgz` (D7).
-- [ ] **TLS en MVP**: exigir mkcert + hosts, o permitir HTTP/`--insecure` temporal.
+- [ ] **TLS / acceso local en MVP** — **WIP** (§7.1). Restricción acordada: el CLI **no** modifica `/etc/hosts` ni ejecuta sudo por su cuenta.
 - [ ] **Confirmación**: siempre interactivo salvo `--yes`; ¿`--dry-run` imprime resumen y sale 0?
 - [ ] **Secretos**: generar `JWT_SECRET` / passwords en install vs values débiles de demo (ver audits de secrets).
 - [ ] **Alcance de `uninstall`**: solo release Helm vs wipe PVCs.
 - [ ] **Multi-arch** (arm64 Apple Silicon / ARM boards) en el primer corte del registry.
 
+### 7.1 TLS / acceso local — WIP (sin decisión)
+
+El perfil `prod-local` actual asume Ingress Traefik + hostname (`gratiamesh.prod.local`) + mkcert. Para evaluadores OSS hay que elegir **cómo llega el usuario a la UI** sin que el CLI toque `/etc/hosts`.
+
+| Opción | Acceso | Rol del CLI | Pros | Contras |
+|--------|--------|-------------|------|---------|
+| **A. Hostname + mkcert (oficial hoy)** | `https://gratiamesh.prod.local` | Detecta resolución DNS + mkcert/CA; si falta → **instrucciones** (usuario edita hosts o usa su DNS local) | Alineado con `deploy/k3s-dev`; HTTPS real | Fricción manual en hosts/mkcert |
+| **B. Port-forward / localhost** | `http://127.0.0.1:…` | Tras Helm, documenta o arranca port-forward; perfil CLI apunta a localhost | Cero `/etc/hosts` | No ejercita Ingress/TLS como prod; UX distinta |
+| **C. Híbrido A + fallback B** | A si checks OK; si no, B con aviso | Preflight A; install puede continuar con perfil localhost | Un comando “siempre abre algo” | Dos caminos a mantener y testear |
+| **D. DNS wildcard tipo sslip.io / nip.io** | Hostname público sin editar hosts | Chart/values con host alternativo + cert acorde | Sin `/etc/hosts` | Dependencia DNS externa; desalineado del chart actual |
+
+**Restricciones ya acordadas (independientes de la opción):**
+
+- D3: solo **detectar + sugerir** prerequisitos (k3s, helm, mkcert, etc.).
+- El CLI **nunca** escribe en `/etc/hosts` ni invoca `sudo` para ello.
+
+**Siguiente paso cuando se retome el grill:** cerrar A vs B vs C (D como spike opcional) y actualizar el resumen técnico (§3.3) + preflight en consecuencia.
+
 ---
 
-## 8. Estimación (matriz repo; sin tiempo)
+## 8. TODO (backlog ejecutable)
+
+Estado **WIP** — orden sugerido; no bloquear implementación de `platform doctor` mientras tanto.
+
+| # | Ítem | Estado | Depende de | Complejidad / verificación |
+|---|------|--------|------------|----------------------------|
+| T1 | **Registry público** `gratiamesh-api` + `gratiamesh-worker` (GHCR u otro) | ⬜ | — | `M`–`L` / CI release / pull anónimo |
+| T2 | **GitHub Release**: empaquetar chart `.tgz` + manifest (tags/digests/checksums) | ⬜ | T1 (tags en manifest) | `M` / CI / `helm template` |
+| T3 | **Decidir estrategia TLS/acceso** (§7.1) | 🔬 WIP | producto | docs + spike 1 máquina limpia |
+| T4 | **`gratiamesh platform doctor`**: tools + CPU/RAM/disk + resumen | ⬜ | T3 parcial (checks TLS) | `M` / tests unit |
+| T5 | **`gratiamesh platform install`**: download release + helm apply + wait | ⬜ | T1, T2, T3 | `L` / smoke prod-local |
+| T6 | **Post-install**: perfil `~/.config/gratiamesh/config.yaml` + next steps | ⬜ | T5 | `S` / manual |
+| T7 | **`platform status` / `platform uninstall`** | ⬜ | T5 | `M` / manual |
+| T8 | **Docs** `CLI.md` + quickstart OSS | ⬜ | T4–T5 | `S` / revisión |
+| T9 | **Secretos en install**: generación segura vs demo | ⬜ | T5 | `M` / audit secrets |
+| T10 | **Flags UX**: `--yes`, `--dry-run`, `--version` | ⬜ | T4–T5 | `S` / tests |
+
+**Bloqueantes del happy path OSS completo:** T1 + T2 + T3 (TLS) antes de prometer `platform install` end-to-end a evaluadores sin clone.
+
+---
+
+## 9. Estimación (matriz repo; sin tiempo)
 
 | Ítem | Complejidad / ~LOC / riesgo / superficie / verificación |
 |------|--------------------------------------------------------|
@@ -216,7 +256,7 @@ Comandos satélite deseables (fase cercana):
 
 ---
 
-## 9. Historial de grill
+## 10. Historial de grill
 
 | Fecha | Pregunta | Respuesta |
 |-------|----------|-----------|
@@ -227,7 +267,8 @@ Comandos satélite deseables (fase cercana):
 | 2026-08-26 | Artefactos / imágenes | Registry público de imágenes Gratia = **pendiente de realizar**; documentar como bloqueante. Chart versionado aún por cerrar (Release vs OCI). |
 | 2026-08-26 | Nombre del comando | **A** — `gratiamesh platform install` |
 | 2026-08-26 | Fuente del chart | **A** — GitHub Release `.tgz` (+ manifest de imágenes) |
+| 2026-08-28 | TLS / acceso local | **WIP** — sin decisión; grill pausado. Restricción: CLI no edita `/etc/hosts`. Opciones documentadas en §7.1. |
 
 ---
 
-*Documento vivo: actualizar este fichero al cerrar cada decisión del grill.*
+*Documento vivo: actualizar al cerrar cada decisión del grill o al completar ítems de §8.*

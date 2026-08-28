@@ -25,14 +25,36 @@ export const prerender = true;
     </div>
 
     <div class="g2-kpis" data-testid="v2-webhooks-summary">
-      <div class="g2-kpi g2-kpi--static">
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': statusFilter === '' }"
+        @click="setStatusFilter('')"
+        data-testid="v2-webhooks-kpi-all"
+      >
         <span class="g2-kpi__label" x-text="t('webhooks.kpiTriggers', 'Triggers')"></span>
         <span class="g2-kpi__value" x-text="summary.triggers_total ?? '—'"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
+      </button>
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': statusFilter === 'enabled' }"
+        @click="setStatusFilter('enabled')"
+        data-testid="v2-webhooks-kpi-enabled"
+      >
         <span class="g2-kpi__label" x-text="t('common.enabled', 'Enabled')"></span>
         <span class="g2-kpi__value" x-text="summary.triggers_enabled ?? '—'"></span>
-      </div>
+      </button>
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': statusFilter === 'disabled' }"
+        @click="setStatusFilter('disabled')"
+        data-testid="v2-webhooks-kpi-disabled"
+      >
+        <span class="g2-kpi__label" x-text="t('common.disabled', 'Disabled')"></span>
+        <span class="g2-kpi__value" x-text="disabledCount"></span>
+      </button>
       <div class="g2-kpi g2-kpi--static">
         <span class="g2-kpi__label" x-text="t('webhooks.kpiDeliveries24h', 'Deliveries (24h)')"></span>
         <span class="g2-kpi__value" x-text="summary.deliveries_24h ?? '—'"></span>
@@ -57,7 +79,11 @@ export const prerender = true;
     </div>
 
     <div class="g2-table-wrap">
-      <div x-show="!filtered.length" class="g2-empty" x-text="t('webhooks.empty', 'No inbound triggers yet')"></div>
+      <div
+        x-show="!filtered.length"
+        class="g2-empty"
+        x-text="items.length ? t('webhooks.noMatch', 'No triggers match the current filters.') : t('webhooks.empty', 'No inbound triggers yet')"
+      ></div>
       <table x-show="filtered.length" class="g2-table" data-testid="v2-webhooks-table">
         <thead>
           <tr>
@@ -97,138 +123,153 @@ export const prerender = true;
       </table>
     </div>
 
-    <!-- Create / Edit dialog -->
-    <dialog class="g2-dialog g2-dialog--lg" x-ref="formDialog" data-testid="v2-webhooks-form">
-      <form method="dialog" class="g2-dialog__body" @submit.prevent="saveForm()">
-        <h2 class="g2-dialog__title" x-text="editing ? t('webhooks.editTitle', 'Edit inbound trigger') : t('webhooks.createTitle', 'New inbound trigger')"></h2>
-        <label class="g2-field">
-          <span x-text="t('common.name', 'Name')"></span>
-          <input class="g2-input" x-model="form.name" required data-testid="v2-webhooks-name" />
-        </label>
-        <label class="g2-field">
-          <span x-text="t('common.description', 'Description')"></span>
-          <input class="g2-input" x-model="form.description" />
-        </label>
-        <label class="g2-field">
-          <span x-text="t('common.agents', 'Agent')"></span>
-          <select class="g2-input g2-input--select" x-model="form.agent_id" required data-testid="v2-webhooks-agent">
-            <option value="" x-text="t('webhooks.selectAgent', 'Select agent…')"></option>
-            <template x-for="a in agents" :key="a.id">
-              <option :value="a.id" x-text="a.name"></option>
-            </template>
-          </select>
-        </label>
-        <label class="g2-field">
-          <span x-text="t('webhooks.messageTemplate', 'Message template')"></span>
-          <textarea class="g2-input" rows="5" x-model="form.message_template" data-testid="v2-webhooks-template"></textarea>
-          <span class="g2-field__hint" x-text="t('webhooks.placeholdersHint', 'Placeholders: {{body}}, {{body_json}}, {{header:Name}}')"></span>
-        </label>
-        <label class="g2-field">
-          <span x-text="t('webhooks.systemPrefix', 'System prefix')"></span>
-          <textarea class="g2-input" rows="2" x-model="form.system_prefix"></textarea>
-        </label>
-        <label class="g2-field g2-field--row">
-          <input type="checkbox" x-model="form.enabled" />
-          <span x-text="t('common.enabled', 'Enabled')"></span>
-        </label>
-        <details class="g2-details">
-          <summary x-text="t('webhooks.advanced', 'Advanced')"></summary>
+    <!-- Create / Edit modal -->
+    <div x-show="formOpen" x-cloak class="g2-overlay" @click.self="closeForm()" data-testid="v2-webhooks-form">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="editing ? t('webhooks.editTitle', 'Edit inbound trigger') : t('webhooks.createTitle', 'New inbound trigger')"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeForm()" :aria-label="t('common.close', 'Close')">✕</button>
+        </header>
+        <form class="g2-dialog__body" @submit.prevent="saveForm()">
           <label class="g2-field">
-            <span x-text="t('webhooks.rateLimit', 'Rate limit / minute')"></span>
-            <input type="number" class="g2-input" min="1" x-model.number="form.rate_limit_per_minute" />
+            <span class="g2-field__label" x-text="t('common.name', 'Name')"></span>
+            <input class="g2-input" x-model="form.name" required data-testid="v2-webhooks-name" />
           </label>
           <label class="g2-field">
-            <span x-text="t('webhooks.maxBody', 'Max body bytes')"></span>
-            <input type="number" class="g2-input" min="1024" x-model.number="form.max_body_bytes" />
+            <span class="g2-field__label" x-text="t('common.description', 'Description')"></span>
+            <input class="g2-input" x-model="form.description" />
           </label>
           <label class="g2-field">
-            <span x-text="t('webhooks.ipAllowlist', 'IP allowlist (CIDR, one per line)')"></span>
-            <textarea class="g2-input" rows="3" x-model="form.ip_allowlist_text"></textarea>
+            <span class="g2-field__label" x-text="t('common.agents', 'Agent')"></span>
+            <select class="g2-input g2-input--select" x-model="form.agent_id" required data-testid="v2-webhooks-agent">
+              <option value="" x-text="t('webhooks.selectAgent', 'Select agent…')"></option>
+              <template x-for="a in agents" :key="a.id">
+                <option :value="a.id" x-text="a.name"></option>
+              </template>
+            </select>
           </label>
-        </details>
-        <p class="g2-error" x-show="formError" x-text="formError"></p>
-        <div class="g2-dialog__actions">
-          <button type="button" class="g2-btn" @click="$refs.formDialog.close()" x-text="t('common.cancel', 'Cancel')"></button>
-          <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving" x-text="saving ? t('common.saving', 'Saving…') : (editing ? t('common.save', 'Save') : t('common.create', 'Create'))"></button>
-        </div>
-      </form>
-    </dialog>
+          <label class="g2-field">
+            <span class="g2-field__label" x-text="t('webhooks.messageTemplate', 'Message template')"></span>
+            <textarea class="g2-input" rows="5" x-model="form.message_template" data-testid="v2-webhooks-template"></textarea>
+            <span class="g2-field__hint" x-text="t('webhooks.placeholdersHint', 'Placeholders: {{body}}, {{body_json}}, {{header:Name}}')"></span>
+          </label>
+          <label class="g2-field">
+            <span class="g2-field__label" x-text="t('webhooks.systemPrefix', 'System prefix')"></span>
+            <textarea class="g2-input" rows="2" x-model="form.system_prefix"></textarea>
+          </label>
+          <label class="g2-field g2-field--row">
+            <input type="checkbox" x-model="form.enabled" />
+            <span class="g2-field__label" x-text="t('common.enabled', 'Enabled')"></span>
+          </label>
+          <details class="g2-details">
+            <summary x-text="t('webhooks.advanced', 'Advanced')"></summary>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('webhooks.rateLimit', 'Rate limit / minute')"></span>
+              <input type="number" class="g2-input" min="1" x-model.number="form.rate_limit_per_minute" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('webhooks.maxBody', 'Max body bytes')"></span>
+              <input type="number" class="g2-input" min="1024" x-model.number="form.max_body_bytes" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('webhooks.ipAllowlist', 'IP allowlist (CIDR, one per line)')"></span>
+              <textarea class="g2-input" rows="3" x-model="form.ip_allowlist_text"></textarea>
+            </label>
+          </details>
+          <p class="g2-error" x-show="formError" x-text="formError"></p>
+          <footer class="g2-dialog__footer">
+            <button type="button" class="g2-btn" @click="closeForm()" x-text="t('common.cancel', 'Cancel')"></button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving" x-text="saving ? t('common.saving', 'Saving…') : (editing ? t('common.save', 'Save') : t('common.create', 'Create'))"></button>
+          </footer>
+        </form>
+      </div>
+    </div>
 
     <!-- Secret show-once -->
-    <dialog class="g2-dialog g2-dialog--lg" x-ref="secretDialog" data-testid="v2-webhooks-secret">
-      <div class="g2-dialog__body">
-        <h2 class="g2-dialog__title" x-text="t('webhooks.saveSecretTitle', 'Save this secret')"></h2>
-        <p class="g2-dialog__sub" x-text="t('webhooks.saveSecretHint', 'The plaintext secret is shown only once. Store it in your emitter now.')"></p>
-        <label class="g2-field">
-          <span x-text="t('webhooks.secret', 'Secret')"></span>
-          <div class="g2-inline">
-            <code class="g2-cell-mono" x-text="secretPlain"></code>
-            <button type="button" class="g2-btn g2-btn--sm" @click="copyText(secretPlain)" x-text="t('common.copy', 'Copy')"></button>
+    <div x-show="secretOpen" x-cloak class="g2-overlay" @click.self="closeSecret()" data-testid="v2-webhooks-secret">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="t('webhooks.saveSecretTitle', 'Save this secret')"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeSecret()" :aria-label="t('common.close', 'Close')">✕</button>
+        </header>
+        <div class="g2-dialog__body">
+          <p class="g2-dialog__text" x-text="t('webhooks.saveSecretHint', 'The plaintext secret is shown only once. Store it in your emitter now.')"></p>
+          <div class="g2-field">
+            <span class="g2-field__label" x-text="t('webhooks.secret', 'Secret')"></span>
+            <div class="g2-inline">
+              <code class="g2-code" x-text="secretPlain"></code>
+              <button type="button" class="g2-btn g2-btn--sm" @click="copyText(secretPlain)" x-text="t('common.copy', 'Copy')"></button>
+            </div>
           </div>
-        </label>
-        <label class="g2-field">
-          <span x-text="t('webhooks.hookURL', 'Hook URL')"></span>
-          <div class="g2-inline">
-            <code class="g2-cell-mono" x-text="secretURL"></code>
-            <button type="button" class="g2-btn g2-btn--sm" @click="copyText(secretURL)" x-text="t('common.copy', 'Copy')"></button>
+          <div class="g2-field">
+            <span class="g2-field__label" x-text="t('webhooks.hookURL', 'Hook URL')"></span>
+            <div class="g2-inline">
+              <code class="g2-code" x-text="secretURL"></code>
+              <button type="button" class="g2-btn g2-btn--sm" @click="copyText(secretURL)" x-text="t('common.copy', 'Copy')"></button>
+            </div>
           </div>
-        </label>
-        <label class="g2-field">
-          <span>curl</span>
-          <textarea class="g2-input" rows="6" readonly x-text="secretCurl"></textarea>
-          <button type="button" class="g2-btn g2-btn--sm" @click="copyText(secretCurl)" x-text="t('common.copy', 'Copy')"></button>
-        </label>
-        <div class="g2-dialog__actions">
-          <button type="button" class="g2-btn g2-btn--primary" @click="$refs.secretDialog.close()" x-text="t('webhooks.secretStored', 'I have stored the secret')"></button>
+          <div class="g2-field">
+            <span class="g2-field__label">curl</span>
+            <pre class="g2-pre" x-text="secretCurl"></pre>
+            <button type="button" class="g2-btn g2-btn--sm" @click="copyText(secretCurl)" x-text="t('common.copy', 'Copy')"></button>
+          </div>
         </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn g2-btn--primary" @click="closeSecret()" x-text="t('webhooks.secretStored', 'I have stored the secret')"></button>
+        </footer>
       </div>
-    </dialog>
+    </div>
 
     <!-- Detail + deliveries -->
-    <dialog class="g2-dialog g2-dialog--lg" x-ref="detailDialog" data-testid="v2-webhooks-detail">
-      <div class="g2-dialog__body" x-show="detail">
-        <h2 class="g2-dialog__title" x-text="detail?.name || ''"></h2>
-        <p class="g2-cell-muted">
-          <span x-text="detail?.endpoint_path"></span>
-          · <span x-text="detail?.secret_prefix"></span>
-          · <span x-text="agentName(detail?.agent_id)"></span>
-        </p>
-        <div class="g2-dialog__actions" style="justify-content:flex-start;margin-bottom:1rem">
-          <button type="button" class="g2-btn" @click="openEdit(detail); $refs.detailDialog.close()" x-text="t('common.edit', 'Edit')"></button>
-          <button type="button" class="g2-btn" @click="rotateSecret(detail)" x-text="t('webhooks.rotate', 'Rotate secret')"></button>
-          <button type="button" class="g2-btn" @click="loadDeliveries()" x-text="t('common.refresh', 'Refresh')"></button>
-        </div>
-        <h3 class="g2-section-title" x-text="t('webhooks.deliveries', 'Deliveries')"></h3>
-        <div class="g2-table-wrap">
-          <div x-show="!deliveries.length" class="g2-empty" x-text="t('webhooks.noDeliveries', 'No deliveries yet')"></div>
-          <table x-show="deliveries.length" class="g2-table">
-            <thead>
-              <tr>
-                <th x-text="t('webhooks.colReceived', 'Received')"></th>
-                <th x-text="t('common.status', 'Status')"></th>
-                <th>HTTP</th>
-                <th x-text="t('webhooks.colRun', 'Agent run')"></th>
-                <th x-text="t('common.error', 'Error')"></th>
-              </tr>
-            </thead>
-            <tbody>
-              <template x-for="d in deliveries" :key="d.id">
+    <div x-show="detailOpen" x-cloak class="g2-overlay" @click.self="closeDetail()" data-testid="v2-webhooks-detail">
+      <div class="g2-dialog g2-dialog--xl" role="dialog" aria-modal="true">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="detail?.name || ''"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeDetail()" :aria-label="t('common.close', 'Close')">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="detail">
+          <p class="g2-dialog__text">
+            <span x-text="detail?.endpoint_path"></span>
+            · <span x-text="detail?.secret_prefix"></span>
+            · <span x-text="agentName(detail?.agent_id)"></span>
+          </p>
+          <div class="g2-inline" style="margin-bottom:0.5rem">
+            <button type="button" class="g2-btn" @click="openEdit(detail); closeDetail()" x-text="t('common.edit', 'Edit')"></button>
+            <button type="button" class="g2-btn" @click="rotateSecret(detail)" x-text="t('webhooks.rotate', 'Rotate secret')"></button>
+            <button type="button" class="g2-btn" @click="loadDeliveries()" x-text="t('common.refresh', 'Refresh')"></button>
+          </div>
+          <h3 class="g2-section-title" x-text="t('webhooks.deliveries', 'Deliveries')"></h3>
+          <div class="g2-table-wrap">
+            <div x-show="!deliveries.length" class="g2-empty" x-text="t('webhooks.noDeliveries', 'No deliveries yet')"></div>
+            <table x-show="deliveries.length" class="g2-table">
+              <thead>
                 <tr>
-                  <td class="g2-cell-muted" x-text="fmtFull(d.received_at)"></td>
-                  <td x-text="d.status"></td>
-                  <td x-text="d.http_status ?? '—'"></td>
-                  <td class="g2-cell-mono" x-text="d.agent_run_id ? d.agent_run_id.slice(0, 8) + '…' : '—'"></td>
-                  <td class="g2-cell-muted" x-text="truncate(d.error_message, 80)"></td>
+                  <th x-text="t('webhooks.colReceived', 'Received')"></th>
+                  <th x-text="t('common.status', 'Status')"></th>
+                  <th>HTTP</th>
+                  <th x-text="t('webhooks.colRun', 'Agent run')"></th>
+                  <th x-text="t('common.error', 'Error')"></th>
                 </tr>
-              </template>
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                <template x-for="d in deliveries" :key="d.id">
+                  <tr>
+                    <td class="g2-cell-muted" x-text="fmtFull(d.received_at)"></td>
+                    <td x-text="d.status"></td>
+                    <td x-text="d.http_status ?? '—'"></td>
+                    <td class="g2-cell-mono" x-text="d.agent_run_id ? d.agent_run_id.slice(0, 8) + '…' : '—'"></td>
+                    <td class="g2-cell-muted" x-text="truncate(d.error_message, 80)"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
         </div>
-        <div class="g2-dialog__actions">
-          <button type="button" class="g2-btn" @click="$refs.detailDialog.close()" x-text="t('common.close', 'Close')"></button>
-        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn" @click="closeDetail()" x-text="t('common.close', 'Close')"></button>
+        </footer>
       </div>
-    </dialog>
+    </div>
   </div>
 
   <script is:inline>
@@ -239,6 +280,9 @@ export const prerender = true;
         summary: {},
         q: '',
         statusFilter: '',
+        formOpen: false,
+        secretOpen: false,
+        detailOpen: false,
         editing: false,
         editingId: null,
         saving: false,
@@ -268,8 +312,33 @@ export const prerender = true;
             if (this.statusFilter === 'enabled' && !row.enabled) return false;
             if (this.statusFilter === 'disabled' && row.enabled) return false;
             if (!q) return true;
-            return (row.name || '').toLowerCase().includes(q) || (row.description || '').toLowerCase().includes(q);
+            const agent = this.agentName(row.agent_id).toLowerCase();
+            return (row.name || '').toLowerCase().includes(q)
+              || (row.description || '').toLowerCase().includes(q)
+              || agent.includes(q);
           });
+        },
+
+        get disabledCount() {
+          const total = Number(this.summary.triggers_total) || 0;
+          const enabled = Number(this.summary.triggers_enabled) || 0;
+          return Math.max(0, total - enabled);
+        },
+
+        setStatusFilter(value) {
+          this.statusFilter = value;
+        },
+
+        closeForm() {
+          this.formOpen = false;
+        },
+
+        closeSecret() {
+          this.secretOpen = false;
+        },
+
+        closeDetail() {
+          this.detailOpen = false;
         },
 
         agentName(id) {
@@ -321,7 +390,7 @@ export const prerender = true;
             system_prefix: '', enabled: true, rate_limit_per_minute: 60, max_body_bytes: 262144,
             ip_allowlist_text: '',
           };
-          this.$refs.formDialog.showModal();
+          this.formOpen = true;
         },
 
         openEdit(row) {
@@ -340,7 +409,7 @@ export const prerender = true;
             max_body_bytes: row.max_body_bytes || 262144,
             ip_allowlist_text: (row.ip_allowlist || []).join('\n'),
           };
-          this.$refs.formDialog.showModal();
+          this.formOpen = true;
         },
 
         allowlistFromForm() {
@@ -375,7 +444,7 @@ export const prerender = true;
               this.formError = data.error || ('HTTP ' + res.status);
               return;
             }
-            this.$refs.formDialog.close();
+            this.formOpen = false;
             await this.load();
             if (data.secret) this.showSecret(data);
           } catch (e) {
@@ -399,7 +468,7 @@ export const prerender = true;
             '  -H "X-Gratia-Signature: sha256=$SIG" \\',
             '  -d "$BODY"',
           ].join('\n');
-          this.$refs.secretDialog.showModal();
+          this.secretOpen = true;
         },
 
         async rotateSecret(row) {
@@ -446,7 +515,7 @@ export const prerender = true;
         async openDetail(row) {
           this.detail = row;
           this.deliveries = [];
-          this.$refs.detailDialog.showModal();
+          this.detailOpen = true;
           await this.loadDeliveries();
         },
 

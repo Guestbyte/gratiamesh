@@ -806,6 +806,7 @@
     "filterPlaceholder": "Search by name…",
     "triggerCount": "{n} triggers",
     "empty": "No inbound triggers yet",
+    "noMatch": "No triggers match the current filters.",
     "endpoint": "Endpoint",
     "secret": "Secret",
     "deliveries": "Deliveries",

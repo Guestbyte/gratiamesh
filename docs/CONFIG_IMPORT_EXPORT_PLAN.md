@@ -1,8 +1,8 @@
 # CONFIG_IMPORT_EXPORT_PLAN.md — Snapshot de configuración entre entornos
 
-> **Estado:** Épicas A–E + H implementadas (`configbundle` export/import + slug UNIQUE + UI Manage import-export).
-> F–G pendientes. Ver §9.
-> **Fecha:** 2026-08-26 (actualizado 2026-08-27).
+> **Estado:** MVP **cerrado** — épicas A–H + F–G implementadas (export/import, UI, schedules, mirror, CLI, slug).
+> **Fuera de alcance (no se ejecutará):** modo B env-refs; perfiles de remap persistidos; catálogo gold; GitOps continuo.
+> **Fecha:** 2026-08-26 (actualizado 2026-08-28).
 > **Relación:** Complementa y **prioriza** frente a [`GITOPS_PLAN.md`](GITOPS_PLAN.md) Fase 1.
 >   GitOps (git pull/sync continuo) queda **diferido**. Este documento es la fuente de verdad
 >   para el MVP de import/export de definiciones.
@@ -553,7 +553,7 @@ Todas cerradas para MVP:
 3. ~~Mirror externo~~ → **D11: datasource S3/MinIO** (§6.2).
 4. ~~Gold catalog~~ → **D12: fuera del MVP** (§3.1).
 
-**Post-MVP:** scope `catalog` (data_products, glossary, pii_registry); perfiles de remap guardados; modo B env-refs.
+**Post-MVP (no planificado):** scope `catalog` (data_products, glossary, pii_registry); ~~perfiles de remap guardados~~; ~~modo B env-refs~~.
 
 ---
 
@@ -573,3 +573,4 @@ Todas cerradas para MVP:
 - **2026-08-27** — Épica F: `config_export_schedules` (`00065`) + ticker; mirror S3/MinIO datasource + remirror; UI Schedules; `GRATIA_EXPORT_PASSPHRASE` para schedule C.
 - **2026-08-27** — Épica G: CLI `gratiamesh config export|import` + docs/CLI.md. MVP import/export **cerrado** (A–H).
 - **2026-08-28** — Épica H2 UI: slug visible/editable en `/v2/discover/knowledge` y `/v2/discover/datasources`; list API knowledge incluye `slug`.
+- **2026-08-28** — MVP cerrado. Modo B y perfiles de remap marcados fuera de alcance.
