@@ -56,8 +56,10 @@ Migración `00050_tool_type_platform.sql` admite `tool_type='platform'`.
 | `gm_get_llm` | `llms.get` | LLM por id/name |
 | `gm_get_knowledge` | `knowledge.get` | Knowledge enriquecido (storage, vectores, grafo, cron, source) |
 | `gm_list_knowledge_documents` | `knowledge.documents` | Documentos de una colección |
-| `gm_get_sandbox` | `sandboxes.get` | Sandbox |
+| `gm_get_sandbox` | `sandboxes.get` | Sandbox (+ config, deploy, published snapshot) |
 | `gm_list_sandbox_commands` | `sandboxes.commands` | Commands del sandbox |
+| `gm_get_sandbox_command` | `sandboxes.commands.get` | Command con source_code |
+| `gm_sandbox_runtime_stats` | `sandboxes.runtime_stats` | CPU/RAM pods |
 | `gm_get_tool` | `tools.get` | Tool de catálogo (+ tags/group) |
 | `gm_get_mcp` | `mcp.get` | MCP server |
 | `gm_sandbox_logs` | `sandboxes.logs` | Logs del sandbox |
@@ -110,6 +112,8 @@ Misma fuente que dashboard/metrics HTTP (`usage_log`, counts sqlc, `metrics.Buil
 | `gm_create_mcp` / `gm_update_mcp` / `gm_delete_mcp` | `mcp.*` | CRUD servidores MCP (+ `allowed_tools`) |
 | `gm_create_sandbox` / `gm_update_sandbox` / `gm_delete_sandbox` | `sandboxes.*` | CRUD (+ undeploy al borrar) |
 | `gm_publish_sandbox` / `gm_deploy_sandbox` / `gm_stop_sandbox` / `gm_restart_sandbox` | `sandboxes.*` | Lifecycle k8s |
+| `gm_create_sandbox_command` / `gm_update_sandbox_command` / `gm_delete_sandbox_command` | `sandboxes.commands.*` | CRUD comandos MCP |
+| `gm_validate_sandbox_command` / `gm_test_sandbox_command` | `sandboxes.commands.*` | Validar / invocar vía MCP |
 | `gm_retry_job` / `gm_cancel_job` | `jobs.*` | Jobs |
 | `gm_compact_session` | `sessions.compact` | Compacta contexto de una sesión (summary extractivo + keep recent; admin + `confirm`) |
 | `gm_update_app_settings` | `settings.update` | Patch settings (mismo shape que `PATCH /api/v1/app-settings`; admin + `confirm`) |
