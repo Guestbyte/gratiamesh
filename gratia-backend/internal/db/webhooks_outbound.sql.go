@@ -458,6 +458,38 @@ func (q *Queries) MarkWebhookOutboundDeliverySucceeded(ctx context.Context, arg 
 	return i, err
 }
 
+const resetWebhookOutboundDeliveryForRetry = `-- name: ResetWebhookOutboundDeliveryForRetry :one
+UPDATE gratia.webhook_outbound_deliveries
+SET
+    status = 'pending',
+    last_error = NULL,
+    next_attempt_at = now(),
+    completed_at = NULL
+WHERE id = $1
+  AND status IN ('failed', 'dead')
+RETURNING id, subscription_id, event_type, event_id, payload, status, attempt_count, next_attempt_at, last_http_status, last_error, created_at, completed_at
+`
+
+func (q *Queries) ResetWebhookOutboundDeliveryForRetry(ctx context.Context, id uuid.UUID) (GratiaWebhookOutboundDelivery, error) {
+	row := q.db.QueryRow(ctx, resetWebhookOutboundDeliveryForRetry, id)
+	var i GratiaWebhookOutboundDelivery
+	err := row.Scan(
+		&i.ID,
+		&i.SubscriptionID,
+		&i.EventType,
+		&i.EventID,
+		&i.Payload,
+		&i.Status,
+		&i.AttemptCount,
+		&i.NextAttemptAt,
+		&i.LastHTTPStatus,
+		&i.LastError,
+		&i.CreatedAt,
+		&i.CompletedAt,
+	)
+	return i, err
+}
+
 const rotateWebhookSubscriptionSecret = `-- name: RotateWebhookSubscriptionSecret :one
 UPDATE gratia.webhook_subscriptions
 SET

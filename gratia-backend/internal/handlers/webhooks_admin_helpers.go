@@ -6,7 +6,10 @@ import (
 	"strings"
 
 	"gratia/internal/db"
+	"gratia/internal/ssrf"
 	"gratia/internal/webhooks"
+
+	"github.com/google/uuid"
 )
 
 func webhookTriggerPublic(t db.GratiaWebhookTrigger) map[string]any {
@@ -164,3 +167,99 @@ func normalizeIPAllowlist(in []string) ([]string, error) {
 type webhookSimpleError struct{ msg string }
 
 func (e *webhookSimpleError) Error() string { return e.msg }
+
+func webhookSubscriptionPublic(s db.GratiaWebhookSubscription) map[string]any {
+	filters := map[string]string{}
+	_ = json.Unmarshal(s.Filters, &filters)
+	m := map[string]any{
+		"id":            s.ID.String(),
+		"name":          s.Name,
+		"description":   s.Description,
+		"target_url":    s.TargetURL,
+		"secret_prefix": s.SecretPrefix,
+		"events":        s.Events,
+		"filters":       filters,
+		"enabled":       s.Enabled,
+		"max_attempts":  s.MaxAttempts,
+		"created_at":    s.CreatedAt.Time,
+		"updated_at":    s.UpdatedAt.Time,
+	}
+	if s.CreatedBy.Valid {
+		m["created_by"] = s.CreatedBy.UUID.String()
+	}
+	return m
+}
+
+func webhookOutboundDeliveryPublic(d db.GratiaWebhookOutboundDelivery, includePayload bool) map[string]any {
+	m := map[string]any{
+		"id":              d.ID.String(),
+		"subscription_id": d.SubscriptionID.String(),
+		"event_type":      d.EventType,
+		"event_id":        d.EventID,
+		"status":          d.Status,
+		"attempt_count":   d.AttemptCount,
+		"created_at":      d.CreatedAt.Time,
+	}
+	if d.LastHTTPStatus.Valid {
+		m["last_http_status"] = d.LastHTTPStatus.Int32
+	}
+	if d.LastError.Valid {
+		m["last_error"] = d.LastError.String
+	}
+	if d.CompletedAt.Valid {
+		m["completed_at"] = d.CompletedAt.Time
+	}
+	if includePayload && len(d.Payload) > 0 {
+		m["payload"] = json.RawMessage(d.Payload)
+	}
+	return m
+}
+
+func encodeSubscriptionFilters(agentID, knowledgeID string) ([]byte, error) {
+	filters := map[string]string{}
+	if id := strings.TrimSpace(agentID); id != "" {
+		if _, err := uuid.Parse(id); err != nil {
+			return nil, &webhookSimpleError{msg: "invalid filter agent_id"}
+		}
+		filters["agent_id"] = id
+	}
+	if id := strings.TrimSpace(knowledgeID); id != "" {
+		if _, err := uuid.Parse(id); err != nil {
+			return nil, &webhookSimpleError{msg: "invalid filter knowledge_id"}
+		}
+		filters["knowledge_id"] = id
+	}
+	out, err := json.Marshal(filters)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func validateSubscriptionTargetURL(raw string) (string, error) {
+	u := strings.TrimSpace(raw)
+	if u == "" {
+		return "", &webhookSimpleError{msg: "target_url is required"}
+	}
+	if err := ssrf.AssertSafeHTTPURL(u); err != nil {
+		return "", &webhookSimpleError{msg: "target_url blocked: " + err.Error()}
+	}
+	return u, nil
+}
+
+func normalizeSubscriptionEvents(events []string) []string {
+	out := make([]string, 0, len(events))
+	seen := map[string]struct{}{}
+	for _, e := range events {
+		e = strings.TrimSpace(e)
+		if e == "" {
+			continue
+		}
+		if _, ok := seen[e]; ok {
+			continue
+		}
+		seen[e] = struct{}{}
+		out = append(out, e)
+	}
+	return out
+}

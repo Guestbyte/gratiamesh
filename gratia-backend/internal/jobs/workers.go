@@ -40,6 +40,7 @@ const (
 	KindDiscoverKnowledge         = "DiscoverKnowledgeJob"
 	KindAutoscaleReconcile        = "AutoscaleReconcileJob"
 	KindExportConfig              = "ExportConfigJob"
+	KindWebhookDelivery           = "WebhookDeliveryJob"
 )
 
 // ErrPermanent marks an error as non-retryable. Wrap with %w so callers can

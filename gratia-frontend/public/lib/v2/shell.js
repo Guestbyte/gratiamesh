@@ -1,11 +1,11 @@
 document.addEventListener('alpine:init', () => {
   window.Alpine.data('g2Shell', () => ({
     theme: 'dark',
+    project: 'GratiaMesh Dev',
     projectOpen: false,
     profileOpen: false,
     cmdOpen: false,
     cmdQuery: '',
-    projectOpenProject: 'GratiaMesh Dev',
     userName: '…',
     userRole: 'admin',
     userInitial: '?',
@@ -34,10 +34,13 @@ document.addEventListener('alpine:init', () => {
       { section: 'Operate', label: 'Overview', href: '/v2/operate/overview' },
       { section: 'Operate', label: 'Jobs', href: '/v2/operate/jobs' },
       { section: 'Operate', label: 'Failed jobs', href: '/v2/operate/dlq' },
+      { section: 'Operate', label: 'Webhooks', href: '/v2/operate/webhooks' },
+      { section: 'Operate', label: 'Autoscaling', href: '/v2/operate/autoscaling' },
       { section: 'Operate', label: 'Metrics', href: '/v2/operate/metrics' },
       { section: 'Manage', label: 'Overview', href: '/v2/manage/overview' },
       { section: 'Manage', label: 'Users', href: '/v2/manage/users' },
       { section: 'Manage', label: 'Settings', href: '/v2/manage/settings' },
+      { section: 'Manage', label: 'Import / Export', href: '/v2/manage/import-export' },
     ],
 
     initTheme() {

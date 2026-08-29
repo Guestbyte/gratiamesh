@@ -15,15 +15,17 @@ export const prerender = true;
       </div>
       <div class="g2-header-actions">
         <button type="button" class="g2-btn" @click="refreshAll()" :disabled="loading" data-testid="v2-webhooks-refresh">⟳ <span x-text="loading ? t('common.loading', 'Loading...') : t('common.refresh', 'Refresh')"></span></button>
-        <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-webhooks-new" x-text="t('webhooks.newTrigger', '+ New inbound trigger')"></button>
+        <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-webhooks-new" x-show="activeTab === 'inbound'" x-text="t('webhooks.newTrigger', '+ New inbound trigger')"></button>
+        <button type="button" class="g2-btn g2-btn--primary" @click="openOutboundCreate()" data-testid="v2-webhooks-new-outbound" x-show="activeTab === 'outbound'" x-text="t('webhooks.newSubscription', '+ New subscription')"></button>
       </div>
     </header>
 
     <div class="g2-tabs" style="margin-bottom:1rem">
-      <button type="button" class="g2-btn g2-btn--primary" x-text="t('webhooks.tabInbound', 'Inbound')"></button>
-      <button type="button" class="g2-btn" disabled title="Coming in Fase 2" x-text="t('webhooks.tabOutbound', 'Outbound')"></button>
+      <button type="button" class="g2-btn" :class="{ 'g2-btn--primary': activeTab === 'inbound' }" @click="setTab('inbound')" x-text="t('webhooks.tabInbound', 'Inbound')"></button>
+      <button type="button" class="g2-btn" :class="{ 'g2-btn--primary': activeTab === 'outbound' }" @click="setTab('outbound')" x-text="t('webhooks.tabOutbound', 'Outbound')"></button>
     </div>
 
+    <div x-show="activeTab === 'inbound'">
     <div class="g2-kpis" data-testid="v2-webhooks-summary">
       <button
         type="button"
@@ -145,6 +147,80 @@ export const prerender = true;
         </tbody>
       </table>
     </div>
+    </div>
+
+    <div x-show="activeTab === 'outbound'">
+      <div class="g2-kpis" data-testid="v2-webhooks-outbound-summary">
+        <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': outboundStatusFilter === '' }" @click="outboundStatusFilter = ''">
+          <span class="g2-kpi__label" x-text="t('webhooks.kpiSubscriptions', 'Subscriptions')"></span>
+          <span class="g2-kpi__value" x-text="summary.subscriptions_total ?? '—'"></span>
+        </button>
+        <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': outboundStatusFilter === 'enabled' }" @click="outboundStatusFilter = 'enabled'">
+          <span class="g2-kpi__label" x-text="t('common.enabled', 'Enabled')"></span>
+          <span class="g2-kpi__value" x-text="summary.subscriptions_enabled ?? '—'"></span>
+        </button>
+        <div class="g2-kpi g2-kpi--static">
+          <span class="g2-kpi__label" x-text="t('webhooks.kpiOutbound24h', 'Outbound (24h)')"></span>
+          <span class="g2-kpi__value" x-text="summary.outbound_deliveries_24h ?? '—'"></span>
+        </div>
+        <div class="g2-kpi g2-kpi--static">
+          <span class="g2-kpi__label" x-text="t('webhooks.kpiFailed24h', 'Failed (24h)')"></span>
+          <span class="g2-kpi__value" x-text="summary.outbound_failed_24h ?? '—'"></span>
+        </div>
+      </div>
+      <div class="g2-toolbar">
+        <div class="g2-toolbar__search">
+          <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
+          <input x-model="outboundQ" type="search" class="g2-input" :placeholder="t('webhooks.outboundFilterPlaceholder', 'Search by name or URL…')" />
+        </div>
+        <span class="g2-toolbar__count" x-text="t('webhooks.subscriptionCount', '{n} subscriptions', { n: outboundFiltered.length })"></span>
+      </div>
+      <div class="g2-table-wrap g2-table-wrap--menus">
+        <div x-show="!outboundFiltered.length" class="g2-empty" x-text="outboundItems.length ? t('webhooks.noOutboundMatch', 'No subscriptions match.') : t('webhooks.outboundEmpty', 'No outbound subscriptions yet')"></div>
+        <table x-show="outboundFiltered.length" class="g2-table">
+          <thead>
+            <tr>
+              <th x-text="t('common.name', 'Name')"></th>
+              <th x-text="t('common.status', 'Status')"></th>
+              <th x-text="t('webhooks.targetURL', 'Target URL')"></th>
+              <th x-text="t('webhooks.events', 'Events')"></th>
+              <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="row in outboundFiltered" :key="row.id">
+              <tr>
+                <td><button type="button" class="g2-linkish" @click="openOutboundDetail(row)" x-text="row.name"></button></td>
+                <td>
+                  <div class="g2-switch-row">
+                    <label class="g2-switch">
+                      <input type="checkbox" :checked="row.enabled" :disabled="row._toggling" @click.prevent="toggleOutboundEnabled(row)" />
+                      <span class="g2-switch__track" aria-hidden="true"></span>
+                    </label>
+                    <span class="g2-cell-muted" x-text="row.enabled ? t('common.enabled', 'Enabled') : t('common.disabled', 'Disabled')"></span>
+                  </div>
+                </td>
+                <td class="g2-cell-mono"><span x-text="truncate(row.target_url, 48)"></span></td>
+                <td class="g2-cell-muted" x-text="(row.events || []).join(', ')"></td>
+                <td class="g2-table__td-actions">
+                  <div class="g2-menu" @click.outside="outboundActionMenu = ''">
+                    <button type="button" class="g2-menu__trigger" :class="{ 'g2-menu__trigger--open': outboundActionMenu === row.id }" @click="outboundActionMenu = outboundActionMenu === row.id ? '' : row.id" x-text="t('common.actions', 'Actions')"></button>
+                    <div x-show="outboundActionMenu === row.id" class="g2-menu__panel g2-menu__panel--open" role="menu">
+                      <button type="button" class="g2-menu__item" @click="openOutboundDetail(row); outboundActionMenu = ''" x-text="t('webhooks.deliveries', 'Deliveries')"></button>
+                      <button type="button" class="g2-menu__item" @click="testOutbound(row); outboundActionMenu = ''" x-text="t('webhooks.testSubscription', 'Test')"></button>
+                      <button type="button" class="g2-menu__item" @click="openOutboundEdit(row); outboundActionMenu = ''" x-text="t('common.edit', 'Edit')"></button>
+                      <button type="button" class="g2-menu__item" @click="rotateOutboundSecret(row); outboundActionMenu = ''" x-text="t('webhooks.rotate', 'Rotate secret')"></button>
+                      <hr class="g2-menu__sep" />
+                      <button type="button" class="g2-menu__item g2-menu__item--danger" @click="deleteOutbound(row); outboundActionMenu = ''" x-text="t('common.delete', 'Delete')"></button>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
 
     <!-- Create / Edit modal -->
     <div x-show="formOpen" x-cloak class="g2-overlay" @click.self="closeForm()" data-testid="v2-webhooks-form">
@@ -177,7 +253,7 @@ export const prerender = true;
               <button type="button" class="g2-icon-btn g2-help-btn" @click="templateHelpOpen = true" :aria-label="t('webhooks.templateHelpTitle', 'Message templates')" title="?">?</button>
             </div>
             <textarea class="g2-input" rows="5" x-model="form.message_template" data-testid="v2-webhooks-template"></textarea>
-            <span class="g2-field__hint" x-text="t('webhooks.placeholdersHint', 'Placeholders: {{body}}, {{body_json}}, {{header:Name}}')"></span>
+            <span class="g2-field__hint" x-text="t('webhooks.placeholdersHint', 'Placeholders: body, body_json, header:Name')"></span>
           </div>
           <label class="g2-field">
             <span class="g2-field__label" x-text="t('webhooks.systemPrefix', 'System prefix')"></span>
@@ -222,7 +298,7 @@ export const prerender = true;
           <button type="button" class="g2-icon-btn" @click="closeSecret()" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <div class="g2-dialog__body">
-          <p class="g2-dialog__text" x-text="t('webhooks.saveSecretHint', 'The plaintext secret is shown only once. Store it in your emitter now.')"></p>
+          <p class="g2-dialog__text" x-text="secretMode === 'outbound' ? t('webhooks.saveOutboundSecretHint', 'Store this signing secret on your receiver to verify X-Gratia-Signature.') : t('webhooks.saveSecretHint', 'The plaintext secret is shown only once. Store it in your emitter now.')"></p>
           <div class="g2-field">
             <span class="g2-field__label" x-text="t('webhooks.secret', 'Secret')"></span>
             <div class="g2-inline">
@@ -231,7 +307,7 @@ export const prerender = true;
             </div>
           </div>
           <div class="g2-field">
-            <span class="g2-field__label" x-text="t('webhooks.hookURL', 'Hook URL')"></span>
+            <span class="g2-field__label" x-text="secretMode === 'outbound' ? t('webhooks.targetURL', 'Target URL') : t('webhooks.hookURL', 'Hook URL')"></span>
             <div class="g2-inline">
               <code class="g2-code" x-text="secretURL"></code>
               <button type="button" class="g2-btn g2-btn--sm" @click="copyText(secretURL)" x-text="t('common.copy', 'Copy')"></button>
@@ -328,14 +404,14 @@ export const prerender = true;
         <div class="g2-dialog__body">
           <p class="g2-dialog__text" x-text="t('webhooks.templateHelpIntro', 'The template is rendered into the agent user message when a signed webhook is received.')"></p>
           <ul class="g2-help-list">
-            <li x-text="t('webhooks.templateHelpBody', '{{body}} — raw request body as UTF-8 text.')"></li>
-            <li x-text="t('webhooks.templateHelpBodyJson', '{{body_json}} — compact JSON when the body is valid JSON.')"></li>
-            <li x-text="t('webhooks.templateHelpHeader', '{{header:Name}} — value of an incoming HTTP header.')"></li>
+            <li x-text="t('webhooks.templateHelpBody', 'body — raw request body as UTF-8 text.')"></li>
+            <li x-text="t('webhooks.templateHelpBodyJson', 'body_json — compact JSON when the body is valid JSON.')"></li>
+            <li x-text="t('webhooks.templateHelpHeader', 'header:Name — value of an incoming HTTP header.')"></li>
             <li x-text="t('webhooks.templateHelpPrefix', 'System prefix — optional text prepended above the rendered template.')"></li>
           </ul>
           <div class="g2-field">
             <span class="g2-field__label">Example</span>
-            <pre class="g2-pre" x-text="t('webhooks.templateHelpExample', 'Example: Event: {{header:X-Event-Type}}\n\n{{body_json}}')"></pre>
+            <pre class="g2-pre" x-text="t('webhooks.templateHelpExample', 'See i18n for template examples')"></pre>
           </div>
         </div>
         <footer class="g2-dialog__footer">
@@ -395,17 +471,139 @@ export const prerender = true;
         </footer>
       </div>
     </div>
+
+    <!-- Outbound create / edit -->
+    <div x-show="outboundFormOpen" x-cloak class="g2-overlay" @click.self="closeOutboundForm()" data-testid="v2-webhooks-outbound-form">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="outboundEditing ? t('webhooks.editSubscriptionTitle', 'Edit subscription') : t('webhooks.createSubscriptionTitle', 'New subscription')"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeOutboundForm()">✕</button>
+        </header>
+        <form class="g2-dialog__body" @submit.prevent="saveOutboundForm()">
+          <label class="g2-field"><span class="g2-field__label" x-text="t('common.name', 'Name')"></span><input class="g2-input" x-model="outboundForm.name" required /></label>
+          <label class="g2-field"><span class="g2-field__label" x-text="t('common.description', 'Description')"></span><input class="g2-input" x-model="outboundForm.description" /></label>
+          <label class="g2-field"><span class="g2-field__label" x-text="t('webhooks.targetURL', 'Target URL')"></span><input class="g2-input" type="url" x-model="outboundForm.target_url" required placeholder="https://example.com/hooks/gratia" /></label>
+          <fieldset class="g2-field">
+            <legend class="g2-field__label" x-text="t('webhooks.events', 'Events')"></legend>
+            <template x-for="ev in outboundEventOptions" :key="ev.id">
+              <label class="g2-switch-row" style="margin-bottom:0.35rem">
+                <input type="checkbox" :value="ev.id" x-model="outboundForm.events" />
+                <span x-text="ev.label"></span>
+              </label>
+            </template>
+          </fieldset>
+          <label class="g2-field">
+            <span class="g2-field__label" x-text="t('webhooks.filterAgent', 'Filter by agent (optional)')"></span>
+            <select class="g2-input g2-input--select" x-model="outboundForm.filter_agent_id">
+              <option value="" x-text="t('common.all', 'All')"></option>
+              <template x-for="a in agents" :key="'ob-'+a.id"><option :value="a.id" x-text="a.name"></option></template>
+            </select>
+          </label>
+          <label class="g2-field">
+            <span class="g2-field__label" x-text="t('webhooks.filterKnowledge', 'Filter by knowledge (optional)')"></span>
+            <select class="g2-input g2-input--select" x-model="outboundForm.filter_knowledge_id">
+              <option value="" x-text="t('common.all', 'All')"></option>
+              <template x-for="k in knowledge" :key="k.id"><option :value="k.id" x-text="k.name"></option></template>
+            </select>
+          </label>
+          <div class="g2-switch-row">
+            <label class="g2-switch"><input type="checkbox" x-model="outboundForm.enabled" /><span class="g2-switch__track"></span></label>
+            <span x-text="t('common.enabled', 'Enabled')"></span>
+          </div>
+          <label class="g2-field">
+            <span class="g2-field__label" x-text="t('webhooks.maxAttempts', 'Max attempts')"></span>
+            <input type="number" class="g2-input" min="1" max="32" x-model.number="outboundForm.max_attempts" />
+          </label>
+          <p class="g2-error" x-show="outboundFormError" x-text="outboundFormError"></p>
+          <footer class="g2-dialog__footer">
+            <button type="button" class="g2-btn" @click="closeOutboundForm()" x-text="t('common.cancel', 'Cancel')"></button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="outboundSaving" x-text="outboundSaving ? t('common.saving', 'Saving…') : t('common.save', 'Save')"></button>
+          </footer>
+        </form>
+      </div>
+    </div>
+
+    <!-- Outbound detail + deliveries -->
+    <div x-show="outboundDetailOpen" x-cloak class="g2-overlay" @click.self="closeOutboundDetail()" data-testid="v2-webhooks-outbound-detail">
+      <div class="g2-dialog g2-dialog--xl" role="dialog" aria-modal="true">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="outboundDetail?.name || ''"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeOutboundDetail()">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="outboundDetail">
+          <p class="g2-dialog__text g2-cell-mono" x-text="outboundDetail?.target_url"></p>
+          <div class="g2-inline" style="margin-bottom:0.5rem">
+            <button type="button" class="g2-btn" @click="testOutbound(outboundDetail)" x-text="t('webhooks.testSubscription', 'Test')"></button>
+            <button type="button" class="g2-btn" @click="loadOutboundDeliveries()" x-text="t('common.refresh', 'Refresh')"></button>
+          </div>
+          <h3 class="g2-section-title" x-text="t('webhooks.deliveries', 'Deliveries')"></h3>
+          <table class="g2-table" x-show="outboundDeliveries.length">
+            <thead><tr>
+              <th x-text="t('common.status', 'Status')"></th>
+              <th x-text="t('webhooks.colEvent', 'Event')"></th>
+              <th x-text="t('webhooks.colReceived', 'Received')"></th>
+              <th>HTTP</th>
+              <th></th>
+            </tr></thead>
+            <tbody>
+              <template x-for="d in outboundDeliveries" :key="d.id">
+                <tr>
+                  <td><span class="g2-badge" :class="deliveryStatusClass(d.status)" x-text="d.status"></span></td>
+                  <td class="g2-cell-muted" x-text="d.event_type"></td>
+                  <td x-text="fmtFull(d.created_at)"></td>
+                  <td x-text="d.last_http_status ?? '—'"></td>
+                  <td><button type="button" class="g2-btn g2-btn--sm" @click="openOutboundDeliveryDetail(d)" x-text="t('webhooks.viewDelivery', 'View')"></button></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Outbound delivery detail -->
+    <div x-show="outboundDeliveryDetailOpen" x-cloak class="g2-overlay" @click.self="closeOutboundDeliveryDetail()" style="z-index:95">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="t('webhooks.deliveryDetailTitle', 'Delivery details')"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeOutboundDeliveryDetail()">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="outboundDeliveryDetail">
+          <dl class="g2-dl">
+            <dt x-text="t('webhooks.colDelivery', 'Delivery ID')"></dt><dd class="g2-cell-mono" x-text="outboundDeliveryDetail?.id || '—'"></dd>
+            <dt x-text="t('common.status', 'Status')"></dt><dd><span class="g2-badge" :class="deliveryStatusClass(outboundDeliveryDetail?.status)" x-text="outboundDeliveryDetail?.status"></span></dd>
+            <dt x-text="t('webhooks.colEvent', 'Event')"></dt><dd x-text="outboundDeliveryDetail?.event_type"></dd>
+            <dt>HTTP</dt><dd x-text="outboundDeliveryDetail?.last_http_status ?? '—'"></dd>
+            <dt x-text="t('webhooks.colReceived', 'Received')"></dt><dd x-text="fmtFull(outboundDeliveryDetail?.created_at)"></dd>
+          </dl>
+          <p x-show="outboundDeliveryDetail?.last_error" class="g2-error" x-text="outboundDeliveryDetail?.last_error"></p>
+          <div x-show="outboundDeliveryDetail?.payload" class="g2-detail-section">
+            <span class="g2-detail-section__label">payload</span>
+            <pre class="g2-pre" x-text="JSON.stringify(outboundDeliveryDetail?.payload, null, 2)"></pre>
+          </div>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn" x-show="outboundDeliveryDetail && ['failed','dead'].includes(outboundDeliveryDetail.status)" @click="retryOutboundDelivery(outboundDeliveryDetail)" x-text="t('webhooks.retryDelivery', 'Retry')"></button>
+          <button type="button" class="g2-btn" @click="closeOutboundDeliveryDetail()" x-text="t('common.close', 'Close')"></button>
+        </footer>
+      </div>
+    </div>
   </div>
 
   <script is:inline>
     document.addEventListener('alpine:init', () => {
       Alpine.data('g2Webhooks', () => ({
+        activeTab: 'inbound',
         items: [],
+        outboundItems: [],
         agents: [],
+        knowledge: [],
         summary: {},
         loading: false,
         q: '',
+        outboundQ: '',
         statusFilter: '',
+        outboundStatusFilter: '',
         formOpen: false,
         secretOpen: false,
         detailOpen: false,
@@ -418,6 +616,27 @@ export const prerender = true;
         deliveryDateTo: '',
         deliveryRunFilter: '',
         actionMenu: '',
+        outboundActionMenu: '',
+        outboundFormOpen: false,
+        outboundEditing: false,
+        outboundEditingId: null,
+        outboundSaving: false,
+        outboundFormError: '',
+        outboundDetailOpen: false,
+        outboundDetail: null,
+        outboundDeliveries: [],
+        outboundDeliveryDetailOpen: false,
+        outboundDeliveryDetail: null,
+        outboundForm: {
+          name: '', description: '', target_url: '', events: [],
+          filter_agent_id: '', filter_knowledge_id: '', enabled: true, max_attempts: 8,
+        },
+        outboundEventOptions: [
+          { id: 'agent_run.completed', label: 'agent_run.completed' },
+          { id: 'agent_run.failed', label: 'agent_run.failed' },
+          { id: 'knowledge.reindex.finished', label: 'knowledge.reindex.finished' },
+        ],
+        secretMode: 'inbound',
         editing: false,
         editingId: null,
         saving: false,
@@ -458,6 +677,22 @@ export const prerender = true;
           const total = Number(this.summary.triggers_total) || 0;
           const enabled = Number(this.summary.triggers_enabled) || 0;
           return Math.max(0, total - enabled);
+        },
+
+        get outboundFiltered() {
+          const q = this.outboundQ.trim().toLowerCase();
+          return this.outboundItems.filter((row) => {
+            if (this.outboundStatusFilter === 'enabled' && !row.enabled) return false;
+            if (this.outboundStatusFilter === 'disabled' && row.enabled) return false;
+            if (!q) return true;
+            return (row.name || '').toLowerCase().includes(q)
+              || (row.target_url || '').toLowerCase().includes(q);
+          });
+        },
+
+        setTab(tab) {
+          this.activeTab = tab;
+          if (tab === 'outbound' && !this.outboundItems.length) this.loadSubscriptions();
         },
 
         get filteredDeliveries() {
@@ -516,7 +751,8 @@ export const prerender = true;
           if (this.loading) return;
           this.loading = true;
           try {
-            await Promise.all([this.loadSummary(), this.loadTriggers(), this.loadAgents()]);
+            await Promise.all([this.loadSummary(), this.loadTriggers(), this.loadAgents(), this.loadKnowledge()]);
+            if (this.activeTab === 'outbound') await this.loadSubscriptions();
             if (this.detail?.id) {
               const updated = this.items.find((i) => i.id === this.detail.id);
               if (updated) this.detail = updated;
@@ -524,6 +760,25 @@ export const prerender = true;
           } finally {
             this.loading = false;
           }
+        },
+
+        async loadKnowledge() {
+          try {
+            const res = await fetch('/api/v1/knowledge', { credentials: 'include' });
+            if (!res.ok) return;
+            const data = await res.json();
+            const list = Array.isArray(data) ? data : (data.items || []);
+            this.knowledge = list;
+          } catch (_e) { /* ignore */ }
+        },
+
+        async loadSubscriptions() {
+          try {
+            const res = await fetch('/api/v1/webhooks/subscriptions', { credentials: 'include' });
+            if (!res.ok) return;
+            const data = await res.json();
+            this.outboundItems = (data.items || []).map((row) => ({ ...row, _toggling: false }));
+          } catch (_e) { /* ignore */ }
         },
 
         async loadSummary() {
@@ -627,6 +882,7 @@ export const prerender = true;
         },
 
         showSecret(row) {
+          this.secretMode = 'inbound';
           this.secretPlain = row.secret || '';
           this.secretURL = this.hookURL(row);
           this.secretCurl = [
@@ -678,6 +934,160 @@ export const prerender = true;
           } finally {
             row._toggling = false;
           }
+        },
+
+        showOutboundSecret(row) {
+          this.secretMode = 'outbound';
+          this.secretPlain = row.secret || '';
+          this.secretURL = row.target_url || '';
+          this.secretCurl = [
+            '# Verify X-Gratia-Signature on your receiver (HMAC-SHA256 of raw body)',
+            '# Headers: X-Gratia-Event, X-Gratia-Delivery-Id, X-Gratia-Timestamp, X-Gratia-Signature',
+          ].join('\n');
+          this.secretOpen = true;
+        },
+
+        openOutboundCreate() {
+          this.outboundEditing = false;
+          this.outboundEditingId = null;
+          this.outboundFormError = '';
+          this.outboundForm = {
+            name: '', description: '', target_url: '', events: ['agent_run.completed'],
+            filter_agent_id: '', filter_knowledge_id: '', enabled: true, max_attempts: 8,
+          };
+          this.outboundFormOpen = true;
+        },
+
+        openOutboundEdit(row) {
+          if (!row) return;
+          this.outboundEditing = true;
+          this.outboundEditingId = row.id;
+          this.outboundFormError = '';
+          const filters = row.filters || {};
+          this.outboundForm = {
+            name: row.name || '',
+            description: row.description || '',
+            target_url: row.target_url || '',
+            events: [...(row.events || [])],
+            filter_agent_id: filters.agent_id || '',
+            filter_knowledge_id: filters.knowledge_id || '',
+            enabled: !!row.enabled,
+            max_attempts: row.max_attempts || 8,
+          };
+          this.outboundFormOpen = true;
+        },
+
+        closeOutboundForm() { this.outboundFormOpen = false; },
+
+        async saveOutboundForm() {
+          this.outboundSaving = true;
+          this.outboundFormError = '';
+          const body = {
+            name: this.outboundForm.name.trim(),
+            description: this.outboundForm.description,
+            target_url: this.outboundForm.target_url.trim(),
+            events: this.outboundForm.events,
+            filter_agent_id: this.outboundForm.filter_agent_id,
+            filter_knowledge_id: this.outboundForm.filter_knowledge_id,
+            enabled: this.outboundForm.enabled,
+            max_attempts: this.outboundForm.max_attempts,
+          };
+          try {
+            const url = this.outboundEditing
+              ? '/api/v1/webhooks/subscriptions/' + this.outboundEditingId
+              : '/api/v1/webhooks/subscriptions';
+            const res = await fetch(url, {
+              method: this.outboundEditing ? 'PATCH' : 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) { this.outboundFormError = data.error || ('HTTP ' + res.status); return; }
+            this.outboundFormOpen = false;
+            await this.refreshAll();
+            if (data.secret) this.showOutboundSecret(data);
+          } catch (e) {
+            this.outboundFormError = String(e.message || e);
+          } finally {
+            this.outboundSaving = false;
+          }
+        },
+
+        async toggleOutboundEnabled(row) {
+          if (!row || row._toggling) return;
+          row._toggling = true;
+          try {
+            await fetch('/api/v1/webhooks/subscriptions/' + row.id, {
+              method: 'PATCH', credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ enabled: !row.enabled }),
+            });
+            await this.loadSubscriptions();
+          } finally { row._toggling = false; }
+        },
+
+        async rotateOutboundSecret(row) {
+          const ok = await window.sofiaConfirm({
+            title: this.t('webhooks.rotate', 'Rotate secret'),
+            message: this.t('webhooks.confirmRotateOutbound', 'Rotate the signing secret? Update your receiver immediately.'),
+            confirmText: this.t('webhooks.rotate', 'Rotate secret'),
+            danger: true,
+          });
+          if (!ok) return;
+          const res = await fetch('/api/v1/webhooks/subscriptions/' + row.id + '/rotate-secret', { method: 'POST', credentials: 'include' });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.secret) { await this.loadSubscriptions(); this.showOutboundSecret(data); }
+        },
+
+        async deleteOutbound(row) {
+          const ok = await window.sofiaConfirm({
+            title: this.t('common.delete', 'Delete'),
+            message: this.t('webhooks.confirmDeleteOutbound', 'Delete this subscription and its delivery history?'),
+            confirmText: this.t('common.delete', 'Delete'),
+            danger: true,
+          });
+          if (!ok) return;
+          await fetch('/api/v1/webhooks/subscriptions/' + row.id, { method: 'DELETE', credentials: 'include' });
+          await this.refreshAll();
+        },
+
+        async testOutbound(row) {
+          if (!row) return;
+          const res = await fetch('/api/v1/webhooks/subscriptions/' + row.id + '/test', { method: 'POST', credentials: 'include' });
+          if (res.ok && this.outboundDetailOpen) await this.loadOutboundDeliveries();
+        },
+
+        async openOutboundDetail(row) {
+          this.outboundDetail = row;
+          this.outboundDetailOpen = true;
+          this.outboundDeliveries = [];
+          await this.loadOutboundDeliveries();
+        },
+
+        closeOutboundDetail() { this.outboundDetailOpen = false; this.outboundDetail = null; },
+
+        async loadOutboundDeliveries() {
+          if (!this.outboundDetail) return;
+          const res = await fetch('/api/v1/webhooks/subscriptions/' + this.outboundDetail.id + '/deliveries?limit=100', { credentials: 'include' });
+          if (res.ok) this.outboundDeliveries = (await res.json()).items || [];
+        },
+
+        async openOutboundDeliveryDetail(d) {
+          this.outboundDeliveryDetail = d;
+          this.outboundDeliveryDetailOpen = true;
+          const res = await fetch('/api/v1/webhooks/outbound-deliveries/' + d.id, { credentials: 'include' });
+          if (res.ok) this.outboundDeliveryDetail = await res.json();
+        },
+
+        closeOutboundDeliveryDetail() { this.outboundDeliveryDetailOpen = false; this.outboundDeliveryDetail = null; },
+
+        async retryOutboundDelivery(d) {
+          if (!d) return;
+          await fetch('/api/v1/webhooks/outbound-deliveries/' + d.id + '/retry', { method: 'POST', credentials: 'include' });
+          await this.loadOutboundDeliveries();
+          const res = await fetch('/api/v1/webhooks/outbound-deliveries/' + d.id, { credentials: 'include' });
+          if (res.ok) this.outboundDeliveryDetail = await res.json();
         },
 
         async deleteTrigger(row) {

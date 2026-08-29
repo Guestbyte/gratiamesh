@@ -9,6 +9,19 @@ test.describe('v2 shell and navigation', () => {
     await ensureLocaleEn(page);
   });
 
+  test('home banner has no Alpine ReferenceErrors', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(String(err.message || err)));
+    await page.goto('/v2/');
+    await expect(page.getByTestId('v2-home-health')).toBeVisible();
+    await expect(page.locator('.g2-project')).toContainText(/GratiaMesh/i);
+    await expect(page.getByTestId('v2-cmdk-open')).toBeVisible();
+    expect(
+      pageErrors.filter((m) => /is not defined|Unexpected token|SyntaxError/i.test(m)),
+      `page errors: ${pageErrors.join(' | ')}`,
+    ).toEqual([]);
+  });
+
   test('home loads platform stats and health', async ({ page }) => {
     await expect(page.getByTestId('v2-home-health')).toBeVisible();
     await expect(page.getByTestId('v2-home-quick')).toBeVisible();
