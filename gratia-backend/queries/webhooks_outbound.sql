@@ -121,6 +121,17 @@ SET
 WHERE id = sqlc.arg(id)
 RETURNING *;
 
+-- name: ResetWebhookOutboundDeliveryForRetry :one
+UPDATE gratia.webhook_outbound_deliveries
+SET
+    status = 'pending',
+    last_error = NULL,
+    next_attempt_at = now(),
+    completed_at = NULL
+WHERE id = $1
+  AND status IN ('failed', 'dead')
+RETURNING *;
+
 -- name: WebhookOutboundDeliveriesSummary24h :one
 SELECT
     COUNT(*)::bigint AS total,

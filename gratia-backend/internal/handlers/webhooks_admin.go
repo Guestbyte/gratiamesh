@@ -195,6 +195,16 @@ func WebhooksSummary(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/webhooks", err)
 		return
 	}
+	outDel, err := q.WebhookOutboundDeliveriesSummary24h(r.Context())
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/webhooks", err)
+		return
+	}
+	subCounts, err := q.CountWebhookSubscriptions(r.Context())
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/webhooks", err)
+		return
+	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"triggers_total":   counts.Total,
 		"triggers_enabled": counts.Enabled,
@@ -203,5 +213,11 @@ func WebhooksSummary(w http.ResponseWriter, r *http.Request) {
 		"accepted_24h":     del.Accepted,
 		"succeeded_24h":    del.Succeeded,
 		"rejected_24h":     del.Rejected,
+		"subscriptions_total":   subCounts.Total,
+		"subscriptions_enabled":   subCounts.Enabled,
+		"outbound_deliveries_24h": outDel.Total,
+		"outbound_failed_24h":     outDel.Failed,
+		"outbound_succeeded_24h": outDel.Succeeded,
+		"outbound_pending_24h":   outDel.Pending,
 	})
 }

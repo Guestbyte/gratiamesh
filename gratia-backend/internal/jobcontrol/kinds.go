@@ -26,4 +26,5 @@ var KnownKinds = []KindMeta{
 	{Kind: "DiscoverKnowledgeJob", Description: "Data Intelligence L0+L1 scan (PII, glossary, DP candidates)"},
 	{Kind: "AutoscaleReconcileJob", Description: "Internal autoscaler: analyze queue/resources and scale Deployments"},
 	{Kind: "ExportConfigJob", Description: "Build config definition bundle and store under exports/ prefix"},
+	{Kind: "WebhookDeliveryJob", Description: "Signed outbound webhook HTTP delivery"},
 }

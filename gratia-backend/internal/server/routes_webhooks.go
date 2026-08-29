@@ -133,4 +133,58 @@ func (s *Server) registerWebhookRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
+
+	subID := docs.PathParam("id", "UUID de la subscription outbound")
+	outDeliveryID := docs.PathParam("id", "UUID de la outbound delivery")
+
+	s.registerRoute(http.MethodGet, "/api/v1/webhooks/subscriptions", deps.withAdmin(http.HandlerFunc(handlers.ListWebhookSubscriptions)), &docs.Route{
+		Summary: "Listar subscriptions outbound", OperationID: "listWebhookSubscriptions", Tags: []string{"Webhooks"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Lista", Value: docs.GenericObject()}, http.StatusUnauthorized: docs.AuthRequired()},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/webhooks/subscriptions", deps.withAdmin(http.HandlerFunc(handlers.CreateWebhookSubscription)), &docs.Route{
+		Summary: "Crear subscription outbound", OperationID: "createWebhookSubscription", Tags: []string{"Webhooks"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{http.StatusCreated: {Description: "Subscription + secret", Value: docs.GenericObject()}, http.StatusUnauthorized: docs.AuthRequired()},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/webhooks/subscriptions/{id}", deps.withAdmin(http.HandlerFunc(handlers.GetWebhookSubscription)), &docs.Route{
+		Summary: "Detalle subscription", OperationID: "getWebhookSubscription", Tags: []string{"Webhooks"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()}, Parameters: openapi3.Parameters{subID},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Subscription", Value: docs.GenericObject()}, http.StatusUnauthorized: docs.AuthRequired()},
+	})
+	s.registerRoute(http.MethodPatch, "/api/v1/webhooks/subscriptions/{id}", deps.withAdmin(http.HandlerFunc(handlers.PatchWebhookSubscription)), &docs.Route{
+		Summary: "Actualizar subscription", OperationID: "patchWebhookSubscription", Tags: []string{"Webhooks"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()}, Parameters: openapi3.Parameters{subID},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Subscription", Value: docs.GenericObject()}, http.StatusUnauthorized: docs.AuthRequired()},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/webhooks/subscriptions/{id}/rotate-secret", deps.withAdmin(http.HandlerFunc(handlers.RotateWebhookSubscriptionSecret)), &docs.Route{
+		Summary: "Rotar secret subscription", OperationID: "rotateWebhookSubscriptionSecret", Tags: []string{"Webhooks"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()}, Parameters: openapi3.Parameters{subID},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Nuevo secret", Value: docs.GenericObject()}, http.StatusUnauthorized: docs.AuthRequired()},
+	})
+	s.registerRoute(http.MethodDelete, "/api/v1/webhooks/subscriptions/{id}", deps.withAdmin(http.HandlerFunc(handlers.DeleteWebhookSubscription)), &docs.Route{
+		Summary: "Eliminar subscription", OperationID: "deleteWebhookSubscription", Tags: []string{"Webhooks"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()}, Parameters: openapi3.Parameters{subID},
+		Responses: map[int]docs.Response{http.StatusNoContent: {Description: "Eliminado"}, http.StatusUnauthorized: docs.AuthRequired()},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/webhooks/subscriptions/{id}/test", deps.withAdmin(http.HandlerFunc(handlers.TestWebhookSubscription)), &docs.Route{
+		Summary: "Test subscription (webhook.test)", OperationID: "testWebhookSubscription", Tags: []string{"Webhooks"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()}, Parameters: openapi3.Parameters{subID},
+		Responses: map[int]docs.Response{http.StatusAccepted: {Description: "Accepted", Value: docs.GenericObject()}, http.StatusUnauthorized: docs.AuthRequired()},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/webhooks/subscriptions/{id}/deliveries", deps.withAdmin(http.HandlerFunc(handlers.ListWebhookOutboundDeliveries)), &docs.Route{
+		Summary: "Deliveries outbound", OperationID: "listWebhookOutboundDeliveries", Tags: []string{"Webhooks"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()}, Parameters: openapi3.Parameters{subID},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Lista", Value: docs.GenericObject()}, http.StatusUnauthorized: docs.AuthRequired()},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/webhooks/outbound-deliveries/{id}", deps.withAdmin(http.HandlerFunc(handlers.GetWebhookOutboundDelivery)), &docs.Route{
+		Summary: "Detalle outbound delivery", OperationID: "getWebhookOutboundDelivery", Tags: []string{"Webhooks"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()}, Parameters: openapi3.Parameters{outDeliveryID},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Delivery", Value: docs.GenericObject()}, http.StatusUnauthorized: docs.AuthRequired()},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/webhooks/outbound-deliveries/{id}/retry", deps.withAdmin(http.HandlerFunc(handlers.RetryWebhookOutboundDelivery)), &docs.Route{
+		Summary: "Reintentar outbound delivery", OperationID: "retryWebhookOutboundDelivery", Tags: []string{"Webhooks"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()}, Parameters: openapi3.Parameters{outDeliveryID},
+		Responses: map[int]docs.Response{http.StatusAccepted: {Description: "Reencolado", Value: docs.GenericObject()}, http.StatusUnauthorized: docs.AuthRequired()},
+	})
 }

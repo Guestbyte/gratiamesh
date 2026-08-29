@@ -388,6 +388,8 @@ func (r *Runner) workerFor(kind string) func(context.Context, *Job) error {
 		return (&AutoscaleWorker{Queries: r.Queries}).Work
 	case KindExportConfig:
 		return (&ExportConfigWorker{Queries: r.Queries}).Work
+	case KindWebhookDelivery:
+		return (&WebhookDeliveryWorker{Queries: r.Queries}).Work
 	default:
 		return nil
 	}

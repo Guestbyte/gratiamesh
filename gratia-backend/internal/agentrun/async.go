@@ -14,6 +14,7 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/jobqueue"
 	"gratia/internal/llmgateway"
+	"gratia/internal/webhooks"
 
 	"github.com/cloudwego/eino/schema"
 	"github.com/google/uuid"
@@ -201,6 +202,9 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 		return fmt.Errorf("update run completed: %w", err)
 	}
 	syncWebhookDelivery(ctx, q, in, "succeeded", "")
+	if updated, gerr := q.GetAgentRunByID(ctx, runID); gerr == nil {
+		webhooks.EmitAgentRunCompleted(ctx, q, updated, in.TriggerKind)
+	}
 	return nil
 }
 
@@ -248,6 +252,9 @@ func markRunFailed(ctx context.Context, q *db.Queries, runID uuid.UUID, in Async
 		CompletedAt: pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true},
 	})
 	syncWebhookDelivery(ctx, q, in, "failed", msg)
+	if run, gerr := q.GetAgentRunByID(ctx, runID); gerr == nil {
+		webhooks.EmitAgentRunFailed(ctx, q, runID, run.AgentID, msg, in.TriggerKind)
+	}
 	if errors.Is(err, ErrPermanentRun) || errors.Is(err, ErrExternalAgent) {
 		return fmt.Errorf("%w: %s", ErrPermanentRun, msg)
 	}

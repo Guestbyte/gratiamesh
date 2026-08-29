@@ -165,7 +165,7 @@ const docTitleKey = i18nKeyOf(title);
 
         <!-- Project selector (placeholder funcional: un proyecto por ahora) -->
         <div class="g2-project">
-          <button type="button" class="g2-project__btn" @click="projectOpen = !projectOpen" aria-haspopup="listbox" aria-expanded="projectOpen">
+          <button type="button" class="g2-project__btn" @click="projectOpen = !projectOpen" aria-haspopup="listbox" :aria-expanded="projectOpen">
             <span class="g2-project__icon" aria-hidden="true">🗂</span>
             <span x-text="project"></span>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
@@ -191,9 +191,10 @@ const docTitleKey = i18nKeyOf(title);
           type="button"
           class="g2-search"
           @click="cmdOpen = true"
-          x-text="`  ${searchQuery ? '' : 'Search…'}  `"
+          data-i18n="common.search"
           data-testid="v2-cmdk-open"
         >
+          Search…
         </button>
         <span class="g2-search__kbd">⌘K</span>
 

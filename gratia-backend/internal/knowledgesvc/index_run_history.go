@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"gratia/internal/db"
+	"gratia/internal/webhooks"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -108,7 +109,7 @@ func EndIndexRun(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, owne
 	if finish.Error != "" {
 		errText = pgtype.Text{String: finish.Error, Valid: true}
 	}
-	_, _ = q.FinishKnowledgeIndexRun(ctx, db.FinishKnowledgeIndexRunParams{
+	finished, finishErr := q.FinishKnowledgeIndexRun(ctx, db.FinishKnowledgeIndexRunParams{
 		KnowledgeID:  knowledgeID,
 		Owner:        pgtype.Text{String: owner, Valid: true},
 		Status:       status,
@@ -116,6 +117,9 @@ func EndIndexRun(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, owne
 		ErrorText:    errText,
 		Details:      details,
 	})
+	if finishErr == nil {
+		webhooks.EmitKnowledgeReindexFinished(ctx, q, finished)
+	}
 	logIndexRunEvent(ctx, q, "END", knowledgeID, indexRunLogFields{
 		owner:    owner,
 		trigger:  indexRunTriggerFromOwner(owner),
