@@ -143,6 +143,8 @@ func TestKnownActionsIncludesMetricsAndOps(t *testing.T) {
 		"settings.get",
 		"settings.update",
 		"sessions.compact",
+		"quotas.status",
+		"quotas.check",
 	}
 	have := map[string]bool{}
 	for _, a := range KnownActions() {

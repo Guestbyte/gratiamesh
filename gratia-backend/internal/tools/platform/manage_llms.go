@@ -117,6 +117,7 @@ func actionUpdateLLM(ctx context.Context, queries *db.Queries, args json.RawMess
 		MaxOutputTokens *int32                 `json:"max_output_tokens"`
 		Temperature     *float64               `json:"temperature"`
 		Extra           map[string]interface{} `json:"extra"`
+		TokenQuota      optionalJSON           `json:"token_quota"`
 		Confirm         bool                   `json:"confirm"`
 	}
 	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
@@ -177,6 +178,10 @@ func actionUpdateLLM(ctx context.Context, queries *db.Queries, args json.RawMess
 	if err != nil {
 		return "", err
 	}
+	tokenQuota, err := applyOptionalTokenQuota(existing.TokenQuota, params.TokenQuota, tokenQuotaFallbackTZ(ctx, queries))
+	if err != nil {
+		return "", fmt.Errorf("token_quota: %w", err)
+	}
 	updated, err := queries.UpdateLLM(ctx, db.UpdateLLMParams{
 		ID:              existing.ID,
 		Name:            name,
@@ -189,7 +194,7 @@ func actionUpdateLLM(ctx context.Context, queries *db.Queries, args json.RawMess
 		MaxOutputTokens: maxOut,
 		Temperature:     temp,
 		Extra:           extraJSON,
-		TokenQuota:      existing.TokenQuota,
+		TokenQuota:      tokenQuota,
 	})
 	if err != nil {
 		if db.IsUniqueViolation(err) {
@@ -270,6 +275,9 @@ func llmSummary(llm db.GratiaLLM) map[string]interface{} {
 	}
 	if llm.BaseURL.Valid && llm.BaseURL.String != "" {
 		out["baseUrl"] = llm.BaseURL.String
+	}
+	if q := jsonBlobAPI(llm.TokenQuota); q != nil {
+		out["tokenQuota"] = q
 	}
 	if llm.UpdatedAt.Valid {
 		out["updatedAt"] = llm.UpdatedAt.Time.UTC().Format(timeRFC3339)

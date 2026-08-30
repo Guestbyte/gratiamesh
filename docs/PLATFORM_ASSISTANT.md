@@ -84,6 +84,8 @@ Misma fuente que dashboard/metrics HTTP (`usage_log`, counts sqlc, `metrics.Buil
 | `gm_metrics_overview` | `metrics.overview` | Overview + health |
 | `gm_usage_by_llm` / `gm_usage_by_user` / `gm_usage_by_agent` | `usage.by_*` | Totales + ventana |
 | `gm_usage_timeseries` | `usage.timeseries` | Tokens/requests por día |
+| `gm_token_quota_status` | `quotas.status` | used/limit/%/resets_at (user\|agent\|llm) |
+| `gm_check_token_quota` | `quotas.check` | Dry-run con `reserved` / `estimated_input_text` (sin IncBlock) |
 | `gm_tool_error_rate` | `tool_invocations.error_rate` | Error rate por tool |
 | `gm_list_usage` | `usage.list` | Filas `usage_log` |
 | `gm_usage_top_llms` | `usage.top_llms` | Ranking LLMs |
@@ -93,9 +95,9 @@ Misma fuente que dashboard/metrics HTTP (`usage_log`, counts sqlc, `metrics.Buil
 
 | Tool | Action | Efecto |
 |------|--------|--------|
-| `gm_create_agent` / `gm_update_agent` / `gm_delete_agent` | `agents.create/update/delete` | CRUD agentes (`name`=display; indicator inmutable en update; borrar `gratia-assistant` → `force=true`) |
-| `gm_create_llm` / `gm_update_llm` / `gm_delete_llm` | `llms.*` | CRUD LLMs + sync Bifrost (delete in-use → `force=true`) |
-| `gm_create_user` / `gm_update_user` / `gm_delete_user` | `users.*` | CRUD users (create devuelve `apiKey` una vez; root/self → `force=true`) |
+| `gm_create_agent` / `gm_update_agent` / `gm_delete_agent` | `agents.create/update/delete` | CRUD agentes (`name`=display; indicator inmutable en update; `token_quota` + `run_budget` en update; borrar `gratia-assistant` → `force=true`) |
+| `gm_create_llm` / `gm_update_llm` / `gm_delete_llm` | `llms.*` | CRUD LLMs + sync Bifrost (`token_quota` en update; delete in-use → `force=true`) |
+| `gm_create_user` / `gm_update_user` / `gm_delete_user` | `users.*` | CRUD users (create devuelve `apiKey` una vez; `token_quota` en update; root/self → `force=true`) |
 | `gm_create_datasource` / `gm_update_datasource` / `gm_delete_datasource` | `datasources.*` | CRUD datasources (secrets merge en update) |
 | `gm_probe_datasource` | `datasources.probe` | Probe + actualiza status |
 | `gm_create_tool` / `gm_update_tool` / `gm_delete_tool` | `tools.*` | CRUD catálogo (`gm_*` delete → `force=true`) |
@@ -157,11 +159,11 @@ Tabla `gratia.audit_events` (migración `00051`). Insertos best-effort (`interna
 
 ## Fuera de alcance (hoy)
 
-- Quotas FinOps como tools
+- Pricing USD / spend multi-provider en tiempo real (FinOps P2)
+- CRUD de `guardrail_rules` YAML / tabla declarativa
 - OWL de plataforma
 - Create knowledge de sources complejos vía assistant (`drive`/`git`/`web`/`rss`/`microsoft365` con inline secrets): usar API/CLI; el assistant cubre `files`/`s3` platform/`graph`
 - Compactación de contexto como tool primaria del modelo — ver plan runtime [`PLAN_CONTEXT_POLICY.md`](PLAN_CONTEXT_POLICY.md) (ventana → policy interna → Tool RAG)
-- **Webhooks inbound** — CRUD, deliveries y audit vía tools `gm_*` (pendiente; ver [`WEBHOOKS_PLAN.md`](WEBHOOKS_PLAN.md) §4.9)
 
 Escape hatch humano: `gratiamesh api METHOD PATH`.
 

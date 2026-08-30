@@ -98,13 +98,14 @@ func actionUpdateUser(ctx context.Context, queries *db.Queries, args json.RawMes
 		return "", err
 	}
 	var params struct {
-		ID       string  `json:"id"`
-		Email    string  `json:"email"`
-		Name     *string `json:"name"`
-		Role     *string `json:"role"`
-		Enabled  *bool   `json:"enabled"`
-		Password *string `json:"password"`
-		Confirm  bool    `json:"confirm"`
+		ID         string       `json:"id"`
+		Email      string       `json:"email"`
+		Name       *string      `json:"name"`
+		Role       *string      `json:"role"`
+		Enabled    *bool        `json:"enabled"`
+		Password   *string      `json:"password"`
+		TokenQuota optionalJSON `json:"token_quota"`
+		Confirm    bool         `json:"confirm"`
 	}
 	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
 		return "", err
@@ -136,12 +137,16 @@ func actionUpdateUser(ctx context.Context, queries *db.Queries, args json.RawMes
 	if params.Enabled != nil {
 		enabled = *params.Enabled
 	}
+	tokenQuota, err := applyOptionalTokenQuota(existing.TokenQuota, params.TokenQuota, tokenQuotaFallbackTZ(ctx, queries))
+	if err != nil {
+		return "", fmt.Errorf("token_quota: %w", err)
+	}
 	updated, err := queries.UpdateUser(ctx, db.UpdateUserParams{
 		ID:         existing.ID,
 		Name:       name,
 		Role:       role,
 		Enabled:    enabled,
-		TokenQuota: existing.TokenQuota,
+		TokenQuota: tokenQuota,
 	})
 	if err != nil {
 		return "", fmt.Errorf("update user: %w", err)
@@ -217,6 +222,9 @@ func userSummary(ctx context.Context, queries *db.Queries, u db.GratiaUser) map[
 	}
 	if n, err := queries.CountAPIKeysByUser(ctx, u.ID); err == nil {
 		out["hasApiKey"] = n > 0
+	}
+	if q := jsonBlobAPI(u.TokenQuota); q != nil {
+		out["tokenQuota"] = q
 	}
 	if u.UpdatedAt.Valid {
 		out["updatedAt"] = u.UpdatedAt.Time.UTC().Format(timeRFC3339)
