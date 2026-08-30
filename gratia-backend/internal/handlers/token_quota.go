@@ -7,11 +7,12 @@ import (
 	"strings"
 	"time"
 
+	"gratia/internal/agents/contextpolicy"
 	"gratia/internal/auth"
 	"gratia/internal/db"
-	"gratia/internal/agents/contextpolicy"
 	"gratia/internal/guardrails"
 	"gratia/internal/httpx"
+	"gratia/internal/webhooks"
 
 	"github.com/google/uuid"
 )
@@ -31,6 +32,7 @@ func enforceTokenQuotas(w http.ResponseWriter, ctx context.Context, queries *db.
 	if d.Allow {
 		return true
 	}
+	webhooks.EmitUsageQuotaExceeded(ctx, d.Subject, d.Message, d.Period, d.Used, d.Limit, d.Reserved)
 	writeTokenQuotaExceeded(w, d)
 	return false
 }

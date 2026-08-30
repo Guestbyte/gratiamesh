@@ -10,6 +10,7 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/httpx"
 	gratiamiddleware "gratia/internal/middleware"
+	"gratia/internal/webhooks"
 
 	"github.com/google/uuid"
 )
@@ -171,6 +172,7 @@ func LoginHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 				audit.Email = emailForAudit
 				audit.Outcome = gratiamiddleware.LoginOutcomeInvalidBody
 			}
+			webhooks.EmitAuthLoginFailed(r.Context(), gratiamiddleware.LoginOutcomeInvalidBody, "")
 			httpx.WriteError(w, http.StatusBadRequest, "Invalid request")
 			return
 		}
@@ -181,6 +183,7 @@ func LoginHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 				audit.Email = emailForAudit
 				audit.Outcome = gratiamiddleware.LoginOutcomeMissingCredentials
 			}
+			webhooks.EmitAuthLoginFailed(r.Context(), gratiamiddleware.LoginOutcomeMissingCredentials, "")
 			httpx.WriteError(w, http.StatusBadRequest, "Email and password required")
 			return
 		}
@@ -192,6 +195,7 @@ func LoginHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 				audit.Email = emailForAudit
 				audit.Outcome = gratiamiddleware.LoginOutcomeUserNotFound
 			}
+			webhooks.EmitAuthLoginFailed(r.Context(), gratiamiddleware.LoginOutcomeUserNotFound, "")
 			httpx.WriteError(w, http.StatusUnauthorized, "Invalid credentials")
 			return
 		}
@@ -204,6 +208,7 @@ func LoginHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 				audit.UserID = user.ID.String()
 				audit.Outcome = gratiamiddleware.LoginOutcomeHashError
 			}
+			webhooks.EmitAuthLoginFailed(r.Context(), gratiamiddleware.LoginOutcomeHashError, user.ID.String())
 			httpx.WriteError(w, http.StatusUnauthorized, "Invalid credentials")
 			return
 		}
@@ -213,6 +218,7 @@ func LoginHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 				audit.UserID = user.ID.String()
 				audit.Outcome = gratiamiddleware.LoginOutcomeInvalidPassword
 			}
+			webhooks.EmitAuthLoginFailed(r.Context(), gratiamiddleware.LoginOutcomeInvalidPassword, user.ID.String())
 			httpx.WriteError(w, http.StatusUnauthorized, "Invalid credentials")
 			return
 		}
@@ -224,6 +230,7 @@ func LoginHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 				audit.UserID = user.ID.String()
 				audit.Outcome = gratiamiddleware.LoginOutcomeUserDisabled
 			}
+			webhooks.EmitAuthLoginFailed(r.Context(), gratiamiddleware.LoginOutcomeUserDisabled, user.ID.String())
 			httpx.WriteError(w, http.StatusUnauthorized, "Invalid credentials")
 			return
 		}
@@ -356,6 +363,7 @@ func RegenerateMyAPIKeyHandler(queries *db.Queries) http.HandlerFunc {
 			httpx.WriteError(w, http.StatusInternalServerError, "Failed to regenerate API key")
 			return
 		}
+		webhooks.EmitUserAPIKeyRotated(r.Context(), id)
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]string{"api_key": plain})
 	}

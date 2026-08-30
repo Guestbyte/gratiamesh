@@ -85,6 +85,7 @@ func ScheduleAsyncRunInput(
 	}, asyncRunMaxAttempts, time.Time{}, 5); err != nil {
 		return uuid.Nil, fmt.Errorf("enqueue agent run job: %w", err)
 	}
+	webhooks.EmitAgentRunStarted(ctx, run.ID, agentID, in.TriggerKind)
 	return run.ID, nil
 }
 
