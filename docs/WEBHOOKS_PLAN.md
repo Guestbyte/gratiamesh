@@ -419,15 +419,20 @@ CREATE TABLE gratia.webhook_outbound_deliveries (
 |--------|---------------------|------------------|----------|
 | `agent_run.completed` | `agent_run_id` | run_id, agent_id, status, duration_ms, usage? | ✅ |
 | `agent_run.failed` | `agent_run_id` | run_id, agent_id, error | ✅ |
+| `agent_run.started` | `run_id:started` | run_id, agent_id, status=pending, trigger_kind? | ✅ |
 | `knowledge.reindex.finished` | `index_run_id` | knowledge_id, status, chunks | ✅ |
 | `background_job.failed` | `job_id:kind` | kind, error, attempts, dlq_id | ✅ (no emite WebhookDeliveryJob) |
 | `schedule.tick` | uuid | knowledge_id, source, trigger=scheduled_sync | ✅ |
 | `sandbox.deploy.finished` | uuid | sandbox_id, name, status, error? | ✅ |
 | `autoscaling.scaled` | `as:{id}` | target_type, target_name, previous, desired, reason | ✅ |
 | `audit.recorded` | audit_id | action, resource_type, resource_id, name, summary (sin detail) | ✅ |
-| `webhook.test` | delivery/test id | ping admin | ✅ (solo botón test; no catálogo de producto) |
+| `usage.quota.exceeded` | uuid | subject, used, limit, period, message? | ✅ |
+| `auth.login.failed` | uuid | outcome, user_id? (sin email/password) | ✅ |
+| `user.api_key.rotated` | user_id:api_key:uuid | user_id | ✅ |
+| `webhook.outbound.exhausted` | delivery_id | delivery_id, subscription_id, event_type, attempts, error? | ✅ (no recursivo) |
+| `webhook.test` | delivery/test id | ping admin | ✅ (solo botón test / `gm_emit`; no catálogo de producto) |
 
-Ampliar después: sandbox deploy, alertas ops, audit fan-out (evitar acoplar a `audit.Record` best-effort).
+Ampliar después: HITL/tool gates, bulletin apply, filtros ricos por action en `audit.recorded`.
 
 **Emisión:** llamadas explícitas desde workers/handlers (`webhooks.Emit(ctx, event, id, payload)`), no bus genérico en V2.
 

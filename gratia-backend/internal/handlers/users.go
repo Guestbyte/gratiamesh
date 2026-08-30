@@ -7,6 +7,7 @@ import (
 	"gratia/internal/auth"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
+	"gratia/internal/webhooks"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -267,6 +268,7 @@ func RegenerateUserAPIKey(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/users", err)
 		return
 	}
+	webhooks.EmitUserAPIKeyRotated(ctx, id)
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]string{"api_key": apiKey})

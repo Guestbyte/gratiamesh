@@ -8,12 +8,17 @@ import (
 const (
 	EventAgentRunCompleted        = "agent_run.completed"
 	EventAgentRunFailed           = "agent_run.failed"
+	EventAgentRunStarted          = "agent_run.started"
 	EventKnowledgeReindexFinished = "knowledge.reindex.finished"
 	EventBackgroundJobFailed      = "background_job.failed"
 	EventScheduleTick             = "schedule.tick"
 	EventSandboxDeployFinished    = "sandbox.deploy.finished"
 	EventAutoscalingScaled        = "autoscaling.scaled"
 	EventAuditRecorded            = "audit.recorded"
+	EventUsageQuotaExceeded       = "usage.quota.exceeded"
+	EventAuthLoginFailed          = "auth.login.failed"
+	EventUserAPIKeyRotated        = "user.api_key.rotated"
+	EventWebhookOutboundExhausted = "webhook.outbound.exhausted"
 	EventWebhookTest              = "webhook.test"
 )
 
@@ -21,12 +26,17 @@ const (
 var AllOutboundEvents = []string{
 	EventAgentRunCompleted,
 	EventAgentRunFailed,
+	EventAgentRunStarted,
 	EventKnowledgeReindexFinished,
 	EventBackgroundJobFailed,
 	EventScheduleTick,
 	EventSandboxDeployFinished,
 	EventAutoscalingScaled,
 	EventAuditRecorded,
+	EventUsageQuotaExceeded,
+	EventAuthLoginFailed,
+	EventUserAPIKeyRotated,
+	EventWebhookOutboundExhausted,
 }
 
 // ValidateSubscriptionEvents ensures every event is allowed for subscriptions.

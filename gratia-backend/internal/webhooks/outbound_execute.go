@@ -47,6 +47,7 @@ func ExecuteDelivery(ctx context.Context, q *db.Queries, deliveryID uuid.UUID) e
 			LastHTTPStatus: pgtype.Int4{},
 			LastError:      pgtype.Text{String: "max attempts exceeded", Valid: true},
 		})
+		EmitWebhookOutboundExhausted(ctx, deliveryID, d.SubscriptionID, d.EventType, "max attempts exceeded", d.AttemptCount, 0)
 		return fmt.Errorf("%w: max attempts exceeded", ErrPermanentDelivery)
 	}
 
@@ -95,9 +96,11 @@ func ExecuteDelivery(ctx context.Context, q *db.Queries, deliveryID uuid.UUID) e
 		NextAttemptAt:  pgtype.Timestamptz{},
 	})
 	if permanent {
+		EmitWebhookOutboundExhausted(ctx, deliveryID, d.SubscriptionID, d.EventType, errMsg, d.AttemptCount, res.HTTPStatus)
 		return fmt.Errorf("%w: %s", ErrPermanentDelivery, errMsg)
 	}
 	if !retry {
+		EmitWebhookOutboundExhausted(ctx, deliveryID, d.SubscriptionID, d.EventType, errMsg, d.AttemptCount, res.HTTPStatus)
 		return fmt.Errorf("%w: %s", ErrPermanentDelivery, errMsg)
 	}
 	return res.Err

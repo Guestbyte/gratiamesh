@@ -18,6 +18,23 @@ const (
 	IndexRunStatusFailed    = "failed"
 )
 
+// EmitAgentRunStarted notifies subscribers when an async agent run is enqueued.
+func EmitAgentRunStarted(ctx context.Context, runID, agentID uuid.UUID, triggerKind string) {
+	data := map[string]any{
+		"run_id":   runID.String(),
+		"agent_id": agentID.String(),
+		"status":   "pending",
+	}
+	if triggerKind != "" {
+		data["trigger_kind"] = triggerKind
+	}
+	emitBestEffort(ctx, PlatformEvent{
+		Type: EventAgentRunStarted,
+		ID:   runID.String() + ":started",
+		Data: data,
+	})
+}
+
 // EmitAgentRunCompleted notifies subscribers of a successful agent run.
 func EmitAgentRunCompleted(ctx context.Context, q *db.Queries, run db.GratiaAgentRun, triggerKind string) {
 	emitBestEffort(ctx, PlatformEvent{
@@ -231,6 +248,80 @@ func EmitAuditRecorded(ctx context.Context, auditID uuid.UUID, action, resourceT
 			"resource_name":  resourceName,
 			"summary":        summary,
 		},
+	})
+}
+
+// EmitUsageQuotaExceeded notifies subscribers when a FinOps token quota blocks a request.
+func EmitUsageQuotaExceeded(ctx context.Context, subject, message, period string, used, limit, reserved int64) {
+	id := uuid.New().String()
+	data := map[string]any{
+		"subject": subject,
+		"used":    used,
+		"limit":   limit,
+		"period":  period,
+	}
+	if message != "" {
+		data["message"] = message
+	}
+	if reserved > 0 {
+		data["estimated_input"] = reserved
+	}
+	emitBestEffort(ctx, PlatformEvent{
+		Type: EventUsageQuotaExceeded,
+		ID:   id,
+		Data: data,
+	})
+}
+
+// EmitAuthLoginFailed notifies subscribers of a failed login (no password; no raw email).
+func EmitAuthLoginFailed(ctx context.Context, outcome, userID string) {
+	id := uuid.New().String()
+	data := map[string]any{
+		"outcome": outcome,
+	}
+	if userID != "" {
+		data["user_id"] = userID
+	}
+	emitBestEffort(ctx, PlatformEvent{
+		Type: EventAuthLoginFailed,
+		ID:   id,
+		Data: data,
+	})
+}
+
+// EmitUserAPIKeyRotated notifies subscribers when a user API key is regenerated.
+func EmitUserAPIKeyRotated(ctx context.Context, userID uuid.UUID) {
+	emitBestEffort(ctx, PlatformEvent{
+		Type: EventUserAPIKeyRotated,
+		ID:   userID.String() + ":api_key:" + uuid.New().String(),
+		Data: map[string]any{
+			"user_id": userID.String(),
+		},
+	})
+}
+
+// EmitWebhookOutboundExhausted notifies subscribers when an outbound delivery is dead.
+// Skips recursion when the exhausted delivery was itself an exhaustion event.
+func EmitWebhookOutboundExhausted(ctx context.Context, deliveryID, subscriptionID uuid.UUID, eventType, errMsg string, attempts int32, httpStatus int) {
+	if eventType == EventWebhookOutboundExhausted {
+		return
+	}
+	data := map[string]any{
+		"delivery_id":     deliveryID.String(),
+		"subscription_id": subscriptionID.String(),
+		"event_type":      eventType,
+		"attempts":        attempts,
+	}
+	if errMsg != "" {
+		data["error"] = errMsg
+	}
+	if httpStatus > 0 {
+		data["http_status"] = httpStatus
+	}
+	emitBestEffort(ctx, PlatformEvent{
+		Type: EventWebhookOutboundExhausted,
+		ID:   deliveryID.String(),
+		Data: data,
 	})
 }
 
