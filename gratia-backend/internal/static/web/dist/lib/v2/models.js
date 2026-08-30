@@ -55,10 +55,6 @@ document.addEventListener('alpine:init', () => {
     catalogRegistered: '',
     catalogPageToken: '',
     catalogNextToken: '',
-    syncItems: [],
-    syncLoading: false,
-    syncError: '',
-    syncReconciling: false,
     bifrostProviders: [],
     bifrostKeys: [],
     providersListLoading: false,
@@ -136,6 +132,11 @@ document.addEventListener('alpine:init', () => {
       const set = this.models.map((m) => m.provider || '').filter(Boolean);
       const merged = [...new Set([...this.providerOptions, ...set])].sort();
       return merged;
+    },
+
+    get catalogProviderOptions() {
+      const fromGratia = (this.gratiaProviders || []).map((p) => p.name).filter(Boolean);
+      return [...new Set([...fromGratia, ...(this.providers || []), ...FALLBACK_PROVIDERS])].sort();
     },
 
     get filteredModels() {
@@ -219,6 +220,7 @@ document.addEventListener('alpine:init', () => {
         this.loading = false;
       }
       this.loadGratiaProviders();
+      this.loadProviders();
       const editId = new URLSearchParams(window.location.search).get('edit');
       if (editId) {
         const model = (this.models || []).find((m) => String(m.id) === String(editId));
@@ -247,11 +249,10 @@ document.addEventListener('alpine:init', () => {
     },
 
     setTab(tab) {
-      const next = ['models', 'discover', 'providers', 'sync'].includes(tab) ? tab : 'models';
+      const next = ['models', 'discover', 'providers'].includes(tab) ? tab : 'models';
       this.activeTab = next;
       if (next === 'discover') this.loadCatalog(true);
       if (next === 'providers') this.loadGratiaProviders();
-      if (next === 'sync') this.loadSyncStatus();
     },
 
     async loadGratiaProviders() {
@@ -427,7 +428,6 @@ document.addEventListener('alpine:init', () => {
     registerFromCatalog(entry) {
       const slug = (entry.provider_model_id || '').split('/').pop() || entry.provider_model_id || 'model';
       const safeName = slug.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'model';
-      const sibling = (this.models || []).find((m) => (m.provider || '') === (entry.provider || '') && m.enabled);
       this.editing = false;
       this.duplicating = false;
       this.editingId = '';
@@ -455,61 +455,20 @@ document.addEventListener('alpine:init', () => {
       this.refs = null;
       this.loadProviders();
       this.loadGratiaProviders();
+      this.activeTab = 'models';
       this.modalOpen = true;
-      if (window.sofiaToast && sibling) {
-        window.sofiaToast({ message: this.t('models.catalogApiKeyHint', 'Reuse an API key from an existing model of the same provider if needed.'), type: 'info' });
+      if (window.sofiaToast && this.providerHasSharedKey(entry.provider)) {
+        window.sofiaToast({ message: this.t('models.sharedProviderKeyHint', 'Optional — this provider has a shared credential configured.'), type: 'info' });
       }
     },
 
-    async loadSyncStatus() {
-      this.syncLoading = true;
-      this.syncError = '';
-      try {
-        const res = await fetch('/api/v1/llm/sync-status', { credentials: 'include' });
-        const data = res.ok ? await res.json() : {};
-        if (!res.ok) {
-          this.syncError = data.error || this.t('models.syncLoadFailed', 'Could not load sync status.');
-          this.syncItems = [];
-          return;
-        }
-        this.syncItems = data.items || [];
-      } catch (_e) {
-        this.syncError = this.t('models.syncLoadFailed', 'Could not load sync status.');
-        this.syncItems = [];
-      } finally {
-        this.syncLoading = false;
-      }
-    },
-
-    syncStatusClass(status) {
-      const s = (status || '').toLowerCase();
-      if (s === 'synced') return 'ok';
-      if (s === 'failed') return 'err';
-      if (s === 'pending') return 'warn';
-      return 'off';
-    },
-
-    async reconcileNow() {
-      const ok = await window.sofiaConfirm({
-        title: this.t('models.reconcileTitle', 'Reconcile Bifrost'),
-        message: this.t('models.reconcileConfirm', 'Queue a job to mirror all Gratia models into Bifrost?'),
-        confirmText: this.t('models.reconcileAction', 'Reconcile'),
-      });
-      if (!ok) return;
-      this.syncReconciling = true;
-      try {
-        const res = await fetch('/api/v1/llm/reconcile', { method: 'POST', credentials: 'include' });
-        const data = res.ok ? await res.json() : {};
-        if (res.ok && window.sofiaToast) {
-          window.sofiaToast({ message: this.t('models.reconcileQueued', 'Reconcile job queued.'), type: 'success' });
-        } else if (!res.ok) {
-          this.syncError = data.error || this.t('models.reconcileFailed', 'Could not queue reconcile.');
-        }
-        await this.loadSyncStatus();
-      } catch (_e) {
-        this.syncError = this.t('models.reconcileFailed', 'Could not queue reconcile.');
-      } finally {
-        this.syncReconciling = false;
+    openEditFromCatalog(entry) {
+      const id = entry && entry.registered_llm_id;
+      if (!id) return;
+      const m = (this.models || []).find((x) => String(x.id) === String(id));
+      if (m) {
+        this.activeTab = 'models';
+        this.openEdit(m);
       }
     },
 

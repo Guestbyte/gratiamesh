@@ -151,9 +151,10 @@ window.__i18nData = {
                 body: JSON.stringify({ email: this.email, password: this.password }),
               });
               if (res.ok) {
-                const data = await res.json().catch(() => null);
-                const role = data?.user?.role;
-                window.location.href = role === 'user' ? '/app/' : '/v2/';
+                const meRes = await fetch('/api/v1/auth/me', { credentials: 'include' });
+                const me = meRes.ok ? await meRes.json().catch(() => null) : null;
+                const perms = Array.isArray(me?.permissions) ? me.permissions : [];
+                window.location.href = perms.includes('ui.admin_access') ? '/v2/' : '/app/';
                 return;
               }
               this.error = 'Invalid credentials';

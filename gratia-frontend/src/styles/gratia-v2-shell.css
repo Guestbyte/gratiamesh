@@ -589,3 +589,24 @@
   padding: 0 0.75rem 0.5rem;
   font-size: 0.75rem; color: var(--g2-danger);
 }
+
+/* RBAC: missing-permission empty state */
+.g2-empty--perm {
+  margin: 1.5rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--g2-border-strong);
+  border-radius: var(--g2-radius-md);
+  background: var(--g2-surface-1);
+  color: var(--g2-text-1);
+}
+.g2-empty--perm h2 { margin: 0 0 0.5rem; font-size: 1.1rem; }
+.g2-empty--perm code {
+  font-size: 0.9em;
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: var(--g2-surface-3);
+}
+html:not(.g2-auth-ready) .g2-rail__item[data-gm-perm],
+html:not(.g2-auth-ready) .g2-flyout__item[data-gm-perm] {
+  visibility: hidden;
+}

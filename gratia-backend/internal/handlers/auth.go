@@ -394,6 +394,6 @@ func MeHandler(queries *db.Queries) http.HandlerFunc {
 		user.PasswordHash = ""
 
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(userAPIFromUser(user))
+		_ = json.NewEncoder(w).Encode(meAPIResponse(r.Context(), queries, user))
 	}
 }

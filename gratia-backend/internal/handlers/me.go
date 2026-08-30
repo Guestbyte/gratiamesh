@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"gratia/internal/auth"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
+	"gratia/internal/rbac"
 
 	"github.com/google/uuid"
 )
@@ -148,7 +150,7 @@ func PatchCurrentUser(w http.ResponseWriter, r *http.Request) {
 	user.Name = name
 	user.PasswordHash = ""
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(userAPIFromUser(user))
+	_ = json.NewEncoder(w).Encode(meAPIResponse(ctx, queries, user))
 }
 
 // userAPIFromUser maps a GratiaUser to the public shape used by /users/me.
@@ -169,4 +171,26 @@ func userAPIFromUser(u db.GratiaUser) map[string]any {
 		"updatedAt":   u.UpdatedAt,
 		"preferences": prefs,
 	}
+}
+
+// meAPIResponse adds effective permissions, role names and empty groups (P1).
+func meAPIResponse(ctx context.Context, queries *db.Queries, u db.GratiaUser) map[string]any {
+	out := userAPIFromUser(u)
+	perms, err := rbac.New(queries).ListEffective(ctx, u.ID)
+	if err != nil {
+		perms = []string{}
+	}
+	out["permissions"] = perms
+	out["role"] = rbac.LegacyRoleFromPermissions(perms)
+	out["groups"] = []map[string]any{}
+
+	roles, err := queries.ListUserRoles(ctx, u.ID)
+	names := make([]string, 0, len(roles))
+	if err == nil {
+		for _, r := range roles {
+			names = append(names, r.Name)
+		}
+	}
+	out["roles"] = names
+	return out
 }
