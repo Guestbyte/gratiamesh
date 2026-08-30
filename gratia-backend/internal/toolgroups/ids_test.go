@@ -30,4 +30,12 @@ func TestPlatformGroupForName(t *testing.T) {
 	if !ok || id != PlatformWriteID {
 		t.Fatalf("gm_update_app_settings => %v %v", id, ok)
 	}
+	id, ok = PlatformGroupForName("gm_rotate_webhook_secret")
+	if !ok || id != PlatformWriteID {
+		t.Fatalf("gm_rotate_webhook_secret => %v %v", id, ok)
+	}
+	id, ok = PlatformGroupForName("gm_emit_webhook_event")
+	if !ok || id != PlatformWriteID {
+		t.Fatalf("gm_emit_webhook_event => %v %v", id, ok)
+	}
 }
