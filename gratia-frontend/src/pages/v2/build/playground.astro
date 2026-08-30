@@ -121,7 +121,7 @@ export const prerender = true;
 
         <template x-if="currentId">
           <div class="g2-thread">
-            <template x-for="m in messages" :key="m.id || $index">
+            <template x-for="(m, mi) in messages" :key="m.id || ('msg-' + mi)">
               <div class="g2-msg" :class="m.role === 'user' ? 'g2-msg--user' : 'g2-msg--assistant'">
                 <span class="g2-msg__role" x-text="m.role === 'user' ? t('playground.you', 'You') : (m.role || 'assistant')"></span>
                 <template x-if="m.role === 'assistant'">
@@ -130,12 +130,12 @@ export const prerender = true;
                       <span class="g2-meta-badge" x-show="m.tokens" x-text="tokensLabel(m)"></span>
                       <span class="g2-meta-badge" x-show="m.latency_ms != null" x-text="latencyLabel(m)"></span>
                       <button type="button" class="g2-meta-toggle" x-show="m.tools && m.tools.length" :class="mDetOpen(m, 'tools') ? 'g2-meta-toggle--open' : ''" @click="toggleDet(m.id, 'tools')">
-                        <span x-text="'🛠 ' + t('playground.tools', 'Tools ({n})', { n: m.tools.length })"></span>
+                        <span x-text="'🛠 ' + t('playground.tools', 'Tools ({n})', { n: (m.tools || []).length })"></span>
                       </button>
                       <span class="g2-meta-badge" x-show="msgModel(m)" :title="t('playground.modelUsed', 'Model used')" x-text="msgModel(m)"></span>
                       <span class="g2-meta-badge" x-show="msgEffort(m)" :title="t('playground.reasoningEffort', 'Reasoning effort')" x-text="t('playground.effortChip', 'effort: {v}', { v: msgEffort(m) })"></span>
                       <button type="button" class="g2-meta-toggle" x-show="m.knowledges && m.knowledges.length" :class="mDetOpen(m, 'kb') ? 'g2-meta-toggle--open' : ''" @click="toggleDet(m.id, 'kb')">
-                        <span x-text="'📚 ' + t('playground.knowledge', 'Knowledge ({n})', { n: m.knowledges.length })"></span>
+                        <span x-text="'📚 ' + t('playground.knowledge', 'Knowledge ({n})', { n: (m.knowledges || []).length })"></span>
                       </button>
                       <button type="button" class="g2-meta-toggle" x-show="m.reasoningContent" :class="mDetOpen(m, 'think') ? 'g2-meta-toggle--open' : ''" @click="toggleDet(m.id, 'think')">
                         <span x-text="'🧠 ' + t('playground.thinking', 'Thinking')"></span>
@@ -143,14 +143,14 @@ export const prerender = true;
                     </div>
                     <!-- Tools panel sits directly under the Tools toggle (not below the message body). -->
                     <div class="g2-msg__detail" x-show="mDetOpen(m, 'tools')" x-cloak>
-                      <template x-for="(t, ti) in (m.tools || [])" :key="toolRowKey(m, t, ti)">
+                      <template x-for="(tool, ti) in (m.tools || [])" :key="toolRowKey(m, tool, ti)">
                         <div class="g2-tool-item">
                           <div class="g2-tool-item__head">
-                            <span class="g2-cell-mono" x-text="toolTitle(t, ti)"></span>
-                            <span class="g2-cell-muted" x-text="t.backend || t.tool_type || t.mcp_server || ''"></span>
+                            <span class="g2-cell-mono" x-text="toolTitle(tool, ti)"></span>
+                            <span class="g2-cell-muted" x-text="tool.backend || tool.tool_type || tool.mcp_server || ''"></span>
                           </div>
-                          <div class="g2-pre" x-show="t.args" x-text="t.args"></div>
-                          <div class="g2-pre" x-show="t.result" x-text="t.result"></div>
+                          <div class="g2-pre" x-show="tool.args" x-text="tool.args"></div>
+                          <div class="g2-pre" x-show="tool.result" x-text="tool.result"></div>
                         </div>
                       </template>
                     </div>

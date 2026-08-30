@@ -18,6 +18,7 @@ import (
 	"gratia/internal/httpx"
 	"gratia/internal/llmgateway"
 	"gratia/internal/observability"
+	"gratia/internal/webhooks"
 
 	"github.com/cloudwego/eino/schema"
 	"github.com/go-chi/chi/v5"
@@ -193,14 +194,16 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	runID := uuid.New()
 	result, err := agentrun.Run(ctx, queries, agent, agentrun.Options{
 		SessionID: sessionID,
-		RunID:     uuid.New(),
+		RunID:     runID,
 		Store:     store,
 		Stream:    req.Stream,
 		Emit:      streamEmitFunc(w),
 	})
 	if err != nil {
+		webhooks.EmitAgentRunFailed(ctx, queries, runID, agentID, err.Error(), "sync")
 		if req.Stream && headersWritten(w) {
 			// SSE error: emit a structured event the client can parse,
 			// then close the stream with [DONE].
@@ -236,6 +239,13 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	if usageAcc != nil {
 		observability.AnnotateSpanUsage(span, int(usageAcc.PromptTokens), int(usageAcc.CompletionTokens))
 	}
+
+	var tokensIn, tokensOut int32
+	if usageAcc != nil {
+		tokensIn = usageAcc.PromptTokens
+		tokensOut = usageAcc.CompletionTokens
+	}
+	webhooks.EmitAgentRunCompletedSync(ctx, agentID, runID, "sync", tokensIn, tokensOut, time.Since(start).Milliseconds())
 
 	if userIDStr, err := auth.CurrentUserID(ctx); err == nil {
 		if userID, parseErr := uuid.Parse(userIDStr); parseErr == nil {

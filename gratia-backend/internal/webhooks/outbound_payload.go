@@ -27,6 +27,25 @@ func EmitAgentRunCompleted(ctx context.Context, q *db.Queries, run db.GratiaAgen
 	})
 }
 
+// EmitAgentRunCompletedSync notifies subscribers for a sync agent run (playground / API)
+// that did not persist a gratia.agent_runs row.
+func EmitAgentRunCompletedSync(ctx context.Context, agentID, runID uuid.UUID, triggerKind string, tokensIn, tokensOut int32, durationMs int64) {
+	data := map[string]any{
+		"run_id":       runID.String(),
+		"agent_id":     agentID.String(),
+		"status":       "completed",
+		"trigger_kind": triggerKind,
+		"tokens_in":    tokensIn,
+		"tokens_out":   tokensOut,
+		"duration_ms":  durationMs,
+	}
+	emitBestEffort(ctx, PlatformEvent{
+		Type: EventAgentRunCompleted,
+		ID:   runID.String(),
+		Data: data,
+	})
+}
+
 // EmitAgentRunFailed notifies subscribers of a failed agent run.
 func EmitAgentRunFailed(ctx context.Context, q *db.Queries, runID, agentID uuid.UUID, errMsg, triggerKind string) {
 	emitBestEffort(ctx, PlatformEvent{
@@ -122,6 +141,97 @@ func agentRunEventData(run db.GratiaAgentRun, triggerKind, status string) map[st
 		data["error"] = run.Error.String
 	}
 	return data
+}
+
+// EmitBackgroundJobFailed notifies subscribers when a job is exhausted into the DLQ.
+func EmitBackgroundJobFailed(ctx context.Context, jobID int64, kind, errMsg, errKind string, attempts int, dlqID uuid.UUID) {
+	if kind == jobqueue.KindWebhookDelivery {
+		return // never recurse: a failed delivery must not emit another delivery
+	}
+	data := map[string]any{
+		"job_id":   jobID,
+		"kind":     kind,
+		"error":    errMsg,
+		"attempts": attempts,
+	}
+	if errKind != "" {
+		data["error_kind"] = errKind
+	}
+	if dlqID != uuid.Nil {
+		data["dlq_id"] = dlqID.String()
+	}
+	emitBestEffort(ctx, PlatformEvent{
+		Type: EventBackgroundJobFailed,
+		ID:   fmt.Sprintf("%d:%s", jobID, kind),
+		Data: data,
+	})
+}
+
+// EmitScheduleTick notifies subscribers that a scheduled sync was enqueued.
+func EmitScheduleTick(ctx context.Context, knowledgeID uuid.UUID, source string) {
+	if knowledgeID == uuid.Nil {
+		return
+	}
+	emitBestEffort(ctx, PlatformEvent{
+		Type: EventScheduleTick,
+		ID:   uuid.New().String(),
+		Data: map[string]any{
+			"knowledge_id": knowledgeID.String(),
+			"source":       source,
+			"trigger":      "scheduled_sync",
+		},
+	})
+}
+
+// EmitSandboxDeployFinished notifies subscribers when a sandbox deploy ends.
+func EmitSandboxDeployFinished(ctx context.Context, sandboxID uuid.UUID, name, status, errMsg string) {
+	data := map[string]any{
+		"sandbox_id": sandboxID.String(),
+		"name":       name,
+		"status":     status,
+	}
+	if errMsg != "" {
+		data["error"] = errMsg
+	}
+	emitBestEffort(ctx, PlatformEvent{
+		Type: EventSandboxDeployFinished,
+		ID:   uuid.New().String(),
+		Data: data,
+	})
+}
+
+// EmitAutoscalingScaled notifies subscribers when replicas actually change.
+func EmitAutoscalingScaled(ctx context.Context, eventID int64, targetType, targetName string, previous, desired int32, reason string, dryRun bool) {
+	if dryRun {
+		return
+	}
+	emitBestEffort(ctx, PlatformEvent{
+		Type: EventAutoscalingScaled,
+		ID:   fmt.Sprintf("as:%d", eventID),
+		Data: map[string]any{
+			"target_type": targetType,
+			"target_name": targetName,
+			"previous":    previous,
+			"desired":     desired,
+			"reason":      reason,
+		},
+	})
+}
+
+// EmitAuditRecorded notifies subscribers of an admin audit row (no detail payload).
+func EmitAuditRecorded(ctx context.Context, auditID uuid.UUID, action, resourceType, resourceID, resourceName, summary string) {
+	emitBestEffort(ctx, PlatformEvent{
+		Type: EventAuditRecorded,
+		ID:   auditID.String(),
+		Data: map[string]any{
+			"audit_id":       auditID.String(),
+			"action":         action,
+			"resource_type":  resourceType,
+			"resource_id":    resourceID,
+			"resource_name":  resourceName,
+			"summary":        summary,
+		},
+	})
 }
 
 func emitBestEffort(ctx context.Context, ev PlatformEvent) {

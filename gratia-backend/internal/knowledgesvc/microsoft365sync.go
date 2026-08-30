@@ -32,9 +32,9 @@ func EnqueueKnowledgeMicrosoft365Sync(ctx context.Context, q *db.Queries, knowle
 		RecordIndexRunSkipped(ctx, q, knowledgeID, trigger, ErrIndexInProgress.Error())
 		return ErrIndexInProgress
 	}
-	return enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeMicrosoft365, SyncMicrosoft365JobArgs{
+	return finishEnqueueSync(ctx, knowledgeID, trigger, "microsoft365", enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeMicrosoft365, SyncMicrosoft365JobArgs{
 		KnowledgeID: knowledgeID,
 		Phase:       "list",
 		Trigger:     trigger,
-	}, 3, time.Time{})
+	}, 3, time.Time{}))
 }

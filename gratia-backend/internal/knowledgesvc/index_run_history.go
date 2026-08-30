@@ -229,3 +229,10 @@ func indexRunTriggerFromOwner(owner string) string {
 		return ""
 	}
 }
+
+func finishEnqueueSync(ctx context.Context, knowledgeID uuid.UUID, trigger, source string, err error) error {
+	if err == nil && trigger == IndexTriggerScheduled {
+		webhooks.EmitScheduleTick(ctx, knowledgeID, source)
+	}
+	return err
+}

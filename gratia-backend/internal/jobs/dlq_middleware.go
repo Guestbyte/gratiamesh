@@ -5,6 +5,7 @@ import (
 	"log"
 
 	"gratia/internal/db"
+	"gratia/internal/webhooks"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -30,7 +31,7 @@ func (m *DLQMiddleware) Wrap(worker func(ctx context.Context, job *Job) error) f
 				argsJSON = []byte("{}")
 			}
 
-			_, dbErr := m.Queries.InsertFailedJob(ctx, db.InsertFailedJobParams{
+			row, dbErr := m.Queries.InsertFailedJob(ctx, db.InsertFailedJobParams{
 				JobKind:    job.Kind,
 				JobArgs:    argsJSON,
 				Attempts:   int32(job.Attempts),
@@ -40,6 +41,8 @@ func (m *DLQMiddleware) Wrap(worker func(ctx context.Context, job *Job) error) f
 			})
 			if dbErr != nil {
 				log.Printf("[DLQ] failed to record failed job: %v", dbErr)
+			} else {
+				webhooks.EmitBackgroundJobFailed(ctx, job.ID, job.Kind, err.Error(), errKind, job.Attempts, row.ID)
 			}
 		}
 		return err

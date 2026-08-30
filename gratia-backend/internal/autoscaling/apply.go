@@ -11,6 +11,7 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/metrics"
 	"gratia/internal/sandbox/operator"
+	"gratia/internal/webhooks"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -212,6 +213,13 @@ func insertEvent(ctx context.Context, q *db.Queries, p EventParams) (db.GratiaAu
 	})
 	if err == nil {
 		metrics.RecordAutoscalingEvent(eventResult(p))
+		if p.AppliedReplicas != nil && !p.DryRun {
+			prev := int32(0)
+			if p.PreviousReplicas != nil {
+				prev = *p.PreviousReplicas
+			}
+			webhooks.EmitAutoscalingScaled(ctx, ev.ID, string(p.TargetType), p.TargetName, prev, p.DesiredReplicas, p.Reason, p.DryRun)
+		}
 	}
 	return ev, err
 }

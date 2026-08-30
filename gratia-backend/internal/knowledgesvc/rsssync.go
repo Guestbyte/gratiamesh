@@ -345,10 +345,10 @@ func EnqueueKnowledgeRSSSync(ctx context.Context, queries *db.Queries, knowledge
 		RecordIndexRunSkipped(ctx, queries, knowledgeID, trigger, ErrIndexInProgress.Error())
 		return ErrIndexInProgress
 	}
-	return enqueueBackgroundJob(ctx, queries, jobKindSyncKnowledgeRSS, SyncRSSJobArgs{
+	return finishEnqueueSync(ctx, knowledgeID, trigger, "rss", enqueueBackgroundJob(ctx, queries, jobKindSyncKnowledgeRSS, SyncRSSJobArgs{
 		KnowledgeID: knowledgeID,
 		Trigger:     trigger,
-	}, 3, time.Time{})
+	}, 3, time.Time{}))
 }
 
 // SyncRSSJobArgs is stored on background_jobs for sync_knowledge_rss.
