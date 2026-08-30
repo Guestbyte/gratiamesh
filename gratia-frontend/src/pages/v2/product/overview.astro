@@ -1,0 +1,175 @@
+---
+import V2Layout from '@layouts/V2Layout.astro';
+import PageStyles from '@components/v2/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<V2Layout title="Product Overview" activeSection="Product" activeRail="Overview">
+  <PageStyles />
+  <!-- Product Overview v2 — KPIs del producto end-user: chat multiusuario y documentos. -->
+  <div class="g2-page" x-data="g2ProductOverview()" x-init="load()">
+    <header class="g2-page__header">
+      <div>
+        <h1 class="g2-page__title" x-text="t('productOverview.title', 'Product Overview')"></h1>
+        <p class="g2-page__sub" x-text="t('productOverview.subtitle', 'End-user product at a glance: multi-user chat activity and personal documents.')"></p>
+      </div>
+      <div class="g2-header-actions">
+        <span class="g2-toolbar__count" x-show="overview.checked_at" x-text="t('productOverview.updated', 'Updated {date}', { date: fmtDateTime(overview.checked_at) })"></span>
+        <button type="button" class="g2-btn" @click="load()" data-testid="v2-product-refresh">
+          ⟳ <span x-text="t('common.refresh', 'Refresh')"></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Chat KPIs -->
+    <h3 class="g2-section-title" x-text="t('productOverview.chat', 'Chat')"></h3>
+    <div class="g2-kpis" data-testid="v2-product-chat-kpis">
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label" x-text="t('productOverview.sessions', 'Sessions')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.chat_sessions)"></span>
+        <span class="g2-kpi__detail" x-text="t('productOverview.total', 'total')"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label" x-text="t('productOverview.messages', 'Messages')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.chat_messages)"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label" x-text="t('productOverview.active24h', 'Active sessions (24h)')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum(sessions.active_24h)"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label" x-text="t('productOverview.users', 'Users')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.users)"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label" x-text="t('productOverview.uiUsers24h', 'Active UI users (24h)')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum(chatUI.last_24h.unique_users)"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label" x-text="t('productOverview.uiMessages24h', 'UI messages (24h)')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum(chatUI.last_24h.requests)"></span>
+      </div>
+    </div>
+
+    <!-- Documents KPIs -->
+    <h3 class="g2-section-title" x-text="t('productOverview.documentsSection', 'Documents')"></h3>
+    <div class="g2-kpis" data-testid="v2-product-docs-kpis">
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label" x-text="t('common.knowledge', 'Knowledge')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.knowledge)"></span>
+        <span class="g2-kpi__detail" x-text="t('productOverview.collections', 'collections (all)')"></span>
+      </div>
+    </div>
+
+    <!-- Top chat users -->
+    <h3 class="g2-section-title" x-text="t('productOverview.topUsers', 'Top users (24h)')"></h3>
+    <div x-show="topUsers.length" class="g2-table-wrap">
+      <table class="g2-table" data-testid="v2-product-top-users">
+        <thead>
+          <tr>
+            <th x-text="t('common.user', 'User')"></th>
+            <th x-text="t('productOverview.requests', 'Requests')"></th>
+            <th x-text="t('productOverview.tokens', 'Tokens')"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="u in topUsers" :key="u.user_id">
+            <tr>
+              <td class="g2-cell-name">
+                <span x-text="u.user_label || u.user_email || '—'"></span>
+                <span class="g2-cell-muted" x-show="u.user_email && u.user_email !== u.user_label" x-text="' · ' + u.user_email"></span>
+              </td>
+              <td x-text="fmtNum(u.total_requests)"></td>
+              <td class="g2-cell-mono" x-text="fmtNum(u.tokens_total)"></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+    <p x-show="!loading && loaded && !topUsers.length" class="g2-empty" x-text="t('productOverview.noUsers', 'No chat activity from users in the last 24h.')"></p>
+
+    <!-- Quick links -->
+    <h3 class="g2-section-title" x-text="t('productOverview.explore', 'Explore')"></h3>
+    <div class="g2-quick">
+      <a class="g2-quick__card" href="/app/" data-testid="v2-product-quick-chat">
+        <span class="g2-quick__icon">💬</span>
+        <span>
+          <span class="g2-quick__title" data-i18n="common.chatApp">Chat</span>
+          <span class="g2-quick__desc" x-text="t('productOverview.chatDesc', 'Open the end-user chat')"></span>
+        </span>
+      </a>
+      <a class="g2-quick__card" href="/v2/product/my-documents">
+        <span class="g2-quick__icon">📄</span>
+        <span>
+          <span class="g2-quick__title" data-i18n="common.myDocuments">My Documents</span>
+          <span class="g2-quick__desc" x-text="t('productOverview.myDocsDesc', 'Personal documents for RAG')"></span>
+        </span>
+      </a>
+    </div>
+
+    <div x-show="loading" class="g2-empty" x-text="t('productOverview.loading', 'Loading…')"></div>
+    <p x-show="!loading && !loaded" class="g2-empty" x-text="t('productOverview.unavailable', 'Product data unavailable right now.')"></p>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      window.Alpine.data('g2ProductOverview', () => ({
+        loading: true,
+        loaded: false,
+        overview: {},
+        platform: {},
+        sessions: {},
+        chatUI: {},
+        topUsers: [],
+
+        t(key, fallback, params) {
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
+
+        async load() {
+          this.loading = true;
+          try {
+            const res = await fetch('/api/v1/metrics/overview', { credentials: 'include' });
+            if (!res.ok) throw new Error('unavailable');
+            this.overview = await res.json();
+            this.platform = this.overview.platform || {};
+            this.sessions = this.overview.sessions || {};
+            this.chatUI = this.overview.chat_ui || {};
+            this.topUsers = this.overview.top_users_24h || [];
+            this.loaded = true;
+          } catch (_e) {
+            this.loaded = false;
+            this.overview = {};
+            this.platform = {};
+            this.sessions = {};
+            this.chatUI = {};
+            this.topUsers = [];
+          } finally {
+            this.loading = false;
+          }
+        },
+
+        fmtNum(n) { return n == null ? '—' : Number(n).toLocaleString(); },
+        fmtDateTime(d) {
+          if (!d) return '';
+          const dt = new Date(d);
+          return isNaN(dt) ? '' : dt.toLocaleString();
+        },
+      }));
+    });
+  </script>
+
+  <style>
+    .g2-quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.75rem; }
+    .g2-quick__card {
+      display: flex; align-items: flex-start; gap: 0.6rem; text-decoration: none;
+      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 8px;
+      padding: 0.85rem 1rem; color: var(--g2-text-1);
+    }
+    .g2-quick__card:hover { border-color: var(--g2-border-strong); background: var(--g2-surface-2); }
+    .g2-quick__icon { font-size: 1.1rem; opacity: 0.9; }
+    .g2-quick__title { display: block; font-size: 0.9rem; font-weight: 600; }
+    .g2-quick__desc { display: block; font-size: 0.75rem; color: var(--g2-text-3); }
+  </style>
+</V2Layout>

@@ -20,6 +20,9 @@ document.addEventListener('alpine:init', () => {
       this.menuCloseTimer = setTimeout(() => { this.menuOpen = ''; this.menuCloseTimer = null; }, 400);
     },
     commands: [
+      { section: 'Product', label: 'Overview', href: '/v2/product/overview' },
+      { section: 'Product', label: 'Chat', href: '/app/' },
+      { section: 'Product', label: 'My Documents', href: '/v2/product/my-documents' },
       { section: 'Discover', label: 'Overview', href: '/v2/discover/overview' },
       { section: 'Discover', label: 'Knowledge', href: '/v2/discover/knowledge' },
       { section: 'Discover', label: 'Datasources', href: '/v2/discover/datasources' },
