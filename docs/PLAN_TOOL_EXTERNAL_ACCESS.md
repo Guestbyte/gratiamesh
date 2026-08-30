@@ -528,3 +528,4 @@ V1 **no** incluye: platform tools, sql/rag executors, `tk_*`, async poll, OpenAP
 | 2026-08-30 | Grill **D18 = 401 auth / 404 missing-disabled**. **D3/D4** cerrados. Grill V1 completo. |
 | 2026-08-30 | **Fase 1 implementada:** migración `00068`, `tools.Invoke`, `POST /api/v1/t/{id}` (`sl_*`), admin `/tools/{id}/http`, UI modal External access. |
 | 2026-08-30 | **Fases 1a+1c+2:** `POST /tools/{id}/invoke` + Try UI; `gm_list/get/update_tool_http`; webhook `tool_invoke` sync 200 + migración `00069` `result_text`. |
+| 2026-08-30 | Cobertura tests: helpers HTTP/webhook (`tool_http_helpers_test`), scopes `Invoke`, `APIKeyOnly` whsec, platform `tools.http.*`, E2E `tools-http.spec.ts`. |
