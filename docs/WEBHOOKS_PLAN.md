@@ -314,6 +314,7 @@ El CRUD y la auditoría de webhooks inbound existen vía **REST** (`/api/v1/webh
 | Tool (propuesta) | Action | Grupo | Qué hace |
 |------------------|--------|-------|----------|
 | `gm_webhooks_summary` | `webhooks.summary` | read | KPIs (`triggers_total`, `deliveries_24h`, …) |
+| `gm_list_webhook_events` | `webhooks.events.list` | read | Catálogo outbound (+ `webhook.test`) |
 | `gm_list_webhook_triggers` | `webhooks.triggers.list` | read | Lista triggers inbound |
 | `gm_get_webhook_trigger` | `webhooks.triggers.get` | read | Trigger por id/name (sin secret) |
 | `gm_list_webhook_deliveries` | `webhooks.deliveries.list` | read | Historial por `trigger_id` (paginado) |
@@ -322,6 +323,17 @@ El CRUD y la auditoría de webhooks inbound existen vía **REST** (`/api/v1/webh
 | `gm_update_webhook_trigger` | `webhooks.triggers.update` | write | Patch plantilla/agent/enabled/límites |
 | `gm_delete_webhook_trigger` | `webhooks.triggers.delete` | write | Borra trigger + historial (`confirm=true`) |
 | `gm_rotate_webhook_secret` | `webhooks.triggers.rotate_secret` | write | Nuevo secret show-once (`confirm=true`) |
+| `gm_list_webhook_subscriptions` | `webhooks.subscriptions.list` | read | Outbound subscriptions |
+| `gm_get_webhook_subscription` | `webhooks.subscriptions.get` | read | Subscription por id/name |
+| `gm_create_webhook_subscription` | `webhooks.subscriptions.create` | write | Alta URL+eventos (SSRF) |
+| `gm_update_webhook_subscription` | `webhooks.subscriptions.update` | write | Patch outbound |
+| `gm_delete_webhook_subscription` | `webhooks.subscriptions.delete` | write | Borra subscription |
+| `gm_rotate_webhook_subscription_secret` | `webhooks.subscriptions.rotate_secret` | write | Rota secret outbound |
+| `gm_test_webhook_subscription` | `webhooks.subscriptions.test` | write | Encola `webhook.test` |
+| `gm_list_webhook_outbound_deliveries` | `webhooks.outbound.list` | read | Historial outbound |
+| `gm_get_webhook_outbound_delivery` | `webhooks.outbound.get` | read | Detalle + payload |
+| `gm_retry_webhook_outbound_delivery` | `webhooks.outbound.retry` | write | Reencola delivery |
+| `gm_emit_webhook_event` | `webhooks.emit` | write | Fan-out evento plataforma (o test a una sub) |
 
 **Auditoría:** tras cada mutación exitosa, `audit.Record` con `resource_type=webhook_trigger` (y `webhook_delivery` en lecturas sensibles si aplica). Las tools de lectura no escriben audit salvo política futura de “access log”.
 
@@ -335,7 +347,7 @@ El CRUD y la auditoría de webhooks inbound existen vía **REST** (`/api/v1/webh
 
 **Estimación:** `M` / ~200–400 LOC / riesgo medio / `tools/platform` + `catalog.json` + tests / verificar: `gm_list_platform_actions` incluye `webhooks.*`; assistant crea trigger con confirmación.
 
-**Estado:** 🔲 pendiente (post Fase 1 REST/UI).
+**Estado:** ✅ implementado (`internal/tools/platform/manage_webhooks.go` + catalog). Incluye outbound: list/CRUD subscriptions, test, outbound deliveries/retry, y **`gm_emit_webhook_event`** (`webhooks.emit`) para disparar eventos del catálogo (o `webhook.test` a una subscription).
 
 ### 4.10 Verificación Fase 1
 

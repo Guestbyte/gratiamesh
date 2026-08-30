@@ -118,19 +118,27 @@ Misma fuente que dashboard/metrics HTTP (`usage_log`, counts sqlc, `metrics.Buil
 | `gm_compact_session` | `sessions.compact` | Compacta contexto de una sesión (summary extractivo + keep recent; admin + `confirm`) |
 | `gm_update_app_settings` | `settings.update` | Patch settings (mismo shape que `PATCH /api/v1/app-settings`; admin + `confirm`) |
 
-### Pendiente (catálogo)
+### Webhooks (inbound + outbound)
 
-Webhooks inbound (Fase 1 REST/UI ✅; tools assistant 🔲). Detalle y checklist en [`WEBHOOKS_PLAN.md`](WEBHOOKS_PLAN.md) §4.9.
+REST/UI + tools assistant ✅. Detalle en [`WEBHOOKS_PLAN.md`](WEBHOOKS_PLAN.md) §4.9.
 
-| Tool (propuesta) | Action | Qué hace |
-|------------------|--------|----------|
-| `gm_webhooks_summary` | `webhooks.summary` | KPIs triggers/deliveries |
-| `gm_list_webhook_triggers` / `gm_get_webhook_trigger` | `webhooks.triggers.*` | List/get triggers |
-| `gm_list_webhook_deliveries` / `gm_get_webhook_delivery` | `webhooks.deliveries.*` | Historial y detalle |
-| `gm_create_webhook_trigger` / `gm_update_webhook_trigger` / `gm_delete_webhook_trigger` | `webhooks.triggers.*` | CRUD (+ `audit.Record`) |
-| `gm_rotate_webhook_secret` | `webhooks.triggers.rotate_secret` | Rotar secret show-once |
+| Tool | Action | Qué hace |
+|------|--------|----------|
+| `gm_webhooks_summary` | `webhooks.summary` | KPIs triggers/subscriptions + deliveries 24h |
+| `gm_list_webhook_events` | `webhooks.events.list` | Catálogo eventos outbound (+ `webhook.test`) |
+| `gm_list_webhook_triggers` / `gm_get_webhook_trigger` | `webhooks.triggers.*` | List/get inbound |
+| `gm_list_webhook_deliveries` / `gm_get_webhook_delivery` | `webhooks.deliveries.*` | Historial inbound |
+| `gm_create_webhook_trigger` / `gm_update_webhook_trigger` / `gm_delete_webhook_trigger` | `webhooks.triggers.*` | CRUD (+ secret show-once) |
+| `gm_rotate_webhook_secret` | `webhooks.triggers.rotate_secret` | Rotar secret inbound |
+| `gm_list_webhook_subscriptions` / `gm_get_webhook_subscription` | `webhooks.subscriptions.*` | Outbound |
+| `gm_create_webhook_subscription` / `gm_update_webhook_subscription` / `gm_delete_webhook_subscription` | `webhooks.subscriptions.*` | CRUD outbound (SSRF) |
+| `gm_rotate_webhook_subscription_secret` | `webhooks.subscriptions.rotate_secret` | Rotar secret outbound |
+| `gm_test_webhook_subscription` | `webhooks.subscriptions.test` | Ping `webhook.test` |
+| `gm_list_webhook_outbound_deliveries` / `gm_get_webhook_outbound_delivery` | `webhooks.outbound.*` | Historial outbound |
+| `gm_retry_webhook_outbound_delivery` | `webhooks.outbound.retry` | Reencolar delivery |
+| `gm_emit_webhook_event` | `webhooks.emit` | Disparar evento a suscriptores (o test a una subscription) |
 
-Hasta entonces: UI `/v2/operate/webhooks` o `gratiamesh api` sobre `/api/v1/webhooks/…`.
+Escrituras / emit / test / rotate / retry: admin + `confirm=true`.
 
 ### Auditoría
 

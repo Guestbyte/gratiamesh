@@ -66,11 +66,17 @@ func TestLoadCatalog(t *testing.T) {
 	if !seen["gm_create_sandbox_command"] || !seen["gm_test_sandbox_command"] {
 		t.Fatal("expected sandbox command write/test tools in catalog")
 	}
+	if !seen["gm_emit_webhook_event"] || !seen["gm_webhooks_summary"] || !seen["gm_list_webhook_subscriptions"] {
+		t.Fatal("expected webhook platform tools in catalog")
+	}
 	if !strings.Contains(c.Agent.SystemPrompt, "gm_get_app_settings") {
 		t.Fatal("system_prompt should mention gm_get_app_settings")
 	}
 	if !strings.Contains(c.Agent.SystemPrompt, "gm_get_sandbox_command") {
 		t.Fatal("system_prompt should mention gm_get_sandbox_command")
+	}
+	if !strings.Contains(c.Agent.SystemPrompt, "gm_emit_webhook_event") {
+		t.Fatal("system_prompt should mention gm_emit_webhook_event")
 	}
 	var policy struct {
 		ToolCore []string `json:"tool_core"`
