@@ -1,7 +1,7 @@
 # GratiaMesh — Roadmap público
 
 > Resumen público del backlog. Detalle completo y estrategia: repositorio privado / `docs/private/`.
-> Última actualización: 2026-08-22.
+> Última actualización: 2026-08-30.
 
 ---
 
@@ -15,11 +15,12 @@
 | 4 | MCP dinámica + admin gate | Planificado |
 | 5 | Sandbox V1 + custom scripts | Planificado |
 | 6 | Grupos / PAR + NHI C grants | Planificado |
-| 7–14 | Tokens/OIDC, RBAC, financiación, … | Ver detalle privado |
+| — | **RBAC** (permisos, user groups, gate Admin UI) | **P0 activo** — [`PLAN_RBAC_AND_KEYCLOAK.md`](docs/PLAN_RBAC_AND_KEYCLOAK.md); OIDC después |
+| 7–14 | Tokens/tenant, financiación, … | Ver detalle privado |
 
 ## Estado del producto
 
-- Monolito Go (Chi + eino + Bifrost + PostgreSQL 17), UI Astro embebida.
+- Plataforma Go (Chi + eino + Bifrost + PostgreSQL 17), pods api/worker, UI Astro embebida.
 - OpenAI-compatible (`/v1/chat/completions`, `/v1/responses`), RAG híbrido, tools MCP/sandbox.
 - Detalle de features: [`STATUS.md`](STATUS.md).
 

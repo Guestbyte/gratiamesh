@@ -68,7 +68,21 @@ En G0 la importación es **manual** (CRUD API/UI); G2 añadirá Import/Export de
 
 ---
 
-## 5. Cuotas de tokens (alumnos)
+## 5. Roles y grupos (encaje RBAC)
+
+Hasta G1 el producto sigue con `admin`/`user`. El plan de permisos mapea el aula así:
+
+| Persona | Rol RBAC | Grupo típico | UI |
+|---------|----------|--------------|-----|
+| Coordinador / IT | `admin` | `coordinators` | `/v2` completo |
+| Docente | `developer` (+ recorte) o rol **custom** | `teachers` | `/v2` knowledge + agents |
+| Alumno | `operator` | `students` / `aula-*` | solo `/app` |
+
+Detalle: [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) **§1** (grill: sin rol system `teacher` en P0). Cuotas por rol/grupo: §6.
+
+---
+
+## 6. Cuotas de tokens (alumnos)
 
 Diseño: [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md).
 
@@ -84,7 +98,7 @@ Hasta entonces: limitar uso con rate limit global y supervisión docente.
 
 ---
 
-## 6. IA y menores
+## 7. IA y menores
 
 - No sustituir supervisión adulta en menores.
 - Evitar tools de email, SMS o navegación autónoma en cuentas `student` (preset `exam-mode`).
@@ -93,7 +107,7 @@ Hasta entonces: limitar uso con rate limit global y supervisión docente.
 
 ---
 
-## 7. Modo offline / modelos locales (orientación)
+## 8. Modo offline / modelos locales (orientación)
 
 GratiaMesh enruta inferencia vía **Bifrost**. Para modelos locales:
 
@@ -105,7 +119,7 @@ Reduce dependencia de nube y coste; requiere hardware adecuado. Detalle: [`docs/
 
 ---
 
-## 8. Checklist admin antes de abrir el aula
+## 9. Checklist admin antes de abrir el aula
 
 - [ ] Contraseña `root` cambiada
 - [ ] [`ETHICAL_USE.md`](ETHICAL_USE.md) leído y adaptado a la política del centro
@@ -116,7 +130,7 @@ Reduce dependencia de nube y coste; requiere hardware adecuado. Detalle: [`docs/
 
 ---
 
-## 9. ONG y PYME (variantes)
+## 10. ONG y PYME (variantes)
 
 | Perfil | Enfoque |
 |--------|---------|
@@ -125,7 +139,7 @@ Reduce dependencia de nube y coste; requiere hardware adecuado. Detalle: [`docs/
 
 ---
 
-## 10. Puente a Enterprise
+## 11. Puente a Enterprise
 
 Universidades públicas reguladas o centros con ENS: SSO (Keycloak), informes OWL/SHACL, multi-tenant — **GratiaMesh Enterprise**. Core basta para piloto pedagógico y primeros cursos.
 
