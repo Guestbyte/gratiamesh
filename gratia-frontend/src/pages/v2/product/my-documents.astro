@@ -1,0 +1,204 @@
+---
+import V2Layout from '@layouts/V2Layout.astro';
+import PageStyles from '@components/v2/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<V2Layout title="My Documents" activeSection="Product" activeRail="MyDocs">
+  <PageStyles />
+  <!-- My Documents v2 — RAG personal del usuario end-user (plan Q1.4 / G13). -->
+  <div class="g2-page" x-data="g2MyDocs()" x-init="load()">
+    <header class="g2-page__header">
+      <div>
+        <h1 class="g2-page__title" x-text="t('myDocuments.title', 'My Documents')"></h1>
+        <p class="g2-page__sub" x-text="t('myDocuments.subtitle', 'Your personal documents. Uploaded here, they are used as context for your chats.')"></p>
+      </div>
+      <div class="g2-header-actions">
+        <button type="button" class="g2-btn" @click="load()" data-testid="v2-mydocs-refresh">
+          ⟳ <span x-text="t('common.refresh', 'Refresh')"></span>
+        </button>
+        <button type="button" class="g2-btn g2-btn--primary" @click="pickFiles()" :disabled="uploading" data-testid="v2-mydocs-upload">
+          <span x-text="t('myDocuments.upload', 'Upload')"></span>
+        </button>
+      </div>
+    </header>
+
+    <div class="g2-callout" data-testid="v2-mydocs-ready-note">
+      <span x-text="t('myDocuments.backendNote', 'Personal document RAG is rolling out. Uploads will power retrieval in your chats once activated.')"></span>
+    </div>
+
+    <!-- Upload row -->
+    <div x-show="uploading" class="g2-sec">
+      <div class="g2-sec__body">
+        <p class="g2-field__hint" x-text="t('myDocuments.uploading', 'Uploading…')"></p>
+      </div>
+    </div>
+
+    <!-- Documents list -->
+    <div class="g2-sec" x-show="!loading">
+      <div class="g2-sec__head">
+        <div>
+          <h2 class="g2-sec__title" x-text="t('myDocuments.list', 'Documents')"></h2>
+          <p class="g2-sec__desc" x-text="t('myDocuments.listDesc', 'Files you have uploaded for personal RAG.')"></p>
+        </div>
+        <span class="g2-toolbar__count" x-text="documents.length + ' ' + (documents.length === 1 ? t('myDocuments.document', 'document') : t('myDocuments.documents', 'documents'))"></span>
+      </div>
+      <div class="g2-sec__body" x-show="!documents.length">
+        <p class="g2-empty" x-text="t('myDocuments.empty', 'No documents yet. Upload your first file to enable personal RAG.')"></p>
+      </div>
+      <div class="g2-table-wrap" x-show="documents.length">
+        <table class="g2-table" data-testid="v2-mydocs-table">
+          <thead>
+            <tr>
+              <th x-text="t('common.name', 'Name')"></th>
+              <th x-text="t('common.kind', 'Kind')"></th>
+              <th x-text="t('common.status', 'Status')"></th>
+              <th x-text="t('myDocuments.created', 'Created')"></th>
+              <th class="g2-table__th-actions"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="doc in documents" :key="doc.id">
+              <tr>
+                <td class="g2-cell-name g2-cell-trunc" x-text="doc.name"></td>
+                <td class="g2-cell-muted" x-text="doc.content_type || '—'"></td>
+                <td>
+                  <span class="g2-badge" :class="statusClass(doc.status)">
+                    <span x-text="statusLabel(doc.status)"></span>
+                  </span>
+                </td>
+                <td class="g2-cell-muted" x-text="fmtDate(doc.created_at)"></td>
+                <td class="g2-table__td-actions">
+                  <button
+                    type="button"
+                    class="g2-icon-btn g2-icon-btn--danger"
+                    @click="removeDoc(doc)"
+                    :title="t('common.delete', 'Delete')"
+                    data-testid="v2-mydocs-delete"
+                  >🗑</button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
+
+    <input
+      x-ref="fileInput"
+      type="file"
+      multiple
+      accept="image/*,.pdf,.txt,.md,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.json,.csv"
+      class="hidden"
+      @change="onFiles($event)"
+    />
+
+    <p x-show="error" class="g2-error" x-text="error" role="alert"></p>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      window.Alpine.data('g2MyDocs', () => ({
+        loading: true,
+        uploading: false,
+        documents: [],
+        error: '',
+        available: false,
+
+        t(key, fallback, params) {
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
+
+        statusClass(status) {
+          const map = { ready: 'g2-badge--success', error: 'g2-badge--danger', pending: 'g2-badge--neutral', extracting: 'g2-badge--warn', embedding: 'g2-badge--warn' };
+          return map[status] || 'g2-badge--neutral';
+        },
+        statusLabel(status) {
+          const map = { ready: this.t('myDocuments.statusReady', 'Ready'), pending: this.t('myDocuments.statusPending', 'Pending'), extracting: this.t('myDocuments.statusExtracting', 'Extracting'), embedding: this.t('myDocuments.statusEmbedding', 'Embedding'), error: this.t('myDocuments.statusError', 'Error') };
+          return map[status] || status || '—';
+        },
+
+        async load() {
+          this.loading = true;
+          this.error = '';
+          try {
+            const res = await fetch('/api/v1/chat/my-documents', { credentials: 'include' });
+            if (res.status === 404 || res.status === 405) {
+              // Endpoint not deployed yet (phase-in). UI stays usable as a
+              // preview while the backend lands.
+              this.available = false;
+              this.documents = [];
+              return;
+            }
+            if (!res.ok) throw new Error('unavailable');
+            const data = await res.json();
+            this.documents = (data && (data.documents || data)) || [];
+            this.available = true;
+          } catch (_e) {
+            this.available = false;
+          } finally {
+            this.loading = false;
+          }
+        },
+
+        pickFiles() {
+          const el = this.$refs && this.$refs.fileInput;
+          if (el) el.click();
+        },
+        onFiles(ev) {
+          const input = ev && ev.target;
+          const files = input && input.files ? [...input.files] : [];
+          if (files.length) this.uploadFiles(files);
+          if (input) input.value = '';
+        },
+        async uploadFiles(files) {
+          this.error = '';
+          this.uploading = true;
+          try {
+            for (const file of files) {
+              if (file.size > 25 * 1024 * 1024) { this.error = this.t('myDocuments.tooLarge', 'File too large (max 25 MB): ') + file.name; continue; }
+              const fd = new FormData();
+              fd.append('file', file);
+              const res = await fetch('/api/v1/chat/my-documents', { method: 'POST', body: fd, credentials: 'include' });
+              if (res.status === 404 || res.status === 405) {
+                this.error = this.t('myDocuments.notYetAvailable', 'Personal document upload is not enabled yet.');
+                break;
+              }
+              if (!res.ok) { this.error = this.t('myDocuments.uploadFailed', 'Could not upload: ') + file.name; continue; }
+              await this.load();
+            }
+          } catch (_e) {
+            this.error = this.t('myDocuments.uploadFailed', 'Could not upload file.');
+          } finally {
+            this.uploading = false;
+          }
+        },
+        async removeDoc(doc) {
+          const ok = await window.sofiaConfirm({
+            message: this.t('myDocuments.deleteConfirm', 'Delete this document? It will be removed from retrieval.'),
+            confirmText: this.t('common.delete', 'Delete'),
+            danger: true,
+          });
+          if (!ok) return;
+          this.error = '';
+          try {
+            const res = await fetch('/api/v1/chat/my-documents/' + doc.id, { method: 'DELETE', credentials: 'include' });
+            if (!res.ok) throw new Error('failed');
+            this.documents = this.documents.filter((d) => d.id !== doc.id);
+          } catch (_e) {
+            this.error = this.t('myDocuments.deleteFailed', 'Could not delete document.');
+          }
+        },
+
+        fmtDate(d) {
+          if (!d) return '—';
+          const dt = new Date(d);
+          return isNaN(dt) ? '—' : dt.toLocaleDateString();
+        },
+      }));
+    });
+  </script>
+</V2Layout>

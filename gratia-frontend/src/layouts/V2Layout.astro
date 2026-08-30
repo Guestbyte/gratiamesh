@@ -27,6 +27,7 @@ const { title, activeSection = 'Home', activeRail = '', requireAuth = true } = A
 // (Discover/Build/Operate/Manage) apuntan a Home hasta que exista su hub.
 const sections = [
   { id: 'Home', label: 'Home', href: '/v2/' },
+  { id: 'Product', label: 'Product', href: '/v2/product/overview' },
   { id: 'Discover', label: 'Discover', href: '/' },
   { id: 'Build', label: 'Build', href: '/' },
   { id: 'Operate', label: 'Operate', href: '/' },
@@ -38,6 +39,11 @@ const sections = [
 // navegan a Home (no existe la página aún / coming soon).
 const railItems: Record<string, { id: string; label: string; href: string; available: boolean }[]> = {
   Home: [],
+  Product: [
+    { id: 'Overview', label: 'Overview', href: '/v2/product/overview', available: true },
+    { id: 'Chat', label: 'Chat', href: '/app/', available: true },
+    { id: 'MyDocs', label: 'My Documents', href: '/v2/product/my-documents', available: true },
+  ],
   Discover: [
     { id: 'Overview', label: 'Overview', href: '/v2/discover/overview', available: true },
     { id: 'Knowledge', label: 'Knowledge', href: '/v2/discover/knowledge', available: true },
@@ -83,8 +89,9 @@ window.__i18nData = {
 // label del shell → clave i18n (los labels en build-time son inglés 'en').
 const i18nKeyOf = (label) => {
   const map = {
-    Home: 'common.home', Discover: 'common.discover', Build: 'common.build',
+    Home: 'common.home', Product: 'common.product', Discover: 'common.discover', Build: 'common.build',
     Operate: 'common.operate', Manage: 'common.manage', Overview: 'common.overview',
+    'My Documents': 'common.myDocuments', Chat: 'common.chatApp',
     Knowledge: 'common.knowledge', Datasources: 'common.datasources',
     'Data Retrievers': 'common.dataRetrievers', Models: 'common.models',
     Agents: 'common.agents', 'Data Agents': 'common.dataAgents', Tools: 'common.tools',
@@ -99,6 +106,7 @@ const i18nKeyOf = (label) => {
     'Log out': 'common.logOut', 'Projects': 'banner.projects', 'Search…': 'common.search',
     'Build Overview': 'buildOverview.title', 'Discover Overview': 'discoverOverview.title',
     'Operate Overview': 'operateOverview.title', 'Manage Overview': 'manageOverview.title',
+    'Product Overview': 'productOverview.title', 'My Documents': 'myDocuments.title',
   };
   return map[label] || '';
 };
