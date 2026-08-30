@@ -26,6 +26,10 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	queries := db.New(db.Pool)
 
+	if req.TokenQuota.Set && !requirePermission(w, r, queries, "agents.quota") {
+		return
+	}
+
 	indicator, err := resolveUniqueIndicator(ctx, queries, req.Name, req.Indicator)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/agents", err)
@@ -105,6 +109,10 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	queries := db.New(db.Pool)
+
+	if req.TokenQuota.Set && !requirePermission(w, r, queries, "agents.quota") {
+		return
+	}
 
 	existing, err := queries.GetAgentByID(ctx, id)
 	if err != nil {

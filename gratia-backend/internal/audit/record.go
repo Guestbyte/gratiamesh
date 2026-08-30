@@ -22,6 +22,8 @@ type Event struct {
 	ResourceName string
 	Summary      string
 	Detail       map[string]interface{}
+	// SkipOutbound skips EmitAuditRecorded (e.g. rbac.denied uses EventRbacDenied).
+	SkipOutbound bool
 }
 
 // Record inserts an audit event using the authenticated user from ctx when present.
@@ -58,6 +60,9 @@ func Record(ctx context.Context, q *db.Queries, ev Event) {
 	row, err := q.InsertAuditEvent(ctx, params)
 	if err != nil {
 		log.Printf("audit: insert failed action=%s resource=%s/%s: %v", ev.Action, ev.ResourceType, ev.ResourceID, err)
+		return
+	}
+	if ev.SkipOutbound {
 		return
 	}
 	webhooks.EmitAuditRecorded(ctx, row.ID, ev.Action, ev.ResourceType, ev.ResourceID, ev.ResourceName, ev.Summary)

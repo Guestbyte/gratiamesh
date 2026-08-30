@@ -10,6 +10,7 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/extraction"
 	"gratia/internal/httpx"
+	"gratia/internal/rbac"
 
 	"github.com/google/uuid"
 )
@@ -144,9 +145,8 @@ func hasBrandingAvatar(row db.GratiaAppSetting) bool {
 	return len(row.BrandingAvatarData) > 0
 }
 
-// requireAdmin loads the caller from context and writes a 401/403 response
-// when the user is missing or not an admin. Shared with the users package
-// for endpoints reserved to administrators.
+// requireAdmin loads the caller and requires ui.admin_access (route middleware
+// enforces fine-grained codes; this helper remains for handler-level checks).
 func requireAdmin(w http.ResponseWriter, r *http.Request, queries *db.Queries) (db.GratiaUser, bool) {
 	userID, err := auth.CurrentUserID(r.Context())
 	if err != nil {
@@ -163,7 +163,8 @@ func requireAdmin(w http.ResponseWriter, r *http.Request, queries *db.Queries) (
 		httpx.WriteError(w, http.StatusUnauthorized, "user not found")
 		return db.GratiaUser{}, false
 	}
-	if user.Role != "admin" {
+	ok, err := rbac.New(queries).HasPermission(r.Context(), id, rbac.PermUIAdminAccess)
+	if err != nil || !ok {
 		httpx.WriteError(w, http.StatusForbidden, "admin required")
 		return db.GratiaUser{}, false
 	}

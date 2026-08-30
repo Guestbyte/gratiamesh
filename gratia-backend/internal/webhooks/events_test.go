@@ -7,7 +7,7 @@ func TestValidateSubscriptionEvents(t *testing.T) {
 	if err := ValidateSubscriptionEvents(nil); err == nil {
 		t.Fatal("empty events should fail")
 	}
-	if err := ValidateSubscriptionEvents([]string{EventBackgroundJobFailed, EventAuditRecorded}); err != nil {
+	if err := ValidateSubscriptionEvents([]string{EventBackgroundJobFailed, EventAuditRecorded, EventRbacDenied}); err != nil {
 		t.Fatalf("new catalog events: %v", err)
 	}
 	if err := ValidateSubscriptionEvents([]string{"not.a.real.event"}); err == nil {

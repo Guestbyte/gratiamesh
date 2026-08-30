@@ -4,7 +4,7 @@
 >
 > Alineado con `DIFY_VS_GRATIAMESH_ANALYSIS.md` §11.7 · `docs/private/TODO.md` · NN 01 (PAR ≠ este plan) · NN 24 (checklist IdP) · [`PLAN_AGENT_IDENTITY.md`](PLAN_AGENT_IDENTITY.md) (NHI ≠ rol humano).
 
-**Estado:** **P0a implementado** (mig `00071` + `internal/rbac` + seed; 2026-08-31) · grill pausado · siguiente: **P0b** (`RequirePerm`)  
+**Estado:** **P0b implementado** (RequirePerm fino + deny audit + EventRbacDenied; 2026-08-31) · siguiente: **P0c** (UI gate/nav/forms/`/me`)  
 **Prioridad:** 🔴 **P0 producto** — recuperar ya (antes OIDC “completo”)  
 **Complejidad:** `L`–`XL` por fases (ver §11) · **Riesgo:** alto (authz en ~todas las rutas) · **Superficie:** `auth/`, `rbac/`, `handlers/`, `migrations/`, `v2` shell · platform tools · audit/webhooks  
 

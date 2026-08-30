@@ -28,7 +28,7 @@ func (s *Server) registerDatasourceRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/datasources", deps.withAdmin(http.HandlerFunc(handlers.CreateDatasource)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/datasources", deps.withPerm("datasources.create")(http.HandlerFunc(handlers.CreateDatasource)), &docs.Route{
 		Summary:     "Crear datasource",
 		Description: "Crea un nuevo datasource.",
 		OperationID: "createDatasource",
@@ -55,7 +55,7 @@ func (s *Server) registerDatasourceRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPut, "/api/v1/datasources/{id}", deps.withAdmin(http.HandlerFunc(handlers.UpdateDatasource)), &docs.Route{
+	s.registerRoute(http.MethodPut, "/api/v1/datasources/{id}", deps.withPerm("datasources.update")(http.HandlerFunc(handlers.UpdateDatasource)), &docs.Route{
 		Summary:     "Actualizar datasource",
 		Description: "Modifica un datasource existente.",
 		OperationID: "updateDatasource",
@@ -69,7 +69,7 @@ func (s *Server) registerDatasourceRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodDelete, "/api/v1/datasources/{id}", deps.withAdmin(http.HandlerFunc(handlers.DeleteDatasource)), &docs.Route{
+	s.registerRoute(http.MethodDelete, "/api/v1/datasources/{id}", deps.withPerm("datasources.delete")(http.HandlerFunc(handlers.DeleteDatasource)), &docs.Route{
 		Summary:     "Eliminar datasource",
 		Description: "Elimina un datasource.",
 		OperationID: "deleteDatasource",
@@ -82,7 +82,7 @@ func (s *Server) registerDatasourceRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/datasources/{id}/probe", deps.withAdmin(http.HandlerFunc(handlers.ProbeDatasource)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/datasources/{id}/probe", deps.withPerm("datasources.probe")(http.HandlerFunc(handlers.ProbeDatasource)), &docs.Route{
 		Summary:     "Probar datasource",
 		Description: "Verifica conectividad del datasource.",
 		OperationID: "probeDatasource",
@@ -107,7 +107,7 @@ func (s *Server) registerDatasourceRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodPost, "/api/v1/data-retrievers", deps.withAdmin(http.HandlerFunc(handlers.CreateDataRetriever)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/data-retrievers", deps.withPerm("data_retrievers.create")(http.HandlerFunc(handlers.CreateDataRetriever)), &docs.Route{
 		Summary:     "Crear data retriever",
 		Description: "Crea una nueva configuraci?n de ingesta vinculada a un datasource y knowledge.",
 		OperationID: "createDataRetriever",
@@ -132,7 +132,7 @@ func (s *Server) registerDatasourceRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodPut, "/api/v1/data-retrievers/{id}", deps.withAdmin(http.HandlerFunc(handlers.UpdateDataRetriever)), &docs.Route{
+	s.registerRoute(http.MethodPut, "/api/v1/data-retrievers/{id}", deps.withPerm("data_retrievers.update")(http.HandlerFunc(handlers.UpdateDataRetriever)), &docs.Route{
 		Summary:     "Actualizar data retriever",
 		Description: "Modifica una configuraci?n de ingesta existente.",
 		OperationID: "updateDataRetriever",
@@ -145,7 +145,7 @@ func (s *Server) registerDatasourceRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodDelete, "/api/v1/data-retrievers/{id}", deps.withAdmin(http.HandlerFunc(handlers.DeleteDataRetriever)), &docs.Route{
+	s.registerRoute(http.MethodDelete, "/api/v1/data-retrievers/{id}", deps.withPerm("data_retrievers.delete")(http.HandlerFunc(handlers.DeleteDataRetriever)), &docs.Route{
 		Summary:     "Eliminar data retriever",
 		Description: "Elimina una configuraci?n de ingesta.",
 		OperationID: "deleteDataRetriever",
@@ -157,7 +157,7 @@ func (s *Server) registerDatasourceRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodPost, "/api/v1/data-retrievers/{id}/sync", deps.withAdmin(http.HandlerFunc(handlers.SyncDataRetriever)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/data-retrievers/{id}/sync", deps.withPerm("data_retrievers.sync")(http.HandlerFunc(handlers.SyncDataRetriever)), &docs.Route{
 		Summary:     "Sincronizar data retriever",
 		Description: "Encola un trabajo de ingesta para el retriever especificado.",
 		OperationID: "syncDataRetriever",

@@ -9,6 +9,7 @@ import (
 	"gratia/internal/audit"
 	"gratia/internal/auth"
 	"gratia/internal/db"
+	"gratia/internal/rbac"
 	"gratia/internal/toolgroups"
 	"gratia/internal/tools"
 
@@ -41,7 +42,9 @@ func requireAdmin(ctx context.Context, queries *db.Queries) error {
 	if err != nil || !user.Enabled {
 		return fmt.Errorf("admin required: user not found")
 	}
-	if user.Role != "admin" {
+	svc := rbac.New(queries)
+	ok, err := svc.HasPermission(ctx, id, rbac.PermUIAdminAccess)
+	if err != nil || !ok {
 		return fmt.Errorf("admin required")
 	}
 	return nil

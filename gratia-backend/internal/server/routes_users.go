@@ -32,7 +32,7 @@ func (s *Server) registerUserRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/users", deps.withAdmin(http.HandlerFunc(handlers.CreateUser)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/users", deps.withPerm("users.manage")(http.HandlerFunc(handlers.CreateUser)), &docs.Route{
 		Summary:     "Crear usuario",
 		Description: "Crea un usuario y su API key por defecto (solo admin).",
 		OperationID: "createUser",
@@ -45,7 +45,7 @@ func (s *Server) registerUserRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/users", deps.withAdmin(http.HandlerFunc(handlers.ListUsers)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/users", deps.withPerm("users.read")(http.HandlerFunc(handlers.ListUsers)), &docs.Route{
 		Summary:     "Listar usuarios",
 		Description: "Devuelve la lista de usuarios registrados.",
 		OperationID: "listUsers",
@@ -57,7 +57,7 @@ func (s *Server) registerUserRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/users/{id}/api-key/regenerate", deps.withAdmin(http.HandlerFunc(handlers.RegenerateUserAPIKey)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/users/{id}/api-key/regenerate", deps.withPerm("users.manage")(http.HandlerFunc(handlers.RegenerateUserAPIKey)), &docs.Route{
 		Summary:     "Regenerar API key de usuario",
 		Description: "Invalida las claves activas del usuario y devuelve una nueva (solo admin, visible una vez).",
 		OperationID: "regenerateUserAPIKey",
@@ -72,9 +72,9 @@ func (s *Server) registerUserRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/users/{id}/usage", deps.withAdmin(http.HandlerFunc(handlers.UserUsage)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/users/{id}/usage", deps.withPerm("users.read")(http.HandlerFunc(handlers.UserUsage)), nil)
 
-	s.registerRoute(http.MethodGet, "/api/v1/users/{id}", deps.withAdmin(http.HandlerFunc(handlers.GetUser)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/users/{id}", deps.withPerm("users.read")(http.HandlerFunc(handlers.GetUser)), &docs.Route{
 		Summary:     "Obtener usuario",
 		Description: "Devuelve el detalle de un usuario.",
 		OperationID: "getUser",
@@ -88,7 +88,7 @@ func (s *Server) registerUserRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPut, "/api/v1/users/{id}", deps.withAdmin(http.HandlerFunc(handlers.UpdateUser)), &docs.Route{
+	s.registerRoute(http.MethodPut, "/api/v1/users/{id}", deps.withPerm("users.manage")(http.HandlerFunc(handlers.UpdateUser)), &docs.Route{
 		Summary:     "Actualizar usuario",
 		Description: "Modifica los datos de un usuario.",
 		OperationID: "updateUser",
@@ -103,7 +103,7 @@ func (s *Server) registerUserRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodDelete, "/api/v1/users/{id}", deps.withAdmin(http.HandlerFunc(handlers.DeleteUser)), &docs.Route{
+	s.registerRoute(http.MethodDelete, "/api/v1/users/{id}", deps.withPerm("users.manage")(http.HandlerFunc(handlers.DeleteUser)), &docs.Route{
 		Summary:     "Eliminar usuario",
 		Description: "Elimina un usuario del sistema.",
 		OperationID: "deleteUser",

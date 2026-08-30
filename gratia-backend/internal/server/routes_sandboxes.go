@@ -47,7 +47,7 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized:   docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodPost, "/api/v1/sandboxes", deps.withAdmin(http.HandlerFunc(handlers.CreateSandbox)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/sandboxes", deps.withPerm("sandboxes.create")(http.HandlerFunc(handlers.CreateSandbox)), &docs.Route{
 		Summary:     "Crear sandbox",
 		OperationID: "createSandbox",
 		Tags:        []string{"Sandboxes"},
@@ -70,7 +70,7 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodPut, "/api/v1/sandboxes/{id}", deps.withAdmin(http.HandlerFunc(handlers.UpdateSandbox)), &docs.Route{
+	s.registerRoute(http.MethodPut, "/api/v1/sandboxes/{id}", deps.withPerm("sandboxes.update")(http.HandlerFunc(handlers.UpdateSandbox)), &docs.Route{
 		Summary:     "Actualizar sandbox",
 		OperationID: "updateSandbox",
 		Tags:        []string{"Sandboxes"},
@@ -82,7 +82,7 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodDelete, "/api/v1/sandboxes/{id}", deps.withAdmin(http.HandlerFunc(handlers.DeleteSandbox)), &docs.Route{
+	s.registerRoute(http.MethodDelete, "/api/v1/sandboxes/{id}", deps.withPerm("sandboxes.delete")(http.HandlerFunc(handlers.DeleteSandbox)), &docs.Route{
 		Summary:     "Eliminar sandbox",
 		OperationID: "deleteSandbox",
 		Tags:        []string{"Sandboxes"},
@@ -93,7 +93,7 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/publish", deps.withAdmin(http.HandlerFunc(handlers.PublishSandbox)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/publish", deps.withPerm("sandboxes.publish")(http.HandlerFunc(handlers.PublishSandbox)), &docs.Route{
 		Summary:     "Publicar sandbox",
 		Description: "Genera snapshot de comandos habilitados para el runner MCP.",
 		OperationID: "publishSandbox",
@@ -116,7 +116,7 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/commands", deps.withAdmin(http.HandlerFunc(handlers.CreateSandboxCommand)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/commands", deps.withPerm("sandboxes.commands")(http.HandlerFunc(handlers.CreateSandboxCommand)), &docs.Route{
 		Summary:     "Crear comando sandbox",
 		OperationID: "createSandboxCommand",
 		Tags:        []string{"Sandboxes"},
@@ -128,7 +128,7 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/commands/validate", deps.withAdmin(http.HandlerFunc(handlers.ValidateSandboxCommand)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/commands/validate", deps.withPerm("sandboxes.commands")(http.HandlerFunc(handlers.ValidateSandboxCommand)), &docs.Route{
 		Summary:     "Validar código de comando (dry-run script_policy)",
 		OperationID: "validateSandboxCommand",
 		Tags:        []string{"Sandboxes"},
@@ -141,7 +141,7 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodPut, "/api/v1/sandboxes/{id}/commands/{commandId}", deps.withAdmin(http.HandlerFunc(handlers.UpdateSandboxCommand)), &docs.Route{
+	s.registerRoute(http.MethodPut, "/api/v1/sandboxes/{id}/commands/{commandId}", deps.withPerm("sandboxes.commands")(http.HandlerFunc(handlers.UpdateSandboxCommand)), &docs.Route{
 		Summary:     "Actualizar comando sandbox",
 		OperationID: "updateSandboxCommand",
 		Tags:        []string{"Sandboxes"},
@@ -153,7 +153,7 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodDelete, "/api/v1/sandboxes/{id}/commands/{commandId}", deps.withAdmin(http.HandlerFunc(handlers.DeleteSandboxCommand)), &docs.Route{
+	s.registerRoute(http.MethodDelete, "/api/v1/sandboxes/{id}/commands/{commandId}", deps.withPerm("sandboxes.commands")(http.HandlerFunc(handlers.DeleteSandboxCommand)), &docs.Route{
 		Summary:     "Eliminar comando sandbox",
 		OperationID: "deleteSandboxCommand",
 		Tags:        []string{"Sandboxes"},
@@ -164,7 +164,7 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/deploy", deps.withAdmin(http.HandlerFunc(handlers.DeploySandbox)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/deploy", deps.withPerm("sandboxes.deploy")(http.HandlerFunc(handlers.DeploySandbox)), &docs.Route{
 		Summary:     "Desplegar sandbox MCP en K8s",
 		OperationID: "deploySandbox",
 		Tags:        []string{"Sandboxes"},
@@ -176,7 +176,7 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized:   docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/stop", deps.withAdmin(http.HandlerFunc(handlers.StopSandbox)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/stop", deps.withPerm("sandboxes.runtime")(http.HandlerFunc(handlers.StopSandbox)), &docs.Route{
 		Summary:     "Detener sandbox MCP (scale 0)",
 		OperationID: "stopSandbox",
 		Tags:        []string{"Sandboxes"},
@@ -187,7 +187,7 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/restart", deps.withAdmin(http.HandlerFunc(handlers.RestartSandbox)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/restart", deps.withPerm("sandboxes.runtime")(http.HandlerFunc(handlers.RestartSandbox)), &docs.Route{
 		Summary:     "Reiniciar pods del sandbox MCP",
 		OperationID: "restartSandbox",
 		Tags:        []string{"Sandboxes"},
@@ -198,7 +198,7 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodGet, "/api/v1/sandboxes/{id}/logs", deps.withAdmin(http.HandlerFunc(handlers.SandboxLogs)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/sandboxes/{id}/logs", deps.withPerm("sandboxes.logs")(http.HandlerFunc(handlers.SandboxLogs)), &docs.Route{
 		Summary:     "Logs del pod MCP del sandbox",
 		OperationID: "sandboxLogs",
 		Tags:        []string{"Sandboxes"},
@@ -209,7 +209,7 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/commands/{commandId}/test", deps.withAdmin(http.HandlerFunc(handlers.TestSandboxCommand)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/commands/{commandId}/test", deps.withPerm("sandboxes.invoke")(http.HandlerFunc(handlers.TestSandboxCommand)), &docs.Route{
 		Summary:     "Probar comando MCP directamente",
 		OperationID: "testSandboxCommand",
 		Tags:        []string{"Sandboxes"},
@@ -222,7 +222,7 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodGet, "/api/v1/tool-invocations", deps.withAdmin(http.HandlerFunc(handlers.ListToolInvocations)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/tool-invocations", deps.withPerm("tools.read")(http.HandlerFunc(handlers.ListToolInvocations)), &docs.Route{
 		Summary:     "Listar invocaciones de tools (auditoría)",
 		OperationID: "listToolInvocations",
 		Tags:        []string{"Tools"},
