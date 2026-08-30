@@ -24,6 +24,12 @@ type Options struct {
 	// Emit, when non-nil, is called for every chunk the runner produces.
 	Stream bool
 	Emit   func(*schema.Message)
+	// ExtraUserKnowledgeIDs are user-owned knowledge collection IDs to
+	// merge into the root agent's retriever scope (Mis Documentos / Q1.4).
+	// They are NEVER taken from the client: the handler resolves them from
+	// the authenticated user's owner_user_id. Only applied at the root
+	// agent — not propagated to subagents.
+	ExtraUserKnowledgeIDs []uuid.UUID
 }
 
 // Run executes one synchronous agent invocation based on orchestration mode

@@ -19,6 +19,7 @@ import (
 // scoped, stable subset here for the end-user product.
 func (s *Server) registerChatRoutes(deps routeDeps) {
 	sessionIDParam := docs.PathParam("id", "Session identifier")
+	documentIDParam := docs.PathParam("id", "Personal document identifier")
 
 	s.registerRoute(http.MethodGet, "/api/v1/chat/sessions", deps.withAuth(http.HandlerFunc(handlers.ListChatSessions)), &docs.Route{
 		Summary:     "List chat sessions",
@@ -124,6 +125,57 @@ func (s *Server) registerChatRoutes(deps routeDeps) {
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Truncated", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/chat/my-documents", deps.withAuth(http.HandlerFunc(handlers.UploadMyKnowledge)), &docs.Route{
+		Summary:     "Upload personal document",
+		Description: "Uploads a document to the authenticated user's personal RAG corpus (Mis Documentos).",
+		OperationID: "uploadMyDocument",
+		Tags:        []string{"Chat"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusAccepted:     {Description: "Queued for ingest", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/chat/my-documents", deps.withAuth(http.HandlerFunc(handlers.ListMyKnowledge)), &docs.Route{
+		Summary:     "List personal documents",
+		Description: "Lists the authenticated user's personal documents.",
+		OperationID: "listMyDocuments",
+		Tags:        []string{"Chat"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Document collection", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/chat/my-documents/{id}/file", deps.withAuth(http.HandlerFunc(handlers.GetMyKnowledgeFile)), &docs.Route{
+		Summary:     "Download/preview personal document",
+		Description: "Streams a personal document (inline preview for images/PDF; ?download=1 forces a download).",
+		OperationID: "getMyDocumentFile",
+		Tags:        []string{"Chat"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{documentIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "File stream"},
+			http.StatusNotFound:     {Description: "Not found", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodDelete, "/api/v1/chat/my-documents/{id}", deps.withAuth(http.HandlerFunc(handlers.DeleteMyKnowledge)), &docs.Route{
+		Summary:     "Delete personal document",
+		Description: "Deletes the authenticated user's personal document (row + object storage).",
+		OperationID: "deleteMyDocument",
+		Tags:        []string{"Chat"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Deleted", Value: docs.GenericObject()},
+			http.StatusNotFound:     {Description: "Not found", Value: docs.ErrorSchema()},
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})

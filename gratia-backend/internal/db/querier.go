@@ -116,6 +116,7 @@ type Querier interface {
 	CreateKnowledge(ctx context.Context, arg CreateKnowledgeParams) (GratiaKnowledge, error)
 	CreateKnowledgeCollection(ctx context.Context, arg CreateKnowledgeCollectionParams) (GratiaKnowledge, error)
 	CreateKnowledgeDocument(ctx context.Context, arg CreateKnowledgeDocumentParams) (GratiaKnowledgeDocument, error)
+	CreateKnowledgeForOwner(ctx context.Context, arg CreateKnowledgeForOwnerParams) (GratiaKnowledge, error)
 	CreateLLM(ctx context.Context, arg CreateLLMParams) (GratiaLLM, error)
 	CreateLLMProvider(ctx context.Context, arg CreateLLMProviderParams) (GratiaLLMProvider, error)
 	CreateMCPServer(ctx context.Context, arg CreateMCPServerParams) (GratiaMCPServer, error)
@@ -146,6 +147,7 @@ type Querier interface {
 	DeleteGraphEdge(ctx context.Context, arg DeleteGraphEdgeParams) error
 	DeleteGraphNode(ctx context.Context, arg DeleteGraphNodeParams) error
 	DeleteKnowledge(ctx context.Context, id uuid.UUID) (pgtype.Text, error)
+	DeleteKnowledgeByOwner(ctx context.Context, arg DeleteKnowledgeByOwnerParams) (pgtype.Text, error)
 	DeleteKnowledgeDocument(ctx context.Context, id uuid.UUID) (pgtype.Text, error)
 	DeleteLLM(ctx context.Context, id uuid.UUID) error
 	DeleteLLMProvider(ctx context.Context, id uuid.UUID) error
@@ -202,6 +204,7 @@ type Querier interface {
 	GetGraphNodeByID(ctx context.Context, arg GetGraphNodeByIDParams) (GratiaKnowledgeGraphNode, error)
 	GetGraphNodeByName(ctx context.Context, arg GetGraphNodeByNameParams) (GratiaKnowledgeGraphNode, error)
 	GetKnowledgeByID(ctx context.Context, id uuid.UUID) (GratiaKnowledge, error)
+	GetKnowledgeByOwner(ctx context.Context, arg GetKnowledgeByOwnerParams) (GratiaKnowledge, error)
 	GetKnowledgeBySlug(ctx context.Context, slug string) (GratiaKnowledge, error)
 	GetKnowledgeDocumentByID(ctx context.Context, id uuid.UUID) (GratiaKnowledgeDocument, error)
 	GetKnowledgeDocumentBySourceURI(ctx context.Context, arg GetKnowledgeDocumentBySourceURIParams) (GratiaKnowledgeDocument, error)
@@ -302,6 +305,7 @@ type Querier interface {
 	ListGraphNodesForRender(ctx context.Context, arg ListGraphNodesForRenderParams) ([]ListGraphNodesForRenderRow, error)
 	ListIngestJobStatesForKnowledge(ctx context.Context, knowledgeID uuid.UUID) ([]ListIngestJobStatesForKnowledgeRow, error)
 	ListKnowledge(ctx context.Context, arg ListKnowledgeParams) ([]GratiaKnowledge, error)
+	ListKnowledgeByOwner(ctx context.Context, arg ListKnowledgeByOwnerParams) ([]GratiaKnowledge, error)
 	ListKnowledgeChunkStorageStats(ctx context.Context, dollar_1 []uuid.UUID) ([]ListKnowledgeChunkStorageStatsRow, error)
 	ListKnowledgeDocumentStorageStats(ctx context.Context, dollar_1 []uuid.UUID) ([]ListKnowledgeDocumentStorageStatsRow, error)
 	ListKnowledgeDocuments(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaKnowledgeDocument, error)
@@ -315,6 +319,7 @@ type Querier interface {
 	ListKnowledgeEmbeddingStorageStats(ctx context.Context, dollar_1 []uuid.UUID) ([]ListKnowledgeEmbeddingStorageStatsRow, error)
 	ListKnowledgeForLLM(ctx context.Context, embeddingLlmID uuid.NullUUID) ([]ListKnowledgeForLLMRow, error)
 	ListKnowledgeIndexRuns(ctx context.Context, arg ListKnowledgeIndexRunsParams) ([]GratiaKnowledgeIndexRun, error)
+	ListKnowledgeOwnerIDs(ctx context.Context, ownerUserID uuid.NullUUID) ([]uuid.UUID, error)
 	ListKnowledgeSourceTypesByIDs(ctx context.Context, ids []uuid.UUID) ([]ListKnowledgeSourceTypesByIDsRow, error)
 	ListLLMProviders(ctx context.Context) ([]GratiaLLMProvider, error)
 	ListLLMs(ctx context.Context) ([]GratiaLLM, error)

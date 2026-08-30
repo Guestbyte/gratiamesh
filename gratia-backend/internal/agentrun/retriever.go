@@ -12,6 +12,8 @@ import (
 	"gratia/internal/llmgateway"
 	"gratia/internal/repository/vectorrepo"
 	"gratia/internal/retrieval"
+
+	"github.com/google/uuid"
 )
 
 // ErrEmbedderUnavailable signals that the agent has knowledge bases linked
@@ -23,15 +25,23 @@ var ErrEmbedderUnavailable = errors.New("embedding service unavailable")
 // BuildRetriever constructs the hybrid vector + lexical retriever used by
 // the default RAG tool. Returns (nil, nil) when the agent has no vector
 // knowledge attached — including graph-only agents.
-func BuildRetriever(ctx context.Context, queries *db.Queries, agent db.GratiaAgent) (*retrieval.EinoHybridRetriever, error) {
-	if len(agent.KnowledgeIds) == 0 {
+//
+// extraKnowledgeIDs optionally extends the agent's knowledge scope with
+// user-owned collections (Mis Documentos). The caller must derive them from
+// the authenticated user (never from the client).
+func BuildRetriever(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, extraKnowledgeIDs ...[]uuid.UUID) (*retrieval.EinoHybridRetriever, error) {
+	knowledgeIDs := agent.KnowledgeIds
+	for _, extra := range extraKnowledgeIDs {
+		knowledgeIDs = unionUUIDs(knowledgeIDs, extra)
+	}
+	if len(knowledgeIDs) == 0 {
 		return nil, nil
 	}
 	if db.Pool == nil {
 		return nil, errors.New("db pool not initialised")
 	}
 
-	vectorIDs, _, err := graphsvc.PartitionKnowledgeIDs(ctx, queries, agent.KnowledgeIds)
+	vectorIDs, _, err := graphsvc.PartitionKnowledgeIDs(ctx, queries, knowledgeIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -61,4 +71,32 @@ func BuildRetriever(ctx context.Context, queries *db.Queries, agent db.GratiaAge
 		opts.Reranker = llmgateway.NewCohereRerankerFromEnv()
 	}
 	return retrieval.NewEinoHybridRetrieverWithOptions(opts)
+}
+
+// unionUUIDs returns the union of a and b preserving order and dropping
+// duplicates. b is appended only when its ids are not already present.
+func unionUUIDs(a, b []uuid.UUID) []uuid.UUID {
+	if len(a) == 0 {
+		return b
+	}
+	if len(b) == 0 {
+		return a
+	}
+	seen := make(map[uuid.UUID]struct{}, len(a)+len(b))
+	out := make([]uuid.UUID, 0, len(a)+len(b))
+	for _, id := range a {
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	for _, id := range b {
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	return out
 }

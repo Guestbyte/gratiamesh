@@ -3,6 +3,36 @@ INSERT INTO gratia.knowledge (name, slug, description, content_type, file_name, 
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 RETURNING *;
 
+-- name: CreateKnowledgeForOwner :one
+INSERT INTO gratia.knowledge (
+    name, slug, description, content_type, file_name, file_size, source_type,
+    s3_prefix, s3_bucket, embedding_llm_id, owner_user_id
+)
+VALUES (
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+)
+RETURNING *;
+
+-- name: ListKnowledgeByOwner :many
+SELECT * FROM gratia.knowledge
+WHERE owner_user_id = $1
+ORDER BY created_at DESC
+LIMIT $2 OFFSET $3;
+
+-- name: GetKnowledgeByOwner :one
+SELECT * FROM gratia.knowledge
+WHERE id = $1 AND owner_user_id = $2;
+
+-- name: DeleteKnowledgeByOwner :one
+DELETE FROM gratia.knowledge
+WHERE id = $1 AND owner_user_id = $2
+RETURNING storage_key;
+
+-- name: ListKnowledgeOwnerIDs :many
+SELECT id FROM gratia.knowledge
+WHERE owner_user_id = $1
+ORDER BY created_at DESC;
+
 -- name: CreateKnowledgeCollection :one
 INSERT INTO gratia.knowledge (
     name, slug, description, source_type, s3_prefix, s3_bucket, embedding_llm_id, status,
