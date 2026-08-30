@@ -711,6 +711,13 @@ type GratiaMCPServer struct {
 	UpdatedAt pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 }
 
+type GratiaPermission struct {
+	ID           uuid.UUID `db:"id" json:"id"`
+	Code         string    `db:"code" json:"code"`
+	Description  string    `db:"description" json:"description"`
+	AssignableTo string    `db:"assignable_to" json:"assignableTo"`
+}
+
 type GratiaPiiRegistry struct {
 	ID            uuid.UUID          `db:"id" json:"id"`
 	KnowledgeID   uuid.NullUUID      `db:"knowledge_id" json:"knowledgeId"`
@@ -738,6 +745,19 @@ type GratiaResponseRecord struct {
 	MessagesAfter  []byte             `db:"messages_after" json:"messagesAfter"`
 	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	ExpiresAt      pgtype.Timestamptz `db:"expires_at" json:"expiresAt"`
+}
+
+type GratiaRole struct {
+	ID          uuid.UUID          `db:"id" json:"id"`
+	Name        string             `db:"name" json:"name"`
+	Description string             `db:"description" json:"description"`
+	IsSystem    bool               `db:"is_system" json:"isSystem"`
+	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
+type GratiaRolePermission struct {
+	RoleID       uuid.UUID `db:"role_id" json:"roleId"`
+	PermissionID uuid.UUID `db:"permission_id" json:"permissionId"`
 }
 
 type GratiaSandbox struct {
@@ -874,6 +894,14 @@ type GratiaUser struct {
 	TokenQuota   []byte             `db:"token_quota" json:"tokenQuota"`
 	// End-user chat preferences (theme, locale, default_agent_id). See docs/PLAN_END_USER_CHAT.md P1.
 	Preferences []byte `db:"preferences" json:"preferences"`
+	AuthMethod  string `db:"auth_method" json:"authMethod"`
+}
+
+type GratiaUserRole struct {
+	UserID    uuid.UUID          `db:"user_id" json:"userId"`
+	RoleID    uuid.UUID          `db:"role_id" json:"roleId"`
+	GrantedAt pgtype.Timestamptz `db:"granted_at" json:"grantedAt"`
+	GrantedBy uuid.NullUUID      `db:"granted_by" json:"grantedBy"`
 }
 
 type GratiaWebhookDelivery struct {
