@@ -64,6 +64,7 @@ Migración `00050_tool_type_platform.sql` admite `tool_type='platform'`.
 | `gm_get_mcp` | `mcp.get` | MCP server |
 | `gm_sandbox_logs` | `sandboxes.logs` | Logs del sandbox |
 | `gm_list_platform_actions` | `platform.actions` | Actions registradas |
+| `gm_discover_tools` | `tools.discover` | Tool RAG: busca catálogo effective; **inyecta schemas mid-run** |
 | `gm_list_tool_groups` | `tool_groups.list` | Grupos |
 | `gm_get_tool_group` | `tool_groups.get` | Grupo + tools miembro |
 | `gm_list_agent_tool_groups` | `agents.list_tool_groups` | Grupos bound a un agente |

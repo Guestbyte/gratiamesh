@@ -266,7 +266,7 @@ El admin define (ficha agente / JSON) una **context policy**, por ejemplo:
 
 - [ ] **T2.1** Tabla `tool_embeddings` + job reembed al cambiar description/schema.
 - [x] **T2.2** `BuildToolset(..., userQuery)` → core ∪ top-k; `tool_retrieval: off|core_only|semantic`.
-- [ ] **T2.3** `discover_tools` / `gm_discover_tools` para ampliar mid-run.
+- [x] **T2.3** `discover_tools` / `gm_discover_tools` para ampliar mid-run (inject schemas en el mismo ReAct).
 - [x] **T2.4** Defaults seed/catalog `gratia-assistant` (`tool_core` + `semantic`, top-k 8).
 - [ ] **T2.5** Eval harness: accuracy tool-call con catálogo ≥50 tools.
 
@@ -334,6 +334,6 @@ El admin define (ficha agente / JSON) una **context policy**, por ejemplo:
 | `gm_create/update_agent` + `context_policy` (T1.9) | ✅ | platform `manage_agents.go` |
 | Botón playground compact (T3.2) | ✅ | `POST …/playground/sessions/{id}/compact` |
 | E2E Playwright sesión larga + tool dumps | ⏳ | opcional; smoke manual playground |
-| `discover_tools` mid-run (T2.3) | ✅ | `gm_discover_tools` · catálogo catalog.json |
+| `discover_tools` mid-run (T2.3) | ✅ | `gm_discover_tools` en catalog + **inject mid-run** (`SupervisorGraph.applyDiscoverExpand`) |
 
 **No bloqueante hoy:** el assistant ya arranca con policy semantic + core; la compactación runtime aplica sin tool del modelo.

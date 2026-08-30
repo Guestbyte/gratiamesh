@@ -125,7 +125,7 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 	}
 
 	userQuery := resolveUserQuery(ctx, opts, seedMsgs)
-	toolList, _ := BuildToolset(ctx, queries, agent, retriever, nil, opts.RunID, userQuery)
+	toolList, fullCatalog, _ := BuildToolset(ctx, queries, agent, retriever, nil, opts.RunID, userQuery)
 	modelWithTools := bindTools(chatModel, toolList)
 
 	store := opts.Store
@@ -138,20 +138,22 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 	budget, _ := guardrails.ParseRunBudget(agent.RunBudget)
 	pol, _ := contextpolicy.Parse(agent.ContextPolicy)
 	supervisor := agents.NewSupervisorGraph(agents.SupervisorConfig{
-		AgentID:            agent.ID,
-		AgentName:          agent.Name,
-		SystemPrompt:       sysPrompt,
-		Tools:              toolList,
-		SubAgents:          map[string]*agents.SubAgent{},
-		MessageStore:       store,
-		Retriever:          retriever,
-		ChatModel:          modelWithTools,
-		RagMode:            agent.RagMode,
-		MaxToolIters:       guardrails.EffectiveMaxToolRounds(budget),
-		RunBudget:          budget,
-		RequireRAGCitation: agent.RequireRagCitation,
-		ChatMemoryLimit:    agent.ChatMemoryLimit,
-		ContextPolicy:      pol,
+		AgentID:              agent.ID,
+		AgentName:            agent.Name,
+		SystemPrompt:         sysPrompt,
+		Tools:                toolList,
+		ToolCatalog:          fullCatalog,
+		MaxExpandPerDiscover: expandTopK(pol),
+		SubAgents:            map[string]*agents.SubAgent{},
+		MessageStore:         store,
+		Retriever:            retriever,
+		ChatModel:            modelWithTools,
+		RagMode:              agent.RagMode,
+		MaxToolIters:         guardrails.EffectiveMaxToolRounds(budget),
+		RunBudget:            budget,
+		RequireRAGCitation:   agent.RequireRagCitation,
+		ChatMemoryLimit:      agent.ChatMemoryLimit,
+		ContextPolicy:        pol,
 	})
 
 	output, err := supervisor.Invoke(ctx, agents.SupervisorInput{
@@ -196,7 +198,7 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 	}
 
 	userQuery := resolveUserQuery(ctx, opts, nil)
-	toolList, subAgents := BuildToolset(ctx, queries, agent, retriever, childIDs, opts.RunID, userQuery)
+	toolList, fullCatalog, subAgents := BuildToolset(ctx, queries, agent, retriever, childIDs, opts.RunID, userQuery)
 	modelWithTools := bindTools(chatModel, toolList)
 	// Force a tool call when children exist: Gemini/OpenRouter sometimes
 	// returns finish_reason=error / empty prose under tool_choice=auto.
@@ -213,17 +215,19 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 			enrichSystemPromptWithGraph(ctx, queries, agent.SystemPrompt.String, agent),
 			toolList,
 		),
-		Tools:              toolList,
-		SubAgents:          subAgents,
-		MessageStore:       opts.Store,
-		Retriever:          retriever,
-		ChatModel:          modelWithTools,
-		RagMode:            agent.RagMode,
-		MaxToolIters:       guardrails.EffectiveMaxToolRounds(budget),
-		RunBudget:          budget,
-		RequireRAGCitation: agent.RequireRagCitation,
-		ChatMemoryLimit:    agent.ChatMemoryLimit,
-		ContextPolicy:      pol,
+		Tools:                toolList,
+		ToolCatalog:          fullCatalog,
+		MaxExpandPerDiscover: expandTopK(pol),
+		SubAgents:            subAgents,
+		MessageStore:         opts.Store,
+		Retriever:            retriever,
+		ChatModel:            modelWithTools,
+		RagMode:              agent.RagMode,
+		MaxToolIters:         guardrails.EffectiveMaxToolRounds(budget),
+		RunBudget:            budget,
+		RequireRAGCitation:   agent.RequireRagCitation,
+		ChatMemoryLimit:      agent.ChatMemoryLimit,
+		ContextPolicy:        pol,
 	})
 
 	output, err := supervisor.Invoke(ctx, agents.SupervisorInput{
@@ -260,4 +264,11 @@ func resolveUserQuery(ctx context.Context, opts Options, seedMsgs []*schema.Mess
 		return ""
 	}
 	return extractDelegateQuery(msgs)
+}
+
+func expandTopK(pol *contextpolicy.Policy) int {
+	if pol != nil && pol.ToolTopK > 0 {
+		return pol.ToolTopK
+	}
+	return 8
 }

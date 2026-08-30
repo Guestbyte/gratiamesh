@@ -75,6 +75,9 @@ func extractDelegateQuery(msgs []*schema.Message) string {
 //   - delegateIDs lists child agents (supervisor only); leaf agents pass nil.
 //   - runID is used for graph mutation idempotency (may be uuid.Nil).
 //   - userQuery drives optional tool retrieval (context_policy.tool_retrieval).
+//
+// Returns active (prompt-bound) tools, fullCatalog (effective permitted set for
+// mid-run discover expand), and supervisor sub-agents.
 func BuildToolset(
 	ctx context.Context,
 	queries *db.Queries,
@@ -83,9 +86,9 @@ func BuildToolset(
 	delegateIDs []uuid.UUID,
 	runID uuid.UUID,
 	userQuery string,
-) ([]agents.Tool, map[string]*agents.SubAgent) {
+) (active []agents.Tool, fullCatalog []agents.Tool, subAgents map[string]*agents.SubAgent) {
 	toolList := []agents.Tool{}
-	subAgents := map[string]*agents.SubAgent{}
+	subAgents = map[string]*agents.SubAgent{}
 
 	if retriever != nil {
 		toolList = append(toolList, tools.DefaultSearchTool(queries, retriever))
@@ -127,12 +130,18 @@ func BuildToolset(
 			}
 		}
 	}
+	fullCatalog = make([]agents.Tool, 0, len(toolList)+len(catalog))
+	fullCatalog = append(fullCatalog, toolList...)
+	for _, c := range catalog {
+		fullCatalog = append(fullCatalog, c.tool)
+	}
+
 	filtered := filterCatalogTools(ctx, queries, catalog, primary, userQuery)
-	metrics.ObserveContextPolicyToolsInPrompt(len(filtered))
+	metrics.ObserveContextPolicyToolsInPrompt(len(toolList) + len(filtered))
 	toolList = append(toolList, filtered...)
 
 	if len(delegateIDs) == 0 {
-		return toolList, subAgents
+		return toolList, fullCatalog, subAgents
 	}
 
 	seenToolNames := map[string]struct{}{}
@@ -166,7 +175,7 @@ func BuildToolset(
 		toolList = append(toolList, tools.DefaultCallAgentTool(toolName, description, subAgents[toolName].Run))
 	}
 
-	return toolList, subAgents
+	return toolList, fullCatalog, subAgents
 }
 
 func filterCatalogTools(ctx context.Context, queries *db.Queries, catalog []catalogItem, primary db.GratiaAgent, userQuery string) []agents.Tool {

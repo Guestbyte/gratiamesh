@@ -13,6 +13,7 @@ func TestWriteContextPolicyPrometheus(t *testing.T) {
 	AddContextPolicySummary("llm")
 	AddContextPolicyRAGTruncated()
 	ObserveContextPolicyToolsInPrompt(12)
+	AddContextPolicyToolsExpanded(3)
 
 	var buf bytes.Buffer
 	WriteContextPolicyPrometheus(&buf)
@@ -24,6 +25,7 @@ func TestWriteContextPolicyPrometheus(t *testing.T) {
 		"context_policy_summaries_total{mode=\"llm\"}",
 		"context_policy_rag_truncated_total",
 		"context_policy_tools_in_prompt_sum",
+		"context_policy_tools_expanded_total",
 	} {
 		if !strings.Contains(out, needle) {
 			t.Fatalf("missing %q in:\n%s", needle, out)

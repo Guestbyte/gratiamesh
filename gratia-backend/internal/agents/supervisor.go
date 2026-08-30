@@ -35,10 +35,17 @@ type SupervisorConfig struct {
 	AgentName    string
 	SystemPrompt string
 	Tools        []Tool
-	SubAgents    map[string]*SubAgent
-	MessageStore memory.Store
-	Retriever    *retrieval.EinoHybridRetriever
-	ChatModel    model.ToolCallingChatModel
+	// ToolCatalog is the full permitted tool set (pre Tool-RAG filter). Used to
+	// mid-run expand after gm_discover_tools. Nil/empty disables expand.
+	ToolCatalog []Tool
+	// MaxActiveTools caps Tools after expand (0 = DefaultMaxActiveTools).
+	MaxActiveTools int
+	// MaxExpandPerDiscover caps newly injected tools per discover call (0 = ToolTopK or 8).
+	MaxExpandPerDiscover int
+	SubAgents            map[string]*SubAgent
+	MessageStore         memory.Store
+	Retriever            *retrieval.EinoHybridRetriever
+	ChatModel            model.ToolCallingChatModel
 	// RagMode controls pre-inject retrieval (always / tool_only / auto).
 	RagMode string
 	// MaxToolIters caps ReAct-style tool rounds on leaf agents (default 10).
@@ -253,6 +260,7 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 	}
 	return out, nil
 }
+
 // knowledgeIDFromDocMeta extracts the knowledge_id from a retriever document
 // metadata map (set by internal/retrieval/eino_adapter.go). Returns
 // ("", false) when the doc has no metadata or no recognisable id. Used by

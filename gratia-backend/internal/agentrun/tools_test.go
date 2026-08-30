@@ -11,7 +11,7 @@ import (
 )
 
 func TestBuildToolsetLeafHasNoDelegateTools(t *testing.T) {
-	toolList, subAgents := BuildToolset(context.Background(), nil, db.GratiaAgent{
+	toolList, _, subAgents := BuildToolset(context.Background(), nil, db.GratiaAgent{
 		ID:        uuid.New(),
 		AgentType: agents.TypeLeaf,
 	}, nil, nil, uuid.Nil, "")

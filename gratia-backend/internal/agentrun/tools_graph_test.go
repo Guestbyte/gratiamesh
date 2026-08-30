@@ -46,7 +46,7 @@ func TestBuildToolset_includesGraphTools(t *testing.T) {
 		AgentType:    agents.TypeLeaf,
 		KnowledgeIds: []uuid.UUID{k.ID},
 	}
-	tools, _ := BuildToolset(ctx, q, agent, nil, nil, uuid.Nil, "")
+	tools, _, _ := BuildToolset(ctx, q, agent, nil, nil, uuid.Nil, "")
 	names := map[string]bool{}
 	for _, tool := range tools {
 		names[tool.Name] = true

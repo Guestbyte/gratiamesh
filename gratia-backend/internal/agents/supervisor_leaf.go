@@ -258,6 +258,9 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 			if pol := g.config.ContextPolicy; pol != nil {
 				result = contextpolicy.TruncateToolResultWithMetric(result, pol.MaxToolResultChars, metrics.AddContextPolicyTruncatedToolResult)
 			}
+			if IsDiscoverToolName(toolName) {
+				result = g.applyDiscoverExpand(result)
+			}
 			history = append(history, &schema.Message{
 				Role:       schema.Tool,
 				Content:    result,
