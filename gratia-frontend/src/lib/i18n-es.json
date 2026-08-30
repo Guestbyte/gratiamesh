@@ -694,6 +694,11 @@
     "httpIP": "IP allowlist (CIDR, opcional)",
     "httpSaveFirst": "Guarda la tool primero para configurar el acceso HTTP externo.",
     "httpSaveFailed": "No se pudo guardar la configuración HTTP.",
+    "tryTitle": "Probar con args",
+    "tryHint": "Prueba admin con sesión (no Function URL). Mismo executor MCP.",
+    "tryRun": "Ejecutar prueba",
+    "trying": "Ejecutando…",
+    "tryInvalidJson": "Los args de prueba deben ser JSON válido.",
     "formAria": "Formulario de herramienta"
   },
   "dataAgents": {

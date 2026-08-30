@@ -64,8 +64,8 @@ func PatchWebhookTrigger(w http.ResponseWriter, r *http.Request) {
 	actionType := existing.ActionType
 	if req.ActionType != nil {
 		actionType = strings.TrimSpace(*req.ActionType)
-		if actionType != "agent_prompt" {
-			httpx.WriteError(w, http.StatusBadRequest, "V1 only supports action_type=agent_prompt")
+		if err := validateInboundActionType(actionType); err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
 			return
 		}
 	}
@@ -75,6 +75,8 @@ func PatchWebhookTrigger(w http.ResponseWriter, r *http.Request) {
 		if strings.TrimSpace(tpl) == "" {
 			tpl = "{{body}}"
 		}
+	}
+	if actionType == "agent_prompt" {
 		if err := webhooks.ValidateTemplate(tpl); err != nil {
 			httpx.WriteError(w, http.StatusBadRequest, err.Error())
 			return
@@ -102,6 +104,17 @@ func PatchWebhookTrigger(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		cfg = merged
+	}
+	if actionType == "tool_invoke" {
+		toolID, _, err := parseToolInvokeActionConfig(cfg)
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if _, err := q.GetToolByID(r.Context(), toolID); err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "action_config.tool_id not found")
+			return
+		}
 	}
 	enabled := existing.Enabled
 	if req.Enabled != nil {

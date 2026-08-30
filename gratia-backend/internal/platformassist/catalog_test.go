@@ -69,6 +69,9 @@ func TestLoadCatalog(t *testing.T) {
 	if !seen["gm_emit_webhook_event"] || !seen["gm_webhooks_summary"] || !seen["gm_list_webhook_subscriptions"] {
 		t.Fatal("expected webhook platform tools in catalog")
 	}
+	if !seen["gm_list_tool_http_endpoints"] || !seen["gm_get_tool_http"] || !seen["gm_update_tool_http"] {
+		t.Fatal("expected tool HTTP platform tools in catalog")
+	}
 	if !seen["gm_token_quota_status"] || !seen["gm_check_token_quota"] {
 		t.Fatal("expected FinOps quota platform tools in catalog")
 	}

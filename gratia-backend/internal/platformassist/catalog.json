@@ -645,6 +645,96 @@
       }
     },
     {
+      "name": "gm_list_tool_http_endpoints",
+      "description": "List Function URL HTTP endpoints for catalog tools (id, tool_id, enabled, endpoint_path). Optional enabled_only.",
+      "enabled": true,
+      "config": {
+        "action": "tools.http.list",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "enabled_only": {
+              "type": "boolean"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "gm_get_tool_http",
+      "description": "Get HTTP external-access settings for a tool (by tool_id/tool_name or endpoint id).",
+      "enabled": true,
+      "config": {
+        "action": "tools.http.get",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "tool_id": {
+              "type": "string"
+            },
+            "tool_name": {
+              "type": "string"
+            },
+            "endpoint_id": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string",
+              "description": "Alias for endpoint_id"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "gm_update_tool_http",
+      "description": "Enable/configure Function URL HTTP access for an MCP tool (rate limit, timeout, IP allowlist). Requires confirm=true. Admin session required.",
+      "enabled": true,
+      "config": {
+        "action": "tools.http.update",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "tool_id": {
+              "type": "string"
+            },
+            "tool_name": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "rate_limit_per_minute": {
+              "type": "integer"
+            },
+            "max_body_bytes": {
+              "type": "integer"
+            },
+            "timeout_ms": {
+              "type": "integer"
+            },
+            "ip_allowlist": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "confirm": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "confirm"
+          ]
+        }
+      }
+    },
+    {
       "name": "gm_list_agent_tools",
       "description": "List tools currently bound to an agent (by agent_id or agent_indicator).",
       "enabled": true,

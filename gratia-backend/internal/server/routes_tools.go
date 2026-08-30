@@ -121,6 +121,19 @@ func (s *Server) registerToolRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
+	s.registerRoute(http.MethodPost, "/api/v1/tools/{id}/invoke", deps.withAdmin(http.HandlerFunc(handlers.ToolInvoke)), &docs.Route{
+		Summary:     "Probar invocación sync de una tool MCP",
+		Description: "Admin Try: mismo tools.Invoke que Function URL; auth JWT/sesión (no solo sl_*).",
+		OperationID: "invokeTool",
+		Tags:        []string{"Tools"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{toolIDParam},
+		RequestBody: &docs.RequestBody{Description: "Args JSON object", Required: false, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Resultado", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
 
 	groupIDParam := docs.PathParam("id", "Identificador del tool group")
 	s.registerRoute(http.MethodGet, "/api/v1/tool-groups", deps.withAuth(http.HandlerFunc(handlers.ListToolGroups)), &docs.Route{

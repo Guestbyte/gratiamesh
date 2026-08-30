@@ -88,7 +88,7 @@ Paridad útil: outbound cron-firmado es lo que SofIA diseñó y no cerró; inbou
 | **0** | Modelo + este doc | ✅ | Decisiones D1–D12 |
 | **1** | **Inbound HMAC → agente** | ✅ implementado (2026-08-28) | CRUD trigger, endpoint público, deliveries, agent run async, UI `/v2/operate/webhooks` |
 | **1a** | Tools `gm_*` del assistant | 🔲 pendiente | CRUD triggers, list/get deliveries, summary, `audit.Record` en mutaciones — ver §4.9 |
-| **1b** | Acciones ricas inbound | 🔲 después | `agent_command`, `tool_invoke` (deps #2) |
+| **1b** | Acciones ricas inbound | ✅ parcial 2026-08-30 | `tool_invoke` sync → `tools.Invoke` · `agent_command` aún ⬜ |
 | **2** | **Outbound** firmado + reintentos | 🔲 planeado §7–§8 | Subscriptions, delivery job, SSRF, DLQ, UI |
 | **3** | Especializados | 🔲 opcional | Data-product refresh, gitops push (mismo patrón HMAC, workers distintos) |
 | **4** | Hooks → workflow | 🔲 diferido | Unificar con `SANDBOX_PLAN` cuando existan workflows |

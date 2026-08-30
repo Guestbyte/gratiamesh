@@ -91,6 +91,7 @@ SET
     http_status = COALESCE(sqlc.narg(http_status), http_status),
     error_message = COALESCE(sqlc.narg(error_message), error_message),
     agent_run_id = COALESCE(sqlc.narg(agent_run_id), agent_run_id),
+    result_text = COALESCE(sqlc.narg(result_text), result_text),
     completed_at = CASE
         WHEN sqlc.arg(status) IN ('succeeded', 'failed', 'rejected') THEN now()
         ELSE completed_at
