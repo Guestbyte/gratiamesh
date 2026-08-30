@@ -77,6 +77,16 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	userIDStr, _ := auth.CurrentUserID(ctx)
 	userID, _ := uuid.Parse(userIDStr)
 
+	// Mis Documentos (Q1.4): scope personal del usuario autenticado. La
+	// lista se deriva SIEMPRE del owner autenticado (nunca del cliente),
+	// por lo que un usuario no puede inyectar knowledge_ids ajenos.
+	var extraUserKnowledgeIDs []uuid.UUID
+	if userID != uuid.Nil {
+		if ids, err := queries.ListKnowledgeOwnerIDs(ctx, uuid.NullUUID{UUID: userID, Valid: true}); err == nil {
+			extraUserKnowledgeIDs = ids
+		}
+	}
+
 	sessionID, err := resolveAgentSession(ctx, queries, req.SessionID, agentID)
 	if err != nil {
 		if errors.Is(err, errSessionForbidden) {
@@ -201,6 +211,7 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		Store:     store,
 		Stream:    req.Stream,
 		Emit:      streamEmitFunc(w),
+		ExtraUserKnowledgeIDs: extraUserKnowledgeIDs,
 	})
 	if err != nil {
 		webhooks.EmitAgentRunFailed(ctx, queries, runID, agentID, err.Error(), "sync")

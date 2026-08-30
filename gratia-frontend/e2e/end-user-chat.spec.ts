@@ -54,4 +54,15 @@ test.describe('End-user chat (/app)', () => {
     await expect(page.getByTestId('app-send')).toBeVisible();
     await expect(page.getByTestId('app-stop')).toBeHidden();
   });
+
+  test('sidebar exposes Mis Documentos (upload + list + actions)', async ({ page }) => {
+    await page.goto('/app/');
+
+    const docs = page.locator('.app-side__docs');
+    await expect(docs).toBeVisible();
+    // Upload control present.
+    await expect(page.getByTestId('app-mydocs-upload')).toBeVisible();
+    // Either an empty hint or the document list renders after load.
+    await expect(docs.locator('.app-side__hint, .app-side__doc').first()).toBeVisible();
+  });
 });

@@ -566,7 +566,8 @@ type GratiaKnowledge struct {
 	// Data Intelligence: off|lite|standard|deep. lite=L0+L1 (no LLM). Post-ingest async discovery.
 	DiscoveryProfile string `db:"discovery_profile" json:"discoveryProfile"`
 	// Stable logical id for config import/export (unique).
-	Slug string `db:"slug" json:"slug"`
+	Slug        string        `db:"slug" json:"slug"`
+	OwnerUserID uuid.NullUUID `db:"owner_user_id" json:"ownerUserId"`
 }
 
 type GratiaKnowledgeChunk struct {

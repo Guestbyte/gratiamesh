@@ -63,6 +63,11 @@ func runChain(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, op
 		return runLeaf(ctx, queries, agent, opts, nil)
 	}
 
+	// Personal-document scope applies only at the root agent; chain steps
+	// are specialists and must not inherit the user's personal RAG scope.
+	stepOpts := opts
+	stepOpts.ExtraUserKnowledgeIDs = nil
+
 	msgs, err := opts.Store.GetMessages(ctx, opts.SessionID, agent.ChatMemoryLimit)
 	if err != nil {
 		return Result{}, fmt.Errorf("load memory: %w", err)
@@ -77,7 +82,7 @@ func runChain(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, op
 		if err != nil || !child.Enabled {
 			continue
 		}
-		stepResult, err := runLeaf(ctx, queries, child, opts, msgs)
+		stepResult, err := runLeaf(ctx, queries, child, stepOpts, msgs)
 		if err != nil {
 			return stepResult, err
 		}
@@ -119,7 +124,7 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 
 	chatModel := BuildChatModel(ctx, queries, agent)
 
-	retriever, err := BuildRetriever(ctx, queries, agent)
+	retriever, err := BuildRetriever(ctx, queries, agent, opts.ExtraUserKnowledgeIDs)
 	if err != nil {
 		return Result{}, err
 	}
@@ -192,7 +197,7 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 
 	chatModel := BuildChatModel(ctx, queries, agent)
 
-	retriever, err := BuildRetriever(ctx, queries, agent)
+	retriever, err := BuildRetriever(ctx, queries, agent, opts.ExtraUserKnowledgeIDs)
 	if err != nil {
 		return Result{}, err
 	}

@@ -29,6 +29,38 @@ export const prerender = true;
         />
       </div>
 
+      <section class="app-side__docs" aria-label="My documents">
+        <header class="app-side__docs-head">
+          <span class="app-side__docs-label">My documents</span>
+          <label class="app-side__docs-add" data-testid="app-mydocs-upload">
+            <span x-text="uploadingDoc ? '…' : '+'"></span>
+            <input type="file"
+              class="app-side__docs-file"
+              @change="uploadMyDoc($event.target.files[0]); $event.target.value=''"
+              accept=".pdf,.txt,.md,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.json,.csv,.png,.jpg,.jpeg,.webp"
+              aria-label="Upload a document"
+            />
+          </label>
+        </header>
+        <template x-if="myDocs.length === 0">
+          <p class="app-side__hint">Upload your own files to use them in chat.</p>
+        </template>
+        <div class="app-side__docs-list">
+          <template x-for="d in myDocs" :key="d.id">
+            <div class="app-side__doc" :data-status="d.status">
+              <div class="app-side__doc-info">
+                <a class="app-side__doc-name" :href="d.preview_url" target="_blank" rel="noopener" :title="'Preview: ' + d.name" x-text="d.name">doc</a>
+                <span class="app-side__doc-status" x-text="myDocStatus(d)"></span>
+              </div>
+              <div class="app-side__doc-actions">
+                <a class="app-side__doc-btn" :href="d.download_url" target="_blank" rel="noopener" title="Download" data-testid="app-mydocs-download">↓</a>
+                <button type="button" class="app-side__doc-btn app-side__doc-btn--danger" @click="deleteMyDoc(d)" title="Delete" data-testid="app-mydocs-delete">×</button>
+              </div>
+            </div>
+          </template>
+        </div>
+      </section>
+
       <nav class="app-side__list" aria-label="Conversations">
         <template x-if="!sessionsLoaded">
           <p class="app-side__hint">Loading…</p>
@@ -319,6 +351,25 @@ export const prerender = true;
     .app-input:focus { border-color: var(--accent); }
     .app-side__list { flex: 1; overflow-y: auto; padding: 0 0.5rem; }
     .app-side__hint { padding: 0.75rem 0.5rem; font-size: 0.8rem; color: var(--text-muted); }
+    /* Mis Documentos (Q1.4) */
+    .app-side__docs { border-top: 1px solid var(--border); padding: 0.5rem; max-height: 38%; display: flex; flex-direction: column; gap: 0.25rem; }
+    .app-side__docs-head { display: flex; align-items: center; justify-content: space-between; padding: 0.1rem 0.25rem; }
+    .app-side__docs-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
+    .app-side__docs-add { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 6px; background: var(--surface-hover); color: var(--foreground); cursor: pointer; font-size: 1rem; line-height: 1; border: 1px solid var(--border); }
+    .app-side__docs-add:hover { background: var(--accent); color: #fff; }
+    .app-side__docs-file { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .app-side__docs-list { overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+    .app-side__doc { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; padding: 0.35rem 0.4rem; border-radius: 8px; font-size: 0.8rem; }
+    .app-side__doc:hover { background: var(--surface-hover); }
+    .app-side__doc-info { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .app-side__doc-name { color: var(--foreground); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+    .app-side__doc-name:hover { color: var(--accent); }
+    .app-side__doc-status { font-size: 0.7rem; color: var(--text-muted); }
+    .app-side__doc[data-status="error"] .app-side__doc-status { color: #e5484d; }
+    .app-side__doc-actions { display: flex; gap: 2px; flex-shrink: 0; }
+    .app-side__doc-btn { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: none; border-radius: 6px; background: transparent; color: var(--text-muted); cursor: pointer; text-decoration: none; font-size: 0.95rem; line-height: 1; }
+    .app-side__doc-btn:hover { background: var(--surface-hover); color: var(--foreground); }
+    .app-side__doc-btn--danger:hover { background: #fee2e2; color: #b91c1c; }
     .app-side__row { display: flex; align-items: center; border-radius: 8px; position: relative; }
     .app-side__row:hover { background: var(--surface-hover); }
     .app-side__row--active { background: var(--surface-hover); }
@@ -450,7 +501,7 @@ export const prerender = true;
     }
     @media (max-width: 480px) {
       .app-side { width: 64px; }
-      .app-side__brand, .app-side__new, .app-side__search { display: none; }
+      .app-side__brand, .app-side__new, .app-side__search, .app-side__docs { display: none; }
       .app-side__item-title, .app-side__toggle-btn { display: none; }
       .app-side__foot { border-top: none; }
     }
@@ -488,6 +539,10 @@ export const prerender = true;
         defaultAgent: null,
         showPoweredBy: true,
         locale: 'en',
+        myDocs: [],
+        myDocsLoaded: false,
+        uploadingDoc: false,
+        ase: {},
 
         get filteredSessions() {
           const q = this.sessionQuery.trim().toLowerCase();
@@ -562,6 +617,7 @@ export const prerender = true;
           await this.loadMe();
           this.loadAgents();
           this.loadBranding();
+          this.loadMyDocs();
           // bind copy for code blocks
           this.$nextTick(() => this.bindCodeCopy());
           await this.loadSessions();
@@ -630,6 +686,63 @@ export const prerender = true;
             this.showPoweredBy = b.show_powered_by !== false;
             window.gmApplyBranding && window.gmApplyBranding(b);
           } catch (_e) {}
+        },
+
+        /* ---- Mis Documentos (Q1.4) ---- */
+        async loadMyDocs() {
+          if (this.myDocsLoaded) return;
+          try {
+            const res = await fetch('/api/v1/chat/my-documents', { credentials: 'include' });
+            if (!res.ok) return;
+            const data = await res.json();
+            this.myDocs = data.documents || [];
+            this.myDocsLoaded = true;
+          } catch (_e) {}
+        },
+        async uploadMyDoc(file) {
+          if (!file) return;
+          if (!/\.(pdf|txt|md|docx?|xlsx?|pptx?|json|csv|png|jpe?g|webp)$/i.test(file.name || '')) {
+            this.error = 'Unsupported file type: ' + file.name + '.';
+            return;
+          }
+          if (file.size > 25 * 1024 * 1024) {
+            this.error = 'File too large: ' + file.name + ' (max 25 MB).';
+            return;
+          }
+          this.uploadingDoc = true;
+          try {
+            const fd = new FormData();
+            fd.append('file', file);
+            const res = await fetch('/api/v1/chat/my-documents', { method: 'POST', body: fd, credentials: 'include' });
+            if (!res.ok) {
+              const txt = await res.text().catch(() => '');
+              this.error = 'Upload failed: ' + txt;
+              return;
+            }
+            this.myDocsLoaded = false;
+            await this.loadMyDocs();
+          } catch (_e) { this.error = 'Upload failed.'; }
+          finally { this.uploadingDoc = false; }
+        },
+        async deleteMyDoc(doc) {
+          if (!doc || !doc.id) return;
+          const ok = await window.sofiaConfirm({
+            message: 'Delete "' + (doc.name || 'document') + '"?',
+            confirmText: 'Delete',
+            danger: true,
+          });
+          if (!ok) return;
+          try {
+            const res = await fetch('/api/v1/chat/my-documents/' + doc.id, { method: 'DELETE', credentials: 'include' });
+            if (!res.ok) return;
+            this.myDocs = this.myDocs.filter((d) => d.id !== doc.id);
+          } catch (_e) {}
+        },
+        myDocStatus(d) {
+          if (d.status === 'ready' || d.status === 'indexed') return 'Ready';
+          if (d.status === 'pending' || d.status === 'extracting') return 'Processing…';
+          if (d.status === 'error') return 'Error';
+          return d.status || '—';
         },
 
         setDefaultAgent(a) {
