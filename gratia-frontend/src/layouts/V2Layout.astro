@@ -37,44 +37,49 @@ const sections = [
 // Left rail real de GratiaMesh (fuente: plan gratiamesh-v2-navigation-structure).
 // `available` marca si la página v2 ya existe. Las que no están disponibles
 // navegan a Home (no existe la página aún / coming soon).
-const railItems: Record<string, { id: string; label: string; href: string; available: boolean }[]> = {
+const railItems: Record<string, { id: string; label: string; href: string; available: boolean; perm?: string | string[] | null }[]> = {
   Home: [],
   Product: [
-    { id: 'Overview', label: 'Overview', href: '/v2/product/overview', available: true },
-    { id: 'Chat', label: 'Chat', href: '/app/', available: true },
-    { id: 'MyDocs', label: 'My Documents', href: '/v2/product/my-documents', available: true },
+    { id: 'Overview', label: 'Overview', href: '/v2/product/overview', available: true, perm: null },
+    { id: 'Chat', label: 'Chat', href: '/app/', available: true, perm: null },
+    { id: 'MyDocs', label: 'My Documents', href: '/v2/product/my-documents', available: true, perm: null },
   ],
   Discover: [
-    { id: 'Overview', label: 'Overview', href: '/v2/discover/overview', available: true },
-    { id: 'Knowledge', label: 'Knowledge', href: '/v2/discover/knowledge', available: true },
-    { id: 'Datasources', label: 'Datasources', href: '/v2/discover/datasources', available: true },
-    { id: 'DataRetrievers', label: 'Data Retrievers', href: '/v2/discover/data-retrievers', available: true },
+    { id: 'Overview', label: 'Overview', href: '/v2/discover/overview', available: true, perm: null },
+    { id: 'Knowledge', label: 'Knowledge', href: '/v2/discover/knowledge', available: true, perm: 'knowledge.read' },
+    { id: 'Datasources', label: 'Datasources', href: '/v2/discover/datasources', available: true, perm: 'datasources.read' },
+    { id: 'DataRetrievers', label: 'Data Retrievers', href: '/v2/discover/data-retrievers', available: true, perm: 'data_retrievers.read' },
   ],
   Build: [
-    { id: 'Overview', label: 'Overview', href: '/v2/build/overview', available: true },
-    { id: 'Models', label: 'Models', href: '/v2/build/models', available: true },
-    { id: 'Agents', label: 'Agents', href: '/v2/build/agents', available: true },
-    { id: 'DataAgents', label: 'Data Agents', href: '/v2/build/data-agents', available: true },
-    { id: 'Tools', label: 'Tools', href: '/v2/build/tools', available: true },
-    { id: 'Sandboxes', label: 'Sandboxes', href: '/v2/build/sandboxes', available: true },
-    { id: 'Playground', label: 'Playground', href: '/v2/build/playground', available: true },
+    { id: 'Overview', label: 'Overview', href: '/v2/build/overview', available: true, perm: null },
+    { id: 'Models', label: 'Models', href: '/v2/build/models', available: true, perm: 'llms.read' },
+    { id: 'Agents', label: 'Agents', href: '/v2/build/agents', available: true, perm: 'agents.read' },
+    { id: 'DataAgents', label: 'Data Agents', href: '/v2/build/data-agents', available: true, perm: 'data_agents.read' },
+    { id: 'Tools', label: 'Tools', href: '/v2/build/tools', available: true, perm: 'tools.read' },
+    { id: 'Sandboxes', label: 'Sandboxes', href: '/v2/build/sandboxes', available: true, perm: 'sandboxes.read' },
+    { id: 'Playground', label: 'Playground', href: '/v2/build/playground', available: true, perm: 'chat.execute' },
   ],
   Operate: [
-    { id: 'Overview', label: 'Overview', href: '/v2/operate/overview', available: true },
-    { id: 'Jobs', label: 'Jobs', href: '/v2/operate/jobs', available: true },
-    { id: 'DLQ', label: 'Failed jobs', href: '/v2/operate/dlq', available: true },
-    { id: 'Webhooks', label: 'Webhooks', href: '/v2/operate/webhooks', available: true },
-    { id: 'Autoscaling', label: 'Autoscaling', href: '/v2/operate/autoscaling', available: true },
-    { id: 'Metrics', label: 'Metrics', href: '/v2/operate/metrics', available: true },
+    { id: 'Overview', label: 'Overview', href: '/v2/operate/overview', available: true, perm: null },
+    { id: 'Jobs', label: 'Jobs', href: '/v2/operate/jobs', available: true, perm: 'jobs.read' },
+    { id: 'DLQ', label: 'Failed jobs', href: '/v2/operate/dlq', available: true, perm: 'jobs.manage' },
+    { id: 'Webhooks', label: 'Webhooks', href: '/v2/operate/webhooks', available: true, perm: 'webhooks.read' },
+    { id: 'Autoscaling', label: 'Autoscaling', href: '/v2/operate/autoscaling', available: true, perm: 'autoscaling.read' },
+    { id: 'Metrics', label: 'Metrics', href: '/v2/operate/metrics', available: true, perm: 'metrics.view' },
   ],
   Manage: [
-    { id: 'Overview', label: 'Overview', href: '/v2/manage/overview', available: true },
-    { id: 'Users', label: 'Users', href: '/v2/manage/users', available: true },
-    { id: 'Settings', label: 'Settings', href: '/v2/manage/settings', available: true },
-    { id: 'ImportExport', label: 'Import / Export', href: '/v2/manage/import-export', available: true },
+    { id: 'Overview', label: 'Overview', href: '/v2/manage/overview', available: true, perm: null },
+    { id: 'Users', label: 'Users', href: '/v2/manage/users', available: true, perm: 'users.read' },
+    { id: 'Settings', label: 'Settings', href: '/v2/manage/settings', available: true, perm: 'settings.read' },
+    { id: 'ImportExport', label: 'Import / Export', href: '/v2/manage/import-export', available: true, perm: 'import_export.manage' },
   ],
 };
 const rail = railItems[activeSection] || [];
+
+const permAttr = (perm: string | string[] | null | undefined) => {
+  if (perm == null || perm === '') return undefined;
+  return JSON.stringify(perm);
+};
 
 // Bloque JS que monta el dict i18n en el cliente. Se construye en servidor
 // (frontmatter) y se vuelca con set:html porque dentro de <script is:inline>
@@ -146,7 +151,18 @@ const docTitleKey = i18nKeyOf(title);
       <script is:inline>
         fetch('/api/v1/auth/me', { credentials: 'include' })
           .then((r) => {
-            if (!r.ok) window.location.replace('/v2/login');
+            if (!r.ok) {
+              window.location.replace('/v2/login');
+              return null;
+            }
+            return r.json();
+          })
+          .then((u) => {
+            if (!u) return;
+            const perms = Array.isArray(u.permissions) ? u.permissions : [];
+            if (!perms.includes('ui.admin_access')) {
+              window.location.replace('/app/');
+            }
           })
           .catch(() => {
             window.location.replace('/v2/login');
@@ -214,6 +230,7 @@ const docTitleKey = i18nKeyOf(title);
             return (
               <div
                 class="g2-section"
+                data-gm-section={s.id}
                 :key="s.id"
                 @mouseenter={`openMenu('${s.id}')`}
                 @mouseleave="scheduleCloseMenu()"
@@ -262,6 +279,7 @@ const docTitleKey = i18nKeyOf(title);
                           href={r.href}
                           class="g2-flyout__item"
                           role="menuitem"
+                          data-gm-perm={permAttr(r.perm)}
                           @click="menuOpen = ''"
                         >
                           <span data-i18n={i18nKeyOf(r.label)}>{r.label}</span>
@@ -325,6 +343,7 @@ const docTitleKey = i18nKeyOf(title);
                     'g2-rail__item': true,
                     'g2-rail__item--active': activeRail === r.id,
                   }}
+                  data-gm-perm={permAttr(r.perm)}
                 >
                   <span data-i18n={i18nKeyOf(r.label)}>{r.label}</span>
                 </a>

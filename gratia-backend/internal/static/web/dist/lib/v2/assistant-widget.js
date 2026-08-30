@@ -155,11 +155,11 @@ document.addEventListener('alpine:init', () => {
       } catch (_e) {}
     },
 
-    // Probe: role admin + assistant ready via dedicated endpoint (fallback to agents list).
+    // Probe: platform_assistant.use + assistant ready via dedicated endpoint.
     async probe() {
-      // 1) Non-admin users: hide silently.
       const me = await this.fetchJSON('/api/v1/auth/me');
-      if (!me || (me.role && me.role !== 'admin')) return;
+      const perms = (me && Array.isArray(me.permissions)) ? me.permissions : [];
+      if (!me || !perms.includes('platform_assistant.use')) return;
 
       // 2) Assistant readiness.
       const status = await this.fetchJSON('/api/v1/platform/assistant');

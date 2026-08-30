@@ -11,6 +11,9 @@ document.addEventListener('alpine:init', () => {
     userInitial: '?',
     menuOpen: '',
     menuCloseTimer: null,
+    authReady: false,
+    permissions: [],
+    roles: [],
     openMenu(id) {
       if (this.menuCloseTimer) { clearTimeout(this.menuCloseTimer); this.menuCloseTimer = null; }
       this.menuOpen = id;
@@ -19,32 +22,42 @@ document.addEventListener('alpine:init', () => {
       if (this.menuCloseTimer) clearTimeout(this.menuCloseTimer);
       this.menuCloseTimer = setTimeout(() => { this.menuOpen = ''; this.menuCloseTimer = null; }, 400);
     },
-    commands: [
-      { section: 'Product', label: 'Overview', href: '/v2/product/overview' },
-      { section: 'Product', label: 'Chat', href: '/app/' },
-      { section: 'Product', label: 'My Documents', href: '/v2/product/my-documents' },
-      { section: 'Discover', label: 'Overview', href: '/v2/discover/overview' },
-      { section: 'Discover', label: 'Knowledge', href: '/v2/discover/knowledge' },
-      { section: 'Discover', label: 'Datasources', href: '/v2/discover/datasources' },
-      { section: 'Discover', label: 'Data Retrievers', href: '/v2/discover/data-retrievers' },
-      { section: 'Build', label: 'Overview', href: '/v2/build/overview' },
-      { section: 'Build', label: 'Models', href: '/v2/build/models' },
-      { section: 'Build', label: 'Agents', href: '/v2/build/agents' },
-      { section: 'Build', label: 'Data Agents', href: '/v2/build/data-agents' },
-      { section: 'Build', label: 'Tools', href: '/v2/build/tools' },
-      { section: 'Build', label: 'Sandboxes', href: '/v2/build/sandboxes' },
-      { section: 'Build', label: 'Playground', href: '/v2/build/playground' },
-      { section: 'Operate', label: 'Overview', href: '/v2/operate/overview' },
-      { section: 'Operate', label: 'Jobs', href: '/v2/operate/jobs' },
-      { section: 'Operate', label: 'Failed jobs', href: '/v2/operate/dlq' },
-      { section: 'Operate', label: 'Webhooks', href: '/v2/operate/webhooks' },
-      { section: 'Operate', label: 'Autoscaling', href: '/v2/operate/autoscaling' },
-      { section: 'Operate', label: 'Metrics', href: '/v2/operate/metrics' },
-      { section: 'Manage', label: 'Overview', href: '/v2/manage/overview' },
-      { section: 'Manage', label: 'Users', href: '/v2/manage/users' },
-      { section: 'Manage', label: 'Settings', href: '/v2/manage/settings' },
-      { section: 'Manage', label: 'Import / Export', href: '/v2/manage/import-export' },
+    hasPerm(code) {
+      if (!code) return true;
+      if (Array.isArray(code)) return code.some((c) => this.permissions.includes(c));
+      return this.permissions.includes(code);
+    },
+    /** Nav / command entries: perm = string | string[] (OR) | null (always if admin shell). */
+    allCommands: [
+      { section: 'Product', label: 'Overview', href: '/v2/product/overview', perm: null },
+      { section: 'Product', label: 'Chat', href: '/app/', perm: null },
+      { section: 'Product', label: 'My Documents', href: '/v2/product/my-documents', perm: null },
+      { section: 'Discover', label: 'Overview', href: '/v2/discover/overview', perm: null },
+      { section: 'Discover', label: 'Knowledge', href: '/v2/discover/knowledge', perm: 'knowledge.read' },
+      { section: 'Discover', label: 'Datasources', href: '/v2/discover/datasources', perm: 'datasources.read' },
+      { section: 'Discover', label: 'Data Retrievers', href: '/v2/discover/data-retrievers', perm: 'data_retrievers.read' },
+      { section: 'Build', label: 'Overview', href: '/v2/build/overview', perm: null },
+      { section: 'Build', label: 'Models', href: '/v2/build/models', perm: 'llms.read' },
+      { section: 'Build', label: 'Agents', href: '/v2/build/agents', perm: 'agents.read' },
+      { section: 'Build', label: 'Data Agents', href: '/v2/build/data-agents', perm: 'data_agents.read' },
+      { section: 'Build', label: 'Tools', href: '/v2/build/tools', perm: 'tools.read' },
+      { section: 'Build', label: 'Sandboxes', href: '/v2/build/sandboxes', perm: 'sandboxes.read' },
+      { section: 'Build', label: 'Playground', href: '/v2/build/playground', perm: 'chat.execute' },
+      { section: 'Operate', label: 'Overview', href: '/v2/operate/overview', perm: null },
+      { section: 'Operate', label: 'Jobs', href: '/v2/operate/jobs', perm: 'jobs.read' },
+      { section: 'Operate', label: 'Failed jobs', href: '/v2/operate/dlq', perm: 'jobs.manage' },
+      { section: 'Operate', label: 'Webhooks', href: '/v2/operate/webhooks', perm: 'webhooks.read' },
+      { section: 'Operate', label: 'Autoscaling', href: '/v2/operate/autoscaling', perm: 'autoscaling.read' },
+      { section: 'Operate', label: 'Metrics', href: '/v2/operate/metrics', perm: 'metrics.view' },
+      { section: 'Manage', label: 'Overview', href: '/v2/manage/overview', perm: null },
+      { section: 'Manage', label: 'Users', href: '/v2/manage/users', perm: 'users.read' },
+      { section: 'Manage', label: 'Settings', href: '/v2/manage/settings', perm: 'settings.read' },
+      { section: 'Manage', label: 'Import / Export', href: '/v2/manage/import-export', perm: 'import_export.manage' },
     ],
+
+    get commands() {
+      return this.allCommands.filter((c) => this.hasPerm(c.perm));
+    },
 
     initTheme() {
       const saved = localStorage.getItem('gratia-mesh-theme');
@@ -52,8 +65,6 @@ document.addEventListener('alpine:init', () => {
       document.documentElement.setAttribute('data-theme', this.theme);
     },
 
-    // Al hacer hover o click en una sección del banner la abre; el cierre
-    // lo gestionan el mouseleave de .g2-section y @click.outside del flyout.
     setActiveSection(id) {
       this.openMenu(id);
     },
@@ -72,7 +83,6 @@ document.addEventListener('alpine:init', () => {
       else window.location.reload();
     },
 
-    // Traduce section/label del command palette vía window.t (locale activo).
     i18nLabel(label) {
       const k = (window.i18nKeyMap || {})[label];
       return k ? window.t(k, label) : label;
@@ -80,14 +90,13 @@ document.addEventListener('alpine:init', () => {
 
     get filteredCommands() {
       const q = this.cmdQuery.trim().toLowerCase();
-      if (!q) return this.commands.map((c) => ({
+      const list = this.commands.map((c) => ({
         ...c,
         section: this.i18nLabel(c.section),
         label: this.i18nLabel(c.label),
       }));
-      return this.commands
-        .map((c) => ({ ...c, section: this.i18nLabel(c.section), label: this.i18nLabel(c.label) }))
-        .filter((c) => `${c.section} ${c.label}`.toLowerCase().includes(q));
+      if (!q) return list;
+      return list.filter((c) => `${c.section} ${c.label}`.toLowerCase().includes(q));
     },
 
     logout() {
@@ -98,18 +107,111 @@ document.addEventListener('alpine:init', () => {
   }));
 });
 
-// Load user info (name/initial) para el perfil.
+/** Path prefix → required permission for deep-link empty state (matrix §5). */
+window.gmPagePermission = function gmPagePermission(pathname) {
+  const p = (pathname || '').replace(/\/$/, '') || '/';
+  const rules = [
+    ['/v2/discover/knowledge', 'knowledge.read'],
+    ['/v2/discover/datasources', 'datasources.read'],
+    ['/v2/discover/data-retrievers', 'data_retrievers.read'],
+    ['/v2/build/models', 'llms.read'],
+    ['/v2/build/agents', 'agents.read'],
+    ['/v2/build/data-agents', 'data_agents.read'],
+    ['/v2/build/tools', 'tools.read'],
+    ['/v2/build/sandboxes', 'sandboxes.read'],
+    ['/v2/build/playground', 'chat.execute'],
+    ['/v2/operate/jobs', 'jobs.read'],
+    ['/v2/operate/dlq', 'jobs.manage'],
+    ['/v2/operate/webhooks', 'webhooks.read'],
+    ['/v2/operate/autoscaling', 'autoscaling.read'],
+    ['/v2/operate/metrics', 'metrics.view'],
+    ['/v2/manage/users', 'users.read'],
+    ['/v2/manage/rbac', ['rbac.assign', 'rbac.manage']],
+    ['/v2/manage/settings', 'settings.read'],
+    ['/v2/manage/import-export', 'import_export.manage'],
+  ];
+  for (const [prefix, perm] of rules) {
+    if (p === prefix || p.startsWith(prefix + '/')) return perm;
+  }
+  return null;
+};
+
+window.gmHasPerm = function gmHasPerm(permissions, code) {
+  if (!code) return true;
+  const list = permissions || [];
+  if (Array.isArray(code)) return code.some((c) => list.includes(c));
+  return list.includes(code);
+};
+
+function gmApplyRailPermissions(permissions) {
+  document.querySelectorAll('[data-gm-perm]').forEach((el) => {
+    const raw = el.getAttribute('data-gm-perm');
+    if (!raw) return;
+    let need;
+    try {
+      need = JSON.parse(raw);
+    } catch (_) {
+      need = raw;
+    }
+    el.hidden = !window.gmHasPerm(permissions, need);
+  });
+  document.querySelectorAll('[data-gm-section]').forEach((el) => {
+    const links = el.querySelectorAll('a.g2-flyout__item, a.g2-rail__item');
+    if (!links.length) return;
+    const anyVisible = Array.from(links).some((n) => !n.hidden);
+    el.hidden = !anyVisible;
+  });
+}
+
+function gmShowMissingPerm(code) {
+  const main = document.querySelector('main.g2-main') || document.querySelector('.g2-main');
+  if (!main || main.querySelector('[data-gm-missing-perm]')) return;
+  const label = Array.isArray(code) ? code.join(' or ') : code;
+  const box = document.createElement('div');
+  box.setAttribute('data-gm-missing-perm', '1');
+  box.className = 'g2-empty g2-empty--perm';
+  box.innerHTML =
+    '<h2>Missing permission</h2>' +
+    '<p>Requires <code>' +
+    String(label).replace(/</g, '') +
+    '</code>.</p>' +
+    '<p><a href="/v2/">Back to Home</a></p>';
+  main.prepend(box);
+  Array.from(main.children).forEach((ch) => {
+    if (ch !== box) ch.hidden = true;
+  });
+}
+
+// Load user info + permissions; gate /v2 on ui.admin_access.
 document.addEventListener('alpine:initialized', () => {
   fetch('/api/v1/auth/me', { credentials: 'include' })
-    .then((r) => (r.ok ? r.json() : { email: '…' }))
+    .then((r) => (r.ok ? r.json() : null))
     .then((u) => {
+      if (!u) return;
+      const perms = Array.isArray(u.permissions) ? u.permissions : [];
+      window.__gmPermissions = perms;
+      window.__gmRoles = Array.isArray(u.roles) ? u.roles : [];
+
       const el = document.querySelector('[x-data="g2Shell()"]');
       if (el && window.Alpine) {
+        const data = window.Alpine.$data(el);
         const name = u.name || u.email || 'user';
-        window.Alpine.$data(el).userName = name;
-        window.Alpine.$data(el).userRole = u.role || 'user';
-        window.Alpine.$data(el).userInitial = name.slice(0, 1).toUpperCase();
+        data.userName = name;
+        data.userRole = u.role || 'user';
+        data.userInitial = name.slice(0, 1).toUpperCase();
+        data.permissions = perms;
+        data.roles = window.__gmRoles;
+        data.authReady = true;
       }
+
+      gmApplyRailPermissions(perms);
+
+      const need = window.gmPagePermission(window.location.pathname);
+      if (need && !window.gmHasPerm(perms, need)) {
+        gmShowMissingPerm(need);
+      }
+
+      document.documentElement.classList.add('g2-auth-ready');
     })
     .catch(() => {});
 });
