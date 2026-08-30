@@ -29,19 +29,19 @@ func actionCreateAgent(ctx context.Context, queries *db.Queries, args json.RawMe
 		return "", err
 	}
 	var params struct {
-		Indicator       string   `json:"indicator"`
-		Name            string   `json:"name"`
-		AgentType       string   `json:"agent_type"`
-		LLMID           string   `json:"llm_id"`
-		LLMName         string   `json:"llm_name"`
-		Description     string   `json:"description"`
-		SystemPrompt    string   `json:"system_prompt"`
-		Temperature     *float64 `json:"temperature"`
-		Enabled         *bool    `json:"enabled"`
-		KnowledgeIDs    []string `json:"knowledge_ids"`
-		ChatMemoryLimit *int             `json:"chat_memory_limit"`
-		ContextPolicy   json.RawMessage  `json:"context_policy"`
-		Confirm         bool             `json:"confirm"`
+		Indicator       string          `json:"indicator"`
+		Name            string          `json:"name"`
+		AgentType       string          `json:"agent_type"`
+		LLMID           string          `json:"llm_id"`
+		LLMName         string          `json:"llm_name"`
+		Description     string          `json:"description"`
+		SystemPrompt    string          `json:"system_prompt"`
+		Temperature     *float64        `json:"temperature"`
+		Enabled         *bool           `json:"enabled"`
+		KnowledgeIDs    []string        `json:"knowledge_ids"`
+		ChatMemoryLimit *int            `json:"chat_memory_limit"`
+		ContextPolicy   json.RawMessage `json:"context_policy"`
+		Confirm         bool            `json:"confirm"`
 	}
 	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
 		return "", err
@@ -112,20 +112,22 @@ func actionUpdateAgent(ctx context.Context, queries *db.Queries, args json.RawMe
 		return "", err
 	}
 	var params struct {
-		ID              string    `json:"id"`
-		Indicator       string    `json:"indicator"`
-		Name            *string   `json:"name"`
-		AgentType       *string   `json:"agent_type"`
-		LLMID           *string   `json:"llm_id"`
-		LLMName         *string   `json:"llm_name"`
-		ClearLLM        bool      `json:"clear_llm"`
-		Description     *string   `json:"description"`
-		SystemPrompt    *string   `json:"system_prompt"`
-		Temperature     *float64  `json:"temperature"`
-		Enabled         *bool     `json:"enabled"`
-		KnowledgeIDs    *[]string `json:"knowledge_ids"`
+		ID              string           `json:"id"`
+		Indicator       string           `json:"indicator"`
+		Name            *string          `json:"name"`
+		AgentType       *string          `json:"agent_type"`
+		LLMID           *string          `json:"llm_id"`
+		LLMName         *string          `json:"llm_name"`
+		ClearLLM        bool             `json:"clear_llm"`
+		Description     *string          `json:"description"`
+		SystemPrompt    *string          `json:"system_prompt"`
+		Temperature     *float64         `json:"temperature"`
+		Enabled         *bool            `json:"enabled"`
+		KnowledgeIDs    *[]string        `json:"knowledge_ids"`
 		ChatMemoryLimit *int             `json:"chat_memory_limit"`
 		ContextPolicy   *json.RawMessage `json:"context_policy"`
+		TokenQuota      optionalJSON     `json:"token_quota"`
+		RunBudget       optionalJSON     `json:"run_budget"`
 		Confirm         bool             `json:"confirm"`
 	}
 	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
@@ -211,6 +213,14 @@ func actionUpdateAgent(ctx context.Context, queries *db.Queries, args json.RawMe
 			return "", err
 		}
 	}
+	tokenQuota, err := applyOptionalTokenQuota(existing.TokenQuota, params.TokenQuota, tokenQuotaFallbackTZ(ctx, queries))
+	if err != nil {
+		return "", fmt.Errorf("token_quota: %w", err)
+	}
+	runBudget, err := applyOptionalRunBudget(existing.RunBudget, params.RunBudget)
+	if err != nil {
+		return "", fmt.Errorf("run_budget: %w", err)
+	}
 
 	updated, err := queries.UpdateAgent(ctx, db.UpdateAgentParams{
 		ID:                  existing.ID,
@@ -225,8 +235,8 @@ func actionUpdateAgent(ctx context.Context, queries *db.Queries, args json.RawMe
 		KnowledgeIds:        knowledgeIDs,
 		ChatMemoryLimit:     limit,
 		OrchestrationConfig: existing.OrchestrationConfig,
-		TokenQuota:          existing.TokenQuota,
-		RunBudget:           existing.RunBudget,
+		TokenQuota:          tokenQuota,
+		RunBudget:           runBudget,
 		RequireRagCitation:  pgtype.Bool{Bool: existing.RequireRagCitation, Valid: true},
 		ReasoningEffort:     existing.ReasoningEffort,
 		ContextPolicy:       cp,
@@ -313,6 +323,12 @@ func agentSummary(a db.GratiaAgent) map[string]interface{} {
 		if err := json.Unmarshal(a.ContextPolicy, &v); err == nil {
 			out["contextPolicy"] = v
 		}
+	}
+	if q := jsonBlobAPI(a.TokenQuota); q != nil {
+		out["tokenQuota"] = q
+	}
+	if b := jsonBlobAPI(a.RunBudget); b != nil {
+		out["runBudget"] = b
 	}
 	if a.UpdatedAt.Valid {
 		out["updatedAt"] = a.UpdatedAt.Time.UTC().Format(timeRFC3339)

@@ -69,8 +69,14 @@ func TestLoadCatalog(t *testing.T) {
 	if !seen["gm_emit_webhook_event"] || !seen["gm_webhooks_summary"] || !seen["gm_list_webhook_subscriptions"] {
 		t.Fatal("expected webhook platform tools in catalog")
 	}
+	if !seen["gm_token_quota_status"] || !seen["gm_check_token_quota"] {
+		t.Fatal("expected FinOps quota platform tools in catalog")
+	}
 	if !strings.Contains(c.Agent.SystemPrompt, "gm_get_app_settings") {
 		t.Fatal("system_prompt should mention gm_get_app_settings")
+	}
+	if !strings.Contains(c.Agent.SystemPrompt, "gm_token_quota_status") {
+		t.Fatal("system_prompt should mention gm_token_quota_status")
 	}
 	if !strings.Contains(c.Agent.SystemPrompt, "gm_get_sandbox_command") {
 		t.Fatal("system_prompt should mention gm_get_sandbox_command")
