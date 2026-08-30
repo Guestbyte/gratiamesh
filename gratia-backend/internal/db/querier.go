@@ -14,6 +14,7 @@ import (
 type Querier interface {
 	AddAgentTool(ctx context.Context, arg AddAgentToolParams) error
 	AddAgentToolGroup(ctx context.Context, arg AddAgentToolGroupParams) error
+	AssignUserRole(ctx context.Context, arg AssignUserRoleParams) error
 	AutoscalingEventsOutcomeSummary(ctx context.Context) ([]AutoscalingEventsOutcomeSummaryRow, error)
 	AutoscalingEventsSummary(ctx context.Context) ([]AutoscalingEventsSummaryRow, error)
 	BackgroundJobsCountByKind(ctx context.Context) ([]BackgroundJobsCountByKindRow, error)
@@ -92,6 +93,7 @@ type Querier interface {
 	CountUsageLogChatSince(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error)
 	CountUsers(ctx context.Context) (int64, error)
 	CountUsersByRole(ctx context.Context) ([]CountUsersByRoleRow, error)
+	CountUsersWithRole(ctx context.Context, roleID uuid.UUID) (int64, error)
 	CountWebhookDeliveriesByTrigger(ctx context.Context, triggerID uuid.UUID) (int64, error)
 	CountWebhookOutboundDeliveriesBySubscription(ctx context.Context, subscriptionID uuid.UUID) (int64, error)
 	CountWebhookSubscriptions(ctx context.Context) (CountWebhookSubscriptionsRow, error)
@@ -218,9 +220,12 @@ type Querier interface {
 	GetLatestResponseRecordByPublicIDForUser(ctx context.Context, arg GetLatestResponseRecordByPublicIDForUserParams) (GratiaResponseRecord, error)
 	GetMCPServerByID(ctx context.Context, id uuid.UUID) (GratiaMCPServer, error)
 	GetMCPServerByName(ctx context.Context, name string) (GratiaMCPServer, error)
+	GetPermissionByCode(ctx context.Context, code string) (GratiaPermission, error)
 	GetPiiRegistryByID(ctx context.Context, id uuid.UUID) (GratiaPiiRegistry, error)
 	GetResponseRecordByPublicID(ctx context.Context, publicID string) (GratiaResponseRecord, error)
 	GetResponseRecordByPublicIDForUser(ctx context.Context, arg GetResponseRecordByPublicIDForUserParams) (GratiaResponseRecord, error)
+	GetRoleByID(ctx context.Context, id uuid.UUID) (GratiaRole, error)
+	GetRoleByName(ctx context.Context, name string) (GratiaRole, error)
 	GetSandboxByID(ctx context.Context, id uuid.UUID) (GratiaSandbox, error)
 	GetSandboxByName(ctx context.Context, name string) (GratiaSandbox, error)
 	GetSandboxCommandByID(ctx context.Context, id uuid.UUID) (GratiaSandboxCommand, error)
@@ -291,6 +296,8 @@ type Querier interface {
 	ListDiscoveryFindingsByKnowledge(ctx context.Context, arg ListDiscoveryFindingsByKnowledgeParams) ([]GratiaDiscoveryFinding, error)
 	ListDiscoveryRunsByKnowledge(ctx context.Context, arg ListDiscoveryRunsByKnowledgeParams) ([]GratiaDiscoveryRun, error)
 	ListDueConfigExportSchedules(ctx context.Context, limit int32) ([]GratiaConfigExportSchedule, error)
+	// Permissions from direct user_roles (P0). Group-inherited perms added in P1.
+	ListEffectivePermissionCodes(ctx context.Context, userID uuid.UUID) ([]string, error)
 	ListEffectiveToolsForAgent(ctx context.Context, agentID uuid.UUID) ([]GratiaTool, error)
 	ListEnabledDataAgents(ctx context.Context) ([]GratiaDataAgent, error)
 	ListEnabledDataRetrieversWithCron(ctx context.Context) ([]GratiaDataRetriever, error)
@@ -324,10 +331,13 @@ type Querier interface {
 	ListLLMProviders(ctx context.Context) ([]GratiaLLMProvider, error)
 	ListLLMs(ctx context.Context) ([]GratiaLLM, error)
 	ListMCPServers(ctx context.Context) ([]GratiaMCPServer, error)
+	ListPermissions(ctx context.Context) ([]GratiaPermission, error)
 	ListPiiRegistryByKnowledge(ctx context.Context, knowledgeID uuid.NullUUID) ([]GratiaPiiRegistry, error)
 	ListProductionDataProductsByKnowledge(ctx context.Context, knowledgeID uuid.NullUUID) ([]GratiaDataProduct, error)
 	ListProductionGlossaryByKnowledge(ctx context.Context, knowledgeID uuid.NullUUID) ([]GratiaGlossary, error)
 	ListRecentUsageLog(ctx context.Context, limit int32) ([]ListRecentUsageLogRow, error)
+	ListRolePermissionCodes(ctx context.Context, roleID uuid.UUID) ([]string, error)
+	ListRoles(ctx context.Context) ([]GratiaRole, error)
 	ListRunningSandboxes(ctx context.Context) ([]GratiaSandbox, error)
 	ListSandboxCommands(ctx context.Context, sandboxID uuid.UUID) ([]GratiaSandboxCommand, error)
 	ListSandboxes(ctx context.Context) ([]GratiaSandbox, error)
@@ -339,6 +349,7 @@ type Querier interface {
 	ListToolsByGroup(ctx context.Context, groupID uuid.UUID) ([]GratiaTool, error)
 	ListUsageLogByLLM(ctx context.Context, arg ListUsageLogByLLMParams) ([]ListUsageLogByLLMRow, error)
 	ListUsageLogByUser(ctx context.Context, arg ListUsageLogByUserParams) ([]ListUsageLogByUserRow, error)
+	ListUserRoles(ctx context.Context, userID uuid.UUID) ([]GratiaRole, error)
 	ListUsers(ctx context.Context, arg ListUsersParams) ([]GratiaUser, error)
 	ListUsersWithoutAPIKeys(ctx context.Context) ([]GratiaUser, error)
 	ListWebhookDeliveriesByTrigger(ctx context.Context, arg ListWebhookDeliveriesByTriggerParams) ([]GratiaWebhookDelivery, error)
@@ -366,6 +377,7 @@ type Querier interface {
 	RequeueBackgroundJob(ctx context.Context, id int64) (int64, error)
 	ResetKnowledgeDocumentForIngest(ctx context.Context, arg ResetKnowledgeDocumentForIngestParams) error
 	ResetWebhookOutboundDeliveryForRetry(ctx context.Context, id uuid.UUID) (GratiaWebhookOutboundDelivery, error)
+	RevokeUserRole(ctx context.Context, arg RevokeUserRoleParams) error
 	RotateWebhookSubscriptionSecret(ctx context.Context, arg RotateWebhookSubscriptionSecretParams) (GratiaWebhookSubscription, error)
 	RotateWebhookTriggerSecret(ctx context.Context, arg RotateWebhookTriggerSecretParams) (GratiaWebhookTrigger, error)
 	// Aggregates tool_invocations for one MCP server name over the last $2 seconds.
@@ -378,6 +390,7 @@ type Querier interface {
 	SumUsageTokensForAgentSince(ctx context.Context, arg SumUsageTokensForAgentSinceParams) (int64, error)
 	SumUsageTokensForLLMSince(ctx context.Context, arg SumUsageTokensForLLMSinceParams) (int64, error)
 	SumUsageTokensForUserSince(ctx context.Context, arg SumUsageTokensForUserSinceParams) (int64, error)
+	SyncUserLegacyRole(ctx context.Context, arg SyncUserLegacyRoleParams) error
 	TopLLMsByUsageSince(ctx context.Context, arg TopLLMsByUsageSinceParams) ([]TopLLMsByUsageSinceRow, error)
 	TopUsersByUsageSince(ctx context.Context, arg TopUsersByUsageSinceParams) ([]TopUsersByUsageSinceRow, error)
 	TouchBackgroundJobHeartbeat(ctx context.Context, id int64) error
@@ -454,6 +467,7 @@ type Querier interface {
 	UsageStatsChatWindow(ctx context.Context, arg UsageStatsChatWindowParams) (UsageStatsChatWindowRow, error)
 	UsageStatsChatWindowAll(ctx context.Context, createdAt pgtype.Timestamptz) (UsageStatsChatWindowAllRow, error)
 	UsageTokensByDaySince(ctx context.Context, createdAt pgtype.Timestamptz) ([]UsageTokensByDaySinceRow, error)
+	UserHasPermissionCode(ctx context.Context, arg UserHasPermissionCodeParams) (bool, error)
 	WebhookDeliveriesSummary24h(ctx context.Context) (WebhookDeliveriesSummary24hRow, error)
 	WebhookOutboundDeliveriesSummary24h(ctx context.Context) (WebhookOutboundDeliveriesSummary24hRow, error)
 }
