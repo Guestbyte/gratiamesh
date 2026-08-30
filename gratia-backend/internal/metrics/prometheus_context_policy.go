@@ -8,12 +8,13 @@ import (
 
 var (
 	contextPolicyTruncatedToolResults atomic.Uint64
-	contextPolicyPrunedToolRounds   atomic.Uint64
+	contextPolicyPrunedToolRounds     atomic.Uint64
 	contextPolicySummariesExtractive  atomic.Uint64
-	contextPolicySummariesLLM       atomic.Uint64
-	contextPolicyRAGTruncated       atomic.Uint64
-	contextPolicyToolsInPromptSum   atomic.Uint64
-	contextPolicyToolsInPromptCount atomic.Uint64
+	contextPolicySummariesLLM         atomic.Uint64
+	contextPolicyRAGTruncated         atomic.Uint64
+	contextPolicyToolsInPromptSum     atomic.Uint64
+	contextPolicyToolsInPromptCount   atomic.Uint64
+	contextPolicyToolsExpandedTotal   atomic.Uint64
 )
 
 // AddContextPolicyTruncatedToolResult increments single tool-result truncations.
@@ -50,6 +51,19 @@ func ObserveContextPolicyToolsInPrompt(n int) {
 	contextPolicyToolsInPromptSum.Add(uint64(n))
 }
 
+// AddContextPolicyToolsExpanded increments mid-run Tool RAG expansions.
+func AddContextPolicyToolsExpanded(n int) {
+	if n <= 0 {
+		return
+	}
+	contextPolicyToolsExpandedTotal.Add(uint64(n))
+}
+
+// ContextPolicyToolsExpanded returns expand counter (tests).
+func ContextPolicyToolsExpanded() uint64 {
+	return contextPolicyToolsExpandedTotal.Load()
+}
+
 // ContextPolicyTruncatedToolResults returns counter (tests).
 func ContextPolicyTruncatedToolResults() uint64 {
 	return contextPolicyTruncatedToolResults.Load()
@@ -80,4 +94,8 @@ func WriteContextPolicyPrometheus(w io.Writer) {
 	fmt.Fprintf(w, "# TYPE context_policy_tools_in_prompt summary\n")
 	fmt.Fprintf(w, "context_policy_tools_in_prompt_sum %.0f\n", sum)
 	fmt.Fprintf(w, "context_policy_tools_in_prompt_count %d\n", count)
+
+	fmt.Fprintf(w, "# HELP context_policy_tools_expanded_total Tools injected mid-run after discover_tools\n")
+	fmt.Fprintf(w, "# TYPE context_policy_tools_expanded_total counter\n")
+	fmt.Fprintf(w, "context_policy_tools_expanded_total %d\n", contextPolicyToolsExpandedTotal.Load())
 }

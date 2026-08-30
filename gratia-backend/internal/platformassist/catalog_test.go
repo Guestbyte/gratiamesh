@@ -72,11 +72,26 @@ func TestLoadCatalog(t *testing.T) {
 	if !seen["gm_token_quota_status"] || !seen["gm_check_token_quota"] {
 		t.Fatal("expected FinOps quota platform tools in catalog")
 	}
+	if !seen["gm_discover_tools"] {
+		t.Fatal("expected gm_discover_tools in catalog")
+	}
+	var discoverAction string
+	for _, tool := range c.Tools {
+		if tool.Name == "gm_discover_tools" {
+			discoverAction = tool.Config.Action
+		}
+	}
+	if discoverAction != "tools.discover" {
+		t.Fatalf("discover action=%q", discoverAction)
+	}
 	if !strings.Contains(c.Agent.SystemPrompt, "gm_get_app_settings") {
 		t.Fatal("system_prompt should mention gm_get_app_settings")
 	}
 	if !strings.Contains(c.Agent.SystemPrompt, "gm_token_quota_status") {
 		t.Fatal("system_prompt should mention gm_token_quota_status")
+	}
+	if !strings.Contains(c.Agent.SystemPrompt, "gm_discover_tools") {
+		t.Fatal("system_prompt should mention gm_discover_tools")
 	}
 	if !strings.Contains(c.Agent.SystemPrompt, "gm_get_sandbox_command") {
 		t.Fatal("system_prompt should mention gm_get_sandbox_command")
@@ -92,6 +107,7 @@ func TestLoadCatalog(t *testing.T) {
 	}
 	coreOK := false
 	updateCore := false
+	discoverCore := false
 	for _, name := range policy.ToolCore {
 		if name == "gm_get_app_settings" {
 			coreOK = true
@@ -99,8 +115,16 @@ func TestLoadCatalog(t *testing.T) {
 		if name == "gm_update_app_settings" {
 			updateCore = true
 		}
+		if name == "gm_discover_tools" {
+			discoverCore = true
+		}
 	}
-	if !coreOK || !updateCore {
-		t.Fatalf("tool_core missing settings tools: get=%v update=%v core=%v", coreOK, updateCore, policy.ToolCore)
+	if !coreOK {
+		t.Fatalf("tool_core missing gm_get_app_settings: %v", policy.ToolCore)
 	}
+	if !discoverCore {
+		t.Fatalf("tool_core missing gm_discover_tools: %v", policy.ToolCore)
+	}
+	// update_app_settings stays available via alwaysKeep / discover; optional in core
+	_ = updateCore
 }
