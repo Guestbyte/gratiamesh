@@ -8,6 +8,7 @@ import (
 
 	"gratia/internal/auth"
 	"gratia/internal/db"
+	"gratia/internal/webhooks"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -54,7 +55,10 @@ func Record(ctx context.Context, q *db.Queries, ev Event) {
 			}
 		}
 	}
-	if _, err := q.InsertAuditEvent(ctx, params); err != nil {
+	row, err := q.InsertAuditEvent(ctx, params)
+	if err != nil {
 		log.Printf("audit: insert failed action=%s resource=%s/%s: %v", ev.Action, ev.ResourceType, ev.ResourceID, err)
+		return
 	}
+	webhooks.EmitAuditRecorded(ctx, row.ID, ev.Action, ev.ResourceType, ev.ResourceID, ev.ResourceName, ev.Summary)
 }

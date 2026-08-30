@@ -12,6 +12,7 @@ import (
 	"gratia/internal/httpx"
 	"gratia/internal/sandbox/operator"
 	"gratia/internal/tools"
+	"gratia/internal/webhooks"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -182,6 +183,7 @@ func DeploySandbox(w http.ResponseWriter, r *http.Request) {
 		if failed, ferr := updateSandboxStatus(ctx, q, sandbox, "failed"); ferr == nil {
 			sandbox = failed
 		}
+		webhooks.EmitSandboxDeployFinished(ctx, sandbox.ID, sandbox.Name, "failed", err.Error())
 		httpx.WriteInternalError(w, "handlers/sandbox_operator", err)
 		return
 	}
@@ -217,6 +219,7 @@ func DeploySandbox(w http.ResponseWriter, r *http.Request) {
 		"sandbox": newSandboxResponse(updated),
 		"deploy":  result,
 	})
+	webhooks.EmitSandboxDeployFinished(ctx, updated.ID, updated.Name, "running", "")
 }
 
 func StopSandbox(w http.ResponseWriter, r *http.Request) {

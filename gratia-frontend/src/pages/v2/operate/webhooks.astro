@@ -204,8 +204,19 @@ export const prerender = true;
                 <td class="g2-cell-muted" x-text="(row.events || []).join(', ')"></td>
                 <td class="g2-table__td-actions">
                   <div class="g2-menu" @click.outside="outboundActionMenu = ''">
-                    <button type="button" class="g2-menu__trigger" :class="{ 'g2-menu__trigger--open': outboundActionMenu === row.id }" @click="outboundActionMenu = outboundActionMenu === row.id ? '' : row.id" x-text="t('common.actions', 'Actions')"></button>
-                    <div x-show="outboundActionMenu === row.id" class="g2-menu__panel g2-menu__panel--open" role="menu">
+                    <button
+                      type="button"
+                      class="g2-menu__trigger"
+                      :class="{ 'g2-menu__trigger--open': outboundActionMenu === row.id }"
+                      @click="outboundActionMenu = outboundActionMenu === row.id ? '' : row.id"
+                      x-text="t('common.actions', 'Actions')"
+                    ></button>
+                    <div
+                      x-show="outboundActionMenu === row.id"
+                      class="g2-menu__panel"
+                      :class="{ 'g2-menu__panel--open': outboundActionMenu === row.id }"
+                      role="menu"
+                    >
                       <button type="button" class="g2-menu__item" @click="openOutboundDetail(row); outboundActionMenu = ''" x-text="t('webhooks.deliveries', 'Deliveries')"></button>
                       <button type="button" class="g2-menu__item" @click="testOutbound(row); outboundActionMenu = ''" x-text="t('webhooks.testSubscription', 'Test')"></button>
                       <button type="button" class="g2-menu__item" @click="openOutboundEdit(row); outboundActionMenu = ''" x-text="t('common.edit', 'Edit')"></button>
@@ -635,6 +646,11 @@ export const prerender = true;
           { id: 'agent_run.completed', label: 'agent_run.completed' },
           { id: 'agent_run.failed', label: 'agent_run.failed' },
           { id: 'knowledge.reindex.finished', label: 'knowledge.reindex.finished' },
+          { id: 'background_job.failed', label: 'background_job.failed' },
+          { id: 'schedule.tick', label: 'schedule.tick' },
+          { id: 'sandbox.deploy.finished', label: 'sandbox.deploy.finished' },
+          { id: 'autoscaling.scaled', label: 'autoscaling.scaled' },
+          { id: 'audit.recorded', label: 'audit.recorded' },
         ],
         secretMode: 'inbound',
         editing: false,

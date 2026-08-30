@@ -331,11 +331,11 @@ func EnqueueKnowledgeGitSync(ctx context.Context, q *db.Queries, knowledgeID uui
 		RecordIndexRunSkipped(ctx, q, knowledgeID, trigger, ErrIndexInProgress.Error())
 		return ErrIndexInProgress
 	}
-	return enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeGit, SyncGitJobArgs{
+	return finishEnqueueSync(ctx, knowledgeID, trigger, "git", enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeGit, SyncGitJobArgs{
 		KnowledgeID: knowledgeID,
 		Phase:       "list",
 		Trigger:     trigger,
-	}, 3, time.Time{})
+	}, 3, time.Time{}))
 }
 
 func isGitBatchIngest(ctx context.Context, q *db.Queries, k db.GratiaKnowledge) bool {

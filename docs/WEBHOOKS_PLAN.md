@@ -420,7 +420,11 @@ CREATE TABLE gratia.webhook_outbound_deliveries (
 | `agent_run.completed` | `agent_run_id` | run_id, agent_id, status, duration_ms, usage? | ✅ |
 | `agent_run.failed` | `agent_run_id` | run_id, agent_id, error | ✅ |
 | `knowledge.reindex.finished` | `index_run_id` | knowledge_id, status, chunks | ✅ |
-| `background_job.failed` | `job_id` | kind, error, dlq_id? | ❌ ampliación (ruido; solapa DLQ/Prometheus) |
+| `background_job.failed` | `job_id:kind` | kind, error, attempts, dlq_id | ✅ (no emite WebhookDeliveryJob) |
+| `schedule.tick` | uuid | knowledge_id, source, trigger=scheduled_sync | ✅ |
+| `sandbox.deploy.finished` | uuid | sandbox_id, name, status, error? | ✅ |
+| `autoscaling.scaled` | `as:{id}` | target_type, target_name, previous, desired, reason | ✅ |
+| `audit.recorded` | audit_id | action, resource_type, resource_id, name, summary (sin detail) | ✅ |
 | `webhook.test` | delivery/test id | ping admin | ✅ (solo botón test; no catálogo de producto) |
 
 Ampliar después: sandbox deploy, alertas ops, audit fan-out (evitar acoplar a `audit.Record` best-effort).

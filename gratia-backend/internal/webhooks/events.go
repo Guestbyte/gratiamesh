@@ -4,11 +4,17 @@ import (
 	"fmt"
 	"strings"
 )
+
 const (
-	EventAgentRunCompleted         = "agent_run.completed"
-	EventAgentRunFailed            = "agent_run.failed"
-	EventKnowledgeReindexFinished  = "knowledge.reindex.finished"
-	EventWebhookTest               = "webhook.test"
+	EventAgentRunCompleted        = "agent_run.completed"
+	EventAgentRunFailed           = "agent_run.failed"
+	EventKnowledgeReindexFinished = "knowledge.reindex.finished"
+	EventBackgroundJobFailed      = "background_job.failed"
+	EventScheduleTick             = "schedule.tick"
+	EventSandboxDeployFinished    = "sandbox.deploy.finished"
+	EventAutoscalingScaled        = "autoscaling.scaled"
+	EventAuditRecorded            = "audit.recorded"
+	EventWebhookTest              = "webhook.test"
 )
 
 // AllOutboundEvents lists event types selectable in admin UI (excludes test-only).
@@ -16,6 +22,11 @@ var AllOutboundEvents = []string{
 	EventAgentRunCompleted,
 	EventAgentRunFailed,
 	EventKnowledgeReindexFinished,
+	EventBackgroundJobFailed,
+	EventScheduleTick,
+	EventSandboxDeployFinished,
+	EventAutoscalingScaled,
+	EventAuditRecorded,
 }
 
 // ValidateSubscriptionEvents ensures every event is allowed for subscriptions.
@@ -23,10 +34,9 @@ func ValidateSubscriptionEvents(events []string) error {
 	if len(events) == 0 {
 		return fmt.Errorf("at least one event is required")
 	}
-	allowed := map[string]struct{}{
-		EventAgentRunCompleted:        {},
-		EventAgentRunFailed:           {},
-		EventKnowledgeReindexFinished: {},
+	allowed := make(map[string]struct{}, len(AllOutboundEvents))
+	for _, e := range AllOutboundEvents {
+		allowed[e] = struct{}{}
 	}
 	var n int
 	for _, e := range events {

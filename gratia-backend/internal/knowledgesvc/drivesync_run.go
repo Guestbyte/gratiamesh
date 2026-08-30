@@ -296,11 +296,11 @@ func EnqueueKnowledgeDriveSync(ctx context.Context, q *db.Queries, knowledgeID u
 		RecordIndexRunSkipped(ctx, q, knowledgeID, trigger, ErrIndexInProgress.Error())
 		return ErrIndexInProgress
 	}
-	return enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeDrive, SyncDriveJobArgs{
+	return finishEnqueueSync(ctx, knowledgeID, trigger, "drive", enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeDrive, SyncDriveJobArgs{
 		KnowledgeID: knowledgeID,
 		Phase:       "list",
 		Trigger:     trigger,
-	}, 3, time.Time{})
+	}, 3, time.Time{}))
 }
 
 // LoadDocumentBytesFromDrive downloads file content during ingest.

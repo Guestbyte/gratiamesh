@@ -302,9 +302,9 @@ func EnqueueKnowledgeS3Sync(ctx context.Context, q *db.Queries, knowledgeID uuid
 		RecordIndexRunSkipped(ctx, q, knowledgeID, trigger, ErrIndexInProgress.Error())
 		return ErrIndexInProgress
 	}
-	return enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeS3, SyncS3JobArgs{
+	return finishEnqueueSync(ctx, knowledgeID, trigger, "s3", enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeS3, SyncS3JobArgs{
 		KnowledgeID: knowledgeID,
 		Phase:       "list",
 		Trigger:     trigger,
-	}, 3, time.Time{})
+	}, 3, time.Time{}))
 }

@@ -599,7 +599,7 @@ const docTitleKey = i18nKeyOf(title);
             </div>
           </template>
 
-          <template x-for="m in messages" :key="m.id || $index">
+          <template x-for="(m, mi) in messages" :key="m.id || ('aw-' + mi)">
             <div class="g2-aw-msg" :class="m.role === 'user' ? 'g2-aw-msg--user' : 'g2-aw-msg--assistant'">
               <div class="g2-aw-msg__role" x-text="m.role === 'user' ? t('assistantWidget.you', 'You') : t('assistantWidget.title', 'Assistant')"></div>
               <template x-if="m.role === 'assistant'">

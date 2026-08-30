@@ -520,7 +520,7 @@ func EnqueueKnowledgeWebSync(ctx context.Context, q *db.Queries, knowledgeID uui
 		Kid:   knowledgeID,
 		Phase: "list",
 	})
-	return enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeWeb, args, 3, time.Time{})
+	return finishEnqueueSync(ctx, knowledgeID, trigger, "web", enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeWeb, args, 3, time.Time{}))
 }
 
 func webDocumentUnchanged(ctx context.Context, doc db.GratiaKnowledgeDocument, body []byte) bool {
