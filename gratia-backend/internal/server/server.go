@@ -150,6 +150,7 @@ func (s *Server) setupRoutes() {
 	s.registerDatasourceRoutes(deps)
 	s.registerDataAgentRoutes(deps)
 	s.registerToolRoutes(deps)
+	s.registerToolHTTPRoutes(deps)
 	s.registerSandboxRoutes(deps)
 	s.registerAdminRoutes(deps)
 	s.registerWebhookRoutes(deps)

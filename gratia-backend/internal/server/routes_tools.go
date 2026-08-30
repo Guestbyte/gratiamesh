@@ -37,6 +37,17 @@ func (s *Server) registerToolRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
+	// Static path before /tools/{id} so "http-endpoints" is not captured as an id.
+	s.registerRoute(http.MethodGet, "/api/v1/tools/http-endpoints", deps.withAuth(http.HandlerFunc(handlers.ListToolHTTPSummaries)), &docs.Route{
+		Summary:     "Resumen de endpoints HTTP de tools",
+		OperationID: "listToolHTTPSummaries",
+		Tags:        []string{"Tools"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Lista id/tool_id/enabled", Value: docs.GenericArray()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
 	s.registerRoute(http.MethodGet, "/api/v1/tools/{id}", deps.withAuth(http.HandlerFunc(handlers.GetTool)), &docs.Route{
 		Summary:     "Obtener tool",
 		Description: "Devuelve el detalle de una herramienta.",
@@ -72,6 +83,41 @@ func (s *Server) registerToolRoutes(deps routeDeps) {
 		Parameters:  openapi3.Parameters{toolIDParam},
 		Responses: map[int]docs.Response{
 			http.StatusNoContent:    {Description: "Tool eliminada"},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/tools/{id}/http", deps.withAdmin(http.HandlerFunc(handlers.GetToolHTTP)), &docs.Route{
+		Summary:     "Estado HTTP externo de una tool",
+		OperationID: "getToolHTTP",
+		Tags:        []string{"Tools"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{toolIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Endpoint HTTP", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodPut, "/api/v1/tools/{id}/http", deps.withAdmin(http.HandlerFunc(handlers.PutToolHTTP)), &docs.Route{
+		Summary:     "Habilitar/configurar acceso HTTP externo",
+		OperationID: "putToolHTTP",
+		Tags:        []string{"Tools"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{toolIDParam},
+		RequestBody: &docs.RequestBody{Description: "enabled + knobs", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Endpoint actualizado", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/tools/{id}/http/invocations", deps.withAdmin(http.HandlerFunc(handlers.ListToolHTTPInvocations)), &docs.Route{
+		Summary:     "Últimas invocaciones HTTP de una tool",
+		OperationID: "listToolHTTPInvocations",
+		Tags:        []string{"Tools"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{toolIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Invocaciones", Value: docs.GenericArray()},
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})

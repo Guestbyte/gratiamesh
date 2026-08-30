@@ -12,11 +12,12 @@ import (
 // Building this struct once in setupRoutes avoids re-creating the DB queries
 // handle and the auth middleware closures in every routes_*.go file.
 type routeDeps struct {
-	queries      *db.Queries
-	tokenSvc     *auth.TokenService
-	withAuth     func(http.Handler) http.Handler
-	withAdmin    func(http.Handler) http.Handler
-	withChatAuth func(http.Handler) http.Handler
+	queries         *db.Queries
+	tokenSvc        *auth.TokenService
+	withAuth        func(http.Handler) http.Handler
+	withAdmin       func(http.Handler) http.Handler
+	withChatAuth    func(http.Handler) http.Handler
+	withAPIKeyOnly  func(http.Handler) http.Handler
 }
 
 // newRouteDeps wires the DB-backed dependencies and the two middleware
@@ -34,6 +35,9 @@ func newRouteDeps(queries *db.Queries, tokenSvc *auth.TokenService) routeDeps {
 		},
 		withChatAuth: func(h http.Handler) http.Handler {
 			return auth.ChatAuthMiddleware(queries, tokenSvc)(h)
+		},
+		withAPIKeyOnly: func(h http.Handler) http.Handler {
+			return auth.APIKeyOnlyMiddleware(queries)(h)
 		},
 	}
 }

@@ -805,6 +805,20 @@ type GratiaToolGroup struct {
 	UpdatedAt   pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 }
 
+// Opt-in sync HTTP invoke for MCP tools (POST /api/v1/t/{id}); auth is user sl_* (V1).
+type GratiaToolHTTPEndpoint struct {
+	ID                 uuid.UUID          `db:"id" json:"id"`
+	ToolID             uuid.UUID          `db:"tool_id" json:"toolId"`
+	Enabled            bool               `db:"enabled" json:"enabled"`
+	RateLimitPerMinute int32              `db:"rate_limit_per_minute" json:"rateLimitPerMinute"`
+	MaxBodyBytes       int32              `db:"max_body_bytes" json:"maxBodyBytes"`
+	TimeoutMs          int32              `db:"timeout_ms" json:"timeoutMs"`
+	IPAllowlist        []string           `db:"ip_allowlist" json:"ipAllowlist"`
+	CreatedBy          uuid.NullUUID      `db:"created_by" json:"createdBy"`
+	CreatedAt          pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt          pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
 // Audit log for synchronous tool executions (MCP Phase 1). Args stored as SHA-256 hash only.
 type GratiaToolInvocation struct {
 	ID           uuid.UUID          `db:"id" json:"id"`
