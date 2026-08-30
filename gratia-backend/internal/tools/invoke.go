@@ -68,7 +68,20 @@ func invokeMCP(ctx context.Context, queries *db.Queries, row db.GratiaTool, args
 
 // WithHTTPInvokeScope attaches audit scope for Function URL invokes (no agent).
 func WithHTTPInvokeScope(ctx context.Context, userID, toolID uuid.UUID, toolName string) context.Context {
-	reqID := "thttp:" + userID.String()
+	return withInvokeScope(ctx, "thttp:"+userID.String(), toolID, toolName)
+}
+
+// WithAdminTryScope attaches audit scope for admin POST /tools/{id}/invoke.
+func WithAdminTryScope(ctx context.Context, userID, toolID uuid.UUID, toolName string) context.Context {
+	return withInvokeScope(ctx, "ttry:"+userID.String(), toolID, toolName)
+}
+
+// WithWebhookToolScope attaches audit scope for inbound webhook tool_invoke.
+func WithWebhookToolScope(ctx context.Context, deliveryID, toolID uuid.UUID, toolName string) context.Context {
+	return withInvokeScope(ctx, "thook:"+deliveryID.String(), toolID, toolName)
+}
+
+func withInvokeScope(ctx context.Context, reqID string, toolID uuid.UUID, toolName string) context.Context {
 	return agents.WithToolInvocationScope(ctx, agents.ToolInvocationScope{
 		RequestID: reqID,
 		ToolID:    toolID,

@@ -264,6 +264,15 @@ export const prerender = true;
                   <input x-model="http.ipAllowlistText" type="text" class="g2-input" placeholder="10.0.0.0/8, 203.0.113.5" data-testid="v2-tools-http-ip" />
                 </label>
               </div>
+              <div class="g2-field g2-field--span" style="margin-top:1rem;border-top:1px dashed var(--g2-border, #e5e7eb);padding-top:0.75rem" data-testid="v2-tools-try">
+                <span class="g2-field__label" x-text="t('tools.tryTitle', 'Test with args')"></span>
+                <p class="g2-field__hint" x-text="t('tools.tryHint', 'Admin try via session auth (not Function URL). Same MCP executor.')"></p>
+                <textarea class="g2-input g2-cell-mono" rows="4" x-model="tryArgsText" data-testid="v2-tools-try-args" placeholder="{}"></textarea>
+                <div style="display:flex;gap:0.5rem;align-items:center;margin-top:0.5rem">
+                  <button type="button" class="g2-btn g2-btn--primary" :disabled="trying || !editingId" @click="runTry()" data-testid="v2-tools-try-run" x-text="trying ? t('tools.trying', 'Running…') : t('tools.tryRun', 'Run test')"></button>
+                </div>
+                <pre x-show="tryResult" x-cloak class="g2-cell-mono" style="margin-top:0.75rem;white-space:pre-wrap;max-height:12rem;overflow:auto" x-text="tryResult" data-testid="v2-tools-try-result"></pre>
+              </div>
             </div>
           </div>
           <p x-show="editing === false && form.type === 'mcp'" class="g2-field__hint" x-text="t('tools.httpSaveFirst', 'Save the tool first to configure external HTTP access.')"></p>
@@ -306,6 +315,9 @@ export const prerender = true;
         httpOpen: false,
         httpSummaries: [],
         http: { id: '', enabled: false, endpointPath: '', rateLimitPerMinute: 60, maxBodyBytes: 65536, timeoutMs: 30000, ipAllowlistText: '' },
+        tryArgsText: '{}',
+        tryResult: '',
+        trying: false,
         form: { name: '', type: 'mcp', description: '', enabled: true, groupId: '', mcpServer: '', mcpCommand: '', mcpAllowedTools: '', timeoutSec: 60, schemaText: '', configText: '{}' },
 
         httpEnabledFor(toolId) {
@@ -371,6 +383,38 @@ export const prerender = true;
           }
           this.applyHttpPayload(await res.json());
           return true;
+        },
+        async runTry() {
+          if (!this.editingId || this.form.type !== 'mcp') return;
+          this.trying = true;
+          this.tryResult = '';
+          this.error = '';
+          let body = this.tryArgsText || '{}';
+          try {
+            JSON.parse(body);
+          } catch (_e) {
+            this.error = this.t('tools.tryInvalidJson', 'Test args must be valid JSON.');
+            this.trying = false;
+            return;
+          }
+          try {
+            const res = await fetch('/api/v1/tools/' + this.editingId + '/invoke', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body,
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.tryResult = JSON.stringify({ error: data.error || ('HTTP ' + res.status) }, null, 2);
+              return;
+            }
+            this.tryResult = typeof data.result === 'string' ? data.result : JSON.stringify(data, null, 2);
+          } catch (e) {
+            this.tryResult = String(e.message || e);
+          } finally {
+            this.trying = false;
+          }
         },
 
         get countEnabled() { return this.tools.filter((t) => t.enabled).length; },
@@ -532,6 +576,8 @@ export const prerender = true;
           this.error = '';
           this.httpOpen = false;
           this.http = this.blankHttp();
+          this.tryArgsText = '{}';
+          this.tryResult = '';
           this.form = this.blankForm();
           this.mcpCommands = [];
           this.modalOpen = true;
@@ -543,6 +589,8 @@ export const prerender = true;
           this.editingId = t.id;
           this.error = '';
           this.httpOpen = false;
+          this.tryArgsText = '{}';
+          this.tryResult = '';
           const cfg = this.parseConfig(t.config);
           const type = this.typeOf(t);
           this.form = {

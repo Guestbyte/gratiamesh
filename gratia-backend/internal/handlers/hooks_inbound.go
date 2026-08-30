@@ -14,6 +14,7 @@ import (
 	"gratia/internal/agentrun"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
+	"gratia/internal/tools"
 	"gratia/internal/webhooks"
 
 	"github.com/go-chi/chi/v5"
@@ -23,7 +24,8 @@ import (
 )
 
 // InboundWebhook handles POST /api/v1/hooks/{id} (HMAC auth, no JWT).
-// Always aims for 202 Accepted + async agent run when verification succeeds.
+// agent_prompt → 202 + async agent run.
+// tool_invoke → 200 sync tools.Invoke result (no LLM).
 func InboundWebhook(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := db.New(db.Pool)
@@ -93,18 +95,24 @@ func InboundWebhook(w http.ResponseWriter, r *http.Request) {
 	if existing, err := q.GetWebhookDeliveryByIdempotency(ctx, db.GetWebhookDeliveryByIdempotencyParams{
 		TriggerID: trigger.ID, IdempotencyKey: idemKey,
 	}); err == nil {
-		respondAccepted(w, existing)
+		respondWebhookIdempotent(w, existing, trigger.ActionType)
 		return
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		httpx.WriteInternalError(w, "handlers/hooks_inbound", err)
 		return
 	}
 
-	if trigger.ActionType != "agent_prompt" {
+	switch trigger.ActionType {
+	case "agent_prompt":
+		inboundAgentPrompt(w, r, ctx, q, trigger, body, idemKey)
+	case "tool_invoke":
+		inboundToolInvoke(w, r, ctx, q, trigger, body, idemKey)
+	default:
 		httpx.WriteError(w, http.StatusNotImplemented, "action_type not supported")
-		return
 	}
+}
 
+func inboundAgentPrompt(w http.ResponseWriter, r *http.Request, ctx context.Context, q *db.Queries, trigger db.GratiaWebhookTrigger, body []byte, idemKey string) {
 	msg, err := webhooks.Render(
 		trigger.MessageTemplate,
 		body,
@@ -134,7 +142,6 @@ func InboundWebhook(w http.ResponseWriter, r *http.Request) {
 		AgentRunID:     uuid.NullUUID{},
 	})
 	if err != nil {
-		// Race on UNIQUE(trigger_id, idempotency_key): return existing.
 		if existing, getErr := q.GetWebhookDeliveryByIdempotency(ctx, db.GetWebhookDeliveryByIdempotencyParams{
 			TriggerID: trigger.ID, IdempotencyKey: idemKey,
 		}); getErr == nil {
@@ -191,6 +198,135 @@ func InboundWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respondAccepted(w, delivery)
+}
+
+func inboundToolInvoke(w http.ResponseWriter, r *http.Request, ctx context.Context, q *db.Queries, trigger db.GratiaWebhookTrigger, body []byte, idemKey string) {
+	toolID, fixedArgs, err := parseToolInvokeActionConfig(trigger.ActionConfig)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	args, err := mergeInvokeArgs(body, fixedArgs)
+	if err != nil {
+		httpx.WriteError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+
+	tool, err := q.GetToolByID(ctx, toolID)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "action_config.tool_id not found")
+		return
+	}
+	if tool.ToolType != "mcp" || !tool.Enabled {
+		httpx.WriteError(w, http.StatusBadRequest, "tool not invokable")
+		return
+	}
+	schema := tools.InputSchemaFromToolConfig(tool.Config)
+	if err := tools.ValidateInvokeArgs(args, schema); err != nil {
+		httpx.WriteError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+
+	headersJSON, _ := json.Marshal(redactHeaders(r.Header))
+	delivery, err := q.InsertWebhookDelivery(ctx, db.InsertWebhookDeliveryParams{
+		TriggerID:      trigger.ID,
+		IdempotencyKey: idemKey,
+		Status:         "running",
+		HTTPStatus:     pgtype.Int4{Int32: http.StatusOK, Valid: true},
+		RequestHeaders: headersJSON,
+		RequestBody:    body,
+		ErrorMessage:   pgtype.Text{},
+		AgentRunID:     uuid.NullUUID{},
+	})
+	if err != nil {
+		if existing, getErr := q.GetWebhookDeliveryByIdempotency(ctx, db.GetWebhookDeliveryByIdempotencyParams{
+			TriggerID: trigger.ID, IdempotencyKey: idemKey,
+		}); getErr == nil {
+			respondWebhookIdempotent(w, existing, trigger.ActionType)
+			return
+		}
+		httpx.WriteInternalError(w, "handlers/hooks_inbound", err)
+		return
+	}
+
+	timeout := 30 * time.Second
+	callCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	callCtx = tools.WithWebhookToolScope(callCtx, delivery.ID, tool.ID, tool.Name)
+
+	res, invErr := tools.Invoke(callCtx, q, tool.ID, args)
+	if invErr != nil {
+		status := http.StatusBadGateway
+		msg := "tool execution failed"
+		if errors.Is(invErr, context.DeadlineExceeded) || strings.Contains(invErr.Error(), "timeout") || strings.Contains(invErr.Error(), "deadline exceeded") {
+			status = http.StatusGatewayTimeout
+			msg = "timeout"
+		}
+		_, _ = q.UpdateWebhookDeliveryStatus(ctx, db.UpdateWebhookDeliveryStatusParams{
+			ID:           delivery.ID,
+			Status:       "failed",
+			HTTPStatus:   pgtype.Int4{Int32: int32(status), Valid: true},
+			ErrorMessage: pgtype.Text{String: msg, Valid: true},
+		})
+		httpx.WriteError(w, status, msg)
+		return
+	}
+
+	resultText := res.Result
+	const maxStore = 256 * 1024
+	if len(resultText) > maxStore {
+		resultText = resultText[:maxStore]
+	}
+	delivery, err = q.UpdateWebhookDeliveryStatus(ctx, db.UpdateWebhookDeliveryStatusParams{
+		ID:         delivery.ID,
+		Status:     "succeeded",
+		HTTPStatus: pgtype.Int4{Int32: http.StatusOK, Valid: true},
+		ResultText: pgtype.Text{String: resultText, Valid: true},
+	})
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/hooks_inbound", err)
+		return
+	}
+	respondToolInvokeOK(w, delivery, tool.Name, res.LatencyMS)
+}
+
+func respondToolInvokeOK(w http.ResponseWriter, d db.GratiaWebhookDelivery, toolName string, latencyMS int64) {
+	payload := map[string]any{
+		"ok":          true,
+		"delivery_id": d.ID.String(),
+		"status":      "succeeded",
+		"tool":        toolName,
+		"latency_ms":  latencyMS,
+		"result":      "",
+	}
+	if d.ResultText.Valid {
+		payload["result"] = d.ResultText.String
+	}
+	httpx.WriteJSON(w, http.StatusOK, payload)
+}
+
+func respondWebhookIdempotent(w http.ResponseWriter, d db.GratiaWebhookDelivery, actionType string) {
+	if actionType == "tool_invoke" {
+		switch d.Status {
+		case "succeeded":
+			toolName := ""
+			latency := int64(0)
+			respondToolInvokeOK(w, d, toolName, latency)
+			return
+		case "failed":
+			status := http.StatusBadGateway
+			if d.HTTPStatus.Valid {
+				status = int(d.HTTPStatus.Int32)
+			}
+			msg := "tool execution failed"
+			if d.ErrorMessage.Valid && d.ErrorMessage.String != "" {
+				msg = d.ErrorMessage.String
+			}
+			httpx.WriteError(w, status, msg)
+			return
+		}
+	}
+	respondAccepted(w, d)
 }
 
 func respondAccepted(w http.ResponseWriter, d db.GratiaWebhookDelivery) {

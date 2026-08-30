@@ -887,6 +887,7 @@ type GratiaWebhookDelivery struct {
 	AgentRunID     uuid.NullUUID      `db:"agent_run_id" json:"agentRunId"`
 	ReceivedAt     pgtype.Timestamptz `db:"received_at" json:"receivedAt"`
 	CompletedAt    pgtype.Timestamptz `db:"completed_at" json:"completedAt"`
+	ResultText     pgtype.Text        `db:"result_text" json:"resultText"`
 }
 
 type GratiaWebhookOutboundDelivery struct {

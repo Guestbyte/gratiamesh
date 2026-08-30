@@ -1,7 +1,7 @@
 # Plan: acceso HTTP externo a tools (Function URL)
 
 > **Documento vivo (modo D).** Investigación y diseño primero; se actualiza en cada decisión o corte de implementación.  
-> **Estado:** plan funcional + grill V1 **cerrado** · **Fase 1 implementada** (2026-08-30) · `tk_*` / OpenAPI / MCP gateway aplazados (§4.1)  
+> **Estado:** plan funcional + grill V1 **cerrado** · **Fases 1 + 1a + 1c(gm_*) + 2 implementadas** (2026-08-30) · `tk_*` / OpenAPI / MCP gateway aplazados (§4.1)  
 > **Complejidad primer corte:** `M` / ~350–600 LOC (+ migración + UI en ficha de tool) / riesgo **alto** (invoke MCP con `sl_*`) / `handlers`+`tools`+UI  
 > **Complejidad `tk_*` / OpenAPI / MCP gateway / async poll:** `L` / aplazado (§4.1, fases 1b+)
 
@@ -444,13 +444,13 @@ OpenAPI runtime              ── fase 2: publicar paths /t/{id} en /openapi.j
 
 | Fase | Nombre | Entrega | Estado |
 |------|--------|---------|--------|
-| **0** | Este doc + grill D2–D11 | Decisiones cerradas | ⬜ |
+| **0** | Este doc + grill D2–D11 | Decisiones cerradas | ✅ |
 | **1** | Function URL MCP | Tabla endpoint, `POST /t/{id}` con `sl_*`, `tools.Invoke`, UI toggle + curl snippet, audit invocations, tests | ✅ 2026-08-30 |
-| **1a** | Try in UI | Botón “Test with args” vía `POST /api/v1/tools/{id}/invoke` (JWT admin) → mismo `Invoke` — **no** `/t/{id}` | ⬜ |
+| **1a** | Try in UI | Botón “Test with args” vía `POST /api/v1/tools/{id}/invoke` (JWT admin) → mismo `Invoke` — **no** `/t/{id}` | ✅ 2026-08-30 |
 | **1b** | **Keys `tk_*` por tool** | §4.1 — least privilege para partners/CI | ⬜ |
 | **1c** | Varias `tk_*` + caducidad + idempotency | Dev/prod keys | ⬜ |
-| **1c** | `gm_*` read-only de endpoints | Assistant opera enable/rotate | ⬜ |
-| **2** | Webhook `action_type=tool_invoke` | Llama `Invoke`; sigue 202 o sync según grill | ⬜ |
+| **1c** | `gm_*` de endpoints HTTP | `gm_list/get/update_tool_http` en assistant | ✅ 2026-08-30 |
+| **2** | Webhook `action_type=tool_invoke` | Llama `Invoke`; respuesta **200 sync** + `result_text` en delivery | ✅ 2026-08-30 |
 | **3** | OpenAPI de tools publicadas | Conectores | ⬜ |
 | **4** | MCP gateway Bearer | Protocolo MCP además de REST (`sl_*` o `tk_*`) | ⬜ |
 | **5** | `tool_type=api` vía egress vault | Solo con SSRF+vault | ⬜ |
@@ -527,3 +527,4 @@ V1 **no** incluye: platform tools, sql/rag executors, `tk_*`, async poll, OpenAP
 | 2026-08-30 | Grill **D17 = sin idempotency** en V1. |
 | 2026-08-30 | Grill **D18 = 401 auth / 404 missing-disabled**. **D3/D4** cerrados. Grill V1 completo. |
 | 2026-08-30 | **Fase 1 implementada:** migración `00068`, `tools.Invoke`, `POST /api/v1/t/{id}` (`sl_*`), admin `/tools/{id}/http`, UI modal External access. |
+| 2026-08-30 | **Fases 1a+1c+2:** `POST /tools/{id}/invoke` + Try UI; `gm_list/get/update_tool_http`; webhook `tool_invoke` sync 200 + migración `00069` `result_text`. |

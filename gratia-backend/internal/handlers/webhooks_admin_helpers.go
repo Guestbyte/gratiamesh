@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"net"
 	"strings"
 
@@ -52,6 +53,9 @@ func webhookDeliveryPublic(d db.GratiaWebhookDelivery, includeBody bool) map[str
 	if d.ErrorMessage.Valid {
 		m["error_message"] = d.ErrorMessage.String
 	}
+	if d.ResultText.Valid && d.ResultText.String != "" {
+		m["result_text"] = d.ResultText.String
+	}
 	if d.AgentRunID.Valid {
 		m["agent_run_id"] = d.AgentRunID.UUID.String()
 	}
@@ -101,6 +105,17 @@ func webhookAgentRunPublic(run db.GratiaAgentRun) map[string]any {
 		m["output"] = json.RawMessage(run.Output)
 	}
 	return m
+}
+
+func validateInboundActionType(actionType string) error {
+	switch actionType {
+	case "agent_prompt", "tool_invoke":
+		return nil
+	case "agent_command":
+		return errors.New("action_type=agent_command not implemented yet")
+	default:
+		return errors.New("unsupported action_type (use agent_prompt or tool_invoke)")
+	}
 }
 
 func mergeActionConfig(raw json.RawMessage, systemPrefix string) ([]byte, error) {

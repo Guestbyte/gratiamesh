@@ -690,6 +690,11 @@
     "httpIP": "IP allowlist (CIDR, optional)",
     "httpSaveFirst": "Save the tool first to configure external HTTP access.",
     "httpSaveFailed": "Could not save HTTP access settings.",
+    "tryTitle": "Test with args",
+    "tryHint": "Admin try via session auth (not Function URL). Same MCP executor.",
+    "tryRun": "Run test",
+    "trying": "Running…",
+    "tryInvalidJson": "Test args must be valid JSON.",
     "formAria": "Tool form"
   },
   "dataAgents": {

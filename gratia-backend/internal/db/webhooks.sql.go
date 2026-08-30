@@ -134,7 +134,7 @@ func (q *Queries) DeleteWebhookTrigger(ctx context.Context, id uuid.UUID) error 
 }
 
 const getWebhookDeliveryByID = `-- name: GetWebhookDeliveryByID :one
-SELECT id, trigger_id, idempotency_key, status, http_status, request_headers, request_body, error_message, agent_run_id, received_at, completed_at FROM gratia.webhook_deliveries WHERE id = $1
+SELECT id, trigger_id, idempotency_key, status, http_status, request_headers, request_body, error_message, agent_run_id, received_at, completed_at, result_text FROM gratia.webhook_deliveries WHERE id = $1
 `
 
 func (q *Queries) GetWebhookDeliveryByID(ctx context.Context, id uuid.UUID) (GratiaWebhookDelivery, error) {
@@ -152,12 +152,13 @@ func (q *Queries) GetWebhookDeliveryByID(ctx context.Context, id uuid.UUID) (Gra
 		&i.AgentRunID,
 		&i.ReceivedAt,
 		&i.CompletedAt,
+		&i.ResultText,
 	)
 	return i, err
 }
 
 const getWebhookDeliveryByIdempotency = `-- name: GetWebhookDeliveryByIdempotency :one
-SELECT id, trigger_id, idempotency_key, status, http_status, request_headers, request_body, error_message, agent_run_id, received_at, completed_at FROM gratia.webhook_deliveries
+SELECT id, trigger_id, idempotency_key, status, http_status, request_headers, request_body, error_message, agent_run_id, received_at, completed_at, result_text FROM gratia.webhook_deliveries
 WHERE trigger_id = $1 AND idempotency_key = $2
 `
 
@@ -181,6 +182,7 @@ func (q *Queries) GetWebhookDeliveryByIdempotency(ctx context.Context, arg GetWe
 		&i.AgentRunID,
 		&i.ReceivedAt,
 		&i.CompletedAt,
+		&i.ResultText,
 	)
 	return i, err
 }
@@ -221,7 +223,7 @@ INSERT INTO gratia.webhook_deliveries (
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8
 )
-RETURNING id, trigger_id, idempotency_key, status, http_status, request_headers, request_body, error_message, agent_run_id, received_at, completed_at
+RETURNING id, trigger_id, idempotency_key, status, http_status, request_headers, request_body, error_message, agent_run_id, received_at, completed_at, result_text
 `
 
 type InsertWebhookDeliveryParams struct {
@@ -259,12 +261,13 @@ func (q *Queries) InsertWebhookDelivery(ctx context.Context, arg InsertWebhookDe
 		&i.AgentRunID,
 		&i.ReceivedAt,
 		&i.CompletedAt,
+		&i.ResultText,
 	)
 	return i, err
 }
 
 const listWebhookDeliveriesByTrigger = `-- name: ListWebhookDeliveriesByTrigger :many
-SELECT id, trigger_id, idempotency_key, status, http_status, request_headers, request_body, error_message, agent_run_id, received_at, completed_at FROM gratia.webhook_deliveries
+SELECT id, trigger_id, idempotency_key, status, http_status, request_headers, request_body, error_message, agent_run_id, received_at, completed_at, result_text FROM gratia.webhook_deliveries
 WHERE trigger_id = $1
 ORDER BY received_at DESC
 LIMIT $2 OFFSET $3
@@ -297,6 +300,7 @@ func (q *Queries) ListWebhookDeliveriesByTrigger(ctx context.Context, arg ListWe
 			&i.AgentRunID,
 			&i.ReceivedAt,
 			&i.CompletedAt,
+			&i.ResultText,
 		); err != nil {
 			return nil, err
 		}
@@ -406,12 +410,13 @@ SET
     http_status = COALESCE($2, http_status),
     error_message = COALESCE($3, error_message),
     agent_run_id = COALESCE($4, agent_run_id),
+    result_text = COALESCE($5, result_text),
     completed_at = CASE
         WHEN $1 IN ('succeeded', 'failed', 'rejected') THEN now()
         ELSE completed_at
     END
-WHERE id = $5
-RETURNING id, trigger_id, idempotency_key, status, http_status, request_headers, request_body, error_message, agent_run_id, received_at, completed_at
+WHERE id = $6
+RETURNING id, trigger_id, idempotency_key, status, http_status, request_headers, request_body, error_message, agent_run_id, received_at, completed_at, result_text
 `
 
 type UpdateWebhookDeliveryStatusParams struct {
@@ -419,6 +424,7 @@ type UpdateWebhookDeliveryStatusParams struct {
 	HTTPStatus   pgtype.Int4   `db:"http_status" json:"httpStatus"`
 	ErrorMessage pgtype.Text   `db:"error_message" json:"errorMessage"`
 	AgentRunID   uuid.NullUUID `db:"agent_run_id" json:"agentRunId"`
+	ResultText   pgtype.Text   `db:"result_text" json:"resultText"`
 	ID           uuid.UUID     `db:"id" json:"id"`
 }
 
@@ -428,6 +434,7 @@ func (q *Queries) UpdateWebhookDeliveryStatus(ctx context.Context, arg UpdateWeb
 		arg.HTTPStatus,
 		arg.ErrorMessage,
 		arg.AgentRunID,
+		arg.ResultText,
 		arg.ID,
 	)
 	var i GratiaWebhookDelivery
@@ -443,6 +450,7 @@ func (q *Queries) UpdateWebhookDeliveryStatus(ctx context.Context, arg UpdateWeb
 		&i.AgentRunID,
 		&i.ReceivedAt,
 		&i.CompletedAt,
+		&i.ResultText,
 	)
 	return i, err
 }
