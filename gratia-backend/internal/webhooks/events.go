@@ -15,6 +15,7 @@ const (
 	EventSandboxDeployFinished    = "sandbox.deploy.finished"
 	EventAutoscalingScaled        = "autoscaling.scaled"
 	EventAuditRecorded            = "audit.recorded"
+	EventRbacDenied               = "rbac.denied"
 	EventUsageQuotaExceeded       = "usage.quota.exceeded"
 	EventAuthLoginFailed          = "auth.login.failed"
 	EventUserAPIKeyRotated        = "user.api_key.rotated"
@@ -33,6 +34,7 @@ var AllOutboundEvents = []string{
 	EventSandboxDeployFinished,
 	EventAutoscalingScaled,
 	EventAuditRecorded,
+	EventRbacDenied,
 	EventUsageQuotaExceeded,
 	EventAuthLoginFailed,
 	EventUserAPIKeyRotated,

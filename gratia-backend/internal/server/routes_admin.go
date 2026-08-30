@@ -13,7 +13,7 @@ import (
 func (s *Server) registerAdminRoutes(deps routeDeps) {
 	jobIDParam := docs.PathParam("id", "Identificador numérico del background job")
 
-	s.registerRoute(http.MethodGet, "/api/v1/admin/background-jobs/kinds", deps.withAdmin(http.HandlerFunc(handlers.ListBackgroundJobKindsAdmin)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/admin/background-jobs/kinds", deps.withPerm("jobs.read")(http.HandlerFunc(handlers.ListBackgroundJobKindsAdmin)), &docs.Route{
 		Summary:     "Políticas por tipo de job",
 		Description: "Lista kinds conocidos con flag paused y conteos en cola.",
 		OperationID: "listBackgroundJobKinds",
@@ -27,7 +27,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 
 	kindParam := docs.PathParam("kind", "Nombre del job kind (ej. ReconcileBifrostJob)")
 
-	s.registerRoute(http.MethodPatch, "/api/v1/admin/background-jobs/kinds/{kind}", deps.withAdmin(http.HandlerFunc(handlers.PatchBackgroundJobKindAdmin)), &docs.Route{
+	s.registerRoute(http.MethodPatch, "/api/v1/admin/background-jobs/kinds/{kind}", deps.withPerm("jobs.manage")(http.HandlerFunc(handlers.PatchBackgroundJobKindAdmin)), &docs.Route{
 		Summary:     "Pausar o reanudar un tipo de job",
 		Description: "Cuando paused=true, el runner no reclama jobs de ese kind y los schedulers no encolan nuevos.",
 		OperationID: "patchBackgroundJobKind",
@@ -40,7 +40,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/admin/background-jobs/summary", deps.withAdmin(http.HandlerFunc(handlers.BackgroundJobsSummary)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/admin/background-jobs/summary", deps.withPerm("jobs.read")(http.HandlerFunc(handlers.BackgroundJobsSummary)), &docs.Route{
 		Summary:     "Resumen cola background jobs",
 		Description: "Conteos por estado (pending, running, failed, completed).",
 		OperationID: "backgroundJobsSummary",
@@ -52,7 +52,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/admin/background-jobs", deps.withAdmin(http.HandlerFunc(handlers.ListBackgroundJobsAdmin)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/admin/background-jobs", deps.withPerm("jobs.read")(http.HandlerFunc(handlers.ListBackgroundJobsAdmin)), &docs.Route{
 		Summary:     "Listar background jobs",
 		Description: "Lista jobs de gratia.background_jobs con filtros status, kind y búsqueda.",
 		OperationID: "listBackgroundJobs",
@@ -64,7 +64,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/retry", deps.withAdmin(http.HandlerFunc(handlers.BulkRetryBackgroundJobsAdmin)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/retry", deps.withPerm("jobs.manage")(http.HandlerFunc(handlers.BulkRetryBackgroundJobsAdmin)), &docs.Route{
 		Summary:     "Reencolar background jobs (bulk)",
 		Description: "Resetea a pending los jobs indicados (failed, completed o running).",
 		OperationID: "bulkRetryBackgroundJobs",
@@ -76,7 +76,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/cancel", deps.withAdmin(http.HandlerFunc(handlers.BulkCancelBackgroundJobsAdmin)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/cancel", deps.withPerm("jobs.manage")(http.HandlerFunc(handlers.BulkCancelBackgroundJobsAdmin)), &docs.Route{
 		Summary:     "Cancelar background jobs (bulk)",
 		Description: "Marca como failed los jobs pending/running indicados.",
 		OperationID: "bulkCancelBackgroundJobs",
@@ -88,7 +88,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/cancel-filter", deps.withAdmin(http.HandlerFunc(handlers.CancelBackgroundJobsByFilterAdmin)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/cancel-filter", deps.withPerm("jobs.manage")(http.HandlerFunc(handlers.CancelBackgroundJobsByFilterAdmin)), &docs.Route{
 		Summary:     "Cancelar jobs por filtro",
 		Description: "Cancela todos los pending/running que coincidan con status, kind y búsqueda (como el listado admin).",
 		OperationID: "cancelBackgroundJobsByFilter",
@@ -100,7 +100,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/delete", deps.withAdmin(http.HandlerFunc(handlers.BulkDeleteBackgroundJobsAdmin)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/delete", deps.withPerm("jobs.manage")(http.HandlerFunc(handlers.BulkDeleteBackgroundJobsAdmin)), &docs.Route{
 		Summary:     "Eliminar background jobs (bulk)",
 		Description: "Borra permanentemente jobs failed o completed indicados por id.",
 		OperationID: "bulkDeleteBackgroundJobs",
@@ -112,7 +112,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/delete-filter", deps.withAdmin(http.HandlerFunc(handlers.DeleteBackgroundJobsByFilterAdmin)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/bulk/delete-filter", deps.withPerm("jobs.manage")(http.HandlerFunc(handlers.DeleteBackgroundJobsByFilterAdmin)), &docs.Route{
 		Summary:     "Eliminar jobs por filtro",
 		Description: "Borra todos los failed/completed que coincidan con los filtros del listado.",
 		OperationID: "deleteBackgroundJobsByFilter",
@@ -124,7 +124,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/admin/background-jobs/{id}", deps.withAdmin(http.HandlerFunc(handlers.GetBackgroundJobAdmin)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/admin/background-jobs/{id}", deps.withPerm("jobs.read")(http.HandlerFunc(handlers.GetBackgroundJobAdmin)), &docs.Route{
 		Summary:     "Detalle background job",
 		OperationID: "getBackgroundJob",
 		Tags:        []string{"Admin"},
@@ -137,7 +137,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/{id}/retry", deps.withAdmin(http.HandlerFunc(handlers.RetryBackgroundJobAdmin)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/{id}/retry", deps.withPerm("jobs.manage")(http.HandlerFunc(handlers.RetryBackgroundJobAdmin)), &docs.Route{
 		Summary:     "Reencolar background job",
 		Description: "Resetea el job a pending (failed, completed o running stale).",
 		OperationID: "retryBackgroundJob",
@@ -150,7 +150,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/{id}/cancel", deps.withAdmin(http.HandlerFunc(handlers.CancelBackgroundJobAdmin)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/admin/background-jobs/{id}/cancel", deps.withPerm("jobs.manage")(http.HandlerFunc(handlers.CancelBackgroundJobAdmin)), &docs.Route{
 		Summary:     "Cancelar background job",
 		Description: "Marca pending/running como failed.",
 		OperationID: "cancelBackgroundJob",
@@ -163,7 +163,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodDelete, "/api/v1/admin/background-jobs/{id}", deps.withAdmin(http.HandlerFunc(handlers.DeleteBackgroundJobAdmin)), &docs.Route{
+	s.registerRoute(http.MethodDelete, "/api/v1/admin/background-jobs/{id}", deps.withPerm("jobs.manage")(http.HandlerFunc(handlers.DeleteBackgroundJobAdmin)), &docs.Route{
 		Summary:     "Eliminar background job",
 		Description: "Solo completed o failed.",
 		OperationID: "deleteBackgroundJob",
@@ -176,7 +176,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/admin/autoscaling/events", deps.withAdmin(http.HandlerFunc(handlers.ListAutoscalingEventsAdmin)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/admin/autoscaling/events", deps.withPerm("autoscaling.read")(http.HandlerFunc(handlers.ListAutoscalingEventsAdmin)), &docs.Route{
 		Summary:     "Eventos del autoscaler interno",
 		Description: "Lista auditoría de autoscaling_events (filtros target_type, dry_run).",
 		OperationID: "listAutoscalingEvents",
@@ -190,7 +190,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 
 	exportIDParam := docs.PathParam("id", "UUID del config export")
 
-	s.registerRoute(http.MethodPost, "/api/v1/admin/config-exports", deps.withAdmin(http.HandlerFunc(handlers.CreateConfigExport)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/admin/config-exports", deps.withPerm("import_export.manage")(http.HandlerFunc(handlers.CreateConfigExport)), &docs.Route{
 		Summary:     "Crear export de configuración",
 		Description: "Scope selectivo de definiciones. Mode omit → job async; encrypted_payload → sync con passphrase (D10).",
 		OperationID: "createConfigExport",
@@ -202,7 +202,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodGet, "/api/v1/admin/config-exports", deps.withAdmin(http.HandlerFunc(handlers.ListConfigExports)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/admin/config-exports", deps.withPerm("import_export.manage")(http.HandlerFunc(handlers.ListConfigExports)), &docs.Route{
 		Summary:     "Listar exports de configuración",
 		OperationID: "listConfigExports",
 		Tags:        []string{"Admin"},
@@ -212,7 +212,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodGet, "/api/v1/admin/config-exports/{id}", deps.withAdmin(http.HandlerFunc(handlers.GetConfigExport)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/admin/config-exports/{id}", deps.withPerm("import_export.manage")(http.HandlerFunc(handlers.GetConfigExport)), &docs.Route{
 		Summary:     "Detalle de un export",
 		OperationID: "getConfigExport",
 		Tags:        []string{"Admin"},
@@ -223,7 +223,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodGet, "/api/v1/admin/config-exports/{id}/download", deps.withAdmin(http.HandlerFunc(handlers.DownloadConfigExport)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/admin/config-exports/{id}/download", deps.withPerm("import_export.manage")(http.HandlerFunc(handlers.DownloadConfigExport)), &docs.Route{
 		Summary:     "Descargar artefacto de export",
 		Description: "Stream del blob en S3. Modo C: blob cifrado tal cual (sin descifrar en servidor).",
 		OperationID: "downloadConfigExport",
@@ -235,7 +235,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodPost, "/api/v1/admin/config-exports/{id}/remirror", deps.withAdmin(http.HandlerFunc(handlers.RemirrorConfigExport)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/admin/config-exports/{id}/remirror", deps.withPerm("import_export.manage")(http.HandlerFunc(handlers.RemirrorConfigExport)), &docs.Route{
 		Summary:     "Reintentar mirror externo de un export",
 		OperationID: "remirrorConfigExport",
 		Tags:        []string{"Admin"},
@@ -248,7 +248,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 	})
 
 	schedIDParam := docs.PathParam("id", "UUID del config export schedule")
-	s.registerRoute(http.MethodPost, "/api/v1/admin/config-export-schedules", deps.withAdmin(http.HandlerFunc(handlers.CreateConfigExportSchedule)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/admin/config-export-schedules", deps.withPerm("import_export.manage")(http.HandlerFunc(handlers.CreateConfigExportSchedule)), &docs.Route{
 		Summary:     "Crear schedule de export",
 		OperationID: "createConfigExportSchedule",
 		Tags:        []string{"Admin"},
@@ -258,7 +258,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodGet, "/api/v1/admin/config-export-schedules", deps.withAdmin(http.HandlerFunc(handlers.ListConfigExportSchedules)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/admin/config-export-schedules", deps.withPerm("import_export.manage")(http.HandlerFunc(handlers.ListConfigExportSchedules)), &docs.Route{
 		Summary:     "Listar schedules de export",
 		OperationID: "listConfigExportSchedules",
 		Tags:        []string{"Admin"},
@@ -268,7 +268,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodGet, "/api/v1/admin/config-export-schedules/{id}", deps.withAdmin(http.HandlerFunc(handlers.GetConfigExportSchedule)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/admin/config-export-schedules/{id}", deps.withPerm("import_export.manage")(http.HandlerFunc(handlers.GetConfigExportSchedule)), &docs.Route{
 		Summary:     "Detalle de schedule",
 		OperationID: "getConfigExportSchedule",
 		Tags:        []string{"Admin"},
@@ -279,7 +279,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodPatch, "/api/v1/admin/config-export-schedules/{id}", deps.withAdmin(http.HandlerFunc(handlers.UpdateConfigExportSchedule)), &docs.Route{
+	s.registerRoute(http.MethodPatch, "/api/v1/admin/config-export-schedules/{id}", deps.withPerm("import_export.manage")(http.HandlerFunc(handlers.UpdateConfigExportSchedule)), &docs.Route{
 		Summary:     "Actualizar schedule",
 		OperationID: "updateConfigExportSchedule",
 		Tags:        []string{"Admin"},
@@ -290,7 +290,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodDelete, "/api/v1/admin/config-export-schedules/{id}", deps.withAdmin(http.HandlerFunc(handlers.DeleteConfigExportSchedule)), &docs.Route{
+	s.registerRoute(http.MethodDelete, "/api/v1/admin/config-export-schedules/{id}", deps.withPerm("import_export.manage")(http.HandlerFunc(handlers.DeleteConfigExportSchedule)), &docs.Route{
 		Summary:     "Borrar schedule",
 		OperationID: "deleteConfigExportSchedule",
 		Tags:        []string{"Admin"},
@@ -304,7 +304,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 
 	importIDParam := docs.PathParam("id", "UUID del config import")
 
-	s.registerRoute(http.MethodPost, "/api/v1/admin/config-imports", deps.withAdmin(http.HandlerFunc(handlers.CreateConfigImport)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/admin/config-imports", deps.withPerm("import_export.manage")(http.HandlerFunc(handlers.CreateConfigImport)), &docs.Route{
 		Summary:     "Importar bundle de configuración",
 		Description: "Upload multipart (file) o JSON con s3_key. dry_run=true → plan create/update/skip + detected_values; dry_run=false → merge apply. Passphrase solo en memoria (D10).",
 		OperationID: "createConfigImport",
@@ -316,7 +316,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodGet, "/api/v1/admin/config-imports", deps.withAdmin(http.HandlerFunc(handlers.ListConfigImports)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/admin/config-imports", deps.withPerm("import_export.manage")(http.HandlerFunc(handlers.ListConfigImports)), &docs.Route{
 		Summary:     "Listar imports de configuración",
 		OperationID: "listConfigImports",
 		Tags:        []string{"Admin"},
@@ -326,7 +326,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodGet, "/api/v1/admin/config-imports/{id}", deps.withAdmin(http.HandlerFunc(handlers.GetConfigImport)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/admin/config-imports/{id}", deps.withPerm("import_export.manage")(http.HandlerFunc(handlers.GetConfigImport)), &docs.Route{
 		Summary:     "Detalle de un import",
 		OperationID: "getConfigImport",
 		Tags:        []string{"Admin"},

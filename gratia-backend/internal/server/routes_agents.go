@@ -41,15 +41,16 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/platform/assistant", deps.withAuth(http.HandlerFunc(handlers.GetPlatformAssistantStatus)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/platform/assistant", deps.withPerm("platform_assistant.use")(http.HandlerFunc(handlers.GetPlatformAssistantStatus)), &docs.Route{
 		Summary:     "Estado del asistente de plataforma",
-		Description: "Indica si el agente gratia-assistant está listo para operar (admin, enabled y con LLM asignado). Requiere rol admin.",
+		Description: "Indica si el agente gratia-assistant está listo para operar. Requiere platform_assistant.use.",
 		OperationID: "getPlatformAssistantStatus",
 		Tags:        []string{"Platform"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Estado del asistente", Value: docs.GenericObject()},
 			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    {Description: "Sin permiso", Value: docs.ErrorSchema()},
 		},
 	})
 
@@ -82,7 +83,7 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/agents", deps.withAdmin(http.HandlerFunc(handlers.CreateAgent)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/agents", deps.withPerm("agents.create")(http.HandlerFunc(handlers.CreateAgent)), &docs.Route{
 		Summary:     "Crear agente",
 		Description: "Crea un nuevo agente conversacional.",
 		OperationID: "createAgent",
@@ -110,7 +111,7 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPut, "/api/v1/agents/{id}", deps.withAdmin(http.HandlerFunc(handlers.UpdateAgent)), &docs.Route{
+	s.registerRoute(http.MethodPut, "/api/v1/agents/{id}", deps.withPerm("agents.update")(http.HandlerFunc(handlers.UpdateAgent)), &docs.Route{
 		Summary:     "Actualizar agente",
 		Description: "Modifica la configuraci?n de un agente existente.",
 		OperationID: "updateAgent",
@@ -126,10 +127,10 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 	})
 
 	s.registerRoute(http.MethodGet, "/api/v1/agents/{id}/avatar", http.HandlerFunc(handlers.GetAgentAvatar), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/agents/{id}/avatar", deps.withAdmin(http.HandlerFunc(handlers.PostAgentAvatar)), nil)
-	s.registerRoute(http.MethodDelete, "/api/v1/agents/{id}/avatar", deps.withAdmin(http.HandlerFunc(handlers.DeleteAgentAvatar)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/agents/{id}/avatar", deps.withPerm("agents.update")(http.HandlerFunc(handlers.PostAgentAvatar)), nil)
+	s.registerRoute(http.MethodDelete, "/api/v1/agents/{id}/avatar", deps.withPerm("agents.update")(http.HandlerFunc(handlers.DeleteAgentAvatar)), nil)
 
-	s.registerRoute(http.MethodDelete, "/api/v1/agents/{id}", deps.withAdmin(http.HandlerFunc(handlers.DeleteAgent)), &docs.Route{
+	s.registerRoute(http.MethodDelete, "/api/v1/agents/{id}", deps.withPerm("agents.delete")(http.HandlerFunc(handlers.DeleteAgent)), &docs.Route{
 		Summary:     "Eliminar agente",
 		Description: "Elimina un agente.",
 		OperationID: "deleteAgent",
@@ -142,7 +143,7 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/agents/{id}/tools", deps.withAdmin(http.HandlerFunc(handlers.GetAgentTools)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/agents/{id}/tools", deps.withPerm("agents.read")(http.HandlerFunc(handlers.GetAgentTools)), &docs.Route{
 		Summary:     "Listar tools de agente",
 		Description: "Devuelve las herramientas asignadas a un agente.",
 		OperationID: "getAgentTools",
@@ -155,7 +156,7 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPut, "/api/v1/agents/{id}/tools", deps.withAdmin(http.HandlerFunc(handlers.SetAgentTools)), &docs.Route{
+	s.registerRoute(http.MethodPut, "/api/v1/agents/{id}/tools", deps.withPerm("agents.update")(http.HandlerFunc(handlers.SetAgentTools)), &docs.Route{
 		Summary:     "Asignar tools a agente",
 		Description: "Establece la lista de herramientas que un agente puede utilizar.",
 		OperationID: "setAgentTools",

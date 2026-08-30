@@ -52,9 +52,6 @@ type PlatformAssistantStatus struct {
 func GetPlatformAssistantStatus(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	queries := db.New(db.Pool)
-	if _, ok := requireAdmin(w, r, queries); !ok {
-		return
-	}
 
 	status := PlatformAssistantStatus{Indicator: "gratia-assistant"}
 

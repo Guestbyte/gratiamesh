@@ -28,6 +28,7 @@ import (
 	gratiamiddleware "gratia/internal/middleware"
 	"gratia/internal/observability"
 	"gratia/internal/platformassist"
+	"gratia/internal/rbac"
 	"gratia/internal/roles"
 	"gratia/internal/storage"
 )
@@ -134,7 +135,8 @@ func (s *Server) setupRoutes() {
 	}
 	// PoolHandle tracks the live pool so late Connect() / bootstrap works.
 	queries := db.New(db.PoolHandle())
-	deps := newRouteDeps(queries, tokenSvc)
+	rbacSvc := rbac.New(queries)
+	deps := newRouteDeps(queries, tokenSvc, rbacSvc)
 
 	s.registerSystemRoutes(deps)
 	s.registerProviderRoutes(deps)

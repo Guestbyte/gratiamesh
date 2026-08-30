@@ -251,6 +251,25 @@ func EmitAuditRecorded(ctx context.Context, auditID uuid.UUID, action, resourceT
 	})
 }
 
+// EmitRbacDenied notifies opt-in SIEM subscribers of a sensitive permission denial.
+func EmitRbacDenied(ctx context.Context, userID, permission, path, method, tool string) {
+	id := uuid.New().String()
+	data := map[string]any{
+		"user_id":    userID,
+		"permission": permission,
+		"path":       path,
+		"method":     method,
+	}
+	if tool != "" {
+		data["tool"] = tool
+	}
+	emitBestEffort(ctx, PlatformEvent{
+		Type: EventRbacDenied,
+		ID:   id,
+		Data: data,
+	})
+}
+
 // EmitUsageQuotaExceeded notifies subscribers when a FinOps token quota blocks a request.
 func EmitUsageQuotaExceeded(ctx context.Context, subject, message, period string, used, limit, reserved int64) {
 	id := uuid.New().String()
@@ -326,6 +345,9 @@ func EmitWebhookOutboundExhausted(ctx context.Context, deliveryID, subscriptionI
 }
 
 func emitBestEffort(ctx context.Context, ev PlatformEvent) {
+	if db.Pool == nil {
+		return
+	}
 	q := db.New(db.Pool)
 	if err := Emit(ctx, q, ev); err != nil {
 		slog.Warn("webhooks outbound emit failed",

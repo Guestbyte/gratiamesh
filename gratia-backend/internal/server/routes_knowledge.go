@@ -17,7 +17,7 @@ import (
 func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 	knowledgeIDParam := docs.PathParam("id", "Identificador del knowledge")
 
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/upload", deps.withAdmin(http.HandlerFunc(handlers.UploadKnowledge)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/upload", deps.withPerm("knowledge.upload")(http.HandlerFunc(handlers.UploadKnowledge)), &docs.Route{
 		Summary:     "Subir knowledge",
 		Description: "Sube un archivo, extrae texto con Tika, chunking y guarda.",
 		OperationID: "uploadKnowledge",
@@ -29,43 +29,43 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/documents/upload", deps.withAdmin(http.HandlerFunc(handlers.UploadKnowledgeDocument)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/documents/upload", deps.withPerm("knowledge.upload")(http.HandlerFunc(handlers.UploadKnowledgeDocument)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/documents", deps.withAuth(http.HandlerFunc(handlers.ListKnowledgeDocuments)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/documents/{docId}/file", deps.withAuth(http.HandlerFunc(handlers.DownloadKnowledgeDocument)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/documents/{docId}/preview", deps.withAuth(http.HandlerFunc(handlers.PreviewKnowledgeDocument)), nil)
-	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/{id}/documents/{docId}", deps.withAdmin(http.HandlerFunc(handlers.DeleteKnowledgeDocument)), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/documents/{docId}/retry", deps.withAdmin(http.HandlerFunc(handlers.RetryKnowledgeDocument)), nil)
+	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/{id}/documents/{docId}", deps.withPerm("knowledge.upload")(http.HandlerFunc(handlers.DeleteKnowledgeDocument)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/documents/{docId}/retry", deps.withPerm("knowledge.upload")(http.HandlerFunc(handlers.RetryKnowledgeDocument)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/index-runs", deps.withAuth(http.HandlerFunc(handlers.ListKnowledgeIndexRuns)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/findings", deps.withAuth(http.HandlerFunc(handlers.ListDiscoveryFindings)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/findings/{fid}", deps.withAuth(http.HandlerFunc(handlers.GetDiscoveryFinding)), nil)
-	s.registerRoute(http.MethodPatch, "/api/v1/knowledge/{id}/findings/{fid}", deps.withAdmin(http.HandlerFunc(handlers.UpdateDiscoveryFinding)), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/discover", deps.withAdmin(http.HandlerFunc(handlers.RunDiscoveryKnowledge)), nil)
+	s.registerRoute(http.MethodPatch, "/api/v1/knowledge/{id}/findings/{fid}", deps.withPerm("knowledge.findings_manage")(http.HandlerFunc(handlers.UpdateDiscoveryFinding)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/discover", deps.withPerm("knowledge.discovery_scan")(http.HandlerFunc(handlers.RunDiscoveryKnowledge)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/catalog", deps.withAuth(http.HandlerFunc(handlers.ListKnowledgeCatalog)), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-s3", deps.withAdmin(http.HandlerFunc(handlers.SyncKnowledgeS3)), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-drive", deps.withAdmin(http.HandlerFunc(handlers.SyncKnowledgeDrive)), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-git", deps.withAdmin(http.HandlerFunc(handlers.SyncKnowledgeGit)), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-web", deps.withAdmin(http.HandlerFunc(handlers.SyncKnowledgeWeb)), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-rss", deps.withAdmin(http.HandlerFunc(handlers.SyncKnowledgeRSS)), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-microsoft365", deps.withAdmin(http.HandlerFunc(handlers.SyncKnowledgeMicrosoft365)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-s3", deps.withPerm("knowledge.sync")(http.HandlerFunc(handlers.SyncKnowledgeS3)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-drive", deps.withPerm("knowledge.sync")(http.HandlerFunc(handlers.SyncKnowledgeDrive)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-git", deps.withPerm("knowledge.sync")(http.HandlerFunc(handlers.SyncKnowledgeGit)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-web", deps.withPerm("knowledge.sync")(http.HandlerFunc(handlers.SyncKnowledgeWeb)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-rss", deps.withPerm("knowledge.sync")(http.HandlerFunc(handlers.SyncKnowledgeRSS)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-microsoft365", deps.withPerm("knowledge.sync")(http.HandlerFunc(handlers.SyncKnowledgeMicrosoft365)), nil)
 
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/graph/nodes", deps.withAuth(http.HandlerFunc(handlers.ListGraphNodes)), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/graph/nodes", deps.withAdmin(http.HandlerFunc(handlers.CreateGraphNode)), nil)
-	s.registerRoute(http.MethodPut, "/api/v1/knowledge/{id}/graph/nodes/{node_id}", deps.withAdmin(http.HandlerFunc(handlers.UpdateGraphNode)), nil)
-	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/{id}/graph/nodes/{node_id}", deps.withAdmin(http.HandlerFunc(handlers.DeleteGraphNode)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/graph/nodes", deps.withPerm("knowledge.graph_write")(http.HandlerFunc(handlers.CreateGraphNode)), nil)
+	s.registerRoute(http.MethodPut, "/api/v1/knowledge/{id}/graph/nodes/{node_id}", deps.withPerm("knowledge.graph_write")(http.HandlerFunc(handlers.UpdateGraphNode)), nil)
+	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/{id}/graph/nodes/{node_id}", deps.withPerm("knowledge.graph_write")(http.HandlerFunc(handlers.DeleteGraphNode)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/graph/edges", deps.withAuth(http.HandlerFunc(handlers.ListGraphEdges)), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/graph/edges", deps.withAdmin(http.HandlerFunc(handlers.CreateGraphEdge)), nil)
-	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/{id}/graph/edges/{edge_id}", deps.withAdmin(http.HandlerFunc(handlers.DeleteGraphEdge)), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/graph/traverse", deps.withAdmin(http.HandlerFunc(handlers.TraverseGraph)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/graph/edges", deps.withPerm("knowledge.graph_write")(http.HandlerFunc(handlers.CreateGraphEdge)), nil)
+	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/{id}/graph/edges/{edge_id}", deps.withPerm("knowledge.graph_write")(http.HandlerFunc(handlers.DeleteGraphEdge)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/graph/traverse", deps.withPerm("knowledge.graph_write")(http.HandlerFunc(handlers.TraverseGraph)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/graph/mutations", deps.withAuth(http.HandlerFunc(handlers.ListGraphMutations)), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/graph/mutations/{mid}/retry", deps.withAdmin(http.HandlerFunc(handlers.RetryGraphMutation)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/graph/mutations/{mid}/retry", deps.withPerm("knowledge.graph_write")(http.HandlerFunc(handlers.RetryGraphMutation)), nil)
 
 	// Fase 4 (T4.5): extraction-config + render endpoints.
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/graph/extraction-config", deps.withAuth(http.HandlerFunc(handlers.GetExtractionConfig)), nil)
-	s.registerRoute(http.MethodPut, "/api/v1/knowledge/{id}/graph/extraction-config", deps.withAdmin(http.HandlerFunc(handlers.PutExtractionConfig)), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/graph/extraction-config/test", deps.withAdmin(http.HandlerFunc(handlers.PostExtractionConfigTest)), nil)
+	s.registerRoute(http.MethodPut, "/api/v1/knowledge/{id}/graph/extraction-config", deps.withPerm("knowledge.graph_write")(http.HandlerFunc(handlers.PutExtractionConfig)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/graph/extraction-config/test", deps.withPerm("knowledge.graph_write")(http.HandlerFunc(handlers.PostExtractionConfigTest)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/graph/render", deps.withAuth(http.HandlerFunc(handlers.GetGraphRender)), nil)
 
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/reindex", deps.withAdmin(http.HandlerFunc(handlers.ReindexKnowledge)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/reindex", deps.withPerm("knowledge.reindex")(http.HandlerFunc(handlers.ReindexKnowledge)), &docs.Route{
 		Summary:     "Reindexar knowledge",
 		Description: "Encola ReindexKnowledgeJob en el worker (chunks + embeddings). Responde 202.",
 		OperationID: "reindexKnowledge",
@@ -82,7 +82,7 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 	// Fase 1 (extraction): re-queue ingestion for every document in the
 	// collection. Called after an admin toggles extraction_mode on the
 	// knowledge so existing docs are re-processed by the new backend.
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/re-extract", deps.withAdmin(http.HandlerFunc(handlers.ReextractKnowledgeHandler)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/re-extract", deps.withPerm("knowledge.reindex")(http.HandlerFunc(handlers.ReextractKnowledgeHandler)), &docs.Route{
 		Summary:     "Re-extraer documentos",
 		Description: "Re-encola la extracción para todos los documentos del knowledge (background_jobs).",
 		OperationID: "reextractKnowledge",
@@ -123,14 +123,14 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/s3-probe", deps.withAdmin(http.HandlerFunc(handlers.ProbeKnowledgeS3)), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/drive-probe", deps.withAdmin(http.HandlerFunc(handlers.ProbeKnowledgeDrive)), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/git-probe", deps.withAdmin(http.HandlerFunc(handlers.ProbeKnowledgeGit)), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/web-probe", deps.withAdmin(http.HandlerFunc(handlers.ProbeKnowledgeWeb)), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/rss-probe", deps.withAdmin(http.HandlerFunc(handlers.ProbeKnowledgeRSS)), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/microsoft365-probe", deps.withAdmin(http.HandlerFunc(handlers.ProbeKnowledgeMicrosoft365)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/s3-probe", deps.withPerm("knowledge.probe")(http.HandlerFunc(handlers.ProbeKnowledgeS3)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/drive-probe", deps.withPerm("knowledge.probe")(http.HandlerFunc(handlers.ProbeKnowledgeDrive)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/git-probe", deps.withPerm("knowledge.probe")(http.HandlerFunc(handlers.ProbeKnowledgeGit)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/web-probe", deps.withPerm("knowledge.probe")(http.HandlerFunc(handlers.ProbeKnowledgeWeb)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/rss-probe", deps.withPerm("knowledge.probe")(http.HandlerFunc(handlers.ProbeKnowledgeRSS)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/microsoft365-probe", deps.withPerm("knowledge.probe")(http.HandlerFunc(handlers.ProbeKnowledgeMicrosoft365)), nil)
 
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge", deps.withAdmin(http.HandlerFunc(handlers.CreateKnowledge)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge", deps.withPerm("knowledge.create")(http.HandlerFunc(handlers.CreateKnowledge)), &docs.Route{
 		Summary:     "Crear knowledge",
 		Description: "Crea un nuevo documento knowledge.",
 		OperationID: "createKnowledge",
@@ -157,7 +157,7 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPut, "/api/v1/knowledge/{id}", deps.withAdmin(http.HandlerFunc(handlers.UpdateKnowledge)), &docs.Route{
+	s.registerRoute(http.MethodPut, "/api/v1/knowledge/{id}", deps.withPerm("knowledge.update")(http.HandlerFunc(handlers.UpdateKnowledge)), &docs.Route{
 		Summary:     "Actualizar knowledge",
 		Description: "Modifica un knowledge existente.",
 		OperationID: "updateKnowledge",
@@ -171,7 +171,7 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/{id}", deps.withAdmin(http.HandlerFunc(handlers.DeleteKnowledge)), &docs.Route{
+	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/{id}", deps.withPerm("knowledge.delete")(http.HandlerFunc(handlers.DeleteKnowledge)), &docs.Route{
 		Summary:     "Eliminar knowledge",
 		Description: "Elimina un knowledge.",
 		OperationID: "deleteKnowledge",

@@ -93,7 +93,7 @@ func (s *Server) registerSystemRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/metrics", deps.withAdmin(http.HandlerFunc(handlers.Metrics)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/metrics", deps.withPerm("metrics.view")(http.HandlerFunc(handlers.Metrics)), &docs.Route{
 		Summary:     "Prometheus metrics",
 		Description: "Métricas del servicio en formato Prometheus (requiere admin).",
 		OperationID: "getMetrics",

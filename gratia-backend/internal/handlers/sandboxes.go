@@ -28,6 +28,25 @@ type SandboxRequest struct {
 	Config          json.RawMessage `json:"config,omitempty"`
 }
 
+// sandboxConfigNeedsSecurity is true when config sets high-risk policy (open scripts / web egress).
+func sandboxConfigNeedsSecurity(cfg []byte) bool {
+	if len(cfg) == 0 {
+		return false
+	}
+	var m map[string]any
+	if err := json.Unmarshal(cfg, &m); err != nil {
+		return false
+	}
+	if sp, ok := m["script_policy"].(string); ok && strings.EqualFold(strings.TrimSpace(sp), "open") {
+		return true
+	}
+	if eg, ok := m["egress"].(string); ok && strings.EqualFold(strings.TrimSpace(eg), "web") {
+		return true
+	}
+	return false
+}
+
+
 type SandboxCommandRequest struct {
 	Name                string          `json:"name"`
 	Description         string          `json:"description,omitempty"`
@@ -137,6 +156,9 @@ func CreateSandbox(w http.ResponseWriter, r *http.Request) {
 	if len(cfg) == 0 {
 		cfg = []byte("{}")
 	}
+	if sandboxConfigNeedsSecurity(cfg) && !requirePermission(w, r, db.New(db.Pool), "sandboxes.security") {
+		return
+	}
 	var mcpID uuid.NullUUID
 	if req.MCPServerID != nil && *req.MCPServerID != uuid.Nil {
 		mcpID = uuid.NullUUID{UUID: *req.MCPServerID, Valid: true}
@@ -184,6 +206,9 @@ func UpdateSandbox(w http.ResponseWriter, r *http.Request) {
 	cfg := req.Config
 	if len(cfg) == 0 {
 		cfg = []byte("{}")
+	}
+	if sandboxConfigNeedsSecurity(cfg) && !requirePermission(w, r, db.New(db.Pool), "sandboxes.security") {
+		return
 	}
 	runtime := strings.TrimSpace(req.RuntimeLanguage)
 	if runtime == "" {

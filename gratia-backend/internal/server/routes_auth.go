@@ -13,7 +13,7 @@ import (
 // registerAuthRoutes wires register (admin-only), login, logout, and /me.
 // Login/logout are public. Register requires an authenticated admin (no open self-signup).
 func (s *Server) registerAuthRoutes(deps routeDeps) {
-	s.registerRoute(http.MethodPost, "/api/v1/auth/register", deps.withAdmin(gratiamiddleware.RegisterAuditLogger(handlers.RegisterHandler(deps.queries, deps.tokenSvc))), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/auth/register", deps.withPerm("users.manage")(gratiamiddleware.RegisterAuditLogger(handlers.RegisterHandler(deps.queries, deps.tokenSvc))), &docs.Route{
 		Summary:     "Registrar usuario",
 		Description: "Crea un usuario (solo admin autenticado; no hay self-signup público).",
 		OperationID: "registerUser",
