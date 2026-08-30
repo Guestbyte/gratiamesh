@@ -15,6 +15,12 @@ func TestValidateInvokeArgs_ObjectRequired(t *testing.T) {
 	if err := ValidateInvokeArgs([]byte(`{}`), nil); err != nil {
 		t.Fatalf("empty object: %v", err)
 	}
+	if err := ValidateInvokeArgs(nil, nil); err != nil {
+		t.Fatalf("nil args as {}: %v", err)
+	}
+	if err := ValidateInvokeArgs([]byte(`null`), nil); err == nil {
+		t.Fatal("expected error for json null")
+	}
 }
 
 func TestValidateInvokeArgs_RequiredFields(t *testing.T) {
@@ -27,6 +33,9 @@ func TestValidateInvokeArgs_RequiredFields(t *testing.T) {
 	}
 	if err := ValidateInvokeArgs([]byte(`{"expediente":"1"}`), schema); err != nil {
 		t.Fatalf("ok: %v", err)
+	}
+	if err := ValidateInvokeArgs([]byte(`{"expediente":1,"extra":true}`), schema); err != nil {
+		t.Fatalf("extra keys allowed: %v", err)
 	}
 }
 
