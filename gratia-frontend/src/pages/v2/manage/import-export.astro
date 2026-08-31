@@ -60,107 +60,114 @@ export const prerender = true;
 
     <!-- ========== EXPORT ========== -->
     <div x-show="tab === 'export'" x-cloak data-testid="v2-ie-export-panel">
-      <section class="g2-sec" style="margin-bottom:1rem">
-        <header class="g2-sec__head" style="margin-bottom:0.75rem">
+      <section class="g2-sec">
+        <header class="g2-sec__head">
           <div>
             <h2 class="g2-sec__title" x-text="t('importExport.resourceTypes', 'Resource types')"></h2>
             <p class="g2-sec__desc" x-text="t('importExport.resourceTypesHint', 'Select which definitions to include in the bundle.')"></p>
           </div>
         </header>
-        <div class="g2-toolbar" style="margin-bottom:0.75rem">
-          <button type="button" class="g2-btn g2-btn--sm" @click="presetFull()" data-testid="v2-ie-preset-full" x-text="t('importExport.presetFull', 'Full defs')"></button>
-          <button type="button" class="g2-btn g2-btn--sm" @click="presetTools()" data-testid="v2-ie-preset-tools" x-text="t('importExport.presetTools', 'Tools pack')"></button>
-          <button type="button" class="g2-btn g2-btn--sm" @click="presetOtherBrand()" data-testid="v2-ie-preset-brand" x-text="t('importExport.presetBrand', 'Other brand')"></button>
-        </div>
-        <div class="g2-ie-types">
-          <template x-for="rt in resourceTypes" :key="rt">
-            <label class="g2-field g2-field--row">
-              <input type="checkbox" class="g2-checkbox" :value="rt" x-model="include" :data-testid="'v2-ie-type-' + rt" />
-              <span class="g2-cell-mono" x-text="rt"></span>
-            </label>
-          </template>
+        <div class="g2-sec__body">
+          <div class="g2-toolbar" style="margin-bottom:0">
+            <button type="button" class="g2-btn g2-btn--sm" @click="presetFull()" data-testid="v2-ie-preset-full" x-text="t('importExport.presetFull', 'Full defs')"></button>
+            <button type="button" class="g2-btn g2-btn--sm" @click="presetTools()" data-testid="v2-ie-preset-tools" x-text="t('importExport.presetTools', 'Tools pack')"></button>
+            <button type="button" class="g2-btn g2-btn--sm" @click="presetOtherBrand()" data-testid="v2-ie-preset-brand" x-text="t('importExport.presetBrand', 'Other brand')"></button>
+          </div>
+          <div class="g2-ie-types">
+            <template x-for="rt in resourceTypes" :key="rt">
+              <label class="g2-field g2-field--row">
+                <input type="checkbox" class="g2-checkbox" :value="rt" x-model="include" :data-testid="'v2-ie-type-' + rt" />
+                <span class="g2-cell-mono" x-text="rt"></span>
+              </label>
+            </template>
+          </div>
         </div>
       </section>
 
-      <section class="g2-sec" style="margin-bottom:1rem">
-        <div class="g2-form-grid">
-          <fieldset class="g2-field g2-field--span">
-            <legend x-text="t('importExport.secretsMode', 'Secrets mode')"></legend>
-            <label class="g2-field g2-field--row">
-              <input type="radio" name="secrets_mode" value="omit" x-model="secretsMode" data-testid="v2-ie-secrets-omit" />
-              <span>omit</span>
+      <section class="g2-sec">
+        <div class="g2-sec__body">
+          <div class="g2-form-grid">
+            <fieldset class="g2-field g2-field--span">
+              <legend x-text="t('importExport.secretsMode', 'Secrets mode')"></legend>
+              <div class="g2-radio-row">
+                <label class="g2-radio">
+                  <input type="radio" name="secrets_mode" value="omit" x-model="secretsMode" data-testid="v2-ie-secrets-omit" />
+                  <span>omit</span>
+                </label>
+                <label class="g2-radio">
+                  <input type="radio" name="secrets_mode" value="encrypted_payload" x-model="secretsMode" data-testid="v2-ie-secrets-enc" />
+                  <span>encrypted_payload</span>
+                </label>
+              </div>
+            </fieldset>
+            <label class="g2-field" x-show="secretsMode === 'encrypted_payload'" x-cloak>
+              <span class="g2-field__label" x-text="t('importExport.passphrase', 'Passphrase')"></span>
+              <input type="password" class="g2-input" x-model="exportPassphrase" autocomplete="new-password" data-testid="v2-ie-export-passphrase" />
             </label>
-            <label class="g2-field g2-field--row">
-              <input type="radio" name="secrets_mode" value="encrypted_payload" x-model="secretsMode" data-testid="v2-ie-secrets-enc" />
-              <span>encrypted_payload</span>
+            <label class="g2-field g2-field--row g2-field--span">
+              <input type="checkbox" class="g2-checkbox" x-model="includeDependencies" data-testid="v2-ie-include-deps" />
+              <span x-text="t('importExport.includeDeps', 'Include dependencies')"></span>
             </label>
-          </fieldset>
-          <label class="g2-field" x-show="secretsMode === 'encrypted_payload'" x-cloak>
-            <span x-text="t('importExport.passphrase', 'Passphrase')"></span>
-            <input type="password" class="g2-input" x-model="exportPassphrase" autocomplete="new-password" data-testid="v2-ie-export-passphrase" />
-          </label>
-          <label class="g2-field g2-field--row g2-field--span">
-            <input type="checkbox" class="g2-checkbox" x-model="includeDependencies" data-testid="v2-ie-include-deps" />
-            <span x-text="t('importExport.includeDeps', 'Include dependencies')"></span>
-          </label>
-          <fieldset class="g2-field g2-field--span">
-            <legend x-text="t('importExport.mirrorSection', 'Mirror (optional)')"></legend>
-            <p class="g2-field__hint" style="margin-bottom:0.5rem" x-text="t('importExport.mirrorHint', 'Copy the bundle to an S3/MinIO datasource after export.')"></p>
-            <div class="g2-form-grid">
-              <label class="g2-field">
-                <span x-text="t('importExport.mirrorDatasource', 'Mirror datasource')"></span>
-                <input type="text" class="g2-input" x-model="mirrorDatasource" placeholder="my-s3-datasource" data-testid="v2-ie-mirror-ds" />
-              </label>
-              <label class="g2-field">
-                <span x-text="t('importExport.mirrorPrefix', 'Mirror prefix')"></span>
-                <input type="text" class="g2-input" x-model="mirrorPrefix" placeholder="exports/" data-testid="v2-ie-mirror-prefix" />
-              </label>
-            </div>
-          </fieldset>
-        </div>
-        <div class="g2-toolbar" style="margin-top:1rem">
-          <button
-            type="button"
-            class="g2-btn g2-btn--primary"
-            @click="startExport()"
-            :disabled="exportBusy || !include.length"
-            data-testid="v2-ie-export-start"
-            x-text="exportBusy ? t('importExport.exporting', 'Exporting…') : t('importExport.startExport', 'Start export')"
-          ></button>
-        </div>
-        <p class="g2-error" x-show="exportError" x-text="exportError" data-testid="v2-ie-export-error"></p>
-        <div class="g2-ie-result" x-show="exportJob" x-cloak data-testid="v2-ie-export-result">
-          <p>
-            <span class="g2-cell-muted" x-text="t('importExport.exportId', 'Export')"></span>
-            <code class="g2-cell-mono" x-text="exportJob.id"></code>
-            ·
-            <span class="g2-badge" :class="statusClass(exportJob.status)" x-text="exportJob.status"></span>
-            <span
-              x-show="mirrorStatus(exportJob)"
-              class="g2-badge"
-              :class="mirrorStatusClass(exportJob)"
-              x-text="mirrorStatus(exportJob)"
-            ></span>
-          </p>
-          <p x-show="exportJob.error_message" class="g2-error" x-text="exportJob.error_message"></p>
-          <a
-            x-show="exportJob.status === 'completed'"
-            class="g2-btn g2-btn--sm g2-btn--primary"
-            href="#"
-            @click.prevent="downloadExport(exportJob.id)"
-            data-testid="v2-ie-export-download"
-            x-text="t('importExport.download', 'Download')"
-          ></a>
+            <fieldset class="g2-field g2-field--span">
+              <legend x-text="t('importExport.mirrorSection', 'Mirror (optional)')"></legend>
+              <p class="g2-field__hint" style="margin-bottom:0.5rem" x-text="t('importExport.mirrorHint', 'Copy the bundle to an S3/MinIO datasource after export.')"></p>
+              <div class="g2-form-grid">
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('importExport.mirrorDatasource', 'Mirror datasource')"></span>
+                  <input type="text" class="g2-input" x-model="mirrorDatasource" placeholder="my-s3-datasource" data-testid="v2-ie-mirror-ds" />
+                </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('importExport.mirrorPrefix', 'Mirror prefix')"></span>
+                  <input type="text" class="g2-input" x-model="mirrorPrefix" placeholder="exports/" data-testid="v2-ie-mirror-prefix" />
+                </label>
+              </div>
+            </fieldset>
+          </div>
+          <div class="g2-toolbar" style="margin-bottom:0">
+            <button
+              type="button"
+              class="g2-btn g2-btn--primary"
+              @click="startExport()"
+              :disabled="exportBusy || !include.length"
+              data-testid="v2-ie-export-start"
+              x-text="exportBusy ? t('importExport.exporting', 'Exporting…') : t('importExport.startExport', 'Start export')"
+            ></button>
+          </div>
+          <p class="g2-error" x-show="exportError" x-text="exportError" data-testid="v2-ie-export-error"></p>
+          <div class="g2-ie-result" x-show="exportJob" x-cloak data-testid="v2-ie-export-result">
+            <p>
+              <span class="g2-cell-muted" x-text="t('importExport.exportId', 'Export')"></span>
+              <code class="g2-cell-mono" x-text="exportJob.id"></code>
+              ·
+              <span class="g2-badge" :class="statusClass(exportJob.status)" x-text="exportJob.status"></span>
+              <span
+                x-show="mirrorStatus(exportJob)"
+                class="g2-badge"
+                :class="mirrorStatusClass(exportJob)"
+                x-text="mirrorStatus(exportJob)"
+              ></span>
+            </p>
+            <p x-show="exportJob.error_message" class="g2-error" x-text="exportJob.error_message"></p>
+            <a
+              x-show="exportJob.status === 'completed'"
+              class="g2-btn g2-btn--sm g2-btn--primary"
+              href="#"
+              @click.prevent="downloadExport(exportJob.id)"
+              data-testid="v2-ie-export-download"
+              x-text="t('importExport.download', 'Download')"
+            ></a>
+          </div>
         </div>
       </section>
     </div>
 
     <!-- ========== IMPORT ========== -->
     <div x-show="tab === 'import'" x-cloak data-testid="v2-ie-import-panel">
-      <section class="g2-sec" style="margin-bottom:1rem">
+      <section class="g2-sec">
+        <div class="g2-sec__body">
         <div class="g2-form-grid">
           <label class="g2-field g2-field--span">
-            <span x-text="t('importExport.bundleFile', 'Bundle file')"></span>
+            <span class="g2-field__label" x-text="t('importExport.bundleFile', 'Bundle file')"></span>
             <input type="file" class="g2-input" accept=".tar.gz,.tgz,.enc,.gz,application/gzip,application/octet-stream" @change="onFile($event)" data-testid="v2-ie-import-file" />
             <span class="g2-field__hint" x-show="importFileName" x-text="importFileName"></span>
           </label>
@@ -229,6 +236,7 @@ export const prerender = true;
           ></button>
         </div>
         <p class="g2-error" x-show="importError" x-text="importError" data-testid="v2-ie-import-error"></p>
+        </div>
       </section>
 
       <div x-show="importResult" x-cloak data-testid="v2-ie-import-result">
@@ -396,14 +404,15 @@ export const prerender = true;
 
     <!-- ========== SCHEDULES ========== -->
     <div x-show="tab === 'schedules'" x-cloak data-testid="v2-ie-schedules-panel">
-      <section class="g2-sec" style="margin-bottom:1rem">
-        <header class="g2-sec__head" style="margin-bottom:0.75rem">
+      <section class="g2-sec">
+        <header class="g2-sec__head">
           <div>
             <h2 class="g2-sec__title" x-text="t('importExport.schedulesTitle', 'Export schedules')"></h2>
             <p class="g2-sec__desc" x-text="t('importExport.schedulesHint', 'Run recurring config exports on a fixed interval.')"></p>
           </div>
         </header>
 
+        <div class="g2-sec__body">
         <div class="g2-form-grid">
           <label class="g2-field">
             <span x-text="t('importExport.scheduleName', 'Name')"></span>
@@ -420,14 +429,16 @@ export const prerender = true;
           </label>
           <fieldset class="g2-field g2-field--span">
             <legend x-text="t('importExport.secretsMode', 'Secrets mode')"></legend>
-            <label class="g2-field g2-field--row">
-              <input type="radio" name="sched_secrets_mode" value="omit" x-model="schedSecretsMode" data-testid="v2-ie-sched-secrets-omit" />
-              <span>omit</span>
-            </label>
-            <label class="g2-field g2-field--row">
-              <input type="radio" name="sched_secrets_mode" value="encrypted_payload" x-model="schedSecretsMode" data-testid="v2-ie-sched-secrets-enc" />
-              <span>encrypted_payload</span>
-            </label>
+            <div class="g2-radio-row">
+              <label class="g2-radio">
+                <input type="radio" name="sched_secrets_mode" value="omit" x-model="schedSecretsMode" data-testid="v2-ie-sched-secrets-omit" />
+                <span>omit</span>
+              </label>
+              <label class="g2-radio">
+                <input type="radio" name="sched_secrets_mode" value="encrypted_payload" x-model="schedSecretsMode" data-testid="v2-ie-sched-secrets-enc" />
+                <span>encrypted_payload</span>
+              </label>
+            </div>
           </fieldset>
           <label class="g2-field g2-field--row g2-field--span">
             <input type="checkbox" class="g2-checkbox" x-model="schedEnabled" data-testid="v2-ie-sched-enabled" />
@@ -473,6 +484,7 @@ export const prerender = true;
           </button>
         </div>
         <p class="g2-error" x-show="schedulesError" x-text="schedulesError" data-testid="v2-ie-sched-error"></p>
+        </div>
       </section>
 
       <div class="g2-table-wrap">
@@ -1014,32 +1026,17 @@ export const prerender = true;
   </script>
 
   <style>
-    .g2-tabs {
-      display: flex; gap: 0.15rem; margin-bottom: 1rem;
-      border-bottom: 1px solid var(--g2-border);
-    }
-    .g2-tab {
-      background: transparent; border: 0; border-bottom: 2px solid transparent;
-      color: var(--g2-text-3); font: inherit; font-size: 0.875rem; font-weight: 500;
-      padding: 0.55rem 0.9rem; cursor: pointer; margin-bottom: -1px;
-    }
-    .g2-tab:hover { color: var(--g2-text-1); }
-    .g2-tab--active { color: var(--g2-brand); border-bottom-color: var(--g2-brand); }
     .g2-ie-types {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
       gap: 0.35rem 0.75rem;
     }
-    .g2-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-    .g2-field--span { grid-column: 1 / -1; }
     .g2-ie-result {
-      margin-top: 0.85rem; padding: 0.75rem 0.9rem;
-      border: 1px solid var(--g2-border); border-radius: 8px; background: var(--g2-surface);
+      margin-top: 0.25rem; padding: 0.75rem 0.9rem;
+      border: 1px solid var(--g2-border); border-radius: 8px;
+      background: var(--g2-surface-2, var(--g2-surface));
     }
     .g2-ie-list { margin: 0; padding-left: 1.1rem; font-size: 0.85rem; color: var(--g2-text-2); }
-    .g2-error { color: var(--g2-danger); font-size: 0.85rem; margin-top: 0.5rem; }
-    @media (max-width: 640px) {
-      .g2-form-grid { grid-template-columns: 1fr; }
-    }
+    .g2-cell-trunc { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   </style>
 </V2Layout>

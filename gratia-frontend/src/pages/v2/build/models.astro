@@ -26,9 +26,9 @@ export const prerender = true;
         </button>
         <button type="button" class="g2-btn g2-btn--ghost" @click="loadGratiaProviders()" :disabled="gratiaProvidersLoading" data-testid="v2-providers-refresh" x-text="t('common.refresh', 'Refresh')"></button>
       </div>
-      <div class="g2-header-actions" x-show="activeTab === 'sync'" x-cloak>
-        <button type="button" class="g2-btn g2-btn--primary" @click="reconcileNow()" :disabled="!!syncReconciling" data-testid="v2-models-reconcile" x-text="syncReconciling ? t('common.saving', 'Saving…') : t('models.reconcileAction', 'Reconcile')"></button>
-        <button type="button" class="g2-btn g2-btn--ghost" @click="loadSyncStatus()" :disabled="!!syncLoading" data-testid="v2-sync-refresh" x-text="t('common.refresh', 'Refresh')"></button>
+      <div class="g2-header-actions" x-show="activeTab === 'discover'" x-cloak>
+        <button type="button" class="g2-btn g2-btn--primary" @click="loadCatalog(true)" :disabled="catalogLoading" data-testid="v2-catalog-search-btn" x-text="t('common.search', 'Search')"></button>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="loadCatalog(true)" :disabled="catalogLoading" data-testid="v2-catalog-refresh" x-text="t('common.refresh', 'Refresh')"></button>
       </div>
     </header>
 
@@ -63,16 +63,6 @@ export const prerender = true;
         @click="setTab('providers')"
         data-testid="v2-models-tab-providers"
         x-text="t('models.tabProviders', 'Providers')"
-      ></button>
-      <button
-        type="button"
-        role="tab"
-        class="g2-tab"
-        :class="{ 'g2-tab--active': activeTab === 'sync' }"
-        :aria-selected="activeTab === 'sync'"
-        @click="setTab('sync')"
-        data-testid="v2-models-tab-sync"
-        x-text="t('models.tabSync', 'Sync status')"
       ></button>
     </div>
 
@@ -239,25 +229,30 @@ export const prerender = true;
     <!-- Discover upstream catalog -->
     <div x-show="activeTab === 'discover'" x-cloak data-testid="v2-discover-panel">
       <p class="g2-page__sub" style="margin-bottom:0.85rem" x-text="t('models.discoverSubtitle', 'Upstream models from configured providers (via Bifrost). GratiaMesh is the source of truth — register models here, not in Bifrost directly.')"></p>
+      <p class="g2-callout" x-show="!gratiaProviders.length" x-text="t('models.discoverProviderHint', 'Tip: add a shared API key on the Providers tab so new models can be registered without pasting the key each time.')"></p>
       <div class="g2-toolbar">
         <div class="g2-toolbar__search">
           <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
           <input x-model="catalogQ" @keydown.enter="loadCatalog(true)" type="search" class="g2-input" :placeholder="t('models.catalogSearch', 'Search upstream models…')" data-testid="v2-catalog-search" />
         </div>
-        <input x-model="catalogProvider" type="text" class="g2-input" :placeholder="t('models.catalogProvider', 'Provider (openrouter, openai…)')" data-testid="v2-catalog-provider" />
-        <select x-model="catalogCapability" class="g2-input g2-input--select" data-testid="v2-catalog-capability">
+        <select x-model="catalogProvider" @change="loadCatalog(true)" class="g2-input g2-input--select" data-testid="v2-catalog-provider">
+          <option value="" x-text="t('models.catalogAutoProvider', 'Auto (provider with keys)')"></option>
+          <template x-for="p in catalogProviderOptions" :key="'cat-' + p">
+            <option :value="p" x-text="p"></option>
+          </template>
+        </select>
+        <select x-model="catalogCapability" @change="loadCatalog(true)" class="g2-input g2-input--select" data-testid="v2-catalog-capability">
           <option value="" x-text="t('models.catalogAnyCapability', 'Any capability')"></option>
           <option value="tools" x-text="t('models.catalogTools', 'Tool-calling')"></option>
           <option value="vision" x-text="t('models.catalogVision', 'Vision')"></option>
           <option value="reasoning" x-text="t('models.catalogReasoning', 'Reasoning')"></option>
           <option value="embeddings" x-text="t('models.catalogEmbeddings', 'Embeddings')"></option>
         </select>
-        <select x-model="catalogRegistered" class="g2-input g2-input--select" data-testid="v2-catalog-registered">
+        <select x-model="catalogRegistered" @change="loadCatalog(true)" class="g2-input g2-input--select" data-testid="v2-catalog-registered">
           <option value="" x-text="t('models.catalogAnyRegistration', 'Registered or not')"></option>
           <option value="yes" x-text="t('models.catalogRegisteredYes', 'Registered in Gratia')"></option>
           <option value="no" x-text="t('models.catalogRegisteredNo', 'Not registered')"></option>
         </select>
-        <button type="button" class="g2-btn g2-btn--ghost" @click="loadCatalog(true)" :disabled="catalogLoading" x-text="t('common.refresh', 'Refresh')"></button>
       </div>
       <div x-show="catalogLoading && !catalogItems.length" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
       <p x-show="catalogError" class="g2-error" x-text="catalogError"></p>
@@ -285,8 +280,8 @@ export const prerender = true;
             </ul>
             <p x-show="entry.warnings && entry.warnings.length" class="g2-warning" x-text="entry.warnings.join(' ')"></p>
             <footer class="g2-card__footer">
-              <button x-show="entry.registered && entry.registered_llm_id" type="button" class="g2-btn g2-btn--ghost" @click="openEdit(models.find(m => m.id === entry.registered_llm_id))" x-text="t('common.edit', 'Edit')"></button>
-              <button x-show="!entry.registered" type="button" class="g2-btn g2-btn--primary" @click="registerFromCatalog(entry)" x-text="t('models.catalogRegister', '+ Register model')"></button>
+              <button x-show="entry.registered && entry.registered_llm_id" type="button" class="g2-btn g2-btn--ghost" @click="openEditFromCatalog(entry)" x-text="t('common.edit', 'Edit')"></button>
+              <button x-show="!entry.registered" type="button" class="g2-btn g2-btn--primary" @click="registerFromCatalog(entry)" data-testid="v2-catalog-register" x-text="t('models.catalogRegister', '+ Register model')"></button>
             </footer>
           </article>
         </template>
@@ -328,39 +323,10 @@ export const prerender = true;
             </template>
           </tbody>
         </table>
-        <p x-show="!gratiaProvidersLoading && !gratiaProviders.length && !gratiaProvidersError" class="g2-empty" data-testid="v2-providers-empty" x-text="t('models.gratiaProvidersEmpty', 'No shared provider credentials yet. Add one to register LLMs without per-model API keys.')"></p>
-      </div>
-    </div>
-
-    <!-- Bifrost sync status (read-only) -->
-    <div x-show="activeTab === 'sync'" x-cloak data-testid="v2-sync-panel">
-      <p class="g2-page__sub" style="margin-bottom:0.85rem" x-text="t('models.syncSubtitle', 'Read-only mirror: GratiaMesh pushes each registered model to Bifrost. Operators manage models here — not Bifrost keys directly.')"></p>
-      <div class="g2-table-wrap">
-        <div x-show="syncLoading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
-        <table x-show="!syncLoading && syncItems.length" class="g2-table" data-testid="v2-sync-table">
-          <thead>
-            <tr>
-              <th x-text="t('models.colModel', 'Model')"></th>
-              <th x-text="t('models.colProvider', 'Provider')"></th>
-              <th x-text="t('common.status', 'Status')"></th>
-              <th x-text="t('models.syncLast', 'Last sync')"></th>
-              <th x-text="t('models.syncError', 'Error')"></th>
-            </tr>
-          </thead>
-          <tbody>
-            <template x-for="row in syncItems" :key="row.llm_id">
-              <tr data-testid="v2-sync-row">
-                <td><span class="g2-cell-name" x-text="row.llm_name"></span><br /><span class="g2-cell-muted" x-text="row.model_name"></span></td>
-                <td x-text="row.provider"></td>
-                <td><span class="g2-status" :class="syncStatusClass(row.sync_status)" x-text="row.sync_status || 'unknown'"></span></td>
-                <td class="g2-cell-muted" x-text="row.last_synced_at || '—'"></td>
-                <td class="g2-cell-muted" x-text="row.error_message || '—'"></td>
-              </tr>
-            </template>
-          </tbody>
-        </table>
-        <p x-show="!syncLoading && !syncItems.length" class="g2-empty" x-text="t('models.syncEmpty', 'No registered models.')"></p>
-        <p x-show="syncError" x-cloak class="g2-error" x-text="syncError"></p>
+        <div x-show="!gratiaProvidersLoading && !gratiaProviders.length && !gratiaProvidersError" class="g2-empty g2-empty--action" data-testid="v2-providers-empty">
+          <p x-text="t('models.gratiaProvidersEmpty', 'No shared provider credentials yet. They are not imported automatically — add one here (e.g. openrouter + API key) so LLMs can reuse it.')"></p>
+          <button type="button" class="g2-btn g2-btn--primary" @click="openGratiaProviderCreate()" x-text="t('models.providersNewCredential', 'Provider credential')"></button>
+        </div>
       </div>
     </div>
 

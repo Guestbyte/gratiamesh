@@ -15,7 +15,7 @@ Security fixes are published for the **current minor release** of GratiaMesh v2 
 **Do not** open a public GitHub issue for security-sensitive reports.
 
 1. Email the maintainers with subject `GratiaMesh Security` (use your organization's security contact if you have one on file).
-2. Include: affected version, component (GratiaMesh monolith, Bifrost, PostgreSQL config, Tika), steps to reproduce, and impact assessment.
+2. Include: affected version, component (GratiaMesh api/worker, Bifrost, PostgreSQL config, Tika), steps to reproduce, and impact assessment.
 3. Allow up to **5 business days** for an initial acknowledgment.
 
 We will coordinate disclosure after a fix or mitigation is available.

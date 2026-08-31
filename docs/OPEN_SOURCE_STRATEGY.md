@@ -2,7 +2,7 @@
 
 Este documento define el modelo comercial y de licencia de GratiaMesh (Go + Bifrost + PostgreSQL): **producto lo más abierto posible** + **ingresos por servicios** (instalación, implementación, soporte, operación). Es la referencia para GTM, licencias y contribuciones.
 
-**Producto en alcance:** este repositorio (monolito Go en la raíz). La línea Python está **archivada** en [`legacy/python-v1/`](../legacy/python-v1/) y no forma parte de releases públicos.
+**Producto en alcance:** este repositorio (plataforma Go en la raíz). La línea Python está **archivada** en [`legacy/python-v1/`](../legacy/python-v1/) y no forma parte de releases públicos.
 
 **North star de licencia (2026-07-20):** no *capamos* funcionalidades en el binario para monetizar. Quien clona el repo puede construir y operar el mismo software. Cobramos por **hacer que funcione en su organización** (consultoría, instalación, hardening, IdP/ENS, casos de uso) y, si aplica, por **soporte SLA** o **hosted gestionado**.
 
@@ -40,7 +40,7 @@ Principios de **IA responsable** que ordenan roadmap, GTM y segmentación (ver [
 
 | Capa | Qué es | Licencia / contrato | Precio |
 |------|--------|---------------------|--------|
-| **Software (producto)** | Monolito + UI + migraciones + presets + docs de producto | **Apache-2.0** | **€0** |
+| **Software (producto)** | Plataforma Go + UI + migraciones + presets + docs de producto | **Apache-2.0** | **€0** |
 | **Comunidad** | Issues, PRs, CI público, runbooks base | Apache-2.0 / comunidad | **€0** |
 | **Servicios profesionales** | Instalación, hardening, IdP, UC-01/02, ARS workshop, migración datos | SOW / proyecto | **Pago** |
 | **Soporte** | SLA L2/L3, ventanas de respuesta, escalado a mantenedores | Contrato anual | **Pago** |
@@ -77,11 +77,11 @@ En sectores regulados (CISO/GRC) no pagan por *compilar código*: pagan por **al
 
 ## 2. Stack y narrativa pública
 
-- **Binario Go** (~25MB): API REST `/api/v1`, inferencia `/v1/chat/completions` (OpenAI-compatible), orquestación **eino**, jobs background, UI Astro embebida.
+- **Plataforma Go** (monorepo): pods **api** (~25 MB distroless) con REST `/api/v1`, inferencia `/v1/chat/completions` (OpenAI-compatible), orquestación **eino**, UI Astro embebida; pods **worker** para jobs background e ingest.
 - **Bifrost OSS:** gateway LLM con PostgreSQL compartido.
 - **PostgreSQL 17:** datos, pgvector, pg_trgm (RRF), cola, DLQ.
-- **Apache Tika:** extracción de documentos.
-- **Despliegue:** 4 contenedores típicos (`gratia`, `bifrost`, `postgres`, `tika`).
+- **Apache Tika:** extracción de documentos (opcional; extracción interna en worker).
+- **Despliegue típico:** api + worker + bifrost + postgres + tika + seaweedfs (+ sandboxes MCP bajo demanda).
 
 Quickstart: ver `README.md` / `deploy/k3s-dev` → `make dev`.
 
@@ -143,7 +143,7 @@ Basado en [`OWL.md`](OWL.md). OWL no sustituye la DB ni el LLM; es capa de signi
 
 ### 4.3 Implementación en código
 
-- Paquete previsto `internal/ontology` / governance en el monolito público.
+- Paquete previsto `internal/ontology` / governance en el codebase público.
 - **No** usar `//go:build enterprise` para ocultar features. Si hace falta build opcional, que sea *modular* (menos deps), no *comercial*.
 
 ---
@@ -158,7 +158,7 @@ Basado en [`OWL.md`](OWL.md). OWL no sustituye la DB ni el LLM; es capa de signi
 
 **Marca:** **GratiaMesh** es marca del proyecto; forks deben distinguirse ([`SECURITY.md`](../SECURITY.md)). No presentar un fork como “GratiaMesh certificado” sin acuerdo.
 
-**Mantenimiento:** issues/CVEs del monolito en este repo; Bifrost según upstream.
+**Mantenimiento:** issues/CVEs del producto en este repo; Bifrost según upstream.
 
 ---
 

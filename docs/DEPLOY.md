@@ -26,7 +26,7 @@ Al arrancar los pods de GratiaMesh (`make dev` / `make prod`), el binario:
 - Inserta usuario seed **`root` / `root`** (migración `00001`) — rotar en cualquier entorno no-dev.
 - Conecta a Bifrost, SeaweedFS y Tika desplegados por el mismo chart.
 
-**No hace falta** crear la BD a mano, ejecutar `goose up` ni `docker run` del monolito si usas k3s-dev.
+**No hace falta** crear la BD a mano, ejecutar `goose up` ni levantar el binario a mano fuera del chart si usas k3s-dev.
 
 ### Pasos manuales (solo estos)
 
@@ -48,7 +48,7 @@ El chart Helm pasa `GRATIA_ROLE=api` a los pods `api` y `GRATIA_ROLE=worker` a l
 |---------------|--------------|------------|-----|
 | `api` | sí | no | API + UI + chat, no compite por jobs |
 | `worker` | no (solo gRPC health) | sí | Procesa `background_jobs` y reconciles |
-| `all` (default si vacío) | sí | sí | Monolito (compatibilidad transitoria; warning en log) |
+| `all` (default si vacío) | sí | sí | Compatibilidad transitoria (un solo pod api+worker; warning en log) |
 
 Los **schedules** (Bifrost reconcile, knowledge S3/Drive/Git/Web/M365 sync) corren en todos los pods, pero solo encolan jobs: los ejecuta el worker.
 

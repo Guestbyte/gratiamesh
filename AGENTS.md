@@ -7,12 +7,12 @@
 
 ## 1. Qué es GratiaMesh
 
-**Monolito Go** (Chi + eino + Bifrost + PostgreSQL 17) que sirve **API REST + UI Astro estática embebida en el mismo binario** (`go:embed`).
+**Plataforma Go** (monorepo, Chi + eino + Bifrost + PostgreSQL 17): pods **api** (REST + UI Astro embebida vía `go:embed`) y **worker** (jobs async, ingest), más sandboxes **MCP** opcionales. Mismo codebase, roles vía `GRATIA_ROLE` — no microservicios desacoplados para el core.
 Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apache-2.0 (ver `docs/OPEN_SOURCE_STRATEGY.md`).
 
 **Principios:**
-- Un único binario Go (~25 MB target).
-- Sin Redis, sin WebSocket (SSE nativo), sin microservicios para el core.
+- Monorepo Go: imágenes **api** (~distroless) y **worker** (debian-slim), mismo código.
+- Sin Redis, sin WebSocket (SSE nativo), sin microservicios para el core de negocio.
 - PostgreSQL **único** datastore (datos + vectores + cola background_jobs + DLQ + ConfigStore de Bifrost).
 - Frontend Astro estático embebido vía `go:embed` en `internal/static/web/dist`.
 - Producto = **plataforma de contexto gobernado** (madurez L1→L2); **no** ADP/IDP de SDLC — ver `docs/private/docs/PRODUCT_STRATEGY.md` §3.1–3.3 (privado).
@@ -336,7 +336,7 @@ Ver `.env.example` para lista completa. Las críticas:
 - ❌ Importar `pgx`/`sqlc`/`internal/db`/`internal/repository` desde `internal/agents/*` (excepto `memory/`). Rompe el boundary; el check `go list -deps` falla.
 - ❌ Operadores vectoriales en `queries/*.sql`: sqlc no entiende `<=>`. Van en `vectorrepo`.
 - ❌ `window.confirm/alert/prompt` en UI. Usa `window.sofiaConfirm()`.
-- ❌ Invocar el CLI `gratiamesh` desde el monolito (agent → CLI → HTTP). Ops del assistant van en `tool_type=platform` (`docs/PLATFORM_ASSISTANT.md`).
+- ❌ Invocar el CLI `gratiamesh` desde el runtime del agente (agent → CLI → HTTP). Ops del assistant van en `tool_type=platform` (`docs/PLATFORM_ASSISTANT.md`).
 - ❌ React en cliente en páginas Astro. Solo vanilla JS `is:inline`.
 - ❌ Hardcodear versión vía env var. Inyectar con `-ldflags -X` (ver `.cursor/rules/go-build.mdc`).
 - ❌ Build local sin `-trimpath`/`CGO_ENABLED=0`: el binario filtra rutas absolutas y no es portable a distroless.
