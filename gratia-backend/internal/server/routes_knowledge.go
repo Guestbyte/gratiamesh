@@ -30,17 +30,17 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 	})
 
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/documents/upload", deps.withPerm("knowledge.upload")(http.HandlerFunc(handlers.UploadKnowledgeDocument)), nil)
-	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/documents", deps.withAuth(http.HandlerFunc(handlers.ListKnowledgeDocuments)), nil)
-	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/documents/{docId}/file", deps.withAuth(http.HandlerFunc(handlers.DownloadKnowledgeDocument)), nil)
-	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/documents/{docId}/preview", deps.withAuth(http.HandlerFunc(handlers.PreviewKnowledgeDocument)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/documents", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListKnowledgeDocuments)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/documents/{docId}/file", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.DownloadKnowledgeDocument)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/documents/{docId}/preview", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.PreviewKnowledgeDocument)), nil)
 	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/{id}/documents/{docId}", deps.withPerm("knowledge.upload")(http.HandlerFunc(handlers.DeleteKnowledgeDocument)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/documents/{docId}/retry", deps.withPerm("knowledge.upload")(http.HandlerFunc(handlers.RetryKnowledgeDocument)), nil)
-	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/index-runs", deps.withAuth(http.HandlerFunc(handlers.ListKnowledgeIndexRuns)), nil)
-	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/findings", deps.withAuth(http.HandlerFunc(handlers.ListDiscoveryFindings)), nil)
-	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/findings/{fid}", deps.withAuth(http.HandlerFunc(handlers.GetDiscoveryFinding)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/index-runs", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListKnowledgeIndexRuns)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/findings", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListDiscoveryFindings)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/findings/{fid}", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.GetDiscoveryFinding)), nil)
 	s.registerRoute(http.MethodPatch, "/api/v1/knowledge/{id}/findings/{fid}", deps.withPerm("knowledge.findings_manage")(http.HandlerFunc(handlers.UpdateDiscoveryFinding)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/discover", deps.withPerm("knowledge.discovery_scan")(http.HandlerFunc(handlers.RunDiscoveryKnowledge)), nil)
-	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/catalog", deps.withAuth(http.HandlerFunc(handlers.ListKnowledgeCatalog)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/catalog", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListKnowledgeCatalog)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-s3", deps.withPerm("knowledge.sync")(http.HandlerFunc(handlers.SyncKnowledgeS3)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-drive", deps.withPerm("knowledge.sync")(http.HandlerFunc(handlers.SyncKnowledgeDrive)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-git", deps.withPerm("knowledge.sync")(http.HandlerFunc(handlers.SyncKnowledgeGit)), nil)
@@ -48,22 +48,22 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-rss", deps.withPerm("knowledge.sync")(http.HandlerFunc(handlers.SyncKnowledgeRSS)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-microsoft365", deps.withPerm("knowledge.sync")(http.HandlerFunc(handlers.SyncKnowledgeMicrosoft365)), nil)
 
-	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/graph/nodes", deps.withAuth(http.HandlerFunc(handlers.ListGraphNodes)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/graph/nodes", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListGraphNodes)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/graph/nodes", deps.withPerm("knowledge.graph_write")(http.HandlerFunc(handlers.CreateGraphNode)), nil)
 	s.registerRoute(http.MethodPut, "/api/v1/knowledge/{id}/graph/nodes/{node_id}", deps.withPerm("knowledge.graph_write")(http.HandlerFunc(handlers.UpdateGraphNode)), nil)
 	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/{id}/graph/nodes/{node_id}", deps.withPerm("knowledge.graph_write")(http.HandlerFunc(handlers.DeleteGraphNode)), nil)
-	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/graph/edges", deps.withAuth(http.HandlerFunc(handlers.ListGraphEdges)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/graph/edges", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListGraphEdges)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/graph/edges", deps.withPerm("knowledge.graph_write")(http.HandlerFunc(handlers.CreateGraphEdge)), nil)
 	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/{id}/graph/edges/{edge_id}", deps.withPerm("knowledge.graph_write")(http.HandlerFunc(handlers.DeleteGraphEdge)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/graph/traverse", deps.withPerm("knowledge.graph_write")(http.HandlerFunc(handlers.TraverseGraph)), nil)
-	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/graph/mutations", deps.withAuth(http.HandlerFunc(handlers.ListGraphMutations)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/graph/mutations", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListGraphMutations)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/graph/mutations/{mid}/retry", deps.withPerm("knowledge.graph_write")(http.HandlerFunc(handlers.RetryGraphMutation)), nil)
 
 	// Fase 4 (T4.5): extraction-config + render endpoints.
-	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/graph/extraction-config", deps.withAuth(http.HandlerFunc(handlers.GetExtractionConfig)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/graph/extraction-config", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.GetExtractionConfig)), nil)
 	s.registerRoute(http.MethodPut, "/api/v1/knowledge/{id}/graph/extraction-config", deps.withPerm("knowledge.graph_write")(http.HandlerFunc(handlers.PutExtractionConfig)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/graph/extraction-config/test", deps.withPerm("knowledge.graph_write")(http.HandlerFunc(handlers.PostExtractionConfigTest)), nil)
-	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/graph/render", deps.withAuth(http.HandlerFunc(handlers.GetGraphRender)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/graph/render", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.GetGraphRender)), nil)
 
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/reindex", deps.withPerm("knowledge.reindex")(http.HandlerFunc(handlers.ReindexKnowledge)), &docs.Route{
 		Summary:     "Reindexar knowledge",
@@ -96,7 +96,7 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/search", deps.withAuth(http.HandlerFunc(handlers.SearchKnowledge)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/search", deps.withPerm("knowledge.test_retrieval")(http.HandlerFunc(handlers.SearchKnowledge)), &docs.Route{
 		Summary:     "Buscar en knowledge",
 		Description: "B?squeda h?brida (pgvector + trigram) sobre chunks del knowledge.",
 		OperationID: "searchKnowledge",
@@ -109,9 +109,9 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/knowledge/ingest-formats", deps.withAuth(http.HandlerFunc(handlers.KnowledgeIngestFormats)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/ingest-formats", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.KnowledgeIngestFormats)), nil)
 
-	s.registerRoute(http.MethodGet, "/api/v1/knowledge", deps.withAuth(http.HandlerFunc(handlers.ListKnowledge)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListKnowledge)), &docs.Route{
 		Summary:     "Listar knowledge",
 		Description: "Devuelve la lista de documentos knowledge.",
 		OperationID: "listKnowledge",
@@ -143,7 +143,7 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}", deps.withAuth(http.HandlerFunc(handlers.GetKnowledge)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.GetKnowledge)), &docs.Route{
 		Summary:     "Obtener knowledge",
 		Description: "Devuelve el detalle de un knowledge.",
 		OperationID: "getKnowledge",

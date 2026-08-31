@@ -25,7 +25,7 @@ import (
 func (s *Server) registerDataAgentRoutes(deps routeDeps) {
 	idParam := docs.PathParam("id", "Identificador del data agent")
 
-	s.registerRoute(http.MethodGet, "/api/v1/data-agents", deps.withAuth(http.HandlerFunc(handlers.ListDataAgents)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/data-agents", deps.withPerm("data_agents.read")(http.HandlerFunc(handlers.ListDataAgents)), &docs.Route{
 		Summary:     "Listar data agents",
 		Description: "Devuelve la lista de data agents (configuraciones de datos consultables).",
 		OperationID: "listDataAgents",
@@ -51,7 +51,7 @@ func (s *Server) registerDataAgentRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/data-agents/{id}", deps.withAuth(http.HandlerFunc(handlers.GetDataAgent)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/data-agents/{id}", deps.withPerm("data_agents.read")(http.HandlerFunc(handlers.GetDataAgent)), &docs.Route{
 		Summary:     "Obtener data agent",
 		Description: "Devuelve el detalle de un data agent, incluyendo su schema detectado.",
 		OperationID: "getDataAgent",
@@ -93,7 +93,7 @@ func (s *Server) registerDataAgentRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/data-agents/{id}/ask", deps.withAuth(http.HandlerFunc(handlers.AskDataAgent)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/data-agents/{id}/ask", deps.withPerm("data_agents.invoke")(http.HandlerFunc(handlers.AskDataAgent)), &docs.Route{
 		Summary:     "Preguntar al data agent",
 		Description: "Envía una pregunta en lenguaje natural y recibe filas + SQL generado. Solo en pods con el registry cargado.",
 		OperationID: "askDataAgent",
@@ -109,7 +109,7 @@ func (s *Server) registerDataAgentRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/data-agents/{id}/invocations", deps.withAuth(http.HandlerFunc(handlers.ListDataAgentInvocations)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/data-agents/{id}/invocations", deps.withPerm("data_agents.read")(http.HandlerFunc(handlers.ListDataAgentInvocations)), &docs.Route{
 		Summary:     "Listar invocaciones",
 		Description: "Devuelve las últimas invocaciones de un data agent (audit + métricas).",
 		OperationID: "listDataAgentInvocations",

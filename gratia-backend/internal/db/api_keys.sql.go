@@ -94,7 +94,7 @@ func (q *Queries) LastAPIKeyUsedAtByUser(ctx context.Context, userID uuid.UUID) 
 }
 
 const listUsersWithoutAPIKeys = `-- name: ListUsersWithoutAPIKeys :many
-SELECT u.id, u.email, u.name, u.password_hash, u.role, u.enabled, u.created_at, u.updated_at, u.token_quota, u.preferences
+SELECT u.id, u.email, u.name, u.password_hash, u.role, u.enabled, u.created_at, u.updated_at, u.token_quota, u.preferences, u.auth_method
 FROM gratia.users u
 WHERE NOT EXISTS (
     SELECT 1 FROM gratia.api_keys k WHERE k.user_id = u.id
@@ -122,6 +122,7 @@ func (q *Queries) ListUsersWithoutAPIKeys(ctx context.Context) ([]GratiaUser, er
 			&i.UpdatedAt,
 			&i.TokenQuota,
 			&i.Preferences,
+			&i.AuthMethod,
 		); err != nil {
 			return nil, err
 		}

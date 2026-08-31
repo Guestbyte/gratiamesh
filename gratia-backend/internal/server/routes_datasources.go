@@ -16,7 +16,7 @@ import (
 func (s *Server) registerDatasourceRoutes(deps routeDeps) {
 	datasourceIDParam := docs.PathParam("id", "Identificador del datasource")
 
-	s.registerRoute(http.MethodGet, "/api/v1/datasources", deps.withAuth(http.HandlerFunc(handlers.ListDatasources)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/datasources", deps.withPerm("datasources.read")(http.HandlerFunc(handlers.ListDatasources)), &docs.Route{
 		Summary:     "Listar datasources",
 		Description: "Devuelve la lista de datasources.",
 		OperationID: "listDatasources",
@@ -41,7 +41,7 @@ func (s *Server) registerDatasourceRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/datasources/{id}", deps.withAuth(http.HandlerFunc(handlers.GetDatasource)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/datasources/{id}", deps.withPerm("datasources.read")(http.HandlerFunc(handlers.GetDatasource)), &docs.Route{
 		Summary:     "Obtener datasource",
 		Description: "Devuelve el detalle de un datasource.",
 		OperationID: "getDatasource",
@@ -96,7 +96,7 @@ func (s *Server) registerDatasourceRoutes(deps routeDeps) {
 	})
 
 	retrieverIDParam := docs.PathParam("id", "Identificador del data retriever")
-	s.registerRoute(http.MethodGet, "/api/v1/data-retrievers", deps.withAuth(http.HandlerFunc(handlers.ListDataRetrievers)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/data-retrievers", deps.withPerm("data_retrievers.read")(http.HandlerFunc(handlers.ListDataRetrievers)), &docs.Route{
 		Summary:     "Listar data retrievers",
 		Description: "Devuelve la lista de configuraciones de ingesta de datos.",
 		OperationID: "listDataRetrievers",
@@ -119,7 +119,7 @@ func (s *Server) registerDatasourceRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodGet, "/api/v1/data-retrievers/{id}", deps.withAuth(http.HandlerFunc(handlers.GetDataRetriever)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/data-retrievers/{id}", deps.withPerm("data_retrievers.read")(http.HandlerFunc(handlers.GetDataRetriever)), &docs.Route{
 		Summary:     "Obtener data retriever",
 		Description: "Devuelve el detalle de un data retriever.",
 		OperationID: "getDataRetriever",

@@ -1,12 +1,14 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 
 	"gratia/internal/auth"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
+	"gratia/internal/rbac"
 	"gratia/internal/webhooks"
 
 	"github.com/go-chi/chi/v5"
@@ -19,6 +21,7 @@ type userAPI struct {
 	Email            string             `json:"email"`
 	Name             string             `json:"name"`
 	Role             string             `json:"role"`
+	Roles            []string           `json:"roles,omitempty"`
 	Enabled          bool               `json:"enabled"`
 	CreatedAt        pgtype.Timestamptz `json:"createdAt"`
 	UpdatedAt        pgtype.Timestamptz `json:"updatedAt"`
@@ -40,6 +43,18 @@ func newUserAPI(u db.GratiaUser, hasAPIKey bool, lastAPIKeyUsedAt pgtype.Timesta
 		HasAPIKey:        hasAPIKey,
 		LastAPIKeyUsedAt: lastAPIKeyUsedAt,
 	}
+}
+
+func attachUserRoles(ctx context.Context, q *db.Queries, u *userAPI) {
+	roles, err := q.ListUserRoles(ctx, u.ID)
+	if err != nil {
+		return
+	}
+	names := make([]string, 0, len(roles))
+	for _, r := range roles {
+		names = append(names, r.Name)
+	}
+	u.Roles = names
 }
 
 func ListUsers(w http.ResponseWriter, r *http.Request) {
@@ -70,7 +85,9 @@ func ListUsers(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteInternalError(w, "handlers/users", err)
 			return
 		}
-		out = append(out, newUserAPI(users[i], n > 0, lastUsed))
+		api := newUserAPI(users[i], n > 0, lastUsed)
+		attachUserRoles(ctx, queries, &api)
+		out = append(out, api)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -87,10 +104,11 @@ func CreateUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req struct {
-		Email    string `json:"email"`
-		Password string `json:"password"`
-		Name     string `json:"name"`
-		Role     string `json:"role"`
+		Email     string   `json:"email"`
+		Password  string   `json:"password"`
+		Name      string   `json:"name"`
+		Role      string   `json:"role"`
+		RoleNames []string `json:"roleNames"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
@@ -125,17 +143,39 @@ func CreateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	roleNames := req.RoleNames
+	if len(roleNames) == 0 {
+		if role == "admin" {
+			roleNames = []string{rbac.RoleAdmin}
+		} else {
+			roleNames = []string{rbac.RoleOperator}
+		}
+	}
+	for _, rn := range roleNames {
+		rr, err := queries.GetRoleByName(ctx, rn)
+		if err != nil {
+			continue
+		}
+		_ = queries.AssignUserRole(ctx, db.AssignUserRoleParams{
+			UserID: user.ID,
+			RoleID: rr.ID,
+		})
+	}
+	_ = rbac.New(queries).SyncLegacyRole(ctx, user.ID)
+
 	apiKey, err := auth.CreateDefaultAPIKeyForUser(ctx, queries, user.ID)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/users", err)
 		return
 	}
 	user.PasswordHash = ""
+	api := newUserAPI(user, true, pgtype.Timestamptz{})
+	attachUserRoles(ctx, queries, &api)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
-		"user":    user,
+		"user":    api,
 		"api_key": apiKey,
 	})
 }
@@ -171,8 +211,10 @@ func GetUser(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/users", err)
 		return
 	}
+	api := newUserAPI(user, n > 0, lastUsed)
+	attachUserRoles(ctx, queries, &api)
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(newUserAPI(user, n > 0, lastUsed))
+	_ = json.NewEncoder(w).Encode(api)
 }
 
 func UpdateUser(w http.ResponseWriter, r *http.Request) {
@@ -239,8 +281,10 @@ func UpdateUser(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/users", err)
 		return
 	}
+	api := newUserAPI(user, n > 0, lastUsed)
+	attachUserRoles(ctx, queries, &api)
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(newUserAPI(user, n > 0, lastUsed))
+	_ = json.NewEncoder(w).Encode(api)
 }
 
 func RegenerateUserAPIKey(w http.ResponseWriter, r *http.Request) {

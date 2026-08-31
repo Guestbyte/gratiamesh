@@ -54,7 +54,7 @@ func (q *Queries) CountUsersByRole(ctx context.Context) ([]CountUsersByRoleRow, 
 const createUser = `-- name: CreateUser :one
 INSERT INTO gratia.users (email, name, password_hash, role)
 VALUES ($1, $2, $3, $4)
-RETURNING id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota, preferences
+RETURNING id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota, preferences, auth_method
 `
 
 type CreateUserParams struct {
@@ -83,6 +83,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (GratiaU
 		&i.UpdatedAt,
 		&i.TokenQuota,
 		&i.Preferences,
+		&i.AuthMethod,
 	)
 	return i, err
 }
@@ -97,7 +98,7 @@ func (q *Queries) DeleteUser(ctx context.Context, id uuid.UUID) error {
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota, preferences FROM gratia.users WHERE email = $1
+SELECT id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota, preferences, auth_method FROM gratia.users WHERE email = $1
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GratiaUser, error) {
@@ -114,12 +115,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GratiaUser,
 		&i.UpdatedAt,
 		&i.TokenQuota,
 		&i.Preferences,
+		&i.AuthMethod,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota, preferences FROM gratia.users WHERE id = $1
+SELECT id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota, preferences, auth_method FROM gratia.users WHERE id = $1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GratiaUser, error) {
@@ -136,12 +138,13 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GratiaUser, er
 		&i.UpdatedAt,
 		&i.TokenQuota,
 		&i.Preferences,
+		&i.AuthMethod,
 	)
 	return i, err
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota, preferences FROM gratia.users ORDER BY created_at DESC LIMIT $1 OFFSET $2
+SELECT id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota, preferences, auth_method FROM gratia.users ORDER BY created_at DESC LIMIT $1 OFFSET $2
 `
 
 type ListUsersParams struct {
@@ -169,6 +172,7 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]GratiaU
 			&i.UpdatedAt,
 			&i.TokenQuota,
 			&i.Preferences,
+			&i.AuthMethod,
 		); err != nil {
 			return nil, err
 		}
@@ -184,7 +188,7 @@ const updateUser = `-- name: UpdateUser :one
 UPDATE gratia.users
 SET name = $2, role = $3, enabled = $4, token_quota = $5, updated_at = now()
 WHERE id = $1
-RETURNING id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota, preferences
+RETURNING id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota, preferences, auth_method
 `
 
 type UpdateUserParams struct {
@@ -215,6 +219,7 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (GratiaU
 		&i.UpdatedAt,
 		&i.TokenQuota,
 		&i.Preferences,
+		&i.AuthMethod,
 	)
 	return i, err
 }
@@ -234,7 +239,7 @@ func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPassword
 }
 
 const updateUserPreferences = `-- name: UpdateUserPreferences :one
-UPDATE gratia.users SET preferences = $2, updated_at = now() WHERE id = $1 RETURNING id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota, preferences
+UPDATE gratia.users SET preferences = $2, updated_at = now() WHERE id = $1 RETURNING id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota, preferences, auth_method
 `
 
 type UpdateUserPreferencesParams struct {
@@ -256,6 +261,7 @@ func (q *Queries) UpdateUserPreferences(ctx context.Context, arg UpdateUserPrefe
 		&i.UpdatedAt,
 		&i.TokenQuota,
 		&i.Preferences,
+		&i.AuthMethod,
 	)
 	return i, err
 }

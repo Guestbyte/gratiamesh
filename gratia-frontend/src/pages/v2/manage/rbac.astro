@@ -1,0 +1,252 @@
+---
+import V2Layout from '@layouts/V2Layout.astro';
+import PageStyles from '@components/v2/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<V2Layout title="RBAC" activeSection="Manage" activeRail="RBAC">
+  <PageStyles />
+  <div class="g2-page" x-data="g2Rbac()" x-init="init()">
+    <header class="g2-page__header">
+      <div>
+        <h1 class="g2-page__title">RBAC</h1>
+        <p class="g2-page__sub">System and custom roles. Assign memberships on the Users page.</p>
+      </div>
+      <button
+        type="button"
+        class="g2-btn g2-btn--primary"
+        x-show="canManage"
+        x-cloak
+        @click="openCreate()"
+        data-testid="v2-rbac-new"
+      >+ New custom role</button>
+    </header>
+
+    <p x-show="!canManage && loaded" x-cloak class="g2-page__sub">
+      Read-only: you can view the matrix. Editing requires <code>rbac.manage</code>.
+    </p>
+
+    <div class="g2-toolbar">
+      <span class="g2-toolbar__count" x-text="roles.length + ' roles · ' + permissions.length + ' permissions'"></span>
+    </div>
+
+    <div class="g2-table-wrap">
+      <table class="g2-table" data-testid="v2-rbac-table">
+        <thead>
+          <tr>
+            <th>Role</th>
+            <th>Type</th>
+            <th>Permissions</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="role in roles" :key="role.id">
+            <tr>
+              <td>
+                <strong x-text="role.name"></strong>
+                <div class="g2-muted" x-text="role.description || ''"></div>
+              </td>
+              <td>
+                <span class="g2-badge" :class="role.isSystem ? 'g2-badge--neutral' : 'g2-badge--brand'"
+                  x-text="role.isSystem ? 'system' : 'custom'"></span>
+              </td>
+              <td x-text="(role.permissions || []).length"></td>
+              <td class="g2-table__actions">
+                <button type="button" class="g2-icon-btn" title="View / edit" @click="openEdit(role)" data-testid="v2-rbac-edit">✎</button>
+                <button
+                  type="button"
+                  class="g2-icon-btn"
+                  title="Delete"
+                  x-show="canManage && !role.isSystem"
+                  x-cloak
+                  @click="confirmDelete(role)"
+                >🗑</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="g2-dialog-backdrop" x-show="dialog" x-cloak @click.self="dialog = false">
+      <div class="g2-dialog g2-dialog--lg" role="dialog">
+        <header class="g2-dialog__head">
+          <h2 x-text="form.id ? 'Edit role' : 'New custom role'"></h2>
+          <button type="button" class="g2-icon-btn" @click="dialog = false">✕</button>
+        </header>
+        <div class="g2-dialog__body">
+          <label class="g2-field">
+            <span class="g2-field__label">Name</span>
+            <input class="g2-input" x-model="form.name" :disabled="!!form.isSystem || !canManage" data-testid="v2-rbac-name" />
+          </label>
+          <label class="g2-field">
+            <span class="g2-field__label">Description</span>
+            <input class="g2-input" x-model="form.description" :disabled="!!form.isSystem || !canManage" />
+          </label>
+          <p class="g2-muted" x-show="form.isSystem">System role matrix is immutable.</p>
+          <p class="g2-muted">Permissions apply to <strong>all</strong> resources of that type in this instance.</p>
+          <div class="g2-rbac-perms" data-testid="v2-rbac-perms">
+            <template x-for="p in permissions" :key="p.code">
+              <label class="g2-check">
+                <input
+                  type="checkbox"
+                  :value="p.code"
+                  :checked="form.permissions.includes(p.code)"
+                  :disabled="!!form.isSystem || !canManage"
+                  @change="togglePerm(p.code, $event.target.checked)"
+                />
+                <span>
+                  <code x-text="p.code"></code>
+                  <small class="g2-muted" x-text="p.description"></small>
+                </span>
+              </label>
+            </template>
+          </div>
+        </div>
+        <footer class="g2-dialog__foot">
+          <button type="button" class="g2-btn" @click="dialog = false">Cancel</button>
+          <button
+            type="button"
+            class="g2-btn g2-btn--primary"
+            x-show="canManage && !form.isSystem"
+            x-cloak
+            :disabled="saving"
+            @click="save()"
+            data-testid="v2-rbac-save"
+          >Save</button>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    .g2-rbac-perms {
+      max-height: 50vh;
+      overflow: auto;
+      display: grid;
+      gap: 0.35rem;
+      margin-top: 0.75rem;
+      padding: 0.5rem;
+      border: 1px solid var(--g2-border);
+      border-radius: var(--g2-radius-md);
+    }
+    .g2-check {
+      display: flex;
+      gap: 0.5rem;
+      align-items: flex-start;
+      font-size: 0.85rem;
+    }
+    .g2-check small { display: block; }
+    .g2-muted { color: var(--g2-text-3); font-size: 0.8rem; }
+  </style>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      Alpine.data('g2Rbac', () => ({
+        loaded: false,
+        canManage: false,
+        roles: [],
+        permissions: [],
+        dialog: false,
+        saving: false,
+        form: { id: '', name: '', description: '', isSystem: false, permissions: [] },
+
+        async init() {
+          const me = await fetch('/api/v1/auth/me', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null));
+          const perms = (me && me.permissions) || [];
+          if (!perms.includes('rbac.assign') && !perms.includes('rbac.manage')) {
+            this.loaded = true;
+            return;
+          }
+          this.canManage = perms.includes('rbac.manage');
+          await this.reload();
+          this.loaded = true;
+        },
+
+        async reload() {
+          const [roles, permissions] = await Promise.all([
+            fetch('/api/v1/rbac/roles', { credentials: 'include' }).then((r) => r.json()),
+            fetch('/api/v1/rbac/permissions', { credentials: 'include' }).then((r) => r.json()),
+          ]);
+          this.roles = Array.isArray(roles) ? roles : [];
+          this.permissions = Array.isArray(permissions) ? permissions : [];
+        },
+
+        openCreate() {
+          this.form = { id: '', name: '', description: '', isSystem: false, permissions: ['ui.admin_access'] };
+          this.dialog = true;
+        },
+
+        openEdit(role) {
+          this.form = {
+            id: role.id,
+            name: role.name,
+            description: role.description || '',
+            isSystem: !!role.isSystem,
+            permissions: [...(role.permissions || [])],
+          };
+          this.dialog = true;
+        },
+
+        togglePerm(code, on) {
+          if (on) {
+            if (!this.form.permissions.includes(code)) this.form.permissions.push(code);
+          } else {
+            this.form.permissions = this.form.permissions.filter((c) => c !== code);
+          }
+        },
+
+        async save() {
+          this.saving = true;
+          try {
+            const body = {
+              name: this.form.name,
+              description: this.form.description,
+              permissions: this.form.permissions,
+            };
+            let res;
+            if (this.form.id) {
+              res = await fetch('/api/v1/rbac/roles/' + this.form.id, {
+                method: 'PATCH',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+              });
+            } else {
+              res = await fetch('/api/v1/rbac/roles', {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+              });
+            }
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              alert(err.error || err.message || 'Save failed');
+              return;
+            }
+            this.dialog = false;
+            await this.reload();
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        async confirmDelete(role) {
+          const ok = window.sofiaConfirm
+            ? await window.sofiaConfirm({ message: 'Delete role ' + role.name + '?', danger: true })
+            : false;
+          if (!ok) return;
+          const res = await fetch('/api/v1/rbac/roles/' + role.id, { method: 'DELETE', credentials: 'include' });
+          if (!res.ok && res.status !== 204) {
+            alert('Delete failed');
+            return;
+          }
+          await this.reload();
+        },
+      }));
+    });
+  </script>
+</V2Layout>

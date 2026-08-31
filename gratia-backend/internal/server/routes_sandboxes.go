@@ -26,7 +26,7 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/sandboxes", deps.withAuth(http.HandlerFunc(handlers.ListSandboxes)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/sandboxes", deps.withPerm("sandboxes.read")(http.HandlerFunc(handlers.ListSandboxes)), &docs.Route{
 		Summary:     "Listar sandboxes",
 		OperationID: "listSandboxes",
 		Tags:        []string{"Sandboxes"},
@@ -36,7 +36,7 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodGet, "/api/v1/sandboxes/runtime-stats", deps.withAuth(http.HandlerFunc(handlers.ListSandboxesRuntimeStats)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/sandboxes/runtime-stats", deps.withPerm("sandboxes.read")(http.HandlerFunc(handlers.ListSandboxesRuntimeStats)), &docs.Route{
 		Summary:     "CPU/RAM en vivo de pods MCP por sandbox",
 		OperationID: "listSandboxesRuntimeStats",
 		Tags:        []string{"Sandboxes"},
@@ -58,7 +58,7 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodGet, "/api/v1/sandboxes/{id}", deps.withAuth(http.HandlerFunc(handlers.GetSandbox)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/sandboxes/{id}", deps.withPerm("sandboxes.read")(http.HandlerFunc(handlers.GetSandbox)), &docs.Route{
 		Summary:     "Obtener sandbox",
 		OperationID: "getSandbox",
 		Tags:        []string{"Sandboxes"},
@@ -105,7 +105,7 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodGet, "/api/v1/sandboxes/{id}/commands", deps.withAuth(http.HandlerFunc(handlers.ListSandboxCommands)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/sandboxes/{id}/commands", deps.withPerm("sandboxes.read")(http.HandlerFunc(handlers.ListSandboxCommands)), &docs.Route{
 		Summary:     "Listar comandos del sandbox",
 		OperationID: "listSandboxCommands",
 		Tags:        []string{"Sandboxes"},

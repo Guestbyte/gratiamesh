@@ -14,6 +14,7 @@ import (
 type Querier interface {
 	AddAgentTool(ctx context.Context, arg AddAgentToolParams) error
 	AddAgentToolGroup(ctx context.Context, arg AddAgentToolGroupParams) error
+	AddRolePermissionByCode(ctx context.Context, arg AddRolePermissionByCodeParams) error
 	AssignUserRole(ctx context.Context, arg AssignUserRoleParams) error
 	AutoscalingEventsOutcomeSummary(ctx context.Context) ([]AutoscalingEventsOutcomeSummaryRow, error)
 	AutoscalingEventsSummary(ctx context.Context) ([]AutoscalingEventsSummaryRow, error)
@@ -34,6 +35,8 @@ type Querier interface {
 	ClearBrandingAvatarObject(ctx context.Context) (GratiaAppSetting, error)
 	ClearKnowledgeDocumentLastError(ctx context.Context, arg ClearKnowledgeDocumentLastErrorParams) error
 	ClearKnowledgeLastError(ctx context.Context, id uuid.UUID) error
+	ClearRolePermissions(ctx context.Context, roleID uuid.UUID) error
+	ClearUserRoles(ctx context.Context, userID uuid.UUID) error
 	CompleteBackgroundJob(ctx context.Context, id int64) error
 	CompleteDiscoveryRun(ctx context.Context, arg CompleteDiscoveryRunParams) (GratiaDiscoveryRun, error)
 	CompleteIngestJobsForReadyDocumentsByKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
@@ -122,6 +125,7 @@ type Querier interface {
 	CreateLLM(ctx context.Context, arg CreateLLMParams) (GratiaLLM, error)
 	CreateLLMProvider(ctx context.Context, arg CreateLLMProviderParams) (GratiaLLMProvider, error)
 	CreateMCPServer(ctx context.Context, arg CreateMCPServerParams) (GratiaMCPServer, error)
+	CreateRole(ctx context.Context, arg CreateRoleParams) (GratiaRole, error)
 	CreateSandbox(ctx context.Context, arg CreateSandboxParams) (GratiaSandbox, error)
 	CreateSandboxCommand(ctx context.Context, arg CreateSandboxCommandParams) (GratiaSandboxCommand, error)
 	CreateTool(ctx context.Context, arg CreateToolParams) (GratiaTool, error)
@@ -155,6 +159,7 @@ type Querier interface {
 	DeleteLLMProvider(ctx context.Context, id uuid.UUID) error
 	DeleteMCPServer(ctx context.Context, id uuid.UUID) error
 	DeleteResponseRecordByPublicIDForUser(ctx context.Context, arg DeleteResponseRecordByPublicIDForUserParams) error
+	DeleteRole(ctx context.Context, id uuid.UUID) error
 	DeleteSandbox(ctx context.Context, id uuid.UUID) error
 	DeleteSandboxCommand(ctx context.Context, id uuid.UUID) error
 	DeleteTool(ctx context.Context, id uuid.UUID) error
@@ -444,6 +449,7 @@ type Querier interface {
 	UpdateLLMProvider(ctx context.Context, arg UpdateLLMProviderParams) (GratiaLLMProvider, error)
 	UpdateLLMProviderLastSynced(ctx context.Context, id uuid.UUID) error
 	UpdateMCPServer(ctx context.Context, arg UpdateMCPServerParams) (GratiaMCPServer, error)
+	UpdateRoleMeta(ctx context.Context, arg UpdateRoleMetaParams) (GratiaRole, error)
 	UpdateSandbox(ctx context.Context, arg UpdateSandboxParams) (GratiaSandbox, error)
 	UpdateSandboxCommand(ctx context.Context, arg UpdateSandboxCommandParams) (GratiaSandboxCommand, error)
 	UpdateTool(ctx context.Context, arg UpdateToolParams) (GratiaTool, error)
