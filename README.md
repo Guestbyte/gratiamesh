@@ -2,7 +2,7 @@
 
 > Python (FastAPI) stack archived in [`legacy/python-v1/`](legacy/python-v1/). Tag: `legacy/python-v1-final`.
 
-Monolithic Go backend (**Chi + eino + Bifrost + PostgreSQL 17**) serving the embedded Astro UI. Full stack:
+Unified **Go platform** (monorepo, **Chi + eino + Bifrost + PostgreSQL 17**): **api** pods serve the embedded Astro UI; **worker** pods run background jobs; optional **MCP sandbox** pods. Full stack:
 - **HTTP router**: `go-chi/chi/v5` with standard middleware
 - **AI orchestration**: `cloudwego/eino` (agents, RAG, memory)
 - **LLM Gateway**: Bifrost OSS with shared PostgreSQL

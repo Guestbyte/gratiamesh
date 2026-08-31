@@ -111,7 +111,7 @@ bifrost:
 
 workerConfig:
   logLevel: "debug"
-  # Monolito dev: mismo binario que api, HTTP en 8080 (no gRPC 8081 aún).
+  # Dev all-in-one: mismo binario que api, HTTP en 8080 (no gRPC 8081 aún).
   grpcPort: 8080
   healthzPath: "/health"
   duckdb:

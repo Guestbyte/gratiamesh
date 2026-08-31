@@ -57,14 +57,19 @@ DATABASE_URL='postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode
 
 Guía completa: [`deploy/k3s-dev/README.md`](../deploy/k3s-dev/README.md).
 
-## Filosofía: Monolito Moderno
+## Filosofía: plataforma unificada
 
-GratiaMesh v2 sigue el principio del **monolito moderno**: un único binario Go que sirve frontend embebido + API REST. Esto significa:
+GratiaMesh es un **monorepo Go** con despliegue por roles (`GRATIA_ROLE=api|worker`):
 
-- **Sin microservicios** para el core
-- **Cero Redis** (cache in-process con ristretto)
+- **Pods api** — HTTP público, UI embebida (`embed.FS`), chat SSE
+- **Pods worker** — `background_jobs`, ingest knowledge, reconciles
+- **Sandboxes MCP** — pods aislados; invoke siempre vía la plataforma (auditoría, RBAC, cuotas)
+
+Principios de simplicidad operativa (sin microservicios desacoplados para el core):
+
+- **Cero Redis** (cache in-process con ristretto; cola en PostgreSQL)
 - **Zero WebSocket** (SSE nativo para streaming)
-- **Frontend estático** embebido via `embed.FS`
+- **Frontend estático** embebido en la imagen api
 
 ## Cómo añadir un Endpoint HTTP
 

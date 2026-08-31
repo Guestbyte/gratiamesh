@@ -1,6 +1,6 @@
 ## Context
 
-GratiaMesh v2 is a Go monolith (Chi + eino + Bifrost + PostgreSQL 17) with an Astro static frontend embedded in the binary via `embed.FS`. The frontend lives in `gratia-frontend/` and builds into `gratia-backend/web/dist/`. Currently v2 has 11 Astro pages, a `BaseLayout.astro` with sidebar, and a comprehensive `UI_PLAN.md` (14 pages + 7 shared components), but the implementation is partial:
+GratiaMesh v2 is a Go platform (monorepo, Chi + eino + Bifrost + PostgreSQL 17) with api pods serving an Astro static frontend embedded via `embed.FS`. The frontend lives in `gratia-frontend/` and builds into `gratia-backend/web/dist/`. Currently v2 has 11 Astro pages, a `BaseLayout.astro` with sidebar, and a comprehensive `UI_PLAN.md` (14 pages + 7 shared components), but the implementation is partial:
 
 - **Complete**: `/` (dashboard basics), `/agents` (CRUD + modals), `/users` (CRUD), `/llms` (tabs + playground), `/chat` (sessions + messages), `/login`, `/admin/dlq`
 - **Stubs/minimal**: `/settings` (2 cards only), `/knowledge` (not found or minimal), `/datasources` (not found or minimal), `/metrics` (not found or minimal)

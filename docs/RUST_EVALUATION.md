@@ -1,7 +1,7 @@
 # Evaluación Rust en GratiaMesh (vs Go)
 
 > **Fecha:** 2026-07-17  
-> **Estado:** decisión vigente — **no migrar** el monolito Go a Rust  
+> **Estado:** decisión vigente — **no migrar** la plataforma Go a Rust  
 > **Alcance:** evaluación estratégica (migración, greenfield, híbrido, sidecar agents)
 
 Este documento cierra formalmente la pregunta «¿merece la pena reescribir GratiaMesh en Rust?». No estima duración; usa la matriz del repo (Complejidad / ~LOC / riesgo / superficie / verificación). Ver [`AGENTS.md`](../AGENTS.md) §14.
@@ -10,9 +10,9 @@ Este documento cierra formalmente la pregunta «¿merece la pena reescribir Grat
 
 ## 1. TL;DR / veredicto
 
-**No migrar el monolito Go a Rust.**
+**No migrar la plataforma Go a Rust.**
 
-GratiaMesh está alineado con su diferenciador de producto: un binario estático + UI Astro embebida + Bifrost + PostgreSQL + orquestación Eino. Una reescritura sería **Complejidad XL / ~40–60k+ LOC / riesgo alto**, sin evidencia de que el cuello de botella sea el runtime Go. El coste dominante es LLM, I/O a PostgreSQL/S3/Tika y red.
+GratiaMesh está alineado con su diferenciador de producto: monorepo Go con pods api/worker, UI Astro embebida en api, Bifrost + PostgreSQL + orquestación Eino. Una reescritura sería **Complejidad XL / ~40–60k+ LOC / riesgo alto**, sin evidencia de que el cuello de botella sea el runtime Go. El coste dominante es LLM, I/O a PostgreSQL/S3/Tika y red.
 
 **Rust como complemento (híbrido):** solo si profiling demuestra hot paths CPU-bound (p. ej. chunking masivo, parsers, helpers DuckDB en el worker). No como reemplazo del API ni del agent runtime.
 
@@ -29,7 +29,7 @@ GratiaMesh está alineado con su diferenciador de producto: un binario estático
 
 | Dimensión | Estado |
 |-----------|--------|
-| Backend | Monolito Go 1.25.8+, Chi, sqlc + pgx, Goose |
+| Backend | Plataforma Go 1.25.8+ (monorepo, roles api/worker), Chi, sqlc + pgx, Goose |
 | Orquestación IA | `cloudwego/eino` (ADK, graphs leaf/chain/supervisor, streaming) |
 | LLM | Bifrost OSS (proceso separado; cliente HTTP en `internal/llmgateway`) |
 | Datastore | PostgreSQL 17 + pgvector + `background_jobs` |

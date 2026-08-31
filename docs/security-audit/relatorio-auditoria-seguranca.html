@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<title>Relatório de Auditoria de Segurança — GratiaMesh</title>
+<style>
+  @page {
+    size: A4;
+    margin: 20mm 18mm 20mm 18mm;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: "DejaVu Sans", "Segoe UI", Arial, sans-serif; color: #0f172a; margin: 0; font-size: 9.6pt; line-height: 1.45; }
+  h1 { font-size: 21pt; }
+  h2 { font-size: 14pt; color: #0f172a; border-bottom: 2.5px solid #0f172a; padding-bottom: 4px; margin: 26px 0 10px; }
+  h3 { font-size: 11pt; margin: 16px 0 6px; color: #1e293b; }
+  p { margin: 6px 0; }
+  code { background: #f1f5f9; border-radius: 3px; padding: 0 4px; font-family: "DejaVu Sans Mono", monospace; font-size: 8.6pt; }
+  pre { background: #0f172a; color: #e2e8f0; border-radius: 6px; padding: 8px 10px; font-family: "DejaVu Sans Mono", monospace; font-size: 7.8pt; line-height: 1.4; white-space: pre-wrap; word-break: break-word; margin: 6px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+  th { text-align: left; background: #0f172a; color: #fff; padding: 6px 8px; font-size: 8.6pt; }
+  td { border: 1px solid #e2e8f0; padding: 6px 8px; vertical-align: top; font-size: 8.8pt; }
+  td.loc { font-family: "DejaVu Sans Mono", monospace; font-size: 7.6pt; color: #334155; width: 34%; }
+  .nowrap { white-space: nowrap; }
+  .find-table td, .find-table th { font-size: 8.2pt; }
+  .find-table tr { page-break-inside: avoid; }
+  .fsnip { margin: 6px 0 0; font-size: 7.2pt; }
+  .fdesc { margin: 0; }
+
+  .chip { display: inline-block; border: 1px solid; border-radius: 999px; padding: 2px 8px; font-size: 7.2pt; font-weight: 700; letter-spacing: .3px; }
+  .cover { text-align: center; padding-top: 40mm; page-break-after: always; }
+  .cover .proj { font-size: 26pt; font-weight: 800; color: #0f172a; margin: 10px 0 2px; }
+  .cover .sub { font-size: 12.5pt; color: #475569; margin-bottom: 30px; }
+  .cover .meta { display: inline-block; text-align: left; font-size: 10pt; color: #334155; border-top: 1px solid #cbd5e1; padding-top: 14px; margin-top: 18px; min-width: 400px; }
+  .cover .meta b { color: #0f172a; }
+  .cover .meta div { margin-bottom: 8px; }
+  .cover .palette { margin-top: 26px; font-size: 8.6pt; color: #64748b; }
+  .cover .palette .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin: 0 4px -2px 12px; }
+
+  .chart-row { display: flex; align-items: center; gap: 26px; margin: 10px 0 4px; page-break-inside: avoid; }
+  .donut { width: 210px; height: 210px; flex: 0 0 210px; }
+  .donut-label { font-size: 20pt; font-weight: 800; fill: #0f172a; }
+  .donut-sub { font-size: 8.5pt; fill: #64748b; }
+  .legend { display: flex; flex-direction: column; gap: 5px; font-size: 9pt; }
+  .legend-l { flex-direction: row; flex-wrap: wrap; gap: 12px; margin-top: 4px; font-size: 8.4pt; }
+  .legend-item { display: flex; align-items: center; gap: 7px; }
+  .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+  .barchart { margin-top: 8px; page-break-inside: avoid; }
+  .legend, .legend-l { page-break-inside: avoid; }
+  .bar-label { font-size: 7.4pt; fill: #334155; }
+  .bar-total { font-size: 9pt; font-weight: 700; fill: #0f172a; }
+
+  .kpis { display: flex; gap: 10px; margin: 8px 0 4px; }
+  .kpi { flex: 1; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; text-align: center; }
+  .kpi .n { font-size: 17pt; font-weight: 800; }
+  .kpi .l { font-size: 7.6pt; color: #64748b; text-transform: uppercase; letter-spacing: .3px; }
+
+  .sw-card { background: #f0fdf9; border: 1px solid #05966933; border-left: 4px solid #059669; border-radius: 6px; padding: 8px 10px; margin: 8px 0; }
+  .sw-card .t { font-weight: 700; color: #065f46; margin-bottom: 3px; }
+  .sw-card .w { font-family: "DejaVu Sans Mono", monospace; font-size: 7.4pt; color: #065f4680; margin-bottom: 4px; }
+
+  .weak { background: #fef2f2; border: 1px solid #b91c1c33; border-left: 4px solid #b91c1c; border-radius: 6px; padding: 8px 10px; margin: 8px 0; }
+
+  .rec { margin: 7px 0; border: 1px solid #e2e8f0; border-radius: 6px; padding: 7px 10px; }
+  .rec .p { display: inline-block; border-radius: 999px; padding: 1px 9px; font-weight: 800; font-size: 7.6pt; color: #fff; margin-right: 8px; }
+
+  .issue { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; margin: 12px 0; page-break-inside: auto; }
+  .issue-num { display: inline-block; background: #0f172a; color: #fff; border-radius: 999px; padding: 1px 10px; font-weight: 800; font-size: 7.8pt; margin-bottom: 5px; }
+  .issue-title { font-weight: 700; font-size: 9.4pt; margin: 3px 0; }
+  .issue-labels { font-size: 8pt; color: #475569; }
+  .issue-hr { margin-top: 8px; border-top: 1px dashed #94a3b8; padding-top: 5px; font-family: monospace; font-size: 7.6pt; color: #64748b; text-align: center; }
+
+  .pagebreak { page-break-before: always; }
+  .small { font-size: 8.2pt; color: #64748b; }
+  .method li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+
+<!-- ======================= CAPA ======================= -->
+<div class="cover">
+  <div class="sub">AUDITORIA DE SEGURANÇA — ANÁLISE ESTÁTICA DE CÓDIGO-FONTE</div>
+  <div class="proj">GratiaMesh</div>
+  <div class="sub">Relatório de Auditoria de Segurança</div>
+  <div class="meta">
+    <div><b>Data:</b> 29 de agosto de 2026</div>
+    <div><b>Escopo auditado:</b> Monorepo GratiaMesh — gratia-backend (Go 1.25, Chi, pgx/sqlc, JWT+Argon2id), gratia-frontend (Astro 5 + Tailwind, JS vanilla), deploy/k3s-dev (Helm + Docker/k3s), histórico git e bundle frontend.</div>
+    <div><b>Metodologia:</b> auditoria estática de código-fonte, arquivo por arquivo, com mapeamento de cada categoria para a stack real detectada (ver nota abaixo).</div>
+    <div><b>Total de achados:</b> 14 (0 crítica, 4 alta, 6 média, 3 baixa, 1 informativa).</div>
+  </div>
+  <div class="palette">
+    <span class="sw" style="background:#B91C1C"></span>Crítica
+    <span class="sw" style="background:#EA580C"></span>Alta
+    <span class="sw" style="background:#D97706"></span>Média
+    <span class="sw" style="background:#2563EB"></span>Baixa
+    <span class="sw" style="background:#6B7280"></span>Informativa
+    <span class="sw" style="background:#059669"></span>Ponto forte
+  </div>
+</div>
+
+<!-- ======================= NOTA METODOLÓGICA ======================= -->
+<div class="pagebreak"></div>
+<h2>Nota metodológica — como as categorias foram mapeadas para a stack</h2>
+<ul class="method">
+  <li><b>Stack detectada:</b> backend em <b>Go 1.25</b> com router <b>chi/v5</b>, persistência via <b>pgx/v5 + sqlc</b> (queries em <code>queries/*.sql</code>, migrações <b>Goose</b>), autenticação <b>JWT (HS256) + Argon2id</b>, webhooks com <b>HMAC</b>, object storage <b>SeaweedFS (S3)</b>. Frontend <b>Astro 5 + Tailwind v4</b>, JS vanilla (Alpine para dinâmica). Deploy: <b>Docker/k3s + Helm</b> em <code>deploy/k3s-dev</code>, CI em GitLab.</li>
+  <li><b>Cat. 1 (Banco sem tranca):</b> como não há RLS/Supabase, o mecanismo de isolamento é o middleware <code>withAuth</code>/<code>withAdmin</code> + filtros de ownership nos handlers. Verifiquei o modelo de dados (ausência de <code>user_id</code>/tenant nas tabelas globais), o router (middlewares por rota) e os handlers de listagem/agregação/relatório/importação.</li>
+  <li><b>Cat. 2 (Permissão no navegador):</b> cruzei os gates visuais do frontend (Sidebar/Layouts v2) com a autorização real de cada endpoint sensível (<code>withAdmin</code>) e validei que o backend bloqueia toda operação privilegiada.</li>
+  <li><b>Cat. 3 (IDOR):</b> percorri TODOS os handlers do backend que operam por id (path/query/body): sessions, messages, attachments, responses, agent-runs, dashboard, knowledge, datasources, agents, LLMs, sandboxes, tools, MCP — verificando verificação de ownership para cada um.</li>
+  <li><b>Cat. 4 (Chaves expostas):</b> busquei API keys/tokens/senhas no código Go, fixtures, configurações, Helm charts (values/*.yaml + templates), docs, CI e histórico git (<code>git log -S</code> pickaxe), e no bundle do frontend.</li>
+  <li><b>Cat. 5 (Inputs sem tratamento/XSS):</b> localizei innerHTML/<code>x-html</code>/renderizadores de markdown; verifiquei se há lib de sanitização (não há; existe helper próprio <code>escapeHtml</code>/<code>esc</code>) e onde é/quem não é aplicada; no backend, procurei input de usuário em respostas/html/e-mails.</li>
+  <li><b>Limitação:</b> auditoria estática; não foram executados exploits em ambiente real. Condições de explorabilidade estão anotadas em cada achado.</li>
+</ul>
+
+<!-- ======================= RESUMO EXECUTIVO ======================= -->
+<div class="pagebreak"></div>
+<h2>Resumo executivo</h2>
+<p>A auditoria encontrou <b>14 achados</b> em <b>5 categorias</b>. O núcleo do risco está em duas direções: <b>(a) ausência de isolamento</b> — o modelo de dados é global e as rotas de leitura usam <code>withAuth</code>, permitindo que qualquer usuário autenticado acesse todos os recursos (knowledge, agentes, datasources, LLMs, sandboxes/MCP) e até dados de uso de outros usuários (dashboard activity, LLM usage); e <b>(b) defaults de segredo público</b> nos Helm charts que passam a validação de startup do JWT, viabilizando forjamento de tokens admin em deploys não personalizados. No plano web, há um <b>XSS refletido</b> no toast global e fraqueza de CSP que amplifica os vetores de renderização markdown.</p>
+
+<div class="kpis">
+  <div class="kpi"><div class="n" style="color:#B91C1C">0</div><div class="l">Crítica</div></div>
+  <div class="kpi"><div class="n" style="color:#EA580C">4</div><div class="l">Alta</div></div>
+  <div class="kpi"><div class="n" style="color:#D97706">6</div><div class="l">Média</div></div>
+  <div class="kpi"><div class="n" style="color:#2563EB">3</div><div class="l">Baixa</div></div>
+  <div class="kpi"><div class="n" style="color:#059669">8</div><div class="l">Pontos fortes verificados</div></div>
+</div>
+
+<h3>Achados por severidade</h3>
+<div class="chart-row">
+    <svg viewBox="0 0 220 220" class="donut" role="img" aria-label="Gráfico de rosca por severidade">
+      <circle cx="110" cy="110" r="78" fill="none" stroke="#0f172a14" stroke-width="26"/>
+      <circle class="donut-seg" cx="50%" cy="50%" r="78" stroke="#EA580C"
+        stroke-dasharray="140.03 350.06"
+        stroke-dashoffset="0.00" stroke-width="26" fill="none"/><circle class="donut-seg" cx="50%" cy="50%" r="78" stroke="#D97706"
+        stroke-dasharray="210.04 280.05"
+        stroke-dashoffset="-140.03" stroke-width="26" fill="none"/><circle class="donut-seg" cx="50%" cy="50%" r="78" stroke="#2563EB"
+        stroke-dasharray="105.02 385.07"
+        stroke-dashoffset="-350.06" stroke-width="26" fill="none"/><circle class="donut-seg" cx="50%" cy="50%" r="78" stroke="#6B7280"
+        stroke-dasharray="35.01 455.08"
+        stroke-dashoffset="-455.08" stroke-width="26" fill="none"/>
+      <text x="110" y="106" text-anchor="middle" class="donut-label">14</text>
+      <text x="110" y="124" text-anchor="middle" class="donut-sub">achados</text>
+    </svg>
+    <div class="legend">
+      <div class="legend-item"><span class="swatch" style="background:#B91C1C"></span>Critica: <b>0</b></div><div class="legend-item"><span class="swatch" style="background:#EA580C"></span>Alta: <b>4</b></div><div class="legend-item"><span class="swatch" style="background:#D97706"></span>Media: <b>6</b></div><div class="legend-item"><span class="swatch" style="background:#2563EB"></span>Baixa: <b>3</b></div><div class="legend-item"><span class="swatch" style="background:#6B7280"></span>Informativa: <b>1</b></div>
+    </div>
+  </div>
+
+<h3>Achados por categoria</h3>
+<svg viewBox="0 0 334 242" width="100%" class="barchart" role="img" aria-label="Gráfico de barras por categoria">
+    <rect x="0" y="136.0" width="46" height="34.0"
+          fill="#EA580C" rx="2"><title>1 · Banco sem tranca (isolamento): alta = 1</title></rect><rect x="0" y="102.0" width="46" height="34.0"
+          fill="#D97706" rx="2"><title>1 · Banco sem tranca (isolamento): media = 1</title></rect>
+        <text x="23" y="182" text-anchor="middle" class="bar-label">1 · Banco sem</text>
+        <text x="23" y="196" text-anchor="middle" class="bar-label">tranca (isolamento)</text>
+        <text x="23" y="212" text-anchor="middle" class="bar-total">2</text><rect x="72" y="136.0" width="46" height="34.0"
+          fill="#2563EB" rx="2"><title>2 · Permissão no navegador: baixa = 1</title></rect>
+        <text x="95" y="182" text-anchor="middle" class="bar-label">2 · Permissão no</text>
+        <text x="95" y="196" text-anchor="middle" class="bar-label">navegador</text>
+        <text x="95" y="212" text-anchor="middle" class="bar-total">1</text><rect x="144" y="136.0" width="46" height="34.0"
+          fill="#EA580C" rx="2"><title>3 · IDOR: alta = 1</title></rect><rect x="144" y="102.0" width="46" height="34.0"
+          fill="#D97706" rx="2"><title>3 · IDOR: media = 1</title></rect>
+        <text x="167" y="182" text-anchor="middle" class="bar-label">3 · IDOR</text>
+        
+        <text x="167" y="212" text-anchor="middle" class="bar-total">2</text><rect x="216" y="136.0" width="46" height="34.0"
+          fill="#EA580C" rx="2"><title>4 · Chaves expostas: alta = 1</title></rect><rect x="216" y="68.0" width="46" height="68.0"
+          fill="#D97706" rx="2"><title>4 · Chaves expostas: media = 2</title></rect><rect x="216" y="34.0" width="46" height="34.0"
+          fill="#2563EB" rx="2"><title>4 · Chaves expostas: baixa = 1</title></rect><rect x="216" y="0.0" width="46" height="34.0"
+          fill="#6B7280" rx="2"><title>4 · Chaves expostas: informativa = 1</title></rect>
+        <text x="239" y="182" text-anchor="middle" class="bar-label">4 · Chaves</text>
+        <text x="239" y="196" text-anchor="middle" class="bar-label">expostas</text>
+        <text x="239" y="212" text-anchor="middle" class="bar-total">5</text><rect x="288" y="136.0" width="46" height="34.0"
+          fill="#EA580C" rx="2"><title>5 · Inputs sem tratamento (XSS): alta = 1</title></rect><rect x="288" y="68.0" width="46" height="68.0"
+          fill="#D97706" rx="2"><title>5 · Inputs sem tratamento (XSS): media = 2</title></rect><rect x="288" y="34.0" width="46" height="34.0"
+          fill="#2563EB" rx="2"><title>5 · Inputs sem tratamento (XSS): baixa = 1</title></rect>
+        <text x="311" y="182" text-anchor="middle" class="bar-label">5 · Inputs sem</text>
+        <text x="311" y="196" text-anchor="middle" class="bar-label">tratamento (XSS)</text>
+        <text x="311" y="212" text-anchor="middle" class="bar-total">4</text>
+  </svg>
+  <div class="legend legend-l"><div class="legend-item"><span class="swatch" style="background:#B91C1C"></span>critica</div><div class="legend-item"><span class="swatch" style="background:#EA580C"></span>alta</div><div class="legend-item"><span class="swatch" style="background:#D97706"></span>media</div><div class="legend-item"><span class="swatch" style="background:#2563EB"></span>baixa</div><div class="legend-item"><span class="swatch" style="background:#6B7280"></span>informativa</div></div>
+
+<!-- ======================= PONTOS FORTES / FRACOS ======================= -->
+<div class="pagebreak"></div>
+<h2>Pontos fortes — o que está protegido (verificado)</h2>
+
+<div class="sw-card"><div class="t">✔ Ownership verificado em objetos de chat/responses/agent-runs</div><div class="w">handlers/chat_sessions.go, chat_messages_ops.go, chat_messages_enhanced.go, chat_attachments.go, responses_lifecycle.go, agents.go</div><div>requireSessionOwner / requireSessionAndUser (validate uid === session.UserID); messages validam SessionID+UserID;
+GetResponse/DeleteResponse usam responsesUserID; GetAgentRun valida uid != run.UserID.</div></div>
+<div class="sw-card"><div class="t">✔ Rotas administrativas protegidas por withAdmin em toda a superfície escrita/gestão</div><div class="w">routes_users.go, routes_settings.go, routes_admin.go, routes_webhooks.go, routes_providers.go, routes_auth.go, routes_sandboxes.go (escritas)</div><div>Create/Update/Delete de users, API keys, app-settings, branding, jobs/DLQ, exports, webhooks (management), providers, keys, configuração de sandbox/tools/agents/knowledge/datasources/data-agents/MCP e LLM =&gt; deps.withAdmin.</div></div>
+<div class="sw-card"><div class="t">✔ Auth JWT fail-closed sem fallback de dev</div><div class="w">auth/jwt.go:34-49</div><div>NewTokenService falha sem segredo, rejeita segredo curto (&lt;32) e o default conhecido &quot;gratia-dev-secret&quot;; sem dev fallback. HS256 com método verificado (jwt.go:116-123).</div></div>
+<div class="sw-card"><div class="t">✔ Redação de credenciais nas respostas de provider/datasource/knowledge</div><div class="w">handlers/llm_provider.go:276-291; datasources/config_secrets.go; handlers/datasource_response.go; GetKnowledgeDetail</div><div>newLLMProviderResponse só expõe has_api_key; RedactConfigJSON remove password/aws_secret/user_pat/private_key; respostas de datasource/knowledge não devolvem credenciais S3 em claro (blank-on-update preserva e não vaza).</div></div>
+<div class="sw-card"><div class="t">✔ Webhooks inbound protegidos por HMAC + allowlist de IP + rate limit</div><div class="w">handlers/hooks_inbound.go; server/routes_webhooks.go</div><div>Verificação de assinatura HMAC de payload, IP allowed list, rate limiter e idempotência antes de despachar ao agente; placeholderUserID determinístico para webhooks anônimos.</div></div>
+<div class="sw-card"><div class="t">✔ Renderização de markdown segura no fluxo de chat end-user</div><div class="w">gratia-frontend/src/pages/app/index.astro:509-540 (renderMarkdown, escapeHTML)</div><div>Escape de &amp; &lt; &gt; &quot; ' antes de qualquer transformação e link regex restrito a (https?://). Referência de boas práticas para os demais pontos de renderização.</div></div>
+<div class="sw-card"><div class="t">✔ Headers de segurança base emitidos em todas as respostas</div><div class="w">middleware/security_headers.go:13-27</div><div>X-Content-Type-Options: nosniff, X-Frame-Options: DENY, Referrer-Policy, Permissions-Policy e HSTS condicional HTTPS (limitação: CSP só frame-ancestors — ver F-12).</div></div>
+<div class="sw-card"><div class="t">✔ Histórico git e bundle sem segredos reais</div><div class="w">varredura completa + git log -S pickaxe</div><div>Nenhuma chave de API real commitada (apenas fixtures de teste/placeholders). Política .gitignore de .env consistente (F-10).</div></div>
+
+<h2>Pontos fracos — riscos centrais</h2>
+<div class="weak"><b>1. Sem isolamento por tenant/owner nos recursos globais.</b> Knowledge, agentes, datasources, data-retrievers, data-agents, LLMs, providers, tools, MCP e sandboxes não têm <code>user_id</code>/tenant e seus reads são <code>withAuth</code>: qualquer usuário autenticado lê tudo (F-01).</div>
+<div class="weak"><b>2. IDOR no dashboard e uso LLM.</b> <code>GET /dashboard/activity/{id}</code> devolve logs (com e-mail e preview de prompt) de qualquer usuário; <code>GET /llm/{id}/usage</code> identifica consumidores (F-04, F-05).</div>
+<div class="weak"><b>3. Defaults de segredo público nos charts passam a validação.</b> JWT default (34/39 chars) roda em produção sem override; chave de cifra do Bifrost <code>changeme</code>; senha do Postgres pública (F-06/08/09).</div>
+<div class="weak"><b>4. XSS refletido (Toast) + CSP fraca + markdown com javascript: URLs.</b> F-11/12/13.</div>
+<div class="weak"><b>5. O frontend não oculta UI por papel</b> (design permissivo) — o backend protege bem, mas a superfície confunde (F-03).</div>
+
+<!-- ======================= TABELA DE ACHADOS ======================= -->
+<div class="pagebreak"></div>
+<h2>Achados detalhados por categoria</h2>
+<h3>Categoria 1 · Banco sem tranca (isolamento de inquilino/dono)</h3>
+<table class="find-table"><thead><tr><th>Severidade</th><th>Arquivo : linha</th><th>Descrição</th></tr></thead><tbody><tr>
+      <td class="nowrap"><span class="chip" style="background:#EA580C1a;color:#EA580C;border-color:#EA580C55">ALTA</span></td>
+      <td class="loc">gratia-backend/internal/server/routes_knowledge.go:33, routes_agents.go:100, routes_llms.go:109, routes_sandboxes.go:29, routes_tools.go:164, routes_datasources.go:44</td>
+      <td><div class="fdesc">O mecanismo de isolamento do projeto é somente RBAC por papel (withAuth/withAdmin) no router: o modelo de dados não possui coluna user_id/tenant/org em knowledge, knowledge_documents, datasources, data_retrievers, data_agents, agents, llm_providers, llms, tools, mcp_servers e sandboxes. Consequência: qualquer usuário autenticado (papel +withAuth+) lista/baixa/busca/inspeciona TODOS os recursos globais da instância, incluindo documentos corporativos de knowledge (conteúdo, preview, download), prompts de sistema de agentes, config de datasources/MCP e sandboxes.</div>
+          <pre class="fsnip">GET /api/v1/knowledge/{id}/documents        → deps.withAuth
+GET /api/v1/agents/{id}                       → deps.withAuth
+GET /api/v1/llm/providers                      → deps.withAuth
+GET /api/v1/sandboxes                          → deps.withAuth
+GET /api/v1/mcp/servers/{id}                   → deps.withAuth
+GET /api/v1/datasources/{id}                   → deps.withAuth</pre></td>
+    </tr><tr>
+      <td class="nowrap"><span class="chip" style="background:#D977061a;color:#D97706;border-color:#D9770655">MEDIA</span></td>
+      <td class="loc">gratia-backend/internal/server/routes_dashboard.go:31-33; handlers/metrics_chat.go:26; handlers/metrics_overview.go</td>
+      <td><div class="fdesc">Métricas globais de uso (requests, tokens, unique_users, error_rate) são servidas para qualquer usuário autenticado. São agregações semowner, mas revelam volume operacional da plataforma e expõem dados de todos os usuários de forma agregada.</div>
+          <pre class="fsnip">s.registerRoute(GET, &quot;/api/v1/metrics/chat&quot;,     deps.withAuth(...ChatMetrics))
+s.registerRoute(GET, &quot;/api/v1/metrics/overview&quot;, deps.withAuth(...MetricsOverview))</pre></td>
+    </tr></tbody></table>
+<h3>Categoria 2 · Permissão definida no navegador</h3>
+<table class="find-table"><thead><tr><th>Severidade</th><th>Arquivo : linha</th><th>Descrição</th></tr></thead><tbody><tr>
+      <td class="nowrap"><span class="chip" style="background:#2563EB1a;color:#2563EB;border-color:#2563EB55">BAIXA</span></td>
+      <td class="loc">gratia-frontend/src/components/layout/Sidebar.astro (links para todas as seções); sem lógica isAdmin canEdit na UI</td>
+      <td><div class="fdesc">O frontend NÃO esconde UI por papel: exibe menus de usuários, jobs, webhooks, sandboxes, settings para todos. A verificação equivalente existe e está correta no backend (withAdmin), portanto não há violação de segregação de privilégio via navegador. É um risco de engenharia social/confusão e aumenta a superfície de onde o servidor precisa bloquear (design permissivo), mas o backend cumpre a função de autorização.</div>
+          <pre class="fsnip">// Sidebar exibe links de gestão, configuração e sistema para qualquer
+// usuário logado; a ocultação por role não existe no cliente.</pre></td>
+    </tr></tbody></table>
+<h3>Categoria 3 · IDOR</h3>
+<table class="find-table"><thead><tr><th>Severidade</th><th>Arquivo : linha</th><th>Descrição</th></tr></thead><tbody><tr>
+      <td class="nowrap"><span class="chip" style="background:#EA580C1a;color:#EA580C;border-color:#EA580C55">ALTA</span></td>
+      <td class="loc">gratia-backend/internal/server/routes_dashboard.go:25; handlers/dashboard.go:239-306</td>
+      <td><div class="fdesc">GET /api/v1/dashboard/activity/{id} aceita qualquer UUID de log de uso e devolve o registro completo de QUALQUER usuário: user_id, user_email, user_name, model e metadata (preview de prompt, respostas, tool calls, finish_reason, mensagem de erro). Não há verificação de que o log pertence ao chamador nem exigência de papel admin — apenas autenticação.</div>
+          <pre class="fsnip">s.registerRoute(GET, &quot;/api/v1/dashboard/activity/{id}&quot;, deps.withAuth(DashboardActivityDetail))
+
+row, err := queries.GetUsageLogByID(ctx, id)   // dashboard.go:249
+out := activityDetailResponse{ UserID, UserEmail, UserName, Metadata: parsedMeta }</pre></td>
+    </tr><tr>
+      <td class="nowrap"><span class="chip" style="background:#D977061a;color:#D97706;border-color:#D9770655">MEDIA</span></td>
+      <td class="loc">gratia-backend/internal/server/routes_llms.go:204; handlers/llm_usage.go:38-122</td>
+      <td><div class="fdesc">GET /api/v1/llm/{id}/usage (withAuth) devolve estatísticas agregadas e as últimas N requisições daquele LLM, incluindo e-mail/nome de CADA usuário que o usou. É dado de outros usuários sem exigir admin, agravando o F-01 no plano de dados de uso.</div>
+          <pre class="fsnip">s.registerRoute(GET, &quot;/api/v1/llm/{id}/usage&quot;, deps.withAuth(handlers.LLMUsage))
+
+userLabel := row.UserEmail    // llm_usage.go:94 — nome/email de quem chamou o LLM</pre></td>
+    </tr></tbody></table>
+<h3>Categoria 4 · Chaves expostas (hardcode)</h3>
+<table class="find-table"><thead><tr><th>Severidade</th><th>Arquivo : linha</th><th>Descrição</th></tr></thead><tbody><tr>
+      <td class="nowrap"><span class="chip" style="background:#EA580C1a;color:#EA580C;border-color:#EA580C55">ALTA</span></td>
+      <td class="loc">deploy/k3s-dev/helm/gratiamesh/values.yaml; values-dev.yaml; values-prod.yaml; templates/api-secret.yaml:9-20; templates/bifrost.yaml:49-51</td>
+      <td><div class="fdesc">Os charts Helm trazem secrets de ambiente (JWT, chave de cifra do Bifrost, senha do Postgres, secret do S3, chave de publicação MCP) com defaults públicos conhecidos. JWT: os defaults com 34 e 39 caracteres passam a validação mínima de 32 (jwt.go:47), e o NewTokenService só rejeita um único valor (gratia-dev-secret) — portanto um deploy em produção que não sobrescreva roda com JWT_SECRET público conhecido → qualquer atacante pode forjar JWTs com papel admin.</div>
+          <pre class="fsnip"># values.yaml / values-dev.yaml / values-prod.yaml
+jwt.secret: &quot;dev-only-not-secure-change-in-prod&quot;   # 34 chars — PASSA a validação
+bifrost.encryptionKey: &quot;changeme&quot; / &quot;changeme-prod-local&quot;
+postgres.auth.password: &quot;gratiamesh&quot;
+storage.secretKey: &quot;gratia_dev_secret&quot;
+mcpPublishKey: &quot;dev-mcp-key&quot; / &quot;prod-local-mcp-key&quot;
+
+# templates/api-secret.yaml injeta direto em Secret k8s:
+JWT_SECRET: {{ .Values.jwt.secret | default &quot;dev-secret-change-in-prod&quot; }}</pre></td>
+    </tr><tr>
+      <td class="nowrap"><span class="chip" style="background:#D977061a;color:#D97706;border-color:#D9770655">MEDIA</span></td>
+      <td class="loc">gratia-backend/internal/handlers/sandboxes.go:56-90 (MCPInternalKeyMiddleware, resolveMCPPublishKey)</td>
+      <td><div class="fdesc">Se GRATIA_MCP_PUBLISH_KEY estiver ausente e APP_ENV for dev/local/test, a aplicação usa um default público (&quot;dev-mcp-key&quot;). Em ambientes de dev compartilhados ou por erro de config, qualquer um que conheça o default publica MCP snapshots via rota com MCPInternalKeyMiddleware.</div>
+          <pre class="fsnip">func resolveMCPPublishKey() string {
+  if k := os.Getenv(&quot;GRATIA_MCP_PUBLISH_KEY&quot;); k != &quot;&quot; { return k }
+  if allowInsecureMCPPublishKey() { return &quot;dev-mcp-key&quot; }
+  return &quot;&quot;
+}
+// APP_ENV in {&quot;development&quot;,&quot;dev&quot;,&quot;local&quot;,&quot;test&quot;} =&gt; true</pre></td>
+    </tr><tr>
+      <td class="nowrap"><span class="chip" style="background:#D977061a;color:#D97706;border-color:#D9770655">MEDIA</span></td>
+      <td class="loc">gratia-backend/internal/auth/jwt.go:37-48; internal/server/server.go:131-134</td>
+      <td><div class="fdesc">O serviço falha ao arrancar sem JWT_SECRET (bom), mas o conjunto de rejeição é uma lista de um único valor. Defaults públicos dos charts (34/39 chars) passam e só a ausência/curto gera erro. Falta também validação de startup para Bifrost encryption key, senha do Postgres e storage secret.</div>
+          <pre class="fsnip">switch {
+case secret == &quot;&quot;:
+  return nil, errors.New(&quot;JWT_SECRET is required&quot;)
+case secret == devJWTSecret:                     // só este valor
+  return nil, errors.New(&quot;... known development default&quot;)
+case len(secret) &lt; MinJWTSecretLength:           // &gt;= 32
+  ...}
+// startups com &quot;dev-only-not-secure-change-in-prod&quot; (34) são aceitos</pre></td>
+    </tr><tr>
+      <td class="nowrap"><span class="chip" style="background:#2563EB1a;color:#2563EB;border-color:#2563EB55">BAIXA</span></td>
+      <td class="loc">migrations/00001... (seed user root/root); deploy/charts (postgres:5432 gratiamesh/gratiamesh); README/DEPLOY (docs)</td>
+      <td><div class="fdesc">Credencial de seed root/root e senha do Postgres gratiamesh/gratiamesh são públicas e fáceis de esquecer em ambiente real. A documentação avisa para rotar, mas não há política de forçar rotação do seed user nem senha do banco.</div>
+          <pre class="fsnip"># docs e .env.example documentam uso inicial:
+root / root   (usuário seed — documentado para ROTAR)
+postgres gratiamesh:gratiamesh</pre></td>
+    </tr><tr>
+      <td class="nowrap"><span class="chip" style="background:#6B72801a;color:#6B7280;border-color:#6B728055">INFORMATIVA</span></td>
+      <td class="loc">Busca por sk-*, sk-ant-, sk-or-v1, ghp_, glpat-, AKIA em todo o repo, histório git (git log -S pickaxe) e docs/security-audit</td>
+      <td><div class="fdesc">Verificação abrangente não encontrou chaves de API reais commitadas no histórico nem no bundle JS. A redação (redact.go) e os testes de crypto são os únicos pontos onde strings parecidas com chave aparecem (para validar redação/cifra).</div>
+          <pre class="fsnip">Nenhum segredo real encontrado. Apenas fixtures de teste
+(gratia-backend/internal/configbundle/scope_test.go:218) e placeholders
+(.env.example:3-6, ARCHITECTURE.md:44).</pre></td>
+    </tr></tbody></table>
+<h3>Categoria 5 · Inputs sem tratamento (XSS)</h3>
+<table class="find-table"><thead><tr><th>Severidade</th><th>Arquivo : linha</th><th>Descrição</th></tr></thead><tbody><tr>
+      <td class="nowrap"><span class="chip" style="background:#EA580C1a;color:#EA580C;border-color:#EA580C55">ALTA</span></td>
+      <td class="loc">gratia-frontend/src/components/ui/Toast.astro:119-178, especialmente 151-153</td>
+      <td><div class="fdesc">window.sofiaToast é montada no BaseLayout e usada por toda a UI com dados de erro vindos da API (ex.: assistant-widget envia err.message que inclui data.error do servidor; uploads/erros de fetch/chat). A mensagem é interpolada em innerHTML sem escape. Se o backend refletir de volta texto controlado pelo usuário num erro (ex.: nome de arquivo inválido, payload de erro), o payload &lt;&gt;script&lt;&gt; roda no contexto de qualquer usuário (inclusive admin).</div>
+          <pre class="fsnip">const toast = document.createElement(&quot;div&quot;);
+toast.className = &quot;gm-toast gm-toast--&quot; + type;
+...
+toast.innerHTML = `
+  &lt;span class=&quot;gm-toast__icon&quot;&gt;${icons[type] || icons.info}&lt;/span&gt;
+  &lt;span style=&quot;flex:1;min-width:0;&quot;&gt;${message}&lt;/span&gt;
+  ...`;   // message sem escaping</pre></td>
+    </tr><tr>
+      <td class="nowrap"><span class="chip" style="background:#D977061a;color:#D97706;border-color:#D9770655">MEDIA</span></td>
+      <td class="loc">gratia-backend/internal/middleware/security_headers.go:13-27</td>
+      <td><div class="fdesc">A CSP atual só bloqueia framing (frame-ancestors). Não há script-src, object-src nem base-uri; a UI usa muito inline &lt;script&gt;. Isso elimina o melhor controle de mitigação de XSS do navegador e agrava qualquer vetor de script injetado no DOM (como o F-11).</div>
+          <pre class="fsnip">h.Set(&quot;Content-Security-Policy&quot;, &quot;frame-ancestors 'none'&quot;)
+// sem script-src / object-src / base-uri / style-src</pre></td>
+    </tr><tr>
+      <td class="nowrap"><span class="chip" style="background:#D977061a;color:#D97706;border-color:#D9770655">MEDIA</span></td>
+      <td class="loc">gratia-frontend/public/lib/v2/assistant-widget.js:36-131 (md/mdInline), especialmente :128</td>
+      <td><div class="fdesc">O escapa prévio evita HTML direto, mas o regex de link aceita qualquer esquema de URL ([^)]+). [clique](javascript:alert(1)) e [x](data:text/html;base64,...) geram âncoras executáveis. A widget é gateada para admins (probe, linha 160), mas mensagens do agente/LLM podem conter tal markdown.</div>
+          <pre class="fsnip">mdInline(s) {
+  return String(s||'')
+    .replace(/`([^`]+)`/g, &quot;&lt;code&gt;$1&lt;/code&gt;&quot;)
+    ...
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g,
+      '&lt;a href=&quot;$2&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;$1&lt;/a&gt;');   // aceita qq esquema</pre></td>
+    </tr><tr>
+      <td class="nowrap"><span class="chip" style="background:#2563EB1a;color:#2563EB;border-color:#2563EB55">BAIXA</span></td>
+      <td class="loc">gratia-backend/internal/handlers/hooks_inbound.go:241 (clientIP); handlers/chat_log.go (clientIPFromRequest)</td>
+      <td><div class="fdesc">As allowlists de IP dos webhooks inbound (e o log) usam o X-Forwarded-For sem validar que a requisição passou por um proxy que sobrescreve o header. Se o ingress não sanitizar ou houver acesso direto à API, um atacante falsifica o header para burlar allowlist.</div>
+          <pre class="fsnip">func clientIP(r *http.Request) string {
+  if xff := r.Header.Get(&quot;X-Forwarded-For&quot;); xff != &quot;&quot; { ... }  // confia no header</pre></td>
+    </tr></tbody></table>
+
+<!-- ======================= RECOMENDAÇÕES ======================= -->
+<div class="pagebreak"></div>
+<h2>Recomendações priorizadas</h2>
+
+<div class="rec"><span class="p" style="background:#EA580C">P1</span>
+  <b>Introduzir isolamento efetivo por tenant/owner</b> <span class="chip" style="background:#EA580C1a;color:#EA580C;border-color:#EA580C55">ALTA</span>
+  <div>Adicionar coluna owner_tenant(user_id ou organization_id) nas tabelas globais (knowledge, knowledge_documents, agents, datasources, data_agents, llm_providers, mcp_servers, sandboxes) via migração Goose, e filtrar listas/detalhes/search/download pelo owner do chamador. Para instâncias single-tenant, restringir esses reads a admin em vez de any authenticated user.</div></div>
+<div class="rec"><span class="p" style="background:#EA580C">P1</span>
+  <b>Remover defaults de segredo dos charts e fail-closed seu uso</b> <span class="chip" style="background:#EA580C1a;color:#EA580C;border-color:#EA580C55">ALTA</span>
+  <div>Eliminar defaults públicos de JWT/Bifrost/Postgres/S3/MCP nos Helm values; exigir override explícito (required) para valores de produção; ampliar a validação de startup do JWT para rejeitar qualquer segredo listado como default público e falhar se GRATIA_MCP_PUBLISH_KEY faltar em produção.</div></div>
+<div class="rec"><span class="p" style="background:#EA580C">P1</span>
+  <b>Corrigir XSS refletido do Toast e reforçar CSP</b> <span class="chip" style="background:#EA580C1a;color:#EA580C;border-color:#EA580C55">ALTA</span>
+  <div>Escapar message no sofiaToast (textContent) e sanear toda entrada vinda da API antes de injetar innerHTML; adicionar CSP com script-src self + hash/nonce para os inline scripts, object-src 'none' e base-uri 'self'.</div></div>
+<div class="rec"><span class="p" style="background:#D97706">P2</span>
+  <b>Restringir dashboard activity e LLM usage a admin</b> <span class="chip" style="background:#D977061a;color:#D97706;border-color:#D9770655">MEDIA</span>
+  <div>Mover GET /api/v1/dashboard/activity/{id}, /stats, /metrics/chat, /metrics/overview e /llm/{id}/usage para deps.withAdmin (ou filtrar por ownership quando o propósito for self-service).</div></div>
+<div class="rec"><span class="p" style="background:#D97706">P2</span>
+  <b>Sanear renderização markdown da assistant-widget</b> <span class="chip" style="background:#D977061a;color:#D97706;border-color:#D9770655">MEDIA</span>
+  <div>Restringir o regex de URL das âncoras a esquemas permitidos (https?://, mailto:) e salvar um allowlist de hosts; aplicar os mesmos cuidados de app/index.astro.renderMarkdown.</div></div>
+<div class="rec"><span class="p" style="background:#2563EB">P3</span>
+  <b>Validar X-Forwarded-For contra proxy confiável</b> <span class="chip" style="background:#2563EB1a;color:#2563EB;border-color:#2563EB55">BAIXA</span>
+  <div>Configurar trusted proxy (Forwarded/X-Forwarded-For gerado pelo ingress) e nunca confiar no header quando a origem não for a rede do proxy; documentar requisito no runbook de deploy.</div></div>
+<div class="rec"><span class="p" style="background:#2563EB">P3</span>
+  <b>Gates de role no frontend (defesa em profundidade)</b> <span class="chip" style="background:#2563EB1a;color:#2563EB;border-color:#2563EB55">BAIXA</span>
+  <div>Ocultar itens de menu admin por role (me.role) e padronizar resposta 403 no backend. Não substitui o controle no servidor, mas reduz superfície e confusão.</div></div>
+
+<!-- ======================= ISSUES PARA O GITHUB ======================= -->
+<div class="pagebreak"></div>
+<h2>Issues para o GitHub</h2>
+<p class="small">Textos completos de issues em Markdown, prontos para copiar e colar no rastreador (agrupadas por tema para evitar spam). Cada bloco está delimitado por <code>--- ISSUE n ---</code> e <code>--- FIM ISSUE n ---</code>.</p>
+<div class="issue">
+      <div class="issue-head"><span class="issue-num">ISSUE 1</span>
+      <div class="issue-title">[Segurança] Ausência de isolamento por tenant/owner nos recursos globais — leitura por qualquer usuário autenticado</div>
+      <span class="issue-labels">Labels sugeridas: <code>security, alta</code></span></div>
+      <p><b>Problema e por que é explorável:</b><br/>O modelo de dados não possui user_id/tenant nas tabelas knowledge, knowledge_documents, agents, datasources, data_retrievers, data_agents, llm_providers, mcp_servers e sandboxes. O router protege as rotas READ com deps.withAuth (apenas autenticação), não com admin nem com filtro por owner. Assim, qualquer usuário não-admin autenticado pode listar, baixar e buscar o conteúdo de TODOS os recursos da instância.<br/><br/>Por que é explorável: basta uma credencial válida de usuário comum. Em uma instância com usuários não confiáveis ou sem isolamento multi-org, documentos corporativos de knowledge, prompts de agentes e configurações de datasource/MCP ficam acessíveis.</p>
+      <p><b>Evidência (arquivo:linha):</b><br/><pre>routes_knowledge.go:33 (GET /knowledge/{id}/documents → withAuth) e :147-155 (GET /knowledge/{id} → withAuth); routes_agents.go:98-110 (GET /agents/{id} → withAuth); handlers/agents_response.go:63-96 (newAgentResponse expõe systemPrompt, knowledgeIds, tokenQuota, contextPolicy, toolIds); knowledge_documents.go:215-247 (download sem ownership); routes_tools.go:141-176 (mcp servers withAuth); routes_sandboxes.go:29-67.</pre></p>
+      <p><b>Impacto:</b><br/>Exposição de dado corporativo/PII, perda de confidencialidade, impossibilidade de multi-tenancy.</p>
+      <p><b>Sugestão de correção:</b><br/>Migração Goose adicionando owner/tenant às tabelas globais; filtragem por owner nas queries sqlc; para instâncias single-tenant, restringir leituras a admin.</p>
+      <p><b>Critérios de aceite:</b></p>
+      <pre>- [ ] Migração com owner_id/tenant_id nas tabelas globais
+- [ ] Listas/detalhe/search/download filtram por owner
+- [ ] Um usuário não-admin não vê recursos de outro tenant (teste e2e)
+- [ ] Docs de isolamento atualizados em AGENTS.md/ARCHITECTURE.md</pre>
+      <div class="issue-hr">--- FIM ISSUE 1 ---</div>
+    </div><div class="issue">
+      <div class="issue-head"><span class="issue-num">ISSUE 2</span>
+      <div class="issue-title">[Segurança] IDOR: GET /api/v1/dashboard/activity/{id} expõe logs de uso cross-user (e-mails e prompts)</div>
+      <span class="issue-labels">Labels sugeridas: <code>security, alta</code></span></div>
+      <p><b>Problema e por que é explorável:</b><br/>DashboardActivityDetail busca por ID de log via GetUsageLogByID sem verificar ownership nem exigir admin. Retorna user_id, user_email, user_name e metadata com preview de prompts/respostas de qualquer usuário.<br/><br/>Por que é explorável: UUIDs de usage_log podem ser enumerados; qualquer usuário autenticado obtém histórico e identidade de outros usuários.</p>
+      <p><b>Evidência (arquivo:linha):</b><br/><pre>routes_dashboard.go:25 (withAuth em /dashboard/activity/{id}); dashboard.go:239-306 (GetUsageLogByID → activityDetailResponse{UserEmail, UserName, Metadata}).</pre></p>
+      <p><b>Impacto:</b><br/>Exfiltração de prompts/respostas (dado sensível) e PII com papel não-admin.</p>
+      <p><b>Sugestão de correção:</b><br/>Mover a rota para withAdmin OU validar que o log pertence ao chamador quando o uso for self-service.</p>
+      <p><b>Critérios de aceite:</b></p>
+      <pre>- [ ] Rotas de activity/detail exigem admin ou ownership
+- [ ] Teste: usuário B recebe 403/404 ao consultar log do usuário A
+- [ ] Teste e2e no dashboard</pre>
+      <div class="issue-hr">--- FIM ISSUE 2 ---</div>
+    </div><div class="issue">
+      <div class="issue-head"><span class="issue-num">ISSUE 3</span>
+      <div class="issue-title">[Segurança] XSS refletido no Toast global (innerHTML sem escape)</div>
+      <span class="issue-labels">Labels sugeridas: <code>security, alta</code></span></div>
+      <p><b>Problema e por que é explorável:</b><br/>window.sofiaToast insere a mensagem (muitas vezes err.message/data.error vindos da API, controlados ou refletidos) direto em toast.innerHTML sem escaping. Em combinação com CSP fraca, qualquer texto controlado pelo usuário que apareça numa mensagem de erro vira vetor de script no contexto do app.<br/><br/>Por que é explorável: erros de upload/chat/fetch refletem entradas como nome de arquivo ou payload; &lt;img onerror&gt; ou &lt;script&gt; são executados.</p>
+      <p><b>Evidência (arquivo:linha):</b><br/><pre>Toast.astro:151-153 (innerHTML com ${message}); assistant-widget.js (notify → sofiaToast com err.message); BaseLayout monta o Toast em todas as páginas.</pre></p>
+      <p><b>Impacto:</b><br/>Execução de script no contexto do usuário logado (possivelmente admin), roubo de sessão/credenciais, keylogging.</p>
+      <p><b>Sugestão de correção:</b><br/>Usar textContent para a mensagem ou escapar com a função escapeHtml do projeto; adicionar CSP script-src.</p>
+      <p><b>Critérios de aceite:</b></p>
+      <pre>- [ ] message renderizada via textContent (testes com payloads &lt;&gt;/img onerror)
+- [ ] CSP script-src self+nonce/hash ativa no backend
+- [ ] Playwright assertando ausência de execução de script injetado</pre>
+      <div class="issue-hr">--- FIM ISSUE 3 ---</div>
+    </div><div class="issue">
+      <div class="issue-head"><span class="issue-num">ISSUE 4</span>
+      <div class="issue-title">[Segurança] Defaults de segredos nos Helm charts passam a validação de startup (JWT, Bifrost, MCP)</div>
+      <span class="issue-labels">Labels sugeridas: <code>security, alta</code></span></div>
+      <p><b>Problema e por que é explorável:</b><br/>values.yaml/values-dev.yaml/values-prod.yaml contêm jwt.secret, bifrost.encryptionKey, postgres.auth.password, storage.secretKey e mcpPublishKey com valores públicos conhecidos. Os defaults de JWT (34/39 chars) superam o mínimo de 32 e o NewTokenService só rejeita o valor &quot;gratia-dev-secret&quot; — logo um deploy de produção sem override roda com assinatura JWT pública.<br/><br/>Por que é explorável: executar helm install sem personalizar =&gt; qualquer um conhece o segredo e pode forjar JWTs HS256 com role=admin.</p>
+      <p><b>Evidência (arquivo:linha):</b><br/><pre>values-prod.yaml (jwt.secret &quot;prod-local-change-me-before-real-deploy&quot;; bifrost.encryptionKey &quot;changeme-prod-local&quot;; mcpPublishKey &quot;prod-local-mcp-key&quot;); templates/api-secret.yaml:9-20; templates/bifrost.yaml:49-51; auth/jwt.go:37-48; sandboxes.go:56-90 (fallback &quot;dev-mcp-key&quot;).</pre></p>
+      <p><b>Impacto:</b><br/>Comprometimento total da instância (auth por forjamento de token), cifra Bifrost quebrada, senha do banco pública.</p>
+      <p><b>Sugestão de correção:</b><br/>required nos templates para valores de produção; remover defaults públicos; validação de startup com lista de valores proibidos; documentar geração via helm-gen da CLI.</p>
+      <p><b>Critérios de aceite:</b></p>
+      <pre>- [ ] Nenhum secret default público presente em values de prod
+- [ ] Instalação sem secrets falha com erro claro
+- [ ] Teste: JWT_SECRET idêntico a qualquer default é rejeitado no boot
+- [ ] GRATIA_MCP_PUBLISH_KEY obrigatória fora de dev</pre>
+      <div class="issue-hr">--- FIM ISSUE 4 ---</div>
+    </div><div class="issue">
+      <div class="issue-head"><span class="issue-num">ISSUE 5</span>
+      <div class="issue-title">[Segurança] Renderização markdown da assistant-widget aceita javascript:/data: nas âncoras (XSS)</div>
+      <span class="issue-labels">Labels sugeridas: <code>security, média</code></span></div>
+      <p><b>Problema e por que é explorável:</b><br/>mdInline constrói &lt;a href=&quot;$2&quot;&gt; com regex aceitando qualquer esquema ([^)]+). Markdown do tipo [clique](javascript:alert(document.cookie)) vira âncora executável. A widget é admin-gated, mas o conteúdo vem de agentes/LLMs.<br/><br/>Por que é explorável: um agente (ou prompt injection via RAG) que devolva markdown com link javascript: executa script no contexto de sessões admin.</p>
+      <p><b>Evidência (arquivo:linha):</b><br/><pre>assistant-widget.js:123-130 (mdInline) e :36-131 (md).</pre></p>
+      <p><b>Impacto:</b><br/>Execução de script no console de administração (contexto admin).</p>
+      <p><b>Sugestão de correção:</b><br/>Restringir esquemas a https?:// e mailto: (whitelist) e escapá-los; reutilizar o renderMarkdown de app/index.astro.</p>
+      <p><b>Critérios de aceite:</b></p>
+      <pre>- [ ] Links com javascript:/data: não geram âncora
+- [ ] Teste unitário do renderer com payloads maliciosos
+- [ ] Teste e2e da widget</pre>
+      <div class="issue-hr">--- FIM ISSUE 5 ---</div>
+    </div><div class="issue">
+      <div class="issue-head"><span class="issue-num">ISSUE 6</span>
+      <div class="issue-title">[Segurança] CSP insuficiente — sem script-src/object-src/base-uri</div>
+      <span class="issue-labels">Labels sugeridas: <code>security, média</code></span></div>
+      <p><b>Problema e por que é explorável:</b><br/>A CSP emitida só cobre frame-ancestors. Sem script-src nem object-src, navegadores executam qualquer script injetado/DOM-based.<br/><br/>Por que é explorável: neutraliza o controle que melhor mitiga os vetores de XSS existentes (F-11/F-13).</p>
+      <p><b>Evidência (arquivo:linha):</b><br/><pre>middleware/security_headers.go:25 (Content-Security-Policy: frame-ancestors 'none').</pre></p>
+      <p><b>Impacto:</b><br/>Sem CSP, browsers executam script injetado sem restrição (XSS viável).</p>
+      <p><b>Sugestão de correção:</b><br/>Adicionar script-src self com nonce/hash para os inline scripts Astro; object-src none; base-uri self; frame-ancestors none.</p>
+      <p><b>Critérios de aceite:</b></p>
+      <pre>- [ ] CSP com script-src emitida (teste curl)
+- [ ] UI continua funcional (regressão e2e)
+- [ ] Violations reportadas/sem erros de console</pre>
+      <div class="issue-hr">--- FIM ISSUE 6 ---</div>
+    </div><div class="issue">
+      <div class="issue-head"><span class="issue-num">ISSUE 7</span>
+      <div class="issue-title">[Segurança] Métricas agregadas e uso LLM expõem dados cross-user com withAuth</div>
+      <span class="issue-labels">Labels sugeridas: <code>security, média</code></span></div>
+      <p><b>Problema e por que é explorável:</b><br/>GET /api/v1/metrics/chat, /metrics/overview e GET /api/v1/llm/{id}/usage são withAuth. O último devolve e-mail/nome dos usuários que usaram o LLM.<br/><br/>Por que é explorável: qualquer usuário de conta observa volumes e identidades de toda a plataforma.</p>
+      <p><b>Evidência (arquivo:linha):</b><br/><pre>routes_dashboard.go:31-33; routes_llms.go:204; handlers/llm_usage.go:94 (userLabel = row.UserEmail).</pre></p>
+      <p><b>Impacto:</b><br/>Vazamento de PII e inteligência operacional para papéis não-admin.</p>
+      <p><b>Sugestão de correção:</b><br/>Restringir a admin ou filtrar por owner quando self-service; agregar sem PII para não-admin.</p>
+      <p><b>Critérios de aceite:</b></p>
+      <pre>- [ ] Rotas de métricas/usage exigem admin (ou ownership)
+- [ ] Teste de acesso não-admin retorna 403
+- [ ] E2E atualizado</pre>
+      <div class="issue-hr">--- FIM ISSUE 7 ---</div>
+    </div><div class="issue">
+      <div class="issue-head"><span class="issue-num">ISSUE 8</span>
+      <div class="issue-title">[Segurança] Fallback da chave MCP &quot;dev-mcp-key&quot; aceito quando APP_ENV é dev/local/test</div>
+      <span class="issue-labels">Labels sugeridas: <code>security, média</code></span></div>
+      <p><b>Problema e por que é explorável:</b><br/>resolveMCPPublishKey retorna &quot;dev-mcp-key&quot; se GRATIA_MCP_PUBLISH_KEY estiver ausente e o ambiente for development/dev/local/test. Ambientes de dev compartilhados (ou config errada) deixam a rota de publicação de MCP aberta com chave conhecida.<br/><br/>Por que é explorável: conhecer o default permite publicar/consumir MCP snapshots.</p>
+      <p><b>Evidência (arquivo:linha):</b><br/><pre>handlers/sandboxes.go:56-90.</pre></p>
+      <p><b>Impacto:</b><br/>Publicação não autorizada de sandboxes MCP com chave conhecida.</p>
+      <p><b>Sugestão de correção:</b><br/>Exigir chave explícita também em dev/local quando houver tráfego não confiável; gerar por padrão (make secrets-init) e validar força mínima.</p>
+      <p><b>Critérios de aceite:</b></p>
+      <pre>- [ ] Sem env var, serviço falha ou usa chave forte aleatória
+- [ ] Testes que validam APP_ENV em prod não aceitam fallback</pre>
+      <div class="issue-hr">--- FIM ISSUE 8 ---</div>
+    </div><div class="issue">
+      <div class="issue-head"><span class="issue-num">ISSUE 9</span>
+      <div class="issue-title">[Segurança] Allowlist de IP de webhooks confia em X-Forwarded-For sem proxy confiável</div>
+      <span class="issue-labels">Labels sugeridas: <code>security, baixa</code></span></div>
+      <p><b>Problema e por que é explorável:</b><br/>clientIP (hooks_inbound) usa o header X-Forwarded-For para decidir a allowlist de IP. Se a API for acessível fora de um ingress que sobrescreve o header, o atacante falsifica o IP e burla a allowlist.</p>
+      <p><b>Evidência (arquivo:linha):</b><br/><pre>handlers/hooks_inbound.go:241; handlers/chat_log.go (clientIPFromRequest).</pre></p>
+      <p><b>Impacto:</b><br/>Execução de webhooks de IPs não autorizados (forwarding para agente/LMs).</p>
+      <p><b>Sugestão de correção:</b><br/>Só confiar em XFF após proxy confiável (RemoteAddr); configurar ingress para sobrescrever; documentar.</p>
+      <p><b>Critérios de aceite:</b></p>
+      <pre>- [ ] clientIP ignora XFF quando origem não é o proxy
+- [ ] Teste com XFF spoofed retorna 403
+- [ ] Runbook de deploy documenta exigência</pre>
+      <div class="issue-hr">--- FIM ISSUE 9 ---</div>
+    </div><div class="issue">
+      <div class="issue-head"><span class="issue-num">ISSUE 10</span>
+      <div class="issue-title">[Segurança] UI mostra menus de administração a todos os usuários (design permissivo)</div>
+      <span class="issue-labels">Labels sugeridas: <code>security, baixa</code></span></div>
+      <p><b>Problema e por que é explorável:</b><br/>Sidebar e páginas v2 não ocultam por role; qualquer usuário logado vê os atalhos de users/jobs/webhooks/sandboxes/settings. O backend bloqueia com withAdmin (correto), mas a superfície é confusa e dificulta operação.</p>
+      <p><b>Evidência (arquivo:linha):</b><br/><pre>gratia-frontend/src/components/layout/Sidebar.astro; V2Layout.astro.</pre></p>
+      <p><b>Impacto:</b><br/>Baixo risco de segurança; melhora de controle superficial e engenharia social.</p>
+      <p><b>Sugestão de correção:</b><br/>Ocultar itens por me.role; padronizar 403; manter autorização no servidor.</p>
+      <p><b>Critérios de aceite:</b></p>
+      <pre>- [ ] Menus sensíveis ocultos para role não-admin
+- [ ] Backend continua retornando 403 (authorização no servidor)</pre>
+      <div class="issue-hr">--- FIM ISSUE 10 ---</div>
+    </div>
+
+</body>
+</html>
