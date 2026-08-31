@@ -51,6 +51,7 @@ document.addEventListener('alpine:init', () => {
       { section: 'Operate', label: 'Metrics', href: '/v2/operate/metrics', perm: 'metrics.view' },
       { section: 'Manage', label: 'Overview', href: '/v2/manage/overview', perm: null },
       { section: 'Manage', label: 'Users', href: '/v2/manage/users', perm: 'users.read' },
+      { section: 'Manage', label: 'RBAC', href: '/v2/manage/rbac', perm: ['rbac.assign', 'rbac.manage'] },
       { section: 'Manage', label: 'Settings', href: '/v2/manage/settings', perm: 'settings.read' },
       { section: 'Manage', label: 'Import / Export', href: '/v2/manage/import-export', perm: 'import_export.manage' },
     ],

@@ -11,6 +11,22 @@ import (
 	"github.com/google/uuid"
 )
 
+const addRolePermissionByCode = `-- name: AddRolePermissionByCode :exec
+INSERT INTO gratia.role_permissions (role_id, permission_id)
+SELECT $1, p.id FROM gratia.permissions p WHERE p.code = $2
+ON CONFLICT DO NOTHING
+`
+
+type AddRolePermissionByCodeParams struct {
+	RoleID uuid.UUID `db:"role_id" json:"roleId"`
+	Code   string    `db:"code" json:"code"`
+}
+
+func (q *Queries) AddRolePermissionByCode(ctx context.Context, arg AddRolePermissionByCodeParams) error {
+	_, err := q.db.Exec(ctx, addRolePermissionByCode, arg.RoleID, arg.Code)
+	return err
+}
+
 const assignUserRole = `-- name: AssignUserRole :exec
 INSERT INTO gratia.user_roles (user_id, role_id, granted_by)
 VALUES ($1, $2, $3)
@@ -28,6 +44,24 @@ func (q *Queries) AssignUserRole(ctx context.Context, arg AssignUserRoleParams) 
 	return err
 }
 
+const clearRolePermissions = `-- name: ClearRolePermissions :exec
+DELETE FROM gratia.role_permissions WHERE role_id = $1
+`
+
+func (q *Queries) ClearRolePermissions(ctx context.Context, roleID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, clearRolePermissions, roleID)
+	return err
+}
+
+const clearUserRoles = `-- name: ClearUserRoles :exec
+DELETE FROM gratia.user_roles WHERE user_id = $1
+`
+
+func (q *Queries) ClearUserRoles(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, clearUserRoles, userID)
+	return err
+}
+
 const countUsersWithRole = `-- name: CountUsersWithRole :one
 SELECT COUNT(*)::bigint FROM gratia.user_roles WHERE role_id = $1
 `
@@ -37,6 +71,39 @@ func (q *Queries) CountUsersWithRole(ctx context.Context, roleID uuid.UUID) (int
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const createRole = `-- name: CreateRole :one
+INSERT INTO gratia.roles (name, description, is_system)
+VALUES ($1, $2, FALSE)
+RETURNING id, name, description, is_system, created_at
+`
+
+type CreateRoleParams struct {
+	Name        string `db:"name" json:"name"`
+	Description string `db:"description" json:"description"`
+}
+
+func (q *Queries) CreateRole(ctx context.Context, arg CreateRoleParams) (GratiaRole, error) {
+	row := q.db.QueryRow(ctx, createRole, arg.Name, arg.Description)
+	var i GratiaRole
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.IsSystem,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const deleteRole = `-- name: DeleteRole :exec
+DELETE FROM gratia.roles WHERE id = $1 AND is_system = FALSE
+`
+
+func (q *Queries) DeleteRole(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteRole, id)
+	return err
 }
 
 const getPermissionByCode = `-- name: GetPermissionByCode :one
@@ -268,6 +335,32 @@ type SyncUserLegacyRoleParams struct {
 func (q *Queries) SyncUserLegacyRole(ctx context.Context, arg SyncUserLegacyRoleParams) error {
 	_, err := q.db.Exec(ctx, syncUserLegacyRole, arg.ID, arg.Role)
 	return err
+}
+
+const updateRoleMeta = `-- name: UpdateRoleMeta :one
+UPDATE gratia.roles
+SET name = $2, description = $3
+WHERE id = $1 AND is_system = FALSE
+RETURNING id, name, description, is_system, created_at
+`
+
+type UpdateRoleMetaParams struct {
+	ID          uuid.UUID `db:"id" json:"id"`
+	Name        string    `db:"name" json:"name"`
+	Description string    `db:"description" json:"description"`
+}
+
+func (q *Queries) UpdateRoleMeta(ctx context.Context, arg UpdateRoleMetaParams) (GratiaRole, error) {
+	row := q.db.QueryRow(ctx, updateRoleMeta, arg.ID, arg.Name, arg.Description)
+	var i GratiaRole
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.IsSystem,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const userHasPermissionCode = `-- name: UserHasPermissionCode :one

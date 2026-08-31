@@ -15,7 +15,7 @@ import (
 func (s *Server) registerAgentRoutes(deps routeDeps) {
 	agentIDParam := docs.PathParam("id", "Identificador del agente")
 
-	s.registerRoute(http.MethodGet, "/api/v1/agents", deps.withAuth(http.HandlerFunc(handlers.ListAgents)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/agents", deps.withPerm("agents.read")(http.HandlerFunc(handlers.ListAgents)), &docs.Route{
 		Summary:     "Listar agentes",
 		Description: "Devuelve la lista paginada de agentes.",
 		OperationID: "listAgents",
@@ -27,7 +27,7 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/agents/by-indicator/{indicator}", deps.withAuth(http.HandlerFunc(handlers.GetAgentByIndicator)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/agents/by-indicator/{indicator}", deps.withPerm("agents.read")(http.HandlerFunc(handlers.GetAgentByIndicator)), &docs.Route{
 		Summary:     "Obtener agente por indicator",
 		Description: "Devuelve un agente buscado por su indicator (por ejemplo gratia-assistant).",
 		OperationID: "getAgentByIndicator",
@@ -97,7 +97,7 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/agents/{id}", deps.withAuth(http.HandlerFunc(handlers.GetAgent)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/agents/{id}", deps.withPerm("agents.read")(http.HandlerFunc(handlers.GetAgent)), &docs.Route{
 		Summary:     "Obtener agente",
 		Description: "Devuelve el detalle de un agente espec?fico.",
 		OperationID: "getAgent",

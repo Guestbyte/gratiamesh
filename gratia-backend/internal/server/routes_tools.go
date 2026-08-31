@@ -14,7 +14,7 @@ import (
 // domain and lives in routes_agents.go.
 func (s *Server) registerToolRoutes(deps routeDeps) {
 	toolIDParam := docs.PathParam("id", "Identificador del tool")
-	s.registerRoute(http.MethodGet, "/api/v1/tools", deps.withAuth(http.HandlerFunc(handlers.ListTools)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/tools", deps.withPerm("tools.read")(http.HandlerFunc(handlers.ListTools)), &docs.Route{
 		Summary:     "Listar tools",
 		Description: "Devuelve la lista de herramientas disponibles para los agentes.",
 		OperationID: "listTools",
@@ -38,7 +38,7 @@ func (s *Server) registerToolRoutes(deps routeDeps) {
 		},
 	})
 	// Static path before /tools/{id} so "http-endpoints" is not captured as an id.
-	s.registerRoute(http.MethodGet, "/api/v1/tools/http-endpoints", deps.withAuth(http.HandlerFunc(handlers.ListToolHTTPSummaries)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/tools/http-endpoints", deps.withPerm("tools.read")(http.HandlerFunc(handlers.ListToolHTTPSummaries)), &docs.Route{
 		Summary:     "Resumen de endpoints HTTP de tools",
 		OperationID: "listToolHTTPSummaries",
 		Tags:        []string{"Tools"},
@@ -48,7 +48,7 @@ func (s *Server) registerToolRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodGet, "/api/v1/tools/{id}", deps.withAuth(http.HandlerFunc(handlers.GetTool)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/tools/{id}", deps.withPerm("tools.read")(http.HandlerFunc(handlers.GetTool)), &docs.Route{
 		Summary:     "Obtener tool",
 		Description: "Devuelve el detalle de una herramienta.",
 		OperationID: "getTool",
@@ -136,7 +136,7 @@ func (s *Server) registerToolRoutes(deps routeDeps) {
 	})
 
 	groupIDParam := docs.PathParam("id", "Identificador del tool group")
-	s.registerRoute(http.MethodGet, "/api/v1/tool-groups", deps.withAuth(http.HandlerFunc(handlers.ListToolGroups)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/tool-groups", deps.withPerm("tools.read")(http.HandlerFunc(handlers.ListToolGroups)), &docs.Route{
 		Summary:     "Listar tool groups",
 		Description: "Carpetas/toolbox de tools (sistema + custom).",
 		OperationID: "listToolGroups",
@@ -159,7 +159,7 @@ func (s *Server) registerToolRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodGet, "/api/v1/tool-groups/{id}", deps.withAuth(http.HandlerFunc(handlers.GetToolGroup)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/tool-groups/{id}", deps.withPerm("tools.read")(http.HandlerFunc(handlers.GetToolGroup)), &docs.Route{
 		Summary:     "Obtener tool group",
 		OperationID: "getToolGroup",
 		Tags:        []string{"Tools"},
@@ -197,7 +197,7 @@ func (s *Server) registerToolRoutes(deps routeDeps) {
 	})
 
 	mcpIDParam := docs.PathParam("id", "Identificador del servidor MCP")
-	s.registerRoute(http.MethodGet, "/api/v1/mcp/servers", deps.withAuth(http.HandlerFunc(handlers.ListMCPServers)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/mcp/servers", deps.withPerm("tools.read")(http.HandlerFunc(handlers.ListMCPServers)), &docs.Route{
 		Summary:     "Listar servidores MCP",
 		Description: "Devuelve la lista de servidores Model Context Protocol configurados.",
 		OperationID: "listMCPServers",
@@ -220,7 +220,7 @@ func (s *Server) registerToolRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodGet, "/api/v1/mcp/servers/{id}", deps.withAuth(http.HandlerFunc(handlers.GetMCPServer)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/mcp/servers/{id}", deps.withPerm("tools.read")(http.HandlerFunc(handlers.GetMCPServer)), &docs.Route{
 		Summary:     "Obtener servidor MCP",
 		Description: "Devuelve el detalle de un servidor MCP.",
 		OperationID: "getMCPServer",

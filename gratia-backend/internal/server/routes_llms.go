@@ -31,7 +31,7 @@ func (s *Server) registerLLMRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/llm/catalog", deps.withAuth(http.HandlerFunc(handlers.ListLLMCatalog)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/llm/catalog", deps.withPerm("llms.read")(http.HandlerFunc(handlers.ListLLMCatalog)), &docs.Route{
 		Summary:     "Upstream LLM catalog",
 		Description: "Lists upstream models from Bifrost with Gratia guidance overlay.",
 		OperationID: "listLLMCatalog",
@@ -43,7 +43,7 @@ func (s *Server) registerLLMRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/llm/catalog/entry", deps.withAuth(http.HandlerFunc(handlers.GetLLMCatalogEntry)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/llm/catalog/entry", deps.withPerm("llms.read")(http.HandlerFunc(handlers.GetLLMCatalogEntry)), &docs.Route{
 		Summary:     "Upstream LLM catalog entry",
 		Description: "Returns one upstream model enriched with Gratia guidance.",
 		OperationID: "getLLMCatalogEntry",
@@ -56,7 +56,7 @@ func (s *Server) registerLLMRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/llm/recommendations", deps.withAuth(http.HandlerFunc(handlers.ListLLMRecommendations)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/llm/recommendations", deps.withPerm("llms.read")(http.HandlerFunc(handlers.ListLLMRecommendations)), &docs.Route{
 		Summary:     "LLM use-case recommendations",
 		Description: "Curated use-case to model matrix maintained by GratiaMesh.",
 		OperationID: "listLLMRecommendations",
@@ -92,7 +92,7 @@ func (s *Server) registerLLMRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/llm/analyze", deps.withAuth(http.HandlerFunc(handlers.AnalyzeLLM)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/llm/analyze", deps.withPerm("llms.read")(http.HandlerFunc(handlers.AnalyzeLLM)), &docs.Route{
 		Summary:     "Analyze registered LLM",
 		Description: "Structured use-case suggestions for a gratia.llms row.",
 		OperationID: "analyzeLLM",
@@ -106,7 +106,7 @@ func (s *Server) registerLLMRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/llm/providers", deps.withAuth(http.HandlerFunc(handlers.ListLLMProviders)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/llm/providers", deps.withPerm("llms.read")(http.HandlerFunc(handlers.ListLLMProviders)), &docs.Route{
 		Summary:     "List LLM provider credentials",
 		Description: "Declarative upstream providers with shared API keys for gratia.llms.",
 		OperationID: "listLLMProviders",
@@ -135,7 +135,7 @@ func (s *Server) registerLLMRoutes(deps routeDeps) {
 
 	providerIDParam := docs.PathParam("id", "Identificador del LLM provider")
 
-	s.registerRoute(http.MethodGet, "/api/v1/llm/providers/{id}", deps.withAuth(http.HandlerFunc(handlers.GetLLMProvider)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/llm/providers/{id}", deps.withPerm("llms.read")(http.HandlerFunc(handlers.GetLLMProvider)), &docs.Route{
 		Summary:     "Get LLM provider credential",
 		OperationID: "getLLMProvider",
 		Tags:        []string{"LLMs"},
@@ -175,7 +175,7 @@ func (s *Server) registerLLMRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/llm", deps.withAuth(http.HandlerFunc(handlers.ListLLMs)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/llm", deps.withPerm("llms.read")(http.HandlerFunc(handlers.ListLLMs)), &docs.Route{
 		Summary:     "Listar LLMs",
 		Description: "Devuelve la lista de modelos de lenguaje configurados.",
 		OperationID: "listLLMs",
@@ -187,7 +187,7 @@ func (s *Server) registerLLMRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/llm/{id}", deps.withAuth(http.HandlerFunc(handlers.GetLLM)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/llm/{id}", deps.withPerm("llms.read")(http.HandlerFunc(handlers.GetLLM)), &docs.Route{
 		Summary:     "Obtener LLM",
 		Description: "Devuelve el detalle de un modelo de lenguaje.",
 		OperationID: "getLLM",
@@ -201,8 +201,8 @@ func (s *Server) registerLLMRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/api/v1/llm/{id}/usage", deps.withAuth(http.HandlerFunc(handlers.LLMUsage)), nil)
-	s.registerRoute(http.MethodGet, "/api/v1/llm/{id}/references", deps.withAuth(http.HandlerFunc(handlers.LLMReferences)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/llm/{id}/usage", deps.withPerm("llms.read")(http.HandlerFunc(handlers.LLMUsage)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/llm/{id}/references", deps.withPerm("llms.read")(http.HandlerFunc(handlers.LLMReferences)), nil)
 
 	s.registerRoute(http.MethodPost, "/api/v1/llm", deps.withPerm("llms.create")(http.HandlerFunc(handlers.CreateLLM)), &docs.Route{
 		Summary:     "Crear LLM",

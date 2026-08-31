@@ -4,7 +4,7 @@
 >
 > Alineado con `DIFY_VS_GRATIAMESH_ANALYSIS.md` §11.7 · `docs/private/TODO.md` · NN 01 (PAR ≠ este plan) · NN 24 (checklist IdP) · [`PLAN_AGENT_IDENTITY.md`](PLAN_AGENT_IDENTITY.md) (NHI ≠ rol humano).
 
-**Estado:** **P0c implementado** (`/me` permissions + gate `/v2` + nav filter; 2026-08-31) · siguiente: **P0d** (Manage/RBAC UI + Users multi-role)  
+**Estado:** **P0d + P0.5 implementados** (RBAC API/UI, Users multi-rol, lecturas `*.read`; 2026-08-31) · siguiente: **P1** user_groups  
 **Prioridad:** 🔴 **P0 producto** — recuperar ya (antes OIDC “completo”)  
 **Complejidad:** `L`–`XL` por fases (ver §11) · **Riesgo:** alto (authz en ~todas las rutas) · **Superficie:** `auth/`, `rbac/`, `handlers/`, `migrations/`, `v2` shell · platform tools · audit/webhooks  
 
