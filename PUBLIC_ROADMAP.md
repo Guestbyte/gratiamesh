@@ -1,7 +1,7 @@
 # GratiaMesh — Roadmap público
 
 > Resumen público del backlog. Detalle completo y estrategia: repositorio privado / `docs/private/`.
-> Última actualización: 2026-08-30.
+> Última actualización: 2026-09-05.
 
 ---
 
@@ -22,6 +22,7 @@
 
 - Plataforma Go (Chi + eino + Bifrost + PostgreSQL 17), pods api/worker, UI Astro embebida.
 - OpenAI-compatible (`/v1/chat/completions`, `/v1/responses`), RAG híbrido, tools MCP/sandbox.
+- **Evaluation (MVP):** datasets versionados, suites, runs async, comparación vs baseline, schedule — UI Operate `/v2/operate/eval-*` · [`PLAN_AGENT_EVALUATION.md`](docs/PLAN_AGENT_EVALUATION.md).
 - Detalle de features: [`STATUS.md`](STATUS.md).
 
 ## Participar

@@ -7,6 +7,7 @@ import (
 
 	"gratia/internal/agents"
 	"gratia/internal/db"
+	"gratia/internal/eval"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -44,6 +45,8 @@ type agentResponse struct {
 	RunBudget           any                    `json:"runBudget,omitempty"`
 	ContextPolicy       any                    `json:"contextPolicy,omitempty"`
 	RequireRAGCitation  bool                   `json:"requireRagCitation"`
+	EvalSuiteID         uuid.NullUUID          `json:"evalSuiteId"`
+	EvalWarning         *eval.EvalWarning      `json:"evalWarning,omitempty"`
 	ToolIDs             []uuid.UUID            `json:"toolIds,omitempty"`
 	ToolGroupIDs        []uuid.UUID            `json:"toolGroupIds,omitempty"`
 	EffectiveToolIDs    []uuid.UUID            `json:"effectiveToolIds,omitempty"`
@@ -87,6 +90,7 @@ func newAgentResponse(a db.GratiaAgent, toolIDs, toolGroupIDs, effectiveToolIDs 
 		RunBudget:           tokenQuotaAPI(a.RunBudget),
 		ContextPolicy:       tokenQuotaAPI(a.ContextPolicy),
 		RequireRAGCitation:  a.RequireRagCitation,
+		EvalSuiteID:         a.EvalSuiteID,
 		ToolIDs:             toolIDs,
 		ToolGroupIDs:        toolGroupIDs,
 		EffectiveToolIDs:    effectiveToolIDs,
@@ -131,13 +135,31 @@ func effectiveToolIDsForAgent(ctx context.Context, agentID uuid.UUID) []uuid.UUI
 }
 
 func writeAgentJSON(w http.ResponseWriter, status int, ctx context.Context, agent db.GratiaAgent) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(newAgentResponse(agent,
+	resp := newAgentResponse(agent,
 		toolIDsForAgent(ctx, agent.ID),
 		toolGroupIDsForAgent(ctx, agent.ID),
 		effectiveToolIDsForAgent(ctx, agent.ID),
-	))
+	)
+	resp.EvalWarning = evalSoftGateForAgent(ctx, agent)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(resp)
+}
+
+func evalSoftGateForAgent(ctx context.Context, agent db.GratiaAgent) *eval.EvalWarning {
+	if !agent.EvalSuiteID.Valid {
+		return nil
+	}
+	q := db.New(db.Pool)
+	suite, err := q.GetEvalSuiteByID(ctx, agent.EvalSuiteID.UUID)
+	if err != nil {
+		return nil
+	}
+	run, err := q.GetLatestCompletedEvalRunForSuite(ctx, suite.ID)
+	if err != nil {
+		return nil
+	}
+	return eval.SoftGateFromRun(suite.Name, suite.Thresholds, run.Summary, run.Comparison, suite.ID.String(), run.ID.String())
 }
 
 func writeAgentsJSON(w http.ResponseWriter, ctx context.Context, agents []db.GratiaAgent) {

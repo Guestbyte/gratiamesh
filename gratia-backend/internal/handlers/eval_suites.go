@@ -53,6 +53,7 @@ type evalSuiteResponse struct {
 	CompareBaseline         string          `json:"compare_baseline"`
 	ScheduleCron            string          `json:"schedule_cron,omitempty"`
 	ScheduleEnabled         bool            `json:"schedule_enabled"`
+	NextRunAt               string          `json:"next_run_at,omitempty"`
 	CreatedBy               string          `json:"created_by"`
 	CreatedAt               string          `json:"created_at"`
 	UpdatedAt               string          `json:"updated_at"`
@@ -91,6 +92,9 @@ func evalSuiteToResponse(row db.GratiaEvalSuite, effectiveVersion uuid.UUID) eva
 	}
 	if row.ScheduleCron.Valid {
 		out.ScheduleCron = row.ScheduleCron.String
+	}
+	if row.NextRunAt.Valid {
+		out.NextRunAt = row.NextRunAt.Time.UTC().Format(timeRFC3339)
 	}
 	if len(out.TargetOverrides) == 0 {
 		out.TargetOverrides = json.RawMessage(`{}`)

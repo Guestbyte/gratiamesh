@@ -1,0 +1,477 @@
+---
+import V2Layout from '@layouts/V2Layout.astro';
+import PageStyles from '@components/v2/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<V2Layout title="Eval datasets" activeSection="Operate" activeRail="EvalDatasets">
+  <PageStyles />
+  <div class="g2-page" x-data="g2EvalDatasets()" x-init="load()">
+    <header class="g2-page__header">
+      <div>
+        <h1 class="g2-page__title" x-text="t('eval.datasetsTitle', 'Eval datasets')"></h1>
+        <p class="g2-page__sub" x-text="t('eval.datasetsSubtitle', 'Versioned golden sets for agent and model evaluation.')"></p>
+      </div>
+      <div class="g2-header-actions">
+        <a class="g2-btn" href="/v2/operate/eval-suites" data-testid="v2-eval-datasets-link-suites" x-text="t('eval.evalSuites', 'Eval suites')"></a>
+        <a class="g2-btn" href="/v2/operate/eval-runs" data-testid="v2-eval-datasets-link-runs" x-text="t('eval.evalRuns', 'Eval runs')"></a>
+        <button type="button" class="g2-btn" @click="load()" :disabled="loading" data-testid="v2-eval-datasets-refresh">⟳ <span x-text="t('common.refresh', 'Refresh')"></span></button>
+        <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-eval-datasets-create">+ <span x-text="t('eval.createDataset', 'Create dataset')"></span></button>
+      </div>
+    </header>
+
+    <p class="g2-page__sub" x-show="msg" x-text="msg" data-testid="v2-eval-datasets-msg"></p>
+
+    <div class="g2-toolbar">
+      <div class="g2-toolbar__search">
+        <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
+        <input x-model="q" type="search" class="g2-input" :placeholder="t('eval.filterDatasets', 'Filter by name…')" data-testid="v2-eval-datasets-search" />
+      </div>
+      <span class="g2-toolbar__count" x-text="t('eval.datasetCount', '{n} datasets', { n: filtered.length })"></span>
+    </div>
+
+    <div class="g2-table-wrap">
+      <div x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
+      <table x-show="!loading && filtered.length" class="g2-table" data-testid="v2-eval-datasets-table">
+        <thead>
+          <tr>
+            <th x-text="t('common.name', 'Name')"></th>
+            <th x-text="t('common.description', 'Description')"></th>
+            <th x-text="t('eval.updated', 'Updated')"></th>
+            <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="row in filtered" :key="row.id">
+            <tr>
+              <td><button type="button" class="g2-linkish" @click="openDetail(row)" x-text="row.name" data-testid="v2-eval-datasets-name"></button></td>
+              <td class="g2-cell-muted" x-text="truncate(row.description, 72)"></td>
+              <td class="g2-cell-muted" x-text="fmtDate(row.updated_at)"></td>
+              <td class="g2-table__td-actions">
+                <button type="button" class="g2-icon-btn" :title="t('eval.publish', 'Publish version')" @click="openPublish(row)" data-testid="v2-eval-datasets-publish">⬆</button>
+                <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="deleteDataset(row)" data-testid="v2-eval-datasets-delete">🗑</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <p x-show="!loading && !filtered.length" class="g2-empty" x-text="items.length ? t('eval.noDatasetMatch', 'No datasets match.') : t('eval.datasetsEmpty', 'No eval datasets yet.')"></p>
+    </div>
+
+    <!-- Create / edit -->
+    <div x-show="formOpen" x-cloak class="g2-overlay" @click.self="formOpen = false">
+      <div class="g2-dialog" role="dialog" aria-modal="true" data-testid="v2-eval-datasets-form">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="editing ? t('eval.editDataset', 'Edit dataset') : t('eval.createDataset', 'Create dataset')"></h2>
+          <button type="button" class="g2-icon-btn" @click="formOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
+        </header>
+        <div class="g2-dialog__body">
+          <p class="g2-field__hint g2-field--span" x-show="formError" x-text="formError" style="color:var(--g2-danger, #b91c1c)"></p>
+          <label class="g2-field g2-field--span">
+            <span class="g2-field__label" x-text="t('common.name', 'Name')"></span>
+            <input class="g2-input" x-model="form.name" maxlength="128" data-testid="v2-eval-datasets-form-name" />
+          </label>
+          <label class="g2-field g2-field--span">
+            <span class="g2-field__label" x-text="t('common.description', 'Description')"></span>
+            <textarea class="g2-input" rows="3" x-model="form.description" data-testid="v2-eval-datasets-form-desc"></textarea>
+          </label>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn" @click="formOpen = false" x-text="t('common.cancel', 'Cancel')"></button>
+          <button type="button" class="g2-btn g2-btn--primary" @click="saveDataset()" :disabled="saving" data-testid="v2-eval-datasets-form-save" x-text="saving ? t('common.saving', 'Saving…') : t('common.save', 'Save')"></button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- Detail -->
+    <div x-show="detail" x-cloak class="g2-overlay" @click.self="closeDetail()">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" data-testid="v2-eval-datasets-detail">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="detail?.dataset?.name || ''"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeDetail()" :aria-label="t('common.close', 'Close')">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="detail">
+          <p class="g2-cell-muted" x-text="detail?.dataset?.description || '—'"></p>
+          <div class="g2-header-actions" style="margin:0.75rem 0">
+            <button type="button" class="g2-btn" @click="openEdit(detail.dataset)" x-text="t('common.edit', 'Edit')"></button>
+            <button type="button" class="g2-btn g2-btn--primary" @click="openPublish(detail.dataset)" data-testid="v2-eval-datasets-detail-publish" x-text="t('eval.publish', 'Publish version')"></button>
+            <a class="g2-btn" href="/v2/operate/eval-suites" data-testid="v2-eval-datasets-create-suite"
+              x-text="t('eval.createSuiteHint', 'Create suite')"></a>
+          </div>
+          <p class="g2-field__hint" x-text="t('eval.createSuiteFromDataset', 'Next: create an eval suite that pins this dataset and runs judges against a target agent.')"></p>
+          <h3 class="g2-dialog__title" style="font-size:1rem" x-text="t('eval.versions', 'Versions')"></h3>
+          <div x-show="!(detail?.versions || []).length" class="g2-empty" x-text="t('eval.noVersions', 'No versions yet. Publish JSONL rows to create v1.')"></div>
+          <table x-show="(detail?.versions || []).length" class="g2-table" data-testid="v2-eval-datasets-versions">
+            <thead>
+              <tr>
+                <th x-text="t('eval.version', 'Version')"></th>
+                <th x-text="t('eval.stage', 'Stage')"></th>
+                <th x-text="t('eval.tag', 'Tag')"></th>
+                <th x-text="t('eval.rowCount', 'Rows')"></th>
+                <th x-text="t('eval.publishedAt', 'Published')"></th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="v in (detail?.versions || [])" :key="v.id">
+                <tr>
+                  <td class="g2-cell-mono" x-text="'v' + v.version"></td>
+                  <td><span class="g2-badge g2-badge--neutral" x-text="v.stage"></span></td>
+                  <td class="g2-cell-muted" x-text="v.tag || '—'"></td>
+                  <td x-text="v.row_count"></td>
+                  <td class="g2-cell-muted" x-text="fmtDate(v.published_at)"></td>
+                  <td><button type="button" class="g2-btn g2-btn--sm" @click="openRows(detail.dataset.id, v)" data-testid="v2-eval-datasets-rows" x-text="t('eval.viewRows', 'Rows')"></button></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Publish version -->
+    <div x-show="publishOpen" x-cloak class="g2-overlay" @click.self="publishOpen = false">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" data-testid="v2-eval-datasets-publish-form">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="t('eval.publishTitle', 'Publish version — {name}', { name: publishTarget?.name || '' })"></h2>
+          <button type="button" class="g2-icon-btn" @click="publishOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
+        </header>
+        <div class="g2-dialog__body">
+          <p class="g2-field__hint g2-field--span" x-show="publishError" x-text="publishError" style="color:var(--g2-danger, #b91c1c)"></p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem">
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('eval.stage', 'Stage')"></span>
+              <select class="g2-input g2-input--select" x-model="publish.stage" data-testid="v2-eval-datasets-stage">
+                <option value="seed">seed</option>
+                <option value="traces">traces</option>
+                <option value="curated">curated</option>
+                <option value="prod">prod</option>
+              </select>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('eval.tag', 'Tag')"></span>
+              <input class="g2-input" x-model="publish.tag" placeholder="baseline" data-testid="v2-eval-datasets-tag" />
+            </label>
+          </div>
+          <label class="g2-field g2-field--span">
+            <span class="g2-field__label" x-text="t('eval.jsonlLabel', 'Cases (JSONL or JSON array)')"></span>
+            <textarea class="g2-input" rows="10" x-model="publish.jsonl" data-testid="v2-eval-datasets-jsonl"
+              placeholder='{"query":"…","expected_answer":"…"}\n{"query":"…","expected_behavior":"…"}'></textarea>
+            <span class="g2-field__hint" x-text="t('eval.jsonlHint', 'Each line: query + expected_answer and/or expected_behavior. Or paste a JSON array.')"></span>
+          </label>
+          <label class="g2-field g2-field--span">
+            <span class="g2-field__label" x-text="t('eval.importFile', 'Or load from file')"></span>
+            <input type="file" accept=".jsonl,.json,.csv,text/*,application/json" @change="onFile($event)" data-testid="v2-eval-datasets-file" />
+          </label>
+          <p class="g2-cell-muted" x-show="parsedRows.length" x-text="t('eval.parsedRows', '{n} rows ready to publish', { n: parsedRows.length })"></p>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn" @click="publishOpen = false" x-text="t('common.cancel', 'Cancel')"></button>
+          <button type="button" class="g2-btn g2-btn--primary" @click="publishVersion()" :disabled="saving" data-testid="v2-eval-datasets-publish-save"
+            x-text="saving ? t('common.saving', 'Saving…') : t('eval.publish', 'Publish version')"></button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- Rows overlay -->
+    <div x-show="rowsOpen" x-cloak class="g2-overlay" @click.self="rowsOpen = false">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" data-testid="v2-eval-datasets-rows-dialog">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="t('eval.rowsTitle', 'Rows — v{v}', { v: rowsVersion?.version ?? '' })"></h2>
+          <button type="button" class="g2-icon-btn" @click="rowsOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
+        </header>
+        <div class="g2-dialog__body">
+          <div x-show="rowsLoading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
+          <table x-show="!rowsLoading && rows.length" class="g2-table" data-testid="v2-eval-datasets-rows-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th x-text="t('eval.query', 'Query')"></th>
+                <th x-text="t('eval.expected', 'Expected')"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="r in rows" :key="r.id">
+                <tr>
+                  <td class="g2-cell-mono" x-text="r.position"></td>
+                  <td class="g2-cell-trunc" :title="rowQuery(r)" x-text="truncate(rowQuery(r), 80)"></td>
+                  <td class="g2-cell-muted g2-cell-trunc" :title="rowExpected(r)" x-text="truncate(rowExpected(r), 80)"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+          <div class="g2-pager" x-show="rowsTotal > rowsLimit">
+            <button type="button" class="g2-btn" :disabled="rowsOffset <= 0" @click="rowsPage(-1)" x-text="t('common.prev', 'Prev')"></button>
+            <span class="g2-toolbar__count" x-text="(rowsOffset + 1) + '–' + Math.min(rowsOffset + rows.length, rowsTotal) + ' / ' + rowsTotal"></span>
+            <button type="button" class="g2-btn" :disabled="rowsOffset + rows.length >= rowsTotal" @click="rowsPage(1)" x-text="t('common.next', 'Next')"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      window.Alpine.data('g2EvalDatasets', () => ({
+        loading: true,
+        saving: false,
+        items: [],
+        q: '',
+        msg: '',
+        formOpen: false,
+        editing: false,
+        editingId: null,
+        form: { name: '', description: '' },
+        formError: '',
+        detail: null,
+        publishOpen: false,
+        publishTarget: null,
+        publish: { stage: 'curated', tag: '', jsonl: '' },
+        publishError: '',
+        parsedRows: [],
+        rowsOpen: false,
+        rowsLoading: false,
+        rows: [],
+        rowsTotal: 0,
+        rowsLimit: 100,
+        rowsOffset: 0,
+        rowsDatasetId: '',
+        rowsVersion: null,
+
+        t(key, fallback, params) {
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
+        get filtered() {
+          const q = (this.q || '').trim().toLowerCase();
+          if (!q) return this.items;
+          return this.items.filter((r) => (r.name || '').toLowerCase().includes(q) || (r.description || '').toLowerCase().includes(q));
+        },
+        truncate(s, n) {
+          if (!s) return '—';
+          const t = String(s);
+          return t.length > n ? t.slice(0, n) + '…' : t;
+        },
+        fmtDate(d) {
+          if (!d) return '—';
+          const dt = new Date(d);
+          return isNaN(dt) ? '—' : dt.toLocaleString();
+        },
+        rowQuery(r) {
+          try {
+            const inp = typeof r.input === 'string' ? JSON.parse(r.input) : r.input;
+            return inp?.query || '';
+          } catch { return ''; }
+        },
+        rowExpected(r) {
+          try {
+            const e = typeof r.expected === 'string' ? JSON.parse(r.expected) : r.expected;
+            return e?.answer || e?.expected_answer || e?.expected_behavior || JSON.stringify(e || {});
+          } catch { return ''; }
+        },
+
+        async load() {
+          this.loading = true;
+          this.msg = '';
+          try {
+            const res = await fetch('/api/v1/eval/datasets?limit=100&offset=0', { credentials: 'include' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+            this.items = data.items || [];
+          } catch (e) {
+            this.items = [];
+            this.msg = String(e?.message || e);
+          } finally {
+            this.loading = false;
+          }
+        },
+
+        openCreate() {
+          this.editing = false;
+          this.editingId = null;
+          this.form = { name: '', description: '' };
+          this.formError = '';
+          this.formOpen = true;
+        },
+        openEdit(row) {
+          if (!row) return;
+          this.editing = true;
+          this.editingId = row.id;
+          this.form = { name: row.name || '', description: row.description || '' };
+          this.formError = '';
+          this.formOpen = true;
+        },
+        async saveDataset() {
+          this.formError = '';
+          const name = (this.form.name || '').trim();
+          if (!name) {
+            this.formError = this.t('eval.nameRequired', 'Name is required');
+            return;
+          }
+          this.saving = true;
+          try {
+            const url = this.editing ? '/api/v1/eval/datasets/' + this.editingId : '/api/v1/eval/datasets';
+            const method = this.editing ? 'PATCH' : 'POST';
+            const res = await fetch(url, {
+              method,
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ name, description: (this.form.description || '').trim() }),
+            });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(body.error || ('HTTP ' + res.status));
+            this.formOpen = false;
+            await this.load();
+            if (this.detail?.dataset?.id === body.id) await this.openDetail({ id: body.id });
+          } catch (e) {
+            this.formError = String(e?.message || e);
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        async openDetail(row) {
+          if (!row?.id) return;
+          try {
+            const res = await fetch('/api/v1/eval/datasets/' + row.id, { credentials: 'include' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            this.detail = await res.json();
+          } catch (e) {
+            this.msg = String(e?.message || e);
+          }
+        },
+        closeDetail() { this.detail = null; },
+
+        async deleteDataset(row) {
+          const ok = await window.sofiaConfirm({
+            title: this.t('eval.deleteDatasetTitle', 'Delete dataset'),
+            message: this.t('eval.deleteDatasetMsg', 'Delete dataset “{name}” and all versions?', { name: row.name }),
+            confirmText: this.t('common.delete', 'Delete'),
+            danger: true,
+          });
+          if (!ok) return;
+          try {
+            const res = await fetch('/api/v1/eval/datasets/' + row.id, { method: 'DELETE', credentials: 'include' });
+            if (!res.ok && res.status !== 204) {
+              const body = await res.json().catch(() => ({}));
+              throw new Error(body.error || ('HTTP ' + res.status));
+            }
+            if (this.detail?.dataset?.id === row.id) this.detail = null;
+            await this.load();
+          } catch (e) {
+            await window.sofiaConfirm({ title: this.t('common.error', 'Error'), message: String(e?.message || e), confirmText: 'OK', infoOnly: true });
+          }
+        },
+
+        openPublish(row) {
+          this.publishTarget = row;
+          this.publish = { stage: 'curated', tag: '', jsonl: '' };
+          this.publishError = '';
+          this.parsedRows = [];
+          this.publishOpen = true;
+        },
+        onFile(ev) {
+          const f = ev.target?.files?.[0];
+          if (!f) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            this.publish.jsonl = String(reader.result || '');
+            this.parseRows();
+          };
+          reader.readAsText(f);
+        },
+        parseRows() {
+          this.publishError = '';
+          this.parsedRows = [];
+          const raw = (this.publish.jsonl || '').trim();
+          if (!raw) return;
+          try {
+            if (raw.startsWith('[')) {
+              const arr = JSON.parse(raw);
+              if (!Array.isArray(arr)) throw new Error('expected JSON array');
+              this.parsedRows = arr.map((c) => ({
+                query: c.query || '',
+                expected_answer: c.expected_answer || '',
+                expected_behavior: c.expected_behavior || '',
+              }));
+              return;
+            }
+            const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+            this.parsedRows = lines.map((line) => {
+              const c = JSON.parse(line);
+              return {
+                query: c.query || '',
+                expected_answer: c.expected_answer || '',
+                expected_behavior: c.expected_behavior || '',
+              };
+            });
+          } catch (e) {
+            this.publishError = this.t('eval.parseError', 'Could not parse JSON/JSONL: {err}', { err: String(e?.message || e) });
+            this.parsedRows = [];
+          }
+        },
+        async publishVersion() {
+          this.parseRows();
+          if (this.publishError) return;
+          if (!this.parsedRows.length) {
+            this.publishError = this.t('eval.rowsRequired', 'Paste at least one case (JSONL or JSON array).');
+            return;
+          }
+          this.saving = true;
+          this.publishError = '';
+          try {
+            const res = await fetch('/api/v1/eval/datasets/' + this.publishTarget.id + '/versions', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                stage: this.publish.stage || 'curated',
+                tag: (this.publish.tag || '').trim(),
+                rows: this.parsedRows,
+              }),
+            });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(body.error || ('HTTP ' + res.status));
+            this.publishOpen = false;
+            this.msg = this.t('eval.publishedOk', 'Published v{v} ({n} rows)', { v: body.version, n: body.row_count });
+            await this.openDetail(this.publishTarget);
+            await this.load();
+          } catch (e) {
+            this.publishError = String(e?.message || e);
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        async openRows(datasetId, ver) {
+          this.rowsDatasetId = datasetId;
+          this.rowsVersion = ver;
+          this.rowsOffset = 0;
+          this.rowsOpen = true;
+          await this.loadRows();
+        },
+        async rowsPage(delta) {
+          this.rowsOffset = Math.max(0, this.rowsOffset + delta * this.rowsLimit);
+          await this.loadRows();
+        },
+        async loadRows() {
+          this.rowsLoading = true;
+          try {
+            const qs = new URLSearchParams({ limit: String(this.rowsLimit), offset: String(this.rowsOffset) });
+            const res = await fetch('/api/v1/eval/datasets/' + this.rowsDatasetId + '/versions/' + this.rowsVersion.id + '/rows?' + qs, { credentials: 'include' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+            this.rows = data.items || [];
+            this.rowsTotal = data.total || 0;
+          } catch (e) {
+            this.rows = [];
+            this.rowsTotal = 0;
+            this.msg = String(e?.message || e);
+          } finally {
+            this.rowsLoading = false;
+          }
+        },
+      }));
+    });
+  </script>
+</V2Layout>

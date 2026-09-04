@@ -1,8 +1,9 @@
 # Plan: Evaluación de agentes y modelos (Eval Suite)
 
 > Investigación (MS Foundry) + propuesta de producto para GratiaMesh.  
-> **Estado:** Épicas 0–1 implementadas (datasets + suites API) · **Fecha:** 2026-09-04  
-> **Alcance MVP:** batch offline, comparación vs última run, datasets versionados, LLM-as-judge parcial.
+> **Estado:** MVP **cerrado** (Épicas 0–6) · **Fecha:** 2026-09-05  
+> **Alcance MVP:** batch offline, comparación vs última run, datasets versionados, LLM-as-judge parcial, UI Operate, soft gate agente.  
+> **Post-MVP (Fases 3–4):** target `llm` only, catálogo de judges, continuous eval, CLI gate — ver §5.
 
 **Refs:** [`PLAN_GOLDEN_DATASETS.md`](PLAN_GOLDEN_DATASETS.md) · [`PLAN_ARS_PRODUCT.md`](PLAN_ARS_PRODUCT.md) · [`PLAN_RETRIEVAL_TESTING_TOOL.md`](PLAN_RETRIEVAL_TESTING_TOOL.md) · [`PLAN_AGENT_VERSIONING.md`](PLAN_AGENT_VERSIONING.md) · [`INFORME_AGENT_RELIABILITY_SCORE_SOFIA_LIGHT.md`](INFORME_AGENT_RELIABILITY_SCORE_SOFIA_LIGHT.md) · `gratia-backend/internal/retrieval/eval_harness.go` · skill MS Foundry `observe` + `eval-datasets`
 
@@ -87,16 +88,16 @@ Evitar **"experiment"** como nombre principal (ambiguo con A/B genérico).
 
 ## 3. Estado actual en GratiaMesh
 
-| Activo | Ubicación | Limitación |
-|--------|-----------|------------|
-| Harness retrieval `precision@k` | `internal/retrieval/eval_harness.go` | Solo RAG retrieval; no agente completo ni LLM judge |
-| Corpus golden Acme | `fixtures/golden/` | Smoke manual; sin versionado producto ni UI |
-| `background_jobs` | `internal/jobs/` | Cola async reutilizable para Eval Run |
-| `usage_log` | handlers + SQL | Tokens/coste por llamada; extensible a eval |
-| ARS plan | `PLAN_ARS_PRODUCT.md` | Plataforma 28 tests; Fase ARS-4 menciona golden job |
-| Agent versioning (plan) | `PLAN_AGENT_VERSIONING.md` | Snapshot config agente — útil como `target_snapshot` en run |
+| Activo | Ubicación | Notas |
+|--------|-----------|-------|
+| **Eval datasets / suites / runs (MVP)** | `migrations/00072–00075`, `queries/eval_*.sql`, `internal/eval/`, `handlers/eval_*.go`, `jobs/worker_eval_run.go` | Batch agent eval, judges, compare, schedule, soft gate |
+| UI Operate Evaluation | `/v2/operate/eval-{datasets,suites,runs}` | i18n EN/ES · E2E `e2e/v2/operate-eval.spec.ts` |
+| Harness retrieval `precision@k` | `internal/retrieval/eval_harness.go` | Complementario (solo RAG retrieval) |
+| Corpus golden Acme | `fixtures/golden/` | Fuente de casos; importable a Eval Dataset |
+| `usage_log` `source=eval` | handlers + SQL | Tokens/coste por caso de eval |
+| ARS plan | `PLAN_ARS_PRODUCT.md` | Plataforma 28 tests; continuous/drift → Fase 4 |
 
-**Huecos ARS relevantes** (`INFORME_AGENT_RELIABILITY_SCORE`): tests 2, 18, 23, 26 — retrieval quality continua, skew eval-prod, pipeline e2e eval, drift detection.
+**Huecos ARS residuales** (no cubiertos por este MVP): tests 2, 18, 26 — retrieval quality continua, skew eval-prod, drift detection. Pipeline e2e de negocio (test 23) parcialmente cubierto por Eval Suite.
 
 ---
 
@@ -298,24 +299,24 @@ Confirmaciones: `window.sofiaConfirm` (no `window.confirm`).
 
 Matriz según convención repo (sin estimaciones temporales):
 
-| Fase | Ítem | Complejidad | ~LOC | Riesgo | Superficie | Verificación |
-|------|------|-------------|------|--------|------------|--------------|
-| **0** | Schema + migración Goose | M | ~200 | bajo | `migrations/`, `queries/` | `make test-db` |
-| **0** | CRUD datasets + publish version (API) | M | ~400 | bajo | `handlers/`, `internal/eval/` | tests handler + import JSONL |
-| **1** | CRUD suites + enqueue run | M | ~300 | medio | `handlers/`, `jobs/` | POST run → job pending |
-| **1** | Worker `eval_run` (agent target) | L | ~500 | alto | `jobs/worker_eval_run.go`, `agentrun/` | integration test mock LLM |
-| **1** | Judges exact + similarity + 1 LLM judge | M | ~350 | medio | `internal/eval/judges/` | unit tests fixtures |
-| **1** | Summary + comparison vs last_success | M | ~200 | medio | `internal/eval/compare.go` | test delta calculation |
-| **2** | UI `/eval` (datasets, suites, runs) | L | ~600 | medio | `gratia-frontend/` | E2E smoke admin |
-| **2** | Schedule cron + background_jobs | M | ~150 | medio | `jobs/`, suite schedule | run programada manual trigger |
-| **2** | Métricas Prometheus + usage_log source=eval | S | ~80 | bajo | `metrics/`, migration usage | dashboard query |
-| **3** | Target `llm` (completions only) | M | ~250 | medio | eval runner | parity con playground |
-| **3** | Judge catalog extensible + custom prompt | M | ~200 | medio | eval judges | custom judge test |
-| **3** | Import desde traces / chat sessions | L | ~400 | alto | eval + handlers | deferred si no hay OTel maduro |
-| **4** | Continuous eval (muestreo producción) | XL | ~800+ | alto | jobs + middleware | ver Foundry continuous |
-| **4** | CI gate + export informe JSON/PDF | M | ~200 | bajo | CLI + API | `gratiamesh eval run --wait` |
+| Fase | Ítem | Estado | Complejidad | ~LOC | Riesgo | Superficie | Verificación |
+|------|------|--------|-------------|------|--------|------------|--------------|
+| **0** | Schema + migración Goose | ✅ | M | ~200 | bajo | `migrations/00072+` | Goose up · sqlc |
+| **0** | CRUD datasets + publish version (API) | ✅ | M | ~400 | bajo | `handlers/`, `internal/eval/` | epic 0 commit |
+| **1** | CRUD suites + link agente | ✅ | M | ~300 | medio | `handlers/eval_suites.go` | epic 1 commit |
+| **1** | Worker `eval_run` (agent target) | ✅ | L | ~500 | alto | `jobs/worker_eval_run.go`, `eval/run.go` | smoke k3s |
+| **1** | Judges exact/contains/similarity + `llm_adherence` | ✅ | M | ~350 | medio | `internal/eval/judges*.go` | unit tests |
+| **1** | Summary + comparison vs last_success | ✅ | M | ~200 | medio | `eval/run.go` CompareSummaries | API compare |
+| **2** | UI Operate Evaluation | ✅ | L | ~600 | medio | `eval-*.astro`, rail Operate | E2E 6 passed |
+| **2** | Schedule presets + ticker | ✅ | M | ~150 | medio | `00075`, `schedule_eval.go` | smoke schedule |
+| **2** | `usage_log` source=eval (+ soft gate) | ✅ | S | ~80 | bajo | usage + `soft_gate.go` | smoke LLM compare |
+| **3** | Target `llm` (completions only) | ⬜ | M | ~250 | medio | eval runner | parity playground |
+| **3** | Judge catalog extensible + custom prompt | ⬜ | M | ~200 | medio | eval judges | custom judge test |
+| **3** | Import desde traces / chat sessions | 📋 | L | ~400 | alto | eval + handlers | diferido |
+| **4** | Continuous eval (muestreo producción) | 📋 | XL | ~800+ | alto | jobs + middleware | Foundry continuous |
+| **4** | CI gate + export informe / CLI | ⬜ | M | ~200 | bajo | CLI + API | `gratiamesh eval run --wait` |
 
-**MVP cerrado = Fases 0–2** (batch agent eval, versionado datasets, comparación, schedule básico).
+**MVP cerrado = Fases 0–2 / Épicas 0–6** (batch agent eval, versionado datasets, comparación, schedule, UI, soft gate).
 
 ---
 
@@ -344,12 +345,14 @@ Import acepta: JSONL, CSV (`query`, `expected_answer`, `expected_behavior`), exp
 
 ## 8. Verificación MVP
 
-- [ ] Import dataset `rag-faq-es` como v1; publicar v2 con +2 filas → runs usan pin correcto.
-- [ ] Suite sobre agente demo → run completa → summary con pass rate y coste.
-- [ ] Segunda run tras cambio prompt → comparison muestra Δ vs baseline.
-- [ ] Schedule dispara run; cancelación respeta job runner.
-- [ ] `usage_log` registra tokens con `source=eval`.
-- [ ] E2E admin: crear suite → run → ver resultados (Playwright).
+- [x] Dataset versionado + publish JSONL; runs pinnean `dataset_version_id` (smoke `smoke-eval-*`).
+- [x] Suite sobre agente demo / leaf → run `completed` → summary pass rate + tokens/coste.
+- [x] Segunda run → `comparison` vs `last_success` (misma suite + misma dataset version).
+- [x] Schedule presets (`15m|1h|6h|24h`) + `next_run_at` ticker (`schedule_eval.go`).
+- [x] `usage_log` con `source=eval` en worker.
+- [x] E2E Operate: `gratia-frontend/e2e/v2/operate-eval.spec.ts` (6 passed).
+- [x] Soft gate: `evalWarning` en agente vinculado si `pass_rate < pass_rate_min`.
+- [x] Smoke LLM compare (Demo Math prompt × 3 modelos; judge `contains` primary).
 
 ---
 

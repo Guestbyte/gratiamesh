@@ -8,6 +8,7 @@
 // Each concrete worker lives in its own worker_*.go file:
 //   - worker_ingest.go       — knowledge document ingest pipeline
 //   - worker_agent_run.go    — placeholder for async agent runs
+//   - worker_eval_run.go     — eval suite runs (agent + judges)
 //   - worker_reconcile.go    — Bifrost providers + LLMs reconciliation
 //   - worker_reindex.go      — embeddings reindex after model change
 //
@@ -41,6 +42,7 @@ const (
 	KindAutoscaleReconcile        = "AutoscaleReconcileJob"
 	KindExportConfig              = "ExportConfigJob"
 	KindWebhookDelivery           = "WebhookDeliveryJob"
+	KindEvalRun                   = "EvalRunJob"
 )
 
 // ErrPermanent marks an error as non-retryable. Wrap with %w so callers can

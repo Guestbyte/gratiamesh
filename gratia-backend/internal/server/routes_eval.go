@@ -207,4 +207,89 @@ func (s *Server) registerEvalRoutes(deps routeDeps) {
 			http.StatusForbidden:    docs.AdminRequired(),
 		},
 	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/eval/suites/{id}/run", deps.withPerm("eval.manage")(http.HandlerFunc(handlers.StartEvalSuiteRun)), &docs.Route{
+		Summary:     "Start eval suite run",
+		Description: "Creates a pending eval run and enqueues EvalRunJob (agent target, ephemeral agentrun per case).",
+		OperationID: "startEvalSuiteRun",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{suiteID},
+		Responses: map[int]docs.Response{
+			http.StatusAccepted:     {Description: "Run accepted", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
+	runID := docs.PathParam("id", "Eval run UUID")
+
+	s.registerRoute(http.MethodGet, "/api/v1/eval/runs", deps.withPerm("eval.read")(http.HandlerFunc(handlers.ListEvalRuns)), &docs.Route{
+		Summary:     "List eval runs",
+		Description: "Optional filters: suite_id, status.",
+		OperationID: "listEvalRuns",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Run list", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/eval/runs/{id}", deps.withPerm("eval.read")(http.HandlerFunc(handlers.GetEvalRun)), &docs.Route{
+		Summary:     "Get eval run",
+		OperationID: "getEvalRun",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{runID},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Run", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/eval/runs/{id}/results", deps.withPerm("eval.read")(http.HandlerFunc(handlers.ListEvalRunResults)), &docs.Route{
+		Summary:     "List eval run results",
+		OperationID: "listEvalRunResults",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{runID},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Per-case results", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/eval/runs/{id}/compare", deps.withPerm("eval.manage")(http.HandlerFunc(handlers.CompareEvalRun)), &docs.Route{
+		Summary:     "Compare eval run to baseline",
+		Description: "Recomputes comparison against an explicit baseline run (same suite + dataset version).",
+		OperationID: "compareEvalRun",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{runID},
+		RequestBody: &docs.RequestBody{Description: "baseline_run_id", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Updated run with comparison", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/eval/suites/{id}/schedule", deps.withPerm("eval.manage")(http.HandlerFunc(handlers.ScheduleEvalSuite)), &docs.Route{
+		Summary:     "Enable or disable eval suite schedule",
+		Description: "Sets schedule_enabled + schedule_cron preset (15m|1h|6h|24h) and next_run_at.",
+		OperationID: "scheduleEvalSuite",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{suiteID},
+		RequestBody: &docs.RequestBody{Description: "enabled + schedule_cron", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Suite schedule updated", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
 }
