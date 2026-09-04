@@ -1,0 +1,481 @@
+package eval
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"sync"
+	"time"
+
+	"gratia/internal/agentrun"
+	"gratia/internal/agents/memory"
+	"gratia/internal/db"
+	"gratia/internal/llmgateway"
+
+	"github.com/cloudwego/eino/schema"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"golang.org/x/sync/errgroup"
+)
+
+// ErrPermanent marks non-retryable eval failures (empty dataset, bad suite, …).
+var ErrPermanent = errors.New("permanent")
+
+// USDPerToken is a rough FinOps estimate for budget caps (not billing).
+const USDPerToken = 0.00001
+
+// RunExecutor executes an eval run (agent cases + judges + summary).
+type RunExecutor struct {
+	Queries *db.Queries
+	JobID   int64
+}
+
+// ExecuteRun processes a pending/running eval run end-to-end.
+func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
+	if e == nil || e.Queries == nil {
+		return fmt.Errorf("%w: nil executor", ErrPermanent)
+	}
+	q := e.Queries
+	run, err := q.GetEvalRunByID(ctx, runID)
+	if err != nil {
+		return fmt.Errorf("%w: get eval run: %v", ErrPermanent, err)
+	}
+	if run.Status == "completed" || run.Status == "cancelled" {
+		return nil
+	}
+
+	suite, err := q.GetEvalSuiteByID(ctx, run.SuiteID)
+	if err != nil {
+		return finishFailed(ctx, q, runID, fmt.Errorf("get suite: %w", err))
+	}
+
+	jobID := pgtype.Int8{}
+	if e.JobID > 0 {
+		jobID = pgtype.Int8{Int64: e.JobID, Valid: true}
+	}
+	if _, err := q.UpdateEvalRunRunning(ctx, db.UpdateEvalRunRunningParams{
+		ID: runID, JobID: jobID,
+	}); err != nil {
+		return fmt.Errorf("mark running: %w", err)
+	}
+
+	var judges []JudgeSpec
+	_ = json.Unmarshal(suite.Judges, &judges)
+	if len(judges) == 0 {
+		judges = DefaultJudges()
+	}
+	var budgets BudgetsSpec
+	_ = json.Unmarshal(suite.Budgets, &budgets)
+	budgets = NormalizeBudgets(budgets)
+	var thresholds ThresholdsSpec
+	_ = json.Unmarshal(suite.Thresholds, &thresholds)
+	thresholds = NormalizeThresholds(thresholds)
+
+	rows, err := q.ListEvalDatasetRowsAll(ctx, run.DatasetVersionID)
+	if err != nil {
+		return finishFailed(ctx, q, runID, fmt.Errorf("list rows: %w", err))
+	}
+	if len(rows) == 0 {
+		return finishFailed(ctx, q, runID, fmt.Errorf("dataset version has no rows"))
+	}
+
+	judgeModel := ResolveJudgeChatModel(ctx, q, suite.JudgeLLMID)
+	needsLLMJudge := false
+	for _, j := range judges {
+		if j.Kind == JudgeLLMAdherence {
+			needsLLMJudge = true
+			break
+		}
+	}
+	if needsLLMJudge && judgeModel == nil {
+		log.Printf("[EvalRun] run_id=%s judge LLM missing; llm_adherence will fail soft", runID)
+	}
+
+	if suite.TargetKind != TargetKindAgent {
+		return finishFailed(ctx, q, runID, fmt.Errorf("target_kind=%s not implemented yet", suite.TargetKind))
+	}
+	if !suite.TargetAgentID.Valid {
+		return finishFailed(ctx, q, runID, fmt.Errorf("suite missing target_agent_id"))
+	}
+	agent, err := q.GetAgentByID(ctx, suite.TargetAgentID.UUID)
+	if err != nil {
+		return finishFailed(ctx, q, runID, fmt.Errorf("get agent: %w", err))
+	}
+	if !agent.Enabled {
+		return finishFailed(ctx, q, runID, fmt.Errorf("agent disabled"))
+	}
+
+	var (
+		mu           sync.Mutex
+		totalTokens  int64
+		totalCost    float64
+		passedCount  int64
+		infraErrors  int64
+		scoredCount  int64
+		skippedCount int64
+		cancelReason string
+	)
+
+	g, gctx := errgroup.WithContext(ctx)
+	g.SetLimit(budgets.Concurrency)
+
+	for _, row := range rows {
+		row := row
+		g.Go(func() error {
+			select {
+			case <-gctx.Done():
+				return gctx.Err()
+			default:
+			}
+
+			mu.Lock()
+			cancelled := cancelReason != ""
+			mu.Unlock()
+			if cancelled {
+				_ = insertSkippedResult(ctx, q, runID, row.ID, "skipped: budget exceeded")
+				mu.Lock()
+				skippedCount++
+				mu.Unlock()
+				return nil
+			}
+
+			caseTimeout := time.Duration(budgets.TimeoutPerCaseSec) * time.Second
+			cctx, cancel := context.WithTimeout(gctx, caseTimeout)
+			defer cancel()
+
+			res := runOneCase(cctx, q, run, agent, judges, judgeModel, thresholds, row)
+
+			mu.Lock()
+			defer mu.Unlock()
+			totalTokens += int64(res.Tokens)
+			totalCost += res.CostUSD
+			if res.InfraError {
+				infraErrors++
+			} else {
+				scoredCount++
+				if res.Passed {
+					passedCount++
+				}
+			}
+			if budgets.MaxTokens != nil && totalTokens >= *budgets.MaxTokens {
+				cancelReason = "max_tokens exceeded"
+			}
+			if budgets.MaxCostUSD > 0 && totalCost >= budgets.MaxCostUSD {
+				cancelReason = "max_cost_usd exceeded"
+			}
+			return nil
+		})
+	}
+	_ = g.Wait()
+
+	status := "completed"
+	errMsg := pgtype.Text{}
+	if cancelReason != "" {
+		status = "cancelled"
+		errMsg = pgtype.Text{String: cancelReason, Valid: true}
+	}
+
+	passRate := 0.0
+	if scoredCount > 0 {
+		passRate = float64(passedCount) / float64(scoredCount)
+	}
+	summary := map[string]any{
+		"cases":          len(rows),
+		"scored":         scoredCount,
+		"passed":         passedCount,
+		"infra_errors":   infraErrors,
+		"skipped":        skippedCount,
+		"pass_rate":      round3(passRate),
+		"total_tokens":   totalTokens,
+		"total_cost_usd": round3(totalCost),
+	}
+	summaryJSON, _ := json.Marshal(summary)
+
+	var baselineID uuid.NullUUID
+	var comparisonJSON []byte
+	baseline, berr := q.FindBaselineEvalRun(ctx, db.FindBaselineEvalRunParams{
+		SuiteID:          suite.ID,
+		DatasetVersionID: run.DatasetVersionID,
+		ID:               runID,
+	})
+	if berr == nil {
+		baselineID = uuid.NullUUID{UUID: baseline.ID, Valid: true}
+		comp := CompareSummaries(baseline.Summary, summaryJSON, thresholds)
+		comparisonJSON, _ = json.Marshal(comp)
+	} else if !errors.Is(berr, pgx.ErrNoRows) {
+		log.Printf("[EvalRun] baseline lookup: %v", berr)
+	}
+
+	_, err = q.UpdateEvalRunFinished(ctx, db.UpdateEvalRunFinishedParams{
+		ID:            runID,
+		Status:        status,
+		Summary:       summaryJSON,
+		Comparison:    comparisonJSON,
+		BaselineRunID: baselineID,
+		TotalTokens:   int32(totalTokens),
+		TotalCostUsd:  numericFromFloat(totalCost),
+		ErrorMessage:  errMsg,
+	})
+	if err != nil {
+		return fmt.Errorf("finish run: %w", err)
+	}
+	log.Printf("[EvalRun] run_id=%s status=%s pass_rate=%.3f tokens=%d", runID, status, passRate, totalTokens)
+	return nil
+}
+
+type caseOutcome struct {
+	Tokens     int
+	CostUSD    float64
+	Passed     bool
+	InfraError bool
+}
+
+func runOneCase(
+	ctx context.Context,
+	q *db.Queries,
+	run db.GratiaEvalRun,
+	agent db.GratiaAgent,
+	judges []JudgeSpec,
+	judgeModel *llmgateway.BifrostChatModel,
+	thresholds ThresholdsSpec,
+	row db.GratiaEvalDatasetRow,
+) caseOutcome {
+	start := time.Now()
+	query := extractQuery(row.Input)
+	expectedAnswer, expectedBehavior := extractExpected(row.Expected)
+	out := caseOutcome{}
+
+	if query == "" {
+		_ = persistResult(ctx, q, run.ID, row.ID, nil, nil, false, 0, 0, 0, "empty query")
+		out.InfraError = true
+		return out
+	}
+
+	store := memory.NewSliceMessageStore([]*schema.Message{
+		{Role: schema.User, Content: query},
+	})
+	ctx, usageAcc := llmgateway.WithUsageAccumulator(ctx)
+	result, err := agentrun.Run(ctx, q, agent, agentrun.Options{
+		SessionID: uuid.Nil,
+		RunID:     uuid.New(),
+		Store:     store,
+	})
+	latency := int(time.Since(start).Milliseconds())
+	tokens := 0
+	if usageAcc != nil {
+		tokens = int(usageAcc.PromptTokens + usageAcc.CompletionTokens)
+	}
+	cost := float64(tokens) * USDPerToken
+	out.Tokens = tokens
+	out.CostUSD = cost
+
+	if run.CreatedBy.Valid && tokens > 0 {
+		recordEvalUsage(ctx, q, run, agent, usageAcc, latency)
+	}
+
+	if err != nil {
+		_ = persistResult(ctx, q, run.ID, row.ID, nil, nil, false, latency, tokens, cost, err.Error())
+		out.InfraError = true
+		return out
+	}
+
+	responseText := ""
+	if result.Message != nil {
+		responseText = result.Message.Content
+	}
+	respJSON, _ := json.Marshal(map[string]any{
+		"content": responseText,
+		"agent":   agent.Name,
+	})
+
+	in := JudgeCaseInput{
+		Query:            query,
+		ExpectedAnswer:   expectedAnswer,
+		ExpectedBehavior: expectedBehavior,
+		Response:         responseText,
+		AdherenceMin:     thresholds.AdherenceMin,
+	}
+	scores := RunDeterministicJudges(judges, in)
+	for _, spec := range judges {
+		if spec.Kind == JudgeLLMAdherence {
+			scores = append(scores, ScoreLLMAdherence(ctx, judgeModel, spec, in))
+		}
+	}
+	judgement := AggregateCasePass(scores, thresholds.AdherenceMin)
+	scoresJSON, _ := MarshalJudgeScores(judgement.Scores)
+	_ = persistResult(ctx, q, run.ID, row.ID, respJSON, scoresJSON, judgement.Passed, latency, tokens, cost, "")
+	out.Passed = judgement.Passed
+	return out
+}
+
+func persistResult(
+	ctx context.Context,
+	q *db.Queries,
+	runID, rowID uuid.UUID,
+	response, scores []byte,
+	passed bool,
+	latencyMs, tokens int,
+	cost float64,
+	errMsg string,
+) error {
+	params := db.CreateEvalRunResultParams{
+		RunID:       runID,
+		RowID:       rowID,
+		Passed:      passed,
+		Tokens:      int32(tokens),
+		CostUsd:     numericFromFloat(cost),
+		Response:    response,
+		JudgeScores: scores,
+	}
+	if latencyMs > 0 {
+		params.LatencyMs = pgtype.Int4{Int32: int32(latencyMs), Valid: true}
+	}
+	if errMsg != "" {
+		params.Error = pgtype.Text{String: errMsg, Valid: true}
+	}
+	if len(params.JudgeScores) == 0 {
+		params.JudgeScores = []byte("[]")
+	}
+	_, err := q.CreateEvalRunResult(ctx, params)
+	return err
+}
+
+func insertSkippedResult(ctx context.Context, q *db.Queries, runID, rowID uuid.UUID, reason string) error {
+	return persistResult(ctx, q, runID, rowID, nil, []byte("[]"), false, 0, 0, 0, reason)
+}
+
+func recordEvalUsage(
+	ctx context.Context,
+	q *db.Queries,
+	run db.GratiaEvalRun,
+	agent db.GratiaAgent,
+	acc *llmgateway.UsageAccumulator,
+	latencyMs int,
+) {
+	if acc == nil || !run.CreatedBy.Valid {
+		return
+	}
+	meta, _ := json.Marshal(map[string]any{
+		"eval_run_id": run.ID.String(),
+		"suite_id":    run.SuiteID.String(),
+	})
+	model := agent.Name
+	llmID := uuid.NullUUID{}
+	if agent.LLMID.Valid {
+		llmID = agent.LLMID
+		if llm, err := q.GetLLMByID(ctx, agent.LLMID.UUID); err == nil {
+			model = llmgateway.ModelLabel(llm.Provider, llm.ModelName, llm.Name)
+		}
+	}
+	_, _ = q.InsertUsageLog(ctx, db.InsertUsageLogParams{
+		UserID:     run.CreatedBy.UUID,
+		LLMID:      llmID,
+		ProviderID: uuid.NullUUID{},
+		Model:      model,
+		Operation:  "chat",
+		TokensIn:   acc.PromptTokens,
+		TokensOut:  acc.CompletionTokens,
+		LatencyMs:  pgtype.Int4{Int32: int32(latencyMs), Valid: latencyMs > 0},
+		Metadata:   meta,
+		StatusCode: pgtype.Int4{Int32: 200, Valid: true},
+		Source:     "eval",
+		AgentID:    uuid.NullUUID{UUID: agent.ID, Valid: true},
+	})
+}
+
+func finishFailed(ctx context.Context, q *db.Queries, runID uuid.UUID, cause error) error {
+	_, _ = q.UpdateEvalRunFinished(ctx, db.UpdateEvalRunFinishedParams{
+		ID:           runID,
+		Status:       "failed",
+		TotalTokens:  0,
+		TotalCostUsd: numericFromFloat(0),
+		ErrorMessage: pgtype.Text{String: cause.Error(), Valid: true},
+	})
+	return fmt.Errorf("%w: %v", ErrPermanent, cause)
+}
+
+func extractQuery(inputJSON []byte) string {
+	var m map[string]any
+	if err := json.Unmarshal(inputJSON, &m); err != nil {
+		return ""
+	}
+	if q, ok := m["query"].(string); ok {
+		return q
+	}
+	return ""
+}
+
+func extractExpected(expectedJSON []byte) (answer, behavior string) {
+	var m map[string]any
+	if err := json.Unmarshal(expectedJSON, &m); err != nil {
+		return "", ""
+	}
+	if a, ok := m["answer"].(string); ok {
+		answer = a
+	}
+	if a, ok := m["expected_answer"].(string); ok && answer == "" {
+		answer = a
+	}
+	if b, ok := m["expected_behavior"].(string); ok {
+		behavior = b
+	}
+	return answer, behavior
+}
+
+func numericFromFloat(v float64) pgtype.Numeric {
+	var n pgtype.Numeric
+	_ = n.Scan(fmt.Sprintf("%.6f", v))
+	return n
+}
+
+// CompareSummaries builds baseline vs current comparison JSON (grill §9.7 / §9.10).
+func CompareSummaries(baselineSummary, current []byte, th ThresholdsSpec) map[string]any {
+	th = NormalizeThresholds(th)
+	bRate := summaryPassRate(baselineSummary)
+	cRate := summaryPassRate(current)
+	deltaPP := (cRate - bRate) * 100
+	return map[string]any{
+		"baseline_pass_rate":    round3(bRate),
+		"pass_rate":             round3(cRate),
+		"delta_pp":              round3(deltaPP),
+		"regression":            deltaPP <= -th.RegressionDeltaPP,
+		"regression_delta_pp":   th.RegressionDeltaPP,
+	}
+}
+
+func summaryPassRate(raw []byte) float64 {
+	if len(raw) == 0 {
+		return 0
+	}
+	var m map[string]any
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return 0
+	}
+	switch v := m["pass_rate"].(type) {
+	case float64:
+		return v
+	case json.Number:
+		f, _ := v.Float64()
+		return f
+	default:
+		return 0
+	}
+}
+
+// BuildTargetSnapshot captures agent identity for the run row.
+func BuildTargetSnapshot(agent db.GratiaAgent) []byte {
+	snap := map[string]any{
+		"target_kind": TargetKindAgent,
+		"agent_id":    agent.ID.String(),
+		"agent_name":  agent.Name,
+		"indicator":   agent.Indicator,
+	}
+	if agent.LLMID.Valid {
+		snap["llm_id"] = agent.LLMID.UUID.String()
+	}
+	b, _ := json.Marshal(snap)
+	return b
+}

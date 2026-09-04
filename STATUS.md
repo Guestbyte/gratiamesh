@@ -1,13 +1,14 @@
 # Estado Actual — GratiaMesh
 
-> Última actualización: **2026-08-27**
-> Migraciones Goose: **00058** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
+> Última actualización: **2026-09-05**
+> Migraciones Goose: **00075** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
 
 ## TL;DR
 
 - **Stack local:** `cd deploy/k3s-dev && make dev` → https://gratiamesh.local, login `root` / `root`
 - **Seed demo:** `make seed` (en `deploy/k3s-dev/`; requiere `OPENROUTER_API_KEY` en `.env`) — opcional; el copiloto `gratia-assistant` se asegura en cada arranque (`platformassist.Ensure`)
 - **Plataforma Go** (pods api + worker, `GRATIA_ROLE`) con UI Astro embebida en api (`make frontend-embed` tras cambios en `gratia-frontend/src/`)
+- **Agent / model evaluation (MVP cerrado · Épicas 0–6):** datasets versionados, suites, runs async (`KindEvalRun`), judges (exact/contains/similarity/`llm_adherence`), compare vs last success, schedule presets, soft gate en agente, UI Operate `/v2/operate/eval-*`. Plan: [`docs/PLAN_AGENT_EVALUATION.md`](docs/PLAN_AGENT_EVALUATION.md). E2E: `e2e/v2/operate-eval.spec.ts`.
 - **Autoscaler interno (MVP cerrado · fases 0–4):** job `AutoscaleReconcileJob` escala **worker** (cola), **sandbox** (invokes) y **api** (HTTP p95/RPS/5xx). Kill-switch + dry-run en Settings. Operate → eventos. Prometheus `gratiamesh_autoscaling_*`. Default **off**. **No combinar** con HPA/KEDA Helm. Tests: `go test ./internal/autoscaling/` (+ PG). Plan: [`docs/PLAN_INTERNAL_AUTOSCALER.md`](docs/PLAN_INTERNAL_AUTOSCALER.md). Fase 5 vertical aplazada (FinOps).
 - **UI v2 (en curso):** shell Alpine + tokens `--g2-*` en `/v2/…` (Build / Discover / Operate / Manage). i18n EN/ES chrome ✅ (home/hubs/lists/sandboxes/playground); formularios ⬜. Coexiste con v1 (`/admin/…`). Sandboxes: https://gratiamesh.local/v2/build/sandboxes · plan UI: [`gratia-frontend/docs/UI_PLAN.md`](gratia-frontend/docs/UI_PLAN.md). **Widget assistant admin** en `V2Layout` (FAB + chat rico, adjuntos imagen, render markdown) ✅ · E2E 4 passed · [`docs/ASSISTANT_WIDGET_PLAN.md`](docs/ASSISTANT_WIDGET_PLAN.md)
 - **MCP sandboxes (plataforma):** operator K8s + runners **Python / Node / Go** (Go con imagen prebuilt `gratiamesh-mcp-go:local`), publish/deploy/test/logs, undeploy al borrar, seed PoC (`add`/`fetch_post`/`fibonacci`/`workload`). Docs: [`SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) · plan: [`SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md)
@@ -22,6 +23,23 @@
 - **Observabilidad:** Langfuse OTLP (opt-in) · Prometheus `/metrics` con `rag_*` + `gratiamesh_guardrail_blocks_total` + `gratiamesh_agent_doomloop_detected_total`
 - **Roadmap fuentes:** [`docs/KNOWLEDGE_SOURCES_PLAN.md`](docs/KNOWLEDGE_SOURCES_PLAN.md)
 - **Copiloto admin:** agente `gratia-assistant` + tools `tool_type=platform` (CRUD tools/groups/tags/knowledge/MCP/sandboxes, métricas, reindex/jobs, `audit_events`). Doc: [`docs/PLATFORM_ASSISTANT.md`](docs/PLATFORM_ASSISTANT.md)
+
+---
+
+## Avance reciente (2026-09-05) — Agent / model evaluation (MVP)
+
+| Área | Entregado |
+|------|-----------|
+| **Datasets versionados** | `eval_datasets` + versions + rows JSONB · import JSONL/CSV · caps UI/API · mig **00072–00073** |
+| **Eval suites** | Target agent, judges, budgets, thresholds, pin dataset, link agente `eval_suite_id` |
+| **Eval runs** | Job `KindEvalRun` · ephemeral `agentrun` · results por caso · summary + baseline compare · mig **00074** |
+| **Judges** | `exact_match`, `contains`, `similarity`, `llm_adherence` (+ judge LLM suite/settings) |
+| **Schedule** | Presets `15m\|1h\|6h\|24h` + `next_run_at` ticker · mig **00075** |
+| **Soft gate** | `evalWarning` en GET/PUT agente si suite falla `pass_rate_min` (no bloquea save) |
+| **UI Operate** | `/v2/operate/eval-datasets`, `eval-suites`, `eval-runs` + overview shortcut · i18n |
+| **Tests** | Unit judges/soft_gate · E2E `operate-eval.spec.ts` (6) · smoke LLM compare local |
+
+Plan: [`docs/PLAN_AGENT_EVALUATION.md`](docs/PLAN_AGENT_EVALUATION.md). Post-MVP: target `llm`, judge catalog, continuous eval, CLI.
 
 ---
 

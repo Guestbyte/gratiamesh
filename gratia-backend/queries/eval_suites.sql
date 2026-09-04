@@ -65,3 +65,27 @@ SET eval_suite_id = sqlc.narg('eval_suite_id'),
     updated_at = now()
 WHERE id = sqlc.arg('id')
 RETURNING *;
+
+-- name: ListDueEvalSuites :many
+SELECT * FROM gratia.eval_suites
+WHERE schedule_enabled = true
+  AND next_run_at IS NOT NULL
+  AND next_run_at <= now()
+ORDER BY next_run_at ASC
+LIMIT $1;
+
+-- name: UpdateEvalSuiteNextRun :one
+UPDATE gratia.eval_suites
+SET next_run_at = $2,
+    updated_at = now()
+WHERE id = $1
+RETURNING *;
+
+-- name: UpdateEvalSuiteSchedule :one
+UPDATE gratia.eval_suites
+SET schedule_cron = $2,
+    schedule_enabled = $3,
+    next_run_at = $4,
+    updated_at = now()
+WHERE id = $1
+RETURNING *;

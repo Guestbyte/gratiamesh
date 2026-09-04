@@ -338,6 +338,20 @@ Plan: `.omo/plans/gratiamesh-refactor-plan.md` · **Paralelo con Murcia Fase 2**
 
 ---
 
+## Agent / model evaluation (MVP Épicas 0–6 · 2026-09-05)
+
+| Ítem | Plan | Nota |
+|------|------|------|
+| Datasets versionados + publish JSONL/CSV | E0 | ✅ mig `00072–00073` · API `/api/v1/eval/datasets` |
+| Eval suites + link agente | E1 | ✅ CRUD + `eval_suite_id` |
+| Runs async + judges + summary/compare | E2–E3 | ✅ `KindEvalRun` · mig `00074` · compare same-suite |
+| Schedule presets + soft gate | E4 / E6 | ✅ mig `00075` · `evalWarning` en agente |
+| UI Operate + E2E | E5 | ✅ `/v2/operate/eval-*` · `e2e/v2/operate-eval.spec.ts` (6) |
+
+Plan: [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md). **Post-MVP:** target `llm`, judge catalog, continuous eval, CLI `eval run`.
+
+---
+
 ## Historial de archivo
 
 | **2026-08-18** | Responses API W1–W4 archivado en `TODO_DONE` |
@@ -345,3 +359,4 @@ Plan: `.omo/plans/gratiamesh-refactor-plan.md` · **Paralelo con Murcia Fase 2**
 | **2026-08-27** | Autoscaler interno MVP cerrado (fase 4 + tests/smoke verificados) |
 | **2026-08-26** | Admin assistant widget UI v2 |
 | **2026-08-27** | End-user chat MVP P0–P2 + alias API `/chat` |
+| **2026-09-05** | Agent/model evaluation MVP (Épicas 0–6) |

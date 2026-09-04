@@ -27,4 +27,5 @@ var KnownKinds = []KindMeta{
 	{Kind: "AutoscaleReconcileJob", Description: "Internal autoscaler: analyze queue/resources and scale Deployments"},
 	{Kind: "ExportConfigJob", Description: "Build config definition bundle and store under exports/ prefix"},
 	{Kind: "WebhookDeliveryJob", Description: "Signed outbound webhook HTTP delivery"},
+	{Kind: "EvalRunJob", Description: "Execute eval suite: agentrun per case + judges + summary"},
 }

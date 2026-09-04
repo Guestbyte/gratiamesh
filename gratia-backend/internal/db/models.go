@@ -504,28 +504,67 @@ type GratiaEvalDatasetVersion struct {
 	PublishedBy uuid.UUID          `db:"published_by" json:"publishedBy"`
 }
 
+// One evaluation execution of a suite against a pinned dataset version.
+type GratiaEvalRun struct {
+	ID               uuid.UUID          `db:"id" json:"id"`
+	SuiteID          uuid.UUID          `db:"suite_id" json:"suiteId"`
+	Status           string             `db:"status" json:"status"`
+	DatasetVersionID uuid.UUID          `db:"dataset_version_id" json:"datasetVersionId"`
+	TargetSnapshot   []byte             `db:"target_snapshot" json:"targetSnapshot"`
+	BaselineRunID    uuid.NullUUID      `db:"baseline_run_id" json:"baselineRunId"`
+	TriggeredBy      string             `db:"triggered_by" json:"triggeredBy"`
+	Summary          []byte             `db:"summary" json:"summary"`
+	Comparison       []byte             `db:"comparison" json:"comparison"`
+	TotalTokens      int32              `db:"total_tokens" json:"totalTokens"`
+	TotalCostUsd     pgtype.Numeric     `db:"total_cost_usd" json:"totalCostUsd"`
+	ErrorMessage     pgtype.Text        `db:"error_message" json:"errorMessage"`
+	JobID            pgtype.Int8        `db:"job_id" json:"jobId"`
+	StartedAt        pgtype.Timestamptz `db:"started_at" json:"startedAt"`
+	FinishedAt       pgtype.Timestamptz `db:"finished_at" json:"finishedAt"`
+	CreatedBy        uuid.NullUUID      `db:"created_by" json:"createdBy"`
+	CreatedAt        pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
+// Per-case agent response and judge scores for an eval run.
+type GratiaEvalRunResult struct {
+	ID          uuid.UUID          `db:"id" json:"id"`
+	RunID       uuid.UUID          `db:"run_id" json:"runId"`
+	RowID       uuid.UUID          `db:"row_id" json:"rowId"`
+	Response    []byte             `db:"response" json:"response"`
+	JudgeScores []byte             `db:"judge_scores" json:"judgeScores"`
+	Passed      bool               `db:"passed" json:"passed"`
+	LatencyMs   pgtype.Int4        `db:"latency_ms" json:"latencyMs"`
+	Tokens      int32              `db:"tokens" json:"tokens"`
+	CostUsd     pgtype.Numeric     `db:"cost_usd" json:"costUsd"`
+	Error       pgtype.Text        `db:"error" json:"error"`
+	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
 // Reusable evaluation config: dataset pin/latest + agent/llm target + judges + budgets.
 type GratiaEvalSuite struct {
-	ID                      uuid.UUID          `db:"id" json:"id"`
-	Name                    string             `db:"name" json:"name"`
-	Description             string             `db:"description" json:"description"`
-	DatasetID               uuid.UUID          `db:"dataset_id" json:"datasetId"`
-	PinnedDatasetVersionID  uuid.UUID          `db:"pinned_dataset_version_id" json:"pinnedDatasetVersionId"`
-	UseLatestDatasetVersion bool               `db:"use_latest_dataset_version" json:"useLatestDatasetVersion"`
-	TargetKind              string             `db:"target_kind" json:"targetKind"`
-	TargetAgentID           uuid.NullUUID      `db:"target_agent_id" json:"targetAgentId"`
-	TargetLLMID             uuid.NullUUID      `db:"target_llm_id" json:"targetLlmId"`
-	TargetOverrides         []byte             `db:"target_overrides" json:"targetOverrides"`
-	JudgeLLMID              uuid.NullUUID      `db:"judge_llm_id" json:"judgeLlmId"`
-	Judges                  []byte             `db:"judges" json:"judges"`
-	Budgets                 []byte             `db:"budgets" json:"budgets"`
-	Thresholds              []byte             `db:"thresholds" json:"thresholds"`
-	CompareBaseline         string             `db:"compare_baseline" json:"compareBaseline"`
-	ScheduleCron            pgtype.Text        `db:"schedule_cron" json:"scheduleCron"`
-	ScheduleEnabled         bool               `db:"schedule_enabled" json:"scheduleEnabled"`
-	CreatedBy               uuid.UUID          `db:"created_by" json:"createdBy"`
-	CreatedAt               pgtype.Timestamptz `db:"created_at" json:"createdAt"`
-	UpdatedAt               pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	ID                      uuid.UUID     `db:"id" json:"id"`
+	Name                    string        `db:"name" json:"name"`
+	Description             string        `db:"description" json:"description"`
+	DatasetID               uuid.UUID     `db:"dataset_id" json:"datasetId"`
+	PinnedDatasetVersionID  uuid.UUID     `db:"pinned_dataset_version_id" json:"pinnedDatasetVersionId"`
+	UseLatestDatasetVersion bool          `db:"use_latest_dataset_version" json:"useLatestDatasetVersion"`
+	TargetKind              string        `db:"target_kind" json:"targetKind"`
+	TargetAgentID           uuid.NullUUID `db:"target_agent_id" json:"targetAgentId"`
+	TargetLLMID             uuid.NullUUID `db:"target_llm_id" json:"targetLlmId"`
+	TargetOverrides         []byte        `db:"target_overrides" json:"targetOverrides"`
+	JudgeLLMID              uuid.NullUUID `db:"judge_llm_id" json:"judgeLlmId"`
+	Judges                  []byte        `db:"judges" json:"judges"`
+	Budgets                 []byte        `db:"budgets" json:"budgets"`
+	Thresholds              []byte        `db:"thresholds" json:"thresholds"`
+	CompareBaseline         string        `db:"compare_baseline" json:"compareBaseline"`
+	// Schedule preset (15m|1h|6h|24h). Named cron historically; MVP uses duration presets.
+	ScheduleCron    pgtype.Text        `db:"schedule_cron" json:"scheduleCron"`
+	ScheduleEnabled bool               `db:"schedule_enabled" json:"scheduleEnabled"`
+	CreatedBy       uuid.UUID          `db:"created_by" json:"createdBy"`
+	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	// Next scheduled eval run; advanced by the schedule ticker after enqueue.
+	NextRunAt pgtype.Timestamptz `db:"next_run_at" json:"nextRunAt"`
 }
 
 type GratiaFailedJob struct {

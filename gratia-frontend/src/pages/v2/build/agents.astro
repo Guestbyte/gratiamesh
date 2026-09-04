@@ -910,6 +910,15 @@ export const prerender = true;
               this.error = data.error || 'Could not save the agent.';
               return;
             }
+            const saved = await res.json().catch(() => ({}));
+            if (saved && saved.evalWarning && saved.evalWarning.message) {
+              await window.sofiaConfirm({
+                title: 'Eval soft warning',
+                message: saved.evalWarning.message,
+                confirmText: 'OK',
+                infoOnly: true,
+              });
+            }
             this.modalOpen = false;
             await this.load();
           } catch (_e) {

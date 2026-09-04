@@ -37,7 +37,7 @@ INSERT INTO gratia.eval_suites (
     COALESCE($17::jsonb, '{}'::jsonb),
     $10, $11, $12, $13
 )
-RETURNING id, name, description, dataset_id, pinned_dataset_version_id, use_latest_dataset_version, target_kind, target_agent_id, target_llm_id, target_overrides, judge_llm_id, judges, budgets, thresholds, compare_baseline, schedule_cron, schedule_enabled, created_by, created_at, updated_at
+RETURNING id, name, description, dataset_id, pinned_dataset_version_id, use_latest_dataset_version, target_kind, target_agent_id, target_llm_id, target_overrides, judge_llm_id, judges, budgets, thresholds, compare_baseline, schedule_cron, schedule_enabled, created_by, created_at, updated_at, next_run_at
 `
 
 type CreateEvalSuiteParams struct {
@@ -102,6 +102,7 @@ func (q *Queries) CreateEvalSuite(ctx context.Context, arg CreateEvalSuiteParams
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NextRunAt,
 	)
 	return i, err
 }
@@ -116,7 +117,7 @@ func (q *Queries) DeleteEvalSuite(ctx context.Context, id uuid.UUID) error {
 }
 
 const getEvalSuiteByID = `-- name: GetEvalSuiteByID :one
-SELECT id, name, description, dataset_id, pinned_dataset_version_id, use_latest_dataset_version, target_kind, target_agent_id, target_llm_id, target_overrides, judge_llm_id, judges, budgets, thresholds, compare_baseline, schedule_cron, schedule_enabled, created_by, created_at, updated_at FROM gratia.eval_suites WHERE id = $1
+SELECT id, name, description, dataset_id, pinned_dataset_version_id, use_latest_dataset_version, target_kind, target_agent_id, target_llm_id, target_overrides, judge_llm_id, judges, budgets, thresholds, compare_baseline, schedule_cron, schedule_enabled, created_by, created_at, updated_at, next_run_at FROM gratia.eval_suites WHERE id = $1
 `
 
 func (q *Queries) GetEvalSuiteByID(ctx context.Context, id uuid.UUID) (GratiaEvalSuite, error) {
@@ -143,12 +144,13 @@ func (q *Queries) GetEvalSuiteByID(ctx context.Context, id uuid.UUID) (GratiaEva
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NextRunAt,
 	)
 	return i, err
 }
 
 const getEvalSuiteByName = `-- name: GetEvalSuiteByName :one
-SELECT id, name, description, dataset_id, pinned_dataset_version_id, use_latest_dataset_version, target_kind, target_agent_id, target_llm_id, target_overrides, judge_llm_id, judges, budgets, thresholds, compare_baseline, schedule_cron, schedule_enabled, created_by, created_at, updated_at FROM gratia.eval_suites WHERE name = $1
+SELECT id, name, description, dataset_id, pinned_dataset_version_id, use_latest_dataset_version, target_kind, target_agent_id, target_llm_id, target_overrides, judge_llm_id, judges, budgets, thresholds, compare_baseline, schedule_cron, schedule_enabled, created_by, created_at, updated_at, next_run_at FROM gratia.eval_suites WHERE name = $1
 `
 
 func (q *Queries) GetEvalSuiteByName(ctx context.Context, name string) (GratiaEvalSuite, error) {
@@ -175,6 +177,7 @@ func (q *Queries) GetEvalSuiteByName(ctx context.Context, name string) (GratiaEv
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NextRunAt,
 	)
 	return i, err
 }
@@ -193,8 +196,59 @@ func (q *Queries) LatestEvalDatasetVersionID(ctx context.Context, datasetID uuid
 	return id, err
 }
 
+const listDueEvalSuites = `-- name: ListDueEvalSuites :many
+SELECT id, name, description, dataset_id, pinned_dataset_version_id, use_latest_dataset_version, target_kind, target_agent_id, target_llm_id, target_overrides, judge_llm_id, judges, budgets, thresholds, compare_baseline, schedule_cron, schedule_enabled, created_by, created_at, updated_at, next_run_at FROM gratia.eval_suites
+WHERE schedule_enabled = true
+  AND next_run_at IS NOT NULL
+  AND next_run_at <= now()
+ORDER BY next_run_at ASC
+LIMIT $1
+`
+
+func (q *Queries) ListDueEvalSuites(ctx context.Context, limit int32) ([]GratiaEvalSuite, error) {
+	rows, err := q.db.Query(ctx, listDueEvalSuites, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaEvalSuite{}
+	for rows.Next() {
+		var i GratiaEvalSuite
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Description,
+			&i.DatasetID,
+			&i.PinnedDatasetVersionID,
+			&i.UseLatestDatasetVersion,
+			&i.TargetKind,
+			&i.TargetAgentID,
+			&i.TargetLLMID,
+			&i.TargetOverrides,
+			&i.JudgeLLMID,
+			&i.Judges,
+			&i.Budgets,
+			&i.Thresholds,
+			&i.CompareBaseline,
+			&i.ScheduleCron,
+			&i.ScheduleEnabled,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.NextRunAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEvalSuites = `-- name: ListEvalSuites :many
-SELECT id, name, description, dataset_id, pinned_dataset_version_id, use_latest_dataset_version, target_kind, target_agent_id, target_llm_id, target_overrides, judge_llm_id, judges, budgets, thresholds, compare_baseline, schedule_cron, schedule_enabled, created_by, created_at, updated_at FROM gratia.eval_suites
+SELECT id, name, description, dataset_id, pinned_dataset_version_id, use_latest_dataset_version, target_kind, target_agent_id, target_llm_id, target_overrides, judge_llm_id, judges, budgets, thresholds, compare_baseline, schedule_cron, schedule_enabled, created_by, created_at, updated_at, next_run_at FROM gratia.eval_suites
 ORDER BY created_at DESC
 LIMIT $1 OFFSET $2
 `
@@ -234,6 +288,7 @@ func (q *Queries) ListEvalSuites(ctx context.Context, arg ListEvalSuitesParams) 
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.NextRunAt,
 		); err != nil {
 			return nil, err
 		}
@@ -312,7 +367,7 @@ SET name = $2,
     schedule_enabled = $13,
     updated_at = now()
 WHERE id = $1
-RETURNING id, name, description, dataset_id, pinned_dataset_version_id, use_latest_dataset_version, target_kind, target_agent_id, target_llm_id, target_overrides, judge_llm_id, judges, budgets, thresholds, compare_baseline, schedule_cron, schedule_enabled, created_by, created_at, updated_at
+RETURNING id, name, description, dataset_id, pinned_dataset_version_id, use_latest_dataset_version, target_kind, target_agent_id, target_llm_id, target_overrides, judge_llm_id, judges, budgets, thresholds, compare_baseline, schedule_cron, schedule_enabled, created_by, created_at, updated_at, next_run_at
 `
 
 type UpdateEvalSuiteParams struct {
@@ -377,6 +432,100 @@ func (q *Queries) UpdateEvalSuite(ctx context.Context, arg UpdateEvalSuiteParams
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NextRunAt,
+	)
+	return i, err
+}
+
+const updateEvalSuiteNextRun = `-- name: UpdateEvalSuiteNextRun :one
+UPDATE gratia.eval_suites
+SET next_run_at = $2,
+    updated_at = now()
+WHERE id = $1
+RETURNING id, name, description, dataset_id, pinned_dataset_version_id, use_latest_dataset_version, target_kind, target_agent_id, target_llm_id, target_overrides, judge_llm_id, judges, budgets, thresholds, compare_baseline, schedule_cron, schedule_enabled, created_by, created_at, updated_at, next_run_at
+`
+
+type UpdateEvalSuiteNextRunParams struct {
+	ID        uuid.UUID          `db:"id" json:"id"`
+	NextRunAt pgtype.Timestamptz `db:"next_run_at" json:"nextRunAt"`
+}
+
+func (q *Queries) UpdateEvalSuiteNextRun(ctx context.Context, arg UpdateEvalSuiteNextRunParams) (GratiaEvalSuite, error) {
+	row := q.db.QueryRow(ctx, updateEvalSuiteNextRun, arg.ID, arg.NextRunAt)
+	var i GratiaEvalSuite
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.DatasetID,
+		&i.PinnedDatasetVersionID,
+		&i.UseLatestDatasetVersion,
+		&i.TargetKind,
+		&i.TargetAgentID,
+		&i.TargetLLMID,
+		&i.TargetOverrides,
+		&i.JudgeLLMID,
+		&i.Judges,
+		&i.Budgets,
+		&i.Thresholds,
+		&i.CompareBaseline,
+		&i.ScheduleCron,
+		&i.ScheduleEnabled,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.NextRunAt,
+	)
+	return i, err
+}
+
+const updateEvalSuiteSchedule = `-- name: UpdateEvalSuiteSchedule :one
+UPDATE gratia.eval_suites
+SET schedule_cron = $2,
+    schedule_enabled = $3,
+    next_run_at = $4,
+    updated_at = now()
+WHERE id = $1
+RETURNING id, name, description, dataset_id, pinned_dataset_version_id, use_latest_dataset_version, target_kind, target_agent_id, target_llm_id, target_overrides, judge_llm_id, judges, budgets, thresholds, compare_baseline, schedule_cron, schedule_enabled, created_by, created_at, updated_at, next_run_at
+`
+
+type UpdateEvalSuiteScheduleParams struct {
+	ID              uuid.UUID          `db:"id" json:"id"`
+	ScheduleCron    pgtype.Text        `db:"schedule_cron" json:"scheduleCron"`
+	ScheduleEnabled bool               `db:"schedule_enabled" json:"scheduleEnabled"`
+	NextRunAt       pgtype.Timestamptz `db:"next_run_at" json:"nextRunAt"`
+}
+
+func (q *Queries) UpdateEvalSuiteSchedule(ctx context.Context, arg UpdateEvalSuiteScheduleParams) (GratiaEvalSuite, error) {
+	row := q.db.QueryRow(ctx, updateEvalSuiteSchedule,
+		arg.ID,
+		arg.ScheduleCron,
+		arg.ScheduleEnabled,
+		arg.NextRunAt,
+	)
+	var i GratiaEvalSuite
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.DatasetID,
+		&i.PinnedDatasetVersionID,
+		&i.UseLatestDatasetVersion,
+		&i.TargetKind,
+		&i.TargetAgentID,
+		&i.TargetLLMID,
+		&i.TargetOverrides,
+		&i.JudgeLLMID,
+		&i.Judges,
+		&i.Budgets,
+		&i.Thresholds,
+		&i.CompareBaseline,
+		&i.ScheduleCron,
+		&i.ScheduleEnabled,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.NextRunAt,
 	)
 	return i, err
 }

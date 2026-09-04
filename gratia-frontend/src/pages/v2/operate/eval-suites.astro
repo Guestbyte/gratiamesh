@@ -1,0 +1,711 @@
+---
+import V2Layout from '@layouts/V2Layout.astro';
+import PageStyles from '@components/v2/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<V2Layout title="Eval suites" activeSection="Operate" activeRail="EvalSuites">
+  <PageStyles />
+  <div class="g2-page" x-data="g2EvalSuites()" x-init="boot()">
+    <header class="g2-page__header">
+      <div>
+        <h1 class="g2-page__title" x-text="t('eval.suitesTitle', 'Eval suites')"></h1>
+        <p class="g2-page__sub" x-text="t('eval.suitesSubtitle', 'Reusable evaluation configs: dataset pin, target agent, judges and schedule.')"></p>
+      </div>
+      <div class="g2-header-actions">
+        <a class="g2-btn" href="/v2/operate/eval-datasets" data-testid="v2-eval-suites-link-datasets" x-text="t('eval.evalDatasets', 'Eval datasets')"></a>
+        <a class="g2-btn" href="/v2/operate/eval-runs" data-testid="v2-eval-suites-link-runs" x-text="t('eval.evalRuns', 'Eval runs')"></a>
+        <button type="button" class="g2-btn" @click="load()" :disabled="loading" data-testid="v2-eval-suites-refresh">⟳ <span x-text="t('common.refresh', 'Refresh')"></span></button>
+        <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-eval-suites-create">+ <span x-text="t('eval.createSuite', 'Create suite')"></span></button>
+      </div>
+    </header>
+
+    <p class="g2-page__sub" x-show="msg" x-text="msg" data-testid="v2-eval-suites-msg"></p>
+
+    <div class="g2-toolbar">
+      <div class="g2-toolbar__search">
+        <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
+        <input x-model="q" type="search" class="g2-input" :placeholder="t('eval.filterSuites', 'Filter by name…')" data-testid="v2-eval-suites-search" />
+      </div>
+      <span class="g2-toolbar__count" x-text="t('eval.suiteCount', '{n} suites', { n: filtered.length })"></span>
+    </div>
+
+    <div class="g2-table-wrap">
+      <div x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
+      <table x-show="!loading && filtered.length" class="g2-table" data-testid="v2-eval-suites-table">
+        <thead>
+          <tr>
+            <th x-text="t('common.name', 'Name')"></th>
+            <th x-text="t('eval.target', 'Target')"></th>
+            <th x-text="t('eval.schedule', 'Schedule')"></th>
+            <th x-text="t('eval.updated', 'Updated')"></th>
+            <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="row in filtered" :key="row.id">
+            <tr>
+              <td><button type="button" class="g2-linkish" @click="openDetail(row)" x-text="row.name" data-testid="v2-eval-suites-name"></button></td>
+              <td class="g2-cell-muted" x-text="targetLabel(row)"></td>
+              <td>
+                <span class="g2-badge" :class="row.schedule_enabled ? 'g2-badge--success' : 'g2-badge--neutral'"
+                  x-text="row.schedule_enabled ? (row.schedule_cron || 'on') : t('common.disabled', 'Disabled')"></span>
+              </td>
+              <td class="g2-cell-muted" x-text="fmtDate(row.updated_at)"></td>
+              <td class="g2-table__td-actions">
+                <button type="button" class="g2-icon-btn" :title="t('eval.runEvaluation', 'Run evaluation')" @click="runSuite(row)" data-testid="v2-eval-suites-run">▶</button>
+                <button type="button" class="g2-icon-btn" :title="t('eval.schedule', 'Schedule')" @click="openSchedule(row)" data-testid="v2-eval-suites-schedule">⏱</button>
+                <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="deleteSuite(row)" data-testid="v2-eval-suites-delete">🗑</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <p x-show="!loading && !filtered.length" class="g2-empty" x-text="items.length ? t('eval.noSuiteMatch', 'No suites match.') : t('eval.suitesEmpty', 'No eval suites yet.')"></p>
+    </div>
+
+    <!-- Create / edit -->
+    <div x-show="formOpen" x-cloak class="g2-overlay" @click.self="formOpen = false">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" data-testid="v2-eval-suites-form">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="editing ? t('eval.editSuite', 'Edit suite') : t('eval.createSuite', 'Create suite')"></h2>
+          <button type="button" class="g2-icon-btn" @click="formOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
+        </header>
+        <div class="g2-dialog__body">
+          <p class="g2-field__hint" x-show="formError" x-text="formError" style="color:var(--g2-danger, #b91c1c)"></p>
+          <div class="g2-form-grid">
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label" x-text="t('common.name', 'Name')"></span>
+              <input class="g2-input" x-model="form.name" maxlength="128" data-testid="v2-eval-suites-form-name" />
+            </label>
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label" x-text="t('common.description', 'Description')"></span>
+              <textarea class="g2-input" rows="2" x-model="form.description" data-testid="v2-eval-suites-form-desc"></textarea>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('eval.dataset', 'Dataset')"></span>
+              <select class="g2-input g2-input--select" x-model="form.dataset_id" @change="onDatasetChange()" data-testid="v2-eval-suites-form-dataset">
+                <option value="" x-text="t('eval.selectDataset', 'Select dataset…')"></option>
+                <template x-for="d in datasets" :key="d.id">
+                  <option :value="d.id" x-text="d.name"></option>
+                </template>
+              </select>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('eval.pinnedVersion', 'Pinned dataset version')"></span>
+              <select class="g2-input g2-input--select" x-model="form.pinned_dataset_version_id" :disabled="!versions.length" data-testid="v2-eval-suites-form-version">
+                <option value="" x-text="versions.length ? t('eval.selectVersion', 'Select version…') : t('eval.noVersions', 'No versions yet')"></option>
+                <template x-for="v in versions" :key="v.id">
+                  <option :value="v.id" x-text="'v' + v.version + ' · ' + v.stage + ' · ' + v.row_count + ' rows'"></option>
+                </template>
+              </select>
+              <span class="g2-field__hint" x-text="t('eval.pinnedHint', 'Required by API even when using latest; acts as fallback pin.')"></span>
+            </label>
+            <label class="g2-field g2-field--span" style="display:flex;align-items:center;gap:0.5rem">
+              <input type="checkbox" x-model="form.use_latest_dataset_version" data-testid="v2-eval-suites-form-latest" />
+              <span x-text="t('eval.useLatest', 'Use latest dataset version at run time')"></span>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('eval.targetAgent', 'Target agent')"></span>
+              <select class="g2-input g2-input--select" x-model="form.target_agent_id" data-testid="v2-eval-suites-form-agent">
+                <option value="" x-text="t('eval.selectAgent', 'Select agent…')"></option>
+                <template x-for="a in agents" :key="a.id">
+                  <option :value="a.id" x-text="a.name"></option>
+                </template>
+              </select>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('eval.judgeLlm', 'Judge LLM (optional)')"></span>
+              <select class="g2-input g2-input--select" x-model="form.judge_llm_id" data-testid="v2-eval-suites-form-judge">
+                <option value="" x-text="t('eval.noJudgeLlm', 'Default / none')"></option>
+                <template x-for="l in llms" :key="l.id">
+                  <option :value="l.id" x-text="l.name || l.id"></option>
+                </template>
+              </select>
+            </label>
+
+            <div class="g2-field g2-field--span" data-testid="v2-eval-suites-form-judges">
+              <span class="g2-field__label" x-text="t('eval.judges', 'Judges')"></span>
+              <p class="g2-field__hint" x-text="t('eval.judgesHint', 'Select at least one. llm_adherence is primary when checked; otherwise the first checked.')"></p>
+              <div style="display:flex;flex-wrap:wrap;gap:0.75rem 1.25rem;margin-top:0.35rem">
+                <label style="display:flex;align-items:center;gap:0.4rem">
+                  <input type="checkbox" x-model="form.judgeKinds.exact_match" />
+                  <span>exact_match</span>
+                </label>
+                <label style="display:flex;align-items:center;gap:0.4rem">
+                  <input type="checkbox" x-model="form.judgeKinds.contains" />
+                  <span>contains</span>
+                </label>
+                <label style="display:flex;align-items:center;gap:0.4rem">
+                  <input type="checkbox" x-model="form.judgeKinds.similarity" />
+                  <span>similarity</span>
+                </label>
+                <label style="display:flex;align-items:center;gap:0.4rem">
+                  <input type="checkbox" x-model="form.judgeKinds.llm_adherence" />
+                  <span>llm_adherence</span>
+                  <span class="g2-badge g2-badge--brand" x-show="form.judgeKinds.llm_adherence" x-text="t('eval.primary', 'primary')"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="g2-field g2-field--span" data-testid="v2-eval-suites-form-thresholds">
+              <span class="g2-field__label" x-text="t('eval.thresholds', 'Thresholds')"></span>
+              <div class="g2-form-grid" style="margin-top:0.35rem">
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('eval.passRateMin', 'pass_rate_min (0–1)')"></span>
+                  <input class="g2-input" type="number" min="0" max="1" step="0.01" x-model.number="form.thresholds.pass_rate_min" />
+                </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('eval.adherenceMin', 'adherence_min (1–5)')"></span>
+                  <input class="g2-input" type="number" min="1" max="5" step="0.5" x-model.number="form.thresholds.adherence_min" />
+                </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('eval.regressionDeltaPp', 'regression_delta_pp')"></span>
+                  <input class="g2-input" type="number" min="0" step="0.5" x-model.number="form.thresholds.regression_delta_pp" />
+                </label>
+              </div>
+            </div>
+
+            <div class="g2-field g2-field--span" data-testid="v2-eval-suites-form-budgets">
+              <span class="g2-field__label" x-text="t('eval.budgets', 'Budgets')"></span>
+              <div class="g2-form-grid" style="margin-top:0.35rem">
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('eval.concurrency', 'concurrency (1–10)')"></span>
+                  <input class="g2-input" type="number" min="1" max="10" step="1" x-model.number="form.budgets.concurrency" />
+                </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('eval.maxCostUsd', 'max_cost_usd')"></span>
+                  <input class="g2-input" type="number" min="0" step="0.1" x-model.number="form.budgets.max_cost_usd" />
+                </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('eval.timeoutPerCase', 'timeout_per_case_sec')"></span>
+                  <input class="g2-input" type="number" min="1" max="300" step="1" x-model.number="form.budgets.timeout_per_case_sec" />
+                </label>
+              </div>
+            </div>
+
+            <label class="g2-field" style="display:flex;align-items:center;gap:0.5rem">
+              <input type="checkbox" x-model="form.schedule_enabled" data-testid="v2-eval-suites-form-sched-en" />
+              <span x-text="t('eval.scheduleEnabled', 'Enable schedule')"></span>
+            </label>
+            <label class="g2-field" x-show="form.schedule_enabled">
+              <span class="g2-field__label" x-text="t('eval.scheduleCron', 'Interval')"></span>
+              <select class="g2-input g2-input--select" x-model="form.schedule_cron" data-testid="v2-eval-suites-form-cron">
+                <option value="15m">15m</option>
+                <option value="1h">1h</option>
+                <option value="6h">6h</option>
+                <option value="24h">24h</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn" @click="formOpen = false" x-text="t('common.cancel', 'Cancel')"></button>
+          <button type="button" class="g2-btn g2-btn--primary" @click="saveSuite()" :disabled="saving" data-testid="v2-eval-suites-form-save"
+            x-text="saving ? t('common.saving', 'Saving…') : t('common.save', 'Save')"></button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- Detail -->
+    <div x-show="detail" x-cloak class="g2-overlay" @click.self="detail = null">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" data-testid="v2-eval-suites-detail">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="detail?.name || ''"></h2>
+          <button type="button" class="g2-icon-btn" @click="detail = null" :aria-label="t('common.close', 'Close')">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="detail">
+          <p class="g2-cell-muted" x-text="detail?.description || '—'"></p>
+          <div data-testid="v2-eval-suites-detail-config">
+            <dl class="g2-dl">
+              <div>
+                <dt x-text="t('eval.dataset', 'Dataset')"></dt>
+                <dd>
+                  <a class="g2-linkish" href="/v2/operate/eval-datasets" x-text="datasetName(detail?.dataset_id)"></a>
+                </dd>
+              </div>
+              <div>
+                <dt x-text="t('eval.pinnedVersion', 'Pinned version')"></dt>
+                <dd x-text="pinnedVersionLabel(detail)"></dd>
+              </div>
+              <div>
+                <dt x-text="t('eval.useLatest', 'Use latest')"></dt>
+                <dd x-text="detail?.use_latest_dataset_version ? t('common.yes', 'yes') : t('common.no', 'no')"></dd>
+              </div>
+              <div>
+                <dt x-text="t('eval.targetAgent', 'Target agent')"></dt>
+                <dd x-text="targetLabel(detail)"></dd>
+              </div>
+              <div>
+                <dt x-text="t('eval.judges', 'Judges')"></dt>
+                <dd>
+                  <template x-for="j in parseJudgesList(detail?.judges)" :key="j.kind">
+                    <span class="g2-badge" :class="j.primary ? 'g2-badge--brand' : 'g2-badge--neutral'" style="margin:0 0.25rem 0.25rem 0"
+                      x-text="j.kind + (j.primary ? ' · ' + t('eval.primary', 'primary') : '')"></span>
+                  </template>
+                  <span class="g2-cell-muted" x-show="!parseJudgesList(detail?.judges).length">—</span>
+                </dd>
+              </div>
+              <div>
+                <dt x-text="t('eval.schedule', 'Schedule')"></dt>
+                <dd x-text="detail?.schedule_enabled ? (detail.schedule_cron + (detail.next_run_at ? ' · next ' + fmtDate(detail.next_run_at) : '')) : t('common.disabled', 'Disabled')"></dd>
+              </div>
+            </dl>
+            <div class="g2-kpis" style="margin-top:0.75rem">
+              <div class="g2-kpi g2-kpi--static">
+                <span class="g2-kpi__label" x-text="t('eval.passRateMin', 'pass_rate_min')"></span>
+                <span class="g2-kpi__value" x-text="fmtThreshold(detail, 'pass_rate_min')"></span>
+              </div>
+              <div class="g2-kpi g2-kpi--static">
+                <span class="g2-kpi__label" x-text="t('eval.adherenceMin', 'adherence_min')"></span>
+                <span class="g2-kpi__value" x-text="fmtThreshold(detail, 'adherence_min')"></span>
+              </div>
+              <div class="g2-kpi g2-kpi--static">
+                <span class="g2-kpi__label" x-text="t('eval.regressionDeltaPp', 'regression_delta_pp')"></span>
+                <span class="g2-kpi__value" x-text="fmtThreshold(detail, 'regression_delta_pp')"></span>
+              </div>
+              <div class="g2-kpi g2-kpi--static">
+                <span class="g2-kpi__label" x-text="t('eval.concurrency', 'concurrency')"></span>
+                <span class="g2-kpi__value" x-text="fmtBudget(detail, 'concurrency')"></span>
+              </div>
+              <div class="g2-kpi g2-kpi--static">
+                <span class="g2-kpi__label" x-text="t('eval.maxCostUsd', 'max_cost_usd')"></span>
+                <span class="g2-kpi__value" x-text="fmtBudget(detail, 'max_cost_usd')"></span>
+              </div>
+              <div class="g2-kpi g2-kpi--static">
+                <span class="g2-kpi__label" x-text="t('eval.timeoutPerCase', 'timeout_per_case_sec')"></span>
+                <span class="g2-kpi__value" x-text="fmtBudget(detail, 'timeout_per_case_sec')"></span>
+              </div>
+            </div>
+          </div>
+          <div class="g2-header-actions" style="margin-top:1rem">
+            <button type="button" class="g2-btn g2-btn--primary" @click="runSuite(detail)" data-testid="v2-eval-suites-detail-run" x-text="t('eval.runEvaluation', 'Run evaluation')"></button>
+            <button type="button" class="g2-btn" @click="openSchedule(detail)" x-text="t('eval.schedule', 'Schedule')"></button>
+            <button type="button" class="g2-btn" @click="openEdit(detail)" x-text="t('common.edit', 'Edit')"></button>
+            <a class="g2-btn" :href="'/v2/operate/eval-runs?suite_id=' + detail?.id" x-text="t('eval.viewRuns', 'View runs')"></a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Schedule -->
+    <div x-show="schedOpen" x-cloak class="g2-overlay" @click.self="schedOpen = false">
+      <div class="g2-dialog" role="dialog" aria-modal="true" data-testid="v2-eval-suites-schedule-form">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="t('eval.scheduleTitle', 'Schedule — {name}', { name: schedTarget?.name || '' })"></h2>
+          <button type="button" class="g2-icon-btn" @click="schedOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
+        </header>
+        <div class="g2-dialog__body">
+          <p class="g2-field__hint" x-show="schedError" x-text="schedError" style="color:var(--g2-danger, #b91c1c)"></p>
+          <label class="g2-field" style="display:flex;align-items:center;gap:0.5rem">
+            <input type="checkbox" x-model="sched.enabled" data-testid="v2-eval-suites-sched-enabled" />
+            <span x-text="t('eval.scheduleEnabled', 'Enable schedule')"></span>
+          </label>
+          <label class="g2-field" x-show="sched.enabled">
+            <span class="g2-field__label" x-text="t('eval.scheduleCron', 'Interval')"></span>
+            <select class="g2-input g2-input--select" x-model="sched.schedule_cron" data-testid="v2-eval-suites-sched-cron">
+              <option value="15m">15m</option>
+              <option value="1h">1h</option>
+              <option value="6h">6h</option>
+              <option value="24h">24h</option>
+            </select>
+          </label>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn" @click="schedOpen = false" x-text="t('common.cancel', 'Cancel')"></button>
+          <button type="button" class="g2-btn g2-btn--primary" @click="saveSchedule()" :disabled="saving" data-testid="v2-eval-suites-sched-save" x-text="t('common.save', 'Save')"></button>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    .g2-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .g2-field--span { grid-column: 1 / -1; }
+  </style>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      const JUDGE_KINDS = ['exact_match', 'contains', 'similarity', 'llm_adherence'];
+
+      window.Alpine.data('g2EvalSuites', () => ({
+        loading: true,
+        saving: false,
+        items: [],
+        datasets: [],
+        versions: [],
+        detailVersions: [],
+        agents: [],
+        llms: [],
+        q: '',
+        msg: '',
+        formOpen: false,
+        editing: false,
+        editingId: null,
+        formError: '',
+        form: {
+          name: '', description: '', dataset_id: '', pinned_dataset_version_id: '',
+          use_latest_dataset_version: true, target_kind: 'agent', target_agent_id: '',
+          judge_llm_id: '', schedule_enabled: false, schedule_cron: '24h',
+          judgeKinds: { exact_match: true, contains: true, similarity: true, llm_adherence: true },
+          thresholds: { pass_rate_min: 0, adherence_min: 4, regression_delta_pp: 5 },
+          budgets: { concurrency: 3, max_cost_usd: 10, timeout_per_case_sec: 120 },
+        },
+        detail: null,
+        schedOpen: false,
+        schedTarget: null,
+        sched: { enabled: false, schedule_cron: '24h' },
+        schedError: '',
+
+        emptyForm() {
+          return {
+            name: '', description: '', dataset_id: '', pinned_dataset_version_id: '',
+            use_latest_dataset_version: true, target_kind: 'agent', target_agent_id: '',
+            judge_llm_id: '', schedule_enabled: false, schedule_cron: '24h',
+            judgeKinds: { exact_match: true, contains: true, similarity: true, llm_adherence: true },
+            thresholds: { pass_rate_min: 0, adherence_min: 4, regression_delta_pp: 5 },
+            budgets: { concurrency: 3, max_cost_usd: 10, timeout_per_case_sec: 120 },
+          };
+        },
+
+        t(key, fallback, params) {
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
+        get filtered() {
+          const q = (this.q || '').trim().toLowerCase();
+          if (!q) return this.items;
+          return this.items.filter((r) => (r.name || '').toLowerCase().includes(q));
+        },
+        fmtDate(d) {
+          if (!d) return '—';
+          const dt = new Date(d);
+          return isNaN(dt) ? '—' : dt.toLocaleString();
+        },
+        parseJson(raw) {
+          if (!raw) return null;
+          if (typeof raw === 'object') return raw;
+          try { return JSON.parse(raw); } catch { return null; }
+        },
+        targetLabel(row) {
+          if (!row) return '—';
+          if (row.target_kind === 'agent') {
+            const a = this.agents.find((x) => x.id === row.target_agent_id);
+            return a ? a.name : (row.target_agent_id || 'agent');
+          }
+          return row.target_kind + (row.target_llm_id ? ' · ' + row.target_llm_id.slice(0, 8) : '');
+        },
+        datasetName(id) {
+          if (!id) return '—';
+          const d = this.datasets.find((x) => x.id === id);
+          return d ? d.name : id.slice(0, 8);
+        },
+        pinnedVersionLabel(row) {
+          if (!row) return '—';
+          const list = this.detailVersions.length ? this.detailVersions : this.versions;
+          const v = list.find((x) => x.id === row.pinned_dataset_version_id);
+          if (v) return 'v' + v.version + ' · ' + v.stage + ' · ' + v.row_count + ' rows';
+          return row.pinned_dataset_version_id ? row.pinned_dataset_version_id.slice(0, 8) + '…' : '—';
+        },
+        parseJudgesList(raw) {
+          const arr = this.parseJson(raw);
+          if (!Array.isArray(arr)) return [];
+          return arr.map((j) => ({ kind: j.kind || j.name || '?', primary: !!j.primary }));
+        },
+        thresholdsOf(row) {
+          return this.parseJson(row?.thresholds) || {};
+        },
+        budgetsOf(row) {
+          return this.parseJson(row?.budgets) || {};
+        },
+        fmtThreshold(row, key) {
+          const v = this.thresholdsOf(row)[key];
+          return v == null || v === '' ? '—' : String(v);
+        },
+        fmtBudget(row, key) {
+          const v = this.budgetsOf(row)[key];
+          return v == null || v === '' ? '—' : String(v);
+        },
+        judgeKindsFrom(raw) {
+          const kinds = { exact_match: false, contains: false, similarity: false, llm_adherence: false };
+          const arr = this.parseJson(raw);
+          if (Array.isArray(arr) && arr.length) {
+            arr.forEach((j) => {
+              const k = j.kind || j.name;
+              if (k && Object.prototype.hasOwnProperty.call(kinds, k)) kinds[k] = true;
+            });
+            return kinds;
+          }
+          return { exact_match: true, contains: true, similarity: true, llm_adherence: true };
+        },
+        buildJudgesPayload() {
+          const selected = JUDGE_KINDS.filter((k) => this.form.judgeKinds[k]);
+          const primary = selected.includes('llm_adherence') ? 'llm_adherence' : selected[0];
+          return selected.map((k) => ({ kind: k, name: k, primary: k === primary }));
+        },
+
+        async boot() {
+          await Promise.all([this.loadDatasets(), this.loadAgents(), this.loadLlms(), this.load()]);
+        },
+        async load() {
+          this.loading = true;
+          try {
+            const res = await fetch('/api/v1/eval/suites?limit=100&offset=0', { credentials: 'include' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+            this.items = data.items || [];
+          } catch (e) {
+            this.items = [];
+            this.msg = String(e?.message || e);
+          } finally {
+            this.loading = false;
+          }
+        },
+        async loadDatasets() {
+          try {
+            const res = await fetch('/api/v1/eval/datasets?limit=100&offset=0', { credentials: 'include' });
+            if (!res.ok) return;
+            const data = await res.json();
+            this.datasets = data.items || [];
+          } catch { this.datasets = []; }
+        },
+        async loadAgents() {
+          try {
+            const res = await fetch('/api/v1/agents', { credentials: 'include' });
+            if (!res.ok) return;
+            const data = await res.json();
+            const list = Array.isArray(data) ? data : (data.items || data.agents || []);
+            this.agents = list.filter((a) => a.enabled !== false);
+          } catch { this.agents = []; }
+        },
+        async loadLlms() {
+          try {
+            const res = await fetch('/api/v1/llm', { credentials: 'include' });
+            if (!res.ok) return;
+            const data = await res.json();
+            const list = Array.isArray(data) ? data : (data.items || data.llms || []);
+            this.llms = list.filter((l) => {
+              if (l.enabled === false) return false;
+              const blob = ((l.name || '') + ' ' + (l.modelName || l.model_name || '') + ' ' + (l.purpose || '')).toLowerCase();
+              return !/embed|embedding/.test(blob);
+            });
+          } catch { this.llms = []; }
+        },
+        async loadVersionsFor(datasetId) {
+          if (!datasetId) return [];
+          try {
+            const res = await fetch('/api/v1/eval/datasets/' + datasetId, { credentials: 'include' });
+            if (!res.ok) return [];
+            const data = await res.json();
+            return data.versions || [];
+          } catch { return []; }
+        },
+        async onDatasetChange() {
+          this.form.pinned_dataset_version_id = '';
+          this.versions = [];
+          const id = this.form.dataset_id;
+          if (!id) return;
+          this.versions = await this.loadVersionsFor(id);
+          if (this.versions.length) this.form.pinned_dataset_version_id = this.versions[0].id;
+        },
+
+        openCreate() {
+          this.editing = false;
+          this.editingId = null;
+          this.formError = '';
+          this.form = this.emptyForm();
+          this.versions = [];
+          this.formOpen = true;
+        },
+        async openEdit(row) {
+          if (!row) return;
+          this.editing = true;
+          this.editingId = row.id;
+          this.formError = '';
+          const th = this.thresholdsOf(row);
+          const bu = this.budgetsOf(row);
+          this.form = {
+            name: row.name || '',
+            description: row.description || '',
+            dataset_id: row.dataset_id || '',
+            pinned_dataset_version_id: row.pinned_dataset_version_id || '',
+            use_latest_dataset_version: !!row.use_latest_dataset_version,
+            target_kind: 'agent',
+            target_agent_id: row.target_agent_id || '',
+            judge_llm_id: row.judge_llm_id || '',
+            schedule_enabled: !!row.schedule_enabled,
+            schedule_cron: row.schedule_cron || '24h',
+            judgeKinds: this.judgeKindsFrom(row.judges),
+            thresholds: {
+              pass_rate_min: th.pass_rate_min != null ? Number(th.pass_rate_min) : 0,
+              adherence_min: th.adherence_min != null ? Number(th.adherence_min) : 4,
+              regression_delta_pp: th.regression_delta_pp != null ? Number(th.regression_delta_pp) : 5,
+            },
+            budgets: {
+              concurrency: bu.concurrency != null ? Number(bu.concurrency) : 3,
+              max_cost_usd: bu.max_cost_usd != null ? Number(bu.max_cost_usd) : 10,
+              timeout_per_case_sec: bu.timeout_per_case_sec != null ? Number(bu.timeout_per_case_sec) : 120,
+            },
+          };
+          if (this.form.dataset_id) {
+            const keep = this.form.pinned_dataset_version_id;
+            await this.onDatasetChange();
+            if (keep) this.form.pinned_dataset_version_id = keep;
+          }
+          this.formOpen = true;
+        },
+        async openDetail(row) {
+          this.detail = row;
+          this.detailVersions = [];
+          if (row?.dataset_id) {
+            this.detailVersions = await this.loadVersionsFor(row.dataset_id);
+          }
+        },
+
+        async saveSuite() {
+          this.formError = '';
+          if (!(this.form.name || '').trim()) {
+            this.formError = this.t('eval.nameRequired', 'Name is required');
+            return;
+          }
+          if (!this.form.dataset_id || !this.form.pinned_dataset_version_id) {
+            this.formError = this.t('eval.datasetVersionRequired', 'Dataset and pinned version are required');
+            return;
+          }
+          if (!this.form.target_agent_id) {
+            this.formError = this.t('eval.agentRequired', 'Target agent is required');
+            return;
+          }
+          const judges = this.buildJudgesPayload();
+          if (!judges.length) {
+            this.formError = this.t('eval.judgesRequired', 'Select at least one judge');
+            return;
+          }
+          this.saving = true;
+          try {
+            const body = {
+              name: this.form.name.trim(),
+              description: (this.form.description || '').trim(),
+              dataset_id: this.form.dataset_id,
+              pinned_dataset_version_id: this.form.pinned_dataset_version_id,
+              use_latest_dataset_version: !!this.form.use_latest_dataset_version,
+              target_kind: 'agent',
+              target_agent_id: this.form.target_agent_id,
+              judge_llm_id: this.form.judge_llm_id || '',
+              judges,
+              thresholds: {
+                pass_rate_min: Number(this.form.thresholds.pass_rate_min) || 0,
+                adherence_min: Number(this.form.thresholds.adherence_min) || 4,
+                regression_delta_pp: Number(this.form.thresholds.regression_delta_pp) || 5,
+              },
+              budgets: {
+                concurrency: Math.min(10, Math.max(1, Number(this.form.budgets.concurrency) || 3)),
+                max_cost_usd: Number(this.form.budgets.max_cost_usd) || 0,
+                timeout_per_case_sec: Number(this.form.budgets.timeout_per_case_sec) || 120,
+              },
+              schedule_enabled: !!this.form.schedule_enabled,
+              schedule_cron: this.form.schedule_enabled ? (this.form.schedule_cron || '24h') : '',
+            };
+            const url = this.editing ? '/api/v1/eval/suites/' + this.editingId : '/api/v1/eval/suites';
+            const res = await fetch(url, {
+              method: this.editing ? 'PATCH' : 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+            this.formOpen = false;
+            this.detail = data;
+            if (data.dataset_id) this.detailVersions = await this.loadVersionsFor(data.dataset_id);
+            await this.load();
+          } catch (e) {
+            this.formError = String(e?.message || e);
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        async runSuite(row) {
+          if (!row?.id) return;
+          const ok = await window.sofiaConfirm({
+            title: this.t('eval.runTitle', 'Run evaluation'),
+            message: this.t('eval.runMsg', 'Start an eval run for suite “{name}”? Results appear under Eval runs.', { name: row.name }),
+            confirmText: this.t('eval.runEvaluation', 'Run evaluation'),
+          });
+          if (!ok) return;
+          try {
+            const res = await fetch('/api/v1/eval/suites/' + row.id + '/run', { method: 'POST', credentials: 'include' });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+            this.msg = this.t('eval.runQueued', 'Eval run queued ({id}). Open Eval runs to track progress.', { id: data.id });
+            await window.sofiaConfirm({
+              title: this.t('eval.runQueuedTitle', 'Run queued'),
+              message: this.t('eval.runQueued', 'Eval run queued ({id}). Open Eval runs to track progress.', { id: data.id }),
+              confirmText: this.t('eval.goToRuns', 'Go to Eval runs'),
+              infoOnly: true,
+            });
+            window.location.href = '/v2/operate/eval-runs?suite_id=' + encodeURIComponent(row.id);
+          } catch (e) {
+            await window.sofiaConfirm({ title: this.t('common.error', 'Error'), message: String(e?.message || e), confirmText: 'OK', infoOnly: true });
+          }
+        },
+
+        openSchedule(row) {
+          this.schedTarget = row;
+          this.sched = {
+            enabled: !!row.schedule_enabled,
+            schedule_cron: row.schedule_cron || '24h',
+          };
+          this.schedError = '';
+          this.schedOpen = true;
+        },
+        async saveSchedule() {
+          this.schedError = '';
+          this.saving = true;
+          try {
+            const res = await fetch('/api/v1/eval/suites/' + this.schedTarget.id + '/schedule', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                enabled: !!this.sched.enabled,
+                schedule_cron: this.sched.enabled ? (this.sched.schedule_cron || '24h') : '',
+              }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+            this.schedOpen = false;
+            if (this.detail?.id === data.id) this.detail = data;
+            await this.load();
+          } catch (e) {
+            this.schedError = String(e?.message || e);
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        async deleteSuite(row) {
+          const ok = await window.sofiaConfirm({
+            title: this.t('eval.deleteSuiteTitle', 'Delete suite'),
+            message: this.t('eval.deleteSuiteMsg', 'Delete suite “{name}”?', { name: row.name }),
+            confirmText: this.t('common.delete', 'Delete'),
+            danger: true,
+          });
+          if (!ok) return;
+          try {
+            const res = await fetch('/api/v1/eval/suites/' + row.id, { method: 'DELETE', credentials: 'include' });
+            if (!res.ok && res.status !== 204) {
+              const body = await res.json().catch(() => ({}));
+              throw new Error(body.error || ('HTTP ' + res.status));
+            }
+            if (this.detail?.id === row.id) this.detail = null;
+            await this.load();
+          } catch (e) {
+            await window.sofiaConfirm({ title: this.t('common.error', 'Error'), message: String(e?.message || e), confirmText: 'OK', infoOnly: true });
+          }
+        },
+      }));
+    });
+  </script>
+</V2Layout>
