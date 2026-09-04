@@ -111,4 +111,100 @@ func (s *Server) registerEvalRoutes(deps routeDeps) {
 			http.StatusForbidden:    docs.AdminRequired(),
 		},
 	})
+
+	suiteID := docs.PathParam("id", "Eval suite UUID")
+	agentID := docs.PathParam("agentID", "Agent UUID")
+
+	s.registerRoute(http.MethodGet, "/api/v1/eval/suites", deps.withPerm("eval.read")(http.HandlerFunc(handlers.ListEvalSuites)), &docs.Route{
+		Summary:     "List eval suites",
+		OperationID: "listEvalSuites",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Suite list", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/eval/suites", deps.withPerm("eval.manage")(http.HandlerFunc(handlers.CreateEvalSuite)), &docs.Route{
+		Summary:     "Create eval suite",
+		Description: "Agent or LLM target + dataset pin + judges/budgets/thresholds.",
+		OperationID: "createEvalSuite",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Description: "Suite config", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusCreated:      {Description: "Created", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/eval/suites/{id}", deps.withPerm("eval.read")(http.HandlerFunc(handlers.GetEvalSuite)), &docs.Route{
+		Summary:     "Get eval suite",
+		OperationID: "getEvalSuite",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{suiteID},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Suite", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPatch, "/api/v1/eval/suites/{id}", deps.withPerm("eval.manage")(http.HandlerFunc(handlers.UpdateEvalSuite)), &docs.Route{
+		Summary:     "Update eval suite",
+		OperationID: "updateEvalSuite",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{suiteID},
+		RequestBody: &docs.RequestBody{Description: "Suite config", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Updated", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodDelete, "/api/v1/eval/suites/{id}", deps.withPerm("eval.manage")(http.HandlerFunc(handlers.DeleteEvalSuite)), &docs.Route{
+		Summary:     "Delete eval suite",
+		OperationID: "deleteEvalSuite",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{suiteID},
+		Responses: map[int]docs.Response{
+			http.StatusNoContent:    {Description: "Deleted"},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPut, "/api/v1/eval/suites/{id}/agents/{agentID}", deps.withPerm("eval.manage")(http.HandlerFunc(handlers.LinkAgentEvalSuite)), &docs.Route{
+		Summary:     "Link agent to eval suite",
+		Description: "Sets agents.eval_suite_id for soft regression gating.",
+		OperationID: "linkAgentEvalSuite",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{suiteID, agentID},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Linked", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodDelete, "/api/v1/eval/suites/{id}/agents/{agentID}", deps.withPerm("eval.manage")(http.HandlerFunc(handlers.UnlinkAgentEvalSuite)), &docs.Route{
+		Summary:     "Unlink agent from eval suite",
+		OperationID: "unlinkAgentEvalSuite",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{suiteID, agentID},
+		Responses: map[int]docs.Response{
+			http.StatusNoContent:    {Description: "Unlinked"},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
 }

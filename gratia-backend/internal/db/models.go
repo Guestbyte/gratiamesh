@@ -50,7 +50,8 @@ type GratiaAgent struct {
 	// Overrides linked LLM reasoning_effort when set; NULL = inherit from LLM
 	ReasoningEffort pgtype.Text `db:"reasoning_effort" json:"reasoningEffort"`
 	// Optional context engineering policy (trim tool results, summarize history, tool retrieval). See docs/PLAN_CONTEXT_POLICY.md
-	ContextPolicy []byte `db:"context_policy" json:"contextPolicy"`
+	ContextPolicy []byte        `db:"context_policy" json:"contextPolicy"`
+	EvalSuiteID   uuid.NullUUID `db:"eval_suite_id" json:"evalSuiteId"`
 }
 
 type GratiaAgentRun struct {
@@ -139,6 +140,8 @@ type GratiaAppSetting struct {
 	ShowPoweredBy bool `db:"show_powered_by" json:"showPoweredBy"`
 	// Default chat LLM for graph entity/relationship extraction (Bifrost). NULL = worker fallback model string.
 	EntityExtractionLLMID uuid.NullUUID `db:"entity_extraction_llm_id" json:"entityExtractionLlmId"`
+	// Default LLM for eval llm_adherence judge when suite.judge_llm_id is null.
+	DefaultEvalJudgeLLMID uuid.NullUUID `db:"default_eval_judge_llm_id" json:"defaultEvalJudgeLlmId"`
 }
 
 // Platform CRUD/ops audit trail (who did what to which resource).
@@ -499,6 +502,30 @@ type GratiaEvalDatasetVersion struct {
 	Checksum    string             `db:"checksum" json:"checksum"`
 	PublishedAt pgtype.Timestamptz `db:"published_at" json:"publishedAt"`
 	PublishedBy uuid.UUID          `db:"published_by" json:"publishedBy"`
+}
+
+// Reusable evaluation config: dataset pin/latest + agent/llm target + judges + budgets.
+type GratiaEvalSuite struct {
+	ID                      uuid.UUID          `db:"id" json:"id"`
+	Name                    string             `db:"name" json:"name"`
+	Description             string             `db:"description" json:"description"`
+	DatasetID               uuid.UUID          `db:"dataset_id" json:"datasetId"`
+	PinnedDatasetVersionID  uuid.UUID          `db:"pinned_dataset_version_id" json:"pinnedDatasetVersionId"`
+	UseLatestDatasetVersion bool               `db:"use_latest_dataset_version" json:"useLatestDatasetVersion"`
+	TargetKind              string             `db:"target_kind" json:"targetKind"`
+	TargetAgentID           uuid.NullUUID      `db:"target_agent_id" json:"targetAgentId"`
+	TargetLLMID             uuid.NullUUID      `db:"target_llm_id" json:"targetLlmId"`
+	TargetOverrides         []byte             `db:"target_overrides" json:"targetOverrides"`
+	JudgeLLMID              uuid.NullUUID      `db:"judge_llm_id" json:"judgeLlmId"`
+	Judges                  []byte             `db:"judges" json:"judges"`
+	Budgets                 []byte             `db:"budgets" json:"budgets"`
+	Thresholds              []byte             `db:"thresholds" json:"thresholds"`
+	CompareBaseline         string             `db:"compare_baseline" json:"compareBaseline"`
+	ScheduleCron            pgtype.Text        `db:"schedule_cron" json:"scheduleCron"`
+	ScheduleEnabled         bool               `db:"schedule_enabled" json:"scheduleEnabled"`
+	CreatedBy               uuid.UUID          `db:"created_by" json:"createdBy"`
+	CreatedAt               pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt               pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 }
 
 type GratiaFailedJob struct {
