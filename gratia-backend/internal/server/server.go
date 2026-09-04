@@ -156,6 +156,7 @@ func (s *Server) setupRoutes() {
 	s.registerToolHTTPRoutes(deps)
 	s.registerSandboxRoutes(deps)
 	s.registerAdminRoutes(deps)
+	s.registerEvalRoutes(deps)
 	s.registerWebhookRoutes(deps)
 }
 

@@ -68,6 +68,8 @@ type Querier interface {
 	CountDiscoveryFindingsByKnowledge(ctx context.Context, arg CountDiscoveryFindingsByKnowledgeParams) (int64, error)
 	CountEnabledAgents(ctx context.Context) (int64, error)
 	CountEnabledLLMs(ctx context.Context) (int64, error)
+	CountEvalDatasetRows(ctx context.Context, datasetVersionID uuid.UUID) (int64, error)
+	CountEvalDatasets(ctx context.Context) (int64, error)
 	CountFailedJobs(ctx context.Context, dollar_1 string) (int64, error)
 	CountGraphEdges(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
 	CountGraphNodes(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
@@ -117,6 +119,9 @@ type Querier interface {
 	CreateDatasource(ctx context.Context, arg CreateDatasourceParams) (GratiaDatasource, error)
 	CreateDiscoveryRun(ctx context.Context, arg CreateDiscoveryRunParams) (GratiaDiscoveryRun, error)
 	CreateEmbedding(ctx context.Context, arg CreateEmbeddingParams) (GratiaChunkEmbedding, error)
+	CreateEvalDataset(ctx context.Context, arg CreateEvalDatasetParams) (GratiaEvalDataset, error)
+	CreateEvalDatasetRow(ctx context.Context, arg CreateEvalDatasetRowParams) (GratiaEvalDatasetRow, error)
+	CreateEvalDatasetVersion(ctx context.Context, arg CreateEvalDatasetVersionParams) (GratiaEvalDatasetVersion, error)
 	CreateGraphKnowledgeCollection(ctx context.Context, arg CreateGraphKnowledgeCollectionParams) (GratiaKnowledge, error)
 	CreateKnowledge(ctx context.Context, arg CreateKnowledgeParams) (GratiaKnowledge, error)
 	CreateKnowledgeCollection(ctx context.Context, arg CreateKnowledgeCollectionParams) (GratiaKnowledge, error)
@@ -149,6 +154,7 @@ type Querier interface {
 	DeleteDataRetriever(ctx context.Context, id uuid.UUID) error
 	DeleteDatasource(ctx context.Context, id uuid.UUID) error
 	DeleteEmbeddingsByKnowledgeID(ctx context.Context, knowledgeID uuid.UUID) error
+	DeleteEvalDataset(ctx context.Context, id uuid.UUID) error
 	DeleteFailedJob(ctx context.Context, id uuid.UUID) error
 	DeleteGraphEdge(ctx context.Context, arg DeleteGraphEdgeParams) error
 	DeleteGraphNode(ctx context.Context, arg DeleteGraphNodeParams) error
@@ -204,6 +210,10 @@ type Querier interface {
 	GetDiscoveryFindingByID(ctx context.Context, arg GetDiscoveryFindingByIDParams) (GratiaDiscoveryFinding, error)
 	GetDiscoveryRunByID(ctx context.Context, id uuid.UUID) (GratiaDiscoveryRun, error)
 	GetEmbeddingByChunkAndModel(ctx context.Context, arg GetEmbeddingByChunkAndModelParams) (GratiaChunkEmbedding, error)
+	GetEvalDatasetByID(ctx context.Context, id uuid.UUID) (GratiaEvalDataset, error)
+	GetEvalDatasetByName(ctx context.Context, name string) (GratiaEvalDataset, error)
+	GetEvalDatasetVersion(ctx context.Context, arg GetEvalDatasetVersionParams) (GratiaEvalDatasetVersion, error)
+	GetEvalDatasetVersionByID(ctx context.Context, id uuid.UUID) (GratiaEvalDatasetVersion, error)
 	GetFailedJobByID(ctx context.Context, id uuid.UUID) (GratiaFailedJob, error)
 	GetGlossaryByID(ctx context.Context, id uuid.UUID) (GratiaGlossary, error)
 	GetGraphMutationByID(ctx context.Context, arg GetGraphMutationByIDParams) (GratiaKnowledgeGraphMutation, error)
@@ -308,6 +318,9 @@ type Querier interface {
 	ListEnabledDataRetrieversWithCron(ctx context.Context) ([]GratiaDataRetriever, error)
 	ListEnabledSandboxCommands(ctx context.Context, sandboxID uuid.UUID) ([]GratiaSandboxCommand, error)
 	ListEnabledWebhookSubscriptionsByEvent(ctx context.Context, eventType string) ([]GratiaWebhookSubscription, error)
+	ListEvalDatasetRows(ctx context.Context, arg ListEvalDatasetRowsParams) ([]GratiaEvalDatasetRow, error)
+	ListEvalDatasetVersions(ctx context.Context, datasetID uuid.UUID) ([]GratiaEvalDatasetVersion, error)
+	ListEvalDatasets(ctx context.Context, arg ListEvalDatasetsParams) ([]GratiaEvalDataset, error)
 	ListFailedJobs(ctx context.Context, arg ListFailedJobsParams) ([]GratiaFailedJob, error)
 	ListGraphEdges(ctx context.Context, arg ListGraphEdgesParams) ([]GratiaKnowledgeGraphEdge, error)
 	ListGraphEdgesForRender(ctx context.Context, knowledgeID uuid.UUID) ([]ListGraphEdgesForRenderRow, error)
@@ -369,6 +382,7 @@ type Querier interface {
 	MarkWebhookOutboundDeliveryFailed(ctx context.Context, arg MarkWebhookOutboundDeliveryFailedParams) (GratiaWebhookOutboundDelivery, error)
 	MarkWebhookOutboundDeliverySucceeded(ctx context.Context, arg MarkWebhookOutboundDeliverySucceededParams) (GratiaWebhookOutboundDelivery, error)
 	NextConversationItemSeq(ctx context.Context, conversationID uuid.UUID) (int32, error)
+	NextEvalDatasetVersion(ctx context.Context, datasetID uuid.UUID) (int32, error)
 	OldestPendingJobAgeSeconds(ctx context.Context) (int64, error)
 	PublishSandbox(ctx context.Context, arg PublishSandboxParams) (GratiaSandbox, error)
 	PurgeOldAutoscalingEvents(ctx context.Context, dollar_1 int32) (int64, error)
@@ -425,6 +439,7 @@ type Querier interface {
 	UpdateDatasourceProbeResult(ctx context.Context, arg UpdateDatasourceProbeResultParams) error
 	UpdateDiscoveryFinding(ctx context.Context, arg UpdateDiscoveryFindingParams) (GratiaDiscoveryFinding, error)
 	UpdateDiscoveryFindingPromoted(ctx context.Context, arg UpdateDiscoveryFindingPromotedParams) (GratiaDiscoveryFinding, error)
+	UpdateEvalDataset(ctx context.Context, arg UpdateEvalDatasetParams) (GratiaEvalDataset, error)
 	UpdateGraphKnowledgeSettings(ctx context.Context, arg UpdateGraphKnowledgeSettingsParams) (GratiaKnowledge, error)
 	UpdateGraphMutationStatus(ctx context.Context, arg UpdateGraphMutationStatusParams) error
 	UpdateGraphNode(ctx context.Context, arg UpdateGraphNodeParams) (GratiaKnowledgeGraphNode, error)
