@@ -468,6 +468,39 @@ type GratiaDiscoveryRun struct {
 	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 }
 
+// Logical eval dataset identity; versions are immutable once published.
+type GratiaEvalDataset struct {
+	ID          uuid.UUID          `db:"id" json:"id"`
+	Name        string             `db:"name" json:"name"`
+	Description string             `db:"description" json:"description"`
+	CreatedBy   uuid.UUID          `db:"created_by" json:"createdBy"`
+	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt   pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
+// Cases for a dataset version: input/expected/metadata JSONB.
+type GratiaEvalDatasetRow struct {
+	ID               uuid.UUID `db:"id" json:"id"`
+	DatasetVersionID uuid.UUID `db:"dataset_version_id" json:"datasetVersionId"`
+	Position         int32     `db:"position" json:"position"`
+	Input            []byte    `db:"input" json:"input"`
+	Expected         []byte    `db:"expected" json:"expected"`
+	Metadata         []byte    `db:"metadata" json:"metadata"`
+}
+
+// Immutable published snapshot of eval cases (JSONL/CSV import).
+type GratiaEvalDatasetVersion struct {
+	ID          uuid.UUID          `db:"id" json:"id"`
+	DatasetID   uuid.UUID          `db:"dataset_id" json:"datasetId"`
+	Version     int32              `db:"version" json:"version"`
+	Stage       string             `db:"stage" json:"stage"`
+	Tag         pgtype.Text        `db:"tag" json:"tag"`
+	RowCount    int32              `db:"row_count" json:"rowCount"`
+	Checksum    string             `db:"checksum" json:"checksum"`
+	PublishedAt pgtype.Timestamptz `db:"published_at" json:"publishedAt"`
+	PublishedBy uuid.UUID          `db:"published_by" json:"publishedBy"`
+}
+
 type GratiaFailedJob struct {
 	ID         uuid.UUID          `db:"id" json:"id"`
 	JobKind    string             `db:"job_kind" json:"jobKind"`

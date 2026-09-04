@@ -23,6 +23,8 @@ const (
 	PermRBACManage    = "rbac.manage"
 	PermAuditRead     = "audit.read"
 	PermChatExecute   = "chat.execute"
+	PermEvalRead      = "eval.read"
+	PermEvalManage    = "eval.manage"
 )
 
 // Well-known system role names.
