@@ -1,7 +1,7 @@
 # Plan: Evaluación de agentes y modelos (Eval Suite)
 
 > Investigación (MS Foundry) + propuesta de producto para GratiaMesh.  
-> **Estado:** Épica 0 implementada (datasets versionados + API) · **Fecha:** 2026-09-04  
+> **Estado:** Épicas 0–1 implementadas (datasets + suites API) · **Fecha:** 2026-09-04  
 > **Alcance MVP:** batch offline, comparación vs última run, datasets versionados, LLM-as-judge parcial.
 
 **Refs:** [`PLAN_GOLDEN_DATASETS.md`](PLAN_GOLDEN_DATASETS.md) · [`PLAN_ARS_PRODUCT.md`](PLAN_ARS_PRODUCT.md) · [`PLAN_RETRIEVAL_TESTING_TOOL.md`](PLAN_RETRIEVAL_TESTING_TOOL.md) · [`PLAN_AGENT_VERSIONING.md`](PLAN_AGENT_VERSIONING.md) · [`INFORME_AGENT_RELIABILITY_SCORE_SOFIA_LIGHT.md`](INFORME_AGENT_RELIABILITY_SCORE_SOFIA_LIGHT.md) · `gratia-backend/internal/retrieval/eval_harness.go` · skill MS Foundry `observe` + `eval-datasets`

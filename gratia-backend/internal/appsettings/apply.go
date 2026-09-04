@@ -44,6 +44,8 @@ type Patch struct {
 	// entity extraction (textgraphsvc). Per-collection override:
 	// knowledge.graph_config.extraction_llm_id.
 	EntityExtractionLLMID *json.RawMessage `json:"entity_extraction_llm_id"`
+	// DefaultEvalJudgeLLMID is the global fallback for eval llm_adherence.
+	DefaultEvalJudgeLLMID *json.RawMessage `json:"default_eval_judge_llm_id"`
 	AutoscalingConfig     *json.RawMessage `json:"autoscaling_config"`
 	BrandTheme            *json.RawMessage `json:"brand_theme"`
 	ShowPoweredBy         *bool            `json:"show_powered_by"`
@@ -170,6 +172,10 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 	if p.EntityExtractionLLMID != nil {
 		entityExtractionLLM = parseNullableUUID(*p.EntityExtractionLLMID)
 	}
+	defaultEvalJudgeLLM := row.DefaultEvalJudgeLLMID
+	if p.DefaultEvalJudgeLLMID != nil {
+		defaultEvalJudgeLLM = parseNullableUUID(*p.DefaultEvalJudgeLLMID)
+	}
 
 	autoscalingCfg := row.AutoscalingConfig
 	if p.AutoscalingConfig != nil {
@@ -218,6 +224,7 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		ExtractionOcrConfig:       extractionOCRConfig,
 		ExtractionMaxBytes:        extractionMaxBytes,
 		EntityExtractionLLMID:     entityExtractionLLM,
+		DefaultEvalJudgeLLMID:     defaultEvalJudgeLLM,
 		AutoscalingConfig:         autoscalingCfg,
 		BrandTheme:                brandTheme,
 		ShowPoweredBy:             showPoweredBy,

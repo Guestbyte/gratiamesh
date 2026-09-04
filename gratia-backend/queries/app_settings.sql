@@ -37,6 +37,7 @@ SET current_embedding_model = $1,
     brand_theme = $32,
     show_powered_by = $33,
     entity_extraction_llm_id = $34,
+    default_eval_judge_llm_id = $35,
     updated_at = now()
 RETURNING *;
 

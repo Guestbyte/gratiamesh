@@ -44,6 +44,7 @@ type AppSettingsResponse struct {
 	ExtractionOCRConfig   json.RawMessage `json:"extraction_ocr_config"`
 	ExtractionMaxBytes    int64           `json:"extraction_max_bytes"`
 	EntityExtractionLLMID string          `json:"entity_extraction_llm_id,omitempty"`
+	DefaultEvalJudgeLLMID string          `json:"default_eval_judge_llm_id,omitempty"`
 	AutoscalingConfig     json.RawMessage `json:"autoscaling_config"`
 	BrandTheme            json.RawMessage `json:"brand_theme,omitempty"`
 	ShowPoweredBy         bool            `json:"show_powered_by"`
@@ -91,6 +92,9 @@ func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
 	}
 	if row.EntityExtractionLLMID.Valid {
 		resp.EntityExtractionLLMID = row.EntityExtractionLLMID.UUID.String()
+	}
+	if row.DefaultEvalJudgeLLMID.Valid {
+		resp.DefaultEvalJudgeLLMID = row.DefaultEvalJudgeLLMID.UUID.String()
 	}
 	if resp.TokenQuotaTimezone == "" {
 		resp.TokenQuotaTimezone = "UTC"
