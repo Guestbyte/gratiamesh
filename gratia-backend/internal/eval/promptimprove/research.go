@@ -19,6 +19,7 @@ Return ONLY compact JSON:
 Rules:
 - proposed_system_prompt must be a complete system prompt (not a diff).
 - Prefer surgical changes aligned to the given strategy.
+- Use failed_cases (query, expected_answer/behavior, actual response, judge_reason) to reinforce weak spots.
 - Do not invent tools or knowledge the agent does not have.
 - Keep the prompt in the same language as the baseline when possible.
 - Never weaken evaluation by suggesting dataset changes.`
@@ -39,7 +40,9 @@ type ResearchContext struct {
 // FailedCase is a compact fail sample for the researcher.
 type FailedCase struct {
 	Query            string `json:"query"`
+	ExpectedAnswer   string `json:"expected_answer,omitempty"`
 	ExpectedBehavior string `json:"expected_behavior,omitempty"`
+	Response         string `json:"response,omitempty"`
 	JudgeReason      string `json:"judge_reason,omitempty"`
 }
 

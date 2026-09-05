@@ -107,6 +107,47 @@ test.describe('v2 operate evaluation', () => {
     ).toEqual([]);
   });
 
+  test('header templates and import/export controls', async ({ page }) => {
+    await page.goto('/v2/operate/eval-datasets');
+    await expect(page.getByTestId('v2-eval-datasets-header-template-csv')).toBeVisible();
+    await expect(page.getByTestId('v2-eval-datasets-header-template-jsonl')).toBeVisible();
+
+    const importBtn = page.getByTestId('v2-eval-datasets-publish').first();
+    test.skip(!(await importBtn.count()), 'no datasets for import/export smoke');
+    await expect(importBtn).toHaveText(/Import/i);
+
+    await page.getByTestId('v2-eval-datasets-name').first().click();
+    await expect(page.getByTestId('v2-eval-datasets-detail')).toBeVisible();
+    const exportCsv = page.getByTestId('v2-eval-datasets-export-csv').first();
+    test.skip(!(await exportCsv.count()), 'no versions to export');
+    await expect(exportCsv).toBeVisible();
+    await expect(page.getByTestId('v2-eval-datasets-export-jsonl').first()).toBeVisible();
+  });
+
+  test('suites expose prompt-improve dialog controls', async ({ page }) => {
+    await page.goto('/v2/operate/eval-suites');
+    const nameBtn = page.getByTestId('v2-eval-suites-name').first();
+    test.skip(!(await nameBtn.count()), 'no suites');
+    await nameBtn.click();
+    await expect(page.getByTestId('v2-eval-suites-detail')).toBeVisible();
+    const improveBtn = page.getByTestId('v2-eval-suites-detail-improve');
+    await expect(improveBtn).toBeVisible();
+    await improveBtn.click();
+    await expect(page.getByTestId('v2-eval-suites-improve-form')).toBeVisible();
+    await expect(page.getByTestId('v2-eval-suites-improve-cycles')).toBeVisible();
+    await expect(page.getByTestId('v2-eval-suites-improve-llm')).toBeVisible();
+    await expect(page.getByTestId('v2-eval-suites-improve-start')).toBeVisible();
+  });
+
+  test('runs detail offers PDF export when a run exists', async ({ page }) => {
+    await page.goto('/v2/operate/eval-runs');
+    const detailBtn = page.getByTestId('v2-eval-runs-detail').first();
+    test.skip(!(await detailBtn.count()), 'no eval runs');
+    await detailBtn.click();
+    await expect(page.getByTestId('v2-eval-runs-detail-dialog')).toBeVisible();
+    await expect(page.getByTestId('v2-eval-runs-export-pdf')).toBeVisible();
+  });
+
   test('cross-nav between eval pages works', async ({ page }) => {
     await page.goto('/v2/operate/eval-datasets');
     await page.getByTestId('v2-eval-datasets-link-suites').click();

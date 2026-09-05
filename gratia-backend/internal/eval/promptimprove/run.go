@@ -284,10 +284,14 @@ func (e *RunExecutor) failedCases(ctx context.Context, bestRun uuid.NullUUID) []
 		if r.Passed {
 			continue
 		}
-		fc := FailedCase{JudgeReason: firstJudgeReason(r.JudgeScores)}
+		fc := FailedCase{
+			JudgeReason: firstJudgeReason(r.JudgeScores),
+			Response:    truncateRunes(extractResponseContent(r.Response), 1200),
+		}
 		if row, err := e.Queries.GetEvalDatasetRowByID(ctx, r.RowID); err == nil {
 			fc.Query = extractQuery(row.Input)
 			fc.ExpectedBehavior = extractExpectedBehavior(row.Expected)
+			fc.ExpectedAnswer = extractExpectedAnswer(row.Expected)
 		}
 		out = append(out, fc)
 		if len(out) >= 8 {
@@ -349,6 +353,49 @@ func extractExpectedBehavior(expected []byte) string {
 		return strings.TrimSpace(v)
 	}
 	return ""
+}
+
+func extractExpectedAnswer(expected []byte) string {
+	var m map[string]any
+	if err := json.Unmarshal(expected, &m); err != nil {
+		return ""
+	}
+	if v, ok := m["expected_answer"].(string); ok {
+		return strings.TrimSpace(v)
+	}
+	if v, ok := m["answer"].(string); ok {
+		return strings.TrimSpace(v)
+	}
+	return ""
+}
+
+func extractResponseContent(raw []byte) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var m map[string]any
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return truncateRunes(strings.TrimSpace(string(raw)), 1200)
+	}
+	if v, ok := m["content"].(string); ok {
+		return strings.TrimSpace(v)
+	}
+	if v, ok := m["response"].(string); ok {
+		return strings.TrimSpace(v)
+	}
+	b, _ := json.Marshal(m)
+	return string(b)
+}
+
+func truncateRunes(s string, max int) string {
+	if max <= 0 || s == "" {
+		return s
+	}
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return string(r[:max]) + "…"
 }
 
 func passRateOf(summary []byte) float64 {

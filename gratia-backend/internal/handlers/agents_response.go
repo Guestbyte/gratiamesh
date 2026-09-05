@@ -165,11 +165,13 @@ func evalSoftGateForAgent(ctx context.Context, agent db.GratiaAgent) *eval.EvalW
 func writeAgentsJSON(w http.ResponseWriter, ctx context.Context, agents []db.GratiaAgent) {
 	out := make([]agentResponse, 0, len(agents))
 	for _, a := range agents {
-		out = append(out, newAgentResponse(a,
+		resp := newAgentResponse(a,
 			toolIDsForAgent(ctx, a.ID),
 			toolGroupIDsForAgent(ctx, a.ID),
 			effectiveToolIDsForAgent(ctx, a.ID),
-		))
+		)
+		resp.EvalWarning = evalSoftGateForAgent(ctx, a)
+		out = append(out, resp)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(out)

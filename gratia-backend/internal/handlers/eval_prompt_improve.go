@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"gratia/internal/db"
+	"gratia/internal/eval"
 	"gratia/internal/eval/promptimprove"
 	"gratia/internal/httpx"
 	"gratia/internal/jobs"
@@ -246,7 +247,8 @@ func CancelEvalPromptImproveJob(w http.ResponseWriter, r *http.Request) {
 // Applies best_prompt (or body.prompt / cycle_index) to the suite target agent or LLM overrides.
 func AcceptEvalPromptImproveJob(w http.ResponseWriter, r *http.Request) {
 	queries := db.New(db.Pool)
-	if _, ok := requireAdmin(w, r, queries); !ok {
+	user, ok := requireAdmin(w, r, queries)
+	if !ok {
 		return
 	}
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
@@ -257,26 +259,43 @@ func AcceptEvalPromptImproveJob(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Prompt     string `json:"prompt"`
 		CycleIndex *int   `json:"cycle_index"`
+		Force      bool   `json:"force"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	res, err := promptimprove.Accept(r.Context(), queries, id, promptimprove.AcceptOptions{
 		Prompt:     body.Prompt,
 		CycleIndex: body.CycleIndex,
+		CreatedBy:  uuid.NullUUID{UUID: user.ID, Valid: true},
+		Force:      body.Force,
 	})
 	if err != nil {
 		status := http.StatusConflict
 		if errors.Is(err, promptimprove.ErrAcceptNotAllowed) {
 			status = http.StatusConflict
 		}
+		if errors.Is(err, eval.ErrHardGate) {
+			payload := map[string]any{
+				"error": err.Error(),
+				"code":  "eval_hard_gate",
+			}
+			if res.HardGateWarning != nil {
+				payload["eval_warning"] = res.HardGateWarning
+			}
+			httpx.WriteJSON(w, http.StatusConflict, payload)
+			return
+		}
 		httpx.WriteError(w, status, err.Error())
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
-		"job":             promptImproveToResponse(res.Job),
-		"applied_prompt":  res.AppliedPrompt,
-		"previous_prompt": res.PreviousPrompt,
-		"target_kind":     res.TargetKind,
-		"agent_id":        res.AgentID,
-		"suite_id":        res.SuiteID,
+		"job":                promptImproveToResponse(res.Job),
+		"applied_prompt":     res.AppliedPrompt,
+		"previous_prompt":    res.PreviousPrompt,
+		"target_kind":        res.TargetKind,
+		"agent_id":           res.AgentID,
+		"suite_id":           res.SuiteID,
+		"history_id":         res.HistoryID,
+		"cycle_index":        res.CycleIndex,
+		"hard_gate_override": res.HardGateOverride,
 	})
 }

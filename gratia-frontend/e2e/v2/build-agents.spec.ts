@@ -96,4 +96,12 @@ test.describe('v2 build agents', () => {
     await page.waitForLoadState('domcontentloaded');
     await expect(page.getByTestId('v2-locale-toggle')).toContainText('EN');
   });
+
+  test('eval warn badge opens edit banner when present', async ({ page }) => {
+    const badge = page.getByTestId('v2-agents-eval-warn').first();
+    test.skip(!(await badge.count()), 'no agent with evalWarning');
+    const row = page.locator('tbody tr').filter({ has: badge }).first();
+    await row.getByTestId('v2-agents-edit').click();
+    await expect(page.getByTestId('v2-agents-eval-banner')).toBeVisible();
+  });
 });

@@ -1,8 +1,8 @@
 # Plan: Auto-mejora de prompt de agente (eval-driven)
 
 > Investigación + diseño funcional e implementación para GratiaMesh.  
-> **Estado:** MVP implementado (overrides-only, no muta agente) · **Fecha:** 2026-09-05  
-> **Decisiones cerradas:** ciclos configurables (1–8) · researcher LLM configurable · **no bloquear / no mutar agente** (solo `target_snapshot.system_prompt` + `best_prompt` advisory).  
+> **Estado:** MVP + Accept + accept history + hard-gate on Accept · **Fecha:** 2026-09-05  
+> **Decisiones cerradas:** ciclos configurables (1–8) · researcher LLM configurable · **no mutar agente durante ciclos**; mutación solo con **Accept** · Accept respeta `eval_hard_gate_enabled` (candidato run); `force` auditado.  
 > **Dependencias:** Eval Suite MVP + Fase 3 · [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md).
 
 ---
@@ -237,7 +237,7 @@ Opciones:
 ## 8. Decisiones (cerradas)
 
 1. **Ciclos en sandbox** — candidatos vía `target_snapshot`; el agente no cambia hasta **Accept** explícito.
-2. **Accept** aplica `best_prompt` (o `cycle_index` / `prompt`) al `system_prompt` del agente target, o a `target_overrides` si la suite es LLM.
+2. **Accept** aplica `best_prompt` (o `cycle_index` / `prompt`) al `system_prompt` del agente target, o a `target_overrides` si la suite es LLM. Si hard gate está ON y el run del candidato falla soft-gate → 409; `force=true` override auditado.
 3. **Max ciclos** default 3, cap 8; researcher LLM opcional.
 4. Promote automático / auto-apply al terminar el job = no (solo botón/API accept).
 ---

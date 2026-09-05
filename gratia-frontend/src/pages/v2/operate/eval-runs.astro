@@ -131,7 +131,11 @@ export const prerender = true;
             <span class="g2-badge" :class="statusClass(detail?.status)" x-text="detail?.status"></span>
             <span class="g2-badge g2-badge--neutral" x-text="suiteName(detail?.suite_id)"></span>
             <span class="g2-badge g2-badge--danger" x-show="isRegression(detail)" x-text="t('eval.regression', 'Regression')"></span>
-            <button type="button" class="g2-btn g2-btn--sm" style="margin-left:auto"
+            <a class="g2-btn g2-btn--sm" style="margin-left:auto"
+              x-show="detail?.id" :href="'/api/v1/eval/runs/' + detail.id + '/report.pdf'" download
+              data-testid="v2-eval-runs-export-pdf"
+              x-text="t('eval.exportPdf', 'Export PDF')"></a>
+            <button type="button" class="g2-btn g2-btn--sm"
               x-show="isLiveRun(detail)" @click="cancelRun()" :disabled="cancelling"
               data-testid="v2-eval-runs-cancel"
               x-text="cancelling ? t('eval.cancelling', 'Cancelling…') : t('eval.cancelRun', 'Cancel run')"></button>

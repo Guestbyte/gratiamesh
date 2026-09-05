@@ -23,18 +23,26 @@ var ErrAcceptNotAllowed = errors.New("prompt improve accept not allowed")
 type AcceptOptions struct {
 	// Prompt overrides best_prompt when non-empty.
 	Prompt string
-	// CycleIndex if >= 0 picks cycles[i].proposed_prompt (0 = baseline).
+	// CycleIndex if set picks cycles[i].proposed_prompt (0 = baseline).
 	CycleIndex *int
+	// CreatedBy records who promoted (optional).
+	CreatedBy uuid.NullUUID
+	// Force bypasses eval hard gate (records hard_gate_override in history).
+	Force bool
 }
 
 // AcceptResult is returned after applying the prompt to the target.
 type AcceptResult struct {
-	Job            db.GratiaEvalPromptImproveJob
-	AppliedPrompt  string
-	PreviousPrompt string
-	TargetKind     string
-	AgentID        string
-	SuiteID        string
+	Job              db.GratiaEvalPromptImproveJob
+	HistoryID        string
+	AppliedPrompt    string
+	PreviousPrompt   string
+	TargetKind       string
+	AgentID          string
+	SuiteID          string
+	CycleIndex       *int
+	HardGateOverride bool
+	HardGateWarning  *eval.EvalWarning
 }
 
 // Accept applies the chosen prompt to the suite target (agent system_prompt or
@@ -58,7 +66,7 @@ func Accept(ctx context.Context, q *db.Queries, improveID uuid.UUID, opt AcceptO
 		return out, fmt.Errorf("%w: failed job has no best_prompt", ErrAcceptNotAllowed)
 	}
 
-	prompt, err := resolveAcceptPrompt(job, opt)
+	prompt, cycleIdx, err := resolveAcceptPrompt(job, opt)
 	if err != nil {
 		return out, err
 	}
@@ -66,6 +74,7 @@ func Accept(ctx context.Context, q *db.Queries, improveID uuid.UUID, opt AcceptO
 	if prompt == "" {
 		return out, fmt.Errorf("%w: empty prompt", ErrAcceptNotAllowed)
 	}
+	out.CycleIndex = cycleIdx
 
 	suite, err := q.GetEvalSuiteByID(ctx, job.SuiteID)
 	if err != nil {
@@ -75,6 +84,21 @@ func Accept(ctx context.Context, q *db.Queries, improveID uuid.UUID, opt AcceptO
 	out.TargetKind = suite.TargetKind
 	out.AppliedPrompt = prompt
 	out.PreviousPrompt = job.BaselinePrompt
+
+	if suite.TargetKind == eval.TargetKindAgent {
+		runID := resolveAcceptRunID(job, cycleIdx)
+		warn, werr := eval.HardGateAgainstRun(ctx, q, suite, runID)
+		if werr != nil {
+			return out, werr
+		}
+		if warn != nil {
+			out.HardGateWarning = warn
+			if !opt.Force {
+				return out, fmt.Errorf("%w: %s (pass force=true to override)", eval.ErrHardGate, warn.Message)
+			}
+			out.HardGateOverride = true
+		}
+	}
 
 	switch suite.TargetKind {
 	case eval.TargetKindAgent:
@@ -89,14 +113,13 @@ func Accept(ctx context.Context, q *db.Queries, improveID uuid.UUID, opt AcceptO
 		if agent.SystemPrompt.Valid {
 			out.PreviousPrompt = agent.SystemPrompt.String
 		}
-		updated, uerr := q.UpdateAgentSystemPrompt(ctx, db.UpdateAgentSystemPromptParams{
+		_, uerr := q.UpdateAgentSystemPrompt(ctx, db.UpdateAgentSystemPromptParams{
 			ID:           agent.ID,
 			SystemPrompt: pgtype.Text{String: prompt, Valid: true},
 		})
 		if uerr != nil {
 			return out, fmt.Errorf("update agent system_prompt: %w", uerr)
 		}
-		_ = updated
 	case eval.TargetKindLLM:
 		ov := map[string]any{}
 		if len(suite.TargetOverrides) > 0 {
@@ -118,6 +141,26 @@ func Accept(ctx context.Context, q *db.Queries, improveID uuid.UUID, opt AcceptO
 		return out, fmt.Errorf("%w: unsupported target_kind %s", ErrAcceptNotAllowed, suite.TargetKind)
 	}
 
+	histParams := db.CreateEvalPromptAcceptHistoryParams{
+		ImproveJobID:     uuid.NullUUID{UUID: job.ID, Valid: true},
+		SuiteID:          suite.ID,
+		TargetKind:       suite.TargetKind,
+		PreviousPrompt:   out.PreviousPrompt,
+		AcceptedPrompt:   prompt,
+		BestPassRate:     job.BestPassRate,
+		CreatedBy:        opt.CreatedBy,
+		HardGateOverride: out.HardGateOverride,
+	}
+	if suite.TargetAgentID.Valid {
+		histParams.AgentID = uuid.NullUUID{UUID: suite.TargetAgentID.UUID, Valid: true}
+	}
+	if cycleIdx != nil {
+		histParams.CycleIndex = pgtype.Int4{Int32: int32(*cycleIdx), Valid: true}
+	}
+	if hist, herr := q.CreateEvalPromptAcceptHistory(ctx, histParams); herr == nil {
+		out.HistoryID = hist.ID.String()
+	}
+
 	report := map[string]any{}
 	if len(job.Report) > 0 {
 		_ = json.Unmarshal(job.Report, &report)
@@ -130,6 +173,13 @@ func Accept(ctx context.Context, q *db.Queries, improveID uuid.UUID, opt AcceptO
 	if out.AgentID != "" {
 		report["applied_agent_id"] = out.AgentID
 	}
+	if out.HistoryID != "" {
+		report["accept_history_id"] = out.HistoryID
+	}
+	if cycleIdx != nil {
+		report["accepted_cycle_index"] = *cycleIdx
+	}
+	report["hard_gate_override"] = out.HardGateOverride
 	report["mutated_agent"] = suite.TargetKind == eval.TargetKindAgent
 	reportBytes, _ := json.Marshal(report)
 
@@ -139,16 +189,33 @@ func Accept(ctx context.Context, q *db.Queries, improveID uuid.UUID, opt AcceptO
 		Report: reportBytes,
 	})
 	if ferr != nil {
-		// Target already updated; surface report update failure.
 		return out, fmt.Errorf("prompt applied but report update failed: %w", ferr)
 	}
 	out.Job = finished
 	return out, nil
 }
 
-func resolveAcceptPrompt(job db.GratiaEvalPromptImproveJob, opt AcceptOptions) (string, error) {
+func resolveAcceptRunID(job db.GratiaEvalPromptImproveJob, cycleIdx *int) uuid.UUID {
+	if cycleIdx != nil {
+		var cycles []CycleRecord
+		_ = json.Unmarshal(job.Cycles, &cycles)
+		for _, c := range cycles {
+			if c.Index == *cycleIdx && strings.TrimSpace(c.EvalRunID) != "" {
+				if id, err := uuid.Parse(c.EvalRunID); err == nil {
+					return id
+				}
+			}
+		}
+	}
+	if job.BestRunID.Valid {
+		return job.BestRunID.UUID
+	}
+	return uuid.Nil
+}
+
+func resolveAcceptPrompt(job db.GratiaEvalPromptImproveJob, opt AcceptOptions) (string, *int, error) {
 	if s := strings.TrimSpace(opt.Prompt); s != "" {
-		return s, nil
+		return s, opt.CycleIndex, nil
 	}
 	if opt.CycleIndex != nil {
 		var cycles []CycleRecord
@@ -157,17 +224,24 @@ func resolveAcceptPrompt(job db.GratiaEvalPromptImproveJob, opt AcceptOptions) (
 		for _, c := range cycles {
 			if c.Index == idx {
 				if strings.TrimSpace(c.ProposedPrompt) == "" {
-					return "", fmt.Errorf("%w: cycle %d has empty prompt", ErrAcceptNotAllowed, idx)
+					return "", nil, fmt.Errorf("%w: cycle %d has empty prompt", ErrAcceptNotAllowed, idx)
 				}
-				return c.ProposedPrompt, nil
+				ci := idx
+				return c.ProposedPrompt, &ci, nil
 			}
 		}
-		return "", fmt.Errorf("%w: cycle_index %d not found", ErrAcceptNotAllowed, idx)
+		return "", nil, fmt.Errorf("%w: cycle_index %d not found", ErrAcceptNotAllowed, idx)
 	}
-	return job.BestPrompt, nil
+	return job.BestPrompt, nil, nil
 }
 
 // ResolveAcceptPrompt is exported for unit tests.
 func ResolveAcceptPrompt(job db.GratiaEvalPromptImproveJob, opt AcceptOptions) (string, error) {
-	return resolveAcceptPrompt(job, opt)
+	p, _, err := resolveAcceptPrompt(job, opt)
+	return p, err
+}
+
+// ResolveAcceptRunID is exported for unit tests.
+func ResolveAcceptRunID(job db.GratiaEvalPromptImproveJob, cycleIdx *int) uuid.UUID {
+	return resolveAcceptRunID(job, cycleIdx)
 }

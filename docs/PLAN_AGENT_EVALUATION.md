@@ -314,7 +314,7 @@ Matriz según convención repo (sin estimaciones temporales):
 | **3** | Judge catalog extensible + custom prompt | ✅ | M | ~200 | medio | eval judges · `GET /eval/judges` | custom judge test |
 | **3** | Import desde traces / chat sessions | 📋 | L | ~400 | alto | eval + handlers | diferido |
 | **4** | Continuous eval (muestreo producción) | 📋 | XL | ~800+ | alto | jobs + middleware | Foundry continuous |
-| **4** | CI gate + export informe / CLI | ✅ parcial | M | ~200 | bajo | CLI + API | `gratiamesh eval suites run --wait` · `eval runs cancel` · `eval prompt-improve` · export informe pendiente |
+| **4** | CI gate + export informe / CLI | ✅ | M | ~200 | bajo | CLI + API | `gratiamesh eval suites run --wait` · `eval runs report` (PDF) · `eval runs cancel` · `eval prompt-improve` |
 | — | Prompt auto-improve (eval-driven) | ✅ MVP | L | ~1k | medio | `promptimprove/`, UI, CLI | [`PLAN_PROMPT_AUTO_IMPROVE.md`](PLAN_PROMPT_AUTO_IMPROVE.md) · no muta agente |
 
 **MVP cerrado = Fases 0–2 / Épicas 0–6** (batch agent eval, versionado datasets, comparación, schedule, UI, soft gate).
@@ -431,7 +431,10 @@ Mensaje UI sugerido: *"Recomendado: ≤500 casos por versión. Máximo: 5 000. P
 
 - Campo opcional en agente: `eval_suite_id` (FK a suite de regresión).
 - Al **PATCH/PUT agente**: si suite vinculada existe y última run `completed` tiene `pass_rate < thresholds.pass_rate_min` (o métrica principal configurada) → modal `window.sofiaConfirm` con mensaje de advertencia; **no bloquea** el save.
-- Hard gate global (`app_settings.eval_hard_gate_enabled`) → ✅ (UpdateAgent 409 when linked suite soft-gate fails).
+- Hard gate global (`app_settings.eval_hard_gate_enabled`) → ✅ UpdateAgent **409** `{code:eval_hard_gate,eval_warning}` when linked suite soft-gate fails.
+- Prompt-improve **Accept** respeta el mismo gate contra el run del candidato (`best_run` / cycle run); `force=true` aplica override auditado (`hard_gate_override` en accept history).
+- UI Agents: badge *Eval warn* + banner en edit + modal 409 con CTA al run.
+- Soft gate sigue siendo advisory al guardar cuando hard gate está OFF.
 - Platform write tools: `gm_start_eval_suite_run`, `gm_schedule_eval_suite`, `gm_compare_eval_run` (+ `eval.read`/`eval.manage` on eval gm_*).
 - Suite `target_overrides.llm_id` (and prompt/temperature) applied in runner + snapshots.
 - Prometheus: `gratiamesh_eval_runs_total`, `gratiamesh_eval_cases_total`.
