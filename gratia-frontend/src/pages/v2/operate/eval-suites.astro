@@ -192,10 +192,12 @@ export const prerender = true;
             <label class="g2-field" x-show="form.schedule_enabled">
               <span class="g2-field__label" x-text="t('eval.scheduleCron', 'Interval')"></span>
               <select class="g2-input g2-input--select" x-model="form.schedule_cron" data-testid="v2-eval-suites-form-cron">
-                <option value="15m">15m</option>
-                <option value="1h">1h</option>
-                <option value="6h">6h</option>
-                <option value="24h">24h</option>
+                <option value="1d">1d</option>
+                <option value="2d">2d</option>
+                <option value="3d">3d</option>
+                <option value="7d">7d</option>
+                <option value="14d">14d</option>
+                <option value="30d">30d</option>
               </select>
             </label>
           </div>
@@ -305,10 +307,12 @@ export const prerender = true;
           <label class="g2-field" x-show="sched.enabled">
             <span class="g2-field__label" x-text="t('eval.scheduleCron', 'Interval')"></span>
             <select class="g2-input g2-input--select" x-model="sched.schedule_cron" data-testid="v2-eval-suites-sched-cron">
-              <option value="15m">15m</option>
-              <option value="1h">1h</option>
-              <option value="6h">6h</option>
-              <option value="24h">24h</option>
+              <option value="1d">1d</option>
+              <option value="2d">2d</option>
+              <option value="3d">3d</option>
+              <option value="7d">7d</option>
+              <option value="14d">14d</option>
+              <option value="30d">30d</option>
             </select>
           </label>
         </div>
@@ -347,7 +351,7 @@ export const prerender = true;
         form: {
           name: '', description: '', dataset_id: '', pinned_dataset_version_id: '',
           use_latest_dataset_version: true, target_kind: 'agent', target_agent_id: '',
-          judge_llm_id: '', schedule_enabled: false, schedule_cron: '24h',
+          judge_llm_id: '', schedule_enabled: false, schedule_cron: '7d',
           judgeKinds: { exact_match: true, contains: true, similarity: true, llm_adherence: true },
           thresholds: { pass_rate_min: 0, adherence_min: 4, regression_delta_pp: 5 },
           budgets: { concurrency: 3, max_cost_usd: 10, timeout_per_case_sec: 120 },
@@ -355,14 +359,14 @@ export const prerender = true;
         detail: null,
         schedOpen: false,
         schedTarget: null,
-        sched: { enabled: false, schedule_cron: '24h' },
+        sched: { enabled: false, schedule_cron: '7d' },
         schedError: '',
 
         emptyForm() {
           return {
             name: '', description: '', dataset_id: '', pinned_dataset_version_id: '',
             use_latest_dataset_version: true, target_kind: 'agent', target_agent_id: '',
-            judge_llm_id: '', schedule_enabled: false, schedule_cron: '24h',
+            judge_llm_id: '', schedule_enabled: false, schedule_cron: '7d',
             judgeKinds: { exact_match: true, contains: true, similarity: true, llm_adherence: true },
             thresholds: { pass_rate_min: 0, adherence_min: 4, regression_delta_pp: 5 },
             budgets: { concurrency: 3, max_cost_usd: 10, timeout_per_case_sec: 120 },
@@ -534,7 +538,7 @@ export const prerender = true;
             target_agent_id: row.target_agent_id || '',
             judge_llm_id: row.judge_llm_id || '',
             schedule_enabled: !!row.schedule_enabled,
-            schedule_cron: row.schedule_cron || '24h',
+            schedule_cron: row.schedule_cron || '7d',
             judgeKinds: this.judgeKindsFrom(row.judges),
             thresholds: {
               pass_rate_min: th.pass_rate_min != null ? Number(th.pass_rate_min) : 0,
@@ -604,7 +608,7 @@ export const prerender = true;
                 timeout_per_case_sec: Number(this.form.budgets.timeout_per_case_sec) || 120,
               },
               schedule_enabled: !!this.form.schedule_enabled,
-              schedule_cron: this.form.schedule_enabled ? (this.form.schedule_cron || '24h') : '',
+              schedule_cron: this.form.schedule_enabled ? (this.form.schedule_cron || '7d') : '',
             };
             const url = this.editing ? '/api/v1/eval/suites/' + this.editingId : '/api/v1/eval/suites';
             const res = await fetch(url, {
@@ -655,7 +659,7 @@ export const prerender = true;
           this.schedTarget = row;
           this.sched = {
             enabled: !!row.schedule_enabled,
-            schedule_cron: row.schedule_cron || '24h',
+            schedule_cron: row.schedule_cron || '7d',
           };
           this.schedError = '';
           this.schedOpen = true;
@@ -670,7 +674,7 @@ export const prerender = true;
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 enabled: !!this.sched.enabled,
-                schedule_cron: this.sched.enabled ? (this.sched.schedule_cron || '24h') : '',
+                schedule_cron: this.sched.enabled ? (this.sched.schedule_cron || '7d') : '',
               }),
             });
             const data = await res.json().catch(() => ({}));

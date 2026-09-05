@@ -23,6 +23,17 @@ func (q *Queries) CountEvalRunResults(ctx context.Context, runID uuid.UUID) (int
 	return column_1, err
 }
 
+const countEvalRunResultsPassed = `-- name: CountEvalRunResultsPassed :one
+SELECT count(*)::bigint FROM gratia.eval_run_results WHERE run_id = $1 AND passed = true
+`
+
+func (q *Queries) CountEvalRunResultsPassed(ctx context.Context, runID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countEvalRunResultsPassed, runID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countEvalRuns = `-- name: CountEvalRuns :one
 SELECT count(*)::bigint FROM gratia.eval_runs
 WHERE ($1::uuid IS NULL OR suite_id = $1)

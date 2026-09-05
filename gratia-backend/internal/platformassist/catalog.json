@@ -163,6 +163,37 @@
       }
     },
     {
+      "name": "gm_analyze_eval_dataset",
+      "description": "Heuristic gap analysis of an eval dataset version: missing categories (security, PII, edge cases, etc.) and suggested importable cases. Pass version_id or dataset id/name (latest version).",
+      "enabled": true,
+      "config": {
+        "action": "eval.datasets.analyze",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Dataset UUID"
+            },
+            "name": {
+              "type": "string",
+              "description": "Exact dataset name"
+            },
+            "version_id": {
+              "type": "string",
+              "description": "Dataset version UUID (optional; latest if omitted)"
+            },
+            "limit": {
+              "type": "integer",
+              "description": "Max rows to scan (default 50)",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        }
+      }
+    },
+    {
       "name": "gm_list_eval_suites",
       "description": "List eval suites (target agent/LLM, dataset pin, schedule, thresholds).",
       "enabled": true,
@@ -312,7 +343,7 @@
     },
     {
       "name": "gm_schedule_eval_suite",
-      "description": "Enable/disable eval suite schedule. Presets: 15m|1h|6h|24h. Requires confirm=true and eval.manage.",
+      "description": "Enable/disable eval suite schedule. Presets: 1d|2d|3d|7d|14d|30d. Requires confirm=true and eval.manage.",
       "enabled": true,
       "config": {
         "action": "eval.suites.schedule",
@@ -337,7 +368,7 @@
             },
             "schedule_cron": {
               "type": "string",
-              "description": "Preset 15m|1h|6h|24h (required when enabling)"
+              "description": "Preset 1d|2d|3d|7d|14d|30d (required when enabling)"
             }
           }
         }

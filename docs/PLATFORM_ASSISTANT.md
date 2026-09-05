@@ -51,6 +51,7 @@ Migración `00050_tool_type_platform.sql` admite `tool_type='platform'`.
 | `gm_list_eval_datasets` | `eval.datasets.list` | Datasets de evaluation |
 | `gm_get_eval_dataset` | `eval.datasets.get` | Dataset + versiones publicadas |
 | `gm_list_eval_dataset_rows` | `eval.datasets.rows.list` | Casos de una versión |
+| `gm_analyze_eval_dataset` | `eval.datasets.analyze` | Gap analysis heurístico (categorías faltantes + casos sugeridos) |
 | `gm_list_eval_suites` | `eval.suites.list` | Suites (target, schedule) |
 | `gm_get_eval_suite` | `eval.suites.get` | Suite + última run completed |
 | `gm_list_eval_runs` | `eval.runs.list` | Runs (filtro suite/status) |

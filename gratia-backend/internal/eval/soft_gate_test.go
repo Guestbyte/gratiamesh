@@ -28,8 +28,11 @@ func TestNormalizeSchedulePreset(t *testing.T) {
 	if _, err := eval.NormalizeSchedulePreset("hourly"); err == nil {
 		t.Fatal("expected error")
 	}
-	s, err := eval.NormalizeSchedulePreset("1h")
-	if err != nil || s != "1h" {
+	if _, err := eval.NormalizeSchedulePreset("1h"); err == nil {
+		t.Fatal("expected error for 1h")
+	}
+	s, err := eval.NormalizeSchedulePreset("7d")
+	if err != nil || s != "7d" {
 		t.Fatalf("%s %v", s, err)
 	}
 }

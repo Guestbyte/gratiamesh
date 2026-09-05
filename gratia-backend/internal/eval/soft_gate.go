@@ -6,12 +6,24 @@ import (
 	"strings"
 )
 
-// ValidSchedulePresets for suite.schedule_cron (MVP; not 5-field crontab).
+// ValidSchedulePresets for suite.schedule_cron (day intervals; not 5-field crontab).
 var ValidSchedulePresets = map[string]struct{}{
+	"1d":  {},
+	"2d":  {},
+	"3d":  {},
+	"7d":  {},
+	"14d": {},
+	"30d": {},
+}
+
+var legacySchedulePresets = map[string]string{
+	"24h": "1d",
+}
+
+var deprecatedHourlyPresets = map[string]struct{}{
 	"15m": {},
 	"1h":  {},
 	"6h":  {},
-	"24h": {},
 }
 
 // NormalizeSchedulePreset validates/normalizes schedule_cron when scheduling is used.
@@ -20,8 +32,17 @@ func NormalizeSchedulePreset(raw string) (string, error) {
 	if s == "" {
 		return "", nil
 	}
+	if mapped, ok := legacySchedulePresets[s]; ok {
+		s = mapped
+	}
+	if _, ok := deprecatedHourlyPresets[s]; ok {
+		return "", fmt.Errorf(
+			"schedule preset %s is no longer supported; use day intervals: 1d, 2d, 3d, 7d, 14d, 30d",
+			s,
+		)
+	}
 	if _, ok := ValidSchedulePresets[s]; !ok {
-		return "", fmt.Errorf("schedule_cron must be one of 15m, 1h, 6h, 24h")
+		return "", fmt.Errorf("schedule_cron must be one of 1d, 2d, 3d, 7d, 14d, 30d")
 	}
 	return s, nil
 }

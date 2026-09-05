@@ -71,6 +71,7 @@ type Querier interface {
 	CountEvalDatasetRows(ctx context.Context, datasetVersionID uuid.UUID) (int64, error)
 	CountEvalDatasets(ctx context.Context) (int64, error)
 	CountEvalRunResults(ctx context.Context, runID uuid.UUID) (int64, error)
+	CountEvalRunResultsPassed(ctx context.Context, runID uuid.UUID) (int64, error)
 	CountEvalRuns(ctx context.Context, arg CountEvalRunsParams) (int64, error)
 	CountEvalSuites(ctx context.Context) (int64, error)
 	CountFailedJobs(ctx context.Context, dollar_1 string) (int64, error)
