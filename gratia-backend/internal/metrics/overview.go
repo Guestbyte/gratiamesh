@@ -2,6 +2,8 @@ package metrics
 
 import (
 	"context"
+	"os"
+	"strings"
 	"time"
 
 	"gratia/internal/db"
@@ -24,6 +26,7 @@ func BuildOverview(ctx context.Context, q *db.Queries, version string, health ma
 		Version:          version,
 		HealthStatus:     "ok",
 		HealthComponents: health,
+		GrafanaURL:       strings.TrimSpace(os.Getenv("GRATIA_GRAFANA_PUBLIC_URL")),
 		CheckedAt:        time.Now().Format(time.RFC3339),
 		TopLLMs24h:       []TopLLM{},
 		TopUsers24h:      []TopUser{},

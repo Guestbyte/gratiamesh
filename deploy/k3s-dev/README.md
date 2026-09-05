@@ -243,6 +243,6 @@ deploy/k3s-dev/
 ## Próximos pasos
 
 - Añadir `cert-manager` para TLS en dev (opcional).
-- Añadir `prometheus + grafana` para métricas (opcional).
+- ~~Añadir `prometheus + grafana` para métricas (opcional).~~ → `make observability-up` ([`PLAN_PROMETHEUS_GRAFANA.md`](../../docs/PLAN_PROMETHEUS_GRAFANA.md)).
 - Añadir `k6` o `locust` para load testing.
 - Migrar de `make dev` a `tilt` o `skaffold` (live reload más rico).

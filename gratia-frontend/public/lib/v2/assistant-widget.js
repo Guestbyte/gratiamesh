@@ -329,6 +329,44 @@ document.addEventListener('alpine:init', () => {
       });
     },
 
+    formatRunError(data, status) {
+      if (!data || typeof data !== 'object') {
+        return this.t('assistantWidget.runFailed', 'The assistant failed to reply.');
+      }
+      if (data.error === 'token_quota_exceeded') {
+        const used = data.used != null ? Number(data.used).toLocaleString() : '?';
+        const limit = data.limit != null ? Number(data.limit).toLocaleString() : '?';
+        const period = data.period || 'day';
+        const subject = data.subject || 'user';
+        let msg = this.t(
+          'assistantWidget.quotaExceeded',
+          'Token quota exceeded ({subject}): {used} / {limit} per {period}.',
+          { subject, used, limit, period },
+        );
+        if (data.resets_at) {
+          msg += ' ' + this.t(
+            'assistantWidget.quotaResets',
+            'Resets at {when}.',
+            { when: data.resets_at },
+          );
+        }
+        if (data.message && String(data.message).trim()) {
+          // Keep API detail as secondary line for ops.
+          msg += ' ' + String(data.message).trim();
+        }
+        return msg;
+      }
+      if (data.message) return String(data.message);
+      if (data.error) {
+        const code = String(data.error);
+        if (status === 403) {
+          return this.t('assistantWidget.forbidden', 'Forbidden ({error}).', { error: code });
+        }
+        return code;
+      }
+      return this.t('assistantWidget.runFailed', 'The assistant failed to reply.');
+    },
+
     async send() {
       const text = this.draft.trim();
       const attIds = this.pendingAttachments.map((a) => a.id).filter(Boolean);
@@ -359,7 +397,10 @@ document.addEventListener('alpine:init', () => {
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          this.chatError = data.error || this.t('assistantWidget.runFailed', 'The assistant failed to reply.');
+          this.chatError = this.formatRunError(data, res.status);
+          if (data && data.error === 'token_quota_exceeded') {
+            this.notify(this.chatError, 'warning');
+          }
           this.messages = this.messages.filter((m) => m !== optimistic);
           this.draft = text;
           this.pendingAttachments = pendingSnap;

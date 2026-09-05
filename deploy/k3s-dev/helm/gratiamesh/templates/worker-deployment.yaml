@@ -42,11 +42,16 @@ spec:
             - name: grpc
               containerPort: {{ .Values.workerConfig.grpcPort | default 8081 }}
               protocol: TCP
+            - name: metrics
+              containerPort: {{ .Values.workerConfig.metricsPort | default 9091 }}
+              protocol: TCP
           env:
             - name: GRATIA_ROLE
               value: {{ required "values.worker.role is required (R13: api|worker)" .Values.worker.role | quote }}
             - name: GRPC_PORT
               value: {{ .Values.workerConfig.grpcPort | default 8081 | quote }}
+            - name: METRICS_PORT
+              value: {{ .Values.workerConfig.metricsPort | default 9091 | quote }}
             - name: LOG_LEVEL
               value: {{ .Values.workerConfig.logLevel | default "info" | quote }}
             - name: HEALTHZ_PATH
@@ -122,33 +127,34 @@ spec:
             - name: go-mod-cache
               mountPath: /go/pkg/mod
             {{- end }}
-            {{- if and .Values.worker.dev .Values.worker.dev.enabled (or .Values.devRuntime.goBuildCachePathWorker .Values.devRuntime.goBuildCachePath) }}
+            {{- if or .Values.devRuntime.goBuildCachePathWorker .Values.devRuntime.goBuildCachePath }}
             - name: go-build-cache
               mountPath: /root/.cache/go-build
             {{- end }}
             {{- end }}
           {{- if and .Values.worker.dev .Values.worker.dev.enabled }}
           startupProbe:
-            tcpSocket:
-              port: {{ .Values.workerConfig.grpcPort | default 8081 }}
+            httpGet:
+              path: /livez
+              port: metrics
             periodSeconds: {{ .Values.devRuntime.probes.startup.periodSeconds | default 10 }}
             failureThreshold: {{ .Values.devRuntime.probes.startup.failureThreshold | default 36 }}
             timeoutSeconds: {{ .Values.devRuntime.probes.startup.timeoutSeconds | default 3 }}
           {{- end }}
-          # Probe targets the gRPC port (worker pods no longer serve HTTP).
-          # tcpSocket is enough; gRPC-aware probes can replace this once
-          # the chart carries metrics-server or kubelet gRPC health checks.
+          # Metrics HTTP (:9091) for Prometheus scrape + livez; gRPC stays on :8081.
           readinessProbe:
-            tcpSocket:
-              port: {{ .Values.workerConfig.grpcPort | default 8081 }}
-            initialDelaySeconds: {{ if and .Values.worker.dev .Values.worker.dev.enabled }}45{{ else }}5{{ end }}
+            httpGet:
+              path: /livez
+              port: metrics
+            initialDelaySeconds: {{ if and .Values.worker.dev .Values.worker.dev.enabled }}15{{ else }}5{{ end }}
             periodSeconds: 5
             timeoutSeconds: 3
-            failureThreshold: {{ if and .Values.worker.dev .Values.worker.dev.enabled }}12{{ else }}3 {{ end }}
+            failureThreshold: {{ if and .Values.worker.dev .Values.worker.dev.enabled }}12{{ else }}3{{ end }}
           livenessProbe:
-            tcpSocket:
-              port: {{ .Values.workerConfig.grpcPort | default 8081 }}
-            initialDelaySeconds: {{ if and .Values.worker.dev .Values.worker.dev.enabled }}120{{ else }}30{{ end }}
+            httpGet:
+              path: /livez
+              port: metrics
+            initialDelaySeconds: {{ if and .Values.worker.dev .Values.worker.dev.enabled }}30{{ else }}15{{ end }}
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 6

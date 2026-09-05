@@ -107,7 +107,7 @@ mkcert-generate: ## Generar cert autofirmado para *.gratiamesh.local y crear Sec
 .PHONY: hosts-add
 hosts-add: ## Añadir entradas a /etc/hosts para *.gratiamesh.local
 	@echo "Añadiendo entradas a /etc/hosts..."
-	@HOSTS="gratiamesh.local bifrost.gratiamesh.local seaweedfs.gratiamesh.local tika.gratiamesh.local gratiamesh.prod.local bifrost.gratiamesh.prod.local seaweedfs.gratiamesh.prod.local tika.gratiamesh.prod.local"; \
+	@HOSTS="gratiamesh.local grafana.gratiamesh.local bifrost.gratiamesh.local seaweedfs.gratiamesh.local tika.gratiamesh.local gratiamesh.prod.local grafana.gratiamesh.prod.local bifrost.gratiamesh.prod.local seaweedfs.gratiamesh.prod.local tika.gratiamesh.prod.local"; \
 	FAIL=0; \
 	for H in $$HOSTS; do \
 		if grep -qE "(^|[[:space:]])$$H($$|[[:space:]])" /etc/hosts 2>/dev/null; then \
@@ -131,7 +131,7 @@ hosts-add: ## Añadir entradas a /etc/hosts para *.gratiamesh.local
 
 .PHONY: check-hosts
 check-hosts: ## Verificar que /etc/hosts tiene las entradas necesarias
-	@HOSTS="gratiamesh.local bifrost.gratiamesh.local seaweedfs.gratiamesh.local tika.gratiamesh.local gratiamesh.prod.local bifrost.gratiamesh.prod.local seaweedfs.gratiamesh.prod.local tika.gratiamesh.prod.local"; \
+	@HOSTS="gratiamesh.local grafana.gratiamesh.local bifrost.gratiamesh.local seaweedfs.gratiamesh.local tika.gratiamesh.local gratiamesh.prod.local grafana.gratiamesh.prod.local bifrost.gratiamesh.prod.local seaweedfs.gratiamesh.prod.local tika.gratiamesh.prod.local"; \
 	MISSING=0; \
 	for H in $$HOSTS; do \
 		if grep -qE "(^|[[:space:]])$$H($$|[[:space:]])" /etc/hosts 2>/dev/null; then \
@@ -180,6 +180,43 @@ dev: ## Instalar chart en modo dev (golang:1.25-alpine + air + bind-mount)
 	@echo "API:     https://gratiamesh.local"
 	@echo "Logs:    make logs-api"
 	@echo "Kubectl: export KUBECONFIG=$(K3S_CONFIG)"
+
+.PHONY: observability-up
+observability-up: ## Enable bundled Prometheus+Grafana (opt-in; generates scrape token + admin password if unset)
+	@echo "==> Enabling observability stack (Prometheus + Grafana)..."
+	@SCRAPE=$${OBSERVABILITY_SCRAPE_TOKEN:-}; \
+	GPASS=$${OBSERVABILITY_GRAFANA_PASSWORD:-}; \
+	if [ -z "$$SCRAPE" ]; then SCRAPE=$$(openssl rand -hex 24); echo "  scrape token: generated (saved in Helm values via --set)"; fi; \
+	if [ -z "$$GPASS" ]; then GPASS=$$(openssl rand -hex 12); echo "  grafana admin password: $$GPASS"; fi; \
+	$(KUBECONFIG_ENV) helm upgrade --install $(RELEASE_NAME) $(HELM_CHART) \
+		--namespace $(NAMESPACE) --create-namespace \
+		-f $(HELM_CHART)/values.yaml \
+		-f $(HELM_CHART)/values-dev.yaml \
+		$(HELM_DEV_SETS) \
+		--set observability.enabled=true \
+		--set observability.scrapeToken=$$SCRAPE \
+		--set observability.grafana.adminPassword=$$GPASS \
+		--set observability.grafana.host=grafana.gratiamesh.local \
+		--set observability.grafana.publicURL=https://grafana.gratiamesh.local
+	@echo ""
+	@echo "==> Waiting for Grafana..."
+	@$(KUBECONFIG_ENV) kubectl wait --for=condition=ready pod \
+		-l app.kubernetes.io/component=grafana \
+		-n $(NAMESPACE) --timeout=300s || true
+	@echo "Grafana: https://grafana.gratiamesh.local  (user: admin)"
+	@echo "Add host if needed: make hosts-add"
+	@echo "Docs: docs/PLAN_PROMETHEUS_GRAFANA.md · docs/OPERATIONS.md § Prometheus/Grafana"
+
+.PHONY: observability-down
+observability-down: ## Disable bundled Prometheus+Grafana (keeps PVCs until helm uninstall / pvc delete)
+	@echo "==> Disabling observability stack..."
+	$(KUBECONFIG_ENV) helm upgrade --install $(RELEASE_NAME) $(HELM_CHART) \
+		--namespace $(NAMESPACE) --create-namespace \
+		-f $(HELM_CHART)/values.yaml \
+		-f $(HELM_CHART)/values-dev.yaml \
+		$(HELM_DEV_SETS) \
+		--set observability.enabled=false
+	@echo "==> Done. PVCs may remain: kubectl get pvc -n $(NAMESPACE) | grep -E 'prometheus|grafana'"
 
 .PHONY: mcp-poc-deploy
 mcp-poc-deploy: ## Deploy MCP PoC runner from seed fixture

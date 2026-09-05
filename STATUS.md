@@ -289,7 +289,7 @@ Fuente de verdad tokens: tabla **`gratia.usage_log`** (`source`: `raw` \| `sessi
 
 | Componente | Estado |
 |------------|--------|
-| OpenTelemetry + Prometheus | ✅ (`make dev-observability`) |
+| OpenTelemetry + Prometheus | ✅ (`make observability-up` · stack Grafana opt-in) |
 | Langfuse OTLP | ✅ opt-in (`LANGFUSE_*`) |
 | LangSmith OTLP | ✅ opt-in (`LANGSMITH_TRACING` + `LANGSMITH_API_KEY`; prioriza sobre Langfuse) |
 | Trazas chat con prompt/completion | ✅ |

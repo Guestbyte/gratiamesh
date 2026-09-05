@@ -1,0 +1,156 @@
+{{- if and .Values.observability.enabled (eq (.Values.observability.mode | default "bundled") "bundled") }}
+{{- if not .Values.observability.scrapeToken }}
+{{- fail "observability.enabled=true requires observability.scrapeToken (Bearer for /metrics scrape)" }}
+{{- end }}
+{{- if not .Values.observability.grafana.adminPassword }}
+{{- fail "observability.enabled=true requires observability.grafana.adminPassword" }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-prometheus-config
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: observability
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+    scrape_configs:
+      - job_name: gratiamesh-api
+        metrics_path: /metrics
+        scheme: http
+        authorization:
+          type: Bearer
+          credentials_file: /etc/prometheus/secrets/scrape-token
+        static_configs:
+          - targets:
+              - {{ include "gratiamesh.fullname" . }}-api:{{ .Values.apiConfig.httpPort | default 8080 }}
+            labels:
+              component: api
+      - job_name: gratiamesh-worker
+        metrics_path: /metrics
+        scheme: http
+        authorization:
+          type: Bearer
+          credentials_file: /etc/prometheus/secrets/scrape-token
+        static_configs:
+          - targets:
+              - {{ include "gratiamesh.fullname" . }}-worker:{{ .Values.workerConfig.metricsPort | default 9091 }}
+            labels:
+              component: worker
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-prometheus-scrape
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: observability
+type: Opaque
+stringData:
+  scrape-token: {{ .Values.observability.scrapeToken | quote }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-prometheus
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: observability
+    app.kubernetes.io/name: prometheus
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: prometheus
+  template:
+    metadata:
+      labels:
+        {{- include "gratiamesh.labels" . | nindent 8 }}
+        app.kubernetes.io/component: prometheus
+    spec:
+      containers:
+        - name: prometheus
+          image: "{{ .Values.observability.prometheus.image.repository }}:{{ .Values.observability.prometheus.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time={{ .Values.observability.prometheus.retention | default "15d" }}
+            - --web.enable-lifecycle
+          ports:
+            - name: http
+              containerPort: 9090
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus/prometheus.yml
+              subPath: prometheus.yml
+            - name: scrape-secret
+              mountPath: /etc/prometheus/secrets
+              readOnly: true
+            - name: data
+              mountPath: /prometheus
+          resources:
+            {{- toYaml .Values.observability.prometheus.resources | nindent 12 }}
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "gratiamesh.fullname" . }}-prometheus-config
+        - name: scrape-secret
+          secret:
+            secretName: {{ include "gratiamesh.fullname" . }}-prometheus-scrape
+        - name: data
+          {{- if .Values.observability.prometheus.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "gratiamesh.fullname" . }}-prometheus
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+{{- if .Values.observability.prometheus.persistence.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-prometheus
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: observability
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: {{ .Values.observability.prometheus.persistence.size | default "5Gi" }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-prometheus
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: observability
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 9090
+      targetPort: http
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: prometheus
+{{- end }}

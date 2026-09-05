@@ -96,6 +96,28 @@ Agent traces nest: `agent.run` → `Agent:`/`Supervisor:` → `retriever.hybrid`
 
 ## 2. Métricas Prometheus
 
+### Stack opt-in Prometheus + Grafana
+
+Plan: [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md). Default **off**.
+
+```bash
+# From repo root or deploy/k3s-dev:
+make observability-up
+# → https://grafana.gratiamesh.local (admin / password printed)
+# Host: make hosts-add (incluye grafana.gratiamesh.local)
+make observability-down
+```
+
+| Pieza | Detalle |
+|-------|---------|
+| Scrape | Bearer `GRATIA_METRICS_SCRAPE_TOKEN` → `GET /metrics` en **api:8080** y **worker:9091** |
+| Auth humana | Sesión / `sl_*` con permiso `metrics.view` |
+| Dashboard | Official **GratiaMesh / Overview** (pulso) |
+| Alertas | Reglas seed en Grafana UI (sin email/webhook en MVP) |
+| Operate | Botón Grafana si `GRATIA_GRAFANA_PUBLIC_URL` está set |
+
+Bring-your-own: `observability.mode=external` + snippet de scrape + JSON en `deploy/observability/dashboards/`.
+
 ### Endpoints Disponibles
 
 | Métrica | Tipo | Descripción |

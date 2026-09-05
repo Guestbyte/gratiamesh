@@ -586,8 +586,13 @@
 .g2-aw__send:hover:not(:disabled) { background: var(--g2-brand-hover); }
 .g2-aw__send:disabled { opacity: 0.45; cursor: default; }
 .g2-aw__error {
-  padding: 0 0.75rem 0.5rem;
-  font-size: 0.75rem; color: var(--g2-danger);
+  padding: 0.5rem 0.75rem 0.65rem;
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--g2-danger);
+  background: color-mix(in srgb, var(--g2-danger) 12%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--g2-danger) 35%, transparent);
 }
 
 /* RBAC: missing-permission empty state */

@@ -110,5 +110,6 @@ type Overview struct {
 	Sessions         Sessions                   `json:"sessions"`
 	TopLLMs24h       []TopLLM                   `json:"top_llms_24h"`
 	TopUsers24h      []TopUser                  `json:"top_users_24h"`
+	GrafanaURL       string                     `json:"grafana_url,omitempty"`
 	CheckedAt        string                     `json:"checked_at"`
 }

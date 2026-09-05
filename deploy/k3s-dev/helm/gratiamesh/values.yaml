@@ -182,6 +182,9 @@ workerConfig:
   # gRPC port (interno, no se expone al exterior)
   grpcPort: 8081
 
+  # Prometheus scrape (worker-only HTTP; default :9091)
+  metricsPort: 9091
+
   # Resource limits para DuckDB
   duckdb:
     # Porcentaje del pod memory que DuckDB puede usar
@@ -346,6 +349,42 @@ redis:
   resources:
     requests: { cpu: 50m, memory: 64Mi }
     limits:   { cpu: 200m, memory: 256Mi }
+
+# ----------------------------------------------------------------------------
+# Observability (Prometheus + Grafana) — opt-in, see docs/PLAN_PROMETHEUS_GRAFANA.md
+# ----------------------------------------------------------------------------
+
+observability:
+  enabled: false
+  mode: bundled  # bundled | external
+  # Scrape Bearer for /metrics (GRATIA_METRICS_SCRAPE_TOKEN). Required when enabled.
+  scrapeToken: ""
+  grafana:
+    image:
+      repository: grafana/grafana
+      tag: "11.5.2"
+    adminUser: admin
+    # Set via --set or make observability-up (do not commit real passwords).
+    adminPassword: ""
+    host: grafana.gratiamesh.local
+    publicURL: https://grafana.gratiamesh.local
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits:   { cpu: 500m, memory: 512Mi }
+    persistence:
+      enabled: true
+      size: 2Gi
+  prometheus:
+    image:
+      repository: prom/prometheus
+      tag: v3.2.1
+    retention: 15d
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits:   { cpu: 500m, memory: 768Mi }
+    persistence:
+      enabled: true
+      size: 5Gi
 
 # ----------------------------------------------------------------------------
 # Ingress

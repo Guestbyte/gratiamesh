@@ -16,6 +16,14 @@ export const prerender = true;
       </div>
       <div class="g2-header-actions">
         <span class="g2-toolbar__count" x-show="overview.checked_at" x-text="t('common.updatedAt', 'Updated {date}', { date: fmtFull(overview.checked_at) })"></span>
+        <a
+          class="g2-btn"
+          x-show="grafanaUrl"
+          :href="grafanaUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="v2-metrics-grafana"
+        >Grafana ↗</a>
         <button type="button" class="g2-btn" @click="load()" data-testid="v2-metrics-refresh">⟳ <span data-i18n="common.refresh">Refresh</span></button>
       </div>
     </header>
@@ -245,6 +253,7 @@ export const prerender = true;
         },
         loading: true,
         loaded: false,
+        grafanaUrl: '',
         overview: {},
         healthComponents: [],
         platform: {},
@@ -280,7 +289,10 @@ export const prerender = true;
         async load() {
           this.loading = true;
           try {
-            const res = await fetch('/api/v1/metrics/overview', { credentials: 'include' });
+            const [res, footerRes] = await Promise.all([
+              fetch('/api/v1/metrics/overview', { credentials: 'include' }),
+              fetch('/api/v1/footer/status', { credentials: 'include' }),
+            ]);
             if (!res.ok) throw new Error('metrics unavailable');
             this.overview = await res.json();
             this.loaded = true;
@@ -292,11 +304,16 @@ export const prerender = true;
             this.blocks = ['chat_external', 'chat_ui', 'chat_combined']
               .map((k) => this.overview[k])
               .filter(Boolean);
+            if (footerRes.ok) {
+              const footer = await footerRes.json();
+              this.grafanaUrl = footer.grafana_url || '';
+            }
           } catch (_e) {
             this.loaded = false;
             this.overview = {};
             this.healthComponents = [];
             this.platform = {};
+            this.grafanaUrl = '';
             this.sessions = {};
             this.topLLMs = [];
             this.topUsers = [];

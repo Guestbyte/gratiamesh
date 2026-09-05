@@ -717,6 +717,14 @@ const docTitleKey = i18nKeyOf(title);
               x-text="t('assistantWidget.send', 'Send')"
             ></button>
           </div>
+          <p
+            class="g2-aw__error"
+            x-show="chatError"
+            x-cloak
+            x-text="chatError"
+            role="alert"
+            data-testid="v2-assistant-error"
+          ></p>
         </form>
       </div>
     </div>

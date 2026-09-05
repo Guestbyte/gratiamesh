@@ -58,3 +58,10 @@ data:
   {{- end }}
   {{- end }}
   {{- end }}
+
+  {{- if .Values.observability.enabled }}
+  METRICS_PORT: {{ .Values.workerConfig.metricsPort | default 9091 | quote }}
+  {{- with .Values.observability.grafana.publicURL }}
+  GRATIA_GRAFANA_PUBLIC_URL: {{ . | quote }}
+  {{- end }}
+  {{- end }}
