@@ -36,9 +36,10 @@ import (
 // Server bundles the chi router and the OpenAPI builder used to document
 // every registered route.
 type Server struct {
-	router      *chi.Mux
-	docs        *docs.Builder
-	rateLimiter *gratiamiddleware.DynamicRateLimiter
+	router         *chi.Mux
+	docs           *docs.Builder
+	rateLimiter    *gratiamiddleware.DynamicRateLimiter
+	metricsHandler http.Handler // /metrics with scrape-token or metrics.view
 }
 
 // New constructs a fully-wired Server: middleware, tracing, OpenAPI builder
@@ -137,6 +138,7 @@ func (s *Server) setupRoutes() {
 	queries := db.New(db.PoolHandle())
 	rbacSvc := rbac.New(queries)
 	deps := newRouteDeps(queries, tokenSvc, rbacSvc)
+	s.metricsHandler = newMetricsHandler(deps)
 
 	s.registerSystemRoutes(deps)
 	s.registerProviderRoutes(deps)
@@ -209,9 +211,19 @@ func (s *Server) Run() {
 				log.Printf("grpcserver: %v", err)
 			}
 		}()
-		log.Printf("[boot] role=worker: HTTP listener disabled; gRPC server on %s", grpcSrv.Addr())
-		printStartupBanner("disabled", startedAt)
-		select {}
+		metricsAddr := metricsListenAddr()
+		log.Printf("[boot] role=worker: gRPC on %s; metrics on %s", grpcSrv.Addr(), metricsAddr)
+		printStartupBanner(metricsAddr+" (metrics)", startedAt)
+		mux := http.NewServeMux()
+		mux.Handle("/metrics", s.metricsHandler)
+		mux.HandleFunc("/livez", func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte("ok"))
+		})
+		if err := http.ListenAndServe(metricsAddr, mux); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("metrics listen: %v", err)
+		}
+		return
 	}
 
 	printStartupBanner(addr, startedAt)

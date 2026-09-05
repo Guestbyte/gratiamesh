@@ -1918,7 +1918,7 @@
     {
       "name": "gm_metrics_overview",
       "tool_type": "platform",
-      "description": "Metrics overview: health (db/storage), chat usage blocks, top LLMs/users 24h.",
+      "description": "Metrics overview: health (db/storage), chat usage, top LLMs/users 24h. Includes grafana_url when the bundled Prometheus/Grafana stack is enabled (open that URL for time-series dashboards).",
       "enabled": true,
       "config": {
         "action": "metrics.overview",

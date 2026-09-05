@@ -12,6 +12,10 @@ spec:
       port: {{ .Values.workerConfig.grpcPort | default 8081 }}
       targetPort: grpc
       protocol: TCP
+    - name: metrics
+      port: {{ .Values.workerConfig.metricsPort | default 9091 }}
+      targetPort: metrics
+      protocol: TCP
   selector:
     app.kubernetes.io/name: {{ include "gratiamesh.name" . }}
     app.kubernetes.io/instance: {{ .Release.Name }}

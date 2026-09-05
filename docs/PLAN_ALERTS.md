@@ -2,7 +2,7 @@
 
 > Canal de **notificación / alerting** compartido: firings de primera clase + entrega por canal (SMTP → Slack).  
 > **Estado:** ✅ MVP fases 0–2a implementado · post-MVP backlog · **Actualizado:** 2026-09-05  
-> **Encaje roadmap:** **#14** (Grafana / anomaly / ROI) · FinOps [`PLAN_FINOPS_TOKEN_QUOTAS.md`](PLAN_FINOPS_TOKEN_QUOTAS.md) · eval [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md) (S1 → aquí) · ARS [`PLAN_ARS_PRODUCT.md`](PLAN_ARS_PRODUCT.md) · outbound [`WEBHOOKS_PLAN.md`](WEBHOOKS_PLAN.md)
+> **Encaje roadmap:** **#14** (Grafana / anomaly / ROI) · stack opt-in [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md) · FinOps [`PLAN_FINOPS_TOKEN_QUOTAS.md`](PLAN_FINOPS_TOKEN_QUOTAS.md) · eval [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md) (S1 → aquí) · ARS [`PLAN_ARS_PRODUCT.md`](PLAN_ARS_PRODUCT.md) · outbound [`WEBHOOKS_PLAN.md`](WEBHOOKS_PLAN.md) · Marimo admin descartado [`PLAN_MARIMO_ADMIN.md`](PLAN_MARIMO_ADMIN.md)
 
 ---
 
@@ -16,7 +16,7 @@
 | **D4** | MVP de producto | **C — Infra + A-EVAL + A-FINOPS soft-warn** (umbral ~80% / pause-for-approval deps). |
 | **D5** | Catálogo amplio vs MVP | **A — MVP estricto.** Solo EVAL + FinOps soft-warn activos. Resto = **packs documentados** (§6); registry de kinds = constantes Go / docs, no CRUD UI de monitores. |
 | **D6** | FinOps soft-warn vs HITL pause | **C — Firing+mail primero; pause HITL después.** Fase 2a = `usage.quota.warning` / % spend_cap → firing+notify (run sigue hasta hard-kill). Fase 2b = `awaiting_approval` ([`PLAN_FINOPS`](PLAN_FINOPS_TOKEN_QUOTAS.md) §6.1) reutilizando el mismo kind/umbral. |
-| **D7** | UI firings: Settings vs Operate | **B′ — Complementarias, escalonadas.** MVP = **Settings → Alerts** (SMTP + últimos N firings). **Operate → Alerts** (`/v2/operate/alerts`) = inbox completo en **Fase UI-O** al activar pack Security/Reliability **o** Slack (Fase 3+), lo que ocurra primero. Ver §7.2. |
+| **D7** | UI firings: Settings vs Operate | **B′ — Complementarias, escalonadas.** MVP = **Settings → SMTP** (canal + últimas N entregas). Reglas FinOps soft-warn en **Settings → Token quotas**; reglas eval en **Operate → suite**. **Operate → Alerts** inbox en **UI-O**. Ver §7.2. |
 | **D8** | Destinatarios | **C — Híbrido.** Roles RBAC (`admin`, …) **y/o** emails explícitos; unión + dedupe al enviar. Default suite sugerido: rol `admin` (o vacío = notify off hasta configurar). |
 | **D9** | Hard `usage.quota.exceeded` vs mail | **A — Solo soft-warn humano en MVP.** Hard block: outbound Emit + 403 UI; **sin** firing/mail adicional. Pack posterior puede añadir digest hard si hace falta. |
 | **D10** | Quiet hours | **C — Solo Fase 3** (con Slack). MVP sin campo ni lógica; no stub en settings. |
@@ -27,7 +27,7 @@
 | Plano | Destino | Estado |
 |-------|---------|--------|
 | **Outbound webhooks** | Sistemas (SIEM, n8n) vía `webhooks.Emit` | ✅ implementado |
-| **Prometheus / Grafana** | On-call ops (`OPERATIONS.md` rules) | Docs + scrape; #14 |
+| **Prometheus / Grafana** | On-call ops (scrape + dashboards) | Plan [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md) · #14 |
 | **Señales in-app** | Usuario en pantalla (soft gate eval, badges) | Parcial |
 | **Alertas (este plan)** | Humanos (email/Slack) + firings | 📋 backlog |
 
@@ -121,7 +121,7 @@ Configurable **en la suite** (+ defaults instancia):
 | **4** | Pack **Knowledge** (A-KNOW) | ⬜ | M | medio |
 | **5** | Pack **Security** (opt-in) | ⬜ | M | medio (ruido) |
 | **6** | Pack **Reliability** (digests / umbrales) | ⬜ | M | medio |
-| **7** | Grafana docs + anomaly ROI (#14) | ⬜ | M | bajo (ops) |
+| **7** | Grafana stack opt-in + anomaly ROI (#14) → [`PLAN_PROMETHEUS_GRAFANA`](PLAN_PROMETHEUS_GRAFANA.md) | ⬜ | L | medio (ops/Helm) |
 
 Fases **0–2a** = **MVP D4+D6+D7 (Settings)**. **2b** = HITL pause. **3 / UI-O** = Slack + Operate inbox (D7). **4+** = packs (§6).
 
@@ -137,7 +137,7 @@ Enfoque **qué puede hacer el usuario / ops** al cerrar cada fase. Sin estimaci�
 
 | Capacidad | Detalle |
 |-----------|---------|
-| Canal SMTP | Admin configura host/port/TLS/from/credenciales en **Settings → Alerts** (`settings.manage`) |
+| Canal SMTP | Admin configura host/port/TLS/from/credenciales en **Settings → SMTP** (`settings.manage`) |
 | Test canal | Botón “Send test email” → OK/error sin crear firing de dominio |
 | Firings | Tabla + API `GET/POST` interna; status `sent` / `skipped` / `failed` |
 | Dedupe | Clave `(kind, resource, window)` lista para consumidores |
@@ -256,12 +256,14 @@ Enfoque **qué puede hacer el usuario / ops** al cerrar cada fase. Sin estimaci�
 
 ### Fase 7 — Grafana / anomaly (#14)
 
-**Resultado:** ops scrapea métricas; anomaly ROI documentado (no SMTP).
+**Resultado:** stack Prometheus+Grafana **opt-in** en install; anomaly ROI en Grafana (no SMTP). Detalle: [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md).
 
 | Capacidad | Detalle |
 |-----------|---------|
-| Docs | Rules YAML en `OPERATIONS.md` / runbook |
-| Producto | Anomaly spend = Grafana o pack FinOps-ext, no bloquear MVP |
+| Deploy | Helm `observability.enabled` · scrape Bearer `metrics.view` · dashboards por avatar |
+| Docs | Rules seed + runbook en `OPERATIONS.md` |
+| Producto | Anomaly spend = Grafana (o pack FinOps-ext); admin crea dashboards/alertas en folder Custom |
+| No-go | Notebooks Marimo embebidos en admin — descartados; ver [`PLAN_MARIMO_ADMIN.md`](PLAN_MARIMO_ADMIN.md) |
 
 ---
 
@@ -274,7 +276,7 @@ Enfoque **qué puede hacer el usuario / ops** al cerrar cada fase. Sin estimaci�
            ├─► 2b (HITL pause)
            ├─► 3 (Slack + quiet hours) ──► UI-O
            └─► 4 / 5 / 6 (packs; UI-O si 5/6 antes que 3)
-                └─► 7 (Grafana docs)
+                └─► 7 (Grafana stack — PLAN_PROMETHEUS_GRAFANA)
 ```
 
 ---
@@ -380,35 +382,38 @@ Confirmaciones: `window.sofiaConfirm` (nunca `window.confirm`). Tras cambios Ast
 
 | Superficie | Fase | Rol |
 |------------|------|-----|
-| **Settings → Alerts** | MVP (0–2a) | Infra canal + preview historial |
+| **Settings → SMTP** | MVP (0–2a) | Solo canal de entrega + preview de entregas |
+| **Settings → Token quotas** | MVP | Soft-warn % + recipients FinOps (política, no canal) |
+| **Eval suite (Operate)** | MVP | Config notify de la suite |
 | **Eval suite / run** | MVP | Config notify + banner sent/skipped |
 | **FinOps UI** (users/agents/settings cuota) | 2a | Soft-warn visible |
 | **Operate → Alerts** | **UI-O** (D7) | Inbox ops de firings |
 | **Operate overview** KPI | UI-O | Card “Alerts 24h” (sent / skipped / failed) |
-| **Grafana** | Fase 7 | Docs scrape; no UI Prom rules en Gratia |
+| **Grafana** | Fase 7 | Stack opt-in ([`PLAN_PROMETHEUS_GRAFANA`](PLAN_PROMETHEUS_GRAFANA.md)); no UI Prom rules *dentro* de Gratia |
 
 **Complemento Settings ↔ Operate (D7):**
 
-| | Settings → Alerts | Operate → Alerts |
+| | Settings → SMTP | Operate → Alerts (UI-O) |
 |--|-------------------|------------------|
 | Pregunta | ¿El canal funciona? | ¿Qué pasó en la plataforma? |
-| Contenido | SMTP, quiet hours, Test, últimos N | Lista filtrable, detalle, deep-links |
+| Contenido | SMTP, Test, últimas entregas | Lista filtrable, detalle, deep-links |
 | Volumen | Bajo (debug canal) | Alto (packs + Slack) |
 | MVP | **Sí** | **No** (API sí desde Fase 0) |
 
-En MVP, Settings muestra link discreto: “Full alert history will live under Operate” (o oculto hasta UI-O). No stub Operate vacío en rail.
+Reglas de producto **no** van en SMTP: eval → ficha suite; FinOps soft-warn → Token quotas.
 
-### 7.2 Settings → Alerts (MVP)
+### 7.2 Settings → SMTP (MVP)
 
-Panel / acordeón en settings (v2):
+Panel / acordeón en settings (v2), id `section-smtp`:
 
 1. **Channel — SMTP:** host, port, TLS, from, user; password write-only; estado `configured` / `missing`.
-2. **Test channel:** envía mail de prueba → toast OK/error (no crea firing de producto, o firing kind=`alert.channel.test` opcional).
-3. **Quiet hours** — **no en MVP** (D10); aparecen en Fase 3 con Slack.
-4. **Recent firings** (read-only, últimos **20–50**): time, kind, resource link, delivery status (`sent`/`skipped`/`failed`), error corto.
-5. Hint si SMTP missing: “Eval/FinOps alerts will be recorded as skipped until SMTP is configured.”
+2. **Test channel:** envía mail de prueba → toast OK/error.
+3. **Recent deliveries** (read-only, últimos **20–50**): time, kind, resource link, delivery status.
+4. Hint si SMTP missing.
 
-Permiso: `settings.manage` (write canal); lectura recent/status: `settings.read` (D11).
+FinOps soft-warn % + recipients: sección **Token quotas** (misma página Settings, otra nav).
+
+Eval notify: **Operate → Eval suites** (no Settings).
 
 ### 7.3 Operate → Alerts (Fase UI-O) — especificación
 
@@ -438,7 +443,7 @@ Patrón visual: mismo shell que [`/v2/operate/webhooks`](WEBHOOKS_PLAN.md) (KPIs
 ```
 ┌─ Alerts ──────────────────────────────────── [Refresh]
 │  Platform alert firings (email/Slack delivery).
-│  Channel config → Settings → Alerts          [link]
+│  Channel config → Settings → SMTP          [link]
 │
 │  KPIs: Sent (24h) · Skipped · Failed · By kind (top)
 │  Toolbar: search · kind · status · resource type · range (24h/7d/30d)
@@ -488,7 +493,7 @@ Permisos lectura firings: **D11** (`settings.read` y/o `eval.read`). Mutación c
 
 1. Ops abre **Operate → Alerts**.
 2. Filtra `failed` / `skipped` últimas 24h.
-3. Abre firing → ve “skipped: no_smtp” → link **Settings → Alerts** → configura SMTP → Test.
+3. Abre firing → ve “skipped: no_smtp” → link **Settings → SMTP** → configura → Test.
 4. Filtra `eval.run.regression` → deep-link al run → acepta/mejora prompt.
 5. Con Slack activo: misma tabla; columna Channel distingue smtp/slack.
 
@@ -537,7 +542,8 @@ Ramas menores al implementar (no bloquean diseño): retención/purge de firings;
 - [ ] Sin SMTP → firing `skipped` + UI hint en Settings/run; eval run **no** falla.
 - [ ] Soft-warn FinOps al cruzar % → firing + mail; run **no** se pausa en 2a (D6); hard exceed → 403 + outbound **sin** mail humano (D9).
 - [ ] Dedupe: segundo evento misma clave en ventana → no segundo mail.
-- [ ] Settings → Alerts: SMTP + recent firings + Test.
+- [ ] Settings → SMTP: canal + recent deliveries + Test (sin reglas FinOps mezcladas).
+- [ ] Settings → Token quotas: soft-warn % + recipients FinOps.
 - [ ] **No** entrada rail Operate Alerts aún (D7).
 - [ ] Permisos: `eval.manage` / `settings.manage`; no solo `ui.admin_access`.
 - [ ] Ningún `Emit("alert.fired")` automático (D3).

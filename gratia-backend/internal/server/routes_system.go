@@ -93,16 +93,16 @@ func (s *Server) registerSystemRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodGet, "/metrics", deps.withPerm("metrics.view")(http.HandlerFunc(handlers.Metrics)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/metrics", s.metricsHandler, &docs.Route{
 		Summary:     "Prometheus metrics",
-		Description: "Métricas del servicio en formato Prometheus (requiere admin).",
+		Description: "Métricas Prometheus. Auth: sesión/API key con metrics.view, o Bearer GRATIA_METRICS_SCRAPE_TOKEN.",
 		OperationID: "getMetrics",
 		Tags:        []string{"System"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Métricas Prometheus", Value: docs.GenericObject()},
 			http.StatusUnauthorized: {Description: "No autenticado", Value: docs.ErrorSchema()},
-			http.StatusForbidden:    {Description: "No admin", Value: docs.ErrorSchema()},
+			http.StatusForbidden:    {Description: "Sin metrics.view", Value: docs.ErrorSchema()},
 		},
 	})
 

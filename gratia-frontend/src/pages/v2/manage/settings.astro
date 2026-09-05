@@ -512,9 +512,19 @@ export const prerender = true;
             <span class="g2-sec__icon">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c0-1.2-1.2-2-3-2s-3 .8-3 2 1.2 1.8 3 2.2 3 .8 3 1.8-1.2 2-3 2-3-.8-3-2"/></svg>
             </span>
-            <div>
-              <h2 class="g2-sec__title" data-i18n="settings.secTokenQuotas">Default token quotas</h2>
-              <p class="g2-sec__desc" data-i18n="settings.descTokenQuotas">Fallback limits applied to new entities.</p>
+            <div class="g2-sec__head-text">
+              <div class="g2-sec__title-row">
+                <h2 class="g2-sec__title" data-i18n="settings.secTokenQuotas">Default token quotas</h2>
+                <button
+                  type="button"
+                  class="g2-icon-btn g2-help-btn"
+                  @click="quotaHelpOpen = true"
+                  data-testid="v2-settings-quota-help"
+                  :aria-label="t('settings.quotaHelpTitle', 'About default token quotas')"
+                  :title="t('settings.quotaHelpTitle', 'About default token quotas')"
+                >ℹ</button>
+              </div>
+              <p class="g2-sec__desc" data-i18n="settings.descTokenQuotas">Fallback limits when a user, agent, or LLM has no explicit quota.</p>
             </div>
           </header>
           <div class="g2-sec__body">
@@ -588,25 +598,90 @@ export const prerender = true;
                 </div>
               </div>
             </template>
+            <div class="g2-row" style="margin-top:1rem;border-top:1px solid var(--g2-border);padding-top:1rem">
+              <div class="g2-row__label">
+                <span data-i18n="settings.quotaWarnPercent">Soft-warn at % of quota</span>
+                <small data-i18n="settings.quotaWarnPercentHint">FinOps: email when usage reaches this % (run continues). Hard block at 100% does not send email. Requires SMTP under Settings → SMTP.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.token_quota_warn_percent" type="number" min="1" max="99" class="g2-input g2-input--num" data-testid="v2-settings-quota-warn-pct" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.alertRoles">Soft-warn recipients (roles)</span>
+                <small data-i18n="settings.alertRolesHint">Who gets FinOps soft-warn mail. Comma-separated RBAC roles (e.g. admin). Eval suite recipients are configured on each suite in Operate.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="form.alert_roles_str" type="text" class="g2-input" data-testid="v2-settings-alert-roles" placeholder="admin" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.alertEmails">Soft-warn recipients (emails)</span>
+                <small data-i18n="settings.alertEmailsHint">Optional extra addresses for FinOps soft-warn, comma-separated.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="form.alert_emails_str" type="text" class="g2-input" data-testid="v2-settings-alert-emails" placeholder="ops@example.com" />
+              </div>
+            </div>
             <p class="g2-sec__note" data-i18n="settings.quotaNote">Fallback limits applied when a user, agent, or LLM has no explicit quota. Per-entity quotas still override these defaults.</p>
           </div>
         </section>
 
-        <!-- ============ ALERTS / SMTP ============ -->
-        <section id="section-alerts" data-sec="alerts" class="g2-sec">
+        <!-- Token quotas help (only this block) -->
+        <div
+          x-show="quotaHelpOpen"
+          x-cloak
+          class="g2-overlay"
+          @click.self="quotaHelpOpen = false"
+          @keydown.escape.window="quotaHelpOpen = false"
+          data-testid="v2-settings-quota-help-modal"
+        >
+          <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" :aria-labelledby="'quota-help-title'">
+            <header class="g2-dialog__header">
+              <h2 id="quota-help-title" class="g2-dialog__title" x-text="t('settings.quotaHelpTitle', 'About default token quotas')"></h2>
+              <button type="button" class="g2-icon-btn" @click="quotaHelpOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
+            </header>
+            <div class="g2-dialog__body">
+              <p class="g2-dialog__text" x-text="t('settings.quotaHelpIntro', '')"></p>
+              <p class="g2-dialog__text" x-text="t('settings.quotaHelpResolve', '')"></p>
+              <ul class="g2-help-list">
+                <li><strong x-text="t('settings.quotaUsers', 'Users')"></strong> — <span x-text="t('settings.quotaHelpFieldUsers', '')"></span></li>
+                <li><strong x-text="t('settings.quotaAgents', 'Agents')"></strong> — <span x-text="t('settings.quotaHelpFieldAgents', '')"></span></li>
+                <li><strong x-text="t('settings.quotaLlms', 'LLM providers')"></strong> — <span x-text="t('settings.quotaHelpFieldLlms', '')"></span></li>
+                <li><strong x-text="t('settings.quotaEnable', 'Cap tokens')"></strong> — <span x-text="t('settings.quotaHelpFieldCap', '')"></span></li>
+                <li><strong x-text="t('common.limitTokens', 'Limit (tokens)')"></strong> — <span x-text="t('settings.quotaHelpFieldLimit', '')"></span></li>
+                <li><strong x-text="t('common.period', 'Period')"></strong> — <span x-text="t('settings.quotaHelpFieldPeriod', '')"></span></li>
+                <li><strong x-text="t('common.days', 'Days')"></strong> — <span x-text="t('settings.quotaHelpFieldDays', '')"></span></li>
+                <li><strong x-text="t('common.timezone', 'Timezone')"></strong> — <span x-text="t('settings.quotaHelpFieldTz', '')"></span></li>
+                <li><strong x-text="t('settings.quotaWarnPercent', 'Soft-warn at % of quota')"></strong> — <span x-text="t('settings.quotaHelpFieldWarn', '')"></span></li>
+                <li><strong x-text="t('settings.alertRoles', 'Soft-warn recipients (roles)')"></strong> — <span x-text="t('settings.quotaHelpFieldRoles', '')"></span></li>
+                <li><strong x-text="t('settings.alertEmails', 'Soft-warn recipients (emails)')"></strong> — <span x-text="t('settings.quotaHelpFieldEmails', '')"></span></li>
+              </ul>
+              <p class="g2-dialog__text g2-cell-muted" x-text="t('settings.quotaHelpNot', '')"></p>
+            </div>
+            <footer class="g2-dialog__footer">
+              <button type="button" class="g2-btn g2-btn--primary" @click="quotaHelpOpen = false" data-testid="v2-settings-quota-help-close" x-text="t('common.close', 'Close')"></button>
+            </footer>
+          </div>
+        </div>
+
+        <!-- ============ SMTP (delivery channel) ============ -->
+        <section id="section-smtp" data-sec="smtp" class="g2-sec">
           <header class="g2-sec__head">
             <span class="g2-sec__icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
             </span>
             <div>
-              <h2 class="g2-sec__title" data-i18n="settings.secAlerts">Alerts</h2>
-              <p class="g2-sec__desc" data-i18n="settings.descAlerts">SMTP channel for eval and FinOps soft-warn emails. Firings are recorded even when SMTP is missing.</p>
+              <h2 class="g2-sec__title" data-i18n="settings.secSmtp">SMTP</h2>
+              <p class="g2-sec__desc" data-i18n="settings.descSmtp">Instance email delivery channel. Alert rules live on Operate resources (eval suites) and under Token quotas (FinOps soft-warn).</p>
             </div>
           </header>
           <div class="g2-sec__body">
             <div class="g2-row" x-show="!form.smtp_configured" x-cloak>
-              <div class="g2-notice g2-notice--warn" style="width:100%" data-testid="v2-settings-alerts-hint">
-                <span data-i18n="settings.smtpMissingHint">SMTP is not configured. Eval/FinOps alerts will be recorded as skipped until host and from are set.</span>
+              <div class="g2-notice g2-notice--warn" style="width:100%" data-testid="v2-settings-smtp-hint">
+                <span data-i18n="settings.smtpMissingHint">SMTP is not configured. Product alerts will be recorded as skipped until host and from are set.</span>
               </div>
             </div>
             <div class="g2-row">
@@ -661,33 +736,6 @@ export const prerender = true;
             </div>
             <div class="g2-row">
               <div class="g2-row__label">
-                <span data-i18n="settings.quotaWarnPercent">Soft-warn at % of quota</span>
-                <small data-i18n="settings.quotaWarnPercentHint">Email when usage reaches this % (run continues). Hard block at 100% does not send email.</small>
-              </div>
-              <div class="g2-row__control">
-                <input x-model.number="form.token_quota_warn_percent" type="number" min="1" max="99" class="g2-input g2-input--num" data-testid="v2-settings-quota-warn-pct" />
-              </div>
-            </div>
-            <div class="g2-row">
-              <div class="g2-row__label">
-                <span data-i18n="settings.alertRoles">Default alert roles</span>
-                <small data-i18n="settings.alertRolesHint">Comma-separated RBAC role names (e.g. admin).</small>
-              </div>
-              <div class="g2-row__control">
-                <input x-model="form.alert_roles_str" type="text" class="g2-input" data-testid="v2-settings-alert-roles" placeholder="admin" />
-              </div>
-            </div>
-            <div class="g2-row">
-              <div class="g2-row__label">
-                <span data-i18n="settings.alertEmails">Default alert emails</span>
-                <small data-i18n="settings.alertEmailsHint">Optional extra addresses, comma-separated.</small>
-              </div>
-              <div class="g2-row__control">
-                <input x-model="form.alert_emails_str" type="text" class="g2-input" data-testid="v2-settings-alert-emails" placeholder="ops@example.com" />
-              </div>
-            </div>
-            <div class="g2-row">
-              <div class="g2-row__label">
                 <span data-i18n="settings.testSmtp">Test channel</span>
                 <small data-i18n="settings.testSmtpHint">Sends a test email using current saved settings (save first if you changed host).</small>
               </div>
@@ -700,11 +748,11 @@ export const prerender = true;
             </div>
             <div class="g2-row" style="flex-direction:column;align-items:stretch">
               <div class="g2-row__label" style="margin-bottom:0.5rem">
-                <span data-i18n="settings.recentFirings">Recent firings</span>
-                <small data-i18n="settings.recentFiringsHint">Last alerts recorded by the platform.</small>
+                <span data-i18n="settings.recentFirings">Recent deliveries</span>
+                <small data-i18n="settings.recentFiringsHint">Last emails the channel attempted (any product alert). Full inbox will live under Operate → Alerts later.</small>
               </div>
               <div data-testid="v2-settings-alert-firings">
-                <p class="g2-cell-muted" x-show="!alertFirings.length" x-text="t('settings.noFirings', 'No firings yet.')"></p>
+                <p class="g2-cell-muted" x-show="!alertFirings.length" x-text="t('settings.noFirings', 'No deliveries yet.')"></p>
                 <table class="g2-table" x-show="alertFirings.length" style="width:100%;font-size:0.875rem">
                   <thead>
                     <tr>
@@ -763,12 +811,13 @@ export const prerender = true;
           { id: 'chunking', labelKey: 'settings.navChunking', label: 'Chunking' },
           { id: 'knowledge', labelKey: 'settings.navKnowledge', label: 'Knowledge sync' },
           { id: 'quota', labelKey: 'settings.navQuota', label: 'Token quotas' },
-          { id: 'alerts', labelKey: 'settings.navAlerts', label: 'Alerts' },
+          { id: 'smtp', labelKey: 'settings.navSmtp', label: 'SMTP' },
         ],
         smtpTestTo: '',
         smtpTesting: false,
         smtpTestMsg: '',
         alertFirings: [],
+        quotaHelpOpen: false,
         quotaKinds: [
           { id: 'user', labelKey: 'settings.quotaUsers', label: 'Users', hintKey: 'settings.quotaUsersHint', hint: 'Fallback for users without an explicit quota.' },
           { id: 'agent', labelKey: 'settings.quotaAgents', label: 'Agents', hintKey: 'settings.quotaAgentsHint', hint: 'Fallback for agents without an explicit quota.' },
@@ -1223,6 +1272,18 @@ export const prerender = true;
       color: var(--g2-brand);
     }
     .g2-sec__title { margin: 0; font-size: 0.95rem; font-weight: 600; letter-spacing: -0.01em; }
+    .g2-sec__head-text { min-width: 0; flex: 1; }
+    .g2-sec__title-row { display: flex; align-items: center; gap: 0.45rem; }
+    .g2-help-btn {
+      width: 1.35rem; height: 1.35rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
+      flex-shrink: 0; line-height: 1;
+    }
+    .g2-help-list {
+      margin: 0.75rem 0 0; padding-left: 1.1rem;
+      display: flex; flex-direction: column; gap: 0.55rem;
+      font-size: 0.875rem; color: var(--g2-text-2); line-height: 1.4;
+    }
+    .g2-help-list strong { color: var(--g2-text-1); font-weight: 600; }
     .g2-sec__desc { margin: 0.15rem 0 0; font-size: 0.78rem; color: var(--g2-text-3); }
     .g2-sec__note { margin: 0.85rem 0 0; font-size: 0.78rem; color: var(--g2-text-3); }
     .g2-sec__body { padding: 0.25rem 1.25rem; }
@@ -1311,6 +1372,23 @@ export const prerender = true;
     .g2-btn--primary { background: var(--g2-brand); border-color: var(--g2-brand); color: #fff; }
     .g2-btn--primary:hover { background: var(--g2-brand-hover); border-color: var(--g2-brand-hover); }
     .g2-btn--danger { background: transparent; border-color: color-mix(in srgb, var(--g2-danger) 45%, transparent); color: var(--g2-danger); }
+
+    /* Help modal */
+    .g2-overlay {
+      position: fixed; inset: 0; z-index: 80; background: rgb(0 0 0 / 0.4);
+      display: flex; align-items: center; justify-content: center; padding: 1rem;
+    }
+    .g2-dialog {
+      width: min(480px, 94vw); background: var(--g2-surface); border: 1px solid var(--g2-border);
+      border-radius: 10px; box-shadow: var(--g2-shadow-16); display: flex; flex-direction: column; max-height: 90vh;
+    }
+    .g2-dialog--lg { width: min(640px, 96vw); }
+    .g2-dialog__header { display: flex; align-items: center; justify-content: space-between; padding: 0.9rem 1rem; border-bottom: 1px solid var(--g2-border); }
+    .g2-dialog__title { margin: 0; font-size: 1rem; font-weight: 600; }
+    .g2-dialog__body { padding: 1rem; display: flex; flex-direction: column; gap: 0.65rem; overflow-y: auto; }
+    .g2-dialog__text { margin: 0; font-size: 0.875rem; color: var(--g2-text-2); line-height: 1.45; }
+    .g2-dialog__footer { display: flex; justify-content: flex-end; gap: 0.5rem; padding: 0.85rem 1rem; border-top: 1px solid var(--g2-border); }
+    .g2-cell-muted { color: var(--g2-text-3); font-size: 0.82rem; }
     .g2-btn--danger:hover { background: color-mix(in srgb, var(--g2-danger) 12%, transparent); border-color: var(--g2-danger); }
     .g2-btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .g2-hidden-file { display: none; }

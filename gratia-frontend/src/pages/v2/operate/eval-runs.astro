@@ -151,7 +151,7 @@ export const prerender = true;
                 <span x-text="f.kind"></span>
                 <span class="g2-badge" :class="firingStatusClass(f.status)" style="margin-left:0.35rem" x-text="f.status"></span>
                 <span class="g2-cell-muted" x-show="f.skip_reason" x-text="' · ' + f.skip_reason"></span>
-                <a href="/v2/manage/settings" style="margin-left:0.5rem" x-show="f.status === 'skipped' && f.skip_reason === 'no_smtp'"
+                <a href="/v2/manage/settings#section-smtp" style="margin-left:0.5rem" x-show="f.status === 'skipped' && f.skip_reason === 'no_smtp'"
                   x-text="t('eval.configureSmtp', 'Configure SMTP')"></a>
               </p>
             </template>

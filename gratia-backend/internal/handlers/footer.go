@@ -22,6 +22,7 @@ type footerStatusResponse struct {
 	ChatRequests5m     int64                      `json:"chat_requests_5m"`
 	ChatTokens5m       int64                      `json:"chat_tokens_5m"`
 	ChatSessionsActive int64                      `json:"chat_sessions_active_5m"`
+	GrafanaURL         string                     `json:"grafana_url,omitempty"`
 	CheckedAt          string                     `json:"checked_at"`
 }
 
@@ -42,6 +43,7 @@ func FooterStatus(w http.ResponseWriter, r *http.Request) {
 		AppName:          "GratiaMesh",
 		HealthStatus:     "ok",
 		HealthComponents: collectHealthComponents(ctx),
+		GrafanaURL:       strings.TrimSpace(os.Getenv("GRATIA_GRAFANA_PUBLIC_URL")),
 		CheckedAt:        time.Now().Format(time.RFC3339),
 	}
 

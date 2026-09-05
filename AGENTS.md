@@ -35,7 +35,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Extracción | Apache Tika (`apache/tika:latest-full`) | REST, OCR incluido |
 | Object storage | SeaweedFS (`chrislusf/seaweedfs:3.80`) | S3-compatible, knowledge + branding + adjuntos |
 | Frontend | Astro 5 + Tailwind v4 | vanilla JS (`<script is:inline>`), sin React en cliente |
-| Observabilidad | OpenTelemetry + Prometheus (`opt-in` con `--profile observability`) | Jaeger UI :16686 |
+| Observabilidad | OpenTelemetry + Prometheus (`make observability-up`) | Grafana `grafana.<domain>` · Jaeger/Langfuse OTLP opt-in |
 | Toolchain Go | **Go 1.25.7+** (requerido por `pgx/v5.9.2`) | binario cacheado en `~/go/pkg/mod/golang.org/toolchain@...` |
 
 ---
@@ -105,6 +105,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Eval agentes/modelos (MVP cerrado) | `docs/PLAN_AGENT_EVALUATION.md` · UI `/v2/operate/eval-*` · API `/api/v1/eval/…` · tools `gm_list_eval_*` / `gm_get_eval_*` |
 | Plan de UI (v2 Alpine/`--g2-*`) | `gratia-frontend/docs/UI_PLAN.md` · páginas `/v2/…` |
 | Context policy (ventana / prune / Tool RAG) | `docs/PLAN_CONTEXT_POLICY.md` |
+| Prometheus + Grafana (stack opt-in, dashboards avatar, #14) | `docs/PLAN_PROMETHEUS_GRAFANA.md` · alertas humanas ≠ ops: `docs/PLAN_ALERTS.md` |
 | Autoscaler interno (worker / sandbox / api) | `docs/PLAN_INTERNAL_AUTOSCALER.md` · **MVP cerrado** fases 0–4 ✅ · fase 5 vertical aplazada |
 | Chat end-user (ChatGPT-style, white-label instancia) | `docs/PLAN_END_USER_CHAT.md` · `/app/*` (MVP P0–P2 ✅) · paridad con chat SofIA: `docs/PLAN_END_USER_CHAT_PARITY.md` |
 | Model catalog OpenRouter (por caso de uso) | `docs/MODEL_CATALOG.md` · seed agents · `app_settings.entity_extraction_llm_id` |
