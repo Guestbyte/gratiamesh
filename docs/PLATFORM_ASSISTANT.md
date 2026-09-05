@@ -95,7 +95,9 @@ Misma fuente que dashboard/metrics HTTP (`usage_log`, counts sqlc, `metrics.Buil
 | Tool | Action | Qué hace |
 |------|--------|----------|
 | `gm_dashboard_stats` | `dashboard.stats` | KPIs |
-| `gm_metrics_overview` | `metrics.overview` | Overview + health |
+| `gm_metrics_overview` | `metrics.overview` | Overview + health (+ `grafana_url`) |
+| `gm_runtime_snapshot` | `metrics.runtime_snapshot` | Pool/process/jobs snapshot + hints (sin Prometheus) |
+| `gm_prometheus_query` | `metrics.prometheus_query` | PromQL allowlisted / presets (requiere `GRATIA_PROMETHEUS_URL`) |
 | `gm_usage_by_llm` / `gm_usage_by_user` / `gm_usage_by_agent` | `usage.by_*` | Totales + ventana |
 | `gm_usage_timeseries` | `usage.timeseries` | Tokens/requests por día |
 | `gm_token_quota_status` | `quotas.status` | used/limit/%/resets_at (user\|agent\|llm) |

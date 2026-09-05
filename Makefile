@@ -1,4 +1,4 @@
-.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset mcp-poc-deploy mcp-poc-delete mcp-poc-logs observability-up observability-down test test-v test-db test-llmgateway test-race lint build docker-build docker-run-prod docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-all verify-release build-cli install-cli test-cli clean-cli
+.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset mcp-poc-deploy mcp-poc-delete mcp-poc-logs observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race lint build docker-build docker-run-prod docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-all verify-release build-cli install-cli test-cli clean-cli
 .DEFAULT_GOAL := help
 
 # =============================================================================
@@ -84,6 +84,8 @@ help: check-go
 	@echo "Frontend & E2E:"
 	@echo "  make frontend-embed    Build Astro + sync to go:embed (+ air rebuild in k3s)"
 	@echo "  make observability-up  Enable Prometheus+Grafana (k3s-dev)"
+	@echo "  make observability-down Disable observability stack"
+	@echo "  make observability-sync-dashboards  Regen Official Grafana JSON + sync to Helm files"
 	@echo "  make test-e2e          Playwright (k3s port-forward :8080)"
 	@echo "  make test-all          lint + Go tests + frontend-embed + E2E"
 	@echo "  make verify-release    test-all + build + docker-build + docker-smoke"
@@ -162,6 +164,24 @@ observability-up:
 
 observability-down:
 	$(MAKE_CMD) -C $(K3S_DEV) observability-down
+
+.PHONY: observability-sync-dashboards
+observability-sync-dashboards: ## Regenerate Official Grafana dashboards and sync into Helm chart files
+	@export PATH="$$HOME/.nvm/versions/node/v22.12.0/bin:$$PATH"; \
+	  node $(ROOT)/deploy/observability/scripts/gen-official-dashboards.mjs
+	@mkdir -p $(ROOT)/deploy/k3s-dev/helm/gratiamesh/files/observability/dashboards
+	@cp $(ROOT)/deploy/observability/dashboards/overview.json \
+	    $(ROOT)/deploy/observability/dashboards/ciso.json \
+	    $(ROOT)/deploy/observability/dashboards/finops.json \
+	    $(ROOT)/deploy/observability/dashboards/education.json \
+	    $(ROOT)/deploy/k3s-dev/helm/gratiamesh/files/observability/dashboards/
+	@echo "[observability-sync-dashboards] synced overview/ciso/finops/education → helm files"
+	@for f in overview ciso finops education; do \
+	  if ! cmp -s "$(ROOT)/deploy/observability/dashboards/$$f.json" \
+	              "$(ROOT)/deploy/k3s-dev/helm/gratiamesh/files/observability/dashboards/$$f.json"; then \
+	    echo "ERROR: helm copy mismatch for $$f.json" >&2; exit 1; \
+	  fi; \
+	done
 
 logs logs-dev:
 	$(MAKE_CMD) -C $(K3S_DEV) logs
