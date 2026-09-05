@@ -48,6 +48,14 @@ Migración `00050_tool_type_platform.sql` admite `tool_type='platform'`.
 | `gm_list_mcp` | `mcp.list` | Servidores MCP |
 | `gm_list_sandboxes` | `sandboxes.list` | Sandboxes |
 | `gm_list_jobs` | `jobs.list` | Background jobs |
+| `gm_list_eval_datasets` | `eval.datasets.list` | Datasets de evaluation |
+| `gm_get_eval_dataset` | `eval.datasets.get` | Dataset + versiones publicadas |
+| `gm_list_eval_dataset_rows` | `eval.datasets.rows.list` | Casos de una versión |
+| `gm_list_eval_suites` | `eval.suites.list` | Suites (target, schedule) |
+| `gm_get_eval_suite` | `eval.suites.get` | Suite + última run completed |
+| `gm_list_eval_runs` | `eval.runs.list` | Runs (filtro suite/status) |
+| `gm_get_eval_run` | `eval.runs.get` | Run (summary/comparison) |
+| `gm_list_eval_run_results` | `eval.runs.results.list` | Resultados por caso (+ `failed_only`) |
 | `gm_list_users` | `users.list` | Usuarios |
 | `gm_get_user` | `users.get` | Usuario por id/email (admin) |
 | `gm_list_datasources` | `datasources.list` | Datasources |
