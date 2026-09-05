@@ -155,16 +155,39 @@ export const prerender = true;
             </label>
           </div>
           <label class="g2-field g2-field--span">
-            <span class="g2-field__label" x-text="t('eval.jsonlLabel', 'Cases (JSONL or JSON array)')"></span>
-            <textarea class="g2-input" rows="10" x-model="publish.jsonl" data-testid="v2-eval-datasets-jsonl"
+            <span class="g2-field__label" x-text="t('eval.casesLabel', 'Cases (JSONL / JSON / CSV)')"></span>
+            <textarea class="g2-input" rows="10" x-model="publish.jsonl" @input="parseRows()" data-testid="v2-eval-datasets-jsonl"
               placeholder='{"query":"…","expected_answer":"…"}\n{"query":"…","expected_behavior":"…"}'></textarea>
-            <span class="g2-field__hint" x-text="t('eval.jsonlHint', 'Each line: query + expected_answer and/or expected_behavior. Or paste a JSON array.')"></span>
+            <span class="g2-field__hint" x-text="t('eval.casesHint', 'JSONL (one object per line), JSON array, or CSV with query, expected_answer, expected_behavior columns.')"></span>
           </label>
+          <div class="g2-header-actions" style="margin:0.25rem 0">
+            <a class="g2-btn g2-btn--sm" href="/api/v1/eval/datasets/template?format=csv" data-testid="v2-eval-datasets-template-csv" x-text="t('eval.downloadCsvTemplate', 'Download CSV template')"></a>
+            <a class="g2-btn g2-btn--sm" href="/api/v1/eval/datasets/template?format=jsonl" data-testid="v2-eval-datasets-template-jsonl" x-text="t('eval.downloadJsonlTemplate', 'Download JSONL template')"></a>
+          </div>
           <label class="g2-field g2-field--span">
             <span class="g2-field__label" x-text="t('eval.importFile', 'Or load from file')"></span>
             <input type="file" accept=".jsonl,.json,.csv,text/*,application/json" @change="onFile($event)" data-testid="v2-eval-datasets-file" />
           </label>
           <p class="g2-cell-muted" x-show="parsedRows.length" x-text="t('eval.parsedRows', '{n} rows ready to publish', { n: parsedRows.length })"></p>
+          <table x-show="parsedRows.length" class="g2-table" style="margin-top:0.5rem" data-testid="v2-eval-datasets-preview">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th x-text="t('eval.query', 'Query')"></th>
+                <th x-text="t('eval.expected', 'Expected')"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="(row, idx) in parsedRows.slice(0, 5)" :key="idx">
+                <tr>
+                  <td class="g2-cell-mono" x-text="idx + 1"></td>
+                  <td class="g2-cell-trunc" :title="row.query" x-text="truncate(row.query, 60)"></td>
+                  <td class="g2-cell-muted g2-cell-trunc" :title="row.expected_answer || row.expected_behavior" x-text="truncate(row.expected_answer || row.expected_behavior, 60)"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+          <p x-show="parsedRows.length > 5" class="g2-field__hint" x-text="t('eval.previewMore', 'Showing first 5 of {n} rows.', { n: parsedRows.length })"></p>
         </div>
         <footer class="g2-dialog__footer">
           <button type="button" class="g2-btn" @click="publishOpen = false" x-text="t('common.cancel', 'Cancel')"></button>
@@ -397,6 +420,11 @@ export const prerender = true;
               return;
             }
             const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+            const first = lines[0] || '';
+            if (first.toLowerCase().includes('query') && first.includes(',')) {
+              this.parsedRows = this.parseCSVLines(lines);
+              return;
+            }
             this.parsedRows = lines.map((line) => {
               const c = JSON.parse(line);
               return {
@@ -406,15 +434,54 @@ export const prerender = true;
               };
             });
           } catch (e) {
-            this.publishError = this.t('eval.parseError', 'Could not parse JSON/JSONL: {err}', { err: String(e?.message || e) });
+            this.publishError = this.t('eval.parseError', 'Could not parse JSON/JSONL/CSV: {err}', { err: String(e?.message || e) });
             this.parsedRows = [];
           }
+        },
+        parseCSVLines(lines) {
+          const header = this.splitCSVLine(lines[0]).map((h) => h.toLowerCase().trim());
+          const qi = header.indexOf('query');
+          if (qi < 0) throw new Error('CSV missing query column');
+          const ai = header.indexOf('expected_answer');
+          const bi = header.indexOf('expected_behavior');
+          if (ai < 0 && bi < 0) throw new Error('CSV needs expected_answer or expected_behavior');
+          const rows = [];
+          for (let i = 1; i < lines.length; i++) {
+            const cells = this.splitCSVLine(lines[i]);
+            if (!cells.length) continue;
+            rows.push({
+              query: (cells[qi] || '').trim(),
+              expected_answer: ai >= 0 ? (cells[ai] || '').trim() : '',
+              expected_behavior: bi >= 0 ? (cells[bi] || '').trim() : '',
+            });
+          }
+          if (!rows.length) throw new Error('CSV has no data rows');
+          return rows;
+        },
+        splitCSVLine(line) {
+          const out = [];
+          let cur = '';
+          let inQ = false;
+          for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (ch === '"') {
+              if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+              else inQ = !inQ;
+            } else if (ch === ',' && !inQ) {
+              out.push(cur);
+              cur = '';
+            } else {
+              cur += ch;
+            }
+          }
+          out.push(cur);
+          return out;
         },
         async publishVersion() {
           this.parseRows();
           if (this.publishError) return;
           if (!this.parsedRows.length) {
-            this.publishError = this.t('eval.rowsRequired', 'Paste at least one case (JSONL or JSON array).');
+            this.publishError = this.t('eval.rowsRequired', 'Paste at least one case (JSONL, JSON array, or CSV).');
             return;
           }
           this.saving = true;

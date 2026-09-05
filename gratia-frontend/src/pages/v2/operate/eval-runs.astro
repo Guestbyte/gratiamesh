@@ -124,6 +124,13 @@ export const prerender = true;
             <span class="g2-badge g2-badge--danger" x-show="isRegression(detail)" x-text="t('eval.regression', 'Regression')"></span>
           </div>
 
+          <div x-show="isLiveRun(detail)" style="margin-bottom:1rem" data-testid="v2-eval-runs-progress">
+            <p class="g2-cell-muted" style="margin:0 0 0.35rem" x-text="progressLabel()"></p>
+            <div style="height:0.5rem;border-radius:0.25rem;background:var(--g2-border);overflow:hidden">
+              <div :style="'height:100%;width:' + progressPct() + '%;background:var(--g2-brand, #2563eb);transition:width 0.3s'"></div>
+            </div>
+          </div>
+
           <div class="g2-card" style="padding:0.85rem 1rem;margin-bottom:1rem;border:1px solid var(--g2-border);border-radius:0.5rem;background:var(--g2-surface-2)" data-testid="v2-eval-runs-comparison">
             <h3 style="font-size:1rem;margin:0 0 0.5rem;font-weight:600" x-text="t('eval.vsBaseline', 'vs baseline')"></h3>
             <template x-if="hasComparison(detail)">
@@ -241,6 +248,8 @@ export const prerender = true;
         resultsOffset: 0,
         resultsLoading: false,
         _refreshTimer: null,
+        _detailPollTimer: null,
+        progress: null,
 
         t(key, fallback, params) {
           return window.t ? window.t(key, fallback, params) : (fallback || key);
@@ -353,6 +362,64 @@ export const prerender = true;
             clearInterval(this._refreshTimer);
             this._refreshTimer = null;
           }
+          this.stopDetailPoll();
+        },
+        isLiveRun(row) {
+          const s = row?.status;
+          return s === 'pending' || s === 'running';
+        },
+        isTerminalStatus(s) {
+          return s === 'completed' || s === 'failed' || s === 'cancelled';
+        },
+        progressPct() {
+          const total = Number(this.progress?.dataset_row_count || 0);
+          const done = Number(this.progress?.results_count || 0);
+          if (!total) return 0;
+          return Math.min(100, Math.round((done / total) * 100));
+        },
+        progressLabel() {
+          const p = this.progress || {};
+          const total = p.dataset_row_count ?? '—';
+          const done = p.results_count ?? 0;
+          const pass = p.passed_count ?? 0;
+          const fail = p.failed_count ?? 0;
+          return this.t('eval.progressLine', '{done} / {total} cases · {pass} pass · {fail} fail', {
+            done, total, pass, fail,
+          });
+        },
+        stopDetailPoll() {
+          if (this._detailPollTimer) {
+            clearInterval(this._detailPollTimer);
+            this._detailPollTimer = null;
+          }
+        },
+        syncDetailPoll() {
+          if (this.detail && this.isLiveRun(this.detail)) {
+            if (!this._detailPollTimer) {
+              this._detailPollTimer = setInterval(() => { this.pollDetailLive(); }, 3000);
+            }
+          } else {
+            this.stopDetailPoll();
+          }
+        },
+        async pollDetailLive() {
+          if (!this.detail?.id || !this.isLiveRun(this.detail)) {
+            this.stopDetailPoll();
+            return;
+          }
+          try {
+            const [progRes, runRes] = await Promise.all([
+              fetch('/api/v1/eval/runs/' + this.detail.id + '/progress', { credentials: 'include' }),
+              fetch('/api/v1/eval/runs/' + this.detail.id, { credentials: 'include' }),
+            ]);
+            if (progRes.ok) this.progress = await progRes.json();
+            if (runRes.ok) {
+              const run = await runRes.json();
+              this.detail = run;
+              if (this.isTerminalStatus(run.status)) this.stopDetailPoll();
+            }
+            await this.loadResults();
+          } catch { /* keep polling */ }
         },
         syncAutoRefresh() {
           const busy = (this.items || []).some((r) => r.status === 'pending' || r.status === 'running');
@@ -433,11 +500,17 @@ export const prerender = true;
           if (!row?.id) return;
           this.resultsOffset = 0;
           this.results = [];
+          this.progress = null;
           try {
             const res = await fetch('/api/v1/eval/runs/' + row.id, { credentials: 'include' });
             if (!res.ok) throw new Error('HTTP ' + res.status);
             this.detail = await res.json();
+            if (this.isLiveRun(this.detail)) {
+              const progRes = await fetch('/api/v1/eval/runs/' + this.detail.id + '/progress', { credentials: 'include' });
+              if (progRes.ok) this.progress = await progRes.json();
+            }
             await this.loadResults();
+            this.syncDetailPoll();
           } catch (e) {
             this.msg = String(e?.message || e);
           }
@@ -447,8 +520,10 @@ export const prerender = true;
           await this.openDetail({ id });
         },
         closeDetail() {
+          this.stopDetailPoll();
           this.detail = null;
           this.results = [];
+          this.progress = null;
         },
         async resultsPage(delta) {
           this.resultsOffset = Math.max(0, this.resultsOffset + delta * this.resultsLimit);

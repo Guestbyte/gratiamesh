@@ -41,6 +41,20 @@ func (s *Server) registerEvalRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodGet, "/api/v1/eval/datasets/template", deps.withPerm("eval.read")(http.HandlerFunc(handlers.DownloadEvalDatasetTemplate)), &docs.Route{
+		Summary:     "Download eval dataset import template",
+		Description: "Canonical CSV or JSONL template with query, expected_answer, expected_behavior columns.",
+		OperationID: "downloadEvalDatasetTemplate",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Template file"},
+			http.StatusBadRequest:   {Description: "Invalid format", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
 	s.registerRoute(http.MethodGet, "/api/v1/eval/datasets/{id}", deps.withPerm("eval.read")(http.HandlerFunc(handlers.GetEvalDataset)), &docs.Route{
 		Summary:     "Get eval dataset",
 		Description: "Dataset metadata plus published versions.",
@@ -250,6 +264,20 @@ func (s *Server) registerEvalRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodGet, "/api/v1/eval/runs/{id}/progress", deps.withPerm("eval.read")(http.HandlerFunc(handlers.GetEvalRunProgress)), &docs.Route{
+		Summary:     "Get eval run progress",
+		Description: "Live progress: results_count, passed/failed vs dataset_row_count while run is pending or running.",
+		OperationID: "getEvalRunProgress",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{runID},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Run progress", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
 	s.registerRoute(http.MethodGet, "/api/v1/eval/runs/{id}/results", deps.withPerm("eval.read")(http.HandlerFunc(handlers.ListEvalRunResults)), &docs.Route{
 		Summary:     "List eval run results",
 		OperationID: "listEvalRunResults",
@@ -280,7 +308,7 @@ func (s *Server) registerEvalRoutes(deps routeDeps) {
 
 	s.registerRoute(http.MethodPost, "/api/v1/eval/suites/{id}/schedule", deps.withPerm("eval.manage")(http.HandlerFunc(handlers.ScheduleEvalSuite)), &docs.Route{
 		Summary:     "Enable or disable eval suite schedule",
-		Description: "Sets schedule_enabled + schedule_cron preset (15m|1h|6h|24h) and next_run_at.",
+		Description: "Sets schedule_enabled + schedule_cron preset (1d|2d|3d|7d|14d|30d) and next_run_at.",
 		OperationID: "scheduleEvalSuite",
 		Tags:        []string{"Evaluation"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},

@@ -3,9 +3,12 @@ package eval
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
 
 	"gratia/internal/db"
-	"gratia/internal/knowledgesvc"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -24,7 +27,7 @@ func ApplySuiteSchedule(ctx context.Context, q *db.Queries, suiteID uuid.UUID, e
 	cron := pgtype.Text{}
 	if enabled {
 		cron = pgtype.Text{String: preset, Valid: true}
-		next = knowledgesvc.ComputeNextSyncAt(preset)
+		next = ComputeNextEvalAt(preset)
 	}
 	return q.UpdateEvalSuiteSchedule(ctx, db.UpdateEvalSuiteScheduleParams{
 		ID:              suiteID,
@@ -32,4 +35,40 @@ func ApplySuiteSchedule(ctx context.Context, q *db.Queries, suiteID uuid.UUID, e
 		ScheduleEnabled: enabled,
 		NextRunAt:       next,
 	})
+}
+
+// ComputeNextEvalAt returns the next run time for an eval schedule preset (Nd days).
+func ComputeNextEvalAt(preset string) pgtype.Timestamptz {
+	normalized, err := NormalizeSchedulePreset(preset)
+	if err != nil || normalized == "" {
+		return pgtype.Timestamptz{Valid: false}
+	}
+	if !strings.HasSuffix(normalized, "d") {
+		return pgtype.Timestamptz{Valid: false}
+	}
+	n, err := strconv.Atoi(strings.TrimSuffix(normalized, "d"))
+	if err != nil || n <= 0 {
+		return pgtype.Timestamptz{Valid: false}
+	}
+	t := time.Now().UTC().Add(time.Duration(n) * 24 * time.Hour)
+	return pgtype.Timestamptz{Time: t, Valid: true}
+}
+
+// ParseScheduleDays extracts N from an Nd preset after normalization.
+func ParseScheduleDays(preset string) (int, error) {
+	normalized, err := NormalizeSchedulePreset(preset)
+	if err != nil {
+		return 0, err
+	}
+	if normalized == "" {
+		return 0, fmt.Errorf("empty preset")
+	}
+	if !strings.HasSuffix(normalized, "d") {
+		return 0, fmt.Errorf("invalid preset %q", preset)
+	}
+	n, err := strconv.Atoi(strings.TrimSuffix(normalized, "d"))
+	if err != nil || n <= 0 {
+		return 0, fmt.Errorf("invalid preset %q", preset)
+	}
+	return n, nil
 }

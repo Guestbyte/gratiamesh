@@ -207,3 +207,21 @@ func DeleteEvalDataset(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// DownloadEvalDatasetTemplate GET /api/v1/eval/datasets/template?format=csv|jsonl
+func DownloadEvalDatasetTemplate(w http.ResponseWriter, r *http.Request) {
+	queries := db.New(db.Pool)
+	if _, ok := requireAdmin(w, r, queries); !ok {
+		return
+	}
+	format := strings.TrimSpace(r.URL.Query().Get("format"))
+	body, contentType, filename, err := eval.TemplateBytes(format)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Content-Disposition", "attachment; filename=\""+filename+"\"")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
+}

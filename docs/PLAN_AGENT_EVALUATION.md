@@ -3,7 +3,7 @@
 > Investigación (MS Foundry) + propuesta de producto para GratiaMesh.  
 > **Estado:** MVP **cerrado** (Épicas 0–6) · **Fecha:** 2026-09-05  
 > **Alcance MVP:** batch offline, comparación vs última run, datasets versionados, LLM-as-judge parcial, UI Operate, soft gate agente.  
-> **Post-MVP (Fases 3–4):** target `llm` only, catálogo de judges, continuous eval, CLI gate — ver §5.
+> **Post-MVP:** Fases 3–4 (§5) + backlog producto §5.1 (CSV/template, gap analysis assistant, alertas email, schedule Nd, live progress + cancel).
 
 **Refs:** [`PLAN_GOLDEN_DATASETS.md`](PLAN_GOLDEN_DATASETS.md) · [`PLAN_ARS_PRODUCT.md`](PLAN_ARS_PRODUCT.md) · [`PLAN_RETRIEVAL_TESTING_TOOL.md`](PLAN_RETRIEVAL_TESTING_TOOL.md) · [`PLAN_AGENT_VERSIONING.md`](PLAN_AGENT_VERSIONING.md) · [`INFORME_AGENT_RELIABILITY_SCORE_SOFIA_LIGHT.md`](INFORME_AGENT_RELIABILITY_SCORE_SOFIA_LIGHT.md) · `gratia-backend/internal/retrieval/eval_harness.go` · skill MS Foundry `observe` + `eval-datasets`
 
@@ -318,6 +318,34 @@ Matriz según convención repo (sin estimaciones temporales):
 
 **MVP cerrado = Fases 0–2 / Épicas 0–6** (batch agent eval, versionado datasets, comparación, schedule, UI, soft gate).
 
+### 5.1 Backlog producto (pendiente — 2026-09-05)
+
+Peticiones de ops/admin. Matriz repo (sin estimaciones temporales). **Actualizado 2026-09-05:** D1, D2, D3, S2 (solo días), R1 implementados; S1 y R2 siguen pendientes.
+
+#### Dataset
+
+| ID | Ítem | Estado | Notas | Complejidad | ~LOC | Riesgo | Superficie |
+|----|------|--------|-------|-------------|------|--------|------------|
+| **D1** | Import CSV desde UI (flujo claro) | ✅ | Upload CSV, validación columnas, preview 5 filas antes de publish | S–M | ~150 UI | bajo | `eval-datasets.astro`, handlers publish |
+| **D2** | Export / descarga de **template único** | ✅ | `GET /api/v1/eval/datasets/template?format=csv\|jsonl` + botones UI | S | ~80 | bajo | API download + UI |
+| **D3** | Assistant: gap analysis del dataset | ✅ | Tool `gm_analyze_eval_dataset` → `eval.datasets.analyze` (heurístico, sin LLM) | M–L | ~300 | medio | `platformassist` + tools `gm_*` eval + prompt |
+
+#### Suite / notificaciones / schedule
+
+| ID | Ítem | Estado | Notas | Complejidad | ~LOC | Riesgo | Superficie |
+|----|------|--------|-------|-------------|------|--------|------------|
+| **S1** | Alertas email (resultado malo / regresión) | ⬜ | Configurable por suite o settings: destinatarios, disparo si `pass_rate < pass_rate_min` o `comparison.regression`; canal SMTP/instance mail (deps infra) | L | ~400 | medio | suite JSON + jobs notify + settings |
+| **S2** | Schedule: **cada N días** (sin horas) | ✅ | Presets `1d\|2d\|3d\|7d\|14d\|30d`; legacy `24h`→`1d`; rechaza `15m\|1h\|6h` | M | ~120 | bajo | `eval/schedule`, UI suites, ticker |
+
+#### Run UX (live + cancel)
+
+| ID | Ítem | Estado | Notas | Complejidad | ~LOC | Riesgo | Superficie |
+|----|------|--------|-------|-------------|------|--------|------------|
+| **R1** | Progreso en tiempo real (caso a caso) | ✅ | `GET /api/v1/eval/runs/{id}/progress` + poll 3s en detail UI | L | ~350 | medio | worker persist early + handlers poll + `eval-runs.astro` |
+| **R2** | Cancelar eval en ejecución | ⬜ | Botón Cancel → marca run `cancelled`, cancela job / context del worker; resultados parciales visibles | M | ~200 | medio | API cancel + `jobcontrol` / worker + UI |
+
+**Dependencias cruzadas:** R1 facilita R2 (UI live); S1 puede reutilizar summary/comparison ya persistidos; D3 encaja con tools eval read + write publish.
+
 ---
 
 ## 6. Formato dataset (JSONL)
@@ -327,7 +355,7 @@ Matriz según convención repo (sin estimaciones temporales):
 {"query": "GMV pagado Q1 Acme", "expected_answer": "15419.32 EUR", "expected_behavior": "Debe usar la métrica metric_gmv_paid_q1 del dominio Acme."}
 ```
 
-Import acepta: JSONL, CSV (`query`, `expected_answer`, `expected_behavior`), export desde UI.
+Import **API** acepta: JSONL, JSON array, CSV (`query`, `expected_answer`, `expected_behavior`) vía `eval.ParseImport`. UI Operate: import CSV/JSONL con preview, templates en `GET /api/v1/eval/datasets/template`, gap analysis vía `gm_analyze_eval_dataset`.
 
 ---
 

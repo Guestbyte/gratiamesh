@@ -74,6 +74,9 @@ LIMIT $2 OFFSET $3;
 -- name: CountEvalRunResults :one
 SELECT count(*)::bigint FROM gratia.eval_run_results WHERE run_id = $1;
 
+-- name: CountEvalRunResultsPassed :one
+SELECT count(*)::bigint FROM gratia.eval_run_results WHERE run_id = $1 AND passed = true;
+
 -- name: ListEvalDatasetRowsAll :many
 SELECT * FROM gratia.eval_dataset_rows
 WHERE dataset_version_id = $1

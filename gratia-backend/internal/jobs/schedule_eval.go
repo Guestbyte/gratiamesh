@@ -10,7 +10,6 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/eval"
 	"gratia/internal/jobcontrol"
-	"gratia/internal/knowledgesvc"
 	"gratia/internal/observability"
 
 	"github.com/google/uuid"
@@ -61,7 +60,7 @@ func tickEvalSuiteSchedules(ctx context.Context, q *db.Queries) {
 			if suite.ScheduleCron.Valid {
 				preset = suite.ScheduleCron.String
 			}
-			next := knowledgesvc.ComputeNextSyncAt(preset)
+			next := eval.ComputeNextEvalAt(preset)
 			_, _ = q.UpdateEvalSuiteNextRun(ctx, db.UpdateEvalSuiteNextRunParams{
 				ID:        suite.ID,
 				NextRunAt: next,
@@ -110,7 +109,7 @@ func enqueueScheduledEvalSuite(ctx context.Context, q *db.Queries, suite db.Grat
 	if suite.ScheduleCron.Valid {
 		preset = suite.ScheduleCron.String
 	}
-	next := knowledgesvc.ComputeNextSyncAt(preset)
+	next := eval.ComputeNextEvalAt(preset)
 	_, err = q.UpdateEvalSuiteNextRun(ctx, db.UpdateEvalSuiteNextRunParams{
 		ID:        suite.ID,
 		NextRunAt: next,

@@ -324,3 +324,54 @@ func ListEvalRunResults(w http.ResponseWriter, r *http.Request) {
 		"offset": offset,
 	})
 }
+
+// GetEvalRunProgress GET /api/v1/eval/runs/{id}/progress
+func GetEvalRunProgress(w http.ResponseWriter, r *http.Request) {
+	queries := db.New(db.Pool)
+	if _, ok := requireAdmin(w, r, queries); !ok {
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid run id")
+		return
+	}
+	run, err := queries.GetEvalRunByID(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			httpx.WriteError(w, http.StatusNotFound, "run not found")
+			return
+		}
+		httpx.WriteError(w, http.StatusInternalServerError, "get run failed")
+		return
+	}
+	version, err := queries.GetEvalDatasetVersionByID(r.Context(), run.DatasetVersionID)
+	if err != nil {
+		httpx.WriteError(w, http.StatusInternalServerError, "get dataset version failed")
+		return
+	}
+	resultsCount, err := queries.CountEvalRunResults(r.Context(), id)
+	if err != nil {
+		httpx.WriteError(w, http.StatusInternalServerError, "count results failed")
+		return
+	}
+	passedCount, err := queries.CountEvalRunResultsPassed(r.Context(), id)
+	if err != nil {
+		httpx.WriteError(w, http.StatusInternalServerError, "count passed failed")
+		return
+	}
+	failedCount := resultsCount - passedCount
+	var summary json.RawMessage
+	if len(run.Summary) > 0 {
+		summary = json.RawMessage(run.Summary)
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"run_id":            run.ID.String(),
+		"status":            run.Status,
+		"results_count":     resultsCount,
+		"passed_count":      passedCount,
+		"failed_count":      failedCount,
+		"dataset_row_count": version.RowCount,
+		"summary":           summary,
+	})
+}
