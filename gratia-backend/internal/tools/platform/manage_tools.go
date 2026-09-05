@@ -78,10 +78,14 @@ func requireConfirm(v bool, what string) error {
 	return nil
 }
 
-func actionListPlatformActions(_ context.Context, _ *db.Queries, _ json.RawMessage) (string, error) {
+func actionListPlatformActions(ctx context.Context, queries *db.Queries, _ json.RawMessage) (string, error) {
+	actions, err := KnownActionsForUser(ctx, queries)
+	if err != nil {
+		return "", err
+	}
 	return encodeJSON(map[string]interface{}{
-		"count":   len(KnownActions()),
-		"actions": KnownActions(),
+		"count":   len(actions),
+		"actions": actions,
 	})
 }
 

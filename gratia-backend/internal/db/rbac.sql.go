@@ -9,6 +9,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const addRolePermissionByCode = `-- name: AddRolePermissionByCode :exec
@@ -24,6 +25,39 @@ type AddRolePermissionByCodeParams struct {
 
 func (q *Queries) AddRolePermissionByCode(ctx context.Context, arg AddRolePermissionByCodeParams) error {
 	_, err := q.db.Exec(ctx, addRolePermissionByCode, arg.RoleID, arg.Code)
+	return err
+}
+
+const addUserGroupMember = `-- name: AddUserGroupMember :exec
+INSERT INTO gratia.user_group_members (group_id, user_id, added_by)
+VALUES ($1, $2, $3)
+ON CONFLICT DO NOTHING
+`
+
+type AddUserGroupMemberParams struct {
+	GroupID uuid.UUID     `db:"group_id" json:"groupId"`
+	UserID  uuid.UUID     `db:"user_id" json:"userId"`
+	AddedBy uuid.NullUUID `db:"added_by" json:"addedBy"`
+}
+
+func (q *Queries) AddUserGroupMember(ctx context.Context, arg AddUserGroupMemberParams) error {
+	_, err := q.db.Exec(ctx, addUserGroupMember, arg.GroupID, arg.UserID, arg.AddedBy)
+	return err
+}
+
+const addUserGroupRole = `-- name: AddUserGroupRole :exec
+INSERT INTO gratia.user_group_roles (group_id, role_id)
+VALUES ($1, $2)
+ON CONFLICT DO NOTHING
+`
+
+type AddUserGroupRoleParams struct {
+	GroupID uuid.UUID `db:"group_id" json:"groupId"`
+	RoleID  uuid.UUID `db:"role_id" json:"roleId"`
+}
+
+func (q *Queries) AddUserGroupRole(ctx context.Context, arg AddUserGroupRoleParams) error {
+	_, err := q.db.Exec(ctx, addUserGroupRole, arg.GroupID, arg.RoleID)
 	return err
 }
 
@@ -53,6 +87,24 @@ func (q *Queries) ClearRolePermissions(ctx context.Context, roleID uuid.UUID) er
 	return err
 }
 
+const clearUserGroupMembers = `-- name: ClearUserGroupMembers :exec
+DELETE FROM gratia.user_group_members WHERE group_id = $1
+`
+
+func (q *Queries) ClearUserGroupMembers(ctx context.Context, groupID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, clearUserGroupMembers, groupID)
+	return err
+}
+
+const clearUserGroupRoles = `-- name: ClearUserGroupRoles :exec
+DELETE FROM gratia.user_group_roles WHERE group_id = $1
+`
+
+func (q *Queries) ClearUserGroupRoles(ctx context.Context, groupID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, clearUserGroupRoles, groupID)
+	return err
+}
+
 const clearUserRoles = `-- name: ClearUserRoles :exec
 DELETE FROM gratia.user_roles WHERE user_id = $1
 `
@@ -60,6 +112,17 @@ DELETE FROM gratia.user_roles WHERE user_id = $1
 func (q *Queries) ClearUserRoles(ctx context.Context, userID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, clearUserRoles, userID)
 	return err
+}
+
+const countUserGroupMembers = `-- name: CountUserGroupMembers :one
+SELECT COUNT(*)::bigint FROM gratia.user_group_members WHERE group_id = $1
+`
+
+func (q *Queries) CountUserGroupMembers(ctx context.Context, groupID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countUserGroupMembers, groupID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const countUsersWithRole = `-- name: CountUsersWithRole :one
@@ -97,12 +160,44 @@ func (q *Queries) CreateRole(ctx context.Context, arg CreateRoleParams) (GratiaR
 	return i, err
 }
 
+const createUserGroup = `-- name: CreateUserGroup :one
+INSERT INTO gratia.user_groups (name, description)
+VALUES ($1, $2)
+RETURNING id, name, description, created_at
+`
+
+type CreateUserGroupParams struct {
+	Name        string `db:"name" json:"name"`
+	Description string `db:"description" json:"description"`
+}
+
+func (q *Queries) CreateUserGroup(ctx context.Context, arg CreateUserGroupParams) (GratiaUserGroup, error) {
+	row := q.db.QueryRow(ctx, createUserGroup, arg.Name, arg.Description)
+	var i GratiaUserGroup
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const deleteRole = `-- name: DeleteRole :exec
 DELETE FROM gratia.roles WHERE id = $1 AND is_system = FALSE
 `
 
 func (q *Queries) DeleteRole(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteRole, id)
+	return err
+}
+
+const deleteUserGroup = `-- name: DeleteUserGroup :exec
+DELETE FROM gratia.user_groups WHERE id = $1
+`
+
+func (q *Queries) DeleteUserGroup(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteUserGroup, id)
 	return err
 }
 
@@ -156,16 +251,57 @@ func (q *Queries) GetRoleByName(ctx context.Context, name string) (GratiaRole, e
 	return i, err
 }
 
+const getUserGroupByID = `-- name: GetUserGroupByID :one
+SELECT id, name, description, created_at FROM gratia.user_groups WHERE id = $1
+`
+
+func (q *Queries) GetUserGroupByID(ctx context.Context, id uuid.UUID) (GratiaUserGroup, error) {
+	row := q.db.QueryRow(ctx, getUserGroupByID, id)
+	var i GratiaUserGroup
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getUserGroupByName = `-- name: GetUserGroupByName :one
+SELECT id, name, description, created_at FROM gratia.user_groups WHERE name = $1
+`
+
+func (q *Queries) GetUserGroupByName(ctx context.Context, name string) (GratiaUserGroup, error) {
+	row := q.db.QueryRow(ctx, getUserGroupByName, name)
+	var i GratiaUserGroup
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const listEffectivePermissionCodes = `-- name: ListEffectivePermissionCodes :many
 SELECT DISTINCT p.code
-FROM gratia.user_roles ur
-JOIN gratia.role_permissions rp ON rp.role_id = ur.role_id
-JOIN gratia.permissions p ON p.id = rp.permission_id
-WHERE ur.user_id = $1
+FROM (
+    SELECT rp.permission_id
+    FROM gratia.user_roles ur
+    JOIN gratia.role_permissions rp ON rp.role_id = ur.role_id
+    WHERE ur.user_id = $1
+    UNION
+    SELECT rp.permission_id
+    FROM gratia.user_group_members ugm
+    JOIN gratia.user_group_roles ugr ON ugr.group_id = ugm.group_id
+    JOIN gratia.role_permissions rp ON rp.role_id = ugr.role_id
+    WHERE ugm.user_id = $1
+) src
+JOIN gratia.permissions p ON p.id = src.permission_id
 ORDER BY p.code
 `
 
-// Permissions from direct user_roles (P0). Group-inherited perms added in P1.
+// Permissions from direct user_roles ∪ roles inherited via user_groups (P1).
 func (q *Queries) ListEffectivePermissionCodes(ctx context.Context, userID uuid.UUID) ([]string, error) {
 	rows, err := q.db.Query(ctx, listEffectivePermissionCodes, userID)
 	if err != nil {
@@ -179,6 +315,74 @@ func (q *Queries) ListEffectivePermissionCodes(ctx context.Context, userID uuid.
 			return nil, err
 		}
 		items = append(items, code)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEffectiveRoleNames = `-- name: ListEffectiveRoleNames :many
+SELECT DISTINCT r.name
+FROM (
+    SELECT ur.role_id FROM gratia.user_roles ur WHERE ur.user_id = $1
+    UNION
+    SELECT ugr.role_id
+    FROM gratia.user_group_members ugm
+    JOIN gratia.user_group_roles ugr ON ugr.group_id = ugm.group_id
+    WHERE ugm.user_id = $1
+) src
+JOIN gratia.roles r ON r.id = src.role_id
+ORDER BY r.name
+`
+
+// Distinct role names from direct membership ∪ group inheritance.
+func (q *Queries) ListEffectiveRoleNames(ctx context.Context, userID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listEffectiveRoleNames, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listGroupsForUser = `-- name: ListGroupsForUser :many
+SELECT g.id, g.name, g.description, g.created_at
+FROM gratia.user_group_members ugm
+JOIN gratia.user_groups g ON g.id = ugm.group_id
+WHERE ugm.user_id = $1
+ORDER BY g.name
+`
+
+func (q *Queries) ListGroupsForUser(ctx context.Context, userID uuid.UUID) ([]GratiaUserGroup, error) {
+	rows, err := q.db.Query(ctx, listGroupsForUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaUserGroup{}
+	for rows.Next() {
+		var i GratiaUserGroup
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Description,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -273,6 +477,165 @@ func (q *Queries) ListRoles(ctx context.Context) ([]GratiaRole, error) {
 	return items, nil
 }
 
+const listUserGroupMemberIDs = `-- name: ListUserGroupMemberIDs :many
+SELECT user_id FROM gratia.user_group_members WHERE group_id = $1
+`
+
+func (q *Queries) ListUserGroupMemberIDs(ctx context.Context, groupID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listUserGroupMemberIDs, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserGroupMembers = `-- name: ListUserGroupMembers :many
+SELECT u.id, u.email, u.name, u.enabled, ugm.added_at
+FROM gratia.user_group_members ugm
+JOIN gratia.users u ON u.id = ugm.user_id
+WHERE ugm.group_id = $1
+ORDER BY u.email
+`
+
+type ListUserGroupMembersRow struct {
+	ID      uuid.UUID          `db:"id" json:"id"`
+	Email   string             `db:"email" json:"email"`
+	Name    string             `db:"name" json:"name"`
+	Enabled bool               `db:"enabled" json:"enabled"`
+	AddedAt pgtype.Timestamptz `db:"added_at" json:"addedAt"`
+}
+
+func (q *Queries) ListUserGroupMembers(ctx context.Context, groupID uuid.UUID) ([]ListUserGroupMembersRow, error) {
+	rows, err := q.db.Query(ctx, listUserGroupMembers, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUserGroupMembersRow{}
+	for rows.Next() {
+		var i ListUserGroupMembersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.Name,
+			&i.Enabled,
+			&i.AddedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserGroupRoleNames = `-- name: ListUserGroupRoleNames :many
+SELECT r.name
+FROM gratia.user_group_roles ugr
+JOIN gratia.roles r ON r.id = ugr.role_id
+WHERE ugr.group_id = $1
+ORDER BY r.name
+`
+
+func (q *Queries) ListUserGroupRoleNames(ctx context.Context, groupID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listUserGroupRoleNames, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserGroupRoles = `-- name: ListUserGroupRoles :many
+SELECT r.id, r.name, r.description, r.is_system, r.created_at
+FROM gratia.user_group_roles ugr
+JOIN gratia.roles r ON r.id = ugr.role_id
+WHERE ugr.group_id = $1
+ORDER BY r.name
+`
+
+func (q *Queries) ListUserGroupRoles(ctx context.Context, groupID uuid.UUID) ([]GratiaRole, error) {
+	rows, err := q.db.Query(ctx, listUserGroupRoles, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaRole{}
+	for rows.Next() {
+		var i GratiaRole
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Description,
+			&i.IsSystem,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserGroups = `-- name: ListUserGroups :many
+
+SELECT id, name, description, created_at FROM gratia.user_groups ORDER BY name
+`
+
+// ── User groups (P1) ──────────────────────────────────────────────────────────
+func (q *Queries) ListUserGroups(ctx context.Context) ([]GratiaUserGroup, error) {
+	rows, err := q.db.Query(ctx, listUserGroups)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaUserGroup{}
+	for rows.Next() {
+		var i GratiaUserGroup
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Description,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUserRoles = `-- name: ListUserRoles :many
 SELECT r.id, r.name, r.description, r.is_system, r.created_at
 FROM gratia.user_roles ur
@@ -305,6 +668,20 @@ func (q *Queries) ListUserRoles(ctx context.Context, userID uuid.UUID) ([]Gratia
 		return nil, err
 	}
 	return items, nil
+}
+
+const removeUserGroupMember = `-- name: RemoveUserGroupMember :exec
+DELETE FROM gratia.user_group_members WHERE group_id = $1 AND user_id = $2
+`
+
+type RemoveUserGroupMemberParams struct {
+	GroupID uuid.UUID `db:"group_id" json:"groupId"`
+	UserID  uuid.UUID `db:"user_id" json:"userId"`
+}
+
+func (q *Queries) RemoveUserGroupMember(ctx context.Context, arg RemoveUserGroupMemberParams) error {
+	_, err := q.db.Exec(ctx, removeUserGroupMember, arg.GroupID, arg.UserID)
+	return err
 }
 
 const revokeUserRole = `-- name: RevokeUserRole :exec
@@ -363,13 +740,48 @@ func (q *Queries) UpdateRoleMeta(ctx context.Context, arg UpdateRoleMetaParams) 
 	return i, err
 }
 
+const updateUserGroup = `-- name: UpdateUserGroup :one
+UPDATE gratia.user_groups
+SET name = $2, description = $3
+WHERE id = $1
+RETURNING id, name, description, created_at
+`
+
+type UpdateUserGroupParams struct {
+	ID          uuid.UUID `db:"id" json:"id"`
+	Name        string    `db:"name" json:"name"`
+	Description string    `db:"description" json:"description"`
+}
+
+func (q *Queries) UpdateUserGroup(ctx context.Context, arg UpdateUserGroupParams) (GratiaUserGroup, error) {
+	row := q.db.QueryRow(ctx, updateUserGroup, arg.ID, arg.Name, arg.Description)
+	var i GratiaUserGroup
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const userHasPermissionCode = `-- name: UserHasPermissionCode :one
 SELECT EXISTS (
     SELECT 1
-    FROM gratia.user_roles ur
-    JOIN gratia.role_permissions rp ON rp.role_id = ur.role_id
-    JOIN gratia.permissions p ON p.id = rp.permission_id
-    WHERE ur.user_id = $1 AND p.code = $2
+    FROM (
+        SELECT rp.permission_id
+        FROM gratia.user_roles ur
+        JOIN gratia.role_permissions rp ON rp.role_id = ur.role_id
+        WHERE ur.user_id = $1
+        UNION
+        SELECT rp.permission_id
+        FROM gratia.user_group_members ugm
+        JOIN gratia.user_group_roles ugr ON ugr.group_id = ugm.group_id
+        JOIN gratia.role_permissions rp ON rp.role_id = ugr.role_id
+        WHERE ugm.user_id = $1
+    ) src
+    JOIN gratia.permissions p ON p.id = src.permission_id
+    WHERE p.code = $2
 )::boolean AS has_permission
 `
 

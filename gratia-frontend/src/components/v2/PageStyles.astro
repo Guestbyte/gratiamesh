@@ -209,6 +209,26 @@
   }
   .g2-field__hint a { color: var(--g2-brand-link); }
 
+  /* Locked form controls (missing permission) */
+  .g2-field--locked .g2-input:disabled,
+  .g2-field--locked input:disabled,
+  .g2-field--locked select:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+  }
+  .g2-empty--perm {
+    display: flex; flex-direction: column; align-items: center; gap: 0.65rem;
+    text-align: center; padding: 3rem 1.5rem; max-width: 28rem; margin: 2rem auto;
+  }
+  .g2-empty--perm__icon { font-size: 1.75rem; opacity: 0.7; }
+  .g2-empty--perm h2 { margin: 0; font-size: 1.15rem; font-weight: 600; }
+  .g2-empty--perm p { margin: 0; color: var(--g2-text-2); font-size: 0.9rem; }
+  .g2-empty--perm__hint { font-size: 0.82rem !important; color: var(--g2-text-3) !important; }
+  .g2-empty--perm code {
+    font-family: var(--g2-font-mono); font-size: 0.85em;
+    background: var(--g2-surface-2); padding: 0.1rem 0.35rem; border-radius: 4px;
+  }
+
   .g2-empty { padding: 1.5rem; text-align: center; color: var(--g2-text-3); font-size: 0.85rem; }
   .g2-error { color: var(--g2-danger); font-size: 0.8rem; }
 

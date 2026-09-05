@@ -12,6 +12,7 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/guardrails"
 	"gratia/internal/httpx"
+	"gratia/internal/rbac"
 	"gratia/internal/webhooks"
 
 	"github.com/google/uuid"
@@ -137,10 +138,14 @@ func GetTokenQuotaStatus(w http.ResponseWriter, r *http.Request) {
 				httpx.WriteError(w, http.StatusUnauthorized, "Unauthorized")
 				return
 			}
-			caller, err := queries.GetUserByID(ctx, callerID)
-			if err != nil || caller.Role != "admin" {
-				httpx.WriteError(w, http.StatusForbidden, "forbidden")
-				return
+			ok, err := rbac.New(queries).HasPermission(ctx, callerID, rbac.PermUsersRead)
+			if err != nil || !ok {
+				// Fallback: ui.admin_access covers operators who can see quotas broadly.
+				okAdmin, errAdmin := rbac.New(queries).HasPermission(ctx, callerID, rbac.PermUIAdminAccess)
+				if errAdmin != nil || !okAdmin {
+					httpx.WriteError(w, http.StatusForbidden, "forbidden")
+					return
+				}
 			}
 		}
 		subjects.UserID = uid

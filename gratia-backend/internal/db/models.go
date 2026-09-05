@@ -1038,6 +1038,25 @@ type GratiaUser struct {
 	AuthMethod  string `db:"auth_method" json:"authMethod"`
 }
 
+type GratiaUserGroup struct {
+	ID          uuid.UUID          `db:"id" json:"id"`
+	Name        string             `db:"name" json:"name"`
+	Description string             `db:"description" json:"description"`
+	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
+type GratiaUserGroupMember struct {
+	GroupID uuid.UUID          `db:"group_id" json:"groupId"`
+	UserID  uuid.UUID          `db:"user_id" json:"userId"`
+	AddedAt pgtype.Timestamptz `db:"added_at" json:"addedAt"`
+	AddedBy uuid.NullUUID      `db:"added_by" json:"addedBy"`
+}
+
+type GratiaUserGroupRole struct {
+	GroupID uuid.UUID `db:"group_id" json:"groupId"`
+	RoleID  uuid.UUID `db:"role_id" json:"roleId"`
+}
+
 type GratiaUserRole struct {
 	UserID    uuid.UUID          `db:"user_id" json:"userId"`
 	RoleID    uuid.UUID          `db:"role_id" json:"roleId"`

@@ -79,17 +79,17 @@ export const prerender = true;
         <div class="g2-dialog__body">
           <label class="g2-field">
             <span class="g2-field__label">Name</span>
-            <input class="g2-input" x-model="form.name" :disabled="!!form.isSystem || !canManage" data-testid="v2-rbac-name" />
+            <input class="g2-input" x-model="form.name" :disabled="!!form.isSystem || !canManage" :title="!canManage ? (window.gmRequiresTitle && window.gmRequiresTitle('rbac.manage')) : (form.isSystem ? 'System roles are immutable' : '')" data-testid="v2-rbac-name" />
           </label>
           <label class="g2-field">
             <span class="g2-field__label">Description</span>
-            <input class="g2-input" x-model="form.description" :disabled="!!form.isSystem || !canManage" />
+            <input class="g2-input" x-model="form.description" :disabled="!!form.isSystem || !canManage" :title="!canManage ? (window.gmRequiresTitle && window.gmRequiresTitle('rbac.manage')) : ''" />
           </label>
           <p class="g2-muted" x-show="form.isSystem">System role matrix is immutable.</p>
           <p class="g2-muted">Permissions apply to <strong>all</strong> resources of that type in this instance.</p>
           <div class="g2-rbac-perms" data-testid="v2-rbac-perms">
             <template x-for="p in permissions" :key="p.code">
-              <label class="g2-check">
+              <label class="g2-check" :title="!canManage || form.isSystem ? (form.isSystem ? 'System roles are immutable' : (window.gmRequiresTitle && window.gmRequiresTitle('rbac.manage'))) : (p.description || p.code)">
                 <input
                   type="checkbox"
                   :value="p.code"

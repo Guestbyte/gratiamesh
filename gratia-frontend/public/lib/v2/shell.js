@@ -51,9 +51,13 @@ document.addEventListener('alpine:init', () => {
       { section: 'Operate', label: 'Metrics', href: '/v2/operate/metrics', perm: 'metrics.view' },
       { section: 'Manage', label: 'Overview', href: '/v2/manage/overview', perm: null },
       { section: 'Manage', label: 'Users', href: '/v2/manage/users', perm: 'users.read' },
+      { section: 'Manage', label: 'Groups', href: '/v2/manage/groups', perm: ['users.read', 'users.manage', 'rbac.assign', 'rbac.manage'] },
       { section: 'Manage', label: 'RBAC', href: '/v2/manage/rbac', perm: ['rbac.assign', 'rbac.manage'] },
       { section: 'Manage', label: 'Settings', href: '/v2/manage/settings', perm: 'settings.read' },
       { section: 'Manage', label: 'Import / Export', href: '/v2/manage/import-export', perm: 'import_export.manage' },
+      { section: 'Operate', label: 'Eval datasets', href: '/v2/operate/eval-datasets', perm: 'eval.read' },
+      { section: 'Operate', label: 'Eval suites', href: '/v2/operate/eval-suites', perm: 'eval.read' },
+      { section: 'Operate', label: 'Eval runs', href: '/v2/operate/eval-runs', perm: 'eval.read' },
     ],
 
     get commands() {
@@ -127,9 +131,13 @@ window.gmPagePermission = function gmPagePermission(pathname) {
     ['/v2/operate/autoscaling', 'autoscaling.read'],
     ['/v2/operate/metrics', 'metrics.view'],
     ['/v2/manage/users', 'users.read'],
+    ['/v2/manage/groups', ['users.read', 'users.manage', 'rbac.assign', 'rbac.manage']],
     ['/v2/manage/rbac', ['rbac.assign', 'rbac.manage']],
     ['/v2/manage/settings', 'settings.read'],
     ['/v2/manage/import-export', 'import_export.manage'],
+    ['/v2/operate/eval-datasets', 'eval.read'],
+    ['/v2/operate/eval-suites', 'eval.read'],
+    ['/v2/operate/eval-runs', 'eval.read'],
   ];
   for (const [prefix, perm] of rules) {
     if (p === prefix || p.startsWith(prefix + '/')) return perm;
@@ -142,6 +150,12 @@ window.gmHasPerm = function gmHasPerm(permissions, code) {
   const list = permissions || [];
   if (Array.isArray(code)) return code.some((c) => list.includes(c));
   return list.includes(code);
+};
+
+/** Tooltip / title for locked controls (matrix grill C). */
+window.gmRequiresTitle = function gmRequiresTitle(code) {
+  if (Array.isArray(code)) return 'Requires `' + code.join('` or `') + '`';
+  return 'Requires `' + code + '`';
 };
 
 function gmApplyRailPermissions(permissions) {
@@ -167,16 +181,18 @@ function gmApplyRailPermissions(permissions) {
 function gmShowMissingPerm(code) {
   const main = document.querySelector('main.g2-main') || document.querySelector('.g2-main');
   if (!main || main.querySelector('[data-gm-missing-perm]')) return;
-  const label = Array.isArray(code) ? code.join(' or ') : code;
+  const label = Array.isArray(code) ? code.join('` or `') : code;
   const box = document.createElement('div');
   box.setAttribute('data-gm-missing-perm', '1');
   box.className = 'g2-empty g2-empty--perm';
   box.innerHTML =
-    '<h2>Missing permission</h2>' +
-    '<p>Requires <code>' +
+    '<div class="g2-empty--perm__icon" aria-hidden="true">🔒</div>' +
+    '<h2>You don’t have access to this page</h2>' +
+    '<p>Missing permission: <code>' +
     String(label).replace(/</g, '') +
-    '</code>.</p>' +
-    '<p><a href="/v2/">Back to Home</a></p>';
+    '</code></p>' +
+    '<p class="g2-empty--perm__hint">Ask an admin to grant this permission via <a href="/v2/manage/users">Users</a> or <a href="/v2/manage/groups">Groups</a>.</p>' +
+    '<p><a class="g2-btn" href="/v2/">Back to Home</a></p>';
   main.prepend(box);
   Array.from(main.children).forEach((ch) => {
     if (ch !== box) ch.hidden = true;

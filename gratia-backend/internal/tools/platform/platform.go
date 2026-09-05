@@ -10,7 +10,11 @@ import (
 	"strings"
 
 	"gratia/internal/agents"
+	"gratia/internal/auth"
 	"gratia/internal/db"
+	"gratia/internal/rbac"
+
+	"github.com/google/uuid"
 )
 
 const (
@@ -46,6 +50,124 @@ func KnownActions() []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// actionRequiredPerm maps platform actions to the HTTP-equivalent permission.
+// Empty / missing → require ui.admin_access (legacy requireAdmin).
+func actionRequiredPerm(action string) string {
+	switch {
+	case strings.HasPrefix(action, "agents."):
+		if strings.Contains(action, "list") || strings.HasSuffix(action, ".get") {
+			return "agents.read"
+		}
+		return "agents.update"
+	case strings.HasPrefix(action, "knowledge."):
+		if action == "knowledge.list" || action == "knowledge.get" || action == "knowledge.documents" {
+			return "knowledge.read"
+		}
+		if action == "knowledge.reindex" {
+			return "knowledge.reindex"
+		}
+		if action == "knowledge.sync" {
+			return "knowledge.sync"
+		}
+		return "knowledge.update"
+	case strings.HasPrefix(action, "llms."):
+		if strings.Contains(action, "list") || strings.HasSuffix(action, ".get") || action == "llms.catalog" || action == "llms.analyze" || action == "llms.recommendations" || action == "llms.sync_status" {
+			return "llms.read"
+		}
+		return "llms.update"
+	case strings.HasPrefix(action, "tools.") || strings.HasPrefix(action, "tool_groups.") || strings.HasPrefix(action, "tags."):
+		if strings.Contains(action, "list") || strings.HasSuffix(action, ".get") {
+			return "tools.read"
+		}
+		return "tools.update"
+	case strings.HasPrefix(action, "sandboxes."):
+		if strings.Contains(action, "list") || strings.HasSuffix(action, ".get") || action == "sandboxes.logs" || action == "sandboxes.commands" {
+			return "sandboxes.read"
+		}
+		if strings.Contains(action, "deploy") || strings.Contains(action, "publish") || strings.Contains(action, "stop") || strings.Contains(action, "restart") {
+			return "sandboxes.deploy"
+		}
+		return "sandboxes.update"
+	case strings.HasPrefix(action, "datasources."):
+		if action == "datasources.list" || action == "datasources.get" {
+			return "datasources.read"
+		}
+		if action == "datasources.probe" {
+			return "datasources.probe"
+		}
+		return "datasources.update"
+	case strings.HasPrefix(action, "users."):
+		if action == "users.list" || action == "users.get" {
+			return "users.read"
+		}
+		return "users.manage"
+	case strings.HasPrefix(action, "jobs."):
+		if action == "jobs.list" {
+			return "jobs.read"
+		}
+		return "jobs.manage"
+	case strings.HasPrefix(action, "webhooks."):
+		if strings.Contains(action, "list") || strings.HasSuffix(action, ".get") || action == "webhooks.summary" || action == "webhooks.events.list" {
+			return "webhooks.read"
+		}
+		return "webhooks.manage"
+	case strings.HasPrefix(action, "eval."):
+		if strings.Contains(action, "list") || strings.HasSuffix(action, ".get") || action == "eval.datasets.analyze" || action == "eval.runs.compare" {
+			return rbac.PermEvalRead
+		}
+		return rbac.PermEvalManage
+	case strings.HasPrefix(action, "settings."):
+		if action == "settings.get" {
+			return "settings.read"
+		}
+		return "settings.manage"
+	case strings.HasPrefix(action, "mcp."):
+		if action == "mcp.list" || action == "mcp.get" {
+			return "tools.read"
+		}
+		return "tools.update"
+	case action == "audit.search" || strings.HasPrefix(action, "tool_invocations.") || strings.HasPrefix(action, "usage.") || strings.HasPrefix(action, "dashboard.") || strings.HasPrefix(action, "metrics."):
+		if action == "audit.search" {
+			return rbac.PermAuditRead
+		}
+		return "metrics.view"
+	case action == "system.health" || action == "platform.actions" || action == "sessions.compact" || strings.HasPrefix(action, "storage.") || strings.HasPrefix(action, "quotas."):
+		return rbac.PermUIAdminAccess
+	default:
+		return rbac.PermUIAdminAccess
+	}
+}
+
+// KnownActionsForUser returns actions the caller may invoke given effective permissions.
+func KnownActionsForUser(ctx context.Context, queries *db.Queries) ([]string, error) {
+	uid, err := auth.CurrentUserID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := uuid.Parse(uid)
+	if err != nil {
+		return nil, err
+	}
+	svc := rbac.New(queries)
+	perms, err := svc.ListEffective(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	set := make(map[string]struct{}, len(perms))
+	for _, p := range perms {
+		set[p] = struct{}{}
+	}
+	out := make([]string, 0, len(registry))
+	for action := range registry {
+		need := actionRequiredPerm(action)
+		if _, ok := set[need]; ok {
+			out = append(out, action)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
 }
 
 // PlatformTool builds an agents.Tool from a catalog row (tool_type must be platform).

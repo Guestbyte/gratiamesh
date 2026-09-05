@@ -27,6 +27,8 @@
     "evalSuites": "Suites de eval",
     "evalRuns": "Ejecuciones de eval",
     "users": "Usuarios",
+    "groups": "Grupos",
+    "rbac": "RBAC",
     "settings": "Ajustes",
     "soon": "pronto",
     "comingSoon": "Próximamente (va a Inicio)",

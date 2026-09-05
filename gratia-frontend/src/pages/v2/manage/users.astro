@@ -20,7 +20,7 @@ export const prerender = true;
       </button>
     </header>
 
-    <!-- Summary KPIs (click = role filter) -->
+    <!-- Summary KPIs (RBAC roles, not legacy users.role) -->
     <div class="g2-kpis">
       <button
         type="button"
@@ -35,22 +35,24 @@ export const prerender = true;
       <button
         type="button"
         class="g2-kpi"
-        :class="{ 'g2-kpi--active': roleFilter === 'admin' }"
-        @click="roleFilter = 'admin'"
+        :class="{ 'g2-kpi--active': roleFilter === 'admin-shell' }"
+        @click="roleFilter = 'admin-shell'"
         data-testid="v2-users-kpi-admins"
+        title="Users with an admin-shell role (not operator-only)"
       >
-        <span class="g2-kpi__label" x-text="t('common.admins', 'Admins')"></span>
-        <span class="g2-kpi__value" x-text="countRole('admin')"></span>
+        <span class="g2-kpi__label" x-text="t('users.kpiAdminShell', 'Admin shell')"></span>
+        <span class="g2-kpi__value" x-text="countAdminShell()"></span>
       </button>
       <button
         type="button"
         class="g2-kpi"
-        :class="{ 'g2-kpi--active': roleFilter === 'user' }"
-        @click="roleFilter = 'user'"
+        :class="{ 'g2-kpi--active': roleFilter === 'operator' }"
+        @click="roleFilter = 'operator'"
         data-testid="v2-users-kpi-users"
+        title="Users whose only RBAC role is operator (chat /app)"
       >
-        <span class="g2-kpi__label" x-text="t('common.users', 'Users')"></span>
-        <span class="g2-kpi__value" x-text="countRole('user')"></span>
+        <span class="g2-kpi__label" x-text="t('users.kpiOperators', 'Operators')"></span>
+        <span class="g2-kpi__value" x-text="countRoleName('operator')"></span>
       </button>
     </div>
 
@@ -68,8 +70,13 @@ export const prerender = true;
       </div>
       <select x-model="roleFilter" class="g2-input g2-input--select" data-testid="v2-users-role">
         <option value="" x-text="t('users.allRoles', 'All roles')"></option>
-        <option value="admin" x-text="t('users.roleAdmin', 'Admin')"></option>
-        <option value="user" x-text="t('users.roleUser', 'User')"></option>
+        <option value="admin-shell" x-text="t('users.kpiAdminShell', 'Admin shell')"></option>
+        <option value="operator">operator</option>
+        <option value="admin">admin</option>
+        <option value="developer">developer</option>
+        <option value="analyst">analyst</option>
+        <option value="readonly">readonly</option>
+        <option value="superadmin">superadmin</option>
       </select>
       <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-users-status">
         <option value="" x-text="t('common.anyStatus', 'Any status')"></option>
@@ -174,11 +181,14 @@ export const prerender = true;
             <span class="g2-field__label" data-i18n="users.password">Password</span>
             <input x-model="form.password" type="password" class="g2-input" required minlength="6" data-testid="v2-users-form-password" />
           </label>
-          <fieldset class="g2-field" data-testid="v2-users-roles">
+          <fieldset class="g2-field" :class="{ 'g2-field--locked': !canAssignRoles }" data-testid="v2-users-roles">
             <span class="g2-field__label">Roles (RBAC)</span>
             <div class="g2-radio-row" style="flex-wrap:wrap;gap:0.5rem;">
               <template x-for="r in catalogRoles" :key="r.id">
-                <label class="g2-radio" :title="r.description || r.name">
+                <label
+                  class="g2-radio"
+                  :title="!canAssignRoles ? gmRequiresTitle('rbac.assign') : (r.isSystem === false && !canManageRoles ? gmRequiresTitle('rbac.manage') : (r.description || r.name))"
+                >
                   <input
                     type="checkbox"
                     :value="r.name"
@@ -190,7 +200,10 @@ export const prerender = true;
                 </label>
               </template>
             </div>
-            <p class="g2-field__hint" x-show="!canAssignRoles">Requires rbac.assign to change roles.</p>
+            <p class="g2-field__hint" x-show="!canAssignRoles" x-text="gmRequiresTitle('rbac.assign')"></p>
+            <p class="g2-field__hint">
+              Prefer <a href="/v2/manage/groups">Groups</a> for team-wide roles; direct roles here for exceptions.
+            </p>
           </fieldset>
           <div class="g2-switch-row" x-show="editing">
             <label class="g2-switch">
@@ -325,6 +338,40 @@ export const prerender = true;
         t(key, fallback, params) {
           return window.t(key, fallback, params);
         },
+        gmRequiresTitle(code) {
+          return (window.gmRequiresTitle && window.gmRequiresTitle(code)) || ('Requires `' + code + '`');
+        },
+        userRoleNames(u) {
+          if (u.roles && u.roles.length) return u.roles;
+          // Legacy fallback only for display until sync catches up (P2).
+          if (u.role === 'admin') return ['admin'];
+          return ['operator'];
+        },
+        isAdminShell(u) {
+          const names = this.userRoleNames(u);
+          return names.some((n) => n && n !== 'operator');
+        },
+        get filteredUsers() {
+          const q = this.q.trim().toLowerCase();
+          return this.users.filter((u) => {
+            if (q && !`${u.name} ${u.email}`.toLowerCase().includes(q)) return false;
+            if (this.roleFilter === 'admin-shell' && !this.isAdminShell(u)) return false;
+            else if (this.roleFilter && this.roleFilter !== 'admin-shell') {
+              const names = this.userRoleNames(u);
+              if (!names.includes(this.roleFilter)) return false;
+            }
+            if (this.statusFilter === 'enabled' && !u.enabled) return false;
+            if (this.statusFilter === 'disabled' && u.enabled) return false;
+            return true;
+          });
+        },
+
+        countRoleName(name) {
+          return this.users.filter((u) => this.userRoleNames(u).includes(name)).length;
+        },
+        countAdminShell() {
+          return this.users.filter((u) => this.isAdminShell(u)).length;
+        },
         get usageTokensLabel() {
           const st = this.usageStats || {};
           const tin = Number(st.tokens_in || 0);
@@ -379,21 +426,6 @@ export const prerender = true;
           } finally {
             this.usageLoading = false;
           }
-        },
-
-        get filteredUsers() {
-          const q = this.q.trim().toLowerCase();
-          return this.users.filter((u) => {
-            if (q && !`${u.name} ${u.email}`.toLowerCase().includes(q)) return false;
-            if (this.roleFilter && u.role !== this.roleFilter) return false;
-            if (this.statusFilter === 'enabled' && !u.enabled) return false;
-            if (this.statusFilter === 'disabled' && u.enabled) return false;
-            return true;
-          });
-        },
-
-        countRole(role) {
-          return this.users.filter((u) => u.role === role).length;
         },
 
         async init() {
