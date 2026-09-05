@@ -56,7 +56,14 @@ export const prerender = true;
           </template>
         </tbody>
       </table>
-      <p x-show="!loading && !filtered.length" class="g2-empty" x-text="items.length ? t('eval.noDatasetMatch', 'No datasets match.') : t('eval.datasetsEmpty', 'No eval datasets yet.')"></p>
+      <p x-show="!loading && items.length && !filtered.length" class="g2-empty" x-text="t('eval.noDatasetMatch', 'No datasets match.')"></p>
+      <div x-show="!loading && !items.length" class="g2-empty" data-testid="v2-eval-datasets-empty">
+        <p x-text="t('eval.datasetsEmpty', 'No eval datasets yet.')"></p>
+        <p class="g2-field__hint" x-text="t('eval.datasetsEmptyHint', 'Create a dataset, publish CSV/JSONL cases, then wire a suite to your agent.')"></p>
+        <div class="g2-header-actions" style="justify-content:center;margin-top:0.75rem">
+          <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" x-text="t('eval.createDataset', 'Create dataset')"></button>
+        </div>
+      </div>
     </div>
 
     <!-- Create / edit -->
@@ -96,7 +103,8 @@ export const prerender = true;
           <div class="g2-header-actions" style="margin:0.75rem 0">
             <button type="button" class="g2-btn" @click="openEdit(detail.dataset)" x-text="t('common.edit', 'Edit')"></button>
             <button type="button" class="g2-btn g2-btn--primary" @click="openPublish(detail.dataset)" data-testid="v2-eval-datasets-detail-publish" x-text="t('eval.publish', 'Publish version')"></button>
-            <a class="g2-btn" href="/v2/operate/eval-suites" data-testid="v2-eval-datasets-create-suite"
+            <a class="g2-btn" :href="'/v2/operate/eval-suites?dataset_id=' + encodeURIComponent(detail?.dataset?.id || '')"
+              data-testid="v2-eval-datasets-create-suite"
               x-text="t('eval.createSuiteHint', 'Create suite')"></a>
           </div>
           <p class="g2-field__hint" x-text="t('eval.createSuiteFromDataset', 'Next: create an eval suite that pins this dataset and runs judges against a target agent.')"></p>
@@ -151,24 +159,29 @@ export const prerender = true;
             </label>
             <label class="g2-field">
               <span class="g2-field__label" x-text="t('eval.tag', 'Tag')"></span>
-              <input class="g2-input" x-model="publish.tag" placeholder="baseline" data-testid="v2-eval-datasets-tag" />
+              <input class="g2-input" x-model="publish.tag" :placeholder="t('eval.tagPlaceholder', 'baseline')" data-testid="v2-eval-datasets-tag" />
+            </label>
+          </div>
+          <div class="g2-field g2-field--span" style="margin-top:0.25rem">
+            <span class="g2-field__label" x-text="t('eval.importCases', 'Import cases')"></span>
+            <p class="g2-field__hint" style="margin:0.25rem 0 0.5rem" x-text="t('eval.templatesHint', 'Download a template, edit offline, then upload — or paste JSONL/CSV below.')"></p>
+            <div class="g2-header-actions" style="margin:0 0 0.5rem">
+              <a class="g2-btn g2-btn--sm" href="/api/v1/eval/datasets/template?format=csv" download data-testid="v2-eval-datasets-template-csv" x-text="t('eval.downloadCsvTemplate', 'Download CSV template')"></a>
+              <a class="g2-btn g2-btn--sm" href="/api/v1/eval/datasets/template?format=jsonl" download data-testid="v2-eval-datasets-template-jsonl" x-text="t('eval.downloadJsonlTemplate', 'Download JSONL template')"></a>
+            </div>
+            <label class="g2-field" style="margin:0">
+              <span class="g2-field__label" x-text="t('eval.importFile', 'Load from file')"></span>
+              <input type="file" accept=".jsonl,.json,.csv,text/*,application/json" @change="onFile($event)" data-testid="v2-eval-datasets-file" />
             </label>
           </div>
           <label class="g2-field g2-field--span">
             <span class="g2-field__label" x-text="t('eval.casesLabel', 'Cases (JSONL / JSON / CSV)')"></span>
-            <textarea class="g2-input" rows="10" x-model="publish.jsonl" @input="parseRows()" data-testid="v2-eval-datasets-jsonl"
+            <textarea class="g2-input" rows="8" x-model="publish.jsonl" @input="parseRows()" data-testid="v2-eval-datasets-jsonl"
               placeholder='{"query":"…","expected_answer":"…"}\n{"query":"…","expected_behavior":"…"}'></textarea>
             <span class="g2-field__hint" x-text="t('eval.casesHint', 'JSONL (one object per line), JSON array, or CSV with query, expected_answer, expected_behavior columns.')"></span>
           </label>
-          <div class="g2-header-actions" style="margin:0.25rem 0">
-            <a class="g2-btn g2-btn--sm" href="/api/v1/eval/datasets/template?format=csv" data-testid="v2-eval-datasets-template-csv" x-text="t('eval.downloadCsvTemplate', 'Download CSV template')"></a>
-            <a class="g2-btn g2-btn--sm" href="/api/v1/eval/datasets/template?format=jsonl" data-testid="v2-eval-datasets-template-jsonl" x-text="t('eval.downloadJsonlTemplate', 'Download JSONL template')"></a>
-          </div>
-          <label class="g2-field g2-field--span">
-            <span class="g2-field__label" x-text="t('eval.importFile', 'Or load from file')"></span>
-            <input type="file" accept=".jsonl,.json,.csv,text/*,application/json" @change="onFile($event)" data-testid="v2-eval-datasets-file" />
-          </label>
           <p class="g2-cell-muted" x-show="parsedRows.length" x-text="t('eval.parsedRows', '{n} rows ready to publish', { n: parsedRows.length })"></p>
+          <p class="g2-field__hint" x-show="!parsedRows.length && !publishError" x-text="t('eval.publishNeedRows', 'Add cases to enable Publish.')"></p>
           <table x-show="parsedRows.length" class="g2-table" style="margin-top:0.5rem" data-testid="v2-eval-datasets-preview">
             <thead>
               <tr>
@@ -191,7 +204,7 @@ export const prerender = true;
         </div>
         <footer class="g2-dialog__footer">
           <button type="button" class="g2-btn" @click="publishOpen = false" x-text="t('common.cancel', 'Cancel')"></button>
-          <button type="button" class="g2-btn g2-btn--primary" @click="publishVersion()" :disabled="saving" data-testid="v2-eval-datasets-publish-save"
+          <button type="button" class="g2-btn g2-btn--primary" @click="publishVersion()" :disabled="saving || !parsedRows.length" data-testid="v2-eval-datasets-publish-save"
             x-text="saving ? t('common.saving', 'Saving…') : t('eval.publish', 'Publish version')"></button>
         </footer>
       </div>

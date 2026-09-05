@@ -26,10 +26,24 @@ test.describe('v2 operate evaluation', () => {
     await expect(page.getByTestId('v2-eval-datasets-form')).toBeVisible();
     await expect(page.getByTestId('v2-eval-datasets-form-name')).toBeVisible();
 
+    // Close create, open publish to assert template UX (needs at least one dataset row or create+skip).
+    await page.keyboard.press('Escape');
+
     expect(
       pageErrors.filter((m) => /is not defined|Unexpected token|SyntaxError/i.test(m)),
       `page errors: ${pageErrors.join(' | ')}`,
     ).toEqual([]);
+  });
+
+  test('publish dialog exposes templates and disables empty publish', async ({ page }) => {
+    await page.goto('/v2/operate/eval-datasets');
+    const publishBtn = page.getByTestId('v2-eval-datasets-publish').first();
+    test.skip(!(await publishBtn.count()), 'no datasets to open publish');
+    await publishBtn.click();
+    await expect(page.getByTestId('v2-eval-datasets-publish-form')).toBeVisible();
+    await expect(page.getByTestId('v2-eval-datasets-template-csv')).toBeVisible();
+    await expect(page.getByTestId('v2-eval-datasets-template-jsonl')).toBeVisible();
+    await expect(page.getByTestId('v2-eval-datasets-publish-save')).toBeDisabled();
   });
 
   test('suites page loads create form with judges and thresholds', async ({ page }) => {
@@ -47,6 +61,11 @@ test.describe('v2 operate evaluation', () => {
     await expect(page.getByTestId('v2-eval-suites-form-thresholds')).toBeVisible();
     await expect(page.getByTestId('v2-eval-suites-form-dataset')).toBeVisible();
     await expect(page.getByTestId('v2-eval-suites-form-agent')).toBeVisible();
+    await expect(page.getByTestId('v2-eval-suites-form-cron')).toBeHidden();
+    await page.getByTestId('v2-eval-suites-form-sched-en').check();
+    await expect(page.getByTestId('v2-eval-suites-form-cron')).toBeVisible();
+    await expect(page.getByTestId('v2-eval-suites-form-cron').locator('option[value="7d"]')).toHaveCount(1);
+    await expect(page.getByTestId('v2-eval-suites-form-cron').locator('option[value="1h"]')).toHaveCount(0);
 
     expect(
       pageErrors.filter((m) => /is not defined|Unexpected token|SyntaxError/i.test(m)),

@@ -278,6 +278,21 @@ func (s *Server) registerEvalRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodPost, "/api/v1/eval/runs/{id}/cancel", deps.withPerm("eval.manage")(http.HandlerFunc(handlers.CancelEvalRun)), &docs.Route{
+		Summary:     "Cancel eval run",
+		Description: "Cancels a pending or running eval run. Worker stops between cases; partial results remain visible.",
+		OperationID: "cancelEvalRun",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{runID},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Run cancelled", Value: docs.GenericObject()},
+			http.StatusConflict:     {Description: "Run not cancellable"},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
 	s.registerRoute(http.MethodGet, "/api/v1/eval/runs/{id}/results", deps.withPerm("eval.read")(http.HandlerFunc(handlers.ListEvalRunResults)), &docs.Route{
 		Summary:     "List eval run results",
 		OperationID: "listEvalRunResults",

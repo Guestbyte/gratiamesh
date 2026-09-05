@@ -14,11 +14,18 @@ import (
 const NotifyChannel = "gratia_background_jobs"
 
 func Enqueue(ctx context.Context, q *db.Queries, kind string, args interface{}, maxAttempts int32) error {
-	return EnqueueAt(ctx, q, kind, args, maxAttempts, time.Time{})
+	_, err := EnqueueReturning(ctx, q, kind, args, maxAttempts)
+	return err
+}
+
+// EnqueueReturning enqueues a job and returns the created row (for linking job_id).
+func EnqueueReturning(ctx context.Context, q *db.Queries, kind string, args interface{}, maxAttempts int32) (db.GratiaBackgroundJob, error) {
+	return EnqueueAtPriorityReturning(ctx, q, kind, args, maxAttempts, time.Time{}, DefaultPriority(kind))
 }
 
 func EnqueueAt(ctx context.Context, q *db.Queries, kind string, args interface{}, maxAttempts int32, at time.Time) error {
-	return EnqueueAtPriority(ctx, q, kind, args, maxAttempts, at, DefaultPriority(kind))
+	_, err := EnqueueAtPriorityReturning(ctx, q, kind, args, maxAttempts, at, DefaultPriority(kind))
+	return err
 }
 
 func EnqueueAtPriority(
@@ -30,14 +37,28 @@ func EnqueueAtPriority(
 	at time.Time,
 	priority int16,
 ) error {
+	_, err := EnqueueAtPriorityReturning(ctx, q, kind, args, maxAttempts, at, priority)
+	return err
+}
+
+func EnqueueAtPriorityReturning(
+	ctx context.Context,
+	q *db.Queries,
+	kind string,
+	args interface{},
+	maxAttempts int32,
+	at time.Time,
+	priority int16,
+) (db.GratiaBackgroundJob, error) {
+	var zero db.GratiaBackgroundJob
 	if paused, err := jobcontrol.IsKindPaused(ctx, q, kind); err != nil {
-		return err
+		return zero, err
 	} else if paused {
-		return jobcontrol.ErrKindPaused
+		return zero, jobcontrol.ErrKindPaused
 	}
 	b, err := json.Marshal(args)
 	if err != nil {
-		return err
+		return zero, err
 	}
 	if maxAttempts <= 0 {
 		maxAttempts = 3
@@ -47,12 +68,11 @@ func EnqueueAtPriority(
 		sched = pgtype.Timestamptz{Time: at.UTC(), Valid: true}
 	}
 	pri := pgtype.Int2{Int16: priority, Valid: true}
-	_, err = q.EnqueueBackgroundJob(ctx, db.EnqueueBackgroundJobParams{
+	return q.EnqueueBackgroundJob(ctx, db.EnqueueBackgroundJobParams{
 		Kind:        kind,
 		Args:        b,
 		MaxAttempts: maxAttempts,
 		ScheduledAt: sched,
 		Priority:    pri,
 	})
-	return err
 }

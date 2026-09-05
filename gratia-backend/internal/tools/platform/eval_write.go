@@ -21,6 +21,7 @@ func init() {
 	register("eval.suites.run", actionStartEvalSuiteRun)
 	register("eval.suites.schedule", actionScheduleEvalSuite)
 	register("eval.runs.compare", actionCompareEvalRun)
+	register("eval.runs.cancel", actionCancelEvalRun)
 }
 
 func actionStartEvalSuiteRun(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
@@ -82,9 +83,10 @@ func actionStartEvalSuiteRun(ctx context.Context, queries *db.Queries, args json
 	if err != nil {
 		return "", fmt.Errorf("create run: %w", err)
 	}
-	if err := jobqueue.Enqueue(ctx, queries, "EvalRunJob", map[string]string{
+	job, err := jobqueue.EnqueueReturning(ctx, queries, "EvalRunJob", map[string]string{
 		"run_id": run.ID.String(),
-	}, 3); err != nil {
+	}, 3)
+	if err != nil {
 		_, _ = queries.UpdateEvalRunFinished(ctx, db.UpdateEvalRunFinishedParams{
 			ID:           run.ID,
 			Status:       "failed",
@@ -93,6 +95,13 @@ func actionStartEvalSuiteRun(ctx context.Context, queries *db.Queries, args json
 			ErrorMessage: pgtype.Text{String: "enqueue failed: " + err.Error(), Valid: true},
 		})
 		return "", fmt.Errorf("enqueue eval run: %w", err)
+	}
+	run, err = queries.AttachEvalRunJobID(ctx, db.AttachEvalRunJobIDParams{
+		ID:    run.ID,
+		JobID: pgtype.Int8{Int64: job.ID, Valid: true},
+	})
+	if err != nil {
+		return "", fmt.Errorf("attach job id: %w", err)
 	}
 	return encodeJSON(fullEvalRun(run))
 }
@@ -199,6 +208,31 @@ func actionCompareEvalRun(ctx context.Context, queries *db.Queries, args json.Ra
 		return "", fmt.Errorf("update comparison: %w", err)
 	}
 	return encodeJSON(fullEvalRun(updated))
+}
+
+func actionCancelEvalRun(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
+	if err := requirePerm(ctx, queries, rbac.PermEvalManage); err != nil {
+		return "", err
+	}
+	var params struct {
+		Confirm bool   `json:"confirm"`
+		ID      string `json:"id"`
+	}
+	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
+		return "", err
+	}
+	if err := requireConfirm(params.Confirm, "eval.runs.cancel"); err != nil {
+		return "", err
+	}
+	runID, err := uuid.Parse(strings.TrimSpace(params.ID))
+	if err != nil {
+		return "", fmt.Errorf("invalid id")
+	}
+	run, err := eval.CancelRun(ctx, queries, runID)
+	if err != nil {
+		return "", err
+	}
+	return encodeJSON(fullEvalRun(run))
 }
 
 func resolveSuiteDatasetVersion(ctx context.Context, q *db.Queries, suite db.GratiaEvalSuite) (uuid.UUID, error) {

@@ -403,6 +403,30 @@
       }
     },
     {
+      "name": "gm_cancel_eval_run",
+      "description": "Cancel a pending or running eval run. Worker stops between cases; partial results remain. Requires confirm=true and eval.manage.",
+      "enabled": true,
+      "config": {
+        "action": "eval.runs.cancel",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "confirm",
+            "id"
+          ],
+          "properties": {
+            "confirm": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string",
+              "description": "Eval run UUID"
+            }
+          }
+        }
+      }
+    },
+    {
       "name": "gm_list_llms",
       "description": "List LLMs (id, name, provider, modelName, enabled). Never returns API keys.",
       "enabled": true,

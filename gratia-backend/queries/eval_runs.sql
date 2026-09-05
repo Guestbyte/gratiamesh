@@ -32,6 +32,21 @@ SET status = 'running',
 WHERE id = $1
 RETURNING *;
 
+-- name: AttachEvalRunJobID :one
+UPDATE gratia.eval_runs
+SET job_id = $2
+WHERE id = $1
+RETURNING *;
+
+-- name: MarkEvalRunCancelled :one
+UPDATE gratia.eval_runs
+SET status = 'cancelled',
+    error_message = COALESCE(sqlc.narg('error_message'), 'cancelled by user'),
+    finished_at = COALESCE(finished_at, now())
+WHERE id = $1
+  AND status IN ('pending', 'running')
+RETURNING *;
+
 -- name: UpdateEvalRunFinished :one
 UPDATE gratia.eval_runs
 SET status = $2,

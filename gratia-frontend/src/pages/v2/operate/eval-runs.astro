@@ -86,7 +86,10 @@ export const prerender = true;
               <td>
                 <button type="button" class="g2-linkish" @click="openDetail(row)" x-text="suiteName(row.suite_id)" data-testid="v2-eval-runs-suite-name"></button>
               </td>
-              <td><span class="g2-badge" :class="statusClass(row.status)" x-text="row.status"></span></td>
+              <td>
+                <span class="g2-badge" :class="statusClass(row.status)" x-text="row.status"></span>
+                <span x-show="isLiveRun(row)" class="g2-cell-muted" style="margin-left:0.35rem;font-size:0.75rem" x-text="t('eval.live', 'live')"></span>
+              </td>
               <td class="g2-cell-mono" x-text="fmtPassRate(row)"></td>
               <td class="g2-cell-mono" :style="deltaStyle(row)" x-text="fmtDelta(row)"></td>
               <td>
@@ -102,7 +105,13 @@ export const prerender = true;
           </template>
         </tbody>
       </table>
-      <p x-show="!loading && !displayItems.length" class="g2-empty" x-text="t('eval.runsEmpty', 'No eval runs yet. Start one from Eval suites.')"></p>
+      <p x-show="!loading && !displayItems.length && (items.length || showRegressionOnly)" class="g2-empty" x-text="t('eval.runsEmptyFilter', 'No runs match these filters.')"></p>
+      <div x-show="!loading && !items.length && !showRegressionOnly" class="g2-empty" data-testid="v2-eval-runs-empty">
+        <p x-text="t('eval.runsEmpty', 'No eval runs yet. Start one from Eval suites.')"></p>
+        <div class="g2-header-actions" style="justify-content:center;margin-top:0.75rem">
+          <a class="g2-btn g2-btn--primary" href="/v2/operate/eval-suites" x-text="t('eval.evalSuites', 'Eval suites')"></a>
+        </div>
+      </div>
       <div class="g2-pager" x-show="!loading && total > limit && !showRegressionOnly">
         <button type="button" class="g2-btn" :disabled="offset <= 0" @click="prevPage()" x-text="t('common.prev', 'Prev')"></button>
         <span class="g2-toolbar__count" x-text="rangeLabel"></span>
@@ -122,11 +131,18 @@ export const prerender = true;
             <span class="g2-badge" :class="statusClass(detail?.status)" x-text="detail?.status"></span>
             <span class="g2-badge g2-badge--neutral" x-text="suiteName(detail?.suite_id)"></span>
             <span class="g2-badge g2-badge--danger" x-show="isRegression(detail)" x-text="t('eval.regression', 'Regression')"></span>
+            <button type="button" class="g2-btn g2-btn--sm" style="margin-left:auto"
+              x-show="isLiveRun(detail)" @click="cancelRun()" :disabled="cancelling"
+              data-testid="v2-eval-runs-cancel"
+              x-text="cancelling ? t('eval.cancelling', 'Cancelling…') : t('eval.cancelRun', 'Cancel run')"></button>
           </div>
 
           <div x-show="isLiveRun(detail)" style="margin-bottom:1rem" data-testid="v2-eval-runs-progress">
-            <p class="g2-cell-muted" style="margin:0 0 0.35rem" x-text="progressLabel()"></p>
-            <div style="height:0.5rem;border-radius:0.25rem;background:var(--g2-border);overflow:hidden">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:0.75rem;margin:0 0 0.35rem">
+              <p class="g2-cell-muted" style="margin:0" x-text="progressLabel()"></p>
+              <span class="g2-badge g2-badge--brand" x-text="t('eval.liveUpdating', 'Updating…')"></span>
+            </div>
+            <div class="g2-progress" style="height:0.5rem;border-radius:0.25rem;background:var(--g2-border);overflow:hidden" role="progressbar" :aria-valuenow="progressPct()" aria-valuemin="0" aria-valuemax="100">
               <div :style="'height:100%;width:' + progressPct() + '%;background:var(--g2-brand, #2563eb);transition:width 0.3s'"></div>
             </div>
           </div>
@@ -189,7 +205,8 @@ export const prerender = true;
             <div x-show="detail?.error_message"><dt x-text="t('common.error', 'Error')"></dt><dd class="g2-cell-muted" x-text="detail?.error_message"></dd></div>
           </dl>
 
-          <h3 class="g2-dialog__title" style="font-size:1rem;margin-top:1rem" x-text="t('eval.results', 'Results')"></h3>
+          <h3 class="g2-dialog__title" style="font-size:1rem;margin-top:1rem"
+            x-text="isLiveRun(detail) ? t('eval.resultsLive', 'Results (live)') : t('eval.results', 'Results')"></h3>
           <div x-show="resultsLoading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
           <table x-show="!resultsLoading && results.length" class="g2-table" data-testid="v2-eval-runs-results">
             <thead>
@@ -250,6 +267,7 @@ export const prerender = true;
         _refreshTimer: null,
         _detailPollTimer: null,
         progress: null,
+        cancelling: false,
 
         t(key, fallback, params) {
           return window.t ? window.t(key, fallback, params) : (fallback || key);
@@ -415,8 +433,12 @@ export const prerender = true;
             if (progRes.ok) this.progress = await progRes.json();
             if (runRes.ok) {
               const run = await runRes.json();
+              const wasLive = this.isLiveRun(this.detail);
               this.detail = run;
-              if (this.isTerminalStatus(run.status)) this.stopDetailPoll();
+              if (this.isTerminalStatus(run.status)) {
+                this.stopDetailPoll();
+                if (wasLive) await this.load({ silent: true });
+              }
             }
             await this.loadResults();
           } catch { /* keep polling */ }
@@ -435,7 +457,9 @@ export const prerender = true;
           const params = new URLSearchParams(window.location.search);
           if (params.get('suite_id')) this.suiteFilter = params.get('suite_id');
           if (params.get('status')) this.statusFilter = params.get('status');
+          const openRunId = params.get('run_id') || '';
           await Promise.all([this.loadSuites(), this.load()]);
+          if (openRunId) await this.openDetail({ id: openRunId });
         },
         async loadSuites() {
           try {
@@ -524,6 +548,40 @@ export const prerender = true;
           this.detail = null;
           this.results = [];
           this.progress = null;
+          this.cancelling = false;
+        },
+        async cancelRun() {
+          if (!this.detail?.id || !this.isLiveRun(this.detail)) return;
+          const ok = await window.sofiaConfirm({
+            title: this.t('eval.cancelRunTitle', 'Cancel eval run'),
+            message: this.t('eval.cancelRunMsg', 'Stop this evaluation? Partial case results will remain visible.'),
+            confirmText: this.t('eval.cancelRun', 'Cancel run'),
+            danger: true,
+          });
+          if (!ok) return;
+          this.cancelling = true;
+          try {
+            const res = await fetch('/api/v1/eval/runs/' + this.detail.id + '/cancel', {
+              method: 'POST',
+              credentials: 'include',
+            });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(body.error || ('HTTP ' + res.status));
+            this.detail = body;
+            this.progress = null;
+            this.stopDetailPoll();
+            await this.loadResults();
+            await this.load({ silent: true });
+          } catch (e) {
+            await window.sofiaConfirm({
+              title: this.t('common.error', 'Error'),
+              message: String(e?.message || e),
+              confirmText: 'OK',
+              infoOnly: true,
+            });
+          } finally {
+            this.cancelling = false;
+          }
         },
         async resultsPage(delta) {
           this.resultsOffset = Math.max(0, this.resultsOffset + delta * this.resultsLimit);

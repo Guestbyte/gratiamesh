@@ -99,7 +99,7 @@ func enqueueScheduledEvalSuite(ctx context.Context, q *db.Queries, suite db.Grat
 	if err != nil {
 		return err
 	}
-	if err := Enqueue(ctx, q, KindEvalRun, EvalRunJobArgs{RunID: run.ID.String()}, 3); err != nil {
+	if err := EnqueueEvalRun(ctx, q, run.ID); err != nil {
 		if errors.Is(err, jobcontrol.ErrKindPaused) {
 			return nil
 		}
