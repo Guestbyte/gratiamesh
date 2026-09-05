@@ -14,6 +14,8 @@ export const prerender = true;
         <p class="g2-page__sub" x-text="t('eval.datasetsSubtitle', 'Versioned golden sets for agent and model evaluation.')"></p>
       </div>
       <div class="g2-header-actions">
+        <a class="g2-btn" href="/api/v1/eval/datasets/template?format=csv" download data-testid="v2-eval-datasets-header-template-csv" x-text="t('eval.downloadCsvTemplate', 'Download CSV template')"></a>
+        <a class="g2-btn" href="/api/v1/eval/datasets/template?format=jsonl" download data-testid="v2-eval-datasets-header-template-jsonl" x-text="t('eval.downloadJsonlTemplate', 'Download JSONL template')"></a>
         <a class="g2-btn" href="/v2/operate/eval-suites" data-testid="v2-eval-datasets-link-suites" x-text="t('eval.evalSuites', 'Eval suites')"></a>
         <a class="g2-btn" href="/v2/operate/eval-runs" data-testid="v2-eval-datasets-link-runs" x-text="t('eval.evalRuns', 'Eval runs')"></a>
         <button type="button" class="g2-btn" @click="load()" :disabled="loading" data-testid="v2-eval-datasets-refresh">⟳ <span x-text="t('common.refresh', 'Refresh')"></span></button>
@@ -49,7 +51,7 @@ export const prerender = true;
               <td class="g2-cell-muted" x-text="truncate(row.description, 72)"></td>
               <td class="g2-cell-muted" x-text="fmtDate(row.updated_at)"></td>
               <td class="g2-table__td-actions">
-                <button type="button" class="g2-icon-btn" :title="t('eval.publish', 'Publish version')" @click="openPublish(row)" data-testid="v2-eval-datasets-publish">⬆</button>
+                <button type="button" class="g2-btn g2-btn--sm" :title="t('eval.importPublish', 'Import CSV/JSONL & publish')" @click="openPublish(row)" data-testid="v2-eval-datasets-publish" x-text="t('eval.import', 'Import')"></button>
                 <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="deleteDataset(row)" data-testid="v2-eval-datasets-delete">🗑</button>
               </td>
             </tr>
@@ -102,12 +104,12 @@ export const prerender = true;
           <p class="g2-cell-muted" x-text="detail?.dataset?.description || '—'"></p>
           <div class="g2-header-actions" style="margin:0.75rem 0">
             <button type="button" class="g2-btn" @click="openEdit(detail.dataset)" x-text="t('common.edit', 'Edit')"></button>
-            <button type="button" class="g2-btn g2-btn--primary" @click="openPublish(detail.dataset)" data-testid="v2-eval-datasets-detail-publish" x-text="t('eval.publish', 'Publish version')"></button>
+            <button type="button" class="g2-btn g2-btn--primary" @click="openPublish(detail.dataset)" data-testid="v2-eval-datasets-detail-publish" x-text="t('eval.importPublish', 'Import CSV/JSONL & publish')"></button>
             <a class="g2-btn" :href="'/v2/operate/eval-suites?dataset_id=' + encodeURIComponent(detail?.dataset?.id || '')"
               data-testid="v2-eval-datasets-create-suite"
               x-text="t('eval.createSuiteHint', 'Create suite')"></a>
           </div>
-          <p class="g2-field__hint" x-text="t('eval.createSuiteFromDataset', 'Next: create an eval suite that pins this dataset and runs judges against a target agent.')"></p>
+          <p class="g2-field__hint" x-text="t('eval.importExportHint', 'Import opens a new immutable version from CSV/JSONL. Export downloads an existing version.')"></p>
           <h3 class="g2-dialog__title" style="font-size:1rem" x-text="t('eval.versions', 'Versions')"></h3>
           <div x-show="!(detail?.versions || []).length" class="g2-empty" x-text="t('eval.noVersions', 'No versions yet. Publish JSONL rows to create v1.')"></div>
           <table x-show="(detail?.versions || []).length" class="g2-table" data-testid="v2-eval-datasets-versions">
@@ -129,7 +131,13 @@ export const prerender = true;
                   <td class="g2-cell-muted" x-text="v.tag || '—'"></td>
                   <td x-text="v.row_count"></td>
                   <td class="g2-cell-muted" x-text="fmtDate(v.published_at)"></td>
-                  <td><button type="button" class="g2-btn g2-btn--sm" @click="openRows(detail.dataset.id, v)" data-testid="v2-eval-datasets-rows" x-text="t('eval.viewRows', 'Rows')"></button></td>
+                  <td>
+                    <div class="g2-header-actions" style="gap:0.35rem;flex-wrap:wrap">
+                      <button type="button" class="g2-btn g2-btn--sm" @click="openRows(detail.dataset.id, v)" data-testid="v2-eval-datasets-rows" x-text="t('eval.viewRows', 'Rows')"></button>
+                      <a class="g2-btn g2-btn--sm" :href="exportURL(detail.dataset.id, v.id, 'csv')" download data-testid="v2-eval-datasets-export-csv" x-text="t('eval.exportCsv', 'Export CSV')"></a>
+                      <a class="g2-btn g2-btn--sm" :href="exportURL(detail.dataset.id, v.id, 'jsonl')" download data-testid="v2-eval-datasets-export-jsonl" x-text="t('eval.exportJsonl', 'Export JSONL')"></a>
+                    </div>
+                  </td>
                 </tr>
               </template>
             </tbody>
@@ -142,7 +150,7 @@ export const prerender = true;
     <div x-show="publishOpen" x-cloak class="g2-overlay" @click.self="publishOpen = false">
       <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" data-testid="v2-eval-datasets-publish-form">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="t('eval.publishTitle', 'Publish version — {name}', { name: publishTarget?.name || '' })"></h2>
+          <h2 class="g2-dialog__title" x-text="t('eval.publishTitle', 'Import & publish — {name}', { name: publishTarget?.name || '' })"></h2>
           <button type="button" class="g2-icon-btn" @click="publishOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <div class="g2-dialog__body">
@@ -205,7 +213,7 @@ export const prerender = true;
         <footer class="g2-dialog__footer">
           <button type="button" class="g2-btn" @click="publishOpen = false" x-text="t('common.cancel', 'Cancel')"></button>
           <button type="button" class="g2-btn g2-btn--primary" @click="publishVersion()" :disabled="saving || !parsedRows.length" data-testid="v2-eval-datasets-publish-save"
-            x-text="saving ? t('common.saving', 'Saving…') : t('eval.publish', 'Publish version')"></button>
+            x-text="saving ? t('common.saving', 'Saving…') : t('eval.importPublish', 'Import CSV/JSONL & publish')"></button>
         </footer>
       </div>
     </div>
@@ -218,6 +226,10 @@ export const prerender = true;
           <button type="button" class="g2-icon-btn" @click="rowsOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <div class="g2-dialog__body">
+          <div class="g2-header-actions" style="margin-bottom:0.75rem" x-show="rowsDatasetId && rowsVersion?.id">
+            <a class="g2-btn g2-btn--sm" :href="exportURL(rowsDatasetId, rowsVersion.id, 'csv')" download x-text="t('eval.exportCsv', 'Export CSV')"></a>
+            <a class="g2-btn g2-btn--sm" :href="exportURL(rowsDatasetId, rowsVersion.id, 'jsonl')" download x-text="t('eval.exportJsonl', 'Export JSONL')"></a>
+          </div>
           <div x-show="rowsLoading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
           <table x-show="!rowsLoading && rows.length" class="g2-table" data-testid="v2-eval-datasets-rows-table">
             <thead>
@@ -304,6 +316,11 @@ export const prerender = true;
             const e = typeof r.expected === 'string' ? JSON.parse(r.expected) : r.expected;
             return e?.answer || e?.expected_answer || e?.expected_behavior || JSON.stringify(e || {});
           } catch { return ''; }
+        },
+        exportURL(datasetId, versionId, format) {
+          return '/api/v1/eval/datasets/' + encodeURIComponent(datasetId)
+            + '/versions/' + encodeURIComponent(versionId)
+            + '/export?format=' + encodeURIComponent(format || 'csv');
         },
 
         async load() {

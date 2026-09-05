@@ -130,6 +130,75 @@ func ListEvalDatasetRows(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// ExportEvalDatasetVersion GET /api/v1/eval/datasets/{id}/versions/{vid}/export?format=csv|jsonl
+func ExportEvalDatasetVersion(w http.ResponseWriter, r *http.Request) {
+	queries := db.New(db.Pool)
+	if _, ok := requireAdmin(w, r, queries); !ok {
+		return
+	}
+	datasetID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid dataset id")
+		return
+	}
+	versionID, err := uuid.Parse(chi.URLParam(r, "vid"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid version id")
+		return
+	}
+	ver, err := queries.GetEvalDatasetVersionByID(r.Context(), versionID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			httpx.WriteError(w, http.StatusNotFound, "version not found")
+			return
+		}
+		httpx.WriteError(w, http.StatusInternalServerError, "get version failed")
+		return
+	}
+	if ver.DatasetID != datasetID {
+		httpx.WriteError(w, http.StatusNotFound, "version not found")
+		return
+	}
+	ds, err := queries.GetEvalDatasetByID(r.Context(), datasetID)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "dataset not found")
+		return
+	}
+	rows, err := queries.ListEvalDatasetRowsAll(r.Context(), versionID)
+	if err != nil {
+		httpx.WriteError(w, http.StatusInternalServerError, "list rows failed")
+		return
+	}
+	cases := make([]eval.Case, 0, len(rows))
+	for _, row := range rows {
+		cases = append(cases, eval.CaseFromStoredRow(row.Input, row.Expected))
+	}
+	format := strings.TrimSpace(r.URL.Query().Get("format"))
+	body, contentType, filename, err := eval.ExportBytes(format, cases)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	safeName := strings.Map(func(r rune) rune {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
+			return r
+		}
+		return '-'
+	}, ds.Name)
+	if safeName == "" {
+		safeName = "dataset"
+	}
+	ext := ".csv"
+	if strings.HasSuffix(filename, ".jsonl") {
+		ext = ".jsonl"
+	}
+	filename = fmt.Sprintf("%s-v%d%s", safeName, ver.Version, ext)
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Content-Disposition", "attachment; filename=\""+filename+"\"")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
+}
+
 func parsePublishBody(r *http.Request) (cases []eval.Case, stage, tag string, err error) {
 	ct := r.Header.Get("Content-Type")
 	if strings.HasPrefix(strings.ToLower(ct), "multipart/") {

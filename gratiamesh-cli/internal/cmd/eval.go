@@ -170,6 +170,59 @@ var evalDatasetsTemplateCmd = &cobra.Command{
 	},
 }
 
+var evalDatasetsExportCmd = &cobra.Command{
+	Use:   "export DATASET VERSION",
+	Short: "Export a published dataset version as CSV or JSONL (stdout)",
+	Args:  cobra.ExactArgs(2),
+	Run: func(cmd *cobra.Command, args []string) {
+		format, _ := cmd.Flags().GetString("format")
+		if format == "" {
+			format = "csv"
+		}
+		dsID := resolveEvalDatasetID(args[0])
+		verRef := strings.TrimSpace(args[1])
+		c := newClient()
+		var detail map[string]any
+		if err := c.GetJSON(context.Background(), "/api/v1/eval/datasets/"+dsID, &detail); err != nil {
+			die(err)
+		}
+		verID := ""
+		versions, _ := detail["versions"].([]any)
+		for _, it := range versions {
+			m, ok := it.(map[string]any)
+			if !ok {
+				continue
+			}
+			id := field(m, "id")
+			v := field(m, "version")
+			if id == verRef || shortID(id) == verRef || v == verRef || "v"+v == verRef {
+				verID = id
+				break
+			}
+		}
+		if verID == "" && len(verRef) == 36 {
+			verID = verRef
+		}
+		if verID == "" {
+			dief("version %q not found on dataset", args[1])
+		}
+		path := "/api/v1/eval/datasets/" + dsID + "/versions/" + verID + "/export?format=" + url.QueryEscape(format)
+		resp, err := c.Do(context.Background(), http.MethodGet, path, nil)
+		if err != nil {
+			die(err)
+		}
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			die(err)
+		}
+		if resp.StatusCode >= 400 {
+			die(fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body))))
+		}
+		fmt.Print(string(body))
+	},
+}
+
 var evalSuitesListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List eval suites",
@@ -576,7 +629,9 @@ func init() {
 	evalDatasetsCmd.AddCommand(evalDatasetsListCmd)
 	evalDatasetsCmd.AddCommand(evalDatasetsGetCmd)
 	evalDatasetsCmd.AddCommand(evalDatasetsTemplateCmd)
+	evalDatasetsCmd.AddCommand(evalDatasetsExportCmd)
 	evalDatasetsTemplateCmd.Flags().String("format", "csv", "Template format: csv|jsonl")
+	evalDatasetsExportCmd.Flags().String("format", "csv", "Export format: csv|jsonl")
 
 	evalSuitesCmd.AddCommand(evalSuitesListCmd)
 	evalSuitesCmd.AddCommand(evalSuitesGetCmd)

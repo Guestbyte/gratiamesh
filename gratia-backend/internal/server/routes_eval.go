@@ -139,6 +139,21 @@ func (s *Server) registerEvalRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodGet, "/api/v1/eval/datasets/{id}/versions/{vid}/export", deps.withPerm("eval.read")(http.HandlerFunc(handlers.ExportEvalDatasetVersion)), &docs.Route{
+		Summary:     "Export eval dataset version",
+		Description: "Download all cases for a published version as CSV or JSONL (format=csv|jsonl).",
+		OperationID: "exportEvalDatasetVersion",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{idParam, vidParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "CSV or JSONL file"},
+			http.StatusBadRequest:   {Description: "Invalid format", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
 	suiteID := docs.PathParam("id", "Eval suite UUID")
 	agentID := docs.PathParam("agentID", "Agent UUID")
 

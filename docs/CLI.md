@@ -80,6 +80,7 @@ gratiamesh knowledge upload|reindex|--wait|documents|index-runs …
 gratiamesh jobs failed|retry|cancel|bulk-retry --ids 1,2
 
 gratiamesh eval datasets list|get|template [--format csv|jsonl]
+gratiamesh eval datasets export DATASET VERSION [--format csv|jsonl]
 gratiamesh eval suites list|get|run NAME [--wait] [--timeout 30m]
 gratiamesh eval suites schedule NAME --enable|--disable [--cron 7d]
 gratiamesh eval runs list [--suite NAME] [--status running]
