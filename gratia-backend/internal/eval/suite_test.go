@@ -72,6 +72,70 @@ func TestNormalizeSuite_LLMTarget(t *testing.T) {
 	}
 }
 
+func TestNormalizeSuite_RequiresLLM(t *testing.T) {
+	in := eval.SuiteInput{
+		Name:                   "x",
+		DatasetID:              "00000000-0000-0000-0000-000000000001",
+		PinnedDatasetVersionID: "00000000-0000-0000-0000-000000000002",
+		TargetKind:             "llm",
+	}
+	if err := eval.NormalizeSuite(&in); err == nil {
+		t.Fatal("expected error")
+	}
+}
+
+func TestNormalizeSuite_LLMCustomRequiresPrompt(t *testing.T) {
+	base := eval.SuiteInput{
+		Name:                   "custom-judge",
+		DatasetID:              "00000000-0000-0000-0000-000000000001",
+		PinnedDatasetVersionID: "00000000-0000-0000-0000-000000000002",
+		TargetKind:             "agent",
+		TargetAgentID:          "00000000-0000-0000-0000-000000000003",
+		Judges: []eval.JudgeSpec{
+			{Kind: eval.JudgeLLMCustom, Primary: true},
+		},
+	}
+	if err := eval.NormalizeSuite(&base); err == nil {
+		t.Fatal("expected error without system_prompt")
+	}
+	ok := base
+	ok.Judges = []eval.JudgeSpec{
+		{Kind: eval.JudgeLLMCustom, Primary: true, Config: map[string]any{"system_prompt": "Score 1-5 JSON."}},
+	}
+	if err := eval.NormalizeSuite(&ok); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestJudgeCatalog_IncludesCustom(t *testing.T) {
+	cat := eval.JudgeCatalog()
+	if len(cat) < 5 {
+		t.Fatalf("catalog len=%d", len(cat))
+	}
+	var found bool
+	for _, e := range cat {
+		if e.Kind == eval.JudgeLLMCustom {
+			found = true
+			if !e.NeedsLLM {
+				t.Fatal("llm_custom should need LLM")
+			}
+			break
+		}
+	}
+	if !found {
+		t.Fatal("llm_custom missing from catalog")
+	}
+}
+
+func TestNeedsLLMJudge(t *testing.T) {
+	if eval.NeedsLLMJudge([]eval.JudgeSpec{{Kind: eval.JudgeExactMatch}}) {
+		t.Fatal("exact should not need LLM")
+	}
+	if !eval.NeedsLLMJudge([]eval.JudgeSpec{{Kind: eval.JudgeLLMCustom}}) {
+		t.Fatal("llm_custom should need LLM")
+	}
+}
+
 func TestNormalizeBudgets_Clamp(t *testing.T) {
 	b := eval.NormalizeBudgets(eval.BudgetsSpec{Concurrency: 99, TimeoutPerCaseSec: 999})
 	if b.Concurrency != eval.MaxConcurrency {

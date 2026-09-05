@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"runtime/debug"
 	"time"
@@ -85,8 +86,14 @@ func enqueueScheduledEvalSuite(ctx context.Context, q *db.Queries, suite db.Grat
 			return aerr
 		}
 		snapshot = eval.BuildTargetSnapshot(agent)
+	} else if suite.TargetKind == eval.TargetKindLLM {
+		_, llm, ov, lerr := eval.ResolveTargetLLM(ctx, q, suite)
+		if lerr != nil {
+			return lerr
+		}
+		snapshot = eval.BuildLLMTargetSnapshot(llm, ov)
 	} else {
-		snapshot = []byte(`{"target_kind":"llm"}`)
+		return fmt.Errorf("unsupported target_kind %q", suite.TargetKind)
 	}
 
 	run, err := q.CreateEvalRun(ctx, db.CreateEvalRunParams{

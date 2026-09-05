@@ -62,8 +62,14 @@ func actionStartEvalSuiteRun(ctx context.Context, queries *db.Queries, args json
 			return "", aerr
 		}
 		snapshot = eval.BuildTargetSnapshot(agent)
+	} else if suite.TargetKind == eval.TargetKindLLM {
+		_, llm, ov, lerr := eval.ResolveTargetLLM(ctx, queries, suite)
+		if lerr != nil {
+			return "", lerr
+		}
+		snapshot = eval.BuildLLMTargetSnapshot(llm, ov)
 	} else {
-		snapshot = []byte(`{"target_kind":"llm"}`)
+		return "", fmt.Errorf("unsupported target_kind")
 	}
 
 	createdBy := uuid.NullUUID{}

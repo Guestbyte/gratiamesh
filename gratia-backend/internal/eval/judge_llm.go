@@ -22,24 +22,33 @@ Rules:
 - 1 = fails or ignores expected behavior
 - Do not invent facts beyond the response; if the response cites sources you cannot verify, still score adherence to the rubric shape.`
 
-// ScoreLLMAdherence calls judge LLM and returns a JudgeScore.
-func ScoreLLMAdherence(ctx context.Context, model *llmgateway.BifrostChatModel, spec JudgeSpec, in JudgeCaseInput) JudgeScore {
+// ScoreLLMJudge calls the judge LLM (adherence or custom rubric) and returns a JudgeScore.
+func ScoreLLMJudge(ctx context.Context, model *llmgateway.BifrostChatModel, spec JudgeSpec, in JudgeCaseInput) JudgeScore {
+	kind := spec.Kind
+	if kind != JudgeLLMCustom {
+		kind = JudgeLLMAdherence
+	}
 	js := JudgeScore{
-		Kind: JudgeLLMAdherence, Name: nameOrKind(spec),
+		Kind: kind, Name: nameOrKind(spec),
 		Primary: spec.Primary, Required: spec.Required,
 	}
 	if model == nil {
 		js.Reason = "judge LLM unavailable"
 		return js
 	}
+	sys := judgeSystemPrompt(spec)
+	if sys == "" {
+		js.Reason = "llm_custom missing config.system_prompt"
+		return js
+	}
 	behavior := strings.TrimSpace(in.ExpectedBehavior)
 	if behavior == "" {
 		behavior = "Answer the query correctly and helpfully."
 	}
-	user := fmt.Sprintf("QUERY:\n%s\n\nEXPECTED BEHAVIOR:\n%s\n\nRESPONSE:\n%s",
-		in.Query, behavior, in.Response)
+	user := fmt.Sprintf("QUERY:\n%s\n\nEXPECTED BEHAVIOR:\n%s\n\nEXPECTED ANSWER:\n%s\n\nRESPONSE:\n%s",
+		in.Query, behavior, strings.TrimSpace(in.ExpectedAnswer), in.Response)
 	msg, err := model.WithTemperature(0).Generate(ctx, []*schema.Message{
-		{Role: schema.System, Content: adherenceJudgePrompt},
+		{Role: schema.System, Content: sys},
 		{Role: schema.User, Content: user},
 	})
 	if err != nil {
@@ -51,6 +60,28 @@ func ScoreLLMAdherence(ctx context.Context, model *llmgateway.BifrostChatModel, 
 	js.Reason = reason
 	js.Passed = score >= DefaultAdherenceMin
 	return js
+}
+
+// ScoreLLMAdherence is the historical name for the default adherence judge.
+func ScoreLLMAdherence(ctx context.Context, model *llmgateway.BifrostChatModel, spec JudgeSpec, in JudgeCaseInput) JudgeScore {
+	if spec.Kind == "" {
+		spec.Kind = JudgeLLMAdherence
+	}
+	return ScoreLLMJudge(ctx, model, spec, in)
+}
+
+func judgeSystemPrompt(spec JudgeSpec) string {
+	if spec.Config != nil {
+		if p, ok := spec.Config["system_prompt"].(string); ok {
+			if s := strings.TrimSpace(p); s != "" {
+				return s
+			}
+		}
+	}
+	if spec.Kind == JudgeLLMCustom {
+		return ""
+	}
+	return adherenceJudgePrompt
 }
 
 func parseJudgeJSON(content string) (float64, string) {
@@ -110,4 +141,19 @@ func ResolveJudgeChatModel(ctx context.Context, q *db.Queries, suiteJudgeLLMID u
 	}
 	return llmgateway.NewBifrostChatModel(llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase()), mid).
 		WithTemperature(0)
+}
+
+// NeedsLLMJudge reports whether any judge requires an LLM.
+func NeedsLLMJudge(judges []JudgeSpec) bool {
+	for _, j := range judges {
+		if j.Kind == JudgeLLMAdherence || j.Kind == JudgeLLMCustom {
+			return true
+		}
+	}
+	return false
+}
+
+// IsLLMJudgeKind reports whether kind is an LLM-backed judge.
+func IsLLMJudgeKind(kind string) bool {
+	return kind == JudgeLLMAdherence || kind == JudgeLLMCustom
 }
