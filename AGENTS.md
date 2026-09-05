@@ -102,7 +102,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Memoria / colección Wiki (eval) | `docs/MARKDOWN_MEMORY_EVALUATION.md` |
 | Workflows + sandboxes (plan unificado) | `docs/SANDBOX_PLAN.md` · ops `docs/SANDBOX_ADMIN.md` · runtime isolation `docs/RUNTIME_SANDBOXING_PLAN.md` |
 | Webhooks (inbound HMAC → agente; outbound planeado) | `docs/WEBHOOKS_PLAN.md` (diferido; ver `TODO_DEFERRED`) |
-| Eval agentes/modelos (MVP cerrado) | `docs/PLAN_AGENT_EVALUATION.md` · UI `/v2/operate/eval-*` · API `/api/v1/eval/…` |
+| Eval agentes/modelos (MVP cerrado) | `docs/PLAN_AGENT_EVALUATION.md` · UI `/v2/operate/eval-*` · API `/api/v1/eval/…` · tools `gm_list_eval_*` / `gm_get_eval_*` |
 | Plan de UI (v2 Alpine/`--g2-*`) | `gratia-frontend/docs/UI_PLAN.md` · páginas `/v2/…` |
 | Context policy (ventana / prune / Tool RAG) | `docs/PLAN_CONTEXT_POLICY.md` |
 | Autoscaler interno (worker / sandbox / api) | `docs/PLAN_INTERNAL_AUTOSCALER.md` · **MVP cerrado** fases 0–4 ✅ · fase 5 vertical aplazada |

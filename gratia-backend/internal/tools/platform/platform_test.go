@@ -43,24 +43,22 @@ func TestPlatformToolUnknownAction(t *testing.T) {
 	}
 }
 
-func TestPlatformToolBuilds(t *testing.T) {
+func TestPlatformToolBuildsEvalList(t *testing.T) {
 	tool, err := PlatformTool(context.Background(), nil, db.GratiaTool{
 		ID:          uuid.New(),
-		Name:        "gm_list_agents",
+		Name:        "gm_list_eval_runs",
 		ToolType:    "platform",
-		Description: pgtype.Text{String: "List agents", Valid: true},
-		Config:      []byte(`{"action":"agents.list","input_schema":{"type":"object","properties":{"limit":{"type":"integer"}}}}`),
+		Description: pgtype.Text{String: "List eval runs", Valid: true},
+		Config:      []byte(`{"action":"eval.runs.list","input_schema":{"type":"object"}}`),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tool.Name != "gm_list_agents" {
-		t.Fatalf("name=%q", tool.Name)
-	}
-	if tool.Run == nil {
-		t.Fatal("nil Run")
+	if tool.Name != "gm_list_eval_runs" || tool.Run == nil {
+		t.Fatalf("tool=%+v", tool)
 	}
 }
+
 
 func TestClampLimit(t *testing.T) {
 	if clampLimit(0) != defaultListLimit {
@@ -146,6 +144,14 @@ func TestKnownActionsIncludesMetricsAndOps(t *testing.T) {
 		"quotas.status",
 		"quotas.check",
 		"tools.discover",
+		"eval.datasets.list",
+		"eval.datasets.get",
+		"eval.datasets.rows.list",
+		"eval.suites.list",
+		"eval.suites.get",
+		"eval.runs.list",
+		"eval.runs.get",
+		"eval.runs.results.list",
 	}
 	have := map[string]bool{}
 	for _, a := range KnownActions() {
