@@ -78,4 +78,63 @@ func (s *Server) registerSettingsRoutes(deps routeDeps) {
 			http.StatusForbidden:    docs.AdminRequired(),
 		},
 	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/alerts/status", deps.withPerm("settings.read")(http.HandlerFunc(handlers.GetAlertsStatus)), &docs.Route{
+		Summary:     "Alert channel status",
+		Description: "SMTP configured flag and firing counts (24h).",
+		OperationID: "getAlertsStatus",
+		Tags:        []string{"Alerts"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Status", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/alerts/firings", deps.withPerm("settings.read")(http.HandlerFunc(handlers.ListAlertFirings)), &docs.Route{
+		Summary:     "List alert firings",
+		OperationID: "listAlertFirings",
+		Tags:        []string{"Alerts"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Firings", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/alerts/firings/{id}", deps.withPerm("settings.read")(http.HandlerFunc(handlers.GetAlertFiring)), &docs.Route{
+		Summary:     "Get alert firing",
+		OperationID: "getAlertFiring",
+		Tags:        []string{"Alerts"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Firing", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/alerts/resources/{resourceType}/{resourceId}/firings", deps.withPerm("settings.read")(http.HandlerFunc(handlers.ListAlertFiringsForResource)), &docs.Route{
+		Summary:     "List firings for resource",
+		OperationID: "listAlertFiringsForResource",
+		Tags:        []string{"Alerts"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Firings", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/alerts/channel/test", deps.withPerm("settings.manage")(http.HandlerFunc(handlers.PostAlertChannelTest)), &docs.Route{
+		Summary:     "Test SMTP alert channel",
+		OperationID: "testAlertChannel",
+		Tags:        []string{"Alerts"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Description: "Optional to email", Required: false, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Sent", Value: docs.GenericObject()},
+			http.StatusBadRequest:   {Description: "SMTP error", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
 }

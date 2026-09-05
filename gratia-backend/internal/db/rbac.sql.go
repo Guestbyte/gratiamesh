@@ -357,6 +357,51 @@ func (q *Queries) ListEffectiveRoleNames(ctx context.Context, userID uuid.UUID) 
 	return items, nil
 }
 
+const listEnabledUserEmailsByRoleName = `-- name: ListEnabledUserEmailsByRoleName :many
+SELECT DISTINCT lower(u.email)::text AS email
+FROM gratia.users u
+WHERE u.enabled = true
+  AND trim(u.email) <> ''
+  AND (
+    EXISTS (
+        SELECT 1
+        FROM gratia.user_roles ur
+        JOIN gratia.roles r ON r.id = ur.role_id
+        WHERE ur.user_id = u.id AND r.name = $1
+    )
+    OR EXISTS (
+        SELECT 1
+        FROM gratia.user_group_members ugm
+        JOIN gratia.user_group_roles ugr ON ugr.group_id = ugm.group_id
+        JOIN gratia.roles r ON r.id = ugr.role_id
+        WHERE ugm.user_id = u.id AND r.name = $1
+    )
+    OR u.role = $1
+  )
+ORDER BY 1
+`
+
+// Emails for enabled users that hold the role directly or via a group.
+func (q *Queries) ListEnabledUserEmailsByRoleName(ctx context.Context, name string) ([]string, error) {
+	rows, err := q.db.Query(ctx, listEnabledUserEmailsByRoleName, name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var email string
+		if err := rows.Scan(&email); err != nil {
+			return nil, err
+		}
+		items = append(items, email)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listGroupsForUser = `-- name: ListGroupsForUser :many
 SELECT g.id, g.name, g.description, g.created_at
 FROM gratia.user_group_members ugm

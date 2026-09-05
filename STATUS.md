@@ -1,7 +1,7 @@
 # Estado Actual — GratiaMesh
 
 > Última actualización: **2026-09-05**
-> Migraciones Goose: **00075** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
+> Migraciones Goose: **00081** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
 
 ## TL;DR
 
@@ -9,6 +9,7 @@
 - **Seed demo:** `make seed` (en `deploy/k3s-dev/`; requiere `OPENROUTER_API_KEY` en `.env`) — opcional; el copiloto `gratia-assistant` se asegura en cada arranque (`platformassist.Ensure`)
 - **Plataforma Go** (pods api + worker, `GRATIA_ROLE`) con UI Astro embebida en api (`make frontend-embed` tras cambios en `gratia-frontend/src/`)
 - **Agent / model evaluation (MVP cerrado · Épicas 0–6):** datasets versionados, suites, runs async (`KindEvalRun`), judges (exact/contains/similarity/`llm_adherence`), compare vs last success, schedule presets, soft gate en agente, UI Operate `/v2/operate/eval-*`. Plan: [`docs/PLAN_AGENT_EVALUATION.md`](docs/PLAN_AGENT_EVALUATION.md). E2E: `e2e/v2/operate-eval.spec.ts`.
+- **Alertas plataforma (MVP 0–2a ✅):** SMTP + `alert_firings` + A-EVAL email + FinOps soft-warn % · Settings → Alerts · suite notify · [`docs/PLAN_ALERTS.md`](docs/PLAN_ALERTS.md). Post-MVP: HITL pause, Slack, Operate inbox, packs Knowledge/Security/Reliability.
 - **Autoscaler interno (MVP cerrado · fases 0–4):** job `AutoscaleReconcileJob` escala **worker** (cola), **sandbox** (invokes) y **api** (HTTP p95/RPS/5xx). Kill-switch + dry-run en Settings. Operate → eventos. Prometheus `gratiamesh_autoscaling_*`. Default **off**. **No combinar** con HPA/KEDA Helm. Tests: `go test ./internal/autoscaling/` (+ PG). Plan: [`docs/PLAN_INTERNAL_AUTOSCALER.md`](docs/PLAN_INTERNAL_AUTOSCALER.md). Fase 5 vertical aplazada (FinOps).
 - **UI v2 (en curso):** shell Alpine + tokens `--g2-*` en `/v2/…` (Build / Discover / Operate / Manage). i18n EN/ES chrome ✅ (home/hubs/lists/sandboxes/playground); formularios ⬜. Coexiste con v1 (`/admin/…`). Sandboxes: https://gratiamesh.local/v2/build/sandboxes · plan UI: [`gratia-frontend/docs/UI_PLAN.md`](gratia-frontend/docs/UI_PLAN.md). **Widget assistant admin** en `V2Layout` (FAB + chat rico, adjuntos imagen, render markdown) ✅ · E2E 4 passed · [`docs/ASSISTANT_WIDGET_PLAN.md`](docs/ASSISTANT_WIDGET_PLAN.md)
 - **MCP sandboxes (plataforma):** operator K8s + runners **Python / Node / Go** (Go con imagen prebuilt `gratiamesh-mcp-go:local`), publish/deploy/test/logs, undeploy al borrar, seed PoC (`add`/`fetch_post`/`fibonacci`/`workload`). Docs: [`SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) · plan: [`SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md)

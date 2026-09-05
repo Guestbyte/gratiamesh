@@ -3,14 +3,15 @@ INSERT INTO gratia.eval_suites (
     name, description, dataset_id, pinned_dataset_version_id, use_latest_dataset_version,
     target_kind, target_agent_id, target_llm_id, target_overrides,
     judge_llm_id, judges, budgets, thresholds, compare_baseline,
-    schedule_cron, schedule_enabled, created_by
+    schedule_cron, schedule_enabled, created_by, notify
 ) VALUES (
     $1, $2, $3, $4, $5,
     $6, $7, $8, COALESCE(sqlc.narg('target_overrides')::jsonb, '{}'::jsonb),
     $9, COALESCE(sqlc.narg('judges')::jsonb, '[]'::jsonb),
     COALESCE(sqlc.narg('budgets')::jsonb, '{}'::jsonb),
     COALESCE(sqlc.narg('thresholds')::jsonb, '{}'::jsonb),
-    $10, $11, $12, $13
+    $10, $11, $12, $13,
+    COALESCE(sqlc.narg('notify')::jsonb, '{}'::jsonb)
 )
 RETURNING *;
 
@@ -46,6 +47,7 @@ SET name = $2,
     compare_baseline = $11,
     schedule_cron = $12,
     schedule_enabled = $13,
+    notify = COALESCE(sqlc.narg('notify')::jsonb, notify),
     updated_at = now()
 WHERE id = $1
 RETURNING *;

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"gratia/internal/alerts"
 	"gratia/internal/appsettings"
 	"gratia/internal/auth"
 	"gratia/internal/db"
@@ -49,6 +50,16 @@ type AppSettingsResponse struct {
 	AutoscalingConfig     json.RawMessage `json:"autoscaling_config"`
 	BrandTheme            json.RawMessage `json:"brand_theme,omitempty"`
 	ShowPoweredBy         bool            `json:"show_powered_by"`
+	// Alerts / SMTP (password never returned).
+	SMTPHost               string          `json:"smtp_host"`
+	SMTPPort               int32           `json:"smtp_port"`
+	SMTPTLS                bool            `json:"smtp_tls"`
+	SMTPFrom               string          `json:"smtp_from"`
+	SMTPUsername           string          `json:"smtp_username"`
+	SMTPConfigured         bool            `json:"smtp_configured"`
+	HasSMTPPassword        bool            `json:"has_smtp_password"`
+	TokenQuotaWarnPercent  int32           `json:"token_quota_warn_percent"`
+	AlertDefaultRecipients json.RawMessage `json:"alert_default_recipients"`
 }
 
 func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
@@ -88,6 +99,25 @@ func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
 		BrandTheme:                emptyJSONB(row.BrandTheme),
 		ShowPoweredBy:             row.ShowPoweredBy,
 		EvalHardGateEnabled:       row.EvalHardGateEnabled,
+		SMTPHost:                  row.SmtpHost,
+		SMTPPort: func() int32 {
+			if row.SmtpPort > 0 {
+				return row.SmtpPort
+			}
+			return 587
+		}(),
+		SMTPTLS:         row.SmtpTLS,
+		SMTPFrom:        row.SmtpFrom,
+		SMTPUsername:    row.SmtpUsername,
+		SMTPConfigured:  strings.TrimSpace(row.SmtpHost) != "" && strings.TrimSpace(row.SmtpFrom) != "",
+		HasSMTPPassword: len(row.SmtpPasswordEnc) > 0,
+		TokenQuotaWarnPercent: func() int32 {
+			if row.TokenQuotaWarnPercent > 0 {
+				return row.TokenQuotaWarnPercent
+			}
+			return 80
+		}(),
+		AlertDefaultRecipients: emptyJSONB(row.AlertDefaultRecipients),
 	}
 	if row.ExtractionOcrLLMID.Valid {
 		resp.ExtractionOCRLLMID = row.ExtractionOcrLLMID.UUID.String()
@@ -232,7 +262,17 @@ func PatchAppSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	updated, err := queries.UpdateAppSettings(r.Context(), appsettings.Apply(row, patch))
+	params := appsettings.Apply(row, patch)
+	if patch.SMTPPassword != nil && strings.TrimSpace(*patch.SMTPPassword) != "" {
+		enc, encErr := alerts.EncryptSMTPPassword(strings.TrimSpace(*patch.SMTPPassword))
+		if encErr != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "cannot seal smtp password: "+encErr.Error())
+			return
+		}
+		params.SmtpPasswordEnc = enc
+	}
+
+	updated, err := queries.UpdateAppSettings(r.Context(), params)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/app_settings", err)
 		return

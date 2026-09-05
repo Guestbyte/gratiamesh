@@ -12,6 +12,7 @@ import (
 
 	"gratia/internal/agentrun"
 	"gratia/internal/agents/memory"
+	"gratia/internal/alerts"
 	"gratia/internal/db"
 	"gratia/internal/eval"
 	"gratia/internal/llmgateway"
@@ -288,6 +289,13 @@ func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
 	}
 	metrics.RecordEvalRunFinished(status, passedCount, failedCases)
 	log.Printf("[EvalRun] run_id=%s status=%s pass_rate=%.3f tokens=%d", runID, status, passRate, totalTokens)
+
+	if status == "completed" {
+		finished, ferr := q.GetEvalRunByID(finishCtx, runID)
+		if ferr == nil {
+			alerts.MaybeEvalRunAlert(finishCtx, q, suite, finished, finished.TriggeredBy)
+		}
+	}
 	return nil
 }
 

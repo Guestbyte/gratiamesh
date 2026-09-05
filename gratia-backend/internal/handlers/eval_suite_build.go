@@ -2,11 +2,13 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 
+	"gratia/internal/alerts"
 	"gratia/internal/db"
 	"gratia/internal/eval"
 
@@ -76,6 +78,7 @@ func buildCreateSuiteParams(r *http.Request, q *db.Queries, userID uuid.UUID, re
 		Judges:                  judgesJSON,
 		Budgets:                 budgetsJSON,
 		Thresholds:              thresholdsJSON,
+		Notify:                  notifyFromRequestCreate(req.Notify),
 	}, nil
 }
 
@@ -110,7 +113,32 @@ func buildUpdateSuiteParams(r *http.Request, q *db.Queries, id uuid.UUID, req ev
 		Judges:                  judgesJSON,
 		Budgets:                 budgetsJSON,
 		Thresholds:              thresholdsJSON,
+		Notify:                  notifyFromRequestUpdate(req.Notify),
 	}, nil
+}
+
+func notifyFromRequestCreate(raw json.RawMessage) []byte {
+	if len(raw) == 0 || string(raw) == "null" {
+		b, _ := alerts.MarshalNotifySpec(alerts.DefaultNotifySpec())
+		return b
+	}
+	return marshalNotifyRaw(raw)
+}
+
+func notifyFromRequestUpdate(raw json.RawMessage) []byte {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil // keep existing
+	}
+	return marshalNotifyRaw(raw)
+}
+
+func marshalNotifyRaw(raw json.RawMessage) []byte {
+	spec := alerts.ParseNotifySpec(raw)
+	b, err := alerts.MarshalNotifySpec(spec)
+	if err != nil {
+		b, _ = alerts.MarshalNotifySpec(alerts.DefaultNotifySpec())
+	}
+	return b
 }
 
 func marshalSuiteJSON(in eval.SuiteInput) (judges, budgets, thresholds, overrides []byte, err error) {
