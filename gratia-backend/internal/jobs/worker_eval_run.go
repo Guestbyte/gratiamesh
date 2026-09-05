@@ -8,7 +8,7 @@ import (
 	"log"
 
 	"gratia/internal/db"
-	"gratia/internal/eval"
+	"gratia/internal/evalrunner"
 
 	"github.com/google/uuid"
 )
@@ -34,13 +34,13 @@ func (w *EvalRunWorker) Work(ctx context.Context, job *Job) error {
 	}
 	log.Printf("[EvalRun] job_id=%d run_id=%s attempt=%d/%d", job.ID, runID, job.Attempts, job.MaxAttempts)
 
-	exec := &eval.RunExecutor{Queries: w.Queries, JobID: job.ID}
+	exec := &evalrunner.RunExecutor{Queries: w.Queries, JobID: job.ID}
 	err = exec.ExecuteRun(ctx, runID)
 	if err == nil {
 		log.Printf("[EvalRun] completed run_id=%s", runID)
 		return nil
 	}
-	if errors.Is(err, eval.ErrPermanent) {
+	if errors.Is(err, evalrunner.ErrPermanent) {
 		return fmt.Errorf("%w: %v", ErrPermanent, err)
 	}
 	return err

@@ -980,6 +980,8 @@
     "enableRateLimitHint": "Applies globally to API requests.",
     "requestsPerMinute": "Requests per minute",
     "requestsPerMinuteHint": "Per-IP allowance once enabled.",
+    "evalHardGate": "Eval hard gate",
+    "evalHardGateHint": "Block agent updates (HTTP 409) when the linked eval suite fails soft-gate thresholds.",
     "maxConcurrentLlm": "Max concurrent LLM calls",
     "maxConcurrentLlmHint": "Upstream requests sent to Bifrost at once.",
     "maxConcurrentJobs": "Max concurrent jobs",

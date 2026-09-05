@@ -142,6 +142,8 @@ type GratiaAppSetting struct {
 	EntityExtractionLLMID uuid.NullUUID `db:"entity_extraction_llm_id" json:"entityExtractionLlmId"`
 	// Default LLM for eval llm_adherence judge when suite.judge_llm_id is null.
 	DefaultEvalJudgeLLMID uuid.NullUUID `db:"default_eval_judge_llm_id" json:"defaultEvalJudgeLlmId"`
+	// When true, agent Update is blocked (409) if linked eval suite latest run fails soft-gate thresholds.
+	EvalHardGateEnabled bool `db:"eval_hard_gate_enabled" json:"evalHardGateEnabled"`
 }
 
 // Platform CRUD/ops audit trail (who did what to which resource).

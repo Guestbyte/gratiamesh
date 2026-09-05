@@ -62,7 +62,7 @@ SET branding_avatar_mime = NULL,
     branding_avatar_storage_key = NULL,
     branding_logo_url = NULL,
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by, entity_extraction_llm_id, default_eval_judge_llm_id
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by, entity_extraction_llm_id, default_eval_judge_llm_id, eval_hard_gate_enabled
 `
 
 func (q *Queries) ClearBrandingAvatarObject(ctx context.Context) (GratiaAppSetting, error) {
@@ -109,6 +109,7 @@ func (q *Queries) ClearBrandingAvatarObject(ctx context.Context) (GratiaAppSetti
 		&i.ShowPoweredBy,
 		&i.EntityExtractionLLMID,
 		&i.DefaultEvalJudgeLLMID,
+		&i.EvalHardGateEnabled,
 	)
 	return i, err
 }
@@ -350,7 +351,7 @@ SET branding_avatar_mime = $1,
     branding_avatar_storage_key = $2,
     branding_logo_url = '/api/v1/branding/avatar',
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by, entity_extraction_llm_id, default_eval_judge_llm_id
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by, entity_extraction_llm_id, default_eval_judge_llm_id, eval_hard_gate_enabled
 `
 
 type SetBrandingAvatarObjectParams struct {
@@ -402,6 +403,7 @@ func (q *Queries) SetBrandingAvatarObject(ctx context.Context, arg SetBrandingAv
 		&i.ShowPoweredBy,
 		&i.EntityExtractionLLMID,
 		&i.DefaultEvalJudgeLLMID,
+		&i.EvalHardGateEnabled,
 	)
 	return i, err
 }

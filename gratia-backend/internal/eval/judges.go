@@ -202,9 +202,12 @@ func tokenSet(s string) map[string]struct{} {
 	return out
 }
 
-func round3(v float64) float64 {
+// Round3 rounds to 3 decimal places for summary/compare JSON.
+func Round3(v float64) float64 {
 	return math.Round(v*1000) / 1000
 }
+
+func round3(v float64) float64 { return Round3(v) }
 
 // MarshalJudgeScores encodes scores JSONB.
 func MarshalJudgeScores(scores []JudgeScore) ([]byte, error) {

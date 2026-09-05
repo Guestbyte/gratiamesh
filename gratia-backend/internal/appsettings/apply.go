@@ -46,9 +46,11 @@ type Patch struct {
 	EntityExtractionLLMID *json.RawMessage `json:"entity_extraction_llm_id"`
 	// DefaultEvalJudgeLLMID is the global fallback for eval llm_adherence.
 	DefaultEvalJudgeLLMID *json.RawMessage `json:"default_eval_judge_llm_id"`
-	AutoscalingConfig     *json.RawMessage `json:"autoscaling_config"`
-	BrandTheme            *json.RawMessage `json:"brand_theme"`
-	ShowPoweredBy         *bool            `json:"show_powered_by"`
+	// EvalHardGateEnabled blocks agent Update (409) when linked suite soft-gate fails.
+	EvalHardGateEnabled *bool `json:"eval_hard_gate_enabled"`
+	AutoscalingConfig   *json.RawMessage `json:"autoscaling_config"`
+	BrandTheme          *json.RawMessage `json:"brand_theme"`
+	ShowPoweredBy       *bool            `json:"show_powered_by"`
 }
 
 // Apply merges a Patch onto the current row and returns the sqlc params for
@@ -177,6 +179,11 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		defaultEvalJudgeLLM = parseNullableUUID(*p.DefaultEvalJudgeLLMID)
 	}
 
+	evalHardGate := row.EvalHardGateEnabled
+	if p.EvalHardGateEnabled != nil {
+		evalHardGate = *p.EvalHardGateEnabled
+	}
+
 	autoscalingCfg := row.AutoscalingConfig
 	if p.AutoscalingConfig != nil {
 		autoscalingCfg = normalizeAutoscalingConfig(*p.AutoscalingConfig)
@@ -225,6 +232,7 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		ExtractionMaxBytes:        extractionMaxBytes,
 		EntityExtractionLLMID:     entityExtractionLLM,
 		DefaultEvalJudgeLLMID:     defaultEvalJudgeLLM,
+		EvalHardGateEnabled:       evalHardGate,
 		AutoscalingConfig:         autoscalingCfg,
 		BrandTheme:                brandTheme,
 		ShowPoweredBy:             showPoweredBy,

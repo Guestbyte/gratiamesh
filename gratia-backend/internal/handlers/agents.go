@@ -7,6 +7,7 @@ import (
 
 	"gratia/internal/audit"
 	"gratia/internal/db"
+	"gratia/internal/eval"
 	"gratia/internal/httpx"
 
 	"github.com/go-chi/chi/v5"
@@ -117,6 +118,14 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 	existing, err := queries.GetAgentByID(ctx, id)
 	if err != nil {
 		httpx.WriteError(w, http.StatusNotFound, "not found")
+		return
+	}
+
+	if warn, herr := eval.HardGateWarning(ctx, queries, existing); herr != nil {
+		httpx.WriteInternalError(w, "handlers/agents", herr)
+		return
+	} else if warn != nil {
+		httpx.WriteError(w, http.StatusConflict, "eval hard gate: "+warn.Message)
 		return
 	}
 

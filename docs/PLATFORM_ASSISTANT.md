@@ -56,6 +56,9 @@ Migración `00050_tool_type_platform.sql` admite `tool_type='platform'`.
 | `gm_list_eval_runs` | `eval.runs.list` | Runs (filtro suite/status) |
 | `gm_get_eval_run` | `eval.runs.get` | Run (summary/comparison) |
 | `gm_list_eval_run_results` | `eval.runs.results.list` | Resultados por caso (+ `failed_only`) |
+| `gm_start_eval_suite_run` | `eval.suites.run` | Arrancar run (`confirm=true`, `eval.manage`) |
+| `gm_schedule_eval_suite` | `eval.suites.schedule` | Schedule suite (`confirm=true`, `eval.manage`) |
+| `gm_compare_eval_run` | `eval.runs.compare` | Comparar vs baseline (`confirm=true`, `eval.manage`) |
 | `gm_list_users` | `users.list` | Usuarios |
 | `gm_get_user` | `users.get` | Usuario por id/email (admin) |
 | `gm_list_datasources` | `datasources.list` | Datasources |

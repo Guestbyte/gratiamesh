@@ -38,4 +38,20 @@ func TestPlatformGroupForName(t *testing.T) {
 	if !ok || id != PlatformWriteID {
 		t.Fatalf("gm_emit_webhook_event => %v %v", id, ok)
 	}
+	id, ok = PlatformGroupForName("gm_start_eval_suite_run")
+	if !ok || id != PlatformWriteID {
+		t.Fatalf("gm_start_eval_suite_run => %v %v", id, ok)
+	}
+	id, ok = PlatformGroupForName("gm_schedule_eval_suite")
+	if !ok || id != PlatformWriteID {
+		t.Fatalf("gm_schedule_eval_suite => %v %v", id, ok)
+	}
+	id, ok = PlatformGroupForName("gm_compare_eval_run")
+	if !ok || id != PlatformWriteID {
+		t.Fatalf("gm_compare_eval_run => %v %v", id, ok)
+	}
+	id, ok = PlatformGroupForName("gm_list_eval_runs")
+	if !ok || id != PlatformReadID {
+		t.Fatalf("gm_list_eval_runs => %v %v", id, ok)
+	}
 }

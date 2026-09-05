@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"gratia/internal/db"
+	"gratia/internal/rbac"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -25,6 +26,9 @@ func init() {
 }
 
 func actionListEvalDatasets(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
+	if err := requirePerm(ctx, queries, rbac.PermEvalRead); err != nil {
+		return "", err
+	}
 	var params struct {
 		Limit  int `json:"limit"`
 		Offset int `json:"offset"`
@@ -60,6 +64,9 @@ func actionListEvalDatasets(ctx context.Context, queries *db.Queries, args json.
 }
 
 func actionGetEvalDataset(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
+	if err := requirePerm(ctx, queries, rbac.PermEvalRead); err != nil {
+		return "", err
+	}
 	var params struct {
 		ID   string `json:"id"`
 		Name string `json:"name"`
@@ -100,6 +107,9 @@ func actionGetEvalDataset(ctx context.Context, queries *db.Queries, args json.Ra
 }
 
 func actionListEvalDatasetRows(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
+	if err := requirePerm(ctx, queries, rbac.PermEvalRead); err != nil {
+		return "", err
+	}
 	var params struct {
 		DatasetID string `json:"dataset_id"`
 		VersionID string `json:"version_id"`
@@ -146,6 +156,9 @@ func actionListEvalDatasetRows(ctx context.Context, queries *db.Queries, args js
 }
 
 func actionListEvalSuites(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
+	if err := requirePerm(ctx, queries, rbac.PermEvalRead); err != nil {
+		return "", err
+	}
 	var params struct {
 		Limit  int `json:"limit"`
 		Offset int `json:"offset"`
@@ -192,6 +205,9 @@ func actionListEvalSuites(ctx context.Context, queries *db.Queries, args json.Ra
 }
 
 func actionGetEvalSuite(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
+	if err := requirePerm(ctx, queries, rbac.PermEvalRead); err != nil {
+		return "", err
+	}
 	var params struct {
 		ID   string `json:"id"`
 		Name string `json:"name"`
@@ -251,6 +267,9 @@ func actionGetEvalSuite(ctx context.Context, queries *db.Queries, args json.RawM
 }
 
 func actionListEvalRuns(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
+	if err := requirePerm(ctx, queries, rbac.PermEvalRead); err != nil {
+		return "", err
+	}
 	var params struct {
 		SuiteID string `json:"suite_id"`
 		Status  string `json:"status"`
@@ -290,6 +309,9 @@ func actionListEvalRuns(ctx context.Context, queries *db.Queries, args json.RawM
 }
 
 func actionGetEvalRun(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
+	if err := requirePerm(ctx, queries, rbac.PermEvalRead); err != nil {
+		return "", err
+	}
 	var params struct {
 		ID string `json:"id"`
 	}
@@ -311,6 +333,9 @@ func actionGetEvalRun(ctx context.Context, queries *db.Queries, args json.RawMes
 }
 
 func actionListEvalRunResults(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
+	if err := requirePerm(ctx, queries, rbac.PermEvalRead); err != nil {
+		return "", err
+	}
 	var params struct {
 		RunID      string `json:"run_id"`
 		Limit      int    `json:"limit"`

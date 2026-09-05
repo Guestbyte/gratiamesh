@@ -123,6 +123,7 @@ func appSettingsView(row db.GratiaAppSetting) map[string]any {
 		"autoscaling_config":           settingsAutoscaling(row),
 		"brand_theme":                  settingsJSONB(row.BrandTheme),
 		"show_powered_by":              row.ShowPoweredBy,
+		"eval_hard_gate_enabled":       row.EvalHardGateEnabled,
 	}
 	if q := settingsQuotaAny(row.DefaultUserTokenQuota); q != nil {
 		out["default_user_token_quota"] = q
@@ -138,6 +139,9 @@ func appSettingsView(row db.GratiaAppSetting) map[string]any {
 	}
 	if row.EntityExtractionLLMID.Valid {
 		out["entity_extraction_llm_id"] = row.EntityExtractionLLMID.UUID.String()
+	}
+	if row.DefaultEvalJudgeLLMID.Valid {
+		out["default_eval_judge_llm_id"] = row.DefaultEvalJudgeLLMID.UUID.String()
 	}
 	return out
 }
@@ -196,6 +200,8 @@ func settingsPatchHasFields(p appsettings.Patch) bool {
 		p.ExtractionOCRConfig != nil ||
 		p.ExtractionMaxBytes != nil ||
 		p.EntityExtractionLLMID != nil ||
+		p.DefaultEvalJudgeLLMID != nil ||
+		p.EvalHardGateEnabled != nil ||
 		p.AutoscalingConfig != nil ||
 		p.BrandTheme != nil ||
 		p.ShowPoweredBy != nil
@@ -224,6 +230,8 @@ func settingsPatchSummary(p appsettings.Patch) string {
 	add("default_llm_token_quota", p.DefaultLLMTokenQuota != nil)
 	add("token_quota_timezone", p.TokenQuotaTimezone != nil)
 	add("extraction", p.ExtractionMode != nil || p.ExtractionOCREnabled != nil || p.ExtractionOCRLLMID != nil || p.ExtractionOCRConfig != nil || p.ExtractionMaxBytes != nil || p.EntityExtractionLLMID != nil)
+	add("default_eval_judge_llm_id", p.DefaultEvalJudgeLLMID != nil)
+	add("eval_hard_gate_enabled", p.EvalHardGateEnabled != nil)
 	add("autoscaling_config", p.AutoscalingConfig != nil)
 	add("brand_theme", p.BrandTheme != nil)
 	add("show_powered_by", p.ShowPoweredBy != nil)
