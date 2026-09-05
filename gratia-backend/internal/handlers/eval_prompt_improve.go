@@ -19,23 +19,24 @@ import (
 )
 
 type promptImproveResponse struct {
-	ID               string          `json:"id"`
-	SuiteID          string          `json:"suite_id"`
-	Status           string          `json:"status"`
-	MaxCycles        int32           `json:"max_cycles"`
-	ResearcherLLMID  string          `json:"researcher_llm_id,omitempty"`
-	BaselinePrompt   string          `json:"baseline_prompt"`
-	BestPrompt       string          `json:"best_prompt"`
-	CurrentPrompt    string          `json:"current_prompt"`
-	BestRunID        string          `json:"best_run_id,omitempty"`
-	BestPassRate     float64         `json:"best_pass_rate"`
-	Cycles           json.RawMessage `json:"cycles"`
-	Report           json.RawMessage `json:"report"`
-	ErrorMessage     string          `json:"error_message,omitempty"`
-	MutatesAgent     bool            `json:"mutates_agent"`
-	StartedAt        string          `json:"started_at,omitempty"`
-	FinishedAt       string          `json:"finished_at,omitempty"`
-	CreatedAt        string          `json:"created_at"`
+	ID              string          `json:"id"`
+	SuiteID         string          `json:"suite_id"`
+	Status          string          `json:"status"`
+	MaxCycles       int32           `json:"max_cycles"`
+	ResearcherLLMID string          `json:"researcher_llm_id,omitempty"`
+	BaselinePrompt  string          `json:"baseline_prompt"`
+	BestPrompt      string          `json:"best_prompt"`
+	CurrentPrompt   string          `json:"current_prompt"`
+	BestRunID       string          `json:"best_run_id,omitempty"`
+	BestPassRate    float64         `json:"best_pass_rate"`
+	Cycles          json.RawMessage `json:"cycles"`
+	Report          json.RawMessage `json:"report"`
+	ErrorMessage    string          `json:"error_message,omitempty"`
+	MutatesAgent    bool            `json:"mutates_agent"`
+	Accepted        bool            `json:"accepted"`
+	StartedAt       string          `json:"started_at,omitempty"`
+	FinishedAt      string          `json:"finished_at,omitempty"`
+	CreatedAt       string          `json:"created_at"`
 }
 
 func promptImproveToResponse(row db.GratiaEvalPromptImproveJob) promptImproveResponse {
@@ -58,6 +59,16 @@ func promptImproveToResponse(row db.GratiaEvalPromptImproveJob) promptImproveRes
 	}
 	if len(out.Report) == 0 {
 		out.Report = json.RawMessage(`{}`)
+	} else {
+		var rep map[string]any
+		if json.Unmarshal(out.Report, &rep) == nil {
+			if v, ok := rep["accepted"].(bool); ok && v {
+				out.Accepted = true
+			}
+			if v, ok := rep["mutated_agent"].(bool); ok && v {
+				out.MutatesAgent = true
+			}
+		}
 	}
 	if row.ResearcherLLMID.Valid {
 		out.ResearcherLLMID = row.ResearcherLLMID.UUID.String()
@@ -229,4 +240,43 @@ func CancelEvalPromptImproveJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, promptImproveToResponse(row))
+}
+
+// AcceptEvalPromptImproveJob POST /api/v1/eval/prompt-improve/{id}/accept
+// Applies best_prompt (or body.prompt / cycle_index) to the suite target agent or LLM overrides.
+func AcceptEvalPromptImproveJob(w http.ResponseWriter, r *http.Request) {
+	queries := db.New(db.Pool)
+	if _, ok := requireAdmin(w, r, queries); !ok {
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	var body struct {
+		Prompt     string `json:"prompt"`
+		CycleIndex *int   `json:"cycle_index"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	res, err := promptimprove.Accept(r.Context(), queries, id, promptimprove.AcceptOptions{
+		Prompt:     body.Prompt,
+		CycleIndex: body.CycleIndex,
+	})
+	if err != nil {
+		status := http.StatusConflict
+		if errors.Is(err, promptimprove.ErrAcceptNotAllowed) {
+			status = http.StatusConflict
+		}
+		httpx.WriteError(w, status, err.Error())
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"job":             promptImproveToResponse(res.Job),
+		"applied_prompt":  res.AppliedPrompt,
+		"previous_prompt": res.PreviousPrompt,
+		"target_kind":     res.TargetKind,
+		"agent_id":        res.AgentID,
+		"suite_id":        res.SuiteID,
+	})
 }

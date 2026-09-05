@@ -335,7 +335,7 @@ export const prerender = true;
           <button type="button" class="g2-icon-btn" @click="improveOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <div class="g2-dialog__body">
-          <p class="g2-field__hint" x-text="t('eval.promptImproveHint', 'Runs eval cycles that propose system prompts via target_snapshot overrides. The published agent is never modified — copy best_prompt manually if you want to apply it.')"></p>
+          <p class="g2-field__hint" x-text="t('eval.promptImproveHint', 'Runs eval cycles that propose system prompts via target_snapshot overrides. Accept applies best_prompt to the target agent (or LLM suite overrides).')"></p>
           <p class="g2-field__hint" x-show="improveError" x-text="improveError" style="color:var(--g2-danger, #b91c1c)"></p>
           <label class="g2-field">
             <span class="g2-field__label" x-text="t('eval.maxCycles', 'Improve cycles')"></span>
@@ -360,9 +360,15 @@ export const prerender = true;
               <span class="g2-field__label" x-text="t('eval.bestPrompt', 'Best prompt (advisory)')"></span>
               <textarea class="g2-input" rows="8" readonly x-model="improveJob.best_prompt" data-testid="v2-eval-suites-improve-best"></textarea>
             </label>
+            <p class="g2-badge g2-badge--brand" x-show="improveJob.accepted" x-text="t('eval.promptAccepted', 'Accepted and applied to target')"></p>
             <ul class="g2-list" style="margin-top:0.5rem" x-show="parseImproveCycles(improveJob).length">
               <template x-for="c in parseImproveCycles(improveJob)" :key="c.index">
-                <li class="g2-cell-muted" x-text="'#' + c.index + ' · ' + (c.strategy || '') + ' · rate=' + Number(c.pass_rate || 0).toFixed(3) + (c.accepted ? ' · accepted' : (c.regression ? ' · reverted' : ''))"></li>
+                <li style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.35rem">
+                  <span class="g2-cell-muted" x-text="'#' + c.index + ' · ' + (c.strategy || '') + ' · rate=' + Number(c.pass_rate || 0).toFixed(3) + (c.accepted ? ' · accepted' : (c.regression ? ' · reverted' : ''))"></span>
+                  <button type="button" class="g2-btn g2-btn--sm" x-show="canAcceptImprove() && c.proposed_prompt"
+                    @click="acceptPromptImprove(c.index)"
+                    x-text="t('eval.acceptCycle', 'Accept this')"></button>
+                </li>
               </template>
             </ul>
           </div>
@@ -371,6 +377,9 @@ export const prerender = true;
           <button type="button" class="g2-btn" @click="improveOpen = false" x-text="t('common.close', 'Close')"></button>
           <button type="button" class="g2-btn" x-show="improveJob && (improveJob.status === 'pending' || improveJob.status === 'running')"
             @click="cancelPromptImprove()" data-testid="v2-eval-suites-improve-cancel" x-text="t('eval.cancelImprove', 'Cancel job')"></button>
+          <button type="button" class="g2-btn g2-btn--primary" x-show="canAcceptImprove()"
+            @click="acceptPromptImprove(null)" data-testid="v2-eval-suites-improve-accept"
+            x-text="t('eval.acceptBestPrompt', 'Accept best → update agent')"></button>
           <button type="button" class="g2-btn g2-btn--primary" @click="startPromptImprove()" :disabled="improveStarting"
             data-testid="v2-eval-suites-improve-start" x-text="improveStarting ? t('common.loading', 'Loading…') : t('eval.startImprove', 'Start improve')"></button>
         </footer>
@@ -872,6 +881,46 @@ export const prerender = true;
             if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
             this.improveJob = data;
             this.stopImprovePoll();
+          } catch (e) {
+            this.improveError = String(e?.message || e);
+          }
+        },
+        canAcceptImprove() {
+          const j = this.improveJob;
+          if (!j?.id || j.accepted) return false;
+          if (j.status === 'pending' || j.status === 'running') return false;
+          return !!(j.best_prompt || '').trim();
+        },
+        async acceptPromptImprove(cycleIndex) {
+          if (!this.improveJob?.id) return;
+          const usingCycle = cycleIndex != null && cycleIndex !== '';
+          const ok = await window.sofiaConfirm({
+            title: this.t('eval.acceptBestPrompt', 'Accept best → update agent'),
+            message: usingCycle
+              ? this.t('eval.acceptCycleMsg', 'Apply cycle #{n} proposed prompt to the suite target agent (or LLM overrides)? This updates the live target.', { n: cycleIndex })
+              : this.t('eval.acceptBestMsg', 'Apply best_prompt to the suite target agent (or LLM overrides)? This updates the live target.'),
+            confirmText: this.t('eval.acceptBestPrompt', 'Accept best → update agent'),
+            danger: true,
+          });
+          if (!ok) return;
+          try {
+            const body = {};
+            if (usingCycle) body.cycle_index = Number(cycleIndex);
+            const res = await fetch('/api/v1/eval/prompt-improve/' + this.improveJob.id + '/accept', {
+              method: 'POST', credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+            this.improveJob = data.job || data;
+            this.stopImprovePoll();
+            await window.sofiaConfirm({
+              title: this.t('eval.promptAccepted', 'Accepted and applied to target'),
+              message: this.t('eval.promptAcceptedMsg', 'System prompt updated on the target.'),
+              confirmText: 'OK',
+              infoOnly: true,
+            });
           } catch (e) {
             this.improveError = String(e?.message || e);
           }

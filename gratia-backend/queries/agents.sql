@@ -35,3 +35,10 @@ SET data_product_ids = COALESCE(sqlc.narg('data_product_ids'), data_product_ids)
 WHERE id = sqlc.arg('id')
 RETURNING *;
 
+-- name: UpdateAgentSystemPrompt :one
+UPDATE gratia.agents
+SET system_prompt = $2,
+    updated_at = now()
+WHERE id = $1
+RETURNING *;
+

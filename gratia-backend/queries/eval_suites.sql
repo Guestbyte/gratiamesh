@@ -81,6 +81,13 @@ SET next_run_at = $2,
 WHERE id = $1
 RETURNING *;
 
+-- name: UpdateEvalSuiteTargetOverrides :one
+UPDATE gratia.eval_suites
+SET target_overrides = COALESCE(sqlc.narg('target_overrides')::jsonb, target_overrides),
+    updated_at = now()
+WHERE id = $1
+RETURNING *;
+
 -- name: UpdateEvalSuiteSchedule :one
 UPDATE gratia.eval_suites
 SET schedule_cron = $2,

@@ -236,10 +236,10 @@ Opciones:
 
 ## 8. Decisiones (cerradas)
 
-1. **Solo overrides de eval / snapshot** — no mutar agente live; `best_prompt` es advisory (copy/paste o promote futuro).
-2. **Max ciclos** default 3, cap 8; researcher LLM opcional (`researcher_llm_id` o judge/default).
-3. **`gratia-assistant`** no se auto-aplica (igual que el resto de agentes).
-4. Promote durable / agent versioning = diferido.
+1. **Ciclos en sandbox** — candidatos vía `target_snapshot`; el agente no cambia hasta **Accept** explícito.
+2. **Accept** aplica `best_prompt` (o `cycle_index` / `prompt`) al `system_prompt` del agente target, o a `target_overrides` si la suite es LLM.
+3. **Max ciclos** default 3, cap 8; researcher LLM opcional.
+4. Promote automático / auto-apply al terminar el job = no (solo botón/API accept).
 ---
 
 ## 9. Resumen ejecutivo

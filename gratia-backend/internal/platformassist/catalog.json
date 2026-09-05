@@ -493,6 +493,24 @@
       }
     },
     {
+      "name": "gm_accept_prompt_improve",
+      "description": "Accept best_prompt (or optional prompt/cycle_index) and apply it to the suite target agent system_prompt (or LLM suite overrides). Mutates the agent only on this explicit accept. Requires confirm=true and eval.manage.",
+      "enabled": true,
+      "config": {
+        "action": "eval.prompt_improve.accept",
+        "input_schema": {
+          "type": "object",
+          "required": ["confirm", "id"],
+          "properties": {
+            "confirm": { "type": "boolean" },
+            "id": { "type": "string", "description": "Prompt-improve job UUID" },
+            "prompt": { "type": "string", "description": "Optional prompt override (default: best_prompt)" },
+            "cycle_index": { "type": "integer", "description": "Optional cycle index whose proposed_prompt to apply" }
+          }
+        }
+      }
+    },
+    {
       "name": "gm_list_llms",
       "description": "List LLMs (id, name, provider, modelName, enabled). Never returns API keys.",
       "enabled": true,

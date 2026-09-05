@@ -529,3 +529,45 @@ func (q *Queries) UpdateEvalSuiteSchedule(ctx context.Context, arg UpdateEvalSui
 	)
 	return i, err
 }
+
+const updateEvalSuiteTargetOverrides = `-- name: UpdateEvalSuiteTargetOverrides :one
+UPDATE gratia.eval_suites
+SET target_overrides = COALESCE($2::jsonb, target_overrides),
+    updated_at = now()
+WHERE id = $1
+RETURNING id, name, description, dataset_id, pinned_dataset_version_id, use_latest_dataset_version, target_kind, target_agent_id, target_llm_id, target_overrides, judge_llm_id, judges, budgets, thresholds, compare_baseline, schedule_cron, schedule_enabled, created_by, created_at, updated_at, next_run_at
+`
+
+type UpdateEvalSuiteTargetOverridesParams struct {
+	ID              uuid.UUID `db:"id" json:"id"`
+	TargetOverrides []byte    `db:"target_overrides" json:"targetOverrides"`
+}
+
+func (q *Queries) UpdateEvalSuiteTargetOverrides(ctx context.Context, arg UpdateEvalSuiteTargetOverridesParams) (GratiaEvalSuite, error) {
+	row := q.db.QueryRow(ctx, updateEvalSuiteTargetOverrides, arg.ID, arg.TargetOverrides)
+	var i GratiaEvalSuite
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.DatasetID,
+		&i.PinnedDatasetVersionID,
+		&i.UseLatestDatasetVersion,
+		&i.TargetKind,
+		&i.TargetAgentID,
+		&i.TargetLLMID,
+		&i.TargetOverrides,
+		&i.JudgeLLMID,
+		&i.Judges,
+		&i.Budgets,
+		&i.Thresholds,
+		&i.CompareBaseline,
+		&i.ScheduleCron,
+		&i.ScheduleEnabled,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.NextRunAt,
+	)
+	return i, err
+}
