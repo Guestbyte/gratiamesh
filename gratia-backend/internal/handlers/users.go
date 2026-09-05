@@ -46,13 +46,10 @@ func newUserAPI(u db.GratiaUser, hasAPIKey bool, lastAPIKeyUsedAt pgtype.Timesta
 }
 
 func attachUserRoles(ctx context.Context, q *db.Queries, u *userAPI) {
-	roles, err := q.ListUserRoles(ctx, u.ID)
-	if err != nil {
+	names, err := q.ListEffectiveRoleNames(ctx, u.ID)
+	if err != nil || names == nil {
+		u.Roles = []string{}
 		return
-	}
-	names := make([]string, 0, len(roles))
-	for _, r := range roles {
-		names = append(names, r.Name)
 	}
 	u.Roles = names
 }

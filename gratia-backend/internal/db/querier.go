@@ -15,6 +15,8 @@ type Querier interface {
 	AddAgentTool(ctx context.Context, arg AddAgentToolParams) error
 	AddAgentToolGroup(ctx context.Context, arg AddAgentToolGroupParams) error
 	AddRolePermissionByCode(ctx context.Context, arg AddRolePermissionByCodeParams) error
+	AddUserGroupMember(ctx context.Context, arg AddUserGroupMemberParams) error
+	AddUserGroupRole(ctx context.Context, arg AddUserGroupRoleParams) error
 	AssignUserRole(ctx context.Context, arg AssignUserRoleParams) error
 	AttachEvalPromptImproveJobID(ctx context.Context, arg AttachEvalPromptImproveJobIDParams) (GratiaEvalPromptImproveJob, error)
 	AttachEvalRunJobID(ctx context.Context, arg AttachEvalRunJobIDParams) (GratiaEvalRun, error)
@@ -38,6 +40,8 @@ type Querier interface {
 	ClearKnowledgeDocumentLastError(ctx context.Context, arg ClearKnowledgeDocumentLastErrorParams) error
 	ClearKnowledgeLastError(ctx context.Context, id uuid.UUID) error
 	ClearRolePermissions(ctx context.Context, roleID uuid.UUID) error
+	ClearUserGroupMembers(ctx context.Context, groupID uuid.UUID) error
+	ClearUserGroupRoles(ctx context.Context, groupID uuid.UUID) error
 	ClearUserRoles(ctx context.Context, userID uuid.UUID) error
 	CompleteBackgroundJob(ctx context.Context, id int64) error
 	CompleteDiscoveryRun(ctx context.Context, arg CompleteDiscoveryRunParams) (GratiaDiscoveryRun, error)
@@ -104,6 +108,7 @@ type Querier interface {
 	CountTools(ctx context.Context) (int64, error)
 	CountToolsInGroup(ctx context.Context, groupID uuid.UUID) (int64, error)
 	CountUsageLogChatSince(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error)
+	CountUserGroupMembers(ctx context.Context, groupID uuid.UUID) (int64, error)
 	CountUsers(ctx context.Context) (int64, error)
 	CountUsersByRole(ctx context.Context) ([]CountUsersByRoleRow, error)
 	CountUsersWithRole(ctx context.Context, roleID uuid.UUID) (int64, error)
@@ -149,6 +154,7 @@ type Querier interface {
 	CreateTool(ctx context.Context, arg CreateToolParams) (GratiaTool, error)
 	CreateToolGroup(ctx context.Context, arg CreateToolGroupParams) (GratiaToolGroup, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (GratiaUser, error)
+	CreateUserGroup(ctx context.Context, arg CreateUserGroupParams) (GratiaUserGroup, error)
 	CreateWebhookSubscription(ctx context.Context, arg CreateWebhookSubscriptionParams) (GratiaWebhookSubscription, error)
 	CreateWebhookTrigger(ctx context.Context, arg CreateWebhookTriggerParams) (GratiaWebhookTrigger, error)
 	DeleteAgent(ctx context.Context, id uuid.UUID) error
@@ -185,6 +191,7 @@ type Querier interface {
 	DeleteTool(ctx context.Context, id uuid.UUID) error
 	DeleteToolGroup(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteUser(ctx context.Context, id uuid.UUID) error
+	DeleteUserGroup(ctx context.Context, id uuid.UUID) error
 	DeleteWebhookSubscription(ctx context.Context, id uuid.UUID) error
 	DeleteWebhookTrigger(ctx context.Context, id uuid.UUID) error
 	DisableAPIKeysByUser(ctx context.Context, userID uuid.UUID) error
@@ -277,6 +284,8 @@ type Querier interface {
 	GetUsageLogByID(ctx context.Context, id uuid.UUID) (GetUsageLogByIDRow, error)
 	GetUserByEmail(ctx context.Context, email string) (GratiaUser, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (GratiaUser, error)
+	GetUserGroupByID(ctx context.Context, id uuid.UUID) (GratiaUserGroup, error)
+	GetUserGroupByName(ctx context.Context, name string) (GratiaUserGroup, error)
 	GetWebhookDeliveryByID(ctx context.Context, id uuid.UUID) (GratiaWebhookDelivery, error)
 	GetWebhookDeliveryByIdempotency(ctx context.Context, arg GetWebhookDeliveryByIdempotencyParams) (GratiaWebhookDelivery, error)
 	GetWebhookOutboundDeliveryByID(ctx context.Context, id uuid.UUID) (GratiaWebhookOutboundDelivery, error)
@@ -336,8 +345,10 @@ type Querier interface {
 	ListDiscoveryRunsByKnowledge(ctx context.Context, arg ListDiscoveryRunsByKnowledgeParams) ([]GratiaDiscoveryRun, error)
 	ListDueConfigExportSchedules(ctx context.Context, limit int32) ([]GratiaConfigExportSchedule, error)
 	ListDueEvalSuites(ctx context.Context, limit int32) ([]GratiaEvalSuite, error)
-	// Permissions from direct user_roles (P0). Group-inherited perms added in P1.
+	// Permissions from direct user_roles ∪ roles inherited via user_groups (P1).
 	ListEffectivePermissionCodes(ctx context.Context, userID uuid.UUID) ([]string, error)
+	// Distinct role names from direct membership ∪ group inheritance.
+	ListEffectiveRoleNames(ctx context.Context, userID uuid.UUID) ([]string, error)
 	ListEffectiveToolsForAgent(ctx context.Context, agentID uuid.UUID) ([]GratiaTool, error)
 	ListEnabledDataAgents(ctx context.Context) ([]GratiaDataAgent, error)
 	ListEnabledDataRetrieversWithCron(ctx context.Context) ([]GratiaDataRetriever, error)
@@ -359,6 +370,7 @@ type Querier interface {
 	ListGraphMutations(ctx context.Context, arg ListGraphMutationsParams) ([]GratiaKnowledgeGraphMutation, error)
 	ListGraphNodes(ctx context.Context, arg ListGraphNodesParams) ([]GratiaKnowledgeGraphNode, error)
 	ListGraphNodesForRender(ctx context.Context, arg ListGraphNodesForRenderParams) ([]ListGraphNodesForRenderRow, error)
+	ListGroupsForUser(ctx context.Context, userID uuid.UUID) ([]GratiaUserGroup, error)
 	ListIngestJobStatesForKnowledge(ctx context.Context, knowledgeID uuid.UUID) ([]ListIngestJobStatesForKnowledgeRow, error)
 	ListKnowledge(ctx context.Context, arg ListKnowledgeParams) ([]GratiaKnowledge, error)
 	ListKnowledgeByOwner(ctx context.Context, arg ListKnowledgeByOwnerParams) ([]GratiaKnowledge, error)
@@ -398,6 +410,12 @@ type Querier interface {
 	ListToolsByGroup(ctx context.Context, groupID uuid.UUID) ([]GratiaTool, error)
 	ListUsageLogByLLM(ctx context.Context, arg ListUsageLogByLLMParams) ([]ListUsageLogByLLMRow, error)
 	ListUsageLogByUser(ctx context.Context, arg ListUsageLogByUserParams) ([]ListUsageLogByUserRow, error)
+	ListUserGroupMemberIDs(ctx context.Context, groupID uuid.UUID) ([]uuid.UUID, error)
+	ListUserGroupMembers(ctx context.Context, groupID uuid.UUID) ([]ListUserGroupMembersRow, error)
+	ListUserGroupRoleNames(ctx context.Context, groupID uuid.UUID) ([]string, error)
+	ListUserGroupRoles(ctx context.Context, groupID uuid.UUID) ([]GratiaRole, error)
+	// ── User groups (P1) ──────────────────────────────────────────────────────────
+	ListUserGroups(ctx context.Context) ([]GratiaUserGroup, error)
 	ListUserRoles(ctx context.Context, userID uuid.UUID) ([]GratiaRole, error)
 	ListUsers(ctx context.Context, arg ListUsersParams) ([]GratiaUser, error)
 	ListUsersWithoutAPIKeys(ctx context.Context) ([]GratiaUser, error)
@@ -426,6 +444,7 @@ type Querier interface {
 	ReclaimStaleRunningBackgroundJobs(ctx context.Context, staleSecs int32) (int64, error)
 	ReclaimStaleRunningBackgroundJobsByKind(ctx context.Context, arg ReclaimStaleRunningBackgroundJobsByKindParams) (int64, error)
 	ReleaseKnowledgeIndexLock(ctx context.Context, arg ReleaseKnowledgeIndexLockParams) error
+	RemoveUserGroupMember(ctx context.Context, arg RemoveUserGroupMemberParams) error
 	RequeueBackgroundJob(ctx context.Context, id int64) (int64, error)
 	ResetKnowledgeDocumentForIngest(ctx context.Context, arg ResetKnowledgeDocumentForIngestParams) error
 	ResetWebhookOutboundDeliveryForRetry(ctx context.Context, id uuid.UUID) (GratiaWebhookOutboundDelivery, error)
@@ -515,6 +534,7 @@ type Querier interface {
 	UpdateTool(ctx context.Context, arg UpdateToolParams) (GratiaTool, error)
 	UpdateToolGroup(ctx context.Context, arg UpdateToolGroupParams) (GratiaToolGroup, error)
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (GratiaUser, error)
+	UpdateUserGroup(ctx context.Context, arg UpdateUserGroupParams) (GratiaUserGroup, error)
 	UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error
 	UpdateUserPreferences(ctx context.Context, arg UpdateUserPreferencesParams) (GratiaUser, error)
 	UpdateWebhookDeliveryStatus(ctx context.Context, arg UpdateWebhookDeliveryStatusParams) (GratiaWebhookDelivery, error)

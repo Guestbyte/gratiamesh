@@ -73,6 +73,7 @@ const railItems: Record<string, { id: string; label: string; href: string; avail
   Manage: [
     { id: 'Overview', label: 'Overview', href: '/v2/manage/overview', available: true, perm: null },
     { id: 'Users', label: 'Users', href: '/v2/manage/users', available: true, perm: 'users.read' },
+    { id: 'Groups', label: 'Groups', href: '/v2/manage/groups', available: true, perm: ['users.read', 'users.manage', 'rbac.assign', 'rbac.manage'] },
     { id: 'RBAC', label: 'RBAC', href: '/v2/manage/rbac', available: true, perm: ['rbac.assign', 'rbac.manage'] },
     { id: 'Settings', label: 'Settings', href: '/v2/manage/settings', available: true, perm: 'settings.read' },
     { id: 'ImportExport', label: 'Import / Export', href: '/v2/manage/import-export', available: true, perm: 'import_export.manage' },
@@ -108,7 +109,7 @@ const i18nKeyOf = (label) => {
     DLQ: 'common.failedJobs', 'Failed jobs': 'common.failedJobs',
     Webhooks: 'common.webhooks',
     Autoscaling: 'common.autoscaling',
-    Metrics: 'common.metrics', Users: 'common.users',
+    Metrics: 'common.metrics', Users: 'common.users', Groups: 'common.groups',
     EvalDatasets: 'common.evalDatasets', 'Eval datasets': 'common.evalDatasets',
     EvalSuites: 'common.evalSuites', 'Eval suites': 'common.evalSuites',
     EvalRuns: 'common.evalRuns', 'Eval runs': 'common.evalRuns',

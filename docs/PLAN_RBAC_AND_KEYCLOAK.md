@@ -4,8 +4,8 @@
 >
 > Alineado con `DIFY_VS_GRATIAMESH_ANALYSIS.md` §11.7 · `docs/private/TODO.md` · NN 01 (PAR ≠ este plan) · NN 24 (checklist IdP) · [`PLAN_AGENT_IDENTITY.md`](PLAN_AGENT_IDENTITY.md) (NHI ≠ rol humano).
 
-**Estado:** **P0d + P0.5 implementados** (RBAC API/UI, Users multi-rol, lecturas `*.read`; 2026-08-31) · siguiente: **P1** user_groups  
-**Prioridad:** 🔴 **P0 producto** — recuperar ya (antes OIDC “completo”)  
+**Estado:** **P1 + P2 + UI polish** (user_groups, Groups UI, effective perms UNION, legacy `users.role` out of authz, tooltips/empty-state; 2026-09-05) · siguiente: **P3** OIDC/Keycloak  
+**Prioridad:** 🟡 **P3** IdP cuando piloto enterprise  
 **Complejidad:** `L`–`XL` por fases (ver §11) · **Riesgo:** alto (authz en ~todas las rutas) · **Superficie:** `auth/`, `rbac/`, `handlers/`, `migrations/`, `v2` shell · platform tools · audit/webhooks  
 
 ---
@@ -36,7 +36,7 @@
 | ¿Save con campos mixtos? | **Disabled por campo + un Save (grill).** Payload solo lo permitido; acciones sueltas (Publish/Deploy) se desactivan enteras si falta su perm. |
 | ¿Cuándo filtrar UI? | **Esperar `/me` + permissions (grill A).** Skeleton shell; sin FOUC de controles privilegiados. |
 | ¿Audit al denegar RBAC? | **Híbrido (grill C)** + tools misma política + webhook `EventRbacDenied` opt-in + retención 90d. **Lectura:** permiso `audit.read` (**grill A**) — seed SA/Ad/An/Ro; gate de `audit.search` / API list. |
-| ¿P1 user_groups? | **Solo roles + members (grill A).** Sin cost_center/ACL/default agent en P1. **CRUD grupos:** pendiente cerrar (propuesta: `rbac.manage` ∨ `users.manage`). Grill pausado 2026-08-31. |
+| ¿P1 user_groups? | **Solo roles + members (grill A).** Sin cost_center/ACL/default agent en P1. **CRUD grupos:** `users.manage` ∨ `rbac.manage` (cerrado 2026-09-05). |
 | ¿Multi-tenant (`tenant_id`) en P0? | **No.** Instancia single-tenant. Schema *forward-compatible* (`tenant_id` nullable / default nil UUID) sin exponer multi-tenant SaaS. |
 | ¿Casbin / Keycloak Authorization Services? | **No** en P0–P2. Resolver custom `HasPermission` + cache. |
 | ¿PAR / ACL de documentos? | **Fuera de este plan.** Es roadmap **#6** (NN 01). Este plan es **plano de control** (API + UI), no filtro de chunks. |
@@ -717,4 +717,5 @@ Playwright: `#app-confirm-ok` para deletes; no `page.on('dialog')` de app.
 - `docs/private/docs/TODO_INVESTIGATIONS/24_obot-mcp-k8s-idp-oauth.md` — IdP checklist
 - `docs/PLAN_AGENT_IDENTITY.md` — NHI
 - `docs/FEDERATION_PLAN.md` — prereq tenant (posterior)
+- [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md) — `eval.read` / `eval.manage` (mig 00072); handlers no deben usar `requireAdmin`/`ui.admin_access` encima de `withPerm`
 - Keycloak / go-oidc — solo P3

@@ -173,7 +173,7 @@ func userAPIFromUser(u db.GratiaUser) map[string]any {
 	}
 }
 
-// meAPIResponse adds effective permissions, role names and empty groups (P1).
+// meAPIResponse adds effective permissions, role names (direct ∪ group) and groups (P1).
 func meAPIResponse(ctx context.Context, queries *db.Queries, u db.GratiaUser) map[string]any {
 	out := userAPIFromUser(u)
 	perms, err := rbac.New(queries).ListEffective(ctx, u.ID)
@@ -181,16 +181,26 @@ func meAPIResponse(ctx context.Context, queries *db.Queries, u db.GratiaUser) ma
 		perms = []string{}
 	}
 	out["permissions"] = perms
+	// Compat: derived from permissions, never trust users.role column for authz (P2).
 	out["role"] = rbac.LegacyRoleFromPermissions(perms)
-	out["groups"] = []map[string]any{}
 
-	roles, err := queries.ListUserRoles(ctx, u.ID)
-	names := make([]string, 0, len(roles))
-	if err == nil {
-		for _, r := range roles {
-			names = append(names, r.Name)
-		}
+	names, err := queries.ListEffectiveRoleNames(ctx, u.ID)
+	if err != nil || names == nil {
+		names = []string{}
 	}
 	out["roles"] = names
+
+	groups, err := queries.ListGroupsForUser(ctx, u.ID)
+	gOut := make([]map[string]any, 0, len(groups))
+	if err == nil {
+		for _, g := range groups {
+			gOut = append(gOut, map[string]any{
+				"id":          g.ID,
+				"name":        g.Name,
+				"description": g.Description,
+			})
+		}
+	}
+	out["groups"] = gOut
 	return out
 }
