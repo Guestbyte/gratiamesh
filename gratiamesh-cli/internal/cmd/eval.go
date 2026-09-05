@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -23,6 +24,7 @@ var (
 	evalResearcherLLM string
 	evalAcceptPrompt  string
 	evalAcceptCycle   = -1
+	evalAcceptForce   bool
 )
 
 var evalCmd = &cobra.Command{
@@ -456,6 +458,38 @@ var evalRunsResultsCmd = &cobra.Command{
 	},
 }
 
+var evalRunsReportCmd = &cobra.Command{
+	Use:   "report ID",
+	Short: "Download eval run PDF report",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		id := resolveEvalRunID(args[0])
+		c := newClient()
+		resp, err := c.Do(context.Background(), http.MethodGet, "/api/v1/eval/runs/"+id+"/report.pdf", nil)
+		if err != nil {
+			die(err)
+		}
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			die(err)
+		}
+		if resp.StatusCode >= 300 {
+			die(fmt.Errorf("report.pdf: HTTP %d: %s", resp.StatusCode, truncate(string(body), 200)))
+		}
+		outPath := evalReportOut
+		if outPath == "" {
+			outPath = "eval-run-" + shortID(id) + ".pdf"
+		}
+		if err := os.WriteFile(outPath, body, 0o644); err != nil {
+			die(err)
+		}
+		fmt.Printf("Wrote %s (%d bytes)\n", outPath, len(body))
+	},
+}
+
+var evalReportOut string
+
 var evalRunsCancelCmd = &cobra.Command{
 	Use:   "cancel ID",
 	Short: "Cancel a pending or running eval run",
@@ -610,11 +644,18 @@ var evalPromptImproveAcceptCmd = &cobra.Command{
 		if evalAcceptCycle >= 0 {
 			body["cycle_index"] = evalAcceptCycle
 		}
+		if evalAcceptForce {
+			body["force"] = true
+		}
 		var raw map[string]any
 		if err := c.JSON(context.Background(), http.MethodPost, "/api/v1/eval/prompt-improve/"+strings.TrimSpace(args[0])+"/accept", body, &raw); err != nil {
 			die(err)
 		}
-		fmt.Println("Prompt accepted and applied to target")
+		if raw["hard_gate_override"] == true {
+			fmt.Println("Prompt accepted with hard-gate override (audited)")
+		} else {
+			fmt.Println("Prompt accepted and applied to target")
+		}
 		printValue(raw)
 	},
 }
@@ -647,11 +688,13 @@ func init() {
 	evalRunsCmd.AddCommand(evalRunsGetCmd)
 	evalRunsCmd.AddCommand(evalRunsProgressCmd)
 	evalRunsCmd.AddCommand(evalRunsResultsCmd)
+	evalRunsCmd.AddCommand(evalRunsReportCmd)
 	evalRunsCmd.AddCommand(evalRunsCancelCmd)
 	evalRunsCmd.AddCommand(evalRunsWaitCmd)
 	evalRunsListCmd.Flags().StringVar(&evalSuiteFilter, "suite", "", "Filter by suite NAME|ID")
 	evalRunsListCmd.Flags().StringVar(&evalStatusFilter, "status", "", "Filter by status")
 	evalRunsListCmd.Flags().IntVar(&evalLimit, "limit", 50, "Page size")
+	evalRunsReportCmd.Flags().StringVar(&evalReportOut, "out", "", "Output PDF path (default: eval-run-<id>.pdf)")
 	evalRunsWaitCmd.Flags().DurationVar(&evalWaitTimeout, "timeout", 30*time.Minute, "Timeout")
 
 	evalPromptImproveCmd.AddCommand(evalPromptImproveStartCmd)
@@ -668,4 +711,5 @@ func init() {
 	evalPromptImproveListCmd.Flags().IntVar(&evalLimit, "limit", 50, "Page size")
 	evalPromptImproveAcceptCmd.Flags().StringVar(&evalAcceptPrompt, "prompt", "", "Override prompt to apply (default: best_prompt)")
 	evalPromptImproveAcceptCmd.Flags().IntVar(&evalAcceptCycle, "cycle", -1, "Apply proposed_prompt from cycle index (-1 = best_prompt)")
+	evalPromptImproveAcceptCmd.Flags().BoolVar(&evalAcceptForce, "force", false, "Override eval hard gate (audited)")
 }

@@ -84,9 +84,17 @@ gratiamesh eval datasets export DATASET VERSION [--format csv|jsonl]
 gratiamesh eval suites list|get|run NAME [--wait] [--timeout 30m]
 gratiamesh eval suites schedule NAME --enable|--disable [--cron 7d]
 gratiamesh eval runs list [--suite NAME] [--status running]
-gratiamesh eval runs get|progress|results|wait|cancel ID
+gratiamesh eval runs get|progress|results|report|wait|cancel ID
+# report writes PDF: --out path.pdf (default eval-run-<id>.pdf)
 gratiamesh eval prompt-improve start SUITE [--cycles 3] [--researcher-llm UUID] [--wait]
 gratiamesh eval prompt-improve list|get|cancel|accept ID
+# accept: [--prompt TEXT] [--cycle N] [--force]  # --force overrides eval hard gate (audited)
+
+# Hard gate (Manage → Settings → eval_hard_gate_enabled):
+# - Blocks agent Update (409 code=eval_hard_gate) when linked suite soft-gate fails
+# - Blocks prompt-improve accept unless --force / body.force=true
+gratiamesh api GET /api/v1/app-settings   # inspect eval_hard_gate_enabled
+gratiamesh api PUT /api/v1/app-settings -d '{"eval_hard_gate_enabled":true}'
 # accept: applies best_prompt to agent (or --prompt / --cycle N)
 ```
 

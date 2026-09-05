@@ -125,7 +125,11 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/agents", herr)
 		return
 	} else if warn != nil {
-		httpx.WriteError(w, http.StatusConflict, "eval hard gate: "+warn.Message)
+		httpx.WriteJSON(w, http.StatusConflict, map[string]any{
+			"error":        eval.FormatHardGateError(warn),
+			"code":         "eval_hard_gate",
+			"eval_warning": warn,
+		})
 		return
 	}
 

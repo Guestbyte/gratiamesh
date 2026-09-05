@@ -178,6 +178,7 @@ func actionAcceptPromptImprove(ctx context.Context, queries *db.Queries, args js
 		ID         string `json:"id"`
 		Prompt     string `json:"prompt"`
 		CycleIndex *int   `json:"cycle_index"`
+		Force      bool   `json:"force"`
 	}
 	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
 		return "", err
@@ -192,6 +193,7 @@ func actionAcceptPromptImprove(ctx context.Context, queries *db.Queries, args js
 	res, err := promptimprove.Accept(ctx, queries, id, promptimprove.AcceptOptions{
 		Prompt:     params.Prompt,
 		CycleIndex: params.CycleIndex,
+		Force:      params.Force,
 	})
 	if err != nil {
 		return "", err
@@ -202,6 +204,7 @@ func actionAcceptPromptImprove(ctx context.Context, queries *db.Queries, args js
 	out["target_kind"] = res.TargetKind
 	out["agent_id"] = res.AgentID
 	out["accepted"] = true
+	out["hard_gate_override"] = res.HardGateOverride
 	b, err := json.Marshal(out)
 	return string(b), err
 }

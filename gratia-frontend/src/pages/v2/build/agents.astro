@@ -110,6 +110,10 @@ export const prerender = true;
               <td>
                 <span class="g2-cell-name" x-text="a.name"></span>
                 <span class="g2-cell-muted g2-cell-sub" x-text="truncate(a.description, 44)"></span>
+                <span class="g2-badge g2-badge--danger" style="margin-left:0.35rem;font-size:0.7rem"
+                  x-show="a.evalWarning" data-testid="v2-agents-eval-warn"
+                  :title="a.evalWarning?.message || ''"
+                  x-text="t('agents.evalWarnBadge', 'Eval warn')"></span>
               </td>
               <td>
                 <span class="g2-badge" :class="typeBadge(a)" x-text="typeLabel(a)"></span>
@@ -145,6 +149,18 @@ export const prerender = true;
           <button type="button" class="g2-icon-btn" @click="modalOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <form class="g2-dialog__body" @submit.prevent="save()">
+          <div class="g2-badge-row" style="margin-bottom:0.75rem" x-show="editEvalWarning" data-testid="v2-agents-eval-banner">
+            <span class="g2-badge g2-badge--danger" x-text="t('agents.evalWarnBadge', 'Eval warn')"></span>
+            <span class="g2-cell-muted" style="flex:1" x-text="editEvalWarning?.message || ''"></span>
+            <a class="g2-btn g2-btn--sm" x-show="editEvalWarning?.run_id"
+              :href="'/v2/operate/eval-runs?run=' + editEvalWarning.run_id"
+              data-testid="v2-agents-eval-open-run"
+              x-text="t('agents.openEvalRun', 'Open eval run')"></a>
+            <a class="g2-btn g2-btn--sm" x-show="editEvalWarning?.suite_id"
+              :href="'/v2/operate/eval-suites'"
+              data-testid="v2-agents-eval-open-suite"
+              x-text="t('eval.evalSuites', 'Eval suites')"></a>
+          </div>
           <div class="g2-form-grid">
             <label class="g2-field">
               <span class="g2-field__label" x-text="t('agents.displayName', 'Display name *')"></span>
@@ -452,6 +468,7 @@ export const prerender = true;
         editing: false,
         duplicating: false,
         editingId: '',
+        editEvalWarning: null,
         deleteTarget: null,
         error: '',
         form: { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
@@ -702,6 +719,7 @@ export const prerender = true;
           this.editing = false;
           this.duplicating = false;
           this.editingId = '';
+          this.editEvalWarning = null;
           this.error = '';
           this.form = { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
           this.toolPickerQuery = '';
@@ -712,6 +730,7 @@ export const prerender = true;
           this.editing = true;
           this.duplicating = false;
           this.editingId = a.id;
+          this.editEvalWarning = a.evalWarning || null;
           this.error = '';
           const mode = this.type(a);
           const budget = a.runBudget || null;
@@ -761,6 +780,7 @@ export const prerender = true;
           this.editing = false;
           this.duplicating = true;
           this.editingId = '';
+          this.editEvalWarning = null;
           this.error = '';
           const mode = this.type(a);
           const budget = a.runBudget || null;
@@ -907,13 +927,35 @@ export const prerender = true;
             });
             if (!res.ok) {
               const data = await res.json().catch(() => ({}));
+              if (res.status === 409 && (data.code === 'eval_hard_gate' || /eval hard gate/i.test(data.error || ''))) {
+                const warn = data.eval_warning || {};
+                const msg = data.error || warn.message || 'Eval hard gate blocked this save.';
+                const goRun = await window.sofiaConfirm({
+                  title: this.t('agents.hardGateTitle', 'Eval hard gate'),
+                  message: msg + '\n\n' + this.t('agents.hardGateHint', 'Fix the linked suite (re-run until green) before editing this agent.'),
+                  confirmText: warn.run_id
+                    ? this.t('agents.openEvalRun', 'Open eval run')
+                    : this.t('eval.evalSuites', 'Eval suites'),
+                  cancelText: this.t('common.close', 'Close'),
+                  danger: true,
+                });
+                if (goRun) {
+                  if (warn.run_id) {
+                    window.location.href = '/v2/operate/eval-runs?run=' + encodeURIComponent(warn.run_id);
+                  } else {
+                    window.location.href = '/v2/operate/eval-suites';
+                  }
+                }
+                this.error = msg;
+                return;
+              }
               this.error = data.error || 'Could not save the agent.';
               return;
             }
             const saved = await res.json().catch(() => ({}));
             if (saved && saved.evalWarning && saved.evalWarning.message) {
               await window.sofiaConfirm({
-                title: 'Eval soft warning',
+                title: this.t('agents.softGateTitle', 'Eval soft warning'),
                 message: saved.evalWarning.message,
                 confirmText: 'OK',
                 infoOnly: true,

@@ -506,6 +506,23 @@ type GratiaEvalDatasetVersion struct {
 	PublishedBy uuid.UUID          `db:"published_by" json:"publishedBy"`
 }
 
+// Append-only history of prompts promoted via prompt-improve Accept.
+type GratiaEvalPromptAcceptHistory struct {
+	ID             uuid.UUID          `db:"id" json:"id"`
+	ImproveJobID   uuid.NullUUID      `db:"improve_job_id" json:"improveJobId"`
+	SuiteID        uuid.UUID          `db:"suite_id" json:"suiteId"`
+	AgentID        uuid.NullUUID      `db:"agent_id" json:"agentId"`
+	TargetKind     string             `db:"target_kind" json:"targetKind"`
+	PreviousPrompt string             `db:"previous_prompt" json:"previousPrompt"`
+	AcceptedPrompt string             `db:"accepted_prompt" json:"acceptedPrompt"`
+	CycleIndex     pgtype.Int4        `db:"cycle_index" json:"cycleIndex"`
+	BestPassRate   float64            `db:"best_pass_rate" json:"bestPassRate"`
+	CreatedBy      uuid.NullUUID      `db:"created_by" json:"createdBy"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	// True when Accept proceeded with force despite eval hard gate warning.
+	HardGateOverride bool `db:"hard_gate_override" json:"hardGateOverride"`
+}
+
 // Async eval-driven system prompt research loops; does not mutate agents.
 type GratiaEvalPromptImproveJob struct {
 	ID              uuid.UUID          `db:"id" json:"id"`

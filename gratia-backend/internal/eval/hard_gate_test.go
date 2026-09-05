@@ -24,6 +24,24 @@ func TestHardGateWarning_NoSuiteOrNilQueries(t *testing.T) {
 	}
 }
 
+func TestFormatHardGateError(t *testing.T) {
+	if got := FormatHardGateError(nil); !strings.Contains(got, "eval hard gate") {
+		t.Fatalf("nil warn: %q", got)
+	}
+	w := &EvalWarning{Message: "pass_rate low"}
+	got := FormatHardGateError(w)
+	if !strings.Contains(got, "pass_rate low") || !strings.Contains(got, "eval hard gate") {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestHardGateAgainstRun_NilInputs(t *testing.T) {
+	w, err := HardGateAgainstRun(context.Background(), nil, db.GratiaEvalSuite{}, uuid.Nil)
+	if err != nil || w != nil {
+		t.Fatalf("want nil,nil got %v %v", w, err)
+	}
+}
+
 func TestApplySuiteSchedule_RequiresCronWhenEnabled(t *testing.T) {
 	_, err := ApplySuiteSchedule(context.Background(), nil, uuid.Nil, true, "")
 	if err == nil {

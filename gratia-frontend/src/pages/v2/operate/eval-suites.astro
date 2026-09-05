@@ -372,6 +372,15 @@ export const prerender = true;
               </template>
             </ul>
           </div>
+          <div x-show="acceptHistory.length" style="margin-top:0.75rem" data-testid="v2-eval-suites-accept-history">
+            <p class="g2-field__label" x-text="t('eval.acceptHistory', 'Recent accepts')"></p>
+            <ul class="g2-list">
+              <template x-for="h in acceptHistory" :key="h.id">
+                <li class="g2-cell-muted" style="font-size:0.8rem;margin-bottom:0.25rem"
+                  x-text="fmtDate(h.created_at) + ' · rate=' + Number(h.best_pass_rate || 0).toFixed(3) + (h.cycle_index != null ? ' · cycle #' + h.cycle_index : '') + (h.hard_gate_override ? ' · override' : '')"></li>
+              </template>
+            </ul>
+          </div>
         </div>
         <footer class="g2-dialog__footer">
           <button type="button" class="g2-btn" @click="improveOpen = false" x-text="t('common.close', 'Close')"></button>
@@ -465,6 +474,7 @@ export const prerender = true;
         improveStarting: false,
         improveJob: null,
         improvePollTimer: null,
+        acceptHistory: [],
 
         emptyForm() {
           return {
@@ -807,9 +817,20 @@ export const prerender = true;
           this.improveTarget = row;
           this.improveError = '';
           this.improveJob = null;
+          this.acceptHistory = [];
           this.improve = { max_cycles: 3, researcher_llm_id: '' };
           this.improveOpen = true;
           this.stopImprovePoll();
+          this.loadAcceptHistory();
+        },
+        async loadAcceptHistory() {
+          if (!this.improveTarget?.id) return;
+          try {
+            const res = await fetch('/api/v1/eval/prompt-accept-history?suite_id=' + encodeURIComponent(this.improveTarget.id) + '&limit=8', { credentials: 'include' });
+            if (!res.ok) return;
+            const data = await res.json();
+            this.acceptHistory = data.items || [];
+          } catch { this.acceptHistory = []; }
         },
         parseImproveCycles(job) {
           const raw = job?.cycles;
@@ -891,33 +912,54 @@ export const prerender = true;
           if (j.status === 'pending' || j.status === 'running') return false;
           return !!(j.best_prompt || '').trim();
         },
-        async acceptPromptImprove(cycleIndex) {
+        async acceptPromptImprove(cycleIndex, force) {
           if (!this.improveJob?.id) return;
           const usingCycle = cycleIndex != null && cycleIndex !== '';
-          const ok = await window.sofiaConfirm({
-            title: this.t('eval.acceptBestPrompt', 'Accept best → update agent'),
-            message: usingCycle
-              ? this.t('eval.acceptCycleMsg', 'Apply cycle #{n} proposed prompt to the suite target agent (or LLM overrides)? This updates the live target.', { n: cycleIndex })
-              : this.t('eval.acceptBestMsg', 'Apply best_prompt to the suite target agent (or LLM overrides)? This updates the live target.'),
-            confirmText: this.t('eval.acceptBestPrompt', 'Accept best → update agent'),
-            danger: true,
-          });
-          if (!ok) return;
+          if (!force) {
+            const ok = await window.sofiaConfirm({
+              title: this.t('eval.acceptBestPrompt', 'Accept best → update agent'),
+              message: usingCycle
+                ? this.t('eval.acceptCycleMsg', 'Apply cycle #{n} proposed prompt to the suite target agent (or LLM overrides)? This updates the live target.', { n: cycleIndex })
+                : this.t('eval.acceptBestMsg', 'Apply best_prompt to the suite target agent (or LLM overrides)? This updates the live target.'),
+              confirmText: this.t('eval.acceptBestPrompt', 'Accept best → update agent'),
+              danger: true,
+            });
+            if (!ok) return;
+          }
           try {
             const body = {};
             if (usingCycle) body.cycle_index = Number(cycleIndex);
+            if (force) body.force = true;
             const res = await fetch('/api/v1/eval/prompt-improve/' + this.improveJob.id + '/accept', {
               method: 'POST', credentials: 'include',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(body),
             });
             const data = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+            if (!res.ok) {
+              if (!force && res.status === 409 && (data.code === 'eval_hard_gate' || /eval hard gate/i.test(data.error || ''))) {
+                const forceOk = await window.sofiaConfirm({
+                  title: this.t('eval.acceptForceTitle', 'Force accept (hard gate override)'),
+                  message: (data.error || data.eval_warning?.message || '') + '\n\n' + this.t('eval.acceptForceMsg', 'Hard gate would block this Accept. Force apply the prompt anyway? This is audited.'),
+                  confirmText: this.t('eval.acceptForce', 'Force accept'),
+                  cancelText: this.t('common.cancel', 'Cancel'),
+                  danger: true,
+                });
+                if (forceOk) {
+                  await this.acceptPromptImprove(cycleIndex, true);
+                }
+                return;
+              }
+              throw new Error(data.error || ('HTTP ' + res.status));
+            }
             this.improveJob = data.job || data;
             this.stopImprovePoll();
+            await this.loadAcceptHistory();
             await window.sofiaConfirm({
               title: this.t('eval.promptAccepted', 'Accepted and applied to target'),
-              message: this.t('eval.promptAcceptedMsg', 'System prompt updated on the target.'),
+              message: data.hard_gate_override
+                ? this.t('eval.promptAcceptedOverride', 'System prompt updated with hard-gate override (audited).')
+                : this.t('eval.promptAcceptedMsg', 'System prompt updated on the target.'),
               confirmText: 'OK',
               infoOnly: true,
             });

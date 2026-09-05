@@ -323,15 +323,15 @@ func (s *Server) registerEvalRoutes(deps routeDeps) {
 
 	s.registerRoute(http.MethodPost, "/api/v1/eval/prompt-improve/{id}/accept", deps.withPerm("eval.manage")(http.HandlerFunc(handlers.AcceptEvalPromptImproveJob)), &docs.Route{
 		Summary:     "Accept prompt-improve candidate",
-		Description: "Applies best_prompt (or optional prompt / cycle_index) to the suite target agent system_prompt, or to suite target_overrides for LLM targets. Explicit operator action only.",
+		Description: "Applies best_prompt (or optional prompt / cycle_index) to the suite target. Respects eval hard gate against the candidate run; pass force=true to override (audited).",
 		OperationID: "acceptEvalPromptImproveJob",
 		Tags:        []string{"Evaluation"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Parameters:  openapi3.Parameters{improveID},
-		RequestBody: &docs.RequestBody{Description: "optional prompt or cycle_index", Required: false, Value: docs.GenericObject()},
+		RequestBody: &docs.RequestBody{Description: "optional prompt, cycle_index, force", Required: false, Value: docs.GenericObject()},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Prompt applied", Value: docs.GenericObject()},
-			http.StatusConflict:     {Description: "Not acceptable"},
+			http.StatusConflict:     {Description: "Not acceptable or eval_hard_gate"},
 			http.StatusUnauthorized: docs.AuthRequired(),
 			http.StatusForbidden:    docs.AdminRequired(),
 		},
@@ -402,6 +402,34 @@ func (s *Server) registerEvalRoutes(deps routeDeps) {
 		Parameters:  openapi3.Parameters{runID},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Per-case results", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/eval/runs/{id}/report.pdf", deps.withPerm("eval.read")(http.HandlerFunc(handlers.ExportEvalRunReportPDF)), &docs.Route{
+		Summary:     "Download eval run PDF report",
+		Description: "Exports a single-page PDF summary (status, pass rate, comparison, sample cases).",
+		OperationID: "exportEvalRunReportPDF",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{runID},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "application/pdf"},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+			http.StatusNotFound:     {Description: "Run not found"},
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/eval/prompt-accept-history", deps.withPerm("eval.read")(http.HandlerFunc(handlers.ListEvalPromptAcceptHistory)), &docs.Route{
+		Summary:     "List prompt accept history",
+		Description: "Audit trail of prompts promoted via prompt-improve Accept. Filter by suite_id, agent_id, or improve_job_id.",
+		OperationID: "listEvalPromptAcceptHistory",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "History page", Value: docs.GenericObject()},
 			http.StatusUnauthorized: docs.AuthRequired(),
 			http.StatusForbidden:    docs.AdminRequired(),
 		},
