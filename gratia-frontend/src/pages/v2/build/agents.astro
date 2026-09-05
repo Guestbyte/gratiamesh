@@ -108,12 +108,16 @@ export const prerender = true;
                 <input type="checkbox" class="g2-checkbox" :checked="selectedIds.includes(a.id)" @change="toggleSelect(a.id)" :aria-label="`Select ${a.name}`" />
               </td>
               <td>
-                <span class="g2-cell-name" x-text="a.name"></span>
-                <span class="g2-cell-muted g2-cell-sub" x-text="truncate(a.description, 44)"></span>
-                <span class="g2-badge g2-badge--danger" style="margin-left:0.35rem;font-size:0.7rem"
-                  x-show="a.evalWarning" data-testid="v2-agents-eval-warn"
-                  :title="a.evalWarning?.message || ''"
-                  x-text="t('agents.evalWarnBadge', 'Eval warn')"></span>
+                <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.5rem">
+                  <div style="min-width:0">
+                    <span class="g2-cell-name" x-text="a.name"></span>
+                    <span class="g2-cell-muted g2-cell-sub" x-text="truncate(a.description, 44)"></span>
+                  </div>
+                  <span class="g2-badge g2-badge--warn" style="flex-shrink:0"
+                    x-show="a.evalWarning" data-testid="v2-agents-eval-warn"
+                    :title="a.evalWarning?.message || ''"
+                    x-text="t('agents.evalWarnBadge', 'Eval')"></span>
+                </div>
               </td>
               <td>
                 <span class="g2-badge" :class="typeBadge(a)" x-text="typeLabel(a)"></span>
@@ -149,17 +153,24 @@ export const prerender = true;
           <button type="button" class="g2-icon-btn" @click="modalOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <form class="g2-dialog__body" @submit.prevent="save()">
-          <div class="g2-badge-row" style="margin-bottom:0.75rem" x-show="editEvalWarning" data-testid="v2-agents-eval-banner">
-            <span class="g2-badge g2-badge--danger" x-text="t('agents.evalWarnBadge', 'Eval warn')"></span>
-            <span class="g2-cell-muted" style="flex:1" x-text="editEvalWarning?.message || ''"></span>
-            <a class="g2-btn g2-btn--sm" x-show="editEvalWarning?.run_id"
-              :href="'/v2/operate/eval-runs?run=' + editEvalWarning.run_id"
-              data-testid="v2-agents-eval-open-run"
-              x-text="t('agents.openEvalRun', 'Open eval run')"></a>
-            <a class="g2-btn g2-btn--sm" x-show="editEvalWarning?.suite_id"
-              :href="'/v2/operate/eval-suites'"
-              data-testid="v2-agents-eval-open-suite"
-              x-text="t('eval.evalSuites', 'Eval suites')"></a>
+          <div class="g2-notice g2-notice--warn" x-show="editEvalWarning" x-cloak role="status" data-testid="v2-agents-eval-banner">
+            <div class="g2-notice__body">
+              <p class="g2-notice__title" x-text="t('agents.evalBannerTitle', 'Linked eval suite needs attention')"></p>
+              <p class="g2-notice__text" x-text="editEvalWarning?.message || ''"></p>
+              <p class="g2-notice__meta" x-show="editEvalWarning"
+                x-text="evalWarningMeta(editEvalWarning)"></p>
+              <p class="g2-notice__meta" x-text="t('agents.evalBannerHint', 'With hard gate ON, Save is blocked until the suite is green (or an admin overrides Accept).')"></p>
+            </div>
+            <div class="g2-notice__actions">
+              <a class="g2-btn g2-btn--sm" x-show="editEvalWarning?.run_id"
+                :href="evalRunHref(editEvalWarning)"
+                data-testid="v2-agents-eval-open-run"
+                x-text="t('agents.openEvalRun', 'Open eval run')"></a>
+              <a class="g2-btn g2-btn--sm" x-show="editEvalWarning?.suite_id"
+                :href="'/v2/operate/eval-suites'"
+                data-testid="v2-agents-eval-open-suite"
+                x-text="t('eval.evalSuites', 'Eval suites')"></a>
+            </div>
           </div>
           <div class="g2-form-grid">
             <label class="g2-field">
@@ -632,6 +643,23 @@ export const prerender = true;
           const str = String(s);
           return str.length > n ? str.slice(0, n) + '…' : str;
         },
+        evalRunHref(warn) {
+          const id = warn?.run_id || warn?.runId || '';
+          if (!id) return '/v2/operate/eval-runs';
+          return '/v2/operate/eval-runs?run_id=' + encodeURIComponent(id);
+        },
+        evalWarningMeta(warn) {
+          if (!warn) return '';
+          const parts = [];
+          if (typeof warn.pass_rate === 'number' && typeof warn.pass_rate_min === 'number' && warn.pass_rate_min > 0) {
+            parts.push(this.t('agents.evalPassMeta', 'Pass rate {rate} (min {min})', {
+              rate: Number(warn.pass_rate).toFixed(3),
+              min: Number(warn.pass_rate_min).toFixed(3),
+            }));
+          }
+          if (warn.regression) parts.push(this.t('eval.regression', 'Regression'));
+          return parts.join(' · ');
+        },
         orchIds(a, mode) {
           const c = a.orchestrationConfig || a.orchestration_config || null;
           if (!c) return [];
@@ -929,10 +957,11 @@ export const prerender = true;
               const data = await res.json().catch(() => ({}));
               if (res.status === 409 && (data.code === 'eval_hard_gate' || /eval hard gate/i.test(data.error || ''))) {
                 const warn = data.eval_warning || {};
-                const msg = data.error || warn.message || 'Eval hard gate blocked this save.';
+                const detail = [warn.message || data.error, this.evalWarningMeta(warn), this.t('agents.hardGateHint', 'Fix the linked suite (re-run until green) before editing this agent.')]
+                  .filter(Boolean).join('\n\n');
                 const goRun = await window.sofiaConfirm({
-                  title: this.t('agents.hardGateTitle', 'Eval hard gate'),
-                  message: msg + '\n\n' + this.t('agents.hardGateHint', 'Fix the linked suite (re-run until green) before editing this agent.'),
+                  title: this.t('agents.hardGateTitle', 'Save blocked by eval hard gate'),
+                  message: detail,
                   confirmText: warn.run_id
                     ? this.t('agents.openEvalRun', 'Open eval run')
                     : this.t('eval.evalSuites', 'Eval suites'),
@@ -940,13 +969,12 @@ export const prerender = true;
                   danger: true,
                 });
                 if (goRun) {
-                  if (warn.run_id) {
-                    window.location.href = '/v2/operate/eval-runs?run=' + encodeURIComponent(warn.run_id);
-                  } else {
-                    window.location.href = '/v2/operate/eval-suites';
-                  }
+                  window.location.href = warn.run_id
+                    ? this.evalRunHref(warn)
+                    : '/v2/operate/eval-suites';
                 }
-                this.error = msg;
+                this.editEvalWarning = warn.message ? warn : this.editEvalWarning;
+                this.error = warn.message || data.error || this.t('agents.hardGateTitle', 'Save blocked by eval hard gate');
                 return;
               }
               this.error = data.error || 'Could not save the agent.';
@@ -954,12 +982,20 @@ export const prerender = true;
             }
             const saved = await res.json().catch(() => ({}));
             if (saved && saved.evalWarning && saved.evalWarning.message) {
-              await window.sofiaConfirm({
+              const warn = saved.evalWarning;
+              const goRun = await window.sofiaConfirm({
                 title: this.t('agents.softGateTitle', 'Eval soft warning'),
-                message: saved.evalWarning.message,
-                confirmText: 'OK',
-                infoOnly: true,
+                message: [warn.message, this.evalWarningMeta(warn)].filter(Boolean).join('\n\n'),
+                confirmText: warn.run_id
+                  ? this.t('agents.openEvalRun', 'Open eval run')
+                  : 'OK',
+                cancelText: this.t('common.close', 'Close'),
+                infoOnly: !warn.run_id,
               });
+              if (goRun && warn.run_id) {
+                window.location.href = this.evalRunHref(warn);
+                return;
+              }
             }
             this.modalOpen = false;
             await this.load();
