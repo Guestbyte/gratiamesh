@@ -50,7 +50,7 @@ export const prerender = true;
               <td class="g2-cell-muted" x-text="targetLabel(row)"></td>
               <td>
                 <span class="g2-badge" :class="row.schedule_enabled ? 'g2-badge--success' : 'g2-badge--neutral'"
-                  x-text="row.schedule_enabled ? (row.schedule_cron || 'on') : t('common.disabled', 'Disabled')"></span>
+                  x-text="row.schedule_enabled ? scheduleLabel(row.schedule_cron) : t('common.disabled', 'Disabled')"></span>
               </td>
               <td class="g2-cell-muted" x-text="fmtDate(row.updated_at)"></td>
               <td class="g2-table__td-actions">
@@ -62,7 +62,15 @@ export const prerender = true;
           </template>
         </tbody>
       </table>
-      <p x-show="!loading && !filtered.length" class="g2-empty" x-text="items.length ? t('eval.noSuiteMatch', 'No suites match.') : t('eval.suitesEmpty', 'No eval suites yet.')"></p>
+      <p x-show="!loading && items.length && !filtered.length" class="g2-empty" x-text="t('eval.noSuiteMatch', 'No suites match.')"></p>
+      <div x-show="!loading && !items.length" class="g2-empty" data-testid="v2-eval-suites-empty">
+        <p x-text="t('eval.suitesEmpty', 'No eval suites yet.')"></p>
+        <p class="g2-field__hint" x-text="t('eval.suitesEmptyHint', 'Create a suite from a published dataset version, then run or schedule evaluations.')"></p>
+        <div class="g2-header-actions" style="justify-content:center;margin-top:0.75rem">
+          <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" x-text="t('eval.createSuite', 'Create suite')"></button>
+          <a class="g2-btn" href="/v2/operate/eval-datasets" x-text="t('eval.evalDatasets', 'Eval datasets')"></a>
+        </div>
+      </div>
     </div>
 
     <!-- Create / edit -->
@@ -192,13 +200,14 @@ export const prerender = true;
             <label class="g2-field" x-show="form.schedule_enabled">
               <span class="g2-field__label" x-text="t('eval.scheduleCron', 'Interval')"></span>
               <select class="g2-input g2-input--select" x-model="form.schedule_cron" data-testid="v2-eval-suites-form-cron">
-                <option value="1d">1d</option>
-                <option value="2d">2d</option>
-                <option value="3d">3d</option>
-                <option value="7d">7d</option>
-                <option value="14d">14d</option>
-                <option value="30d">30d</option>
+                <option value="1d" x-text="scheduleLabel('1d')"></option>
+                <option value="2d" x-text="scheduleLabel('2d')"></option>
+                <option value="3d" x-text="scheduleLabel('3d')"></option>
+                <option value="7d" x-text="scheduleLabel('7d')"></option>
+                <option value="14d" x-text="scheduleLabel('14d')"></option>
+                <option value="30d" x-text="scheduleLabel('30d')"></option>
               </select>
+              <span class="g2-field__hint" x-text="t('eval.scheduleHint', 'Cadence in days only (no hourly schedules).')"></span>
             </label>
           </div>
         </div>
@@ -251,7 +260,7 @@ export const prerender = true;
               </div>
               <div>
                 <dt x-text="t('eval.schedule', 'Schedule')"></dt>
-                <dd x-text="detail?.schedule_enabled ? (detail.schedule_cron + (detail.next_run_at ? ' · next ' + fmtDate(detail.next_run_at) : '')) : t('common.disabled', 'Disabled')"></dd>
+                <dd x-text="detail?.schedule_enabled ? (scheduleLabel(detail.schedule_cron) + (detail.next_run_at ? ' · ' + t('eval.nextRun', 'next {when}', { when: fmtDate(detail.next_run_at) }) : '')) : t('common.disabled', 'Disabled')"></dd>
               </div>
             </dl>
             <div class="g2-kpis" style="margin-top:0.75rem">
@@ -307,13 +316,14 @@ export const prerender = true;
           <label class="g2-field" x-show="sched.enabled">
             <span class="g2-field__label" x-text="t('eval.scheduleCron', 'Interval')"></span>
             <select class="g2-input g2-input--select" x-model="sched.schedule_cron" data-testid="v2-eval-suites-sched-cron">
-              <option value="1d">1d</option>
-              <option value="2d">2d</option>
-              <option value="3d">3d</option>
-              <option value="7d">7d</option>
-              <option value="14d">14d</option>
-              <option value="30d">30d</option>
+              <option value="1d" x-text="scheduleLabel('1d')"></option>
+              <option value="2d" x-text="scheduleLabel('2d')"></option>
+              <option value="3d" x-text="scheduleLabel('3d')"></option>
+              <option value="7d" x-text="scheduleLabel('7d')"></option>
+              <option value="14d" x-text="scheduleLabel('14d')"></option>
+              <option value="30d" x-text="scheduleLabel('30d')"></option>
             </select>
+            <span class="g2-field__hint" x-text="t('eval.scheduleHint', 'Cadence in days only (no hourly schedules).')"></span>
           </label>
         </div>
         <footer class="g2-dialog__footer">
@@ -386,6 +396,18 @@ export const prerender = true;
           const dt = new Date(d);
           return isNaN(dt) ? '—' : dt.toLocaleString();
         },
+        normalizeSchedule(cron) {
+          const c = String(cron || '').trim().toLowerCase();
+          if (c === '24h') return '1d';
+          if (['1d', '2d', '3d', '7d', '14d', '30d'].includes(c)) return c;
+          return '7d';
+        },
+        scheduleLabel(cron) {
+          const preset = this.normalizeSchedule(cron);
+          const days = { '1d': 1, '2d': 2, '3d': 3, '7d': 7, '14d': 14, '30d': 30 }[preset] || 7;
+          if (days === 1) return this.t('eval.scheduleEveryDay', 'Every day');
+          return this.t('eval.scheduleEveryN', 'Every {n} days', { n: days });
+        },
         parseJson(raw) {
           if (!raw) return null;
           if (typeof raw === 'object') return raw;
@@ -449,7 +471,14 @@ export const prerender = true;
         },
 
         async boot() {
+          const params = new URLSearchParams(window.location.search);
+          const preDataset = params.get('dataset_id') || '';
           await Promise.all([this.loadDatasets(), this.loadAgents(), this.loadLlms(), this.load()]);
+          if (preDataset) {
+            this.openCreate();
+            this.form.dataset_id = preDataset;
+            await this.onDatasetChange();
+          }
         },
         async load() {
           this.loading = true;
@@ -538,7 +567,7 @@ export const prerender = true;
             target_agent_id: row.target_agent_id || '',
             judge_llm_id: row.judge_llm_id || '',
             schedule_enabled: !!row.schedule_enabled,
-            schedule_cron: row.schedule_cron || '7d',
+            schedule_cron: this.normalizeSchedule(row.schedule_cron),
             judgeKinds: this.judgeKindsFrom(row.judges),
             thresholds: {
               pass_rate_min: th.pass_rate_min != null ? Number(th.pass_rate_min) : 0,
@@ -642,14 +671,8 @@ export const prerender = true;
             const res = await fetch('/api/v1/eval/suites/' + row.id + '/run', { method: 'POST', credentials: 'include' });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
-            this.msg = this.t('eval.runQueued', 'Eval run queued ({id}). Open Eval runs to track progress.', { id: data.id });
-            await window.sofiaConfirm({
-              title: this.t('eval.runQueuedTitle', 'Run queued'),
-              message: this.t('eval.runQueued', 'Eval run queued ({id}). Open Eval runs to track progress.', { id: data.id }),
-              confirmText: this.t('eval.goToRuns', 'Go to Eval runs'),
-              infoOnly: true,
-            });
-            window.location.href = '/v2/operate/eval-runs?suite_id=' + encodeURIComponent(row.id);
+            window.location.href = '/v2/operate/eval-runs?suite_id=' + encodeURIComponent(row.id)
+              + '&run_id=' + encodeURIComponent(data.id || '');
           } catch (e) {
             await window.sofiaConfirm({ title: this.t('common.error', 'Error'), message: String(e?.message || e), confirmText: 'OK', infoOnly: true });
           }
@@ -659,7 +682,7 @@ export const prerender = true;
           this.schedTarget = row;
           this.sched = {
             enabled: !!row.schedule_enabled,
-            schedule_cron: row.schedule_cron || '7d',
+            schedule_cron: this.normalizeSchedule(row.schedule_cron),
           };
           this.schedError = '';
           this.schedOpen = true;

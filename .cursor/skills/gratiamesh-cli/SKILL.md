@@ -51,6 +51,7 @@ Stores `token` + `refresh_token` in `~/.config/gratiamesh/config.yaml`.
 | Knowledge | `knowledge upload\|reindex --wait\|documents\|index-runs` |
 | Jobs | `jobs failed\|retry\|cancel\|bulk-retry --ids 1,2` |
 | Metrics | `metrics [overview\|chat\|footer\|prometheus]` |
+| Eval | `eval datasets\|suites\|runs …` (`suites run --wait`, `runs cancel`) |
 | Chat (+ SSE) | `chat --model X --message "…" [--stream]` |
 | Health deep | `health --deep` |
 | Raw API | `api METHOD PATH [-d JSON]` |

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -140,8 +141,27 @@ func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
 			mu.Lock()
 			cancelled := cancelReason != ""
 			mu.Unlock()
+			if !cancelled {
+				if fresh, ferr := q.GetEvalRunByID(gctx, runID); ferr == nil && fresh.Status == "cancelled" {
+					mu.Lock()
+					if cancelReason == "" {
+						cancelReason = "cancelled by user"
+					}
+					cancelled = true
+					mu.Unlock()
+				} else if ferr != nil && !errors.Is(ferr, context.Canceled) {
+					// ignore transient lookup errors; keep running
+				}
+			}
 			if cancelled {
-				_ = insertSkippedResult(ctx, q, runID, row.ID, "skipped: budget exceeded")
+				skipMsg := "skipped: cancelled"
+				mu.Lock()
+				reason := cancelReason
+				mu.Unlock()
+				if strings.HasPrefix(reason, "max_") {
+					skipMsg = "skipped: budget exceeded"
+				}
+				_ = insertSkippedResult(ctx, q, runID, row.ID, skipMsg)
 				mu.Lock()
 				skippedCount++
 				mu.Unlock()
@@ -177,11 +197,23 @@ func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
 	}
 	_ = g.Wait()
 
+	finishCtx := context.WithoutCancel(ctx)
 	status := "completed"
 	errMsg := pgtype.Text{}
 	if cancelReason != "" {
 		status = "cancelled"
 		errMsg = pgtype.Text{String: cancelReason, Valid: true}
+	} else if errors.Is(ctx.Err(), context.Canceled) {
+		status = "cancelled"
+		errMsg = pgtype.Text{String: "cancelled: worker context done", Valid: true}
+	}
+	if latest, lerr := q.GetEvalRunByID(finishCtx, runID); lerr == nil && latest.Status == "cancelled" {
+		status = "cancelled"
+		if !errMsg.Valid && latest.ErrorMessage.Valid {
+			errMsg = latest.ErrorMessage
+		} else if !errMsg.Valid {
+			errMsg = pgtype.Text{String: "cancelled by user", Valid: true}
+		}
 	}
 
 	passRate := 0.0
@@ -202,7 +234,7 @@ func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
 
 	var baselineID uuid.NullUUID
 	var comparisonJSON []byte
-	baseline, berr := q.FindBaselineEvalRun(ctx, db.FindBaselineEvalRunParams{
+	baseline, berr := q.FindBaselineEvalRun(finishCtx, db.FindBaselineEvalRunParams{
 		SuiteID:          suite.ID,
 		DatasetVersionID: run.DatasetVersionID,
 		ID:               runID,
@@ -215,7 +247,7 @@ func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
 		log.Printf("[EvalRun] baseline lookup: %v", berr)
 	}
 
-	_, err = q.UpdateEvalRunFinished(ctx, db.UpdateEvalRunFinishedParams{
+	_, err = q.UpdateEvalRunFinished(finishCtx, db.UpdateEvalRunFinishedParams{
 		ID:            runID,
 		Status:        status,
 		Summary:       summaryJSON,

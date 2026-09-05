@@ -343,6 +343,15 @@ AND (
 -- name: GetBackgroundJobByID :one
 SELECT * FROM gratia.background_jobs WHERE id = $1;
 
+-- name: FindEvalRunBackgroundJob :one
+SELECT *
+FROM gratia.background_jobs
+WHERE kind = 'EvalRunJob'
+  AND status IN ('pending', 'running')
+  AND (args->>'run_id') = sqlc.arg(run_id)::text
+ORDER BY id DESC
+LIMIT 1;
+
 -- name: BackgroundJobsSummary :many
 SELECT status, COUNT(*)::bigint AS count
 FROM gratia.background_jobs

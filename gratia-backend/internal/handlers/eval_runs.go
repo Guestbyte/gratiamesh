@@ -193,9 +193,7 @@ func StartEvalSuiteRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := jobs.Enqueue(r.Context(), queries, jobs.KindEvalRun, jobs.EvalRunJobArgs{
-		RunID: run.ID.String(),
-	}, 3); err != nil {
+	if err := jobs.EnqueueEvalRun(r.Context(), queries, run.ID); err != nil {
 		_, _ = queries.UpdateEvalRunFinished(r.Context(), db.UpdateEvalRunFinishedParams{
 			ID:           run.ID,
 			Status:       "failed",
@@ -206,6 +204,7 @@ func StartEvalSuiteRun(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusInternalServerError, "could not enqueue eval run")
 		return
 	}
+	run, _ = queries.GetEvalRunByID(r.Context(), run.ID)
 	httpx.WriteJSON(w, http.StatusAccepted, evalRunToResponse(run))
 }
 
@@ -374,4 +373,31 @@ func GetEvalRunProgress(w http.ResponseWriter, r *http.Request) {
 		"dataset_row_count": version.RowCount,
 		"summary":           summary,
 	})
+}
+
+// CancelEvalRun POST /api/v1/eval/runs/{id}/cancel
+func CancelEvalRun(w http.ResponseWriter, r *http.Request) {
+	queries := db.New(db.Pool)
+	if _, ok := requireAdmin(w, r, queries); !ok {
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid run id")
+		return
+	}
+	run, err := eval.CancelRun(r.Context(), queries, id)
+	if err != nil {
+		if errors.Is(err, eval.ErrRunNotCancellable) {
+			httpx.WriteError(w, http.StatusConflict, err.Error())
+			return
+		}
+		if errors.Is(err, pgx.ErrNoRows) || strings.Contains(err.Error(), "not found") {
+			httpx.WriteError(w, http.StatusNotFound, "run not found")
+			return
+		}
+		httpx.WriteError(w, http.StatusInternalServerError, "cancel failed")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, evalRunToResponse(run))
 }

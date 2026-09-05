@@ -16,6 +16,7 @@ type Querier interface {
 	AddAgentToolGroup(ctx context.Context, arg AddAgentToolGroupParams) error
 	AddRolePermissionByCode(ctx context.Context, arg AddRolePermissionByCodeParams) error
 	AssignUserRole(ctx context.Context, arg AssignUserRoleParams) error
+	AttachEvalRunJobID(ctx context.Context, arg AttachEvalRunJobIDParams) (GratiaEvalRun, error)
 	AutoscalingEventsOutcomeSummary(ctx context.Context) ([]AutoscalingEventsOutcomeSummaryRow, error)
 	AutoscalingEventsSummary(ctx context.Context) ([]AutoscalingEventsSummaryRow, error)
 	BackgroundJobsCountByKind(ctx context.Context) ([]BackgroundJobsCountByKindRow, error)
@@ -188,6 +189,7 @@ type Querier interface {
 	FailRunningBackgroundJob(ctx context.Context, arg FailRunningBackgroundJobParams) (int64, error)
 	FailRunningIndexRunsForKnowledge(ctx context.Context, arg FailRunningIndexRunsForKnowledgeParams) (int64, error)
 	FindBaselineEvalRun(ctx context.Context, arg FindBaselineEvalRunParams) (GratiaEvalRun, error)
+	FindEvalRunBackgroundJob(ctx context.Context, runID string) (GratiaBackgroundJob, error)
 	FinishKnowledgeIndexRun(ctx context.Context, arg FinishKnowledgeIndexRunParams) (GratiaKnowledgeIndexRun, error)
 	ForceReleaseKnowledgeIndexLock(ctx context.Context, id uuid.UUID) error
 	GetAPIKeyByHash(ctx context.Context, keyHash string) (GratiaAPIKey, error)
@@ -396,6 +398,7 @@ type Querier interface {
 	MarkAgentRunRunning(ctx context.Context, id uuid.UUID) error
 	MarkConfigExportScheduleError(ctx context.Context, arg MarkConfigExportScheduleErrorParams) (GratiaConfigExportSchedule, error)
 	MarkConfigExportScheduleRunning(ctx context.Context, arg MarkConfigExportScheduleRunningParams) (GratiaConfigExportSchedule, error)
+	MarkEvalRunCancelled(ctx context.Context, arg MarkEvalRunCancelledParams) (GratiaEvalRun, error)
 	MarkFailedJobRetried(ctx context.Context, arg MarkFailedJobRetriedParams) error
 	MarkWebhookOutboundDeliveryDelivering(ctx context.Context, id uuid.UUID) (GratiaWebhookOutboundDelivery, error)
 	MarkWebhookOutboundDeliveryFailed(ctx context.Context, arg MarkWebhookOutboundDeliveryFailedParams) (GratiaWebhookOutboundDelivery, error)

@@ -433,7 +433,7 @@ El CLI expone **atajos específicos** para los flujos más usados y un *escape h
 | `gratiamesh sandbox *` | `/api/v1/sandboxes/{id}/…` | publish, deploy, stop, restart, logs, commands, test. |
 | `gratiamesh knowledge *` | upload / reindex / documents / index-runs | multipart + `--wait` en reindex. |
 | `gratiamesh jobs failed\|retry\|cancel\|bulk-retry` | admin background-jobs | Sin DLQ separada. |
-| `gratiamesh logs --type jobs` | `GET /api/v1/admin/background-jobs` | Alias de `get jobs`. |
+| `gratiamesh eval datasets\|suites\|runs …` | `/api/v1/eval/…` | list/get, `suites run --wait`, `runs cancel/progress/wait`, template |
 | `gratiamesh api METHOD PATH -d '{...}'` | cualquiera | Escape hatch raw (sin wrapper). |
 
 **Fuera de cobertura CLI (usar `gratiamesh api`):** create/update/delete de agents/LLM/tools/datasources, probe datasource, search knowledge, agent runs, `/v1/responses`, `/v1/chat/completions`, providers/keys.

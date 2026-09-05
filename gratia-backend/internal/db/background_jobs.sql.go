@@ -740,6 +740,38 @@ func (q *Queries) FailRunningBackgroundJob(ctx context.Context, arg FailRunningB
 	return result.RowsAffected(), nil
 }
 
+const findEvalRunBackgroundJob = `-- name: FindEvalRunBackgroundJob :one
+SELECT id, kind, args, status, attempts, max_attempts, last_error, scheduled_at, started_at, completed_at, created_at, priority, worker_id, heartbeat_at
+FROM gratia.background_jobs
+WHERE kind = 'EvalRunJob'
+  AND status IN ('pending', 'running')
+  AND (args->>'run_id') = $1::text
+ORDER BY id DESC
+LIMIT 1
+`
+
+func (q *Queries) FindEvalRunBackgroundJob(ctx context.Context, runID string) (GratiaBackgroundJob, error) {
+	row := q.db.QueryRow(ctx, findEvalRunBackgroundJob, runID)
+	var i GratiaBackgroundJob
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Args,
+		&i.Status,
+		&i.Attempts,
+		&i.MaxAttempts,
+		&i.LastError,
+		&i.ScheduledAt,
+		&i.StartedAt,
+		&i.CompletedAt,
+		&i.CreatedAt,
+		&i.Priority,
+		&i.WorkerID,
+		&i.HeartbeatAt,
+	)
+	return i, err
+}
+
 const getBackgroundJobByID = `-- name: GetBackgroundJobByID :one
 SELECT id, kind, args, status, attempts, max_attempts, last_error, scheduled_at, started_at, completed_at, created_at, priority, worker_id, heartbeat_at FROM gratia.background_jobs WHERE id = $1
 `

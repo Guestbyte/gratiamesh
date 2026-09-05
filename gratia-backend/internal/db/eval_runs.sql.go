@@ -12,6 +12,43 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const attachEvalRunJobID = `-- name: AttachEvalRunJobID :one
+UPDATE gratia.eval_runs
+SET job_id = $2
+WHERE id = $1
+RETURNING id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at
+`
+
+type AttachEvalRunJobIDParams struct {
+	ID    uuid.UUID   `db:"id" json:"id"`
+	JobID pgtype.Int8 `db:"job_id" json:"jobId"`
+}
+
+func (q *Queries) AttachEvalRunJobID(ctx context.Context, arg AttachEvalRunJobIDParams) (GratiaEvalRun, error) {
+	row := q.db.QueryRow(ctx, attachEvalRunJobID, arg.ID, arg.JobID)
+	var i GratiaEvalRun
+	err := row.Scan(
+		&i.ID,
+		&i.SuiteID,
+		&i.Status,
+		&i.DatasetVersionID,
+		&i.TargetSnapshot,
+		&i.BaselineRunID,
+		&i.TriggeredBy,
+		&i.Summary,
+		&i.Comparison,
+		&i.TotalTokens,
+		&i.TotalCostUsd,
+		&i.ErrorMessage,
+		&i.JobID,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const countEvalRunResults = `-- name: CountEvalRunResults :one
 SELECT count(*)::bigint FROM gratia.eval_run_results WHERE run_id = $1
 `
@@ -391,6 +428,46 @@ func (q *Queries) ListEvalRuns(ctx context.Context, arg ListEvalRunsParams) ([]G
 		return nil, err
 	}
 	return items, nil
+}
+
+const markEvalRunCancelled = `-- name: MarkEvalRunCancelled :one
+UPDATE gratia.eval_runs
+SET status = 'cancelled',
+    error_message = COALESCE($2, 'cancelled by user'),
+    finished_at = COALESCE(finished_at, now())
+WHERE id = $1
+  AND status IN ('pending', 'running')
+RETURNING id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at
+`
+
+type MarkEvalRunCancelledParams struct {
+	ID           uuid.UUID   `db:"id" json:"id"`
+	ErrorMessage pgtype.Text `db:"error_message" json:"errorMessage"`
+}
+
+func (q *Queries) MarkEvalRunCancelled(ctx context.Context, arg MarkEvalRunCancelledParams) (GratiaEvalRun, error) {
+	row := q.db.QueryRow(ctx, markEvalRunCancelled, arg.ID, arg.ErrorMessage)
+	var i GratiaEvalRun
+	err := row.Scan(
+		&i.ID,
+		&i.SuiteID,
+		&i.Status,
+		&i.DatasetVersionID,
+		&i.TargetSnapshot,
+		&i.BaselineRunID,
+		&i.TriggeredBy,
+		&i.Summary,
+		&i.Comparison,
+		&i.TotalTokens,
+		&i.TotalCostUsd,
+		&i.ErrorMessage,
+		&i.JobID,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const updateEvalRunComparison = `-- name: UpdateEvalRunComparison :one

@@ -72,12 +72,18 @@ Manifest `gratia/v1` (objeto o array):
 Kinds: `Agent`, `LLM`, `Knowledge`, `Tool`, `MCPServer`, `Sandbox`, `User`.  
 Si el name existe → PUT; si no → POST.
 
-## Sandboxes / knowledge / jobs
+## Sandboxes / knowledge / jobs / eval
 
 ```bash
 gratiamesh sandbox list|publish|deploy|stop|restart|logs|commands|test …
 gratiamesh knowledge upload|reindex|--wait|documents|index-runs …
 gratiamesh jobs failed|retry|cancel|bulk-retry --ids 1,2
+
+gratiamesh eval datasets list|get|template [--format csv|jsonl]
+gratiamesh eval suites list|get|run NAME [--wait] [--timeout 30m]
+gratiamesh eval suites schedule NAME --enable|--disable [--cron 7d]
+gratiamesh eval runs list [--suite NAME] [--status running]
+gratiamesh eval runs get|progress|results|wait|cancel ID
 ```
 
 ## Config export / import

@@ -314,13 +314,13 @@ Matriz según convención repo (sin estimaciones temporales):
 | **3** | Judge catalog extensible + custom prompt | ⬜ | M | ~200 | medio | eval judges | custom judge test |
 | **3** | Import desde traces / chat sessions | 📋 | L | ~400 | alto | eval + handlers | diferido |
 | **4** | Continuous eval (muestreo producción) | 📋 | XL | ~800+ | alto | jobs + middleware | Foundry continuous |
-| **4** | CI gate + export informe / CLI | ⬜ | M | ~200 | bajo | CLI + API | `gratiamesh eval run --wait` |
+| **4** | CI gate + export informe / CLI | ✅ parcial | M | ~200 | bajo | CLI + API | `gratiamesh eval suites run --wait` · `eval runs cancel` · export informe pendiente |
 
 **MVP cerrado = Fases 0–2 / Épicas 0–6** (batch agent eval, versionado datasets, comparación, schedule, UI, soft gate).
 
 ### 5.1 Backlog producto (pendiente — 2026-09-05)
 
-Peticiones de ops/admin. Matriz repo (sin estimaciones temporales). **Actualizado 2026-09-05:** D1, D2, D3, S2 (solo días), R1 implementados; S1 y R2 siguen pendientes.
+Peticiones de ops/admin. Matriz repo (sin estimaciones temporales). **Actualizado 2026-09-05:** D1–D3, S2, R1, R2 implementados; S1 (email) pendiente. CLI eval añadido (fase 4 parcial).
 
 #### Dataset
 
@@ -342,7 +342,7 @@ Peticiones de ops/admin. Matriz repo (sin estimaciones temporales). **Actualizad
 | ID | Ítem | Estado | Notas | Complejidad | ~LOC | Riesgo | Superficie |
 |----|------|--------|-------|-------------|------|--------|------------|
 | **R1** | Progreso en tiempo real (caso a caso) | ✅ | `GET /api/v1/eval/runs/{id}/progress` + poll 3s en detail UI | L | ~350 | medio | worker persist early + handlers poll + `eval-runs.astro` |
-| **R2** | Cancelar eval en ejecución | ⬜ | Botón Cancel → marca run `cancelled`, cancela job / context del worker; resultados parciales visibles | M | ~200 | medio | API cancel + `jobcontrol` / worker + UI |
+| **R2** | Cancelar eval en ejecución | ✅ | `POST /api/v1/eval/runs/{id}/cancel` + worker poll status; UI Cancel; CLI `eval runs cancel`; tool `gm_cancel_eval_run` | M | ~200 | medio | API + evalrunner + UI + CLI |
 
 **Dependencias cruzadas:** R1 facilita R2 (UI live); S1 puede reutilizar summary/comparison ya persistidos; D3 encaja con tools eval read + write publish.
 
