@@ -201,6 +201,37 @@ export const prerender = true;
               </div>
             </div>
 
+            <div class="g2-field g2-field--span" data-testid="v2-eval-suites-form-notify">
+              <span class="g2-field__label" x-text="t('eval.notifyTitle', 'Email alerts')"></span>
+              <label class="g2-check" style="display:flex;gap:0.5rem;align-items:center;margin:0.35rem 0">
+                <input type="checkbox" x-model="form.notify.enabled" data-testid="v2-eval-suites-notify-enabled" />
+                <span x-text="t('eval.notifyEnabled', 'Notify when threshold fails or regression')"></span>
+              </label>
+              <div x-show="form.notify.enabled" style="display:grid;gap:0.5rem;margin-top:0.35rem">
+                <label class="g2-check" style="display:flex;gap:0.5rem;align-items:center">
+                  <input type="checkbox" x-model="form.notify.on_threshold" />
+                  <span x-text="t('eval.notifyOnThreshold', 'On pass_rate below min')"></span>
+                </label>
+                <label class="g2-check" style="display:flex;gap:0.5rem;align-items:center">
+                  <input type="checkbox" x-model="form.notify.on_regression" />
+                  <span x-text="t('eval.notifyOnRegression', 'On regression vs baseline')"></span>
+                </label>
+                <label class="g2-check" style="display:flex;gap:0.5rem;align-items:center">
+                  <input type="checkbox" x-model="form.notify.schedule_only" />
+                  <span x-text="t('eval.notifyScheduleOnly', 'Only for scheduled runs')"></span>
+                </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('eval.notifyRoles', 'Roles (comma-separated)')"></span>
+                  <input class="g2-input" x-model="form.notify.roles_str" data-testid="v2-eval-suites-notify-roles" placeholder="admin" />
+                </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('eval.notifyEmails', 'Emails (comma-separated)')"></span>
+                  <input class="g2-input" x-model="form.notify.emails_str" data-testid="v2-eval-suites-notify-emails" />
+                </label>
+                <p class="g2-field__hint" x-text="t('eval.notifySmtpHint', 'Requires SMTP in Settings → Alerts. Without SMTP, firings are skipped.')"></p>
+              </div>
+            </div>
+
             <div class="g2-field g2-field--span" data-testid="v2-eval-suites-form-budgets">
               <span class="g2-field__label" x-text="t('eval.budgets', 'Budgets')"></span>
               <div class="g2-form-grid" style="margin-top:0.35rem">
@@ -473,6 +504,7 @@ export const prerender = true;
           customJudgePrompt: '',
           thresholds: { pass_rate_min: 0, adherence_min: 4, regression_delta_pp: 5 },
           budgets: { concurrency: 3, max_cost_usd: 10, timeout_per_case_sec: 120 },
+          notify: { enabled: false, on_threshold: true, on_regression: true, schedule_only: false, roles_str: 'admin', emails_str: '' },
         },
         detail: null,
         schedOpen: false,
@@ -497,6 +529,7 @@ export const prerender = true;
             customJudgePrompt: '',
             thresholds: { pass_rate_min: 0, adherence_min: 4, regression_delta_pp: 5 },
             budgets: { concurrency: 3, max_cost_usd: 10, timeout_per_case_sec: 120 },
+            notify: { enabled: false, on_threshold: true, on_regression: true, schedule_only: false, roles_str: 'admin', emails_str: '' },
           };
         },
 
@@ -529,6 +562,31 @@ export const prerender = true;
           if (!raw) return null;
           if (typeof raw === 'object') return raw;
           try { return JSON.parse(raw); } catch { return null; }
+        },
+        notifyFromRow(row) {
+          const n = this.parseJson(row?.notify) || {};
+          return {
+            enabled: !!n.enabled,
+            on_threshold: n.on_threshold !== false,
+            on_regression: n.on_regression !== false,
+            schedule_only: !!n.schedule_only,
+            roles_str: Array.isArray(n.roles) ? n.roles.join(', ') : (n.roles_str || 'admin'),
+            emails_str: Array.isArray(n.emails) ? n.emails.join(', ') : '',
+          };
+        },
+        notifyPayload() {
+          const roles = String(this.form.notify?.roles_str || '')
+            .split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+          const emails = String(this.form.notify?.emails_str || '')
+            .split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+          return {
+            enabled: !!this.form.notify?.enabled,
+            on_threshold: this.form.notify?.on_threshold !== false,
+            on_regression: this.form.notify?.on_regression !== false,
+            schedule_only: !!this.form.notify?.schedule_only,
+            roles: roles.length ? roles : ['admin'],
+            emails,
+          };
         },
         targetLabel(row) {
           if (!row) return '—';
@@ -715,6 +773,7 @@ export const prerender = true;
               max_cost_usd: bu.max_cost_usd != null ? Number(bu.max_cost_usd) : 10,
               timeout_per_case_sec: bu.timeout_per_case_sec != null ? Number(bu.timeout_per_case_sec) : 120,
             },
+            notify: this.notifyFromRow(row),
           };
           if (this.form.dataset_id) {
             const keep = this.form.pinned_dataset_version_id;
@@ -784,6 +843,7 @@ export const prerender = true;
               },
               schedule_enabled: !!this.form.schedule_enabled,
               schedule_cron: this.form.schedule_enabled ? (this.form.schedule_cron || '7d') : '',
+              notify: this.notifyPayload(),
             };
             const url = this.editing ? '/api/v1/eval/suites/' + this.editingId : '/api/v1/eval/suites';
             const res = await fetch(url, {

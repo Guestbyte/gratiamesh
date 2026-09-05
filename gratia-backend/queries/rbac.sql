@@ -73,6 +73,30 @@ DELETE FROM gratia.user_roles WHERE user_id = $1;
 -- name: CountUsersWithRole :one
 SELECT COUNT(*)::bigint FROM gratia.user_roles WHERE role_id = $1;
 
+-- name: ListEnabledUserEmailsByRoleName :many
+-- Emails for enabled users that hold the role directly or via a group.
+SELECT DISTINCT lower(u.email)::text AS email
+FROM gratia.users u
+WHERE u.enabled = true
+  AND trim(u.email) <> ''
+  AND (
+    EXISTS (
+        SELECT 1
+        FROM gratia.user_roles ur
+        JOIN gratia.roles r ON r.id = ur.role_id
+        WHERE ur.user_id = u.id AND r.name = $1
+    )
+    OR EXISTS (
+        SELECT 1
+        FROM gratia.user_group_members ugm
+        JOIN gratia.user_group_roles ugr ON ugr.group_id = ugm.group_id
+        JOIN gratia.roles r ON r.id = ugr.role_id
+        WHERE ugm.user_id = u.id AND r.name = $1
+    )
+    OR u.role = $1
+  )
+ORDER BY 1;
+
 -- name: UserHasPermissionCode :one
 SELECT EXISTS (
     SELECT 1

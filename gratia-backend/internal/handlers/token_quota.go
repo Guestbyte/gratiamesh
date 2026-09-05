@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"gratia/internal/agents/contextpolicy"
+	"gratia/internal/alerts"
 	"gratia/internal/auth"
 	"gratia/internal/db"
 	"gratia/internal/guardrails"
@@ -31,6 +32,7 @@ func enforceTokenQuotas(w http.ResponseWriter, ctx context.Context, queries *db.
 		return false
 	}
 	if d.Allow {
+		alerts.MaybeQuotaWarning(ctx, queries, subjects, time.Now().UTC(), reserved)
 		return true
 	}
 	webhooks.EmitUsageQuotaExceeded(ctx, d.Subject, d.Message, d.Period, d.Used, d.Limit, d.Reserved)

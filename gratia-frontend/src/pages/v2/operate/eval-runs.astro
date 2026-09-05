@@ -143,6 +143,20 @@ export const prerender = true;
               x-text="cancelling ? t('eval.cancelling', 'Cancelling…') : t('eval.cancelRun', 'Cancel run')"></button>
           </div>
 
+          <div x-show="alertFirings.length" class="g2-notice" style="margin-bottom:1rem" data-testid="v2-eval-runs-alert-banner"
+            :class="alertBannerClass()">
+            <template x-for="f in alertFirings" :key="f.id">
+              <p style="margin:0.25rem 0">
+                <strong x-text="t('eval.alertLabel', 'Alert')"></strong>
+                <span x-text="f.kind"></span>
+                <span class="g2-badge" :class="firingStatusClass(f.status)" style="margin-left:0.35rem" x-text="f.status"></span>
+                <span class="g2-cell-muted" x-show="f.skip_reason" x-text="' · ' + f.skip_reason"></span>
+                <a href="/v2/manage/settings" style="margin-left:0.5rem" x-show="f.status === 'skipped' && f.skip_reason === 'no_smtp'"
+                  x-text="t('eval.configureSmtp', 'Configure SMTP')"></a>
+              </p>
+            </template>
+          </div>
+
           <div x-show="isLiveRun(detail)" style="margin-bottom:1rem" data-testid="v2-eval-runs-progress">
             <div style="display:flex;justify-content:space-between;align-items:baseline;gap:0.75rem;margin:0 0 0.35rem">
               <p class="g2-cell-muted" style="margin:0" x-text="progressLabel()"></p>
@@ -265,6 +279,7 @@ export const prerender = true;
         showRegressionOnly: false,
         msg: '',
         detail: null,
+        alertFirings: [],
         results: [],
         resultsTotal: 0,
         resultsLimit: 100,
@@ -535,6 +550,7 @@ export const prerender = true;
             const res = await fetch('/api/v1/eval/runs/' + row.id, { credentials: 'include' });
             if (!res.ok) throw new Error('HTTP ' + res.status);
             this.detail = await res.json();
+            await this.loadAlertFirings(this.detail.id);
             if (this.isLiveRun(this.detail)) {
               const progRes = await fetch('/api/v1/eval/runs/' + this.detail.id + '/progress', { credentials: 'include' });
               if (progRes.ok) this.progress = await progRes.json();
@@ -545,6 +561,27 @@ export const prerender = true;
             this.msg = String(e?.message || e);
           }
         },
+        async loadAlertFirings(runId) {
+          this.alertFirings = [];
+          if (!runId) return;
+          try {
+            const res = await fetch('/api/v1/alerts/resources/eval_run/' + runId + '/firings', { credentials: 'include' });
+            if (!res.ok) return;
+            const data = await res.json();
+            this.alertFirings = Array.isArray(data.items) ? data.items : [];
+          } catch (_e) { /* ignore */ }
+        },
+        firingStatusClass(st) {
+          if (st === 'sent') return 'g2-badge--ok';
+          if (st === 'failed') return 'g2-badge--danger';
+          if (st === 'skipped') return 'g2-badge--warn';
+          return 'g2-badge--neutral';
+        },
+        alertBannerClass() {
+          if (this.alertFirings.some((f) => f.status === 'failed')) return 'g2-notice--warn';
+          if (this.alertFirings.some((f) => f.status === 'skipped')) return 'g2-notice--warn';
+          return '';
+        },
         async openDetailById(id) {
           if (!id) return;
           await this.openDetail({ id });
@@ -552,6 +589,7 @@ export const prerender = true;
         closeDetail() {
           this.stopDetailPoll();
           this.detail = null;
+          this.alertFirings = [];
           this.results = [];
           this.progress = null;
           this.cancelling = false;

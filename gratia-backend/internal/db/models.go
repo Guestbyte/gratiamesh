@@ -89,6 +89,24 @@ type GratiaAgentToolGroup struct {
 	GroupID uuid.UUID `db:"group_id" json:"groupId"`
 }
 
+// Human notification firings (SMTP/Slack). Separate from outbound webhooks.
+type GratiaAlertFiring struct {
+	ID           uuid.UUID          `db:"id" json:"id"`
+	Kind         string             `db:"kind" json:"kind"`
+	Severity     string             `db:"severity" json:"severity"`
+	ResourceType string             `db:"resource_type" json:"resourceType"`
+	ResourceID   string             `db:"resource_id" json:"resourceId"`
+	DedupeKey    string             `db:"dedupe_key" json:"dedupeKey"`
+	Status       string             `db:"status" json:"status"`
+	SkipReason   string             `db:"skip_reason" json:"skipReason"`
+	Channel      string             `db:"channel" json:"channel"`
+	Recipients   []byte             `db:"recipients" json:"recipients"`
+	Payload      []byte             `db:"payload" json:"payload"`
+	ErrorMessage string             `db:"error_message" json:"errorMessage"`
+	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	SentAt       pgtype.Timestamptz `db:"sent_at" json:"sentAt"`
+}
+
 type GratiaAppSetting struct {
 	ID                        uuid.UUID          `db:"id" json:"id"`
 	CurrentEmbeddingModel     pgtype.Text        `db:"current_embedding_model" json:"currentEmbeddingModel"`
@@ -143,7 +161,18 @@ type GratiaAppSetting struct {
 	// Default LLM for eval llm_adherence judge when suite.judge_llm_id is null.
 	DefaultEvalJudgeLLMID uuid.NullUUID `db:"default_eval_judge_llm_id" json:"defaultEvalJudgeLlmId"`
 	// When true, agent Update is blocked (409) if linked eval suite latest run fails soft-gate thresholds.
-	EvalHardGateEnabled bool `db:"eval_hard_gate_enabled" json:"evalHardGateEnabled"`
+	EvalHardGateEnabled bool   `db:"eval_hard_gate_enabled" json:"evalHardGateEnabled"`
+	SmtpHost            string `db:"smtp_host" json:"smtpHost"`
+	SmtpPort            int32  `db:"smtp_port" json:"smtpPort"`
+	SmtpTLS             bool   `db:"smtp_tls" json:"smtpTls"`
+	SmtpFrom            string `db:"smtp_from" json:"smtpFrom"`
+	SmtpUsername        string `db:"smtp_username" json:"smtpUsername"`
+	// AES-GCM sealed SMTP password (same key material as webhook secrets).
+	SmtpPasswordEnc []byte `db:"smtp_password_enc" json:"smtpPasswordEnc"`
+	// Soft-warn threshold as % of period quota (FinOps 2a). Hard block remains 100%.
+	TokenQuotaWarnPercent int32 `db:"token_quota_warn_percent" json:"tokenQuotaWarnPercent"`
+	// Default hybrid recipients {roles:[], emails:[]} for FinOps soft-warn.
+	AlertDefaultRecipients []byte `db:"alert_default_recipients" json:"alertDefaultRecipients"`
 }
 
 // Platform CRUD/ops audit trail (who did what to which resource).
@@ -607,6 +636,8 @@ type GratiaEvalSuite struct {
 	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 	// Next scheduled eval run; advanced by the schedule ticker after enqueue.
 	NextRunAt pgtype.Timestamptz `db:"next_run_at" json:"nextRunAt"`
+	// A-EVAL notify config: enabled, on_threshold, on_regression, schedule_only, roles, emails.
+	Notify []byte `db:"notify" json:"notify"`
 }
 
 type GratiaFailedJob struct {

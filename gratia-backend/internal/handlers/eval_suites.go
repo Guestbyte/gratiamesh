@@ -32,6 +32,7 @@ type evalSuiteRequest struct {
 	CompareBaseline         string          `json:"compare_baseline"`
 	ScheduleCron            string          `json:"schedule_cron"`
 	ScheduleEnabled         bool            `json:"schedule_enabled"`
+	Notify                  json.RawMessage `json:"notify"`
 }
 
 type evalSuiteResponse struct {
@@ -54,6 +55,7 @@ type evalSuiteResponse struct {
 	ScheduleCron            string          `json:"schedule_cron,omitempty"`
 	ScheduleEnabled         bool            `json:"schedule_enabled"`
 	NextRunAt               string          `json:"next_run_at,omitempty"`
+	Notify                  json.RawMessage `json:"notify"`
 	CreatedBy               string          `json:"created_by"`
 	CreatedAt               string          `json:"created_at"`
 	UpdatedAt               string          `json:"updated_at"`
@@ -77,6 +79,7 @@ func evalSuiteToResponse(row db.GratiaEvalSuite, effectiveVersion uuid.UUID) eva
 		CreatedBy:               row.CreatedBy.String(),
 		CreatedAt:               row.CreatedAt.Time.UTC().Format(timeRFC3339),
 		UpdatedAt:               row.UpdatedAt.Time.UTC().Format(timeRFC3339),
+		Notify:                  emptyJSONB(row.Notify),
 	}
 	if effectiveVersion != uuid.Nil {
 		out.EffectiveDatasetVersion = effectiveVersion.String()

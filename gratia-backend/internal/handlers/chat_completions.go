@@ -8,11 +8,13 @@ import (
 	"net/http"
 	"time"
 
+	"gratia/internal/alerts"
 	"gratia/internal/auth"
 	"gratia/internal/db"
 	"gratia/internal/guardrails"
 	"gratia/internal/llmgateway"
 	"gratia/internal/observability"
+	"gratia/internal/webhooks"
 
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
@@ -99,9 +101,11 @@ func ChatCompletions(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if !d.Allow {
+				webhooks.EmitUsageQuotaExceeded(ctx, d.Subject, d.Message, d.Period, d.Used, d.Limit, d.Reserved)
 				writeTokenQuotaExceeded(w, d)
 				return
 			}
+			alerts.MaybeQuotaWarning(ctx, queries, subjects, time.Now().UTC(), guardrails.EstimateInputTokens(string(rawBody)))
 		}
 	}
 

@@ -51,6 +51,16 @@ type Patch struct {
 	AutoscalingConfig   *json.RawMessage `json:"autoscaling_config"`
 	BrandTheme          *json.RawMessage `json:"brand_theme"`
 	ShowPoweredBy       *bool            `json:"show_powered_by"`
+	// Alerts / SMTP (PLAN_ALERTS MVP).
+	SMTPHost               *string          `json:"smtp_host"`
+	SMTPPort               *int32           `json:"smtp_port"`
+	SMTPTLS                *bool            `json:"smtp_tls"`
+	SMTPFrom               *string          `json:"smtp_from"`
+	SMTPUsername           *string          `json:"smtp_username"`
+	SMTPPassword           *string          `json:"smtp_password"` // write-only; empty clears? omit = keep
+	ClearSMTPPassword      *bool            `json:"clear_smtp_password"`
+	TokenQuotaWarnPercent  *int32           `json:"token_quota_warn_percent"`
+	AlertDefaultRecipients *json.RawMessage `json:"alert_default_recipients"`
 }
 
 // Apply merges a Patch onto the current row and returns the sqlc params for
@@ -199,6 +209,57 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		showPoweredBy = *p.ShowPoweredBy
 	}
 
+	smtpHost := row.SmtpHost
+	if p.SMTPHost != nil {
+		smtpHost = strings.TrimSpace(*p.SMTPHost)
+	}
+	smtpPort := row.SmtpPort
+	if smtpPort <= 0 {
+		smtpPort = 587
+	}
+	if p.SMTPPort != nil {
+		port := *p.SMTPPort
+		if port <= 0 {
+			port = 587
+		}
+		if port > 65535 {
+			port = 65535
+		}
+		smtpPort = port
+	}
+	smtpTLS := row.SmtpTLS
+	if p.SMTPTLS != nil {
+		smtpTLS = *p.SMTPTLS
+	}
+	smtpFrom := row.SmtpFrom
+	if p.SMTPFrom != nil {
+		smtpFrom = strings.TrimSpace(*p.SMTPFrom)
+	}
+	smtpUser := row.SmtpUsername
+	if p.SMTPUsername != nil {
+		smtpUser = strings.TrimSpace(*p.SMTPUsername)
+	}
+	warnPct := row.TokenQuotaWarnPercent
+	if warnPct <= 0 {
+		warnPct = 80
+	}
+	if p.TokenQuotaWarnPercent != nil {
+		warnPct = *p.TokenQuotaWarnPercent
+		if warnPct <= 0 {
+			warnPct = 80
+		}
+		if warnPct >= 100 {
+			warnPct = 99
+		}
+	}
+	alertRecipients := row.AlertDefaultRecipients
+	if p.AlertDefaultRecipients != nil {
+		alertRecipients = normalizeJSONB(*p.AlertDefaultRecipients)
+		if len(alertRecipients) == 0 {
+			alertRecipients = []byte(`{"roles":["admin"],"emails":[]}`)
+		}
+	}
+
 	return db.UpdateAppSettingsParams{
 		CurrentEmbeddingModel:     row.CurrentEmbeddingModel,
 		PendingEmbeddingModel:     row.PendingEmbeddingModel,
@@ -236,6 +297,14 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		AutoscalingConfig:         autoscalingCfg,
 		BrandTheme:                brandTheme,
 		ShowPoweredBy:             showPoweredBy,
+		SmtpHost:                  smtpHost,
+		SmtpPort:                  smtpPort,
+		SmtpTLS:                   smtpTLS,
+		SmtpFrom:                  smtpFrom,
+		SmtpUsername:              smtpUser,
+		TokenQuotaWarnPercent:     warnPct,
+		SmtpPasswordEnc:           nil, // handler sets when password provided
+		AlertDefaultRecipients:    alertRecipients,
 	}
 }
 

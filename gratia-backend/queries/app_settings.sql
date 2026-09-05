@@ -39,6 +39,14 @@ SET current_embedding_model = $1,
     entity_extraction_llm_id = $34,
     default_eval_judge_llm_id = $35,
     eval_hard_gate_enabled = $36,
+    smtp_host = $37,
+    smtp_port = $38,
+    smtp_tls = $39,
+    smtp_from = $40,
+    smtp_username = $41,
+    smtp_password_enc = COALESCE(sqlc.narg('smtp_password_enc')::bytea, smtp_password_enc),
+    token_quota_warn_percent = $42,
+    alert_default_recipients = COALESCE(sqlc.narg('alert_default_recipients')::jsonb, alert_default_recipients),
     updated_at = now()
 RETURNING *;
 
