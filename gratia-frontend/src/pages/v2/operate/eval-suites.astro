@@ -318,11 +318,62 @@ export const prerender = true;
           </div>
           <div class="g2-header-actions" style="margin-top:1rem">
             <button type="button" class="g2-btn g2-btn--primary" @click="runSuite(detail)" data-testid="v2-eval-suites-detail-run" x-text="t('eval.runEvaluation', 'Run evaluation')"></button>
+            <button type="button" class="g2-btn" @click="openPromptImprove(detail)" data-testid="v2-eval-suites-detail-improve" x-text="t('eval.promptImprove', 'Auto-improve prompt')"></button>
             <button type="button" class="g2-btn" @click="openSchedule(detail)" x-text="t('eval.schedule', 'Schedule')"></button>
             <button type="button" class="g2-btn" @click="openEdit(detail)" x-text="t('common.edit', 'Edit')"></button>
             <a class="g2-btn" :href="'/v2/operate/eval-runs?suite_id=' + detail?.id" x-text="t('eval.viewRuns', 'View runs')"></a>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Prompt improve -->
+    <div x-show="improveOpen" x-cloak class="g2-overlay" @click.self="improveOpen = false">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" data-testid="v2-eval-suites-improve-form">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="t('eval.promptImproveTitle', 'Auto-improve prompt — {name}', { name: improveTarget?.name || '' })"></h2>
+          <button type="button" class="g2-icon-btn" @click="improveOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
+        </header>
+        <div class="g2-dialog__body">
+          <p class="g2-field__hint" x-text="t('eval.promptImproveHint', 'Runs eval cycles that propose system prompts via target_snapshot overrides. The published agent is never modified — copy best_prompt manually if you want to apply it.')"></p>
+          <p class="g2-field__hint" x-show="improveError" x-text="improveError" style="color:var(--g2-danger, #b91c1c)"></p>
+          <label class="g2-field">
+            <span class="g2-field__label" x-text="t('eval.maxCycles', 'Improve cycles')"></span>
+            <input class="g2-input" type="number" min="1" max="8" x-model.number="improve.max_cycles" data-testid="v2-eval-suites-improve-cycles" />
+            <span class="g2-field__hint" x-text="t('eval.maxCyclesHint', '1–8 cycles after the baseline measurement (default 3).')"></span>
+          </label>
+          <label class="g2-field">
+            <span class="g2-field__label" x-text="t('eval.researcherLlm', 'Researcher LLM (optional)')"></span>
+            <select class="g2-input g2-input--select" x-model="improve.researcher_llm_id" data-testid="v2-eval-suites-improve-llm">
+              <option value="" x-text="t('eval.researcherLlmDefault', 'Suite judge / app default')"></option>
+              <template x-for="l in llms" :key="l.id">
+                <option :value="l.id" x-text="l.name || l.id"></option>
+              </template>
+            </select>
+          </label>
+          <div x-show="improveJob" style="margin-top:0.75rem" data-testid="v2-eval-suites-improve-status">
+            <p>
+              <span class="g2-badge" :class="improveJob.status === 'completed' ? 'g2-badge--brand' : 'g2-badge--neutral'" x-text="improveJob.status"></span>
+              <span class="g2-cell-muted" x-text="' · ' + t('eval.bestPassRate', 'best pass rate') + ': ' + Number(improveJob.best_pass_rate || 0).toFixed(3)"></span>
+            </p>
+            <label class="g2-field" x-show="improveJob.best_prompt">
+              <span class="g2-field__label" x-text="t('eval.bestPrompt', 'Best prompt (advisory)')"></span>
+              <textarea class="g2-input" rows="8" readonly x-model="improveJob.best_prompt" data-testid="v2-eval-suites-improve-best"></textarea>
+            </label>
+            <ul class="g2-list" style="margin-top:0.5rem" x-show="parseImproveCycles(improveJob).length">
+              <template x-for="c in parseImproveCycles(improveJob)" :key="c.index">
+                <li class="g2-cell-muted" x-text="'#' + c.index + ' · ' + (c.strategy || '') + ' · rate=' + Number(c.pass_rate || 0).toFixed(3) + (c.accepted ? ' · accepted' : (c.regression ? ' · reverted' : ''))"></li>
+              </template>
+            </ul>
+          </div>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn" @click="improveOpen = false" x-text="t('common.close', 'Close')"></button>
+          <button type="button" class="g2-btn" x-show="improveJob && (improveJob.status === 'pending' || improveJob.status === 'running')"
+            @click="cancelPromptImprove()" data-testid="v2-eval-suites-improve-cancel" x-text="t('eval.cancelImprove', 'Cancel job')"></button>
+          <button type="button" class="g2-btn g2-btn--primary" @click="startPromptImprove()" :disabled="improveStarting"
+            data-testid="v2-eval-suites-improve-start" x-text="improveStarting ? t('common.loading', 'Loading…') : t('eval.startImprove', 'Start improve')"></button>
+        </footer>
       </div>
     </div>
 
@@ -398,6 +449,13 @@ export const prerender = true;
         schedTarget: null,
         sched: { enabled: false, schedule_cron: '7d' },
         schedError: '',
+        improveOpen: false,
+        improveTarget: null,
+        improve: { max_cycles: 3, researcher_llm_id: '' },
+        improveError: '',
+        improveStarting: false,
+        improveJob: null,
+        improvePollTimer: null,
 
         emptyForm() {
           return {
@@ -732,6 +790,90 @@ export const prerender = true;
               + '&run_id=' + encodeURIComponent(data.id || '');
           } catch (e) {
             await window.sofiaConfirm({ title: this.t('common.error', 'Error'), message: String(e?.message || e), confirmText: 'OK', infoOnly: true });
+          }
+        },
+
+        openPromptImprove(row) {
+          if (!row) return;
+          this.improveTarget = row;
+          this.improveError = '';
+          this.improveJob = null;
+          this.improve = { max_cycles: 3, researcher_llm_id: '' };
+          this.improveOpen = true;
+          this.stopImprovePoll();
+        },
+        parseImproveCycles(job) {
+          const raw = job?.cycles;
+          if (!raw) return [];
+          if (Array.isArray(raw)) return raw;
+          try { return JSON.parse(raw) || []; } catch { return []; }
+        },
+        stopImprovePoll() {
+          if (this.improvePollTimer) {
+            clearInterval(this.improvePollTimer);
+            this.improvePollTimer = null;
+          }
+        },
+        async refreshImproveJob() {
+          if (!this.improveJob?.id) return;
+          try {
+            const res = await fetch('/api/v1/eval/prompt-improve/' + this.improveJob.id, { credentials: 'include' });
+            if (!res.ok) return;
+            this.improveJob = await res.json();
+            if (['completed', 'failed', 'cancelled'].includes(this.improveJob.status)) {
+              this.stopImprovePoll();
+            }
+          } catch { /* ignore */ }
+        },
+        async startPromptImprove() {
+          if (!this.improveTarget?.id) return;
+          this.improveError = '';
+          const cycles = Math.min(8, Math.max(1, Number(this.improve.max_cycles) || 3));
+          const ok = await window.sofiaConfirm({
+            title: this.t('eval.promptImproveTitle', 'Auto-improve prompt — {name}', { name: this.improveTarget.name }),
+            message: this.t('eval.promptImproveConfirm', 'Start {n} improve cycles? The agent will not be modified; results are advisory.', { n: cycles }),
+            confirmText: this.t('eval.startImprove', 'Start improve'),
+          });
+          if (!ok) return;
+          this.improveStarting = true;
+          try {
+            const body = { max_cycles: cycles };
+            if (this.improve.researcher_llm_id) body.researcher_llm_id = this.improve.researcher_llm_id;
+            const res = await fetch('/api/v1/eval/suites/' + this.improveTarget.id + '/prompt-improve', {
+              method: 'POST', credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+            this.improveJob = data;
+            this.stopImprovePoll();
+            this.improvePollTimer = setInterval(() => this.refreshImproveJob(), 3000);
+          } catch (e) {
+            this.improveError = String(e?.message || e);
+          } finally {
+            this.improveStarting = false;
+          }
+        },
+        async cancelPromptImprove() {
+          if (!this.improveJob?.id) return;
+          const ok = await window.sofiaConfirm({
+            title: this.t('eval.cancelImprove', 'Cancel job'),
+            message: this.t('eval.cancelImproveMsg', 'Cancel this prompt-improve job?'),
+            confirmText: this.t('eval.cancelImprove', 'Cancel job'),
+            danger: true,
+          });
+          if (!ok) return;
+          try {
+            const res = await fetch('/api/v1/eval/prompt-improve/' + this.improveJob.id + '/cancel', {
+              method: 'POST', credentials: 'include',
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+            this.improveJob = data;
+            this.stopImprovePoll();
+          } catch (e) {
+            this.improveError = String(e?.message || e);
           }
         },
 

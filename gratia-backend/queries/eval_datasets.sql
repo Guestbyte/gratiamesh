@@ -67,6 +67,9 @@ WHERE dataset_version_id = $1
 ORDER BY position ASC
 LIMIT $2 OFFSET $3;
 
+-- name: GetEvalDatasetRowByID :one
+SELECT * FROM gratia.eval_dataset_rows WHERE id = $1;
+
 -- name: CountEvalDatasetRows :one
 SELECT count(*)::bigint FROM gratia.eval_dataset_rows
 WHERE dataset_version_id = $1;

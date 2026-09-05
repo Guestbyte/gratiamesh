@@ -9,6 +9,7 @@
 //   - worker_ingest.go       — knowledge document ingest pipeline
 //   - worker_agent_run.go    — placeholder for async agent runs
 //   - worker_eval_run.go     — eval suite runs (agent + judges)
+//   - worker_prompt_improve.go — eval-driven prompt auto-improve
 //   - worker_reconcile.go    — Bifrost providers + LLMs reconciliation
 //   - worker_reindex.go      — embeddings reindex after model change
 //
@@ -43,6 +44,7 @@ const (
 	KindExportConfig              = "ExportConfigJob"
 	KindWebhookDelivery           = "WebhookDeliveryJob"
 	KindEvalRun                   = "EvalRunJob"
+	KindPromptImprove             = "PromptImproveJob"
 )
 
 // ErrPermanent marks an error as non-retryable. Wrap with %w so callers can

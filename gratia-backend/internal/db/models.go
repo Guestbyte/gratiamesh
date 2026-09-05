@@ -506,6 +506,29 @@ type GratiaEvalDatasetVersion struct {
 	PublishedBy uuid.UUID          `db:"published_by" json:"publishedBy"`
 }
 
+// Async eval-driven system prompt research loops; does not mutate agents.
+type GratiaEvalPromptImproveJob struct {
+	ID              uuid.UUID          `db:"id" json:"id"`
+	SuiteID         uuid.UUID          `db:"suite_id" json:"suiteId"`
+	Status          string             `db:"status" json:"status"`
+	MaxCycles       int32              `db:"max_cycles" json:"maxCycles"`
+	ResearcherLLMID uuid.NullUUID      `db:"researcher_llm_id" json:"researcherLlmId"`
+	BaselinePrompt  string             `db:"baseline_prompt" json:"baselinePrompt"`
+	BestPrompt      string             `db:"best_prompt" json:"bestPrompt"`
+	CurrentPrompt   string             `db:"current_prompt" json:"currentPrompt"`
+	BestRunID       uuid.NullUUID      `db:"best_run_id" json:"bestRunId"`
+	BestPassRate    float64            `db:"best_pass_rate" json:"bestPassRate"`
+	Cycles          []byte             `db:"cycles" json:"cycles"`
+	Report          []byte             `db:"report" json:"report"`
+	ErrorMessage    pgtype.Text        `db:"error_message" json:"errorMessage"`
+	JobID           pgtype.Int8        `db:"job_id" json:"jobId"`
+	StartedAt       pgtype.Timestamptz `db:"started_at" json:"startedAt"`
+	FinishedAt      pgtype.Timestamptz `db:"finished_at" json:"finishedAt"`
+	CreatedBy       uuid.NullUUID      `db:"created_by" json:"createdBy"`
+	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
 // One evaluation execution of a suite against a pinned dataset version.
 type GratiaEvalRun struct {
 	ID               uuid.UUID          `db:"id" json:"id"`

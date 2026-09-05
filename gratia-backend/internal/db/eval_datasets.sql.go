@@ -187,6 +187,24 @@ func (q *Queries) GetEvalDatasetByName(ctx context.Context, name string) (Gratia
 	return i, err
 }
 
+const getEvalDatasetRowByID = `-- name: GetEvalDatasetRowByID :one
+SELECT id, dataset_version_id, position, input, expected, metadata FROM gratia.eval_dataset_rows WHERE id = $1
+`
+
+func (q *Queries) GetEvalDatasetRowByID(ctx context.Context, id uuid.UUID) (GratiaEvalDatasetRow, error) {
+	row := q.db.QueryRow(ctx, getEvalDatasetRowByID, id)
+	var i GratiaEvalDatasetRow
+	err := row.Scan(
+		&i.ID,
+		&i.DatasetVersionID,
+		&i.Position,
+		&i.Input,
+		&i.Expected,
+		&i.Metadata,
+	)
+	return i, err
+}
+
 const getEvalDatasetVersion = `-- name: GetEvalDatasetVersion :one
 SELECT id, dataset_id, version, stage, tag, row_count, checksum, published_at, published_by FROM gratia.eval_dataset_versions
 WHERE dataset_id = $1 AND version = $2

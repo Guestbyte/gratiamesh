@@ -249,6 +249,63 @@ func (s *Server) registerEvalRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodPost, "/api/v1/eval/suites/{id}/prompt-improve", deps.withPerm("eval.manage")(http.HandlerFunc(handlers.StartEvalPromptImprove)), &docs.Route{
+		Summary:     "Start prompt auto-improve job",
+		Description: "Eval-driven system prompt research cycles. Does not mutate the agent; best_prompt is advisory. Optional max_cycles (1–8) and researcher_llm_id.",
+		OperationID: "startEvalPromptImprove",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{suiteID},
+		RequestBody: &docs.RequestBody{Description: "max_cycles, researcher_llm_id", Required: false, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusAccepted:     {Description: "Improve job accepted", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
+	improveID := docs.PathParam("id", "Prompt improve job UUID")
+
+	s.registerRoute(http.MethodGet, "/api/v1/eval/prompt-improve", deps.withPerm("eval.read")(http.HandlerFunc(handlers.ListEvalPromptImproveJobs)), &docs.Route{
+		Summary:     "List prompt-improve jobs",
+		Description: "Optional filters: suite_id, status.",
+		OperationID: "listEvalPromptImproveJobs",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Job list", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/eval/prompt-improve/{id}", deps.withPerm("eval.read")(http.HandlerFunc(handlers.GetEvalPromptImproveJob)), &docs.Route{
+		Summary:     "Get prompt-improve job",
+		OperationID: "getEvalPromptImproveJob",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{improveID},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Job detail", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/eval/prompt-improve/{id}/cancel", deps.withPerm("eval.manage")(http.HandlerFunc(handlers.CancelEvalPromptImproveJob)), &docs.Route{
+		Summary:     "Cancel prompt-improve job",
+		OperationID: "cancelEvalPromptImproveJob",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{improveID},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Cancelled", Value: docs.GenericObject()},
+			http.StatusConflict:     {Description: "Not cancellable"},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
 	runID := docs.PathParam("id", "Eval run UUID")
 
 	s.registerRoute(http.MethodGet, "/api/v1/eval/runs", deps.withPerm("eval.read")(http.HandlerFunc(handlers.ListEvalRuns)), &docs.Route{
