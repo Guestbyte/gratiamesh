@@ -21,6 +21,7 @@ func init() {
 	register("eval.prompt_improve.get", actionGetPromptImprove)
 	register("eval.prompt_improve.list", actionListPromptImprove)
 	register("eval.prompt_improve.cancel", actionCancelPromptImprove)
+	register("eval.prompt_improve.accept", actionAcceptPromptImprove)
 }
 
 func actionStartPromptImprove(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
@@ -166,6 +167,43 @@ func actionCancelPromptImprove(ctx context.Context, queries *db.Queries, args js
 		return "", err
 	}
 	return marshalPromptImprove(job)
+}
+
+func actionAcceptPromptImprove(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
+	if err := requirePerm(ctx, queries, rbac.PermEvalManage); err != nil {
+		return "", err
+	}
+	var params struct {
+		Confirm    bool   `json:"confirm"`
+		ID         string `json:"id"`
+		Prompt     string `json:"prompt"`
+		CycleIndex *int   `json:"cycle_index"`
+	}
+	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
+		return "", err
+	}
+	if err := requireConfirm(params.Confirm, "eval.prompt_improve.accept"); err != nil {
+		return "", err
+	}
+	id, err := uuid.Parse(strings.TrimSpace(params.ID))
+	if err != nil {
+		return "", fmt.Errorf("id required")
+	}
+	res, err := promptimprove.Accept(ctx, queries, id, promptimprove.AcceptOptions{
+		Prompt:     params.Prompt,
+		CycleIndex: params.CycleIndex,
+	})
+	if err != nil {
+		return "", err
+	}
+	out := promptImproveMap(res.Job)
+	out["applied_prompt"] = res.AppliedPrompt
+	out["previous_prompt"] = res.PreviousPrompt
+	out["target_kind"] = res.TargetKind
+	out["agent_id"] = res.AgentID
+	out["accepted"] = true
+	b, err := json.Marshal(out)
+	return string(b), err
 }
 
 func marshalPromptImprove(job db.GratiaEvalPromptImproveJob) (string, error) {

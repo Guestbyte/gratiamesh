@@ -449,6 +449,7 @@ type Querier interface {
 	UpdateAgentCatalogBindings(ctx context.Context, arg UpdateAgentCatalogBindingsParams) (GratiaAgent, error)
 	UpdateAgentEvalSuiteID(ctx context.Context, arg UpdateAgentEvalSuiteIDParams) (GratiaAgent, error)
 	UpdateAgentRunStatus(ctx context.Context, arg UpdateAgentRunStatusParams) (GratiaAgentRun, error)
+	UpdateAgentSystemPrompt(ctx context.Context, arg UpdateAgentSystemPromptParams) (GratiaAgent, error)
 	UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsParams) (GratiaAppSetting, error)
 	UpdateBifrostSyncState(ctx context.Context, arg UpdateBifrostSyncStateParams) error
 	UpdateChatMessageContent(ctx context.Context, arg UpdateChatMessageContentParams) (GratiaChatMessage, error)
@@ -480,6 +481,7 @@ type Querier interface {
 	UpdateEvalSuite(ctx context.Context, arg UpdateEvalSuiteParams) (GratiaEvalSuite, error)
 	UpdateEvalSuiteNextRun(ctx context.Context, arg UpdateEvalSuiteNextRunParams) (GratiaEvalSuite, error)
 	UpdateEvalSuiteSchedule(ctx context.Context, arg UpdateEvalSuiteScheduleParams) (GratiaEvalSuite, error)
+	UpdateEvalSuiteTargetOverrides(ctx context.Context, arg UpdateEvalSuiteTargetOverridesParams) (GratiaEvalSuite, error)
 	UpdateGraphKnowledgeSettings(ctx context.Context, arg UpdateGraphKnowledgeSettingsParams) (GratiaKnowledge, error)
 	UpdateGraphMutationStatus(ctx context.Context, arg UpdateGraphMutationStatusParams) error
 	UpdateGraphNode(ctx context.Context, arg UpdateGraphNodeParams) (GratiaKnowledgeGraphNode, error)

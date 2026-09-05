@@ -398,3 +398,50 @@ func (q *Queries) UpdateAgentCatalogBindings(ctx context.Context, arg UpdateAgen
 	)
 	return i, err
 }
+
+const updateAgentSystemPrompt = `-- name: UpdateAgentSystemPrompt :one
+UPDATE gratia.agents
+SET system_prompt = $2,
+    updated_at = now()
+WHERE id = $1
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id
+`
+
+type UpdateAgentSystemPromptParams struct {
+	ID           uuid.UUID   `db:"id" json:"id"`
+	SystemPrompt pgtype.Text `db:"system_prompt" json:"systemPrompt"`
+}
+
+func (q *Queries) UpdateAgentSystemPrompt(ctx context.Context, arg UpdateAgentSystemPromptParams) (GratiaAgent, error) {
+	row := q.db.QueryRow(ctx, updateAgentSystemPrompt, arg.ID, arg.SystemPrompt)
+	var i GratiaAgent
+	err := row.Scan(
+		&i.ID,
+		&i.Indicator,
+		&i.Name,
+		&i.AgentType,
+		&i.LLMProviderID,
+		&i.SystemPrompt,
+		&i.Enabled,
+		&i.AvatarURL,
+		&i.KnowledgeIds,
+		&i.ChatMemoryLimit,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.LLMID,
+		&i.Description,
+		&i.Temperature,
+		&i.AvatarStorageKey,
+		&i.OrchestrationConfig,
+		&i.RagMode,
+		&i.TokenQuota,
+		&i.RunBudget,
+		&i.RequireRagCitation,
+		&i.DataProductIds,
+		&i.GlossaryIds,
+		&i.ReasoningEffort,
+		&i.ContextPolicy,
+		&i.EvalSuiteID,
+	)
+	return i, err
+}

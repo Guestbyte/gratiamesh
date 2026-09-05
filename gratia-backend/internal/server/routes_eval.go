@@ -306,6 +306,22 @@ func (s *Server) registerEvalRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodPost, "/api/v1/eval/prompt-improve/{id}/accept", deps.withPerm("eval.manage")(http.HandlerFunc(handlers.AcceptEvalPromptImproveJob)), &docs.Route{
+		Summary:     "Accept prompt-improve candidate",
+		Description: "Applies best_prompt (or optional prompt / cycle_index) to the suite target agent system_prompt, or to suite target_overrides for LLM targets. Explicit operator action only.",
+		OperationID: "acceptEvalPromptImproveJob",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{improveID},
+		RequestBody: &docs.RequestBody{Description: "optional prompt or cycle_index", Required: false, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Prompt applied", Value: docs.GenericObject()},
+			http.StatusConflict:     {Description: "Not acceptable"},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
 	runID := docs.PathParam("id", "Eval run UUID")
 
 	s.registerRoute(http.MethodGet, "/api/v1/eval/runs", deps.withPerm("eval.read")(http.HandlerFunc(handlers.ListEvalRuns)), &docs.Route{

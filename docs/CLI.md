@@ -85,7 +85,8 @@ gratiamesh eval suites schedule NAME --enable|--disable [--cron 7d]
 gratiamesh eval runs list [--suite NAME] [--status running]
 gratiamesh eval runs get|progress|results|wait|cancel ID
 gratiamesh eval prompt-improve start SUITE [--cycles 3] [--researcher-llm UUID] [--wait]
-gratiamesh eval prompt-improve list|get|cancel …
+gratiamesh eval prompt-improve list|get|cancel|accept ID
+# accept: applies best_prompt to agent (or --prompt / --cycle N)
 ```
 
 ## Config export / import

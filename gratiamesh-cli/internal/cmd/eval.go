@@ -19,8 +19,10 @@ var (
 	evalWait         bool
 	evalWaitTimeout  time.Duration
 	evalLimit        int
-	evalMaxCycles    int
+	evalMaxCycles     int
 	evalResearcherLLM string
+	evalAcceptPrompt  string
+	evalAcceptCycle   = -1
 )
 
 var evalCmd = &cobra.Command{
@@ -542,6 +544,28 @@ var evalPromptImproveCancelCmd = &cobra.Command{
 	},
 }
 
+var evalPromptImproveAcceptCmd = &cobra.Command{
+	Use:   "accept ID",
+	Short: "Apply best_prompt to the suite target agent (or LLM overrides)",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		c := newClient()
+		body := map[string]any{}
+		if strings.TrimSpace(evalAcceptPrompt) != "" {
+			body["prompt"] = strings.TrimSpace(evalAcceptPrompt)
+		}
+		if evalAcceptCycle >= 0 {
+			body["cycle_index"] = evalAcceptCycle
+		}
+		var raw map[string]any
+		if err := c.JSON(context.Background(), http.MethodPost, "/api/v1/eval/prompt-improve/"+strings.TrimSpace(args[0])+"/accept", body, &raw); err != nil {
+			die(err)
+		}
+		fmt.Println("Prompt accepted and applied to target")
+		printValue(raw)
+	},
+}
+
 func init() {
 	rootCmd.AddCommand(evalCmd)
 	evalCmd.AddCommand(evalDatasetsCmd)
@@ -579,6 +603,7 @@ func init() {
 	evalPromptImproveCmd.AddCommand(evalPromptImproveListCmd)
 	evalPromptImproveCmd.AddCommand(evalPromptImproveGetCmd)
 	evalPromptImproveCmd.AddCommand(evalPromptImproveCancelCmd)
+	evalPromptImproveCmd.AddCommand(evalPromptImproveAcceptCmd)
 	evalPromptImproveStartCmd.Flags().IntVar(&evalMaxCycles, "cycles", 3, "Improve cycles (1-8)")
 	evalPromptImproveStartCmd.Flags().StringVar(&evalResearcherLLM, "researcher-llm", "", "Researcher LLM UUID (optional)")
 	evalPromptImproveStartCmd.Flags().BoolVar(&evalWait, "wait", false, "Wait until the job finishes")
@@ -586,4 +611,6 @@ func init() {
 	evalPromptImproveListCmd.Flags().StringVar(&evalSuiteFilter, "suite", "", "Filter by suite NAME|ID")
 	evalPromptImproveListCmd.Flags().StringVar(&evalStatusFilter, "status", "", "Filter by status")
 	evalPromptImproveListCmd.Flags().IntVar(&evalLimit, "limit", 50, "Page size")
+	evalPromptImproveAcceptCmd.Flags().StringVar(&evalAcceptPrompt, "prompt", "", "Override prompt to apply (default: best_prompt)")
+	evalPromptImproveAcceptCmd.Flags().IntVar(&evalAcceptCycle, "cycle", -1, "Apply proposed_prompt from cycle index (-1 = best_prompt)")
 }
