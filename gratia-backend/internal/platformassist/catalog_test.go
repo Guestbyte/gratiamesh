@@ -75,6 +75,21 @@ func TestLoadCatalog(t *testing.T) {
 	if !seen["gm_token_quota_status"] || !seen["gm_check_token_quota"] {
 		t.Fatal("expected FinOps quota platform tools in catalog")
 	}
+	if !seen["gm_runtime_snapshot"] || !seen["gm_prometheus_query"] {
+		t.Fatal("expected gm_runtime_snapshot and gm_prometheus_query in catalog")
+	}
+	var runtimeAction, promAction string
+	for _, tool := range c.Tools {
+		switch tool.Name {
+		case "gm_runtime_snapshot":
+			runtimeAction = tool.Config.Action
+		case "gm_prometheus_query":
+			promAction = tool.Config.Action
+		}
+	}
+	if runtimeAction != "metrics.runtime_snapshot" || promAction != "metrics.prometheus_query" {
+		t.Fatalf("runtime/prom actions: %q %q", runtimeAction, promAction)
+	}
 	if !seen["gm_discover_tools"] {
 		t.Fatal("expected gm_discover_tools in catalog")
 	}
@@ -102,6 +117,12 @@ func TestLoadCatalog(t *testing.T) {
 	if !strings.Contains(c.Agent.SystemPrompt, "gm_emit_webhook_event") {
 		t.Fatal("system_prompt should mention gm_emit_webhook_event")
 	}
+	if !strings.Contains(c.Agent.SystemPrompt, "gm_runtime_snapshot") || !strings.Contains(c.Agent.SystemPrompt, "Diagnóstico de gargalos") {
+		t.Fatal("system_prompt should include bottleneck diagnosis playbook (gm_runtime_snapshot)")
+	}
+	if !strings.Contains(c.Agent.SystemPrompt, "gm_prometheus_query") {
+		t.Fatal("system_prompt should mention gm_prometheus_query")
+	}
 	var policy struct {
 		ToolCore []string `json:"tool_core"`
 	}
@@ -111,15 +132,20 @@ func TestLoadCatalog(t *testing.T) {
 	coreOK := false
 	updateCore := false
 	discoverCore := false
+	runtimeCore := false
+	promCore := false
 	for _, name := range policy.ToolCore {
-		if name == "gm_get_app_settings" {
+		switch name {
+		case "gm_get_app_settings":
 			coreOK = true
-		}
-		if name == "gm_update_app_settings" {
+		case "gm_update_app_settings":
 			updateCore = true
-		}
-		if name == "gm_discover_tools" {
+		case "gm_discover_tools":
 			discoverCore = true
+		case "gm_runtime_snapshot":
+			runtimeCore = true
+		case "gm_prometheus_query":
+			promCore = true
 		}
 	}
 	if !coreOK {
@@ -127,6 +153,9 @@ func TestLoadCatalog(t *testing.T) {
 	}
 	if !discoverCore {
 		t.Fatalf("tool_core missing gm_discover_tools: %v", policy.ToolCore)
+	}
+	if !runtimeCore || !promCore {
+		t.Fatalf("tool_core missing runtime/prometheus tools: %v", policy.ToolCore)
 	}
 	// update_app_settings stays available via alwaysKeep / discover; optional in core
 	_ = updateCore

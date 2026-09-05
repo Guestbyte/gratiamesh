@@ -76,6 +76,8 @@ func TestKnownActionsIncludesMetricsAndOps(t *testing.T) {
 	need := []string{
 		"dashboard.stats",
 		"metrics.overview",
+		"metrics.runtime_snapshot",
+		"metrics.prometheus_query",
 		"usage.by_llm",
 		"usage.by_user",
 		"usage.by_agent",

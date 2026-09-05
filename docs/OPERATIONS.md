@@ -112,9 +112,11 @@ make observability-down
 |-------|---------|
 | Scrape | Bearer `GRATIA_METRICS_SCRAPE_TOKEN` → `GET /metrics` en **api:8080** y **worker:9091** |
 | Auth humana | Sesión / `sl_*` con permiso `metrics.view` |
-| Dashboard | Official **GratiaMesh / Overview** (pulso) |
+| Dashboard | Official folder **GratiaMesh / Official**: Overview, CISO, FinOps, Education (Helm `files/observability/dashboards/`; `make observability-sync-dashboards`) |
 | Alertas | Reglas seed en Grafana UI (sin email/webhook en MVP) |
 | Operate | Botón Grafana si `GRATIA_GRAFANA_PUBLIC_URL` está set |
+| API env (opt-in) | `GRATIA_PROMETHEUS_URL` (cluster DNS) + `GRATIA_GRAFANA_PUBLIC_URL` cuando `observability.enabled` |
+| Assistant | `gm_runtime_snapshot` (pool/process/hints) · `gm_prometheus_query` (presets PromQL) · `gm_metrics_overview` (`grafana_url`) — boot via `platformassist.Ensure` |
 
 Bring-your-own: `observability.mode=external` + snippet de scrape + JSON en `deploy/observability/dashboards/`.
 
