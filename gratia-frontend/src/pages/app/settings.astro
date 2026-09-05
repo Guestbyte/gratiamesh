@@ -94,23 +94,30 @@ export const prerender = true;
   </div>
 
   <style>
-    .app-settings { max-width:720px; margin:0 auto; padding:2rem 1.5rem; }
-    .app-settings__head { display:flex; align-items:flex-end; justify-content:space-between; gap:1rem; margin-bottom:1.5rem; }
-    .app-settings__title { margin:0; font-size:1.6rem; font-weight:700; }
-    .app-settings__sub { margin:0.3rem 0 0; color:var(--text-muted); font-size:0.85rem; }
-    .app-settings__save { background:var(--accent); color:#fff; border:none; border-radius:10px; padding:0.6rem 1.1rem; font-weight:600; cursor:pointer; }
-    .app-settings__save:disabled { opacity:0.6; cursor:not-allowed; }
-    .app-settings__saved { color: var(--success, #30a46c); font-size:0.85rem; }
-    .app-settings__card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:1.25rem 1.5rem; margin-bottom:1rem; }
-    .app-settings__card h2 { margin:0 0 0.5rem; font-size:1rem; }
-    .app-settings__row { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:0.75rem 0; border-top:1px solid var(--border); }
-    .app-settings__row:first-of-type { border-top:none; }
-    .app-settings__row-label { display:flex; flex-direction:column; }
-    .app-settings__row-label span { font-size:0.9rem; font-weight:600; }
-    .app-settings__row-label small { color:var(--text-muted); font-size:0.78rem; }
+    .app-settings { max-width: 720px; margin: 0 auto; padding: 2rem 1.5rem; }
+    .app-settings__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+    .app-settings__title { margin: 0; font-size: 1.4rem; font-weight: 700; }
+    .app-settings__sub { margin: 0.3rem 0 0; color: var(--text-muted); font-size: 0.85rem; }
+    .app-settings__save {
+      background: var(--accent); color: #fff; border: none;
+      border-radius: var(--radius-sm);
+      padding: 0.55rem 1.05rem; font-weight: 600; cursor: pointer;
+      transition: background-color 0.15s var(--ease-standard), opacity 0.15s var(--ease-standard);
+    }
+    .app-settings__save:hover:not(:disabled) { background: var(--accent-hover); }
+    .app-settings__save:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+    .app-settings__save:disabled { opacity: 0.6; cursor: not-allowed; }
+    .app-settings__saved { color: var(--gm-success); font-size: 0.85rem; }
+    .app-settings__card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.25rem 1.5rem; margin-bottom: 1rem; }
+    .app-settings__card h2 { margin: 0 0 0.5rem; font-size: 0.95rem; }
+    .app-settings__row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 0; border-top: 1px solid var(--border); }
+    .app-settings__row:first-of-type { border-top: none; }
+    .app-settings__row-label { display: flex; flex-direction: column; }
+    .app-settings__row-label span { font-size: 0.9rem; font-weight: 600; }
+    .app-settings__row-label small { color: var(--text-muted); font-size: 0.78rem; }
     .app-settings__row-control { min-width: 200px; }
-    .app-radio { display:inline-flex; align-items:center; gap:0.35rem; margin-right:1rem; font-size:0.9rem; }
-    .app-settings__error { color:var(--danger, #e5484d); font-size:0.85rem; }
+    .app-radio { display: inline-flex; align-items: center; gap: 0.35rem; margin-right: 1rem; font-size: 0.9rem; }
+    .app-settings__error { color: var(--danger); font-size: 0.85rem; }
   </style>
 
   <script is:inline>
