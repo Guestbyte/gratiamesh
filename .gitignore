@@ -59,6 +59,7 @@ Untitled
 v2/
 # ... pero las páginas del admin v2 del frontend SÍ se versionan (fuente y embed)
 !gratia-frontend/src/pages/v2/
+!gratia-frontend/src/components/v2/
 !gratia-backend/internal/static/web/dist/v2/
 !gratia-frontend/e2e/v2/
 !gratia-frontend/public/lib/v2/
