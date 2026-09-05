@@ -86,33 +86,44 @@ func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
 	}
 
 	judgeModel := eval.ResolveJudgeChatModel(ctx, q, suite.JudgeLLMID)
-	needsLLMJudge := false
-	for _, j := range judges {
-		if j.Kind == eval.JudgeLLMAdherence {
-			needsLLMJudge = true
-			break
-		}
-	}
+	needsLLMJudge := eval.NeedsLLMJudge(judges)
 	if needsLLMJudge && judgeModel == nil {
-		log.Printf("[EvalRun] run_id=%s judge LLM missing; llm_adherence will fail soft", runID)
+		log.Printf("[EvalRun] run_id=%s judge LLM missing; llm judges will fail soft", runID)
 	}
 
-	if suite.TargetKind != eval.TargetKindAgent {
-		return finishFailed(ctx, q, runID, fmt.Errorf("target_kind=%s not implemented yet", suite.TargetKind))
-	}
-	if !suite.TargetAgentID.Valid {
-		return finishFailed(ctx, q, runID, fmt.Errorf("suite missing target_agent_id"))
-	}
-	agent, err := q.GetAgentByID(ctx, suite.TargetAgentID.UUID)
-	if err != nil {
-		return finishFailed(ctx, q, runID, fmt.Errorf("get agent: %w", err))
-	}
-	if !agent.Enabled {
-		return finishFailed(ctx, q, runID, fmt.Errorf("agent disabled"))
-	}
-	agent, err = eval.ApplyTargetOverrides(agent, suite.TargetOverrides)
-	if err != nil {
-		return finishFailed(ctx, q, runID, err)
+	var (
+		agentTarget *db.GratiaAgent
+		llmModel    *llmgateway.BifrostChatModel
+		llmRow      db.GratiaLLM
+		llmOverride eval.TargetOverridesSpec
+	)
+	switch suite.TargetKind {
+	case eval.TargetKindAgent:
+		if !suite.TargetAgentID.Valid {
+			return finishFailed(ctx, q, runID, fmt.Errorf("suite missing target_agent_id"))
+		}
+		agent, aerr := q.GetAgentByID(ctx, suite.TargetAgentID.UUID)
+		if aerr != nil {
+			return finishFailed(ctx, q, runID, fmt.Errorf("get agent: %w", aerr))
+		}
+		if !agent.Enabled {
+			return finishFailed(ctx, q, runID, fmt.Errorf("agent disabled"))
+		}
+		agent, aerr = eval.ApplyTargetOverrides(agent, suite.TargetOverrides)
+		if aerr != nil {
+			return finishFailed(ctx, q, runID, aerr)
+		}
+		agentTarget = &agent
+	case eval.TargetKindLLM:
+		model, llm, ov, lerr := eval.ResolveTargetLLM(ctx, q, suite)
+		if lerr != nil {
+			return finishFailed(ctx, q, runID, lerr)
+		}
+		llmModel = model
+		llmRow = llm
+		llmOverride = ov
+	default:
+		return finishFailed(ctx, q, runID, fmt.Errorf("target_kind=%s not supported", suite.TargetKind))
 	}
 
 	var (
@@ -172,7 +183,12 @@ func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
 			cctx, cancel := context.WithTimeout(gctx, caseTimeout)
 			defer cancel()
 
-			res := runOneCase(cctx, q, run, agent, judges, judgeModel, thresholds, row)
+			var res caseOutcome
+			if suite.TargetKind == eval.TargetKindLLM {
+				res = runOneCaseLLM(cctx, q, run, llmModel, llmRow, llmOverride, judges, judgeModel, thresholds, row)
+			} else {
+				res = runOneCaseAgent(cctx, q, run, *agentTarget, judges, judgeModel, thresholds, row)
+			}
 
 			mu.Lock()
 			defer mu.Unlock()
@@ -276,7 +292,7 @@ type caseOutcome struct {
 	InfraError bool
 }
 
-func runOneCase(
+func runOneCaseAgent(
 	ctx context.Context,
 	q *db.Queries,
 	run db.GratiaEvalRun,
@@ -333,7 +349,90 @@ func runOneCase(
 		"content": responseText,
 		"agent":   agent.Name,
 	})
+	return finishCaseJudges(ctx, q, run, row, query, expectedAnswer, expectedBehavior, responseText, respJSON, judges, judgeModel, thresholds, latency, tokens, cost, out)
+}
 
+func runOneCaseLLM(
+	ctx context.Context,
+	q *db.Queries,
+	run db.GratiaEvalRun,
+	model *llmgateway.BifrostChatModel,
+	llm db.GratiaLLM,
+	overrides eval.TargetOverridesSpec,
+	judges []eval.JudgeSpec,
+	judgeModel *llmgateway.BifrostChatModel,
+	thresholds eval.ThresholdsSpec,
+	row db.GratiaEvalDatasetRow,
+) caseOutcome {
+	start := time.Now()
+	query := extractQuery(row.Input)
+	expectedAnswer, expectedBehavior := extractExpected(row.Expected)
+	out := caseOutcome{}
+
+	if query == "" {
+		_ = persistResult(ctx, q, run.ID, row.ID, nil, nil, false, 0, 0, 0, "empty query")
+		out.InfraError = true
+		return out
+	}
+	if model == nil {
+		_ = persistResult(ctx, q, run.ID, row.ID, nil, nil, false, 0, 0, 0, "target llm unavailable")
+		out.InfraError = true
+		return out
+	}
+
+	msgs := make([]*schema.Message, 0, 2)
+	if sys := eval.EffectiveSystemPrompt(overrides); sys != "" {
+		msgs = append(msgs, &schema.Message{Role: schema.System, Content: sys})
+	}
+	msgs = append(msgs, &schema.Message{Role: schema.User, Content: query})
+
+	ctx, usageAcc := llmgateway.WithUsageAccumulator(ctx)
+	result, err := model.Generate(ctx, msgs)
+	latency := int(time.Since(start).Milliseconds())
+	tokens := 0
+	if usageAcc != nil {
+		tokens = int(usageAcc.PromptTokens + usageAcc.CompletionTokens)
+	}
+	cost := float64(tokens) * USDPerToken
+	out.Tokens = tokens
+	out.CostUSD = cost
+
+	if run.CreatedBy.Valid && tokens > 0 {
+		recordEvalUsageLLM(ctx, q, run, llm, usageAcc, latency)
+	}
+
+	if err != nil {
+		_ = persistResult(ctx, q, run.ID, row.ID, nil, nil, false, latency, tokens, cost, err.Error())
+		out.InfraError = true
+		return out
+	}
+
+	responseText := ""
+	if result != nil {
+		responseText = result.Content
+	}
+	respJSON, _ := json.Marshal(map[string]any{
+		"content": responseText,
+		"llm":     llm.Name,
+		"model":   llm.ModelName,
+	})
+	return finishCaseJudges(ctx, q, run, row, query, expectedAnswer, expectedBehavior, responseText, respJSON, judges, judgeModel, thresholds, latency, tokens, cost, out)
+}
+
+func finishCaseJudges(
+	ctx context.Context,
+	q *db.Queries,
+	run db.GratiaEvalRun,
+	row db.GratiaEvalDatasetRow,
+	query, expectedAnswer, expectedBehavior, responseText string,
+	respJSON []byte,
+	judges []eval.JudgeSpec,
+	judgeModel *llmgateway.BifrostChatModel,
+	thresholds eval.ThresholdsSpec,
+	latency, tokens int,
+	cost float64,
+	out caseOutcome,
+) caseOutcome {
 	in := eval.JudgeCaseInput{
 		Query:            query,
 		ExpectedAnswer:   expectedAnswer,
@@ -343,8 +442,8 @@ func runOneCase(
 	}
 	scores := eval.RunDeterministicJudges(judges, in)
 	for _, spec := range judges {
-		if spec.Kind == eval.JudgeLLMAdherence {
-			scores = append(scores, eval.ScoreLLMAdherence(ctx, judgeModel, spec, in))
+		if eval.IsLLMJudgeKind(spec.Kind) {
+			scores = append(scores, eval.ScoreLLMJudge(ctx, judgeModel, spec, in))
 		}
 	}
 	judgement := eval.AggregateCasePass(scores, thresholds.AdherenceMin)
@@ -352,6 +451,19 @@ func runOneCase(
 	_ = persistResult(ctx, q, run.ID, row.ID, respJSON, scoresJSON, judgement.Passed, latency, tokens, cost, "")
 	out.Passed = judgement.Passed
 	return out
+}
+
+func runOneCase(
+	ctx context.Context,
+	q *db.Queries,
+	run db.GratiaEvalRun,
+	agent db.GratiaAgent,
+	judges []eval.JudgeSpec,
+	judgeModel *llmgateway.BifrostChatModel,
+	thresholds eval.ThresholdsSpec,
+	row db.GratiaEvalDatasetRow,
+) caseOutcome {
+	return runOneCaseAgent(ctx, q, run, agent, judges, judgeModel, thresholds, row)
 }
 
 func persistResult(
@@ -426,6 +538,39 @@ func recordEvalUsage(
 		StatusCode: pgtype.Int4{Int32: 200, Valid: true},
 		Source:     "eval",
 		AgentID:    uuid.NullUUID{UUID: agent.ID, Valid: true},
+	})
+}
+
+func recordEvalUsageLLM(
+	ctx context.Context,
+	q *db.Queries,
+	run db.GratiaEvalRun,
+	llm db.GratiaLLM,
+	acc *llmgateway.UsageAccumulator,
+	latencyMs int,
+) {
+	if acc == nil || !run.CreatedBy.Valid {
+		return
+	}
+	meta, _ := json.Marshal(map[string]any{
+		"eval_run_id": run.ID.String(),
+		"suite_id":    run.SuiteID.String(),
+		"target":      "llm",
+	})
+	model := llmgateway.ModelLabel(llm.Provider, llm.ModelName, llm.Name)
+	_, _ = q.InsertUsageLog(ctx, db.InsertUsageLogParams{
+		UserID:     run.CreatedBy.UUID,
+		LLMID:      uuid.NullUUID{UUID: llm.ID, Valid: true},
+		ProviderID: uuid.NullUUID{},
+		Model:      model,
+		Operation:  "chat",
+		TokensIn:   acc.PromptTokens,
+		TokensOut:  acc.CompletionTokens,
+		LatencyMs:  pgtype.Int4{Int32: int32(latencyMs), Valid: latencyMs > 0},
+		Metadata:   meta,
+		StatusCode: pgtype.Int4{Int32: 200, Valid: true},
+		Source:     "eval",
+		AgentID:    uuid.NullUUID{},
 	})
 }
 

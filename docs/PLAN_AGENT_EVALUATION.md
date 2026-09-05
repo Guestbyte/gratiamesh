@@ -3,9 +3,9 @@
 > Investigación (MS Foundry) + propuesta de producto para GratiaMesh.  
 > **Estado:** MVP **cerrado** (Épicas 0–6) · **Fecha:** 2026-09-05  
 > **Alcance MVP:** batch offline, comparación vs última run, datasets versionados, LLM-as-judge parcial, UI Operate, soft gate agente.  
-> **Post-MVP:** Fases 3–4 (§5) + backlog producto §5.1 (CSV/template, gap analysis assistant, alertas email, schedule Nd, live progress + cancel).
+> **Post-MVP:** Fase 3 parcial ✅ (`target_kind=llm`, judge catalog + `llm_custom`) · import traces 📋 · Fase 4 continuous · backlog §5.1.
 
-**Refs:** [`PLAN_GOLDEN_DATASETS.md`](PLAN_GOLDEN_DATASETS.md) · [`PLAN_ARS_PRODUCT.md`](PLAN_ARS_PRODUCT.md) · [`PLAN_RETRIEVAL_TESTING_TOOL.md`](PLAN_RETRIEVAL_TESTING_TOOL.md) · [`PLAN_AGENT_VERSIONING.md`](PLAN_AGENT_VERSIONING.md) · [`INFORME_AGENT_RELIABILITY_SCORE_SOFIA_LIGHT.md`](INFORME_AGENT_RELIABILITY_SCORE_SOFIA_LIGHT.md) · `gratia-backend/internal/retrieval/eval_harness.go` · skill MS Foundry `observe` + `eval-datasets`
+**Refs:** [`PLAN_GOLDEN_DATASETS.md`](PLAN_GOLDEN_DATASETS.md) · [`PLAN_ARS_PRODUCT.md`](PLAN_ARS_PRODUCT.md) · [`PLAN_RETRIEVAL_TESTING_TOOL.md`](PLAN_RETRIEVAL_TESTING_TOOL.md) · [`PLAN_AGENT_VERSIONING.md`](PLAN_AGENT_VERSIONING.md) · [`PLAN_PROMPT_AUTO_IMPROVE.md`](PLAN_PROMPT_AUTO_IMPROVE.md) · [`INFORME_AGENT_RELIABILITY_SCORE_SOFIA_LIGHT.md`](INFORME_AGENT_RELIABILITY_SCORE_SOFIA_LIGHT.md) · `gratia-backend/internal/retrieval/eval_harness.go` · skill MS Foundry `observe` + `eval-datasets`
 
 ---
 
@@ -310,8 +310,8 @@ Matriz según convención repo (sin estimaciones temporales):
 | **2** | UI Operate Evaluation | ✅ | L | ~600 | medio | `eval-*.astro`, rail Operate | E2E 6 passed |
 | **2** | Schedule presets + ticker | ✅ | M | ~150 | medio | `00075`, `schedule_eval.go` | smoke schedule |
 | **2** | `usage_log` source=eval (+ soft gate) | ✅ | S | ~80 | bajo | usage + `soft_gate.go` | smoke LLM compare |
-| **3** | Target `llm` (completions only) | ⬜ | M | ~250 | medio | eval runner | parity playground |
-| **3** | Judge catalog extensible + custom prompt | ⬜ | M | ~200 | medio | eval judges | custom judge test |
+| **3** | Target `llm` (completions only) | ✅ | M | ~250 | medio | eval runner | parity playground |
+| **3** | Judge catalog extensible + custom prompt | ✅ | M | ~200 | medio | eval judges · `GET /eval/judges` | custom judge test |
 | **3** | Import desde traces / chat sessions | 📋 | L | ~400 | alto | eval + handlers | diferido |
 | **4** | Continuous eval (muestreo producción) | 📋 | XL | ~800+ | alto | jobs + middleware | Foundry continuous |
 | **4** | CI gate + export informe / CLI | ✅ parcial | M | ~200 | bajo | CLI + API | `gratiamesh eval suites run --wait` · `eval runs cancel` · export informe pendiente |

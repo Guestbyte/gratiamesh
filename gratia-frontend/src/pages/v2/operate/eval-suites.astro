@@ -115,6 +115,13 @@ export const prerender = true;
               <span x-text="t('eval.useLatest', 'Use latest dataset version at run time')"></span>
             </label>
             <label class="g2-field">
+              <span class="g2-field__label" x-text="t('eval.targetKind', 'Target kind')"></span>
+              <select class="g2-input g2-input--select" x-model="form.target_kind" data-testid="v2-eval-suites-form-target-kind">
+                <option value="agent" x-text="t('eval.targetKindAgent', 'Agent (tools + RAG)')"></option>
+                <option value="llm" x-text="t('eval.targetKindLlm', 'LLM completions only')"></option>
+              </select>
+            </label>
+            <label class="g2-field" x-show="form.target_kind === 'agent'">
               <span class="g2-field__label" x-text="t('eval.targetAgent', 'Target agent')"></span>
               <select class="g2-input g2-input--select" x-model="form.target_agent_id" data-testid="v2-eval-suites-form-agent">
                 <option value="" x-text="t('eval.selectAgent', 'Select agent…')"></option>
@@ -122,6 +129,16 @@ export const prerender = true;
                   <option :value="a.id" x-text="a.name"></option>
                 </template>
               </select>
+            </label>
+            <label class="g2-field" x-show="form.target_kind === 'llm'">
+              <span class="g2-field__label" x-text="t('eval.targetLlm', 'Target LLM')"></span>
+              <select class="g2-input g2-input--select" x-model="form.target_llm_id" data-testid="v2-eval-suites-form-llm">
+                <option value="" x-text="t('eval.selectLlm', 'Select LLM…')"></option>
+                <template x-for="l in llms" :key="l.id">
+                  <option :value="l.id" x-text="l.name || l.id"></option>
+                </template>
+              </select>
+              <span class="g2-field__hint" x-text="t('eval.targetLlmHint', 'No tools/RAG — single completion per case (optional system_prompt in overrides via API).')"></span>
             </label>
             <label class="g2-field">
               <span class="g2-field__label" x-text="t('eval.judgeLlm', 'Judge LLM (optional)')"></span>
@@ -154,7 +171,16 @@ export const prerender = true;
                   <span>llm_adherence</span>
                   <span class="g2-badge g2-badge--brand" x-show="form.judgeKinds.llm_adherence" x-text="t('eval.primary', 'primary')"></span>
                 </label>
+                <label style="display:flex;align-items:center;gap:0.4rem">
+                  <input type="checkbox" x-model="form.judgeKinds.llm_custom" />
+                  <span>llm_custom</span>
+                </label>
               </div>
+              <label class="g2-field" x-show="form.judgeKinds.llm_custom" style="margin-top:0.5rem">
+                <span class="g2-field__label" x-text="t('eval.customJudgePrompt', 'Custom judge system prompt')"></span>
+                <textarea class="g2-input" rows="4" x-model="form.customJudgePrompt" data-testid="v2-eval-suites-form-custom-judge"
+                  :placeholder="t('eval.customJudgePromptPh', 'Return JSON {\"score\":1-5,\"reason\":\"…\"} for your rubric…')"></textarea>
+              </label>
             </div>
 
             <div class="g2-field g2-field--span" data-testid="v2-eval-suites-form-thresholds">
@@ -245,7 +271,7 @@ export const prerender = true;
                 <dd x-text="detail?.use_latest_dataset_version ? t('common.yes', 'yes') : t('common.no', 'no')"></dd>
               </div>
               <div>
-                <dt x-text="t('eval.targetAgent', 'Target agent')"></dt>
+                <dt x-text="t('eval.target', 'Target')"></dt>
                 <dd x-text="targetLabel(detail)"></dd>
               </div>
               <div>
@@ -341,7 +367,7 @@ export const prerender = true;
 
   <script is:inline>
     document.addEventListener('alpine:init', () => {
-      const JUDGE_KINDS = ['exact_match', 'contains', 'similarity', 'llm_adherence'];
+      const JUDGE_KINDS = ['exact_match', 'contains', 'similarity', 'llm_adherence', 'llm_custom'];
 
       window.Alpine.data('g2EvalSuites', () => ({
         loading: true,
@@ -360,9 +386,10 @@ export const prerender = true;
         formError: '',
         form: {
           name: '', description: '', dataset_id: '', pinned_dataset_version_id: '',
-          use_latest_dataset_version: true, target_kind: 'agent', target_agent_id: '',
+          use_latest_dataset_version: true, target_kind: 'agent', target_agent_id: '', target_llm_id: '',
           judge_llm_id: '', schedule_enabled: false, schedule_cron: '7d',
-          judgeKinds: { exact_match: true, contains: true, similarity: true, llm_adherence: true },
+          judgeKinds: { exact_match: true, contains: true, similarity: true, llm_adherence: true, llm_custom: false },
+          customJudgePrompt: '',
           thresholds: { pass_rate_min: 0, adherence_min: 4, regression_delta_pp: 5 },
           budgets: { concurrency: 3, max_cost_usd: 10, timeout_per_case_sec: 120 },
         },
@@ -375,9 +402,10 @@ export const prerender = true;
         emptyForm() {
           return {
             name: '', description: '', dataset_id: '', pinned_dataset_version_id: '',
-            use_latest_dataset_version: true, target_kind: 'agent', target_agent_id: '',
+            use_latest_dataset_version: true, target_kind: 'agent', target_agent_id: '', target_llm_id: '',
             judge_llm_id: '', schedule_enabled: false, schedule_cron: '7d',
-            judgeKinds: { exact_match: true, contains: true, similarity: true, llm_adherence: true },
+            judgeKinds: { exact_match: true, contains: true, similarity: true, llm_adherence: true, llm_custom: false },
+            customJudgePrompt: '',
             thresholds: { pass_rate_min: 0, adherence_min: 4, regression_delta_pp: 5 },
             budgets: { concurrency: 3, max_cost_usd: 10, timeout_per_case_sec: 120 },
           };
@@ -415,11 +443,13 @@ export const prerender = true;
         },
         targetLabel(row) {
           if (!row) return '—';
-          if (row.target_kind === 'agent') {
-            const a = this.agents.find((x) => x.id === row.target_agent_id);
-            return a ? a.name : (row.target_agent_id || 'agent');
+          if (row.target_kind === 'llm') {
+            const l = this.llms.find((x) => x.id === row.target_llm_id);
+            const name = l ? (l.name || l.id) : (row.target_llm_id || 'llm');
+            return this.t('eval.targetKindLlmShort', 'LLM') + ' · ' + name;
           }
-          return row.target_kind + (row.target_llm_id ? ' · ' + row.target_llm_id.slice(0, 8) : '');
+          const a = this.agents.find((x) => x.id === row.target_agent_id);
+          return a ? a.name : (row.target_agent_id || 'agent');
         },
         datasetName(id) {
           if (!id) return '—';
@@ -453,7 +483,7 @@ export const prerender = true;
           return v == null || v === '' ? '—' : String(v);
         },
         judgeKindsFrom(raw) {
-          const kinds = { exact_match: false, contains: false, similarity: false, llm_adherence: false };
+          const kinds = { exact_match: false, contains: false, similarity: false, llm_adherence: false, llm_custom: false };
           const arr = this.parseJson(raw);
           if (Array.isArray(arr) && arr.length) {
             arr.forEach((j) => {
@@ -462,12 +492,27 @@ export const prerender = true;
             });
             return kinds;
           }
-          return { exact_match: true, contains: true, similarity: true, llm_adherence: true };
+          return { exact_match: true, contains: true, similarity: true, llm_adherence: true, llm_custom: false };
+        },
+        customJudgePromptFrom(raw) {
+          const arr = this.parseJson(raw);
+          if (!Array.isArray(arr)) return '';
+          const custom = arr.find((j) => (j.kind || j.name) === 'llm_custom');
+          const cfg = custom && custom.config;
+          return (cfg && cfg.system_prompt) ? String(cfg.system_prompt) : '';
         },
         buildJudgesPayload() {
           const selected = JUDGE_KINDS.filter((k) => this.form.judgeKinds[k]);
-          const primary = selected.includes('llm_adherence') ? 'llm_adherence' : selected[0];
-          return selected.map((k) => ({ kind: k, name: k, primary: k === primary }));
+          const primary = selected.includes('llm_adherence')
+            ? 'llm_adherence'
+            : (selected.includes('llm_custom') ? 'llm_custom' : selected[0]);
+          return selected.map((k) => {
+            const j = { kind: k, name: k, primary: k === primary };
+            if (k === 'llm_custom') {
+              j.config = { system_prompt: (this.form.customJudgePrompt || '').trim() };
+            }
+            return j;
+          });
         },
 
         async boot() {
@@ -563,12 +608,14 @@ export const prerender = true;
             dataset_id: row.dataset_id || '',
             pinned_dataset_version_id: row.pinned_dataset_version_id || '',
             use_latest_dataset_version: !!row.use_latest_dataset_version,
-            target_kind: 'agent',
+            target_kind: row.target_kind === 'llm' ? 'llm' : 'agent',
             target_agent_id: row.target_agent_id || '',
+            target_llm_id: row.target_llm_id || '',
             judge_llm_id: row.judge_llm_id || '',
             schedule_enabled: !!row.schedule_enabled,
             schedule_cron: this.normalizeSchedule(row.schedule_cron),
             judgeKinds: this.judgeKindsFrom(row.judges),
+            customJudgePrompt: this.customJudgePromptFrom(row.judges),
             thresholds: {
               pass_rate_min: th.pass_rate_min != null ? Number(th.pass_rate_min) : 0,
               adherence_min: th.adherence_min != null ? Number(th.adherence_min) : 4,
@@ -605,13 +652,22 @@ export const prerender = true;
             this.formError = this.t('eval.datasetVersionRequired', 'Dataset and pinned version are required');
             return;
           }
-          if (!this.form.target_agent_id) {
+          const kind = this.form.target_kind === 'llm' ? 'llm' : 'agent';
+          if (kind === 'agent' && !this.form.target_agent_id) {
             this.formError = this.t('eval.agentRequired', 'Target agent is required');
+            return;
+          }
+          if (kind === 'llm' && !this.form.target_llm_id) {
+            this.formError = this.t('eval.llmRequired', 'Target LLM is required');
             return;
           }
           const judges = this.buildJudgesPayload();
           if (!judges.length) {
             this.formError = this.t('eval.judgesRequired', 'Select at least one judge');
+            return;
+          }
+          if (this.form.judgeKinds.llm_custom && !(this.form.customJudgePrompt || '').trim()) {
+            this.formError = this.t('eval.customJudgePromptRequired', 'Custom judge system prompt is required');
             return;
           }
           this.saving = true;
@@ -622,8 +678,9 @@ export const prerender = true;
               dataset_id: this.form.dataset_id,
               pinned_dataset_version_id: this.form.pinned_dataset_version_id,
               use_latest_dataset_version: !!this.form.use_latest_dataset_version,
-              target_kind: 'agent',
-              target_agent_id: this.form.target_agent_id,
+              target_kind: kind,
+              target_agent_id: kind === 'agent' ? this.form.target_agent_id : '',
+              target_llm_id: kind === 'llm' ? this.form.target_llm_id : '',
               judge_llm_id: this.form.judge_llm_id || '',
               judges,
               thresholds: {

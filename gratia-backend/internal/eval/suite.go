@@ -14,10 +14,11 @@ const (
 
 // Judge kinds (MVP + schema extensibility).
 const (
-	JudgeExactMatch    = "exact_match"
-	JudgeContains      = "contains"
-	JudgeSimilarity    = "similarity"
-	JudgeLLMAdherence  = "llm_adherence"
+	JudgeExactMatch   = "exact_match"
+	JudgeContains     = "contains"
+	JudgeSimilarity   = "similarity"
+	JudgeLLMAdherence = "llm_adherence"
+	JudgeLLMCustom    = "llm_custom"
 )
 
 // Budget / threshold defaults (grill §9.10 / §9.12).
@@ -108,6 +109,7 @@ var validJudgeKinds = map[string]struct{}{
 	JudgeContains:     {},
 	JudgeSimilarity:   {},
 	JudgeLLMAdherence: {},
+	JudgeLLMCustom:    {},
 }
 
 // NormalizeSuite applies defaults and validates suite fields.
@@ -161,6 +163,17 @@ func NormalizeSuite(in *SuiteInput) error {
 		}
 		if j.Name == "" {
 			j.Name = j.Kind
+		}
+		if j.Kind == JudgeLLMCustom {
+			prompt := ""
+			if j.Config != nil {
+				if p, ok := j.Config["system_prompt"].(string); ok {
+					prompt = strings.TrimSpace(p)
+				}
+			}
+			if prompt == "" {
+				return fmt.Errorf("judge llm_custom requires config.system_prompt")
+			}
 		}
 		if j.Primary {
 			primaryCount++

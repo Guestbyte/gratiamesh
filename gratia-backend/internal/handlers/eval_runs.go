@@ -177,8 +177,16 @@ func StartEvalSuiteRun(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		snapshot = eval.BuildTargetSnapshot(agent)
+	} else if suite.TargetKind == eval.TargetKindLLM {
+		_, llm, ov, lerr := eval.ResolveTargetLLM(r.Context(), queries, suite)
+		if lerr != nil {
+			httpx.WriteError(w, http.StatusBadRequest, lerr.Error())
+			return
+		}
+		snapshot = eval.BuildLLMTargetSnapshot(llm, ov)
 	} else {
-		snapshot = []byte(`{"target_kind":"llm"}`)
+		httpx.WriteError(w, http.StatusBadRequest, "unsupported target_kind")
+		return
 	}
 
 	run, err := queries.CreateEvalRun(r.Context(), db.CreateEvalRunParams{

@@ -126,7 +126,7 @@ func AggregateCasePass(scores []JudgeScore, adherenceMin float64) CaseJudgement 
 		}
 		hasGate = true
 		ok := s.Passed
-		if s.Kind == JudgeLLMAdherence {
+		if IsLLMJudgeKind(s.Kind) {
 			ok = s.Score >= adherenceMin
 			// Reflect pass on primary adherence using threshold.
 			s.Passed = ok
@@ -144,11 +144,11 @@ func AggregateCasePass(scores []JudgeScore, adherenceMin float64) CaseJudgement 
 			}
 		}
 	}
-	// Rewrite adherence Passed in slice for persistence.
+	// Rewrite LLM judge Passed in slice for persistence.
 	out := make([]JudgeScore, len(scores))
 	copy(out, scores)
 	for i := range out {
-		if out[i].Kind == JudgeLLMAdherence && (out[i].Primary || out[i].Required) {
+		if IsLLMJudgeKind(out[i].Kind) && (out[i].Primary || out[i].Required) {
 			out[i].Passed = out[i].Score >= adherenceMin
 		}
 	}

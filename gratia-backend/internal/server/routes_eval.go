@@ -14,6 +14,19 @@ func (s *Server) registerEvalRoutes(deps routeDeps) {
 	idParam := docs.PathParam("id", "Eval dataset UUID")
 	vidParam := docs.PathParam("vid", "Eval dataset version UUID")
 
+	s.registerRoute(http.MethodGet, "/api/v1/eval/judges", deps.withPerm("eval.read")(http.HandlerFunc(handlers.ListEvalJudges)), &docs.Route{
+		Summary:     "List eval judge catalog",
+		Description: "Built-in judge kinds including llm_custom with config.system_prompt.",
+		OperationID: "listEvalJudges",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Judge catalog", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
 	s.registerRoute(http.MethodGet, "/api/v1/eval/datasets", deps.withPerm("eval.read")(http.HandlerFunc(handlers.ListEvalDatasets)), &docs.Route{
 		Summary:     "List eval datasets",
 		Description: "Admin evaluation datasets (versioned Q&A corpora).",
