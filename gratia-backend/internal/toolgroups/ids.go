@@ -22,6 +22,7 @@ var writePrefixes = []string{
 	"gm_reindex_", "gm_retry_", "gm_cancel_", "gm_sync_",
 	"gm_publish_", "gm_deploy_", "gm_stop_", "gm_restart_", "gm_test_", "gm_probe_",
 	"gm_rotate_", "gm_emit_",
+	"gm_start_", "gm_schedule_", "gm_compare_",
 }
 
 // PlatformGroupForName returns the system platform group for gm_* tools.

@@ -984,6 +984,8 @@
     "enableRateLimitHint": "Se aplica globalmente a las peticiones de la API.",
     "requestsPerMinute": "Peticiones por minuto",
     "requestsPerMinuteHint": "Cupo por IP una vez activado.",
+    "evalHardGate": "Hard gate de eval",
+    "evalHardGateHint": "Bloquea actualizar agentes (HTTP 409) si la suite vinculada falla los umbrales soft-gate.",
     "maxConcurrentLlm": "Máx. llamadas LLM concurrentes",
     "maxConcurrentLlmHint": "Peticiones upstream enviadas a Bifrost a la vez.",
     "maxConcurrentJobs": "Máx. trabajos concurrentes",

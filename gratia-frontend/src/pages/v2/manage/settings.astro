@@ -196,6 +196,18 @@ export const prerender = true;
                 <input x-model.number="form.rate_limit_per_minute" type="number" min="1" class="g2-input g2-input--num" data-testid="v2-settings-rate-rpm" />
               </div>
             </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.evalHardGate">Eval hard gate</span>
+                <small data-i18n="settings.evalHardGateHint">Block agent updates (HTTP 409) when the linked eval suite fails soft-gate thresholds.</small>
+              </div>
+              <div class="g2-row__control">
+                <label class="g2-switch">
+                  <input type="checkbox" x-model="form.eval_hard_gate_enabled" data-testid="v2-settings-eval-hard-gate" />
+                  <span class="g2-switch__track" aria-hidden="true"></span>
+                </label>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -742,6 +754,7 @@ export const prerender = true;
             dashboard_stats_hours: n(this.form.dashboard_stats_hours, 24),
             rate_limit_enabled: !!this.form.rate_limit_enabled,
             rate_limit_per_minute: n(this.form.rate_limit_per_minute, 60),
+            eval_hard_gate_enabled: !!this.form.eval_hard_gate_enabled,
             max_concurrent_upstream: n(this.form.max_concurrent_upstream, 8),
             max_concurrent_jobs: n(this.form.max_concurrent_jobs, 4),
             job_retention_days: n(this.form.job_retention_days, 60),

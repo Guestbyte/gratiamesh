@@ -45,6 +45,7 @@ type AppSettingsResponse struct {
 	ExtractionMaxBytes    int64           `json:"extraction_max_bytes"`
 	EntityExtractionLLMID string          `json:"entity_extraction_llm_id,omitempty"`
 	DefaultEvalJudgeLLMID string          `json:"default_eval_judge_llm_id,omitempty"`
+	EvalHardGateEnabled   bool            `json:"eval_hard_gate_enabled"`
 	AutoscalingConfig     json.RawMessage `json:"autoscaling_config"`
 	BrandTheme            json.RawMessage `json:"brand_theme,omitempty"`
 	ShowPoweredBy         bool            `json:"show_powered_by"`
@@ -86,6 +87,7 @@ func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
 		AutoscalingConfig:         autoscalingConfigFromRow(row),
 		BrandTheme:                emptyJSONB(row.BrandTheme),
 		ShowPoweredBy:             row.ShowPoweredBy,
+		EvalHardGateEnabled:       row.EvalHardGateEnabled,
 	}
 	if row.ExtractionOcrLLMID.Valid {
 		resp.ExtractionOCRLLMID = row.ExtractionOcrLLMID.UUID.String()

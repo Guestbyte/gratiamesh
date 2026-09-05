@@ -50,6 +50,27 @@ func requireAdmin(ctx context.Context, queries *db.Queries) error {
 	return nil
 }
 
+func requirePerm(ctx context.Context, queries *db.Queries, code string) error {
+	uid, err := auth.CurrentUserID(ctx)
+	if err != nil {
+		return fmt.Errorf("%s required: not authenticated", code)
+	}
+	id, err := uuid.Parse(uid)
+	if err != nil {
+		return fmt.Errorf("%s required: invalid user", code)
+	}
+	user, err := queries.GetUserByID(ctx, id)
+	if err != nil || !user.Enabled {
+		return fmt.Errorf("%s required: user not found", code)
+	}
+	svc := rbac.New(queries)
+	ok, err := svc.HasPermission(ctx, id, code)
+	if err != nil || !ok {
+		return fmt.Errorf("%s required", code)
+	}
+	return nil
+}
+
 func requireConfirm(v bool, what string) error {
 	if !v {
 		return fmt.Errorf("%s requires confirm=true", what)

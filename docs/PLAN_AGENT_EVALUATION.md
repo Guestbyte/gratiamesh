@@ -363,7 +363,7 @@ Import acepta: JSONL, CSV (`query`, `expected_answer`, `expected_behavior`), exp
 | 1 | Target MVP | **D** — agente primero; schema `target_kind` listo; LLM-only en Fase 3 |
 | 2 | Dataset rows storage | **A** — solo PostgreSQL; límite recomendado en UI (ver §9.1) |
 | 3 | Judges MVP | **D** — MVP: deterministas + 1 `llm_adherence`; Fase 3: catálogo extensible; schema `judges[]` desde día 1 |
-| 4 | Gating publish | **B** — warning soft al guardar agente si suite vinculada falla umbral; hard gate (C) diferido a Fase 2 |
+| 4 | Gating publish | **B+C** — soft warning al guardar; hard gate opcional vía `app_settings.eval_hard_gate_enabled` (409) |
 | 5 | Nombre UI | **D** — menú **Evaluation**; entidades Eval Dataset / Suite / Run; CTA "Run evaluation"; API `/api/v1/eval/…` |
 | 6 | Invocación agente | **D** — ephemeral `agentrun` por fila; sin chat sessions; trace vía `eval_run_results` + `usage_log` (`source=eval`) |
 | 7 | Baseline comparison | **C** — última run `completed` con mismo `dataset_version_id`; sin baseline en primera run; pin manual (D) → Fase 2 |
@@ -402,7 +402,10 @@ Mensaje UI sugerido: *"Recomendado: ≤500 casos por versión. Máximo: 5 000. P
 
 - Campo opcional en agente: `eval_suite_id` (FK a suite de regresión).
 - Al **PATCH/PUT agente**: si suite vinculada existe y última run `completed` tiene `pass_rate < thresholds.pass_rate_min` (o métrica principal configurada) → modal `window.sofiaConfirm` con mensaje de advertencia; **no bloquea** el save.
-- Hard gate global (`app_settings`) → Fase 2 / ARS-3.
+- Hard gate global (`app_settings.eval_hard_gate_enabled`) → ✅ (UpdateAgent 409 when linked suite soft-gate fails).
+- Platform write tools: `gm_start_eval_suite_run`, `gm_schedule_eval_suite`, `gm_compare_eval_run` (+ `eval.read`/`eval.manage` on eval gm_*).
+- Suite `target_overrides.llm_id` (and prompt/temperature) applied in runner + snapshots.
+- Prometheus: `gratiamesh_eval_runs_total`, `gratiamesh_eval_cases_total`.
 
 ### 9.12 Concurrencia y coste (decisión D)
 

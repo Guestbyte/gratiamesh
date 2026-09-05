@@ -171,6 +171,11 @@ func StartEvalSuiteRun(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusBadRequest, "target agent not found")
 			return
 		}
+		agent, aerr = eval.ApplyTargetOverrides(agent, suite.TargetOverrides)
+		if aerr != nil {
+			httpx.WriteError(w, http.StatusBadRequest, aerr.Error())
+			return
+		}
 		snapshot = eval.BuildTargetSnapshot(agent)
 	} else {
 		snapshot = []byte(`{"target_kind":"llm"}`)
