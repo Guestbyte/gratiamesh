@@ -392,6 +392,8 @@ func (r *Runner) workerFor(kind string) func(context.Context, *Job) error {
 		return (&WebhookDeliveryWorker{Queries: r.Queries}).Work
 	case KindEvalRun:
 		return (&EvalRunWorker{Queries: r.Queries}).Work
+	case KindPromptImprove:
+		return (&PromptImproveWorker{Queries: r.Queries}).Work
 	default:
 		return nil
 	}

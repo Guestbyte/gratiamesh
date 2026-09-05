@@ -427,6 +427,72 @@
       }
     },
     {
+      "name": "gm_start_prompt_improve",
+      "description": "Start eval-driven system prompt auto-improve for a suite. Does NOT mutate the agent; returns advisory best_prompt. Requires confirm=true and eval.manage. Optional max_cycles (1-8) and researcher_llm_id.",
+      "enabled": true,
+      "config": {
+        "action": "eval.prompt_improve.start",
+        "input_schema": {
+          "type": "object",
+          "required": ["confirm"],
+          "properties": {
+            "confirm": { "type": "boolean" },
+            "id": { "type": "string", "description": "Suite UUID" },
+            "name": { "type": "string", "description": "Exact suite name" },
+            "max_cycles": { "type": "integer", "description": "Improve cycles 1-8 (default 3)" },
+            "researcher_llm_id": { "type": "string", "description": "Optional researcher LLM UUID" }
+          }
+        }
+      }
+    },
+    {
+      "name": "gm_get_prompt_improve",
+      "description": "Get a prompt-improve job by id (status, cycles, best_prompt). Requires eval.read.",
+      "enabled": true,
+      "config": {
+        "action": "eval.prompt_improve.get",
+        "input_schema": {
+          "type": "object",
+          "required": ["id"],
+          "properties": {
+            "id": { "type": "string", "description": "Prompt-improve job UUID" }
+          }
+        }
+      }
+    },
+    {
+      "name": "gm_list_prompt_improve",
+      "description": "List prompt-improve jobs. Optional suite_id and status filters. Requires eval.read.",
+      "enabled": true,
+      "config": {
+        "action": "eval.prompt_improve.list",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "suite_id": { "type": "string" },
+            "status": { "type": "string" },
+            "limit": { "type": "integer" }
+          }
+        }
+      }
+    },
+    {
+      "name": "gm_cancel_prompt_improve",
+      "description": "Cancel a pending/running prompt-improve job. Requires confirm=true and eval.manage.",
+      "enabled": true,
+      "config": {
+        "action": "eval.prompt_improve.cancel",
+        "input_schema": {
+          "type": "object",
+          "required": ["confirm", "id"],
+          "properties": {
+            "confirm": { "type": "boolean" },
+            "id": { "type": "string" }
+          }
+        }
+      }
+    },
+    {
       "name": "gm_list_llms",
       "description": "List LLMs (id, name, provider, modelName, enabled). Never returns API keys.",
       "enabled": true,
@@ -3603,9 +3669,11 @@
         "gm_webhooks_summary",
         "gm_emit_webhook_event",
         "gm_list_webhook_events",
-        "gm_list_eval_suites",
+		"gm_list_eval_suites",
         "gm_list_eval_runs",
-        "gm_get_eval_run"
+        "gm_get_eval_run",
+        "gm_start_prompt_improve",
+        "gm_get_prompt_improve"
       ],
       "tool_top_k": 8
     }

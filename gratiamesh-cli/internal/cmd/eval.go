@@ -19,6 +19,8 @@ var (
 	evalWait         bool
 	evalWaitTimeout  time.Duration
 	evalLimit        int
+	evalMaxCycles    int
+	evalResearcherLLM string
 )
 
 var evalCmd = &cobra.Command{
@@ -442,11 +444,110 @@ var evalRunsWaitCmd = &cobra.Command{
 	},
 }
 
+var evalPromptImproveCmd = &cobra.Command{
+	Use:   "prompt-improve",
+	Short: "Eval-driven system prompt auto-improve (does not mutate agents)",
+}
+
+var evalPromptImproveStartCmd = &cobra.Command{
+	Use:   "start SUITE",
+	Short: "Start prompt-improve for a suite (NAME|ID)",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		c := newClient()
+		suiteID := resolveEvalSuiteID(args[0])
+		body := map[string]any{"max_cycles": evalMaxCycles}
+		if strings.TrimSpace(evalResearcherLLM) != "" {
+			body["researcher_llm_id"] = strings.TrimSpace(evalResearcherLLM)
+		}
+		var out map[string]any
+		if err := c.JSON(context.Background(), http.MethodPost, "/api/v1/eval/suites/"+suiteID+"/prompt-improve", body, &out); err != nil {
+			die(err)
+		}
+		id := field(out, "id")
+		fmt.Println("Prompt-improve queued", shortID(id), "(agent not mutated)")
+		printValue(out)
+		if !evalWait {
+			return
+		}
+		if id == "" {
+			dief("response missing id")
+		}
+		fmt.Println("Waiting for prompt-improve to finish...")
+		err := c.PollUntil(context.Background(), "/api/v1/eval/prompt-improve/"+id, 3*time.Second, evalWaitTimeout, func(body []byte) bool {
+			var prog map[string]any
+			if json.Unmarshal(body, &prog) != nil {
+				return false
+			}
+			st := field(prog, "status")
+			fmt.Fprintf(cmd.ErrOrStderr(), "prompt-improve: status=%s best_pass_rate=%s\n",
+				st, field(prog, "best_pass_rate"))
+			return st == "completed" || st == "failed" || st == "cancelled"
+		})
+		if err != nil {
+			die(err)
+		}
+		var final any
+		_ = c.GetJSON(context.Background(), "/api/v1/eval/prompt-improve/"+id, &final)
+		printValue(final)
+	},
+}
+
+var evalPromptImproveListCmd = &cobra.Command{
+	Use:   "list",
+	Short: "List prompt-improve jobs",
+	Run: func(cmd *cobra.Command, args []string) {
+		c := newClient()
+		q := url.Values{}
+		q.Set("limit", fmt.Sprintf("%d", evalLimit))
+		if evalSuiteFilter != "" {
+			q.Set("suite_id", resolveEvalSuiteID(evalSuiteFilter))
+		}
+		if evalStatusFilter != "" {
+			q.Set("status", evalStatusFilter)
+		}
+		var raw any
+		if err := c.GetJSON(context.Background(), "/api/v1/eval/prompt-improve?"+q.Encode(), &raw); err != nil {
+			die(err)
+		}
+		printValue(raw)
+	},
+}
+
+var evalPromptImproveGetCmd = &cobra.Command{
+	Use:   "get ID",
+	Short: "Get prompt-improve job",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		c := newClient()
+		var raw any
+		if err := c.GetJSON(context.Background(), "/api/v1/eval/prompt-improve/"+strings.TrimSpace(args[0]), &raw); err != nil {
+			die(err)
+		}
+		printValue(raw)
+	},
+}
+
+var evalPromptImproveCancelCmd = &cobra.Command{
+	Use:   "cancel ID",
+	Short: "Cancel a prompt-improve job",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		c := newClient()
+		var raw map[string]any
+		if err := c.JSON(context.Background(), http.MethodPost, "/api/v1/eval/prompt-improve/"+strings.TrimSpace(args[0])+"/cancel", map[string]any{}, &raw); err != nil {
+			die(err)
+		}
+		printValue(raw)
+	},
+}
+
 func init() {
 	rootCmd.AddCommand(evalCmd)
 	evalCmd.AddCommand(evalDatasetsCmd)
 	evalCmd.AddCommand(evalSuitesCmd)
 	evalCmd.AddCommand(evalRunsCmd)
+	evalCmd.AddCommand(evalPromptImproveCmd)
 
 	evalDatasetsCmd.AddCommand(evalDatasetsListCmd)
 	evalDatasetsCmd.AddCommand(evalDatasetsGetCmd)
@@ -473,4 +574,16 @@ func init() {
 	evalRunsListCmd.Flags().StringVar(&evalStatusFilter, "status", "", "Filter by status")
 	evalRunsListCmd.Flags().IntVar(&evalLimit, "limit", 50, "Page size")
 	evalRunsWaitCmd.Flags().DurationVar(&evalWaitTimeout, "timeout", 30*time.Minute, "Timeout")
+
+	evalPromptImproveCmd.AddCommand(evalPromptImproveStartCmd)
+	evalPromptImproveCmd.AddCommand(evalPromptImproveListCmd)
+	evalPromptImproveCmd.AddCommand(evalPromptImproveGetCmd)
+	evalPromptImproveCmd.AddCommand(evalPromptImproveCancelCmd)
+	evalPromptImproveStartCmd.Flags().IntVar(&evalMaxCycles, "cycles", 3, "Improve cycles (1-8)")
+	evalPromptImproveStartCmd.Flags().StringVar(&evalResearcherLLM, "researcher-llm", "", "Researcher LLM UUID (optional)")
+	evalPromptImproveStartCmd.Flags().BoolVar(&evalWait, "wait", false, "Wait until the job finishes")
+	evalPromptImproveStartCmd.Flags().DurationVar(&evalWaitTimeout, "timeout", 60*time.Minute, "Timeout for --wait")
+	evalPromptImproveListCmd.Flags().StringVar(&evalSuiteFilter, "suite", "", "Filter by suite NAME|ID")
+	evalPromptImproveListCmd.Flags().StringVar(&evalStatusFilter, "status", "", "Filter by status")
+	evalPromptImproveListCmd.Flags().IntVar(&evalLimit, "limit", 50, "Page size")
 }

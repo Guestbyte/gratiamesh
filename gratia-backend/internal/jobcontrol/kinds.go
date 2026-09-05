@@ -28,4 +28,5 @@ var KnownKinds = []KindMeta{
 	{Kind: "ExportConfigJob", Description: "Build config definition bundle and store under exports/ prefix"},
 	{Kind: "WebhookDeliveryJob", Description: "Signed outbound webhook HTTP delivery"},
 	{Kind: "EvalRunJob", Description: "Execute eval suite: agentrun per case + judges + summary"},
+	{Kind: "PromptImproveJob", Description: "Eval-driven system prompt auto-improve cycles (no agent mutation)"},
 }

@@ -113,11 +113,17 @@ func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
 		if aerr != nil {
 			return finishFailed(ctx, q, runID, aerr)
 		}
+		if sp, ok := eval.SystemPromptFromSnapshot(run.TargetSnapshot); ok {
+			agent.SystemPrompt = pgtype.Text{String: sp, Valid: true}
+		}
 		agentTarget = &agent
 	case eval.TargetKindLLM:
 		model, llm, ov, lerr := eval.ResolveTargetLLM(ctx, q, suite)
 		if lerr != nil {
 			return finishFailed(ctx, q, runID, lerr)
+		}
+		if sp, ok := eval.SystemPromptFromSnapshot(run.TargetSnapshot); ok {
+			ov.SystemPrompt = &sp
 		}
 		llmModel = model
 		llmRow = llm

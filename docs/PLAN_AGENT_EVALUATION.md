@@ -314,7 +314,8 @@ Matriz según convención repo (sin estimaciones temporales):
 | **3** | Judge catalog extensible + custom prompt | ✅ | M | ~200 | medio | eval judges · `GET /eval/judges` | custom judge test |
 | **3** | Import desde traces / chat sessions | 📋 | L | ~400 | alto | eval + handlers | diferido |
 | **4** | Continuous eval (muestreo producción) | 📋 | XL | ~800+ | alto | jobs + middleware | Foundry continuous |
-| **4** | CI gate + export informe / CLI | ✅ parcial | M | ~200 | bajo | CLI + API | `gratiamesh eval suites run --wait` · `eval runs cancel` · export informe pendiente |
+| **4** | CI gate + export informe / CLI | ✅ parcial | M | ~200 | bajo | CLI + API | `gratiamesh eval suites run --wait` · `eval runs cancel` · `eval prompt-improve` · export informe pendiente |
+| — | Prompt auto-improve (eval-driven) | ✅ MVP | L | ~1k | medio | `promptimprove/`, UI, CLI | [`PLAN_PROMPT_AUTO_IMPROVE.md`](PLAN_PROMPT_AUTO_IMPROVE.md) · no muta agente |
 
 **MVP cerrado = Fases 0–2 / Épicas 0–6** (batch agent eval, versionado datasets, comparación, schedule, UI, soft gate).
 

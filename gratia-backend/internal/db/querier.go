@@ -16,6 +16,7 @@ type Querier interface {
 	AddAgentToolGroup(ctx context.Context, arg AddAgentToolGroupParams) error
 	AddRolePermissionByCode(ctx context.Context, arg AddRolePermissionByCodeParams) error
 	AssignUserRole(ctx context.Context, arg AssignUserRoleParams) error
+	AttachEvalPromptImproveJobID(ctx context.Context, arg AttachEvalPromptImproveJobIDParams) (GratiaEvalPromptImproveJob, error)
 	AttachEvalRunJobID(ctx context.Context, arg AttachEvalRunJobIDParams) (GratiaEvalRun, error)
 	AutoscalingEventsOutcomeSummary(ctx context.Context) ([]AutoscalingEventsOutcomeSummaryRow, error)
 	AutoscalingEventsSummary(ctx context.Context) ([]AutoscalingEventsSummaryRow, error)
@@ -71,6 +72,7 @@ type Querier interface {
 	CountEnabledLLMs(ctx context.Context) (int64, error)
 	CountEvalDatasetRows(ctx context.Context, datasetVersionID uuid.UUID) (int64, error)
 	CountEvalDatasets(ctx context.Context) (int64, error)
+	CountEvalPromptImproveJobs(ctx context.Context, arg CountEvalPromptImproveJobsParams) (int64, error)
 	CountEvalRunResults(ctx context.Context, runID uuid.UUID) (int64, error)
 	CountEvalRunResultsPassed(ctx context.Context, runID uuid.UUID) (int64, error)
 	CountEvalRuns(ctx context.Context, arg CountEvalRunsParams) (int64, error)
@@ -127,6 +129,7 @@ type Querier interface {
 	CreateEvalDataset(ctx context.Context, arg CreateEvalDatasetParams) (GratiaEvalDataset, error)
 	CreateEvalDatasetRow(ctx context.Context, arg CreateEvalDatasetRowParams) (GratiaEvalDatasetRow, error)
 	CreateEvalDatasetVersion(ctx context.Context, arg CreateEvalDatasetVersionParams) (GratiaEvalDatasetVersion, error)
+	CreateEvalPromptImproveJob(ctx context.Context, arg CreateEvalPromptImproveJobParams) (GratiaEvalPromptImproveJob, error)
 	CreateEvalRun(ctx context.Context, arg CreateEvalRunParams) (GratiaEvalRun, error)
 	CreateEvalRunResult(ctx context.Context, arg CreateEvalRunResultParams) (GratiaEvalRunResult, error)
 	CreateEvalSuite(ctx context.Context, arg CreateEvalSuiteParams) (GratiaEvalSuite, error)
@@ -190,6 +193,7 @@ type Querier interface {
 	FailRunningIndexRunsForKnowledge(ctx context.Context, arg FailRunningIndexRunsForKnowledgeParams) (int64, error)
 	FindBaselineEvalRun(ctx context.Context, arg FindBaselineEvalRunParams) (GratiaEvalRun, error)
 	FindEvalRunBackgroundJob(ctx context.Context, runID string) (GratiaBackgroundJob, error)
+	FindPromptImproveBackgroundJob(ctx context.Context, dollar_1 string) (FindPromptImproveBackgroundJobRow, error)
 	FinishKnowledgeIndexRun(ctx context.Context, arg FinishKnowledgeIndexRunParams) (GratiaKnowledgeIndexRun, error)
 	ForceReleaseKnowledgeIndexLock(ctx context.Context, id uuid.UUID) error
 	GetAPIKeyByHash(ctx context.Context, keyHash string) (GratiaAPIKey, error)
@@ -223,8 +227,10 @@ type Querier interface {
 	GetEmbeddingByChunkAndModel(ctx context.Context, arg GetEmbeddingByChunkAndModelParams) (GratiaChunkEmbedding, error)
 	GetEvalDatasetByID(ctx context.Context, id uuid.UUID) (GratiaEvalDataset, error)
 	GetEvalDatasetByName(ctx context.Context, name string) (GratiaEvalDataset, error)
+	GetEvalDatasetRowByID(ctx context.Context, id uuid.UUID) (GratiaEvalDatasetRow, error)
 	GetEvalDatasetVersion(ctx context.Context, arg GetEvalDatasetVersionParams) (GratiaEvalDatasetVersion, error)
 	GetEvalDatasetVersionByID(ctx context.Context, id uuid.UUID) (GratiaEvalDatasetVersion, error)
+	GetEvalPromptImproveJobByID(ctx context.Context, id uuid.UUID) (GratiaEvalPromptImproveJob, error)
 	GetEvalRunByID(ctx context.Context, id uuid.UUID) (GratiaEvalRun, error)
 	GetEvalSuiteByID(ctx context.Context, id uuid.UUID) (GratiaEvalSuite, error)
 	GetEvalSuiteByName(ctx context.Context, name string) (GratiaEvalSuite, error)
@@ -339,6 +345,7 @@ type Querier interface {
 	ListEvalDatasetRowsAll(ctx context.Context, datasetVersionID uuid.UUID) ([]GratiaEvalDatasetRow, error)
 	ListEvalDatasetVersions(ctx context.Context, datasetID uuid.UUID) ([]GratiaEvalDatasetVersion, error)
 	ListEvalDatasets(ctx context.Context, arg ListEvalDatasetsParams) ([]GratiaEvalDataset, error)
+	ListEvalPromptImproveJobs(ctx context.Context, arg ListEvalPromptImproveJobsParams) ([]GratiaEvalPromptImproveJob, error)
 	ListEvalRunResults(ctx context.Context, arg ListEvalRunResultsParams) ([]GratiaEvalRunResult, error)
 	ListEvalRuns(ctx context.Context, arg ListEvalRunsParams) ([]GratiaEvalRun, error)
 	ListEvalSuites(ctx context.Context, arg ListEvalSuitesParams) ([]GratiaEvalSuite, error)
@@ -398,6 +405,7 @@ type Querier interface {
 	MarkAgentRunRunning(ctx context.Context, id uuid.UUID) error
 	MarkConfigExportScheduleError(ctx context.Context, arg MarkConfigExportScheduleErrorParams) (GratiaConfigExportSchedule, error)
 	MarkConfigExportScheduleRunning(ctx context.Context, arg MarkConfigExportScheduleRunningParams) (GratiaConfigExportSchedule, error)
+	MarkEvalPromptImproveCancelled(ctx context.Context, arg MarkEvalPromptImproveCancelledParams) (GratiaEvalPromptImproveJob, error)
 	MarkEvalRunCancelled(ctx context.Context, arg MarkEvalRunCancelledParams) (GratiaEvalRun, error)
 	MarkFailedJobRetried(ctx context.Context, arg MarkFailedJobRetriedParams) error
 	MarkWebhookOutboundDeliveryDelivering(ctx context.Context, id uuid.UUID) (GratiaWebhookOutboundDelivery, error)
@@ -463,6 +471,9 @@ type Querier interface {
 	UpdateDiscoveryFinding(ctx context.Context, arg UpdateDiscoveryFindingParams) (GratiaDiscoveryFinding, error)
 	UpdateDiscoveryFindingPromoted(ctx context.Context, arg UpdateDiscoveryFindingPromotedParams) (GratiaDiscoveryFinding, error)
 	UpdateEvalDataset(ctx context.Context, arg UpdateEvalDatasetParams) (GratiaEvalDataset, error)
+	UpdateEvalPromptImproveFinished(ctx context.Context, arg UpdateEvalPromptImproveFinishedParams) (GratiaEvalPromptImproveJob, error)
+	UpdateEvalPromptImproveProgress(ctx context.Context, arg UpdateEvalPromptImproveProgressParams) (GratiaEvalPromptImproveJob, error)
+	UpdateEvalPromptImproveRunning(ctx context.Context, arg UpdateEvalPromptImproveRunningParams) (GratiaEvalPromptImproveJob, error)
 	UpdateEvalRunComparison(ctx context.Context, arg UpdateEvalRunComparisonParams) (GratiaEvalRun, error)
 	UpdateEvalRunFinished(ctx context.Context, arg UpdateEvalRunFinishedParams) (GratiaEvalRun, error)
 	UpdateEvalRunRunning(ctx context.Context, arg UpdateEvalRunRunningParams) (GratiaEvalRun, error)
