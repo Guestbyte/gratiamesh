@@ -336,7 +336,8 @@ export const prerender = true;
         </header>
         <div class="g2-dialog__body">
           <p class="g2-field__hint" x-text="t('eval.promptImproveHint', 'Runs eval cycles that propose system prompts via target_snapshot overrides. Accept applies best_prompt to the target agent (or LLM suite overrides).')"></p>
-          <p class="g2-field__hint" x-show="improveError" x-text="improveError" style="color:var(--g2-danger, #b91c1c)"></p>
+          <p class="g2-field__hint" x-text="t('eval.promptImproveHardGateHint', 'If eval hard gate is ON, Accept is blocked when the candidate run fails suite thresholds — use Force accept only when intentional (audited).')"></p>
+          <p class="g2-error" x-show="improveError" x-text="improveError" data-testid="v2-eval-suites-improve-error"></p>
           <label class="g2-field">
             <span class="g2-field__label" x-text="t('eval.maxCycles', 'Improve cycles')"></span>
             <input class="g2-input" type="number" min="1" max="8" x-model.number="improve.max_cycles" data-testid="v2-eval-suites-improve-cycles" />
@@ -351,20 +352,24 @@ export const prerender = true;
               </template>
             </select>
           </label>
-          <div x-show="improveJob" style="margin-top:0.75rem" data-testid="v2-eval-suites-improve-status">
-            <p>
-              <span class="g2-badge" :class="improveJob.status === 'completed' ? 'g2-badge--brand' : 'g2-badge--neutral'" x-text="improveJob.status"></span>
-              <span class="g2-cell-muted" x-text="' · ' + t('eval.bestPassRate', 'best pass rate') + ': ' + Number(improveJob.best_pass_rate || 0).toFixed(3)"></span>
-            </p>
+          <div x-show="improveJob" style="margin-top:0.25rem" data-testid="v2-eval-suites-improve-status">
+            <div class="g2-badge-row" style="align-items:center;flex-wrap:wrap;margin-bottom:0.5rem">
+              <span class="g2-badge" :class="improveStatusClass(improveJob.status)" x-text="improveJob.status"></span>
+              <span class="g2-cell-muted" style="font-size:0.8rem"
+                x-text="t('eval.bestPassRate', 'best pass rate') + ': ' + Number(improveJob.best_pass_rate || 0).toFixed(3)"></span>
+              <span class="g2-badge g2-badge--brand" x-show="improveJob.accepted" x-text="t('eval.promptAccepted', 'Accepted and applied to target')"></span>
+            </div>
             <label class="g2-field" x-show="improveJob.best_prompt">
               <span class="g2-field__label" x-text="t('eval.bestPrompt', 'Best prompt (advisory)')"></span>
               <textarea class="g2-input" rows="8" readonly x-model="improveJob.best_prompt" data-testid="v2-eval-suites-improve-best"></textarea>
             </label>
-            <p class="g2-badge g2-badge--brand" x-show="improveJob.accepted" x-text="t('eval.promptAccepted', 'Accepted and applied to target')"></p>
             <ul class="g2-list" style="margin-top:0.5rem" x-show="parseImproveCycles(improveJob).length">
               <template x-for="c in parseImproveCycles(improveJob)" :key="c.index">
-                <li style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.35rem">
-                  <span class="g2-cell-muted" x-text="'#' + c.index + ' · ' + (c.strategy || '') + ' · rate=' + Number(c.pass_rate || 0).toFixed(3) + (c.accepted ? ' · accepted' : (c.regression ? ' · reverted' : ''))"></span>
+                <li style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.45rem">
+                  <span class="g2-badge g2-badge--neutral" x-text="'#' + c.index"></span>
+                  <span class="g2-cell-muted" style="font-size:0.8rem" x-text="(c.strategy || '—') + ' · ' + Number(c.pass_rate || 0).toFixed(3)"></span>
+                  <span class="g2-badge g2-badge--success" x-show="c.accepted" x-text="t('eval.cycleKept', 'kept')"></span>
+                  <span class="g2-badge g2-badge--warn" x-show="c.regression && !c.accepted" x-text="t('eval.cycleReverted', 'reverted')"></span>
                   <button type="button" class="g2-btn g2-btn--sm" x-show="canAcceptImprove() && c.proposed_prompt"
                     @click="acceptPromptImprove(c.index)"
                     x-text="t('eval.acceptCycle', 'Accept this')"></button>
@@ -372,12 +377,16 @@ export const prerender = true;
               </template>
             </ul>
           </div>
-          <div x-show="acceptHistory.length" style="margin-top:0.75rem" data-testid="v2-eval-suites-accept-history">
-            <p class="g2-field__label" x-text="t('eval.acceptHistory', 'Recent accepts')"></p>
-            <ul class="g2-list">
+          <div x-show="acceptHistory.length" data-testid="v2-eval-suites-accept-history">
+            <p class="g2-detail-section__label" x-text="t('eval.acceptHistory', 'Recent accepts')"></p>
+            <ul class="g2-list" style="margin-top:0.35rem">
               <template x-for="h in acceptHistory" :key="h.id">
-                <li class="g2-cell-muted" style="font-size:0.8rem;margin-bottom:0.25rem"
-                  x-text="fmtDate(h.created_at) + ' · rate=' + Number(h.best_pass_rate || 0).toFixed(3) + (h.cycle_index != null ? ' · cycle #' + h.cycle_index : '') + (h.hard_gate_override ? ' · override' : '')"></li>
+                <li style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.35rem;font-size:0.8rem">
+                  <span class="g2-cell-muted" x-text="fmtDate(h.created_at)"></span>
+                  <span class="g2-cell-muted" x-text="'· rate ' + Number(h.best_pass_rate || 0).toFixed(3)"></span>
+                  <span class="g2-badge g2-badge--neutral" x-show="h.cycle_index != null" x-text="'#' + h.cycle_index"></span>
+                  <span class="g2-badge g2-badge--warn" x-show="h.hard_gate_override" x-text="t('eval.acceptOverrideBadge', 'override')"></span>
+                </li>
               </template>
             </ul>
           </div>
@@ -386,11 +395,14 @@ export const prerender = true;
           <button type="button" class="g2-btn" @click="improveOpen = false" x-text="t('common.close', 'Close')"></button>
           <button type="button" class="g2-btn" x-show="improveJob && (improveJob.status === 'pending' || improveJob.status === 'running')"
             @click="cancelPromptImprove()" data-testid="v2-eval-suites-improve-cancel" x-text="t('eval.cancelImprove', 'Cancel job')"></button>
+          <button type="button" class="g2-btn"
+            :class="{ 'g2-btn--primary': !canAcceptImprove() }"
+            @click="startPromptImprove()" :disabled="improveStarting"
+            data-testid="v2-eval-suites-improve-start"
+            x-text="improveStarting ? t('common.loading', 'Loading…') : t('eval.startImprove', 'Start improve')"></button>
           <button type="button" class="g2-btn g2-btn--primary" x-show="canAcceptImprove()"
             @click="acceptPromptImprove(null)" data-testid="v2-eval-suites-improve-accept"
             x-text="t('eval.acceptBestPrompt', 'Accept best → update agent')"></button>
-          <button type="button" class="g2-btn g2-btn--primary" @click="startPromptImprove()" :disabled="improveStarting"
-            data-testid="v2-eval-suites-improve-start" x-text="improveStarting ? t('common.loading', 'Loading…') : t('eval.startImprove', 'Start improve')"></button>
         </footer>
       </div>
     </div>
@@ -838,6 +850,16 @@ export const prerender = true;
           if (Array.isArray(raw)) return raw;
           try { return JSON.parse(raw) || []; } catch { return []; }
         },
+        improveStatusClass(status) {
+          switch (status) {
+            case 'completed': return 'g2-badge--success';
+            case 'running':
+            case 'pending': return 'g2-badge--brand';
+            case 'failed': return 'g2-badge--danger';
+            case 'cancelled': return 'g2-badge--warn';
+            default: return 'g2-badge--neutral';
+          }
+        },
         stopImprovePoll() {
           if (this.improvePollTimer) {
             clearInterval(this.improvePollTimer);
@@ -940,7 +962,12 @@ export const prerender = true;
               if (!force && res.status === 409 && (data.code === 'eval_hard_gate' || /eval hard gate/i.test(data.error || ''))) {
                 const forceOk = await window.sofiaConfirm({
                   title: this.t('eval.acceptForceTitle', 'Force accept (hard gate override)'),
-                  message: (data.error || data.eval_warning?.message || '') + '\n\n' + this.t('eval.acceptForceMsg', 'Hard gate would block this Accept. Force apply the prompt anyway? This is audited.'),
+                  message: (data.error || data.eval_warning?.message || '') +
+                    (data.eval_warning ? '\n\n' + [
+                      typeof data.eval_warning.pass_rate === 'number' ? ('pass_rate=' + Number(data.eval_warning.pass_rate).toFixed(3)) : '',
+                      data.eval_warning.regression ? 'regression' : '',
+                    ].filter(Boolean).join(' · ') : '') +
+                    '\n\n' + this.t('eval.acceptForceMsg', 'Hard gate would block this Accept. Force apply the prompt anyway? This is audited.'),
                   confirmText: this.t('eval.acceptForce', 'Force accept'),
                   cancelText: this.t('common.cancel', 'Cancel'),
                   danger: true,

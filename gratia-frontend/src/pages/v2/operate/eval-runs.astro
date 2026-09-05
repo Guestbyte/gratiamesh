@@ -127,13 +127,15 @@ export const prerender = true;
           <button type="button" class="g2-icon-btn" @click="closeDetail()" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <div class="g2-dialog__body" x-show="detail">
-          <div class="g2-badge-row" style="margin-bottom:0.75rem">
+          <div class="g2-badge-row" style="margin-bottom:0.75rem;align-items:center;flex-wrap:wrap;gap:0.4rem">
             <span class="g2-badge" :class="statusClass(detail?.status)" x-text="detail?.status"></span>
             <span class="g2-badge g2-badge--neutral" x-text="suiteName(detail?.suite_id)"></span>
             <span class="g2-badge g2-badge--danger" x-show="isRegression(detail)" x-text="t('eval.regression', 'Regression')"></span>
-            <a class="g2-btn g2-btn--sm" style="margin-left:auto"
+            <span style="flex:1"></span>
+            <a class="g2-btn g2-btn--sm"
               x-show="detail?.id" :href="'/api/v1/eval/runs/' + detail.id + '/report.pdf'" download
               data-testid="v2-eval-runs-export-pdf"
+              :title="t('eval.exportPdfHint', 'Download a one-page PDF summary of this run')"
               x-text="t('eval.exportPdf', 'Export PDF')"></a>
             <button type="button" class="g2-btn g2-btn--sm"
               x-show="isLiveRun(detail)" @click="cancelRun()" :disabled="cancelling"
@@ -461,7 +463,7 @@ export const prerender = true;
           const params = new URLSearchParams(window.location.search);
           if (params.get('suite_id')) this.suiteFilter = params.get('suite_id');
           if (params.get('status')) this.statusFilter = params.get('status');
-          const openRunId = params.get('run_id') || '';
+          const openRunId = params.get('run_id') || params.get('run') || '';
           await Promise.all([this.loadSuites(), this.load()]);
           if (openRunId) await this.openDetail({ id: openRunId });
         },
