@@ -49,6 +49,12 @@ metadata:
 data:
   overview.json: |
 {{ .Files.Get "files/observability/dashboards/overview.json" | indent 4 }}
+  ciso.json: |
+{{ .Files.Get "files/observability/dashboards/ciso.json" | indent 4 }}
+  finops.json: |
+{{ .Files.Get "files/observability/dashboards/finops.json" | indent 4 }}
+  education.json: |
+{{ .Files.Get "files/observability/dashboards/education.json" | indent 4 }}
 ---
 apiVersion: v1
 kind: ConfigMap
