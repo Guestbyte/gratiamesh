@@ -10,8 +10,11 @@ export const prerender = true;
   <!-- Knowledge v2 — collections for RAG / sync sources / graph memory + graph explorer / findings. -->
   <div class="g2-page" x-data="g2Knowledge()" x-init="load()" data-testid="v2-knowledge-page">
     <header class="g2-page__header">
-      <div>
-        <h1 class="g2-page__title" data-i18n="common.knowledge"><span data-i18n="common.knowledge">Knowledge</span></h1>
+      <div class="g2-page__head-main">
+        <div class="g2-page__title-row">
+          <h1 class="g2-page__title" data-i18n="common.knowledge"><span data-i18n="common.knowledge">Knowledge</span></h1>
+          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-knowledge-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
+        </div>
         <p class="g2-page__sub" data-i18n="knowledge.subtitle"><span data-i18n="knowledge.subtitle">Collections for RAG, sync sources and graph memory.</span></p>
       </div>
       <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-knowledge-new">
@@ -139,7 +142,10 @@ export const prerender = true;
     <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="closeModal()" data-testid="v2-knowledge-form-modal">
       <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" :aria-label="t('knowledge.formAria', 'Collection form')">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="editing ? t('common.editKnowledge', 'Edit collection') : t('common.newKnowledge', 'New collection')"></h2>
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="editing ? t('common.editKnowledge', 'Edit collection') : t('common.newKnowledge', 'New collection')"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('form')" data-testid="v2-knowledge-form-help" :aria-label="helpTitle('form')" :title="helpTitle('form')">ℹ</button>
+          </div>
           <button type="button" class="g2-icon-btn" @click="closeModal()" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <form class="g2-dialog__body" @submit.prevent="save()">
@@ -417,8 +423,9 @@ export const prerender = true;
     <div x-show="detailOpen" x-cloak class="g2-overlay" @click.self="closeDetail()" data-testid="v2-knowledge-detail-modal">
       <div class="g2-dialog g2-dialog--xl" role="dialog" aria-modal="true" :aria-label="t('knowledge.detailAria', 'Collection detail')">
         <header class="g2-dialog__header">
-          <div>
+          <div class="g2-dialog__title-row g2-dialog__title-col">
             <h2 class="g2-dialog__title" x-text="detail?.name || t('knowledge.collection', 'Collection')"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('detail')" data-testid="v2-knowledge-detail-help" :aria-label="helpTitle('detail')" :title="helpTitle('detail')">ℹ</button>
             <p class="g2-page__sub">
               <span class="g2-badge g2-badge--neutral" x-text="detail ? sourceType(detail) : ''"></span>
               <span class="g2-status" :class="detail ? statusClass(statusOf(detail)) : ''" x-text="detail ? statusOf(detail) : ''"></span>
@@ -627,7 +634,10 @@ export const prerender = true;
                 <button type="button" class="g2-btn g2-btn--primary" @click="saveGraphSettings()" :disabled="!!saving" data-testid="v2-knowledge-graph-settings-save" x-text="t('common.save', 'Save')"></button>
               </div>
 
-              <h3 class="g2-section-title" style="margin-top:1.25rem" x-text="t('knowledge.extractionConfigTitle', 'Entity extraction')"></h3>
+              <div class="g2-sec__title-row" style="margin-top:1.25rem">
+                <h3 class="g2-section-title" x-text="t('knowledge.extractionConfigTitle', 'Entity extraction')"></h3>
+                <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('extraction')" data-testid="v2-knowledge-extraction-help" :aria-label="helpTitle('extraction')" :title="helpTitle('extraction')">ℹ</button>
+              </div>
               <div class="g2-form-grid">
                 <label class="g2-field g2-field--span">
                   <span class="g2-field__label" x-text="t('knowledge.extractionPrompt', 'Extraction prompt')"></span>
@@ -716,7 +726,10 @@ export const prerender = true;
 
           <!-- Documents (hidden for graph) -->
           <div x-show="detail && sourceType(detail) !== 'graph'" data-testid="v2-knowledge-docs-section">
-            <h3 class="g2-section-title" x-text="t('common.documents', 'Documents')"></h3>
+            <div class="g2-sec__title-row">
+              <h3 class="g2-section-title" x-text="t('common.documents', 'Documents')"></h3>
+              <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('documents')" data-testid="v2-knowledge-documents-help" :aria-label="helpTitle('documents')" :title="helpTitle('documents')">ℹ</button>
+            </div>
             <div class="g2-toolbar">
               <div class="g2-toolbar__search">
                 <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
@@ -755,6 +768,42 @@ export const prerender = true;
             </div>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+    <!-- Shared help modal -->
+    <div
+      x-show="helpSec"
+      x-cloak
+      class="g2-overlay"
+      @click.self="closeHelp()"
+      @keydown.escape.window="helpSec && closeHelp()"
+      data-testid="v2-knowledge-help-modal"
+    >
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="knowledge-help-title">
+        <header class="g2-dialog__header">
+          <h2 id="knowledge-help-title" class="g2-dialog__title" x-text="helpTitle()"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeHelp()" data-i18n-aria="common.close" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="helpMeta()">
+          <template x-for="(para, pi) in (helpMeta()?.intros || [])" :key="'i'+pi">
+            <p class="g2-dialog__text" x-text="t(para.key, para.fallback || '')"></p>
+          </template>
+          <ul class="g2-help-list">
+            <template x-for="(f, fi) in (helpMeta()?.fields || [])" :key="'f'+fi">
+              <li>
+                <strong x-text="t(f.labelKey, f.label || '')"></strong>
+                <span> — </span>
+                <span x-text="t(f.textKey, f.fallback || '')"></span>
+              </li>
+            </template>
+          </ul>
+          <p class="g2-dialog__text g2-cell-muted" x-show="helpMeta()?.noteKey" x-text="t(helpMeta()?.noteKey, helpMeta()?.noteFallback || '')"></p>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn g2-btn--primary" @click="closeHelp()" data-testid="v2-knowledge-help-close" x-text="t('common.close', 'Close')"></button>
+        </footer>
       </div>
     </div>
   </div>
@@ -814,4 +863,31 @@ export const prerender = true;
     .g2-finding-card__actions { margin-top: 0.5rem; }
     .g2-finding-card__actions-inner { display: flex; flex-wrap: wrap; gap: 0.4rem; }
   </style>
+  <style is:global>
+    .g2-page__head-main { min-width: 0; }
+    .g2-page__title-row { display: flex; align-items: center; gap: 0.45rem; }
+    .g2-dialog__title-row { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+    .g2-sec__title-row { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+    .g2-sec__title-row h3 { margin: 0; }
+    .g2-help-btn {
+      width: 1.45rem; height: 1.45rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      flex-shrink: 0; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--g2-brand);
+      border: 1px solid color-mix(in srgb, var(--g2-brand) 45%, var(--g2-border));
+      background: color-mix(in srgb, var(--g2-brand) 12%, transparent);
+    }
+    .g2-help-btn:hover {
+      color: var(--g2-brand);
+      background: color-mix(in srgb, var(--g2-brand) 22%, transparent);
+      border-color: var(--g2-brand);
+    }
+    .g2-help-list {
+      margin: 0.75rem 0 0; padding-left: 1.1rem;
+      display: flex; flex-direction: column; gap: 0.55rem;
+      font-size: 0.875rem; color: var(--g2-text-2); line-height: 1.4;
+    }
+    .g2-help-list strong { color: var(--g2-text-1); font-weight: 600; }
+  </style>
+
 </V2Layout>
