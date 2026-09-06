@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "Per-agent usage, runs, tools, sessions, eval — filter by agent + time range (PG).",
+  "description": "Per-agent usage, runs, tools, sessions, eval + PublicOps sandboxes/MCP.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -25,7 +25,7 @@
     {
       "type": "text",
       "title": "",
-      "id": 27,
+      "id": 39,
       "gridPos": {
         "h": 3,
         "w": 24,
@@ -34,7 +34,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "## How to read — GratiaMesh / Agent\n\nVista **por agente** (PG `gratia_metrics`). Usa el desplegable **Agent** arriba y el **rango de fechas** (esquina superior derecha).\n\n- `All` = todos los agentes; elige uno para drill-down.\n- Tokens/requests vienen de `usage_log`; runs de `agent_runs`; tools de `tool_invocations`.\n- Sin prompts, bodies de chat ni args de tools (solo conteos / error preview).\n- Contadores Prometheus de runs **no** llevan `agent_id` — aquí manda Postgres."
+        "content": "## How to read — GratiaMesh / Agent\n\nVista **por agente** (PG `gratia_metrics`) + **PublicOps** (sandboxes / MCP).\n\n- `All` = todos los agentes; elige uno para drill-down.\n- Tokens/requests: `usage_log`; runs: `agent_runs`; tools/MCP: `tool_invocations`.\n- Sandboxes + latencia MCP p95 = cold start / salud del canal público (UC-07).\n- Sin prompts, bodies de chat ni args de tools."
       },
       "transparent": true,
       "mode": "markdown"
@@ -1197,6 +1197,635 @@
           "refId": "A"
         }
       ]
+    },
+    {
+      "type": "row",
+      "title": "PublicOps — sandboxes & MCP",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 64
+      },
+      "id": 27,
+      "collapsed": false
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "stat",
+      "title": "Sandboxes running",
+      "id": 28,
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 65
+      },
+      "description": "Sandboxes en estado running (instancia).\n\n**Normal:** ≥1 si UC-07 activo.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT coalesce(sum(sandboxes),0)::bigint AS value\n       FROM gratia_metrics.v_sandboxes_status WHERE status = 'running'",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "stat",
+      "title": "Sandboxes failed",
+      "id": 29,
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 65
+      },
+      "description": "Sandboxes en failed.\n\n**Normal:** 0.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 3
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT coalesce(sum(sandboxes),0)::bigint AS value\n       FROM gratia_metrics.v_sandboxes_status WHERE status = 'failed'",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "stat",
+      "title": "MCP invokes (range)",
+      "id": 30,
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 65
+      },
+      "description": "Invocaciones MCP del agente (o All).\n\n**Normal:** Variable.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT coalesce(sum(invocations),0)::bigint AS value\n       FROM gratia_metrics.v_mcp_invocations_daily\n       WHERE ('${agent}' = '__all__' OR agent_id::text = '${agent}') AND day BETWEEN ($__timeFrom() AT TIME ZONE 'UTC')::date AND ($__timeTo() AT TIME ZONE 'UTC')::date",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "stat",
+      "title": "MCP errors (range)",
+      "id": 31,
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 65
+      },
+      "description": "MCP fails en el rango.\n\n**Normal:** Bajo vs invokes.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 5
+              },
+              {
+                "color": "red",
+                "value": 50
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT coalesce(sum(invocations),0)::bigint AS value\n       FROM gratia_metrics.v_mcp_invocations_daily\n       WHERE ('${agent}' = '__all__' OR agent_id::text = '${agent}') AND ok = false\n         AND day BETWEEN ($__timeFrom() AT TIME ZONE 'UTC')::date AND ($__timeTo() AT TIME ZONE 'UTC')::date",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "type": "stat",
+      "title": "Autoscaler sandbox events 24h",
+      "id": 32,
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 0,
+        "y": 69
+      },
+      "description": "Eventos autoscaler target=sandbox (24h).\n\n**Normal:** Puntuales en dry-run.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "expr": "sum(gratiamesh_autoscaling_events_24h{target_type=\"sandbox\"}) or vector(0)",
+          "legendFormat": "__auto",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "stat",
+      "title": "MCP p95 latency (ms)",
+      "id": 33,
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 8,
+        "y": 69
+      },
+      "description": "Peor p95 diario MCP en el rango (proxy cold start).\n\n**Normal:** Cientos de ms en caliente; segundos = cold start / MCP lento.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 2000
+              },
+              {
+                "color": "red",
+                "value": 10000
+              }
+            ]
+          },
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT coalesce(round(max(p95_latency_ms)::numeric, 0), 0)::bigint AS value\n       FROM gratia_metrics.v_mcp_invocations_daily\n       WHERE ('${agent}' = '__all__' OR agent_id::text = '${agent}') AND day BETWEEN ($__timeFrom() AT TIME ZONE 'UTC')::date AND ($__timeTo() AT TIME ZONE 'UTC')::date",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "stat",
+      "title": "MCP servers enabled",
+      "id": 34,
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 16,
+        "y": 69
+      },
+      "description": "Servidores MCP enabled (sin URL).\n\n**Normal:** ≥1 si hay tools MCP.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*)::bigint AS value FROM gratia_metrics.v_mcp_servers_catalog WHERE enabled",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "timeseries",
+      "title": "MCP invokes / errors per day",
+      "id": 35,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 73
+      },
+      "description": "MCP ok vs error por día (filtro agent).\n\n**Normal:** ok >> error.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT day AS time,\n              sum(invocations) FILTER (WHERE ok) AS \"ok\",\n              sum(invocations) FILTER (WHERE NOT ok) AS \"error\"\n       FROM gratia_metrics.v_mcp_invocations_daily\n       WHERE ('${agent}' = '__all__' OR agent_id::text = '${agent}') AND day BETWEEN ($__timeFrom() AT TIME ZONE 'UTC')::date AND ($__timeTo() AT TIME ZONE 'UTC')::date\n       GROUP BY 1 ORDER BY 1",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "timeseries",
+      "title": "MCP p95 latency by day",
+      "id": 36,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 73
+      },
+      "description": "p95 MCP diario — picos = cold start o MCP lento.\n\n**Normal:** Estable tras warm.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT day AS time, max(p95_latency_ms) AS \"p95_ms\"\n       FROM gratia_metrics.v_mcp_invocations_daily\n       WHERE ('${agent}' = '__all__' OR agent_id::text = '${agent}') AND day BETWEEN ($__timeFrom() AT TIME ZONE 'UTC')::date AND ($__timeTo() AT TIME ZONE 'UTC')::date\n       GROUP BY 1 ORDER BY 1",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "table",
+      "title": "Sandboxes",
+      "id": 37,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 81
+      },
+      "description": "Inventario sandboxes (sin config/URL).\n\n**Normal:** running + published para UC-07.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT name, status, runtime_language, mcp_server_name, commands_enabled, published_at, updated_at\n       FROM gratia_metrics.v_sandboxes_catalog\n       ORDER BY updated_at DESC\n       LIMIT 30",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "table",
+      "title": "MCP top tools",
+      "id": 38,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 81
+      },
+      "description": "Tools MCP más usadas (filtro agent).\n\n**Normal:** Pocas tools concentran uso.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT mcp_server, mcp_tool,\n              sum(invocations)::bigint AS invocations,\n              sum(invocations) FILTER (WHERE ok)::bigint AS ok,\n              sum(invocations) FILTER (WHERE NOT ok)::bigint AS errors,\n              round(avg(avg_latency_ms)::numeric, 1) AS avg_latency_ms\n       FROM gratia_metrics.v_mcp_invocations_daily\n       WHERE ('${agent}' = '__all__' OR agent_id::text = '${agent}') AND day BETWEEN ($__timeFrom() AT TIME ZONE 'UTC')::date AND ($__timeTo() AT TIME ZONE 'UTC')::date\n       GROUP BY 1, 2\n       ORDER BY invocations DESC\n       LIMIT 20",
+          "refId": "A"
+        }
+      ]
     }
   ],
   "schemaVersion": 39,
@@ -1235,5 +1864,5 @@
   "timezone": "browser",
   "title": "GratiaMesh / Agent",
   "uid": "gratiamesh-agent",
-  "version": 1788699801
+  "version": 1788730550
 }

@@ -311,12 +311,12 @@ Pulse del proceso (Prometheus) + **negocio en PG** (\`gratia_metrics\` vía data
 
 **Qué indica problema de escala:** *HTTP p95↑ con RPS↑* · *dbpool empty_acquire>0* · *jobs pending en rampa* · *tokens/día en salto sin rollout*.`;
 
-const CISO_BANNER = `## How to read — GratiaMesh / CISO (avatar B)
+const CISO_BANNER = `## How to read — GratiaMesh / Security & Audit (avatar B)
 
-Guardrails / doom-loop / RAG (Prometheus) + **volumen de audit** (PG \`v_audit_daily\`, sin detail/PII).
+Guardrails / doom-loop / RAG (Prometheus) + **audit trail** (PG \`v_audit_*\`, sin email/detail/PII).
 
 - 🟢 Bloqueos esperados. 🟡 Acumulación. 🔴 Ola de bloques / doom-loop / audit spike.
-- Audit = conteos por action/resource_type; drill-down fino sigue en \`gm_audit_search\`.`;
+- Empieza por \`rbac.denied\` y volumen audit; drill-down fino sigue en \`gm_audit_search\`.`;
 
 const FINOPS_BANNER = `## How to read — GratiaMesh / FinOps (avatar C)
 
@@ -342,12 +342,12 @@ Ingesta/sync + tamaño PG/S3 (Prom gauges) + **inventario knowledge / jobs** (PG
 
 const AGENT_BANNER = `## How to read — GratiaMesh / Agent
 
-Vista **por agente** (PG \`gratia_metrics\`). Usa el desplegable **Agent** arriba y el **rango de fechas** (esquina superior derecha).
+Vista **por agente** (PG \`gratia_metrics\`) + **PublicOps** (sandboxes / MCP).
 
 - \`All\` = todos los agentes; elige uno para drill-down.
-- Tokens/requests vienen de \`usage_log\`; runs de \`agent_runs\`; tools de \`tool_invocations\`.
-- Sin prompts, bodies de chat ni args de tools (solo conteos / error preview).
-- Contadores Prometheus de runs **no** llevan \`agent_id\` — aquí manda Postgres.`;
+- Tokens/requests: \`usage_log\`; runs: \`agent_runs\`; tools/MCP: \`tool_invocations\`.
+- Sandboxes + latencia MCP p95 = cold start / salud del canal público (UC-07).
+- Sin prompts, bodies de chat ni args de tools.`;
 
 function buildOverview() {
   nextId = 1;
@@ -1127,6 +1127,22 @@ function buildCiso() {
     ),
   );
   panels.push(
+    sqlTimeseries(
+      'rbac.denied per day',
+      `SELECT day AS time, sum(events) AS "rbac.denied"
+       FROM gratia_metrics.v_audit_daily
+       WHERE action = 'rbac.denied'
+         AND day BETWEEN ($__timeFrom() AT TIME ZONE 'UTC')::date AND ($__timeTo() AT TIME ZONE 'UTC')::date
+       GROUP BY 1 ORDER BY 1`,
+      y, 12, 12, 8, 'short',
+      {
+        description: 'Denegaciones RBAC por día.',
+        normal: 'Cerca de 0. Spike = sondeo o rol mal asignado.',
+      },
+    ),
+  );
+  y += 8;
+  panels.push(
     sqlTable(
       'Audit by action (7d)',
       `SELECT action, resource_type, sum(events)::bigint AS events
@@ -1135,15 +1151,59 @@ function buildCiso() {
        GROUP BY 1, 2
        ORDER BY events DESC
        LIMIT 25`,
-      y, 12, 12, 8,
+      y, 0, 12, 8,
       { description: 'Top actions — sin PII/detail.', normal: 'CRUD esperado.' },
+    ),
+  );
+  panels.push(
+    sqlTable(
+      'Top actors (7d)',
+      `SELECT actor_user_id::text AS actor_user_id, sum(events)::bigint AS events
+       FROM gratia_metrics.v_audit_actor_daily
+       WHERE day >= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 7
+         AND actor_user_id IS NOT NULL
+       GROUP BY 1
+       ORDER BY events DESC
+       LIMIT 20`,
+      y, 12, 12, 8,
+      { description: 'Actores por UUID (sin email).', normal: 'Pocos admins concentran mutaciones.' },
+    ),
+  );
+  y += 8;
+  panels.push(
+    sqlTable(
+      'Sensitive mutations (7d)',
+      `SELECT action, resource_type, sum(events)::bigint AS events
+       FROM gratia_metrics.v_audit_daily
+       WHERE day >= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 7
+         AND (
+           action LIKE 'user.%' OR action LIKE 'rbac.%' OR action LIKE 'settings.%'
+           OR action LIKE 'api_key.%' OR action LIKE 'group.%' OR action = 'rbac.denied'
+         )
+       GROUP BY 1, 2
+       ORDER BY events DESC
+       LIMIT 25`,
+      y, 0, 12, 8,
+      { description: 'Mutaciones sensibles + denies.', normal: 'Bajo fuera de onboarding.' },
+    ),
+  );
+  panels.push(
+    sqlTable(
+      'Recent audit (safe)',
+      `SELECT created_at, action, resource_type, resource_id, resource_name, actor_user_id::text AS actor_user_id
+       FROM gratia_metrics.v_audit_recent_safe
+       WHERE created_at BETWEEN $__timeFrom()::timestamptz AND $__timeTo()::timestamptz
+       ORDER BY created_at DESC
+       LIMIT 40`,
+      y, 12, 12, 8,
+      { description: 'Últimos eventos sin detail/summary/email.', normal: 'Coincide con cambios reales.' },
     ),
   );
 
   return dashboard(
-    'GratiaMesh / CISO',
+    'GratiaMesh / Security & Audit',
     'gratiamesh-ciso',
-    'Guardrails, doom-loop, RAG degraded, eval fails, HTTP errors + audit volume (PG).',
+    'Guardrails, doom-loop, RAG, HTTP errors + audit trail (PG, no PII).',
     panels,
     CISO_BANNER,
   );
@@ -2091,11 +2151,148 @@ function buildAgent() {
       { description: 'Últimos tool fails (sin args).', normal: 'Pocos / intermitentes.' },
     ),
   );
+  y += 10;
+
+  // —— PublicOps (UC-07): sandboxes / MCP / cold-start signals ——
+  panels.push(row('PublicOps — sandboxes & MCP', y));
+  y += 1;
+  panels.push(
+    sqlStat(
+      'Sandboxes running',
+      `SELECT coalesce(sum(sandboxes),0)::bigint AS value
+       FROM gratia_metrics.v_sandboxes_status WHERE status = 'running'`,
+      y, 0, 6, 'short',
+      { description: 'Sandboxes en estado running (instancia).', normal: '≥1 si UC-07 activo.' },
+    ),
+  );
+  panels.push(
+    sqlStat(
+      'Sandboxes failed',
+      `SELECT coalesce(sum(sandboxes),0)::bigint AS value
+       FROM gratia_metrics.v_sandboxes_status WHERE status = 'failed'`,
+      y, 6, 6, 'short',
+      {
+        description: 'Sandboxes en failed.',
+        normal: '0.',
+        thresholds: { warn: 1, crit: 3 },
+      },
+    ),
+  );
+  panels.push(
+    sqlStat(
+      'MCP invokes (range)',
+      `SELECT coalesce(sum(invocations),0)::bigint AS value
+       FROM gratia_metrics.v_mcp_invocations_daily
+       WHERE ${af} AND day BETWEEN ($__timeFrom() AT TIME ZONE 'UTC')::date AND ($__timeTo() AT TIME ZONE 'UTC')::date`,
+      y, 12, 6, 'short',
+      { description: 'Invocaciones MCP del agente (o All).', normal: 'Variable.' },
+    ),
+  );
+  panels.push(
+    sqlStat(
+      'MCP errors (range)',
+      `SELECT coalesce(sum(invocations),0)::bigint AS value
+       FROM gratia_metrics.v_mcp_invocations_daily
+       WHERE ${af} AND ok = false
+         AND day BETWEEN ($__timeFrom() AT TIME ZONE 'UTC')::date AND ($__timeTo() AT TIME ZONE 'UTC')::date`,
+      y, 18, 6, 'short',
+      {
+        description: 'MCP fails en el rango.',
+        normal: 'Bajo vs invokes.',
+        thresholds: { warn: 5, crit: 50 },
+      },
+    ),
+  );
+  y += 4;
+  panels.push(
+    stat(
+      'Autoscaler sandbox events 24h',
+      'sum(gratiamesh_autoscaling_events_24h{target_type="sandbox"}) or vector(0)',
+      y, 0, 8, 'short',
+      { description: 'Eventos autoscaler target=sandbox (24h).', normal: 'Puntuales en dry-run.' },
+    ),
+  );
+  panels.push(
+    sqlStat(
+      'MCP p95 latency (ms)',
+      `SELECT coalesce(round(max(p95_latency_ms)::numeric, 0), 0)::bigint AS value
+       FROM gratia_metrics.v_mcp_invocations_daily
+       WHERE ${af} AND day BETWEEN ($__timeFrom() AT TIME ZONE 'UTC')::date AND ($__timeTo() AT TIME ZONE 'UTC')::date`,
+      y, 8, 8, 'ms',
+      {
+        description: 'Peor p95 diario MCP en el rango (proxy cold start).',
+        normal: 'Cientos de ms en caliente; segundos = cold start / MCP lento.',
+        thresholds: { warn: 2000, crit: 10000 },
+      },
+    ),
+  );
+  panels.push(
+    sqlStat(
+      'MCP servers enabled',
+      `SELECT count(*)::bigint AS value FROM gratia_metrics.v_mcp_servers_catalog WHERE enabled`,
+      y, 16, 8, 'short',
+      { description: 'Servidores MCP enabled (sin URL).', normal: '≥1 si hay tools MCP.' },
+    ),
+  );
+  y += 4;
+  panels.push(
+    sqlTimeseries(
+      'MCP invokes / errors per day',
+      `SELECT day AS time,
+              sum(invocations) FILTER (WHERE ok) AS "ok",
+              sum(invocations) FILTER (WHERE NOT ok) AS "error"
+       FROM gratia_metrics.v_mcp_invocations_daily
+       WHERE ${af} AND day BETWEEN ($__timeFrom() AT TIME ZONE 'UTC')::date AND ($__timeTo() AT TIME ZONE 'UTC')::date
+       GROUP BY 1 ORDER BY 1`,
+      y, 0, 12, 8, 'short',
+      { description: 'MCP ok vs error por día (filtro agent).', normal: 'ok >> error.' },
+    ),
+  );
+  panels.push(
+    sqlTimeseries(
+      'MCP p95 latency by day',
+      `SELECT day AS time, max(p95_latency_ms) AS "p95_ms"
+       FROM gratia_metrics.v_mcp_invocations_daily
+       WHERE ${af} AND day BETWEEN ($__timeFrom() AT TIME ZONE 'UTC')::date AND ($__timeTo() AT TIME ZONE 'UTC')::date
+       GROUP BY 1 ORDER BY 1`,
+      y, 12, 12, 8, 'ms',
+      { description: 'p95 MCP diario — picos = cold start o MCP lento.', normal: 'Estable tras warm.' },
+    ),
+  );
+  y += 8;
+  panels.push(
+    sqlTable(
+      'Sandboxes',
+      `SELECT name, status, runtime_language, mcp_server_name, commands_enabled, published_at, updated_at
+       FROM gratia_metrics.v_sandboxes_catalog
+       ORDER BY updated_at DESC
+       LIMIT 30`,
+      y, 0, 12, 8,
+      { description: 'Inventario sandboxes (sin config/URL).', normal: 'running + published para UC-07.' },
+    ),
+  );
+  panels.push(
+    sqlTable(
+      'MCP top tools',
+      `SELECT mcp_server, mcp_tool,
+              sum(invocations)::bigint AS invocations,
+              sum(invocations) FILTER (WHERE ok)::bigint AS ok,
+              sum(invocations) FILTER (WHERE NOT ok)::bigint AS errors,
+              round(avg(avg_latency_ms)::numeric, 1) AS avg_latency_ms
+       FROM gratia_metrics.v_mcp_invocations_daily
+       WHERE ${af} AND day BETWEEN ($__timeFrom() AT TIME ZONE 'UTC')::date AND ($__timeTo() AT TIME ZONE 'UTC')::date
+       GROUP BY 1, 2
+       ORDER BY invocations DESC
+       LIMIT 20`,
+      y, 12, 12, 8,
+      { description: 'Tools MCP más usadas (filtro agent).', normal: 'Pocas tools concentran uso.' },
+    ),
+  );
 
   return dashboard(
     'GratiaMesh / Agent',
     'gratiamesh-agent',
-    'Per-agent usage, runs, tools, sessions, eval — filter by agent + time range (PG).',
+    'Per-agent usage, runs, tools, sessions, eval + PublicOps sandboxes/MCP.',
     panels,
     AGENT_BANNER,
     { templatingList: [agentVariable()], timeFrom: 'now-7d' },

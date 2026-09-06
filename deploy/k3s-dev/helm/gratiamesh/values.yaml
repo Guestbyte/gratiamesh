@@ -371,7 +371,11 @@ observability:
       repository: grafana/grafana
       tag: "11.5.2"
     adminUser: admin
-    # Set via --set or make observability-up (do not commit real passwords).
+    # Required when observability.enabled=true. Set on fresh install, e.g.:
+    #   --set observability.grafana.adminPassword='changeme'
+    # or in a private values overlay (do not commit real passwords).
+    # Synced into Grafana on every pod start (admin-pass-sync initContainer).
+    # Reveal / notes: Settings → Observability · reset: make observability-grafana-reset-password
     adminPassword: ""
     host: grafana.gratiamesh.local
     publicURL: https://grafana.gratiamesh.local

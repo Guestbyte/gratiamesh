@@ -124,6 +124,19 @@ func (s *Server) registerSettingsRoutes(deps routeDeps) {
 			http.StatusForbidden:    docs.AdminRequired(),
 		},
 	})
+	s.registerRoute(http.MethodGet, "/api/v1/admin/observability/grafana", deps.withPerm("settings.manage")(http.HandlerFunc(handlers.GetGrafanaObservability)), &docs.Route{
+		Summary:     "Grafana admin access (bundled observability)",
+		Description: "Returns public URL and admin credentials from Helm Secret when observability is enabled. Password source: observability.grafana.adminPassword.",
+		OperationID: "getGrafanaObservability",
+		Tags:        []string{"Settings"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Grafana access info", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
 	s.registerRoute(http.MethodPost, "/api/v1/alerts/channel/test", deps.withPerm("settings.manage")(http.HandlerFunc(handlers.PostAlertChannelTest)), &docs.Route{
 		Summary:     "Test SMTP alert channel",
 		OperationID: "testAlertChannel",

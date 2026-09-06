@@ -112,7 +112,7 @@ make observability-down
 |-------|---------|
 | Scrape | Bearer `GRATIA_METRICS_SCRAPE_TOKEN` → `GET /metrics` en **api:8080** y **worker:9091** |
 | Auth humana | Sesión / `sl_*` con permiso `metrics.view` |
-| Dashboard | Carpeta **Official** (`folderUid: gratiamesh-official`): Overview, CISO, FinOps, Education, Data Engineer, Agent |
+| Dashboard | Carpeta **Official**: Overview, **Security & Audit** (uid `gratiamesh-ciso`), FinOps, Education, Data Engineer, Agent (+ PublicOps MCP/sandboxes) |
 | Datasource PG | `GratiaMesh PG` → vistas `gratia_metrics.*` (rol RO; migraciones `00082`/`00083`) |
 | Alertas | Reglas seed en Grafana UI (sin email/webhook en MVP) |
 | Operate | Botón Grafana si `GRATIA_GRAFANA_PUBLIC_URL` está set |
@@ -129,7 +129,8 @@ make observability-up                # Helm + verify ConfigMap keys (6 Official)
 - Grafana provider Official: `allowUiUpdates: false` (el JSON del chart pisa UI).
 - InitContainer `provision-heal`: limpia provisioning huérfano, borra carpetas viejas y reimporta Official (evita carpetas duplicadas que esconden Agent fuera de la 1ª página).
 - Provider: `folder: Official` + `folderUid: gratiamesh-official`.
-- Vistas PG / rol `gratiamesh_grafana`: migraciones Goose al arrancar API + bootstrap initContainer de Grafana.
+- **Grafana admin password:** Helm `observability.grafana.adminPassword` (required when enabled). Synced on every Grafana pod start (`admin-pass-sync`). Reveal in **Settings → Observability** (`GET /api/v1/admin/observability/grafana`). Reset: change values + `make observability-up`, or `make observability-grafana-reset-password`.
+- Vistas PG / rol `gratiamesh_grafana`: migraciones Goose (`00082`–`00084`) + bootstrap initContainer de Grafana.
 - Assistant: `gm_runtime_snapshot` (pool/process/hints) · `gm_prometheus_query` (presets PromQL) · `gm_metrics_overview` (`grafana_url`) — boot via `platformassist.Ensure`
 
 Bring-your-own: `observability.mode=external` + snippet de scrape + JSON en `deploy/observability/dashboards/`.

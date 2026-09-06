@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "Guardrails, doom-loop, RAG degraded, eval fails, HTTP errors + audit volume (PG).",
+  "description": "Guardrails, doom-loop, RAG, HTTP errors + audit trail (PG, no PII).",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -25,7 +25,7 @@
     {
       "type": "text",
       "title": "",
-      "id": 22,
+      "id": 26,
       "gridPos": {
         "h": 3,
         "w": 24,
@@ -34,7 +34,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "## How to read — GratiaMesh / CISO (avatar B)\n\nGuardrails / doom-loop / RAG (Prometheus) + **volumen de audit** (PG `v_audit_daily`, sin detail/PII).\n\n- 🟢 Bloqueos esperados. 🟡 Acumulación. 🔴 Ola de bloques / doom-loop / audit spike.\n- Audit = conteos por action/resource_type; drill-down fino sigue en `gm_audit_search`."
+        "content": "## How to read — GratiaMesh / Security & Audit (avatar B)\n\nGuardrails / doom-loop / RAG (Prometheus) + **audit trail** (PG `v_audit_*`, sin email/detail/PII).\n\n- 🟢 Bloqueos esperados. 🟡 Acumulación. 🔴 Ola de bloques / doom-loop / audit spike.\n- Empieza por `rbac.denied` y volumen audit; drill-down fino sigue en `gm_audit_search`."
       },
       "transparent": true,
       "mode": "markdown"
@@ -961,14 +961,67 @@
         "type": "grafana-postgresql-datasource",
         "uid": "gratiamesh-pg"
       },
-      "type": "table",
-      "title": "Audit by action (7d)",
+      "type": "timeseries",
+      "title": "rbac.denied per day",
       "id": 21,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 12,
         "y": 44
+      },
+      "description": "Denegaciones RBAC por día.\n\n**Normal:** Cerca de 0. Spike = sondeo o rol mal asignado.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT day AS time, sum(events) AS \"rbac.denied\"\n       FROM gratia_metrics.v_audit_daily\n       WHERE action = 'rbac.denied'\n         AND day BETWEEN ($__timeFrom() AT TIME ZONE 'UTC')::date AND ($__timeTo() AT TIME ZONE 'UTC')::date\n       GROUP BY 1 ORDER BY 1",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "table",
+      "title": "Audit by action (7d)",
+      "id": 22,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 52
       },
       "description": "Top actions — sin PII/detail.\n\n**Normal:** CRUD esperado.",
       "fieldConfig": {
@@ -995,6 +1048,126 @@
           "refId": "A"
         }
       ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "table",
+      "title": "Top actors (7d)",
+      "id": 23,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 52
+      },
+      "description": "Actores por UUID (sin email).\n\n**Normal:** Pocos admins concentran mutaciones.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT actor_user_id::text AS actor_user_id, sum(events)::bigint AS events\n       FROM gratia_metrics.v_audit_actor_daily\n       WHERE day >= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 7\n         AND actor_user_id IS NOT NULL\n       GROUP BY 1\n       ORDER BY events DESC\n       LIMIT 20",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "table",
+      "title": "Sensitive mutations (7d)",
+      "id": 24,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 60
+      },
+      "description": "Mutaciones sensibles + denies.\n\n**Normal:** Bajo fuera de onboarding.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT action, resource_type, sum(events)::bigint AS events\n       FROM gratia_metrics.v_audit_daily\n       WHERE day >= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 7\n         AND (\n           action LIKE 'user.%' OR action LIKE 'rbac.%' OR action LIKE 'settings.%'\n           OR action LIKE 'api_key.%' OR action LIKE 'group.%' OR action = 'rbac.denied'\n         )\n       GROUP BY 1, 2\n       ORDER BY events DESC\n       LIMIT 25",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "table",
+      "title": "Recent audit (safe)",
+      "id": 25,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 60
+      },
+      "description": "Últimos eventos sin detail/summary/email.\n\n**Normal:** Coincide con cambios reales.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT created_at, action, resource_type, resource_id, resource_name, actor_user_id::text AS actor_user_id\n       FROM gratia_metrics.v_audit_recent_safe\n       WHERE created_at BETWEEN $__timeFrom()::timestamptz AND $__timeTo()::timestamptz\n       ORDER BY created_at DESC\n       LIMIT 40",
+          "refId": "A"
+        }
+      ]
     }
   ],
   "schemaVersion": 39,
@@ -1011,7 +1184,7 @@
   },
   "timepicker": {},
   "timezone": "browser",
-  "title": "GratiaMesh / CISO",
+  "title": "GratiaMesh / Security & Audit",
   "uid": "gratiamesh-ciso",
-  "version": 1788699801
+  "version": 1788730550
 }
