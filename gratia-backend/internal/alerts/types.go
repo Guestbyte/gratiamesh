@@ -19,9 +19,11 @@ const (
 	KindKnowledgeDegraded      = "knowledge.degraded"
 
 	// Fase 5 — Pack Security.
+	KindLoginFailed     = "auth.login.failed"        // internal counter (no mail)
 	KindLoginFailedBurst = "auth.login.failed_burst"
-	KindAPIKeyRotated    = "user.api_key.rotated"
+	KindRbacDenied      = "auth.rbac.denied"         // internal counter (no mail)
 	KindRbacDeniedDigest = "rbac.denied_digest"
+	KindAPIKeyRotated   = "user.api_key.rotated"
 
 	// Fase 6 — Pack Reliability.
 	KindAgentRunFailed      = "agent_run.failed"

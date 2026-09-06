@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"gratia/internal/alerts"
 	"gratia/internal/db"
 	"gratia/internal/webhooks"
 
@@ -119,6 +120,7 @@ func EndIndexRun(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, owne
 	})
 	if finishErr == nil {
 		webhooks.EmitKnowledgeReindexFinished(ctx, q, finished)
+		alerts.MaybeKnowledgeReindexAlert(ctx, q, finished)
 	}
 	logIndexRunEvent(ctx, q, "END", knowledgeID, indexRunLogFields{
 		owner:    owner,

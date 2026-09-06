@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 
+	"gratia/internal/alerts"
 	"gratia/internal/db"
 	"gratia/internal/webhooks"
 
@@ -37,6 +38,18 @@ func (w *WebhookDeliveryWorker) Work(ctx context.Context, job *Job) error {
 		return nil
 	}
 	if errors.Is(err, webhooks.ErrPermanentDelivery) {
+		// Fire a reliability alert for the exhausted delivery (Fase 6).
+		if d, derr := w.Queries.GetWebhookOutboundDeliveryByID(ctx, args.DeliveryID); derr == nil {
+			httpStatus := 0
+			if d.LastHTTPStatus.Valid {
+				httpStatus = int(d.LastHTTPStatus.Int32)
+			}
+			msg := "max attempts exceeded"
+			if d.LastError.Valid && d.LastError.String != "" {
+				msg = d.LastError.String
+			}
+			alerts.MaybeWebhookExhausted(ctx, w.Queries, args.DeliveryID, d.EventType, msg, d.AttemptCount, httpStatus)
+		}
 		return fmt.Errorf("%w: %v", ErrPermanent, err)
 	}
 	return err

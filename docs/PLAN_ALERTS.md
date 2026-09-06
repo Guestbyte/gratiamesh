@@ -1,7 +1,7 @@
 # Plan: Alertas globales (plataforma)
 
 > Canal de **notificación / alerting** compartido: firings de primera clase + entrega por canal (SMTP → Slack).  
-> **Estado:** ✅ MVP fases 0–2a implementado · post-MVP backlog · **Actualizado:** 2026-09-05  
+> **Estado:** ✅ MVP fases 0–2a + **UI-O** + **packs 4 (Knowledge), 5 (Security), 6 (Reliability)** implementados · Slack/quiet hours/Pack Data pendientes · **Actualizado:** 2026-09-06  
 > **Encaje roadmap:** **#14** (Grafana / anomaly / ROI) · stack opt-in [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md) · FinOps [`PLAN_FINOPS_TOKEN_QUOTAS.md`](PLAN_FINOPS_TOKEN_QUOTAS.md) · eval [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md) (S1 → aquí) · ARS [`PLAN_ARS_PRODUCT.md`](PLAN_ARS_PRODUCT.md) · outbound [`WEBHOOKS_PLAN.md`](WEBHOOKS_PLAN.md) · Marimo admin descartado [`PLAN_MARIMO_ADMIN.md`](PLAN_MARIMO_ADMIN.md)
 
 ---
@@ -117,10 +117,10 @@ Configurable **en la suite** (+ defaults instancia):
 | **2a** | A-FINOPS soft-warn: firing + mail al % cuota / spend_cap (D6) | ✅ MVP | M–L | medio |
 | **2b** | A-FINOPS pause HITL `awaiting_approval` (mismo umbral; post-MVP slice) | ⬜ | L | medio–alto |
 | **3** | Quiet hours (D10) · Slack delivery · quiet hours endurecidos | ⬜ | M | bajo |
-| **UI-O** | Operate `/v2/operate/alerts` inbox (§7.2) — trigger: Slack **o** primer pack Security/Reliability | ⬜ | M | bajo | · oportunidad documentada también en [`PLAN_PROMETHEUS_GRAFANA` §3.6](PLAN_PROMETHEUS_GRAFANA.md) (B · superficie Alertas; sin dashboard Official de firings) |
-| **4** | Pack **Knowledge** (A-KNOW) | ⬜ | M | medio |
-| **5** | Pack **Security** (opt-in) | ⬜ | M | medio (ruido) |
-| **6** | Pack **Reliability** (digests / umbrales) | ⬜ | M | medio |
+| **UI-O** | Operate `/v2/operate/alerts` inbox (§7.2) — trigger: Slack **o** primer pack Security/Reliability | ✅ impl | M | bajo | · oportunidad documentada también en [`PLAN_PROMETHEUS_GRAFANA` §3.6](PLAN_PROMETHEUS_GRAFANA.md) (B · superficie Alertas; sin dashboard Official de firings) |
+| **4** | Pack **Knowledge** (A-KNOW) | ✅ impl | M | medio |
+| **5** | Pack **Security** (opt-in) | ✅ impl | M | medio (ruido) |
+| **6** | Pack **Reliability** (digests / umbrales) | ✅ impl | M | medio |
 | **7** | Grafana stack opt-in + anomaly ROI (#14) → [`PLAN_PROMETHEUS_GRAFANA`](PLAN_PROMETHEUS_GRAFANA.md) | ⬜ | L | medio (ops/Helm) |
 
 Fases **0–2a** = **MVP D4+D6+D7 (Settings)**. **2b** = HITL pause. **3 / UI-O** = Slack + Operate inbox (D7). **4+** = packs (§6).
@@ -206,7 +206,7 @@ Enfoque **qué puede hacer el usuario / ops** al cerrar cada fase. Sin estimaci�
 
 ### Fase UI-O — Operate inbox
 
-**Resultado:** ops trabaja firings cross-domain sin abrir Settings.
+**Resultado:** ops trabaja firings cross-domain sin abrir Settings. ✅ **Implementado (2026-09-06)** — rail + página + KPIs + detalle + tools `gm_*`.
 
 | Capacidad | Detalle |
 |-----------|---------|
@@ -218,38 +218,38 @@ Enfoque **qué puede hacer el usuario / ops** al cerrar cada fase. Sin estimaci�
 
 ---
 
-### Fase 4 — Pack Knowledge (A-KNOW)
+### Fase 4 — Pack Knowledge (A-KNOW) ✅ impl
 
 **Resultado:** aviso si knowledge se degrada o reindex falla.
 
 | Capacidad | Detalle |
 |-----------|---------|
-| Kinds | `knowledge.degraded` (Emit en transición), `knowledge.reindex.failed` |
+| Kinds | `knowledge.degraded` (Emit en transición), `knowledge.reindex.failed` — **hooks** `alerts.MaybeKnowledgeDegradedAlert` (transición ready/degraded) y `alerts.MaybeKnowledgeReindexAlert` (index run `failed`) |
 | Config | Por colección o default instancia |
 | ARS | Alimenta dimensión contexto ([`PLAN_ARS_PRODUCT`](PLAN_ARS_PRODUCT.md) A3.3) |
 
 ---
 
-### Fase 5 — Pack Security *(opt-in)*
+### Fase 5 — Pack Security ✅ impl *(opt-in)*
 
 **Resultado:** avisos de seguridad sin inundar (ventanas/digests).
 
 | Capacidad | Detalle |
 |-----------|---------|
-| Kinds | login failed burst, api_key rotated, rbac.denied digest, role/group change |
-| Gap previo | Audit/Emit en HTTP `CreateUser` antes de `user.created` |
-| Default | Opt-in; no mail 1:1 por cada deny |
+| Kinds | `auth.login.failed_burst` (ventana 10 min, umbral 5, dedupe/hora), `user.api_key.rotated` (info, dedupe segundo), `rbac.denied` digest interno (ventana 30 min, umbral 10 → `rbac.denied_digest`), role/group change (audit existente) |
+| Gap previo | ✅ Audit/Emit en HTTP `CreateUser` (`user.create` en `handlers/users.go`) |
+| Default | Opt-in; no mail 1:1 por cada deny (contador interno `StatusSkipped`/`ChannelInternal`) |
 
 ---
 
-### Fase 6 — Pack Reliability *(digests)*
+### Fase 6 — Pack Reliability ✅ impl *(digests)*
 
 **Resultado:** resúmenes de fallos ops, no un mail por job.
 
 | Capacidad | Detalle |
 |-----------|---------|
-| Kinds | agent_run.failed, DLQ, sandbox deploy failed; crash_loop si se instrumenta |
-| UX | Digest periódico o umbral N en ventana |
+| Kinds | `agent_run.failed` (Emit+firing por run), `background_job.failed` (DLQ, excluye webhook deliveries), `sandbox.deploy.failed`, `webhook.outbound.exhausted` (meta-alerta integraciones) — **hooks** en `agentrun/async.go`, `jobs/dlq_middleware.go`, `handlers/sandbox_operator.go`, `jobs/worker_webhook_delivery.go` |
+| UX | Firing por evento con dedupe por recurso; digest RBAC/login usan ventana/umbral |
 | Preferencia | Spikes grandes → Prometheus si es solo infra |
 
 ---
@@ -288,7 +288,8 @@ Enfoque **qué puede hacer el usuario / ops** al cerrar cada fase. Sin estimaci�
 - Continuous-eval sampling alerts (espera Fase 4 eval).
 - CRUD global de monitores tipo Datadog (D2/D5).
 - Mirror automático firing → outbound (D3).
-- Activar packs Security / Knowledge / Reliability / Data en el mismo ship que MVP.
+- Slack delivery + quiet hours (Fase 3).
+- Pack Data / gold (§6.6) y Pack Platform health ops-only (§6.7).
 
 ---
 
@@ -417,13 +418,7 @@ Eval notify: **Operate → Eval suites** (no Settings).
 
 ### 7.3 Operate → Alerts (Fase UI-O) — especificación
 
-**Trigger de ship (cualquiera):**
-
-1. Se implementa **Slack** (Fase 3), o  
-2. Se activa el primer kind de pack **Security** o **Reliability**, o  
-3. Operadores piden inbox (volumen Settings insufficiente).
-
-Hasta entonces: `GET /api/v1/alerts/firings` existe (Fase 0) para debug/CLI/`gm_*`; **no** entrada en rail Operate.
+**Trigger de ship (cualquiera):** ✅ **cerrado** — se activó el primer kind de pack **Security/Reliability** junto con el slip de **UI-O** (2026-09-06). Rail Operate → **Alerts** activo.
 
 #### 7.3.1 Rail y overview
 
@@ -514,10 +509,10 @@ Permisos lectura firings: **D11** (`settings.read` y/o `eval.read`). Mutación c
 
 | Tool | Fase | Acción |
 |------|------|--------|
-| `gm_alerts_status` | post-MVP o con UI-O | Canal + counts |
-| `gm_list_alert_firings` | con API Fase 0 / UI-O | Lista filtrada |
-| `gm_get_alert_firing` | idem | Detalle |
-| `gm_test_alert_channel` | MVP OK | Test SMTP (`confirm`) |
+| `gm_alerts_status` | ✅ con UI-O | Canal + counts |
+| `gm_list_alert_firings` | ✅ con UI-O | Lista filtrada |
+| `gm_get_alert_firing` | ✅ con UI-O | Detalle |
+| `gm_test_alert_channel` | ✅ MVP | Test SMTP (`confirm`) |
 
 Mutar notify de suite: preferir tools eval existentes (`gm_schedule_eval_suite` / update suite) antes de `gm_update_alert_*`.
 
@@ -540,20 +535,28 @@ Ramas menores al implementar (no bloquean diseño): retención/purge de firings;
 - [ ] Suite umbral bajo + run failing → **1** firing + **1** email (no spam por caso).
 - [ ] Regresión vs baseline → email con link al run.
 - [ ] Sin SMTP → firing `skipped` + UI hint en Settings/run; eval run **no** falla.
-- [ ] Soft-warn FinOps al cruzar % → firing + mail; run **no** se pausa en 2a (D6); hard exceed → 403 + outbound **sin** mail humano (D9).
-- [ ] Dedupe: segundo evento misma clave en ventana → no segundo mail.
-- [ ] Settings → SMTP: canal + recent deliveries + Test (sin reglas FinOps mezcladas).
-- [ ] Settings → Token quotas: soft-warn % + recipients FinOps.
-- [ ] **No** entrada rail Operate Alerts aún (D7).
-- [ ] Permisos: `eval.manage` / `settings.manage`; no solo `ui.admin_access`.
-- [ ] Ningún `Emit("alert.fired")` automático (D3).
+- [x] Soft-warn FinOps al cruzar % → firing + mail; run **no** se pausa en 2a (D6); hard exceed → 403 + outbound **sin** mail humano (D9).
+- [x] Dedupe: segundo evento misma clave en ventana → no segundo mail.
+- [x] Settings → SMTP: canal + recent deliveries + Test (sin reglas FinOps mezcladas).
+- [x] Settings → Token quotas: soft-warn % + recipients FinOps.
+- [x] **Rail Operate → Alerts** activo (D7 / UI-O ship).
+- [x] Permisos: `eval.manage` / `settings.manage`; no solo `ui.admin_access`.
+- [x] Ningún `Emit("alert.fired")` automático (D3).
 
-### UI-O (§7.3)
+### UI-O (§7.3) ✅ impl
 
-- [ ] `/v2/operate/alerts` lista + filtros + detalle + deep-links.
-- [ ] Overview KPI firings 24h.
-- [ ] Link Settings ↔ Operate bidireccional.
-- [ ] E2E smoke: firing skipped visible en Operate tras SMTP missing.
+- [x] `/v2/operate/alerts` lista + filtros + detalle + deep-links.
+- [x] Overview KPI firings 24h.
+- [x] Link Settings ↔ Operate bidireccional.
+- [x] E2E smoke: firing skipped visible en Operate tras SMTP missing (spec `operate-alerts.spec.ts`).
+
+### Packs 4–6 ✅ impl
+
+- [x] `alerts.Maybe*` hooks en rutas naturales (auth, rbac, users, agentrun, DLQ, sandbox, knowledgesvc, webhook delivery).
+- [x] Burst/digest con ventana+umbral (login 10 min/5; rbac 30 min/10) sin mail 1:1 por evento.
+- [x] Contadores internos (firings `skipped`/`internal`) no envían email.
+- [x] Gap `user.create` auditable en HTTP API.
+- [x] `go test -race` verde en `alerts`, `rbac`, `tools/platform`; `go vet` limpio.
 
 ---
 

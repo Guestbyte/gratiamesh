@@ -123,6 +123,11 @@ func actionRequiredPerm(action string) string {
 			return "settings.read"
 		}
 		return "settings.manage"
+	case strings.HasPrefix(action, "alerts."):
+		if action == "alerts.status" || action == "alerts.firings.list" || action == "alerts.firings.get" {
+			return "settings.read"
+		}
+		return "settings.manage"
 	case strings.HasPrefix(action, "mcp."):
 		if action == "mcp.list" || action == "mcp.get" {
 			return "tools.read"

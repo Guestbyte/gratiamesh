@@ -129,6 +129,25 @@ export const prerender = true;
       <h3 class="g2-section-title" x-text="t('common.operate', 'Operate')"></h3>
       <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('hub')" data-testid="v2-operate-help-hub" :aria-label="helpTitle('hub')" :title="helpTitle('hub')">ℹ</button>
     </div>
+    <div class="g2-kpis g2-kpis--auto" data-testid="v2-operate-alerts">
+      <a class="g2-kpi g2-kpi--link" href="/v2/operate/alerts">
+        <span class="g2-kpi__label" x-text="t('operateOverview.alerts24h', 'Alerts (24h)')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum(alerts.firings_24h)"></span>
+        <span class="g2-kpi__detail" x-show="alerts.smtp_configured === false" x-text="t('operateOverview.alertsNoSMTP', 'no SMTP')"></span>
+      </a>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label" x-text="t('common.sent', 'Sent')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum((alerts.firings_by_status || {}).sent)"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label" x-text="t('common.skipped', 'Skipped')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum((alerts.firings_by_status || {}).skipped)"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label" x-text="t('common.failed', 'Failed')"></span>
+        <span class="g2-kpi__value" :class="Number((alerts.firings_by_status || {}).failed || 0) > 0 ? 'g2-status off' : ''" x-text="fmtNum((alerts.firings_by_status || {}).failed)"></span>
+      </div>
+    </div>
     <div class="g2-quick">
       <a class="g2-quick__card" href="/v2/operate/jobs">
         <span class="g2-quick__icon">📟</span>
@@ -251,6 +270,7 @@ export const prerender = true;
         healthComponents: [],
         platform: {},
         sessions: {},
+        alerts: {},
 
         t(key, fallback, params) {
           return window.t ? window.t(key, fallback, params) : (fallback || key);
@@ -293,6 +313,11 @@ export const prerender = true;
             this.healthComponents = Object.entries(this.overview.health_components || {}).map(([name, h]) => ({ name, ...h }));
             this.platform = this.overview.platform || {};
             this.sessions = this.overview.sessions || {};
+            // Alerts status (24h counts) for the KPI card.
+            try {
+              const ar = await fetch('/api/v1/alerts/status', { credentials: 'include' });
+              if (ar.ok) this.alerts = await ar.json();
+            } catch (_a) { this.alerts = {}; }
           } catch (_e) {
             this.loaded = false;
             this.overview = {};

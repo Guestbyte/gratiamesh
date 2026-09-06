@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"gratia/internal/alerts"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
 	"gratia/internal/sandbox/operator"
@@ -184,6 +185,7 @@ func DeploySandbox(w http.ResponseWriter, r *http.Request) {
 			sandbox = failed
 		}
 		webhooks.EmitSandboxDeployFinished(ctx, sandbox.ID, sandbox.Name, "failed", err.Error())
+		alerts.MaybeSandboxDeployFailed(ctx, db.New(db.Pool), sandbox.ID, sandbox.Name, err.Error())
 		httpx.WriteInternalError(w, "handlers/sandbox_operator", err)
 		return
 	}

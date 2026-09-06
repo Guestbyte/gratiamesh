@@ -178,7 +178,22 @@
     "branch": "Rama",
     "provider": "Proveedor",
     "providerRequired": "Proveedor *",
-    "userLabel": "Usuario"
+    "userLabel": "Usuario",
+    "alerts": "Alertas",
+    "sent": "Enviados",
+    "skipped": "Saltados",
+    "configured": "Configurado",
+    "notConfigured": "No configurado",
+    "last24h": "Últimas 24 h",
+    "last7d": "Últimos 7 días",
+    "last30d": "Últimos 30 días",
+    "severity": "Severidad",
+    "resource": "Recurso",
+    "delivery": "Entrega",
+    "channel": "Canal",
+    "recipients": "Destinatarios",
+    "createdAt": "Creado",
+    "justNow": "ahora"
   },
   "banner": {
     "projects": "Proyectos",
@@ -366,7 +381,11 @@
     "helpJobsTitle": "Background jobs",
     "helpChatTitle": "Chat activity",
     "helpResourcesTitle": "Resources",
-    "helpHubTitle": "Operate shortcuts"
+    "helpHubTitle": "Operate shortcuts",
+    "alerts24h": "Alertas (24h)",
+    "alertsNoSMTP": "sin SMTP",
+    "helpAlertsTitle": "Alertas",
+    "helpAlertsIntro": "Firings de alertas en 24h: enviados, saltados y fallidos, con enlace al inbox de Alertas."
   },
   "manageOverview": {
     "title": "Resumen de Gestionar",
@@ -2358,5 +2377,35 @@
     "helpUpload": "añade PDFs, texto, markdown o documentos de office como contexto personal.",
     "helpDelete": "elimina un documento de tu contexto personal.",
     "helpNote": "Los documentos son privados y se usan solo en tus propios chats."
+  },
+  "alerts": {
+    "title": "Alertas",
+    "subtitle": "Firings de alertas de la plataforma y estado de entrega.",
+    "channelConfig": "Config. de canal → Settings",
+    "kpiUnconfigured": "SMTP",
+    "searchPlaceholder": "Buscar por kind o id…",
+    "allKinds": "Todos los kinds",
+    "count": "{n} firings",
+    "noMatch": "Ningún firing coincide con los filtros actuales.",
+    "empty": "Todavía no hay alertas de plataforma",
+    "loading": "Cargando…",
+    "unavailable": "Los datos de alertas no están disponibles ahora mismo.",
+    "dedupeKey": "Clave dedupe",
+    "errorMessage": "Error",
+    "payloadTitle": "Payload",
+    "copyFiringId": "Copiar id del firing",
+    "openResource": "Abrir recurso",
+    "helpPageTitle": "Acerca de Alertas",
+    "helpPageIntro": "Cada firing de alerta de la plataforma (entrega por email) con estado, destinatarios y payload.",
+    "helpSent": "Entregado correctamente vía SMTP.",
+    "helpSkipped": "No entregado (sin SMTP, sin destinatarios o deduped).",
+    "helpFailed": "El intento de entrega falló; revisa el mensaje de error.",
+    "helpChannel": "SMTP se configura en Settings; pruébalo desde allí.",
+    "helpNote": "Las reglas se editan en su recurso (eval suite) o en Settings; esto es el inbox de entregas.",
+    "helpDetailTitle": "Detalle del firing",
+    "helpDetailIntro": "Registro completo de una entrega de alerta: kind, severidad, estado, payload y destinatarios resueltos.",
+    "helpDedupe": "Claves idénticas colapsan firings repetidos para que solo recibas una notificación.",
+    "helpPayload": "JSON legible con el contexto que disparó la alerta.",
+    "helpRecipients": "Emails resueltos desde roles + direcciones explícitas en el momento del disparo."
   }
 }
