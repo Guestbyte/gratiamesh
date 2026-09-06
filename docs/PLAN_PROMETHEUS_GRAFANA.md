@@ -1,9 +1,10 @@
 # Plan: Prometheus + Grafana (stack opt-in de observabilidad)
 
-> **Estado:** 🛠️ MVP F1–F6 + F3 PG + Official (Overview/Security&Audit/FinOps/Education/DE/Agent+PublicOps) · grill 2026-09-05 · **Actualizado:** 2026-09-06 · PublicOps→Agent · Audit→CISO rename · SSO-B aplazado (SSO-A+ Settings)  
-> **Encaje roadmap:** **#14** (Grafana / anomaly / ROI) · sustituye el alcance “solo docs” de [`PLAN_ALERTS.md`](PLAN_ALERTS.md) fase 7  
+> **Estado:** ✅ **Cerrado** (2026-09-07) — MVP F0–F6 + F3 PG + Official (6 avatars) + ops alert seed §3.6-B · grill 2026-09-05  
+> **Encaje roadmap:** **#14** cerrado · sustituye el alcance “solo docs” de [`PLAN_ALERTS.md`](PLAN_ALERTS.md) fase 7  
+> **Diferido (no bloquea cierre):** F7 SSO-B (OIDC) · F8 SpendAnomaly / ROI · contact points Slack/webhook → [`TODO_DEFERRED`](private/docs/TODO_DEFERRED.md)  
 > **No confundir con:** plano de **alertas in-app** (SMTP/Slack + `alert_firings`) · Operate `/v2/operate/metrics` · Marimo ([`PLAN_MARIMO_ADMIN.md`](PLAN_MARIMO_ADMIN.md) — descartado)  
-> **Refs:** [`OPERATIONS.md`](OPERATIONS.md) §2 · [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) §1 avatares · [`PLAN_CLI_PLATFORM_INSTALL.md`](PLAN_CLI_PLATFORM_INSTALL.md) · `deploy/k3s-dev/README.md` (próximos pasos)
+> **Refs:** [`OPERATIONS.md`](OPERATIONS.md) §2 · [`TODO_DONE.md`](TODO_DONE.md) · `make observability-up`
 
 ---
 
@@ -147,18 +148,21 @@ JSON versionados en `deploy/observability/dashboards/*.json` + ConfigMap provisi
 
 Migrar/ampliar rules de [`OPERATIONS.md`](OPERATIONS.md) §2 a:
 
-- `deploy/observability/rules/gratiamesh.yml` (PrometheusRule o file_sd), **y/o**
-- Grafana alert rules exportadas en provisioning.
+- ✅ `deploy/observability/rules/gratiamesh-platform-health.yml` (referencia PromQL)
+- ✅ Grafana Unified Alerting en Helm `observability-grafana` ConfigMap `rules.yaml`
 
-Alertas seed mínimas:
+Alertas seed mínimas (ops; **sin** SpendAnomaly = F8):
 
 | Alerta | Señal | Severidad |
 |--------|-------|-----------|
-| HighErrorRate | `rate(gratia_http_requests_total{status=~"5.."}[5m])` | warning |
-| DLQGrowing | `gratia_failed_jobs_total` / gauge jobs failed | warning |
-| MemoryHigh | `gratia_memory_alloc_bytes` | warning |
-| AutoscalerDryRun / Applied | gauges 24h | info / warning |
-| SpendAnomaly (MVP #14) | tokens/hora vs baseline (recording rule o Grafana math) | warning → contact point |
+| HighErrorRate | `sum(rate(gratia_http_requests_total{status=~"5.."}[5m])) > 0.1` | warning |
+| DLQGrowing | `sum(gratia_failed_jobs_total) > 50` | warning |
+| MemoryHigh | `max(gratia_memory_alloc_bytes) > 512Mi` | warning |
+| JobsPendingHigh | `sum(background_jobs_pending) > 50` | warning |
+| AutoscalerDryRunActive | `sum(gratiamesh_autoscaling_events_outcome_24h{result="dry_run"}) > 0` | info |
+| AutoscalerApplied | `sum(gratiamesh_autoscaling_events_outcome_24h{result="applied"}) > 5` | warning |
+| EmbeddingCoverageLow / IngestFailSpike / PostgresSizeHigh | DE gauges (see OPERATIONS) | warning |
+| SpendAnomaly (F8) | tokens/hora vs baseline | warning → contact point (no en seed) |
 
 Contact points seed: **ninguno externo en MVP** (grill: el firing se consulta en Grafana UI). Webhook/Slack ops = fase posterior documentada; **no** reusar SMTP de Settings → Alerts.
 
@@ -174,14 +178,14 @@ Contact points seed: **ninguno externo en MVP** (grill: el firing se consulta en
 - Implementación preferida: query PG/Prom en Grafana + alert rule; opcionalmente más adelante un pack FinOps-ext que *también* cree firing si el cliente quiere mail de negocio.
 - Placeholder histórico `app_settings.cost_alerts_enabled` ([`OPERATIONS.md`](OPERATIONS.md) § token waste) → al implementar, preferir flag Helm/Grafana o setting “enlace a regla Grafana”, no un segundo motor ad-hoc.
 
-### 3.6 Oportunidades abiertas (documentadas, sin implementar)
+### 3.6 Oportunidades abiertas (documentadas)
 
-No hay Official dedicado ni UI Grafana “de alertas de producto”. Quedan como backlog consciente:
+Ops alert seed (**B · ops**) ✅ cerrado 2026-09-07. Quedan gaps conscientes:
 
 | Oportunidad | Hoy | Gap | Dependencias / notas |
 |-------------|-----|-----|----------------------|
 | **A · Dashboard Audit (Official / CISO+)** | ✅ Cubierto en **Security & Audit** (`gratiamesh-ciso`) + vistas `v_audit_*` / `00084` | Ampliar si hace falta cobertura `Record` | Preferible PG RO (hecho). Sin `detail` PII. |
-| **B · Superficie Alertas (ops + producto)** | **Ops:** Grafana Unified Alerting con seed parcial. **Producto:** firings SMTP; **sin** Operate UI-O. | Completar seed ops + UI-O | Planos separados (D7/D8). |
+| **B · Superficie Alertas (ops + producto)** | **Ops:** ✅ seed Grafana Unified Alerting completo (HighErrorRate, DLQGrowing, Memory, JobsPending, Autoscaler dry_run/applied, DE embed/ingest/pg). **Producto:** firings SMTP; Operate UI-O según `PLAN_ALERTS`. | Contact points externos (Slack/webhook) · SpendAnomaly = F8 · UI-O producto | Planos separados (D7/D8). Ref: `deploy/observability/rules/gratiamesh-platform-health.yml`. |
 
 **No-go de estas oportunidades:** unificar motores de alerta; dashboard Audit sin vistas RO o sin política de retención; exponer `detail` crudo con PII en paneles públicos.
 
@@ -193,15 +197,15 @@ Formato AGENTS.md: Complejidad / ~LOC / riesgo / superficie / verificación. **S
 
 | Fase | Entrega | Métrica | Deps |
 |------|---------|---------|------|
-| **0 · Diseño + repo layout** | Este plan · dirs `deploy/observability/{dashboards,rules,grafana}` · stub values | `S` / ~docs+dirs / bajo | — |
-| **1 · Scrape path** | Secret API key scrape · doc curl · **metrics HTTP en worker** (`:9091`) · scrape jobs api+worker · NetworkPolicy | `M`–`L` / ~250 / medio (auth+surface worker) | API key `metrics.view` |
-| **2 · Bundled Prom+Grafana** | Templates/subchart · Ingress · datasources Prom | `L` / ~400 Helm / medio (RAM) | F1 |
-| **3 · PG RO + vistas** | ✅ Migración `00082` `gratia_metrics.*` · datasource Grafana · paneles Official | `M`–`L` / ~300 SQL+Helm / medio (seguridad datos) | F2 |
-| **4 · Dashboards avatar** | JSON Official (Platform, FinOps, CISO mínimo; resto iterativo) | `M` / ~JSON / bajo | F2–F3 |
-| **5 · Alerting seed** | Rules + contact point webhook · doc OPERATIONS | `M` / ~200 / bajo | F2 |
-| **6 · UX Gratia** | Link Operate/Settings · `make observability-up` / CLI flag · fix `dev-observability` | `S`–`M` / ~FE+Make / bajo | F2 |
-| **7 · SSO-B** | Grafana OAuth + matriz grupos · runbook IdP | `L` / ~docs+Helm / alto (auth) | OIDC P3 |
-| **8 · Anomaly ROI** | Recording/alert FinOps + dashboard | `M` / ~150 / medio (falsos positivos) | F4–F5 |
+| **0 · Diseño + repo layout** | ✅ Plan · `deploy/observability/{dashboards,rules}` | `S` / ~docs+dirs / bajo | — |
+| **1 · Scrape path** | ✅ Scrape token · API + worker metrics · NetworkPolicy | `M`–`L` / ~250 / medio | API key `metrics.view` |
+| **2 · Bundled Prom+Grafana** | ✅ Helm templates · Ingress · datasources Prom (+ PG) | `L` / ~400 Helm / medio | F1 |
+| **3 · PG RO + vistas** | ✅ `00082`–`00084` `gratia_metrics.*` · datasource · paneles Official | `M`–`L` / ~300 SQL+Helm / medio | F2 |
+| **4 · Dashboards avatar** | ✅ Official: Overview, Security & Audit, FinOps, Education, DE, Agent(+PublicOps) | `M` / ~JSON / bajo | F2–F3 |
+| **5 · Alerting seed** | ✅ 9 rules Grafana Unified Alerting · `gratiamesh-platform-health.yml` · **sin** contact point externo | `M` / ~200 / bajo | F2 |
+| **6 · UX Gratia** | ✅ Settings → Observability · `make observability-up` · password sync/reset | `S`–`M` / ~FE+Make / bajo | F2 |
+| **7 · SSO-B** | ⏸️ Diferido — Grafana OAuth + grupos IdP | `L` / ~docs+Helm / alto | OIDC P3 |
+| **8 · Anomaly ROI** | ⏸️ Diferido — SpendAnomaly FinOps | `M` / ~150 / medio | F4–F5 |
 
 **MVP instalable útil:** fases **1–2 + 4 (dashboards Prom) + 5–6** (stack on, scrape api+worker, dashboards pulso, rules seed, link Operate).  
 **PG RO + FinOps panels + anomaly:** F3 → F4 ampliación → F8.  
@@ -256,16 +260,16 @@ Formato AGENTS.md: Complejidad / ~LOC / riesgo / superficie / verificación. **S
 
 ---
 
-## 8. Criterios de aceptación (MVP F1–F5)
+## 8. Criterios de aceptación (MVP F1–F6) — ✅ cumplidos 2026-09-07
 
-- [ ] `observability.enabled=false` → cero pods Prom/Grafana.
-- [ ] `enabled=true` → Prometheus scrapea `/metrics` con Bearer y aparece `gratia_uptime_seconds`.
-- [ ] Grafana login admin local; datasource **Prometheus** verde (PG RO = post-MVP).
-- [ ] ≥1 dashboard Official de **pulso** (Platform/Overview) con paneles vivos.
-- [ ] ≥1 alert rule seed evaluable (puede estar en estado OK).
-- [ ] Admin Editor puede crear dashboard en folder Custom y una alerta propia sin tocar Official.
-- [ ] Documentado en `OPERATIONS.md` + enlace desde `PLAN_ALERTS` fase 7.
-- [ ] No se exponen tablas con secretos vía datasource PG.
+- [x] `observability.enabled=false` → cero pods Prom/Grafana.
+- [x] `enabled=true` → Prometheus scrapea `/metrics` con Bearer y aparece `gratia_uptime_seconds`.
+- [x] Grafana login admin local; datasources **Prometheus** + **GratiaMesh PG** verdes.
+- [x] Official folder: Overview + Security & Audit + FinOps + Education + Data Engineer + Agent(+PublicOps).
+- [x] Alert seed ops (§3.6-B): 9 rules en Unified Alerting (HighErrorRate, DLQ, Memory, Jobs, Autoscaler×2, DE×3).
+- [x] Folder Custom libre para Editor; Official provisionado (`allowUiUpdates: false` + provision-heal).
+- [x] Documentado en `OPERATIONS.md` + este plan; `PLAN_ALERTS` permanece plano producto distinto (D8).
+- [x] PG RO solo vistas `gratia_metrics` (sin secretos / sin `detail` PII crudo).
 
 ---
 

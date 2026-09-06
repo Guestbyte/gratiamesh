@@ -114,7 +114,7 @@ make observability-down
 | Auth humana | Sesión / `sl_*` con permiso `metrics.view` |
 | Dashboard | Carpeta **Official**: Overview, **Security & Audit** (uid `gratiamesh-ciso`), FinOps, Education, Data Engineer, Agent (+ PublicOps MCP/sandboxes) |
 | Datasource PG | `GratiaMesh PG` → vistas `gratia_metrics.*` (rol RO; migraciones `00082`/`00083`) |
-| Alertas | Reglas seed en Grafana UI (sin email/webhook en MVP) |
+| Alertas | Reglas seed Grafana Unified Alerting (ops UI; sin Slack/webhook en MVP). Ver `deploy/observability/rules/gratiamesh-platform-health.yml` |
 | Operate | Botón Grafana si `GRATIA_GRAFANA_PUBLIC_URL` está set |
 | API env (opt-in) | `GRATIA_PROMETHEUS_URL` (cluster DNS) + `GRATIA_GRAFANA_PUBLIC_URL` cuando `observability.enabled` |
 
@@ -162,37 +162,54 @@ Bring-your-own: `observability.mode=external` + snippet de scrape + JSON en `dep
 
 ### Alertas Recomendadas (Prometheus Rules)
 
+Provisionadas en Grafana Unified Alerting al activar observability (`observability-grafana` ConfigMap `rules.yaml`).
+Referencia PromQL: [`deploy/observability/rules/gratiamesh-platform-health.yml`](../deploy/observability/rules/gratiamesh-platform-health.yml).
+
+| Alerta | Señal | `for` | Severidad |
+|--------|-------|-------|-----------|
+| GratiaMeshHighErrorRate | `sum(rate(gratia_http_requests_total{status=~"5.."}[5m])) > 0.1` | 2m | warning |
+| GratiaMeshDLQGrowing | `sum(gratia_failed_jobs_total) > 50` | 10m | warning |
+| GratiaMeshMemoryHigh | `max(gratia_memory_alloc_bytes) > 512Mi` | 5m | warning |
+| GratiaMeshJobsPendingHigh | `sum(background_jobs_pending) > 50` | 10m | warning |
+| GratiaMeshAutoscalerDryRunActive | dry_run events 24h > 0 | 1h | info |
+| GratiaMeshAutoscalerApplied | applied events 24h > 5 | 15m | warning |
+| GratiaMeshEmbeddingCoverageLow | coverage < 0.85 (con chunks) | 15m | warning |
+| GratiaMeshIngestFailSpike | rate failed Ingest/Sync/Reindex | 10m | warning |
+| GratiaMeshPostgresSizeHigh | DB > 30Gi | 30m | warning |
+
+**No en seed:** SpendAnomaly (F8). **Contact points externos** (Slack/webhook): post-MVP; firings solo en Grafana UI. Producto SMTP = [`PLAN_ALERTS`](PLAN_ALERTS.md) (plano distinto).
+
 ```yaml
-# High error rate
+# High error rate (ejemplo; fuente de verdad = Helm / rules/*.yml)
 - alert: GratiaMeshHighErrorRate
-  expr: rate(gratia_http_requests_total{status=~"5.."}[5m]) > 0.1
+  expr: sum(rate(gratia_http_requests_total{status=~"5.."}[5m])) > 0.1
   for: 2m
   labels:
     severity: warning
 
 # Failed jobs accumulating
 - alert: GratiaMeshDLQGrowing
-  expr: gratia_failed_jobs_total > 50
+  expr: sum(gratia_failed_jobs_total) > 50
   for: 10m
   labels:
     severity: warning
 
 # Memory leak suspicion
 - alert: GratiaMeshMemoryHigh
-  expr: gratia_memory_alloc_bytes > 536870912  # 512MB
+  expr: max(gratia_memory_alloc_bytes) > 536870912  # 512MB
   for: 5m
   labels:
     severity: warning
 
 # Autoscaler activity (DB gauges — prefer over process counters on API scrape)
 - alert: GratiaMeshAutoscalerDryRunActive
-  expr: gratiamesh_autoscaling_events_outcome_24h{result="dry_run"} > 0
+  expr: sum(gratiamesh_autoscaling_events_outcome_24h{result="dry_run"}) > 0
   for: 1h
   labels:
     severity: info
 
 - alert: GratiaMeshAutoscalerApplied
-  expr: gratiamesh_autoscaling_events_outcome_24h{result="applied"} > 5
+  expr: sum(gratiamesh_autoscaling_events_outcome_24h{result="applied"}) > 5
   for: 15m
   labels:
     severity: warning

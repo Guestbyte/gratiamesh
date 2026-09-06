@@ -338,6 +338,21 @@ Plan: `.omo/plans/gratiamesh-refactor-plan.md` · **Paralelo con Demo Fase 2** �
 
 ---
 
+## Prometheus + Grafana (#14 · MVP cerrado · 2026-09-07)
+
+| Ítem | Nota |
+|------|------|
+| Opt-in Helm Prom + Grafana | ✅ `observability.enabled` · `make observability-up` · scrape API+worker Bearer |
+| Official dashboards (6) | ✅ Overview · Security & Audit · FinOps · Education · Data Engineer · Agent(+PublicOps) |
+| PG RO + vistas | ✅ `gratia_metrics` · mig `00082`–`00084` · datasource provisionado |
+| Ops alert seed (§3.6-B) | ✅ 9 rules Unified Alerting · ref `deploy/observability/rules/gratiamesh-platform-health.yml` |
+| UX / password | ✅ Settings → Observability · admin-pass-sync · `make observability-grafana-reset-password` |
+| Fresh-install parity | ✅ verify ConfigMap + live SQLite en `observability-up` |
+
+Plan: [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md). **Diferido:** F7 SSO-B · F8 SpendAnomaly · contact points Slack/webhook.
+
+---
+
 ## Agent / model evaluation (MVP Épicas 0–6 · 2026-09-05)
 
 | Ítem | Plan | Nota |
@@ -354,6 +369,7 @@ Plan: [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md). **Post-MVP:** targ
 
 ## Historial de archivo
 
+| **2026-09-07** | Roadmap #14 Prometheus+Grafana MVP cerrado |
 | **2026-08-18** | Responses API W1–W4 archivado en `TODO_DONE` |
 | **2026-08-26** | Autoscaler interno fases 0–3 |
 | **2026-08-27** | Autoscaler interno MVP cerrado (fase 4 + tests/smoke verificados) |
