@@ -117,7 +117,7 @@ Configurable **en la suite** (+ defaults instancia):
 | **2a** | A-FINOPS soft-warn: firing + mail al % cuota / spend_cap (D6) | ✅ MVP | M–L | medio |
 | **2b** | A-FINOPS pause HITL `awaiting_approval` (mismo umbral; post-MVP slice) | ⬜ | L | medio–alto |
 | **3** | Quiet hours (D10) · Slack delivery · quiet hours endurecidos | ⬜ | M | bajo |
-| **UI-O** | Operate `/v2/operate/alerts` inbox (§7.2) — trigger: Slack **o** primer pack Security/Reliability | ⬜ | M | bajo |
+| **UI-O** | Operate `/v2/operate/alerts` inbox (§7.2) — trigger: Slack **o** primer pack Security/Reliability | ⬜ | M | bajo | · oportunidad documentada también en [`PLAN_PROMETHEUS_GRAFANA` §3.6](PLAN_PROMETHEUS_GRAFANA.md) (B · superficie Alertas; sin dashboard Official de firings) |
 | **4** | Pack **Knowledge** (A-KNOW) | ⬜ | M | medio |
 | **5** | Pack **Security** (opt-in) | ⬜ | M | medio (ruido) |
 | **6** | Pack **Reliability** (digests / umbrales) | ⬜ | M | medio |

@@ -8,6 +8,7 @@ import (
 
 	"gratia/internal/db"
 	"gratia/internal/knowledgesvc"
+	"gratia/internal/metrics"
 )
 
 // SyncKnowledgeS3Worker runs S3 list/enqueue/tombstone phases.
@@ -26,5 +27,6 @@ func (w *SyncKnowledgeS3Worker) Work(ctx context.Context, job *Job) error {
 	}
 	log.Printf("[SyncKnowledgeS3] knowledge_id=%s enqueued=%d tombstoned=%d requeued=%v",
 		args.KnowledgeID, res.Enqueued, res.Tombstoned, res.Requeued)
+	metrics.AddSyncResult("s3", res.Enqueued, res.Tombstoned)
 	return nil
 }

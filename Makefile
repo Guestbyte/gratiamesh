@@ -159,7 +159,7 @@ mcp-poc-delete:
 mcp-poc-logs:
 	$(MAKE_CMD) -C $(K3S_DEV) mcp-poc-logs
 
-observability-up:
+observability-up: observability-sync-dashboards
 	$(MAKE_CMD) -C $(K3S_DEV) observability-up
 
 observability-down:
@@ -174,9 +174,11 @@ observability-sync-dashboards: ## Regenerate Official Grafana dashboards and syn
 	    $(ROOT)/deploy/observability/dashboards/ciso.json \
 	    $(ROOT)/deploy/observability/dashboards/finops.json \
 	    $(ROOT)/deploy/observability/dashboards/education.json \
+	    $(ROOT)/deploy/observability/dashboards/data-engineer.json \
+	    $(ROOT)/deploy/observability/dashboards/agent.json \
 	    $(ROOT)/deploy/k3s-dev/helm/gratiamesh/files/observability/dashboards/
-	@echo "[observability-sync-dashboards] synced overview/ciso/finops/education → helm files"
-	@for f in overview ciso finops education; do \
+	@echo "[observability-sync-dashboards] synced overview/ciso/finops/education/data-engineer/agent → helm files"
+	@for f in overview ciso finops education data-engineer agent; do \
 	  if ! cmp -s "$(ROOT)/deploy/observability/dashboards/$$f.json" \
 	              "$(ROOT)/deploy/k3s-dev/helm/gratiamesh/files/observability/dashboards/$$f.json"; then \
 	    echo "ERROR: helm copy mismatch for $$f.json" >&2; exit 1; \

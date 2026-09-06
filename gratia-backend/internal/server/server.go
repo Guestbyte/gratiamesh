@@ -25,6 +25,7 @@ import (
 	"gratia/internal/jobs"
 	"gratia/internal/jobs/grpcserver"
 	"gratia/internal/llmgateway"
+	"gratia/internal/metrics"
 	gratiamiddleware "gratia/internal/middleware"
 	"gratia/internal/observability"
 	"gratia/internal/platformassist"
@@ -239,6 +240,9 @@ func (s *Server) startJobsAndSchedulers(ctx context.Context, role roles.Role) {
 	}
 	if err := platformassist.Ensure(ctx, queries); err != nil {
 		log.Printf("platformassist ensure: %v", err)
+	}
+	if db.Pool != nil {
+		metrics.StartDataMetricsRefresher(ctx, db.Pool)
 	}
 	gateway := llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase())
 	if role.IsWorker() {

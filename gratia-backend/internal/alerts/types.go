@@ -7,12 +7,27 @@ import (
 	"strings"
 )
 
-// Kind identifiers (PLAN_ALERTS MVP).
+// Kind identifiers (PLAN_ALERTS MVP + packs).
 const (
 	KindEvalThresholdFailed = "eval.run.threshold_failed"
 	KindEvalRegression      = "eval.run.regression"
 	KindQuotaWarning        = "usage.quota.warning"
 	KindChannelTest         = "alert.channel.test"
+
+	// Fase 4 — Pack Knowledge.
+	KindKnowledgeReindexFailed = "knowledge.reindex.failed"
+	KindKnowledgeDegraded      = "knowledge.degraded"
+
+	// Fase 5 — Pack Security.
+	KindLoginFailedBurst = "auth.login.failed_burst"
+	KindAPIKeyRotated    = "user.api_key.rotated"
+	KindRbacDeniedDigest = "rbac.denied_digest"
+
+	// Fase 6 — Pack Reliability.
+	KindAgentRunFailed      = "agent_run.failed"
+	KindBackgroundJobFailed = "background_job.failed"
+	KindSandboxDeployFailed = "sandbox.deploy.failed"
+	KindWebhookExhausted    = "webhook.outbound.exhausted"
 )
 
 const (

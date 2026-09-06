@@ -1,4 +1,10 @@
 {{- if and .Values.observability.enabled (eq (.Values.observability.mode | default "bundled") "bundled") }}
+{{- if not .Values.observability.postgres.password }}
+{{- fail "observability.enabled=true requires observability.postgres.password (Grafana PG RO user)" }}
+{{- end }}
+{{- $pgHost := printf "%s-postgres" (include "gratiamesh.fullname" .) }}
+{{- $pgUser := .Values.observability.postgres.username | default "gratiamesh_grafana" }}
+{{- $pgDB := .Values.observability.postgres.database | default .Values.postgres.auth.database | default "gratiamesh" }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -17,6 +23,53 @@ data:
         url: http://{{ include "gratiamesh.fullname" . }}-prometheus:9090
         isDefault: true
         editable: false
+      - name: GratiaMesh PG
+        type: grafana-postgresql-datasource
+        access: proxy
+        uid: gratiamesh-pg
+        url: {{ $pgHost }}:5432
+        user: {{ $pgUser }}
+        editable: false
+        jsonData:
+          database: {{ $pgDB }}
+          sslmode: disable
+          maxOpenConns: {{ .Values.observability.postgres.maxOpenConns | default 4 }}
+          maxIdleConns: {{ .Values.observability.postgres.maxIdleConns | default 2 }}
+          connMaxLifetime: 300
+          postgresVersion: 1700
+          timescaledb: false
+        secureJsonData:
+          password: ${GF_POSTGRES_PASSWORD}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-grafana-pg-bootstrap
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: observability
+data:
+  bootstrap.sh: |
+    #!/bin/bash
+    set -euo pipefail
+    echo "[grafana-pg] waiting for postgres..."
+    until psql -h "$PGHOST" -U "$PGADMIN_USER" -d "$PGDATABASE" -c 'SELECT 1' >/dev/null 2>&1; do
+      sleep 2
+    done
+    echo "[grafana-pg] waiting for gratia_metrics schema (API migration 00082)..."
+    until psql -h "$PGHOST" -U "$PGADMIN_USER" -d "$PGDATABASE" -tAc \
+      "SELECT 1 FROM information_schema.schemata WHERE schema_name='gratia_metrics'" | grep -q 1; do
+      sleep 5
+    done
+    echo "[grafana-pg] ensuring role + grants..."
+    PASS_ESC=${GF_POSTGRES_PASSWORD//\'/\'\'}
+    psql -h "$PGHOST" -U "$PGADMIN_USER" -d "$PGDATABASE" -v ON_ERROR_STOP=1 \
+      -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${GF_PG_USER}') THEN EXECUTE format('CREATE ROLE %I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT', '${GF_PG_USER}'); END IF; END \$\$;" \
+      -c "ALTER ROLE \"${GF_PG_USER}\" WITH PASSWORD '${PASS_ESC}';" \
+      -c "GRANT USAGE ON SCHEMA gratia_metrics TO \"${GF_PG_USER}\";" \
+      -c "GRANT SELECT ON ALL TABLES IN SCHEMA gratia_metrics TO \"${GF_PG_USER}\";" \
+      -c "ALTER DEFAULT PRIVILEGES IN SCHEMA gratia_metrics GRANT SELECT ON TABLES TO \"${GF_PG_USER}\";"
+    echo "[grafana-pg] ok"
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -31,11 +84,15 @@ data:
     providers:
       - name: gratiamesh-official
         orgId: 1
-        folder: GratiaMesh / Official
+        # Single folder + stable UID (avoid nested "GratiaMesh/Official" duplicates
+        # that push Official dashboards past the Dashboards page size).
+        folder: Official
+        folderUid: gratiamesh-official
         type: file
         disableDeletion: false
         updateIntervalSeconds: 30
-        allowUiUpdates: true
+        # Official = file is source of truth (new installs + upgrades overwrite UI edits).
+        allowUiUpdates: false
         options:
           path: /var/lib/grafana/dashboards/official
 ---
@@ -55,6 +112,10 @@ data:
 {{ .Files.Get "files/observability/dashboards/finops.json" | indent 4 }}
   education.json: |
 {{ .Files.Get "files/observability/dashboards/education.json" | indent 4 }}
+  data-engineer.json: |
+{{ .Files.Get "files/observability/dashboards/data-engineer.json" | indent 4 }}
+  agent.json: |
+{{ .Files.Get "files/observability/dashboards/agent.json" | indent 4 }}
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -148,6 +209,120 @@ data:
             labels:
               severity: warning
               source: gratiamesh-official
+          - uid: gm-embed-coverage-low
+            title: GratiaMeshEmbeddingCoverageLow
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange: { from: 600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: max(gratia_knowledge_embedding_coverage) < 0.85 and max(gratia_knowledge_chunks_total) > 0
+                  instant: true
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+              - refId: B
+                datasourceUid: __expr__
+                model:
+                  type: reduce
+                  expression: A
+                  reducer: last
+                  conditions: []
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  type: threshold
+                  expression: B
+                  conditions:
+                    - evaluator: { type: gt, params: [0] }
+                      operator: { type: and }
+                      query: { params: [C] }
+                      reducer: { type: last, params: [] }
+                      type: query
+            noDataState: OK
+            execErrState: Error
+            for: 15m
+            annotations:
+              summary: Knowledge embedding coverage below 85%
+            labels:
+              severity: warning
+              source: gratiamesh-official
+          - uid: gm-ingest-fail-spike
+            title: GratiaMeshIngestFailSpike
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange: { from: 600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: sum(rate(gratia_failed_jobs_total{kind=~"Ingest.*|Sync.*|Reindex.*"}[5m])) > 0.05
+                  instant: true
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+              - refId: B
+                datasourceUid: __expr__
+                model:
+                  type: reduce
+                  expression: A
+                  reducer: last
+                  conditions: []
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  type: threshold
+                  expression: B
+                  conditions:
+                    - evaluator: { type: gt, params: [0] }
+                      operator: { type: and }
+                      query: { params: [C] }
+                      reducer: { type: last, params: [] }
+                      type: query
+            noDataState: OK
+            execErrState: Error
+            for: 10m
+            annotations:
+              summary: Data ingest/sync/reindex jobs failing into DLQ
+            labels:
+              severity: warning
+              source: gratiamesh-official
+          - uid: gm-db-size-high
+            title: GratiaMeshPostgresSizeHigh
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange: { from: 600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: max(gratia_pg_database_bytes) > 32212254720
+                  instant: true
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+              - refId: B
+                datasourceUid: __expr__
+                model:
+                  type: reduce
+                  expression: A
+                  reducer: last
+                  conditions: []
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  type: threshold
+                  expression: B
+                  conditions:
+                    - evaluator: { type: gt, params: [0] }
+                      operator: { type: and }
+                      query: { params: [C] }
+                      reducer: { type: last, params: [] }
+                      type: query
+            noDataState: OK
+            execErrState: Error
+            for: 30m
+            annotations:
+              summary: PostgreSQL database size above 30Gi
+            labels:
+              severity: warning
+              source: gratiamesh-official
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -168,6 +343,64 @@ spec:
         {{- include "gratiamesh.labels" . | nindent 8 }}
         app.kubernetes.io/component: grafana
     spec:
+      initContainers:
+        - name: pg-ro-bootstrap
+          image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/bash", "/scripts/bootstrap.sh"]
+          env:
+            - name: PGHOST
+              value: {{ $pgHost | quote }}
+            - name: PGDATABASE
+              value: {{ $pgDB | quote }}
+            - name: PGADMIN_USER
+              value: {{ .Values.postgres.auth.username | default "gratiamesh" | quote }}
+            - name: PGPASSWORD
+              value: {{ .Values.postgres.auth.password | default "gratiamesh" | quote }}
+            - name: GF_PG_USER
+              value: {{ $pgUser | quote }}
+            - name: GF_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gratiamesh.fullname" . }}-api-secret
+                  key: GF_POSTGRES_PASSWORD
+          volumeMounts:
+            - name: pg-bootstrap
+              mountPath: /scripts
+              readOnly: true
+        # Heal orphaned dashboard_provisioning rows (dashboard deleted but checksum row remains)
+        # so Official JSON from the ConfigMap is always re-imported on pod start / upgrade.
+        - name: provision-heal
+          image: alpine:3.20
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              apk add --no-cache sqlite >/dev/null
+              DB=/var/lib/grafana/grafana.db
+              if [ ! -f "$DB" ]; then
+                echo "[provision-heal] no grafana.db yet (fresh PVC) — ok"
+                exit 0
+              fi
+              # Orphan provisioning rows block re-import of Official JSON.
+              ORPHANS=$(sqlite3 "$DB" "SELECT count(*) FROM dashboard_provisioning WHERE dashboard_id NOT IN (SELECT id FROM dashboard);")
+              echo "[provision-heal] orphan provisioning rows: $ORPHANS"
+              sqlite3 "$DB" "DELETE FROM dashboard_provisioning WHERE dashboard_id NOT IN (SELECT id FROM dashboard);"
+              # Drop Official dashboards + provider rows so files re-import into folderUid=gratiamesh-official.
+              sqlite3 "$DB" "DELETE FROM dashboard_tag WHERE dashboard_id IN (SELECT id FROM dashboard WHERE uid LIKE 'gratiamesh-%' AND is_folder=0);"
+              sqlite3 "$DB" "DELETE FROM dashboard_version WHERE dashboard_id IN (SELECT id FROM dashboard WHERE uid LIKE 'gratiamesh-%' AND is_folder=0);"
+              sqlite3 "$DB" "DELETE FROM dashboard WHERE uid LIKE 'gratiamesh-%' AND is_folder=0;"
+              sqlite3 "$DB" "DELETE FROM dashboard_provisioning WHERE name='gratiamesh-official';"
+              # Drop ALL folders — Grafana recreates Official (folderUid=gratiamesh-official) on provision.
+              sqlite3 "$DB" "DELETE FROM dashboard_version WHERE dashboard_id IN (SELECT id FROM dashboard WHERE is_folder=1);"
+              sqlite3 "$DB" "DELETE FROM dashboard WHERE is_folder=1;"
+              sqlite3 "$DB" "DELETE FROM dashboard_version WHERE dashboard_id NOT IN (SELECT id FROM dashboard);"
+              echo "[provision-heal] ok — Grafana will re-provision Official into folderUid=gratiamesh-official"
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/grafana
       containers:
         - name: grafana
           image: "{{ .Values.observability.grafana.image.repository }}:{{ .Values.observability.grafana.image.tag }}"
@@ -180,6 +413,11 @@ spec:
                 secretKeyRef:
                   name: {{ include "gratiamesh.fullname" . }}-api-secret
                   key: GF_SECURITY_ADMIN_PASSWORD
+            - name: GF_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gratiamesh.fullname" . }}-api-secret
+                  key: GF_POSTGRES_PASSWORD
             - name: GF_USERS_ALLOW_SIGN_UP
               value: "false"
             - name: GF_SERVER_ROOT_URL
@@ -217,6 +455,10 @@ spec:
             initialDelaySeconds: 30
             periodSeconds: 20
       volumes:
+        - name: pg-bootstrap
+          configMap:
+            name: {{ include "gratiamesh.fullname" . }}-grafana-pg-bootstrap
+            defaultMode: 0755
         - name: datasources
           configMap:
             name: {{ include "gratiamesh.fullname" . }}-grafana-datasources

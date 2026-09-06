@@ -10,6 +10,7 @@ import (
 
 	"gratia/internal/db"
 	"gratia/internal/knowledgesvc"
+	"gratia/internal/metrics"
 	"gratia/internal/observability"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -47,5 +48,6 @@ func (w *SyncKnowledgeWebWorker) Work(ctx context.Context, job *Job) error {
 	log.Printf("[SyncKnowledgeWeb] job_id=%d knowledge_id=%s phase=%s pages=%d frontier=%d enqueued_total=%d batch_enqueued=%d skipped=%d errors=%d tombstoned=%d pending_ingest=%d requeued=%v elapsed=%s",
 		job.ID, args.KnowledgeID, res.Phase, res.PagesFetched, res.FrontierSize, res.EnqueuedTotal,
 		res.Enqueued, res.Skipped, res.Errors, res.Tombstoned, res.PendingIngest, res.Requeued, time.Since(start).Round(time.Millisecond))
+	metrics.AddSyncResult("web", res.Enqueued, res.Tombstoned)
 	return nil
 }

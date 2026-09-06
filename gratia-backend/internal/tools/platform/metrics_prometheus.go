@@ -54,6 +54,17 @@ var promPresets = map[string]string{
 	"rag_errors":      `rate(rag_retrieval_errors_total[5m])`,
 	"failed_jobs":     `sum by (kind) (rate(gratia_failed_jobs_total[5m]))`,
 	"quota_blocks":    `sum by (kind) (rate(gratiamesh_guardrail_blocks_total[5m]))`,
+	"ingest_fail":     `sum by (kind) (rate(gratia_failed_jobs_total{kind=~"Ingest.*|Sync.*|Reindex.*"}[5m]))`,
+	"ingest_docs":     `sum by (outcome) (rate(gratia_ingest_documents_total[5m]))`,
+	"sync_enqueue":    `sum by (source_type) (rate(gratia_sync_enqueued_total[5m]))`,
+	"embed_coverage":  `gratia_knowledge_embedding_coverage`,
+	"db_size":         `gratia_pg_database_bytes`,
+	"s3_bytes":        `sum(gratia_s3_bytes)`,
+	"s3_objects":      `sum(gratia_s3_objects)`,
+	"tika_errors":     `rate(gratia_tika_extraction_errors_total[5m])`,
+	"rag_degraded":    `rate(rag_reranker_degraded_total[5m])`,
+	"graph_extract":   `sum by (outcome) (rate(graph_extraction_jobs_total[5m]))`,
+	"ds_probes":       `sum by (kind,result) (rate(gratia_datasource_probes_total[5m]))`,
 }
 
 func actionPrometheusQuery(ctx context.Context, _ *db.Queries, args json.RawMessage) (string, error) {

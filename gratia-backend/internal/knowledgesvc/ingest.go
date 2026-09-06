@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"gratia/internal/db"
+	"gratia/internal/metrics"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -101,6 +102,7 @@ func IngestDocumentWithOpts(ctx context.Context, q *db.Queries, docID uuid.UUID,
 	if isS3BatchIngest(ctx, q, k) || isDriveBatchIngest(ctx, q, k) || isGitBatchIngest(ctx, q, k) || isWebBatchIngest(ctx, q, k) || isMicrosoft365BatchIngest(ctx, q, k) {
 		_ = q.UpdateKnowledgeDocumentStatus(ctx, db.UpdateKnowledgeDocumentStatusParams{ID: docID, Status: "ready"})
 		_ = RefreshKnowledgeStatus(ctx, q, k.ID)
+		metrics.IncIngestDocument("ok")
 		return nil
 	}
 
@@ -131,6 +133,7 @@ func IngestDocumentWithOpts(ctx context.Context, q *db.Queries, docID uuid.UUID,
 		if errors.Is(err, ErrEmbeddingUnavailable) {
 			_ = q.UpdateKnowledgeDocumentStatus(ctx, db.UpdateKnowledgeDocumentStatusParams{ID: docID, Status: "ready"})
 			_ = RefreshKnowledgeStatus(ctx, q, k.ID)
+			metrics.IncIngestDocument("ok")
 			return err
 		}
 		markDocError(ctx, q, docID, k.ID, err.Error())
@@ -142,6 +145,7 @@ func IngestDocumentWithOpts(ctx context.Context, q *db.Queries, docID uuid.UUID,
 	})
 	_ = q.UpdateKnowledgeDocumentStatus(ctx, db.UpdateKnowledgeDocumentStatusParams{ID: docID, Status: "ready"})
 	_ = RefreshKnowledgeStatus(ctx, q, k.ID)
+	metrics.IncIngestDocument("ok")
 	return nil
 }
 
@@ -157,6 +161,7 @@ func finishIngestDeferredReindex(ctx context.Context, q *db.Queries, docID, know
 		return fmt.Errorf("defer reindex after overlap: %w", err)
 	}
 	_ = RefreshKnowledgeStatus(ctx, q, knowledgeID)
+	metrics.IncIngestDocument("ok")
 	return nil
 }
 

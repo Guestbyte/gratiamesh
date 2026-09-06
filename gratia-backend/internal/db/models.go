@@ -883,6 +883,162 @@ type GratiaMCPServer struct {
 	UpdatedAt pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 }
 
+type GratiaMetricsVAgentEvalRun struct {
+	RunID        uuid.UUID          `db:"run_id" json:"runId"`
+	AgentID      uuid.NullUUID      `db:"agent_id" json:"agentId"`
+	SuiteID      uuid.UUID          `db:"suite_id" json:"suiteId"`
+	Status       string             `db:"status" json:"status"`
+	TriggeredBy  string             `db:"triggered_by" json:"triggeredBy"`
+	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	FinishedAt   pgtype.Timestamptz `db:"finished_at" json:"finishedAt"`
+	TotalTokens  int32              `db:"total_tokens" json:"totalTokens"`
+	TotalCostUsd pgtype.Numeric     `db:"total_cost_usd" json:"totalCostUsd"`
+	CasesTotal   int64              `db:"cases_total" json:"casesTotal"`
+	CasesPassed  int64              `db:"cases_passed" json:"casesPassed"`
+}
+
+type GratiaMetricsVAgentRunsDaily struct {
+	Day       pgtype.Date `db:"day" json:"day"`
+	AgentID   uuid.UUID   `db:"agent_id" json:"agentId"`
+	Status    string      `db:"status" json:"status"`
+	Runs      int64       `db:"runs" json:"runs"`
+	TokensIn  int64       `db:"tokens_in" json:"tokensIn"`
+	TokensOut int64       `db:"tokens_out" json:"tokensOut"`
+}
+
+// agent_runs without input/output payloads.
+type GratiaMetricsVAgentRunsSafe struct {
+	RunID        uuid.UUID          `db:"run_id" json:"runId"`
+	AgentID      uuid.UUID          `db:"agent_id" json:"agentId"`
+	UserID       uuid.UUID          `db:"user_id" json:"userId"`
+	Status       string             `db:"status" json:"status"`
+	TokensIn     int64              `db:"tokens_in" json:"tokensIn"`
+	TokensOut    int64              `db:"tokens_out" json:"tokensOut"`
+	ErrorPreview string             `db:"error_preview" json:"errorPreview"`
+	StartedAt    pgtype.Timestamptz `db:"started_at" json:"startedAt"`
+	CompletedAt  pgtype.Timestamptz `db:"completed_at" json:"completedAt"`
+	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
+type GratiaMetricsVAgentSessionsDaily struct {
+	Day      pgtype.Date   `db:"day" json:"day"`
+	AgentID  uuid.NullUUID `db:"agent_id" json:"agentId"`
+	Sessions int64         `db:"sessions" json:"sessions"`
+	Messages int64         `db:"messages" json:"messages"`
+}
+
+type GratiaMetricsVAgentToolDaily struct {
+	Day          pgtype.Date   `db:"day" json:"day"`
+	AgentID      uuid.NullUUID `db:"agent_id" json:"agentId"`
+	ToolName     string        `db:"tool_name" json:"toolName"`
+	ToolType     string        `db:"tool_type" json:"toolType"`
+	Ok           bool          `db:"ok" json:"ok"`
+	Invocations  int64         `db:"invocations" json:"invocations"`
+	AvgLatencyMs float64       `db:"avg_latency_ms" json:"avgLatencyMs"`
+}
+
+type GratiaMetricsVAgentToolInvocationsSafe struct {
+	ID           uuid.UUID          `db:"id" json:"id"`
+	AgentID      uuid.NullUUID      `db:"agent_id" json:"agentId"`
+	RunID        uuid.NullUUID      `db:"run_id" json:"runId"`
+	ToolName     string             `db:"tool_name" json:"toolName"`
+	ToolType     string             `db:"tool_type" json:"toolType"`
+	Ok           bool               `db:"ok" json:"ok"`
+	ErrorCode    pgtype.Text        `db:"error_code" json:"errorCode"`
+	ErrorPreview string             `db:"error_preview" json:"errorPreview"`
+	LatencyMs    int32              `db:"latency_ms" json:"latencyMs"`
+	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
+// Agent picker for Grafana (safe columns only).
+type GratiaMetricsVAgentsCatalog struct {
+	ID          uuid.UUID          `db:"id" json:"id"`
+	Indicator   string             `db:"indicator" json:"indicator"`
+	Name        string             `db:"name" json:"name"`
+	AgentType   string             `db:"agent_type" json:"agentType"`
+	Enabled     bool               `db:"enabled" json:"enabled"`
+	LLMID       uuid.NullUUID      `db:"llm_id" json:"llmId"`
+	RagMode     string             `db:"rag_mode" json:"ragMode"`
+	EvalSuiteID uuid.NullUUID      `db:"eval_suite_id" json:"evalSuiteId"`
+	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt   pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
+// alert_firings daily counts — no payload/recipients.
+type GratiaMetricsVAlertFiringsDaily struct {
+	Day      pgtype.Date `db:"day" json:"day"`
+	Kind     string      `db:"kind" json:"kind"`
+	Status   string      `db:"status" json:"status"`
+	Severity string      `db:"severity" json:"severity"`
+	Firings  int64       `db:"firings" json:"firings"`
+}
+
+// audit_events daily counts — no detail/PII columns.
+type GratiaMetricsVAuditDaily struct {
+	Day          pgtype.Date `db:"day" json:"day"`
+	Action       string      `db:"action" json:"action"`
+	ResourceType string      `db:"resource_type" json:"resourceType"`
+	Events       int64       `db:"events" json:"events"`
+}
+
+// Eval run summaries without case response payloads.
+type GratiaMetricsVEvalRunsSummary struct {
+	RunID        uuid.UUID          `db:"run_id" json:"runId"`
+	SuiteID      uuid.UUID          `db:"suite_id" json:"suiteId"`
+	Status       string             `db:"status" json:"status"`
+	TriggeredBy  string             `db:"triggered_by" json:"triggeredBy"`
+	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	FinishedAt   pgtype.Timestamptz `db:"finished_at" json:"finishedAt"`
+	TotalTokens  int32              `db:"total_tokens" json:"totalTokens"`
+	TotalCostUsd pgtype.Numeric     `db:"total_cost_usd" json:"totalCostUsd"`
+	CasesTotal   int64              `db:"cases_total" json:"casesTotal"`
+	CasesPassed  int64              `db:"cases_passed" json:"casesPassed"`
+}
+
+// background_jobs counts by status and kind.
+type GratiaMetricsVJobsStatus struct {
+	Status string `db:"status" json:"status"`
+	Kind   string `db:"kind" json:"kind"`
+	Jobs   int64  `db:"jobs" json:"jobs"`
+}
+
+// Knowledge collection inventory for Data Engineer panels.
+type GratiaMetricsVKnowledgeHealth struct {
+	KnowledgeID    uuid.UUID          `db:"knowledge_id" json:"knowledgeId"`
+	Name           string             `db:"name" json:"name"`
+	Slug           string             `db:"slug" json:"slug"`
+	Status         string             `db:"status" json:"status"`
+	SourceType     string             `db:"source_type" json:"sourceType"`
+	Documents      int64              `db:"documents" json:"documents"`
+	DocumentsReady int64              `db:"documents_ready" json:"documentsReady"`
+	Chunks         int64              `db:"chunks" json:"chunks"`
+	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
+// usage_log daily aggregates for FinOps / Overview Grafana panels.
+type GratiaMetricsVUsageDaily struct {
+	Day          pgtype.Date    `db:"day" json:"day"`
+	UserID       uuid.UUID      `db:"user_id" json:"userId"`
+	AgentID      uuid.NullUUID  `db:"agent_id" json:"agentId"`
+	LLMID        uuid.NullUUID  `db:"llm_id" json:"llmId"`
+	Model        string         `db:"model" json:"model"`
+	Operation    string         `db:"operation" json:"operation"`
+	Source       string         `db:"source" json:"source"`
+	Requests     int64          `db:"requests" json:"requests"`
+	TokensIn     int64          `db:"tokens_in" json:"tokensIn"`
+	TokensOut    int64          `db:"tokens_out" json:"tokensOut"`
+	CostEstimate pgtype.Numeric `db:"cost_estimate" json:"costEstimate"`
+}
+
+type GratiaMetricsVUsageTokensByDay struct {
+	Day          pgtype.Date    `db:"day" json:"day"`
+	Requests     int64          `db:"requests" json:"requests"`
+	TokensIn     int64          `db:"tokens_in" json:"tokensIn"`
+	TokensOut    int64          `db:"tokens_out" json:"tokensOut"`
+	TokensTotal  int64          `db:"tokens_total" json:"tokensTotal"`
+	CostEstimate pgtype.Numeric `db:"cost_estimate" json:"costEstimate"`
+}
+
 type GratiaPermission struct {
 	ID           uuid.UUID `db:"id" json:"id"`
 	Code         string    `db:"code" json:"code"`

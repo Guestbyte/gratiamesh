@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "Platform pulse: process, DB pool, HTTP, jobs, RAG, agents, tokens, context, graph, eval.",
+  "description": "Platform pulse: process, DB pool, HTTP, jobs, RAG, agents, tokens, context, graph, eval + PG business.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -25,7 +25,7 @@
     {
       "type": "text",
       "title": "",
-      "id": 42,
+      "id": 49,
       "gridPos": {
         "h": 3,
         "w": 24,
@@ -34,7 +34,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "## How to read — GratiaMesh / Overview\n\nPulse del proceso, pool DB, HTTP, jobs, RAG, agentes y tokens. Los **stat cards** se tiñen **verde / amarillo / rojo** según umbrales (pasa el cursor para ver \"Normal: …\").\n\n- 🟢 **verde** = rango normal · 🟡 **amarillo** = vigilar · 🔴 **rojo** = investigar / escalar.\n- Rango recomendado por defecto: **Last 30 minutes**. Para un evento puntual: zoom a **5–15m**.\n- Las series se releen de Prometheus; las ventanas de 24h y contadores vienen de la DB (vía API scraper).\n\n**Leyenda de color:**\n- Verde: healthy.\n- Amarillo: throttled / cap reached.\n- Rojo: alerta seed o umbral sobrepasado.\n\n**Qué indica problema de escala:** *HTTP p95 subiendo con RPS subiendo* · *dbpool empty_acquire>0 y acquired≈max* · *background_jobs_pending en rampa* · *autoscaling events 24h{dry_run} alto sin applied*."
+        "content": "## How to read — GratiaMesh / Overview\n\nPulse del proceso (Prometheus) + **negocio en PG** (`gratia_metrics` vía datasource GratiaMesh PG).\n\n- 🟢 **verde** = rango normal · 🟡 **amarillo** = vigilar · 🔴 **rojo** = investigar / escalar.\n- Rango recomendado: **Last 30 minutes** (Prom) · paneles PG suelen mirar **días**.\n- Sección **Business (Postgres)** = tokens/día, jobs por status, firings de producto.\n\n**Qué indica problema de escala:** *HTTP p95↑ con RPS↑* · *dbpool empty_acquire>0* · *jobs pending en rampa* · *tokens/día en salto sin rollout*."
       },
       "transparent": true,
       "mode": "markdown"
@@ -2023,6 +2023,355 @@
           "refId": "A"
         }
       ]
+    },
+    {
+      "type": "row",
+      "title": "Business (Postgres)",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 91
+      },
+      "id": 42,
+      "collapsed": false
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "stat",
+      "title": "Tokens today (PG)",
+      "id": 43,
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 92
+      },
+      "description": "Tokens in+out hoy (UTC) desde usage_log.\n\n**Normal:** Variable por tenant.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT coalesce(sum(tokens_total),0)::bigint AS value\n       FROM gratia_metrics.v_usage_tokens_by_day\n       WHERE day = (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "stat",
+      "title": "Requests today (PG)",
+      "id": 44,
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 92
+      },
+      "description": "Filas usage_log hoy (UTC).\n\n**Normal:** Correlaciona con RPS Prom.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT coalesce(sum(requests),0)::bigint AS value\n       FROM gratia_metrics.v_usage_tokens_by_day\n       WHERE day = (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "stat",
+      "title": "Jobs pending/running (PG)",
+      "id": 45,
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 92
+      },
+      "description": "Cola real en background_jobs.\n\n**Normal:** <50 idle. >50 = JobsPendingHigh.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 50
+              },
+              {
+                "color": "red",
+                "value": 200
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT coalesce(sum(jobs),0)::bigint AS value\n       FROM gratia_metrics.v_jobs_status\n       WHERE status IN ('pending','running')",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "stat",
+      "title": "Alert firings 7d (PG)",
+      "id": 46,
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 92
+      },
+      "description": "Firings SMTP/producto (no Grafana alerts).\n\n**Normal:** Bajo salvo eval/soft-warn.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT coalesce(sum(firings),0)::bigint AS value\n       FROM gratia_metrics.v_alert_firings_daily\n       WHERE day >= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 7",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "timeseries",
+      "title": "Tokens per day (PG)",
+      "id": 47,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 96
+      },
+      "description": "Gasto diario desde usage_log.\n\n**Normal:** Crecimiento suave.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT day AS time, tokens_total AS \"tokens\"\n       FROM gratia_metrics.v_usage_tokens_by_day\n       WHERE day BETWEEN ($__timeFrom() AT TIME ZONE 'UTC')::date AND ($__timeTo() AT TIME ZONE 'UTC')::date\n       ORDER BY 1",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "table",
+      "title": "Jobs by status/kind (PG)",
+      "id": 48,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 96
+      },
+      "description": "Inventario background_jobs.\n\n**Normal:** pending/running bajos.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT status, kind, jobs\n       FROM gratia_metrics.v_jobs_status\n       ORDER BY jobs DESC\n       LIMIT 30",
+          "refId": "A"
+        }
+      ]
     }
   ],
   "schemaVersion": 39,
@@ -2041,5 +2390,5 @@
   "timezone": "browser",
   "title": "GratiaMesh / Overview",
   "uid": "gratiamesh-overview",
-  "version": 1
+  "version": 1788699801
 }

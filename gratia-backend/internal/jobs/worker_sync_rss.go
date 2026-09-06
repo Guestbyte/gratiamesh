@@ -10,6 +10,7 @@ import (
 
 	"gratia/internal/db"
 	"gratia/internal/knowledgesvc"
+	"gratia/internal/metrics"
 )
 
 // SyncKnowledgeRSSWorker executes RSS feed sync jobs.
@@ -39,6 +40,6 @@ func (w *SyncKnowledgeRSSWorker) Work(ctx context.Context, job *Job) error {
 
 	log.Printf("[SyncKnowledgeRSS] knowledge_id=%s entries_discovered=%d entries_new=%d errors=%d",
 		args.KnowledgeID, res.EntriesDiscovered, res.EntriesNew, len(res.Errors))
-
+	metrics.AddSyncResult("rss", res.EntriesNew, 0)
 	return nil
 }

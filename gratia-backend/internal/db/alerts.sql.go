@@ -39,6 +39,23 @@ func (q *Queries) CountAlertFirings(ctx context.Context, arg CountAlertFiringsPa
 	return column_1, err
 }
 
+const countAlertFiringsByKindSince = `-- name: CountAlertFiringsByKindSince :one
+SELECT count(*)::bigint FROM gratia.alert_firings
+WHERE kind = $1 AND created_at >= $2
+`
+
+type CountAlertFiringsByKindSinceParams struct {
+	Kind      string             `db:"kind" json:"kind"`
+	CreatedAt pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
+func (q *Queries) CountAlertFiringsByKindSince(ctx context.Context, arg CountAlertFiringsByKindSinceParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countAlertFiringsByKindSince, arg.Kind, arg.CreatedAt)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countAlertFiringsByStatusSince = `-- name: CountAlertFiringsByStatusSince :many
 SELECT status, count(*)::bigint AS n
 FROM gratia.alert_firings

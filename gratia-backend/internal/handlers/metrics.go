@@ -47,8 +47,10 @@ func Metrics(w http.ResponseWriter, r *http.Request) {
 		metrics.WriteBackgroundJobsPrometheus(w, r.Context(), q)
 		metrics.WriteDBPoolPrometheus(w, db.Pool)
 		metrics.WriteAutoscalingPrometheus(w, r.Context(), q)
+		metrics.WriteDataPrometheus(w)
 	} else {
 		metrics.WriteAutoscalingPrometheus(w, r.Context(), nil)
+		metrics.WriteDataPrometheus(w)
 	}
 	metrics.WriteGraphPrometheus(w)
 	metrics.WriteContextPolicyPrometheus(w)

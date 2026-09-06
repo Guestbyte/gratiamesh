@@ -13,12 +13,18 @@ Official dashboards (folder **GratiaMesh / Official**):
 
 | File | Avatar | Focus |
 |------|--------|--------|
-| `overview.json` | Platform | Process, DB pool, HTTP, jobs, RAG, agents/tokens, context, graph, eval |
-| `ciso.json` | CISO | Guardrails, doom-loop, RAG degraded, context pressure, eval fails |
-| `finops.json` | FinOps | Token rates, quota/spend-cap, model top-k (PG rollups = F3) |
-| `education.json` | Education | Pedagogical quotas, run cutoffs, classroom load |
+| `overview.json` | Platform | Process + HTTP/jobs (Prom) + **tokens/jobs/firings (PG)** |
+| `ciso.json` | CISO | Guardrails/doom-loop (Prom) + **audit volume (PG)** |
+| `finops.json` | FinOps | Token rates (Prom) + **usage_log rollups / top agents·users·models (PG)** |
+| `education.json` | Education | Pedagogical quotas (Prom) + **classroom load (PG)** |
+| `data-engineer.json` | Data Engineer | Ingest/size (Prom) + **knowledge health / job inventory (PG)** |
+| `agent.json` | Agent | **Filtro Agent + time range**: usage, runs, tools, sessions, eval (PG) |
 
-**Fresh install:** with `observability.enabled=true` (or `make observability-up`), Helm provisions all four JSONs from `files/observability/dashboards/` into Grafana. The API also gets `GRATIA_PROMETHEUS_URL` + `GRATIA_GRAFANA_PUBLIC_URL` so `gm_prometheus_query` / `gm_metrics_overview` work on new instances.
+**Datasources provisionados:** Prometheus (default) + **GratiaMesh PG** (rol `gratiamesh_grafana` → schema `gratia_metrics`, migraciones `00082`/`00083`). Password: `observability.postgres.password` / `OBSERVABILITY_GRAFANA_PG_PASSWORD`.
+
+**Fresh install:** with `observability.enabled=true` (or `make observability-up`), Helm provisions all Official JSONs from `files/observability/dashboards/` into Grafana. `make observability-up` always runs `observability-sync-dashboards` first and verifies the ConfigMap contains overview/ciso/finops/education/data-engineer/agent. Grafana initContainer `provision-heal` clears orphan `dashboard_provisioning` rows so new Official files are not skipped on upgrade. The API also gets `GRATIA_PROMETHEUS_URL` + `GRATIA_GRAFANA_PUBLIC_URL` so `gm_prometheus_query` / `gm_metrics_overview` work on new instances.
+
+Plan Data Engineer: [`docs/PLAN_DATA_ENGINEER_DASHBOARD.md`](../../docs/PLAN_DATA_ENGINEER_DASHBOARD.md).
 
 Regenerate + sync to Helm:
 
