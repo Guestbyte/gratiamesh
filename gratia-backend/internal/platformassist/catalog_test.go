@@ -75,6 +75,11 @@ func TestLoadCatalog(t *testing.T) {
 	if !seen["gm_token_quota_status"] || !seen["gm_check_token_quota"] {
 		t.Fatal("expected FinOps quota platform tools in catalog")
 	}
+	if !seen["gm_alerts_status"] || !seen["gm_list_alert_rules"] || !seen["gm_update_alert_rules"] ||
+		!seen["gm_list_alert_firings"] || !seen["gm_get_alert_firing"] ||
+		!seen["gm_delete_alert_firings"] || !seen["gm_test_alert_channel"] {
+		t.Fatal("expected alert gm_* tools in catalog")
+	}
 	if !seen["gm_runtime_snapshot"] || !seen["gm_prometheus_query"] {
 		t.Fatal("expected gm_runtime_snapshot and gm_prometheus_query in catalog")
 	}
@@ -117,6 +122,9 @@ func TestLoadCatalog(t *testing.T) {
 	if !strings.Contains(c.Agent.SystemPrompt, "gm_emit_webhook_event") {
 		t.Fatal("system_prompt should mention gm_emit_webhook_event")
 	}
+	if !strings.Contains(c.Agent.SystemPrompt, "gm_list_alert_rules") {
+		t.Fatal("system_prompt should mention gm_list_alert_rules")
+	}
 	if !strings.Contains(c.Agent.SystemPrompt, "gm_runtime_snapshot") || !strings.Contains(c.Agent.SystemPrompt, "Diagnóstico de gargalos") {
 		t.Fatal("system_prompt should include bottleneck diagnosis playbook (gm_runtime_snapshot)")
 	}
@@ -134,6 +142,7 @@ func TestLoadCatalog(t *testing.T) {
 	discoverCore := false
 	runtimeCore := false
 	promCore := false
+	alertsCore := false
 	for _, name := range policy.ToolCore {
 		switch name {
 		case "gm_get_app_settings":
@@ -146,6 +155,8 @@ func TestLoadCatalog(t *testing.T) {
 			runtimeCore = true
 		case "gm_prometheus_query":
 			promCore = true
+		case "gm_alerts_status", "gm_list_alert_rules":
+			alertsCore = true
 		}
 	}
 	if !coreOK {
@@ -156,6 +167,9 @@ func TestLoadCatalog(t *testing.T) {
 	}
 	if !runtimeCore || !promCore {
 		t.Fatalf("tool_core missing runtime/prometheus tools: %v", policy.ToolCore)
+	}
+	if !alertsCore {
+		t.Fatalf("tool_core missing alert tools: %v", policy.ToolCore)
 	}
 	// update_app_settings stays available via alwaysKeep / discover; optional in core
 	_ = updateCore

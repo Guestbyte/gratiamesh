@@ -22,18 +22,40 @@ test.describe('Alert rules (unified Alerts page)', () => {
     await expect(page.getByTestId('v2-alert-rule-auth.login.failed_burst')).toBeVisible();
   });
 
+  test('defaults are opt-in (disabled) after reset', async ({ page }) => {
+    await expect(page.locator('[data-testid="v2-alert-rules-table"] tbody tr').first()).toBeVisible({ timeout: 15000 });
+
+    await page.getByTestId('v2-alert-rules-reset').click();
+    await expect(page.getByTestId('app-confirm-dialog')).toBeVisible();
+    const resetRes = page.waitForResponse(
+      (r) => r.url().includes('/api/v1/app-settings') && r.request().method() === 'PATCH',
+    );
+    await page.locator('#app-confirm-ok').click();
+    expect((await resetRes).ok()).toBeTruthy();
+    await expect(page.getByTestId('v2-alert-rules-saved')).toBeVisible();
+
+    const input = page.getByTestId('v2-alert-rule-user.api_key.rotated-enabled');
+    await expect(input).not.toBeChecked();
+    await expect(page.getByTestId('v2-alert-rule-auth.login.failed_burst-enabled')).not.toBeChecked();
+  });
+
   test('toggles a rule and saves, then resets to defaults', async ({ page }) => {
     const row = page.getByTestId('v2-alert-rule-user.api_key.rotated');
     await expect(row).toBeVisible({ timeout: 15000 });
 
     const toggle = row.locator('label.g2-switch');
     const input = row.getByTestId('v2-alert-rule-user.api_key.rotated-enabled');
-    const wasChecked = await input.isChecked();
 
-    // flip (scroll into view first); after click the state must be !wasChecked
+    // ensure starting from off (opt-in default)
+    if (await input.isChecked()) {
+      await toggle.scrollIntoViewIfNeeded();
+      await toggle.click();
+      await expect(input).not.toBeChecked();
+    }
+
     await toggle.scrollIntoViewIfNeeded();
     await toggle.click();
-    await expect(input).toBeChecked({ checked: !wasChecked });
+    await expect(input).toBeChecked();
 
     const savePromise = page.waitForResponse(
       (r) => r.url().includes('/api/v1/app-settings') && r.request().method() === 'PATCH',
@@ -43,7 +65,7 @@ test.describe('Alert rules (unified Alerts page)', () => {
     expect(saveRes.ok()).toBeTruthy();
     await expect(page.getByTestId('v2-alert-rules-saved')).toBeVisible();
 
-    // reset to defaults
+    // reset to defaults (all off)
     await page.getByTestId('v2-alert-rules-reset').click();
     await expect(page.getByTestId('app-confirm-dialog')).toBeVisible();
     const resetRes = page.waitForResponse(
@@ -53,6 +75,30 @@ test.describe('Alert rules (unified Alerts page)', () => {
     const resetResp = await resetRes;
     expect(resetResp.ok()).toBeTruthy();
     await expect(page.getByTestId('v2-alert-rules-saved')).toBeVisible();
+    await expect(input).not.toBeChecked();
+  });
+
+  test('KPI off filter and bulk enable selection', async ({ page }) => {
+    await expect(page.locator('[data-testid="v2-alert-rules-table"] tbody tr').first()).toBeVisible({ timeout: 15000 });
+
+    // Ensure a known disabled row is visible via Off KPI (after reset defaults).
+    await page.getByTestId('v2-alert-rules-reset').click();
+    await expect(page.getByTestId('app-confirm-dialog')).toBeVisible();
+    const resetRes = page.waitForResponse(
+      (r) => r.url().includes('/api/v1/app-settings') && r.request().method() === 'PATCH',
+    );
+    await page.locator('#app-confirm-ok').click();
+    expect((await resetRes).ok()).toBeTruthy();
+
+    await page.getByTestId('v2-alert-rules-kpi-off').click();
+    await expect(page.getByTestId('v2-alert-rule-user.api_key.rotated')).toBeVisible();
+    await page.getByTestId('v2-alert-rule-user.api_key.rotated-check').click();
+    await expect(page.getByTestId('v2-alert-rules-bulk')).toBeVisible();
+    await page.getByTestId('v2-alert-rules-bulk-enable').click();
+    // Enabling removes the row from the "off" filter — switch to On to assert.
+    await page.getByTestId('v2-alert-rules-kpi-on').click();
+    await expect(page.getByTestId('v2-alert-rule-user.api_key.rotated-enabled')).toBeChecked();
+    await expect(page.getByTestId('v2-alert-rules-unsaved')).toBeVisible();
   });
 
   test('help modal opens and closes from the unified page', async ({ page }) => {

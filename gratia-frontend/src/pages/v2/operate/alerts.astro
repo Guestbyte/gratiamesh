@@ -530,7 +530,8 @@ export const prerender = true;
           const f = this.form[r.kind];
           if (!f) return false;
           const d = r.defaults || {};
-          return (f.enabled !== true)
+          // Defaults are opt-in (enabled=false); customized = turned on or params changed.
+          return (f.enabled === true)
             || (f.window_min !== d.window_min && d.window_min > 0)
             || (f.threshold !== d.threshold && d.threshold > 0)
             || (f.severity !== d.severity);
@@ -587,7 +588,7 @@ export const prerender = true;
             const r = this.rulesItems.find((x) => x.kind === kind);
             if (!r || !this.form[kind]) continue;
             const d = r.defaults || {};
-            this.form[kind].enabled = true;
+            this.form[kind].enabled = false;
             this.form[kind].window_min = d.window_min || 0;
             this.form[kind].threshold = d.threshold || 0;
             this.form[kind].severity = d.severity || 'warning';

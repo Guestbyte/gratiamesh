@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"gratia/internal/alerts"
+	"gratia/internal/appsettings"
+	"gratia/internal/audit"
 	"gratia/internal/db"
 
 	"github.com/google/uuid"
@@ -15,8 +17,12 @@ import (
 
 func init() {
 	register("alerts.status", actionAlertsStatus)
+	register("alerts.rules.list", actionListAlertRules)
+	register("alerts.rules.update", actionUpdateAlertRules)
 	register("alerts.firings.list", actionListAlertFirings)
 	register("alerts.firings.get", actionGetAlertFiring)
+	register("alerts.firings.bulk_delete", actionBulkDeleteAlertFirings)
+	register("alerts.test", actionTestAlertChannel)
 }
 
 // actionAlertsStatus reports SMTP configuration and 24h firing counts
@@ -38,10 +44,109 @@ func actionAlertsStatus(ctx context.Context, queries *db.Queries, _ json.RawMess
 		total += c.N
 	}
 	return encodeJSON(map[string]any{
-		"smtp_configured":    alerts.SMTPConfigured(settings.SmtpHost, settings.SmtpFrom),
-		"has_smtp_password":  len(settings.SmtpPasswordEnc) > 0,
-		"firings_24h":        total,
-		"firings_by_status":  byStatus,
+		"smtp_configured":   alerts.SMTPConfigured(settings.SmtpHost, settings.SmtpFrom),
+		"has_smtp_password": len(settings.SmtpPasswordEnc) > 0,
+		"firings_24h":       total,
+		"firings_by_status": byStatus,
+	})
+}
+
+// actionListAlertRules returns the fixed system catalog with resolved config
+// (gm_list_alert_rules). System default is opt-in (enabled=false).
+func actionListAlertRules(ctx context.Context, queries *db.Queries, _ json.RawMessage) (string, error) {
+	row, err := queries.GetAppSettings(ctx)
+	if err != nil {
+		return "", err
+	}
+	rules := make([]map[string]any, 0, len(alerts.SystemRules))
+	enabledN := 0
+	for _, def := range alerts.SystemRules {
+		cfg := alerts.ResolveRuleConfig(row.AlertRules, def.Kind, &def)
+		if cfg.Enabled {
+			enabledN++
+		}
+		rules = append(rules, map[string]any{
+			"kind":       def.Kind,
+			"label_key":  def.LabelKey,
+			"desc_key":   def.DescKey,
+			"enabled":    cfg.Enabled,
+			"window_min": cfg.WindowMin,
+			"threshold":  cfg.Threshold,
+			"severity":   cfg.Severity,
+			"defaults": map[string]any{
+				"enabled":    false,
+				"window_min": def.WindowMin,
+				"threshold":  def.Threshold,
+				"severity":   def.Severity,
+			},
+		})
+	}
+	return encodeJSON(map[string]any{
+		"rules":        rules,
+		"count":        len(rules),
+		"enabled":      enabledN,
+		"stored":       alerts.RawRulesJSON(row.AlertRules),
+		"default_mode": "opt_in_disabled",
+	})
+}
+
+// actionUpdateAlertRules patches app_settings.alert_rules (gm_update_alert_rules).
+// Pass alert_rules object (full replace after normalize) or reset=true for {}.
+func actionUpdateAlertRules(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
+	if err := requireAdmin(ctx, queries); err != nil {
+		return "", err
+	}
+	var params struct {
+		AlertRules json.RawMessage `json:"alert_rules"`
+		Reset      bool            `json:"reset"`
+		Confirm    bool            `json:"confirm"`
+	}
+	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
+		return "", err
+	}
+	if err := requireConfirm(params.Confirm, "alerts.rules.update"); err != nil {
+		return "", err
+	}
+	raw := params.AlertRules
+	if params.Reset {
+		raw = json.RawMessage(`{}`)
+	}
+	if len(raw) == 0 {
+		return "", fmt.Errorf("alert_rules or reset=true is required")
+	}
+	norm, err := alerts.NormalizeAlertRules(raw)
+	if err != nil {
+		return "", err
+	}
+	row, err := queries.GetAppSettings(ctx)
+	if err != nil {
+		return "", err
+	}
+	patchRaw := json.RawMessage(norm)
+	updated, err := queries.UpdateAppSettings(ctx, appsettings.Apply(row, appsettings.Patch{
+		AlertRules: &patchRaw,
+	}))
+	if err != nil {
+		return "", fmt.Errorf("update alert_rules: %w", err)
+	}
+	audit.Record(ctx, queries, audit.Event{
+		Action:       "update",
+		ResourceType: "app_settings",
+		ResourceID:   "singleton",
+		ResourceName: "app_settings",
+		Summary:      "updated alert_rules",
+	})
+	enabledN := 0
+	for _, def := range alerts.SystemRules {
+		if alerts.ResolveRuleConfig(updated.AlertRules, def.Kind, &def).Enabled {
+			enabledN++
+		}
+	}
+	return encodeJSON(map[string]any{
+		"ok":      true,
+		"stored":  alerts.RawRulesJSON(updated.AlertRules),
+		"count":   len(alerts.SystemRules),
+		"enabled": enabledN,
 	})
 }
 
@@ -128,6 +233,87 @@ func actionGetAlertFiring(ctx context.Context, queries *db.Queries, args json.Ra
 		return "", err
 	}
 	return encodeJSON(firingToMap(row))
+}
+
+// actionBulkDeleteAlertFirings deletes firings by id (gm_delete_alert_firings).
+func actionBulkDeleteAlertFirings(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
+	if err := requireAdmin(ctx, queries); err != nil {
+		return "", err
+	}
+	var params struct {
+		IDs     []string `json:"ids"`
+		Confirm bool     `json:"confirm"`
+	}
+	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
+		return "", err
+	}
+	if err := requireConfirm(params.Confirm, "alerts.firings.bulk_delete"); err != nil {
+		return "", err
+	}
+	if len(params.IDs) == 0 {
+		return "", fmt.Errorf("ids is required")
+	}
+	const maxIDs = 200
+	if len(params.IDs) > maxIDs {
+		return "", fmt.Errorf("too many ids (max %d)", maxIDs)
+	}
+	ids := make([]uuid.UUID, 0, len(params.IDs))
+	seen := map[uuid.UUID]struct{}{}
+	for _, s := range params.IDs {
+		id, err := uuid.Parse(s)
+		if err != nil {
+			return "", fmt.Errorf("invalid firing id")
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	n, err := queries.DeleteAlertFiringsByIDs(ctx, ids)
+	if err != nil {
+		return "", err
+	}
+	audit.Record(ctx, queries, audit.Event{
+		Action:       "delete",
+		ResourceType: "alert_firing",
+		ResourceID:   "bulk",
+		ResourceName: "alert_firings",
+		Summary:      fmt.Sprintf("deleted %d alert firings", n),
+	})
+	return encodeJSON(map[string]any{
+		"ok":        true,
+		"requested": len(ids),
+		"deleted":   int(n),
+	})
+}
+
+// actionTestAlertChannel sends a test SMTP email (gm_test_alert_channel).
+func actionTestAlertChannel(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
+	if err := requireAdmin(ctx, queries); err != nil {
+		return "", err
+	}
+	var params struct {
+		To      string `json:"to"`
+		Confirm bool   `json:"confirm"`
+	}
+	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
+		return "", err
+	}
+	if err := requireConfirm(params.Confirm, "alerts.test"); err != nil {
+		return "", err
+	}
+	if err := (alerts.Service{Q: queries}).TestChannel(ctx, params.To); err != nil {
+		return "", err
+	}
+	audit.Record(ctx, queries, audit.Event{
+		Action:       "test",
+		ResourceType: "alert_channel",
+		ResourceID:   "smtp",
+		ResourceName: "smtp",
+		Summary:      "sent SMTP channel test",
+	})
+	return encodeJSON(map[string]any{"ok": true})
 }
 
 func firingToMap(row db.GratiaAlertFiring) map[string]any {

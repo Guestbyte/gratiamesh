@@ -530,10 +530,15 @@ Permisos lectura firings: **D11** (`settings.read` y/o `eval.read`). Mutación c
 
 | Tool | Fase | Acción |
 |------|------|--------|
-| `gm_alerts_status` | ✅ con UI-O | Canal + counts |
-| `gm_list_alert_firings` | ✅ con UI-O | Lista filtrada |
-| `gm_get_alert_firing` | ✅ con UI-O | Detalle |
-| `gm_test_alert_channel` | ✅ MVP | Test SMTP (`confirm`) |
+| `gm_alerts_status` | ✅ | Canal + counts 24h |
+| `gm_list_alert_rules` | ✅ | Catálogo fijo + config resuelta (**default opt-in / off**) |
+| `gm_update_alert_rules` | ✅ | PATCH `alert_rules` / `reset=true` (`confirm`) |
+| `gm_list_alert_firings` | ✅ | Lista filtrada |
+| `gm_get_alert_firing` | ✅ | Detalle |
+| `gm_delete_alert_firings` | ✅ | Bulk delete por ids (`confirm`) |
+| `gm_test_alert_channel` | ✅ | Test SMTP (`confirm`) |
+
+**Default de packs:** `ResolveRuleConfig` / `RuleEnabled` arrancan con `enabled=false` (opt-in). Vacío `{}` = ninguna regla dispara hasta activarla en UI o vía `gm_update_alert_rules`.
 
 Mutar notify de suite: preferir tools eval existentes (`gm_schedule_eval_suite` / update suite) antes de `gm_update_alert_*`.
 

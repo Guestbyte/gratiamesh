@@ -168,9 +168,10 @@ func parseOverrides(raw []byte) map[string]RuleOverride {
 
 // ResolveRuleConfig merges stored alert_rules over the system default for one
 // kind. Unknown kinds fall back to the default (callers must HasRule() first).
+// System default: Enabled=false (opt-in packs; operators must turn rules on).
 func ResolveRuleConfig(raw []byte, kind string, def *RuleDefault) RuleConfig {
 	out := RuleConfig{
-		Enabled:   true,
+		Enabled:   false,
 		WindowMin: def.WindowMin,
 		Threshold: def.Threshold,
 		Severity:  def.Severity,
@@ -194,14 +195,11 @@ func ResolveRuleConfig(raw []byte, kind string, def *RuleDefault) RuleConfig {
 }
 
 // RuleEnabled is a convenience for packs: is this rule on? Absent config →
-// enabled (system default).
+// disabled (system default is opt-in).
 func RuleEnabled(raw []byte, kind string) bool {
 	def := FindRuleDefault(kind)
 	if def == nil {
-		return true
-	}
-	if len(raw) == 0 {
-		return true
+		return false
 	}
 	return ResolveRuleConfig(raw, kind, def).Enabled
 }
