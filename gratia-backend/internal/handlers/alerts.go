@@ -79,6 +79,7 @@ func GetAlertsRules(w http.ResponseWriter, r *http.Request) {
 			"threshold":   cfg.Threshold,
 			"severity":    cfg.Severity,
 			"defaults": map[string]any{
+				"enabled":    false,
 				"window_min": def.WindowMin,
 				"threshold":  def.Threshold,
 				"severity":   def.Severity,

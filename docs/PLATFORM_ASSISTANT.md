@@ -87,6 +87,10 @@ Migración `00050_tool_type_platform.sql` admite `tool_type='platform'`.
 | `gm_list_bucket` | `storage.list_objects` | Objetos en un bucket (`prefix`, `limit`, paginación) |
 | `gm_bucket_stats` | `storage.bucket_stats` | Conteo + tamaño total (+ top prefixes / largest) |
 | `gm_get_app_settings` | `settings.get` | App settings (display name, default token quotas, rate limits, …); admin |
+| `gm_alerts_status` | `alerts.status` | SMTP configured + firings 24h |
+| `gm_list_alert_rules` | `alerts.rules.list` | Fixed packs + resolved config (default **opt-in / off**) |
+| `gm_list_alert_firings` | `alerts.firings.list` | Firings filtrados |
+| `gm_get_alert_firing` | `alerts.firings.get` | Detalle de un firing |
 
 ### Métricas
 
@@ -135,6 +139,9 @@ Misma fuente que dashboard/metrics HTTP (`usage_log`, counts sqlc, `metrics.Buil
 | `gm_retry_job` / `gm_cancel_job` | `jobs.*` | Jobs |
 | `gm_compact_session` | `sessions.compact` | Compacta contexto de una sesión (summary extractivo + keep recent; admin + `confirm`) |
 | `gm_update_app_settings` | `settings.update` | Patch settings (mismo shape que `PATCH /api/v1/app-settings`; admin + `confirm`) |
+| `gm_update_alert_rules` | `alerts.rules.update` | Reemplaza/limpia overrides `alert_rules` (`reset=true` → opt-in off) |
+| `gm_delete_alert_firings` | `alerts.firings.bulk_delete` | Borra firings por ids |
+| `gm_test_alert_channel` | `alerts.test` | Test SMTP |
 
 ### Webhooks (inbound + outbound)
 

@@ -116,10 +116,10 @@ func TestSystemRulesCatalog(t *testing.T) {
 
 func TestResolveRuleConfigDefaults(t *testing.T) {
 	t.Parallel()
-	// empty overrides → system defaults
+	// empty overrides → system defaults (opt-in: disabled)
 	cfg := ResolveRuleConfig([]byte(`{}`), RuleLoginFailedBurst, FindRuleDefault(RuleLoginFailedBurst))
-	if !cfg.Enabled {
-		t.Fatal("burst rule must default to enabled")
+	if cfg.Enabled {
+		t.Fatal("burst rule must default to disabled")
 	}
 	if cfg.WindowMin != 10 || cfg.Threshold != 5 {
 		t.Fatalf("burst defaults changed: window=%d threshold=%d", cfg.WindowMin, cfg.Threshold)
@@ -127,14 +127,17 @@ func TestResolveRuleConfigDefaults(t *testing.T) {
 	if cfg.Severity != SeverityCritical {
 		t.Fatalf("burst default severity = %q", cfg.Severity)
 	}
+	if RuleEnabled(nil, RuleLoginFailedBurst) {
+		t.Fatal("RuleEnabled must be false with empty overrides")
+	}
 }
 
 func TestResolveRuleConfigOverrides(t *testing.T) {
 	t.Parallel()
-	raw := []byte(`{"auth.login.failed_burst":{"enabled":false,"window_min":20,"threshold":3,"severity":"warning"}}`)
+	raw := []byte(`{"auth.login.failed_burst":{"enabled":true,"window_min":20,"threshold":3,"severity":"warning"}}`)
 	cfg := ResolveRuleConfig(raw, RuleLoginFailedBurst, FindRuleDefault(RuleLoginFailedBurst))
-	if cfg.Enabled {
-		t.Fatal("rule must be disabled by override")
+	if !cfg.Enabled {
+		t.Fatal("rule must be enabled by override")
 	}
 	if cfg.WindowMin != 20 || cfg.Threshold != 3 {
 		t.Fatalf("override params not applied: window=%d threshold=%d", cfg.WindowMin, cfg.Threshold)
@@ -147,8 +150,8 @@ func TestResolveRuleConfigOverrides(t *testing.T) {
 	if w != 20 || th != 3 {
 		t.Fatalf("RuleParams mismatch: %d,%d", w, th)
 	}
-	if RuleEnabled(raw, RuleLoginFailedBurst) {
-		t.Fatal("RuleEnabled must be false when disabled")
+	if !RuleEnabled(raw, RuleLoginFailedBurst) {
+		t.Fatal("RuleEnabled must be true when enabled override is set")
 	}
 }
 

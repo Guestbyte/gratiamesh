@@ -7,8 +7,8 @@ test.describe('v2 operate Alerts', () => {
     await page.goto('/v2/operate/alerts');
     await expect(page.getByTestId('v2-alerts-help')).toBeVisible();
     await expect(page.getByTestId('v2-alerts-kpis')).toBeVisible();
-    // Either the table renders or the empty state shows.
-    await expect(page.locator('[data-testid="v2-alerts-table"], .g2-empty').first()).toBeVisible();
+    const panel = page.getByTestId('v2-alerts-firings-panel');
+    await expect(panel.locator('[data-testid="v2-alerts-table"], .g2-empty').filter({ visible: true }).first()).toBeVisible({ timeout: 15000 });
   });
 
   test('opens the help modal and closes it', async ({ page }) => {
@@ -44,9 +44,25 @@ test.describe('v2 operate Alerts', () => {
     }
     const before = await table.locator('tbody tr').count();
     await page.getByTestId('v2-alerts-kpi-sent').click();
-    // May be zero rows when filtered; the table or empty state remains.
-    await expect(page.locator('[data-testid="v2-alerts-table"], .g2-empty').first()).toBeVisible();
+    const panel = page.getByTestId('v2-alerts-firings-panel');
+    await expect(panel.locator('[data-testid="v2-alerts-table"], .g2-empty').filter({ visible: true }).first()).toBeVisible();
     const after = await table.locator('tbody tr').count();
     expect(after).toBeLessThanOrEqual(before);
+  });
+
+  test('bulk bar appears when selecting firings', async ({ page }) => {
+    await page.goto('/v2/operate/alerts');
+    const table = page.locator('[data-testid="v2-alerts-table"]');
+    if (!(await table.count()) || !(await table.isVisible())) {
+      test.skip();
+      return;
+    }
+    const check = table.locator('tbody tr').first().locator('input[type="checkbox"]');
+    if (!(await check.count())) {
+      test.skip();
+      return;
+    }
+    await check.click();
+    await expect(page.getByTestId('v2-alerts-firings-bulk')).toBeVisible();
   });
 });
