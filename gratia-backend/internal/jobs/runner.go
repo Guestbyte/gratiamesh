@@ -11,12 +11,14 @@ import (
 	"sync/atomic"
 	"time"
 
+	"gratia/internal/alerts"
 	"gratia/internal/appsettings"
 	"gratia/internal/autoscaling"
 	"gratia/internal/db"
 	"gratia/internal/jobcontrol"
 	"gratia/internal/knowledgesvc"
 	"gratia/internal/llmgateway"
+	"gratia/internal/metrics"
 	"gratia/internal/observability"
 
 	"github.com/jackc/pgx/v5"
@@ -230,17 +232,25 @@ func (r *Runner) fillDispatch(ctx context.Context) bool {
 }
 
 func (r *Runner) reconcileStaleJobs(ctx context.Context) {
+	var total int64
 	if n, err := r.Queries.ReclaimStaleRunningBackgroundJobsByKind(ctx, db.ReclaimStaleRunningBackgroundJobsByKindParams{
 		Kind:      KindReconcileBifrost,
 		StaleSecs: int32(reconcileBifrostStaleSecs),
 	}); err == nil && n > 0 {
+		total += n
 		log.Printf("[Jobs] reclaimed %d stale %s jobs", n, KindReconcileBifrost)
 	}
 	if n, err := r.Queries.ReclaimOrphanedRunningBackgroundJobs(ctx, jobOrphanReclaimSecs); err == nil && n > 0 {
+		total += n
 		log.Printf("[Jobs] reclaimed %d orphaned running background jobs (no heartbeat)", n)
 	}
 	if n, err := r.Queries.ReclaimStaleRunningBackgroundJobs(ctx, jobStaleReclaimSecs); err == nil && n > 0 {
+		total += n
 		log.Printf("[Jobs] reclaimed %d stale running background jobs", n)
+	}
+	if total > 0 {
+		metrics.AddReaperReclaimed(total)
+		alerts.MaybeJobsReaperReclaimed(ctx, r.Queries, total, "jobs.runner")
 	}
 }
 

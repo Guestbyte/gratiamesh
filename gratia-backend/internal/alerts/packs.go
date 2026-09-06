@@ -21,8 +21,8 @@ const (
 	LoginFailedBurstThreshold = 5
 
 	// RbacDeniedWindow counts denials before digesting.
-	RbacDeniedWindow     = 30 * time.Minute
-	RbacDeniedThreshold  = 10
+	RbacDeniedWindow    = 30 * time.Minute
+	RbacDeniedThreshold = 10
 )
 
 // ChannelInternal marks a firing that was recorded for internal counting /
@@ -125,11 +125,11 @@ func MaybeLoginFailed(ctx context.Context, q *db.Queries, outcome, userID string
 		DedupeKey:    fmt.Sprintf("%s:%s", KindLoginFailedBurst, window),
 		Recipients:   defaultRecipients(ctx, q),
 		Payload: map[string]any{
-			"attempts":      n,
-			"window_min":    windowMin,
-			"threshold":     threshold,
-			"last_outcome":  outcome,
-			"link":          PublicBaseURL() + "/v2/operate/alerts",
+			"attempts":     n,
+			"window_min":   windowMin,
+			"threshold":    threshold,
+			"last_outcome": outcome,
+			"link":         PublicBaseURL() + "/v2/operate/alerts",
 		},
 		Subject: fmt.Sprintf("[GratiaMesh] %d failed logins in %d min", n, windowMin),
 		Body: fmt.Sprintf("%d failed login attempts in the last %d minutes (threshold %d).\n\nOpen alerts: %s\n",
@@ -315,6 +315,7 @@ func MaybeBackgroundJobFailed(ctx context.Context, q *db.Queries, jobID int64, k
 	if q == nil || jobID == 0 {
 		return
 	}
+	MaybeDLQSpike(ctx, q, kind)
 	raw := rulesRaw(ctx, q)
 	if !enabled(raw, RuleBackgroundJobFailed) {
 		return

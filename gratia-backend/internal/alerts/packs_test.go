@@ -105,9 +105,11 @@ func TestSystemRulesCatalog(t *testing.T) {
 		RuleAgentSpendCapHit, RuleAgentMaxRetriesHit, RuleRbacUserRoles, RuleRbacRolePerms,
 		RuleUserCreated, RuleDiscoveryFindingPII, RuleKnowledgeGraphMutFail,
 		RuleConfigImportFailed, RuleConfigExportFailed,
+		RuleDiscoveryFindingDataProd, RuleAutoscalingScaled, RuleDLQSpike,
+		RuleJobsReaperReclaimed, RuleMCPInvokeErrorBurst,
 	} {
 		if !HasRule(kind) {
-			t.Fatalf("missing P0/P1 rule %q in catalog", kind)
+			t.Fatalf("missing P0/P1/P2 rule %q in catalog", kind)
 		}
 	}
 }

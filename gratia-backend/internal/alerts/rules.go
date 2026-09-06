@@ -10,29 +10,34 @@ import (
 // and tune a limited set of params (window_min, threshold, severity) but cannot
 // create new rules (D5 — no generic rule builder).
 const (
-	RuleKnowledgeReindexFailed = "knowledge.reindex.failed"
-	RuleKnowledgeDegraded      = "knowledge.degraded"
-	RuleKnowledgeError         = "knowledge.error"
-	RuleKnowledgeTikaDown      = "knowledge.ingest.tika_down"
-	RuleKnowledgeGraphMutFail  = "knowledge.graph.mutation.failed"
-	RuleDiscoveryFindingPII    = "discovery.finding.pii"
-	RuleLoginFailedBurst       = "auth.login.failed_burst"
-	RuleAPIKeyRotated          = "user.api_key.rotated"
-	RuleRbacDeniedDigest       = "rbac.denied_digest"
-	RuleRbacUserRoles          = "rbac.user.roles_changed"
-	RuleRbacRolePerms          = "rbac.role.permissions_changed"
-	RuleUserCreated            = "user.created"
-	RuleWebhookAuthBurst       = "webhook.inbound.auth_burst"
-	RuleAgentRunFailed         = "agent_run.failed"
-	RuleBackgroundJobFailed    = "background_job.failed"
-	RuleSandboxDeployFailed    = "sandbox.deploy.failed"
-	RuleWebhookExhausted       = "webhook.outbound.exhausted"
-	RuleDatasourceProbeFail    = "datasource.probe.failed"
-	RuleEvalRunFailed          = "eval.run.failed"
-	RuleAgentSpendCapHit       = "agent.spend_cap.hit"
-	RuleAgentMaxRetriesHit     = "agent.max_retries.hit"
-	RuleConfigImportFailed     = "config.import.failed"
-	RuleConfigExportFailed     = "config.export.failed"
+	RuleKnowledgeReindexFailed   = "knowledge.reindex.failed"
+	RuleKnowledgeDegraded        = "knowledge.degraded"
+	RuleKnowledgeError           = "knowledge.error"
+	RuleKnowledgeTikaDown        = "knowledge.ingest.tika_down"
+	RuleKnowledgeGraphMutFail    = "knowledge.graph.mutation.failed"
+	RuleDiscoveryFindingPII      = "discovery.finding.pii"
+	RuleDiscoveryFindingDataProd = "discovery.finding.data_product"
+	RuleLoginFailedBurst         = "auth.login.failed_burst"
+	RuleAPIKeyRotated            = "user.api_key.rotated"
+	RuleRbacDeniedDigest         = "rbac.denied_digest"
+	RuleRbacUserRoles            = "rbac.user.roles_changed"
+	RuleRbacRolePerms            = "rbac.role.permissions_changed"
+	RuleUserCreated              = "user.created"
+	RuleWebhookAuthBurst         = "webhook.inbound.auth_burst"
+	RuleAgentRunFailed           = "agent_run.failed"
+	RuleBackgroundJobFailed      = "background_job.failed"
+	RuleSandboxDeployFailed      = "sandbox.deploy.failed"
+	RuleWebhookExhausted         = "webhook.outbound.exhausted"
+	RuleDatasourceProbeFail      = "datasource.probe.failed"
+	RuleEvalRunFailed            = "eval.run.failed"
+	RuleAgentSpendCapHit         = "agent.spend_cap.hit"
+	RuleAgentMaxRetriesHit       = "agent.max_retries.hit"
+	RuleConfigImportFailed       = "config.import.failed"
+	RuleConfigExportFailed       = "config.export.failed"
+	RuleAutoscalingScaled        = "autoscaling.scaled"
+	RuleDLQSpike                 = "dlq.spike"
+	RuleJobsReaperReclaimed      = "jobs.reaper.reclaimed"
+	RuleMCPInvokeErrorBurst      = "mcp.invoke.error_burst"
 
 	WindowMinMax = 24 * 60 // clamp: window at most 24h
 	ThresholdMax = 10000
@@ -74,6 +79,7 @@ var SystemRules = []RuleDefault{
 	{RuleKnowledgeTikaDown, "alertRules.knowledgeTikaDown", "alertRules.knowledgeTikaDownDesc", 0, 0, SeverityCritical},
 	{RuleKnowledgeGraphMutFail, "alertRules.knowledgeGraphMutFail", "alertRules.knowledgeGraphMutFailDesc", 0, 0, SeverityWarning},
 	{RuleDiscoveryFindingPII, "alertRules.discoveryFindingPII", "alertRules.discoveryFindingPIIDesc", 0, 0, SeverityCritical},
+	{RuleDiscoveryFindingDataProd, "alertRules.discoveryFindingDataProd", "alertRules.discoveryFindingDataProdDesc", 0, 0, SeverityInfo},
 	{RuleLoginFailedBurst, "alertRules.loginFailedBurst", "alertRules.loginFailedBurstDesc", 10, 5, SeverityCritical},
 	{RuleAPIKeyRotated, "alertRules.apiKeyRotated", "alertRules.apiKeyRotatedDesc", 0, 0, SeverityInfo},
 	{RuleRbacDeniedDigest, "alertRules.rbacDeniedDigest", "alertRules.rbacDeniedDigestDesc", 30, 10, SeverityWarning},
@@ -91,6 +97,10 @@ var SystemRules = []RuleDefault{
 	{RuleAgentMaxRetriesHit, "alertRules.agentMaxRetriesHit", "alertRules.agentMaxRetriesHitDesc", 0, 0, SeverityWarning},
 	{RuleConfigImportFailed, "alertRules.configImportFailed", "alertRules.configImportFailedDesc", 0, 0, SeverityWarning},
 	{RuleConfigExportFailed, "alertRules.configExportFailed", "alertRules.configExportFailedDesc", 0, 0, SeverityWarning},
+	{RuleAutoscalingScaled, "alertRules.autoscalingScaled", "alertRules.autoscalingScaledDesc", 0, 0, SeverityInfo},
+	{RuleDLQSpike, "alertRules.dlqSpike", "alertRules.dlqSpikeDesc", 30, 5, SeverityWarning},
+	{RuleJobsReaperReclaimed, "alertRules.jobsReaperReclaimed", "alertRules.jobsReaperReclaimedDesc", 0, 3, SeverityWarning},
+	{RuleMCPInvokeErrorBurst, "alertRules.mcpInvokeErrorBurst", "alertRules.mcpInvokeErrorBurstDesc", 10, 10, SeverityWarning},
 }
 
 // validSeverity checks a severity string belongs to the allowed set.
