@@ -5,21 +5,17 @@ import PageStyles from '@components/v2/PageStyles.astro';
 export const prerender = true;
 ---
 
-<!-- Legacy route: alert rules ahora viven dentro de /v2/operate/alerts (tab Rules).
-     Esta página solo existe para no romper enlaces previos (emails, deep-links,
-     AlertRulesForResource). Redirige a /v2/operate/alerts?tab=rules. -->
+<!-- Legacy route: alert rules live in /v2/operate/alerts (tab Rules).
+     Keep this path so previous links (emails, bookmarks, resource cards) still work. -->
 <V2Layout title="Alert Rules" activeSection="Operate" activeRail="Alerts" requireAuth>
   <PageStyles />
-  <div class="g2-page" x-data="g2LegacyRedirect()" x-init="go()">
-    <div class="g2-empty" data-testid="v2-alert-rules-redirect" x-text="t('alertRules.redirecting', 'Redirecting to Alert rules…')"></div>
+  <div class="g2-page">
+    <div class="g2-empty" data-testid="v2-alert-rules-redirect">Redirecting…</div>
   </div>
   <script is:inline>
-    document.addEventListener('alpine:init', () => {
-      window.Alpine.data('g2LegacyRedirect', () => ({
-        go() {
-          window.location.replace('/v2/operate/alerts?tab=rules');
-        },
-      }));
-    });
+    window.location.replace('/v2/operate/alerts?tab=rules');
   </script>
+  <noscript>
+    <meta http-equiv="refresh" content="0;url=/v2/operate/alerts?tab=rules" />
+  </noscript>
 </V2Layout>
