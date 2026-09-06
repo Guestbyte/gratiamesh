@@ -5,244 +5,397 @@ import PageStyles from '@components/v2/PageStyles.astro';
 export const prerender = true;
 ---
 
-<V2Layout title="Alerts" activeSection="Operate" activeRail="Alerts">
+<V2Layout title="Alerts" activeSection="Operate" activeRail="Alerts" requireAuth>
   <PageStyles />
-  <!-- Alerts v2 — inbox de firings (UI-O, PLAN_ALERTS §7.3). -->
-  <div class="g2-page" x-data="g2Alerts()" x-init="load()">
+  <!-- Alerts v2 unificado — el rail "Alerts" absorbe las reglas (config) + inbox (firings).
+       Tabs Foundry: Rules (toggle/tune packs fijos, PLAN_ALERTS D2/D5) y Firings (inbox de
+       entregas). Deep-link con ?tab=rules|firings. -->
+  <div class="g2-page" x-data="g2Alerts()" x-init="init()">
     <header class="g2-page__header">
       <div class="g2-page__head-main">
         <div class="g2-page__title-row">
           <h1 class="g2-page__title" x-text="t('alerts.title', 'Alerts')"></h1>
           <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-alerts-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
         </div>
-        <p class="g2-page__sub" x-text="t('alerts.subtitle', 'Platform alert firings and delivery status.')"></p>
+        <p class="g2-page__sub" x-text="t('alerts.subtitle', 'Configure which fixed alerts fire and review delivery.')"></p>
       </div>
       <div class="g2-header-actions">
-        <a class="g2-btn" href="/v2/operate/alert-rules" data-testid="v2-alerts-rules-link">
-          <span x-text="t('alerts.rulesLink', 'Alert rules →')"></span>
-        </a>
         <a class="g2-btn" href="/v2/manage/settings" data-testid="v2-alerts-channel-link">
           <span x-text="t('alerts.channelConfig', 'Channel config → Settings')"></span>
         </a>
-        <button type="button" class="g2-btn" @click="load()" :disabled="loading" data-testid="v2-alerts-refresh">⟳ <span x-text="loading ? t('common.loading', 'Loading...') : t('common.refresh', 'Refresh')"></span></button>
+        <button type="button" class="g2-btn" @click="refreshCurrent()" :disabled="loading" data-testid="v2-alerts-refresh">⟳ <span x-text="loading ? t('common.loading', 'Loading...') : t('common.refresh', 'Refresh')"></span></button>
       </div>
     </header>
 
-    <!-- KPIs -->
-    <div class="g2-kpis" data-testid="v2-alerts-kpis">
+    <!-- Tabs de sección (Foundry) -->
+    <div class="g2-tabs" role="tablist" :aria-label="t('alerts.tabsAria', 'Alerts views')">
       <button
         type="button"
-        class="g2-kpi"
-        :class="{ 'g2-kpi--active': statusFilter === '' }"
-        @click="setStatusFilter('')"
-        data-testid="v2-alerts-kpi-all"
-      >
-        <span class="g2-kpi__label" x-text="t('common.all', 'All')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(summary.firings_24h)"></span>
-      </button>
+        role="tab"
+        class="g2-tab"
+        :class="{ 'g2-tab--active': tab === 'rules' }"
+        :aria-selected="tab === 'rules'"
+        @click="setTab('rules')"
+        data-testid="v2-alerts-tab-rules"
+        x-text="t('alerts.tabRules', 'Rules')"
+      ></button>
       <button
         type="button"
-        class="g2-kpi"
-        :class="{ 'g2-kpi--active': statusFilter === 'sent' }"
-        @click="setStatusFilter('sent')"
-        data-testid="v2-alerts-kpi-sent"
-      >
-        <span class="g2-kpi__label" x-text="t('common.sent', 'Sent')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(byStatus('sent'))"></span>
-      </button>
-      <button
-        type="button"
-        class="g2-kpi"
-        :class="{ 'g2-kpi--active': statusFilter === 'skipped' }"
-        @click="setStatusFilter('skipped')"
-        data-testid="v2-alerts-kpi-skipped"
-      >
-        <span class="g2-kpi__label" x-text="t('common.skipped', 'Skipped')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(byStatus('skipped'))"></span>
-      </button>
-      <button
-        type="button"
-        class="g2-kpi"
-        :class="{ 'g2-kpi--active': statusFilter === 'failed' }"
-        @click="setStatusFilter('failed')"
-        data-testid="v2-alerts-kpi-failed"
-      >
-        <span class="g2-kpi__label" x-text="t('common.failed', 'Failed')"></span>
-        <span class="g2-kpi__value" :class="Number(byStatus('failed') || 0) > 0 ? 'g2-status off' : ''" x-text="fmtNum(byStatus('failed'))"></span>
-      </button>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('alerts.kpiUnconfigured', 'SMTP')"></span>
-        <span class="g2-kpi__value" :class="summary.smtp_configured ? 'g2-status ok' : 'g2-status off'" x-text="summary.smtp_configured ? t('common.configured', 'Configured') : t('common.notConfigured', 'Not configured')"></span>
-      </div>
+        role="tab"
+        class="g2-tab"
+        :class="{ 'g2-tab--active': tab === 'firings' }"
+        :aria-selected="tab === 'firings'"
+        @click="setTab('firings')"
+        data-testid="v2-alerts-tab-firings"
+        x-text="t('alerts.tabFirings', 'Firings')"
+      ><span x-show="firingCount > 0" class="g2-tab__count" x-text="firingCount"></span></button>
     </div>
 
-    <!-- Toolbar -->
-    <div class="g2-toolbar">
-      <div class="g2-toolbar__search">
-        <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
-        <input x-model="q" type="search" class="g2-input" :placeholder="t('alerts.searchPlaceholder', 'Search by kind or id…')" data-testid="v2-alerts-search" />
+    <!-- ============ TAB: RULES (config de packs fijos) ============ -->
+    <div x-show="tab === 'rules'" x-cloak data-testid="v2-alerts-rules-panel">
+      <!-- KPIs de reglas -->
+      <div class="g2-kpis" data-testid="v2-alert-rules-kpis">
+        <div class="g2-kpi g2-kpi--static">
+          <span class="g2-kpi__label" x-text="t('alertRules.kpiOn', 'Rules on')"></span>
+          <span class="g2-kpi__value" x-text="countEnabled"></span>
+        </div>
+        <div class="g2-kpi g2-kpi--static">
+          <span class="g2-kpi__label" x-text="t('alertRules.kpiOff', 'Rules off')"></span>
+          <span class="g2-kpi__value" x-text="countDisabled"></span>
+        </div>
+        <div class="g2-kpi g2-kpi--static">
+          <span class="g2-kpi__label" x-text="t('alertRules.kpiTunable', 'Tunable')"></span>
+          <span class="g2-kpi__value" x-text="tunableCount"></span>
+        </div>
+        <div class="g2-kpi g2-kpi--static">
+          <span class="g2-kpi__label" x-text="t('alertRules.kpiCustomized', 'Customized')"></span>
+          <span class="g2-kpi__value" x-text="customizedCount"></span>
+        </div>
+        <div class="g2-kpi g2-kpi--static">
+          <span class="g2-kpi__label" x-text="t('alertRules.kpiInternal', 'Internal')"></span>
+          <span class="g2-kpi__value" :class="'g2-status off'" x-text="t('alertRules.kpiInternalValue', 'no mail')"></span>
+        </div>
       </div>
-      <select x-model="kindFilter" class="g2-input g2-input--select" data-testid="v2-alerts-kind">
-        <option value="" x-text="t('alerts.allKinds', 'All kinds')"></option>
-        <template x-for="k in kindOptions" :key="k">
-          <option :value="k" x-text="k"></option>
-        </template>
-      </select>
-      <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-alerts-status">
-        <option value="" x-text="t('common.allStatuses', 'All statuses')"></option>
-        <option value="sent" x-text="t('common.sent', 'Sent')"></option>
-        <option value="skipped" x-text="t('common.skipped', 'Skipped')"></option>
-        <option value="failed" x-text="t('common.failed', 'Failed')"></option>
-      </select>
-      <select x-model="range" class="g2-input g2-input--select" data-testid="v2-alerts-range">
-        <option value="24h" x-text="t('common.last24h', 'Last 24h')"></option>
-        <option value="7d" x-text="t('common.last7d', 'Last 7 days')"></option>
-        <option value="30d" x-text="t('common.last30d', 'Last 30 days')"></option>
-      </select>
-      <span class="g2-toolbar__count" x-text="t('alerts.count', '{n} firings', { n: filtered.length })"></span>
+
+      <div class="g2-rules-actions">
+        <span class="g2-cell-muted" x-show="rulesDirty" x-cloak data-testid="v2-alert-rules-unsaved" x-text="t('alertRules.unsaved', 'Unsaved changes')"></span>
+        <button type="button" class="g2-btn" @click="resetDefaults()" :disabled="saving || !rulesLoaded" data-testid="v2-alert-rules-reset" x-text="t('alertRules.resetDefaults', 'Reset to defaults')"></button>
+        <button type="button" class="g2-btn g2-btn--primary" @click="saveRules()" :disabled="saving || !rulesLoaded || !rulesDirty" data-testid="v2-alert-rules-save">
+          <span x-show="!saving" x-text="t('alertRules.save', 'Save rules')"></span>
+          <span x-show="saving" class="g2-spinner" aria-hidden="true"></span>
+        </button>
+        <span x-show="saved" x-cloak class="g2-saved-tag" data-testid="v2-alert-rules-saved" x-text="t('common.saved', 'Saved')"></span>
+      </div>
+
+      <!-- Rules table -->
+      <div class="g2-table-wrap" data-testid="v2-alert-rules-table">
+        <div class="g2-table" role="table" aria-label="Alert rules">
+          <div class="g2-table__head" role="row">
+            <span class="g2-table__th g2-col-toggle" role="columnheader" x-text="t('common.enabled', 'Enabled')"></span>
+            <span class="g2-table__th g2-col-rule" role="columnheader" x-text="t('alertRules.colRule', 'Rule')"></span>
+            <span class="g2-table__th g2-col-param" role="columnheader" x-text="t('alertRules.colWindow', 'Window (min)')"></span>
+            <span class="g2-table__th g2-col-param" role="columnheader" x-text="t('alertRules.colThreshold', 'Threshold')"></span>
+            <span class="g2-table__th g2-col-sev" role="columnheader" x-text="t('alertRules.colSeverity', 'Severity')"></span>
+            <span class="g2-table__th g2-col-default" role="columnheader" x-text="t('alertRules.colDefault', 'Default')"></span>
+          </div>
+          <template x-for="(r, i) in rulesItems" :key="r.kind">
+            <div class="g2-table__row" role="row" :data-testid="'v2-alert-rule-' + r.kind">
+              <div class="g2-table__cell g2-col-toggle" role="cell">
+                <label class="g2-switch">
+                  <input
+                    type="checkbox"
+                    :checked="form[r.kind].enabled"
+                    @change="setEnabled(r.kind, $event.target.checked)"
+                    :data-testid="'v2-alert-rule-' + r.kind + '-enabled'"
+                  />
+                  <span class="g2-switch__track" aria-hidden="true"></span>
+                </label>
+              </div>
+              <div class="g2-table__cell g2-col-rule" role="cell">
+                <div class="g2-rule-name">
+                  <span class="g2-cell-strong" x-text="t(r.label_key, r.kind)"></span>
+                  <span class="g2-cell-muted" x-text="t(r.desc_key, '')"></span>
+                  <span class="g2-cell-mono g2-cell-muted" x-text="r.kind"></span>
+                </div>
+              </div>
+              <div class="g2-table__cell g2-col-param" role="cell">
+                <input
+                  x-show="(r.defaults || {}).window_min > 0"
+                  x-cloak
+                  type="number"
+                  min="1"
+                  max="1440"
+                  class="g2-input g2-input--num"
+                  x-model.number="form[r.kind].window_min"
+                  :disabled="!form[r.kind].enabled"
+                  :data-testid="'v2-alert-rule-' + r.kind + '-window'"
+                />
+                <span x-show="!(r.defaults || {}).window_min > 0" x-cloak class="g2-cell-muted" data-i18n="common.na">—</span>
+              </div>
+              <div class="g2-table__cell g2-col-param" role="cell">
+                <input
+                  x-show="(r.defaults || {}).threshold > 0"
+                  x-cloak
+                  type="number"
+                  min="1"
+                  max="10000"
+                  class="g2-input g2-input--num"
+                  x-model.number="form[r.kind].threshold"
+                  :disabled="!form[r.kind].enabled"
+                  :data-testid="'v2-alert-rule-' + r.kind + '-threshold'"
+                />
+                <span x-show="!(r.defaults || {}).threshold > 0" x-cloak class="g2-cell-muted" data-i18n="common.na">—</span>
+              </div>
+              <div class="g2-table__cell g2-col-sev" role="cell">
+                <select
+                  class="g2-input g2-input--select"
+                  x-model="form[r.kind].severity"
+                  :disabled="!form[r.kind].enabled"
+                  :data-testid="'v2-alert-rule-' + r.kind + '-severity'"
+                >
+                  <option value="info" x-text="t('common.info', 'Info')"></option>
+                  <option value="warning" x-text="t('common.warning', 'Warning')"></option>
+                  <option value="critical" x-text="t('common.critical', 'Critical')"></option>
+                </select>
+              </div>
+              <div class="g2-table__cell g2-col-default" role="cell">
+                <span class="g2-badge g2-badge--neutral" x-text="sevLabel((r.defaults || {}).severity || r.severity)"></span>
+                <span class="g2-cell-muted" x-show="(r.defaults || {}).window_min > 0" x-text="'· ' + ((r.defaults || {}).window_min) + 'm / ' + ((r.defaults || {}).threshold)"></span>
+                <span class="g2-cell-muted" x-show="!(r.defaults || {}).window_min > 0" x-text="t('alertRules.naShort', 'always')"></span>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <p class="g2-page__note" x-show="rulesLoaded" x-cloak>
+        <span x-text="t('alertRules.note', 'Internal counter rules (login failures, RBAC denials) never email individually — they feed a digest when the threshold is met. Requires SMTP to be configured to deliver.')"></span>
+      </p>
     </div>
 
-    <!-- Table -->
-    <div class="g2-table-wrap">
-      <div
-        x-show="!filtered.length"
-        class="g2-empty"
-        x-text="items.length ? t('alerts.noMatch', 'No firings match the current filters.') : t('alerts.empty', 'No platform alerts yet')"
-      ></div>
-      <table x-show="filtered.length" class="g2-table" data-testid="v2-alerts-table">
-        <thead>
-          <tr>
-            <th x-text="t('common.time', 'Time')"></th>
-            <th x-text="t('common.kind', 'Kind')"></th>
-            <th x-text="t('common.severity', 'Severity')"></th>
-            <th x-text="t('common.resource', 'Resource')"></th>
-            <th x-text="t('common.delivery', 'Delivery')"></th>
-            <th x-text="t('common.channel', 'Channel')"></th>
-          </tr>
-        </thead>
-        <tbody>
-          <template x-for="row in filtered" :key="row.id">
-            <tr :class="{ 'g2-row--selected': selected?.id === row.id }">
-              <td>
-                <button type="button" class="g2-linkish" @click="openDetail(row)" x-text="fmtRelative(row.created_at)" :title="fmtDateTime(row.created_at)"></button>
-              </td>
-              <td><span class="g2-badge" :class="'g2-badge--' + sevClass(row.severity)" x-text="kindShort(row.kind)"></span></td>
-              <td><span class="g2-badge" :class="'g2-badge--' + sevClass(row.severity)" x-text="row.severity"></span></td>
-              <td>
-                <span class="g2-cell-muted" x-text="row.resource_type"></span>
-                <span class="g2-cell-mono" x-text="shortID(row.resource_id)"></span>
-                <a :href="resourceHref(row)" target="_blank" rel="noopener" class="g2-linkish" x-show="resourceHref(row)">→</a>
-              </td>
-              <td>
-                <span class="g2-badge" :class="deliveryClass(row.status)" x-text="row.status"></span>
-                <span class="g2-cell-muted" x-show="row.skip_reason" x-text="row.skip_reason"></span>
-                <span class="g2-cell-muted" x-show="row.error_message" x-text="row.error_message"></span>
-              </td>
-              <td class="g2-cell-muted" x-text="row.channel || '—'"></td>
+    <!-- ============ TAB: FIRINGS (inbox de entregas) ============ -->
+    <div x-show="tab === 'firings'" x-cloak data-testid="v2-alerts-firings-panel">
+      <!-- KPIs de firings -->
+      <div class="g2-kpis" data-testid="v2-alerts-kpis">
+        <button
+          type="button"
+          class="g2-kpi"
+          :class="{ 'g2-kpi--active': statusFilter === '' }"
+          @click="setStatusFilter('')"
+          data-testid="v2-alerts-kpi-all"
+        >
+          <span class="g2-kpi__label" x-text="t('common.all', 'All')"></span>
+          <span class="g2-kpi__value" x-text="fmtNum(summary.firings_24h)"></span>
+        </button>
+        <button
+          type="button"
+          class="g2-kpi"
+          :class="{ 'g2-kpi--active': statusFilter === 'sent' }"
+          @click="setStatusFilter('sent')"
+          data-testid="v2-alerts-kpi-sent"
+        >
+          <span class="g2-kpi__label" x-text="t('common.sent', 'Sent')"></span>
+          <span class="g2-kpi__value" x-text="fmtNum(byStatus('sent'))"></span>
+        </button>
+        <button
+          type="button"
+          class="g2-kpi"
+          :class="{ 'g2-kpi--active': statusFilter === 'skipped' }"
+          @click="setStatusFilter('skipped')"
+          data-testid="v2-alerts-kpi-skipped"
+        >
+          <span class="g2-kpi__label" x-text="t('common.skipped', 'Skipped')"></span>
+          <span class="g2-kpi__value" x-text="fmtNum(byStatus('skipped'))"></span>
+        </button>
+        <button
+          type="button"
+          class="g2-kpi"
+          :class="{ 'g2-kpi--active': statusFilter === 'failed' }"
+          @click="setStatusFilter('failed')"
+          data-testid="v2-alerts-kpi-failed"
+        >
+          <span class="g2-kpi__label" x-text="t('common.failed', 'Failed')"></span>
+          <span class="g2-kpi__value" :class="Number(byStatus('failed') || 0) > 0 ? 'g2-status off' : ''" x-text="fmtNum(byStatus('failed'))"></span>
+        </button>
+        <div class="g2-kpi g2-kpi--static">
+          <span class="g2-kpi__label" x-text="t('alerts.kpiUnconfigured', 'SMTP')"></span>
+          <span class="g2-kpi__value" :class="summary.smtp_configured ? 'g2-status ok' : 'g2-status off'" x-text="summary.smtp_configured ? t('common.configured', 'Configured') : t('common.notConfigured', 'Not configured')"></span>
+        </div>
+      </div>
+
+      <!-- Toolbar -->
+      <div class="g2-toolbar">
+        <div class="g2-toolbar__search">
+          <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
+          <input x-model="q" type="search" class="g2-input" :placeholder="t('alerts.searchPlaceholder', 'Search by kind or id…')" data-testid="v2-alerts-search" />
+        </div>
+        <select x-model="kindFilter" class="g2-input g2-input--select" data-testid="v2-alerts-kind">
+          <option value="" x-text="t('alerts.allKinds', 'All kinds')"></option>
+          <template x-for="k in kindOptions" :key="k">
+            <option :value="k" x-text="k"></option>
+          </template>
+        </select>
+        <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-alerts-status">
+          <option value="" x-text="t('common.allStatuses', 'All statuses')"></option>
+          <option value="sent" x-text="t('common.sent', 'Sent')"></option>
+          <option value="skipped" x-text="t('common.skipped', 'Skipped')"></option>
+          <option value="failed" x-text="t('common.failed', 'Failed')"></option>
+        </select>
+        <select x-model="range" class="g2-input g2-input--select" data-testid="v2-alerts-range">
+          <option value="24h" x-text="t('common.last24h', 'Last 24h')"></option>
+          <option value="7d" x-text="t('common.last7d', 'Last 7 days')"></option>
+          <option value="30d" x-text="t('common.last30d', 'Last 30 days')"></option>
+        </select>
+        <span class="g2-toolbar__count" x-text="t('alerts.count', '{n} firings', { n: filtered.length })"></span>
+      </div>
+
+      <!-- Table -->
+      <div class="g2-table-wrap">
+        <div
+          x-show="!filtered.length"
+          class="g2-empty"
+          x-text="items.length ? t('alerts.noMatch', 'No firings match the current filters.') : t('alerts.empty', 'No platform alerts yet')"
+        ></div>
+        <table x-show="filtered.length" class="g2-table" data-testid="v2-alerts-table">
+          <thead>
+            <tr>
+              <th x-text="t('common.time', 'Time')"></th>
+              <th x-text="t('common.kind', 'Kind')"></th>
+              <th x-text="t('common.severity', 'Severity')"></th>
+              <th x-text="t('common.resource', 'Resource')"></th>
+              <th x-text="t('common.delivery', 'Delivery')"></th>
+              <th x-text="t('common.channel', 'Channel')"></th>
             </tr>
-          </template>
-        </tbody>
-      </table>
-    </div>
-
-    <div x-show="loading" class="g2-empty" x-text="t('alerts.loading', 'Loading…')"></div>
-    <p x-show="!loading && !loaded" class="g2-empty" x-text="t('alerts.unavailable', 'Alerts data unavailable right now.')"></p>
-
-    <!-- Detail panel -->
-  <div
-    x-show="selected"
-    x-cloak
-    class="g2-overlay"
-    @click.self="selected = null"
-    @keydown.escape.window="selected && (selected = null)"
-    data-testid="v2-alerts-detail"
-  >
-    <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="alerts-detail-title">
-      <header class="g2-dialog__header">
-        <div class="g2-dialog__title-row">
-          <h2 id="alerts-detail-title" class="g2-dialog__title" x-text="kindFull(selected?.kind)"></h2>
-          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('detail')" data-testid="v2-alerts-help-detail" :aria-label="helpTitle('detail')" :title="helpTitle('detail')">ℹ</button>
-        </div>
-        <button type="button" class="g2-icon-btn" @click="selected = null" data-i18n-aria="common.close" aria-label="Close">✕</button>
-      </header>
-      <div class="g2-dialog__body" x-show="selected">
-        <div class="g2-kpis g2-kpis--compact" style="margin-bottom:0.75rem">
-          <div class="g2-kpi g2-kpi--static">
-            <span class="g2-kpi__label" x-text="t('common.severity', 'Severity')"></span>
-            <span class="g2-kpi__value" :class="'g2-badge--' + sevClass(selected.severity)" x-text="selected.severity"></span>
-          </div>
-          <div class="g2-kpi g2-kpi--static">
-            <span class="g2-kpi__label" x-text="t('common.status', 'Status')"></span>
-            <span class="g2-kpi__value" :class="deliveryClass(selected.status)" x-text="selected.status"></span>
-          </div>
-          <div class="g2-kpi g2-kpi--static">
-            <span class="g2-kpi__label" x-text="t('common.channel', 'Channel')"></span>
-            <span class="g2-kpi__value" x-text="selected.channel || '—'"></span>
-          </div>
-          <div class="g2-kpi g2-kpi--static">
-            <span class="g2-kpi__label" x-text="t('common.createdAt', 'Created')"></span>
-            <span class="g2-kpi__value" x-text="fmtDateTime(selected.created_at)"></span>
-          </div>
-        </div>
-        <dl class="g2-detail-grid">
-          <div><dt x-text="t('common.id', 'Firing id')"></dt><dd class="g2-cell-mono" x-text="selected.id"></dd></div>
-          <div><dt x-text="t('alerts.dedupeKey', 'Dedupe key')"></dt><dd class="g2-cell-mono" x-text="selected.dedupe_key"></dd></div>
-          <div><dt x-text="t('common.resource', 'Resource')"></dt><dd><span x-text="selected.resource_type"></span> <span class="g2-cell-mono" x-text="selected.resource_id"></span></dd></div>
-          <div><dt x-text="t('common.recipients', 'Recipients')"></dt><dd x-text="fmtRecipients(selected.recipients)"></dd></div>
-          <div x-show="selected.error_message"><dt x-text="t('alerts.errorMessage', 'Error')"></dt><dd x-text="selected.error_message"></dd></div>
-        </dl>
-        <h4 class="g2-dialog__subhead" x-text="t('alerts.payloadTitle', 'Payload')"></h4>
-        <pre class="g2-code" x-text="prettyPayload(selected.payload)"></pre>
+          </thead>
+          <tbody>
+            <template x-for="row in filtered" :key="row.id">
+              <tr :class="{ 'g2-row--selected': selected?.id === row.id }">
+                <td>
+                  <button type="button" class="g2-linkish" @click="openDetail(row)" x-text="fmtRelative(row.created_at)" :title="fmtDateTime(row.created_at)"></button>
+                </td>
+                <td><span class="g2-badge" :class="'g2-badge--' + sevClass(row.severity)" x-text="kindShort(row.kind)"></span></td>
+                <td><span class="g2-badge" :class="'g2-badge--' + sevClass(row.severity)" x-text="row.severity"></span></td>
+                <td>
+                  <span class="g2-cell-muted" x-text="row.resource_type"></span>
+                  <span class="g2-cell-mono" x-text="shortID(row.resource_id)"></span>
+                  <a :href="resourceHref(row)" target="_blank" rel="noopener" class="g2-linkish" x-show="resourceHref(row)">→</a>
+                </td>
+                <td>
+                  <span class="g2-badge" :class="deliveryClass(row.status)" x-text="row.status"></span>
+                  <span class="g2-cell-muted" x-show="row.skip_reason" x-text="row.skip_reason"></span>
+                  <span class="g2-cell-muted" x-show="row.error_message" x-text="row.error_message"></span>
+                </td>
+                <td class="g2-cell-muted" x-text="row.channel || '—'"></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
       </div>
-      <footer class="g2-dialog__footer">
-        <button type="button" class="g2-btn" @click="copyText(selected?.id || '')" data-testid="v2-alerts-copy-id" x-text="t('alerts.copyFiringId', 'Copy firing id')"></button>
-        <a class="g2-btn g2-btn--primary" :href="resourceHref(selected)" target="_blank" rel="noopener" x-show="resourceHref(selected)" data-testid="v2-alerts-open-resource" x-text="t('alerts.openResource', 'Open resource')"></a>
-        <button type="button" class="g2-btn" @click="selected = null" data-testid="v2-alerts-close" x-text="t('common.close', 'Close')"></button>
-      </footer>
-    </div>
-  </div>
 
-  <!-- Shared help modal -->
-  <div
-    x-show="helpSec"
-    x-cloak
-    class="g2-overlay"
-    @click.self="closeHelp()"
-    @keydown.escape.window="helpSec && closeHelp()"
-    data-testid="v2-alerts-help-modal"
-  >
-    <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="alerts-help-title">
-      <header class="g2-dialog__header">
-        <h2 id="alerts-help-title" class="g2-dialog__title" x-text="helpTitle()"></h2>
-        <button type="button" class="g2-icon-btn" @click="closeHelp()" data-i18n-aria="common.close" aria-label="Close">✕</button>
-      </header>
-      <div class="g2-dialog__body" x-show="helpMeta()">
-        <template x-for="(para, pi) in (helpMeta()?.intros || [])" :key="'i'+pi">
-          <p class="g2-dialog__text" x-text="t(para.key, para.fallback || '')"></p>
-        </template>
-        <ul class="g2-help-list">
-          <template x-for="(f, fi) in (helpMeta()?.fields || [])" :key="'f'+fi">
-            <li>
-              <strong x-text="t(f.labelKey, f.label || '')"></strong>
-              <span> — </span>
-              <span x-text="t(f.textKey, f.fallback || '')"></span>
-            </li>
-          </template>
-        </ul>
-        <p class="g2-dialog__text g2-cell-muted" x-show="helpMeta()?.noteKey" x-text="t(helpMeta()?.noteKey, helpMeta()?.noteFallback || '')"></p>
-      </div>
-      <footer class="g2-dialog__footer">
-        <button type="button" class="g2-btn g2-btn--primary" @click="closeHelp()" data-testid="v2-alerts-help-close" x-text="t('common.close', 'Close')"></button>
-      </footer>
+      <div x-show="loading" class="g2-empty" x-text="t('alerts.loading', 'Loading…')"></div>
+      <p x-show="!loading && !loaded" class="g2-empty" x-text="t('alerts.unavailable', 'Alerts data unavailable right now.')"></p>
     </div>
-  </div>
+
+    <!-- ============ Detail panel (firings) ============ -->
+    <div
+      x-show="selected"
+      x-cloak
+      class="g2-overlay"
+      @click.self="selected = null"
+      @keydown.escape.window="selected && (selected = null)"
+      data-testid="v2-alerts-detail"
+    >
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="alerts-detail-title">
+        <header class="g2-dialog__header">
+          <div class="g2-dialog__title-row">
+            <h2 id="alerts-detail-title" class="g2-dialog__title" x-text="kindFull(selected?.kind)"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('detail')" data-testid="v2-alerts-help-detail" :aria-label="helpTitle('detail')" :title="helpTitle('detail')">ℹ</button>
+          </div>
+          <button type="button" class="g2-icon-btn" @click="selected = null" data-i18n-aria="common.close" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="selected">
+          <div class="g2-kpis g2-kpis--compact" style="margin-bottom:0.75rem">
+            <div class="g2-kpi g2-kpi--static">
+              <span class="g2-kpi__label" x-text="t('common.severity', 'Severity')"></span>
+              <span class="g2-kpi__value" :class="'g2-badge--' + sevClass(selected.severity)" x-text="selected.severity"></span>
+            </div>
+            <div class="g2-kpi g2-kpi--static">
+              <span class="g2-kpi__label" x-text="t('common.status', 'Status')"></span>
+              <span class="g2-kpi__value" :class="deliveryClass(selected.status)" x-text="selected.status"></span>
+            </div>
+            <div class="g2-kpi g2-kpi--static">
+              <span class="g2-kpi__label" x-text="t('common.channel', 'Channel')"></span>
+              <span class="g2-kpi__value" x-text="selected.channel || '—'"></span>
+            </div>
+            <div class="g2-kpi g2-kpi--static">
+              <span class="g2-kpi__label" x-text="t('common.createdAt', 'Created')"></span>
+              <span class="g2-kpi__value" x-text="fmtDateTime(selected.created_at)"></span>
+            </div>
+          </div>
+          <dl class="g2-detail-grid">
+            <div><dt x-text="t('common.id', 'Firing id')"></dt><dd class="g2-cell-mono" x-text="selected.id"></dd></div>
+            <div><dt x-text="t('alerts.dedupeKey', 'Dedupe key')"></dt><dd class="g2-cell-mono" x-text="selected.dedupe_key"></dd></div>
+            <div><dt x-text="t('common.resource', 'Resource')"></dt><dd><span x-text="selected.resource_type"></span> <span class="g2-cell-mono" x-text="selected.resource_id"></span></dd></div>
+            <div><dt x-text="t('common.recipients', 'Recipients')"></dt><dd x-text="fmtRecipients(selected.recipients)"></dd></div>
+            <div x-show="selected.error_message"><dt x-text="t('alerts.errorMessage', 'Error')"></dt><dd x-text="selected.error_message"></dd></div>
+          </dl>
+          <h4 class="g2-dialog__subhead" x-text="t('alerts.payloadTitle', 'Payload')"></h4>
+          <pre class="g2-code" x-text="prettyPayload(selected.payload)"></pre>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn" @click="copyText(selected?.id || '')" data-testid="v2-alerts-copy-id" x-text="t('alerts.copyFiringId', 'Copy firing id')"></button>
+          <a class="g2-btn g2-btn--primary" :href="resourceHref(selected)" target="_blank" rel="noopener" x-show="resourceHref(selected)" data-testid="v2-alerts-open-resource" x-text="t('alerts.openResource', 'Open resource')"></a>
+          <button type="button" class="g2-btn" @click="selected = null" data-testid="v2-alerts-close" x-text="t('common.close', 'Close')"></button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- ============ Shared help modal ============ -->
+    <div
+      x-show="helpSec"
+      x-cloak
+      class="g2-overlay"
+      @click.self="closeHelp()"
+      @keydown.escape.window="helpSec && closeHelp()"
+      data-testid="v2-alerts-help-modal"
+    >
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="alerts-help-title">
+        <header class="g2-dialog__header">
+          <h2 id="alerts-help-title" class="g2-dialog__title" x-text="helpTitle()"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeHelp()" data-i18n-aria="common.close" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="helpMeta()">
+          <template x-for="(para, pi) in (helpMeta()?.intros || [])" :key="'i'+pi">
+            <p class="g2-dialog__text" x-text="t(para.key, para.fallback || '')"></p>
+          </template>
+          <ul class="g2-help-list">
+            <template x-for="(f, fi) in (helpMeta()?.fields || [])" :key="'f'+fi">
+              <li>
+                <strong x-text="t(f.labelKey, f.label || '')"></strong>
+                <span> — </span>
+                <span x-text="t(f.textKey, f.fallback || '')"></span>
+              </li>
+            </template>
+          </ul>
+          <p class="g2-dialog__text g2-cell-muted" x-show="helpMeta()?.noteKey" x-text="t(helpMeta()?.noteKey, helpMeta()?.noteFallback || '')"></p>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn g2-btn--primary" @click="closeHelp()" data-testid="v2-alerts-help-close" x-text="t('common.close', 'Close')"></button>
+        </footer>
+      </div>
+    </div>
   </div>
 
   <script is:inline>
     document.addEventListener('alpine:init', () => {
       window.Alpine.data('g2Alerts', () => ({
+        // ---- shell ----
+        tab: 'firings',
         loading: true,
         loaded: false,
+        helpSec: null,
+
+        // ---- compartido (firings) ----
         items: [],
         total: 0,
         q: '',
@@ -251,18 +404,26 @@ export const prerender = true;
         range: '24h',
         summary: {},
         selected: null,
-        helpSec: null,
+
+        // ---- reglas ----
+        saving: false,
+        saved: false,
+        rulesLoaded: false,
+        rulesItems: [],
+        stored: {},
+        form: {},
+        orig: '',
+
         helpCatalog: {
           page: {
             titleKey: 'alerts.helpPageTitle', title: 'About Alerts',
-            intros: [{ key: 'alerts.helpPageIntro', fallback: 'Every platform alert firing (email delivery) with status, recipients and payload.' }],
+            intros: [{ key: 'alerts.helpPageIntro', fallback: 'This page has two views. Rules tunes the fixed platform alert packs (which fire, and how); Firings is the delivery inbox.' }],
             fields: [
-              { labelKey: 'common.sent', label: 'Sent', textKey: 'alerts.helpSent', fallback: 'Delivered successfully via SMTP.' },
-              { labelKey: 'common.skipped', label: 'Skipped', textKey: 'alerts.helpSkipped', fallback: 'Not delivered (no SMTP, no recipients, or deduped).' },
-              { labelKey: 'common.failed', label: 'Failed', textKey: 'alerts.helpFailed', fallback: 'Delivery attempt errored; check the error message.' },
+              { labelKey: 'alerts.tabRules', label: 'Rules', textKey: 'alerts.helpRules', fallback: 'Toggle each fixed alert on/off and tune its window/threshold/severity. No new rules can be created.' },
+              { labelKey: 'alerts.tabFirings', label: 'Firings', textKey: 'alerts.helpFirings', fallback: 'Every alert delivery with status (sent/skipped/failed), recipients and payload.' },
               { labelKey: 'alerts.channelConfig', label: 'Channel', textKey: 'alerts.helpChannel', fallback: 'SMTP is configured in Settings; test it from there.' },
             ],
-            noteKey: 'alerts.helpNote', noteFallback: 'Rules are edited on their resource (eval suite) or Settings; this is the delivery inbox.',
+            noteKey: 'alerts.helpNote', noteFallback: 'Firings only appear after an alert has fired; Rules is where you control what fires.',
           },
           detail: {
             titleKey: 'alerts.helpDetailTitle', title: 'Firing detail',
@@ -290,11 +451,145 @@ export const prerender = true;
           return this.t(m.titleKey, m.title || 'Help');
         },
 
+        // ---- tab / deep-link ----
+        init() {
+          const params = new URLSearchParams(window.location.search);
+          const tab = params.get('tab');
+          if (tab === 'rules') this.tab = 'rules';
+          this.loadRules();
+          this.loadFirings();
+        },
+        setTab(tab) {
+          this.tab = tab;
+          // deep-link sin recargar; histórico navegable
+          const url = new URL(window.location.href);
+          url.searchParams.set('tab', tab);
+          try { window.history.replaceState({}, '', url.toString()); } catch (_e) {}
+          if (tab === 'firings' && !this.loaded) this.loadFirings();
+          if (tab === 'rules' && !this.rulesLoaded) this.loadRules();
+        },
+        refreshCurrent() {
+          if (this.tab === 'firings') this.loadFirings();
+          else this.loadRules();
+        },
+
+        get firingCount() { return this.summary.firings_24h || 0; },
+
+        // ================= RULES =================
+        get countEnabled() { return Object.values(this.form).filter((v) => v.enabled).length; },
+        get countDisabled() { return this.rulesItems.length - this.countEnabled; },
+        get tunableCount() { return this.rulesItems.filter((r) => (r.defaults || {}).window_min > 0 || (r.defaults || {}).threshold > 0).length; },
+        get customizedCount() {
+          return this.rulesItems.filter((r) => {
+            const f = this.form[r.kind];
+            const d = r.defaults || {};
+            // Con el catálogo fijo todas arrancan habilitadas (default enabled = true).
+            return (f.enabled !== true)
+              || (f.window_min !== d.window_min && d.window_min > 0)
+              || (f.threshold !== d.threshold && d.threshold > 0)
+              || (f.severity !== d.severity);
+          }).length;
+        },
+        get rulesDirty() { return this.rulesLoaded && this.orig !== JSON.stringify(this.serialize()); },
+        sevLabel(s) { return this.t('common.' + s, s); },
+        fmtNum(n) { return (n == null || Number.isNaN(Number(n))) ? '—' : Number(n).toLocaleString(); },
+        setEnabled(kind, v) {
+          if (this.form[kind]) this.form[kind].enabled = v;
+        },
+        serialize() {
+          const out = {};
+          for (const k in this.form) {
+            const f = this.form[k];
+            const entry = { enabled: !!f.enabled };
+            if (f.window_min != null && f.window_min > 0) entry.window_min = f.window_min;
+            if (f.threshold != null && f.threshold > 0) entry.threshold = f.threshold;
+            entry.severity = f.severity;
+            out[k] = entry;
+          }
+          return out;
+        },
+        hydrate() {
+          const form = {};
+          for (const r of this.rulesItems) {
+            const d = r.defaults || {};
+            form[r.kind] = {
+              enabled: !!r.enabled,
+              window_min: r.window_min || d.window_min || 0,
+              threshold: r.threshold || d.threshold || 0,
+              severity: r.severity || d.severity || 'warning',
+            };
+          }
+          this.form = form;
+          this.orig = JSON.stringify(this.serialize());
+        },
+        async loadRules() {
+          this.loading = true;
+          try {
+            const res = await fetch('/api/v1/alerts/rules', { credentials: 'include' });
+            if (!res.ok) throw new Error('load failed');
+            const data = await res.json();
+            this.rulesItems = Array.isArray(data.rules) ? data.rules : [];
+            this.stored = data.stored || {};
+            this.hydrate();
+            this.rulesLoaded = true;
+          } catch (_e) {
+            this.rulesItems = [];
+            this.rulesLoaded = true;
+          } finally {
+            this.loading = false;
+          }
+        },
+        async saveRules() {
+          this.saving = true;
+          try {
+            const res = await fetch('/api/v1/app-settings', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ alert_rules: this.serialize() }),
+            });
+            if (!res.ok) throw new Error('save failed');
+            await res.json();
+            this.orig = JSON.stringify(this.serialize());
+            this.saved = true;
+            setTimeout(() => (this.saved = false), 2500);
+          } catch (_e) {}
+          finally {
+            this.saving = false;
+          }
+        },
+        async resetDefaults() {
+          if (!this.rulesLoaded) return;
+          const ok = await window.sofiaConfirm({
+            message: this.t('alertRules.resetConfirm', 'Reset all alert rules to system defaults?'),
+            confirmText: this.t('alertRules.reset', 'Reset'),
+            danger: true,
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            const res = await fetch('/api/v1/app-settings', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ alert_rules: {} }),
+            });
+            if (!res.ok) throw new Error('reset failed');
+            await res.json();
+            await this.loadRules();
+            this.saved = true;
+            setTimeout(() => (this.saved = false), 2500);
+          } catch (_e) {}
+          finally {
+            this.saving = false;
+          }
+        },
+
+        // ================= FIRINGS =================
         get kindOptions() {
           const seen = new Set();
           return this.items.map(i => i.kind).filter(k => k && !seen.has(k) && seen.add(k)).sort();
         },
-
         get filtered() {
           let rows = this.items;
           if (this.q) {
@@ -305,12 +600,10 @@ export const prerender = true;
           if (this.statusFilter) rows = rows.filter(r => r.status === this.statusFilter);
           return rows;
         },
-
         byStatus(s) {
           return this.summary.firings_by_status?.[s] ?? 0;
         },
-
-        async load() {
+        async loadFirings() {
           this.loading = true;
           try {
             const since = this.sinceParam();
@@ -334,12 +627,10 @@ export const prerender = true;
             this.loading = false;
           }
         },
-
         sinceParam() {
           const h = this.range === '24h' ? 24 : this.range === '30d' ? 24 * 30 : 24 * 7;
           return new Date(Date.now() - h * 3600 * 1000).toISOString();
         },
-
         setStatusFilter(s) { this.statusFilter = s; },
         openDetail(row) { this.selected = row; },
         sevClass(s) { return s === 'critical' ? 'critical' : s === 'warning' ? 'warning' : 'info'; },
@@ -357,7 +648,6 @@ export const prerender = true;
           if (!id) return '—';
           return String(id).length > 8 ? String(id).slice(0, 8) + '…' : id;
         },
-        fmtNum(n) { return n == null ? '—' : Number(n).toLocaleString(); },
         fmtDateTime(d) {
           if (!d) return '';
           const dt = new Date(d);
@@ -365,11 +655,11 @@ export const prerender = true;
         },
         fmtRelative(d) {
           if (!d) return '—';
-          const t = new Date(d).getTime();
-          if (isNaN(t)) return '—';
-          const diff = Math.max(0, Date.now() - t);
+          const tdate = new Date(d).getTime();
+          if (isNaN(tdate)) return '—';
+          const diff = Math.max(0, Date.now() - tdate);
           const min = Math.floor(diff / 60000);
-          if (min < 1) return t('common.justNow', 'now');
+          if (min < 1) return this.t('common.justNow', 'now');
           if (min < 60) return min + 'm';
           const h = Math.floor(min / 60);
           if (h < 24) return h + 'h';
@@ -404,7 +694,6 @@ export const prerender = true;
         copyText(txt) {
           if (!txt) return;
           if (navigator.clipboard) navigator.clipboard.writeText(txt);
-          else if (window.prompt) { /* no-op fallback */ }
         },
       }));
     });
@@ -455,6 +744,39 @@ export const prerender = true;
     .g2-badge--ok { background: color-mix(in srgb, #16a34a 16%, transparent); color: #16a34a; }
     .g2-badge--muted { background: color-mix(in srgb, var(--g2-text-3) 14%, transparent); color: var(--g2-text-2); }
     .g2-row--selected td { background: color-mix(in srgb, var(--g2-brand) 8%, transparent); }
-  </style>
 
+    /* ---- Tabs (Foundry) ---- */
+    .g2-tabs {
+      display: flex; gap: 0.15rem; margin: 0.5rem 0 0.75rem;
+      border-bottom: 1px solid var(--g2-border); flex-wrap: wrap;
+    }
+    .g2-tab {
+      background: transparent; border: 0; border-bottom: 2px solid transparent;
+      color: var(--g2-text-3); font: inherit; font-size: 0.875rem; font-weight: 500;
+      padding: 0.55rem 0.9rem; cursor: pointer; margin-bottom: -1px;
+      display: inline-flex; align-items: center; gap: 0.35rem;
+    }
+    .g2-tab:hover { color: var(--g2-text-1); }
+    .g2-tab--active { color: var(--g2-brand); border-bottom-color: var(--g2-brand); }
+    .g2-tab__count {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 1.15rem; height: 1.15rem; padding: 0 0.3rem; border-radius: 999px;
+      font-size: 0.68rem; font-weight: 600; line-height: 1;
+      background: color-mix(in srgb, var(--g2-text-3) 16%, transparent); color: var(--g2-text-1);
+    }
+
+    /* ---- Rules action row (inline save/reset) ---- */
+    .g2-rules-actions { display: flex; align-items: center; gap: 0.6rem; margin: 0.75rem 0 0.35rem; flex-wrap: wrap; }
+    .g2-rules-actions .g2-cell-muted { font-size: 0.8rem; color: var(--g2-text-3); }
+
+    .g2-col-toggle { width: 90px; }
+    .g2-col-rule { flex: 1 1 auto; min-width: 260px; }
+    .g2-col-param { width: 110px; }
+    .g2-col-sev { width: 120px; }
+    .g2-col-default { width: 150px; }
+    .g2-rule-name { display: flex; flex-direction: column; gap: 0.15rem; }
+    .g2-rule-name .g2-cell-strong { font-weight: 600; color: var(--g2-text-1); }
+    .g2-rule-name .g2-cell-muted { font-size: 0.78rem; color: var(--g2-text-2); }
+    .g2-page__note { margin-top: 0.75rem; font-size: 0.8rem; color: var(--g2-text-3); }
+  </style>
 </V2Layout>

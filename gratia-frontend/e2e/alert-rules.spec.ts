@@ -2,13 +2,13 @@ import { test, expect } from '@playwright/test';
 
 test.use({ storageState: 'e2e/.auth/user.json' });
 
-test.describe('Alert rules page', () => {
+test.describe('Alert rules (unified Alerts page)', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/v2/operate/alert-rules');
+    await page.goto('/v2/operate/alerts?tab=rules');
   });
 
-  test('loads alert rules page with KPI cards and table', async ({ page }) => {
-    await expect(page.locator('.g2-page__title')).toContainText(/Alert rules/i);
+  test('loads alert rules tab with KPI cards and table', async ({ page }) => {
+    await expect(page.locator('.g2-page__title')).toContainText(/Alerts/i);
     await expect(page.getByTestId('v2-alert-rules-kpis')).toBeVisible();
     await expect(page.getByTestId('v2-alert-rules-table')).toBeVisible();
 
@@ -55,11 +55,17 @@ test.describe('Alert rules page', () => {
     await expect(page.getByTestId('v2-alert-rules-saved')).toBeVisible();
   });
 
-  test('help modal opens and closes', async ({ page }) => {
-    await page.getByTestId('v2-alert-rules-help').click();
-    await expect(page.getByTestId('v2-alert-rules-help-modal')).toBeVisible();
-    await expect(page.getByTestId('v2-alert-rules-help-close')).toBeVisible();
-    await page.getByTestId('v2-alert-rules-help-close').click();
-    await expect(page.getByTestId('v2-alert-rules-help-modal')).toBeHidden();
+  test('help modal opens and closes from the unified page', async ({ page }) => {
+    await page.getByTestId('v2-alerts-help').click();
+    await expect(page.getByTestId('v2-alerts-help-modal')).toBeVisible();
+    await expect(page.getByTestId('v2-alerts-help-close')).toBeVisible();
+    await page.getByTestId('v2-alerts-help-close').click();
+    await expect(page.getByTestId('v2-alerts-help-modal')).toBeHidden();
+  });
+
+  test('legacy /v2/operate/alert-rules redirects to the rules tab', async ({ page }) => {
+    await page.goto('/v2/operate/alert-rules');
+    await expect(page).toHaveURL(/\/v2\/operate\/alerts\/?\?tab=rules/);
+    await expect(page.getByTestId('v2-alert-rules-table')).toBeVisible({ timeout: 15000 });
   });
 });
