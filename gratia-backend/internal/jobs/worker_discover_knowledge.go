@@ -7,6 +7,7 @@ import (
 	"log"
 	"time"
 
+	"gratia/internal/alerts"
 	"gratia/internal/db"
 	"gratia/internal/discovery"
 	"gratia/internal/graphsvc"
@@ -150,6 +151,9 @@ func (w *discoverKnowledgeWorker) upsertFinding(
 		DetectedBy:  cand.DetectedBy,
 		Fingerprint: cand.Fingerprint,
 	})
+	if err == nil {
+		alerts.MaybeDiscoveryFindingPII(ctx, w.q, knowledgeID, cand.Fingerprint, cand.FindingType)
+	}
 	return err
 }
 

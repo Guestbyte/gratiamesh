@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"gratia/internal/alerts"
 	"gratia/internal/audit"
 	"gratia/internal/configbundle"
 	"gratia/internal/db"
@@ -242,6 +243,7 @@ func CreateConfigImport(w http.ResponseWriter, r *http.Request) {
 			ResourceID:   row.ID.String(),
 			Summary:      "config import failed",
 		})
+		alerts.MaybeConfigImportFailed(r.Context(), queries, row.ID, err.Error())
 		httpx.WriteJSON(w, http.StatusOK, configImportToResponse(row, false))
 		return
 	}

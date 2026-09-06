@@ -11,6 +11,7 @@ import (
 	"gratia/internal/agentrun"
 	"gratia/internal/agents"
 	"gratia/internal/agents/memory"
+	"gratia/internal/alerts"
 	"gratia/internal/auth"
 	"gratia/internal/chatmedia"
 	"gratia/internal/db"
@@ -215,6 +216,7 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		webhooks.EmitAgentRunFailed(ctx, queries, runID, agentID, err.Error(), "sync")
+		alerts.MaybeAgentRunFailed(ctx, queries, runID, agentID, err.Error(), "sync")
 		if req.Stream && headersWritten(w) {
 			// SSE error: emit a structured event the client can parse,
 			// then close the stream with [DONE].
@@ -224,6 +226,9 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		}
 		writeRunnerError(w, err)
 		return
+	}
+	if result.GuardrailKind != "" {
+		alerts.MaybeAgentGuardrailHit(ctx, queries, runID, agentID, result.GuardrailKind)
 	}
 	if result.CalledAgent != "" {
 		attrs := []attribute.KeyValue{

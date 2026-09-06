@@ -64,6 +64,9 @@ func RefreshKnowledgeStatus(ctx context.Context, q *db.Queries, knowledgeID uuid
 	if status == "degraded" && prevStatus != "degraded" {
 		alerts.MaybeKnowledgeDegradedAlert(ctx, q, knowledgeID, status)
 	}
+	if status == "error" && prevStatus != "error" {
+		alerts.MaybeKnowledgeErrorAlert(ctx, q, knowledgeID, status)
+	}
 	return nil
 }
 

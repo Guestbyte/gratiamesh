@@ -151,6 +151,9 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 		}
 		return fmt.Errorf("agent run: %w", err)
 	}
+	if result.GuardrailKind != "" {
+		alerts.MaybeAgentGuardrailHit(ctx, q, runID, agent.ID, result.GuardrailKind)
+	}
 
 	if result.Message != nil {
 		_ = store.Append(ctx, in.SessionID, result.Message)
