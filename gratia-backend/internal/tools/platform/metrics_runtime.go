@@ -31,7 +31,7 @@ func actionRuntimeSnapshot(ctx context.Context, queries *db.Queries, _ json.RawM
 		"gc_cycles_total":         mem.NumGC,
 		"grafana_url":               strings.TrimSpace(os.Getenv("GRATIA_GRAFANA_PUBLIC_URL")),
 		"prometheus_configured":     strings.TrimSpace(os.Getenv("GRATIA_PROMETHEUS_URL")) != "",
-		"official_dashboards":       []string{"overview", "ciso", "finops", "education"},
+		"official_dashboards":       []string{"overview", "ciso", "finops", "education", "data-engineer", "agent"},
 		"official_dashboards_hint":  "Grafana folder «GratiaMesh / Official» (provisioned when observability.enabled)",
 	}
 

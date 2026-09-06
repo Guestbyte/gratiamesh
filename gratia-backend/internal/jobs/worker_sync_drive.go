@@ -8,6 +8,7 @@ import (
 
 	"gratia/internal/db"
 	"gratia/internal/knowledgesvc"
+	"gratia/internal/metrics"
 )
 
 // SyncKnowledgeDriveWorker runs Drive list/enqueue/tombstone phases.
@@ -26,5 +27,6 @@ func (w *SyncKnowledgeDriveWorker) Work(ctx context.Context, job *Job) error {
 	}
 	log.Printf("[SyncKnowledgeDrive] knowledge_id=%s enqueued=%d tombstoned=%d requeued=%v",
 		args.KnowledgeID, res.Enqueued, res.Tombstoned, res.Requeued)
+	metrics.AddSyncResult("drive", res.Enqueued, res.Tombstoned)
 	return nil
 }

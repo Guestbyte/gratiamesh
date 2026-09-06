@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "Pedagogical quotas, run cutoffs, classroom token load, context pressure.",
+  "description": "Pedagogical quotas, run cutoffs, classroom token load (Prom+PG).",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -25,7 +25,7 @@
     {
       "type": "text",
       "title": "",
-      "id": 9,
+      "id": 12,
       "gridPos": {
         "h": 3,
         "w": 24,
@@ -34,7 +34,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "## How to read — GratiaMesh / Education (avatar D/G)\n\nCuotas pedagógicas, runs cortados (spend_cap / max_retries / doom-loop), carga en aula y presión de contexto.\n\n- 🟢 Bloqueos esperados y por agente pedagógico. 🟡 Bloqueos creciendo en subject=user. 🔴 Muchos alumnos cortados o presión de contexto sostenida."
+        "content": "## How to read — GratiaMesh / Education (avatar D/G)\n\nCuotas pedagógicas (Prom) + **consumo por usuario** (PG) para carga de aula.\n\n- 🟢 Bloqueos esperados. 🟡 Bloqueos creciendo en subject=user. 🔴 Muchos alumnos cortados."
       },
       "transparent": true,
       "mode": "markdown"
@@ -422,6 +422,111 @@
           "refId": "C"
         }
       ]
+    },
+    {
+      "type": "row",
+      "title": "Classroom load (Postgres)",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 23
+      },
+      "id": 9,
+      "collapsed": false
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "table",
+      "title": "Top users 7d (tokens)",
+      "id": 10,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "description": "Carga por alumno/docente (user_id).\n\n**Normal:** Sin outliers extremos.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT user_id::text AS user_id,\n              sum(tokens_in + tokens_out)::bigint AS tokens,\n              sum(requests)::bigint AS requests\n       FROM gratia_metrics.v_usage_daily\n       WHERE day >= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 7\n       GROUP BY 1\n       ORDER BY tokens DESC\n       LIMIT 20",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "timeseries",
+      "title": "Tokens per day (classroom)",
+      "id": 11,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
+      "description": "Consumo diario total (proxy de carga aula).\n\n**Normal:** Picos en horario lectivo.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT day AS time, tokens_total AS \"tokens\"\n       FROM gratia_metrics.v_usage_tokens_by_day\n       WHERE day BETWEEN ($__timeFrom() AT TIME ZONE 'UTC')::date AND ($__timeTo() AT TIME ZONE 'UTC')::date\n       ORDER BY 1",
+          "refId": "A"
+        }
+      ]
     }
   ],
   "schemaVersion": 39,
@@ -440,5 +545,5 @@
   "timezone": "browser",
   "title": "GratiaMesh / Education",
   "uid": "gratiamesh-education",
-  "version": 1
+  "version": 1788699801
 }

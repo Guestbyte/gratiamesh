@@ -8,6 +8,7 @@ import (
 
 	"gratia/internal/db"
 	"gratia/internal/knowledgesvc"
+	"gratia/internal/metrics"
 )
 
 // SyncKnowledgeMicrosoft365Worker runs SharePoint list/enqueue/tombstone phases.
@@ -26,5 +27,6 @@ func (w *SyncKnowledgeMicrosoft365Worker) Work(ctx context.Context, job *Job) er
 	}
 	log.Printf("[SyncKnowledgeMicrosoft365] knowledge_id=%s enqueued=%d tombstoned=%d requeued=%v",
 		args.KnowledgeID, res.Enqueued, res.Tombstoned, res.Requeued)
+	metrics.AddSyncResult("microsoft365", res.Enqueued, res.Tombstoned)
 	return nil
 }

@@ -55,6 +55,7 @@ type Querier interface {
 	CountAgentsByType(ctx context.Context) ([]CountAgentsByTypeRow, error)
 	CountAgentsUsingLLM(ctx context.Context, llmID uuid.NullUUID) (int64, error)
 	CountAlertFirings(ctx context.Context, arg CountAlertFiringsParams) (int64, error)
+	CountAlertFiringsByKindSince(ctx context.Context, arg CountAlertFiringsByKindSinceParams) (int64, error)
 	CountAlertFiringsByStatusSince(ctx context.Context, createdAt pgtype.Timestamptz) ([]CountAlertFiringsByStatusSinceRow, error)
 	CountAutoscalingEvents(ctx context.Context, arg CountAutoscalingEventsParams) (int64, error)
 	CountAutoscalingQueueDepth(ctx context.Context) (int64, error)

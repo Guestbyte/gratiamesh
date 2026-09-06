@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"gratia/internal/db"
+	"gratia/internal/metrics"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -102,6 +103,7 @@ func ApplyEmbeddingCoverageStatus(ctx context.Context, q *db.Queries, knowledgeI
 // parent knowledge row. Best-effort; errors are intentionally swallowed
 // because the caller is already returning a user-facing error.
 func markDocError(ctx context.Context, q *db.Queries, docID, knowledgeID uuid.UUID, msg string) {
+	metrics.IncIngestDocument("error")
 	_ = q.UpdateKnowledgeDocumentError(ctx, db.UpdateKnowledgeDocumentErrorParams{
 		ID:        docID,
 		LastError: pgtype.Text{String: msg, Valid: true},
@@ -114,6 +116,7 @@ func markDocError(ctx context.Context, q *db.Queries, docID, knowledgeID uuid.UU
 
 // markDocSkipped sets status=skipped with a stable reason code in last_error.
 func markDocSkipped(ctx context.Context, q *db.Queries, docID, knowledgeID uuid.UUID, reason string) {
+	metrics.IncIngestDocument("skipped")
 	msg := reason
 	if msg == "" {
 		msg = "skipped"

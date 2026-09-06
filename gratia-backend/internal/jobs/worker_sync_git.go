@@ -8,6 +8,7 @@ import (
 
 	"gratia/internal/db"
 	"gratia/internal/knowledgesvc"
+	"gratia/internal/metrics"
 )
 
 // SyncKnowledgeGitWorker runs Git clone/enqueue/tombstone phases.
@@ -26,5 +27,6 @@ func (w *SyncKnowledgeGitWorker) Work(ctx context.Context, job *Job) error {
 	}
 	log.Printf("[SyncKnowledgeGit] knowledge_id=%s enqueued=%d tombstoned=%d requeued=%v",
 		args.KnowledgeID, res.Enqueued, res.Tombstoned, res.Requeued)
+	metrics.AddSyncResult("git", res.Enqueued, res.Tombstoned)
 	return nil
 }

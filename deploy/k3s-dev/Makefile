@@ -182,12 +182,20 @@ dev: ## Instalar chart en modo dev (golang:1.25-alpine + air + bind-mount)
 	@echo "Kubectl: export KUBECONFIG=$(K3S_CONFIG)"
 
 .PHONY: observability-up
-observability-up: ## Enable bundled Prometheus+Grafana (opt-in; generates scrape token + admin password if unset)
+observability-up: ## Enable bundled Prometheus+Grafana (opt-in; syncs Official dashboards first via root make)
+	@echo "==> Syncing Official Grafana dashboards into Helm chart files..."
+	@$(MAKE_CMD) -C $(REPO_ROOT) observability-sync-dashboards
 	@echo "==> Enabling observability stack (Prometheus + Grafana)..."
 	@SCRAPE=$${OBSERVABILITY_SCRAPE_TOKEN:-}; \
 	GPASS=$${OBSERVABILITY_GRAFANA_PASSWORD:-}; \
-	if [ -z "$$SCRAPE" ]; then SCRAPE=$$(openssl rand -hex 24); echo "  scrape token: generated (saved in Helm values via --set)"; fi; \
-	if [ -z "$$GPASS" ]; then GPASS=$$(openssl rand -hex 12); echo "  grafana admin password: $$GPASS"; fi; \
+	PGPASS=$${OBSERVABILITY_GRAFANA_PG_PASSWORD:-}; \
+	CUR=$$($(KUBECONFIG_ENV) helm get values $(RELEASE_NAME) -n $(NAMESPACE) -o json 2>/dev/null || echo '{}'); \
+	if [ -z "$$SCRAPE" ]; then SCRAPE=$$(printf '%s' "$$CUR" | /usr/bin/python3 -c 'import sys,json; d=json.load(sys.stdin); print((d.get("observability") or {}).get("scrapeToken") or "")' 2>/dev/null || true); fi; \
+	if [ -z "$$GPASS" ]; then GPASS=$$(printf '%s' "$$CUR" | /usr/bin/python3 -c 'import sys,json; d=json.load(sys.stdin); print(((d.get("observability") or {}).get("grafana") or {}).get("adminPassword") or "")' 2>/dev/null || true); fi; \
+	if [ -z "$$PGPASS" ]; then PGPASS=$$(printf '%s' "$$CUR" | /usr/bin/python3 -c 'import sys,json; d=json.load(sys.stdin); print(((d.get("observability") or {}).get("postgres") or {}).get("password") or "")' 2>/dev/null || true); fi; \
+	if [ -z "$$SCRAPE" ]; then SCRAPE=$$(openssl rand -hex 24); echo "  scrape token: generated"; else echo "  scrape token: preserved"; fi; \
+	if [ -z "$$GPASS" ]; then GPASS=$$(openssl rand -hex 12); echo "  grafana admin password: $$GPASS"; else echo "  grafana admin password: preserved"; fi; \
+	if [ -z "$$PGPASS" ]; then PGPASS=$$(openssl rand -hex 16); echo "  grafana PG RO password: generated"; else echo "  grafana PG RO password: preserved"; fi; \
 	$(KUBECONFIG_ENV) helm upgrade --install $(RELEASE_NAME) $(HELM_CHART) \
 		--namespace $(NAMESPACE) --create-namespace \
 		-f $(HELM_CHART)/values.yaml \
@@ -196,6 +204,7 @@ observability-up: ## Enable bundled Prometheus+Grafana (opt-in; generates scrape
 		--set observability.enabled=true \
 		--set observability.scrapeToken=$$SCRAPE \
 		--set observability.grafana.adminPassword=$$GPASS \
+		--set observability.postgres.password=$$PGPASS \
 		--set observability.grafana.host=grafana.gratiamesh.local \
 		--set observability.grafana.publicURL=https://grafana.gratiamesh.local
 	@echo ""
@@ -203,7 +212,11 @@ observability-up: ## Enable bundled Prometheus+Grafana (opt-in; generates scrape
 	@$(KUBECONFIG_ENV) kubectl wait --for=condition=ready pod \
 		-l app.kubernetes.io/component=grafana \
 		-n $(NAMESPACE) --timeout=300s || true
+	@echo "==> Verifying Official dashboards ConfigMap..."
+	@$(KUBECONFIG_ENV) kubectl get cm $(RELEASE_NAME)-grafana-dashboards -n $(NAMESPACE) -o jsonpath='{.data}' \
+	  | $(REPO_ROOT)/deploy/observability/scripts/verify-official-dashboards-cm.py
 	@echo "Grafana: https://grafana.gratiamesh.local  (user: admin)"
+	@echo "Official: Overview, CISO, FinOps, Education, Data Engineer, Agent"
 	@echo "Add host if needed: make hosts-add"
 	@echo "Docs: docs/PLAN_PROMETHEUS_GRAFANA.md · docs/OPERATIONS.md § Prometheus/Grafana"
 

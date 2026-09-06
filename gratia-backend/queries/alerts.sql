@@ -44,3 +44,7 @@ SELECT * FROM gratia.alert_firings
 WHERE resource_type = $1 AND resource_id = $2
 ORDER BY created_at DESC
 LIMIT $3;
+
+-- name: CountAlertFiringsByKindSince :one
+SELECT count(*)::bigint FROM gratia.alert_firings
+WHERE kind = $1 AND created_at >= $2;

@@ -1,6 +1,6 @@
 # Plan: Prometheus + Grafana (stack opt-in de observabilidad)
 
-> **Estado:** 🛠️ MVP en implementación (F1–F2 + F4–F6) · grill cerrado 2026-09-05 · **Actualizado:** 2026-09-05  
+> **Estado:** 🛠️ MVP F1–F2 + F3 (PG RO) + F4–F6 · grill cerrado 2026-09-05 · **Actualizado:** 2026-09-06 · §3.6 oportunidades Audit + Alertas (doc only)  
 > **Encaje roadmap:** **#14** (Grafana / anomaly / ROI) · sustituye el alcance “solo docs” de [`PLAN_ALERTS.md`](PLAN_ALERTS.md) fase 7  
 > **No confundir con:** plano de **alertas in-app** (SMTP/Slack + `alert_firings`) · Operate `/v2/operate/metrics` · Marimo ([`PLAN_MARIMO_ADMIN.md`](PLAN_MARIMO_ADMIN.md) — descartado)  
 > **Refs:** [`OPERATIONS.md`](OPERATIONS.md) §2 · [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) §1 avatares · [`PLAN_CLI_PLATFORM_INSTALL.md`](PLAN_CLI_PLATFORM_INSTALL.md) · `deploy/k3s-dev/README.md` (próximos pasos)
@@ -122,9 +122,10 @@ Fuente avatares: [`PLAN_RBAC` §1.2](PLAN_RBAC_AND_KEYCLOAK.md) + [`PRODUCT_STRA
 | Folder / dashboard | Avatar | Cuándo | Paneles núcleo |
 |--------------------|--------|--------|----------------|
 | **Overview / Platform** | A — Platform IA (default MVP) | **MVP (grill)** | HTTP p95/error · agent runs · RAG counters · jobs queue · extraction errors · autoscaling · mem/goroutines |
-| **CISO** | B — CISO/GRC | post-MVP | Guardrail blocks · doom-loop · knowledge degraded · audit (cuando haya señal) |
-| **FinOps** | C — FinOps | post-MVP (+ PG F3) | Tokens por agent/user (PG) · quota blocks · anomaly F8 |
-| **Education** | D/G | post-MVP | Cuotas pedagógicas · runs cortados |
+| **CISO** | B — CISO/GRC | ✅ dashboard Prom (parcial) | Guardrail blocks · doom-loop · knowledge degraded · **audit = oportunidad §3.6-A** (hoy sin paneles `audit_events`) |
+| **FinOps** | C — FinOps | ✅ Prom + **PG F3** | Tokens por agent/user/model (PG) · quota blocks · anomaly F8 pendiente |
+| **Education** | D/G | ✅ Prom + PG carga aula | Cuotas pedagógicas · runs cortados · top users (PG) |
+| **Data Engineer** | **DE** | ✅ MVP dashboard + gauges PG/S3 + alertas seed + **PG inventory** | Ingesta/sync/reindex · knowledge/embeddings · **tamaño PG+S3** · datasources · RAG/graph — [`PLAN_DATA_ENGINEER_DASHBOARD.md`](PLAN_DATA_ENGINEER_DASHBOARD.md) |
 | **PublicOps** | P — UC-07 | post-MVP | Sandbox invokes · MCP errors · cold start |
 
 JSON versionados en `deploy/observability/dashboards/*.json` + ConfigMap provisioning. Upgrade de chart puede **sobrescribir Official**; nunca tocar folder Custom.
@@ -172,6 +173,17 @@ Contact points seed: **ninguno externo en MVP** (grill: el firing se consulta en
 - Implementación preferida: query PG/Prom en Grafana + alert rule; opcionalmente más adelante un pack FinOps-ext que *también* cree firing si el cliente quiere mail de negocio.
 - Placeholder histórico `app_settings.cost_alerts_enabled` ([`OPERATIONS.md`](OPERATIONS.md) § token waste) → al implementar, preferir flag Helm/Grafana o setting “enlace a regla Grafana”, no un segundo motor ad-hoc.
 
+### 3.6 Oportunidades abiertas (documentadas, sin implementar)
+
+No hay Official dedicado ni UI Grafana “de alertas de producto”. Quedan como backlog consciente:
+
+| Oportunidad | Hoy | Gap | Dependencias / notas |
+|-------------|-----|-----|----------------------|
+| **A · Dashboard Audit (Official / CISO+)** | CISO muestra guardrails/doom-loop/RAG/HTTP; **no** paneles de `audit_events`. No hay series `gratia_audit_*`. Trail vive en PG + `gm_audit_search` + webhooks `audit.recorded` / `rbac.denied`. | Vista time-series o tablas: denegaciones RBAC, mutaciones sensibles por action/actor, volumen audit. | Preferible **F3 PG RO** (`v_audit_*` segura) antes que inventar counters en `/metrics`. Ampliar CISO o JSON `audit.json`. Seguir aviso CISO: no priorizar audit si la cobertura de `Record` es parcial. |
+| **B · Superficie Alertas (ops + producto)** | **Ops:** Grafana Unified Alerting con seed parcial (`MemoryHigh`, `JobsPendingHigh`, + DE: embed/ingest/pg size). **Producto:** firings SMTP en Settings + API `/api/v1/alerts/firings`; **sin** Operate `/v2/operate/alerts` (UI-O ⬜ en [`PLAN_ALERTS`](PLAN_ALERTS.md)). **Sin** dashboard Official “Alertas”. | (1) Completar seed ops (HighErrorRate, DLQGrowing, Autoscaler, SpendAnomaly). (2) UI-O inbox producto. (3) Opcional: panel Grafana de firings vía PG RO — **sin** mirror Grafana↔`alert_firings` (D8). | Planos separados (D7/D8). Contact points externos Grafana ≠ SMTP Settings. |
+
+**No-go de estas oportunidades:** unificar motores de alerta; dashboard Audit sin vistas RO o sin política de retención; exponer `detail` crudo con PII en paneles públicos.
+
 ---
 
 ## 4. Fases de implementación
@@ -183,7 +195,7 @@ Formato AGENTS.md: Complejidad / ~LOC / riesgo / superficie / verificación. **S
 | **0 · Diseño + repo layout** | Este plan · dirs `deploy/observability/{dashboards,rules,grafana}` · stub values | `S` / ~docs+dirs / bajo | — |
 | **1 · Scrape path** | Secret API key scrape · doc curl · **metrics HTTP en worker** (`:9091`) · scrape jobs api+worker · NetworkPolicy | `M`–`L` / ~250 / medio (auth+surface worker) | API key `metrics.view` |
 | **2 · Bundled Prom+Grafana** | Templates/subchart · Ingress · datasources Prom | `L` / ~400 Helm / medio (RAM) | F1 |
-| **3 · PG RO + vistas** | Migración/vistas · datasource Grafana · panel FinOps básico | `M`–`L` / ~300 SQL+Helm / medio (seguridad datos) | F2 |
+| **3 · PG RO + vistas** | ✅ Migración `00082` `gratia_metrics.*` · datasource Grafana · paneles Official | `M`–`L` / ~300 SQL+Helm / medio (seguridad datos) | F2 |
 | **4 · Dashboards avatar** | JSON Official (Platform, FinOps, CISO mínimo; resto iterativo) | `M` / ~JSON / bajo | F2–F3 |
 | **5 · Alerting seed** | Rules + contact point webhook · doc OPERATIONS | `M` / ~200 / bajo | F2 |
 | **6 · UX Gratia** | Link Operate/Settings · `make observability-up` / CLI flag · fix `dev-observability` | `S`–`M` / ~FE+Make / bajo | F2 |

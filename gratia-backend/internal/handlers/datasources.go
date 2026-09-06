@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"time"
 
 	"gratia/internal/datasources"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
+	"gratia/internal/metrics"
 	"gratia/internal/slugutil"
 
 	"github.com/go-chi/chi/v5"
@@ -168,7 +170,9 @@ func ProbeDatasource(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
+	start := time.Now()
 	result := datasources.Probe(ctx, ds.Kind, ds.Config)
+	metrics.ObserveDatasourceProbe(ds.Kind, result.OK, time.Since(start))
 	status := "connected"
 	if !result.OK {
 		status = "error"

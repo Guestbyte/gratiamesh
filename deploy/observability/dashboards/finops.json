@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "Token rates, quota/spend-cap blocks, model attribution (Prom). PG rollups arrive with F3.",
+  "description": "Token rates (Prom) + usage_log rollups (PG).",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -25,7 +25,7 @@
     {
       "type": "text",
       "title": "",
-      "id": 12,
+      "id": 17,
       "gridPos": {
         "h": 3,
         "w": 24,
@@ -34,7 +34,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "## How to read — GratiaMesh / FinOps (avatar C)\n\nGasto en tokens, attribution por modelo y bloqueos por cuota/spend_cap. Series Prom: latencia baja, attribution gruesa.\n\n- PG rollups (tokens/día por agent/user/llm, top spenders) llegan con **F3** — esta vista es **Prom-only**.\n- Para un panel de **anomaly ROI** real necesitas reglas/recording de Grafana (**F8**)."
+        "content": "## How to read — GratiaMesh / FinOps (avatar C)\n\nRates en vivo (Prometheus) + **rollups de gasto** (PG `v_usage_*`).\n\n- Prom = tokens/s y quota blocks ahora.\n- PG = tokens/día, top agents/users (attribution de negocio).\n- Anomaly ROI fino = F8 (aún pendiente)."
       },
       "transparent": true,
       "mode": "markdown"
@@ -557,6 +557,191 @@
           "refId": "A"
         }
       ]
+    },
+    {
+      "type": "row",
+      "title": "Spend rollups (Postgres)",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 30
+      },
+      "id": 12,
+      "collapsed": false
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "timeseries",
+      "title": "Tokens per day (in/out)",
+      "id": 13,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 31
+      },
+      "description": "Rollup diario usage_log.\n\n**Normal:** in ≥ out en chat.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT day AS time, tokens_in AS \"in\", tokens_out AS \"out\"\n       FROM gratia_metrics.v_usage_tokens_by_day\n       WHERE day BETWEEN ($__timeFrom() AT TIME ZONE 'UTC')::date AND ($__timeTo() AT TIME ZONE 'UTC')::date\n       ORDER BY 1",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "table",
+      "title": "Top agents 7d (tokens)",
+      "id": 14,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 31
+      },
+      "description": "Attribution por agent_id.\n\n**Normal:** Pocos agentes concentran gasto.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT agent_id::text AS agent_id,\n              sum(tokens_in + tokens_out)::bigint AS tokens,\n              sum(requests)::bigint AS requests\n       FROM gratia_metrics.v_usage_daily\n       WHERE day >= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 7\n         AND agent_id IS NOT NULL\n       GROUP BY 1\n       ORDER BY tokens DESC\n       LIMIT 15",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "table",
+      "title": "Top users 7d (tokens)",
+      "id": 15,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 39
+      },
+      "description": "Attribution por user_id (sin email).\n\n**Normal:** Distribución según tenant.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT user_id::text AS user_id,\n              sum(tokens_in + tokens_out)::bigint AS tokens,\n              sum(requests)::bigint AS requests\n       FROM gratia_metrics.v_usage_daily\n       WHERE day >= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 7\n       GROUP BY 1\n       ORDER BY tokens DESC\n       LIMIT 15",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "table",
+      "title": "Top models 7d (tokens)",
+      "id": 16,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 39
+      },
+      "description": "Modelos más caros en la ventana.\n\n**Normal:** Alineado con catálogo activo.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT model,\n              sum(tokens_in + tokens_out)::bigint AS tokens,\n              sum(requests)::bigint AS requests\n       FROM gratia_metrics.v_usage_daily\n       WHERE day >= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 7\n       GROUP BY 1\n       ORDER BY tokens DESC\n       LIMIT 15",
+          "refId": "A"
+        }
+      ]
     }
   ],
   "schemaVersion": 39,
@@ -575,5 +760,5 @@
   "timezone": "browser",
   "title": "GratiaMesh / FinOps",
   "uid": "gratiamesh-finops",
-  "version": 1
+  "version": 1788699801
 }

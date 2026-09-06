@@ -359,6 +359,13 @@ observability:
   mode: bundled  # bundled | external
   # Scrape Bearer for /metrics (GRATIA_METRICS_SCRAPE_TOKEN). Required when enabled.
   scrapeToken: ""
+  # F3: Grafana → Postgres RO (views in gratia_metrics). Password required when enabled.
+  postgres:
+    username: gratiamesh_grafana
+    password: ""
+    database: ""  # default = postgres.auth.database
+    maxOpenConns: 4
+    maxIdleConns: 2
   grafana:
     image:
       repository: grafana/grafana
