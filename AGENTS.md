@@ -71,11 +71,11 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 │       └── static/                    # embed.go + web/dist/ (Astro build embebida)
 └── gratia-frontend/                   # Astro 5 + Tailwind v4 + Playwright
     ├── astro.config.mjs · package.json · playwright.config.ts
-    ├── src/pages/                     # 14 páginas (.astro, prerender=true): index, login, chat,
-    │                                  # agents, knowledge, llms, tools, data-retrievers,
-    │                                  # datasources, users, metrics, settings, admin/
-    ├── src/{components,layouts,lib,styles}/   # ui+layout, BaseLayout, theme.css, global.css
-    ├── e2e/                           # Playwright specs (auth.setup.ts → .auth/user.json)
+    ├── src/pages/v2/                  # Gratia Console (admin UI) bajo `/v2/…`
+    ├── src/pages/app/                 # End-user chat `/app/*`
+    ├── src/pages/*.astro              # Redirects legacy → Console
+    ├── src/{components,layouts,lib,styles}/   # V2Layout, AppLayout, theme, i18n
+    ├── e2e/console/                   # Playwright Console (+ end-user / responses en e2e/)
     └── docs/UI_PLAN.md
 ```
 
@@ -103,7 +103,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Workflows + sandboxes (plan unificado) | `docs/SANDBOX_PLAN.md` · ops `docs/SANDBOX_ADMIN.md` · runtime isolation `docs/RUNTIME_SANDBOXING_PLAN.md` |
 | Webhooks (inbound HMAC → agente; outbound planeado) | `docs/WEBHOOKS_PLAN.md` (diferido; ver `TODO_DEFERRED`) |
 | Eval agentes/modelos (MVP cerrado) | `docs/PLAN_AGENT_EVALUATION.md` · UI `/v2/operate/eval-*` · API `/api/v1/eval/…` · tools `gm_list_eval_*` / `gm_get_eval_*` |
-| Plan de UI (v2 Alpine/`--g2-*`) | `gratia-frontend/docs/UI_PLAN.md` · páginas `/v2/…` |
+| Plan de UI (Gratia Console, Alpine/`--g2-*`) | `gratia-frontend/docs/UI_PLAN.md` · páginas `/v2/…` · E2E `e2e/console/` |
 | Context policy (ventana / prune / Tool RAG) | `docs/PLAN_CONTEXT_POLICY.md` |
 | Prometheus + Grafana (#14 ✅ cerrado · stack opt-in) | `docs/PLAN_PROMETHEUS_GRAFANA.md` · alertas humanas ≠ ops: `docs/PLAN_ALERTS.md` |
 | Autoscaler interno (worker / sandbox / api) | `docs/PLAN_INTERNAL_AUTOSCALER.md` · **MVP cerrado** fases 0–4 ✅ · fase 5 vertical aplazada |

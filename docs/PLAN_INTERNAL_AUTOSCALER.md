@@ -23,7 +23,7 @@
 | **Unit** | `DecideWorker` / `DecideSandbox` / `DecideAPI`, policy, HTTP load | `go test ./internal/autoscaling/ -run Decide` |
 | **Integration** | dry-run reconcile worker / sandbox / API → `autoscaling_events` | `DATABASE_URL=… go test ./internal/autoscaling/` (3 tests `Reconcile*DryRun*`) |
 | **Handlers / metrics** | DTO eventos admin, Prom counters + gauges 24h | `go test ./internal/handlers/ ./internal/metrics/ -run Autoscaling` |
-| **E2E** | Operate UI eventos + rail | `e2e/v2/operate-autoscaling.spec.ts`, `operate-overview.spec.ts` |
+| **E2E** | Operate UI eventos + rail | `e2e/console/operate-autoscaling.spec.ts`, `operate-overview.spec.ts` |
 | **Smoke k3s-dev** | API events, `/metrics` gauges, Settings PATCH dry-run | manual / cluster dev (2026-08-26) |
 
 Comando rápido (requiere Postgres `:5432`, p. ej. `make port-forward-postgres` en k3s-dev):

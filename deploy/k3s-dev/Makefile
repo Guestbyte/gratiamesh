@@ -467,7 +467,7 @@ test-e2e: ## Playwright E2E (port-forward API :8080 + embed)
 	cd $(REPO_ROOT)/gratia-frontend && PLAYWRIGHT_BASE_URL=http://localhost:8080 npx playwright test $(E2E_ARGS)
 
 .PHONY: test-e2e-targeted
-test-e2e-targeted: ## Playwright subset (E2E_ARGS='e2e/login.spec.ts')
+test-e2e-targeted: ## Playwright subset (E2E_ARGS='e2e/console/login.spec.ts')
 	@$(MAKE_CMD) test-e2e E2E_ARGS="$(E2E_ARGS)"
 
 # ============================================================================
