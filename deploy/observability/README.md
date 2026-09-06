@@ -22,7 +22,7 @@ Official dashboards (folder **GratiaMesh / Official**):
 
 **Datasources provisionados:** Prometheus (default) + **GratiaMesh PG** (rol `gratiamesh_grafana` → schema `gratia_metrics`, migraciones `00082`/`00083`). Password: `observability.postgres.password` / `OBSERVABILITY_GRAFANA_PG_PASSWORD`.
 
-**Fresh install:** with `observability.enabled=true` (or `make observability-up`), Helm provisions all Official JSONs from `files/observability/dashboards/` into Grafana. `make observability-up` always runs `observability-sync-dashboards` first and verifies the ConfigMap contains overview/ciso/finops/education/data-engineer/agent. Grafana initContainer `provision-heal` clears orphan `dashboard_provisioning` rows so new Official files are not skipped on upgrade. The API also gets `GRATIA_PROMETHEUS_URL` + `GRATIA_GRAFANA_PUBLIC_URL` so `gm_prometheus_query` / `gm_metrics_overview` work on new instances.
+**Fresh install:** with `observability.enabled=true` (or `make observability-up`), Helm provisions all Official JSONs from `files/observability/dashboards/` into Grafana. `make observability-up` always runs `observability-sync-dashboards` first, verifies the ConfigMap matches source uid/title/panel counts, restarts Grafana so `provision-heal` re-imports Official, and checks live SQLite titles. The API also gets `GRATIA_PROMETHEUS_URL` + `GRATIA_GRAFANA_PUBLIC_URL` so `gm_prometheus_query` / `gm_metrics_overview` work on new instances.
 
 Plan Data Engineer: [`docs/PLAN_DATA_ENGINEER_DASHBOARD.md`](../../docs/PLAN_DATA_ENGINEER_DASHBOARD.md).
 

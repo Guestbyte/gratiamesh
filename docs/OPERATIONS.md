@@ -127,6 +127,7 @@ make observability-up                # Helm + verify ConfigMap keys (6 Official)
 
 - Fuente de verdad: `deploy/observability/dashboards/*.json` → Helm `files/observability/dashboards/`.
 - Grafana provider Official: `allowUiUpdates: false` (el JSON del chart pisa UI).
+- `make observability-up` verifica ConfigMap **y** SQLite live (uid/title) contra esos JSON; reinicia Grafana para re-provisionar.
 - InitContainer `provision-heal`: limpia provisioning huérfano, borra carpetas viejas y reimporta Official (evita carpetas duplicadas que esconden Agent fuera de la 1ª página).
 - Provider: `folder: Official` + `folderUid: gratiamesh-official`.
 - **Grafana admin password:** Helm `observability.grafana.adminPassword` (required when enabled). Synced on every Grafana pod start (`admin-pass-sync`). Reveal in **Settings → Observability** (`GET /api/v1/admin/observability/grafana`). Reset: change values + `make observability-up`, or `make observability-grafana-reset-password`.
