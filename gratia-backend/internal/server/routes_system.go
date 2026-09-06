@@ -76,6 +76,10 @@ func (s *Server) registerSystemRoutes(deps routeDeps) {
 			http.Redirect(w, r, target, http.StatusFound)
 			return
 		}
+		if staticFS != nil && !staticAssetExists(staticFS, r.URL.Path) {
+			serveNotFoundPage(w, staticFS)
+			return
+		}
 		fileServer.ServeHTTP(w, r)
 	})
 
