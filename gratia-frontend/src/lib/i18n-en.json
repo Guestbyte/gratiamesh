@@ -315,7 +315,21 @@
     "statusDraft": "Draft",
     "loading": "Loading...",
     "unavailable": "Discover data unavailable right now.",
-    "updated": "Updated {date}"
+    "updated": "Updated {date}",
+    "helpPageTitle": "About Discover Overview",
+    "helpPageIntro": "Your knowledge corpus at a glance: collections, ingestion status and retrievers.",
+    "helpCorpus": "collections and documents indexed for RAG.",
+    "helpStatus": "collections broken down by ready / pending / error.",
+    "helpUsage": "queries against the corpus (24h).",
+    "helpNote": "Explore shortcuts jump to collections, retrievers and datasources.",
+    "helpCorpusTitle": "Corpus",
+    "helpCorpusIntro": "The collections and documents you can retrieve from.",
+    "helpStatusTitle": "Knowledge by status",
+    "helpStatusIntro": "How many collections are ready, pending or in error right now.",
+    "helpUsageTitle": "Usage",
+    "helpUsageIntro": "Search and chat queries served from the corpus in the last 24h.",
+    "helpExploreTitle": "Explore",
+    "helpExploreIntro": "Jump to knowledge collections, data retrievers or datasources."
   },
   "operateOverview": {
     "title": "Operate Overview",
@@ -595,7 +609,21 @@
     "syncConfirm": "Sync {name} from {source}?",
     "syncFailed": "Sync failed",
     "reindexTitle": "Reindex collection",
-    "reindexConfirm": "Reindex {name}? Existing vectors will be rebuilt."
+    "reindexConfirm": "Reindex {name}? Existing vectors will be rebuilt.",
+    "helpPageTitle": "About Knowledge",
+    "helpPageIntro": "Collections used for RAG retrieval, with sync sources, chunking, embeddings and graph memory.",
+    "helpNew": "creates a collection (files, sync sources or memory).",
+    "helpDocuments": "files indexed into the collection after upload/reindex.",
+    "helpExtraction": "LLM-driven extraction of entities and relationships for graph memory.",
+    "helpNote": "Reindex after schema changes; search uses hybrid RRF over embeddings and keywords.",
+    "helpFormTitle": "Collection form",
+    "helpFormIntro": "Name, embedding model and optional source type for the collection.",
+    "helpDetailTitle": "Collection detail",
+    "helpDetailIntro": "Status, sync sources and documents of the collection, with actions like reindex and settings.",
+    "helpExtractionTitle": "Entity extraction",
+    "helpExtractionIntro": "Extract entities and relationships from documents into graph memory to power more grounded answers.",
+    "helpDocumentsTitle": "Documents",
+    "helpDocumentsIntro": "Files indexed in the collection. Upload, reindex or remove them individually."
   },
   "datasources": {
     "title": "Datasources",
@@ -622,7 +650,16 @@
     "repoPlaceholder": "https://github.com/org/repo.git",
     "patPlaceholder": "Personal access token",
     "leaveEmptySa": "Leave empty to keep the existing service account JSON.",
-    "formAria": "Datasource form"
+    "formAria": "Datasource form",
+    "helpPageTitle": "About Datasources",
+    "helpPageIntro": "External data connections used by agents: SQL, object storage (S3/MinIO), Google Drive, Git and web.",
+    "helpNew": "registers a connection (type, host, credentials) that agents can query.",
+    "helpEdit": "updates the connection details or credentials.",
+    "helpNote": "Datasources can be probed before saving to validate the connection.",
+    "helpFormTitle": "Datasource form",
+    "helpFormIntro": "Connection type, endpoint, credentials and options for the agent to probe and query.",
+    "helpFormKind": "postgres, mysql, s3, minio, drive or git — defines the fields shown.",
+    "helpFormEndpoint": "host/URL for the connection."
   },
   "dataRetrievers": {
     "title": "Data Retrievers",
@@ -651,7 +688,17 @@
     "scanSubfolders": "Scan subfolders",
     "contentColumns": "Content columns (JSON)",
     "contentColumnsHint": "Optional JSON array of column names used as document content. Default [].",
-    "formAria": "Data retriever form"
+    "formAria": "Data retriever form",
+    "helpPageTitle": "About Data Retrievers",
+    "helpPageIntro": "Sync datasources into knowledge collections on a schedule or on demand.",
+    "helpNew": "schedules a datasource sync into a target collection.",
+    "helpEdit": "changes the schedule or source mapping.",
+    "helpNote": "Each run is queued as a background job; failures appear in Operate → Jobs / DLQ.",
+    "helpFormTitle": "Retriever form",
+    "helpFormIntro": "Map a datasource to a knowledge collection with a sync schedule.",
+    "helpFormSource": "generic datasource (SQL, S3, Drive, Git) to pull from.",
+    "helpFormTarget": "knowledge collection where documents land.",
+    "helpFormSchedule": "cron-ish interval; empty = on demand only."
   },
   "agents": {
     "title": "Agents",
@@ -2037,7 +2084,21 @@
     "myDocsDesc": "Personal documents for RAG",
     "explore": "Explore",
     "loading": "Loading…",
-    "unavailable": "Product data unavailable right now."
+    "unavailable": "Product data unavailable right now.",
+    "helpPageTitle": "About Product Overview",
+    "helpPageIntro": "End-user product at a glance: multi-user chat activity and personal documents.",
+    "helpChat": "messages, sessions and active users (24h).",
+    "helpDocuments": "personal documents uploaded by users.",
+    "helpTopUsers": "most active end-users in the last 24h.",
+    "helpNote": "Explore shortcuts jump to My Documents and the end-user chat.",
+    "helpChatTitle": "Chat",
+    "helpChatIntro": "Activity across end-user chat sessions: conversations, messages and unique users.",
+    "helpDocumentsTitle": "Documents",
+    "helpDocumentsIntro": "Files users uploaded as context for their chats.",
+    "helpTopUsersTitle": "Top users (24h)",
+    "helpTopUsersIntro": "The most active end-users by chat volume in the last day.",
+    "helpExploreTitle": "Explore",
+    "helpExploreIntro": "Jump to My Documents or the end-user chat app."
   },
   "eval": {
     "datasetsTitle": "Eval datasets",
@@ -2291,6 +2352,11 @@
     "statusPending": "Pending",
     "statusExtracting": "Extracting",
     "statusEmbedding": "Embedding",
-    "statusError": "Error"
+    "statusError": "Error",
+    "helpPageTitle": "About My Documents",
+    "helpPageIntro": "Your personal documents. Uploaded here, they are used as context for your chats.",
+    "helpUpload": "adds PDFs, text, markdown or office docs as personal context.",
+    "helpDelete": "removes a document from your personal context.",
+    "helpNote": "Documents are private to you and used only in your own chats."
   }
 }

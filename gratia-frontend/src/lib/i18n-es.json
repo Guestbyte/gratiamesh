@@ -315,7 +315,21 @@
     "statusDraft": "Borrador",
     "loading": "Cargando...",
     "unavailable": "Los datos de Descubrir no están disponibles ahora mismo.",
-    "updated": "Actualizado {date}"
+    "updated": "Actualizado {date}",
+    "helpPageTitle": "Acerca de Discover Overview",
+    "helpPageIntro": "Tu corpus de conocimiento de un vistazo: colecciones, estado de ingesta y retrievers.",
+    "helpCorpus": "colecciones y documentos indexados para RAG.",
+    "helpStatus": "colecciones desglosadas por listo / pendiente / error.",
+    "helpUsage": "consultas contra el corpus (24h).",
+    "helpNote": "Los accesos directos saltan a colecciones, retrievers y datasources.",
+    "helpCorpusTitle": "Corpus",
+    "helpCorpusIntro": "Las colecciones y documentos desde los que puedes recuperar.",
+    "helpStatusTitle": "Conocimiento por estado",
+    "helpStatusIntro": "Cuántas colecciones están listas, pendientes o en error ahora mismo.",
+    "helpUsageTitle": "Uso",
+    "helpUsageIntro": "Búsquedas y consultas de chat servidas desde el corpus en las últimas 24h.",
+    "helpExploreTitle": "Explorar",
+    "helpExploreIntro": "Salta a colecciones de conocimiento, data retrievers o datasources."
   },
   "operateOverview": {
     "title": "Resumen de Operar",
@@ -595,7 +609,21 @@
     "syncConfirm": "¿Sincronizar {name} desde {source}?",
     "syncFailed": "Falló la sincronización",
     "reindexTitle": "Reindexar colección",
-    "reindexConfirm": "¿Reindexar {name}? Se reconstruirán los vectores existentes."
+    "reindexConfirm": "¿Reindexar {name}? Se reconstruirán los vectores existentes.",
+    "helpPageTitle": "Acerca de Conocimiento",
+    "helpPageIntro": "Colecciones usadas para recuperación RAG, con fuentes de sync, chunking, embeddings y memoria de grafo.",
+    "helpNew": "crea una colección (archivos, fuentes de sync o memoria).",
+    "helpDocuments": "archivos indexados en la colección tras subir/reindexar.",
+    "helpExtraction": "extracción de entidades y relaciones mediante LLM para memoria de grafo.",
+    "helpNote": "Reindexa tras cambios de esquema; la búsqueda usa RRF híbrido sobre embeddings y palabras clave.",
+    "helpFormTitle": "Formulario de colección",
+    "helpFormIntro": "Nombre, modelo de embeddings y tipo de fuente opcional para la colección.",
+    "helpDetailTitle": "Detalle de colección",
+    "helpDetailIntro": "Estado, fuentes de sync y documentos de la colección, con acciones como reindexar y ajustes.",
+    "helpExtractionTitle": "Extracción de entidades",
+    "helpExtractionIntro": "Extrae entidades y relaciones de los documentos a la memoria de grafo para respuestas más fundamentadas.",
+    "helpDocumentsTitle": "Documentos",
+    "helpDocumentsIntro": "Archivos indexados en la colección. Sube, reindexa o elimínalos individualmente."
   },
   "datasources": {
     "title": "Fuentes de datos",
@@ -622,7 +650,16 @@
     "repoPlaceholder": "https://github.com/org/repo.git",
     "patPlaceholder": "Token de acceso personal",
     "leaveEmptySa": "Déjalo vacío para conservar el JSON de cuenta de servicio existente.",
-    "formAria": "Formulario de fuente de datos"
+    "formAria": "Formulario de fuente de datos",
+    "helpPageTitle": "Acerca de Fuentes de datos",
+    "helpPageIntro": "Conexiones de datos externas usadas por los agentes: SQL, almacenamiento de objetos (S3/MinIO), Google Drive, Git y web.",
+    "helpNew": "registra una conexión (tipo, host, credenciales) que los agentes pueden consultar.",
+    "helpEdit": "actualiza los detalles de conexión o credenciales.",
+    "helpNote": "Las fuentes de datos pueden probarse antes de guardar para validar la conexión.",
+    "helpFormTitle": "Formulario de fuente de datos",
+    "helpFormIntro": "Tipo de conexión, endpoint, credenciales y opciones para que el agente pruebe y consulte.",
+    "helpFormKind": "postgres, mysql, s3, minio, drive o git — define los campos mostrados.",
+    "helpFormEndpoint": "host/URL de la conexión."
   },
   "dataRetrievers": {
     "title": "Buscadores de datos",
@@ -651,7 +688,17 @@
     "scanSubfolders": "Escanear subcarpetas",
     "contentColumns": "Columnas de contenido (JSON)",
     "contentColumnsHint": "Array JSON opcional de nombres de columna usados como contenido del documento. Por defecto [].",
-    "formAria": "Formulario de buscador de datos"
+    "formAria": "Formulario de buscador de datos",
+    "helpPageTitle": "Acerca de Data Retrievers",
+    "helpPageIntro": "Sincroniza datasources en colecciones de conocimiento con una programación o bajo demanda.",
+    "helpNew": "programa una sync de datasource hacia una colección objetivo.",
+    "helpEdit": "cambia la programación o el mapeo de la fuente.",
+    "helpNote": "Cada ejecución se encola como job de fondo; los fallos aparecen en Operate → Jobs / DLQ.",
+    "helpFormTitle": "Formulario de retriever",
+    "helpFormIntro": "Mapea un datasource a una colección de conocimiento con una programación de sync.",
+    "helpFormSource": "datasource genérico (SQL, S3, Drive, Git) del que tirar.",
+    "helpFormTarget": "colección de conocimiento donde aterrizan los documentos.",
+    "helpFormSchedule": "intervalo tipo cron; vacío = solo bajo demanda."
   },
   "agents": {
     "title": "Agentes",
@@ -2037,7 +2084,21 @@
     "myDocsDesc": "Documentos personales para RAG",
     "explore": "Explorar",
     "loading": "Cargando…",
-    "unavailable": "Los datos del producto no están disponibles ahora mismo."
+    "unavailable": "Los datos del producto no están disponibles ahora mismo.",
+    "helpPageTitle": "Acerca de Product Overview",
+    "helpPageIntro": "Producto de usuario final de un vistazo: actividad de chat multiusuario y documentos personales.",
+    "helpChat": "mensajes, sesiones y usuarios activos (24h).",
+    "helpDocuments": "documentos personales subidos por los usuarios.",
+    "helpTopUsers": "usuarios finales más activos en las últimas 24h.",
+    "helpNote": "Los accesos directos saltan a Mis Documentos y al chat de usuario final.",
+    "helpChatTitle": "Chat",
+    "helpChatIntro": "Actividad en las sesiones de chat de usuario final: conversaciones, mensajes y usuarios únicos.",
+    "helpDocumentsTitle": "Documentos",
+    "helpDocumentsIntro": "Archivos que los usuarios subieron como contexto para sus chats.",
+    "helpTopUsersTitle": "Usuarios principales (24h)",
+    "helpTopUsersIntro": "Los usuarios finales más activos por volumen de chat en el último día.",
+    "helpExploreTitle": "Explorar",
+    "helpExploreIntro": "Salta a Mis Documentos o a la app de chat de usuario final."
   },
   "eval": {
     "datasetsTitle": "Datasets de eval",
@@ -2291,6 +2352,11 @@
     "statusPending": "Pendiente",
     "statusExtracting": "Extrayendo",
     "statusEmbedding": "Indexando",
-    "statusError": "Error"
+    "statusError": "Error",
+    "helpPageTitle": "Acerca de Mis Documentos",
+    "helpPageIntro": "Tus documentos personales. Subidos aquí, se usan como contexto en tus chats.",
+    "helpUpload": "añade PDFs, texto, markdown o documentos de office como contexto personal.",
+    "helpDelete": "elimina un documento de tu contexto personal.",
+    "helpNote": "Los documentos son privados y se usan solo en tus propios chats."
   }
 }
