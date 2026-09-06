@@ -6,6 +6,7 @@ import (
 	"log"
 	"time"
 
+	"gratia/internal/alerts"
 	"gratia/internal/db"
 	"gratia/internal/metrics"
 
@@ -79,6 +80,7 @@ func ReconcileStaleKnowledgeIndex(ctx context.Context, q *db.Queries, knowledgeI
 func ReconcileAllStaleIndexes(ctx context.Context, q *db.Queries) {
 	if n, err := ReconcileStaleBackgroundJobs(ctx, q); err == nil && n > 0 {
 		metrics.AddReaperReclaimed(n)
+		alerts.MaybeJobsReaperReclaimed(ctx, q, n, "knowledgesvc.index_recovery")
 		log.Printf("[IndexRecovery] reclaimed %d stale running background jobs", n)
 	}
 	if n, err := ReconcileIngestJobsWithTerminalDocuments(ctx, q, uuid.Nil); err == nil && n > 0 {

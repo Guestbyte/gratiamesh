@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"gratia/internal/agents"
+	"gratia/internal/alerts"
 	"gratia/internal/db"
 
 	"github.com/google/uuid"
@@ -343,6 +344,9 @@ func recordToolInvocation(ctx context.Context, queries *db.Queries, scope agents
 
 	if _, err := queries.InsertToolInvocation(ctx, params); err != nil {
 		log.Printf("[tools/mcp] event=audit_fail tool=%q err=%v", toolName, err)
+	}
+	if callErr != nil {
+		alerts.MaybeMCPInvokeError(ctx, queries, cfg.MCPServerName, toolName, errCode.String)
 	}
 }
 

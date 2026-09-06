@@ -153,6 +153,7 @@ func (w *discoverKnowledgeWorker) upsertFinding(
 	})
 	if err == nil {
 		alerts.MaybeDiscoveryFindingPII(ctx, w.q, knowledgeID, cand.Fingerprint, cand.FindingType)
+		alerts.MaybeDiscoveryFindingDataProduct(ctx, w.q, knowledgeID, cand.Fingerprint, cand.FindingType)
 	}
 	return err
 }

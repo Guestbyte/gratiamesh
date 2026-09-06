@@ -15,12 +15,13 @@ const (
 	KindChannelTest         = "alert.channel.test"
 
 	// Fase 4 — Pack Knowledge.
-	KindKnowledgeReindexFailed = "knowledge.reindex.failed"
-	KindKnowledgeDegraded      = "knowledge.degraded"
-	KindKnowledgeError         = "knowledge.error"
-	KindKnowledgeTikaDown      = "knowledge.ingest.tika_down"
-	KindKnowledgeGraphMutFail  = "knowledge.graph.mutation.failed"
-	KindDiscoveryFindingPII    = "discovery.finding.pii"
+	KindKnowledgeReindexFailed   = "knowledge.reindex.failed"
+	KindKnowledgeDegraded        = "knowledge.degraded"
+	KindKnowledgeError           = "knowledge.error"
+	KindKnowledgeTikaDown        = "knowledge.ingest.tika_down"
+	KindKnowledgeGraphMutFail    = "knowledge.graph.mutation.failed"
+	KindDiscoveryFindingPII      = "discovery.finding.pii"
+	KindDiscoveryFindingDataProd = "discovery.finding.data_product"
 
 	// Fase 5 — Pack Security.
 	KindLoginFailed      = "auth.login.failed" // internal counter (no mail)
@@ -45,6 +46,12 @@ const (
 	KindAgentMaxRetriesHit  = "agent.max_retries.hit"
 	KindConfigImportFailed  = "config.import.failed"
 	KindConfigExportFailed  = "config.export.failed"
+	KindAutoscalingScaled   = "autoscaling.scaled"
+	KindDLQFailed           = "dlq.job.failed" // internal counter for spike
+	KindDLQSpike            = "dlq.spike"
+	KindJobsReaperReclaimed = "jobs.reaper.reclaimed"
+	KindMCPInvokeError      = "mcp.invoke.error" // internal counter
+	KindMCPInvokeErrorBurst = "mcp.invoke.error_burst"
 )
 
 const (

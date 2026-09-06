@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"gratia/internal/alerts"
 	"gratia/internal/db"
 	"gratia/internal/metrics"
 	"gratia/internal/sandbox/operator"
@@ -36,12 +37,12 @@ func ReconcileWorker(ctx context.Context, q *db.Queries, scaler Scaler, cfg Conf
 	}
 	if name == "" {
 		_, err := insertEvent(ctx, q, EventParams{
-			TargetType:       TargetWorker,
-			TargetName:       "(unset)",
-			Observed:         map[string]any{"error": "deployment_name_unset"},
-			DesiredReplicas:  0,
-			Reason:           "deployment_name_unset",
-			DryRun:           true,
+			TargetType:      TargetWorker,
+			TargetName:      "(unset)",
+			Observed:        map[string]any{"error": "deployment_name_unset"},
+			DesiredReplicas: 0,
+			Reason:          "deployment_name_unset",
+			DryRun:          true,
 		})
 		return err
 	}
@@ -172,15 +173,15 @@ func isMeaningfulScaleEvent(last db.GratiaAutoscalingEvent) bool {
 
 // EventParams is used by insertEvent.
 type EventParams struct {
-	TargetType        TargetType
-	TargetID          *uuid.UUID
-	TargetName        string
-	Observed          any
-	PreviousReplicas  *int32
-	DesiredReplicas   int32
-	AppliedReplicas   *int32
-	Reason            string
-	DryRun            bool
+	TargetType       TargetType
+	TargetID         *uuid.UUID
+	TargetName       string
+	Observed         any
+	PreviousReplicas *int32
+	DesiredReplicas  int32
+	AppliedReplicas  *int32
+	Reason           string
+	DryRun           bool
 }
 
 func insertEvent(ctx context.Context, q *db.Queries, p EventParams) (db.GratiaAutoscalingEvent, error) {
@@ -219,6 +220,7 @@ func insertEvent(ctx context.Context, q *db.Queries, p EventParams) (db.GratiaAu
 				prev = *p.PreviousReplicas
 			}
 			webhooks.EmitAutoscalingScaled(ctx, ev.ID, string(p.TargetType), p.TargetName, prev, p.DesiredReplicas, p.Reason, p.DryRun)
+			alerts.MaybeAutoscalingScaled(ctx, q, ev.ID, string(p.TargetType), p.TargetName, prev, p.DesiredReplicas, p.Reason)
 		}
 	}
 	return ev, err
