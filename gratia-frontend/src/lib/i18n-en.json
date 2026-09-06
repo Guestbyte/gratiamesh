@@ -178,7 +178,22 @@
     "branch": "Branch",
     "provider": "Provider",
     "providerRequired": "Provider *",
-    "userLabel": "User"
+    "userLabel": "User",
+    "alerts": "Alerts",
+    "sent": "Sent",
+    "skipped": "Skipped",
+    "configured": "Configured",
+    "notConfigured": "Not configured",
+    "last24h": "Last 24h",
+    "last7d": "Last 7 days",
+    "last30d": "Last 30 days",
+    "severity": "Severity",
+    "resource": "Resource",
+    "delivery": "Delivery",
+    "channel": "Channel",
+    "recipients": "Recipients",
+    "createdAt": "Created",
+    "justNow": "now"
   },
   "banner": {
     "projects": "Projects",
@@ -366,7 +381,11 @@
     "helpJobsTitle": "Background jobs",
     "helpChatTitle": "Chat activity",
     "helpResourcesTitle": "Resources",
-    "helpHubTitle": "Operate shortcuts"
+    "helpHubTitle": "Operate shortcuts",
+    "alerts24h": "Alerts (24h)",
+    "alertsNoSMTP": "no SMTP",
+    "helpAlertsTitle": "Alerts",
+    "helpAlertsIntro": "24h alert firings: sent, skipped and failed, linking to the Alerts inbox."
   },
   "manageOverview": {
     "title": "Manage Overview",
@@ -2358,5 +2377,35 @@
     "helpUpload": "adds PDFs, text, markdown or office docs as personal context.",
     "helpDelete": "removes a document from your personal context.",
     "helpNote": "Documents are private to you and used only in your own chats."
+  },
+  "alerts": {
+    "title": "Alerts",
+    "subtitle": "Platform alert firings and delivery status.",
+    "channelConfig": "Channel config → Settings",
+    "kpiUnconfigured": "SMTP",
+    "searchPlaceholder": "Search by kind or id…",
+    "allKinds": "All kinds",
+    "count": "{n} firings",
+    "noMatch": "No firings match the current filters.",
+    "empty": "No platform alerts yet",
+    "loading": "Loading…",
+    "unavailable": "Alerts data unavailable right now.",
+    "dedupeKey": "Dedupe key",
+    "errorMessage": "Error",
+    "payloadTitle": "Payload",
+    "copyFiringId": "Copy firing id",
+    "openResource": "Open resource",
+    "helpPageTitle": "About Alerts",
+    "helpPageIntro": "Every platform alert firing (email delivery) with status, recipients and payload.",
+    "helpSent": "Delivered successfully via SMTP.",
+    "helpSkipped": "Not delivered (no SMTP, no recipients, or deduped).",
+    "helpFailed": "Delivery attempt errored; check the error message.",
+    "helpChannel": "SMTP is configured in Settings; test it from there.",
+    "helpNote": "Rules are edited on their resource (eval suite) or Settings; this is the delivery inbox.",
+    "helpDetailTitle": "Firing detail",
+    "helpDetailIntro": "Full record of one alert delivery: kind, severity, status, payload and resolved recipients.",
+    "helpDedupe": "Identical keys collapse repeat firings so you only get one notification.",
+    "helpPayload": "Readable JSON with the context that triggered the alert.",
+    "helpRecipients": "Emails resolved from roles + explicit addresses at fire time."
   }
 }

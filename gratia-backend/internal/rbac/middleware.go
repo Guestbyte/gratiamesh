@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"gratia/internal/alerts"
 	"gratia/internal/audit"
 	"gratia/internal/auth"
 	"gratia/internal/db"
@@ -89,4 +90,5 @@ func RecordDenial(r *http.Request, queries *db.Queries, userID uuid.UUID, permis
 		SkipOutbound: true,
 	})
 	webhooks.EmitRbacDenied(r.Context(), userID.String(), permission, path, method, tool)
+	alerts.MaybeRbacDenied(r.Context(), queries, userID.String(), permission, path, method, tool)
 }

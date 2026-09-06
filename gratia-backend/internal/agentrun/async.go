@@ -10,6 +10,7 @@ import (
 
 	"gratia/internal/agents"
 	"gratia/internal/agents/memory"
+	"gratia/internal/alerts"
 	"gratia/internal/chatmedia"
 	"gratia/internal/db"
 	"gratia/internal/jobqueue"
@@ -255,6 +256,7 @@ func markRunFailed(ctx context.Context, q *db.Queries, runID uuid.UUID, in Async
 	syncWebhookDelivery(ctx, q, in, "failed", msg)
 	if run, gerr := q.GetAgentRunByID(ctx, runID); gerr == nil {
 		webhooks.EmitAgentRunFailed(ctx, q, runID, run.AgentID, msg, in.TriggerKind)
+		alerts.MaybeAgentRunFailed(ctx, q, runID, run.AgentID, msg, in.TriggerKind)
 	}
 	if errors.Is(err, ErrPermanentRun) || errors.Is(err, ErrExternalAgent) {
 		return fmt.Errorf("%w: %s", ErrPermanentRun, msg)

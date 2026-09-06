@@ -14,6 +14,10 @@ func TestActionRequiredPerm(t *testing.T) {
 		"settings.update":       "settings.manage",
 		"eval.datasets.list":    "eval.read",
 		"eval.suites.run":       "eval.manage",
+		"alerts.status":         "settings.read",
+		"alerts.firings.list":   "settings.read",
+		"alerts.firings.get":    "settings.read",
+		"alerts.test":           "settings.manage",
 		"platform.actions":      "ui.admin_access",
 		"unknown.thing":         "ui.admin_access",
 	}

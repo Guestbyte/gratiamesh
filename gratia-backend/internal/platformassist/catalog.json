@@ -3953,6 +3953,67 @@
           ]
         }
       }
+    },
+    {
+      "name": "gm_alerts_status",
+      "description": "Report SMTP configuration and 24h alert firing counts (sent/skipped/failed).",
+      "enabled": true,
+      "config": {
+        "action": "alerts.status",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    },
+    {
+      "name": "gm_list_alert_firings",
+      "description": "List recent alert firings with optional filters kind, status (pending|sent|skipped|failed), resource_type, since (RFC3339).",
+      "enabled": true,
+      "config": {
+        "action": "alerts.firings.list",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "resource_type": {
+              "type": "string"
+            },
+            "since": {
+              "type": "string"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "gm_get_alert_firing",
+      "description": "Get one alert firing by id with payload and resolved recipients.",
+      "enabled": true,
+      "config": {
+        "action": "alerts.firings.get",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
     }
   ],
   "agent": {

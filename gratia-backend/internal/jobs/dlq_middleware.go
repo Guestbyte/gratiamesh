@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 
+	"gratia/internal/alerts"
 	"gratia/internal/db"
 	"gratia/internal/webhooks"
 
@@ -43,6 +44,7 @@ func (m *DLQMiddleware) Wrap(worker func(ctx context.Context, job *Job) error) f
 				log.Printf("[DLQ] failed to record failed job: %v", dbErr)
 			} else {
 				webhooks.EmitBackgroundJobFailed(ctx, job.ID, job.Kind, err.Error(), errKind, job.Attempts, row.ID)
+				alerts.MaybeBackgroundJobFailed(ctx, m.Queries, job.ID, job.Kind, err.Error(), job.Attempts)
 			}
 		}
 		return err

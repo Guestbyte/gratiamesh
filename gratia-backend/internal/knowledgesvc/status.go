@@ -3,6 +3,7 @@ package knowledgesvc
 import (
 	"context"
 
+	"gratia/internal/alerts"
 	"gratia/internal/db"
 	"gratia/internal/metrics"
 
@@ -59,6 +60,9 @@ func RefreshKnowledgeStatus(ctx context.Context, q *db.Queries, knowledgeID uuid
 	}
 	if (status == "ready" || status == "degraded") && prevStatus != status {
 		MaybeEnqueueDiscoverKnowledge(ctx, q, knowledgeID, "status_ready")
+	}
+	if status == "degraded" && prevStatus != "degraded" {
+		alerts.MaybeKnowledgeDegradedAlert(ctx, q, knowledgeID, status)
 	}
 	return nil
 }

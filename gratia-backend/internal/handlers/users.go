@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"gratia/internal/alerts"
+	"gratia/internal/audit"
 	"gratia/internal/auth"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
@@ -96,7 +98,8 @@ func CreateUser(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	queries := db.New(db.Pool)
 
-	if _, ok := requireAdmin(w, r, queries); !ok {
+	actor, ok := requireAdmin(w, r, queries)
+	if !ok {
 		return
 	}
 
@@ -168,6 +171,19 @@ func CreateUser(w http.ResponseWriter, r *http.Request) {
 	user.PasswordHash = ""
 	api := newUserAPI(user, true, pgtype.Timestamptz{})
 	attachUserRoles(ctx, queries, &api)
+
+	audit.Record(ctx, queries, audit.Event{
+		Action:       "user.create",
+		ResourceType: "user",
+		ResourceID:   user.ID.String(),
+		ResourceName: user.Email,
+		Summary:      "created user " + user.Email,
+		Detail: map[string]any{
+			"role":       role,
+			"role_names": roleNames,
+			"actor":      actor.Email,
+		},
+	})
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
@@ -310,6 +326,7 @@ func RegenerateUserAPIKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	webhooks.EmitUserAPIKeyRotated(ctx, id)
+	alerts.MaybeAPIKeyRotated(ctx, db.New(db.Pool), id)
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]string{"api_key": apiKey})
