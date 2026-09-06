@@ -212,11 +212,22 @@ observability-up: ## Enable bundled Prometheus+Grafana (opt-in; syncs Official d
 	@$(KUBECONFIG_ENV) kubectl wait --for=condition=ready pod \
 		-l app.kubernetes.io/component=grafana \
 		-n $(NAMESPACE) --timeout=300s || true
-	@echo "==> Verifying Official dashboards ConfigMap..."
+	@echo "==> Verifying Official dashboards ConfigMap matches chart source (fresh-install parity)..."
 	@$(KUBECONFIG_ENV) kubectl get cm $(RELEASE_NAME)-grafana-dashboards -n $(NAMESPACE) -o jsonpath='{.data}' \
-	  | $(REPO_ROOT)/deploy/observability/scripts/verify-official-dashboards-cm.py
+	  | $(REPO_ROOT)/deploy/observability/scripts/verify-official-dashboards-cm.py \
+	      $(REPO_ROOT)/deploy/observability/dashboards
+	@echo "==> Waiting for Grafana to re-provision Official from ConfigMap..."
+	@$(KUBECONFIG_ENV) kubectl rollout restart deployment/$(RELEASE_NAME)-grafana -n $(NAMESPACE)
+	@$(KUBECONFIG_ENV) kubectl rollout status deployment/$(RELEASE_NAME)-grafana -n $(NAMESPACE) --timeout=180s
+	@echo "==> Verifying live Grafana SQLite Official uids/titles..."
+	@POD=$$($(KUBECONFIG_ENV) kubectl get pods -n $(NAMESPACE) -l app.kubernetes.io/component=grafana --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}'); \
+	rm -f /tmp/gratiamesh-gf-verify.db; \
+	$(KUBECONFIG_ENV) kubectl cp -n $(NAMESPACE) "$$POD:/var/lib/grafana/grafana.db" /tmp/gratiamesh-gf-verify.db -c grafana >/dev/null; \
+	/usr/bin/python3 $(REPO_ROOT)/deploy/observability/scripts/verify-official-dashboards-live.py /tmp/gratiamesh-gf-verify.db \
+	  $(REPO_ROOT)/deploy/observability/dashboards; \
+	rm -f /tmp/gratiamesh-gf-verify.db
 	@echo "Grafana: https://grafana.gratiamesh.local  (user: admin)"
-	@echo "Official: Overview, Security & Audit, FinOps, Education, Data Engineer, Agent"
+	@echo "Official: Overview, Security & Audit, FinOps, Education, Data Engineer, Agent(+PublicOps)"
 	@echo "Add host if needed: make hosts-add"
 	@echo "Docs: docs/PLAN_PROMETHEUS_GRAFANA.md · docs/OPERATIONS.md § Prometheus/Grafana"
 	@echo "Grafana password: Helm observability.grafana.adminPassword · Settings → Observability · make observability-grafana-reset-password"
