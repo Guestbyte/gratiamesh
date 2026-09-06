@@ -9,8 +9,11 @@ export const prerender = true;
   <PageStyles />
   <div class="g2-page" x-data="g2EvalDatasets()" x-init="load()">
     <header class="g2-page__header">
-      <div>
-        <h1 class="g2-page__title" x-text="t('eval.datasetsTitle', 'Eval datasets')"></h1>
+      <div class="g2-page__head-main">
+        <div class="g2-page__title-row">
+          <h1 class="g2-page__title" x-text="t('eval.datasetsTitle', 'Eval datasets')"></h1>
+          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-eval-datasets-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
+        </div>
         <p class="g2-page__sub" x-text="t('eval.datasetsSubtitle', 'Versioned golden sets for agent and model evaluation.')"></p>
       </div>
       <div class="g2-header-actions">
@@ -72,7 +75,10 @@ export const prerender = true;
     <div x-show="formOpen" x-cloak class="g2-overlay" @click.self="formOpen = false">
       <div class="g2-dialog" role="dialog" aria-modal="true" data-testid="v2-eval-datasets-form">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="editing ? t('eval.editDataset', 'Edit dataset') : t('eval.createDataset', 'Create dataset')"></h2>
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="editing ? t('eval.editDataset', 'Edit dataset') : t('eval.createDataset', 'Create dataset')"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('form')" data-testid="v2-eval-datasets-form-help" :aria-label="helpTitle('form')" :title="helpTitle('form')">ℹ</button>
+          </div>
           <button type="button" class="g2-icon-btn" @click="formOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <div class="g2-dialog__body">
@@ -97,7 +103,10 @@ export const prerender = true;
     <div x-show="detail" x-cloak class="g2-overlay" @click.self="closeDetail()">
       <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" data-testid="v2-eval-datasets-detail">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="detail?.dataset?.name || ''"></h2>
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="detail?.dataset?.name || ''"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('detail')" data-testid="v2-eval-datasets-detail-help" :aria-label="helpTitle('detail')" :title="helpTitle('detail')">ℹ</button>
+          </div>
           <button type="button" class="g2-icon-btn" @click="closeDetail()" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <div class="g2-dialog__body" x-show="detail">
@@ -150,7 +159,10 @@ export const prerender = true;
     <div x-show="publishOpen" x-cloak class="g2-overlay" @click.self="publishOpen = false">
       <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" data-testid="v2-eval-datasets-publish-form">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="t('eval.publishTitle', 'Import & publish — {name}', { name: publishTarget?.name || '' })"></h2>
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="t('eval.publishTitle', 'Import & publish — {name}', { name: publishTarget?.name || '' })"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('publish')" data-testid="v2-eval-datasets-publish-help" :aria-label="helpTitle('publish')" :title="helpTitle('publish')">ℹ</button>
+          </div>
           <button type="button" class="g2-icon-btn" @click="publishOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <div class="g2-dialog__body">
@@ -222,7 +234,10 @@ export const prerender = true;
     <div x-show="rowsOpen" x-cloak class="g2-overlay" @click.self="rowsOpen = false">
       <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" data-testid="v2-eval-datasets-rows-dialog">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="t('eval.rowsTitle', 'Rows — v{v}', { v: rowsVersion?.version ?? '' })"></h2>
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="t('eval.rowsTitle', 'Rows — v{v}', { v: rowsVersion?.version ?? '' })"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('rows')" data-testid="v2-eval-datasets-rows-help" :aria-label="helpTitle('rows')" :title="helpTitle('rows')">ℹ</button>
+          </div>
           <button type="button" class="g2-icon-btn" @click="rowsOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <div class="g2-dialog__body">
@@ -257,11 +272,79 @@ export const prerender = true;
         </div>
       </div>
     </div>
+    <!-- Shared help modal -->
+    <div
+      x-show="helpSec"
+      x-cloak
+      class="g2-overlay"
+      @click.self="closeHelp()"
+      @keydown.escape.window="helpSec && closeHelp()"
+      data-testid="v2-eval-datasets-help-modal"
+    >
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="eval-datasets-help-title">
+        <header class="g2-dialog__header">
+          <h2 id="eval-datasets-help-title" class="g2-dialog__title" x-text="helpTitle()"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeHelp()" data-i18n-aria="common.close" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="helpMeta()">
+          <template x-for="(para, pi) in (helpMeta()?.intros || [])" :key="'i'+pi">
+            <p class="g2-dialog__text" x-text="t(para.key, para.fallback || '')"></p>
+          </template>
+          <ul class="g2-help-list">
+            <template x-for="(f, fi) in (helpMeta()?.fields || [])" :key="'f'+fi">
+              <li>
+                <strong x-text="t(f.labelKey, f.label || '')"></strong>
+                <span> — </span>
+                <span x-text="t(f.textKey, f.fallback || '')"></span>
+              </li>
+            </template>
+          </ul>
+          <p class="g2-dialog__text g2-cell-muted" x-show="helpMeta()?.noteKey" x-text="t(helpMeta()?.noteKey, helpMeta()?.noteFallback || '')"></p>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn g2-btn--primary" @click="closeHelp()" data-testid="v2-eval-datasets-help-close" x-text="t('common.close', 'Close')"></button>
+        </footer>
+      </div>
+    </div>
   </div>
 
   <script is:inline>
     document.addEventListener('alpine:init', () => {
       window.Alpine.data('g2EvalDatasets', () => ({
+        helpSec: null,
+        helpCatalog: {
+          page: {
+            titleKey: 'eval.helpDatasetsTitle', title: 'About Eval datasets',
+            intros: [{ key: 'eval.helpDatasetsIntro', fallback: 'Versioned golden sets: each import creates a new immutable version (v1, v2…) with its own stage and tag.' }],
+            fields: [
+              { labelKey: 'eval.importPublish', label: 'Import', textKey: 'eval.helpDatasetsImport', fallback: 'opens an immutable new version from CSV or JSONL.' },
+              { labelKey: 'eval.exportCsv', label: 'Export CSV / JSONL', textKey: 'eval.helpDatasetsExport', fallback: 'downloads an existing version for portability or versioning.' },
+              { labelKey: 'eval.createSuiteHint', label: 'Create suite', textKey: 'eval.helpDatasetsSuite', fallback: 'jumps to Eval suites prefiltered by this dataset.' },
+            ],
+            noteKey: 'eval.helpDatasetsNote', noteFallback: 'Suites pin a specific version or follow the latest published one.',
+          },
+          form: {
+            titleKey: 'eval.helpDatasetsFormTitle', title: 'Dataset form',
+            intros: [{ key: 'eval.helpDatasetsFormIntro', fallback: 'A dataset is just a name and description; the golden cases are added by importing CSV/JSONL.' }],
+          },
+          detail: {
+            titleKey: 'eval.helpDatasetsDetailTitle', title: 'Dataset detail',
+            intros: [{ key: 'eval.helpDatasetsDetailIntro', fallback: 'Every import creates a version. Stage: seed, traces or curated. Tag is free-form (e.g. v1.0-es).' }],
+          },
+          publish: {
+            titleKey: 'eval.helpDatasetsPublishTitle', title: 'Import & publish',
+            intros: [{ key: 'eval.helpDatasetsPublishIntro', fallback: 'Upload CSV/JSONL to create a new version of the dataset.' }],
+            fields: [
+              { labelKey: 'eval.stage', label: 'Stage', textKey: 'eval.helpDatasetsPublishStage', fallback: 'seed (raw traces), traces (natural), curated (hand-tuned).' },
+              { labelKey: 'eval.tag', label: 'Tag', textKey: 'eval.helpDatasetsPublishTag', fallback: 'Optional label to reference this version (e.g. prod-2026-01).' },
+            ],
+          },
+          rows: {
+            titleKey: 'eval.helpDatasetsRowsTitle', title: 'Rows',
+            intros: [{ key: 'eval.helpDatasetsRowsIntro', fallback: 'The cases of a version: each row has a query and an expected answer for the judge.' }],
+          },
+        },
+
         loading: true,
         saving: false,
         items: [],
@@ -289,6 +372,17 @@ export const prerender = true;
 
         t(key, fallback, params) {
           return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
+        openHelp(sec) { this.helpSec = sec; },
+        closeHelp() { this.helpSec = null; },
+        helpMeta(sec) {
+          const id = sec || this.helpSec;
+          return (id && this.helpCatalog[id]) || null;
+        },
+        helpTitle(sec) {
+          const m = this.helpMeta(sec);
+          if (!m) return this.t('common.help', 'Help');
+          return this.t(m.titleKey, m.title || 'Help');
         },
         get filtered() {
           const q = (this.q || '').trim().toLowerCase();
@@ -571,4 +665,30 @@ export const prerender = true;
       }));
     });
   </script>
+  <style is:global>
+    .g2-page__head-main { min-width: 0; }
+    .g2-page__title-row { display: flex; align-items: center; gap: 0.45rem; }
+    .g2-dialog__title-row { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+    .g2-sec__title-row { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+    .g2-help-btn {
+      width: 1.45rem; height: 1.45rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      flex-shrink: 0; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--g2-brand);
+      border: 1px solid color-mix(in srgb, var(--g2-brand) 45%, var(--g2-border));
+      background: color-mix(in srgb, var(--g2-brand) 12%, transparent);
+    }
+    .g2-help-btn:hover {
+      color: var(--g2-brand);
+      background: color-mix(in srgb, var(--g2-brand) 22%, transparent);
+      border-color: var(--g2-brand);
+    }
+    .g2-help-list {
+      margin: 0.75rem 0 0; padding-left: 1.1rem;
+      display: flex; flex-direction: column; gap: 0.55rem;
+      font-size: 0.875rem; color: var(--g2-text-2); line-height: 1.4;
+    }
+    .g2-help-list strong { color: var(--g2-text-1); font-weight: 600; }
+  </style>
+
 </V2Layout>

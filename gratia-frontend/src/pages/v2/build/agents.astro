@@ -10,8 +10,11 @@ export const prerender = true;
   <!-- Agents v2 — agentes configurables con LLM, orquestación, tools y knowledge. -->
   <div class="g2-page" x-data="g2Agents()" x-init="load()">
     <header class="g2-page__header">
-      <div>
-        <h1 class="g2-page__title" data-i18n="common.agents"><span data-i18n="common.agents">Agents</span></h1>
+      <div class="g2-page__head-main">
+        <div class="g2-page__title-row">
+          <h1 class="g2-page__title" data-i18n="common.agents"><span data-i18n="common.agents">Agents</span></h1>
+          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-agents-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
+        </div>
         <p class="g2-page__sub" data-i18n="agents.subtitle"><span data-i18n="agents.subtitle">Configure AI agents, their LLM bindings, tools and knowledge.</span></p>
       </div>
       <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-agents-new">
@@ -149,7 +152,10 @@ export const prerender = true;
     <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="modalOpen = false">
       <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" :aria-label="t('agents.formAria', 'Agent form')">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="editing ? t('common.editAgent', 'Edit agent') : (duplicating ? t('common.duplicateAgent', 'Duplicate agent') : t('common.newAgent', 'New agent'))"></h2>
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="editing ? t('common.editAgent', 'Edit agent') : (duplicating ? t('common.duplicateAgent', 'Duplicate agent') : t('common.newAgent', 'New agent'))"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('form')" data-testid="v2-agents-form-help" :aria-label="helpTitle('form')" :title="helpTitle('form')">ℹ</button>
+          </div>
           <button type="button" class="g2-icon-btn" @click="modalOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <form class="g2-dialog__body" @submit.prevent="save()">
@@ -436,7 +442,10 @@ export const prerender = true;
     <div x-show="deleteTarget" x-cloak class="g2-overlay" @click.self="deleteTarget = null">
       <div class="g2-dialog g2-dialog--sm" role="alertdialog" :aria-label="t('agents.deleteTitle', 'Delete agent')">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="t('agents.deleteTitle', 'Delete agent')"></h2>
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="t('agents.deleteTitle', 'Delete agent')"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('delete')" data-testid="v2-agents-delete-help" :aria-label="helpTitle('delete')" :title="helpTitle('delete')">ℹ</button>
+          </div>
           <button type="button" class="g2-icon-btn" @click="deleteTarget = null" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <div class="g2-dialog__body">
@@ -451,13 +460,86 @@ export const prerender = true;
         </footer>
       </div>
     </div>
+    <!-- Shared help modal -->
+    <div
+      x-show="helpSec"
+      x-cloak
+      class="g2-overlay"
+      @click.self="closeHelp()"
+      @keydown.escape.window="helpSec && closeHelp()"
+      data-testid="v2-agents-help-modal"
+    >
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="agents-help-title">
+        <header class="g2-dialog__header">
+          <h2 id="agents-help-title" class="g2-dialog__title" x-text="helpTitle()"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeHelp()" data-i18n-aria="common.close" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="helpMeta()">
+          <template x-for="(para, pi) in (helpMeta()?.intros || [])" :key="'i'+pi">
+            <p class="g2-dialog__text" x-text="t(para.key, para.fallback || '')"></p>
+          </template>
+          <ul class="g2-help-list">
+            <template x-for="(f, fi) in (helpMeta()?.fields || [])" :key="'f'+fi">
+              <li>
+                <strong x-text="t(f.labelKey, f.label || '')"></strong>
+                <span> — </span>
+                <span x-text="t(f.textKey, f.fallback || '')"></span>
+              </li>
+            </template>
+          </ul>
+          <p class="g2-dialog__text g2-cell-muted" x-show="helpMeta()?.noteKey" x-text="t(helpMeta()?.noteKey, helpMeta()?.noteFallback || '')"></p>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn g2-btn--primary" @click="closeHelp()" data-testid="v2-agents-help-close" x-text="t('common.close', 'Close')"></button>
+        </footer>
+      </div>
+    </div>
+  </div>
   </div>
 
   <script is:inline>
     document.addEventListener('alpine:init', () => {
       window.Alpine.data('g2Agents', () => ({
+        helpSec: null,
+        helpCatalog: {
+          page: {
+            titleKey: 'agents.helpPageTitle', title: 'About Agents',
+            intros: [{ key: 'agents.helpPageIntro', fallback: 'Configure AI agents: their LLM binding, system prompt, tools and knowledge grounding.' }],
+            fields: [
+              { labelKey: 'common.newAgent', label: 'New agent', textKey: 'agents.helpNew', fallback: 'creates an agent with an LLM binding, optional knowledge and tools.' },
+              { labelKey: 'common.duplicateAgent', label: 'Duplicate', textKey: 'agents.helpDuplicate', fallback: 'copies config into a new agent — new LLM binding from a clean slate.' },
+              { labelKey: 'agents.deleteTitle', label: 'Delete', textKey: 'agents.helpDelete', fallback: 'removes the agent and its runs; chat sessions that reference it are affected.' },
+            ],
+            noteKey: 'agents.helpNote', noteFallback: 'Agents appear across Build, Operate and end-user chat; keep descriptions useful for discovery.',
+          },
+          form: {
+            titleKey: 'agents.helpFormTitle', title: 'Agent form',
+            intros: [{ key: 'agents.helpFormIntro', fallback: 'Define identity, LLM binding, system prompt, tools, knowledge and memory settings.' }],
+            fields: [
+              { labelKey: 'common.tools', label: 'Tools', textKey: 'agents.helpFormTools', fallback: 'platform tools (MCP, API, SQL, RAG) exposed to the agent.' },
+              { labelKey: 'common.knowledge', label: 'Knowledge', textKey: 'agents.helpFormKnowledge', fallback: 'knowledge bases used for retrieval grounding.' },
+              { labelKey: 'agents.memory', label: 'Memory', textKey: 'agents.helpFormMemory', fallback: 'session memory persistence (DB-backed) and context window handling.' },
+            ],
+          },
+          delete: {
+            titleKey: 'agents.helpDeleteTitle', title: 'Delete agent',
+            intros: [{ key: 'agents.helpDeleteIntro', fallback: 'Permanently removes the agent. Scheduled runs or webhooks referencing it will fail.' }],
+          },
+        },
+
         t(key, fallback, params) {
           return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
+        openHelp(sec) { this.helpSec = sec; },
+        closeHelp() { this.helpSec = null; },
+        helpMeta(sec) {
+          const id = sec || this.helpSec;
+          return (id && this.helpCatalog[id]) || null;
+        },
+        helpTitle(sec) {
+          const m = this.helpMeta(sec);
+          if (!m) return this.t('common.help', 'Help');
+          return this.t(m.titleKey, m.title || 'Help');
         },
         agents: [],
         llms: [],
@@ -1086,4 +1168,30 @@ export const prerender = true;
     .g2-field__hint { font-size: 0.8rem; color: var(--g2-muted, #8a8a92); }
     .g2-table th:first-child, .g2-table td:first-child { width: 28px; }
   </style>
+  <style is:global>
+    .g2-page__head-main { min-width: 0; }
+    .g2-page__title-row { display: flex; align-items: center; gap: 0.45rem; }
+    .g2-dialog__title-row { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+    .g2-sec__title-row { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+    .g2-help-btn {
+      width: 1.45rem; height: 1.45rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      flex-shrink: 0; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--g2-brand);
+      border: 1px solid color-mix(in srgb, var(--g2-brand) 45%, var(--g2-border));
+      background: color-mix(in srgb, var(--g2-brand) 12%, transparent);
+    }
+    .g2-help-btn:hover {
+      color: var(--g2-brand);
+      background: color-mix(in srgb, var(--g2-brand) 22%, transparent);
+      border-color: var(--g2-brand);
+    }
+    .g2-help-list {
+      margin: 0.75rem 0 0; padding-left: 1.1rem;
+      display: flex; flex-direction: column; gap: 0.55rem;
+      font-size: 0.875rem; color: var(--g2-text-2); line-height: 1.4;
+    }
+    .g2-help-list strong { color: var(--g2-text-1); font-weight: 600; }
+  </style>
+
 </V2Layout>
