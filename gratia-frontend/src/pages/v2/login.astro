@@ -53,12 +53,12 @@ window.__i18nData = {
         <img class="g2-login__avatar" data-gm-brand-avatar alt="" width="44" height="44" hidden />
         <div class="g2-login__avatar g2-login__avatar--fallback" data-gm-brand-fallback aria-hidden="true">G</div>
         <span class="g2-login__name" data-gm-brand-name>GratiaMesh</span>
-        <span class="g2-login__tag">v2</span>
+        <span class="g2-login__tag">Console</span>
       </div>
 
       <form class="g2-login__card" @submit.prevent="doLogin" data-testid="v2-login-card" novalidate>
         <h1 class="g2-login__title" data-i18n="login.title"><span data-i18n="login.title">Sign in</span></h1>
-        <p class="g2-login__subtitle" data-i18n="login.subtitle"><span data-i18n="login.subtitle">Continue to the GratiaMesh v2 admin</span></p>
+        <p class="g2-login__subtitle" data-i18n="login.subtitle"><span data-i18n="login.subtitle">Continue to Gratia Console</span></p>
 
         <label class="g2-field">
           <span class="g2-field__label" data-i18n="login.email"><span data-i18n="login.email">Email</span></span>
@@ -101,8 +101,6 @@ window.__i18nData = {
           <span x-show="!loading" data-i18n="login.submit"><span data-i18n="login.submit">Sign in</span></span>
           <span x-show="loading" class="g2-login__spinner" aria-hidden="true"></span>
         </button>
-
-        <a href="/login" class="g2-login__legacy" data-i18n="login.legacy"><span data-i18n="login.legacy">← Use the v1 admin</span></a>
       </form>
 
       <!-- Health status (info) -->
@@ -260,8 +258,6 @@ window.__i18nData = {
         animation: g2-spin 0.7s linear infinite;
       }
       @keyframes g2-spin { to { transform: rotate(360deg); } }
-      .g2-login__legacy { text-align: center; font-size: 0.8rem; color: var(--g2-text-2); text-decoration: none; }
-      .g2-login__legacy:hover { color: var(--g2-text-1); }
       .g2-login__health { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; color: var(--g2-text-2); }
       .g2-health-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--g2-text-3); }
       .g2-health-dot.ok { background: var(--g2-success); }

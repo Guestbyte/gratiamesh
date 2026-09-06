@@ -1,18 +1,18 @@
 ---
-/** Legacy /chat → /playground (preserve query string). */
+/** Legacy admin route → Console (/v2/build/playground/). */
 export const prerender = true;
 ---
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="refresh" content="0;url=/playground/" />
+    <meta http-equiv="refresh" content="0;url=/v2/build/playground/" />
     <title>Redirecting…</title>
     <script is:inline>
-      location.replace('/playground/' + location.search + location.hash);
+      location.replace('/v2/build/playground/' + location.search + location.hash);
     </script>
   </head>
   <body>
-    <p><a href="/playground/">Continue to PlayGround</a></p>
+    <p><a href="/v2/build/playground/">Continue to Console</a></p>
   </body>
 </html>

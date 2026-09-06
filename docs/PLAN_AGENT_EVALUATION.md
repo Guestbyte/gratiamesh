@@ -91,7 +91,7 @@ Evitar **"experiment"** como nombre principal (ambiguo con A/B genérico).
 | Activo | Ubicación | Notas |
 |--------|-----------|-------|
 | **Eval datasets / suites / runs (MVP)** | `migrations/00072–00075`, `queries/eval_*.sql`, `internal/eval/`, `handlers/eval_*.go`, `jobs/worker_eval_run.go` | Batch agent eval, judges, compare, schedule, soft gate |
-| UI Operate Evaluation | `/v2/operate/eval-{datasets,suites,runs}` | i18n EN/ES · E2E `e2e/v2/operate-eval.spec.ts` |
+| UI Operate Evaluation | `/v2/operate/eval-{datasets,suites,runs}` | i18n EN/ES · E2E `e2e/console/operate-eval.spec.ts` |
 | Harness retrieval `precision@k` | `internal/retrieval/eval_harness.go` | Complementario (solo RAG retrieval) |
 | Corpus golden Acme | `fixtures/golden/` | Fuente de casos; importable a Eval Dataset |
 | `usage_log` `source=eval` | handlers + SQL | Tokens/coste por caso de eval |
@@ -379,7 +379,7 @@ Import **API** acepta: JSONL, JSON array, CSV (`query`, `expected_answer`, `expe
 - [x] Segunda run → `comparison` vs `last_success` (misma suite + misma dataset version).
 - [x] Schedule presets (`15m|1h|6h|24h`) + `next_run_at` ticker (`schedule_eval.go`).
 - [x] `usage_log` con `source=eval` en worker.
-- [x] E2E Operate: `gratia-frontend/e2e/v2/operate-eval.spec.ts` (6 passed).
+- [x] E2E Operate: `gratia-frontend/e2e/console/operate-eval.spec.ts` (6 passed).
 - [x] Soft gate: `evalWarning` en agente vinculado si `pass_rate < pass_rate_min`.
 - [x] Smoke LLM compare (Demo Math prompt × 3 modelos; judge `contains` primary).
 

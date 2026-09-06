@@ -76,7 +76,7 @@ GRATIA_URL=https://gratiamesh.prod.local ./scripts/smoke-prod-local.sh
 | 6 | Sandbox command | `POST .../commands/{commandId}/test` e.g. `add` → `sum` |
 | 7 | Chat agent | `POST /v1/chat/completions` `model=agent:poc-echo` (tool add) |
 | 8 | Chat assistant | `model=agent:gratia-assistant` asking for `gm_health` |
-| 9 | UI | `/v2/build/agents/`, `/tools/`, `/admin/sandboxes/` → 200 |
+| 9 | UI | `/v2/build/agents/`, `/v2/build/tools/`, `/v2/build/sandboxes/` → 200 |
 
 ### Cookie helpers
 

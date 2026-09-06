@@ -69,6 +69,13 @@ func (s *Server) registerSystemRoutes(deps routeDeps) {
 			http.NotFound(w, r)
 			return
 		}
+		if target, ok := legacyAdminUIRedirect(r.URL.Path); ok {
+			if q := r.URL.RawQuery; q != "" {
+				target = target + "?" + q
+			}
+			http.Redirect(w, r, target, http.StatusFound)
+			return
+		}
 		fileServer.ServeHTTP(w, r)
 	})
 

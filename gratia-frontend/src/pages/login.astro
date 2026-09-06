@@ -1,87 +1,18 @@
 ---
-import AuthLayout from '@layouts/AuthLayout.astro';
-import Button from '@components/ui/Button.astro';
-import i18nRaw from '@lib/i18n-inline.js?raw';
-
+/** Legacy admin route → Console (/v2/login/). */
 export const prerender = true;
 ---
-
-<AuthLayout title="Login">
-  <div class="flex flex-col items-center w-full max-w-md">
-    <div class="card w-full p-8 shadow-lg" data-testid="login-card">
-    <div class="flex items-center justify-center gap-3 mb-2">
-      <img
-        class="w-10 h-10 rounded-lg object-cover shrink-0"
-        data-gm-brand-avatar
-        alt=""
-        width="40"
-        height="40"
-        hidden
-      />
-      <div
-        class="w-10 h-10 rounded-lg flex items-center justify-center font-bold text-lg text-white shrink-0"
-        style="background: var(--accent)"
-        data-gm-brand-fallback
-        aria-hidden="true"
-      >
-        G
-      </div>
-      <span class="text-xl font-bold tracking-tight" style="color: var(--accent)" data-gm-brand-name>GratiaMesh</span>
-    </div>
-    <p class="text-center text-sm text-gm-steel mb-6">Sign in to continue</p>
-
-    <form id="login-form" class="space-y-4">
-      <div>
-        <label class="form-label block mb-1 text-xs font-semibold uppercase tracking-wide text-gm-steel" for="email">
-          Email
-        </label>
-        <input
-          type="text"
-          id="email"
-          name="email"
-          class="form-input w-full"
-          placeholder="Email or username"
-          autocomplete="username"
-          required
-          data-testid="login-email"
-        />
-      </div>
-      <div>
-        <label class="form-label block mb-1 text-xs font-semibold uppercase tracking-wide text-gm-steel" for="password">
-          Password
-        </label>
-        <input
-          type="password"
-          id="password"
-          name="password"
-          class="form-input w-full"
-          placeholder="Password"
-          autocomplete="current-password"
-          required
-          data-testid="login-password"
-        />
-      </div>
-      <p id="login-error" class="text-sm hidden" style="color: var(--danger)" role="alert" data-testid="login-error"></p>
-      <Button type="submit" variant="primary" class="w-full justify-center" data-testid="login-submit">
-        Sign in
-      </Button>
-    </form>
-    </div>
-  </div>
-
-  <div class="fixed bottom-4 left-0 right-0 flex justify-center gap-3 text-xs font-medium text-gm-steel" id="system-health">
-    <span class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface border border-[var(--border)]" id="health-api">
-      <span class="w-2 h-2 rounded-full bg-gm-steel" id="dot-api"></span> API
-    </span>
-    <span class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface border border-[var(--border)]" id="health-db">
-      <span class="w-2 h-2 rounded-full bg-gm-steel" id="dot-db"></span> DB
-    </span>
-    <span class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface border border-[var(--border)]" id="health-bifrost">
-      <span class="w-2 h-2 rounded-full bg-gm-steel" id="dot-bifrost"></span> LLM Gateway
-    </span>
-  </div>
-
-  <script is:inline set:html={i18nRaw} />
-  <script src="/lib/common.js" is:inline></script>
-  <script src="/lib/login/page.js" is:inline></script>
-</BaseLayout>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="refresh" content="0;url=/v2/login/" />
+    <title>Redirecting…</title>
+    <script is:inline>
+      location.replace('/v2/login/' + location.search + location.hash);
+    </script>
+  </head>
+  <body>
+    <p><a href="/v2/login/">Continue to Console</a></p>
+  </body>
+</html>

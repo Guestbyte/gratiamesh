@@ -106,7 +106,7 @@ No hace falta runtime especial del assistant: sigue siendo agente leaf + tools p
 | `public/lib/v2/assistant-widget.js` | Alpine `g2AssistantWidget`: gate, session, send, tools UI, attachments |
 | `src/styles/gratia-v2-*.css` | FAB + panel + thread compacto |
 | `i18n-en.json` / `i18n-es.json` | Claves `assistantWidget.*` |
-| `e2e/v2/assistant-widget.spec.ts` | Gate hidden / FAB visible / open / send smoke (mock o env con LLM) |
+| `e2e/console/assistant-widget.spec.ts` | Gate hidden / FAB visible / open / send smoke (mock o env con LLM) |
 | Playground list (ajuste mínimo) | Excluir sesiones `source=admin-assistant-widget` para no mezclar listas |
 
 **Prohibido en este feature:** importar o deep-link a `playground.astro` / “Open in Playground”.
@@ -148,7 +148,7 @@ Si el admin deshabilita el agente o quita el LLM: ocultar FAB en el siguiente pr
 > `GET /api/v1/agents/by-indicator/{indicator}` y el handler del widget
 > (`internal/handlers/platform_assistant.go`, `public/lib/v2/assistant-widget.js`,
 > markup en `V2Layout.astro`, estilos en `gratia-v2-shell.css`, i18n EN/ES,
-> E2E `e2e/v2/assistant-widget.spec.ts`).
+> E2E `e2e/console/assistant-widget.spec.ts`).
 
 ### Fase A — Backend aislamiento sesión
 
@@ -165,7 +165,7 @@ Si el admin deshabilita el agente o quita el LLM: ocultar FAB en el siguiente pr
 2. Alpine widget: gate + open/close + empty state. ✅
 3. Montaje en `V2Layout`. ✅
 4. i18n EN/ES. ✅
-5. E2E: FAB ausente si no admin / no llm; presente si ready (fixture). ✅ (`e2e/v2/assistant-widget.spec.ts`)
+5. E2E: FAB ausente si no admin / no llm; presente si ready (fixture). ✅ (`e2e/console/assistant-widget.spec.ts`)
 
 **Verificación:** `make frontend-embed`; smoke visual en `/v2/…`.
 
@@ -176,7 +176,7 @@ Si el admin deshabilita el agente o quita el LLM: ocultar FAB en el siguiente pr
 3. Tools / thinking / tokens **internos** (no se renderizan en la vista del widget). ✅
 4. Attachments imagen. ✅ — funciona end-to-end cuando `gratia-assistant` usa un LLM multimodal (ver §12)
 5. Render **Markdown** en mensajes del asistente (tablas, headings, bold, código, listas) — renderer seguro local `md()` en el widget. ✅
-6. E2E UI (FAB / panel / close) ✅ (`e2e/v2/assistant-widget.spec.ts`, 4 passed). Send con LLM real / adjuntos: smoke manual (depende de LLM en CI).
+6. E2E UI (FAB / panel / close) ✅ (`e2e/console/assistant-widget.spec.ts`, 4 passed). Send con LLM real / adjuntos: smoke manual (depende de LLM en CI).
 
 **Verificación:** conversación multi-turno con `gm_health` / `gm_list_agents`. Tools/tokens/latencia **no** se muestran en la vista (solo internamente). Tablas del health se renderizan como `<table>` en el widget.
 
@@ -218,7 +218,7 @@ Si el admin deshabilita el agente o quita el LLM: ocultar FAB en el siguiente pr
 | Nivel | Caso | Comando | Estado |
 |-------|------|---------|--------|
 | Unit (backend) | `sessionMetadataSource` extrae `source` de metadata jsonb (widget vs no-widget) | `go test ./internal/handlers/ -run TestSessionMetadataSource` | ✅ ok |
-| E2E (Playwright) | FAB visible para admin | `make test-e2e-targeted E2E_ARGS='e2e/v2/assistant-widget.spec.ts'` | ✅ 4 passed |
+| E2E (Playwright) | FAB visible para admin | `make test-e2e-targeted E2E_ARGS='e2e/console/assistant-widget.spec.ts'` | ✅ 4 passed |
 | E2E (Playwright) | Panel se abre y renderiza header actions | ídem | ✅ |
 | E2E (Playwright) | Panel se cierra con el botón close | ídem | ✅ |
 | Smoke manual | Send con LLM real + adjunto imagen + render de tabla markdown | curl `/agents/{id}/run` | ✅ (requiere LLM multimodal) |

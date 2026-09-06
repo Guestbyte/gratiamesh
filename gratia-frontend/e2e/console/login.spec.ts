@@ -1,18 +1,18 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('v2 login', () => {
+test.describe('console login', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test.beforeEach(async ({ page }) => {
     await page.goto('/v2/login');
   });
 
-  test('loads the v2 login form', async ({ page }) => {
+  test('loads the login form', async ({ page }) => {
     await expect(page.getByTestId('v2-login-card')).toBeVisible();
     await expect(page.getByTestId('v2-login-email')).toBeVisible();
     await expect(page.getByTestId('v2-login-password')).toBeVisible();
     await expect(page.getByTestId('v2-login-submit')).toHaveText('Sign in');
-    await expect(page.getByText('← Use the v1 admin')).toBeVisible();
+    await expect(page.getByText(/Use the v1 admin/i)).toHaveCount(0);
   });
 
   test('rejects invalid credentials', async ({ page }) => {

@@ -1,106 +1,25 @@
-# GratiaMesh v2 — Plan de UI Administrativa
+# Gratia Console — Plan de UI Administrativa
 
-> **Versión**: 1.1  
-> **Actualizado**: 2026-08-25  
-> **Estado**: **v2 en implementación activa** (coexiste con v1). Shell Alpine.js + tokens CSS `--g2-*` (corporate dense). Framework: Astro 5 static + vanilla/Alpine + Tailwind CSS v4 (sin React en cliente).
+> **Versión**: 1.2  
+> **Actualizado**: 2026-09-07  
+> **Estado**: **Gratia Console** es la única UI admin (antes “v2”). Rutas legacy redirigen a `/v2/…` (stubs Astro + redirects Go). E2E: `e2e/console/`. End-user: `/app/*`.
 
 ---
 
-## 0. Estado de implementación (2026-08-25)
-
-### Información arquitectura v2
+## 0. Estado de implementación (2026-09-07)
 
 | Eje | Decisión |
 |-----|----------|
-| URL base | `/v2/…` (login `/v2/login`) |
-| IA navegación | **Build** · **Discover** · **Operate** · **Manage** (+ overview por área) |
-| Interactividad | Alpine.js (`x-data`) en páginas; sin SPA framework |
-| Tokens | Prefijo `--g2-*` / clases `g2-*` (design system corporate) |
-| Confirmaciones | `window.sofiaConfirm` vía `AppConfirmDialog` / `ConfirmDialog` |
-| v1 | Sigue en `/admin/…`, `/agents`, etc. Migración gradual; E2E históricos en v1 |
-
-### Páginas v2 presentes (`gratia-frontend/src/pages/v2/`)
-
-| Área | Rutas |
-|------|--------|
-| Shell | `index`, `login` |
-| Build | `overview`, `agents`, `models`, `tools`, `sandboxes`, `playground`, `data-agents` |
-| Discover | `overview`, `knowledge`, `datasources`, `data-retrievers` |
-| Operate | `overview`, `jobs`, `metrics`, `dlq` |
-| Manage | `overview`, `users`, `settings` |
-
-**Sandboxes v2** (`/v2/build/sandboxes`): CRUD, commands, publish/deploy/stop/restart, test, logs, runtime %, bulk delete, `sofiaConfirm`. Paridad funcional cercana a `/admin/sandboxes`. Lógica Alpine en `public/lib/v2/sandboxes.js`.
-
-**Playground v2**: sesiones agent/model, tools panel, delete conversation, deep-link edit agent/model.
-
-### Tamaño v1 vs v2 (2026-08-25)
-
-| Superficie | LOC aprox. | Notas |
-|------------|------------|--------|
-| Páginas v2 (`src/pages/v2/**`) | ~10.2k (tras extract) | Antes ~13.5k con Alpine inline en `.astro` |
-| Páginas v1 (`src/pages` excl. v2) | ~4.7k | Markup fino |
-| Lógica v1 (`public/lib/**/page.js`) | ~12.5k | Imperativo DOM |
-| Lógica v2 (`public/lib/v2/*.js`) | ~3.5k (+ resto aún en `.astro`) | Alpine `Alpine.data` |
-| E2E v2 | `e2e/v2/*.spec.ts` (~20 ficheros) | Antes monolito `e2e/v2.spec.ts` ~1257 |
-
-**Conclusión:** v2 no es intrínsecamente “más código” que v1+lib; el efecto Alpine es **colocar markup + estado en el mismo `.astro`**, lo que infla la página vista sola. Separar a `public/lib/v2/` (mismo patrón que v1 `page.js`) reduce el `.astro` sin cambiar comportamiento. Alpine añade algo de verbosidad (`x-show`/`x-text`) vs DOM manual, pero el diferencial grande era la **colocation**, no Alpine per se.
-
-### Refactor estructura (2026-08-25)
-
-| Antes | Después |
-|-------|---------|
-| `e2e/v2.spec.ts` monolito | `e2e/v2/{login,shell,build-*,discover-*,operate-*,manage-*}.spec.ts` + `_helpers.ts` |
-| `sandboxes.astro` ~2350 | ~920 + `public/lib/v2/sandboxes.js` |
-| `knowledge.astro` ~1980 | ~693 + `public/lib/v2/knowledge.js` |
-| `models.astro` ~1218 | ~578 + `public/lib/v2/models.js` |
-| `V2Layout.astro` ~967 | ~523 + `public/lib/v2/shell.js` + `src/styles/gratia-v2-shell.css` |
-
-### i18n EN/ES (avance 2026-08-25)
-
-Runtime: `src/lib/i18n-v2.js` + `i18n-en.json` / `i18n-es.json` (**991** claves, parity EN↔ES). Toggle EN/ES en shell (`gm-locale` + reload). Commits previos: `f3aa49f5`, `a09bce3f`, `597a665b` (E2E breadth).
-
-| Capa | Estado |
-|------|--------|
-| Shell (nav / rail / footer / Failed jobs map) | ✅ |
-| Home + overviews Build/Discover/Operate/Manage (KPIs, cards) | ✅ |
-| List chrome (títulos, CTAs Nuevo…, KPIs, filtros, bulk delete) | ✅ |
-| Sandboxes + Playground (copy + `sofiaConfirm`) | ✅ |
-| Formularios create/edit (knowledge S3/Drive/Git/graph, agents, models, tools, datasources, data-retrievers, settings) | ✅ |
-| E2E v2 sandboxes/playground + locale toggle + `#app-confirm-*` | ✅ (`e2e/v2.spec.ts`) |
-| E2E v2 breadth A/B/D/E/G (home locale, agents alertdialog, tools/knowledge sofiaConfirm, retrievers locale) | ✅ |
-| E2E v2 resto (models providers, datasources CRUD, jobs kinds/bulk, DLQ confirm, data-agents, graph tabs, playground attach, settings quotas) | ✅ 2026-08-25 |
-| E2E v2 split → `e2e/v2/*.spec.ts` | ✅ |
-| Extract Alpine → `public/lib/v2/{sandboxes,knowledge,models,shell}.js` | ✅ |
-| `<html lang>` + `document.title` por locale (`meta[name=gm-i18n-title]`) | ✅ |
-| Race `load()` sandboxes (generation token) | ✅ |
-| **Admin Assistant Widget** (FAB + chat rico con `gratia-assistant`; adjuntos imagen; render Markdown) | ✅ 2026-08-26 · E2E 4 passed · [`docs/ASSISTANT_WIDGET_PLAN.md`](../../docs/ASSISTANT_WIDGET_PLAN.md) |
-| Mobile rail polish | ⬜ |
-
-### Pendiente UI v2 (prioridad sugerida)
-
-1. **Retirada gradual v1** — gaps P0/P1 cerrados (knowledge mutations/add/extraction-config, users usage). Login v1 se mantiene por ahora.
-2. **UX polish residual** — mobile rail.
-3. ~~Users usage detail~~ ✅
-
-### Paridad funcional v1 → v2 (actualizado 2026-08-25)
-
-| Área | Estado |
-|------|--------|
-| DLQ `sofiaConfirm` + rail Operate → Failed jobs | ✅ |
-| Jobs pause/resume kinds | ✅ |
-| Data Agents página `/v2/build/data-agents` + rail | ✅ |
-| Playground attachments | ✅ |
-| Models → Providers (Bifrost) tab | ✅ |
-| Knowledge graph tabs + findings/DI | ✅ (nodes/edges CRUD, mutations, graphview, extraction-config) |
-| Settings FinOps defaults editables | ✅ |
-| Sandboxes invocations panel | ✅ |
-| Users usage detail | ✅ |
-
-**Criterio de retirada v1:** P0/P1 de paridad cerrado. Congelar features en v1; deprecar rutas legacy cuando E2E críticos vivan solo en `e2e/v2/`. Login puede seguir en `/login` hasta redirect explícito.
-
-Plan de tokens/corporate histórico: `.omo/plans/ui-corporate-design-system.md` (CSS v1). El shell v2 es la evolución operativa.
+| Nombre | **Gratia Console** |
+| URL | `/v2/…` (prefijo histórico) |
+| Legacy admin | Retirada ✅ |
+| E2E | `e2e/console/*.spec.ts` |
 
 ---
+
+> Secciones siguientes: diseño histórico. Sustituir “v2” por **Gratia Console**.
+
+
 ## 1. Principios de Diseño
 
 | Principio | Aplicación |
