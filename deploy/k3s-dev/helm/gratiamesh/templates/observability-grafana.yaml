@@ -401,6 +401,35 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /var/lib/grafana
+        # Keep Grafana admin password in sync with Helm Secret (values.observability.grafana.adminPassword).
+        - name: admin-pass-sync
+          image: "{{ .Values.observability.grafana.image.repository }}:{{ .Values.observability.grafana.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              DB=/var/lib/grafana/grafana.db
+              if [ ! -f "$DB" ]; then
+                echo "[admin-pass-sync] fresh PVC — Grafana will create admin from GF_SECURITY_ADMIN_PASSWORD"
+                exit 0
+              fi
+              if [ -z "${GF_SECURITY_ADMIN_PASSWORD:-}" ]; then
+                echo "[admin-pass-sync] empty password — skip"
+                exit 0
+              fi
+              grafana cli --homepath /usr/share/grafana admin reset-admin-password "$GF_SECURITY_ADMIN_PASSWORD"
+              echo "[admin-pass-sync] admin password synced from Secret"
+          env:
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gratiamesh.fullname" . }}-api-secret
+                  key: GF_SECURITY_ADMIN_PASSWORD
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/grafana
       containers:
         - name: grafana
           image: "{{ .Values.observability.grafana.image.repository }}:{{ .Values.observability.grafana.image.tag }}"

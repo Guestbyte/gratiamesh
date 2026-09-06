@@ -216,9 +216,24 @@ observability-up: ## Enable bundled Prometheus+Grafana (opt-in; syncs Official d
 	@$(KUBECONFIG_ENV) kubectl get cm $(RELEASE_NAME)-grafana-dashboards -n $(NAMESPACE) -o jsonpath='{.data}' \
 	  | $(REPO_ROOT)/deploy/observability/scripts/verify-official-dashboards-cm.py
 	@echo "Grafana: https://grafana.gratiamesh.local  (user: admin)"
-	@echo "Official: Overview, CISO, FinOps, Education, Data Engineer, Agent"
+	@echo "Official: Overview, Security & Audit, FinOps, Education, Data Engineer, Agent"
 	@echo "Add host if needed: make hosts-add"
 	@echo "Docs: docs/PLAN_PROMETHEUS_GRAFANA.md · docs/OPERATIONS.md § Prometheus/Grafana"
+	@echo "Grafana password: Helm observability.grafana.adminPassword · Settings → Observability · make observability-grafana-reset-password"
+
+.PHONY: observability-grafana-reset-password
+observability-grafana-reset-password: ## Force-sync Grafana admin password from Secret (cli + rollout)
+	@echo "==> Resetting Grafana admin password from Secret GF_SECURITY_ADMIN_PASSWORD..."
+	@PASS=$$($(KUBECONFIG_ENV) kubectl get secret $(RELEASE_NAME)-api-secret -n $(NAMESPACE) -o jsonpath='{.data.GF_SECURITY_ADMIN_PASSWORD}' | base64 -d); \
+	if [ -z "$$PASS" ]; then echo "ERROR: GF_SECURITY_ADMIN_PASSWORD missing (enable observability and set observability.grafana.adminPassword)" >&2; exit 1; fi; \
+	POD=$$($(KUBECONFIG_ENV) kubectl get pods -n $(NAMESPACE) -l app.kubernetes.io/component=grafana --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}'); \
+	if [ -z "$$POD" ]; then echo "ERROR: no running Grafana pod" >&2; exit 1; fi; \
+	$(KUBECONFIG_ENV) kubectl exec -n $(NAMESPACE) "$$POD" -c grafana -- \
+	  grafana cli --homepath /usr/share/grafana admin reset-admin-password "$$PASS"
+	@echo "==> Rolling Grafana to re-run admin-pass-sync init..."
+	@$(KUBECONFIG_ENV) kubectl rollout restart deployment/$(RELEASE_NAME)-grafana -n $(NAMESPACE)
+	@$(KUBECONFIG_ENV) kubectl rollout status deployment/$(RELEASE_NAME)-grafana -n $(NAMESPACE) --timeout=180s
+	@echo "==> Done. Login: admin / (Secret password). Also shown in Settings → Observability."
 
 .PHONY: observability-down
 observability-down: ## Disable bundled Prometheus+Grafana (keeps PVCs until helm uninstall / pvc delete)

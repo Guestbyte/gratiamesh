@@ -86,6 +86,7 @@ help: check-go
 	@echo "  make observability-up  Enable Prometheus+Grafana (k3s-dev)"
 	@echo "  make observability-down Disable observability stack"
 	@echo "  make observability-sync-dashboards  Regen Official Grafana JSON + sync to Helm files"
+	@echo "  make observability-grafana-reset-password  Sync Helm admin password into Grafana"
 	@echo "  make test-e2e          Playwright (k3s port-forward :8080)"
 	@echo "  make test-all          lint + Go tests + frontend-embed + E2E"
 	@echo "  make verify-release    test-all + build + docker-build + docker-smoke"
@@ -159,11 +160,16 @@ mcp-poc-delete:
 mcp-poc-logs:
 	$(MAKE_CMD) -C $(K3S_DEV) mcp-poc-logs
 
+.PHONY: observability-up observability-down observability-sync-dashboards observability-grafana-reset-password
+
 observability-up: observability-sync-dashboards
 	$(MAKE_CMD) -C $(K3S_DEV) observability-up
 
 observability-down:
 	$(MAKE_CMD) -C $(K3S_DEV) observability-down
+
+observability-grafana-reset-password: ## Sync Helm Secret admin password into Grafana DB (cli + restart)
+	$(MAKE_CMD) -C $(K3S_DEV) observability-grafana-reset-password
 
 .PHONY: observability-sync-dashboards
 observability-sync-dashboards: ## Regenerate Official Grafana dashboards and sync into Helm chart files
