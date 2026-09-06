@@ -74,6 +74,24 @@ func (s Service) CountRbacDenials(ctx context.Context, since time.Time) (int64, 
 	return s.countKindSince(ctx, KindRbacDenied, since)
 }
 
+// rulesRaw loads the stored alert_rules JSONB once per call (cached per
+// invocation) so packs can toggle/tune without re-fetching app_settings.
+func rulesRaw(ctx context.Context, q *db.Queries) []byte {
+	if q == nil {
+		return nil
+	}
+	settings, err := q.GetAppSettings(ctx)
+	if err != nil {
+		return nil
+	}
+	return settings.AlertRules
+}
+
+// enabled checks whether a fixed rule is on (default true for all rules).
+func enabled(raw []byte, kind string) bool {
+	return RuleEnabled(raw, kind)
+}
+
 // MaybeLoginFailed records a login-failure counter and, when the window
 // threshold is crossed, fires a human `auth.login.failed_burst` digest
 // (Fase 5 — Pack Security).
@@ -81,35 +99,41 @@ func MaybeLoginFailed(ctx context.Context, q *db.Queries, outcome, userID string
 	if q == nil {
 		return
 	}
+	raw := rulesRaw(ctx, q)
+	if !enabled(raw, RuleLoginFailedBurst) {
+		return
+	}
 	svc := Service{Q: q}
 	svc.recordCounter(ctx, KindLoginFailed, "platform", "auth", map[string]any{
 		"outcome": outcome,
 		"user_id": userID,
 	})
-	since := time.Now().UTC().Add(-LoginFailedWindow)
+	windowMin, threshold := RuleParams(raw, RuleLoginFailedBurst)
+	dur := WindowDuration(windowMin)
+	since := time.Now().UTC().Add(-dur)
 	n, err := svc.CountLoginFailures(ctx, since)
-	if err != nil || n < LoginFailedBurstThreshold {
+	if err != nil || n < int64(threshold) {
 		return
 	}
 	// Dedupe per burst so we don't re-notify every subsequent failure.
 	window := time.Now().UTC().Format("2006010215")
 	svc.Fire(ctx, FireInput{
 		Kind:         KindLoginFailedBurst,
-		Severity:     SeverityCritical,
+		Severity:     SeverityFromString("critical"),
 		ResourceType: "platform",
 		ResourceID:   "auth",
 		DedupeKey:    fmt.Sprintf("%s:%s", KindLoginFailedBurst, window),
 		Recipients:   defaultRecipients(ctx, q),
 		Payload: map[string]any{
 			"attempts":      n,
-			"window_min":    int(LoginFailedWindow.Minutes()),
-			"threshold":     LoginFailedBurstThreshold,
+			"window_min":    windowMin,
+			"threshold":     threshold,
 			"last_outcome":  outcome,
 			"link":          PublicBaseURL() + "/v2/operate/alerts",
 		},
-		Subject: fmt.Sprintf("[GratiaMesh] %d failed logins in %d min", n, int(LoginFailedWindow.Minutes())),
+		Subject: fmt.Sprintf("[GratiaMesh] %d failed logins in %d min", n, windowMin),
 		Body: fmt.Sprintf("%d failed login attempts in the last %d minutes (threshold %d).\n\nOpen alerts: %s\n",
-			n, int(LoginFailedWindow.Minutes()), LoginFailedBurstThreshold, PublicBaseURL()+"/v2/operate/alerts"),
+			n, windowMin, threshold, PublicBaseURL()+"/v2/operate/alerts"),
 	})
 }
 
@@ -117,6 +141,10 @@ func MaybeLoginFailed(ctx context.Context, q *db.Queries, outcome, userID string
 // threshold is crossed (Fase 5 — Pack Security).
 func MaybeRbacDenied(ctx context.Context, q *db.Queries, userID, permission, path, method, tool string) {
 	if q == nil {
+		return
+	}
+	raw := rulesRaw(ctx, q)
+	if !enabled(raw, RuleRbacDeniedDigest) {
 		return
 	}
 	svc := Service{Q: q}
@@ -127,30 +155,32 @@ func MaybeRbacDenied(ctx context.Context, q *db.Queries, userID, permission, pat
 		"method":     method,
 		"tool":       tool,
 	})
-	since := time.Now().UTC().Add(-RbacDeniedWindow)
+	windowMin, threshold := RuleParams(raw, RuleRbacDeniedDigest)
+	dur := WindowDuration(windowMin)
+	since := time.Now().UTC().Add(-dur)
 	n, err := svc.CountRbacDenials(ctx, since)
-	if err != nil || n < RbacDeniedThreshold {
+	if err != nil || n < int64(threshold) {
 		return
 	}
 	window := time.Now().UTC().Format("2006010215")
 	svc.Fire(ctx, FireInput{
 		Kind:         KindRbacDeniedDigest,
-		Severity:     SeverityWarning,
+		Severity:     SeverityFromString("warning"),
 		ResourceType: "platform",
 		ResourceID:   "rbac",
 		DedupeKey:    fmt.Sprintf("%s:%s", KindRbacDeniedDigest, window),
 		Recipients:   defaultRecipients(ctx, q),
 		Payload: map[string]any{
 			"denials":         n,
-			"window_min":      int(RbacDeniedWindow.Minutes()),
-			"threshold":       RbacDeniedThreshold,
+			"window_min":      windowMin,
+			"threshold":       threshold,
 			"last_permission": permission,
 			"last_path":       path,
 			"link":            PublicBaseURL() + "/v2/operate/alerts",
 		},
-		Subject: fmt.Sprintf("[GratiaMesh] %d RBAC denials in %d min", n, int(RbacDeniedWindow.Minutes())),
+		Subject: fmt.Sprintf("[GratiaMesh] %d RBAC denials in %d min", n, windowMin),
 		Body: fmt.Sprintf("%d sensitive RBAC denials in the last %d minutes (threshold %d).\nLast: %s %s (%s)\n\nOpen: %s\n",
-			n, int(RbacDeniedWindow.Minutes()), RbacDeniedThreshold, method, path, permission, PublicBaseURL()+"/v2/operate/alerts"),
+			n, windowMin, threshold, method, path, permission, PublicBaseURL()+"/v2/operate/alerts"),
 	})
 }
 
@@ -158,6 +188,10 @@ func MaybeRbacDenied(ctx context.Context, q *db.Queries, userID, permission, pat
 // run terminates in a failed state (Fase 4 — Pack Knowledge).
 func MaybeKnowledgeReindexAlert(ctx context.Context, q *db.Queries, row db.GratiaKnowledgeIndexRun) {
 	if q == nil || row.Status != "failed" || row.KnowledgeID == uuid.Nil {
+		return
+	}
+	raw := rulesRaw(ctx, q)
+	if !enabled(raw, RuleKnowledgeReindexFailed) {
 		return
 	}
 	svc := Service{Q: q}
@@ -196,6 +230,10 @@ func MaybeKnowledgeDegradedAlert(ctx context.Context, q *db.Queries, knowledgeID
 	if q == nil || status != "degraded" || knowledgeID == uuid.Nil {
 		return
 	}
+	raw := rulesRaw(ctx, q)
+	if !enabled(raw, RuleKnowledgeDegraded) {
+		return
+	}
 	svc := Service{Q: q}
 	link := PublicBaseURL() + "/v2/discover/knowledge?q=" + knowledgeID.String()
 	svc.Fire(ctx, FireInput{
@@ -221,6 +259,10 @@ func MaybeAPIKeyRotated(ctx context.Context, q *db.Queries, userID uuid.UUID) {
 	if q == nil || userID == uuid.Nil {
 		return
 	}
+	raw := rulesRaw(ctx, q)
+	if !enabled(raw, RuleAPIKeyRotated) {
+		return
+	}
 	svc := Service{Q: q}
 	svc.Fire(ctx, FireInput{
 		Kind:         KindAPIKeyRotated,
@@ -241,6 +283,10 @@ func MaybeAPIKeyRotated(ctx context.Context, q *db.Queries, userID uuid.UUID) {
 // MaybeAgentRunFailed fires `agent_run.failed` (Fase 6 — Pack Reliability).
 func MaybeAgentRunFailed(ctx context.Context, q *db.Queries, runID, agentID uuid.UUID, errMsg, triggerKind string) {
 	if q == nil || runID == uuid.Nil {
+		return
+	}
+	raw := rulesRaw(ctx, q)
+	if !enabled(raw, RuleAgentRunFailed) {
 		return
 	}
 	svc := Service{Q: q}
@@ -269,6 +315,10 @@ func MaybeBackgroundJobFailed(ctx context.Context, q *db.Queries, jobID int64, k
 	if q == nil || jobID == 0 {
 		return
 	}
+	raw := rulesRaw(ctx, q)
+	if !enabled(raw, RuleBackgroundJobFailed) {
+		return
+	}
 	svc := Service{Q: q}
 	link := PublicBaseURL() + "/v2/operate/dlq"
 	svc.Fire(ctx, FireInput{
@@ -295,6 +345,10 @@ func MaybeSandboxDeployFailed(ctx context.Context, q *db.Queries, sandboxID uuid
 	if q == nil || sandboxID == uuid.Nil {
 		return
 	}
+	raw := rulesRaw(ctx, q)
+	if !enabled(raw, RuleSandboxDeployFailed) {
+		return
+	}
 	svc := Service{Q: q}
 	link := PublicBaseURL() + "/v2/build/sandboxes"
 	svc.Fire(ctx, FireInput{
@@ -319,6 +373,10 @@ func MaybeSandboxDeployFailed(ctx context.Context, q *db.Queries, sandboxID uuid
 // delivery is dead (meta-alerta integraciones; Fase 6).
 func MaybeWebhookExhausted(ctx context.Context, q *db.Queries, deliveryID uuid.UUID, eventType, errMsg string, attempts int32, httpStatus int) {
 	if q == nil || deliveryID == uuid.Nil || eventType == "" {
+		return
+	}
+	raw := rulesRaw(ctx, q)
+	if !enabled(raw, RuleWebhookExhausted) {
 		return
 	}
 	svc := Service{Q: q}

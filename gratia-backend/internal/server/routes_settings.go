@@ -91,6 +91,18 @@ func (s *Server) registerSettingsRoutes(deps routeDeps) {
 			http.StatusForbidden:    docs.AdminRequired(),
 		},
 	})
+	s.registerRoute(http.MethodGet, "/api/v1/alerts/rules", deps.withPerm("settings.read")(http.HandlerFunc(handlers.GetAlertsRules)), &docs.Route{
+		Summary:     "Alert rules catalog",
+		Description: "Fixed system alert rules with current config + defaults (read-only; edit via PATCH /app-settings alert_rules).",
+		OperationID: "getAlertsRules",
+		Tags:        []string{"Alerts"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Rules", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
 	s.registerRoute(http.MethodGet, "/api/v1/alerts/firings", deps.withPerm("settings.read")(http.HandlerFunc(handlers.ListAlertFirings)), &docs.Route{
 		Summary:     "List alert firings",
 		OperationID: "listAlertFirings",

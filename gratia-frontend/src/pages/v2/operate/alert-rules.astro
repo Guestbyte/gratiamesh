@@ -1,0 +1,336 @@
+---
+import V2Layout from '@layouts/V2Layout.astro';
+import PageStyles from '@components/v2/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<V2Layout title="Alert Rules" activeSection="Operate" activeRail="AlertRules">
+  <PageStyles />
+  <!-- Alert rules v2 — toggle/tune fixed system alert packs (PLAN_ALERTS D2/D5).
+       Single source per pack: Enabled + (window/threshold where tunable) + severity.
+       Persisted as app_settings.alert_rules via PATCH /api/v1/app-settings. -->
+  <div class="g2-page" x-data="g2AlertRules()" x-init="load()">
+    <header class="g2-page__header">
+      <div class="g2-page__head-main">
+        <div class="g2-page__title-row">
+          <h1 class="g2-page__title" x-text="t('alertRules.title', 'Alert rules')"></h1>
+          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-alert-rules-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
+        </div>
+        <p class="g2-page__sub" x-text="t('alertRules.subtitle', 'Control which fixed platform alerts fire and tune their parameters.')"></p>
+      </div>
+      <div class="g2-header-actions">
+        <button type="button" class="g2-btn" @click="resetDefaults()" :disabled="saving || !loaded" data-testid="v2-alert-rules-reset" x-text="t('alertRules.resetDefaults', 'Reset to defaults')"></button>
+        <button type="button" class="g2-btn g2-btn--primary" @click="save()" :disabled="saving || !loaded || !dirty" data-testid="v2-alert-rules-save">
+          <span x-show="!saving" x-text="t('alertRules.save', 'Save rules')"></span>
+          <span x-show="saving" class="g2-spinner" aria-hidden="true"></span>
+        </button>
+        <span x-show="saved" x-cloak class="g2-saved-tag" data-testid="v2-alert-rules-saved" x-text="t('common.saved', 'Saved')"></span>
+      </div>
+    </header>
+
+    <!-- KPIs -->
+    <div class="g2-kpis" data-testid="v2-alert-rules-kpis">
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label" x-text="t('alertRules.kpiOn', 'Rules on')"></span>
+        <span class="g2-kpi__value" x-text="countEnabled"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label" x-text="t('alertRules.kpiOff', 'Rules off')"></span>
+        <span class="g2-kpi__value" x-text="countDisabled"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label" x-text="t('alertRules.kpiTunable', 'Tunable')"></span>
+        <span class="g2-kpi__value" x-text="tunableCount"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label" x-text="t('alertRules.kpiCustomized', 'Customized')"></span>
+        <span class="g2-kpi__value" x-text="customizedCount"></span>
+      </div>
+      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__label" x-text="t('alertRules.kpiInternal', 'Internal')"></span>
+        <span class="g2-kpi__value" :class="'g2-status off'" x-text="t('alertRules.kpiInternalValue', 'no mail')"></span>
+      </div>
+    </div>
+
+    <!-- Rules table -->
+    <div class="g2-table-wrap" data-testid="v2-alert-rules-table">
+      <div class="g2-table" role="table" aria-label="Alert rules">
+        <div class="g2-table__head" role="row">
+          <span class="g2-table__th g2-col-toggle" role="columnheader" x-text="t('common.enabled', 'Enabled')"></span>
+          <span class="g2-table__th g2-col-rule" role="columnheader" x-text="t('alertRules.colRule', 'Rule')"></span>
+          <span class="g2-table__th g2-col-param" role="columnheader" x-text="t('alertRules.colWindow', 'Window (min)')"></span>
+          <span class="g2-table__th g2-col-param" role="columnheader" x-text="t('alertRules.colThreshold', 'Threshold')"></span>
+          <span class="g2-table__th g2-col-sev" role="columnheader" x-text="t('alertRules.colSeverity', 'Severity')"></span>
+          <span class="g2-table__th g2-col-default" role="columnheader" x-text="t('alertRules.colDefault', 'Default')"></span>
+        </div>
+        <template x-for="(r, i) in items" :key="r.kind">
+          <div class="g2-table__row" role="row" :data-testid="'v2-alert-rule-' + r.kind">
+            <div class="g2-table__cell g2-col-toggle" role="cell">
+              <label class="g2-switch">
+                <input
+                  type="checkbox"
+                  :checked="form[r.kind].enabled"
+                  @change="setEnabled(r.kind, $event.target.checked)"
+                  :data-testid="'v2-alert-rule-' + r.kind + '-enabled'"
+                />
+                <span class="g2-switch__track" aria-hidden="true"></span>
+              </label>
+            </div>
+            <div class="g2-table__cell g2-col-rule" role="cell">
+              <div class="g2-rule-name">
+                <span class="g2-cell-strong" x-text="t(r.label_key, r.kind)"></span>
+                <span class="g2-cell-muted" x-text="t(r.desc_key, '')"></span>
+                <span class="g2-cell-mono g2-cell-muted" x-text="r.kind"></span>
+              </div>
+            </div>
+            <div class="g2-table__cell g2-col-param" role="cell">
+              <input
+                x-show="r.window_default > 0"
+                x-cloak
+                type="number"
+                min="1"
+                max="1440"
+                class="g2-input g2-input--num"
+                x-model.number="form[r.kind].window_min"
+                :disabled="!form[r.kind].enabled"
+                :data-testid="'v2-alert-rule-' + r.kind + '-window'"
+              />
+              <span x-show="r.window_default <= 0" x-cloak class="g2-cell-muted" data-i18n="common.na">—</span>
+            </div>
+            <div class="g2-table__cell g2-col-param" role="cell">
+              <input
+                x-show="r.threshold_default > 0"
+                x-cloak
+                type="number"
+                min="1"
+                max="10000"
+                class="g2-input g2-input--num"
+                x-model.number="form[r.kind].threshold"
+                :disabled="!form[r.kind].enabled"
+                :data-testid="'v2-alert-rule-' + r.kind + '-threshold'"
+              />
+              <span x-show="r.threshold_default <= 0" x-cloak class="g2-cell-muted" data-i18n="common.na">—</span>
+            </div>
+            <div class="g2-table__cell g2-col-sev" role="cell">
+              <select
+                class="g2-input g2-input--select"
+                x-model="form[r.kind].severity"
+                :disabled="!form[r.kind].enabled"
+                :data-testid="'v2-alert-rule-' + r.kind + '-severity'"
+              >
+                <option value="info" x-text="t('common.info', 'Info')"></option>
+                <option value="warning" x-text="t('common.warning', 'Warning')"></option>
+                <option value="critical" x-text="t('common.critical', 'Critical')"></option>
+              </select>
+            </div>
+            <div class="g2-table__cell g2-col-default" role="cell">
+              <span class="g2-badge g2-badge--neutral" x-text="sevLabel(r.default_severity)"></span>
+              <span class="g2-cell-muted" x-show="r.window_default > 0" x-text="'· ' + r.window_default + 'm / ' + r.threshold_default"></span>
+              <span class="g2-cell-muted" x-show="r.window_default <= 0" x-text="t('alertRules.naShort', 'always')"></span>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <p class="g2-page__note" x-show="loaded" x-cloak>
+      <span x-text="t('alertRules.note', 'Internal counter rules (login failures, RBAC denials) never email individually — they feed a digest when the threshold is met. Requires SMTP to be configured to deliver.')"></span>
+    </p>
+
+    <!-- Shared help modal -->
+    <div
+      x-show="helpSec"
+      x-cloak
+      class="g2-overlay"
+      @click.self="closeHelp()"
+      @keydown.escape.window="helpSec && closeHelp()"
+      data-testid="v2-alert-rules-help-modal"
+    >
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="alert-rules-help-title">
+        <header class="g2-dialog__header">
+          <h2 id="alert-rules-help-title" class="g2-dialog__title" x-text="helpTitle()"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeHelp()" :aria-label="t('common.close', 'Close')">✕</button>
+        </header>
+        <div class="g2-dialog__body">
+          <template x-for="(para, pi) in (helpMeta()?.intros || [])" :key="'i'+pi">
+            <p class="g2-dialog__text" x-text="t(para.key, para.fallback || '')"></p>
+          </template>
+          <ul class="g2-help-list">
+            <template x-for="(f, fi) in (helpMeta()?.fields || [])" :key="'f'+fi">
+              <li>
+                <strong x-text="t(f.labelKey, f.label || '')"></strong>
+                <span> — </span>
+                <span x-text="t(f.textKey, f.fallback || '')"></span>
+              </li>
+            </template>
+          </ul>
+          <p class="g2-dialog__text g2-cell-muted" x-show="helpMeta()?.noteKey" x-text="t(helpMeta()?.noteKey, helpMeta()?.noteFallback || '')"></p>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn g2-btn--primary" @click="closeHelp()" data-testid="v2-alert-rules-help-close" x-text="t('common.close', 'Close')"></button>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      window.Alpine.data('g2AlertRules', () => ({
+        loading: true,
+        loaded: false,
+        saving: false,
+        saved: false,
+        error: '',
+        items: [],
+        stored: {},
+        form: {},
+        orig: '',
+        helpSec: null,
+        helpCatalog: {
+          page: {
+            titleKey: 'alertRules.helpTitle',
+            title: 'About Alert rules',
+            intros: [
+              { key: 'alertRules.helpIntro', fallback: 'These are the fixed platform alert packs. You can turn each on/off and tune its parameters; you cannot create new rules. Changes persist as overrides — clearing them restores system defaults.' },
+            ],
+            fields: [
+              { labelKey: 'common.enabled', label: 'Enabled', textKey: 'alertRules.helpEnabled', fallback: 'Master switch for the rule. When off, the alert never fires (counters still recorded for audit).' },
+              { labelKey: 'alertRules.colWindow', label: 'Window (min)', textKey: 'alertRules.helpWindow', fallback: 'Sliding window in minutes over which occurrences are counted for burst/digest rules (1–1440).' },
+              { labelKey: 'alertRules.colThreshold', label: 'Threshold', textKey: 'alertRules.helpThreshold', fallback: 'Number of occurrences in the window needed to trigger the digest (1–10000).' },
+              { labelKey: 'alertRules.colSeverity', label: 'Severity', textKey: 'alertRules.helpSeverity', fallback: 'Level attached to the firing (info / warning / critical). Shown in the Alerts inbox.' },
+            ],
+            noteKey: 'alertRules.helpNote',
+            noteFallback: 'SMTP delivery is configured in Settings → SMTP. Without SMTP, deliveries are skipped in the inbox.'
+          },
+        },
+        get countEnabled() { return Object.values(this.form).filter((v) => v.enabled).length; },
+        get countDisabled() { return this.items.length - this.countEnabled; },
+        get tunableCount() { return this.items.filter((r) => r.window_default > 0 || r.threshold_default > 0).length; },
+        get customizedCount() {
+          return this.items.filter((r) => {
+            const f = this.form[r.kind];
+            return (f.enabled !== r.default_enabled)
+              || (f.window_min !== r.default_window && r.window_default > 0)
+              || (f.threshold !== r.default_threshold && r.threshold_default > 0)
+              || (f.severity !== r.default_severity);
+          }).length;
+        },
+        get dirty() { return this.loaded && this.orig !== JSON.stringify(this.serialize()); },
+        helpTitle() { return this.helpSec ? t(this.helpSec.titleKey || '', this.helpSec.title || 'Help') : ''; },
+        helpMeta() { return this.helpSec; },
+        openHelp(sec) { this.helpSec = this.helpCatalog[sec] || null; },
+        closeHelp() { this.helpSec = null; },
+        sevLabel(s) { return t('common.' + s, s); },
+        fmtNum(n) { return (n == null || Number.isNaN(Number(n))) ? '—' : Number(n).toLocaleString(); },
+        setEnabled(kind, v) {
+          if (this.form[kind]) this.form[kind].enabled = v;
+        },
+        serialize() {
+          const out = {};
+          for (const k in this.form) {
+            const f = this.form[k];
+            const entry = { enabled: !!f.enabled };
+            if (f.window_min != null && f.window_min > 0) entry.window_min = f.window_min;
+            if (f.threshold != null && f.threshold > 0) entry.threshold = f.threshold;
+            entry.severity = f.severity;
+            out[k] = entry;
+          }
+          return out;
+        },
+        hydrate() {
+          const form = {};
+          for (const r of this.items) {
+            form[r.kind] = {
+              enabled: !!r.enabled,
+              window_min: r.window_min || r.default_window || 0,
+              threshold: r.threshold || r.default_threshold || 0,
+              severity: r.severity || r.default_severity || 'warning',
+            };
+          }
+          this.form = form;
+          this.orig = JSON.stringify(this.serialize());
+        },
+        async load() {
+          this.loading = true;
+          this.error = '';
+          try {
+            const res = await fetch('/api/v1/alerts/rules', { credentials: 'include' });
+            if (!res.ok) throw new Error('load failed');
+            const data = await res.json();
+            this.items = Array.isArray(data.rules) ? data.rules : [];
+            this.stored = data.stored || {};
+            this.hydrate();
+            this.loaded = true;
+          } catch (_e) {
+            this.items = [];
+            this.loaded = true;
+          } finally {
+            this.loading = false;
+          }
+        },
+        async save() {
+          this.saving = true;
+          this.error = '';
+          try {
+            const res = await fetch('/api/v1/app-settings', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ alert_rules: this.serialize() }),
+            });
+            if (!res.ok) throw new Error('save failed');
+            await res.json();
+            this.orig = JSON.stringify(this.serialize());
+            this.saved = true;
+            setTimeout(() => (this.saved = false), 2500);
+          } catch (_e) {
+            this.error = t('alertRules.saveError', 'Failed to save alert rules. Check values and try again.');
+          } finally {
+            this.saving = false;
+          }
+        },
+        async resetDefaults() {
+          if (!this.loaded) return;
+          const ok = await window.sofiaConfirm({
+            message: 'Reset all alert rules to system defaults?',
+            confirmText: 'Reset',
+            danger: true,
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            const res = await fetch('/api/v1/app-settings', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ alert_rules: {} }),
+            });
+            if (!res.ok) throw new Error('reset failed');
+            await res.json();
+            // Reload canonical catalog so defaults render
+            await this.load();
+            this.saved = true;
+            setTimeout(() => (this.saved = false), 2500);
+          } catch (_e) {
+            this.error = t('alertRules.saveError', 'Failed to reset alert rules.');
+          } finally {
+            this.saving = false;
+          }
+        },
+      }));
+    });
+  </script>
+
+  <style is:global>
+    .g2-col-toggle { width: 90px; }
+    .g2-col-rule { flex: 1 1 auto; min-width: 260px; }
+    .g2-col-param { width: 110px; }
+    .g2-col-sev { width: 120px; }
+    .g2-col-default { width: 150px; }
+    .g2-rule-name { display: flex; flex-direction: column; gap: 0.15rem; }
+    .g2-rule-name .g2-cell-strong { font-weight: 600; color: var(--g2-text-1); }
+    .g2-rule-name .g2-cell-muted { font-size: 0.78rem; color: var(--g2-text-2); }
+    .g2-page__note { margin-top: 0.75rem; font-size: 0.8rem; color: var(--g2-text-3); }
+  </style>
+</V2Layout>

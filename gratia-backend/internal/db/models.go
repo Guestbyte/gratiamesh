@@ -173,6 +173,8 @@ type GratiaAppSetting struct {
 	TokenQuotaWarnPercent int32 `db:"token_quota_warn_percent" json:"tokenQuotaWarnPercent"`
 	// Default hybrid recipients {roles:[], emails:[]} for FinOps soft-warn.
 	AlertDefaultRecipients []byte `db:"alert_default_recipients" json:"alertDefaultRecipients"`
+	// Per-pack alert rule overrides: enabled toggles and tunable params. Empty {} = system defaults.
+	AlertRules []byte `db:"alert_rules" json:"alertRules"`
 }
 
 // Platform CRUD/ops audit trail (who did what to which resource).
@@ -973,12 +975,31 @@ type GratiaMetricsVAlertFiringsDaily struct {
 	Firings  int64       `db:"firings" json:"firings"`
 }
 
+// Audit by actor UUID + action — no email/detail.
+type GratiaMetricsVAuditActorDaily struct {
+	Day          pgtype.Date   `db:"day" json:"day"`
+	ActorUserID  uuid.NullUUID `db:"actor_user_id" json:"actorUserId"`
+	Action       string        `db:"action" json:"action"`
+	ResourceType string        `db:"resource_type" json:"resourceType"`
+	Events       int64         `db:"events" json:"events"`
+}
+
 // audit_events daily counts — no detail/PII columns.
 type GratiaMetricsVAuditDaily struct {
 	Day          pgtype.Date `db:"day" json:"day"`
 	Action       string      `db:"action" json:"action"`
 	ResourceType string      `db:"resource_type" json:"resourceType"`
 	Events       int64       `db:"events" json:"events"`
+}
+
+// Recent audit rows without detail/summary/email.
+type GratiaMetricsVAuditRecentSafe struct {
+	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	Action       string             `db:"action" json:"action"`
+	ResourceType string             `db:"resource_type" json:"resourceType"`
+	ResourceID   pgtype.Text        `db:"resource_id" json:"resourceId"`
+	ResourceName pgtype.Text        `db:"resource_name" json:"resourceName"`
+	ActorUserID  uuid.NullUUID      `db:"actor_user_id" json:"actorUserId"`
 }
 
 // Eval run summaries without case response payloads.
@@ -1013,6 +1034,47 @@ type GratiaMetricsVKnowledgeHealth struct {
 	DocumentsReady int64              `db:"documents_ready" json:"documentsReady"`
 	Chunks         int64              `db:"chunks" json:"chunks"`
 	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
+// MCP tool invocations daily — latency for cold-start signals; no args.
+type GratiaMetricsVMCPInvocationsDaily struct {
+	Day          pgtype.Date    `db:"day" json:"day"`
+	AgentID      uuid.NullUUID  `db:"agent_id" json:"agentId"`
+	MCPServer    interface{}    `db:"mcp_server" json:"mcpServer"`
+	MCPTool      string         `db:"mcp_tool" json:"mcpTool"`
+	Ok           bool           `db:"ok" json:"ok"`
+	Invocations  int64          `db:"invocations" json:"invocations"`
+	AvgLatencyMs pgtype.Numeric `db:"avg_latency_ms" json:"avgLatencyMs"`
+	P95LatencyMs pgtype.Numeric `db:"p95_latency_ms" json:"p95LatencyMs"`
+}
+
+// MCP server catalog — name/enabled only (no URL).
+type GratiaMetricsVMCPServersCatalog struct {
+	ID        uuid.UUID          `db:"id" json:"id"`
+	Name      string             `db:"name" json:"name"`
+	Enabled   bool               `db:"enabled" json:"enabled"`
+	UpdatedAt pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	Sandboxes int64              `db:"sandboxes" json:"sandboxes"`
+}
+
+// Sandbox catalog for PublicOps panels — no config/source.
+type GratiaMetricsVSandboxesCatalog struct {
+	ID              uuid.UUID          `db:"id" json:"id"`
+	Name            string             `db:"name" json:"name"`
+	Status          string             `db:"status" json:"status"`
+	RuntimeLanguage string             `db:"runtime_language" json:"runtimeLanguage"`
+	PublishedAt     pgtype.Timestamptz `db:"published_at" json:"publishedAt"`
+	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	MCPServerName   pgtype.Text        `db:"mcp_server_name" json:"mcpServerName"`
+	CommandsEnabled int64              `db:"commands_enabled" json:"commandsEnabled"`
+}
+
+// Sandbox counts by status — no internal URLs or config.
+type GratiaMetricsVSandboxesStatus struct {
+	Status    string `db:"status" json:"status"`
+	Sandboxes int64  `db:"sandboxes" json:"sandboxes"`
+	WithMCP   int64  `db:"with_mcp" json:"withMcp"`
+	Published int64  `db:"published" json:"published"`
 }
 
 // usage_log daily aggregates for FinOps / Overview Grafana panels.

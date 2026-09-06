@@ -18,6 +18,9 @@ export const prerender = true;
         <p class="g2-page__sub" x-text="t('alerts.subtitle', 'Platform alert firings and delivery status.')"></p>
       </div>
       <div class="g2-header-actions">
+        <a class="g2-btn" href="/v2/operate/alert-rules" data-testid="v2-alerts-rules-link">
+          <span x-text="t('alerts.rulesLink', 'Alert rules →')"></span>
+        </a>
         <a class="g2-btn" href="/v2/manage/settings" data-testid="v2-alerts-channel-link">
           <span x-text="t('alerts.channelConfig', 'Channel config → Settings')"></span>
         </a>

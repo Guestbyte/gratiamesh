@@ -60,6 +60,8 @@ type AppSettingsResponse struct {
 	HasSMTPPassword        bool            `json:"has_smtp_password"`
 	TokenQuotaWarnPercent  int32           `json:"token_quota_warn_percent"`
 	AlertDefaultRecipients json.RawMessage `json:"alert_default_recipients"`
+	// Alert rules (PLAN_ALERTS D2/D5): fixed pack toggles + params.
+	AlertRules json.RawMessage `json:"alert_rules"`
 }
 
 func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
@@ -118,6 +120,7 @@ func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
 			return 80
 		}(),
 		AlertDefaultRecipients: emptyJSONB(row.AlertDefaultRecipients),
+		AlertRules:             emptyJSONB(row.AlertRules),
 	}
 	if row.ExtractionOcrLLMID.Valid {
 		resp.ExtractionOCRLLMID = row.ExtractionOcrLLMID.UUID.String()
@@ -260,6 +263,16 @@ func PatchAppSettings(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusBadRequest, err.Error())
 			return
 		}
+	}
+
+	if patch.AlertRules != nil {
+		norm, err := alerts.NormalizeAlertRules(*patch.AlertRules)
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		raw := json.RawMessage(norm)
+		patch.AlertRules = &raw
 	}
 
 	params := appsettings.Apply(row, patch)
