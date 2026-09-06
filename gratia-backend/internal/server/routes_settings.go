@@ -114,6 +114,20 @@ func (s *Server) registerSettingsRoutes(deps routeDeps) {
 			http.StatusForbidden:    docs.AdminRequired(),
 		},
 	})
+	s.registerRoute(http.MethodPost, "/api/v1/alerts/firings/bulk/delete", deps.withPerm("settings.manage")(http.HandlerFunc(handlers.BulkDeleteAlertFirings)), &docs.Route{
+		Summary:     "Bulk delete alert firings",
+		Description: "Delete up to 200 firings by id (inbox cleanup).",
+		OperationID: "bulkDeleteAlertFirings",
+		Tags:        []string{"Alerts"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Description: "ids[]", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Deleted count", Value: docs.GenericObject()},
+			http.StatusBadRequest:   {Description: "Invalid body", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
 	s.registerRoute(http.MethodGet, "/api/v1/alerts/firings/{id}", deps.withPerm("settings.read")(http.HandlerFunc(handlers.GetAlertFiring)), &docs.Route{
 		Summary:     "Get alert firing",
 		OperationID: "getAlertFiring",

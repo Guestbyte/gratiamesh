@@ -48,3 +48,7 @@ LIMIT $3;
 -- name: CountAlertFiringsByKindSince :one
 SELECT count(*)::bigint FROM gratia.alert_firings
 WHERE kind = $1 AND created_at >= $2;
+
+-- name: DeleteAlertFiringsByIDs :execrows
+DELETE FROM gratia.alert_firings
+WHERE id = ANY(sqlc.arg('ids')::uuid[]);

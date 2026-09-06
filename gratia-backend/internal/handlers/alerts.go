@@ -246,6 +246,54 @@ func ListAlertFiringsForResource(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
+const bulkAlertFiringsMaxIDs = 200
+
+// BulkDeleteAlertFirings deletes firings by id (settings.manage).
+func BulkDeleteAlertFirings(w http.ResponseWriter, r *http.Request) {
+	queries := db.New(db.Pool)
+	if _, ok := requireAdmin(w, r, queries); !ok {
+		return
+	}
+	var body struct {
+		IDs []string `json:"ids"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	if len(body.IDs) == 0 {
+		httpx.WriteError(w, http.StatusBadRequest, "ids required")
+		return
+	}
+	if len(body.IDs) > bulkAlertFiringsMaxIDs {
+		httpx.WriteError(w, http.StatusBadRequest, "too many ids (max 200)")
+		return
+	}
+	ids := make([]uuid.UUID, 0, len(body.IDs))
+	seen := map[uuid.UUID]struct{}{}
+	for _, s := range body.IDs {
+		id, err := uuid.Parse(strings.TrimSpace(s))
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+			return
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	n, err := queries.DeleteAlertFiringsByIDs(r.Context(), ids)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/alerts_bulk_delete", err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"requested": len(ids),
+		"deleted":   int(n),
+	})
+}
+
 // PostAlertChannelTest sends a test SMTP email.
 func PostAlertChannelTest(w http.ResponseWriter, r *http.Request) {
 	queries := db.New(db.Pool)

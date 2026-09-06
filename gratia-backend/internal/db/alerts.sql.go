@@ -88,6 +88,19 @@ func (q *Queries) CountAlertFiringsByStatusSince(ctx context.Context, createdAt 
 	return items, nil
 }
 
+const deleteAlertFiringsByIDs = `-- name: DeleteAlertFiringsByIDs :execrows
+DELETE FROM gratia.alert_firings
+WHERE id = ANY($1::uuid[])
+`
+
+func (q *Queries) DeleteAlertFiringsByIDs(ctx context.Context, ids []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAlertFiringsByIDs, ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getAlertFiringByDedupeKey = `-- name: GetAlertFiringByDedupeKey :one
 SELECT id, kind, severity, resource_type, resource_id, dedupe_key, status, skip_reason, channel, recipients, payload, error_message, created_at, sent_at FROM gratia.alert_firings WHERE dedupe_key = $1
 `

@@ -373,6 +373,27 @@ Señal: **Emit** = outbound ya existe · **audit** · **DB/status** · **metric*
 
 **Regla:** hecho → outbound; política humana → firing; infra → Grafana.
 
+### 6.9 Remaining backlog *(post P0–P2 — documented, not scheduled)*
+
+Shipped through P2: fixed-rule catalog + packs for knowledge/security/reliability/data digests
+(`agent_run.failed` sync path, Tika/error/graph/PII/data_product, probe, eval failed, spend/retries,
+RBAC/user lifecycle, webhook auth burst, config import/export, autoscaling.scaled, dlq.spike,
+jobs.reaper.reclaimed, mcp.invoke.error_burst). UI: Operate → Alerts (Rules + Firings).
+
+| Kind / tema | Por qué queda | Dependencia |
+|-------------|---------------|-------------|
+| `sandbox.crash_loop` | Sin señal de CrashLoop post-running | Instrumentación K8s / operator |
+| `agent.spend_cap.pause_approval` | Soft→HITL pause | Flujo `awaiting_approval` (FinOps 2b) |
+| `eval.continuous_sampling` | Drift continuous | Eval Fase 4 |
+| `data_product.refresh.failed` | Refresh Data Agent | Feature planned |
+| `org.bulletin.drift` | Local ≠ bulletin | Feature planned |
+| `usage.quota.exceeded` mail | Hard block ya notifica vía outbound | **D9** — sin firing/mail humano |
+| Pack platform health (`platform.health.degraded`, `platform.ready.failed`, `bifrost.unavailable`, `storage.unavailable`) | Ops-only | Grafana / Prometheus ([`PLAN_PROMETHEUS_GRAFANA`](PLAN_PROMETHEUS_GRAFANA.md)); no SMTP |
+| `rag.reranker.degraded` | Fallback RRF | Metric ops-only |
+| `finops.spend_anomaly` | ROI / baseline | Grafana-first (#14) |
+
+**No alertar sin filtro:** `audit.recorded` genérico · `agent_run.completed` · `schedule.tick` · reindex OK rutinario · autoscaling dry_run.
+
 ---
 
 ## 7. UI / UX
@@ -546,6 +567,7 @@ Ramas menores al implementar (no bloquean diseño): retención/purge de firings;
 ### UI-O (§7.3) ✅ impl
 
 - [x] `/v2/operate/alerts` lista + filtros + detalle + deep-links.
+- [x] Rules + Firings: KPI filter cards, multi-select, bulk actions (enable/disable/severity/reset; delete firings).
 - [x] Overview KPI firings 24h.
 - [x] Link Settings ↔ Operate bidireccional.
 - [x] E2E smoke: firing skipped visible en Operate tras SMTP missing (spec `operate-alerts.spec.ts`).
