@@ -105,7 +105,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Eval agentes/modelos (MVP cerrado) | `docs/PLAN_AGENT_EVALUATION.md` · UI `/v2/operate/eval-*` · API `/api/v1/eval/…` · tools `gm_list_eval_*` / `gm_get_eval_*` |
 | Plan de UI (v2 Alpine/`--g2-*`) | `gratia-frontend/docs/UI_PLAN.md` · páginas `/v2/…` |
 | Context policy (ventana / prune / Tool RAG) | `docs/PLAN_CONTEXT_POLICY.md` |
-| Prometheus + Grafana (stack opt-in, dashboards avatar, #14) | `docs/PLAN_PROMETHEUS_GRAFANA.md` · alertas humanas ≠ ops: `docs/PLAN_ALERTS.md` |
+| Prometheus + Grafana (#14 ✅ cerrado · stack opt-in) | `docs/PLAN_PROMETHEUS_GRAFANA.md` · alertas humanas ≠ ops: `docs/PLAN_ALERTS.md` |
 | Autoscaler interno (worker / sandbox / api) | `docs/PLAN_INTERNAL_AUTOSCALER.md` · **MVP cerrado** fases 0–4 ✅ · fase 5 vertical aplazada |
 | Chat end-user (ChatGPT-style, white-label instancia) | `docs/PLAN_END_USER_CHAT.md` · `/app/*` (MVP P0–P2 ✅) · paridad con chat SofIA: `docs/PLAN_END_USER_CHAT_PARITY.md` |
 | Model catalog OpenRouter (por caso de uso) | `docs/MODEL_CATALOG.md` · seed agents · `app_settings.entity_extraction_llm_id` |

@@ -5,6 +5,7 @@ Canonical plan: [`docs/PLAN_PROMETHEUS_GRAFANA.md`](../../docs/PLAN_PROMETHEUS_G
 | Path | Role |
 |------|------|
 | `dashboards/*.json` | Official dashboards (source of truth) |
+| `rules/gratiamesh-platform-health.yml` | Ops alert seed PromQL reference (§3.6-B); provisioned via Helm Grafana `rules.yaml` |
 | `scripts/gen-official-dashboards.mjs` | Regenerates Overview / CISO / FinOps / Education |
 | `../k3s-dev/helm/gratiamesh/files/observability/dashboards/` | Copy used by Helm `Files.Get` — keep in sync |
 | Helm `observability.*` | Bundled Prometheus + Grafana (`make observability-up`) |

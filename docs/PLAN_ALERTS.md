@@ -2,7 +2,7 @@
 
 > Canal de **notificación / alerting** compartido: firings de primera clase + entrega por canal (SMTP → Slack).  
 > **Estado:** ✅ MVP fases 0–2a + **UI-O** + **packs 4 (Knowledge), 5 (Security), 6 (Reliability)** implementados · Slack/quiet hours/Pack Data pendientes · **Actualizado:** 2026-09-06  
-> **Encaje roadmap:** **#14** (Grafana / anomaly / ROI) · stack opt-in [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md) · FinOps [`PLAN_FINOPS_TOKEN_QUOTAS.md`](PLAN_FINOPS_TOKEN_QUOTAS.md) · eval [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md) (S1 → aquí) · ARS [`PLAN_ARS_PRODUCT.md`](PLAN_ARS_PRODUCT.md) · outbound [`WEBHOOKS_PLAN.md`](WEBHOOKS_PLAN.md) · Marimo admin descartado [`PLAN_MARIMO_ADMIN.md`](PLAN_MARIMO_ADMIN.md)
+> **Encaje roadmap:** stack Grafana **#14 cerrado** ([`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md); anomaly ROI diferido) · FinOps [`PLAN_FINOPS_TOKEN_QUOTAS.md`](PLAN_FINOPS_TOKEN_QUOTAS.md) · eval [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md) (S1 → aquí) · ARS [`PLAN_ARS_PRODUCT.md`](PLAN_ARS_PRODUCT.md) · outbound [`WEBHOOKS_PLAN.md`](WEBHOOKS_PLAN.md) · Marimo admin descartado [`PLAN_MARIMO_ADMIN.md`](PLAN_MARIMO_ADMIN.md)
 
 ---
 
@@ -27,7 +27,7 @@
 | Plano | Destino | Estado |
 |-------|---------|--------|
 | **Outbound webhooks** | Sistemas (SIEM, n8n) vía `webhooks.Emit` | ✅ implementado |
-| **Prometheus / Grafana** | On-call ops (scrape + dashboards) | Plan [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md) · #14 |
+| **Prometheus / Grafana** | On-call ops (scrape + dashboards) | ✅ #14 cerrado · [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md) · anomaly F8 diferido |
 | **Señales in-app** | Usuario en pantalla (soft gate eval, badges) | Parcial |
 | **Alertas (este plan)** | Humanos (email/Slack) + firings | 📋 backlog |
 
@@ -121,7 +121,7 @@ Configurable **en la suite** (+ defaults instancia):
 | **4** | Pack **Knowledge** (A-KNOW) | ✅ impl | M | medio |
 | **5** | Pack **Security** (opt-in) | ✅ impl | M | medio (ruido) |
 | **6** | Pack **Reliability** (digests / umbrales) | ✅ impl | M | medio |
-| **7** | Grafana stack opt-in + anomaly ROI (#14) → [`PLAN_PROMETHEUS_GRAFANA`](PLAN_PROMETHEUS_GRAFANA.md) | ⬜ | L | medio (ops/Helm) |
+| **7** | Grafana stack opt-in (#14) → [`PLAN_PROMETHEUS_GRAFANA`](PLAN_PROMETHEUS_GRAFANA.md) · anomaly ROI diferido | ✅ stack · ⏸️ F8 | L | medio (ops/Helm) |
 
 Fases **0–2a** = **MVP D4+D6+D7 (Settings)**. **2b** = HITL pause. **3 / UI-O** = Slack + Operate inbox (D7). **4+** = packs (§6).
 
@@ -256,13 +256,13 @@ Enfoque **qué puede hacer el usuario / ops** al cerrar cada fase. Sin estimaci�
 
 ### Fase 7 — Grafana / anomaly (#14)
 
-**Resultado:** stack Prometheus+Grafana **opt-in** en install; anomaly ROI en Grafana (no SMTP). Detalle: [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md).
+**Resultado:** ✅ stack Prometheus+Grafana **opt-in** cerrado 2026-09-07. Anomaly ROI (**F8**) diferido. Detalle: [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md).
 
 | Capacidad | Detalle |
 |-----------|---------|
-| Deploy | Helm `observability.enabled` · scrape Bearer `metrics.view` · dashboards por avatar |
-| Docs | Rules seed + runbook en `OPERATIONS.md` |
-| Producto | Anomaly spend = Grafana (o pack FinOps-ext); admin crea dashboards/alertas en folder Custom |
+| Deploy | ✅ Helm `observability.enabled` · scrape Bearer · Official ×6 · ops alert seed |
+| Docs | ✅ Rules seed + runbook en `OPERATIONS.md` |
+| Producto | ⏸️ Anomaly spend = Grafana F8 (o pack FinOps-ext); Custom folder libre hoy |
 | No-go | Notebooks Marimo embebidos en admin — descartados; ver [`PLAN_MARIMO_ADMIN.md`](PLAN_MARIMO_ADMIN.md) |
 
 ---
@@ -390,7 +390,7 @@ Confirmaciones: `window.sofiaConfirm` (nunca `window.confirm`). Tras cambios Ast
 | **FinOps UI** (users/agents/settings cuota) | 2a | Soft-warn visible |
 | **Operate → Alerts** | **UI-O** (D7) | Inbox ops de firings |
 | **Operate overview** KPI | UI-O | Card “Alerts 24h” (sent / skipped / failed) |
-| **Grafana** | Fase 7 | Stack opt-in ([`PLAN_PROMETHEUS_GRAFANA`](PLAN_PROMETHEUS_GRAFANA.md)); no UI Prom rules *dentro* de Gratia |
+| **Grafana** | Fase 7 | ✅ Stack opt-in ([`PLAN_PROMETHEUS_GRAFANA`](PLAN_PROMETHEUS_GRAFANA.md)); anomaly F8 diferido; no UI Prom rules *dentro* de Gratia |
 
 **Complemento Settings ↔ Operate (D7):**
 

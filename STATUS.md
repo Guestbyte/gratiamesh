@@ -21,7 +21,7 @@
 - **Seguridad:** H8 (`/metrics` admin) + H9 (cookie Secure; `access_token` opt-in) cerrados
 - **Knowledge:** `files`, `s3`, `drive`, **`git`**, **`web`**, **`rss`**, **`graph`**, **`microsoft365`**
 - **Agentes:** tipos `leaf` / `chain` / `supervisor` / `external` + `orchestration_config` + `rag_mode` + Eino ADK
-- **Observabilidad:** Langfuse OTLP (opt-in) · Prometheus `/metrics` con `rag_*` + `gratiamesh_guardrail_blocks_total` + `gratiamesh_agent_doomloop_detected_total`
+- **Observabilidad:** Langfuse/LangSmith OTLP (opt-in) · Prometheus `/metrics` · **Grafana stack opt-in cerrado (#14)** — Official ×6 + PG RO + 9 ops alert rules · `make observability-up` · plan [`docs/PLAN_PROMETHEUS_GRAFANA.md`](docs/PLAN_PROMETHEUS_GRAFANA.md)
 - **Roadmap fuentes:** [`docs/KNOWLEDGE_SOURCES_PLAN.md`](docs/KNOWLEDGE_SOURCES_PLAN.md)
 - **Copiloto admin:** agente `gratia-assistant` + tools `tool_type=platform` (CRUD tools/groups/tags/knowledge/MCP/sandboxes, métricas, reindex/jobs, `audit_events`). Doc: [`docs/PLATFORM_ASSISTANT.md`](docs/PLATFORM_ASSISTANT.md)
 
@@ -289,7 +289,7 @@ Fuente de verdad tokens: tabla **`gratia.usage_log`** (`source`: `raw` \| `sessi
 
 | Componente | Estado |
 |------------|--------|
-| OpenTelemetry + Prometheus | ✅ (`make observability-up` · stack Grafana opt-in) |
+| OpenTelemetry + Prometheus + Grafana | ✅ (#14 cerrado · `make observability-up` · Official + ops alerts) |
 | Langfuse OTLP | ✅ opt-in (`LANGFUSE_*`) |
 | LangSmith OTLP | ✅ opt-in (`LANGSMITH_TRACING` + `LANGSMITH_API_KEY`; prioriza sobre Langfuse) |
 | Trazas chat con prompt/completion | ✅ |
