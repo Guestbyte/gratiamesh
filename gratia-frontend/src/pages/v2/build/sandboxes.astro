@@ -10,8 +10,11 @@ export const prerender = true;
   <script src="/lib/ui/code-editor.js" is:inline></script>
   <div class="g2-page" x-data="g2Sandboxes()" x-init="init()">
     <header class="g2-page__header">
-      <div>
-        <h1 class="g2-page__title" x-text="t('sandboxes.title', 'Sandboxes')"></h1>
+      <div class="g2-page__head-main">
+        <div class="g2-page__title-row">
+          <h1 class="g2-page__title" x-text="t('sandboxes.title', 'Sandboxes')"></h1>
+          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-sandboxes-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
+        </div>
         <p class="g2-page__sub" x-text="t('sandboxes.subtitle', 'Deploy MCP runner pods, edit commands, and publish snapshots. Load % is CPU/RAM vs pod limits.')"></p>
       </div>
       <div class="g2-header-actions">
@@ -219,7 +222,10 @@ export const prerender = true;
     <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="modalOpen = false">
       <div class="g2-dialog" role="dialog" aria-modal="true" :aria-label="t('sandboxes.formAria', 'Sandbox form')">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="editing ? t('sandboxes.actionEdit', 'Edit sandbox') : t('sandboxes.newSandbox', 'New sandbox')"></h2>
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="editing ? t('sandboxes.actionEdit', 'Edit sandbox') : t('sandboxes.newSandbox', 'New sandbox')"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('form')" data-testid="v2-sandboxes-form-help" :aria-label="helpTitle('form')" :title="helpTitle('form')">ℹ</button>
+          </div>
           <button type="button" class="g2-icon-btn" @click="modalOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <form class="g2-dialog__body" @submit.prevent="save()">
@@ -270,7 +276,10 @@ export const prerender = true;
     <div x-show="deployOpen" x-cloak class="g2-overlay" @click.self="deployOpen = false">
       <div class="g2-dialog" role="dialog" :aria-label="t('sandboxes.deployTitle', 'Deploy sandbox')">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="t('sandboxes.deployTitle', 'Deploy sandbox')"></h2>
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="t('sandboxes.deployTitle', 'Deploy sandbox')"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('deploy')" data-testid="v2-sandboxes-deploy-help" :aria-label="helpTitle('deploy')" :title="helpTitle('deploy')">ℹ</button>
+          </div>
           <button type="button" class="g2-icon-btn" @click="deployOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <form class="g2-dialog__body" @submit.prevent="submitDeploy()">
@@ -319,7 +328,10 @@ export const prerender = true;
     <div x-show="logsOpen" x-cloak class="g2-overlay" @click.self="logsOpen = false">
       <div class="g2-dialog g2-dialog--xl" role="dialog" :aria-label="t('sandboxes.logsTitle', 'Pod logs')">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="t('sandboxes.logsTitle', 'Pod logs')"></h2>
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="t('sandboxes.logsTitle', 'Pod logs')"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('logs')" data-testid="v2-sandboxes-logs-help" :aria-label="helpTitle('logs')" :title="helpTitle('logs')">ℹ</button>
+          </div>
           <button type="button" class="g2-icon-btn" @click="logsOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <div class="g2-dialog__body">
@@ -335,7 +347,10 @@ export const prerender = true;
     <div x-show="invOpen" x-cloak class="g2-overlay" @click.self="invOpen = false" data-testid="v2-sandboxes-invocations-modal">
       <div class="g2-dialog g2-dialog--xl" role="dialog" :aria-label="t('sandboxes.invocationsTitle', 'Tool invocations')">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="t('sandboxes.invocationsTitle', 'Tool invocations')"></h2>
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="t('sandboxes.invocationsTitle', 'Tool invocations')"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('invocations')" data-testid="v2-sandboxes-invocations-help" :aria-label="helpTitle('invocations')" :title="helpTitle('invocations')">ℹ</button>
+          </div>
           <button type="button" class="g2-icon-btn" @click="invOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <div class="g2-dialog__body">
@@ -402,7 +417,10 @@ export const prerender = true;
     <div x-show="cmdsOpen" x-cloak class="g2-overlay" @click.self="closeCommands()">
       <div class="g2-dialog g2-dialog--xl" role="dialog" :aria-label="t('sandboxes.commandsTitle', 'Sandbox commands')">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="t('sandboxes.commandsTitle', 'Sandbox commands')"></h2>
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="t('sandboxes.commandsTitle', 'Sandbox commands')"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('commands')" data-testid="v2-sandboxes-commands-help" :aria-label="helpTitle('commands')" :title="helpTitle('commands')">ℹ</button>
+          </div>
           <button type="button" class="g2-icon-btn" @click="closeCommands()" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <div class="g2-dialog__body">
@@ -451,7 +469,10 @@ export const prerender = true;
     <div x-show="cmdFormOpen" x-cloak class="g2-overlay" @click.self="closeCommandForm()">
       <div class="g2-dialog g2-dialog--xl" role="dialog" aria-label="Command form">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="cmdEditing ? t('sandboxes.editCommand', 'Edit command') : t('sandboxes.newCommand', 'New command')"></h2>
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="cmdEditing ? t('sandboxes.editCommand', 'Edit command') : t('sandboxes.newCommand', 'New command')"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('commandForm')" data-testid="v2-sandboxes-command-form-help" :aria-label="helpTitle('commandForm')" :title="helpTitle('commandForm')">ℹ</button>
+          </div>
           <button type="button" class="g2-icon-btn" @click="closeCommandForm()" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <form class="g2-dialog__body" @submit.prevent="saveCommand()">
@@ -624,7 +645,10 @@ export const prerender = true;
     <div x-show="testOpen" x-cloak class="g2-overlay" @click.self="closeTest()">
       <div class="g2-dialog" role="dialog" :aria-label="t('sandboxes.testCommandTitle', 'Test command')">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="t('sandboxes.testCommandTitle', 'Test command')"></h2>
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="t('sandboxes.testCommandTitle', 'Test command')"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('test')" data-testid="v2-sandboxes-test-help" :aria-label="helpTitle('test')" :title="helpTitle('test')">ℹ</button>
+          </div>
           <button type="button" class="g2-icon-btn" @click="closeTest()" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <div class="g2-dialog__body">
@@ -700,6 +724,42 @@ export const prerender = true;
             <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving" x-text="saving ? t('sandboxes.creating', 'Creating…') : t('sandboxes.createTool', 'Create tool')"></button>
           </footer>
         </form>
+      </div>
+    </div>
+  </div>
+
+    <!-- Shared help modal -->
+    <div
+      x-show="helpSec"
+      x-cloak
+      class="g2-overlay"
+      @click.self="closeHelp()"
+      @keydown.escape.window="helpSec && closeHelp()"
+      data-testid="v2-sandboxes-help-modal"
+    >
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="sandboxes-help-title">
+        <header class="g2-dialog__header">
+          <h2 id="sandboxes-help-title" class="g2-dialog__title" x-text="helpTitle()"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeHelp()" data-i18n-aria="common.close" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="helpMeta()">
+          <template x-for="(para, pi) in (helpMeta()?.intros || [])" :key="'i'+pi">
+            <p class="g2-dialog__text" x-text="t(para.key, para.fallback || '')"></p>
+          </template>
+          <ul class="g2-help-list">
+            <template x-for="(f, fi) in (helpMeta()?.fields || [])" :key="'f'+fi">
+              <li>
+                <strong x-text="t(f.labelKey, f.label || '')"></strong>
+                <span> — </span>
+                <span x-text="t(f.textKey, f.fallback || '')"></span>
+              </li>
+            </template>
+          </ul>
+          <p class="g2-dialog__text g2-cell-muted" x-show="helpMeta()?.noteKey" x-text="t(helpMeta()?.noteKey, helpMeta()?.noteFallback || '')"></p>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn g2-btn--primary" @click="closeHelp()" data-testid="v2-sandboxes-help-close" x-text="t('common.close', 'Close')"></button>
+        </footer>
       </div>
     </div>
   </div>
@@ -953,4 +1013,30 @@ export const prerender = true;
     .g2-check-list { max-height: 10rem; overflow: auto; border: 1px solid var(--g2-border); border-radius: 6px; padding: 0.5rem 0.65rem; }
     .g2-check { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; margin: 0.25rem 0; }
   </style>
+  <style is:global>
+    .g2-page__head-main { min-width: 0; }
+    .g2-page__title-row { display: flex; align-items: center; gap: 0.45rem; }
+    .g2-dialog__title-row { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+    .g2-sec__title-row { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+    .g2-help-btn {
+      width: 1.45rem; height: 1.45rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      flex-shrink: 0; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--g2-brand);
+      border: 1px solid color-mix(in srgb, var(--g2-brand) 45%, var(--g2-border));
+      background: color-mix(in srgb, var(--g2-brand) 12%, transparent);
+    }
+    .g2-help-btn:hover {
+      color: var(--g2-brand);
+      background: color-mix(in srgb, var(--g2-brand) 22%, transparent);
+      border-color: var(--g2-brand);
+    }
+    .g2-help-list {
+      margin: 0.75rem 0 0; padding-left: 1.1rem;
+      display: flex; flex-direction: column; gap: 0.55rem;
+      font-size: 0.875rem; color: var(--g2-text-2); line-height: 1.4;
+    }
+    .g2-help-list strong { color: var(--g2-text-1); font-weight: 600; }
+  </style>
+
 </V2Layout>

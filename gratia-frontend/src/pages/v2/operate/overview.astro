@@ -10,8 +10,11 @@ export const prerender = true;
   <!-- Operate Overview v2 — hub de operación: health, jobs (cola), jobs fallidos y sesiones. -->
   <div class="g2-page" x-data="g2Operate()" x-init="load()">
     <header class="g2-page__header">
-      <div>
-        <h1 class="g2-page__title" x-text="t('operateOverview.title', 'Operate Overview')"></h1>
+      <div class="g2-page__head-main">
+        <div class="g2-page__title-row">
+          <h1 class="g2-page__title" x-text="t('operateOverview.title', 'Operate Overview')"></h1>
+          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-operate-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
+        </div>
         <p class="g2-page__sub" x-text="t('operateOverview.subtitle', 'System health, background jobs and platform resources at a glance.')"></p>
       </div>
       <div class="g2-header-actions">
@@ -23,7 +26,10 @@ export const prerender = true;
     </header>
 
     <!-- Health -->
-    <h3 class="g2-section-title" x-text="t('operateOverview.systemHealth', 'System health')"></h3>
+    <div class="g2-sec__title-row">
+      <h3 class="g2-section-title" x-text="t('operateOverview.systemHealth', 'System health')"></h3>
+      <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('health')" data-testid="v2-operate-help-health" :aria-label="helpTitle('health')" :title="helpTitle('health')">ℹ</button>
+    </div>
     <div class="g2-kpis" data-testid="v2-operate-health">
       <div class="g2-kpi g2-kpi--static">
         <span class="g2-kpi__label" x-text="t('operateOverview.overall', 'Overall')"></span>
@@ -39,7 +45,10 @@ export const prerender = true;
     </div>
 
     <!-- Background jobs -->
-    <h3 class="g2-section-title" x-text="t('operateOverview.backgroundJobs', 'Background jobs')"></h3>
+    <div class="g2-sec__title-row">
+      <h3 class="g2-section-title" x-text="t('operateOverview.backgroundJobs', 'Background jobs')"></h3>
+      <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('jobs')" data-testid="v2-operate-help-jobs" :aria-label="helpTitle('jobs')" :title="helpTitle('jobs')">ℹ</button>
+    </div>
     <div class="g2-kpis" data-testid="v2-operate-jobs">
       <a class="g2-kpi g2-kpi--link" href="/v2/operate/jobs">
         <span class="g2-kpi__label" x-text="t('operateOverview.pending', 'Pending')"></span>
@@ -60,7 +69,10 @@ export const prerender = true;
     </div>
 
     <!-- Chat activity -->
-    <h3 class="g2-section-title" x-text="t('operateOverview.chatActivity', 'Chat activity')"></h3>
+    <div class="g2-sec__title-row">
+      <h3 class="g2-section-title" x-text="t('operateOverview.chatActivity', 'Chat activity')"></h3>
+      <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('chat')" data-testid="v2-operate-help-chat" :aria-label="helpTitle('chat')" :title="helpTitle('chat')">ℹ</button>
+    </div>
     <div class="g2-kpis" data-testid="v2-operate-activity">
       <div class="g2-kpi g2-kpi--static">
         <span class="g2-kpi__label" x-text="t('operateOverview.sessionsTotal', 'Sessions total')"></span>
@@ -81,7 +93,10 @@ export const prerender = true;
     </div>
 
     <!-- Inventory -->
-    <h3 class="g2-section-title" x-text="t('operateOverview.resources', 'Resources')"></h3>
+    <div class="g2-sec__title-row">
+      <h3 class="g2-section-title" x-text="t('operateOverview.resources', 'Resources')"></h3>
+      <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('resources')" data-testid="v2-operate-help-resources" :aria-label="helpTitle('resources')" :title="helpTitle('resources')">ℹ</button>
+    </div>
     <div class="g2-kpis g2-kpis--auto" data-testid="v2-operate-resources">
       <a class="g2-kpi g2-kpi--link" href="/v2/manage/users">
         <span class="g2-kpi__label" x-text="t('common.users', 'Users')"></span>
@@ -110,7 +125,10 @@ export const prerender = true;
     </div>
 
     <!-- Hub shortcuts -->
-    <h3 class="g2-section-title" x-text="t('common.operate', 'Operate')"></h3>
+    <div class="g2-sec__title-row">
+      <h3 class="g2-section-title" x-text="t('common.operate', 'Operate')"></h3>
+      <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('hub')" data-testid="v2-operate-help-hub" :aria-label="helpTitle('hub')" :title="helpTitle('hub')">ℹ</button>
+    </div>
     <div class="g2-quick">
       <a class="g2-quick__card" href="/v2/operate/jobs">
         <span class="g2-quick__icon">📟</span>
@@ -153,9 +171,80 @@ export const prerender = true;
     <p x-show="!loading && !loaded" class="g2-empty" x-text="t('operateOverview.unavailable', 'Operate data unavailable right now.')"></p>
   </div>
 
+    <!-- Shared help modal -->
+    <div
+      x-show="helpSec"
+      x-cloak
+      class="g2-overlay"
+      @click.self="closeHelp()"
+      @keydown.escape.window="helpSec && closeHelp()"
+      data-testid="v2-operate-help-modal"
+    >
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="operate-help-title">
+        <header class="g2-dialog__header">
+          <h2 id="operate-help-title" class="g2-dialog__title" x-text="helpTitle()"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeHelp()" data-i18n-aria="common.close" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="helpMeta()">
+          <template x-for="(para, pi) in (helpMeta()?.intros || [])" :key="'i'+pi">
+            <p class="g2-dialog__text" x-text="t(para.key, para.fallback || '')"></p>
+          </template>
+          <ul class="g2-help-list">
+            <template x-for="(f, fi) in (helpMeta()?.fields || [])" :key="'f'+fi">
+              <li>
+                <strong x-text="t(f.labelKey, f.label || '')"></strong>
+                <span> — </span>
+                <span x-text="t(f.textKey, f.fallback || '')"></span>
+              </li>
+            </template>
+          </ul>
+          <p class="g2-dialog__text g2-cell-muted" x-show="helpMeta()?.noteKey" x-text="t(helpMeta()?.noteKey, helpMeta()?.noteFallback || '')"></p>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn g2-btn--primary" @click="closeHelp()" data-testid="v2-operate-help-close" x-text="t('common.close', 'Close')"></button>
+        </footer>
+      </div>
+    </div>
+  </div>
+
   <script is:inline>
     document.addEventListener('alpine:init', () => {
       window.Alpine.data('g2Operate', () => ({
+        helpSec: null,
+        helpCatalog: {
+          page: {
+            titleKey: 'operateOverview.helpPageTitle', title: 'About Operate',
+            intros: [{ key: 'operateOverview.helpPageIntro', fallback: 'Operational hub: system health, background jobs, chat activity and platform resources in one dashboard.' }],
+            fields: [
+              { labelKey: 'operateOverview.systemHealth', label: 'System health', textKey: 'operateOverview.helpHealth', fallback: 'Real-time status of API, worker, PostgreSQL, Bifrost and SeaweedFS.' },
+              { labelKey: 'operateOverview.backgroundJobs', label: 'Background jobs', textKey: 'operateOverview.helpBgJobs', fallback: 'Pending, running and failed counts for the async queue.' },
+              { labelKey: 'operateOverview.chatActivity', label: 'Chat activity', textKey: 'operateOverview.helpChat', fallback: 'Sessions, stored messages and token consumption.' },
+              { labelKey: 'operateOverview.resources', label: 'Resources', textKey: 'operateOverview.helpResources', fallback: 'Inventory of users, agents, models, knowledge, datasources and tools.' },
+            ],
+            noteKey: 'operateOverview.helpNote', noteFallback: 'KPIs link to their dedicated page (Jobs, Failed jobs, Metrics…).',
+          },
+          health: {
+            titleKey: 'operateOverview.helpHealthTitle', title: 'System health',
+            intros: [{ key: 'operateOverview.helpHealthIntro', fallback: 'Latency and availability of the core services powering the platform.' }],
+          },
+          jobs: {
+            titleKey: 'operateOverview.helpJobsTitle', title: 'Background jobs',
+            intros: [{ key: 'operateOverview.helpJobsIntro', fallback: 'Counts for the PostgreSQL queue. Click Pending to open Jobs, or Failed to open the dead-letter queue.' }],
+          },
+          chat: {
+            titleKey: 'operateOverview.helpChatTitle', title: 'Chat activity',
+            intros: [{ key: 'operateOverview.helpChatIntro', fallback: 'Sessions, messages and token usage over time, split by source.' }],
+          },
+          resources: {
+            titleKey: 'operateOverview.helpResourcesTitle', title: 'Resources',
+            intros: [{ key: 'operateOverview.helpResourcesIntro', fallback: 'How many entities exist in each catalog, with links to manage them.' }],
+          },
+          hub: {
+            titleKey: 'operateOverview.helpHubTitle', title: 'Operate shortcuts',
+            intros: [{ key: 'operateOverview.helpHubIntro', fallback: 'Jump to the main operational pages: Jobs, Failed jobs, Autoscaling, Metrics and Eval datasets.' }],
+          },
+        },
+
         loading: true,
         loaded: false,
         overview: {},
@@ -165,6 +254,17 @@ export const prerender = true;
 
         t(key, fallback, params) {
           return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
+        openHelp(sec) { this.helpSec = sec; },
+        closeHelp() { this.helpSec = null; },
+        helpMeta(sec) {
+          const id = sec || this.helpSec;
+          return (id && this.helpCatalog[id]) || null;
+        },
+        helpTitle(sec) {
+          const m = this.helpMeta(sec);
+          if (!m) return this.t('common.help', 'Help');
+          return this.t(m.titleKey, m.title || 'Help');
         },
 
         get overallClass() {
@@ -238,4 +338,30 @@ export const prerender = true;
     .g2-quick__title { display: block; font-size: 0.9rem; font-weight: 600; }
     .g2-quick__desc { display: block; font-size: 0.75rem; color: var(--g2-text-3); }
   </style>
+  <style is:global>
+    .g2-page__head-main { min-width: 0; }
+    .g2-page__title-row { display: flex; align-items: center; gap: 0.45rem; }
+    .g2-dialog__title-row { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+    .g2-sec__title-row { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+    .g2-help-btn {
+      width: 1.45rem; height: 1.45rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      flex-shrink: 0; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--g2-brand);
+      border: 1px solid color-mix(in srgb, var(--g2-brand) 45%, var(--g2-border));
+      background: color-mix(in srgb, var(--g2-brand) 12%, transparent);
+    }
+    .g2-help-btn:hover {
+      color: var(--g2-brand);
+      background: color-mix(in srgb, var(--g2-brand) 22%, transparent);
+      border-color: var(--g2-brand);
+    }
+    .g2-help-list {
+      margin: 0.75rem 0 0; padding-left: 1.1rem;
+      display: flex; flex-direction: column; gap: 0.55rem;
+      font-size: 0.875rem; color: var(--g2-text-2); line-height: 1.4;
+    }
+    .g2-help-list strong { color: var(--g2-text-1); font-weight: 600; }
+  </style>
+
 </V2Layout>

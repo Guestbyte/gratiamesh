@@ -11,8 +11,11 @@ export const prerender = true;
   <!-- Tools v2 — tools lógicas expuestas a los agentes (MCP, API, SQL, RAG). -->
   <div class="g2-page" x-data="g2Tools()" x-init="load()">
     <header class="g2-page__header">
-      <div>
-        <h1 class="g2-page__title" data-i18n="common.tools"><span data-i18n="common.tools">Tools</span></h1>
+      <div class="g2-page__head-main">
+        <div class="g2-page__title-row">
+          <h1 class="g2-page__title" data-i18n="common.tools"><span data-i18n="common.tools">Tools</span></h1>
+          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-tools-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
+        </div>
         <p class="g2-page__sub" data-i18n="tools.subtitle"><span data-i18n="tools.subtitle">Logical tools exposed to agents (MCP, API, SQL, RAG).</span></p>
       </div>
       <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-tools-new">
@@ -129,7 +132,10 @@ export const prerender = true;
     <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="closeModal()">
       <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" :aria-label="t('tools.formAria', 'Tool form')">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="editing ? t('common.editTool', 'Edit tool') : t('common.newTool', 'New tool')"></h2>
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="editing ? t('common.editTool', 'Edit tool') : t('common.newTool', 'New tool')"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('form')" data-testid="v2-tools-form-help" :aria-label="helpTitle('form')" :title="helpTitle('form')">ℹ</button>
+          </div>
           <button type="button" class="g2-icon-btn" @click="closeModal()" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <form class="g2-dialog__body" @submit.prevent="save()">
@@ -286,13 +292,81 @@ export const prerender = true;
         </form>
       </div>
     </div>
+    <!-- Shared help modal -->
+    <div
+      x-show="helpSec"
+      x-cloak
+      class="g2-overlay"
+      @click.self="closeHelp()"
+      @keydown.escape.window="helpSec && closeHelp()"
+      data-testid="v2-tools-help-modal"
+    >
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="tools-help-title">
+        <header class="g2-dialog__header">
+          <h2 id="tools-help-title" class="g2-dialog__title" x-text="helpTitle()"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeHelp()" data-i18n-aria="common.close" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="helpMeta()">
+          <template x-for="(para, pi) in (helpMeta()?.intros || [])" :key="'i'+pi">
+            <p class="g2-dialog__text" x-text="t(para.key, para.fallback || '')"></p>
+          </template>
+          <ul class="g2-help-list">
+            <template x-for="(f, fi) in (helpMeta()?.fields || [])" :key="'f'+fi">
+              <li>
+                <strong x-text="t(f.labelKey, f.label || '')"></strong>
+                <span> — </span>
+                <span x-text="t(f.textKey, f.fallback || '')"></span>
+              </li>
+            </template>
+          </ul>
+          <p class="g2-dialog__text g2-cell-muted" x-show="helpMeta()?.noteKey" x-text="t(helpMeta()?.noteKey, helpMeta()?.noteFallback || '')"></p>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn g2-btn--primary" @click="closeHelp()" data-testid="v2-tools-help-close" x-text="t('common.close', 'Close')"></button>
+        </footer>
+      </div>
+    </div>
+  </div>
   </div>
 
   <script is:inline>
     document.addEventListener('alpine:init', () => {
       window.Alpine.data('g2Tools', () => ({
+        helpSec: null,
+        helpCatalog: {
+          page: {
+            titleKey: 'tools.helpPageTitle', title: 'About Tools',
+            intros: [{ key: 'tools.helpPageIntro', fallback: 'Logical tools exposed to agents: MCP servers, API tools, SQL probes and RAG retrievers.' }],
+            fields: [
+              { labelKey: 'common.newTool', label: 'New tool', textKey: 'tools.helpNew', fallback: 'creates a tool from a backend: mcp, api, sql or rag.' },
+              { labelKey: 'common.tools', label: 'Tool types', textKey: 'tools.helpKinds', fallback: 'MCP tool, HTTP API call, SQL query against a datasource, or knowledge retrieval.' },
+            ],
+            noteKey: 'tools.helpNote', noteFallback: 'Tools declared here become invocable by agents once attached to them.',
+          },
+          form: {
+            titleKey: 'tools.helpFormTitle', title: 'Tool form',
+            intros: [{ key: 'tools.helpFormIntro', fallback: 'Configure the tool type, backend connection and invocation parameters.' }],
+            fields: [
+              { labelKey: 'tools.backend', label: 'Backend', textKey: 'tools.helpFormBackend', fallback: 'mcp (server), api (URL+mapping), sql (datasource+query), rag (knowledge).' },
+              { labelKey: 'tools.schema', label: 'Schema', textKey: 'tools.helpFormSchema', fallback: 'input/output JSON schema exposed to the agent.' },
+              { labelKey: 'tools.enabled', label: 'Enabled', textKey: 'tools.helpFormEnabled', fallback: 'disabled tools stay declared but cannot be invoked.' },
+            ],
+          },
+        },
+
         t(key, fallback, params) {
           return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
+        openHelp(sec) { this.helpSec = sec; },
+        closeHelp() { this.helpSec = null; },
+        helpMeta(sec) {
+          const id = sec || this.helpSec;
+          return (id && this.helpCatalog[id]) || null;
+        },
+        helpTitle(sec) {
+          const m = this.helpMeta(sec);
+          if (!m) return this.t('common.help', 'Help');
+          return this.t(m.titleKey, m.title || 'Help');
         },
         tools: [],
         toolGroups: [],
@@ -795,4 +869,30 @@ export const prerender = true;
     .g2-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
     .g2-field--span { grid-column: 1 / -1; }
   </style>
+  <style is:global>
+    .g2-page__head-main { min-width: 0; }
+    .g2-page__title-row { display: flex; align-items: center; gap: 0.45rem; }
+    .g2-dialog__title-row { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+    .g2-sec__title-row { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+    .g2-help-btn {
+      width: 1.45rem; height: 1.45rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      flex-shrink: 0; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--g2-brand);
+      border: 1px solid color-mix(in srgb, var(--g2-brand) 45%, var(--g2-border));
+      background: color-mix(in srgb, var(--g2-brand) 12%, transparent);
+    }
+    .g2-help-btn:hover {
+      color: var(--g2-brand);
+      background: color-mix(in srgb, var(--g2-brand) 22%, transparent);
+      border-color: var(--g2-brand);
+    }
+    .g2-help-list {
+      margin: 0.75rem 0 0; padding-left: 1.1rem;
+      display: flex; flex-direction: column; gap: 0.55rem;
+      font-size: 0.875rem; color: var(--g2-text-2); line-height: 1.4;
+    }
+    .g2-help-list strong { color: var(--g2-text-1); font-weight: 600; }
+  </style>
+
 </V2Layout>

@@ -470,8 +470,41 @@ export const prerender = true;
         </footer>
       </div>
     </div>
+    <!-- Shared help modal -->
+    <div
+      x-show="helpSec"
+      x-cloak
+      class="g2-overlay"
+      @click.self="closeHelp()"
+      @keydown.escape.window="helpSec && closeHelp()"
+      data-testid="v2-eval-suites-help-modal"
+    >
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="eval-suites-help-title">
+        <header class="g2-dialog__header">
+          <h2 id="eval-suites-help-title" class="g2-dialog__title" x-text="helpTitle()"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeHelp()" data-i18n-aria="common.close" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="helpMeta()">
+          <template x-for="(para, pi) in (helpMeta()?.intros || [])" :key="'i'+pi">
+            <p class="g2-dialog__text" x-text="t(para.key, para.fallback || '')"></p>
+          </template>
+          <ul class="g2-help-list">
+            <template x-for="(f, fi) in (helpMeta()?.fields || [])" :key="'f'+fi">
+              <li>
+                <strong x-text="t(f.labelKey, f.label || '')"></strong>
+                <span> — </span>
+                <span x-text="t(f.textKey, f.fallback || '')"></span>
+              </li>
+            </template>
+          </ul>
+          <p class="g2-dialog__text g2-cell-muted" x-show="helpMeta()?.noteKey" x-text="t(helpMeta()?.noteKey, helpMeta()?.noteFallback || '')"></p>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn g2-btn--primary" @click="closeHelp()" data-testid="v2-eval-suites-help-close" x-text="t('common.close', 'Close')"></button>
+        </footer>
+      </div>
+    </div>
   </div>
-
   <style>
     .g2-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
     .g2-field--span { grid-column: 1 / -1; }
@@ -482,6 +515,48 @@ export const prerender = true;
       const JUDGE_KINDS = ['exact_match', 'contains', 'similarity', 'llm_adherence', 'llm_custom'];
 
       window.Alpine.data('g2EvalSuites', () => ({
+        helpSec: null,
+        helpCatalog: {
+          page: {
+            titleKey: 'eval.helpSuitesTitle', title: 'About Eval suites',
+            intros: [{ key: 'eval.helpSuitesIntro', fallback: 'A suite is a reusable evaluation config: a dataset (pinned or latest), a target (agent or LLM), judge kinds, thresholds and an optional schedule.' }],
+            fields: [
+              { labelKey: 'eval.dataset', label: 'Dataset', textKey: 'eval.helpSuitesDataset', fallback: 'pin a specific version or follow the latest published one.' },
+              { labelKey: 'eval.target', label: 'Target', textKey: 'eval.helpSuitesTarget', fallback: 'agent (with system prompt) or LLM (raw completions).' },
+              { labelKey: 'eval.judges', label: 'Judges', textKey: 'eval.helpSuitesJudges', fallback: 'exact_match, contains, similarity, llm_adherence, llm_custom — one primary.' },
+              { labelKey: 'eval.schedule', label: 'Schedule', textKey: 'eval.helpSuitesSchedule', fallback: 'daily-to-30d cadence; runs are enqueued as background jobs.' },
+            ],
+            noteKey: 'eval.helpSuitesNote', noteFallback: 'Thresholds (pass_rate_min, adherence_min, regression_delta_pp) drive run comparison vs baseline.',
+          },
+          form: {
+            titleKey: 'eval.helpSuitesFormTitle', title: 'Suite form',
+            intros: [{ key: 'eval.helpSuitesFormIntro', fallback: 'Configure dataset, target, judges, thresholds, budgets and notifications.' }],
+            fields: [
+              { labelKey: 'eval.thresholds', label: 'Thresholds', textKey: 'eval.helpSuitesFormThresholds', fallback: 'min pass rate, min adherence score and regression delta in percentage points.' },
+              { labelKey: 'eval.budgets', label: 'Budgets', textKey: 'eval.helpSuitesFormBudgets', fallback: 'concurrency, max cost per run and per-case timeout.' },
+            ],
+          },
+          detail: {
+            titleKey: 'eval.helpSuitesDetailTitle', title: 'Suite detail',
+            intros: [{ key: 'eval.helpSuitesDetailIntro', fallback: 'Review the pinned dataset, target, judges, thresholds and schedule; then run or schedule from here.' }],
+          },
+          improve: {
+            titleKey: 'eval.helpSuitesImproveTitle', title: 'Auto-improve prompt',
+            intros: [{ key: 'eval.helpSuitesImproveIntro', fallback: 'Runs eval cycles that propose system prompt variants and keep the best one by pass rate.' }],
+            fields: [
+              { labelKey: 'eval.maxCycles', label: 'Improve cycles', textKey: 'eval.helpSuitesImproveCycles', fallback: '1–8 cycles after the baseline measurement.' },
+              { labelKey: 'eval.acceptCycle', label: 'Accept', textKey: 'eval.helpSuitesImproveAccept', fallback: 'applies the proposed prompt to the target (audited against the hard gate).' },
+            ],
+          },
+          schedule: {
+            titleKey: 'eval.helpSuitesScheduleTitle', title: 'Schedule',
+            intros: [{ key: 'eval.helpSuitesScheduleIntro', fallback: 'Choose daily to monthly cadence. Runs are enqueued and visible in Eval runs.' }],
+            fields: [
+              { labelKey: 'eval.scheduleCron', label: 'Interval', textKey: 'eval.helpSuitesScheduleCron', fallback: 'days only (1d, 2d, 3d, 7d, 14d, 30d); no hourly options.' },
+            ],
+          },
+        },
+
         loading: true,
         saving: false,
         items: [],
@@ -535,6 +610,17 @@ export const prerender = true;
 
         t(key, fallback, params) {
           return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
+        openHelp(sec) { this.helpSec = sec; },
+        closeHelp() { this.helpSec = null; },
+        helpMeta(sec) {
+          const id = sec || this.helpSec;
+          return (id && this.helpCatalog[id]) || null;
+        },
+        helpTitle(sec) {
+          const m = this.helpMeta(sec);
+          if (!m) return this.t('common.help', 'Help');
+          return this.t(m.titleKey, m.title || 'Help');
         },
         get filtered() {
           const q = (this.q || '').trim().toLowerCase();
@@ -1112,4 +1198,30 @@ export const prerender = true;
       }));
     });
   </script>
+  <style is:global>
+    .g2-page__head-main { min-width: 0; }
+    .g2-page__title-row { display: flex; align-items: center; gap: 0.45rem; }
+    .g2-dialog__title-row { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+    .g2-sec__title-row { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+    .g2-help-btn {
+      width: 1.45rem; height: 1.45rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      flex-shrink: 0; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--g2-brand);
+      border: 1px solid color-mix(in srgb, var(--g2-brand) 45%, var(--g2-border));
+      background: color-mix(in srgb, var(--g2-brand) 12%, transparent);
+    }
+    .g2-help-btn:hover {
+      color: var(--g2-brand);
+      background: color-mix(in srgb, var(--g2-brand) 22%, transparent);
+      border-color: var(--g2-brand);
+    }
+    .g2-help-list {
+      margin: 0.75rem 0 0; padding-left: 1.1rem;
+      display: flex; flex-direction: column; gap: 0.55rem;
+      font-size: 0.875rem; color: var(--g2-text-2); line-height: 1.4;
+    }
+    .g2-help-list strong { color: var(--g2-text-1); font-weight: 600; }
+  </style>
+
 </V2Layout>

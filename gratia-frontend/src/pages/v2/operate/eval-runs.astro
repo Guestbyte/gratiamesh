@@ -9,8 +9,11 @@ export const prerender = true;
   <PageStyles />
   <div class="g2-page" x-data="g2EvalRuns()" x-init="boot()">
     <header class="g2-page__header">
-      <div>
-        <h1 class="g2-page__title" x-text="t('eval.runsTitle', 'Eval runs')"></h1>
+      <div class="g2-page__head-main">
+        <div class="g2-page__title-row">
+          <h1 class="g2-page__title" x-text="t('eval.runsTitle', 'Eval runs')"></h1>
+          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-eval-runs-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
+        </div>
         <p class="g2-page__sub" x-text="t('eval.runsSubtitle', 'Batch evaluation results, pass rate, cost and regression vs baseline.')"></p>
       </div>
       <div class="g2-header-actions">
@@ -123,7 +126,10 @@ export const prerender = true;
     <div x-show="detail" x-cloak class="g2-overlay" @click.self="closeDetail()">
       <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" data-testid="v2-eval-runs-detail-dialog">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="t('eval.runDetailTitle', 'Eval run')"></h2>
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="t('eval.runDetailTitle', 'Eval run')"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('detail')" data-testid="v2-eval-runs-detail-help" :aria-label="helpTitle('detail')" :title="helpTitle('detail')">ℹ</button>
+          </div>
           <button type="button" class="g2-icon-btn" @click="closeDetail()" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <div class="g2-dialog__body" x-show="detail">
@@ -263,11 +269,67 @@ export const prerender = true;
         </div>
       </div>
     </div>
+    <!-- Shared help modal -->
+    <div
+      x-show="helpSec"
+      x-cloak
+      class="g2-overlay"
+      @click.self="closeHelp()"
+      @keydown.escape.window="helpSec && closeHelp()"
+      data-testid="v2-eval-runs-help-modal"
+    >
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="eval-runs-help-title">
+        <header class="g2-dialog__header">
+          <h2 id="eval-runs-help-title" class="g2-dialog__title" x-text="helpTitle()"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeHelp()" data-i18n-aria="common.close" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="helpMeta()">
+          <template x-for="(para, pi) in (helpMeta()?.intros || [])" :key="'i'+pi">
+            <p class="g2-dialog__text" x-text="t(para.key, para.fallback || '')"></p>
+          </template>
+          <ul class="g2-help-list">
+            <template x-for="(f, fi) in (helpMeta()?.fields || [])" :key="'f'+fi">
+              <li>
+                <strong x-text="t(f.labelKey, f.label || '')"></strong>
+                <span> — </span>
+                <span x-text="t(f.textKey, f.fallback || '')"></span>
+              </li>
+            </template>
+          </ul>
+          <p class="g2-dialog__text g2-cell-muted" x-show="helpMeta()?.noteKey" x-text="t(helpMeta()?.noteKey, helpMeta()?.noteFallback || '')"></p>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn g2-btn--primary" @click="closeHelp()" data-testid="v2-eval-runs-help-close" x-text="t('common.close', 'Close')"></button>
+        </footer>
+      </div>
+    </div>
   </div>
 
   <script is:inline>
     document.addEventListener('alpine:init', () => {
       window.Alpine.data('g2EvalRuns', () => ({
+        helpSec: null,
+        helpCatalog: {
+          page: {
+            titleKey: 'eval.helpRunsTitle', title: 'About Eval runs',
+            intros: [{ key: 'eval.helpRunsIntro', fallback: 'Batch evaluation executions: each run measures pass rate, adherence, cost and latency against a baseline.' }],
+            fields: [
+              { labelKey: 'eval.regression', label: 'Regression', textKey: 'eval.helpRunsRegression', fallback: 'a run that misses the suite thresholds vs its baseline.' },
+              { labelKey: 'eval.status', label: 'Status', textKey: 'eval.helpRunsStatus', fallback: 'pending → running → completed / failed; live runs display a progress bar.' },
+              { labelKey: 'eval.exportPdf', label: 'Export PDF', textKey: 'eval.helpRunsExport', fallback: 'one-page summary of the run for sharing or archiving.' },
+            ],
+            noteKey: 'eval.helpRunsNote', noteFallback: 'Runs are enqueued by suites (manual, scheduled or auto-improve cycles).',
+          },
+          detail: {
+            titleKey: 'eval.helpRunsDetailTitle', title: 'Run detail',
+            intros: [{ key: 'eval.helpRunsDetailIntro', fallback: 'Summary card: pass rate, tokens, cost, duration, plus per-case results and any fired alerts.' }],
+            fields: [
+              { labelKey: 'eval.vsBaseline', label: 'vs baseline', textKey: 'eval.helpRunsDetailBaseline', fallback: 'compares the run against the reference run of the suite.' },
+              { labelKey: 'eval.alertLabel', label: 'Alert', textKey: 'eval.helpRunsDetailAlerts', fallback: 'fired notifications when thresholds or budgets are exceeded.' },
+            ],
+          },
+        },
+
         loading: true,
         items: [],
         total: 0,
@@ -291,7 +353,18 @@ export const prerender = true;
         cancelling: false,
 
         t(key, fallback, params) {
-          return window.t ? window.t(key, fallback, params) : (fallback || key);
+          return window.t ? window.t(key, fallback, params) : (fallback || key);,
+        openHelp(sec) { this.helpSec = sec; },
+        closeHelp() { this.helpSec = null; },
+        helpMeta(sec) {
+          const id = sec || this.helpSec;
+          return (id && this.helpCatalog[id]) || null;
+        },
+        helpTitle(sec) {
+          const m = this.helpMeta(sec);
+          if (!m) return this.t('common.help', 'Help');
+          return this.t(m.titleKey, m.title || 'Help');
+        }
         },
         get rangeLabel() {
           if (!this.total) return '';
@@ -652,4 +725,30 @@ export const prerender = true;
       }));
     });
   </script>
+  <style is:global>
+    .g2-page__head-main { min-width: 0; }
+    .g2-page__title-row { display: flex; align-items: center; gap: 0.45rem; }
+    .g2-dialog__title-row { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+    .g2-sec__title-row { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+    .g2-help-btn {
+      width: 1.45rem; height: 1.45rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      flex-shrink: 0; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--g2-brand);
+      border: 1px solid color-mix(in srgb, var(--g2-brand) 45%, var(--g2-border));
+      background: color-mix(in srgb, var(--g2-brand) 12%, transparent);
+    }
+    .g2-help-btn:hover {
+      color: var(--g2-brand);
+      background: color-mix(in srgb, var(--g2-brand) 22%, transparent);
+      border-color: var(--g2-brand);
+    }
+    .g2-help-list {
+      margin: 0.75rem 0 0; padding-left: 1.1rem;
+      display: flex; flex-direction: column; gap: 0.55rem;
+      font-size: 0.875rem; color: var(--g2-text-2); line-height: 1.4;
+    }
+    .g2-help-list strong { color: var(--g2-text-1); font-weight: 600; }
+  </style>
+
 </V2Layout>

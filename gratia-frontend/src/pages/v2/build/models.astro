@@ -11,8 +11,11 @@ export const prerender = true;
   <div class="g2-page" x-data="g2Models()" x-init="load()">
     <!-- Page header -->
     <header class="g2-page__header">
-      <div>
-        <h1 class="g2-page__title" data-i18n="models.title"><span data-i18n="models.title">Models</span></h1>
+      <div class="g2-page__head-main">
+        <div class="g2-page__title-row">
+          <h1 class="g2-page__title" data-i18n="models.title"><span data-i18n="models.title">Models</span></h1>
+          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-models-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
+        </div>
         <p class="g2-page__sub" data-i18n="models.subtitle"><span data-i18n="models.subtitle">LLM and embedding models routed through Bifrost.</span></p>
       </div>
       <div class="g2-header-actions" x-show="activeTab === 'models'" x-cloak>
@@ -335,7 +338,10 @@ export const prerender = true;
     <div x-show="providerModalOpen" x-cloak class="g2-overlay" @click.self="providerModalOpen = false">
       <div class="g2-dialog g2-dialog--sm" role="dialog" aria-modal="true" :aria-label="t('providers.createTitle', 'Create Provider in Bifrost')">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="t('providers.createTitle', 'Create Provider in Bifrost')"></h2>
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="t('providers.createTitle', 'Create Provider in Bifrost')"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('provider')" data-testid="v2-models-provider-help" :aria-label="helpTitle('provider')" :title="helpTitle('provider')">ℹ</button>
+          </div>
           <button type="button" class="g2-icon-btn" @click="providerModalOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <form class="g2-dialog__body" @submit.prevent="createProvider()">
@@ -356,7 +362,10 @@ export const prerender = true;
     <div x-show="keyModalOpen" x-cloak class="g2-overlay" @click.self="keyModalOpen = false">
       <div class="g2-dialog" role="dialog" aria-modal="true" :aria-label="t('providers.createKeyTitle', 'Create Key in Bifrost')">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="t('providers.createKeyTitle', 'Create Key in Bifrost')"></h2>
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="t('providers.createKeyTitle', 'Create Key in Bifrost')"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('key')" data-testid="v2-models-key-help" :aria-label="helpTitle('key')" :title="helpTitle('key')">ℹ</button>
+          </div>
           <button type="button" class="g2-icon-btn" @click="keyModalOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <form class="g2-dialog__body" @submit.prevent="createKey()">
@@ -395,7 +404,10 @@ export const prerender = true;
     <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="modalOpen = false">
       <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" :aria-label="t('models.formAria', 'Model form')">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="editing ? t('common.editModel', 'Edit model') : (duplicating ? t('common.duplicateModel', 'Duplicate model') : t('common.newModel', 'New model'))"></h2>
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="editing ? t('common.editModel', 'Edit model') : (duplicating ? t('common.duplicateModel', 'Duplicate model') : t('common.newModel', 'New model'))"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('form')" data-testid="v2-models-form-help" :aria-label="helpTitle('form')" :title="helpTitle('form')">ℹ</button>
+          </div>
           <button type="button" class="g2-icon-btn" @click="modalOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <form class="g2-dialog__body" @submit.prevent="save()">
@@ -614,7 +626,10 @@ export const prerender = true;
     <div x-show="gratiaProviderModalOpen" x-cloak class="g2-overlay" @click.self="gratiaProviderModalOpen = false">
       <div class="g2-dialog g2-dialog--sm" role="dialog" aria-modal="true" :aria-label="t('models.providerCredentialForm', 'Provider credential')">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title" x-text="gratiaProviderEditing ? t('models.editProviderCredential', 'Edit provider credential') : t('models.newProviderCredential', 'New provider credential')"></h2>
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="gratiaProviderEditing ? t('models.editProviderCredential', 'Edit provider credential') : t('models.newProviderCredential', 'New provider credential')"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('credential')" data-testid="v2-models-credential-help" :aria-label="helpTitle('credential')" :title="helpTitle('credential')">ℹ</button>
+          </div>
           <button type="button" class="g2-icon-btn" @click="gratiaProviderModalOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <form class="g2-dialog__body" @submit.prevent="saveGratiaProvider()">
@@ -651,7 +666,10 @@ export const prerender = true;
     <div x-show="deleteTarget" x-cloak class="g2-overlay" @click.self="deleteTarget = null">
       <div class="g2-dialog g2-dialog--sm" role="alertdialog" aria-label="Delete model">
         <header class="g2-dialog__header">
-          <h2 class="g2-dialog__title">Delete model</h2>
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title">Delete model</h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('delete')" data-testid="v2-models-delete-help" :aria-label="helpTitle('delete')" :title="helpTitle('delete')">ℹ</button>
+          </div>
           <button type="button" class="g2-icon-btn" @click="deleteTarget = null" aria-label="Close">✕</button>
         </header>
         <div class="g2-dialog__body">
@@ -670,6 +688,42 @@ export const prerender = true;
             @click="doDelete()"
             :disabled="saving || !canDelete(deleteTarget)"
           >Delete</button>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+    <!-- Shared help modal -->
+    <div
+      x-show="helpSec"
+      x-cloak
+      class="g2-overlay"
+      @click.self="closeHelp()"
+      @keydown.escape.window="helpSec && closeHelp()"
+      data-testid="v2-models-help-modal"
+    >
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="models-help-title">
+        <header class="g2-dialog__header">
+          <h2 id="models-help-title" class="g2-dialog__title" x-text="helpTitle()"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeHelp()" data-i18n-aria="common.close" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="helpMeta()">
+          <template x-for="(para, pi) in (helpMeta()?.intros || [])" :key="'i'+pi">
+            <p class="g2-dialog__text" x-text="t(para.key, para.fallback || '')"></p>
+          </template>
+          <ul class="g2-help-list">
+            <template x-for="(f, fi) in (helpMeta()?.fields || [])" :key="'f'+fi">
+              <li>
+                <strong x-text="t(f.labelKey, f.label || '')"></strong>
+                <span> — </span>
+                <span x-text="t(f.textKey, f.fallback || '')"></span>
+              </li>
+            </template>
+          </ul>
+          <p class="g2-dialog__text g2-cell-muted" x-show="helpMeta()?.noteKey" x-text="t(helpMeta()?.noteKey, helpMeta()?.noteFallback || '')"></p>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn g2-btn--primary" @click="closeHelp()" data-testid="v2-models-help-close" x-text="t('common.close', 'Close')"></button>
         </footer>
       </div>
     </div>
@@ -703,4 +757,30 @@ export const prerender = true;
     .g2-details__block { margin-top: 0.35rem; }
     .g2-details__list { margin: 0.25rem 0 0; padding-left: 1.1rem; font-size: 0.82rem; }
   </style>
+  <style is:global>
+    .g2-page__head-main { min-width: 0; }
+    .g2-page__title-row { display: flex; align-items: center; gap: 0.45rem; }
+    .g2-dialog__title-row { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+    .g2-sec__title-row { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+    .g2-help-btn {
+      width: 1.45rem; height: 1.45rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      flex-shrink: 0; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--g2-brand);
+      border: 1px solid color-mix(in srgb, var(--g2-brand) 45%, var(--g2-border));
+      background: color-mix(in srgb, var(--g2-brand) 12%, transparent);
+    }
+    .g2-help-btn:hover {
+      color: var(--g2-brand);
+      background: color-mix(in srgb, var(--g2-brand) 22%, transparent);
+      border-color: var(--g2-brand);
+    }
+    .g2-help-list {
+      margin: 0.75rem 0 0; padding-left: 1.1rem;
+      display: flex; flex-direction: column; gap: 0.55rem;
+      font-size: 0.875rem; color: var(--g2-text-2); line-height: 1.4;
+    }
+    .g2-help-list strong { color: var(--g2-text-1); font-weight: 600; }
+  </style>
+
 </V2Layout>

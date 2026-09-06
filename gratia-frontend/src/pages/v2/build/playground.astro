@@ -10,8 +10,11 @@ export const prerender = true;
   <!-- Playground v2 — conversa con agentes o LLMs. -->
   <div class="g2-page" x-data="g2Playground()" x-init="load()">
     <header class="g2-page__header">
-      <div>
-        <h1 class="g2-page__title" x-text="t('playground.title', 'Playground')"></h1>
+      <div class="g2-page__head-main">
+        <div class="g2-page__title-row">
+          <h1 class="g2-page__title" x-text="t('playground.title', 'Playground')"></h1>
+          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-playground-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
+        </div>
         <p class="g2-page__sub" x-text="t('playground.subtitle', 'Converse with agents or LLMs using your knowledge base.')"></p>
       </div>
     </header>
@@ -254,9 +257,60 @@ export const prerender = true;
     </div>
   </div>
 
+    <!-- Shared help modal -->
+    <div
+      x-show="helpSec"
+      x-cloak
+      class="g2-overlay"
+      @click.self="closeHelp()"
+      @keydown.escape.window="helpSec && closeHelp()"
+      data-testid="v2-playground-help-modal"
+    >
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="playground-help-title">
+        <header class="g2-dialog__header">
+          <h2 id="playground-help-title" class="g2-dialog__title" x-text="helpTitle()"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeHelp()" data-i18n-aria="common.close" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="helpMeta()">
+          <template x-for="(para, pi) in (helpMeta()?.intros || [])" :key="'i'+pi">
+            <p class="g2-dialog__text" x-text="t(para.key, para.fallback || '')"></p>
+          </template>
+          <ul class="g2-help-list">
+            <template x-for="(f, fi) in (helpMeta()?.fields || [])" :key="'f'+fi">
+              <li>
+                <strong x-text="t(f.labelKey, f.label || '')"></strong>
+                <span> — </span>
+                <span x-text="t(f.textKey, f.fallback || '')"></span>
+              </li>
+            </template>
+          </ul>
+          <p class="g2-dialog__text g2-cell-muted" x-show="helpMeta()?.noteKey" x-text="t(helpMeta()?.noteKey, helpMeta()?.noteFallback || '')"></p>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn g2-btn--primary" @click="closeHelp()" data-testid="v2-playground-help-close" x-text="t('common.close', 'Close')"></button>
+        </footer>
+      </div>
+    </div>
+  </div>
+
   <script is:inline>
     document.addEventListener('alpine:init', () => {
       window.Alpine.data('g2Playground', () => ({
+        helpSec: null,
+        helpCatalog: {
+          page: {
+            titleKey: 'playground.helpPageTitle', title: 'About Playground',
+            intros: [{ key: 'playground.helpPageIntro', fallback: 'Converse with agents or LLMs using the platform knowledge base, with streaming, tool and RAG traceability.' }],
+            fields: [
+              { labelKey: 'playground.selectTarget', label: 'Target', textKey: 'playground.helpTarget', fallback: 'switch between any enabled agent or routed LLM.' },
+              { labelKey: 'playground.compactContext', label: 'Compact context', textKey: 'playground.helpCompact', fallback: 'appends a summary of older turns; full history stays in the database.' },
+              { labelKey: 'playground.attachImage', label: 'Attach image', textKey: 'playground.helpAttach', fallback: 'adds images (PNG, JPEG, WebP, GIF, ≤25 MB) for multimodal models.' },
+              { labelKey: 'playground.newConversation', label: 'New conversation', textKey: 'playground.helpNew', fallback: 'starts a fresh session with the selected target.' },
+            ],
+            noteKey: 'playground.helpNote', noteFallback: 'Meta badges expand per message: tools used, knowledge chunks, reasoning and model.',
+          },
+        },
+
         agents: [],
         llms: [],
         sessions: [],
@@ -274,6 +328,17 @@ export const prerender = true;
 
         t(key, fallback, params) {
           return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
+        openHelp(sec) { this.helpSec = sec; },
+        closeHelp() { this.helpSec = null; },
+        helpMeta(sec) {
+          const id = sec || this.helpSec;
+          return (id && this.helpCatalog[id]) || null;
+        },
+        helpTitle(sec) {
+          const m = this.helpMeta(sec);
+          if (!m) return this.t('common.help', 'Help');
+          return this.t(m.titleKey, m.title || 'Help');
         },
         notify(message, type) {
           if (window.sofiaToast) {
@@ -870,4 +935,29 @@ export const prerender = true;
     }
     .g2-tool-item__head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
   </style>
+  <style is:global>
+    .g2-page__head-main { min-width: 0; }
+    .g2-page__title-row { display: flex; align-items: center; gap: 0.45rem; }
+    .g2-dialog__title-row { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+    .g2-help-btn {
+      width: 1.45rem; height: 1.45rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      flex-shrink: 0; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--g2-brand);
+      border: 1px solid color-mix(in srgb, var(--g2-brand) 45%, var(--g2-border));
+      background: color-mix(in srgb, var(--g2-brand) 12%, transparent);
+    }
+    .g2-help-btn:hover {
+      color: var(--g2-brand);
+      background: color-mix(in srgb, var(--g2-brand) 22%, transparent);
+      border-color: var(--g2-brand);
+    }
+    .g2-help-list {
+      margin: 0.75rem 0 0; padding-left: 1.1rem;
+      display: flex; flex-direction: column; gap: 0.55rem;
+      font-size: 0.875rem; color: var(--g2-text-2); line-height: 1.4;
+    }
+    .g2-help-list strong { color: var(--g2-text-1); font-weight: 600; }
+  </style>
+
 </V2Layout>
