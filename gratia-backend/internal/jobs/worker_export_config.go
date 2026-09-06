@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 
+	"gratia/internal/alerts"
 	"gratia/internal/audit"
 	"gratia/internal/build"
 	"gratia/internal/configbundle"
@@ -53,6 +54,7 @@ func (w *ExportConfigWorker) Work(ctx context.Context, job *Job) error {
 			ID:           id,
 			ErrorMessage: pgtype.Text{String: err.Error(), Valid: true},
 		})
+		alerts.MaybeConfigExportFailed(ctx, w.Queries, id, err.Error())
 		return err
 	}
 	audit.Record(ctx, w.Queries, audit.Event{

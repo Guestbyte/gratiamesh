@@ -97,8 +97,18 @@ func TestSystemRulesCatalog(t *testing.T) {
 		}
 	}
 	// covers the burst + digest kinds with tunable params
-	if !HasRule(RuleLoginFailedBurst) || !HasRule(RuleRbacDeniedDigest) {
+	if !HasRule(RuleLoginFailedBurst) || !HasRule(RuleRbacDeniedDigest) || !HasRule(RuleWebhookAuthBurst) {
 		t.Fatal("missing burst/digest rules in catalog")
+	}
+	for _, kind := range []string{
+		RuleKnowledgeError, RuleKnowledgeTikaDown, RuleDatasourceProbeFail, RuleEvalRunFailed,
+		RuleAgentSpendCapHit, RuleAgentMaxRetriesHit, RuleRbacUserRoles, RuleRbacRolePerms,
+		RuleUserCreated, RuleDiscoveryFindingPII, RuleKnowledgeGraphMutFail,
+		RuleConfigImportFailed, RuleConfigExportFailed,
+	} {
+		if !HasRule(kind) {
+			t.Fatalf("missing P0/P1 rule %q in catalog", kind)
+		}
 	}
 }
 

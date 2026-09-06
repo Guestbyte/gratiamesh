@@ -17,19 +17,34 @@ const (
 	// Fase 4 — Pack Knowledge.
 	KindKnowledgeReindexFailed = "knowledge.reindex.failed"
 	KindKnowledgeDegraded      = "knowledge.degraded"
+	KindKnowledgeError         = "knowledge.error"
+	KindKnowledgeTikaDown      = "knowledge.ingest.tika_down"
+	KindKnowledgeGraphMutFail  = "knowledge.graph.mutation.failed"
+	KindDiscoveryFindingPII    = "discovery.finding.pii"
 
 	// Fase 5 — Pack Security.
-	KindLoginFailed     = "auth.login.failed"        // internal counter (no mail)
+	KindLoginFailed      = "auth.login.failed" // internal counter (no mail)
 	KindLoginFailedBurst = "auth.login.failed_burst"
-	KindRbacDenied      = "auth.rbac.denied"         // internal counter (no mail)
+	KindRbacDenied       = "auth.rbac.denied" // internal counter (no mail)
 	KindRbacDeniedDigest = "rbac.denied_digest"
-	KindAPIKeyRotated   = "user.api_key.rotated"
+	KindAPIKeyRotated    = "user.api_key.rotated"
+	KindRbacUserRoles    = "rbac.user.roles_changed"
+	KindRbacRolePerms    = "rbac.role.permissions_changed"
+	KindUserCreated      = "user.created"
+	KindWebhookAuthFail  = "webhook.inbound.auth_failed" // internal counter
+	KindWebhookAuthBurst = "webhook.inbound.auth_burst"
 
 	// Fase 6 — Pack Reliability.
 	KindAgentRunFailed      = "agent_run.failed"
 	KindBackgroundJobFailed = "background_job.failed"
 	KindSandboxDeployFailed = "sandbox.deploy.failed"
 	KindWebhookExhausted    = "webhook.outbound.exhausted"
+	KindDatasourceProbeFail = "datasource.probe.failed"
+	KindEvalRunFailed       = "eval.run.failed"
+	KindAgentSpendCapHit    = "agent.spend_cap.hit"
+	KindAgentMaxRetriesHit  = "agent.max_retries.hit"
+	KindConfigImportFailed  = "config.import.failed"
+	KindConfigExportFailed  = "config.export.failed"
 )
 
 const (
@@ -57,12 +72,12 @@ type Recipients struct {
 
 // NotifySpec is eval_suites.notify JSON.
 type NotifySpec struct {
-	Enabled       bool     `json:"enabled"`
-	OnThreshold   bool     `json:"on_threshold"`
-	OnRegression  bool     `json:"on_regression"`
-	ScheduleOnly  bool     `json:"schedule_only"`
-	Roles         []string `json:"roles,omitempty"`
-	Emails        []string `json:"emails,omitempty"`
+	Enabled      bool     `json:"enabled"`
+	OnThreshold  bool     `json:"on_threshold"`
+	OnRegression bool     `json:"on_regression"`
+	ScheduleOnly bool     `json:"schedule_only"`
+	Roles        []string `json:"roles,omitempty"`
+	Emails       []string `json:"emails,omitempty"`
 }
 
 // DefaultNotifySpec returns notify-off defaults (empty = no mail until configured).

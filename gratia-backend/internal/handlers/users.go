@@ -184,6 +184,7 @@ func CreateUser(w http.ResponseWriter, r *http.Request) {
 			"actor":      actor.Email,
 		},
 	})
+	alerts.MaybeUserCreated(ctx, queries, user.ID, user.Email)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)

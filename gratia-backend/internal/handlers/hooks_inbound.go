@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"gratia/internal/agentrun"
+	"gratia/internal/alerts"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
 	"gratia/internal/tools"
@@ -423,5 +424,8 @@ func recordWebhookRejection(ctx context.Context, q *db.Queries, triggerID uuid.U
 	})
 	if err != nil {
 		slog.Debug("webhook rejection delivery insert failed", "trigger_id", triggerID, "err", err)
+	}
+	if httpStatus == http.StatusUnauthorized || httpStatus == http.StatusForbidden {
+		alerts.MaybeWebhookInboundAuthFailed(ctx, q, triggerID, reason)
 	}
 }

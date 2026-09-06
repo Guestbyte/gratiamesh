@@ -12,13 +12,27 @@ import (
 const (
 	RuleKnowledgeReindexFailed = "knowledge.reindex.failed"
 	RuleKnowledgeDegraded      = "knowledge.degraded"
+	RuleKnowledgeError         = "knowledge.error"
+	RuleKnowledgeTikaDown      = "knowledge.ingest.tika_down"
+	RuleKnowledgeGraphMutFail  = "knowledge.graph.mutation.failed"
+	RuleDiscoveryFindingPII    = "discovery.finding.pii"
 	RuleLoginFailedBurst       = "auth.login.failed_burst"
 	RuleAPIKeyRotated          = "user.api_key.rotated"
 	RuleRbacDeniedDigest       = "rbac.denied_digest"
+	RuleRbacUserRoles          = "rbac.user.roles_changed"
+	RuleRbacRolePerms          = "rbac.role.permissions_changed"
+	RuleUserCreated            = "user.created"
+	RuleWebhookAuthBurst       = "webhook.inbound.auth_burst"
 	RuleAgentRunFailed         = "agent_run.failed"
 	RuleBackgroundJobFailed    = "background_job.failed"
 	RuleSandboxDeployFailed    = "sandbox.deploy.failed"
 	RuleWebhookExhausted       = "webhook.outbound.exhausted"
+	RuleDatasourceProbeFail    = "datasource.probe.failed"
+	RuleEvalRunFailed          = "eval.run.failed"
+	RuleAgentSpendCapHit       = "agent.spend_cap.hit"
+	RuleAgentMaxRetriesHit     = "agent.max_retries.hit"
+	RuleConfigImportFailed     = "config.import.failed"
+	RuleConfigExportFailed     = "config.export.failed"
 
 	WindowMinMax = 24 * 60 // clamp: window at most 24h
 	ThresholdMax = 10000
@@ -55,14 +69,28 @@ type RuleDefault struct {
 // toggle/tune. No runtime add/remove (D5).
 var SystemRules = []RuleDefault{
 	{RuleKnowledgeReindexFailed, "alertRules.knowledgeReindexFailed", "alertRules.knowledgeReindexFailedDesc", 0, 0, SeverityWarning},
-	{RuleKnowledgeDegraded,      "alertRules.knowledgeDegraded",      "alertRules.knowledgeDegradedDesc",      0, 0, SeverityWarning},
-	{RuleLoginFailedBurst,       "alertRules.loginFailedBurst",       "alertRules.loginFailedBurstDesc",      10, 5, SeverityCritical},
-	{RuleAPIKeyRotated,          "alertRules.apiKeyRotated",          "alertRules.apiKeyRotatedDesc",          0, 0, SeverityInfo},
-	{RuleRbacDeniedDigest,       "alertRules.rbacDeniedDigest",       "alertRules.rbacDeniedDigestDesc",      30, 10, SeverityWarning},
-	{RuleAgentRunFailed,         "alertRules.agentRunFailed",         "alertRules.agentRunFailedDesc",         0, 0, SeverityWarning},
-	{RuleBackgroundJobFailed,    "alertRules.backgroundJobFailed",    "alertRules.backgroundJobFailedDesc",    0, 0, SeverityWarning},
-	{RuleSandboxDeployFailed,    "alertRules.sandboxDeployFailed",    "alertRules.sandboxDeployFailedDesc",    0, 0, SeverityWarning},
-	{RuleWebhookExhausted,       "alertRules.webhookExhausted",       "alertRules.webhookExhaustedDesc",       0, 0, SeverityWarning},
+	{RuleKnowledgeDegraded, "alertRules.knowledgeDegraded", "alertRules.knowledgeDegradedDesc", 0, 0, SeverityWarning},
+	{RuleKnowledgeError, "alertRules.knowledgeError", "alertRules.knowledgeErrorDesc", 0, 0, SeverityWarning},
+	{RuleKnowledgeTikaDown, "alertRules.knowledgeTikaDown", "alertRules.knowledgeTikaDownDesc", 0, 0, SeverityCritical},
+	{RuleKnowledgeGraphMutFail, "alertRules.knowledgeGraphMutFail", "alertRules.knowledgeGraphMutFailDesc", 0, 0, SeverityWarning},
+	{RuleDiscoveryFindingPII, "alertRules.discoveryFindingPII", "alertRules.discoveryFindingPIIDesc", 0, 0, SeverityCritical},
+	{RuleLoginFailedBurst, "alertRules.loginFailedBurst", "alertRules.loginFailedBurstDesc", 10, 5, SeverityCritical},
+	{RuleAPIKeyRotated, "alertRules.apiKeyRotated", "alertRules.apiKeyRotatedDesc", 0, 0, SeverityInfo},
+	{RuleRbacDeniedDigest, "alertRules.rbacDeniedDigest", "alertRules.rbacDeniedDigestDesc", 30, 10, SeverityWarning},
+	{RuleRbacUserRoles, "alertRules.rbacUserRoles", "alertRules.rbacUserRolesDesc", 0, 0, SeverityWarning},
+	{RuleRbacRolePerms, "alertRules.rbacRolePerms", "alertRules.rbacRolePermsDesc", 0, 0, SeverityWarning},
+	{RuleUserCreated, "alertRules.userCreated", "alertRules.userCreatedDesc", 0, 0, SeverityInfo},
+	{RuleWebhookAuthBurst, "alertRules.webhookAuthBurst", "alertRules.webhookAuthBurstDesc", 10, 5, SeverityCritical},
+	{RuleAgentRunFailed, "alertRules.agentRunFailed", "alertRules.agentRunFailedDesc", 0, 0, SeverityWarning},
+	{RuleBackgroundJobFailed, "alertRules.backgroundJobFailed", "alertRules.backgroundJobFailedDesc", 0, 0, SeverityWarning},
+	{RuleSandboxDeployFailed, "alertRules.sandboxDeployFailed", "alertRules.sandboxDeployFailedDesc", 0, 0, SeverityWarning},
+	{RuleWebhookExhausted, "alertRules.webhookExhausted", "alertRules.webhookExhaustedDesc", 0, 0, SeverityWarning},
+	{RuleDatasourceProbeFail, "alertRules.datasourceProbeFail", "alertRules.datasourceProbeFailDesc", 0, 0, SeverityWarning},
+	{RuleEvalRunFailed, "alertRules.evalRunFailed", "alertRules.evalRunFailedDesc", 0, 0, SeverityWarning},
+	{RuleAgentSpendCapHit, "alertRules.agentSpendCapHit", "alertRules.agentSpendCapHitDesc", 0, 0, SeverityWarning},
+	{RuleAgentMaxRetriesHit, "alertRules.agentMaxRetriesHit", "alertRules.agentMaxRetriesHitDesc", 0, 0, SeverityWarning},
+	{RuleConfigImportFailed, "alertRules.configImportFailed", "alertRules.configImportFailedDesc", 0, 0, SeverityWarning},
+	{RuleConfigExportFailed, "alertRules.configExportFailed", "alertRules.configExportFailedDesc", 0, 0, SeverityWarning},
 }
 
 // validSeverity checks a severity string belongs to the allowed set.

@@ -7,6 +7,7 @@ import (
 	"log"
 	"strings"
 
+	"gratia/internal/alerts"
 	"gratia/internal/db"
 	"gratia/internal/graphsvc"
 	"gratia/internal/metrics"
@@ -40,17 +41,20 @@ func (w *GraphMutationWorker) Work(ctx context.Context, job *Job) error {
 	k, err := w.Queries.GetKnowledgeByID(ctx, args.KnowledgeID)
 	if err != nil {
 		_ = graphsvc.FailMutation(ctx, w.Queries, m.ID, err.Error())
+		alerts.MaybeKnowledgeGraphMutationFailed(ctx, w.Queries, m.ID, args.KnowledgeID, err.Error())
 		return fmt.Errorf("%w: knowledge not found", ErrPermanent)
 	}
 
 	ops, err := graphsvc.OpsFromJSON(m.Ops)
 	if err != nil {
 		_ = graphsvc.FailMutation(ctx, w.Queries, m.ID, err.Error())
+		alerts.MaybeKnowledgeGraphMutationFailed(ctx, w.Queries, m.ID, args.KnowledgeID, err.Error())
 		return fmt.Errorf("%w: %v", ErrPermanent, err)
 	}
 
 	if db.Pool == nil {
 		_ = graphsvc.FailMutation(ctx, w.Queries, m.ID, "db pool not initialised")
+		alerts.MaybeKnowledgeGraphMutationFailed(ctx, w.Queries, m.ID, args.KnowledgeID, "db pool not initialised")
 		return fmt.Errorf("db pool not initialised")
 	}
 
@@ -66,6 +70,7 @@ func (w *GraphMutationWorker) Work(ctx context.Context, job *Job) error {
 	applyErr := graphsvc.ApplyMutationBatch(ctx, db.Pool, w.Queries, repo, args.KnowledgeID, k, ops, agentID, runID)
 	if applyErr != nil {
 		_ = graphsvc.FailMutation(ctx, w.Queries, m.ID, applyErr.Error())
+		alerts.MaybeKnowledgeGraphMutationFailed(ctx, w.Queries, m.ID, args.KnowledgeID, applyErr.Error())
 		metrics.AddGraphMutationFailed()
 		if graphsvc.IsPermanent(applyErr) {
 			return fmt.Errorf("%w: %v", ErrPermanent, applyErr)

@@ -6,11 +6,19 @@ interface Props {
 }
 const { resourceType = 'knowledge' } = Astro.props;
 const kindMap = {
-  knowledge: ['knowledge.reindex.failed', 'knowledge.degraded'],
-  agent: ['agent_run.failed'],
-  agent_run: ['agent_run.failed'],
+  knowledge: [
+    'knowledge.reindex.failed',
+    'knowledge.degraded',
+    'knowledge.error',
+    'knowledge.ingest.tika_down',
+    'knowledge.graph.mutation.failed',
+    'discovery.finding.pii',
+  ],
+  agent: ['agent_run.failed', 'agent.spend_cap.hit', 'agent.max_retries.hit'],
+  agent_run: ['agent_run.failed', 'agent.spend_cap.hit', 'agent.max_retries.hit'],
   sandbox: ['sandbox.deploy.failed'],
-  user: ['user.api_key.rotated'],
+  user: ['user.api_key.rotated', 'user.created', 'rbac.user.roles_changed'],
+  datasource: ['datasource.probe.failed'],
 };
 const kindMapJSON = JSON.stringify(kindMap);
 const resourceTypeJSON = JSON.stringify(resourceType);

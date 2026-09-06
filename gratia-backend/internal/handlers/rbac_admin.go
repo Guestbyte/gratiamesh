@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"gratia/internal/alerts"
 	"gratia/internal/audit"
 	"gratia/internal/auth"
 	"gratia/internal/db"
@@ -317,6 +318,7 @@ func PutRBACRolePermissions(w http.ResponseWriter, r *http.Request) {
 		ResourceName: role.Name,
 		Summary:      "replaced role permissions",
 	})
+	alerts.MaybeRbacRolePermissionsChanged(ctx, q, id, role.Name, req.Permissions)
 	rbac.New(q).InvalidateAll()
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(roleToAPI(role, codes))
@@ -524,6 +526,7 @@ func PutUserRoles(w http.ResponseWriter, r *http.Request) {
 		Summary:      "replaced user roles",
 		Detail:       map[string]interface{}{"roles": names},
 	})
+	alerts.MaybeRbacUserRolesChanged(ctx, q, id, names)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(out)
 }

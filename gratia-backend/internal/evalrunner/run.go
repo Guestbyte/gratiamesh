@@ -295,6 +295,12 @@ func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
 		if ferr == nil {
 			alerts.MaybeEvalRunAlert(finishCtx, q, suite, finished, finished.TriggeredBy)
 		}
+	} else if status == "failed" {
+		errText := ""
+		if errMsg.Valid {
+			errText = errMsg.String
+		}
+		alerts.MaybeEvalRunFailed(finishCtx, q, runID, suite.ID, errText)
 	}
 	return nil
 }
@@ -597,6 +603,11 @@ func finishFailed(ctx context.Context, q *db.Queries, runID uuid.UUID, cause err
 		ErrorMessage: pgtype.Text{String: cause.Error(), Valid: true},
 	})
 	metrics.RecordEvalRunFinished("failed", 0, 0)
+	suiteID := uuid.Nil
+	if run, err := q.GetEvalRunByID(ctx, runID); err == nil {
+		suiteID = run.SuiteID
+	}
+	alerts.MaybeEvalRunFailed(ctx, q, runID, suiteID, cause.Error())
 	return fmt.Errorf("%w: %v", ErrPermanent, cause)
 }
 

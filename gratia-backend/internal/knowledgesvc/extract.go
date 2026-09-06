@@ -3,11 +3,13 @@ package knowledgesvc
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"path/filepath"
 	"strings"
 
+	"gratia/internal/alerts"
 	"gratia/internal/db"
 	"gratia/internal/extraction"
 	"gratia/internal/llmgateway"
@@ -131,6 +133,7 @@ func extractText(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, cont
 				ID:        knowledgeID,
 				LastError: pgtype.Text{String: "tika_down: extraction paused until Tika recovers", Valid: true},
 			})
+			alerts.MaybeKnowledgeTikaDown(ctx, q, knowledgeID, "tika down (auto)")
 			return "", fmt.Errorf("%w: tika down (auto)", ErrModeUnavailable)
 		}
 		if dec.SkipReason != "" {
@@ -139,6 +142,9 @@ func extractText(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, cont
 		}
 		routed = dec.Routed
 	} else if err := EnsureModeAvailable(ctx, configured); err != nil {
+		if errors.Is(err, ErrModeUnavailable) && configured == extraction.ModeTika {
+			alerts.MaybeKnowledgeTikaDown(ctx, q, knowledgeID, err.Error())
+		}
 		return "", err
 	}
 

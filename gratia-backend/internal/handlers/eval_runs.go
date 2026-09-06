@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"gratia/internal/alerts"
 	"gratia/internal/db"
 	"gratia/internal/eval"
 	"gratia/internal/httpx"
@@ -209,6 +210,7 @@ func StartEvalSuiteRun(w http.ResponseWriter, r *http.Request) {
 			TotalCostUsd: pgtype.Numeric{},
 			ErrorMessage: pgtype.Text{String: "enqueue failed: " + err.Error(), Valid: true},
 		})
+		alerts.MaybeEvalRunFailed(r.Context(), queries, run.ID, suite.ID, "enqueue failed: "+err.Error())
 		httpx.WriteError(w, http.StatusInternalServerError, "could not enqueue eval run")
 		return
 	}

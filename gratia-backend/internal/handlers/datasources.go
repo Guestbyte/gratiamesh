@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"gratia/internal/alerts"
 	"gratia/internal/datasources"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
@@ -184,6 +185,9 @@ func ProbeDatasource(w http.ResponseWriter, r *http.Request) {
 	_ = queries.UpdateDatasourceProbeResult(ctx, db.UpdateDatasourceProbeResultParams{
 		ID: id, Status: status, LastProbeError: msg,
 	})
+	if !result.OK {
+		alerts.MaybeDatasourceProbeFailed(ctx, queries, id, ds.Name, ds.Kind, result.Message)
+	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(result)
 }
