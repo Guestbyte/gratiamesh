@@ -149,8 +149,6 @@ export const prerender = true;
     </div>
   </div>
 
-  </div>
-
   <script is:inline>
     document.addEventListener('alpine:init', () => {
       window.Alpine.data('g2Discover', () => ({
@@ -158,6 +156,41 @@ export const prerender = true;
         loaded: false,
         overview: {},
         platform: {},
+        helpSec: null,
+        helpCatalog: {
+          page: {
+            titleKey: 'discoverOverview.helpPageTitle', title: 'About Discover Overview',
+            intros: [{ key: 'discoverOverview.helpPageIntro', fallback: 'Your knowledge corpus at a glance: collections, ingestion status and retrievers.' }],
+            fields: [
+              { labelKey: 'discoverOverview.helpCorpusTitle', label: 'Corpus', textKey: 'discoverOverview.helpCorpus', fallback: 'Collections and documents indexed for RAG.' },
+              { labelKey: 'discoverOverview.helpStatusTitle', label: 'Knowledge by status', textKey: 'discoverOverview.helpStatus', fallback: 'Collections broken down by ready / pending / error.' },
+              { labelKey: 'discoverOverview.helpUsageTitle', label: 'Usage', textKey: 'discoverOverview.helpUsage', fallback: 'Queries against the corpus (24h).' },
+            ],
+            noteKey: 'discoverOverview.helpNote', noteFallback: 'Explore shortcuts jump to collections, retrievers and datasources.',
+          },
+          corpus: {
+            titleKey: 'discoverOverview.helpCorpusTitle', title: 'Corpus',
+            intros: [{ key: 'discoverOverview.helpCorpusIntro', fallback: 'The collections and documents you can retrieve from.' }],
+            fields: [
+              { labelKey: 'discoverOverview.helpStatusTitle', label: 'Knowledge by status', textKey: 'discoverOverview.helpStatus', fallback: 'Collections broken down by ready / pending / error.' },
+            ],
+          },
+          status: {
+            titleKey: 'discoverOverview.helpStatusTitle', title: 'Knowledge by status',
+            intros: [{ key: 'discoverOverview.helpStatusIntro', fallback: 'How many collections are ready, pending or in error right now.' }],
+            fields: [],
+          },
+          usage: {
+            titleKey: 'discoverOverview.helpUsageTitle', title: 'Usage',
+            intros: [{ key: 'discoverOverview.helpUsageIntro', fallback: 'Search and chat queries served from the corpus in the last 24h.' }],
+            fields: [],
+          },
+          explore: {
+            titleKey: 'discoverOverview.helpExploreTitle', title: 'Explore',
+            intros: [{ key: 'discoverOverview.helpExploreIntro', fallback: 'Jump to knowledge collections, data retrievers or datasources.' }],
+            fields: [],
+          },
+        },
 
         t(key, fallback, params) {
           return window.t ? window.t(key, fallback, params) : (fallback || key);
