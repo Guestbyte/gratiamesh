@@ -164,6 +164,7 @@ type Querier interface {
 	DeleteAgentRun(ctx context.Context, id uuid.UUID) error
 	DeleteAgentTool(ctx context.Context, arg DeleteAgentToolParams) error
 	DeleteAgentToolGroup(ctx context.Context, arg DeleteAgentToolGroupParams) error
+	DeleteAlertFiringsByIDs(ctx context.Context, ids []uuid.UUID) (int64, error)
 	DeleteBackgroundJobAdmin(ctx context.Context, id int64) (int64, error)
 	DeleteBackgroundJobsAdminByFilter(ctx context.Context, arg DeleteBackgroundJobsAdminByFilterParams) (int64, error)
 	DeleteChatMessagesAfterOrd(ctx context.Context, arg DeleteChatMessagesAfterOrdParams) error
