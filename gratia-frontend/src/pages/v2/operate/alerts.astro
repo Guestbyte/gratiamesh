@@ -77,8 +77,10 @@ export const prerender = true;
         </div>
       </div>
 
-      <div class="g2-rules-actions">
+      <div class="g2-toolbar g2-rules-toolbar">
+        <span class="g2-toolbar__count" x-text="t('alertRules.count', '{n} rules', { n: rulesItems.length })"></span>
         <span class="g2-cell-muted" x-show="rulesDirty" x-cloak data-testid="v2-alert-rules-unsaved" x-text="t('alertRules.unsaved', 'Unsaved changes')"></span>
+        <div class="g2-toolbar__spacer"></div>
         <button type="button" class="g2-btn" @click="resetDefaults()" :disabled="saving || !rulesLoaded" data-testid="v2-alert-rules-reset" x-text="t('alertRules.resetDefaults', 'Reset to defaults')"></button>
         <button type="button" class="g2-btn g2-btn--primary" @click="saveRules()" :disabled="saving || !rulesLoaded || !rulesDirty" data-testid="v2-alert-rules-save">
           <span x-show="!saving" x-text="t('alertRules.save', 'Save rules')"></span>
@@ -87,85 +89,89 @@ export const prerender = true;
         <span x-show="saved" x-cloak class="g2-saved-tag" data-testid="v2-alert-rules-saved" x-text="t('common.saved', 'Saved')"></span>
       </div>
 
-      <!-- Rules table -->
+      <!-- Rules list (real HTML table — same pattern as Firings / Users) -->
       <div class="g2-table-wrap" data-testid="v2-alert-rules-table">
-        <div class="g2-table" role="table" aria-label="Alert rules">
-          <div class="g2-table__head" role="row">
-            <span class="g2-table__th g2-col-toggle" role="columnheader" x-text="t('common.enabled', 'Enabled')"></span>
-            <span class="g2-table__th g2-col-rule" role="columnheader" x-text="t('alertRules.colRule', 'Rule')"></span>
-            <span class="g2-table__th g2-col-param" role="columnheader" x-text="t('alertRules.colWindow', 'Window (min)')"></span>
-            <span class="g2-table__th g2-col-param" role="columnheader" x-text="t('alertRules.colThreshold', 'Threshold')"></span>
-            <span class="g2-table__th g2-col-sev" role="columnheader" x-text="t('alertRules.colSeverity', 'Severity')"></span>
-            <span class="g2-table__th g2-col-default" role="columnheader" x-text="t('alertRules.colDefault', 'Default')"></span>
-          </div>
-          <template x-for="(r, i) in rulesItems" :key="r.kind">
-            <div class="g2-table__row" role="row" :data-testid="'v2-alert-rule-' + r.kind">
-              <div class="g2-table__cell g2-col-toggle" role="cell">
-                <label class="g2-switch">
+        <table class="g2-table g2-table--rules" aria-label="Alert rules">
+          <thead>
+            <tr>
+              <th class="g2-col-toggle" x-text="t('common.enabled', 'Enabled')"></th>
+              <th class="g2-col-rule" x-text="t('alertRules.colRule', 'Rule')"></th>
+              <th class="g2-col-param" x-text="t('alertRules.colWindow', 'Window')"></th>
+              <th class="g2-col-param" x-text="t('alertRules.colThreshold', 'Threshold')"></th>
+              <th class="g2-col-sev" x-text="t('alertRules.colSeverity', 'Severity')"></th>
+              <th class="g2-col-default" x-text="t('alertRules.colDefault', 'Default')"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="r in rulesItems" :key="r.kind">
+              <tr :data-testid="'v2-alert-rule-' + r.kind" :class="{ 'g2-row--off': form[r.kind] && !form[r.kind].enabled }">
+                <td class="g2-col-toggle">
+                  <label class="g2-switch">
+                    <input
+                      type="checkbox"
+                      :checked="form[r.kind].enabled"
+                      @change="setEnabled(r.kind, $event.target.checked)"
+                      :data-testid="'v2-alert-rule-' + r.kind + '-enabled'"
+                    />
+                    <span class="g2-switch__track" aria-hidden="true"></span>
+                  </label>
+                </td>
+                <td class="g2-col-rule">
+                  <div class="g2-rule-name">
+                    <span class="g2-cell-name" x-text="t(r.label_key, r.kind)"></span>
+                    <span class="g2-cell-muted g2-rule-desc" x-text="t(r.desc_key, '')"></span>
+                    <span class="g2-cell-mono g2-cell-muted" x-text="r.kind"></span>
+                  </div>
+                </td>
+                <td class="g2-col-param">
                   <input
-                    type="checkbox"
-                    :checked="form[r.kind].enabled"
-                    @change="setEnabled(r.kind, $event.target.checked)"
-                    :data-testid="'v2-alert-rule-' + r.kind + '-enabled'"
+                    x-show="(r.defaults || {}).window_min > 0"
+                    type="number"
+                    min="1"
+                    max="1440"
+                    class="g2-input g2-input--num"
+                    x-model.number="form[r.kind].window_min"
+                    :disabled="!form[r.kind].enabled"
+                    :data-testid="'v2-alert-rule-' + r.kind + '-window'"
                   />
-                  <span class="g2-switch__track" aria-hidden="true"></span>
-                </label>
-              </div>
-              <div class="g2-table__cell g2-col-rule" role="cell">
-                <div class="g2-rule-name">
-                  <span class="g2-cell-strong" x-text="t(r.label_key, r.kind)"></span>
-                  <span class="g2-cell-muted" x-text="t(r.desc_key, '')"></span>
-                  <span class="g2-cell-mono g2-cell-muted" x-text="r.kind"></span>
-                </div>
-              </div>
-              <div class="g2-table__cell g2-col-param" role="cell">
-                <input
-                  x-show="(r.defaults || {}).window_min > 0"
-                  x-cloak
-                  type="number"
-                  min="1"
-                  max="1440"
-                  class="g2-input g2-input--num"
-                  x-model.number="form[r.kind].window_min"
-                  :disabled="!form[r.kind].enabled"
-                  :data-testid="'v2-alert-rule-' + r.kind + '-window'"
-                />
-                <span x-show="!(r.defaults || {}).window_min > 0" x-cloak class="g2-cell-muted" data-i18n="common.na">—</span>
-              </div>
-              <div class="g2-table__cell g2-col-param" role="cell">
-                <input
-                  x-show="(r.defaults || {}).threshold > 0"
-                  x-cloak
-                  type="number"
-                  min="1"
-                  max="10000"
-                  class="g2-input g2-input--num"
-                  x-model.number="form[r.kind].threshold"
-                  :disabled="!form[r.kind].enabled"
-                  :data-testid="'v2-alert-rule-' + r.kind + '-threshold'"
-                />
-                <span x-show="!(r.defaults || {}).threshold > 0" x-cloak class="g2-cell-muted" data-i18n="common.na">—</span>
-              </div>
-              <div class="g2-table__cell g2-col-sev" role="cell">
-                <select
-                  class="g2-input g2-input--select"
-                  x-model="form[r.kind].severity"
-                  :disabled="!form[r.kind].enabled"
-                  :data-testid="'v2-alert-rule-' + r.kind + '-severity'"
-                >
-                  <option value="info" x-text="t('common.info', 'Info')"></option>
-                  <option value="warning" x-text="t('common.warning', 'Warning')"></option>
-                  <option value="critical" x-text="t('common.critical', 'Critical')"></option>
-                </select>
-              </div>
-              <div class="g2-table__cell g2-col-default" role="cell">
-                <span class="g2-badge g2-badge--neutral" x-text="sevLabel((r.defaults || {}).severity || r.severity)"></span>
-                <span class="g2-cell-muted" x-show="(r.defaults || {}).window_min > 0" x-text="'· ' + ((r.defaults || {}).window_min) + 'm / ' + ((r.defaults || {}).threshold)"></span>
-                <span class="g2-cell-muted" x-show="!(r.defaults || {}).window_min > 0" x-text="t('alertRules.naShort', 'always')"></span>
-              </div>
-            </div>
-          </template>
-        </div>
+                  <span x-show="!((r.defaults || {}).window_min > 0)" class="g2-cell-muted">—</span>
+                </td>
+                <td class="g2-col-param">
+                  <input
+                    x-show="(r.defaults || {}).threshold > 0"
+                    type="number"
+                    min="1"
+                    max="10000"
+                    class="g2-input g2-input--num"
+                    x-model.number="form[r.kind].threshold"
+                    :disabled="!form[r.kind].enabled"
+                    :data-testid="'v2-alert-rule-' + r.kind + '-threshold'"
+                  />
+                  <span x-show="!((r.defaults || {}).threshold > 0)" class="g2-cell-muted">—</span>
+                </td>
+                <td class="g2-col-sev">
+                  <select
+                    class="g2-input g2-input--select"
+                    x-model="form[r.kind].severity"
+                    :disabled="!form[r.kind].enabled"
+                    :data-testid="'v2-alert-rule-' + r.kind + '-severity'"
+                  >
+                    <option value="info" x-text="t('common.info', 'Info')"></option>
+                    <option value="warning" x-text="t('common.warning', 'Warning')"></option>
+                    <option value="critical" x-text="t('common.critical', 'Critical')"></option>
+                  </select>
+                </td>
+                <td class="g2-col-default">
+                  <div class="g2-rule-default">
+                    <span class="g2-badge g2-badge--neutral" x-text="sevLabel((r.defaults || {}).severity || r.severity)"></span>
+                    <span class="g2-cell-muted" x-show="(r.defaults || {}).window_min > 0" x-text="((r.defaults || {}).window_min) + 'm / ' + ((r.defaults || {}).threshold)"></span>
+                    <span class="g2-cell-muted" x-show="!((r.defaults || {}).window_min > 0)" x-text="t('alertRules.naShort', 'always')"></span>
+                  </div>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
       </div>
 
       <p class="g2-page__note" x-show="rulesLoaded" x-cloak>
@@ -765,18 +771,52 @@ export const prerender = true;
       background: color-mix(in srgb, var(--g2-text-3) 16%, transparent); color: var(--g2-text-1);
     }
 
-    /* ---- Rules action row (inline save/reset) ---- */
-    .g2-rules-actions { display: flex; align-items: center; gap: 0.6rem; margin: 0.75rem 0 0.35rem; flex-wrap: wrap; }
-    .g2-rules-actions .g2-cell-muted { font-size: 0.8rem; color: var(--g2-text-3); }
-
-    .g2-col-toggle { width: 90px; }
-    .g2-col-rule { flex: 1 1 auto; min-width: 260px; }
-    .g2-col-param { width: 110px; }
-    .g2-col-sev { width: 120px; }
-    .g2-col-default { width: 150px; }
-    .g2-rule-name { display: flex; flex-direction: column; gap: 0.15rem; }
-    .g2-rule-name .g2-cell-strong { font-weight: 600; color: var(--g2-text-1); }
-    .g2-rule-name .g2-cell-muted { font-size: 0.78rem; color: var(--g2-text-2); }
+    /* ---- Rules toolbar + real HTML table ---- */
+    .g2-rules-toolbar { margin-top: 0.25rem; }
+    .g2-toolbar__spacer { flex: 1 1 auto; min-width: 0.5rem; }
+    .g2-table--rules {
+      overflow: hidden;
+    }
+    .g2-table--rules thead th {
+      background: var(--g2-surface-2);
+      border-bottom: 1px solid var(--g2-border);
+      position: sticky; top: 0; z-index: 1;
+    }
+    .g2-table--rules tbody tr {
+      border-bottom: 1px solid var(--g2-border);
+    }
+    .g2-table--rules tbody tr:last-child { border-bottom: none; }
+    .g2-table--rules tbody tr:hover { background: color-mix(in srgb, var(--g2-brand) 6%, var(--g2-surface-2)); }
+    .g2-table--rules th.g2-col-toggle,
+    .g2-table--rules td.g2-col-toggle { width: 4.25rem; text-align: center; vertical-align: middle; }
+    .g2-table--rules th.g2-col-rule,
+    .g2-table--rules td.g2-col-rule { min-width: 14rem; vertical-align: middle; }
+    .g2-table--rules th.g2-col-param,
+    .g2-table--rules td.g2-col-param { width: 5.25rem; vertical-align: middle; text-align: left; }
+    .g2-table--rules th.g2-col-sev,
+    .g2-table--rules td.g2-col-sev { width: 7.25rem; vertical-align: middle; }
+    .g2-table--rules th.g2-col-default,
+    .g2-table--rules td.g2-col-default { width: 8rem; vertical-align: middle; }
+    .g2-table--rules td { padding-top: 0.55rem; padding-bottom: 0.55rem; }
+    .g2-table--rules .g2-input--num {
+      width: 4rem; max-width: 100%; padding: 0.28rem 0.35rem; text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .g2-table--rules .g2-input--select {
+      width: 100%; min-width: 5.75rem; padding: 0.28rem 0.4rem; font-size: 0.8rem;
+    }
+    .g2-rule-name { display: flex; flex-direction: column; gap: 0.08rem; min-width: 0; }
+    .g2-rule-name .g2-cell-name { font-weight: 600; color: var(--g2-text-1); line-height: 1.25; }
+    .g2-rule-desc {
+      font-size: 0.76rem; line-height: 1.3; color: var(--g2-text-2);
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .g2-rule-name .g2-cell-mono { font-size: 0.7rem; opacity: 0.85; }
+    .g2-rule-default {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.45rem;
+    }
+    .g2-rule-default .g2-cell-muted { font-size: 0.72rem; white-space: nowrap; }
+    .g2-table--rules tr.g2-row--off td { opacity: 0.5; }
     .g2-page__note { margin-top: 0.75rem; font-size: 0.8rem; color: var(--g2-text-3); }
   </style>
 </V2Layout>

@@ -13,8 +13,8 @@ test.describe('Alert rules (unified Alerts page)', () => {
     await expect(page.getByTestId('v2-alert-rules-table')).toBeVisible();
 
     // table is populated from /api/v1/alerts/rules
-    await expect(page.locator('.g2-table__row').first()).toBeVisible({ timeout: 15000 });
-    const rowCount = await page.locator('.g2-table__row').count();
+    await expect(page.locator('[data-testid="v2-alert-rules-table"] tbody tr').first()).toBeVisible({ timeout: 15000 });
+    const rowCount = await page.locator('[data-testid="v2-alert-rules-table"] tbody tr').count();
     expect(rowCount).toBeGreaterThanOrEqual(5);
 
     // fixed known rules present
