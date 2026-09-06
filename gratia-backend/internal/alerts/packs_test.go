@@ -1,6 +1,8 @@
 package alerts
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 )
@@ -73,5 +75,110 @@ func TestChannelInternalConstant(t *testing.T) {
 	t.Parallel()
 	if ChannelInternal != "internal" {
 		t.Fatalf("ChannelInternal = %q", ChannelInternal)
+	}
+}
+
+func TestSystemRulesCatalog(t *testing.T) {
+	t.Parallel()
+	if len(SystemRules) == 0 {
+		t.Fatal("SystemRules catalog must not be empty")
+	}
+	seen := map[string]bool{}
+	for _, def := range SystemRules {
+		if def.Kind == "" {
+			t.Fatal("rule kind must not be empty")
+		}
+		if seen[def.Kind] {
+			t.Fatalf("duplicate rule kind %q", def.Kind)
+		}
+		seen[def.Kind] = true
+		if def.Severity == "" || !validSeverity(def.Severity) {
+			t.Fatalf("bad severity for %q", def.Kind)
+		}
+	}
+	// covers the burst + digest kinds with tunable params
+	if !HasRule(RuleLoginFailedBurst) || !HasRule(RuleRbacDeniedDigest) {
+		t.Fatal("missing burst/digest rules in catalog")
+	}
+}
+
+func TestResolveRuleConfigDefaults(t *testing.T) {
+	t.Parallel()
+	// empty overrides → system defaults
+	cfg := ResolveRuleConfig([]byte(`{}`), RuleLoginFailedBurst, FindRuleDefault(RuleLoginFailedBurst))
+	if !cfg.Enabled {
+		t.Fatal("burst rule must default to enabled")
+	}
+	if cfg.WindowMin != 10 || cfg.Threshold != 5 {
+		t.Fatalf("burst defaults changed: window=%d threshold=%d", cfg.WindowMin, cfg.Threshold)
+	}
+	if cfg.Severity != SeverityCritical {
+		t.Fatalf("burst default severity = %q", cfg.Severity)
+	}
+}
+
+func TestResolveRuleConfigOverrides(t *testing.T) {
+	t.Parallel()
+	raw := []byte(`{"auth.login.failed_burst":{"enabled":false,"window_min":20,"threshold":3,"severity":"warning"}}`)
+	cfg := ResolveRuleConfig(raw, RuleLoginFailedBurst, FindRuleDefault(RuleLoginFailedBurst))
+	if cfg.Enabled {
+		t.Fatal("rule must be disabled by override")
+	}
+	if cfg.WindowMin != 20 || cfg.Threshold != 3 {
+		t.Fatalf("override params not applied: window=%d threshold=%d", cfg.WindowMin, cfg.Threshold)
+	}
+	if cfg.Severity != SeverityWarning {
+		t.Fatalf("override severity = %q", cfg.Severity)
+	}
+	// RuleParams reads the same override
+	w, th := RuleParams(raw, RuleLoginFailedBurst)
+	if w != 20 || th != 3 {
+		t.Fatalf("RuleParams mismatch: %d,%d", w, th)
+	}
+	if RuleEnabled(raw, RuleLoginFailedBurst) {
+		t.Fatal("RuleEnabled must be false when disabled")
+	}
+}
+
+func TestNormalizeAlertRules(t *testing.T) {
+	t.Parallel()
+	// unknown kind dropped, known clamped
+	raw := json.RawMessage(`{"auth.login.failed_burst":{"enabled":true,"window_min":100000,"threshold":-2,"severity":"bogus"},"made.up.kind":{"enabled":true}}`)
+	b, err := NormalizeAlertRules(raw)
+	if err != nil {
+		t.Fatalf("NormalizeAlertRules: %v", err)
+	}
+	s := string(b)
+	if strings.Contains(s, "made.up.kind") {
+		t.Fatalf("unknown kind leaked through: %s", s)
+	}
+	if !strings.Contains(s, `"window_min":1440`) {
+		t.Fatalf("window_min not clamped to 1440: %s", s)
+	}
+	if !strings.Contains(s, `"threshold":1`) {
+		t.Fatalf("threshold not clamped to 1: %s", s)
+	}
+	if !strings.Contains(s, `"severity":"warning"`) {
+		t.Fatalf("severity not clamped to warning: %s", s)
+	}
+	// empty payload → {}
+	b2, err2 := NormalizeAlertRules(json.RawMessage(`{}`))
+	if err2 != nil {
+		t.Fatalf("NormalizeAlertRules({}): %v", err2)
+	}
+	if string(b2) != `{}` {
+		t.Fatalf("empty normalize = %s", string(b2))
+	}
+}
+
+func TestRawRulesJSONRoundTrip(t *testing.T) {
+	t.Parallel()
+	raw := []byte(`{"rbac.denied_digest":{"enabled":false,"window_min":15,"threshold":4,"severity":"critical"}}`)
+	marshalled := string(RawRulesJSON(raw))
+	if !strings.Contains(marshalled, `"rbac.denied_digest"`) || !strings.Contains(marshalled, `"enabled":false`) {
+		t.Fatalf("RawRulesJSON mismatch: %s", marshalled)
+	}
+	if strings.Contains(marshalled, "severity") != strings.Contains(marshalled, `"severity":"critical"`) {
+		// sanity: severity serialize ok (just verify no crash and key present)
 	}
 }

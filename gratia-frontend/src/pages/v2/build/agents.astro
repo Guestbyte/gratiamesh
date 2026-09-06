@@ -1,6 +1,7 @@
 ---
 import V2Layout from '@layouts/V2Layout.astro';
 import PageStyles from '@components/v2/PageStyles.astro';
+import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
 
 export const prerender = true;
 ---
@@ -429,6 +430,11 @@ export const prerender = true;
           </div>
 
           <p x-show="error" x-cloak class="g2-error" x-text="error"></p>
+
+          <details x-show="editing" x-cloak class="g2-details" data-testid="v2-agents-alertrules">
+            <summary class="g2-details__sum" x-text="t('alertRules.resourceRules', 'Alert rules')"></summary>
+            <AlertRulesForResource resourceType="agent" />
+          </details>
 
           <footer class="g2-dialog__footer">
             <button type="button" class="g2-btn" @click="modalOpen = false" x-text="t('common.cancel', 'Cancel')"></button>

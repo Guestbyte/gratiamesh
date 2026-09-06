@@ -61,6 +61,8 @@ type Patch struct {
 	ClearSMTPPassword      *bool            `json:"clear_smtp_password"`
 	TokenQuotaWarnPercent  *int32           `json:"token_quota_warn_percent"`
 	AlertDefaultRecipients *json.RawMessage `json:"alert_default_recipients"`
+	// Alert rules (PLAN_ALERTS D2/D5): fixed pack toggles + params.
+	AlertRules *json.RawMessage `json:"alert_rules"`
 }
 
 // Apply merges a Patch onto the current row and returns the sqlc params for
@@ -260,6 +262,15 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		}
 	}
 
+	alertRules := row.AlertRules
+	if p.AlertRules != nil {
+		// Handler normalizes + validates before Apply; here we just carry it.
+		alertRules = normalizeJSONB(*p.AlertRules)
+		if len(alertRules) == 0 {
+			alertRules = []byte(`{}`)
+		}
+	}
+
 	return db.UpdateAppSettingsParams{
 		CurrentEmbeddingModel:     row.CurrentEmbeddingModel,
 		PendingEmbeddingModel:     row.PendingEmbeddingModel,
@@ -305,6 +316,7 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		TokenQuotaWarnPercent:     warnPct,
 		SmtpPasswordEnc:           nil, // handler sets when password provided
 		AlertDefaultRecipients:    alertRecipients,
+		AlertRules:                alertRules,
 	}
 }
 

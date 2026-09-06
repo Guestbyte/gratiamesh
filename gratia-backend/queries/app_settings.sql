@@ -47,6 +47,7 @@ SET current_embedding_model = $1,
     smtp_password_enc = COALESCE(sqlc.narg('smtp_password_enc')::bytea, smtp_password_enc),
     token_quota_warn_percent = $42,
     alert_default_recipients = COALESCE(sqlc.narg('alert_default_recipients')::jsonb, alert_default_recipients),
+    alert_rules = COALESCE(sqlc.narg('alert_rules')::jsonb, alert_rules),
     updated_at = now()
 RETURNING *;
 

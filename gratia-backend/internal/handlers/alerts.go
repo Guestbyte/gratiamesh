@@ -55,6 +55,43 @@ func alertFiringToResponse(row db.GratiaAlertFiring) alertFiringResponse {
 	return out
 }
 
+// GetAlertsRules returns the fixed system alert rules catalog with current
+// (resolved) config + defaults. Read-only view of toggles (PLAN_ALERTS D2/D5).
+func GetAlertsRules(w http.ResponseWriter, r *http.Request) {
+	queries := db.New(db.Pool)
+	if _, ok := requireAdmin(w, r, queries); !ok {
+		return
+	}
+	row, err := queries.GetAppSettings(r.Context())
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/alerts_rules", err)
+		return
+	}
+	rules := make([]map[string]any, 0, len(alerts.SystemRules))
+	for _, def := range alerts.SystemRules {
+		cfg := alerts.ResolveRuleConfig(row.AlertRules, def.Kind, &def)
+		rules = append(rules, map[string]any{
+			"kind":        def.Kind,
+			"label_key":   def.LabelKey,
+			"desc_key":    def.DescKey,
+			"enabled":     cfg.Enabled,
+			"window_min":  cfg.WindowMin,
+			"threshold":   cfg.Threshold,
+			"severity":    cfg.Severity,
+			"defaults": map[string]any{
+				"window_min": def.WindowMin,
+				"threshold":  def.Threshold,
+				"severity":   def.Severity,
+			},
+		})
+	}
+	// Raw stored overrides (what the UI edits) so the client can submit PATCH.
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"rules":  rules,
+		"stored": alerts.RawRulesJSON(row.AlertRules),
+	})
+}
+
 // GetAlertsStatus returns SMTP configured flag + 24h firing counts.
 func GetAlertsStatus(w http.ResponseWriter, r *http.Request) {
 	queries := db.New(db.Pool)
