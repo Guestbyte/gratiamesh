@@ -39,7 +39,8 @@ func TestRunTokenQuotaPreCheck_UsesEstimateInputTokens(t *testing.T) {
 	llm := createTestLLM(t, queries, "quota-est-"+uuid.New().String()[:6])
 	if _, err := queries.InsertUsageLog(context.Background(), db.InsertUsageLogParams{
 		UserID: userID, LLMID: uuid.NullUUID{UUID: llm.ID, Valid: true},
-		Model: "test", Operation: "chat", TokensIn: 40, TokensOut: 20, Source: "test",
+		Model: "test", Operation: "chat", TokensIn: 40, TokensOut: 20, Source: "session",
+		Metadata: []byte("{}"),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +93,8 @@ func TestCreateResponse_QuotaExceeded_403(t *testing.T) {
 	llm := createTestLLM(t, queries, "quota-block-"+uuid.New().String()[:6])
 	if _, err := queries.InsertUsageLog(context.Background(), db.InsertUsageLogParams{
 		UserID: userID, LLMID: uuid.NullUUID{UUID: llm.ID, Valid: true},
-		Model: llm.Name, Operation: "chat", TokensIn: 60, TokensOut: 50, Source: "test",
+		Model: llm.Name, Operation: "chat", TokensIn: 60, TokensOut: 50, Source: "session",
+		Metadata: []byte("{}"),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +137,8 @@ func TestCreateResponse_AgentQuotaExceeded_403(t *testing.T) {
 	if _, err := queries.InsertUsageLog(context.Background(), db.InsertUsageLogParams{
 		UserID: userID, AgentID: uuid.NullUUID{UUID: agent.ID, Valid: true},
 		LLMID: uuid.NullUUID{UUID: llm.ID, Valid: true},
-		Model: "agent:" + indicator, Operation: "chat", TokensIn: 8, TokensOut: 5, Source: "test",
+		Model: "agent:" + indicator, Operation: "chat", TokensIn: 8, TokensOut: 5, Source: "agent",
+		Metadata: []byte("{}"),
 	}); err != nil {
 		t.Fatal(err)
 	}

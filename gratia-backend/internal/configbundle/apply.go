@@ -84,19 +84,16 @@ func RunImport(ctx context.Context, q *db.Queries, artifact []byte, opts ImportO
 	plan.ReplacementHits = hits
 	out := &ImportResult{Plan: plan}
 
+	var watermark time.Time
 	if opts.IfUnmodifiedSince != nil {
 		wm, werr := ConfigWatermark(ctx, q)
 		if werr != nil {
 			return out, werr
 		}
-		if wm.After(opts.IfUnmodifiedSince.UTC()) {
-			return out, fmt.Errorf("%w (watermark %s > %s)", ErrImportPrecondition,
-				wm.UTC().Format(time.RFC3339), opts.IfUnmodifiedSince.UTC().Format(time.RFC3339))
-		}
+		watermark = wm
 	}
-
-	if strategy == StrategyFailOnConflict && len(plan.Update) > 0 {
-		return out, fmt.Errorf("%w (%d existing resources)", ErrImportConflict, len(plan.Update))
+	if err := CheckImportGuards(plan, opts, watermark); err != nil {
+		return out, err
 	}
 
 	if opts.DryRun {
@@ -107,6 +104,25 @@ func RunImport(ctx context.Context, q *db.Queries, artifact []byte, opts ImportO
 	}
 	out.Applied = true
 	return out, nil
+}
+
+// CheckImportGuards enforces fail_on_conflict and If-Unmodified-Since.
+// watermark is ignored unless opts.IfUnmodifiedSince is set.
+func CheckImportGuards(plan *ImportPlan, opts ImportOptions, watermark time.Time) error {
+	strategy := opts.Strategy
+	if strategy == "" {
+		strategy = StrategyMerge
+	}
+	if opts.IfUnmodifiedSince != nil {
+		if watermark.After(opts.IfUnmodifiedSince.UTC()) {
+			return fmt.Errorf("%w (watermark %s > %s)", ErrImportPrecondition,
+				watermark.UTC().Format(time.RFC3339), opts.IfUnmodifiedSince.UTC().Format(time.RFC3339))
+		}
+	}
+	if strategy == StrategyFailOnConflict && plan != nil && len(plan.Update) > 0 {
+		return fmt.Errorf("%w (%d existing resources)", ErrImportConflict, len(plan.Update))
+	}
+	return nil
 }
 
 // ApplyImport upserts inventory into the database (merge strategy).

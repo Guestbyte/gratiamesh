@@ -90,18 +90,17 @@ func TestCreateAgent(t *testing.T) {
 
 	temp := 0.3
 	effort := "high"
-	req := CreateAgentRequest{
-		Name:            "Created Agent",
-		AgentType:       "leaf",
-		LLMID:           llm.ID.String(),
-		Description:     "Test agent for QA",
-		SystemPrompt:    "You help with testing.",
-		Temperature:     &temp,
-		ReasoningEffort: &effort,
-		Enabled:         true,
-		ChatMemoryLimit: 20,
-	}
-	body, _ := json.Marshal(req)
+	body, _ := json.Marshal(map[string]any{
+		"name":             "Created Agent",
+		"agent_type":       "leaf",
+		"llm_id":           llm.ID.String(),
+		"description":      "Test agent for QA",
+		"system_prompt":    "You help with testing.",
+		"temperature":      temp,
+		"reasoning_effort": effort,
+		"enabled":          true,
+		"chat_memory_limit": 20,
+	})
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodPost, "/api/v1/agents", bytes.NewReader(body))
@@ -250,15 +249,15 @@ func TestUpdateAgent(t *testing.T) {
 	}
 	cleanupAgent(t, queries, agent.ID)
 
-	upd := UpdateAgentRequest{
-		Name:            "Updated Name",
-		AgentType:       "leaf",
-		SystemPrompt:    "new prompt",
-		Enabled:         false,
-		ChatMemoryLimit: 50,
-		OrchestrationConfig: &OrchestrationConfigRequest{
-			Children: []string{},
-			Steps:    []string{},
+	upd := map[string]any{
+		"name":              "Updated Name",
+		"agent_type":        "leaf",
+		"system_prompt":     "new prompt",
+		"enabled":           false,
+		"chat_memory_limit": 50,
+		"orchestration_config": map[string]any{
+			"children": []string{},
+			"steps":    []string{},
 		},
 	}
 	body, _ := json.Marshal(upd)
