@@ -19,6 +19,11 @@ test.describe('Import / Export (v2 manage)', () => {
     await page.getByTestId('v2-ie-tab-import').click();
     await expect(page.getByTestId('v2-ie-import-panel')).toBeVisible();
     await expect(page.getByTestId('v2-ie-import-run')).toBeVisible();
+    await expect(page.getByTestId('v2-ie-strategy')).toBeVisible();
+    await expect(page.getByTestId('v2-ie-strategy')).toHaveValue('merge');
+    await page.getByTestId('v2-ie-strategy').selectOption('fail_on_conflict');
+    await expect(page.getByTestId('v2-ie-strategy')).toHaveValue('fail_on_conflict');
+    await expect(page.getByTestId('v2-ie-if-unmod')).toBeVisible();
 
     await page.getByTestId('v2-ie-tab-history').click();
     await expect(page.getByTestId('v2-ie-history-panel')).toBeVisible();

@@ -35,9 +35,17 @@ test.describe('Tools external HTTP (v2)', () => {
     // Section only for tool_type=mcp; if missing, open create mcp and assert save-first hint.
     if (await httpSection.isVisible().catch(() => false)) {
       await page.getByTestId('v2-tools-http-toggle').click();
-      await expect(page.getByTestId('v2-tools-http-enabled')).toBeVisible();
+      // Checkbox lives inside .g2-switch (CSS-hidden); assert panel via try UI instead.
       await expect(page.getByTestId('v2-tools-try-args')).toBeVisible();
       await expect(page.getByTestId('v2-tools-try-run')).toBeVisible();
+      // Keys UI is gated on http.enabled; checkbox is CSS-hidden in .g2-switch.
+      const keys = page.getByTestId('v2-tools-http-keys');
+      if (!(await keys.isVisible().catch(() => false))) {
+        await page.locator('[data-testid="v2-tools-http"] .g2-switch__track').scrollIntoViewIfNeeded();
+        await page.locator('[data-testid="v2-tools-http"] .g2-switch__track').click();
+      }
+      await expect(keys).toBeVisible();
+      await expect(page.getByTestId('v2-tools-http-key-create')).toBeVisible();
     } else {
       await page.getByRole('button', { name: /Cancel|Cancelar/i }).click();
       await page.getByTestId('v2-tools-new').click();

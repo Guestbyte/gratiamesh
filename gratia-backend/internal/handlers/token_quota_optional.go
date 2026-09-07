@@ -11,6 +11,13 @@ type OptionalQuota struct {
 	Raw json.RawMessage
 }
 
+func (o OptionalQuota) MarshalJSON() ([]byte, error) {
+	if !o.Set || len(o.Raw) == 0 {
+		return []byte("null"), nil
+	}
+	return o.Raw, nil
+}
+
 func (o *OptionalQuota) UnmarshalJSON(b []byte) error {
 	o.Set = true
 	if bytes.Equal(bytes.TrimSpace(b), []byte("null")) {
@@ -27,6 +34,13 @@ type OptionalRunBudget struct {
 	Raw json.RawMessage
 }
 
+func (o OptionalRunBudget) MarshalJSON() ([]byte, error) {
+	if !o.Set || len(o.Raw) == 0 {
+		return []byte("null"), nil
+	}
+	return o.Raw, nil
+}
+
 func (o *OptionalRunBudget) UnmarshalJSON(b []byte) error {
 	o.Set = true
 	if bytes.Equal(bytes.TrimSpace(b), []byte("null")) {
@@ -41,6 +55,13 @@ func (o *OptionalRunBudget) UnmarshalJSON(b []byte) error {
 type OptionalBool struct {
 	Set   bool
 	Value bool
+}
+
+func (o OptionalBool) MarshalJSON() ([]byte, error) {
+	if !o.Set {
+		return []byte("null"), nil
+	}
+	return json.Marshal(o.Value)
 }
 
 func (o *OptionalBool) UnmarshalJSON(b []byte) error {
