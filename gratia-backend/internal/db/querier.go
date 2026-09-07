@@ -200,6 +200,10 @@ type Querier interface {
 	DeleteWebhookTrigger(ctx context.Context, id uuid.UUID) error
 	DisableAPIKeysByUser(ctx context.Context, userID uuid.UUID) error
 	EnqueueBackgroundJob(ctx context.Context, arg EnqueueBackgroundJobParams) (GratiaBackgroundJob, error)
+	// Enqueue with a dedupe_key: skips insertion (DO NOTHING) when an equivalent
+	// job is already pending or running. Returns no rows (pgx.ErrNoRows) on
+	// conflict, matching the partial unique index predicate.
+	EnqueueBackgroundJobDedupe(ctx context.Context, arg EnqueueBackgroundJobDedupeParams) (GratiaBackgroundJob, error)
 	FailBackgroundJob(ctx context.Context, arg FailBackgroundJobParams) error
 	FailExtraPendingBackgroundJobsByKind(ctx context.Context, kind string) (int64, error)
 	FailRunningBackgroundJob(ctx context.Context, arg FailRunningBackgroundJobParams) (int64, error)
@@ -304,6 +308,7 @@ type Querier interface {
 	InsertChatMessageWithMetadata(ctx context.Context, arg InsertChatMessageWithMetadataParams) (GratiaChatMessage, error)
 	InsertConversation(ctx context.Context, arg InsertConversationParams) (GratiaConversation, error)
 	InsertConversationItem(ctx context.Context, arg InsertConversationItemParams) (GratiaConversationItem, error)
+	InsertDataLineage(ctx context.Context, arg InsertDataLineageParams) (GratiaDataLineage, error)
 	InsertDataProduct(ctx context.Context, arg InsertDataProductParams) (GratiaDataProduct, error)
 	InsertFailedJob(ctx context.Context, arg InsertFailedJobParams) (GratiaFailedJob, error)
 	InsertGraphChunkLink(ctx context.Context, arg InsertGraphChunkLinkParams) error
@@ -327,6 +332,7 @@ type Querier interface {
 	ListAgentsForLLM(ctx context.Context, llmID uuid.NullUUID) ([]ListAgentsForLLMRow, error)
 	ListAlertFirings(ctx context.Context, arg ListAlertFiringsParams) ([]GratiaAlertFiring, error)
 	ListAlertFiringsForResource(ctx context.Context, arg ListAlertFiringsForResourceParams) ([]GratiaAlertFiring, error)
+	ListAllDataProducts(ctx context.Context) ([]GratiaDataProduct, error)
 	ListAuditEvents(ctx context.Context, arg ListAuditEventsParams) ([]GratiaAuditEvent, error)
 	ListAutoscalingEvents(ctx context.Context, arg ListAutoscalingEventsParams) ([]GratiaAutoscalingEvent, error)
 	ListBackgroundJobKindPolicies(ctx context.Context) ([]GratiaBackgroundJobKindPolicy, error)
@@ -346,6 +352,9 @@ type Querier interface {
 	ListConversationItems(ctx context.Context, conversationID uuid.UUID) ([]GratiaConversationItem, error)
 	ListDataAgentInvocations(ctx context.Context, arg ListDataAgentInvocationsParams) ([]GratiaDataAgentInvocation, error)
 	ListDataAgents(ctx context.Context, arg ListDataAgentsParams) ([]GratiaDataAgent, error)
+	ListDataLineageByDataProduct(ctx context.Context, dataProductID uuid.UUID) ([]GratiaDataLineage, error)
+	ListDataLineageByKnowledge(ctx context.Context, knowledgeID uuid.NullUUID) ([]GratiaDataLineage, error)
+	ListDataProductsByKnowledge(ctx context.Context, arg ListDataProductsByKnowledgeParams) ([]GratiaDataProduct, error)
 	ListDataRetrievers(ctx context.Context) ([]GratiaDataRetriever, error)
 	ListDataRetrieversByKnowledgeID(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaDataRetriever, error)
 	ListDatasources(ctx context.Context) ([]GratiaDatasource, error)
@@ -498,6 +507,9 @@ type Querier interface {
 	UpdateConfigImportFailed(ctx context.Context, arg UpdateConfigImportFailedParams) (GratiaConfigImport, error)
 	UpdateDataAgent(ctx context.Context, arg UpdateDataAgentParams) (GratiaDataAgent, error)
 	UpdateDataAgentStatus(ctx context.Context, arg UpdateDataAgentStatusParams) (GratiaDataAgent, error)
+	UpdateDataProductCertify(ctx context.Context, arg UpdateDataProductCertifyParams) (GratiaDataProduct, error)
+	UpdateDataProductQuality(ctx context.Context, arg UpdateDataProductQualityParams) (GratiaDataProduct, error)
+	UpdateDataProductStatus(ctx context.Context, arg UpdateDataProductStatusParams) (GratiaDataProduct, error)
 	UpdateDataRetriever(ctx context.Context, arg UpdateDataRetrieverParams) (GratiaDataRetriever, error)
 	UpdateDataRetrieverSyncState(ctx context.Context, arg UpdateDataRetrieverSyncStateParams) error
 	UpdateDatasource(ctx context.Context, arg UpdateDatasourceParams) (GratiaDatasource, error)

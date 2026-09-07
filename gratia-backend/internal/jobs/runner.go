@@ -404,6 +404,8 @@ func (r *Runner) workerFor(kind string) func(context.Context, *Job) error {
 		return (&EvalRunWorker{Queries: r.Queries}).Work
 	case KindPromptImprove:
 		return (&PromptImproveWorker{Queries: r.Queries}).Work
+	case KindQualityCheck:
+		return (&qualityCheckWorker{q: r.Queries}).Work
 	default:
 		return nil
 	}

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"gratia/internal/dataproducts"
 	"gratia/internal/db"
 
 	"github.com/google/uuid"
@@ -158,23 +159,92 @@ func promoteDataProduct(ctx context.Context, q *db.Queries, finding db.GratiaDis
 		"finding_id":   finding.ID.String(),
 		"fingerprint":  finding.Fingerprint,
 	})
+	// Default quality rules when the payload does not declare any: a
+	// freshness rule bounded by the knowledge sync cadence (24h) keeps the
+	// contract gateable out of the box (PLAN_DATA_CONTRACTS.md §3.1).
+	qrules, hasQRules := payload["quality_rules"]
+	if !hasQRules || qrules == nil {
+		qr := make([]any, 0, 1)
+		qr = append(qr, map[string]any{
+			"id":           "freshness_knowledge_24h",
+			"type":         "freshness",
+			"enabled":      true,
+			"config":       map[string]any{"max_age_hours": 24},
+			"on_violation": "warn",
+		})
+		qrules = qr
+	}
+	qrRaw, qrErr := dataproducts.NormalizeQualityRules(qrules)
+	if qrErr != nil {
+		return uuid.Nil, fmt.Errorf("data product quality_rules: %w", qrErr)
+	}
+
+	// Insert as in_review (not a blind production claim). The CertifyGate
+	// below decides whether this row may be promoted in the same call.
 	row, err := q.InsertDataProduct(ctx, db.InsertDataProductParams{
 		Name:          uniqueDPName(name, finding.ID),
 		DisplayName:   display,
 		Description:   pgtype.Text{String: fmt.Sprintf("Certified from discovery finding %s", finding.ID), Valid: true},
 		Version:       "1.0.0",
-		Status:        "production",
+		Status:        "in_review",
 		Kind:          kind,
 		OwnerFunction: owner,
 		SourceType:    "knowledge",
 		SourceConfig:  srcCfg,
 		KnowledgeID:   uuid.NullUUID{UUID: finding.KnowledgeID, Valid: true},
 		PiiHandling:   finding.PiiHandling,
+		QualityRules:  qrRaw,
 	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("insert data_product: %w", err)
 	}
+
+	// Record lineage: the DP is derived from this discovery finding.
+	_, lerr := q.InsertDataLineage(ctx, db.InsertDataLineageParams{
+		DataProductID: row.ID,
+		SourceType:    "discovery_finding",
+		SourceID:      uuid.NullUUID{UUID: finding.ID, Valid: true},
+		SourceName:    pgtype.Text{String: finding.FindingType, Valid: true},
+		Transform:     pgtype.Text{String: "discovery promote", Valid: true},
+	})
+	if lerr != nil {
+		return uuid.Nil, fmt.Errorf("insert data_lineage: %w", lerr)
+	}
+
+	// Run the CertifyGate. For metric candidates with missing formula/grain
+	// or no owner, the row stays in_review and the finding keeps
+	// promoted_to unset so the admin can re-certify after fixing payload.
+	gate := dataproducts.CertifyGate(dataproducts.CertifyInput{
+		Kind:                    kind,
+		Formula:                 stringField(payload, "formula"),
+		Grain:                   stringField(payload, "grain"),
+		OwnerFunction:           gateOwnerFunction(owner),
+		QualityRules:            qrules,
+		HasLinkedPii:            false,
+		RequireQualityRules:     true,
+		RequireReconciliationOk: false,
+	})
+	if gate.Passed {
+		_, uerr := q.UpdateDataProductCertify(ctx, db.UpdateDataProductCertifyParams{
+			ID:               row.ID,
+			Status:           "production",
+			ValidationStatus: "unknown",
+			OwnerFunction:    owner,
+		})
+		if uerr != nil {
+			return uuid.Nil, fmt.Errorf("certify data_product: %w", uerr)
+		}
+	}
 	return row.ID, nil
+}
+
+// gateOwnerFunction returns the owner string when set, else empty so the
+// gate reports the missing owner item.
+func gateOwnerFunction(owner pgtype.Text) string {
+	if owner.Valid {
+		return owner.String
+	}
+	return ""
 }
 
 func uniqueDPName(base string, findingID uuid.UUID) string {

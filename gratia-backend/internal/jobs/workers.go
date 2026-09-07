@@ -45,6 +45,7 @@ const (
 	KindWebhookDelivery           = "WebhookDeliveryJob"
 	KindEvalRun                   = "EvalRunJob"
 	KindPromptImprove             = "PromptImproveJob"
+	KindQualityCheck              = "QualityCheckJob"
 )
 
 // ErrPermanent marks an error as non-retryable. Wrap with %w so callers can

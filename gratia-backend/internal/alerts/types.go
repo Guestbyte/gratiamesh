@@ -52,6 +52,9 @@ const (
 	KindJobsReaperReclaimed = "jobs.reaper.reclaimed"
 	KindMCPInvokeError      = "mcp.invoke.error" // internal counter
 	KindMCPInvokeErrorBurst = "mcp.invoke.error_burst"
+
+	// Fase 7 — Pack Data Quality (PLAN_DATA_CONTRACTS.md I4).
+	KindDataQualityFailed = "data_quality.failed"
 )
 
 const (

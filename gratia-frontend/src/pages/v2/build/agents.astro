@@ -179,6 +179,12 @@ export const prerender = true;
                 x-text="t('eval.evalSuites', 'Eval suites')"></a>
             </div>
           </div>
+          <div class="g2-notice g2-notice--warn" x-show="dataContractWarning" x-cloak role="status" data-testid="v2-agents-datacontract-banner">
+            <div class="g2-notice__body">
+              <p class="g2-notice__title" x-text="t('agents.dataContractWarnTitle', 'Data contract warning')"></p>
+              <p class="g2-notice__text" x-text="dataContractWarning"></p>
+            </div>
+          </div>
           <div class="g2-form-grid">
             <label class="g2-field">
               <span class="g2-field__label" x-text="t('agents.displayName', 'Display name *')"></span>
@@ -239,6 +245,22 @@ export const prerender = true;
                   </template>
                 </template>
                 <span x-show="!knowledge.length" class="g2-field__hint" x-text="t('agents.noKnowledge', 'No knowledge collections available.')"></span>
+              </div>
+            </div>
+            <div class="g2-field g2-field--span">
+              <span class="g2-field__label" x-text="t('agents.dataContracts', 'Data contracts')"></span>
+              <p class="g2-field__hint" x-text="t('agents.dataContractsHint', 'Bind certified data products (gold, production) to ground the agent in governed data. Only production data products can be bound.')"></p>
+              <div class="g2-chipbox" data-testid="v2-agents-data-products">
+                <template x-if="dataProducts.length">
+                  <template x-for="dp in dataProducts" :key="dp.id">
+                    <label class="g2-chip" :class="dp.validation_status === 'failed' ? 'g2-chip--warn' : ''" :title="dp.display_name || dp.name + ' · ' + (dp.validation_status || 'unknown')">
+                      <input type="checkbox" class="g2-checkbox" :checked="form.dataProductIds.includes(normUUID(dp.id))" @change="toggleFormDataProduct(normUUID(dp.id))" />
+                      <span x-text="dp.display_name || dp.name"></span>
+                      <span class="g2-badge" :class="dp.validation_status === 'failed' ? 'g2-badge--danger' : 'g2-badge--neutral'" x-text="dp.validation_status || 'unknown'"></span>
+                    </label>
+                  </template>
+                </template>
+                <span x-show="!dataProducts.length" class="g2-field__hint" x-text="t('agents.noDataProducts', 'No certified data products yet. Promote findings in Knowledge → Certified catalog.')"></span>
               </div>
             </div>
             <div class="g2-field g2-field--span">
@@ -550,6 +572,8 @@ export const prerender = true;
         agents: [],
         llms: [],
         knowledge: [],
+        dataProducts: [],
+        dataContractWarning: '',
         tools: [],
         toolGroups: [],
         toolPickerQuery: '',
@@ -570,7 +594,7 @@ export const prerender = true;
         editEvalWarning: null,
         deleteTarget: null,
         error: '',
-        form: { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
+        form: { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], dataProductIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
 
         get countEnabled() { return this.agents.filter((a) => a.enabled).length; },
         countType(t) { return this.agents.filter((a) => this.type(a) === t).length; },
@@ -790,7 +814,7 @@ export const prerender = true;
           } catch (_e) {
             this.agents = [];
           }
-          await Promise.all([this.loadLLMs(), this.loadKnowledge(), this.loadTools()]);
+          await Promise.all([this.loadLLMs(), this.loadKnowledge(), this.loadTools(), this.loadDataProducts()]);
           this.loading = false;
           const editId = new URLSearchParams(window.location.search).get('edit');
           if (editId) {
@@ -817,6 +841,21 @@ export const prerender = true;
             this.knowledge = [];
           }
         },
+        // Loads only production/published data products so the picker can only
+        // bind governed (certified) assets — I5 / PLAN_DATA_CONTRACTS.md §5.2.
+        async loadDataProducts() {
+          try {
+            const res = await fetch('/api/v1/knowledge/catalog/products', { credentials: 'include' });
+            const data = (res.ok ? await res.json() : {}) || {};
+            const all = data.data_products || data.items || [];
+            this.dataProducts = all.filter((dp) => {
+              const s = String(dp.status || '').toLowerCase();
+              return s === 'production' || s === 'published';
+            });
+          } catch (_e) {
+            this.dataProducts = [];
+          }
+        },
         async loadTools() {
           try {
             const [toolsRes, groupsRes] = await Promise.all([
@@ -836,8 +875,9 @@ export const prerender = true;
           this.duplicating = false;
           this.editingId = '';
           this.editEvalWarning = null;
+          this.dataContractWarning = '';
           this.error = '';
-          this.form = { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
+          this.form = { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], dataProductIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
           this.toolPickerQuery = '';
           this.expandedToolGroups = {};
           this.modalOpen = true;
@@ -847,6 +887,7 @@ export const prerender = true;
           this.duplicating = false;
           this.editingId = a.id;
           this.editEvalWarning = a.evalWarning || null;
+          this.dataContractWarning = a.dataContractWarning || '';
           this.error = '';
           const mode = this.type(a);
           const budget = a.runBudget || null;
@@ -862,6 +903,7 @@ export const prerender = true;
             systemPrompt: a.systemPrompt || '',
             enabled: a.enabled !== false,
             knowledgeIds: Array.isArray(a.knowledgeIds) ? a.knowledgeIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
+            dataProductIds: Array.isArray(a.dataProductIds) ? a.dataProductIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
             toolIds: Array.isArray(a.toolIds) ? a.toolIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
             toolGroupIds: Array.isArray(a.toolGroupIds) ? a.toolGroupIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
             hasRunBudget: !!budget,
@@ -897,6 +939,7 @@ export const prerender = true;
           this.duplicating = true;
           this.editingId = '';
           this.editEvalWarning = null;
+          this.dataContractWarning = '';
           this.error = '';
           const mode = this.type(a);
           const budget = a.runBudget || null;
@@ -912,6 +955,7 @@ export const prerender = true;
             systemPrompt: a.systemPrompt || '',
             enabled: a.enabled !== false,
             knowledgeIds: Array.isArray(a.knowledgeIds) ? a.knowledgeIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
+            dataProductIds: Array.isArray(a.dataProductIds) ? a.dataProductIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
             toolIds: Array.isArray(a.toolIds) ? a.toolIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
             toolGroupIds: Array.isArray(a.toolGroupIds) ? a.toolGroupIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
             hasRunBudget: !!budget,
@@ -971,6 +1015,8 @@ export const prerender = true;
           const re = (f.reasoningEffort || '').trim();
           if (re) body.reasoning_effort = re;
           if (Array.isArray(f.knowledgeIds) && f.knowledgeIds.length) body.knowledge_ids = f.knowledgeIds;
+          // Always send data_product_ids when present so unchecking all clears the binding.
+          if (Array.isArray(f.dataProductIds)) body.data_product_ids = f.dataProductIds;
           body.tool_ids = Array.isArray(f.toolIds) ? f.toolIds : [];
           body.tool_group_ids = Array.isArray(f.toolGroupIds) ? f.toolGroupIds : [];
           if (typeof f.requireRag === 'boolean') body.require_rag_citation = f.requireRag;
@@ -1069,6 +1115,18 @@ export const prerender = true;
               return;
             }
             const saved = await res.json().catch(() => ({}));
+            if (saved && saved.dataContractWarning) {
+              this.dataContractWarning = saved.dataContractWarning;
+              await window.sofiaConfirm({
+                title: this.t('agents.dataContractWarnTitle', 'Data contract warning'),
+                message: saved.dataContractWarning,
+                confirmText: 'OK',
+                cancelText: this.t('common.close', 'Close'),
+                infoOnly: true,
+              });
+            } else {
+              this.dataContractWarning = '';
+            }
             if (saved && saved.evalWarning && saved.evalWarning.message) {
               const warn = saved.evalWarning;
               const goRun = await window.sofiaConfirm({
@@ -1131,6 +1189,10 @@ export const prerender = true;
         toggleFormKnowledge(id) {
           const cur = this.form.knowledgeIds || [];
           this.form.knowledgeIds = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+        },
+        toggleFormDataProduct(id) {
+          const cur = this.form.dataProductIds || [];
+          this.form.dataProductIds = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
         },
         toggleFormTool(id) {
           const tool = (this.tools || []).find((t) => this.normUUID(t.id) === id);

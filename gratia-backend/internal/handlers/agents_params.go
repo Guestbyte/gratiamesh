@@ -36,6 +36,8 @@ type CreateAgentRequest struct {
 	KnowledgeIDs        []string                    `json:"knowledge_ids,omitempty"`
 	ToolIDs             []string                    `json:"tool_ids,omitempty"`
 	ToolGroupIDs        []string                    `json:"tool_group_ids,omitempty"`
+	DataProductIDs      *[]string                   `json:"data_product_ids,omitempty"`
+	GlossaryIDs         *[]string                   `json:"glossary_ids,omitempty"`
 	ChatMemoryLimit     int32                       `json:"chat_memory_limit"`
 	OrchestrationConfig *OrchestrationConfigRequest `json:"orchestration_config,omitempty"`
 	TokenQuota          OptionalQuota               `json:"token_quota"`

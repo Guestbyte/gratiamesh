@@ -47,6 +47,7 @@ type agentResponse struct {
 	RequireRAGCitation  bool                   `json:"requireRagCitation"`
 	EvalSuiteID         uuid.NullUUID          `json:"evalSuiteId"`
 	EvalWarning         *eval.EvalWarning      `json:"evalWarning,omitempty"`
+	DataContractWarning string                 `json:"dataContractWarning,omitempty"`
 	ToolIDs             []uuid.UUID            `json:"toolIds,omitempty"`
 	ToolGroupIDs        []uuid.UUID            `json:"toolGroupIds,omitempty"`
 	EffectiveToolIDs    []uuid.UUID            `json:"effectiveToolIds,omitempty"`
@@ -135,12 +136,21 @@ func effectiveToolIDsForAgent(ctx context.Context, agentID uuid.UUID) []uuid.UUI
 }
 
 func writeAgentJSON(w http.ResponseWriter, status int, ctx context.Context, agent db.GratiaAgent) {
+	writeAgentJSONWithWarn(w, status, ctx, agent, "")
+}
+
+// writeAgentJSONWithWarn also attaches an optional data-contract soft warning
+// (populated when the agent binds to data products with a failed contract).
+func writeAgentJSONWithWarn(w http.ResponseWriter, status int, ctx context.Context, agent db.GratiaAgent, warn string) {
 	resp := newAgentResponse(agent,
 		toolIDsForAgent(ctx, agent.ID),
 		toolGroupIDsForAgent(ctx, agent.ID),
 		effectiveToolIDsForAgent(ctx, agent.ID),
 	)
 	resp.EvalWarning = evalSoftGateForAgent(ctx, agent)
+	if warn != "" {
+		resp.DataContractWarning = warn
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(resp)

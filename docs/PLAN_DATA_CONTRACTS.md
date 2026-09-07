@@ -1,7 +1,7 @@
 # Plan: Data Contracts en GratiaMesh
 
-> **Estado:** Plan de diseño + especificación técnica (borrador).  
-> **Última validación:** 2026-09-07 (relectura cruzada vs mig `00030`/`00045`–`00047`, `internal/discovery/promote.go`, `PLAN_KNOWLEDGE_DISCOVERY.md` I1–I4 ✅ / I4+ ⬜, UI real).  
+> **Estado:** Fase A (I1–I3) + Fase B parcial (I4–I5) **implementadas** (2026-09-07).  
+> **Última validación:** 2026-09-07 (post-implementación: catálogo lista `in_review`, bind create+update, picker API `data_products`, E2E 14✅/1⏭).  
 > **Origen:** análisis del artículo "The Death of Traditional ETL…" (Rotimi Ademola, 2026-03) — *context data products* y *data contracts as code*.  
 > **Relación:** [`OWL.md`](OWL.md) §10 · [`DATA_AGENT_PLAN.md`](DATA_AGENT_PLAN.md) · [`PLAN_KNOWLEDGE_DISCOVERY.md`](PLAN_KNOWLEDGE_DISCOVERY.md) (**este plan elabora su §8 Fase B “Quality signals”**) · [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) · [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md).
 

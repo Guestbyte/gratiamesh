@@ -38,6 +38,7 @@ const (
 	RuleDLQSpike                 = "dlq.spike"
 	RuleJobsReaperReclaimed      = "jobs.reaper.reclaimed"
 	RuleMCPInvokeErrorBurst      = "mcp.invoke.error_burst"
+	RuleDataQualityFailed        = "data_quality.failed"
 
 	WindowMinMax = 24 * 60 // clamp: window at most 24h
 	ThresholdMax = 10000
@@ -101,6 +102,7 @@ var SystemRules = []RuleDefault{
 	{RuleDLQSpike, "alertRules.dlqSpike", "alertRules.dlqSpikeDesc", 30, 5, SeverityWarning},
 	{RuleJobsReaperReclaimed, "alertRules.jobsReaperReclaimed", "alertRules.jobsReaperReclaimedDesc", 0, 3, SeverityWarning},
 	{RuleMCPInvokeErrorBurst, "alertRules.mcpInvokeErrorBurst", "alertRules.mcpInvokeErrorBurstDesc", 10, 10, SeverityWarning},
+	{RuleDataQualityFailed, "alertRules.dataQualityFailed", "alertRules.dataQualityFailedDesc", 0, 0, SeverityWarning},
 }
 
 // validSeverity checks a severity string belongs to the allowed set.

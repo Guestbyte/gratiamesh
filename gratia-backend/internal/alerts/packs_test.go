@@ -106,7 +106,7 @@ func TestSystemRulesCatalog(t *testing.T) {
 		RuleUserCreated, RuleDiscoveryFindingPII, RuleKnowledgeGraphMutFail,
 		RuleConfigImportFailed, RuleConfigExportFailed,
 		RuleDiscoveryFindingDataProd, RuleAutoscalingScaled, RuleDLQSpike,
-		RuleJobsReaperReclaimed, RuleMCPInvokeErrorBurst,
+		RuleJobsReaperReclaimed, RuleMCPInvokeErrorBurst, RuleDataQualityFailed,
 	} {
 		if !HasRule(kind) {
 			t.Fatalf("missing P0/P1/P2 rule %q in catalog", kind)

@@ -725,6 +725,72 @@ export const prerender = true;
             </div>
           </details>
 
+          <!-- Certified Catalog (data contracts) -->
+          <details
+            x-show="detail"
+            x-cloak
+            class="g2-findings"
+            :open="catalogOpen"
+            data-testid="v2-knowledge-catalog-panel"
+          >
+            <summary class="g2-findings__summary" @click.prevent="catalogOpen = !catalogOpen">
+              <span x-text="t('knowledge.catalogTitle', 'Certified catalog')"></span>
+              <span class="g2-cell-muted" x-text="catalog.length ? '(' + catalog.length + ')' : ''" data-testid="v2-knowledge-catalog-count"></span>
+              <span class="g2-icon-btn g2-help-btn" @click.stop="openHelp('page')" :title="helpTitle('page')">ℹ</span>
+            </summary>
+            <div class="g2-findings__body" x-show="catalogOpen">
+              <div class="g2-toolbar">
+                <div class="g2-cell-muted" x-text="t('knowledge.catalogSub', 'Certified data assets (gold). Quality status, certify gate and lineage.')"></div>
+                <button type="button" class="g2-btn g2-btn--ghost" @click="loadCatalog()" :disabled="!!catalogLoading" data-testid="v2-knowledge-catalog-refresh" x-text="t('common.refresh', 'Refresh')"></button>
+              </div>
+              <div x-show="catalogLoading" class="g2-empty" x-text="t('knowledge.catalogLoading', 'Loading catalog…')"></div>
+              <div x-show="!catalogLoading && !catalog.length" class="g2-empty" x-text="t('knowledge.catalogEmpty', 'No data products yet. Validate a data_product_candidate finding to create one.')" data-testid="v2-knowledge-catalog-empty"></div>
+              <template x-for="dp in catalog" :key="dp.id">
+                <div class="g2-finding-card" :data-dp-id="dp.id" data-testid="v2-knowledge-catalog-item">
+                  <div class="g2-finding-card__head">
+                    <span class="g2-badge" :class="dpStatusClass(dp.status)" x-text="dp.status || ''"></span>
+                    <span class="g2-badge" :class="validationBadgeClass(dp.validation_status)" x-text="(dp.validation_status || 'unknown') + (dp.last_checked_at ? ' · ' + fmtAge(dp.last_checked_at) : '')" data-testid="v2-knowledge-catalog-validation"></span>
+                    <span class="g2-badge g2-badge--neutral" x-text="dp.kind || ''"></span>
+                  </div>
+                  <div class="g2-finding-card__title" x-text="dp.display_name || dp.name"></div>
+                  <div class="g2-cell-muted" x-text="dp.owner_function || '— owner'"></div>
+                  <div class="g2-finding-card__actions">
+                    <div class="g2-finding-card__actions-inner">
+                      <button type="button" class="g2-btn g2-btn--primary" @click="certifyDp(dp)" :disabled="!!saving" data-testid="v2-knowledge-catalog-certify" x-text="t('knowledge.certify', 'Certify')"></button>
+                      <button type="button" class="g2-btn" @click="openLineage(dp)" data-testid="v2-knowledge-catalog-lineage" x-text="t('knowledge.lineage', 'Lineage')"></button>
+                    </div>
+                  </div>
+                  <!-- gate result -->
+                  <div x-show="gateResult && gateForDpId === dp.id" class="g2-gate" data-testid="v2-knowledge-catalog-gate">
+                    <div class="g2-gate__head">
+                      <span class="g2-badge" :class="gateResult.passed ? 'g2-badge--success' : 'g2-badge--danger'" x-text="gateResult.passed ? 'PASS' : 'FAIL'"></span>
+                      <span class="g2-cell-muted" x-text="t('knowledge.gateSummary', '{passed}/{total} checks passed', { passed: ((gateResult.items || []).filter(i => i.passed).length), total: (gateResult.items || []).length })"></span>
+                    </div>
+                    <template x-for="item in (gateResult.items || [])" :key="item.key">
+                      <div class="g2-gate__item">
+                        <span class="g2-badge" :class="gateItemClass(item)" x-text="item.passed ? '✓' : '✗'"></span>
+                        <span class="g2-gate__label" x-text="item.label"></span>
+                        <span class="g2-cell-muted" x-text="item.detail || ''"></span>
+                      </div>
+                    </template>
+                  </div>
+                  <!-- lineage -->
+                  <div x-show="lineageOpen && lineageForDpId === dp.id" class="g2-gate" data-testid="v2-knowledge-catalog-lineage-body">
+                    <div x-show="lineageLoading" class="g2-cell-muted" x-text="t('knowledge.lineageLoading', 'Loading lineage…')"></div>
+                    <div x-show="!lineageLoading && !lineage.length" class="g2-cell-muted" x-text="t('knowledge.lineageEmpty', 'No lineage recorded.')"></div>
+                    <template x-for="ln in lineage" :key="ln.id">
+                      <div class="g2-gate__item">
+                        <span class="g2-badge g2-badge--neutral" x-text="ln.source_type || ''"></span>
+                        <span class="g2-gate__label" x-text="ln.source_name || ln.source_id || '—'"></span>
+                        <span class="g2-cell-muted" x-text="ln.transform || ''"></span>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </details>
+
           <!-- Documents (hidden for graph) -->
           <div x-show="detail && sourceType(detail) !== 'graph'" data-testid="v2-knowledge-docs-section">
             <div class="g2-sec__title-row">
@@ -865,6 +931,13 @@ export const prerender = true;
     .g2-finding-card__title { font-size: 0.9rem; font-weight: 500; margin-bottom: 0.2rem; }
     .g2-finding-card__actions { margin-top: 0.5rem; }
     .g2-finding-card__actions-inner { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .g2-gate {
+      margin-top: 0.6rem; border: 1px solid var(--g2-border); border-radius: 8px;
+      padding: 0.55rem 0.7rem; background: color-mix(in srgb, var(--g2-bg) 60%, transparent);
+    }
+    .g2-gate__head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem; }
+    .g2-gate__item { display: flex; align-items: center; gap: 0.5rem; }
+    .g2-gate__label { font-size: 0.85rem; font-weight: 500; }
   </style>
   <style is:global>
     .g2-page__head-main { min-width: 0; }
