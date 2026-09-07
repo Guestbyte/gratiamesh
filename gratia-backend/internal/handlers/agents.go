@@ -3,9 +3,11 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"gratia/internal/audit"
+	"gratia/internal/dataproducts"
 	"gratia/internal/db"
 	"gratia/internal/eval"
 	"gratia/internal/httpx"
@@ -70,11 +72,53 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	softWarn := ""
+	if req.DataProductIDs != nil || req.GlossaryIDs != nil {
+		dpIDs := agent.DataProductIds
+		glIDs := agent.GlossaryIds
+		if req.DataProductIDs != nil {
+			parsed, perr := parseKnowledgeIDs(*req.DataProductIDs)
+			if perr != nil {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid data_product_ids")
+				return
+			}
+			if verr, vwarn := validateDataProductBindings(ctx, queries, parsed); verr != nil {
+				httpx.WriteError(w, http.StatusBadRequest, verr.Error())
+				return
+			} else if vwarn != "" {
+				softWarn = vwarn
+			}
+			dpIDs = parsed
+		}
+		if req.GlossaryIDs != nil {
+			parsed, perr := parseKnowledgeIDs(*req.GlossaryIDs)
+			if perr != nil {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid glossary_ids")
+				return
+			}
+			glIDs = parsed
+		}
+		var berr error
+		agent, berr = queries.UpdateAgentCatalogBindings(ctx, db.UpdateAgentCatalogBindingsParams{
+			ID:             agent.ID,
+			DataProductIds: dpIDs,
+			GlossaryIds:    glIDs,
+		})
+		if berr != nil {
+			httpx.WriteInternalError(w, "handlers/agents", berr)
+			return
+		}
+	}
+
 	audit.Record(ctx, queries, audit.Event{
 		Action: "create", ResourceType: "agent",
 		ResourceID: agent.ID.String(), ResourceName: agent.Indicator,
 		Summary: "created agent via API",
 	})
+	if softWarn != "" {
+		writeAgentJSONWithWarn(w, http.StatusCreated, r.Context(), agent, softWarn)
+		return
+	}
 	writeAgentJSON(w, http.StatusCreated, r.Context(), agent)
 }
 
@@ -110,6 +154,7 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	queries := db.New(db.Pool)
+	softWarn := ""
 
 	if req.TokenQuota.Set && !requirePermission(w, r, queries, "agents.quota") {
 		return
@@ -153,6 +198,12 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 			if perr != nil {
 				httpx.WriteError(w, http.StatusBadRequest, "invalid data_product_ids")
 				return
+			}
+			if verr, vwarn := validateDataProductBindings(ctx, queries, parsed); verr != nil {
+				httpx.WriteError(w, http.StatusBadRequest, verr.Error())
+				return
+			} else if vwarn != "" {
+				softWarn = vwarn
 			}
 			dpIDs = parsed
 		}
@@ -201,6 +252,10 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		ResourceID: agent.ID.String(), ResourceName: agent.Indicator,
 		Summary: "updated agent via API",
 	})
+	if softWarn != "" {
+		writeAgentJSONWithWarn(w, http.StatusOK, r.Context(), agent, softWarn)
+		return
+	}
 	writeAgentJSON(w, http.StatusOK, r.Context(), agent)
 }
 
@@ -291,4 +346,25 @@ func applyAgentToolGroupBindings(ctx context.Context, agentID uuid.UUID, raw []s
 		}
 	}
 	return nil
+}
+
+// validateDataProductBindings enforces the data contract binding policy
+// (PLAN_DATA_CONTRACTS.md §4.2): every bound data product must exist and be
+// in production/published. Returns a soft warning when a bound product's
+// contract is currently failing, so the UI can surface it without blocking.
+func validateDataProductBindings(ctx context.Context, queries *db.Queries, ids []uuid.UUID) (error, string) {
+	warn := ""
+	for _, id := range ids {
+		dp, err := queries.GetDataProductByID(ctx, id)
+		if err != nil {
+			return err, ""
+		}
+		if !dataproducts.IsProductionStatus(dp.Status) {
+			return errors.New("data_product_ids must be production/published"), ""
+		}
+		if dp.ValidationStatus == "failed" && warn == "" {
+			warn = "bound data product '" + dp.DisplayName + "' has a failing data contract"
+		}
+	}
+	return nil, warn
 }

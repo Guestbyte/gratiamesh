@@ -104,6 +104,104 @@
         findingsType: '',
         findingsOpen: true,
 
+        catalog: [],
+        catalogLoading: false,
+        catalogOpen: true,
+        gateResult: null,
+        gateForDpId: '',
+        lineage: [],
+        lineageLoading: false,
+        lineageOpen: false,
+        lineageForDpId: '',
+
+        // Data contract UI (PLAN_DATA_CONTRACTS.md §5 UI admin).
+        async loadCatalog() {
+          if (!this.detail?.id) return;
+          this.catalogLoading = true;
+          try {
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/catalog`, { credentials: 'include' });
+            if (!res.ok) {
+              this.detailError = `Could not load catalog (${res.status}).`;
+              return;
+            }
+            const data = await res.json();
+            this.catalog = data?.data_products || [];
+          } catch (e) {
+            this.detailError = e.message || 'Could not load catalog.';
+          } finally {
+            this.catalogLoading = false;
+          }
+        },
+        validationBadgeClass(status) {
+          const s = String(status || 'unknown').toLowerCase();
+          if (s === 'passed') return 'g2-badge--success';
+          if (s === 'failed') return 'g2-badge--danger';
+          if (s === 'degraded') return 'g2-badge--warn';
+          return 'g2-badge--neutral';
+        },
+        dpStatusClass(status) {
+          const s = String(status || '').toLowerCase();
+          if (s === 'production' || s === 'published') return 'g2-badge--success';
+          if (s === 'in_review') return 'g2-badge--warn';
+          if (s === 'deprecated' || s === 'archived') return 'g2-badge--danger';
+          return 'g2-badge--neutral';
+        },
+        fmtAge(after) {
+          if (!after) return '—';
+          const ms = Date.now() - new Date(after).getTime();
+          if (ms < 60000) return this.t('knowledge.ageJustNow', 'just now');
+          if (ms < 3600000) return this.t('knowledge.ageMin', '{n}m ago', { n: Math.max(1, Math.floor(ms / 60000)) });
+          if (ms < 86400000) return this.t('knowledge.ageHour', '{n}h ago', { n: Math.floor(ms / 3600000) });
+          return this.t('knowledge.ageDay', '{n}d ago', { n: Math.floor(ms / 86400000) });
+        },
+        async certifyDp(dp) {
+          if (!dp?.id) return;
+          const ok = await window.sofiaConfirm({
+            title: this.t('knowledge.certifyTitle', 'Certify data product'),
+            message: this.t('knowledge.certifyConfirm', 'Run the data contract gate and promote to production if it passes?'),
+            confirmText: this.t('knowledge.certifyRun', 'Run gate'),
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            const res = await fetch(`/api/v1/knowledge/catalog/products/${dp.id}/certify`, {
+              method: 'POST',
+              credentials: 'include',
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.detailError = data.error || 'Certify failed.';
+              return;
+            }
+            this.gateResult = data?.gate || null;
+            this.gateForDpId = dp.id;
+            await this.loadCatalog();
+          } catch (e) {
+            this.detailError = e.message || 'Certify failed.';
+          } finally {
+            this.saving = false;
+          }
+        },
+        gateItemClass(item) {
+          return item?.passed ? 'g2-badge--success' : 'g2-badge--danger';
+        },
+        async openLineage(dp) {
+          if (!dp?.id) return;
+          this.lineageForDpId = dp.id;
+          this.lineageOpen = true;
+          this.lineageLoading = true;
+          try {
+            const res = await fetch(`/api/v1/knowledge/catalog/products/${dp.id}/lineage`, { credentials: 'include' });
+            const data = await res.json().catch(() => ({}));
+            this.lineage = data?.items || [];
+          } catch (e) {
+            this.lineage = [];
+            this.detailError = e.message || 'Could not load lineage.';
+          } finally {
+            this.lineageLoading = false;
+          }
+        },
+
         blankForm() {
           return {
             name: '',
@@ -778,6 +876,7 @@
               this.findings = [];
               this.findingsTotal = 0;
             }
+            await this.loadCatalog();
           } catch (_e) {
             this.docs = [];
           } finally {
@@ -1370,6 +1469,9 @@
               return;
             }
             await this.loadFindings();
+            // If this was a data_product_candidate promotion, the certified
+            // catalog may have changed (create + certify gate).
+            await this.loadCatalog();
           } catch (e) {
             this.detailError = e.message || 'Update failed.';
           } finally {

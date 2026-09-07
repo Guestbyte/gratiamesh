@@ -57,8 +57,7 @@ test.describe('v2 discover knowledge', () => {
     await expect(page.getByTestId('v2-knowledge-name').filter({ hasText: name })).toHaveCount(0, { timeout: 15000 });
   });
 
-  test('graph collection detail shows graph panel tabs', async ({ page }) => {
-    const name = `e2e-kn-graph-${Date.now()}`;
+  test('graph collection detail shows graph panel tabs', async ({ page }) => {    const name = `e2e-kn-graph-${Date.now()}`;
     await page.getByTestId('v2-knowledge-new').click();
     await page.getByTestId('v2-knowledge-form-name').fill(name);
     await page.getByTestId('v2-knowledge-form-source').selectOption('graph');
@@ -89,6 +88,30 @@ test.describe('v2 discover knowledge', () => {
     await page.locator('#app-confirm-ok').click();
     const delResp = await delPromise;
     expect(delResp.ok() || delResp.status() === 204).toBeTruthy();
+  });
+
+  test('catalog panel renders on detail with empty state', async ({ page }) => {
+    const name = `e2e-kn-cat-${Date.now()}`;
+    await page.getByTestId('v2-knowledge-new').click();
+    await page.getByTestId('v2-knowledge-form-name').fill(name);
+    await page.getByTestId('v2-knowledge-form-source').selectOption('graph');
+    const createPromise = page.waitForResponse(
+      (r) => r.url().includes('/api/v1/knowledge') && r.request().method() === 'POST',
+    );
+    await page.getByTestId('v2-knowledge-form-save').click();
+    expect((await createPromise).ok()).toBeTruthy();
+    await expect(page.getByTestId('v2-knowledge-detail-modal')).toBeVisible({ timeout: 15000 });
+
+    // Certified catalog panel (data contracts) is present for any detail.
+    await expect(page.getByTestId('v2-knowledge-catalog-panel')).toBeVisible();
+    await expect(page.getByTestId('v2-knowledge-catalog-empty')).toBeVisible();
+
+    await page.getByTestId('v2-knowledge-detail-delete').click();
+    const delPromise = page.waitForResponse(
+      (r) => r.url().includes('/api/v1/knowledge/') && r.request().method() === 'DELETE',
+    );
+    await page.locator('#app-confirm-ok').click();
+    expect((await delPromise).ok() || (await delPromise).status() === 204).toBeTruthy();
   });
 
   test('adds a graph node and persists extraction settings', async ({ page }) => {

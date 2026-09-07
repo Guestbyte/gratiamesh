@@ -1,9 +1,10 @@
 -- name: InsertDataProduct :one
 INSERT INTO gratia.data_products (
     name, display_name, description, version, status, kind,
-    owner_function, source_type, source_config, knowledge_id, pii_handling
+    owner_function, source_type, source_config, knowledge_id, pii_handling,
+    quality_rules
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
 )
 RETURNING *;
 
@@ -70,3 +71,59 @@ SET status = COALESCE(sqlc.narg('status'), status),
     updated_at = now()
 WHERE id = sqlc.arg('id') AND knowledge_id = sqlc.arg('knowledge_id')
 RETURNING *;
+
+-- name: ListDataProductsByKnowledge :many
+SELECT * FROM gratia.data_products
+WHERE (sqlc.narg('knowledge_id')::uuid IS NULL OR knowledge_id = sqlc.narg('knowledge_id'))
+  AND (sqlc.narg('status')::text IS NULL OR status = sqlc.narg('status'))
+ORDER BY name ASC;
+
+-- name: ListAllDataProducts :many
+SELECT * FROM gratia.data_products
+ORDER BY name ASC;
+
+-- name: UpdateDataProductQuality :one
+UPDATE gratia.data_products
+SET quality_rules = COALESCE(sqlc.narg('quality_rules')::jsonb, quality_rules),
+    last_checked_at = COALESCE(sqlc.narg('last_checked_at'), last_checked_at),
+    validation_status = COALESCE(sqlc.narg('validation_status'), validation_status),
+    updated_at = now()
+WHERE id = sqlc.arg('id')
+RETURNING *;
+
+-- name: UpdateDataProductStatus :one
+UPDATE gratia.data_products
+SET status = $2,
+    updated_at = now()
+WHERE id = $1
+RETURNING *;
+
+-- name: UpdateDataProductCertify :one
+UPDATE gratia.data_products
+SET status = $2,
+    validation_status = $3,
+    last_checked_at = now(),
+    owner_function = COALESCE($4, owner_function),
+    updated_at = now()
+WHERE id = $1
+RETURNING *;
+
+-- name: InsertDataLineage :one
+INSERT INTO gratia.data_lineage (
+    data_product_id, source_type, source_id, source_name, transform
+) VALUES (
+    $1, $2, $3, $4, $5
+)
+RETURNING *;
+
+-- name: ListDataLineageByDataProduct :many
+SELECT * FROM gratia.data_lineage
+WHERE data_product_id = $1
+ORDER BY created_at DESC;
+
+-- name: ListDataLineageByKnowledge :many
+SELECT dl.*
+FROM gratia.data_lineage dl
+JOIN gratia.data_products dp ON dp.id = dl.data_product_id
+WHERE dp.knowledge_id = $1
+ORDER BY dl.created_at DESC;

@@ -13,7 +13,7 @@ import (
 )
 
 const getDataProductByID = `-- name: GetDataProductByID :one
-SELECT id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at FROM gratia.data_products WHERE id = $1
+SELECT id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status FROM gratia.data_products WHERE id = $1
 `
 
 func (q *Queries) GetDataProductByID(ctx context.Context, id uuid.UUID) (GratiaDataProduct, error) {
@@ -38,6 +38,9 @@ func (q *Queries) GetDataProductByID(ctx context.Context, id uuid.UUID) (GratiaD
 		&i.PiiHandling,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.QualityRules,
+		&i.LastCheckedAt,
+		&i.ValidationStatus,
 	)
 	return i, err
 }
@@ -88,14 +91,53 @@ func (q *Queries) GetPiiRegistryByID(ctx context.Context, id uuid.UUID) (GratiaP
 	return i, err
 }
 
+const insertDataLineage = `-- name: InsertDataLineage :one
+INSERT INTO gratia.data_lineage (
+    data_product_id, source_type, source_id, source_name, transform
+) VALUES (
+    $1, $2, $3, $4, $5
+)
+RETURNING id, data_product_id, source_type, source_id, source_name, transform, created_at
+`
+
+type InsertDataLineageParams struct {
+	DataProductID uuid.UUID     `db:"data_product_id" json:"dataProductId"`
+	SourceType    string        `db:"source_type" json:"sourceType"`
+	SourceID      uuid.NullUUID `db:"source_id" json:"sourceId"`
+	SourceName    pgtype.Text   `db:"source_name" json:"sourceName"`
+	Transform     pgtype.Text   `db:"transform" json:"transform"`
+}
+
+func (q *Queries) InsertDataLineage(ctx context.Context, arg InsertDataLineageParams) (GratiaDataLineage, error) {
+	row := q.db.QueryRow(ctx, insertDataLineage,
+		arg.DataProductID,
+		arg.SourceType,
+		arg.SourceID,
+		arg.SourceName,
+		arg.Transform,
+	)
+	var i GratiaDataLineage
+	err := row.Scan(
+		&i.ID,
+		&i.DataProductID,
+		&i.SourceType,
+		&i.SourceID,
+		&i.SourceName,
+		&i.Transform,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const insertDataProduct = `-- name: InsertDataProduct :one
 INSERT INTO gratia.data_products (
     name, display_name, description, version, status, kind,
-    owner_function, source_type, source_config, knowledge_id, pii_handling
+    owner_function, source_type, source_config, knowledge_id, pii_handling,
+    quality_rules
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
 )
-RETURNING id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at
+RETURNING id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status
 `
 
 type InsertDataProductParams struct {
@@ -110,6 +152,7 @@ type InsertDataProductParams struct {
 	SourceConfig  []byte        `db:"source_config" json:"sourceConfig"`
 	KnowledgeID   uuid.NullUUID `db:"knowledge_id" json:"knowledgeId"`
 	PiiHandling   pgtype.Text   `db:"pii_handling" json:"piiHandling"`
+	QualityRules  []byte        `db:"quality_rules" json:"qualityRules"`
 }
 
 func (q *Queries) InsertDataProduct(ctx context.Context, arg InsertDataProductParams) (GratiaDataProduct, error) {
@@ -125,6 +168,7 @@ func (q *Queries) InsertDataProduct(ctx context.Context, arg InsertDataProductPa
 		arg.SourceConfig,
 		arg.KnowledgeID,
 		arg.PiiHandling,
+		arg.QualityRules,
 	)
 	var i GratiaDataProduct
 	err := row.Scan(
@@ -146,6 +190,9 @@ func (q *Queries) InsertDataProduct(ctx context.Context, arg InsertDataProductPa
 		&i.PiiHandling,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.QualityRules,
+		&i.LastCheckedAt,
+		&i.ValidationStatus,
 	)
 	return i, err
 }
@@ -195,6 +242,177 @@ func (q *Queries) InsertPiiRegistry(ctx context.Context, arg InsertPiiRegistryPa
 	return i, err
 }
 
+const listAllDataProducts = `-- name: ListAllDataProducts :many
+SELECT id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status FROM gratia.data_products
+ORDER BY name ASC
+`
+
+func (q *Queries) ListAllDataProducts(ctx context.Context) ([]GratiaDataProduct, error) {
+	rows, err := q.db.Query(ctx, listAllDataProducts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaDataProduct{}
+	for rows.Next() {
+		var i GratiaDataProduct
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.DisplayName,
+			&i.Description,
+			&i.Version,
+			&i.Status,
+			&i.Kind,
+			&i.OwnerFunction,
+			&i.OwnerUserID,
+			&i.Formula,
+			&i.Grain,
+			&i.Anchors,
+			&i.SourceType,
+			&i.SourceConfig,
+			&i.KnowledgeID,
+			&i.PiiHandling,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.QualityRules,
+			&i.LastCheckedAt,
+			&i.ValidationStatus,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDataLineageByDataProduct = `-- name: ListDataLineageByDataProduct :many
+SELECT id, data_product_id, source_type, source_id, source_name, transform, created_at FROM gratia.data_lineage
+WHERE data_product_id = $1
+ORDER BY created_at DESC
+`
+
+func (q *Queries) ListDataLineageByDataProduct(ctx context.Context, dataProductID uuid.UUID) ([]GratiaDataLineage, error) {
+	rows, err := q.db.Query(ctx, listDataLineageByDataProduct, dataProductID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaDataLineage{}
+	for rows.Next() {
+		var i GratiaDataLineage
+		if err := rows.Scan(
+			&i.ID,
+			&i.DataProductID,
+			&i.SourceType,
+			&i.SourceID,
+			&i.SourceName,
+			&i.Transform,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDataLineageByKnowledge = `-- name: ListDataLineageByKnowledge :many
+SELECT dl.id, dl.data_product_id, dl.source_type, dl.source_id, dl.source_name, dl.transform, dl.created_at
+FROM gratia.data_lineage dl
+JOIN gratia.data_products dp ON dp.id = dl.data_product_id
+WHERE dp.knowledge_id = $1
+ORDER BY dl.created_at DESC
+`
+
+func (q *Queries) ListDataLineageByKnowledge(ctx context.Context, knowledgeID uuid.NullUUID) ([]GratiaDataLineage, error) {
+	rows, err := q.db.Query(ctx, listDataLineageByKnowledge, knowledgeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaDataLineage{}
+	for rows.Next() {
+		var i GratiaDataLineage
+		if err := rows.Scan(
+			&i.ID,
+			&i.DataProductID,
+			&i.SourceType,
+			&i.SourceID,
+			&i.SourceName,
+			&i.Transform,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDataProductsByKnowledge = `-- name: ListDataProductsByKnowledge :many
+SELECT id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status FROM gratia.data_products
+WHERE ($1::uuid IS NULL OR knowledge_id = $1)
+  AND ($2::text IS NULL OR status = $2)
+ORDER BY name ASC
+`
+
+type ListDataProductsByKnowledgeParams struct {
+	KnowledgeID uuid.NullUUID `db:"knowledge_id" json:"knowledgeId"`
+	Status      pgtype.Text   `db:"status" json:"status"`
+}
+
+func (q *Queries) ListDataProductsByKnowledge(ctx context.Context, arg ListDataProductsByKnowledgeParams) ([]GratiaDataProduct, error) {
+	rows, err := q.db.Query(ctx, listDataProductsByKnowledge, arg.KnowledgeID, arg.Status)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaDataProduct{}
+	for rows.Next() {
+		var i GratiaDataProduct
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.DisplayName,
+			&i.Description,
+			&i.Version,
+			&i.Status,
+			&i.Kind,
+			&i.OwnerFunction,
+			&i.OwnerUserID,
+			&i.Formula,
+			&i.Grain,
+			&i.Anchors,
+			&i.SourceType,
+			&i.SourceConfig,
+			&i.KnowledgeID,
+			&i.PiiHandling,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.QualityRules,
+			&i.LastCheckedAt,
+			&i.ValidationStatus,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPiiRegistryByKnowledge = `-- name: ListPiiRegistryByKnowledge :many
 SELECT id, knowledge_id, data_product_id, column_name, pii_type, detected_by, confidence, handling, created_at FROM gratia.pii_registry
 WHERE knowledge_id = $1
@@ -232,7 +450,7 @@ func (q *Queries) ListPiiRegistryByKnowledge(ctx context.Context, knowledgeID uu
 }
 
 const listProductionDataProductsByKnowledge = `-- name: ListProductionDataProductsByKnowledge :many
-SELECT id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at FROM gratia.data_products
+SELECT id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status FROM gratia.data_products
 WHERE knowledge_id = $1 AND status IN ('production', 'published')
 ORDER BY name ASC
 `
@@ -265,6 +483,9 @@ func (q *Queries) ListProductionDataProductsByKnowledge(ctx context.Context, kno
 			&i.PiiHandling,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.QualityRules,
+			&i.LastCheckedAt,
+			&i.ValidationStatus,
 		); err != nil {
 			return nil, err
 		}
@@ -314,6 +535,151 @@ func (q *Queries) ListProductionGlossaryByKnowledge(ctx context.Context, knowled
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateDataProductCertify = `-- name: UpdateDataProductCertify :one
+UPDATE gratia.data_products
+SET status = $2,
+    validation_status = $3,
+    last_checked_at = now(),
+    owner_function = COALESCE($4, owner_function),
+    updated_at = now()
+WHERE id = $1
+RETURNING id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status
+`
+
+type UpdateDataProductCertifyParams struct {
+	ID               uuid.UUID   `db:"id" json:"id"`
+	Status           string      `db:"status" json:"status"`
+	ValidationStatus string      `db:"validation_status" json:"validationStatus"`
+	OwnerFunction    pgtype.Text `db:"owner_function" json:"ownerFunction"`
+}
+
+func (q *Queries) UpdateDataProductCertify(ctx context.Context, arg UpdateDataProductCertifyParams) (GratiaDataProduct, error) {
+	row := q.db.QueryRow(ctx, updateDataProductCertify,
+		arg.ID,
+		arg.Status,
+		arg.ValidationStatus,
+		arg.OwnerFunction,
+	)
+	var i GratiaDataProduct
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.DisplayName,
+		&i.Description,
+		&i.Version,
+		&i.Status,
+		&i.Kind,
+		&i.OwnerFunction,
+		&i.OwnerUserID,
+		&i.Formula,
+		&i.Grain,
+		&i.Anchors,
+		&i.SourceType,
+		&i.SourceConfig,
+		&i.KnowledgeID,
+		&i.PiiHandling,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.QualityRules,
+		&i.LastCheckedAt,
+		&i.ValidationStatus,
+	)
+	return i, err
+}
+
+const updateDataProductQuality = `-- name: UpdateDataProductQuality :one
+UPDATE gratia.data_products
+SET quality_rules = COALESCE($1::jsonb, quality_rules),
+    last_checked_at = COALESCE($2, last_checked_at),
+    validation_status = COALESCE($3, validation_status),
+    updated_at = now()
+WHERE id = $4
+RETURNING id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status
+`
+
+type UpdateDataProductQualityParams struct {
+	QualityRules     []byte             `db:"quality_rules" json:"qualityRules"`
+	LastCheckedAt    pgtype.Timestamptz `db:"last_checked_at" json:"lastCheckedAt"`
+	ValidationStatus pgtype.Text        `db:"validation_status" json:"validationStatus"`
+	ID               uuid.UUID          `db:"id" json:"id"`
+}
+
+func (q *Queries) UpdateDataProductQuality(ctx context.Context, arg UpdateDataProductQualityParams) (GratiaDataProduct, error) {
+	row := q.db.QueryRow(ctx, updateDataProductQuality,
+		arg.QualityRules,
+		arg.LastCheckedAt,
+		arg.ValidationStatus,
+		arg.ID,
+	)
+	var i GratiaDataProduct
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.DisplayName,
+		&i.Description,
+		&i.Version,
+		&i.Status,
+		&i.Kind,
+		&i.OwnerFunction,
+		&i.OwnerUserID,
+		&i.Formula,
+		&i.Grain,
+		&i.Anchors,
+		&i.SourceType,
+		&i.SourceConfig,
+		&i.KnowledgeID,
+		&i.PiiHandling,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.QualityRules,
+		&i.LastCheckedAt,
+		&i.ValidationStatus,
+	)
+	return i, err
+}
+
+const updateDataProductStatus = `-- name: UpdateDataProductStatus :one
+UPDATE gratia.data_products
+SET status = $2,
+    updated_at = now()
+WHERE id = $1
+RETURNING id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status
+`
+
+type UpdateDataProductStatusParams struct {
+	ID     uuid.UUID `db:"id" json:"id"`
+	Status string    `db:"status" json:"status"`
+}
+
+func (q *Queries) UpdateDataProductStatus(ctx context.Context, arg UpdateDataProductStatusParams) (GratiaDataProduct, error) {
+	row := q.db.QueryRow(ctx, updateDataProductStatus, arg.ID, arg.Status)
+	var i GratiaDataProduct
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.DisplayName,
+		&i.Description,
+		&i.Version,
+		&i.Status,
+		&i.Kind,
+		&i.OwnerFunction,
+		&i.OwnerUserID,
+		&i.Formula,
+		&i.Grain,
+		&i.Anchors,
+		&i.SourceType,
+		&i.SourceConfig,
+		&i.KnowledgeID,
+		&i.PiiHandling,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.QualityRules,
+		&i.LastCheckedAt,
+		&i.ValidationStatus,
+	)
+	return i, err
 }
 
 const updateDiscoveryFindingPromoted = `-- name: UpdateDiscoveryFindingPromoted :one

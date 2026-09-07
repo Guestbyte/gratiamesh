@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"gratia/internal/auth"
+	"gratia/internal/dataproducts"
 	"gratia/internal/db"
 	"gratia/internal/discovery"
 	"gratia/internal/httpx"
@@ -266,8 +267,11 @@ func RunDiscoveryKnowledge(w http.ResponseWriter, r *http.Request) {
 }
 
 // ListKnowledgeCatalog GET /api/v1/knowledge/{id}/catalog
-// Returns production data products, glossary terms, and PII registry rows
-// promoted from this knowledge's discovery findings.
+// Returns data products (all statuses — including in_review awaiting
+// CertifyGate), production glossary terms, and PII registry rows promoted
+// from this knowledge's discovery findings. Showing in_review DPs is
+// required so the admin can re-certify contracts that failed the gate
+// (PLAN_DATA_CONTRACTS.md §5 UI).
 func ListKnowledgeCatalog(w http.ResponseWriter, r *http.Request) {
 	knowledgeID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
@@ -281,7 +285,11 @@ func ListKnowledgeCatalog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kid := uuid.NullUUID{UUID: knowledgeID, Valid: true}
-	dps, err := q.ListProductionDataProductsByKnowledge(ctx, kid)
+	// Status left unset → all statuses (in_review + production + …).
+	dps, err := q.ListDataProductsByKnowledge(ctx, db.ListDataProductsByKnowledgeParams{
+		KnowledgeID: kid,
+		Status:      pgtype.Text{},
+	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/catalog", err)
 		return
@@ -296,11 +304,285 @@ func ListKnowledgeCatalog(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/catalog", err)
 		return
 	}
+	dpItems := make([]map[string]any, 0, len(dps))
+	for _, dp := range dps {
+		dpItems = append(dpItems, dataProductToMap(dp))
+	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
-		"data_products": dps,
+		"data_products": dpItems,
 		"glossary":      gloss,
 		"pii_registry":  piis,
 	})
+}
+
+// dataProductToMap serializes a data product row with the raw JSONB columns
+// (quality_rules, source_config, anchors) decoded as real JSON so the admin
+// UI can render contract rules and status directly.
+func dataProductToMap(row db.GratiaDataProduct) map[string]any {
+	qualityRules := dataproducts.ParseQualityRules(row.QualityRules)
+	if qualityRules == nil {
+		qualityRules = make([]any, 0, 0)
+	}
+	var srcCfg any
+	if len(row.SourceConfig) > 0 {
+		_ = json.Unmarshal(row.SourceConfig, &srcCfg)
+	}
+	if srcCfg == nil {
+		srcCfg = map[string]any{}
+	}
+	var anchors any
+	if len(row.Anchors) > 0 {
+		_ = json.Unmarshal(row.Anchors, &anchors)
+	}
+	if anchors == nil {
+		anchors = make([]any, 0, 0)
+	}
+	m := map[string]any{
+		"id":                row.ID,
+		"name":              row.Name,
+		"display_name":      row.DisplayName,
+		"description":       pgJSONText(row.Description),
+		"version":           row.Version,
+		"status":            row.Status,
+		"kind":              row.Kind,
+		"owner_function":    pgJSONText(row.OwnerFunction),
+		"formula":           pgJSONText(row.Formula),
+		"grain":             pgJSONText(row.Grain),
+		"anchors":           anchors,
+		"source_type":       row.SourceType,
+		"source_config":     srcCfg,
+		"knowledge_id":      row.KnowledgeID,
+		"pii_handling":      pgJSONText(row.PiiHandling),
+		"quality_rules":     qualityRules,
+		"last_checked_at":   pgJSONTime(row.LastCheckedAt),
+		"validation_status": row.ValidationStatus,
+		"created_at":        pgJSONTime(row.CreatedAt),
+		"updated_at":        pgJSONTime(row.UpdatedAt),
+	}
+	if row.OwnerUserID.Valid {
+		m["owner_user_id"] = row.OwnerUserID.UUID
+	}
+	return m
+}
+
+// ListAllDataProductsForPicker GET /api/v1/knowledge/catalog/products
+// Lists every data product regardless of knowledge for the agent binding
+// picker and the global catalog view. Admins only.
+func ListAllDataProductsForPicker(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	dps, err := q.ListAllDataProducts(ctx)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/catalog", err)
+		return
+	}
+	items := make([]map[string]any, 0, len(dps))
+	for _, dp := range dps {
+		items = append(items, dataProductToMap(dp))
+	}
+	// data_products matches ListKnowledgeCatalog; items kept for callers that
+	// already keyed on the generic list shape.
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"data_products": items,
+		"items":         items,
+	})
+}
+
+// GetDataProduct GET /api/v1/knowledge/catalog/products/{id}
+func GetDataProduct(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	id, err := uuid.Parse(chi.URLParam(r, "pid"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	row, err := q.GetDataProductByID(ctx, id)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, dataProductToMap(row))
+}
+
+// CertifyDataProduct POST /api/v1/knowledge/catalog/products/{id}/certify
+// Runs the CertifyGate and promotes to production when the contract is met.
+// The response always includes the gate checklist so the admin sees exactly
+// what is missing when it does not pass.
+func CertifyDataProduct(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	id, err := uuid.Parse(chi.URLParam(r, "pid"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	dp, err := q.GetDataProductByID(ctx, id)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if !dataproducts.StatusIsCertifiable(dp.Status) {
+		httpx.WriteError(w, http.StatusConflict, "data product status cannot be certified")
+		return
+	}
+
+	// Linked PII: any PII registry rows scoped to this knowledge.
+	hasPii := false
+	if dp.KnowledgeID.Valid {
+		piis, perr := q.ListPiiRegistryByKnowledge(ctx, dp.KnowledgeID)
+		if perr == nil && len(piis) > 0 {
+			hasPii = true
+		}
+	}
+
+	qrules := dataproducts.ParseQualityRules(dp.QualityRules)
+	gate := dataproducts.CertifyGate(dataproducts.CertifyInput{
+		Kind:                    dp.Kind,
+		Formula:                 pgTextOrEmpty(dp.Formula),
+		Grain:                   pgTextOrEmpty(dp.Grain),
+		OwnerFunction:           pgTextOrEmpty(dp.OwnerFunction),
+		QualityRules:            qrules,
+		HasLinkedPii:            hasPii,
+		RequireQualityRules:     true,
+		RequireReconciliationOk: false,
+	})
+
+	status := "in_review"
+	if gate.Passed {
+		status = "production"
+	}
+	up, uerr := q.UpdateDataProductCertify(ctx, db.UpdateDataProductCertifyParams{
+		ID:               dp.ID,
+		Status:           status,
+		ValidationStatus: dp.ValidationStatus,
+		OwnerFunction:    dp.OwnerFunction,
+	})
+	if uerr != nil {
+		httpx.WriteInternalError(w, "handlers/certify", uerr)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"data_product": dataProductToMap(up),
+		"gate":         gate,
+	})
+}
+
+// UpdateDataProductQualityRules PATCH /api/v1/knowledge/catalog/products/{id}/quality
+// Replaces quality_rules and re-runs the QualityCheckJob for that product.
+func UpdateDataProductQualityRules(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	id, err := uuid.Parse(chi.URLParam(r, "pid"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	var req struct {
+		QualityRules json.RawMessage `json:"quality_rules,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	var rules any
+	if len(req.QualityRules) > 0 && string(req.QualityRules) != "null" {
+		if err := json.Unmarshal(req.QualityRules, &rules); err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "quality_rules must be valid JSON")
+			return
+		}
+	}
+	qrRaw, nerr := dataproducts.NormalizeQualityRules(rules)
+	if nerr != nil {
+		httpx.WriteError(w, http.StatusBadRequest, nerr.Error())
+		return
+	}
+	up, uerr := q.UpdateDataProductQuality(ctx, db.UpdateDataProductQualityParams{
+		ID:            id,
+		QualityRules:  qrRaw,
+		LastCheckedAt: pgtype.Timestamptz{Valid: false},
+		ValidationStatus: pgtype.Text{Valid: false},
+	})
+	if uerr != nil {
+		httpx.WriteInternalError(w, "handlers/quality", uerr)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"data_product": dataProductToMap(up),
+	})
+}
+
+// pgTextOrEmpty returns the text value or empty string for a nullable text.
+func pgTextOrEmpty(t pgtype.Text) string {
+	if t.Valid {
+		return t.String
+	}
+	return ""
+}
+
+// ListDataLineage GET /api/v1/knowledge/catalog/products/{id}/lineage
+func ListDataLineage(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	id, err := uuid.Parse(chi.URLParam(r, "pid"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	if _, err := q.GetDataProductByID(ctx, id); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	rows, err := q.ListDataLineageByDataProduct(ctx, id)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/lineage", err)
+		return
+	}
+	items := make([]map[string]any, 0, len(rows))
+	for _, l := range rows {
+		items = append(items, dataLineageToMap(l))
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+// ListDataLineageByKnowledge GET /api/v1/knowledge/{id}/lineage
+func ListDataLineageByKnowledge(w http.ResponseWriter, r *http.Request) {
+	knowledgeID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	if _, err := q.GetKnowledgeByID(ctx, knowledgeID); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	rows, err := q.ListDataLineageByKnowledge(ctx, uuid.NullUUID{UUID: knowledgeID, Valid: true})
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/lineage", err)
+		return
+	}
+	items := make([]map[string]any, 0, len(rows))
+	for _, l := range rows {
+		items = append(items, dataLineageToMap(l))
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func dataLineageToMap(row db.GratiaDataLineage) map[string]any {
+	m := map[string]any{
+		"id":               row.ID,
+		"data_product_id":  row.DataProductID,
+		"source_type":      row.SourceType,
+		"source_name":      pgJSONText(row.SourceName),
+		"transform":        pgJSONText(row.Transform),
+		"created_at":       pgJSONTime(row.CreatedAt),
+	}
+	if row.SourceID.Valid {
+		m["source_id"] = row.SourceID.UUID
+	}
+	return m
 }
 
 func parseKnowledgeFindingIDs(w http.ResponseWriter, r *http.Request) (uuid.UUID, uuid.UUID, bool) {

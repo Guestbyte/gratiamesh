@@ -173,7 +173,7 @@ type GratiaAppSetting struct {
 	TokenQuotaWarnPercent int32 `db:"token_quota_warn_percent" json:"tokenQuotaWarnPercent"`
 	// Default hybrid recipients {roles:[], emails:[]} for FinOps soft-warn.
 	AlertDefaultRecipients []byte `db:"alert_default_recipients" json:"alertDefaultRecipients"`
-	// Per-pack alert rule overrides: enabled toggles and tunable params. Empty {} = system defaults.
+	// Per-pack alert rule overrides: enabled toggles and tunable params. Empty {} = all packs disabled (opt-in system defaults).
 	AlertRules []byte `db:"alert_rules" json:"alertRules"`
 }
 
@@ -228,6 +228,7 @@ type GratiaBackgroundJob struct {
 	Priority    int16              `db:"priority" json:"priority"`
 	WorkerID    pgtype.Text        `db:"worker_id" json:"workerId"`
 	HeartbeatAt pgtype.Timestamptz `db:"heartbeat_at" json:"heartbeatAt"`
+	DedupeKey   pgtype.Text        `db:"dedupe_key" json:"dedupeKey"`
 }
 
 type GratiaBackgroundJobKindPolicy struct {
@@ -415,6 +416,16 @@ type GratiaDataAgentSchema struct {
 	DetectedAt  pgtype.Timestamptz `db:"detected_at" json:"detectedAt"`
 }
 
+type GratiaDataLineage struct {
+	ID            uuid.UUID          `db:"id" json:"id"`
+	DataProductID uuid.UUID          `db:"data_product_id" json:"dataProductId"`
+	SourceType    string             `db:"source_type" json:"sourceType"`
+	SourceID      uuid.NullUUID      `db:"source_id" json:"sourceId"`
+	SourceName    pgtype.Text        `db:"source_name" json:"sourceName"`
+	Transform     pgtype.Text        `db:"transform" json:"transform"`
+	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
 type GratiaDataProduct struct {
 	ID            uuid.UUID          `db:"id" json:"id"`
 	Name          string             `db:"name" json:"name"`
@@ -434,6 +445,22 @@ type GratiaDataProduct struct {
 	PiiHandling   pgtype.Text        `db:"pii_handling" json:"piiHandling"`
 	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	// Declarative data contract rules. Array of {id, type: freshness|completeness|validity, enabled, config, on_violation}. See PLAN_DATA_CONTRACTS.md §3.1.
+	QualityRules []byte `db:"quality_rules" json:"qualityRules"`
+	// Timestamp of the last QualityCheckJob evaluation for this data product.
+	LastCheckedAt pgtype.Timestamptz `db:"last_checked_at" json:"lastCheckedAt"`
+	// Outcome of the last quality evaluation: unknown (never checked), passed, failed (contract violated), degraded (warn-only rule violated).
+	ValidationStatus string `db:"validation_status" json:"validationStatus"`
+}
+
+type GratiaDataProductReconciliation struct {
+	ID            uuid.UUID          `db:"id" json:"id"`
+	DataProductID uuid.UUID          `db:"data_product_id" json:"dataProductId"`
+	Status        string             `db:"status" json:"status"`
+	CheckedAt     pgtype.Timestamptz `db:"checked_at" json:"checkedAt"`
+	RowsCompared  pgtype.Int4        `db:"rows_compared" json:"rowsCompared"`
+	Errors        []byte             `db:"errors" json:"errors"`
+	Notes         pgtype.Text        `db:"notes" json:"notes"`
 }
 
 type GratiaDataRetriever struct {
