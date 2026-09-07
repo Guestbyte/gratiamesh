@@ -367,8 +367,22 @@ Plan: [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md). **Post-MVP:** targ
 
 ---
 
+## Job enqueue dedupe (`dedupe_key` · 2026-09)
+
+| Ítem | Nota |
+|------|------|
+| Columna + índice parcial `pending\|running` | ✅ mig `00086_job_dedupe_key.sql` |
+| `EnqueueBackgroundJobDedupe` + `jobqueue.EnqueueOpts.DedupeKey` | ✅ conflicto = no-op (`ID==0`) |
+| Call sites webhook / S3 / extract | ✅ `webhook:{id}` · `s3:{kid}:{phase}` · `extract:{g}:{c}` |
+| Tests | ✅ `jobqueue/enqueue_test.go` · `webhooks/dedupe_e2e_test.go` |
+
+Plan: [`PLAN_JOB_DEDUPE.md`](PLAN_JOB_DEDUPE.md). Commit: `83c1ae51`.
+
+---
+
 ## Historial de archivo
 
+| **2026-09-07** | Convención PUT/PATCH + archivo job dedupe en CONTRIBUTING / TODO_DONE |
 | **2026-09-07** | Roadmap #14 Prometheus+Grafana MVP cerrado |
 | **2026-08-18** | Responses API W1–W4 archivado en `TODO_DONE` |
 | **2026-08-26** | Autoscaler interno fases 0–3 |
