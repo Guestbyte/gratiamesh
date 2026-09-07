@@ -69,3 +69,33 @@ ON CONFLICT (endpoint_id, idempotency_key) DO UPDATE SET
     expires_at = EXCLUDED.expires_at
 WHERE gratia.tool_http_idempotency.expires_at <= now()
 RETURNING *;
+
+-- name: ListToolHTTPKeysByEndpoint :many
+SELECT * FROM gratia.tool_http_keys
+WHERE endpoint_id = $1
+ORDER BY created_at DESC;
+
+-- name: GetToolHTTPKeyByHash :one
+SELECT * FROM gratia.tool_http_keys
+WHERE key_hash = $1
+  AND revoked_at IS NULL
+  AND (expires_at IS NULL OR expires_at > now());
+
+-- name: CreateToolHTTPKey :one
+INSERT INTO gratia.tool_http_keys (
+    endpoint_id, name, key_prefix, key_hash, expires_at, created_by
+) VALUES (
+    $1, $2, $3, $4, sqlc.narg('expires_at'), $5
+)
+RETURNING *;
+
+-- name: RevokeToolHTTPKey :one
+UPDATE gratia.tool_http_keys
+SET revoked_at = now()
+WHERE id = $1 AND endpoint_id = $2 AND revoked_at IS NULL
+RETURNING *;
+
+-- name: TouchToolHTTPKeyLastUsed :exec
+UPDATE gratia.tool_http_keys
+SET last_used_at = now()
+WHERE id = $1;

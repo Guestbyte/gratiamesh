@@ -21,7 +21,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// ToolHTTPInvoke handles POST /api/v1/t/{id} (Bearer sl_* only).
+// ToolHTTPInvoke handles POST /api/v1/t/{id} (Bearer sl_* or tk_*).
 func ToolHTTPInvoke(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := db.New(db.Pool)
@@ -45,6 +45,11 @@ func ToolHTTPInvoke(w http.ResponseWriter, r *http.Request) {
 	}
 	if !ep.Enabled {
 		httpx.WriteError(w, http.StatusNotFound, "not found")
+		return
+	}
+	// Scoped tk_* keys may only invoke their bound endpoint.
+	if bound, ok := auth.ToolHTTPEndpointIDFromContext(ctx); ok && bound != ep.ID {
+		httpx.WriteError(w, http.StatusForbidden, "key not valid for this endpoint")
 		return
 	}
 

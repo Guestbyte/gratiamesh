@@ -380,8 +380,20 @@ Plan: [`PLAN_JOB_DEDUPE.md`](PLAN_JOB_DEDUPE.md). Commit: `83c1ae51`.
 
 ---
 
+## Tool HTTP keys + import conflict (API contract · 2026-09-07)
+
+| Ítem | Nota |
+|------|------|
+| Idempotency-Key `/t/{id}` | ✅ mig `00088` · commit `4de1a482` |
+| Keys `tk_*` + caducidad + UI | ✅ mig `00089` · CRUD `/tools/{id}/http/keys` |
+| Import `fail_on_conflict` | ✅ mig `00090` · 409 si plan.update nonempty |
+| Import `If-Unmodified-Since` | ✅ watermark config → 412 |
+
+---
+
 ## Historial de archivo
 
+| **2026-09-07** | Tool HTTP tk_* + import fail_on_conflict / If-Unmodified-Since |
 | **2026-09-07** | Convención PUT/PATCH + archivo job dedupe en CONTRIBUTING / TODO_DONE |
 | **2026-09-07** | Roadmap #14 Prometheus+Grafana MVP cerrado |
 | **2026-08-18** | Responses API W1–W4 archivado en `TODO_DONE` |

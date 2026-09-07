@@ -156,6 +156,7 @@ type Querier interface {
 	CreateSandboxCommand(ctx context.Context, arg CreateSandboxCommandParams) (GratiaSandboxCommand, error)
 	CreateTool(ctx context.Context, arg CreateToolParams) (GratiaTool, error)
 	CreateToolGroup(ctx context.Context, arg CreateToolGroupParams) (GratiaToolGroup, error)
+	CreateToolHTTPKey(ctx context.Context, arg CreateToolHTTPKeyParams) (GratiaToolHTTPKey, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (GratiaUser, error)
 	CreateUserGroup(ctx context.Context, arg CreateUserGroupParams) (GratiaUserGroup, error)
 	CreateWebhookSubscription(ctx context.Context, arg CreateWebhookSubscriptionParams) (GratiaWebhookSubscription, error)
@@ -292,6 +293,7 @@ type Querier interface {
 	GetToolHTTPEndpointByID(ctx context.Context, id uuid.UUID) (GratiaToolHTTPEndpoint, error)
 	GetToolHTTPEndpointByToolID(ctx context.Context, toolID uuid.UUID) (GratiaToolHTTPEndpoint, error)
 	GetToolHTTPIdempotency(ctx context.Context, arg GetToolHTTPIdempotencyParams) (GratiaToolHTTPIdempotency, error)
+	GetToolHTTPKeyByHash(ctx context.Context, keyHash string) (GratiaToolHTTPKey, error)
 	GetUsageLogByID(ctx context.Context, id uuid.UUID) (GetUsageLogByIDRow, error)
 	GetUserByEmail(ctx context.Context, email string) (GratiaUser, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (GratiaUser, error)
@@ -428,6 +430,7 @@ type Querier interface {
 	ListSandboxes(ctx context.Context) ([]GratiaSandbox, error)
 	ListToolGroups(ctx context.Context) ([]GratiaToolGroup, error)
 	ListToolHTTPEndpointSummaries(ctx context.Context) ([]ListToolHTTPEndpointSummariesRow, error)
+	ListToolHTTPKeysByEndpoint(ctx context.Context, endpointID uuid.UUID) ([]GratiaToolHTTPKey, error)
 	ListToolInvocations(ctx context.Context, rowLimit int32) ([]ListToolInvocationsRow, error)
 	ListToolInvocationsByToolID(ctx context.Context, arg ListToolInvocationsByToolIDParams) ([]ListToolInvocationsByToolIDRow, error)
 	ListTools(ctx context.Context) ([]GratiaTool, error)
@@ -475,6 +478,7 @@ type Querier interface {
 	RequeueBackgroundJob(ctx context.Context, id int64) (int64, error)
 	ResetKnowledgeDocumentForIngest(ctx context.Context, arg ResetKnowledgeDocumentForIngestParams) error
 	ResetWebhookOutboundDeliveryForRetry(ctx context.Context, id uuid.UUID) (GratiaWebhookOutboundDelivery, error)
+	RevokeToolHTTPKey(ctx context.Context, arg RevokeToolHTTPKeyParams) (GratiaToolHTTPKey, error)
 	RevokeUserRole(ctx context.Context, arg RevokeUserRoleParams) error
 	RotateWebhookSubscriptionSecret(ctx context.Context, arg RotateWebhookSubscriptionSecretParams) (GratiaWebhookSubscription, error)
 	RotateWebhookTriggerSecret(ctx context.Context, arg RotateWebhookTriggerSecretParams) (GratiaWebhookTrigger, error)
@@ -493,6 +497,7 @@ type Querier interface {
 	TopUsersByUsageSince(ctx context.Context, arg TopUsersByUsageSinceParams) ([]TopUsersByUsageSinceRow, error)
 	TouchBackgroundJobHeartbeat(ctx context.Context, id int64) error
 	TouchConversationUpdatedAt(ctx context.Context, id uuid.UUID) error
+	TouchToolHTTPKeyLastUsed(ctx context.Context, id uuid.UUID) error
 	TryAcquireKnowledgeIndexLock(ctx context.Context, arg TryAcquireKnowledgeIndexLockParams) (GratiaKnowledge, error)
 	UpdateAgent(ctx context.Context, arg UpdateAgentParams) (GratiaAgent, error)
 	UpdateAgentCatalogBindings(ctx context.Context, arg UpdateAgentCatalogBindingsParams) (GratiaAgent, error)

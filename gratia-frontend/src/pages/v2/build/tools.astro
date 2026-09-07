@@ -251,8 +251,39 @@ export const prerender = true;
                   <span class="g2-field__label" x-text="t('tools.httpCurl', 'curl example')"></span>
                   <textarea class="g2-input g2-cell-mono" rows="4" readonly :value="httpCurlSnippet()" data-testid="v2-tools-http-curl"></textarea>
                   <button type="button" class="g2-btn" style="margin-top:0.35rem" @click="copyText(httpCurlSnippet())" x-text="t('common.copy', 'Copy')"></button>
-                  <p class="g2-field__hint" x-text="t('tools.httpKeyHint', 'Use your user API key (sl_*). Manage → Users / regenerate. This URL does not create a new key.')"></p>
+                  <p class="g2-field__hint" x-text="t('tools.httpKeyHint', 'Use sl_* (user API key) or a scoped tk_* key below. Manage → Users regenerates sl_*.')"></p>
                 </label>
+                <div class="g2-field g2-field--span" style="margin-top:0.75rem" data-testid="v2-tools-http-keys">
+                  <span class="g2-field__label" x-text="t('tools.httpKeys', 'Scoped keys (tk_*)')"></span>
+                  <p class="g2-field__hint" x-text="t('tools.httpKeysHint', 'Least-privilege keys bound to this Function URL only. Plaintext shown once on create.')"></p>
+                  <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin:0.5rem 0;align-items:end">
+                    <label class="g2-field" style="flex:1;min-width:8rem">
+                      <span class="g2-field__label" x-text="t('tools.httpKeyName', 'Name')"></span>
+                      <input type="text" class="g2-input" x-model="httpKeyName" data-testid="v2-tools-http-key-name" placeholder="ci-partner" />
+                    </label>
+                    <label class="g2-field" style="flex:1;min-width:10rem">
+                      <span class="g2-field__label" x-text="t('tools.httpKeyExpires', 'Expires (RFC3339, optional)')"></span>
+                      <input type="text" class="g2-input g2-cell-mono" x-model="httpKeyExpires" data-testid="v2-tools-http-key-expires" placeholder="2027-01-01T00:00:00Z" />
+                    </label>
+                    <button type="button" class="g2-btn g2-btn--primary" :disabled="httpKeyBusy || !editingId || !http.enabled" @click="createHttpKey()" data-testid="v2-tools-http-key-create" x-text="httpKeyBusy ? t('common.saving', 'Saving…') : t('tools.httpKeyCreate', 'Create key')"></button>
+                  </div>
+                  <p x-show="httpKeyPlain" x-cloak class="g2-field__hint" style="word-break:break-all">
+                    <strong x-text="t('tools.httpKeyOnce', 'Copy now (shown once):')"></strong>
+                    <code class="g2-cell-mono" x-text="httpKeyPlain" data-testid="v2-tools-http-key-plain"></code>
+                    <button type="button" class="g2-btn" @click="copyText(httpKeyPlain)" x-text="t('common.copy', 'Copy')"></button>
+                  </p>
+                  <ul style="list-style:none;padding:0;margin:0.5rem 0" data-testid="v2-tools-http-key-list">
+                    <template x-for="k in httpKeys" :key="k.id">
+                      <li style="display:flex;gap:0.75rem;align-items:center;padding:0.35rem 0;border-bottom:1px solid var(--g2-border,#e5e7eb)">
+                        <span class="g2-cell-mono" x-text="k.key_prefix + '…'"></span>
+                        <span x-text="k.name"></span>
+                        <span class="g2-cell-muted" x-show="k.expires_at" x-text="k.expires_at"></span>
+                        <span class="g2-badge" x-show="k.revoked_at" x-text="t('tools.httpKeyRevoked', 'revoked')"></span>
+                        <button type="button" class="g2-btn g2-btn--danger" style="margin-left:auto" x-show="!k.revoked_at" @click="revokeHttpKey(k)" x-text="t('tools.httpKeyRevoke', 'Revoke')"></button>
+                      </li>
+                    </template>
+                  </ul>
+                </div>
                 <label class="g2-field">
                   <span class="g2-field__label" x-text="t('tools.httpRate', 'Rate limit / min')"></span>
                   <input x-model.number="http.rateLimitPerMinute" type="number" min="0" class="g2-input" data-testid="v2-tools-http-rate" />
@@ -389,6 +420,11 @@ export const prerender = true;
         httpOpen: false,
         httpSummaries: [],
         http: { id: '', enabled: false, endpointPath: '', rateLimitPerMinute: 60, maxBodyBytes: 65536, timeoutMs: 30000, ipAllowlistText: '' },
+        httpKeys: [],
+        httpKeyName: '',
+        httpKeyExpires: '',
+        httpKeyPlain: '',
+        httpKeyBusy: false,
         tryArgsText: '{}',
         tryResult: '',
         trying: false,
@@ -428,11 +464,75 @@ export const prerender = true;
         },
         async loadHttp(toolId) {
           this.http = this.blankHttp();
+          this.httpKeys = [];
+          this.httpKeyPlain = '';
           if (!toolId) return;
           try {
             const res = await fetch('/api/v1/tools/' + toolId + '/http', { credentials: 'include' });
             if (res.ok) this.applyHttpPayload(await res.json());
           } catch (_e) { /* ignore */ }
+          await this.loadHttpKeys(toolId);
+        },
+        async loadHttpKeys(toolId) {
+          this.httpKeys = [];
+          if (!toolId) return;
+          try {
+            const res = await fetch('/api/v1/tools/' + toolId + '/http/keys', { credentials: 'include' });
+            if (res.ok) this.httpKeys = await res.json();
+          } catch (_e) { /* ignore */ }
+        },
+        async createHttpKey() {
+          if (!this.editingId || !this.http.enabled) return;
+          const name = (this.httpKeyName || '').trim();
+          if (!name) {
+            this.error = this.t('tools.httpKeyNameRequired', 'Key name is required.');
+            return;
+          }
+          this.httpKeyBusy = true;
+          this.httpKeyPlain = '';
+          try {
+            const body = { name };
+            if ((this.httpKeyExpires || '').trim()) body.expires_at = this.httpKeyExpires.trim();
+            const res = await fetch('/api/v1/tools/' + this.editingId + '/http/keys', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+            this.httpKeyPlain = data.api_key || '';
+            this.httpKeyName = '';
+            this.httpKeyExpires = '';
+            await this.loadHttpKeys(this.editingId);
+          } catch (e) {
+            this.error = e.message || String(e);
+          } finally {
+            this.httpKeyBusy = false;
+          }
+        },
+        async revokeHttpKey(k) {
+          if (!this.editingId || !k || !k.id) return;
+          const ok = await window.sofiaConfirm({
+            title: this.t('tools.httpKeyRevokeTitle', 'Revoke key'),
+            message: this.t('tools.httpKeyRevokeMsg', 'Revoke this tk_* key? Callers using it will get 401.'),
+            danger: true,
+            confirmText: this.t('tools.httpKeyRevoke', 'Revoke'),
+          });
+          if (!ok) return;
+          try {
+            const res = await fetch('/api/v1/tools/' + this.editingId + '/http/keys/' + k.id, {
+              method: 'DELETE',
+              credentials: 'include',
+            });
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              throw new Error(data.error || ('HTTP ' + res.status));
+            }
+            await this.loadHttpKeys(this.editingId);
+          } catch (e) {
+            this.error = e.message || String(e);
+          }
         },
         async saveHttp(toolId) {
           if (!toolId || this.form.type !== 'mcp') return true;

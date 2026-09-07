@@ -121,6 +121,41 @@ func (s *Server) registerToolRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
+	s.registerRoute(http.MethodGet, "/api/v1/tools/{id}/http/keys", deps.withPerm("tools.http_expose")(http.HandlerFunc(handlers.ListToolHTTPKeys)), &docs.Route{
+		Summary:     "Listar keys tk_* del Function URL",
+		OperationID: "listToolHTTPKeys",
+		Tags:        []string{"Tools"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{toolIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Keys (sin secreto)", Value: docs.GenericArray()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/tools/{id}/http/keys", deps.withPerm("tools.http_expose")(http.HandlerFunc(handlers.CreateToolHTTPKey)), &docs.Route{
+		Summary:     "Crear key tk_* (plaintext una vez)",
+		OperationID: "createToolHTTPKey",
+		Tags:        []string{"Tools"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{toolIDParam},
+		RequestBody: &docs.RequestBody{Description: "name + expires_at opcional", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusCreated:      {Description: "Key creada + api_key plaintext", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	keyIDParam := docs.PathParam("keyId", "UUID de tool_http_keys")
+	s.registerRoute(http.MethodDelete, "/api/v1/tools/{id}/http/keys/{keyId}", deps.withPerm("tools.http_expose")(http.HandlerFunc(handlers.RevokeToolHTTPKey)), &docs.Route{
+		Summary:     "Revocar key tk_*",
+		OperationID: "revokeToolHTTPKey",
+		Tags:        []string{"Tools"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{toolIDParam, keyIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Key revocada", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
 	s.registerRoute(http.MethodPost, "/api/v1/tools/{id}/invoke", deps.withPerm("tools.invoke")(http.HandlerFunc(handlers.ToolInvoke)), &docs.Route{
 		Summary:     "Probar invocación sync de una tool MCP",
 		Description: "Admin Try: mismo tools.Invoke que Function URL; auth JWT/sesión (no solo sl_*).",

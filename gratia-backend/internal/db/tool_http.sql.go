@@ -12,6 +12,49 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const createToolHTTPKey = `-- name: CreateToolHTTPKey :one
+INSERT INTO gratia.tool_http_keys (
+    endpoint_id, name, key_prefix, key_hash, expires_at, created_by
+) VALUES (
+    $1, $2, $3, $4, $6, $5
+)
+RETURNING id, endpoint_id, name, key_prefix, key_hash, expires_at, last_used_at, revoked_at, created_by, created_at
+`
+
+type CreateToolHTTPKeyParams struct {
+	EndpointID uuid.UUID          `db:"endpoint_id" json:"endpointId"`
+	Name       string             `db:"name" json:"name"`
+	KeyPrefix  string             `db:"key_prefix" json:"keyPrefix"`
+	KeyHash    string             `db:"key_hash" json:"keyHash"`
+	CreatedBy  uuid.NullUUID      `db:"created_by" json:"createdBy"`
+	ExpiresAt  pgtype.Timestamptz `db:"expires_at" json:"expiresAt"`
+}
+
+func (q *Queries) CreateToolHTTPKey(ctx context.Context, arg CreateToolHTTPKeyParams) (GratiaToolHTTPKey, error) {
+	row := q.db.QueryRow(ctx, createToolHTTPKey,
+		arg.EndpointID,
+		arg.Name,
+		arg.KeyPrefix,
+		arg.KeyHash,
+		arg.CreatedBy,
+		arg.ExpiresAt,
+	)
+	var i GratiaToolHTTPKey
+	err := row.Scan(
+		&i.ID,
+		&i.EndpointID,
+		&i.Name,
+		&i.KeyPrefix,
+		&i.KeyHash,
+		&i.ExpiresAt,
+		&i.LastUsedAt,
+		&i.RevokedAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getToolHTTPEndpointByID = `-- name: GetToolHTTPEndpointByID :one
 SELECT id, tool_id, enabled, rate_limit_per_minute, max_body_bytes, timeout_ms, ip_allowlist, created_by, created_at, updated_at FROM gratia.tool_http_endpoints WHERE id = $1
 `
@@ -84,6 +127,31 @@ func (q *Queries) GetToolHTTPIdempotency(ctx context.Context, arg GetToolHTTPIde
 	return i, err
 }
 
+const getToolHTTPKeyByHash = `-- name: GetToolHTTPKeyByHash :one
+SELECT id, endpoint_id, name, key_prefix, key_hash, expires_at, last_used_at, revoked_at, created_by, created_at FROM gratia.tool_http_keys
+WHERE key_hash = $1
+  AND revoked_at IS NULL
+  AND (expires_at IS NULL OR expires_at > now())
+`
+
+func (q *Queries) GetToolHTTPKeyByHash(ctx context.Context, keyHash string) (GratiaToolHTTPKey, error) {
+	row := q.db.QueryRow(ctx, getToolHTTPKeyByHash, keyHash)
+	var i GratiaToolHTTPKey
+	err := row.Scan(
+		&i.ID,
+		&i.EndpointID,
+		&i.Name,
+		&i.KeyPrefix,
+		&i.KeyHash,
+		&i.ExpiresAt,
+		&i.LastUsedAt,
+		&i.RevokedAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const listToolHTTPEndpointSummaries = `-- name: ListToolHTTPEndpointSummaries :many
 SELECT id, tool_id, enabled FROM gratia.tool_http_endpoints
 `
@@ -104,6 +172,43 @@ func (q *Queries) ListToolHTTPEndpointSummaries(ctx context.Context) ([]ListTool
 	for rows.Next() {
 		var i ListToolHTTPEndpointSummariesRow
 		if err := rows.Scan(&i.ID, &i.ToolID, &i.Enabled); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listToolHTTPKeysByEndpoint = `-- name: ListToolHTTPKeysByEndpoint :many
+SELECT id, endpoint_id, name, key_prefix, key_hash, expires_at, last_used_at, revoked_at, created_by, created_at FROM gratia.tool_http_keys
+WHERE endpoint_id = $1
+ORDER BY created_at DESC
+`
+
+func (q *Queries) ListToolHTTPKeysByEndpoint(ctx context.Context, endpointID uuid.UUID) ([]GratiaToolHTTPKey, error) {
+	rows, err := q.db.Query(ctx, listToolHTTPKeysByEndpoint, endpointID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaToolHTTPKey{}
+	for rows.Next() {
+		var i GratiaToolHTTPKey
+		if err := rows.Scan(
+			&i.ID,
+			&i.EndpointID,
+			&i.Name,
+			&i.KeyPrefix,
+			&i.KeyHash,
+			&i.ExpiresAt,
+			&i.LastUsedAt,
+			&i.RevokedAt,
+			&i.CreatedBy,
+			&i.CreatedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -203,6 +308,47 @@ func (q *Queries) ListToolInvocationsByToolID(ctx context.Context, arg ListToolI
 		return nil, err
 	}
 	return items, nil
+}
+
+const revokeToolHTTPKey = `-- name: RevokeToolHTTPKey :one
+UPDATE gratia.tool_http_keys
+SET revoked_at = now()
+WHERE id = $1 AND endpoint_id = $2 AND revoked_at IS NULL
+RETURNING id, endpoint_id, name, key_prefix, key_hash, expires_at, last_used_at, revoked_at, created_by, created_at
+`
+
+type RevokeToolHTTPKeyParams struct {
+	ID         uuid.UUID `db:"id" json:"id"`
+	EndpointID uuid.UUID `db:"endpoint_id" json:"endpointId"`
+}
+
+func (q *Queries) RevokeToolHTTPKey(ctx context.Context, arg RevokeToolHTTPKeyParams) (GratiaToolHTTPKey, error) {
+	row := q.db.QueryRow(ctx, revokeToolHTTPKey, arg.ID, arg.EndpointID)
+	var i GratiaToolHTTPKey
+	err := row.Scan(
+		&i.ID,
+		&i.EndpointID,
+		&i.Name,
+		&i.KeyPrefix,
+		&i.KeyHash,
+		&i.ExpiresAt,
+		&i.LastUsedAt,
+		&i.RevokedAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const touchToolHTTPKeyLastUsed = `-- name: TouchToolHTTPKeyLastUsed :exec
+UPDATE gratia.tool_http_keys
+SET last_used_at = now()
+WHERE id = $1
+`
+
+func (q *Queries) TouchToolHTTPKeyLastUsed(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, touchToolHTTPKeyLastUsed, id)
+	return err
 }
 
 const upsertToolHTTPEndpoint = `-- name: UpsertToolHTTPEndpoint :one

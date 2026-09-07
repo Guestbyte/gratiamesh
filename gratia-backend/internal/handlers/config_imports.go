@@ -4,10 +4,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"gratia/internal/alerts"
 	"gratia/internal/audit"
@@ -144,9 +146,22 @@ func CreateConfigImport(w http.ResponseWriter, r *http.Request) {
 	if req.Strategy == "" {
 		req.Strategy = "merge"
 	}
-	if req.Strategy != "merge" {
-		httpx.WriteError(w, http.StatusBadRequest, "strategy must be merge")
+	if req.Strategy != "merge" && req.Strategy != "fail_on_conflict" {
+		httpx.WriteError(w, http.StatusBadRequest, "strategy must be merge or fail_on_conflict")
 		return
+	}
+
+	var ifUnmod *time.Time
+	if raw := strings.TrimSpace(r.Header.Get("If-Unmodified-Since")); raw != "" {
+		// Prefer RFC3339; also accept HTTP-date.
+		if t, err := time.Parse(time.RFC3339, raw); err == nil {
+			ifUnmod = &t
+		} else if t, err := http.ParseTime(raw); err == nil {
+			ifUnmod = &t
+		} else {
+			httpx.WriteError(w, http.StatusBadRequest, "If-Unmodified-Since must be RFC3339 or HTTP-date")
+			return
+		}
 	}
 
 	if len(artifact) == 0 {
@@ -221,10 +236,12 @@ func CreateConfigImport(w http.ResponseWriter, r *http.Request) {
 	})
 
 	result, err := configbundle.RunImport(r.Context(), queries, artifact, configbundle.ImportOptions{
-		DryRun:       req.DryRun,
-		SecretsMode:  req.SecretsMode,
-		Replacements: req.Replacements,
-		Passphrase:   req.Passphrase,
+		DryRun:            req.DryRun,
+		SecretsMode:       req.SecretsMode,
+		Replacements:      req.Replacements,
+		Passphrase:        req.Passphrase,
+		Strategy:          configbundle.Strategy(req.Strategy),
+		IfUnmodifiedSince: ifUnmod,
 	})
 	if err != nil {
 		planBytes, _ := json.Marshal(map[string]string{"error": err.Error()})
@@ -244,7 +261,14 @@ func CreateConfigImport(w http.ResponseWriter, r *http.Request) {
 			Summary:      "config import failed",
 		})
 		alerts.MaybeConfigImportFailed(r.Context(), queries, row.ID, err.Error())
-		httpx.WriteJSON(w, http.StatusOK, configImportToResponse(row, false))
+		status := http.StatusOK
+		switch {
+		case errors.Is(err, configbundle.ErrImportConflict):
+			status = http.StatusConflict
+		case errors.Is(err, configbundle.ErrImportPrecondition):
+			status = http.StatusPreconditionFailed
+		}
+		httpx.WriteJSON(w, status, configImportToResponse(row, false))
 		return
 	}
 
