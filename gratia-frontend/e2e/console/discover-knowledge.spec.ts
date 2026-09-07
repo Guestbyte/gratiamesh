@@ -141,7 +141,10 @@ test.describe('v2 discover knowledge', () => {
 
     await page.getByTestId('v2-knowledge-graph-tab-settings').click();
     await expect(page.getByTestId('v2-knowledge-extraction-prompt')).toBeVisible();
+    await expect(page.getByTestId('v2-knowledge-extraction-shaped')).toBeVisible();
+    await page.getByTestId('v2-knowledge-extraction-shaped').check();
     await page.getByTestId('v2-knowledge-extraction-entities').fill('Person, Organization');
+    await page.getByTestId('v2-knowledge-extraction-rels').fill('works_at, related_to');
     const saveExt = page.waitForResponse(
       (r) => r.url().includes('/graph/extraction-config') && r.request().method() === 'PUT',
     );
@@ -151,7 +154,7 @@ test.describe('v2 discover knowledge', () => {
 
     await page.getByTestId('v2-knowledge-extraction-reload').click();
     await expect(page.getByTestId('v2-knowledge-extraction-entities')).toHaveValue(/Person/);
-
+    await expect(page.getByTestId('v2-knowledge-extraction-shaped')).toBeChecked();
     await page.getByTestId('v2-knowledge-detail-delete').click();
     const delPromise = page.waitForResponse(
       (r) => r.url().includes('/api/v1/knowledge/') && r.request().method() === 'DELETE',

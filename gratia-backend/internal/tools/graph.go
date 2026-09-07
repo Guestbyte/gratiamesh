@@ -26,14 +26,16 @@ type GraphToolDeps struct {
 	WriteGraph bool
 }
 
-// GraphTools returns search, traverse, and optional mutate tools.
+// GraphTools returns search, get, traverse, describe, and optional mutate tools.
 func GraphTools(deps GraphToolDeps) []agents.Tool {
 	if len(deps.GraphIDs) == 0 || deps.Repo == nil {
 		return nil
 	}
 	out := []agents.Tool{
 		searchGraphNodesTool(deps),
+		getGraphNodeTool(deps),
 		traverseGraphTool(deps),
+		describeGraphEdgesTool(deps),
 	}
 	if deps.WriteGraph {
 		out = append(out, mutateGraphTool(deps))
@@ -44,7 +46,7 @@ func GraphTools(deps GraphToolDeps) []agents.Tool {
 func searchGraphNodesTool(deps GraphToolDeps) agents.Tool {
 	return agents.Tool{
 		Name:        "search_graph_nodes",
-		Description: "Search shared graph memory nodes by name (trigram) and optional semantic embedding when enabled on the collection.",
+		Description: "Search shared graph memory nodes by name (trigram) and optional semantic embedding when enabled on the collection. Each hit includes label, name, and node id — use get_graph_node to read properties.",
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -58,7 +60,7 @@ func searchGraphNodesTool(deps GraphToolDeps) agents.Tool {
 				},
 				"limit": map[string]interface{}{
 					"type":        "integer",
-					"description": "Max results (default 20)",
+					"description": "Max results (default 20, hard cap 20)",
 				},
 			},
 			"required": []string{"query"},
@@ -76,13 +78,17 @@ func searchGraphNodesTool(deps GraphToolDeps) agents.Tool {
 			if err != nil {
 				return "", err
 			}
+			limit := params.Limit
+			if limit <= 0 || limit > 20 {
+				limit = 20
+			}
 			hits, err := HybridSearchGraphNodes(
 				ctx,
 				deps.Queries,
 				deps.Repo,
 				ids,
 				strings.TrimSpace(params.Query),
-				params.Limit,
+				limit,
 				nil,
 			)
 			if err != nil {
@@ -94,14 +100,85 @@ func searchGraphNodesTool(deps GraphToolDeps) agents.Tool {
 	}
 }
 
-func traverseGraphTool(deps GraphToolDeps) agents.Tool {
+func getGraphNodeTool(deps GraphToolDeps) agents.Tool {
 	return agents.Tool{
-		Name:        "traverse_graph",
-		Description: "BFS traverse outgoing edges from a graph node up to max depth.",
+		Name:        "get_graph_node",
+		Description: "Read one graph node by id or by name (+ optional label). Returns type (label), name, and properties. Prefer this after search_graph_nodes when you need attribute values.",
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"knowledge_id": map[string]interface{}{"type": "string"},
+				"knowledge_id":  map[string]interface{}{"type": "string"},
+				"node_id":       map[string]interface{}{"type": "string"},
+				"name":          map[string]interface{}{"type": "string"},
+				"label":         map[string]interface{}{"type": "string", "description": "Optional entity type filter when resolving by name"},
+			},
+			"required": []string{"knowledge_id"},
+		},
+		Run: func(ctx context.Context, args json.RawMessage) (string, error) {
+			var params struct {
+				KnowledgeID string `json:"knowledge_id"`
+				NodeID      string `json:"node_id"`
+				Name        string `json:"name"`
+				Label       string `json:"label"`
+			}
+			if err := json.Unmarshal(args, &params); err != nil {
+				return "", err
+			}
+			kid, err := uuid.Parse(strings.TrimSpace(params.KnowledgeID))
+			if err != nil {
+				return "", fmt.Errorf("invalid knowledge_id")
+			}
+			if !containsUUID(deps.GraphIDs, kid) {
+				return "", fmt.Errorf("graph not linked to agent")
+			}
+			nodeID, err := resolveStartNode(ctx, deps.Queries, kid, params.NodeID, params.Name)
+			if err != nil {
+				return "", err
+			}
+			n, err := deps.Repo.GetNode(ctx, kid, nodeID)
+			if err != nil {
+				return "", err
+			}
+			if lbl := strings.TrimSpace(params.Label); lbl != "" && !strings.EqualFold(n.Label, lbl) {
+				out, _ := json.Marshal(map[string]any{
+					"found":          false,
+					"reason":         "label_mismatch",
+					"expected_label": lbl,
+					"actual_label":   n.Label,
+					"node_id":        n.ID,
+					"name":           n.Name,
+				})
+				return string(out), nil
+			}
+			var props any
+			if len(n.Properties) > 0 {
+				_ = json.Unmarshal(n.Properties, &props)
+			}
+			if props == nil {
+				props = map[string]any{}
+			}
+			out, _ := json.Marshal(map[string]any{
+				"found":         true,
+				"node_id":       n.ID,
+				"knowledge_id":  n.KnowledgeID,
+				"label":         n.Label,
+				"name":          n.Name,
+				"properties":    props,
+				"version":       n.Version,
+			})
+			return string(out), nil
+		},
+	}
+}
+
+func traverseGraphTool(deps GraphToolDeps) agents.Tool {
+	return agents.Tool{
+		Name:        "traverse_graph",
+		Description: "BFS traverse outgoing edges from a graph node up to max depth (default from collection config). Neighbor lists are capped at 30. If rel_types are unknown for this graph, returns an error naming available types (not an empty walk).",
+		Parameters: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"knowledge_id":  map[string]interface{}{"type": "string"},
 				"start_node_id": map[string]interface{}{"type": "string"},
 				"start_name":    map[string]interface{}{"type": "string"},
 				"depth":         map[string]interface{}{"type": "integer"},
@@ -130,6 +207,9 @@ func traverseGraphTool(deps GraphToolDeps) agents.Tool {
 			if !containsUUID(deps.GraphIDs, kid) {
 				return "", fmt.Errorf("graph not linked to agent")
 			}
+			if err := validateRelTypes(ctx, deps.Repo, kid, params.RelTypes); err != nil {
+				return "", err
+			}
 			startID, err := resolveStartNode(ctx, deps.Queries, kid, params.StartNodeID, params.StartName)
 			if err != nil {
 				return "", err
@@ -149,8 +229,63 @@ func traverseGraphTool(deps GraphToolDeps) agents.Tool {
 			if err != nil {
 				return "", err
 			}
-			b, _ := json.Marshal(walk)
+			if len(walk) > 30 {
+				walk = walk[:30]
+			}
+			b, _ := json.Marshal(map[string]any{
+				"nodes": walk,
+				"count": len(walk),
+				"capped": len(walk) >= 30,
+			})
 			return string(b), nil
+		},
+	}
+}
+
+func describeGraphEdgesTool(deps GraphToolDeps) agents.Tool {
+	return agents.Tool{
+		Name:        "describe_graph_edges",
+		Description: "List named edge types (rel_type) and counts from a node, outgoing and incoming. Use this as the menu of moves before traverse_graph. derived_count marks shortcut edges that add no new facts.",
+		Parameters: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"knowledge_id":  map[string]interface{}{"type": "string"},
+				"node_id":       map[string]interface{}{"type": "string"},
+				"name":          map[string]interface{}{"type": "string"},
+			},
+			"required": []string{"knowledge_id"},
+		},
+		Run: func(ctx context.Context, args json.RawMessage) (string, error) {
+			var params struct {
+				KnowledgeID string `json:"knowledge_id"`
+				NodeID      string `json:"node_id"`
+				Name        string `json:"name"`
+			}
+			if err := json.Unmarshal(args, &params); err != nil {
+				return "", err
+			}
+			kid, err := uuid.Parse(strings.TrimSpace(params.KnowledgeID))
+			if err != nil {
+				return "", fmt.Errorf("invalid knowledge_id")
+			}
+			if !containsUUID(deps.GraphIDs, kid) {
+				return "", fmt.Errorf("graph not linked to agent")
+			}
+			startID, err := resolveStartNode(ctx, deps.Queries, kid, params.NodeID, params.Name)
+			if err != nil {
+				return "", err
+			}
+			edges, err := deps.Repo.DescribeEdges(ctx, kid, startID)
+			if err != nil {
+				return "", err
+			}
+			available, _ := deps.Repo.ListDistinctRelTypes(ctx, kid)
+			out, _ := json.Marshal(map[string]any{
+				"node_id":            startID,
+				"edge_types":         edges,
+				"available_rel_types": available,
+			})
+			return string(out), nil
 		},
 	}
 }
@@ -158,7 +293,7 @@ func traverseGraphTool(deps GraphToolDeps) agents.Tool {
 func mutateGraphTool(deps GraphToolDeps) agents.Tool {
 	return agents.Tool{
 		Name:        "mutate_graph",
-		Description: "Queue async graph memory updates (add_node, add_edge, update_node, delete_*).",
+		Description: "Queue async graph memory updates (add_node, add_edge, update_node, delete_*). For derived shortcuts set properties.derived=true (adds no new facts).",
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -174,8 +309,8 @@ func mutateGraphTool(deps GraphToolDeps) agents.Tool {
 		},
 		Run: func(ctx context.Context, args json.RawMessage) (string, error) {
 			var params struct {
-				KnowledgeID string                `json:"knowledge_id"`
-				Ops         []graphrepo.GraphOp   `json:"ops"`
+				KnowledgeID string              `json:"knowledge_id"`
+				Ops         []graphrepo.GraphOp `json:"ops"`
 			}
 			if err := json.Unmarshal(args, &params); err != nil {
 				return "", err
@@ -198,6 +333,37 @@ func mutateGraphTool(deps GraphToolDeps) agents.Tool {
 			return string(out), nil
 		},
 	}
+}
+
+func validateRelTypes(ctx context.Context, repo *graphrepo.Repo, knowledgeID uuid.UUID, relTypes []string) error {
+	if len(relTypes) == 0 {
+		return nil
+	}
+	available, err := repo.ListDistinctRelTypes(ctx, knowledgeID)
+	if err != nil {
+		return err
+	}
+	availSet := make(map[string]struct{}, len(available))
+	for _, a := range available {
+		availSet[a] = struct{}{}
+	}
+	var unknown []string
+	for _, rt := range relTypes {
+		rt = strings.TrimSpace(rt)
+		if rt == "" {
+			continue
+		}
+		if _, ok := availSet[rt]; !ok {
+			unknown = append(unknown, rt)
+		}
+	}
+	if len(unknown) == 0 {
+		return nil
+	}
+	return fmt.Errorf(
+		"unknown rel_type(s) %v — available: %v (use describe_graph_edges); empty neighbors would be ambiguous",
+		unknown, available,
+	)
 }
 
 func filterGraphIDs(linked []uuid.UUID, knowledgeID string) ([]uuid.UUID, error) {

@@ -108,6 +108,14 @@ func BuildToolset(
 		})...)
 	}
 
+	if len(primary.DataProductIds) > 0 || len(primary.GlossaryIds) > 0 {
+		toolList = append(toolList, tools.CatalogTools(tools.CatalogToolDeps{
+			Queries:        queries,
+			DataProductIDs: primary.DataProductIds,
+			GlossaryIDs:    primary.GlossaryIds,
+		})...)
+	}
+
 	var catalog []catalogItem
 	if queries != nil {
 		assignedTools, err := queries.ListEffectiveToolsForAgent(ctx, primary.ID)
@@ -243,7 +251,8 @@ func anyGraphWriteEnabled(ctx context.Context, q *db.Queries, graphIDs []uuid.UU
 
 func enrichSystemPromptWithGraph(ctx context.Context, q *db.Queries, base string, agent db.GratiaAgent) string {
 	_, graphIDs, err := graphsvc.PartitionKnowledgeIDs(ctx, q, agent.KnowledgeIds)
-	if err != nil || len(graphIDs) == 0 {
+	hasCatalog := len(agent.DataProductIds) > 0 || len(agent.GlossaryIds) > 0
+	if (err != nil || len(graphIDs) == 0) && !hasCatalog {
 		return base
 	}
 	var b strings.Builder
@@ -251,22 +260,30 @@ func enrichSystemPromptWithGraph(ctx context.Context, q *db.Queries, base string
 		b.WriteString(strings.TrimSpace(base))
 		b.WriteString("\n\n")
 	}
-	b.WriteString("Linked graph memories:\n")
-	for _, id := range graphIDs {
-		k, err := q.GetKnowledgeByID(ctx, id)
-		if err != nil {
-			continue
+	if err == nil && len(graphIDs) > 0 {
+		b.WriteString("Linked graph memories:\n")
+		for _, id := range graphIDs {
+			k, err := q.GetKnowledgeByID(ctx, id)
+			if err != nil {
+				continue
+			}
+			b.WriteString("- ")
+			b.WriteString(k.Name)
+			cfg := graphsvc.ParseConfig(k.GraphConfig)
+			if cfg.SchemaHint != "" {
+				b.WriteString(" (")
+				b.WriteString(cfg.SchemaHint)
+				b.WriteString(")")
+			}
+			b.WriteString("\n")
 		}
-		b.WriteString("- ")
-		b.WriteString(k.Name)
-		cfg := graphsvc.ParseConfig(k.GraphConfig)
-		if cfg.SchemaHint != "" {
-			b.WriteString(" (")
-			b.WriteString(cfg.SchemaHint)
-			b.WriteString(")")
-		}
-		b.WriteString("\n")
+		b.WriteString("Use search_graph_nodes, get_graph_node, describe_graph_edges, and traverse_graph to query graph memory. Prefer describe_graph_edges before guessing rel_types. If a fact is not in the graph, say so explicitly.\n")
 	}
-	b.WriteString("Use search_graph_nodes and traverse_graph to query graph memory.")
+	if hasCatalog {
+		if b.Len() > 0 && !strings.HasSuffix(b.String(), "\n") {
+			b.WriteString("\n")
+		}
+		b.WriteString("Certified catalog bindings are available. Use lookup_definition for glossary terms and list_certified_objects to introspect production data products. If lookup_definition returns found=false, declare the gap — do not invent definitions.\n")
+	}
 	return b.String()
 }

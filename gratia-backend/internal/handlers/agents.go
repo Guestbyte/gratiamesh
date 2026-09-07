@@ -96,6 +96,10 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 				httpx.WriteError(w, http.StatusBadRequest, "invalid glossary_ids")
 				return
 			}
+			if verr := validateGlossaryBindings(ctx, queries, parsed); verr != nil {
+				httpx.WriteError(w, http.StatusBadRequest, verr.Error())
+				return
+			}
 			glIDs = parsed
 		}
 		var berr error
@@ -211,6 +215,10 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 			parsed, perr := parseKnowledgeIDs(*req.GlossaryIDs)
 			if perr != nil {
 				httpx.WriteError(w, http.StatusBadRequest, "invalid glossary_ids")
+				return
+			}
+			if verr := validateGlossaryBindings(ctx, queries, parsed); verr != nil {
+				httpx.WriteError(w, http.StatusBadRequest, verr.Error())
 				return
 			}
 			glIDs = parsed
@@ -367,4 +375,17 @@ func validateDataProductBindings(ctx context.Context, queries *db.Queries, ids [
 		}
 	}
 	return nil, warn
+}
+
+func validateGlossaryBindings(ctx context.Context, queries *db.Queries, ids []uuid.UUID) error {
+	for _, id := range ids {
+		g, err := queries.GetGlossaryByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if g.Status != "production" {
+			return errors.New("glossary_ids must be production")
+		}
+	}
+	return nil
 }

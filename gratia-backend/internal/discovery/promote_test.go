@@ -30,13 +30,19 @@ func TestGateOwnerFunction(t *testing.T) {
 	require.Equal(t, "data-team", gateOwnerFunction(pgtype.Text{String: "data-team", Valid: true}))
 }
 
-func TestPromoteFindingSkipsRelationship(t *testing.T) {
-	// relationship findings are skipped without DB access.
-	id, err := PromoteFinding(context.Background(), nil, db.GratiaDiscoveryFinding{
+func TestPromoteFindingRelationshipNeedsKnowledge(t *testing.T) {
+	// Without a knowledge row, promoteRelationship fails on GetKnowledgeByID.
+	// Non-graph knowledge returns uuid.Nil (integration-covered).
+	_, err := PromoteFinding(context.Background(), nil, db.GratiaDiscoveryFinding{
 		FindingType: FindingRelationship,
+		KnowledgeID: uuid.New(),
 	}, uuid.NullUUID{})
-	require.NoError(t, err)
-	require.Equal(t, uuid.Nil, id)
+	require.Error(t, err)
+}
+
+func TestFirstNonEmpty(t *testing.T) {
+	require.Equal(t, "a", firstNonEmpty("", "  a ", "b"))
+	require.Equal(t, "", firstNonEmpty("", "  "))
 }
 
 func TestPromoteFindingNoopAlreadyPromoted(t *testing.T) {

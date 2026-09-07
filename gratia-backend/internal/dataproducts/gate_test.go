@@ -115,6 +115,48 @@ func TestCertifyGateMetricRequiresFormulaAndGrain(t *testing.T) {
 	}
 }
 
+func TestCertifyGateOntologyShapeRelationship(t *testing.T) {
+	out := CertifyGate(CertifyInput{
+		Kind:                 "relationship",
+		OwnerFunction:        "data-team",
+		QualityRules:         freeQualityRules("freshness"),
+		RequireQualityRules:  true,
+		RequireOntologyShape: true,
+	})
+	if out.Passed {
+		t.Fatal("expected relationship without endpoints to fail shape")
+	}
+	if !findingItem(out, "ontology_shape") {
+		t.Fatalf("expected ontology_shape item, got %+v", out.Items)
+	}
+
+	out2 := CertifyGate(CertifyInput{
+		Kind:                 "relationship",
+		OwnerFunction:        "data-team",
+		QualityRules:         freeQualityRules("freshness"),
+		RequireQualityRules:  true,
+		RequireOntologyShape: true,
+		RelType:              "held_by",
+		RelSource:            "claim:C-1",
+		RelTarget:            "holder:PH-1",
+	})
+	if !out2.Passed {
+		t.Fatalf("expected named relationship to pass, got %+v", out2)
+	}
+
+	out3 := CertifyGate(CertifyInput{
+		Kind:                 "entity",
+		OwnerFunction:        "data-team",
+		QualityRules:         freeQualityRules("freshness"),
+		RequireQualityRules:  true,
+		RequireOntologyShape: true,
+		EntityLabel:          "policy",
+	})
+	if !out3.Passed {
+		t.Fatalf("expected entity shape to pass, got %+v", out3)
+	}
+}
+
 func TestCertifyGateReconciliation(t *testing.T) {
 	// required but no run
 	out := CertifyGate(CertifyInput{

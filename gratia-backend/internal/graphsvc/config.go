@@ -29,6 +29,10 @@ type Config struct {
 	ExtractionMaxEntities  int      `json:"extraction_max_entities_per_chunk"`
 	ExtractionMaxRels      int      `json:"extraction_max_relationships_per_chunk"`
 	EntityEmbeddingEnabled bool     `json:"entity_embedding_enabled"`
+	// RequireShapedTypes forces admins to set allowed_entity_types (and
+	// preferably allowed_rel_types) before extraction — keeps the graph
+	// shaped for agent tools instead of open reification.
+	RequireShapedTypes bool `json:"require_shaped_types"`
 }
 
 // ParseConfig unmarshals graph_config bytes. Defaults are applied so
@@ -66,6 +70,27 @@ func (c Config) RelTypeAllowed(relType string) bool {
 	rt := strings.TrimSpace(relType)
 	for _, a := range c.AllowedRelTypes {
 		if strings.EqualFold(strings.TrimSpace(a), rt) {
+			return true
+		}
+	}
+	return false
+}
+
+// RequireShapedExtraction reports whether extraction must declare an
+// entity-type vocabulary (anti-normalized / anti-flat extraction).
+func (c Config) RequireShapedExtraction() bool {
+	return c.RequireShapedTypes
+}
+
+// EntityTypeAllowed returns true if label is in AllowedEntityTypes.
+// Empty allowlist means all labels are accepted (legacy open graphs).
+func (c Config) EntityTypeAllowed(label string) bool {
+	if len(c.AllowedEntityTypes) == 0 {
+		return true
+	}
+	lb := strings.TrimSpace(label)
+	for _, a := range c.AllowedEntityTypes {
+		if strings.EqualFold(strings.TrimSpace(a), lb) {
 			return true
 		}
 	}
