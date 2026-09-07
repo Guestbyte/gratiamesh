@@ -3,8 +3,10 @@ package configbundle
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"gratia/internal/datasources"
 	"gratia/internal/db"
@@ -16,13 +18,29 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+// Strategy controls how ApplyImport treats existing resources.
+type Strategy string
+
+const (
+	StrategyMerge           Strategy = "merge"
+	StrategyFailOnConflict  Strategy = "fail_on_conflict"
+)
+
+// ErrImportConflict is returned when strategy=fail_on_conflict and updates would occur.
+var ErrImportConflict = errors.New("import conflict: resources already exist")
+
+// ErrImportPrecondition is returned when If-Unmodified-Since is stale.
+var ErrImportPrecondition = errors.New("import precondition failed: configuration changed since watermark")
+
 // ImportOptions controls ApplyImport.
 type ImportOptions struct {
-	DryRun        bool
-	SecretsMode   SecretsMode
-	Replacements  []Replacement
-	Passphrase    string // only for ParseArtifact when encrypted
-	GratiaVersion string
+	DryRun             bool
+	SecretsMode        SecretsMode
+	Replacements       []Replacement
+	Passphrase         string // only for ParseArtifact when encrypted
+	GratiaVersion      string
+	Strategy           Strategy
+	IfUnmodifiedSince  *time.Time // optional; max config watermark must be <= this
 }
 
 // ImportResult is the outcome of ApplyImport.
@@ -38,6 +56,13 @@ func RunImport(ctx context.Context, q *db.Queries, artifact []byte, opts ImportO
 	}
 	if err := ValidateReplacements(opts.Replacements); err != nil {
 		return nil, err
+	}
+	strategy := opts.Strategy
+	if strategy == "" {
+		strategy = StrategyMerge
+	}
+	if strategy != StrategyMerge && strategy != StrategyFailOnConflict {
+		return nil, fmt.Errorf("configbundle: unsupported strategy %q", strategy)
 	}
 	b, err := ParseArtifact(artifact, opts.Passphrase)
 	if err != nil {
@@ -58,6 +83,22 @@ func RunImport(ctx context.Context, q *db.Queries, artifact []byte, opts ImportO
 	}
 	plan.ReplacementHits = hits
 	out := &ImportResult{Plan: plan}
+
+	if opts.IfUnmodifiedSince != nil {
+		wm, werr := ConfigWatermark(ctx, q)
+		if werr != nil {
+			return out, werr
+		}
+		if wm.After(opts.IfUnmodifiedSince.UTC()) {
+			return out, fmt.Errorf("%w (watermark %s > %s)", ErrImportPrecondition,
+				wm.UTC().Format(time.RFC3339), opts.IfUnmodifiedSince.UTC().Format(time.RFC3339))
+		}
+	}
+
+	if strategy == StrategyFailOnConflict && len(plan.Update) > 0 {
+		return out, fmt.Errorf("%w (%d existing resources)", ErrImportConflict, len(plan.Update))
+	}
+
 	if opts.DryRun {
 		return out, nil
 	}

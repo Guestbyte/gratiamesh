@@ -14,7 +14,7 @@ func (s *Server) registerToolHTTPRoutes(deps routeDeps) {
 	idParam := docs.PathParam("id", "UUID del tool_http_endpoint")
 	s.registerRoute(http.MethodPost, "/api/v1/t/{id}", deps.withAPIKeyOnly(http.HandlerFunc(handlers.ToolHTTPInvoke)), &docs.Route{
 		Summary:     "Invocar tool vía HTTP (Function URL)",
-		Description: "Ejecuta una tool MCP opted-in de forma síncrona. Auth: Bearer sl_* únicamente (no JWT). Header opcional Idempotency-Key (o X-Gratia-Idempotency-Key): reintentos con la misma clave y el mismo body reutilizan la respuesta cacheada 24h; misma clave con body distinto → 409.",
+		Description: "Ejecuta una tool MCP opted-in de forma síncrona. Auth: Bearer sl_* o tk_* (no JWT). Header opcional Idempotency-Key (o X-Gratia-Idempotency-Key): reintentos con la misma clave y el mismo body reutilizan la respuesta cacheada 24h; misma clave con body distinto → 409.",
 		OperationID: "toolHTTPInvoke",
 		Tags:        []string{"Tools"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},

@@ -200,6 +200,19 @@ export const prerender = true;
             <span x-text="t('importExport.dryRun', 'Dry run')"></span>
           </label>
           <label class="g2-field">
+            <span x-text="t('importExport.strategy', 'Strategy')"></span>
+            <select class="g2-input g2-input--select" x-model="importStrategy" data-testid="v2-ie-strategy">
+              <option value="merge">merge</option>
+              <option value="fail_on_conflict">fail_on_conflict</option>
+            </select>
+            <span class="g2-field__hint" x-text="t('importExport.strategyHint', 'fail_on_conflict refuses apply when any resource already exists.')"></span>
+          </label>
+          <label class="g2-field">
+            <span x-text="t('importExport.ifUnmodifiedSince', 'If-Unmodified-Since (optional)')"></span>
+            <input type="text" class="g2-input g2-cell-mono" x-model="importIfUnmodifiedSince" placeholder="2026-09-07T12:00:00Z" data-testid="v2-ie-if-unmod" />
+            <span class="g2-field__hint" x-text="t('importExport.ifUnmodifiedHint', 'RFC3339 watermark; returns 412 if config changed since then.')"></span>
+          </label>
+          <label class="g2-field">
             <span x-text="t('importExport.passphrase', 'Passphrase')"></span>
             <input type="password" class="g2-input" x-model="importPassphrase" autocomplete="new-password" data-testid="v2-ie-import-passphrase" />
             <span class="g2-field__hint" x-text="t('importExport.passphraseHint', 'Required for encrypted_payload bundles.')"></span>
@@ -616,6 +629,8 @@ export const prerender = true;
         _pollTimer: null,
 
         dryRun: true,
+        importStrategy: 'merge',
+        importIfUnmodifiedSince: '',
         importFile: null,
         importFileName: '',
         importPassphrase: '',
@@ -1001,20 +1016,32 @@ export const prerender = true;
             const fd = new FormData();
             fd.append('file', this.importFile);
             fd.append('dry_run', useDry ? 'true' : 'false');
+            fd.append('strategy', this.importStrategy || 'merge');
             if (this.importPassphrase) fd.append('passphrase', this.importPassphrase);
             if (this.importSecretsMode) fd.append('secrets_mode', this.importSecretsMode);
             const reps = this.replacements
               .filter((r) => String(r.from || '').trim())
               .map((r) => ({ from: r.from, to: r.to || '' }));
             fd.append('replacements', JSON.stringify(reps));
+            const headers = {};
+            if (String(this.importIfUnmodifiedSince || '').trim()) {
+              headers['If-Unmodified-Since'] = String(this.importIfUnmodifiedSince).trim();
+            }
             const res = await fetch('/api/v1/admin/config-imports', {
               method: 'POST',
               credentials: 'include',
+              headers,
               body: fd,
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-              throw new Error(data.error || data.message || ('HTTP ' + res.status));
+              const msg = data.error_message || data.error || data.message || ('HTTP ' + res.status);
+              throw new Error(msg);
+            }
+            // 409/412 still return the import row body with error_message
+            if (res.status === 409 || res.status === 412) {
+              this.importResult = data;
+              throw new Error(data.error_message || ('HTTP ' + res.status));
             }
             this.importResult = data;
             if (useDry && data.status === 'dry_run') {

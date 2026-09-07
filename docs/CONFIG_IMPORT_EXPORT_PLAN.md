@@ -200,7 +200,7 @@ gratia-bundle-v1/
 | `GET /api/v1/admin/config-exports` | Historial |
 | `GET /api/v1/admin/config-exports/{id}` | Metadata + estado |
 | `GET /api/v1/admin/config-exports/{id}/download` | Stream del artefacto cifrado tal cual; **modo C requiere passphrase en cada request** (§4.4) |
-| `POST /api/v1/admin/config-imports` | Upload o `s3_key`; `dry_run`, `strategy=merge` |
+| `POST /api/v1/admin/config-imports` | Upload o `s3_key`; `dry_run`, `strategy=merge\|fail_on_conflict`; header opcional `If-Unmodified-Since` |
 | `GET/POST/PATCH/DELETE …/config-export-schedules` | Cron + scope + destinos + secrets_mode |
 
 Auth: `role=admin` only.

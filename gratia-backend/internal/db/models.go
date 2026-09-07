@@ -340,11 +340,12 @@ type GratiaConfigExportSchedule struct {
 
 // Config definition import runs (dry-run + apply). See docs/CONFIG_IMPORT_EXPORT_PLAN.md.
 type GratiaConfigImport struct {
-	ID           uuid.UUID          `db:"id" json:"id"`
-	ActorUserID  uuid.NullUUID      `db:"actor_user_id" json:"actorUserId"`
-	Status       string             `db:"status" json:"status"`
-	SecretsMode  string             `db:"secrets_mode" json:"secretsMode"`
-	DryRun       bool               `db:"dry_run" json:"dryRun"`
+	ID          uuid.UUID     `db:"id" json:"id"`
+	ActorUserID uuid.NullUUID `db:"actor_user_id" json:"actorUserId"`
+	Status      string        `db:"status" json:"status"`
+	SecretsMode string        `db:"secrets_mode" json:"secretsMode"`
+	DryRun      bool          `db:"dry_run" json:"dryRun"`
+	// merge = upsert existing; fail_on_conflict = refuse apply when any resource already exists (plan.update nonempty).
 	Strategy     string             `db:"strategy" json:"strategy"`
 	Replacements []byte             `db:"replacements" json:"replacements"`
 	Plan         []byte             `db:"plan" json:"plan"`
@@ -1267,6 +1268,20 @@ type GratiaToolHTTPIdempotency struct {
 	ResponseBody   []byte             `db:"response_body" json:"responseBody"`
 	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	ExpiresAt      pgtype.Timestamptz `db:"expires_at" json:"expiresAt"`
+}
+
+// Scoped API keys (tk_*) for POST /api/v1/t/{endpoint_id}; least privilege vs user sl_*.
+type GratiaToolHTTPKey struct {
+	ID         uuid.UUID          `db:"id" json:"id"`
+	EndpointID uuid.UUID          `db:"endpoint_id" json:"endpointId"`
+	Name       string             `db:"name" json:"name"`
+	KeyPrefix  string             `db:"key_prefix" json:"keyPrefix"`
+	KeyHash    string             `db:"key_hash" json:"keyHash"`
+	ExpiresAt  pgtype.Timestamptz `db:"expires_at" json:"expiresAt"`
+	LastUsedAt pgtype.Timestamptz `db:"last_used_at" json:"lastUsedAt"`
+	RevokedAt  pgtype.Timestamptz `db:"revoked_at" json:"revokedAt"`
+	CreatedBy  uuid.NullUUID      `db:"created_by" json:"createdBy"`
+	CreatedAt  pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 }
 
 // Audit log for synchronous tool executions (MCP Phase 1). Args stored as SHA-256 hash only.

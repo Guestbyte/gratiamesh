@@ -1,9 +1,9 @@
 # Plan: acceso HTTP externo a tools (Function URL)
 
 > **Documento vivo (modo D).** Investigación y diseño primero; se actualiza en cada decisión o corte de implementación.  
-> **Estado:** plan funcional + grill V1 **cerrado** · **Fases 1 + 1a + 1c(gm_*) + 2 implementadas** (2026-08-30) · **Idempotency-Key en `/t/{id}`** ✅ (2026-09-07, mig `00088`) · `tk_*` / OpenAPI / MCP gateway aplazados (§4.1)  
+> **Estado:** plan funcional + grill V1 **cerrado** · **Fases 1 + 1a + 1c(gm_*) + 2 implementadas** (2026-08-30) · **Idempotency-Key** ✅ (`00088`) · **Keys `tk_*`** ✅ (`00089`, 2026-09-07) · OpenAPI / MCP gateway aplazados  
 > **Complejidad primer corte:** `M` / ~350–600 LOC (+ migración + UI en ficha de tool) / riesgo **alto** (invoke MCP con `sl_*`) / `handlers`+`tools`+UI  
-> **Complejidad `tk_*` / OpenAPI / MCP gateway / async poll:** `L` / aplazado (§4.1, fases 1b+)
+> **Complejidad `tk_*`:** ✅ `M` / mig `00089` + auth + UI (2026-09-07) · **OpenAPI / MCP gateway / async poll:** `L` / aplazado
 
 **Relacionados:** [`WEBHOOKS_PLAN.md`](WEBHOOKS_PLAN.md) (inbound HMAC → agente **async**; `action_type=tool_invoke` = 1b) · [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) (`POST /api/v1/tools/{id}/invoke` como entrada interna, **no implementado**) · [`PLAN_AGENT_IDENTITY.md`](PLAN_AGENT_IDENTITY.md) (actor autónomo / `ga_*`) · [`PLAN_TOOL_HITL_GATES.md`](PLAN_TOOL_HITL_GATES.md) · [`PLAN_CREDENTIAL_EGRESS_VAULT.md`](PLAN_CREDENTIAL_EGRESS_VAULT.md) · [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md) · threat model [`THREAT_MODEL.md`](../THREAT_MODEL.md) · [`SECURITY.md`](../SECURITY.md)
 
@@ -447,8 +447,8 @@ OpenAPI runtime              ── fase 2: publicar paths /t/{id} en /openapi.j
 | **0** | Este doc + grill D2–D11 | Decisiones cerradas | ✅ |
 | **1** | Function URL MCP | Tabla endpoint, `POST /t/{id}` con `sl_*`, `tools.Invoke`, UI toggle + curl snippet, audit invocations, tests | ✅ 2026-08-30 |
 | **1a** | Try in UI | Botón “Test with args” vía `POST /api/v1/tools/{id}/invoke` (JWT admin) → mismo `Invoke` — **no** `/t/{id}` | ✅ 2026-08-30 |
-| **1b** | **Keys `tk_*` por tool** | §4.1 — least privilege para partners/CI | ⬜ |
-| **1c** | Varias `tk_*` + caducidad | Dev/prod keys | ⬜ |
+| **1b** | **Keys `tk_*` por tool** | §4.1 — least privilege para partners/CI · mig `00089` · CRUD `/tools/{id}/http/keys` · auth `sl_*`\|`tk_*` | ✅ 2026-09-07 |
+| **1c** | Varias `tk_*` + caducidad | Incluido en 1b (`expires_at` + N keys por endpoint) | ✅ 2026-09-07 |
 | **1c-idem** | **Idempotency-Key** en `POST /t/{id}` | Cache 24h · `Idempotency-Key` / `X-Gratia-Idempotency-Key` · 409 si body distinto · mig `00088` | ✅ 2026-09-07 |
 | **1c** | `gm_*` de endpoints HTTP | `gm_list/get/update_tool_http` en assistant | ✅ 2026-08-30 |
 | **2** | Webhook `action_type=tool_invoke` | Llama `Invoke`; respuesta **200 sync** + `result_text` en delivery | ✅ 2026-08-30 |
@@ -527,6 +527,7 @@ V1 **no** incluye: platform tools, sql/rag executors, `tk_*`, async poll, OpenAP
 | 2026-08-30 | Grill **D16 = `result` siempre string**. |
 | 2026-08-30 | Grill **D17 = sin idempotency** en V1. |
 | 2026-09-07 | **D17 reabierto parcialmente:** `Idempotency-Key` opcional en `POST /api/v1/t/{id}` (cache 24h, 409 si body distinto, mig `00088`). `tk_*` sigue en 1b. |
+| 2026-09-07 | **Fase 1b+1c keys:** `tk_*` scoped keys (mig `00089`), caducidad, UI create/revoke, auth Function URL acepta `sl_*` o `tk_*`. |
 | 2026-08-30 | Grill **D18 = 401 auth / 404 missing-disabled**. **D3/D4** cerrados. Grill V1 completo. |
 | 2026-08-30 | **Fase 1 implementada:** migración `00068`, `tools.Invoke`, `POST /api/v1/t/{id}` (`sl_*`), admin `/tools/{id}/http`, UI modal External access. |
 | 2026-08-30 | **Fases 1a+1c+2:** `POST /tools/{id}/invoke` + Try UI; `gm_list/get/update_tool_http`; webhook `tool_invoke` sync 200 + migración `00069` `result_text`. |
