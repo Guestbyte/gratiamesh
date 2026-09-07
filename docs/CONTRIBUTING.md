@@ -185,6 +185,7 @@ Reglas:
 - La Consola suele enviar el form completo en `PUT`; los clientes parciales (CLI, tools `platform`, scripts) dependen del merge.
 - **No** hay `ETag` / `If-Match` en CRUD admin hoy (single-tenant). Concurrencia de definición (import/GitOps) se resuelve en el flujo de import, no con headers HTTP genéricos.
 - Idempotencia de **efecto** (retries que no deben duplicar trabajo) va en la cola: `jobqueue.EnqueueOpts.DedupeKey` (ver abajo), no en `Idempotency-Key` genérico de CRUD creates.
+- Excepción Function URL: `POST /api/v1/t/{id}` acepta `Idempotency-Key` opcional (cache 24h; ver `PLAN_TOOL_EXTERNAL_ACCESS.md`).
 
 ## Cómo añadir un background job worker
 

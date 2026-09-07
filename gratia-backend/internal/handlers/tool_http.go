@@ -95,6 +95,11 @@ func ToolHTTPInvoke(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	idemKey := toolHTTPIdempotencyKey(r.Header)
+	if tryReplayToolHTTPIdempotency(w, q, r, ep.ID, idemKey, body) {
+		return
+	}
+
 	timeout := time.Duration(ep.TimeoutMs) * time.Millisecond
 	if timeout < time.Second {
 		timeout = 30 * time.Second
@@ -114,13 +119,15 @@ func ToolHTTPInvoke(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+	payload := map[string]any{
 		"ok":         true,
 		"tool":       tool.Name,
 		"latency_ms": res.LatencyMS,
 		"result":     res.Result,
 		"request_id": reqID,
-	})
+	}
+	saveToolHTTPIdempotency(q, r, ep.ID, idemKey, body, http.StatusOK, payload)
+	httpx.WriteJSON(w, http.StatusOK, payload)
 }
 
 func mustUserID(r *http.Request) string {
