@@ -289,7 +289,7 @@ WHERE id = (
     FOR UPDATE SKIP LOCKED
     LIMIT 1
 )
-RETURNING id, kind, args, status, attempts, max_attempts, last_error, scheduled_at, started_at, completed_at, created_at, priority, worker_id, heartbeat_at
+RETURNING id, kind, args, status, attempts, max_attempts, last_error, scheduled_at, started_at, completed_at, created_at, priority, worker_id, heartbeat_at, dedupe_key
 `
 
 type ClaimNextBackgroundJobParams struct {
@@ -315,6 +315,7 @@ func (q *Queries) ClaimNextBackgroundJob(ctx context.Context, arg ClaimNextBackg
 		&i.Priority,
 		&i.WorkerID,
 		&i.HeartbeatAt,
+		&i.DedupeKey,
 	)
 	return i, err
 }
@@ -628,7 +629,7 @@ VALUES (
     COALESCE($4::timestamptz, now()),
     COALESCE($5::smallint, 0)
 )
-RETURNING id, kind, args, status, attempts, max_attempts, last_error, scheduled_at, started_at, completed_at, created_at, priority, worker_id, heartbeat_at
+RETURNING id, kind, args, status, attempts, max_attempts, last_error, scheduled_at, started_at, completed_at, created_at, priority, worker_id, heartbeat_at, dedupe_key
 `
 
 type EnqueueBackgroundJobParams struct {
@@ -663,6 +664,64 @@ func (q *Queries) EnqueueBackgroundJob(ctx context.Context, arg EnqueueBackgroun
 		&i.Priority,
 		&i.WorkerID,
 		&i.HeartbeatAt,
+		&i.DedupeKey,
+	)
+	return i, err
+}
+
+const enqueueBackgroundJobDedupe = `-- name: EnqueueBackgroundJobDedupe :one
+INSERT INTO gratia.background_jobs (kind, args, max_attempts, scheduled_at, priority, dedupe_key)
+VALUES (
+    $1,
+    $2,
+    $3,
+    COALESCE($4::timestamptz, now()),
+    COALESCE($5::smallint, 0),
+    $6
+)
+ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL AND status IN ('pending','running')
+DO NOTHING
+RETURNING id, kind, args, status, attempts, max_attempts, last_error, scheduled_at, started_at, completed_at, created_at, priority, worker_id, heartbeat_at, dedupe_key
+`
+
+type EnqueueBackgroundJobDedupeParams struct {
+	Kind        string             `db:"kind" json:"kind"`
+	Args        []byte             `db:"args" json:"args"`
+	MaxAttempts int32              `db:"max_attempts" json:"maxAttempts"`
+	ScheduledAt pgtype.Timestamptz `db:"scheduled_at" json:"scheduledAt"`
+	Priority    pgtype.Int2        `db:"priority" json:"priority"`
+	DedupeKey   pgtype.Text        `db:"dedupe_key" json:"dedupeKey"`
+}
+
+// Enqueue with a dedupe_key: skips insertion (DO NOTHING) when an equivalent
+// job is already pending or running. Returns no rows (pgx.ErrNoRows) on
+// conflict, matching the partial unique index predicate.
+func (q *Queries) EnqueueBackgroundJobDedupe(ctx context.Context, arg EnqueueBackgroundJobDedupeParams) (GratiaBackgroundJob, error) {
+	row := q.db.QueryRow(ctx, enqueueBackgroundJobDedupe,
+		arg.Kind,
+		arg.Args,
+		arg.MaxAttempts,
+		arg.ScheduledAt,
+		arg.Priority,
+		arg.DedupeKey,
+	)
+	var i GratiaBackgroundJob
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Args,
+		&i.Status,
+		&i.Attempts,
+		&i.MaxAttempts,
+		&i.LastError,
+		&i.ScheduledAt,
+		&i.StartedAt,
+		&i.CompletedAt,
+		&i.CreatedAt,
+		&i.Priority,
+		&i.WorkerID,
+		&i.HeartbeatAt,
+		&i.DedupeKey,
 	)
 	return i, err
 }
@@ -741,7 +800,7 @@ func (q *Queries) FailRunningBackgroundJob(ctx context.Context, arg FailRunningB
 }
 
 const findEvalRunBackgroundJob = `-- name: FindEvalRunBackgroundJob :one
-SELECT id, kind, args, status, attempts, max_attempts, last_error, scheduled_at, started_at, completed_at, created_at, priority, worker_id, heartbeat_at
+SELECT id, kind, args, status, attempts, max_attempts, last_error, scheduled_at, started_at, completed_at, created_at, priority, worker_id, heartbeat_at, dedupe_key
 FROM gratia.background_jobs
 WHERE kind = 'EvalRunJob'
   AND status IN ('pending', 'running')
@@ -768,12 +827,13 @@ func (q *Queries) FindEvalRunBackgroundJob(ctx context.Context, runID string) (G
 		&i.Priority,
 		&i.WorkerID,
 		&i.HeartbeatAt,
+		&i.DedupeKey,
 	)
 	return i, err
 }
 
 const getBackgroundJobByID = `-- name: GetBackgroundJobByID :one
-SELECT id, kind, args, status, attempts, max_attempts, last_error, scheduled_at, started_at, completed_at, created_at, priority, worker_id, heartbeat_at FROM gratia.background_jobs WHERE id = $1
+SELECT id, kind, args, status, attempts, max_attempts, last_error, scheduled_at, started_at, completed_at, created_at, priority, worker_id, heartbeat_at, dedupe_key FROM gratia.background_jobs WHERE id = $1
 `
 
 func (q *Queries) GetBackgroundJobByID(ctx context.Context, id int64) (GratiaBackgroundJob, error) {
@@ -794,12 +854,13 @@ func (q *Queries) GetBackgroundJobByID(ctx context.Context, id int64) (GratiaBac
 		&i.Priority,
 		&i.WorkerID,
 		&i.HeartbeatAt,
+		&i.DedupeKey,
 	)
 	return i, err
 }
 
 const listBackgroundJobsAdmin = `-- name: ListBackgroundJobsAdmin :many
-SELECT id, kind, args, status, attempts, max_attempts, last_error, scheduled_at, started_at, completed_at, created_at, priority, worker_id, heartbeat_at FROM gratia.background_jobs
+SELECT id, kind, args, status, attempts, max_attempts, last_error, scheduled_at, started_at, completed_at, created_at, priority, worker_id, heartbeat_at, dedupe_key FROM gratia.background_jobs
 WHERE (
     $1::text IS NULL
     OR $1::text = ''
@@ -861,6 +922,7 @@ func (q *Queries) ListBackgroundJobsAdmin(ctx context.Context, arg ListBackgroun
 			&i.Priority,
 			&i.WorkerID,
 			&i.HeartbeatAt,
+			&i.DedupeKey,
 		); err != nil {
 			return nil, err
 		}

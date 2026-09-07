@@ -53,9 +53,11 @@ func enqueueExtractEntitiesJob(
 	graphKnowledgeID, sourceKnowledgeID, chunkID uuid.UUID,
 ) error {
 	// Pass the struct; jobqueue.Enqueue marshals args itself (do not pre-Marshal).
-	return jobqueue.Enqueue(ctx, q, extractEntitiesJobKind, extractEntitiesJobPayload{
+	// Dedupe per (graph, chunk): a concurrent reindex of the same collection
+	// must not extract the same chunk twice.
+	return jobqueue.EnqueueWithOpts(ctx, q, extractEntitiesJobKind, extractEntitiesJobPayload{
 		GraphKnowledgeID:  graphKnowledgeID,
 		SourceKnowledgeID: sourceKnowledgeID,
 		ChunkID:           chunkID,
-	}, 5)
+	}, 5, jobqueue.EnqueueOpts{DedupeKey: "extract:" + graphKnowledgeID.String() + ":" + chunkID.String()})
 }

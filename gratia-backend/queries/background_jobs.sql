@@ -9,6 +9,23 @@ VALUES (
 )
 RETURNING *;
 
+-- name: EnqueueBackgroundJobDedupe :one
+-- Enqueue with a dedupe_key: skips insertion (DO NOTHING) when an equivalent
+-- job is already pending or running. Returns no rows (pgx.ErrNoRows) on
+-- conflict, matching the partial unique index predicate.
+INSERT INTO gratia.background_jobs (kind, args, max_attempts, scheduled_at, priority, dedupe_key)
+VALUES (
+    $1,
+    $2,
+    $3,
+    COALESCE(sqlc.narg('scheduled_at')::timestamptz, now()),
+    COALESCE(sqlc.narg('priority')::smallint, 0),
+    sqlc.narg('dedupe_key')
+)
+ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL AND status IN ('pending','running')
+DO NOTHING
+RETURNING *;
+
 -- name: ClaimNextBackgroundJob :one
 UPDATE gratia.background_jobs
 SET status = 'running',

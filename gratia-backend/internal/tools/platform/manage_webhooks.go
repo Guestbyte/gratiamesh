@@ -823,9 +823,9 @@ func actionRetryWebhookOutboundDelivery(ctx context.Context, queries *db.Queries
 	if err != nil {
 		return "", err
 	}
-	if err := jobqueue.Enqueue(ctx, queries, jobqueue.KindWebhookDelivery, map[string]uuid.UUID{
+	if err := jobqueue.EnqueueWithOpts(ctx, queries, jobqueue.KindWebhookDelivery, map[string]uuid.UUID{
 		"delivery_id": delivery.ID,
-	}, sub.MaxAttempts); err != nil {
+	}, sub.MaxAttempts, jobqueue.EnqueueOpts{DedupeKey: "webhook:" + delivery.ID.String()}); err != nil {
 		return "", err
 	}
 	audit.Record(ctx, queries, audit.Event{
