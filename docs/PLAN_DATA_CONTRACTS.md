@@ -1,107 +1,117 @@
 # Plan: Data Contracts en GratiaMesh
 
-> **Estado:** Plan de diseño + especificación técnica (borrador).
-> **Origen:** 2026-09-07 · análisis del artículo "The Death of Traditional ETL: How AI Agents Are Rewriting Data Engineering" (Rotimi Ademola, 2026-03) — *context data products* y *data contracts as code*.
-> **Relación con otros planes:** [`OWL.md`](OWL.md) §10 (ontología plataforma vs dominio; CDM) · [`DATA_AGENT_PLAN.md`](DATA_AGENT_PLAN.md) (Gold/medallion, FASE 2) · [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) (enforcement) · [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md) (gate de calidad del agente) · [`PLAN_KNOWLEDGE_DISCOVERY.md`](PLAN_KNOWLEDGE_DISCOVERY.md) (I1–I4) · migración **`00047_gold_catalog.sql`** · `internal/dataagent/` (FASE 0).
+> **Estado:** Plan de diseño + especificación técnica (borrador).  
+> **Última validación:** 2026-09-07 (relectura cruzada vs mig `00030`/`00045`–`00047`, `internal/discovery/promote.go`, `PLAN_KNOWLEDGE_DISCOVERY.md` I1–I4 ✅ / I4+ ⬜, UI real).  
+> **Origen:** análisis del artículo "The Death of Traditional ETL…" (Rotimi Ademola, 2026-03) — *context data products* y *data contracts as code*.  
+> **Relación:** [`OWL.md`](OWL.md) §10 · [`DATA_AGENT_PLAN.md`](DATA_AGENT_PLAN.md) · [`PLAN_KNOWLEDGE_DISCOVERY.md`](PLAN_KNOWLEDGE_DISCOVERY.md) (**este plan elabora su §8 Fase B “Quality signals”**) · [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) · [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md).
+
+---
+
+## 0. Validación (2026-09-07) — qué se corrige respecto al borrador anterior
+
+| Hallazgo | Impacto en el plan |
+|----------|--------------------|
+| **Promote ya escribe `production` directo** (`discovery.promoteDataProduct` / `promoteGlossary`) | El gate "Certify" **no es UI nueva aislada**: se engancha en `PromoteFinding` + endpoint de re-certify. Hoy "production" es claim al validar finding, sin checks de calidad. |
+| **No existe UI `/v2/manage/data-products`** | La superficie UI real es: **bandeja Data Intelligence del knowledge** + **bind en Agents** (+ futuro catalog del knowledge). No inventar CRUD DP como prerequisito. |
+| **CDM Parquet/`manifest.json` = I4+ ⬜** (`PLAN_KNOWLEDGE_DISCOVERY`) | El plan **no** puede asumir DuckDB-over-Parquet en MVP. `QualityCheckJob` V1 = checks **metadata/PG**; V2 = Parquet tras `PublishCatalogSnapshotJob`. |
+| **`lookup_definition` = I4+ ⬜** | Enforcement de glosario: diseñado, **no implementado**. No marcar como ✅. |
+| **Linaje JSONB + tabla `data_lineage`** era duplicado | MVP: **solo tabla** `data_lineage`. Sin columna JSONB redundante. |
+| **Paquetes inventados** (`internal/datacontract/`, `internal/dataproducts/` inexistentes) | Extender `internal/discovery/` + helpers en paquete nuevo mínimo `internal/dataproducts/` solo si hace falta; no crear motor paralelo. |
+| **SLA como tipo de calidad en MVP** | Diferir. Contract clásico MVP = **freshness / completeness / validity**. SLA → Fase B+ o FinOps. |
+| **Este plan vs Discovery §8 Fase B** | No es track paralelo: **es la especificación** de “Quality signals en DP (freshness, null_rate)” ya anticipada allí. |
+
+**Veredicto:** dirección correcta (DP = contract; no tocar eval datasets). Ajustes de alcance y orden abajo. Taxonomía A/B/C se mantiene.
 
 ---
 
 ## 1. Taxonomía: qué es (y qué no es) un "data contract"
 
-El término se usa para tres cosas distintas. GratiaMesh debe nombrarlas por separado para no confundir mecanismos.
+| # | Concepto | Pregunta | Dónde vive hoy | Estado |
+|---|----------|----------|----------------|--------|
+| **A** | Retorno estructurado | ¿Cómo parseo tool/agente/LLM? | tools schemas, `attempt_completion`, jueces eval, `/v1/responses` | ✅ |
+| **B** | **Data contract** | ¿Qué garantizo del **dato** (schema, calidad, owner, lineage, versión)? | `data_products` + `glossary` + discovery promote — **sin quality_rules ni gate real** | 🟡 |
+| **C** | Gate de calidad del agente | ¿El agente responde bien? | Eval suites + ARS + guardrails | ✅ |
 
-| # | Concepto | Pregunta que responde | Dónde vive hoy en GM | Estado |
-|---|----------|----------------------|----------------------|--------|
-| **A** | **Retorno estructurado** (structured output) | ¿Cómo **serializo/parseo** el resultado de un tool/agente/LLM? | `attempt_completion` + `result`, schemas de tools, jueces eval, `/v1/responses` structured output, `response_format` | ✅ implementado |
-| **B** | **Data contract** (el del artículo) | ¿Qué **garantizo del dato** a lo largo del tiempo: schema, calidad, owner, lineage, versionado? | Gold (`data_products`/`glossary`) + CDM (`manifest.json`) + `data_agent_schemas` — **dispersos**, sin objeto "contract" único | 🟡 parcial (schema base; calidad/SLA/gate por hacer) |
-| **C** | **Gate de calidad del agente** | ¿El **comportamiento/respuesta del agente** cumple expectativas? | Eval suites + ARS + guardrails (`require_rag_citation`, `spend_cap`,…) | ✅ robusto |
+**Definición operativa:**
 
-**Conclusión clave:** en GratiaMesh, un "data contract" **no es** un control de retorno estructurado (A). A es la **herramienta** con la que se validan los datos; el data contract (B) es el **objeto de gobierno del dato en sí**, consumido por muchos agentes. C (gate del agente) se apoya en A y B, pero no los sustituye.
+> En GratiaMesh, **el data contract IS el `data_products` (Gold)** enriquecido con reglas de calidad versionables, lineage auditables y un gate de promoción a `production` que deja de ser un claim. No es una tabla nueva “contracts” ni un control de structured output.
 
-**Definición operativa de data contract en GM:**
+### 1.1 Desambiguación: "dataset" vs "data contract"
 
-> Objeto versionado que declara, para un artefacto de datos: **schema**, **reglas de calidad** (freshness, completitud, validez, SLA), **owner**, **lineage**, **PII/seguridad**, y **status de gobernanza** (`draft → in_review → production → deprecated`). Es "contract as code": exportable, auditable, y **gateable** antes de promocionar a `production`.
-
-### 1.1 Desambiguación: "dataset" vs "data contract" (qué se abandona y qué no)
-
-En GratiaMesh conviven **cuatro acepciones** de "dataset/activo". El data contract aplica solo a una; las demás **se mantienen intactas**. No se abandona la gestión de datasets de evaluación.
-
-| Concepto | Artefacto | Pregunta que responde | ¿Lo toca el plan? |
-|----------|-----------|----------------------|--------------------|
-| **Eval dataset** | `eval_datasets` + `eval_dataset_versions` + `eval_dataset_rows` (mig `00072–00075`) | ¿El **agente** responde bien? (casos `query`+`expected_behavior` para suites/judges) | ❌ Intacto — capa C |
-| **Golden dataset** | `fixtures/golden/` + `PLAN_GOLDEN_DATASETS.md` | ¿El **retrieval** recupera bien? (`precision@k`; importable a eval datasets) | ❌ Intacto |
-| **Data product (Gold)** | `data_products` + `glossary` + `pii_registry` (mig `00047`) | ¿El **dato** que los agentes consumen está certificado y sano? | ✅ **Este es el data contract** (capa B) |
-| **Data agent source** | `data_agents` → Parquet/CSV/knowledge (mig `00030`) | ¿Con qué **dataset local** responde el data agent? | ✅ Indirecto: bind recomendado a DP `production`; DP `failed` → no boot |
-
-Relación (capas, no alternativas):
+| Concepto | Artefacto | ¿Lo toca el plan? |
+|----------|-----------|-------------------|
+| **Eval dataset** | `eval_datasets`… (00072–00075) | ❌ Intacto — capa C |
+| **Golden dataset** | `fixtures/golden/` | ❌ Intacto |
+| **Data product (Gold)** | `data_products` + `glossary` + `pii_registry` (00047) | ✅ **Este es el contract** |
+| **Data agent source** | `data_agents` Parquet/CSV/knowledge (00030) | ✅ Indirecto (solo cuando el source esté ligado a un DP) |
 
 ```text
-Capa C  eval datasets + goldens          →  "¿el agente cumple expectativas?"   (se valida el agente)
-Capa B  data products (el contract)      →  "¿el dato es fiable?"               (se gobierna el dato)
-Ejec.   data agent (Parquet/CDM)         →  "responde con datos certificados"
+Capa C  eval datasets + goldens     →  ¿el agente cumple?
+Capa B  data_products (contract)   →  ¿el dato es fiable?
+Ejec.   data agent / RAG           →  consume catálogo certificado
 ```
 
-El plan **refuerza** la capa `data_products` (calidad + gate + evidencia); **no** renombra, sustituye ni abandona los eval/golden datasets.
+---
+
+## 2. Inventario real (post-validación)
+
+### 2.1 Ya existe
+
+| Pieza | Dónde | Notas |
+|-------|-------|-------|
+| `data_products` / `glossary` / `pii_registry` | `00047` | kinds + owner + formula/grain/anchors; **sin** quality_rules |
+| Bind agente | `00047` + `UpdateAgentCatalogBindings` | **Sin** check de status `production` al bind |
+| Discovery I1–I4 | `00045`–`00047`, `internal/discovery/` | Validate finding → `PromoteFinding` → **status=`production` inmediato** |
+| List production DPs | `ListProductionDataProductsByKnowledge` | Filtra `production\|published` en lectura catalog |
+| Data agent schemas | `00030` | Drift al boot del data agent (schema detectado) |
+| Alertas discovery | `alerts.MaybeDiscoveryFindingDataProduct` | Finding, no calidad del DP |
+
+### 2.2 No existe / overclaimed antes
+
+| Pieza | Estado real |
+|-------|-------------|
+| `quality_rules` / `validation_status` | ⬜ |
+| Gate real antes de `production` | ⬜ (promote salta checks) |
+| `data_lineage` | ⬜ (diseñado en DATA_AGENT_PLAN; sin mig) |
+| `data_product_reconciliations` | ⬜ companion |
+| `PublishCatalogSnapshotJob` + `manifest.json` | ⬜ I4+ |
+| `lookup_definition` | ⬜ I4+ |
+| UI CRUD `/data-products` | ⬜ — UI = bandeja knowledge + bind agents |
+
+### 2.3 Brechas (prioridad)
+
+| # | Brecha | Ítem |
+|---|--------|------|
+| **B0** | Promote → `production` sin checks (métrica sin grain, sin owner, sin quality) | I2 |
+| **B1** | No hay `quality_rules` como datos | I1 |
+| **B2** | Bind agente acepta cualquier UUID de DP (incl. draft si se insertara) | I5 |
+| **B3** | Sin lineage auditable | I3 |
+| **B4** | Sin job periódico de calidad (y sin Parquet aún) | I4 (V1 metadata) |
+| **B5** | Reconciliación vs fuente externa | I6 (Fase C) |
 
 ---
 
-## 2. Qué existe ya (inventario real)
+## 3. Diseño del objeto
 
-### 2.1 Tablas y bindings ya en migraciones
-
-| Pieza | Dónde | Estado | Notas |
-|-------|-------|--------|-------|
-| `data_products` | `00047_gold_catalog.sql` | ✅ tabla | `kind` incluye `entity|event|metric|relationship|rule|tabular|document`; `owner_function`; `formula`/`grain`/`anchors`; `pii_handling`; `UNIQUE (name, version)` |
-| `glossary` | `00047` | ✅ tabla | `UNIQUE (term)`; status `draft→in_review→production→deprecated`; `owner_function` |
-| `pii_registry` | `00047` | ✅ tabla | scope check knowledge/data_product; `handling` allow/mask/redact/block |
-| Bind agente | `00047` | ✅ | `agents.data_product_ids`, `agents.glossary_ids` (solo `production` en diseño) |
-| `data_agents` + `data_agent_schemas` + `data_agent_invocations` | `00030_data_agents.sql` | ✅ | Schema detectado al boot; **drift detection native**: si no coincide, `status='failed'` |
-| `data_lineage` | ❌ **no existe** | ⬜ | Diseñada en `DATA_AGENT_PLAN.md` FASE 2 (§4.2.3) pero **sin migración** |
-| `data_product_reconciliations` | ❌ **no existe** | ⬜ | Companion opcional (OWL §10.4 / DATA_AGENT_PLAN §4.2.3); convierte "certified" en dato queryable |
-| Discovery I1–I4 | `00046_discovery_tables.sql` + `00047` | ✅ | `discovery_profiles`, promoción a `data_products` con `promoted_to` |
-| Evaluation | `00072–00079` | ✅ | Datasets/suites/runs; judges; compare; schedule; soft+hard gate (409) |
-| Guardrails | `00031`–`00032`, `00085`; `internal/guardrails` | ✅ | `token_quota`, `spend_cap`, `max_retries`, `require_rag_citation`, `alert_rules` |
-
-### 2.2 Brechas reales (ordenadas por impacto)
-
-| # | Brecha | Impacto | Ítem propuesto |
-|---|--------|---------|----------------|
-| **B1** | **Reglas de calidad del dato (freshness/completitud/validez/SLA) no existen como datos** → el "contract" no declara calidad | El article: los agentes solo pueden enforce lo que se articula como contrato. Sin `quality_rules` no hay contract. | Añadir `quality_rules` a `data_products` + `internal/datacontract/` |
-| **B2** | **No hay gate "contract as code"**: promocionar a `production` no ejecuta validación de calidad/drift | Sin gate, "production" es un claim, no una propiedad verificada | Validación pre-promotion + `data_product_reconciliations` |
-| **B3** | **No existe `data_lineage`** (tabla diseñada, sin migración) | Linaje = parte del contract (ens/auditabilidad) | Migración `data_lineage` OpenLineage-compatible |
-| **B4** | **Bind `data_product_ids` sin enforcement de status `production`** | Un agente puede ligarse a un DP en `draft` → contamina respuestas | Validar en `UpdateAgent` / CRUD DP |
-| **B5** | **La calidad del dato no alimenta alertas/eval** | El drift/calidad baja no dispara packs de alertas ni soft-gate | Enchufar `quality_rules` a `alert_rules` + eval |
-
----
-
-## 3. Diseño del objeto Data Contract
-
-### 3.1 Modelo (extends `data_products`)
-
-Un data contract = el `data_products` de `00047` **+** `quality_rules` (nuevo) **+** `data_lineage` (nuevo) **+** `data_product_reconciliations` (nuevo). No se crea otra tabla "contract": **`data_products` ES el contract**, con campos de calidad añadidos.
+### 3.1 Modelo (extends `data_products` — sin duplicar lineage)
 
 ```sql
--- Migración NNNNN_data_contracts.sql (borrador)
+-- Migración NNNNN_data_contracts.sql (borrador post-validación)
 
--- 1. Reglas de calidad del dato (el "quality contract")
 ALTER TABLE gratia.data_products
     ADD COLUMN IF NOT EXISTS quality_rules JSONB NOT NULL DEFAULT '[]'::jsonb;
 -- [{
 --   "id": "freshness_daily",
---   "type": "freshness",          -- freshness | completeness | validity | sla
+--   "type": "freshness",       -- freshness | completeness | validity  (sla = diferido)
 --   "enabled": true,
 --   "config": {
---     "max_age_hours": 24,          -- freshness
---     "required_columns": ["amount"],  -- completeness
---     "validity_sql": "amount >= 0",   -- validity (SELECT only, guardrails validator)
---     "sla_target_p95_ms": 500       -- sla
+--     "max_age_hours": 24,                 -- freshness (vs knowledge last sync / DP.updated_at / source mtime)
+--     "required_columns": ["amount"],      -- completeness
+--     "max_null_ratio": 0.05,              -- completeness
+--     "validity_sql": "amount >= 0"        -- validity: SOLO si hay source queryable (sql_query / parquet); SELECT-only
 --   },
---   "on_violation": "fail" | "warn",
+--   "on_violation": "fail" | "warn"
 -- }]
-
-ALTER TABLE gratia.data_products
-    ADD COLUMN IF NOT EXISTS lineage JSONB NOT NULL DEFAULT '[]'::jsonb;
--- [{"from": "knowledge_001", "to": "data_product_001", "transform": "aggregation"}]
 
 ALTER TABLE gratia.data_products
     ADD COLUMN IF NOT EXISTS last_checked_at TIMESTAMPTZ;
@@ -109,19 +119,19 @@ ALTER TABLE gratia.data_products
     ADD COLUMN IF NOT EXISTS validation_status TEXT NOT NULL DEFAULT 'unknown'
         CHECK (validation_status IN ('unknown', 'passed', 'failed', 'degraded'));
 
--- 2. Linaje formal (OpenLineage-compatible, V1 = persistencia, V2 = grafo)
+-- Linaje formal (única fuente; NO columna lineage JSONB en MVP)
 CREATE TABLE IF NOT EXISTS gratia.data_lineage (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     data_product_id UUID NOT NULL REFERENCES gratia.data_products(id) ON DELETE CASCADE,
-    source_type     TEXT NOT NULL,        -- 'knowledge' | 'data_product' | 'datasource' | 'external'
+    source_type     TEXT NOT NULL,  -- knowledge | data_product | datasource | discovery_finding | external
     source_id       UUID,
-    source_name     TEXT,                 -- readable fallback si source_id es NULL
-    transform       TEXT,                 -- descripción del transform
+    source_name     TEXT,
+    transform       TEXT,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS data_lineage_dp_idx ON gratia.data_lineage (data_product_id);
 
--- 3. Reconciliación vs fuente de verdad externa (convierte "certified" en dato)
+-- Companion (Fase C)
 CREATE TABLE IF NOT EXISTS gratia.data_product_reconciliations (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     data_product_id UUID NOT NULL REFERENCES gratia.data_products(id) ON DELETE CASCADE,
@@ -131,124 +141,164 @@ CREATE TABLE IF NOT EXISTS gratia.data_product_reconciliations (
     errors          JSONB NOT NULL DEFAULT '[]'::jsonb,
     notes           TEXT
 );
-CREATE INDEX IF NOT EXISTS data_product_reconciliations_dp_idx
-    ON gratia.data_product_reconciliations (data_product_id, checked_at DESC);
 ```
 
-> **C4b constraint:** se mantiene PostgreSQL único + Parquet CDM. No se introduce runtime OWL/SPARQL (decisión ya cerrada en `OWL.md` §10.5 / `DATA_AGENT_PLAN.md` §9.7).
+### 3.2 Gate de promoción (dónde vive de verdad)
 
-### 3.2 El contract como artefacto (CDM reconciliation)
-
-`OWL.md` §10.7 ya define el CDM como capa de intercambio. Con esto, el **contract completo** de un DP `production` es:
+Hoy:
 
 ```text
-gold/{dp_name}/v{semver}.parquet   <- datos (CDM)
-gold/{dp_name}/manifest.json       <- schema/version/grain/owner/formula (ya diseñado)
-+ data_products.quality_rules       <- calidad (nuevo)
-+ data_lineage + reconciliations    <- linaje + evidencia de certificación (nuevo)
+Finding validated → PromoteFinding → data_products.status = 'production'
 ```
 
-Export/import (#12 GitOps) serializa este paquete; import valida contra el mismo gate.
-
-### 3.3 Status y gate ("contract as code")
-
-Flujo de gobernanza (extiende `OWL.md` §10 / `DATA_AGENT_PLAN.md` FASE 2):
+Objetivo:
 
 ```text
-draft → in_review → production        (vía "Certify" en UI; o LLM-assisted sugiere, humano certifica)
-          │
-          ▼
-   Gate de promoción (nuevo): "Certify" ejecuta:
-     1. Existe schema + manifest (probe)
-     2. Si kind=metric: formula + grain + anchors + owner_function no vacíos   [ya diseñado]
-     3. quality_rules presentes y validables
-     4. Reconciliación previa (si source externo) = passed   (opt-in)
-     5. Sin bloqueos PII pendientes  (pii_registry con handling != block conflictivo)
-   → si falla: no se promociona; se devuelve lista de incumplimientos
-   → si pasa: status='production', se registra data_lineage, se re-valida el bind
+Finding validated
+  → PromoteFinding
+       1. Insert/Upsert DP con status = 'in_review' (o 'suggested')  -- cambio de comportamiento
+       2. Run CertifyGate(dp):
+            - kind=metric ⇒ formula + grain + anchors + owner_function
+            - quality_rules no vacío (mínimo 1 regla freshness o completeness)  -- configurable
+            - PII handling coherente si hay pii_registry ligado
+            - (opt-in) última reconciliación = passed
+       3a. Gate OK  → status='production', validation_status='passed', INSERT data_lineage
+       3b. Gate FAIL → status queda 'in_review'; API/UI devuelve checklist de incumplimientos
+  → Admin corrige en panel finding/DP → "Certify" / re-validate
 ```
 
-**Enforcement mínimo (coherente con OWL §10.4):**
-- Bind `agent.data_product_ids` **solo admite** DP `status='production'` → validation en `UpdateAgent` (B4).
-- Tool de glosario `lookup_definition` devuelve solo filas `glossary` + DP `production` (ya diseñado en DATA_AGENT_PLAN §4.5).
-- Al boot de un data agent: si `validation_status != 'passed'` → no arranca (o avisa), igual que el drift detection existente en `data_agent_schemas`.
+**Compat:** tratar `published` como alias de `production` en lecturas (ya en `ListProduction…`).  
+**Glosario:** mismo patrón — no auto-`production` sin definición no vacía + owner (mínimo).
+
+Código: extender `internal/discovery/promote.go` + helper `CertifyGate` (mismo paquete o `internal/dataproducts/gate.go`).
+
+### 3.3 CDM (no bloquear MVP)
+
+```text
+MVP contract (PG only):
+  data_products + quality_rules + validation_status + data_lineage
+
+I4+ / vertical data agent:
+  gold/{dp}/v{semver}.parquet + manifest.json   ← PublishCatalogSnapshotJob
+  QualityCheckJob V2 puede entonces correr validity/completeness sobre Parquet
+```
 
 ---
 
-## 4. Enforcement runtime (cómo se aplica)
+## 4. Enforcement runtime
 
-### 4.1 Validación periódica (job)
+### 4.1 `QualityCheckJob` — dos versiones
 
-Nuevo `QualityCheckJob` (patrón `background_jobs`):
+| Versión | Dependencia | Qué chequea |
+|---------|-------------|-------------|
+| **V1 (Fase B)** | Solo PG + knowledge metadata | Freshness (`max_age` vs `knowledge` last sync / `updated_at`); completeness si `source_config` declara columnas; **no** DuckDB |
+| **V2 (post I4+)** | `PublishCatalogSnapshot` | Completeness/validity sobre Parquet con DuckDB read-only (hardening DATA_AGENT_PLAN §2.6.2) |
 
-| Campo | Propuesta |
-|-------|-----------|
-| Frecuencia | Per-DP configurable (`quality_rules[].config.schedule`), default diario |
-| Qué hace | Ejecuta cada rule sobre el Parquet CDM (DuckDB read-only, mismos flags hardening de `DATA_AGENT_PLAN` §2.6.2): freshness (mtime/age), completeness (columnas no nulas %), validity (SQL SELECT-only), sla (latencia de query p95) |
-| Salida | `validation_status` = passed/failed/degraded + `last_checked_at` + `data_product_reconciliations` si procede |
-| Alerta | Plug en `alert_rules` (mig `00085`): ej. kind `data_quality`, attach_to data_product → email a `owner_function` |
+Alertas: kind `data_quality` en `alert_rules` (00085) → email a `owner_function` / admin.
 
-### 4.2 Integración con gate de agente (C)
+### 4.2 Bind agente (I5)
 
-- **Soft gate** (como eval): un agente con DP `validation_status=failed` → `evalWarning`-like en GET/PUT del agente.
-- **Hard loss prevention** (opcional, `app_settings`): `data_contract_enforce` = block si el DP bound está `failed` y el run toca ese DP.
-- Buddy con `plan_agent_eval`: `QualityCheckJob` y eval periódico comparten alertas de regresión (S1 de eval backlog).
+En `UpdateAgent` / `UpdateAgentCatalogBindings`:
 
-### 4.3 Structured output (A) como herramienta de validación
+- Cada `data_product_id` debe existir y `status IN ('production','published')`.
+- Soft warn si `validation_status='failed'` (mismo patrón que eval soft gate).
+- Hard block opcional vía `app_settings.data_contract_enforce`.
 
-No se duplica: el validador/parseo de results ya existe (`attempt_completion` result, jueces, `/v1/responses`). El contract **usa** A para validar validity SQL y reconciliación, no se rediseña.
+Data agent boot: **solo** si el data agent está ligado a un DP (hoy muchos usan parquet/csv directo — no romper ese path).
+
+### 4.3 No rehacer capa A
+
+Structured output / judges / SQL validator existentes se **reutilizan** para `validity_sql` cuando haya source queryable. No nuevo motor de parseo.
 
 ---
 
-## 5. Backlog — matriz repo
+## 5. UI admin — qué cambia de verdad
 
-> Formato según `AGENTS.md` §14. Sin estimaciones temporales.
+| Pantalla existente | Cambio |
+|--------------------|--------|
+| **Knowledge → Data Intelligence (bandeja findings)** | Al Validate/Certify: si gate falla, modal/lista de incumplimientos (falta grain, falta freshness rule, etc.). Badge `in_review` vs `production` en el finding promovido. |
+| **Knowledge → Catalog** (`GET …/catalog`) | Mostrar `validation_status` + última check; link a lineage. |
+| **Agents (bind `data_product_ids`)** | Picker solo `production`; warning si DP `failed`/`degraded`. |
+| **Operate → Alerts** | Pack/reglas `data_quality` (Fase B). |
+| **Nueva página CRUD data-products** | **No requerida en MVP.** Opcional post-MVP si hace falta editar quality_rules fuera de la bandeja. |
+
+Eval datasets (`/v2/operate/eval-*`) **sin cambios**.
+
+---
+
+## 6. Fases de implementación (ajustadas)
+
+> Formato `AGENTS.md` §14. Sin estimaciones temporales.
+
+### Fase A — Gate real + schema de calidad (MVP contract)
 
 | Ítem | Complejidad | ~LOC | Riesgo | Superficie | Verificación |
 |------|-------------|------|--------|------------|--------------|
-| **I1 — `quality_rules` + `validation_status` + `lineage` en `data_products`** | `M` | ~250 backend + ~60 SQL | medio (schema; no tocar retrieval) | `migrations/NNNNN`, `queries/data_products.sql`, `internal/dataproducts/` | `make sqlc-generate`; unit test: DP con `quality_rules` sin freshness no certifica |
-| **I2 — Gate de promoción "Certify"** | `M` | ~300 backend | medio (flujo de status; compat con `published` legacy) | `internal/dataproducts/service.go`, handlers, UI `data-products` | E2E: DP con metric sin `grain` → no pasa a production; con todo → production + lineage |
-| **I3 — `data_lineage` tabla + registro en refresh/promote** | `S`–`M` | ~150 backend + ~40 SQL | bajo | migración, `dataproducts`, endpoint `GET /data-products/{id}/lineage` | OpenLineage JSON importable; row por refresh |
-| **I4 — `QualityCheckJob` + plug en `alert_rules`** | `M`–`L` | ~400 backend | medio (concurrencia worker; DuckDB read-only) | `internal/jobs/worker_quality_check.go`, `internal/guardrails` o `alerts` | job marca `failed`; `alert_firings` emite a email; test adversarial con Parquet corrupto |
-| **I5 — Enforcement bind `production` + `validation_status` en boot de data agent** | `S`–`M` | ~200 backend | medio (regresión bind agente) | handlers agents, `dataagent` boot | 2 usuarios: DP draft → bind rechazado; DP failed → no boot |
-| **I6 — `data_product_reconciliations` (companion)** | `M` | ~150 backend + ~40 SQL | bajo | migración, `dataproducts` | reconciliación failed bloquea Certify (opt-in) |
+| **I1 · `quality_rules` + `validation_status` + mig** | `M` | ~200 BE + ~50 SQL | medio | mig, `queries/gold_catalog.sql`, sqlc | `make sqlc-generate`; insert DP con rules |
+| **I3 · tabla `data_lineage` + write en promote** | `S` | ~120 BE + ~40 SQL | bajo | mig, `discovery/promote.go`, `GET …/lineage` | promote crea 1 fila lineage |
+| **I2 · CertifyGate en `PromoteFinding` + re-certify API** | `M` | ~350 BE + UI bandeja | **alto** (cambia semántica: ya no auto-production ciego) | `discovery/promote.go`, handlers discovery, knowledge UI | métrica sin grain → `in_review` + checklist; con todo → `production` |
 
-**Fase A (MVP contract):** I1 + I2 + I3 → el contract existe y se puede gatear.
-**Fase B (calidad operativa):** I4 + I5 → calidad se enforcea y alerta.
-**Fase C (evidencia de certificación):** I6 → "certified" es dato queryable.
+**Orden:** I1 → I3 → I2 (I2 consume columns + lineage).  
+**Cierra:** B0, B1, B3.
 
----
+### Fase B — Enforce + calidad operativa (sin depender de Parquet)
 
-## 6. Riesgos y anti-patterns (coherentes con PRODUCT_STRATEGY)
+| Ítem | Complejidad | ~LOC | Riesgo | Superficie | Verificación |
+|------|-------------|------|--------|------------|--------------|
+| **I5 · Bind solo `production` + soft warn `validation_status`** | `S`–`M` | ~150 BE + UI agents | medio | `handlers/agents.go`, agents UI | draft UUID → 400; failed → warning |
+| **I4 · `QualityCheckJob` V1 (metadata) + `alert_rules` data_quality** | `M` | ~300 BE | medio | `jobs/worker_quality_check.go`, alerts | freshness vencida → `failed` + firing |
 
-- ❌ **No** construir un "contract engine" separado (motor de reglas propio) — se reutiliza `internal/guardrails` + `alert_rules` + eval.
-- ❌ **No** meter runtime OWL/SPARQL — decisión C4b cerrada.
-- ❌ **No** convertir `quality_rules` en un DSL gigante — JSONB declarativo, validadores read-only.
-- ⚠️ **No duplicar** structured output (A): el contract usa jueces/validadores existentes.
-- ⚠️ **Compat status `published`** (legacy `00047`) → tratar como alias de `production` en el gate (ya previsto en OWL/DATA_AGENT_PLAN).
-- ⚠️ **Reconciliación no debe bloquear MVP**: solo bloquea Certify si el admin la activa.
-- ⚠️ Un DP con `source_type='sql_query'` sobre datasource externo: aplicar hardening de sesión `readonly+autocommit+statement_timeout` (DATA_AGENT_PLAN §4.3.1) en `QualityCheckJob`.
+**Cierra:** B2, B4 (V1).  
+**I4 V2 (DuckDB/Parquet):** bloqueado por I4+ discovery (`PublishCatalogSnapshot`) — trackear como dependencia, no en esta fase.
 
----
+### Fase C — Evidencia de certificación (companion)
 
-## 7. Relación con el artículo (resumen accionable)
+| Ítem | Complejidad | ~LOC | Riesgo | Superficie | Verificación |
+|------|-------------|------|--------|------------|--------------|
+| **I6 · `data_product_reconciliations`** | `M` | ~150 BE + ~40 SQL | bajo | mig, dataproducts | failed bloquea Certify solo si opt-in |
 
-| Claim del artículo | Traducción a GM |
-|--------------------|-----------------|
-| "Context Data Products: structured context, embeddings, metadata, vectors que los agentes consumen" | Ya es el core: RAG híbrido + Gold + Data Intelligence. El contract les añade **calidad declarada**, no solo metadata |
-| "Data contracts as code: schemas, quality rules y SLAs programáticos" | **Es el gap B1/B2** → este plan: `quality_rules` + gate Certify + `QualityCheckJob` |
-| "Los agentes solo pueden enforce lo que los ingenieros articulan como contrato" | El contrato mínimo ya está: "no afirmar sin fila `production`" (lookup_definition). Ahora se le añade "no consumir dato sin calidad contratada" |
-| "Reconcile vs fuente de verdad" | `data_product_reconciliations` (I6): convierte "certified" en propiedad verificable |
-| "Autonomía self-healing" | GM no vende autonomía L4: detecta degradación (alertas) y exige humano validador (gate) — L2 gobernada |
+### Resumen
+
+| Fase | Complejidad | ~LOC | Riesgo | Entrega |
+|------|-------------|------|--------|---------|
+| **A** | `M` | ~720 BE + UI bandeja | alto en I2 (semántica promote) | Contract gateable en discovery |
+| **B** | `M` | ~450 BE | medio | Bind + freshness alerts |
+| **C** | `M` | ~190 BE | bajo | Reconciliación queryable |
+
+**Dependencias externas:** I4 V2 y CDM → `PLAN_KNOWLEDGE_DISCOVERY` I4+; `lookup_definition` → I4+ (no bloquea A/B).
 
 ---
 
-## 8. Estado
+## 7. Riesgos y anti-patterns
+
+- ❌ Motor “contract” separado de discovery/Gold.
+- ❌ Asumir Parquet/CDM en MVP.
+- ❌ Nueva UI CRUD data-products como prerequisito.
+- ❌ Linaje duplicado (JSONB + tabla).
+- ❌ Autonomía L4 / self-heal sin humano (sigue L2: alerta + gate).
+- ⚠️ **Breaking soft:** findings que hoy pasan a `production` sin grain pasarán a `in_review` — documentar en release notes; migrar DPs existentes con `validation_status=unknown` y no re-gatear en masa salvo admin “Re-certify all”.
+- ⚠️ Compat `published` ≡ `production`.
+- ⚠️ Data agents con source parquet/csv **directo** (sin DP) no se rompen en I5.
+
+---
+
+## 8. Relación con el artículo
+
+| Claim | Traducción GM |
+|-------|----------------|
+| Context Data Products | Gold + RAG; contract añade **calidad declarada** |
+| Data contracts as code | `quality_rules` + CertifyGate + QualityCheckJob V1 |
+| Solo se enforce lo articulado | Hoy: promote ciego; con plan: checklist explícito |
+| Self-healing | No L4: detect + alert + humano certifica |
+
+---
+
+## 9. Estado
 
 | Pieza | Estado |
 |-------|--------|
-| Inventario de lo existente | ✅ (2026-09-07, verificado contra migraciones `00030`/`00046`/`00047`, `internal/dataagent`, `internal/guardrails`, eval) |
-| Taxonomía A/B/C | ✅ fijada (§1) |
-| Borrador schema `quality_rules`/`lineage`/`reconciliations` | 🟡 borrador (§3.1) |
-| Gate Certify + QualityCheckJob | 🟡 diseño (§3.3, §4.1) |
-| Implementación | ⬜ backlog (§5) — requiere decisión de prioridad vs `TODO.md` roadmap #9/#12 |
+| Validación vs código (2026-09-07) | ✅ §0 |
+| Taxonomía A/B/C + desambiguación datasets | ✅ |
+| Schema + gate enganchado a promote | 🟡 borrador §3 |
+| Fases A/B/C ajustadas | ✅ §6 |
+| Implementación | ⬜ — prioridad vs roadmap #9 / Discovery I4+ |
