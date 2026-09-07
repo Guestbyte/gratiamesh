@@ -37,6 +37,7 @@ type extractionConfigResponse struct {
 	ExtractionMaxRels      int        `json:"extraction_max_relationships_per_chunk"`
 	EntityEmbeddingEnabled bool       `json:"entity_embedding_enabled"`
 	EntityEmbeddingLLMID   *uuid.UUID `json:"entity_embedding_llm_id"`
+	RequireShapedTypes     bool       `json:"require_shaped_types"`
 }
 
 // GetExtractionConfig GET /api/v1/knowledge/{id}/graph/extraction-config
@@ -66,6 +67,7 @@ func GetExtractionConfig(w http.ResponseWriter, r *http.Request) {
 		ExtractionMaxEntities:  cfg.ExtractionMaxEntities,
 		ExtractionMaxRels:      cfg.ExtractionMaxRels,
 		EntityEmbeddingEnabled: cfg.EntityEmbeddingEnabled,
+		RequireShapedTypes:     cfg.RequireShapedTypes,
 	}
 	if id := strings.TrimSpace(cfg.ExtractionLLMID); id != "" {
 		if parsed, err := uuid.Parse(id); err == nil {
@@ -100,6 +102,7 @@ func PutExtractionConfig(w http.ResponseWriter, r *http.Request) {
 		ExtractionMaxRels      *int       `json:"extraction_max_relationships_per_chunk"`
 		EntityEmbeddingEnabled *bool      `json:"entity_embedding_enabled"`
 		EntityEmbeddingLLMID   *uuid.UUID `json:"entity_embedding_llm_id"`
+		RequireShapedTypes     *bool      `json:"require_shaped_types"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024)).Decode(&body); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
@@ -139,6 +142,13 @@ func PutExtractionConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.EntityEmbeddingEnabled != nil {
 		cfg.EntityEmbeddingEnabled = *body.EntityEmbeddingEnabled
+	}
+	if body.RequireShapedTypes != nil {
+		cfg.RequireShapedTypes = *body.RequireShapedTypes
+	}
+	if cfg.RequireShapedTypes && len(cfg.AllowedEntityTypes) == 0 {
+		httpx.WriteError(w, http.StatusBadRequest, "allowed_entity_types required when require_shaped_types is enabled (keeps the graph addressable for agents)")
+		return
 	}
 	if body.ExtractionLLMID != nil {
 		if *body.ExtractionLLMID == uuid.Nil {

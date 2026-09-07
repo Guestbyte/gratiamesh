@@ -45,6 +45,15 @@ type CertifyInput struct {
 	RequireReconciliationOk bool
 	LastReconciliationOk    bool
 	HasReconciliation       bool
+	// Ontology shape (agent-addressable design). When RequireOntologyShape is
+	// true, entity/relationship kinds must be addressable as typed vertices /
+	// named edges — not buried attributes or anonymous FKs.
+	RequireOntologyShape bool
+	Anchors              any
+	EntityLabel          string
+	RelType              string
+	RelSource            string
+	RelTarget            string
 }
 
 // CertifyGate runs the checklist and returns the outcome. It never throws:
@@ -146,11 +155,95 @@ func CertifyGate(in CertifyInput) GateOutcome {
 		}
 	}
 
+	if in.RequireOntologyShape {
+		shapeItems := ontologyShapeItems(in)
+		for _, it := range shapeItems {
+			if !it.Passed && it.Severity == "error" {
+				hard++
+			}
+		}
+		items = append(items, shapeItems...)
+	}
+
 	return GateOutcome{
 		Passed:       hard == 0,
 		Items:        items,
 		HardFailures: hard,
 		Warnings:     0,
+	}
+}
+
+func ontologyShapeItems(in CertifyInput) []ContractItem {
+	kind := strings.ToLower(strings.TrimSpace(in.Kind))
+	switch kind {
+	case "entity", "event":
+		label := strings.TrimSpace(in.EntityLabel)
+		if label == "" {
+			label = kind
+		}
+		return []ContractItem{{
+			Key: "ontology_shape", Label: "Ontology shape (addressable entity)",
+			Passed: true, Severity: "ok",
+			Detail: fmt.Sprintf("Typed as %q — addressable as a vertex for agent tools.", label),
+		}}
+	case "relationship":
+		rel := strings.TrimSpace(in.RelType)
+		src := strings.TrimSpace(in.RelSource)
+		tgt := strings.TrimSpace(in.RelTarget)
+		if rel != "" && src != "" && tgt != "" {
+			return []ContractItem{{
+				Key: "ontology_shape", Label: "Ontology shape (named relationship)",
+				Passed: true, Severity: "ok",
+				Detail: fmt.Sprintf("%s —[%s]→ %s", src, rel, tgt),
+			}}
+		}
+		if rel != "" && countAnchors(in.Anchors) >= 2 {
+			return []ContractItem{{
+				Key: "ontology_shape", Label: "Ontology shape (named relationship)",
+				Passed: true, Severity: "ok",
+				Detail: fmt.Sprintf("Relationship %q with anchors — named edge for agent traversal.", rel),
+			}}
+		}
+		return []ContractItem{{
+			Key: "ontology_shape", Label: "Ontology shape (named relationship)",
+			Passed: false, Severity: "error",
+			Detail: "Relationship requires a named rel_type plus source and target (or ≥2 anchors). Do not leave it as an invisible FK.",
+		}}
+	case "metric":
+		n := countAnchors(in.Anchors)
+		if n == 0 {
+			// Soft signal: do not block certification of legacy metrics.
+			return []ContractItem{{
+				Key: "ontology_shape", Label: "Ontology shape (metric anchors)",
+				Passed: true, Severity: "ok",
+				Detail: "No anchors declared — prefer entity/event anchors so agents know entry points.",
+			}}
+		}
+		return []ContractItem{{
+			Key: "ontology_shape", Label: "Ontology shape (metric anchors)",
+			Passed: true, Severity: "ok",
+			Detail: fmt.Sprintf("%d anchor(s) declared.", n),
+		}}
+	default:
+		return []ContractItem{{
+			Key: "ontology_shape", Label: "Ontology shape",
+			Passed: true, Severity: "ok",
+			Detail: "No additional shape rules for this kind.",
+		}}
+	}
+}
+
+func countAnchors(raw any) int {
+	if raw == nil {
+		return 0
+	}
+	switch v := raw.(type) {
+	case []any:
+		return len(v)
+	case []map[string]any:
+		return len(v)
+	default:
+		return 0
 	}
 }
 

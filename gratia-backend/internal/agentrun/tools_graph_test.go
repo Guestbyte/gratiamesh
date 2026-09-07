@@ -51,7 +51,7 @@ func TestBuildToolset_includesGraphTools(t *testing.T) {
 	for _, tool := range tools {
 		names[tool.Name] = true
 	}
-	for _, want := range []string{"search_graph_nodes", "traverse_graph"} {
+	for _, want := range []string{"search_graph_nodes", "get_graph_node", "traverse_graph", "describe_graph_edges"} {
 		if !names[want] {
 			t.Fatalf("missing tool %q in %v", want, names)
 		}

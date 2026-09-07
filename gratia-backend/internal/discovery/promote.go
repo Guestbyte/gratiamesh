@@ -16,7 +16,8 @@ import (
 
 // PromoteFinding materializes a validated finding into the Gold catalog and
 // returns the target row id for discovery_findings.promoted_to.
-// relationship findings are skipped (no catalog row yet).
+// Relationship findings materialize a named graph edge when knowledge is
+// source_type=graph; otherwise they are a no-op (uuid.Nil).
 func PromoteFinding(ctx context.Context, q *db.Queries, finding db.GratiaDiscoveryFinding, approvedBy uuid.NullUUID) (uuid.UUID, error) {
 	if finding.PromotedTo.Valid {
 		return finding.PromotedTo.UUID, nil
@@ -37,7 +38,7 @@ func PromoteFinding(ctx context.Context, q *db.Queries, finding db.GratiaDiscove
 	case FindingDataProductCandidate:
 		return promoteDataProduct(ctx, q, finding, payload)
 	case FindingRelationship:
-		return uuid.Nil, nil
+		return promoteRelationship(ctx, q, finding, payload)
 	default:
 		return uuid.Nil, fmt.Errorf("unsupported finding_type %q for promote", finding.FindingType)
 	}
@@ -223,6 +224,12 @@ func promoteDataProduct(ctx context.Context, q *db.Queries, finding db.GratiaDis
 		HasLinkedPii:            false,
 		RequireQualityRules:     true,
 		RequireReconciliationOk: false,
+		RequireOntologyShape:    true,
+		Anchors:                 payload["anchors"],
+		EntityLabel:             firstNonEmpty(stringField(payload, "label"), stringField(payload, "entity_label"), kind),
+		RelType:                 firstNonEmpty(stringField(payload, "rel_type"), stringField(payload, "relation")),
+		RelSource:               firstNonEmpty(stringField(payload, "source"), stringField(payload, "from")),
+		RelTarget:               firstNonEmpty(stringField(payload, "target"), stringField(payload, "to")),
 	})
 	if gate.Passed {
 		_, uerr := q.UpdateDataProductCertify(ctx, db.UpdateDataProductCertifyParams{
@@ -234,8 +241,18 @@ func promoteDataProduct(ctx context.Context, q *db.Queries, finding db.GratiaDis
 		if uerr != nil {
 			return uuid.Nil, fmt.Errorf("certify data_product: %w", uerr)
 		}
+		_ = MaybeMaterializeGraphEntity(ctx, q, finding.KnowledgeID, kind, display, row.Name)
 	}
 	return row.ID, nil
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
 }
 
 // gateOwnerFunction returns the owner string when set, else empty so the

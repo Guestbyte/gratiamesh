@@ -44,6 +44,41 @@ SELECT * FROM gratia.glossary
 WHERE knowledge_id = $1 AND status = 'production'
 ORDER BY term ASC;
 
+-- name: ListProductionGlossary :many
+SELECT * FROM gratia.glossary
+WHERE status = 'production'
+ORDER BY term ASC;
+
+-- name: ListGlossaryByIDs :many
+SELECT * FROM gratia.glossary
+WHERE id = ANY($1::uuid[]) AND status = 'production'
+ORDER BY term ASC;
+
+-- name: LookupGlossaryTerm :many
+-- Case-insensitive match on term or any synonym, scoped to production rows
+-- (optionally restricted to a set of glossary IDs bound to the agent).
+SELECT * FROM gratia.glossary
+WHERE status = 'production'
+  AND (
+    sqlc.narg('ids')::uuid[] IS NULL
+    OR id = ANY(sqlc.narg('ids')::uuid[])
+  )
+  AND (
+    lower(term) = lower(sqlc.arg('term'))
+    OR EXISTS (
+      SELECT 1 FROM unnest(synonyms) AS s
+      WHERE lower(s) = lower(sqlc.arg('term'))
+    )
+  )
+ORDER BY term ASC
+LIMIT 20;
+
+-- name: ListDataProductsByIDs :many
+SELECT * FROM gratia.data_products
+WHERE id = ANY($1::uuid[])
+  AND status IN ('production', 'published')
+ORDER BY name ASC;
+
 -- name: InsertPiiRegistry :one
 INSERT INTO gratia.pii_registry (
     knowledge_id, data_product_id, column_name, pii_type,

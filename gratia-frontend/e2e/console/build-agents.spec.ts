@@ -24,13 +24,15 @@ test.describe('v2 build agents', () => {
     await expect(page.getByTestId('v2-agents-form-reasoning')).toHaveValue('');
   });
 
-  test('create form shows the data contracts picker', async ({ page }) => {
+  test('create form shows data contracts and glossary pickers', async ({ page }) => {
     await page.getByTestId('v2-agents-new').click();
     await expect(page.getByRole('dialog', { name: 'Agent form' })).toBeVisible();
     const picker = page.getByTestId('v2-agents-data-products');
     await expect(picker).toBeVisible();
-    // hint text is rendered regardless of whether production DPs exist
     await expect(picker).toContainText(/certified data product|data product/i);
+    const glossary = page.getByTestId('v2-agents-glossary');
+    await expect(glossary).toBeVisible();
+    await expect(glossary).toContainText(/glossary|lookup_definition|not modeled/i);
   });
 
   test('edit modal opens with the agent name', async ({ page }) => {

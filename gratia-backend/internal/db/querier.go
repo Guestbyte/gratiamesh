@@ -355,6 +355,7 @@ type Querier interface {
 	ListDataAgents(ctx context.Context, arg ListDataAgentsParams) ([]GratiaDataAgent, error)
 	ListDataLineageByDataProduct(ctx context.Context, dataProductID uuid.UUID) ([]GratiaDataLineage, error)
 	ListDataLineageByKnowledge(ctx context.Context, knowledgeID uuid.NullUUID) ([]GratiaDataLineage, error)
+	ListDataProductsByIDs(ctx context.Context, dollar_1 []uuid.UUID) ([]GratiaDataProduct, error)
 	ListDataProductsByKnowledge(ctx context.Context, arg ListDataProductsByKnowledgeParams) ([]GratiaDataProduct, error)
 	ListDataRetrievers(ctx context.Context) ([]GratiaDataRetriever, error)
 	ListDataRetrieversByKnowledgeID(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaDataRetriever, error)
@@ -385,6 +386,7 @@ type Querier interface {
 	ListEvalRuns(ctx context.Context, arg ListEvalRunsParams) ([]GratiaEvalRun, error)
 	ListEvalSuites(ctx context.Context, arg ListEvalSuitesParams) ([]GratiaEvalSuite, error)
 	ListFailedJobs(ctx context.Context, arg ListFailedJobsParams) ([]GratiaFailedJob, error)
+	ListGlossaryByIDs(ctx context.Context, dollar_1 []uuid.UUID) ([]GratiaGlossary, error)
 	ListGraphEdges(ctx context.Context, arg ListGraphEdgesParams) ([]GratiaKnowledgeGraphEdge, error)
 	ListGraphEdgesForRender(ctx context.Context, knowledgeID uuid.UUID) ([]ListGraphEdgesForRenderRow, error)
 	ListGraphKnowledgeIDsLinkedTo(ctx context.Context, sourceID uuid.UUID) ([]uuid.UUID, error)
@@ -416,6 +418,7 @@ type Querier interface {
 	ListPermissions(ctx context.Context) ([]GratiaPermission, error)
 	ListPiiRegistryByKnowledge(ctx context.Context, knowledgeID uuid.NullUUID) ([]GratiaPiiRegistry, error)
 	ListProductionDataProductsByKnowledge(ctx context.Context, knowledgeID uuid.NullUUID) ([]GratiaDataProduct, error)
+	ListProductionGlossary(ctx context.Context) ([]GratiaGlossary, error)
 	ListProductionGlossaryByKnowledge(ctx context.Context, knowledgeID uuid.NullUUID) ([]GratiaGlossary, error)
 	ListRecentUsageLog(ctx context.Context, limit int32) ([]ListRecentUsageLogRow, error)
 	ListRolePermissionCodes(ctx context.Context, roleID uuid.UUID) ([]string, error)
@@ -444,6 +447,9 @@ type Querier interface {
 	ListWebhookOutboundDeliveriesBySubscription(ctx context.Context, arg ListWebhookOutboundDeliveriesBySubscriptionParams) ([]GratiaWebhookOutboundDelivery, error)
 	ListWebhookSubscriptions(ctx context.Context) ([]GratiaWebhookSubscription, error)
 	ListWebhookTriggers(ctx context.Context) ([]GratiaWebhookTrigger, error)
+	// Case-insensitive match on term or any synonym, scoped to production rows
+	// (optionally restricted to a set of glossary IDs bound to the agent).
+	LookupGlossaryTerm(ctx context.Context, arg LookupGlossaryTermParams) ([]GratiaGlossary, error)
 	MarkAgentRunRunning(ctx context.Context, id uuid.UUID) error
 	MarkConfigExportScheduleError(ctx context.Context, arg MarkConfigExportScheduleErrorParams) (GratiaConfigExportSchedule, error)
 	MarkConfigExportScheduleRunning(ctx context.Context, arg MarkConfigExportScheduleRunningParams) (GratiaConfigExportSchedule, error)

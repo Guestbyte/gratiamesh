@@ -359,6 +359,55 @@ func (q *Queries) ListDataLineageByKnowledge(ctx context.Context, knowledgeID uu
 	return items, nil
 }
 
+const listDataProductsByIDs = `-- name: ListDataProductsByIDs :many
+SELECT id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status FROM gratia.data_products
+WHERE id = ANY($1::uuid[])
+  AND status IN ('production', 'published')
+ORDER BY name ASC
+`
+
+func (q *Queries) ListDataProductsByIDs(ctx context.Context, dollar_1 []uuid.UUID) ([]GratiaDataProduct, error) {
+	rows, err := q.db.Query(ctx, listDataProductsByIDs, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaDataProduct{}
+	for rows.Next() {
+		var i GratiaDataProduct
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.DisplayName,
+			&i.Description,
+			&i.Version,
+			&i.Status,
+			&i.Kind,
+			&i.OwnerFunction,
+			&i.OwnerUserID,
+			&i.Formula,
+			&i.Grain,
+			&i.Anchors,
+			&i.SourceType,
+			&i.SourceConfig,
+			&i.KnowledgeID,
+			&i.PiiHandling,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.QualityRules,
+			&i.LastCheckedAt,
+			&i.ValidationStatus,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDataProductsByKnowledge = `-- name: ListDataProductsByKnowledge :many
 SELECT id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status FROM gratia.data_products
 WHERE ($1::uuid IS NULL OR knowledge_id = $1)
@@ -402,6 +451,46 @@ func (q *Queries) ListDataProductsByKnowledge(ctx context.Context, arg ListDataP
 			&i.QualityRules,
 			&i.LastCheckedAt,
 			&i.ValidationStatus,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listGlossaryByIDs = `-- name: ListGlossaryByIDs :many
+SELECT id, term, definition, synonyms, context, knowledge_id, data_product_id, owner_function, status, approved_by, approved_at, created_at, updated_at FROM gratia.glossary
+WHERE id = ANY($1::uuid[]) AND status = 'production'
+ORDER BY term ASC
+`
+
+func (q *Queries) ListGlossaryByIDs(ctx context.Context, dollar_1 []uuid.UUID) ([]GratiaGlossary, error) {
+	rows, err := q.db.Query(ctx, listGlossaryByIDs, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaGlossary{}
+	for rows.Next() {
+		var i GratiaGlossary
+		if err := rows.Scan(
+			&i.ID,
+			&i.Term,
+			&i.Definition,
+			&i.Synonyms,
+			&i.Context,
+			&i.KnowledgeID,
+			&i.DataProductID,
+			&i.OwnerFunction,
+			&i.Status,
+			&i.ApprovedBy,
+			&i.ApprovedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -497,6 +586,46 @@ func (q *Queries) ListProductionDataProductsByKnowledge(ctx context.Context, kno
 	return items, nil
 }
 
+const listProductionGlossary = `-- name: ListProductionGlossary :many
+SELECT id, term, definition, synonyms, context, knowledge_id, data_product_id, owner_function, status, approved_by, approved_at, created_at, updated_at FROM gratia.glossary
+WHERE status = 'production'
+ORDER BY term ASC
+`
+
+func (q *Queries) ListProductionGlossary(ctx context.Context) ([]GratiaGlossary, error) {
+	rows, err := q.db.Query(ctx, listProductionGlossary)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaGlossary{}
+	for rows.Next() {
+		var i GratiaGlossary
+		if err := rows.Scan(
+			&i.ID,
+			&i.Term,
+			&i.Definition,
+			&i.Synonyms,
+			&i.Context,
+			&i.KnowledgeID,
+			&i.DataProductID,
+			&i.OwnerFunction,
+			&i.Status,
+			&i.ApprovedBy,
+			&i.ApprovedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listProductionGlossaryByKnowledge = `-- name: ListProductionGlossaryByKnowledge :many
 SELECT id, term, definition, synonyms, context, knowledge_id, data_product_id, owner_function, status, approved_by, approved_at, created_at, updated_at FROM gratia.glossary
 WHERE knowledge_id = $1 AND status = 'production'
@@ -505,6 +634,65 @@ ORDER BY term ASC
 
 func (q *Queries) ListProductionGlossaryByKnowledge(ctx context.Context, knowledgeID uuid.NullUUID) ([]GratiaGlossary, error) {
 	rows, err := q.db.Query(ctx, listProductionGlossaryByKnowledge, knowledgeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaGlossary{}
+	for rows.Next() {
+		var i GratiaGlossary
+		if err := rows.Scan(
+			&i.ID,
+			&i.Term,
+			&i.Definition,
+			&i.Synonyms,
+			&i.Context,
+			&i.KnowledgeID,
+			&i.DataProductID,
+			&i.OwnerFunction,
+			&i.Status,
+			&i.ApprovedBy,
+			&i.ApprovedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lookupGlossaryTerm = `-- name: LookupGlossaryTerm :many
+SELECT id, term, definition, synonyms, context, knowledge_id, data_product_id, owner_function, status, approved_by, approved_at, created_at, updated_at FROM gratia.glossary
+WHERE status = 'production'
+  AND (
+    $1::uuid[] IS NULL
+    OR id = ANY($1::uuid[])
+  )
+  AND (
+    lower(term) = lower($2)
+    OR EXISTS (
+      SELECT 1 FROM unnest(synonyms) AS s
+      WHERE lower(s) = lower($2)
+    )
+  )
+ORDER BY term ASC
+LIMIT 20
+`
+
+type LookupGlossaryTermParams struct {
+	Ids  []uuid.UUID `db:"ids" json:"ids"`
+	Term string      `db:"term" json:"term"`
+}
+
+// Case-insensitive match on term or any synonym, scoped to production rows
+// (optionally restricted to a set of glossary IDs bound to the agent).
+func (q *Queries) LookupGlossaryTerm(ctx context.Context, arg LookupGlossaryTermParams) ([]GratiaGlossary, error) {
+	rows, err := q.db.Query(ctx, lookupGlossaryTerm, arg.Ids, arg.Term)
 	if err != nil {
 		return nil, err
 	}

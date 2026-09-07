@@ -388,6 +388,22 @@ func ListAllDataProductsForPicker(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// ListAllGlossaryForPicker GET /api/v1/knowledge/catalog/glossary
+// Lists production glossary terms for agent binding.
+func ListAllGlossaryForPicker(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	rows, err := q.ListProductionGlossary(ctx)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/catalog", err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"glossary": rows,
+		"items":    rows,
+	})
+}
+
 // GetDataProduct GET /api/v1/knowledge/catalog/products/{id}
 func GetDataProduct(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -437,6 +453,10 @@ func CertifyDataProduct(w http.ResponseWriter, r *http.Request) {
 	}
 
 	qrules := dataproducts.ParseQualityRules(dp.QualityRules)
+	var anchors any
+	if len(dp.Anchors) > 0 {
+		_ = json.Unmarshal(dp.Anchors, &anchors)
+	}
 	gate := dataproducts.CertifyGate(dataproducts.CertifyInput{
 		Kind:                    dp.Kind,
 		Formula:                 pgTextOrEmpty(dp.Formula),
@@ -446,6 +466,9 @@ func CertifyDataProduct(w http.ResponseWriter, r *http.Request) {
 		HasLinkedPii:            hasPii,
 		RequireQualityRules:     true,
 		RequireReconciliationOk: false,
+		RequireOntologyShape:    true,
+		Anchors:                 anchors,
+		EntityLabel:             dp.Kind,
 	})
 
 	status := "in_review"
@@ -461,6 +484,9 @@ func CertifyDataProduct(w http.ResponseWriter, r *http.Request) {
 	if uerr != nil {
 		httpx.WriteInternalError(w, "handlers/certify", uerr)
 		return
+	}
+	if gate.Passed && dp.KnowledgeID.Valid {
+		_ = discovery.MaybeMaterializeGraphEntity(ctx, q, dp.KnowledgeID.UUID, dp.Kind, dp.DisplayName, dp.Name)
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"data_product": dataProductToMap(up),

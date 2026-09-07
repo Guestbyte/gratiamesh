@@ -93,7 +93,7 @@
         showAddEdgeForm: false,
         addNodeForm: { name: '', label: 'Entity' },
         addEdgeForm: { relType: '', sourceNodeId: '', targetNodeId: '' },
-        extractionForm: { prompt: '', entityTypes: '', relTypes: '', entityEmbed: false },
+        extractionForm: { prompt: '', entityTypes: '', relTypes: '', entityEmbed: false, requireShaped: true },
         extractionTestText: '',
         extractionMsg: '',
 
@@ -1051,6 +1051,7 @@
               entityTypes: (cfg.allowed_entity_types || cfg.allowedEntityTypes || []).join(', '),
               relTypes: (cfg.allowed_rel_types || cfg.allowedRelTypes || []).join(', '),
               entityEmbed: !!(cfg.entity_embedding_enabled ?? cfg.entityEmbeddingEnabled),
+              requireShaped: !!(cfg.require_shaped_types ?? cfg.requireShapedTypes),
             };
             const defLen = cfg.default_prompt_length ?? cfg.defaultPromptLength;
             this.extractionMsg = this.t(
@@ -1077,6 +1078,7 @@
               .map((s) => s.trim())
               .filter(Boolean),
             entity_embedding_enabled: !!this.extractionForm.entityEmbed,
+            require_shaped_types: !!this.extractionForm.requireShaped,
           };
           try {
             const res = await fetch(`/api/v1/knowledge/${this.detail.id}/graph/extraction-config`, {
