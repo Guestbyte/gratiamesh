@@ -17,14 +17,14 @@ import (
 )
 
 type webhookSubscriptionCreateReq struct {
-	Name         string   `json:"name"`
-	Description  string   `json:"description"`
-	TargetURL    string   `json:"target_url"`
-	Events       []string `json:"events"`
-	FilterAgent  string   `json:"filter_agent_id"`
-	FilterKnow   string   `json:"filter_knowledge_id"`
-	Enabled      *bool    `json:"enabled"`
-	MaxAttempts  *int32   `json:"max_attempts"`
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	TargetURL   string   `json:"target_url"`
+	Events      []string `json:"events"`
+	FilterAgent string   `json:"filter_agent_id"`
+	FilterKnow  string   `json:"filter_knowledge_id"`
+	Enabled     *bool    `json:"enabled"`
+	MaxAttempts *int32   `json:"max_attempts"`
 }
 
 type webhookSubscriptionPatchReq struct {
@@ -432,9 +432,9 @@ func RetryWebhookOutboundDelivery(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/webhooks", err)
 		return
 	}
-	if err := jobqueue.Enqueue(r.Context(), q, jobqueue.KindWebhookDelivery, map[string]uuid.UUID{
+	if err := jobqueue.EnqueueWithOpts(r.Context(), q, jobqueue.KindWebhookDelivery, map[string]uuid.UUID{
 		"delivery_id": delivery.ID,
-	}, sub.MaxAttempts); err != nil {
+	}, sub.MaxAttempts, jobqueue.EnqueueOpts{DedupeKey: "webhook:" + delivery.ID.String()}); err != nil {
 		httpx.WriteInternalError(w, "handlers/webhooks", err)
 		return
 	}

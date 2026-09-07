@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	jobKindSyncKnowledgeS3       = "SyncKnowledgeS3Job"
+	jobKindSyncKnowledgeS3         = "SyncKnowledgeS3Job"
 	jobKindIngestKnowledgeDocument = "IngestKnowledgeDocumentJob"
 )
 
@@ -209,7 +209,17 @@ func RunKnowledgeS3Sync(ctx context.Context, q *db.Queries, args SyncS3JobArgs) 
 }
 
 func enqueueBackgroundJob(ctx context.Context, q *db.Queries, kind string, args interface{}, maxAttempts int32, at time.Time) error {
-	return jobqueue.EnqueueAt(ctx, q, kind, args, maxAttempts, at)
+	opts := jobqueue.EnqueueOpts{At: at}
+	if s, ok := args.(SyncS3JobArgs); ok {
+		phase := strings.TrimSpace(s.Phase)
+		if phase == "" {
+			phase = "list"
+		}
+		// Dedupe by collection + phase: two syncs of the same collection can
+		// not run the same phase twice while one is pending/running.
+		opts.DedupeKey = "s3:" + s.KnowledgeID.String() + ":" + phase
+	}
+	return jobqueue.EnqueueWithOpts(ctx, q, kind, args, maxAttempts, opts)
 }
 
 // enqueueBackgroundJobIfNoPendingPhase avoids duplicate delayed sync steps (e.g. many

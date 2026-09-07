@@ -129,9 +129,9 @@ func EmitSubscriptionTest(ctx context.Context, q *db.Queries, subscriptionID uui
 	if err != nil {
 		return fmt.Errorf("webhooks: insert test delivery: %w", err)
 	}
-	return jobqueue.Enqueue(ctx, q, jobqueue.KindWebhookDelivery, map[string]uuid.UUID{
+	return jobqueue.EnqueueWithOpts(ctx, q, jobqueue.KindWebhookDelivery, map[string]uuid.UUID{
 		"delivery_id": delivery.ID,
-	}, sub.MaxAttempts)
+	}, sub.MaxAttempts, jobqueue.EnqueueOpts{DedupeKey: "webhook:" + delivery.ID.String()})
 }
 
 func agentRunEventData(run db.GratiaAgentRun, triggerKind, status string) map[string]any {
@@ -241,12 +241,12 @@ func EmitAuditRecorded(ctx context.Context, auditID uuid.UUID, action, resourceT
 		Type: EventAuditRecorded,
 		ID:   auditID.String(),
 		Data: map[string]any{
-			"audit_id":       auditID.String(),
-			"action":         action,
-			"resource_type":  resourceType,
-			"resource_id":    resourceID,
-			"resource_name":  resourceName,
-			"summary":        summary,
+			"audit_id":      auditID.String(),
+			"action":        action,
+			"resource_type": resourceType,
+			"resource_id":   resourceID,
+			"resource_name": resourceName,
+			"summary":       summary,
 		},
 	})
 }

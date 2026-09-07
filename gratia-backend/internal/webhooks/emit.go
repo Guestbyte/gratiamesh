@@ -55,9 +55,9 @@ func Emit(ctx context.Context, q *db.Queries, ev PlatformEvent) error {
 		case "succeeded", "dead", "delivering":
 			continue
 		}
-		if err := jobqueue.Enqueue(ctx, q, jobqueue.KindWebhookDelivery, map[string]uuid.UUID{
+		if err := jobqueue.EnqueueWithOpts(ctx, q, jobqueue.KindWebhookDelivery, map[string]uuid.UUID{
 			"delivery_id": delivery.ID,
-		}, sub.MaxAttempts); err != nil {
+		}, sub.MaxAttempts, jobqueue.EnqueueOpts{DedupeKey: "webhook:" + delivery.ID.String()}); err != nil {
 			return fmt.Errorf("webhooks: enqueue delivery job: %w", err)
 		}
 	}
