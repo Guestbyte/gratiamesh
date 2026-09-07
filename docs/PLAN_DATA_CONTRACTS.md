@@ -22,6 +22,27 @@ El término se usa para tres cosas distintas. GratiaMesh debe nombrarlas por sep
 
 > Objeto versionado que declara, para un artefacto de datos: **schema**, **reglas de calidad** (freshness, completitud, validez, SLA), **owner**, **lineage**, **PII/seguridad**, y **status de gobernanza** (`draft → in_review → production → deprecated`). Es "contract as code": exportable, auditable, y **gateable** antes de promocionar a `production`.
 
+### 1.1 Desambiguación: "dataset" vs "data contract" (qué se abandona y qué no)
+
+En GratiaMesh conviven **cuatro acepciones** de "dataset/activo". El data contract aplica solo a una; las demás **se mantienen intactas**. No se abandona la gestión de datasets de evaluación.
+
+| Concepto | Artefacto | Pregunta que responde | ¿Lo toca el plan? |
+|----------|-----------|----------------------|--------------------|
+| **Eval dataset** | `eval_datasets` + `eval_dataset_versions` + `eval_dataset_rows` (mig `00072–00075`) | ¿El **agente** responde bien? (casos `query`+`expected_behavior` para suites/judges) | ❌ Intacto — capa C |
+| **Golden dataset** | `fixtures/golden/` + `PLAN_GOLDEN_DATASETS.md` | ¿El **retrieval** recupera bien? (`precision@k`; importable a eval datasets) | ❌ Intacto |
+| **Data product (Gold)** | `data_products` + `glossary` + `pii_registry` (mig `00047`) | ¿El **dato** que los agentes consumen está certificado y sano? | ✅ **Este es el data contract** (capa B) |
+| **Data agent source** | `data_agents` → Parquet/CSV/knowledge (mig `00030`) | ¿Con qué **dataset local** responde el data agent? | ✅ Indirecto: bind recomendado a DP `production`; DP `failed` → no boot |
+
+Relación (capas, no alternativas):
+
+```text
+Capa C  eval datasets + goldens          →  "¿el agente cumple expectativas?"   (se valida el agente)
+Capa B  data products (el contract)      →  "¿el dato es fiable?"               (se gobierna el dato)
+Ejec.   data agent (Parquet/CDM)         →  "responde con datos certificados"
+```
+
+El plan **refuerza** la capa `data_products` (calidad + gate + evidencia); **no** renombra, sustituye ni abandona los eval/golden datasets.
+
 ---
 
 ## 2. Qué existe ya (inventario real)
