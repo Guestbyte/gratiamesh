@@ -168,9 +168,27 @@ func TestMyFeatureHandler(t *testing.T) {
 - [ ] Si cambió queries: `sqlc generate` ejecutado
 - [ ] Boundary check: `go list -deps ./internal/agents/... | grep -vE 'memory' | grep -E 'pgx|sqlc|internal/db|internal/repository'` → vacío
 
+### Convención PUT vs PATCH
+
+GratiaMesh **no** trata todo `PUT` como reemplazo total al estilo RFC 7231 puro. Al añadir o cambiar mutaciones HTTP, sigue esta tabla:
+
+| Método | Uso canónico | Ejemplo |
+|--------|--------------|---------|
+| `PUT` de **colección** | Replace del set completo | `/agents/{id}/tools`, `/users/{id}/roles`, `/rbac/groups/{id}/members` |
+| `PUT` de **recurso** | Merge parcial vía pointers / `omitempty` en el request (`*string`, `json.RawMessage`, flags `Set`). Campo omitido = no-op | `/agents/{id}`, `/knowledge/{id}`, `/llm/{id}` |
+| `PATCH` | Sparse update explícito (pocos campos) | `/app-settings`, `/chat/sessions/{id}`, `/rbac/roles/{id}`, `/webhooks/triggers/{id}` |
+
+Reglas:
+
+- No uses `PUT` para “cambiar un solo campo” si el handler ya tiene (o debería tener) un `PATCH` dedicado.
+- En `PUT` de recurso, **no** pongas a `null` campos que el cliente omitió: carga el estado actual y aplica solo lo enviado (ver `buildUpdateAgentParams`, `UpdateKnowledgeRequest`).
+- La Consola suele enviar el form completo en `PUT`; los clientes parciales (CLI, tools `platform`, scripts) dependen del merge.
+- **No** hay `ETag` / `If-Match` en CRUD admin hoy (single-tenant). Concurrencia de definición (import/GitOps) se resuelve en el flujo de import, no con headers HTTP genéricos.
+- Idempotencia de **efecto** (retries que no deben duplicar trabajo) va en la cola: `jobqueue.EnqueueOpts.DedupeKey` (ver abajo), no en `Idempotency-Key` genérico de CRUD creates.
+
 ## Cómo añadir un background job worker
 
-La cola operativa es PostgreSQL (`gratia.background_jobs`), no River. Ver [`docs/BACKGROUND_JOBS_QUEUE_PLAN.md`](BACKGROUND_JOBS_QUEUE_PLAN.md).
+La cola operativa es PostgreSQL (`gratia.background_jobs`), no River. Ver [`docs/BACKGROUND_JOBS_QUEUE_PLAN.md`](BACKGROUND_JOBS_QUEUE_PLAN.md) y [`docs/PLAN_JOB_DEDUPE.md`](PLAN_JOB_DEDUPE.md).
 
 ### 1. Definir el worker
 
@@ -201,7 +219,17 @@ func (w *MyJobWorker) Work(ctx context.Context, job *Job) error {
 err := jobs.Enqueue(ctx, queries, jobs.KindMyJob, args, maxAttempts)
 ```
 
-Prioridad por defecto según kind en `internal/jobs/priority.go`.
+Prioridad por defecto según kind en `internal/jobqueue/priority.go` (re-export vía `jobs`).
+
+Si el mismo trabajo lógico puede encolarse dos veces (retry admin + schedule, webhook re-emit, extract del mismo chunk), usa dedupe:
+
+```go
+err := jobs.EnqueueWithOpts(ctx, queries, jobs.KindMyJob, args, maxAttempts, jobqueue.EnqueueOpts{
+    DedupeKey: "myjob:" + resourceID.String(), // collapsa mientras pending|running
+})
+```
+
+`DedupeKey` vacío = comportamiento legacy (siempre inserta). Conflicto = no-op (`ID == 0`), no error. Call sites de referencia: webhooks (`webhook:{delivery_id}`), S3 sync (`s3:{knowledge_id}:{phase}`), extract (`extract:{graph}:{chunk}`).
 
 ## Cómo añadir una Página Astro
 

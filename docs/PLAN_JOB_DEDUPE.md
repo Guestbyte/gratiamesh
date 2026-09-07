@@ -1,8 +1,10 @@
 # Plan: dedupe de background jobs en GratiaMesh
 
-> **Estado:** propuesto · **Prioridad:** media
+> **Estado:** ✅ implementado (`83c1ae51`) · **Prioridad:** media (cerrada)
 > **Motivación:** análisis "Temporal vs current jobs" → los jobs ya son resilientes a restarts (claim SKIP LOCKED + heartbeat + reaper). El gap real no es resiliencia, es **duplicidad de ejecución** cuando un mismo trabajo se dispara más de una vez (retry manual + reaper, trigger + schedule, admin reprocess).
 > **Decisión:** añadir `dedupe_key` a `background_jobs` (índice único parcial) — sin checkpoints, sin sagas, sin cambios al runner.
+>
+> **Entregado:** mig `00086` · `EnqueueBackgroundJobDedupe` · `jobqueue.EnqueueOpts.DedupeKey` · call sites webhook / S3 / extract · tests `internal/jobqueue/enqueue_test.go` + `internal/webhooks/dedupe_e2e_test.go`. Convención de uso en [`CONTRIBUTING.md`](CONTRIBUTING.md) (§ background jobs).
 
 ---
 
