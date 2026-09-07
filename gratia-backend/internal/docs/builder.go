@@ -301,3 +301,16 @@ func PathParam(name, description string) *openapi3.ParameterRef {
 		},
 	}
 }
+
+// HeaderParam construye un parámetro de header opcional tipo string.
+func HeaderParam(name, description string) *openapi3.ParameterRef {
+	return &openapi3.ParameterRef{
+		Value: &openapi3.Parameter{
+			Name:        name,
+			In:          openapi3.ParameterInHeader,
+			Required:    false,
+			Description: description,
+			Schema:      openapi3.NewStringSchema().NewRef(),
+		},
+	}
+}

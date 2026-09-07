@@ -56,6 +56,34 @@ func (q *Queries) GetToolHTTPEndpointByToolID(ctx context.Context, toolID uuid.U
 	return i, err
 }
 
+const getToolHTTPIdempotency = `-- name: GetToolHTTPIdempotency :one
+SELECT id, endpoint_id, idempotency_key, request_hash, status_code, response_body, created_at, expires_at FROM gratia.tool_http_idempotency
+WHERE endpoint_id = $1
+  AND idempotency_key = $2
+  AND expires_at > now()
+`
+
+type GetToolHTTPIdempotencyParams struct {
+	EndpointID     uuid.UUID `db:"endpoint_id" json:"endpointId"`
+	IdempotencyKey string    `db:"idempotency_key" json:"idempotencyKey"`
+}
+
+func (q *Queries) GetToolHTTPIdempotency(ctx context.Context, arg GetToolHTTPIdempotencyParams) (GratiaToolHTTPIdempotency, error) {
+	row := q.db.QueryRow(ctx, getToolHTTPIdempotency, arg.EndpointID, arg.IdempotencyKey)
+	var i GratiaToolHTTPIdempotency
+	err := row.Scan(
+		&i.ID,
+		&i.EndpointID,
+		&i.IdempotencyKey,
+		&i.RequestHash,
+		&i.StatusCode,
+		&i.ResponseBody,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+	)
+	return i, err
+}
+
 const listToolHTTPEndpointSummaries = `-- name: ListToolHTTPEndpointSummaries :many
 SELECT id, tool_id, enabled FROM gratia.tool_http_endpoints
 `
@@ -225,6 +253,56 @@ func (q *Queries) UpsertToolHTTPEndpoint(ctx context.Context, arg UpsertToolHTTP
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const upsertToolHTTPIdempotency = `-- name: UpsertToolHTTPIdempotency :one
+INSERT INTO gratia.tool_http_idempotency (
+    endpoint_id, idempotency_key, request_hash, status_code, response_body, expires_at
+) VALUES (
+    $1, $2, $3, $4, $5, $6
+)
+ON CONFLICT (endpoint_id, idempotency_key) DO UPDATE SET
+    request_hash = EXCLUDED.request_hash,
+    status_code = EXCLUDED.status_code,
+    response_body = EXCLUDED.response_body,
+    created_at = now(),
+    expires_at = EXCLUDED.expires_at
+WHERE gratia.tool_http_idempotency.expires_at <= now()
+RETURNING id, endpoint_id, idempotency_key, request_hash, status_code, response_body, created_at, expires_at
+`
+
+type UpsertToolHTTPIdempotencyParams struct {
+	EndpointID     uuid.UUID          `db:"endpoint_id" json:"endpointId"`
+	IdempotencyKey string             `db:"idempotency_key" json:"idempotencyKey"`
+	RequestHash    string             `db:"request_hash" json:"requestHash"`
+	StatusCode     int32              `db:"status_code" json:"statusCode"`
+	ResponseBody   []byte             `db:"response_body" json:"responseBody"`
+	ExpiresAt      pgtype.Timestamptz `db:"expires_at" json:"expiresAt"`
+}
+
+// Inserts a fresh cache row. On key conflict: reclaim if expired; otherwise
+// DO NOTHING (active duplicate — caller keeps its own response).
+func (q *Queries) UpsertToolHTTPIdempotency(ctx context.Context, arg UpsertToolHTTPIdempotencyParams) (GratiaToolHTTPIdempotency, error) {
+	row := q.db.QueryRow(ctx, upsertToolHTTPIdempotency,
+		arg.EndpointID,
+		arg.IdempotencyKey,
+		arg.RequestHash,
+		arg.StatusCode,
+		arg.ResponseBody,
+		arg.ExpiresAt,
+	)
+	var i GratiaToolHTTPIdempotency
+	err := row.Scan(
+		&i.ID,
+		&i.EndpointID,
+		&i.IdempotencyKey,
+		&i.RequestHash,
+		&i.StatusCode,
+		&i.ResponseBody,
+		&i.CreatedAt,
+		&i.ExpiresAt,
 	)
 	return i, err
 }

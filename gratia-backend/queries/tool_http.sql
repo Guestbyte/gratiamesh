@@ -46,3 +46,26 @@ FROM gratia.tool_invocations ti
 WHERE ti.tool_id = $1
 ORDER BY ti.created_at DESC
 LIMIT sqlc.arg('row_limit');
+
+-- name: GetToolHTTPIdempotency :one
+SELECT * FROM gratia.tool_http_idempotency
+WHERE endpoint_id = $1
+  AND idempotency_key = $2
+  AND expires_at > now();
+
+-- name: UpsertToolHTTPIdempotency :one
+-- Inserts a fresh cache row. On key conflict: reclaim if expired; otherwise
+-- DO NOTHING (active duplicate — caller keeps its own response).
+INSERT INTO gratia.tool_http_idempotency (
+    endpoint_id, idempotency_key, request_hash, status_code, response_body, expires_at
+) VALUES (
+    $1, $2, $3, $4, $5, $6
+)
+ON CONFLICT (endpoint_id, idempotency_key) DO UPDATE SET
+    request_hash = EXCLUDED.request_hash,
+    status_code = EXCLUDED.status_code,
+    response_body = EXCLUDED.response_body,
+    created_at = now(),
+    expires_at = EXCLUDED.expires_at
+WHERE gratia.tool_http_idempotency.expires_at <= now()
+RETURNING *;

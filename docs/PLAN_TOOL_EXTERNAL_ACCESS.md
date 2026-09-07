@@ -1,7 +1,7 @@
 # Plan: acceso HTTP externo a tools (Function URL)
 
 > **Documento vivo (modo D).** Investigación y diseño primero; se actualiza en cada decisión o corte de implementación.  
-> **Estado:** plan funcional + grill V1 **cerrado** · **Fases 1 + 1a + 1c(gm_*) + 2 implementadas** (2026-08-30) · `tk_*` / OpenAPI / MCP gateway aplazados (§4.1)  
+> **Estado:** plan funcional + grill V1 **cerrado** · **Fases 1 + 1a + 1c(gm_*) + 2 implementadas** (2026-08-30) · **Idempotency-Key en `/t/{id}`** ✅ (2026-09-07, mig `00088`) · `tk_*` / OpenAPI / MCP gateway aplazados (§4.1)  
 > **Complejidad primer corte:** `M` / ~350–600 LOC (+ migración + UI en ficha de tool) / riesgo **alto** (invoke MCP con `sl_*`) / `handlers`+`tools`+UI  
 > **Complejidad `tk_*` / OpenAPI / MCP gateway / async poll:** `L` / aplazado (§4.1, fases 1b+)
 
@@ -29,7 +29,7 @@ Hasta cerrar grill, las filas sin fecha son **recomendaciones**.
 | D10 | HITL | **Sin gate en V1.** Cualquier MCP opted-in es publicable. Sin columna `allow_unattended`. Revisitar con [`PLAN_TOOL_HITL_GATES`](PLAN_TOOL_HITL_GATES.md) | 2026-08-30 |
 | D15 | Args / schema | **No exigir** schema para enable. Si hay `input_schema` → validar (422). Si no → solo objeto JSON | 2026-08-30 |
 | D16 | Forma de `result` | **Siempre string** (texto MCP raw). Cliente parsea si quiere | 2026-08-30 |
-| D17 | Idempotency | **No en V1** | 2026-08-30 |
+| D17 | Idempotency | **Opcional en `/t/{id}`** (header `Idempotency-Key`; mig `00088`). Sin exigir en V1 | 2026-09-07 |
 | D18 | 401 vs 404 | **401** auth (`sl_*` ausente/inválida/JWT). **404** endpoint missing/disabled | 2026-08-30 |
 | D3 | Executor | Un solo `tools.Invoke` (agente · `/t/{id}` · webhook 1b) | 2026-08-30 |
 | D4 | Opt-in | Default **OFF**; sin endpoint enabled → 404 | 2026-08-30 |
@@ -403,7 +403,7 @@ Fase 2 si duele: `Prefer: respond-async` → 202 + poll invocación (mismo `sl_*
 | `sl_*` es REST completa | **Aceptado en V1** (D6). Enable opt-in no reduce el blast radius de la key. Oportunidad `tk_*` §4.1 |
 | Publicar `gm_*` | Reject `tool_type=platform` al enable (400) y al invoke (403) |
 | Oráculo de IDs | **401** auth fail; **404** missing/disabled (D18). Usuario con `sl_*` ya puede listar tools |
-| Replay | `sl_*` no firma el body. Idempotency key = fase posterior |
+| Replay | Header opcional `Idempotency-Key` (o `X-Gratia-Idempotency-Key`): misma clave + mismo body → respuesta cacheada 24h; body distinto → 409. Sin header = comportamiento V1 (cada POST ejecuta) |
 | Flood | Rate/min **por endpoint** (el limiter global salta con Bearer válido) |
 | Schema bypass | Validar `input_schema`; cap body |
 | SSRF | MCP ya va a URL interna del sandbox. Tipo `api` **fuera de V1** |
@@ -448,7 +448,8 @@ OpenAPI runtime              ── fase 2: publicar paths /t/{id} en /openapi.j
 | **1** | Function URL MCP | Tabla endpoint, `POST /t/{id}` con `sl_*`, `tools.Invoke`, UI toggle + curl snippet, audit invocations, tests | ✅ 2026-08-30 |
 | **1a** | Try in UI | Botón “Test with args” vía `POST /api/v1/tools/{id}/invoke` (JWT admin) → mismo `Invoke` — **no** `/t/{id}` | ✅ 2026-08-30 |
 | **1b** | **Keys `tk_*` por tool** | §4.1 — least privilege para partners/CI | ⬜ |
-| **1c** | Varias `tk_*` + caducidad + idempotency | Dev/prod keys | ⬜ |
+| **1c** | Varias `tk_*` + caducidad | Dev/prod keys | ⬜ |
+| **1c-idem** | **Idempotency-Key** en `POST /t/{id}` | Cache 24h · `Idempotency-Key` / `X-Gratia-Idempotency-Key` · 409 si body distinto · mig `00088` | ✅ 2026-09-07 |
 | **1c** | `gm_*` de endpoints HTTP | `gm_list/get/update_tool_http` en assistant | ✅ 2026-08-30 |
 | **2** | Webhook `action_type=tool_invoke` | Llama `Invoke`; respuesta **200 sync** + `result_text` en delivery | ✅ 2026-08-30 |
 | **3** | OpenAPI de tools publicadas | Conectores | ⬜ |
@@ -502,7 +503,7 @@ V1 **no** incluye: platform tools, sql/rag executors, `tk_*`, async poll, OpenAP
 | D10 | HITL | Sin gate V1 |
 | D15 | Schema | No exigir; validar si hay |
 | D16 | `result` | Siempre string |
-| D17 | Idempotency | No V1 |
+| D17 | Idempotency | Opcional en `/t/{id}` (mig `00088`) |
 | D18 | 401/404 | 401 auth · 404 missing/disabled |
 | D3 / D4 | Invoke + opt-in | Executor único · default OFF |
 
@@ -525,6 +526,7 @@ V1 **no** incluye: platform tools, sql/rag executors, `tk_*`, async poll, OpenAP
 | 2026-08-30 | Grill **D15 = no exigir schema** para enable; validar si hay `input_schema`. |
 | 2026-08-30 | Grill **D16 = `result` siempre string**. |
 | 2026-08-30 | Grill **D17 = sin idempotency** en V1. |
+| 2026-09-07 | **D17 reabierto parcialmente:** `Idempotency-Key` opcional en `POST /api/v1/t/{id}` (cache 24h, 409 si body distinto, mig `00088`). `tk_*` sigue en 1b. |
 | 2026-08-30 | Grill **D18 = 401 auth / 404 missing-disabled**. **D3/D4** cerrados. Grill V1 completo. |
 | 2026-08-30 | **Fase 1 implementada:** migración `00068`, `tools.Invoke`, `POST /api/v1/t/{id}` (`sl_*`), admin `/tools/{id}/http`, UI modal External access. |
 | 2026-08-30 | **Fases 1a+1c+2:** `POST /tools/{id}/invoke` + Try UI; `gm_list/get/update_tool_http`; webhook `tool_invoke` sync 200 + migración `00069` `result_text`. |

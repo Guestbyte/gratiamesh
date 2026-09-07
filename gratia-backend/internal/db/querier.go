@@ -291,6 +291,7 @@ type Querier interface {
 	GetToolGroupBySlug(ctx context.Context, slug string) (GratiaToolGroup, error)
 	GetToolHTTPEndpointByID(ctx context.Context, id uuid.UUID) (GratiaToolHTTPEndpoint, error)
 	GetToolHTTPEndpointByToolID(ctx context.Context, toolID uuid.UUID) (GratiaToolHTTPEndpoint, error)
+	GetToolHTTPIdempotency(ctx context.Context, arg GetToolHTTPIdempotencyParams) (GratiaToolHTTPIdempotency, error)
 	GetUsageLogByID(ctx context.Context, id uuid.UUID) (GetUsageLogByIDRow, error)
 	GetUserByEmail(ctx context.Context, email string) (GratiaUser, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (GratiaUser, error)
@@ -569,6 +570,9 @@ type Querier interface {
 	UpsertDiscoveryFinding(ctx context.Context, arg UpsertDiscoveryFindingParams) (GratiaDiscoveryFinding, error)
 	UpsertGlossaryTerm(ctx context.Context, arg UpsertGlossaryTermParams) (GratiaGlossary, error)
 	UpsertToolHTTPEndpoint(ctx context.Context, arg UpsertToolHTTPEndpointParams) (GratiaToolHTTPEndpoint, error)
+	// Inserts a fresh cache row. On key conflict: reclaim if expired; otherwise
+	// DO NOTHING (active duplicate — caller keeps its own response).
+	UpsertToolHTTPIdempotency(ctx context.Context, arg UpsertToolHTTPIdempotencyParams) (GratiaToolHTTPIdempotency, error)
 	UsageStatsByLLM(ctx context.Context, llmID uuid.NullUUID) (UsageStatsByLLMRow, error)
 	UsageStatsByUser(ctx context.Context, userID uuid.UUID) (UsageStatsByUserRow, error)
 	UsageStatsChatAllGlobal(ctx context.Context) (UsageStatsChatAllGlobalRow, error)

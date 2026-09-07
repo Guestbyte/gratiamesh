@@ -1257,6 +1257,18 @@ type GratiaToolHTTPEndpoint struct {
 	UpdatedAt          pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 }
 
+// Cached HTTP responses for Function URL retries; keyed by (endpoint_id, Idempotency-Key).
+type GratiaToolHTTPIdempotency struct {
+	ID             uuid.UUID          `db:"id" json:"id"`
+	EndpointID     uuid.UUID          `db:"endpoint_id" json:"endpointId"`
+	IdempotencyKey string             `db:"idempotency_key" json:"idempotencyKey"`
+	RequestHash    string             `db:"request_hash" json:"requestHash"`
+	StatusCode     int32              `db:"status_code" json:"statusCode"`
+	ResponseBody   []byte             `db:"response_body" json:"responseBody"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	ExpiresAt      pgtype.Timestamptz `db:"expires_at" json:"expiresAt"`
+}
+
 // Audit log for synchronous tool executions (MCP Phase 1). Args stored as SHA-256 hash only.
 type GratiaToolInvocation struct {
 	ID           uuid.UUID          `db:"id" json:"id"`
