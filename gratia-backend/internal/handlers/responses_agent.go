@@ -12,6 +12,7 @@ import (
 
 	"gratia/internal/agentrun"
 	"gratia/internal/agents/memory"
+	"gratia/internal/chatprotocol"
 	"gratia/internal/db"
 	"gratia/internal/llmgateway"
 	"gratia/internal/responses"
@@ -48,7 +49,7 @@ func runAgentResponses(w http.ResponseWriter, ctx context.Context, r *http.Reque
 		writeResponsesError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	messages = sanitizeOpenAIAgentMessages(messages)
+	messages = chatprotocol.SanitizeOpenAIAgentMessages(messages)
 
 	publicID := responses.NewPublicResponseID()
 	preview := responses.InputPreview(reqBody.Input)
@@ -69,9 +70,9 @@ func runAgentResponses(w http.ResponseWriter, ctx context.Context, r *http.Reque
 		if errors.Is(runErr, agentrun.ErrExternalAgent) {
 			status = http.StatusNotImplemented
 		}
-		if errors.Is(runErr, agentrun.ErrEmptyCompletion) || errors.Is(runErr, agentrun.ErrLLMUpstream) || errors.Is(runErr, llmgateway.ErrUpstreamEmptyCompletion) {
+		if agentrun.IsEmptyCompletionError(runErr) {
 			result = agentrun.Result{
-				Message: &schema.Message{Role: schema.Assistant, Content: buildAgentEmptyFallback(agent, runErr)},
+				Message: agentrun.BuildEmptyFallbackMessage(agent, runErr),
 			}
 			runErr = nil
 		}
@@ -146,8 +147,8 @@ func streamAgentResponsesNative(w http.ResponseWriter, ctx context.Context, star
 	}
 
 	if runErr != nil {
-		if errors.Is(runErr, agentrun.ErrEmptyCompletion) || errors.Is(runErr, agentrun.ErrLLMUpstream) || errors.Is(runErr, llmgateway.ErrUpstreamEmptyCompletion) {
-			content = buildAgentEmptyFallback(agent, runErr)
+		if agentrun.IsEmptyCompletionError(runErr) {
+			content = agentrun.BuildEmptyFallbackMessage(agent, runErr).Content
 			runErr = nil
 		}
 	}

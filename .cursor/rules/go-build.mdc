@@ -85,7 +85,7 @@ COPY gratia-frontend/ ./
 RUN npm run build
 
 # --- Stage 2: Go builder ---
-FROM golang:1.25-alpine AS go-builder
+FROM golang:1.26-alpine AS go-builder
 RUN apk add --no-cache ca-certificates tzdata git
 
 WORKDIR /src/gratia-backend
@@ -203,7 +203,7 @@ docker run --rm gratiamesh:latest --version 2>/dev/null || \
 ## 6. Reproducibilidad y supply chain
 
 - **`go.sum` se commitea siempre**; no editar a mano (ver `go-modules.mdc`).
-- **Pin de imágenes base por digest** en releases (`golang:1.25-alpine@sha256:...`), no solo tag. Los tags mutables son superficie de supply-chain attack.
+- **Pin de imágenes base por digest** en releases (`golang:1.26-alpine@sha256:...`), no solo tag. Los tags mutables son superficie de supply-chain attack.
 - **`go mod download` no debe llegar a internet en CI hardened**: usa proxy interno o `GOFLAGS=-mod=readonly`.
 - **`GOTOOLCHAIN=local`** para impedir que Go descargue otra versión silenciosamente. El `Dockerfile` actual lo hace explícito y debe mantenerse.
 
@@ -211,7 +211,7 @@ docker run --rm gratiamesh:latest --version 2>/dev/null || \
 
 ```dockerfile
 # ❌ Sin multi-stage: arrastra todo el SDK Go (~800 MB) al runtime
-FROM golang:1.25-alpine
+FROM golang:1.26-alpine
 COPY . .
 RUN go build -o gratia .
 CMD ["./gratia"]
@@ -229,7 +229,7 @@ FROM gcr.io/distroless/static-debian12  # ← falta :nonroot, corre como root
 
 ```dockerfile
 # ❌ Mezclar binarios y código fuente en runtime
-FROM golang:1.25-alpine
+FROM golang:1.26-alpine
 COPY --from=builder /bin/gratia /bin/gratia
 COPY . /src   # ← código fuente en prod, leak de IP y aumento de superficie
 ```

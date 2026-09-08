@@ -1,6 +1,6 @@
 module github.com/gratiamesh/cli
 
-go 1.25.8
+go 1.26.8
 
 require (
 	github.com/fatih/color v1.18.0

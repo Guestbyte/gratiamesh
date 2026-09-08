@@ -10,6 +10,7 @@ import (
 	"github.com/cloudwego/eino/schema"
 	"github.com/google/uuid"
 
+	"gratia/internal/chatprotocol"
 	"gratia/internal/db"
 )
 
@@ -85,7 +86,7 @@ func TestPrepareToolDeclaringClientMessages_EmptyCompaction(t *testing.T) {
 	msgs := []*schema.Message{
 		{Role: schema.User, Content: "[ERROR] You did not use a tool in your previous response!\n# Next Steps\nIf you have completed the user's task, use the attempt_completion tool."},
 	}
-	got := prepareToolDeclaringClientMessages(msgs)
+	got := chatprotocol.PrepareToolDeclaringClientMessages(msgs)
 	if got == nil {
 		// Compact produced nil; the passthrough build path must
 		// then supply toolClientClosingUserMessage.

@@ -126,6 +126,36 @@ func TestInvalidateAll(t *testing.T) {
 	}
 }
 
+func TestExpiredEntryEvictedFromCache(t *testing.T) {
+	uid := uuid.New()
+	fq := &fakeQuerier{byUser: map[uuid.UUID][]string{
+		uid: {PermUIAdminAccess},
+	}}
+	svc := New(fq)
+	svc.ttl = time.Hour
+
+	ok, err := svc.HasPermission(context.Background(), uid, PermUIAdminAccess)
+	if err != nil || !ok {
+		t.Fatal(err)
+	}
+	if len(svc.cache) != 1 {
+		t.Fatalf("expected 1 cache entry after load, got %d", len(svc.cache))
+	}
+
+	// Force expiry by backdating the entry, then call getCached directly:
+	// it must evict the stale key rather than leave it in the map.
+	svc.mu.Lock()
+	svc.cache[uid] = cacheEntry{codes: svc.cache[uid].codes, expires: time.Now().Add(-time.Second)}
+	svc.mu.Unlock()
+
+	if _, ok := svc.getCached(uid); ok {
+		t.Fatal("expired entry should be a miss")
+	}
+	if len(svc.cache) != 0 {
+		t.Fatalf("expired cache entry must be evicted, got %d entries", len(svc.cache))
+	}
+}
+
 func TestLegacyRoleFromPermissions(t *testing.T) {
 	if LegacyRoleFromPermissions([]string{PermChatExecute}) != LegacyRoleUser {
 		t.Fatal("expected user")

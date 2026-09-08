@@ -130,10 +130,11 @@ func TestResolveMode_AutoAndInherit(t *testing.T) {
 	ctx := context.Background()
 
 	var kidAuto uuid.UUID
+	nameAuto := "mime-auto-" + uuid.New().String()[:8]
 	err := pool.QueryRow(ctx, `
-INSERT INTO gratia.knowledge (name, source_type, status, extraction_mode)
-VALUES ($1, 'files', 'ready', 'auto')
-RETURNING id`, "mime-auto-"+uuid.New().String()[:8]).Scan(&kidAuto)
+INSERT INTO gratia.knowledge (name, slug, source_type, status, extraction_mode)
+VALUES ($1, $1, 'files', 'ready', 'auto')
+RETURNING id`, nameAuto).Scan(&kidAuto)
 	if err != nil {
 		t.Fatalf("insert auto knowledge: %v", err)
 	}
@@ -161,10 +162,11 @@ RETURNING id`, "mime-auto-"+uuid.New().String()[:8]).Scan(&kidAuto)
 	}
 
 	var kidInherit uuid.UUID
+	nameInherit := "mime-inherit-" + uuid.New().String()[:8]
 	err = pool.QueryRow(ctx, `
-INSERT INTO gratia.knowledge (name, source_type, status, extraction_mode)
-VALUES ($1, 'files', 'ready', 'inherit')
-RETURNING id`, "mime-inherit-"+uuid.New().String()[:8]).Scan(&kidInherit)
+INSERT INTO gratia.knowledge (name, slug, source_type, status, extraction_mode)
+VALUES ($1, $1, 'files', 'ready', 'inherit')
+RETURNING id`, nameInherit).Scan(&kidInherit)
 	if err != nil {
 		t.Fatalf("insert inherit knowledge: %v", err)
 	}
@@ -185,10 +187,11 @@ func TestMarkDocSkipped_statusAndAggregate(t *testing.T) {
 	ctx := context.Background()
 
 	var kid uuid.UUID
+	name := "mime-skip-" + uuid.New().String()[:8]
 	err := pool.QueryRow(ctx, `
-INSERT INTO gratia.knowledge (name, source_type, status, extraction_mode)
-VALUES ($1, 'files', 'embedding', 'auto')
-RETURNING id`, "mime-skip-"+uuid.New().String()[:8]).Scan(&kid)
+INSERT INTO gratia.knowledge (name, slug, source_type, status, extraction_mode)
+VALUES ($1, $1, 'files', 'embedding', 'auto')
+RETURNING id`, name).Scan(&kid)
 	if err != nil {
 		t.Fatalf("insert knowledge: %v", err)
 	}

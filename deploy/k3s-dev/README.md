@@ -25,7 +25,7 @@
 
 | Modo | Comando | Imágenes | Volúmenes | RAM por pod | Uso |
 |---|---|---|---|---|---|
-| **dev** | `make dev` | `golang:1.25-alpine` + air | bind-mount del código, hot-reload | ~1 vCPU req · ~1.5 Gi req | Editar código y ver cambios al instante |
+| **dev** | `make dev` | `golang:1.26-alpine` + air | bind-mount del código, hot-reload | ~1 vCPU req · ~1.5 Gi req | Editar código y ver cambios al instante |
 | **dev + air (live-reload)** | `make dev-air` | `gratiamesh-dev:dev` (Dockerfile.dev) | bind-mount del código | igual que dev | Live-reload con air (requiere `sudo ./import-image.sh gratiamesh-dev:dev`) |
 | **prod** | `make prod` | `gratiamesh-api:[VERSION]` (distroless) + `gratiamesh-worker:[VERSION]` (debian-slim) | image-only, ns `gratiamesh-prod` | 2× api + 2× worker (~128Mi req c/u) | Prod local mínimo con HA (2 réplicas) |
 | **prod-api** | `make prod-api` | alias de `make prod` | image-only | 2× api + 2× worker | Idem prod local |
@@ -38,7 +38,7 @@
 |--------|-----------|-----|------|-----|
 | `gratiamesh-api:[VERSION]` | `-tags api` | 0 | `gcr.io/distroless/static-debian12:nonroot` | API (HTTP) |
 | `gratiamesh-worker:[VERSION]` | `-tags worker` | 1 | `debian:bookworm-slim` | Worker (DuckDB) |
-| `gratiamesh-dev:dev` | — | — | `golang:1.25-alpine` + air | Dev con live-reload (opcional) |
+| `gratiamesh-dev:dev` | — | — | `golang:1.26-alpine` + air | Dev con live-reload (opcional) |
 
 ## Quick start
 
@@ -98,7 +98,7 @@ Consumo del cluster: [`docs/DEPLOY.md`](../../docs/DEPLOY.md) (secciones **dev**
 
 ### Dimensionamiento dev (`values-dev.yaml`)
 
-Namespace `gratiamesh` · 1× api + 1× worker · imagen `golang:1.25-alpine` + air (bind-mount del código).
+Namespace `gratiamesh` · 1× api + 1× worker · imagen `golang:1.26-alpine` + air (bind-mount del código).
 
 | Pod | Request | Límite | Uso idle típico |
 |-----|---------|--------|-----------------|

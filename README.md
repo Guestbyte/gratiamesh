@@ -24,7 +24,7 @@ cd deploy/k3s-dev
 make install                  # k3s single-node (first time)
 make mkcert-install && make mkcert-generate
 make hosts-add
-make dev                      # golang:1.25-alpine + air + bind-mount
+make dev                      # golang:1.26-alpine + air + bind-mount
 make seed                     # optional: LLMs, knowledge and demo agents
 ```
 
@@ -116,7 +116,7 @@ The spec is generated at runtime from the Chi router, with no manual `swag init`
 
 ## Tests (current state)
 
-> **Requirement**: Go 1.25+ (see `make go-update` to update the system version)
+> **Requirement**: Go 1.26+ (see `make go-update` to update the system version)
 
 | Package | Tests | Status |
 |---------|-------|--------|
@@ -128,28 +128,25 @@ The spec is generated at runtime from the Chi router, with no manual `swag init`
 | `internal/handlers` | 16 (agent CRUD, serialization, health, version, compression, chunking, supervisor, auth, knowledge, dashboard, RSS probe/sync) | ✅ PASS |
 | `internal/knowledgesvc` | 10 (RSS parse, probe, metadata, min) | ✅ PASS |
 
-**Command**: `make test` (runs with cached Go 1.25, no sudo required)
+**Command**: `make test` (runs with Go 1.26.8, no sudo required)
 
 ## Go toolchain
 
-The project uses Go 1.25 (required by `pgx/v5.9.2`). It is already downloaded and cached in the Go module:
+The project uses Go **1.26.8** (`go.mod`). Prefer a system or user install:
 
-```
-/home/fortiz/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.25.10.linux-amd64/bin/go
-```
-
-The **Makefile** automatically uses this binary (`make test`, `make build`, etc.). **You do not need to install anything**.
-
-To **permanently update the system Go**:
 ```bash
-make go-update   # requires sudo to write /usr/local/go
+make go-update                 # sudo → /usr/local/go
+# or without sudo:
+# extract go1.26.8 to ~/sdk/go1.26.8 and put it first on PATH
+export PATH="$HOME/sdk/go1.26.8/bin:$PATH"
 ```
 
-To verify version:
+With `GOTOOLCHAIN=auto`, an older local Go can still download 1.26.8 when building this module.
+
 ```bash
+make go-version
 make test
-# or directly:
-/home/fortiz/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.25.10.linux-amd64/bin/go version
+go version   # expect go1.26.8
 ```
 
 ## Structure

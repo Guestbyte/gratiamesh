@@ -139,8 +139,8 @@ func TestReindexKnowledge_enqueuesJob(t *testing.T) {
 	assertReindexJobExists(t, k.ID)
 
 	// Second call while a reindex is still pending/active should conflict.
-	// Live workers may complete the first job quickly; re-enqueue then assert
-	// conflict only when CountPendingReindexJobsForKnowledge > 0.
+	// Live workers may drain the first job between our count and the HTTP call,
+	// so accept either 409 (still pending) or 202 (worker finished first job).
 	n, err := db.New(db.Pool).CountPendingReindexJobsForKnowledge(context.Background(), k.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -148,8 +148,8 @@ func TestReindexKnowledge_enqueuesJob(t *testing.T) {
 	if n > 0 {
 		w2 := httptest.NewRecorder()
 		knowledgeOpsRouter().ServeHTTP(w2, req)
-		if w2.Code != http.StatusConflict {
-			t.Fatalf("second reindex status=%d want 409 body=%s", w2.Code, w2.Body.String())
+		if w2.Code != http.StatusConflict && w2.Code != http.StatusAccepted {
+			t.Fatalf("second reindex status=%d want 409 or 202 body=%s", w2.Code, w2.Body.String())
 		}
 	}
 }

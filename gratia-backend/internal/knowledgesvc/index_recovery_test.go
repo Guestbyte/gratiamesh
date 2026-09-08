@@ -40,8 +40,8 @@ func TestReconcileIngestJobsWithTerminalDocuments(t *testing.T) {
 
 	var knowledgeID uuid.UUID
 	require.NoError(t, pool.QueryRow(ctx, `
-INSERT INTO gratia.knowledge (name, source_type, status)
-VALUES ('orphan-ingest-test', 'files', 'ready')
+INSERT INTO gratia.knowledge (name, slug, source_type, status)
+VALUES ('orphan-ingest-test', 'orphan-ingest-test', 'files', 'ready')
 RETURNING id`).Scan(&knowledgeID))
 	t.Cleanup(func() {
 		_, _ = pool.Exec(ctx, `DELETE FROM gratia.knowledge WHERE id = $1`, knowledgeID)
@@ -85,8 +85,8 @@ func TestCountPendingIngestIgnoresRunningWhenDocReady(t *testing.T) {
 
 	var knowledgeID uuid.UUID
 	require.NoError(t, pool.QueryRow(ctx, `
-INSERT INTO gratia.knowledge (name, source_type, status)
-VALUES ('count-ingest-test', 'files', 'ready')
+INSERT INTO gratia.knowledge (name, slug, source_type, status)
+VALUES ('count-ingest-test', 'count-ingest-test', 'files', 'ready')
 RETURNING id`).Scan(&knowledgeID))
 	t.Cleanup(func() {
 		_, _ = pool.Exec(ctx, `DELETE FROM gratia.knowledge WHERE id = $1`, knowledgeID)

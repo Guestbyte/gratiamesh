@@ -153,7 +153,7 @@ curl localhost:9998/version
 
 | Decisión | Tecnología | Justificación |
 |----------|-----------|---------------|
-| Backend | Go 1.25 | Performance, static linking |
+| Backend | Go 1.26 | Performance, static linking |
 | Router | Chi | net/http compatible, transparente SSE |
 | Orquestación | Eino | DAG, ReAct, streaming nativo |
 | Database | PostgreSQL | Datstore único (sin Redis) |

@@ -1,7 +1,7 @@
 # Estado Actual — GratiaMesh
 
 > Última actualización: **2026-09-05**
-> Migraciones Goose: **00081** · Stack: Go 1.25 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
+> Migraciones Goose: **00081** · Stack: Go 1.26 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
 
 ## TL;DR
 
