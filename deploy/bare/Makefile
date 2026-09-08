@@ -1,0 +1,181 @@
+# Bare-metal / Compose local environment
+SHELL := /bin/bash
+.SHELLFLAGS := -eu -o pipefail -c
+
+ROOT := $(realpath $(dir $(lastword $(MAKEFILE_LIST)))/../..)
+BARE := $(ROOT)/deploy/bare
+MIGRATE_DIR ?= $(ROOT)/.bare-migrate
+CADDY ?= $(shell command -v caddy 2>/dev/null || echo caddy)
+CADDY_HTTPS_PORT ?= 443
+MAKE_CMD := $(shell command -v gmake 2>/dev/null || command -v make 2>/dev/null || echo make)
+# Caddy in Docker (--network host) binds :443 without setcap. Traefik/svclb must be down first.
+CADDY_BIN := $(shell readlink -f $$(command -v caddy) 2>/dev/null || command -v caddy)
+CADDY_IMAGE ?= caddy:2.7.6-alpine
+PROFILES ?=
+comma := ,
+
+.PHONY: help bare-env bare-deps-up bare-deps-down bare-caddy-up bare-caddy-down \
+	bare-build bare-run bare-stop bare-status bare-dev bare-down bare-restore \
+	bare-migrate-export bare-hosts bare-logs bare-compose-build bare-compose-up bare-compose-down \
+	bare-wait-health
+
+help:
+	@echo "Bare / Compose local (see $(BARE)/README.md)"
+	@echo "  make -C deploy/bare bare-env          # write deploy/bare/.env"
+	@echo "  make -C deploy/bare bare-dev          # deps + caddy + api/worker processes"
+	@echo "  make -C deploy/bare bare-down         # stop processes + caddy + deps"
+	@echo "  make -C deploy/bare bare-restore      # load .bare-migrate into postgres"
+	@echo "  make -C deploy/bare bare-compose-up   # full compose (needs images)"
+	@echo "  make -C deploy/bare bare-migrate-export  # snapshot from live k3s"
+
+bare-env:
+	@cp $(BARE)/env.dev.example $(BARE)/.env
+	@if [[ -f $(ROOT)/.env ]]; then \
+	  echo "" >> $(BARE)/.env; \
+	  echo "# --- merged from repo .env (keys) ---" >> $(BARE)/.env; \
+	  grep -E '^(OPENROUTER|OPENAI|ANTHROPIC|GOOGLE|LANGSMITH|LANGFUSE)_' $(ROOT)/.env >> $(BARE)/.env || true; \
+	fi
+	@echo "[bare-env] $(BARE)/.env ready"
+
+bare-hosts:
+	@$(MAKE_CMD) -C $(ROOT)/deploy/k3s-dev hosts-add || \
+	  echo "[bare-hosts] WARN: hosts-add incomplete (sudo?). Dev hosts usually already present."
+
+bare-deps-up: bare-env
+	@echo "[bare-deps] starting postgres bifrost seaweedfs $(PROFILES)"
+	@cd $(BARE) && docker compose -f docker-compose.deps.yml --env-file .env \
+	  $(if $(PROFILES),--profile $(subst $(comma), --profile ,$(PROFILES)),) \
+	  up -d
+	@$(MAKE_CMD) bare-wait-health
+
+bare-deps-down:
+	@cd $(BARE) && docker compose -f docker-compose.deps.yml --profile tika --profile observability down
+
+bare-wait-health:
+	@echo "[bare-deps] waiting for postgres…"
+	@for i in $$(seq 1 40); do \
+	  docker exec gratiamesh-postgres pg_isready -U gratiamesh -d gratiamesh >/dev/null 2>&1 && break; \
+	  sleep 1; \
+	done
+	@docker exec gratiamesh-postgres pg_isready -U gratiamesh -d gratiamesh
+	@echo "[bare-deps] waiting for bifrost /v1/models…"
+	@for i in $$(seq 1 40); do \
+	  curl -fsS http://127.0.0.1:18080/v1/models >/dev/null 2>&1 && break; \
+	  sleep 2; \
+	done
+	@curl -fsS http://127.0.0.1:18080/v1/models >/dev/null
+	@echo "[bare-deps] healthy"
+
+bare-caddy-up:
+	@test -f $$HOME/certs/gratiamesh.pem || { echo "missing mkcert certs — cd deploy/k3s-dev && make mkcert-generate"; exit 1; }
+	@mkdir -p $(BARE)/run $(BARE)/logs
+	@docker rm -f gratiamesh-caddy >/dev/null 2>&1 || true
+	@if [[ -f $(BARE)/run/caddy.pid ]] && kill -0 $$(cat $(BARE)/run/caddy.pid) 2>/dev/null; then \
+	  kill $$(cat $(BARE)/run/caddy.pid) 2>/dev/null || true; \
+	  rm -f $(BARE)/run/caddy.pid; \
+	fi
+	@echo "[bare-caddy] docker $(CADDY_IMAGE) --network host → https://gratiamesh.local:$(CADDY_HTTPS_PORT)"
+	@docker run -d --name gratiamesh-caddy --restart unless-stopped --network host \
+	  -e CADDY_HTTPS_PORT=$(CADDY_HTTPS_PORT) \
+	  -e CADDY_HTTP_PORT=$${CADDY_HTTP_PORT:-8088} \
+	  -v $(BARE)/Caddyfile.docker:/etc/caddy/Caddyfile:ro \
+	  -v $$HOME/certs:/certs:ro \
+	  $(CADDY_IMAGE) caddy run --config /etc/caddy/Caddyfile >/dev/null
+	@sleep 2
+	@docker ps --filter name=gratiamesh-caddy --format '{{.Status}}' | grep -qi up \
+	  || { echo "[bare-caddy] failed:"; docker logs gratiamesh-caddy 2>&1 | tail -20; exit 1; }
+	@echo "[bare-caddy] up"
+
+bare-caddy-down:
+	@docker rm -f gratiamesh-caddy >/dev/null 2>&1 || true
+	@if [[ -f $(BARE)/run/caddy.pid ]]; then \
+	  kill $$(cat $(BARE)/run/caddy.pid) 2>/dev/null || true; \
+	  rm -f $(BARE)/run/caddy.pid; \
+	fi
+	@echo "[bare-caddy] stopped"
+
+bare-build:
+	@$(MAKE_CMD) -C $(ROOT) build
+
+bare-run:
+	@chmod +x $(BARE)/scripts/run-processes.sh
+	@$(BARE)/scripts/run-processes.sh start
+
+bare-stop:
+	@chmod +x $(BARE)/scripts/run-processes.sh
+	@$(BARE)/scripts/run-processes.sh stop
+
+bare-status:
+	@$(BARE)/scripts/run-processes.sh status || true
+	@curl -fsS http://127.0.0.1:8080/health 2>/dev/null | head -c 200 || echo "api: no /health yet"
+	@echo
+
+# Recommended local UI path. Tear down k3s first (ports 443/5432): make dev-down
+bare-dev: bare-deps-up bare-build bare-run bare-caddy-up
+	@$(MAKE_CMD) bare-hosts || true
+	@echo ""
+	@echo "[bare-dev] ready:"
+	@echo "  UI     https://gratiamesh.local/login   (root / root)"
+	@echo "  API    http://127.0.0.1:8080/health     (E2E BASE_URL)"
+	@echo "  Bifrost http://127.0.0.1:18080"
+	@echo "  logs   $(BARE)/logs/{api,worker}.log"
+	@echo "  restore: make bare-restore"
+
+bare-down: bare-stop bare-caddy-down bare-deps-down
+	@echo "[bare-down] done"
+
+bare-restore:
+	@chmod +x $(BARE)/scripts/restore-from-migrate.sh
+	@MIGRATE_DIR=$(MIGRATE_DIR) $(BARE)/scripts/restore-from-migrate.sh
+	@echo "[bare-restore] restart api/worker to pick up DB"
+	@$(BARE)/scripts/run-processes.sh restart || true
+
+bare-migrate-export:
+	@mkdir -p $(MIGRATE_DIR)
+	@echo "[migrate] pg_dump from k3s postgres…"
+	@kubectl exec -n gratiamesh gratiamesh-dev-postgres-0 -- pg_dump -U gratiamesh -d gratiamesh --format=plain \
+	  | gzip -c > $(MIGRATE_DIR)/gratiamesh.sql.gz
+	@kubectl exec -n gratiamesh gratiamesh-dev-postgres-0 -- pg_dump -U gratiamesh -d gratiamesh --format=custom -f /tmp/gratiamesh.dump
+	@kubectl cp gratiamesh/gratiamesh-dev-postgres-0:/tmp/gratiamesh.dump $(MIGRATE_DIR)/gratiamesh.dump
+	@echo "[migrate] config export via CLI…"
+	@$(ROOT)/bin/gratiamesh-cli auth login -s https://gratiamesh.local --insecure --email root --password root >/dev/null
+	@$(ROOT)/bin/gratiamesh-cli config export \
+	  --include app_settings,llms,agents,tools,tool_groups,mcp_servers,sandboxes,knowledge,datasources,data_retrievers,data_agents \
+	  --out $(MIGRATE_DIR)/config-bundle.tar.gz -s https://gratiamesh.local --insecure
+	@echo "[migrate] wrote $(MIGRATE_DIR)"
+
+bare-logs:
+	@tail -n 80 -F $(BARE)/logs/api.log $(BARE)/logs/worker.log
+
+bare-compose-build:
+	@$(MAKE_CMD) -C $(ROOT) docker-build
+	@docker tag gratiamesh-api:latest gratiamesh-api:local
+	@docker tag gratiamesh-worker:latest gratiamesh-worker:local
+
+# Full stack in Docker (api+worker+deps+tika+prom+grafana+caddy). Stops host processes first.
+bare-compose-up: bare-env
+	@echo "[bare-compose] stopping host api/worker if any…"
+	@$(BARE)/scripts/run-processes.sh stop || true
+	@$(MAKE_CMD) bare-caddy-down || true
+	@$(MAKE_CMD) bare-compose-build
+	@$(MAKE_CMD) bare-hosts || true
+	@echo "[bare-compose] starting full stack…"
+	@cd $(BARE) && docker compose -f docker-compose.deps.yml -f docker-compose.api.yml --env-file .env up -d
+	@$(MAKE_CMD) bare-caddy-up CADDY_HTTPS_PORT=443
+	@echo "[bare-compose] waiting for api /health…"
+	@for i in $$(seq 1 60); do curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1 && break; sleep 2; done
+	@curl -fsS http://127.0.0.1:8080/health
+	@echo ""
+	@echo "[bare-compose] ready:"
+	@echo "  UI       https://gratiamesh.local/login"
+	@echo "  Swagger  https://gratiamesh.local/docs"
+	@echo "  Grafana  https://grafana.gratiamesh.local  (admin/admin) — Official dashboards"
+	@echo "  Prom     http://127.0.0.1:9090"
+	@echo "  Bifrost  https://bifrost.gratiamesh.local"
+	@echo "  Tika     https://tika.gratiamesh.local"
+
+bare-compose-down: bare-caddy-down
+	@cd $(BARE) && docker compose -f docker-compose.deps.yml -f docker-compose.api.yml down
+	@echo "[bare-compose] down (volumes kept)"
+
+comma := ,

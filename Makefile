@@ -1,10 +1,10 @@
-.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset mcp-poc-deploy mcp-poc-delete mcp-poc-logs observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race lint build docker-build docker-run-prod docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-all verify-release build-cli install-cli test-cli clean-cli
+.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset mcp-poc-deploy mcp-poc-delete mcp-poc-logs observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race lint build docker-build docker-run-prod docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-e2e-bare test-all verify-release build-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-down bare-migrate-export
 .DEFAULT_GOAL := help
 
 # =============================================================================
 # GratiaMesh — Makefile
 # =============================================================================
-# Go monolítico + Bifrost + PostgreSQL 17 + Tika
+# Go monolítico + Bifrost + PostgreSQL 18 + Tika
 # =============================================================================
 
 # Directory where THIS Makefile lives (always correct regardless of CWD)
@@ -18,6 +18,7 @@ E2E_ARGS ?=
 SEED_FILE   ?= $(ROOT)/fixtures/seed/dev-baseline.json
 GRATIA_URL  ?= https://gratiamesh.local
 K3S_DEV     := $(ROOT)/deploy/k3s-dev
+BARE_DEV    := $(ROOT)/deploy/bare
 KUBECONFIG  ?= $(HOME)/.kube/config
 
 # Recursive targets: use system make. Cursor/IDE shells may set MAKE to a broken AppImage path.
@@ -78,6 +79,17 @@ help: check-go
 	@echo "  make mcp-go-image      Local only: rebuild+import Go MCP runner into k3s"
 	@echo "  make dev-clean         WIPE k3s PVCs (DESTRUCTIVE)"
 	@echo "  make dev-reset         dev-clean + dev + seed (DESTRUCTIVE)"
+	@echo ""
+	@echo "Development (bare / compose — recommended for local UI):"
+	@echo "  make bare-dev          Deps Docker + api/worker host + Caddy (https://gratiamesh.local)"
+	@echo "  make bare-down         Stop bare processes + caddy + deps"
+	@echo "  make bare-restore      Restore .bare-migrate SQL into bare postgres"
+	@echo "  make bare-migrate-export  Snapshot k3s PG + config-bundle → .bare-migrate/"
+	@echo "  make bare-logs         Tail bare api/worker logs"
+	@echo "  make bare-compose-up   Full compose (api+worker images + deps)"
+	@echo "  make bare-compose-down Stop full compose"
+	@echo "  make test-e2e-bare     Playwright against http://127.0.0.1:8080 (no k3s pf)"
+	@echo "  Docs: deploy/bare/README.md"
 	@echo "  cd deploy/k3s-dev && make help   More k3s targets (logs, port-forward, …)"
 	@echo "  cd deploy/k3s-dev && make prod   Local prod-like ns (not real CI/CD prod)"
 	@echo ""
@@ -203,6 +215,18 @@ dev-reset:
 	@$(MAKE_CMD) dev-clean
 	@$(MAKE_CMD) dev
 	@$(MAKE_CMD) seed
+
+# =============================================================================
+# BARE / COMPOSE LOCAL (api+worker host or containers; deps in Docker)
+# =============================================================================
+
+bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-down bare-migrate-export:
+	$(MAKE_CMD) -C $(BARE_DEV) $@
+
+test-e2e-bare: frontend-embed
+	@echo "[test-e2e-bare] Playwright → http://127.0.0.1:8080 (bare api must be up)"
+	@curl -fsS --retry 30 --retry-delay 2 --retry-connrefused http://127.0.0.1:8080/health >/dev/null
+	@cd $(FRONT) && PLAYWRIGHT_BASE_URL=http://127.0.0.1:8080 npx playwright test $(E2E_ARGS)
 
 # =============================================================================
 # TESTING (requires PostgreSQL running on localhost:5432)

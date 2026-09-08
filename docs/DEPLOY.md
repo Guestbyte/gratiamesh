@@ -1,6 +1,8 @@
 # Guía de Despliegue
 
-> Despliegue local oficial: **k3s + Helm** (`deploy/k3s-dev/`). No usar docker-compose (retirado).
+> Despliegue local: **bare-dev** recomendado para UI (`make bare-dev` → [`deploy/bare/README.md`](../deploy/bare/README.md)); **k3s + Helm** (`deploy/k3s-dev/`) sigue disponible para HA/operator.  
+> Compose **completo** (api+worker+deps): `make bare-compose-up`. Compose *solo deps* + procesos host: `make bare-dev`.  
+> Datastore: PostgreSQL **18** + pgvector (`0.8.6-pg18`) — [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md).
 
 ## Quick start (automático)
 
