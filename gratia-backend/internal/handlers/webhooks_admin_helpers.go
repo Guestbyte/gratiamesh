@@ -3,11 +3,10 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
-	"net"
+	"fmt"
 	"strings"
 
 	"gratia/internal/db"
-	"gratia/internal/ssrf"
 	"gratia/internal/webhooks"
 
 	"github.com/google/uuid"
@@ -119,69 +118,16 @@ func validateInboundActionType(actionType string) error {
 }
 
 func mergeActionConfig(raw json.RawMessage, systemPrefix string) ([]byte, error) {
-	cfg := map[string]any{}
-	if len(raw) > 0 {
-		if err := json.Unmarshal(raw, &cfg); err != nil {
-			return nil, err
-		}
-	}
-	if p := strings.TrimSpace(systemPrefix); p != "" {
-		cfg["system_prefix"] = p
-	}
-	out, err := json.Marshal(cfg)
-	if err != nil {
-		return nil, err
-	}
-	if len(out) == 0 || string(out) == "null" {
-		return []byte("{}"), nil
-	}
-	return out, nil
+	return webhooks.MergeActionConfig(raw, systemPrefix)
 }
 
 func mergeActionConfigClearPrefix(raw json.RawMessage) ([]byte, error) {
-	cfg := map[string]any{}
-	if len(raw) > 0 {
-		if err := json.Unmarshal(raw, &cfg); err != nil {
-			return nil, err
-		}
-	}
-	delete(cfg, "system_prefix")
-	out, err := json.Marshal(cfg)
-	if err != nil {
-		return nil, err
-	}
-	if len(out) == 0 || string(out) == "null" {
-		return []byte("{}"), nil
-	}
-	return out, nil
+	return webhooks.ClearActionConfigPrefix(raw)
 }
 
 func normalizeIPAllowlist(in []string) ([]string, error) {
-	if len(in) == 0 {
-		return nil, nil
-	}
-	out := make([]string, 0, len(in))
-	for _, s := range in {
-		s = strings.TrimSpace(s)
-		if s == "" {
-			continue
-		}
-		if _, _, err := net.ParseCIDR(s); err == nil {
-			out = append(out, s)
-			continue
-		}
-		if ip := net.ParseIP(s); ip != nil {
-			out = append(out, s)
-			continue
-		}
-		return nil, &webhookSimpleError{msg: "invalid ip_allowlist entry: " + s}
-	}
-	return out, nil
+	return webhooks.NormalizeIPAllowlist(in)
 }
-
-type webhookSimpleError struct{ msg string }
-
-func (e *webhookSimpleError) Error() string { return e.msg }
 
 func webhookSubscriptionPublic(s db.GratiaWebhookSubscription) map[string]any {
 	filters := map[string]string{}
@@ -234,13 +180,13 @@ func encodeSubscriptionFilters(agentID, knowledgeID string) ([]byte, error) {
 	filters := map[string]string{}
 	if id := strings.TrimSpace(agentID); id != "" {
 		if _, err := uuid.Parse(id); err != nil {
-			return nil, &webhookSimpleError{msg: "invalid filter agent_id"}
+			return nil, fmt.Errorf("invalid filter agent_id")
 		}
 		filters["agent_id"] = id
 	}
 	if id := strings.TrimSpace(knowledgeID); id != "" {
 		if _, err := uuid.Parse(id); err != nil {
-			return nil, &webhookSimpleError{msg: "invalid filter knowledge_id"}
+			return nil, fmt.Errorf("invalid filter knowledge_id")
 		}
 		filters["knowledge_id"] = id
 	}
@@ -252,14 +198,7 @@ func encodeSubscriptionFilters(agentID, knowledgeID string) ([]byte, error) {
 }
 
 func validateSubscriptionTargetURL(raw string) (string, error) {
-	u := strings.TrimSpace(raw)
-	if u == "" {
-		return "", &webhookSimpleError{msg: "target_url is required"}
-	}
-	if err := ssrf.AssertSafeHTTPURL(u); err != nil {
-		return "", &webhookSimpleError{msg: "target_url blocked: " + err.Error()}
-	}
-	return u, nil
+	return webhooks.ValidateTargetURL(raw)
 }
 
 func normalizeSubscriptionEvents(events []string) []string {

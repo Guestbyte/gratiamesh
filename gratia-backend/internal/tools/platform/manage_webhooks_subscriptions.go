@@ -66,7 +66,7 @@ func actionCreateWebhookSubscription(ctx context.Context, queries *db.Queries, a
 	if name == "" {
 		return "", fmt.Errorf("name is required")
 	}
-	targetURL, err := validateWebhookTargetURL(params.TargetURL)
+	targetURL, err := webhooks.ValidateTargetURL(params.TargetURL)
 	if err != nil {
 		return "", err
 	}
@@ -150,7 +150,7 @@ func actionUpdateWebhookSubscription(ctx context.Context, queries *db.Queries, a
 	}
 	targetURL := existing.TargetURL
 	if params.TargetURL != nil {
-		targetURL, err = validateWebhookTargetURL(*params.TargetURL)
+		targetURL, err = webhooks.ValidateTargetURL(*params.TargetURL)
 		if err != nil {
 			return "", err
 		}
