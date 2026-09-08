@@ -35,10 +35,11 @@ func insertFilesKnowledge(t *testing.T, pool *pgxpool.Pool, sourceType string) (
 	t.Helper()
 	ctx := context.Background()
 	var kid uuid.UUID
+	name := "tombstone-" + uuid.New().String()[:8]
 	err := pool.QueryRow(ctx, `
-INSERT INTO gratia.knowledge (name, source_type, status)
-VALUES ($1, $2, 'ready')
-RETURNING id`, "tombstone-"+uuid.New().String()[:8], sourceType).Scan(&kid)
+INSERT INTO gratia.knowledge (name, slug, source_type, status)
+VALUES ($1, $1, $2, 'ready')
+RETURNING id`, name, sourceType).Scan(&kid)
 	if err != nil {
 		t.Fatalf("insert knowledge: %v", err)
 	}
@@ -181,11 +182,12 @@ func insertDriveKnowledge(t *testing.T, pool *pgxpool.Pool) (uuid.UUID, db.Grati
 		t.Fatal(err)
 	}
 	var kid uuid.UUID
+	name := "tombstone-drive-" + uuid.New().String()[:8]
 	err = pool.QueryRow(ctx, `
 INSERT INTO gratia.knowledge (
-  name, source_type, status, drive_connection_mode, drive_inline_config, drive_folder_id
-) VALUES ($1, 'drive', 'ready', 'external_inline', $2::jsonb, 'root')
-RETURNING id`, "tombstone-drive-"+uuid.New().String()[:8], raw).Scan(&kid)
+  name, slug, source_type, status, drive_connection_mode, drive_inline_config, drive_folder_id
+) VALUES ($1, $1, 'drive', 'ready', 'external_inline', $2::jsonb, 'root')
+RETURNING id`, name, raw).Scan(&kid)
 	if err != nil {
 		t.Fatalf("insert drive knowledge: %v", err)
 	}

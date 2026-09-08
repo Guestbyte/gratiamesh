@@ -55,10 +55,11 @@ func setupVectorKnowledge(t *testing.T, pool *pgxpool.Pool) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
 	var kid uuid.UUID
+	name := "vector-test-" + uuid.New().String()[:8]
 	err := pool.QueryRow(ctx, `
-INSERT INTO gratia.knowledge (name, source_type, status)
-VALUES ($1, 'files', 'ready')
-RETURNING id`, "vector-test-"+uuid.New().String()[:8]).Scan(&kid)
+INSERT INTO gratia.knowledge (name, slug, source_type, status)
+VALUES ($1, $1, 'files', 'ready')
+RETURNING id`, name).Scan(&kid)
 	if err != nil {
 		t.Fatalf("create knowledge: %v", err)
 	}

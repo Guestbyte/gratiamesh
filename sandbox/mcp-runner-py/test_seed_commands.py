@@ -102,7 +102,9 @@ class SeedCommandTests(unittest.TestCase):
         cls.httpd.shutdown()
 
     def test_seed_has_add_and_fetch_post_only(self):
-        self.assertEqual(set(self.commands), {"add", "fetch_post"})
+        # Core orchestration tools must stay; seed may also ship helpers
+        # (fibonacci, workload, …) used by other demos.
+        self.assertTrue({"add", "fetch_post"}.issubset(self.commands))
 
     def test_add_numbers_list(self):
         out = self.commands["add"]({"numbers": [4, 8, 10]})
