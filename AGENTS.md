@@ -89,6 +89,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Quickstart + endpoints | `README.md` |
 | Cómo añadir endpoint/worker/página | `docs/CONTRIBUTING.md` |
 | Decisiones y roadmap | `ARCHITECTURE.md`, `PUBLIC_ROADMAP.md`, `docs/private/docs/PRODUCT_STRATEGY.md` (privado) |
+| Bare-metal / binario (sin k8s) | `docs/PLAN_BARE_METAL_DEPLOY.md` (P0 activo) · k3s = advanced |
 | Casos de uso y wedge producto | `docs/private/docs/PLAN_USE_CASES.md` (privado) |
 | Estado actual de features | `STATUS.md` (multimodal, tool-calling fallback, agent empty-completion, usage en agent path, retriever logs — ver avance 2026-06-23) |
 | Despliegue producción | `docs/DEPLOY.md` |
