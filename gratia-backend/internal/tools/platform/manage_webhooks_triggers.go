@@ -81,7 +81,7 @@ func actionCreateWebhookTrigger(ctx context.Context, queries *db.Queries, args j
 	if err := webhooks.ValidateTemplate(tpl); err != nil {
 		return "", err
 	}
-	cfg, err := mergeWebhookActionConfig(params.ActionConfig, params.SystemPrefix)
+	cfg, err := webhooks.MergeActionConfig(params.ActionConfig, params.SystemPrefix)
 	if err != nil {
 		return "", fmt.Errorf("invalid action_config: %w", err)
 	}
@@ -97,7 +97,7 @@ func actionCreateWebhookTrigger(ctx context.Context, queries *db.Queries, args j
 	if params.RateLimitPerMinute != nil && *params.RateLimitPerMinute > 0 {
 		rate = *params.RateLimitPerMinute
 	}
-	allow, err := normalizeWebhookIPAllowlist(params.IPAllowlist)
+	allow, err := webhooks.NormalizeIPAllowlist(params.IPAllowlist)
 	if err != nil {
 		return "", err
 	}
@@ -206,12 +206,12 @@ func actionUpdateWebhookTrigger(ctx context.Context, queries *db.Queries, args j
 		if params.SystemPrefix != nil {
 			prefix = *params.SystemPrefix
 		}
-		merged, err := mergeWebhookActionConfig(base, prefix)
+		merged, err := webhooks.MergeActionConfig(base, prefix)
 		if err != nil {
 			return "", fmt.Errorf("invalid action_config: %w", err)
 		}
 		if params.SystemPrefix != nil && strings.TrimSpace(*params.SystemPrefix) == "" {
-			merged, err = clearWebhookSystemPrefix(base)
+			merged, err = webhooks.ClearActionConfigPrefix(base)
 			if err != nil {
 				return "", err
 			}
@@ -232,7 +232,7 @@ func actionUpdateWebhookTrigger(ctx context.Context, queries *db.Queries, args j
 	}
 	allow := existing.IPAllowlist
 	if params.IPAllowlist != nil {
-		normalized, err := normalizeWebhookIPAllowlist(*params.IPAllowlist)
+		normalized, err := webhooks.NormalizeIPAllowlist(*params.IPAllowlist)
 		if err != nil {
 			return "", err
 		}
