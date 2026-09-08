@@ -61,7 +61,7 @@ Fuente de verdad operativa hoy: `deploy/k3s-dev` + chart `helm/gratiamesh` con `
 | Cluster | k3s single-node | Traefik ingress; sin MetalLB típico en single-node |
 | Empaquetado | Helm chart `gratiamesh` | Release/namespace **prod-local**: `gratiamesh-prod` |
 | App | `gratiamesh-api` + `gratiamesh-worker` | Imágenes distintas (api distroless CGO=0; worker debian-slim CGO=1 + DuckDB); réplicas 2+2 en values-prod actuales |
-| Datos | PostgreSQL 17 + pgvector | Schema `gratia`; migraciones al arrancar el binario |
+| Datos | PostgreSQL 18 + pgvector (pin `0.8.6-pg18`) | Schema `gratia`; migraciones al arrancar el binario; ver [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md) |
 | LLM gateway | Bifrost OSS | PG compartido cuando aplica |
 | Object storage | SeaweedFS (S3) | Knowledge / branding / adjuntos |
 | Extracción | Apache Tika | OCR/docs |

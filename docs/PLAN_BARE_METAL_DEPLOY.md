@@ -1,8 +1,8 @@
 # PLAN_BARE_METAL_DEPLOY.md — Retorno a despliegue por binario (sin k8s obligatorio)
 
-> **Estado:** borrador de producto / arquitectura (2026-09-08; rev. escala UI + métricas + sandbox URL + Linux-only + lecciones single-box). Sin implementación.  
+> **Estado:** F0 **parcialmente implementado** (2026-09-08) — `deploy/bare/` + `make bare-dev` / `bare-compose-up` / restore desde `.bare-migrate/`. Caddy default `:8443` (setcap → `:443`).  
 > **Naturaleza:** simplificar entrega OSS y self-host: **procesos binario** (`api` + `worker`), deps por env (misma VM o remotas), sandboxes MCP opcionales por **URL + probe**.  
-> **Relacionado:** [`DEPLOY.md`](DEPLOY.md) · [`PLAN_CLI_PLATFORM_INSTALL.md`](PLAN_CLI_PLATFORM_INSTALL.md) · [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md) · [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) §12.4 · [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md) · [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md) · [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md)
+> **Relacionado:** [`DEPLOY.md`](DEPLOY.md) · [`../deploy/bare/README.md`](../deploy/bare/README.md) · [`PLAN_CLI_PLATFORM_INSTALL.md`](PLAN_CLI_PLATFORM_INSTALL.md) · [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md) · [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) §12.4 · [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md) · [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md) · [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md)
 
 ---
 
@@ -27,6 +27,18 @@ bin/gratia   GRATIA_ROLE=worker
 - Escala: UI **advise** topología-consciente (misma VPS ≠ “otro worker”).
 - Sandboxes bare: **New → URL → probe** (sin register/heartbeat obligatorio).
 - Cuello intensivo: **PG + Bifrost**, no el binario Go.
+
+### Orden de ejecución (cuando se implemente)
+
+1. **F0** — `deploy/bare/` (systemd + Caddy + compose deps **PG18 pin/AIO** + profile observability scrape `:8080`/`:9091`) + docs `DEPLOY` bare-first.
+2. **F1** — release binarios Linux amd64/arm64 (Go 1.26.8, `CGO=0`).
+3. **F2** — sandbox admin: New → URL → probe.
+4. **F3** — Operate capacity advice topología-consciente (§5).
+5. **F4** — wizard setup inicial.
+6. **F5** — CLI `platform install --mode=binary`.
+7. **P1** (paralelo/después) — SSE retry jitter + kill cliente lento (§8).
+
+Valor usable temprano: **F0+F1+F2**. PG18/uuidv7/AIO **ya están** en el producto (k3s); F0 solo los **consume** en el path bare.
 
 ---
 
@@ -57,10 +69,11 @@ bin/gratia   GRATIA_ROLE=worker
 | D7 | Autoscale apply | Solo si operator k8s; bare = dry-run / off |
 | D8 | OS servidor | **Solo Linux** amd64/arm64 para `gratia` (api+worker). Darwin/Windows **fuera** del soporte servidor |
 | D9 | Wizard | Checklist post-install (JWT, LLM, S3, auth, password seed) |
-| D10 | Compose deps | Un solo `deploy/bare/docker-compose.deps.yml`: Postgres, Bifrost, Seaweed/MinIO, Tika (opt), **Prometheus + Grafana (opt)**. Gratia sigue fuera (systemd/binario) |
+| D10 | Compose deps | `deploy/bare/docker-compose.deps.yml` (PG18, Bifrost, Seaweed, Tika?, Prom/Grafana?). **También** path compose completo (`docker-compose.api.yml` + deps) vía `make bare-compose-up`. Day-to-day UI: **bare-dev** (api/worker en host). k3s-dev sigue sin compose de aplicación |
 | D11 | Tika | Opcional; bare recomienda `extraction_mode=internal` si aplica |
-| D12 | Metrics | `/metrics` siempre. Prom+Grafana se **arrancan como el resto de deps** (`make bare-deps-up` con profile/flag `observability`, o servicios en el mismo compose descomentados). Operate in-app no exige Grafana |
+| D12 | Metrics | `/metrics` siempre (api + **worker `:9091`**). Auth scrape Bearer `metrics.view`. Prom+Grafana = profile compose (misma clase que PG). Operate in-app no exige Grafana |
 | D13 | Proxy TLS | **Caddy** (single-binary, TLS automático) como reverse proxy recomendado; Nginx/otro válido |
+| D14 | Postgres en bare | Pin **`pgvector/pgvector:0.8.6-pg18`**. Volume **`/var/lib/postgresql`** (no `/…/data`). `io_method=worker` default; `io_uring` solo kernel reciente. uuidv7 vía Goose al boot (`00091`). Managed PG 16/17 aún “posible” hasta que release notes OSS fijen mínimo 18 ([`PLAN_POSTGRES_18`](PLAN_POSTGRES_18.md) D2) — el **compose bare pinnea 18** |
 
 ---
 
@@ -112,12 +125,12 @@ Los runners son **sidecars de tools**, no réplicas del worker.
 | Variable | Obligatoria | Notas |
 |----------|-------------|--------|
 | `GRATIA_ROLE` | sí | `api` \| `worker` |
-| `DATABASE_URL` | sí | PG 18 + pgvector (pin `0.8.6-pg18`; [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md)) |
+| `DATABASE_URL` | sí | PG **18** + pgvector (pin compose `0.8.6-pg18`; [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md)). Migraciones Goose (incl. uuidv7) al boot |
 | `JWT_SECRET` | sí | ≥32 chars |
 | `BIFROST_BASE_URL` | para LLM | |
 | `S3_*` | si knowledge/adjuntos | |
 | `TIKA_BASE_URL` | no | Solo mode `tika` |
-| `PORT` / `GRPC_PORT` / metrics port | no | Defaults documentados |
+| `PORT` / metrics | no | api HTTP default `:8080`; worker metrics **`:9091`** ([`PLAN_PROMETHEUS_GRAFANA`](PLAN_PROMETHEUS_GRAFANA.md) D5) |
 | `GRATIA_MCP_PUBLISH_KEY` | si runners usan snapshot/auth | |
 | `GRATIA_SANDBOX_OPERATOR` | no | Vacío/noop en bare; `k8s` solo con cluster |
 
@@ -175,6 +188,8 @@ Razones:
 
 **MVP release:** `linux/amd64` + `linux/arm64`, tarball + SHA256. Sin fase Darwin/Windows servidor.
 
+**Toolchain:** Go **1.26.8+** (mismo pin que k3s/Docker; `make go-update`). Release flags: `CGO_ENABLED=0` (api), `-tags duckdb` + CGO=1 solo para worker con DuckDB.
+
 Tamaños/tiempos medidos (ref. 2026-09-08, amd64, UI embed ~13 Mi): api ~**109 MiB** / ~2.5 min frío; worker+DuckDB ~**160 MiB**; gzip api ~34 MiB.
 
 ---
@@ -195,16 +210,16 @@ make bare-deps-up OBSERVABILITY=1
 
 | Servicio en compose | ¿Default? | Rol |
 |---------------------|-----------|-----|
-| postgres (+pgvector) | sí | datastore |
+| postgres (`0.8.6-pg18`) | sí | datastore; ver §7.3 |
 | bifrost | sí | LLM gateway |
 | seaweedfs / minio | sí | S3 |
 | tika | no | extracción legacy |
-| **prometheus** | **no** (profile) | scrape `host.docker.internal` o IP del host → api `:8080/metrics` + worker metrics |
-| **grafana** | **no** (profile) | datasource → prometheus; dashboards sync (`make observability-sync-dashboards`) |
+| **prometheus** | **no** (profile) | scrape host → **api `:8080/metrics`** + **worker `:9091/metrics`** (Bearer `metrics.view`) |
+| **grafana** | **no** (profile) | datasource → prometheus; dashboards Official (`make observability-sync-dashboards`); `postgresVersion: 1800` |
 
 Gratia (api/worker) **sigue fuera del compose** (binario/systemd); solo se scrapean sus `/metrics`.
 
-Alinear semántica con [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md) (Bearer `metrics.view`, opt-in). En k3s sigue `make observability-up`.
+Alinear semántica con [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md) (Bearer `metrics.view`, opt-in, scrape api+worker). En k3s sigue `make observability-up`.
 
 | Capa | Notas |
 |------|--------|
@@ -218,7 +233,19 @@ Alinear semántica con [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md
 - No meter Grafana dentro del binario.
 - No inventar otro orquestador solo para métricas.
 
-Complejidad: `S`–`M` / ~compose + scrape config + docs / bajo. Puede vivir en **Fase 0** junto al compose deps (no hace falta fase 6 separada si el YAML es pequeño).
+### 7.3 Postgres en compose bare (alineado PG18)
+
+Checklist obligatorio del servicio `postgres` en `docker-compose.deps.yml`:
+
+| Ítem | Valor |
+|------|--------|
+| Image | `pgvector/pgvector:0.8.6-pg18` (no tag flotante `pg18`) |
+| Volume mount | **`/var/lib/postgresql`** — montar en `/var/lib/postgresql/data` **aborta** el contenedor PG18+ |
+| AIO | `-c io_method=worker` (portable). `io_uring` solo si kernel lo soporta (ops bare; ver [`OPERATIONS.md`](OPERATIONS.md)) |
+| Extensiones | `vector`, `pg_trgm`, `pgcrypto` (+ `pg_stat_statements` opcional) + schemas `gratia`, `bifrost` |
+| App | No config extra: Goose aplica `uuidv7()` defaults (`00091`) al arrancar api/worker |
+
+Complejidad: `S`–`M` / ~compose + scrape config + docs / bajo. Vive en **Fase 0**.
 
 ---
 
@@ -298,7 +325,7 @@ Complejidad: `L` · ~500–800 LOC · riesgo medio.
 
 | Fase | Alcance | Estimación |
 |------|---------|------------|
-| **0** | `deploy/bare/` (env, **systemd con `MemoryMax`/`LimitNOFILE`**, **Caddy**, **compose deps incl. profile observability**) + `DEPLOY.md` | `S`–`M` / ~250 / bajo |
+| **0** | `deploy/bare/` (env, **systemd `MemoryMax`/`LimitNOFILE`**, **Caddy**, **compose deps PG18+pin/AIO**, profile observability scrape api+worker) + `DEPLOY.md` bare-first | `S`–`M` / ~300 / bajo |
 | **1** | Release binarios **linux** amd64+arm64 (`CGO=0`) | `M` / ~100 CI / medio |
 | **2** | Sandbox UI: URL + probe; ocultar deploy k8s en bare | `S`–`M` / ~200 / bajo |
 | **3** | Operate capacity advice (§5) + flag topología | `M` / ~300 / bajo |
@@ -327,9 +354,11 @@ Complejidad: `L` · ~500–800 LOC · riesgo medio.
 
 ### Deploy / release
 
-- [ ] `deploy/bare/**` + Makefile `bare-*` (deps ± profile `observability`, Caddy, systemd hardening)
-- [ ] GoReleaser **linux only** para `gratia`
-- [ ] Docs: Linux required; k8s = advanced; Prom/Grafana = deps opt-in
+- [ ] `deploy/bare/**` + Makefile `bare-*` (deps ± observability, Caddy, systemd hardening)
+- [ ] Compose postgres: pin `0.8.6-pg18`, mount `/var/lib/postgresql`, `io_method=worker`
+- [ ] Scrape jobs: api `:8080` + worker `:9091` + Bearer `metrics.view`
+- [ ] GoReleaser **linux only** / Go 1.26.8 para `gratia`
+- [ ] Docs: Linux required; k8s = advanced; Prom/Grafana = deps opt-in; bare compose ≠ “compose app”
 - [ ] Docs bare: ritual backup (pg_dump→object storage + restore semanal en scratch)
 
 ### CLI
@@ -348,7 +377,7 @@ Complejidad: `L` · ~500–800 LOC · riesgo medio.
 | Registry | Tarball |
 | Operator MCP | Proceso propio + URL en admin |
 
-Deps mínimas: **PostgreSQL 18+pgvector** (target; ver [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md)), **Bifrost**, **S3-compatible**.
+Deps mínimas: **PostgreSQL 18+pgvector** (compose pin `0.8.6-pg18`; managed 16/17 aún posible hasta min OSS — [`PLAN_POSTGRES_18`](PLAN_POSTGRES_18.md) D2), **Bifrost**, **S3-compatible**.
 
 ---
 
@@ -370,7 +399,8 @@ Deps mínimas: **PostgreSQL 18+pgvector** (target; ver [`PLAN_POSTGRES_18.md`](P
 - [ ] Deps remotas por URL → health OK.
 - [ ] Sandbox: New + URL + probe OK → tool MCP desde agente.
 - [ ] UI single_host: cola alta recomienda `max_concurrent_jobs`, no segundo worker local.
-- [ ] `/metrics` scrapable; Operate metrics sin Grafana.
+- [ ] `/metrics` scrapable en api **y** worker `:9091`; Operate metrics sin Grafana.
+- [ ] Compose PG: `SHOW server_version` 18.x; `SHOW io_method`; volume path OK.
 - [ ] k3s-dev / `make prod` sin regresión.
 
 ---
@@ -379,11 +409,12 @@ Deps mínimas: **PostgreSQL 18+pgvector** (target; ver [`PLAN_POSTGRES_18.md`](P
 
 | Plan | Acción |
 |------|--------|
-| `PLAN_CLI_PLATFORM_INSTALL` | D2 → binary Linux MVP; `--mode=k3s` opt |
+| `PLAN_CLI_PLATFORM_INSTALL` | D2 → binary Linux MVP; `--mode=k3s` opt; datos = PG18 |
+| `PLAN_POSTGRES_18` | ✅ A–C hechos; bare F0 **consume** pin/mount/AIO; D2 managed 16/17 documentado |
 | `SANDBOX_PLAN` §12.4 | Bare = URL+probe (simplifica register-only) |
 | `PLAN_INTERNAL_AUTOSCALER` | Bare: Decide* → advice; Apply* solo k8s |
-| `PLAN_PROMETHEUS_GRAFANA` | Compose/opt-in bare; misma semántica scrape |
-| `DEPLOY.md` | Bare Linux primero; k8s advanced |
+| `PLAN_PROMETHEUS_GRAFANA` | Compose/opt-in bare; scrape api+`:9091` worker + Bearer |
+| `DEPLOY.md` | Bare Linux primero; k8s advanced; compose solo deps bare |
 
 ---
 

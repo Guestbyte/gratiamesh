@@ -32,6 +32,13 @@ data/
 .secrets/*.txt
 !.secrets/*.example
 .env
+deploy/bare/.env
+deploy/bare/run/
+deploy/bare/logs/
+.bare-migrate/*.dump
+.bare-migrate/*.sql.gz
+.bare-migrate/*.tar.gz
+!.bare-migrate/README.md
 
 # Playwright local auth (JWT cookies)
 gratia-frontend/e2e/.auth/

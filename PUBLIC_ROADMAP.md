@@ -21,7 +21,7 @@
 
 ## Estado del producto
 
-- Plataforma Go (Chi + eino + Bifrost + PostgreSQL 17), pods api/worker **o** binarios bare Linux, UI Astro embebida.
+- Plataforma Go (Chi + eino + Bifrost + PostgreSQL 18), pods api/worker **o** binarios bare Linux, UI Astro embebida.
 - OpenAI-compatible (`/v1/chat/completions`, `/v1/responses`), RAG híbrido, tools MCP/sandbox.
 - **Evaluation (MVP):** datasets versionados, suites, runs async, comparación vs baseline, schedule — UI Operate `/v2/operate/eval-*` · [`PLAN_AGENT_EVALUATION.md`](docs/PLAN_AGENT_EVALUATION.md).
 - **Self-host path:** plan bare-metal (binario + compose deps; k8s advanced) — [`PLAN_BARE_METAL_DEPLOY.md`](docs/PLAN_BARE_METAL_DEPLOY.md).
