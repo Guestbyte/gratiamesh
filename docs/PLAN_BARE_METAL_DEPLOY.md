@@ -1,6 +1,6 @@
 # PLAN_BARE_METAL_DEPLOY.md — Retorno a despliegue por binario (sin k8s obligatorio)
 
-> **Estado:** borrador de producto / arquitectura (2026-09-08; rev. escala UI + métricas + sandbox URL + Linux-only). Sin implementación.  
+> **Estado:** borrador de producto / arquitectura (2026-09-08; rev. escala UI + métricas + sandbox URL + Linux-only + lecciones single-box). Sin implementación.  
 > **Naturaleza:** simplificar entrega OSS y self-host: **procesos binario** (`api` + `worker`), deps por env (misma VM o remotas), sandboxes MCP opcionales por **URL + probe**.  
 > **Relacionado:** [`DEPLOY.md`](DEPLOY.md) · [`PLAN_CLI_PLATFORM_INSTALL.md`](PLAN_CLI_PLATFORM_INSTALL.md) · [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) §12.4 · [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md) · [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md) · [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md)
 
@@ -60,6 +60,7 @@ bin/gratia   GRATIA_ROLE=worker
 | D10 | Compose deps | Un solo `deploy/bare/docker-compose.deps.yml`: Postgres, Bifrost, Seaweed/MinIO, Tika (opt), **Prometheus + Grafana (opt)**. Gratia sigue fuera (systemd/binario) |
 | D11 | Tika | Opcional; bare recomienda `extraction_mode=internal` si aplica |
 | D12 | Metrics | `/metrics` siempre. Prom+Grafana se **arrancan como el resto de deps** (`make bare-deps-up` con profile/flag `observability`, o servicios en el mismo compose descomentados). Operate in-app no exige Grafana |
+| D13 | Proxy TLS | **Caddy** (single-binary, TLS automático) como reverse proxy recomendado; Nginx/otro válido |
 
 ---
 
@@ -221,7 +222,44 @@ Complejidad: `S`–`M` / ~compose + scrape config + docs / bajo. Puede vivir en 
 
 ---
 
-## 8. Sandboxes bare: New + URL + probe (simple)
+## 8. Lecciones single-box (Ark Protocol, 2026-08-29)
+
+Referencia: *“I Serve 10,000 Live Users On One 4-Core Server. No Redis, No Kubernetes”* (Ark Protocol). No aplica 1:1 (SQLite single-writer vs nuestro Postgres multi-escritor), pero valida varias decisiones del plan y aporta refinamientos baratos.
+
+### 8.1 Qué refuerza el plan
+
+| Lección | Impacto en bare |
+|---------|-----------------|
+| **systemd sustituye a k8s** (restart, logs, memory limits, startup order, health) | **F0 tal cual**: `Restart=always` + `MemoryMax` + `LimitNOFILE` en las units; deploy = build + copy + restart |
+| **Caddy** single-binary + TLS automático como proxy | **D13**; servicio en compose deps o systemd. Coherente con entrega por binarios |
+| **Sin Redis** — map+RWMutex en proceso (~200ns) vs Redis (~400µs) | GratiaMesh ya es sin-Redis. Si se plantea caché/pub-sub: con **1 proceso api** un map en proceso gana; api y worker no comparten memoria (correcto, roles distintos) |
+| **Backup nunca restaurado = rumor** | bare: `pg_dump` → object storage cada X + **restauración semanal en scratch** (ya en `DEPLOY.md`; hacerlo ritual en docs bare) |
+
+### 8.2 Refinamientos a incorporar
+
+1. **Retry con jitter en clientes SSE** (chat end-user `/app`): al caer el api, los clientes reintentan en lockstep → stampede. Añadir backoff con multiplicador aleatorio en el reconectar del frontend.
+
+```js
+const base = Math.min(1000 * 2 ** n, 30000)
+setTimeout(open, base * (0.5 + Math.random()))
+```
+   Referencia: `docs/PLAN_END_USER_CHAT.md`. **P1**, no bloquea bare.
+
+2. **Kill cliente SSE lento** en el fan-out: un `default: c.kill()` (cut loose) evita que un socket malo frene a los demás. Hardening del path SSE existente.
+
+3. **Limitar `MemoryMax`/`LimitNOFILE`** en las units api/worker — primera línea de contención en bare (el artículo lo usa donde k8s ponía limits).
+
+### 8.3 Qué NO copiar (y por qué está bien)
+
+| Él | GratiaMesh | Por qué |
+|----|-----------|--------|
+| SQLite single-writer | **Postgres** | jobs RAG / workers = multi-escritor; PG correcto |
+| Todo-en-un-proceso | api + worker separados | el worker de jobs necesita su proceso (rol), no es “más boxes” |
+| 1 box = 1 failure domain | igual | ya asumido: bare sin HA; backup = plan de recuperación |
+
+---
+
+## 9. Sandboxes bare: New + URL + probe (simple)
 
 Sustituye el diseño “register + heartbeat” del borrador anterior para MVP.
 
@@ -260,12 +298,13 @@ Complejidad: `L` · ~500–800 LOC · riesgo medio.
 
 | Fase | Alcance | Estimación |
 |------|---------|------------|
-| **0** | `deploy/bare/` (env, systemd, **compose deps incl. profile observability**) + `DEPLOY.md` | `S`–`M` / ~200 / bajo |
+| **0** | `deploy/bare/` (env, **systemd con `MemoryMax`/`LimitNOFILE`**, **Caddy**, **compose deps incl. profile observability**) + `DEPLOY.md` | `S`–`M` / ~250 / bajo |
 | **1** | Release binarios **linux** amd64+arm64 (`CGO=0`) | `M` / ~100 CI / medio |
 | **2** | Sandbox UI: URL + probe; ocultar deploy k8s en bare | `S`–`M` / ~200 / bajo |
 | **3** | Operate capacity advice (§5) + flag topología | `M` / ~300 / bajo |
 | **4** | Wizard setup | `L` / ~600 / medio |
 | **5** | CLI `platform install --mode=binary` | `L` / ~500 / medio |
+| **P1** | SSE retry jitter + kill cliente lento (§8.2) | `S`–`M` / ~150 / medio / chat SSE |
 
 **Fuera de MVP:** Darwin/Windows servidor, register/heartbeat sandbox, operator-docker, autoscale apply sin k8s, DuckDB fuera de Linux.
 
@@ -288,9 +327,10 @@ Complejidad: `L` · ~500–800 LOC · riesgo medio.
 
 ### Deploy / release
 
-- [ ] `deploy/bare/**` + Makefile `bare-*` (deps ± profile `observability`)
+- [ ] `deploy/bare/**` + Makefile `bare-*` (deps ± profile `observability`, Caddy, systemd hardening)
 - [ ] GoReleaser **linux only** para `gratia`
 - [ ] Docs: Linux required; k8s = advanced; Prom/Grafana = deps opt-in
+- [ ] Docs bare: ritual backup (pg_dump→object storage + restore semanal en scratch)
 
 ### CLI
 
