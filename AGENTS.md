@@ -7,7 +7,7 @@
 
 ## 1. Qué es GratiaMesh
 
-**Plataforma Go** (monorepo, Chi + eino + Bifrost + PostgreSQL 17): pods **api** (REST + UI Astro embebida vía `go:embed`) y **worker** (jobs async, ingest), más sandboxes **MCP** opcionales. Mismo codebase, roles vía `GRATIA_ROLE` — no microservicios desacoplados para el core.
+**Plataforma Go** (monorepo, Chi + eino + Bifrost + PostgreSQL 18): pods **api** (REST + UI Astro embebida vía `go:embed`) y **worker** (jobs async, ingest), más sandboxes **MCP** opcionales. Mismo codebase, roles vía `GRATIA_ROLE` — no microservicios desacoplados para el core.
 Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apache-2.0 (ver `docs/OPEN_SOURCE_STRATEGY.md`).
 
 **Principios:**
@@ -90,6 +90,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Cómo añadir endpoint/worker/página | `docs/CONTRIBUTING.md` |
 | Decisiones y roadmap | `ARCHITECTURE.md`, `PUBLIC_ROADMAP.md`, `docs/private/docs/PRODUCT_STRATEGY.md` (privado) |
 | Bare-metal / binario (sin k8s) | `docs/PLAN_BARE_METAL_DEPLOY.md` (P0 activo) · k3s = advanced |
+| PostgreSQL 18 (pin + uuidv7/AIO) | `docs/PLAN_POSTGRES_18.md` · chart `pgvector/pgvector:0.8.6-pg18` |
 | Casos de uso y wedge producto | `docs/private/docs/PLAN_USE_CASES.md` (privado) |
 | Estado actual de features | `STATUS.md` (multimodal, tool-calling fallback, agent empty-completion, usage en agent path, retriever logs — ver avance 2026-06-23) |
 | Despliegue producción | `docs/DEPLOY.md` |

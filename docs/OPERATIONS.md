@@ -388,6 +388,22 @@ Revertir: `--set tika.enabled=true` + esperar `/version` OK. Re-ingest docs `ski
 
 ## 6. Mantenimiento
 
+### PostgreSQL 18 — async I/O (fase B)
+
+El chart k3s-dev fija `postgres.ioMethod: worker` → contenedor `postgres -c io_method=worker` ([`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md)).
+
+- **`worker`** — default portable (dev/prod chart).
+- **`io_uring`** — solo bare metal / kernel reciente; cambiar `postgres.ioMethod` en values o args compose.
+- **`sync`** — comportamiento pre-18 (rollback de diagnóstico).
+
+Comprobar en caliente:
+
+```sql
+SHOW io_method;
+```
+
+Medición útil tras cambiar: `VACUUM ANALYZE gratia.background_jobs;` / `gratia.knowledge_chunks;` + `EXPLAIN (ANALYZE, BUFFERS)` del claim de jobs y del hybrid search.
+
 ### Purge de Chat Messages Antiguas
 
 ```sql

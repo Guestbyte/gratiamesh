@@ -391,8 +391,24 @@ Plan: [`PLAN_JOB_DEDUPE.md`](PLAN_JOB_DEDUPE.md). Commit: `83c1ae51`.
 
 ---
 
+## PostgreSQL 18 — upgrade + AIO + uuidv7 (2026-09-08)
+
+| Ítem | Nota |
+|------|------|
+| Imagen pin | ✅ `pgvector/pgvector:0.8.6-pg18` (PG **18.6**) |
+| Mount | ✅ `/var/lib/postgresql` (PG18+ docker requirement) |
+| AIO (fase B) | ✅ `postgres.ioMethod=worker` → `SHOW io_method` = worker |
+| uuidv7 (fase C) | ✅ mig `00091` defaults en chat/usage/chunks/audit/tool_invocations |
+| Docs | ✅ `PLAN_POSTGRES_18` · `OPERATIONS` § AIO · chart/DEPLOY/STATUS |
+| Tests | ✅ `TestUUIDV7Defaults` · db · vectorrepo · claim/reclaim |
+
+Plan: [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md).
+
+---
+
 ## Historial de archivo
 
+| **2026-09-08** | PostgreSQL 18 fases A–C (pin + AIO + uuidv7 defaults) |
 | **2026-09-07** | Tool HTTP tk_* + import fail_on_conflict / If-Unmodified-Since |
 | **2026-09-07** | Convención PUT/PATCH + archivo job dedupe en CONTRIBUTING / TODO_DONE |
 | **2026-09-07** | Roadmap #14 Prometheus+Grafana MVP cerrado |

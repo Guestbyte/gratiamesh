@@ -233,7 +233,11 @@ postgres:
   enabled: true
   image:
     repository: pgvector/pgvector
-    tag: "pg16"
+    # Pin exacto PG18 + pgvector (ver docs/PLAN_POSTGRES_18.md). No usar tag flotante "pg18".
+    tag: "0.8.6-pg18"
+  # PG18 async I/O (fase B). worker = portable; io_uring solo bare/kernel reciente.
+  # Passed as postgres -c … via container args (official image entrypoint).
+  ioMethod: worker
   auth:
     username: gratiamesh
     password: gratiamesh

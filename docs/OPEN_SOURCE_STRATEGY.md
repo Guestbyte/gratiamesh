@@ -79,7 +79,7 @@ En sectores regulados (CISO/GRC) no pagan por *compilar código*: pagan por **al
 
 - **Plataforma Go** (monorepo): pods **api** (~25 MB distroless) con REST `/api/v1`, inferencia `/v1/chat/completions` (OpenAI-compatible), orquestación **eino**, UI Astro embebida; pods **worker** para jobs background e ingest.
 - **Bifrost OSS:** gateway LLM con PostgreSQL compartido.
-- **PostgreSQL 17:** datos, pgvector, pg_trgm (RRF), cola, DLQ.
+- **PostgreSQL 18:** datos, pgvector, pg_trgm (RRF), cola, DLQ (pin `pgvector/pgvector:0.8.6-pg18`; ver [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md)).
 - **Apache Tika:** extracción de documentos (opcional; extracción interna en worker).
 - **Despliegue típico:** api + worker + bifrost + postgres + tika + seaweedfs (+ sandboxes MCP bajo demanda).
 

@@ -58,6 +58,12 @@ spec:
       containers:
         - name: postgres
           image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
+          {{- /* Official image entrypoint forwards args to postgres. */}}
+          {{- if .Values.postgres.ioMethod }}
+          args:
+            - "-c"
+            - "io_method={{ .Values.postgres.ioMethod }}"
+          {{- end }}
           ports:
             - name: postgres
               containerPort: 5432
@@ -72,7 +78,9 @@ spec:
             {{- toYaml .Values.postgres.resources | nindent 12 }}
           volumeMounts:
             - name: data
-              mountPath: /var/lib/postgresql/data
+              # PG 18+ official images: mount at /var/lib/postgresql (versioned
+              # subdir underneath). Mounting .../data breaks init (docker-library/postgres#1259).
+              mountPath: /var/lib/postgresql
             - name: init-scripts
               mountPath: /docker-entrypoint-initdb.d
               readOnly: true
