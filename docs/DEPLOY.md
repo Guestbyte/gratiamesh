@@ -1,7 +1,6 @@
 # Guía de Despliegue
 
-> Despliegue local: **bare-dev** recomendado para UI (`make bare-dev` → [`deploy/bare/README.md`](../deploy/bare/README.md)); **k3s + Helm** (`deploy/k3s-dev/`) sigue disponible para HA/operator.  
-> Compose **completo** (api+worker+deps): `make bare-compose-up`. Compose *solo deps* + procesos host: `make bare-dev`.  
+> Despliegue local: **Compose DEV** recomendado (`make bare-compose-up` → Air + bind-mount; [`deploy/bare/README.md`](../deploy/bare/README.md)). Smoke con imágenes estáticas: `make bare-compose-prod`. Fallback host: `make bare-dev`. **k3s + Helm** (`deploy/k3s-dev/`) = advanced / HA.  
 > Datastore: PostgreSQL **18** + pgvector (`0.8.6-pg18`) — [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md).
 
 ## Quick start (automático)

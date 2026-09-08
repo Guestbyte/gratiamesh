@@ -1,54 +1,51 @@
 # Bare-metal + Compose local
 
-Two local modes (same hosts as k3s-dev):
-
 | Mode | Command | What runs where |
 |------|---------|-----------------|
-| **bare-dev** (recommended UI) | `make bare-dev` (repo root) | Postgres/Bifrost/S3(/Tika) in Docker; **api + worker** as host processes; **Caddy** TLS → `https://gratiamesh.local` |
-| **compose** | `make bare-compose-up` | Same deps + **api/worker containers** |
+| **compose DEV (recommended)** | `make bare-compose-up` | Deps + **api/worker with Air** (bind-mount `gratia-backend/`) + Caddy → `https://gratiamesh.local` |
+| **compose prod-like** | `make bare-compose-prod` | Same deps + **static** api/worker images (smoke / release-like) |
+| **bare-dev (fallback)** | `make bare-dev` | Deps in Docker; **api + worker** as host binaries (no Air) |
+
+Tear down k3s first if it holds ports 443/5432: `make dev-down`.
 
 ## Prerequisites
 
 - Docker Compose v2
-- `caddy` in PATH (`~/.local/bin/caddy` ok)
 - mkcert certs: `cd deploy/k3s-dev && make mkcert-generate` → `~/certs/gratiamesh.pem`
 - `/etc/hosts` entries: `make bare-hosts` (or `cd deploy/k3s-dev && make hosts-add`)
-- **Stop k3s Traefik** before bare (ports 80/443/5432): `make dev-down`
+- **Stop k3s Traefik** before bare (ports 80/443/5432)
 
-## Quick start (from k3s state)
+## Quick start
 
 ```bash
-# 1) Snapshot (if k3s still up) — already under .bare-migrate/ if you ran migrate
-make bare-migrate-export
+make bare-compose-up          # Air cold build: first /health may take 2–4 min
+make bare-logs                # docker compose logs -f api worker
+# optional seed / restore
+make bare-restore             # if you have .bare-migrate/
+GRATIA_URL=https://gratiamesh.local make seed
 
-# 2) Tear down k3s so hosts/ports are free
-make dev-down
-
-# 3) Bare local + restore
-make bare-dev
-make bare-restore
-
-# 4) Validate
 curl -fsSk https://gratiamesh.local/health
 xdg-open https://gratiamesh.local/login   # root / root
 
-# 5) Tests (api on :8080 — no port-forward)
 make test
 make test-e2e-bare
 ```
+
+Edit Go under `gratia-backend/` → Air rebuilds api/worker automatically.  
+UI changes: `make frontend-embed` (touches `embed.go` so Air rebuilds).
 
 ## Make targets (root delegates here)
 
 | Target | Action |
 |--------|--------|
-| `bare-dev` | env + deps + caddy + build + api/worker |
-| `bare-down` | stop processes + caddy + deps |
-| `bare-restore` | load `.bare-migrate/gratiamesh.sql.gz` into postgres |
-| `bare-logs` | tail api/worker logs |
-| `bare-compose-up` / `down` | full compose path |
-| `bare-migrate-export` | dump PG + config-bundle from live k3s |
-
-Optional Tika: `make bare-deps-up PROFILES=tika`
+| `bare-compose-up` | **DEV**: Air + bind-mount + deps + Grafana + Caddy |
+| `bare-compose-prod` | Static images + deps (needs `docker-build`) |
+| `bare-compose-down` | Stop compose + Caddy (volumes kept) |
+| `bare-logs` | Follow api/worker (compose preferred; else host log files) |
+| `bare-dev` | Fallback host api/worker |
+| `bare-down` | Stop host processes + caddy + deps |
+| `bare-restore` | Load `.bare-migrate/gratiamesh.sql.gz` into postgres |
+| `bare-migrate-export` | Dump PG + config-bundle from live k3s |
 
 ## URLs
 
@@ -61,13 +58,10 @@ Optional Tika: `make bare-deps-up PROFILES=tika`
 | `http://127.0.0.1:9090` | Prometheus |
 | `https://tika.gratiamesh.local` | Tika |
 
-Grafana always starts with the stack (`bare-deps-up` / `bare-compose-up`). Provisioning mounts `deploy/observability/dashboards/*.json` plus Prometheus + `gratia_metrics` PG datasources (`grafana-pg-bootstrap` creates RO role `gratiamesh_grafana`).
-
-Hosts names match k3s-dev (`make hosts-add`).
+Grafana starts with the stack. Provisioning mounts `deploy/observability/dashboards/*.json` plus Prometheus + `gratia_metrics` PG datasources (`grafana-pg-bootstrap` creates RO role `gratiamesh_grafana`).
 
 ## Notes
 
-- JWT matches k3s-dev: `dev-secret-change-in-prod` (seed user `root`/`root` travels with SQL dump).
-- Config-bundle alone omits users and platform tools; **SQL dump** is the source of truth for migrate.
-- Knowledge **object bytes** in SeaweedFS are not copied; re-upload/reindex if needed.
-- Hot-reload: rebuild (`make bare-build && make -C deploy/bare bare-run`) — host `air` optional later.
+- JWT default matches k3s-dev length requirement (`deploy/bare/env.dev.example`).
+- Compose project name: `gratiamesh-bare`. Go module/build caches: Docker volumes `bare_gomod`, `bare_gobuild_*`.
+- Knowledge **object bytes** in SeaweedFS are not copied by SQL restore; re-upload/reindex if needed.

@@ -1,7 +1,8 @@
-# Overlay: api + worker containers. Combine with deps:
+# Prod-like overlay: static api/worker images. Combine with deps:
 #   docker compose -f docker-compose.deps.yml -f docker-compose.api.yml up -d
 #
-# Or: make bare-compose-up
+# Or: make bare-compose-prod
+# DEV (Air): docker-compose.api.dev.yml via make bare-compose-up
 
 services:
   api:
