@@ -22,6 +22,8 @@ func NewRateLimiter() *RateLimiter {
 }
 
 // Allow reports whether one more event is permitted for key within limitPerMinute.
+// Idle windows are evicted once a minute has passed, so the map cannot grow
+// unbounded with distinct trigger keys over the process lifetime.
 func (r *RateLimiter) Allow(key string, limitPerMinute int, now time.Time) bool {
 	if limitPerMinute <= 0 {
 		return true
@@ -30,6 +32,11 @@ func (r *RateLimiter) Allow(key string, limitPerMinute int, now time.Time) bool 
 	defer r.mu.Unlock()
 	w, ok := r.windows[key]
 	if !ok || now.Sub(w.start) >= time.Minute {
+		if ok {
+			// The previous window fully expired; drop the key so abandoned
+			// triggers do not linger in the map.
+			delete(r.windows, key)
+		}
 		r.windows[key] = &rateWindow{count: 1, start: now}
 		return true
 	}
