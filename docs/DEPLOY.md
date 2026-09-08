@@ -73,16 +73,16 @@ El monorepo compila el mismo binario con dos **build tags** distintos. Cada buil
 |------|--------------|-----------------|-------------|
 | `prod` (default) | `values.yaml + values-prod-api.yaml` | `gratiamesh-api:[VERSION]` + `gratiamesh-worker:[VERSION]` | 2 deployments separados, alto rendimiento, distroless en el api. |
 | `lite` | `values.yaml + values-lite.yaml` | `gratiamesh-worker:[VERSION]` (single-binary) | 1 deployment con todo, CGO=1 (libstdc++), DuckDB embebido. Edge/educación/dev. |
-| `dev` | `values.yaml + values-dev.yaml` | `golang:1.25-alpine` (runtime) + bind-mount del código | Sin imagen custom. Compila en el pod. Sin live-reload (vía `go run`/`go build` cacheado en `/tmp`). |
+| `dev` | `values.yaml + values-dev.yaml` | `golang:1.26-alpine` (runtime) + bind-mount del código | Sin imagen custom. Compila en el pod. Sin live-reload (vía `go run`/`go build` cacheado en `/tmp`). |
 | `dev + air` (live-reload) | `values.yaml + values-dev.yaml` + `gratiamesh-dev:dev` | `gratiamesh-dev:dev` (Dockerfile.dev) + bind-mount del código | Imagen local con air pre-instalado. Requiere `sudo ./import-image.sh gratiamesh-dev:dev`. |
 
 **Tamaños típicos** (medidos con `make docker-build` en k3s-dev, 2026-07-04):
 
 | Imagen | Tamaño medido | Notas |
 |--------|---------------|-------|
-| `gratiamesh-api:[VERSION]` | **63 MB** | `gcr.io/distroless/static-debian12:nonroot` + UI Astro embebida. CGO=0, `-tags api`. Build con `golang:1.25-alpine`. |
-| `gratiamesh-worker:[VERSION]` | **146 MB** | `debian:bookworm-slim` + libstdc++6. CGO=1, `-tags worker`. Build con `golang:1.25-bookworm` (glibc) para coherencia con el runtime. ~80 MB extra vienen del base image, no del binario. |
-| `gratiamesh-dev:dev` | **~300 MB** | `golang:1.25-alpine` + air + binario cacheado. |
+| `gratiamesh-api:[VERSION]` | **63 MB** | `gcr.io/distroless/static-debian12:nonroot` + UI Astro embebida. CGO=0, `-tags api`. Build con `golang:1.26-alpine`. |
+| `gratiamesh-worker:[VERSION]` | **146 MB** | `debian:bookworm-slim` + libstdc++6. CGO=1, `-tags worker`. Build con `golang:1.26-bookworm` (glibc) para coherencia con el runtime. ~80 MB extra vienen del base image, no del binario. |
+| `gratiamesh-dev:dev` | **~300 MB** | `golang:1.26-alpine` + air + binario cacheado. |
 
 El binario Go suelto (`make build` → `bin/gratia`) ronda **~16 MB** (CGO=0). En dev no se empaqueta en imagen custom: se compila dentro del pod (o desde el `Dockerfile.dev`).
 
@@ -174,7 +174,7 @@ kubectl get deploy,sts -n gratiamesh \
 |---------|---------------|-------|
 | PVC PostgreSQL | 5 Gi provisionados | ~50–200 Mi vacío; ~200 Mi tras seed |
 | PVC SeaweedFS | 20 Gi provisionados | ~10–50 Mi vacío; **varios Gi** tras `make seed` (knowledge) |
-| Imágenes k3s (containerd) | ~2–3 Gi | `golang:1.25-alpine`, `pgvector`, Bifrost, SeaweedFS, Tika |
+| Imágenes k3s (containerd) | ~2–3 Gi | `golang:1.26-alpine`, `pgvector`, Bifrost, SeaweedFS, Tika |
 | Bind-mount `~/go/pkg/mod` | 2–7 Gi en host | Compartido api/worker; crece con dependencias |
 | Bind-mount `~/.cache/go-build` | 0.5–1 Gi en host | Cache compilación Go |
 | Fuente `gratia-backend/` | ~200 Mi | Repo en host |

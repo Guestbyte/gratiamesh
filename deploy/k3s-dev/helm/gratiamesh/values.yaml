@@ -39,7 +39,7 @@ deploymentMode: "all"
 #                                   en :8081, ejecuta queries de DuckDB sobre
 #                                   SeaweedFS / HTTP Range Requests.
 #
-#   gratiamesh-dev:[TAG]          → golang:1.25-alpine + air (live reload).
+#   gratiamesh-dev:[TAG]          → golang:1.26-alpine + air (live reload).
 #                                   Solo se usa en dev con bind-mount del código
 #                                   del host. Se importa a k3s manualmente
 #                                   con `sudo ./import-image.sh gratiamesh-dev:dev`.

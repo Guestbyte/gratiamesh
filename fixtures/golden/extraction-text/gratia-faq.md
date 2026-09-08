@@ -5,7 +5,7 @@
 - The web UI is a static Astro app embedded in the same binary.
 
 ## Deployment
-- Requires Go 1.25.7+ to build.
+- Requires Go 1.26.8+ to build.
 - PostgreSQL 17 is the only datastore (data + vectors + job queue).
 
 ## Retrieval

@@ -36,7 +36,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Object storage | SeaweedFS (`chrislusf/seaweedfs:3.80`) | S3-compatible, knowledge + branding + adjuntos |
 | Frontend | Astro 5 + Tailwind v4 | vanilla JS (`<script is:inline>`), sin React en cliente |
 | Observabilidad | OpenTelemetry + Prometheus (`make observability-up`) | Grafana `grafana.<domain>` · Jaeger/Langfuse OTLP opt-in |
-| Toolchain Go | **Go 1.25.7+** (requerido por `pgx/v5.9.2`) | binario cacheado en `~/go/pkg/mod/golang.org/toolchain@...` |
+| Toolchain Go | **Go 1.26.8+** (goose/google API deps; pin 1.26.8) | binario en PATH o `~/sdk/go1.26.8` |
 
 ---
 
@@ -50,7 +50,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 ├── legacy/python-v1/                  # Python/FastAPI archivado (no desarrollar)
 ├── .secrets/ · bin/ · docker/         # secretos, binarios, Postgres+SeaweedFS configs
 ├── docs/                              # CONTRIBUTING · DEPLOY · OPERATIONS · OPEN_SOURCE_STRATEGY · …
-├── gratia-backend/                    # módulo Go `gratia` (Go 1.25.7, Air, sqlc, Goose)
+├── gratia-backend/                    # módulo Go `gratia` (Go 1.26.8, Air, sqlc, Goose)
 │   ├── main.go · go.mod · sqlc.yaml · .air.toml · Dockerfile{,.dev}
 │   ├── migrations/                    # NNNNN_*.sql Goose (embed.go)
 │   ├── queries/                       # *.sql sqlc — sin operadores vectoriales
@@ -184,7 +184,7 @@ make trivy-security                 # ambos
 **Go toolchain:**
 ```bash
 make go-version                     # versión actual
-make go-update                      # instala Go 1.25 (sudo /usr/local/go)
+make go-update                      # instala Go 1.26.8 (sudo /usr/local/go)
 make go-mod-tidy                    # go mod tidy
 ```
 
@@ -203,7 +203,7 @@ make clean-cli                      # Limpia binario CLI
 Secuencia mínima con **k3s-dev** (Linux + k3s):
 
 ```bash
-# 0. Prerrequisito: Go ≥ 1.25.7 (ver .cursor/rules/go-build.mdc). Si dudas:
+# 0. Prerrequisito: Go ≥ 1.26.8 (ver .cursor/rules/go-build.mdc). Si dudas:
 make go-version
 
 # 1. Configuración base (.env con OPENROUTER_API_KEY si vas a hacer seed).
@@ -300,7 +300,7 @@ DATABASE_URL='postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode
 ### Build (release)
 - `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 -trimpath -ldflags="-s -w -X ..."` (versión/commit/fecha inyectados, no env vars).
 - Imagen final: `gcr.io/distroless/static-debian12:nonroot` (~25 MB, uid 65532).
-- Multi-stage estricto: frontend (`node:20-alpine`) → go (`golang:1.25-alpine`) → runtime distroless.
+- Multi-stage estricto: frontend (`node:20-alpine`) → go (`golang:1.26-alpine`) → runtime distroless.
 - Detalle completo en `.cursor/rules/go-build.mdc`.
 
 ### Commits
