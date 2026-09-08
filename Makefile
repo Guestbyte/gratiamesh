@@ -1,4 +1,4 @@
-.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset mcp-poc-deploy mcp-poc-delete mcp-poc-logs observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race lint build docker-build docker-run-prod docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-e2e-bare test-all verify-release build-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-down bare-migrate-export
+.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset mcp-poc-deploy mcp-poc-delete mcp-poc-logs observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race lint build docker-build docker-run-prod docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-e2e-bare test-all verify-release build-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export
 .DEFAULT_GOAL := help
 
 # =============================================================================
@@ -81,20 +81,21 @@ help: check-go
 	@echo "  make dev-reset         dev-clean + dev + seed (DESTRUCTIVE)"
 	@echo ""
 	@echo "Development (bare / compose — recommended for local UI):"
-	@echo "  make bare-dev          Deps Docker + api/worker host + Caddy (https://gratiamesh.local)"
-	@echo "  make bare-down         Stop bare processes + caddy + deps"
+	@echo "  make bare-compose-up   DEV Compose: Air + bind-mount + deps + Caddy"
+	@echo "  make bare-compose-prod Smoke: static api/worker images + deps"
+	@echo "  make bare-compose-down Stop Compose (+ Caddy)"
+	@echo "  make bare-logs         Follow api/worker (compose or host logs)"
+	@echo "  make bare-dev          Fallback: deps Docker + api/worker on host"
+	@echo "  make bare-down         Stop bare host processes + caddy + deps"
 	@echo "  make bare-restore      Restore .bare-migrate SQL into bare postgres"
 	@echo "  make bare-migrate-export  Snapshot k3s PG + config-bundle → .bare-migrate/"
-	@echo "  make bare-logs         Tail bare api/worker logs"
-	@echo "  make bare-compose-up   Full compose (api+worker images + deps)"
-	@echo "  make bare-compose-down Stop full compose"
 	@echo "  make test-e2e-bare     Playwright against http://127.0.0.1:8080 (no k3s pf)"
 	@echo "  Docs: deploy/bare/README.md"
 	@echo "  cd deploy/k3s-dev && make help   More k3s targets (logs, port-forward, …)"
 	@echo "  cd deploy/k3s-dev && make prod   Local prod-like ns (not real CI/CD prod)"
 	@echo ""
 	@echo "Frontend & E2E:"
-	@echo "  make frontend-embed    Build Astro + sync to go:embed (+ air rebuild in k3s)"
+	@echo "  make frontend-embed    Build Astro + sync to go:embed (+ air rebuild k3s/compose)"
 	@echo "  make observability-up  Enable Prometheus+Grafana (k3s-dev)"
 	@echo "  make observability-down Disable observability stack"
 	@echo "  make observability-sync-dashboards  Regen Official Grafana JSON + sync to Helm files"
@@ -220,7 +221,7 @@ dev-reset:
 # BARE / COMPOSE LOCAL (api+worker host or containers; deps in Docker)
 # =============================================================================
 
-bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-down bare-migrate-export:
+bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export:
 	$(MAKE_CMD) -C $(BARE_DEV) $@
 
 test-e2e-bare: frontend-embed
@@ -294,8 +295,9 @@ frontend-sync:
 
 frontend-embed: frontend-build frontend-sync
 	@touch $(BACK)/internal/static/embed.go
-	@echo "[frontend-embed] Triggering air rebuild in k3s api pod (if running)..."
+	@echo "[frontend-embed] Triggering air rebuild (k3s and/or bare compose)…"
 	@KUBECONFIG=$(KUBECONFIG) kubectl exec -n gratiamesh deploy/gratiamesh-dev-api -- touch /app/internal/static/embed.go 2>/dev/null || true
+	@docker exec gratiamesh-api touch /app/internal/static/embed.go 2>/dev/null || true
 	@sleep 8
 
 test-e2e:

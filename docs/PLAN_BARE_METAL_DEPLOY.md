@@ -1,6 +1,6 @@
 # PLAN_BARE_METAL_DEPLOY.md — Retorno a despliegue por binario (sin k8s obligatorio)
 
-> **Estado:** F0 **parcialmente implementado** (2026-09-08) — `deploy/bare/` + `make bare-dev` / `bare-compose-up` / restore desde `.bare-migrate/`. Caddy default `:8443` (setcap → `:443`).  
+> **Estado:** F0 **parcialmente implementado** (2026-09-08) — `deploy/bare/` + `make bare-compose-up` (**DEV: Air + bind-mount**) / `bare-compose-prod` (imágenes estáticas) / `bare-dev` (host) / restore desde `.bare-migrate/`. Caddy default `:443` (Docker host network).  
 > **Naturaleza:** simplificar entrega OSS y self-host: **procesos binario** (`api` + `worker`), deps por env (misma VM o remotas), sandboxes MCP opcionales por **URL + probe**.  
 > **Relacionado:** [`DEPLOY.md`](DEPLOY.md) · [`../deploy/bare/README.md`](../deploy/bare/README.md) · [`PLAN_CLI_PLATFORM_INSTALL.md`](PLAN_CLI_PLATFORM_INSTALL.md) · [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md) · [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) §12.4 · [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md) · [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md) · [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md)
 
@@ -69,9 +69,9 @@ Valor usable temprano: **F0+F1+F2**. PG18/uuidv7/AIO **ya están** en el product
 | D7 | Autoscale apply | Solo si operator k8s; bare = dry-run / off |
 | D8 | OS servidor | **Solo Linux** amd64/arm64 para `gratia` (api+worker). Darwin/Windows **fuera** del soporte servidor |
 | D9 | Wizard | Checklist post-install (JWT, LLM, S3, auth, password seed) |
-| D10 | Compose deps | `deploy/bare/docker-compose.deps.yml` (PG18, Bifrost, Seaweed, Tika?, Prom/Grafana?). **También** path compose completo (`docker-compose.api.yml` + deps) vía `make bare-compose-up`. Day-to-day UI: **bare-dev** (api/worker en host). k3s-dev sigue sin compose de aplicación |
+| D10 | Compose deps | `deploy/bare/docker-compose.deps.yml` (PG18, Bifrost, Seaweed, Tika, Prom/Grafana). **DEV default:** `make bare-compose-up` = api/worker **Air** (`docker-compose.api.dev.yml`). Smoke: `bare-compose-prod` (imágenes). Host fallback: `bare-dev`. k3s-dev = advanced |
 | D11 | Tika | Opcional; bare recomienda `extraction_mode=internal` si aplica |
-| D12 | Metrics | `/metrics` siempre (api + **worker `:9091`**). Auth scrape Bearer `metrics.view`. Prom+Grafana = profile compose (misma clase que PG). Operate in-app no exige Grafana |
+| D12 | Metrics | `/metrics` siempre (api + **worker `:9091`**). Auth scrape Bearer `metrics.view`. Prom+Grafana arrancan con el stack compose. Operate in-app no exige Grafana |
 | D13 | Proxy TLS | **Caddy** (single-binary, TLS automático) como reverse proxy recomendado; Nginx/otro válido |
 | D14 | Postgres en bare | Pin **`pgvector/pgvector:0.8.6-pg18`**. Volume **`/var/lib/postgresql`** (no `/…/data`). `io_method=worker` default; `io_uring` solo kernel reciente. uuidv7 vía Goose al boot (`00091`). Managed PG 16/17 aún “posible” hasta que release notes OSS fijen mínimo 18 ([`PLAN_POSTGRES_18`](PLAN_POSTGRES_18.md) D2) — el **compose bare pinnea 18** |
 

@@ -14,18 +14,24 @@ CADDY_IMAGE ?= caddy:2.7.6-alpine
 PROFILES ?=
 comma := ,
 
+COMPOSE_DEPS := -f docker-compose.deps.yml
+COMPOSE_DEV  := $(COMPOSE_DEPS) -f docker-compose.api.dev.yml
+COMPOSE_PROD := $(COMPOSE_DEPS) -f docker-compose.api.yml
+
 .PHONY: help bare-env bare-deps-up bare-deps-down bare-caddy-up bare-caddy-down \
 	bare-build bare-run bare-stop bare-status bare-dev bare-down bare-restore \
-	bare-migrate-export bare-hosts bare-logs bare-compose-build bare-compose-up bare-compose-down \
-	bare-wait-health
+	bare-migrate-export bare-hosts bare-logs bare-compose-build bare-compose-up \
+	bare-compose-prod bare-compose-down bare-wait-health bare-wait-api
 
 help:
 	@echo "Bare / Compose local (see $(BARE)/README.md)"
-	@echo "  make -C deploy/bare bare-env          # write deploy/bare/.env"
-	@echo "  make -C deploy/bare bare-dev          # deps + caddy + api/worker processes"
-	@echo "  make -C deploy/bare bare-down         # stop processes + caddy + deps"
+	@echo "  make -C deploy/bare bare-compose-up   # DEV: Air + bind-mount + deps + Caddy"
+	@echo "  make -C deploy/bare bare-compose-prod # smoke: static api/worker images"
+	@echo "  make -C deploy/bare bare-compose-down # stop compose (+ Caddy)"
+	@echo "  make -C deploy/bare bare-logs         # docker compose logs (or host log files)"
+	@echo "  make -C deploy/bare bare-dev          # fallback: deps + host api/worker + Caddy"
+	@echo "  make -C deploy/bare bare-down         # stop host processes + caddy + deps"
 	@echo "  make -C deploy/bare bare-restore      # load .bare-migrate into postgres"
-	@echo "  make -C deploy/bare bare-compose-up   # full compose (needs images)"
 	@echo "  make -C deploy/bare bare-migrate-export  # snapshot from live k3s"
 
 bare-env:
@@ -110,15 +116,15 @@ bare-status:
 	@curl -fsS http://127.0.0.1:8080/health 2>/dev/null | head -c 200 || echo "api: no /health yet"
 	@echo
 
-# Recommended local UI path. Tear down k3s first (ports 443/5432): make dev-down
+# Fallback: api/worker as host processes (no Air). Prefer bare-compose-up for DEV.
 bare-dev: bare-deps-up bare-build bare-run bare-caddy-up
 	@$(MAKE_CMD) bare-hosts || true
 	@echo ""
-	@echo "[bare-dev] ready:"
+	@echo "[bare-dev] ready (host binaries; prefer make bare-compose-up for Air):"
 	@echo "  UI     https://gratiamesh.local/login   (root / root)"
 	@echo "  API    http://127.0.0.1:8080/health     (E2E BASE_URL)"
 	@echo "  Bifrost http://127.0.0.1:18080"
-	@echo "  logs   $(BARE)/logs/{api,worker}.log"
+	@echo "  logs   make bare-logs  →  $(BARE)/logs/{api,worker}.log"
 	@echo "  restore: make bare-restore"
 
 bare-down: bare-stop bare-caddy-down bare-deps-down
@@ -145,37 +151,78 @@ bare-migrate-export:
 	@echo "[migrate] wrote $(MIGRATE_DIR)"
 
 bare-logs:
-	@tail -n 80 -F $(BARE)/logs/api.log $(BARE)/logs/worker.log
+	@if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx gratiamesh-api; then \
+	  echo "[bare-logs] docker compose api+worker (Ctrl-C to stop)"; \
+	  cd $(BARE) && docker compose $(COMPOSE_DEV) --env-file .env logs -f --tail=80 api worker; \
+	elif [[ -f $(BARE)/logs/api.log ]]; then \
+	  echo "[bare-logs] host process logs"; \
+	  tail -n 80 -F $(BARE)/logs/api.log $(BARE)/logs/worker.log; \
+	else \
+	  echo "[bare-logs] no api container or $(BARE)/logs/api.log — is the stack up?"; \
+	  exit 1; \
+	fi
 
 bare-compose-build:
 	@$(MAKE_CMD) -C $(ROOT) docker-build
 	@docker tag gratiamesh-api:latest gratiamesh-api:local
 	@docker tag gratiamesh-worker:latest gratiamesh-worker:local
 
-# Full stack in Docker (api+worker+deps+tika+prom+grafana+caddy). Stops host processes first.
+bare-wait-api:
+	@echo "[bare-compose] waiting for api /health (Air cold build can take several minutes)…"
+	@ok=0; for i in $$(seq 1 180); do \
+	  if curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; then ok=1; break; fi; \
+	  sleep 2; \
+	done; \
+	if [[ "$$ok" != "1" ]]; then \
+	  echo "[bare-compose] api /health not ready — recent api logs:"; \
+	  docker logs gratiamesh-api 2>&1 | tail -40; \
+	  exit 1; \
+	fi
+	@curl -fsS http://127.0.0.1:8080/health
+	@echo ""
+
+# DEV stack: Air + bind-mount + deps + Grafana + Caddy. No docker-build required.
 bare-compose-up: bare-env
+	@chmod +x $(BARE)/scripts/air-entrypoint.sh $(BARE)/scripts/run-processes.sh
 	@echo "[bare-compose] stopping host api/worker if any…"
 	@$(BARE)/scripts/run-processes.sh stop || true
 	@$(MAKE_CMD) bare-caddy-down || true
-	@$(MAKE_CMD) bare-compose-build
+	@# Drop static-image containers if switching from bare-compose-prod
+	@cd $(BARE) && docker compose $(COMPOSE_PROD) --env-file .env stop api worker 2>/dev/null || true
+	@cd $(BARE) && docker compose $(COMPOSE_PROD) --env-file .env rm -f api worker 2>/dev/null || true
 	@$(MAKE_CMD) bare-hosts || true
-	@echo "[bare-compose] starting full stack…"
-	@cd $(BARE) && docker compose -f docker-compose.deps.yml -f docker-compose.api.yml --env-file .env up -d
+	@echo "[bare-compose] starting DEV stack (Air)…"
+	@cd $(BARE) && docker compose $(COMPOSE_DEV) --env-file .env up -d
 	@$(MAKE_CMD) bare-caddy-up CADDY_HTTPS_PORT=443
-	@echo "[bare-compose] waiting for api /health…"
-	@for i in $$(seq 1 60); do curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1 && break; sleep 2; done
-	@curl -fsS http://127.0.0.1:8080/health
-	@echo ""
-	@echo "[bare-compose] ready:"
+	@$(MAKE_CMD) bare-wait-api
+	@echo "[bare-compose] ready (Air hot-reload):"
 	@echo "  UI       https://gratiamesh.local/login"
 	@echo "  Swagger  https://gratiamesh.local/docs"
 	@echo "  Grafana  https://grafana.gratiamesh.local  (admin/admin) — Official dashboards"
 	@echo "  Prom     http://127.0.0.1:9090"
 	@echo "  Bifrost  https://bifrost.gratiamesh.local"
 	@echo "  Tika     https://tika.gratiamesh.local"
+	@echo "  logs     make bare-logs"
+
+# Smoke / release-like: static api+worker images (needs docker-build).
+bare-compose-prod: bare-env
+	@chmod +x $(BARE)/scripts/run-processes.sh
+	@echo "[bare-compose-prod] stopping host api/worker if any…"
+	@$(BARE)/scripts/run-processes.sh stop || true
+	@$(MAKE_CMD) bare-caddy-down || true
+	@cd $(BARE) && docker compose $(COMPOSE_DEV) --env-file .env stop api worker 2>/dev/null || true
+	@cd $(BARE) && docker compose $(COMPOSE_DEV) --env-file .env rm -f api worker 2>/dev/null || true
+	@$(MAKE_CMD) bare-compose-build
+	@$(MAKE_CMD) bare-hosts || true
+	@echo "[bare-compose-prod] starting static images…"
+	@cd $(BARE) && docker compose $(COMPOSE_PROD) --env-file .env up -d
+	@$(MAKE_CMD) bare-caddy-up CADDY_HTTPS_PORT=443
+	@$(MAKE_CMD) bare-wait-api
+	@echo "[bare-compose-prod] ready (static images):"
+	@echo "  UI       https://gratiamesh.local/login"
+	@echo "  logs     make bare-logs"
 
 bare-compose-down: bare-caddy-down
-	@cd $(BARE) && docker compose -f docker-compose.deps.yml -f docker-compose.api.yml down
+	@cd $(BARE) && docker compose $(COMPOSE_DEV) --env-file .env down --remove-orphans 2>/dev/null || true
+	@cd $(BARE) && docker compose $(COMPOSE_PROD) --env-file .env down --remove-orphans 2>/dev/null || true
 	@echo "[bare-compose] down (volumes kept)"
-
-comma := ,
