@@ -11,6 +11,7 @@ import (
 
 	"github.com/cloudwego/eino/schema"
 
+	"gratia/internal/chatprotocol"
 	"gratia/internal/db"
 	"gratia/internal/llmgateway"
 )
@@ -39,7 +40,7 @@ func runAgentToolsPassthrough(ctx context.Context, agent db.GratiaAgent, rawBody
 		return nil, http.StatusBadGateway, err
 	}
 	if statusCode >= 200 && statusCode < 300 {
-		body = normalizeToolDeclaringCompletion(body, requestTools, writeCompleted)
+		body = chatprotocol.NormalizeToolDeclaringCompletion(body, requestTools, writeCompleted)
 		if publicModelID != "" {
 			body = rewriteCompletionModelID(body, publicModelID)
 		}
@@ -140,10 +141,10 @@ func prepareAgentToolsPassthroughUpstream(ctx context.Context, agent db.GratiaAg
 	if err != nil {
 		return nil, db.GratiaLLM{}, nil, false, err
 	}
-	sanitized := sanitizeOpenAIAgentMessages(rawMessages)
-	writeCompleted := trailingWriteFileLoopCompleted(sanitized)
+	sanitized := chatprotocol.SanitizeOpenAIAgentMessages(rawMessages)
+	writeCompleted := chatprotocol.TrailingWriteFileLoopCompleted(sanitized)
 
-	messages := prepareToolDeclaringClientMessages(sanitized)
+	messages := chatprotocol.PrepareToolDeclaringClientMessages(sanitized)
 	if messages == nil {
 		// Tool-driven client sent an empty/retry-only transcript. Build
 		// a closing user turn that tells the upstream LLM to end the
@@ -154,7 +155,7 @@ func prepareAgentToolsPassthroughUpstream(ctx context.Context, agent db.GratiaAg
 			Content: toolClientClosingUserMessage,
 		}}
 	}
-	messages = prependAgentSystemPrompt(agent, messages)
+	messages = chatprotocol.PrependAgentSystemPrompt(agent, messages)
 
 	requestTools := parseOpenAITools(rawBody)
 	// For tool-declaring agent clients (RooCode, Cline, etc.) the client
@@ -167,7 +168,7 @@ func prepareAgentToolsPassthroughUpstream(ctx context.Context, agent db.GratiaAg
 	// Forward the (possibly augmented) tools to the upstream LLM so it
 	// sees attempt_completion in every turn and can close cleanly.
 	payload["tools"] = requestTools
-	payload["messages"] = openAISerializeMessages(messages)
+	payload["messages"] = chatprotocol.OpenAISerializeMessages(messages)
 
 	llm, err := agentLinkedLLM(ctx, agent)
 	if err != nil {

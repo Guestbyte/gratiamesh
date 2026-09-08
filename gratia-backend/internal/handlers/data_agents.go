@@ -3,7 +3,9 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"log"
 	"net/http"
+	"runtime/debug"
 	"strconv"
 	"time"
 
@@ -388,6 +390,11 @@ func withTimeout(parent context.Context, d time.Duration) (context.Context, func
 // background goroutine. Errors are logged but never propagated to the
 // caller — the answer has already been returned to the user.
 func persistInvocation(agentID, userID uuid.UUID, question string, res dataagent.AnswerResult) {
+	defer func() {
+		if rec := recover(); rec != nil {
+			log.Printf("[data_agents] persistInvocation panic: %v\n%s", rec, debug.Stack())
+		}
+	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	q := db.New(db.Pool)

@@ -15,7 +15,7 @@ ARG ROLE=api
 # -----------------------------------------------------------------------------
 # Stage 1a: Go builder (api, CGO=0) — alpine, distroless-friendly
 # -----------------------------------------------------------------------------
-FROM golang:1.25-alpine AS go-builder-api
+FROM golang:1.26-alpine AS go-builder-api
 
 ARG ROLE=api
 
@@ -38,7 +38,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
 # -----------------------------------------------------------------------------
 # Stage 1b: Go builder (worker, CGO=1) — debian-slim, glibc-consistent
 # -----------------------------------------------------------------------------
-FROM golang:1.25-bookworm AS go-builder-worker
+FROM golang:1.26-bookworm AS go-builder-worker
 
 ARG ROLE=worker
 

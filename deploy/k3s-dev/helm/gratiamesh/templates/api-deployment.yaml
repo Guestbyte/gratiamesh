@@ -25,7 +25,7 @@ spec:
       containers:
         - name: api
           {{- if and .Values.api.dev .Values.api.dev.enabled }}
-          # Modo dev: golang:1.25-alpine + air + bind-mount (sin imagen custom ni import a k3s).
+          # Modo dev: golang:1.26-alpine + air + bind-mount (sin imagen custom ni import a k3s).
           image: {{ include "gratiamesh.devGolangImage" . | quote }}
           imagePullPolicy: {{ .Values.devRuntime.imagePullPolicy | default "IfNotPresent" }}
           workingDir: /app

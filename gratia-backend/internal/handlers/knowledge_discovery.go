@@ -626,32 +626,8 @@ func parseKnowledgeFindingIDs(w http.ResponseWriter, r *http.Request) (uuid.UUID
 }
 
 func validateFindingStatusTransition(from, to string) error {
-	switch to {
-	case "suggested", "in_review", "validated", "rejected":
-	default:
-		return errFindingStatus
-	}
-	if from == to {
-		return nil
-	}
-	// Allow any non-terminal → any; validated/rejected can reopen to in_review only.
-	switch from {
-	case "validated", "rejected":
-		if to != "in_review" && to != "suggested" {
-			return errFindingStatusLocked
-		}
-	}
-	return nil
+	return discovery.ValidateFindingStatusTransition(from, to)
 }
-
-type findingStatusError string
-
-func (e findingStatusError) Error() string { return string(e) }
-
-const (
-	errFindingStatus       findingStatusError = "status must be suggested|in_review|validated|rejected"
-	errFindingStatusLocked findingStatusError = "validated/rejected findings can only move to in_review or suggested"
-)
 
 func findingToMap(row db.GratiaDiscoveryFinding) map[string]any {
 	var payload any

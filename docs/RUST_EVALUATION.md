@@ -29,7 +29,7 @@ GratiaMesh está alineado con su diferenciador de producto: monorepo Go con pods
 
 | Dimensión | Estado |
 |-----------|--------|
-| Backend | Plataforma Go 1.25.8+ (monorepo, roles api/worker), Chi, sqlc + pgx, Goose |
+| Backend | Plataforma Go 1.26.8+ (monorepo, roles api/worker), Chi, sqlc + pgx, Goose |
 | Orquestación IA | `cloudwego/eino` (ADK, graphs leaf/chain/supervisor, streaming) |
 | LLM | Bifrost OSS (proceso separado; cliente HTTP en `internal/llmgateway`) |
 | Datastore | PostgreSQL 17 + pgvector + `background_jobs` |

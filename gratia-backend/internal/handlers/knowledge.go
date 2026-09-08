@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"gratia/internal/db"
-	"gratia/internal/discovery"
 	"gratia/internal/embedding"
 	"gratia/internal/httpx"
 	"gratia/internal/knowledgesvc"
@@ -351,238 +350,67 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	embeddingLLMID := current.EmbeddingLLMID
-	embeddingChanged := false
-	if trimmed := strings.TrimSpace(req.EmbeddingLLMID); trimmed != "" {
-		newID, err := uuid.Parse(trimmed)
-		if err != nil {
-			httpx.WriteError(w, http.StatusBadRequest, "embedding_llm_id must be a UUID")
-			return
-		}
-		if !current.EmbeddingLLMID.Valid || current.EmbeddingLLMID.UUID != newID {
-			if err := embedding.ValidateEmbeddingLLMID(ctx, queries, newID); err != nil {
-				httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
-				return
-			}
-			embeddingLLMID = uuid.NullUUID{UUID: newID, Valid: true}
-			embeddingChanged = true
-		}
-	}
-
-	// extraction_mode override (Fase 1). nil → leave the row alone; string
-	// value → set; we surface ReextractRequired so the UI can prompt for
-	// a background re-extraction of existing documents.
-	extractionModeArg := pgtype.Text{Valid: false} // narg pattern: invalid = keep current row
-	reextractRequired := false
-	if req.ExtractionMode != nil {
-		trimmed := strings.TrimSpace(*req.ExtractionMode)
-		switch trimmed {
-		case "inherit", "tika", "internal", "auto":
-			if trimmed != current.ExtractionMode {
-				extractionModeArg = pgtype.Text{String: trimmed, Valid: true}
-				reextractRequired = trimmed != "inherit"
-			}
-		default:
-			httpx.WriteError(w, http.StatusBadRequest, "extraction_mode must be one of inherit|tika|internal|auto")
-			return
-		}
-	}
-
-	extractionOCRModeArg := pgtype.Text{Valid: false}
-	if req.ExtractionOCRMode != nil {
-		trimmed := strings.TrimSpace(*req.ExtractionOCRMode)
-		switch trimmed {
-		case "inherit", "on", "off":
-			if trimmed != current.ExtractionOcrMode {
-				extractionOCRModeArg = pgtype.Text{String: trimmed, Valid: true}
-				reextractRequired = true
-			}
-		default:
-			httpx.WriteError(w, http.StatusBadRequest, "extraction_ocr_mode must be one of inherit|on|off")
-			return
-		}
-	}
-
-	discoveryProfileArg := pgtype.Text{Valid: false}
-	if req.DiscoveryProfile != nil {
-		normalized, derr := discovery.NormalizeProfile(*req.DiscoveryProfile)
-		if derr != nil {
-			httpx.WriteError(w, http.StatusBadRequest, derr.Error())
-			return
-		}
-		if normalized != current.DiscoveryProfile {
-			discoveryProfileArg = pgtype.Text{String: normalized, Valid: true}
-		}
-	}
-
-	scheduleChanged := false
-	syncSchedule := current.SyncSchedule
-	if req.SyncSchedule != nil &&
-		(current.SourceType == "s3" || current.SourceType == "drive" ||
-			current.SourceType == "git" || current.SourceType == "web") {
-		trimmed := strings.TrimSpace(*req.SyncSchedule)
-		if err := knowledgesvc.ValidateSyncScheduleAgainstLastIndex(trimmed, current.LastIndexDurationSecs); err != nil {
-			httpx.WriteError(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		if current.SyncSchedule.String != trimmed || current.SyncSchedule.Valid != (trimmed != "") {
-			scheduleChanged = true
-			syncSchedule = pgtype.Text{String: trimmed, Valid: trimmed != ""}
-		}
-	}
-
-	s3Prefix := current.S3Prefix
-	s3Bucket := current.S3Bucket
-	var inlineConfigUpdate []byte
-	if current.SourceType == "s3" {
-		mode := ""
-		if current.S3ConnectionMode.Valid {
-			mode = strings.TrimSpace(current.S3ConnectionMode.String)
-		}
-		if mode == "" {
-			mode = "platform"
-		}
-		if req.S3Prefix != nil {
-			norm := knowledgesvc.NormalizePrefix(*req.S3Prefix)
-			s3Prefix = pgtype.Text{String: strings.Trim(norm, "/"), Valid: norm != ""}
-		}
-		if req.S3Bucket != nil && mode == "platform" {
-			b := strings.TrimSpace(*req.S3Bucket)
-			s3Bucket = pgtype.Text{String: b, Valid: b != ""}
-		}
-		if mode == "external_inline" && (len(req.S3InlineConfig) > 0 || req.S3Prefix != nil) {
-			patchMap := map[string]any{}
-			if len(req.S3InlineConfig) > 0 {
-				_ = json.Unmarshal(req.S3InlineConfig, &patchMap)
-			}
-			if req.S3Prefix != nil {
-				patchMap["path_prefix"] = strings.TrimSpace(*req.S3Prefix)
-			}
-			patchBytes, _ := json.Marshal(patchMap)
-			merged, err := knowledgesvc.MergeInlineS3Config(current.S3InlineConfig, patchBytes)
-			if err != nil {
-				httpx.WriteError(w, http.StatusBadRequest, "invalid s3_inline_config")
-				return
-			}
-			var cfg storage.InlineS3Config
-			if err := json.Unmarshal(merged, &cfg); err != nil {
-				httpx.WriteError(w, http.StatusBadRequest, "invalid s3_inline_config")
-				return
-			}
-			if err := knowledgesvc.ValidateInlineS3ForProbe(cfg); err != nil {
-				httpx.WriteError(w, http.StatusBadRequest, err.Error())
-				return
-			}
-			inlineConfigUpdate = merged
-		}
-	}
-
-	driveFolder := current.DriveFolderID
-	var driveInlineUpdate []byte
-	if current.SourceType == "drive" {
-		if req.DriveFolderID != nil {
-			fid := strings.TrimSpace(*req.DriveFolderID)
-			driveFolder = pgtype.Text{String: fid, Valid: fid != ""}
-		}
-		mode := ""
-		if current.DriveConnectionMode.Valid {
-			mode = strings.TrimSpace(current.DriveConnectionMode.String)
-		}
-		if mode == "external_inline" && len(req.DriveInlineConfig) > 0 {
-			merged, err := knowledgesvc.MergeDriveInlineConfig(current.DriveInlineConfig, req.DriveInlineConfig)
-			if err != nil {
-				httpx.WriteError(w, http.StatusBadRequest, err.Error())
-				return
-			}
-			if _, err := knowledgesvc.ParseServiceAccountJSON(merged); err != nil {
-				httpx.WriteError(w, http.StatusBadRequest, err.Error())
-				return
-			}
-			driveInlineUpdate = merged
-		}
-	}
-
-	gitPathPrefix := current.GitPathPrefix
-	gitBranch := current.GitBranch
-	var gitInlineUpdate []byte
-	if current.SourceType == "git" {
-		if req.GitPathPrefix != nil {
-			p := strings.TrimSpace(*req.GitPathPrefix)
-			gitPathPrefix = pgtype.Text{String: strings.Trim(p, "/"), Valid: p != ""}
-		}
-		if req.GitBranch != nil {
-			b := strings.TrimSpace(*req.GitBranch)
-			gitBranch = pgtype.Text{String: b, Valid: b != ""}
-		}
-		mode := ""
-		if current.GitConnectionMode.Valid {
-			mode = strings.TrimSpace(current.GitConnectionMode.String)
-		}
-		if mode == "external_inline" && len(req.GitInlineConfig) > 0 {
-			merged, err := knowledgesvc.MergeGitInlineConfig(current.GitInlineConfig, req.GitInlineConfig)
-			if err != nil {
-				httpx.WriteError(w, http.StatusBadRequest, "invalid git_inline_config")
-				return
-			}
-			gitInlineUpdate = merged
-		}
-	}
-
-	var webInlineUpdate []byte
-	if current.SourceType == "web" && len(req.WebInlineConfig) > 0 {
-		validated, err := knowledgesvc.ValidateWebCreateInput(req.WebInlineConfig)
-		if err != nil {
-			httpx.WriteError(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		webInlineUpdate = validated
-	}
-
-	k, err := queries.UpdateKnowledgeCollection(ctx, db.UpdateKnowledgeCollectionParams{
-		ID:                id,
+	applyReq := knowledgesvc.CollectionUpdateRequest{
 		Name:              req.Name,
-		Slug:              slugArg,
-		Description:       pgtype.Text{String: req.Description, Valid: req.Description != ""},
-		SourceType:        current.SourceType,
-		S3Prefix:          s3Prefix,
-		S3Bucket:          s3Bucket,
-		EmbeddingLLMID:    embeddingLLMID,
-		S3InlineConfig:    inlineConfigUpdate,
-		DriveInlineConfig: driveInlineUpdate,
-		DriveFolderID:     driveFolder,
-		GitInlineConfig:   gitInlineUpdate,
-		GitPathPrefix:     gitPathPrefix,
-		GitBranch:         gitBranch,
-		WebInlineConfig:   webInlineUpdate,
-		ExtractionMode:    extractionModeArg,
-		ExtractionOcrMode: extractionOCRModeArg,
-		DiscoveryProfile:  discoveryProfileArg,
-	})
+		Slug:              req.Slug,
+		Description:       req.Description,
+		EmbeddingLLMID:    req.EmbeddingLLMID,
+		SyncSchedule:      req.SyncSchedule,
+		S3Prefix:          req.S3Prefix,
+		S3Bucket:          req.S3Bucket,
+		S3InlineConfig:    req.S3InlineConfig,
+		DriveInlineConfig: req.DriveInlineConfig,
+		DriveFolderID:     req.DriveFolderID,
+		GitInlineConfig:   req.GitInlineConfig,
+		GitPathPrefix:     req.GitPathPrefix,
+		GitBranch:         req.GitBranch,
+		WebInlineConfig:   req.WebInlineConfig,
+		GraphWriteEnabled: req.GraphWriteEnabled,
+		GraphConfig:       req.GraphConfig,
+		ExtractionMode:    req.ExtractionMode,
+		ExtractionOCRMode: req.ExtractionOCRMode,
+		DiscoveryProfile:  req.DiscoveryProfile,
+	}
+	updates, rerr := knowledgesvc.BuildSourceFieldUpdates(current, applyReq)
+	if rerr != nil {
+		httpx.WriteErrorFromErr(w, http.StatusBadRequest, rerr)
+		return
+	}
+	// embedding_llm_id validity against the catalog requires DB access,
+	// so it stays in the handler while the rest of the apply is pure.
+	if updates.EmbeddingChanged {
+		if err := embedding.ValidateEmbeddingLLMID(ctx, queries, updates.Params.EmbeddingLLMID.UUID); err != nil {
+			httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
+			return
+		}
+	}
+
+	k, err := queries.UpdateKnowledgeCollection(ctx, updates.Params)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge", err)
 		return
 	}
 
-	if scheduleChanged {
+	if updates.ScheduleChanged {
 		schedStr := ""
-		if syncSchedule.Valid {
-			schedStr = syncSchedule.String
+		if updates.SyncSchedule.Valid {
+			schedStr = updates.SyncSchedule.String
 		}
 		next := knowledgesvc.ComputeNextSyncAtAfterIndex(schedStr, current.LastIndexDurationSecs)
 		if refreshed, err := queries.UpdateKnowledgeSyncSchedule(ctx, db.UpdateKnowledgeSyncScheduleParams{
 			ID:           id,
-			SyncSchedule: syncSchedule,
+			SyncSchedule: updates.SyncSchedule,
 			NextSyncAt:   next,
 		}); err == nil {
 			k = refreshed
 		}
 	}
 
-	resp := UpdateKnowledgeResponse{GratiaKnowledge: k, ReextractRequired: reextractRequired}
-	if discoveryProfileArg.Valid {
+	resp := UpdateKnowledgeResponse{GratiaKnowledge: k, ReextractRequired: updates.ReextractRequired}
+	if updates.Params.DiscoveryProfile.Valid {
 		knowledgesvc.MaybeEnqueueDiscoverKnowledge(ctx, queries, id, "profile_change")
 	}
-	if embeddingChanged {
+	if updates.EmbeddingChanged {
 		if err := knowledgesvc.EnqueueKnowledgeReindex(ctx, queries, id, "embedding_change"); err != nil {
 			if errors.Is(err, knowledgesvc.ErrIndexInProgress) {
 				httpx.WriteError(w, http.StatusConflict, err.Error())

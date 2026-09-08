@@ -28,6 +28,7 @@ func RememberPassphrase(exportID, passphrase string) {
 	}
 	passMu.Lock()
 	defer passMu.Unlock()
+	sweepExpiredPassphrases()
 	passByID[exportID] = pendingPass{value: passphrase, expiresAt: time.Now().Add(passTTL)}
 }
 
@@ -35,6 +36,7 @@ func RememberPassphrase(exportID, passphrase string) {
 func TakePassphrase(exportID string) (string, bool) {
 	passMu.Lock()
 	defer passMu.Unlock()
+	sweepExpiredPassphrases()
 	p, ok := passByID[exportID]
 	if !ok {
 		return "", false
@@ -44,4 +46,15 @@ func TakePassphrase(exportID string) (string, bool) {
 		return "", false
 	}
 	return p.value, true
+}
+
+// sweepExpiredPassphrases drops entries whose TTL passed. Callers hold passMu.
+// Bounded map (exports are rare); an O(n) sweep is cheaper than a timer.
+func sweepExpiredPassphrases() {
+	now := time.Now()
+	for id := range passByID {
+		if now.After(passByID[id].expiresAt) {
+			delete(passByID, id)
+		}
+	}
 }

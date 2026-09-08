@@ -60,7 +60,7 @@ Dev runtime: golang base image + air (hot reload).
 Uses gratia-backend/.air.toml from the bind-mounted source tree (poll=true).
 */}}
 {{- define "gratiamesh.devGolangImage" -}}
-{{- .Values.devRuntime.golangImage | default "golang:1.25-alpine" -}}
+{{- .Values.devRuntime.golangImage | default "golang:1.26-alpine" -}}
 {{- end -}}
 
 {{- define "gratiamesh.devAirStartupScript" -}}
