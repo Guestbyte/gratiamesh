@@ -125,24 +125,13 @@ func (d *DynamicRateLimiter) Middleware(next http.Handler) http.Handler {
 		key := limiter.key(r)
 		now := time.Now()
 
-		limiter.mu.Lock()
-		times := limiter.requests[key]
-		var valid []time.Time
-		for _, t := range times {
-			if now.Sub(t) < limiter.window {
-				valid = append(valid, t)
-			}
-		}
-		if len(valid) >= limiter.limit {
-			limiter.mu.Unlock()
+		if !limiter.allow(key, now) {
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("Retry-After", "60")
 			w.WriteHeader(http.StatusTooManyRequests)
 			_, _ = w.Write([]byte(`{"error":"rate limit exceeded"}`))
 			return
 		}
-		limiter.requests[key] = append(valid, now)
-		limiter.mu.Unlock()
 
 		next.ServeHTTP(w, r)
 	})

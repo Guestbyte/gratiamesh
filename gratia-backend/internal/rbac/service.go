@@ -149,11 +149,26 @@ func LegacyRoleFromPermissions(codes []string) string {
 
 func (s *Service) getCached(userID uuid.UUID) (map[string]struct{}, bool) {
 	s.mu.RLock()
-	defer s.mu.RUnlock()
 	ent, ok := s.cache[userID]
-	if !ok || time.Now().After(ent.expires) {
+	if !ok {
+		s.mu.RUnlock()
 		return nil, false
 	}
+	if time.Now().After(ent.expires) {
+		// Entry expired: evict it so users that never come back do not
+		// leave a stale entry in the map (TTL respected on read was not
+		// enough — the key stayed until an explicit Invalidate*).
+		// Upgrade path: release the read lock, take the write lock and
+		// re-check before deleting (another goroutine may have refreshed).
+		s.mu.RUnlock()
+		s.mu.Lock()
+		if exp, still := s.cache[userID]; still && time.Now().After(exp.expires) {
+			delete(s.cache, userID)
+		}
+		s.mu.Unlock()
+		return nil, false
+	}
+	s.mu.RUnlock()
 	return ent.codes, true
 }
 
