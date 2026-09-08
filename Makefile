@@ -29,7 +29,7 @@ TRIVY_IMAGE ?= aquasec/trivy:latest
 # Comma-separated: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL (empty = all)
 TRIVY_SEVERITY ?=
 
-# Go 1.25 binary — portable: uses whatever 'go' is in PATH by default.
+# Go 1.26 binary — portable: uses whatever 'go' is in PATH by default.
 # Override if you have a toolchain installed elsewhere:
 #   make GO=/custom/path/to/go build
 GO     ?= go
@@ -43,13 +43,13 @@ check-go:
 	@GO_VERSION=$$($(GO) version 2>/dev/null || echo "none") ; \
 	if [ "$$GO_VERSION" = "none" ]; then \
 		echo "ERROR: Go not found: $(GO)" ; \
-		echo "  Install Go 1.25+, or override: make GO=/path/to/go <command>" ; \
+		echo "  Install Go 1.26+, or override: make GO=/path/to/go <command>" ; \
 		exit 1 ; \
 	fi ; \
 	GO_MINOR=$$(echo "$$GO_VERSION" | sed -E 's/.*go([0-9]+\.[0-9]+).*/\1/') ; \
-	if ! echo "$$GO_MINOR" | grep -Eq '^1\.(2[5-9]|[3-9][0-9])$$'; then \
-		echo "WARNING: Go $$GO_MINOR found. This project requires Go 1.25+" >&2 ; \
-		echo "  Override: make GO=/path/to/go1.25 <command>" ; \
+	if ! echo "$$GO_MINOR" | grep -Eq '^1\.(2[6-9]|[3-9][0-9])$$'; then \
+		echo "WARNING: Go $$GO_MINOR found. This project requires Go 1.26+" >&2 ; \
+		echo "  Override: make GO=/path/to/go1.26 <command>" ; \
 	fi ; \
 	echo "Go: $$GO_VERSION (from: $(shell which $(GO)))"
 
@@ -121,7 +121,7 @@ help: check-go
 	@echo ""
 	@echo "Go Toolchain:"
 	@echo "  make go-version        Show Go version"
-	@echo "  make go-update         Install Go 1.25 system-wide (sudo)"
+	@echo "  make go-update         Install Go 1.26.8 system-wide (sudo)"
 	@echo "  make go-mod-tidy       Run go mod tidy"
 	@echo ""
 	@echo "One-shot:"
@@ -426,20 +426,25 @@ go-version:
 	@echo "System Go:  $$(go version 2\u003e/dev/null || echo 'not in PATH')"
 
 go-update:
-	@echo "[go-update] Updating Go to 1.25..."
-	@echo "Downloading go1.25.10..."
-	@wget -q --show-progress -O /tmp/go1.25.10.tar.gz \
-		https://go.dev/dl/go1.25.10.linux-amd64.tar.gz
-	@echo "Installing to /usr/local/go (requires sudo)..."
-	@if [ "$$(id -u)" != "0" ]; then \
-		sudo rm -rf /usr/local/go && \
-		sudo tar -C /usr/local -xzf /tmp/go1.25.10.tar.gz; \
+	@echo "[go-update] Updating Go to 1.26.8..."
+	@echo "Downloading go1.26.8..."
+	@wget -q --show-progress -O /tmp/go1.26.8.tar.gz \
+		https://go.dev/dl/go1.26.8.linux-amd64.tar.gz
+	@if [ "$$(id -u)" = "0" ]; then \
+		rm -rf /usr/local/go && tar -C /usr/local -xzf /tmp/go1.26.8.tar.gz; \
+		echo "[go-update] Installed: $$(/usr/local/go/bin/go version)"; \
+		echo "Add to PATH: export PATH=/usr/local/go/bin:$$PATH"; \
+	elif sudo -n true 2>/dev/null; then \
+		sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf /tmp/go1.26.8.tar.gz; \
+		echo "[go-update] Installed: $$(/usr/local/go/bin/go version)"; \
+		echo "Add to PATH: export PATH=/usr/local/go/bin:$$PATH"; \
 	else \
-		rm -rf /usr/local/go && \
-		tar -C /usr/local -xzf /tmp/go1.25.10.tar.gz; \
+		mkdir -p "$$HOME/sdk" && rm -rf "$$HOME/sdk/go1.26.8" && \
+		tar -C /tmp -xzf /tmp/go1.26.8.tar.gz && mv /tmp/go "$$HOME/sdk/go1.26.8"; \
+		echo "[go-update] No sudo — installed to $$HOME/sdk/go1.26.8"; \
+		echo "$$($$HOME/sdk/go1.26.8/bin/go version)"; \
+		echo "Add to PATH: export PATH=$$HOME/sdk/go1.26.8/bin:$$PATH"; \
 	fi
-	@echo "[go-update] Installed: $$(/usr/local/go/bin/go version)"
-	@echo "Add to your shell profile: export PATH=/usr/local/go/bin:$$$$$$PATH"
 
 go-mod-tidy:
 	cd $(BACK) && $(GO) mod tidy

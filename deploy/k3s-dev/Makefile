@@ -164,7 +164,7 @@ recover-disk: ## Liberar DiskPressure + recrear PVC SeaweedFS (5Gi, volumeSizeLi
 	@bash $(CURDIR)/recover-local-disk.sh
 
 .PHONY: dev
-dev: ## Instalar chart en modo dev (golang:1.25-alpine + air + bind-mount)
+dev: ## Instalar chart en modo dev (golang:1.26-alpine + air + bind-mount)
 	@echo "==> Installing chart in dev mode (golang + air, bind-mount: $(BACKEND_SRC))..."
 	$(KUBECONFIG_ENV) helm upgrade --install $(RELEASE_NAME) $(HELM_CHART) \
 		--namespace $(NAMESPACE) --create-namespace \

@@ -10,11 +10,11 @@ config:
   appEnv: development
 
 # ----------------------------------------------------------------------------
-# Runtime dev compartido (golang:1.25-alpine + air, sin imagen custom)
+# Runtime dev compartido (golang:1.26-alpine + air, sin imagen custom)
 # ----------------------------------------------------------------------------
 
 devRuntime:
-  golangImage: golang:1.25-alpine
+  golangImage: golang:1.26-alpine
   airVersion: v1.65.0
   imagePullPolicy: IfNotPresent
   # sourcePath, goModCachePath, goBuildCachePath{Api,Worker}: set by `make dev` via --set

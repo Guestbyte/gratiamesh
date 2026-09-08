@@ -92,7 +92,7 @@ Stored in `sandboxes.config` (JSONB). Operator and UI use these keys:
 | `replicas` | int | Desired pod count (default `1`). |
 | `k8s_name` | string | Kubernetes Deployment name (auto-generated if omitted). |
 | `resources` | object | Pod limits/requests: nested `requests`/`limits` → `cpu`, `memory`. |
-| `image` | string | Optional custom MCP runner image override. Legacy Go `golang:1.25-alpine` migrates to prebuilt. |
+| `image` | string | Optional custom MCP runner image override. Legacy Go `golang:1.26-alpine` migrates to prebuilt. |
 | `snapshot_ttl_sec` | int/string | Runner snapshot refresh TTL. |
 | `network_policy` | bool | Create per-sandbox NetworkPolicy (default `true`). Ingress solo desde API; egress DNS+API (+HTTPS si aplica). |
 | `egress_https` | bool | Permitir TCP/443 (default `true`, demos `fetch_post`). `false` = sin internet HTTPS. |

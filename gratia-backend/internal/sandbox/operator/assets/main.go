@@ -424,7 +424,7 @@ func compileCommandBinary(sourceCode, binPath string) error {
 	if err := writeBuildSources(dir, sourceCode); err != nil {
 		return err
 	}
-	mod := "module gratiaexec\n\ngo 1.25\n"
+	mod := "module gratiaexec\n\ngo 1.26\n"
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(mod), 0o600); err != nil {
 		return err
 	}
