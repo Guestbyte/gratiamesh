@@ -1,4 +1,4 @@
-package handlers
+package chatprotocol
 
 import (
 	"encoding/json"
@@ -10,7 +10,7 @@ import (
 
 func TestCleanToolClientUserContent_extractsTask(t *testing.T) {
 	in := "[ERROR] You did not use a tool in your previous response! Please retry with a tool use.\n\n# Reminder\n\nTool use is mandatory.\n\ncuentame una historia de 4 paragrafos sobre un perro desarrollador"
-	got := cleanToolClientUserContent(in)
+	got := CleanToolClientUserContent(in)
 	want := "cuentame una historia de 4 paragrafos sobre un perro desarrollador"
 	if got != want {
 		t.Fatalf("got %q want %q", got, want)
@@ -23,7 +23,7 @@ func TestCompactMessagesForToolDrivenClient_skipsRetryBlob(t *testing.T) {
 		{Role: schema.Assistant, Content: "Once upon a time..."},
 		{Role: schema.User, Content: "[ERROR] You did not use a tool in your previous response! Please retry with a tool use.\n\n# Reminder\n\ncuentame una historia de 4 paragrafos sobre un perro desarrollador"},
 	}
-	got := compactMessagesForToolDrivenClient(sanitizeOpenAIAgentMessages(msgs))
+	got := CompactMessagesForToolDrivenClient(SanitizeOpenAIAgentMessages(msgs))
 	if len(got) != 1 {
 		t.Fatalf("expected 1 message, got %d", len(got))
 	}
@@ -42,7 +42,7 @@ func TestTrailingWriteFileLoopCompleted(t *testing.T) {
 		{Role: schema.Tool, Content: `{"path":"chiste.md","operation":"created"}`},
 		{Role: schema.User, Content: "<environment_details>visible: chiste.md</environment_details>"},
 	}
-	if !trailingWriteFileLoopCompleted(msgs) {
+	if !TrailingWriteFileLoopCompleted(msgs) {
 		t.Fatal("expected write loop completed")
 	}
 	msgsPending := []*schema.Message{
@@ -51,15 +51,15 @@ func TestTrailingWriteFileLoopCompleted(t *testing.T) {
 			Function: schema.FunctionCall{Name: "write_to_file", Arguments: string(writeArgs)},
 		}}},
 	}
-	if trailingWriteFileLoopCompleted(msgsPending) {
+	if TrailingWriteFileLoopCompleted(msgsPending) {
 		t.Fatal("write not confirmed by client yet")
 	}
 }
 
 // TestSanitizeOpenAIAgentMessages_preservesRealToolPayload documents the
-// post-fix semantics: tool-role messages with substantive payload (file
+// post-fix semantics: tool-role messages with substantive Payload (file
 // contents the client fetched on the user's behalf) are PRESERVED, not
-// dropped, so compactMessagesForToolDrivenClient can re-emit them as
+// dropped, so CompactMessagesForToolDrivenClient can re-emit them as
 // user-visible context. The previous behaviour dropped them, which caused
 // file attachments routed through tool-declaring clients (RooCode, etc.)
 // to be silently lost when the agent was invoked.
@@ -68,7 +68,7 @@ func TestSanitizeOpenAIAgentMessages_preservesRealToolPayload(t *testing.T) {
 		{Role: schema.User, Content: "hi"},
 		{Role: schema.RoleType("tool"), Content: `{"ok":true}`},
 	}
-	got := sanitizeOpenAIAgentMessages(msgs)
+	got := SanitizeOpenAIAgentMessages(msgs)
 	if len(got) != 2 {
 		t.Fatalf("expected 2 messages (user + preserved tool), got %d: %+v", len(got), got)
 	}
@@ -79,7 +79,7 @@ func TestSanitizeOpenAIAgentMessages_preservesRealToolPayload(t *testing.T) {
 		t.Fatalf("expected preserved tool role, got %s", got[1].Role)
 	}
 	if got[1].Content != `{"ok":true}` {
-		t.Fatalf("tool payload not preserved: %q", got[1].Content)
+		t.Fatalf("tool Payload not preserved: %q", got[1].Content)
 	}
 }
 
@@ -95,7 +95,7 @@ func TestSanitizeOpenAIAgentMessages_promotesToolRoleUserMessage(t *testing.T) {
 		{Role: schema.RoleType("tool"), Content: "<user_message>\nok... ahora dime un chiste de esa historia\n</user_message>\n<environment_details>\n# VSCode Visible Files\n</environment_details>"},
 		{Role: schema.User, Content: "<environment_details>\n# VSCode Visible Files\n</environment_details>"},
 	}
-	got := sanitizeOpenAIAgentMessages(msgs)
+	got := SanitizeOpenAIAgentMessages(msgs)
 	// user, assistant, tool (preserved), user (promoted from tool user_message)
 	if len(got) != 4 {
 		t.Fatalf("expected 4 messages, got %d: %+v", len(got), got)
@@ -110,7 +110,7 @@ func TestSanitizeOpenAIAgentMessages_promotesToolRoleUserMessage(t *testing.T) {
 		t.Fatalf("expected preserved tool at idx 2, got %s", got[2].Role)
 	}
 	if got[2].Content != `{"result":"story"}` {
-		t.Fatalf("preserved tool payload: %q", got[2].Content)
+		t.Fatalf("preserved tool Payload: %q", got[2].Content)
 	}
 	if got[3].Content != "ok... ahora dime un chiste de esa historia" {
 		t.Fatalf("promoted tool user: %q", got[3].Content)
@@ -125,7 +125,7 @@ func TestCompactMessagesForToolDrivenClient_toolRoleFollowUp(t *testing.T) {
 		{Role: schema.RoleType("tool"), Content: "<user_message>\nok... ahora dime un chiste de esa historia\n</user_message>\n<environment_details>\n# VSCode Visible Files\n</environment_details>"},
 		{Role: schema.User, Content: "<environment_details>\n# VSCode Visible Files\n</environment_details>"},
 	}
-	got := compactMessagesForToolDrivenClient(sanitizeOpenAIAgentMessages(msgs))
+	got := CompactMessagesForToolDrivenClient(SanitizeOpenAIAgentMessages(msgs))
 	if len(got) != 1 {
 		t.Fatalf("expected 1 message, got %d", len(got))
 	}
@@ -136,7 +136,7 @@ func TestCompactMessagesForToolDrivenClient_toolRoleFollowUp(t *testing.T) {
 
 func TestExtractWrappedUserIntent_userMessageTag(t *testing.T) {
 	in := "<user_message>\ncuentame una historia alternativa de Miuká y su padre de 4 paragrafos\n</user_message>"
-	got := extractWrappedUserIntent(in)
+	got := ExtractWrappedUserIntent(in)
 	want := "cuentame una historia alternativa de Miuká y su padre de 4 paragrafos"
 	if got != want {
 		t.Fatalf("got %q want %q", got, want)
@@ -150,7 +150,7 @@ func TestCompactMessagesForToolDrivenClient_skipsEnvironmentDetails(t *testing.T
 		{Role: schema.User, Content: "<user_message>\ncuentame una historia alternativa de Miuká y su padre de 4 paragrafos\n</user_message>"},
 		{Role: schema.User, Content: "<environment_details>\n# VSCode Visible Files\n\n# VSCode Open Tabs\nAGENTS.md\n</environment_details>"},
 	}
-	got := compactMessagesForToolDrivenClient(sanitizeOpenAIAgentMessages(msgs))
+	got := CompactMessagesForToolDrivenClient(SanitizeOpenAIAgentMessages(msgs))
 	if len(got) != 1 {
 		t.Fatalf("expected 1 message, got %d", len(got))
 	}
@@ -166,7 +166,7 @@ func TestCompactMessagesForToolDrivenClient_noNewTurnAfterAssistant(t *testing.T
 		{Role: schema.Assistant, Content: "En un bosque lejano..."},
 		{Role: schema.User, Content: "<environment_details>\n# VSCode Visible Files\n</environment_details>"},
 	}
-	got := compactMessagesForToolDrivenClient(sanitizeOpenAIAgentMessages(msgs))
+	got := CompactMessagesForToolDrivenClient(SanitizeOpenAIAgentMessages(msgs))
 	if len(got) != 0 {
 		t.Fatalf("expected no new user turn, got %+v", got)
 	}
@@ -179,7 +179,7 @@ func TestCompactMessagesForToolDrivenClient_picksFollowUpQuestion(t *testing.T) 
 		{Role: schema.User, Content: "<user_message>\nque agente eres?\n</user_message>"},
 		{Role: schema.User, Content: "<environment_details>\n# VSCode Visible Files\n</environment_details>"},
 	}
-	got := compactMessagesForToolDrivenClient(sanitizeOpenAIAgentMessages(msgs))
+	got := CompactMessagesForToolDrivenClient(SanitizeOpenAIAgentMessages(msgs))
 	if len(got) != 1 {
 		t.Fatalf("expected 1 message, got %d", len(got))
 	}
@@ -213,7 +213,7 @@ func TestCompactMessagesForToolDrivenClient_preservesToolLoopAttachment(t *testi
 			Content:    "# Status\n\n## Pending\n- Workflows + sandboxes + Docker images",
 		},
 	}
-	got := compactMessagesForToolDrivenClient(sanitizeOpenAIAgentMessages(msgs))
+	got := CompactMessagesForToolDrivenClient(SanitizeOpenAIAgentMessages(msgs))
 	if len(got) != 1 {
 		t.Fatalf("expected 1 message, got %d: %+v", len(got), got)
 	}
@@ -224,7 +224,7 @@ func TestCompactMessagesForToolDrivenClient_preservesToolLoopAttachment(t *testi
 		t.Fatalf("originating user ask not preserved: %q", got[0].Content)
 	}
 	if !strings.Contains(got[0].Content, "Workflows + sandboxes + Docker images") {
-		t.Fatalf("tool payload not attached: %q", got[0].Content)
+		t.Fatalf("tool Payload not attached: %q", got[0].Content)
 	}
 	if !strings.Contains(got[0].Content, "Contenido del adjunto") {
 		t.Fatalf("expected attachment prefix, got %q", got[0].Content)
@@ -239,7 +239,7 @@ func TestTrailingToolLoop(t *testing.T) {
 			{Role: schema.Assistant, Content: "", ToolCalls: []schema.ToolCall{{ID: "1", Function: schema.FunctionCall{Name: "x"}}}},
 			{Role: schema.RoleType("tool"), Content: "result", ToolCallID: "1"},
 		}
-		loop := trailingToolLoop(msgs)
+		loop := TrailingToolLoop(msgs)
 		if loop == nil {
 			t.Fatalf("expected loop")
 		}
@@ -265,7 +265,7 @@ func TestTrailingToolLoop(t *testing.T) {
 			},
 			{Role: schema.RoleType("tool"), Content: "TODO content here", Name: "read_file", ToolCallID: "2"},
 		}
-		loop := trailingToolLoop(msgs)
+		loop := TrailingToolLoop(msgs)
 		if loop == nil {
 			t.Fatalf("expected loop")
 		}
@@ -276,13 +276,13 @@ func TestTrailingToolLoop(t *testing.T) {
 	})
 	t.Run("detects trailing tool without prior assistant tool_call", func(t *testing.T) {
 		// A trailing tool message whose preceding assistant had no
-		// tool_calls means the loop is malformed: bail out.
+		// tool_calls means the loop is malformed: bail Out.
 		msgs := []*schema.Message{
 			{Role: schema.User, Content: "q"},
 			{Role: schema.Assistant, Content: "plain text reply"},
 			{Role: schema.RoleType("tool"), Content: "orphan", ToolCallID: "orphan"},
 		}
-		if loop := trailingToolLoop(msgs); loop != nil {
+		if loop := TrailingToolLoop(msgs); loop != nil {
 			t.Fatalf("expected nil, got %+v", loop)
 		}
 	})
@@ -290,7 +290,7 @@ func TestTrailingToolLoop(t *testing.T) {
 		msgs := []*schema.Message{
 			{Role: schema.User, Content: "q"},
 		}
-		if loop := trailingToolLoop(msgs); loop != nil {
+		if loop := TrailingToolLoop(msgs); loop != nil {
 			t.Fatalf("expected nil, got %+v", loop)
 		}
 	})
@@ -326,7 +326,7 @@ func TestCompactMessagesForToolDrivenClient_preservesChainedToolLoops(t *testing
 			Content:    "## Planes técnicos pendientes\n- SharePoint / Microsoft 365",
 		},
 	}
-	got := compactMessagesForToolDrivenClient(sanitizeOpenAIAgentMessages(msgs))
+	got := CompactMessagesForToolDrivenClient(SanitizeOpenAIAgentMessages(msgs))
 	if len(got) != 1 {
 		t.Fatalf("expected 1 message, got %d: %+v", len(got), got)
 	}
@@ -340,7 +340,7 @@ func TestCompactMessagesForToolDrivenClient_preservesChainedToolLoops(t *testing
 		t.Fatalf("read_file attachment missing: %q", got[0].Content)
 	}
 	if !strings.Contains(got[0].Content, "SharePoint / Microsoft 365") {
-		t.Fatalf("read_file payload not attached: %q", got[0].Content)
+		t.Fatalf("read_file Payload not attached: %q", got[0].Content)
 	}
 }
 
@@ -350,7 +350,7 @@ func TestCompactMessagesForToolDrivenClient_rooRetryScaffoldKeepsOriginalAsk(t *
 		{Role: schema.Assistant, Content: "Hola! ¿En qué puedo ayudarte?"},
 		{Role: schema.User, Content: "[ERROR] You did not use a tool in your previous response! Please retry with a tool use.\n\n# Reminder: Tool use is mandatory."},
 	}
-	got := compactMessagesForToolDrivenClient(sanitizeOpenAIAgentMessages(msgs))
+	got := CompactMessagesForToolDrivenClient(SanitizeOpenAIAgentMessages(msgs))
 	if len(got) != 1 {
 		t.Fatalf("expected 1 message, got %d: %+v", len(got), got)
 	}
@@ -370,7 +370,7 @@ func TestExtractWorkspaceFileList_multimodalUserMessage(t *testing.T) {
 			},
 		},
 	}
-	files := extractWorkspaceFileList(msgs)
+	files := ExtractWorkspaceFileList(msgs)
 	if len(files) < 2 {
 		t.Fatalf("expected workspace files, got %v", files)
 	}
@@ -378,7 +378,7 @@ func TestExtractWorkspaceFileList_multimodalUserMessage(t *testing.T) {
 
 func TestMatchWorkspaceFile_caseInsensitive(t *testing.T) {
 	files := []string{"README.md", "TODO.md", "docs/CONTRIBUTING.md"}
-	if got := matchWorkspaceFile("todo.md", files); got != "TODO.md" {
+	if got := MatchWorkspaceFile("todo.md", files); got != "TODO.md" {
 		t.Fatalf("got %q want TODO.md", got)
 	}
 }
@@ -400,7 +400,7 @@ func TestCompactMessagesForToolDrivenClient_newTurnAfterCompletedReadLoop(t *tes
 		{Role: schema.Assistant, Content: "La primera tarea es guardrails"},
 		{Role: schema.User, Content: "crear un fichero chiste.md con 5 chistes aleatorios"},
 	}
-	got := compactMessagesForToolDrivenClient(sanitizeOpenAIAgentMessages(msgs))
+	got := CompactMessagesForToolDrivenClient(SanitizeOpenAIAgentMessages(msgs))
 	if len(got) != 1 {
 		t.Fatalf("expected 1, got %d: %+v", len(got), got)
 	}
@@ -427,7 +427,7 @@ func TestCompactMessagesForToolDrivenClient_followUpFromToolRoleEnvelope(t *test
 			Content: "<user_message>\ncrear un fichero chiste.md con 5 chistes aleatorios\n</user_message>",
 		},
 	}
-	got := compactMessagesForToolDrivenClient(sanitizeOpenAIAgentMessages(msgs))
+	got := CompactMessagesForToolDrivenClient(SanitizeOpenAIAgentMessages(msgs))
 	if len(got) != 1 || !strings.Contains(got[0].Content, "chiste.md") {
 		t.Fatalf("got %+v", got)
 	}

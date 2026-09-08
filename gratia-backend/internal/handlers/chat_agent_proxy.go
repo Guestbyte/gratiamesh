@@ -13,6 +13,7 @@ import (
 
 	"gratia/internal/agentrun"
 	"gratia/internal/agents/memory"
+	"gratia/internal/chatprotocol"
 	"gratia/internal/db"
 	"gratia/internal/llmgateway"
 
@@ -306,7 +307,7 @@ func prepareAgentChatRun(ctx context.Context, rawBody []byte) (db.GratiaAgent, [
 	if err != nil {
 		return db.GratiaAgent{}, nil, "", err
 	}
-	messages := sanitizeOpenAIAgentMessages(rawMessages)
+	messages := chatprotocol.SanitizeOpenAIAgentMessages(rawMessages)
 	return target.agent, messages, normalizeChatModelID(payload.Model), nil
 }
 
@@ -332,7 +333,7 @@ func marshalAgentChatCompletion(agent db.GratiaAgent, result agentrun.Result, pu
 		"content": content,
 	}
 	if len(toolCalls) > 0 {
-		msg["tool_calls"] = toolCallsToOpenAI(toolCalls)
+		msg["tool_calls"] = chatprotocol.ToolCallsToOpenAI(toolCalls)
 	}
 	if publicModelID == "" {
 		publicModelID = publicChatModelID(agent.Indicator)

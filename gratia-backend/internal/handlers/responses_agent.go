@@ -12,6 +12,7 @@ import (
 
 	"gratia/internal/agentrun"
 	"gratia/internal/agents/memory"
+	"gratia/internal/chatprotocol"
 	"gratia/internal/db"
 	"gratia/internal/llmgateway"
 	"gratia/internal/responses"
@@ -48,7 +49,7 @@ func runAgentResponses(w http.ResponseWriter, ctx context.Context, r *http.Reque
 		writeResponsesError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	messages = sanitizeOpenAIAgentMessages(messages)
+	messages = chatprotocol.SanitizeOpenAIAgentMessages(messages)
 
 	publicID := responses.NewPublicResponseID()
 	preview := responses.InputPreview(reqBody.Input)
