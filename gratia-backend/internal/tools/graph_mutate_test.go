@@ -27,8 +27,8 @@ func TestGraphTools_writeDisabledOmitsMutate(t *testing.T) {
 		Repo:       repo,
 		GraphIDs:   []uuid.UUID{uuid.New()},
 	})
-	if len(tools) != 2 {
-		t.Fatalf("tools len=%d want 2", len(tools))
+	if len(tools) != 4 {
+		t.Fatalf("tools len=%d want 4 (search/get/traverse/describe)", len(tools))
 	}
 	for _, tool := range tools {
 		if tool.Name == "mutate_graph" {

@@ -64,10 +64,10 @@ func (m *expandScriptModel) Stream(context.Context, []*schema.Message, ...model.
 }
 func (m *expandScriptModel) BindTools([]*schema.ToolInfo) error { return nil }
 func (m *expandScriptModel) WithTools(tools []*schema.ToolInfo) (model.ToolCallingChatModel, error) {
-	cp := *m
-	cp.lastTools.Store(tools)
+	// Mutate in place — copying expandScriptModel would copy embedded
+	// sync/atomic values (vet: assignment copies lock value).
 	m.lastTools.Store(tools)
-	return &cp, nil
+	return m, nil
 }
 
 func TestInvokeLeaf_DiscoverExpandsToolsMidRun(t *testing.T) {
