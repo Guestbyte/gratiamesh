@@ -18,6 +18,7 @@ tmp_dir = "tmp/api"
     "internal/chatprotocol",
     "internal/datasources",
     "internal/db",
+    "internal/discovery",
     "internal/docs",
     "internal/embedding",
     "internal/extraction",
