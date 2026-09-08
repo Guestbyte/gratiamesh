@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"gratia/internal/db"
-
 	"github.com/cloudwego/eino/schema"
 )
 
@@ -222,78 +220,6 @@ func TestParseOpenAIChatMessages(t *testing.T) {
 	})
 }
 
-func TestBuildAgentEmptyFallback(t *testing.T) {
-	cases := []struct {
-		name        string
-		agentName   string
-		indicator   string
-		errMsg      string
-		mustContain string
-	}{
-		{
-			name:        "uses agent name when present",
-			agentName:   "Chat Assistant",
-			indicator:   "chat-assistant",
-			errMsg:      "",
-			mustContain: "[Chat Assistant could not answer]",
-		},
-		{
-			name:        "falls back to indicator when name empty",
-			agentName:   "",
-			indicator:   "support-rag",
-			errMsg:      "",
-			mustContain: "[support-rag could not answer]",
-		},
-		{
-			name:        "no choices error",
-			agentName:   "X",
-			indicator:   "x",
-			errMsg:      "model generate: no choices in completion response",
-			mustContain: "no completion (likely context too long or content filter)",
-		},
-		{
-			name:        "context length error",
-			agentName:   "X",
-			indicator:   "x",
-			errMsg:      "context length exceeded",
-			mustContain: "prompt exceeded the model's context length",
-		},
-		{
-			name:        "rate limit error",
-			agentName:   "X",
-			indicator:   "x",
-			errMsg:      "provider rate_limit exceeded",
-			mustContain: "rate-limited",
-		},
-		{
-			name:        "timeout error",
-			agentName:   "X",
-			indicator:   "x",
-			errMsg:      "context deadline exceeded",
-			mustContain: "timed out",
-		},
-		{
-			name:        "unknown error uses generic cause",
-			agentName:   "X",
-			indicator:   "x",
-			errMsg:      "some random failure",
-			mustContain: "returned an empty response",
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			var err error
-			if tc.errMsg != "" {
-				err = &testErr{msg: tc.errMsg}
-			}
-			agent := db.GratiaAgent{Name: tc.agentName, Indicator: tc.indicator}
-			msg := buildAgentEmptyFallback(agent, err)
-			if !strings.Contains(msg, tc.mustContain) {
-				t.Fatalf("missing %q in %q", tc.mustContain, msg)
-			}
-		})
-	}
-}
 func TestSplitStreamReplay(t *testing.T) {
 	parts := splitStreamReplay("hello world")
 	if len(parts) < 1 {

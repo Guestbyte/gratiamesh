@@ -265,11 +265,11 @@ func runAgentChatCompletions(ctx context.Context, rawBody []byte) ([]byte, int, 
 		if errors.Is(err, agentrun.ErrExternalAgent) {
 			return nil, http.StatusNotImplemented, err
 		}
-		if errors.Is(err, agentrun.ErrEmptyCompletion) || errors.Is(err, agentrun.ErrLLMUpstream) || errors.Is(err, llmgateway.ErrUpstreamEmptyCompletion) || strings.Contains(err.Error(), "no choices") {
+		if agentrun.IsEmptyCompletionError(err) {
 			log.Printf("[chat] agent_empty_completion req_id=%s agent=%q llm_id=%s err=%q prompt_msgs=%d",
 				chatRequestID(ctx), agent.Indicator, agent.LLMID.UUID.String(), err.Error(), len(messages))
 			body, mErr := marshalAgentChatCompletion(agent, agentrun.Result{
-				Message: &schema.Message{Role: schema.Assistant, Content: buildAgentEmptyFallback(agent, err)},
+				Message: agentrun.BuildEmptyFallbackMessage(agent, err),
 			}, publicModelID, usageAcc)
 			if mErr != nil {
 				return nil, http.StatusInternalServerError, mErr
@@ -395,9 +395,10 @@ func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawB
 	})
 
 	if runErr != nil {
-		if errors.Is(runErr, agentrun.ErrEmptyCompletion) || errors.Is(runErr, agentrun.ErrLLMUpstream) || errors.Is(runErr, llmgateway.ErrUpstreamEmptyCompletion) || strings.Contains(runErr.Error(), "no choices") {
-			fallback := buildAgentEmptyFallback(agent, runErr)
-			writeOpenAIChatStreamChunk(w, flusher, genID, publicModelID, map[string]interface{}{"content": fallback}, "stop")
+		if agentrun.IsEmptyCompletionError(runErr) {
+			fallback := agentrun.BuildEmptyFallbackMessage(agent, runErr)
+			writeOpenAIChatStreamChunk(w, flusher, genID, publicModelID, map[string]interface{}{"role": "assistant"}, "")
+			writeOpenAIChatStreamChunk(w, flusher, genID, publicModelID, map[string]interface{}{"content": fallback.Content}, "stop")
 			writeAgentChatStreamDone(w, flusher, genID, publicModelID, usageAcc)
 			return nil
 		}
@@ -515,33 +516,6 @@ func parseOpenAITools(rawBody []byte) []map[string]interface{} {
 		out = append(out, t)
 	}
 	return out
-}
-
-func buildAgentEmptyFallback(agent db.GratiaAgent, err error) string {
-	name := strings.TrimSpace(agent.Name)
-	if name == "" {
-		name = strings.TrimSpace(agent.Indicator)
-	}
-	if name == "" {
-		name = "this assistant"
-	}
-	cause := "the underlying language model returned an empty response"
-	if err != nil {
-		msg := strings.TrimSpace(err.Error())
-		switch {
-		case strings.Contains(msg, "no choices"):
-			cause = "the underlying language model returned no completion (likely context too long or content filter)"
-		case strings.Contains(msg, "finish_reason=error"), strings.Contains(msg, "empty message"):
-			cause = "the upstream model returned finish_reason=error with an empty message (common with Gemini+tools; retry or switch model)"
-		case strings.Contains(msg, "context length"):
-			cause = "the prompt exceeded the model's context length limit"
-		case strings.Contains(msg, "rate limit"), strings.Contains(msg, "rate_limit"):
-			cause = "the upstream provider rate-limited the request"
-		case strings.Contains(msg, "timeout"), strings.Contains(msg, "deadline"):
-			cause = "the upstream provider timed out"
-		}
-	}
-	return fmt.Sprintf("[%s could not answer] %s. Try a shorter question, fewer attached documents, or a different model.", name, cause)
 }
 
 func lastUserMessage(msgs []*schema.Message) *schema.Message {
