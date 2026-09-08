@@ -36,7 +36,7 @@ data:
           maxOpenConns: {{ .Values.observability.postgres.maxOpenConns | default 4 }}
           maxIdleConns: {{ .Values.observability.postgres.maxIdleConns | default 2 }}
           connMaxLifetime: 300
-          postgresVersion: 1700
+          postgresVersion: 1800
           timescaledb: false
         secureJsonData:
           password: ${GF_POSTGRES_PASSWORD}

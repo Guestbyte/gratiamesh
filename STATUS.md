@@ -1,11 +1,12 @@
 # Estado Actual — GratiaMesh
 
-> Última actualización: **2026-09-05**
-> Migraciones Goose: **00081** · Stack: Go 1.26 + Bifrost + PostgreSQL 17 + Tika + SeaweedFS
+> Última actualización: **2026-09-08**
+> Migraciones Goose: **00091** · Stack: Go 1.26 + Bifrost + PostgreSQL **18.6** (`0.8.6-pg18`, `io_method=worker`, uuidv7 defaults) + Tika + SeaweedFS
 
 ## TL;DR
 
 - **Stack local:** `cd deploy/k3s-dev && make dev` → https://gratiamesh.local, login `root` / `root`
+- **PostgreSQL 18:** fases A–C ✅ — [`docs/PLAN_POSTGRES_18.md`](docs/PLAN_POSTGRES_18.md) (`io_method=worker`, mig `00091` uuidv7)
 - **Seed demo:** `make seed` (en `deploy/k3s-dev/`; requiere `OPENROUTER_API_KEY` en `.env`) — opcional; el copiloto `gratia-assistant` se asegura en cada arranque (`platformassist.Ensure`)
 - **Plataforma Go** (pods api + worker, `GRATIA_ROLE`) con UI Astro embebida en api (`make frontend-embed` tras cambios en `gratia-frontend/src/`)
 - **Agent / model evaluation (MVP cerrado · Épicas 0–6):** datasets versionados, suites, runs async (`KindEvalRun`), judges (exact/contains/similarity/`llm_adherence`), compare vs last success, schedule presets, soft gate en agente, UI Operate `/v2/operate/eval-*`. Plan: [`docs/PLAN_AGENT_EVALUATION.md`](docs/PLAN_AGENT_EVALUATION.md). E2E: `e2e/console/operate-eval.spec.ts`.
@@ -26,6 +27,11 @@
 - **Copiloto admin:** agente `gratia-assistant` + tools `tool_type=platform` (CRUD tools/groups/tags/knowledge/MCP/sandboxes, métricas, reindex/jobs, `audit_events`). Doc: [`docs/PLATFORM_ASSISTANT.md`](docs/PLATFORM_ASSISTANT.md)
 
 ---
+
+## Avance reciente (2026-09-08) — PostgreSQL 18 fases A–C
+
+- Pin `0.8.6-pg18` · mount `/var/lib/postgresql` · **`io_method=worker`** · mig **00091** `uuidv7()` defaults (chat/usage/chunks/audit/tool_invocations)
+- Verificado: `SHOW io_method` · Goose 91 · health · `TestUUIDV7Defaults` + claim jobs — [`docs/PLAN_POSTGRES_18.md`](docs/PLAN_POSTGRES_18.md)
 
 ## Avance reciente (2026-09-05) — Agent / model evaluation (MVP)
 

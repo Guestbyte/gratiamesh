@@ -2,7 +2,7 @@
 
 > **Estado:** borrador de producto / arquitectura (2026-09-08; rev. escala UI + métricas + sandbox URL + Linux-only + lecciones single-box). Sin implementación.  
 > **Naturaleza:** simplificar entrega OSS y self-host: **procesos binario** (`api` + `worker`), deps por env (misma VM o remotas), sandboxes MCP opcionales por **URL + probe**.  
-> **Relacionado:** [`DEPLOY.md`](DEPLOY.md) · [`PLAN_CLI_PLATFORM_INSTALL.md`](PLAN_CLI_PLATFORM_INSTALL.md) · [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) §12.4 · [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md) · [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md) · [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md)
+> **Relacionado:** [`DEPLOY.md`](DEPLOY.md) · [`PLAN_CLI_PLATFORM_INSTALL.md`](PLAN_CLI_PLATFORM_INSTALL.md) · [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md) · [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) §12.4 · [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md) · [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md) · [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md)
 
 ---
 
@@ -112,7 +112,7 @@ Los runners son **sidecars de tools**, no réplicas del worker.
 | Variable | Obligatoria | Notas |
 |----------|-------------|--------|
 | `GRATIA_ROLE` | sí | `api` \| `worker` |
-| `DATABASE_URL` | sí | PG 17 + pgvector |
+| `DATABASE_URL` | sí | PG 18 + pgvector (pin `0.8.6-pg18`; [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md)) |
 | `JWT_SECRET` | sí | ≥32 chars |
 | `BIFROST_BASE_URL` | para LLM | |
 | `S3_*` | si knowledge/adjuntos | |
@@ -348,7 +348,7 @@ Complejidad: `L` · ~500–800 LOC · riesgo medio.
 | Registry | Tarball |
 | Operator MCP | Proceso propio + URL en admin |
 
-Deps mínimas: **PostgreSQL 17+pgvector**, **Bifrost**, **S3-compatible**.
+Deps mínimas: **PostgreSQL 18+pgvector** (target; ver [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md)), **Bifrost**, **S3-compatible**.
 
 ---
 
