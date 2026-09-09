@@ -16,8 +16,8 @@ import (
 
 // GetAgentAvatar serves agent avatar bytes from object storage or redirects to external URL.
 // The platform assistant (gratia-assistant) is special-cased: its avatar is the
-// Grati mascot by definition, so the embedded default is served when no custom
-// image is set instead of a 404.
+// Grati mascot by definition, so the embedded default is served instead of any
+// stored image (covers pre-lock legacy uploads too).
 func GetAgentAvatar(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
@@ -29,6 +29,14 @@ func GetAgentAvatar(w http.ResponseWriter, r *http.Request) {
 	agent, err := queries.GetAgentByID(ctx, id)
 	if err != nil {
 		http.NotFound(w, r)
+		return
+	}
+	// Platform assistant → always the Grati mascot, regardless of any
+	// stored avatar (pre-lock legacy uploads must not leak through).
+	if agent.Indicator == assistantAgentIndicator {
+		w.Header().Set("Content-Type", defaultBrandingAvatarMIME)
+		w.Header().Set("Cache-Control", "public, max-age=300")
+		_, _ = w.Write(defaultBrandingAvatar)
 		return
 	}
 	if agent.AvatarStorageKey.Valid && agent.AvatarStorageKey.String != "" && storage.Default().Enabled() {
@@ -47,13 +55,6 @@ func GetAgentAvatar(w http.ResponseWriter, r *http.Request) {
 	}
 	if agent.AvatarURL.Valid && agent.AvatarURL.String != "" && !stringsHasPrefix(agent.AvatarURL.String, "/api/") {
 		http.Redirect(w, r, agent.AvatarURL.String, http.StatusFound)
-		return
-	}
-	// Platform assistant without custom avatar → always the Grati mascot.
-	if agent.Indicator == assistantAgentIndicator {
-		w.Header().Set("Content-Type", defaultBrandingAvatarMIME)
-		w.Header().Set("Cache-Control", "public, max-age=300")
-		_, _ = w.Write(defaultBrandingAvatar)
 		return
 	}
 	http.NotFound(w, r)
