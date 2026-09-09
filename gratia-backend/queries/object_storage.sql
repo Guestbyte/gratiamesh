@@ -38,6 +38,22 @@ SET avatar_storage_key = NULL,
 WHERE id = $1
 RETURNING *;
 
+-- name: SetLLMAvatarStorageKey :one
+UPDATE gratia.llms
+SET avatar_storage_key = $2,
+    avatar_url = $3,
+    updated_at = now()
+WHERE id = $1
+RETURNING *;
+
+-- name: ClearLLMAvatarStorageKey :one
+UPDATE gratia.llms
+SET avatar_storage_key = NULL,
+    avatar_url = NULL,
+    updated_at = now()
+WHERE id = $1
+RETURNING *;
+
 -- name: CreateChatAttachment :one
 INSERT INTO gratia.chat_attachments (id, session_id, user_id, file_name, content_type, file_size, storage_key)
 VALUES ($1, $2, $3, $4, $5, $6, $7)

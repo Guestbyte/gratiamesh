@@ -123,6 +123,40 @@ func (q *Queries) ClearBrandingAvatarObject(ctx context.Context) (GratiaAppSetti
 	return i, err
 }
 
+const clearLLMAvatarStorageKey = `-- name: ClearLLMAvatarStorageKey :one
+UPDATE gratia.llms
+SET avatar_storage_key = NULL,
+    avatar_url = NULL,
+    updated_at = now()
+WHERE id = $1
+RETURNING id, name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at, token_quota, reasoning_effort, avatar_url, avatar_storage_key
+`
+
+func (q *Queries) ClearLLMAvatarStorageKey(ctx context.Context, id uuid.UUID) (GratiaLLM, error) {
+	row := q.db.QueryRow(ctx, clearLLMAvatarStorageKey, id)
+	var i GratiaLLM
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Provider,
+		&i.ModelName,
+		&i.BaseURL,
+		&i.APIKey,
+		&i.Enabled,
+		&i.MaxInputTokens,
+		&i.MaxOutputTokens,
+		&i.Temperature,
+		&i.Extra,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.TokenQuota,
+		&i.ReasoningEffort,
+		&i.AvatarURL,
+		&i.AvatarStorageKey,
+	)
+	return i, err
+}
+
 const createChatAttachment = `-- name: CreateChatAttachment :one
 INSERT INTO gratia.chat_attachments (id, session_id, user_id, file_name, content_type, file_size, storage_key)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -422,6 +456,46 @@ func (q *Queries) SetBrandingAvatarObject(ctx context.Context, arg SetBrandingAv
 		&i.TokenQuotaWarnPercent,
 		&i.AlertDefaultRecipients,
 		&i.AlertRules,
+	)
+	return i, err
+}
+
+const setLLMAvatarStorageKey = `-- name: SetLLMAvatarStorageKey :one
+UPDATE gratia.llms
+SET avatar_storage_key = $2,
+    avatar_url = $3,
+    updated_at = now()
+WHERE id = $1
+RETURNING id, name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at, token_quota, reasoning_effort, avatar_url, avatar_storage_key
+`
+
+type SetLLMAvatarStorageKeyParams struct {
+	ID               uuid.UUID   `db:"id" json:"id"`
+	AvatarStorageKey pgtype.Text `db:"avatar_storage_key" json:"avatarStorageKey"`
+	AvatarURL        pgtype.Text `db:"avatar_url" json:"avatarUrl"`
+}
+
+func (q *Queries) SetLLMAvatarStorageKey(ctx context.Context, arg SetLLMAvatarStorageKeyParams) (GratiaLLM, error) {
+	row := q.db.QueryRow(ctx, setLLMAvatarStorageKey, arg.ID, arg.AvatarStorageKey, arg.AvatarURL)
+	var i GratiaLLM
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Provider,
+		&i.ModelName,
+		&i.BaseURL,
+		&i.APIKey,
+		&i.Enabled,
+		&i.MaxInputTokens,
+		&i.MaxOutputTokens,
+		&i.Temperature,
+		&i.Extra,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.TokenQuota,
+		&i.ReasoningEffort,
+		&i.AvatarURL,
+		&i.AvatarStorageKey,
 	)
 	return i, err
 }

@@ -133,6 +133,12 @@ document.addEventListener('alpine:init', () => {
     apiKeyVisible: false,
     testResult: null,
     error: '',
+    // Avatar state (edit-only field), same pattern as agents.js.
+    avatarUrl: '',
+    avatarDirty: false,
+    avatarFile: null,
+    avatarObjectUrl: '',
+    avatarError: '',
     deleteTarget: null,
     refs: null,
     usageStats: {},
@@ -697,6 +703,7 @@ document.addEventListener('alpine:init', () => {
       this.duplicating = false;
       this.editingId = '';
       this.form = this.blankForm();
+      this.resetAvatarState();
       this.apiKeyVisible = false;
       this.error = '';
       this.testResult = null;
@@ -712,6 +719,8 @@ document.addEventListener('alpine:init', () => {
       this.editing = true;
       this.duplicating = false;
       this.editingId = m.id;
+      this.resetAvatarState();
+      this.avatarUrl = this.llmAvatarUrl(m);
       this.form = {
         type: this.type(m),
         name: m.name || '',
@@ -739,6 +748,7 @@ document.addEventListener('alpine:init', () => {
       this.editing = false;
       this.duplicating = true;
       this.editingId = '';
+      this.resetAvatarState();
       this.form = {
         type: this.type(m),
         name: this.dupName(m.name || ''),
@@ -862,6 +872,20 @@ document.addEventListener('alpine:init', () => {
           this.error = data.error || 'Could not save the model.';
           return;
         }
+        const saved = await res.json().catch(() => ({}));
+        // Upload pending avatar after the model exists (edit or create).
+        if (this.avatarDirty && this.avatarFile) {
+          const targetId = (this.editing && this.editingId) ? this.editingId : (saved && saved.id);
+          if (targetId) {
+            try {
+              await this.uploadAvatar(targetId);
+            } catch (e) {
+              this.error = (e && e.message) || 'Avatar upload failed.';
+              return;
+            }
+          }
+        }
+        this.resetAvatarState();
         this.modalOpen = false;
         await this.load();
       } catch (_e) {
@@ -943,6 +967,81 @@ document.addEventListener('alpine:init', () => {
       if (!d) return '—';
       const dt = new Date(d);
       return isNaN(dt) ? '—' : dt.toLocaleDateString();
+    },
+
+    /* ---- Avatar (LLMs) ---- */
+    llmAvatarUrl(m) {
+      if (!m) return '';
+      const url = m.avatarUrl || m.avatar_url || '';
+      if (!url) return '';
+      return url + (url.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(String(m.updatedAt || m.updated_at || ''));
+    },
+    get avatarPreviewUrl() {
+      if (this.avatarObjectUrl) return this.avatarObjectUrl;
+      return this.avatarUrl;
+    },
+    resetAvatarState() {
+      if (this.avatarObjectUrl) { try { URL.revokeObjectURL(this.avatarObjectUrl); } catch (_e) {} }
+      this.avatarUrl = '';
+      this.avatarDirty = false;
+      this.avatarFile = null;
+      this.avatarObjectUrl = '';
+      this.avatarError = '';
+    },
+    async onAvatarPicked(ev) {
+      const file = ev.target && ev.target.files && ev.target.files[0];
+      ev.target.value = '';
+      if (!file) return;
+      this.avatarError = '';
+      const okTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+      if (!okTypes.includes(file.type)) {
+        this.avatarError = this.t('agents.avatarTypeError', 'Unsupported format. Use PNG, JPEG, GIF or WebP.');
+        return;
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        this.avatarError = this.t('agents.avatarSizeError', 'Image too large (max 2 MB).');
+        return;
+      }
+      if (this.avatarObjectUrl) { try { URL.revokeObjectURL(this.avatarObjectUrl); } catch (_e) {} }
+      this.avatarFile = file;
+      this.avatarDirty = true;
+      this.avatarObjectUrl = URL.createObjectURL(file);
+    },
+    async uploadAvatar(agentId) {
+      if (!this.avatarDirty || !this.avatarFile) return;
+      const fd = new FormData();
+      fd.append('file', this.avatarFile);
+      const res = await fetch('/api/v1/llm/' + agentId + '/avatar', {
+        method: 'POST',
+        credentials: 'include',
+        body: fd,
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Avatar upload failed.');
+      }
+      if (this.avatarObjectUrl) { try { URL.revokeObjectURL(this.avatarObjectUrl); } catch (_e) {} }
+      this.avatarObjectUrl = '';
+      this.avatarFile = null;
+      this.avatarDirty = false;
+    },
+    async removeAvatar() {
+      if (!this.editingId) return;
+      try {
+        const res = await fetch('/api/v1/llm/' + this.editingId + '/avatar', {
+          method: 'DELETE',
+          credentials: 'include',
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          this.avatarError = data.error || 'Could not remove the avatar.';
+          return;
+        }
+        this.resetAvatarState();
+        await this.load();
+      } catch (_e) {
+        this.avatarError = 'Could not remove the avatar.';
+      }
     },
   }));
 });
