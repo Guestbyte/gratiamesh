@@ -188,6 +188,10 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// avatar_url is managed exclusively by the dedicated avatar endpoints
+	// (POST/DELETE /api/v1/agents/{id}/avatar); the CRUD update must not
+	// touch it, so preserve the existing value in the params.
+	params.AvatarURL = existing.AvatarURL
 	agent, err := queries.UpdateAgent(ctx, params)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/agents", err)
