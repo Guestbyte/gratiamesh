@@ -113,9 +113,15 @@ export const prerender = true;
               </td>
               <td>
                 <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.5rem">
-                  <div style="min-width:0">
-                    <span class="g2-cell-name" x-text="a.name"></span>
-                    <span class="g2-cell-muted g2-cell-sub" x-text="truncate(a.description, 44)"></span>
+                  <div style="display:flex;align-items:center;gap:0.55rem;min-width:0">
+                    <img class="g2-row-avatar" :src="agentAvatarUrl(a)" alt="" width="28" height="28"
+                      @error="$el.hidden = true" x-effect="$el.hidden = false" />
+                    <span class="g2-row-avatar g2-row-avatar--fallback" x-show="!agentAvatarUrl(a)"
+                      x-text="(a.name || '?').slice(0,1).toUpperCase()"></span>
+                    <div style="min-width:0">
+                      <span class="g2-cell-name" x-text="a.name"></span>
+                      <span class="g2-cell-muted g2-cell-sub" x-text="truncate(a.description, 44)"></span>
+                    </div>
                   </div>
                   <span class="g2-badge g2-badge--warn" style="flex-shrink:0"
                     x-show="a.evalWarning" data-testid="v2-agents-eval-warn"
@@ -186,6 +192,33 @@ export const prerender = true;
             </div>
           </div>
           <div class="g2-form-grid">
+            <div class="g2-field" x-show="editing" x-cloak>
+              <span class="g2-field__label" x-text="t('common.avatar', 'Avatar')"></span>
+              <div class="g2-avatar-field" data-testid="v2-agents-form-avatar">
+                <img class="g2-avatar-field__preview" :src="avatarPreviewUrl" alt="" width="56" height="56"
+                  x-show="avatarPreviewUrl" />
+                <span class="g2-avatar-field__fallback" x-show="!avatarPreviewUrl"
+                  x-text="(form.name || '?').slice(0,1).toUpperCase()"></span>
+                <div class="g2-avatar-field__actions">
+                  <template x-if="!isAssistantAgent()">
+                    <div class="g2-avatar-field__btns">
+                      <label class="g2-btn g2-btn--sm">
+                        <span x-text="avatarPreviewUrl && !avatarDirty ? t('common.replaceAvatar', 'Replace') : t('common.uploadAvatar', 'Upload')"></span>
+                        <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="g2-avatar-field__input"
+                          @change="onAvatarPicked($event)" />
+                      </label>
+                      <button type="button" class="g2-btn g2-btn--sm g2-btn--ghost" x-show="editing && avatarPreviewUrl"
+                        @click="removeAvatar()" x-text="t('common.removeAvatar', 'Remove')"></button>
+                    </div>
+                </template>
+                  <span class="g2-avatar-field__locked" x-show="isAssistantAgent()"
+                    x-text="t('agents.avatarLockedHint', 'Grati mascot avatar (fixed)')"></span>
+                </div>
+              </div>
+              <p class="g2-field__hint" x-show="avatarError" style="color: var(--g2-danger)" x-text="avatarError"></p>
+              <p class="g2-field__hint" x-show="!avatarError"
+                x-text="t('agents.avatarHint', 'PNG, JPEG, GIF or WebP · up to 2 MB · square recommended (shown at 28–56 px)')"></p>
+            </div>
             <label class="g2-field">
               <span class="g2-field__label" x-text="t('agents.displayName', 'Display name *')"></span>
               <input x-model="form.name" type="text" :placeholder="t('agents.namePlaceholder', 'Research assistant')" required class="g2-input" data-testid="v2-agents-form-name" />

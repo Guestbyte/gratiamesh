@@ -204,6 +204,12 @@ func (s *Server) registerLLMRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodGet, "/api/v1/llm/{id}/usage", deps.withPerm("llms.read")(http.HandlerFunc(handlers.LLMUsage)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/llm/{id}/references", deps.withPerm("llms.read")(http.HandlerFunc(handlers.LLMReferences)), nil)
 
+	// Avatar endpoints. GET stays public (same rationale as agent avatars):
+	// the chat UI renders model avatars without a token round-trip.
+	s.registerRoute(http.MethodGet, "/api/v1/llm/{id}/avatar", http.HandlerFunc(handlers.GetLLMAvatar), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/llm/{id}/avatar", deps.withPerm("llms.update")(http.HandlerFunc(handlers.PostLLMAvatar)), nil)
+	s.registerRoute(http.MethodDelete, "/api/v1/llm/{id}/avatar", deps.withPerm("llms.update")(http.HandlerFunc(handlers.DeleteLLMAvatar)), nil)
+
 	s.registerRoute(http.MethodPost, "/api/v1/llm", deps.withPerm("llms.create")(http.HandlerFunc(handlers.CreateLLM)), &docs.Route{
 		Summary:     "Crear LLM",
 		Description: "Crea un nuevo modelo de lenguaje.",

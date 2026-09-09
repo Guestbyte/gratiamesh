@@ -39,6 +39,7 @@ type Querier interface {
 	ClearBrandingAvatarObject(ctx context.Context) (GratiaAppSetting, error)
 	ClearKnowledgeDocumentLastError(ctx context.Context, arg ClearKnowledgeDocumentLastErrorParams) error
 	ClearKnowledgeLastError(ctx context.Context, id uuid.UUID) error
+	ClearLLMAvatarStorageKey(ctx context.Context, id uuid.UUID) (GratiaLLM, error)
 	ClearRolePermissions(ctx context.Context, roleID uuid.UUID) error
 	ClearUserGroupMembers(ctx context.Context, groupID uuid.UUID) error
 	ClearUserGroupRoles(ctx context.Context, groupID uuid.UUID) error
@@ -487,6 +488,7 @@ type Querier interface {
 	SetAgentAvatarStorageKey(ctx context.Context, arg SetAgentAvatarStorageKeyParams) (GratiaAgent, error)
 	SetBrandingAvatar(ctx context.Context, arg SetBrandingAvatarParams) (GratiaAppSetting, error)
 	SetBrandingAvatarObject(ctx context.Context, arg SetBrandingAvatarObjectParams) (GratiaAppSetting, error)
+	SetLLMAvatarStorageKey(ctx context.Context, arg SetLLMAvatarStorageKeyParams) (GratiaLLM, error)
 	SetLLMEnabled(ctx context.Context, arg SetLLMEnabledParams) (GratiaLLM, error)
 	SumUsageTokensChatSince(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error)
 	SumUsageTokensForAgentSince(ctx context.Context, arg SumUsageTokensForAgentSinceParams) (int64, error)

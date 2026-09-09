@@ -887,7 +887,9 @@ type GratiaLLM struct {
 	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 	TokenQuota      []byte             `db:"token_quota" json:"tokenQuota"`
 	// Default reasoning effort for this LLM (none|minimal|low|medium|high|xhigh); NULL = omit (provider default)
-	ReasoningEffort pgtype.Text `db:"reasoning_effort" json:"reasoningEffort"`
+	ReasoningEffort  pgtype.Text `db:"reasoning_effort" json:"reasoningEffort"`
+	AvatarURL        pgtype.Text `db:"avatar_url" json:"avatarUrl"`
+	AvatarStorageKey pgtype.Text `db:"avatar_storage_key" json:"avatarStorageKey"`
 }
 
 type GratiaLLMProvider struct {

@@ -67,6 +67,13 @@
         editEvalWarning: null,
         deleteTarget: null,
         error: '',
+        // Avatar state (edit-only field): current remote URL (with cache
+        // buster), locally picked file (not yet uploaded) and its object URL.
+        avatarUrl: '',
+        avatarDirty: false,
+        avatarFile: null,
+        avatarObjectUrl: '',
+        avatarError: '',
         form: { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
 
         get countEnabled() { return this.agents.filter((a) => a.enabled).length; },
@@ -359,6 +366,7 @@
           this.editEvalWarning = null;
           this.dataContractWarning = '';
           this.error = '';
+          this.resetAvatarState();
           this.form = { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
           this.toolPickerQuery = '';
           this.expandedToolGroups = {};
@@ -371,6 +379,9 @@
           this.editEvalWarning = a.evalWarning || null;
           this.dataContractWarning = a.dataContractWarning || '';
           this.error = '';
+          this.resetAvatarState();
+          this.editingAgentIndicator = a.indicator || a.Indicator || '';
+          this.avatarUrl = this.agentAvatarUrl(a);
           const mode = this.type(a);
           const budget = a.runBudget || null;
           const tq = this.tqFrom(a);
@@ -424,6 +435,8 @@
           this.editEvalWarning = null;
           this.dataContractWarning = '';
           this.error = '';
+          this.resetAvatarState();
+          this.editingAgentIndicator = '';
           const mode = this.type(a);
           const budget = a.runBudget || null;
           const tq = this.tqFrom(a);
@@ -600,6 +613,18 @@
               return;
             }
             const saved = await res.json().catch(() => ({}));
+            // Upload pending avatar after the agent exists (edit or create).
+            if (this.avatarDirty && this.avatarFile) {
+              const targetId = (this.editing && this.editingId) ? this.editingId : (saved && saved.id);
+              if (targetId) {
+                try {
+                  await this.uploadAvatar(targetId);
+                } catch (e) {
+                  this.error = (e && e.message) || 'Avatar upload failed.';
+                  return;
+                }
+              }
+            }
             if (saved && saved.dataContractWarning) {
               this.dataContractWarning = saved.dataContractWarning;
               await window.sofiaConfirm({
@@ -628,6 +653,7 @@
                 return;
               }
             }
+            this.resetAvatarState();
             this.modalOpen = false;
             await this.load();
           } catch (_e) {
@@ -710,6 +736,89 @@
 
         run(a) {
           window.location.href = '/v2/build/playground?agent=' + encodeURIComponent(a.id);
+        },
+
+        /* ---- Avatar (agents) ---- */
+        isAssistantAgent() {
+          return String(this.editingAgentIndicator || '') === 'gratia-assistant';
+        },
+        agentAvatarUrl(a) {
+          if (!a) return '';
+          // Platform assistant always renders via its avatar endpoint: the
+          // handler serves the Grati mascot even without a custom upload.
+          if (String(a.indicator || a.Indicator || '') === 'gratia-assistant') {
+            return '/api/v1/agents/' + a.id + '/avatar';
+          }
+          const url = a.avatarUrl || a.avatar_url || '';
+          if (!url) return '';
+          return url + (url.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(String(a.updatedAt || a.updated_at || ''));
+        },
+        get avatarPreviewUrl() {
+          if (this.avatarObjectUrl) return this.avatarObjectUrl;
+          return this.avatarUrl;
+        },
+        resetAvatarState() {
+          if (this.avatarObjectUrl) { try { URL.revokeObjectURL(this.avatarObjectUrl); } catch (_e) {} }
+          this.avatarUrl = '';
+          this.avatarDirty = false;
+          this.avatarFile = null;
+          this.avatarObjectUrl = '';
+          this.avatarError = '';
+        },
+        async onAvatarPicked(ev) {
+          const file = ev.target && ev.target.files && ev.target.files[0];
+          ev.target.value = '';
+          if (!file) return;
+          this.avatarError = '';
+          const okTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+          if (!okTypes.includes(file.type)) {
+            this.avatarError = this.t('agents.avatarTypeError', 'Unsupported format. Use PNG, JPEG, GIF or WebP.');
+            return;
+          }
+          if (file.size > 2 * 1024 * 1024) {
+            this.avatarError = this.t('agents.avatarSizeError', 'Image too large (max 2 MB).');
+            return;
+          }
+          if (this.avatarObjectUrl) { try { URL.revokeObjectURL(this.avatarObjectUrl); } catch (_e) {} }
+          this.avatarFile = file;
+          this.avatarDirty = true;
+          this.avatarObjectUrl = URL.createObjectURL(file);
+        },
+        async uploadAvatar(agentId) {
+          if (!this.avatarDirty || !this.avatarFile) return;
+          const fd = new FormData();
+          fd.append('file', this.avatarFile);
+          const res = await fetch('/api/v1/agents/' + agentId + '/avatar', {
+            method: 'POST',
+            credentials: 'include',
+            body: fd,
+          });
+          if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            throw new Error(data.error || 'Avatar upload failed.');
+          }
+          if (this.avatarObjectUrl) { try { URL.revokeObjectURL(this.avatarObjectUrl); } catch (_e) {} }
+          this.avatarObjectUrl = '';
+          this.avatarFile = null;
+          this.avatarDirty = false;
+        },
+        async removeAvatar() {
+          if (!this.editingId) return;
+          try {
+            const res = await fetch('/api/v1/agents/' + this.editingId + '/avatar', {
+              method: 'DELETE',
+              credentials: 'include',
+            });
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              this.avatarError = data.error || 'Could not remove the avatar.';
+              return;
+            }
+            this.resetAvatarState();
+            await this.load();
+          } catch (_e) {
+            this.avatarError = 'Could not remove the avatar.';
+          }
         },
       }));
     });
