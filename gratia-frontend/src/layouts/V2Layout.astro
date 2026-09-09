@@ -138,7 +138,7 @@ const docTitleKey = i18nKeyOf(title);
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
     <script is:inline>
@@ -149,6 +149,15 @@ const docTitleKey = i18nKeyOf(title);
         } catch (e) {
           document.documentElement.setAttribute('data-theme', 'dark');
         }
+        // Entrance orchestration: once per session, right before body paints.
+        try {
+          if (!sessionStorage.getItem('gm-entrance-seen')) {
+            sessionStorage.setItem('gm-entrance-seen', '1');
+            document.addEventListener('DOMContentLoaded', () => {
+              document.body.classList.add('g2-entrance');
+            });
+          }
+        } catch (e) {}
       })();
     </script>
     <title>{title} — GratiaMesh v2</title>
