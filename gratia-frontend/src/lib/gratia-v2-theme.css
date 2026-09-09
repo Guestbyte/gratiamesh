@@ -5,16 +5,20 @@
  * cada alias re-apunta a otro slot de la rampa. La elevación dark tiene
  * surface MAS CLARA que el canvas (surface > bg), al revés que light.
  *
+ * Brand: paleta "Deep Mesh & Core Glow" (ver ../../../docs/brand-colors-gratia-mesh.md)
+ * Deep ocean #0A2E44 · Mesh teal #1F90A5 · Core amber #F9A825 · Ghost white #F4F7F9.
+ * La rampa brand se deriva del teal (identidad) — no de un azul genérico.
+ *
  * No tocar gratia-theme.css (v1): este fichero es exclusivo del admin v2.
  */
 
 :root {
-  /* ── Rampas base (neutral grey + brand azul) ─────────────────────── */
+  /* ── Rampas base (neutral grey + brand teal) ─────────────────────── */
   --g2-grey-14: #242424;
   --g2-grey-16: #292929;
   --g2-grey-20: #333333;
-  --g2-grey-12: #1f1f1f;
-  --g2-grey-8: #141414;
+  --g2-grey-12: #16242f;   /* surface data → ocean tint */
+  --g2-grey-8: var(--gm-deep-ocean); /* canvas más oscuro → deep ocean */
   --g2-grey-96: #f5f5f5;
   --g2-grey-94: #f0f0f0;
   --g2-grey-38: #616161;
@@ -22,14 +26,15 @@
   --g2-grey-82: #d1d1d1;
   --g2-grey-32: #525252;
 
-  --g2-brand-40: #0b58a0;
-  --g2-brand-60: #0f6cbd;   /* brand[80] primary light */
-  --g2-brand-70: #115ea3;  /* brand[70] primary dark */
-  --g2-brand-100: #479ef5; /* brand[100] fg/ring */
-  --g2-brand-160: #0e305a;
+  /* Rampa brand derivada del Mesh Teal #1F90A5 (identidad) */
+  --g2-brand-40: #17849a;   /* hover light  — teal darkened  */
+  --g2-brand-60: #1f90a5;   /* primary light = mesh teal    */
+  --g2-brand-70: #1b7f92;   /* primary dark  — teal darkened */
+  --g2-brand-100: #3f9db3;  /* fg/ring light = teal lighten */
+  --g2-brand-160: #0e305a;  /* deep ocean shade             */
 
   /* ── Alias: LIGHT ────────────────────────────────────────────────── */
-  --g2-bg: #ffffff;                 /* canvas           */
+  --g2-bg: #f4f7f9;                 /* canvas = ghost white        */
   --g2-bg-hover: var(--g2-grey-96);
   --g2-surface: #ffffff;            /* elevated card     */
   --g2-surface-2: var(--g2-grey-96);/* hover surface     */
@@ -52,25 +57,25 @@
 
   /* ── Alias: DARK (re-point a otro slot de rampa) ─────────────────── */
   &[data-theme='dark'] {
-    --g2-bg: var(--g2-grey-8);      /* canvas más oscuro            */
+    --g2-bg: var(--g2-grey-8);      /* canvas más oscuro (deep ocean) */
     --g2-bg-2: var(--g2-grey-12);
     --g2-surface: var(--g2-grey-12);/* elevated surface > canvas    */
     --g2-surface-2: var(--g2-grey-16);
     --g2-surface-3: var(--g2-grey-20);
-    --g2-border: #3a3a3a;
-    --g2-border-strong: #5a5a5a;
-    --g2-text-1: #ffffff;
+    --g2-border: #21475c;
+    --g2-border-strong: #2c5a73;
+    --g2-text-1: #e6f1f5;
     --g2-text-2: var(--g2-grey-68);
-    --g2-text-3: #8a8a8a;
+    --g2-text-3: #8aa8b8;
     --g2-text-disabled: #5c5c5c;
-    --g2-brand: #115ea3;            /* brand[70] */
-    --g2-brand-hover: #1e6fb8;      /* brand[80]-ish */
+    --g2-brand: var(--g2-brand-70); /* teal dark */
+    --g2-brand-hover: #17849a;      /* teal lighten-ish */
     --g2-brand-fg: #ffffff;
     --g2-brand-link: var(--g2-brand-100);
     --g2-ring: var(--g2-brand-100);
-    --g2-success: #54b054;
-    --g2-warning: #ff8f6b;
-    --g2-danger: #f1707b;
+    --g2-success: #10b981;
+    --g2-warning: #f9a825;          /* core amber */
+    --g2-danger: #ef4444;
     --g2-info: var(--g2-brand-100);
   }
 
@@ -95,8 +100,11 @@
   --g2-shadow-16: 0 16px 32px rgb(0 0 0 / 0.12);
 
   /* ── Typography ─────────────────────────────────────────────────── */
-  --g2-font-sans: 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --g2-font-mono: 'Cascadia Code', 'SF Mono', Consolas, 'Courier New', monospace;
+  /* IBM Plex (open, industrial) — heredero visual del "mesh" mainframe.
+     Plex Sans es la voz de UI/display; Plex Mono da carácter técnico a
+     IDs, args, latencias y cualquier dato de sistema. */
+  --g2-font-sans: 'IBM Plex Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --g2-font-mono: 'IBM Plex Mono', 'Cascadia Code', 'SF Mono', Consolas, 'Courier New', monospace;
   --g2-font-size-caption: 12px;
   --g2-font-size-body: 14px;
   --g2-font-size-subtitle: 16px;

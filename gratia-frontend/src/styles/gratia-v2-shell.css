@@ -15,6 +15,50 @@
   min-height: 100dvh;
 }
 
+/* ===== Entrance orchestration: "core glow" (brand identity) =====
+   Single high-impact moment, once per session (flagged in shell.js).
+   The G logo breathes with a teal glow while auth loads; the banner
+   settles from above and content reveals with a light stagger. */
+body.g2-entrance .g2-banner__logo {
+  animation: g2-core-glow 1.15s var(--ease-enter) both;
+}
+body.g2-entrance .g2-banner {
+  animation: g2-banner-settle 0.32s var(--ease-enter) both;
+}
+body.g2-entrance .g2-body-row,
+body.g2-entrance .g2-footer {
+  animation: g2-content-reveal 0.4s var(--ease-enter) both;
+}
+@keyframes g2-core-glow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(31, 144, 165, 0.35);
+    transform: scale(1);
+  }
+  60% {
+    box-shadow: 0 0 0 10px rgba(31, 144, 165, 0);
+    transform: scale(1.06);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(31, 144, 165, 0);
+    transform: scale(1);
+  }
+}
+@keyframes g2-banner-settle {
+  from { transform: translateY(-6px); opacity: 0.6; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+@keyframes g2-content-reveal {
+  from { transform: translateY(6px); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+/* Respect prefers-reduced-motion: kill the orchestration, keep the finish state */
+@media (prefers-reduced-motion: reduce) {
+  body.g2-entrance .g2-banner { opacity: 1; transform: none; }
+  body.g2-entrance .g2-body-row,
+  body.g2-entrance .g2-footer { opacity: 1; transform: none; }
+  body.g2-entrance .g2-banner__logo { animation: none; }
+}
+
 /* Banner */
 .g2-banner {
   display: flex;
