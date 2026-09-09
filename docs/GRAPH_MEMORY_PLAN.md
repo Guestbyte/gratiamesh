@@ -1,9 +1,10 @@
 # Plan: Memoria en grafo compartida (GratiaMesh)
 
-> **Última actualización:** 2026-08-09 (`main`)  
+> **Última actualización:** 2026-09-09 (`main`)  
 > **Fases 1–3:** ✅ implementadas.  
 > **Fase 4:** ✅ **pipeline completo** — extracción async, embeddings, chunk_links, UI/API, búsqueda híbrida. Pendiente opcional: suite calidad ≥80% top-3, E2E PDF→nodos con LLM real.  
-> **Fase 5:** ⬜ **calidad + coste** — entity resolution, provenance, extracción two-tier (AI-Lite), precision-first; GNN distillation solo como investigación con detonante de escala.
+> **Fase 5:** ⬜ **calidad + coste** — entity resolution, provenance, extracción two-tier (AI-Lite), precision-first; GNN distillation solo como investigación con detonante de escala.  
+> **Fase 5b:** ⬜ **memoria aditiva** — correcciones como record-type (`supersede` + `reason` + `valid_until`) y tipado de adquisición en el write path; fuente investigación NN 27 (*Agent Memory: The First Wave*, Modern Data 101, 2026-09-08).
 
 Relacionado: [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md), [`MARKDOWN_MEMORY_EVALUATION.md`](MARKDOWN_MEMORY_EVALUATION.md) (wiki Markdown sin RAG — extensión opcional “topic pages”), [`ARCHITECTURE.md`](../ARCHITECTURE.md), investigación C4/C4b/C4c `TODO_INVESTIGATIONS/08_…` (privado), ontología de dominio en Gold [`OWL.md`](OWL.md) §10 (el grafo extrae; el DP certifica), AI-Lite en [`OPERATIONS.md`](OPERATIONS.md) §AI-Lite.
 
@@ -162,6 +163,18 @@ Añadir **memoria en grafo compartida** como `source_type='graph'` en el modelo 
 
 **Estimación:** Complejidad `M` / ~200–400 LOC / riesgo bajo-medio / `textgraphsvc` + migración ligera.
 
+### T5.2b — Tipado de adquisición en el write path (planificada 2026-09-09)
+
+**Gap hoy:** `mutate_graph` mezcla toda escritura en `nodes/edges.properties` sin distinguir *cómo* se adquirió el dato (cracks 4–5 del artículo first-wave, NN 27): una afirmación del usuario ("el cliente es price-sensitive") se recupera con la misma autoridad que un triple extraído y verificado → el agente acaba defendiendo creencias del usuario como si fueran grounding. El failure mode que peor escala.
+
+**Entregable:**
+- Columnas dedicadas `acquisition_type` (`observed` | `asserted` | `inferred`) + `confidence REAL` en `knowledge_graph_nodes`/`edges`.
+- Rellenado por origen: extracción LLM (`textgraphsvc`) → `inferred` (+ confidence de T5.2); `mutate_graph` del agente → `asserted` por defecto (param opcional); pipelines deterministas → `observed`.
+- Tools de lectura (`search_graph_nodes`, `traverse_graph`) devuelven el tipo para que el modelo lo conozca; UI filtra por tipo.
+- Regla de escritura: `asserted` nunca sobrescribe `observed` sin corrección explícita (ver Fase 5b).
+
+**Estimación:** Complejidad `M` / ~200 LOC / riesgo bajo / `graphrepo`, `mutate.go`, `textgraphsvc`, tools, migración ligera.
+
 ### T5.3 — Extracción two-tier (AI-Lite + teacher estratificado)
 
 **Gap hoy:** un LLM por chunk = sin routing coste/capacidad.
@@ -193,6 +206,7 @@ Tras inferencia/extracción:
 - Spot-check humano estratificado por `rel_type` y banda de confianza.
 - Reliability diagram / temperature scaling si hay scores numéricos.
 - Checks estructurales: ciclos absurdos (`born_in` mutuo), type constraints, super-nodos (síntoma ER).
+- **Métrica de abstention** (T5.5b, 2026-09-09): incluir en el corpus preguntas sin respuesta en la fuente y medir refusals correctas — el ablation de LoCoMo (NN 27) muestra que 22.5% del benchmark son preguntas sin respuesta y el harness estándar las descarta (todos puntúan 0.000 ahí); un corpus sin abstention premia inventar.
 
 Sustituye/amplía “solo training loss” y el gap ≥80% top-3 de búsqueda semántica (métrica distinta: retrieval vs triple quality).
 
@@ -213,7 +227,7 @@ Sustituye/amplía “solo training loss” y el gap ≥80% top-3 de búsqueda se
 ### Orden de build recomendado
 
 ```
-T5.1 ER/aliases → T5.2 provenance+confidence → T5.5 eval → T5.3 two-tier → T5.4 active loop → (opcional) T5.6 GNN
+T5.1 ER/aliases → T5.2 provenance+confidence → T5.2b adquisition typing → T5b additive corrections → T5.5 eval → T5.3 two-tier → T5.4 active loop → (opcional) T5.6 GNN
 ```
 
 ### Riesgos Fase 5
@@ -231,6 +245,39 @@ T5.1 ER/aliases → T5.2 provenance+confidence → T5.5 eval → T5.3 two-tier �
 - C4 / C4b RDF vs LPG — `TODO_INVESTIGATIONS/08_…` (privado).
 - Token rationing / AI-Lite — `PRODUCT_STRATEGY.md` §7, `OPERATIONS.md` §AI-Lite.
 - Silent hallucination / grounding — ingest: LLM propone, contrato determinista escribe.
+
+---
+
+## Fase 5b — Memoria aditiva: correcciones como record-type (planificada 2026-09-09)
+
+> **Origen:** investigación NN 27 — *Agent Memory: The First Wave* (Modern Data 101, 2026-09-08). Los cinco requisitos del artículo se mapean así en GM: R1 fuente junto al hecho → **T5.2** + `chunk_links` ✅; R2 tipado por adquisición → **T5.2b**; R3 corrección aditiva → **esta fase**; R4 ingesta del trabajo real → `KNOWLEDGE_SOURCES_PLAN` + #6 PAR; R5 eval honesto → **T5.5/T5.5b**. El artículo: *"nobody has shipped [R3] properly"* — y GM está a un cambio de modelo de distancia porque `knowledge_graph_mutations` ya es el 70% del record-type.
+
+**Gap hoy:** el write path es destructivo — `delete_node` hace CASCADE físico, `update_node` con optimistic-lock pierde la versión anterior, y ni admin CRUD ni `mutate_graph` registran *por qué*. Una corrección trata el cambio de opinión como error de datos y limpia la historia: quién defendía la posición anterior, qué protegía, y que hubo reversión — todo se pierde. Además las correcciones humanas son el único activo **no regenerable** del stack (embeddings y extracciones se recomputan gratis al cambiar de modelo; el corpus de correcciones no).
+
+### T5b.1 — Op `supersede` + validity windows (P1)
+
+**Entregable:**
+- Nueva op `supersede_node` / `supersede_edge`: crea el nuevo registro y cierra el anterior (`valid_until = now()`), nunca DELETE físico.
+- Columnas `valid_from` / `valid_until` (NULL = vigente) en `knowledge_graph_nodes`/`edges`; queries de lectura y tools filtran `valid_until IS NULL` por defecto, con opt-in temporal (`as_of`).
+- `delete_node`/`delete_edge` quedan **solo para admin** (error/GDPR real); el agente escribe por supersede.
+- Idempotencia y validación reutilizan el contrato actual (`MakeGraphMutationIdempotencyKey`, `ValidateOps`).
+
+**Estimación:** Complejidad `M` / ~200–300 LOC / riesgo bajo-medio / `graphrepo/models.go`, `mutate.go`, `validate.go`, queries de lectura, migración.
+
+### T5b.2 — `reason` + `replaced` en `knowledge_graph_mutations`
+
+**Entregable:**
+- Extender el contrato de mutación con `reason` (opcional, ≤1 KB) y enlazar `supersedes_mutation_id`.
+- La corrección completa queda como record: **autor** (`agent_id`/`user_id` ya existe) + **timestamp** (`created_at` ya existe) + **reason** + **qué sustituye** — los cuatro partes que el artículo define y que ningún sistema de primera ola trata como record-type.
+- UI de mutaciones: mostrar razón y cadena de sustitución.
+
+**Estimación:** Complejidad `M` / ~100–200 LOC / riesgo bajo / `graphsvc`, `enqueue_mutation.go`, queries, UI mínima.
+
+### T5b.3 — Corrections log de primera clase (admin CRUD)
+
+El CRUD admin del grafo (hoy destructivo vía API) pasa a generar la misma tupla de corrección: autor humano + reason obligatoria en delete/update + vista de historial por nodo. Alineado con el argumento de producto: el corpus de correcciones humanas es el activo que un competidor con más compute no puede recomputar.
+
+**Estimación:** Complejidad `S`–`M` / ~100 LOC / riesgo bajo / handlers + UI knowledge.astro.
 
 ---
 
@@ -1129,3 +1176,4 @@ make test-e2e-targeted E2E_ARGS='e2e/knowledge.spec.ts e2e/knowledge-graph.spec.
 | 2026-06-05 | Plan inicial |
 | 2026-06-05 | Revisión codebase integrada: schema ops, graph_config, idempotency, API CRUD, worker failed UPDATE, eliminación T3.1 pre-inject MVP, UNIQUE name, estructura archivos definitiva |
 | 2026-06-29 | Fase 4 parcial en `main`: T4.1–2, T4.5–6, búsqueda híbrida; gaps worker/ingest/embeddings documentados |
+| 2026-09-09 | **Fase 5b memoria aditiva** + T5.2b adquisition typing + abstention en T5.5 — origen investigación NN 27 (*Agent Memory: The First Wave*, Modern Data 101 2026-09-08) |
