@@ -41,6 +41,14 @@
         },
         get assistantName() { return (this.defaultAgent && this.defaultAgent.name) || 'Assistant'; },
         get assistantAvatar() { return (this.assistantName || 'A').slice(0, 1).toUpperCase(); },
+        // Image avatar of the active agent; falls back to the instance
+        // branding avatar (Grati mascot by default) when unset.
+        get assistantAvatarImg() {
+          const direct = window.gmAgentAvatarUrl ? window.gmAgentAvatarUrl(this.defaultAgent) : '';
+          if (direct) return direct;
+          const img = document.querySelector('img[data-gm-brand-avatar]');
+          return (img && img.src && !img.hidden) ? img.src : '';
+        },
 
         attUrl(id) { return id ? '/api/v1/chat/attachments/' + id : ''; },
 
