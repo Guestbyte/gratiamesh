@@ -15,6 +15,50 @@
   min-height: 100dvh;
 }
 
+/* ===== Entrance orchestration: "core glow" (brand identity) =====
+   Single high-impact moment, once per session (flagged in shell.js).
+   The G logo breathes with a honey glow while auth loads; the banner
+   settles from above and content reveals with a light stagger. */
+body.g2-entrance .g2-banner__logo {
+  animation: g2-core-glow 1.15s var(--ease-enter) both;
+}
+body.g2-entrance .g2-banner {
+  animation: g2-banner-settle 0.32s var(--ease-enter) both;
+}
+body.g2-entrance .g2-body-row,
+body.g2-entrance .g2-footer {
+  animation: g2-content-reveal 0.4s var(--ease-enter) both;
+}
+@keyframes g2-core-glow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(217, 169, 78, 0.35);
+    transform: scale(1);
+  }
+  60% {
+    box-shadow: 0 0 0 10px rgba(217, 169, 78, 0);
+    transform: scale(1.06);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(217, 169, 78, 0);
+    transform: scale(1);
+  }
+}
+@keyframes g2-banner-settle {
+  from { transform: translateY(-6px); opacity: 0.6; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+@keyframes g2-content-reveal {
+  from { transform: translateY(6px); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+/* Respect prefers-reduced-motion: kill the orchestration, keep the finish state */
+@media (prefers-reduced-motion: reduce) {
+  body.g2-entrance .g2-banner { opacity: 1; transform: none; }
+  body.g2-entrance .g2-body-row,
+  body.g2-entrance .g2-footer { opacity: 1; transform: none; }
+  body.g2-entrance .g2-banner__logo { animation: none; }
+}
+
 /* Banner */
 .g2-banner {
   display: flex;
@@ -31,7 +75,7 @@
 .g2-banner__brand { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; }
 .g2-banner__logo {
   width: 24px; height: 24px; border-radius: 6px;
-  background: var(--g2-brand); color: #fff;
+  background: var(--g2-brand); color: var(--g2-brand-fg, #2b2418);
   display: inline-flex; align-items: center; justify-content: center;
   font-size: 0.875rem; font-weight: 700;
 }
@@ -152,7 +196,7 @@
 .g2-profile { display: flex; align-items: center; gap: 0.5rem; position: relative; }
 .g2-profile__avatar {
   width: 28px; height: 28px; border-radius: 50%;
-  background: var(--g2-brand); color: #fff; display: inline-flex;
+  background: var(--g2-brand); color: var(--g2-brand-fg, #2b2418); display: inline-flex;
   align-items: center; justify-content: center; font-weight: 700; font-size: 0.8rem;
 }
 .g2-profile__info { display: flex; flex-direction: column; line-height: 1.1; }
@@ -223,7 +267,7 @@
 #app-confirm-ok.btn-primary:not(.btn-danger) {
   background: var(--g2-brand);
   border-color: var(--g2-brand);
-  color: #fff;
+  color: var(--g2-brand-fg, #2b2418);
 }
 
 /* Command palette */
