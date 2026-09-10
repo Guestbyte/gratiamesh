@@ -1,0 +1,18 @@
+---
+/** Legacy admin route → Console (/v2/operate/metrics/). */
+export const prerender = true;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="refresh" content="0;url=/v2/operate/metrics/" />
+    <title>Redirecting…</title>
+    <script is:inline>
+      location.replace('/v2/operate/metrics/' + location.search + location.hash);
+    </script>
+  </head>
+  <body>
+    <p><a href="/v2/operate/metrics/">Continue to Console</a></p>
+  </body>
+</html>

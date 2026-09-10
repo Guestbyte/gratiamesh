@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gratiamesh-mcp-poc
+  namespace: gratiamesh
+  labels:
+    app.kubernetes.io/name: gratiamesh-mcp-poc
+    app.kubernetes.io/component: mcp-poc
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: gratiamesh-mcp-poc
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: gratiamesh-mcp-poc
+        app.kubernetes.io/component: mcp-poc
+    spec:
+      containers:
+        - name: runner
+          image: python:3.12-alpine
+          imagePullPolicy: IfNotPresent
+          command: ["python", "/app/main.py"]
+          env:
+            - name: PORT
+              value: "8080"
+            - name: GRATIA_MCP_SEED_FILE
+              value: /app/seed.json
+            - name: GRATIA_MCP_SANDBOX
+              value: poc-python
+            - name: GRATIA_SNAPSHOT_URL
+              value: http://gratiamesh-dev-api.gratiamesh.svc.cluster.local:8080/api/v1/sandboxes/by-name/poc-python/published
+            - name: GRATIA_MCP_PUBLISH_KEY
+              value: dev-mcp-key
+            - name: GRATIA_SNAPSHOT_TTL_SEC
+              value: "30"
+          ports:
+            - containerPort: 8080
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - name: app
+              mountPath: /app
+      volumes:
+        - name: app
+          configMap:
+            name: gratiamesh-mcp-poc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gratiamesh-mcp-poc
+  namespace: gratiamesh
+  labels:
+    app.kubernetes.io/name: gratiamesh-mcp-poc
+    app.kubernetes.io/component: mcp-poc
+spec:
+  selector:
+    app.kubernetes.io/name: gratiamesh-mcp-poc
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

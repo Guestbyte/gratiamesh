@@ -1,0 +1,14 @@
+---
+description: Confirmaciones de usuario en GratiaMesh (sin window.confirm)
+alwaysApply: true
+---
+
+# UI: confirmaciones modales (gratiamesh)
+
+- **No uses** `window.confirm`, `window.alert` ni `window.prompt` para flujos de la aplicación (confirmar borrado, acciones masivas, reindex, etc.).
+- Usa el diálogo global **`ConfirmDialog.astro`** montado en `AppLayout`/`V2Layout`, expuesto como **`window.gmConfirm({ message, title?, confirmText?, cancelText?, danger? })`** → `Promise<boolean>`.
+- Para notificaciones no bloqueantes usa **`window.gmToast({ message, type?, duration? })`** (`Toast.astro`).
+- Para nuevas pantallas, reutiliza el mismo patrón o un `<dialog>` coherente con el estilo existente (`btn-primary` / `btn-danger`, `card-body`, etc.).
+- En tests E2E (Playwright), asiente el modal con `#app-confirm-ok` / `#app-confirm-cancel`, no con `page.on('dialog', …)` salvo para diálogos nativos ajenos a la app.
+
+Referencia: `gratia-frontend/src/components/ui/ConfirmDialog.astro`, `gratia-frontend/src/components/ui/Toast.astro`.

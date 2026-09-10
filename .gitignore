@@ -1,0 +1,82 @@
+# Python (legacy tree under legacy/python-v1/)
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.coverage
+htmlcov
+.venv
+venv
+env
+
+# Node / Astro
+**/node_modules
+gratia-frontend/dist
+gratia-frontend/.astro
+gratia-frontend/playwright-report
+gratia-frontend/test-results
+gratia-frontend/playwright-results
+
+# Go build
+bin/
+gratia-backend/tmp/
+.gocache/
+.gomodcache/
+.gopath/
+
+# Data & secrets
+data/
+*.db
+*.sqlite3
+.docker-volumes/
+.secrets/*.txt
+!.secrets/*.example
+.env
+deploy/bare/.env
+deploy/bare/run/
+deploy/bare/logs/
+.bare-migrate/*.dump
+.bare-migrate/*.sql.gz
+.bare-migrate/*.tar.gz
+!.bare-migrate/README.md
+
+# Playwright local auth (JWT cookies)
+gratia-frontend/e2e/.auth/
+
+# Assets / scratch (not product)
+cookies.txt
+*.excalidraw
+Gemini_Generated_Image_*
+image.png
+gratiamesh-icon*.png
+gratiamesh-logo.png
+stitch_gratiamesh_*
+*.zip
+
+# Roo Code / Roo CLI session artifacts (not product)
+roo_task_*.md
+session-*.md
+chiste.md
+Untitled
+
+.DS_Store
+*.log
+
+# Leftover v2/ dir (docker volumes owned by root — remove with sudo rm -rf v2)
+v2/
+# ... pero las páginas del admin v2 del frontend SÍ se versionan (fuente y embed)
+!gratia-frontend/src/pages/v2/
+!gratia-frontend/src/components/v2/
+!gratia-backend/internal/static/web/dist/v2/
+!gratia-frontend/e2e/v2/
+!gratia-frontend/public/lib/v2/
+!gratia-backend/internal/static/web/dist/lib/v2/
+
+legacy/python-v1/data/
+
+# Private strategy/client docs (not published)
+docs/private/
+.gstack/
+
+# Local agent scratch (drafts, session continuation — not product docs)
+.omo/

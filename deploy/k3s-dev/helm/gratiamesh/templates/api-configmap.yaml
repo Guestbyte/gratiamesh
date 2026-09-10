@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-api-config
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+data:
+  # Application
+  APP_ENV: {{ .Values.config.appEnv | default "production" | quote }}
+  LOG_LEVEL: {{ .Values.apiConfig.logLevel | default "info" | quote }}
+  HTTP_PORT: {{ .Values.apiConfig.httpPort | default 8080 | quote }}
+  HEALTHZ_PATH: {{ .Values.apiConfig.healthzPath | default "/healthz" | quote }}
+
+  # Bifrost (LLM gateway)
+  BIFROST_BASE_URL: {{ (.Values.apiConfig.bifrost.baseUrl | default (printf "http://%s-bifrost:%v" (include "gratiamesh.fullname" .) (.Values.bifrost.service.port | default 8080))) | quote }}
+
+  # Database
+  DATABASE_URL: {{ (.Values.apiConfig.databaseUrl | default (printf "postgres://%s:%s@%s-postgres:5432/%s?sslmode=disable" (.Values.postgres.auth.username | default "gratiamesh") (.Values.postgres.auth.password | default "gratiamesh") (include "gratiamesh.fullname" .) (.Values.postgres.auth.database | default "gratiamesh"))) | quote }}
+
+  # JWT
+  JWT_TTL_HOURS: {{ .Values.apiConfig.jwt.ttlHours | default 24 | quote }}
+
+  # Worker (gRPC client)
+  GRPC_WORKER_ADDRESS: {{ (.Values.apiConfig.worker.address | default (printf "%s-worker:%v" (include "gratiamesh.fullname" .) (.Values.workerConfig.grpcPort | default 8081))) | quote }}
+  GRPC_WORKER_TIMEOUT_SECONDS: {{ .Values.apiConfig.worker.timeoutSeconds | default 30 | quote }}
+  WORKER_GRPC_PORT: {{ .Values.apiConfig.workerGrpcPort | default 8081 | quote }}
+
+  {{- if .Values.seaweedfs.enabled }}
+  S3_ENDPOINT: {{ printf "http://%s-seaweedfs:%v" (include "gratiamesh.fullname" .) (.Values.seaweedfs.service.s3Port | default 8333) | quote }}
+  S3_BUCKET: {{ .Values.apiConfig.storage.bucket | default "gratia" | quote }}
+  S3_REGION: {{ .Values.apiConfig.storage.region | default "us-east-1" | quote }}
+  S3_FORCE_PATH_STYLE: {{ .Values.apiConfig.storage.forcePathStyle | default true | quote }}
+  {{- end }}
+
+  {{- if .Values.tika.enabled }}
+  TIKA_BASE_URL: {{ .Values.apiConfig.tika.baseUrl | default (printf "http://%s-tika:%v" (include "gratiamesh.fullname" .) (.Values.tika.service.port | default 9998)) | quote }}
+  TIKA_TIMEOUT_SECONDS: "300"
+  {{- end }}
+
+  {{- if .Values.api.sandboxOperator.enabled }}
+  GRATIA_SANDBOX_OPERATOR: "k8s"
+  GRATIA_K8S_NAMESPACE: {{ .Release.Namespace | quote }}
+  GRATIA_API_INTERNAL_BASE_URL: {{ printf "http://%s-api:%v" (include "gratiamesh.fullname" .) (.Values.apiConfig.httpPort | default 8080) | quote }}
+  GRATIA_WORKER_DEPLOYMENT_NAME: {{ printf "%s-worker" (include "gratiamesh.fullname" .) | quote }}
+  GRATIA_API_DEPLOYMENT_NAME: {{ printf "%s-api" (include "gratiamesh.fullname" .) | quote }}
+  # Publish key lives in Secret; runners mount it via secretKeyRef.
+  GRATIA_MCP_PUBLISH_SECRET_NAME: {{ printf "%s-api-secret" (include "gratiamesh.fullname" .) | quote }}
+  GRATIA_MCP_PUBLISH_SECRET_KEY: "GRATIA_MCP_PUBLISH_KEY"
+  {{- end }}
+
+  {{- with .Values.apiConfig.langsmith }}
+  {{- if .tracing }}
+  LANGSMITH_TRACING: "true"
+  LANGSMITH_ENDPOINT: {{ .endpoint | default "https://api.smith.langchain.com" | quote }}
+  {{- if .project }}
+  LANGSMITH_PROJECT: {{ .project | quote }}
+  {{- end }}
+  {{- end }}
+  {{- end }}
+
+  {{- if .Values.observability.enabled }}
+  METRICS_PORT: {{ .Values.workerConfig.metricsPort | default 9091 | quote }}
+  GRATIA_PROMETHEUS_URL: {{ printf "http://%s-prometheus:9090" (include "gratiamesh.fullname" .) | quote }}
+  {{- with .Values.observability.grafana.adminUser }}
+  GF_SECURITY_ADMIN_USER: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.observability.grafana.publicURL }}
+  GRATIA_GRAFANA_PUBLIC_URL: {{ . | quote }}
+  {{- end }}
+  {{- end }}

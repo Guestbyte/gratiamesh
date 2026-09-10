@@ -1,0 +1,18 @@
+id: edu-student-daily-tokens
+kind: token_quota
+attach_to: role
+attach_id: student
+enabled: true
+metadata:
+  label: Cuota diaria alumnos (15k tokens)
+  ethical_principle: prudencia
+spec:
+  period: day
+  limit_tokens: 15000
+  window_timezone: Europe/Madrid
+  on_exceed: block
+  message: "Has alcanzado la cuota diaria de IA. Vuelve mañana o contacta con tu docente."
+  sources:
+    - session
+    - agent
+    - raw

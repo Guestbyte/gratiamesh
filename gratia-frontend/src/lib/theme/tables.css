@@ -1,0 +1,204 @@
+/* === DataTable (component) === */
+.data-table-body tr:nth-child(even) {
+  background-color: transparent;
+}
+
+.data-table-body tr:hover {
+  background-color: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  transition: background-color var(--duration-fast, 150ms) var(--ease-standard);
+}
+
+.data-table-body tr.selected-row {
+  background-color: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+.data-table-density-default td {
+  padding: var(--ui-table-cell-y) var(--ui-table-cell-x);
+}
+
+.data-table-density-compact td {
+  padding: 0.25rem 0.5rem;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Data tables (gm-table) — global; used by pages + DataTable.astro           */
+/* -------------------------------------------------------------------------- */
+
+.gm-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.gm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--surface);
+}
+
+.card .card-body.p-0 .gm-table-wrap .gm-table,
+.card .card-body.p-0 > .gm-table {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.gm-table thead {
+  background: var(--surface);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.gm-table__th {
+  padding: var(--ui-table-cell-y) var(--ui-table-cell-x);
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.75rem;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  user-select: none;
+  text-align: left;
+}
+
+.gm-table__th--sortable {
+  cursor: pointer;
+}
+
+.gm-table__th--sortable:hover {
+  color: var(--text);
+}
+
+.gm-table__th-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.gm-table__sort {
+  display: inline-flex;
+  color: var(--accent);
+}
+
+.gm-table__tr {
+  border-bottom: 1px solid var(--border);
+  transition: background 0.12s ease;
+}
+
+.gm-table__tr:last-child {
+  border-bottom: none;
+}
+
+.gm-table__tr:hover {
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+}
+
+.gm-table tbody .gm-table__tr:nth-child(even) {
+  background: transparent;
+}
+
+.gm-table tbody .gm-table__tr:nth-child(even):hover {
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+}
+
+.gm-table__td {
+  padding: var(--ui-table-cell-y) var(--ui-table-cell-x);
+  color: var(--text);
+  vertical-align: middle;
+}
+
+.gm-table__td.font-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+}
+
+.gm-table__td.max-w-truncate {
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gm-table__th.text-right,
+.gm-table__td.text-right {
+  text-align: right;
+}
+
+.gm-table__empty {
+  text-align: center;
+  padding: 1.5rem 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.gm-table__loading,
+.gm-table__empty-text {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.gm-table__pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.35rem 0.625rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  background: var(--surface);
+}
+
+.gm-table__pager-btns {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.gm-table__pager-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 0.875rem;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.gm-table__pager-btn:hover:not(:disabled) {
+  background: var(--bg);
+  border-color: var(--accent);
+}
+
+.gm-table__pager-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.gm-table__pager-label {
+  min-width: 3rem;
+  text-align: center;
+  font-weight: 600;
+}
+
+/* Legacy row class (dashboard activity) */
+tr.table-row-hover:hover,
+tr.gm-table__tr.table-row-hover:hover {
+  background-color: color-mix(in srgb, var(--accent) 6%, var(--surface));
+}
+
+tr.table-row-hover:nth-child(even) {
+  background-color: transparent;
+}

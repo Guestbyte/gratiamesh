@@ -1,0 +1,26 @@
+# UC-01 — Asistente de conocimiento interno (esqueleto)
+# Plan: docs/private/docs/PLAN_USE_CASES.md (privado)
+# Import: pendiente API Import/Export — hoy referencia manual para seed/fixtures
+
+name: Internal Help
+description: >
+  Asistente para políticas, procedimientos IT y documentación interna.
+  Requiere guardrails P0 (token_quota, require_rag_citation) antes de producción.
+
+agent:
+  type: leaf
+  rag_mode: always
+  system_prompt: |
+    Eres un asistente de conocimiento interno. Responde solo con información
+    respaldada por las fuentes indexadas. Cita siempre el fragmento o documento.
+    Si no hay contexto suficiente, indícalo explícitamente; no inventes.
+
+knowledge_refs: []  # enlazar knowledge IDs tras seed UC-01
+
+guardrails:
+  - ref: guardrails.require-citations.yaml
+  - ref: guardrails.token-quota-default.yaml
+
+metadata:
+  use_case: UC-01
+  ars_min_score: 18

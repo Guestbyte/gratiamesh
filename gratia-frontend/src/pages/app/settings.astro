@@ -1,0 +1,205 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+
+export const prerender = true;
+---
+
+<AppLayout title="Settings">
+  <div id="app-settings" class="app-settings" x-data="gAppSettings()" x-init="init()">
+    <header class="app-settings__head">
+      <div>
+        <h1 class="app-settings__title">Settings</h1>
+        <p class="app-settings__sub">Your preferences, profile and appearance for this workspace.</p>
+      </div>
+      <button type="button" class="app-settings__save" @click="save()" :disabled="saving || !dirty" data-testid="app-settings-save">
+        <span x-show="!saving">Save changes</span>
+        <span x-show="saving">Saving…</span>
+      </button>
+      <span x-show="saved" x-cloak class="app-settings__saved">Saved</span>
+    </header>
+
+    <div class="app-settings__body">
+      <section class="app-settings__card">
+        <h2>Appearance</h2>
+        <div class="app-settings__row">
+          <div class="app-settings__row-label">
+            <span>Theme</span>
+            <small>Light or dark appearance for the chat.</small>
+          </div>
+          <div class="app-settings__row-control">
+            <label class="app-radio"><input type="radio" x-model="form.theme" value="dark" data-testid="app-pref-theme-dark" /> Dark</label>
+            <label class="app-radio"><input type="radio" x-model="form.theme" value="light" data-testid="app-pref-theme-light" /> Light</label>
+          </div>
+        </div>
+      </section>
+
+      <section class="app-settings__card">
+        <h2>Language</h2>
+        <div class="app-settings__row">
+          <div class="app-settings__row-label">
+            <span>Locale</span>
+            <small>Preferred language for the interface.</small>
+          </div>
+          <div class="app-settings__row-control">
+            <select x-model="form.locale" class="app-input" data-testid="app-pref-locale">
+              <option value="en">English</option>
+              <option value="es">Español</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section class="app-settings__card">
+        <h2>Default assistant</h2>
+        <div class="app-settings__row">
+          <div class="app-settings__row-label">
+            <span>Assistant</span>
+            <small>Conversations start with this assistant.</small>
+          </div>
+          <div class="app-settings__row-control">
+            <select x-model="form.default_agent_id" class="app-input" data-testid="app-pref-agent">
+              <option value="">No default</option>
+              <template x-for="a in agents" :key="a.id">
+                <option :value="a.id" x-text="a.name"></option>
+              </template>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section class="app-settings__card">
+        <h2>Profile</h2>
+        <div class="app-settings__row">
+          <div class="app-settings__row-label">
+            <span>Display name</span>
+            <small>Shown on your conversations.</small>
+          </div>
+          <div class="app-settings__row-control">
+            <input x-model="form.name" type="text" class="app-input" data-testid="app-profile-name" />
+          </div>
+        </div>
+        <div class="app-settings__row">
+          <div class="app-settings__row-label">
+            <span>New password</span>
+            <small>Leave blank to keep the current one.</small>
+          </div>
+          <div class="app-settings__row-control">
+            <input x-model="password" type="password" class="app-input" autocomplete="new-password" data-testid="app-profile-password" />
+          </div>
+        </div>
+      </section>
+
+      <p x-show="error" x-cloak class="app-settings__error" role="alert" x-text="error"></p>
+    </div>
+  </div>
+
+  <style>
+    .app-settings { max-width: 720px; margin: 0 auto; padding: 2rem 1.5rem; }
+    .app-settings__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+    .app-settings__title { margin: 0; font-size: 1.4rem; font-weight: 700; }
+    .app-settings__sub { margin: 0.3rem 0 0; color: var(--text-muted); font-size: 0.85rem; }
+    .app-settings__save {
+      background: var(--accent); color: #fff; border: none;
+      border-radius: var(--radius-sm);
+      padding: 0.55rem 1.05rem; font-weight: 600; cursor: pointer;
+      transition: background-color 0.15s var(--ease-standard), opacity 0.15s var(--ease-standard);
+    }
+    .app-settings__save:hover:not(:disabled) { background: var(--accent-hover); }
+    .app-settings__save:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+    .app-settings__save:disabled { opacity: 0.6; cursor: not-allowed; }
+    .app-settings__saved { color: var(--gm-success); font-size: 0.85rem; }
+    .app-settings__card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.25rem 1.5rem; margin-bottom: 1rem; }
+    .app-settings__card h2 { margin: 0 0 0.5rem; font-size: 0.95rem; }
+    .app-settings__row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 0; border-top: 1px solid var(--border); }
+    .app-settings__row:first-of-type { border-top: none; }
+    .app-settings__row-label { display: flex; flex-direction: column; }
+    .app-settings__row-label span { font-size: 0.9rem; font-weight: 600; }
+    .app-settings__row-label small { color: var(--text-muted); font-size: 0.78rem; }
+    .app-settings__row-control { min-width: 200px; }
+    .app-radio { display: inline-flex; align-items: center; gap: 0.35rem; margin-right: 1rem; font-size: 0.9rem; }
+    .app-settings__error { color: var(--danger); font-size: 0.85rem; }
+  </style>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      window.Alpine.data('gAppSettings', () => ({
+        form: { theme: 'dark', locale: 'en', default_agent_id: '', name: '' },
+        password: '',
+        agents: [],
+        loading: true,
+        saving: false,
+        saved: false,
+        dirty: false,
+        error: '',
+        orig: '',
+
+        async init() {
+          try {
+            const meRes = await fetch('/api/v1/auth/me', { credentials: 'include' });
+            if (!meRes.ok) { window.location.replace('/app/login'); return; }
+            const me = await meRes.json();
+            const prefs = me.preferences || {};
+            this.form = {
+              theme: prefs.theme || 'dark',
+              locale: prefs.locale || 'en',
+              default_agent_id: prefs.default_agent_id || '',
+              name: me.name || me.email || '',
+            };
+            if (prefs.theme) this.applyTheme(prefs.theme);
+
+            const aRes = await fetch('/api/v1/agents', { credentials: 'include' });
+            if (aRes.ok) {
+              const list = await aRes.json();
+              this.agents = (Array.isArray(list) ? list : (list.agents || [])).filter((a) => a.enabled !== false);
+            }
+
+            this.orig = JSON.stringify(this.hydrate());
+            this.$watch('form', () => { this.dirty = JSON.stringify(this.hydrate()) !== this.orig; });
+          } finally { this.loading = false; }
+        },
+
+        hydrate() {
+          return { theme: this.form.theme, locale: this.form.locale, default_agent_id: this.form.default_agent_id, name: this.form.name };
+        },
+
+        applyTheme(t) {
+          document.documentElement.setAttribute('data-theme', t);
+          localStorage.setItem('gratia-mesh-theme', t);
+        },
+
+        async save() {
+          this.saving = true;
+          this.error = '';
+          try {
+            this.applyTheme(this.form.theme);
+            const body = {
+              name: this.form.name,
+              preferences: {
+                theme: this.form.theme,
+                locale: this.form.locale,
+                default_agent_id: this.form.default_agent_id,
+              },
+            };
+            if (this.password) body.password = this.password;
+            const res = await fetch('/api/v1/users/me', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify(body),
+            });
+            if (!res.ok) { this.error = 'Failed to save. Check your values and try again.'; return; }
+            this.orig = JSON.stringify(this.hydrate());
+            this.dirty = false;
+            this.saved = true;
+            this.password = '';
+            setTimeout(() => (this.saved = false), 2500);
+          } catch (_e) {
+            this.error = 'Connection error while saving.';
+          } finally {
+            this.saving = false;
+          }
+        },
+      }));
+    });
+  </script>
+</AppLayout>

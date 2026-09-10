@@ -1,0 +1,15 @@
+version: "1"
+name: tutor-with-citations
+description: Agente tutor con citas obligatorias y cuota diaria para rol student
+requires_gratia: ">=2.0.0-dev"
+tags: [education, tutor, rag, citations]
+components:
+  agents:
+    - agent.tutor.yaml
+  guardrails:
+    - guardrails.require-citations.yaml
+    - guardrails.student-15k-day.yaml
+  skills:
+    - skills.disclaimer-es.md
+  knowledge:
+    - knowledge.placeholder.yaml

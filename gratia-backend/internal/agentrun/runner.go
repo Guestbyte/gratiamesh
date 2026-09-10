@@ -1,0 +1,61 @@
+package agentrun
+
+import (
+	"context"
+
+	"gratia/internal/agents"
+	"gratia/internal/agents/memory"
+	"gratia/internal/db"
+
+	"github.com/cloudwego/eino/schema"
+	"github.com/go-chi/chi/v5/middleware"
+	"github.com/google/uuid"
+)
+
+// Options carries everything the runner needs that is not already part of
+// the agent row itself. The handler is responsible for resolving the
+// session, persisting the user message, and providing a usable store.
+type Options struct {
+	SessionID uuid.UUID
+	RunID     uuid.UUID
+	Store     memory.Store
+	// Stream asks the runner to deliver intermediate chunks (assistant
+	// text deltas) when the underlying agent supports streaming.
+	// Emit, when non-nil, is called for every chunk the runner produces.
+	Stream bool
+	Emit   func(*schema.Message)
+	// ExtraUserKnowledgeIDs are user-owned knowledge collection IDs to
+	// merge into the root agent's retriever scope (Mis Documentos / Q1.4).
+	// They are NEVER taken from the client: the handler resolves them from
+	// the authenticated user's owner_user_id. Only applied at the root
+	// agent — not propagated to subagents.
+	ExtraUserKnowledgeIDs []uuid.UUID
+}
+
+// Run executes one synchronous agent invocation based on orchestration mode
+// via SupervisorGraph (leaf, supervisor, chain).
+func Run(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Options) (Result, error) {
+	ctx, _ = agents.WithRunTrace(ctx)
+	scope := agents.ToolInvocationScope{
+		AgentID:   agent.ID,
+		RunID:     opts.RunID,
+		SessionID: opts.SessionID,
+	}
+	if reqID := middleware.GetReqID(ctx); reqID != "" {
+		scope.RequestID = reqID
+	}
+	ctx = agents.WithToolInvocationScope(ctx, scope)
+	mode := agents.NormalizeAgentType(agent.AgentType)
+	cfg := agents.ParseOrchestrationConfig(agent.OrchestrationConfig)
+
+	switch mode {
+	case agents.TypeExternal:
+		return Result{AgentIndicator: agent.Indicator}, ErrExternalAgent
+	case agents.TypeChain:
+		return runChain(ctx, queries, agent, opts, cfg.Steps)
+	case agents.TypeSupervisor:
+		return runSupervisor(ctx, queries, agent, opts, cfg.Children)
+	default:
+		return runLeaf(ctx, queries, agent, opts, nil)
+	}
+}

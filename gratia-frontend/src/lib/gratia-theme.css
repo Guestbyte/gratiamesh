@@ -1,0 +1,11 @@
+/**
+ * GratiaMesh — theme entry (imports partials in cascade order).
+ * @see ./theme/ and docs/brand-colors-gratia-mesh.md
+ */
+@import "./theme/tokens.css";
+@import "./theme/pages.css";
+@import "./theme/modals.css";
+@import "./theme/forms.css";
+@import "./theme/surfaces.css";
+@import "./theme/tables.css";
+@import "./theme/components.css";

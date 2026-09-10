@@ -1,0 +1,29 @@
+{
+  "$schema": "https://www.getbifrost.ai/schema",
+  "encryption_key": "env.BIFROST_ENCRYPTION_KEY",
+  "providers": {},
+  "config_store": {
+    "enabled": true,
+    "type": "postgres",
+    "config": {
+      "host": "postgres",
+      "port": "5432",
+      "user": "gratiamesh",
+      "password": "env.BIFROST_DB_PASSWORD",
+      "db_name": "gratiamesh",
+      "ssl_mode": "disable",
+      "max_idle_conns": 5,
+      "max_open_conns": 20
+    }
+  },
+  "logs_store": {
+    "enabled": true,
+    "type": "sqlite",
+    "config": {
+      "path": "/tmp/bifrost-logs.db"
+    }
+  },
+  "client": {
+    "enable_logging": true
+  }
+}

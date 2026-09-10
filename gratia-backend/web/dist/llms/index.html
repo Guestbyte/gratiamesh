@@ -1,0 +1,833 @@
+<!DOCTYPE html><html lang="en" data-theme="dark"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><script>
+      (function () {
+        try {
+          var v = localStorage.getItem('gratia-mesh-theme');
+          document.documentElement.setAttribute('data-theme', v === 'light' ? 'light' : 'dark');
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      })();
+    </script><title>LLMs — GratiaMesh</title><script>window.__dict = {
+  common: {
+    cancel: 'Cancel', save: 'Save', create: 'Create', delete: 'Delete', edit: 'Edit',
+    confirm: 'Confirm', close: 'Close', search: 'Search...', loading: 'Loading...',
+    error: 'Error', yes: 'Yes', no: 'No', active: 'Active', inactive: 'Inactive',
+    status: 'Status', name: 'Name', type: 'Type', actions: 'Actions', none: 'None',
+    back: 'Back', refresh: 'Refresh', logout: 'Log out', login: 'Log in',
+    welcome: 'Welcome', dashboard: 'Dashboard', chat: 'Chat', agents: 'Agents',
+    knowledge: 'Knowledge', datasources: 'Datasources', llms: 'LLM Providers',
+    users: 'Users', settings: 'Settings', dlq: 'Dead Letter Queue', metrics: 'Metrics',
+    apiDocs: 'API Docs', management: 'Management', configuration: 'Configuration',
+    system: 'System', version: 'Version', health: 'Health', healthy: 'Healthy',
+    degraded: 'Degraded', unavailable: 'Unavailable', checking: 'Checking...',
+    enabled: 'Enabled', disabled: 'Disabled',
+  },
+  login: {
+    title: 'GratiaMesh', subtitle: 'Sign in to continue',
+    emailPlaceholder: 'Email or username', passwordPlaceholder: 'Password',
+    submit: 'Sign in', invalidCredentials: 'Invalid credentials',
+    connectionError: 'Connection error',
+  },
+  agents: {
+    title: 'Agents', newAgent: 'New Agent',
+    noAgents: 'No agents configured. Create the first one with the "New Agent" button.',
+    indicator: 'Indicator', agentType: 'Type', llm: 'LLM',
+    createTitle: 'Create Agent', editTitle: 'Edit Agent',
+    identifierPlaceholder: 'Unique identifier', namePlaceholder: 'Display name',
+    systemPromptPlaceholder: 'System prompt', noLlmAssigned: 'No LLM assigned',
+    chat: 'Chat', rag: 'RAG (with knowledge)', external: 'External (API)',
+    deleteConfirm: 'Delete this agent?', deleteBlocked: 'Cannot delete: agents are using this LLM',
+  },
+  llms: {
+    title: 'Language Models', newLlm: 'New LLM',
+    noLlms: 'No LLMs configured. Create the first one.',
+    provider: 'Provider', model: 'Model',
+    createTitle: 'New LLM', editTitle: 'Edit LLM',
+    namePlaceholder: 'gpt-4o', modelPlaceholder: 'gpt-4o',
+    baseUrlPlaceholder: 'https://api.openai.com/v1', apiKeyPlaceholder: 'sk-...',
+    maxInputPlaceholder: '128000', maxOutputPlaceholder: '4096', tempPlaceholder: '1.0',
+    deleteConfirm: 'Delete this LLM?',
+    tabs: { gratia: 'GratiaMesh LLMs', bifrost: 'Bifrost Providers', playground: 'Playground' },
+  },
+  users: {
+    title: 'Users', newUser: 'New User', noUsers: 'No registered users.',
+    email: 'Email', role: 'Role', userRole: 'User', adminRole: 'Admin',
+    createTitle: 'Create User', editTitle: 'Edit User',
+    namePlaceholder: 'Name', passwordPlaceholder: 'Password',
+    deleteConfirm: 'Delete this user?',
+  },
+  chat: {
+    title: 'Chat', searchSession: 'Search session...',
+    noSessions: 'No sessions. Create a new one.', selectAgent: 'Select an agent',
+    noSessionActive: 'No active session', newSession: 'New Session',
+    selectAgentLabel: 'Select an agent:', typeMessage: 'Type your message...',
+    thinking: 'Thinking...', noResponse: '(no response)',
+    attachKnowledge: 'Attach Knowledge',
+    attachSoon: 'Attach knowledge: select knowledge items (coming soon)',
+  },
+  knowledge: {
+    title: 'Knowledge', uploadDoc: 'Upload Document',
+    searchDocs: 'Search documents...', all: 'All', ready: 'Ready',
+    extracting: 'Extracting', error: 'Error', pending: 'Pending',
+    noDocs: 'No documents. Upload the first one.',
+    uploadTitle: 'Upload Document',
+    dropzoneText: 'Drag files here or click to select',
+    uploading: 'Uploading...', uploadError: 'Upload error',
+    detailTitle: 'Document', extractedText: 'Extracted Text',
+    noText: '(no text extracted)', reindex: 'Reindex',
+    deleteConfirm: 'Delete this document?', reindexConfirm: 'Reindex this document?',
+  },
+  datasources: {
+    title: 'Datasources', newDatasource: 'New Datasource',
+    noDatasources: 'No datasources configured.',
+    createTitle: 'Create Datasource',
+    namePlaceholder: 'Name', hostPlaceholder: 'Host', portPlaceholder: 'Port',
+    databasePlaceholder: 'Database', usernamePlaceholder: 'Username',
+    passwordPlaceholder: 'Password', deleteConfirm: 'Delete this datasource?',
+  },
+  settings: {
+    title: 'Settings', systemInfo: 'System Information',
+    apiDocs: 'API Docs', openapi: 'OpenAPI', account: 'Account',
+    logoutDesc: 'Close your current session and return to the login screen.',
+    logoutBtn: 'Log out',
+  },
+  metrics: {
+    title: 'System Metrics', uptime: 'Uptime', memory: 'Memory',
+    goroutines: 'Goroutines', health: 'Health', status: 'status',
+    seconds: 'seconds', bytesAlloc: 'bytes alloc', active: 'active',
+    prometheus: 'Prometheus /metrics',
+  },
+  dlq: {
+    title: 'Dead Letter Queue', allTypes: 'All types',
+    ingestKnowledge: 'Ingest Knowledge', agentRun: 'Agent Run',
+    reconcileBifrost: 'Reconcile Bifrost', refresh: 'Refresh',
+    noJobs: 'No failed jobs. The queue is clean.',
+    type: 'Type', args: 'Args', attempts: 'Attempts', error: 'Error',
+    kind: 'Kind', created: 'Created',
+    retryConfirm: 'Retry this job?', deleteConfirm: 'Delete this job from the DLQ?',
+  },
+};
+window.t = function (key, fallback) {
+  const parts = key.split('.');
+  let val = window.__dict;
+  for (const p of parts) {
+    val = val?.[p];
+    if (val === undefined) break;
+  }
+  return val !== undefined ? val : (fallback !== undefined ? fallback : key);
+};
+</script><link rel="stylesheet" href="/_astro/login.8BD9ZciX.css">
+<style>.gm-modal[data-astro-cid-hrybwmjy]{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:none;background:transparent;overflow:hidden}.gm-modal[data-astro-cid-hrybwmjy]::backdrop{background:transparent}.gm-modal[data-astro-cid-hrybwmjy][open]{display:flex}.gm-modal__backdrop[data-astro-cid-hrybwmjy]{position:absolute;inset:0;background:#0000008c;backdrop-filter:blur(2px);animation:gm-modal-fadein .18s ease}.gm-modal__panel[data-astro-cid-hrybwmjy]{position:relative;z-index:1;width:min(92vw,var(--gm-modal-maxw));max-height:86vh;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);animation:gm-modal-slideup .18s ease}.gm-modal__header[data-astro-cid-hrybwmjy]{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 1.25rem;border-bottom:1px solid var(--border);flex-shrink:0}.gm-modal__title[data-astro-cid-hrybwmjy]{margin:0;font-size:1rem;font-weight:700;color:var(--text);letter-spacing:-.01em}.gm-modal__close[data-astro-cid-hrybwmjy]{display:flex;align-items:center;justify-content:center;width:2rem;height:2rem;padding:0;border:none;border-radius:var(--radius-md);background:transparent;color:var(--text-muted);cursor:pointer;transition:background .15s,color .15s}.gm-modal__close[data-astro-cid-hrybwmjy]:hover{background:var(--bg);color:var(--text)}.gm-modal__body[data-astro-cid-hrybwmjy]{padding:1.25rem;overflow-y:auto;flex:1 1 auto}@keyframes gm-modal-fadein{0%{opacity:0}to{opacity:1}}@keyframes gm-modal-slideup{0%{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+</style>
+<link rel="stylesheet" href="/_astro/dlq.DISd9Jm7.css">
+<style>.spinner-wrap[data-astro-cid-gc7qpd7x]{display:flex;align-items:center;justify-content:center;gap:.5rem;color:var(--text-muted)}.spinner-wrap--inline[data-astro-cid-gc7qpd7x]{display:inline-flex;vertical-align:middle}.spinner[data-astro-cid-gc7qpd7x]{display:inline-block;border-style:solid;border-color:color-mix(in srgb,var(--text-muted) 25%,transparent);border-top-color:var(--accent);border-radius:50%;animation:gm-spin .7s linear infinite;flex-shrink:0}.spinner-label[data-astro-cid-gc7qpd7x]{font-size:.8125rem;font-weight:500}@keyframes gm-spin{to{transform:rotate(360deg)}}
+</style></head> <body class="layout-body"> <a href="#main-content" class="gm-skip-link">Skip to content</a> <script>
+        fetch('/api/v1/auth/me', { credentials: 'include' })
+          .then((r) => {
+            if (!r.ok) window.location.href = '/login';
+          })
+          .catch(() => {
+            window.location.href = '/login';
+          });
+      </script> <div class="gm-app"> <aside class="gm-sidebar" id="sidebar" data-testid="app-sidebar"> <div class="gm-sidebar__brand"> <div class="gm-sidebar__brand-icon" aria-hidden="true">G</div> <span class="gm-sidebar__brand-text">GratiaMesh</span> </div> <nav class="gm-sidebar__nav" aria-label="Main"> <div class="gm-sidebar__section"> <a href="/" class="gm-sidebar__link" data-testid="nav-dashboard"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"></path></svg> <span data-i18n="common.dashboard">Dashboard</span> </a><a href="/chat" class="gm-sidebar__link" data-testid="nav-chat"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg> <span data-i18n="common.chat">Chat</span> </a> </div> <div class="gm-sidebar__section"> <div class="gm-sidebar__divider" data-i18n="common.management">Management</div> <a href="/agents" class="gm-sidebar__link" data-testid="nav-agents"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 8V4H8M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 8h4M8 8H4M9 16v2M15 16v2M8 20h8"></path></svg> <span data-i18n="common.agents">Agents</span> </a><a href="/knowledge" class="gm-sidebar__link" data-testid="nav-knowledge"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg> <span data-i18n="common.knowledge">Knowledge</span> </a><a href="/datasources" class="gm-sidebar__link" data-testid="nav-datasources"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 2v20M4.93 4.93a10 10 0 0 0 0 14.14M19.07 4.93a10 10 0 0 1 0 14.14M2 12h4M18 12h4"></path></svg> <span data-i18n="common.datasources">Datasources</span> </a> </div> <div class="gm-sidebar__section"> <div class="gm-sidebar__divider" data-i18n="common.configuration">Configuration</div> <a href="/llms" class="gm-sidebar__link gm-sidebar__link--active" aria-current="page" data-testid="nav-llms"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg> <span data-i18n="common.llms">LLM Providers</span>  </a><a href="/users" class="gm-sidebar__link" data-testid="nav-users"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg> <span data-i18n="common.users">Users</span>  </a><a href="/settings" class="gm-sidebar__link" data-testid="nav-settings"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg> <span data-i18n="common.settings">Settings</span>  </a><a href="/admin/dlq" class="gm-sidebar__link" data-testid="nav-dlq" id="nav-dlq"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM12 8v4M12 16h.01"></path></svg> <span data-i18n="common.dlq">DLQ</span> <span class="gm-sidebar__badge" id="dlq-badge" style="display:none" data-testid="dlq-badge">0</span> </a> </div> <div class="gm-sidebar__section"> <div class="gm-sidebar__divider" data-i18n="common.system">System</div> <a href="/metrics" class="gm-sidebar__link" data-testid="nav-metrics"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M3 3v18h18M7 16V9M12 16V5M17 16v-3"></path></svg> <span data-i18n="common.metrics">Metrics</span> </a><a href="/docs" class="gm-sidebar__link" data-testid="nav-docs"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M10 13l-2 2 2 2M14 17l2-2-2-2"></path></svg> <span data-i18n="common.apiDocs">API Docs</span> </a> </div> </nav> <div class="gm-sidebar__footer"> <button type="button" class="gm-sidebar__logout" onclick="logout()" data-testid="nav-logout"> <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path></svg> <span data-i18n="common.logout">Log out</span> </button> </div> </aside> <div class="gm-overlay" id="overlay" onclick="toggleSidebar()"></div> <div class="gm-main"> <header class="gm-header"> <div class="flex items-center gap-3"> <button type="button" class="gm-header__menu-btn" onclick="toggleSidebar()" aria-label="Menu" data-testid="mobile-menu-toggle"> <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg> </button> <span class="gm-header__title">LLMs</span> </div> <div class="flex items-center gap-3"> <button type="button" class="gm-header__theme-btn" onclick="toggleTheme()" id="theme-btn" title="Toggle theme" aria-label="Toggle theme" data-testid="theme-toggle"> <span id="theme-icon-moon"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></span> <span id="theme-icon-sun" style="display:none"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="gm-icon shrink-0" aria-hidden="true"><path d="M12 3v2M12 19v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M3 12h2M19 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"></path></svg></span> </button> <div class="flex items-center gap-2 text-sm text-gm-steel"> <div class="gm-header__user-avatar" id="user-avatar" aria-hidden="true">?</div> <span id="user-name" data-testid="user-name">...</span> </div> </div> </header> <main id="main-content" class="gm-content gm-page" tabindex="-1">   <div class="flex justify-between items-center mb-6"> <h2 class="text-2xl font-bold">Language Models</h2> <button onclick="showCreateModal()" class="btn-primary">New LLM</button> </div> <div class="flex gap-1 mb-4 border-b border-[var(--border)]"> <button onclick="switchTab('llms')" id="tab-llms" class="px-4 py-2 text-sm font-medium border-b-2 border-[var(--accent)] text-[var(--accent)]">GratiaMesh LLMs</button> <button onclick="switchTab('providers')" id="tab-providers" class="px-4 py-2 text-sm font-medium border-b-2 border-transparent text-[var(--text-muted)] hover:text-[var(--text)]">Bifrost Providers</button> <button onclick="switchTab('playground')" id="tab-playground" class="px-4 py-2 text-sm font-medium border-b-2 border-transparent text-[var(--text-muted)] hover:text-[var(--text)]">Playground</button> </div> <div id="panel-llms"> <div class="card"> <div class="card-body p-0"> <div id="llms-loading" class="p-8 text-center"> <span class="spinner-wrap" role="status" aria-live="polite" data-astro-cid-gc7qpd7x> <span class="spinner" style="width:1.5rem;height:1.5rem;border-width:2.5px" aria-hidden="true" data-astro-cid-gc7qpd7x></span> <span class="spinner-label" data-astro-cid-gc7qpd7x>Loading LLMs...</span> </span>  </div> <table class="gm-table" id="llms-table" style="display:none;"> <thead> <tr> <th class="gm-table__th">Name</th> <th class="gm-table__th">Provider</th> <th class="gm-table__th">Model</th> <th class="gm-table__th">Status</th> <th class="gm-table__th" style="text-align:right">Actions</th> </tr> </thead> <tbody id="llms-list"></tbody> </table> <div id="llms-empty" class="hidden p-8 text-center text-[var(--text-muted)]">
+No LLMs configured. Create the first one.
+</div> </div> </div> </div> <div id="panel-providers" style="display:none;"> <div class="flex justify-between items-center mb-4"> <p class="text-sm text-[var(--text-muted)]">Direct management of providers and keys in Bifrost gateway.</p> <button onclick="loadProviders()" class="btn-secondary btn-sm">&#x21BB; Refresh</button> </div> <div class="card mb-4"> <div class="card-body p-0"> <table class="gm-table"> <thead> <tr> <th class="gm-table__th">Provider</th> <th class="gm-table__th">Kind</th> <th class="gm-table__th">Models / Keys</th> <th class="gm-table__th">Status</th> <th class="gm-table__th" style="text-align:right">Actions</th> </tr> </thead> <tbody id="providers-list"></tbody> </table> </div> </div> <div class="flex gap-2"> <button onclick="GMModals['providerModal'].open()" class="btn-primary">+ Provider</button> <button onclick="GMModals['keyModal'].open()" class="btn-secondary">+ Key</button> </div> </div> <div id="panel-playground" style="display:none;"> <div class="grid grid-cols-1 lg:grid-cols-3 gap-4"> <div class="lg:col-span-1 card"> <div class="card-body"> <h3 class="font-semibold mb-3">Configuration</h3> <div class="space-y-3"> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Model</label> <select id="pg-model" class="input-field w-full text-sm"> <option value="">Select a model...</option> </select> </div> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">System Prompt</label> <textarea id="pg-system" rows="3" class="input-field w-full text-sm" placeholder="You are a helpful assistant..."></textarea> </div> <div class="flex gap-2"> <label class="flex items-center gap-2 text-sm cursor-pointer"> <input type="checkbox" id="pg-stream" class="accent-[var(--accent)]"> Streaming
+</label> </div> <button onclick="pgClear()" class="btn-ghost btn-sm w-full">Clear chat</button> </div> </div> </div> <div class="lg:col-span-2 card flex flex-col" style="min-height: 500px;"> <div class="card-body flex flex-col h-full p-0"> <div class="px-4 py-3 border-b border-[var(--border)] font-medium">Chat Playground</div> <div id="pg-messages" class="flex-1 overflow-y-auto px-4 py-3 space-y-3" style="min-height: 300px;"> <div class="text-center text-[var(--text-muted)] py-8 text-sm">Select a model and type your message.</div> </div> <div class="px-4 py-3 border-t border-[var(--border)]"> <div class="flex gap-2"> <textarea id="pg-input" placeholder="Type your message..." rows="1" class="input-field flex-1 resize-none text-sm" style="min-height: 40px; max-height: 120px;"></textarea> <button onclick="pgSend()" class="btn-primary" id="pg-send-btn">&#x27A4;</button> </div> </div> </div> </div> </div> </div> <dialog class="gm-modal" id="llmModal" data-close-overlay="true" style="--gm-modal-maxw:48rem" data-astro-cid-hrybwmjy> <div class="gm-modal__backdrop" data-astro-cid-hrybwmjy></div> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>New LLM</h3> <button type="button" class="gm-modal__close" aria-label="Close" data-modal-close data-astro-cid-hrybwmjy> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-hrybwmjy><line x1="18" y1="6" x2="6" y2="18" data-astro-cid-hrybwmjy></line><line x1="6" y1="6" x2="18" y2="18" data-astro-cid-hrybwmjy></line></svg> </button> </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <form id="llmForm" class="space-y-3"> <input type="hidden" id="llm-id"> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Name *</label> <input type="text" id="llm-name" placeholder="gpt-4o" required class="input-field w-full"> </div> <div class="grid grid-cols-2 gap-3"> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Provider *</label> <select id="llm-provider" class="input-field w-full"> <option value="openai">OpenAI</option> <option value="anthropic">Anthropic</option> <option value="google">Google</option> <option value="azure">Azure</option> <option value="groq">Groq</option> <option value="ollama">Ollama</option> <option value="openrouter">OpenRouter</option> <option value="custom">Custom</option> </select> </div> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Model Name *</label> <input type="text" id="llm-model-name" placeholder="gpt-4o" required class="input-field w-full"> </div> </div> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Base URL (optional)</label> <input type="text" id="llm-base-url" placeholder="https://api.openai.com/v1" class="input-field w-full"> </div> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">API Key (optional)</label> <input type="password" id="llm-api-key" placeholder="sk-..." class="input-field w-full"> </div> <div class="grid grid-cols-3 gap-3"> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Max Input</label> <input type="number" id="llm-max-input" placeholder="128000" class="input-field w-full"> </div> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Max Output</label> <input type="number" id="llm-max-output" placeholder="4096" class="input-field w-full"> </div> <div> <label class="block text-xs text-[var(--text-muted)] mb-1">Temperature</label> <input type="number" id="llm-temp" step="0.1" min="0" max="2" placeholder="1.0" class="input-field w-full"> </div> </div> <div class="flex items-center gap-2"> <input type="checkbox" id="llm-enabled" checked class="accent-[var(--accent)]"> <label for="llm-enabled" class="text-sm cursor-pointer">Enabled</label> </div> <div class="flex gap-2 justify-end pt-2"> <button type="button" onclick="GMModals['llmModal'].close()" class="btn-ghost">Cancel</button> <button type="submit" class="btn-primary">Save</button> </div> </form>  </div> </div> </dialog>  <script>(function(){const modalId = "llmModal";
+
+  (function initModal() {
+    const dialog = document.getElementById(modalId);
+    if (!dialog) return;
+    const closeBtn = dialog.querySelector('[data-modal-close]');
+    const closeOverlay = dialog.dataset.closeOverlay === 'true';
+
+    function gmOpen() {
+      if (!dialog.open) dialog.showModal();
+      const focusable = dialog.querySelector('input, textarea, select, button:not([data-modal-close]), [href]');
+      if (focusable) focusable.focus();
+    }
+    function gmClose() { if (dialog.open) dialog.close(); }
+
+    if (closeBtn) closeBtn.addEventListener('click', gmClose);
+    if (closeOverlay) {
+      dialog.addEventListener('click', (e) => {
+        const rect = dialog.querySelector('.gm-modal__panel').getBoundingClientRect();
+        if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+          gmClose();
+        }
+      });
+    }
+    dialog.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); gmClose(); }
+    });
+
+    if (!window.GMModals) window.GMModals = {};
+    window.GMModals[modalId] = { open: gmOpen, close: gmClose, el: dialog };
+  })();
+})();</script> <dialog class="gm-modal" id="providerModal" data-close-overlay="true" style="--gm-modal-maxw:36rem" data-astro-cid-hrybwmjy> <div class="gm-modal__backdrop" data-astro-cid-hrybwmjy></div> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>Create Provider in Bifrost</h3> <button type="button" class="gm-modal__close" aria-label="Close" data-modal-close data-astro-cid-hrybwmjy> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-hrybwmjy><line x1="18" y1="6" x2="6" y2="18" data-astro-cid-hrybwmjy></line><line x1="6" y1="6" x2="18" y2="18" data-astro-cid-hrybwmjy></line></svg> </button> </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <form id="providerForm" class="space-y-3"> <input type="text" id="bp-name" placeholder="Provider name" required class="input-field w-full"> <div class="flex gap-2 justify-end"> <button type="button" onclick="GMModals['providerModal'].close()" class="btn-ghost">Cancel</button> <button type="submit" class="btn-primary">Create</button> </div> </form>  </div> </div> </dialog>  <script>(function(){const modalId = "providerModal";
+
+  (function initModal() {
+    const dialog = document.getElementById(modalId);
+    if (!dialog) return;
+    const closeBtn = dialog.querySelector('[data-modal-close]');
+    const closeOverlay = dialog.dataset.closeOverlay === 'true';
+
+    function gmOpen() {
+      if (!dialog.open) dialog.showModal();
+      const focusable = dialog.querySelector('input, textarea, select, button:not([data-modal-close]), [href]');
+      if (focusable) focusable.focus();
+    }
+    function gmClose() { if (dialog.open) dialog.close(); }
+
+    if (closeBtn) closeBtn.addEventListener('click', gmClose);
+    if (closeOverlay) {
+      dialog.addEventListener('click', (e) => {
+        const rect = dialog.querySelector('.gm-modal__panel').getBoundingClientRect();
+        if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+          gmClose();
+        }
+      });
+    }
+    dialog.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); gmClose(); }
+    });
+
+    if (!window.GMModals) window.GMModals = {};
+    window.GMModals[modalId] = { open: gmOpen, close: gmClose, el: dialog };
+  })();
+})();</script> <dialog class="gm-modal" id="keyModal" data-close-overlay="true" style="--gm-modal-maxw:48rem" data-astro-cid-hrybwmjy> <div class="gm-modal__backdrop" data-astro-cid-hrybwmjy></div> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>Create Key in Bifrost</h3> <button type="button" class="gm-modal__close" aria-label="Close" data-modal-close data-astro-cid-hrybwmjy> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-hrybwmjy><line x1="18" y1="6" x2="6" y2="18" data-astro-cid-hrybwmjy></line><line x1="6" y1="6" x2="18" y2="18" data-astro-cid-hrybwmjy></line></svg> </button> </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <form id="keyForm" class="space-y-3"> <select id="bk-provider" class="input-field w-full"> <option value="">Select provider...</option> </select> <input type="text" id="bk-key-name" placeholder="Key name" required class="input-field w-full"> <input type="password" id="bk-key-value" placeholder="API Key value" required class="input-field w-full"> <input type="text" id="bk-models" placeholder="Models (comma-separated, or * for all)" value="*" class="input-field w-full"> <div class="flex gap-2 justify-end"> <button type="button" onclick="GMModals['keyModal'].close()" class="btn-ghost">Cancel</button> <button type="submit" class="btn-primary">Create</button> </div> </form>  </div> </div> </dialog>  <script>(function(){const modalId = "keyModal";
+
+  (function initModal() {
+    const dialog = document.getElementById(modalId);
+    if (!dialog) return;
+    const closeBtn = dialog.querySelector('[data-modal-close]');
+    const closeOverlay = dialog.dataset.closeOverlay === 'true';
+
+    function gmOpen() {
+      if (!dialog.open) dialog.showModal();
+      const focusable = dialog.querySelector('input, textarea, select, button:not([data-modal-close]), [href]');
+      if (focusable) focusable.focus();
+    }
+    function gmClose() { if (dialog.open) dialog.close(); }
+
+    if (closeBtn) closeBtn.addEventListener('click', gmClose);
+    if (closeOverlay) {
+      dialog.addEventListener('click', (e) => {
+        const rect = dialog.querySelector('.gm-modal__panel').getBoundingClientRect();
+        if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+          gmClose();
+        }
+      });
+    }
+    dialog.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); gmClose(); }
+    });
+
+    if (!window.GMModals) window.GMModals = {};
+    window.GMModals[modalId] = { open: gmOpen, close: gmClose, el: dialog };
+  })();
+})();</script> <dialog class="gm-modal" id="confirmLLMModal" data-close-overlay="true" style="--gm-modal-maxw:28rem" data-astro-cid-hrybwmjy> <div class="gm-modal__backdrop" data-astro-cid-hrybwmjy></div> <div class="gm-modal__panel" role="document" data-astro-cid-hrybwmjy> <div class="gm-modal__header" data-astro-cid-hrybwmjy> <h3 class="gm-modal__title" data-astro-cid-hrybwmjy>Confirm</h3> <button type="button" class="gm-modal__close" aria-label="Close" data-modal-close data-astro-cid-hrybwmjy> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-hrybwmjy><line x1="18" y1="6" x2="6" y2="18" data-astro-cid-hrybwmjy></line><line x1="6" y1="6" x2="18" y2="18" data-astro-cid-hrybwmjy></line></svg> </button> </div> <div class="gm-modal__body" data-astro-cid-hrybwmjy>  <p id="confirmLLMMsg" class="mb-6 text-[var(--text-muted)]"></p> <div class="flex gap-2 justify-end"> <button type="button" onclick="closeConfirmLLM()" class="btn-ghost">Cancel</button> <button type="button" onclick="doDeleteLLM()" class="btn-danger">Delete</button> </div>  </div> </div> </dialog>  <script>(function(){const modalId = "confirmLLMModal";
+
+  (function initModal() {
+    const dialog = document.getElementById(modalId);
+    if (!dialog) return;
+    const closeBtn = dialog.querySelector('[data-modal-close]');
+    const closeOverlay = dialog.dataset.closeOverlay === 'true';
+
+    function gmOpen() {
+      if (!dialog.open) dialog.showModal();
+      const focusable = dialog.querySelector('input, textarea, select, button:not([data-modal-close]), [href]');
+      if (focusable) focusable.focus();
+    }
+    function gmClose() { if (dialog.open) dialog.close(); }
+
+    if (closeBtn) closeBtn.addEventListener('click', gmClose);
+    if (closeOverlay) {
+      dialog.addEventListener('click', (e) => {
+        const rect = dialog.querySelector('.gm-modal__panel').getBoundingClientRect();
+        if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+          gmClose();
+        }
+      });
+    }
+    dialog.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); gmClose(); }
+    });
+
+    if (!window.GMModals) window.GMModals = {};
+    window.GMModals[modalId] = { open: gmOpen, close: gmClose, el: dialog };
+  })();
+})();</script> <script>
+    let currentTab = 'llms';
+    let editingLLMId = null;
+    let pendingDeleteLLMId = null;
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('[id^="tab-"]').forEach(el => {
+        el.classList.remove('border-[var(--accent)]', 'text-[var(--accent)]');
+        el.classList.add('border-transparent', 'text-[var(--text-muted)]');
+      });
+      document.getElementById('tab-' + tab).classList.remove('border-transparent', 'text-[var(--text-muted)]');
+      document.getElementById('tab-' + tab).classList.add('border-[var(--accent)]', 'text-[var(--accent)]');
+
+      document.querySelectorAll('[id^="panel-"]').forEach(el => el.style.display = 'none');
+      document.getElementById('panel-' + tab).style.display = 'block';
+
+      if (tab === 'providers') loadProviders();
+      if (tab === 'playground') loadPlaygroundModels();
+    }
+
+    async function loadLLMs() {
+      try {
+        const res = await fetch('/api/v1/llm', { credentials: 'include' });
+        if (!res.ok) return;
+        const items = await res.json();
+        document.getElementById('llms-loading').style.display = 'none';
+        const tbody = document.getElementById('llms-list');
+        const empty = document.getElementById('llms-empty');
+        if (!items || items.length === 0) {
+          tbody.innerHTML = '';
+          empty.classList.remove('hidden');
+          document.getElementById('llms-table').style.display = 'none';
+          return;
+        }
+        empty.classList.add('hidden');
+        document.getElementById('llms-table').style.display = 'table';
+        tbody.innerHTML = items.map(l => `
+          <tr class="gm-table__tr">
+            <td class="gm-table__td font-medium">${l.name}</td>
+            <td class="gm-table__td"><span class="badge badge-info">${l.provider}</span></td>
+            <td class="gm-table__td text-xs text-[var(--text-muted)]">${l.model_name}</td>
+            <td class="gm-table__td">
+              <button onclick="toggleLLM('${l.id}', ${!l.enabled})" class="badge ${l.enabled ? 'badge-success' : 'badge-error'}">${l.enabled ? 'Active' : 'Inactive'}</button>
+            </td>
+            <td class="gm-table__td" style="text-align:right">
+              <button onclick="editLLM('${l.id}')" class="btn-sm btn-ghost" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x270E;</button>
+              <button onclick="promptDeleteLLM('${l.id}')" class="btn-sm btn-danger ml-1" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F5D1;</button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (e) {}
+    }
+
+    function showCreateModal() {
+      editingLLMId = null;
+      document.getElementById('llmForm').reset();
+      document.getElementById('llm-id').value = '';
+      GMModals['llmModal'].open();
+    }
+
+    async function editLLM(id) {
+      try {
+        const res = await fetch('/api/v1/llm/' + id, { credentials: 'include' });
+        if (!res.ok) return;
+        const l = await res.json();
+        editingLLMId = id;
+        document.getElementById('llm-id').value = id;
+        document.getElementById('llm-name').value = l.name;
+        document.getElementById('llm-provider').value = l.provider;
+        document.getElementById('llm-model-name').value = l.model_name;
+        document.getElementById('llm-base-url').value = l.base_url?.String || '';
+        document.getElementById('llm-api-key').value = l.api_key?.String || '';
+        document.getElementById('llm-max-input').value = l.max_input_tokens?.Int32 || '';
+        document.getElementById('llm-max-output').value = l.max_output_tokens?.Int32 || '';
+        document.getElementById('llm-temp').value = l.temperature?.Float64 || '';
+        document.getElementById('llm-enabled').checked = l.enabled;
+        GMModals['llmModal'].open();
+      } catch (e) {}
+    }
+
+    function promptDeleteLLM(id) {
+      pendingDeleteLLMId = id;
+      document.getElementById('confirmLLMMsg').textContent = 'Delete this LLM?';
+      GMModals['confirmLLMModal'].open();
+    }
+    function closeConfirmLLM() {
+      pendingDeleteLLMId = null;
+      GMModals['confirmLLMModal'].close();
+    }
+    async function doDeleteLLM() {
+      const id = pendingDeleteLLMId;
+      closeConfirmLLM();
+      if (!id) return;
+      try {
+        const res = await fetch('/api/v1/llm/' + id, { method: 'DELETE', credentials: 'include' });
+        if (res.ok) loadLLMs();
+        else if (res.status === 409) alert('Cannot delete: agents are using this LLM');
+      } catch (e) {}
+    }
+
+    async function toggleLLM(id, enabled) {
+      try {
+        await fetch('/api/v1/llm/' + id + '/enabled', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled }),
+          credentials: 'include'
+        });
+        loadLLMs();
+      } catch (e) {}
+    }
+
+    document.getElementById('llmForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = {
+        name: document.getElementById('llm-name').value,
+        provider: document.getElementById('llm-provider').value,
+        model_name: document.getElementById('llm-model-name').value,
+        base_url: document.getElementById('llm-base-url').value,
+        api_key: document.getElementById('llm-api-key').value,
+        enabled: document.getElementById('llm-enabled').checked,
+        max_input_tokens: parseInt(document.getElementById('llm-max-input').value) || 0,
+        max_output_tokens: parseInt(document.getElementById('llm-max-output').value) || 0,
+        temperature: parseFloat(document.getElementById('llm-temp').value) || 0,
+      };
+      const url = editingLLMId ? '/api/v1/llm/' + editingLLMId : '/api/v1/llm';
+      const method = editingLLMId ? 'PUT' : 'POST';
+      try {
+        const res = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          credentials: 'include'
+        });
+        if (res.ok) {
+          GMModals['llmModal'].close();
+          loadLLMs();
+        }
+      } catch (e) {}
+    });
+
+    async function loadProviders() {
+      try {
+        const [pRes, kRes] = await Promise.all([
+          fetch('/v1/providers', { credentials: 'include' }),
+          fetch('/v1/providers/keys', { credentials: 'include' })
+        ]);
+        const providers = pRes.ok ? await pRes.json() : [];
+        const keys = kRes.ok ? await kRes.json() : [];
+
+        const sel = document.getElementById('bk-provider');
+        sel.innerHTML = '<option value="">Select provider...</option>' +
+          providers.map(p => `<option value="${p.provider || p.name}">${p.provider || p.name}</option>`).join('');
+
+        const tbody = document.getElementById('providers-list');
+        tbody.innerHTML = providers.map(p => {
+          const pk = keys.filter(k => k.provider === (p.provider || p.name));
+          return `
+            <tr class="gm-table__tr">
+              <td class="gm-table__td font-medium">${p.provider || p.name}</td>
+              <td class="gm-table__td"><span class="badge badge-info">${p.kind || '-'}</span></td>
+              <td class="gm-table__td text-xs text-[var(--text-muted)]">${(p.models || []).length} models &#x00B7; ${pk.length} keys</td>
+              <td class="gm-table__td"><span class="badge ${p.enabled !== false ? 'badge-success' : 'badge-error'}">${p.enabled !== false ? 'Active' : 'Inactive'}</span></td>
+              <td class="gm-table__td" style="text-align:right">
+                <button onclick="deleteProvider('${p.provider || p.name}')" class="btn-sm btn-danger" style="padding:0.25rem 0.5rem;font-size:0.75rem;">&#x1F5D1;</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      } catch (e) {}
+    }
+
+    async function deleteProvider(name) {
+      if (!confirm('Delete provider ' + name + '?')) return;
+      try {
+        await fetch('/v1/providers/' + name, { method: 'DELETE', credentials: 'include' });
+        loadProviders();
+      } catch (e) {}
+    }
+
+    document.getElementById('providerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('bp-name').value;
+      try {
+        const res = await fetch('/v1/providers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provider: name }),
+          credentials: 'include'
+        });
+        if (res.ok) {
+          GMModals['providerModal'].close();
+          document.getElementById('providerForm').reset();
+          loadProviders();
+        }
+      } catch (e) {}
+    });
+
+    document.getElementById('keyForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const provider = document.getElementById('bk-provider').value;
+      const models = document.getElementById('bk-models').value.split(',').map(s => s.trim());
+      const body = {
+        id: crypto.randomUUID(),
+        name: document.getElementById('bk-key-name').value,
+        value: { value: document.getElementById('bk-key-value').value, env_var: '', from_env: false },
+        models: models,
+        enabled: true
+      };
+      try {
+        const res = await fetch('/v1/providers/' + provider + '/keys', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          credentials: 'include'
+        });
+        if (res.ok) {
+          GMModals['keyModal'].close();
+          document.getElementById('keyForm').reset();
+          loadProviders();
+        }
+      } catch (e) {}
+    });
+
+    async function loadPlaygroundModels() {
+      try {
+        const res = await fetch('/v1/models', { credentials: 'include' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const models = data.data || [];
+        const sel = document.getElementById('pg-model');
+        sel.innerHTML = '<option value="">Select a model...</option>' +
+          models.map(m => `<option value="${m.id}">${m.id}</option>`).join('');
+      } catch (e) {}
+    }
+
+    function pgClear() {
+      document.getElementById('pg-messages').innerHTML = '<div class="text-center text-[var(--text-muted)] py-8 text-sm">Chat cleared. Select a model and type your message.</div>';
+    }
+
+    async function pgSend() {
+      const input = document.getElementById('pg-input');
+      const model = document.getElementById('pg-model').value;
+      const text = input.value.trim();
+      if (!text || !model) return;
+
+      const system = document.getElementById('pg-system').value;
+      const stream = document.getElementById('pg-stream').checked;
+
+      const area = document.getElementById('pg-messages');
+      if (area.querySelector('.text-center')) area.innerHTML = '';
+
+      area.insertAdjacentHTML('beforeend', renderPGMsg('user', text));
+      area.scrollTop = area.scrollHeight;
+      input.value = '';
+
+      const messages = [];
+      if (system) messages.push({ role: 'system', content: system });
+      messages.push({ role: 'user', content: text });
+
+      const loadingId = 'pg-loading-' + Date.now();
+      area.insertAdjacentHTML('beforeend', `<div class="flex justify-start" id="${loadingId}"><div class="px-3 py-2 rounded-lg text-sm bg-[var(--surface)] border border-[var(--border)]"><span class="animate-pulse">&#x258C;</span> Thinking...</div></div>`);
+      area.scrollTop = area.scrollHeight;
+
+      try {
+        const res = await fetch('/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model, messages, stream }),
+          credentials: 'include'
+        });
+
+        document.getElementById(loadingId)?.remove();
+
+        if (!res.ok) {
+          area.insertAdjacentHTML('beforeend', renderPGMsg('assistant', 'Error: ' + res.status));
+          area.scrollTop = area.scrollHeight;
+          return;
+        }
+
+        if (stream) {
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = '';
+          let msgDiv = null;
+
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop();
+            for (const line of lines) {
+              if (!line.startsWith('data: ')) continue;
+              const data = line.slice(6);
+              if (data === '[DONE]') continue;
+              try {
+                const chunk = JSON.parse(data);
+                const content = chunk.choices?.[0]?.delta?.content || '';
+                if (!msgDiv) {
+                  area.insertAdjacentHTML('beforeend', `<div class="flex justify-start" id="pg-stream-msg"><div class="px-3 py-2 rounded-lg text-sm bg-[var(--surface)] border border-[var(--border)]" style="white-space:pre-wrap;"></div></div>`);
+                  msgDiv = area.lastElementChild.querySelector('div');
+                }
+                msgDiv.textContent += content;
+                area.scrollTop = area.scrollHeight;
+              } catch (e) {}
+            }
+          }
+        } else {
+          const data = await res.json();
+          const content = data.choices?.[0]?.message?.content || '(no response)';
+          area.insertAdjacentHTML('beforeend', renderPGMsg('assistant', content));
+          area.scrollTop = area.scrollHeight;
+        }
+      } catch (e) {
+        document.getElementById(loadingId)?.remove();
+        area.insertAdjacentHTML('beforeend', renderPGMsg('assistant', 'Connection error'));
+        area.scrollTop = area.scrollHeight;
+      }
+    }
+
+    function renderPGMsg(role, content) {
+      const isUser = role === 'user';
+      return `<div class="flex ${isUser ? 'justify-end' : 'justify-start'}"><div class="max-w-[80%] px-3 py-2 rounded-lg text-sm ${isUser ? 'bg-[var(--accent)] text-white' : 'bg-[var(--surface)] border border-[var(--border)]'}" style="white-space:pre-wrap;">${escapeHtml(content)}</div></div>`;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    document.getElementById('pg-input').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        pgSend();
+      }
+    });
+
+    loadLLMs();
+  </script>   </main> </div> </div> <script>function toggleTheme() {
+  const html = document.documentElement;
+  const current = html.getAttribute('data-theme') || 'dark';
+  const next = current === 'dark' ? 'light' : 'dark';
+  html.setAttribute('data-theme', next);
+  localStorage.setItem('gratia-mesh-theme', next);
+  const moon = document.getElementById('theme-icon-moon');
+  const sun = document.getElementById('theme-icon-sun');
+  if (moon && sun) {
+    moon.style.display = next === 'dark' ? '' : 'none';
+    sun.style.display = next === 'light' ? '' : 'none';
+  }
+}
+
+(function initTheme() {
+  const saved = localStorage.getItem('gratia-mesh-theme');
+  if (saved) {
+    document.documentElement.setAttribute('data-theme', saved);
+    const moon = document.getElementById('theme-icon-moon');
+    const sun = document.getElementById('theme-icon-sun');
+    if (moon && sun) {
+      moon.style.display = saved === 'dark' ? '' : 'none';
+      sun.style.display = saved === 'light' ? '' : 'none';
+    }
+  }
+})();
+
+function toggleSidebar() {
+  const sidebar = document.getElementById('sidebar');
+  const overlay = document.getElementById('overlay');
+  sidebar?.classList.toggle('gm-sidebar--open');
+  overlay?.classList.toggle('gm-overlay--visible');
+}
+
+async function logout() {
+  await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' });
+  window.location.href = '/login';
+}
+
+async function loadUser() {
+  try {
+    const res = await fetch('/api/v1/auth/me', { credentials: 'include' });
+    if (res.ok) {
+      const data = await res.json();
+      const name = data.name || data.email || 'User';
+      const nameEl = document.getElementById('user-name');
+      const avatarEl = document.getElementById('user-avatar');
+      if (nameEl) nameEl.textContent = name;
+      if (avatarEl) avatarEl.textContent = name.charAt(0).toUpperCase();
+    }
+  } catch (_e) {
+    /* ignore */
+  }
+}
+
+async function updateDLQBadge() {
+  try {
+    const res = await fetch('/api/v1/admin/dlq?limit=1', { credentials: 'include' });
+    if (!res.ok) return;
+    const data = await res.json();
+    const badge = document.getElementById('dlq-badge');
+    if (!badge) return;
+    const count = data.total || 0;
+    if (count > 0) {
+      badge.textContent = count > 99 ? '99+' : String(count);
+      badge.style.display = 'inline';
+    } else {
+      badge.style.display = 'none';
+    }
+  } catch (_e) {
+    /* ignore */
+  }
+}
+
+function applyI18n() {
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    const key = el.getAttribute('data-i18n');
+    const val = window.t(key);
+    if (val !== key) el.textContent = val;
+  });
+}
+
+loadUser();
+updateDLQBadge();
+setInterval(updateDLQBadge, 30000);
+applyI18n();
+</script> <div id="toast-stack" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full"></div> <style>
+  .gm-toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-lg);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    animation: toastIn 0.2s var(--ease-enter);
+    position: relative;
+    overflow: hidden;
+  }
+  .gm-toast--success { border-left: 3px solid var(--gm-success); }
+  .gm-toast--error   { border-left: 3px solid var(--gm-error); }
+  .gm-toast--warning { border-left: 3px solid var(--gm-core-amber); }
+  .gm-toast--info    { border-left: 3px solid var(--gm-mesh-teal); }
+  .gm-toast__progress {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 2px;
+    background: var(--accent);
+    opacity: 0.5;
+    transition: width linear;
+  }
+  .gm-toast__icon {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.875rem;
+  }
+  .gm-toast__close {
+    flex-shrink: 0;
+    margin-left: auto;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1rem;
+    cursor: pointer;
+    padding: 0;
+    line-height: 1;
+    opacity: 0.6;
+    transition: opacity 0.15s;
+  }
+  .gm-toast__close:hover { opacity: 1; }
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateX(1rem); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes toastOut {
+    from { opacity: 1; transform: translateX(0); }
+    to   { opacity: 0; transform: translateX(1rem); }
+  }
+  .gm-toast--out {
+    animation: toastOut 0.2s var(--ease-exit) forwards;
+  }
+</style> <script>
+(function() {
+  const stack = document.getElementById('toast-stack');
+  const MAX_TOASTS = 5;
+
+  window.gmToast = function({ message, type = 'info', duration = 4000 }) {
+    if (!stack) return;
+    // Remove oldest if max reached
+    while (stack.children.length >= MAX_TOASTS) {
+      stack.removeChild(stack.firstChild);
+    }
+
+    const toast = document.createElement('div');
+    toast.className = 'gm-toast gm-toast--' + type;
+
+    const icons = { success: '✓', error: '✕', warning: '⚠', info: 'ℹ' };
+
+    toast.innerHTML = `
+      <span class="gm-toast__icon">${icons[type] || icons.info}</span>
+      <span style="flex:1;min-width:0;">${message}</span>
+      <button class="gm-toast__close" onclick="this.parentElement.remove()">×</button>
+      <div class="gm-toast__progress" style="width:100%"></div>
+    `;
+
+    stack.appendChild(toast);
+
+    const progress = toast.querySelector('.gm-toast__progress');
+    if (progress && duration > 0) {
+      requestAnimationFrame(() => {
+        progress.style.transition = `width ${duration}ms linear`;
+        progress.style.width = '0%';
+      });
+    }
+
+    setTimeout(() => {
+      toast.classList.add('gm-toast--out');
+      setTimeout(() => toast.remove(), 200);
+    }, duration);
+  };
+})();
+</script> <dialog id="app-confirm-dialog" class="gm-modal-dialog" style="width: min(92vw, 28rem);" data-testid="app-confirm-dialog"> <div class="p-5"> <h3 id="app-confirm-title" class="gm-modal-title text-base">Confirm</h3> <p id="app-confirm-message" class="text-sm mt-2 text-muted-foreground"></p> <div class="flex justify-end gap-2 mt-5"> <button type="button" id="app-confirm-cancel" class="btn btn-ghost btn-sm">Cancel</button> <button type="button" id="app-confirm-ok" class="btn btn-primary btn-sm">Confirm</button> </div> </div> </dialog> <script>
+(function() {
+  const dialog = document.getElementById('app-confirm-dialog');
+  const titleEl = document.getElementById('app-confirm-title');
+  const msgEl = document.getElementById('app-confirm-message');
+  const okBtn = document.getElementById('app-confirm-ok');
+  const cancelBtn = document.getElementById('app-confirm-cancel');
+  let resolveFn = null;
+
+  window.gmConfirm = function({ message, title = 'Confirm', confirmText = 'Confirm', cancelText = 'Cancel', danger = false }) {
+    return new Promise((resolve) => {
+      resolveFn = resolve;
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      okBtn.textContent = confirmText;
+      cancelBtn.textContent = cancelText;
+      okBtn.className = danger ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
+      dialog.showModal();
+    });
+  };
+
+  okBtn.addEventListener('click', () => {
+    dialog.close();
+    if (resolveFn) { resolveFn(true); resolveFn = null; }
+  });
+
+  cancelBtn.addEventListener('click', () => {
+    dialog.close();
+    if (resolveFn) { resolveFn(false); resolveFn = null; }
+  });
+
+  dialog.addEventListener('close', () => {
+    if (resolveFn) { resolveFn(false); resolveFn = null; }
+  });
+
+  dialog.addEventListener('click', (e) => {
+    const rect = dialog.getBoundingClientRect();
+    if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+      dialog.close();
+      if (resolveFn) { resolveFn(false); resolveFn = null; }
+    }
+  });
+})();
+</script> </body></html>

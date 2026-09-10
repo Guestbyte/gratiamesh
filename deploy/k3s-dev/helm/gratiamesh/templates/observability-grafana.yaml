@@ -1,0 +1,723 @@
+{{- if and .Values.observability.enabled (eq (.Values.observability.mode | default "bundled") "bundled") }}
+{{- if not .Values.observability.postgres.password }}
+{{- fail "observability.enabled=true requires observability.postgres.password (Grafana PG RO user)" }}
+{{- end }}
+{{- $pgHost := printf "%s-postgres" (include "gratiamesh.fullname" .) }}
+{{- $pgUser := .Values.observability.postgres.username | default "gratiamesh_grafana" }}
+{{- $pgDB := .Values.observability.postgres.database | default .Values.postgres.auth.database | default "gratiamesh" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-grafana-datasources
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: observability
+data:
+  datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        access: proxy
+        uid: prometheus
+        url: http://{{ include "gratiamesh.fullname" . }}-prometheus:9090
+        isDefault: true
+        editable: false
+      - name: GratiaMesh PG
+        type: grafana-postgresql-datasource
+        access: proxy
+        uid: gratiamesh-pg
+        url: {{ $pgHost }}:5432
+        user: {{ $pgUser }}
+        editable: false
+        jsonData:
+          database: {{ $pgDB }}
+          sslmode: disable
+          maxOpenConns: {{ .Values.observability.postgres.maxOpenConns | default 4 }}
+          maxIdleConns: {{ .Values.observability.postgres.maxIdleConns | default 2 }}
+          connMaxLifetime: 300
+          postgresVersion: 1800
+          timescaledb: false
+        secureJsonData:
+          password: ${GF_POSTGRES_PASSWORD}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-grafana-pg-bootstrap
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: observability
+data:
+  bootstrap.sh: |
+    #!/bin/bash
+    set -euo pipefail
+    echo "[grafana-pg] waiting for postgres..."
+    until psql -h "$PGHOST" -U "$PGADMIN_USER" -d "$PGDATABASE" -c 'SELECT 1' >/dev/null 2>&1; do
+      sleep 2
+    done
+    echo "[grafana-pg] waiting for gratia_metrics schema (API migration 00082)..."
+    until psql -h "$PGHOST" -U "$PGADMIN_USER" -d "$PGDATABASE" -tAc \
+      "SELECT 1 FROM information_schema.schemata WHERE schema_name='gratia_metrics'" | grep -q 1; do
+      sleep 5
+    done
+    echo "[grafana-pg] ensuring role + grants..."
+    PASS_ESC=${GF_POSTGRES_PASSWORD//\'/\'\'}
+    psql -h "$PGHOST" -U "$PGADMIN_USER" -d "$PGDATABASE" -v ON_ERROR_STOP=1 \
+      -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${GF_PG_USER}') THEN EXECUTE format('CREATE ROLE %I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT', '${GF_PG_USER}'); END IF; END \$\$;" \
+      -c "ALTER ROLE \"${GF_PG_USER}\" WITH PASSWORD '${PASS_ESC}';" \
+      -c "GRANT USAGE ON SCHEMA gratia_metrics TO \"${GF_PG_USER}\";" \
+      -c "GRANT SELECT ON ALL TABLES IN SCHEMA gratia_metrics TO \"${GF_PG_USER}\";" \
+      -c "ALTER DEFAULT PRIVILEGES IN SCHEMA gratia_metrics GRANT SELECT ON TABLES TO \"${GF_PG_USER}\";"
+    echo "[grafana-pg] ok"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-grafana-dashboards-provider
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: observability
+data:
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: gratiamesh-official
+        orgId: 1
+        # Single folder + stable UID (avoid nested "GratiaMesh/Official" duplicates
+        # that push Official dashboards past the Dashboards page size).
+        folder: Official
+        folderUid: gratiamesh-official
+        type: file
+        disableDeletion: false
+        updateIntervalSeconds: 30
+        # Official = file is source of truth (new installs + upgrades overwrite UI edits).
+        allowUiUpdates: false
+        options:
+          path: /var/lib/grafana/dashboards/official
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-grafana-dashboards
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: observability
+data:
+  overview.json: |
+{{ .Files.Get "files/observability/dashboards/overview.json" | indent 4 }}
+  ciso.json: |
+{{ .Files.Get "files/observability/dashboards/ciso.json" | indent 4 }}
+  finops.json: |
+{{ .Files.Get "files/observability/dashboards/finops.json" | indent 4 }}
+  education.json: |
+{{ .Files.Get "files/observability/dashboards/education.json" | indent 4 }}
+  data-engineer.json: |
+{{ .Files.Get "files/observability/dashboards/data-engineer.json" | indent 4 }}
+  agent.json: |
+{{ .Files.Get "files/observability/dashboards/agent.json" | indent 4 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-grafana-alerting
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: observability
+data:
+  rules.yaml: |
+    apiVersion: 1
+    groups:
+      - orgId: 1
+        name: gratiamesh-platform-health
+        folder: GratiaMesh / Official
+        interval: 1m
+        rules:
+          - uid: gm-memory-high
+            title: GratiaMeshMemoryHigh
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange: { from: 300, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: max(gratia_memory_alloc_bytes) > 536870912
+                  instant: true
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+              - refId: B
+                datasourceUid: __expr__
+                model:
+                  type: reduce
+                  expression: A
+                  reducer: last
+                  conditions: []
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  type: threshold
+                  expression: B
+                  conditions:
+                    - evaluator: { type: gt, params: [0] }
+                      operator: { type: and }
+                      query: { params: [C] }
+                      reducer: { type: last, params: [] }
+                      type: query
+            noDataState: OK
+            execErrState: Error
+            for: 5m
+            annotations:
+              summary: GratiaMesh memory allocation above 512Mi
+            labels:
+              severity: warning
+              source: gratiamesh-official
+          - uid: gm-jobs-pending
+            title: GratiaMeshJobsPendingHigh
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange: { from: 600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: sum(background_jobs_pending) > 50
+                  instant: true
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+              - refId: B
+                datasourceUid: __expr__
+                model:
+                  type: reduce
+                  expression: A
+                  reducer: last
+                  conditions: []
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  type: threshold
+                  expression: B
+                  conditions:
+                    - evaluator: { type: gt, params: [0] }
+                      operator: { type: and }
+                      query: { params: [C] }
+                      reducer: { type: last, params: [] }
+                      type: query
+            noDataState: OK
+            execErrState: Error
+            for: 10m
+            annotations:
+              summary: GratiaMesh pending background jobs above 50
+            labels:
+              severity: warning
+              source: gratiamesh-official
+          - uid: gm-embed-coverage-low
+            title: GratiaMeshEmbeddingCoverageLow
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange: { from: 600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: max(gratia_knowledge_embedding_coverage) < 0.85 and max(gratia_knowledge_chunks_total) > 0
+                  instant: true
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+              - refId: B
+                datasourceUid: __expr__
+                model:
+                  type: reduce
+                  expression: A
+                  reducer: last
+                  conditions: []
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  type: threshold
+                  expression: B
+                  conditions:
+                    - evaluator: { type: gt, params: [0] }
+                      operator: { type: and }
+                      query: { params: [C] }
+                      reducer: { type: last, params: [] }
+                      type: query
+            noDataState: OK
+            execErrState: Error
+            for: 15m
+            annotations:
+              summary: Knowledge embedding coverage below 85%
+            labels:
+              severity: warning
+              source: gratiamesh-official
+          - uid: gm-ingest-fail-spike
+            title: GratiaMeshIngestFailSpike
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange: { from: 600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: sum(rate(gratia_failed_jobs_total{kind=~"Ingest.*|Sync.*|Reindex.*"}[5m])) > 0.05
+                  instant: true
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+              - refId: B
+                datasourceUid: __expr__
+                model:
+                  type: reduce
+                  expression: A
+                  reducer: last
+                  conditions: []
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  type: threshold
+                  expression: B
+                  conditions:
+                    - evaluator: { type: gt, params: [0] }
+                      operator: { type: and }
+                      query: { params: [C] }
+                      reducer: { type: last, params: [] }
+                      type: query
+            noDataState: OK
+            execErrState: Error
+            for: 10m
+            annotations:
+              summary: Data ingest/sync/reindex jobs failing into DLQ
+            labels:
+              severity: warning
+              source: gratiamesh-official
+          - uid: gm-high-error-rate
+            title: GratiaMeshHighErrorRate
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange: { from: 300, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: sum(rate(gratia_http_requests_total{status=~"5.."}[5m])) > 0.1
+                  instant: true
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+              - refId: B
+                datasourceUid: __expr__
+                model:
+                  type: reduce
+                  expression: A
+                  reducer: last
+                  conditions: []
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  type: threshold
+                  expression: B
+                  conditions:
+                    - evaluator: { type: gt, params: [0] }
+                      operator: { type: and }
+                      query: { params: [C] }
+                      reducer: { type: last, params: [] }
+                      type: query
+            noDataState: OK
+            execErrState: Error
+            for: 2m
+            annotations:
+              summary: HTTP 5xx rate above 0.1 req/s (platform health)
+            labels:
+              severity: warning
+              source: gratiamesh-official
+          - uid: gm-dlq-growing
+            title: GratiaMeshDLQGrowing
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange: { from: 600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: sum(gratia_failed_jobs_total) > 50
+                  instant: true
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+              - refId: B
+                datasourceUid: __expr__
+                model:
+                  type: reduce
+                  expression: A
+                  reducer: last
+                  conditions: []
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  type: threshold
+                  expression: B
+                  conditions:
+                    - evaluator: { type: gt, params: [0] }
+                      operator: { type: and }
+                      query: { params: [C] }
+                      reducer: { type: last, params: [] }
+                      type: query
+            noDataState: OK
+            execErrState: Error
+            for: 10m
+            annotations:
+              summary: Failed background jobs (DLQ counters) above 50
+            labels:
+              severity: warning
+              source: gratiamesh-official
+          - uid: gm-autoscaler-dry-run
+            title: GratiaMeshAutoscalerDryRunActive
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange: { from: 3600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: sum(gratiamesh_autoscaling_events_outcome_24h{result="dry_run"}) > 0
+                  instant: true
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+              - refId: B
+                datasourceUid: __expr__
+                model:
+                  type: reduce
+                  expression: A
+                  reducer: last
+                  conditions: []
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  type: threshold
+                  expression: B
+                  conditions:
+                    - evaluator: { type: gt, params: [0] }
+                      operator: { type: and }
+                      query: { params: [C] }
+                      reducer: { type: last, params: [] }
+                      type: query
+            noDataState: OK
+            execErrState: Error
+            for: 1h
+            annotations:
+              summary: Autoscaler dry-run events in last 24h (info — review before enabling apply)
+            labels:
+              severity: info
+              source: gratiamesh-official
+          - uid: gm-autoscaler-applied
+            title: GratiaMeshAutoscalerApplied
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange: { from: 900, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: sum(gratiamesh_autoscaling_events_outcome_24h{result="applied"}) > 5
+                  instant: true
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+              - refId: B
+                datasourceUid: __expr__
+                model:
+                  type: reduce
+                  expression: A
+                  reducer: last
+                  conditions: []
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  type: threshold
+                  expression: B
+                  conditions:
+                    - evaluator: { type: gt, params: [0] }
+                      operator: { type: and }
+                      query: { params: [C] }
+                      reducer: { type: last, params: [] }
+                      type: query
+            noDataState: OK
+            execErrState: Error
+            for: 15m
+            annotations:
+              summary: Autoscaler applied more than 5 scale events in 24h
+            labels:
+              severity: warning
+              source: gratiamesh-official
+          - uid: gm-db-size-high
+            title: GratiaMeshPostgresSizeHigh
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange: { from: 600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: max(gratia_pg_database_bytes) > 32212254720
+                  instant: true
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+              - refId: B
+                datasourceUid: __expr__
+                model:
+                  type: reduce
+                  expression: A
+                  reducer: last
+                  conditions: []
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  type: threshold
+                  expression: B
+                  conditions:
+                    - evaluator: { type: gt, params: [0] }
+                      operator: { type: and }
+                      query: { params: [C] }
+                      reducer: { type: last, params: [] }
+                      type: query
+            noDataState: OK
+            execErrState: Error
+            for: 30m
+            annotations:
+              summary: PostgreSQL database size above 30Gi
+            labels:
+              severity: warning
+              source: gratiamesh-official
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-grafana
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: observability
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: grafana
+  template:
+    metadata:
+      labels:
+        {{- include "gratiamesh.labels" . | nindent 8 }}
+        app.kubernetes.io/component: grafana
+    spec:
+      initContainers:
+        - name: pg-ro-bootstrap
+          image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/bash", "/scripts/bootstrap.sh"]
+          env:
+            - name: PGHOST
+              value: {{ $pgHost | quote }}
+            - name: PGDATABASE
+              value: {{ $pgDB | quote }}
+            - name: PGADMIN_USER
+              value: {{ .Values.postgres.auth.username | default "gratiamesh" | quote }}
+            - name: PGPASSWORD
+              value: {{ .Values.postgres.auth.password | default "gratiamesh" | quote }}
+            - name: GF_PG_USER
+              value: {{ $pgUser | quote }}
+            - name: GF_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gratiamesh.fullname" . }}-api-secret
+                  key: GF_POSTGRES_PASSWORD
+          volumeMounts:
+            - name: pg-bootstrap
+              mountPath: /scripts
+              readOnly: true
+        # Heal orphaned dashboard_provisioning rows (dashboard deleted but checksum row remains)
+        # so Official JSON from the ConfigMap is always re-imported on pod start / upgrade.
+        - name: provision-heal
+          image: alpine:3.20
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              apk add --no-cache sqlite >/dev/null
+              DB=/var/lib/grafana/grafana.db
+              if [ ! -f "$DB" ]; then
+                echo "[provision-heal] no grafana.db yet (fresh PVC) — ok"
+                exit 0
+              fi
+              # Orphan provisioning rows block re-import of Official JSON.
+              ORPHANS=$(sqlite3 "$DB" "SELECT count(*) FROM dashboard_provisioning WHERE dashboard_id NOT IN (SELECT id FROM dashboard);")
+              echo "[provision-heal] orphan provisioning rows: $ORPHANS"
+              sqlite3 "$DB" "DELETE FROM dashboard_provisioning WHERE dashboard_id NOT IN (SELECT id FROM dashboard);"
+              # Drop Official dashboards + provider rows so files re-import into folderUid=gratiamesh-official.
+              sqlite3 "$DB" "DELETE FROM dashboard_tag WHERE dashboard_id IN (SELECT id FROM dashboard WHERE uid LIKE 'gratiamesh-%' AND is_folder=0);"
+              sqlite3 "$DB" "DELETE FROM dashboard_version WHERE dashboard_id IN (SELECT id FROM dashboard WHERE uid LIKE 'gratiamesh-%' AND is_folder=0);"
+              sqlite3 "$DB" "DELETE FROM dashboard WHERE uid LIKE 'gratiamesh-%' AND is_folder=0;"
+              sqlite3 "$DB" "DELETE FROM dashboard_provisioning WHERE name='gratiamesh-official';"
+              # Drop ALL folders — Grafana recreates Official (folderUid=gratiamesh-official) on provision.
+              sqlite3 "$DB" "DELETE FROM dashboard_version WHERE dashboard_id IN (SELECT id FROM dashboard WHERE is_folder=1);"
+              sqlite3 "$DB" "DELETE FROM dashboard WHERE is_folder=1;"
+              sqlite3 "$DB" "DELETE FROM dashboard_version WHERE dashboard_id NOT IN (SELECT id FROM dashboard);"
+              echo "[provision-heal] ok — Grafana will re-provision Official into folderUid=gratiamesh-official"
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/grafana
+        # Keep Grafana admin password in sync with Helm Secret (values.observability.grafana.adminPassword).
+        - name: admin-pass-sync
+          image: "{{ .Values.observability.grafana.image.repository }}:{{ .Values.observability.grafana.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              DB=/var/lib/grafana/grafana.db
+              if [ ! -f "$DB" ]; then
+                echo "[admin-pass-sync] fresh PVC — Grafana will create admin from GF_SECURITY_ADMIN_PASSWORD"
+                exit 0
+              fi
+              if [ -z "${GF_SECURITY_ADMIN_PASSWORD:-}" ]; then
+                echo "[admin-pass-sync] empty password — skip"
+                exit 0
+              fi
+              grafana cli --homepath /usr/share/grafana admin reset-admin-password "$GF_SECURITY_ADMIN_PASSWORD"
+              echo "[admin-pass-sync] admin password synced from Secret"
+          env:
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gratiamesh.fullname" . }}-api-secret
+                  key: GF_SECURITY_ADMIN_PASSWORD
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/grafana
+      containers:
+        - name: grafana
+          image: "{{ .Values.observability.grafana.image.repository }}:{{ .Values.observability.grafana.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: GF_SECURITY_ADMIN_USER
+              value: {{ .Values.observability.grafana.adminUser | default "admin" | quote }}
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gratiamesh.fullname" . }}-api-secret
+                  key: GF_SECURITY_ADMIN_PASSWORD
+            - name: GF_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gratiamesh.fullname" . }}-api-secret
+                  key: GF_POSTGRES_PASSWORD
+            - name: GF_USERS_ALLOW_SIGN_UP
+              value: "false"
+            - name: GF_SERVER_ROOT_URL
+              value: {{ .Values.observability.grafana.publicURL | quote }}
+            - name: GF_AUTH_ANONYMOUS_ENABLED
+              value: "false"
+            - name: GF_UNIFIED_ALERTING_ENABLED
+              value: "true"
+          ports:
+            - name: http
+              containerPort: 3000
+          volumeMounts:
+            - name: datasources
+              mountPath: /etc/grafana/provisioning/datasources
+            - name: dashboards-provider
+              mountPath: /etc/grafana/provisioning/dashboards
+            - name: dashboards
+              mountPath: /var/lib/grafana/dashboards/official
+            - name: alerting
+              mountPath: /etc/grafana/provisioning/alerting
+            - name: data
+              mountPath: /var/lib/grafana
+          resources:
+            {{- toYaml .Values.observability.grafana.resources | nindent 12 }}
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 20
+      volumes:
+        - name: pg-bootstrap
+          configMap:
+            name: {{ include "gratiamesh.fullname" . }}-grafana-pg-bootstrap
+            defaultMode: 0755
+        - name: datasources
+          configMap:
+            name: {{ include "gratiamesh.fullname" . }}-grafana-datasources
+        - name: dashboards-provider
+          configMap:
+            name: {{ include "gratiamesh.fullname" . }}-grafana-dashboards-provider
+        - name: dashboards
+          configMap:
+            name: {{ include "gratiamesh.fullname" . }}-grafana-dashboards
+        - name: alerting
+          configMap:
+            name: {{ include "gratiamesh.fullname" . }}-grafana-alerting
+        - name: data
+          {{- if .Values.observability.grafana.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "gratiamesh.fullname" . }}-grafana
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+{{- if .Values.observability.grafana.persistence.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-grafana
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: observability
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: {{ .Values.observability.grafana.persistence.size | default "2Gi" }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-grafana
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: observability
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: grafana
+---
+{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-grafana
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: observability
+  annotations:
+    {{- toYaml .Values.ingress.annotations | nindent 4 }}
+spec:
+  ingressClassName: {{ .Values.ingress.className | default "traefik" }}
+  {{- if .Values.ingress.tls }}
+  tls:
+    {{- toYaml .Values.ingress.tls | nindent 4 }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.observability.grafana.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "gratiamesh.fullname" . }}-grafana
+                port:
+                  number: 3000
+{{- end }}
+{{- end }}

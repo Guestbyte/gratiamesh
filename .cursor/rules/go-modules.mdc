@@ -1,0 +1,58 @@
+---
+description: Go modules and dependency management best practices
+globs: **/*.go
+alwaysApply: false
+---
+
+# Go Modules: gestión de dependencias
+
+Aplica al backend Go (`gratia-backend/go.mod`).
+
+## `go mod tidy` siempre tras tocar imports
+
+Tras añadir, mover o eliminar un import, ejecutar `go mod tidy` (o `make go-mod-tidy`) para limpiar dependencias no usadas y sincronizar `go.sum`. No dejes en `go.mod` requires que nadie importa.
+
+```bash
+# ✅ BIEN — tras añadir/quitar un import
+cd gratia-backend && go mod tidy
+
+# o vía Makefile
+make go-mod-tidy
+```
+
+## Pinear versiones específicas
+
+Nunca uses `latest` ni etiquetas móviles (`master`, `main`) en `go.mod`. Pin a una versión semántica concreta o a un commit hash (pseudo-versión).
+
+```go
+// ✅ BIEN — versión semántica explícita
+require github.com/aws/aws-sdk-go-v2 v1.41.7
+
+// ❌ EVITAR
+require github.com/aws/aws-sdk-go-v2 latest
+require github.com/aws/aws-sdk-go-v2 master
+```
+
+Para añadir una dependencia con versión concreta:
+
+```bash
+go get github.com/foo/bar@v1.2.3
+```
+
+## Actualizar dependencias periódicamente
+
+Revisa actualizaciones para incorporar fixes de seguridad y rendimiento. Hazlo en PRs aislados, no junto a cambios de producto.
+
+```bash
+go list -u -m all                  # ver qué tiene update disponible
+go get -u ./...                    # subir todo a la última minor/patch
+go get -u=patch ./...              # sólo patches (más seguro)
+go mod tidy
+```
+
+## Reglas adicionales
+
+- No commitees `vendor/` salvo que el proyecto lo requiera explícitamente.
+- `go.sum` siempre se commitea; no lo edites a mano.
+- Si añades una dep nueva, justifícalo brevemente en el PR (qué resuelve, alternativas descartadas).
+- Evita forks privados sin necesidad; si es imprescindible, documenta el porqué en un ADR.

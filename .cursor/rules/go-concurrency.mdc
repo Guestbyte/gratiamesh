@@ -1,0 +1,115 @@
+---
+description: Go concurrency - goroutines, channels and safety patterns
+globs: **/*.go
+alwaysApply: false
+---
+
+# Go: concurrencia
+
+Las goroutines son baratas (~2 KB de stack inicial), pero **no son gratis**: cada una es un canal potencial de leak, deadlock o panic que mata el proceso.
+
+## Lanza goroutines con propósito claro
+
+Cada `go func()` debe responder a tres preguntas:
+
+1. **¿Cuándo termina?** (deadline, `ctx`, canal de stop)
+2. **¿Quién recoge errores?** (canal, `errgroup`, log)
+3. **¿Qué pasa si paniquea?** (`defer recover`, ver `go-errors.mdc`)
+
+```go
+// ✅ BIEN — ctx + recover + error reportado
+func (s *Server) handleJob(ctx context.Context, job Job) {
+    go func() {
+        defer func() {
+            if r := recover(); r != nil {
+                log.Error("panic en job", "id", job.ID, "recover", r)
+            }
+        }()
+        if err := s.run(ctx, job); err != nil {
+            log.Error("job failed", "id", job.ID, "err", err)
+        }
+    }()
+}
+
+// ❌ EVITAR — fire-and-forget sin contexto ni recover
+go doStuff()
+```
+
+## `errgroup` para fan-out con cancelación
+
+Cuando lanzas N tareas paralelas y necesitas el primer error que cancela el resto, usa `golang.org/x/sync/errgroup`.
+
+```go
+g, ctx := errgroup.WithContext(ctx)
+for _, item := range items {
+    item := item // captura local (Go < 1.22)
+    g.Go(func() error {
+        return process(ctx, item)
+    })
+}
+if err := g.Wait(); err != nil {
+    return fmt.Errorf("batch process: %w", err)
+}
+```
+
+## Sincronización: canales primero, mutex cuando toque
+
+- **Canal**: comunicar entre goroutines, señalar eventos, productor/consumidor.
+- **Mutex** (`sync.Mutex` / `sync.RWMutex`): proteger estado compartido leído/escrito en sitio.
+- **`sync.Once`**: inicialización idempotente (singletons de cliente HTTP, etc.).
+
+```go
+// ✅ BIEN — mutex con defer
+type Counter struct {
+    mu sync.Mutex
+    n  int
+}
+
+func (c *Counter) Inc() {
+    c.mu.Lock()
+    defer c.mu.Unlock()
+    c.n++
+}
+```
+
+Regla de oro: **"Don't communicate by sharing memory; share memory by communicating."**
+
+## Propaga `context.Context`
+
+Toda goroutine de larga vida (jobs, watchers, listeners) debe respetar un `ctx`. Sin esto, el shutdown del servidor cuelga.
+
+```go
+// ✅ BIEN
+for {
+    select {
+    case <-ctx.Done():
+        return ctx.Err()
+    case msg := <-ch:
+        handle(msg)
+    }
+}
+
+// ❌ EVITAR — loop infinito sin salida
+for {
+    msg := <-ch
+    handle(msg)
+}
+```
+
+## Pitfalls habituales
+
+- **Variable de loop capturada** (pre-Go 1.22): copia local con `i := i` antes de la goroutine.
+- **WaitGroup mal usado**: `wg.Add(n)` ANTES de lanzar las goroutines, `defer wg.Done()` dentro.
+- **Canal sin cerrar**: el productor cierra, el consumidor lee hasta el `ok==false`. No cierres un canal desde el consumidor.
+- **Fugas de goroutine**: si lanzas una goroutine que espera en un canal sin timeout y nadie envía, se queda viva para siempre.
+
+## Detecta race conditions
+
+Corre tests con el detector de race:
+
+```bash
+go test -race ./...
+make test-race   # si el Makefile lo expone
+```
+
+Toda PR que toca concurrencia debe pasar `-race`.

@@ -1,0 +1,76 @@
+---
+/** Global confirm — window.gmConfirm(); E2E: #app-confirm-ok / #app-confirm-cancel */
+---
+
+<dialog id="app-confirm-dialog" class="gm-modal-dialog" style="width: min(92vw, 28rem);" data-testid="app-confirm-dialog">
+  <div>
+    <h3 id="app-confirm-title" class="gm-modal-title">Confirm</h3>
+    <p id="app-confirm-message"></p>
+    <div class="gm-confirm-actions">
+      <button type="button" id="app-confirm-cancel" class="btn btn-ghost btn-sm">Cancel</button>
+      <button type="button" id="app-confirm-ok" class="btn btn-primary btn-sm">Confirm</button>
+    </div>
+  </div>
+</dialog>
+
+<script is:inline>
+(function() {
+  const dialog = document.getElementById('app-confirm-dialog');
+  const titleEl = document.getElementById('app-confirm-title');
+  const msgEl = document.getElementById('app-confirm-message');
+  const okBtn = document.getElementById('app-confirm-ok');
+  const cancelBtn = document.getElementById('app-confirm-cancel');
+  let resolveFn = null;
+
+  let dismissResult = false;
+
+  window.gmConfirm = function({ message, title = 'Confirm', confirmText = 'Confirm', cancelText = 'Cancel', danger = false, infoOnly = false }) {
+    return new Promise((resolve) => {
+      resolveFn = resolve;
+      dismissResult = !!infoOnly;
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      okBtn.textContent = infoOnly ? (confirmText === 'Confirm' ? 'OK' : confirmText) : confirmText;
+      cancelBtn.textContent = cancelText;
+      cancelBtn.hidden = !!infoOnly;
+      okBtn.className = danger ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
+      okBtn.setAttribute('data-variant', danger ? 'danger' : 'primary');
+      cancelBtn.className = 'btn btn-ghost btn-sm';
+      if (typeof closeAllOverlayModals === 'function') closeAllOverlayModals();
+      // Defer showModal so the originating click cannot light-dismiss the dialog
+      // (same-tick click coords are often outside the centered dialog).
+      requestAnimationFrame(() => {
+        if (!resolveFn) return;
+        try {
+          dialog.showModal();
+        } catch (_e) {
+          resolveFn(false);
+          resolveFn = null;
+        }
+      });
+    });
+  };
+
+  okBtn.addEventListener('click', () => {
+    dialog.close();
+    if (resolveFn) { resolveFn(true); resolveFn = null; }
+  });
+
+  cancelBtn.addEventListener('click', () => {
+    dialog.close();
+    if (resolveFn) { resolveFn(false); resolveFn = null; }
+  });
+
+  dialog.addEventListener('close', () => {
+    if (resolveFn) { resolveFn(dismissResult); resolveFn = null; }
+  });
+
+  dialog.addEventListener('click', (e) => {
+    const rect = dialog.getBoundingClientRect();
+    if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+      dialog.close();
+      if (resolveFn) { resolveFn(dismissResult); resolveFn = null; }
+    }
+  });
+})();
+</script>

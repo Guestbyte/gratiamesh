@@ -1,0 +1,12 @@
+order_id,order_date,customer_id,customer_name,category,amount_eur,status
+1001,2026-01-05,C-001,Ana Torres,Hardware,2399.40,paid
+1002,2026-01-12,C-002,Luis García,Servicios,1049.99,pending
+1003,2026-01-18,C-003,Marta Ruiz,Licencias,2850.00,paid
+1004,2026-02-02,C-001,Ana Torres,Servicios,450.00,cancelled
+1005,2026-02-09,C-002,Luis García,Hardware,1199.92,paid
+1006,2026-02-15,C-003,Marta Ruiz,Licencias,5250.00,paid
+1007,2026-02-22,C-004,Pedro Nova,Hardware,749.95,refunded
+1008,2026-03-01,C-001,Ana Torres,Licencias,2370.00,paid
+1009,2026-03-08,C-002,Luis García,Servicios,1350.00,paid
+1010,2026-03-14,C-003,Marta Ruiz,Hardware,899.94,pending
+2093,2026-03-20,C-005,Nova Consulting,Hardware,3659.85,committed

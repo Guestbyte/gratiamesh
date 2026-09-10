@@ -1,0 +1,255 @@
+---
+description: Go build phase - compile flags, multi-stage Docker, minimal runtime
+globs: gratia-backend/**,Dockerfile,gratia-backend/Dockerfile,Makefile
+alwaysApply: false
+---
+
+# Go: fase de build (binarios y Docker)
+
+GratiaMesh v2 es un orquestador de LLMs y agentes RAG: el binario debe ser **estático, portable, reproducible y mínimo en superficie de ataque**. Esta regla aplica al backend Go (`gratia-backend/`), al `Dockerfile` del proyecto y a los targets de build del `Makefile` en la raíz.
+
+Reglas relacionadas: `go-modules.mdc`, `go-security.mdc`, `go-concurrency.mdc`, `go-errors.mdc`.
+
+## 1. Flags obligatorios en `go build`
+
+Todo `go build` que produzca un binario de release **debe** ejecutarse con:
+
+```bash
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+go build \
+    -trimpath \
+    -ldflags="-s -w -X 'main.Version=${VERSION}' -X 'main.Commit=${GIT_SHA}' -X 'main.BuildDate=${BUILD_DATE}'" \
+    -o bin/gratia \
+    .
+```
+
+Justificación de cada bandera:
+
+| Bandera | Por qué |
+|---|---|
+| `CGO_ENABLED=0` | Binario estático puro: sin libc, portable a `scratch`/`distroless/static`. Requisito para `FROM scratch`. |
+| `GOOS=linux` | Target de despliegue (Docker en Linux). Evita que la arquitectura del host (macOS/Win) contamine el binario de prod. |
+| `GOARCH=amd64` (o `arm64`) | **Explícito siempre en CI**: en máquinas Apple Silicon, omitirlo produce un binario `arm64` que no arranca en runners `linux/amd64`. Para imágenes multi-arch, usar `docker buildx --platform linux/amd64,linux/arm64`. |
+| `-trimpath` | Elimina rutas absolutas del entorno de build del binario (`/home/<user>/Projects/...`). Mejora reproducibilidad y evita filtrar layout del dev. |
+| `-ldflags="-s -w"` | `-s` omite la tabla de símbolos; `-w` omite la info DWARF de debug. Reduce tamaño ~25-30% en release. **No usar en builds locales si se va a `dlv`/`delve`** (rompe debugging). |
+| `-X 'pkg.Var=value'` | Inyecta versión/commit/fecha en compile-time como `var X string` del paquete. Sustituye a `os.Getenv` para metadata inmutable del binario. |
+
+**No usar `-extldflags "-static"` cuando `CGO_ENABLED=0`**: es no-op (no hay linker externo) y solo añade ruido. Reservar esa bandera para builds CGO que enlazan libc estáticamente.
+
+## 2. Inyección de versión via `-X` (preferida sobre env var)
+
+La metadata del binario (versión, commit SHA, fecha) **debe quedar grabada en el binario**, no leerse de variables de entorno en runtime. Razones:
+
+- Inmutable: dos pods con el mismo binario reportan la misma versión, sin depender del Deployment.
+- Auditable: `go version -m bin/gratia` muestra los `-X` aplicados.
+- Sobrevive al `docker run` sin `-e GRATIA_VERSION=...`.
+
+```go
+// internal/build/info.go (o package main)
+package build
+
+// Inyectado vía -ldflags="-X 'gratia/internal/build.Version=...'"
+var (
+    Version   = "dev"      // git tag o "dev"
+    Commit    = "unknown"  // SHA corto (git rev-parse --short HEAD)
+    BuildDate = "unknown"  // RFC3339 (date -u +%Y-%m-%dT%H:%M:%SZ)
+)
+```
+
+```go
+// handler de /api/v1/version
+func Version(w http.ResponseWriter, r *http.Request) {
+    _ = json.NewEncoder(w).Encode(map[string]string{
+        "version":    build.Version,
+        "commit":     build.Commit,
+        "build_date": build.BuildDate,
+    })
+}
+```
+
+Variables de entorno **siguen siendo válidas** para overrides de runtime (por ejemplo, `GRATIA_VERSION` en dev local sin rebuild), pero el default debe venir del `-X`.
+
+## 3. Dockerfile: multi-stage estricto
+
+Estructura obligatoria del `Dockerfile` de producción:
+
+```dockerfile
+# syntax=docker/dockerfile:1
+
+# --- Stage 1: frontend (Astro) ---
+FROM node:20-alpine AS frontend-builder
+WORKDIR /src/frontend
+COPY gratia-frontend/package.json gratia-frontend/package-lock.json* ./
+RUN npm ci
+COPY gratia-frontend/ ./
+RUN npm run build
+
+# --- Stage 2: Go builder ---
+FROM golang:1.26-alpine AS go-builder
+RUN apk add --no-cache ca-certificates tzdata git
+
+WORKDIR /src/gratia-backend
+
+# Capa caché: deps antes que código
+COPY gratia-backend/go.mod gratia-backend/go.sum ./
+RUN go mod download
+
+# Código + assets embebidos
+COPY gratia-backend/ ./
+COPY --from=frontend-builder /src/frontend/dist/ ./internal/static/web/dist/
+
+ARG VERSION=dev
+ARG GIT_SHA=unknown
+ARG BUILD_DATE=unknown
+
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+    go build \
+        -trimpath \
+        -ldflags="-s -w \
+            -X 'gratia/internal/build.Version=${VERSION}' \
+            -X 'gratia/internal/build.Commit=${GIT_SHA}' \
+            -X 'gratia/internal/build.BuildDate=${BUILD_DATE}'" \
+        -o /bin/gratia \
+        .
+
+# --- Stage 3: runtime mínimo ---
+FROM gcr.io/distroless/static-debian12:nonroot
+
+COPY --from=go-builder /usr/share/zoneinfo /usr/share/zoneinfo
+COPY --from=go-builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=go-builder /bin/gratia /bin/gratia
+
+USER nonroot:nonroot
+EXPOSE 8080
+ENTRYPOINT ["/bin/gratia"]
+```
+
+### Reglas de cada stage
+
+1. **Orden de COPY = orden de invalidación de caché**. `go.mod` + `go.sum` se copian **antes** que el resto del código, así `go mod download` solo se reejecuta cuando cambian las deps, no en cada commit.
+2. **No mezclar deps de build en el runtime**: ni `git`, ni `gcc`, ni `apk`, ni `golang`. Si lo necesitas, está mal el stage.
+3. **`npm ci`** sobre `npm install` cuando exista `package-lock.json`: instala exactamente lo declarado y falla si hay drift.
+4. **`ARG` para metadata**, no `ENV`: los `ARG` no quedan en el image final; los `ENV` sí (innecesario para versión, ya está en el binario).
+
+## 4. Imagen final: `distroless/static:nonroot` (preferida) vs `scratch`
+
+| Imagen base | Tamaño extra | Incluye | Cuándo usarla |
+|---|---|---|---|
+| `scratch` | 0 MB | Nada (literalmente) | Binario 100% autocontenido, sin DNS especial, sin tzdata, sin CA. |
+| `gcr.io/distroless/static-debian12:nonroot` | ~2 MB | `ca-certificates`, `/etc/passwd` (con `nonroot` uid 65532), `/etc/nsswitch.conf`, `tzdata` | **Recomendada** para GratiaMesh. |
+
+**GratiaMesh usa `distroless/static:nonroot`** y debe seguir así porque:
+
+- **Llamadas HTTPS constantes** a proveedores de LLMs (OpenAI, Anthropic, Bifrost) y a S3/SeaweedFS: necesita CA bundle actualizado. `distroless` lo trae nativo y firmado por Google.
+- **DNS**: `nsswitch.conf` evita rarezas de resolución en Kubernetes (orden `files dns`).
+- **Usuario no-root predefinido**: `nonroot:nonroot` (uid/gid 65532). No hay que parchear `/etc/passwd` ni inventar UIDs.
+- **`tzdata`**: logs y timestamps en zona horaria consistente.
+
+Si **alguna vez** se cambiase a `scratch`, las reglas son:
+
+```dockerfile
+FROM scratch
+COPY --from=go-builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=go-builder /usr/share/zoneinfo /usr/share/zoneinfo
+COPY --from=go-builder /etc/passwd /etc/passwd  # o crear /etc/passwd manualmente
+COPY --from=go-builder /bin/gratia /bin/gratia
+USER 10001:10001                # UID numérico obligatorio (no hay /etc/passwd)
+ENTRYPOINT ["/bin/gratia"]
+```
+
+En `scratch` el UID debe ser numérico porque no hay resolución de nombres de usuario.
+
+## 5. Paridad Makefile ↔ Dockerfile
+
+El target `make build` **debe** producir el mismo binario que el Dockerfile (mismos flags, mismas variables `-X`). Es muy fácil que se diverjan y nadie lo note.
+
+```makefile
+VERSION   ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+GIT_SHA   ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
+BUILD_DATE := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
+
+LDFLAGS := -s -w \
+    -X 'gratia/internal/build.Version=$(VERSION)' \
+    -X 'gratia/internal/build.Commit=$(GIT_SHA)' \
+    -X 'gratia/internal/build.BuildDate=$(BUILD_DATE)'
+
+build: frontend-embed
+	@mkdir -p $(BIN)
+	cd $(BACK) && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+		$(GO) build -trimpath -ldflags="$(LDFLAGS)" -o $(BIN)/gratia .
+```
+
+Y el `docker-build` debe pasar las mismas `ARG`s:
+
+```makefile
+docker-build:
+	docker build \
+		--build-arg VERSION=$(VERSION) \
+		--build-arg GIT_SHA=$(GIT_SHA) \
+		--build-arg BUILD_DATE=$(BUILD_DATE) \
+		-f $(ROOT)/Dockerfile \
+		-t gratiamesh:$(VERSION) -t gratiamesh:latest \
+		$(ROOT)
+```
+
+Verificación post-build:
+
+```bash
+go version -m bin/gratia | grep -E 'build|-X'
+docker run --rm gratiamesh:latest --version 2>/dev/null || \
+  docker run --rm gratiamesh:latest curl -s localhost:8080/api/v1/version
+```
+
+## 6. Reproducibilidad y supply chain
+
+- **`go.sum` se commitea siempre**; no editar a mano (ver `go-modules.mdc`).
+- **Pin de imágenes base por digest** en releases (`golang:1.26-alpine@sha256:...`), no solo tag. Los tags mutables son superficie de supply-chain attack.
+- **`go mod download` no debe llegar a internet en CI hardened**: usa proxy interno o `GOFLAGS=-mod=readonly`.
+- **`GOTOOLCHAIN=local`** para impedir que Go descargue otra versión silenciosamente. El `Dockerfile` actual lo hace explícito y debe mantenerse.
+
+## 7. Anti-patrones (no hacer)
+
+```dockerfile
+# ❌ Sin multi-stage: arrastra todo el SDK Go (~800 MB) al runtime
+FROM golang:1.26-alpine
+COPY . .
+RUN go build -o gratia .
+CMD ["./gratia"]
+```
+
+```bash
+# ❌ Build "casero" sin flags: filtra rutas absolutas, no es estático, no reproducible
+go build -o gratia .
+```
+
+```dockerfile
+# ❌ USER root implícito en scratch/distroless
+FROM gcr.io/distroless/static-debian12  # ← falta :nonroot, corre como root
+```
+
+```dockerfile
+# ❌ Mezclar binarios y código fuente en runtime
+FROM golang:1.26-alpine
+COPY --from=builder /bin/gratia /bin/gratia
+COPY . /src   # ← código fuente en prod, leak de IP y aumento de superficie
+```
+
+## 8. Checklist de release (build phase)
+
+- [ ] `make build` genera binario con `CGO_ENABLED=0`, `-trimpath`, `-ldflags="-s -w"`.
+- [ ] `go version -m bin/gratia` muestra las `-X` esperadas (`Version`, `Commit`, `BuildDate`).
+- [ ] `docker images gratiamesh:latest` < 30 MB (frontend + Go + distroless ≈ 25 MB).
+- [ ] `docker run gratiamesh:latest id` reporta `uid=65532(nonroot)`.
+- [ ] `trivy image gratiamesh:latest --severity HIGH,CRITICAL` sin findings.
+- [ ] `make docker-smoke` (HTTP `/health`, `/api/v1/version`, `/login/`) en verde.
+- [ ] `git tag vX.Y.Z` + `make docker-build VERSION=vX.Y.Z` antes de push al registry.
+
+## 9. Concurrencia en runtime (LLM/RAG)
+
+Esto vive en `go-concurrency.mdc`, pero por relevancia se recuerda aquí:
+
+- Toda llamada a un proveedor LLM o vector DB **debe** recibir un `context.Context` con `context.WithTimeout` (default 30–60s, ajustable por endpoint).
+- Fan-out de agentes en paralelo: `errgroup.WithContext` o `sync.WaitGroup` + canal de errores. **Nunca** goroutines fire-and-forget que llamen a LLMs sin cancelación.
+- `make test-race` (con `-race`) pasa antes de cada merge que toca orquestación.
+
+Ver `go-concurrency.mdc` §`errgroup` y §`Propaga context.Context`.
