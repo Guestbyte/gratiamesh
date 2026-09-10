@@ -44,9 +44,7 @@ func (w *ReembedGraphEntitiesWorker) Work(ctx context.Context, job *Job) error {
 
 // EnqueueReembedGraphEntities schedules a full node re-embedding run.
 func EnqueueReembedGraphEntities(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID) error {
-	args, err := json.Marshal(ReembedGraphEntitiesJobArgs{KnowledgeID: knowledgeID})
-	if err != nil {
-		return err
-	}
-	return Enqueue(ctx, q, KindReembedGraphEntities, args, 3)
+	// Pass the struct; jobqueue marshals args itself (a pre-marshaled []byte
+	// would be re-encoded as a base64 string and the worker would reject it).
+	return Enqueue(ctx, q, KindReembedGraphEntities, ReembedGraphEntitiesJobArgs{KnowledgeID: knowledgeID}, 3)
 }
