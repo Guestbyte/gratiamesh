@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
+	"sort"
 	"strings"
 
 	"gratia/internal/agents/contextpolicy"
@@ -70,9 +72,19 @@ func (g *SupervisorGraph) invokeLeaf(ctx context.Context, msgs []*schema.Message
 			return out.SupervisorOutput, nil
 		}
 		if !out.toolExecuted {
-			// Model asked for unknown tools — surface the assistant message.
+			// Model asked for a tool outside the active set. If it exists in
+			// the catalog, inject it and re-run the round (Tool RAG mid-run
+			// recovery); otherwise nudge with available tool names instead of
+			// silently surfacing prose that claims it will act.
+			if expanded := g.expandAndRetryUnknownTool(ctx, resp, budget, llmCalls, toolRounds); expanded {
+				continue
+			}
 			out.ToolCalls = nil
-			return out.SupervisorOutput, nil
+			history = append(history, &schema.Message{
+				Role:    schema.User,
+				Content: unknownToolNudge(g.config.Tools),
+			})
+			continue
 		}
 		history = newHistory
 		// Loop: next Generate consumes tool results (counts toward max_llm_calls).
@@ -82,6 +94,75 @@ func (g *SupervisorGraph) invokeLeaf(ctx context.Context, msgs []*schema.Message
 const emptyFirstTurnNudge = "Your previous reply was empty. Answer the user now. If arithmetic is needed, call the `add` tool. If posts are needed, call `fetch_post` (one or more times). Then give a short final answer."
 
 const emptyAfterToolsNudge = "Using only the tool results above, answer the user briefly in plain language. Do not call tools again."
+
+// expandAndRetryUnknownTool handles a tool call for a tool outside the active
+// set: if the requested tools exist in the catalog (e.g. discovered earlier
+// but not injected), it merges them into the active set and reports true so
+// the caller re-runs the round. Returns false when nothing can be injected.
+func (g *SupervisorGraph) expandAndRetryUnknownTool(ctx context.Context, resp *schema.Message, budget *guardrails.RunBudget, llmCalls, toolRounds int) bool {
+	if g == nil || resp == nil || len(g.config.ToolCatalog) == 0 {
+		return false
+	}
+	requested := make([]string, 0, len(resp.ToolCalls))
+	for _, tc := range resp.ToolCalls {
+		if n := strings.TrimSpace(tc.Function.Name); n != "" {
+			requested = append(requested, n)
+		}
+	}
+	if len(requested) == 0 {
+		return false
+	}
+	missing := make([]string, 0, len(requested))
+	active := map[string]struct{}{}
+	for _, t := range g.config.Tools {
+		active[t.Name] = struct{}{}
+	}
+	for _, n := range requested {
+		if _, ok := active[n]; !ok {
+			missing = append(missing, n)
+		}
+	}
+	if len(missing) == 0 {
+		return false
+	}
+	if d := guardrails.CheckMaxToolRounds(budget, toolRounds); !d.Allow {
+		return false
+	}
+	added := ExpandTools(&g.config.Tools, g.config.ToolCatalog, missing, g.config.MaxActiveTools, len(missing))
+	if added == 0 {
+		return false
+	}
+	metrics.AddContextPolicyToolsExpanded(added)
+	metrics.ObserveContextPolicyToolsInPrompt(len(g.config.Tools))
+	bound, err := RebindChatModelTools(g.config.ChatModel, g.config.Tools)
+	if err != nil {
+		log.Printf("[agents/supervisor] rebind tools after unknown-call expand: %v", err)
+		return false
+	}
+	if bound != nil {
+		g.config.ChatModel = bound
+	}
+	log.Printf("[agents/supervisor] unknown tool call recovered: injected %d catalog tool(s) mid-run (%s)",
+		added, strings.Join(missing, ", "))
+	return true
+}
+
+// unknownToolNudge builds a user-role message listing the actually available
+// tools so the model can answer instead of claiming it called a missing tool.
+func unknownToolNudge(active []Tool) string {
+	names := make([]string, 0, len(active))
+	for _, t := range active {
+		names = append(names, t.Name)
+	}
+	const maxList = 60
+	if len(names) > maxList {
+		names = append(names[:maxList], "…")
+	}
+	sort.Strings(names)
+	return "The tool you tried to call is not available in this run. Available tools: " +
+		strings.Join(names, ", ") + ". If the needed capability exists, call gm_discover_tools " +
+		"with a query first — its schemas are injected mid-run — or answer the user with what you can."
+}
 
 func (g *SupervisorGraph) recoverEmptyAfterTools(ctx context.Context, history []*schema.Message, budget *guardrails.RunBudget, llmCalls int) (*SupervisorOutput, error) {
 	nudgeHistory := append(append([]*schema.Message(nil), history...), &schema.Message{

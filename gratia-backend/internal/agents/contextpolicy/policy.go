@@ -369,10 +369,19 @@ func tokenize(s string) []string {
 	out := make([]string, 0, len(fields))
 	for _, f := range fields {
 		if len(f) >= 2 {
-			out = append(out, f)
+			if _, isStop := stopWords[f]; !isStop {
+				out = append(out, f)
+			}
 		}
 	}
 	return out
+}
+
+// stopWords filters common ES/EN filler tokens from tool-retrieval queries so
+// they don't inflate scores of unrelated tools (e.g. "mis/para/el/esa").
+var stopWords = map[string]struct{}{
+	"the": {}, "and": {}, "for": {}, "with": {}, "that": {}, "this": {}, "from": {}, "what": {}, "which": {}, "how": {}, "its": {}, "his": {}, "her": {}, "are": {}, "was": {}, "can": {}, "you": {}, "your": {}, "use": {}, "using": {}, "about": {}, "into": {}, "does": {}, "did": {},
+	"del": {}, "las": {}, "los": {}, "una": {}, "uno": {}, "que": {}, "con": {}, "por": {}, "para": {}, "como": {}, "donde": {}, "cual": {}, "cuales": {}, "sus": {}, "mis": {}, "tus": {}, "este": {}, "esta": {}, "esto": {}, "eso": {}, "esa": {}, "esas": {}, "esos": {}, "hay": {}, "son": {}, "puedo": {}, "puede": {}, "puedes": {}, "quiero": {}, "dame": {}, "haz": {}, "desde": {}, "sobre": {}, "entre": {}, "tambien": {}, "pero": {}, "mas": {}, "muy": {}, "todo": {}, "toda": {}, "todos": {}, "todas": {},
 }
 
 func scoreTool(m ToolMeta, qTokens []string) int {

@@ -65,7 +65,7 @@ Migración `00050_tool_type_platform.sql` admite `tool_type='platform'`.
 | `gm_get_user` | `users.get` | Usuario por id/email (admin) |
 | `gm_list_datasources` | `datasources.list` | Datasources |
 | `gm_get_datasource` | `datasources.get` | Datasource (config sin secretos) |
-| `gm_get_agent` | `agents.get` | Agente por id/indicator |
+| `gm_get_agent` | `agents.get` | Agente por id/indicator/name: **system prompt**, knowledge_ids, llm, temperatura |
 | `gm_get_llm` | `llms.get` | LLM por id/name |
 | `gm_get_knowledge` | `knowledge.get` | Knowledge enriquecido (storage, vectores, grafo, cron, source) |
 | `gm_list_knowledge_documents` | `knowledge.documents` | Documentos de una colección |
@@ -189,6 +189,16 @@ Tabla `gratia.audit_events` (migración `00051`). Insertos best-effort (`interna
 - Compactación de contexto como tool primaria del modelo — ver plan runtime [`PLAN_CONTEXT_POLICY.md`](PLAN_CONTEXT_POLICY.md) (ventana → policy interna → Tool RAG)
 
 Escape hatch humano: `gratiamesh api METHOD PATH`.
+
+## Inspección de agentes (prompt + knowledge)
+
+El assistant **sí puede** leer el system prompt y el knowledge de cualquier agente — no tiene ese límite:
+
+1. `gm_get_agent` (por id, indicator o name) → `systemPrompt` (truncado), `knowledgeIds`, `llmId`, `chatMemoryLimit`, `agentType`.
+2. `gm_get_knowledge` (por id de `knowledgeIds`) → estado, sourceType, docs, storage, vectores.
+3. `gm_list_knowledge_documents` → documentos de la colección.
+
+`gm_get_agent` / `gm_get_knowledge` están en el `tool_core` del assistant (siempre activos); las demás se descubren con `gm_discover_tools`. Si una tool llamada no está en el set activo del turno, el runtime la inyecta desde el catálogo y re-ejecuta la llamada (recovery 2026-09-10); solo si la tool no existe en el catálogo el modelo recibe un nudge con las tools disponibles.
 
 ## Tool groups (toolbox-style)
 
