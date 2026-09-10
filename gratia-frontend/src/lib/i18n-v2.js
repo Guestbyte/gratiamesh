@@ -20,6 +20,7 @@
   var active = resolveLocale();
 
   function lookup(d, key) {
+    if (!key) return undefined;
     var val = d;
     var parts = key.split('.');
     for (var i = 0; i < parts.length; i++) {
@@ -68,7 +69,7 @@
     'Data Retrievers': 'common.dataRetrievers', Models: 'common.models',
     Agents: 'common.agents', 'Data Agents': 'common.dataAgents', Tools: 'common.tools',
     Sandboxes: 'common.sandboxes', Playground: 'common.playground', Jobs: 'common.jobs',
-    DLQ: 'common.failedJobs', 'Failed jobs': 'common.failedJobs',
+    'Failed jobs': 'common.failedJobs',
     Metrics: 'common.metrics', Users: 'common.users',
     Settings: 'common.settings',
   };

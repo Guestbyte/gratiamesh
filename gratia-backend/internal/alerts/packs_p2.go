@@ -98,7 +98,7 @@ func MaybeDLQSpike(ctx context.Context, q *db.Queries, jobKind string) {
 		return
 	}
 	window := time.Now().UTC().Format("2006010215")
-	link := PublicBaseURL() + "/v2/operate/dlq"
+	link := PublicBaseURL() + "/v2/operate/jobs?status=failed"
 	svc.Fire(ctx, FireInput{
 		Kind:         KindDLQSpike,
 		Severity:     SeverityWarning,

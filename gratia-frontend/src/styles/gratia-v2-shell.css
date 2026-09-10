@@ -318,7 +318,7 @@ body.g2-entrance .g2-footer {
 .g2-footer__wrap { position: relative; }
 .g2-footer__panel {
   position: absolute; bottom: calc(100% + 6px); left: 0;
-  width: max(18rem, max-content); max-width: min(22rem, 92vw);
+  min-width: 20rem; max-width: min(26rem, 92vw); width: max-content;
   background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 10px;
   box-shadow: var(--g2-shadow-8, 0 10px 28px rgba(0, 0, 0, 0.18));
   padding: 0.75rem 0.85rem; z-index: 60;
@@ -342,10 +342,11 @@ body.g2-entrance .g2-footer {
 }
 .g2-footer__health-body {
   min-width: 0;
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.4rem;
+  display: flex; align-items: baseline; gap: 0.4rem;
+  white-space: nowrap; overflow: hidden;
 }
-.g2-footer__health-name { color: var(--g2-text-1); font-weight: 500; }
-.g2-footer__health-meta { color: var(--g2-text-3); font-size: 0.68rem; white-space: nowrap; }
+.g2-footer__health-name { color: var(--g2-text-1); font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.g2-footer__health-meta { color: var(--g2-text-3); font-size: 0.68rem; white-space: nowrap; flex-shrink: 0; }
 .g2-footer__health-status {
   font-size: 0.65rem; font-weight: 700; letter-spacing: 0.03em;
   text-transform: uppercase; white-space: nowrap;
@@ -416,16 +417,86 @@ body.g2-entrance .g2-footer {
   box-shadow: var(--g2-shadow-16);
   overflow: hidden;
 }
+
+/* Panel resize: drag state (grip in the header, JS in assistant-widget.js). */
+body.g2-aw-resizing {
+  cursor: nwse-resize;
+  user-select: none;
+  -webkit-user-select: none;
+}
+body.g2-aw-resizing iframe,
+body.g2-aw-resizing .g2-aw-msg__text {
+  pointer-events: none;
+}
+/* Corner resize grip: tiny icon tucked into the panel's top-left corner. */
+.g2-aw__corner-grip {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  z-index: 2;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: var(--g2-radius-sm);
+  background: transparent;
+  color: var(--g2-text-3);
+  font-size: 0.62rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: nwse-resize;
+  touch-action: none;
+  opacity: 0.75;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+.g2-aw__corner-grip:hover {
+  opacity: 1;
+  background: var(--g2-surface-2);
+  color: var(--g2-text-1);
+}
+.g2-aw__corner-grip:active { background: var(--g2-surface-3); }
+.g2-aw__corner-grip:disabled { opacity: 0.25; cursor: default; }
+.g2-aw__corner-grip:focus-visible {
+  outline: 2px solid var(--g2-ring);
+  outline-offset: 1px;
+}
+
 .g2-aw__header {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.6rem 0.75rem;
+  padding: 0.6rem 0.75rem 0.6rem 1.5rem;
   border-bottom: 1px solid var(--g2-border);
   background: var(--g2-surface);
 }
 .g2-aw__head-title { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.9rem; }
+.g2-aw__avatar {
+  width: 22px; height: 22px; border-radius: var(--g2-radius-sm, 6px);
+  object-fit: cover; background: var(--g2-surface-3); border: 1px solid var(--g2-border);
+  flex-shrink: 0;
+}
+
+/* Fullscreen mode: chat takes (almost) the whole window. */
+.g2-aw--fullscreen {
+  right: 12px;
+  bottom: 76px;
+  width: min(calc(100vw - 24px), 1600px);
+  height: calc(100vh - 96px);
+}
+
+/* Assistant message identity row (avatar + role label). */
+.g2-aw-msg__who {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+}
+.g2-aw-msg__avatar {
+  width: 18px; height: 18px; border-radius: var(--g2-radius-sm, 6px);
+  object-fit: cover; background: var(--g2-surface-3); border: 1px solid var(--g2-border);
+  flex-shrink: 0;
+}
 .g2-aw__head-actions { display: flex; align-items: center; gap: 0.25rem; }
 .g2-aw__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--g2-text-3); }
 .g2-aw__dot--on { background: var(--g2-success); }

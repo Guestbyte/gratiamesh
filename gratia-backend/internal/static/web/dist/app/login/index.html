@@ -56,6 +56,13 @@
     setBrandTheme(data.brand_theme);
   };
 
+  /** Agent avatar image URL ('' when the agent has no custom avatar). */
+  window.gmAgentAvatarUrl = function gmAgentAvatarUrl(agent) {
+    if (!agent) return '';
+    const url = agent.avatarUrl || agent.avatar_url || '';
+    return url ? String(url) : '';
+  };
+
   fetch('/api/v1/branding', { credentials: 'omit', cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : null))
     .then((d) => window.gmApplyBranding(d))

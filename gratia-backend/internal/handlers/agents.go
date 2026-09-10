@@ -188,6 +188,10 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// avatar_url is managed exclusively by the dedicated avatar endpoints
+	// (POST/DELETE /api/v1/agents/{id}/avatar); the CRUD update must not
+	// touch it, so preserve the existing value in the params.
+	params.AvatarURL = existing.AvatarURL
 	agent, err := queries.UpdateAgent(ctx, params)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/agents", err)
@@ -277,6 +281,12 @@ func DeleteAgent(w http.ResponseWriter, r *http.Request) {
 	queries := db.New(db.Pool)
 
 	existing, _ := queries.GetAgentByID(ctx, id)
+	// The platform assistant agent is boot-managed (platformassist.Ensure):
+	// deleting it would break the admin copilot until the next restart.
+	if existing.Indicator == assistantAgentIndicator {
+		httpx.WriteError(w, http.StatusForbidden, "the GratiaMesh Assistant agent is managed by the platform and cannot be deleted")
+		return
+	}
 	if err := queries.DeleteAgent(ctx, id); err != nil {
 		httpx.WriteInternalError(w, "handlers/agents", err)
 		return

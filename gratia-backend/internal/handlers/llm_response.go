@@ -25,6 +25,7 @@ type llmResponse struct {
 	MaxOutputTokens pgtype.Int4        `json:"maxOutputTokens"`
 	Temperature     pgtype.Float8      `json:"temperature"`
 	ReasoningEffort pgtype.Text        `json:"reasoningEffort"`
+	AvatarURL       pgtype.Text        `json:"avatarUrl"`
 	Extra           json.RawMessage    `json:"extra,omitempty"`
 	CreatedAt       pgtype.Timestamptz `json:"createdAt"`
 	UpdatedAt       pgtype.Timestamptz `json:"updatedAt"`
@@ -51,6 +52,7 @@ func newLLMResponse(l db.GratiaLLM) llmResponse {
 		MaxOutputTokens: l.MaxOutputTokens,
 		Temperature:     l.Temperature,
 		ReasoningEffort: l.ReasoningEffort,
+		AvatarURL:       l.AvatarURL,
 		CreatedAt:       l.CreatedAt,
 		UpdatedAt:       l.UpdatedAt,
 		TokenQuota:      tokenQuotaAPI(l.TokenQuota),

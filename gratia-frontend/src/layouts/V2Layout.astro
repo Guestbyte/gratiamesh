@@ -62,7 +62,6 @@ const railItems: Record<string, { id: string; label: string; href: string; avail
   Operate: [
     { id: 'Overview', label: 'Overview', href: '/v2/operate/overview', available: true, perm: null },
     { id: 'Jobs', label: 'Jobs', href: '/v2/operate/jobs', available: true, perm: 'jobs.read' },
-    { id: 'DLQ', label: 'Failed jobs', href: '/v2/operate/dlq', available: true, perm: 'jobs.manage' },
     { id: 'Webhooks', label: 'Webhooks', href: '/v2/operate/webhooks', available: true, perm: 'webhooks.read' },
     { id: 'Alerts', label: 'Alerts', href: '/v2/operate/alerts', available: true, perm: ['settings.read', 'eval.read'] },
     { id: 'Autoscaling', label: 'Autoscaling', href: '/v2/operate/autoscaling', available: true, perm: 'autoscaling.read' },
@@ -107,7 +106,7 @@ const i18nKeyOf = (label) => {
     'Data Retrievers': 'common.dataRetrievers', Models: 'common.models',
     Agents: 'common.agents', 'Data Agents': 'common.dataAgents', Tools: 'common.tools',
     Sandboxes: 'common.sandboxes', Playground: 'common.playground', Jobs: 'common.jobs',
-    DLQ: 'common.failedJobs', 'Failed jobs': 'common.failedJobs',
+    'Failed jobs': 'common.failedJobs',
     Webhooks: 'common.webhooks',
     Alerts: 'common.alerts',
     Autoscaling: 'common.autoscaling',
@@ -172,7 +171,7 @@ const docTitleKey = i18nKeyOf(title);
         fetch('/api/v1/auth/me', { credentials: 'include' })
           .then((r) => {
             if (!r.ok) {
-              window.location.replace('/v2/login');
+              window.location.replace('/v2/login?next=' + encodeURIComponent(window.location.pathname + window.location.search));
               return null;
             }
             return r.json();
@@ -185,8 +184,40 @@ const docTitleKey = i18nKeyOf(title);
             }
           })
           .catch(() => {
-            window.location.replace('/v2/login');
+            window.location.replace('/v2/login?next=' + encodeURIComponent(window.location.pathname + window.location.search));
           });
+
+        // Session-expiry watchdog: a 401 on any API call while the console is
+        // open means the JWT cookie expired. Warn the user and send them to
+        // login with ?next= so they land back on this page afterwards.
+        (function watchSessionExpiry() {
+          if (window.__gmSessionWatch) return;
+          window.__gmSessionWatch = true;
+          var originalFetch = window.fetch;
+          window.fetch = function (input, init) {
+            var url = typeof input === 'string' ? input : (input && input.url) || '';
+            var isApi = url.indexOf('/api/') !== -1;
+            var skip = url.indexOf('/api/v1/auth/login') !== -1 || url.indexOf('/api/v1/auth/me') !== -1;
+            return originalFetch.apply(this, arguments).then(function (res) {
+              if (isApi && !skip && res && res.status === 401 && !window.__gmSessionExpired) {
+                window.__gmSessionExpired = true;
+                try {
+                  sessionStorage.setItem('gm-session-expired', '1');
+                } catch (_e) {}
+                try {
+                  if (window.sofiaToast) {
+                    window.sofiaToast('Your session has expired. Please sign in again.', 'warning', 6000);
+                  }
+                } catch (_e) {}
+                var next = encodeURIComponent(window.location.pathname + window.location.search);
+                setTimeout(function () {
+                  window.location.href = '/v2/login?next=' + next;
+                }, 600);
+              }
+              return res;
+            });
+          };
+        })();
       </script>
     )}
 
@@ -598,8 +629,11 @@ const docTitleKey = i18nKeyOf(title);
       <!-- Chat panel -->
       <div
         class="g2-aw"
+        :class="fullscreen ? 'g2-aw--fullscreen' : ''"
         x-show="open"
         x-cloak
+        x-ref="panel"
+        :style="fullscreen ? '' : awPanelStyle"
         @keydown.escape.window="open = false"
         role="dialog"
         aria-modal="false"
@@ -607,11 +641,34 @@ const docTitleKey = i18nKeyOf(title);
         data-testid="v2-assistant-panel"
       >
         <div class="g2-aw__header">
+          <button
+              type="button"
+              class="g2-aw__corner-grip"
+              @pointerdown="startResize($event)"
+              @dblclick="resetPanelSize()"
+              @keydown.prevent.arrow-up="nudgePanelSize(0, 24)"
+              @keydown.prevent.arrow-down="nudgePanelSize(0, -24)"
+              @keydown.prevent.arrow-left="nudgePanelSize(-24, 0)"
+              @keydown.prevent.arrow-right="nudgePanelSize(24, 0)"
+              :disabled="!open || fullscreen"
+              :title="t('assistantWidget.resize', 'Drag to resize · double-click to reset · arrow keys nudge')"
+              :aria-label="t('assistantWidget.resize', 'Resize panel')"
+              data-testid="v2-assistant-resize"
+            >⤡</button>
           <div class="g2-aw__head-title">
+            <img class="g2-aw__avatar" x-show="agentAvatar" :src="agentAvatar" alt="" width="22" height="22" />
             <span class="g2-aw__dot" :class="ready ? 'g2-aw__dot--on' : 'g2-aw__dot--off'"></span>
             <span x-text="t('assistantWidget.title', 'GratiaMesh Assistant')"></span>
           </div>
           <div class="g2-aw__head-actions">
+            <button
+              type="button"
+              class="g2-aw__icon-btn"
+              @click="toggleFullscreen()"
+              :title="t('assistantWidget.fullscreen', 'Toggle fullscreen')"
+              :aria-pressed="fullscreen ? 'true' : 'false'"
+              data-testid="v2-assistant-fullscreen"
+            >⛶</button>
             <button
               type="button"
               class="g2-aw__icon-btn"
@@ -649,7 +706,15 @@ const docTitleKey = i18nKeyOf(title);
 
           <template x-for="(m, mi) in messages" :key="m.id || ('aw-' + mi)">
             <div class="g2-aw-msg" :class="m.role === 'user' ? 'g2-aw-msg--user' : 'g2-aw-msg--assistant'">
-              <div class="g2-aw-msg__role" x-text="m.role === 'user' ? t('assistantWidget.you', 'You') : t('assistantWidget.title', 'Assistant')"></div>
+              <template x-if="m.role !== 'user'">
+                <div class="g2-aw-msg__who">
+                  <img class="g2-aw-msg__avatar" x-show="agentAvatar" :src="agentAvatar" alt="" width="18" height="18" />
+                  <span class="g2-aw-msg__role" x-text="t('assistantWidget.title', 'Assistant')"></span>
+                </div>
+              </template>
+              <template x-if="m.role === 'user'">
+                <div class="g2-aw-msg__role" x-text="t('assistantWidget.you', 'You')"></div>
+              </template>
               <template x-if="m.role === 'assistant'">
                 <div class="g2-aw-msg__atts" x-show="msgAttachments(m).length" x-cloak>
                   <template x-for="(att, ai) in msgAttachments(m)" :key="(att.id || att.file_name || 'a') + '-' + ai">
@@ -678,7 +743,10 @@ const docTitleKey = i18nKeyOf(title);
             aria-busy="true"
             data-testid="v2-assistant-pending"
           >
-            <div class="g2-aw-msg__role" x-text="t('assistantWidget.title', 'Assistant')"></div>
+            <div class="g2-aw-msg__who">
+              <img class="g2-aw-msg__avatar" x-show="agentAvatar" :src="agentAvatar" alt="" width="18" height="18" />
+              <div class="g2-aw-msg__role" x-text="t('assistantWidget.title', 'Assistant')"></div>
+            </div>
             <div class="g2-aw-msg__text g2-aw-msg__text--pending">
               <span class="g2-aw-dots"><span>·</span><span>·</span><span>·</span></span>
               <span x-text="t('assistantWidget.responding', 'Assistant · responding…')"></span>

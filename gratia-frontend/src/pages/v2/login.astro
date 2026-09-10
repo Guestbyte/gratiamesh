@@ -47,7 +47,7 @@ window.__i18nData = {
   </head>
   <body>
     <!-- Login v2 — Alpine declarativo: estado reactivo (email/password/loading/error) sin DOM manual. -->
-    <div class="g2-login" x-data="g2Login()" x-init="checkHealth()">
+    <div class="g2-login" x-data="g2Login()" x-init="checkHealth(); initSessionFlags()">
       <!-- Branding -->
       <div class="g2-login__brand">
         <img class="g2-login__avatar" data-gm-brand-avatar alt="" width="44" height="44" hidden />
@@ -55,6 +55,14 @@ window.__i18nData = {
         <span class="g2-login__name" data-gm-brand-name>GratiaMesh</span>
         <span class="g2-login__tag">Console</span>
       </div>
+
+      <p
+        class="g2-login__expired"
+        x-show="sessionExpired"
+        x-cloak
+        role="alert"
+        data-testid="v2-login-session-expired"
+      ><span data-i18n="login.sessionExpired">Your session has expired. Sign in again to continue where you were.</span></p>
 
       <form class="g2-login__card" @submit.prevent="doLogin" data-testid="v2-login-card" novalidate>
         <h1 class="g2-login__title" data-i18n="login.title"><span data-i18n="login.title">Sign in</span></h1>
@@ -126,6 +134,30 @@ window.__i18nData = {
           error: '',
           health: { api: false, db: false, bifrost: false },
           healthChecked: false,
+          sessionExpired: false,
+
+          initSessionFlags() {
+            try {
+              if (sessionStorage.getItem('gm-session-expired') === '1') {
+                this.sessionExpired = true;
+                sessionStorage.removeItem('gm-session-expired');
+              }
+            } catch (_e) {}
+          },
+
+          // Same-origin ?next= redirect after login; falls back to the console.
+          safeNextUrl() {
+            try {
+              const raw = new URLSearchParams(window.location.search).get('next');
+              if (!raw) return null;
+              const u = new URL(raw, window.location.origin);
+              if (u.origin !== window.location.origin) return null;
+              if (!u.pathname.startsWith('/v2/') && !u.pathname.startsWith('/app/')) return null;
+              return u.pathname + u.search + u.hash;
+            } catch (_e) {
+              return null;
+            }
+          },
 
           async checkHealth() {
             try {
@@ -152,7 +184,8 @@ window.__i18nData = {
                 const meRes = await fetch('/api/v1/auth/me', { credentials: 'include' });
                 const me = meRes.ok ? await meRes.json().catch(() => null) : null;
                 const perms = Array.isArray(me?.permissions) ? me.permissions : [];
-                window.location.href = perms.includes('ui.admin_access') ? '/v2/' : '/app/';
+                const next = perms.includes('ui.admin_access') ? this.safeNextUrl() : null;
+                window.location.href = next || (perms.includes('ui.admin_access') ? '/v2/' : '/app/');
                 return;
               }
               this.error = 'Invalid credentials';
@@ -233,6 +266,17 @@ window.__i18nData = {
       }
       .g2-field__input:focus { border-color: var(--g2-brand); }
       .g2-login__error { margin: 0; font-size: 0.85rem; color: var(--g2-danger); }
+      .g2-login__expired {
+        margin: 0;
+        max-width: 360px;
+        text-align: center;
+        font-size: 0.85rem;
+        color: var(--g2-warning, #b96a2e);
+        background: color-mix(in srgb, var(--g2-warning, #b96a2e) 10%, transparent);
+        border: 1px solid color-mix(in srgb, var(--g2-warning, #b96a2e) 35%, transparent);
+        border-radius: var(--g2-radius-md);
+        padding: 0.55rem 0.85rem;
+      }
       .g2-login__submit {
         border: none;
         border-radius: var(--g2-radius-md);

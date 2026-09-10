@@ -182,8 +182,16 @@ export const prerender = true;
                 />
               </td>
               <td>
-                <span class="g2-cell-name" x-text="m.name"></span>
-                <span class="g2-cell-muted g2-cell-sub" x-text="modelName(m)"></span>
+                <div style="display:flex;align-items:center;gap:0.55rem;min-width:0">
+                  <img class="g2-row-avatar" x-show="llmAvatarUrl(m)" :src="llmAvatarUrl(m)" alt="" width="28" height="28"
+                    @error="$el.hidden = true" />
+                  <span class="g2-row-avatar g2-row-avatar--fallback" x-show="!llmAvatarUrl(m)"
+                    x-text="(m.name || '?').slice(0,1).toUpperCase()"></span>
+                  <div style="min-width:0">
+                    <span class="g2-cell-name" x-text="m.name"></span>
+                    <span class="g2-cell-muted g2-cell-sub" x-text="modelName(m)"></span>
+                  </div>
+                </div>
               </td>
               <td>
                 <span class="g2-badge" :class="type(m) === 'embeddings' ? 'g2-badge--warn' : 'g2-badge--brand'" x-text="typeLabel(m)"></span>
@@ -412,6 +420,29 @@ export const prerender = true;
         </header>
         <form class="g2-dialog__body" @submit.prevent="save()">
           <div class="g2-form-grid">
+            <div class="g2-field" x-show="editing" x-cloak>
+              <span class="g2-field__label" x-text="t('common.avatar', 'Avatar')"></span>
+              <div class="g2-avatar-field" data-testid="v2-models-form-avatar">
+                <img class="g2-avatar-field__preview" :src="avatarPreviewUrl" alt="" width="56" height="56"
+                  x-show="avatarPreviewUrl" />
+                <span class="g2-avatar-field__fallback" x-show="!avatarPreviewUrl"
+                  x-text="(form.name || '?').slice(0,1).toUpperCase()"></span>
+                <div class="g2-avatar-field__actions">
+                  <div class="g2-avatar-field__btns">
+                    <label class="g2-btn g2-btn--sm">
+                      <span x-text="avatarPreviewUrl && !avatarDirty ? t('common.replaceAvatar', 'Replace') : t('common.uploadAvatar', 'Upload')"></span>
+                      <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="g2-avatar-field__input"
+                        @change="onAvatarPicked($event)" />
+                    </label>
+                    <button type="button" class="g2-btn g2-btn--sm g2-btn--ghost" x-show="editing && avatarPreviewUrl"
+                      @click="removeAvatar()" x-text="t('common.removeAvatar', 'Remove')"></button>
+                  </div>
+                </div>
+              </div>
+              <p class="g2-field__hint" x-show="avatarError" style="color: var(--g2-danger)" x-text="avatarError"></p>
+              <p class="g2-field__hint" x-show="!avatarError"
+                x-text="t('agents.avatarHint', 'PNG, JPEG, GIF or WebP · up to 2 MB · square recommended (shown at 28–56 px)')"></p>
+            </div>
             <label class="g2-field">
               <span class="g2-field__label" x-text="t('models.typeRequired', 'Type *')"></span>
               <select x-model="form.type" class="g2-input g2-input--select" data-testid="v2-models-form-type">

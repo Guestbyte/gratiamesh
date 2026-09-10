@@ -60,14 +60,8 @@
         knowledgeFilter: '',
         toolFilter: '',
         selectedIds: [],
-        modalOpen: false,
-        editing: false,
-        duplicating: false,
-        editingId: '',
-        editEvalWarning: null,
         deleteTarget: null,
         error: '',
-        form: { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
 
         get countEnabled() { return this.agents.filter((a) => a.enabled).length; },
         countType(t) { return this.agents.filter((a) => this.type(a) === t).length; },
@@ -273,12 +267,6 @@
           });
         },
 
-        formModeChanged() {
-          if (this.form.type === 'leaf' || this.form.type === 'external') {
-            if (!this.form.temperature) this.form.temperature = '';
-          }
-        },
-
         async load() {
           this.loading = true;
           try {
@@ -288,15 +276,13 @@
             this.agents = [];
           }
           await Promise.all([this.loadLLMs(), this.loadKnowledge(), this.loadTools(), this.loadDataProducts(), this.loadGlossary()]);
-          this.loading = false;
-          const editId = new URLSearchParams(window.location.search).get('edit');
-          if (editId) {
-            const agent = this.agents.find((a) => String(a.id) === String(editId));
-            if (agent) this.openEdit(agent);
-            const url = new URL(window.location.href);
-            url.searchParams.delete('edit');
-            window.history.replaceState({}, '', url.pathname + url.search + url.hash);
-          }
+this.loading = false;
+        // Deep-link compat: ?edit=<id> now routes to the dedicated editor page.
+        const editId = new URLSearchParams(window.location.search).get('edit');
+        if (editId) {
+          window.location.replace('/v2/build/agents/edit?id=' + encodeURIComponent(editId));
+          return;
+        }
         },
         async loadLLMs() {
           try {
@@ -352,289 +338,16 @@
           }
         },
 
-        openCreate() {
-          this.editing = false;
-          this.duplicating = false;
-          this.editingId = '';
-          this.editEvalWarning = null;
-          this.dataContractWarning = '';
-          this.error = '';
-          this.form = { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
-          this.toolPickerQuery = '';
-          this.expandedToolGroups = {};
-          this.modalOpen = true;
-        },
-        openEdit(a) {
-          this.editing = true;
-          this.duplicating = false;
-          this.editingId = a.id;
-          this.editEvalWarning = a.evalWarning || null;
-          this.dataContractWarning = a.dataContractWarning || '';
-          this.error = '';
-          const mode = this.type(a);
-          const budget = a.runBudget || null;
-          const tq = this.tqFrom(a);
-          const cp = this.cpFrom(a);
-          this.form = {
-            name: a.name || '',
-            type: mode,
-            llmId: this.normUUID(a.llmId),
-            temperature: this.fmtTemp(a) === '—' || this.fmtTemp(a) === 'LLM' || a.temperature == null ? '' : String(a.temperature),
-            reasoningEffort: this.fmtReasoning(a),
-            description: a.description || '',
-            systemPrompt: a.systemPrompt || '',
-            enabled: a.enabled !== false,
-            knowledgeIds: Array.isArray(a.knowledgeIds) ? a.knowledgeIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
-            dataProductIds: Array.isArray(a.dataProductIds) ? a.dataProductIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
-            glossaryIds: Array.isArray(a.glossaryIds) ? a.glossaryIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
-            toolIds: Array.isArray(a.toolIds) ? a.toolIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
-            toolGroupIds: Array.isArray(a.toolGroupIds) ? a.toolGroupIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
-            hasRunBudget: !!budget,
-            maxTokensPerRun: typeof budget?.max_tokens_per_run === 'number' ? String(budget.max_tokens_per_run) : '',
-            maxLlmCalls: typeof budget?.max_llm_calls === 'number' ? String(budget.max_llm_calls) : '',
-            maxToolRounds: typeof budget?.max_tool_rounds === 'number' ? String(budget.max_tool_rounds) : '',
-            spendCapMessage: budget?.spend_cap_message || '',
-            hasContextPolicy: !!cp,
-            cpMaxToolResultChars: cp?.max_tool_result_chars != null ? String(cp.max_tool_result_chars) : '',
-            cpPruneToolRounds: cp?.prune_tool_results_after_rounds != null ? String(cp.prune_tool_results_after_rounds) : '',
-            cpSummarizeWhenGt: cp?.summarize_when_messages_gt != null ? String(cp.summarize_when_messages_gt) : '',
-            cpKeepRecent: cp?.keep_recent_messages != null ? String(cp.keep_recent_messages) : '',
-            cpMaxRagChars: cp?.max_rag_chars != null ? String(cp.max_rag_chars) : '',
-            cpSummarizeMode: cp?.summarize_mode || 'extractive',
-            cpToolRetrieval: cp?.tool_retrieval || 'off',
-            cpToolTopK: cp?.tool_top_k != null ? String(cp.tool_top_k) : '',
-            cpToolCore: Array.isArray(cp?.tool_core) ? cp.tool_core.join(', ') : '',
-            requireRag: !!a.requireRagCitation,
-            orchChildren: mode === 'supervisor' ? this.orchIds(a, 'supervisor') : [],
-            orchSteps: mode === 'chain' ? this.orchIds(a, 'chain') : [],
-            hasTokenQuota: !!tq,
-            tqLimit: tq?.limit_tokens != null ? String(tq.limit_tokens) : '',
-            tqPeriod: tq?.period || 'day',
-            tqPeriodDays: tq?.period_days != null ? String(tq.period_days) : '30',
-            tqTimezone: tq?.timezone || 'UTC',
-          };
-          this.toolPickerQuery = '';
-          this.expandedToolGroups = {};
-          this.modalOpen = true;
-        },
-        openDuplicate(a) {
-          this.editing = false;
-          this.duplicating = true;
-          this.editingId = '';
-          this.editEvalWarning = null;
-          this.dataContractWarning = '';
-          this.error = '';
-          const mode = this.type(a);
-          const budget = a.runBudget || null;
-          const tq = this.tqFrom(a);
-          const cp = this.cpFrom(a);
-          this.form = {
-            name: this.dupName(a.name || ''),
-            type: mode,
-            llmId: this.normUUID(a.llmId),
-            temperature: a.temperature == null ? '' : String(a.temperature),
-            reasoningEffort: this.fmtReasoning(a),
-            description: a.description || '',
-            systemPrompt: a.systemPrompt || '',
-            enabled: a.enabled !== false,
-            knowledgeIds: Array.isArray(a.knowledgeIds) ? a.knowledgeIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
-            dataProductIds: Array.isArray(a.dataProductIds) ? a.dataProductIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
-            glossaryIds: Array.isArray(a.glossaryIds) ? a.glossaryIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
-            toolIds: Array.isArray(a.toolIds) ? a.toolIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
-            toolGroupIds: Array.isArray(a.toolGroupIds) ? a.toolGroupIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
-            hasRunBudget: !!budget,
-            maxTokensPerRun: typeof budget?.max_tokens_per_run === 'number' ? String(budget.max_tokens_per_run) : '',
-            maxLlmCalls: typeof budget?.max_llm_calls === 'number' ? String(budget.max_llm_calls) : '',
-            maxToolRounds: typeof budget?.max_tool_rounds === 'number' ? String(budget.max_tool_rounds) : '',
-            spendCapMessage: budget?.spend_cap_message || '',
-            hasContextPolicy: !!cp,
-            cpMaxToolResultChars: cp?.max_tool_result_chars != null ? String(cp.max_tool_result_chars) : '',
-            cpPruneToolRounds: cp?.prune_tool_results_after_rounds != null ? String(cp.prune_tool_results_after_rounds) : '',
-            cpSummarizeWhenGt: cp?.summarize_when_messages_gt != null ? String(cp.summarize_when_messages_gt) : '',
-            cpKeepRecent: cp?.keep_recent_messages != null ? String(cp.keep_recent_messages) : '',
-            cpMaxRagChars: cp?.max_rag_chars != null ? String(cp.max_rag_chars) : '',
-            cpSummarizeMode: cp?.summarize_mode || 'extractive',
-            cpToolRetrieval: cp?.tool_retrieval || 'off',
-            cpToolTopK: cp?.tool_top_k != null ? String(cp.tool_top_k) : '',
-            cpToolCore: Array.isArray(cp?.tool_core) ? cp.tool_core.join(', ') : '',
-            requireRag: !!a.requireRagCitation,
-            orchChildren: mode === 'supervisor' ? this.orchIds(a, 'supervisor') : [],
-            orchSteps: mode === 'chain' ? this.orchIds(a, 'chain') : [],
-            hasTokenQuota: !!tq,
-            tqLimit: tq?.limit_tokens != null ? String(tq.limit_tokens) : '',
-            tqPeriod: tq?.period || 'day',
-            tqPeriodDays: tq?.period_days != null ? String(tq.period_days) : '30',
-            tqTimezone: tq?.timezone || 'UTC',
-          };
-          this.toolPickerQuery = '';
-          this.expandedToolGroups = {};
-          this.modalOpen = true;
-        },
-        dupName(base) {
-          const used = new Set(this.agents.map((a) => a.name));
-          if (!used.has(base)) return base + ' (copy)';
-          let i = 2;
-          while (used.has(`${base} (copy ${i})`)) i++;
-          return `${base} (copy ${i})`;
-        },
-
-        cpFrom(a) {
-          const raw = a.contextPolicy || a.context_policy;
-          if (!raw || typeof raw !== 'object') return null;
-          return raw;
-        },
-        buildPayload() {
-          const f = this.form;
-          const body = {
-            name: f.name.trim(),
-            agent_type: f.type,
-            description: (f.description || '').trim(),
-            system_prompt: f.systemPrompt || '',
-            enabled: !!f.enabled,
-            chat_memory_limit: 20,
-          };
-          if (f.llmId) body.llm_id = f.llmId;
-          const t = parseFloat(f.temperature);
-          if (!isNaN(t)) body.temperature = Math.min(2, Math.max(0, t));
-          const re = (f.reasoningEffort || '').trim();
-          if (re) body.reasoning_effort = re;
-          if (Array.isArray(f.knowledgeIds) && f.knowledgeIds.length) body.knowledge_ids = f.knowledgeIds;
-          // Always send data_product_ids when present so unchecking all clears the binding.
-          if (Array.isArray(f.dataProductIds)) body.data_product_ids = f.dataProductIds;
-          if (Array.isArray(f.glossaryIds)) body.glossary_ids = f.glossaryIds;
-          body.tool_ids = Array.isArray(f.toolIds) ? f.toolIds : [];
-          body.tool_group_ids = Array.isArray(f.toolGroupIds) ? f.toolGroupIds : [];
-          if (typeof f.requireRag === 'boolean') body.require_rag_citation = f.requireRag;
-          if (f.hasRunBudget) {
-            const rb = {};
-            const mtr = parseFloat(f.maxTokensPerRun);
-            if (!isNaN(mtr)) rb.max_tokens_per_run = Math.round(mtr);
-            const mlc = parseFloat(f.maxLlmCalls);
-            if (!isNaN(mlc)) rb.max_llm_calls = Math.round(mlc);
-            const mtr2 = parseFloat(f.maxToolRounds);
-            if (!isNaN(mtr2)) rb.max_tool_rounds = Math.round(mtr2);
-            if (Object.keys(rb).length) body.run_budget = rb;
-          }
-          if (f.type === 'supervisor' || f.type === 'chain') {
-            const ids = f.type === 'chain' ? (f.orchSteps || []) : (f.orchChildren || []);
-            if (ids.length) body.orchestration_config = f.type === 'chain' ? { steps: ids } : { children: ids };
-          }
-          if (f.hasTokenQuota) {
-            const tq = {};
-            const tl = parseInt(f.tqLimit, 10);
-            if (!isNaN(tl) && tl > 0) {
-              tq.limit_tokens = tl;
-              if (f.tqPeriod === 'rolling_days') {
-                tq.period = 'rolling_days';
-                tq.period_days = parseInt(f.tqPeriodDays, 10) || 30;
-              } else {
-                tq.period = f.tqPeriod || 'day';
-                tq.timezone = f.tqTimezone || 'UTC';
-              }
-            }
-            if (Object.keys(tq).length) body.token_quota = tq;
-          }
-          if (f.hasContextPolicy) {
-            const cp = {};
-            const mt = parseInt(f.cpMaxToolResultChars, 10);
-            if (!isNaN(mt) && mt >= 0) cp.max_tool_result_chars = mt;
-            const pr = parseInt(f.cpPruneToolRounds, 10);
-            if (!isNaN(pr) && pr >= 0) cp.prune_tool_results_after_rounds = pr;
-            const sw = parseInt(f.cpSummarizeWhenGt, 10);
-            if (!isNaN(sw) && sw > 0) cp.summarize_when_messages_gt = sw;
-            const kr = parseInt(f.cpKeepRecent, 10);
-            if (!isNaN(kr) && kr > 0) cp.keep_recent_messages = kr;
-            const mr = parseInt(f.cpMaxRagChars, 10);
-            if (!isNaN(mr) && mr > 0) cp.max_rag_chars = mr;
-            if (f.cpSummarizeMode === 'llm') cp.summarize_mode = 'llm';
-            if (f.cpToolRetrieval && f.cpToolRetrieval !== 'off') cp.tool_retrieval = f.cpToolRetrieval;
-            const tk = parseInt(f.cpToolTopK, 10);
-            if (!isNaN(tk) && tk > 0) cp.tool_top_k = tk;
-            const core = (f.cpToolCore || '').split(',').map((s) => s.trim()).filter(Boolean);
-            if (core.length) cp.tool_core = core;
-            if (Object.keys(cp).length) body.context_policy = cp;
-          }
-          return body;
-        },
-
-        async save() {
-          if (!this.form.name.trim()) {
-            this.error = 'Name is required.';
+        /* ---- Navigation to the dedicated editor page ---- */
+        gotoEdit(target) {
+          if (target === 'new') {
+            window.location.href = '/v2/build/agents/edit?id=new';
             return;
           }
-          this.saving = true;
-          this.error = '';
-          try {
-            const url = this.editing ? '/api/v1/agents/' + this.editingId : '/api/v1/agents';
-            const res = await fetch(url, {
-              method: this.editing ? 'PUT' : 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              credentials: 'include',
-              body: JSON.stringify(this.buildPayload()),
-            });
-            if (!res.ok) {
-              const data = await res.json().catch(() => ({}));
-              if (res.status === 409 && (data.code === 'eval_hard_gate' || /eval hard gate/i.test(data.error || ''))) {
-                const warn = data.eval_warning || {};
-                const detail = [warn.message || data.error, this.evalWarningMeta(warn), this.t('agents.hardGateHint', 'Fix the linked suite (re-run until green) before editing this agent.')]
-                  .filter(Boolean).join('\n\n');
-                const goRun = await window.sofiaConfirm({
-                  title: this.t('agents.hardGateTitle', 'Save blocked by eval hard gate'),
-                  message: detail,
-                  confirmText: warn.run_id
-                    ? this.t('agents.openEvalRun', 'Open eval run')
-                    : this.t('eval.evalSuites', 'Eval suites'),
-                  cancelText: this.t('common.close', 'Close'),
-                  danger: true,
-                });
-                if (goRun) {
-                  window.location.href = warn.run_id
-                    ? this.evalRunHref(warn)
-                    : '/v2/operate/eval-suites';
-                }
-                this.editEvalWarning = warn.message ? warn : this.editEvalWarning;
-                this.error = warn.message || data.error || this.t('agents.hardGateTitle', 'Save blocked by eval hard gate');
-                return;
-              }
-              this.error = data.error || 'Could not save the agent.';
-              return;
-            }
-            const saved = await res.json().catch(() => ({}));
-            if (saved && saved.dataContractWarning) {
-              this.dataContractWarning = saved.dataContractWarning;
-              await window.sofiaConfirm({
-                title: this.t('agents.dataContractWarnTitle', 'Data contract warning'),
-                message: saved.dataContractWarning,
-                confirmText: 'OK',
-                cancelText: this.t('common.close', 'Close'),
-                infoOnly: true,
-              });
-            } else {
-              this.dataContractWarning = '';
-            }
-            if (saved && saved.evalWarning && saved.evalWarning.message) {
-              const warn = saved.evalWarning;
-              const goRun = await window.sofiaConfirm({
-                title: this.t('agents.softGateTitle', 'Eval soft warning'),
-                message: [warn.message, this.evalWarningMeta(warn)].filter(Boolean).join('\n\n'),
-                confirmText: warn.run_id
-                  ? this.t('agents.openEvalRun', 'Open eval run')
-                  : 'OK',
-                cancelText: this.t('common.close', 'Close'),
-                infoOnly: !warn.run_id,
-              });
-              if (goRun && warn.run_id) {
-                window.location.href = this.evalRunHref(warn);
-                return;
-              }
-            }
-            this.modalOpen = false;
-            await this.load();
-          } catch (_e) {
-            this.error = 'An error occurred. Try again.';
-          } finally {
-            this.saving = false;
-          }
+          window.location.href = '/v2/build/agents/edit?id=' + encodeURIComponent(target.id);
+        },
+        gotoDuplicate(a) {
+          window.location.href = '/v2/build/agents/edit?id=new&from=' + encodeURIComponent(a.id);
         },
 
         openDelete(a) { this.deleteTarget = a; },
@@ -671,45 +384,21 @@
             this.saving = false;
           }
         },
-        toggleFormKnowledge(id) {
-          const cur = this.form.knowledgeIds || [];
-          this.form.knowledgeIds = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
-        },
-        toggleFormDataProduct(id) {
-          const cur = this.form.dataProductIds || [];
-          this.form.dataProductIds = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
-        },
-        toggleFormGlossary(id) {
-          const cur = this.form.glossaryIds || [];
-          this.form.glossaryIds = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
-        },
-        toggleFormTool(id) {
-          const tool = (this.tools || []).find((t) => this.normUUID(t.id) === id);
-          if (tool && this.toolInBoundGroup(tool)) return;
-          const cur = this.form.toolIds || [];
-          this.form.toolIds = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
-        },
-        toggleFormToolGroup(id) {
-          const cur = this.form.toolGroupIds || [];
-          const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
-          this.form.toolGroupIds = next;
-          // Drop direct picks that are now covered by a bound group.
-          const covered = new Set();
-          for (const gid of next) {
-            for (const t of this.toolsInGroup(gid)) covered.add(this.normUUID(t.id));
-          }
-          this.form.toolIds = (this.form.toolIds || []).filter((tid) => !covered.has(tid));
-        },
-        orchModeNeedsPicker() { return this.form.type === 'supervisor' || this.form.type === 'chain'; },
-        orchOptions() { return this.agents.filter((a) => String(a.id) !== String(this.editingId)); },
-        toggleOrch(id, mode) {
-          const key = mode === 'chain' ? 'orchSteps' : 'orchChildren';
-          const cur = this.form[key] || [];
-          this.form[key] = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
-        },
-
         run(a) {
           window.location.href = '/v2/build/playground?agent=' + encodeURIComponent(a.id);
+        },
+
+        /* ---- Avatar (list rendering) ---- */
+        agentAvatarUrl(a) {
+          if (!a) return '';
+          // Platform assistant always renders via its avatar endpoint: the
+          // handler serves the Grati mascot even without a custom upload.
+          if (String(a.indicator || a.Indicator || '') === 'gratia-assistant') {
+            return '/api/v1/agents/' + a.id + '/avatar';
+          }
+          const url = a.avatarUrl || a.avatar_url || '';
+          if (!url) return '';
+          return url + (url.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(String(a.updatedAt || a.updated_at || ''));
         },
       }));
     });

@@ -265,10 +265,7 @@ gratia-backend/
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/v1/dashboard/stats` | Aggregated KPIs |
-| GET | `/api/v1/admin/dlq` | List DLQ |
-| GET | `/api/v1/admin/dlq/{id}` | Failed job detail |
-| POST | `/api/v1/admin/dlq/{id}/retry` | Retry job |
-| DELETE | `/api/v1/admin/dlq/{id}` | Delete failed job |
+| GET | `/api/v1/admin/background-jobs?status=failed` | Failed jobs (see also `/api/v1/admin/background-jobs/bulk/*`) |
 
 ### Bifrost integration (providers, keys and chat)
 | Method | Endpoint | Description |
