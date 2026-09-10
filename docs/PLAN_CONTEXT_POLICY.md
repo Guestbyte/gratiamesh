@@ -335,5 +335,8 @@ El admin define (ficha agente / JSON) una **context policy**, por ejemplo:
 | Botón playground compact (T3.2) | ✅ | `POST …/playground/sessions/{id}/compact` |
 | E2E Playwright sesión larga + tool dumps | ⏳ | opcional; smoke manual playground |
 | `discover_tools` mid-run (T2.3) | ✅ | `gm_discover_tools` en catalog + **inject mid-run** (`SupervisorGraph.applyDiscoverExpand`) |
+| Unknown-tool call recovery (2026-09-10) | ✅ | tool call fuera del set activo → inject desde catálogo y re-run; si no existe en catálogo, nudge con lista de tools disponibles (ya no devuelve prose en silencio) |
+| Embedding model para Tool RAG (2026-09-10) | ✅ | `embedding.ResolveForToolRAG`: prefiere un LLM embeddings habilitado (mismo que knowledge); evita el 400 permanente del default cuando el provider no está configurado en Bifrost |
+| Stop-words ES/EN en ranking léxico (2026-09-10) | ✅ | `contextpolicy.tokenize` filtra filler tokens ("para", "mis", "esa", …) que inflaban scores de tools no relacionadas |
 
 **No bloqueante hoy:** el assistant ya arranca con policy semantic + core; la compactación runtime aplica sin tool del modelo.

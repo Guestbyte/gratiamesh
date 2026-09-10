@@ -100,6 +100,37 @@ func ValidateEmbeddingLLMID(ctx context.Context, q *db.Queries, llmID uuid.UUID)
 	return err
 }
 
+// ResolveForToolRAG picks an embedding model for tool-retrieval (Tool RAG).
+// Prefers an enabled LLM registered with type=embeddings (same model used by
+// knowledge collections); falls back to the app-settings default. Tool RAG
+// must not fail hard when no embedder is reachable — the caller degrades to
+// the keyword ranking.
+func ResolveForToolRAG(ctx context.Context, q *db.Queries) (ModelSpec, bool) {
+	rows, err := q.ListLLMs(ctx)
+	if err == nil {
+		for _, llm := range rows {
+			if !llm.Enabled {
+				continue
+			}
+			bifrost, berr := BifrostModelFromLLM(llm)
+			if berr != nil {
+				continue
+			}
+			return ModelSpec{
+				BifrostModel: bifrost,
+				StorageKey:   storageKeyForLLM(llm),
+			}, true
+		}
+	}
+	// Legacy fallback: app-settings default (may not match a configured
+	// Bifrost provider; caller treats failure as "semantic ranking off").
+	storageKey := DefaultEmbeddingModel(ctx, q)
+	return ModelSpec{
+		BifrostModel: llmgateway.NormalizeBifrostEmbeddingModel(storageKey),
+		StorageKey:   storageKey,
+	}, false
+}
+
 func storageKeyForLLM(llm db.GratiaLLM) string {
 	bifrost, err := BifrostModelFromLLM(llm)
 	if err != nil {

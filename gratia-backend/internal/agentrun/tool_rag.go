@@ -25,8 +25,9 @@ func rankToolsByEmbedding(ctx context.Context, queries *db.Queries, items []cata
 	if db.Pool == nil || queries == nil || len(items) == 0 || strings.TrimSpace(query) == "" {
 		return nil, false
 	}
-	model := embedding.DefaultEmbeddingModel(ctx, queries)
-	embedder := embedding.NewEmbedderFromGateway(model)
+	spec, _ := embedding.ResolveForToolRAG(ctx, queries)
+	model := spec.StorageKey
+	embedder := embedding.NewEmbedderFromGateway(spec.BifrostModel)
 	if embedder == nil {
 		return nil, false
 	}
