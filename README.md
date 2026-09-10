@@ -203,6 +203,15 @@ gratia-backend/
 | PUT | `/api/v1/users/{id}` | Update user |
 | DELETE | `/api/v1/users/{id}` | Delete user |
 
+### LLM providers (CRUD + catálogo)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET/POST | `/api/v1/llm` | List / create LLM |
+| GET/PUT/DELETE | `/api/v1/llm/{id}` | LLM detail / update / delete |
+| GET/POST/DELETE | `/api/v1/llm/{id}/avatar` | LLM avatar (PNG/JPEG/WebP ≤2 MB · SeaweedFS) |
+| GET | `/api/v1/llm/catalog` | Model catalog (per use case) |
+| POST | `/api/v1/llm/reconcile` | Reconcile LLMs ↔ Bifrost |
+
 ### Agents
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -212,6 +221,7 @@ gratia-backend/
 | PUT | `/api/v1/agents/{id}` | Update agent |
 | DELETE | `/api/v1/agents/{id}` | Delete agent |
 | POST | `/api/v1/agents/{id}/run` | Run agent |
+| GET/POST/DELETE | `/api/v1/agents/{id}/avatar` | Agent avatar (PNG/JPEG/WebP ≤2 MB · SeaweedFS) |
 
 ### Chat / Sessions
 | Method | Endpoint | Description |

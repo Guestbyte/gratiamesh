@@ -66,7 +66,9 @@
 
 ---
 
-## 3. Estructura de Navegación (Sidebar)
+## 3. Estructura de Navegación (Sidebar) ⛔ DISEÑO HISTÓRICO v1
+> Sustituido por el shell de Gratia Console (`V2Layout.astro`): banner superior
+> con secciones + rail izquierdo. La entrada "DLQ" fue retirada (ver nota §0).
 
 ```
 ┌─────────────────────────────────────────────────────────┐
@@ -112,7 +114,7 @@
 | 8 | ⚡ | LLM Providers | `/llms` | admin | status |
 | 9 | 👥 | Users | `/users` | admin | count |
 | 10 | 🔧 | Settings | `/settings` | admin | — |
-| 11 | 🛡️ | DLQ | `/admin/dlq` | admin | `failed_jobs` count |
+| 11 | 🛡️ | ~~DLQ~~ | ~~`/admin/dlq`~~ | admin | ⛔ retirado (fold en Jobs) |
 | 12 | — | **Sistema** | — | — | divider |
 | 13 | 📊 | Metrics | `/metrics` | admin | — |
 | 14 | 📖 | API Docs | `/docs` | all | — |
@@ -121,7 +123,7 @@
 - Rol `user`: ve items 1-4 + 14
 - Rol `admin`: ve todos
 - Badge de count: se actualiza cada 30s via `fetch`
-- DLQ badge: rojo si `failed_jobs > 0`
+- ~~DLQ badge: rojo si `failed_jobs > 0`~~ → retirado (2026-09-10)
 - Sección colapsable: cada divider puede colapsar/expandir (estado en `localStorage`)
 
 ---
@@ -184,7 +186,11 @@
 
 ---
 
-### 4.3 Agents (`/agents`) — EXISTE, MEJORAR
+### 4.3 Agents (`/agents`) — ⛔ diseño histórico (v1 modal) · hoy: lista + editor dedicado
+> **Actualizado (2026-09-10):** el create/edit ya no es modal — navega a
+> `/v2/build/agents/edit?id=<uuid>` (página dedicada estilo WordPress, 2 columnas,
+> dirty tracking, duplicar con `?from=`). Ver `agent-edit.js` + `edit.astro`.
+
 **Layout**: Sidebar + toolbar + tabla + modal create/edit
 
 **Toolbar**:
@@ -328,7 +334,12 @@
 
 ---
 
-### 4.9 DLQ Admin (`/admin/dlq`) ⭐ NUEVO
+### 4.9 DLQ Admin (`/admin/dlq`) ⛔ OBSOLETO
+> **Retirado (2026-09-10).** La página DLQ v2 se eliminó: es redundante con
+> **Operate → Jobs** (`/v2/operate/jobs`, filtro `?status=failed` con deep-link
+> y redirect 302 desde `/v2/operate/dlq`). La tabla interna `gratia.failed_jobs`
+> (DLQ del runner) sigue existiendo para alertas/webhooks; no tiene UI.
+> El diseño v1 que sigue se conserva solo como referencia histórica.
 **Layout**: Sidebar + filters + tabla + detail panel
 
 **Filters**:
@@ -464,13 +475,10 @@ Props: message, type (success|error|info), duration
 7. Verifica chunks generados
 ```
 
-### Flujo 4: Admin DLQ → Retry
+### Flujo 4: Admin DLQ → Retry ⛔ OBSOLETO
 ```
-1. Admin ve badge rojo en "DLQ" sidebar (failed_jobs > 0)
-2. Navega a `/admin/dlq` → tabla filtrada por default
-3. Revisa error detail → slide-in panel
-4. Click "Reintentar" → POST retry → row se marca "Retried"
-5. Toast confirmación, badge sidebar decrementa
+> Retirado (2026-09-10): los jobs fallidos se gestionan en
+> Operate → Jobs con filtro Failed (deep-link /v2/operate/jobs?status=failed).
 ```
 
 ---
@@ -512,7 +520,7 @@ Props: message, type (success|error|info), duration
 
 ### Fase 4: Admin & System (3 días)
 - [ ] `/llms` — providers tabla + reconcile
-- [ ] `/admin/dlq` — filters + retry + detail panel
+- [x] ~~`/admin/dlq` — filters + retry + detail panel~~ → retirado (2026-09-10): gestionado en Operate → Jobs
 - [ ] `/metrics` — prometheus parse + cards
 
 ### Fase 5: Polish & Responsive (3 días)
@@ -542,7 +550,7 @@ Props: message, type (success|error|info), duration
 | `GET /api/v1/datasources` | `/datasources` | DataTable |
 | `GET /api/v1/users` | `/users` | DataTable |
 | `GET /v1/providers` | `/llms` | DataTable |
-| `GET /api/v1/admin/dlq` | `/admin/dlq` | DataTable |
+| `GET /api/v1/admin/background-jobs?status=failed` | `/v2/operate/jobs` | DataTable (filtro Failed) |
 | `GET /metrics` | `/metrics` | Cards |
 
 ---
@@ -615,7 +623,7 @@ gratia-frontend/src/
 │   ├── users.astro                ← NUEVO ⭐
 │   ├── settings.astro             ← REFACTOR (tabs)
 │   ├── admin/
-│   │   └── dlq.astro              ← NUEVO ⭐
+│   │   └── dlq.astro              ← NUEVO ⭐ (⛔ retirado 2026-09-10 — fold en Jobs)
 │   └── metrics.astro              ← NUEVO
 └── lib/
     └── gratia-theme.css           ← YA EXISTE (extend si necesario)

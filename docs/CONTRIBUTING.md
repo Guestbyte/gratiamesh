@@ -382,7 +382,7 @@ func NewMyAgent(cfg MyAgentConfig) (*compose.Graph, error) {
 | Nuevo endpoint | `README.md` (tabla de endpoints), OpenAPI auto |
 | Nueva página UI | `UI_PLAN.md` (lista de páginas) |
 | Schema DB | `migrations/NNNNN_*.sql` + `ARCHITECTURE.md` |
-| Worker nuevo | `OPERATIONS.md` (sección DLQ) |
+| Worker nuevo | `OPERATIONS.md` (sección Failed Jobs / DLQ) |
 | Configuración nueva | `DEPLOY.md` (variables de entorno) |
 | Arquitectura nueva | `ARCHITECTURE.md` (decisiones) |
 | Tool `platform` / assistant | [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md) |

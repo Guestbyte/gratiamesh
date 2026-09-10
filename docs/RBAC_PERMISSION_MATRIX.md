@@ -84,7 +84,7 @@
 
 | Código | Qué autoriza |
 |--------|----------------|
-| `jobs.read` / `jobs.manage` | Ver jobs / retry-cancel-DLQ |
+| `jobs.read` / `jobs.manage` | Ver jobs / retry-cancel-delete (Jobs page con filtro `?status=failed`) |
 | `webhooks.read` / `webhooks.manage` | Webhooks |
 | `autoscaling.read` / `autoscaling.manage` | Autoscaling |
 | `metrics.view` | Metrics dashboards |
@@ -290,8 +290,7 @@ Ejemplo: user con `deploy` pero sin `commands` → replicas editables; editor de
 | Build/Tools | `tools.read` |
 | Build/Sandboxes | `sandboxes.read` |
 | Build/Playground | `chat.execute` ∧ `ui.admin_access` |
-| Operate/Jobs | `jobs.read` |
-| Operate/DLQ | `jobs.manage` |
+| Operate/Jobs | `jobs.read` (gestión: `jobs.manage`) |
 | Operate/Webhooks | `webhooks.read` |
 | Operate/Autoscaling | `autoscaling.read` |
 | Operate/Metrics | `metrics.view` |

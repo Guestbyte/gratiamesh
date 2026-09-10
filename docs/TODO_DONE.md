@@ -406,8 +406,23 @@ Plan: [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md).
 
 ---
 
+## UI Console wave — brand + avatares + editor agentes + widget (2026-09-09…10)
+
+| Ítem | Nota |
+|------|------|
+| Brand "Silk Moth" | ✅ paleta miel/ocre en `--g2-*` (light+dark, WCAG AA) + IBM Plex · `2058e147`, `b29a4b19` |
+| Avatares agentes/LLMs | ✅ SeaweedFS + `GET/POST/DELETE /api/v1/{agents,llm}/{id}/avatar` · mascota fija en `gratia-assistant` · `3c2658f2`, `963e5524`, `9577eaa2` |
+| Editor agentes dedicado | ✅ `/v2/build/agents/edit?id=…` 2 columnas, URL única, dirty tracking · E2E `agent-edit.spec.ts` · `f3c6c1e5` |
+| Widget asistente | ✅ resize con grip persistido + fullscreen + avatar · `9118472d`, `b52d68fc`, `f2b0f5b6` |
+| Sesión expirada → login `?next=` | ✅ interceptor 401 global + banner login · `95ef6228` |
+| Página DLQ retirada (fold en Jobs) | ✅ redundante (misma API, menos acciones); links → `/v2/operate/jobs?status=failed` + redirect 302 + `?status=` deep-link · `d2b68be3` |
+| Jobs double-marshal fix | ✅ enqueuers pasan struct/map (no `[]byte`) · `0c019164` |
+
+---
+
 ## Historial de archivo
 
+| **2026-09-10** | UI Console wave (brand Silk Moth · avatares agentes/LLMs · editor agentes dedicado · widget resize/fullscreen · DLQ page retirada) |
 | **2026-09-08** | PostgreSQL 18 fases A–C (pin + AIO + uuidv7 defaults) |
 | **2026-09-07** | Tool HTTP tk_* + import fail_on_conflict / If-Unmodified-Since |
 | **2026-09-07** | Convención PUT/PATCH + archivo job dedupe en CONTRIBUTING / TODO_DONE |
