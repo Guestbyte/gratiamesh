@@ -183,8 +183,8 @@ export const prerender = true;
               </td>
               <td>
                 <div style="display:flex;align-items:center;gap:0.55rem;min-width:0">
-                  <img class="g2-row-avatar" :src="llmAvatarUrl(m)" alt="" width="28" height="28"
-                    @error="$el.hidden = true" x-effect="$el.hidden = false" />
+                  <img class="g2-row-avatar" x-show="llmAvatarUrl(m)" :src="llmAvatarUrl(m)" alt="" width="28" height="28"
+                    @error="$el.hidden = true" />
                   <span class="g2-row-avatar g2-row-avatar--fallback" x-show="!llmAvatarUrl(m)"
                     x-text="(m.name || '?').slice(0,1).toUpperCase()"></span>
                   <div style="min-width:0">
