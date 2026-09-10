@@ -642,6 +642,20 @@ const docTitleKey = i18nKeyOf(title);
         data-testid="v2-assistant-panel"
       >
         <div class="g2-aw__header">
+          <button
+              type="button"
+              class="g2-aw__corner-grip"
+              @pointerdown="startResize($event)"
+              @dblclick="resetPanelSize()"
+              @keydown.prevent.arrow-up="nudgePanelSize(0, 24)"
+              @keydown.prevent.arrow-down="nudgePanelSize(0, -24)"
+              @keydown.prevent.arrow-left="nudgePanelSize(-24, 0)"
+              @keydown.prevent.arrow-right="nudgePanelSize(24, 0)"
+              :disabled="!open || fullscreen"
+              :title="t('assistantWidget.resize', 'Drag to resize · double-click to reset · arrow keys nudge')"
+              :aria-label="t('assistantWidget.resize', 'Resize panel')"
+              data-testid="v2-assistant-resize"
+            >⤡</button>
           <div class="g2-aw__head-title">
             <img class="g2-aw__avatar" x-show="agentAvatar" :src="agentAvatar" alt="" width="22" height="22" />
             <span class="g2-aw__dot" :class="ready ? 'g2-aw__dot--on' : 'g2-aw__dot--off'"></span>
@@ -656,20 +670,6 @@ const docTitleKey = i18nKeyOf(title);
               :aria-pressed="fullscreen ? 'true' : 'false'"
               data-testid="v2-assistant-fullscreen"
             >⛶</button>
-            <button
-              type="button"
-              class="g2-aw__icon-btn g2-aw__resize-btn"
-              @pointerdown="startResize($event)"
-              @dblclick="resetPanelSize()"
-              @keydown.prevent.arrow-up="nudgePanelSize(0, 24)"
-              @keydown.prevent.arrow-down="nudgePanelSize(0, -24)"
-              @keydown.prevent.arrow-left="nudgePanelSize(-24, 0)"
-              @keydown.prevent.arrow-right="nudgePanelSize(24, 0)"
-              :disabled="!open"
-              :title="t('assistantWidget.resize', 'Drag to resize · double-click to reset · arrow keys nudge')"
-              :aria-label="t('assistantWidget.resize', 'Resize panel')"
-              data-testid="v2-assistant-resize"
-            >⤡</button>
             <button
               type="button"
               class="g2-aw__icon-btn"
