@@ -245,7 +245,8 @@
     "passwordPlaceholder": "Contraseña",
     "submit": "Iniciar sesión",
     "invalid": "Credenciales inválidas",
-    "connectionError": "Error de conexión"
+    "connectionError": "Error de conexión",
+    "sessionExpired": "Tu sesión ha caducado. Inicia sesión de nuevo para continuar donde estabas."
   },
   "home": {
     "title": "Inicio",

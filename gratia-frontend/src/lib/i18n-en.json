@@ -245,7 +245,8 @@
     "passwordPlaceholder": "Password",
     "submit": "Sign in",
     "invalid": "Invalid credentials",
-    "connectionError": "Connection error"
+    "connectionError": "Connection error",
+    "sessionExpired": "Your session has expired. Sign in again to continue where you were."
   },
   "home": {
     "title": "Home",
