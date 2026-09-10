@@ -455,8 +455,11 @@ func enqueueEvalWithPrompt(ctx context.Context, q *db.Queries, suite db.GratiaEv
 	if err != nil {
 		return uuid.Nil, err
 	}
-	args, _ := json.Marshal(map[string]string{"run_id": run.ID.String()})
-	job, err := jobqueue.EnqueueReturning(ctx, q, "EvalRunJob", args, 3)
+	// Pass the map; jobqueue marshals args itself (a pre-marshaled []byte
+	// would be re-encoded as a base64 string and the worker would reject it).
+	job, err := jobqueue.EnqueueReturning(ctx, q, "EvalRunJob", map[string]string{
+		"run_id": run.ID.String(),
+	}, 3)
 	if err != nil {
 		_, _ = q.UpdateEvalRunFinished(ctx, db.UpdateEvalRunFinishedParams{
 			ID: run.ID, Status: "failed",
