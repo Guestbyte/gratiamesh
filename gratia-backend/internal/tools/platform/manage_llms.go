@@ -297,12 +297,17 @@ func buildPlatformLLMExtra(typ string, extra map[string]interface{}, existing []
 	if typ == "" {
 		t = llmutil.TypeFromExtra(existing)
 	}
-	sofia, _ := root["sofia"].(map[string]interface{})
-	if sofia == nil {
-		sofia = map[string]interface{}{}
+	env, _ := root["gm"].(map[string]interface{})
+	if env == nil {
+		// Migrate the legacy "sofia" envelope to "gm" and drop the old key.
+		env, _ = root["sofia"].(map[string]interface{})
+		delete(root, "sofia")
 	}
-	sofia["type"] = t
-	root["sofia"] = sofia
+	if env == nil {
+		env = map[string]interface{}{}
+	}
+	env["type"] = t
+	root["gm"] = env
 	return json.Marshal(root)
 }
 

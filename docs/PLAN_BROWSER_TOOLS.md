@@ -55,7 +55,7 @@ Alternativa a Microsoft Foundry Computer Use: snapshot estructurado + IDs de ele
 
 1. Agente pide `readPageSnapshot` → operador ve en trace del run el **resumen de página** (elementos interactivos con IDs), no HTML crudo completo.
 2. Agente pide tool **mutating** → si HITL activo: chat/run entra en estado *“Esperando aprobación”* con diff legible (*“Click en #submit en https://…”*).
-3. Operador **Aprueba / Rechaza** (`sofiaConfirm` en admin; en chat end-user solo si rol operador).
+3. Operador **Aprueba / Rechaza** (`gmConfirm` en admin; en chat end-user solo si rol operador).
 4. Tool **dangerous** bloqueado por defecto; desbloqueo solo con policy explícita + confirmación obligatoria.
 
 ### 3.3 Ciudadano / end-user (`/app`)

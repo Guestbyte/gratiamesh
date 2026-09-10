@@ -440,7 +440,7 @@
 
         async runSuite(row) {
           if (!row?.id) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: this.t('eval.runTitle', 'Run evaluation'),
             message: this.t('eval.runMsg', 'Start an eval run for suite “{name}”? Results appear under Eval runs.', { name: row.name }),
             confirmText: this.t('eval.runEvaluation', 'Run evaluation'),
@@ -453,7 +453,7 @@
             window.location.href = '/v2/operate/eval-runs?suite_id=' + encodeURIComponent(row.id)
               + '&run_id=' + encodeURIComponent(data.id || '');
           } catch (e) {
-            await window.sofiaConfirm({ title: this.t('common.error', 'Error'), message: String(e?.message || e), confirmText: 'OK', infoOnly: true });
+            await window.gmConfirm({ title: this.t('common.error', 'Error'), message: String(e?.message || e), confirmText: 'OK', infoOnly: true });
           }
         },
 
@@ -514,7 +514,7 @@
           if (!this.improveTarget?.id) return;
           this.improveError = '';
           const cycles = Math.min(8, Math.max(1, Number(this.improve.max_cycles) || 3));
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: this.t('eval.promptImproveTitle', 'Auto-improve prompt — {name}', { name: this.improveTarget.name }),
             message: this.t('eval.promptImproveConfirm', 'Start {n} improve cycles? The agent will not be modified; results are advisory.', { n: cycles }),
             confirmText: this.t('eval.startImprove', 'Start improve'),
@@ -542,7 +542,7 @@
         },
         async cancelPromptImprove() {
           if (!this.improveJob?.id) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: this.t('eval.cancelImprove', 'Cancel job'),
             message: this.t('eval.cancelImproveMsg', 'Cancel this prompt-improve job?'),
             confirmText: this.t('eval.cancelImprove', 'Cancel job'),
@@ -571,7 +571,7 @@
           if (!this.improveJob?.id) return;
           const usingCycle = cycleIndex != null && cycleIndex !== '';
           if (!force) {
-            const ok = await window.sofiaConfirm({
+            const ok = await window.gmConfirm({
               title: this.t('eval.acceptBestPrompt', 'Accept best → update agent'),
               message: usingCycle
                 ? this.t('eval.acceptCycleMsg', 'Apply cycle #{n} proposed prompt to the suite target agent (or LLM overrides)? This updates the live target.', { n: cycleIndex })
@@ -593,7 +593,7 @@
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
               if (!force && res.status === 409 && (data.code === 'eval_hard_gate' || /eval hard gate/i.test(data.error || ''))) {
-                const forceOk = await window.sofiaConfirm({
+                const forceOk = await window.gmConfirm({
                   title: this.t('eval.acceptForceTitle', 'Force accept (hard gate override)'),
                   message: (data.error || data.eval_warning?.message || '') +
                     (data.eval_warning ? '\n\n' + [
@@ -615,7 +615,7 @@
             this.improveJob = data.job || data;
             this.stopImprovePoll();
             await this.loadAcceptHistory();
-            await window.sofiaConfirm({
+            await window.gmConfirm({
               title: this.t('eval.promptAccepted', 'Accepted and applied to target'),
               message: data.hard_gate_override
                 ? this.t('eval.promptAcceptedOverride', 'System prompt updated with hard-gate override (audited).')
@@ -663,7 +663,7 @@
         },
 
         async deleteSuite(row) {
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: this.t('eval.deleteSuiteTitle', 'Delete suite'),
             message: this.t('eval.deleteSuiteMsg', 'Delete suite “{name}”?', { name: row.name }),
             confirmText: this.t('common.delete', 'Delete'),
@@ -679,7 +679,7 @@
             if (this.detail?.id === row.id) this.detail = null;
             await this.load();
           } catch (e) {
-            await window.sofiaConfirm({ title: this.t('common.error', 'Error'), message: String(e?.message || e), confirmText: 'OK', infoOnly: true });
+            await window.gmConfirm({ title: this.t('common.error', 'Error'), message: String(e?.message || e), confirmText: 'OK', infoOnly: true });
           }
         },
       }));

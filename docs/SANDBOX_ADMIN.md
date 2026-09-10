@@ -7,7 +7,7 @@ Admin UI for MCP runner pods: CRUD sandboxes, edit commands (Python / Node.js / 
 | **v2 (preferida)** | https://gratiamesh.local/v2/build/sandboxes | Alpine + tokens `--g2-*`; KPIs, bulk delete, logs, runtime % |
 | **v1** | https://gratiamesh.local/admin/sandboxes | Monaco CDN; E2E `e2e/sandboxes.spec.ts` |
 
-Confirmaciones destructivas: siempre `window.sofiaConfirm` (no `window.confirm`).
+Confirmaciones destructivas: siempre `window.gmConfirm` (no `window.confirm`).
 
 ## Concepts
 

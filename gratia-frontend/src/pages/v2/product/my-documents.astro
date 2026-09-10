@@ -240,7 +240,7 @@ export const prerender = true;
           }
         },
         async removeDoc(doc) {
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             message: this.t('myDocuments.deleteConfirm', 'Delete this document? It will be removed from retrieval.'),
             confirmText: this.t('common.delete', 'Delete'),
             danger: true,

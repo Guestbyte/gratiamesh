@@ -8,8 +8,8 @@ import (
 
 func TestFilterLLMsByType(t *testing.T) {
 	llms := []db.GratiaLLM{
-		{Name: "chat", Extra: []byte(`{"sofia":{"type":"llm"}}`)},
-		{Name: "embed", Extra: []byte(`{"sofia":{"type":"embeddings"}}`)},
+		{Name: "chat", Extra: []byte(`{"gm":{"type":"llm"}}`)},
+		{Name: "embed", Extra: []byte(`{"gm":{"type":"embeddings"}}`)},
 	}
 	typeFilter := llmTypeEmbedding
 	filtered := make([]db.GratiaLLM, 0)

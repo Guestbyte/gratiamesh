@@ -229,7 +229,7 @@ UI:
 
 - Campo **Sponsor** obligatorio (typeahead de users enabled).
 - Aviso: “Este humano será accountable de las acciones del agente, aunque no las dispare.”
-- Confirmación `sofiaConfirm` al crear con modo autónomo y grants de escritura.
+- Confirmación `gmConfirm` al crear con modo autónomo y grants de escritura.
 
 Migración de agentes existentes: `sponsor_id` = primer admin habilitado o `root`, `sponsor_inferred=true`. Lista “Agentes sin sponsor real” (huérfanos inferidos).
 
@@ -283,7 +283,7 @@ POST /api/v1/agents/{id}/api-keys
 → audit: agent.credential_rotated  (nunca el secreto)
 ```
 
-No se vuelve a mostrar. Revocar = disable row. Last-used en ficha. Confirmación `sofiaConfirm`.
+No se vuelve a mostrar. Revocar = disable row. Last-used en ficha. Confirmación `gmConfirm`.
 
 ### 6.7 Consultar auditoría
 
@@ -485,7 +485,7 @@ Copy del modo autónomo: “El agente actúa solo. Luis sigue siendo accountable
 
 ### 9.2 Grants
 
-Matrix recurso × verbo. Deny by default. `sofiaConfirm` al ampliar grants (danger si `tools.invoke` sobre tool write).
+Matrix recurso × verbo. Deny by default. `gmConfirm` al ampliar grants (danger si `tools.invoke` sobre tool write).
 
 ### 9.3 Credenciales
 
@@ -557,7 +557,7 @@ Usar el fixture §1 (`luis`, `ana`, `marta`, `legal-bot`, `contratos`, `faq-publ
 - [ ] `usage_log` autónomo: `actor_kind=agent`, `user_id` NULL, `sponsor_id=Luis`, `agent_id=legal-bot`.
 - [ ] Kill-switch existente sigue 403 en `/raw` y knowledge chat.
 - [ ] E2E: crear + sponsor Luis + emitir `ga_*` + run autónomo denegado + grant `knowledge.read` contratos + run autónomo permitido + evento en `/agents/{id}/audit`.
-- [ ] Confirmaciones con `window.sofiaConfirm` (transfer sponsor, revocar key, ampliar grant write).
+- [ ] Confirmaciones con `window.gmConfirm` (transfer sponsor, revocar key, ampliar grant write).
 
 ---
 

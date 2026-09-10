@@ -224,7 +224,7 @@
         },
         async deleteMyDoc(doc) {
           if (!doc || !doc.id) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             message: 'Delete "' + (doc.name || 'document') + '"?',
             confirmText: 'Delete',
             danger: true,
@@ -616,7 +616,7 @@
         },
         confirmDelete(id) {
           this.itemMenu = '';
-          window.sofiaConfirm && window.sofiaConfirm({
+          window.gmConfirm && window.gmConfirm({
             message: 'Delete this conversation? This cannot be undone.',
             title: 'Delete conversation',
             danger: true,

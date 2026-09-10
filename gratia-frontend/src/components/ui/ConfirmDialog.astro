@@ -1,5 +1,5 @@
 ---
-/** Global confirm — window.sofiaConfirm(); E2E: #app-confirm-ok / #app-confirm-cancel */
+/** Global confirm — window.gmConfirm(); E2E: #app-confirm-ok / #app-confirm-cancel */
 ---
 
 <dialog id="app-confirm-dialog" class="gm-modal-dialog" style="width: min(92vw, 28rem);" data-testid="app-confirm-dialog">
@@ -24,7 +24,7 @@
 
   let dismissResult = false;
 
-  window.sofiaConfirm = function({ message, title = 'Confirm', confirmText = 'Confirm', cancelText = 'Cancel', danger = false, infoOnly = false }) {
+  window.gmConfirm = function({ message, title = 'Confirm', confirmText = 'Confirm', cancelText = 'Cancel', danger = false, infoOnly = false }) {
     return new Promise((resolve) => {
       resolveFn = resolve;
       dismissResult = !!infoOnly;

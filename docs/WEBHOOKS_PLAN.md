@@ -301,7 +301,7 @@ Boundary: `webhooks` **no** importa `agents` graph; solo encola vía `agentrun.S
 
 - Ruta: **`/v2/operate/webhooks`** (rail Operate, entre Failed jobs y Autoscaling).
 - V1: lista inbound, dialog create/edit, secret show-once, deliveries por trigger, tab Outbound disabled.
-- Confirmaciones con `window.sofiaConfirm` (borrar / rotate).
+- Confirmaciones con `window.gmConfirm` (borrar / rotate).
 - i18n en/es.
 - Mejora posterior: deep-link desde ficha del agente.
 
@@ -579,7 +579,7 @@ ssrf              ── ya listo ──► solo outbound
 
 ## 13. UX admin — propuesta (D11, pendiente confirmación)
 
-> Rol: **admin** (mismo gate que Jobs/DLQ). Shell: `V2Layout` · Alpine · `g2-*` · `sofiaConfirm`.
+> Rol: **admin** (mismo gate que Jobs/DLQ). Shell: `V2Layout` · Alpine · `g2-*` · `gmConfirm`.
 
 ### 13.1 Menú y navegación
 
@@ -654,9 +654,9 @@ Flujo create:
 
 | Acción | UX |
 |--------|-----|
-| Rotate secret | `sofiaConfirm` danger → nuevo secret en diálogo “show once” (igual que create) |
+| Rotate secret | `gmConfirm` danger → nuevo secret en diálogo “show once” (igual que create) |
 | Disable | toggle en fila o edit; sin confirm si es disable; enable libre |
-| Delete | `sofiaConfirm` danger (“Deliveries history will be removed / kept?” — ver grill schema; propuesta: **cascade delete deliveries**) |
+| Delete | `gmConfirm` danger (“Deliveries history will be removed / kept?” — ver grill schema; propuesta: **cascade delete deliveries**) |
 
 ### 13.6 Detalle del trigger + deliveries
 
@@ -694,7 +694,7 @@ Outbound (Fase 2, misma página, tab):
 ### 13.9 i18n / E2E
 
 - Claves `webhooks.*` en `i18n-en.json` / `i18n-es.json`.
-- E2E: rail item, create → secret dialog, copy URL, sofiaConfirm rotate/delete (`#app-confirm-ok`).
+- E2E: rail item, create → secret dialog, copy URL, gmConfirm rotate/delete (`#app-confirm-ok`).
 
 ### 13.10 Alternativas descartadas (para el grill)
 

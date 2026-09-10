@@ -27,7 +27,7 @@ test.describe('v2 manage groups (RBAC P1)', () => {
 
     // Cleanup
     const row = page.locator('tbody tr', { hasText: name });
-    page.once('dialog', () => {}); // sofiaConfirm is app modal, not native
+    page.once('dialog', () => {}); // gmConfirm is app modal, not native
     await row.getByTestId('v2-groups-delete').click();
     await page.locator('#app-confirm-ok').click();
     await expect(page.locator('tbody tr', { hasText: name })).toHaveCount(0, { timeout: 15000 });

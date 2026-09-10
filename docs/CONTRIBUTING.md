@@ -361,7 +361,7 @@ func NewMyAgent(cfg MyAgentConfig) (*compose.Graph, error) {
 - `prerender = true` en todas las páginas
 - Estilos: `src/styles/global.css` + `src/lib/gratia-theme.css` + `src/lib/gratia-layout.css`
 - Componentes reutilizables en `src/components/ui/` y `src/components/layout/`
-- Confirmaciones: `window.sofiaConfirm()` → `#app-confirm-ok` / `#app-confirm-cancel`
+- Confirmaciones: `window.gmConfirm()` → `#app-confirm-ok` / `#app-confirm-cancel`
 
 ## Flujo de Trabajo Recomendado
 

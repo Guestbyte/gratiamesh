@@ -9,6 +9,12 @@ import (
 const (
 	llmTypeChat      = "llm"
 	llmTypeEmbedding = llmutil.TypeEmbedding
+
+	// extraEnvelopeKey is the internal metadata envelope inside
+	// gratia.llms.extra. Rows created before the rename may still carry
+	// the legacy "sofia" key; it is migrated to "gm" on write.
+	extraEnvelopeKey       = "gm"
+	extraEnvelopeKeyLegacy = "sofia"
 )
 
 func normalizeLLMType(t string) string {
@@ -33,11 +39,16 @@ func buildLLMExtraJSON(req LLMRequest, existing []byte) ([]byte, error) {
 	if typ == llmTypeChat && req.Type == "" {
 		typ = llmTypeFromExtraJSON(existing)
 	}
-	sofia, _ := root["sofia"].(map[string]interface{})
-	if sofia == nil {
-		sofia = map[string]interface{}{}
+	// Migrate the legacy "sofia" envelope to "gm" and drop the old key.
+	env, _ := root[extraEnvelopeKey].(map[string]interface{})
+	if env == nil {
+		env, _ = root[extraEnvelopeKeyLegacy].(map[string]interface{})
+		delete(root, extraEnvelopeKeyLegacy)
 	}
-	sofia["type"] = typ
-	root["sofia"] = sofia
+	if env == nil {
+		env = map[string]interface{}{}
+	}
+	env["type"] = typ
+	root[extraEnvelopeKey] = env
 	return json.Marshal(root)
 }

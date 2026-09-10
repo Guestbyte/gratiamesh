@@ -187,7 +187,7 @@ Enfoque **qué puede hacer el usuario / ops** al cerrar cada fase. Sin estimaci�
 | Capacidad | Detalle |
 |-----------|---------|
 | Estado | Run → `awaiting_approval` + notify owner/admin |
-| UI | Approve / Abort en detalle de run (`sofiaConfirm`) |
+| UI | Approve / Abort en detalle de run (`gmConfirm`) |
 | Relación | Reutiliza umbral/kind de 2a ([`PLAN_FINOPS`](PLAN_FINOPS_TOKEN_QUOTAS.md) §6.1) |
 
 ---
@@ -398,7 +398,7 @@ jobs.reaper.reclaimed, mcp.invoke.error_burst). UI: Operate → Alerts (Rules + 
 
 ## 7. UI / UX
 
-Confirmaciones: `window.sofiaConfirm` (nunca `window.confirm`). Tras cambios Astro: `make frontend-embed`.
+Confirmaciones: `window.gmConfirm` (nunca `window.confirm`). Tras cambios Astro: `make frontend-embed`.
 
 ### 7.1 Superficies por fase
 
@@ -492,7 +492,7 @@ Sin CRUD de “reglas” aquí (D2/D5): las reglas se editan en el recurso (suit
 - **Recipients** resueltos (emails; no secretos).
 - **Delivery attempts** (si hay reintentos): timestamp, error.
 - Links: recurso origen, Settings canal.
-- Acciones futuras (no MVP UI-O): “Resend” (re-encolar notify) — solo si canal OK; `sofiaConfirm`.
+- Acciones futuras (no MVP UI-O): “Resend” (re-encolar notify) — solo si canal OK; `gmConfirm`.
 
 #### 7.3.5 API (desde Fase 0; UI-O consume)
 

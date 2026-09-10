@@ -7,7 +7,9 @@ import (
 
 const TypeEmbedding = "embeddings"
 
-// TypeFromExtra reads sofia.type from gratia.llms.extra JSON.
+// TypeFromExtra reads gm.type from gratia.llms.extra JSON.
+// Legacy rows may still carry the old "sofia" envelope; it is honored
+// as a fallback while "gm" takes precedence.
 func TypeFromExtra(extra []byte) string {
 	if len(extra) == 0 {
 		return "llm"
@@ -16,12 +18,22 @@ func TypeFromExtra(extra []byte) string {
 	if err := json.Unmarshal(extra, &root); err != nil {
 		return "llm"
 	}
-	sofia, _ := root["sofia"].(map[string]interface{})
-	if sofia == nil {
-		return "llm"
+	if env := extraEnvelope(root); env != nil {
+		t, _ := env["type"].(string)
+		return NormalizeType(t)
 	}
-	t, _ := sofia["type"].(string)
-	return NormalizeType(t)
+	return "llm"
+}
+
+// extraEnvelope returns the internal metadata envelope from an extra JSON
+// object. Prefers the current "gm" key; falls back to the legacy "sofia"
+// key (pre-rename data) when "gm" is absent.
+func extraEnvelope(root map[string]interface{}) map[string]interface{} {
+	if env, ok := root["gm"].(map[string]interface{}); ok && env != nil {
+		return env
+	}
+	env, _ := root["sofia"].(map[string]interface{})
+	return env
 }
 
 // NormalizeType maps client values to llm | embeddings.

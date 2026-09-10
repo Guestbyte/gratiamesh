@@ -338,7 +338,7 @@ applyI18n();
   const stack = document.getElementById('toast-stack');
   const MAX_TOASTS = 5;
 
-  window.sofiaToast = function({ message, type = 'info', duration = 4000 }) {
+  window.gmToast = function({ message, type = 'info', duration = 4000 }) {
     if (!stack) return;
     // Remove oldest if max reached
     while (stack.children.length >= MAX_TOASTS) {
@@ -382,7 +382,7 @@ applyI18n();
   const cancelBtn = document.getElementById('app-confirm-cancel');
   let resolveFn = null;
 
-  window.sofiaConfirm = function({ message, title = 'Confirm', confirmText = 'Confirm', cancelText = 'Cancel', danger = false }) {
+  window.gmConfirm = function({ message, title = 'Confirm', confirmText = 'Confirm', cancelText = 'Cancel', danger = false }) {
     return new Promise((resolve) => {
       resolveFn = resolve;
       titleEl.textContent = title;

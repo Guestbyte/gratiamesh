@@ -669,7 +669,7 @@ export const prerender = true;
         },
         async cancelRun() {
           if (!this.detail?.id || !this.isLiveRun(this.detail)) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: this.t('eval.cancelRunTitle', 'Cancel eval run'),
             message: this.t('eval.cancelRunMsg', 'Stop this evaluation? Partial case results will remain visible.'),
             confirmText: this.t('eval.cancelRun', 'Cancel run'),
@@ -690,7 +690,7 @@ export const prerender = true;
             await this.loadResults();
             await this.load({ silent: true });
           } catch (e) {
-            await window.sofiaConfirm({
+            await window.gmConfirm({
               title: this.t('common.error', 'Error'),
               message: String(e?.message || e),
               confirmText: 'OK',

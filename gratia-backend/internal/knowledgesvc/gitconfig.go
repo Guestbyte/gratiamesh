@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// GitRepoConfig holds HTTPS Git credentials (SofIA / Admin parity).
+// GitRepoConfig holds HTTPS Git credentials.
 type GitRepoConfig struct {
 	RepoURL  string `json:"repo_url"`
 	UserName string `json:"user_name"`

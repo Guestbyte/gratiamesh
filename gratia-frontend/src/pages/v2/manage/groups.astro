@@ -552,8 +552,8 @@ export const prerender = true;
         },
 
         async confirmDelete(g) {
-          const ok = window.sofiaConfirm
-            ? await window.sofiaConfirm({
+          const ok = window.gmConfirm
+            ? await window.gmConfirm({
                 message: 'Delete group ' + g.name + '? Members keep their direct roles.',
                 danger: true,
                 confirmText: 'Delete',

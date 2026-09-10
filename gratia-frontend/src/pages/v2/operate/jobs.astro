@@ -423,7 +423,7 @@ export const prerender = true;
         },
 
         async setKindPaused(kind, paused) {
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: paused ? this.t('jobs.pauseKindTitle', 'Pause job kind') : this.t('jobs.resumeKindTitle', 'Resume job kind'),
             message: paused
               ? this.t('jobs.pauseKindMsg', 'Pause {kind}? Running jobs of this kind finish; no new ones are claimed or enqueued.', { kind })
@@ -441,7 +441,7 @@ export const prerender = true;
             });
             if (!res.ok) {
               const body = await res.json().catch(() => ({}));
-              await window.sofiaConfirm({
+              await window.gmConfirm({
                 title: this.t('common.error', 'Error'),
                 message: body.error || ('HTTP ' + res.status),
                 confirmText: 'OK',
@@ -452,7 +452,7 @@ export const prerender = true;
             await this.loadKinds();
             await this.load();
           } catch (e) {
-            await window.sofiaConfirm({
+            await window.gmConfirm({
               title: this.t('common.error', 'Error'),
               message: String(e?.message || e),
               confirmText: 'OK',
@@ -547,7 +547,7 @@ export const prerender = true;
           if (!this.selectedIds.length) return;
           const destructive = action === 'delete' || action === 'cancel';
           if (destructive) {
-            const ok = await window.sofiaConfirm({
+            const ok = await window.gmConfirm({
               title: action === 'delete' ? 'Delete jobs' : 'Cancel jobs',
               message: `${action === 'delete' ? 'Delete' : 'Cancel'} ${this.selectedIds.length} selected job(s)?`,
               confirmText: action === 'delete' ? 'Delete' : 'Cancel',
@@ -568,7 +568,7 @@ export const prerender = true;
         async filterAction(action) {
           const destructive = action === 'delete' || action === 'cancel';
           if (destructive) {
-            const ok = await window.sofiaConfirm({
+            const ok = await window.gmConfirm({
               title: action === 'delete' ? 'Delete matching jobs' : 'Cancel matching jobs',
               message: `${action === 'delete' ? 'Delete' : 'Cancel'} all jobs matching the current filters?`,
               confirmText: action === 'delete' ? 'Delete' : 'Cancel',

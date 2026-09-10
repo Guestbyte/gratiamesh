@@ -489,7 +489,7 @@ Páginas sugeridas:
 | `/tools` | Ampliar tipos; enlace a sandbox/workflow |
 | `/workflows` | Lista ordenada de pasos (drag), triggers, runs timeline |
 
-Patrón modal: `window.sofiaConfirm` (regla UI del repo).
+Patrón modal: `window.gmConfirm` (regla UI del repo).
 
 ---
 

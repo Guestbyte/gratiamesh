@@ -243,10 +243,10 @@ Pantallas:
 
 1. **Export** — presets de scope + árbol + `include_dependencies` + radio **Secrets: Omit (A) | Encrypted (C)** + passphrase si C + destinos (download / mirror vía datasource S3).
 2. **History** — lista exports; download con modal passphrase si C; re-mirror.
-3. **Import** — upload, dry-run plan (create/update/skip), confirm con `sofiaConfirm`, apply.
+3. **Import** — upload, dry-run plan (create/update/skip), confirm con `gmConfirm`, apply.
 4. **Schedules** — cron UI, scope guardado, modo A o C (C requiere key de servidor), mirror datasource opcional.
 
-Confirmaciones destructivas / apply: `window.sofiaConfirm` (no `window.confirm`).
+Confirmaciones destructivas / apply: `window.gmConfirm` (no `window.confirm`).
 
 ### 6.5 CLI (fase cercana)
 
@@ -438,7 +438,7 @@ Cada fila = lo que el **admin** puede hacer cuando la épica está cerrada.
 | E1 | Página `/v2/manage/import-export.astro` + nav Manage | S / ~40 |
 | E2 | **Export form**: presets scope, árbol tipos, A/C, passphrase modal, mirror datasource | M / ~220 |
 | E3 | **History**: tabla exports, download + passphrase modal, re-mirror | M / ~120 |
-| E4 | **Import wizard**: upload → dry-run table → remap grid → preview → `sofiaConfirm` apply | L / ~200 |
+| E4 | **Import wizard**: upload → dry-run table → remap grid → preview → `gmConfirm` apply | L / ~200 |
 | E5 | E2E Playwright: export A, download; import dry-run | M / ~120 |
 
 **Épica E —** `M` / ~500 FE / riesgo **bajo** / `gratia-frontend` / `make test-e2e-targeted`.

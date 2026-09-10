@@ -162,7 +162,7 @@ const findings = [
     area: 'XSS refletido — Toast global',
     where: 'gratia-frontend/src/components/ui/Toast.astro:119-178, especialmente 151-153',
     code: 'const toast = document.createElement("div");\ntoast.className = "gm-toast gm-toast--" + type;\n...\ntoast.innerHTML = `\n  <span class="gm-toast__icon">${icons[type] || icons.info}</span>\n  <span style="flex:1;min-width:0;">${message}</span>\n  ...`;   // message sem escaping',
-    desc: 'window.sofiaToast é montada no BaseLayout e usada por toda a UI com dados de erro vindos da API (ex.: assistant-widget envia err.message que inclui data.error do servidor; uploads/erros de fetch/chat). A mensagem é interpolada em innerHTML sem escape. Se o backend refletir de volta texto controlado pelo usuário num erro (ex.: nome de arquivo inválido, payload de erro), o payload <>script<> roda no contexto de qualquer usuário (inclusive admin).',
+    desc: 'window.gmToast é montada no BaseLayout e usada por toda a UI com dados de erro vindos da API (ex.: assistant-widget envia err.message que inclui data.error do servidor; uploads/erros de fetch/chat). A mensagem é interpolada em innerHTML sem escape. Se o backend refletir de volta texto controlado pelo usuário num erro (ex.: nome de arquivo inválido, payload de erro), o payload <>script<> roda no contexto de qualquer usuário (inclusive admin).',
     exploit: 'Entrada do usuário refletida em mensagem de erro -> insertion de HTML/script. Ausência de CSP script-src (F-12) facilita a execução.',
     refs: ['CAT5'],
   },
@@ -271,7 +271,7 @@ const recommendations = [
     prio: 'P1',
     title: 'Corrigir XSS refletido do Toast e reforçar CSP',
     sev: 'alta',
-    body: 'Escapar message no sofiaToast (textContent) e sanear toda entrada vinda da API antes de injetar innerHTML; adicionar CSP com script-src self + hash/nonce para os inline scripts, object-src \u0027none\u0027 e base-uri \u0027self\u0027.',
+    body: 'Escapar message no gmToast (textContent) e sanear toda entrada vinda da API antes de injetar innerHTML; adicionar CSP com script-src self + hash/nonce para os inline scripts, object-src \u0027none\u0027 e base-uri \u0027self\u0027.',
   },
   {
     prio: 'P2',
@@ -333,9 +333,9 @@ const issues = [
     title: '[Segurança] XSS refletido no Toast global (innerHTML sem escape)',
     labels: 'security, alta',
     problem:
-      'window.sofiaToast insere a mensagem (muitas vezes err.message/data.error vindos da API, controlados ou refletidos) direto em toast.innerHTML sem escaping. Em combinação com CSP fraca, qualquer texto controlado pelo usuário que apareça numa mensagem de erro vira vetor de script no contexto do app.\n\nPor que é explorável: erros de upload/chat/fetch refletem entradas como nome de arquivo ou payload; <img onerror> ou <script> são executados.',
+      'window.gmToast insere a mensagem (muitas vezes err.message/data.error vindos da API, controlados ou refletidos) direto em toast.innerHTML sem escaping. Em combinação com CSP fraca, qualquer texto controlado pelo usuário que apareça numa mensagem de erro vira vetor de script no contexto do app.\n\nPor que é explorável: erros de upload/chat/fetch refletem entradas como nome de arquivo ou payload; <img onerror> ou <script> são executados.',
     evidence:
-      'Toast.astro:151-153 (innerHTML com ${message}); assistant-widget.js (notify → sofiaToast com err.message); BaseLayout monta o Toast em todas as páginas.',
+      'Toast.astro:151-153 (innerHTML com ${message}); assistant-widget.js (notify → gmToast com err.message); BaseLayout monta o Toast em todas as páginas.',
     fix: 'Usar textContent para a mensagem ou escapar com a função escapeHtml do projeto; adicionar CSP script-src.',
     impact: 'Execução de script no contexto do usuário logado (possivelmente admin), roubo de sessão/credenciais, keylogging.',
     ac:

@@ -389,7 +389,7 @@
 
         async rotateSecret(row) {
           if (!row) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: this.t('webhooks.rotate', 'Rotate secret'),
             message: this.t('webhooks.confirmRotate', 'Rotate the signing secret? Emitters must be updated immediately.'),
             confirmText: this.t('webhooks.rotate', 'Rotate secret'),
@@ -516,7 +516,7 @@
         },
 
         async rotateOutboundSecret(row) {
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: this.t('webhooks.rotate', 'Rotate secret'),
             message: this.t('webhooks.confirmRotateOutbound', 'Rotate the signing secret? Update your receiver immediately.'),
             confirmText: this.t('webhooks.rotate', 'Rotate secret'),
@@ -529,7 +529,7 @@
         },
 
         async deleteOutbound(row) {
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: this.t('common.delete', 'Delete'),
             message: this.t('webhooks.confirmDeleteOutbound', 'Delete this subscription and its delivery history?'),
             confirmText: this.t('common.delete', 'Delete'),
@@ -579,7 +579,7 @@
         },
 
         async deleteTrigger(row) {
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: this.t('common.delete', 'Delete'),
             message: this.t('webhooks.confirmDelete', 'Delete this trigger and its delivery history?'),
             confirmText: this.t('common.delete', 'Delete'),

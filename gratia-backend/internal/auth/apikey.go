@@ -17,7 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// UserAPIKeyPrefix identifica API keys de usuario para /v1/chat/completions (paridad SofIA Light).
+// UserAPIKeyPrefix identifica API keys de usuario para /v1/chat/completions.
 const UserAPIKeyPrefix = "sl_"
 
 const defaultAPIKeyName = "default"

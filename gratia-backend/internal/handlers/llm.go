@@ -271,7 +271,7 @@ func parseLLMID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	return id, true
 }
 
-// filterLLMsByType keeps only the rows whose Extra.sofia.type matches.
+// filterLLMsByType keeps only the rows whose extra envelope type matches.
 // Extracted to keep ListLLMs body linear.
 func filterLLMsByType(llms []db.GratiaLLM, typeFilter string) []db.GratiaLLM {
 	out := make([]db.GratiaLLM, 0, len(llms))

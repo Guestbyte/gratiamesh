@@ -299,7 +299,7 @@ postgres gratiamesh:gratiamesh</pre></td>
 <table class="find-table"><thead><tr><th>Severidade</th><th>Arquivo : linha</th><th>Descrição</th></tr></thead><tbody><tr>
       <td class="nowrap"><span class="chip" style="background:#EA580C1a;color:#EA580C;border-color:#EA580C55">ALTA</span></td>
       <td class="loc">gratia-frontend/src/components/ui/Toast.astro:119-178, especialmente 151-153</td>
-      <td><div class="fdesc">window.sofiaToast é montada no BaseLayout e usada por toda a UI com dados de erro vindos da API (ex.: assistant-widget envia err.message que inclui data.error do servidor; uploads/erros de fetch/chat). A mensagem é interpolada em innerHTML sem escape. Se o backend refletir de volta texto controlado pelo usuário num erro (ex.: nome de arquivo inválido, payload de erro), o payload &lt;&gt;script&lt;&gt; roda no contexto de qualquer usuário (inclusive admin).</div>
+      <td><div class="fdesc">window.gmToast é montada no BaseLayout e usada por toda a UI com dados de erro vindos da API (ex.: assistant-widget envia err.message que inclui data.error do servidor; uploads/erros de fetch/chat). A mensagem é interpolada em innerHTML sem escape. Se o backend refletir de volta texto controlado pelo usuário num erro (ex.: nome de arquivo inválido, payload de erro), o payload &lt;&gt;script&lt;&gt; roda no contexto de qualquer usuário (inclusive admin).</div>
           <pre class="fsnip">const toast = document.createElement(&quot;div&quot;);
 toast.className = &quot;gm-toast gm-toast--&quot; + type;
 ...
@@ -343,7 +343,7 @@ toast.innerHTML = `
   <div>Eliminar defaults públicos de JWT/Bifrost/Postgres/S3/MCP nos Helm values; exigir override explícito (required) para valores de produção; ampliar a validação de startup do JWT para rejeitar qualquer segredo listado como default público e falhar se GRATIA_MCP_PUBLISH_KEY faltar em produção.</div></div>
 <div class="rec"><span class="p" style="background:#EA580C">P1</span>
   <b>Corrigir XSS refletido do Toast e reforçar CSP</b> <span class="chip" style="background:#EA580C1a;color:#EA580C;border-color:#EA580C55">ALTA</span>
-  <div>Escapar message no sofiaToast (textContent) e sanear toda entrada vinda da API antes de injetar innerHTML; adicionar CSP com script-src self + hash/nonce para os inline scripts, object-src 'none' e base-uri 'self'.</div></div>
+  <div>Escapar message no gmToast (textContent) e sanear toda entrada vinda da API antes de injetar innerHTML; adicionar CSP com script-src self + hash/nonce para os inline scripts, object-src 'none' e base-uri 'self'.</div></div>
 <div class="rec"><span class="p" style="background:#D97706">P2</span>
   <b>Restringir dashboard activity e LLM usage a admin</b> <span class="chip" style="background:#D977061a;color:#D97706;border-color:#D9770655">MEDIA</span>
   <div>Mover GET /api/v1/dashboard/activity/{id}, /stats, /metrics/chat, /metrics/overview e /llm/{id}/usage para deps.withAdmin (ou filtrar por ownership quando o propósito for self-service).</div></div>
@@ -392,8 +392,8 @@ toast.innerHTML = `
       <div class="issue-head"><span class="issue-num">ISSUE 3</span>
       <div class="issue-title">[Segurança] XSS refletido no Toast global (innerHTML sem escape)</div>
       <span class="issue-labels">Labels sugeridas: <code>security, alta</code></span></div>
-      <p><b>Problema e por que é explorável:</b><br/>window.sofiaToast insere a mensagem (muitas vezes err.message/data.error vindos da API, controlados ou refletidos) direto em toast.innerHTML sem escaping. Em combinação com CSP fraca, qualquer texto controlado pelo usuário que apareça numa mensagem de erro vira vetor de script no contexto do app.<br/><br/>Por que é explorável: erros de upload/chat/fetch refletem entradas como nome de arquivo ou payload; &lt;img onerror&gt; ou &lt;script&gt; são executados.</p>
-      <p><b>Evidência (arquivo:linha):</b><br/><pre>Toast.astro:151-153 (innerHTML com ${message}); assistant-widget.js (notify → sofiaToast com err.message); BaseLayout monta o Toast em todas as páginas.</pre></p>
+      <p><b>Problema e por que é explorável:</b><br/>window.gmToast insere a mensagem (muitas vezes err.message/data.error vindos da API, controlados ou refletidos) direto em toast.innerHTML sem escaping. Em combinação com CSP fraca, qualquer texto controlado pelo usuário que apareça numa mensagem de erro vira vetor de script no contexto do app.<br/><br/>Por que é explorável: erros de upload/chat/fetch refletem entradas como nome de arquivo ou payload; &lt;img onerror&gt; ou &lt;script&gt; são executados.</p>
+      <p><b>Evidência (arquivo:linha):</b><br/><pre>Toast.astro:151-153 (innerHTML com ${message}); assistant-widget.js (notify → gmToast com err.message); BaseLayout monta o Toast em todas as páginas.</pre></p>
       <p><b>Impacto:</b><br/>Execução de script no contexto do usuário logado (possivelmente admin), roubo de sessão/credenciais, keylogging.</p>
       <p><b>Sugestão de correção:</b><br/>Usar textContent para a mensagem ou escapar com a função escapeHtml do projeto; adicionar CSP script-src.</p>
       <p><b>Critérios de aceite:</b></p>

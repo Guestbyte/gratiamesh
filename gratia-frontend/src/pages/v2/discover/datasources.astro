@@ -670,8 +670,8 @@ export const prerender = true;
           await this.load();
           const ok = data && data.ok;
           const msg = (data && data.message) || httpErr || (ok ? 'Connection successful.' : 'Connection failed.');
-          if (window.sofiaConfirm) {
-            await window.sofiaConfirm({
+          if (window.gmConfirm) {
+            await window.gmConfirm({
               title: ok ? 'Probe succeeded' : 'Probe failed',
               message: msg,
               infoOnly: true,
@@ -681,7 +681,7 @@ export const prerender = true;
         },
 
         async openDelete(d) {
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: 'Delete datasource',
             message: `Delete ${d.name}? This can't be undone.`,
             confirmText: 'Delete',
@@ -699,7 +699,7 @@ export const prerender = true;
 
         async bulkDelete() {
           if (!this.selectedIds.length) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: 'Delete datasources',
             message: `Delete ${this.selectedIds.length} datasources? This can't be undone.`,
             confirmText: 'Delete',

@@ -6,8 +6,8 @@ import (
 )
 
 func TestDelegateToolSlugPrefersDisplayName(t *testing.T) {
-	got := DelegateToolSlug("Sofia_Open_Agent", "e2e-agent-1779063355201-copy")
-	if got != "sofia_open_agent" {
+	got := DelegateToolSlug("Data_Open_Agent", "e2e-agent-1779063355201-copy")
+	if got != "data_open_agent" {
 		t.Fatalf("got %q", got)
 	}
 	got = DelegateToolSlug("Toyota", "e2e-agent-1779063355201")
@@ -20,7 +20,7 @@ func TestCallAgentToolNameForAgent(t *testing.T) {
 	if got := CallAgentToolNameForAgent("Toyota", "e2e-agent-1779063355201"); got != "call_agent_toyota" {
 		t.Fatalf("got %q", got)
 	}
-	if got := CallAgentToolNameForAgent("Sofia_Open_Agent", "e2e-agent-copy"); got != "call_agent_sofia_open_agent" {
+	if got := CallAgentToolNameForAgent("Data_Open_Agent", "e2e-agent-copy"); got != "call_agent_data_open_agent" {
 		t.Fatalf("got %q", got)
 	}
 }

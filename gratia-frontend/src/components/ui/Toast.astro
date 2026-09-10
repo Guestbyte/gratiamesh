@@ -1,12 +1,12 @@
 ---
 // Toast container — mounted once in V2Layout / AppLayout
-// Exposes window.sofiaToast({ message, type?, duration? })
+// Exposes window.gmToast({ message, type?, duration? })
 ---
 
 <!--
   Toast stack lives in a non-modal <dialog> so it can enter the browser
   top layer via dialog.show(). Without this, any modal <dialog> opened by
-  sofiaConfirm() renders above the toast stack regardless of z-index,
+  gmConfirm() renders above the toast stack regardless of z-index,
   because the top layer always wins over the CSS stacking context.
 -->
 <dialog id="toast-stack" class="flex flex-col gap-2 max-w-xs w-full" aria-label="Notifications"></dialog>
@@ -124,7 +124,7 @@
     promoteToTopLayer();
   }
 
-  window.sofiaToast = function(arg, typeArg, durationArg) {
+  window.gmToast = function(arg, typeArg, durationArg) {
     let message, type, duration;
     if (typeof arg === 'string') {
       message = arg;

@@ -351,12 +351,12 @@ export const prerender = true;
           return this.t(m.titleKey, m.title || 'Help');
         },
         notify(message, type) {
-          if (window.sofiaToast) {
-            window.sofiaToast({ message, type: type || 'info' });
+          if (window.gmToast) {
+            window.gmToast({ message, type: type || 'info' });
             return;
           }
-          if (window.sofiaConfirm) {
-            window.sofiaConfirm({ title: this.t('playground.notice', 'Notice'), message, infoOnly: true, danger: type === 'error' });
+          if (window.gmConfirm) {
+            window.gmConfirm({ title: this.t('playground.notice', 'Notice'), message, infoOnly: true, danger: type === 'error' });
           }
         },
         attachmentURL(att) {
@@ -700,8 +700,8 @@ export const prerender = true;
         },
         async compactSession() {
           if (!this.currentId || this.busy) return;
-          const ok = window.sofiaConfirm
-            ? await window.sofiaConfirm({
+          const ok = window.gmConfirm
+            ? await window.gmConfirm({
                 title: this.t('playground.compactTitle', 'Compact context'),
                 message: this.t('playground.compactConfirm', 'Append a summary for older turns? Full history stays in the database.'),
                 confirmText: this.t('playground.compactContext', 'Compact context'),
@@ -733,8 +733,8 @@ export const prerender = true;
           const id = s && s.id;
           if (!id || this.busy) return;
           const title = this.truncate(s.title || this.t('playground.untitled', 'Untitled'), 40);
-          const ok = window.sofiaConfirm
-            ? await window.sofiaConfirm({
+          const ok = window.gmConfirm
+            ? await window.gmConfirm({
                 title: this.t('playground.deleteConversation', 'Delete conversation'),
                 message: this.t('playground.deleteConfirm', 'Delete "{title}"? This cannot be undone.', { title }),
                 confirmText: this.t('common.delete', 'Delete'),

@@ -121,7 +121,7 @@ El catálogo es extensible; no hardcodear el texto del prompt — solo la **dire
 **UI Operate (o detalle de agente):** “Auto-improve prompt” → elige suite, max ciclos, apply mode:
 
 - `propose_only` — genera candidatos + runs en sandbox overrides (no escribe agente).
-- `apply_best_on_success` — al final PATCH agent system prompt al best (con `sofiaConfirm`).
+- `apply_best_on_success` — al final PATCH agent system prompt al best (con `gmConfirm`).
 - `apply_each_improvement` — escribe en vivo cada mejora (más riesgoso; requiere versionado).
 
 **API (borrador):**

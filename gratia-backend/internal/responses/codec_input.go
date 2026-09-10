@@ -41,7 +41,7 @@ func ParseRequestBody(raw []byte) (RequestBody, error) {
 	return body, nil
 }
 
-// NormalizeRequestBody applies SofIA/GM rules before upstream passthrough.
+// NormalizeRequestBody applies GratiaMesh rules before upstream passthrough.
 func NormalizeRequestBody(raw []byte) ([]byte, RequestBody, error) {
 	body, err := ParseRequestBody(raw)
 	if err != nil {

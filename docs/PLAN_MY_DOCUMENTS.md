@@ -114,7 +114,7 @@ Detalle de implementación:
 - El env o `app_settings` controla si el retriever agrega los docs del usuario. En el MVP, **siempre** se incluyen los `owner_id=user` (cuando existan y el agente use el mismo modelo). Umbral de configurabilidad opcional post-MVP.
 
 ### 2.5 UI `/app` "Mis Documentos"
-- **Sección sidebar** en `src/app/index.astro`: botón de subir, lista de documentos con state (subiendo/índice_ready/error) y botón borrar con `window.sofiaConfirm`.
+- **Sección sidebar** en `src/app/index.astro`: botón de subir, lista de documentos con state (subiendo/índice_ready/error) y botón borrar con `window.gmConfirm`.
 - Reutiliza `isAcceptedFile`/`isImageFile` (Q1.5) para validar; PDF/txt/md/docx/office.
 - **Acciones por documento**: preview (`/file` inline, `target=_blank`) y descarga (`/file?download=1`).
 - Al responder, las citas/fuentes (Q1.2) muestran esos docs por su `name` (vía `knowledges` ya persistidas por `agentrun`).

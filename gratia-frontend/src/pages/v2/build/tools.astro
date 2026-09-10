@@ -513,7 +513,7 @@ export const prerender = true;
         },
         async revokeHttpKey(k) {
           if (!this.editingId || !k || !k.id) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: this.t('tools.httpKeyRevokeTitle', 'Revoke key'),
             message: this.t('tools.httpKeyRevokeMsg', 'Revoke this tk_* key? Callers using it will get 401.'),
             danger: true,
@@ -928,7 +928,7 @@ export const prerender = true;
         },
 
         async openDelete(t) {
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: 'Delete tool',
             message: `Delete ${t.name}? This can't be undone.`,
             confirmText: 'Delete',
@@ -945,7 +945,7 @@ export const prerender = true;
         },
         async bulkDelete() {
           if (!this.selectedIds.length) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: 'Delete tools',
             message: `Delete ${this.selectedIds.length} tools? This can't be undone.`,
             confirmText: 'Delete',

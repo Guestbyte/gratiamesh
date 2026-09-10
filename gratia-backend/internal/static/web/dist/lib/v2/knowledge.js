@@ -156,7 +156,7 @@
         },
         async certifyDp(dp) {
           if (!dp?.id) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: this.t('knowledge.certifyTitle', 'Certify data product'),
             message: this.t('knowledge.certifyConfirm', 'Run the data contract gate and promote to production if it passes?'),
             confirmText: this.t('knowledge.certifyRun', 'Run gate'),
@@ -408,7 +408,7 @@
             const llms = (lr.ok ? await lr.json() : []) || [];
             this.embeddingLlms = llms.filter((l) => {
               const t = String(
-                l.type || l.llm_type || l.extra?.sofia?.type || '',
+                l.type || l.llm_type || l.extra?.gm?.type || '',
               ).toLowerCase();
               return t === 'embeddings' || t === 'embedding';
             }).filter((l) => l.enabled !== false);
@@ -1276,14 +1276,14 @@
           this.graphCy.on('tap', 'node', (evt) => {
             const n = evt.target.data();
             const msg = `${n.label} (${n.kind})\n\n${JSON.stringify(n.props || {}, null, 2)}`;
-            if (window.sofiaConfirm) {
-              window.sofiaConfirm({ title: n.label || 'Node', message: msg, infoOnly: true, confirmText: 'OK' });
+            if (window.gmConfirm) {
+              window.gmConfirm({ title: n.label || 'Node', message: msg, infoOnly: true, confirmText: 'OK' });
             }
           });
         },
         async deleteGraphNode(n) {
           if (!this.detail?.id || !n?.id) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: this.t('knowledge.graphDeleteNodeTitle', 'Delete node'),
             message: this.t('knowledge.graphDeleteNodeConfirm', 'Delete this node and its edges?'),
             confirmText: this.t('common.delete', 'Delete'),
@@ -1310,7 +1310,7 @@
         },
         async deleteGraphEdge(e) {
           if (!this.detail?.id || !e?.id) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: this.t('knowledge.graphDeleteEdgeTitle', 'Delete edge'),
             message: this.t('knowledge.graphDeleteEdgeConfirm', 'Delete this edge?'),
             confirmText: this.t('common.delete', 'Delete'),
@@ -1448,7 +1448,7 @@
             status === 'validated' ? this.t('knowledge.findingsValidateConfirm', 'Validate this finding and promote it to the certified catalog?')
               : status === 'rejected' ? this.t('knowledge.findingsRejectConfirm', 'Discard this finding? It will not enter the certified catalog.')
               : this.t('knowledge.findingsReviewConfirm', 'Move this finding to in review?');
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title,
             message,
             danger: status === 'rejected',
@@ -1486,7 +1486,7 @@
             this.detailError = this.t('knowledge.findingsProfileOff', 'Set Data Intelligence to Light (or higher) in Edit first.');
             return;
           }
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: this.t('knowledge.findingsScanTitle', 'Run Data Intelligence'),
             message: this.t('knowledge.findingsScanConfirm', 'Enqueue a discovery scan for this collection?'),
             confirmText: this.t('knowledge.findingsRunScan', 'Run discovery scan'),
@@ -1547,7 +1547,7 @@
           const st = this.sourceType(k);
           const path = this.syncPath(st);
           if (!path) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: this.t('knowledge.syncTitle', 'Sync collection'),
             message: this.t('knowledge.syncConfirm', 'Sync {name} from {source}?', { name: k.name, source: st }),
             confirmText: this.t('common.sync', 'Sync'),
@@ -1563,8 +1563,8 @@
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
               this.detailError = data.error || 'Sync failed.';
-              if (!this.detailOpen && window.sofiaConfirm) {
-                await window.sofiaConfirm({ title: this.t('knowledge.syncFailed', 'Sync failed'), message: this.detailError, infoOnly: true, danger: true });
+              if (!this.detailOpen && window.gmConfirm) {
+                await window.gmConfirm({ title: this.t('knowledge.syncFailed', 'Sync failed'), message: this.detailError, infoOnly: true, danger: true });
               }
               return;
             }
@@ -1582,7 +1582,7 @@
 
         async reindex(k) {
           if (!k?.id) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: this.t('knowledge.reindexTitle', 'Reindex collection'),
             message: this.t('knowledge.reindexConfirm', 'Reindex {name}? Existing vectors will be rebuilt.', { name: k.name }),
             confirmText: this.t('common.reindex', 'Reindex'),
@@ -1608,7 +1608,7 @@
 
         async deleteOne(k, fromDetail) {
           if (!k?.id) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: 'Delete collection',
             message: `Delete ${k.name}? This can't be undone.`,
             confirmText: 'Delete',
@@ -1628,7 +1628,7 @@
 
         async bulkDelete() {
           if (!this.selectedIds.length) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: 'Delete collections',
             message: `Delete ${this.selectedIds.length} collections? This can't be undone.`,
             confirmText: 'Delete',
@@ -1651,7 +1651,7 @@
 
         async retryDoc(d) {
           if (!this.detail?.id || !d?.id) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: 'Retry ingest',
             message: 'Re-queue extraction and indexing for this file?',
             confirmText: 'Retry',
@@ -1676,7 +1676,7 @@
 
         async deleteDoc(d) {
           if (!this.detail?.id || !d?.id) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: 'Remove document',
             message: 'Remove this file from the collection and delete its vectors?',
             confirmText: 'Remove',
