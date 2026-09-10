@@ -62,7 +62,6 @@ const railItems: Record<string, { id: string; label: string; href: string; avail
   Operate: [
     { id: 'Overview', label: 'Overview', href: '/v2/operate/overview', available: true, perm: null },
     { id: 'Jobs', label: 'Jobs', href: '/v2/operate/jobs', available: true, perm: 'jobs.read' },
-    { id: 'DLQ', label: 'Failed jobs', href: '/v2/operate/dlq', available: true, perm: 'jobs.manage' },
     { id: 'Webhooks', label: 'Webhooks', href: '/v2/operate/webhooks', available: true, perm: 'webhooks.read' },
     { id: 'Alerts', label: 'Alerts', href: '/v2/operate/alerts', available: true, perm: ['settings.read', 'eval.read'] },
     { id: 'Autoscaling', label: 'Autoscaling', href: '/v2/operate/autoscaling', available: true, perm: 'autoscaling.read' },
@@ -107,7 +106,7 @@ const i18nKeyOf = (label) => {
     'Data Retrievers': 'common.dataRetrievers', Models: 'common.models',
     Agents: 'common.agents', 'Data Agents': 'common.dataAgents', Tools: 'common.tools',
     Sandboxes: 'common.sandboxes', Playground: 'common.playground', Jobs: 'common.jobs',
-    DLQ: 'common.failedJobs', 'Failed jobs': 'common.failedJobs',
+    'Failed jobs': 'common.failedJobs',
     Webhooks: 'common.webhooks',
     Alerts: 'common.alerts',
     Autoscaling: 'common.autoscaling',

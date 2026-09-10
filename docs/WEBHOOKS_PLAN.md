@@ -589,11 +589,10 @@ ssrf              ── ya listo ──► solo outbound
 | # | Ítem | Ruta | Notas |
 |---|------|------|-------|
 | 1 | Overview | `/v2/operate/overview` | + card/KPI “Webhooks” (triggers enabled + deliveries 24h) |
-| 2 | Jobs | `/v2/operate/jobs` | existente |
-| 3 | Failed jobs | `/v2/operate/dlq` | existente |
-| 4 | **Webhooks** | `/v2/operate/webhooks` | **nuevo** · `available: true` al ship Fase 1 |
-| 5 | Autoscaling | … | existente |
-| 6 | Metrics | … | existente |
+| 2 | Jobs | `/v2/operate/jobs` | existente (incluye filtro `?status=failed` para fallidos) |
+| 3 | **Webhooks** | `/v2/operate/webhooks` | **nuevo** · `available: true` al ship Fase 1 |
+| 4 | Autoscaling | … | existente |
+| 5 | Metrics | … | existente |
 
 Footer / Home quick links: opcional enlace “Webhooks” junto a Jobs (misma oleada que overview).
 

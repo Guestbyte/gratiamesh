@@ -28,6 +28,8 @@ var legacyAdminUIPaths = map[string]string{
 	"/datasources":     "/v2/discover/datasources/",
 	"/data-retrievers": "/v2/discover/data-retrievers/",
 	"/admin/jobs":      "/v2/operate/jobs/",
+	// Retired v2 DLQ page (folded into Jobs with the failed filter).
+	"/v2/operate/dlq":  "/v2/operate/jobs?status=failed",
 	"/metrics":         "/v2/operate/metrics/",
 	"/users":           "/v2/manage/users/",
 	"/settings":        "/v2/manage/settings/",

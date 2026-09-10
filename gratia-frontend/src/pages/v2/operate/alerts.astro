@@ -841,7 +841,7 @@ export const prerender = true;
           const rid = row.resource_id;
           if (!rt || !rid) return '';
           if (rt === 'agent_run') return '/v2/operate/jobs';
-          if (rt === 'background_job') return '/v2/operate/dlq';
+          if (rt === 'background_job') return '/v2/operate/jobs?status=failed';
           if (rt === 'webhook_delivery') return '/v2/operate/webhooks';
           if (rt === 'knowledge') return '/v2/discover/knowledge?q=' + encodeURIComponent(rid);
           if (rt === 'user') return '/v2/manage/users';

@@ -8,7 +8,7 @@ export const prerender = true;
 <V2Layout title="Jobs" activeSection="Operate" activeRail="Jobs">
   <PageStyles />
   <!-- Jobs v2 — cola gratia.background_jobs con KPIs, filtros, bulk y acciones. -->
-  <div class="g2-page" x-data="g2Jobs()" x-init="load()">
+  <div class="g2-page" x-data="g2Jobs()" x-init="initFromUrl(); load()">
     <header class="g2-page__header">
       <div class="g2-page__head-main">
         <div class="g2-page__title-row">
@@ -488,7 +488,26 @@ export const prerender = true;
           this.loadSummary();
         },
 
-        setStatus(s) { this.statusFilter = s; this.reload(); },
+        setStatus(s) {
+          this.statusFilter = s;
+          this.reload();
+          // Sync ?status= for shareable/filtered deep links (e.g. alert emails).
+          try {
+            const url = new URL(window.location.href);
+            if (s) url.searchParams.set('status', s);
+            else url.searchParams.delete('status');
+            window.history.replaceState(null, '', url.pathname + (url.search || '') + url.hash);
+          } catch (_e) { /* non-browser ctx */ }
+        },
+
+        // Seed the status filter from ?status= (deep link; unknown values ignored).
+        initFromUrl() {
+          try {
+            const s = new URLSearchParams(window.location.search).get('status') || '';
+            const valid = ['', 'pending', 'running', 'failed', 'completed'];
+            if (valid.includes(s)) this.statusFilter = s;
+          } catch (_e) { /* non-browser ctx */ }
+        },
 
         changePage(delta) { this.page = Math.max(1, this.page + delta); this.load(); },
 

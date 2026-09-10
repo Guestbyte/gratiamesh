@@ -96,7 +96,7 @@ export const prerender = true;
         <span class="g2-kpi__label" x-text="t('common.jobsRunning', 'Jobs running')"></span>
         <span class="g2-kpi__value" x-text="platform.jobs_running ?? '—'"></span>
       </div>
-      <a class="g2-kpi g2-kpi--link" href="/v2/operate/dlq">
+      <a class="g2-kpi g2-kpi--link" href="/v2/operate/jobs?status=failed">
         <span class="g2-kpi__label" x-text="t('common.failedJobs', 'Failed jobs')"></span>
         <span class="g2-kpi__value" x-text="platform.failed_jobs ?? '—'"></span>
       </a>

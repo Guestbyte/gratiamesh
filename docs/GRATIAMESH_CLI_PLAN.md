@@ -558,7 +558,7 @@ Verificado contra el repo. **Bloquea CLI auth/health/version** hasta cerrar P0.
 | `GET/POST /api/v1/auth/api-key` | **No existe.** Keys en [`auth/apikey.go`](../gratia-backend/internal/auth/apikey.go); solo admin `POST /users/{id}/api-key/regenerate` | `auth api-key show/regenerate` bloqueado. Interim: API key visible solo en `register` response; admin regenera por user id |
 | `POST /api/v1/auth/refresh` | **No existe.** `refresh_token` en login sin handler | MVP: re-login al expirar JWT (~24h). Refresh en P1 |
 | `/api/v1/version` + `commit`/`build_date` | Solo env vars ([`handlers/system.go`](../gratia-backend/internal/handlers/system.go)) | Crear `internal/build` + `-ldflags` ([`go-build.mdc`](../.cursor/rules/go-build.mdc)) |
-| `/api/v1/admin/dlq` | **No expuesto.** Jobs fallidos vía `background-jobs?status=failed` | `logs --type failed` usa jobs admin (ya soporta `status`) |
+| `/api/v1/admin/dlq` *(endpoint retirado; nunca llegó a existir en el runtime)* | Jobs fallidos vía `background-jobs?status=failed` | `logs --type failed` usa jobs admin (ya soporta `status`) |
 | `/api/v1/admin/logs` + SSE | **No existe.** Sin ring buffer slog | `logs --type app --follow` requiere P1 |
 | OpenAPI en knowledge/dashboard | [`routes_knowledge.go`](../gratia-backend/internal/server/routes_knowledge.go) existe; muchas rutas `doc: nil` | Handlers CLI MVP sin codegen; OpenAPI P0 para docs |
 

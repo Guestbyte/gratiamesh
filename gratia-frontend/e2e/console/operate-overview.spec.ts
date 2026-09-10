@@ -20,7 +20,7 @@ test.describe('v2 operate overview', () => {
     await expect(page.getByTestId('v2-operate-refresh')).toBeVisible();
   });
 
-  test('left rail navigate between operate hubs including Failed jobs', async ({ page }) => {
+  test('left rail navigate between operate hubs including Jobs', async ({ page }) => {
     await page.goto('/v2/operate/overview');
     const rail = page.locator('.g2-rail');
     await rail.getByRole('link', { name: 'Metrics', exact: true }).click();
@@ -29,9 +29,6 @@ test.describe('v2 operate overview', () => {
     await rail.getByRole('link', { name: 'Autoscaling', exact: true }).click();
     await page.waitForURL('/v2/operate/autoscaling/');
     await expect(page.getByTestId('v2-autoscaling-summary')).toBeVisible();
-    await rail.getByRole('link', { name: 'Failed jobs', exact: true }).click();
-    await page.waitForURL('/v2/operate/dlq/');
-    await expect(page.getByTestId('v2-dlq-table')).toBeVisible();
     await rail.getByRole('link', { name: 'Jobs', exact: true }).click();
     await page.waitForURL('/v2/operate/jobs/');
     await expect(page.getByTestId('v2-jobs-table')).toBeVisible();
