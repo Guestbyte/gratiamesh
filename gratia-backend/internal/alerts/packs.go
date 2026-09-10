@@ -321,7 +321,7 @@ func MaybeBackgroundJobFailed(ctx context.Context, q *db.Queries, jobID int64, k
 		return
 	}
 	svc := Service{Q: q}
-	link := PublicBaseURL() + "/v2/operate/dlq"
+	link := PublicBaseURL() + "/v2/operate/jobs?status=failed"
 	svc.Fire(ctx, FireInput{
 		Kind:         KindBackgroundJobFailed,
 		Severity:     SeverityWarning,
