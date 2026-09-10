@@ -448,6 +448,29 @@ body.g2-aw-resizing .g2-aw-msg__text {
   background: var(--g2-surface);
 }
 .g2-aw__head-title { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.9rem; }
+.g2-aw__avatar {
+  width: 22px; height: 22px; border-radius: var(--g2-radius-sm, 6px);
+  object-fit: cover; background: var(--g2-surface-3); border: 1px solid var(--g2-border);
+  flex-shrink: 0;
+}
+
+/* Fullscreen mode: chat takes (almost) the whole window. */
+.g2-aw--fullscreen {
+  right: 12px;
+  bottom: 76px;
+  width: min(calc(100vw - 24px), 1600px);
+  height: calc(100vh - 96px);
+}
+
+/* Assistant message identity row (avatar + role label). */
+.g2-aw-msg__who {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+}
+.g2-aw-msg__avatar {
+  width: 18px; height: 18px; border-radius: var(--g2-radius-sm, 6px);
+  object-fit: cover; background: var(--g2-surface-3); border: 1px solid var(--g2-border);
+  flex-shrink: 0;
+}
 .g2-aw__head-actions { display: flex; align-items: center; gap: 0.25rem; }
 .g2-aw__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--g2-text-3); }
 .g2-aw__dot--on { background: var(--g2-success); }

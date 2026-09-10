@@ -598,10 +598,11 @@ const docTitleKey = i18nKeyOf(title);
       <!-- Chat panel -->
       <div
         class="g2-aw"
+        :class="fullscreen ? 'g2-aw--fullscreen' : ''"
         x-show="open"
         x-cloak
         x-ref="panel"
-        :style="awPanelStyle"
+        :style="fullscreen ? '' : awPanelStyle"
         @keydown.escape.window="open = false"
         role="dialog"
         aria-modal="false"
@@ -610,10 +611,19 @@ const docTitleKey = i18nKeyOf(title);
       >
         <div class="g2-aw__header">
           <div class="g2-aw__head-title">
+            <img class="g2-aw__avatar" x-show="agentAvatar" :src="agentAvatar" alt="" width="22" height="22" />
             <span class="g2-aw__dot" :class="ready ? 'g2-aw__dot--on' : 'g2-aw__dot--off'"></span>
             <span x-text="t('assistantWidget.title', 'GratiaMesh Assistant')"></span>
           </div>
           <div class="g2-aw__head-actions">
+            <button
+              type="button"
+              class="g2-aw__icon-btn"
+              @click="toggleFullscreen()"
+              :title="t('assistantWidget.fullscreen', 'Toggle fullscreen')"
+              :aria-pressed="fullscreen ? 'true' : 'false'"
+              data-testid="v2-assistant-fullscreen"
+            >⛶</button>
             <button
               type="button"
               class="g2-aw__icon-btn g2-aw__resize-btn"
@@ -665,7 +675,15 @@ const docTitleKey = i18nKeyOf(title);
 
           <template x-for="(m, mi) in messages" :key="m.id || ('aw-' + mi)">
             <div class="g2-aw-msg" :class="m.role === 'user' ? 'g2-aw-msg--user' : 'g2-aw-msg--assistant'">
-              <div class="g2-aw-msg__role" x-text="m.role === 'user' ? t('assistantWidget.you', 'You') : t('assistantWidget.title', 'Assistant')"></div>
+              <template x-if="m.role !== 'user'">
+                <div class="g2-aw-msg__who">
+                  <img class="g2-aw-msg__avatar" x-show="agentAvatar" :src="agentAvatar" alt="" width="18" height="18" />
+                  <span class="g2-aw-msg__role" x-text="t('assistantWidget.title', 'Assistant')"></span>
+                </div>
+              </template>
+              <template x-if="m.role === 'user'">
+                <div class="g2-aw-msg__role" x-text="t('assistantWidget.you', 'You')"></div>
+              </template>
               <template x-if="m.role === 'assistant'">
                 <div class="g2-aw-msg__atts" x-show="msgAttachments(m).length" x-cloak>
                   <template x-for="(att, ai) in msgAttachments(m)" :key="(att.id || att.file_name || 'a') + '-' + ai">
@@ -694,7 +712,10 @@ const docTitleKey = i18nKeyOf(title);
             aria-busy="true"
             data-testid="v2-assistant-pending"
           >
-            <div class="g2-aw-msg__role" x-text="t('assistantWidget.title', 'Assistant')"></div>
+            <div class="g2-aw-msg__who">
+              <img class="g2-aw-msg__avatar" x-show="agentAvatar" :src="agentAvatar" alt="" width="18" height="18" />
+              <div class="g2-aw-msg__role" x-text="t('assistantWidget.title', 'Assistant')"></div>
+            </div>
             <div class="g2-aw-msg__text g2-aw-msg__text--pending">
               <span class="g2-aw-dots"><span>·</span><span>·</span><span>·</span></span>
               <span x-text="t('assistantWidget.responding', 'Assistant · responding…')"></span>

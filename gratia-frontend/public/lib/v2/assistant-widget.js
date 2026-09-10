@@ -12,6 +12,8 @@ document.addEventListener('alpine:init', () => {
     loading: false,
     panelW: 0,
     panelH: 0,
+    fullscreen: false,
+    agentAvatar: '',
 
     // Chat
     sessionId: '',
@@ -137,7 +139,9 @@ document.addEventListener('alpine:init', () => {
 
     async init() {
       this.loadStored();
+      this.resolveAvatar();
       await this.probe();
+      this.resolveAvatar();
       if (this.visible && this.open) this.ensureSession();
     },
 
@@ -150,6 +154,7 @@ document.addEventListener('alpine:init', () => {
           this.sessionId = s.sessionId || '';
           this.panelW = Number(s.panelW) || 0;
           this.panelH = Number(s.panelH) || 0;
+          this.fullscreen = !!s.fullscreen;
         }
       } catch (_e) {}
     },
@@ -160,6 +165,7 @@ document.addEventListener('alpine:init', () => {
           sessionId: this.sessionId,
           panelW: this.panelW || 0,
           panelH: this.panelH || 0,
+          fullscreen: this.fullscreen || false,
         }));
       } catch (_e) {}
     },
@@ -202,6 +208,24 @@ document.addEventListener('alpine:init', () => {
     toggle() {
       this.open = !this.open;
       if (this.open) this.ensureSession();
+    },
+
+    /* ---- Avatar ---- */
+    resolveAvatar() {
+      let url = '';
+      if (this.agentId) url = '/api/v1/agents/' + this.agentId + '/avatar';
+      if (!url) {
+        const img = document.querySelector('img[data-gm-brand-avatar]');
+        url = (img && img.src && !img.hidden) ? img.src : '';
+      }
+      this.agentAvatar = url;
+      return url;
+    },
+
+    /* ---- Fullscreen ---- */
+    toggleFullscreen() {
+      this.fullscreen = !this.fullscreen;
+      this.saveStored();
     },
 
     /* ---- Panel resize (top-left grip; panel anchors bottom-right) ---- */
