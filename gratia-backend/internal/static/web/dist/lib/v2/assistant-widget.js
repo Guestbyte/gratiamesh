@@ -10,6 +10,8 @@ document.addEventListener('alpine:init', () => {
     // Panel
     open: false,
     loading: false,
+    panelW: 0,
+    panelH: 0,
 
     // Chat
     sessionId: '',
@@ -146,12 +148,19 @@ document.addEventListener('alpine:init', () => {
           const s = JSON.parse(raw);
           this.agentId = s.agentId || '';
           this.sessionId = s.sessionId || '';
+          this.panelW = Number(s.panelW) || 0;
+          this.panelH = Number(s.panelH) || 0;
         }
       } catch (_e) {}
     },
     saveStored() {
       try {
-        localStorage.setItem('gm.v2.assistant', JSON.stringify({ agentId: this.agentId, sessionId: this.sessionId }));
+        localStorage.setItem('gm.v2.assistant', JSON.stringify({
+          agentId: this.agentId,
+          sessionId: this.sessionId,
+          panelW: this.panelW || 0,
+          panelH: this.panelH || 0,
+        }));
       } catch (_e) {}
     },
 
@@ -193,6 +202,65 @@ document.addEventListener('alpine:init', () => {
     toggle() {
       this.open = !this.open;
       if (this.open) this.ensureSession();
+    },
+
+    /* ---- Panel resize (top-left grip; panel anchors bottom-right) ---- */
+    PANEL_MIN_W: 320,
+    PANEL_MIN_H: 360,
+
+    get awPanelStyle() {
+      if (!this.panelW && !this.panelH) return '';
+      return (this.panelW ? 'width:' + this.panelW + 'px;' : '') + (this.panelH ? 'height:' + this.panelH + 'px;' : '');
+    },
+
+    clampPanelSize(w, h) {
+      const maxW = Math.max(this.PANEL_MIN_W, window.innerWidth - 48);
+      const maxH = Math.max(this.PANEL_MIN_H, window.innerHeight - 140);
+      return {
+        w: Math.round(Math.min(Math.max(w, this.PANEL_MIN_W), maxW)),
+        h: Math.round(Math.min(Math.max(h, this.PANEL_MIN_H), maxH)),
+      };
+    },
+
+    currentPanelSize() {
+      const el = this.$refs && this.$refs.panel;
+      if (!el) return { w: this.panelW || 416, h: this.panelH || 600 };
+      const r = el.getBoundingClientRect();
+      return { w: this.panelW || r.width, h: this.panelH || r.height };
+    },
+
+    startResize(ev) {
+      if (!this.open || (ev.button !== undefined && ev.button !== 0)) return;
+      ev.preventDefault();
+      const cur = this.currentPanelSize();
+      this._rs = { x: ev.clientX, y: ev.clientY, w: cur.w, h: cur.h };
+      const move = (m) => {
+        const c = this.clampPanelSize(this._rs.w + (this._rs.x - m.clientX), this._rs.h + (this._rs.y - m.clientY));
+        this.panelW = c.w;
+        this.panelH = c.h;
+      };
+      const up = () => {
+        document.body.classList.remove('g2-aw-resizing');
+        window.removeEventListener('pointermove', move);
+        this.saveStored();
+      };
+      document.body.classList.add('g2-aw-resizing');
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up, { once: true });
+    },
+
+    nudgePanelSize(dw, dh) {
+      const cur = this.currentPanelSize();
+      const c = this.clampPanelSize(cur.w + dw, cur.h + dh);
+      this.panelW = c.w;
+      this.panelH = c.h;
+      this.saveStored();
+    },
+
+    resetPanelSize() {
+      this.panelW = 0;
+      this.panelH = 0;
+      this.saveStored();
     },
 
     async ensureSession() {
