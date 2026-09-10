@@ -164,8 +164,8 @@ GratiaMesh v2 (Go monolítico) replica el **~65% de la superficie funcional core
 | Retry automático | ✅ Manual | ✅ Configurable por kind | `MaxAttempts`: ingest=3, agents=2 |
 | **DLQ propia** | ❌ (pierde jobs) | ✅ **Tabla `gratia.failed_jobs`** | River OSS + middleware custom |
 | **Clasificación errores** | ❌ | ✅ | `transient` vs `permanent` |
-| Endpoints admin DLQ | ❌ | ✅ | `GET/POST/DELETE /api/v1/admin/dlq/*` |
-| Reintentar manualmente | ❌ | ✅ | `POST /api/v1/admin/dlq/{id}/retry` |
+| Endpoints admin DLQ | ❌ | ✅ | Jobs fallidos vía `GET /api/v1/admin/background-jobs?status=failed` (+ UI Jobs filter) |
+| Reintentar manualmente | ❌ | ✅ | `POST /api/v1/admin/background-jobs/{id}/retry` |
 | Purga jobs viejos | ✅ | ✅ | Política de retención configurable |
 
 **Paridad: 150%** — GratiaMesh v2 tiene un sistema de jobs significativamente más robusto que SofIA v1, con DLQ propia y clasificación de errores.
@@ -260,7 +260,7 @@ La base del POC es sólida: compila, sirve la UI embebida, autentica usuarios, g
 **Models**: `GET /v1/models`, `GET /v1/models/base`
 **Chat completions**: `POST /v1/chat/completions`
 **Dashboard**: `GET /api/v1/dashboard/stats`
-**DLQ Admin**: `GET/GET/POST/DELETE /api/v1/admin/dlq`, `/api/v1/admin/dlq/{id}`, `/api/v1/admin/dlq/{id}/retry`
+**DLQ Admin (retirado 2026-09-10; gestionado vía Jobs)**: `GET /api/v1/admin/background-jobs?status=failed` (+ retry/delete/bulk) · tabla interna `gratia.failed_jobs` sin API de lectura
 **Docs**: `GET /openapi.json`, `GET /docs/*`
 
 ### B. Verificación de boundary agents/persistencia

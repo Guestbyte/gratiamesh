@@ -1,7 +1,7 @@
 # Estado Actual — GratiaMesh
 
-> Última actualización: **2026-09-08**
-> Migraciones Goose: **00091** · Stack: Go 1.26 + Bifrost + PostgreSQL **18.6** (`0.8.6-pg18`, `io_method=worker`, uuidv7 defaults) + Tika + SeaweedFS
+> Última actualización: **2026-09-10**
+> Migraciones Goose: **00092** · Stack: Go 1.26 + Bifrost + PostgreSQL **18.6** (`0.8.6-pg18`, `io_method=worker`, uuidv7 defaults) + Tika + SeaweedFS
 
 ## TL;DR
 
@@ -13,6 +13,7 @@
 - **Alertas plataforma (MVP 0–2a ✅):** SMTP + `alert_firings` + A-EVAL email + FinOps soft-warn % · Settings → Alerts · suite notify · [`docs/PLAN_ALERTS.md`](docs/PLAN_ALERTS.md). Post-MVP: HITL pause, Slack, Operate inbox, packs Knowledge/Security/Reliability.
 - **Autoscaler interno (MVP cerrado · fases 0–4):** job `AutoscaleReconcileJob` escala **worker** (cola), **sandbox** (invokes) y **api** (HTTP p95/RPS/5xx). Kill-switch + dry-run en Settings. Operate → eventos. Prometheus `gratiamesh_autoscaling_*`. Default **off**. **No combinar** con HPA/KEDA Helm. Tests: `go test ./internal/autoscaling/` (+ PG). Plan: [`docs/PLAN_INTERNAL_AUTOSCALER.md`](docs/PLAN_INTERNAL_AUTOSCALER.md). Fase 5 vertical aplazada (FinOps).
 - **Gratia Console (UI admin):** shell Alpine + tokens `--g2-*` en `/v2/…`. Única UI admin; rutas legacy redirigen (Go + stubs). E2E `e2e/console/` · [`gratia-frontend/docs/UI_PLAN.md`](gratia-frontend/docs/UI_PLAN.md)
+- **UI Console 2026-09:** paleta brand "Silk Moth" (miel/ocre, Plex) · **avatares** agentes+LLMs (SeaweedFS; mascota fija en `gratia-assistant`) · **editor de agentes dedicado** `/v2/build/agents/edit?id=…` (2 columnas, URL única, dirty tracking) · widget asistente redimensionable + fullscreen + avatar · sesión expirada avisa y vuelve a `?next=` · **página DLQ retirada** (fold en Jobs `?status=failed`)
 - **MCP sandboxes (plataforma):** operator K8s + runners **Python / Node / Go** (Go con imagen prebuilt `gratiamesh-mcp-go:local`), publish/deploy/test/logs, undeploy al borrar, seed PoC (`add`/`fetch_post`/`fibonacci`/`workload`). Docs: [`SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) · plan: [`SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md)
 - **Hardening sandboxes (cerrado local · 2026-08-25):** P0–P2 ✅ (Secret, PSS, NP, auth `/mcp`, caps, `script_policy`/`egress`, validador estructural + `POST …/commands/validate`, MCP admin gate `allowed_tools`). **Aplazado:** egress FQDN allowlist. **Futuro:** gVisor/Kata ([`RUNTIME_SANDBOXING_PLAN`](docs/RUNTIME_SANDBOXING_PLAN.md)). Ops: [`SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md).
 - **FinOps / guardrails:** `token_quota` (periodo, user∧agent∧llm) + `agents.run_budget` (spend_cap / max_retries por run) + `require_rag_citation`
@@ -25,6 +26,21 @@
 - **Observabilidad:** Langfuse/LangSmith OTLP (opt-in) · Prometheus `/metrics` · **Grafana stack opt-in cerrado (#14)** — Official ×6 + PG RO + 9 ops alert rules · `make observability-up` · plan [`docs/PLAN_PROMETHEUS_GRAFANA.md`](docs/PLAN_PROMETHEUS_GRAFANA.md)
 - **Roadmap fuentes:** [`docs/KNOWLEDGE_SOURCES_PLAN.md`](docs/KNOWLEDGE_SOURCES_PLAN.md)
 - **Copiloto admin:** agente `gratia-assistant` + tools `tool_type=platform` (CRUD tools/groups/tags/knowledge/MCP/sandboxes, métricas, reindex/jobs, `audit_events`). Doc: [`docs/PLATFORM_ASSISTANT.md`](docs/PLATFORM_ASSISTANT.md)
+
+---
+
+## Avance reciente (2026-09-09…10) — UI Console wave + DLQ fold
+
+| Área | Entregado |
+|------|-----------|
+| **Brand "Silk Moth"** | Paleta miel/ocre derivada de la mascota Grati en tokens `--g2-*` (light+dark, WCAG AA) · IBM Plex Sans/Mono · commit `2058e147`, `b29a4b19` |
+| **Avatares agentes/LLMs** | Upload PNG/JPEG/WebP ≤2 MB → SeaweedFS (`agents/`/`llms/`) · `avatarUrl` en DTOs · fallback iniciales · visible en listas, fichas, playground y chat `/app` · mascota fija no editable en `gratia-assistant` (embed, 403 en POST/DELETE, `DeleteAgent` protegido) · commits `3c2658f2`, `963e5524`, `9577eaa2` |
+| **Editor agentes dedicado** | Modal → página `/v2/build/agents/edit?id=<uuid>` estilo WordPress (2 columnas: identidad/behavior vs publish/model/quota/danger) · dirty tracking + `sofiaConfirm` · duplicar vía `?from=` · deep-link legacy `?edit=` redirige · E2E `agent-edit.spec.ts` · commit `f3c6c1e5` |
+| **Widget asistente** | Redimensionable con grip en esquina + tamaño persistido (`localStorage`) · fullscreen toggle · avatar + i18n resize/fullscreen · commits `9118472d`, `b52d68fc`, `f2b0f5b6` |
+| **Sesión expirada** | Interceptor global `fetch` 401 → toast + redirect `/v2/login?next=<url>` · banner en login · commit `95ef6228` |
+| **Página DLQ retirada** | Redundante con Jobs (misma API, menos acciones, permiso inconsistente) · links repoint a `/v2/operate/jobs?status=failed` · deep-link `?status=` + redirect 302 legacy · `-1.3k LOC` · commit `d2b68be3` |
+| **Jobs fixes** | Stop double-marshaling args (`QualityCheckJob`/`EvalRunJob`/`ReembedGraphEntitiesJob`) · footer panel width · commit `0c019164`, `cf80c8e9` |
+| **Mig 00092** | `bifrost_sync_state.entity_type` acepta `'llm'` (reconciler fallaba en cada sync) |
 
 ---
 

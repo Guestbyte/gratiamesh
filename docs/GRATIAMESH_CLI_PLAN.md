@@ -389,7 +389,7 @@ Recommendations:
 gratiamesh health              # completo
 gratiamesh health --ci         # exit 0/1 para CI/K8s
 gratiamesh health --watch      # refresco 5s (Fase 2)
-gratiamesh health --deep       # + s3, tika, DLQ (API P1)
+gratiamesh health --deep       # + s3, tika, failed-jobs count (API P1)
 gratiamesh health -o json
 ```
 
@@ -407,7 +407,7 @@ El CLI **no** lee stdout del contenedor (distroless). Logs = **datos vía API**.
 |----------|--------|-----|
 | `activity` (default) | `/api/v1/dashboard/activity` | usage_log reciente |
 | `jobs` | `/api/v1/admin/background-jobs` | tareas async |
-| `failed` | `GET /api/v1/admin/background-jobs?status=failed` | jobs fallidos (DLQ HTTP es P1) |
+| `failed` | `GET /api/v1/admin/background-jobs?status=failed` | jobs fallidos (DLQ HTTP dedicado retirado) |
 | `agent-run` | `/api/v1/agent-runs/{id}` | ejecución agente |
 | `chat` | `/api/v1/chat/sessions/{id}/messages` | mensajes sesión |
 
@@ -575,9 +575,9 @@ Verificado contra el repo. **Bloquea CLI auth/health/version** hasta cerrar P0.
 
 | Cambio | Para |
 |--------|------|
-| Health probes S3/Tika/DLQ | `health --deep` |
+| Health probes S3/Tika/DLQ count | `health --deep` (DLQ = count `background-jobs?status=failed`) |
 | Ring buffer logs + SSE | `logs --type app --follow` |
-| Rutas DLQ HTTP dedicadas | `logs --type failed` avanzado ([`OPERATIONS.md`](OPERATIONS.md)); MVP usa `background-jobs?status=failed` |
+| Rutas DLQ HTTP dedicadas | ~~retiradas~~ — los jobs fallidos se gestionan con `background-jobs?status=failed` ([`OPERATIONS.md`](OPERATIONS.md)) |
 | Refresh token | `POST /api/v1/auth/refresh` |
 | RBAC consistente | Auditar `GET /users` |
 
@@ -712,7 +712,7 @@ Sin esto el CLI auth/version es inconsistente:
 ### Sprint 2 — API P1 + CLI hardening (1–2 semanas)
 
 - `POST /api/v1/auth/refresh`
-- Health deep, log buffer, DLQ HTTP dedicado
+- Health deep (S3/Tika + failed-jobs count), log buffer
 
 ### Sprint 3 — Knowledge + tareas (2–3 semanas)
 
@@ -770,7 +770,7 @@ Sin esto el CLI auth/version es inconsistente:
 - [ ] `make build-cli` → `bin/gratiamesh`
 - [ ] GoReleaser + install script
 - [ ] Fase 1: `upload`, registry completo, jobs/events/documents
-- [ ] API P1: health deep, log buffer, DLQ HTTP
+- [ ] API P1: health deep (incl. failed-jobs count), log buffer
 - [ ] Fase 2: chat SSE, `watch`, metrics
 - [ ] `docs/CLI.md` + README
 - [ ] API P2: export/import

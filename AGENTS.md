@@ -94,7 +94,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Casos de uso y wedge producto | `docs/private/docs/PLAN_USE_CASES.md` (privado) |
 | Estado actual de features | `STATUS.md` (multimodal, tool-calling fallback, agent empty-completion, usage en agent path, retriever logs — ver avance 2026-06-23) |
 | Despliegue producción | `docs/DEPLOY.md` |
-| Operación / DLQ / runbooks | `docs/OPERATIONS.md` |
+| Operación / jobs fallidos (DLQ) / runbooks | `docs/OPERATIONS.md` |
 | Copiloto admin + tools `platform` | `docs/PLATFORM_ASSISTANT.md` · boot `platformassist.Ensure` (`gratia-assistant`) · `internal/tools/platform/` · tool groups (`tool_groups`) |
 | OSS vs servicios | `docs/OPEN_SOURCE_STRATEGY.md` |
 | Lenguaje del core (Go; Rust out of scope) | `docs/RUST_EVALUATION.md` |
@@ -106,6 +106,8 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Webhooks (inbound HMAC → agente; outbound planeado) | `docs/WEBHOOKS_PLAN.md` (diferido; ver `TODO_DEFERRED`) |
 | Eval agentes/modelos (MVP cerrado) | `docs/PLAN_AGENT_EVALUATION.md` · UI `/v2/operate/eval-*` · API `/api/v1/eval/…` · tools `gm_list_eval_*` / `gm_get_eval_*` |
 | Plan de UI (Gratia Console, Alpine/`--g2-*`) | `gratia-frontend/docs/UI_PLAN.md` · páginas `/v2/…` · E2E `e2e/console/` |
+| Editor de agentes (página dedicada 2 col) | `src/pages/v2/build/agents/edit.astro` + `public/lib/v2/agent-edit.js` · URLs `/v2/build/agents/edit?id=<uuid>|new[&from=]` · E2E `agent-edit.spec.ts` |
+| Avatares agentes/LLMs (SeaweedFS + mascota fija asistente) | `handlers/agent_avatar.go` · `handlers/llm_avatar.go` · `GET/POST/DELETE /api/v1/{agents|llm}/{id}/avatar` · asistente `gratia-assistant` locked (mascota embed, 403 en POST/DELETE) |
 | Context policy (ventana / prune / Tool RAG) | `docs/PLAN_CONTEXT_POLICY.md` |
 | Prometheus + Grafana (#14 ✅ cerrado · stack opt-in) | `docs/PLAN_PROMETHEUS_GRAFANA.md` · alertas humanas ≠ ops: `docs/PLAN_ALERTS.md` |
 | Autoscaler interno (worker / sandbox / api) | `docs/PLAN_INTERNAL_AUTOSCALER.md` · **MVP cerrado** fases 0–4 ✅ · fase 5 vertical aplazada |
@@ -361,7 +363,7 @@ Tablas completas en `README.md` §Endpoints. Resumen:
 - **Users / Agents / Knowledge / Datasources / Chat sessions / Dashboard:** CRUD bajo `/api/v1/...`
 - **Knowledge avanzado:** `POST /api/v1/knowledge/upload`, `POST /api/v1/knowledge/{id}/reindex`, `POST /api/v1/knowledge/{id}/search` (RAG híbrido)
 - **Datasource probe:** `POST /api/v1/datasources/{id}/probe`
-- **Admin DLQ:** `GET/POST/DELETE /api/v1/admin/dlq/...`
+- **Admin jobs (incluye failed/DLQ):** `/api/v1/admin/background-jobs*` (+ `?status=failed`, bulk, kinds) · UI Operate → Jobs (`/v2/operate/jobs?status=failed`; la página DLQ v2 fue retirada)
 - **Evaluation:** `/api/v1/eval/datasets|suites|runs` (+ publish version, suite run/schedule, run compare/results)
 - **Bifrost passthrough:** `GET /v1/models`, `GET /v1/providers`, **`POST /v1/responses`** (recommended: LLM + native agents, conversations, FinOps quotas), `POST /v1/chat/completions` (legacy OpenAI-compatible: multimodal `content` array con `image_url` base64/http/https, tool-calling con `attempt_completion` anti-loop fallback, streaming SSE con chunk final `usage`)
 

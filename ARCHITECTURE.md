@@ -62,7 +62,7 @@ Authorization: Bearer <token>
 | **PDF Upload** | T9 (Tika extraction) + T10 (Embeddings) + T11 (Hybrid Retriever) |
 | **RAG Chat** | T9 + T10 + T11 |
 | **Dashboard** | T22 |
-| **Async Jobs** | T15 (River workers + DLQ) |
+| **Async Jobs** | T15 (workers + DLQ → migrado a `background_jobs` + `internal/jobs`; DLQ = `status=failed` + `gratia.failed_jobs`) |
 | **Observability** | T17 (OTel + Prometheus) |
 
 ---
