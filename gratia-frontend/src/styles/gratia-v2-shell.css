@@ -416,6 +416,27 @@ body.g2-entrance .g2-footer {
   box-shadow: var(--g2-shadow-16);
   overflow: hidden;
 }
+
+/* Panel resize: drag state (grip in the header, JS in assistant-widget.js). */
+body.g2-aw-resizing {
+  cursor: nwse-resize;
+  user-select: none;
+  -webkit-user-select: none;
+}
+body.g2-aw-resizing iframe,
+body.g2-aw-resizing .g2-aw-msg__text {
+  pointer-events: none;
+}
+.g2-aw__resize-btn.g2-aw__icon-btn {
+  cursor: nwse-resize;
+  touch-action: none;
+  font-size: 0.85rem;
+  letter-spacing: -0.05em;
+}
+.g2-aw__resize-btn.g2-aw__icon-btn:active {
+  background: var(--g2-surface-3);
+}
+
 .g2-aw__header {
   display: flex;
   align-items: center;
