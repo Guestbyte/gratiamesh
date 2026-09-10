@@ -43,6 +43,7 @@ window.__i18nData = {
   var active = resolveLocale();
 
   function lookup(d, key) {
+    if (!key) return undefined;
     var val = d;
     var parts = key.split('.');
     for (var i = 0; i < parts.length; i++) {
