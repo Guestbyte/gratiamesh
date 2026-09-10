@@ -106,6 +106,7 @@
         deliveries: [],
 
         t(key, fallback, vars) {
+          if (!key) return fallback || '';
           const dict = (window.__i18nData && window.__i18nData[document.documentElement.lang || 'en']) || {};
           let s = key.split('.').reduce((o, k) => (o && o[k] != null ? o[k] : null), dict);
           if (s == null) s = fallback || key;
