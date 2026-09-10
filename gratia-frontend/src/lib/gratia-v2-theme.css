@@ -19,9 +19,10 @@
   --g2-grey-20: #3d3422;
   --g2-grey-12: #1f1a12;   /* surface data (tierra oscura)   */
   --g2-grey-8: #17130e;    /* canvas oscuro (tinta)          */
+  --g2-grey-5: #100d09;    /* canvas dark mode (más profundo) */
   --g2-grey-96: #f5f2ec;
   --g2-grey-94: #efeade;
-  --g2-grey-38: #6e5b44;   /* texto secundario (ocre tierra) */
+  --g2-grey-38: #5c4a36;   /* texto secundario (ocre tierra, oscurecido) */
   --g2-grey-68: #b4a68f;
   --g2-grey-82: #d4cbbb;
   --g2-grey-32: #4e4030;
@@ -43,13 +44,14 @@
   --g2-border-strong: #bfae96;
   --g2-text-1: var(--g2-grey-14);
   --g2-text-2: var(--g2-grey-38);
-  --g2-text-3: #8a7a66;
-  --g2-text-disabled: #a39480;
+  --g2-text-3: #74634e;
+  --g2-text-disabled: #97876f;
   --g2-brand: var(--g2-brand-60);
   --g2-brand-hover: var(--g2-brand-40);
   --g2-brand-fg: #2b2418;           /* tinta cálida sobre miel (≥7:1) */
   --g2-brand-link: var(--g2-brand-60);
   --g2-ring: var(--g2-brand-60);
+  --g2-muted: #6a5943;              /* hints/sub-textos light (antes 8a7a66) */
   --g2-success: #4a7a3c;            /* musgo profundo */
   --g2-warning: #b96a2e;            /* ocre */
   --g2-danger: #b2473a;             /* tierra rojiza */
@@ -57,7 +59,7 @@
 
   /* ── Alias: DARK (re-point a otro slot de rampa) ─────────────────── */
   &[data-theme='dark'] {
-    --g2-bg: var(--g2-grey-8);      /* canvas más oscuro (tinta)     */
+    --g2-bg: var(--g2-grey-5);      /* canvas más profundo (tinta)   */
     --g2-bg-2: var(--g2-grey-12);
     --g2-surface: var(--g2-grey-12);/* elevated surface > canvas     */
     --g2-surface-2: var(--g2-grey-16);
@@ -77,6 +79,7 @@
     --g2-warning: #d98e3a;          /* miel ocre */
     --g2-danger: #c96a5a;           /* tierra rojiza clara */
     --g2-info: var(--g2-brand-100);
+    --g2-muted: #a99a82;            /* hints/sub-textos dark */
   }
 
   /* ── Radii / stroke ─────────────────────────────────────────────── */
