@@ -2,7 +2,6 @@ package jobs
 
 import (
 	"context"
-	"encoding/json"
 	"log"
 	"runtime/debug"
 	"time"
@@ -49,8 +48,9 @@ func tickQualityCheck(ctx context.Context, q *db.Queries) {
 	if paused {
 		return
 	}
-	args, _ := json.Marshal(QualityCheckJobArgs{})
-	if err := EnqueueWithOpts(ctx, q, KindQualityCheck, args, 2, jobqueue.EnqueueOpts{
+	// Pass the struct; jobqueue marshals args itself (a pre-marshaled []byte
+	// would be re-encoded as a base64 string and the worker would reject it).
+	if err := EnqueueWithOpts(ctx, q, KindQualityCheck, QualityCheckJobArgs{}, 2, jobqueue.EnqueueOpts{
 		DedupeKey: "quality_check:all",
 	}); err != nil {
 		log.Printf("[ScheduleQualityCheckEvery] enqueue: %v", err)

@@ -18,6 +18,11 @@
 ---
 
 > Secciones siguientes: diseño histórico. Sustituir “v2” por **Gratia Console**.
+>
+> **Nota (2026-09-10):** la página DLQ v2 (`/v2/operate/dlq`) fue retirada: es
+> redundante con **Operate → Jobs**, que filtra por `Failed` (KPI clicable o
+> deep-link `/v2/operate/jobs?status=failed`). Las secciones históricas que la
+> mencionan (`/admin/dlq`, dlq.astro) quedan obsoletas.
 
 
 ## 1. Principios de Diseño

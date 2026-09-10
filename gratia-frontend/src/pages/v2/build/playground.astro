@@ -89,9 +89,16 @@ export const prerender = true;
 
         <template x-if="currentId">
           <div class="g2-pg-chat-bar">
-            <div class="g2-pg-chat-bar__info">
-              <span class="g2-pg-chat-bar__title" x-text="truncate(currentSession()?.title || t('playground.untitled', 'Untitled'), 48)"></span>
-              <span class="g2-pg-chat-bar__meta" x-text="targetOf(currentSession() || {})"></span>
+            <div class="g2-pg-chat-bar__info" style="display:flex;align-items:center;gap:0.5rem;min-width:0">
+              <img class="g2-row-avatar" x-show="targetAvatarUrl(currentSession() || {})"
+                :src="targetAvatarUrl(currentSession() || {})" alt="" width="28" height="28"
+                @error="$el.hidden = true" />
+              <span class="g2-row-avatar g2-row-avatar--fallback" x-show="!targetAvatarUrl(currentSession() || {})"
+                x-text="(targetOf(currentSession() || {}) || '?').replace(/^.*— /, '').slice(0,1).toUpperCase()"></span>
+              <div style="min-width:0">
+                <span class="g2-pg-chat-bar__title" x-text="truncate(currentSession()?.title || t('playground.untitled', 'Untitled'), 48)"></span>
+                <span class="g2-pg-chat-bar__meta" x-text="targetOf(currentSession() || {})"></span>
+              </div>
             </div>
             <div class="g2-pg-chat-bar__actions">
               <button
@@ -126,7 +133,10 @@ export const prerender = true;
           <div class="g2-thread">
             <template x-for="(m, mi) in messages" :key="m.id || ('msg-' + mi)">
               <div class="g2-msg" :class="m.role === 'user' ? 'g2-msg--user' : 'g2-msg--assistant'">
-                <span class="g2-msg__role" x-text="m.role === 'user' ? t('playground.you', 'You') : (m.role || 'assistant')"></span>
+                <span class="g2-msg__role" x-show="!targetAvatarUrl(currentSession() || {}) || m.role === 'user'" x-text="m.role === 'user' ? t('playground.you', 'You') : (m.role || 'assistant')"></span>
+                <img class="g2-row-avatar" x-show="m.role !== 'user' && targetAvatarUrl(currentSession() || {})"
+                  :src="targetAvatarUrl(currentSession() || {})" alt="" width="28" height="28"
+                  @error="$el.hidden = true" />
                 <template x-if="m.role === 'assistant'">
                   <div class="g2-msg__meta" x-show="m.tokens || m.latency_ms != null || (m.tools && m.tools.length) || (m.knowledges && m.knowledges.length) || m.reasoningContent || msgModel(m) || msgEffort(m)">
                     <div class="g2-msg__meta-row">
@@ -437,6 +447,23 @@ export const prerender = true;
             return this.t('playground.targetModel', 'Model — {name}', { name: l ? l.name : llmId });
           }
           return '—';
+        },
+        // Avatar of the session target (agent or LLM); '' when unset.
+        targetAvatarUrl(s) {
+          if (!s) return '';
+          const agentId = s.agentId || s.agent_id;
+          if (agentId) {
+            const a = this.agents.find((x) => x.id === agentId);
+            if (!a) return '';
+            if (String(a.indicator || '') === 'gratia-assistant') return '/api/v1/agents/' + a.id + '/avatar';
+            return a.avatarUrl || a.avatar_url || '';
+          }
+          const llmId = s.llmId || s.llm_id;
+          if (llmId) {
+            const l = this.llms.find((x) => x.id === llmId);
+            return l ? (l.avatarUrl || l.avatar_url || '') : '';
+          }
+          return '';
         },
         blockText(m) {
           if (typeof m.content === 'string') return m.content;
@@ -867,6 +894,7 @@ export const prerender = true;
     .g2-btn--sm { padding: 0.3rem 0.65rem; font-size: 0.8rem; }
     .g2-thread { display: flex; flex-direction: column; gap: 0.6rem; flex: 1; overflow-y: auto; padding: 0.9rem; min-height: 16rem; }
     .g2-msg { background: var(--g2-surface-2); border: 1px solid var(--g2-border); border-radius: 8px; padding: 0.6rem 0.8rem; }
+    .g2-msg .g2-row-avatar { float: right; margin-left: 0.5rem; }
     .g2-msg--user { background: color-mix(in srgb, var(--g2-brand) 12%, transparent); border-color: color-mix(in srgb, var(--g2-brand) 40%, transparent); }
     .g2-msg__role { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--g2-text-3); }
     .g2-msg__text { font-size: 0.875rem; line-height: 1.5; white-space: pre-wrap; word-break: break-word; margin-top: 0.3rem; }

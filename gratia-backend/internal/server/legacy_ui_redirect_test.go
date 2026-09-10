@@ -12,6 +12,8 @@ func TestLegacyAdminUIRedirect(t *testing.T) {
 		{"/agents/", "/v2/build/agents/", true},
 		{"/login/", "/v2/login/", true},
 		{"/admin/jobs", "/v2/operate/jobs/", true},
+		{"/v2/operate/dlq", "/v2/operate/jobs?status=failed", true},
+		{"/v2/operate/dlq/", "/v2/operate/jobs?status=failed", true},
 		{"/chat", "/v2/build/playground/", true},
 		{"/metrics/", "/v2/operate/metrics/", true},
 		{"/v2/build/agents", "", false},

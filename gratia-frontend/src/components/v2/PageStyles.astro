@@ -102,6 +102,35 @@
   .g2-table__th-actions { text-align: right; }
   .g2-table__td-actions { text-align: right; white-space: nowrap; }
 
+  /* Row avatars (agents / LLMs lists) */
+  .g2-row-avatar {
+    width: 28px; height: 28px; border-radius: var(--g2-radius-md);
+    object-fit: cover; flex-shrink: 0;
+    background: var(--g2-surface-3); border: 1px solid var(--g2-border);
+  }
+  .g2-row-avatar--fallback {
+    display: inline-flex; align-items: center; justify-content: center;
+    color: var(--g2-text-2); font-weight: 700; font-size: 0.78rem;
+  }
+
+  /* Avatar picker (form ficha) */
+  .g2-avatar-field { display: flex; align-items: center; gap: 0.75rem; }
+  .g2-avatar-field__preview {
+    width: 56px; height: 56px; border-radius: var(--g2-radius-lg); object-fit: cover;
+    border: 1px solid var(--g2-border); background: var(--g2-surface-3); flex-shrink: 0;
+  }
+  .g2-avatar-field__fallback {
+    width: 56px; height: 56px; border-radius: var(--g2-radius-lg);
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--g2-surface-3); color: var(--g2-text-2);
+    font-weight: 700; font-size: 1.2rem; border: 1px dashed var(--g2-border-strong); flex-shrink: 0;
+  }
+  .g2-avatar-field__input { display: none; }
+  .g2-avatar-field__btns { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+  .g2-avatar-field__locked {
+    font-size: 0.72rem; color: var(--g2-text-3); font-style: italic;
+  }
+
   .g2-badge { font-size: 0.68rem; font-weight: 600; padding: 0.1rem 0.5rem; border-radius: 999px; }
   .g2-badge--brand { background: color-mix(in srgb, var(--g2-brand) 18%, transparent); color: var(--g2-brand); }
   .g2-badge--neutral { background: var(--g2-surface-3); color: var(--g2-text-2); border: 1px solid var(--g2-border); }

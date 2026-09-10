@@ -97,7 +97,7 @@ func (q *Queries) CreateBifrostSyncState(ctx context.Context, arg CreateBifrostS
 const createLLM = `-- name: CreateLLM :one
 INSERT INTO gratia.llms (name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, token_quota, reasoning_effort)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-RETURNING id, name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at, token_quota, reasoning_effort
+RETURNING id, name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at, token_quota, reasoning_effort, avatar_url, avatar_storage_key
 `
 
 type CreateLLMParams struct {
@@ -147,6 +147,8 @@ func (q *Queries) CreateLLM(ctx context.Context, arg CreateLLMParams) (GratiaLLM
 		&i.UpdatedAt,
 		&i.TokenQuota,
 		&i.ReasoningEffort,
+		&i.AvatarURL,
+		&i.AvatarStorageKey,
 	)
 	return i, err
 }
@@ -185,7 +187,7 @@ func (q *Queries) GetBifrostSyncState(ctx context.Context, arg GetBifrostSyncSta
 }
 
 const getLLMByID = `-- name: GetLLMByID :one
-SELECT id, name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at, token_quota, reasoning_effort FROM gratia.llms WHERE id = $1
+SELECT id, name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at, token_quota, reasoning_effort, avatar_url, avatar_storage_key FROM gratia.llms WHERE id = $1
 `
 
 func (q *Queries) GetLLMByID(ctx context.Context, id uuid.UUID) (GratiaLLM, error) {
@@ -207,12 +209,14 @@ func (q *Queries) GetLLMByID(ctx context.Context, id uuid.UUID) (GratiaLLM, erro
 		&i.UpdatedAt,
 		&i.TokenQuota,
 		&i.ReasoningEffort,
+		&i.AvatarURL,
+		&i.AvatarStorageKey,
 	)
 	return i, err
 }
 
 const getLLMByModelName = `-- name: GetLLMByModelName :one
-SELECT id, name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at, token_quota, reasoning_effort FROM gratia.llms WHERE model_name = $1 LIMIT 1
+SELECT id, name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at, token_quota, reasoning_effort, avatar_url, avatar_storage_key FROM gratia.llms WHERE model_name = $1 LIMIT 1
 `
 
 func (q *Queries) GetLLMByModelName(ctx context.Context, modelName string) (GratiaLLM, error) {
@@ -234,12 +238,14 @@ func (q *Queries) GetLLMByModelName(ctx context.Context, modelName string) (Grat
 		&i.UpdatedAt,
 		&i.TokenQuota,
 		&i.ReasoningEffort,
+		&i.AvatarURL,
+		&i.AvatarStorageKey,
 	)
 	return i, err
 }
 
 const getLLMByName = `-- name: GetLLMByName :one
-SELECT id, name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at, token_quota, reasoning_effort FROM gratia.llms WHERE name = $1
+SELECT id, name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at, token_quota, reasoning_effort, avatar_url, avatar_storage_key FROM gratia.llms WHERE name = $1
 `
 
 func (q *Queries) GetLLMByName(ctx context.Context, name string) (GratiaLLM, error) {
@@ -261,6 +267,8 @@ func (q *Queries) GetLLMByName(ctx context.Context, name string) (GratiaLLM, err
 		&i.UpdatedAt,
 		&i.TokenQuota,
 		&i.ReasoningEffort,
+		&i.AvatarURL,
+		&i.AvatarStorageKey,
 	)
 	return i, err
 }
@@ -397,7 +405,7 @@ func (q *Queries) ListKnowledgeForLLM(ctx context.Context, embeddingLlmID uuid.N
 }
 
 const listLLMs = `-- name: ListLLMs :many
-SELECT id, name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at, token_quota, reasoning_effort FROM gratia.llms ORDER BY created_at DESC
+SELECT id, name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at, token_quota, reasoning_effort, avatar_url, avatar_storage_key FROM gratia.llms ORDER BY created_at DESC
 `
 
 func (q *Queries) ListLLMs(ctx context.Context) ([]GratiaLLM, error) {
@@ -425,6 +433,8 @@ func (q *Queries) ListLLMs(ctx context.Context) ([]GratiaLLM, error) {
 			&i.UpdatedAt,
 			&i.TokenQuota,
 			&i.ReasoningEffort,
+			&i.AvatarURL,
+			&i.AvatarStorageKey,
 		); err != nil {
 			return nil, err
 		}
@@ -437,7 +447,7 @@ func (q *Queries) ListLLMs(ctx context.Context) ([]GratiaLLM, error) {
 }
 
 const setLLMEnabled = `-- name: SetLLMEnabled :one
-UPDATE gratia.llms SET enabled = $2, updated_at = now() WHERE id = $1 RETURNING id, name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at, token_quota, reasoning_effort
+UPDATE gratia.llms SET enabled = $2, updated_at = now() WHERE id = $1 RETURNING id, name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at, token_quota, reasoning_effort, avatar_url, avatar_storage_key
 `
 
 type SetLLMEnabledParams struct {
@@ -464,6 +474,8 @@ func (q *Queries) SetLLMEnabled(ctx context.Context, arg SetLLMEnabledParams) (G
 		&i.UpdatedAt,
 		&i.TokenQuota,
 		&i.ReasoningEffort,
+		&i.AvatarURL,
+		&i.AvatarStorageKey,
 	)
 	return i, err
 }
@@ -497,7 +509,7 @@ SET name = $2, provider = $3, model_name = $4, base_url = $5, api_key = $6, enab
     max_input_tokens = $8, max_output_tokens = $9, temperature = $10, extra = $11,
     token_quota = $12, reasoning_effort = $13, updated_at = now()
 WHERE id = $1
-RETURNING id, name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at, token_quota, reasoning_effort
+RETURNING id, name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at, token_quota, reasoning_effort, avatar_url, avatar_storage_key
 `
 
 type UpdateLLMParams struct {
@@ -549,6 +561,8 @@ func (q *Queries) UpdateLLM(ctx context.Context, arg UpdateLLMParams) (GratiaLLM
 		&i.UpdatedAt,
 		&i.TokenQuota,
 		&i.ReasoningEffort,
+		&i.AvatarURL,
+		&i.AvatarStorageKey,
 	)
 	return i, err
 }

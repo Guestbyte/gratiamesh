@@ -17,6 +17,7 @@ const (
 	PrefixBranding  = "branding"
 	PrefixChat      = "chat"
 	PrefixAgents    = "agents"
+	PrefixLlms      = "llms"
 	PrefixExports   = "exports"
 	PrefixUserDocs  = "userdocs"
 )

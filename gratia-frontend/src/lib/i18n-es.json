@@ -245,7 +245,8 @@
     "passwordPlaceholder": "Contraseña",
     "submit": "Iniciar sesión",
     "invalid": "Credenciales inválidas",
-    "connectionError": "Error de conexión"
+    "connectionError": "Error de conexión",
+    "sessionExpired": "Tu sesión ha caducado. Inicia sesión de nuevo para continuar donde estabas."
   },
   "home": {
     "title": "Inicio",
@@ -741,6 +742,26 @@
     "helpFormSource": "datasource genérico (SQL, S3, Drive, Git) del que tirar.",
     "helpFormTarget": "colección de conocimiento donde aterrizan los documentos.",
     "helpFormSchedule": "intervalo tipo cron; vacío = solo bajo demanda."
+  },
+  "agentEdit": {
+    "unsaved": "Cambios sin guardar",
+    "unsavedHint": "Tienes cambios sin guardar — Guarda para conservarlos.",
+    "subtitleNew": "Define identidad, modelo, conocimiento, herramientas y presupuestos. La URL se actualiza con el id del agente tras crearlo.",
+    "notFound": "Agente no encontrado.",
+    "identity": "Identidad",
+    "identityDesc": "Cómo aparece el agente en la consola y el chat.",
+    "behavior": "Comportamiento",
+    "behaviorDesc": "Instrucciones y ajustes de generación del modelo.",
+    "knowledgeData": "Conocimiento y datos",
+    "knowledgeDataDesc": "Fuentes de grounding: colecciones de conocimiento, data products certificados y glosario.",
+    "advanced": "Orquestación avanzada",
+    "advancedDesc": "Tipo de agente, sub-agentes, presupuesto por run y context policy. La mayoría de agentes no necesitan desplegar esto.",
+    "publish": "Publicar",
+    "model": "Modelo",
+    "dangerZone": "Zona de riesgo",
+    "deleteHint": "Esta acción no se puede deshacer.",
+    "avatarLocked": "Avatar mascota Grati (fijo)",
+    "avatarHint": "PNG, JPEG, GIF o WebP · hasta 2 MB · cuadrada recomendada (se muestra a 28–56 px)"
   },
   "agents": {
     "title": "Agentes",
@@ -2097,6 +2118,8 @@
     "you": "Tú",
     "new": "Nueva conversación",
     "close": "Cerrar",
+    "resize": "Arrastra para redimensionar · doble clic para restablecer · flechas para ajustar",
+    "fullscreen": "Pantalla completa",
     "attach": "Adjuntar imagen",
     "placeholder": "Pregunta al asistente…",
     "send": "Enviar",

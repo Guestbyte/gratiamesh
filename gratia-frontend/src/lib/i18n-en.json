@@ -245,7 +245,8 @@
     "passwordPlaceholder": "Password",
     "submit": "Sign in",
     "invalid": "Invalid credentials",
-    "connectionError": "Connection error"
+    "connectionError": "Connection error",
+    "sessionExpired": "Your session has expired. Sign in again to continue where you were."
   },
   "home": {
     "title": "Home",
@@ -741,6 +742,26 @@
     "helpFormSource": "generic datasource (SQL, S3, Drive, Git) to pull from.",
     "helpFormTarget": "knowledge collection where documents land.",
     "helpFormSchedule": "cron-ish interval; empty = on demand only."
+  },
+  "agentEdit": {
+    "unsaved": "Unsaved changes",
+    "unsavedHint": "You have unsaved changes — Save to keep them.",
+    "subtitleNew": "Define identity, model binding, knowledge, tools and budgets. The URL updates to the agent id after creation.",
+    "notFound": "Agent not found.",
+    "identity": "Identity",
+    "identityDesc": "How the agent appears across the console and chat.",
+    "behavior": "Behavior",
+    "behaviorDesc": "Instructions and generation settings for the model.",
+    "knowledgeData": "Knowledge & data",
+    "knowledgeDataDesc": "Grounding sources: knowledge collections, certified data products and glossary.",
+    "advanced": "Advanced orchestration",
+    "advancedDesc": "Agent type, sub-agents, run budget and context policy. Most agents can keep this collapsed.",
+    "publish": "Publish",
+    "model": "Model",
+    "dangerZone": "Danger zone",
+    "deleteHint": "This cannot be undone.",
+    "avatarLocked": "Grati mascot avatar (fixed)",
+    "avatarHint": "PNG, JPEG, GIF or WebP · up to 2 MB · square recommended (shown at 28–56 px)"
   },
   "agents": {
     "title": "Agents",
@@ -2097,6 +2118,8 @@
     "you": "You",
     "new": "New conversation",
     "close": "Close",
+    "resize": "Drag to resize · double-click to reset · arrow keys nudge",
+    "fullscreen": "Toggle fullscreen",
     "attach": "Attach image",
     "placeholder": "Ask the assistant…",
     "send": "Send",

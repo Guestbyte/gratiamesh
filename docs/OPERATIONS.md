@@ -242,38 +242,46 @@ Plan: [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md). Escala Deplo
 | Sandbox | invokes/min + p95 (`tool_invocations`); opt-in `config.autoscaling` | no (min=0 opt-in) |
 | API | p95/RPS/5xx (`HTTPLoadSampler` → `autoscaling_live_signals`) | sí |
 
-## 3. Dead Letter Queue (DLQ)
+## 3. Failed Jobs (DLQ)
+
+> Los jobs fallidos viven en la misma cola `background_jobs` (estado `failed`).
+> UI: **Operate → Jobs** con filtro `Failed` (`/v2/operate/jobs?status=failed`).
 
 ### Ver Jobs Fallados
 
 ```bash
 # Listar todos
-curl http://localhost:8080/api/v1/admin/dlq \
+curl "http://localhost:8080/api/v1/admin/background-jobs?status=failed" \
   -H "Authorization: Bearer $JWT"
 
 # Filtrar por tipo
-curl "http://localhost:8080/api/v1/admin/dlq?kind=IngestKnowledgeJob"
+curl "http://localhost:8080/api/v1/admin/background-jobs?status=failed&kind=IngestKnowledgeJob" \
+  -H "Authorization: Bearer $JWT"
 
 # Detalle de un job
-curl http://localhost:8080/api/v1/admin/dlq/$ID \
+curl http://localhost:8080/api/v1/admin/background-jobs/$ID \
   -H "Authorization: Bearer $JWT"
 ```
 
 ### Reintentar un Job
 
 ```bash
-curl -X POST http://localhost:8080/api/v1/admin/dlq/$ID/retry \
+curl -X POST http://localhost:8080/api/v1/admin/background-jobs/$ID/retry \
   -H "Authorization: Bearer $JWT"
 ```
 
 ### Descartar un Job
 
 ```bash
-curl -X DELETE http://localhost:8080/api/v1/admin/dlq/$ID \
+curl -X DELETE http://localhost:8080/api/v1/admin/background-jobs/$ID \
   -H "Authorization: Bearer $JWT"
 ```
 
-### Clasificación de Errores en DLQ
+### Clasificación de Errores (error_kind / DLQ)
+
+La tabla interna `gratia.failed_jobs` (alimentada por el DLQ middleware del runner)
+registro los jobs agotados para alertas/webhooks; la operación se hace sobre
+`background_jobs` con los endpoints anteriores.
 
 | `error_kind` | Significado | Acción Recomendada |
 |--------------|-------------|-------------------|

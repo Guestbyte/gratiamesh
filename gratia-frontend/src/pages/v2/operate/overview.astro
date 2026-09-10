@@ -58,7 +58,7 @@ export const prerender = true;
         <span class="g2-kpi__label" x-text="t('operateOverview.running', 'Running')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.jobs_running)"></span>
       </div>
-      <a class="g2-kpi g2-kpi--link" href="/v2/operate/dlq">
+      <a class="g2-kpi g2-kpi--link" href="/v2/operate/jobs?status=failed">
         <span class="g2-kpi__label" x-text="t('operateOverview.failed', 'Failed')"></span>
         <span class="g2-kpi__value" :class="Number(platform.failed_jobs || 0) > 0 ? 'g2-status off' : 'g2-status ok'" x-text="fmtNum(platform.failed_jobs)"></span>
       </a>
@@ -154,13 +154,6 @@ export const prerender = true;
         <span>
           <span class="g2-quick__title" data-i18n="common.jobs">Jobs</span>
           <span class="g2-quick__desc" data-i18n="operateOverview.jobsDesc">Background queue & filters</span>
-        </span>
-      </a>
-      <a class="g2-quick__card" href="/v2/operate/dlq">
-        <span class="g2-quick__icon">🗑</span>
-        <span>
-          <span class="g2-quick__title" data-i18n="common.failedJobs">Failed jobs</span>
-          <span class="g2-quick__desc" data-i18n="operateOverview.failedJobsDesc">Dead-letter queue & retries</span>
         </span>
       </a>
       <a class="g2-quick__card" href="/v2/operate/autoscaling">
