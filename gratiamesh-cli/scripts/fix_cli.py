@@ -1,7 +1,7 @@
 import os
 import shutil
 
-cmd_dir = '/home/fortiz/Projects/SofIA/sofia/gratiamesh/gratiamesh-cli/internal/cmd'
+cmd_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'internal', 'cmd')
 
 # Limpiar archivos corruptos excepto root.go y version.go
 for f in ['auth.go', 'health.go', 'get.go', 'api.go', 'logs.go']:

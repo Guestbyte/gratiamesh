@@ -52,9 +52,9 @@ func TestBifrostModelID_stripsDuplicateProviderPrefix(t *testing.T) {
 	}
 }
 
-func TestProviderSpecFromLLM_skipsSofiaMetadata(t *testing.T) {
+func TestProviderSpecFromLLM_skipsInternalMetadata(t *testing.T) {
 	extra, err := json.Marshal(map[string]interface{}{
-		"sofia": map[string]interface{}{"type": "embeddings"},
+		"gm": map[string]interface{}{"type": "embeddings"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -67,8 +67,24 @@ func TestProviderSpecFromLLM_skipsSofiaMetadata(t *testing.T) {
 		t.Fatalf("provider = %q, want gemini", spec.Provider)
 	}
 	if spec.NetworkConfig != nil {
-		if _, ok := spec.NetworkConfig["sofia"]; ok {
-			t.Fatalf("sofia metadata must not be sent to Bifrost network_config")
+		if _, ok := spec.NetworkConfig["gm"]; ok {
+			t.Fatalf("gm metadata must not be sent to Bifrost network_config")
+		}
+	}
+
+	legacyExtra, err := json.Marshal(map[string]interface{}{
+		"sofia": map[string]interface{}{"type": "embeddings"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacySpec := providerSpecFromLLM(db.GratiaLLM{
+		Provider: "google",
+		Extra:    legacyExtra,
+	})
+	if legacySpec.NetworkConfig != nil {
+		if _, ok := legacySpec.NetworkConfig["sofia"]; ok {
+			t.Fatalf("legacy sofia metadata must not be sent to Bifrost network_config")
 		}
 	}
 }

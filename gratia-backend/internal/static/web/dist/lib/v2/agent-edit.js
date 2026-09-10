@@ -516,7 +516,7 @@ document.addEventListener('alpine:init', () => {
             const warn = data.eval_warning || {};
             const detail = [warn.message || data.error, this.evalWarningMeta(warn), this.t('agents.hardGateHint', 'Fix the linked suite (re-run until green) before editing this agent.')]
               .filter(Boolean).join('\n\n');
-            const goRun = await window.sofiaConfirm({
+            const goRun = await window.gmConfirm({
               title: this.t('agents.hardGateTitle', 'Save blocked by eval hard gate'),
               message: detail,
               confirmText: warn.run_id
@@ -552,7 +552,7 @@ document.addEventListener('alpine:init', () => {
         }
         if (saved && saved.dataContractWarning) {
           this.dataContractWarning = saved.dataContractWarning;
-          await window.sofiaConfirm({
+          await window.gmConfirm({
             title: this.t('agents.dataContractWarnTitle', 'Data contract warning'),
             message: saved.dataContractWarning,
             confirmText: 'OK',
@@ -564,7 +564,7 @@ document.addEventListener('alpine:init', () => {
         }
         if (saved && saved.evalWarning && saved.evalWarning.message) {
           const warn = saved.evalWarning;
-          const goRun = await window.sofiaConfirm({
+          const goRun = await window.gmConfirm({
             title: this.t('agents.softGateTitle', 'Eval soft warning'),
             message: [warn.message, this.evalWarningMeta(warn)].filter(Boolean).join('\n\n'),
             confirmText: warn.run_id
@@ -592,7 +592,7 @@ document.addEventListener('alpine:init', () => {
         if (saved && saved.avatarUrl) this.avatarUrl = saved.avatarUrl;
         this.savedFormSnapshot = this.snapshot();
         this.dirty = false;
-        window.sofiaToast && window.sofiaToast({ message: this.t('common.saved', 'Saved'), type: 'success' });
+        window.gmToast && window.gmToast({ message: this.t('common.saved', 'Saved'), type: 'success' });
       } catch (_e) {
         this.error = 'An error occurred. Try again.';
       } finally {
@@ -620,7 +620,7 @@ document.addEventListener('alpine:init', () => {
       window.location.href = '/v2/build/playground?agent=' + encodeURIComponent(this.editingId);
     },
     async confirmDelete() {
-      const ok = await window.sofiaConfirm({
+      const ok = await window.gmConfirm({
         title: this.t('agents.deleteTitle', 'Delete agent'),
         message: this.t('agents.deleteConfirmBefore', 'Are you sure you want to delete')
           + ` ${this.form.name || ''}` + this.t('agents.deleteConfirmAfter', '? This can\'t be undone.'),
@@ -631,7 +631,7 @@ document.addEventListener('alpine:init', () => {
       if (ok) await this.doDelete();
     },
     openHelp() {
-      window.sofiaConfirm({
+      window.gmConfirm({
         title: this.t('agents.helpFormTitle', 'Agent form'),
         message: [
           this.t('agents.helpFormIntro', 'Define identity, LLM binding, system prompt, tools, knowledge and memory settings.'),

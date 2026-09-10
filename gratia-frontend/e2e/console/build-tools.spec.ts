@@ -30,7 +30,7 @@ test.describe('v2 build tools', () => {
     }
   });
 
-  test('creates an API tool and cancels delete via sofiaConfirm', async ({ page }) => {
+  test('creates an API tool and cancels delete via gmConfirm', async ({ page }) => {
     const name = `e2e-tool-${Date.now()}`;
     await page.getByTestId('v2-tools-new').click();
     await expect(page.getByRole('dialog', { name: 'Tool form' })).toBeVisible();

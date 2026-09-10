@@ -120,13 +120,13 @@ async def do_login(
             sys.exit(1)
         session_cookie = None
         for cookie in r.cookies.jar:
-            if cookie.name == "sofia_session":
+            if cookie.name == "gratia_access_token":
                 session_cookie = cookie.value
                 break
         if not session_cookie:
-            print("[ERROR] No se encontró cookie 'sofia_session' tras login")
+            print("[ERROR] No se encontró cookie 'gratia_access_token' tras login")
             sys.exit(1)
-        return {"sofia_session": session_cookie}
+        return {"gratia_access_token": session_cookie}
 
 
 async def benchmark_endpoint(
@@ -363,7 +363,7 @@ def main() -> None:
     if args.auth:
         print(f"[INFO] Login como {args.username} ...")
         cookies = asyncio.run(do_login(args.url, args.username, args.password, args.timeout))
-        print(f"[INFO] Sesión obtenida: sofia_session=...{cookies['sofia_session'][-8:]}")
+        print(f"[INFO] Sesión obtenida: gratia_access_token=...{cookies['gratia_access_token'][-8:]}")
 
     # Determinar modo
     if args.duration > 0:

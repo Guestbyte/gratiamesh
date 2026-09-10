@@ -453,7 +453,7 @@
             const list = await res.json();
             this.chatLlms = (Array.isArray(list) ? list : []).filter((llm) => {
               if (llm.enabled === false) return false;
-              const t = (llm.type || (llm.extra && llm.extra.sofia && llm.extra.sofia.type) || 'llm').toLowerCase();
+              const t = (llm.type || (llm.extra && llm.extra.gm && llm.extra.gm.type) || 'llm').toLowerCase();
               return t === 'llm' || t === 'chat';
             }).map((llm) => ({
               id: llm.id,

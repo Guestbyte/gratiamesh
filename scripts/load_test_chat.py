@@ -2,12 +2,12 @@
 """
 Test de carga para chat completions (/raw/v1/chat/completions).
 
-Mock LLM: activa con SOFIA_LOAD_TEST_MOCK_LLM=1 en el backend
+Mock LLM: activa con GRATIA_LOAD_TEST_MOCK_LLM=1 en el backend
 para no consumir tokens reales.
 
 Uso:
     # Requiere backend con mock LLM activado
-    SOFIA_LOAD_TEST_MOCK_LLM=1 make docker-run-load
+    GRATIA_LOAD_TEST_MOCK_LLM=1 make docker-run-load
 
     # En otra terminal:
     python3 scripts/load_test_chat.py --model "gpt-4o-mini"

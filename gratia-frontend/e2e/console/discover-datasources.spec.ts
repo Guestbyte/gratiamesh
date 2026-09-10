@@ -22,7 +22,7 @@ test.describe('v2 discover datasources', () => {
     await expect(page.getByTestId('v2-datasources-form-slug')).toHaveValue('my-test-ds');
   });
 
-  test('creates a postgres datasource and deletes via sofiaConfirm', async ({ page }) => {
+  test('creates a postgres datasource and deletes via gmConfirm', async ({ page }) => {
     const name = `e2e-ds-${Date.now()}`;
     await page.getByTestId('v2-datasources-new').click();
     await expect(page.getByRole('dialog', { name: /Datasource form/i })).toBeVisible();

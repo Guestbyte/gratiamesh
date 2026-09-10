@@ -17,7 +17,7 @@
 ## Frontend
 
 - Astro 5 + Tailwind v4, JS vanilla (`is:inline`)
-- Confirmaciones: `window.sofiaConfirm()`, nunca `window.confirm`
+- Confirmaciones: `window.gmConfirm()`, nunca `window.confirm`
 
 ## Tests
 

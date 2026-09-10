@@ -34,7 +34,7 @@ test.describe('v2 build sandboxes', () => {
     );
   });
 
-  test('creates a sandbox and cancels delete via sofiaConfirm', async ({ page }) => {
+  test('creates a sandbox and cancels delete via gmConfirm', async ({ page }) => {
     const name = `e2e-sb-${Date.now()}`;
     await page.getByTestId('v2-sandboxes-new').click();
     const form = page.getByRole('dialog', { name: 'Sandbox form' });

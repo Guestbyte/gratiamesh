@@ -415,7 +415,7 @@ Props: id, title, size (sm/md/lg), onClose
 Props: message, danger (bool), onConfirm, onCancel
 - Usa Modal base
 - Botón Cancelar (ghost) + Confirmar (primary o danger)
-- Expuesto como window.sofiaConfirm() global
+- Expuesto como window.gmConfirm() global
 ```
 
 ### 5.5 `StatusBadge.astro`
@@ -581,7 +581,7 @@ window.api = {
 };
 
 // Confirm global
-window.sofiaConfirm = ({ message, danger }) => {
+window.gmConfirm = ({ message, danger }) => {
   return new Promise((resolve) => {
     // Render ConfirmDialog y resolver true/false
   });

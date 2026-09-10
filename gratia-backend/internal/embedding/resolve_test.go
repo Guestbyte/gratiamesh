@@ -9,7 +9,7 @@ import (
 
 func embeddingLLM(provider, modelName, name string) db.GratiaLLM {
 	extra, _ := json.Marshal(map[string]interface{}{
-		"sofia": map[string]interface{}{"type": "embeddings"},
+		"gm": map[string]interface{}{"type": "embeddings"},
 	})
 	return db.GratiaLLM{
 		Name:      name,
@@ -32,7 +32,7 @@ func TestBifrostModelFromLLM(t *testing.T) {
 }
 
 func TestBifrostModelFromLLM_rejectsChat(t *testing.T) {
-	extra, _ := json.Marshal(map[string]interface{}{"sofia": map[string]interface{}{"type": "llm"}})
+	extra, _ := json.Marshal(map[string]interface{}{"gm": map[string]interface{}{"type": "llm"}})
 	_, err := BifrostModelFromLLM(db.GratiaLLM{Name: "gpt", Provider: "openai", ModelName: "gpt-4", Enabled: true, Extra: extra})
 	if err == nil {
 		t.Fatal("expected error for non-embedding LLM")

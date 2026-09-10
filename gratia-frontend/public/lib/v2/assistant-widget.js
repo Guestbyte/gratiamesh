@@ -33,7 +33,7 @@ document.addEventListener('alpine:init', () => {
       return window.t ? window.t(key, fallback, params) : (fallback || key);
     },
     notify(message, type) {
-      if (window.sofiaToast) { window.sofiaToast({ message, type: type || 'info' }); return; }
+      if (window.gmToast) { window.gmToast({ message, type: type || 'info' }); return; }
     },
 
     // Minimal safe Markdown renderer (tables, headings, code, emphasis, lists).

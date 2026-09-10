@@ -228,7 +228,7 @@ Propuesta V1: el modal de edit (o un panel al elegir la tool) gana una sección 
 
 **No** en Operate/Webhooks. **No** en chat `/app`. **No** diálogo “save this `tk_*`” en V1 (eso es §4.1).
 
-Confirmaciones: disable permanente → `window.sofiaConfirm`.
+Confirmaciones: disable permanente → `window.gmConfirm`.
 
 ### 5.2 Caller externo
 

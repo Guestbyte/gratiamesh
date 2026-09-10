@@ -366,7 +366,7 @@ this.loading = false;
         },
         async bulkDelete() {
           if (!this.selectedIds.length) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: 'Delete agents',
             message: `Delete ${this.selectedIds.length} agents? This can't be undone.`,
             confirmText: 'Delete',

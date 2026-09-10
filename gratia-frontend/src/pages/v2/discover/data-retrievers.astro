@@ -789,7 +789,7 @@ export const prerender = true;
         },
 
         async syncOne(r) {
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: 'Sync data retriever',
             message: `Enqueue a sync for ${r.name}?`,
             confirmText: 'Sync',
@@ -808,7 +808,7 @@ export const prerender = true;
         },
 
         async openDelete(r) {
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: 'Delete data retriever',
             message: `Delete ${r.name}? This can't be undone.`,
             confirmText: 'Delete',
@@ -829,7 +829,7 @@ export const prerender = true;
 
         async bulkDelete() {
           if (!this.selectedIds.length) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: 'Delete data retrievers',
             message: `Delete ${this.selectedIds.length} data retriever${this.selectedIds.length > 1 ? 's' : ''}? This can't be undone.`,
             confirmText: 'Delete',

@@ -106,8 +106,8 @@ func TestBuildLLMExtraJSON_embeddingType(t *testing.T) {
 }
 
 func TestListLLMs_typeFilter(t *testing.T) {
-	chatExtra, _ := json.Marshal(map[string]interface{}{"sofia": map[string]interface{}{"type": "llm"}})
-	embExtra, _ := json.Marshal(map[string]interface{}{"sofia": map[string]interface{}{"type": "embeddings"}})
+	chatExtra, _ := json.Marshal(map[string]interface{}{"gm": map[string]interface{}{"type": "llm"}})
+	embExtra, _ := json.Marshal(map[string]interface{}{"gm": map[string]interface{}{"type": "embeddings"}})
 	if llmTypeFromExtraJSON(chatExtra) != "llm" || llmTypeFromExtraJSON(embExtra) != llmTypeEmbedding {
 		t.Fatal("type detection")
 	}

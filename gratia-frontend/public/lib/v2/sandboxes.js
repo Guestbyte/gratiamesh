@@ -375,7 +375,7 @@ document.addEventListener('alpine:init', () => {
     async saveAndPublishCurrentSandbox() {
       const sb = this.sandboxes.find((x) => x.id === this.cmdsSandboxId);
       if (!sb) return;
-      const ok = await window.sofiaConfirm({
+      const ok = await window.gmConfirm({
         title: this.t('sandboxes.saveAndPublishTitle', 'Save & publish'),
         message: this.t(
           'sandboxes.saveAndPublishConfirm',
@@ -583,7 +583,7 @@ document.addEventListener('alpine:init', () => {
       if (!v) return;
       const code = v.sourceCode || v.source_code || '';
       const displayN = this.cmdSourceVersions.length - idx;
-      const ok = await window.sofiaConfirm({
+      const ok = await window.gmConfirm({
         title: this.t('sandboxes.recoverTitle', 'Recover version'),
         message: this.t(
           'sandboxes.recoverConfirm',
@@ -841,7 +841,7 @@ document.addEventListener('alpine:init', () => {
 
     async publish(s) {
       const n = this.cmdsOf(s).length;
-      const ok = await window.sofiaConfirm({
+      const ok = await window.gmConfirm({
         title: this.t('sandboxes.publishTitle', 'Publish sandbox'),
         message: this.t('sandboxes.publishConfirm', 'Publish {n} command(s) so MCP pods reload from the API (~30s)?', { n }),
         confirmText: this.t('sandboxes.publishConfirmBtn', 'Publish'),
@@ -855,7 +855,7 @@ document.addEventListener('alpine:init', () => {
       await this.load();
     },
     async stop(s) {
-      const ok = await window.sofiaConfirm({
+      const ok = await window.gmConfirm({
         title: this.t('sandboxes.stopTitle', 'Stop sandbox'),
         message: this.t('sandboxes.stopConfirm', 'Scale {name} to 0 replicas?', { name: s.name }),
         confirmText: this.t('sandboxes.stopConfirmBtn', 'Stop'),
@@ -949,8 +949,8 @@ document.addEventListener('alpine:init', () => {
 
     async openDelete(s) {
       this.actionMenu = '';
-      const ok = window.sofiaConfirm
-        ? await window.sofiaConfirm({
+      const ok = window.gmConfirm
+        ? await window.gmConfirm({
             title: this.t('sandboxes.deleteConfirmTitle', 'Delete sandbox'),
             message: this.t(
               'sandboxes.deleteConfirmMsg',
@@ -981,8 +981,8 @@ document.addEventListener('alpine:init', () => {
     async bulkDelete() {
       if (!this.selectedIds.length) return;
       this.actionMenu = '';
-      const ok = window.sofiaConfirm
-        ? await window.sofiaConfirm({
+      const ok = window.gmConfirm
+        ? await window.gmConfirm({
             title: this.t('sandboxes.deleteConfirmTitleBulk', 'Delete sandboxes'),
             message: this.t(
               'sandboxes.bulkDeleteConfirm',
@@ -1408,7 +1408,7 @@ document.addEventListener('alpine:init', () => {
       }
     },
     async deleteCommand(c) {
-      const ok = await window.sofiaConfirm({
+      const ok = await window.gmConfirm({
         title: this.t('sandboxes.deleteCommandTitle', 'Delete command'),
         message: this.t('sandboxes.deleteCommandConfirm', 'Delete command {name}?', { name: c.name }),
         confirmText: this.t('common.delete', 'Delete'),

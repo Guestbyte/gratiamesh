@@ -507,7 +507,7 @@ export const prerender = true;
         },
 
         async openDelete(a) {
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: this.t('dataAgents.deleteTitle', 'Delete data agent'),
             message: this.t('dataAgents.deleteConfirm', 'Delete this data agent and all its invocations?'),
             confirmText: this.t('common.delete', 'Delete'),

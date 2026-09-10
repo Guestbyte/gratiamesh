@@ -23,7 +23,7 @@ No es un atajo al Playground. Es una superficie de producto propia: copiloto ope
 | Persistencia | Filas `gratia.chat_sessions` (API actual bajo `/api/v1/playground/sessions/*` — nombre histórico de ruta; **no** implica acoplamiento a la página Playground) |
 | Aislamiento vs Playground | Sesiones del widget marcadas `metadata.source = "admin-assistant-widget"`; la lista del Playground **excluye** esas sesiones |
 | Streaming token-a-token | No en v1 del widget (igual que agent `/run` hoy: respuesta completa). UI muestra pending + typing |
-| Confirm writes | v1: flujo conversacional del system prompt (`confirm=true`). Bridge `sofiaConfirm` ↔ tools = fase posterior |
+| Confirm writes | v1: flujo conversacional del system prompt (`confirm=true`). Bridge `gmConfirm` ↔ tools = fase posterior |
 | Endpoint readiness dedicado | Opcional en la misma entrega si reduce round-trips; no bloquea el FE |
 
 ## 3. Qué es “rico y funcional”
@@ -130,14 +130,14 @@ Si el admin deshabilita el agente o quita el LLM: ocultar FAB en el siguiente pr
 - Tools write: `requireAdmin` + `confirm=true` en servidor (ya implementado).
 - UI v1: el modelo pide confirmación en lenguaje natural; el usuario responde en el chat.
 - Copy en empty/header: avisar que acciones destructivas piden confirmación explícita en la conversación.
-- **Fuera de esta entrega:** interceptar tool calls write con `window.sofiaConfirm` (haría falta protocolo nuevo; agent `/run` ejecuta tools in-process sin hook UI).
+- **Fuera de esta entrega:** interceptar tool calls write con `window.gmConfirm` (haría falta protocolo nuevo; agent `/run` ejecuta tools in-process sin hook UI).
 
 ## 9. Fuera de alcance (explícito)
 
 - Página Playground y cualquier CTA hacia ella.
 - Widget para `role=user` (non-admin).
 - Token streaming / EventSource.
-- Bridge `sofiaConfirm` para `gm_*` write.
+- Bridge `gmConfirm` para `gm_*` write.
 - Knowledge/RAG en el assistant (sigue sin colecciones; ver PLATFORM_ASSISTANT).
 - Renombrar rutas `playground/sessions` → `chat/sessions`.
 - Widget en UI v1 / BaseLayout.
@@ -211,7 +211,7 @@ Si el admin deshabilita el agente o quita el LLM: ocultar FAB en el siguiente pr
 - [ ] Sesiones del widget **no** aparecen en `/v2/build/playground`.
 - [ ] Ningún CTA ni dependencia de código hacia la página Playground.
 - [ ] i18n EN/ES; `data-testid` estables (`v2-assistant-fab`, `v2-assistant-panel`, …).
-- [ ] Confirmaciones app vía `sofiaConfirm` solo si el widget añade deletes propios (p.ej. borrar sesión); no `window.confirm`.
+- [ ] Confirmaciones app vía `gmConfirm` solo si el widget añade deletes propios (p.ej. borrar sesión); no `window.confirm`.
 
 ## 12.1 Cobertura de tests
 

@@ -386,7 +386,7 @@
           else useDry = !!this.dryRun;
 
           if (!useDry && forceDryRun !== false) {
-            const ok = await window.sofiaConfirm({
+            const ok = await window.gmConfirm({
               title: this.t('importExport.applyTitle', 'Apply import'),
               message: this.t(
                 'importExport.applyConfirm',
@@ -444,7 +444,7 @@
         },
 
         async applyImport() {
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: this.t('importExport.applyTitle', 'Apply import'),
             message: this.t(
               'importExport.applyConfirm',
@@ -555,7 +555,7 @@
 
         async deleteSchedule(row) {
           if (!row || !row.id) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: this.t('importExport.deleteSchedule', 'Delete schedule'),
             message: this.t(
               'importExport.deleteScheduleConfirm',

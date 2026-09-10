@@ -35,7 +35,7 @@
 |------|-----------|
 | **Brand "Silk Moth"** | Paleta miel/ocre derivada de la mascota Grati en tokens `--g2-*` (light+dark, WCAG AA) · IBM Plex Sans/Mono · commit `2058e147`, `b29a4b19` |
 | **Avatares agentes/LLMs** | Upload PNG/JPEG/WebP ≤2 MB → SeaweedFS (`agents/`/`llms/`) · `avatarUrl` en DTOs · fallback iniciales · visible en listas, fichas, playground y chat `/app` · mascota fija no editable en `gratia-assistant` (embed, 403 en POST/DELETE, `DeleteAgent` protegido) · commits `3c2658f2`, `963e5524`, `9577eaa2` |
-| **Editor agentes dedicado** | Modal → página `/v2/build/agents/edit?id=<uuid>` estilo WordPress (2 columnas: identidad/behavior vs publish/model/quota/danger) · dirty tracking + `sofiaConfirm` · duplicar vía `?from=` · deep-link legacy `?edit=` redirige · E2E `agent-edit.spec.ts` · commit `f3c6c1e5` |
+| **Editor agentes dedicado** | Modal → página `/v2/build/agents/edit?id=<uuid>` estilo WordPress (2 columnas: identidad/behavior vs publish/model/quota/danger) · dirty tracking + `gmConfirm` · duplicar vía `?from=` · deep-link legacy `?edit=` redirige · E2E `agent-edit.spec.ts` · commit `f3c6c1e5` |
 | **Widget asistente** | Redimensionable con grip en esquina + tamaño persistido (`localStorage`) · fullscreen toggle · avatar + i18n resize/fullscreen · commits `9118472d`, `b52d68fc`, `f2b0f5b6` |
 | **Sesión expirada** | Interceptor global `fetch` 401 → toast + redirect `/v2/login?next=<url>` · banner en login · commit `95ef6228` |
 | **Página DLQ retirada** | Redundante con Jobs (misma API, menos acciones, permiso inconsistente) · links repoint a `/v2/operate/jobs?status=failed` · deep-link `?status=` + redirect 302 legacy · `-1.3k LOC` · commit `d2b68be3` |
@@ -113,7 +113,7 @@ Plan: [`docs/PLAN_AGENT_EVALUATION.md`](docs/PLAN_AGENT_EVALUATION.md). Post-MVP
 | **Go runtime** | Imagen prebuilt `gratiamesh-mcp-go:local` (`make mcp-go-image` / `docker-build-mcp-go`, **solo local**); Ready ~10s vs ~99s; cache binarios comando por hash de source |
 | **Bench** | Comando seed `workload` (mismo algo ops+mb en 3 langs); PoC `fibonacci` / `fetch_post` multi-runtime |
 | **CLI** | `gratiamesh sandbox publish\|deploy\|restart\|logs\|test\|commands` |
-| **UI v2** | Páginas `/v2/build|discover|operate|manage/…` + Alpine + `--g2-*`; sandboxes/playground/tools/agents/models; confirmaciones `sofiaConfirm` |
+| **UI v2** | Páginas `/v2/build|discover|operate|manage/…` + Alpine + `--g2-*`; sandboxes/playground/tools/agents/models; confirmaciones `gmConfirm` |
 | **UI v2 i18n** | EN/ES shell + home/hubs + list chrome + sandboxes/playground (~682 claves); E2E locale/confirm sandboxes+playground (`a09bce3f`, `f3aa49f5`). ⬜ formularios profundos · [`UI_PLAN.md`](gratia-frontend/docs/UI_PLAN.md) §0 |
 | **UI v1** | `/admin/sandboxes` sigue válido (E2E); migración gradual a v2 |
 | **Hardening P0+P1** | ✅ publish key Secret + CT compare · securityContext non-root/RO + emptyDir `/tmp` · NetworkPolicy · auth `/mcp` (reusa key) · source ≤128 KiB · timeout ≤120s · sin traceback JSON Python |

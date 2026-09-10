@@ -21,7 +21,8 @@ import (
 // EnsureProvider from a gratia.llms row. Fields:
 //   - base_url       lifted from BaseURL (or the "base_url" key in Extra).
 //   - everything else copied verbatim from Extra, except the internal
-//     "sofia" envelope key which we never forward upstream.
+//     "gm" envelope key (and its legacy "sofia" alias) which we never
+//     forward upstream.
 func providerSpecFromLLM(llm db.GratiaLLM) ProviderSpec {
 	network := map[string]interface{}{}
 	if llm.BaseURL.Valid && strings.TrimSpace(llm.BaseURL.String) != "" {
@@ -36,7 +37,7 @@ func providerSpecFromLLM(llm db.GratiaLLM) ProviderSpec {
 					if s, ok := v.(string); ok && s != "" {
 						network["base_url"] = strings.TrimRight(s, "/")
 					}
-				case "sofia":
+				case "gm", "sofia":
 					// internal metadata; never forward
 				default:
 					network[k] = v

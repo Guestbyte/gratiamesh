@@ -831,7 +831,7 @@ Rutas en `routes_knowledge.go`; handlers en `knowledge_graph.go`.
   - Select "Embedding LLM"
   - Botón "Probar con un chunk" → modal con textarea → `POST /graph/extraction-config/test` → muestra JSON extraído
 - `/agents`: multi-select knowledge sin cambio; badge “Graph” junto al nombre de colección
-- Confirmaciones: `window.sofiaConfirm` (no `window.confirm`)
+- Confirmaciones: `window.gmConfirm` (no `window.confirm`)
 
 Tras cambios: `make frontend-embed`.
 

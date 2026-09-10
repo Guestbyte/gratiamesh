@@ -275,7 +275,7 @@ Nueva sección **`/eval`** (admin):
 - **Runs** — tabla con status, score agregado, Δ vs baseline, coste; drill-down por caso.
 - **Comparison view** — heatmap métricas baseline vs actual (inspirado Foundry).
 
-Confirmaciones: `window.sofiaConfirm` (no `window.confirm`).
+Confirmaciones: `window.gmConfirm` (no `window.confirm`).
 
 ### 4.8 Integración con golden corpus
 
@@ -430,7 +430,7 @@ Mensaje UI sugerido: *"Recomendado: ≤500 casos por versión. Máximo: 5 000. P
 ### 9.3 Gating (decisión B)
 
 - Campo opcional en agente: `eval_suite_id` (FK a suite de regresión).
-- Al **PATCH/PUT agente**: si suite vinculada existe y última run `completed` tiene `pass_rate < thresholds.pass_rate_min` (o métrica principal configurada) → modal `window.sofiaConfirm` con mensaje de advertencia; **no bloquea** el save.
+- Al **PATCH/PUT agente**: si suite vinculada existe y última run `completed` tiene `pass_rate < thresholds.pass_rate_min` (o métrica principal configurada) → modal `window.gmConfirm` con mensaje de advertencia; **no bloquea** el save.
 - Hard gate global (`app_settings.eval_hard_gate_enabled`) → ✅ UpdateAgent **409** `{code:eval_hard_gate,eval_warning}` when linked suite soft-gate fails.
 - Prompt-improve **Accept** respeta el mismo gate contra el run del candidato (`best_run` / cycle run); `force=true` aplica override auditado (`hard_gate_override` en accept history).
 - UI Agents: badge *Eval warn* + banner en edit + modal 409 con CTA al run.

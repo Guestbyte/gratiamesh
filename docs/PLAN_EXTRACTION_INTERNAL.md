@@ -398,7 +398,7 @@ func ReextractKnowledge(ctx context.Context, q *db.Queries, knowledgeID uuid.UUI
 ```
 
 Endpoint: `POST /api/v1/knowledge/{id}/re-extract` (admin).  
-UI: confirm modal (`sofiaConfirm`), no `window.confirm`.
+UI: confirm modal (`gmConfirm`), no `window.confirm`.
 
 ---
 
@@ -479,7 +479,7 @@ Spans OTel: `extraction.extract` (attrs: mode, extractor, content_type), `extrac
 4. Mode `internal` en Fase 1: short-circuit texto (`.txt`/`.md` y CT texto) OK; resto → error claro `unsupported content type for mode internal` (sin bridge a Tika).  
 5. `ResolveMode` + `EnsureModeAvailable` + capabilities endpoint.  
 6. Refactor `extractText` + `IngestDocument` (pasar `q` + `knowledgeID`).  
-7. UI Settings + Knowledge override + re-extract endpoint/dialog (`sofiaConfirm`).  
+7. UI Settings + Knowledge override + re-extract endpoint/dialog (`gmConfirm`).  
 8. `UploadKnowledge`: `http.MaxBytesReader` alineado con `extraction_max_bytes`.  
 9. Métricas base + tests registry/mode/ResolveMode.
 
@@ -590,7 +590,7 @@ Upload HTTP (`UploadKnowledge` / `UploadKnowledgeDocument`) **solo** persiste ob
 - ❌ Paralelizar parseo PDF sobre el mismo document handle.  
 - ❌ Meter extraction_mode en Helm values (duplica fuente de verdad).  
 - ❌ Cache prematura de `app_settings` en Fase 1 (ver §0.1 B).  
-- ❌ `window.confirm` — usar `sofiaConfirm`.
+- ❌ `window.confirm` — usar `gmConfirm`.
 
 ---
 
@@ -624,7 +624,7 @@ Condiciones cumplidas:
 - [ ] `Extractor` / `Registry` / `TikaExtractor` + short-circuit texto en `internal`
 - [ ] `ResolveMode` / `EnsureModeAvailable` / capabilities
 - [ ] Refactor `extractText` + `IngestDocument` + MaxBytesReader upload
-- [ ] Settings UI + Knowledge override + re-extract + `sofiaConfirm`
+- [ ] Settings UI + Knowledge override + re-extract + `gmConfirm`
 - [ ] Tests unitarios mode/registry; smoke PATCH settings
 - [ ] En PR: enlace en `TODO.md` índice + nota breve en `STATUS.md`
 

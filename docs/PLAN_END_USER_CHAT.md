@@ -378,7 +378,7 @@ Estimaciones según convención del repo: **complejidad / ~LOC / riesgo / superf
 
 - Astro `prerender = true` + JS vanilla / Alpine (`is:inline` / `public/lib/app/…`).
 - **Sin React** en cliente (igual que resto del producto).
-- Confirmaciones: `window.sofiaConfirm` (nunca `window.confirm`).
+- Confirmaciones: `window.gmConfirm` (nunca `window.confirm`).
 - Tokens: reutilizar `--g2-*` o set `--app-*` derivado del brand pack (P2).
 - Tras cambios: `make frontend-embed`.
 

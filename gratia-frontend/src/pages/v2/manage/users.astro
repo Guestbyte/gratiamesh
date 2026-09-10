@@ -667,7 +667,7 @@ export const prerender = true;
         async bulkDelete() {
           const ids = this.selectedIds;
           if (!ids.length) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             message: this.t('users.bulkDeleteConfirm', `Delete ${ids.length} users? This can't be undone.`, { n: ids.length }),
             title: this.t('users.bulkDeleteTitle', 'Delete users'),
             confirmText: this.t('common.delete', 'Delete'),

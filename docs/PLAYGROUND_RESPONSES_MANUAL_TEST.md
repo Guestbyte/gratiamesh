@@ -146,7 +146,7 @@ La UI de sesiones **sigue** en API interna; validar que no regresó.
 | 6.1 | Login → **Playground** → nueva sesión LLM | Mensaje assistant OK |
 | 6.2 | Nueva sesión **agente** | Run OK, tokens en dashboard |
 | 6.3 | Adjunto imagen (si agente vision) | Sin error 502 |
-| 6.4 | Borrar sesión | Modal `sofiaConfirm`, sesión eliminada |
+| 6.4 | Borrar sesión | Modal `gmConfirm`, sesión eliminada |
 | 6.5 | **Chat** legacy `/v1/chat/completions` con mismo agent | Sigue **200** (compat) |
 
 ---

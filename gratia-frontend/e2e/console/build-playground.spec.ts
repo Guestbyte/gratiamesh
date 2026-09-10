@@ -33,7 +33,7 @@ test.describe('v2 build playground', () => {
     await expect(page.getByTestId('v2-playground-file-input')).toBeAttached();
   });
 
-  test('starts a conversation and cancels delete via sofiaConfirm', async ({ page }) => {
+  test('starts a conversation and cancels delete via gmConfirm', async ({ page }) => {
     const target = page.getByTestId('v2-playground-target');
     const options = target.locator('option:not([value=""])');
     await expect(options.first()).toBeAttached({ timeout: 15000 });

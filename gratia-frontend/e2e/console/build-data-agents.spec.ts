@@ -22,7 +22,7 @@ test.describe('v2 build data agents', () => {
       .toBeGreaterThan(0);
   });
 
-  test('creates a data agent and deletes via sofiaConfirm', async ({ page }) => {
+  test('creates a data agent and deletes via gmConfirm', async ({ page }) => {
     const name = `e2e-da-${Date.now()}`;
     await page.getByTestId('v2-data-agents-new').click();
     await page.getByTestId('v2-data-agents-form-name').fill(name);

@@ -490,7 +490,7 @@ export const prerender = true;
         closeDetail() { this.detail = null; },
 
         async deleteDataset(row) {
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: this.t('eval.deleteDatasetTitle', 'Delete dataset'),
             message: this.t('eval.deleteDatasetMsg', 'Delete dataset “{name}” and all versions?', { name: row.name }),
             confirmText: this.t('common.delete', 'Delete'),
@@ -506,7 +506,7 @@ export const prerender = true;
             if (this.detail?.dataset?.id === row.id) this.detail = null;
             await this.load();
           } catch (e) {
-            await window.sofiaConfirm({ title: this.t('common.error', 'Error'), message: String(e?.message || e), confirmText: 'OK', infoOnly: true });
+            await window.gmConfirm({ title: this.t('common.error', 'Error'), message: String(e?.message || e), confirmText: 'OK', infoOnly: true });
           }
         },
 

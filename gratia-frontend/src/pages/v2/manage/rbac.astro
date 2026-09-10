@@ -437,8 +437,8 @@ export const prerender = true;
         },
 
         async confirmDelete(role) {
-          const ok = window.sofiaConfirm
-            ? await window.sofiaConfirm({ message: 'Delete role ' + role.name + '?', danger: true })
+          const ok = window.gmConfirm
+            ? await window.gmConfirm({ message: 'Delete role ' + role.name + '?', danger: true })
             : false;
           if (!ok) return;
           const res = await fetch('/api/v1/rbac/roles/' + role.id, { method: 'DELETE', credentials: 'include' });

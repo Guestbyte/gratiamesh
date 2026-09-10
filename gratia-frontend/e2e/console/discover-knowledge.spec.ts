@@ -24,11 +24,11 @@ test.describe('v2 discover knowledge', () => {
     await expect(page.getByTestId('v2-knowledge-form-slug')).toHaveValue('my-collection');
   });
 
-  test('creates a graph collection and cancels delete via sofiaConfirm', async ({ page }) => {
+  test('creates a graph collection and cancels delete via gmConfirm', async ({ page }) => {
     const name = `e2e-kn-${Date.now()}`;
     await page.getByTestId('v2-knowledge-new').click();
     await page.getByTestId('v2-knowledge-form-name').fill(name);
-    // graph skips embedding_llm (files filter misses extra.sofia.type embeddings in this env).
+    // graph skips embedding_llm (files filter misses extra.gm.type embeddings in this env).
     await page.getByTestId('v2-knowledge-form-source').selectOption('graph');
 
     const createPromise = page.waitForResponse(

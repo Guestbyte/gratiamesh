@@ -111,7 +111,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Context policy (ventana / prune / Tool RAG) | `docs/PLAN_CONTEXT_POLICY.md` |
 | Prometheus + Grafana (#14 ✅ cerrado · stack opt-in) | `docs/PLAN_PROMETHEUS_GRAFANA.md` · alertas humanas ≠ ops: `docs/PLAN_ALERTS.md` |
 | Autoscaler interno (worker / sandbox / api) | `docs/PLAN_INTERNAL_AUTOSCALER.md` · **MVP cerrado** fases 0–4 ✅ · fase 5 vertical aplazada |
-| Chat end-user (ChatGPT-style, white-label instancia) | `docs/PLAN_END_USER_CHAT.md` · `/app/*` (MVP P0–P2 ✅) · paridad con chat SofIA: `docs/PLAN_END_USER_CHAT_PARITY.md` |
+| Chat end-user (ChatGPT-style, white-label instancia) | `docs/PLAN_END_USER_CHAT.md` · `/app/*` (MVP P0–P2 ✅) · paridad con chat de referencia: `docs/PLAN_END_USER_CHAT_PARITY.md` |
 | Model catalog OpenRouter (por caso de uso) | `docs/MODEL_CATALOG.md` · seed agents · `app_settings.entity_extraction_llm_id` |
 | Estado runtime | `STATUS.md` |
 | Migraciones SQL | `gratia-backend/migrations/*.sql` |
@@ -297,7 +297,7 @@ DATABASE_URL='postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode
 - JS vanilla con `<script is:inline>`. **Sin React en cliente.**
 - Tailwind v4 vía `@tailwindcss/vite`. Estilos en `src/styles/global.css` + `src/lib/gratia-theme.css` + `src/lib/gratia-layout.css`.
 - Componentes reutilizables: `src/components/ui/` y `src/components/layout/`.
-- **Confirmaciones modales:** SIEMPRE `window.sofiaConfirm({...})` (montado en `BaseLayout` vía `AppConfirmDialog.astro`). **Prohibido** `window.confirm/alert/prompt` en flujos de app. En E2E asentar con `#app-confirm-ok` / `#app-confirm-cancel`.
+- **Confirmaciones modales:** SIEMPRE `window.gmConfirm({...})` (montado en `AppLayout`/`V2Layout` vía `ConfirmDialog.astro`). **Prohibido** `window.confirm/alert/prompt` en flujos de app. En E2E asentar con `#app-confirm-ok` / `#app-confirm-cancel`.
 - Tras tocar `gratia-frontend/src/` o `public/lib/`: `make frontend-embed` re-sincroniza el `dist` embebido y triggea rebuild de Air en el contenedor (**Node ≥ 22.12**).
 
 ### Build (release)
@@ -341,7 +341,7 @@ Ver `.env.example` para lista completa. Las críticas:
 - ❌ Editar `internal/db/*.go` a mano — son **generados por sqlc**. Cambia `queries/*.sql` y corre `make sqlc-generate`.
 - ❌ Importar `pgx`/`sqlc`/`internal/db`/`internal/repository` desde `internal/agents/*` (excepto `memory/`). Rompe el boundary; el check `go list -deps` falla.
 - ❌ Operadores vectoriales en `queries/*.sql`: sqlc no entiende `<=>`. Van en `vectorrepo`.
-- ❌ `window.confirm/alert/prompt` en UI. Usa `window.sofiaConfirm()`.
+- ❌ `window.confirm/alert/prompt` en UI. Usa `window.gmConfirm()`.
 - ❌ Invocar el CLI `gratiamesh` desde el runtime del agente (agent → CLI → HTTP). Ops del assistant van en `tool_type=platform` (`docs/PLATFORM_ASSISTANT.md`).
 - ❌ React en cliente en páginas Astro. Solo vanilla JS `is:inline`.
 - ❌ Hardcodear versión vía env var. Inyectar con `-ldflags -X` (ver `.cursor/rules/go-build.mdc`).

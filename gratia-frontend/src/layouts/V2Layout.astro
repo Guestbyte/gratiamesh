@@ -205,8 +205,8 @@ const docTitleKey = i18nKeyOf(title);
                   sessionStorage.setItem('gm-session-expired', '1');
                 } catch (_e) {}
                 try {
-                  if (window.sofiaToast) {
-                    window.sofiaToast('Your session has expired. Please sign in again.', 'warning', 6000);
+                  if (window.gmToast) {
+                    window.gmToast('Your session has expired. Please sign in again.', 'warning', 6000);
                   }
                 } catch (_e) {}
                 var next = encodeURIComponent(window.location.pathname + window.location.search);

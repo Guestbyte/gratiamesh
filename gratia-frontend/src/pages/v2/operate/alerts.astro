@@ -664,7 +664,7 @@ export const prerender = true;
         },
         async resetDefaults() {
           if (!this.rulesLoaded) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             message: this.t('alertRules.resetConfirm', 'Reset all alert rules to system defaults?'),
             confirmText: this.t('alertRules.reset', 'Reset'),
             danger: true,
@@ -773,7 +773,7 @@ export const prerender = true;
         },
         async bulkDeleteFirings() {
           if (!this.firingsSelected.length) return;
-          const ok = await window.sofiaConfirm({
+          const ok = await window.gmConfirm({
             title: this.t('alerts.bulkDelete', 'Delete selected'),
             message: this.t('alerts.bulkDeleteConfirm', 'Delete {n} selected firing(s)? This cannot be undone.', { n: this.firingsSelected.length }),
             confirmText: this.t('common.delete', 'Delete'),

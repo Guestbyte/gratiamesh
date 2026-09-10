@@ -171,7 +171,7 @@ document.addEventListener('alpine:init', () => {
     get countEnabled() { return this.models.filter((m) => m.enabled).length; },
     countType(t) { return this.models.filter((m) => this.type(m) === t).length; },
 
-    type(m) { return parseLlmExtra(m)?.sofia?.type === 'embeddings' ? 'embeddings' : 'llm'; },
+    type(m) { return parseLlmExtra(m)?.gm?.type === 'embeddings' ? 'embeddings' : 'llm'; },
     typeLabel(m) { return this.type(m) === 'embeddings' ? 'Embedding' : 'LLM'; },
     modelName(m) {
       const mn = m.modelName || m.model_name || '';
@@ -241,7 +241,7 @@ document.addEventListener('alpine:init', () => {
         this.error = 'Some selected models are in use and cannot be deleted.';
         return;
       }
-      const ok = await window.sofiaConfirm({
+      const ok = await window.gmConfirm({
         message: `Delete ${ids.length} model${ids.length > 1 ? 's' : ''}? This can't be undone.`,
         title: 'Delete models',
         confirmText: 'Delete',
@@ -389,8 +389,8 @@ document.addEventListener('alpine:init', () => {
         }
         this.gratiaProviderModalOpen = false;
         await this.loadGratiaProviders();
-        if (window.sofiaToast) {
-          window.sofiaToast({
+        if (window.gmToast) {
+          window.gmToast({
             message: this.gratiaProviderEditing
               ? this.t('models.providerUpdated', 'Provider credential updated.')
               : this.t('models.providerCreated', 'Provider credential created.'),
@@ -406,7 +406,7 @@ document.addEventListener('alpine:init', () => {
 
     async deleteGratiaProvider(p) {
       if (!p || !p.id) return;
-      const ok = await window.sofiaConfirm({
+      const ok = await window.gmConfirm({
         title: this.t('models.providersDelete', 'Delete provider'),
         message: this.t('models.gratiaProviderDeleteConfirm', 'Delete shared credential for {name}? LLMs using it must have their own key or another provider.', { name: p.name }),
         confirmText: this.t('common.delete', 'Delete'),
@@ -513,8 +513,8 @@ document.addEventListener('alpine:init', () => {
       this.loadGratiaProviders();
       this.activeTab = 'models';
       this.modalOpen = true;
-      if (window.sofiaToast && this.providerHasSharedKey(entry.provider)) {
-        window.sofiaToast({ message: this.t('models.sharedProviderKeyHint', 'Optional — this provider has a shared credential configured.'), type: 'info' });
+      if (window.gmToast && this.providerHasSharedKey(entry.provider)) {
+        window.gmToast({ message: this.t('models.sharedProviderKeyHint', 'Optional — this provider has a shared credential configured.'), type: 'info' });
       }
     },
 
@@ -593,7 +593,7 @@ document.addEventListener('alpine:init', () => {
           this.providerModalOpen = false;
           await this.loadBifrostProviders();
           await this.loadProviders();
-          if (window.sofiaToast) window.sofiaToast({ message: this.t('providers.created', 'Provider created.'), type: 'success' });
+          if (window.gmToast) window.gmToast({ message: this.t('providers.created', 'Provider created.'), type: 'success' });
           return;
         }
         const data = await res.json().catch(() => ({}));
@@ -636,7 +636,7 @@ document.addEventListener('alpine:init', () => {
         if (res.ok) {
           this.keyModalOpen = false;
           await this.loadBifrostProviders();
-          if (window.sofiaToast) window.sofiaToast({ message: this.t('providers.keyCreated', 'Key created.'), type: 'success' });
+          if (window.gmToast) window.gmToast({ message: this.t('providers.keyCreated', 'Key created.'), type: 'success' });
           return;
         }
         const data = await res.json().catch(() => ({}));
@@ -650,8 +650,8 @@ document.addEventListener('alpine:init', () => {
     async deleteProvider(p) {
       const name = this.providerName(p);
       if (!name) return;
-      const ok = window.sofiaConfirm
-        ? await window.sofiaConfirm({
+      const ok = window.gmConfirm
+        ? await window.gmConfirm({
             title: this.t('models.providersDelete', 'Delete provider'),
             message: this.t('models.providersDeleteConfirm', 'Delete provider {name}?', { name }),
             confirmText: this.t('common.delete', 'Delete'),

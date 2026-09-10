@@ -563,7 +563,7 @@ Assistant widget: `platform_assistant.use` (no `role === 'admin'`).
 **Platform assistant y RBAC (grill):**  
 No hay tools `gm_*` para listar/editar roles, permisos ni grupos. Si el user pide “dame acceso de developer” / “crea un rol”, el assistant **debe indicar** que vaya a **Manage → RBAC** (`/v2/manage/rbac`) — opcionalmente con link. Motivo: superficie de privilegio alta; mejor HITL humano en UI dedicada que tool-calling opaco.
 
-Confirms: `window.sofiaConfirm` (nunca `window.confirm`).
+Confirms: `window.gmConfirm` (nunca `window.confirm`).
 
 ### 7.4 UX operador
 

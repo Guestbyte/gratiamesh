@@ -150,7 +150,7 @@ Hosts opcionales en Ingress (debug HTTP, tras `make hosts-add`):
 
 ## TLS (HTTPS local)
 
-El entorno dev usa **mkcert** para generar un cert autofirmado válido en `*.gratiamesh.local`. Sigue el mismo patrón que `Projects/SofIA/sofia` (SofIA Helm chart).
+El entorno dev usa **mkcert** para generar un cert autofirmado válido en `*.gratiamesh.local`. Sigue el mismo patrón que el chart Helm de referencia de SofIA (proyecto externo).
 
 **Workflow:**
 
@@ -162,8 +162,8 @@ make mkcert-install
 #    Output: ~/certs/gratiamesh.pem + gratiamesh-key.pem
 make mkcert-generate
 
-# 3. Verificar /etc/hosts (debe tener 127.0.0.1 gratiamesh.local, etc.)
-make check-hosts
+# 3. Configurar /etc/hosts (debe tener 127.0.0.1 gratiamesh.local, etc.)
+make hosts-add   # idempotente: añade las entradas que falten
 
 # 4. Cuando instales el chart (make dev), Traefik usará el Secret gratiamesh-local-tls
 make dev
