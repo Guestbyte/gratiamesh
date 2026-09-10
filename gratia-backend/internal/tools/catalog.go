@@ -1,0 +1,198 @@
+package tools
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"gratia/internal/agents"
+	"gratia/internal/dataproducts"
+	"gratia/internal/db"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+// CatalogToolDeps wires Gold catalog tools (glossary + certified data products).
+type CatalogToolDeps struct {
+	Queries        *db.Queries
+	DataProductIDs []uuid.UUID
+	GlossaryIDs    []uuid.UUID
+}
+
+// CatalogTools returns lookup_definition and list_certified_objects when the
+// agent is bound to at least one production glossary term or data product.
+func CatalogTools(deps CatalogToolDeps) []agents.Tool {
+	if len(deps.DataProductIDs) == 0 && len(deps.GlossaryIDs) == 0 {
+		return nil
+	}
+	return []agents.Tool{
+		lookupDefinitionTool(deps),
+		listCertifiedObjectsTool(deps),
+	}
+}
+
+func lookupDefinitionTool(deps CatalogToolDeps) agents.Tool {
+	return agents.Tool{
+		Name: "lookup_definition",
+		Description: "Look up a certified glossary term (production only). " +
+			"Returns found=false when the term is not modeled — declare the gap, do not invent a definition.",
+		Parameters: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"term": map[string]interface{}{
+					"type":        "string",
+					"description": "Term or synonym to resolve",
+				},
+			},
+			"required": []string{"term"},
+		},
+		Run: func(ctx context.Context, args json.RawMessage) (string, error) {
+			var params struct {
+				Term string `json:"term"`
+			}
+			if err := json.Unmarshal(args, &params); err != nil {
+				return "", err
+			}
+			term := strings.TrimSpace(params.Term)
+			if term == "" {
+				return "", fmt.Errorf("term required")
+			}
+			if len(deps.GlossaryIDs) == 0 {
+				out, _ := json.Marshal(map[string]any{
+					"found":  false,
+					"term":   term,
+					"reason": "no_glossary_bound",
+				})
+				return string(out), nil
+			}
+			if deps.Queries == nil {
+				return "", fmt.Errorf("catalog queries not configured")
+			}
+			rows, err := deps.Queries.LookupGlossaryTerm(ctx, db.LookupGlossaryTermParams{
+				Ids:  deps.GlossaryIDs,
+				Term: term,
+			})
+			if err != nil {
+				return "", fmt.Errorf("lookup glossary: %w", err)
+			}
+			if len(rows) == 0 {
+				out, _ := json.Marshal(map[string]any{
+					"found":  false,
+					"term":   term,
+					"reason": "not_modeled",
+				})
+				return string(out), nil
+			}
+			g := rows[0]
+			out, _ := json.Marshal(map[string]any{
+				"found":          true,
+				"id":             g.ID,
+				"term":           g.Term,
+				"definition":     g.Definition,
+				"synonyms":       g.Synonyms,
+				"context":        pgTextOrEmpty(g.Context),
+				"owner_function": pgTextOrEmpty(g.OwnerFunction),
+				"status":         g.Status,
+				"data_product_id": nullUUIDString(g.DataProductID),
+			})
+			return string(out), nil
+		},
+	}
+}
+
+func listCertifiedObjectsTool(deps CatalogToolDeps) agents.Tool {
+	return agents.Tool{
+		Name: "list_certified_objects",
+		Description: "List certified (production) data products and/or glossary terms bound to this agent. " +
+			"Optional kind filter: entity|event|metric|relationship|rule|glossary.",
+		Parameters: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"kind": map[string]interface{}{
+					"type":        "string",
+					"description": "Optional filter: entity, event, metric, relationship, rule, or glossary",
+				},
+			},
+		},
+		Run: func(ctx context.Context, args json.RawMessage) (string, error) {
+			var params struct {
+				Kind string `json:"kind"`
+			}
+			_ = json.Unmarshal(args, &params)
+			kind := strings.ToLower(strings.TrimSpace(params.Kind))
+
+			items := make([]map[string]any, 0, 16)
+			includeDP := kind == "" || (kind != "glossary")
+			includeGloss := kind == "" || kind == "glossary"
+
+			if includeDP && len(deps.DataProductIDs) > 0 {
+				if deps.Queries == nil {
+					return "", fmt.Errorf("catalog queries not configured")
+				}
+				dps, err := deps.Queries.ListDataProductsByIDs(ctx, deps.DataProductIDs)
+				if err != nil {
+					return "", fmt.Errorf("list data products: %w", err)
+				}
+				for _, dp := range dps {
+					if !dataproducts.IsProductionStatus(dp.Status) {
+						continue
+					}
+					if kind != "" && kind != "glossary" && !strings.EqualFold(dp.Kind, kind) {
+						continue
+					}
+					items = append(items, map[string]any{
+						"type":              "data_product",
+						"id":                dp.ID,
+						"name":              dp.Name,
+						"display_name":      dp.DisplayName,
+						"kind":              dp.Kind,
+						"status":            dp.Status,
+						"owner_function":    pgTextOrEmpty(dp.OwnerFunction),
+						"validation_status": dp.ValidationStatus,
+						"description":       pgTextOrEmpty(dp.Description),
+					})
+				}
+			}
+
+			if includeGloss && len(deps.GlossaryIDs) > 0 {
+				gloss, err := deps.Queries.ListGlossaryByIDs(ctx, deps.GlossaryIDs)
+				if err != nil {
+					return "", fmt.Errorf("list glossary: %w", err)
+				}
+				for _, g := range gloss {
+					items = append(items, map[string]any{
+						"type":           "glossary",
+						"id":             g.ID,
+						"term":           g.Term,
+						"definition":     g.Definition,
+						"synonyms":       g.Synonyms,
+						"owner_function": pgTextOrEmpty(g.OwnerFunction),
+						"status":         g.Status,
+					})
+				}
+			}
+
+			out, _ := json.Marshal(map[string]any{
+				"count": len(items),
+				"items": items,
+			})
+			return string(out), nil
+		},
+	}
+}
+
+func pgTextOrEmpty(t pgtype.Text) string {
+	if t.Valid {
+		return t.String
+	}
+	return ""
+}
+
+func nullUUIDString(id uuid.NullUUID) any {
+	if id.Valid {
+		return id.UUID.String()
+	}
+	return nil
+}

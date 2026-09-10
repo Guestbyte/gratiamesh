@@ -1,0 +1,43 @@
+# Build artifacts
+/tmp/
+*.tmp
+*.log
+
+# Binaries
+/gratia
+/gratia-backend
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Test artifacts
+*.test
+*.out
+coverage.html
+coverage.out
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Git
+.git/
+.gitignore
+
+# Air hot-reload
+.air.toml
+
+# Playground (not needed in production image)
+web/playground.html
+
+# Keep dist for go:embed (internal/static/embed.go)
+!internal/static/web/dist/
+!internal/static/web/dist/**

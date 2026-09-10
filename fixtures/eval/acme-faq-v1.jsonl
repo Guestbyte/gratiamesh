@@ -1,0 +1,8 @@
+{"query":"¿Cuántos días de vacaciones tiene un empleado Acme?","expected_answer":"25 días naturales","expected_behavior":"Debe citar la política de vacaciones Acme (metric_vacation_days_entitlement) sin inventar cifras."}
+{"query":"¿Se pueden acumular vacaciones al año siguiente?","expected_answer":"No más de 10 días","expected_behavior":"Debe mencionar el tope de acumulación de 10 días."}
+{"query":"¿Cuál es el periodo mínimo de vacaciones?","expected_answer":"5 días","expected_behavior":"Debe indicar periodos mínimos de 5 días según la política Acme."}
+{"query":"¿Cuántos días de teletrabajo semanales permite Acme?","expected_answer":"2 días","expected_behavior":"Debe basarse en la política de teletrabajo del corpus Acme."}
+{"query":"¿Quién autoriza declaraciones a prensa en Acme?","expected_answer":"solo portavoces autorizados","expected_behavior":"Debe reflejar la política de prensa: no declarar sin autorización."}
+{"query":"¿Qué dice la política de seguridad sobre contraseñas?","expected_answer":"no compartir credenciales","expected_behavior":"Debe resumir reglas de seguridad del corpus sin inventar controles."}
+{"query":"¿El contrato laboral Acme incluye periodo de prueba?","expected_answer":"sí","expected_behavior":"Debe basarse en contrato-laboral.md del golden corpus."}
+{"query":"¿Qué diferencia hay entre contrato laboral y contrato cloud Acme?","expected_answer":"laboral vs servicios cloud","expected_behavior":"Debe distinguir homónimos: relación laboral vs acuerdo cloud sin mezclar hechos."}

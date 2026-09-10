@@ -1,0 +1,47 @@
+{
+  "catalogo": {
+    "producto_1": {
+      "sku": "HW-1001",
+      "nombre": "Router mesh Pro",
+      "categoria": "hardware",
+      "precio_eur": 149.99,
+      "stock": 320,
+      "es_activo": true
+    },
+    "producto_2": {
+      "sku": "HW-1002",
+      "nombre": "Switch 8 puertos PoE",
+      "categoria": "hardware",
+      "precio_eur": 89.90,
+      "stock": 0,
+      "es_activo": false
+    },
+    "producto_3": {
+      "sku": "LIC-202",
+      "nombre": "Licencia Pro anual",
+      "categoria": "licencia",
+      "precio_eur": 240.00,
+      "stock": 999,
+      "es_activo": true,
+      "nota": "Renovación propuesta 12×LIC-202 = 2880 EUR/año"
+    },
+    "producto_4": {
+      "sku": "SRV-CONS",
+      "nombre": "Servicio de consultoría día",
+      "categoria": "servicios",
+      "precio_eur": 450.00,
+      "stock": 999,
+      "es_activo": true
+    },
+    "producto_5": {
+      "sku": "PLAN-PRO",
+      "nombre": "Plan SaaS Pro",
+      "categoria": "saas",
+      "precio_eur": 24.00,
+      "billing": "monthly",
+      "es_activo": true
+    }
+  },
+  "moneda": "EUR",
+  "owner": "Ventas"
+}

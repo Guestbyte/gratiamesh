@@ -1,0 +1,83 @@
+---
+// AlertRulesForResource — muestra las reglas de alerta relacionadas con un tipo de recurso
+// (solo lectura, con deep-link a /v2/operate/alert-rules). Se auto-carga del catálogo.
+interface Props {
+  resourceType: string;
+}
+const { resourceType = 'knowledge' } = Astro.props;
+const kindMap = {
+  knowledge: [
+    'knowledge.reindex.failed',
+    'knowledge.degraded',
+    'knowledge.error',
+    'knowledge.ingest.tika_down',
+    'knowledge.graph.mutation.failed',
+    'discovery.finding.pii',
+    'discovery.finding.data_product',
+  ],
+  agent: ['agent_run.failed', 'agent.spend_cap.hit', 'agent.max_retries.hit'],
+  agent_run: ['agent_run.failed', 'agent.spend_cap.hit', 'agent.max_retries.hit'],
+  sandbox: ['sandbox.deploy.failed'],
+  user: ['user.api_key.rotated', 'user.created', 'rbac.user.roles_changed'],
+  datasource: ['datasource.probe.failed'],
+};
+const kindMapJSON = JSON.stringify(kindMap);
+const resourceTypeJSON = JSON.stringify(resourceType);
+---
+
+<div
+  class="g2-sec g2-resource-rules"
+  x-data="g2ResourceRules()"
+  x-init="load()"
+  data-testid="v2-resource-rules"
+>
+  <header class="g2-sec__head">
+    <div class="g2-sec__head-text">
+      <div class="g2-sec__title-row">
+        <h3 class="g2-section-title" x-text="t('alertRules.resourceRules', 'Alert rules')"></h3>
+        <a class="g2-help-text-btn" href="/v2/operate/alerts?tab=rules" x-text="t('alertRules.manage', 'Manage →')"></a>
+      </div>
+      <p class="g2-sec__desc" x-text="t('alertRules.resourceRulesHint', 'Fixed alert rules that apply to this resource.')"></p>
+    </div>
+  </header>
+  <div class="g2-sec__body">
+    <div x-show="loading" class="g2-cell-muted" x-text="t('common.loading', 'Loading…')"></div>
+    <div x-show="!loading && !rules.length" class="g2-cell-muted" x-text="t('alertRules.resourceRulesEmpty', 'No fixed alert rules apply to this resource type.')"></div>
+    <div class="g2-resource-rules__list" x-show="!loading && rules.length">
+      <template x-for="r in rules" :key="r.kind">
+        <div class="g2-resource-rules__item" :data-testid="'v2-resource-rule-' + r.kind">
+          <span class="g2-resource-rules__name" x-text="t(r.label_key, r.kind)"></span>
+          <span class="g2-badge" :class="r.enabled ? 'g2-badge--ok' : 'g2-badge--neutral'" x-text="r.enabled ? t('common.enabled', 'Enabled') : t('common.disabled', 'Disabled')"></span>
+        </div>
+      </template>
+    </div>
+  </div>
+</div>
+
+<script is:inline set:html={`
+  document.addEventListener('alpine:init', () => {
+    window.Alpine.data('g2ResourceRules', () => ({
+      loading: true,
+      loaded: false,
+      rules: [],
+      resourceType: ${resourceTypeJSON},
+      relKinds: ${kindMapJSON},
+      async load() {
+        const rel = this.relKinds[this.resourceType] || [];
+        this.loading = true;
+        try {
+          const res = await fetch('/api/v1/alerts/rules', { credentials: 'include' });
+          if (!res.ok) throw new Error('load failed');
+          const data = await res.json();
+          const all = Array.isArray(data.rules) ? data.rules : [];
+          this.rules = all.filter((r) => rel.includes(r.kind));
+        } catch (_e) {
+          this.rules = [];
+        } finally {
+          this.loading = false;
+          this.loaded = true;
+        }
+      },
+    }));
+  });
+`}></script>

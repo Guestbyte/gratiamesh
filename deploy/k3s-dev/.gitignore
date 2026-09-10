@@ -1,0 +1,4 @@
+# k3s-dev local (no commitear)
+/.k3s-data/
+*.tar
+*.local.yaml

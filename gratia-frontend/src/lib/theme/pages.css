@@ -1,0 +1,102 @@
+/* -------------------------------------------------------------------------- */
+/* Page shell & headers — shared across admin pages                           */
+/* -------------------------------------------------------------------------- */
+
+.gm-page {
+  width: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-gap-page);
+}
+
+.gm-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--ui-gap-section) 1rem;
+}
+
+.gm-page-header__main {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.gm-page-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  color: var(--text);
+}
+
+.gm-page-description {
+  margin: 0.4rem 0 0;
+  max-width: 52rem;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.gm-page-description :where(p) {
+  margin: 0;
+}
+
+.gm-page-description :where(p + p) {
+  margin-top: 0.35rem;
+}
+
+.gm-page-description :where(strong) {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.gm-page-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.gm-panel {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.gm-panel--padded {
+  padding: var(--ui-card-padding);
+}
+
+.gm-status-line {
+  margin: 0;
+  max-width: 48rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.gm-thread-well {
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+  background: var(--thread-well-bg);
+}
+
+.gm-code-inline {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.25rem;
+  background: var(--code-inline-bg);
+  color: var(--text);
+}
+
+/* Table/card shells: use theme surface (avoids Tailwind bg-white order/specificity issues) */
+.gm-surface-panel {
+  background-color: var(--surface);
+}

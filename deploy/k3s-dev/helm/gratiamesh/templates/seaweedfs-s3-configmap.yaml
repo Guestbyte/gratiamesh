@@ -1,0 +1,25 @@
+{{- if .Values.seaweedfs.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-seaweedfs-s3
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: seaweedfs
+data:
+  s3.json: |
+    {
+      "identities": [
+        {
+          "name": "gratia",
+          "credentials": [
+            {
+              "accessKey": {{ .Values.seaweedfs.s3.accessKey | default "gratia" | quote }},
+              "secretKey": {{ .Values.seaweedfs.s3.secretKey | default "gratia_dev_secret" | quote }}
+            }
+          ],
+          "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+        }
+      ]
+    }
+{{- end }}

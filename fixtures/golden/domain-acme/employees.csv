@@ -1,0 +1,7 @@
+person_id,full_name,work_email,personal_email,phone,dni,iban,birth_date,address_line,city,postal_code,role,department
+E-010,Ana Costa,ana.costa@acme.example,ana.costa.personal@mail.example,+34 600 010 010,20123456A,ES9121000418450200051332,1985-04-12,Calle de Alcalá 200,Madrid,28028,Directora de comunicación,Comunicación
+E-020,Carlos Fernández,cfo@acme.example,c.fernandez@mail.example,+34 600 020 020,30111222C,ES7921000813610123456789,1978-11-03,Paseo de la Castellana 50,Madrid,28046,CFO,Finanzas
+E-031,Elena Vargas,elena.vargas@acme.example,e.vargas@mail.example,+34 600 030 031,40999888K,ES6621000418401234567891,1990-07-22,Calle Fuencarral 15,Madrid,28004,Especialista RRHH,RRHH
+E-041,Javier Soto,javier.soto@acme.example,j.soto@mail.example,+34 600 040 041,50888777H,ES1000492352082414205416,1988-01-30,Calle Serrano 90,Madrid,28006,Account manager,Ventas
+E-051,Lucía Méndez,lucia.mendez@acme.example,l.mendez@mail.example,+34 600 050 051,60777666P,ES7120385778983000760236,1993-09-18,Calle Princesa 25,Madrid,28008,Agente soporte,Soporte
+E-061,Miguel Ortega,miguel.ortega@acme.example,m.ortega@mail.example,+34 600 060 061,70666555Y,ES8023100001180000012345,1982-02-05,Calle Atocha 70,Madrid,28012,Ops lead,Operaciones

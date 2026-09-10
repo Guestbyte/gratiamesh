@@ -1,0 +1,31 @@
+# Dependencies
+node_modules
+**/node_modules
+__pycache__
+*.pyc
+.venv
+venv
+env
+
+# Build outputs (we build inside Docker)
+frontend/dist
+backend/static
+
+# Git and IDE
+.git
+.gitignore
+.cursor
+.vscode
+*.md
+!README.md
+
+# Tests and dev
+*.test.*
+*.spec.*
+.pytest_cache
+.coverage
+htmlcov
+
+# Misc
+*.log
+.DS_Store

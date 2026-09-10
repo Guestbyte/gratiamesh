@@ -1,0 +1,54 @@
+# ============================================================================
+# values-prod-api.yaml — Production: api distroless, worker debian-slim.
+# ============================================================================
+# Nomenclatura de imágenes (ver DATA_AGENT_PLAN.md §2.1):
+#   gratiamesh-api:[VERSION]    → distroless, CGO=0
+#   gratiamesh-worker:[VERSION] → debian-slim, CGO=1, con DuckDB
+
+deploymentMode: "all"
+
+api:
+  enabled: true
+  replicas: 2
+  image:
+    repository: gratiamesh-api
+    tag: latest
+  dev:
+    enabled: false
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits:   { cpu: 500m, memory: 256Mi }
+
+worker:
+  enabled: true
+  replicas: 1
+  image:
+    repository: gratiamesh-worker
+    tag: latest
+  dev:
+    enabled: false
+  resources:
+    requests: { cpu: 500m, memory: 512Mi }
+    limits:   { cpu: 2, memory: 2Gi }
+
+apiConfig:
+  logLevel: "info"
+  jwt:
+    secret: ""  # viene de un Secret externo (Vault, Sealed Secrets, etc.)
+    ttlHours: 24
+
+ingress:
+  enabled: true
+  className: traefik
+  hosts:
+    - host: gratiamesh.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: gratiamesh-tls
+      hosts:
+        - gratiamesh.example.com
+
+networkPolicy:
+  enabled: true

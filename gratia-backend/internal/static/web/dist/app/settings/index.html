@@ -1,0 +1,398 @@
+<!DOCTYPE html><html lang="en" data-theme="dark"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"><link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#1a1a1a"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><script>
+      (function () {
+        try {
+          var v = localStorage.getItem('gratia-mesh-theme');
+          document.documentElement.setAttribute('data-theme', v === 'light' ? 'light' : 'dark');
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      })();
+    </script><title>Settings — GratiaMesh</title><link rel="stylesheet" href="/_astro/FaviconLinks.DZJtKChn.css">
+<style>.app-settings[data-astro-cid-lficjyhx]{max-width:720px;margin:0 auto;padding:2rem 1.5rem}.app-settings__head[data-astro-cid-lficjyhx]{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;margin-bottom:1.5rem}.app-settings__title[data-astro-cid-lficjyhx]{margin:0;font-size:1.4rem;font-weight:700}.app-settings__sub[data-astro-cid-lficjyhx]{margin:.3rem 0 0;color:var(--text-muted);font-size:.85rem}.app-settings__save[data-astro-cid-lficjyhx]{background:var(--accent);color:#fff;border:none;border-radius:var(--radius-sm);padding:.55rem 1.05rem;font-weight:600;cursor:pointer;transition:background-color .15s var(--ease-standard),opacity .15s var(--ease-standard)}.app-settings__save[data-astro-cid-lficjyhx]:hover:not(:disabled){background:var(--accent-hover)}.app-settings__save[data-astro-cid-lficjyhx]:focus-visible{outline:none;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}.app-settings__save[data-astro-cid-lficjyhx]:disabled{opacity:.6;cursor:not-allowed}.app-settings__saved[data-astro-cid-lficjyhx]{color:var(--gm-success);font-size:.85rem}.app-settings__card[data-astro-cid-lficjyhx]{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);padding:1.25rem 1.5rem;margin-bottom:1rem}.app-settings__card[data-astro-cid-lficjyhx] h2[data-astro-cid-lficjyhx]{margin:0 0 .5rem;font-size:.95rem}.app-settings__row[data-astro-cid-lficjyhx]{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.75rem 0;border-top:1px solid var(--border)}.app-settings__row[data-astro-cid-lficjyhx]:first-of-type{border-top:none}.app-settings__row-label[data-astro-cid-lficjyhx]{display:flex;flex-direction:column}.app-settings__row-label[data-astro-cid-lficjyhx] span[data-astro-cid-lficjyhx]{font-size:.9rem;font-weight:600}.app-settings__row-label[data-astro-cid-lficjyhx] small[data-astro-cid-lficjyhx]{color:var(--text-muted);font-size:.78rem}.app-settings__row-control[data-astro-cid-lficjyhx]{min-width:200px}.app-radio[data-astro-cid-lficjyhx]{display:inline-flex;align-items:center;gap:.35rem;margin-right:1rem;font-size:.9rem}.app-settings__error[data-astro-cid-lficjyhx]{color:var(--danger);font-size:.85rem}
+</style>
+<link rel="stylesheet" href="/_astro/gratia-theme.Cerdg8Yj.css"><script type="module" src="/_astro/page.lQInjubX.js"></script></head> <body class="layout-body app-body"> <script>
+        fetch('/api/v1/auth/me', { credentials: 'include' })
+          .then((r) => r.json())
+          .then((u) => {
+            if (!u || !u.id) {
+              window.location.replace('/app/login');
+              return;
+            }
+            if (u.role && u.role !== 'user') {
+              // Admins may use the end-user chat; keep them here, show a banner.
+              document.body.classList.add('app-is-admin');
+            }
+            window.__gmMe = u;
+            if (u.preferences && u.preferences.locale) {
+              document.documentElement.setAttribute('lang', u.preferences.locale);
+            }
+            document.dispatchEvent(new CustomEvent('gm-me-loaded', { detail: u }));
+          })
+          .catch(() => {
+            window.location.replace('/app/login');
+          });
+      </script> <script>/** Public branding for login, sidebar and document title (no auth). */
+(function applyGratiaBranding() {
+  function setBrandName(name) {
+    const label = name && String(name).trim() ? String(name).trim() : 'GratiaMesh';
+    document.querySelectorAll('[data-gm-brand-name]').forEach((el) => {
+      el.textContent = label;
+    });
+    const parts = document.title.split(' — ');
+    if (parts.length >= 2) {
+      document.title = parts[0] + ' — ' + label;
+    }
+  }
+
+  function setBrandAvatar(avatarUrl) {
+    const url = avatarUrl ? String(avatarUrl) + '?t=' + Date.now() : '';
+    document.querySelectorAll('[data-gm-brand-avatar]').forEach((img) => {
+      if (url) {
+        img.src = url;
+        img.hidden = false;
+      } else {
+        img.removeAttribute('src');
+        img.hidden = true;
+      }
+    });
+    document.querySelectorAll('[data-gm-brand-fallback]').forEach((el) => {
+      el.hidden = !!url;
+    });
+  }
+
+  function setBrandTheme(theme) {
+    if (!theme || typeof theme !== 'object') return;
+    const root = document.documentElement;
+    if (theme.accent && /^#[0-9a-fA-F]{6}$/.test(String(theme.accent))) {
+      root.style.setProperty('--accent', String(theme.accent));
+    }
+    if (theme.radius) {
+      const map = { sm: '6px', md: '10px', lg: '14px' };
+      if (map[theme.radius]) root.style.setProperty('--app-radius', map[theme.radius]);
+    }
+  }
+
+  window.gmApplyBranding = function gmApplyBranding(data) {
+    if (!data) return;
+    setBrandName(data.app_display_name);
+    setBrandAvatar(data.avatar_url);
+    setBrandTheme(data.brand_theme);
+  };
+
+  /** Agent avatar image URL ('' when the agent has no custom avatar). */
+  window.gmAgentAvatarUrl = function gmAgentAvatarUrl(agent) {
+    if (!agent) return '';
+    const url = agent.avatarUrl || agent.avatar_url || '';
+    return url ? String(url) : '';
+  };
+
+  fetch('/api/v1/branding', { credentials: 'omit', cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => window.gmApplyBranding(d))
+    .catch(() => {});
+})();
+</script>  <div id="app-settings" class="app-settings" x-data="gAppSettings()" x-init="init()" data-astro-cid-lficjyhx> <header class="app-settings__head" data-astro-cid-lficjyhx> <div data-astro-cid-lficjyhx> <h1 class="app-settings__title" data-astro-cid-lficjyhx>Settings</h1> <p class="app-settings__sub" data-astro-cid-lficjyhx>Your preferences, profile and appearance for this workspace.</p> </div> <button type="button" class="app-settings__save" @click="save()" :disabled="saving || !dirty" data-testid="app-settings-save" data-astro-cid-lficjyhx> <span x-show="!saving" data-astro-cid-lficjyhx>Save changes</span> <span x-show="saving" data-astro-cid-lficjyhx>Saving…</span> </button> <span x-show="saved" x-cloak class="app-settings__saved" data-astro-cid-lficjyhx>Saved</span> </header> <div class="app-settings__body" data-astro-cid-lficjyhx> <section class="app-settings__card" data-astro-cid-lficjyhx> <h2 data-astro-cid-lficjyhx>Appearance</h2> <div class="app-settings__row" data-astro-cid-lficjyhx> <div class="app-settings__row-label" data-astro-cid-lficjyhx> <span data-astro-cid-lficjyhx>Theme</span> <small data-astro-cid-lficjyhx>Light or dark appearance for the chat.</small> </div> <div class="app-settings__row-control" data-astro-cid-lficjyhx> <label class="app-radio" data-astro-cid-lficjyhx><input type="radio" x-model="form.theme" value="dark" data-testid="app-pref-theme-dark" data-astro-cid-lficjyhx> Dark</label> <label class="app-radio" data-astro-cid-lficjyhx><input type="radio" x-model="form.theme" value="light" data-testid="app-pref-theme-light" data-astro-cid-lficjyhx> Light</label> </div> </div> </section> <section class="app-settings__card" data-astro-cid-lficjyhx> <h2 data-astro-cid-lficjyhx>Language</h2> <div class="app-settings__row" data-astro-cid-lficjyhx> <div class="app-settings__row-label" data-astro-cid-lficjyhx> <span data-astro-cid-lficjyhx>Locale</span> <small data-astro-cid-lficjyhx>Preferred language for the interface.</small> </div> <div class="app-settings__row-control" data-astro-cid-lficjyhx> <select x-model="form.locale" class="app-input" data-testid="app-pref-locale" data-astro-cid-lficjyhx> <option value="en" data-astro-cid-lficjyhx>English</option> <option value="es" data-astro-cid-lficjyhx>Español</option> </select> </div> </div> </section> <section class="app-settings__card" data-astro-cid-lficjyhx> <h2 data-astro-cid-lficjyhx>Default assistant</h2> <div class="app-settings__row" data-astro-cid-lficjyhx> <div class="app-settings__row-label" data-astro-cid-lficjyhx> <span data-astro-cid-lficjyhx>Assistant</span> <small data-astro-cid-lficjyhx>Conversations start with this assistant.</small> </div> <div class="app-settings__row-control" data-astro-cid-lficjyhx> <select x-model="form.default_agent_id" class="app-input" data-testid="app-pref-agent" data-astro-cid-lficjyhx> <option value="" data-astro-cid-lficjyhx>No default</option> <template x-for="a in agents" :key="a.id" data-astro-cid-lficjyhx> <option :value="a.id" x-text="a.name" data-astro-cid-lficjyhx></option> </template> </select> </div> </div> </section> <section class="app-settings__card" data-astro-cid-lficjyhx> <h2 data-astro-cid-lficjyhx>Profile</h2> <div class="app-settings__row" data-astro-cid-lficjyhx> <div class="app-settings__row-label" data-astro-cid-lficjyhx> <span data-astro-cid-lficjyhx>Display name</span> <small data-astro-cid-lficjyhx>Shown on your conversations.</small> </div> <div class="app-settings__row-control" data-astro-cid-lficjyhx> <input x-model="form.name" type="text" class="app-input" data-testid="app-profile-name" data-astro-cid-lficjyhx> </div> </div> <div class="app-settings__row" data-astro-cid-lficjyhx> <div class="app-settings__row-label" data-astro-cid-lficjyhx> <span data-astro-cid-lficjyhx>New password</span> <small data-astro-cid-lficjyhx>Leave blank to keep the current one.</small> </div> <div class="app-settings__row-control" data-astro-cid-lficjyhx> <input x-model="password" type="password" class="app-input" autocomplete="new-password" data-testid="app-profile-password" data-astro-cid-lficjyhx> </div> </div> </section> <p x-show="error" x-cloak class="app-settings__error" role="alert" x-text="error" data-astro-cid-lficjyhx></p> </div> </div>  <script>
+    document.addEventListener('alpine:init', () => {
+      window.Alpine.data('gAppSettings', () => ({
+        form: { theme: 'dark', locale: 'en', default_agent_id: '', name: '' },
+        password: '',
+        agents: [],
+        loading: true,
+        saving: false,
+        saved: false,
+        dirty: false,
+        error: '',
+        orig: '',
+
+        async init() {
+          try {
+            const meRes = await fetch('/api/v1/auth/me', { credentials: 'include' });
+            if (!meRes.ok) { window.location.replace('/app/login'); return; }
+            const me = await meRes.json();
+            const prefs = me.preferences || {};
+            this.form = {
+              theme: prefs.theme || 'dark',
+              locale: prefs.locale || 'en',
+              default_agent_id: prefs.default_agent_id || '',
+              name: me.name || me.email || '',
+            };
+            if (prefs.theme) this.applyTheme(prefs.theme);
+
+            const aRes = await fetch('/api/v1/agents', { credentials: 'include' });
+            if (aRes.ok) {
+              const list = await aRes.json();
+              this.agents = (Array.isArray(list) ? list : (list.agents || [])).filter((a) => a.enabled !== false);
+            }
+
+            this.orig = JSON.stringify(this.hydrate());
+            this.$watch('form', () => { this.dirty = JSON.stringify(this.hydrate()) !== this.orig; });
+          } finally { this.loading = false; }
+        },
+
+        hydrate() {
+          return { theme: this.form.theme, locale: this.form.locale, default_agent_id: this.form.default_agent_id, name: this.form.name };
+        },
+
+        applyTheme(t) {
+          document.documentElement.setAttribute('data-theme', t);
+          localStorage.setItem('gratia-mesh-theme', t);
+        },
+
+        async save() {
+          this.saving = true;
+          this.error = '';
+          try {
+            this.applyTheme(this.form.theme);
+            const body = {
+              name: this.form.name,
+              preferences: {
+                theme: this.form.theme,
+                locale: this.form.locale,
+                default_agent_id: this.form.default_agent_id,
+              },
+            };
+            if (this.password) body.password = this.password;
+            const res = await fetch('/api/v1/users/me', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify(body),
+            });
+            if (!res.ok) { this.error = 'Failed to save. Check your values and try again.'; return; }
+            this.orig = JSON.stringify(this.hydrate());
+            this.dirty = false;
+            this.saved = true;
+            this.password = '';
+            setTimeout(() => (this.saved = false), 2500);
+          } catch (_e) {
+            this.error = 'Connection error while saving.';
+          } finally {
+            this.saving = false;
+          }
+        },
+      }));
+    });
+  </script>  <!--
+  Toast stack lives in a non-modal <dialog> so it can enter the browser
+  top layer via dialog.show(). Without this, any modal <dialog> opened by
+  gmConfirm() renders above the toast stack regardless of z-index,
+  because the top layer always wins over the CSS stacking context.
+--><dialog id="toast-stack" class="flex flex-col gap-2 max-w-xs w-full" aria-label="Notifications"></dialog> <style>
+  #toast-stack {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    left: auto;
+    bottom: auto;
+    max-height: none;
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+    pointer-events: none;
+  }
+  #toast-stack[open] {
+    display: flex;
+  }
+  #toast-stack > .gm-toast {
+    pointer-events: auto;
+  }
+  #toast-stack::backdrop {
+    display: none;
+    background: transparent;
+  }
+  .gm-toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-lg);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    animation: toastIn 0.2s var(--ease-enter);
+    position: relative;
+    overflow: hidden;
+  }
+  .gm-toast--success { border-left: 3px solid var(--gm-success); }
+  .gm-toast--error   { border-left: 3px solid var(--gm-error); }
+  .gm-toast--warning { border-left: 3px solid var(--gm-core-amber); }
+  .gm-toast--info    { border-left: 3px solid var(--gm-mesh-teal); }
+  .gm-toast__progress {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 2px;
+    background: var(--accent);
+    opacity: 0.5;
+    transition: width linear;
+  }
+  .gm-toast__icon {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.875rem;
+  }
+  .gm-toast__close {
+    flex-shrink: 0;
+    margin-left: auto;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1rem;
+    cursor: pointer;
+    padding: 0;
+    line-height: 1;
+    opacity: 0.6;
+    transition: opacity 0.15s;
+  }
+  .gm-toast__close:hover { opacity: 1; }
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateX(1rem); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes toastOut {
+    from { opacity: 1; transform: translateX(0); }
+    to   { opacity: 0; transform: translateX(1rem); }
+  }
+  .gm-toast--out {
+    animation: toastOut 0.2s var(--ease-exit) forwards;
+  }
+</style> <script>
+(function() {
+  const stack = document.getElementById('toast-stack');
+  const MAX_TOASTS = 5;
+
+  // promoteToTopLayer re-enters the top layer on every toast so the stack
+  // sits above any modal <dialog> that may have been opened after page load.
+  // close() + show() forces a fresh top-layer entry; calling show() on an
+  // already-open dialog is a no-op in the spec.
+  function promoteToTopLayer() {
+    if (!stack) return;
+    try {
+      if (stack.open) stack.close();
+      stack.show();
+    } catch (_) { /* InvalidStateError if mid-transition; safe to ignore */ }
+  }
+
+  // Block ESC and outside clicks from closing the toast container.
+  if (stack) {
+    stack.addEventListener('cancel', (e) => e.preventDefault());
+    promoteToTopLayer();
+  }
+
+  window.gmToast = function(arg, typeArg, durationArg) {
+    let message, type, duration;
+    if (typeof arg === 'string') {
+      message = arg;
+      type = typeArg || 'info';
+      duration = durationArg == null ? 4000 : durationArg;
+    } else if (arg && typeof arg === 'object') {
+      message = arg.message;
+      type = arg.type || 'info';
+      duration = arg.duration == null ? 4000 : arg.duration;
+    } else {
+      return;
+    }
+    if (!stack || !message) return;
+    promoteToTopLayer();
+    while (stack.children.length >= MAX_TOASTS) {
+      stack.removeChild(stack.firstChild);
+    }
+
+    const toast = document.createElement('div');
+    toast.className = 'gm-toast gm-toast--' + type;
+
+    const icons = { success: '✓', error: '✕', warning: '⚠', info: 'ℹ' };
+
+    toast.innerHTML = `
+      <span class="gm-toast__icon">${icons[type] || icons.info}</span>
+      <span style="flex:1;min-width:0;">${message}</span>
+      <button class="gm-toast__close" onclick="this.parentElement.remove()">×</button>
+      <div class="gm-toast__progress" style="width:100%"></div>
+    `;
+
+    stack.appendChild(toast);
+
+    const progress = toast.querySelector('.gm-toast__progress');
+    if (progress && duration > 0) {
+      requestAnimationFrame(() => {
+        progress.style.transition = `width ${duration}ms linear`;
+        progress.style.width = '0%';
+      });
+    }
+
+    setTimeout(() => {
+      toast.classList.add('gm-toast--out');
+      setTimeout(() => toast.remove(), 200);
+    }, duration);
+  };
+})();
+</script> <dialog id="app-confirm-dialog" class="gm-modal-dialog" style="width: min(92vw, 28rem);" data-testid="app-confirm-dialog"> <div> <h3 id="app-confirm-title" class="gm-modal-title">Confirm</h3> <p id="app-confirm-message"></p> <div class="gm-confirm-actions"> <button type="button" id="app-confirm-cancel" class="btn btn-ghost btn-sm">Cancel</button> <button type="button" id="app-confirm-ok" class="btn btn-primary btn-sm">Confirm</button> </div> </div> </dialog> <script>
+(function() {
+  const dialog = document.getElementById('app-confirm-dialog');
+  const titleEl = document.getElementById('app-confirm-title');
+  const msgEl = document.getElementById('app-confirm-message');
+  const okBtn = document.getElementById('app-confirm-ok');
+  const cancelBtn = document.getElementById('app-confirm-cancel');
+  let resolveFn = null;
+
+  let dismissResult = false;
+
+  window.gmConfirm = function({ message, title = 'Confirm', confirmText = 'Confirm', cancelText = 'Cancel', danger = false, infoOnly = false }) {
+    return new Promise((resolve) => {
+      resolveFn = resolve;
+      dismissResult = !!infoOnly;
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      okBtn.textContent = infoOnly ? (confirmText === 'Confirm' ? 'OK' : confirmText) : confirmText;
+      cancelBtn.textContent = cancelText;
+      cancelBtn.hidden = !!infoOnly;
+      okBtn.className = danger ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
+      okBtn.setAttribute('data-variant', danger ? 'danger' : 'primary');
+      cancelBtn.className = 'btn btn-ghost btn-sm';
+      if (typeof closeAllOverlayModals === 'function') closeAllOverlayModals();
+      // Defer showModal so the originating click cannot light-dismiss the dialog
+      // (same-tick click coords are often outside the centered dialog).
+      requestAnimationFrame(() => {
+        if (!resolveFn) return;
+        try {
+          dialog.showModal();
+        } catch (_e) {
+          resolveFn(false);
+          resolveFn = null;
+        }
+      });
+    });
+  };
+
+  okBtn.addEventListener('click', () => {
+    dialog.close();
+    if (resolveFn) { resolveFn(true); resolveFn = null; }
+  });
+
+  cancelBtn.addEventListener('click', () => {
+    dialog.close();
+    if (resolveFn) { resolveFn(false); resolveFn = null; }
+  });
+
+  dialog.addEventListener('close', () => {
+    if (resolveFn) { resolveFn(dismissResult); resolveFn = null; }
+  });
+
+  dialog.addEventListener('click', (e) => {
+    const rect = dialog.getBoundingClientRect();
+    if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+      dialog.close();
+      if (resolveFn) { resolveFn(dismissResult); resolveFn = null; }
+    }
+  });
+})();
+</script> </body></html>

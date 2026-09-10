@@ -1,0 +1,65 @@
+# ============================================================================
+# values-prod-worker.yaml — Production: foco en el worker, con KEDA opcional.
+# ============================================================================
+
+deploymentMode: "all"
+
+api:
+  enabled: true
+  replicas: 2
+  image:
+    # gratiamesh-api:[VERSION] = distroless, CGO=0, sin DuckDB
+    repository: gratiamesh-api
+    tag: latest
+  dev:
+    enabled: false
+
+worker:
+  enabled: true
+  replicas: 2  # +1 que prod-api para escalado horizontal
+  image:
+    # gratiamesh-worker:[VERSION] = debian-slim, CGO=1, con DuckDB
+    repository: gratiamesh-worker
+    tag: latest
+  dev:
+    enabled: false
+  # KEDA para auto-scaling (opcional, requiere metrics-server)
+  keda:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 5
+    triggers:
+      - type: cpu
+        metadata:
+          type: Utilization
+          value: "70"
+  resources:
+    requests: { cpu: 1, memory: 1Gi }
+    limits:   { cpu: 4, memory: 4Gi }
+
+apiConfig:
+  logLevel: "info"
+
+workerConfig:
+  logLevel: "info"
+  duckdb:
+    memoryLimitPercent: 80
+    defaultThreads: 2
+    lruCacheBytes: "3Gi"
+    rangeRequestThresholdBytes: "2Gi"
+
+ingress:
+  enabled: true
+  className: traefik
+  hosts:
+    - host: gratiamesh.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: gratiamesh-tls
+      hosts:
+        - gratiamesh.example.com
+
+networkPolicy:
+  enabled: true
