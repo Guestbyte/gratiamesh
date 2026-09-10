@@ -1,0 +1,275 @@
+package platform
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"gratia/internal/audit"
+	"gratia/internal/datasources"
+	"gratia/internal/db"
+	"gratia/internal/slugutil"
+
+	"github.com/google/uuid"
+)
+
+func init() {
+	register("datasources.get", actionGetDatasource)
+	register("datasources.create", actionCreateDatasource)
+	register("datasources.update", actionUpdateDatasource)
+	register("datasources.delete", actionDeleteDatasource)
+	register("datasources.probe", actionProbeDatasource)
+}
+
+func actionGetDatasource(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
+	var params struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}
+	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
+		return "", err
+	}
+	ds, err := resolveDatasource(ctx, queries, params.ID, params.Name)
+	if err != nil {
+		return "", err
+	}
+	return encodeJSON(datasourceSummary(ds))
+}
+
+func actionCreateDatasource(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
+	if err := requireAdmin(ctx, queries); err != nil {
+		return "", err
+	}
+	var params struct {
+		Name    string          `json:"name"`
+		Slug    string          `json:"slug"`
+		Kind    string          `json:"kind"`
+		Config  json.RawMessage `json:"config"`
+		Confirm bool            `json:"confirm"`
+	}
+	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
+		return "", err
+	}
+	if err := requireConfirm(params.Confirm, "datasources.create"); err != nil {
+		return "", err
+	}
+	name := strings.TrimSpace(params.Name)
+	kind := strings.TrimSpace(params.Kind)
+	if name == "" || kind == "" {
+		return "", fmt.Errorf("name and kind are required")
+	}
+	slug := strings.TrimSpace(params.Slug)
+	if slug == "" {
+		slug = slugutil.FromName(name, "datasource")
+	} else {
+		slug = slugutil.Normalize(slug, "datasource")
+	}
+	cfg := params.Config
+	if len(cfg) == 0 || string(cfg) == "null" {
+		cfg = []byte("{}")
+	}
+	created, err := queries.CreateDatasource(ctx, db.CreateDatasourceParams{
+		Name: name, Slug: slug, Kind: kind, Config: cfg, Status: "unknown",
+	})
+	if err != nil {
+		return "", fmt.Errorf("create datasource: %w", err)
+	}
+	audit.Record(ctx, queries, audit.Event{
+		Action: "create", ResourceType: "datasource",
+		ResourceID: created.ID.String(), ResourceName: created.Name,
+		Summary: "created datasource via platform assistant",
+	})
+	return encodeJSON(map[string]interface{}{"created": true, "datasource": datasourceSummary(created)})
+}
+
+func actionUpdateDatasource(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
+	if err := requireAdmin(ctx, queries); err != nil {
+		return "", err
+	}
+	var params struct {
+		ID      string          `json:"id"`
+		Name    string          `json:"name"`
+		NewName *string         `json:"new_name"`
+		Slug    *string         `json:"slug"`
+		Kind    *string         `json:"kind"`
+		Config  json.RawMessage `json:"config"`
+		Confirm bool            `json:"confirm"`
+	}
+	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
+		return "", err
+	}
+	if err := requireConfirm(params.Confirm, "datasources.update"); err != nil {
+		return "", err
+	}
+	existing, err := resolveDatasource(ctx, queries, params.ID, params.Name)
+	if err != nil {
+		return "", err
+	}
+	name := existing.Name
+	if params.NewName != nil {
+		n := strings.TrimSpace(*params.NewName)
+		if n == "" {
+			return "", fmt.Errorf("new_name cannot be empty")
+		}
+		name = n
+	}
+	kind := existing.Kind
+	if params.Kind != nil && strings.TrimSpace(*params.Kind) != "" {
+		kind = strings.TrimSpace(*params.Kind)
+	}
+	slug := existing.Slug
+	if params.Slug != nil && strings.TrimSpace(*params.Slug) != "" {
+		slug = slugutil.Normalize(*params.Slug, "datasource")
+	}
+	cfg := existing.Config
+	if len(params.Config) > 0 && string(params.Config) != "null" {
+		merged, merr := datasources.MergeSecrets(params.Config, existing.Config)
+		if merr != nil {
+			return "", fmt.Errorf("invalid config: %w", merr)
+		}
+		cfg = merged
+	}
+	updated, err := queries.UpdateDatasource(ctx, db.UpdateDatasourceParams{
+		ID: existing.ID, Name: name, Slug: slug, Kind: kind, Config: cfg, Status: existing.Status,
+	})
+	if err != nil {
+		return "", fmt.Errorf("update datasource: %w", err)
+	}
+	audit.Record(ctx, queries, audit.Event{
+		Action: "update", ResourceType: "datasource",
+		ResourceID: updated.ID.String(), ResourceName: updated.Name,
+		Summary: "updated datasource via platform assistant",
+	})
+	return encodeJSON(map[string]interface{}{"updated": true, "datasource": datasourceSummary(updated)})
+}
+
+func actionDeleteDatasource(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
+	if err := requireAdmin(ctx, queries); err != nil {
+		return "", err
+	}
+	var params struct {
+		ID      string `json:"id"`
+		Name    string `json:"name"`
+		Confirm bool   `json:"confirm"`
+	}
+	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
+		return "", err
+	}
+	if err := requireConfirm(params.Confirm, "datasources.delete"); err != nil {
+		return "", err
+	}
+	existing, err := resolveDatasource(ctx, queries, params.ID, params.Name)
+	if err != nil {
+		return "", err
+	}
+	if err := queries.DeleteDatasource(ctx, existing.ID); err != nil {
+		return "", fmt.Errorf("delete datasource: %w", err)
+	}
+	audit.Record(ctx, queries, audit.Event{
+		Action: "delete", ResourceType: "datasource",
+		ResourceID: existing.ID.String(), ResourceName: existing.Name,
+		Summary: "deleted datasource via platform assistant",
+	})
+	return encodeJSON(map[string]interface{}{
+		"deleted": true,
+		"id":      existing.ID.String(),
+		"name":    existing.Name,
+	})
+}
+
+func actionProbeDatasource(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
+	if err := requireAdmin(ctx, queries); err != nil {
+		return "", err
+	}
+	var params struct {
+		ID      string `json:"id"`
+		Name    string `json:"name"`
+		Confirm bool   `json:"confirm"`
+	}
+	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
+		return "", err
+	}
+	if err := requireConfirm(params.Confirm, "datasources.probe"); err != nil {
+		return "", err
+	}
+	existing, err := resolveDatasource(ctx, queries, params.ID, params.Name)
+	if err != nil {
+		return "", err
+	}
+	result := datasources.Probe(ctx, existing.Kind, existing.Config)
+	status := "ok"
+	errMsg := ""
+	if !result.OK {
+		status = "error"
+		errMsg = result.Message
+	}
+	_ = queries.UpdateDatasourceProbeResult(ctx, db.UpdateDatasourceProbeResultParams{
+		ID:             existing.ID,
+		Status:         status,
+		LastProbeError: pgText(errMsg),
+	})
+	out := map[string]interface{}{
+		"id":      existing.ID.String(),
+		"name":    existing.Name,
+		"kind":    existing.Kind,
+		"status":  status,
+		"ok":      result.OK,
+		"message": result.Message,
+	}
+	if errMsg != "" {
+		out["error"] = truncate(errMsg, 500)
+	}
+	return encodeJSON(out)
+}
+
+func resolveDatasource(ctx context.Context, queries *db.Queries, idStr, name string) (db.GratiaDatasource, error) {
+	if strings.TrimSpace(idStr) != "" {
+		id, err := uuid.Parse(strings.TrimSpace(idStr))
+		if err != nil {
+			return db.GratiaDatasource{}, fmt.Errorf("invalid id")
+		}
+		ds, err := queries.GetDatasourceByID(ctx, id)
+		if err != nil {
+			return db.GratiaDatasource{}, fmt.Errorf("datasource not found")
+		}
+		return ds, nil
+	}
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return db.GratiaDatasource{}, fmt.Errorf("provide id or name")
+	}
+	rows, err := queries.ListDatasources(ctx)
+	if err != nil {
+		return db.GratiaDatasource{}, err
+	}
+	for _, d := range rows {
+		if d.Name == name {
+			return d, nil
+		}
+	}
+	return db.GratiaDatasource{}, fmt.Errorf("datasource not found")
+}
+
+func datasourceSummary(ds db.GratiaDatasource) map[string]interface{} {
+	out := map[string]interface{}{
+		"id":     ds.ID.String(),
+		"name":   ds.Name,
+		"slug":   ds.Slug,
+		"kind":   ds.Kind,
+		"status": ds.Status,
+	}
+	if cfg := datasources.RedactConfigJSON(ds.Config); len(cfg) > 0 {
+		var parsed interface{}
+		if json.Unmarshal(cfg, &parsed) == nil {
+			out["config"] = parsed
+		}
+	}
+	if ds.LastProbeError.Valid && ds.LastProbeError.String != "" {
+		out["lastProbeError"] = truncate(ds.LastProbeError.String, 500)
+	}
+	if ds.UpdatedAt.Valid {
+		out["updatedAt"] = ds.UpdatedAt.Time.UTC().Format(timeRFC3339)
+	}
+	return out
+}

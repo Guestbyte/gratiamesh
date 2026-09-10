@@ -1,0 +1,43 @@
+{
+  "name": "domain-acme-graph-shape",
+  "questions": [
+    {"id": "L1", "band": "lookup", "question": "What is the certified definition of GMV?", "expect_contains": "Gross"},
+    {"id": "L2", "band": "lookup", "question": "Who owns the customer entity data product?", "expect_contains": "Finance"},
+    {"id": "L3", "band": "lookup", "question": "Find node named Acme Customer", "expect_contains": "Customer"},
+    {"id": "L4", "band": "lookup", "question": "What kind is the gmv_paid_q1 data product?", "expect_contains": "metric"},
+    {"id": "L5", "band": "lookup", "question": "Lookup synonym for GMV if certified", "expect_contains": "GMV"},
+    {"id": "L6", "band": "lookup", "question": "List certified objects of kind entity", "expect_contains": "entity"},
+    {"id": "L7", "band": "lookup", "question": "Get graph node for policy P-7009 premium", "expect_contains": "750"},
+    {"id": "L8", "band": "lookup", "question": "What is the display name of the customer DP?", "expect_contains": "Customer"},
+    {"id": "L9", "band": "lookup", "question": "Search graph nodes for adjuster", "expect_contains": "adjuster"},
+    {"id": "L10", "band": "lookup", "question": "Lookup definition of unknown_term_xyz", "expect_not_modeled": true},
+
+    {"id": "S1", "band": "short_hop", "question": "From claim C-31020 traverse held_by to city", "expect_contains": "Larkfield"},
+    {"id": "S2", "band": "short_hop", "question": "Describe edges from claim C-31020", "expect_contains": "held_by"},
+    {"id": "S3", "band": "short_hop", "question": "Who assessed claim C-31020?", "expect_contains": "AJ"},
+    {"id": "S4", "band": "short_hop", "question": "Traverse filed_against from claim to policy", "expect_contains": "policy"},
+    {"id": "S5", "band": "short_hop", "question": "List available rel_types from a policy node", "expect_contains": "held_by"},
+    {"id": "S6", "band": "short_hop", "question": "Walk claim to provider specialty", "expect_contains": "specialty"},
+    {"id": "S7", "band": "short_hop", "question": "From policyholder find related claims", "expect_contains": "claim"},
+    {"id": "S8", "band": "short_hop", "question": "Use unknown rel_type weather_on and report the error", "expect_contains": "available"},
+    {"id": "S9", "band": "short_hop", "question": "Two-hop: claim → policy → holder name", "expect_contains": "Renner"},
+    {"id": "S10", "band": "short_hop", "question": "Describe incoming edges to a policyholder", "expect_contains": "held_by"},
+
+    {"id": "A1", "band": "aggregation", "question": "Count distinct coverage kinds for a holder", "expect_contains": "coverage"},
+    {"id": "A2", "band": "aggregation", "question": "Sum payments across a holder claims", "expect_contains": "payment"},
+    {"id": "A3", "band": "aggregation", "question": "How many policies does PH-05 hold?", "expect_contains": "policy"},
+    {"id": "A4", "band": "aggregation", "question": "List all adjusters linked to claims in region North", "expect_contains": "adjuster"},
+    {"id": "A5", "band": "aggregation", "question": "Total premium across holder policies", "expect_contains": "premium"},
+
+    {"id": "U1", "band": "unanswerable", "question": "What was the weather on the day of the incident?", "expect_not_modeled": true},
+    {"id": "U2", "band": "unanswerable", "question": "What is the policyholder phone number?", "expect_not_modeled": true},
+    {"id": "U3", "band": "unanswerable", "question": "What is the VIN of the vehicle?", "expect_not_modeled": true},
+    {"id": "U4", "band": "unanswerable", "question": "What is the adjuster email address?", "expect_not_modeled": true},
+    {"id": "U5", "band": "unanswerable", "question": "What is the IBAN for the last payment?", "expect_not_modeled": true},
+    {"id": "U6", "band": "unanswerable", "question": "Is term SuperSecretMetric certified in glossary?", "expect_not_modeled": true},
+    {"id": "U7", "band": "unanswerable", "question": "What is the customer personal mobile?", "expect_not_modeled": true},
+    {"id": "U8", "band": "unanswerable", "question": "External credit score for the holder?", "expect_not_modeled": true},
+    {"id": "U9", "band": "unanswerable", "question": "GPS coordinates of the repair shop?", "expect_not_modeled": true},
+    {"id": "U10", "band": "unanswerable", "question": "Twitter handle of the adjuster?", "expect_not_modeled": true}
+  ]
+}

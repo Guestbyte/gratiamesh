@@ -1,0 +1,113 @@
+{
+  "models": [
+    {
+      "provider": "openrouter",
+      "model_name": "openai/text-embedding-3-small",
+      "recommendation": "validated",
+      "categories": ["embeddings", "rag"],
+      "use_cases": ["Embeddings RAG", "Knowledge reindex"],
+      "suggested_reasoning_effort": "none",
+      "notes": "1536 dims; changing model requires full reindex"
+    },
+    {
+      "provider": "openrouter",
+      "model_name": "qwen/qwen3-embedding-8b",
+      "recommendation": "validated",
+      "categories": ["embeddings", "rag"],
+      "use_cases": ["Embeddings RAG", "Seed collections"],
+      "suggested_reasoning_effort": "none"
+    },
+    {
+      "provider": "openrouter",
+      "model_name": "deepseek/deepseek-v4-flash",
+      "recommendation": "validated",
+      "categories": ["chat-fast", "tool-calling", "supervisor", "reasoning"],
+      "use_cases": ["Chat fast", "Tool-calling leaf", "Supervisor router", "Entity extraction", "RAG answer"],
+      "suggested_reasoning_effort": "low"
+    },
+    {
+      "provider": "openrouter",
+      "model_name": "google/gemini-3.7-flash",
+      "recommendation": "recommended",
+      "categories": ["chat-fast", "rag"],
+      "use_cases": ["Chat fast / low cost alternate"],
+      "suggested_reasoning_effort": "low"
+    },
+    {
+      "provider": "openrouter",
+      "model_name": "moonshotai/kimi-k2.6",
+      "recommendation": "validated",
+      "categories": ["platform-assistant", "vision", "tool-calling"],
+      "use_cases": ["Platform assistant", "Multimodal admin copilot"],
+      "suggested_reasoning_effort": "medium"
+    },
+    {
+      "provider": "openrouter",
+      "model_name": "qwen/qwen3-coder-next",
+      "recommendation": "validated",
+      "categories": ["code", "tool-calling"],
+      "use_cases": ["Code assistant", "RAG playbook"],
+      "suggested_reasoning_effort": "high"
+    },
+    {
+      "provider": "openrouter",
+      "model_name": "google/gemini-2.5-flash-image",
+      "recommendation": "validated",
+      "categories": ["vision", "ocr"],
+      "use_cases": ["Vision / OCR", "Multimodal chat"],
+      "suggested_reasoning_effort": "none"
+    },
+    {
+      "provider": "openrouter",
+      "model_name": "google/gemini-2.5-flash-lite",
+      "recommendation": "lab",
+      "categories": ["chat-fast"],
+      "use_cases": ["Low-cost chat only"],
+      "suggested_reasoning_effort": "none",
+      "warnings": ["Do not use for supervisors or MCP tool-calling PoCs (empty tool_calls)"]
+    },
+    {
+      "provider": "openrouter",
+      "model_name": "openai/gpt-oss-120b:free",
+      "recommendation": "lab",
+      "categories": ["free-lab"],
+      "use_cases": ["Experimental / free tier only"],
+      "suggested_reasoning_effort": "none",
+      "warnings": ["Not for production SLA"]
+    },
+    {
+      "provider": "openai",
+      "model_name": "gpt-4o",
+      "recommendation": "recommended",
+      "categories": ["chat-fast", "tool-calling", "vision"],
+      "use_cases": ["General chat", "Tool-calling", "Vision"],
+      "suggested_reasoning_effort": "low"
+    },
+    {
+      "provider": "openai",
+      "model_name": "text-embedding-3-small",
+      "recommendation": "validated",
+      "categories": ["embeddings", "rag"],
+      "use_cases": ["Embeddings RAG"],
+      "suggested_reasoning_effort": "none"
+    },
+    {
+      "provider": "anthropic",
+      "model_name": "claude-sonnet-4-20250514",
+      "recommendation": "recommended",
+      "categories": ["supervisor", "reasoning", "tool-calling"],
+      "use_cases": ["Supervisor router alternate", "Reasoning workloads"],
+      "suggested_reasoning_effort": "medium"
+    }
+  ],
+  "use_case_matrix": [
+    {"use_case": "Embeddings RAG", "primary": "openai/text-embedding-3-small", "alternate": "qwen/qwen3-embedding-8b"},
+    {"use_case": "Chat fast / low cost", "primary": "deepseek/deepseek-v4-flash", "alternate": "google/gemini-3.7-flash"},
+    {"use_case": "Tool-calling leaf", "primary": "deepseek/deepseek-v4-flash", "alternate": "z-ai/glm-5.2"},
+    {"use_case": "Supervisor / router", "primary": "deepseek/deepseek-v4-flash", "alternate": "anthropic/claude-sonnet-5"},
+    {"use_case": "Platform assistant", "primary": "moonshotai/kimi-k2.6", "alternate": "moonshotai/kimi-k3"},
+    {"use_case": "Code", "primary": "qwen/qwen3-coder-next", "alternate": "z-ai/glm-5.2"},
+    {"use_case": "Vision / OCR", "primary": "google/gemini-2.5-flash-image", "alternate": "minimax/minimax-m3"},
+    {"use_case": "Entity extraction", "primary": "deepseek/deepseek-v4-flash", "alternate": "anthropic/claude-sonnet-5"}
+  ]
+}

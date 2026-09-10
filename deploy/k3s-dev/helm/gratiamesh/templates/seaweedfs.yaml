@@ -1,0 +1,73 @@
+{{- if .Values.seaweedfs.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-seaweedfs
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: seaweedfs
+spec:
+  type: ClusterIP
+  ports:
+    - name: s3
+      port: {{ .Values.seaweedfs.service.s3Port | default 8333 }}
+      targetPort: s3
+  selector:
+    app.kubernetes.io/name: {{ include "gratiamesh.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: seaweedfs
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-seaweedfs
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: seaweedfs
+spec:
+  replicas: 1
+  serviceName: {{ include "gratiamesh.fullname" . }}-seaweedfs
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "gratiamesh.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: seaweedfs
+  template:
+    metadata:
+      labels:
+        {{- include "gratiamesh.labels" . | nindent 8 }}
+        app.kubernetes.io/component: seaweedfs
+    spec:
+      containers:
+        - name: seaweedfs
+          image: "{{ .Values.seaweedfs.image.repository }}:{{ .Values.seaweedfs.image.tag }}"
+          args:
+            - server
+            - -dir=/data
+            - -master.volumeSizeLimitMB={{ .Values.seaweedfs.volumeSizeLimitMB | default 512 }}
+            - -s3
+            - -s3.config=/etc/seaweedfs/s3.json
+          ports:
+            - name: s3
+              containerPort: {{ .Values.seaweedfs.service.s3Port | default 8333 }}
+          resources:
+            {{- toYaml .Values.seaweedfs.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: s3-config
+              mountPath: /etc/seaweedfs
+              readOnly: true
+      volumes:
+        - name: s3-config
+          configMap:
+            name: {{ include "gratiamesh.fullname" . }}-seaweedfs-s3
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.seaweedfs.persistence.size | default "20Gi" }}
+{{- end }}

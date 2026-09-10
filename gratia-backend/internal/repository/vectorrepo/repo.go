@@ -1,0 +1,106 @@
+package vectorrepo
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/pgvector/pgvector-go"
+)
+
+type VectorRepo struct {
+	pool *pgxpool.Pool
+}
+
+func NewVectorRepo(pool *pgxpool.Pool) *VectorRepo {
+	return &VectorRepo{pool: pool}
+}
+
+type Chunk struct {
+	ID          uuid.UUID
+	KnowledgeID uuid.UUID
+	Content     string
+	Score       float64 // RRF fused score
+	VectorScore float64 // cosine similarity from dense retrieval (0 when trigram-only)
+}
+
+func (r *VectorRepo) SearchHybridChunks(ctx context.Context, embedding pgvector.Vector, embeddingModel string, knowledgeIDs []uuid.UUID, query string, k int) ([]Chunk, error) {
+	rows, err := r.pool.Query(ctx, `
+		WITH vector_results AS (
+			SELECT kc.id, kc.knowledge_id, kc.content, 1 - (ce.embedding <=> $1) AS score,
+				ROW_NUMBER() OVER (ORDER BY ce.embedding <=> $1) AS rank
+			FROM gratia.chunk_embeddings ce
+			JOIN gratia.knowledge_chunks kc ON kc.id = ce.chunk_id
+			WHERE ce.embedding_model = $2
+			  AND ($3::uuid[] IS NULL OR kc.knowledge_id = ANY($3))
+			ORDER BY ce.embedding <=> $1
+			LIMIT $4 * 2
+		),
+		trigram_results AS (
+			SELECT kc.id, kc.knowledge_id, kc.content,
+				similarity(kc.content, $5) AS score,
+				ROW_NUMBER() OVER (ORDER BY similarity(kc.content, $5) DESC) AS rank
+			FROM gratia.knowledge_chunks kc
+			WHERE ($3::uuid[] IS NULL OR kc.knowledge_id = ANY($3))
+			  AND kc.content % $5
+			ORDER BY similarity(kc.content, $5) DESC
+			LIMIT $4 * 2
+		),
+		combined AS (
+			SELECT id, knowledge_id, content,
+				COALESCE(1.0 / (60 + vr.rank), 0) +
+				COALESCE(1.0 / (60 + tr.rank), 0) AS rrf_score,
+				COALESCE(vr.score, 0) AS vector_score
+			FROM vector_results vr
+			FULL OUTER JOIN trigram_results tr USING (id, knowledge_id, content)
+		)
+		SELECT id, knowledge_id, content, rrf_score, vector_score
+		FROM combined
+		ORDER BY rrf_score DESC
+		LIMIT $4
+	`, embedding, embeddingModel, knowledgeIDs, k, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var chunks []Chunk
+	for rows.Next() {
+		var c Chunk
+		if err := rows.Scan(&c.ID, &c.KnowledgeID, &c.Content, &c.Score, &c.VectorScore); err != nil {
+			return nil, err
+		}
+		chunks = append(chunks, c)
+	}
+	return chunks, rows.Err()
+}
+
+func (r *VectorRepo) BulkUpsertEmbeddings(ctx context.Context, chunkIDs []uuid.UUID, embeddingModel string, embeddings []pgvector.Vector) error {
+	if len(chunkIDs) == 0 {
+		return nil
+	}
+	if len(chunkIDs) != len(embeddings) {
+		return fmt.Errorf("bulk upsert: %d chunk ids vs %d embeddings", len(chunkIDs), len(embeddings))
+	}
+	batch := &pgx.Batch{}
+	const q = `
+		INSERT INTO gratia.chunk_embeddings (chunk_id, embedding_model, embedding_dim, embedding)
+		VALUES ($1, $2, $3, $4)
+		ON CONFLICT (chunk_id, embedding_model) DO UPDATE SET
+			embedding_dim = EXCLUDED.embedding_dim,
+			embedding = EXCLUDED.embedding,
+			created_at = now()`
+	for i := range chunkIDs {
+		batch.Queue(q, chunkIDs[i], embeddingModel, len(embeddings[i].Slice()), embeddings[i])
+	}
+	br := r.pool.SendBatch(ctx, batch)
+	defer br.Close()
+	for range chunkIDs {
+		if _, err := br.Exec(); err != nil {
+			return err
+		}
+	}
+	return nil
+}

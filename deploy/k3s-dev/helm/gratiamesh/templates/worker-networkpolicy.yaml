@@ -1,0 +1,103 @@
+{{- if .Values.networkPolicy.enabled }}
+# NetworkPolicy for the worker pod. With the role split (R2/R3) the worker
+# no longer needs to be reachable from Traefik (no public HTTP), only from
+# the api pod (gRPC) and from itself (DNS). Outbound traffic is scoped to
+# the same dependencies the api pod already uses.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-worker
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "gratiamesh.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: worker
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # API -> Worker (gRPC). The api pod dials the worker's gRPC port
+    # for liveness checks (R5) and (post-R6) to enqueue jobs.
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "gratiamesh.name" . }}
+              app.kubernetes.io/instance: {{ .Release.Name }}
+              app.kubernetes.io/component: api
+      ports:
+        - port: {{ .Values.workerConfig.grpcPort | default 8081 }}
+          protocol: TCP
+  egress:
+    # Worker -> Postgres
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "gratiamesh.name" . }}
+              app.kubernetes.io/instance: {{ .Release.Name }}
+              app.kubernetes.io/component: postgres
+      ports:
+        - port: 5432
+          protocol: TCP
+    # Worker -> Bifrost (LLM gateway for embedding/sync jobs)
+    {{- if .Values.bifrost.enabled }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "gratiamesh.name" . }}
+              app.kubernetes.io/instance: {{ .Release.Name }}
+              app.kubernetes.io/component: bifrost
+      ports:
+        - port: {{ .Values.bifrost.service.port | default 8080 }}
+          protocol: TCP
+    {{- end }}
+    # Worker -> SeaweedFS (S3) for knowledge downloads
+    {{- if .Values.seaweedfs.enabled }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "gratiamesh.name" . }}
+              app.kubernetes.io/instance: {{ .Release.Name }}
+              app.kubernetes.io/component: seaweedfs
+      ports:
+        - port: {{ .Values.seaweedfs.service.s3Port | default 8333 }}
+          protocol: TCP
+    {{- end }}
+    # Worker -> Tika for document extraction
+    {{- if .Values.tika.enabled }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "gratiamesh.name" . }}
+              app.kubernetes.io/instance: {{ .Release.Name }}
+              app.kubernetes.io/component: tika
+      ports:
+        - port: {{ .Values.tika.service.port | default 9998 }}
+          protocol: TCP
+    {{- end }}
+    # Worker -> MCP sandboxes (AgentRunJob tool calls: webhooks, async runs)
+    {{- if .Values.api.sandboxOperator.enabled }}
+    - to:
+        - podSelector:
+            matchLabels:
+              gratiamesh.io/mcp-sandbox: "true"
+      ports:
+        - port: 8080
+          protocol: TCP
+    {{- end }}
+    # DNS
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - port: 53
+          protocol: UDP
+    # External HTTPS for knowledge sources (GitHub, etc.)
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - port: 443
+          protocol: TCP
+{{- end }}

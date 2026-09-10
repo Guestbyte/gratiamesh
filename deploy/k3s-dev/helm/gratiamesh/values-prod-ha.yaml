@@ -1,0 +1,50 @@
+# ============================================================================
+# values-prod-ha.yaml — Production local (k3s), perfil HA.
+# ============================================================================
+# Hereda de values-prod.yaml (mínimos + 2 réplicas) y activa:
+#   * HPA CPU para api (K1)
+#   * KEDA ScaledObject para worker basado en cola (K2)
+#   * PodDisruptionBudget para api y worker (K3)
+#
+# Namespace: gratiamesh-prod · Release: gratiamesh-prod
+# Instalar:
+#   helm upgrade --install gratiamesh-prod deploy/k3s-dev/helm/gratiamesh \
+#     --namespace gratiamesh-prod --create-namespace \
+#     -f deploy/k3s-dev/helm/gratiamesh/values.yaml \
+#     -f deploy/k3s-dev/helm/gratiamesh/values-prod.yaml \
+#     -f deploy/k3s-dev/helm/gratiamesh/values-prod-ha.yaml
+#
+# K2 requiere KEDA instalado en el cluster (ver docs/DEPLOY.md §KEDA).
+
+# ----------------------------------------------------------------------------
+# API: HPA + PDB
+# ----------------------------------------------------------------------------
+
+api:
+  replicas: 2  # HPA escala desde aquí; minReplicas hace de suelo real
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1  # al menos 1 api siempre disponible durante drenajes
+
+# ----------------------------------------------------------------------------
+# Worker: KEDA + PDB
+# ----------------------------------------------------------------------------
+
+worker:
+  replicas: 1  # KEDA escala desde aquí
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 4
+    pollingInterval: 15
+    cooldownPeriod: 60
+    targetQueryValue: "2"
+    query: "SELECT COUNT(*) FROM gratia.background_jobs WHERE status IN ('pending', 'queued', 'running')"
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1  # al menos 1 worker durante drenajes

@@ -1,0 +1,279 @@
+package agentrun
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"gratia/internal/agents"
+	"gratia/internal/agents/contextpolicy"
+	"gratia/internal/agents/memory"
+	"gratia/internal/db"
+	"gratia/internal/guardrails"
+	"gratia/internal/observability"
+
+	"github.com/cloudwego/eino/schema"
+	"github.com/google/uuid"
+	"go.opentelemetry.io/otel/attribute"
+)
+
+func buildSupervisorSystemPrompt(base string, toolList []agents.Tool) string {
+	var delegateTools []agents.Tool
+	for _, t := range toolList {
+		if _, ok := agents.SubAgentIndicatorFromToolName(t.Name); ok {
+			delegateTools = append(delegateTools, t)
+		}
+	}
+	if len(delegateTools) == 0 {
+		return base
+	}
+
+	// Keep this block short: long router prose has caused OpenRouter/Gemini
+	// chat completions with tools to return finish_reason=error and empty
+	// content (no tool_calls), which surfaces as a blank supervisor reply.
+	var b strings.Builder
+	if strings.TrimSpace(base) != "" {
+		b.WriteString(strings.TrimSpace(base))
+		b.WriteString("\n\n")
+	}
+	b.WriteString("Route each user question to exactly ONE specialist by calling one function tool.\n")
+	b.WriteString("Pass a clear self-contained query. Do not answer specialist topics yourself.\n")
+	b.WriteString("After the tool returns, summarize once. Never call a second specialist in the same turn.\n")
+	b.WriteString("Specialists:\n")
+	for _, t := range delegateTools {
+		b.WriteString("- ")
+		b.WriteString(t.Name)
+		b.WriteString(": ")
+		desc := strings.TrimSpace(t.Description)
+		if len(desc) > 160 {
+			desc = desc[:160] + "…"
+		}
+		b.WriteString(desc)
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+// ErrExternalAgent is returned when trying to run an external API agent locally.
+var ErrExternalAgent = fmt.Errorf("external agents are not executed in GratiaMesh yet")
+
+// runChain executes pipeline steps sequentially, passing conversation context forward.
+func runChain(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Options, stepIDs []uuid.UUID) (Result, error) {
+	if len(stepIDs) == 0 {
+		return runLeaf(ctx, queries, agent, opts, nil)
+	}
+
+	// Personal-document scope applies only at the root agent; chain steps
+	// are specialists and must not inherit the user's personal RAG scope.
+	stepOpts := opts
+	stepOpts.ExtraUserKnowledgeIDs = nil
+
+	msgs, err := opts.Store.GetMessages(ctx, opts.SessionID, agent.ChatMemoryLimit)
+	if err != nil {
+		return Result{}, fmt.Errorf("load memory: %w", err)
+	}
+
+	var last *schema.Message
+	for _, stepID := range stepIDs {
+		if stepID == agent.ID {
+			continue
+		}
+		child, err := queries.GetAgentByID(ctx, stepID)
+		if err != nil || !child.Enabled {
+			continue
+		}
+		stepResult, err := runLeaf(ctx, queries, child, stepOpts, msgs)
+		if err != nil {
+			return stepResult, err
+		}
+		if stepResult.Message == nil {
+			continue
+		}
+		last = stepResult.Message
+		msgs = append(msgs, last)
+	}
+
+	if last == nil {
+		last = &schema.Message{
+			Role:    schema.Assistant,
+			Content: "Chain produced no response (check step agents and LLM configuration).",
+		}
+	}
+
+	return Result{
+		AgentIndicator: agent.Indicator,
+		Message:        last,
+		KnowledgeIDs:   agents.RunTraceFromContext(ctx).KnowledgeIDsCopy(),
+		KnowledgeHits:  agents.RunTraceFromContext(ctx).KnowledgeHitsCopy(),
+		ToolExecutions: agents.RunTraceFromContext(ctx).ToolExecutionsCopy(),
+	}, nil
+}
+
+// runLeaf runs a single agent graph without delegating to other agents.
+func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Options, seedMsgs []*schema.Message) (Result, error) {
+	ctx, span := observability.StartSpan(ctx, "Agent: "+agent.Name,
+		attribute.String("langfuse.trace.name", "Agent: "+agent.Name),
+		attribute.String("langsmith.trace.name", "Agent: "+agent.Name),
+		attribute.String("langfuse.observation.type", "span"),
+		attribute.String("langsmith.span.kind", "chain"),
+		attribute.String("agent.id", agent.ID.String()),
+		attribute.String("agent.indicator", agent.Indicator),
+		attribute.String("agent.type", agent.AgentType),
+	)
+	defer span.End()
+
+	chatModel := BuildChatModel(ctx, queries, agent)
+
+	retriever, err := BuildRetriever(ctx, queries, agent, opts.ExtraUserKnowledgeIDs)
+	if err != nil {
+		return Result{}, err
+	}
+
+	userQuery := resolveUserQuery(ctx, opts, seedMsgs)
+	toolList, fullCatalog, _ := BuildToolset(ctx, queries, agent, retriever, nil, opts.RunID, userQuery)
+	modelWithTools := bindTools(chatModel, toolList)
+
+	store := opts.Store
+	if seedMsgs != nil {
+		store = memory.NewSliceMessageStore(seedMsgs)
+	}
+
+	sysPrompt := enrichSystemPromptWithGraph(ctx, queries, agent.SystemPrompt.String, agent)
+
+	budget, _ := guardrails.ParseRunBudget(agent.RunBudget)
+	pol, _ := contextpolicy.Parse(agent.ContextPolicy)
+	supervisor := agents.NewSupervisorGraph(agents.SupervisorConfig{
+		AgentID:              agent.ID,
+		AgentName:            agent.Name,
+		SystemPrompt:         sysPrompt,
+		Tools:                toolList,
+		ToolCatalog:          fullCatalog,
+		MaxExpandPerDiscover: expandTopK(pol),
+		SubAgents:            map[string]*agents.SubAgent{},
+		MessageStore:         store,
+		Retriever:            retriever,
+		ChatModel:            modelWithTools,
+		RagMode:              agent.RagMode,
+		MaxToolIters:         guardrails.EffectiveMaxToolRounds(budget),
+		RunBudget:            budget,
+		RequireRAGCitation:   agent.RequireRagCitation,
+		ChatMemoryLimit:      agent.ChatMemoryLimit,
+		ContextPolicy:        pol,
+	})
+
+	output, err := supervisor.Invoke(ctx, agents.SupervisorInput{
+		SessionID: opts.SessionID,
+		UserQuery: "",
+	})
+	if err != nil {
+		return Result{ChatModel: modelWithTools}, err
+	}
+
+	return Result{
+		AgentIndicator:  agent.Indicator,
+		Message:         output.Message,
+		ToolCalls:       output.ToolCalls,
+		CalledAgent:     output.CalledAgent,
+		CalledAgentName: output.CalledAgentName,
+		KnowledgeIDs:    output.KnowledgeIDs,
+		KnowledgeHits:   output.KnowledgeHits,
+		ToolExecutions:  agents.RunTraceFromContext(ctx).ToolExecutionsCopy(),
+		GuardrailKind:   output.GuardrailKind,
+		ChatModel:       modelWithTools,
+	}, nil
+}
+
+// runSupervisor runs a routing agent that may delegate to configured children.
+func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Options, childIDs []uuid.UUID) (Result, error) {
+	ctx, supSpan := observability.StartSpan(ctx, "Supervisor: "+agent.Name,
+		attribute.String("langfuse.trace.name", "Supervisor: "+agent.Name),
+		attribute.String("langsmith.trace.name", "Supervisor: "+agent.Name),
+		attribute.String("langfuse.observation.type", "span"),
+		attribute.String("langsmith.span.kind", "chain"),
+		attribute.String("supervisor.name", agent.Name),
+		attribute.String("supervisor.indicator", agent.Indicator),
+	)
+	defer supSpan.End()
+
+	chatModel := BuildChatModel(ctx, queries, agent)
+
+	retriever, err := BuildRetriever(ctx, queries, agent, opts.ExtraUserKnowledgeIDs)
+	if err != nil {
+		return Result{}, err
+	}
+
+	userQuery := resolveUserQuery(ctx, opts, nil)
+	toolList, fullCatalog, subAgents := BuildToolset(ctx, queries, agent, retriever, childIDs, opts.RunID, userQuery)
+	modelWithTools := bindTools(chatModel, toolList)
+	// Force a tool call when children exist: Gemini/OpenRouter sometimes
+	// returns finish_reason=error / empty prose under tool_choice=auto.
+	if modelWithTools != nil && len(subAgents) > 0 {
+		modelWithTools = modelWithTools.WithToolChoice("required")
+	}
+
+	budget, _ := guardrails.ParseRunBudget(agent.RunBudget)
+	pol, _ := contextpolicy.Parse(agent.ContextPolicy)
+	supervisor := agents.NewSupervisorGraph(agents.SupervisorConfig{
+		AgentID:   agent.ID,
+		AgentName: agent.Name,
+		SystemPrompt: buildSupervisorSystemPrompt(
+			enrichSystemPromptWithGraph(ctx, queries, agent.SystemPrompt.String, agent),
+			toolList,
+		),
+		Tools:                toolList,
+		ToolCatalog:          fullCatalog,
+		MaxExpandPerDiscover: expandTopK(pol),
+		SubAgents:            subAgents,
+		MessageStore:         opts.Store,
+		Retriever:            retriever,
+		ChatModel:            modelWithTools,
+		RagMode:              agent.RagMode,
+		MaxToolIters:         guardrails.EffectiveMaxToolRounds(budget),
+		RunBudget:            budget,
+		RequireRAGCitation:   agent.RequireRagCitation,
+		ChatMemoryLimit:      agent.ChatMemoryLimit,
+		ContextPolicy:        pol,
+	})
+
+	output, err := supervisor.Invoke(ctx, agents.SupervisorInput{
+		SessionID: opts.SessionID,
+		UserQuery: "",
+	})
+	if err != nil {
+		return Result{ChatModel: modelWithTools}, err
+	}
+
+	return Result{
+		AgentIndicator:  agent.Indicator,
+		Message:         output.Message,
+		ToolCalls:       output.ToolCalls,
+		CalledAgent:     output.CalledAgent,
+		CalledAgentName: output.CalledAgentName,
+		KnowledgeIDs:    output.KnowledgeIDs,
+		KnowledgeHits:   output.KnowledgeHits,
+		ToolExecutions:  agents.RunTraceFromContext(ctx).ToolExecutionsCopy(),
+		GuardrailKind:   output.GuardrailKind,
+		ChatModel:       modelWithTools,
+	}, nil
+}
+
+func resolveUserQuery(ctx context.Context, opts Options, seedMsgs []*schema.Message) string {
+	if q := extractDelegateQuery(seedMsgs); q != "" {
+		return q
+	}
+	if opts.Store == nil || opts.SessionID == uuid.Nil {
+		return ""
+	}
+	msgs, err := opts.Store.GetMessages(ctx, opts.SessionID, 5)
+	if err != nil {
+		return ""
+	}
+	return extractDelegateQuery(msgs)
+}
+
+func expandTopK(pol *contextpolicy.Policy) int {
+	if pol != nil && pol.ToolTopK > 0 {
+		return pol.ToolTopK
+	}
+	return 8
+}

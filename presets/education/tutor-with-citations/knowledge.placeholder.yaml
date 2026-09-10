@@ -1,0 +1,5 @@
+# Crear knowledge en UI o API y sustituir IDs en el agente
+name: Material del curso
+description: PDFs, git o web acotado del syllabus
+source_type: files
+# Alternativas: git (sync-git), web (allowed_hosts en config)

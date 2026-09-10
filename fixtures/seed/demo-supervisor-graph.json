@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "description": "Minimal supervisor→subagents graph for local verification (math + greeter leaves).",
+  "agents": [
+    {
+      "indicator": "demo-math",
+      "name": "Demo Math",
+      "agent_type": "leaf",
+      "llm": "deepseek-v4-flash",
+      "enabled": true,
+      "description": "Arithmetic specialist. Marker [MATH].",
+      "temperature": 0,
+      "chat_memory_limit": 8,
+      "system_prompt": "You are Demo Math.\nFirst line must be exactly: [MATH]\nSecond line: the numeric answer only.\nOnly answer arithmetic."
+    },
+    {
+      "indicator": "demo-greeter",
+      "name": "Demo Greeter",
+      "agent_type": "leaf",
+      "llm": "deepseek-v4-flash",
+      "enabled": true,
+      "description": "Greeting specialist. Marker [GREETER].",
+      "temperature": 0,
+      "chat_memory_limit": 8,
+      "system_prompt": "You are Demo Greeter.\nFirst line must be exactly: [GREETER]\nSecond line: a short friendly reply (max 15 words).\nOnly handle greetings."
+    },
+    {
+      "indicator": "demo-supervisor",
+      "name": "Demo Supervisor",
+      "agent_type": "supervisor",
+      "llm": "deepseek-v4-flash",
+      "enabled": true,
+      "description": "Routes to Demo Math or Demo Greeter.",
+      "temperature": 0,
+      "chat_memory_limit": 8,
+      "children": ["demo-math", "demo-greeter"],
+      "system_prompt": "You are Demo Supervisor.\nMath questions -> Demo Math.\nGreetings -> Demo Greeter.\nAlways use one specialist tool."
+    }
+  ]
+}
