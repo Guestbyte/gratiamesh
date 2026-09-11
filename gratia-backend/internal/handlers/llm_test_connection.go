@@ -15,12 +15,13 @@ import (
 )
 
 // LLMTestConnectionRequest probes provider connectivity via Bifrost without persisting.
+// api_key is no longer accepted on the model: the secret is resolved from
+// the provider credential. Pass provider credential key via llm_providers.
 type LLMTestConnectionRequest struct {
 	LLMID     *uuid.UUID `json:"llm_id,omitempty"`
 	Provider  string     `json:"provider,omitempty"`
 	ModelName string     `json:"model_name,omitempty"`
 	BaseURL   string     `json:"base_url,omitempty"`
-	APIKey    string     `json:"api_key,omitempty"`
 	Type      string     `json:"type,omitempty"`
 }
 
@@ -40,7 +41,7 @@ func TestLLMConnection(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	queries := db.New(db.Pool)
 
-	llm, ephemeral, err := mergeLLMForProbe(ctx, queries, req)
+	llm, err := mergeLLMForProbe(ctx, queries, req)
 	if err != nil {
 		httpxWriteLLMTestConnection(w, http.StatusOK, false, err.Error())
 		return
@@ -58,25 +59,23 @@ func TestLLMConnection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if ephemeral {
-		_ = client.DeleteLLMFromBifrost(ctx, llm)
-	}
-
 	httpxWriteLLMTestConnection(w, http.StatusOK, true, "")
 }
 
-func mergeLLMForProbe(ctx context.Context, q *db.Queries, req LLMTestConnectionRequest) (db.GratiaLLM, bool, error) {
+// mergeLLMForProbe resolves the LLM under test. The API key is always
+// resolved from the provider credential inside ProbeLLM/SyncLLM; this
+// function only shapes the row (id, provider, model, base_url, extra).
+func mergeLLMForProbe(ctx context.Context, q *db.Queries, req LLMTestConnectionRequest) (db.GratiaLLM, error) {
 	if req.LLMID != nil {
 		existing, err := q.GetLLMByID(ctx, *req.LLMID)
 		if err != nil {
-			return db.GratiaLLM{}, false, errLLMNotFound()
+			return db.GratiaLLM{}, errLLMNotFound()
 		}
 		llmReq := LLMRequest{
 			Name:      existing.Name,
 			Provider:  existing.Provider,
 			ModelName: existing.ModelName,
 			BaseURL:   pgTextString(existing.BaseURL),
-			APIKey:    pgTextString(existing.APIKey),
 			Enabled:   existing.Enabled,
 			Type:      llmTypeFromExtraJSON(existing.Extra),
 		}
@@ -89,37 +88,26 @@ func mergeLLMForProbe(ctx context.Context, q *db.Queries, req LLMTestConnectionR
 		if s := strings.TrimSpace(req.BaseURL); s != "" {
 			llmReq.BaseURL = s
 		}
-		if s := strings.TrimSpace(req.APIKey); s != "" {
-			llmReq.APIKey = s
-		}
 		if s := strings.TrimSpace(req.Type); s != "" {
 			llmReq.Type = s
 		}
 		llmReq.normalizeForUpdate(existing)
 		extraJSON, err := buildLLMExtraJSON(llmReq, existing.Extra)
 		if err != nil {
-			return db.GratiaLLM{}, false, err
+			return db.GratiaLLM{}, err
 		}
 		existing.Name = llmReq.Name
 		existing.Provider = llmReq.Provider
 		existing.ModelName = llmReq.ModelName
 		existing.BaseURL = pgtype.Text{String: llmReq.BaseURL, Valid: llmReq.BaseURL != ""}
-		existing.APIKey = pgtype.Text{String: llmReq.APIKey, Valid: strings.TrimSpace(llmReq.APIKey) != ""}
 		existing.Extra = extraJSON
-		if strings.TrimSpace(llmReq.APIKey) == "" {
-			return db.GratiaLLM{}, false, errMissingAPIKeyForProbe()
-		}
-		return existing, false, nil
+		return existing, nil
 	}
 
-	provider := strings.TrimSpace(req.Provider)
+	provider := llmgateway.BifrostProviderName(strings.TrimSpace(req.Provider))
 	modelName := strings.TrimSpace(req.ModelName)
-	apiKey := strings.TrimSpace(req.APIKey)
 	if provider == "" || modelName == "" {
-		return db.GratiaLLM{}, false, errProbeNeedsProviderModel()
-	}
-	if apiKey == "" {
-		return db.GratiaLLM{}, false, errMissingAPIKeyForProbe()
+		return db.GratiaLLM{}, errProbeNeedsProviderModel()
 	}
 
 	llmReq := LLMRequest{
@@ -127,14 +115,13 @@ func mergeLLMForProbe(ctx context.Context, q *db.Queries, req LLMTestConnectionR
 		Provider:  provider,
 		ModelName: modelName,
 		BaseURL:   strings.TrimSpace(req.BaseURL),
-		APIKey:    apiKey,
 		Enabled:   true,
 		Type:      req.Type,
 	}
 	llmReq.normalizeForCreate()
 	extraJSON, err := buildLLMExtraJSON(llmReq, nil)
 	if err != nil {
-		return db.GratiaLLM{}, false, err
+		return db.GratiaLLM{}, err
 	}
 
 	id := uuid.New()
@@ -144,18 +131,13 @@ func mergeLLMForProbe(ctx context.Context, q *db.Queries, req LLMTestConnectionR
 		Provider:  llmReq.Provider,
 		ModelName: llmReq.ModelName,
 		BaseURL:   pgtype.Text{String: llmReq.BaseURL, Valid: llmReq.BaseURL != ""},
-		APIKey:    pgtype.Text{String: apiKey, Valid: true},
 		Enabled:   true,
 		Extra:     extraJSON,
-	}, true, nil
+	}, nil
 }
 
 func errLLMNotFound() error {
 	return probeValidationError("LLM not found")
-}
-
-func errMissingAPIKeyForProbe() error {
-	return probeValidationError("API key is required, or test while editing an existing LLM to use the stored key")
 }
 
 func errProbeNeedsProviderModel() error {

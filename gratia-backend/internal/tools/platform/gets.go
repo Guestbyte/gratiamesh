@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"gratia/internal/db"
+	"gratia/internal/llmgateway"
 	"gratia/internal/sandbox/operator"
 
 	"github.com/google/uuid"
@@ -62,6 +63,13 @@ func actionGetAgent(ctx context.Context, queries *db.Queries, args json.RawMessa
 	return encodeJSON(out)
 }
 
+// llmHasCredential reports whether the LLM's provider has a usable shared
+// credential. Best-effort: a lookup failure simply reports false.
+func llmHasCredential(ctx context.Context, queries *db.Queries, llm db.GratiaLLM) bool {
+	_, err := llmgateway.ResolveLLMAPIKey(ctx, queries, llm)
+	return err == nil
+}
+
 func actionGetLLM(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
 	var params struct {
 		ID   string `json:"id"`
@@ -93,7 +101,7 @@ func actionGetLLM(ctx context.Context, queries *db.Queries, args json.RawMessage
 		"provider":  llm.Provider,
 		"modelName": llm.ModelName,
 		"enabled":   llm.Enabled,
-		"hasApiKey": llm.APIKey.Valid && llm.APIKey.String != "",
+		"hasApiKey": llmHasCredential(ctx, queries, llm),
 	}
 	if llm.BaseURL.Valid && llm.BaseURL.String != "" {
 		out["baseUrl"] = llm.BaseURL.String

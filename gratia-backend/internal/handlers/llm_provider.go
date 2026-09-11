@@ -13,6 +13,7 @@ import (
 	"gratia/internal/jobs"
 	"gratia/internal/llmcatalog"
 	"gratia/internal/llmgateway"
+	"gratia/internal/llmutil"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -273,6 +274,23 @@ func llmProviderHasAPIKey(p db.GratiaLLMProvider) bool {
 	return p.APIKey.Valid && strings.TrimSpace(p.APIKey.String) != ""
 }
 
+// llmgatewayProviderHasCredential reports whether the given provider name
+// has an active shared credential. Cached for list rendering (ristretto
+// cache from llmgateway; short TTL semantics handled by invalidation on
+// provider CRUD).
+func llmgatewayProviderHasCredential(provider string) bool {
+	p := llmgateway.BifrostProviderName(provider)
+	if p == "" {
+		return false
+	}
+	queries := db.New(db.Pool)
+	row, err := queries.GetLLMProviderByName(context.Background(), p)
+	if err != nil {
+		return false
+	}
+	return row.Enabled && llmProviderHasAPIKey(row)
+}
+
 func newLLMProviderResponse(p db.GratiaLLMProvider) llmProviderResponse {
 	r := llmProviderResponse{
 		ID:           p.ID,
@@ -303,4 +321,62 @@ func writeLLMProvidersJSON(w http.ResponseWriter, rows []db.GratiaLLMProvider) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(out)
+}
+
+// TestLLMProviderConnection probes a provider credential by running the
+// same LLM probe used by /llm/test-connection. Body: { "llm_id": "<uuid>" }
+// or { "model_name": "..." }; when omitted, the first registered LLM of
+// this provider is probed.
+func TestLLMProviderConnection(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseLLMProviderID(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	provider, err := queries.GetLLMProviderByID(ctx, id)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "not found")
+		return
+	}
+	if !llmProviderHasAPIKey(provider) {
+		httpxWriteLLMTestConnection(w, http.StatusOK, false, "provider has no shared credential configured")
+		return
+	}
+
+	var req LLMTestConnectionRequest
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	req.Provider = provider.Name
+	if req.LLMID == nil {
+		if llms, lerr := queries.ListLLMs(ctx); lerr == nil {
+			for _, l := range llms {
+				if l.Provider == provider.Name {
+					probeID := l.ID
+					req.LLMID = &probeID
+					break
+				}
+			}
+		}
+	}
+	if req.LLMID == nil && strings.TrimSpace(req.ModelName) == "" {
+		httpxWriteLLMTestConnection(w, http.StatusOK, false, "no registered LLM for this provider; pass model_name to probe")
+		return
+	}
+
+	llm, err := mergeLLMForProbe(ctx, queries, req)
+	if err != nil {
+		httpxWriteLLMTestConnection(w, http.StatusOK, false, err.Error())
+		return
+	}
+	client, ok := llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase()).(*llmgateway.BifrostClient)
+	if !ok || client == nil {
+		httpxWriteLLMTestConnection(w, http.StatusOK, false, "bifrost client not available")
+		return
+	}
+	embedding := llmutil.IsEmbedding(llm.Extra)
+	if err := client.ProbeLLM(ctx, queries, llm, embedding); err != nil {
+		httpxWriteLLMTestConnection(w, http.StatusOK, false, llmgateway.FriendlyProbeError(err, embedding))
+		return
+	}
+	httpxWriteLLMTestConnection(w, http.StatusOK, true, "")
 }

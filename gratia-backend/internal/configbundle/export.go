@@ -130,8 +130,9 @@ func (e *Exporter) loadLLMs(ctx context.Context, inv *Inventory) error {
 			ReasoningEffort: textStr(row.ReasoningEffort),
 			Extra:           BytesToMap(row.Extra),
 			TokenQuota:      BytesToMap(row.TokenQuota),
-			HasAPIKey:       textStr(row.APIKey) != "",
-			APIKey:          textStr(row.APIKey), // cleared later in mode A
+			// Secrets live on llm_providers since migration 00094: the
+			// exported LLM never carries (nor references) an api_key.
+			HasAPIKey: false,
 		}
 		if row.MaxInputTokens.Valid {
 			v := row.MaxInputTokens.Int32

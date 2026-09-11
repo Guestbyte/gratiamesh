@@ -40,11 +40,14 @@ func bifrostChatModel(llm db.GratiaLLM) (string, error) {
 	return id, nil
 }
 
-func llmHasAPIKey(llm db.GratiaLLM) error {
-	if llm.APIKey.Valid && strings.TrimSpace(llm.APIKey.String) != "" {
-		return nil
+// llmHasAPIKey checks that the LLM's provider has a usable shared credential.
+// Since migration 00094 the secret lives only on gratia.llm_providers.
+func llmHasAPIKey(ctx context.Context, llm db.GratiaLLM) error {
+	queries := db.New(db.Pool)
+	if _, err := llmgateway.ResolveLLMAPIKey(ctx, queries, llm); err != nil {
+		return err
 	}
-	return errors.New("LLM has no api_key configured; set API Key on the LLM (synced to Bifrost on save)")
+	return nil
 }
 
 // prepareChatBifrost resolves gratia.llms and rewrites model to provider/model_name for Bifrost.
@@ -66,7 +69,7 @@ func prepareChatBifrost(ctx context.Context, rawBody []byte) (db.GratiaLLM, []by
 	if !llm.Enabled {
 		return db.GratiaLLM{}, nil, errors.New("model disabled")
 	}
-	if err := llmHasAPIKey(llm); err != nil {
+	if err := llmHasAPIKey(ctx, llm); err != nil {
 		return db.GratiaLLM{}, nil, err
 	}
 

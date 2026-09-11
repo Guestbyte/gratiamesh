@@ -634,7 +634,7 @@ El `TriggerAuthentication` se monta con la `DB_PASSWORD` que ya existe en el Sec
 Solo si **no** usas el chart Helm (VM, Docker suelto, K8s propio):
 
 1. PostgreSQL 18+ con `pgvector`, `pg_trgm`, `pgcrypto` y schema `gratia` (imagen recomendada: `pgvector/pgvector:0.8.6-pg18`; ver [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md)).
-2. Bifrost OSS (`maximhq/bifrost:v1.5.0`) accesible vía `BIFROST_BASE_URL`.
+2. Bifrost OSS (`maximhq/bifrost:v2.1.1`) accesible vía `BIFROST_BASE_URL`.
 3. Imagen `gratiamesh-api:[VERSION]` con variables mínimas:
 
 ```bash
