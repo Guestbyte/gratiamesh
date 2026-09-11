@@ -20,6 +20,8 @@ test.describe('v2 build agents', () => {
     await page.waitForURL(/\/v2\/build\/agents\/edit\/\?id=new/);
     await expect(page.getByTestId('v2-agent-edit-name')).toBeVisible();
     await expect(page.getByTestId('v2-agent-edit-llm')).toBeVisible();
+    // Behavior fold must be open to reach the reasoning field
+    await page.getByTestId('v2-agent-edit-behavior').locator('summary').click();
     await expect(page.getByTestId('v2-agent-edit-reasoning')).toBeVisible();
     await expect(page.getByTestId('v2-agent-edit-reasoning')).toHaveValue('');
   });
@@ -27,6 +29,8 @@ test.describe('v2 build agents', () => {
   test('editor page shows data contracts and glossary pickers', async ({ page }) => {
     await page.getByTestId('v2-agents-new').click();
     await page.waitForURL(/\/v2\/build\/agents\/edit\/\?id=new/);
+    // Open Knowledge fold to reach data products / glossary pickers
+    await page.getByTestId('v2-agent-edit-knowledge').locator('summary').click();
     const picker = page.getByTestId('v2-agent-edit-data-products');
     await expect(picker).toBeVisible();
     await expect(picker).toContainText(/certified data product|data product/i);
@@ -43,6 +47,8 @@ test.describe('v2 build agents', () => {
     await row.getByTestId('v2-agents-edit').click();
     await page.waitForURL(/\/v2\/build\/agents\/edit\/\?id=/);
     await expect(page.getByTestId('v2-agent-edit-name')).toHaveValue(name);
+    // Behavior fold must be open to reach the reasoning field
+    await page.getByTestId('v2-agent-edit-behavior').locator('summary').click();
     await expect(page.getByTestId('v2-agent-edit-reasoning')).toBeVisible();
   });
 
