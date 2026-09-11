@@ -3,7 +3,6 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
-	"strings"
 
 	"gratia/internal/db"
 
@@ -12,14 +11,15 @@ import (
 )
 
 // llmResponse serializes gratia.llms rows with extra as JSON object (not base64 []byte).
+// Since migration 00094 the LLM never carries a secret; has_credential reflects
+// whether its provider has a usable shared credential (gratia.llm_providers).
 type llmResponse struct {
 	ID              uuid.UUID          `json:"id"`
 	Name            string             `json:"name"`
 	Provider        string             `json:"provider"`
 	ModelName       string             `json:"modelName"`
 	BaseURL         pgtype.Text        `json:"baseURL"`
-	APIKey          pgtype.Text        `json:"apiKey"`
-	HasAPIKey       bool               `json:"has_api_key"`
+	HasCredential   bool               `json:"has_credential"`
 	Enabled         bool               `json:"enabled"`
 	MaxInputTokens  pgtype.Int4        `json:"maxInputTokens"`
 	MaxOutputTokens pgtype.Int4        `json:"maxOutputTokens"`
@@ -35,10 +35,6 @@ type llmResponse struct {
 	CanDelete       bool               `json:"can_delete,omitempty"`
 }
 
-func llmHasStoredAPIKey(l db.GratiaLLM) bool {
-	return l.APIKey.Valid && strings.TrimSpace(l.APIKey.String) != ""
-}
-
 func newLLMResponse(l db.GratiaLLM) llmResponse {
 	r := llmResponse{
 		ID:              l.ID,
@@ -46,7 +42,7 @@ func newLLMResponse(l db.GratiaLLM) llmResponse {
 		Provider:        l.Provider,
 		ModelName:       l.ModelName,
 		BaseURL:         l.BaseURL,
-		HasAPIKey:       llmHasStoredAPIKey(l),
+		HasCredential:   llmHasCredentialCached(l),
 		Enabled:         l.Enabled,
 		MaxInputTokens:  l.MaxInputTokens,
 		MaxOutputTokens: l.MaxOutputTokens,
@@ -61,6 +57,12 @@ func newLLMResponse(l db.GratiaLLM) llmResponse {
 		r.Extra = json.RawMessage(l.Extra)
 	}
 	return r
+}
+
+// llmHasCredentialCached checks the provider credential. DB errors are
+// treated as "no credential" so list rendering degrades gracefully.
+func llmHasCredentialCached(l db.GratiaLLM) bool {
+	return llmgatewayProviderHasCredential(l.Provider)
 }
 
 func writeLLMJSON(w http.ResponseWriter, status int, llm db.GratiaLLM) {

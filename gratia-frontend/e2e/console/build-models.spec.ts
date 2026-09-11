@@ -23,7 +23,7 @@ test.describe('v2 build models', () => {
     await expect(page.getByTestId('v2-models-form-reasoning')).toHaveValue('');
   });
 
-  test('create form requires api key and posts reasoning_effort to the LLM API', async ({ page }) => {
+  test('create form requires provider credential and posts reasoning_effort to the LLM API', async ({ page }) => {
     test.setTimeout(60_000);
     const name = `v2-model-${Date.now()}`;
     await page.getByTestId('v2-models-new').click();
@@ -32,16 +32,19 @@ test.describe('v2 build models', () => {
     await page.getByTestId('v2-models-form-model-name').fill('gpt-4o-test');
     await page.getByTestId('v2-models-form-reasoning').selectOption('medium');
 
-    // Sin API key, el front debe bloquear el envío.
+    // Los secrets viven solo en llm_providers (migración 00094): si el
+    // provider seleccionado no tiene credencial compartida, el front
+    // bloquea el envío.
     await page.getByTestId('v2-models-save').click();
-    await expect(page.getByText('An API key is required to create a model.')).toBeVisible();
+    await expect(
+      page.getByText('This provider has no active credential; create it on the Providers tab first.'),
+    ).toBeVisible();
 
     // Assert the POST is issued; Bifrost sync may keep the response open for a long time.
     const createReq = page.waitForRequest(
       (r) => r.url().includes('/api/v1/llm') && r.method() === 'POST',
     );
-    await page.getByTestId('v2-models-form-api-key').fill('sk-' + Date.now());
-    await expect(page.getByTestId('v2-models-form-api-key')).not.toHaveValue('');
+    await page.getByTestId('v2-models-form-provider').selectOption({ label: 'openrouter' });
     await page.getByTestId('v2-models-save').click();
     const req = await createReq;
     expect(req).toBeTruthy();

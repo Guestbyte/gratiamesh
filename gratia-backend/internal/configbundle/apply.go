@@ -187,12 +187,13 @@ func applyLLMs(ctx context.Context, q *db.Queries, defs []LLMDef, mode SecretsMo
 	for _, d := range defs {
 		extra := mapJSON(d.Extra)
 		quota := mapJSON(d.TokenQuota)
+		// Since migration 00094 llms carry no secrets: d.APIKey (legacy
+		// bundles) is ignored; the provider credential owns the key.
 		params := db.CreateLLMParams{
 			Name:            d.Name,
 			Provider:        d.Provider,
 			ModelName:       d.ModelName,
 			BaseURL:         textOrNull(d.BaseURL),
-			APIKey:          textOrNull(d.APIKey),
 			Enabled:         d.Enabled,
 			Extra:           extra,
 			TokenQuota:      quota,
@@ -209,9 +210,6 @@ func applyLLMs(ctx context.Context, q *db.Queries, defs []LLMDef, mode SecretsMo
 		}
 		existing, err := q.GetLLMByName(ctx, d.Name)
 		if err == pgx.ErrNoRows {
-			if mode == SecretsOmit {
-				params.APIKey = pgtype.Text{}
-			}
 			if _, err := q.CreateLLM(ctx, params); err != nil {
 				return fmt.Errorf("create llm %s: %w", d.Name, err)
 			}
@@ -226,7 +224,6 @@ func applyLLMs(ctx context.Context, q *db.Queries, defs []LLMDef, mode SecretsMo
 			Provider:        params.Provider,
 			ModelName:       params.ModelName,
 			BaseURL:         params.BaseURL,
-			APIKey:          params.APIKey,
 			Enabled:         params.Enabled,
 			MaxInputTokens:  params.MaxInputTokens,
 			MaxOutputTokens: params.MaxOutputTokens,
@@ -234,9 +231,6 @@ func applyLLMs(ctx context.Context, q *db.Queries, defs []LLMDef, mode SecretsMo
 			Extra:           params.Extra,
 			TokenQuota:      params.TokenQuota,
 			ReasoningEffort: params.ReasoningEffort,
-		}
-		if mode == SecretsOmit || d.APIKey == "" {
-			up.APIKey = existing.APIKey
 		}
 		if _, err := q.UpdateLLM(ctx, up); err != nil {
 			return fmt.Errorf("update llm %s: %w", d.Name, err)

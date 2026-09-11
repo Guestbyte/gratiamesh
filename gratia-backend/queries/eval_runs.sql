@@ -32,6 +32,13 @@ SET status = 'running',
 WHERE id = $1
 RETURNING *;
 
+-- name: SetEvalRunTargetAgentVersion :one
+-- Agent versioning stamp (docs/PLAN_AGENT_VERSIONING.md §6).
+UPDATE gratia.eval_runs
+SET target_agent_version = $2
+WHERE id = $1
+RETURNING *;
+
 -- name: AttachEvalRunJobID :one
 UPDATE gratia.eval_runs
 SET job_id = $2
