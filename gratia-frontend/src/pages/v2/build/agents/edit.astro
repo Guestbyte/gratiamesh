@@ -31,6 +31,13 @@ export const prerender = true;
             x-text="editingAgentIndicator"></span>
           <span class="g2-aedit__dirty-badge" x-show="dirty" x-cloak
             x-text="t('agentEdit.unsaved', 'Unsaved changes')"></span>
+          <!-- Versioning badges: live version + draft state (plan §7 UI) -->
+          <span class="g2-badge g2-badge--neutral g2-aedit__version-badge" x-show="editing && liveVersion > 0"
+            x-cloak data-testid="v2-agent-edit-live-version"
+            x-text="t('agents.versionN', 'v{n} live').replace('{n}', String(liveVersion))"></span>
+          <span class="g2-aedit__draft-badge" x-show="editing && hasPendingDraft" x-cloak
+            data-testid="v2-agent-edit-draft-badge"
+            x-text="t('agents.draftPending', 'Draft pending')"></span>
         </div>
         <p class="g2-page__sub" x-show="!editing" x-text="t('agentEdit.subtitleNew', 'Define identity, model binding, knowledge, tools and budgets. The URL updates to the agent id after creation.')"></p>
       </div>
@@ -468,6 +475,50 @@ export const prerender = true;
           </div>
         </div>
 
+        <!-- Version history (entering-live snapshots; plan §7) -->
+        <details class="g2-aedit__side-sec g2-aedit__side-details" x-show="editing" x-cloak
+          data-testid="v2-agent-edit-versions">
+          <summary class="g2-aedit__side-title">
+            <span x-text="t('agents.versions', 'Versions')"></span>
+            <span class="g2-aedit__side-count" x-show="versions.length"
+              x-text="versions.length"></span>
+          </summary>
+          <div class="g2-aedit__side-body" data-testid="v2-agent-edit-versions-list">
+            <p class="g2-field__hint" x-text="t('agents.versionsHint', 'Every publish or restore snapshots the config that enters live. Direct saves keep the current version snapshot up to date.')"></p>
+            <template x-for="v in versions" :key="v.id">
+              <div class="g2-aedit__version-row" :class="isLiveVersion(v) ? 'g2-aedit__version-row--live' : ''"
+                :data-testid="'v2-agent-edit-version-' + v.versionNumber">
+                <div class="g2-aedit__version-main">
+                  <span class="g2-aedit__version-n" x-text="'v' + v.versionNumber"></span>
+                  <span class="g2-badge g2-badge--neutral" x-show="isLiveVersion(v)"
+                    x-text="t('agents.live', 'live')"></span>
+                  <span class="g2-field__hint" x-text="versionLabel(v)"></span>
+                </div>
+                <span class="g2-aedit__version-evals" x-show="versionEvalLabel(v)"
+                  :title="t('agents.versionEvalsHint', 'Eval runs that served this version · avg pass rate')"
+                  x-text="versionEvalLabel(v)"></span>
+                <div class="g2-aedit__version-actions">
+                  <button type="button" class="g2-btn g2-btn--sm" @click="showVersionDetail(v)"
+                    x-text="t('agents.view', 'View')"></button>
+                  <button type="button" class="g2-btn g2-btn--sm" x-show="!isLiveVersion(v)"
+                    :disabled="publishing" data-testid="v2-agent-edit-restore"
+                    @click="restoreVersion(v)" x-text="t('agents.restore', 'Restore')"></button>
+                </div>
+              </div>
+            </template>
+            <p class="g2-field__hint" x-show="!versions.length && !versionsLoading"
+              x-text="t('agents.noVersions', 'No versions yet.')"></p>
+            <div class="g2-aedit__draft-actions" x-show="hasPendingDraft" x-cloak>
+              <button type="button" class="g2-btn g2-btn--sm g2-btn--primary" :disabled="publishing"
+                data-testid="v2-agent-edit-publish" @click="publishDraft()"
+                x-text="t('agents.publishNow', 'Publish')"></button>
+              <button type="button" class="g2-btn g2-btn--sm g2-btn--ghost" :disabled="publishing"
+                data-testid="v2-agent-edit-discard-draft" @click="discardDraft()"
+                x-text="t('agents.discardDraft', 'Discard draft')"></button>
+            </div>
+          </div>
+        </details>
+
         <!-- Alert rules (solo lectura) -->
         <details class="g2-aedit__side-sec g2-aedit__side-details" x-show="editing" x-cloak data-testid="v2-agent-edit-alertrules">
           <summary class="g2-aedit__side-title" x-text="t('alertRules.resourceRules', 'Alert rules')"></summary>
@@ -509,6 +560,17 @@ export const prerender = true;
     .g2-aedit__side-btns { display: flex; justify-content: flex-end; gap: 0.4rem; }
     .g2-aedit__danger { border-color: color-mix(in srgb, var(--g2-danger) 35%, var(--g2-border)); }
     .g2-aedit__danger .g2-aedit__side-title { color: var(--g2-danger); }
+    /* Versioning (plan §7): badges + version rows */
+    .g2-aedit__version-badge { background: color-mix(in srgb, var(--g2-brand, #7c6a54) 14%, transparent); }
+    .g2-aedit__draft-badge { font-size: 0.72rem; font-weight: 600; padding: 0.15rem 0.55rem; border-radius: 999px; background: color-mix(in srgb, var(--g2-info, #4a90d9) 15%, transparent); color: var(--g2-info, #4a90d9); }
+    .g2-aedit__side-count { margin-left: auto; font-size: 0.72rem; color: var(--g2-text-3); }
+    .g2-aedit__version-row { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.45rem 0.5rem; border: 1px solid var(--g2-border); border-radius: 0.5rem; }
+    .g2-aedit__version-row--live { border-color: color-mix(in srgb, var(--g2-brand, #7c6a54) 45%, var(--g2-border)); background: color-mix(in srgb, var(--g2-brand, #7c6a54) 6%, transparent); }
+    .g2-aedit__version-main { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+    .g2-aedit__version-n { font-weight: 700; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+    .g2-aedit__version-evals { font-size: 0.72rem; color: var(--g2-text-3); }
+    .g2-aedit__version-actions { display: flex; gap: 0.4rem; }
+    .g2-aedit__draft-actions { display: flex; gap: 0.4rem; justify-content: flex-end; padding-top: 0.35rem; border-top: 1px dashed var(--g2-border); }
     .g2-aedit__advanced { margin-bottom: 0; }
     /* Fold cards (Behavior / Knowledge / Tools / Advanced): same accordion pattern */
     .g2-aedit__fold > .g2-sec__body { padding-top: 0.85rem; }

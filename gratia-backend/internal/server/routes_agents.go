@@ -156,6 +156,8 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 		},
 	})
 
+	registerAgentVersionRoutes(s, deps, agentIDParam)
+
 	s.registerRoute(http.MethodPut, "/api/v1/agents/{id}/tools", deps.withPerm("agents.update")(http.HandlerFunc(handlers.SetAgentTools)), &docs.Route{
 		Summary:     "Asignar tools a agente",
 		Description: "Establece la lista de herramientas que un agente puede utilizar.",
