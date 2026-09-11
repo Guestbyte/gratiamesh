@@ -124,6 +124,18 @@ func (c *BifrostClient) ListModels(ctx context.Context) ([]Model, error) {
 }
 
 func (c *BifrostClient) EnsureProvider(ctx context.Context, p ProviderSpec) error {
+	// Bifrost v1.5 only instantiates its built-in provider set; any other
+	// name must be declared as a custom provider with a supported base
+	// type, otherwise every key write fails with "unsupported provider".
+	if p.CustomProviderConfig == nil && !isBifrostBuiltinProvider(p.Provider) {
+		base := p.Provider
+		if p.BaseProviderType != "" {
+			base = p.BaseProviderType
+		}
+		p.CustomProviderConfig = &CustomProviderConfig{
+			BaseProviderType: bifrostBaseProviderType(base),
+		}
+	}
 	body, err := json.Marshal(p)
 	if err != nil {
 		return fmt.Errorf("marshal provider: %w", err)

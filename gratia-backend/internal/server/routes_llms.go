@@ -175,6 +175,20 @@ func (s *Server) registerLLMRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodPost, "/api/v1/llm/providers/{id}/test", deps.withPerm("llms.update")(http.HandlerFunc(handlers.TestLLMProviderConnection)), &docs.Route{
+		Summary:     "Test LLM provider credential",
+		Description: "Runs a minimal probe through Bifrost using the provider's shared credential (no persistence).",
+		OperationID: "testLLMProvider",
+		Tags:        []string{"LLMs"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{providerIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Probe result (success true/false)", Value: &handlers.LLMTestConnectionResponse{}},
+			http.StatusNotFound:     {Description: "Not found", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
 	s.registerRoute(http.MethodGet, "/api/v1/llm", deps.withPerm("llms.read")(http.HandlerFunc(handlers.ListLLMs)), &docs.Route{
 		Summary:     "Listar LLMs",
 		Description: "Devuelve la lista de modelos de lenguaje configurados.",

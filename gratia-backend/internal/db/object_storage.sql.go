@@ -18,7 +18,7 @@ SET avatar_storage_key = NULL,
     avatar_url = NULL,
     updated_at = now()
 WHERE id = $1
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number
 `
 
 func (q *Queries) ClearAgentAvatarStorageKey(ctx context.Context, id uuid.UUID) (GratiaAgent, error) {
@@ -51,6 +51,10 @@ func (q *Queries) ClearAgentAvatarStorageKey(ctx context.Context, id uuid.UUID) 
 		&i.ReasoningEffort,
 		&i.ContextPolicy,
 		&i.EvalSuiteID,
+		&i.DraftConfig,
+		&i.DraftSavedAt,
+		&i.DraftSavedBy,
+		&i.LiveVersionNumber,
 	)
 	return i, err
 }
@@ -129,7 +133,7 @@ SET avatar_storage_key = NULL,
     avatar_url = NULL,
     updated_at = now()
 WHERE id = $1
-RETURNING id, name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at, token_quota, reasoning_effort, avatar_url, avatar_storage_key
+RETURNING id, name, provider, model_name, base_url, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at, token_quota, reasoning_effort, avatar_url, avatar_storage_key
 `
 
 func (q *Queries) ClearLLMAvatarStorageKey(ctx context.Context, id uuid.UUID) (GratiaLLM, error) {
@@ -141,7 +145,6 @@ func (q *Queries) ClearLLMAvatarStorageKey(ctx context.Context, id uuid.UUID) (G
 		&i.Provider,
 		&i.ModelName,
 		&i.BaseURL,
-		&i.APIKey,
 		&i.Enabled,
 		&i.MaxInputTokens,
 		&i.MaxOutputTokens,
@@ -344,7 +347,7 @@ SET avatar_storage_key = $2,
     avatar_url = $3,
     updated_at = now()
 WHERE id = $1
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number
 `
 
 type SetAgentAvatarStorageKeyParams struct {
@@ -383,6 +386,10 @@ func (q *Queries) SetAgentAvatarStorageKey(ctx context.Context, arg SetAgentAvat
 		&i.ReasoningEffort,
 		&i.ContextPolicy,
 		&i.EvalSuiteID,
+		&i.DraftConfig,
+		&i.DraftSavedAt,
+		&i.DraftSavedBy,
+		&i.LiveVersionNumber,
 	)
 	return i, err
 }
@@ -466,7 +473,7 @@ SET avatar_storage_key = $2,
     avatar_url = $3,
     updated_at = now()
 WHERE id = $1
-RETURNING id, name, provider, model_name, base_url, api_key, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at, token_quota, reasoning_effort, avatar_url, avatar_storage_key
+RETURNING id, name, provider, model_name, base_url, enabled, max_input_tokens, max_output_tokens, temperature, extra, created_at, updated_at, token_quota, reasoning_effort, avatar_url, avatar_storage_key
 `
 
 type SetLLMAvatarStorageKeyParams struct {
@@ -484,7 +491,6 @@ func (q *Queries) SetLLMAvatarStorageKey(ctx context.Context, arg SetLLMAvatarSt
 		&i.Provider,
 		&i.ModelName,
 		&i.BaseURL,
-		&i.APIKey,
 		&i.Enabled,
 		&i.MaxInputTokens,
 		&i.MaxOutputTokens,

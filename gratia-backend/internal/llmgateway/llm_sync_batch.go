@@ -162,7 +162,6 @@ func (c *BifrostClient) syncLLMBatch(
 	if err != nil {
 		return err
 	}
-	llm = llmWithResolvedKey(llm, resolved)
 
 	mu.Lock()
 	_, ok := ensured[provider]
@@ -180,7 +179,7 @@ func (c *BifrostClient) syncLLMBatch(
 
 	c.cleanupBifrostKeysBeforeSyncCached(ctx, llm, keysCache)
 
-	if err := c.putOrPostKey(ctx, provider, llm, modelName); err != nil {
+	if err := c.putOrPostKey(ctx, provider, llm, modelName, resolved.Value); err != nil {
 		recordSyncFailure(ctx, q, llm.ID, err)
 		return err
 	}

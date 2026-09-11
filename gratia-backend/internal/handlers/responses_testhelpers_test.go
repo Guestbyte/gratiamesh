@@ -77,11 +77,23 @@ func testUserID(t *testing.T) uuid.UUID {
 
 func createTestLLM(t *testing.T, queries *db.Queries, suffix string) db.GratiaLLM {
 	t.Helper()
+	// Secrets live on provider credentials; ensure one exists for "openai".
+	credName := "openai-test-cred"
+	if _, err := queries.GetLLMProviderByName(context.Background(), credName); err != nil {
+		if _, cerr := queries.CreateLLMProvider(context.Background(), db.CreateLLMProviderParams{
+			Name:    credName,
+			Kind:    "openai",
+			Config:  []byte("{}"),
+			Enabled: true,
+			APIKey:  pgtype.Text{String: "sk-test", Valid: true},
+		}); cerr != nil {
+			t.Fatalf("create provider credential: %v", cerr)
+		}
+	}
 	llm, err := queries.CreateLLM(context.Background(), db.CreateLLMParams{
 		Name:      "resp-test-" + suffix,
-		Provider:  "openai",
+		Provider:  credName,
 		ModelName: "gpt-4o-mini",
-		APIKey:    pgtype.Text{String: "sk-test", Valid: true},
 		Enabled:   true,
 	})
 	if err != nil {

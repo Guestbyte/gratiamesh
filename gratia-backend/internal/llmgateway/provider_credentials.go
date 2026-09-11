@@ -8,21 +8,21 @@ import (
 	"gratia/internal/db"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // ResolvedAPIKey holds the effective secret and whether it comes from llm_providers.
 type ResolvedAPIKey struct {
-	Value      string
+	Value        string
 	FromProvider bool
 	ProviderID   string
 }
 
-// ResolveLLMAPIKey returns the LLM row secret or the shared llm_providers.api_key fallback.
+// ResolveLLMAPIKey returns the shared llm_providers.api_key for the LLM's provider.
+//
+// Since migration 00094 secrets live ONLY on gratia.llm_providers; a model
+// never carries its own key. Every caller (Bifrost sync, direct upstream
+// chat, probes) resolves the credential here, by provider name.
 func ResolveLLMAPIKey(ctx context.Context, q *db.Queries, llm db.GratiaLLM) (ResolvedAPIKey, error) {
-	if llm.APIKey.Valid && strings.TrimSpace(llm.APIKey.String) != "" {
-		return ResolvedAPIKey{Value: strings.TrimSpace(llm.APIKey.String)}, nil
-	}
 	providerName := BifrostProviderName(llm.Provider)
 	if providerName == "" {
 		return ResolvedAPIKey{}, fmt.Errorf("llm %s: provider is required", llm.Name)
@@ -45,13 +45,4 @@ func ResolveLLMAPIKey(ctx context.Context, q *db.Queries, llm db.GratiaLLM) (Res
 		FromProvider: true,
 		ProviderID:   p.ID.String(),
 	}, nil
-}
-
-// llmWithResolvedKey returns a shallow copy of llm with api_key filled for Bifrost sync.
-func llmWithResolvedKey(llm db.GratiaLLM, key ResolvedAPIKey) db.GratiaLLM {
-	if key.Value == "" {
-		return llm
-	}
-	llm.APIKey = pgtype.Text{String: key.Value, Valid: true}
-	return llm
 }

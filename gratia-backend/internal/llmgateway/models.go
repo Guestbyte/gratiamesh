@@ -17,6 +17,42 @@ type ProviderSpec struct {
 	Provider                 string                 `json:"provider"`
 	NetworkConfig            map[string]interface{} `json:"network_config,omitempty"`
 	ConcurrencyAndBufferSize map[string]interface{} `json:"concurrency_and_buffer_size,omitempty"`
+	CustomProviderConfig     *CustomProviderConfig  `json:"custom_provider_config,omitempty"`
+	BaseProviderType         string                 `json:"-"`
+}
+
+// CustomProviderConfig declares a non-builtin Bifrost provider as a
+// custom provider backed by a supported base provider type (e.g. openai).
+type CustomProviderConfig struct {
+	BaseProviderType string `json:"base_provider_type"`
+}
+
+// bifrostBuiltinProviders are the provider names Bifrost v1.5 instantiates
+// natively (core/schemas/bifrost.go ModelProvider enum). Any other name
+// must be registered as a custom provider with a supported base type.
+var bifrostBuiltinProviders = map[string]struct{}{
+	"openai": {}, "anthropic": {}, "gemini": {}, "vertex": {}, "azure": {},
+	"bedrock": {}, "cohere": {}, "mistral": {}, "groq": {}, "ollama": {},
+	"s3": {}, "sgl": {}, "parasail": {}, "elevenlabs": {}, "openrouter": {},
+}
+
+// isBifrostBuiltinProvider reports whether name is natively supported by Bifrost.
+func isBifrostBuiltinProvider(name string) bool {
+	_, ok := bifrostBuiltinProviders[strings.ToLower(strings.TrimSpace(name))]
+	return ok
+}
+
+// bifrostBaseProviderType maps a provider name/kind to a Bifrost-supported
+// base provider type for custom providers. Falls back to openai (the
+// OpenAI-compatible contract used by openrouter-style gateways).
+func bifrostBaseProviderType(name string) string {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "openai", "anthropic", "gemini", "vertex", "azure", "cohere",
+		"mistral", "groq", "ollama", "openrouter", "bedrock":
+		return strings.ToLower(strings.TrimSpace(name))
+	default:
+		return "openai"
+	}
 }
 
 type ChatRequest struct {

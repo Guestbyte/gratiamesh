@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"errors"
-	"strings"
 
 	"gratia/internal/db"
 	"gratia/internal/llmgateway"
@@ -17,13 +16,16 @@ var errInvalidReasoningEffort = errors.New("invalid reasoning_effort")
 // tested without a router.
 
 // LLMRequest is the JSON body for POST/PUT /api/v1/llms.
+//
+// api_key is intentionally NOT accepted here: since migration 00094 the
+// upstream secret lives only on gratia.llm_providers (one credential per
+// provider name). Models resolve their key via llmgateway.ResolveLLMAPIKey.
 type LLMRequest struct {
 	Name            string                 `json:"name"`
 	Provider        string                 `json:"provider"`
 	ModelName       string                 `json:"model_name"`
 	Type            string                 `json:"type,omitempty"` // llm | embeddings
 	BaseURL         string                 `json:"base_url,omitempty"`
-	APIKey          string                 `json:"api_key,omitempty"`
 	Enabled         bool                   `json:"enabled"`
 	MaxInputTokens  int32                  `json:"max_input_tokens,omitempty"`
 	MaxOutputTokens int32                  `json:"max_output_tokens,omitempty"`
@@ -47,13 +49,7 @@ func (r *LLMRequest) normalizeForUpdate(existing db.GratiaLLM) {
 	if r.Provider != "" {
 		r.Provider = llmgateway.BifrostProviderName(r.Provider)
 	}
-	// Carry over the existing API key when the caller omitted it. PATCH
-	// without api_key means "don't change", not "clear the secret".
-	if strings.TrimSpace(r.APIKey) == "" {
-		if existing.APIKey.Valid && strings.TrimSpace(existing.APIKey.String) != "" {
-			r.APIKey = existing.APIKey.String
-		}
-	}
+	_ = existing // kept for signature compatibility with probe merge logic
 }
 
 // buildCreateLLMParams returns the sqlc params for a new row. extraJSON
@@ -77,7 +73,6 @@ func buildCreateLLMParams(req LLMRequest, extraJSON []byte) (db.CreateLLMParams,
 		Provider:        req.Provider,
 		ModelName:       req.ModelName,
 		BaseURL:         pgtype.Text{String: req.BaseURL, Valid: req.BaseURL != ""},
-		APIKey:          pgtype.Text{String: req.APIKey, Valid: req.APIKey != ""},
 		Enabled:         req.Enabled,
 		MaxInputTokens:  pgtype.Int4{Int32: req.MaxInputTokens, Valid: req.MaxInputTokens > 0},
 		MaxOutputTokens: pgtype.Int4{Int32: req.MaxOutputTokens, Valid: req.MaxOutputTokens > 0},
@@ -89,8 +84,6 @@ func buildCreateLLMParams(req LLMRequest, extraJSON []byte) (db.CreateLLMParams,
 }
 
 // buildUpdateLLMParams mirrors buildCreateLLMParams but adds the row id.
-// API key validity is decided by Valid: TrimSpace != "" so an explicit
-// whitespace-only key clears the secret.
 func buildUpdateLLMParams(id [16]byte, req LLMRequest, extraJSON, existingQuota []byte) (db.UpdateLLMParams, error) {
 	tq := existingQuota
 	if req.TokenQuota.Set {
@@ -110,7 +103,6 @@ func buildUpdateLLMParams(id [16]byte, req LLMRequest, extraJSON, existingQuota 
 		Provider:        req.Provider,
 		ModelName:       req.ModelName,
 		BaseURL:         pgtype.Text{String: req.BaseURL, Valid: req.BaseURL != ""},
-		APIKey:          pgtype.Text{String: req.APIKey, Valid: strings.TrimSpace(req.APIKey) != ""},
 		Enabled:         req.Enabled,
 		MaxInputTokens:  pgtype.Int4{Int32: req.MaxInputTokens, Valid: req.MaxInputTokens > 0},
 		MaxOutputTokens: pgtype.Int4{Int32: req.MaxOutputTokens, Valid: req.MaxOutputTokens > 0},
@@ -119,4 +111,10 @@ func buildUpdateLLMParams(id [16]byte, req LLMRequest, extraJSON, existingQuota 
 		TokenQuota:      tq,
 		ReasoningEffort: effort,
 	}, nil
+}
+
+// providerCredentialHint returns the error message shown when the LLM's
+// provider has no usable shared credential.
+func providerCredentialHint(provider string) string {
+	return "provider \"" + provider + "\" has no active shared credential; add one on the Providers tab (POST /api/v1/llm/providers) before creating or using this model"
 }

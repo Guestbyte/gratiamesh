@@ -305,7 +305,7 @@ export const prerender = true;
 
     <!-- Gratia shared provider credentials -->
     <div x-show="activeTab === 'providers'" x-cloak data-testid="v2-providers-panel">
-      <p class="g2-page__sub" style="margin-bottom:0.85rem" x-text="t('models.gratiaProvidersSubtitle', 'Shared upstream API keys by provider name. LLMs without their own key inherit the credential here; GratiaMesh syncs to Bifrost.')"></p>
+      <p class="g2-page__sub" style="margin-bottom:0.85rem" x-text="t('models.gratiaProvidersSubtitle', 'Shared upstream API keys by provider. LLMs always inherit the credential from their provider; GratiaMesh syncs to Bifrost.')"></p>
       <div x-show="gratiaProvidersLoading && !gratiaProviders.length" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
       <p x-show="gratiaProvidersError" class="g2-error" data-testid="v2-providers-error" x-text="gratiaProvidersError"></p>
       <div class="g2-table-wrap">
@@ -327,6 +327,7 @@ export const prerender = true;
                 <td><span class="g2-status" :class="p.enabled ? 'ok' : 'off'" x-text="p.enabled ? t('common.enabled', 'enabled') : t('common.disabled', 'disabled')"></span></td>
                 <td><span class="g2-badge" :class="p.has_api_key ? 'g2-badge--ok' : 'g2-badge--warn'" x-text="p.has_api_key ? t('models.credentialConfigured', 'Configured') : t('models.credentialMissing', 'Missing')"></span></td>
                 <td class="g2-table__td-actions">
+                  <button type="button" class="g2-icon-btn" :title="t('models.providerTest', 'Test')" :disabled="gratiaProviderTestingId === p.id" @click="testGratiaProvider(p)" data-testid="v2-providers-test">🔌</button>
                   <button type="button" class="g2-icon-btn" :title="t('common.edit', 'Edit')" @click="openGratiaProviderEdit(p)" data-testid="v2-providers-edit">✏️</button>
                   <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="deleteGratiaProvider(p)" data-testid="v2-providers-delete">🗑</button>
                 </td>
@@ -471,28 +472,6 @@ export const prerender = true;
             <label class="g2-field g2-field--span">
               <span class="g2-field__label" x-text="t('models.baseUrlOptional', 'Base URL (optional)')"></span>
               <input x-model="form.baseUrl" type="text" :placeholder="t('models.baseUrlPlaceholder', 'https://api.openai.com/v1')" class="g2-input" data-testid="v2-models-form-base-url" />
-            </label>
-            <label class="g2-field g2-field--span">
-              <span class="g2-field__label"><span x-text="t('models.apiKey', 'API key')"></span> <span x-text="editing ? '' : '*'"></span></span>
-              <div class="g2-api-wrap">
-                <input
-                  x-model="form.apiKey"
-                  :type="apiKeyVisible ? 'text' : 'password'"
-                  :placeholder="t('models.apiKeyPlaceholder', 'sk-…')"
-                  autocomplete="off"
-                  class="g2-input"
-                  data-testid="v2-models-form-api-key"
-                />
-                <button
-                  type="button"
-                  class="g2-icon-btn"
-                  :title="t('models.showHideKey', 'Show / hide API key')"
-                  @click="apiKeyVisible = !apiKeyVisible"
-                >👁</button>
-              </div>
-              <p x-show="editing" class="g2-field__hint" x-text="t('models.leaveEmpty', 'Leave empty to keep the existing key.')"></p>
-              <p x-show="!editing && providerHasSharedKey(form.provider)" class="g2-field__hint" x-text="t('models.sharedProviderKeyHint', 'Optional — this provider has a shared credential configured.')"></p>
-              <p x-show="!editing && !providerHasSharedKey(form.provider)" class="g2-field__hint" x-text="t('models.apiKeyOrProviderHint', 'Required unless you configure a shared credential on the Providers tab.')"></p>
             </label>
             <label class="g2-field">
               <span class="g2-field__label" x-text="t('models.maxInput', 'Max input')"></span>
