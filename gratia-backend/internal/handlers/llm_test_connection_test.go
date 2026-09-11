@@ -7,7 +7,7 @@ import (
 )
 
 func TestMergeLLMForProbe_validation(t *testing.T) {
-	_, _, err := mergeLLMForProbe(t.Context(), nil, LLMTestConnectionRequest{})
+	_, err := mergeLLMForProbe(t.Context(), nil, LLMTestConnectionRequest{})
 	if err == nil {
 		t.Fatal("expected error for empty request")
 	}

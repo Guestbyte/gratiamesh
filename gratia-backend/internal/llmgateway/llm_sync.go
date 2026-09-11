@@ -72,12 +72,12 @@ func (c *BifrostClient) SyncLLM(ctx context.Context, q *db.Queries, llm db.Grati
 	if modelName == "" {
 		return fmt.Errorf("llm %s: model_name is required", llm.Name)
 	}
-	if !llm.APIKey.Valid || strings.TrimSpace(llm.APIKey.String) == "" {
-		resolved, err := ResolveLLMAPIKey(ctx, q, llm)
-		if err != nil {
-			return err
-		}
-		llm = llmWithResolvedKey(llm, resolved)
+	// Secrets live on gratia.llm_providers since migration 00094. Always
+	// resolve the shared provider credential before pushing the key upstream.
+	apiKey, err := resolveProviderKeyForSync(ctx, q, llm)
+	if err != nil {
+		recordSyncFailure(ctx, q, llm.ID, err)
+		return err
 	}
 
 	spec := providerSpecFromLLM(llm)
@@ -88,7 +88,7 @@ func (c *BifrostClient) SyncLLM(ctx context.Context, q *db.Queries, llm db.Grati
 
 	c.cleanupBifrostKeysBeforeSync(ctx, llm)
 
-	if err := c.putOrPostKey(ctx, provider, llm, modelName); err != nil {
+	if err := c.putOrPostKey(ctx, provider, llm, modelName, apiKey); err != nil {
 		recordSyncFailure(ctx, q, llm.ID, err)
 		return err
 	}
@@ -108,12 +108,12 @@ func (c *BifrostClient) SyncLLM(ctx context.Context, q *db.Queries, llm db.Grati
 //
 // Bifrost expects "value" to be {value, env_var, from_env}, not a plain
 // string (see v2/README.md "Bifrost upstream contract").
-func (c *BifrostClient) putOrPostKey(ctx context.Context, provider string, llm db.GratiaLLM, modelName string) error {
+func (c *BifrostClient) putOrPostKey(ctx context.Context, provider string, llm db.GratiaLLM, modelName, apiKey string) error {
 	keyBody, err := json.Marshal(map[string]interface{}{
 		"id":   llm.ID.String(),
 		"name": bifrostKeyName(llm),
 		"value": map[string]interface{}{
-			"value":    strings.TrimSpace(llm.APIKey.String),
+			"value":    apiKey,
 			"env_var":  "",
 			"from_env": false,
 		},
@@ -191,6 +191,16 @@ func recordSyncFailure(ctx context.Context, q *db.Queries, id [16]byte, err erro
 		SyncStatus:   "failed",
 		ErrorMessage: pgtype.Text{String: err.Error(), Valid: true},
 	})
+}
+
+// resolveProviderKeyForSync fetches the shared credential secret for the
+// LLM's provider. Returns the trimmed key or a resolution error.
+func resolveProviderKeyForSync(ctx context.Context, q *db.Queries, llm db.GratiaLLM) (string, error) {
+	resolved, err := ResolveLLMAPIKey(ctx, q, llm)
+	if err != nil {
+		return "", err
+	}
+	return resolved.Value, nil
 }
 
 

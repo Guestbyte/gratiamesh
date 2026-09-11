@@ -11,19 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestLLMWithResolvedKey(t *testing.T) {
-	llm := db.GratiaLLM{Name: "test"}
-	got := llmWithResolvedKey(llm, ResolvedAPIKey{Value: "secret"})
-	require.True(t, got.APIKey.Valid)
-	require.Equal(t, "secret", got.APIKey.String)
-}
-
-func TestLLMWithResolvedKeyEmpty(t *testing.T) {
-	llm := db.GratiaLLM{Name: "test", APIKey: pgtype.Text{String: "keep", Valid: true}}
-	got := llmWithResolvedKey(llm, ResolvedAPIKey{})
-	require.Equal(t, "keep", got.APIKey.String)
-}
-
 func TestResolveLLMAPIKeyFromProvider(t *testing.T) {
 	q, ctx := setupTestDB(t)
 	name := fmt.Sprintf("cred-test-%d", time.Now().UnixNano())
@@ -46,4 +33,30 @@ func TestResolveLLMAPIKeyFromProvider(t *testing.T) {
 	if got.Value != "sk-shared" || !got.FromProvider {
 		t.Fatalf("got=%+v", got)
 	}
+}
+
+func TestResolveLLMAPIKeyDisabledProvider(t *testing.T) {
+	q, ctx := setupTestDB(t)
+	name := fmt.Sprintf("cred-disabled-%d", time.Now().UnixNano())
+	provider, err := q.CreateLLMProvider(ctx, db.CreateLLMProviderParams{
+		Name:    name,
+		Kind:    "openrouter",
+		Config:  []byte("{}"),
+		Enabled: false,
+		APIKey:  pgtype.Text{String: "sk-shared", Valid: true},
+	})
+	require.NoError(t, err)
+	cleanupProvider(t, q, provider.ID)
+
+	_, err = ResolveLLMAPIKey(ctx, q, db.GratiaLLM{Name: "child", Provider: name})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "disabled")
+}
+
+func TestResolveLLMAPIKeyNoCredential(t *testing.T) {
+	q, ctx := setupTestDB(t)
+	name := fmt.Sprintf("cred-missing-%d", time.Now().UnixNano())
+	_, err := ResolveLLMAPIKey(ctx, q, db.GratiaLLM{Name: "child", Provider: name})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "no shared provider credential")
 }

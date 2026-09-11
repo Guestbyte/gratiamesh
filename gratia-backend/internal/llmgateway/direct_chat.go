@@ -17,11 +17,14 @@ const defaultOpenRouterBase = "https://openrouter.ai/api/v1"
 
 // DirectChatCompletions calls the LLM upstream directly with the prepared OpenAI body.
 // Used when Bifrost drops provider-specific response fields (e.g. OpenRouter message.images).
+// The secret is resolved from the shared provider credential (gratia.llm_providers).
 func DirectChatCompletions(ctx context.Context, llm db.GratiaLLM, upstreamBody []byte) ([]byte, int, error) {
-	apiKey := strings.TrimSpace(llm.APIKey.String)
-	if !llm.APIKey.Valid || apiKey == "" {
-		return nil, 0, fmt.Errorf("LLM has no api_key for direct upstream call")
+	queries := db.New(db.Pool)
+	resolved, err := ResolveLLMAPIKey(ctx, queries, llm)
+	if err != nil {
+		return nil, 0, err
 	}
+	apiKey := resolved.Value
 
 	var payload map[string]interface{}
 	if err := json.Unmarshal(upstreamBody, &payload); err != nil {
