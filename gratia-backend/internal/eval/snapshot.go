@@ -20,6 +20,10 @@ func BuildTargetSnapshot(agent db.GratiaAgent) []byte {
 	if agent.SystemPrompt.Valid {
 		snap["system_prompt"] = agent.SystemPrompt.String
 	}
+	// Agent versioning stamp (plan §6): which entering-live version served.
+	if agent.LiveVersionNumber > 0 {
+		snap["target_agent_version"] = agent.LiveVersionNumber
+	}
 	b, _ := json.Marshal(snap)
 	return b
 }
@@ -53,4 +57,27 @@ func SystemPromptFromSnapshot(snapshot []byte) (string, bool) {
 		return "", false
 	}
 	return v, true
+}
+
+// AgentVersionFromSnapshot reads optional target_agent_version (int) from a
+// run target_snapshot (agent versioning stamp, plan §6).
+func AgentVersionFromSnapshot(snapshot []byte) (int32, bool) {
+	if len(snapshot) == 0 {
+		return 0, false
+	}
+	var m map[string]any
+	if err := json.Unmarshal(snapshot, &m); err != nil {
+		return 0, false
+	}
+	switch v := m["target_agent_version"].(type) {
+	case float64:
+		if v > 0 {
+			return int32(v), true
+		}
+	case json.Number:
+		if n, err := v.Int64(); err == nil && n > 0 {
+			return int32(n), true
+		}
+	}
+	return 0, false
 }

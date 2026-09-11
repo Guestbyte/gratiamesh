@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"gratia/internal/agentversions"
 	"gratia/internal/db"
 	"gratia/internal/eval"
 
@@ -119,6 +120,11 @@ func Accept(ctx context.Context, q *db.Queries, improveID uuid.UUID, opt AcceptO
 		})
 		if uerr != nil {
 			return out, fmt.Errorf("update agent system_prompt: %w", uerr)
+		}
+		// Prompt accept publishes: record a new agent version (entering-live)
+		// so eval stamping and history reflect the promoted prompt.
+		if verr := recordPromptImproveVersion(ctx, q, agent.ID, prompt, opt.CreatedBy); verr != nil {
+			return out, fmt.Errorf("record agent version: %w", verr)
 		}
 	case eval.TargetKindLLM:
 		ov := map[string]any{}
@@ -244,4 +250,36 @@ func ResolveAcceptPrompt(job db.GratiaEvalPromptImproveJob, opt AcceptOptions) (
 // ResolveAcceptRunID is exported for unit tests.
 func ResolveAcceptRunID(job db.GratiaEvalPromptImproveJob, cycleIdx *int) uuid.UUID {
 	return resolveAcceptRunID(job, cycleIdx)
+}
+
+// recordPromptImproveVersion creates the next agent version (source
+// prompt_improve) after a prompt accept mutated the live system_prompt.
+// Best effort on missing history rows: versioning errors do not fail the
+// accept (the prompt was already applied).
+func recordPromptImproveVersion(ctx context.Context, q *db.Queries, agentID uuid.UUID, prompt string, createdBy uuid.NullUUID) error {
+	agent, err := q.GetAgentByID(ctx, agentID)
+	if err != nil {
+		return err
+	}
+	next := agent.LiveVersionNumber + 1
+	snap := agentversions.SnapshotFromAgent(agent)
+	notes := "prompt-improve accept"
+	if agent.SystemPrompt.Valid {
+		notes = "prompt-improve accept (new system_prompt)"
+	}
+	if _, err := q.CreateAgentVersion(ctx, db.CreateAgentVersionParams{
+		AgentID:        agentID,
+		VersionNumber:  next,
+		ConfigSnapshot: agentversions.Marshal(snap),
+		Source:         agentversions.SourcePromptImprove,
+		Notes:          pgtype.Text{String: notes, Valid: notes != ""},
+		CreatedBy:      createdBy,
+	}); err != nil {
+		return err
+	}
+	_, err = q.SetAgentLiveVersionNumber(ctx, db.SetAgentLiveVersionNumberParams{
+		ID:                agentID,
+		LiveVersionNumber: next,
+	})
+	return err
 }
