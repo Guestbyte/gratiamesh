@@ -26,7 +26,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 |------|-----------|-------|
 | HTTP router | `go-chi/chi/v5` | middleware estándar, SSE transparente |
 | Orquestación IA | `cloudwego/eino` | DAG, ReAct, streaming, memoria PG |
-| LLM Gateway | **Bifrost OSS** (`maximhq/bifrost:v1.5.0`) | proxy OpenAI-compatible, multi-provider, PG compartido |
+| LLM Gateway | **Bifrost OSS** (`maximhq/bifrost:v2.1.1`) | proxy OpenAI-compatible, multi-provider, PG compartido |
 | DB driver | `pgx/v5` | + `sqlc` para CRUD y `pgx` puro para vectoriales |
 | Vector search | `pgvector` + `pg_trgm` + RRF | fusión en una sola CTE PostgreSQL |
 | Migraciones | `pressly/goose` v3 | embebidas en binario; corren al arrancar |

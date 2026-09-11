@@ -32,7 +32,6 @@ func actionCreateLLM(ctx context.Context, queries *db.Queries, args json.RawMess
 		ModelName       string                 `json:"model_name"`
 		Type            string                 `json:"type"`
 		BaseURL         string                 `json:"base_url"`
-		APIKey          string                 `json:"api_key"`
 		Enabled         *bool                  `json:"enabled"`
 		MaxInputTokens  int32                  `json:"max_input_tokens"`
 		MaxOutputTokens int32                  `json:"max_output_tokens"`
@@ -49,15 +48,13 @@ func actionCreateLLM(ctx context.Context, queries *db.Queries, args json.RawMess
 	name := strings.TrimSpace(params.Name)
 	provider := strings.TrimSpace(params.Provider)
 	model := strings.TrimSpace(params.ModelName)
-	apiKey := strings.TrimSpace(params.APIKey)
 	if name == "" || provider == "" || model == "" {
 		return "", fmt.Errorf("name, provider and model_name are required")
 	}
 	provider = llmgateway.BifrostProviderName(provider)
-	if apiKey == "" {
-		if _, err := llmgateway.ResolveLLMAPIKey(ctx, queries, db.GratiaLLM{Name: name, Provider: provider}); err != nil {
-			return "", fmt.Errorf("api_key is required (or configure shared credential on llm provider)")
-		}
+	// Key lives on the provider credential; model creation requires it.
+	if _, err := llmgateway.ResolveLLMAPIKey(ctx, queries, db.GratiaLLM{Name: name, Provider: provider}); err != nil {
+		return "", fmt.Errorf("provider %q has no active shared credential; create it first (llm providers create)", provider)
 	}
 	enabled := true
 	if params.Enabled != nil {
@@ -72,7 +69,6 @@ func actionCreateLLM(ctx context.Context, queries *db.Queries, args json.RawMess
 		Provider:        provider,
 		ModelName:       model,
 		BaseURL:         pgText(params.BaseURL),
-		APIKey:          pgText(apiKey),
 		Enabled:         enabled,
 		MaxInputTokens:  pgInt4(params.MaxInputTokens),
 		MaxOutputTokens: pgInt4(params.MaxOutputTokens),
@@ -111,7 +107,6 @@ func actionUpdateLLM(ctx context.Context, queries *db.Queries, args json.RawMess
 		ModelName       *string                `json:"model_name"`
 		Type            *string                `json:"type"`
 		BaseURL         *string                `json:"base_url"`
-		APIKey          *string                `json:"api_key"`
 		Enabled         *bool                  `json:"enabled"`
 		MaxInputTokens  *int32                 `json:"max_input_tokens"`
 		MaxOutputTokens *int32                 `json:"max_output_tokens"`
@@ -150,10 +145,6 @@ func actionUpdateLLM(ctx context.Context, queries *db.Queries, args json.RawMess
 	if params.BaseURL != nil {
 		baseURL = pgText(*params.BaseURL)
 	}
-	apiKey := existing.APIKey
-	if params.APIKey != nil && strings.TrimSpace(*params.APIKey) != "" {
-		apiKey = pgText(strings.TrimSpace(*params.APIKey))
-	}
 	enabled := existing.Enabled
 	if params.Enabled != nil {
 		enabled = *params.Enabled
@@ -188,7 +179,6 @@ func actionUpdateLLM(ctx context.Context, queries *db.Queries, args json.RawMess
 		Provider:        provider,
 		ModelName:       model,
 		BaseURL:         baseURL,
-		APIKey:          apiKey,
 		Enabled:         enabled,
 		MaxInputTokens:  maxIn,
 		MaxOutputTokens: maxOut,
@@ -270,7 +260,6 @@ func llmSummary(llm db.GratiaLLM) map[string]interface{} {
 		"provider":  llm.Provider,
 		"modelName": llm.ModelName,
 		"enabled":   llm.Enabled,
-		"hasApiKey": llm.APIKey.Valid && llm.APIKey.String != "",
 		"type":      llmutil.TypeFromExtra(llm.Extra),
 	}
 	if llm.BaseURL.Valid && llm.BaseURL.String != "" {

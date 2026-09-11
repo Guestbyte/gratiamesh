@@ -92,6 +92,7 @@ document.addEventListener('alpine:init', () => {
     gratiaProviderModalOpen: false,
     gratiaProviderEditing: false,
     gratiaProviderEditingId: '',
+    gratiaProviderTestingId: '',
     gratiaProviderForm: { name: '', kind: '', apiKey: '', enabled: true },
     gratiaProviderFormError: '',
     providersLoading: false,
@@ -130,7 +131,6 @@ document.addEventListener('alpine:init', () => {
     editing: false,
     duplicating: false,
     editingId: '',
-    apiKeyVisible: false,
     testResult: null,
     error: '',
     // Avatar state (edit-only field), same pattern as agents.js.
@@ -143,7 +143,7 @@ document.addEventListener('alpine:init', () => {
     refs: null,
     usageStats: {},
     usageRequests: [],
-    form: { type: 'llm', name: '', provider: '', modelName: '', baseUrl: '', apiKey: '', maxInput: '', maxOutput: '', temperature: '', reasoningEffort: '', enabled: true, hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
+    form: { type: 'llm', name: '', provider: '', modelName: '', baseUrl: '', maxInput: '', maxOutput: '', temperature: '', reasoningEffort: '', enabled: true, hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
     get refsAgents() { return (this.refs && this.refs.agents) || []; },
     get refsKnowledge() { return (this.refs && this.refs.knowledge) || []; },
     get refsCountLabel() {
@@ -404,6 +404,42 @@ document.addEventListener('alpine:init', () => {
       }
     },
 
+    async testGratiaProvider(p) {
+      if (!p || !p.id || this.gratiaProviderTestingId) return;
+      this.gratiaProviderTestingId = p.id;
+      try {
+        const res = await fetch('/api/v1/llm/providers/' + encodeURIComponent(p.id) + '/test', {
+          method: 'POST',
+          credentials: 'include',
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (window.gmToast) {
+            window.gmToast({
+              message: data.error || this.t('models.providerTestFailed', 'Connection test failed.'),
+              type: 'error',
+            });
+          }
+          return;
+        }
+        if (window.gmToast) {
+          const ok = !!data.success;
+          window.gmToast({
+            message: ok
+              ? this.t('models.providerTestOk', 'Connection OK — credential is valid.')
+              : this.t('models.providerTestInvalid', 'Connection failed: {detail}', { detail: data.error || 'unknown error' }),
+            type: ok ? 'success' : 'warn',
+          });
+        }
+      } catch (_e) {
+        if (window.gmToast) {
+          window.gmToast({ message: this.t('models.providerTestFailed', 'Connection test failed.'), type: 'error' });
+        }
+      } finally {
+        this.gratiaProviderTestingId = '';
+      }
+    },
+
     async deleteGratiaProvider(p) {
       if (!p || !p.id) return;
       const ok = await window.gmConfirm({
@@ -493,7 +529,6 @@ document.addEventListener('alpine:init', () => {
         provider: entry.provider || '',
         modelName: entry.provider_model_id || '',
         baseUrl: '',
-        apiKey: '',
         maxInput: entry.context_length ? String(entry.context_length) : '',
         maxOutput: '',
         temperature: '',
@@ -505,7 +540,6 @@ document.addEventListener('alpine:init', () => {
         tqPeriodDays: '30',
         tqTimezone: 'UTC',
       };
-      this.apiKeyVisible = false;
       this.error = '';
       this.testResult = null;
       this.refs = null;
@@ -513,8 +547,8 @@ document.addEventListener('alpine:init', () => {
       this.loadGratiaProviders();
       this.activeTab = 'models';
       this.modalOpen = true;
-      if (window.gmToast && this.providerHasSharedKey(entry.provider)) {
-        window.gmToast({ message: this.t('models.sharedProviderKeyHint', 'Optional — this provider has a shared credential configured.'), type: 'info' });
+      if (window.gmToast && !this.providerHasSharedKey(entry.provider)) {
+        window.gmToast({ message: this.t('models.missingProviderCredentialHint', 'This provider has no credential yet — add its API key on the Providers tab before saving.'), type: 'warn' });
       }
     },
 
@@ -696,7 +730,7 @@ document.addEventListener('alpine:init', () => {
       };
     },
     blankForm() {
-      return { type: 'llm', name: '', provider: '', modelName: '', baseUrl: '', apiKey: '', maxInput: '', maxOutput: '', temperature: '', reasoningEffort: '', enabled: true, hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
+      return { type: 'llm', name: '', provider: '', modelName: '', baseUrl: '', maxInput: '', maxOutput: '', temperature: '', reasoningEffort: '', enabled: true, hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
     },
     openCreate() {
       this.editing = false;
@@ -704,7 +738,6 @@ document.addEventListener('alpine:init', () => {
       this.editingId = '';
       this.form = this.blankForm();
       this.resetAvatarState();
-      this.apiKeyVisible = false;
       this.error = '';
       this.testResult = null;
       this.refs = null;
@@ -727,7 +760,6 @@ document.addEventListener('alpine:init', () => {
         provider: m.provider || '',
         modelName: this.modelName(m),
         baseUrl: pgText(m.baseURL ?? m.base_url),
-        apiKey: '',
         maxInput: pgInt(m.maxInputTokens ?? m.max_input_tokens) || '',
         maxOutput: pgInt(m.maxOutputTokens ?? m.max_output_tokens) || '',
         temperature: pgFloat(m.temperature) || '',
@@ -735,7 +767,6 @@ document.addEventListener('alpine:init', () => {
         enabled: pgBool(m.enabled) !== false,
         ...this.tqFields(m),
       };
-      this.apiKeyVisible = false;
       this.error = '';
       this.testResult = null;
       this.loadProviders();
@@ -755,7 +786,6 @@ document.addEventListener('alpine:init', () => {
         provider: m.provider || '',
         modelName: this.modelName(m),
         baseUrl: pgText(m.baseURL ?? m.base_url),
-        apiKey: '',
         maxInput: pgInt(m.maxInputTokens ?? m.max_input_tokens) || '',
         maxOutput: pgInt(m.maxOutputTokens ?? m.max_output_tokens) || '',
         temperature: pgFloat(m.temperature) || '',
@@ -763,7 +793,6 @@ document.addEventListener('alpine:init', () => {
         enabled: pgBool(m.enabled) !== false,
         ...this.tqFields(m),
       };
-      this.apiKeyVisible = false;
       this.error = '';
       this.testResult = null;
       this.refs = null;
@@ -828,8 +857,6 @@ document.addEventListener('alpine:init', () => {
       else body.reasoning_effort = '';
       const baseUrl = p.baseUrl.trim();
       if (baseUrl) body.base_url = baseUrl;
-      const apiKey = p.apiKey.trim();
-      if (apiKey) body.api_key = apiKey;
       if (p.hasTokenQuota) {
         const tq = {};
         const tl = parseInt(p.tqLimit, 10);
@@ -853,8 +880,8 @@ document.addEventListener('alpine:init', () => {
         this.error = 'Name, provider and model name are required.';
         return;
       }
-      if (!this.editing && !this.form.apiKey.trim() && !this.providerHasSharedKey(this.form.provider)) {
-        this.error = this.t('models.apiKeyRequired', 'An API key is required to create a model.');
+      if (!this.providerHasSharedKey(this.form.provider)) {
+        this.error = this.t('models.providerCredentialRequired', 'This provider has no active credential; create it on the Providers tab first.');
         return;
       }
       this.saving = true;
@@ -908,8 +935,6 @@ document.addEventListener('alpine:init', () => {
         const body = { provider, model_name: modelName, type: this.form.type };
         const baseUrl = this.form.baseUrl.trim();
         if (baseUrl) body.base_url = baseUrl;
-        const apiKey = this.form.apiKey.trim();
-        if (apiKey) body.api_key = apiKey;
         if (this.editing) body.llm_id = this.editingId;
         const res = await fetch('/api/v1/llm/test-connection', {
           method: 'POST',

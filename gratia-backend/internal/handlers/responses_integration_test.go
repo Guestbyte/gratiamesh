@@ -14,7 +14,6 @@ import (
 
 	"github.com/cloudwego/eino/schema"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func TestPrepareResponsesBifrost_RewritesModel(t *testing.T) {
@@ -47,8 +46,8 @@ func TestPrepareResponsesBifrost_DisabledLLM(t *testing.T) {
 	initResponsesDB(t)
 	queries := db.New(db.Pool)
 	llm, err := queries.CreateLLM(context.Background(), db.CreateLLMParams{
-		Name: "resp-disabled-" + uuid.New().String()[:8], Provider: "openai", ModelName: "gpt-4o-mini",
-		APIKey: pgtype.Text{String: "sk-test", Valid: true}, Enabled: false,
+		Name: "resp-disabled-" + uuid.New().String()[:8], Provider: "openai-test-cred", ModelName: "gpt-4o-mini",
+		Enabled: false,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -65,7 +64,7 @@ func TestPrepareResponsesBifrost_NoAPIKey(t *testing.T) {
 	initResponsesDB(t)
 	queries := db.New(db.Pool)
 	llm, err := queries.CreateLLM(context.Background(), db.CreateLLMParams{
-		Name: "resp-nokey-" + uuid.New().String()[:8], Provider: "openai", ModelName: "gpt-4o-mini", Enabled: true,
+		Name: "resp-nokey-" + uuid.New().String()[:8], Provider: "no-cred-provider", ModelName: "gpt-4o-mini", Enabled: true,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -189,7 +188,7 @@ func TestResponsesMultiTurn_PreviousResponseID(t *testing.T) {
 	prevID := responses.NewPublicResponseID()
 	_, err := responses.InsertRecord(context.Background(), queries, responses.RecordParams{
 		PublicID: prevID, UserID: userID,
-		AgentID: uuid.NullUUID{UUID: agent.ID, Valid: true},
+		AgentID:     uuid.NullUUID{UUID: agent.ID, Valid: true},
 		ModelPublic: "agent:" + indicator, Status: "completed",
 		InputJSON: []byte(`"My color is blue"`), OutputJSON: []byte(`[]`), UsageJSON: []byte(`{}`),
 		MessagesAfter: msgsAfter, ExpiresAt: responses.DefaultExpiresAt(time.Now()),
@@ -225,7 +224,7 @@ func TestResponsesMultiTurn_ModelMismatch_400(t *testing.T) {
 	msgsAfter, _ := responses.MessagesToJSON([]*schema.Message{{Role: schema.User, Content: "x"}})
 	_, err := responses.InsertRecord(context.Background(), queries, responses.RecordParams{
 		PublicID: prevID, UserID: userID,
-		AgentID: uuid.NullUUID{UUID: agentA.ID, Valid: true},
+		AgentID:     uuid.NullUUID{UUID: agentA.ID, Valid: true},
 		ModelPublic: "agent:" + agentA.Indicator, Status: "completed",
 		InputJSON: []byte(`"x"`), OutputJSON: []byte(`[]`), UsageJSON: []byte(`{}`),
 		MessagesAfter: msgsAfter, ExpiresAt: responses.DefaultExpiresAt(time.Now()),

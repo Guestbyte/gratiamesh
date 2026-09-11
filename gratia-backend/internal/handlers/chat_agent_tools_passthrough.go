@@ -31,7 +31,7 @@ func runAgentToolsPassthrough(ctx context.Context, agent db.GratiaAgent, rawBody
 	if err != nil {
 		return nil, http.StatusBadRequest, err
 	}
-	if err := llmHasAPIKey(llm); err != nil {
+	if err := llmHasAPIKey(ctx, llm); err != nil {
 		return nil, http.StatusBadRequest, err
 	}
 
@@ -57,7 +57,7 @@ func streamAgentToolsPassthrough(w http.ResponseWriter, ctx context.Context, age
 	if err != nil {
 		return &agentStreamHTTPError{Code: http.StatusBadRequest, Err: err}
 	}
-	if err := llmHasAPIKey(llm); err != nil {
+	if err := llmHasAPIKey(ctx, llm); err != nil {
 		return &agentStreamHTTPError{Code: http.StatusBadRequest, Err: err}
 	}
 

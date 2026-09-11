@@ -20,7 +20,8 @@ func (c *BifrostClient) ReconcileAll(ctx context.Context, q *db.Queries) ([]Prov
 	statuses := make([]ProviderStatus, 0, len(providers))
 	for _, p := range providers {
 		spec := ProviderSpec{
-			Provider: BifrostProviderName(p.Name),
+			Provider:         BifrostProviderName(p.Name),
+			BaseProviderType: p.Kind,
 		}
 		if err := json.Unmarshal(p.Config, &spec.NetworkConfig); err != nil {
 			statuses = append(statuses, ProviderStatus{
@@ -56,7 +57,8 @@ func (c *BifrostClient) Reconcile(ctx context.Context, q *db.Queries, providerID
 	}
 
 	spec := ProviderSpec{
-		Provider: BifrostProviderName(p.Name),
+		Provider:         BifrostProviderName(p.Name),
+		BaseProviderType: p.Kind,
 	}
 	if err := json.Unmarshal(p.Config, &spec.NetworkConfig); err != nil {
 		return ProviderStatus{Name: p.Name, Healthy: false}, fmt.Errorf("unmarshal config: %w", err)
