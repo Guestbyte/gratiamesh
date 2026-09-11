@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 
+	"gratia/internal/agentversions"
 	"gratia/internal/audit"
 	"gratia/internal/dataproducts"
 	"gratia/internal/db"
@@ -119,6 +120,16 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 		ResourceID: agent.ID.String(), ResourceName: agent.Indicator,
 		Summary: "created agent via API",
 	})
+	// v1 snapshot: agent creation is the first version (entering-live).
+	if _, verr := queries.CreateAgentVersion(ctx, db.CreateAgentVersionParams{
+		AgentID:        agent.ID,
+		VersionNumber:  1,
+		ConfigSnapshot: agentversions.Marshal(agentversions.SnapshotFromAgent(agent)),
+		Source:         agentversions.SourceCreate,
+	}); verr != nil {
+		httpx.WriteInternalError(w, "handlers/agents", verr)
+		return
+	}
 	if softWarn != "" {
 		writeAgentJSONWithWarn(w, http.StatusCreated, r.Context(), agent, softWarn)
 		return
@@ -264,6 +275,9 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		ResourceID: agent.ID.String(), ResourceName: agent.Indicator,
 		Summary: "updated agent via API",
 	})
+	// Legacy direct update: keep the current live version snapshot honest
+	// (plan §5) so eval stamping reflects the real served config.
+	agentversions.LegacyUpdate(ctx, queries, agent)
 	if softWarn != "" {
 		writeAgentJSONWithWarn(w, http.StatusOK, r.Context(), agent, softWarn)
 		return

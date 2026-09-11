@@ -16,7 +16,7 @@ const attachEvalRunJobID = `-- name: AttachEvalRunJobID :one
 UPDATE gratia.eval_runs
 SET job_id = $2
 WHERE id = $1
-RETURNING id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at
+RETURNING id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at, target_agent_version
 `
 
 type AttachEvalRunJobIDParams struct {
@@ -45,6 +45,7 @@ func (q *Queries) AttachEvalRunJobID(ctx context.Context, arg AttachEvalRunJobID
 		&i.FinishedAt,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.TargetAgentVersion,
 	)
 	return i, err
 }
@@ -97,7 +98,7 @@ INSERT INTO gratia.eval_runs (
     $1, 'pending', $2, COALESCE($5::jsonb, '{}'::jsonb),
     $3, $4
 )
-RETURNING id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at
+RETURNING id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at, target_agent_version
 `
 
 type CreateEvalRunParams struct {
@@ -135,6 +136,7 @@ func (q *Queries) CreateEvalRun(ctx context.Context, arg CreateEvalRunParams) (G
 		&i.FinishedAt,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.TargetAgentVersion,
 	)
 	return i, err
 }
@@ -193,7 +195,7 @@ func (q *Queries) CreateEvalRunResult(ctx context.Context, arg CreateEvalRunResu
 }
 
 const findBaselineEvalRun = `-- name: FindBaselineEvalRun :one
-SELECT id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at FROM gratia.eval_runs
+SELECT id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at, target_agent_version FROM gratia.eval_runs
 WHERE suite_id = $1
   AND dataset_version_id = $2
   AND status = 'completed'
@@ -229,12 +231,13 @@ func (q *Queries) FindBaselineEvalRun(ctx context.Context, arg FindBaselineEvalR
 		&i.FinishedAt,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.TargetAgentVersion,
 	)
 	return i, err
 }
 
 const getEvalRunByID = `-- name: GetEvalRunByID :one
-SELECT id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at FROM gratia.eval_runs WHERE id = $1
+SELECT id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at, target_agent_version FROM gratia.eval_runs WHERE id = $1
 `
 
 func (q *Queries) GetEvalRunByID(ctx context.Context, id uuid.UUID) (GratiaEvalRun, error) {
@@ -258,12 +261,13 @@ func (q *Queries) GetEvalRunByID(ctx context.Context, id uuid.UUID) (GratiaEvalR
 		&i.FinishedAt,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.TargetAgentVersion,
 	)
 	return i, err
 }
 
 const getLatestCompletedEvalRunForSuite = `-- name: GetLatestCompletedEvalRunForSuite :one
-SELECT id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at FROM gratia.eval_runs
+SELECT id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at, target_agent_version FROM gratia.eval_runs
 WHERE suite_id = $1 AND status = 'completed'
 ORDER BY finished_at DESC NULLS LAST, created_at DESC
 LIMIT 1
@@ -290,6 +294,7 @@ func (q *Queries) GetLatestCompletedEvalRunForSuite(ctx context.Context, suiteID
 		&i.FinishedAt,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.TargetAgentVersion,
 	)
 	return i, err
 }
@@ -373,7 +378,7 @@ func (q *Queries) ListEvalRunResults(ctx context.Context, arg ListEvalRunResults
 }
 
 const listEvalRuns = `-- name: ListEvalRuns :many
-SELECT id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at FROM gratia.eval_runs
+SELECT id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at, target_agent_version FROM gratia.eval_runs
 WHERE ($3::uuid IS NULL OR suite_id = $3)
   AND ($4::text IS NULL OR status = $4)
 ORDER BY created_at DESC
@@ -419,6 +424,7 @@ func (q *Queries) ListEvalRuns(ctx context.Context, arg ListEvalRunsParams) ([]G
 			&i.FinishedAt,
 			&i.CreatedBy,
 			&i.CreatedAt,
+			&i.TargetAgentVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -437,7 +443,7 @@ SET status = 'cancelled',
     finished_at = COALESCE(finished_at, now())
 WHERE id = $1
   AND status IN ('pending', 'running')
-RETURNING id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at
+RETURNING id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at, target_agent_version
 `
 
 type MarkEvalRunCancelledParams struct {
@@ -466,6 +472,46 @@ func (q *Queries) MarkEvalRunCancelled(ctx context.Context, arg MarkEvalRunCance
 		&i.FinishedAt,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.TargetAgentVersion,
+	)
+	return i, err
+}
+
+const setEvalRunTargetAgentVersion = `-- name: SetEvalRunTargetAgentVersion :one
+UPDATE gratia.eval_runs
+SET target_agent_version = $2
+WHERE id = $1
+RETURNING id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at, target_agent_version
+`
+
+type SetEvalRunTargetAgentVersionParams struct {
+	ID                 uuid.UUID   `db:"id" json:"id"`
+	TargetAgentVersion pgtype.Int4 `db:"target_agent_version" json:"targetAgentVersion"`
+}
+
+// Agent versioning stamp (docs/PLAN_AGENT_VERSIONING.md §6).
+func (q *Queries) SetEvalRunTargetAgentVersion(ctx context.Context, arg SetEvalRunTargetAgentVersionParams) (GratiaEvalRun, error) {
+	row := q.db.QueryRow(ctx, setEvalRunTargetAgentVersion, arg.ID, arg.TargetAgentVersion)
+	var i GratiaEvalRun
+	err := row.Scan(
+		&i.ID,
+		&i.SuiteID,
+		&i.Status,
+		&i.DatasetVersionID,
+		&i.TargetSnapshot,
+		&i.BaselineRunID,
+		&i.TriggeredBy,
+		&i.Summary,
+		&i.Comparison,
+		&i.TotalTokens,
+		&i.TotalCostUsd,
+		&i.ErrorMessage,
+		&i.JobID,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.TargetAgentVersion,
 	)
 	return i, err
 }
@@ -475,7 +521,7 @@ UPDATE gratia.eval_runs
 SET comparison = COALESCE($2::jsonb, comparison),
     baseline_run_id = COALESCE($3, baseline_run_id)
 WHERE id = $1
-RETURNING id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at
+RETURNING id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at, target_agent_version
 `
 
 type UpdateEvalRunComparisonParams struct {
@@ -505,6 +551,7 @@ func (q *Queries) UpdateEvalRunComparison(ctx context.Context, arg UpdateEvalRun
 		&i.FinishedAt,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.TargetAgentVersion,
 	)
 	return i, err
 }
@@ -520,7 +567,7 @@ SET status = $2,
     error_message = $8,
     finished_at = now()
 WHERE id = $1
-RETURNING id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at
+RETURNING id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at, target_agent_version
 `
 
 type UpdateEvalRunFinishedParams struct {
@@ -564,6 +611,7 @@ func (q *Queries) UpdateEvalRunFinished(ctx context.Context, arg UpdateEvalRunFi
 		&i.FinishedAt,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.TargetAgentVersion,
 	)
 	return i, err
 }
@@ -575,7 +623,7 @@ SET status = 'running',
     started_at = COALESCE(started_at, now()),
     error_message = NULL
 WHERE id = $1
-RETURNING id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at
+RETURNING id, suite_id, status, dataset_version_id, target_snapshot, baseline_run_id, triggered_by, summary, comparison, total_tokens, total_cost_usd, error_message, job_id, started_at, finished_at, created_by, created_at, target_agent_version
 `
 
 type UpdateEvalRunRunningParams struct {
@@ -604,6 +652,7 @@ func (q *Queries) UpdateEvalRunRunning(ctx context.Context, arg UpdateEvalRunRun
 		&i.FinishedAt,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.TargetAgentVersion,
 	)
 	return i, err
 }

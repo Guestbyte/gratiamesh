@@ -53,6 +53,17 @@ func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
 		return finishFailed(ctx, q, runID, fmt.Errorf("get suite: %w", err))
 	}
 
+	// Eval stamping (plan §6): persist the agent version captured at run
+	// creation so version lists can aggregate runs per version.
+	if av, ok := eval.AgentVersionFromSnapshot(run.TargetSnapshot); ok {
+		if _, err := q.SetEvalRunTargetAgentVersion(ctx, db.SetEvalRunTargetAgentVersionParams{
+			ID:                 runID,
+			TargetAgentVersion: pgtype.Int4{Int32: av, Valid: true},
+		}); err != nil {
+			log.Printf("[EvalRun] stamp target_agent_version: %v", err)
+		}
+	}
+
 	jobID := pgtype.Int8{}
 	if e.JobID > 0 {
 		jobID = pgtype.Int8{Int64: e.JobID, Valid: true}
