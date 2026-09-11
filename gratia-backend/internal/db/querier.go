@@ -33,6 +33,7 @@ type Querier interface {
 	CancelPendingIngestJobsForDocument(ctx context.Context, docID uuid.UUID) error
 	ClaimNextBackgroundJob(ctx context.Context, arg ClaimNextBackgroundJobParams) (GratiaBackgroundJob, error)
 	ClearAgentAvatarStorageKey(ctx context.Context, id uuid.UUID) (GratiaAgent, error)
+	ClearAgentDraftConfig(ctx context.Context, id uuid.UUID) (GratiaAgent, error)
 	ClearAgentToolGroups(ctx context.Context, agentID uuid.UUID) error
 	ClearAgentTools(ctx context.Context, agentID uuid.UUID) error
 	ClearBrandingAvatar(ctx context.Context) (GratiaAppSetting, error)
@@ -52,6 +53,7 @@ type Querier interface {
 	CountAPIKeys(ctx context.Context) (int64, error)
 	CountAPIKeysByUser(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountActiveDiscoveryRunsForKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
+	CountAgentVersions(ctx context.Context, agentID uuid.UUID) (int64, error)
 	CountAgents(ctx context.Context) (int64, error)
 	CountAgentsByType(ctx context.Context) ([]CountAgentsByTypeRow, error)
 	CountAgentsUsingLLM(ctx context.Context, llmID uuid.NullUUID) (int64, error)
@@ -123,6 +125,9 @@ type Querier interface {
 	CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (GratiaAPIKey, error)
 	CreateAgent(ctx context.Context, arg CreateAgentParams) (GratiaAgent, error)
 	CreateAgentRun(ctx context.Context, arg CreateAgentRunParams) (GratiaAgentRun, error)
+	// Agent versioning (docs/PLAN_AGENT_VERSIONING.md). Snapshots live in
+	// gratia.agent_versions; the draft lives on gratia.agents (draft_config).
+	CreateAgentVersion(ctx context.Context, arg CreateAgentVersionParams) (GratiaAgentVersion, error)
 	CreateBifrostSyncState(ctx context.Context, arg CreateBifrostSyncStateParams) (GratiaBifrostSyncState, error)
 	CreateChatAttachment(ctx context.Context, arg CreateChatAttachmentParams) (GratiaChatAttachment, error)
 	CreateChatSession(ctx context.Context, arg CreateChatSessionParams) (GratiaChatSession, error)
@@ -219,6 +224,7 @@ type Querier interface {
 	GetAgentByID(ctx context.Context, id uuid.UUID) (GratiaAgent, error)
 	GetAgentByIndicator(ctx context.Context, indicator string) (GratiaAgent, error)
 	GetAgentRunByID(ctx context.Context, id uuid.UUID) (GratiaAgentRun, error)
+	GetAgentVersionByNumber(ctx context.Context, arg GetAgentVersionByNumberParams) (GratiaAgentVersion, error)
 	GetAlertFiringByDedupeKey(ctx context.Context, dedupeKey string) (GratiaAlertFiring, error)
 	GetAlertFiringByID(ctx context.Context, id uuid.UUID) (GratiaAlertFiring, error)
 	GetAppSettings(ctx context.Context) (GratiaAppSetting, error)
@@ -273,6 +279,7 @@ type Querier interface {
 	GetLLMProviderByID(ctx context.Context, id uuid.UUID) (GratiaLLMProvider, error)
 	GetLLMProviderByName(ctx context.Context, name string) (GratiaLLMProvider, error)
 	GetLastOrdForSession(ctx context.Context, sessionID uuid.UUID) (interface{}, error)
+	GetLatestAgentVersion(ctx context.Context, agentID uuid.UUID) (GratiaAgentVersion, error)
 	GetLatestCompletedEvalRunForSuite(ctx context.Context, suiteID uuid.UUID) (GratiaEvalRun, error)
 	GetLatestResponseRecordByPublicIDForUser(ctx context.Context, arg GetLatestResponseRecordByPublicIDForUserParams) (GratiaResponseRecord, error)
 	GetMCPServerByID(ctx context.Context, id uuid.UUID) (GratiaMCPServer, error)
@@ -332,6 +339,9 @@ type Querier interface {
 	LatestEvalDatasetVersionID(ctx context.Context, datasetID uuid.UUID) (uuid.UUID, error)
 	LinkChatAttachmentToMessage(ctx context.Context, arg LinkChatAttachmentToMessageParams) error
 	ListAgentToolGroups(ctx context.Context, agentID uuid.UUID) ([]GratiaToolGroup, error)
+	// Eval aggregates per agent version (passive stamping, plan §6).
+	ListAgentVersionEvals(ctx context.Context, targetAgentID uuid.NullUUID) ([]ListAgentVersionEvalsRow, error)
+	ListAgentVersions(ctx context.Context, agentID uuid.UUID) ([]GratiaAgentVersion, error)
 	ListAgents(ctx context.Context, arg ListAgentsParams) ([]GratiaAgent, error)
 	ListAgentsForLLM(ctx context.Context, llmID uuid.NullUUID) ([]ListAgentsForLLMRow, error)
 	ListAlertFirings(ctx context.Context, arg ListAlertFiringsParams) ([]GratiaAlertFiring, error)
@@ -481,13 +491,18 @@ type Querier interface {
 	ResetWebhookOutboundDeliveryForRetry(ctx context.Context, id uuid.UUID) (GratiaWebhookOutboundDelivery, error)
 	RevokeToolHTTPKey(ctx context.Context, arg RevokeToolHTTPKeyParams) (GratiaToolHTTPKey, error)
 	RevokeUserRole(ctx context.Context, arg RevokeUserRoleParams) error
+	// Legacy direct updates keep the current live version honest (plan §5).
+	RewriteAgentVersionSnapshot(ctx context.Context, arg RewriteAgentVersionSnapshotParams) error
 	RotateWebhookSubscriptionSecret(ctx context.Context, arg RotateWebhookSubscriptionSecretParams) (GratiaWebhookSubscription, error)
 	RotateWebhookTriggerSecret(ctx context.Context, arg RotateWebhookTriggerSecretParams) (GratiaWebhookTrigger, error)
 	// Aggregates tool_invocations for one MCP server name over the last $2 seconds.
 	SandboxInvocationWindowStats(ctx context.Context, arg SandboxInvocationWindowStatsParams) (SandboxInvocationWindowStatsRow, error)
 	SetAgentAvatarStorageKey(ctx context.Context, arg SetAgentAvatarStorageKeyParams) (GratiaAgent, error)
+	SetAgentLiveVersionNumber(ctx context.Context, arg SetAgentLiveVersionNumberParams) (GratiaAgent, error)
 	SetBrandingAvatar(ctx context.Context, arg SetBrandingAvatarParams) (GratiaAppSetting, error)
 	SetBrandingAvatarObject(ctx context.Context, arg SetBrandingAvatarObjectParams) (GratiaAppSetting, error)
+	// Agent versioning stamp (docs/PLAN_AGENT_VERSIONING.md §6).
+	SetEvalRunTargetAgentVersion(ctx context.Context, arg SetEvalRunTargetAgentVersionParams) (GratiaEvalRun, error)
 	SetLLMAvatarStorageKey(ctx context.Context, arg SetLLMAvatarStorageKeyParams) (GratiaLLM, error)
 	SetLLMEnabled(ctx context.Context, arg SetLLMEnabledParams) (GratiaLLM, error)
 	SumUsageTokensChatSince(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error)
@@ -503,7 +518,12 @@ type Querier interface {
 	TryAcquireKnowledgeIndexLock(ctx context.Context, arg TryAcquireKnowledgeIndexLockParams) (GratiaKnowledge, error)
 	UpdateAgent(ctx context.Context, arg UpdateAgentParams) (GratiaAgent, error)
 	UpdateAgentCatalogBindings(ctx context.Context, arg UpdateAgentCatalogBindingsParams) (GratiaAgent, error)
+	UpdateAgentDraftConfig(ctx context.Context, arg UpdateAgentDraftConfigParams) (GratiaAgent, error)
 	UpdateAgentEvalSuiteID(ctx context.Context, arg UpdateAgentEvalSuiteIDParams) (GratiaAgent, error)
+	// Applies a snapshot to the live row (publish / restore / legacy update).
+	// Version columns are bumped separately inside the versioning tx.
+	// sqlc.narg keeps llm_id NULL-able (agents can have no LLM bound).
+	UpdateAgentLiveConfig(ctx context.Context, arg UpdateAgentLiveConfigParams) (GratiaAgent, error)
 	UpdateAgentRunStatus(ctx context.Context, arg UpdateAgentRunStatusParams) (GratiaAgentRun, error)
 	UpdateAgentSystemPrompt(ctx context.Context, arg UpdateAgentSystemPromptParams) (GratiaAgent, error)
 	UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsParams) (GratiaAppSetting, error)

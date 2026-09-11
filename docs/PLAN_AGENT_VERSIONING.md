@@ -8,7 +8,15 @@
 > anterior en una versión; el admin recupera una determinada versión (creando otra
 > nueva); esa versión estará vinculada a los Evals de alguna manera"*.
 
-**Estado:** plan acordado (grill 2026-09-11) · **Complejidad:** L · **~LOC:** ~700 (SQL ~120, Go ~350, UI ~230, tests incl.) · **Riesgo:** medio · **Superficie:** `migrations/`, `queries/`, `internal/agentversions/` (nuevo), `internal/handlers/`, `internal/server/`, `internal/eval/`, `internal/tools/platform/`, `gratia-frontend/src/pages/v2/build/agents/`, `public/lib/v2/`
+**Estado:** ✅ implementado (2026-09-11, migración 00095 aplicada; unit + DB tests verdes, E2E `e2e/console/agent-versions.spec.ts` 5/5) · **Complejidad:** L · **~LOC:** ~900 (SQL ~120, Go ~450, UI ~280, tests ~250) · **Riesgo:** medio · **Superficie:** `migrations/`, `queries/`, `internal/agentversions/` (nuevo), `internal/handlers/`, `internal/server/`, `internal/eval/`, `internal/evalrunner/`, `internal/eval/promptimprove/`, `gratia-frontend/src/pages/v2/build/agents/`, `public/lib/v2/`
+
+**Notas de implementación (desviaciones menores del plan):**
+
+- `UpdateAgentLiveConfig` usa `sqlc.narg` para `llm_id`/`temperature`/`reasoning_effort` y `COALESCE` para `context_policy`/`orchestration_config`: los agentes pueden no tener LLM y los raw JSON vacíos no deben machacar el valor live.
+- El sello de versión en evals es doble: `BuildTargetSnapshot` incluye `target_agent_version` en el snapshot y `evalrunner.ExecuteRun` lo persiste en la columna `eval_runs.target_agent_version` (idempotente, un solo punto de cambio).
+- Legacy rewrite (`agentversions.LegacyUpdate`) es best-effort sin tx explícita en el handler — el snapshot se reescribe tras el update exitoso; una fila de versión ausente es no-op.
+- `promptimprove.Accept` registra versión `prompt_improve` best-effort (el prompt ya se aplicó; un fallo de versionado no deshace el accept).
+- Restore de la versión ya-live devuelve 409 `already_live` (el rewrite legacy mantiene la live honesta; restaurarla sobre sí misma es no-op).
 
 ---
 

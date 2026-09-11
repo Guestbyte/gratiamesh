@@ -52,6 +52,12 @@ type GratiaAgent struct {
 	// Optional context engineering policy (trim tool results, summarize history, tool retrieval). See docs/PLAN_CONTEXT_POLICY.md
 	ContextPolicy []byte        `db:"context_policy" json:"contextPolicy"`
 	EvalSuiteID   uuid.NullUUID `db:"eval_suite_id" json:"evalSuiteId"`
+	// Pending draft config (agentversions.Snapshot shape). NULL = no pending draft.
+	DraftConfig  []byte             `db:"draft_config" json:"draftConfig"`
+	DraftSavedAt pgtype.Timestamptz `db:"draft_saved_at" json:"draftSavedAt"`
+	DraftSavedBy uuid.NullUUID      `db:"draft_saved_by" json:"draftSavedBy"`
+	// Version number of the config currently live (entering-live convention).
+	LiveVersionNumber int32 `db:"live_version_number" json:"liveVersionNumber"`
 }
 
 type GratiaAgentRun struct {
@@ -87,6 +93,18 @@ type GratiaAgentTool struct {
 type GratiaAgentToolGroup struct {
 	AgentID uuid.UUID `db:"agent_id" json:"agentId"`
 	GroupID uuid.UUID `db:"group_id" json:"groupId"`
+}
+
+// Immutable agent config snapshots (entering-live): create=v1, publish/restore append next version.
+type GratiaAgentVersion struct {
+	ID             uuid.UUID          `db:"id" json:"id"`
+	AgentID        uuid.UUID          `db:"agent_id" json:"agentId"`
+	VersionNumber  int32              `db:"version_number" json:"versionNumber"`
+	ConfigSnapshot []byte             `db:"config_snapshot" json:"configSnapshot"`
+	Source         string             `db:"source" json:"source"`
+	Notes          pgtype.Text        `db:"notes" json:"notes"`
+	CreatedBy      uuid.NullUUID      `db:"created_by" json:"createdBy"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 }
 
 // Human notification firings (SMTP/Slack). Separate from outbound webhooks.
@@ -624,6 +642,8 @@ type GratiaEvalRun struct {
 	FinishedAt       pgtype.Timestamptz `db:"finished_at" json:"finishedAt"`
 	CreatedBy        uuid.NullUUID      `db:"created_by" json:"createdBy"`
 	CreatedAt        pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	// Agent live_version_number at run creation (null for llm targets / legacy rows).
+	TargetAgentVersion pgtype.Int4 `db:"target_agent_version" json:"targetAgentVersion"`
 }
 
 // Per-case agent response and judge scores for an eval run.
@@ -877,7 +897,6 @@ type GratiaLLM struct {
 	Provider        string             `db:"provider" json:"provider"`
 	ModelName       string             `db:"model_name" json:"modelName"`
 	BaseURL         pgtype.Text        `db:"base_url" json:"baseUrl"`
-	APIKey          pgtype.Text        `db:"api_key" json:"apiKey"`
 	Enabled         bool               `db:"enabled" json:"enabled"`
 	MaxInputTokens  pgtype.Int4        `db:"max_input_tokens" json:"maxInputTokens"`
 	MaxOutputTokens pgtype.Int4        `db:"max_output_tokens" json:"maxOutputTokens"`
@@ -892,6 +911,7 @@ type GratiaLLM struct {
 	AvatarStorageKey pgtype.Text `db:"avatar_storage_key" json:"avatarStorageKey"`
 }
 
+// Shared upstream provider credentials. The ONLY place API keys live; gratia.llms rows inherit by provider name.
 type GratiaLLMProvider struct {
 	ID           uuid.UUID          `db:"id" json:"id"`
 	Name         string             `db:"name" json:"name"`
