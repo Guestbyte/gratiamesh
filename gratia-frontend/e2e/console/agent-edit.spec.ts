@@ -26,8 +26,14 @@ test.describe('v2 agent edit page', () => {
     await expect(page.getByTestId('v2-agent-edit-knowledge')).toBeVisible();
     await expect(page.getByTestId('v2-agent-edit-tools')).toBeVisible();
     await expect(page.getByTestId('v2-agent-edit-advanced')).toBeVisible();
-    // Advanced orchestration starts collapsed
+    // Fold cards (Behavior, Knowledge, Tools, Advanced) start collapsed
+    const behavior = page.getByTestId('v2-agent-edit-behavior');
+    const knowledge = page.getByTestId('v2-agent-edit-knowledge');
+    const tools = page.getByTestId('v2-agent-edit-tools');
     const advanced = page.getByTestId('v2-agent-edit-advanced');
+    await expect(behavior).not.toHaveAttribute('open');
+    await expect(knowledge).not.toHaveAttribute('open');
+    await expect(tools).not.toHaveAttribute('open');
     await expect(advanced).not.toHaveAttribute('open');
     // Back to list
     await page.getByRole('link', { name: /← Agents/i }).click();
@@ -47,6 +53,8 @@ test.describe('v2 agent edit page', () => {
     const llmVal = await llmOpts.first().getAttribute('value');
     if (!llmVal) test.skip();
     await llm.selectOption(llmVal!);
+    // Open Behavior fold to reach prompt/reasoning fields
+    await page.getByTestId('v2-agent-edit-behavior').locator('summary').click();
     await page.getByTestId('v2-agent-edit-reasoning').selectOption('high');
 
     const createPromise = page.waitForResponse(
@@ -85,6 +93,8 @@ test.describe('v2 agent edit page', () => {
     await page.getByTestId('v2-agents-new').click();
     await page.waitForURL(/\/v2\/build\/agents\/edit\/\?id=new/);
     await page.getByTestId('v2-agent-edit-name').fill('dirty-probe');
+    // Open Behavior fold to reach the system prompt field
+    await page.getByTestId('v2-agent-edit-behavior').locator('summary').click();
     await page.getByTestId('v2-agent-edit-system').fill('initial prompt');
     await expect(page.getByTestId('v2-agent-edit-save').first()).toBeEnabled();
     await expect(page.locator('.g2-aedit__dirty-badge')).toBeVisible();

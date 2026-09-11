@@ -102,14 +102,14 @@ export const prerender = true;
           </div>
         </section>
 
-        <!-- Behavior -->
-        <section class="g2-sec" data-testid="v2-agent-edit-behavior">
-          <header class="g2-sec__head">
+        <!-- Behavior (plegada por defecto) -->
+        <details class="g2-sec g2-aedit__fold" data-testid="v2-agent-edit-behavior">
+          <summary class="g2-sec__head g2-aedit__fold-sum">
             <div>
               <h2 class="g2-sec__title" x-text="t('agentEdit.behavior', 'Behavior')"></h2>
               <p class="g2-sec__desc" x-text="t('agentEdit.behaviorDesc', 'Instructions and generation settings for the model.')"></p>
             </div>
-          </header>
+          </summary>
           <div class="g2-sec__body">
             <label class="g2-field">
               <span class="g2-field__label" x-text="t('agents.systemPrompt', 'System prompt')"></span>
@@ -142,16 +142,16 @@ export const prerender = true;
               <span class="g2-field__label" x-text="t('agents.requireRag', 'Require RAG citation in answers')"></span>
             </div>
           </div>
-        </section>
+        </details>
 
-        <!-- Knowledge & Data -->
-        <div class="g2-sec" data-testid="v2-agent-edit-knowledge">
-          <header class="g2-sec__head">
+        <!-- Knowledge & Data (plegada por defecto) -->
+        <details class="g2-sec g2-aedit__fold" data-testid="v2-agent-edit-knowledge">
+          <summary class="g2-sec__head g2-aedit__fold-sum">
             <div>
               <h2 class="g2-sec__title" x-text="t('agentEdit.knowledgeData', 'Knowledge & data')"></h2>
               <p class="g2-sec__desc" x-text="t('agentEdit.knowledgeDataDesc', 'Grounding sources: knowledge collections, certified data products and glossary.')"></p>
             </div>
-          </header>
+          </summary>
           <div class="g2-sec__body">
             <div class="g2-field">
               <span class="g2-field__label" x-text="t('agents.knowledgeCollections', 'Knowledge collections')"></span>
@@ -200,18 +200,18 @@ export const prerender = true;
               </div>
             </div>
           </div>
-        </div>
+        </details>
 
-        <!-- Tools -->
-        <div class="g2-sec" data-testid="v2-agent-edit-tools">
-          <header class="g2-sec__head">
+        <!-- Tools (plegada por defecto) -->
+        <details class="g2-sec g2-aedit__fold" data-testid="v2-agent-edit-tools">
+          <summary class="g2-sec__head g2-aedit__fold-sum">
             <div>
               <h2 class="g2-sec__title" x-text="t('agents.colTools', 'Tools')"></h2>
               <p class="g2-sec__desc" x-text="t('agents.toolsHint', 'Bind a whole group (membership applies live) or pick individual tools outside those groups.')"></p>
             </div>
             <span class="g2-aedit__count" x-show="formEffectiveToolCount > 0"
               x-text="t('agents.effectiveTools', 'Effective tools: {n}').replace('{n}', String(formEffectiveToolCount))"></span>
-          </header>
+          </summary>
           <div class="g2-sec__body">
             <input type="search" class="g2-input" x-model="toolPickerQuery" :placeholder="t('agents.toolPickerFilter', 'Filter tools or groups…')" data-testid="v2-agent-edit-tool-filter" />
             <div class="g2-tool-groups">
@@ -253,11 +253,11 @@ export const prerender = true;
               <span x-show="toolGroups.length && !sortedToolGroups.some((g) => groupMatchesPicker(g))" class="g2-field__hint" x-text="t('agents.noToolPickerMatch', 'No groups or tools match the filter.')"></span>
             </div>
           </div>
-        </div>
+        </details>
 
         <!-- Orchestration avanzada (plegada por defecto) -->
-        <details class="g2-sec g2-aedit__advanced" data-testid="v2-agent-edit-advanced">
-          <summary class="g2-sec__head g2-aedit__advanced-sum">
+        <details class="g2-sec g2-aedit__fold g2-aedit__advanced" data-testid="v2-agent-edit-advanced">
+          <summary class="g2-sec__head g2-aedit__fold-sum g2-aedit__advanced-sum">
             <div>
               <h2 class="g2-sec__title" x-text="t('agentEdit.advanced', 'Advanced orchestration')"></h2>
               <p class="g2-sec__desc" x-text="t('agentEdit.advancedDesc', 'Agent type, sub-agents, run budget and context policy. Most agents can keep this collapsed.')"></p>
@@ -510,11 +510,13 @@ export const prerender = true;
     .g2-aedit__danger { border-color: color-mix(in srgb, var(--g2-danger) 35%, var(--g2-border)); }
     .g2-aedit__danger .g2-aedit__side-title { color: var(--g2-danger); }
     .g2-aedit__advanced { margin-bottom: 0; }
-    .g2-aedit__advanced-sum { cursor: pointer; list-style: none; }
-    .g2-aedit__advanced-sum::-webkit-details-marker { display: none; }
-    .g2-aedit__advanced-sum::before { content: '▸ '; color: var(--g2-text-3); }
-    .g2-aedit__advanced[open] .g2-aedit__advanced-sum::before { content: '▾ '; }
-    .g2-aedit__advanced-sum:hover { background: var(--g2-surface-2); }
+    /* Fold cards (Behavior / Knowledge / Tools / Advanced): same accordion pattern */
+    .g2-aedit__fold > .g2-sec__body { padding-top: 0.85rem; }
+    .g2-aedit__fold-sum { cursor: pointer; list-style: none; }
+    .g2-aedit__fold-sum::-webkit-details-marker { display: none; }
+    .g2-aedit__fold-sum::before { content: '▸ '; color: var(--g2-text-3); }
+    .g2-aedit__fold[open] .g2-aedit__fold-sum::before { content: '▾ '; }
+    .g2-aedit__fold-sum:hover { background: var(--g2-surface-2); }
     .g2-aedit__prompt { font-family: var(--g2-font-mono); font-size: 0.82rem; resize: vertical; min-height: 9rem; }
     .g2-aedit__count { font-size: 0.75rem; color: var(--g2-text-3); white-space: nowrap; }
     .g2-aedit__group { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
