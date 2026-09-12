@@ -129,25 +129,6 @@ hosts-add: ## Añadir entradas a /etc/hosts para *.gratiamesh.local
 	fi
 	@echo "✓ /etc/hosts actualizado."
 
-.PHONY: check-hosts
-check-hosts: ## Verificar que /etc/hosts tiene las entradas necesarias
-	@HOSTS="gratiamesh.local grafana.gratiamesh.local bifrost.gratiamesh.local seaweedfs.gratiamesh.local tika.gratiamesh.local gratiamesh.prod.local grafana.gratiamesh.prod.local bifrost.gratiamesh.prod.local seaweedfs.gratiamesh.prod.local tika.gratiamesh.prod.local"; \
-	MISSING=0; \
-	for H in $$HOSTS; do \
-		if grep -qE "(^|[[:space:]])$$H($$|[[:space:]])" /etc/hosts 2>/dev/null; then \
-			echo "  ✓ $$H"; \
-		else \
-			echo "  ✗ FALTA: $$H"; \
-			MISSING=$$((MISSING+1)); \
-		fi; \
-	done; \
-	if [ $$MISSING -gt 0 ]; then \
-		echo ""; \
-		echo "Ejecuta: make hosts-add"; \
-		exit 1; \
-	fi
-	@echo "✓ Todos los hosts configurados."
-
 .PHONY: tls-clean
 tls-clean: ## Eliminar el Secret de TLS (los archivos en ~/certs/ se conservan)
 	@KUBECTL_CMD=$$(command -v k3s-kubectl 2>/dev/null || command -v kubectl); \
@@ -256,33 +237,6 @@ observability-down: ## Disable bundled Prometheus+Grafana (keeps PVCs until helm
 		$(HELM_DEV_SETS) \
 		--set observability.enabled=false
 	@echo "==> Done. PVCs may remain: kubectl get pvc -n $(NAMESPACE) | grep -E 'prometheus|grafana'"
-
-.PHONY: mcp-poc-deploy
-mcp-poc-deploy: ## Deploy MCP PoC runner from seed fixture
-	@echo "==> Creating ConfigMap gratiamesh-mcp-poc from seed + runner..."
-	@$(KUBECONFIG_ENV) kubectl create configmap gratiamesh-mcp-poc \
-		-n $(NAMESPACE) \
-		--from-file=main.py=$(REPO_ROOT)/sandbox/mcp-runner-py/main.py \
-		--from-file=seed.json=$(REPO_ROOT)/fixtures/seed/dev-baseline.json \
-		--dry-run=client -o yaml | $(KUBECONFIG_ENV) kubectl apply -f -
-	@echo "==> Applying MCP PoC deployment/service..."
-	@$(KUBECONFIG_ENV) kubectl apply -f $(CURDIR)/mcp-poc.yaml
-	@echo "==> Rolling MCP PoC pod to pick up ConfigMap changes..."
-	@$(KUBECONFIG_ENV) kubectl rollout restart deployment/gratiamesh-mcp-poc -n $(NAMESPACE)
-	@echo "==> Waiting for MCP PoC pod..."
-	@$(KUBECONFIG_ENV) kubectl wait --for=condition=ready pod \
-		-l app.kubernetes.io/component=mcp-poc \
-		-n $(NAMESPACE) --timeout=180s
-	@echo "==> MCP PoC ready at http://gratiamesh-mcp-poc.$(NAMESPACE).svc.cluster.local:8080/mcp"
-
-.PHONY: mcp-poc-delete
-mcp-poc-delete: ## Remove MCP PoC runner resources
-	@$(KUBECONFIG_ENV) kubectl delete -f $(CURDIR)/mcp-poc.yaml --ignore-not-found
-	@$(KUBECONFIG_ENV) kubectl delete configmap gratiamesh-mcp-poc -n $(NAMESPACE) --ignore-not-found
-
-.PHONY: mcp-poc-logs
-mcp-poc-logs: ## Follow MCP PoC runner logs
-	$(KUBECONFIG_ENV) kubectl logs -n $(NAMESPACE) -l app.kubernetes.io/component=mcp-poc -f
 
 .PHONY: mcp-go-image
 mcp-go-image: ## Build+import gratiamesh-mcp-go:local (prebuilt runner)

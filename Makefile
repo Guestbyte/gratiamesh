@@ -1,4 +1,4 @@
-.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset mcp-poc-deploy mcp-poc-delete mcp-poc-logs observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race lint build docker-build docker-run-prod docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-e2e-bare test-all verify-release build-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export
+.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-e2e-bare test-all verify-release build-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export
 .DEFAULT_GOAL := help
 
 # =============================================================================
@@ -72,11 +72,8 @@ help: check-go
 	@echo "  make dev-down          Uninstall chart + namespace"
 	@echo "  make seed              Import demo LLMs + knowledge + agents"
 	@echo "  make sync-platform-assistant-catalog  Refresh boot catalog from seed (gm_* + gratia-assistant)"
-	@echo "  make mcp-poc-deploy    Deploy Phase -1 MCP Python runner"
-	@echo "  make mcp-poc-logs      Follow MCP PoC logs"
-	@echo "  make mcp-poc-delete    Remove MCP PoC runner"
-	@echo "  make logs              Follow merged logs (all pods in ns gratiamesh)"
 	@echo "  make mcp-go-image      Local only: rebuild+import Go MCP runner into k3s"
+	@echo "  make logs              Follow merged logs (all pods in ns gratiamesh)"
 	@echo "  make dev-clean         WIPE k3s PVCs (DESTRUCTIVE)"
 	@echo "  make dev-reset         dev-clean + dev + seed (DESTRUCTIVE)"
 	@echo ""
@@ -121,7 +118,6 @@ help: check-go
 	@echo "Build & Quality:"
 	@echo "  make build             Compile binary -> bin/gratia"
 	@echo "  make docker-build      Build images api + worker + mcp-go"
-	@echo "  make docker-run-prod   DEPRECATED — use: cd deploy/k3s-dev && make prod"
 	@echo "  make docker-smoke      HTTP smoke checks (set GRATIA_URL)"
 	@echo "  make lint              go vet + staticcheck"
 	@echo "  make vet               go vet only"
@@ -163,15 +159,6 @@ seed:
 .PHONY: sync-platform-assistant-catalog
 sync-platform-assistant-catalog: ## Sync embedded platformassist catalog from seed
 	@bash $(ROOT)/scripts/sync-platform-assistant-catalog.sh "$(SEED_FILE)"
-
-mcp-poc-deploy:
-	$(MAKE_CMD) -C $(K3S_DEV) mcp-poc-deploy
-
-mcp-poc-delete:
-	$(MAKE_CMD) -C $(K3S_DEV) mcp-poc-delete
-
-mcp-poc-logs:
-	$(MAKE_CMD) -C $(K3S_DEV) mcp-poc-logs
 
 .PHONY: observability-up observability-down observability-sync-dashboards observability-grafana-reset-password
 
@@ -272,7 +259,9 @@ sqlc-generate:
 	@echo "[sqlc-generate] Done. Verify $(BACK)/internal/db/"
 
 postgres-clean:
-	@echo "[postgres-clean] Use: make dev-clean (k3s PVC wipe)"
+	@echo "[postgres-clean] Este target no existe en bare/compose. Para resetear la BD:"
+	@echo "  - k3s-dev:  make dev-clean (borra PVCs y namespace gratiamesh)"
+	@echo "  - bare:     make bare-compose-down && docker volume rm gratiamesh-bare_bare_pgdata"
 	@exit 1
 
 # =============================================================================
@@ -354,42 +343,9 @@ mcp-go-image: docker-build-mcp-go ## Local: build + import gratiamesh-mcp-go int
 
 # DEPRECATED: local prod smoke is k8s — `cd deploy/k3s-dev && make prod`
 # (URL https://gratiamesh.prod.local). Kept only for emergency host debugging.
-DOCKER_PROD_NAME ?= gratiamesh-prod-test
-DOCKER_PROD_PORT ?= 8081
-UNAME_S := $(shell uname -s)
-ifeq ($(UNAME_S),Linux)
-DOCKER_PROD_NETWORK ?= host
-DATABASE_URL_PROD ?= postgres://gratiamesh:gratiamesh@127.0.0.1:5432/gratiamesh?sslmode=disable&search_path=gratia,public
-DOCKER_PROD_PORT_ENV = -e PORT=$(DOCKER_PROD_PORT)
-DOCKER_PROD_PUBLISH =
-else
-DOCKER_PROD_NETWORK ?=
-DATABASE_URL_PROD ?= postgres://gratiamesh:gratiamesh@host.docker.internal:5432/gratiamesh?sslmode=disable&search_path=gratia,public
-DOCKER_PROD_PORT_ENV =
-DOCKER_PROD_PUBLISH = -p $(DOCKER_PROD_PORT):8080 --add-host=host.docker.internal:host-gateway
-endif
-
-docker-run-prod: docker-build-api
-	@echo "[docker-run-prod] DEPRECATED — prefer: cd deploy/k3s-dev && make prod (https://gratiamesh.prod.local)"
-	@echo "[docker-run-prod] Starting $(DOCKER_PROD_NAME) on port $(DOCKER_PROD_PORT)..."
-	@docker rm -f $(DOCKER_PROD_NAME) 2>/dev/null || true
-	@docker run -d --name $(DOCKER_PROD_NAME) \
-		$(if $(DOCKER_PROD_NETWORK),--network $(DOCKER_PROD_NETWORK),) \
-		$(DOCKER_PROD_PUBLISH) \
-		$(DOCKER_PROD_PORT_ENV) \
-		-e DATABASE_URL="$(DATABASE_URL_PROD)" \
-		-e JWT_SECRET="gratia-jwt-secret-change-me-in-production" \
-		-e GRATIA_ROLE=api \
-		gratiamesh-api:$(IMAGE_TAG)
-	@echo "[docker-run-prod] Waiting for /health on :$(DOCKER_PROD_PORT)..."
-	@timeout 90 sh -c 'until curl -sf http://localhost:$(DOCKER_PROD_PORT)/health >/dev/null 2>&1; do sleep 2; done' \
-		|| (docker logs $(DOCKER_PROD_NAME) --tail 30; docker rm -f $(DOCKER_PROD_NAME); exit 1)
-	@curl -sf http://localhost:$(DOCKER_PROD_PORT)/health
-	@echo ""
-	@echo "[docker-run-prod] OK — http://localhost:$(DOCKER_PROD_PORT)"
-
-docker-run-prod-down:
-	@docker rm -f $(DOCKER_PROD_NAME) 2>/dev/null || true
+docker-run-prod:
+	@echo "[docker-run-prod] DEPRECATED — use: cd deploy/k3s-dev && make prod (https://gratiamesh.prod.local)"
+	@echo "[docker-run-prod] Este target será eliminado. Usa make prod en deploy/k3s-dev."
 
 docker-smoke:
 	@echo "[docker-smoke] HTTP checks against $(GRATIA_URL)..."
