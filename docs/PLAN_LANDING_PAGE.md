@@ -53,6 +53,8 @@ De la investigación (Martians/AppSignal +14% activación, Orbix hero SaaS 2026,
 > **ES:** GratiaMesh — la plataforma open source que conecta tu conocimiento con la IA y te deja el control.
 > **EN:** GratiaMesh — the open-source platform that connects your knowledge to AI and keeps you in control.
 
+**Iteración Jobs-first (2026-09-17):** el one-liner ya es *experience-first* ("te deja el control", no "es un gateway"). Se mantiene; la landing aplica el principio de [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §0.5: **la tecnología aparece como garantía de la experiencia, nunca como tesis**. El H1 actual ("Connect your knowledge. Govern your AI.") es la experiencia; la sección "Open stack" es la garantía al pie. No se invierte ese orden.
+
 ### 3.2 Pilares de mensaje (derivados de OPEN_SOURCE_STRATEGY.md)
 
 | # | Pilar | Evidencia en repo |
@@ -69,7 +71,20 @@ De la investigación (Martians/AppSignal +14% activación, Orbix hero SaaS 2026,
 - **Inglés de producto nativo** con español de calidad equivalente (no traducción literal). La tierra de la landing es EN; ES solo como toggle.
 - Grati nunca amenaza ni vende agresivamente: **teje y entrega**.
 
-### 3.4 Mapa de CTAs
+### 3.5 Leads de sección (experience-first)
+
+Añadido en la iteración Jobs-first (2026-09-17). Cada sección principal lleva **una línea de lead** que expresa la *experiencia* que esa sección demuestra, en lugar de entrar directo a features. Los leads son una oración en voz activa con la persona como sujeto ("Tú puedes…", "Your data stays…"), la tecnología como medio, nunca como sujeto.
+
+| Sección | Lead EN (fuente de verdad) | Lead ES |
+|---------|----------------------------|---------|
+| Why | "You don't adopt a platform to use a gateway. You adopt it to get grounded answers, controlled spend and guarded agents — on infrastructure that is yours." | "No adoptas una plataforma por usar un gateway. La adoptas para tener respuestas fundamentadas, gasto controlado y agentes con guardrails — en tu propia infraestructura." |
+| Who | "Three kinds of teams use GratiaMesh. Each one keeps the control where it belongs." | "Tres tipos de equipos usan GratiaMesh. Cada uno mantiene el control donde debe estar." |
+| Principles | "Governance isn't a settings page. It's the difference between an AI you can defend and one you can't." | "La gobernanza no es una página de ajustes. Es la diferencia entre una IA que puedes defender y una que no." |
+| FAQ lead | "Answers to the objections we hear before someone deploys." | "Respuestas a las objeciones que escuchamos antes de que alguien despliegue." |
+
+**Regla:** en la landing implementada, los leads se insertan como `<p class="section-lead">` bajo cada `<h2 class="section-title">`, con `data-i18n` (ver §9).
+
+### 3.6 Mapa de CTAs
 
 | Posición | Primario | Secundario |
 |----------|----------|------------|
@@ -346,6 +361,7 @@ Riesgos: **badge de stars de shields.io eliminado de la TopBar** (decisión §12
 ## 13. Checklist de aceptación de la landing
 
 - [ ] Test de 5 segundos (en inglés): un visitante nuevo sabe qué es GratiaMesh, para quién y qué puede hacer.
+- [ ] **Experience-first (§3.5):** cada sección principal tiene un lead que expresa la *experiencia* (persona como sujeto, tecnología como medio). La tecnología solo aparece como *garantía* (stack strip al pie), nunca como tesis en el hero.
 - [ ] 1 CTA dominante + 1 secundario en hero; CTA repetido en ≥ 3 puntos sin saturar.
 - [ ] Bloque de código real, copiable, correcto (comandos verificados contra `deploy/bare/README.md` — `make bare-compose-up`, no targets antiguos).
 - [ ] Grati cumple checklist BRAND_GRATI.md §10 (poses canónicas, paleta, sin prohibiciones).
@@ -358,4 +374,4 @@ Riesgos: **badge de stars de shields.io eliminado de la TopBar** (decisión §12
 
 ---
 
-*Plan creado el 2026-09-12. Próximo paso natural: implementación de `landing/` según este documento.*
+*Plan creado el 2026-09-12 · Iterado con el principio experience-first (2026-09-17, [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §0.5). Próximo paso natural: implementación de `landing/` según este documento.*
