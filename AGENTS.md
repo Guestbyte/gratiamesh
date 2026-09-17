@@ -105,6 +105,7 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Workflows + sandboxes (plan unificado) | `docs/SANDBOX_PLAN.md` · ops `docs/SANDBOX_ADMIN.md` · runtime isolation `docs/RUNTIME_SANDBOXING_PLAN.md` |
 | Webhooks (inbound HMAC → agente; outbound planeado) | `docs/WEBHOOKS_PLAN.md` (diferido; ver `TODO_DEFERRED`) |
 | Eval agentes/modelos (MVP cerrado) | `docs/PLAN_AGENT_EVALUATION.md` · UI `/v2/operate/eval-*` · API `/api/v1/eval/…` · tools `gm_list_eval_*` / `gm_get_eval_*` |
+| Fuzzing / property-based testing (propuesto) | `docs/PLAN_FUZZING_PROPERTY_TESTS.md` · `make fuzz` stdlib (0 deps) · `fuzz` judge en Eval · regresión permanente |
 | Plan de UI (Gratia Console, Alpine/`--g2-*`) | `gratia-frontend/docs/UI_PLAN.md` · páginas `/v2/…` · E2E `e2e/console/` |
 | Editor de agentes (página dedicada 2 col) | `src/pages/v2/build/agents/edit.astro` + `public/lib/v2/agent-edit.js` · URLs `/v2/build/agents/edit?id=<uuid>|new[&from=]` · E2E `agent-edit.spec.ts` |
 | Avatares agentes/LLMs (SeaweedFS + mascota fija asistente) | `handlers/agent_avatar.go` · `handlers/llm_avatar.go` · `GET/POST/DELETE /api/v1/{agents|llm}/{id}/avatar` · asistente `gratia-assistant` locked (mascota embed, 403 en POST/DELETE) |
