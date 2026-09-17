@@ -229,6 +229,11 @@ a:hover { color: var(--honey-hover); }
   font-size: clamp(1.8rem, 3.4vw, 2.5rem);
   margin-bottom: 44px; text-align: center;
 }
+.section-lead {
+  max-width: 640px; margin: -24px auto 44px; text-align: center;
+  color: var(--muted); font-size: 1.05rem; line-height: 1.55;
+}
+.section-lead:first-of-type { margin-top: -20px; }
 
 /* ---------- Pillars ---------- */
 .pillars { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; }
