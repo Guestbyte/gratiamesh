@@ -16,6 +16,32 @@ Este documento define el modelo comercial y de licencia de GratiaMesh (Go + Bifr
 
 ---
 
+## 0.5 Principio de posicionamiento: *experience first*
+
+> "You've got to start with the customer experience and work backwards to the technology. You can't start with the technology and try to figure out where you're going to try and sell it." — Steve Jobs, WWDC 1997.
+
+**Regla del repo:** el roadmap, la landing y el GTM **empiezan por la experiencia** que vive un usuario concreto y **descienden** a la tecnología que la sostiene. Nunca al revés: la tecnología (Go, PostgreSQL único, Bifrost, pgvector/RRF, sandboxes) **no es la tesis de venta**, es la **garantía** de que la experiencia prometida es real y soberana.
+
+**Por qué encaja en GratiaMesh:** "contexto gobernado" es una *experiencia* que se siente — el agente responde bien, cita sus fuentes y gasta dentro de presupuesto —, no una feature que se liste. La tecnología se construye y se comunica solo si sostiene una de las experiencias heroicas de los públicos objetivo:
+
+| Experiencia del usuario (el "porqué") | Tecnología que la sostiene (el "cómo") | Estado en repo |
+|----------------------------------------|----------------------------------------|----------------|
+| "Publico el conocimiento de mi equipo y el agente responde con citas verificables" | RAG híbrido (pgvector + pg_trgm + RRF) + `require_rag_citation` | ✅ |
+| "Controlo cuánto gasta cada agente y quién lo usa, sin sorpresas en la factura" | FinOps: `token_quota`, `agents.run_budget`, `usage_log` por agente/usuario | ✅ |
+| "Pruebo un agente contra un dataset antes de llevarlo a producción" | Agent/Model evaluation: suites, judges, runs async, soft gate | ✅ MVP |
+| "Un copiloto administra la plataforma, no solo chatea" | `gratia-assistant` + tools `tool_type=platform` (`gm_*`) + `audit_events` | ✅ |
+| "Despliego en mi propio entorno sin depender de una nube ajena" | Self-host k3s-dev + plan bare-metal/binario (P0) | ⏳ |
+| "Integro mis herramientas actuales como fuentes" | Conectores knowledge: files/s3/drive/git/web/rss/graph/microsoft365 | ✅ |
+
+**Aplicación práctica (checklist para features y copy):**
+
+1. **Cada feature del roadmap existe solo si sostiene una experiencia concreta** de un público (docente activo, CISO con evidencia, equipo de plataforma con control de gasto). Si una capacidad no traza a ninguna experiencia, se difiere.
+2. **La tecnología se comunica como garantía, no como tesis.** En la landing y el pitch: primero el momento de uso, luego la arquitectura que lo hace posible (un solo PostgreSQL, un binario de ~25 MB, sin Redis) como *prueba* de soberanía y operación ligera.
+3. **El riesgo al aplicar la cita mal:** "empezar por la tecnología" es el anti-patrón que ya heredamos en parte (Bifrost, graph memory o sandboxes pueden *buscar mercado*). El filtro §0.5 se usa también para **parar** — no para justificar construcción.
+4. **Adopción ≠ fluidez:** en la fase de adopción (hub OSS) la experiencia vendida es *"controlo mi contexto"*; en la fase de fluidez (servicios/UC) es *"alguien responsable lo mantiene"*. El OSS máximo (Apache-2.0, sin feature-gating) sirve a ambas: baja la barrera de adopción y genera la confianza que paga los servicios.
+
+---
+
 ## 0. Marco ético-operativo — IA centrada en la persona
 
 Principios de **IA responsable** que ordenan roadmap, GTM y segmentación (ver [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md); backlog detallado en `docs/private/TODO.md`, privado). Marco **laico y operativo**. Detalle: [`ETHICAL_USE.md`](ETHICAL_USE.md).
