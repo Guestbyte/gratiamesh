@@ -58,11 +58,9 @@ else
 
     # Usar config local para k3s: sin servicelb (k3s single-node no necesita),
     # con traefik habilitado (default), sin local-storage.
-    INSTALL_K3S_EXEC="--no-deploy=servicelb --disable=traefik" \
-    curl -sfL https://get.k3s.io | \
-        INSTALL_K3S_VERSION="$K3S_VERSION" \
-        INSTALL_K3S_EXEC="$INSTALL_K3S_EXEC" \
-        sh -
+    INSTALL_K3S_EXEC="--disable=servicelb --disable=traefik"
+    export INSTALL_K3S_EXEC INSTALL_K3S_VERSION
+    curl -sfL https://get.k3s.io | sh -
 
     sleep 5
 fi
