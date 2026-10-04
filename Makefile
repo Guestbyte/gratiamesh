@@ -1,4 +1,4 @@
-.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-e2e-bare test-all verify-release build-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export
+.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-e2e-bare test-all verify-release build-binaries build-binaries-api build-binaries-worker clean-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export
 .DEFAULT_GOAL := help
 
 # =============================================================================
@@ -307,6 +307,37 @@ build: frontend-embed
 	cd $(BACK) && $(GO) build -o $(BIN)/gratia .
 	@echo "[build] Binary ready: $(BIN)/gratia"
 	@ls -lh $(BIN)/gratia
+
+# -----------------------------------------------------------------------------
+# Static Linux release binaries (bare-metal deploy, PLAN_BARE_METAL_DEPLOY §F1)
+#   make build-binaries → bin/gratia-{api,worker}-linux-{amd64,arm64}
+# Docs: docs/RELEASE_BINARIES.md
+# -----------------------------------------------------------------------------
+GOARCHES     ?= amd64 arm64
+VERSION      ?= $(shell cat $(ROOT)/VERSION 2>/dev/null || echo dev)
+GIT_SHA      ?= $(shell git -C $(ROOT) rev-parse --short HEAD 2>/dev/null || echo unknown)
+BUILD_VERSION := $(VERSION)-$(GIT_SHA)
+LDFLAGS      := -s -w -X gratia/internal/build.Version=$(BUILD_VERSION)
+BUILD_TARGETS := $(foreach arch,$(GOARCHES),build-binaries-api-$(arch) build-binaries-worker-$(arch))
+
+build-binaries: check-go $(BUILD_TARGETS) ## Build static Linux api+worker binaries (amd64+arm64) in bin/
+	@echo "[build-binaries] Version: $(BUILD_VERSION)"
+	@ls -lh $(BIN)/gratia-*-linux-*
+
+build-binaries-api: $(foreach arch,$(GOARCHES),build-binaries-api-$(arch)) ## Build api binaries only
+build-binaries-worker: $(foreach arch,$(GOARCHES),build-binaries-worker-$(arch)) ## Build worker binaries only
+
+define BINARIES_RULE # $(1)=role $(2)=arch
+build-binaries-$(1)-$(2):
+	@echo "[build-binaries-$(1)-$(2)] Building gratia-$(1)-linux-$(2) ($(BUILD_VERSION))..."
+	@mkdir -p $(BIN)
+	cd $(BACK) && CGO_ENABLED=0 GOOS=linux GOARCH=$(2) $$(GO) build \
+		-tags $(1) \
+		-ldflags '$$(LDFLAGS)' \
+		-trimpath \
+		-o $$(BIN)/gratia-$(1)-linux-$(2) .
+endef
+$(foreach arch,$(GOARCHES),$(foreach role,api worker,$(eval $(call BINARIES_RULE,$(role),$(arch)))))
 
 # Local k3s-dev images only (not the real production CI/CD path):
 #   gratiamesh-api:latest     — distroless, CGO=0, sin DuckDB
