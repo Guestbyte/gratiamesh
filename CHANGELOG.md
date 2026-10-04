@@ -12,8 +12,11 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   - F0 (composición de deps + dev compose) ya disponible: `deploy/bare/` —
     `make bare-compose-up` (Air + bind-mount), `bare-compose-prod` (imágenes estáticas),
     `bare-dev` (host) y `bare-restore` (migración desde `.bare-migrate/`).
-  - F1 (release de binarios Linux amd64/arm64 estáticos, `CGO=0`): en desarrollo —
-    target `make build-binaries` + `docs/RELEASE_BINARIES.md`.
+  - F1 ✅ (2026-10-04): release de binarios Linux amd64/arm64 estáticos
+    (`CGO=0`, `Go 1.26.8`) — `make build-binaries` genera
+    `bin/gratia-{api,worker}-linux-{amd64,arm64}` con versión/commit/fecha
+    inyectados; docs de instalación en `docs/RELEASE_BINARIES.md`
+    (deps compose + systemd). Smoke `/health` 200 verificado.
 
 ### Fixed
 - `deploy/k3s-dev/install.sh`: export correcto de `INSTALL_K3S_EXEC`/`INSTALL_K3S_VERSION`
