@@ -40,6 +40,29 @@ func (s *Server) registerSettingsRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodGet, "/api/v1/admin/runtime-config", deps.withPerm("settings.read")(http.HandlerFunc(handlers.GetRuntimeConfig)), &docs.Route{
+		Summary: "Global agent execution switch", OperationID: "getRuntimeConfig", Tags: []string{"Settings"},
+		Security:  []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Runtime config", Value: docs.GenericObject()}, http.StatusForbidden: docs.AdminRequired()},
+	})
+	s.registerRoute(http.MethodPatch, "/api/v1/admin/runtime-config", deps.withPerm("settings.manage")(http.HandlerFunc(handlers.PatchRuntimeConfig)), &docs.Route{
+		Summary: "Update global agent execution switch", OperationID: "patchRuntimeConfig", Tags: []string{"Settings"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Description: "enabled boolean", Required: true, Value: docs.GenericObject()},
+		Responses:   map[int]docs.Response{http.StatusOK: {Description: "Updated runtime config", Value: docs.GenericObject()}, http.StatusBadRequest: {Description: "Invalid config", Value: docs.GenericObject()}, http.StatusForbidden: docs.AdminRequired()},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/admin/bifrost-breaker", deps.withPerm("settings.read")(http.HandlerFunc(handlers.GetBifrostBreakerConfig)), &docs.Route{
+		Summary: "Bifrost circuit breaker configuration", OperationID: "getBifrostBreakerConfig", Tags: []string{"Settings"},
+		Security:  []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Breaker config", Value: docs.GenericObject()}, http.StatusForbidden: docs.AdminRequired()},
+	})
+	s.registerRoute(http.MethodPatch, "/api/v1/admin/bifrost-breaker", deps.withPerm("settings.manage")(http.HandlerFunc(handlers.PatchBifrostBreakerConfig)), &docs.Route{
+		Summary: "Update Bifrost circuit breaker configuration", OperationID: "patchBifrostBreakerConfig", Tags: []string{"Settings"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Description: "enabled, failure_threshold, open_timeout_seconds", Required: true, Value: docs.GenericObject()},
+		Responses:   map[int]docs.Response{http.StatusOK: {Description: "Updated breaker config", Value: docs.GenericObject()}, http.StatusBadRequest: {Description: "Invalid config", Value: docs.GenericObject()}, http.StatusForbidden: docs.AdminRequired()},
+	})
+
 	s.registerRoute(http.MethodPost, "/api/v1/app-settings/branding/avatar", deps.withPerm("settings.manage")(http.HandlerFunc(handlers.PostBrandingAvatar)), &docs.Route{
 		Summary:     "Subir avatar de sistema",
 		Description: "PNG/JPEG/GIF/WebP, m?x. 2 MB (solo admin).",

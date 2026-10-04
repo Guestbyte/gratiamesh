@@ -59,6 +59,9 @@ type SupervisorConfig struct {
 	ChatMemoryLimit int32
 	// ContextPolicy trims tool results, summarizes history, caps RAG (nil = defaults).
 	ContextPolicy *contextpolicy.Policy
+	// ExecutionGate runs before any memory, retrieval, or model work. Runtime wiring
+	// sets this to the persisted global kill-switch check; nil keeps graph unit use simple.
+	ExecutionGate func(context.Context) error
 }
 
 type SubAgent struct {
@@ -94,6 +97,11 @@ type SupervisorOutput struct {
 }
 
 func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*SupervisorOutput, error) {
+	if g.config.ExecutionGate != nil {
+		if err := g.config.ExecutionGate(ctx); err != nil {
+			return nil, fmt.Errorf("runtime execution gate: %w", err)
+		}
+	}
 	limit := g.config.ChatMemoryLimit
 	if limit <= 0 {
 		limit = 20
