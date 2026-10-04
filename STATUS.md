@@ -2,6 +2,7 @@
 
 > Última actualización: **2026-10-04**
 - **R3 Kill-switch + circuit breaker ✅ (2026-10-04):** gate de ejecución fail-closed (`app_settings` runtime-config, `POST /api/v1/agents/{id}/run` → 503 disabled) + circuit breaker de Bifrost (open/half-open/closed, probe único, métricas `gratiamesh_bifrost_breaker_*`, config live por PATCH admin) · migración `00096` · UI Settings → Runtime · QA end-to-end aprobado
+- **R3 follow-ups ✅ (2026-10-04):** códigos diferenciados disabled/unavailable (503 con mensajes distintos en todas las rutas de chat/responses) + fix nil chat model (`ErrNoChatModel`, sin panic) + auditoría de cambios de runtime/breaker + binarios regenerados
 > Migraciones Goose: **00092** · Stack: Go 1.26 + Bifrost + PostgreSQL **18.6** (`0.8.6-pg18`, `io_method=worker`, uuidv7 defaults) + Tika + SeaweedFS
 
 ## TL;DR
