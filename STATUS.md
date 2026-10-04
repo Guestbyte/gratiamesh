@@ -1,10 +1,11 @@
 # Estado Actual — GratiaMesh
 
-> Última actualización: **2026-09-10**
+> Última actualización: **2026-10-04**
 > Migraciones Goose: **00092** · Stack: Go 1.26 + Bifrost + PostgreSQL **18.6** (`0.8.6-pg18`, `io_method=worker`, uuidv7 defaults) + Tika + SeaweedFS
 
 ## TL;DR
 
+- **Bare-metal F1 ✅ (2026-10-04):** `make build-binaries` genera binarios estáticos Linux amd64/arm64 de api+worker (`bin/gratia-*-linux-*`, CGO=0, versión `VERSION-gitsha` inyectada en `internal/build`) · docs [`RELEASE_BINARIES.md`](docs/RELEASE_BINARIES.md) · plan [`PLAN_BARE_METAL_DEPLOY.md`](docs/PLAN_BARE_METAL_DEPLOY.md)
 - **Stack local:** `cd deploy/k3s-dev && make dev` → https://gratiamesh.local, login `root` / `root`
 - **PostgreSQL 18:** fases A–C ✅ — [`docs/PLAN_POSTGRES_18.md`](docs/PLAN_POSTGRES_18.md) (`io_method=worker`, mig `00091` uuidv7)
 - **Seed demo:** `make seed` (en `deploy/k3s-dev/`; requiere `OPENROUTER_API_KEY` en `.env`) — opcional; el copiloto `gratia-assistant` se asegura en cada arranque (`platformassist.Ensure`)
