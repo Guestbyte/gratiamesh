@@ -1,0 +1,31 @@
+# Changelog
+
+Todos los cambios notables de este proyecto se documentan aquí.
+
+El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
+y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
+
+## [Unreleased]
+
+### Added
+- **Bare-metal F0/F1 en curso (P0 activo):** despliegue self-host sin k8s.
+  - F0 (composición de deps + dev compose) ya disponible: `deploy/bare/` —
+    `make bare-compose-up` (Air + bind-mount), `bare-compose-prod` (imágenes estáticas),
+    `bare-dev` (host) y `bare-restore` (migración desde `.bare-migrate/`).
+  - F1 (release de binarios Linux amd64/arm64 estáticos, `CGO=0`): en desarrollo —
+    target `make build-binaries` + `docs/RELEASE_BINARIES.md`.
+
+### Fixed
+- `deploy/k3s-dev/install.sh`: export correcto de `INSTALL_K3S_EXEC`/`INSTALL_K3S_VERSION`
+  (rompía con `set -u`) y sustitución del flag `--no-deploy` (eliminado en k3s ≥ 1.33)
+  por `--disable`.
+- `deploy/bare/postgres/init/`: permisos de directorios corregidos (755/644) para que
+  el contenedor de PostgreSQL pueda leer los scripts de inicialización en bind-mount.
+
+### Changed
+- `.gitignore`: ignora `.bare-migrate/` (bundle de config export local).
+
+## [0.2.0] - 2026-09
+
+Estado detallado: ver [STATUS.md](STATUS.md) y [docs/TODO_DONE.md](docs/TODO_DONE.md).
+Versiones históricas anteriores no se documentan en este archivo (histórico en git).
