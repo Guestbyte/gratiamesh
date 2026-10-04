@@ -692,13 +692,17 @@ document.addEventListener('alpine:init', () => {
       this.editing = false;
       this.editingId = '';
       this.error = '';
-      this.form = { name: '', runtime: 'python', replicas: 1, scriptPolicy: 'standard', egress: 'internal' };
+      this.probeResult = null;
+      this.probeRowNotice = '';
+      this.form = { name: '', runtime: 'python', replicas: 1, scriptPolicy: 'standard', egress: 'internal', remoteUrl: '' };
       this.modalOpen = true;
     },
     openEdit(s) {
       this.editing = true;
       this.editingId = s.id;
       this.error = '';
+      this.probeResult = null;
+      this.probeRowNotice = '';
       const cfg = this.parseConfig(s.config);
       this.form = {
         name: s.name || '',
@@ -706,6 +710,7 @@ document.addEventListener('alpine:init', () => {
         replicas: Number.isFinite(Number(cfg.replicas)) ? Number(cfg.replicas) : 1,
         scriptPolicy: cfg.script_policy || cfg.scriptPolicy || 'open',
         egress: this.egressFromConfig(cfg),
+        remoteUrl: this.pgText(s?.internalBaseUrl) || this.pgText(s?.internal_base_url) || '',
       };
       this.modalOpen = true;
     },
@@ -731,6 +736,9 @@ document.addEventListener('alpine:init', () => {
         name: this.form.name.trim(),
         runtime_language: this.normalizeLang(this.form.runtime),
       });
+      const remoteUrl = (this.form.remoteUrl || '').trim();
+      // An empty value intentionally clears an existing remote URL on edit.
+      body.internal_base_url = remoteUrl;
       try {
         const url = this.editing ? '/api/v1/sandboxes/' + this.editingId : '/api/v1/sandboxes';
         const res = await fetch(url, {
