@@ -8,6 +8,14 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 ## [Unreleased]
 
 ### Added
+- **R3 follow-ups (2026-10-04):** códigos de error diferenciados en el gate de
+  ejecución (503 `agent execution is disabled` vs `runtime configuration
+  unavailable` en chat completions sync/stream, agent proxy y /v1/responses) ·
+  fix de panic preexistente: `*BifrostChatModel` nil devuelve `ErrNoChatModel`
+  en vez de paniquear cuando no hay LLM registrado (`chatmodel_nil_test.go`) ·
+  eventos de auditoría para `runtime_config.update` y PATCH del breaker ·
+  cancelación de contexto ya no cuenta como fallo del breaker · binarios
+  regenerados (`make build-binaries`).
 - **R3 — Gobernanza de ejecución (2026-10-04):** kill-switch global de agentes
   (toggle plataforma, fail-closed) + circuit breaker en el gateway Bifrost
   (open/half-open/closed con probe, métricas y config en caliente desde
