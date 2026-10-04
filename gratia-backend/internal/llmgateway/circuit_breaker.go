@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"sync"
 	"time"
 
@@ -230,14 +229,6 @@ func BifrostCircuitBreakerConfig() CircuitBreakerConfig {
 	sharedBreaker.mu.Lock()
 	defer sharedBreaker.mu.Unlock()
 	return sharedBreaker.config
-}
-
-func isTimeout(err error) bool {
-	if errors.Is(err, context.DeadlineExceeded) {
-		return true
-	}
-	var netErr net.Error
-	return errors.As(err, &netErr) && netErr.Timeout()
 }
 
 // WriteBifrostBreakerPrometheus writes low-cardinality breaker state and totals.
