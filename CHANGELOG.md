@@ -17,6 +17,14 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
     `bin/gratia-{api,worker}-linux-{amd64,arm64}` con versión/commit/fecha
     inyectados; docs de instalación en `docs/RELEASE_BINARIES.md`
     (deps compose + systemd). Smoke `/health` 200 verificado.
+  - F2 ✅ (2026-10-04): sandboxes MCP remotos por URL + probe — campo
+    `internal_base_url` editable en admin, `POST /api/v1/sandboxes/probe-url`
+    (handshake MCP initialize, sin persistir) y `POST /api/v1/sandboxes/{id}/probe`
+    (persiste reachable/unreachable + latencia + fecha en `config.probe`);
+    UI `/v2/build/sandboxes` con campo URL, botón Probe y badge por sandbox;
+    probe anónimo sin transmitir el secreto MCP compartido (URLs que exijan auth
+    no son probeables); operator K8s degrada a noop sin k8s. Docs:
+    [`SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) §Remote sandboxes.
 
 ### Fixed
 - `deploy/k3s-dev/install.sh`: export correcto de `INSTALL_K3S_EXEC`/`INSTALL_K3S_VERSION`

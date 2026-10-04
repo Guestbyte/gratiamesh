@@ -1,6 +1,6 @@
 # Plan: Producción readiness — gap analysis “9 reglas de ingeniería IA”
 
-> **Estado:** gap analysis (2026-09-17) · **Fuente:** artículo de Divy Yadav — *“9 reglas de ingeniería de IA”* (demos impresionantes ≠ sistemas robustos en producción; las fallas vienen de la infraestructura, no del modelo).
+> **Estado:** gap analysis (2026-09-17); **G-1 (R3) wave activa/aprobada (2026-10-04)** tras cierre de bare-metal F0–F2 · **Fuente:** artículo de Divy Yadav — *“9 reglas de ingeniería de IA”* (demos impresionantes ≠ sistemas robustos en producción; las fallas vienen de la infraestructura, no del modelo).
 > **Tesis aplicada a GratiaMesh:** producto = **plataforma de contexto gobernado** (madurez L1→L2); las 9 reglas no son requisito nuevo, sino criterio de auditoría de lo ya construido.
 > **Veredicto global:** cobertura ~80 % **ya implementado** (eval, context policy, guardrails, versionado de agentes, usage). Los gaps se concentran en **máster switch, observabilidad por defecto y puente producción→eval**.
 > **Referencias:** [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md) · [`PLAN_CONTEXT_POLICY.md`](PLAN_CONTEXT_POLICY.md) · [`PLAN_ALERTS.md`](PLAN_ALERTS.md) · [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md) · [`PLAN_AGENT_VERSIONING.md`](PLAN_AGENT_VERSIONING.md) · [`PLAN_PROMPT_AUTO_IMPROVE.md`](PLAN_PROMPT_AUTO_IMPROVE.md) · [`PLAN_RETRIEVAL_TESTING_TOOL.md`](PLAN_RETRIEVAL_TESTING_TOOL.md) · [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md) · [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md)

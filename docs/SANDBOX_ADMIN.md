@@ -112,7 +112,40 @@ Example:
 }
 ```
 
-`internal_base_url` and `mcp_server_id` are managed by the backend/seed — not editable in the admin form.
+`internal_base_url` and `mcp_server_id` are managed by the backend/seed — the MCP URL is now also editable in the admin form for **remote sandboxes** (next section).
+
+## Remote sandboxes (bare metal: URL + probe)
+
+Sin operator K8s, un sandbox MCP se registra **por URL**: el operador levanta su
+runner MCP (proceso propio, sidecar docker, otra VM…) y pega su URL MCP
+(`http://host:port/mcp`) en el sandbox. El backend habla MCP igual que con los
+pods K8s (`internal_base_url` + header `X-Gratia-MCP-Key` en llamadas MCP).
+
+- **Formulario:** en `/v2/build/sandboxes`, campo **Remote MCP URL (bare metal)**
+  en New/Edit + botón **Probe** que hace un handshake MCP `initialize` (timeout 5 s)
+  y muestra *Reachable (N ms)* / *Unreachable*. No adjunta autenticación aparte ni
+  transmite `GRATIA_MCP_PUBLISH_KEY`; endpoints que la exijan no serán alcanzables
+  hasta que exista un esquema seguro de credenciales por URL.
+  El probe conserva la query de la URL al conectar: no incrustes tokens ni
+  contraseñas en la URL, que también queda visible para lectores autorizados de sandboxes.
+- **Probe persistido:** `POST /api/v1/sandboxes/{id}/probe` comprueba
+  `internal_base_url` y guarda el resultado en `config.probe`:
+
+```json
+{
+  "probe": {
+    "url": "http://127.0.0.1:9100/mcp",
+    "reachable": true,
+    "latency_ms": 12,
+    "last_checked": "2026-10-04T10:00:00Z",
+    "error": ""
+  }
+}
+```
+
+- **Lista:** badge *Reachable* / *Unreachable* por sandbox (estado del último probe) + acción **Probe URL** en el menú.
+- **Sin K8s:** el operator degrada a noop (`GRATIA_SANDBOX_OPERATOR` vacío) — Deploy/Stop/Logs responden `501` sin crashear ni spamear logs; el path por URL funciona igual.
+- El probe es **on-demand** (no heartbeat continuo). Probe periódico ligero = P1 ([`PLAN_BARE_METAL_DEPLOY.md`](PLAN_BARE_METAL_DEPLOY.md) §9).
 
 ## Command ↔ tool sync
 
@@ -153,6 +186,8 @@ Response shape:
 |--------|------|-------|
 | GET/POST | `/api/v1/sandboxes` | List / create |
 | GET/PUT/DELETE | `/api/v1/sandboxes/{id}` | CRUD (DELETE undeploys K8s) |
+| POST | `/api/v1/sandboxes/probe-url` | Probe de URL MCP remota (sin persistir; form New sandbox) |
+| POST | `/api/v1/sandboxes/{id}/probe` | Probe del sandbox remoto + persiste `config.probe` |
 | POST | `/api/v1/sandboxes/{id}/deploy` | Start K8s deploy |
 | POST | `/api/v1/sandboxes/{id}/publish` | Publish command snapshot |
 | POST | `/api/v1/sandboxes/{id}/stop` \| `/restart` | Scale / rollout |
