@@ -8,7 +8,15 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 ## [Unreleased]
 
 ### Added
-- **Bare-metal F0/F1 en curso (P0 activo):** despliegue self-host sin k8s.
+- **R3 — Gobernanza de ejecución (2026-10-04):** kill-switch global de agentes
+  (toggle plataforma, fail-closed) + circuit breaker en el gateway Bifrost
+  (open/half-open/closed con probe, métricas y config en caliente desde
+  Settings). Migración 00096.
+- **Bare-metal F2 ✅ (2026-10-04):** sandboxes MCP remotos por URL + probe
+  (`POST /api/v1/sandboxes/probe-url`, probe persistido por sandbox, UI
+  `/v2/build/sandboxes` con badge Reachable/Unreachable); operator k8s degrada
+  501 limpio en bare; sin migración (reusa `internal_base_url`).
+- **Bare-metal F0/F1 (P0):** despliegue self-host sin k8s.
   - F0 (composición de deps + dev compose) ya disponible: `deploy/bare/` —
     `make bare-compose-up` (Air + bind-mount), `bare-compose-prod` (imágenes estáticas),
     `bare-dev` (host) y `bare-restore` (migración desde `.bare-migrate/`).
