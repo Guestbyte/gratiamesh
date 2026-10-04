@@ -72,6 +72,12 @@ func ChatCompletions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if target.kind == chatTargetAgent {
+		if message, allowed := agentExecutionGateMessage(ctx); !allowed {
+			writeChatError(w, http.StatusServiceUnavailable, message)
+			return
+		}
+	}
+	if target.kind == chatTargetAgent {
 		ctx = observability.BindResource(ctx, observability.Resource{
 			Kind: "agent",
 			ID:   target.agent.ID.String(),
@@ -113,36 +119,36 @@ func ChatCompletions(w http.ResponseWriter, r *http.Request) {
 		publicModelID := normalizeChatModelID(meta.Model)
 		if meta.ToolsCount > 0 {
 			if meta.Stream {
-			if err := streamAgentToolsPassthrough(w, ctx, target.agent, rawBody, publicModelID); err != nil {
-				var streamErr *agentStreamHTTPError
-				if errors.As(err, &streamErr) {
-					logChatFailure(ctx, "agent_tools_passthrough", meta, streamErr.Err)
-					writeChatError(w, streamErr.Code, streamErr.Err.Error())
-				} else {
-					logChatFailure(ctx, "agent_tools_passthrough", meta, err)
-					writeChatError(w, http.StatusBadGateway, err.Error())
+				if err := streamAgentToolsPassthrough(w, ctx, target.agent, rawBody, publicModelID); err != nil {
+					var streamErr *agentStreamHTTPError
+					if errors.As(err, &streamErr) {
+						logChatFailure(ctx, "agent_tools_passthrough", meta, streamErr.Err)
+						writeChatError(w, streamErr.Code, streamErr.Err.Error())
+					} else {
+						logChatFailure(ctx, "agent_tools_passthrough", meta, err)
+						writeChatError(w, http.StatusBadGateway, err.Error())
+					}
+					return
+				}
+				agentLatency := int(time.Since(start).Milliseconds())
+				if userIDStr, authErr := auth.CurrentUserID(ctx); authErr == nil {
+					if userID, parseErr := uuid.Parse(userIDStr); parseErr == nil {
+						// Token accounting on the streaming passthrough path is
+						// not yet available: Bifrost delivers usage in the final
+						// SSE chunk which has already been forwarded to the
+						// client. Persist a 0/0 row and flag the path so the
+						// dashboard can show the value is untracked.
+						extra := activityMetadata{
+							UserPromptPreview: meta.LastUserPreview,
+							UserAgent:         meta.UserAgent,
+							ClientIP:          meta.ClientIP,
+							BifrostModel:      "passthrough",
+						}
+						logAgentRunUsage(ctx, userID, nil, target.agent, http.StatusOK, agentLatency, "", "", 0, 0, extra)
+					}
 				}
 				return
 			}
-			agentLatency := int(time.Since(start).Milliseconds())
-			if userIDStr, authErr := auth.CurrentUserID(ctx); authErr == nil {
-				if userID, parseErr := uuid.Parse(userIDStr); parseErr == nil {
-					// Token accounting on the streaming passthrough path is
-					// not yet available: Bifrost delivers usage in the final
-					// SSE chunk which has already been forwarded to the
-					// client. Persist a 0/0 row and flag the path so the
-					// dashboard can show the value is untracked.
-					extra := activityMetadata{
-						UserPromptPreview: meta.LastUserPreview,
-						UserAgent:         meta.UserAgent,
-						ClientIP:          meta.ClientIP,
-						BifrostModel:      "passthrough",
-					}
-					logAgentRunUsage(ctx, userID, nil, target.agent, http.StatusOK, agentLatency, "", "", 0, 0, extra)
-				}
-			}
-			return
-		}
 
 			resp, statusCode, err := runAgentToolsPassthrough(ctx, target.agent, rawBody, publicModelID)
 			if err != nil {

@@ -53,7 +53,19 @@ type chatCompletionParse struct {
 // Assistant turns that produced tool_calls are also forwarded (with
 // tool_calls and their id/name) so the upstream model can match the
 // tool_call_id on the following tool message.
+// ErrNoChatModel is returned when a nil *BifrostChatModel reaches
+// Generate/Stream. BuildChatModel returns nil when the agent has no LLM
+// linked (or it is disabled); without this guard the nil receiver would
+// panic dereferencing modelID instead of surfacing a clean error.
+var ErrNoChatModel = errors.New("agent has no chat model configured (no enabled LLM linked)")
+
+// toChatRequest builds the wire request. Nil-safe: a nil model yields an
+// empty request so Generate/Stream can report ErrNoChatModel instead of
+// panicking on the receiver.
 func (m *BifrostChatModel) toChatRequest(input []*schema.Message, stream bool) ChatRequest {
+	if m == nil {
+		return ChatRequest{}
+	}
 	messages := make([]ChatMessage, 0, len(input))
 	for _, msg := range input {
 		cm := ChatMessage{

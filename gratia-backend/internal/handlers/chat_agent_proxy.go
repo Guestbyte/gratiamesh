@@ -243,6 +243,9 @@ func resolveChatTarget(ctx context.Context, queries *db.Queries, model string) (
 }
 
 func runAgentChatCompletions(ctx context.Context, rawBody []byte) ([]byte, int, error) {
+	if message, allowed := agentExecutionGateMessage(ctx); !allowed {
+		return nil, http.StatusServiceUnavailable, errors.New(message)
+	}
 	agent, messages, publicModelID, err := prepareAgentChatRun(ctx, rawBody)
 	if err != nil {
 		return nil, http.StatusBadRequest, err
@@ -262,6 +265,9 @@ func runAgentChatCompletions(ctx context.Context, rawBody []byte) ([]byte, int, 
 		Store:     memory.NewSliceMessageStore(messages),
 	})
 	if err != nil {
+		if message, blocked := agentExecutionErrorMessage(err); !blocked {
+			return nil, http.StatusServiceUnavailable, errors.New(message)
+		}
 		if errors.Is(err, agentrun.ErrExternalAgent) {
 			return nil, http.StatusNotImplemented, err
 		}
@@ -360,6 +366,9 @@ func marshalAgentChatCompletion(agent db.GratiaAgent, result agentrun.Result, pu
 }
 
 func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawBody []byte, publicModelID string) error {
+	if message, allowed := agentExecutionGateMessage(ctx); !allowed {
+		return &agentStreamHTTPError{Code: http.StatusServiceUnavailable, Err: errors.New(message)}
+	}
 	agent, messages, _, err := prepareAgentChatRun(ctx, rawBody)
 	if err != nil {
 		return &agentStreamHTTPError{Code: http.StatusBadRequest, Err: err}

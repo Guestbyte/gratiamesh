@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -91,10 +92,10 @@ func (c *BifrostClient) executeHTTP(ctx context.Context, method, path string, bo
 		}
 		resp, err := c.http.Do(req)
 		if err != nil {
-			now := time.Now()
-			if isTimeout(err) || breaker.State(now) == BreakerHalfOpen {
-				breaker.RecordFailure(now)
+			if errors.Is(err, context.Canceled) {
+				return nil, backoff.Permanent(err)
 			}
+			breaker.RecordFailure(time.Now())
 			return nil, err
 		}
 		if resp.StatusCode >= http.StatusInternalServerError {
