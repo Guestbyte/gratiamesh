@@ -1,0 +1,131 @@
+package handlers
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"time"
+
+	"gratia/internal/db"
+	"gratia/internal/httpx"
+	"gratia/internal/llmgateway"
+	"gratia/internal/runtimeconfig"
+)
+
+// GetRuntimeConfig returns the persisted global agent-run switch.
+func GetRuntimeConfig(w http.ResponseWriter, r *http.Request) {
+	cfg, err := runtimeconfig.Current(r.Context())
+	if err != nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "runtime configuration unavailable")
+		return
+	}
+	writeJSON(w, http.StatusOK, cfg)
+}
+
+// PatchRuntimeConfig updates only the global execution switch.
+func PatchRuntimeConfig(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Enabled *bool `json:"enabled"`
+	}
+	if err := decodeStrictJSON(r, &req); err != nil || req.Enabled == nil {
+		httpx.WriteError(w, http.StatusBadRequest, "enabled boolean is required")
+		return
+	}
+	cfg, err := runtimeconfig.SetEnabled(r.Context(), *req.Enabled)
+	if err != nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "runtime configuration unavailable")
+		return
+	}
+	writeJSON(w, http.StatusOK, cfg)
+}
+
+// GetBifrostBreakerConfig returns the persisted breaker policy.
+func GetBifrostBreakerConfig(w http.ResponseWriter, r *http.Request) {
+	if db.Pool == nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "settings unavailable")
+		return
+	}
+	var raw []byte
+	if err := db.Pool.QueryRow(r.Context(), `SELECT bifrost_breaker_config FROM gratia.app_settings LIMIT 1`).Scan(&raw); err != nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "settings unavailable")
+		return
+	}
+	cfg, err := llmgateway.ParseCircuitBreakerConfig(raw)
+	if err != nil {
+		httpx.WriteError(w, http.StatusInternalServerError, "invalid Bifrost breaker configuration")
+		return
+	}
+	writeJSON(w, http.StatusOK, breakerConfigResponse(cfg))
+}
+
+// PatchBifrostBreakerConfig persists and activates the Bifrost breaker policy.
+func PatchBifrostBreakerConfig(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Enabled          *bool `json:"enabled"`
+		FailureThreshold *int  `json:"failure_threshold"`
+		OpenTimeoutSec   *int  `json:"open_timeout_seconds"`
+	}
+	if err := decodeStrictJSON(r, &req); err != nil || req.Enabled == nil || req.FailureThreshold == nil || req.OpenTimeoutSec == nil {
+		httpx.WriteError(w, http.StatusBadRequest, "enabled, failure_threshold, and open_timeout_seconds are required")
+		return
+	}
+	cfg := llmgateway.NormalizeCircuitBreakerConfig(llmgateway.CircuitBreakerConfig{
+		Enabled: *req.Enabled, FailureThreshold: *req.FailureThreshold,
+		OpenTimeout: time.Duration(*req.OpenTimeoutSec) * time.Second,
+	})
+	raw, err := llmgateway.MarshalCircuitBreakerConfig(cfg)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid Bifrost breaker configuration")
+		return
+	}
+	if db.Pool == nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "settings unavailable")
+		return
+	}
+	var saved []byte
+	err = db.Pool.QueryRow(r.Context(), `
+		UPDATE gratia.app_settings
+		SET bifrost_breaker_config = $1::jsonb, updated_at = now()
+		RETURNING bifrost_breaker_config`, raw).Scan(&saved)
+	if err != nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "settings unavailable")
+		return
+	}
+	canonical, err := llmgateway.ParseCircuitBreakerConfig(saved)
+	if err != nil {
+		httpx.WriteError(w, http.StatusInternalServerError, "saved Bifrost breaker configuration is invalid")
+		return
+	}
+	llmgateway.ConfigureBifrostCircuitBreaker(canonical)
+	writeJSON(w, http.StatusOK, breakerConfigResponse(canonical))
+}
+
+func breakerConfigResponse(cfg llmgateway.CircuitBreakerConfig) map[string]any {
+	return map[string]any{
+		"enabled":              cfg.Enabled,
+		"failure_threshold":    cfg.FailureThreshold,
+		"open_timeout_seconds": int(cfg.OpenTimeout / time.Second),
+	}
+}
+
+func writeJSON(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(value)
+}
+
+func decodeStrictJSON(r *http.Request, value any) error {
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(value); err != nil {
+		return err
+	}
+	if err := decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
+		if err == nil {
+			return errors.New("multiple JSON values")
+		}
+		return err
+	}
+	return nil
+}

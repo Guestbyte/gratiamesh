@@ -30,6 +30,7 @@ type BifrostClient struct {
 	http    *http.Client
 	apiKey  string
 	cache   ModelCache
+	breaker *CircuitBreaker
 }
 
 func NewBifrostClient(baseURL string) Gateway {
@@ -69,11 +70,18 @@ func (c *BifrostClient) doRequest(ctx context.Context, method, path string, body
 }
 
 func (c *BifrostClient) executeHTTP(ctx context.Context, method, path string, body []byte) (*http.Response, error) {
+	breaker := c.breaker
+	if breaker == nil {
+		breaker = currentCircuitBreaker(ctx)
+	}
 	op := func() (*http.Response, error) {
+		if !breaker.Allow(time.Now()) {
+			return nil, backoff.Permanent(ErrCircuitOpen)
+		}
 		// Rebuild the request each attempt: http.Request body is single-use.
 		req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, bytes.NewReader(body))
 		if err != nil {
-			return nil, fmt.Errorf("create request: %w", err)
+			return nil, backoff.Permanent(fmt.Errorf("create request: %w", err))
 		}
 		if c.apiKey != "" {
 			req.Header.Set("Authorization", "Bearer "+c.apiKey)
@@ -81,7 +89,20 @@ func (c *BifrostClient) executeHTTP(ctx context.Context, method, path string, bo
 		if len(body) > 0 {
 			req.Header.Set("Content-Type", "application/json")
 		}
-		return c.http.Do(req)
+		resp, err := c.http.Do(req)
+		if err != nil {
+			now := time.Now()
+			if isTimeout(err) || breaker.State(now) == BreakerHalfOpen {
+				breaker.RecordFailure(now)
+			}
+			return nil, err
+		}
+		if resp.StatusCode >= http.StatusInternalServerError {
+			breaker.RecordFailure(time.Now())
+		} else {
+			breaker.RecordSuccess(time.Now())
+		}
+		return resp, nil
 	}
 
 	bo := backoff.NewExponentialBackOff(backoff.WithMaxElapsedTime(90 * time.Second))

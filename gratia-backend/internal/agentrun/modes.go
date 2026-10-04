@@ -11,6 +11,7 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/guardrails"
 	"gratia/internal/observability"
+	"gratia/internal/runtimeconfig"
 
 	"github.com/cloudwego/eino/schema"
 	"github.com/google/uuid"
@@ -159,6 +160,7 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 		RequireRAGCitation:   agent.RequireRagCitation,
 		ChatMemoryLimit:      agent.ChatMemoryLimit,
 		ContextPolicy:        pol,
+		ExecutionGate:        runtimeconfig.Check,
 	})
 
 	output, err := supervisor.Invoke(ctx, agents.SupervisorInput{
@@ -233,6 +235,7 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 		RequireRAGCitation:   agent.RequireRagCitation,
 		ChatMemoryLimit:      agent.ChatMemoryLimit,
 		ContextPolicy:        pol,
+		ExecutionGate:        runtimeconfig.Check,
 	})
 
 	output, err := supervisor.Invoke(ctx, agents.SupervisorInput{
