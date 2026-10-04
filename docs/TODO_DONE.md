@@ -420,6 +420,19 @@ Plan: [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md).
 
 ---
 
+## Fuzzing / property testing F1–F2 (2026-10-04)
+
+| Superficie | Entregado | Verificación |
+|---|---|---|
+| Chat protocol | `testing/quick` + fuzz target de sanitización de transcripciones | 1,000 iteraciones deterministas + campaña Go fuzz |
+| MIME / Tika | Ruteo MIME insensible a mayúsculas, UTF-8 del extractor de texto y respuestas Tika | propiedad determinista + fuzz con respuestas binarias/errores HTTP |
+| Jobs | Prioridad por defecto estable y acotada | 1,000 iteraciones deterministas + campaña Go fuzz |
+| Integración | `make fuzz`; `test-all` incluye el target | suite Go, build y vet verificados |
+
+Sin dependencias nuevas ni cambios del runtime. El resto de F3+ del plan no formó parte de esta wave. Plan: [`PLAN_FUZZING_PROPERTY_TESTS.md`](PLAN_FUZZING_PROPERTY_TESTS.md).
+
+---
+
 ## Historial de archivo
 
 | **2026-09-10** | UI Console wave (brand Silk Moth · avatares agentes/LLMs · editor agentes dedicado · widget resize/fullscreen · DLQ page retirada) |
