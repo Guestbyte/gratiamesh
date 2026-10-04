@@ -8,6 +8,7 @@ import (
 
 	"gratia/internal/db"
 	"gratia/internal/guardrails"
+	"gratia/internal/llmgateway"
 	"gratia/internal/metrics"
 )
 
@@ -57,6 +58,7 @@ func Metrics(w http.ResponseWriter, r *http.Request) {
 	metrics.WriteRAGPrometheus(w)
 	metrics.WriteExtractionPrometheus(w)
 	metrics.WriteEvalPrometheus(w)
+	llmgateway.WriteBifrostBreakerPrometheus(w)
 
 	total, user, agent, llm := guardrails.BlockCounts()
 	tq, spend, retries, cite := guardrails.KindBlockCounts()

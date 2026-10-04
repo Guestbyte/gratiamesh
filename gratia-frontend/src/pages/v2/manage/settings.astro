@@ -56,6 +56,47 @@ export const prerender = true;
       <!-- CONTENIDO -->
       <div class="g2-settings__content">
 
+        <!-- ============ RUNTIME SAFETY ============ -->
+        <section id="section-runtime" data-sec="runtime" class="g2-sec" data-testid="v2-settings-runtime-safety">
+          <header class="g2-sec__head">
+            <span class="g2-sec__icon" aria-hidden="true">⚠</span>
+            <div class="g2-sec__head-text">
+              <h2 class="g2-sec__title">Runtime safety</h2>
+              <p class="g2-sec__desc">Global agent-run kill switch and Bifrost failure protection.</p>
+            </div>
+          </header>
+          <div class="g2-sec__body">
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Agent executions</span>
+                <small x-text="runtimeEnabled ? 'Enabled — agent runs may start.' : 'Disabled — new agent runs are blocked globally.'"></small>
+              </div>
+              <div class="g2-row__control">
+                <button type="button" class="g2-btn" :class="runtimeEnabled ? 'g2-btn--danger' : 'g2-btn--primary'"
+                  @click="toggleRuntime()" :disabled="!runtimeLoaded || runtimeSaving" data-testid="v2-settings-runtime-toggle"
+                  x-text="runtimeSaving ? 'Saving…' : (runtimeEnabled ? 'Disable all agent runs' : 'Enable agent runs')"></button>
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Bifrost circuit breaker</span>
+                <small>Open after repeated upstream 5xx/timeouts; one probe is admitted after the recovery window.</small>
+              </div>
+              <div class="g2-row__control" style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap">
+                <label class="g2-switch" title="Enable circuit breaker">
+                  <input type="checkbox" x-model="breakerForm.enabled" :disabled="!runtimeLoaded || breakerSaving" data-testid="v2-settings-breaker-enabled" />
+                  <span class="g2-switch__track" aria-hidden="true"></span>
+                </label>
+                <label>Failures <input x-model.number="breakerForm.failure_threshold" type="number" min="1" max="100" class="g2-input g2-input--num" style="width:6rem" data-testid="v2-settings-breaker-threshold" /></label>
+                <label>Recovery seconds <input x-model.number="breakerForm.open_timeout_seconds" type="number" min="1" max="1800" class="g2-input g2-input--num" style="width:7rem" data-testid="v2-settings-breaker-timeout" /></label>
+                <button type="button" class="g2-btn" @click="saveBreakerConfig()" :disabled="!runtimeLoaded || breakerSaving" data-testid="v2-settings-breaker-save"
+                  x-text="breakerSaving ? 'Saving…' : 'Save breaker'">Save breaker</button>
+              </div>
+            </div>
+            <p x-show="runtimeError" x-cloak class="g2-error" role="alert" x-text="runtimeError" data-testid="v2-settings-runtime-error"></p>
+          </div>
+        </section>
+
         <!-- ============ GENERAL ============ -->
         <section id="section-general" data-sec="general" class="g2-sec">
           <header class="g2-sec__head">

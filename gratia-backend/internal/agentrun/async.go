@@ -15,6 +15,7 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/jobqueue"
 	"gratia/internal/llmgateway"
+	"gratia/internal/runtimeconfig"
 	"gratia/internal/webhooks"
 
 	"github.com/cloudwego/eino/schema"
@@ -30,8 +31,8 @@ type AsyncRunInput struct {
 	Message       string    `json:"message"`
 	AttachmentIDs []string  `json:"attachment_ids,omitempty"`
 	// Autonomous / webhook metadata (PLAN_AGENT_IDENTITY / WEBHOOKS_PLAN D6).
-	ActingMode        string `json:"acting_mode,omitempty"`           // e.g. "autonomous"
-	TriggerKind       string `json:"trigger,omitempty"`               // e.g. "webhook"
+	ActingMode        string `json:"acting_mode,omitempty"` // e.g. "autonomous"
+	TriggerKind       string `json:"trigger,omitempty"`     // e.g. "webhook"
 	WebhookDeliveryID string `json:"webhook_delivery_id,omitempty"`
 }
 
@@ -66,6 +67,9 @@ func ScheduleAsyncRunInput(
 	agentID, userID uuid.UUID,
 	in AsyncRunInput,
 ) (uuid.UUID, error) {
+	if err := runtimeconfig.Check(ctx); err != nil {
+		return uuid.Nil, fmt.Errorf("runtime execution gate: %w", err)
+	}
 	inJSON, err := json.Marshal(in)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("marshal run input: %w", err)
@@ -95,6 +99,13 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 	run, err := q.GetAgentRunByID(ctx, runID)
 	if err != nil {
 		return fmt.Errorf("get agent run: %w", err)
+	}
+	if run.Status == "pending" || run.Status == "running" {
+		if gateErr := runtimeconfig.Check(ctx); gateErr != nil {
+			var gateInput AsyncRunInput
+			_ = json.Unmarshal(run.Input, &gateInput)
+			return markRunFailed(ctx, q, runID, gateInput, fmt.Errorf("%w: runtime execution gate: %w", ErrPermanentRun, gateErr))
+		}
 	}
 	switch run.Status {
 	case "completed", "failed", "cancelled":
