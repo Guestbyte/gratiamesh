@@ -111,6 +111,16 @@ export const prerender = true;
               <td>
                 <span class="g2-status" :class="statusClass(s)" x-text="statusLabel(s)"></span>
                 <span x-show="isPublished(s)" class="g2-cell-muted g2-cell-sub" x-text="t('sandboxes.publishedBadge', 'published')"></span>
+                <template x-if="probeStateOf(s)">
+                  <span
+                    class="g2-badge"
+                    :class="probeBadge(probeStateOf(s))"
+                    data-testid="v2-sandboxes-probe-badge"
+                    :title="(probeStateOf(s) || {}).last_checked || ''"
+                    x-text="probeBadgeLabel(probeStateOf(s))"
+                  ></span>
+                </template>
+                <span class="g2-cell-muted g2-cell-sub g2-cell-mono" x-show="pgText(s.internalBaseUrl)" x-text="pgText(s.internalBaseUrl)"></span>
               </td>
               <td>
                 <div class="g2-load" :title="loadTip(s)">
@@ -202,6 +212,7 @@ export const prerender = true;
                     <button type="button" class="g2-menu__item" :title="t('sandboxes.actionCommandsHint', 'Add, edit, test or delete MCP commands for this sandbox.')" @click="openCommands(s); actionMenu = ''" x-text="t('sandboxes.actionCommands', 'Manage commands')"></button>
                     <button type="button" class="g2-menu__item" :title="t('sandboxes.actionDeployHint', 'Create or update the Kubernetes MCP runner (replicas, resources, deployment name).')" @click="openDeploy(s); actionMenu = ''" x-text="t('sandboxes.actionDeploy', 'Deploy')"></button>
                     <hr class="g2-menu__sep" />
+                    <button type="button" class="g2-menu__item" :title="t('sandboxes.actionProbeHint', 'Check the remote MCP URL handshake and store the result (reachable/unreachable).')" @click="probeSandbox(s); actionMenu = ''" data-testid="v2-sandboxes-action-probe" x-text="t('sandboxes.actionProbe', 'Probe URL')"></button>
                     <button type="button" class="g2-menu__item" :title="t('sandboxes.actionPublishHint', 'Publish the current commands snapshot so running MCP pods reload it.')" @click="publish(s); actionMenu = ''" x-text="t('sandboxes.actionPublish', 'Publish snapshot')"></button>
                     <button type="button" class="g2-menu__item" :title="t('sandboxes.actionRestartHint', 'Restart the MCP runner pod(s) without changing the deployment config.')" @click="restart(s); actionMenu = ''" x-text="t('sandboxes.actionRestart', 'Restart pod')"></button>
                     <button type="button" class="g2-menu__item" :title="t('sandboxes.actionLogsHint', 'Show recent logs from the MCP runner pod.')" @click="openLogs(s); actionMenu = ''" x-text="t('sandboxes.actionLogs', 'View logs')"></button>
@@ -264,6 +275,24 @@ export const prerender = true;
             </select>
             <p class="g2-field__hint" x-text="t('sandboxes.egressHint', 'NetworkPolicy. Applied on the next Deploy, not on Save.')"></p>
           </label>
+          <label class="g2-field" :title="t('sandboxes.remoteUrlHint', 'Remote MCP runner URL (bare metal). Empty = Kubernetes-managed sandbox. Probe checks the MCP handshake.')">
+            <span class="g2-field__label" x-text="t('sandboxes.remoteUrl', 'Remote MCP URL (bare metal)')"></span>
+            <input x-model="form.remoteUrl" type="text" placeholder="http://127.0.0.1:9100/mcp" class="g2-input g2-cell-mono" data-testid="v2-sandboxes-form-url" :title="t('sandboxes.remoteUrlHint', 'Remote MCP runner URL (bare metal). Empty = Kubernetes-managed sandbox. Probe checks the MCP handshake.')" />
+            <p class="g2-field__hint" x-text="t('sandboxes.remoteUrlHint', 'Remote MCP runner URL (bare metal). Empty = Kubernetes-managed sandbox. Probe checks the MCP handshake.')"></p>
+          </label>
+          <div class="g2-probe-row" x-show="form.remoteUrl">
+            <button type="button" class="g2-btn g2-btn--sm" @click="probeFormURL()" :disabled="probing" data-testid="v2-sandboxes-form-probe">
+              <span x-text="probing ? t('sandboxes.probing', 'Probing…') : t('sandboxes.probe', 'Probe')"></span>
+            </button>
+            <span
+              x-show="probeResult"
+              data-testid="v2-sandboxes-form-probe-result"
+              class="g2-badge"
+              :class="probeResult && probeResult.reachable ? 'g2-badge--success' : 'g2-badge--danger'"
+              :title="probeResult ? probeResult.last_checked || '' : ''"
+              x-text="probeResultText(probeResult)"
+            ></span>
+          </div>
           <p x-show="error" x-cloak class="g2-error" x-text="error"></p>
           <details x-show="editing" x-cloak class="g2-details" data-testid="v2-sandboxes-alertrules">
             <summary class="g2-details__sum" x-text="t('alertRules.resourceRules', 'Alert rules')"></summary>
@@ -769,6 +798,7 @@ export const prerender = true;
     </div>
   </div>
 
+  <script src="/lib/v2/sandboxes-probe.js" is:inline></script>
   <script src="/lib/v2/sandboxes.js" is:inline></script>
 
   <style>
@@ -1017,6 +1047,8 @@ export const prerender = true;
     .g2-details__sum { cursor: pointer; font-size: 0.85rem; font-weight: 500; padding: 0.65rem 0; }
     .g2-check-list { max-height: 10rem; overflow: auto; border: 1px solid var(--g2-border); border-radius: 6px; padding: 0.5rem 0.65rem; }
     .g2-check { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; margin: 0.25rem 0; }
+    .g2-probe-row { display: flex; align-items: center; gap: 0.6rem; margin-top: -0.25rem; }
+    .g2-probe-row .g2-badge { max-width: 26rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   </style>
   <style is:global>
     .g2-page__head-main { min-width: 0; }

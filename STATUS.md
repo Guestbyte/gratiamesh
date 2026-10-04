@@ -5,6 +5,8 @@
 
 ## TL;DR
 
+- **Bare-metal F2 ✅ (2026-10-04):** sandboxes MCP remotos por URL + probe (`probe-url` / `{id}/probe`, estado en `config.probe`) · UI `/v2/build/sandboxes` campo "Remote MCP URL" + Probe · probe anónimo, sin transmitir el secreto MCP compartido · docs [`docs/SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) · plan [`docs/PLAN_BARE_METAL_DEPLOY.md`](docs/PLAN_BARE_METAL_DEPLOY.md)
+- **Siguiente wave aprobada:** R3/G-1 — kill-switch global de agentes + circuit breaker Bifrost · [`docs/PLAN_PRODUCTION_READINESS.md`](docs/PLAN_PRODUCTION_READINESS.md) §4
 - **Bare-metal F1 ✅ (2026-10-04):** `make build-binaries` genera binarios estáticos Linux amd64/arm64 de api+worker (`bin/gratia-*-linux-*`, CGO=0, versión `VERSION-gitsha` inyectada en `internal/build`) · docs [`RELEASE_BINARIES.md`](docs/RELEASE_BINARIES.md) · plan [`PLAN_BARE_METAL_DEPLOY.md`](docs/PLAN_BARE_METAL_DEPLOY.md)
 - **Stack local:** `cd deploy/k3s-dev && make dev` → https://gratiamesh.local, login `root` / `root`
 - **PostgreSQL 18:** fases A–C ✅ — [`docs/PLAN_POSTGRES_18.md`](docs/PLAN_POSTGRES_18.md) (`io_method=worker`, mig `00091` uuidv7)
