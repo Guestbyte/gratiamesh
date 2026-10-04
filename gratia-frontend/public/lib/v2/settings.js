@@ -181,8 +181,8 @@
         ],
 
         async init() {
+          this.loadRuntimeSafety();
           await this.load();
-          await this.loadRuntimeSafety();
           // Dirty tracking: cualquier cambio en form (via x-model) marca cambios sin guardar.
           this.$watch('form', () => {
             this.dirty = !this.loaded || JSON.stringify(this.serialize()) !== this.orig;
