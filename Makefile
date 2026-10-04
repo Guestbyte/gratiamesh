@@ -317,7 +317,9 @@ GOARCHES     ?= amd64 arm64
 VERSION      ?= $(shell cat $(ROOT)/VERSION 2>/dev/null || echo dev)
 GIT_SHA      ?= $(shell git -C $(ROOT) rev-parse --short HEAD 2>/dev/null || echo unknown)
 BUILD_VERSION := $(VERSION)-$(GIT_SHA)
-LDFLAGS      := -s -w -X gratia/internal/build.Version=$(BUILD_VERSION)
+GIT_SHA_FULL ?= $(shell git -C $(ROOT) rev-parse HEAD 2>/dev/null || echo unknown)
+BUILD_DATE   ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
+LDFLAGS      := -s -w -X gratia/internal/build.Version=$(BUILD_VERSION) -X gratia/internal/build.Commit=$(GIT_SHA_FULL) -X gratia/internal/build.BuildDate=$(BUILD_DATE)
 BUILD_TARGETS := $(foreach arch,$(GOARCHES),build-binaries-api-$(arch) build-binaries-worker-$(arch))
 
 build-binaries: check-go $(BUILD_TARGETS) ## Build static Linux api+worker binaries (amd64+arm64) in bin/

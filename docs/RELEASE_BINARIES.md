@@ -38,7 +38,8 @@ API y worker leen la misma config por entorno (ver `deploy/bare/env.dev.example`
 
 ```bash
 export GRATIA_ROLE=api            # o worker
-export DATABASE_URL="postgres://gratiamesh:gratiamesh@127.0.0.1:5432/gratiamesh?sslmode=disable&search_path=gratia,public"
+export JWT_SECRET="cambia-esto-por-un-secreto-de-32-caracteres-minimo"  # REQUERIDO: el binario no arranca sin él
+export DATABASE_URL="postgres://gratiamesh:***@127.0.0.1:5432/gratiamesh?sslmode=disable&search_path=gratia,public"
 export BIFROST_BASE_URL="http://127.0.0.1:8080"
 export BIFROST_ENCRYPTION_KEY="changeme"
 export S3_ENDPOINT="http://127.0.0.1:8333"
@@ -55,9 +56,13 @@ export TIKA_BASE_URL="http://127.0.0.1:9998"
 ## Arranque
 
 ```bash
-./bin/gratia-api-linux-amd64    # HTTP :8080
+./bin/gratia-api-linux-amd64    # HTTP :8080 (puerto por defecto)
 GRATIA_ROLE=worker ./bin/gratia-worker-linux-amd64
 ```
+
+Para cambiar el puerto usa `PORT` como **entero sin dos puntos** (`PORT=8090`;
+el formato `:8090` falla con "too many colons in address"). El worker expone
+además métricas en `:9091` (`METRICS_PORT`) y gRPC en `:8081` (`GRPC_PORT`).
 
 ## systemd mínimo (ejemplo)
 
