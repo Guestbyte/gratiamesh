@@ -29,3 +29,9 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 Estado detallado: ver [STATUS.md](STATUS.md) y [docs/TODO_DONE.md](docs/TODO_DONE.md).
 Versiones históricas anteriores no se documentan en este archivo (histórico en git).
+
+### Changed (F1 QA fixes — 2026-10-04)
+- `make build-binaries`: inyecta también `Commit` y `BuildDate` en ldflags
+  (el endpoint `/api/v1/version` ya no los reporta como "unknown").
+- `docs/RELEASE_BINARIES.md`: documenta `JWT_SECRET` (requerido) y `PORT`
+  (entero sin dos puntos) en las env mínimas y el ejemplo systemd.
