@@ -41,6 +41,24 @@ test.describe('v2 manage settings', () => {
     await expect(page.getByTestId('v2-settings-unsaved')).toBeHidden();
   });
 
+  test('runtime safety controls require explicit confirmation before a global change', async ({ page }) => {
+    const toggle = page.getByTestId('v2-settings-runtime-toggle');
+    await expect(toggle).toBeVisible();
+    await expect(page.getByTestId('v2-settings-breaker-enabled')).toBeAttached();
+    await expect(page.getByTestId('v2-settings-breaker-threshold')).toBeAttached();
+
+    let patches = 0;
+    page.on('request', (request) => {
+      if (request.url().includes('/api/v1/admin/runtime-config') && request.method() === 'PATCH') patches++;
+    });
+    await toggle.click();
+    await expect(page.getByTestId('app-confirm-dialog')).toBeVisible();
+    await expect(page.locator('#app-confirm-message')).toContainText('agent runs');
+    await page.locator('#app-confirm-cancel').click();
+    await expect(page.getByTestId('app-confirm-dialog')).toBeHidden();
+    expect(patches).toBe(0);
+  });
+
   test('navigation and scroll-spy highlight the active section', async ({ page }) => {
     const navItem = page
       .locator('.g2-settings__nav .g2-nav-item')

@@ -19,6 +19,7 @@ import (
 	"gratia/internal/httpx"
 	"gratia/internal/llmgateway"
 	"gratia/internal/observability"
+	"gratia/internal/runtimeconfig"
 	"gratia/internal/webhooks"
 
 	"github.com/cloudwego/eino/schema"
@@ -72,6 +73,14 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	agent, err := queries.GetAgentByID(ctx, agentID)
 	if err != nil {
 		httpx.WriteError(w, http.StatusNotFound, "agent not found")
+		return
+	}
+	if gateErr := runtimeconfig.Check(ctx); gateErr != nil {
+		message := "runtime configuration unavailable"
+		if errors.Is(gateErr, runtimeconfig.ErrExecutionDisabled) {
+			message = "agent execution is disabled"
+		}
+		httpx.WriteError(w, http.StatusServiceUnavailable, message)
 		return
 	}
 
@@ -207,11 +216,11 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 
 	runID := uuid.New()
 	result, err := agentrun.Run(ctx, queries, agent, agentrun.Options{
-		SessionID: sessionID,
-		RunID:     runID,
-		Store:     store,
-		Stream:    req.Stream,
-		Emit:      streamEmitFunc(w),
+		SessionID:             sessionID,
+		RunID:                 runID,
+		Store:                 store,
+		Stream:                req.Stream,
+		Emit:                  streamEmitFunc(w),
 		ExtraUserKnowledgeIDs: extraUserKnowledgeIDs,
 	})
 	if err != nil {
