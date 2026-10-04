@@ -29,6 +29,10 @@ func runAgentResponses(w http.ResponseWriter, ctx context.Context, r *http.Reque
 		writeResponsesError(w, http.StatusBadRequest, "model disabled")
 		return
 	}
+	if message, allowed := agentExecutionGateMessage(ctx); !allowed {
+		writeResponsesError(w, http.StatusServiceUnavailable, message)
+		return
+	}
 
 	history, convID, err := loadResponsesHistory(ctx, queries, userID, reqBody, agent)
 	if err != nil {
@@ -66,6 +70,10 @@ func runAgentResponses(w http.ResponseWriter, ctx context.Context, r *http.Reque
 		Store:     memory.NewSliceMessageStore(messages),
 	})
 	if runErr != nil {
+		if message, blocked := agentExecutionErrorMessage(runErr); !blocked {
+			writeResponsesError(w, http.StatusServiceUnavailable, message)
+			return
+		}
 		status := http.StatusBadGateway
 		if errors.Is(runErr, agentrun.ErrExternalAgent) {
 			status = http.StatusNotImplemented
@@ -110,6 +118,10 @@ func runAgentResponses(w http.ResponseWriter, ctx context.Context, r *http.Reque
 }
 
 func streamAgentResponsesNative(w http.ResponseWriter, ctx context.Context, start time.Time, userID uuid.UUID, agent db.GratiaAgent, messages []*schema.Message, publicID, publicModel, preview string, reqBody responses.RequestBody, rawBody []byte, convID uuid.NullUUID) {
+	if message, allowed := agentExecutionGateMessage(ctx); !allowed {
+		writeResponsesError(w, http.StatusServiceUnavailable, message)
+		return
+	}
 	queries := db.New(db.Pool)
 	usageAcc := llmgateway.UsageAccumulatorFromContext(ctx)
 
@@ -162,7 +174,7 @@ func streamAgentResponsesNative(w http.ResponseWriter, ctx context.Context, star
 
 	flusher, _ := w.(http.Flusher)
 	responses.WriteStreamEvent(w, flusher, "response.created", map[string]any{
-		"type": "response.created",
+		"type":     "response.created",
 		"response": map[string]any{"id": publicID, "object": "response", "status": "in_progress", "model": publicModel},
 	})
 	if streamed.Len() > 0 {

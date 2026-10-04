@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"gratia/internal/audit"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
 	"gratia/internal/llmgateway"
@@ -37,6 +38,15 @@ func PatchRuntimeConfig(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusServiceUnavailable, "runtime configuration unavailable")
 		return
 	}
+	state := "disabled"
+	if cfg.Enabled {
+		state = "enabled"
+	}
+	audit.Record(r.Context(), db.New(db.Pool), audit.Event{
+		Action: "runtime_config.update", ResourceType: "runtime_config", ResourceID: "global",
+		ResourceName: "Agent execution", Summary: "Global agent execution switch set to " + state,
+		Detail: map[string]interface{}{"enabled": cfg.Enabled},
+	})
 	writeJSON(w, http.StatusOK, cfg)
 }
 
@@ -98,6 +108,14 @@ func PatchBifrostBreakerConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	llmgateway.ConfigureBifrostCircuitBreaker(canonical)
+	audit.Record(r.Context(), db.New(db.Pool), audit.Event{
+		Action: "llmgateway.breaker.update", ResourceType: "bifrost_breaker_config", ResourceID: "global",
+		ResourceName: "Bifrost circuit breaker", Summary: "Bifrost circuit breaker policy updated",
+		Detail: map[string]interface{}{
+			"enabled": canonical.Enabled, "failure_threshold": canonical.FailureThreshold,
+			"open_timeout_seconds": int(canonical.OpenTimeout / time.Second),
+		},
+	})
 	writeJSON(w, http.StatusOK, breakerConfigResponse(canonical))
 }
 

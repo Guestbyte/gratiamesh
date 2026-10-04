@@ -58,6 +58,12 @@ func CreateResponse(w http.ResponseWriter, r *http.Request) {
 		writeResponsesError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if target.kind == chatTargetAgent {
+		if message, allowed := agentExecutionGateMessage(ctx); !allowed {
+			writeResponsesError(w, http.StatusServiceUnavailable, message)
+			return
+		}
+	}
 
 	if !runTokenQuotaPreCheck(w, ctx, queries, userID, target, reqBody) {
 		return
