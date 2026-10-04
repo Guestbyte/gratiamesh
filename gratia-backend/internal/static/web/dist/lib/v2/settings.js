@@ -19,12 +19,19 @@
         saved: false,
         dirty: false,
         error: '',
+        runtimeError: '',
+        runtimeEnabled: true,
+        runtimeLoaded: false,
+        runtimeSaving: false,
+        breakerSaving: false,
+        breakerForm: { enabled: true, failure_threshold: 5, open_timeout_seconds: 30 },
         avatarUrl: '',
         form: {},
         chatLlms: [],
         orig: '',
-        active: 'general',
+        active: 'runtime',
         sections: [
+          { id: 'runtime', label: 'Runtime safety' },
           { id: 'general', labelKey: 'settings.navGeneral', label: 'General' },
           { id: 'rate', labelKey: 'settings.navRate', label: 'Rate limit' },
           { id: 'concurrency', labelKey: 'settings.navConcurrency', label: 'Concurrency' },
@@ -174,6 +181,7 @@
         ],
 
         async init() {
+          this.loadRuntimeSafety();
           await this.load();
           // Dirty tracking: cualquier cambio en form (via x-model) marca cambios sin guardar.
           this.$watch('form', () => {
@@ -181,6 +189,99 @@
           }, { deep: true });
         },
 
+        async loadRuntimeSafety() {
+          this.runtimeError = '';
+          try {
+            const [runtimeRes, breakerRes] = await Promise.all([
+              fetch('/api/v1/admin/runtime-config', { credentials: 'include' }),
+              fetch('/api/v1/admin/bifrost-breaker', { credentials: 'include' }),
+            ]);
+            if (!runtimeRes.ok || !breakerRes.ok) throw new Error('Runtime safety settings are unavailable.');
+            const runtime = await runtimeRes.json();
+            const breaker = await breakerRes.json();
+            this.runtimeEnabled = runtime.enabled === true;
+            this.breakerForm = {
+              enabled: breaker.enabled === true,
+              failure_threshold: Number(breaker.failure_threshold) || 5,
+              open_timeout_seconds: Number(breaker.open_timeout_seconds) || 30,
+            };
+            this.runtimeLoaded = true;
+          } catch (e) {
+            this.runtimeLoaded = false;
+            this.runtimeError = String(e?.message || e);
+          }
+        },
+        async toggleRuntime() {
+          if (!this.runtimeLoaded || this.runtimeSaving) return;
+          const enabled = !this.runtimeEnabled;
+          const ok = await window.gmConfirm({
+            title: enabled ? 'Enable agent executions' : 'Disable all agent executions',
+            message: enabled
+              ? 'Allow new agent runs across this GratiaMesh instance?'
+              : 'Stop new agent runs globally? Existing runs will not be interrupted.',
+            confirmText: enabled ? 'Enable runs' : 'Disable runs',
+            danger: !enabled,
+          });
+          if (!ok) return;
+          this.runtimeSaving = true;
+          this.runtimeError = '';
+          try {
+            const res = await fetch('/api/v1/admin/runtime-config', {
+              method: 'PATCH', credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ enabled }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+            this.runtimeEnabled = data.enabled === true;
+          } catch (e) {
+            this.runtimeError = String(e?.message || e);
+          } finally {
+            this.runtimeSaving = false;
+          }
+        },
+        async saveBreakerConfig() {
+          if (!this.runtimeLoaded || this.breakerSaving) return;
+          const threshold = Number(this.breakerForm.failure_threshold);
+          const timeout = Number(this.breakerForm.open_timeout_seconds);
+          if (!Number.isInteger(threshold) || threshold < 1 || threshold > 100 || !Number.isInteger(timeout) || timeout < 1 || timeout > 1800) {
+            this.runtimeError = 'Failure threshold must be 1–100 and recovery seconds 1–1800.';
+            return;
+          }
+          if (!this.breakerForm.enabled) {
+            const ok = await window.gmConfirm({
+              title: 'Disable Bifrost circuit breaker',
+              message: 'This removes automatic protection from repeated upstream failures. Continue?',
+              confirmText: 'Disable breaker', danger: true,
+            });
+            if (!ok) return;
+          }
+          this.breakerSaving = true;
+          this.runtimeError = '';
+          try {
+            const payload = {
+              enabled: !!this.breakerForm.enabled,
+              failure_threshold: threshold,
+              open_timeout_seconds: timeout,
+            };
+            const res = await fetch('/api/v1/admin/bifrost-breaker', {
+              method: 'PATCH', credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+            this.breakerForm = {
+              enabled: data.enabled === true,
+              failure_threshold: Number(data.failure_threshold),
+              open_timeout_seconds: Number(data.open_timeout_seconds),
+            };
+          } catch (e) {
+            this.runtimeError = String(e?.message || e);
+          } finally {
+            this.breakerSaving = false;
+          }
+        },
         parseQuota(raw) {
           if (!raw) return null;
           if (typeof raw === 'string') {
