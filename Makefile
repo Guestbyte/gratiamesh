@@ -1,4 +1,4 @@
-.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-e2e-bare test-all verify-release build-binaries build-binaries-api build-binaries-worker clean-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export
+.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race fuzz lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-e2e-bare test-all verify-release build-binaries build-binaries-api build-binaries-worker clean-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export
 .DEFAULT_GOAL := help
 
 # =============================================================================
@@ -34,6 +34,7 @@ TRIVY_SEVERITY ?=
 # Override if you have a toolchain installed elsewhere:
 #   make GO=/custom/path/to/go build
 GO     ?= go
+FUZZTIME ?= 3s
 
 # =============================================================================
 # Go version check (runs on make help / before build)
@@ -108,6 +109,7 @@ help: check-go
 	@echo "  make test-llmgateway   LLM gateway tests (internal/llmgateway)"
 	@echo "  make test-storage-int  SeaweedFS S3 integration (requires S3_ENDPOINT)"
 	@echo "  make test-race         Tests with race detector"
+	@echo "  make fuzz              Deterministic properties + bounded Go fuzz campaigns"
 	@echo ""
 	@echo "Database:"
 	@echo "  make psql              Open psql shell"
@@ -245,6 +247,17 @@ test-race:
 	@echo "[test-race] Running tests with race detector..."
 	cd $(BACK) && $(GO) test -race -count=1 ./...
 
+# Deterministic property checks plus bounded Go fuzz campaigns for protocol, MIME/Tika, and jobs.
+fuzz:
+	@echo "[fuzz] Running deterministic property checks and Go fuzz campaigns ($(FUZZTIME) each)..."
+	cd $(BACK) && $(GO) test -count=1 -run '^TestProperty' ./internal/chatprotocol && \
+		$(GO) test -count=1 -run '^TestProperty' ./internal/extraction && \
+		$(GO) test -count=1 -run '^TestProperty' ./internal/jobs && \
+		$(GO) test -run '^$$' -fuzz '^FuzzSanitizeOpenAIAgentMessages$$' -fuzztime=$(FUZZTIME) ./internal/chatprotocol && \
+		$(GO) test -run '^$$' -fuzz '^FuzzTextExtractorValidUTF8$$' -fuzztime=$(FUZZTIME) ./internal/extraction && \
+		$(GO) test -run '^$$' -fuzz '^FuzzTikaExtractResponse$$' -fuzztime=$(FUZZTIME) ./internal/extraction && \
+		$(GO) test -run '^$$' -fuzz '^FuzzDefaultPriority$$' -fuzztime=$(FUZZTIME) ./internal/jobs
+
 # =============================================================================
 # DATABASE
 # =============================================================================
@@ -295,7 +308,7 @@ test-e2e:
 test-e2e-targeted:
 	$(MAKE_CMD) -C $(K3S_DEV) test-e2e-targeted E2E_ARGS="$(E2E_ARGS)"
 
-test-all: lint test frontend-embed test-e2e
+test-all: lint test fuzz frontend-embed test-e2e
 	@echo "[test-all] Backend + frontend E2E OK"
 
 verify-release: test-all build docker-build docker-smoke
