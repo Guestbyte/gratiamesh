@@ -27,6 +27,15 @@ func TestParseEnabledRejectsMissingOrInvalidConfig(t *testing.T) {
 	}
 }
 
+func TestCheckEnabledBlocksDisabledConfig(t *testing.T) {
+	if err := CheckEnabled(false); !errors.Is(err, ErrExecutionDisabled) {
+		t.Fatalf("CheckEnabled(false) = %v, want ErrExecutionDisabled", err)
+	}
+	if err := CheckEnabled(true); err != nil {
+		t.Fatalf("CheckEnabled(true) = %v, want nil", err)
+	}
+}
+
 func TestCheckFailsClosedWhenSettingsStoreIsUnavailable(t *testing.T) {
 	previous := db.Pool
 	db.Pool = nil
