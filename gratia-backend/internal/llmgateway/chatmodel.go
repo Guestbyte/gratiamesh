@@ -106,6 +106,9 @@ func (m *BifrostChatModel) WithToolChoice(c string) *BifrostChatModel {
 // Generate implements model.BaseChatModel — non-streaming call to Bifrost.
 // The body is fully consumed and closed inside parseChatCompletion.
 func (m *BifrostChatModel) Generate(ctx context.Context, input []*schema.Message, opts ...model.Option) (*schema.Message, error) {
+	if m == nil {
+		return nil, ErrNoChatModel
+	}
 	req := m.toChatRequest(input, false)
 
 	body, err := m.gateway.ChatCompletions(ctx, req)

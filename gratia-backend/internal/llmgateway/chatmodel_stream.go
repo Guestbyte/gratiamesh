@@ -33,6 +33,9 @@ import (
 // aggregate. Instead we accumulate in-flight tool_calls here and emit
 // one ToolCall per chunk index, filling fields across chunks.
 func (m *BifrostChatModel) Stream(ctx context.Context, input []*schema.Message, opts ...model.Option) (*schema.StreamReader[*schema.Message], error) {
+	if m == nil {
+		return nil, ErrNoChatModel
+	}
 	req := m.toChatRequest(input, true)
 
 	body, err := m.gateway.ChatCompletions(ctx, req)
