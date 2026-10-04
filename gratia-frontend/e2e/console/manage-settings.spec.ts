@@ -59,6 +59,41 @@ test.describe('v2 manage settings', () => {
     expect(patches).toBe(0);
   });
 
+  test('runtime switch persists and is restored after the cutoff smoke', async ({ page }) => {
+    const api = page.context().request;
+    const beforeResponse = await api.get('/api/v1/admin/runtime-config');
+    expect(beforeResponse.ok()).toBeTruthy();
+    const before = await beforeResponse.json();
+    const desired = !before.enabled;
+
+    try {
+      const patchPromise = page.waitForResponse(
+        (r) => r.url().includes('/api/v1/admin/runtime-config') && r.request().method() === 'PATCH',
+      );
+      await page.getByTestId('v2-settings-runtime-toggle').click();
+      await expect(page.getByTestId('app-confirm-dialog')).toBeVisible();
+      await page.locator('#app-confirm-ok').click();
+      const patchResponse = await patchPromise;
+      expect(patchResponse.ok()).toBeTruthy();
+      expect((await patchResponse.json()).enabled).toBe(desired);
+
+      const readback = await api.get('/api/v1/admin/runtime-config');
+      expect(readback.ok()).toBeTruthy();
+      expect((await readback.json()).enabled).toBe(desired);
+    } finally {
+      const currentResponse = await api.get('/api/v1/admin/runtime-config');
+      const current = await currentResponse.json();
+      if (current.enabled !== before.enabled) {
+        const restoreResponse = await api.patch('/api/v1/admin/runtime-config', {
+          data: { enabled: before.enabled },
+        });
+        expect(restoreResponse.ok()).toBeTruthy();
+        const restored = await api.get('/api/v1/admin/runtime-config');
+        expect((await restored.json()).enabled).toBe(before.enabled);
+      }
+    }
+  });
+
   test('navigation and scroll-spy highlight the active section', async ({ page }) => {
     const navItem = page
       .locator('.g2-settings__nav .g2-nav-item')

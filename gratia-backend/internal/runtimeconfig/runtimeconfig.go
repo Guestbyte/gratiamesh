@@ -56,7 +56,12 @@ func Check(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if !cfg.Enabled {
+	return CheckEnabled(cfg.Enabled)
+}
+
+// CheckEnabled is the fail-closed decision used by the persisted-config guard.
+func CheckEnabled(enabled bool) error {
+	if !enabled {
 		return ErrExecutionDisabled
 	}
 	return nil
